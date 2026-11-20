@@ -117,7 +117,7 @@ fn pickled_trees(text: &str, masks: &[Mask]) -> Option<String> {
 
 /// NIR file `data` as text: whether it has entry points, the classes and fields in order, then
 /// the methods sorted, the parts `masks` names left out.
-fn decoded(data: &[u8], masks: &[Mask]) -> Vec<String> {
+pub fn decoded(data: &[u8], masks: &[Mask]) -> Vec<String> {
     let (mut caches, mut pool) = (Caches::default(), Pool::default());
     let mut reader = Reader::new(data, &mut caches, &mut pool).unwrap();
     let entry_points = format!("entry points: {}", reader.prelude.has_entry_points);
