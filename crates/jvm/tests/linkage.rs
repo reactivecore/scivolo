@@ -10,9 +10,10 @@ fn root() -> PathBuf {
 /// Scala Native's library, whose classes the JVM has only when it is on the class path.
 const NATIVELIB: &str = "ref/libs/nativelib_native0.5_3-0.5.12.jar";
 
-/// Runs scivolo-jvm on tests/jvm/linkage/`name`.scala with `args`; the output directory and run.
+/// Runs scivolo-jvm on tests/jvm/linkage/`name`.scala with `args` into a directory of its own for
+/// each number of `args`; the output directory and run.
 fn scivolo(name: &str, args: &[&Path]) -> (PathBuf, Output) {
-    let out = root().join("tmp/jvm-test").join(format!("linkage-{name}"));
+    let out = root().join("tmp/jvm-test").join(format!("linkage-{name}-{}", args.len()));
     let _ = std::fs::remove_dir_all(&out);
     let source = root().join("tests/jvm/linkage").join(format!("{name}.scala"));
     let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
