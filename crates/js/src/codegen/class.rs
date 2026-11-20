@@ -28,7 +28,7 @@ impl Gen<'_, '_> {
     /// `Array`; refuses JS types, JS exports and `@static` fields.
     pub fn gen_class(&mut self, td: TNodeId) -> Result<(Option<ClassDef>, Option<ClassDef>)> {
         let sym = self.l.tpd.sym(td).expect("a class definition's symbol");
-        let primitive = tasty::PRIMITIVE_VALUE_CLASSES.contains(&self.l.u.full_name(sym).as_str());
+        let primitive = sym == self.l.u.defn().unit || self.l.primitive_of_class(sym).is_some();
         if primitive || self.l.is_known(sym, lower::Known::Array) {
             return Ok((None, None));
         }

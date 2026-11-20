@@ -14,11 +14,6 @@ use tasty::tags::STATIC;
 use tasty::{SymbolId, Type as Ty};
 use typer::tpd::TNodeId;
 
-/// The boxed unit value.
-const BOXED_UNIT_UNIT: &str = "UNIT";
-/// The class of `void`.
-const BOXED_UNIT_TYPE: &str = "TYPE";
-
 /// The qualifier of a member reference: a tree, or the prefix of an identifier as dotty's
 /// `desugarIdent` makes it, without position.
 #[derive(Clone, Copy)]
@@ -107,13 +102,9 @@ impl Gen<'_, '_> {
         }
     }
 
-    /// Generates selection `t` of `qualifier`; of a `this` without span, without position as
-    /// dotty's `desugarIdent` makes it.
+    /// Generates selection `t` of `qualifier`.
     pub fn gen_select(&mut self, t: TNodeId, qualifier: TNodeId, pos: Position) -> Result<Tree> {
         let s = self.l.tpd.sym(t).expect("a selection's symbol");
-        let desugared = matches!(self.l.tpd.tree(qualifier), typer::tpd::Tree::This { .. })
-            && !self.l.tpd.span(qualifier).exists();
-        let pos = if desugared { Position::none() } else { pos };
         self.gen_member(s, Qualifier::Tree(qualifier), pos, t)
     }
 
@@ -132,13 +123,11 @@ impl Gen<'_, '_> {
     /// `BoxedUnit.UNIT` is `undefined`, `BoxedUnit.TYPE` the class of `void`.
     fn static_field(&mut self, f: SymbolId, pos: Position) -> Result<Tree> {
         let owner = self.l.u.symbol(f).owner.expect("a field's class");
-        let name = self.l.u.symbol(f).name.clone();
-        if self.l.u.binary_name(owner).trim_end_matches('$') == tasty::defn::BOXED_UNIT {
-            match name.as_str() {
-                BOXED_UNIT_UNIT => return Ok(Tree::new(TreeKind::Undefined, pos)),
-                BOXED_UNIT_TYPE => return Ok(Tree::new(TreeKind::ClassOf(TypeRef::VOID), pos)),
-                _ => {}
-            }
+        if self.l.is_boxed_unit_value(f) {
+            return Ok(Tree::new(TreeKind::Undefined, pos));
+        }
+        if self.l.is_boxed_unit_type(f) {
+            return Ok(Tree::new(TreeKind::ClassOf(TypeRef::VOID), pos));
         }
         let erased = self.symbol_erasure(f);
         let tpe = ir_type(&erased)?;
@@ -162,18 +151,26 @@ impl Gen<'_, '_> {
         Ok(Tree::new(TreeKind::Select { qualifier: Box::new(qualifier), field, tpe }, pos))
     }
 
-    /// Generates assignment `lhs = rhs` at `pos`.
+    /// Generates assignment `lhs = rhs` at `pos`; refuses an assignment to a static field and to
+    /// a member of another prefix than `this` or an object.
     pub fn gen_assign(&mut self, lhs: TNodeId, rhs: TNodeId, pos: Position) -> Result<Tree> {
         let s = self.l.tpd.sym(lhs).expect("an assigned symbol");
         if self.l.u.symbol(s).flags.has(STATIC) {
             return unsupported(self.l.tpd.span(lhs), "an assignment to a static field on Scala.js");
         }
+        let member = self.l.u.symbol(s).owner.is_some_and(|o| self.l.u.is_class(o));
         let target = match *self.l.tpd.tree(lhs) {
             typer::tpd::Tree::Select { qualifier, .. } => {
                 self.field(s, Qualifier::Tree(qualifier), pos.clone(), lhs)?
             }
             _ => match self.ident_prefix(lhs) {
                 Some(q) => self.field(s, q, pos.clone(), lhs)?,
+                None if member => {
+                    return unsupported(
+                        self.l.tpd.span(lhs),
+                        "an assignment to a member of a path on Scala.js",
+                    );
+                }
                 None => self.var_ref(s, pos.clone())?,
             },
         };

@@ -2,24 +2,65 @@
 //! those of `tests/js/<name>`, else of `tests/jvm/<name>`, with scivolo-js and requires dotty's
 //! `.sjsir` files: the same files with the same bytes, but for the order of the static forwarders,
 //! which dotty takes from a hash set of member names. Links each with scala-js-ld and runs it under
-//! node against its `.check`. Requires the programs of `tests/js/refused` refused.
+//! node against its `.check`. Requires the programs of `tests/js/refused` refused as their first
+//! line says.
 
 use std::collections::BTreeMap;
+use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Output, Stdio};
+use std::time::{Duration, Instant};
 
 use sjsir::{ClassDef, MemberNamespace, MethodDef, Tree, TreeKind};
 
 /// The lines of context around the first difference of two printed members.
 const CONTEXT_LINES: usize = 12;
-/// The Scala.js libraries a program links with, in `ref/libs`.
-const SCALA_JS_LIBRARIES: [&str; 3] =
-    ["scalajs-javalib-1.22.0.jar", "scalajs-library_2.13-1.22.0.jar", "scalajs-scalalib_2.13-3.9.0.jar"];
 /// The IR name of the method a program runs.
 const MAIN_METHOD: &str = "main;[Ljava.lang.String;V";
+/// The longest a compile, link or run of a test program may take.
+const TIMEOUT: Duration = Duration::from_secs(30);
+/// The interval at which a running subprocess is polled.
+const POLL: Duration = Duration::from_millis(20);
+/// The start of the first line of a refused program, followed by the refusal it expects.
+const REFUSAL_COMMENT: &str = "// refused: ";
+/// The directory of `tests/js` of the refused programs.
+const REFUSED: &str = "refused";
+/// The path prefix of the Scala.js jars in `scripts/fetch-libs.sh`'s list.
+const SCALA_JS_JARS: &str = "org/scala-js/";
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+/// All of `stream`, read on a thread of its own.
+fn drain(mut stream: impl Read + Send + 'static) -> std::thread::JoinHandle<Vec<u8>> {
+    std::thread::spawn(move || {
+        let mut bytes = Vec::new();
+        let _ = stream.read_to_end(&mut bytes);
+        bytes
+    })
+}
+
+/// Runs `cmd`, stopped and refused after `TIMEOUT`.
+fn output(cmd: &mut Command, what: &str) -> Result<Output, String> {
+    let mut child =
+        cmd.stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| format!("{what}: {e}"))?;
+    let stdout = drain(child.stdout.take().expect("piped stdout"));
+    let stderr = drain(child.stderr.take().expect("piped stderr"));
+    let start = Instant::now();
+    let status = loop {
+        if let Some(status) = child.try_wait().map_err(|e| format!("{what}: {e}"))? {
+            break status;
+        }
+        if start.elapsed() > TIMEOUT {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(format!("{what}: timeout after {TIMEOUT:?}"));
+        }
+        std::thread::sleep(POLL);
+    };
+    let (stdout, stderr) = (stdout.join().expect(what), stderr.join().expect(what));
+    Ok(Output { status, stdout, stderr })
 }
 
 /// Collects the `.sjsir` files under `dir`, by their path from it.
@@ -58,17 +99,13 @@ fn sources(name: &str) -> Vec<PathBuf> {
 }
 
 /// Compiles `sources` with scivolo-js from the repository root, as dotty compiled them, into
-/// `tmp/js-test/<out>`.
+/// `tmp/js-test/<out>`; a refusal gives its error output.
 fn compile(sources: &[PathBuf], out: &str) -> Result<PathBuf, String> {
     let out = Path::new("tmp/js-test").join(out);
     let _ = std::fs::remove_dir_all(root().join(&out));
-    let run = Command::new(env!("CARGO_BIN_EXE_scivolo-js"))
-        .current_dir(root())
-        .arg("-d")
-        .arg(&out)
-        .args(sources)
-        .output()
-        .expect("running scivolo-js");
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_scivolo-js"));
+    cmd.current_dir(root()).arg("-d").arg(&out).args(sources);
+    let run = output(&mut cmd, "scivolo-js")?;
     match run.status.success() {
         true => Ok(root().join(out)),
         false => Err(String::from_utf8_lossy(&run.stderr).into_owned()),
@@ -143,32 +180,51 @@ fn ir_difference(name: &str) -> Option<String> {
     None
 }
 
+/// Lists the directories of `tests/js` but `refused`, each with whether it holds dotty's IR.
+fn program_dirs() -> Vec<(String, bool)> {
+    let entries = std::fs::read_dir(root().join("tests/js")).expect("tests/js");
+    let mut out: Vec<(String, bool)> = entries
+        .map(|e| e.expect("a directory entry").path())
+        .filter(|p| p.is_dir() && p.file_name().is_some_and(|n| n != REFUSED))
+        .map(|p| (p.file_name().expect("a name").to_string_lossy().into_owned(), p.join("sjsir").is_dir()))
+        .collect();
+    out.sort();
+    out
+}
+
 /// Lists the programs `tests/js` holds dotty's IR of.
 fn programs() -> Vec<String> {
-    let entries = std::fs::read_dir(root().join("tests/js")).expect("tests/js");
-    let mut names: Vec<String> = entries
-        .map(|e| e.expect("a directory entry").path())
-        .filter(|p| p.join("sjsir").is_dir())
-        .map(|p| p.file_name().expect("a name").to_string_lossy().into_owned())
-        .collect();
-    names.sort();
-    names
+    program_dirs().into_iter().filter(|(_, ir)| *ir).map(|(n, _)| n).collect()
 }
 
 #[test]
 fn programs_compile_to_dottys_scala_js_ir() {
-    let failures: Vec<String> = programs().iter().filter_map(|n| ir_difference(n)).collect();
+    let mut failures: Vec<String> = program_dirs()
+        .into_iter()
+        .filter(|(_, ir)| !ir)
+        .map(|(n, _)| format!("tests/js/{n}: no dotty IR (`just js-expect {n}`)"))
+        .collect();
+    failures.extend(programs().iter().filter_map(|n| ir_difference(n)));
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
 }
 
 #[test]
 fn programs_beyond_scala_js_support_are_refused() {
-    let dir = Path::new("tests/js/refused");
-    for source in scala_files(dir) {
+    let mut failures = Vec::new();
+    for source in scala_files(&Path::new("tests/js").join(REFUSED)) {
         let name = source.file_stem().expect("a file name").to_string_lossy().into_owned();
-        let compiled = compile(std::slice::from_ref(&source), &format!("refused-{name}"));
-        assert!(compiled.is_err(), "{name} compiled");
+        let text = std::fs::read_to_string(root().join(&source)).expect("a refused program");
+        let Some(refusal) = text.lines().next().and_then(|l| l.strip_prefix(REFUSAL_COMMENT)) else {
+            failures.push(format!("{name}: no `{REFUSAL_COMMENT}` first line"));
+            continue;
+        };
+        match compile(std::slice::from_ref(&source), &format!("{REFUSED}/{name}")) {
+            Ok(_) => failures.push(format!("{name}: compiled")),
+            Err(e) if e.contains(refusal) && !e.contains("panicked") => {}
+            Err(e) => failures.push(format!("{name}: expected `{refusal}`, got: {e}")),
+        }
     }
+    assert!(failures.is_empty(), "{}", failures.join("\n\n"));
 }
 
 /// Finds the class with the static `main` method of program output `out` (the class of the
@@ -190,52 +246,72 @@ fn check_file(name: &str) -> PathBuf {
     if own.exists() { own } else { root().join("tests/jvm").join(name).join(format!("{name}.check")) }
 }
 
+/// Lists the Scala.js libraries programs link with, in `ref/libs`, as `scripts/fetch-libs.sh`
+/// fetches them.
+fn scala_js_libraries() -> Vec<PathBuf> {
+    let list = std::fs::read_to_string(root().join("scripts/fetch-libs.sh")).expect("scripts/fetch-libs.sh");
+    let jars = list.lines().filter(|l| l.contains(SCALA_JS_JARS));
+    jars.filter_map(|l| l.rsplit('/').next()).map(|jar| root().join("ref/libs").join(jar.trim())).collect()
+}
+
 /// Determines the path of scala-js-ld, as `scripts/fetch-scala-js-ld.sh` prints it.
 fn linker() -> Option<PathBuf> {
-    let run = Command::new(root().join("scripts/fetch-scala-js-ld.sh")).output().ok()?;
+    let run = output(&mut Command::new(root().join("scripts/fetch-scala-js-ld.sh")), "fetching scala-js-ld")
+        .ok()?;
     let path = PathBuf::from(String::from_utf8_lossy(&run.stdout).trim());
     (run.status.success() && path.exists()).then_some(path)
 }
 
-/// Links program `name`'s IR in `out` with scala-js-ld `ld`, runs it under node and describes how
-/// its output differs from its `.check`, if it does.
-fn run_difference(ld: &Path, name: &str, out: &Path) -> Option<String> {
+/// Links program `name`'s IR in `out` with scala-js-ld `ld` and `libs`, runs it under node and
+/// describes how it fails or how its output differs from its `.check`, if it does.
+fn run_difference(ld: &Path, libs: &[PathBuf], name: &str, out: &Path) -> Option<String> {
     let Some(main) = main_class(out) else { return Some(format!("{name}: no main method")) };
     let js = root().join("tmp/js-test/run").join(name);
     let _ = std::fs::remove_dir_all(&js);
     std::fs::create_dir_all(&js).expect("the output directory");
-    let libs = SCALA_JS_LIBRARIES.map(|l| root().join("ref/libs").join(l));
-    let link = Command::new(ld)
-        .args(["-q", "-c", "--noStdlib", "-n", "-z"])
+    let mut link = Command::new(ld);
+    link.args(["-q", "-c", "--noStdlib", "-n", "-z"])
         .arg(&js)
         .args(["-mm", &format!("{main}.main")])
-        .arg(out)
-        .args(&libs)
-        .output()
-        .expect("running scala-js-ld");
-    if !link.status.success() {
-        return Some(format!("{name}: linking failed: {}", String::from_utf8_lossy(&link.stderr)));
+        .arg(out);
+    match output(link.args(libs), "scala-js-ld") {
+        Ok(link) if link.status.success() => {}
+        Ok(link) => {
+            return Some(format!("{name}: linking failed: {}", String::from_utf8_lossy(&link.stderr)));
+        }
+        Err(e) => return Some(format!("{name}: {e}")),
     }
-    let run = Command::new("node").arg(js.join("main.js")).output().expect("running node");
-    let printed = String::from_utf8_lossy(&run.stdout);
-    let expected = std::fs::read_to_string(check_file(name)).expect("a .check file");
-    (printed != expected).then(|| format!("{name}: printed\n{printed}expected\n{expected}"))
+    let run = match output(Command::new("node").arg(js.join("main.js")), "node") {
+        Ok(run) => run,
+        Err(e) => return Some(format!("{name}: {e}")),
+    };
+    let (printed, errors) = (String::from_utf8_lossy(&run.stdout), String::from_utf8_lossy(&run.stderr));
+    let check = check_file(name);
+    let Ok(expected) = std::fs::read_to_string(&check) else {
+        return Some(format!("{name}: no {}", check.display()));
+    };
+    let failed = !run.status.success() || !errors.is_empty();
+    (failed || printed != expected)
+        .then(|| format!("{name}: {}, printed\n{printed}expected\n{expected}stderr\n{errors}", run.status))
 }
 
 #[test]
 fn programs_run_as_dottys_under_node() {
-    let libs = SCALA_JS_LIBRARIES.iter().all(|l| root().join("ref/libs").join(l).exists());
-    let node = Command::new("node").arg("--version").output().is_ok_and(|o| o.status.success());
-    let ld = linker();
-    let Some(ld) = ld.filter(|_| libs && node) else {
-        assert!(std::env::var_os("CI").is_none(), "scala-js-ld, node or the Scala.js libraries missing");
-        eprintln!("scala-js-ld, node or the Scala.js libraries missing: skipped");
+    let libs = scala_js_libraries();
+    let present = !libs.is_empty() && libs.iter().all(|l| l.exists());
+    let node = output(Command::new("node").arg("--version"), "node").is_ok_and(|o| o.status.success());
+    let Some(ld) = linker().filter(|_| present && node) else {
+        assert!(
+            std::env::var_os("CI").is_none(),
+            "scala-js-ld, node or the Scala.js libraries {libs:?} missing"
+        );
+        eprintln!("scala-js-ld, node or the Scala.js libraries {libs:?} missing: skipped");
         return;
     };
     let mut failures = Vec::new();
     for name in programs() {
         match compile(&sources(&name), &format!("run-ir/{name}")) {
-            Ok(out) => failures.extend(run_difference(&ld, &name, &out)),
+            Ok(out) => failures.extend(run_difference(&ld, &libs, &name, &out)),
             Err(e) => failures.push(format!("{name}: refused: {e}")),
         }
     }

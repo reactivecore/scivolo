@@ -2,8 +2,18 @@
 //! and trait methods, enclosing instances.
 
 use crate::Lower;
+use syntax::ast::Span;
 use tasty::{SymbolId, Type};
 use typer::tpd::{TNodeId, Tree};
+
+/// Places the leading parameters of method definition `def` at `spans`, one each.
+pub fn place_params(l: &mut Lower, def: TNodeId, spans: &[Span]) {
+    let Tree::DefDef { paramss, .. } = *l.tpd.tree(def) else { return };
+    let Some(&first) = l.tpd.clause_items(paramss).first() else { return };
+    for (p, &span) in l.tpd.items(first).to_vec().into_iter().zip(spans) {
+        l.tpd.get_mut(p).span = span;
+    }
+}
 
 /// Puts `params` first in the first parameter clause of constructor `constr` of `ctor`.
 pub fn add_params(l: &mut Lower, constr: TNodeId, ctor: SymbolId, params: &[SymbolId]) {

@@ -83,7 +83,29 @@ impl Lower<'_> {
         }
         self.declaring_primitive(m).filter(|p| p.unbox_method == m)
     }
+
+    /// Determines the primitive whose class is `c`, but `Unit`'s.
+    pub fn primitive_of_class(&mut self, c: SymbolId) -> Option<Primitive> {
+        let letters: Vec<char> = PRIMITIVES.iter().map(|&(_, l)| l).collect();
+        letters.into_iter().filter_map(|l| self.primitive(l)).find(|p| p.class == c)
+    }
+
+    /// Tells whether `s` is `BoxedUnit.UNIT`.
+    pub fn is_boxed_unit_value(&self, s: SymbolId) -> bool {
+        s == self.defs.boxed_unit_unit
+    }
+
+    /// Tells whether `s` is `BoxedUnit.TYPE`, the class of `void`.
+    pub fn is_boxed_unit_type(&self, s: SymbolId) -> bool {
+        let unit = self.defs.boxed_unit_unit;
+        s != unit
+            && self.u.symbol(s).owner == self.u.symbol(unit).owner
+            && self.u.symbol(s).name == BOXED_UNIT_TYPE
+    }
 }
+
+/// The name of `BoxedUnit.TYPE`.
+const BOXED_UNIT_TYPE: &str = "TYPE";
 
 fn resolve(u: &mut Universe, i: usize) -> Result<Primitive, String> {
     let (name, letter) = PRIMITIVES[i];

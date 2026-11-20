@@ -84,7 +84,8 @@ pub fn transform(l: &mut Lower, root: TNodeId, classes: &[TNodeId]) -> Result<Pe
             if js {
                 let param_spans: Vec<Span> =
                     free.values.iter().map(|&v| definition_span(l, &val_defs, v)).collect();
-                at_definitions(l, td, &param_spans);
+                let constr = l.tpd.class_template(td).expect("a class template").constr;
+                super::leading_params::place_params(l, constr, &param_spans);
             }
         } else if !params.is_empty() {
             super::local_traits::init_params(l, td, &free.values, &params);
@@ -182,18 +183,6 @@ fn add_proxies(
     let body = l.tpd.list(&stats);
     l.tpd.get_mut(template).tree = Tree::Template { constr, parents, self_, body };
     Ok(())
-}
-
-/// Places the leading constructor parameters of class definition `td` at `spans`, the
-/// definitions of the values they stand for, as dotty's proxies take their coordinates on
-/// Scala.js.
-fn at_definitions(l: &mut Lower, td: TNodeId, spans: &[Span]) {
-    let Some(template) = l.tpd.class_template(td) else { return };
-    let Tree::DefDef { paramss, .. } = *l.tpd.tree(template.constr) else { return };
-    let Some(&first) = l.tpd.clause_items(paramss).first() else { return };
-    for (p, &span) in l.tpd.items(first).to_vec().into_iter().zip(spans) {
-        l.tpd.get_mut(p).span = span;
-    }
 }
 
 /// Makes the references in `t`, outside the classes defined in it, to values `free` refer to

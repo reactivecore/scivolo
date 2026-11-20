@@ -12,7 +12,7 @@ use lower::Known;
 use lower::Result;
 use names::nme;
 use sjsir::{BinaryOp, Position, Tree, TreeKind, Type, UnaryOp};
-use tasty::{Erased, PRIMITIVE_VALUE_CLASSES};
+use tasty::Erased;
 use typer::tpd::{TNodeId, Tree as T};
 
 /// The conversion methods of the primitive classes.
@@ -98,7 +98,6 @@ impl Gen<'_, '_> {
     /// Classifies method `m` if its calls are primitive.
     fn primitive_kind(&mut self, m: tasty::SymbolId) -> Option<Primitive> {
         let owner = self.l.u.symbol(m).owner?;
-        let owner_name = self.l.u.binary_name(owner);
         let name = self.l.u.symbol(m).name.clone();
         if self.l.is_box(m) {
             return Some(Primitive::Box);
@@ -107,11 +106,12 @@ impl Gen<'_, '_> {
             return Some(Primitive::Unbox);
         }
         let defn = self.l.u.defn();
+        let primitive_class = owner == defn.unit || self.l.primitive_of_class(owner).is_some();
         let mut string_param = || {
             let string = Erased::Class(tasty::defn::STRING.into());
             name == nme::ADD && self.l.u.erased_method(m).0.first() == Some(&string)
         };
-        if PRIMITIVE_VALUE_CLASSES.contains(&owner_name.as_str()) {
+        if primitive_class {
             return Some(match name.as_str() {
                 _ if string_param() => Primitive::Concat,
                 n if COERCIONS.contains(&n) => Primitive::Coercion,

@@ -16,15 +16,10 @@ use tasty::tags::STATIC;
 
 impl Gen<'_, '_> {
     /// Generates the static forwarders to the methods of object class `module`, at `pos`, but to
-    /// those named as a static member of its companion class (dotty's `staticNames`).
+    /// those named as a Scala static member of its companion class, its own or inherited (dotty's
+    /// `staticNames`).
     pub fn gen_forwarders(&mut self, module: SymbolId, pos: &Position) -> Result<Vec<MethodDef>> {
-        let companion = self.l.u.companion_class(module);
-        let decls = companion.and_then(|c| self.l.u.decls(c).ok()).unwrap_or_default();
-        let statics: Vec<String> = decls
-            .into_iter()
-            .filter(|&d| self.l.u.symbol(d).kind.is_term() && self.l.u.symbol(d).flags.has(STATIC))
-            .map(|d| self.l.u.symbol(d).name.clone())
-            .collect();
+        let statics = self.static_member_names(module);
         let mut out = Vec::new();
         for m in jvmgen::forwarded_methods(self.l, module) {
             if statics.contains(&self.l.u.symbol(m).name) {
@@ -66,6 +61,22 @@ impl Gen<'_, '_> {
             version: Version::Unversioned,
             pos: pos.clone(),
         })
+    }
+
+    /// Lists the names of the Scala static members of the companion class of object class
+    /// `module` and of its base classes (dotty's `isScalaStatic` members of `allMembers`).
+    fn static_member_names(&mut self, module: SymbolId) -> Vec<String> {
+        let Some(companion) = self.l.u.companion_class(module) else { return Vec::new() };
+        let mut out = Vec::new();
+        for base in self.l.u.linearization(companion) {
+            for d in self.l.u.decls(base).unwrap_or_default() {
+                let s = self.l.u.symbol(d);
+                if s.kind.is_term() && s.flags.has(STATIC) && !self.l.u.is_java_defined(d) {
+                    out.push(s.name.clone());
+                }
+            }
+        }
+        out
     }
 
     /// Determines the names of the parameters of method `m`, of all its clauses.

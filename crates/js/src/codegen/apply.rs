@@ -12,23 +12,18 @@ use tasty::SymbolId;
 use tasty::tags::{PRIVATE, STATIC};
 use typer::tpd::{TNodeId, Tree as T};
 
-/// The classes whose instances are JS primitives, which `new` does not create (dotty's
-/// `isHijackedClass`).
-const HIJACKED_CLASSES: [&str; 11] = [
-    tasty::defn::BOXED_UNIT,
-    "java.lang.Boolean",
-    "java.lang.Character",
-    "java.lang.Byte",
-    "java.lang.Short",
-    "java.lang.Integer",
-    "java.lang.Long",
-    "java.lang.Float",
-    "java.lang.Double",
-    tasty::defn::STRING,
-    BOXED_UNIT_CLASS,
-];
+/// The erasure letters of the primitives whose boxes are JS primitives.
+const BOXED_PRIMITIVES: &str = "zcbsijfd";
 
 impl Gen<'_, '_> {
+    /// Tells whether instances of class `c` are JS primitives, which `new` does not create
+    /// (dotty's `isHijackedClass`): `String`, the primitives' boxes and the units'.
+    fn is_hijacked(&self, c: SymbolId) -> bool {
+        let name = self.l.u.binary_name(c);
+        let boxed = BOXED_PRIMITIVES.chars().any(|p| lower::boxed_class(p) == Some(name.as_str()));
+        c == self.l.u.defn().string || boxed || name == tasty::defn::BOXED_UNIT || name == BOXED_UNIT_CLASS
+    }
+
     /// Generates call `t` (dotty's `genApply`): a super call, an instantiation, a primitive
     /// operation, a boxing, or a call of a method.
     pub fn gen_apply(&mut self, t: TNodeId, stat: bool) -> Result<Tree> {
@@ -53,7 +48,7 @@ impl Gen<'_, '_> {
         let pos = self.pos_of(t);
         let m = self.l.tpd.sym(fun).expect("a called method");
         let receiver = self.gen_expr(qual)?;
-        let args = self.gen_args(m, args, t)?;
+        let args = self.gen_args(m, args)?;
         let call = self.apply_method_statically(receiver, m, args, &pos)?;
         let class = self.class.expect("a class");
         let in_constructor = self.method.is_some_and(|c| self.is_class_constructor(c));
@@ -81,13 +76,13 @@ impl Gen<'_, '_> {
             return Ok(Tree::new(TreeKind::AsInstanceOf { expr: Box::new(array), tpe }, pos));
         }
         let class = self.l.u.class_symbol(self.l.tpd.tpe(new)).expect("an instantiated class");
-        if HIJACKED_CLASSES.contains(&self.l.u.binary_name(class).as_str()) {
+        if self.is_hijacked(class) {
             return unsupported(self.l.tpd.span(t), "an instance of a boxed primitive class on Scala.js");
         }
         let class_name = self.class_name(class)?;
         let ctor = self.method_ident(ctor, &pos)?;
         let m = self.l.tpd.sym(fun).expect("a constructor");
-        let args = self.gen_args(m, args, t)?;
+        let args = self.gen_args(m, args)?;
         Ok(Tree::new(TreeKind::New { class_name, ctor, args }, pos))
     }
 
@@ -100,7 +95,7 @@ impl Gen<'_, '_> {
             return self.gen_apply_inline(t, fun, args);
         }
         if self.l.u.symbol(m).flags.has(STATIC) {
-            let args = self.gen_args(m, args, t)?;
+            let args = self.gen_args(m, args)?;
             return self.apply_static(m, args, &pos);
         }
         let receiver = match *self.l.tpd.tree(fun) {
@@ -116,7 +111,7 @@ impl Gen<'_, '_> {
             },
         };
         let receiver = self.gen_qualifier(receiver)?;
-        let args = self.gen_args(m, args, t)?;
+        let args = self.gen_args(m, args)?;
         match self.l.u.symbol(m).flags.has(PRIVATE) || self.is_class_constructor(m) {
             true => self.apply_method_statically(receiver, m, args, &pos),
             false => self.apply_method(receiver, m, args, &pos),

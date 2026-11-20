@@ -30,6 +30,9 @@ pub fn declare(l: &mut Lower, td: TNodeId, class: SymbolId) {
         let param = l.u.define(symbol(nme::OUTER, Kind::Param, ctor, Flags::default()));
         l.u.set_info(param, tpe);
         add_params(l, def, ctor, &[param]);
+        if l.backend == crate::Backend::Js {
+            super::leading_params::place_params(l, def, &[syntax::ast::Span::NONE]);
+        }
         for t in terms(l, def, false) {
             pass(l, t, class, param);
         }

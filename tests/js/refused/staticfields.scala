@@ -1,3 +1,4 @@
+// refused: a @static field on Scala.js
 import scala.annotation.static
 
 class Staticfields

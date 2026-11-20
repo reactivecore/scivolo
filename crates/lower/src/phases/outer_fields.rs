@@ -28,6 +28,9 @@ pub fn declare(l: &mut Lower, td: TNodeId, class: SymbolId, outer: SymbolId) {
     let param = l.u.define(symbol(nme::OUTER, Kind::Param, ctor, Flags::default()));
     l.u.set_info(param, tpe);
     super::leading_params::add_params(l, constr, ctor, &[param]);
+    if l.backend == crate::Backend::Js {
+        super::leading_params::place_params(l, constr, &[syntax::ast::Span::NONE]);
+    }
     l.outers.insert(class, (None, param));
     super::outer_ctors::declare(l, td, class);
 }
@@ -189,8 +192,13 @@ fn field_def(l: &mut Lower, field: SymbolId, span: Span) -> TNodeId {
 fn accessor(l: &mut Lower, class: SymbolId, field: SymbolId, span: Span) -> TNodeId {
     let m = outer_accessor(l, class);
     let result = l.u.info(field);
-    let this = l.this(class, span);
-    let read = l.select(this, field, span);
+    let read = match l.backend == crate::Backend::Js {
+        true => l.field_ref(field, span),
+        false => {
+            let this = l.this(class, span);
+            l.select(this, field, span)
+        }
+    };
     let tpt = l.type_tree(result, span);
     l.method_def(m, &[], tpt, read, span)
 }

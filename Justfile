@@ -661,7 +661,8 @@ js-dotty-check name main: fetch-libs
     $(scripts/fetch-scala-js-ld.sh) -q -c --noStdlib -f -z tmp/js/{{ name }}/refjs -mm {{ main }}.main \
         tmp/js/{{ name }}/ref ref/libs/scalajs-javalib-{{ scalajs_version }}.jar \
         ref/libs/scalajs-library_2.13-{{ scalajs_version }}.jar ref/libs/scalajs-scalalib_2.13-3.9.0.jar
-    node tmp/js/{{ name }}/refjs/main.js > tests/js/{{ name }}/{{ name }}.check
+    node tmp/js/{{ name }}/refjs/main.js > tmp/js/{{ name }}/refjs/{{ name }}.check
+    mv tmp/js/{{ name }}/refjs/{{ name }}.check tests/js/{{ name }}/{{ name }}.check
 
 # Print the Scala.js IR files (or the .sjsir files in directories) `paths` as Scala.js prints them.
 [positional-arguments]
