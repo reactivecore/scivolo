@@ -391,6 +391,36 @@ fn overriding_higher_kinded_bounds_meet_from_tasty() {
     assert_eq!(String::from_utf8_lossy(&run.stdout), "Hole(1)\n");
 }
 
+/// The `Fields` of the `Selectable` classes of tests/jvm/tastylib/selectablelib.jar, dotty's
+/// classes of selectablelib/, give tests/jvm/tastylib/selectablefields.scala typed field
+/// selections: `NamedTuple.From` of a case class, also under `NamedTuple.Map` with match types.
+#[test]
+fn selectable_fields_read_from_tasty() {
+    let out = root().join("tmp/jvm-test/selectablefields");
+    let _ = std::fs::remove_dir_all(&out);
+    let lib = root().join("tests/jvm/tastylib/selectablelib.jar");
+    let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
+        .current_dir(root())
+        .arg("--cp")
+        .arg(&lib)
+        .arg("-d")
+        .arg(&out)
+        .arg("tests/jvm/tastylib/selectablefields.scala")
+        .output()
+        .expect("running scivolo-jvm");
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    if Command::new("java").arg("-version").output().is_err() {
+        eprintln!("no java on the PATH: not run");
+        return;
+    }
+    let library = root().join("ref/libs/scala-library-3.9.0.jar");
+    let classpath = format!("{}:{}:{}", out.display(), lib.display(), library.display());
+    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "SelectableFields"]).output();
+    let run = run.expect("java");
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    assert_eq!(String::from_utf8_lossy(&run.stdout), "a\nrow.id row.label\n");
+}
+
 /// scala-cli 3.9.0 compiles tests/jvm/tastylib/user.scala against the jar, and the result runs
 /// on `java -Xverify:all`, when both are on the PATH.
 #[test]
