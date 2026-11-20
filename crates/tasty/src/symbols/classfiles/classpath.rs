@@ -4,10 +4,10 @@
 mod pickles;
 
 use super::super::{SymbolId, Universe, module_class_name};
-use super::class;
 use super::java_sources::JavaSources;
+use super::{JDK_ROOTS, class};
 use crate::types::NameId;
-use classfile::{ACC_MODULE, ACC_PRIVATE, ACC_PROTECTED, ACC_PUBLIC, ACC_STATIC, ClassInfo, Scala};
+use classfile::{ACC_MODULE, ACC_PRIVATE, ACC_PROTECTED, ACC_PUBLIC, ACC_STATIC, ClassInfo, Jdk, Scala};
 use pickles::{Completed, scala2_class};
 use rustc_hash::{FxHashMap, FxHashSet};
 use std::rc::Rc;
@@ -63,11 +63,12 @@ impl JavaClasses {
 
 impl Universe {
     /// Makes the Java classes of the class files of the jars of indices `read` known and enters
-    /// their packages: those of no TASTy file, outside `java.*` and `javax.*`. The library's
+    /// their packages: those of no TASTy file the JDK view does not provide. The library's
     /// runtime stubs of these classes are dropped.
     pub fn use_java_classfiles(&mut self, read: &[usize]) -> std::io::Result<()> {
         let mut jars = self.library.java_classes(read)?;
-        jars.retain(|name, _| !name.starts_with("java/") && !name.starts_with("javax/"));
+        let jdk = &mut self.jdk;
+        jars.retain(|name, _| !jdk_provides(jdk, name));
         let packages: FxHashSet<String> =
             jars.keys().filter_map(|n| n.rsplit_once('/')).map(|(p, _)| p.replace('/', ".")).collect();
         for p in packages {
@@ -226,6 +227,14 @@ pub fn java_class(u: &mut Universe, internal: &str) -> Option<Rc<ClassInfo>> {
         classes.refused_lookups.last.clone_from(refusal);
     }
     classes.read[internal].clone()
+}
+
+/// Tells whether the JDK view provides class `internal` in place of a jar's: a class of a package
+/// of `JDK_ROOTS` that `jdk` has, or without a JDK, any class of `java.*` and `javax.*`.
+fn jdk_provides(jdk: &mut Option<Jdk>, internal: &str) -> bool {
+    let Some(jdk) = jdk else { return internal.starts_with("java/") || internal.starts_with("javax/") };
+    let root = internal.split_once('/').map(|(root, _)| root);
+    root.is_some_and(|r| JDK_ROOTS.contains(&r)) && jdk.class(internal).is_some()
 }
 
 /// Internal name `internal` with dots for its slashes.
