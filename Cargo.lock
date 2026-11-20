@@ -730,6 +730,7 @@ version = "0.2.3"
 dependencies = [
  "clap",
  "rustc-hash",
+ "scivolo-libimage",
  "scivolo-libs",
  "scivolo-macros",
  "scivolo-names",
@@ -746,6 +747,7 @@ name = "scivolo-macros"
 version = "0.2.3"
 dependencies = [
  "scivolo-libs",
+ "scivolo-lower",
  "scivolo-names",
  "scivolo-syntax",
  "scivolo-tasty",
