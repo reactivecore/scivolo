@@ -153,7 +153,7 @@ const STOP: &str = "scala.quoted.runtime.StopMacroExpansion";
 fn failure(thrown: &Thrown, warnings: Reports) -> MacroError {
     let class = thrown.classes.first().map_or("", String::as_str);
     let message = thrown.header.split_once(": ").map_or("", |(_, m)| m);
-    if let Some(what) = message.strip_prefix("scivolo: unsupported: ")
+    if let Some(what) = message.strip_prefix(typer::unpickle::UNSUPPORTED_PREFIX)
         && class == "java.lang.InternalError"
     {
         return MacroError::Unsupported(format!("a macro implementation the VM cannot run: {what}"));
