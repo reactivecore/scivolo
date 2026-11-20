@@ -4,8 +4,11 @@
 //! The tags of the quotes of a file read from TASTy, which dotty's `Staging` finds after the
 //! pickler and our typer while typing a source (`record_quote_tags`).
 
+mod quotes;
+
 use crate::defn::ref_type;
 use crate::tpd::{TNodeId, Tpd, Tree as T};
+use quotes::Quotes;
 use rustc_hash::FxHashSet;
 use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 
@@ -19,29 +22,6 @@ pub fn quote_tags(u: &mut Universe, tpd: &mut Tpd, root: TNodeId) {
     healer.walk(root);
 }
 
-/// The methods a quote, splice and type quote call.
-struct Quotes {
-    quote: SymbolId,
-    splice: SymbolId,
-    type_of: SymbolId,
-    type_class: SymbolId,
-}
-
-impl Quotes {
-    fn of(u: &mut Universe) -> Option<Quotes> {
-        let runtime = module_class(u, "scala.quoted.runtime", "Expr")?;
-        let quoted = module_class(u, "scala.quoted", "Type")?;
-        let type_ref = u.class_ref(tasty::defn::QUOTED_TYPE);
-        let type_class = u.class_symbol(type_ref)?;
-        Some(Quotes {
-            quote: *u.decls_named(runtime, "quote").first()?,
-            splice: *u.decls_named(runtime, "splice").first()?,
-            type_of: *u.decls_named(quoted, "of").first()?,
-            type_class,
-        })
-    }
-}
-
 /// The symbol `t` refers to without a prefix or through its owner's `this`.
 fn this_or_local(u: &Universe, t: TypeId) -> Option<SymbolId> {
     match u.sym_ref(t) {
@@ -49,13 +29,6 @@ fn this_or_local(u: &Universe, t: TypeId) -> Option<SymbolId> {
         Some((Some(p), s)) if u.this_of(p).is_some() => Some(s),
         _ => None,
     }
-}
-
-/// The class of object `name` of package `pkg`.
-fn module_class(u: &mut Universe, pkg: &str, name: &str) -> Option<SymbolId> {
-    let pkg = u.package(pkg)?;
-    let module = u.decls_named(pkg, name).into_iter().find(|&s| u.symbol(s).kind == Kind::Val)?;
-    u.module_class(module)
 }
 
 struct Healer<'a> {
