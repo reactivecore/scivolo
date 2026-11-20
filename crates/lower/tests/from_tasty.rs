@@ -51,13 +51,6 @@ const ACCEPTED: &[(&str, &[Mask])] = &[
     ("macrolib.traced", &[Mask::FreshNumbers, Mask::Columns]),
 ];
 
-/// The TASTy files whose NIR is not yet Scala Native's, each with the part of its failure that
-/// says how: not accepted differences, listed so that a change to them fails the test.
-const OPEN: &[(&str, &str)] = &[
-    ("macrolib.Macros", "HOLE 0 (scala.Int & scala.Any)"),
-    ("macrolib.Searches", "PARAM x$__: scala.Int given"),
-];
-
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
@@ -76,35 +69,63 @@ fn jar_nir(jar: &Path) -> BTreeMap<String, Vec<u8>> {
     out
 }
 
-#[test]
-fn macro_library_lowers_from_tasty_as_scala_native_compiles_it() {
+/// The library jars followed by `jar`, `None` outside CI without the library.
+fn library_and(jar: &Path) -> Option<Vec<PathBuf>> {
     let mut jars = typer::dump::library_jars(&root().join("ref/libs"));
     if !jars[0].exists() && std::env::var_os("CI").is_none() {
         eprintln!("skipped: the library jars are not in ref/libs");
-        return;
+        return None;
     }
+    jars.push(jar.to_owned());
+    Some(jars)
+}
+
+/// The NIR text of `class`, lowered from the TASTy file of `top` in `jar`, one definition each.
+fn lowered(jar: &str, top: &str, class: &str) -> Option<Vec<String>> {
+    let jars = library_and(&root().join(jar))?;
+    let mut open = || Universe::open(&jars).unwrap();
+    let files = FromTasty::new(&mut open).compile(top).unwrap_or_else(|r| panic!("{}", r.what));
+    let file = files.iter().find(|f| f.name == class).unwrap_or_else(|| panic!("{class}"));
+    Some(nir_text::decoded(&file.bytes, &[]))
+}
+
+#[test]
+fn macro_library_lowers_from_tasty_as_scala_native_compiles_it() {
     let jar = root().join("tests/macros/lib/macros.jar");
-    let index = jars.len();
-    jars.push(jar.clone());
+    let Some(jars) = library_and(&jar) else { return };
+    let index = jars.len() - 1;
     let theirs = jar_nir(&jar);
     let mut open = || Universe::open(&jars).unwrap();
     let paths = open().tasty_paths(index);
     let mut failures = Vec::new();
     for path in paths {
         let top = path.strip_suffix(".tasty").unwrap().replace('/', ".");
-        let found = match FromTasty::new(&mut open).compile(&top) {
-            Ok(files) => differences(&top, &files, &theirs),
-            Err(refusal) => vec![format!("{top}: refused: {}", refusal.what)],
-        };
-        match OPEN.iter().find(|(t, _)| *t == top) {
-            Some((_, what)) if !found.iter().any(|f| f.contains(what)) => {
-                failures.push(format!("{top}: no longer {what}: {found:?}"));
-            }
-            Some(_) => {}
-            None => failures.extend(found),
+        match FromTasty::new(&mut open).compile(&top) {
+            Ok(files) => failures.extend(differences(&top, &files, &theirs)),
+            Err(refusal) => failures.push(format!("{top}: refused: {}", refusal.what)),
         }
     }
     assert!(failures.is_empty(), "{} failures:\n{}", failures.len(), failures.join("\n\n"));
+}
+
+#[test]
+fn quote_pattern_givens_are_numbered_per_file() {
+    let jar = "tests/macros/lib/macros.jar";
+    let Some(defns) = lowered(jar, "macrolib.TypePatterns", "macrolib.TypePatterns$") else { return };
+    let text = defns.join("\n");
+    for given in ["<t$given1>", "<t$given2>", "<t$given3>", "<k$given1>", "<v$given1>"] {
+        assert!(text.contains(given), "{given} in {text}");
+    }
+}
+
+#[test]
+fn a_member_whose_body_is_not_read_throws_why() {
+    let Some(defns) = lowered("tests/pickle/probe.jar", "probe.Probe", "probe.Probe$") else { return };
+    let nested =
+        defns.into_iter().find(|d| d.starts_with("def @probe.Probe$::nested(")).expect("probe.Probe$.nested");
+    let why = "\"scivolo: unsupported: unresolved reference read from TASTy\"";
+    let throws = ["classalloc @java.lang.InternalError", why, "  throw %"];
+    assert!(throws.iter().all(|t| nested.contains(t)), "{nested}");
 }
 
 /// The differences of NIR files `files`, lowered from the TASTy file of `top`, from Scala Native's

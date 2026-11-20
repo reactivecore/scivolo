@@ -67,13 +67,15 @@ impl Unpickler<'_> {
         Ok(self.positioned(id, def))
     }
 
-    /// The parameter defined at `id`, its type tree read for a local method, else the type it is
-    /// entered with.
+    /// The parameter defined at `id`, its type tree read for a local method or a member of a local
+    /// class, else the type it is entered with.
     pub fn param(&mut self, id: NodeId) -> Result<TNodeId, Refusal> {
         let sym = self.u.defined_at(self.file, id).ok_or("parameter without a symbol read from TASTy")?;
         let info = self.u.info(sym);
         self.check(info)?;
-        let tpt = match self.u.symbol(sym).owner == Some(self.meth) {
+        let in_term = std::iter::successors(self.u.symbol(self.meth).owner, |&o| self.u.symbol(o).owner)
+            .any(|o| matches!(self.u.symbol(o).kind, Kind::Def | Kind::Val));
+        let tpt = match self.u.symbol(sym).owner == Some(self.meth) && !in_term {
             true => self.bare(T::TypeTree { inferred: false }, Some(info), None),
             false => self.tpt(self.kids(id)[0])?,
         };

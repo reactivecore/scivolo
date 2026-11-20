@@ -47,11 +47,15 @@ impl Unpickler<'_> {
         Ok(self.bare(T::QuotePattern { bindings, body, quotes }, Some(tpe), None))
     }
 
-    /// Defines the given `t$given1: Type[t]` the encoding of a quote pattern binds for its type
-    /// variable `binding` (dotty's `QuotePatterns.encode`).
+    /// Defines the given `t$givenN: Type[t]` the encoding of a quote pattern binds for its type
+    /// variable `binding`, numbered after those of the same name before (dotty's
+    /// `QuotePatterns.encode`).
     fn pattern_given(&mut self, binding: TNodeId) -> Result<(), Refusal> {
         let t = self.tpd.sym(binding).ok_or(PATTERN_SHAPE)?;
-        let name = format!("{}$given1", self.u.symbol(t).name);
+        let stem = format!("{}$given", self.u.symbol(t).name);
+        let numbered = |n: &str| n.strip_prefix(&stem).is_some_and(|d| d.parse::<u32>().is_ok());
+        let before = self.tpd.pattern_givens().filter(|&g| numbered(&self.u.symbol(g).name)).count();
+        let name = format!("{stem}{}", before + 1);
         let given = self.u.define(Symbol {
             name,
             kind: Kind::Val,
