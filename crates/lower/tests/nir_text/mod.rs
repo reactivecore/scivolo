@@ -44,14 +44,14 @@ pub fn masked(text: &str, masks: &[Mask]) -> String {
             rest = &at[name_end..];
             continue;
         }
-        if at.starts_with('"') {
-            let end = at[1..].find('"').map_or(at.len(), |n| n + 2);
-            let quote = masks.contains(&Mask::Columns).then(|| pickled_trees(&at[1..end - 1], masks));
+        if let Some(string) = at.strip_prefix('"') {
+            let end = string.find('"').map_or(string.len(), |n| n + 1);
+            let quote = masks.contains(&Mask::Columns).then(|| pickled_trees(&string[..end - 1], masks));
             match quote.flatten() {
                 Some(trees) => out.push_str(&trees),
-                None => out.push_str(&at[..end]),
+                None => out.push_str(&at[..=end]),
             }
-            rest = &at[end..];
+            rest = &string[end..];
             continue;
         }
         let digits = at[1..].find(|c: char| !c.is_ascii_digit()).map_or(at.len(), |n| n + 1);

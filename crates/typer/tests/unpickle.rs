@@ -99,7 +99,7 @@ fn read_file(u: &mut Universe, path: &str) -> Result<(String, Vec<String>), &'st
 }
 
 /// The members of the fixture whose bodies are not read, with the reason.
-const STUBBED: &[&str] = &["macrolib.Terms$.exprMatchImpl: unresolved reference read from TASTy"];
+const STUBBED: &[&str] = &[];
 
 #[test]
 fn every_tasty_file_of_the_macro_fixture_is_read() {
@@ -122,8 +122,8 @@ fn package_clauses_classes_objects_and_templates_are_read() {
     for part in ["(PackageDef", "sym=\"macrolib\"", "(Import", "sym=\"macrolib.Shown\"", "(Template"] {
         assert!(tree.contains(part), "{part} in {tree}");
     }
-    assert!(tree.contains("(DefDef 1..1@1 sym=\"macrolib.Shown$.auto"), "{tree}");
-    assert!(tree.contains("(ValDef 1..1 sym=\"macrolib.Shown\" [OBJECT]"), "{tree}");
+    assert!(tree.contains("(DefDef 24369..24437@24382 sym=\"macrolib.Shown$.auto"), "{tree}");
+    assert!(tree.contains("(ValDef 24353..24353 sym=\"macrolib.Shown\" [OBJECT]"), "{tree}");
 }
 
 #[test]
@@ -140,17 +140,17 @@ fn quote_and_splice_patterns_are_read() {
 fn a_static_object_referred_to_in_its_own_body_is_an_identifier() {
     let Some((mut u, _)) = with_jar("crates/typer/tests/inlined/lib/lib.jar") else { return };
     let (tree, _) = read_file(&mut u, "inl/SelfRef.tasty").unwrap();
-    assert!(tree.contains("(Ident 1..1@1 sym=\"inl.SelfRef\""), "{tree}");
-    assert!(!tree.contains("(This 1..1@1 sym=\"inl.SelfRef$\""), "{tree}");
+    assert!(tree.contains("(Ident 3586..3593@3586 sym=\"inl.SelfRef\""), "{tree}");
+    assert!(!tree.contains("sym=\"inl.SelfRef$\" :T:inl.SelfRef$ (This"), "{tree}");
 }
 
 #[test]
-fn a_refused_member_body_throws_its_reason() {
+fn a_captured_type_argument_is_read() {
     let Some((mut u, _)) = with_macros() else { return };
     let (tree, stubs) = read_file(&mut u, "macrolib/Terms.tasty").unwrap();
     assert_eq!(stubs, STUBBED);
-    assert!(tree.contains("scivolo: unsupported: unresolved reference read from TASTy"), "{tree}");
-    assert!(tree.contains("java.lang.InternalError"), "{tree}");
+    assert!(tree.contains("sym=\"macrolib.Terms$.exprMatchImpl"), "{tree}");
+    assert!(!tree.contains("java.lang.InternalError"), "{tree}");
 }
 
 #[test]
