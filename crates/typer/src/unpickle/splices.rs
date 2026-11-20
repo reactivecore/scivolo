@@ -7,10 +7,11 @@ use super::{Refusal, Unpickler};
 use crate::defn::ref_type;
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::TName;
-use tasty::tags::{MACRO, OBJECT};
+use tasty::tags::{EXPLICITtpt, MACRO, OBJECT};
 use tasty::{Kind, NodeId, Type};
 
 const NO_RUNTIME: Refusal = "a library without scala.quoted.runtime.Expr";
+const PATTERN_SHAPE: Refusal = "a quote pattern of another shape read from TASTy";
 
 impl Unpickler<'_> {
     /// Whether quotes and splices are read: in a macro's body, or in a whole file.
@@ -26,6 +27,38 @@ impl Unpickler<'_> {
     /// `QUOTE`.
     pub fn quote(&mut self, id: NodeId) -> Result<TNodeId, Refusal> {
         self.runtime_call(id, "quote")
+    }
+
+    /// `QUOTEPATTERN`: `'{ body }` or `'[ body ]` matched with `quotes`, with its type bindings,
+    /// which its case defined.
+    pub fn quote_pattern(&mut self, id: NodeId) -> Result<TNodeId, Refusal> {
+        let k = self.kids(id);
+        let [body, quotes, tpe, bindings @ ..] = &k[..] else { return Err(PATTERN_SHAPE) };
+        let bindings = bindings.iter().map(|&b| self.tpt(b)).collect::<Result<Vec<_>, _>>()?;
+        let quotes = self.term(*quotes)?;
+        let body = match self.tag(*body) {
+            EXPLICITtpt => self.tpt(*body)?,
+            _ => self.term(*body)?,
+        };
+        let (tpe, bindings) = (self.ty(*tpe), self.tpd.list(&bindings));
+        Ok(self.bare(T::QuotePattern { bindings, body, quotes }, Some(tpe), None))
+    }
+
+    /// `SPLICEPATTERN`: `$body`, or `$body[typeargs](args)`.
+    pub fn splice_pattern(&mut self, id: NodeId) -> Result<TNodeId, Refusal> {
+        let k = self.kids(id);
+        let [body, tpe, rest @ ..] = &k[..] else { return Err(PATTERN_SHAPE) };
+        let body = self.term(*body)?;
+        let (mut typeargs, mut args) = (Vec::new(), Vec::new());
+        for &a in rest {
+            match self.tag(a) {
+                EXPLICITtpt => typeargs.push(self.tpt(a)?),
+                _ => args.push(self.term(a)?),
+            }
+        }
+        let tpe = self.ty(*tpe);
+        let (typeargs, args) = (self.tpd.list(&typeargs), self.tpd.list(&args));
+        Ok(self.bare(T::SplicePattern { body, typeargs, args }, Some(tpe), None))
     }
 
     /// `scala.quoted.runtime.Expr.<name>[T](e)` of the expression and type tree at `id`.

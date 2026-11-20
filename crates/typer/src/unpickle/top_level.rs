@@ -45,6 +45,8 @@ pub fn top_level(
         return Err("a TASTy file without trees");
     }
     define_repeated(u)?;
+    let scala = u.package("scala").ok_or("a library without package scala")?;
+    crate::special::define_and_or(u, scala);
     let root = u.root();
     let mut p =
         Unpickler { u, tpd, names, file, meth: root, owner: root, holes: None, stubs: Some(Vec::new()) };

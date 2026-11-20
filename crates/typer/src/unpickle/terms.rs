@@ -93,8 +93,9 @@ impl Unpickler<'_> {
             SPLICE if self.reads_quotes() => self.splice(id)?,
             QUOTE if self.reads_quotes() => self.quote(id)?,
             HOLE if self.holes.is_some() => self.hole(id)?,
-            QUOTEPATTERN | SPLICEPATTERN => return Err("a quote pattern read from TASTy"),
-            QUOTE | SPLICE | HOLE => return Err("quote read from TASTy"),
+            QUOTEPATTERN if self.reads_quotes() => self.quote_pattern(id)?,
+            SPLICEPATTERN if self.reads_quotes() => self.splice_pattern(id)?,
+            QUOTE | SPLICE | HOLE | QUOTEPATTERN | SPLICEPATTERN => return Err("quote read from TASTy"),
             APPLYsigpoly => return Err("signature polymorphic call read from TASTy"),
             _ => self.path(id)?,
         };

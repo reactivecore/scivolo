@@ -94,18 +94,7 @@ fn read_file(u: &mut Universe, path: &str) -> Result<(String, Vec<String>), &'st
 }
 
 /// The members of the fixture whose bodies are not read, with the reason.
-const STUBBED: &[&str] = &[
-    "macrolib.LhReflect$.isOneImpl: a quote pattern read from TASTy",
-    "macrolib.Macros$.describeImpl: a quote pattern read from TASTy",
-    "macrolib.Macros$.elemOfImpl: a quote pattern read from TASTy",
-    "macrolib.Macros$.nestedImpl: a quote pattern read from TASTy",
-    "macrolib.Terms$.exprMatchImpl: unresolved reference read from TASTy",
-    "macrolib.Terms$.openImpl: a quote pattern read from TASTy",
-    "macrolib.Tuples$.sizeOf: unresolved reference read from TASTy",
-    "macrolib.TypePatterns$.kindImpl: a quote pattern read from TASTy",
-    "macrolib.TypePatterns$.emptyOfImpl: a quote pattern read from TASTy",
-    "macrolib.traced.transform: a quote pattern read from TASTy",
-];
+const STUBBED: &[&str] = &["macrolib.Terms$.exprMatchImpl: unresolved reference read from TASTy"];
 
 #[test]
 fn every_tasty_file_of_the_macro_fixture_is_read() {
@@ -133,10 +122,20 @@ fn package_clauses_classes_objects_and_templates_are_read() {
 }
 
 #[test]
+fn quote_and_splice_patterns_are_read() {
+    let Some((mut u, _)) = with_macros() else { return };
+    let (tree, stubs) = read_file(&mut u, "macrolib/TypePatterns.tasty").unwrap();
+    assert!(stubs.is_empty(), "{stubs:?}");
+    assert!(tree.contains("(QuotePattern"), "{tree}");
+    let (tree, _) = read_file(&mut u, "macrolib/Macros.tasty").unwrap();
+    assert!(tree.contains("(SplicePattern"), "{tree}");
+}
+
+#[test]
 fn a_refused_member_body_throws_its_reason() {
     let Some((mut u, _)) = with_macros() else { return };
-    let (tree, stubs) = read_file(&mut u, "macrolib/Tuples.tasty").unwrap();
-    assert_eq!(stubs, ["macrolib.Tuples$.sizeOf: unresolved reference read from TASTy"]);
+    let (tree, stubs) = read_file(&mut u, "macrolib/Terms.tasty").unwrap();
+    assert_eq!(stubs, STUBBED);
     assert!(tree.contains("scivolo: unsupported: unresolved reference read from TASTy"), "{tree}");
     assert!(tree.contains("java.lang.InternalError"), "{tree}");
 }
