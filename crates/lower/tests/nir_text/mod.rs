@@ -12,12 +12,14 @@ pub enum Mask {
     FreshNumbers,
     /// The columns of positions, and the positions of pickled quotes.
     Columns,
+    /// With `Columns`, also the lines of positions.
+    Lines,
     /// How pickled quotes encode their trees: compared as printed, without addresses.
     QuoteEncoding,
 }
 
 /// `text` with the parts `masks` names replaced by `_`: numbers after a `$` or ending a local
-/// name (`<x1>`), and the last number of a position.
+/// name (`<x1>`), and the column, or line and column, of a position.
 pub fn masked(text: &str, masks: &[Mask]) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
@@ -59,6 +61,10 @@ pub fn masked(text: &str, masks: &[Mask]) -> String {
             b'$' => masks.contains(&Mask::FreshNumbers),
             _ => column && masks.contains(&Mask::Columns),
         };
+        if mask && column && masks.contains(&Mask::Lines) {
+            out.truncate(out.trim_end_matches(|c: char| c.is_ascii_digit()).len());
+            out.push('_');
+        }
         match mask && digits > 1 {
             true => out.push_str(&format!("{}_", &at[..1])),
             false => out.push_str(&at[..digits.max(1)]),
