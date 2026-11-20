@@ -16,9 +16,9 @@ use typer::tpd::Tpd;
 struct Cli {
     /// The jar whose TASTy files are read.
     jar: PathBuf,
-    /// The jars it depends on.
-    #[arg(long, value_delimiter = ':')]
-    cp: Vec<PathBuf>,
+    /// The jars it depends on, colon-separated.
+    #[arg(long, default_value = "")]
+    cp: String,
     /// Print one line per file: its path, `read` with its refused bodies, or why it is refused.
     #[arg(long)]
     list: bool,
@@ -38,7 +38,7 @@ fn main() {
     let mut jars = library_jars(&libs);
     let index = jars.len();
     jars.push(jar);
-    jars.extend(cp.into_iter().filter(|j| !j.as_os_str().is_empty()));
+    jars.extend(cp.split(':').filter(|j| !j.is_empty()).map(PathBuf::from));
     let open = || Universe::open(&jars).expect("opening the jars");
     let mut u = open();
     let mut outcomes = Vec::new();
