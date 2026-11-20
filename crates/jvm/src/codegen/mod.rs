@@ -96,6 +96,15 @@ pub fn unit(l: &mut Lower, root: TNodeId, pickles: Pickles) -> Result<Vec<ClassB
     Ok(g.out)
 }
 
+/// Determines the methods of object class `module` that get static forwarders in a class without
+/// members of their names, sorted by source name and descriptor, its bridges forwarded to
+/// themselves (dotty's `addForwarders` as Scala.js's `genStaticForwardersFromModuleClass`).
+pub fn forwarded_methods(l: &mut Lower, module: SymbolId) -> Vec<SymbolId> {
+    let (out, lambdas, classes, tasty) = (Vec::new(), Vec::new(), HashMap::new(), HashMap::new());
+    let mut g = Gen { l, out, lambdas, classes, tasty, jdk: classfile::Jdk::default() };
+    g.forwarded_as(module, None, true).into_iter().map(|f| f.method).collect()
+}
+
 fn unsupported<T>(at: Span, what: impl Into<String>) -> Result<T> {
     Err(Unsupported { at, what: what.into() })
 }

@@ -74,12 +74,18 @@ pub fn transform(l: &mut Lower, root: TNodeId, classes: &[TNodeId]) -> Result<Pe
     let mut nested = Nested { own, named_in: FxHashMap::default() };
     let (mut classes, mut named) = (Vec::new(), FxHashMap::default());
     let in_methods = locals.iter().any(|c| !c.free.in_methods.is_empty());
-    let val_defs = if in_methods { val_def_spans(l, root) } else { FxHashMap::default() };
+    let js = l.backend == crate::Backend::Js;
+    let val_defs = if in_methods || js { val_def_spans(l, root) } else { FxHashMap::default() };
     let mut placement = None;
     for (Local { td, class, named_in, free, .. }, (fields, params)) in locals.into_iter().zip(proxies) {
         let spans: Vec<Span> = free.in_methods.iter().map(|&v| definition_span(l, &val_defs, v)).collect();
         if !l.u.is_trait(class) {
             add_proxies(l, td, class, &free, (&fields, &params), (&spans, &mut nested))?;
+            if js {
+                let param_spans: Vec<Span> =
+                    free.values.iter().map(|&v| definition_span(l, &val_defs, v)).collect();
+                at_definitions(l, td, &param_spans);
+            }
         } else if !params.is_empty() {
             super::local_traits::init_params(l, td, &free.values, &params);
         }
@@ -176,6 +182,18 @@ fn add_proxies(
     let body = l.tpd.list(&stats);
     l.tpd.get_mut(template).tree = Tree::Template { constr, parents, self_, body };
     Ok(())
+}
+
+/// Places the leading constructor parameters of class definition `td` at `spans`, the
+/// definitions of the values they stand for, as dotty's proxies take their coordinates on
+/// Scala.js.
+fn at_definitions(l: &mut Lower, td: TNodeId, spans: &[Span]) {
+    let Some(template) = l.tpd.class_template(td) else { return };
+    let Tree::DefDef { paramss, .. } = *l.tpd.tree(template.constr) else { return };
+    let Some(&first) = l.tpd.clause_items(paramss).first() else { return };
+    for (p, &span) in l.tpd.items(first).to_vec().into_iter().zip(spans) {
+        l.tpd.get_mut(p).span = span;
+    }
 }
 
 /// Makes the references in `t`, outside the classes defined in it, to values `free` refer to

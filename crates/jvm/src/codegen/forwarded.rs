@@ -29,6 +29,17 @@ impl Gen<'_, '_> {
     /// class `companion` has (a primitive class's has no parents). The library classes compiled
     /// in the same run get their bridges and mixin forwarders first.
     pub fn forwarded(&mut self, module: SymbolId, companion: Option<SymbolId>) -> Vec<Forwarded> {
+        self.forwarded_as(module, companion, false)
+    }
+
+    /// `forwarded`, but with the bridges of `module` forwarded to themselves if `bridges`, as
+    /// Scala.js's forwarders do, not to the methods they override.
+    pub fn forwarded_as(
+        &mut self,
+        module: SymbolId,
+        companion: Option<SymbolId>,
+        bridges: bool,
+    ) -> Vec<Forwarded> {
         let conflicting = companion.map(|c| self.conflicting_names(c)).unwrap_or_default();
         let plain = ["java.lang.Object", "scala.Any", "scala.AnyRef", "scala.Matchable"];
         let mut bases = self.l.u.linearization(module);
@@ -63,6 +74,7 @@ impl Gen<'_, '_> {
             let bridge = self.l.is_bridge(m);
             let owner = self.l.u.symbol(m).owner.expect("a member's owner");
             let target = match bridge || self.is_library_made(m) {
+                true if bridges && bridge => Some(m),
                 true => self.bridged(owner, m, &desc),
                 false => {
                     let mixed = self.l.mixed_in_from(m).or_else(|| self.l.jdk_forwarded_from(m));

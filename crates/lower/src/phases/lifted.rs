@@ -13,6 +13,7 @@ use super::walk::children;
 use crate::definitions::{symbol, type_ref};
 use crate::{Lower, Result};
 use rustc_hash::FxHashMap;
+use syntax::ast::Span;
 use tasty::tags::{ARTIFACT, FINAL, PRIVATE, STATIC};
 use tasty::{Flags, Kind, NameId, SymbolId, Type, TypeId};
 use typer::tpd::{TNodeId, Tree};
@@ -36,7 +37,8 @@ pub fn methods(l: &mut Lower, class: SymbolId, functions: &[Function]) -> Result
             true => vec![super::bunched::param(l)],
             false => params.iter().map(|&(p, t)| (l.u.interned_name(p), t)).collect(),
         };
-        let mut method = define(l, home(l, class, f), &name, &f.captured, &params, result, f.instance());
+        let instance = f.instance(l);
+        let mut method = define(l, home(l, class, f), &name, &f.captured, &params, result, instance);
         if bunched {
             method.all_args = Some(super::bunched::define(l, method.sym));
         }
@@ -110,6 +112,7 @@ pub fn lift(
     methods: &[Method],
 ) -> Result<(Vec<TNodeId>, Vec<Adapted>)> {
     let mut plans: Vec<Option<Plan>> = Vec::new();
+    let defined = definition_spans(l, td);
     for (f, method) in functions.iter().zip(methods) {
         let (mut params, result) = signature(l, f)?;
         if let Some(all) = method.all_args {
@@ -135,14 +138,38 @@ pub fn lift(
             f.captured.iter().copied().zip(methods[i].proxies.iter().copied()).collect();
         substitute(l, rhs, &map);
         retarget_returns(l, rhs, f.sym, methods[i].sym);
-        out.push(def(l, f.def, &methods[i], tpt, rhs)?);
+        let proxy_spans: Vec<Option<Span>> = f.captured.iter().map(|v| defined.get(v).copied()).collect();
+        out.push(def(l, f.def, (&methods[i], proxy_spans.clone()), tpt, rhs)?);
         if let Some(adapted) = plans[i].as_ref().and_then(|p| p.adapted.as_ref()) {
             deferred.push((f.sym, f.captured.iter().copied().zip(adapted.proxies.iter().copied()).collect()));
             let closure = f.closure.unwrap_or(f.def);
-            out.push(super::adapted::adapted_def(l, closure, &methods[i], adapted, tpt));
+            let def = super::adapted::adapted_def(l, closure, &methods[i], adapted, tpt);
+            if l.backend == crate::Backend::Js {
+                at_spans(l, def, &proxy_spans);
+            }
+            out.push(def);
         }
     }
     Ok((out, deferred))
+}
+
+/// Places the leading parameters of method definition `def` at `spans`, the others and those
+/// of `None` at none, as erasure makes the parameters of an `$adapted` method.
+fn at_spans(l: &mut Lower, def: TNodeId, spans: &[Option<Span>]) {
+    let Tree::DefDef { paramss, .. } = *l.tpd.tree(def) else { return };
+    let Some(&first) = l.tpd.clause_items(paramss).first() else { return };
+    for (i, p) in l.tpd.items(first).to_vec().into_iter().enumerate() {
+        l.tpd.get_mut(p).span = spans.get(i).copied().flatten().unwrap_or(Span::NONE);
+    }
+}
+
+/// On Scala.js, the spans of the value definitions in `td`, which the proxies of the values
+/// take (dotty's `coord = fv.coord`); empty on other backends.
+fn definition_spans(l: &Lower, td: TNodeId) -> FxHashMap<SymbolId, Span> {
+    match l.backend == crate::Backend::Js {
+        true => super::local_proxies::val_def_spans(l, td),
+        false => FxHashMap::default(),
+    }
 }
 
 /// A private method `name` of `class`, static unless `this`, with proxies of `captured`, then
@@ -226,10 +253,20 @@ fn retarget_returns(l: &mut Lower, t: TNodeId, function: SymbolId, method: Symbo
 }
 
 /// The definition of `method` from function definition `function`: its proxies, then its
-/// parameters, or the array of them.
-fn def(l: &mut Lower, function: TNodeId, method: &Method, tpt: TNodeId, rhs: TNodeId) -> Result<TNodeId> {
+/// parameters, or the array of them; on Scala.js each proxy at the span of `proxy_spans`, none
+/// if `None`.
+fn def(
+    l: &mut Lower,
+    function: TNodeId,
+    (method, proxy_spans): (&Method, Vec<Option<Span>>),
+    tpt: TNodeId,
+    rhs: TNodeId,
+) -> Result<TNodeId> {
     let span = l.tpd.span(function);
-    let mut defs: Vec<TNodeId> = method.proxies.iter().map(|&p| l.param_def(p, span)).collect();
+    let js = l.backend == crate::Backend::Js;
+    let proxy_span = |i: usize| if js { proxy_spans[i].unwrap_or(Span::NONE) } else { span };
+    let mut defs: Vec<TNodeId> =
+        method.proxies.iter().enumerate().map(|(i, &p)| l.param_def(p, proxy_span(i))).collect();
     let Tree::DefDef { paramss, .. } = *l.tpd.tree(function) else { unreachable!("a function") };
     let originals: Vec<TNodeId> =
         l.tpd.clause_items(paramss).iter().flat_map(|&c| l.tpd.items(c).to_vec()).collect();
