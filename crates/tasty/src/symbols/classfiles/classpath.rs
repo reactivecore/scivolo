@@ -234,7 +234,7 @@ pub fn java_class(u: &mut Universe, internal: &str) -> Option<Rc<ClassInfo>> {
 fn jdk_provides(jdk: &mut Option<Jdk>, internal: &str) -> bool {
     let Some(jdk) = jdk else { return internal.starts_with("java/") || internal.starts_with("javax/") };
     let root = internal.split_once('/').map(|(root, _)| root);
-    root.is_some_and(|r| JDK_ROOTS.contains(&r)) && jdk.class(internal).is_some()
+    root.is_some_and(|r| JDK_ROOTS.contains(&r)) && jdk.has_class(internal)
 }
 
 /// Internal name `internal` with dots for its slashes.
