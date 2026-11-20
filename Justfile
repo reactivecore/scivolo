@@ -617,6 +617,32 @@ js-check file: (js-fixture file) (js-build file)
     done
     exit $failed
 
+# Download the Scala.js linker scala-js-ld into tmp/tools.
+fetch-scala-js-ld:
+    scripts/fetch-scala-js-ld.sh >/dev/null
+
+# Link js-build's Scala.js IR of `file` with the Scala.js libraries into
+# tmp/js/<file or directory name>/js/main.js, which runs `main`'s `main` method; `mode` is fast
+# (fastLinkJS) or full (fullLinkJS, through Closure). The IR is checked first.
+js-link file main mode="fast": fetch-libs (js-build file)
+    n=$(basename {{ file }} .scala); rm -rf tmp/js/$n/js; mkdir -p tmp/js/$n/js; \
+    $(scripts/fetch-scala-js-ld.sh) -q -c --noStdlib {{ if mode == "full" { "-u" } else { "-f" } }} \
+        -z tmp/js/$n/js -mm {{ main }}.main tmp/js/$n/out ref/libs/scalajs-javalib-{{ scalajs_version }}.jar \
+        ref/libs/scalajs-library_2.13-{{ scalajs_version }}.jar ref/libs/scalajs-scalalib_2.13-3.9.0.jar
+
+# Run js-link's program under node and compare its output with tests/js/<name>/<name>.check if
+# there is one (where Scala.js prints otherwise, e.g. `6.0` as `6`), else with the file's `.check`.
+js-run file main mode="fast": (js-link file main mode)
+    #!/usr/bin/env bash
+    set -euo pipefail
+    f={{ file }}
+    n=$(basename "$f" .scala)
+    check=tests/js/$n/$n.check
+    if [ ! -f "$check" ]; then
+        if [ -d "$f" ]; then check=$(ls "$f"/*.check); else check="${f%.scala}.check"; fi
+    fi
+    node tmp/js/$n/js/main.js | diff - "$check"
+
 # Print the Scala.js IR files (or the .sjsir files in directories) `paths` as Scala.js prints them.
 [positional-arguments]
 js-print +paths:
