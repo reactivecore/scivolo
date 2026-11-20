@@ -1,9 +1,9 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/core/tasty/TreeUnpickler.scala
 //   compiler/src/dotty/tools/dotc/typer/TypeAssigner.scala
-//! dotty's `TreeUnpickler.readTree` for the bodies of the library's inline methods: TASTy trees
-//! read into typed trees, typed as `TypeAssigner` types them, in the spans of the library's
-//! source. Bodies outside the subset read are refused.
+//! dotty's `TreeUnpickler.readTree` for the bodies of the library's inline methods and for whole
+//! files: TASTy trees read into typed trees, typed as `TypeAssigner` types them, in the spans of
+//! the library's source. Bodies outside the subset read are refused.
 
 mod admitted;
 mod annotation_defaults;
@@ -78,13 +78,19 @@ pub fn member_def(
     names: &mut Names,
     sym: SymbolId,
 ) -> Result<TNodeId, Refusal> {
+    let (file, id) = definition_tree(u, sym)?;
+    let mut unpickler = Unpickler { u, tpd, names, file, meth: sym, owner: sym, holes: None, stubs: None };
+    unpickler.member_def(id)
+}
+
+/// The tree of definition `sym` of the classpath, in a readable TASTy file.
+fn definition_tree(u: &mut Universe, sym: SymbolId) -> Result<(FileId, NodeId), Refusal> {
     let Some((file, id)) = u.symbol(sym).tree else { return Err("a definition without TASTy") };
     if u.body_info(file).is_err() {
         return Err("a definition of an unreadable TASTy file");
     }
     define_repeated(u)?;
-    let mut unpickler = Unpickler { u, tpd, names, file, meth: sym, owner: sym, holes: None, stubs: None };
-    unpickler.member_def(id)
+    Ok((file, id))
 }
 
 /// The annotations of definition `sym` of the classpath, read from its TASTy.
@@ -94,11 +100,7 @@ pub fn annotations(
     names: &mut Names,
     sym: SymbolId,
 ) -> Result<Vec<TNodeId>, Refusal> {
-    let Some((file, id)) = u.symbol(sym).tree else { return Err("a definition without TASTy") };
-    if u.body_info(file).is_err() {
-        return Err("a definition of an unreadable TASTy file");
-    }
-    define_repeated(u)?;
+    let (file, id) = definition_tree(u, sym)?;
     let mut unpickler = Unpickler { u, tpd, names, file, meth: sym, owner: sym, holes: None, stubs: None };
     unpickler.annotations(id)
 }

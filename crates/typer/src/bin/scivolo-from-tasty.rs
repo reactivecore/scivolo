@@ -38,14 +38,17 @@ fn main() {
     let mut jars = library_jars(&libs);
     let index = jars.len();
     jars.push(jar);
-    jars.extend(cp);
+    jars.extend(cp.into_iter().filter(|j| !j.as_os_str().is_empty()));
     let open = || Universe::open(&jars).expect("opening the jars");
     let mut u = open();
     let mut outcomes = Vec::new();
     for path in u.tasty_paths(index) {
         let run = std::panic::catch_unwind(AssertUnwindSafe(|| read(&mut u, &path)));
         let outcome = run.unwrap_or_else(|e| {
-            let text = e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string()));
+            let text = e
+                .downcast_ref::<String>()
+                .cloned()
+                .or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string()));
             Outcome::Refused(format!("panic: {}", text.unwrap_or_default().lines().next().unwrap_or("")))
         });
         if matches!(&outcome, Outcome::Refused(r) if r.starts_with("panic")) {
@@ -94,7 +97,11 @@ fn summary(outcomes: &[Outcome]) {
         }
     }
     let bodies: usize = stubbed.values().sum();
-    println!("files: {}  read: {read}  refused: {}  refused bodies in read files: {bodies}", outcomes.len(), outcomes.len() - read);
+    println!(
+        "files: {}  read: {read}  refused: {}  refused bodies in read files: {bodies}",
+        outcomes.len(),
+        outcomes.len() - read
+    );
     for (title, counts) in [("refused files", refused), ("refused bodies", stubbed)] {
         let mut by_count: Vec<(&str, usize)> = counts.into_iter().collect();
         by_count.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));

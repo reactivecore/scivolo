@@ -31,7 +31,12 @@ pub struct TopLevel {
 /// a body that throws `java.lang.InternalError("scivolo: unsupported: <reason>")`, listed in
 /// `stubbed`. Refused, by reason: a file pickled from Java or as an outline, a refused
 /// signature, parent, self type or template statement, and a refused top-level value.
-pub fn top_level(u: &mut Universe, tpd: &mut Tpd, names: &mut Names, file: FileId) -> Result<TopLevel, Refusal> {
+pub fn top_level(
+    u: &mut Universe,
+    tpd: &mut Tpd,
+    names: &mut Names,
+    file: FileId,
+) -> Result<TopLevel, Refusal> {
     if u.body_info(file).is_err() {
         return Err("an unreadable TASTy file");
     }
@@ -40,9 +45,10 @@ pub fn top_level(u: &mut Universe, tpd: &mut Tpd, names: &mut Names, file: FileI
     }
     define_repeated(u)?;
     let root = u.root();
-    let mut p = Unpickler { u, tpd, names, file, meth: root, owner: root, holes: None, stubs: Some(Vec::new()) };
+    let mut p =
+        Unpickler { u, tpd, names, file, meth: root, owner: root, holes: None, stubs: Some(Vec::new()) };
     let roots = p.ast().roots().to_vec();
-    let stats = roots.into_iter().map(|r| p.top_level_stat(r)).collect::<Result<Vec<_>, _>>()?;
+    let stats = p.top_level_stats(roots)?;
     let pid = p.package_ident(root, names::nme::ROOT_PKG);
     let tree = p.package_def(pid, &stats);
     Ok(TopLevel { tree, stubbed: p.stubs.unwrap_or_default() })
@@ -50,14 +56,29 @@ pub fn top_level(u: &mut Universe, tpd: &mut Tpd, names: &mut Names, file: FileI
 
 impl Unpickler<'_> {
     /// A statement of a package clause (dotty's `readIndexedStat`).
-    fn top_level_stat(&mut self, id: NodeId) -> Result<TNodeId, Refusal> {
+    fn top_level_stat(&mut self, id: NodeId) -> Result<Option<TNodeId>, Refusal> {
         match self.tag(id) {
-            PACKAGE => self.package_clause(id),
-            TYPEDEF => self.type_def(id),
-            VALDEF | DEFDEF => self.member(id),
-            IMPORT | EXPORT => self.import_or_export(id),
-            _ => self.term(id),
+            PACKAGE => self.package_clause(id).map(Some),
+            TYPEDEF => self.type_def(id).map(Some),
+            VALDEF | DEFDEF => self.member(id).map(Some),
+            IMPORT | EXPORT => self.import_kept(id),
+            _ => self.term(id).map(Some),
         }
+    }
+
+    /// The import or export at `id`; in a whole file, none for an import whose path is not
+    /// read, as the typed trees it scoped refer to symbols and `FirstTransform` drops imports.
+    pub fn import_kept(&mut self, id: NodeId) -> Result<Option<TNodeId>, Refusal> {
+        match self.import_or_export(id) {
+            Err(_) if self.stubs.is_some() && self.tag(id) == IMPORT => Ok(None),
+            read => read.map(Some),
+        }
+    }
+
+    /// The statements at `ids` of a package clause, the imports not kept left out.
+    fn top_level_stats(&mut self, ids: Vec<NodeId>) -> Result<Vec<TNodeId>, Refusal> {
+        let read = ids.into_iter().map(|s| self.top_level_stat(s)).collect::<Result<Vec<_>, _>>()?;
+        Ok(read.into_iter().flatten().collect())
     }
 
     /// `PACKAGE`: a package clause with its statements, owned by the package.
@@ -70,7 +91,7 @@ impl Unpickler<'_> {
         let full = names.get(ast.node(ast.deref(pid)).a as usize).cloned().unwrap_or_default();
         let pkg = self.u.enter_package(&full);
         let outer = std::mem::replace(&mut self.owner, pkg);
-        let read = stats.into_iter().map(|s| self.top_level_stat(s)).collect::<Result<Vec<_>, _>>();
+        let read = self.top_level_stats(stats);
         self.owner = outer;
         let simple = self.u.symbol(pkg).name.clone();
         let pid = self.package_ident(pkg, &simple);

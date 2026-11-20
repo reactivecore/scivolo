@@ -418,6 +418,15 @@ typer-report filter="":
     cargo build -q --release -p scivolo-typer
     python3 scripts/typer-tests.py report {{ filter }}
 
+# Read every TASTy file of `jar` whole, against the library and the colon-separated jars `cp`, as
+# `-from-tasty` reads it; count the files read and refused and the member bodies refused, by
+# reason. One line per file in tmp/from-tasty/<jar name>.tsv. Not in `ci`.
+from-tasty-report jar cp="":
+    cargo build -q --release -p scivolo-typer
+    mkdir -p tmp/from-tasty
+    target/release/scivolo-from-tasty '{{ jar }}' --cp '{{ cp }}' --list > "tmp/from-tasty/$(basename '{{ jar }}' .jar).tsv"
+    grep -v '\.tasty	' "tmp/from-tasty/$(basename '{{ jar }}' .jar).tsv"
+
 # Type tests/programs, tests/pos and tests/neg (those whose paths contain `filter`) with errors
 # taking precedence over unsupported constructs, and list the false errors: those at an offset
 # where dotty reports none (neg: by typer-oracle's output). Results in tmp/typer/3.9.0/stress.tsv.

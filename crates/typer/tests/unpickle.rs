@@ -69,6 +69,78 @@ fn polymorphic_function_parameters_are_read() {
     }
 }
 
+/// The library with `tests/macros/lib/macros.jar`, and the index of the latter.
+fn with_macros() -> Option<(Universe, usize)> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut jars = library_jars(&root.join("ref/libs"));
+    if let Some(missing) = jars.iter().find(|j| !j.exists()) {
+        assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", missing.display());
+        return None;
+    }
+    let index = jars.len();
+    jars.push(root.join("tests/macros/lib/macros.jar"));
+    Some((Universe::open(&jars).expect("the library"), index))
+}
+
+/// The TASTy file `path` of the library read whole, printed, with its stubbed members.
+fn read_file(u: &mut Universe, path: &str) -> Result<(String, Vec<String>), &'static str> {
+    let file = u.load_file(path).expect("a readable file").expect("a file of the library");
+    let (mut tpd, mut names) = (Tpd::default(), Names::default());
+    let read = typer::unpickle::top_level(u, &mut tpd, &mut names, file)?;
+    let stubbed = read.stubbed.iter().map(|s| format!("{}: {}", u.full_name(s.member), s.reason)).collect();
+    let mut p = Printer { tpd: &tpd, names: &names, u, out: String::new(), source_len: 0 };
+    p.tree(read.tree);
+    Ok((p.out, stubbed))
+}
+
+/// The members of the fixture whose bodies are not read, with the reason.
+const STUBBED: &[&str] = &[
+    "macrolib.LhReflect$.isOneImpl: a quote pattern read from TASTy",
+    "macrolib.Macros$.describeImpl: a quote pattern read from TASTy",
+    "macrolib.Macros$.elemOfImpl: a quote pattern read from TASTy",
+    "macrolib.Macros$.nestedImpl: a quote pattern read from TASTy",
+    "macrolib.Terms$.exprMatchImpl: unresolved reference read from TASTy",
+    "macrolib.Terms$.openImpl: a quote pattern read from TASTy",
+    "macrolib.Tuples$.sizeOf: unresolved reference read from TASTy",
+    "macrolib.TypePatterns$.kindImpl: a quote pattern read from TASTy",
+    "macrolib.TypePatterns$.emptyOfImpl: a quote pattern read from TASTy",
+    "macrolib.traced.transform: a quote pattern read from TASTy",
+];
+
+#[test]
+fn every_tasty_file_of_the_macro_fixture_is_read() {
+    let Some((mut u, index)) = with_macros() else { return };
+    let paths = u.tasty_paths(index);
+    assert!(paths.len() > 20, "{paths:?}");
+    let mut stubbed = Vec::new();
+    for path in paths {
+        let (_, stubs) = read_file(&mut u, &path).unwrap_or_else(|r| panic!("{path}: {r}"));
+        stubbed.extend(stubs);
+    }
+    assert_eq!(stubbed, STUBBED);
+}
+
+#[test]
+fn package_clauses_classes_objects_and_templates_are_read() {
+    let Some((mut u, _)) = with_macros() else { return };
+    let (tree, stubs) = read_file(&mut u, "macrolib/Shown.tasty").unwrap();
+    assert!(stubs.is_empty());
+    for part in ["(PackageDef", "sym=\"macrolib\"", "(Import", "sym=\"macrolib.Shown\"", "(Template"] {
+        assert!(tree.contains(part), "{part} in {tree}");
+    }
+    assert!(tree.contains("(DefDef 1..1@1 sym=\"macrolib.Shown$.auto"), "{tree}");
+    assert!(tree.contains("(ValDef 1..1 sym=\"macrolib.Shown\" [OBJECT]"), "{tree}");
+}
+
+#[test]
+fn a_refused_member_body_throws_its_reason() {
+    let Some((mut u, _)) = with_macros() else { return };
+    let (tree, stubs) = read_file(&mut u, "macrolib/Tuples.tasty").unwrap();
+    assert_eq!(stubs, ["macrolib.Tuples$.sizeOf: unresolved reference read from TASTy"]);
+    assert!(tree.contains("scivolo: unsupported: unresolved reference read from TASTy"), "{tree}");
+    assert!(tree.contains("java.lang.InternalError"), "{tree}");
+}
+
 #[test]
 fn annotated_type_trees_are_read() {
     let Some(mut u) = universe() else { return };

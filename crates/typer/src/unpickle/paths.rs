@@ -55,7 +55,7 @@ impl Unpickler<'_> {
                 let class_tpe = crate::defn::applied(self.u, class, vec![tpe]);
                 Ok(self.bare(T::ClassLiteral { tpe }, Some(class_tpe), None))
             }
-            _ => Err("a tree of another kind in a library inline body"),
+            _ => Err("a tree of another kind read from TASTy"),
         }
     }
 
@@ -81,7 +81,7 @@ impl Unpickler<'_> {
     /// `this` of type `tpe`, its qualifier empty.
     fn this_tree(&mut self, tpe: TypeId) -> Result<TNodeId, Refusal> {
         let Some(c) = self.u.this_of(tpe) else {
-            return Err("this of another kind in a library inline body");
+            return Err("this of another kind read from TASTy");
         };
         let cls = self.u.class_symbol(c);
         let empty = TName { name: self.names.intern(""), is_type: true };
@@ -95,7 +95,7 @@ impl Unpickler<'_> {
         let (prefix, s) = match *self.u.ty(tpe) {
             Type::Package(p) => (None, p),
             Type::Sym(p, s) => (p, s),
-            _ => return Err("a path of another kind in a library inline body"),
+            _ => return Err("a path of another kind read from TASTy"),
         };
         if self.u.symbol(s).flags.has(OBJECT)
             && let Some(class) = self.u.module_class(s)
@@ -112,7 +112,7 @@ impl Unpickler<'_> {
         let qualifier = match *self.u.ty(p) {
             Type::This(_) => self.this_tree(p)?,
             Type::Sym(..) | Type::Package(_) => self.ref_tree(p)?,
-            _ => return Err("a path through a prefix of another kind in a library inline body"),
+            _ => return Err("a path through a prefix of another kind read from TASTy"),
         };
         Ok(self.bare(T::Select { qualifier, name }, Some(tpe), Some(s)))
     }

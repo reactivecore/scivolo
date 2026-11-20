@@ -29,7 +29,8 @@ pub fn type_annotation(
     }
     define_repeated(u)?;
     let owner = u.package("scala").ok_or("a library without package scala")?;
-    let mut unpickler = Unpickler { u, tpd, names, file: tree.file, meth: owner, owner, holes: None, stubs: None };
+    let mut unpickler =
+        Unpickler { u, tpd, names, file: tree.file, meth: owner, owner, holes: None, stubs: None };
     let read = unpickler.term(tree.node)?;
     let mut todo = vec![read];
     while let Some(t) = todo.pop() {

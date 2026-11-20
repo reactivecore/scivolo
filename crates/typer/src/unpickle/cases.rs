@@ -15,13 +15,13 @@ impl Unpickler<'_> {
     /// `MATCH` of a selector, or a `summonFrom` without one; typed as its cases' lub.
     pub fn match_(&mut self, id: NodeId) -> Result<TNodeId, Refusal> {
         let View::Match { prefix, sel, cases } = view(self.ast(), id) else {
-            return Err("match of another kind in a library inline body");
+            return Err("match of another kind read from TASTy");
         };
         let kind = match (prefix, sel) {
             (Some(INLINE) | Some(IMPLICIT), _) | (_, None) => MatchKind::Inline,
             (Some(SUBMATCH), _) => MatchKind::Sub,
             (None, _) => MatchKind::Plain,
-            (Some(_), _) => return Err("match of another kind in a library inline body"),
+            (Some(_), _) => return Err("match of another kind read from TASTy"),
         };
         let cases = cases.to_vec();
         let selector = sel.map(|s| self.term(s)).transpose()?;
@@ -70,7 +70,7 @@ impl Unpickler<'_> {
 
     fn case_def(&mut self, id: NodeId) -> Result<TNodeId, Refusal> {
         let View::CaseDef { pat, rhs, guard } = view(self.ast(), id) else {
-            return Err("case of another kind in a library inline body");
+            return Err("case of another kind read from TASTy");
         };
         self.define_type_binds(pat);
         let pat = self.term(pat)?;
@@ -84,7 +84,7 @@ impl Unpickler<'_> {
     pub fn bind(&mut self, id: NodeId) -> Result<TNodeId, Refusal> {
         let k = self.kids(id);
         if matches!(self.tag(self.ast().deref(k[0])), TYPEBOUNDS) {
-            return Err("type binding in a library inline body");
+            return Err("type binding read from TASTy");
         }
         let sym = match self.u.defined_at(self.file, id) {
             Some(s) => s,
@@ -126,8 +126,7 @@ impl Unpickler<'_> {
 
     /// `BIND` of a type in a pattern's type tree: the type variable `define_type_binds` defined.
     pub fn type_bind(&mut self, id: NodeId) -> Result<TNodeId, Refusal> {
-        let s =
-            self.u.defined_at(self.file, id).ok_or("type binding outside a case in a library inline body")?;
+        let s = self.u.defined_at(self.file, id).ok_or("type binding outside a case read from TASTy")?;
         let k = self.kids(id);
         let info = self.u.info(s);
         let body = match self.tag(k[1]) == IDENTtpt && self.name(k[1]) == nme::WILDCARD {

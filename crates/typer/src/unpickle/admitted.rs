@@ -36,9 +36,7 @@ fn refusal(u: &mut Universe, t: TypeId, bound: &[(tasty::FileId, NameId)]) -> Op
                 return Some(part);
             }
             Type::Local(b, n) if bound.iter().any(|(f, m)| *f == b.0 && *m == n) => None,
-            Type::Other(_) | Type::Local(..) | Type::PackageName(_) => {
-                Some("undecoded type in a library inline body")
-            }
+            Type::Other(_) | Type::Local(..) | Type::PackageName(_) => Some("undecoded type read from TASTy"),
             Type::TypeRef(p, n) | Type::TermRef(p, n) => {
                 let is_type = u.type_ref(part).is_some();
                 match u.resolve(p, n, is_type) {
@@ -48,7 +46,7 @@ fn refusal(u: &mut Universe, t: TypeId, bound: &[(tasty::FileId, NameId)]) -> Op
                     None if !is_type && u.name(n) == nme::APPLY && u.poly_function_apply_of(p).is_some() => {
                         None
                     }
-                    None => Some("unresolved reference in a library inline body"),
+                    None => Some("unresolved reference read from TASTy"),
                 }
             }
             _ => None,
