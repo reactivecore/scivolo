@@ -25,7 +25,7 @@ impl Unpickler<'_> {
             };
             return Ok(self.bare(T::Ident { name }, Some(tpe), sym));
         }
-        let sym = self.symbol_of(tpe).ok_or("identifier of an unknown symbol in a library inline body")?;
+        let sym = self.symbol_of(tpe).ok_or("identifier of an unknown symbol read from TASTy")?;
         Ok(self.bare(T::Ident { name }, Some(tpe), Some(sym)))
     }
 
@@ -64,6 +64,7 @@ impl Unpickler<'_> {
                 (self.at_signature(found, id, is_type)?, revealed)
             }
         };
+        let sym = super::concrete::preferred(self.u, prefix, sym);
         Ok(self.selection(id, qual, prefix, sym, is_type))
     }
 
@@ -76,7 +77,7 @@ impl Unpickler<'_> {
             Some((p, n)) => self.u.resolve(p, n, true),
             None => self.u.class_symbol(owner),
         };
-        let owner = owner.ok_or("selection in an unknown class in a library inline body")?;
+        let owner = owner.ok_or("selection in an unknown class read from TASTy")?;
         let tpe = self.tpd.tpe(qual);
         let prefix = self.widen_if_unstable(tpe);
         let name = self.name(id);
@@ -126,8 +127,8 @@ impl Unpickler<'_> {
         };
         match matching[..] {
             [s] => Ok(s),
-            [] => Err("selection of an unknown member in a library inline body"),
-            _ => Err("selection of an overloaded member in a library inline body"),
+            [] => Err("selection of an unknown member read from TASTy"),
+            _ => Err("selection of an overloaded member read from TASTy"),
         }
     }
 
@@ -143,7 +144,7 @@ impl Unpickler<'_> {
     pub fn qual_this(&mut self, id: NodeId) -> Result<TNodeId, Refusal> {
         let qual_id = self.kids(id)[0];
         let class = self.ty(qual_id);
-        let cls = self.u.class_symbol(class).ok_or("this of an unknown class in a library inline body")?;
+        let cls = self.u.class_symbol(class).ok_or("this of an unknown class read from TASTy")?;
         let tpe = type_ref(self.u, cls);
         let name = self.tname(qual_id, true);
         let qual = self.bare(T::Ident { name }, None, None);

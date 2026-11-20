@@ -91,7 +91,7 @@ impl Unpickler<'_> {
                 self.bare(T::LambdaTypeTree { tparams, body }, Some(tpe), None)
             }
             REFINEDtpt | MATCHtpt | BLOCK | HOLE => {
-                return Err("type tree of another kind in a library inline body");
+                return Err("type tree of another kind read from TASTy");
             }
             _ => {
                 let tpe = self.ty(id);

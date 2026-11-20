@@ -29,6 +29,29 @@ pub fn special(u: &mut Universe, owner: SymbolId, name: &str, kind: Kind, flags:
     })
 }
 
+/// The info of `scala.&` if `and`, else of `scala.|`: `[X0, X1] =>> X0 & X1` or `X0 | X1`
+/// (dotty's `Definitions.andType`, `orType`).
+pub fn and_or_alias(u: &mut Universe, and: bool) -> tasty::TypeId {
+    let binder = u.fresh_binder();
+    let bounds = u.intern_type(Type::Bounds(tasty::NOTHING, tasty::ANY));
+    let params = [(u.intern_name("X0"), bounds), (u.intern_name("X1"), bounds)];
+    let (a, b) = (u.intern_type(Type::Param(binder, 0)), u.intern_type(Type::Param(binder, 1)));
+    let result = u.intern_type(if and { Type::And(a, b) } else { Type::Or(a, b, false) });
+    let lambda = u.intern_lambda(binder, &params, result);
+    u.intern_type(Type::Alias(lambda))
+}
+
+/// Defines `scala.&` and `scala.|` in package `scala` unless the universe has them.
+pub fn define_and_or(u: &mut Universe, scala: SymbolId) {
+    for (name, and) in [(nme::AND, true), (nme::OR, false)] {
+        if entered(u, scala, name, Kind::Type).is_none() {
+            let s = special(u, scala, name, Kind::Type, Flags::default().with(tasty::tags::SYNTHETIC));
+            let alias = and_or_alias(u, and);
+            u.set_info(s, alias);
+        }
+    }
+}
+
 /// dotty's `<special-ops>.spread[T](x$0: Any): T`, defined if no one has.
 pub fn spread_method(u: &mut Universe) -> SymbolId {
     let ops = u.enter_package(nme::OPS_PACKAGE);

@@ -117,10 +117,10 @@ impl Unpickler<'_> {
         let Some((binder, params, result)) =
             self.u.method(info).map(|m| (m.binder, m.params.to_vec(), m.result))
         else {
-            return Err("application of a value in a library inline body");
+            return Err("application of a value read from TASTy");
         };
         if params.len() != args.len() {
-            return Err("application with missing arguments in a library inline body");
+            return Err("application with missing arguments read from TASTy");
         }
         let part = self.tpd.meth_part(fun);
         let curried = self.u.method(result).is_some();
@@ -134,7 +134,7 @@ impl Unpickler<'_> {
                     }
                     result = constructed(self.u, result, class);
                 }
-                _ => return Err("constructor call in a library inline body"),
+                _ => return Err("constructor call read from TASTy"),
             }
         }
         let names: Vec<NameId> = params.into_iter().map(|(n, _)| n).collect();
@@ -148,10 +148,10 @@ impl Unpickler<'_> {
         let Some((binder, params, result)) =
             self.u.poly(info).map(|p| (p.binder, p.params.to_vec(), p.result))
         else {
-            return Err("type application of a value in a library inline body");
+            return Err("type application of a value read from TASTy");
         };
         if params.len() != args.len() {
-            return Err("type application with missing arguments in a library inline body");
+            return Err("type application with missing arguments read from TASTy");
         }
         let names: Vec<NameId> = params.into_iter().map(|(n, _)| n).collect();
         let args: Vec<TypeId> = args.iter().map(|&a| self.tpd.tpe(a)).collect();

@@ -88,7 +88,7 @@ fn unpickler<'a>(
     let file = u.load_quote(bytes).map_err(|_| "a quote of unreadable TASTy")?;
     let root = *u.file(file).0.roots().first().ok_or("an empty quote")?;
     super::define_repeated(u)?;
-    let p = Unpickler { u, tpd, names, file, meth: owner, owner, holes: Some(Vec::new()) };
+    let p = Unpickler { u, tpd, names, file, meth: owner, owner, holes: Some(Vec::new()), stubs: None };
     Ok((p, root))
 }
 

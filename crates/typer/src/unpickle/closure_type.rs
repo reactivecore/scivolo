@@ -16,7 +16,7 @@ type Params<'a> = (Binder, &'a [TypeId], SymbolId);
 impl Unpickler<'_> {
     /// The function type of the closure of local method `meth`.
     pub fn function_type(&mut self, meth: TNodeId) -> Result<TypeId, Refusal> {
-        let s = self.tpd.sym(meth).ok_or("closure of an unknown method in a library inline body")?;
+        let s = self.tpd.sym(meth).ok_or("closure of an unknown method read from TASTy")?;
         let info = self.u.info(s);
         if self.u.poly(info).is_some() || self.u.has_erased_params(info) {
             let poly_function = self.u.class_ref(crate::defn::POLY_FUNCTION);
@@ -26,7 +26,7 @@ impl Unpickler<'_> {
         let Some((binder, params, result, contextual)) =
             self.u.method(info).map(|m| (m.binder, m.params.to_vec(), m.result, m.contextual))
         else {
-            return Err("closure of a method without parameters in a library inline body");
+            return Err("closure of a method without parameters read from TASTy");
         };
         let types: Vec<TypeId> = params.iter().map(|&(_, p)| p).collect();
         let dependent = mentions_params(self.u, result, binder, Some(s));
@@ -34,7 +34,7 @@ impl Unpickler<'_> {
             true => self.approx(result, 1, (binder, &types, s)),
             false => Some(Approx::Exact(result)),
         };
-        let approx = approx.ok_or("dependent closure in a library inline body")?.hi();
+        let approx = approx.ok_or("dependent closure read from TASTy")?.hi();
         let kind = if contextual { "ContextFunction" } else { "Function" };
         let class = self.class_symbol(&format!("scala.{kind}{}", params.len()))?;
         let function = crate::defn::applied(self.u, class, types.into_iter().chain([approx]).collect());

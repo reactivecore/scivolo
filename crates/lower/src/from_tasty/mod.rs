@@ -1,0 +1,100 @@
+// Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
+//   compiler/src/dotty/tools/dotc/fromtasty/TASTYRun.scala
+//   compiler/src/dotty/tools/dotc/fromtasty/ReadTasty.scala
+//! The NIR of a library's TASTy files, as dotty's `-from-tasty` run compiles them.
+
+mod source;
+
+use crate::units::at_point;
+use crate::{Backend, NirFile, Refusal};
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use syntax::config::Config;
+use syntax::diag::{Diagnostics, Level};
+use syntax::names::{FreshNames, Names};
+use syntax::source::Sources;
+use tasty::Universe;
+use typer::Fallback;
+use typer::inlining::{AnnotationCall, Annotations, Expanded, Lent, MacroCall, MacroError, Macros};
+use typer::tpd::Tpd;
+
+/// The refusal of a macro call in a file read from TASTy.
+const NESTED_MACRO: &str = "a macro call in a macro implementation read from TASTy";
+
+/// Lowers TASTy files of a library to NIR, each in a universe of its own.
+pub struct FromTasty<'a> {
+    /// Opens a universe over the library and the jars the files are read from.
+    open: &'a mut dyn FnMut() -> Universe,
+}
+
+impl<'a> FromTasty<'a> {
+    /// Creates the lowering of files read from the universes `open` gives.
+    pub fn new(open: &'a mut dyn FnMut() -> Universe) -> Self {
+        FromTasty { open }
+    }
+
+    /// Compiles the TASTy file of top-level name `top` (`a.B` for `a/B.tasty`) into the NIR files
+    /// of its top-level classes and objects, as dotty's `-from-tasty` run does
+    /// (`TASTYRun`, `ReadTasty.readTASTY`) with Scala Native's phases: reads it whole
+    /// (`unpickle::top_level`), expands its inline calls (`Units::finish_unpickled`), then runs
+    /// the lowering. A member whose body is not read throws `java.lang.InternalError` with why.
+    /// Refused, with the name: no such file, a file without positions, a refused read, a macro
+    /// call, or an inline call or tree the inlining or lowering does not support.
+    pub fn compile(&mut self, top: &str) -> Result<Vec<NirFile>, Refusal> {
+        let mut u = (self.open)();
+        let run = catch_unwind(AssertUnwindSafe(|| lowered(&mut u, top)));
+        let lowered = run.unwrap_or_else(|panic| Err(crate::output::panicked(&*panic)));
+        lowered.map_err(|what| Refusal { what: format!("{what} ({top})"), diags: Diagnostics::default() })
+    }
+}
+
+/// The NIR files of the TASTy file of top-level name `top` in `u`, or why not.
+fn lowered(u: &mut Universe, top: &str) -> Result<Vec<NirFile>, String> {
+    let path = format!("{}.tasty", top.replace('.', "/"));
+    let file = u.load_file(&path).map_err(|e| format!("an unreadable TASTy file: {e:?}"))?;
+    let file = file.ok_or("a top-level name without a TASTy file")?;
+    let src = source::stand_in(u, file).ok_or("a TASTy file without its source's path and lines")?;
+    let located = Sources::one(&src);
+
+    let (mut tpd, mut names, mut fresh) = (Tpd::default(), Names::default(), FreshNames::default());
+    let read = typer::unpickle::top_level(u, &mut tpd, &mut names, file)
+        .map_err(|what| format!("reading TASTy does not support {what}"))?;
+    let finished = typer::Units::default().finish_unpickled(
+        u,
+        (tpd, read.tree),
+        (&mut names, &mut fresh),
+        Some(&mut Nested),
+    );
+    let mut typed = finished.map_err(|fallback| match fallback {
+        Fallback::Unsupported { at, what } => {
+            format!("the inlining does not support {what}{}", at_point(&located, at))
+        }
+        Fallback::Errors(diags) => {
+            let first = diags.items.iter().find(|d| d.level == Level::Error).map(|d| d.message.clone());
+            format!("type errors: {}", first.unwrap_or_default())
+        }
+    })?;
+
+    let cfgs = [Config::from_options(&[])];
+    let trees = (&mut typed.tpd, &mut typed.diags);
+    let generate = (Backend::Native, crate::codegen::unit);
+    crate::lower_trees(u, trees, typed.root, (&mut names, &mut fresh), (Sources::one(&src), &cfgs), generate)
+        .map_err(|e| format!("the lowering does not support {}{}", e.what, at_point(&located, e.at)))
+}
+
+/// The macros of a file read from TASTy: none expands.
+struct Nested;
+
+impl Macros for Nested {
+    fn expand(&mut self, _: Lent<'_>, _: &MacroCall, _: &Annotations) -> Result<Expanded, MacroError> {
+        Err(MacroError::Unsupported(NESTED_MACRO.into()))
+    }
+
+    fn expand_annotation(
+        &mut self,
+        _: Lent<'_>,
+        _: &AnnotationCall,
+        _: &Annotations,
+    ) -> Result<Expanded, MacroError> {
+        Err(MacroError::Unsupported(NESTED_MACRO.into()))
+    }
+}

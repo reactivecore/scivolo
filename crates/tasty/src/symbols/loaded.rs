@@ -102,4 +102,13 @@ impl super::Universe {
         let (file, _) = self.symbol(s).tree?;
         self.files[file.0 as usize].source_path()
     }
+
+    /// Determines the source path and the sizes of the source's lines that loaded file `file`
+    /// records, if it records both.
+    pub fn file_source(&self, file: crate::FileId) -> Option<(String, Vec<u32>)> {
+        let loaded = &self.files[file.0 as usize];
+        let tasty = Tasty::parse(&loaded.bytes).ok()?;
+        let lines = crate::line_sizes(tasty.section("Positions")?.bytes).ok()?;
+        Some((loaded.source_path()?, lines))
+    }
 }

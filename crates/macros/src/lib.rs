@@ -117,11 +117,15 @@ impl VmMacros<'_> {
         host.restore((lent.0, lent.1, lent.2));
         *lent.3 = std::mem::take(&mut host.fresh);
         self.sources = std::mem::take(&mut host.sources);
+        let from_tasty = self.tasty_refusal(&result);
         match (result, host.refusal.take()) {
             (_, Some(why)) if why == reflect::SEARCH => {
                 Err(host.typer.wanted.map_or(MacroError::Unsupported(why), MacroError::Search))
             }
             (_, Some(why)) => Err(MacroError::Unsupported(why)),
+            _ if let Some(why) = from_tasty => {
+                Err(refused(&format!("a macro implementation read from TASTy: {why}")))
+            }
             _ if host.reported.iter().any(|r| r.0 == Level::Error) => {
                 Err(MacroError::Reported(std::mem::take(&mut host.reported)))
             }
@@ -144,16 +148,32 @@ impl VmMacros<'_> {
             (Err(e), None) => Err(refused(&format!("a macro implementation the VM cannot run: {e}"))),
         }
     }
+
+    /// Why a class the expansion with `result` used was not lowered from TASTy: recorded while
+    /// it ran, or before for the missing class it failed with.
+    fn tasty_refusal(&mut self, result: &Result<Vec<u32>, VmError>) -> Option<String> {
+        let recorded = self.vm.world.take_missing_refusals().into_iter().next();
+        let missing = match result {
+            Err(VmError::Uncaught(thrown)) if thrown.classes.first().is_some_and(|c| c == NO_CLASS) => {
+                thrown.header.split_once(": ").and_then(|(_, name)| self.vm.world.missing_refusal(name))
+            }
+            _ => None,
+        };
+        recorded.or(missing)
+    }
 }
 
 const STOP: &str = "scala.quoted.runtime.StopMacroExpansion";
+
+/// The class of the error the VM throws for a missing class.
+const NO_CLASS: &str = "java.lang.NoClassDefFoundError";
 
 /// The error dotty reports for exception `thrown`, after the macro's `warnings`; a refusal for the VM's `InternalError` of what
 /// it does not support.
 fn failure(thrown: &Thrown, warnings: Reports) -> MacroError {
     let class = thrown.classes.first().map_or("", String::as_str);
     let message = thrown.header.split_once(": ").map_or("", |(_, m)| m);
-    if let Some(what) = message.strip_prefix("scivolo: unsupported: ")
+    if let Some(what) = message.strip_prefix(typer::unpickle::UNSUPPORTED_PREFIX)
         && class == "java.lang.InternalError"
     {
         return MacroError::Unsupported(format!("a macro implementation the VM cannot run: {what}"));

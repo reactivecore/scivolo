@@ -23,7 +23,7 @@ mod world;
 pub const PORTABLE: bool = cfg!(portable);
 
 pub use class::{FieldSlot, array_names, instance_fields};
-pub use classpath::Classpath;
+pub use classpath::{Classpath, MissingClasses};
 pub use error::VmError;
 pub use gcinfo::FIRST_ARRAY;
 pub use interp::{box_method, bridge, lookup_order};

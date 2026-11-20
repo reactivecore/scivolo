@@ -46,7 +46,7 @@ impl Unpickler<'_> {
     /// The definition at `id` of method `sym`, which owns the locals of its body.
     fn def_def(&mut self, id: NodeId, sym: SymbolId) -> Result<TNodeId, Refusal> {
         let View::DefDef { parts, .. } = view(self.ast(), id) else {
-            return Err("definition of another kind in a library inline body");
+            return Err("definition of another kind read from TASTy");
         };
         let (params, body) = (parts.params.to_vec(), parts.body.to_vec());
         let mut paramss = Vec::new();
@@ -55,10 +55,11 @@ impl Unpickler<'_> {
                 clause.into_iter().filter(|&p| matches!(self.tag(p), PARAM | TYPEPARAM)).collect();
             paramss.push(params.into_iter().map(|p| self.param(p)).collect::<Result<Vec<_>, _>>()?);
         }
-        let tpt = self.tpt(*body.first().ok_or("method without a result type in a library inline body")?)?;
+        let tpt = self.tpt(*body.first().ok_or("method without a result type read from TASTy")?)?;
         let outer = std::mem::replace(&mut self.owner, sym);
         let rhs = body.get(1).map(|&r| self.term(r)).transpose();
         self.owner = outer;
+        let rhs = self.body_or_stub(sym, rhs);
         let clauses: Vec<&[TNodeId]> = paramss.iter().map(Vec::as_slice).collect();
         let unit = self.class_symbol(crate::defn::UNIT)?;
         let def =
@@ -66,14 +67,15 @@ impl Unpickler<'_> {
         Ok(self.positioned(id, def))
     }
 
-    /// The parameter defined at `id`, its type tree read for a local method, else the type it is
-    /// entered with.
+    /// The parameter defined at `id`, its type tree read for a local method or a member of a local
+    /// class, else the type it is entered with.
     pub fn param(&mut self, id: NodeId) -> Result<TNodeId, Refusal> {
-        let sym =
-            self.u.defined_at(self.file, id).ok_or("parameter without a symbol in a library inline body")?;
+        let sym = self.u.defined_at(self.file, id).ok_or("parameter without a symbol read from TASTy")?;
         let info = self.u.info(sym);
         self.check(info)?;
-        let tpt = match self.u.symbol(sym).owner == Some(self.meth) {
+        let in_term = std::iter::successors(self.u.symbol(self.meth).owner, |&o| self.u.symbol(o).owner)
+            .any(|o| matches!(self.u.symbol(o).kind, Kind::Def | Kind::Val));
+        let tpt = match self.u.symbol(sym).owner == Some(self.meth) && !in_term {
             true => self.bare(T::TypeTree { inferred: false }, Some(info), None),
             false => self.tpt(self.kids(id)[0])?,
         };
@@ -90,13 +92,13 @@ impl Unpickler<'_> {
 
     /// The local value or method defined at `id`, its symbol defined before.
     pub fn local_def(&mut self, id: NodeId) -> Result<TNodeId, Refusal> {
-        let sym =
-            self.u.defined_at(self.file, id).ok_or("local without a symbol in a library inline body")?;
+        let sym = self.u.defined_at(self.file, id).ok_or("local without a symbol read from TASTy")?;
         let View::ValDef { tpt, rhs, .. } = view(self.ast(), id) else { return self.def_def(id, sym) };
         let tpt = self.tpt(tpt)?;
         let outer = std::mem::replace(&mut self.owner, sym);
         let rhs = rhs.map(|r| self.term(r)).transpose();
         self.owner = outer;
+        let rhs = self.body_or_stub(sym, rhs);
         let unit = self.class_symbol(crate::defn::UNIT)?;
         let def = Build::new(self.tpd, self.u, self.names, unit).val_def(sym, tpt, rhs?, Span::NONE);
         Ok(self.positioned(id, def))
@@ -131,7 +133,7 @@ impl Unpickler<'_> {
             }
             View::Param { mods, .. } if in_class => (Kind::Val, mods.to_vec(), Vec::new()),
             View::Param { mods, .. } => (Kind::Param, mods.to_vec(), Vec::new()),
-            _ => return Err("local definition of another kind in a library inline body"),
+            _ => return Err("local definition of another kind read from TASTy"),
         };
         let flags = mods.iter().fold(Flags::default(), |f, &m| f.with(self.tag(m)));
         let flags = match in_class && self.tag(id) == PARAM {

@@ -418,6 +418,15 @@ typer-report filter="":
     cargo build -q --release -p scivolo-typer
     python3 scripts/typer-tests.py report {{ filter }}
 
+# Read every TASTy file of `jar` whole, against the library and the colon-separated jars `cp`, as
+# `-from-tasty` reads it; count the files read and refused and the member bodies refused, by
+# reason. One line per file in tmp/from-tasty/<jar name>.tsv. Not in `ci`.
+from-tasty-report jar cp="":
+    cargo build -q --release -p scivolo-typer
+    mkdir -p tmp/from-tasty
+    target/release/scivolo-from-tasty '{{ jar }}' --cp '{{ cp }}' --list > "tmp/from-tasty/$(basename '{{ jar }}' .jar).tsv"
+    grep -v '\.tasty	' "tmp/from-tasty/$(basename '{{ jar }}' .jar).tsv"
+
 # Type tests/programs, tests/pos and tests/neg (those whose paths contain `filter`) with errors
 # taking precedence over unsupported constructs, and list the false errors: those at an offset
 # where dotty reports none (neg: by typer-oracle's output). Results in tmp/typer/3.9.0/stress.tsv.
@@ -689,7 +698,8 @@ split-fixture name:
 
 # Compile the macro library tests/macros/lib with Scala Native into tests/macros/lib/macros.jar:
 # NIR and TASTy, as a `--dep` jar holds them, and the class files dotty's oracle runs (javac's of
-# its Java sources).
+# its Java sources); and into tests/macros/lib/macros-jvm.jar, the same without NIR, as a JVM-only
+# library ships.
 macro-fixture:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -699,8 +709,9 @@ macro-fixture:
         --workspace tmp/macro-fixture/ws -d tmp/macro-fixture/out tests/macros/lib/Macros.scala \
         tests/macros/lib/*.java
     javac --release 17 -d tmp/macro-fixture/out tests/macros/lib/*.java
-    rm -f tests/macros/lib/macros.jar
+    rm -f tests/macros/lib/macros.jar tests/macros/lib/macros-jvm.jar
     (cd tmp/macro-fixture/out && zip -q -X -r {{ justfile_directory() }}/tests/macros/lib/macros.jar . -i '*/' '*.nir' '*.tasty' '*.class')
+    (cd tmp/macro-fixture/out && zip -q -X -r {{ justfile_directory() }}/tests/macros/lib/macros-jvm.jar . -i '*/' '*.tasty' '*.class')
 
 # Compile tests/pickle/Probe.scala with Scala Native against the classes of
 # tests/jvm/javajar/shapes (javac, into tests/pickle/shapes.jar): its TASTy into

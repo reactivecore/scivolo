@@ -123,6 +123,15 @@ impl Library {
         Ok(classes)
     }
 
+    /// Lists the `.tasty` paths read from jar `jar`, sorted; none in an image.
+    pub fn tasty_paths(&self, jar: usize) -> Vec<String> {
+        let Library::Jars { files, .. } = self else { return Vec::new() };
+        let mut paths: Vec<String> =
+            files.iter().filter(|&(_, &j)| j == jar).map(|(p, _)| p.clone()).collect();
+        paths.sort();
+        paths
+    }
+
     /// Reads the class file of internal name `class` from jar `jar`.
     pub fn read_class(&mut self, jar: usize, class: &str) -> io::Result<Vec<u8>> {
         let Library::Jars { jars, .. } = self else { return Err(io::ErrorKind::NotFound.into()) };

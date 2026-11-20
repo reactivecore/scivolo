@@ -124,7 +124,7 @@ impl Universe {
 
     /// Loads the pending files of `pkg` whose names `wanted` accepts, one at a time; a file that
     /// fails stays pending, so each later lookup reports it again.
-    fn load_pending(&mut self, pkg: SymbolId, wanted: impl Fn(&str) -> bool) -> Result<(), Error> {
+    pub fn load_pending(&mut self, pkg: SymbolId, wanted: impl Fn(&str) -> bool) -> Result<(), Error> {
         loop {
             let Some(files) = self.pending.get(&pkg) else { return Ok(()) };
             let Some(i) = files.iter().position(|(stem, _)| wanted(stem)) else { return Ok(()) };

@@ -22,6 +22,7 @@ mod symbols;
 pub mod tpd;
 mod typer;
 pub mod unpickle;
+mod unpickled_units;
 
 use crate::ctx::Ctx;
 use crate::inlining::Macros;

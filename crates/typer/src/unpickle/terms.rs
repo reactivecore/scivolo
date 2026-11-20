@@ -16,7 +16,7 @@ impl Unpickler<'_> {
         let t = match self.tag(id) {
             SHAREDterm => {
                 let addr = self.ast().node(id).a as u32;
-                let target = self.ast().at(addr).ok_or("a dangling shared tree in a library inline body")?;
+                let target = self.ast().at(addr).ok_or("a dangling shared tree read from TASTy")?;
                 self.term(target)?
             }
             IDENT => self.ident(id)?,
@@ -78,7 +78,7 @@ impl Unpickler<'_> {
             BIND => self.bind(id)?,
             ALTERNATIVE => self.alternative(id)?,
             UNAPPLY => self.unapply(id)?,
-            RETURN => return Err("return in a library inline body"),
+            RETURN => return Err("return read from TASTy"),
             REPEATED => {
                 let elemtpt = self.tpt(k[0])?;
                 let elems = k[1..].iter().map(|&e| self.term(e)).collect::<Result<Vec<_>, _>>()?;
@@ -88,15 +88,15 @@ impl Unpickler<'_> {
                 let elems = self.tpd.list(&elems);
                 self.bare(T::SeqLiteral { elems, elemtpt }, Some(tpe), None)
             }
-            SUPER => return Err("super in a library inline body"),
-            SELECTouter => return Err("outer selection in a library inline body"),
-            SPLICE if self.in_macro() => self.splice(id)?,
-            QUOTE if self.in_macro() => self.quote(id)?,
+            SUPER => return Err("super read from TASTy"),
+            SELECTouter => return Err("outer selection read from TASTy"),
+            SPLICE if self.reads_quotes() => self.splice(id)?,
+            QUOTE if self.reads_quotes() => self.quote(id)?,
             HOLE if self.holes.is_some() => self.hole(id)?,
-            QUOTE | SPLICE | HOLE | QUOTEPATTERN | SPLICEPATTERN => {
-                return Err("quote in a library inline body");
-            }
-            APPLYsigpoly => return Err("signature polymorphic call in a library inline body"),
+            QUOTEPATTERN if self.reads_quotes() => self.quote_pattern(id)?,
+            SPLICEPATTERN if self.reads_quotes() => self.splice_pattern(id)?,
+            QUOTE | SPLICE | HOLE | QUOTEPATTERN | SPLICEPATTERN => return Err("quote read from TASTy"),
+            APPLYsigpoly => return Err("signature polymorphic call read from TASTy"),
             _ => self.path(id)?,
         };
         self.check_type(t)?;
