@@ -69,8 +69,7 @@ impl Unpickler<'_> {
             INLINED => self.inlined(id)?,
             NEW => {
                 let tpt = self.tpt(k[0])?;
-                let tpe = self.tpd.tpe(tpt);
-                self.bare(T::New { tpt }, Some(tpe), None)
+                let tpe = self.tpd.tpe(tpt);                self.bare(T::New { tpt }, Some(tpe), None)
             }
             MATCH => self.match_(id)?,
             TRY => self.try_(id)?,

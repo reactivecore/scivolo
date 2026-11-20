@@ -82,17 +82,21 @@ impl Loaded {
         self.decoded.get().is_some()
     }
 
-    /// The source path its `SOURCEFILE` attribute records.
+    /// The source path its `SOURCEFILE` attribute records, else, as TASTy before 3.4 has no such
+    /// attribute, the first its Positions section records.
     pub fn source_path(&self) -> Option<String> {
         let tasty = Tasty::parse(&self.bytes).ok()?;
-        let attributes = tasty.attributes().ok()?;
-        attributes.into_iter().find_map(|a| match a {
-            crate::Attribute::SourceFile(n) => match tasty.names.get(n)? {
-                crate::Name::Utf8(path) => Some((*path).to_owned()),
-                _ => None,
-            },
+        let attributes = tasty.attributes().ok().unwrap_or_default();
+        let attribute = attributes.into_iter().find_map(|a| match a {
+            crate::Attribute::SourceFile(n) => Some(n),
             crate::Attribute::Flag(_) => None,
-        })
+        });
+        let positions =
+            || crate::positions::first_source(tasty.section("Positions")?.bytes).ok()?.map(crate::NameRef);
+        match tasty.names.get(attribute.or_else(positions)?)? {
+            crate::Name::Utf8(path) => Some((*path).to_owned()),
+            _ => None,
+        }
     }
 }
 
