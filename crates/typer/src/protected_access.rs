@@ -74,7 +74,7 @@ pub fn is_java_static(u: &mut Universe, s: SymbolId) -> bool {
     let member = matches!(u.symbol(s).kind, Kind::Def | Kind::Val) && !u.is_module(s);
     u.symbol(s).flags.has(STATIC)
         || (member && u.symbol(s).owner.is_some_and(|o| is_jdk_object(u, o)))
-        || (u.symbol(s).tree.is_some() && u.is_annotated(s, "scala.annotation.static"))
+        || (u.symbol(s).tree.is_some() && u.is_annotated(s, tasty::defn::STATIC_ANNOT))
 }
 
 /// Whether class `c` is the class of a javalib object in a JDK package or of an object of the JDK

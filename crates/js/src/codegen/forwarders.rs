@@ -14,9 +14,6 @@ use syntax::ast::Span;
 use tasty::SymbolId;
 use tasty::tags::PRIVATE;
 
-/// The annotation of Scala static members.
-const STATIC_ANNOTATION: &str = "scala.annotation.static";
-
 impl Gen<'_, '_> {
     /// Generates the static forwarders to the methods of object class `module`, at `pos`, but to
     /// those named as a Scala static member of its companion class, its own or inherited (dotty's
@@ -76,7 +73,7 @@ impl Gen<'_, '_> {
                 let inherited_private = base != companion && self.l.u.symbol(d).flags.has(PRIVATE);
                 if self.l.u.symbol(d).kind.is_term()
                     && !inherited_private
-                    && self.l.u.is_annotated(d, STATIC_ANNOTATION)
+                    && self.l.u.is_annotated(d, tasty::defn::STATIC_ANNOT)
                 {
                     out.push(self.l.u.symbol(d).name.clone());
                 }
@@ -88,11 +85,12 @@ impl Gen<'_, '_> {
     /// Determines the names of the parameters of method `m`, of all its clauses.
     pub fn param_names(&mut self, m: SymbolId) -> Vec<String> {
         let mut info = self.l.u.info(m);
-        if let Some(p) = self.l.u.poly(info) {
-            info = p.result;
-        }
         let mut out = Vec::new();
-        while let Some(method) = self.l.u.method(info) {
+        loop {
+            if let Some(p) = self.l.u.poly(info) {
+                info = p.result;
+            }
+            let Some(method) = self.l.u.method(info) else { break };
             out.extend(method.params.iter().map(|&(n, _)| n));
             info = method.result;
         }

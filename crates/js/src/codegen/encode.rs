@@ -185,7 +185,7 @@ impl Gen<'_, '_> {
 
     /// Determines the name `s` had in the source, if its IR name differs.
     pub fn original_name_of(&self, s: SymbolId) -> OriginalName {
-        let owner = self.l.u.symbol(s).owner.map(|o| self.l.u.binary_name(o)).unwrap_or_default();
+        let owner = self.l.initial_owner(s).map(|o| self.l.u.binary_name(o)).unwrap_or_default();
         original_name(&self.l.u.symbol(s).name, &owner)
     }
 }

@@ -262,7 +262,8 @@ fn scala_js_libraries() -> Vec<PathBuf> {
     jars.filter_map(|l| l.rsplit('/').next()).map(|jar| root().join("ref/libs").join(jar.trim())).collect()
 }
 
-/// Determines the path of scala-js-ld, as `scripts/fetch-scala-js-ld.sh` prints it.
+/// Determines the path of scala-js-ld in the directory `scripts/fetch-scala-js-ld.sh` downloads it
+/// to, if it is there.
 fn linker() -> Option<PathBuf> {
     let script = std::fs::read_to_string(root().join(FETCH_LINKER)).expect(FETCH_LINKER);
     let dir = script.lines().find_map(|l| l.strip_prefix(LINKER_DIR_LINE))?;
@@ -313,7 +314,9 @@ fn programs_run_as_dottys_under_node() {
             std::env::var_os("CI").is_none(),
             "scala-js-ld, node or the Scala.js libraries {libs:?} missing"
         );
-        eprintln!("scala-js-ld, node or the Scala.js libraries {libs:?} missing: skipped");
+        eprintln!(
+            "scala-js-ld, node or the Scala.js libraries {libs:?} missing (`just fetch-scala-js-ld fetch-libs`): skipped"
+        );
         return;
     };
     let mut failures = Vec::new();

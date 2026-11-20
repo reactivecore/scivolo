@@ -66,9 +66,9 @@ fn trait_prefix(l: &Lower, t: SymbolId) -> String {
 }
 
 /// Gives private member `s` other than a constructor its expanded name `p$C$$x` (`p$O$$$x` in
-/// object `O`), `C` the class a lifted method was defined in with a `_$` before `x` for each
-/// term it was in, a class constructor's `$init$` spelled `$lessinit$greater`, and makes it
-/// neither private nor local (dotty's `ensureNotPrivate`).
+/// object `O`), `C` the class a lifted or moved static method was defined in with a `_$` before
+/// `x` for each term it was in, a class constructor's `$init$` spelled `$lessinit$greater`, and
+/// makes it neither private nor local (dotty's `ensureNotPrivate`).
 pub fn ensure_not_private(l: &mut Lower, s: SymbolId) {
     if !l.u.is_constructor(s) {
         let mut filler = String::new();
@@ -78,7 +78,7 @@ pub fn ensure_not_private(l: &mut Lower, s: SymbolId) {
             let term = l.lifted_to.get(&term).copied().unwrap_or(term);
             from = l.u.symbol(term).owner;
         }
-        let base = from.or(l.u.symbol(s).owner).expect("a member's owner");
+        let base = from.or(l.initial_owner(s)).expect("a member's owner");
         let module = if l.u.symbol(base).name.ends_with('$') { "$" } else { "" };
         let own = &l.u.symbol(s).name;
         let own = match own.strip_prefix(&name_kinds::unique_prefix(nme::TRAIT_CONSTRUCTOR)) {

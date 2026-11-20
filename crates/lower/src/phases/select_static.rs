@@ -144,7 +144,7 @@ pub fn is_static_enum_value(l: &Lower, f: SymbolId) -> bool {
 
 /// Whether `f` is an `@static` member moved to its class (dotty's `isScalaStatic`).
 pub fn is_scala_static(l: &mut Lower, f: SymbolId) -> bool {
-    has(l.u, f, STATIC) && l.u.is_annotated(f, "scala.annotation.static")
+    has(l.u, f, STATIC) && l.u.is_annotated(f, tasty::defn::STATIC_ANNOT)
 }
 
 /// Whether `t` refers to the object of a Java class (dotty's `JavaModule`).

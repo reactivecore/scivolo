@@ -35,7 +35,7 @@ impl Gen<'_, '_> {
     pub fn jdk_static_field(&mut self, m: SymbolId, span: Span) -> Result<bool> {
         let value = self.l.u.symbol(m).kind == tasty::Kind::Val;
         let owner = self.l.u.symbol(m).owner.expect("a member's owner");
-        if self.l.u.is_annotated(m, "scala.annotation.static") || self.l.u.is_java_statics(owner) {
+        if self.l.u.is_annotated(m, tasty::defn::STATIC_ANNOT) || self.l.u.is_java_statics(owner) {
             return Ok(value);
         }
         let class = self.member_owner(owner).0;

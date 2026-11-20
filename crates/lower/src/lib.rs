@@ -178,6 +178,8 @@ pub struct Lower<'a> {
     file_starts: Vec<syntax::source::Offset>,
     /// The term each method `LambdaLift` lifted was defined in.
     lifted_from: FxHashMap<SymbolId, SymbolId>,
+    /// The object class each static member `MoveStatics` moved was defined in.
+    moved_from: FxHashMap<SymbolId, SymbolId>,
     /// The method each function `LambdaLift` lifted became.
     lifted_to: FxHashMap<SymbolId, SymbolId>,
     /// The member each super accessor of the unit accesses, whether through a named mixin.
@@ -383,6 +385,7 @@ impl<'a> Lower<'a> {
             class_files: FxHashMap::default(),
             file_starts: Vec::new(),
             lifted_from: FxHashMap::default(),
+            moved_from: FxHashMap::default(),
             lifted_to: FxHashMap::default(),
             super_accessors: FxHashMap::default(),
             inlined_spans: FxHashMap::default(),
@@ -440,6 +443,12 @@ impl<'a> Lower<'a> {
     /// Whether `LambdaLift` lifted method `m` out of a term.
     pub fn is_lifted(&self, m: SymbolId) -> bool {
         self.lifted_from.contains_key(&m)
+    }
+
+    /// Determines the owner `s` was defined in: the object class of a static member `MoveStatics`
+    /// moved, else its owner (dotty's `initial.owner`).
+    pub fn initial_owner(&self, s: SymbolId) -> Option<SymbolId> {
+        self.moved_from.get(&s).copied().or(self.u.symbol(s).owner)
     }
 
     /// The member super accessor `acc` accesses.
