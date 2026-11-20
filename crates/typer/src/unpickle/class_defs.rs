@@ -83,8 +83,11 @@ impl Unpickler<'_> {
         let name = self.tname(id, true);
         if !is_class {
             let tpt = match self.tpt(rhs) {
-                Err(_) if self.stubs.is_some() => {
+                Err(what) if self.stubs.is_some() => {
                     let info = self.u.info(sym);
+                    if !self.info_stands_for_rhs(sym, info) {
+                        return Err(what);
+                    }
                     self.check(info)?;
                     self.bare(T::TypeTree { inferred: false }, Some(info), None)
                 }
@@ -99,6 +102,18 @@ impl Unpickler<'_> {
         self.owner = outer;
         let t = self.bare(T::TypeDef { name, rhs: template? }, None, Some(sym));
         Ok(self.positioned(id, t))
+    }
+
+    /// Whether type tree of info `info` may stand for the right-hand side of alias `sym`, which
+    /// no lowered code reads: a member of a class or package, neither opaque nor a match type.
+    fn info_stands_for_rhs(&mut self, sym: SymbolId, info: tasty::TypeId) -> bool {
+        let s = self.u.symbol(sym);
+        let member = s.owner.is_some_and(|o| matches!(self.u.symbol(o).kind, Kind::Class | Kind::Package));
+        let mut body = info;
+        while let Type::Alias(t) | Type::Lambda { result: t, .. } = *self.u.ty(body) {
+            body = t;
+        }
+        member && !s.is_opaque() && !matches!(self.u.ty(body), Type::Match { .. })
     }
 
     /// The template at `id` of a class whose local dummy is `dummy` (dotty's `readTemplate`).
