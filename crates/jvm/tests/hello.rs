@@ -956,3 +956,16 @@ fn a_conversion_whose_members_both_apply_is_refused() {
                 object Viewambiguous:\n  def run = Box().get(List(1))\n";
     refuses("viewambiguous", code, "ambiguous overload");
 }
+
+#[test]
+fn private_static_members_are_named_by_their_object() {
+    let source = root().join("tests/jvm/privatestatics/privatestatics.scala");
+    let (out, compiled) = compile("privatestatics-names", &source);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let class = std::fs::read(out.join("Base.class")).expect("Base.class");
+    assert!(
+        class.windows(b"Base$$$hidden".len()).any(|w| w == b"Base$$$hidden"),
+        "dotty's name Base$$$hidden"
+    );
+    runs_on_the_jvm("privatestatics", "Privatestatics");
+}

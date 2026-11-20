@@ -18,12 +18,14 @@ mod units;
 pub use codegen::names::{mapped as jdk_class_name, unmapped as jdk_class_source_name};
 pub use compile::{Refusal, compile, compile_with, lower};
 use definitions::Definitions;
+pub use definitions::{Known, boxed_class};
 pub use from_tasty::FromTasty;
 pub use isolated::{FileRefusal, Isolated, compile_isolated, compile_sources_isolated};
 pub use options::Options;
 pub use output::NirFile;
 pub use phases::adapt::erased_type;
 pub use phases::java_enums::derives_from_java_enum;
+pub use phases::pure_stats::is_pure_statement;
 pub use phases::sam::abstract_methods;
 pub use phases::same_run::bridges as same_run_bridges;
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -56,6 +58,8 @@ pub enum Backend {
     /// are not pickled keeps its NIR. Lowers as `Native`.
     NativeWithTasty,
     Jvm,
+    /// Scala.js: lowers as `Jvm` but where dotty's `-scalajs` lowers otherwise.
+    Js,
 }
 
 impl Backend {
@@ -65,6 +69,11 @@ impl Backend {
             Backend::NativeWithTasty => Backend::Native,
             other => other,
         }
+    }
+
+    /// Tells whether the phases lower as dotty does for the JVM: on the JVM and on Scala.js.
+    pub fn as_jvm(self) -> bool {
+        matches!(self, Backend::Jvm | Backend::Js)
     }
 }
 
@@ -173,6 +182,8 @@ pub struct Lower<'a> {
     file_starts: Vec<syntax::source::Offset>,
     /// The term each method `LambdaLift` lifted was defined in.
     lifted_from: FxHashMap<SymbolId, SymbolId>,
+    /// The object class each static member `MoveStatics` moved was defined in.
+    moved_from: FxHashMap<SymbolId, SymbolId>,
     /// The method each function `LambdaLift` lifted became.
     lifted_to: FxHashMap<SymbolId, SymbolId>,
     /// The member each super accessor of the unit accesses, whether through a named mixin.
@@ -378,6 +389,7 @@ impl<'a> Lower<'a> {
             class_files: FxHashMap::default(),
             file_starts: Vec::new(),
             lifted_from: FxHashMap::default(),
+            moved_from: FxHashMap::default(),
             lifted_to: FxHashMap::default(),
             super_accessors: FxHashMap::default(),
             inlined_spans: FxHashMap::default(),
@@ -435,6 +447,12 @@ impl<'a> Lower<'a> {
     /// Whether `LambdaLift` lifted method `m` out of a term.
     pub fn is_lifted(&self, m: SymbolId) -> bool {
         self.lifted_from.contains_key(&m)
+    }
+
+    /// Determines the owner `s` was defined in: the object class of a static member `MoveStatics`
+    /// moved, else its owner (dotty's `initial.owner`).
+    pub fn initial_owner(&self, s: SymbolId) -> Option<SymbolId> {
+        self.moved_from.get(&s).copied().or(self.u.symbol(s).owner)
     }
 
     /// The member super accessor `acc` accesses.

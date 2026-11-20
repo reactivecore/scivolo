@@ -33,9 +33,20 @@ impl Lower<'_> {
     }
 
     /// A reference to field `f` of its class: through the object if the class is a static
-    /// object's, else through `this`.
+    /// object's, else through `this`; on Scala.js as dotty's `ref`: an identifier for the field
+    /// of a class parameter or the enclosing instance, or of a static owner (`prefixIsElidable`),
+    /// else through `this`.
     pub fn field_ref(&mut self, f: SymbolId, span: Span) -> TNodeId {
         let class = self.u.symbol(f).owner.expect("a field's class");
+        if self.backend == crate::Backend::Js {
+            let outer = self.outers.get(&class).is_some_and(|&(field, _)| field == Some(f));
+            let param = (super::getters::is_param_accessor(self, f) || outer) && !self.u.is_trait(class);
+            if param || self.u.is_static_owner(class) {
+                return self.ident(f, span);
+            }
+            let this = self.this(class, span);
+            return self.select(this, f, span);
+        }
         let module = self.u.is_static_module(class).then(|| self.u.source_module(class)).flatten();
         let qual = match module {
             Some(m) => self.ident(m, span),

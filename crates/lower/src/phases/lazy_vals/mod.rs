@@ -89,7 +89,7 @@ pub fn transform(
                 let found = var_handles::define(l, class, lazy.field, defs);
                 Some(found.map_err(|e| Unsupported { at: span, ..e })?)
             }
-            Backend::Native | Backend::NativeWithTasty => None,
+            Backend::Native | Backend::NativeWithTasty | Backend::Js => None,
         };
         if let Some(handle) = handle {
             match l.mixed_in.contains(&accessor) {

@@ -117,7 +117,7 @@ mod pipeline;
 mod poly_functions;
 mod protected_accessors;
 mod proxy_names;
-mod pure_stats;
+pub(crate) mod pure_stats;
 mod quote_patterns;
 mod quotes;
 mod references_outer;

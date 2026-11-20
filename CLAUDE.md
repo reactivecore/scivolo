@@ -194,6 +194,7 @@ Merge requests:
   5. **Solution**: a short note on *how* it was done, measured numbers, named differences from
      dotty with their case.
   6. **Notes** (optional): what is left, out of scope.
+- A Draft or WIP MR lists its planned parts as checkboxes, checked once a part is in.
 - It carries the checkboxes `Human Code Review` and `Human Test`, which are
   not exclusive:
 

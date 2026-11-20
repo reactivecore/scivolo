@@ -836,6 +836,27 @@ the release binaries, run from the repository root:
     - **Observed**: `init`, then `java.lang.NoSuchMethodError: 'scala.runtime.BoxedUnit p.Units.u()'`;
       `scivolo-jvm --cp lib.jar` refuses it: "Scala 2 member `p.Units.u` of a jar: erased as
       `u()Lscala/runtime/BoxedUnit;`, not in the class file `p/Units`".
+28. **A `@static` field of a Scala class does not link on Scala.js** (dotty 3.9.0 `-scalajs`,
+    `compiler/src/dotty/tools/backend/sjs/JSCodeGen.scala`, `genMethodWithCurrentLocalNameScope`).
+    - The `<clinit>` that `MoveStatics` makes to initialize the field becomes a static method of
+      the class, not a static constructor; the linker's IR checker rejects it. `scivolo-js`
+      refuses `@static` fields (`tests/js/refused/staticfields.scala`).
+    - **Reproduce**: `just js-dotty-check NAME Bug` with `bug.scala` in `tests/js/NAME/`
+      (dotty's IR of it, linked by scala-js-ld 1.22.0 with `-c`)
+
+      ```scala
+      import scala.annotation.static
+
+      class Bug
+      object Bug:
+        @static val base: Int = "abcd".length
+        def main(args: Array[String]): Unit = println(base)
+      ```
+
+    - **Expected**: `4`.
+    - **Observed**: `bug.scala(5:27:MethodDef): a member can have a static constructor name iff it is
+      in the static constructor namespace` and `The non JS class Bug cannot have a class
+      initializer`; linking fails (`LinkingException: There were 3 ClassDef checking errors`).
 
 ## Own frontend: parser, symbols, typer
 

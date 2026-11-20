@@ -44,8 +44,12 @@ pub fn members(l: &mut Lower, lazy: &Lazy, stat: TNodeId, rhs: TNodeId) -> Resul
     Ok(out)
 }
 
-/// Whether lazy value `accessor` is annotated `@threadUnsafe`, or the trait's it is taken from.
+/// Whether lazy value `accessor` is annotated `@threadUnsafe`, or the trait's it is taken from;
+/// every lazy value is on Scala.js.
 pub fn is_thread_unsafe(l: &mut Lower, accessor: SymbolId) -> bool {
+    if l.backend == crate::Backend::Js {
+        return true;
+    }
     let annotated = |l: &mut Lower, s| l.u.is_annotated(s, "scala.annotation.threadUnsafe");
     if !l.mixed_in.contains(&accessor) {
         return annotated(l, accessor);

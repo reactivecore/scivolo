@@ -49,6 +49,11 @@ pub fn pass_outer(l: &mut Lower, td: TNodeId) -> Result<()> {
             Some(_) => return unsupported(span, "creating a local class from another class"),
             None => instance(l, class, tpe, at)?,
         };
+        let spanless_this =
+            matches!(l.tpd.tree(instance), Tree::This { .. }) && !l.tpd.span(instance).exists();
+        if l.backend == crate::Backend::Js && spanless_this {
+            l.tpd.get_mut(instance).span = l.tpd.span(fun);
+        }
         let outer_this = l.tpd.sym(instance).filter(|&c| c != class);
         if let (Tree::This { .. }, Some(c)) = (l.tpd.tree(instance), outer_this) {
             let end = match l.u.is_static_module(c) {

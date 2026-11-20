@@ -3,4 +3,4 @@
 mod codegen;
 pub mod jar;
 
-pub use codegen::{ClassBytes, unit};
+pub use codegen::{ClassBytes, forwarded_methods, unit};
