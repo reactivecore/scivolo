@@ -5,8 +5,8 @@ use super::super::super::Typer;
 use syntax::ast::{Ast, NodeId, Tree};
 
 impl Typer<'_> {
-    /// Runs `f`, which types `args` speculatively, and forgets the definitions under `args` and the
-    /// closure symbols it entered, as `val y` in `(x: Int) => { val y = x; y }`, so that typing them again defines
+    /// Runs `f`, which types `args` speculatively, and forgets the definitions under `args` it
+    /// entered, as `val y` in `(x: Int) => { val y = x; y }`, so that typing them again defines
     /// them anew.
     pub fn forgetting_definitions<T>(&mut self, args: &[NodeId], f: impl FnOnce(&mut Self) -> T) -> T {
         let mut fresh = Vec::new();
@@ -19,11 +19,8 @@ impl Typer<'_> {
             });
         }
 
-        let closures = self.syms.closure_syms.len();
-
         let result = f(self);
 
-        self.syms.closure_syms.truncate(closures);
         for n in fresh {
             if let Some(s) = self.syms.by_tree.remove(&n) {
                 self.syms.def_trees.remove(&s);
