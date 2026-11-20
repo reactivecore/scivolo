@@ -49,6 +49,28 @@ pub fn decode_positions(bytes: &[u8]) -> Result<FxHashMap<u32, TastySpan>> {
     Ok(spans)
 }
 
+/// Finds the name reference of the first source path the Positions section `bytes` records, the
+/// root tree's (dotty's `sourcePathAt` of the first tree).
+pub fn first_source(bytes: &[u8]) -> Result<Option<u32>> {
+    let mut cur = Cursor::new(bytes);
+    let lines = cur.nat()?;
+    for _ in 0..lines {
+        cur.nat()?;
+    }
+    while !cur.at_end() {
+        let header = cur.long_int()?;
+        if header == SOURCE {
+            return cur.nat32().map(Some);
+        }
+        for bit in [4, 2, 1] {
+            if header & bit != 0 {
+                cur.long_int()?;
+            }
+        }
+    }
+    Ok(None)
+}
+
 /// The size of each line of the source, of the Positions section `bytes`.
 pub fn line_sizes(bytes: &[u8]) -> Result<Vec<u32>> {
     let mut cur = Cursor::new(bytes);

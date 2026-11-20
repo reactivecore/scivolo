@@ -15,6 +15,7 @@ mod concrete;
 mod defs;
 mod heal;
 mod imports;
+mod legacy_patterns;
 mod locals;
 mod paths;
 mod quote_patterns;

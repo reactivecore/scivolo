@@ -51,8 +51,9 @@ pub fn transform(l: &mut Lower, classes: &[TNodeId]) -> Result<()> {
             with_outer.push((td, class));
         }
     }
+    let unit: Vec<SymbolId> = classes.iter().filter_map(|&td| l.tpd.sym(td)).collect();
     for &td in classes {
-        super::outer_args::pass_outer(l, td)?;
+        super::outer_args::pass_outer(l, td, &unit)?;
     }
     super::outer_selects::transform(l, classes);
     for &(td, class) in with_outer.iter().rev() {

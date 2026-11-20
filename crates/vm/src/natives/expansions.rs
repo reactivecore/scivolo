@@ -10,6 +10,12 @@ use std::rc::Rc;
 
 const ANNOTATE: &str = "D8annotateL16java.lang.ObjectiiiEO";
 
+const INTERNAL_ERROR: &str = "java.lang.InternalError";
+
+/// The prefix of the message of the `InternalError` reporting a feature the VM, or the lowering
+/// of a member from TASTy, does not support.
+pub const UNSUPPORTED: &str = "scivolo: unsupported: ";
+
 impl Vm {
     /// Calls method `sig` of module `module` with `args`, `host` serving its quotes; the number
     /// of the expression it returns. `host` is handed back whatever the outcome.
@@ -73,6 +79,7 @@ impl Vm {
             .collect();
         self.quotes.running = Some((host, args.to_vec()));
         self.quotes.count += 1;
+        self.quotes.unsupported = None;
         let quote_host = self.world.top(HOST);
         let made_args = self.world.member(quote_host, "D4argsLAL16java.lang.Object_EO");
         let out = Rc::new(Cell::new(0));
@@ -97,5 +104,31 @@ impl Vm {
     /// How many macro expansions ran.
     pub fn macro_expansions(&self) -> u32 {
         self.quotes.count
+    }
+
+    /// Records, while a macro expansion runs, the unsupported feature throwable `exc` reports:
+    /// an `InternalError` whose message starts with `UNSUPPORTED`, as the VM and the stub of a
+    /// member not read from TASTy throw; a handler catching it then does not hide it.
+    pub fn note_thrown(&mut self, exc: usize) {
+        if self.quotes.running.is_none() || self.class_name(self.class_of(exc)) != INTERNAL_ERROR {
+            return;
+        }
+        let message = self.string_getter(exc, "getMessage");
+        if let Some(what) = message.as_deref().and_then(|m| m.strip_prefix(UNSUPPORTED)) {
+            self.note_unsupported(what);
+        }
+        std::hint::black_box(exc);
+    }
+
+    /// Records, while a macro expansion runs, unsupported feature `what`; the first one counts.
+    pub fn note_unsupported(&mut self, what: &str) {
+        if self.quotes.running.is_some() {
+            self.quotes.unsupported.get_or_insert_with(|| what.to_owned());
+        }
+    }
+
+    /// Takes the first unsupported feature the last macro expansion met, caught or not.
+    pub fn take_unsupported(&mut self) -> Option<String> {
+        self.quotes.unsupported.take()
     }
 }

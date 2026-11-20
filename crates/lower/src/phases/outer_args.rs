@@ -16,8 +16,8 @@ use tasty::{Flags, Kind, SymbolId, Type, TypeId};
 use typer::tpd::{TNodeId, Tree};
 
 /// Passes the enclosing instance to each `new C` in class definition `td` of a class `C` that
-/// takes it.
-pub fn pass_outer(l: &mut Lower, td: TNodeId) -> Result<()> {
+/// takes it; the classes of `unit` are defined in the unit, also those read from TASTy.
+pub fn pass_outer(l: &mut Lower, td: TNodeId, unit: &[SymbolId]) -> Result<()> {
     let class = l.tpd.sym(td).expect("a class definition's symbol");
     for t in terms(l, td, false) {
         let Tree::Apply { fun, args } = *l.tpd.tree(t) else { continue };
@@ -32,7 +32,8 @@ pub fn pass_outer(l: &mut Lower, td: TNodeId) -> Result<()> {
         let tpe = l.tpd.tpe(new);
         let Some(created) = l.u.class_symbol(tpe) else { continue };
         let span = l.tpd.span(t);
-        let library = l.u.symbol(created).tree.is_some() || l.u.is_from_classfile(created);
+        let library = !unit.contains(&created)
+            && (l.u.symbol(created).tree.is_some() || l.u.is_from_classfile(created));
         match enclosing_instance(l, created) {
             Some(outer) if library => match l.tpd.sym(ctor) {
                 Some(c) if !has(l.u, created, PRIVATE) => declare_library(l, created, c, outer),
@@ -94,11 +95,12 @@ pub fn declare_library(l: &mut Lower, class: SymbolId, ctor: SymbolId, outer: Sy
 }
 
 /// The enclosing instance of a class of type `tpe` created in `class`: the prefix of its class
-/// type as a tree (dotty's `outerPrefix`).
+/// type as a tree, also of a type lambda's result (dotty's `outerPrefix`).
 fn instance(l: &mut Lower, class: SymbolId, tpe: TypeId, span: Span) -> Result<TNodeId> {
     let tpe = l.u.dealias(tpe);
     let prefix = match *l.u.ty(tpe) {
         Type::Applied(tycon, _) => return instance(l, class, tycon, span),
+        Type::Lambda { result, .. } => return instance(l, class, result, span),
         Type::Sym(Some(p), _) | Type::TypeRef(p, _) => p,
         _ => return unsupported(span, "creating an inner class without a prefix"),
     };

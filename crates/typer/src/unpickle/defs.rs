@@ -49,6 +49,11 @@ impl Unpickler<'_> {
             return Err("definition of another kind read from TASTy");
         };
         let (params, body) = (parts.params.to_vec(), parts.body.to_vec());
+        let outer = std::mem::replace(&mut self.owner, sym);
+        if let Some(&r) = body.get(1) {
+            self.define_type_binds(r);
+        }
+        self.owner = outer;
         let mut paramss = Vec::new();
         for clause in tasty::param_tree_clauses(self.ast(), &params) {
             let params: Vec<NodeId> =
@@ -94,6 +99,11 @@ impl Unpickler<'_> {
     pub fn local_def(&mut self, id: NodeId) -> Result<TNodeId, Refusal> {
         let sym = self.u.defined_at(self.file, id).ok_or("local without a symbol read from TASTy")?;
         let View::ValDef { tpt, rhs, .. } = view(self.ast(), id) else { return self.def_def(id, sym) };
+        let outer = std::mem::replace(&mut self.owner, sym);
+        if let Some(r) = rhs {
+            self.define_type_binds(r);
+        }
+        self.owner = outer;
         let tpt = self.tpt(tpt)?;
         let outer = std::mem::replace(&mut self.owner, sym);
         let rhs = rhs.map(|r| self.term(r)).transpose();

@@ -33,14 +33,15 @@ impl Unpickler<'_> {
         match rhs {
             Err(reason) if is_member && self.stubs.is_some() => {
                 self.stubs.as_mut().expect("stubs").push(Stubbed { member, reason });
-                Ok(Some(self.throw_unsupported(reason)?))
+                let full = self.u.full_name(member);
+                Ok(Some(self.throw_unsupported(&format!("{reason} ({full})"))?))
             }
             rhs => rhs,
         }
     }
 
     /// `throw new java.lang.InternalError("scivolo: unsupported: <reason>")`.
-    fn throw_unsupported(&mut self, reason: Refusal) -> Result<TNodeId, Refusal> {
+    fn throw_unsupported(&mut self, reason: &str) -> Result<TNodeId, Refusal> {
         let class = self.class_symbol(INTERNAL_ERROR)?;
         let string = self.u.defn().string;
         let ctor = self.u.decls_named(class, names::nme::CONSTRUCTOR).into_iter().find(|&c| {

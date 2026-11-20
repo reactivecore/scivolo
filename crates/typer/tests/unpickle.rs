@@ -154,6 +154,14 @@ fn a_captured_type_argument_is_read() {
 }
 
 #[test]
+fn a_pattern_type_variable_is_owned_by_its_closest_enclosing_definition() {
+    let Some((mut u, _)) = with_jar("tests/macros/lib/legacy33.jar") else { return };
+    let (tree, stubs) = read_file(&mut u, "legacy/Helper.tasty").unwrap();
+    assert!(stubs.is_empty(), "{stubs:?}");
+    assert!(tree.contains("sym=\"legacy.Helper._$_$_$s\""), "{tree}");
+}
+
+#[test]
 fn annotated_type_trees_are_read() {
     let Some(mut u) = universe() else { return };
     let defs = inline_defs(&mut u, "scala.util", "boundary$", "apply");

@@ -34,6 +34,7 @@ const REASONS: [(Mask, &str); 4] = [
 /// columns also in the positions of pickled quotes, which are compared as bytes.
 const ACCEPTED: &[(&str, &[Mask])] = &[
     ("macrolib.Checks", &[Mask::FreshNumbers, Mask::Columns]),
+    ("macrolib.FieldCounter", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.Chunk", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.LhReflect", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.Macros", &[Mask::FreshNumbers, Mask::Columns]),
@@ -123,7 +124,7 @@ fn a_member_whose_body_is_not_read_throws_why() {
     let Some(defns) = lowered("tests/pickle/probe.jar", "probe.Probe", "probe.Probe$") else { return };
     let nested =
         defns.into_iter().find(|d| d.starts_with("def @probe.Probe$::nested(")).expect("probe.Probe$.nested");
-    let why = "\"scivolo: unsupported: unresolved reference read from TASTy\"";
+    let why = "\"scivolo: unsupported: unresolved reference read from TASTy (probe.Probe$.nested)\"";
     let throws = ["classalloc @java.lang.InternalError", why, "  throw %"];
     assert!(throws.iter().all(|t| nested.contains(t)), "{nested}");
 }

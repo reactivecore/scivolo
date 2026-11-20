@@ -427,6 +427,31 @@ from-tasty-report jar cp="":
     target/release/scivolo-from-tasty '{{ jar }}' --cp '{{ cp }}' --list > "tmp/from-tasty/$(basename '{{ jar }}' .jar).tsv"
     grep -v '\.tasty	' "tmp/from-tasty/$(basename '{{ jar }}' .jar).tsv"
 
+# Compile tests/from-tasty-libs with scivolo-jvm against the JVM-only jars of play-json 3.0.6 and
+# usql 0.6.0 (coursier), their macros lowered from TASTy in a fresh cache, and run each on
+# `java -Xverify:all` against what dotty prints. Needs the network on first use. Not in `ci`.
+from-tasty-libs:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cargo build -q --release -p scivolo-jvm
+    rm -rf tmp/from-tasty-libs && mkdir -p tmp/from-tasty-libs
+    export SCIVOLO_CACHE={{ justfile_directory() }}/tmp/from-tasty-libs/cache
+    status=0
+    check() {
+        local name=$1 main=$2 dep=$3 expected=$4
+        local cp; cp=$(coursier fetch -q "$dep" | paste -sd: -)
+        local args=(); for j in ${cp//:/ }; do args+=(--cp "$j"); done
+        local start; start=$(date +%s)
+        target/release/scivolo-jvm "${args[@]}" -d "tmp/from-tasty-libs/$name" "tests/from-tasty-libs/$name.scala"
+        local cold=$(( $(date +%s) - start ))
+        local got; got=$(java -Xverify:all -cp "tmp/from-tasty-libs/$name:$cp" "$main")
+        if [ "$got" = "$(printf '%b' "$expected")" ]; then echo "$name: ok (${cold}s cold)"; else echo "$name: got $got"; status=1; fi
+    }
+    check json jsonMain org.playframework:play-json_3:3.0.6 '{"a":1,"b":"x"}'
+    check usql usqlMain net.reactivecore:usql_3:0.6.0 'people\nid,full_name,age'
+    echo "cache: $(du -sh "$SCIVOLO_CACHE/tasty-nir" | cut -f1)"
+    exit $status
+
 # Type tests/programs, tests/pos and tests/neg (those whose paths contain `filter`) with errors
 # taking precedence over unsupported constructs, and list the false errors: those at an offset
 # where dotty reports none (neg: by typer-oracle's output). Results in tmp/typer/3.9.0/stress.tsv.
@@ -799,7 +824,8 @@ split-fixture name:
 # Compile the macro library tests/macros/lib with Scala Native into tests/macros/lib/macros.jar:
 # NIR and TASTy, as a `--dep` jar holds them, and the class files dotty's oracle runs (javac's of
 # its Java sources); and into tests/macros/lib/macros-jvm.jar, the same without NIR, as a JVM-only
-# library ships.
+# library ships. tests/macros/lib/Legacy33.scala goes into tests/macros/lib/legacy33.jar, built for
+# the JVM by Scala 3.3.3, whose TASTy has the encodings before 3.5 (as play-json 3.0.6's).
 macro-fixture:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -809,9 +835,13 @@ macro-fixture:
         --workspace tmp/macro-fixture/ws -d tmp/macro-fixture/out tests/macros/lib/Macros.scala \
         tests/macros/lib/*.java
     javac --release 17 -d tmp/macro-fixture/out tests/macros/lib/*.java
-    rm -f tests/macros/lib/macros.jar tests/macros/lib/macros-jvm.jar
+    rm -f tests/macros/lib/macros.jar tests/macros/lib/macros-jvm.jar tests/macros/lib/legacy33.jar
     (cd tmp/macro-fixture/out && zip -q -X -r {{ justfile_directory() }}/tests/macros/lib/macros.jar . -i '*/' '*.nir' '*.tasty' '*.class')
     (cd tmp/macro-fixture/out && zip -q -X -r {{ justfile_directory() }}/tests/macros/lib/macros-jvm.jar . -i '*/' '*.tasty' '*.class')
+    scala-cli --power compile --quiet --scala 3.3.3 --server=false \
+        --scalac-option -sourceroot --scalac-option {{ justfile_directory() }} \
+        --workspace tmp/macro-fixture/ws33 -d tmp/macro-fixture/out33 tests/macros/lib/Legacy33.scala
+    (cd tmp/macro-fixture/out33 && zip -q -X -r {{ justfile_directory() }}/tests/macros/lib/legacy33.jar . -i '*/' '*.tasty' '*.class')
 
 # Compile tests/pickle/Probe.scala with Scala Native against the classes of
 # tests/jvm/javajar/shapes (javac, into tests/pickle/shapes.jar): its TASTy into

@@ -98,10 +98,13 @@ impl Vm {
                 ("java.lang.UnsatisfiedLinkError", what.clone())
             }
             Unwound::Fatal(VmError::Unsupported(what)) => {
-                ("java.lang.InternalError", format!("scivolo: unsupported: {what}"))
+                ("java.lang.InternalError", format!("{}{what}", crate::natives::UNSUPPORTED))
             }
             _ => return u,
         };
+        if let Some(what) = message.strip_prefix(crate::natives::UNSUPPORTED) {
+            self.note_unsupported(what);
+        }
         match self.throw_new_with(class, &message) {
             Err(thrown) if thrown.thrown().is_some() => thrown,
             _ => u,

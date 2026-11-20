@@ -1,0 +1,91 @@
+package legacy
+
+import scala.quoted.*
+
+object Legacy:
+  inline def kind[T]: String = ${ kindImpl[T] }
+  def kindImpl[T: Type](using Quotes): Expr[String] =
+    Type.of[T] match
+      case '[List[t]] => Expr("list of " + Type.show[t])
+      case '[t] => Expr("other " + Type.show[t])
+
+  inline def fields[T]: Int = ${ fieldsImpl[T] }
+  def fieldsImpl[T: Type](using Quotes): Expr[Int] = Fields(quotes).count[T]
+
+  inline def members[A]: String = ${ membersImpl[A] }
+  def membersImpl[A: Type](using q: Quotes): Expr[String] =
+    val helper = new Helper[A]:
+      val quotes: Quotes = q
+      val aTpe: Type[A] = Type.of[A]
+    helper.describe
+
+  inline def converted[T]: String = ${ convertedImpl[T] }
+  def convertedImpl[T: Type](using Quotes): Expr[String] =
+    Expr.summon[Conversion[T, ? <: Product]] match
+      case Some('{ $c: Conversion[T, Boxed[p]] }) => Expr("to " + Type.show[p])
+      case _ => Expr("none")
+
+  inline def caught: String = ${ caughtImpl }
+  def caughtImpl(using Quotes): Expr[String] =
+    try Expr(Unread.size.toString)
+    catch case _: Throwable => Expr("caught")
+
+  inline def refusedFile: Int = ${ refusedFileImpl }
+  def refusedFileImpl(using Quotes): Expr[Int] = Expr(Refused.r.hashCode)
+
+  inline def preferred[A]: String = ${ preferredImpl[A] }
+  def preferredImpl[A: Type](using q: Quotes): Expr[String] = Preferring[A](q, Type.of[A]).describe
+
+trait Based[A]:
+  def q: Quotes
+  protected implicit lazy val baseTpe: Type[A] =
+    given Quotes = q
+    Type.of[Int].asInstanceOf[Type[A]]
+
+class Preferring[A](val q: Quotes, own: Type[A]) extends Based[A]:
+  protected given ownTpe: Type[A] = own
+  def describe: Expr[String] =
+    given Quotes = q
+    Expr(Type.show[List[A]])
+
+type Boxed[U <: Product] = U
+
+class Fields(val q: Quotes):
+  private case class Field[A](name: String, default: Option[A])
+  def count[T: Type]: Expr[Int] =
+    given Quotes = q
+    import q.reflect.*
+    Expr(TypeRepr.of[T].typeSymbol.caseFields.map(s => Field[Int](s.name, None)).size)
+
+trait Tagged[A]:
+  val quotes: Quotes
+  protected implicit val aTpe: Type[A]
+
+trait Helper[A] extends Tagged[A]:
+  given Quotes = quotes
+  import quotes.reflect.*
+
+  private class Counter extends TreeAccumulator[Int]:
+    def foldTree(n: Int, tree: Tree)(owner: Symbol): Int = n + 1
+
+  private case class Holder[T](name: String)
+
+  def describe: Expr[String] =
+    type Sub[U <: A] = U
+    type Opts = A
+    val opts = Type.show[Opts]
+    val held = List(TypeRepr.of[A]).map { r =>
+      r.asType match
+        case '[Sub[s]] => Holder[s](Type.show[s])
+        case _ => Holder[A]("other")
+    }
+    val counted = Counter().foldTree(0, Literal(IntConstant(1)))(Symbol.spliceOwner)
+    Expr(s"$opts ${held.map(_.name).mkString} $counted")
+
+object Unread:
+  def size: Int =
+    val r: Object { type T } = null
+    if r == null then 1 else 2
+
+object Refused:
+  val r: Object { type T } = null
