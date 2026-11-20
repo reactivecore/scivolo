@@ -76,6 +76,7 @@ pub const MIRROR_PRODUCT: &str = "scala.deriving.Mirror$.Product";
 pub const MIRROR_SUM: &str = "scala.deriving.Mirror$.Sum";
 
 pub const QUOTED_EXPR: &str = "scala.quoted.Expr";
+pub const QUOTED_TYPE: &str = "scala.quoted.Type";
 pub const QUOTES: &str = "scala.quoted.Quotes";
 pub const TYPE_OF: &str = "scala.quoted.Type$.of";
 /// The class of the `scala.quoted.runtime.Expr` object.

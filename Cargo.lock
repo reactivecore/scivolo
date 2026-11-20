@@ -738,6 +738,7 @@ dependencies = [
  "scivolo-tasty",
  "scivolo-typer",
  "scivolo-vm",
+ "zip",
 ]
 
 [[package]]

@@ -54,7 +54,9 @@ pub fn top_level(
     let stats = p.top_level_stats(roots)?;
     let pid = p.package_ident(root, names::nme::ROOT_PKG);
     let tree = p.package_def(pid, &stats);
-    Ok(TopLevel { tree, stubbed: p.stubs.unwrap_or_default() })
+    let stubbed = p.stubs.unwrap_or_default();
+    super::heal::quote_tags(u, tpd, tree);
+    Ok(TopLevel { tree, stubbed })
 }
 
 impl Unpickler<'_> {

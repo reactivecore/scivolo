@@ -13,6 +13,7 @@ mod class_defs;
 mod closure_type;
 mod concrete;
 mod defs;
+mod heal;
 mod imports;
 mod locals;
 mod paths;

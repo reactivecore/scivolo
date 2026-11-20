@@ -36,6 +36,7 @@ const ACCEPTED: &[(&str, &[Mask])] = &[
     ("macrolib.Checks", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.Chunk", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.LhReflect", &[Mask::FreshNumbers, Mask::Columns]),
+    ("macrolib.Macros", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.Members", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.Searches", &[Mask::FreshNumbers, Mask::Columns, Mask::QuoteEncoding]),
     ("macrolib.Shown", &[Mask::FreshNumbers]),
@@ -43,23 +44,19 @@ const ACCEPTED: &[(&str, &[Mask])] = &[
     ("macrolib.Source", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.Symbols", &[Mask::FreshNumbers, Mask::Columns, Mask::Lines]),
     ("macrolib.Terms", &[Mask::FreshNumbers, Mask::Columns]),
+    ("macrolib.TypePatterns", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.TypeShapes", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.Warnings", &[Mask::Columns]),
     ("macrolib.labelled", &[Mask::FreshNumbers, Mask::Columns]),
+    ("macrolib.traced", &[Mask::FreshNumbers, Mask::Columns]),
 ];
 
 /// The TASTy files whose NIR is not yet Scala Native's, each with the part of its failure that
 /// says how: not accepted differences, listed so that a change to them fails the test.
 const OPEN: &[(&str, &str)] = &[
-    ("macrolib.Macros", QUOTE_PATTERN_TYPES),
-    ("macrolib.TypePatterns", QUOTE_PATTERN_TYPES),
-    ("macrolib.traced", QUOTE_PATTERN_TYPES),
-    ("macrolib.Searches", "PARAM x$1_: scala.Int given"),
+    ("macrolib.Macros", "HOLE 0 (scala.Int & scala.Any)"),
+    ("macrolib.Searches", "PARAM x$__: scala.Int given"),
 ];
-
-/// The refusal of a quote pattern with type variables read from TASTy, whose `Type` givens only
-/// our typer makes (dotty's `QuotePatterns.encode` after `Staging`).
-const QUOTE_PATTERN_TYPES: &str = "quote patterns without the givens of their type variables";
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")

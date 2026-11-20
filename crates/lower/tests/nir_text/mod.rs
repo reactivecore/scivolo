@@ -18,8 +18,11 @@ pub enum Mask {
     QuoteEncoding,
 }
 
-/// `text` with the parts `masks` names replaced by `_`: numbers after a `$` or ending a local
-/// name (`<x1>`), and the column, or line and column, of a position.
+/// The kind of the fresh names of quote patterns' givens, `t$given1`.
+const GIVEN: &str = "given";
+
+/// `text` with the parts `masks` names replaced by `_`: numbers after a `$` or `$given` or ending
+/// a local name (`<x1>`), and the column, or line and column, of a position.
 pub fn masked(text: &str, masks: &[Mask]) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
@@ -52,6 +55,13 @@ pub fn masked(text: &str, masks: &[Mask]) -> String {
                 None => out.push_str(&at[..=end]),
             }
             rest = &string[end..];
+            continue;
+        }
+        let numbered = at[1..].strip_prefix(GIVEN).filter(|r| r.starts_with(|c: char| c.is_ascii_digit()));
+        if let Some(number) = numbered.filter(|_| masks.contains(&Mask::FreshNumbers)) {
+            out.push_str(&at[..=GIVEN.len()]);
+            out.push('_');
+            rest = number.trim_start_matches(|c: char| c.is_ascii_digit());
             continue;
         }
         let digits = at[1..].find(|c: char| !c.is_ascii_digit()).map_or(at.len(), |n| n + 1);
@@ -90,7 +100,8 @@ fn pickled_trees(text: &str, masks: &[Mask]) -> Option<String> {
     }
     let file = tasty::Tasty::parse(&bytes).ok()?;
     let ast = tasty::Ast::parse(file.section("ASTs")?.bytes).ok()?;
-    let mut trees = tasty::dump(&ast, &file.names).replace('\n', "; ");
+    let fresh: &[Mask] = if masks.contains(&Mask::FreshNumbers) { &[Mask::FreshNumbers] } else { &[] };
+    let mut trees = masked(&tasty::dump(&ast, &file.names), fresh).replace('\n', "; ");
     if masks.contains(&Mask::QuoteEncoding) {
         let mut out = String::new();
         let mut parts = trees.split(['@', '#']);

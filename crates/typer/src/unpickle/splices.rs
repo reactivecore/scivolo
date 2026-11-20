@@ -7,8 +7,8 @@ use super::{Refusal, Unpickler};
 use crate::defn::ref_type;
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::TName;
-use tasty::tags::{EXPLICITtpt, MACRO, OBJECT};
-use tasty::{Kind, NodeId, Type};
+use tasty::tags::{CASE, EXPLICITtpt, GIVEN, MACRO, OBJECT};
+use tasty::{Flags, Kind, NodeId, Symbol, Type};
 
 const NO_RUNTIME: Refusal = "a library without scala.quoted.runtime.Expr";
 const PATTERN_SHAPE: Refusal = "a quote pattern of another shape read from TASTy";
@@ -35,6 +35,9 @@ impl Unpickler<'_> {
         let k = self.kids(id);
         let [body, quotes, tpe, bindings @ ..] = &k[..] else { return Err(PATTERN_SHAPE) };
         let bindings = bindings.iter().map(|&b| self.tpt(b)).collect::<Result<Vec<_>, _>>()?;
+        for &b in &bindings {
+            self.pattern_given(b)?;
+        }
         let quotes = self.term(*quotes)?;
         let body = match self.tag(*body) {
             EXPLICITtpt => self.tpt(*body)?,
@@ -42,6 +45,31 @@ impl Unpickler<'_> {
         };
         let (tpe, bindings) = (self.ty(*tpe), self.tpd.list(&bindings));
         Ok(self.bare(T::QuotePattern { bindings, body, quotes }, Some(tpe), None))
+    }
+
+    /// Defines the given `t$given1: Type[t]` the encoding of a quote pattern binds for its type
+    /// variable `binding` (dotty's `QuotePatterns.encode`).
+    fn pattern_given(&mut self, binding: TNodeId) -> Result<(), Refusal> {
+        let t = self.tpd.sym(binding).ok_or(PATTERN_SHAPE)?;
+        let name = format!("{}$given1", self.u.symbol(t).name);
+        let given = self.u.define(Symbol {
+            name,
+            kind: Kind::Val,
+            owner: Some(self.owner),
+            flags: Flags::default().with(GIVEN).with(CASE),
+            target: None,
+            is_extern: false,
+            derived: false,
+            decls: Vec::new(),
+            tree: None,
+        });
+        self.u.unenter(given);
+        let tycon = self.u.class_ref(tasty::defn::QUOTED_TYPE);
+        let arg = self.u.intern_type(Type::Sym(None, t));
+        let info = self.u.intern_applied(tycon, &[arg]);
+        self.u.set_info(given, info);
+        self.tpd.set_pattern_given(t, given);
+        Ok(())
     }
 
     /// `SPLICEPATTERN`: `$body`, or `$body[typeargs](args)`.
