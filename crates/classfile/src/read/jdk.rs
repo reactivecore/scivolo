@@ -44,6 +44,18 @@ impl Jdk {
         self.classes[name].as_ref()
     }
 
+    /// Tells whether the JDK has class `name`, an internal name, without reading its class file.
+    pub fn has_class(&mut self, name: &str) -> bool {
+        if let Some(info) = self.classes.get(name) {
+            return info.is_some();
+        }
+        match self.source() {
+            Some(Source::Jimage(image)) => image.has(name),
+            Some(Source::CtSym { entries, .. }) => entries.contains_key(name),
+            None => var_handle_api::class(name).is_some(),
+        }
+    }
+
     /// Whether the JDK has a class in package `pkg`, an internal name such as `java/time`.
     pub fn has_package(&mut self, pkg: &str) -> bool {
         if self.packages.is_none() {
@@ -162,6 +174,10 @@ mod tests {
                 && jdk.has_package("java")
                 && !jdk.has_package("java/time/LocalDate")
         );
+        assert!(
+            jdk.has_class("javax/annotation/processing/Processor") && jdk.has_class("java/util/ArrayList")
+        );
+        assert!(!jdk.has_class("javax/annotation/Nonnull") && !jdk.has_class("javax/annotation"));
     }
 
     #[test]

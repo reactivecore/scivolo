@@ -82,6 +82,24 @@ fn a_java_jar_on_the_classpath_is_used() {
     assert_eq!(stdout, check);
 }
 
+/// tests/jvm/javajar/javaxjar.scala against a jar of `javax.*` classes the JDK lacks, one of them
+/// in `javax.annotation`, a package the JDK's `javax.annotation.processing` is in, which still
+/// comes from the JDK.
+#[test]
+fn javax_classes_of_a_jar_are_used() {
+    let sourcepath = root().join("tests/jvm/javajar");
+    let flags = ["-sourcepath", sourcepath.to_str().expect("a UTF-8 path")];
+    let Some(jar) = java_jar("javajar-javax", "javax/fixture/Version.java", &flags) else { return };
+    let compiled = jar.with_file_name("scala");
+    run(&mut scivolo(&jar, &compiled, "javaxjar"));
+    let library = root().join("ref/libs/scala-library-3.9.0.jar");
+    let classpath = format!("{}:{}:{}", compiled.display(), jar.display(), library.display());
+    let stdout = run(Command::new("java").args(["-Xverify:all", "-cp", &classpath, "JavaxJar"]));
+    let check =
+        std::fs::read_to_string(root().join("tests/jvm/javajar/javaxjar.check")).expect("javaxjar.check");
+    assert_eq!(stdout, check);
+}
+
 /// The programs that use the Scala 2 class files of a jar (`just scala2-fixture`), each its
 /// source, the jar and its main class: tests/jvm/javajar/scala2.scala by the class's path,
 /// scala2_shadow.scala through a wildcard import that shadows `scala.StringBuilder`, and
