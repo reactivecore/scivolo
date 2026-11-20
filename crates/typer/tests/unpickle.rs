@@ -71,6 +71,11 @@ fn polymorphic_function_parameters_are_read() {
 
 /// The library with `tests/macros/lib/macros.jar`, and the index of the latter.
 fn with_macros() -> Option<(Universe, usize)> {
+    with_jar("tests/macros/lib/macros.jar")
+}
+
+/// The library with jar `jar`, a path from the repository root, and the index of the latter.
+fn with_jar(jar: &str) -> Option<(Universe, usize)> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut jars = library_jars(&root.join("ref/libs"));
     if let Some(missing) = jars.iter().find(|j| !j.exists()) {
@@ -78,7 +83,7 @@ fn with_macros() -> Option<(Universe, usize)> {
         return None;
     }
     let index = jars.len();
-    jars.push(root.join("tests/macros/lib/macros.jar"));
+    jars.push(root.join(jar));
     Some((Universe::open(&jars).expect("the library"), index))
 }
 
@@ -129,6 +134,14 @@ fn quote_and_splice_patterns_are_read() {
     assert!(tree.contains("(QuotePattern"), "{tree}");
     let (tree, _) = read_file(&mut u, "macrolib/Macros.tasty").unwrap();
     assert!(tree.contains("(SplicePattern"), "{tree}");
+}
+
+#[test]
+fn a_static_object_referred_to_in_its_own_body_is_an_identifier() {
+    let Some((mut u, _)) = with_jar("crates/typer/tests/inlined/lib/lib.jar") else { return };
+    let (tree, _) = read_file(&mut u, "inl/SelfRef.tasty").unwrap();
+    assert!(tree.contains("(Ident 1..1@1 sym=\"inl.SelfRef\""), "{tree}");
+    assert!(!tree.contains("(This 1..1@1 sym=\"inl.SelfRef$\""), "{tree}");
 }
 
 #[test]

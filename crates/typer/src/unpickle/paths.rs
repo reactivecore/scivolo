@@ -89,13 +89,17 @@ impl Unpickler<'_> {
         Ok(self.bare(T::This { qual }, Some(tpe), cls))
     }
 
-    /// A reference to path `tpe`: the `this` of an object the body is in, an identifier if its
-    /// prefix can be elided, else a selection from its prefix.
+    /// A reference to path `tpe`: an identifier if its prefix can be elided, else the `this` of
+    /// an object the body is in, else a selection from its prefix.
     fn ref_tree(&mut self, tpe: TypeId) -> Result<TNodeId, Refusal> {
         let (prefix, s) = match *self.u.ty(tpe) {
             Type::Package(p) => (None, p),
             Type::Sym(p, s) => (p, s),
             _ => return Err("a path of another kind read from TASTy"),
+        };
+        let name = TName { name: self.names.intern(&self.u.symbol(s).name.clone()), is_type: false };
+        let Some(p) = prefix.filter(|&p| !self.is_elidable(p, s)) else {
+            return Ok(self.bare(T::Ident { name }, Some(tpe), Some(s)));
         };
         if self.u.symbol(s).flags.has(OBJECT)
             && let Some(class) = self.u.module_class(s)
@@ -105,10 +109,6 @@ impl Unpickler<'_> {
             let this = self.u.intern_type(Type::This(class));
             return self.this_tree(this);
         }
-        let name = TName { name: self.names.intern(&self.u.symbol(s).name.clone()), is_type: false };
-        let Some(p) = prefix.filter(|&p| !self.is_elidable(p, s)) else {
-            return Ok(self.bare(T::Ident { name }, Some(tpe), Some(s)));
-        };
         let qualifier = match *self.u.ty(p) {
             Type::This(_) => self.this_tree(p)?,
             Type::Sym(..) | Type::Package(_) => self.ref_tree(p)?,
