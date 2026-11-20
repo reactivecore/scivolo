@@ -88,6 +88,7 @@ impl Typer<'_> {
             return Some(QualifierView::Extension);
         }
         let all_args = args == self.protos[proto].args;
+        let arity = types.len();
         let types = tupled_dual(self, syms, types, ctx);
         let view_proto = self.applied_view_proto(proto, types.clone(), all_args);
         let goal = Goal::Applied(name, &view_proto);
@@ -112,7 +113,9 @@ impl Typer<'_> {
             Ok(Some(false)) => ViewSearch::new(qual, goal, ctx).arg_scope_view(self, name, &types),
             Ok(None) => None,
         };
-        if let Some(q) = converted {
+        if let Some(q) = converted
+            && types.len() == arity
+        {
             constrain_by_member(self, q, name, &types, ctx);
         }
         converted.map(QualifierView::Converted)

@@ -19,17 +19,22 @@ pub fn member_applies(t: &mut Typer<'_>, q: TNodeId, name: &str, args: &[TypeId]
     applies
 }
 
-/// Constrains the type variables of converted `q` by the first member `name` that applies to
+/// Constrains the type variables of converted `q` by the only member `name` that applies to
 /// arguments of types `args`, as `Ops[?A]` by `get(f: HasT => A)` to `A >: HasT#T` (dotty's
-/// `FunProto.isMatchedBy` keeping the constraint of a successful view search).
+/// `FunProto.isMatchedBy` keeping the constraint of a successful view search); leaves them
+/// unconstrained if several members apply.
 pub fn constrain_by_member(t: &mut Typer<'_>, q: TNodeId, name: &str, args: &[TypeId], ctx: Ctx) {
     let tpe = t.tpd.tpe(q);
-    for s in t.type_members(tpe, name) {
-        let (applies, clean, _) = t.speculatively(|t| t.applicable(s, Some(tpe), args, false, ctx));
-        if applies == Some(true) && clean {
-            t.applicable_constraining(s, Some(tpe), args, ctx);
-            return;
-        }
+    let applying: Vec<SymbolId> = t
+        .type_members(tpe, name)
+        .into_iter()
+        .filter(|&s| {
+            let (applies, clean, _) = t.speculatively(|t| t.applicable(s, Some(tpe), args, false, ctx));
+            applies == Some(true) && clean
+        })
+        .collect();
+    if let [s] = applying[..] {
+        t.applicable_constraining(s, Some(tpe), args, ctx);
     }
 }
 
