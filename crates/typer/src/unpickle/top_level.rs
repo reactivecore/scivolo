@@ -29,8 +29,9 @@ pub struct TopLevel {
 /// its package clauses, imports, classes and objects with their templates, and the top-level
 /// definitions of its `x$package` object. A member whose body is outside the subset read gets
 /// a body that throws `java.lang.InternalError("scivolo: unsupported: <reason>")`, listed in
-/// `stubbed`. Refused, by reason: a file pickled from Java or as an outline, a refused
-/// signature, parent, self type or template statement, and a refused top-level value.
+/// `stubbed`; an import whose path is not read is left out, a type alias whose right-hand side
+/// is not read gets a type tree of its info. Refused, by reason: a file pickled from Java or as
+/// an outline, a refused signature, parent or template statement, and a refused top-level value.
 pub fn top_level(
     u: &mut Universe,
     tpd: &mut Tpd,
@@ -66,8 +67,7 @@ impl Unpickler<'_> {
         }
     }
 
-    /// The import or export at `id`; in a whole file, none for an import whose path is not
-    /// read, as the typed trees it scoped refer to symbols and `FirstTransform` drops imports.
+    /// The import or export at `id`; in a whole file, none for an import whose path is not read.
     pub fn import_kept(&mut self, id: NodeId) -> Result<Option<TNodeId>, Refusal> {
         match self.import_or_export(id) {
             Err(_) if self.stubs.is_some() && self.tag(id) == IMPORT => Ok(None),

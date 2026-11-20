@@ -1,5 +1,5 @@
 //! The bodies of a TASTy file's members that are not read: each replaced by a throw of the
-//! reason it is refused, so that only a call reaching it fails.
+//! reason it is refused.
 
 use super::{Refusal, Unpickler};
 use crate::defn::type_ref;
