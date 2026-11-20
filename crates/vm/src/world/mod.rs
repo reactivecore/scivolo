@@ -74,6 +74,21 @@ impl World {
         self.classpath.add(path)
     }
 
+    /// Asks `missing` for the NIR files of the top-level names no classpath root defines.
+    pub fn set_missing(&mut self, missing: Box<dyn crate::MissingClasses>) {
+        self.classpath.set_missing(missing);
+    }
+
+    /// Takes the refusals the provider of missing names recorded since the last call.
+    pub fn take_missing_refusals(&mut self) -> Vec<String> {
+        self.classpath.take_missing_refusals()
+    }
+
+    /// The refusal the provider of missing names recorded for the file of class `name`.
+    pub fn missing_refusal(&self, name: &str) -> Option<String> {
+        self.classpath.missing_refusal(name)
+    }
+
     /// Whether a directory or jar before the library has a NIR file in one of `packages`.
     pub fn shadows(&mut self, packages: &[&str]) -> bool {
         self.classpath.shadows(packages)

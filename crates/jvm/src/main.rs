@@ -1,9 +1,11 @@
 mod javac;
+mod macro_vm;
 
 use clap::Parser;
 use jvmgen::ClassBytes;
 use lower::{Isolated, Options};
-use macros::{Macros, VmMacros};
+use macro_vm::LazyVm;
+use macros::Macros;
 use std::path::{Path, PathBuf};
 use syntax::source::SourceFile;
 use tasty::Universe;
@@ -22,8 +24,8 @@ struct Cli {
     /// A jar or directory of TASTy and Java class files the sources see.
     #[arg(long)]
     cp: Vec<PathBuf>,
-    /// A jar or directory of NIR files compiled before; macro calls run in a VM over the library's NIR
-    /// and these.
+    /// A jar or directory of NIR files compiled before; macro calls run in a VM over the library's NIR,
+    /// these, and the NIR lowered from the TASTy of the `--cp` jars for classes these lack.
     #[arg(long)]
     macro_cp: Vec<PathBuf>,
     /// The directory to write the class files to, or a jar if it ends in `.jar`.
@@ -98,19 +100,13 @@ fn main() {
     let options: Vec<&str> = options.iter().map(String::as_str).collect();
     let Options { config, macros: settings, .. } = Options::checked(&options)
         .unwrap_or_else(|o| fail(&format!("the typer does not support option `{o}`")));
-    let mut vm = (!macro_cp.is_empty()).then(|| {
-        let nir = libs::jars().unwrap_or_else(|e| fail(&e));
-        let classpath =
-            vm::Classpath::with_jars(&macro_cp, &nir).unwrap_or_else(|e| fail(&format!("{macro_cp:?}: {e}")));
-        vm::Vm::new(classpath).unwrap_or_else(|e| fail(&format!("the macro VM: {e}")))
-    });
     let copies = sources.iter().map(|s| SourceFile::new(s.name.clone(), s.text.clone())).collect();
-    let mut runner = vm.as_mut().map(|vm| VmMacros { vm, sources: copies, settings });
-    let macros = runner.as_mut().map(|r| r as &mut dyn Macros);
+    let mut runner =
+        LazyVm { vm: None, macro_cp, library: library.clone(), cp: cp.clone(), sources: copies, settings };
     let backend = (lower::Backend::Jvm, jvmgen::unit);
     let message = |e: &lower::Refusal| e.what.replace("\n  ", " ");
     let Isolated { out: classes, refused, typings, .. } =
-        lower::compile_isolated(&mut open, &sources, config, macros, backend)
+        lower::compile_isolated(&mut open, &sources, config, Some(&mut runner as &mut dyn Macros), backend)
             .unwrap_or_else(|e| fail(&message(&e)));
     javac::check_clashes(&java_sources, classes.iter().map(|c| c.name.as_str())).unwrap_or_else(|e| fail(&e));
     if refused.is_empty() || leave_out_refused {

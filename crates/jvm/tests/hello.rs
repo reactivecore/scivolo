@@ -359,14 +359,57 @@ fn a_macro_call_runs_over_the_macro_classpath() {
         macro_cp.iter().for_each(|p| _ = cmd.arg("--macro-cp").arg(p));
         cmd.arg("-d").arg(&out).arg(&source).output().expect("running scivolo-jvm")
     };
-    let refused = compile(&[]);
-    assert!(String::from_utf8_lossy(&refused.stderr).contains("macro call"));
     let compiled = compile(&[&jar]);
     assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
     let library = root().join("ref/libs/scala-library-3.9.0.jar");
     let classpath = format!("{}:{}:{}", out.display(), jar.display(), library.display());
     let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "MacroCall"]).output();
     assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), "6\n");
+}
+
+#[test]
+fn a_macro_call_runs_from_tasty() {
+    if Command::new("java").arg("-version").output().is_err() {
+        eprintln!("no java on the PATH: skipped");
+        return;
+    }
+    let dir = root().join("tmp/jvm-test/from-tasty").join(std::process::id().to_string());
+    let (jar, source, out) = (dir.join("macros-jvm.jar"), dir.join("FromTasty.scala"), dir.join("out"));
+    std::fs::create_dir_all(&dir).expect("tmp/jvm-test/from-tasty");
+    std::fs::copy(root().join("tests/macros/lib/macros-jvm.jar"), &jar).expect("copying the jar");
+    let code = "object FromTasty:\n  def main(args: Array[String]) = println(macrolib.Macros.twice(3))\n";
+    std::fs::write(&source, code).expect("writing");
+    let cache = dir.join("cache");
+    let compile = || {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+        cmd.env("SCIVOLO_CACHE", &cache).arg("--cp").arg(&jar).arg("-d").arg(&out).arg(&source);
+        let compiled = cmd.output().expect("running scivolo-jvm");
+        assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    };
+    let entries = || -> Vec<PathBuf> {
+        let listed = std::fs::read_dir(cache.join("tasty-nir")).map(|d| d.flatten().map(|e| e.path()));
+        listed.map(|d| d.filter(|p| p.join(lower::CACHE_SOURCE).exists()).collect()).unwrap_or_default()
+    };
+    let marker =
+        |entry: &Path| std::fs::metadata(entry.join("macrolib/Macros.lowered")).and_then(|m| m.modified());
+
+    compile();
+    let library = root().join("ref/libs/scala-library-3.9.0.jar");
+    let classpath = format!("{}:{}:{}", out.display(), jar.display(), library.display());
+    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "FromTasty"]).output();
+    assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), "6\n");
+    let first = entries();
+    assert_eq!(first.len(), 1, "{first:?}");
+    let lowered = marker(&first[0]).expect("a lowered TASTy file");
+
+    compile();
+    assert_eq!((entries(), marker(&first[0]).ok()), (first.clone(), Some(lowered)));
+
+    let later = std::time::SystemTime::now() + std::time::Duration::from_secs(60);
+    std::fs::File::options().write(true).open(&jar).and_then(|f| f.set_modified(later)).expect("touching");
+    compile();
+    assert_eq!(entries().len(), 2);
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Compiles `code` as tmp/jvm-test/`name`.scala and expects a refusal containing `message`.

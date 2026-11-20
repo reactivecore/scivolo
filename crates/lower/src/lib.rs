@@ -11,6 +11,7 @@ mod options;
 pub mod output;
 mod phases;
 mod symbols;
+mod tasty_nir;
 mod unit_files;
 mod units;
 
@@ -33,6 +34,7 @@ use syntax::diag::Diagnostics;
 use syntax::names::{FreshNames, Names};
 use syntax::source::Sources;
 use tasty::{SymbolId, Universe};
+pub use tasty_nir::{CACHE_SOURCE, TastyNir};
 use typer::inlining::Lent;
 use typer::tpd::{TNodeId, Tpd};
 pub use units::{compile_sources, compile_units, position};

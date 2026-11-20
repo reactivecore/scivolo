@@ -698,7 +698,8 @@ split-fixture name:
 
 # Compile the macro library tests/macros/lib with Scala Native into tests/macros/lib/macros.jar:
 # NIR and TASTy, as a `--dep` jar holds them, and the class files dotty's oracle runs (javac's of
-# its Java sources).
+# its Java sources); and into tests/macros/lib/macros-jvm.jar, the same without NIR, as a JVM-only
+# library ships.
 macro-fixture:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -708,8 +709,9 @@ macro-fixture:
         --workspace tmp/macro-fixture/ws -d tmp/macro-fixture/out tests/macros/lib/Macros.scala \
         tests/macros/lib/*.java
     javac --release 17 -d tmp/macro-fixture/out tests/macros/lib/*.java
-    rm -f tests/macros/lib/macros.jar
+    rm -f tests/macros/lib/macros.jar tests/macros/lib/macros-jvm.jar
     (cd tmp/macro-fixture/out && zip -q -X -r {{ justfile_directory() }}/tests/macros/lib/macros.jar . -i '*/' '*.nir' '*.tasty' '*.class')
+    (cd tmp/macro-fixture/out && zip -q -X -r {{ justfile_directory() }}/tests/macros/lib/macros-jvm.jar . -i '*/' '*.tasty' '*.class')
 
 # Compile tests/pickle/Probe.scala with Scala Native against the classes of
 # tests/jvm/javajar/shapes (javac, into tests/pickle/shapes.jar): its TASTy into
