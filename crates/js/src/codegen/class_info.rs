@@ -16,21 +16,27 @@ pub const NOINLINE_ANNOTATION: &str = "scala.noinline";
 const TUPLE_PREFIX: &str = "scala.Tuple";
 
 impl Gen<'_, '_> {
-    /// Determines the superclass of class `c`: its first parent that is no trait, else `Object`.
+    /// Determines the erased superclass of class `c`: its first parent that is no trait, `Object`
+    /// for `AnyVal` or none.
     pub fn superclass(&mut self, c: SymbolId) -> SymbolId {
         let parents = self.l.u.parents(c);
         let classes = parents.into_iter().filter_map(|p| self.l.u.class_symbol(p));
         let classes: Vec<SymbolId> = classes.collect();
-        let object = self.l.u.defn().object;
-        classes.into_iter().find(|&p| !self.l.u.is_trait(p)).unwrap_or(object)
+        let defn = self.l.u.defn();
+        match classes.into_iter().find(|&p| !self.l.u.is_trait(p)) {
+            Some(p) if Some(p) != defn.any_val => p,
+            _ => defn.object,
+        }
     }
 
     /// Determines the traits class `c` inherits but through its superclass, in declaration order
     /// (dotty's `directlyInheritedTraits`).
     pub fn interfaces(&mut self, c: SymbolId, pos: &Position) -> Result<Vec<ClassIdent>> {
         let superclass = self.superclass(c);
+        let any_val = self.l.u.defn().any_val;
         let bases = self.l.u.linearization(c);
-        let mut traits: Vec<SymbolId> = bases.into_iter().skip(1).take_while(|&b| b != superclass).collect();
+        let inherited = bases.into_iter().skip(1).take_while(|&b| b != superclass && Some(b) != any_val);
+        let mut traits: Vec<SymbolId> = inherited.collect();
         traits.reverse();
         traits.into_iter().map(|t| self.class_ident(t, pos)).collect()
     }

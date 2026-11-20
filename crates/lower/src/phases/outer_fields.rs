@@ -192,13 +192,7 @@ fn field_def(l: &mut Lower, field: SymbolId, span: Span) -> TNodeId {
 fn accessor(l: &mut Lower, class: SymbolId, field: SymbolId, span: Span) -> TNodeId {
     let m = outer_accessor(l, class);
     let result = l.u.info(field);
-    let read = match l.backend == crate::Backend::Js {
-        true => l.field_ref(field, span),
-        false => {
-            let this = l.this(class, span);
-            l.select(this, field, span)
-        }
-    };
+    let read = l.field_ref(field, span);
     let tpt = l.type_tree(result, span);
     l.method_def(m, &[], tpt, read, span)
 }

@@ -12,7 +12,10 @@ use sjsir::{
 };
 use syntax::ast::Span;
 use tasty::SymbolId;
-use tasty::tags::STATIC;
+use tasty::tags::PRIVATE;
+
+/// The annotation of Scala static members.
+const STATIC_ANNOTATION: &str = "scala.annotation.static";
 
 impl Gen<'_, '_> {
     /// Generates the static forwarders to the methods of object class `module`, at `pos`, but to
@@ -70,9 +73,12 @@ impl Gen<'_, '_> {
         let mut out = Vec::new();
         for base in self.l.u.linearization(companion) {
             for d in self.l.u.decls(base).unwrap_or_default() {
-                let s = self.l.u.symbol(d);
-                if s.kind.is_term() && s.flags.has(STATIC) && !self.l.u.is_java_defined(d) {
-                    out.push(s.name.clone());
+                let inherited_private = base != companion && self.l.u.symbol(d).flags.has(PRIVATE);
+                if self.l.u.symbol(d).kind.is_term()
+                    && !inherited_private
+                    && self.l.u.is_annotated(d, STATIC_ANNOTATION)
+                {
+                    out.push(self.l.u.symbol(d).name.clone());
                 }
             }
         }

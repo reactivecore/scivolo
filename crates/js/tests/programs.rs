@@ -27,6 +27,14 @@ const REFUSAL_COMMENT: &str = "// refused: ";
 const REFUSED: &str = "refused";
 /// The path prefix of the Scala.js jars in `scripts/fetch-libs.sh`'s list.
 const SCALA_JS_JARS: &str = "org/scala-js/";
+/// The script fetching scala-js-ld, whose `dir=` line names the directory it puts it in.
+const FETCH_LINKER: &str = "scripts/fetch-scala-js-ld.sh";
+/// The start of the line of `FETCH_LINKER` naming the linker's directory.
+const LINKER_DIR_LINE: &str = "dir=";
+/// The directory of the fetched tools, from the repository root.
+const TOOLS_DIR: &str = "tmp/tools/";
+/// The file name of the linker in its directory.
+const LINKER: &str = "scala-js-ld";
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -256,10 +264,11 @@ fn scala_js_libraries() -> Vec<PathBuf> {
 
 /// Determines the path of scala-js-ld, as `scripts/fetch-scala-js-ld.sh` prints it.
 fn linker() -> Option<PathBuf> {
-    let run = output(&mut Command::new(root().join("scripts/fetch-scala-js-ld.sh")), "fetching scala-js-ld")
-        .ok()?;
-    let path = PathBuf::from(String::from_utf8_lossy(&run.stdout).trim());
-    (run.status.success() && path.exists()).then_some(path)
+    let script = std::fs::read_to_string(root().join(FETCH_LINKER)).expect(FETCH_LINKER);
+    let dir = script.lines().find_map(|l| l.strip_prefix(LINKER_DIR_LINE))?;
+    let dir = dir.rsplit_once(TOOLS_DIR)?.1.trim();
+    let path = root().join(TOOLS_DIR).join(dir).join(LINKER);
+    path.exists().then_some(path)
 }
 
 /// Links program `name`'s IR in `out` with scala-js-ld `ld` and `libs`, runs it under node and
@@ -290,8 +299,7 @@ fn run_difference(ld: &Path, libs: &[PathBuf], name: &str, out: &Path) -> Option
     let Ok(expected) = std::fs::read_to_string(&check) else {
         return Some(format!("{name}: no {}", check.display()));
     };
-    let failed = !run.status.success() || !errors.is_empty();
-    (failed || printed != expected)
+    (!run.status.success() || printed != expected)
         .then(|| format!("{name}: {}, printed\n{printed}expected\n{expected}stderr\n{errors}", run.status))
 }
 

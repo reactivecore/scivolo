@@ -66,16 +66,16 @@ impl Gen<'_, '_> {
     /// Tells, of each parameter of method `m` in all its clauses, whether it is repeated.
     fn repeated_params(&mut self, m: SymbolId) -> Vec<bool> {
         let mut info = self.l.u.info(m);
-        if let Some(p) = self.l.u.poly(info) {
-            info = p.result;
-        }
         let mut out = Vec::new();
-        while let Some(method) = self.l.u.method(info) {
+        loop {
+            if let Some(p) = self.l.u.poly(info) {
+                info = p.result;
+            }
+            let Some(method) = self.l.u.method(info) else { return out };
             let (params, result) = (method.param_types(), method.result);
             out.extend(params.into_iter().map(|p| self.l.u.repeated_elem(p).is_some()));
             info = result;
         }
-        out
     }
 
     /// Finds in `t` an array literal a `ScalaRunTime` method wraps, each possibly cast: the

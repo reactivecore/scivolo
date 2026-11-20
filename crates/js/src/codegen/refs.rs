@@ -94,7 +94,11 @@ impl Gen<'_, '_> {
             return unsupported(self.l.tpd.span(id), "an identifier of a member of a path on Scala.js");
         }
         let pos = self.pos_of(id);
-        let prefixed = matches!(*self.l.u.ty(self.l.tpd.tpe(id)), Ty::Sym(Some(_), _) | Ty::TermRef(..));
+        let typed_prefixed =
+            matches!(*self.l.u.ty(self.l.tpd.tpe(id)), Ty::Sym(Some(_), _) | Ty::TermRef(..));
+        let in_package =
+            self.l.u.symbol(s).owner.is_some_and(|o| self.l.u.symbol(o).kind == tasty::Kind::Package);
+        let prefixed = typed_prefixed || in_package;
         match self.l.u.is_module(s) {
             true if prefixed => self.load_module(s, Position::none()),
             true => self.load_module(s, pos),

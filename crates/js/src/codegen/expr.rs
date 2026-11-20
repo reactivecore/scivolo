@@ -84,7 +84,7 @@ impl Gen<'_, '_> {
             T::Ident { .. } => return self.gen_ident(t),
             T::Literal { value } => literal(&value),
             T::ClassLiteral { tpe } => {
-                let erased = self.l.u.erase(tpe);
+                let erased = self.l.u.erase_boxed(tpe);
                 TreeKind::ClassOf(type_ref(&erased)?)
             }
             T::Block { stats, expr } => {
