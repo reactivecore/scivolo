@@ -1,0 +1,106 @@
+// Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
+//   compiler/src/dotty/tools/dotc/core/tasty/TreeUnpickler.scala
+//   compiler/src/dotty/tools/dotc/fromtasty/ReadTasty.scala
+//! Whole TASTy files: package clauses with their imports, classes, objects and the definitions
+//! of `x$package`, each class with its template.
+
+use super::{Refusal, Stubbed, Unpickler, define_repeated};
+use crate::tpd::{TNodeId, Tpd, Tree as T};
+use syntax::ast::{Span, TName};
+use syntax::names::Names;
+use tasty::tags::*;
+use tasty::{FileId, NodeId, SymbolId, Type, Universe, View, view};
+
+/// The attribute of a TASTy file pickled from Java sources (`file::attribute_name`).
+const JAVA_ATTRIBUTE: u8 = 5;
+/// The attribute of a TASTy file pickled with `-Youtline`, without method bodies.
+const OUTLINE_ATTRIBUTE: u8 = 6;
+
+/// A TASTy file read whole.
+pub struct TopLevel {
+    /// The package clause of the root package holding the file's package clauses.
+    pub tree: TNodeId,
+    /// The members whose bodies are refused, each replaced by a throw of its reason.
+    pub stubbed: Vec<Stubbed>,
+}
+
+/// Reads TASTy file `file` whole into typed trees, as dotty's `-from-tasty` run reads a file
+/// (`ReadTasty.readTASTY`, `TreeUnpickler.readTopLevel`, `readIndexedStats`, `readTemplate`):
+/// its package clauses, imports, classes and objects with their templates, and the top-level
+/// definitions of its `x$package` object. A member whose body is outside the subset read gets
+/// a body that throws `java.lang.InternalError("scivolo: unsupported: <reason>")`, listed in
+/// `stubbed`. Refused, by reason: a file pickled from Java or as an outline, a refused
+/// signature, parent, self type or template statement, and a refused top-level value.
+pub fn top_level(u: &mut Universe, tpd: &mut Tpd, names: &mut Names, file: FileId) -> Result<TopLevel, Refusal> {
+    if u.body_info(file).is_err() {
+        return Err("an unreadable TASTy file");
+    }
+    if u.has_attribute(file, JAVA_ATTRIBUTE) || u.has_attribute(file, OUTLINE_ATTRIBUTE) {
+        return Err("a TASTy file without trees");
+    }
+    define_repeated(u)?;
+    let root = u.root();
+    let mut p = Unpickler { u, tpd, names, file, meth: root, owner: root, holes: None, stubs: Some(Vec::new()) };
+    let roots = p.ast().roots().to_vec();
+    let stats = roots.into_iter().map(|r| p.top_level_stat(r)).collect::<Result<Vec<_>, _>>()?;
+    let pid = p.package_ident(root, names::nme::ROOT_PKG);
+    let tree = p.package_def(pid, &stats);
+    Ok(TopLevel { tree, stubbed: p.stubs.unwrap_or_default() })
+}
+
+impl Unpickler<'_> {
+    /// A statement of a package clause (dotty's `readIndexedStat`).
+    fn top_level_stat(&mut self, id: NodeId) -> Result<TNodeId, Refusal> {
+        match self.tag(id) {
+            PACKAGE => self.package_clause(id),
+            TYPEDEF => self.type_def(id),
+            VALDEF | DEFDEF => self.member(id),
+            IMPORT | EXPORT => self.import_or_export(id),
+            _ => self.term(id),
+        }
+    }
+
+    /// `PACKAGE`: a package clause with its statements, owned by the package.
+    fn package_clause(&mut self, id: NodeId) -> Result<TNodeId, Refusal> {
+        let View::Package { pid, stats } = view(self.ast(), id) else {
+            return Err("a package clause of another kind");
+        };
+        let stats = stats.to_vec();
+        let (ast, names) = self.u.file(self.file);
+        let full = names.get(ast.node(ast.deref(pid)).a as usize).cloned().unwrap_or_default();
+        let pkg = self.u.enter_package(&full);
+        let outer = std::mem::replace(&mut self.owner, pkg);
+        let read = stats.into_iter().map(|s| self.top_level_stat(s)).collect::<Result<Vec<_>, _>>();
+        self.owner = outer;
+        let simple = self.u.symbol(pkg).name.clone();
+        let pid = self.package_ident(pkg, &simple);
+        let t = self.package_def(pid, &read?);
+        Ok(self.positioned(id, t))
+    }
+
+    /// An identifier of package `pkg`, named `name`.
+    fn package_ident(&mut self, pkg: SymbolId, name: &str) -> TNodeId {
+        let tpe = self.u.intern_type(Type::Package(pkg));
+        let name = TName { name: self.names.intern(name), is_type: false };
+        self.bare(T::Ident { name }, Some(tpe), Some(pkg))
+    }
+
+    /// The package clause of package identifier `pid` with `stats`.
+    fn package_def(&mut self, pid: TNodeId, stats: &[TNodeId]) -> TNodeId {
+        let tpe = self.tpd.tpe(pid);
+        let stats = self.tpd.list(stats);
+        self.tpd.node(T::PackageDef { pid, stats }, Span::NONE, Some(tpe), None)
+    }
+
+    /// The value or method at `id` of a class or package; when a whole file is read, the body
+    /// read is the member's own, so that its parameters keep the types they are entered with.
+    pub fn member(&mut self, id: NodeId) -> Result<TNodeId, Refusal> {
+        let Some(sym) = self.stubs.as_ref().and(self.u.defined_at(self.file, id)) else {
+            return self.local_def(id);
+        };
+        let outer = std::mem::replace(&mut self.meth, sym);
+        let def = self.local_def(id);
+        self.meth = outer;
+        def
+    }
+}

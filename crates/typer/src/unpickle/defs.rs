@@ -59,6 +59,7 @@ impl Unpickler<'_> {
         let outer = std::mem::replace(&mut self.owner, sym);
         let rhs = body.get(1).map(|&r| self.term(r)).transpose();
         self.owner = outer;
+        let rhs = self.body_or_stub(sym, rhs);
         let clauses: Vec<&[TNodeId]> = paramss.iter().map(Vec::as_slice).collect();
         let unit = self.class_symbol(crate::defn::UNIT)?;
         let def =
@@ -97,6 +98,7 @@ impl Unpickler<'_> {
         let outer = std::mem::replace(&mut self.owner, sym);
         let rhs = rhs.map(|r| self.term(r)).transpose();
         self.owner = outer;
+        let rhs = self.body_or_stub(sym, rhs);
         let unit = self.class_symbol(crate::defn::UNIT)?;
         let def = Build::new(self.tpd, self.u, self.names, unit).val_def(sym, tpt, rhs?, Span::NONE);
         Ok(self.positioned(id, def))

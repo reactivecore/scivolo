@@ -19,7 +19,9 @@ mod quote_patterns;
 mod quotes;
 mod selections;
 mod splices;
+mod stubs;
 mod terms;
+mod top_level;
 mod tpts;
 mod type_annotations;
 
@@ -30,6 +32,8 @@ use tasty::{Ast, FileId, NameRef, NodeId, SymbolId, TypeId, Universe};
 
 pub use quote_patterns::{PatternBody, QuotePattern};
 pub use quotes::{Quote, QuoteHole, Unpickled, quote, quoted_type};
+pub use stubs::{Stubbed, UNSUPPORTED_PREFIX};
+pub use top_level::{TopLevel, top_level};
 pub use type_annotations::type_annotation;
 
 /// Why a body is outside the subset read.
@@ -46,6 +50,8 @@ pub struct Unpickler<'a> {
     owner: SymbolId,
     /// The term holes of the quote read, if a quote is read.
     holes: Option<Vec<quotes::QuoteHole>>,
+    /// The members whose bodies are replaced by throws, if a whole file is read.
+    stubs: Option<Vec<Stubbed>>,
 }
 
 /// The definition of inline method `meth` of the library, with its body read from its TASTy.
@@ -60,7 +66,7 @@ pub fn inline_def(
         return Err("inline method of an unreadable TASTy file");
     }
     define_repeated(u)?;
-    let mut unpickler = Unpickler { u, tpd, names, file, meth, owner: meth, holes: None };
+    let mut unpickler = Unpickler { u, tpd, names, file, meth, owner: meth, holes: None, stubs: None };
     unpickler.inline_def(id)
 }
 
@@ -77,7 +83,7 @@ pub fn member_def(
         return Err("a definition of an unreadable TASTy file");
     }
     define_repeated(u)?;
-    let mut unpickler = Unpickler { u, tpd, names, file, meth: sym, owner: sym, holes: None };
+    let mut unpickler = Unpickler { u, tpd, names, file, meth: sym, owner: sym, holes: None, stubs: None };
     unpickler.member_def(id)
 }
 
@@ -93,7 +99,7 @@ pub fn annotations(
         return Err("a definition of an unreadable TASTy file");
     }
     define_repeated(u)?;
-    let mut unpickler = Unpickler { u, tpd, names, file, meth: sym, owner: sym, holes: None };
+    let mut unpickler = Unpickler { u, tpd, names, file, meth: sym, owner: sym, holes: None, stubs: None };
     unpickler.annotations(id)
 }
 

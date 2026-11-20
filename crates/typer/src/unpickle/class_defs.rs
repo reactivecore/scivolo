@@ -66,10 +66,9 @@ impl Unpickler<'_> {
         })
     }
 
-    /// The definition of the local class or type alias at `id`.
+    /// The definition of the class or type alias at `id`.
     pub fn type_def(&mut self, id: NodeId) -> Result<TNodeId, Refusal> {
-        let sym =
-            self.u.defined_at(self.file, id).ok_or("local type without a symbol in a library inline body")?;
+        let sym = self.u.defined_at(self.file, id).ok_or("a type definition without a symbol")?;
         let View::TypeDef { rhs, is_class, .. } = view(self.ast(), id) else {
             return Err("type definition of another kind in a library inline body");
         };
@@ -101,12 +100,12 @@ impl Unpickler<'_> {
                         self.tpt(self.kids(k).first().copied().ok_or("self definition without a type")?)?;
                     let own = self.u.sym_of(self.tpd.tpe(tpt)) == Some(class);
                     if !module && !own {
-                        return Err("self type of a class in a library inline body");
+                        return Err("a self type of a class read from TASTy");
                     }
                     self_ = Some(self.bare(T::ValDef { name, tpt, rhs: None }, None, None));
                 }
-                DEFDEF if constr.is_none() => constr = Some(self.local_def(k)?),
-                VALDEF | DEFDEF => body.push(self.local_def(k)?),
+                DEFDEF if constr.is_none() => constr = Some(self.member(k)?),
+                VALDEF | DEFDEF => body.push(self.member(k)?),
                 TYPEDEF => body.push(self.type_def(k)?),
                 IMPORT | EXPORT => body.push(self.import_or_export(k)?),
                 tag if constr.is_none() && is_modifier(tag) => {}
