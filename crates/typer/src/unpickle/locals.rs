@@ -57,10 +57,10 @@ impl Unpickler<'_> {
         let locals = self.define_locals(&bindings)?;
         let bindings = bindings.into_iter().map(|b| self.local_def(b)).collect::<Result<Vec<_>, _>>()?;
         let call = match call {
-            Some(c) if matches!(self.tag(self.ast().deref(c)), TYPEREFdirect | TYPEREFsymbol | TYPEREF) => {
+            Some(c) if matches!(self.tag(self.ast().deref(c)), TYPEREFdirect | TYPEREFsymbol | TYPEREF | IDENTtpt) => {
                 Some(self.tpt(c)?)
             }
-            Some(_) => return Err("inlined call in a library inline body"),
+            Some(_) => return Err("an inlined call of another kind than a call trace"),
             None => None,
         };
         let expansion = self.term(expr)?;

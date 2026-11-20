@@ -26,7 +26,8 @@ struct Cli {
 
 /// What reading a file gave.
 enum Outcome {
-    Read(Vec<&'static str>),
+    /// The members whose bodies are refused, each with the reason.
+    Read(Vec<(String, &'static str)>),
     Refused(String),
 }
 
@@ -52,7 +53,10 @@ fn main() {
         }
         if list {
             match &outcome {
-                Outcome::Read(stubs) => println!("{path}\tread\t{}", stubs.join("; ")),
+                Outcome::Read(stubs) => {
+                    let stubs: Vec<String> = stubs.iter().map(|(m, r)| format!("{m}: {r}")).collect();
+                    println!("{path}\tread\t{}", stubs.join("; "))
+                }
                 Outcome::Refused(r) => println!("{path}\trefused\t{r}"),
             }
         }
@@ -70,7 +74,7 @@ fn read(u: &mut Universe, path: &str) -> Outcome {
     };
     let (mut tpd, mut names) = (Tpd::default(), Names::default());
     match typer::unpickle::top_level(u, &mut tpd, &mut names, file) {
-        Ok(read) => Outcome::Read(read.stubbed.iter().map(|s| s.reason).collect()),
+        Ok(read) => Outcome::Read(read.stubbed.iter().map(|s| (u.full_name(s.member), s.reason)).collect()),
         Err(reason) => Outcome::Refused(reason.to_owned()),
     }
 }
@@ -84,7 +88,7 @@ fn summary(outcomes: &[Outcome]) {
         match o {
             Outcome::Read(stubs) => {
                 read += 1;
-                stubs.iter().for_each(|s| *stubbed.entry(s).or_default() += 1);
+                stubs.iter().for_each(|(_, r)| *stubbed.entry(r).or_default() += 1);
             }
             Outcome::Refused(r) => *refused.entry(r).or_default() += 1,
         }

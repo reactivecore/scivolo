@@ -13,9 +13,9 @@ use tasty::{Kind, NodeId, Type};
 const NO_RUNTIME: Refusal = "a library without scala.quoted.runtime.Expr";
 
 impl Unpickler<'_> {
-    /// Whether the body read is a macro's.
-    pub fn in_macro(&self) -> bool {
-        self.u.symbol(self.meth).flags.has(MACRO)
+    /// Whether quotes and splices are read: in a macro's body, or in a whole file.
+    pub fn reads_quotes(&self) -> bool {
+        self.stubs.is_some() || self.u.symbol(self.meth).flags.has(MACRO)
     }
 
     /// `SPLICE`.
