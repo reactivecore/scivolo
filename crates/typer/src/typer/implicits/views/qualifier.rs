@@ -6,7 +6,7 @@
 
 use super::super::super::{Pt, Typer};
 use super::super::divergence::THROUGH_CONVERSION;
-use super::member_fits::member_applies;
+use super::member_fits::{constrain_by_member, member_applies};
 use super::plain_args::is_plain_arg;
 use super::{Goal, ViewSearch, Viewed};
 use crate::ctx::Ctx;
@@ -112,6 +112,9 @@ impl Typer<'_> {
             Ok(Some(false)) => ViewSearch::new(qual, goal, ctx).arg_scope_view(self, name, &types),
             Ok(None) => None,
         };
+        if let Some(q) = converted {
+            constrain_by_member(self, q, name, &types, ctx);
+        }
         converted.map(QualifierView::Converted)
     }
 }

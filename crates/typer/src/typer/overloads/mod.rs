@@ -133,6 +133,19 @@ impl Typer<'_> {
         applicability::applicable(self, alt, prefix, args, views, ctx)
     }
 
+    /// Checks `applicable` without conversions, keeping the constraint on type variables it
+    /// adds.
+    pub fn applicable_constraining(
+        &mut self,
+        alt: SymbolId,
+        prefix: Option<TypeId>,
+        args: &[TypeId],
+        ctx: Ctx,
+    ) -> Option<bool> {
+        let slots: Vec<Option<TypeId>> = args.iter().copied().map(Some).collect();
+        applicability::applicable_with_vars(self, alt, prefix, &slots, false, ctx)
+    }
+
     /// Finds the parameter types of the first clause of `alt` seen from `prefix`, a repeated one
     /// as its element type, and whether the last is repeated; of a polymorphic `alt` only if
     /// `poly`, its type parameters replaced by fresh type variables within their bounds.

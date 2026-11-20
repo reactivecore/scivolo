@@ -889,3 +889,8 @@ fn top_level_private_opaque_types_run_on_the_jvm() {
 fn enum_cases_precede_proxies_of_classes_other_files_add_to_the_package() {
     runs_on_the_jvm("enumcaseproxies", "p.enumcaseproxies");
 }
+
+#[test]
+fn conversions_for_applied_members_keep_the_constraint_of_the_arguments() {
+    runs_on_the_jvm("viewargconstraints", "Test");
+}
