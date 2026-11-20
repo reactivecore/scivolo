@@ -33,14 +33,14 @@ impl Lower<'_> {
     }
 
     /// A reference to field `f` of its class: through the object if the class is a static
-    /// object's, else through `this`; on Scala.js through `this`, without span where dotty's
-    /// `ref` makes an identifier (`prefixIsElidable`), which its backend reads without position.
+    /// object's, else through `this`; on Scala.js always through `this`, a `this` without span
+    /// for the field of a class parameter or of a static owner (dotty's `prefixIsElidable`).
     pub fn field_ref(&mut self, f: SymbolId, span: Span) -> TNodeId {
         let class = self.u.symbol(f).owner.expect("a field's class");
         if self.backend == crate::Backend::Js {
             let param = super::getters::is_param_accessor(self, f) && !self.u.is_trait(class);
-            let span = if param || self.u.is_static_owner(class) { Span::NONE } else { span };
-            let this = self.this(class, span);
+            let this_span = if param || self.u.is_static_owner(class) { Span::NONE } else { span };
+            let this = self.this(class, this_span);
             return self.select(this, f, span);
         }
         let module = self.u.is_static_module(class).then(|| self.u.source_module(class)).flatten();

@@ -1,8 +1,7 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/backend/sjs/JSCodeGen.scala
-//! Static forwarders to the methods of a top-level object (dotty's
-//! `genStaticForwardersFromModuleClass`), in the order of their names: dotty's comes from a hash
-//! set of names.
+//! Static forwarders to the methods of a top-level object, in the order of their names (dotty's
+//! `genStaticForwardersFromModuleClass`).
 
 use super::encode::ir_type;
 use super::{Gen, ir, unsupported};
@@ -13,12 +12,24 @@ use sjsir::{
 };
 use syntax::ast::Span;
 use tasty::SymbolId;
+use tasty::tags::STATIC;
 
 impl Gen<'_, '_> {
-    /// Generates the static forwarders to the methods of object class `module`, at `pos`.
+    /// Generates the static forwarders to the methods of object class `module`, at `pos`, but to
+    /// those named as a static member of its companion class (dotty's `staticNames`).
     pub fn gen_forwarders(&mut self, module: SymbolId, pos: &Position) -> Result<Vec<MethodDef>> {
+        let companion = self.l.u.companion_class(module);
+        let decls = companion.and_then(|c| self.l.u.decls(c).ok()).unwrap_or_default();
+        let statics: Vec<String> = decls
+            .into_iter()
+            .filter(|&d| self.l.u.symbol(d).kind.is_term() && self.l.u.symbol(d).flags.has(STATIC))
+            .map(|d| self.l.u.symbol(d).name.clone())
+            .collect();
         let mut out = Vec::new();
         for m in jvmgen::forwarded_methods(self.l, module) {
+            if statics.contains(&self.l.u.symbol(m).name) {
+                continue;
+            }
             let outer = std::mem::take(&mut self.locals);
             let forwarder = self.gen_forwarder(module, m, pos);
             self.locals = outer;

@@ -9,9 +9,9 @@ use sjsir::{ClassIdent, OptimizerHints, OriginalName, Position};
 use tasty::{Erased, Kind, SymbolId};
 
 /// The annotation asking the optimizer to inline.
-const INLINE_ANNOTATION: &str = "scala.inline";
+pub const INLINE_ANNOTATION: &str = "scala.inline";
 /// The annotation asking the optimizer not to inline.
-const NOINLINE_ANNOTATION: &str = "scala.noinline";
+pub const NOINLINE_ANNOTATION: &str = "scala.noinline";
 /// The prefix of the tuple classes the optimizer inlines.
 const TUPLE_PREFIX: &str = "scala.Tuple";
 

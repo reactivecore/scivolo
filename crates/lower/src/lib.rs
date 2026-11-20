@@ -16,6 +16,7 @@ mod units;
 pub use codegen::names::{mapped as jdk_class_name, unmapped as jdk_class_source_name};
 pub use compile::{Refusal, compile, compile_with, lower};
 use definitions::Definitions;
+pub use definitions::Known;
 pub use isolated::{FileRefusal, Isolated, compile_isolated, compile_sources_isolated};
 pub use options::Options;
 pub use output::NirFile;

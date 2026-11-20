@@ -35,8 +35,8 @@ pub struct Function {
 }
 
 impl Function {
-    /// Whether its method is an instance method: always on Scala.js, whose logic owner is never a
-    /// package (dotty's `liftLocals`).
+    /// Whether its method is an instance method: one using `this` or narrowed into a class, and
+    /// every one on Scala.js (dotty's `liftLocals`).
     pub fn instance(&self, l: &Lower) -> bool {
         self.this || self.into.is_some() || l.backend == crate::Backend::Js
     }

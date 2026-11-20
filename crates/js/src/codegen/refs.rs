@@ -14,8 +14,6 @@ use tasty::tags::STATIC;
 use tasty::{SymbolId, Type as Ty};
 use typer::tpd::TNodeId;
 
-/// The class of boxed units, whose static fields are no fields on Scala.js.
-const BOXED_UNIT: &str = "scala.runtime.BoxedUnit";
 /// The boxed unit value.
 const BOXED_UNIT_UNIT: &str = "UNIT";
 /// The class of `void`.
@@ -89,11 +87,16 @@ impl Gen<'_, '_> {
         }
     }
 
-    /// Generates identifier `id`: a member through its prefix, an object or a local.
-    pub fn gen_ident(&mut self, id: TNodeId, _stat: bool) -> Result<Tree> {
+    /// Generates identifier `id`: a member through its prefix, an object or a local; refuses a
+    /// member of another prefix than `this` or an object.
+    pub fn gen_ident(&mut self, id: TNodeId) -> Result<Tree> {
         let s = self.l.tpd.sym(id).expect("an identifier's symbol");
         if let Some(q) = self.ident_prefix(id) {
             return self.gen_member(s, q, Position::none(), id);
+        }
+        let member = self.l.u.symbol(s).owner.is_some_and(|o| self.l.u.is_class(o));
+        if member && !self.l.u.is_module(s) {
+            return unsupported(self.l.tpd.span(id), "an identifier of a member of a path on Scala.js");
         }
         let pos = self.pos_of(id);
         let prefixed = matches!(*self.l.u.ty(self.l.tpd.tpe(id)), Ty::Sym(Some(_), _) | Ty::TermRef(..));
@@ -104,9 +107,13 @@ impl Gen<'_, '_> {
         }
     }
 
-    /// Generates selection `t` of `qualifier`.
+    /// Generates selection `t` of `qualifier`; of a `this` without span, without position as
+    /// dotty's `desugarIdent` makes it.
     pub fn gen_select(&mut self, t: TNodeId, qualifier: TNodeId, pos: Position) -> Result<Tree> {
         let s = self.l.tpd.sym(t).expect("a selection's symbol");
+        let desugared = matches!(self.l.tpd.tree(qualifier), typer::tpd::Tree::This { .. })
+            && !self.l.tpd.span(qualifier).exists();
+        let pos = if desugared { Position::none() } else { pos };
         self.gen_member(s, Qualifier::Tree(qualifier), pos, t)
     }
 
@@ -126,7 +133,7 @@ impl Gen<'_, '_> {
     fn static_field(&mut self, f: SymbolId, pos: Position) -> Result<Tree> {
         let owner = self.l.u.symbol(f).owner.expect("a field's class");
         let name = self.l.u.symbol(f).name.clone();
-        if self.l.u.binary_name(owner).trim_end_matches('$') == BOXED_UNIT {
+        if self.l.u.binary_name(owner).trim_end_matches('$') == tasty::defn::BOXED_UNIT {
             match name.as_str() {
                 BOXED_UNIT_UNIT => return Ok(Tree::new(TreeKind::Undefined, pos)),
                 BOXED_UNIT_TYPE => return Ok(Tree::new(TreeKind::ClassOf(TypeRef::VOID), pos)),
@@ -158,6 +165,9 @@ impl Gen<'_, '_> {
     /// Generates assignment `lhs = rhs` at `pos`.
     pub fn gen_assign(&mut self, lhs: TNodeId, rhs: TNodeId, pos: Position) -> Result<Tree> {
         let s = self.l.tpd.sym(lhs).expect("an assigned symbol");
+        if self.l.u.symbol(s).flags.has(STATIC) {
+            return unsupported(self.l.tpd.span(lhs), "an assignment to a static field on Scala.js");
+        }
         let target = match *self.l.tpd.tree(lhs) {
             typer::tpd::Tree::Select { qualifier, .. } => {
                 self.field(s, Qualifier::Tree(qualifier), pos.clone(), lhs)?

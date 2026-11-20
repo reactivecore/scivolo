@@ -4,26 +4,15 @@
 
 use super::{Gen, ir, unsupported};
 use lower::Result;
+use names::nme;
 use sjsir::{ClassDef, ClassIdent, ClassKind, ClassName, MethodDef, OptimizerHints, Position};
 use std::collections::HashMap;
 use tasty::SymbolId;
+use tasty::tags::STATIC;
 use typer::tpd::{TNodeId, Tree};
 
 /// The classes whose instances are JS values, which this backend does not generate.
 const JS_ANY: &str = "scala.scalajs.js.Any";
-/// The classes dotty does not generate: the primitive classes and `Array`.
-const NOT_GENERATED: [&str; 10] = [
-    "scala.Unit",
-    "scala.Boolean",
-    "scala.Char",
-    "scala.Byte",
-    "scala.Short",
-    "scala.Int",
-    "scala.Long",
-    "scala.Float",
-    "scala.Double",
-    "scala.Array",
-];
 /// The annotations of JS interop on Scala classes and members.
 const JS_ANNOTATIONS: [&str; 5] = [
     "scala.scalajs.js.annotation.JSExport",
@@ -35,10 +24,12 @@ const JS_ANNOTATIONS: [&str; 5] = [
 
 impl Gen<'_, '_> {
     /// Generates class definition `td` and, for a top-level object without companion class, the
-    /// class of its static forwarders, if it has any; refuses JS types and JS exports.
+    /// class of its static forwarders, if it has any; nothing for the primitive classes and
+    /// `Array`; refuses JS types, JS exports and `@static` fields.
     pub fn gen_class(&mut self, td: TNodeId) -> Result<(Option<ClassDef>, Option<ClassDef>)> {
         let sym = self.l.tpd.sym(td).expect("a class definition's symbol");
-        if NOT_GENERATED.contains(&self.l.u.full_name(sym).as_str()) {
+        let primitive = tasty::PRIMITIVE_VALUE_CLASSES.contains(&self.l.u.full_name(sym).as_str());
+        if primitive || self.l.is_known(sym, lower::Known::Array) {
             return Ok((None, None));
         }
         let span = self.l.tpd.span(td);
@@ -66,6 +57,13 @@ impl Gen<'_, '_> {
         let stats = std::iter::once(template.constr).chain(self.l.tpd.items(template.body).to_vec());
         let mut defs = Vec::new();
         for stat in stats.collect::<Vec<_>>() {
+            let static_field = matches!(self.l.tpd.tree(stat), Tree::ValDef { .. })
+                && self.l.tpd.sym(stat).is_some_and(|f| self.l.u.symbol(f).flags.has(STATIC));
+            let class_init =
+                self.l.tpd.sym(stat).is_some_and(|m| self.l.u.symbol(m).name == nme::STATIC_CONSTRUCTOR);
+            if static_field || class_init {
+                return unsupported(self.l.tpd.span(stat), "a @static field on Scala.js");
+            }
             match self.l.tpd.tree(stat) {
                 Tree::DefDef { .. } => {
                     let m = self.l.tpd.sym(stat).expect("a method's symbol");

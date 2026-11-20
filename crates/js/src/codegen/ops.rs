@@ -8,24 +8,13 @@
 
 use super::casts::conversion;
 use super::{Gen, unsupported};
+use lower::Known;
 use lower::Result;
 use names::nme;
 use sjsir::{BinaryOp, Position, Tree, TreeKind, Type, UnaryOp};
+use tasty::{Erased, PRIMITIVE_VALUE_CLASSES};
 use typer::tpd::{TNodeId, Tree as T};
 
-/// The primitive classes whose operations are primitive.
-const PRIMITIVE_CLASSES: [&str; 8] = [
-    "scala.Boolean",
-    "scala.Char",
-    "scala.Byte",
-    "scala.Short",
-    "scala.Int",
-    "scala.Long",
-    "scala.Float",
-    "scala.Double",
-];
-/// The classes whose `==`, `!=`, `eq`, `ne`, `##` and `synchronized` are primitive.
-const ANY_CLASSES: [&str; 3] = ["scala.Any", "scala.AnyRef", "java.lang.Object"];
 /// The conversion methods of the primitive classes.
 const COERCIONS: [&str; 7] =
     [nme::TO_BYTE, nme::TO_SHORT, nme::TO_CHAR, nme::TO_INT, nme::TO_LONG, nme::TO_FLOAT, nme::TO_DOUBLE];
@@ -117,25 +106,28 @@ impl Gen<'_, '_> {
         if self.l.unboxed_by(m).is_some() {
             return Some(Primitive::Unbox);
         }
-        if PRIMITIVE_CLASSES.contains(&owner_name.as_str()) {
-            return Some(if COERCIONS.contains(&name.as_str()) {
-                Primitive::Coercion
-            } else {
-                Primitive::Simple
+        let defn = self.l.u.defn();
+        let mut string_param = || {
+            let string = Erased::Class(tasty::defn::STRING.into());
+            name == nme::ADD && self.l.u.erased_method(m).0.first() == Some(&string)
+        };
+        if PRIMITIVE_VALUE_CLASSES.contains(&owner_name.as_str()) {
+            return Some(match name.as_str() {
+                _ if string_param() => Primitive::Concat,
+                n if COERCIONS.contains(&n) => Primitive::Coercion,
+                _ => Primitive::Simple,
             });
         }
+        let any = [defn.any, defn.any_ref, defn.object].contains(&owner);
         let any_op = [nme::EQ, nme::NE, nme::REF_EQ, nme::REF_NE].contains(&name.as_str());
-        match owner_name.as_str() {
-            o if ANY_CLASSES.contains(&o) && any_op => Some(Primitive::Simple),
-            o if ANY_CLASSES.contains(&o) && name == nme::SYNCHRONIZED => Some(Primitive::Synchronized),
-            o if ANY_CLASSES.contains(&o) && name == nme::HASHHASH => Some(Primitive::Unported),
-            "java.lang.String" if name == nme::ADD => Some(Primitive::Concat),
-            "scala.Array" if [nme::APPLY, nme::UPDATE, nme::LENGTH].contains(&name.as_str()) => {
-                Some(Primitive::Array)
-            }
-            _ if self.l.u.symbol(owner).name == nme::OPS_PACKAGE && name == nme::THROW => {
-                Some(Primitive::Throw)
-            }
+        let array_op = [nme::APPLY, nme::UPDATE, nme::LENGTH].contains(&name.as_str());
+        match name.as_str() {
+            _ if any && any_op => Some(Primitive::Simple),
+            nme::SYNCHRONIZED if any => Some(Primitive::Synchronized),
+            nme::HASHHASH if any => Some(Primitive::Unported),
+            nme::ADD if owner == defn.string => Some(Primitive::Concat),
+            _ if array_op && self.l.is_known(owner, Known::Array) => Some(Primitive::Array),
+            nme::THROW if self.l.u.symbol(owner).name == nme::OPS_PACKAGE => Some(Primitive::Throw),
             _ => None,
         }
     }

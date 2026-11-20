@@ -209,7 +209,7 @@ fn substitute(l: &mut Lower, t: TNodeId, calls: &TailCalls) {
 }
 
 /// Whether `t` selects a static member, as a lifted local method that reads no `this`; on
-/// Scala.js any lifted local method, whose receiver dotty's `LambdaLift` makes after `TailRec`.
+/// Scala.js also any lifted local method.
 fn selects_static(l: &Lower, t: TNodeId) -> bool {
     let lifted = |m| has(l.u, m, STATIC) || l.backend == crate::Backend::Js && l.is_lifted(m);
     matches!(l.tpd.tree(t), Tree::Select { .. }) && l.tpd.sym(t).is_some_and(lifted)

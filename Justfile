@@ -586,9 +586,14 @@ js-fixture file:
         --workspace tmp/js/$n/ws -O -scalajs-mapSourceURI:file://{{ justfile_directory() }}/ \
         -d tmp/js/$n/ref {{ file }}
 
-# Copy js-fixture's .sjsir files of the program tests/jvm/`name` into tests/js/`name`/sjsir, the
-# bytes the tests expect of scivolo-js.
-js-expect name: (js-fixture "tests/jvm/" + name)
+# Copy js-fixture's .sjsir files of the program tests/js/`name` (its Scala files), else
+# tests/jvm/`name`, into tests/js/`name`/sjsir, the bytes the tests expect of scivolo-js.
+js-expect name:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    src=tests/js/{{ name }}
+    ls "$src"/*.scala >/dev/null 2>&1 || src=tests/jvm/{{ name }}
+    just js-fixture "$src"
     rm -rf tests/js/{{ name }}/sjsir
     rsync -a -m --include='*/' --include='*.sjsir' --exclude='*' tmp/js/{{ name }}/ref/ tests/js/{{ name }}/sjsir/
 
@@ -642,6 +647,21 @@ js-run file main mode="fast": (js-link file main mode)
         if [ -d "$f" ]; then check=$(ls "$f"/*.check); else check="${f%.scala}.check"; fi
     fi
     node tmp/js/$n/js/main.js | diff - "$check"
+
+# Record what the program tests/js/`name` (its Scala files), else tests/jvm/`name`, prints when
+# dotty compiles it for Scala.js (js-fixture), linked by scala-js-ld and run under node, as
+# tests/js/`name`/`name`.check; `main` its object.
+js-dotty-check name main: fetch-libs
+    #!/usr/bin/env bash
+    set -euo pipefail
+    src=tests/js/{{ name }}
+    ls "$src"/*.scala >/dev/null 2>&1 || src=tests/jvm/{{ name }}
+    just js-fixture "$src"
+    rm -rf tmp/js/{{ name }}/refjs; mkdir -p tmp/js/{{ name }}/refjs tests/js/{{ name }}
+    $(scripts/fetch-scala-js-ld.sh) -q -c --noStdlib -f -z tmp/js/{{ name }}/refjs -mm {{ main }}.main \
+        tmp/js/{{ name }}/ref ref/libs/scalajs-javalib-{{ scalajs_version }}.jar \
+        ref/libs/scalajs-library_2.13-{{ scalajs_version }}.jar ref/libs/scalajs-scalalib_2.13-3.9.0.jar
+    node tmp/js/{{ name }}/refjs/main.js > tests/js/{{ name }}/{{ name }}.check
 
 # Print the Scala.js IR files (or the .sjsir files in directories) `paths` as Scala.js prints them.
 [positional-arguments]
@@ -843,7 +863,7 @@ dist-check:
     python3 scripts/dist.py check
 
 # Everything a pipeline job runs; the cache it leaves holds only the entries it used.
-ci: cache-mark fetch-libs native-stale gates test-portable web-test check cache-prune
+ci: cache-mark fetch-libs fetch-scala-js-ld native-stale gates test-portable web-test check cache-prune
 
 # Mark the time from which `cache-prune` counts cache entries as used.
 cache-mark:

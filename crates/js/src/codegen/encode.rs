@@ -16,7 +16,7 @@ pub const NOTHING_CLASS: &str = "scala.runtime.Nothing$";
 /// The IR name of `scala.Null` as a class.
 pub const NULL_CLASS: &str = "scala.runtime.Null$";
 /// The IR name of boxed units.
-const BOXED_UNIT_CLASS: &str = "java.lang.Void";
+pub const BOXED_UNIT_CLASS: &str = "java.lang.Void";
 
 /// Determines the IR name of the class of binary name `binary` (dotty's `encodeClassName`):
 /// `scala.Any` and `scala.AnyRef` are `java.lang.Object`, `BoxedUnit` is `java.lang.Void`,
@@ -24,7 +24,7 @@ const BOXED_UNIT_CLASS: &str = "java.lang.Void";
 pub fn class_name_of(binary: &str) -> String {
     match binary {
         "scala.Any" | "scala.AnyRef" => sjsir::OBJECT_CLASS.into(),
-        "scala.runtime.BoxedUnit" => BOXED_UNIT_CLASS.into(),
+        tasty::defn::BOXED_UNIT => BOXED_UNIT_CLASS.into(),
         "scala.Nothing" => NOTHING_CLASS.into(),
         "scala.Null" => NULL_CLASS.into(),
         _ => lower::jdk_class_name(binary),
@@ -125,6 +125,7 @@ impl Gen<'_, '_> {
         ir(ClassName::new(class_name_of(&binary)))
     }
 
+    /// Builds the identifier of class `c` at `pos`.
     pub fn class_ident(&mut self, c: SymbolId, pos: &Position) -> Result<ClassIdent> {
         Ok(ClassIdent { name: self.class_name(c)?, pos: pos.clone() })
     }
@@ -155,8 +156,16 @@ impl Gen<'_, '_> {
         ir(MethodName::new(ir(SimpleMethodName::new(simple))?, params, result))
     }
 
+    /// Builds the identifier of method `m` at `pos`.
     pub fn method_ident(&mut self, m: SymbolId, pos: &Position) -> Result<MethodIdent> {
         Ok(MethodIdent { name: self.method_name(m)?, pos: pos.clone() })
+    }
+
+    /// Tells whether `m` is the constructor of a class, not a trait's initializer (dotty's
+    /// `isClassConstructor`).
+    pub fn is_class_constructor(&self, m: SymbolId) -> bool {
+        let trait_owned = self.l.u.symbol(m).owner.is_some_and(|o| self.l.u.is_trait(o));
+        self.l.u.is_constructor(m) && !trait_owned
     }
 
     /// Determines the IR name of field `f` (dotty's `encodeFieldSym`).

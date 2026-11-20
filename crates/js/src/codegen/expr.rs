@@ -81,7 +81,7 @@ impl Gen<'_, '_> {
                 };
             }
             T::Select { qualifier, .. } => return self.gen_select(t, qualifier, pos),
-            T::Ident { .. } => return self.gen_ident(t, stat),
+            T::Ident { .. } => return self.gen_ident(t),
             T::Literal { value } => literal(&value),
             T::ClassLiteral { tpe } => {
                 let erased = self.l.u.erase(tpe);

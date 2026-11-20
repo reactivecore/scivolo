@@ -32,8 +32,9 @@ impl Gen<'_, '_> {
         self.forwarded_as(module, companion, false)
     }
 
-    /// `forwarded`, but with the bridges of `module` forwarded to themselves if `bridges`, as
-    /// Scala.js's forwarders do, not to the methods they override.
+    /// Collects the methods of `module` forwarded to as `forwarded` does, each bridge of `module`
+    /// forwarded to itself if `bridges` (Scala.js's `genStaticForwardersFromModuleClass`), else to
+    /// the method it overrides.
     pub fn forwarded_as(
         &mut self,
         module: SymbolId,

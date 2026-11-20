@@ -3,11 +3,10 @@
 //! Calls: super calls, instantiations and calls of methods (dotty's `genApply`, `genSuperCall`,
 //! `genApplyNew`, `genNormalApply`, `genApplyMethod*`).
 
-use super::encode::{ir_type, type_ref};
+use super::encode::{BOXED_UNIT_CLASS, ir_type, type_ref};
 use super::refs::Qualifier;
 use super::{Gen, unsupported};
 use lower::Result;
-use names::nme;
 use sjsir::{ApplyFlags, Position, Tree, TreeKind, Type, TypeRef};
 use tasty::SymbolId;
 use tasty::tags::{PRIVATE, STATIC};
@@ -16,7 +15,7 @@ use typer::tpd::{TNodeId, Tree as T};
 /// The classes whose instances are JS primitives, which `new` does not create (dotty's
 /// `isHijackedClass`).
 const HIJACKED_CLASSES: [&str; 11] = [
-    "scala.runtime.BoxedUnit",
+    tasty::defn::BOXED_UNIT,
     "java.lang.Boolean",
     "java.lang.Character",
     "java.lang.Byte",
@@ -25,8 +24,8 @@ const HIJACKED_CLASSES: [&str; 11] = [
     "java.lang.Long",
     "java.lang.Float",
     "java.lang.Double",
-    "java.lang.String",
-    "java.lang.Void",
+    tasty::defn::STRING,
+    BOXED_UNIT_CLASS,
 ];
 
 impl Gen<'_, '_> {
@@ -57,7 +56,7 @@ impl Gen<'_, '_> {
         let args = self.gen_args(m, args, t)?;
         let call = self.apply_method_statically(receiver, m, args, &pos)?;
         let class = self.class.expect("a class");
-        let in_constructor = self.method.is_some_and(|c| self.l.u.is_constructor(c));
+        let in_constructor = self.method.is_some_and(|c| self.is_class_constructor(c));
         if self.l.u.is_static_module(class) && !self.module_initialized && in_constructor {
             self.module_initialized = true;
             let store = Tree::new(TreeKind::StoreModule, pos.clone());
@@ -108,12 +107,17 @@ impl Gen<'_, '_> {
             T::Select { qualifier, .. } => Qualifier::Tree(qualifier),
             _ => match self.ident_prefix(fun) {
                 Some(q) => q,
-                None => return unsupported(self.l.tpd.span(t), "a call of a local method on Scala.js"),
+                None => {
+                    return unsupported(
+                        self.l.tpd.span(t),
+                        "a call of a member of a path or a local method on Scala.js",
+                    );
+                }
             },
         };
         let receiver = self.gen_qualifier(receiver)?;
         let args = self.gen_args(m, args, t)?;
-        match self.l.u.symbol(m).flags.has(PRIVATE) || self.l.u.is_constructor(m) {
+        match self.l.u.symbol(m).flags.has(PRIVATE) || self.is_class_constructor(m) {
             true => self.apply_method_statically(receiver, m, args, &pos),
             false => self.apply_method(receiver, m, args, &pos),
         }
@@ -142,9 +146,8 @@ impl Gen<'_, '_> {
         args: Vec<Tree>,
         pos: &Position,
     ) -> Result<Tree> {
-        let constructor = self.l.u.is_constructor(m) && self.l.u.symbol(m).name == nme::CONSTRUCTOR;
         let mut flags = ApplyFlags::default();
-        if constructor {
+        if self.is_class_constructor(m) {
             flags = flags.with_constructor();
         } else if self.l.u.symbol(m).flags.has(PRIVATE) {
             flags = flags.with_private();

@@ -3,6 +3,7 @@
 //! Method definitions and their parameters (dotty's `genMethod`, `genMethodDef`,
 //! `genParamDef`).
 
+use super::class_info::{INLINE_ANNOTATION, NOINLINE_ANNOTATION};
 use super::encode::ir_type;
 use super::{Gen, ir, unsupported};
 use lower::Result;
@@ -14,11 +15,6 @@ use sjsir::{
 use tasty::SymbolId;
 use tasty::tags::{PRIVATE, STATIC};
 use typer::tpd::{TNodeId, Tree as T};
-
-/// The annotation asking the optimizer to inline.
-const INLINE_ANNOTATION: &str = "scala.inline";
-/// The annotation asking the optimizer not to inline.
-const NOINLINE_ANNOTATION: &str = "scala.noinline";
 
 /// The state of the method being generated, saved around a nested one.
 struct MethodState {
@@ -63,7 +59,7 @@ impl Gen<'_, '_> {
         let name = self.method_ident(sym, &pos)?;
         let original_name = self.original_name_of(sym);
         let args = self.gen_params(dd, sym)?;
-        let constructor = self.l.u.is_constructor(sym) && name.name.is_constructor();
+        let constructor = self.is_class_constructor(sym);
         let trait_init = self.l.u.is_constructor(sym) && !constructor;
         let result_type = match self.l.u.is_constructor(sym) {
             true => Type::Void,
