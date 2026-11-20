@@ -159,15 +159,17 @@ impl Unpickler<'_> {
     }
 
     /// Gives `t`, read from `id`, the span pickled for `id`, else the one it has, else the
-    /// envelope of its children's (dotty's `setSpan` over `Positioned.envelope`).
+    /// envelope of its children's (dotty's `setSpan` over `Positioned.envelope`); a span in
+    /// another source unless a whole file is read.
     fn positioned(&mut self, id: NodeId, t: TNodeId) -> TNodeId {
         let addr = self.ast().node(id).addr;
+        let whole_file = self.stubs.is_some();
         let pickled = self.u.body_info(self.file).ok().and_then(|i| i.span(addr)).map(|s| {
-            match s.point {
+            let span = match s.point {
                 Some(p) => Span::new(s.start, s.end, p),
                 None => Span::synthetic(s.start, s.end),
-            }
-            .in_other_source()
+            };
+            if whole_file { span } else { span.in_other_source() }
         });
         let envelope = self.envelope(t, Span::NONE);
         let span = match pickled {

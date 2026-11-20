@@ -1,0 +1,51 @@
+use crate::inlining::Macros;
+use crate::tpd::{TNodeId, Tpd};
+use crate::{Fallback, Typed, Typer, Units};
+use syntax::ast::{Ast, Span, Tree};
+use syntax::names::{FreshNames, Names};
+use tasty::Universe;
+
+impl Units {
+    /// Completes unit `root` of `tpd`, a TASTy file read whole, as dotty's `-from-tasty` run goes
+    /// on from `Inlining`: TASTy holds the trees after `PostTyper`, with their synthetic members
+    /// and super accessors, so only the inline calls expand, macro calls through `macros`. Refused
+    /// where an inline call does not expand, by the refusal of the first.
+    pub fn finish_unpickled(
+        &mut self,
+        u: &mut Universe,
+        (tpd, root): (Tpd, TNodeId),
+        (names, fresh): (&mut Names, &mut FreshNames),
+        macros: Option<&mut dyn Macros>,
+    ) -> Result<Typed, Fallback> {
+        self.refused.clear();
+        let mut ast = Ast::default();
+        let unit = ast.node(Tree::Empty);
+        let cfg = syntax::config::Config::from_options(&[]);
+        let outer = u.match_type_rules;
+        let typer = Typer::new(u, (&mut ast, unit), (names, fresh), cfg, &mut self.syms);
+        let mut typer = typer.map_err(|what| Fallback::Unsupported { at: Span::NONE, what })?;
+        typer.tpd = tpd;
+        typer.macros = macros.map(|m| m as &mut dyn Macros);
+
+        let refusals = typer.with_inlining(false, |i| i.run_all(root));
+        self.refused.extend(refusals.into_iter().map(|(at, what)| (at, what.to_owned())));
+        self.refused.extend(typer.unsupported.take());
+        if std::mem::take(&mut typer.u.reductions_exhausted) {
+            self.refused.push((Span::NONE, "match type reduction over the reduction budget".into()));
+        }
+        if std::mem::take(&mut typer.u.erasure_exhausted) {
+            self.refused.push((Span::NONE, tasty::ARRAY_OF_ITSELF.into()));
+        }
+
+        self.syms = std::mem::take(&mut typer.syms);
+        self.syms.end_unit(typer.u);
+        typer.u.match_type_rules = outer;
+        if let Some((at, what)) = self.refused.first().cloned() {
+            return Err(Fallback::Unsupported { at, what });
+        }
+        if typer.diags.has_errors() {
+            return Err(Fallback::Errors(typer.diags));
+        }
+        Ok(Typed { tpd: typer.tpd, root, diags: typer.diags, pickles: Vec::new() })
+    }
+}

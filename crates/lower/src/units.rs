@@ -177,7 +177,7 @@ fn refused(what: String) -> Refusal {
 }
 
 /// ` at FILE:LINE:COLUMN` of the point of `at`, if it has one in `sources`.
-fn at_point(sources: &Sources, at: syntax::ast::Span) -> String {
+pub fn at_point(sources: &Sources, at: syntax::ast::Span) -> String {
     match at.exists() && !at.is_in_other_source() {
         true => format!(" at {}", position(sources, at.without_inlined_call().point())),
         false => String::new(),

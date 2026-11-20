@@ -21,5 +21,8 @@ tasty.workspace = true
 typer.workspace = true
 vm.workspace = true
 
+[dev-dependencies]
+zip.workspace = true
+
 [lints]
 workspace = true
