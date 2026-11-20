@@ -106,8 +106,16 @@ impl vm::MissingClasses for TastyNir {
         let (at, tasty) = self.tasty_of(top)?;
         if self.done.insert(tasty.clone()) {
             self.lower(at, &tasty);
+        } else if let Some(why) = self.refused.get(&tasty) {
+            self.refusals.push(why.clone());
         }
         self.lowered.remove(top).or_else(|| self.sources.as_ref()?.get(at)?.cache.nir(top))
+    }
+
+    fn missed_again(&mut self, top: &str) {
+        if let Some(why) = self.refusal(top) {
+            self.refusals.push(why);
+        }
     }
 
     fn take_refusals(&mut self) -> Vec<String> {

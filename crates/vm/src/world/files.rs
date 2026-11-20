@@ -68,6 +68,9 @@ impl World {
             return Err(LoadError::Overlay(mismatch.clone()));
         }
         if let Some(&file) = self.loaded.get(&name) {
+            if file.is_none() {
+                self.classpath.missed_again(self.pool.str(name));
+            }
             return Ok(file);
         }
         self.loaded.insert(name, None);
