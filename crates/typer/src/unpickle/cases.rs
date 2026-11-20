@@ -99,13 +99,15 @@ impl Unpickler<'_> {
         Ok(self.bare(T::Bind { name, body }, Some(tpe), Some(sym)))
     }
 
-    /// Defines the type variables the patterns under `pat` bind, before types refer to them; for
-    /// a method body also those an inferred type outside their case refers to, as TASTy before
-    /// 3.4 may (dotty's `TreeUnpickler` creates a symbol where it is first referred to).
+    /// Defines the type variables the patterns under `pat` but not under a nested definition bind,
+    /// owned by the current owner (dotty's `OwnerTree.findOwner`); for a definition's body also
+    /// those an inferred type outside their case refers to, as TASTy before 3.4 may.
     pub fn define_type_binds(&mut self, pat: NodeId) {
         self.define_type_bind(pat);
         for c in self.kids(pat) {
-            self.define_type_binds(c);
+            if !matches!(self.tag(c), VALDEF | DEFDEF | TYPEDEF | TEMPLATE) {
+                self.define_type_binds(c);
+            }
         }
     }
 

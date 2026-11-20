@@ -33,6 +33,21 @@ object Legacy:
   inline def refusedFile: Int = ${ refusedFileImpl }
   def refusedFileImpl(using Quotes): Expr[Int] = Expr(Refused.r.hashCode)
 
+  inline def preferred[A]: String = ${ preferredImpl[A] }
+  def preferredImpl[A: Type](using q: Quotes): Expr[String] = Preferring[A](q, Type.of[A]).describe
+
+trait Based[A]:
+  def q: Quotes
+  protected implicit lazy val baseTpe: Type[A] =
+    given Quotes = q
+    Type.of[Int].asInstanceOf[Type[A]]
+
+class Preferring[A](val q: Quotes, own: Type[A]) extends Based[A]:
+  protected given ownTpe: Type[A] = own
+  def describe: Expr[String] =
+    given Quotes = q
+    Expr(Type.show[List[A]])
+
 type Boxed[U <: Product] = U
 
 class Fields(val q: Quotes):

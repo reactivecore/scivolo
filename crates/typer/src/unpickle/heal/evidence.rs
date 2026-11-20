@@ -20,11 +20,12 @@ impl Healer<'_> {
     }
 
     /// Adds the implicit and given values `Type[T]` of class `c`, its inherited ones as seen
-    /// from it unless overridden, as the evidence of their types `T`.
+    /// from it unless overridden, as the evidence of their types `T`; a member of a subclass
+    /// before one of its base classes (dotty's `compareOwner`).
     pub fn member_evidence(&mut self, c: SymbolId) {
         let this = ref_type(self.u, None, c);
         let this = self.u.intern_type(Type::This(this));
-        let mut seen = FxHashSet::default();
+        let (mut seen, mut found) = (FxHashSet::default(), Vec::new());
         for base in self.u.linearization(c) {
             for d in self.u.symbol(base).decls.clone() {
                 let sym = self.u.symbol(d);
@@ -38,10 +39,11 @@ impl Healer<'_> {
                 let info = self.u.as_seen_from(info, this, base);
                 if let Some(t) = self.tagged(info) {
                     let path = ref_type(self.u, Some(this), d);
-                    self.evidence.push((t, path));
+                    found.push((t, path));
                 }
             }
         }
+        self.evidence.extend(found.into_iter().rev());
     }
 
     /// The type of level 0 `info` is the `Type` of, if it is one.
