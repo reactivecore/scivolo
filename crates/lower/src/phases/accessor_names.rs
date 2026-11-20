@@ -76,7 +76,7 @@ pub fn ensure_not_private(l: &mut Lower, s: SymbolId) {
         while let Some(term) = from.filter(|&t| l.u.symbol(t).kind.is_term()) {
             filler.push_str(name_kinds::TERM_FILLER);
             let term = l.lifted_to.get(&term).copied().unwrap_or(term);
-            from = l.u.symbol(term).owner;
+            from = l.initial_owner(term);
         }
         let base = from.or(l.initial_owner(s)).expect("a member's owner");
         let module = if l.u.symbol(base).name.ends_with('$') { "$" } else { "" };

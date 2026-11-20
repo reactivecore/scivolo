@@ -52,8 +52,11 @@ pub fn transform(l: &mut Lower, root: TNodeId) -> Result<()> {
         set_body(l, target, &target_body);
         for &stat in &statics {
             let m = l.tpd.sym(stat).expect("a method");
-            if let Some(owner) = l.u.symbol(m).owner.filter(|&o| o != class) {
-                l.moved_from.insert(m, owner);
+            let owner = l.u.symbol(m).owner;
+            if owner != Some(class) {
+                if let Some(owner) = owner {
+                    l.moved_from.insert(m, owner);
+                }
                 l.u.set_owner(m, class);
                 l.u.enter(m);
             }
