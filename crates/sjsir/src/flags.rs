@@ -4,7 +4,7 @@
 
 use crate::Error;
 
-/// The kind of a class definition.
+/// Names the kind of a class definition.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum ClassKind {
     Class = 1,
@@ -39,7 +39,7 @@ impl ClassKind {
     }
 }
 
-/// The namespace of a member: static or not, private or not, constructor.
+/// Names the namespace of a member: static or not, private or not, constructor.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum MemberNamespace {
     Public = 0,
@@ -55,7 +55,7 @@ const NAMESPACE_MASK: i32 = 7;
 /// Bit of a mutable field in [`MemberFlags`].
 const MUTABLE_BIT: i32 = 1 << 3;
 
-/// The flags of a member: its namespace and whether a field is mutable.
+/// Holds the flags of a member: its namespace and whether a field is mutable.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 pub struct MemberFlags(pub i32);
 
@@ -68,14 +68,17 @@ impl MemberFlags {
             .copied()
     }
 
+    /// Tells whether the member is a mutable field.
     pub fn is_mutable(self) -> bool {
         self.0 & MUTABLE_BIT != 0
     }
 
+    /// Returns the flags with the namespace replaced.
     pub fn with_namespace(self, namespace: MemberNamespace) -> Self {
         MemberFlags((self.0 & !NAMESPACE_MASK) | namespace as i32)
     }
 
+    /// Returns the flags with the mutable bit set or cleared.
     pub fn with_mutable(self, mutable: bool) -> Self {
         MemberFlags(if mutable { self.0 | MUTABLE_BIT } else { self.0 & !MUTABLE_BIT })
     }
@@ -87,15 +90,17 @@ const APPLY_CONSTRUCTOR: i32 = 1 << 1;
 const APPLY_INLINE: i32 = 1 << 2;
 const APPLY_NOINLINE: i32 = 1 << 3;
 
-/// The flags of a method call: private, constructor, inline, noinline.
+/// Holds the flags of a method call: private, constructor, inline, noinline.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 pub struct ApplyFlags(pub i32);
 
 impl ApplyFlags {
+    /// Tells whether the call is a private method call.
     pub fn is_private(self) -> bool {
         self.0 & APPLY_PRIVATE != 0
     }
 
+    /// Tells whether the call is a constructor call.
     pub fn is_constructor(self) -> bool {
         self.0 & APPLY_CONSTRUCTOR != 0
     }
@@ -110,10 +115,12 @@ impl ApplyFlags {
         ApplyFlags((self.0 & !APPLY_PRIVATE) | APPLY_CONSTRUCTOR)
     }
 
+    /// Marks the call to be inlined.
     pub fn with_inline(self) -> Self {
         ApplyFlags(self.0 | APPLY_INLINE)
     }
 
+    /// Marks the call not to be inlined.
     pub fn with_noinline(self) -> Self {
         ApplyFlags(self.0 | APPLY_NOINLINE)
     }
@@ -124,7 +131,7 @@ const CLOSURE_ARROW: u8 = 1;
 const CLOSURE_TYPED: u8 = 1 << 1;
 const CLOSURE_ASYNC: u8 = 1 << 2;
 
-/// The flags of a closure: arrow function, typed closure, async.
+/// Holds the flags of a closure: arrow function, typed closure, async.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 pub struct ClosureFlags(pub u8);
 
@@ -136,18 +143,22 @@ impl ClosureFlags {
     /// The flags of a typed closure.
     pub const TYPED: ClosureFlags = ClosureFlags(CLOSURE_ARROW | CLOSURE_TYPED);
 
+    /// Tells whether the closure is an arrow function.
     pub fn arrow(self) -> bool {
         self.0 & CLOSURE_ARROW != 0
     }
 
+    /// Tells whether the closure is typed.
     pub fn typed(self) -> bool {
         self.0 & CLOSURE_TYPED != 0
     }
 
+    /// Tells whether the closure is async.
     pub fn is_async(self) -> bool {
         self.0 & CLOSURE_ASYNC != 0
     }
 
+    /// Returns the flags with the async bit set.
     pub fn with_async(self) -> Self {
         ClosureFlags(self.0 | CLOSURE_ASYNC)
     }
@@ -157,23 +168,27 @@ impl ClosureFlags {
 const HINT_INLINE: i32 = 1;
 const HINT_NOINLINE: i32 = 1 << 1;
 
-/// The optimizer hints of a class or method: `@inline`, `@noinline`.
+/// Holds the optimizer hints of a class or method: `@inline`, `@noinline`.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 pub struct OptimizerHints(pub i32);
 
 impl OptimizerHints {
+    /// Tells whether `@inline` is set.
     pub fn inline(self) -> bool {
         self.0 & HINT_INLINE != 0
     }
 
+    /// Tells whether `@noinline` is set.
     pub fn noinline(self) -> bool {
         self.0 & HINT_NOINLINE != 0
     }
 
+    /// Returns the hints with `@inline` set.
     pub fn with_inline(self) -> Self {
         OptimizerHints(self.0 | HINT_INLINE)
     }
 
+    /// Returns the hints with `@noinline` set.
     pub fn with_noinline(self) -> Self {
         OptimizerHints(self.0 | HINT_NOINLINE)
     }

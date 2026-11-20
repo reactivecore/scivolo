@@ -12,11 +12,11 @@ use rustc_hash::FxHashMap;
 use tasty::SymbolId;
 
 /// The class function `f` of `class` becomes a method of: the class it is narrowed into, `class`
-/// if it needs `this`, else its top-level class (dotty's `logicOwner`).
+/// if it needs `this` or on Scala.js, else its top-level class (dotty's `logicOwner`).
 pub fn home(l: &Lower, class: SymbolId, f: &Function) -> SymbolId {
     match f.into {
         Some(c) => c,
-        None if f.this => class,
+        None if f.this || l.backend == crate::Backend::Js => class,
         None => top_level(l, class),
     }
 }

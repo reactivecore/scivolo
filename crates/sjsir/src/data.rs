@@ -12,26 +12,32 @@ pub struct DataOut {
 }
 
 impl DataOut {
+    /// Writes `b` as one byte.
     pub fn u8(&mut self, b: u8) {
         self.bytes.push(b);
     }
 
+    /// Writes `b` as one byte, 1 for true and 0 for false.
     pub fn bool(&mut self, b: bool) {
         self.u8(u8::from(b));
     }
 
+    /// Writes `v` as one signed byte.
     pub fn i8(&mut self, v: i8) {
         self.bytes.extend_from_slice(&v.to_be_bytes());
     }
 
+    /// Writes `v` as a big-endian 16-bit integer.
     pub fn i16(&mut self, v: i16) {
         self.bytes.extend_from_slice(&v.to_be_bytes());
     }
 
+    /// Writes `v` as a big-endian unsigned 16-bit integer.
     pub fn u16(&mut self, v: u16) {
         self.bytes.extend_from_slice(&v.to_be_bytes());
     }
 
+    /// Writes `v` as a big-endian 32-bit integer.
     pub fn i32(&mut self, v: i32) {
         self.bytes.extend_from_slice(&v.to_be_bytes());
     }
@@ -41,6 +47,7 @@ impl DataOut {
         self.i32(i32::try_from(n).expect("count exceeds the IR's 32-bit range"));
     }
 
+    /// Writes `v` as a big-endian 64-bit integer.
     pub fn i64(&mut self, v: i64) {
         self.bytes.extend_from_slice(&v.to_be_bytes());
     }
@@ -57,6 +64,7 @@ impl DataOut {
         self.bytes.extend_from_slice(&bits.to_be_bytes());
     }
 
+    /// Appends `bytes` unchanged.
     pub fn raw(&mut self, bytes: &[u8]) {
         self.bytes.extend_from_slice(bytes);
     }
@@ -98,10 +106,12 @@ pub struct DataIn<'a> {
 }
 
 impl<'a> DataIn<'a> {
+    /// Creates a reader positioned at the start of `bytes`.
     pub fn new(bytes: &'a [u8]) -> Self {
         DataIn { bytes, pos: 0 }
     }
 
+    /// Reads the next `n` bytes, refusing a read past the end.
     pub fn take(&mut self, n: usize) -> Result<&'a [u8], Error> {
         let end = self.pos.checked_add(n).filter(|&e| e <= self.bytes.len());
         let end = end.ok_or(Error::Truncated)?;
@@ -114,26 +124,32 @@ impl<'a> DataIn<'a> {
         Ok(self.take(N)?.try_into().expect("slice has length N"))
     }
 
+    /// Reads one byte as an unsigned integer.
     pub fn u8(&mut self) -> Result<u8, Error> {
         Ok(self.array::<1>()?[0])
     }
 
+    /// Reads one signed byte.
     pub fn i8(&mut self) -> Result<i8, Error> {
         Ok(i8::from_be_bytes(self.array()?))
     }
 
+    /// Reads one byte as a boolean, true when it is not 0.
     pub fn bool(&mut self) -> Result<bool, Error> {
         Ok(self.u8()? != 0)
     }
 
+    /// Reads a big-endian 16-bit integer.
     pub fn i16(&mut self) -> Result<i16, Error> {
         Ok(i16::from_be_bytes(self.array()?))
     }
 
+    /// Reads a big-endian unsigned 16-bit integer.
     pub fn u16(&mut self) -> Result<u16, Error> {
         Ok(u16::from_be_bytes(self.array()?))
     }
 
+    /// Reads a big-endian 32-bit integer.
     pub fn i32(&mut self) -> Result<i32, Error> {
         Ok(i32::from_be_bytes(self.array()?))
     }
@@ -144,14 +160,17 @@ impl<'a> DataIn<'a> {
         usize::try_from(n).map_err(|_| Error::invalid(format!("negative count or index {n}")))
     }
 
+    /// Reads a big-endian 64-bit integer.
     pub fn i64(&mut self) -> Result<i64, Error> {
         Ok(i64::from_be_bytes(self.array()?))
     }
 
+    /// Reads a big-endian IEEE 754 single-precision float.
     pub fn f32(&mut self) -> Result<f32, Error> {
         Ok(f32::from_bits(u32::from_be_bytes(self.array()?)))
     }
 
+    /// Reads a big-endian IEEE 754 double-precision float.
     pub fn f64(&mut self) -> Result<f64, Error> {
         Ok(f64::from_bits(u64::from_be_bytes(self.array()?)))
     }

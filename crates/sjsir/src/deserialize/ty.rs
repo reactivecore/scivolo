@@ -9,7 +9,7 @@ use crate::ty::{ArrayTypeRef, BaseTypeRef, PrimRef, RecordField, Type, TypeRef};
 
 impl Deserializer<'_> {
     /// Reads a type (`readType`); a record field is read as the serializer writes it.
-    pub(super) fn tpe(&mut self) -> Result<Type, Error> {
+    pub fn tpe(&mut self) -> Result<Type, Error> {
         let tag = self.input.u8()?;
         let class = |s: &mut Self, nullable, exact| -> Result<Type, Error> {
             Ok(Type::Class { name: s.class_name()?, nullable, exact })
@@ -60,11 +60,13 @@ impl Deserializer<'_> {
         Ok(RecordField { name, original_name, tpe, mutable: self.input.bool()? })
     }
 
-    pub(super) fn types(&mut self) -> Result<Vec<Type>, Error> {
+    /// Reads a count followed by that many types.
+    pub fn types(&mut self) -> Result<Vec<Type>, Error> {
         (0..self.input.count()?).map(|_| self.tpe()).collect()
     }
 
-    pub(super) fn type_ref(&mut self) -> Result<TypeRef, Error> {
+    /// Reads a type ref: primitive, class or array.
+    pub fn type_ref(&mut self) -> Result<TypeRef, Error> {
         Ok(match self.base_type_ref()? {
             Some(BaseTypeRef::Prim(p)) => TypeRef::Prim(p),
             Some(BaseTypeRef::Class(c)) => TypeRef::Class(c),
@@ -72,7 +74,8 @@ impl Deserializer<'_> {
         })
     }
 
-    pub(super) fn array_type_ref(&mut self) -> Result<ArrayTypeRef, Error> {
+    /// Reads an array type ref: its base and its dimensions; refuses an array as base.
+    pub fn array_type_ref(&mut self) -> Result<ArrayTypeRef, Error> {
         let base = self.base_type_ref()?;
         let base = base.ok_or_else(|| Error::invalid("array type ref as an array's base"))?;
         Ok(ArrayTypeRef { base, dimensions: self.input.i32()? })

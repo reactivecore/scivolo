@@ -57,8 +57,9 @@ pub fn plan(
     let erased: Vec<Erased> = params.iter().map(|&(_, t)| l.u.erase_value(t).boxing_unit()).collect();
     let erased_result = l.u.erase_value(result);
     let needed = adaptation_needed(&erased, &erased_result, &sam_params, &sam_result);
+    let specializable = function && l.backend != crate::Backend::Js;
     let specialized_interface =
-        function.then(|| specialized_interface(l, class, needed, (&erased, &erased_result))).flatten();
+        specializable.then(|| specialized_interface(l, class, needed, (&erased, &erased_result))).flatten();
     let Ok(specialized_interface) = specialized_interface.transpose() else {
         return unsupported(span, "lambdas of this function type");
     };

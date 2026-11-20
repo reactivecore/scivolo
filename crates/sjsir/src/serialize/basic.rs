@@ -4,23 +4,19 @@
 use super::Serializer;
 use crate::class_def::{JsGlobalSpec, JsImportSpec, JsNativeLoadSpec};
 use crate::names::MethodName;
-use crate::position::Position;
+use crate::position::{
+    BYTE_COLUMNS, COLUMN_DIFF_BOUND, COLUMN_DIFF_SHIFT, LINE_DIFF_BOUND, LINE_DIFF_SHIFT, POS_FULL, POS_NONE,
+    POS_SHORT_LINE, Position,
+};
 use crate::tags;
 use crate::tree::{ClassIdent, FieldIdent, LocalIdent, MethodIdent, ParamDef};
 use crate::ty::OriginalName;
 use crate::utf16::Utf16String;
 use crate::version::Version;
 
-/// First byte of a position as a full file, line and column.
-pub const POS_FULL: u8 = 0x07;
-/// First byte of an absent position.
-pub const POS_NONE: u8 = 0xff;
-/// First byte of a position whose line diff takes 16 bits.
-pub const POS_SHORT_LINE: u8 = 0x03;
-
 impl Serializer {
     /// Writes a position as a diff to the last one where it fits (`writePosition`).
-    pub(super) fn pos(&mut self, pos: &Position) {
+    pub fn pos(&mut self, pos: &Position) {
         if pos.is_none() {
             return self.out.u8(POS_NONE);
         }
@@ -30,11 +26,11 @@ impl Serializer {
         };
         let line_diff = pos.line.wrapping_sub(last.line);
         let column_diff = pos.column.wrapping_sub(last.column);
-        let column_is_byte = (0..256).contains(&pos.column);
-        if line_diff == 0 && (-64..64).contains(&column_diff) {
-            self.out.u8((column_diff << 1) as u8);
-        } else if (-32..32).contains(&line_diff) && column_is_byte {
-            self.out.u8(((line_diff << 2) | 1) as u8);
+        let column_is_byte = (0..BYTE_COLUMNS).contains(&pos.column);
+        if line_diff == 0 && (-COLUMN_DIFF_BOUND..COLUMN_DIFF_BOUND).contains(&column_diff) {
+            self.out.u8((column_diff << COLUMN_DIFF_SHIFT) as u8);
+        } else if (-LINE_DIFF_BOUND..LINE_DIFF_BOUND).contains(&line_diff) && column_is_byte {
+            self.out.u8(((line_diff << LINE_DIFF_SHIFT) | 1) as u8);
             self.out.u8(pos.column as u8);
         } else if i16::try_from(line_diff).is_ok() && column_is_byte {
             self.out.u8(POS_SHORT_LINE);
@@ -54,60 +50,71 @@ impl Serializer {
         self.out.i32(pos.column);
     }
 
-    pub(super) fn name(&mut self, name: &str) {
+    /// Writes the index of a name in the name table.
+    pub fn name(&mut self, name: &str) {
         let i = self.name_index(name);
         self.out.count(i);
     }
 
-    pub(super) fn method_name(&mut self, name: &MethodName) {
+    /// Writes the index of a method name in the method name table.
+    pub fn method_name(&mut self, name: &MethodName) {
         let i = self.method_name_index(name);
         self.out.count(i);
     }
 
-    pub(super) fn string(&mut self, s: &Utf16String) {
+    /// Writes the index of a string in the string table.
+    pub fn string(&mut self, s: &Utf16String) {
         let i = self.strings.index_of(s, || s.clone());
         self.out.count(i);
     }
 
-    pub(super) fn strings(&mut self, strings: &[Utf16String]) {
+    /// Writes a count followed by the string indices.
+    pub fn strings(&mut self, strings: &[Utf16String]) {
         self.out.count(strings.len());
         strings.iter().for_each(|s| self.string(s));
     }
 
-    pub(super) fn original_name(&mut self, name: &OriginalName) {
+    /// Writes a presence flag, then the name if present.
+    pub fn original_name(&mut self, name: &OriginalName) {
         self.out.bool(name.is_some());
         if let Some(name) = name {
             self.name(name);
         }
     }
 
-    pub(super) fn local_ident(&mut self, ident: &LocalIdent) {
+    /// Writes the position and the name of a local identifier.
+    pub fn local_ident(&mut self, ident: &LocalIdent) {
         self.pos(&ident.pos);
         self.name(ident.name.as_str());
     }
 
-    pub(super) fn field_ident(&mut self, ident: &FieldIdent) {
+    /// Writes the class name, the position and the simple name of a field identifier.
+    pub fn field_ident(&mut self, ident: &FieldIdent) {
         self.name(ident.name.class_name.as_str());
         self.pos(&ident.pos);
         self.name(ident.name.simple_name.as_str());
     }
 
-    pub(super) fn field_ident_for_enclosing_class(&mut self, ident: &FieldIdent) {
+    /// Writes the position and the simple name of a field identifier of the enclosing class.
+    pub fn field_ident_for_enclosing_class(&mut self, ident: &FieldIdent) {
         self.pos(&ident.pos);
         self.name(ident.name.simple_name.as_str());
     }
 
-    pub(super) fn method_ident(&mut self, ident: &MethodIdent) {
+    /// Writes the position and the method name of a method identifier.
+    pub fn method_ident(&mut self, ident: &MethodIdent) {
         self.pos(&ident.pos);
         self.method_name(&ident.name);
     }
 
-    pub(super) fn class_ident(&mut self, ident: &ClassIdent) {
+    /// Writes the position and the name of a class identifier.
+    pub fn class_ident(&mut self, ident: &ClassIdent) {
         self.pos(&ident.pos);
         self.name(ident.name.as_str());
     }
 
-    pub(super) fn param_def(&mut self, param: &ParamDef) {
+    /// Writes a parameter definition: position, name, original name, type and mutability.
+    pub fn param_def(&mut self, param: &ParamDef) {
         self.pos(&param.pos);
         self.local_ident(&param.name);
         self.original_name(&param.original_name);
@@ -115,19 +122,22 @@ impl Serializer {
         self.out.bool(param.mutable);
     }
 
-    pub(super) fn param_defs(&mut self, params: &[ParamDef]) {
+    /// Writes a count followed by the parameter definitions.
+    pub fn param_defs(&mut self, params: &[ParamDef]) {
         self.out.count(params.len());
         params.iter().for_each(|p| self.param_def(p));
     }
 
-    pub(super) fn opt_param_def(&mut self, param: &Option<ParamDef>) {
+    /// Writes a presence flag, then the parameter definition if present.
+    pub fn opt_param_def(&mut self, param: &Option<ParamDef>) {
         self.out.bool(param.is_some());
         if let Some(p) = param {
             self.param_def(p);
         }
     }
 
-    pub(super) fn js_native_load_spec(&mut self, spec: Option<&JsNativeLoadSpec>) {
+    /// Writes the tag and the payload of a JS native load spec, or the none tag.
+    pub fn js_native_load_spec(&mut self, spec: Option<&JsNativeLoadSpec>) {
         match spec {
             None => self.out.u8(tags::JS_NATIVE_LOAD_SPEC_NONE),
             Some(JsNativeLoadSpec::Global(g)) => {
@@ -156,7 +166,8 @@ impl Serializer {
         self.strings(&i.path);
     }
 
-    pub(super) fn opt_hash(&mut self, version: &Version) {
+    /// Writes a presence flag, then the hash if the version carries one.
+    pub fn opt_hash(&mut self, version: &Version) {
         self.out.bool(version.is_hash());
         if let Version::Hash(hash) = version {
             self.out.raw(hash);

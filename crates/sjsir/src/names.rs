@@ -7,11 +7,11 @@ use std::sync::Arc;
 use crate::Error;
 use crate::ty::TypeRef;
 
-/// The encoded name of `java.lang.Object`.
+/// Holds the encoded name of `java.lang.Object`.
 pub const OBJECT_CLASS: &str = "java.lang.Object";
-/// The encoded name of `java.lang.Class`.
+/// Holds the encoded name of `java.lang.Class`.
 pub const CLASS_CLASS: &str = "java.lang.Class";
-/// The encoded name of `java.lang.Throwable`.
+/// Holds the encoded name of `java.lang.Throwable`.
 pub const THROWABLE_CLASS: &str = "java.lang.Throwable";
 
 /// The encoded local name of the `this` binding.
@@ -19,34 +19,34 @@ const THIS_LOCAL_NAME: &str = ".this";
 /// The simple names that may contain `<`.
 const SPECIAL_METHOD_NAMES: [&str; 3] = ["<init>", "<stinit>", "<clinit>"];
 
-/// The name of a local variable or capture parameter, or `.this`.
+/// Names a local variable or capture parameter, or `.this`.
 #[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
 pub struct LocalName(Arc<str>);
 
-/// The name of the label of a `Labeled` block.
+/// Names the label of a `Labeled` block.
 #[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
 pub struct LabelName(Arc<str>);
 
-/// The simple name of a field, without its class.
+/// Names a field without its class.
 #[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
 pub struct SimpleFieldName(Arc<str>);
 
-/// The simple name of a method, without its signature.
+/// Names a method without its signature.
 #[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
 pub struct SimpleMethodName(Arc<str>);
 
-/// The full name of a class: `.`-separated simple names, such as `java.lang.Object`.
+/// Names a class in full: `.`-separated simple names, such as `java.lang.Object`.
 #[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
 pub struct ClassName(Arc<str>);
 
-/// The full name of a field: its class and its simple name.
+/// Names a field in full: its class and its simple name.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct FieldName {
     pub class_name: ClassName,
     pub simple_name: SimpleFieldName,
 }
 
-/// The full name of a method: its simple name and its signature.
+/// Names a method in full: its simple name and its signature.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct MethodName {
     pub simple_name: SimpleMethodName,
@@ -80,10 +80,12 @@ impl LocalName {
         LocalName(THIS_LOCAL_NAME.into())
     }
 
+    /// Tells whether this is the `this` binding.
     pub fn is_this(&self) -> bool {
         &*self.0 == THIS_LOCAL_NAME
     }
 
+    /// Returns the name as a string.
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -97,6 +99,7 @@ impl LabelName {
         Ok(LabelName(name))
     }
 
+    /// Returns the name as a string.
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -110,6 +113,7 @@ impl SimpleFieldName {
         Ok(SimpleFieldName(name))
     }
 
+    /// Returns the name as a string.
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -125,6 +129,7 @@ impl SimpleMethodName {
         Ok(SimpleMethodName(name))
     }
 
+    /// Returns the name as a string.
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -134,6 +139,7 @@ impl SimpleMethodName {
         SPECIAL_METHOD_NAMES.contains(&&*self.0)
     }
 
+    /// Tells whether this is the static initializer name `<stinit>`.
     pub fn is_static_initializer(&self) -> bool {
         &*self.0 == SPECIAL_METHOD_NAMES[1]
     }
@@ -149,12 +155,14 @@ impl ClassName {
         Ok(ClassName(name))
     }
 
+    /// Returns the name as a string.
     pub fn as_str(&self) -> &str {
         &self.0
     }
 }
 
 impl FieldName {
+    /// Creates the name of the field `simple_name` of `class_name`.
     pub fn new(class_name: ClassName, simple_name: SimpleFieldName) -> Self {
         FieldName { class_name, simple_name }
     }
@@ -196,6 +204,7 @@ impl MethodName {
         out
     }
 
+    /// Tells whether this is a constructor name, `<init>`.
     pub fn is_constructor(&self) -> bool {
         self.simple_name.as_str() == SPECIAL_METHOD_NAMES[0]
     }

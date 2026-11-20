@@ -350,6 +350,7 @@ pub enum TreeKind {
 }
 
 impl Tree {
+    /// Creates a tree of `kind` at `pos`.
     pub fn new(kind: TreeKind, pos: Position) -> Self {
         Tree { kind, pos }
     }

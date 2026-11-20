@@ -11,16 +11,19 @@ use crate::tree::{Closure, MatchCase, NewLambdaDescriptor, Tree, TreeKind, TreeO
 use crate::ty::Type;
 
 impl Deserializer<'_> {
-    pub(super) fn tree(&mut self) -> Result<Tree, Error> {
+    /// Reads a tree: its tag, its position and its fields.
+    pub fn tree(&mut self) -> Result<Tree, Error> {
         let tag = self.input.u8()?;
         self.tree_from_tag(tag)
     }
 
-    pub(super) fn trees(&mut self) -> Result<Vec<Tree>, Error> {
+    /// Reads a count followed by that many trees.
+    pub fn trees(&mut self) -> Result<Vec<Tree>, Error> {
         (0..self.input.count()?).map(|_| self.tree()).collect()
     }
 
-    pub(super) fn opt_tree(&mut self) -> Result<Option<Tree>, Error> {
+    /// Reads a tree, or `None` for the empty-tree tag.
+    pub fn opt_tree(&mut self) -> Result<Option<Tree>, Error> {
         match self.input.u8()? {
             EMPTY_TREE => Ok(None),
             tag => self.tree_from_tag(tag).map(Some),

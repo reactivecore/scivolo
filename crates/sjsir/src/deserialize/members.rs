@@ -15,7 +15,7 @@ use crate::version::Version;
 
 impl Deserializer<'_> {
     /// Reads the class definition after the tables (`readClassDef`).
-    pub(super) fn class_def(&mut self) -> Result<ClassDef, Error> {
+    pub fn class_def(&mut self) -> Result<ClassDef, Error> {
         let pos = self.pos()?;
         let name = self.class_ident()?;
         self.enclosing_class = Some(name.name.clone());

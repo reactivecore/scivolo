@@ -22,7 +22,7 @@ enum Member<'a> {
 
 impl Serializer {
     /// Writes the body of a class definition (`writeClassDef`).
-    pub(super) fn class_def(&mut self, c: &ClassDef) -> Result<(), Error> {
+    pub fn class_def(&mut self, c: &ClassDef) -> Result<(), Error> {
         self.pos(&c.pos);
         self.class_ident(&c.name);
         self.original_name(&c.original_name);

@@ -11,34 +11,40 @@ use crate::ty::{ArrayTypeRef, BaseTypeRef, OriginalName, Type, TypeRef};
 use crate::utf16::Utf16String;
 
 impl TreeHasher {
-    pub(super) fn tag(&mut self, tag: u8) {
+    /// Hashes a tag as a 32-bit integer.
+    pub fn tag(&mut self, tag: u8) {
         self.out.i32(i32::from(tag));
     }
 
-    pub(super) fn pos(&mut self, pos: &Position) -> Result<(), Error> {
+    /// Hashes the source, line and column of a position.
+    pub fn pos(&mut self, pos: &Position) -> Result<(), Error> {
         self.out.utf(pos.source.encode_utf16())?;
         self.out.i32(pos.line);
         self.out.i32(pos.column);
         Ok(())
     }
 
-    pub(super) fn name(&mut self, name: &str) {
+    /// Hashes the byte length and the bytes of a name.
+    pub fn name(&mut self, name: &str) {
         self.out.count(name.len());
         self.out.raw(name.as_bytes());
     }
 
-    pub(super) fn string(&mut self, s: &Utf16String) -> Result<(), Error> {
+    /// Hashes a string in modified UTF-8.
+    pub fn string(&mut self, s: &Utf16String) -> Result<(), Error> {
         self.out.utf(s.units().iter().copied())
     }
 
-    pub(super) fn original_name(&mut self, name: &OriginalName) {
+    /// Hashes a presence flag, then the name if present.
+    pub fn original_name(&mut self, name: &OriginalName) {
         self.out.bool(name.is_some());
         if let Some(name) = name {
             self.name(name);
         }
     }
 
-    pub(super) fn method_name(&mut self, name: &MethodName) {
+    /// Hashes a method name: simple name, parameter and result type refs, proxy flag.
+    pub fn method_name(&mut self, name: &MethodName) {
         self.name(name.simple_name.as_str());
         self.out.count(name.param_type_refs.len());
         name.param_type_refs.iter().for_each(|t| self.type_ref(t));
@@ -46,32 +52,37 @@ impl TreeHasher {
         self.out.bool(name.is_reflective_proxy);
     }
 
-    pub(super) fn local_ident(&mut self, ident: &LocalIdent) -> Result<(), Error> {
+    /// Hashes the position and the name of a local identifier.
+    pub fn local_ident(&mut self, ident: &LocalIdent) -> Result<(), Error> {
         self.pos(&ident.pos)?;
         self.name(ident.name.as_str());
         Ok(())
     }
 
-    pub(super) fn simple_field_ident(&mut self, ident: &SimpleFieldIdent) -> Result<(), Error> {
+    /// Hashes the position and the simple name of a field identifier.
+    pub fn simple_field_ident(&mut self, ident: &SimpleFieldIdent) -> Result<(), Error> {
         self.pos(&ident.pos)?;
         self.name(ident.name.as_str());
         Ok(())
     }
 
-    pub(super) fn field_ident(&mut self, ident: &FieldIdent) -> Result<(), Error> {
+    /// Hashes the class name, the position and the simple name of a field identifier.
+    pub fn field_ident(&mut self, ident: &FieldIdent) -> Result<(), Error> {
         self.name(ident.name.class_name.as_str());
         self.pos(&ident.pos)?;
         self.name(ident.name.simple_name.as_str());
         Ok(())
     }
 
-    pub(super) fn method_ident(&mut self, ident: &MethodIdent) -> Result<(), Error> {
+    /// Hashes the position and the method name of a method identifier.
+    pub fn method_ident(&mut self, ident: &MethodIdent) -> Result<(), Error> {
         self.pos(&ident.pos)?;
         self.method_name(&ident.name);
         Ok(())
     }
 
-    pub(super) fn param_def(&mut self, param: &ParamDef) -> Result<(), Error> {
+    /// Hashes a parameter definition: position, name, original name, type and mutability.
+    pub fn param_def(&mut self, param: &ParamDef) -> Result<(), Error> {
         self.pos(&param.pos)?;
         self.local_ident(&param.name)?;
         self.original_name(&param.original_name);
@@ -80,15 +91,18 @@ impl TreeHasher {
         Ok(())
     }
 
-    pub(super) fn param_defs(&mut self, params: &[ParamDef]) -> Result<(), Error> {
+    /// Hashes each parameter definition.
+    pub fn param_defs(&mut self, params: &[ParamDef]) -> Result<(), Error> {
         params.iter().try_for_each(|p| self.param_def(p))
     }
 
-    pub(super) fn opt_param_def(&mut self, param: &Option<ParamDef>) -> Result<(), Error> {
+    /// Hashes the parameter definition if present.
+    pub fn opt_param_def(&mut self, param: &Option<ParamDef>) -> Result<(), Error> {
         param.iter().try_for_each(|p| self.param_def(p))
     }
 
-    pub(super) fn type_ref(&mut self, type_ref: &TypeRef) {
+    /// Hashes a type ref: its tag and its class name or array type ref.
+    pub fn type_ref(&mut self, type_ref: &TypeRef) {
         match type_ref {
             TypeRef::Prim(p) => self.tag(prim_ref_tag(*p)),
             TypeRef::Class(c) => {
@@ -102,7 +116,8 @@ impl TreeHasher {
         }
     }
 
-    pub(super) fn array_type_ref(&mut self, a: &ArrayTypeRef) {
+    /// Hashes the base tag and the dimensions of an array type ref.
+    pub fn array_type_ref(&mut self, a: &ArrayTypeRef) {
         match &a.base {
             BaseTypeRef::Prim(p) => self.tag(prim_ref_tag(*p)),
             BaseTypeRef::Class(c) => {
@@ -113,7 +128,8 @@ impl TreeHasher {
         self.out.i32(a.dimensions);
     }
 
-    pub(super) fn tpe(&mut self, tpe: &Type) {
+    /// Hashes a type: its tag and its class name, array type ref, closure types or record fields.
+    pub fn tpe(&mut self, tpe: &Type) {
         self.tag(type_tag(tpe));
         match tpe {
             Type::Class { name, .. } => self.name(name.as_str()),

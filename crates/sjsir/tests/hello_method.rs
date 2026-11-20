@@ -1,6 +1,7 @@
 //! Builds dotty's `hello;V` of `@main def hello() = println("Hello, world!")` by hand and checks
-//! its name and hash against dotty's output in `tests/fixtures` (made by
-//! `just js-fixture crates/sjsir/tests/fixtures/sjsir_hello.scala`).
+//! its name and hash against dotty's output in `tests/fixtures`: the `.sjsir` files
+//! `just js-fixture crates/sjsir/tests/fixtures/sjsir_hello.scala` writes to
+//! `tmp/js/sjsir_hello/ref`, copied there.
 
 use std::path::Path;
 

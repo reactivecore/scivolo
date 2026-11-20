@@ -145,7 +145,7 @@ fn dotty_output_round_trips() {
 
 #[test]
 fn other_ir_versions_are_refused() {
-    let path = repo().join("tests/js/hello/sjsir/hello.sjsir");
+    let path = repo().join("tests/js/hello/sjsir/Hello.sjsir");
     let mut bytes = std::fs::read(path).expect("readable file");
     bytes[8] = b'1';
     let err = deserialize(&bytes).expect_err("IR 1.12 is refused");

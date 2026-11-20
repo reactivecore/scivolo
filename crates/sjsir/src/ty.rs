@@ -115,6 +115,7 @@ impl PrimRef {
 }
 
 impl TypeRef {
+    /// Refers to the primitive type `void`.
     pub const VOID: TypeRef = TypeRef::Prim(PrimRef::Void);
 
     /// Appends the signature encoding: `I`, `Ljava.lang.Object`, `[I`.

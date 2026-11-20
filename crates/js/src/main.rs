@@ -70,8 +70,9 @@ fn main() {
     }
 }
 
-/// The jars the sources are typed against, Scala's standard library first, as dotty `-scalajs`
-/// sees them: Scala's library and the JDK, through javalib's TASTy and the JDK's declarations.
+/// The jars the sources are typed against, Scala's standard library first: Scala's library and
+/// the JDK, through javalib's TASTy and the JDK's declarations; not yet `scalajs-library`, whose
+/// Scala 2 pickles the typer does not read (#272, #305).
 fn library_jars() -> Result<Vec<PathBuf>, String> {
     let mut out = vec![libs::scala_library()?];
     out.extend([libs::JAVALIB_TASTY_JAR, libs::JDK_DECLARATIONS_JAR].map(libs::checked_in));

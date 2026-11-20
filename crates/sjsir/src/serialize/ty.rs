@@ -34,15 +34,18 @@ fn put_class_ref(out: &mut DataOut, names: &mut Table<Arc<str>>, name: &str) {
 }
 
 impl Serializer {
-    pub(super) fn type_ref(&mut self, type_ref: &TypeRef) {
+    /// Writes a type ref.
+    pub fn type_ref(&mut self, type_ref: &TypeRef) {
         put_type_ref(&mut self.out, &mut self.names, type_ref);
     }
 
-    pub(super) fn array_type_ref(&mut self, a: &ArrayTypeRef) {
+    /// Writes an array type ref: its base and its dimensions.
+    pub fn array_type_ref(&mut self, a: &ArrayTypeRef) {
         put_array_type_ref(&mut self.out, &mut self.names, a);
     }
 
-    pub(super) fn tpe(&mut self, tpe: &Type) {
+    /// Writes a type: its tag and its class name, array type ref, closure types or record fields.
+    pub fn tpe(&mut self, tpe: &Type) {
         self.out.u8(type_tag(tpe));
         match tpe {
             Type::Class { name, .. } => self.name(name.as_str()),
@@ -64,7 +67,8 @@ impl Serializer {
         }
     }
 
-    pub(super) fn types(&mut self, types: &[Type]) {
+    /// Writes a count followed by the types.
+    pub fn types(&mut self, types: &[Type]) {
         self.out.count(types.len());
         types.iter().for_each(|t| self.tpe(t));
     }

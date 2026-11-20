@@ -9,7 +9,7 @@ use crate::ty::Type;
 
 impl Serializer {
     /// Writes a tree: its tag, its position and its fields (`Serializer.writeTree`).
-    pub(super) fn tree(&mut self, tree: &Tree) -> Result<(), Error> {
+    pub fn tree(&mut self, tree: &Tree) -> Result<(), Error> {
         use TreeKind::*;
         let tag = tree_tag(&tree.kind);
         self.out.u8(tag);
@@ -249,12 +249,14 @@ impl Serializer {
         trees.into_iter().try_for_each(|t| self.tree(t))
     }
 
-    pub(super) fn trees(&mut self, trees: &[Tree]) -> Result<(), Error> {
+    /// Writes a count followed by the trees.
+    pub fn trees(&mut self, trees: &[Tree]) -> Result<(), Error> {
         self.out.count(trees.len());
         trees.iter().try_for_each(|t| self.tree(t))
     }
 
-    pub(super) fn opt_tree(&mut self, tree: &Option<Tree>) -> Result<(), Error> {
+    /// Writes the tree, or the empty-tree tag for `None`.
+    pub fn opt_tree(&mut self, tree: &Option<Tree>) -> Result<(), Error> {
         let Some(t) = tree else {
             self.out.u8(EMPTY_TREE);
             return Ok(());

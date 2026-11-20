@@ -9,7 +9,7 @@ use crate::ty::Type;
 
 impl TreeHasher {
     /// Mixes a tree: its position, its tag and its fields (`TreeHasher.mixTree`).
-    pub(super) fn tree(&mut self, tree: &Tree) -> Result<(), Error> {
+    pub fn tree(&mut self, tree: &Tree) -> Result<(), Error> {
         use TreeKind::*;
         self.pos(&tree.pos)?;
         let tag = tree_tag(&tree.kind);
@@ -246,7 +246,8 @@ impl TreeHasher {
         trees.into_iter().try_for_each(|t| self.tree(t))
     }
 
-    pub(super) fn trees(&mut self, trees: &[Tree]) -> Result<(), Error> {
+    /// Mixes each tree in order.
+    pub fn trees(&mut self, trees: &[Tree]) -> Result<(), Error> {
         trees.iter().try_for_each(|t| self.tree(t))
     }
 

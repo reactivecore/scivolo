@@ -612,18 +612,20 @@ js-check file: (js-fixture file) (js-build file)
     for f in $(cd $ref && find . -name '*.sjsir' | sort); do
         if ! cmp -s $ref/$f $out/$f; then
             echo "differs: $f"; failed=1
-            diff <(just js-print $ref/$f 2>/dev/null | tail -n +2) <(just js-print $out/$f 2>/dev/null | tail -n +2) || true
+            diff <(just js-print "$ref/$f" 2>/dev/null | tail -n +2) <(just js-print "$out/$f" 2>/dev/null | tail -n +2) || true
         fi
     done
     exit $failed
 
 # Print the Scala.js IR files (or the .sjsir files in directories) `paths` as Scala.js prints them.
+[positional-arguments]
 js-print +paths:
-    scala-cli run --server=false --quiet --workspace tmp/js/ws scripts/sjsir.scala -- print {{ paths }}
+    scala-cli run --server=false --quiet --workspace tmp/js/ws scripts/sjsir.scala -- print "$@"
 
 # Fail unless the Scala.js IR files in `paths` are what Scala.js's serializer and hasher write.
+[positional-arguments]
 js-ir-check +paths:
-    scala-cli run --server=false --quiet --workspace tmp/js/ws scripts/sjsir.scala -- check {{ paths }}
+    scala-cli run --server=false --quiet --workspace tmp/js/ws scripts/sjsir.scala -- check "$@"
 
 # Compile Scala's library (`module`: scalalib) file by file with scivolo-jvm (the files whose paths
 # contain `filter`) and compare each class file through javap with dotty's, which compiles the

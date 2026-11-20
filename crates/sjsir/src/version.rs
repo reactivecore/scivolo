@@ -14,6 +14,7 @@ pub enum Version {
 }
 
 impl Version {
+    /// Tells whether the version is a hash.
     pub fn is_hash(&self) -> bool {
         matches!(self, Version::Hash(_))
     }

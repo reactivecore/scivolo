@@ -1,6 +1,7 @@
 //! Scala.js IR (`.sjsir`) for IR version 1.22: the tree model, its serializer, deserializer and
 //! hasher, ported from Scala.js 1.22.0's `org.scalajs.ir`.
 
+mod block;
 mod class_def;
 mod data;
 mod deserialize;
