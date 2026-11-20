@@ -1,5 +1,5 @@
 //! A Scala.js backend: Scala.js IR from the lowered trees, beside the JVM backend's class files
-//! and TASTy (ADR 0128).
+//! and TASTy (ADR 0129).
 
 mod codegen;
 

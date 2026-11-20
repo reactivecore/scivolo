@@ -1,4 +1,4 @@
-# ADR 0128 — A Scala.js backend in its own crates, linked by the official linker first
+# ADR 0129 — A Scala.js backend in its own crates, linked by the official linker first
 
 Status: accepted · Date: 2026-11-20
 
