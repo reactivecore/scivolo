@@ -8,7 +8,7 @@ use super::super::super::{Pt, Typer};
 use super::super::candidates::Candidate;
 use super::super::divergence::THROUGH_CONVERSION;
 use super::member_fits::{member_applies, member_fits};
-use super::qualifier::is_plain_arg;
+use super::plain_args::is_plain_arg;
 use super::{Goal, ViewProto, ViewSearch};
 use crate::tpd::TNodeId;
 use tasty::{Type, TypeId};
@@ -126,18 +126,20 @@ fn plain_arg_types(t: &mut Typer<'_>, proto: usize) -> Option<Vec<TypeId>> {
         return None;
     }
     let reported = t.diags.items.len();
-    let (types, _, _) = t.speculatively(|t| {
-        let mut types = Vec::new();
-        for &a in &args {
-            let typed = t.typed(a, Pt::Any, arg_ctx);
-            let tpe = t.zonk(t.tpd.tpe(typed));
-            let info = t.method_info(tpe).unwrap_or(tpe);
-            if matches!(t.u.ty(info), Type::Method { .. } | Type::Poly { .. }) {
-                return None;
+    let (types, _, _) = t.forgetting_definitions(&args, |t| {
+        t.speculatively(|t| {
+            let mut types = Vec::new();
+            for &a in &args {
+                let typed = t.typed(a, Pt::Any, arg_ctx);
+                let tpe = t.zonk(t.tpd.tpe(typed));
+                let info = t.method_info(tpe).unwrap_or(tpe);
+                if matches!(t.u.ty(info), Type::Method { .. } | Type::Poly { .. }) {
+                    return None;
+                }
+                types.push(tpe);
             }
-            types.push(tpe);
-        }
-        Some(types)
+            Some(types)
+        })
     });
     let diagnosed = t.diags.items.len() > reported;
     t.retract_diags(reported);

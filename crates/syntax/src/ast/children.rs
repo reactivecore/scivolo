@@ -40,8 +40,9 @@ impl std::ops::Deref for Children {
 }
 
 impl Ast {
-    /// The trees under `id` in the positioned children, `id` itself included.
-    fn for_each_tree(&self, id: NodeId, f: &mut dyn FnMut(NodeId) -> bool) {
+    /// Calls `f` on `id` and the trees under it in the positioned children, descending into a
+    /// tree only where `f` returns true.
+    pub fn for_each_tree(&self, id: NodeId, f: &mut dyn FnMut(NodeId) -> bool) {
         if !f(id) {
             return;
         }

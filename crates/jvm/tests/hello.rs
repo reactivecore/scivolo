@@ -889,3 +889,27 @@ fn top_level_private_opaque_types_run_on_the_jvm() {
 fn enum_cases_precede_proxies_of_classes_other_files_add_to_the_package() {
     runs_on_the_jvm("enumcaseproxies", "p.enumcaseproxies");
 }
+
+#[test]
+fn conversions_for_applied_members_keep_the_constraint_of_the_arguments() {
+    runs_on_the_jvm("viewargconstraints", "Test");
+}
+
+#[test]
+fn conversions_for_auto_tupled_arguments_keep_no_constraint_of_the_tuple() {
+    runs_on_the_jvm("viewtupledargs", "Test");
+}
+
+#[test]
+fn a_conversion_whose_members_both_apply_is_refused() {
+    let code = "import scala.language.implicitConversions\n\
+                trait Name[A]:\n  def name: String\n\
+                given [X]: Name[X] with\n  def name = \"generic\"\n\
+                class Box:\n  def get(s: String): String = s\n\
+                class Ops[A](b: Box):\n\
+                \x20 def get(x: List[A])(using n: Name[A]): String = n.name\n\
+                \x20 def get(x: A)(using n: Name[A]): String = n.name\n\
+                given [A]: Conversion[Box, Ops[A]] = Ops(_)\n\
+                object Viewambiguous:\n  def run = Box().get(List(1))\n";
+    refuses("viewambiguous", code, "ambiguous overload");
+}

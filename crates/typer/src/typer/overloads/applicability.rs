@@ -44,7 +44,7 @@ pub fn applicable_slots(
 }
 
 /// Checks `applicable_slots`, constraining type variables.
-fn applicable_with_vars(
+pub fn applicable_with_vars(
     t: &mut Typer,
     alt: SymbolId,
     prefix: Option<TypeId>,
