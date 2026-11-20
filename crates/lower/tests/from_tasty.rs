@@ -34,6 +34,7 @@ const REASONS: [(Mask, &str); 4] = [
 /// columns also in the positions of pickled quotes, which are compared as bytes.
 const ACCEPTED: &[(&str, &[Mask])] = &[
     ("macrolib.Checks", &[Mask::FreshNumbers, Mask::Columns]),
+    ("macrolib.FieldCounter", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.Chunk", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.LhReflect", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.Macros", &[Mask::FreshNumbers, Mask::Columns]),

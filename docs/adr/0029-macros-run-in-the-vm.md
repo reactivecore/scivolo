@@ -5,9 +5,10 @@ Status: accepted · Date: 2026-10-16
 ## Context
 A Scala 3 macro call `${ impl('x) }` expands while inlining: dotty's `Splicer` interprets the
 splice, calls `impl` as compiled code with `Expr`s, `Type`s and a `Quotes` that wrap its own
-trees and types, and splices the tree `impl` returns. A library's macro implementation exists
-as NIR only (the `--dep` jar's TASTy holds its signature, not code we can interpret), and its
-quotes are pickled TASTy unpickled through `QuoteUnpickler.unpickleExprV2` (research 25 §2.4).
+trees and types, and splices the tree `impl` returns. The VM runs a library's macro
+implementation as NIR: the `--dep` jar's, or NIR lowered from the TASTy of a JVM-only jar, which
+holds every method body (ADR 0130); its quotes are pickled TASTy unpickled through
+`QuoteUnpickler.unpickleExprV2` (research 25 §2.4).
 The typer has no VM; scripts created theirs after compiling; Immix allows one VM per process
 (ADR 0004).
 
@@ -28,6 +29,7 @@ The typer has no VM; scripts created theirs after compiling; Immix allows one VM
 - **Every refusal counts.** `Unsupported`'s constructor records its reason on the host
   (native `QuoteHost.refuse`), and natives that refuse or panic throw it; an expansion with a
   recorded refusal is refused whatever the macro returns, also when it caught the exception.
+  So is the VM's `InternalError` of a feature it does not support, recorded when thrown.
 - **Where Quotes lives.** `QuotesImpl` is Scala in the overlay: `unpickleExprV2` and
   `unpickleTypeV2` call the Rust natives of `QuoteHost` (unpickle, list the term holes, fill
   a hole), and run the term-hole closures themselves, so natives never call back into Scala.
@@ -48,7 +50,8 @@ The typer has no VM; scripts created theirs after compiling; Immix allows one VM
   code at compile time is what dotty does too.
 
 ## Consequences
-- A macro whose implementation is not on the VM's classpath, or that uses a `quotes.reflect`
+- A macro whose implementation has neither NIR on the VM's classpath nor TASTy the lowering
+  reads (ADR 0130), or that uses a `quotes.reflect`
   member outside the subset, a quote pattern with a higher-order hole or `Expr.show`, is refused
   by name and the script falls back to scala-cli; an exception the implementation throws is
   dotty's "Failed to evaluate macro" error.

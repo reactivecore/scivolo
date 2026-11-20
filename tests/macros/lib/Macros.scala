@@ -516,6 +516,17 @@ trait Shown[T]:
 object Shown:
   implicit def auto[T]: Shown[T] = new Shown[T] { def shown = "auto" }
 
+object Fields:
+  inline def count[T]: Int = ${ countImpl[T] }
+  def countImpl[T: Type](using Quotes): Expr[Int] = FieldCounter().count[T]
+
+class FieldCounter:
+  private case class Field[A](name: String, default: Option[A])
+  def count[T: Type](using q: Quotes): Expr[Int] =
+    val names = q.reflect.TypeRepr.of[T].typeSymbol.caseFields.map(_.name)
+    val fields = names.map(n => Field[Int](n, None))
+    Expr(fields.size)
+
 object Searches:
   inline def foundIgnoringAuto[T]: Boolean = ${ foundIgnoringAutoImpl[T] }
   def foundIgnoringAutoImpl[T: Type](using Quotes): Expr[Boolean] =

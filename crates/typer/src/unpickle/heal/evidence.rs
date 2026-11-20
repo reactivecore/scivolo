@@ -4,6 +4,7 @@
 use super::{Healer, this_or_local};
 use crate::defn::ref_type;
 use crate::tpd::{TNodeId, Tree as T};
+use rustc_hash::FxHashSet;
 use tasty::tags::{GIVEN, IMPLICIT};
 use tasty::{Kind, SymbolId, Type, TypeId};
 
@@ -19,15 +20,18 @@ impl Healer<'_> {
     }
 
     /// Adds the implicit and given values `Type[T]` of class `c`, its inherited ones as seen
-    /// from it, as the evidence of their types `T`.
+    /// from it unless overridden, as the evidence of their types `T`.
     pub fn member_evidence(&mut self, c: SymbolId) {
         let this = ref_type(self.u, None, c);
         let this = self.u.intern_type(Type::This(this));
+        let mut seen = FxHashSet::default();
         for base in self.u.linearization(c) {
             for d in self.u.symbol(base).decls.clone() {
                 let sym = self.u.symbol(d);
-                let implicit = sym.flags.has(IMPLICIT) || sym.flags.has(GIVEN);
-                if !implicit || !matches!(sym.kind, Kind::Val | Kind::Def) {
+                if !matches!(sym.kind, Kind::Val | Kind::Def) || !seen.insert(sym.name.clone()) {
+                    continue;
+                }
+                if !sym.flags.has(IMPLICIT) && !sym.flags.has(GIVEN) {
                     continue;
                 }
                 let info = self.u.info(d);
