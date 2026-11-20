@@ -17,8 +17,7 @@ use typer::Fallback;
 use typer::inlining::{AnnotationCall, Annotations, Expanded, Lent, MacroCall, MacroError, Macros};
 use typer::tpd::Tpd;
 
-/// Why a macro call in a file read from TASTy does not expand: the file is lowered while the VM
-/// runs a macro.
+/// The refusal of a macro call in a file read from TASTy.
 const NESTED_MACRO: &str = "a macro call in a macro implementation read from TASTy";
 
 /// Lowers TASTy files of a library to NIR, each in a universe of its own.
@@ -28,6 +27,7 @@ pub struct FromTasty<'a> {
 }
 
 impl<'a> FromTasty<'a> {
+    /// Creates the lowering of files read from the universes `open` gives.
     pub fn new(open: &'a mut dyn FnMut() -> Universe) -> Self {
         FromTasty { open }
     }
