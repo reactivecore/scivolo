@@ -7,11 +7,11 @@
 use super::super::super::{Pt, Typer};
 use super::super::divergence::THROUGH_CONVERSION;
 use super::member_fits::member_applies;
+use super::plain_args::is_plain_arg;
 use super::{Goal, ViewSearch, Viewed};
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use names::nme;
-use syntax::ast::{Ast, NodeId, Tree};
 use syntax::config::Features;
 use tasty::{SymbolId, Type, TypeId};
 
@@ -48,29 +48,32 @@ impl Typer<'_> {
         }
         let (reported, uniques, counters) =
             (self.diags.items.len(), self.syms.uniques.clone(), self.fresh.counters());
-        let ((fits, types), _, _) = self.speculatively(|t| {
-            let (mut types, mut typed_args) = (Vec::new(), Vec::new());
-            for &a in &args {
-                let typed = t.typed(a, Pt::Any, arg_ctx);
-                let tpe = t.zonk(t.tpd.tpe(typed));
-                let info = t.method_info(tpe).unwrap_or(tpe);
-                if matches!(t.u.ty(info), Type::Method { .. } | Type::Poly { .. }) {
-                    return (true, types);
+        let ((fits, types), _, _) = self.forgetting_definitions(&args, |t| {
+            t.speculatively(|t| {
+                let (mut types, mut typed_args) = (Vec::new(), Vec::new());
+                for &a in &args {
+                    let typed = t.typed(a, Pt::Any, arg_ctx);
+                    let tpe = t.zonk(t.tpd.tpe(typed));
+                    let info = t.method_info(tpe).unwrap_or(tpe);
+                    if matches!(t.u.ty(info), Type::Method { .. } | Type::Poly { .. }) {
+                        return (true, types);
+                    }
+                    types.push(tpe);
+                    typed_args.push(typed);
                 }
-                types.push(tpe);
-                typed_args.push(typed);
-            }
-            let adapted = match syms {
-                [s] => constants_adapted(t, *s, prefix, &typed_args, &types),
-                _ => types.clone(),
-            };
-            let direct =
-                syms.iter().any(|&s| t.applicable(s, Some(prefix), &adapted, false, arg_ctx) == Some(true));
-            let fits = direct
-                || syms
+                let adapted = match syms {
+                    [s] => constants_adapted(t, *s, prefix, &typed_args, &types),
+                    _ => types.clone(),
+                };
+                let direct = syms
                     .iter()
-                    .any(|&s| t.applicable(s, Some(prefix), &adapted, true, arg_ctx) != Some(false));
-            (fits, types)
+                    .any(|&s| t.applicable(s, Some(prefix), &adapted, false, arg_ctx) == Some(true));
+                let fits = direct
+                    || syms
+                        .iter()
+                        .any(|&s| t.applicable(s, Some(prefix), &adapted, true, arg_ctx) != Some(false));
+                (fits, types)
+            })
         });
         let diagnosed = self.diags.items.len() > reported;
         self.retract_diags(reported);
@@ -111,43 +114,6 @@ impl Typer<'_> {
         };
         converted.map(QualifierView::Converted)
     }
-}
-
-/// Tells whether argument `a` is a literal, a path or an instance creation without a body, an
-/// application of one to such, a conditional of such, or, defining no member, a function of
-/// declared parameter types or an ascription.
-pub fn is_plain_arg(ast: &Ast, a: NodeId) -> bool {
-    match *ast.tree(a) {
-        Tree::Literal { .. } | Tree::Number { .. } | Tree::Ident { .. } => true,
-        Tree::Select { qualifier, .. } | Tree::Parens { t: qualifier } => is_plain_arg(ast, qualifier),
-        Tree::Block { stats, expr: Some(expr) } if ast.items(stats).is_empty() => is_plain_arg(ast, expr),
-        Tree::If { cond, thenp, elsep: Some(elsep), .. } => {
-            [cond, thenp, elsep].iter().all(|&t| is_plain_arg(ast, t))
-        }
-        Tree::Function { args, body, mods: None, .. } => {
-            defines_no_member(ast, body)
-                && ast.items(args).iter().all(|&p| {
-                    matches!(*ast.tree(p), Tree::ValDef { tpt, .. } if !matches!(ast.tree(tpt), Tree::TypeTree))
-                })
-        }
-        Tree::Typed { expr, .. } => defines_no_member(ast, expr),
-        Tree::New { tpt } => !matches!(ast.tree(tpt), Tree::Template { .. }),
-        Tree::TypeApply { fun, .. } => is_plain_arg(ast, fun),
-        Tree::Apply { fun, args } => {
-            is_plain_arg(ast, fun) && ast.items(args).iter().all(|&a| is_plain_arg(ast, a))
-        }
-        _ => false,
-    }
-}
-
-/// Tells whether `t` defines no class, object, type or method.
-fn defines_no_member(ast: &Ast, t: NodeId) -> bool {
-    !ast.exists_subtree(t, &|ast, n| {
-        matches!(
-            ast.tree(n),
-            Tree::Template { .. } | Tree::TypeDef { .. } | Tree::ModuleDef { .. } | Tree::DefDef { .. }
-        )
-    })
 }
 
 /// Tells whether `n` arguments are passed to the only one of `syms` as a tuple of their arity.
