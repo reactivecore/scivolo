@@ -59,12 +59,12 @@ impl Cache {
         std::fs::read(self.path(top, "nir")).ok()
     }
 
-    /// Records the NIR files `files` (top-level name, bytes) lowered from `tasty`.
+    /// Records the NIR files `files` (top-level name, bytes) lowered from `tasty`, marked lowered
+    /// only once each is written.
     pub fn lowered(&self, tasty: &str, files: &[(String, Vec<u8>)]) {
-        for (top, bytes) in files {
-            put(&self.path(top, "nir"), bytes);
+        if files.iter().all(|(top, bytes)| put(&self.path(top, "nir"), bytes)) {
+            put(&self.path(tasty, "lowered"), b"");
         }
-        put(&self.path(tasty, "lowered"), b"");
     }
 
     /// Records why `tasty` is not lowered.
@@ -78,13 +78,15 @@ impl Cache {
     }
 }
 
-/// Writes `bytes` to `path` through a file of its own renamed into place; a failure leaves the
-/// entry without it.
-fn put(path: &Path, bytes: &[u8]) {
+/// Writes `bytes` to `path` through a file of its own renamed into place; whether it did, a
+/// failure leaving the entry without it.
+fn put(path: &Path, bytes: &[u8]) -> bool {
     let staging = PathBuf::from(format!("{}.{}", path.display(), std::process::id()));
     let written =
         path.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| std::fs::write(&staging, bytes));
-    if written.and_then(|()| std::fs::rename(&staging, path)).is_err() {
+    let placed = written.and_then(|()| std::fs::rename(&staging, path)).is_ok();
+    if !placed {
         let _ = std::fs::remove_file(&staging);
     }
+    placed
 }
