@@ -23,7 +23,8 @@ impl Cmp<'_> {
 
     /// `From[arg]` with `from` the reference to `From`, folded if `arg` is known enough.
     pub fn fields_of(&mut self, from: TypeId, arg: TypeId) -> Option<TypeId> {
-        let (prefix, s) = self.u.sym_ref(from)?;
+        let named = self.named(from)?;
+        let (prefix, s) = (named.prefix, named.sym?);
         let owner = self.u.symbol(s).owner?;
         let nt = self
             .u
@@ -70,7 +71,8 @@ impl Cmp<'_> {
             let normal = self.normal(t);
             let d = self.u.dealias(normal);
             let Some((tycon, args)) = self.u.applied(d) else {
-                if self.u.sym_of(d).is_some_and(|s| self.u.full_name(s) == crate::defn::EMPTY_TUPLE) {
+                let sym = self.named(d).and_then(|n| n.sym);
+                if sym.is_some_and(|s| self.u.full_name(s) == crate::defn::EMPTY_TUPLE) {
                     return Some(out);
                 }
                 let class = self.u.class_symbol(d)?;
