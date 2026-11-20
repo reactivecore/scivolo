@@ -52,6 +52,8 @@ pub enum Backend {
     /// are not pickled keeps its NIR. Lowers as `Native`.
     NativeWithTasty,
     Jvm,
+    /// Scala.js: lowers as `Jvm` but where dotty's `-scalajs` lowers otherwise.
+    Js,
 }
 
 impl Backend {
@@ -61,6 +63,11 @@ impl Backend {
             Backend::NativeWithTasty => Backend::Native,
             other => other,
         }
+    }
+
+    /// Tells whether the phases lower as dotty does for the JVM: on the JVM and on Scala.js.
+    pub fn as_jvm(self) -> bool {
+        matches!(self, Backend::Jvm | Backend::Js)
     }
 }
 

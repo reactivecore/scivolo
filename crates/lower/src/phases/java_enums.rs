@@ -26,6 +26,9 @@ pub fn transform(l: &mut Lower, root: TNodeId, classes: &[TNodeId]) -> Result<()
     for &td in classes {
         let class = l.tpd.sym(td).expect("a class definition's symbol");
         if has(l.u, class, ENUM) && !l.u.is_module_class(class) && derives_from_java_enum(l, class) {
+            if l.backend == crate::Backend::Js {
+                return unsupported(l.tpd.span(td), "an enum extending java.lang.Enum on Scala.js");
+            }
             complete_enum_class(l, td)?;
             if l.backend == crate::Backend::Jvm {
                 super::java_enum_forwarders::add(l, td, classes)?;

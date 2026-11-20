@@ -120,7 +120,7 @@ pub fn transform(l: &mut Lower, td: TNodeId) -> Result<()> {
     };
     let full_name = l.u.full_name(class);
     let primitive = tasty::PRIMITIVE_VALUE_CLASSES.contains(&full_name.as_str());
-    let jvm_primitive = primitive && l.backend == crate::Backend::Jvm;
+    let jvm_primitive = primitive && l.backend.as_jvm();
     if full_name == "scala.AnyVal" {
         stats.push(object_init_call(l, class, Span::at(span.point()))?);
     } else if jvm_primitive {

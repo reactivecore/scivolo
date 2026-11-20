@@ -574,6 +574,57 @@ jvm-build file:
 jvm-check file: (jvm-fixture file) (jvm-build file)
     python3 scripts/jvm_check.py tmp/jvm/$(basename {{ file }} .scala)/ref tmp/jvm/$(basename {{ file }} .scala)/out
 
+# The Scala.js version whose IR scivolo-js writes and whose linker links it.
+scalajs_version := "1.22.0"
+
+# Compile a Scala file, or the Scala files of a directory, with dotty for Scala.js into
+# tmp/js/<file or directory name>/ref, its source URIs relative to the repository, as scivolo-js
+# writes them.
+js-fixture file:
+    n=$(basename {{ file }} .scala); rm -rf tmp/js/$n/ref; \
+    scala-cli --power compile -S 3.9.0 --js --js-version {{ scalajs_version }} --server=false --quiet \
+        --workspace tmp/js/$n/ws -O -scalajs-mapSourceURI:file://{{ justfile_directory() }}/ \
+        -d tmp/js/$n/ref {{ file }}
+
+# Copy js-fixture's .sjsir files of the program tests/jvm/`name` into tests/js/`name`/sjsir, the
+# bytes the tests expect of scivolo-js.
+js-expect name: (js-fixture "tests/jvm/" + name)
+    rm -rf tests/js/{{ name }}/sjsir
+    rsync -a -m --include='*/' --include='*.sjsir' --exclude='*' tmp/js/{{ name }}/ref/ tests/js/{{ name }}/sjsir/
+
+# Compile a Scala file, or the Scala files of a directory, with scivolo-js into
+# tmp/js/<file or directory name>/out.
+js-build file:
+    cargo build -q --release -p scivolo-js
+    n=$(basename {{ file }} .scala); rm -rf tmp/js/$n/out; \
+    if [ -d {{ file }} ]; then fs=$(ls {{ file }}/*.scala); else fs={{ file }}; fi; \
+    target/release/scivolo-js -d tmp/js/$n/out $fs
+
+# Compare the Scala.js IR of js-build with js-fixture's, byte for byte, and print the printed
+# IR's differences; fails on a difference.
+js-check file: (js-fixture file) (js-build file)
+    #!/usr/bin/env bash
+    set -euo pipefail
+    n=$(basename {{ file }} .scala)
+    ref=tmp/js/$n/ref out=tmp/js/$n/out
+    diff <(cd $ref && find . -name '*.sjsir' | sort) <(cd $out && find . -name '*.sjsir' | sort)
+    failed=0
+    for f in $(cd $ref && find . -name '*.sjsir' | sort); do
+        if ! cmp -s $ref/$f $out/$f; then
+            echo "differs: $f"; failed=1
+            diff <(just js-print $ref/$f 2>/dev/null | tail -n +2) <(just js-print $out/$f 2>/dev/null | tail -n +2) || true
+        fi
+    done
+    exit $failed
+
+# Print the Scala.js IR files (or the .sjsir files in directories) `paths` as Scala.js prints them.
+js-print +paths:
+    scala-cli run --server=false --quiet --workspace tmp/js/ws scripts/sjsir.scala -- print {{ paths }}
+
+# Fail unless the Scala.js IR files in `paths` are what Scala.js's serializer and hasher write.
+js-ir-check +paths:
+    scala-cli run --server=false --quiet --workspace tmp/js/ws scripts/sjsir.scala -- check {{ paths }}
+
 # Compile Scala's library (`module`: scalalib) file by file with scivolo-jvm (the files whose paths
 # contain `filter`) and compare each class file through javap with dotty's, which compiles the
 # whole library once with its options but without the optimizer.
