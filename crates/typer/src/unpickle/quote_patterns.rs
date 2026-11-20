@@ -106,7 +106,7 @@ impl Unpickler<'_> {
     }
 
     /// Whether definition `def` has an annotation of class `Patterns.<name>`.
-    fn annotation(&mut self, def: NodeId, name: &str) -> bool {
+    pub fn annotation(&mut self, def: NodeId, name: &str) -> bool {
         let View::TypeDef { mods, .. } = view(self.ast(), def) else { return false };
         let annots: Vec<NodeId> = mods.iter().copied().filter(|&m| self.tag(m) == ANNOTATION).collect();
         annots.into_iter().any(|m| {

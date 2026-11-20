@@ -1,9 +1,9 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/core/tasty/TreeUnpickler.scala
 //   compiler/src/dotty/tools/dotc/typer/TypeAssigner.scala
-//! dotty's `TreeUnpickler.readTree` for the bodies of the library's inline methods: TASTy trees
-//! read into typed trees, typed as `TypeAssigner` types them, in the spans of the library's
-//! source. Bodies outside the subset read are refused.
+//! dotty's `TreeUnpickler.readTree` for the bodies of the library's inline methods and for whole
+//! files: TASTy trees read into typed trees, typed as `TypeAssigner` types them, in the spans of
+//! the library's source. Bodies outside the subset read are refused.
 
 mod admitted;
 mod annotation_defaults;
@@ -11,15 +11,20 @@ mod assign;
 mod cases;
 mod class_defs;
 mod closure_type;
+mod concrete;
 mod defs;
+mod heal;
 mod imports;
+mod legacy_patterns;
 mod locals;
 mod paths;
 mod quote_patterns;
 mod quotes;
 mod selections;
 mod splices;
+mod stubs;
 mod terms;
+mod top_level;
 mod tpts;
 mod type_annotations;
 
@@ -30,6 +35,8 @@ use tasty::{Ast, FileId, NameRef, NodeId, SymbolId, TypeId, Universe};
 
 pub use quote_patterns::{PatternBody, QuotePattern};
 pub use quotes::{Quote, QuoteHole, Unpickled, quote, quoted_type};
+pub use stubs::{Stubbed, UNSUPPORTED_PREFIX};
+pub use top_level::{TopLevel, top_level};
 pub use type_annotations::type_annotation;
 
 /// Why a body is outside the subset read.
@@ -46,6 +53,8 @@ pub struct Unpickler<'a> {
     owner: SymbolId,
     /// The term holes of the quote read, if a quote is read.
     holes: Option<Vec<quotes::QuoteHole>>,
+    /// The members whose bodies are replaced by throws, if a whole file is read.
+    stubs: Option<Vec<Stubbed>>,
 }
 
 /// The definition of inline method `meth` of the library, with its body read from its TASTy.
@@ -60,7 +69,7 @@ pub fn inline_def(
         return Err("inline method of an unreadable TASTy file");
     }
     define_repeated(u)?;
-    let mut unpickler = Unpickler { u, tpd, names, file, meth, owner: meth, holes: None };
+    let mut unpickler = Unpickler { u, tpd, names, file, meth, owner: meth, holes: None, stubs: None };
     unpickler.inline_def(id)
 }
 
@@ -72,13 +81,19 @@ pub fn member_def(
     names: &mut Names,
     sym: SymbolId,
 ) -> Result<TNodeId, Refusal> {
+    let (file, id) = definition_tree(u, sym)?;
+    let mut unpickler = Unpickler { u, tpd, names, file, meth: sym, owner: sym, holes: None, stubs: None };
+    unpickler.member_def(id)
+}
+
+/// The tree of definition `sym` of the classpath, in a readable TASTy file.
+fn definition_tree(u: &mut Universe, sym: SymbolId) -> Result<(FileId, NodeId), Refusal> {
     let Some((file, id)) = u.symbol(sym).tree else { return Err("a definition without TASTy") };
     if u.body_info(file).is_err() {
         return Err("a definition of an unreadable TASTy file");
     }
     define_repeated(u)?;
-    let mut unpickler = Unpickler { u, tpd, names, file, meth: sym, owner: sym, holes: None };
-    unpickler.member_def(id)
+    Ok((file, id))
 }
 
 /// The annotations of definition `sym` of the classpath, read from its TASTy.
@@ -88,12 +103,8 @@ pub fn annotations(
     names: &mut Names,
     sym: SymbolId,
 ) -> Result<Vec<TNodeId>, Refusal> {
-    let Some((file, id)) = u.symbol(sym).tree else { return Err("a definition without TASTy") };
-    if u.body_info(file).is_err() {
-        return Err("a definition of an unreadable TASTy file");
-    }
-    define_repeated(u)?;
-    let mut unpickler = Unpickler { u, tpd, names, file, meth: sym, owner: sym, holes: None };
+    let (file, id) = definition_tree(u, sym)?;
+    let mut unpickler = Unpickler { u, tpd, names, file, meth: sym, owner: sym, holes: None, stubs: None };
     unpickler.annotations(id)
 }
 
@@ -151,15 +162,17 @@ impl Unpickler<'_> {
     }
 
     /// Gives `t`, read from `id`, the span pickled for `id`, else the one it has, else the
-    /// envelope of its children's (dotty's `setSpan` over `Positioned.envelope`).
+    /// envelope of its children's (dotty's `setSpan` over `Positioned.envelope`); a span in
+    /// another source unless a whole file is read.
     fn positioned(&mut self, id: NodeId, t: TNodeId) -> TNodeId {
         let addr = self.ast().node(id).addr;
+        let whole_file = self.stubs.is_some();
         let pickled = self.u.body_info(self.file).ok().and_then(|i| i.span(addr)).map(|s| {
-            match s.point {
+            let span = match s.point {
                 Some(p) => Span::new(s.start, s.end, p),
                 None => Span::synthetic(s.start, s.end),
-            }
-            .in_other_source()
+            };
+            if whole_file { span } else { span.in_other_source() }
         });
         let envelope = self.envelope(t, Span::NONE);
         let span = match pickled {

@@ -153,9 +153,18 @@ pub fn adapted_def(
         l.u.set_info(p, t);
         defs.push(l.param_def(p, span));
     }
+    let arg_span = if l.backend == crate::Backend::Js { span } else { Span::NONE };
     let args: Vec<TNodeId> =
-        defs.iter().map(|&d| l.ident(l.tpd.sym(d).expect("a parameter"), Span::NONE)).collect();
-    let fun = l.ident(method.sym, span);
+        defs.iter().map(|&d| l.ident(l.tpd.sym(d).expect("a parameter"), arg_span)).collect();
+    let owner = l.u.symbol(method.sym).owner.expect("a method's class");
+    let instance = !l.u.symbol(method.sym).flags.has(tasty::tags::STATIC);
+    let fun = match l.backend == crate::Backend::Js && instance {
+        true => {
+            let this = l.this(owner, span);
+            l.select(this, method.sym, span)
+        }
+        false => l.ident(method.sym, span),
+    };
     let method_info = l.u.info(method.sym);
     let method_result = l.u.result_type(method_info);
     let mut rhs = l.apply(fun, &args, method_result, span);

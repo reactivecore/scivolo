@@ -62,7 +62,7 @@ pub fn compile_attributed<R>(
         impl FnOnce(&mut crate::Lower, TNodeId, Pickles) -> crate::Result<R>,
     ),
 ) -> Result<(R, Diagnostics), Vec<Attributed>> {
-    if backend == crate::Backend::Jvm {
+    if backend.as_jvm() {
         u.set_jvm_target();
     }
     let whole = |refusal| vec![Attributed { refusal, files: Vec::new() }];
@@ -132,9 +132,10 @@ pub fn compile_attributed<R>(
     let lowered =
         crate::lower_trees(u, trees, typed.root, (&mut names, &mut fresh), sources, (backend, generate));
     let out = lowered.map_err(|e| {
-        let stage = match in_backend && backend == crate::Backend::Jvm {
-            true => "the JVM backend",
-            false => "the lowering",
+        let stage = match (in_backend, backend) {
+            (true, crate::Backend::Jvm) => "the JVM backend",
+            (true, crate::Backend::Js) => "the Scala.js backend",
+            _ => "the lowering",
         };
         let what = format!("{stage} does not support {}{}", e.what, at_point(&located, e.at));
         vec![Attributed { refusal: refused(what), files: file_at(&located, e.at) }]
@@ -177,7 +178,7 @@ fn refused(what: String) -> Refusal {
 }
 
 /// ` at FILE:LINE:COLUMN` of the point of `at`, if it has one in `sources`.
-fn at_point(sources: &Sources, at: syntax::ast::Span) -> String {
+pub fn at_point(sources: &Sources, at: syntax::ast::Span) -> String {
     match at.exists() && !at.is_in_other_source() {
         true => format!(" at {}", position(sources, at.without_inlined_call().point())),
         false => String::new(),

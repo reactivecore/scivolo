@@ -418,6 +418,40 @@ typer-report filter="":
     cargo build -q --release -p scivolo-typer
     python3 scripts/typer-tests.py report {{ filter }}
 
+# Read every TASTy file of `jar` whole, against the library and the colon-separated jars `cp`, as
+# `-from-tasty` reads it; count the files read and refused and the member bodies refused, by
+# reason. One line per file in tmp/from-tasty/<jar name>.tsv. Not in `ci`.
+from-tasty-report jar cp="":
+    cargo build -q --release -p scivolo-typer
+    mkdir -p tmp/from-tasty
+    target/release/scivolo-from-tasty '{{ jar }}' --cp '{{ cp }}' --list > "tmp/from-tasty/$(basename '{{ jar }}' .jar).tsv"
+    grep -v '\.tasty	' "tmp/from-tasty/$(basename '{{ jar }}' .jar).tsv"
+
+# Compile tests/from-tasty-libs with scivolo-jvm against the JVM-only jars of play-json 3.0.6 and
+# usql 0.6.0 (coursier), their macros lowered from TASTy in a fresh cache, and run each on
+# `java -Xverify:all` against what dotty prints. Needs the network on first use. Not in `ci`.
+from-tasty-libs:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cargo build -q --release -p scivolo-jvm
+    rm -rf tmp/from-tasty-libs && mkdir -p tmp/from-tasty-libs
+    export SCIVOLO_CACHE={{ justfile_directory() }}/tmp/from-tasty-libs/cache
+    status=0
+    check() {
+        local name=$1 main=$2 dep=$3 expected=$4
+        local cp; cp=$(coursier fetch -q "$dep" | paste -sd: -)
+        local args=(); for j in ${cp//:/ }; do args+=(--cp "$j"); done
+        local start; start=$(date +%s)
+        target/release/scivolo-jvm "${args[@]}" -d "tmp/from-tasty-libs/$name" "tests/from-tasty-libs/$name.scala"
+        local cold=$(( $(date +%s) - start ))
+        local got; got=$(java -Xverify:all -cp "tmp/from-tasty-libs/$name:$cp" "$main")
+        if [ "$got" = "$(printf '%b' "$expected")" ]; then echo "$name: ok (${cold}s cold)"; else echo "$name: got $got"; status=1; fi
+    }
+    check json jsonMain org.playframework:play-json_3:3.0.6 '{"a":1,"b":"x"}'
+    check usql usqlMain net.reactivecore:usql_3:0.6.0 'people\nid,full_name,age'
+    echo "cache: $(du -sh "$SCIVOLO_CACHE/tasty-nir" | cut -f1)"
+    exit $status
+
 # Type tests/programs, tests/pos and tests/neg (those whose paths contain `filter`) with errors
 # taking precedence over unsupported constructs, and list the false errors: those at an offset
 # where dotty reports none (neg: by typer-oracle's output). Results in tmp/typer/3.9.0/stress.tsv.
@@ -574,6 +608,106 @@ jvm-build file:
 jvm-check file: (jvm-fixture file) (jvm-build file)
     python3 scripts/jvm_check.py tmp/jvm/$(basename {{ file }} .scala)/ref tmp/jvm/$(basename {{ file }} .scala)/out
 
+# The Scala.js version whose IR scivolo-js writes and whose linker links it.
+scalajs_version := "1.22.0"
+
+# Compile a Scala file, or the Scala files of a directory, with dotty for Scala.js into
+# tmp/js/<file or directory name>/ref, its source URIs relative to the repository, as scivolo-js
+# writes them.
+js-fixture file:
+    n=$(basename {{ file }} .scala); rm -rf tmp/js/$n/ref; \
+    scala-cli --power compile -S 3.9.0 --js --js-version {{ scalajs_version }} --server=false --quiet \
+        --workspace tmp/js/$n/ws -O -scalajs-mapSourceURI:file://{{ justfile_directory() }}/ \
+        -d tmp/js/$n/ref {{ file }}
+
+# Copy js-fixture's .sjsir files of the program tests/js/`name` (its Scala files), else
+# tests/jvm/`name`, into tests/js/`name`/sjsir, the bytes the tests expect of scivolo-js.
+js-expect name:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    src=tests/js/{{ name }}
+    ls "$src"/*.scala >/dev/null 2>&1 || src=tests/jvm/{{ name }}
+    just js-fixture "$src"
+    rm -rf tests/js/{{ name }}/sjsir
+    rsync -a -m --include='*/' --include='*.sjsir' --exclude='*' tmp/js/{{ name }}/ref/ tests/js/{{ name }}/sjsir/
+
+# Compile a Scala file, or the Scala files of a directory, with scivolo-js into
+# tmp/js/<file or directory name>/out.
+js-build file:
+    cargo build -q --release -p scivolo-js
+    n=$(basename {{ file }} .scala); rm -rf tmp/js/$n/out; \
+    if [ -d {{ file }} ]; then fs=$(ls {{ file }}/*.scala); else fs={{ file }}; fi; \
+    target/release/scivolo-js -d tmp/js/$n/out $fs
+
+# Compare the Scala.js IR of js-build with js-fixture's, byte for byte, and print the printed
+# IR's differences; fails on a difference.
+js-check file: (js-fixture file) (js-build file)
+    #!/usr/bin/env bash
+    set -euo pipefail
+    n=$(basename {{ file }} .scala)
+    ref=tmp/js/$n/ref out=tmp/js/$n/out
+    diff <(cd $ref && find . -name '*.sjsir' | sort) <(cd $out && find . -name '*.sjsir' | sort)
+    failed=0
+    for f in $(cd $ref && find . -name '*.sjsir' | sort); do
+        if ! cmp -s $ref/$f $out/$f; then
+            echo "differs: $f"; failed=1
+            diff <(just js-print "$ref/$f" 2>/dev/null | tail -n +2) <(just js-print "$out/$f" 2>/dev/null | tail -n +2) || true
+        fi
+    done
+    exit $failed
+
+# Download the Scala.js linker scala-js-ld into tmp/tools.
+fetch-scala-js-ld:
+    scripts/fetch-scala-js-ld.sh >/dev/null
+
+# Link js-build's Scala.js IR of `file` with the Scala.js libraries into
+# tmp/js/<file or directory name>/js/main.js, which runs `main`'s `main` method; `mode` is fast
+# (fastLinkJS) or full (fullLinkJS, through Closure). The IR is checked first.
+js-link file main mode="fast": fetch-libs (js-build file)
+    n=$(basename {{ file }} .scala); rm -rf tmp/js/$n/js; mkdir -p tmp/js/$n/js; \
+    $(scripts/fetch-scala-js-ld.sh) -q -c --noStdlib {{ if mode == "full" { "-u" } else { "-f" } }} \
+        -z tmp/js/$n/js -mm {{ main }}.main tmp/js/$n/out ref/libs/scalajs-javalib-{{ scalajs_version }}.jar \
+        ref/libs/scalajs-library_2.13-{{ scalajs_version }}.jar ref/libs/scalajs-scalalib_2.13-3.9.0.jar
+
+# Run js-link's program under node and compare its output with tests/js/<name>/<name>.check if
+# there is one (where Scala.js prints otherwise, e.g. `6.0` as `6`), else with the file's `.check`.
+js-run file main mode="fast": (js-link file main mode)
+    #!/usr/bin/env bash
+    set -euo pipefail
+    f={{ file }}
+    n=$(basename "$f" .scala)
+    check=tests/js/$n/$n.check
+    if [ ! -f "$check" ]; then
+        if [ -d "$f" ]; then check=$(ls "$f"/*.check); else check="${f%.scala}.check"; fi
+    fi
+    node tmp/js/$n/js/main.js | diff - "$check"
+
+# Record what the program tests/js/`name` (its Scala files), else tests/jvm/`name`, prints when
+# dotty compiles it for Scala.js (js-fixture), linked by scala-js-ld and run under node, as
+# tests/js/`name`/`name`.check; `main` its object.
+js-dotty-check name main: fetch-libs
+    #!/usr/bin/env bash
+    set -euo pipefail
+    src=tests/js/{{ name }}
+    ls "$src"/*.scala >/dev/null 2>&1 || src=tests/jvm/{{ name }}
+    just js-fixture "$src"
+    rm -rf tmp/js/{{ name }}/refjs; mkdir -p tmp/js/{{ name }}/refjs tests/js/{{ name }}
+    $(scripts/fetch-scala-js-ld.sh) -q -c --noStdlib -f -z tmp/js/{{ name }}/refjs -mm {{ main }}.main \
+        tmp/js/{{ name }}/ref ref/libs/scalajs-javalib-{{ scalajs_version }}.jar \
+        ref/libs/scalajs-library_2.13-{{ scalajs_version }}.jar ref/libs/scalajs-scalalib_2.13-3.9.0.jar
+    node tmp/js/{{ name }}/refjs/main.js > tmp/js/{{ name }}/refjs/{{ name }}.check
+    mv tmp/js/{{ name }}/refjs/{{ name }}.check tests/js/{{ name }}/{{ name }}.check
+
+# Print the Scala.js IR files (or the .sjsir files in directories) `paths` as Scala.js prints them.
+[positional-arguments]
+js-print +paths:
+    scala-cli run --server=false --quiet --workspace tmp/js/ws scripts/sjsir.scala -- print "$@"
+
+# Fail unless the Scala.js IR files in `paths` are what Scala.js's serializer and hasher write.
+[positional-arguments]
+js-ir-check +paths:
+    scala-cli run --server=false --quiet --workspace tmp/js/ws scripts/sjsir.scala -- check "$@"
+
 # Compile Scala's library (`module`: scalalib) file by file with scivolo-jvm (the files whose paths
 # contain `filter`) and compare each class file through javap with dotty's, which compiles the
 # whole library once with its options but without the optimizer.
@@ -689,7 +823,9 @@ split-fixture name:
 
 # Compile the macro library tests/macros/lib with Scala Native into tests/macros/lib/macros.jar:
 # NIR and TASTy, as a `--dep` jar holds them, and the class files dotty's oracle runs (javac's of
-# its Java sources).
+# its Java sources); and into tests/macros/lib/macros-jvm.jar, the same without NIR, as a JVM-only
+# library ships. tests/macros/lib/Legacy33.scala goes into tests/macros/lib/legacy33.jar, built for
+# the JVM by Scala 3.3.3, whose TASTy has the encodings before 3.5 (as play-json 3.0.6's).
 macro-fixture:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -699,8 +835,13 @@ macro-fixture:
         --workspace tmp/macro-fixture/ws -d tmp/macro-fixture/out tests/macros/lib/Macros.scala \
         tests/macros/lib/*.java
     javac --release 17 -d tmp/macro-fixture/out tests/macros/lib/*.java
-    rm -f tests/macros/lib/macros.jar
+    rm -f tests/macros/lib/macros.jar tests/macros/lib/macros-jvm.jar tests/macros/lib/legacy33.jar
     (cd tmp/macro-fixture/out && zip -q -X -r {{ justfile_directory() }}/tests/macros/lib/macros.jar . -i '*/' '*.nir' '*.tasty' '*.class')
+    (cd tmp/macro-fixture/out && zip -q -X -r {{ justfile_directory() }}/tests/macros/lib/macros-jvm.jar . -i '*/' '*.tasty' '*.class')
+    scala-cli --power compile --quiet --scala 3.3.3 --server=false \
+        --scalac-option -sourceroot --scalac-option {{ justfile_directory() }} \
+        --workspace tmp/macro-fixture/ws33 -d tmp/macro-fixture/out33 tests/macros/lib/Legacy33.scala
+    (cd tmp/macro-fixture/out33 && zip -q -X -r {{ justfile_directory() }}/tests/macros/lib/legacy33.jar . -i '*/' '*.tasty' '*.class')
 
 # Compile tests/pickle/Probe.scala with Scala Native against the classes of
 # tests/jvm/javajar/shapes (javac, into tests/pickle/shapes.jar): its TASTy into
@@ -764,7 +905,7 @@ dist-check:
     python3 scripts/dist.py check
 
 # Everything a pipeline job runs; the cache it leaves holds only the entries it used.
-ci: cache-mark fetch-libs native-stale gates test-portable web-test check cache-prune
+ci: cache-mark fetch-libs fetch-scala-js-ld native-stale gates test-portable web-test check cache-prune
 
 # Mark the time from which `cache-prune` counts cache entries as used.
 cache-mark:

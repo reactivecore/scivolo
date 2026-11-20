@@ -1,13 +1,21 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/core/tasty/TreeUnpickler.scala
-//! Local classes and type aliases of library inline bodies: their symbols with the members of
-//! the template (dotty's `createMemberSymbol`, `indexStats`) and their definitions
-//! (`readTemplate`).
+//! Classes and type aliases: the symbols of local ones with the members of the template (dotty's
+//! `createMemberSymbol`, `indexStats`), and the definitions of all (`readTemplate`).
 
 use super::{Refusal, Unpickler};
 use crate::tpd::{TNodeId, Tree as T};
 use tasty::tags::*;
 use tasty::{Flags, Kind, NodeId, Symbol, SymbolId, Type, TypeId, View, view};
+
+/// The parts of a template read so far.
+struct TemplateParts {
+    class: SymbolId,
+    constr: Option<TNodeId>,
+    parents: Vec<TNodeId>,
+    body: Vec<TNodeId>,
+    self_: Option<TNodeId>,
+}
 
 impl Unpickler<'_> {
     /// Defines the class at `id`, owned by `owner` and among its declarations if `member`, with
@@ -17,7 +25,7 @@ impl Unpickler<'_> {
             return Ok(s);
         }
         let View::TypeDef { rhs, mods, .. } = view(self.ast(), id) else {
-            return Err("class of another kind in a library inline body");
+            return Err("class of another kind read from TASTy");
         };
         let flags = mods.iter().fold(Flags::default(), |f, &m| f.with(self.tag(m)));
         let mods = mods.to_vec();
@@ -66,16 +74,25 @@ impl Unpickler<'_> {
         })
     }
 
-    /// The definition of the local class or type alias at `id`.
+    /// The definition of the class or type alias at `id`.
     pub fn type_def(&mut self, id: NodeId) -> Result<TNodeId, Refusal> {
-        let sym =
-            self.u.defined_at(self.file, id).ok_or("local type without a symbol in a library inline body")?;
+        let sym = self.u.defined_at(self.file, id).ok_or("a type definition without a symbol")?;
         let View::TypeDef { rhs, is_class, .. } = view(self.ast(), id) else {
-            return Err("type definition of another kind in a library inline body");
+            return Err("type definition of another kind read from TASTy");
         };
         let name = self.tname(id, true);
         if !is_class {
-            let tpt = self.tpt(rhs)?;
+            let tpt = match self.tpt(rhs) {
+                Err(what) if self.stubs.is_some() => {
+                    let info = self.u.info(sym);
+                    if !self.info_stands_for_rhs(sym, info) {
+                        return Err(what);
+                    }
+                    self.check(info)?;
+                    self.bare(T::TypeTree { inferred: false }, Some(info), None)
+                }
+                tpt => tpt?,
+            };
             let t = self.bare(T::TypeDef { name, rhs: tpt }, None, Some(sym));
             return Ok(self.positioned(id, t));
         }
@@ -87,39 +104,76 @@ impl Unpickler<'_> {
         Ok(self.positioned(id, t))
     }
 
-    /// The template at `id` of a local class whose local dummy is `dummy`.
-    fn template(&mut self, id: NodeId, dummy: SymbolId) -> Result<TNodeId, Refusal> {
-        let (mut constr, mut parents, mut body, mut self_) = (None, Vec::new(), Vec::new(), None);
-        let class = self.u.symbol(dummy).owner.ok_or("a local dummy without a class")?;
-        let module = self.u.is_module_class(class);
-        for k in self.kids(id) {
-            match self.tag(k) {
-                TYPEPARAM | PARAM => body.push(self.param(k)?),
-                SELFDEF => {
-                    let name = self.tname(k, false);
-                    let tpt =
-                        self.tpt(self.kids(k).first().copied().ok_or("self definition without a type")?)?;
-                    let own = self.u.sym_of(self.tpd.tpe(tpt)) == Some(class);
-                    if !module && !own {
-                        return Err("self type of a class in a library inline body");
-                    }
-                    self_ = Some(self.bare(T::ValDef { name, tpt, rhs: None }, None, None));
-                }
-                DEFDEF if constr.is_none() => constr = Some(self.local_def(k)?),
-                VALDEF | DEFDEF => body.push(self.local_def(k)?),
-                TYPEDEF => body.push(self.type_def(k)?),
-                IMPORT | EXPORT => body.push(self.import_or_export(k)?),
-                tag if constr.is_none() && is_modifier(tag) => {}
-                APPLY | TYPEAPPLY | BLOCK | NEW if constr.is_none() => parents.push(self.term(k)?),
-                _ if constr.is_none() => parents.push(self.tpt(k)?),
-                tag if is_modifier(tag) => {}
-                _ => body.push(self.term(k)?),
-            }
+    /// Whether type tree of info `info` may stand for the right-hand side of alias `sym`, which
+    /// no lowered code reads: a member of a class or package, neither opaque nor a match type.
+    fn info_stands_for_rhs(&mut self, sym: SymbolId, info: tasty::TypeId) -> bool {
+        let s = self.u.symbol(sym);
+        let member = s.owner.is_some_and(|o| matches!(self.u.symbol(o).kind, Kind::Class | Kind::Package));
+        let mut body = info;
+        while let Type::Alias(t) | Type::Lambda { result: t, .. } = *self.u.ty(body) {
+            body = t;
         }
-        let constr = constr.ok_or("class without a constructor in a library inline body")?;
+        member && !s.is_opaque() && !matches!(self.u.ty(body), Type::Match { .. })
+    }
+
+    /// The template at `id` of a class whose local dummy is `dummy` (dotty's `readTemplate`).
+    fn template(&mut self, id: NodeId, dummy: SymbolId) -> Result<TNodeId, Refusal> {
+        let class = self.u.symbol(dummy).owner.ok_or("a local dummy without a class")?;
+        let mut parts =
+            TemplateParts { class, constr: None, parents: Vec::new(), body: Vec::new(), self_: None };
+        for k in self.kids(id) {
+            self.template_part(k, &mut parts)?;
+        }
+        let TemplateParts { constr, parents, body, self_, .. } = parts;
+        let constr = constr.ok_or("a class without a constructor")?;
         let (parents, body) = (self.tpd.list(&parents), self.tpd.list(&body));
         let t = self.bare(T::Template { constr, parents, self_, body }, None, Some(dummy));
         Ok(self.positioned(id, t))
+    }
+
+    /// Adds the part of a template at `id` to `parts`: a parameter, parent, self definition,
+    /// constructor or statement.
+    fn template_part(&mut self, k: NodeId, parts: &mut TemplateParts) -> Result<(), Refusal> {
+        let before_constr = parts.constr.is_none();
+        match self.tag(k) {
+            PARAM if self.stubs.is_some() => {
+                let accessor = self.param(k)?;
+                self.param_accessor(accessor);
+                parts.body.push(accessor);
+            }
+            TYPEPARAM | PARAM => parts.body.push(self.param(k)?),
+            SELFDEF => parts.self_ = Some(self.self_def(k, parts.class)?),
+            DEFDEF if before_constr => parts.constr = Some(self.member(k)?),
+            VALDEF | DEFDEF => parts.body.push(self.member(k)?),
+            TYPEDEF => parts.body.push(self.type_def(k)?),
+            IMPORT | EXPORT => parts.body.extend(self.import_kept(k)?),
+            tag if is_modifier(tag) => {}
+            APPLY | TYPEAPPLY | BLOCK | NEW if before_constr => parts.parents.push(self.term(k)?),
+            _ if before_constr => parts.parents.push(self.tpt(k)?),
+            _ => parts.body.push(self.term(k)?),
+        }
+        Ok(())
+    }
+
+    /// Makes the symbol of class parameter `def`, entered as a parameter, the value it defines
+    /// in its class, as a local class's (`define_definition`).
+    fn param_accessor(&mut self, def: TNodeId) {
+        let Some(s) = self.tpd.sym(def).filter(|&s| self.u.symbol(s).kind == Kind::Param) else { return };
+        self.u.set_kind(s, Kind::Val);
+        let flags = self.u.symbol(s).flags.with(PARAMsetter);
+        self.u.set_flags(s, flags);
+    }
+
+    /// The self definition at `id` of class `class`; one of another type than the class's own
+    /// is read only in a whole file.
+    fn self_def(&mut self, id: NodeId, class: SymbolId) -> Result<TNodeId, Refusal> {
+        let name = self.tname(id, false);
+        let tpt = self.tpt(self.kids(id).first().copied().ok_or("self definition without a type")?)?;
+        let own = self.u.sym_of(self.tpd.tpe(tpt)) == Some(class);
+        if !self.u.is_module_class(class) && !own && self.stubs.is_none() {
+            return Err("a self type of a local class read from TASTy");
+        }
+        Ok(self.bare(T::ValDef { name, tpt, rhs: None }, None, None))
     }
 
     /// The parents of local class `c` as one type, if they do not refer to `locals` (dotty's

@@ -72,6 +72,8 @@ pub struct Expansions {
     pub count: u32,
     /// What the last `quotes.reflect` operation answered.
     pub reflected: Reflected,
+    /// The first unsupported feature the running expansion met, caught or not.
+    pub unsupported: Option<String>,
 }
 
 pub fn method(owner: &str, sig: &str) -> Option<NativeFn> {

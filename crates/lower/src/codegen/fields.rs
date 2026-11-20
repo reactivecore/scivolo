@@ -58,7 +58,7 @@ impl Gen<'_, '_> {
 
     /// Whether `f` is a field for an `@static` value.
     pub fn is_scala_static_field(&mut self, f: SymbolId) -> bool {
-        self.is_field(f) && has(self.l.u, f, STATIC) && self.l.u.is_annotated(f, "scala.annotation.static")
+        self.is_field(f) && has(self.l.u, f, STATIC) && self.l.u.is_annotated(f, tasty::defn::STATIC_ANNOT)
     }
 
     /// A `var` for field `f` of class `c`, and a static getter if static.

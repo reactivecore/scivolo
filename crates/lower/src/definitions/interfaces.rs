@@ -29,8 +29,23 @@ pub fn specialized(u: &mut Universe, params: &[Erased], result: &Erased) -> Resu
 }
 
 /// The specialized `apply$mc<R><Ps>$sp` method of `FunctionN` for erased primitive `params` and
-/// `result`; entered if missing.
+/// `result`; entered if missing, after all of `FunctionN`'s in their order in the library.
 pub fn specialized_apply(u: &mut Universe, params: &[Erased], result: &Erased) -> Result<SymbolId, String> {
+    let function = member(u, u.defn().scala, &format!("Function{}", params.len()), Kind::Class)?;
+    let name = specialized_name(params, result);
+    if let Ok(m) = member(u, function, &name, Kind::Def) {
+        return Ok(m);
+    }
+    specialized_applies(u, params.len())?;
+    match member(u, function, &name, Kind::Def) {
+        Ok(m) => Ok(m),
+        Err(_) => entered_apply(u, params, result),
+    }
+}
+
+/// Enters the specialized `apply` method of `FunctionN` for `params` and `result`, unless
+/// entered.
+fn entered_apply(u: &mut Universe, params: &[Erased], result: &Erased) -> Result<SymbolId, String> {
     let function = member(u, u.defn().scala, &format!("Function{}", params.len()), Kind::Class)?;
     let name = specialized_name(params, result);
     if let Ok(m) = member(u, function, &name, Kind::Def) {
@@ -62,7 +77,7 @@ pub fn specialized_applies(u: &mut Universe, arity: usize) -> Result<Vec<SymbolI
     let mut out = Vec::new();
     for r in &results {
         for ps in &params {
-            out.push(specialized_apply(u, ps, r)?);
+            out.push(entered_apply(u, ps, r)?);
         }
     }
     Ok(out)

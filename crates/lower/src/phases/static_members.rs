@@ -52,7 +52,11 @@ pub fn transform(l: &mut Lower, root: TNodeId) -> Result<()> {
         set_body(l, target, &target_body);
         for &stat in &statics {
             let m = l.tpd.sym(stat).expect("a method");
-            if l.u.symbol(m).owner != Some(class) {
+            let owner = l.u.symbol(m).owner;
+            if owner != Some(class) {
+                if let Some(owner) = owner {
+                    l.moved_from.insert(m, owner);
+                }
                 l.u.set_owner(m, class);
                 l.u.enter(m);
             }
@@ -75,7 +79,7 @@ pub fn transform(l: &mut Lower, root: TNodeId) -> Result<()> {
         if (moved.contains(&s) || static_value) && matches!(l.tpd.tree(t), Tree::Select { .. }) {
             let span = l.tpd.span(t);
             l.tpd.get_mut(t).span = span.with_point(span.start());
-            if l.backend == crate::Backend::Jvm {
+            if l.backend.as_jvm() {
                 let Tree::Select { qualifier, .. } = *l.tpd.tree(t) else { unreachable!("a selection") };
                 let this = matches!(l.tpd.tree(qualifier), Tree::This { .. });
                 let path = this || super::select_static::is_static_owner_ref(l, qualifier);

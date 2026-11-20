@@ -57,15 +57,17 @@ pub fn plan(
     let erased: Vec<Erased> = params.iter().map(|&(_, t)| l.u.erase_value(t).boxing_unit()).collect();
     let erased_result = l.u.erase_value(result);
     let needed = adaptation_needed(&erased, &erased_result, &sam_params, &sam_result);
+    let specializable = function && l.backend != crate::Backend::Js;
     let specialized_interface =
-        function.then(|| specialized_interface(l, class, needed, (&erased, &erased_result))).flatten();
+        specializable.then(|| specialized_interface(l, class, needed, (&erased, &erased_result))).flatten();
     let Ok(specialized_interface) = specialized_interface.transpose() else {
         return unsupported(span, "lambdas of this function type");
     };
     let adapted = (specialized_interface.is_none() && needed != (false, false)).then(|| {
         let (types, result) = adapted_types(l, sam, needed, params, result);
         let name = fresh(l, f.sym, &name_kinds::adapted_closure(&name_kinds::anon_fun(prefix)));
-        let adapted = define(l, home(l, class, f), &name, &f.captured, &types, result, f.instance());
+        let instance = f.instance(l);
+        let adapted = define(l, home(l, class, f), &name, &f.captured, &types, result, instance);
         l.bridges.insert(adapted.sym);
         if let Some(owner) = l.u.symbol(f.sym).owner {
             l.lifted_from.insert(adapted.sym, owner);

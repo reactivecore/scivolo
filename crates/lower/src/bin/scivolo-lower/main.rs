@@ -1,8 +1,11 @@
+mod from_tasty;
+mod sources;
+
 use clap::Parser;
 use lower::output::{Lowered, nir_with_tasty};
 use lower::{Backend, Isolated, Options};
 use macros::{Macros, VmMacros};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use syntax::source::SourceFile;
 use tasty::Universe;
 
@@ -10,7 +13,8 @@ use tasty::Universe;
 /// unit, with the options of their `//> using options` directives; other directives and options
 /// the frontend does not implement are refused. When it refuses a file, the refused files are
 /// reported, nothing is written and the run fails. With `--cp`, they see the TASTy of those
-/// directories, and macro calls run in a VM over the library and their NIR.
+/// directories, and macro calls run in a VM over the library and their NIR. With `--from-tasty`,
+/// it lowers TASTy files of a jar instead.
 ///
 /// Environment: SCIVOLO_LIBS holds the library jars (default: ref/libs).
 #[derive(Parser)]
@@ -57,6 +61,10 @@ struct Cli {
     /// are not pickled keeps its NIR, why on stderr.
     #[arg(long)]
     pickle: bool,
+    /// Lowers the TASTy files of the top-level names given in place of Scala files, e.g.
+    /// `a.B` for `a/B.tasty`, read from this jar, as dotty's `-from-tasty` does.
+    #[arg(long)]
+    from_tasty: Option<PathBuf>,
     /// The Scala files.
     #[arg(required = true)]
     files: Vec<String>,
@@ -78,6 +86,7 @@ fn main() {
         scalac_options,
         leave_out_refused,
         pickle,
+        from_tasty,
         files,
         out_dir: out,
     } = Cli::parse();
@@ -102,20 +111,10 @@ fn main() {
         }
         u
     };
-    let sources: Vec<SourceFile> = files
-        .iter()
-        .map(|f| {
-            let path = source_name(f, sourceroot.as_deref());
-            if position_root.is_empty() {
-                return SourceFile::new(path, read(f));
-            }
-            let root = position_root.iter().find(|r| Path::new(f).starts_with(r));
-            let root = root.unwrap_or_else(|| fail(&format!("{f} is under no position root")));
-            let mut file = SourceFile::new(source_name(f, Some(root)), read(f));
-            file.tasty_path = Some(path);
-            file
-        })
-        .collect();
+    if let Some(jar) = from_tasty {
+        from_tasty::write(&[&jars[..], &[jar]].concat(), &files, &out);
+    }
+    let sources = sources::read_all(&files, sourceroot.as_deref(), &position_root);
     let mut vm = (macros || !cp.is_empty()).then(|| {
         let nir = libs::jars().unwrap_or_else(|e| fail(&e));
         let classpath = vm::Classpath::with_jars(&cp, &nir).unwrap_or_else(|e| fail(&format!("{cp:?}: {e}")));
@@ -181,19 +180,4 @@ fn main() {
 fn fail(message: &str) -> ! {
     eprintln!("{message}");
     std::process::exit(1)
-}
-
-fn source_name(file: &str, root: Option<&Path>) -> String {
-    let path = Path::new(file);
-    let name = match root {
-        Some(root) => {
-            path.strip_prefix(root).unwrap_or_else(|_| fail(&format!("{file} is not under {root:?}")))
-        }
-        None => path.file_name().map_or(path, Path::new),
-    };
-    name.to_string_lossy().into_owned()
-}
-
-fn read(file: &str) -> String {
-    std::fs::read_to_string(file).unwrap_or_else(|e| panic!("reading {file}: {e}"))
 }

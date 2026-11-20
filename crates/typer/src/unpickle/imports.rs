@@ -18,7 +18,7 @@ impl Unpickler<'_> {
         let mut rest = k[1..].iter().copied().peekable();
         while let Some(s) = rest.next() {
             if self.tag(s) != IMPORTED {
-                return Err("import selector of another kind in a library inline body");
+                return Err("import selector of another kind read from TASTy");
             }
             let imported = self.selector_ident(s);
             let renamed = rest.next_if(|&r| self.tag(r) == RENAMED).map(|r| self.selector_ident(r));

@@ -359,14 +359,118 @@ fn a_macro_call_runs_over_the_macro_classpath() {
         macro_cp.iter().for_each(|p| _ = cmd.arg("--macro-cp").arg(p));
         cmd.arg("-d").arg(&out).arg(&source).output().expect("running scivolo-jvm")
     };
-    let refused = compile(&[]);
-    assert!(String::from_utf8_lossy(&refused.stderr).contains("macro call"));
     let compiled = compile(&[&jar]);
     assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
     let library = root().join("ref/libs/scala-library-3.9.0.jar");
     let classpath = format!("{}:{}:{}", out.display(), jar.display(), library.display());
     let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "MacroCall"]).output();
     assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), "6\n");
+}
+
+#[test]
+fn a_macro_call_runs_from_tasty() {
+    if Command::new("java").arg("-version").output().is_err() {
+        eprintln!("no java on the PATH: skipped");
+        return;
+    }
+    let dir = root().join("tmp/jvm-test/from-tasty").join(std::process::id().to_string());
+    let (jar, source, out) = (dir.join("macros-jvm.jar"), dir.join("FromTasty.scala"), dir.join("out"));
+    std::fs::create_dir_all(&dir).expect("tmp/jvm-test/from-tasty");
+    std::fs::copy(root().join("tests/macros/lib/macros-jvm.jar"), &jar).expect("copying the jar");
+    let code = "object FromTasty:\n  def main(args: Array[String]) = println(macrolib.Macros.twice(3))\n";
+    std::fs::write(&source, code).expect("writing");
+    let cache = dir.join("cache");
+    let compile = || {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+        cmd.env("SCIVOLO_CACHE", &cache).arg("--cp").arg(&jar).arg("-d").arg(&out).arg(&source);
+        let compiled = cmd.output().expect("running scivolo-jvm");
+        assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    };
+    let entries = || -> Vec<PathBuf> {
+        let listed = std::fs::read_dir(cache.join("tasty-nir")).map(|d| d.flatten().map(|e| e.path()));
+        listed.map(|d| d.filter(|p| p.join(lower::CACHE_SOURCE).exists()).collect()).unwrap_or_default()
+    };
+    let marker =
+        |entry: &Path| std::fs::metadata(entry.join("macrolib/Macros.lowered")).and_then(|m| m.modified());
+
+    compile();
+    let library = root().join("ref/libs/scala-library-3.9.0.jar");
+    let classpath = format!("{}:{}:{}", out.display(), jar.display(), library.display());
+    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "FromTasty"]).output();
+    assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), "6\n");
+    let first = entries();
+    assert_eq!(first.len(), 1, "{first:?}");
+    let lowered = marker(&first[0]).expect("a lowered TASTy file");
+
+    compile();
+    assert_eq!((entries(), marker(&first[0]).ok()), (first.clone(), Some(lowered)));
+
+    let later = std::time::SystemTime::now() + std::time::Duration::from_secs(60);
+    std::fs::File::options().write(true).open(&jar).and_then(|f| f.set_modified(later)).expect("touching");
+    compile();
+    assert_eq!(entries().len(), 2);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Compiles `code` as tmp/jvm-test/from-tasty-33/`name`.scala with only the macro library built
+/// by Scala 3.3.3 (`tests/macros/lib/Legacy33.scala`) on the classpath, in a cache of its own.
+fn compile_over_legacy(name: &str, code: &str) -> (PathBuf, PathBuf, Output) {
+    let dir = root().join("tmp/jvm-test/from-tasty-33").join(format!("{name}-{}", std::process::id()));
+    let (source, out) = (dir.join(format!("{name}.scala")), dir.join("out"));
+    std::fs::create_dir_all(&dir).expect("tmp/jvm-test/from-tasty-33");
+    std::fs::write(&source, code).expect("writing");
+    let jar = root().join("tests/macros/lib/legacy33.jar");
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+    cmd.env("SCIVOLO_CACHE", dir.join("cache")).arg("--cp").arg(&jar).arg("-d").arg(&out).arg(&source);
+    (dir, out, cmd.output().expect("running scivolo-jvm"))
+}
+
+#[test]
+fn macros_built_by_scala_3_3_run_from_tasty() {
+    if Command::new("java").arg("-version").output().is_err() {
+        eprintln!("no java on the PATH: skipped");
+        return;
+    }
+    let code = "case class P(a: Int, b: String)\n\
+                case class Q(n: Int)\n\
+                object Q:\n  given Conversion[Q, Q] = q => q\n\
+                object Legacy33:\n  def main(args: Array[String]): Unit =\n\
+                \x20   println(legacy.Legacy.kind[List[Int]])\n\
+                \x20   println(legacy.Legacy.kind[String])\n\
+                \x20   println(legacy.Legacy.fields[P])\n\
+                \x20   println(legacy.Legacy.members[P])\n\
+                \x20   println(legacy.Legacy.converted[Q])\n\
+                \x20   println(legacy.Legacy.preferred[String])\n";
+    let (dir, out, compiled) = compile_over_legacy("Legacy33", code);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let (jar, library) =
+        (root().join("tests/macros/lib/legacy33.jar"), root().join("ref/libs/scala-library-3.9.0.jar"));
+    let classpath = format!("{}:{}:{}", out.display(), jar.display(), library.display());
+    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "Legacy33"]).output();
+    let expected = "list of scala.Int\nother java.lang.String\n2\nP P 1\nto Q\n\
+                    scala.collection.immutable.List[scala.Predef.String]\n";
+    assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), expected);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_macro_implementation_read_from_tasty_is_refused_by_name() {
+    let refused = |name: &str, call: &str, message: &str| {
+        let code = format!(
+            "object {name}:\n  def main(args: Array[String]): Unit = println(legacy.Legacy.{call})\n"
+        );
+        let (dir, _, compiled) = compile_over_legacy(name, &code);
+        assert!(!compiled.status.success());
+        let stderr = String::from_utf8_lossy(&compiled.stderr);
+        assert!(stderr.contains(message), "{stderr}");
+        let _ = std::fs::remove_dir_all(&dir);
+    };
+    let file = "a macro implementation read from TASTy: reading TASTy does not support type tree of \
+                another kind read from TASTy (legacy.Refused)";
+    refused("RefusedFile", "refusedFile", file);
+    let caught = "a macro implementation the VM cannot run: type tree of another kind read from TASTy \
+                  (legacy.Unread$.size)";
+    refused("CaughtStub", "caught", caught);
 }
 
 /// Compiles `code` as tmp/jvm-test/`name`.scala and expects a refusal containing `message`.
@@ -888,4 +992,41 @@ fn top_level_private_opaque_types_run_on_the_jvm() {
 #[test]
 fn enum_cases_precede_proxies_of_classes_other_files_add_to_the_package() {
     runs_on_the_jvm("enumcaseproxies", "p.enumcaseproxies");
+}
+
+#[test]
+fn conversions_for_applied_members_keep_the_constraint_of_the_arguments() {
+    runs_on_the_jvm("viewargconstraints", "Test");
+}
+
+#[test]
+fn conversions_for_auto_tupled_arguments_keep_no_constraint_of_the_tuple() {
+    runs_on_the_jvm("viewtupledargs", "Test");
+}
+
+#[test]
+fn a_conversion_whose_members_both_apply_is_refused() {
+    let code = "import scala.language.implicitConversions\n\
+                trait Name[A]:\n  def name: String\n\
+                given [X]: Name[X] with\n  def name = \"generic\"\n\
+                class Box:\n  def get(s: String): String = s\n\
+                class Ops[A](b: Box):\n\
+                \x20 def get(x: List[A])(using n: Name[A]): String = n.name\n\
+                \x20 def get(x: A)(using n: Name[A]): String = n.name\n\
+                given [A]: Conversion[Box, Ops[A]] = Ops(_)\n\
+                object Viewambiguous:\n  def run = Box().get(List(1))\n";
+    refuses("viewambiguous", code, "ambiguous overload");
+}
+
+#[test]
+fn private_static_members_are_named_by_their_object() {
+    let source = root().join("tests/jvm/privatestatics/privatestatics.scala");
+    let (out, compiled) = compile("privatestatics-names", &source);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let class = std::fs::read(out.join("Base.class")).expect("Base.class");
+    assert!(
+        class.windows(b"Base$$$hidden".len()).any(|w| w == b"Base$$$hidden"),
+        "dotty's name Base$$$hidden"
+    );
+    runs_on_the_jvm("privatestatics", "Privatestatics");
 }

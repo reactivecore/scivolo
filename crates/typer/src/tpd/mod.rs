@@ -197,6 +197,11 @@ impl Tpd {
         self.pattern_givens.get(&t).copied()
     }
 
+    /// Lists the givens `Type[t]` recorded for quote pattern type variables.
+    pub fn pattern_givens(&self) -> impl Iterator<Item = SymbolId> + '_ {
+        self.pattern_givens.values().copied()
+    }
+
     /// Records annotation tree `annot` of definition `sym`, which a phase made.
     pub fn annotate(&mut self, sym: SymbolId, annot: TNodeId) {
         self.annotations.entry(sym).or_default().push(annot);

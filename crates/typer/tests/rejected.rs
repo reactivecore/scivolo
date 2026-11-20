@@ -850,6 +850,15 @@ fn givens_of_one_singleton_type_are_not_reported_ambiguous() {
 }
 
 #[test]
+fn tuple_selectors_do_not_name_tuple_elements() {
+    let value = "object O { val t = (_1 = 1, _2 = \"s\") }\n";
+    let tpe = "object O { val t: (_1: Int, b: String) = null }\n";
+    let error = "tuple selector `_N` as the name of a tuple element";
+    let named = "object O { val t: (_a: Int, _1x: String) = (_a = 1, _1x = \"s\") }\n";
+    check(&[(value, error), (tpe, error)], &[named]);
+}
+
+#[test]
 fn applied_aliases_of_nothing_are_arguments_of_any_kind() {
     let bind = "trait Bind[Z[_]]\ntype F[X] = Nothing\nobject O { val b: Bind[F[Int]] = null }\n";
     check(&[], &[bind]);

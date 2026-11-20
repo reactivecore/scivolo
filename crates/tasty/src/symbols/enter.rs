@@ -71,6 +71,31 @@ impl Universe {
         self.by_tree.get(&(file, id)).copied()
     }
 
+    /// Loads file `path` of the library, e.g. `a/B.tasty`, unless it is loaded, and gives its id;
+    /// `None` if the library has no such file.
+    pub fn load_file(&mut self, path: &str) -> Result<Option<FileId>, Error> {
+        let loaded = |u: &Self| u.files.iter().position(|f| f.path == path).map(|i| FileId(i as u32));
+        if let Some(file) = loaded(self) {
+            return Ok(Some(file));
+        }
+        let pending = self.pending.iter().find(|(_, files)| files.iter().any(|(_, p)| p == path));
+        let Some(pkg) = pending.map(|(&pkg, _)| pkg) else { return Ok(None) };
+        let stem = path.rsplit('/').next().and_then(|n| n.strip_suffix(".tasty")).unwrap_or(path).to_owned();
+        self.load_pending(pkg, |s| s == stem)?;
+        Ok(loaded(self))
+    }
+
+    /// Lists the `.tasty` paths of jar `jar` of the library, sorted.
+    pub fn tasty_paths(&self, jar: usize) -> Vec<String> {
+        self.library.tasty_paths(jar)
+    }
+
+    /// Whether loaded file `file` has attribute flag `tag` (`file::attribute_name`).
+    pub fn has_attribute(&self, file: FileId, tag: u8) -> bool {
+        let attributes = crate::Tasty::parse(&self.files[file.0 as usize].bytes).and_then(|t| t.attributes());
+        attributes.is_ok_and(|a| a.iter().any(|a| matches!(a, crate::Attribute::Flag(f) if *f == tag)))
+    }
+
     /// How many loaded files have had their trees decoded.
     pub fn decoded_files(&self) -> usize {
         self.files.iter().filter(|f| f.is_decoded()).count()

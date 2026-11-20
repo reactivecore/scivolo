@@ -1,0 +1,266 @@
+// Derived from Scala.js 1.22.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
+//   ir/shared/src/main/scala/org/scalajs/ir/Hashers.scala
+
+use super::TreeHasher;
+use crate::Error;
+use crate::tags::{JS_SPREAD, VAR_REF, tree_tag};
+use crate::tree::{Closure, Tree, TreeKind, TreeOrJsSpread};
+use crate::ty::Type;
+
+impl TreeHasher {
+    /// Mixes a tree: its position, its tag and its fields (`TreeHasher.mixTree`).
+    pub fn tree(&mut self, tree: &Tree) -> Result<(), Error> {
+        use TreeKind::*;
+        self.pos(&tree.pos)?;
+        let tag = tree_tag(&tree.kind);
+        self.tag(tag);
+        match &tree.kind {
+            VarDef { name, original_name, vtpe, mutable, rhs } => {
+                self.local_ident(name)?;
+                self.original_name(original_name);
+                self.tpe(vtpe);
+                self.out.bool(*mutable);
+                self.tree(rhs)?;
+            }
+            Skip | Debugger | StoreModule | JsNewTarget | JsImportMeta | Undefined | Null => {}
+            Block(stats) => self.trees(stats)?,
+            Labeled { label, tpe, body } => {
+                self.name(label.as_str());
+                self.tpe(tpe);
+                self.tree(body)?;
+            }
+            Assign { lhs: a, rhs: b }
+            | While { cond: a, body: b }
+            | JsSelect { qualifier: a, item: b }
+            | JsDelete { qualifier: a, item: b } => self.tree_list([a, b])?,
+            Return { expr, label } => {
+                self.tree(expr)?;
+                self.name(label.as_str());
+            }
+            If { cond, thenp, elsep, tpe } | LinkTimeIf { cond, thenp, elsep, tpe } => {
+                self.tree_list([cond, thenp, elsep])?;
+                self.tpe(tpe);
+            }
+            ForIn { obj, key_var, key_var_original_name, body } => {
+                self.tree(obj)?;
+                self.local_ident(key_var)?;
+                self.original_name(key_var_original_name);
+                self.tree(body)?;
+            }
+            TryCatch { block, err_var, err_var_original_name, handler, tpe } => {
+                self.tree(block)?;
+                self.local_ident(err_var)?;
+                self.original_name(err_var_original_name);
+                self.tree(handler)?;
+                self.tpe(tpe);
+            }
+            TryFinally { block, finalizer } => {
+                self.tree_list([block, finalizer])?;
+                self.tpe(&tree.tpe());
+            }
+            Match { selector, cases, default, tpe } => {
+                self.tree(selector)?;
+                for case in cases {
+                    self.trees(&case.alts)?;
+                    self.tree(&case.body)?;
+                }
+                self.tree(default)?;
+                self.tpe(tpe);
+            }
+            JsAwait(arg) | JsImportCall(arg) | JsTypeOfGlobalRef(arg) => self.tree(arg)?,
+            New { class_name, ctor, args } => {
+                self.name(class_name.as_str());
+                self.method_ident(ctor)?;
+                self.trees(args)?;
+            }
+            LoadModule(c) | LoadJsConstructor(c) | LoadJsModule(c) => self.name(c.as_str()),
+            Select { qualifier, field, tpe } => {
+                self.tree(qualifier)?;
+                self.field_ident(field)?;
+                self.tpe(tpe);
+            }
+            SelectStatic { field, tpe } => {
+                self.field_ident(field)?;
+                self.tpe(tpe);
+            }
+            SelectJsNativeMember { class_name, member } => {
+                self.name(class_name.as_str());
+                self.method_ident(member)?;
+            }
+            Apply { flags, receiver, method, args, tpe } => {
+                self.out.i32(flags.0);
+                self.tree(receiver)?;
+                self.method_ident(method)?;
+                self.trees(args)?;
+                self.tpe(tpe);
+            }
+            ApplyStatically { flags, receiver, class_name, method, args, tpe } => {
+                self.out.i32(flags.0);
+                self.tree(receiver)?;
+                self.name(class_name.as_str());
+                self.method_ident(method)?;
+                self.trees(args)?;
+                self.tpe(tpe);
+            }
+            ApplyStatic { flags, class_name, method, args, tpe } => {
+                self.out.i32(flags.0);
+                self.name(class_name.as_str());
+                self.method_ident(method)?;
+                self.trees(args)?;
+                self.tpe(tpe);
+            }
+            ApplyDynamicImport { flags, class_name, method, args } => {
+                self.out.i32(flags.0);
+                self.name(class_name.as_str());
+                self.method_ident(method)?;
+                self.trees(args)?;
+            }
+            ApplyTypedClosure { flags, fun, args } => {
+                self.out.i32(flags.0);
+                self.tree(fun)?;
+                self.trees(args)?;
+            }
+            NewLambda { descriptor: d, fun, tpe } => {
+                self.name(d.super_class.as_str());
+                self.out.count(d.interfaces.len());
+                d.interfaces.iter().for_each(|i| self.name(i.as_str()));
+                self.method_name(&d.method_name);
+                d.param_types.iter().for_each(|t| self.tpe(t));
+                self.tpe(&d.result_type);
+                self.tree(fun)?;
+                self.tpe(tpe);
+            }
+            UnaryOp { op, lhs } => {
+                self.out.i32(op.code());
+                self.tree(lhs)?;
+            }
+            BinaryOp { op, lhs, rhs } => {
+                self.out.i32(op.code());
+                self.tree_list([lhs, rhs])?;
+            }
+            NewArray { type_ref, length } => {
+                self.array_type_ref(type_ref);
+                self.tree(length)?;
+            }
+            ArrayValue { type_ref, elems } => {
+                self.array_type_ref(type_ref);
+                self.trees(elems)?;
+            }
+            ArraySelect { array, index, tpe } => {
+                self.tree_list([array, index])?;
+                self.tpe(tpe);
+            }
+            RecordValue { fields, elems } => {
+                self.tpe(&Type::Record(fields.clone()));
+                self.trees(elems)?;
+            }
+            RecordSelect { record, field, tpe } => {
+                self.tree(record)?;
+                self.simple_field_ident(field)?;
+                self.tpe(tpe);
+            }
+            IsInstanceOf { expr, test_type: tpe } | AsInstanceOf { expr, tpe } => {
+                self.tree(expr)?;
+                self.tpe(tpe);
+            }
+            JsNew { ctor: fun, args } | JsFunctionApply { fun, args } => {
+                self.tree(fun)?;
+                self.spreads(args)?;
+            }
+            JsPrivateSelect { qualifier, field } => {
+                self.tree(qualifier)?;
+                self.field_ident(field)?;
+            }
+            JsMethodApply { receiver, method, args } => {
+                self.tree_list([receiver, method])?;
+                self.spreads(args)?;
+            }
+            JsSuperSelect { super_class, receiver, item } => self.tree_list([super_class, receiver, item])?,
+            JsSuperMethodCall { super_class, receiver, method, args } => {
+                self.tree_list([super_class, receiver, method])?;
+                self.spreads(args)?;
+            }
+            JsSuperConstructorCall(args) | JsArrayConstr(args) => self.spreads(args)?,
+            JsUnaryOp { op, lhs } => {
+                self.out.i32(op.code());
+                self.tree(lhs)?;
+            }
+            JsBinaryOp { op, lhs, rhs } => {
+                self.out.i32(op.code());
+                self.tree_list([lhs, rhs])?;
+            }
+            JsObjectConstr(fields) => {
+                for (key, value) in fields {
+                    self.tree_list([key, value])?;
+                }
+            }
+            JsGlobalRef(s) | StringLiteral(s) => self.string(s)?,
+            BooleanLiteral(v) => self.out.bool(*v),
+            CharLiteral(v) => self.out.u16(*v),
+            ByteLiteral(v) => self.out.i8(*v),
+            ShortLiteral(v) => self.out.i16(*v),
+            IntLiteral(v) => self.out.i32(*v),
+            LongLiteral(v) => self.out.i64(*v),
+            FloatLiteral(v) => self.out.f32(*v),
+            DoubleLiteral(v) => self.out.f64(*v),
+            ClassOf(type_ref) => self.type_ref(type_ref),
+            LinkTimeProperty { name, tpe } => {
+                self.string(name)?;
+                self.tpe(tpe);
+            }
+            VarRef { name, tpe } => {
+                if tag == VAR_REF {
+                    self.name(name.as_str());
+                }
+                self.tpe(tpe);
+            }
+            Closure(c) => self.closure(c)?,
+            CreateJsClass { class_name, capture_values } => {
+                self.name(class_name.as_str());
+                self.trees(capture_values)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn closure(&mut self, c: &Closure) -> Result<(), Error> {
+        self.out.u8(c.flags.0);
+        self.param_defs(&c.capture_params)?;
+        self.param_defs(&c.params)?;
+        if c.flags.typed() {
+            if c.rest_param.is_some() {
+                return Err(Error::invalid("cannot hash a typed closure with a rest param"));
+            }
+            self.tpe(&c.result_type);
+        } else {
+            if c.result_type != Type::Any {
+                return Err(Error::invalid("cannot hash a JS closure whose result is not any"));
+            }
+            self.opt_param_def(&c.rest_param)?;
+        }
+        self.tree(&c.body)?;
+        self.trees(&c.capture_values)
+    }
+
+    fn tree_list<const N: usize>(&mut self, trees: [&Tree; N]) -> Result<(), Error> {
+        trees.into_iter().try_for_each(|t| self.tree(t))
+    }
+
+    /// Mixes each tree in order.
+    pub fn trees(&mut self, trees: &[Tree]) -> Result<(), Error> {
+        trees.iter().try_for_each(|t| self.tree(t))
+    }
+
+    fn spreads(&mut self, args: &[TreeOrJsSpread]) -> Result<(), Error> {
+        for arg in args {
+            match arg {
+                TreeOrJsSpread::Tree(t) => self.tree(t)?,
+                TreeOrJsSpread::Spread { items, .. } => {
+                    self.tag(JS_SPREAD);
+                    self.tree(items)?;
+                }
+            }
+        }
+        Ok(())
+    }
+}

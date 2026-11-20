@@ -56,6 +56,12 @@ pub fn to_anon_class(
     }
     let forwarder = forwarder(l, cls, method, anon, span)?;
     let new = instance(l, cls, ctor, &[forwarder], span);
+    if l.backend == crate::Backend::Js
+        && let Tree::Block { stats, .. } = *l.tpd.tree(new)
+        && let Some(&td) = l.tpd.items(stats).first()
+    {
+        l.tpd.get_mut(td).span = l.tpd.span(fn_def);
+    }
     let Tree::Block { stats, .. } = *l.tpd.tree(block) else { unreachable!("a lambda's block") };
     l.tpd.get_mut(block).tree = Tree::Block { stats, expr: new };
     Ok(())

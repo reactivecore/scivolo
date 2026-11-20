@@ -25,7 +25,7 @@ pub fn transform(
     (stats, body): (&[TNodeId], &[TNodeId]),
 ) -> Result<Vec<TNodeId>> {
     let mut inits = Vec::new();
-    let jvm = l.backend == crate::Backend::Jvm;
+    let jvm = l.backend.as_jvm();
     for &stat in stats {
         let Tree::ValDef { name, tpt, rhs } = *l.tpd.tree(stat) else { continue };
         let Some(s) = l.tpd.sym(stat) else { continue };
@@ -154,7 +154,7 @@ fn clinit(
 /// Defines the static initializer of class `class`, private on the JVM.
 pub fn clinit_symbol(l: &mut Lower, class: SymbolId) -> SymbolId {
     let mut flags = Flags::default().with(STATIC);
-    if l.backend == crate::Backend::Jvm {
+    if l.backend.as_jvm() {
         flags = flags.with(PRIVATE);
     }
     let sym = l.u.define(symbol(nme::STATIC_CONSTRUCTOR, Kind::Def, class, flags));

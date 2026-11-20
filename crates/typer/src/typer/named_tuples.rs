@@ -15,7 +15,7 @@ use tasty::TypeId;
 
 impl Typer<'_> {
     /// The names and values of tuple `trees` if any element is a named argument; `Err` if only
-    /// some are or a name repeats.
+    /// some are, a name repeats or a name is a tuple selector `_1`, `_2`, ….
     pub fn named_elements(&self, trees: List) -> Option<Result<Vec<(String, NodeId)>, &'static str>> {
         let elems = self.ast.items(trees);
         let named: Vec<(String, NodeId)> = elems
@@ -30,6 +30,9 @@ impl Typer<'_> {
             n if n < elems.len() => Some(Err("tuple of named and unnamed elements")),
             _ if named.iter().enumerate().any(|(i, (n, _))| named[..i].iter().any(|(m, _)| m == n)) => {
                 Some(Err("duplicate tuple element name"))
+            }
+            _ if named.iter().any(|(n, _)| n.strip_prefix('_').is_some_and(|i| i.parse::<i32>().is_ok())) => {
+                Some(Err("a regular tuple selector `_N` as the name of a tuple element"))
             }
             _ => Some(Ok(named)),
         }

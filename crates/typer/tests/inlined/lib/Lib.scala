@@ -107,3 +107,7 @@ object Shared:
     class E:
       export Instances.thrice
     E().thrice(n) + 1
+
+object SelfRef:
+  val a = 1
+  def get: Int = SelfRef.a

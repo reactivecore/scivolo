@@ -99,6 +99,11 @@ impl Jimage {
         Some(bytes)
     }
 
+    /// Tells whether the image has class `name`, an internal name.
+    pub fn has(&self, name: &str) -> bool {
+        self.find(name).is_some()
+    }
+
     /// The class of internal name `name`.
     fn find(&self, name: &str) -> Option<&Class> {
         let (parent, base) = name.rsplit_once('/').unwrap_or(("", name));

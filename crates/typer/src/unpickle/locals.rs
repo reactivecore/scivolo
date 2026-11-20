@@ -44,23 +44,31 @@ impl Unpickler<'_> {
                 _ => {}
             }
         }
-        Ok(locals)
+        let own = |p: &Self, &l: &SymbolId| {
+            p.u.symbol(l).tree.is_some_and(|(f, d)| f == p.file && stats.contains(&d))
+        };
+        Ok(locals.into_iter().filter(|l| own(self, l)).collect())
     }
 
     /// `INLINED`: an expansion inlined into the body, after the definitions binding its
     /// arguments; its call a trace.
     pub fn inlined(&mut self, id: NodeId) -> Result<TNodeId, Refusal> {
         let View::Inlined { expr, call, bindings } = view(self.ast(), id) else {
-            return Err("inlined tree in a library inline body");
+            return Err("inlined tree read from TASTy");
         };
         let bindings = bindings.to_vec();
         let locals = self.define_locals(&bindings)?;
         let bindings = bindings.into_iter().map(|b| self.local_def(b)).collect::<Result<Vec<_>, _>>()?;
         let call = match call {
-            Some(c) if matches!(self.tag(self.ast().deref(c)), TYPEREFdirect | TYPEREFsymbol | TYPEREF) => {
+            Some(c)
+                if matches!(
+                    self.tag(self.ast().deref(c)),
+                    TYPEREFdirect | TYPEREFsymbol | TYPEREF | IDENTtpt
+                ) =>
+            {
                 Some(self.tpt(c)?)
             }
-            Some(_) => return Err("inlined call in a library inline body"),
+            Some(_) => return Err("an inlined call of another kind than a call trace"),
             None => None,
         };
         let expansion = self.term(expr)?;
@@ -72,7 +80,7 @@ impl Unpickler<'_> {
     /// `LAMBDA`: the closure of a local method, typed by its target or as a function.
     pub fn closure(&mut self, id: NodeId) -> Result<TNodeId, Refusal> {
         let View::Lambda { meth, target } = view(self.ast(), id) else {
-            return Err("closure of another kind in a library inline body");
+            return Err("closure of another kind read from TASTy");
         };
         let meth = self.term(meth)?;
         let tpt = target.map(|t| self.tpt(t)).transpose()?;
@@ -102,7 +110,6 @@ impl Unpickler<'_> {
         if !mentions(self.u, widened) {
             return Ok(widened);
         }
-        self.class_parents_avoiding(widened, locals)
-            .ok_or("type referring to locals in a library inline body")
+        self.class_parents_avoiding(widened, locals).ok_or("type referring to locals read from TASTy")
     }
 }

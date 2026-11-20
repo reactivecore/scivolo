@@ -90,8 +90,9 @@ impl Unpickler<'_> {
                 let tparams = self.tpd.list(&tparams);
                 self.bare(T::LambdaTypeTree { tparams, body }, Some(tpe), None)
             }
-            REFINEDtpt | MATCHtpt | BLOCK | HOLE => {
-                return Err("type tree of another kind in a library inline body");
+            BLOCK => self.type_block(id)?,
+            REFINEDtpt | MATCHtpt | HOLE => {
+                return Err("type tree of another kind read from TASTy");
             }
             _ => {
                 let tpe = self.ty(id);
@@ -100,5 +101,30 @@ impl Unpickler<'_> {
         };
         self.check_type(t)?;
         Ok(self.positioned(id, t))
+    }
+
+    /// `BLOCK` in type position, as TASTy before 3.5 holds the shape of a quote pattern
+    /// (`'[List[t]]`): the type definitions of its type variables with their annotations, then
+    /// the type tree, typed as the type tree (dotty's `readTpt`).
+    fn type_block(&mut self, id: NodeId) -> Result<TNodeId, Refusal> {
+        let k = self.kids(id);
+        let mut stats = Vec::new();
+        for &s in &k[1..] {
+            if self.tag(s) != TYPEDEF {
+                return Err("a type block of another kind read from TASTy");
+            }
+            let sym = self.define_local(s)?;
+            for annot in self.annotations(s)? {
+                if let Some(c) = self.u.class_symbol(self.tpd.tpe(annot)) {
+                    self.u.annotate(sym, c);
+                }
+                self.tpd.annotate(sym, annot);
+            }
+            stats.push(self.type_def(s)?);
+        }
+        let tpt = self.tpt(k[0])?;
+        let tpe = self.tpd.tpe(tpt);
+        let stats = self.tpd.list(&stats);
+        Ok(self.bare(T::Block { stats, expr: tpt }, Some(tpe), None))
     }
 }

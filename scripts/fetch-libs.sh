@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Downloads the library jars the VM loads (Scala Native's) and the frontend reads (the Scala
-# standard library's TASTy), and the standard library's sources (`just lib-compile scalalib`), from
-# Maven Central into ref/libs and checks their sha256.
+# standard library's TASTy), the standard library's sources (`just lib-compile scalalib`) and the
+# Scala.js libraries scivolo-js links against, from Maven Central into ref/libs and checks their
+# sha256.
 set -euo pipefail
 dir=$(cd "$(dirname "$0")/.." && pwd)/ref/libs
 mkdir -p "$dir"
@@ -30,4 +31,7 @@ b05fe9855ca50ac60854de6700f518e031df76c85021727505dab660d8757886 org/scala-nativ
 93d310e6cfa45f65e4f099c5d3369879f6b83ad12db2c8bd219df5b961aefb1d org/scala-native/test-interface-sbt-defs_native0.5_3/0.5.12/test-interface-sbt-defs_native0.5_3-0.5.12.jar
 b844bf6fb3080c73df6b9c523b7a69b9ef4a980bb15e5c37c35443d1d0b0e0cd org/scala-lang/scala-library/3.9.0/scala-library-3.9.0.jar
 6a1405c0b617e51f02a22ff63d6df1e572ab49c158e2aa9bccd0327d1a4ec1cc org/scala-lang/scala-library/3.9.0/scala-library-3.9.0-sources.jar
+aedc43bf2c51e66bc6c6ff2bd5ab0a7829788b6b601ca7271b0cf79cf5fb9caf org/scala-js/scalajs-javalib/1.22.0/scalajs-javalib-1.22.0.jar
+1a455701f5683d3bf7c509ebd80bc8f08f882fe478a9be1a87d6b65dea0642c2 org/scala-js/scalajs-scalalib_2.13/3.9.0/scalajs-scalalib_2.13-3.9.0.jar
+b2d2299545962a3b8ae9e9e04dcc2a158a6ee3fbae9117ef3348a118a5192ede org/scala-js/scalajs-library_2.13/1.22.0/scalajs-library_2.13-1.22.0.jar
 EOF

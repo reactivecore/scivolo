@@ -7,15 +7,16 @@ use super::{Refusal, Unpickler};
 use crate::defn::ref_type;
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::TName;
-use tasty::tags::{MACRO, OBJECT};
-use tasty::{Kind, NodeId, Type};
+use tasty::tags::{CASE, EXPLICITtpt, GIVEN, MACRO, OBJECT};
+use tasty::{Flags, Kind, NodeId, Symbol, Type};
 
 const NO_RUNTIME: Refusal = "a library without scala.quoted.runtime.Expr";
+const PATTERN_SHAPE: Refusal = "a quote pattern of another shape read from TASTy";
 
 impl Unpickler<'_> {
-    /// Whether the body read is a macro's.
-    pub fn in_macro(&self) -> bool {
-        self.u.symbol(self.meth).flags.has(MACRO)
+    /// Whether quotes and splices are read: in a macro's body, or in a whole file.
+    pub fn reads_quotes(&self) -> bool {
+        self.stubs.is_some() || self.u.symbol(self.meth).flags.has(MACRO)
     }
 
     /// `SPLICE`.
@@ -26,6 +27,70 @@ impl Unpickler<'_> {
     /// `QUOTE`.
     pub fn quote(&mut self, id: NodeId) -> Result<TNodeId, Refusal> {
         self.runtime_call(id, "quote")
+    }
+
+    /// `QUOTEPATTERN`: `'{ body }` or `'[ body ]` matched with `quotes`, with its type bindings,
+    /// which its case defined.
+    pub fn quote_pattern(&mut self, id: NodeId) -> Result<TNodeId, Refusal> {
+        let k = self.kids(id);
+        let [body, quotes, tpe, bindings @ ..] = &k[..] else { return Err(PATTERN_SHAPE) };
+        let bindings = bindings.iter().map(|&b| self.tpt(b)).collect::<Result<Vec<_>, _>>()?;
+        for &b in &bindings {
+            self.pattern_given(b)?;
+        }
+        let quotes = self.term(*quotes)?;
+        let body = match self.tag(*body) {
+            EXPLICITtpt => self.tpt(*body)?,
+            _ => self.term(*body)?,
+        };
+        let (tpe, bindings) = (self.ty(*tpe), self.tpd.list(&bindings));
+        Ok(self.bare(T::QuotePattern { bindings, body, quotes }, Some(tpe), None))
+    }
+
+    /// Defines the given `t$givenN: Type[t]` the encoding of a quote pattern binds for its type
+    /// variable `binding`, numbered after those of the same name before (dotty's
+    /// `QuotePatterns.encode`).
+    fn pattern_given(&mut self, binding: TNodeId) -> Result<(), Refusal> {
+        let t = self.tpd.sym(binding).ok_or(PATTERN_SHAPE)?;
+        let stem = format!("{}$given", self.u.symbol(t).name);
+        let numbered = |n: &str| n.strip_prefix(&stem).is_some_and(|d| d.parse::<u32>().is_ok());
+        let before = self.tpd.pattern_givens().filter(|&g| numbered(&self.u.symbol(g).name)).count();
+        let name = format!("{stem}{}", before + 1);
+        let given = self.u.define(Symbol {
+            name,
+            kind: Kind::Val,
+            owner: Some(self.owner),
+            flags: Flags::default().with(GIVEN).with(CASE),
+            target: None,
+            is_extern: false,
+            derived: false,
+            decls: Vec::new(),
+            tree: None,
+        });
+        self.u.unenter(given);
+        let tycon = self.u.class_ref(tasty::defn::QUOTED_TYPE);
+        let arg = self.u.intern_type(Type::Sym(None, t));
+        let info = self.u.intern_applied(tycon, &[arg]);
+        self.u.set_info(given, info);
+        self.tpd.set_pattern_given(t, given);
+        Ok(())
+    }
+
+    /// `SPLICEPATTERN`: `$body`, or `$body[typeargs](args)`.
+    pub fn splice_pattern(&mut self, id: NodeId) -> Result<TNodeId, Refusal> {
+        let k = self.kids(id);
+        let [body, tpe, rest @ ..] = &k[..] else { return Err(PATTERN_SHAPE) };
+        let body = self.term(*body)?;
+        let (mut typeargs, mut args) = (Vec::new(), Vec::new());
+        for &a in rest {
+            match self.tag(a) {
+                EXPLICITtpt => typeargs.push(self.tpt(a)?),
+                _ => args.push(self.term(a)?),
+            }
+        }
+        let tpe = self.ty(*tpe);
+        let (typeargs, args) = (self.tpd.list(&typeargs), self.tpd.list(&args));
+        Ok(self.bare(T::SplicePattern { body, typeargs, args }, Some(tpe), None))
     }
 
     /// `scala.quoted.runtime.Expr.<name>[T](e)` of the expression and type tree at `id`.

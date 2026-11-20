@@ -22,8 +22,8 @@ fn avoided_at(u: &mut Universe, t: TypeId, v: i8) -> Approx {
                 return Approx::Exact(t);
             }
             approx::derived(u, &parts, &[], v, &mut |u, p| match (p[0], p[1]) {
-                (ANY, b) => b,
-                (a, ANY) => a,
+                (a, b) if is_any(u, a) => b,
+                (a, b) if is_any(u, b) => a,
                 (a, b) => u.intern_type(Type::And(a, b)),
             })
         }
@@ -178,6 +178,11 @@ fn static_prefix(u: &mut Universe, t: TypeId) -> bool {
         _ => return true,
     };
     u.symbol(s).kind == Kind::Package || u.is_static_symbol(s) && prefix.is_none_or(|p| static_prefix(u, p))
+}
+
+/// Whether `t` is `scala.Any`, however its prefix is written.
+fn is_any(u: &mut Universe, t: TypeId) -> bool {
+    t == ANY || u.class_symbol(t).is_some_and(|c| u.class_symbol(ANY) == Some(c))
 }
 
 /// `t` with the types it is made of avoided, each at their upper bound.
