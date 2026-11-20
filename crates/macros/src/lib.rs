@@ -118,6 +118,7 @@ impl VmMacros<'_> {
         *lent.3 = std::mem::take(&mut host.fresh);
         self.sources = std::mem::take(&mut host.sources);
         let from_tasty = self.tasty_refusal(&result);
+        let unsupported = self.vm.take_unsupported();
         match (result, host.refusal.take()) {
             (_, Some(why)) if why == reflect::SEARCH => {
                 Err(host.typer.wanted.map_or(MacroError::Unsupported(why), MacroError::Search))
@@ -125,6 +126,9 @@ impl VmMacros<'_> {
             (_, Some(why)) => Err(MacroError::Unsupported(why)),
             _ if let Some(why) = from_tasty => {
                 Err(refused(&format!("a macro implementation read from TASTy: {why}")))
+            }
+            _ if let Some(what) = unsupported => {
+                Err(refused(&format!("a macro implementation the VM cannot run: {what}")))
             }
             _ if host.reported.iter().any(|r| r.0 == Level::Error) => {
                 Err(MacroError::Reported(std::mem::take(&mut host.reported)))

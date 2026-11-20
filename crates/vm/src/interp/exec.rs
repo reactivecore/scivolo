@@ -159,6 +159,7 @@ impl Vm {
                             None => return Err(u),
                         },
                     };
+                    self.note_thrown(exc);
                     match unwind {
                         Some(h) => {
                             slots[h.0 as usize] = exc as u64;

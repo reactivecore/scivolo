@@ -42,6 +42,11 @@ impl Universe {
         id
     }
 
+    /// Makes the definition at `tree` stand for symbol `s` defined at another tree.
+    pub fn enter_tree_alias(&mut self, tree: (crate::FileId, crate::NodeId), s: SymbolId) {
+        self.by_tree.insert(tree, s);
+    }
+
     /// Drops the name index and `this` type of `owner`, the names a package was found to get from
     /// no class file, and what `changed` drops; takes its type parameters from its declarations
     /// again.

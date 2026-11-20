@@ -44,7 +44,10 @@ impl Unpickler<'_> {
                 _ => {}
             }
         }
-        Ok(locals)
+        let own = |p: &Self, &l: &SymbolId| {
+            p.u.symbol(l).tree.is_some_and(|(f, d)| f == p.file && stats.contains(&d))
+        };
+        Ok(locals.into_iter().filter(|l| own(self, l)).collect())
     }
 
     /// `INLINED`: an expansion inlined into the body, after the definitions binding its

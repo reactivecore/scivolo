@@ -174,8 +174,16 @@ fn method_type(l: &mut Lower, result: TypeId) -> TypeId {
 }
 
 /// Stable prefix `p` as a tree in `class`: `this` of a class, a static object or one seen from
-/// outside it through its value (dotty's `fixThis`), values selected on such paths.
+/// outside it through its value (dotty's `fixThis`), values selected on such paths, also by name.
 fn path(l: &mut Lower, class: SymbolId, p: TypeId, span: Span) -> Result<TNodeId> {
+    let by_name = match *l.u.ty(p) {
+        Type::TermRef(q, n) => l.u.resolve(q, n, false).map(|s| (q, s)),
+        _ => None,
+    };
+    if let Some((q, s)) = by_name {
+        let resolved = l.u.intern_type(Type::Sym(Some(q), s));
+        return path(l, class, resolved, span);
+    }
     match *l.u.ty(p) {
         Type::This(c) => {
             let c = l.u.class_symbol(c).expect("a class's this");

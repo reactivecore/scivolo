@@ -4,17 +4,18 @@
 //! The tags of the quotes of a file read from TASTy, which dotty's `Staging` finds after the
 //! pickler and our typer while typing a source (`record_quote_tags`).
 
+mod evidence;
 mod quotes;
 
-use crate::defn::ref_type;
 use crate::tpd::{TNodeId, Tpd, Tree as T};
 use quotes::Quotes;
 use rustc_hash::FxHashSet;
-use tasty::{Kind, SymbolId, Type, TypeId, Universe};
+use tasty::{Kind, SymbolId, TypeId, Universe};
 
 /// Records the tags of the quotes at level 0 of unit `root` read from TASTy (`Tpd::quote_tags`):
-/// for each abstract type of level 0 a quote's body refers to outside its splices, the `Type`
-/// parameter of an enclosing method or the given of an enclosing quote pattern standing for it.
+/// for each abstract type of level 0 a quote's body refers to outside its splices, aliases
+/// dealiased, the `Type` parameter of an enclosing method, the implicit or given member of an
+/// enclosing class or the given of an enclosing quote pattern standing for it.
 /// A type without one gets no tag, which the lowering refuses.
 pub fn quote_tags(u: &mut Universe, tpd: &mut Tpd, root: TNodeId) {
     let Some(quotes) = Quotes::of(u) else { return };
@@ -52,6 +53,11 @@ impl Healer<'_> {
                 }
             }
             T::CaseDef { pat, .. } => self.pattern_evidence(pat),
+            T::TypeDef { .. } => {
+                if let Some(c) = self.tpd.sym(t).filter(|&c| self.u.is_class(c)) {
+                    self.member_evidence(c);
+                }
+            }
             _ => {}
         }
         if self.level == 0 {
@@ -67,10 +73,11 @@ impl Healer<'_> {
             Some(s) if s == self.quotes.splice => self.level -= 1,
             _ => {}
         }
-        if let T::QuotePattern { body, .. } = *self.tpd.tree(t)
+        if let T::QuotePattern { body, bindings, .. } = *self.tpd.tree(t)
             && self.level == 0
         {
-            self.record(t, body);
+            let roots = [&[body][..], self.tpd.items(bindings)].concat();
+            self.record_all(t, roots);
         }
         for c in self.tpd.children(t) {
             self.walk(c);
@@ -118,21 +125,33 @@ impl Healer<'_> {
 
     /// Records the tags of `quote` of body `body`.
     fn record(&mut self, quote: TNodeId, body: TNodeId) {
-        let (mut todo, mut defined, mut used) = (vec![body], FxHashSet::default(), Vec::new());
+        self.record_all(quote, vec![body]);
+    }
+
+    /// Records the tags of `quote` of the trees `todo`: the types of their trees, aliases
+    /// dealiased, and the bounds of the type variables they bind.
+    fn record_all(&mut self, quote: TNodeId, mut todo: Vec<TNodeId>) {
+        let (mut defined, mut used, mut seen) = (FxHashSet::default(), Vec::new(), FxHashSet::default());
         while let Some(t) = todo.pop() {
             let node = self.tpd.get(t);
+            let mut types: Vec<TypeId> = node.tpe.into_iter().collect();
             if matches!(node.tree, T::ValDef { .. } | T::DefDef { .. } | T::TypeDef { .. } | T::Bind { .. }) {
                 defined.extend(node.sym);
+                let bound = node.sym.filter(|&s| self.u.symbol(s).kind == Kind::Type);
+                types.extend(bound.map(|s| self.u.info(s)));
             }
-            if let Some(tpe) = node.tpe {
+            while let Some(tpe) = types.pop() {
+                let mut aliased = Vec::new();
                 self.u.map_type(tpe, &mut |u, x| {
                     if let Some(s) = this_or_local(u, x)
                         && !used.contains(&s)
                     {
                         used.push(s);
                     }
+                    aliased.extend(u.referenced_alias(x));
                     None
                 });
+                types.extend(aliased.into_iter().filter(|&a| seen.insert(a)));
             }
             if self.called(t) != Some(self.quotes.splice) {
                 todo.extend(self.tpd.children(t).iter().rev());
@@ -158,37 +177,5 @@ impl Healer<'_> {
         matches!(self.u.symbol(s).kind, Kind::Type | Kind::TypeParam)
             && !self.u.is_static_symbol(s)
             && self.u.alias_of(s).is_none()
-    }
-
-    /// Adds parameter `p`, if it is a `Type[T]` of a type `T` of level 0, as the evidence of `T`.
-    fn parameter_evidence(&mut self, p: TNodeId) {
-        let (T::ValDef { .. }, Some(s)) = (self.tpd.tree(p), self.tpd.sym(p)) else { return };
-        let info = self.u.info(s);
-        let Type::Applied(tycon, args) = *self.u.ty(info) else { return };
-        if self.u.class_symbol(tycon) != Some(self.quotes.type_class) {
-            return;
-        }
-        let Some(&arg) = self.u.types_of(args).first() else { return };
-        if let Some(t) = this_or_local(self.u, arg) {
-            let path = ref_type(self.u, None, s);
-            self.evidence.push((t, path));
-        }
-    }
-
-    /// Adds the givens of the type variables of the quote patterns in `pat` as their evidence.
-    fn pattern_evidence(&mut self, pat: TNodeId) {
-        let mut todo = vec![pat];
-        while let Some(t) = todo.pop() {
-            if let T::QuotePattern { bindings, .. } = *self.tpd.tree(t) {
-                for b in self.tpd.items(bindings).to_vec() {
-                    let Some(v) = self.tpd.sym(b) else { continue };
-                    if let Some(given) = self.tpd.pattern_given(v) {
-                        let path = self.u.intern_type(Type::Sym(None, given));
-                        self.evidence.push((v, path));
-                    }
-                }
-            }
-            todo.extend(self.tpd.children(t));
-        }
     }
 }

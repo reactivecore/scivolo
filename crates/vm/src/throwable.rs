@@ -149,7 +149,9 @@ impl Vm {
         Some(Frame { class, method, file, line })
     }
 
-    fn string_getter(&mut self, obj: usize, name: &str) -> Option<String> {
+    /// Calls the public no-argument method `name` of `obj` returning a `String`; `None` if `obj`
+    /// or the result is null or the call fails.
+    pub fn string_getter(&mut self, obj: usize, name: &str) -> Option<String> {
         let s = self.call_getter(obj, name, STRING)?;
         self.read_string(s as usize).ok()
     }

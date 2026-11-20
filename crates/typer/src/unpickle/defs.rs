@@ -49,6 +49,11 @@ impl Unpickler<'_> {
             return Err("definition of another kind read from TASTy");
         };
         let (params, body) = (parts.params.to_vec(), parts.body.to_vec());
+        let outer = std::mem::replace(&mut self.owner, sym);
+        if let Some(&r) = body.get(1) {
+            self.define_type_binds(r);
+        }
+        self.owner = outer;
         let mut paramss = Vec::new();
         for clause in tasty::param_tree_clauses(self.ast(), &params) {
             let params: Vec<NodeId> =

@@ -92,14 +92,25 @@ impl Unpickler<'_> {
         };
         let info = self.u.info(sym);
         self.check(info)?;
+        self.note_pattern_given(sym, info);
         let body = self.term(k[1])?;
         let name = self.tname(id, false);
         let tpe = self.u.intern_type(Type::Sym(None, sym));
         Ok(self.bare(T::Bind { name, body }, Some(tpe), Some(sym)))
     }
 
-    /// Defines the type variables pattern `pat` binds, before types refer to them.
-    fn define_type_binds(&mut self, pat: NodeId) {
+    /// Defines the type variables the patterns under `pat` bind, before types refer to them; for
+    /// a method body also those an inferred type outside their case refers to, as TASTy before
+    /// 3.4 may (dotty's `TreeUnpickler` creates a symbol where it is first referred to).
+    pub fn define_type_binds(&mut self, pat: NodeId) {
+        self.define_type_bind(pat);
+        for c in self.kids(pat) {
+            self.define_type_binds(c);
+        }
+    }
+
+    /// Defines the type variable at `pat` if it is a type `BIND` not yet defined.
+    fn define_type_bind(&mut self, pat: NodeId) {
         let k = self.kids(pat);
         let is_type =
             |p: &Self| p.tag(pat) == BIND && matches!(p.tag(p.ast().deref(k[0])), TYPEBOUNDS | TYPEBOUNDStpt);
@@ -118,9 +129,6 @@ impl Unpickler<'_> {
             self.u.unenter(s);
             let info = self.ty(k[0]);
             self.u.set_info(s, info);
-        }
-        for c in k {
-            self.define_type_binds(c);
         }
     }
 
@@ -169,15 +177,21 @@ impl Unpickler<'_> {
         Ok(self.bare(T::Alternative { trees }, Some(tpe), None))
     }
 
-    /// `UNAPPLY`: the extractor, its implicit arguments and patterns, of the type the tree states.
+    /// `UNAPPLY`: the extractor, its implicit arguments and patterns, of the type the tree states;
+    /// a quote pattern as TASTy before 3.5 encodes it read as that quote pattern.
     pub fn unapply(&mut self, id: NodeId) -> Result<TNodeId, Refusal> {
         let k = self.kids(id);
         let fun = self.term(k[0])?;
+        let encoded = self.alias_pattern_types(id, fun)?;
         let n = k[1..].iter().take_while(|&&a| self.tag(a) == IMPLICITarg).count();
         let implicits =
             k[1..1 + n].iter().map(|&a| self.term(self.kids(a)[0])).collect::<Result<Vec<_>, _>>()?;
         let tpe = self.ty(k[1 + n]);
         let patterns = k[2 + n..].iter().map(|&p| self.term(p)).collect::<Result<Vec<_>, _>>()?;
+        if encoded {
+            let pattern = self.decoded_pattern(fun, &implicits, &patterns)?;
+            return Ok(self.bare(pattern, Some(tpe), None));
+        }
         let (implicits, patterns) = (self.tpd.list(&implicits), self.tpd.list(&patterns));
         Ok(self.bare(T::UnApply { fun, implicits, patterns }, Some(tpe), None))
     }
