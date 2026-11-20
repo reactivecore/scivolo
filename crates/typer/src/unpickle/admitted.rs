@@ -46,6 +46,7 @@ fn refusal(u: &mut Universe, t: TypeId, bound: &[(tasty::FileId, NameId)]) -> Op
                     None if !is_type && u.name(n) == nme::APPLY && u.poly_function_apply_of(p).is_some() => {
                         None
                     }
+                    None if is_type && class_type_param(u, p, n) => None,
                     None => Some("unresolved reference read from TASTy"),
                 }
             }
@@ -55,4 +56,21 @@ fn refusal(u: &mut Universe, t: TypeId, bound: &[(tasty::FileId, NameId)]) -> Op
         None
     });
     found
+}
+
+/// Whether `p.n` names a type parameter of the class of `p`, as dotty's capture conversion
+/// writes the argument of `t: C[?]` (`t.T`).
+fn class_type_param(u: &mut Universe, p: TypeId, n: NameId) -> bool {
+    let widened = u.widen(p);
+    has_type_param(u, widened, n)
+}
+
+/// Whether the class of `t`, or of a part of intersection `t`, has a type parameter named `n`.
+fn has_type_param(u: &mut Universe, t: TypeId, n: NameId) -> bool {
+    if let Type::And(a, b) = *u.ty(t) {
+        return has_type_param(u, a, n) || has_type_param(u, b, n);
+    }
+    let Some(c) = u.class_symbol(t) else { return false };
+    let name = u.name(n).to_owned();
+    u.type_params(c).iter().any(|&tp| u.symbol(tp).name == name)
 }

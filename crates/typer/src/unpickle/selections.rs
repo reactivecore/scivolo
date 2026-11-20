@@ -64,6 +64,7 @@ impl Unpickler<'_> {
                 (self.at_signature(found, id, is_type)?, revealed)
             }
         };
+        let sym = super::concrete::preferred(self.u, prefix, sym);
         Ok(self.selection(id, qual, prefix, sym, is_type))
     }
 

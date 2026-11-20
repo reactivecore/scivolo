@@ -4,14 +4,46 @@
 mod nir_text;
 
 use lower::FromTasty;
+use nir_text::{Mask, masked};
 use std::collections::BTreeMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use tasty::Universe;
 
-/// The NIR files lowered from TASTy that differ from Scala Native's, each with why the
-/// difference is accepted.
-const ACCEPTED: &[(&str, &str)] = &[];
+/// Why fresh-name numbers differ: dotty numbers fresh names per compilation unit, and all files
+/// of macros.jar come from one source, `Macros.scala`; a TASTy file lowered alone numbers its own
+/// from 1, as dotty's `-from-tasty` does (case 1).
+const FRESH: &str = "fresh names numbered per source, not per TASTy file";
+/// Why columns differ: dotty does not pickle a span whose start and end are those of its
+/// children's, so a point after the start is lost (`PositionPickler`), and its `-from-tasty` run
+/// positions such a tree at its start too (case 1).
+const POINTS: &str = "points not pickled where the span is the children's";
+
+/// Why the bytes of pickled quotes with the same trees differ: the pickler shares a type it has
+/// written before (`SHAREDtype`), which depends on which equal types are the same object in the
+/// compiler (case 1).
+const SHARING: &str = "types of pickled quotes shared by identity";
+/// Why each part a comparison may leave out differs.
+const REASONS: [(Mask, &str); 3] =
+    [(Mask::FreshNumbers, FRESH), (Mask::Columns, POINTS), (Mask::QuoteEncoding, SHARING)];
+
+/// The TASTy files whose NIR differs from Scala Native's in the parts named (`REASONS`); the
+/// columns also in the positions of pickled quotes, which are compared as bytes.
+const ACCEPTED: &[(&str, &[Mask])] = &[
+    ("macrolib.Checks", &[Mask::FreshNumbers, Mask::Columns]),
+    ("macrolib.Chunk", &[Mask::FreshNumbers, Mask::Columns]),
+    ("macrolib.LhReflect", &[Mask::FreshNumbers, Mask::Columns]),
+    ("macrolib.Members", &[Mask::FreshNumbers, Mask::Columns]),
+    ("macrolib.Searches", &[Mask::FreshNumbers, Mask::Columns, Mask::QuoteEncoding]),
+    ("macrolib.Shown", &[Mask::FreshNumbers]),
+    ("macrolib.Slices", &[Mask::FreshNumbers, Mask::Columns, Mask::QuoteEncoding]),
+    ("macrolib.Source", &[Mask::FreshNumbers, Mask::Columns]),
+    ("macrolib.Symbols", &[Mask::FreshNumbers, Mask::Columns]),
+    ("macrolib.Terms", &[Mask::FreshNumbers, Mask::Columns]),
+    ("macrolib.TypeShapes", &[Mask::FreshNumbers, Mask::Columns]),
+    ("macrolib.Warnings", &[Mask::Columns]),
+    ("macrolib.labelled", &[Mask::FreshNumbers, Mask::Columns]),
+];
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -47,6 +79,7 @@ fn macro_library_lowers_from_tasty_as_scala_native_compiles_it() {
     let mut failures = Vec::new();
     for path in paths {
         let top = path.strip_suffix(".tasty").unwrap().replace('/', ".");
+        let masks = ACCEPTED.iter().find(|(t, _)| *t == top).map_or(&[][..], |(_, m)| m);
         let files = match FromTasty::new(&mut open).compile(&top) {
             Ok(files) => files,
             Err(refusal) => {
@@ -55,16 +88,28 @@ fn macro_library_lowers_from_tasty_as_scala_native_compiles_it() {
             }
         };
         let of_file = |name: &&String| **name == top || name.starts_with(&format!("{top}$"));
-        let expected: Vec<&String> = theirs.keys().filter(of_file).collect();
-        let mut ours: Vec<&String> = files.iter().map(|f| &f.name).collect();
+        let mut expected: Vec<(String, &Vec<u8>)> =
+            theirs.iter().filter(|(n, _)| of_file(n)).map(|(n, b)| (masked(n, masks), b)).collect();
+        let mut ours: Vec<(String, &Vec<u8>)> =
+            files.iter().map(|f| (masked(&f.name, masks), &f.bytes)).collect();
+        expected.sort();
         ours.sort();
-        if ours != expected {
-            failures.push(format!("{top}: files {ours:?}, Scala Native {expected:?}"));
+        let names = |files: &[(String, &Vec<u8>)]| files.iter().map(|(n, _)| n.clone()).collect::<Vec<_>>();
+        if names(&ours) != names(&expected) {
+            failures.push(format!("{top}: files {:?}, Scala Native {:?}", names(&ours), names(&expected)));
+            continue;
         }
-        for f in files.iter().filter(|f| !ACCEPTED.iter().any(|(name, _)| *name == f.name)) {
-            let Some(reference) = theirs.get(&f.name) else { continue };
-            if let Some(d) = nir_text::difference(&f.bytes, reference) {
-                failures.push(format!("{}: {}", f.name, d.split("\n\nours:").next().unwrap_or(&d)));
+        while let Some((name, ours)) = ours.pop() {
+            let same_name = expected.iter().enumerate().filter(|(_, (n, _))| *n == name);
+            let mut differences = same_name.map(|(i, (_, b))| (i, nir_text::difference(ours, b, masks)));
+            let (i, d) = differences.find(|(_, d)| d.is_none()).unwrap_or_else(|| {
+                let i = expected.iter().position(|(n, _)| *n == name).unwrap();
+                (i, nir_text::difference(ours, expected[i].1, masks))
+            });
+            expected.remove(i);
+            if let Some(d) = d {
+                let accepted = REASONS.iter().filter(|(m, _)| masks.contains(m)).map(|(_, r)| *r);
+                failures.push(format!("{name} (accepted: {:?}): {d}", accepted.collect::<Vec<_>>()));
             }
         }
     }

@@ -11,6 +11,7 @@ mod assign;
 mod cases;
 mod class_defs;
 mod closure_type;
+mod concrete;
 mod defs;
 mod imports;
 mod locals;

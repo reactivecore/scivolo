@@ -72,7 +72,7 @@ fn lowers_as_scala_native(jars: &[PathBuf], dir: &Path, program: &str) {
     assert_eq!(ours, theirs, "{program}: files");
     for f in &files {
         let reference = std::fs::read(dir.join(format!("{}.nir", f.name.replace('.', "/")))).unwrap();
-        if let Some(d) = difference(&f.bytes, &reference) {
+        if let Some(d) = difference(&f.bytes, &reference, &[]) {
             panic!("{program}: {}\n{d}", f.name);
         }
     }

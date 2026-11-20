@@ -136,6 +136,11 @@ impl Unpickler<'_> {
     fn template_part(&mut self, k: NodeId, parts: &mut TemplateParts) -> Result<(), Refusal> {
         let before_constr = parts.constr.is_none();
         match self.tag(k) {
+            PARAM if self.stubs.is_some() => {
+                let accessor = self.param(k)?;
+                self.param_accessor(accessor);
+                parts.body.push(accessor);
+            }
             TYPEPARAM | PARAM => parts.body.push(self.param(k)?),
             SELFDEF => parts.self_ = Some(self.self_def(k, parts.class)?),
             DEFDEF if before_constr => parts.constr = Some(self.member(k)?),
@@ -148,6 +153,15 @@ impl Unpickler<'_> {
             _ => parts.body.push(self.term(k)?),
         }
         Ok(())
+    }
+
+    /// Makes the symbol of class parameter `def`, entered as a parameter, the value it defines
+    /// in its class, as a local class's (`define_definition`).
+    fn param_accessor(&mut self, def: TNodeId) {
+        let Some(s) = self.tpd.sym(def).filter(|&s| self.u.symbol(s).kind == Kind::Param) else { return };
+        self.u.set_kind(s, Kind::Val);
+        let flags = self.u.symbol(s).flags.with(PARAMsetter);
+        self.u.set_flags(s, flags);
     }
 
     /// The self definition at `id` of class `class`; one of another type than the class's own

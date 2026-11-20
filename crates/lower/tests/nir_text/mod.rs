@@ -4,9 +4,103 @@
 
 use nir::{Caches, Pool, Reader, show};
 
+/// A part of NIR text a comparison leaves out.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[allow(dead_code)]
+pub enum Mask {
+    /// The numbers of fresh names, `$1` in `$anonfun$1`.
+    FreshNumbers,
+    /// The columns of positions, and the positions of pickled quotes.
+    Columns,
+    /// How pickled quotes encode their trees: compared as printed, without addresses.
+    QuoteEncoding,
+}
+
+/// `text` with the parts `masks` names replaced by `_`: numbers after a `$` or ending a local
+/// name (`<x1>`), and the last number of a position.
+pub fn masked(text: &str, masks: &[Mask]) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(i) = rest.find(['$', ':', '<', '"']) {
+        let (before, at) = rest.split_at(i);
+        out.push_str(before);
+        let in_names = out.rsplit('\n').next().is_some_and(|l| l.starts_with("names ["));
+        let close = match at.as_bytes()[0] {
+            b'<' => Some('>'),
+            b'"' if in_names => Some('"'),
+            _ => None,
+        };
+        if let Some(close) = close {
+            let name_end = at[1..].find(close).map_or(at.len(), |n| n + 1);
+            let name = masked(&at[1..name_end], masks);
+            let stem = name.trim_end_matches(|c: char| c.is_ascii_digit());
+            let open = &at[..1];
+            match masks.contains(&Mask::FreshNumbers) && stem.len() < name.len() && !stem.is_empty() {
+                true => out.push_str(&format!("{open}{stem}_")),
+                false => out.push_str(&format!("{open}{name}")),
+            }
+            rest = &at[name_end..];
+            continue;
+        }
+        if at.starts_with('"') {
+            let end = at[1..].find('"').map_or(at.len(), |n| n + 2);
+            let quote = masks.contains(&Mask::Columns).then(|| pickled_trees(&at[1..end - 1], masks));
+            match quote.flatten() {
+                Some(trees) => out.push_str(&trees),
+                None => out.push_str(&at[..end]),
+            }
+            rest = &at[end..];
+            continue;
+        }
+        let digits = at[1..].find(|c: char| !c.is_ascii_digit()).map_or(at.len(), |n| n + 1);
+        let line_end = at[digits..].is_empty() || at[digits..].starts_with('\n');
+        let column = out.ends_with(|c: char| c.is_ascii_digit()) && line_end;
+        let mask = match at.as_bytes()[0] {
+            b'$' => masks.contains(&Mask::FreshNumbers),
+            _ => column && masks.contains(&Mask::Columns),
+        };
+        match mask && digits > 1 {
+            true => out.push_str(&format!("{}_", &at[..1])),
+            false => out.push_str(&at[..digits.max(1)]),
+        }
+        rest = &at[digits.max(1)..];
+    }
+    out + rest
+}
+
+/// The trees and names of pickled quote `text`, a TASTy file in base64, without its header and
+/// positions, with `QuoteEncoding` among `masks` without addresses; `None` if it is not one.
+fn pickled_trees(text: &str, masks: &[Mask]) -> Option<String> {
+    const DIGITS: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut bytes = Vec::new();
+    let (mut acc, mut bits) = (0u32, 0);
+    for c in text.bytes().take_while(|&c| c != b'=') {
+        acc = acc << 6 | DIGITS.iter().position(|&d| d == c)? as u32;
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            bytes.push((acc >> bits) as u8);
+        }
+    }
+    let file = tasty::Tasty::parse(&bytes).ok()?;
+    let ast = tasty::Ast::parse(file.section("ASTs")?.bytes).ok()?;
+    let mut trees = tasty::dump(&ast, &file.names).replace('\n', "; ");
+    if masks.contains(&Mask::QuoteEncoding) {
+        let mut out = String::new();
+        let mut parts = trees.split(['@', '#']);
+        out.push_str(parts.next().unwrap_or_default());
+        for part in parts {
+            out.push('_');
+            out.push_str(part.trim_start_matches(|c: char| c.is_ascii_digit()));
+        }
+        trees = out;
+    }
+    Some(format!("<quote {trees}>"))
+}
+
 /// NIR file `data` as text: whether it has entry points, the classes and fields in order, then
-/// the methods sorted.
-fn decoded(data: &[u8]) -> Vec<String> {
+/// the methods sorted, the parts `masks` names left out.
+fn decoded(data: &[u8], masks: &[Mask]) -> Vec<String> {
     let (mut caches, mut pool) = (Caches::default(), Pool::default());
     let mut reader = Reader::new(data, &mut caches, &mut pool).unwrap();
     let entry_points = format!("entry points: {}", reader.prelude.has_entry_points);
@@ -14,16 +108,17 @@ fn decoded(data: &[u8]) -> Vec<String> {
     let is_method =
         |d: &&nir::Defn| matches!(d.kind, nir::DefnKind::Define { .. } | nir::DefnKind::Declare { .. });
     let (methods, others): (Vec<_>, Vec<_>) = defns.iter().partition(is_method);
-    let mut methods: Vec<String> =
-        methods.iter().map(|d| vars_by_name(&show::defn_with_debug_info(&pool, d))).collect();
+    let text = |d: &nir::Defn| masked(&show::defn_with_debug_info(&pool, d), masks);
+    let mut methods: Vec<String> = methods.iter().map(|d| vars_by_name(&text(d))).collect();
     methods.sort();
-    let others = others.iter().map(|d| show::defn_with_debug_info(&pool, d));
+    let others = others.iter().map(|d| text(d));
     std::iter::once(entry_points).chain(others).chain(methods).collect()
 }
 
-/// The first difference of NIR files `ours` and `theirs` as `decoded` gives them, if any.
-pub fn difference(ours: &[u8], theirs: &[u8]) -> Option<String> {
-    let (ours, theirs) = (decoded(ours), decoded(theirs));
+/// The first difference of NIR files `ours` and `theirs` as `decoded` gives them with `masks`, if
+/// any.
+pub fn difference(ours: &[u8], theirs: &[u8], masks: &[Mask]) -> Option<String> {
+    let (ours, theirs) = (decoded(ours, masks), decoded(theirs, masks));
     if let Some((a, b)) = ours.iter().zip(&theirs).find(|(a, b)| a != b) {
         return Some(first_difference(a, b));
     }
