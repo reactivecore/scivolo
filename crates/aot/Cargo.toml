@@ -12,10 +12,10 @@ path = "src/main.rs"
 
 [dependencies]
 clap.workspace = true
-cranelift-codegen = "0.137"
-cranelift-frontend = "0.137"
-cranelift-module = "0.137"
-cranelift-object = "0.137"
+cranelift-codegen = "0.138"
+cranelift-frontend = "0.138"
+cranelift-module = "0.138"
+cranelift-object = "0.138"
 dist.workspace = true
 libimage.workspace = true
 libs.workspace = true
