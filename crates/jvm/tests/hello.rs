@@ -862,8 +862,8 @@ fn an_alias_of_the_unit_a_library_class_refers_to_is_completed() {
 /// `scala.collection.+:.unapply`'s parameter `C & SeqOps[A, CC, C]` erases as dotty's does.
 #[test]
 fn a_type_parameter_in_a_scala2_intersection_erases_to_its_bound() {
-    let code = "package scala\nimport scala.language.`2.13`\ntrait Ops[A, C]\n\
-                object Dom { def one[A, C <: Ops[A, C]](t: C & Ops[A, C]): Int = 3 }\n";
+    let code = "package scala.collection\nimport scala.language.`2.13`\n\
+                object Dom { def one[A, C <: SeqOps[A, Seq, C]](t: C & SeqOps[A, Seq, C]): Int = 3 }\n";
     let sources = written("scala2dominator", &[("dom.scala", code)]);
     let out = root().join("tmp/jvm-test/scala2dominator-out");
     let _ = std::fs::remove_dir_all(&out);
@@ -874,9 +874,9 @@ fn a_type_parameter_in_a_scala2_intersection_erases_to_its_bound() {
         .output()
         .expect("running scivolo-jvm");
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
-    let class = std::fs::read(out.join("scala/Dom$.class")).expect("scala/Dom$.class");
-    let descriptor = b"(Lscala/Ops;)I";
-    assert!(class.windows(descriptor.len()).any(|w| w == descriptor), "one erases to (Ops)Int");
+    let class = std::fs::read(out.join("scala/collection/Dom$.class")).expect("Dom$.class");
+    let descriptor = b"(Lscala/collection/SeqOps;)I";
+    assert!(class.windows(descriptor.len()).any(|w| w == descriptor), "one erases to (SeqOps)Int");
 }
 
 #[test]
