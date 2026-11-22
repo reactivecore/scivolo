@@ -146,7 +146,7 @@ fn is_instance_of(
     }
     if let (Erased::Prim(c), Some(f)) = (&test, found) {
         let name = |p: char| primitive_class_name(p).unwrap_or_default();
-        if !super::sensical::might_be_subtype_at_runtime(l, &name(*c), &name(f)) {
+        if *c == f || !super::sensical::might_be_subtype_at_runtime(l, &name(*c), &name(f)) {
             return Ok(constant(l, expr, *c == f));
         }
     }
