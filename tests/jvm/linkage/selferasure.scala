@@ -1,12 +1,14 @@
 package selferasure
 
 abstract class Tree
+class Leaf extends Tree
 
 trait WithEndMarker:
   self: Tree =>
   final def dropEndMarker(): self.type = this
   def asThis: this.type = this
   def twice = dropEndMarker().dropEndMarker()
+  def castThis(t: Tree): this.type = t.asInstanceOf[this.type]
 
 trait Typed[A]:
   self: Tree =>
@@ -20,3 +22,5 @@ object Main:
     println(Def().dropEndMarker() != null)
     println(Def().twice.isInstanceOf[Def])
     println(Def().typed.elems("a"))
+    val tree: Tree & WithEndMarker = Def()
+    println(tree.castThis(Leaf()).isInstanceOf[Leaf])

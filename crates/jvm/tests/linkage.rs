@@ -95,7 +95,7 @@ fn hoisted_super_arguments_are_polymorphic() {
 }
 
 /// `self.type` and `this.type` of a trait with a self type erase to the self type's class, also in
-/// generic signatures; the code verifies and runs.
+/// generic signatures and as a cast's target; the code verifies and runs.
 #[test]
 fn this_types_of_traits_with_self_types_erase_to_the_self_type() {
     let out = compile("selferasure");
@@ -110,7 +110,7 @@ fn this_types_of_traits_with_self_types_erase_to_the_self_type() {
     let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "selferasure.Main"]).output();
     let run = run.expect("running java");
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
-    assert_eq!(String::from_utf8_lossy(&run.stdout), "true\ntrue\nList(a)\n");
+    assert_eq!(String::from_utf8_lossy(&run.stdout), "true\ntrue\nList(a)\ntrue\n");
 }
 
 /// A `Null$` call in a branch of a join of type `Null` jumps without being replaced by `null`;

@@ -35,10 +35,11 @@ impl Universe {
         }
     }
 
-    /// The erasure of `t` where values are boxed: a value class as itself, `c.this` as `c`.
+    /// The erasure of `t` where values are boxed: a value class as itself, `c.this` as `c` or, for
+    /// a class with a self type, as that type.
     pub fn erase_boxed(&mut self, t: TypeId) -> Erased {
         if let Type::This(c) = *self.ty(t) {
-            return self.erase_boxed(c);
+            return self.erase_self_type(c).unwrap_or_else(|| self.erase_boxed(c));
         }
         match self.value_class(t) {
             Some(c) => Erased::Class(self.erased_class_name(c)),
