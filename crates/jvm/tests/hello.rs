@@ -154,6 +154,22 @@ fn an_imported_jdk_class_beside_an_outer_definition_of_its_name_is_ambiguous() {
     refuses("jdkproxyouter", code, "ambiguous reference");
 }
 
+/// The implementation of the super accessor of `scala.collection.mutable.Cloneable`, read from
+/// the standard library's TASTy, is `ACC_SYNTHETIC`, as dotty's.
+#[test]
+fn super_accessors_of_standard_library_traits_are_synthetic() {
+    let code = "class Clones extends scala.collection.mutable.Cloneable[Clones]\n";
+    let sources = written("libsuper-src", &[("libsuper.scala", code)]);
+    let (out, compiled) = compile("libsuper", &sources[0]);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let class = classfile::read(&std::fs::read(out.join("Clones.class")).expect("Clones.class")).unwrap();
+    let accessor = class.methods.iter().find(|m| m.name == "scala$collection$mutable$Cloneable$$super$clone");
+    assert_eq!(
+        accessor.expect("the super accessor").access,
+        classfile::ACC_PUBLIC | classfile::ACC_SYNTHETIC
+    );
+}
+
 #[test]
 fn switches_on_binders_of_char_alternatives_run_on_the_jvm() {
     runs_on_the_jvm("charalternatives", "charalternatives");

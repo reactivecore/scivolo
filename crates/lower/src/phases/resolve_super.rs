@@ -96,7 +96,7 @@ pub fn decompose<'a>(l: &Lower, acc: SymbolId, name: &'a str) -> Option<(&'a str
 }
 
 /// The implementation in `class` of super accessor `acc` of a library trait, at `span`; an
-/// artifact unless the trait is Scala 2's (dotty's Scala 2 accessors are no artifacts).
+/// artifact unless the trait is read from a Scala 2 pickle, whose accessors are no artifacts.
 fn library_implementation(l: &mut Lower, class: SymbolId, acc: SymbolId, span: Span) -> Result<TNodeId> {
     let (expanded, renamed) = (l.u.symbol(acc).name.clone(), l.u.symbol(acc).target.clone());
     let (name, mix) = decompose(l, acc, &expanded).expect("a super accessor name");
@@ -108,8 +108,8 @@ fn library_implementation(l: &mut Lower, class: SymbolId, acc: SymbolId, span: S
     let owner = l.u.symbol(target).owner.expect("a member's owner");
     let this = l.u.this_type(class);
     let info = l.u.member_info(this, acc);
-    let scala2 = l.u.symbol(acc).owner.is_some_and(|o| l.u.is_scala2(o));
-    let flags = match scala2 {
+    let pickled = l.u.symbol(acc).owner.is_some_and(|o| l.u.symbol(o).tree.is_none() && l.u.is_scala2(o));
+    let flags = match pickled {
         true => Flags::default(),
         false => Flags::default().with(ARTIFACT),
     };
