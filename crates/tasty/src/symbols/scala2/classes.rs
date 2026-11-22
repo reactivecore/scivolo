@@ -10,7 +10,7 @@ use super::flags as f;
 use super::format::{CLASSsym, MODULEsym};
 use super::symbols::Header;
 use super::{Sym, Unpickler};
-use crate::tags::{CASE, FINAL, OBJECT};
+use crate::tags::{FINAL, OBJECT};
 
 impl Unpickler {
     /// Enters the class root, the object's class root or the object root; skips another symbol
@@ -61,16 +61,4 @@ impl Unpickler {
         self.enter(u, i, h, s)?;
         Ok(Sym::Known(s))
     }
-}
-
-/// Whether class `c` is the class of the companion object of a case class.
-pub fn is_case_companion(u: &Universe, c: SymbolId) -> bool {
-    let (Some(owner), Some(class)) = (u.symbol(c).owner, u.symbol(c).name.strip_suffix('$')) else {
-        return false;
-    };
-    let decls = &u.symbol(owner).decls;
-    decls.iter().any(|&d| {
-        let d = u.symbol(d);
-        d.name == class && d.kind == Kind::Class && d.flags.has(CASE)
-    })
 }

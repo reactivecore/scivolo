@@ -47,11 +47,11 @@ annotation arguments.
   an implicit member is refused. A pickle entered while another one was and
   that refers to a symbol of it is refused with it when that one is refused, or when the member it
   refers to is (eager entering of cyclic pickles binds symbols before their types are read).
-- **Refused by name**, until ported: super types, path-dependent and dependent method types,
-  a structural (term) member of a refinement, a refinement referring to its `this`, an existential
-  dotty cannot eliminate (`FailureToEliminateExistential`), classes and objects of classes,
-  expanded names and super accessors, macros, the extractor (`unapply`) of a case class (also of
-  a value class); extending a class as the next section says. The extractor needs lowering.
+- **Refused by name**, until ported: super types, path-dependent types other than through a
+  method's value parameter, a structural (term) member of a refinement, a refinement referring to
+  its `this`, an existential dotty cannot eliminate (`FailureToEliminateExistential`), classes and
+  objects of classes, expanded names and super accessors, macros; extending a class as the next
+  section says.
 
 ## Differences from dotty
 - An unapplied class type constructor (`Functor[List]`) stays the class reference; dotty

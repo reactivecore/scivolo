@@ -113,8 +113,9 @@ fn javax_classes_of_a_jar_are_used() {
 /// implicit, generic, of an array, with a private value, with a universal trait) through their
 /// extension methods, boxed in arrays, collections and generic calls, and matched by type,
 /// universal.scala a class and a value class extending a Scala 2 universal trait, dependent.scala
-/// calling methods of dependent method types (`rep.R`, `s.type`, implicit and in later lists).
-const SCALA2_PROGRAMS: [(&str, &str, &str); 14] = [
+/// calling methods of dependent method types (`rep.R`, `s.type`, implicit and in later lists),
+/// extractors.scala matching Scala 2 case classes (nested, generic, repeated, value class).
+const SCALA2_PROGRAMS: [(&str, &str, &str); 15] = [
     ("tests/jvm/javajar/scala2.scala", "tests/jvm/javajar/legacy/legacy.jar", "Scala2"),
     ("tests/jvm/javajar/scala2_shadow.scala", "tests/jvm/javajar/legacy/legacy.jar", "Scala2Shadow"),
     ("tests/jvm/scala2/basics/basics.scala", "tests/jvm/scala2/basics/basics.jar", "Basics"),
@@ -137,6 +138,11 @@ const SCALA2_PROGRAMS: [(&str, &str, &str); 14] = [
         "Universal",
     ),
     ("tests/jvm/scala2/dependent/dependent.scala", "tests/jvm/scala2/dependent/dependent.jar", "Dependent"),
+    (
+        "tests/jvm/scala2/extractors/extractors.scala",
+        "tests/jvm/scala2/extractors/extractors.jar",
+        "Extractors",
+    ),
 ];
 
 /// scivolo-jvm compiles the `SCALA2_PROGRAMS` against their jars, read from the classes' Scala 2
@@ -166,9 +172,8 @@ fn scala2_class_files_are_read() {
 /// Scala 2 classes of their jars, by name: refused/nested_refused.scala uses an object whose
 /// parent was entered while a refused class (with an implicit member not read) was and refers to
 /// it; refused/existential.scala calls a method of an existential type dotty approximates,
-/// refused/structural.scala one of a structural type; refused/private_within.scala a member `private[refused]`, which dotty rejects;
-/// shapes/case_match.scala matches on a Scala 2 case class; secret.scala extends a trait with a
-/// private `val`, memo.scala one with a private `lazy val`, effect.scala one with a `val` of type
+/// refused/structural.scala one of a structural type; refused/private_within.scala a member
+/// `private[refused]`, which dotty rejects; secret.scala extends a trait with a private `val`, memo.scala one with a private `lazy val`, effect.scala one with a `val` of type
 /// `Unit` whose getter Scala 2 erases to `()V` (dotty's class lacks it: `NoSuchMethodError`);
 /// macros.scala calls a Scala 2 macro, which dotty rejects too; and
 /// guard.scala and value.scala call a method and a value class's extension method whose erasure
@@ -183,7 +188,6 @@ fn scala2_constructs_not_read_are_refused_by_name() {
         ("refused/existential", "`refused.Lib$.fbounded` of a jar: an existential type that is no wildcard"),
         ("refused/structural", "`refused.Lib$.struct` of a jar: a structural member `size`"),
         ("refused/private_within", "inaccessible member"),
-        ("shapes/case_match", "`shapes.Rect$.unapply` of a jar: the extractor of a case class"),
         (
             "mixins/secret",
             "Scala 2 class `mixins.Secret` of a jar: its abstract method \
@@ -277,4 +281,25 @@ fn scala2_class_files_are_used_as_dotty_uses_them() {
     let class = classfile::read(&bytes).unwrap();
     let nested = class.inner_classes.iter().find(|c| c.inner == "shapes/Tools$Nested$").expect("an entry");
     assert_eq!(nested.flags, classfile::ACC_PUBLIC | classfile::ACC_STATIC);
+}
+
+/// tests/jvm/scala2/extractors/extractors.scala matches a Scala 2 case class with a repeated
+/// parameter as dotty does: through its case accessors when the pattern has one argument per
+/// accessor (`Prefixed(p, xs*)`), through `unapplySeq` otherwise (`Many(a, rest*)`).
+#[test]
+fn scala2_case_classes_are_matched_by_accessors_as_in_dotty() {
+    let source = root().join("tests/jvm/scala2/extractors/extractors.scala");
+    let jar = root().join("tests/jvm/scala2/extractors/extractors.jar");
+    let out = root().join("tmp/jvm-test/scala2-accessors");
+    let _ = std::fs::remove_dir_all(&out);
+    run(Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
+        .arg("--cp")
+        .arg(&jar)
+        .arg("-d")
+        .arg(&out)
+        .arg(&source));
+    let bytes = std::fs::read(out.join("Extractors$.class")).unwrap();
+    let text = String::from_utf8_lossy(&bytes);
+    assert!(text.contains("(Lextractors/Many;)Lscala/Option;"));
+    assert!(!text.contains("(Lextractors/Prefixed;)Lscala/Option;"));
 }

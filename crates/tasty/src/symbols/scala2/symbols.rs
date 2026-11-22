@@ -6,7 +6,6 @@
 use super::super::builtin::synthetic;
 use super::super::encoded_names::decode;
 use super::super::{Kind, SymbolId, Universe};
-use super::classes::is_case_companion;
 use super::flags as f;
 use super::format::{
     ALIASsym, CLASSsym, EXTMODCLASSref, EXTref, MODULEsym, NONEsym, REFINE_CLASS, TYPEsym, VALsym,
@@ -25,9 +24,6 @@ pub struct Header {
     pub within: Option<usize>,
     pub info: usize,
 }
-
-/// The names of the extractors of a case class's companion, which pattern matching calls.
-const UNAPPLIES: [&str; 2] = ["unapply", "unapplySeq"];
 
 /// The name of a trait's initializer in pickles (dotty's `nme.TRAIT_CONSTRUCTOR`).
 const TRAIT_CONSTRUCTOR: &str = "$init$";
@@ -86,7 +82,7 @@ impl Unpickler {
 
     /// Enters member entry `i` of class `owner`, or refuses its name: a value, variable, method,
     /// type member, or a class or object of an object; a class or object of a class, an expanded
-    /// name, a macro, the extractor of a case class and a private lazy value of a trait are
+    /// name, a macro and a private lazy value of a trait are
     /// refused; a private class parameter's getter waits for `private_values`; other private
     /// members, existential and stray type parameters (i12641), case accessors `x$access$N` and
     /// extension methods of an object are skipped.
@@ -120,9 +116,6 @@ impl Unpickler {
             CLASSsym | MODULEsym if flags & f::EXPANDEDNAME != 0 => Some("an expanded name"),
             CLASSsym | MODULEsym => return self.class_or_object(u, i, h, owner, &name),
             _ if flags & f::MACRO != 0 => Some("a macro"),
-            _ if UNAPPLIES.contains(&name.as_str()) && is_case_companion(u, owner) => {
-                Some("the extractor of a case class")
-            }
             _ if flags & (f::EXPANDEDNAME | f::SUPERACCESSOR) != 0 => Some("an expanded name"),
             TYPEsym | ALIASsym => None,
             _ if !method => Some("a field without accessor"),
