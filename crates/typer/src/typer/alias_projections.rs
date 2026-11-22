@@ -55,7 +55,7 @@ impl Typer<'_> {
     pub fn applies_unreduced_alias_member(&mut self, t: TypeId) -> bool {
         let mut found = false;
         self.u.map_type(t, &mut |u, part| {
-            let Some((tycon, _)) = u.applied(part) else { return None };
+            let (tycon, _) = u.applied(part)?;
             let Type::Sym(Some(pre), s) = *u.ty(tycon) else { return None };
             let member = !u.is_class(s) && u.symbol(s).owner.is_some_and(|o| u.is_class(o));
             if !member || !matches!(u.ty(pre), Type::Skolem(..) | Type::Applied(..)) {
