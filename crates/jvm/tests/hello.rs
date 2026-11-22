@@ -368,6 +368,11 @@ fn statics_run_on_the_jvm() {
 }
 
 #[test]
+fn lambdas_of_static_methods_run_on_the_jvm() {
+    runs_on_the_jvm("staticlocals", "Staticlocals");
+}
+
+#[test]
 fn javaenums_run_on_the_jvm() {
     runs_on_the_jvm("javaenums", "Javaenums");
 }
