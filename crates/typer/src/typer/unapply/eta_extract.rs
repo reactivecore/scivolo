@@ -4,7 +4,6 @@
 use super::super::Typer;
 use super::fun::view_may_supply;
 use crate::ctx::Ctx;
-use crate::defn;
 use names::nme;
 use syntax::ast::Span;
 use tasty::{SymbolId, TypeId};
@@ -26,11 +25,8 @@ pub fn eta_may_extract(t: &mut Typer<'_>, s: SymbolId, span: Span, ctx: Ctx) -> 
     }
     parts.push(result);
 
-    let Some(class) = t.resolve_full_name(&format!("scala.Function{}", parts.len() - 1), true) else {
-        return true;
-    };
-    let site = defn::type_ref(t.u, class);
-    let site = t.u.intern_applied(site, &parts);
+    let Some(function) = t.function_class(parts.len() - 1) else { return true };
+    let site = t.u.intern_applied(function, &parts);
     let eta = t.build().ident(s, site, span);
     [nme::UNAPPLY, nme::UNAPPLY_SEQ]
         .into_iter()
