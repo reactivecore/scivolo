@@ -2,6 +2,7 @@
 //   compiler/src/dotty/tools/dotc/typer/Applications.scala
 
 mod alias;
+mod eta_extract;
 mod extractor;
 mod fun;
 mod implicits;

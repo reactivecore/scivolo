@@ -4,14 +4,13 @@
 
 use super::super::implicits::Goal;
 use super::super::{Pt, Typer};
+use super::eta_extract::eta_may_extract;
 use super::{UnapplyPattern, proto};
 use crate::ctx::{Ctx, Mode};
-use crate::defn;
 use crate::tpd::TNodeId;
 use names::nme;
 use syntax::ast::{NodeId, Span, TName, Tree};
 use syntax::diag::Level;
-use tasty::{SymbolId, TypeId};
 
 /// The refusal of an extractor whose selected method is not `unapply` or `unapplySeq`.
 const NOT_AN_EXTRACTOR: &str = "not an extractor";
@@ -165,37 +164,9 @@ fn names_no_extractor(t: &mut Typer<'_>, qual: NodeId, ctx: Ctx) -> bool {
     }
 }
 
-/// Whether the eta-expansion of method `s` at `span`, as `(c: Int) => Literal(c)` of
-/// `def Literal(c: Int)(using Context)`, may have a member `unapply` or `unapplySeq` through an
-/// extension method or an implicit view; also if its function type is not known.
-fn eta_may_extract(t: &mut Typer<'_>, s: SymbolId, span: Span, ctx: Ctx) -> bool {
-    let info = t.u.info(s);
-    let info = t.u.poly(info).map_or(info, |p| p.result);
-    let Some(m) = t.u.method(info).filter(|m| !m.implicit) else { return true };
-    let mut parts: Vec<TypeId> = m.params.iter().map(|&(_, p)| p).collect();
-    let mut result = m.result;
-    while let Some(r) = t.u.method(result) {
-        if !r.implicit {
-            return true;
-        }
-        result = r.result;
-    }
-    parts.push(result);
-
-    let Some(class) = t.resolve_full_name(&format!("scala.Function{}", parts.len() - 1), true) else {
-        return true;
-    };
-    let site = defn::type_ref(t.u, class);
-    let site = t.u.intern_applied(site, &parts);
-    let eta = t.build().ident(s, site, span);
-    [nme::UNAPPLY, nme::UNAPPLY_SEQ]
-        .into_iter()
-        .any(|name| t.extension_visible(name, ctx) || view_may_supply(t, eta, name, ctx))
-}
-
 /// Whether an implicit conversion or an extension method of an implicit value may give `qual`
 /// a member `name`.
-fn view_may_supply(t: &mut Typer<'_>, qual: TNodeId, name: &str, ctx: Ctx) -> bool {
+pub fn view_may_supply(t: &mut Typer<'_>, qual: TNodeId, name: &str, ctx: Ctx) -> bool {
     let reported = t.diags.items.len();
     let (found, clean, _) = t.speculatively(|t| t.viewed(qual, Goal::Member(name), ctx));
     t.retract_diags(reported);
