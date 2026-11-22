@@ -116,9 +116,12 @@ fn javax_classes_of_a_jar_are_used() {
 /// calling methods of dependent method types (`rep.R`, `s.type`, implicit and in later lists) and
 /// of singleton types of values, extractors.scala matching Scala 2 case classes (nested, generic,
 /// repeated, value class), nested.scala creating, extending and matching classes, objects and
-/// traits nested in classes and traits and calling methods of type projections (`Outer#Inner`).
-const SCALA2_PROGRAMS: [(&str, &str, &str); 16] = [
+/// traits nested in classes and traits and calling methods of type projections (`Outer#Inner`),
+/// secret.scala and memo.scala extending traits with a private `val` and a private `lazy val`.
+const SCALA2_PROGRAMS: [(&str, &str, &str); 18] = [
     ("tests/jvm/scala2/nested/nested.scala", "tests/jvm/scala2/nested/nested.jar", "Nested"),
+    ("tests/jvm/scala2/mixins/secret.scala", "tests/jvm/scala2/mixins/mixins.jar", "SecretMain"),
+    ("tests/jvm/scala2/mixins/memo.scala", "tests/jvm/scala2/mixins/mixins.jar", "MemoMain"),
     ("tests/jvm/javajar/scala2.scala", "tests/jvm/javajar/legacy/legacy.jar", "Scala2"),
     ("tests/jvm/javajar/scala2_shadow.scala", "tests/jvm/javajar/legacy/legacy.jar", "Scala2Shadow"),
     ("tests/jvm/scala2/basics/basics.scala", "tests/jvm/scala2/basics/basics.jar", "Basics"),
@@ -176,7 +179,7 @@ fn scala2_class_files_are_read() {
 /// parent was entered while a refused class (with an implicit member not read) was and refers to
 /// it; refused/existential.scala calls a method of an existential type dotty approximates,
 /// refused/structural.scala one of a structural type; refused/private_within.scala a member
-/// `private[refused]`, which dotty rejects; secret.scala extends a trait with a private `val`, memo.scala one with a private `lazy val`, effect.scala one with a `val` of type
+/// `private[refused]`, which dotty rejects; effect.scala extends a trait with a `val` of type
 /// `Unit` whose getter Scala 2 erases to `()V` (dotty's class lacks it: `NoSuchMethodError`);
 /// macros.scala calls a Scala 2 macro, which dotty rejects too; and
 /// guard.scala and value.scala call a method and a value class's extension method whose erasure
@@ -191,12 +194,6 @@ fn scala2_constructs_not_read_are_refused_by_name() {
         ("refused/existential", "`refused.Lib$.fbounded` of a jar: an existential type that is no wildcard"),
         ("refused/structural", "`refused.Lib$.struct` of a jar: a structural member `size`"),
         ("refused/private_within", "inaccessible member"),
-        (
-            "mixins/secret",
-            "Scala 2 class `mixins.Secret` of a jar: its abstract method \
-             `mixins$Secret$_setter_$mixins$Secret$$hidden_$eq` is not read",
-        ),
-        ("mixins/memo", "Scala 2 class `mixins.Memo` of a jar: its member `once` has a private lazy value"),
         (
             "mixins/effect",
             "Scala 2 member `mixins.Effect.done` of a jar: erased as `done()Lscala/runtime/BoxedUnit;`, \
