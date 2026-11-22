@@ -13,6 +13,7 @@ mod class_info;
 mod control;
 mod delambdafy;
 mod encode;
+mod equality;
 mod expr;
 mod fields;
 mod forwarders;
