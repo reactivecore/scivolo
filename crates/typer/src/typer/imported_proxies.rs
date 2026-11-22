@@ -2,16 +2,18 @@
 //   compiler/src/dotty/tools/dotc/typer/Typer.scala
 
 use super::Typer;
-use super::find_ref::{AMBIGUOUS_REFERENCE, Name};
+use super::find_ref::{AMBIGUOUS_REFERENCE, Name, Prec};
 use crate::ctx::{Ctx, Level, LevelId};
 use tasty::{Kind, SymbolId};
 
 impl Typer<'_> {
     /// Checks term `name` against the constructor proxies of `classes`, which import level `l`
-    /// supplies for it before any other binding (dotty's `findRef` and `checkNotShadowed`):
-    /// without a class taking proxies, `Ok`; else `Err` names what the name refers to:
+    /// supplies for it with precedence `prec` before any other binding (dotty's `findRef` and
+    /// `checkNotShadowed`): without a class taking proxies, `Ok`; else `Err` names what the name
+    /// refers to:
     /// - a definition of `name` outside `l` in this unit makes it ambiguous (E049), as
-    ///   `object K` in `object Outer` beside `import p.K` in `object Outer.Inner`;
+    ///   `object K` in `object Outer` beside `import p.K` in `object Outer.Inner`; so does an
+    ///   outer import of `name` by name beside a wildcard `import p.*`;
     /// - a method, or a term with an `apply`, that an outer import supplies is shadowed by the
     ///   proxy (E177): refused;
     /// - otherwise the proxy, `new K(...)`: "constructor proxy".
@@ -20,13 +22,16 @@ impl Typer<'_> {
         l: LevelId,
         classes: &[SymbolId],
         name: Name,
+        prec: Prec,
         ctx: Ctx,
     ) -> Result<(), &'static str> {
         if !classes.iter().any(|&c| self.needs_constructor_proxies(c)) {
             return Ok(());
         }
         let outer = self.levels.outer(l);
-        if self.defined_outward(outer, name, ctx) {
+        let named_outside =
+            prec == Prec::WildImport && outer.is_some_and(|o| self.outer_named_import(o, name));
+        if named_outside || self.defined_outward(outer, name, ctx) {
             return Err(AMBIGUOUS_REFERENCE);
         }
         let found = outer.map(|o| self.find_ref(name.text, false, Ctx { level: o, ..ctx }));

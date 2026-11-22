@@ -190,18 +190,17 @@ impl Typer<'_> {
                         level = self.levels.outer(last);
                         continue;
                     } else {
-                        let types = (!name.is_type && !ctx.mode.is(Mode::EXTENSION_METHOD))
-                            .then(|| {
-                                self.named_import_ref(i, name.text, true)
-                                    .or_else(|| self.wild_import_ref(i, name.text, true))
-                            })
-                            .flatten();
+                        let term = !name.is_type && !ctx.mode.is(Mode::EXTENSION_METHOD);
+                        let named = term.then(|| self.named_import_ref(i, name.text, true)).flatten();
+                        let prec = if named.is_some() { Prec::NamedImport } else { Prec::WildImport };
+                        let types = named
+                            .or_else(|| term.then(|| self.wild_import_ref(i, name.text, true)).flatten());
                         let classes = types.map(|f| f.syms).unwrap_or_default();
                         if classes.iter().any(|&s| self.is_exported_class(s)) {
                             return Err("constructor proxy of an exported class");
                         }
                         if prev.is_none() {
-                            self.imported_proxy(l, &classes, name, ctx)?;
+                            self.imported_proxy(l, &classes, name, prec, ctx)?;
                         }
                         unimported.extend(self.unimported(i));
                     }
@@ -232,7 +231,7 @@ impl Typer<'_> {
     }
 
     /// Whether an import at `l` or outward imports `name` by name.
-    fn outer_named_import(&mut self, l: LevelId, name: Name) -> bool {
+    pub fn outer_named_import(&mut self, l: LevelId, name: Name) -> bool {
         let mut level = Some(l);
         while let Some(i) = level {
             if let Level::Import(imp) = *self.levels.get(i)
