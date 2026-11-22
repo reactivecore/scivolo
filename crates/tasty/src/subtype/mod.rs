@@ -69,6 +69,12 @@ pub trait TypeVars {
     fn free_var_ids(&self) -> u32 {
         match_types::CASE_VARS
     }
+    /// Sets whether the comparison in progress keeps only necessary constraints, which the
+    /// comparisons of bounds it starts inherit (dotty's `myNecessaryConstraintsOnly`); returns
+    /// the previous setting.
+    fn set_necessary(&mut self, _necessary: bool) -> bool {
+        false
+    }
 }
 
 /// Changes to a constraint: the variables whose bounds or instance differ from before, and
@@ -107,10 +113,12 @@ impl Universe {
 
     fn compare_in(&mut self, a: TypeId, b: TypeId, vars: &mut dyn TypeVars, necessary: bool) -> bool {
         let mark = vars.mark();
+        let saved = vars.set_necessary(necessary);
         let mut c = Cmp::new(self, vars);
         c.necessary = necessary;
         let result = c.recur(a, b);
         drop(c);
+        vars.set_necessary(saved);
         if !result {
             vars.rollback(mark);
         }
@@ -124,10 +132,12 @@ impl Universe {
     pub fn constrain_gadt_in(&mut self, a: TypeId, b: TypeId, vars: &mut dyn TypeVars) -> bool {
         let (mark, gadt_mark) = (vars.mark(), self.gadt().mark());
         let inferring = std::mem::replace(&mut self.gadt_mut().inferring, true);
+        let saved = vars.set_necessary(true);
         let mut c = Cmp::new(self, vars);
         c.necessary = true;
         let result = c.recur(a, b);
         drop(c);
+        vars.set_necessary(saved);
         self.gadt_mut().inferring = inferring;
         if !result {
             vars.rollback(mark);

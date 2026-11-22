@@ -139,6 +139,11 @@ fn shown_arguments_of_parameters_and_union_paths_run_on_the_jvm() {
 }
 
 #[test]
+fn results_bounded_by_a_union_through_a_variable_keep_necessary_constraints() {
+    runs_on_the_jvm("unionclauses", "unionclauses");
+}
+
+#[test]
 fn a_case_class_parameter_capturing_another_parameter_runs_on_the_jvm() {
     runs_on_the_jvm("casecaptures", "casecaptures");
 }
