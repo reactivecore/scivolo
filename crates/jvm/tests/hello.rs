@@ -149,6 +149,11 @@ fn applied_type_members_of_one_name_through_one_path_are_the_same() {
 }
 
 #[test]
+fn members_named_by_refinements_in_type_arguments_are_completed_first() {
+    runs_on_the_jvm("refinedargs", "refinedargs");
+}
+
+#[test]
 fn a_case_class_parameter_capturing_another_parameter_runs_on_the_jvm() {
     runs_on_the_jvm("casecaptures", "casecaptures");
 }
