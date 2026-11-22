@@ -19,7 +19,7 @@ their generic signatures.
   signature is refused.
 - The typer sees the same: a lookup by name hides the library's methods and values the JDK
   lacks (`Universe::jdk_lacking`), and enters the JDK's members of that name where none is
-  left; a method or constructor the JDK has takes the declaration's type, also a parameterless
+  left, else those none of the library's declares (`JarFile`'s constructors); a method or constructor the JDK has takes the declaration's type, also a parameterless
   one the JDK declares with `()` (`def pattern: String`), but one whose parameter clauses
   differ in number otherwise.
 

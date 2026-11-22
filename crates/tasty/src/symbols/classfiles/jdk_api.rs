@@ -25,7 +25,9 @@ impl Universe {
     /// Selects among members `found` of class `owner` those `jdk_lacks` finds, each member
     /// checked once: methods and values, not objects nor members entered from class files. The
     /// others take their types from the JDK (`take_jdk_type`), and are signature polymorphic where
-    /// the JDK's are (javalib's `VarHandle.compareAndSet`).
+    /// the JDK's are (javalib's `VarHandle.compareAndSet`). The JDK's members of their name that
+    /// none of them declares are entered beside them (`JarFile`'s constructor taking a
+    /// `Runtime.Version`).
     pub fn jdk_lacking(&mut self, owner: SymbolId, found: &[SymbolId]) -> Vec<SymbolId> {
         let fresh: Vec<SymbolId> =
             found.iter().copied().filter(|&m| self.jdk_checked.insert(m) && self.is_api_term(m)).collect();
@@ -34,7 +36,7 @@ impl Universe {
         }
         let Some(info) = self.jdk_class_of(owner) else { return Vec::new() };
         let mut lacking = Vec::new();
-        for m in fresh {
+        for &m in &fresh {
             match declaration(self, m, &info) {
                 Some(member) => {
                     self.take_jdk_type(m, member, &info);
@@ -44,6 +46,12 @@ impl Universe {
                 }
                 None => lacking.push(m),
             }
+        }
+        let declared: Vec<String> =
+            found.iter().filter_map(|&m| declaration(self, m, &info).map(|d| d.descriptor.clone())).collect();
+        if !declared.is_empty() {
+            let name = self.symbol(fresh[0]).name.clone();
+            self.enter_jdk_where(owner, &info, |d| d.name == name && !declared.contains(&d.descriptor));
         }
         lacking
     }

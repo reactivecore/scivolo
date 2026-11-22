@@ -86,7 +86,7 @@ impl Universe {
 
     /// Enters into class `c` the members of its JDK class file `info` that `keep` selects and
     /// `c` does not have yet.
-    fn enter_jdk_where(&mut self, c: SymbolId, info: &ClassInfo, keep: impl Fn(&MemberInfo) -> bool) {
+    pub fn enter_jdk_where(&mut self, c: SymbolId, info: &ClassInfo, keep: impl Fn(&MemberInfo) -> bool) {
         let statics = self.symbol(c).flags.has(OBJECT);
         let Some(owners) = library_owners(self, c, statics, info) else { return };
         let members = info.fields.iter().map(|f| (f, false)).chain(info.methods.iter().map(|m| (m, true)));

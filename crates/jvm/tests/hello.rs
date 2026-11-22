@@ -119,6 +119,11 @@ fn parameterless_javalib_methods_take_the_jdk_empty_clause() {
 }
 
 #[test]
+fn jdk_overloads_javalib_lacks_stand_beside_its_own() {
+    runs_on_the_jvm("jdkoverloads", "jdkoverloads");
+}
+
+#[test]
 fn anonymous_class_parents_take_type_arguments_from_the_expected_type() {
     runs_on_the_jvm("anonparentargs", "anonparentargs");
 }
