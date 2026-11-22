@@ -59,7 +59,10 @@ class Sigs[A] {
   def unit(): Unit = ()
   def nothing: Nothing = ???
   def anyRef(x: AnyRef, y: Any): Object = x
+  def nestedValue(g: Gen[Meter]): Gen[Meter] = g
 }
+
+class Gen[A](val a: A) extends AnyVal
 
 class IntBound[T <: Int](val t: T) {
   def get: T = t
@@ -194,6 +197,7 @@ const METHODS: &[(&str, &str, Option<&str>)] = &[
     ("Sigs", "unitAliasBound", Some("<B:Lscala/runtime/BoxedUnit;>(TB;)TB;")),
     ("Sigs", "unitAlias", Some("(Lscala/collection/immutable/List<Ljava/lang/Object;>;)V")),
     ("Sigs", "meterBound", Some("<B:Lsigs/Meter;>(D)D")),
+    ("Sigs", "nestedValue", Some("(D)D")),
     ("Sigs", "hk", Some("<F:Ljava/lang/Object;>(Ljava/lang/Object;)Ljava/lang/Object;")),
     (
         "Sigs",
