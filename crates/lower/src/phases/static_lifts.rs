@@ -3,7 +3,7 @@
 //   compiler/src/dotty/tools/dotc/transform/LambdaLift.scala
 //! The methods lifted from local functions of `@static` methods: on Scala.js, and on the JVM
 //! those loading the object, `@static` members of the object, referred to through its `this`,
-//! which `SelectStatic` keeps as a statement; on the JVM, the others not local to the method by
+//! which `SelectStatic` keeps as a statement; off Scala.js, the others not local to the method by
 //! methods only stay in the object.
 
 use super::lambda_lift::Function;
@@ -38,11 +38,11 @@ pub fn mark(l: &mut Lower, m: SymbolId, f: &Function) {
     l.moved_from.insert(m, object);
 }
 
-/// On the JVM, the object class that local function `local` of an `@static` method stays in when
+/// Off Scala.js, the object class that local function `local` of an `@static` method stays in when
 /// it is not in that method by methods only, as a lambda in a local `val` (dotty's
 /// `logicalOwner` before `MoveStatics`).
 pub fn object_home(l: &Lower, local: SymbolId) -> Option<SymbolId> {
-    if l.backend != Backend::Jvm {
+    if l.backend == Backend::Js {
         return None;
     }
     enclosing_static(l, local).filter(|&(_, by_methods)| !by_methods).map(|(object, _)| object)

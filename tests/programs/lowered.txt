@@ -243,3 +243,4 @@ overloadrefs
 implicitchoice
 closureviews
 ofdims
+staticvallambdas
