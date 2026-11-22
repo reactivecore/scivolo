@@ -144,6 +144,11 @@ fn imported_jdk_classes_shadow_scala_aliases_as_constructor_proxies() {
 }
 
 #[test]
+fn switches_on_binders_of_char_alternatives_run_on_the_jvm() {
+    runs_on_the_jvm("charalternatives", "charalternatives");
+}
+
+#[test]
 fn anonymous_class_parents_take_type_arguments_from_the_expected_type() {
     runs_on_the_jvm("anonparentargs", "anonparentargs");
 }
