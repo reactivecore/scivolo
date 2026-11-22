@@ -13,14 +13,17 @@ mod class_info;
 mod control;
 mod delambdafy;
 mod encode;
+mod equality;
 mod expr;
 mod fields;
 mod forwarders;
+mod hashes;
 mod lambdas;
 mod locals;
 mod method;
 mod ops;
 mod refs;
+mod tries;
 
 use crate::Output;
 use locals::LocalNames;

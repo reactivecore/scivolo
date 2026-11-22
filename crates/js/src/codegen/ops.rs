@@ -31,8 +31,7 @@ enum Primitive {
     Box,
     Unbox,
     Synchronized,
-    /// A primitive this backend does not generate yet: `##`.
-    Unported,
+    Hash,
 }
 
 impl Gen<'_, '_> {
@@ -90,8 +89,9 @@ impl Gen<'_, '_> {
                 let r = receiver_or_refuse(self)?;
                 self.gen_synchronized(r, args[0], stat, pos)?
             }
-            Primitive::Unported => {
-                return unsupported(self.l.tpd.span(t), format!("the primitive `{name}` on Scala.js"));
+            Primitive::Hash => {
+                let r = receiver_or_refuse(self)?;
+                self.gen_hash(r, pos)?
             }
         }))
     }
@@ -125,7 +125,7 @@ impl Gen<'_, '_> {
         match name.as_str() {
             _ if any && any_op => Some(Primitive::Simple),
             nme::SYNCHRONIZED if any => Some(Primitive::Synchronized),
-            nme::HASHHASH if any => Some(Primitive::Unported),
+            nme::HASHHASH if any => Some(Primitive::Hash),
             nme::ADD if owner == defn.string => Some(Primitive::Concat),
             _ if array_op && self.l.is_known(owner, Known::Array) => Some(Primitive::Array),
             nme::THROW if self.l.u.symbol(owner).name == nme::OPS_PACKAGE => Some(Primitive::Throw),
