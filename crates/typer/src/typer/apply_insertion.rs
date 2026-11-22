@@ -70,7 +70,8 @@ impl Typer<'_> {
         {
             return Ok(apply);
         }
-        let sym = match self.choose(&found.syms, Some(tpe), pt, ctx) {
+        let syms = self.accessible_alternatives(found.syms.clone(), tpe, ctx);
+        let sym = match self.choose(&syms, Some(tpe), pt, ctx) {
             Err(_) if self.unusable_for_inference(pt) => return Ok(self.error_tree(self.tpd.span(f))),
             chosen => chosen.map_err(|e| e.what)?,
         };
