@@ -124,6 +124,36 @@ fn several_files_run_on_the_jvm() {
 }
 
 #[test]
+fn returns_from_methods_of_inherited_result_types_run_on_the_jvm() {
+    runs_on_the_jvm("inheritedreturns", "inheritedreturns");
+}
+
+#[test]
+fn non_public_givens_of_inline_bodies_run_on_the_jvm() {
+    runs_on_the_jvm("inlinegivens", "inlinegivens");
+}
+
+#[test]
+fn shown_arguments_of_parameters_and_union_paths_run_on_the_jvm() {
+    runs_on_the_jvm("shownargs", "shownargs");
+}
+
+#[test]
+fn results_bounded_by_a_union_through_a_variable_keep_necessary_constraints() {
+    runs_on_the_jvm("unionclauses", "unionclauses");
+}
+
+#[test]
+fn applied_type_members_of_one_name_through_one_path_are_the_same() {
+    runs_on_the_jvm("thistrees", "thistrees");
+}
+
+#[test]
+fn members_named_by_refinements_in_type_arguments_are_completed_first() {
+    runs_on_the_jvm("refinedargs", "refinedargs");
+}
+
+#[test]
 fn a_case_class_parameter_capturing_another_parameter_runs_on_the_jvm() {
     runs_on_the_jvm("casecaptures", "casecaptures");
 }
@@ -1080,4 +1110,29 @@ fn private_static_members_are_named_by_their_object() {
         "dotty's name Base$$$hidden"
     );
     runs_on_the_jvm("privatestatics", "Privatestatics");
+}
+
+#[test]
+fn using_defaults_of_open_and_nullable_types_run_on_the_jvm() {
+    runs_on_the_jvm("showingdefaults", "showingdefaults");
+}
+
+#[test]
+fn extractors_beside_a_method_of_their_name_take_the_alias_companion() {
+    runs_on_the_jvm("aliasextractors", "aliasextractors");
+}
+
+#[test]
+fn curried_calls_of_lifted_arguments_eta_expand_against_a_function_type() {
+    runs_on_the_jvm("liftedeta", "liftedeta");
+}
+
+#[test]
+fn extensions_in_scope_take_receivers_of_wildcard_types() {
+    runs_on_the_jvm("wildcardextensions", "wildcardextensions");
+}
+
+#[test]
+fn implicit_values_fit_their_singleton_types() {
+    runs_on_the_jvm("singletongivens", "singletongivens");
 }

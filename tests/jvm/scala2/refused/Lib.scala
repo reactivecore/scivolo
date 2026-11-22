@@ -5,7 +5,7 @@ trait A extends Any {
 }
 
 class B(val n: Int) extends A {
-  implicit def sized(x: { def size: Int }): Int = 0
+  implicit def sized(x: { def at(i: Int): Int }): Int = 0
 }
 
 class C {
@@ -16,7 +16,7 @@ object AObj extends A
 
 object Lib {
   def fbounded(x: T forSome { type T <: Comparable[T] }): Int = 0
-  def struct(x: { def size: Int }): Int = x.size
+  def struct(x: { def apply(i: Int): Int }): Int = x.apply(0)
   private[refused] def secret: Int = 7
 }
 

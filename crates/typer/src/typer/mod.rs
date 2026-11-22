@@ -176,6 +176,7 @@ mod quote_pattern_checks;
 mod quote_patterns;
 mod quote_tags;
 mod quote_type_bindings;
+mod refined_lookups;
 mod refined_projections;
 mod refined_types;
 mod refinement_members;

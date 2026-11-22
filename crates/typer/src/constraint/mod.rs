@@ -41,6 +41,8 @@ pub struct Constraint {
     checks: u32,
     /// Whether a bound is being propagated from another variable.
     propagating: bool,
+    /// Whether the comparison in progress keeps only necessary constraints.
+    necessary: bool,
     /// The number of variables when each implicit argument search in progress started.
     searches: Vec<usize>,
     /// Whether a lower bound referred to a local symbol defined after its variable and could not
@@ -104,12 +106,12 @@ impl Constraint {
         self.searches.pop();
     }
 
-    /// Whether `v` and `w` may be unified: outside searches, or in an outermost search one made
-    /// by it and one made before it.
+    /// Whether `v` and `w` may be unified: outside searches, or in an outermost search at least
+    /// one made before it.
     fn unifiable(&self, v: VarId, w: VarId) -> bool {
         match self.searches[..] {
             [] => true,
-            [m] => (v.0 as usize >= m) != (w.0 as usize >= m),
+            [m] => (v.0 as usize) < m || (w.0 as usize) < m,
             _ => false,
         }
     }
@@ -133,13 +135,17 @@ impl Constraint {
         ok
     }
 
-    /// Whether `lo <: hi` holds, extending the constraint.
+    /// Whether `lo <: hi` holds, extending the constraint, only necessarily in a necessary
+    /// comparison.
     fn satisfiable(&mut self, u: &mut Universe, lo: TypeId, hi: TypeId) -> bool {
         if self.checks >= MAX_CHECKS {
             return false;
         }
         self.checks += 1;
-        let ok = u.is_subtype_in(lo, hi, self);
+        let ok = match self.necessary {
+            true => u.is_necessary_subtype_in(lo, hi, self),
+            false => u.is_subtype_in(lo, hi, self),
+        };
         self.checks -= 1;
         ok
     }
@@ -312,6 +318,10 @@ impl TypeVars for Constraint {
         let now: Vec<(usize, Entry)> =
             before.into_iter().filter(|&(i, e)| self.vars[i] != e).map(|(i, _)| (i, self.vars[i])).collect();
         Changes { vars: now.iter().map(|&(i, _)| VarId(i as u32)).collect(), redo: Box::new(now) }
+    }
+
+    fn set_necessary(&mut self, necessary: bool) -> bool {
+        std::mem::replace(&mut self.necessary, necessary)
     }
 
     fn redo(&mut self, changes: Changes) {
