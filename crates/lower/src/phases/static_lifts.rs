@@ -11,7 +11,7 @@ use super::walk::subtrees;
 use crate::{Backend, Lower};
 use syntax::ast::Span;
 use tasty::{Kind, SymbolId};
-use typer::tpd::TNodeId;
+use typer::tpd::{TNodeId, Tree};
 
 /// The object of the `@static` method local function `local` is in, and whether `local` is in
 /// it by methods only (dotty's `isLocalToScalaStatic`).
@@ -50,7 +50,7 @@ pub fn object_home(l: &Lower, local: SymbolId) -> Option<SymbolId> {
 
 /// On the JVM, marks the `functions` of `@static` methods that load their object's module, as
 /// dotty's lifted functions using the object's `this` do: the local methods and the lambdas
-/// referring to or enclosing one. Those not in their method by methods only, as a local method
+/// referring to one. Those not in their method by methods only, as a local method
 /// in a local `val`, become instance methods of the object.
 pub fn module_loads(l: &Lower, functions: &mut [Function]) {
     if l.backend != Backend::Jvm {
@@ -68,7 +68,9 @@ pub fn module_loads(l: &Lower, functions: &mut [Function]) {
             if functions[i].module {
                 continue;
             }
-            let uses = subtrees(l.tpd, functions[i].def).into_iter().filter_map(|t| l.tpd.sym(t));
+            let refs = subtrees(l.tpd, functions[i].def).into_iter();
+            let uses =
+                refs.filter(|&t| !matches!(l.tpd.tree(t), Tree::DefDef { .. })).filter_map(|t| l.tpd.sym(t));
             let loading: Vec<SymbolId> =
                 statics.iter().filter(|&&j| functions[j].module).map(|&j| functions[j].sym).collect();
             if uses.into_iter().any(|s| loading.contains(&s)) {

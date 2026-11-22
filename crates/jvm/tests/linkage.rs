@@ -296,6 +296,15 @@ fn generic_value_class_calls_on_receivers_evaluated_once() {
     assert!(stored < scala2.find("valueclasses/Box$.MODULE$").expect("the extension's object"), "{scala2}");
 }
 
+#[test]
+fn lambdas_defining_local_methods_of_static_methods_stay_static() {
+    let out = compile("staticlambdas");
+    let Some(text) = javap(&out, "Staticunused") else { return };
+    assert!(!text.contains("Staticunused$.MODULE$"), "{text}");
+    let Some(object) = javap(&out, "Staticunused$") else { return };
+    assert!(object.contains("public static final int Staticunused$$_$_$$anonfun$1(int);"), "{object}");
+}
+
 /// Without Scala Native's library on the class path its API does not exist, as for dotty.
 #[test]
 fn scala_native_api_without_its_jar_is_refused() {
