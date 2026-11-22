@@ -118,11 +118,12 @@ impl Gen<'_, '_> {
     /// Determines the IR name of class `c` (dotty's `encodeClassName`): of a Java object, its
     /// class's.
     pub fn class_name(&mut self, c: SymbolId) -> Result<ClassName> {
-        let c = match self.l.u.is_module_class(c) && self.l.u.is_java_defined(c) {
-            true => self.l.u.source_module(c).and_then(|m| self.l.u.companion_class(m)).unwrap_or(c),
-            false => c,
-        };
+        let java = self.l.u.is_java_defined(c) || lower::is_jdk_object(self.l.u, c);
         let binary = self.l.u.binary_name(c);
+        let binary = match self.l.u.is_module_class(c) && java {
+            true => binary.strip_suffix('$').unwrap_or(&binary).to_owned(),
+            false => binary,
+        };
         ir(ClassName::new(class_name_of(&binary)))
     }
 

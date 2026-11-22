@@ -24,6 +24,13 @@ impl Gen<'_, '_> {
         c == self.l.u.defn().string || boxed || name == tasty::defn::BOXED_UNIT || name == BOXED_UNIT_CLASS
     }
 
+    /// Tells whether member `m` is static (dotty's `JavaStatic`): flagged so, or a member of the
+    /// object of a Java class.
+    pub fn is_java_static(&self, m: SymbolId) -> bool {
+        let owner = self.l.u.symbol(m).owner;
+        self.l.u.symbol(m).flags.has(STATIC) || owner.is_some_and(|o| lower::is_jdk_object(self.l.u, o))
+    }
+
     /// Strips the type arguments from function `fun` of a call (dotty's `qualifierOf` and the
     /// symbol of a `TypeApply`).
     pub fn called_fun(&self, fun: TNodeId) -> TNodeId {
@@ -106,7 +113,7 @@ impl Gen<'_, '_> {
         if self.is_delambdafy_target(m) {
             return self.gen_apply_inline(t, fun, args);
         }
-        if self.l.u.symbol(m).flags.has(STATIC) {
+        if self.is_java_static(m) {
             let args = self.gen_args(m, args)?;
             return self.apply_static(m, args, &pos);
         }
