@@ -155,15 +155,13 @@ impl Gen<'_, '_> {
         Ok(Tree::new(TreeKind::Select { qualifier: Box::new(qualifier), field, tpe }, pos))
     }
 
-    /// Generates assignment `lhs = rhs` at `pos`; refuses an assignment to a static field and to
-    /// a member of another prefix than `this` or an object.
+    /// Generates assignment `lhs = rhs` at `pos`; refuses an assignment to a static field of
+    /// another unit and to a member of another prefix than `this` or an object.
     pub fn gen_assign(&mut self, lhs: TNodeId, rhs: TNodeId, pos: Position) -> Result<Tree> {
         let s = self.l.tpd.sym(lhs).expect("an assigned symbol");
-        if self.l.u.symbol(s).flags.has(STATIC) {
-            return unsupported(self.l.tpd.span(lhs), "an assignment to a static field on Scala.js");
-        }
         let member = self.l.u.symbol(s).owner.is_some_and(|o| self.l.u.is_class(o));
         let target = match *self.l.tpd.tree(lhs) {
+            _ if self.l.u.symbol(s).flags.has(STATIC) => self.static_field_target(s, lhs, pos.clone())?,
             typer::tpd::Tree::Select { qualifier, .. } => {
                 self.field(s, Qualifier::Tree(qualifier), pos.clone(), lhs)?
             }
@@ -180,5 +178,16 @@ impl Gen<'_, '_> {
         };
         let rhs = self.gen_expr(rhs)?;
         Ok(Tree::new(TreeKind::Assign { lhs: Box::new(target), rhs: Box::new(rhs) }, pos))
+    }
+
+    /// Selects static field `f`, assigned by `lhs`, of the class being generated (dotty's
+    /// `genAssignableField` of a `JavaStatic` symbol).
+    fn static_field_target(&mut self, f: SymbolId, lhs: TNodeId, pos: Position) -> Result<Tree> {
+        if self.l.u.symbol(f).owner != self.class {
+            return unsupported(self.l.tpd.span(lhs), "an assignment to a static field on Scala.js");
+        }
+        let tpe = ir_type(&self.symbol_erasure(f))?;
+        let field = self.field_ident(f, &pos)?;
+        Ok(Tree::new(TreeKind::SelectStatic { field, tpe }, pos))
     }
 }
