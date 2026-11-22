@@ -4,7 +4,8 @@
 //! Alternatives narrowed by the shapes of function arguments without parameter types (dotty's
 //! `typeShape`, `normArg`, `narrowByShapes`).
 
-use super::applicability::{applicable, rigid_param_types};
+use super::applicability::rigid_param_types;
+use super::named::applicable_to_proto;
 use super::{MODIFIED_FUNCTION, Resolution, UNDECIDED};
 use crate::typer::Typer;
 use syntax::ast::flags;
@@ -26,12 +27,12 @@ impl Resolution {
         if !args.iter().any(|&a| unknown_param_function(t, a).is_some()) {
             return Ok(alts.to_vec());
         }
-        if args.iter().any(|&a| matches!(t.ast.tree(a), Tree::NamedArg { .. })) {
-            return Err("overloads with named and function arguments");
-        }
-
         let mut shapes = Vec::new();
         for (i, &a) in args.iter().enumerate() {
+            if let Tree::NamedArg { arg, .. } = *t.ast.tree(a) {
+                shapes.push(type_shape(t, arg, false)?);
+                continue;
+            }
             let a = unblocked_all(t.ast, a);
             let tupled = self.tupled_arg(t, a, i, alts)?;
             shapes.push(type_shape(t, a, tupled)?);
@@ -39,7 +40,8 @@ impl Resolution {
 
         let mut narrowed = Vec::new();
         for &alt in alts {
-            if applicable(t, alt, self.prefix, &shapes, views, ctx).ok_or(UNDECIDED)? {
+            let fits = applicable_to_proto(t, alt, self.prefix, (proto, &shapes), views, ctx);
+            if fits.ok_or(UNDECIDED)? {
                 narrowed.push(alt);
             }
         }

@@ -124,6 +124,11 @@ fn jdk_overloads_javalib_lacks_stand_beside_its_own() {
 }
 
 #[test]
+fn overloads_narrow_by_shapes_of_named_function_arguments() {
+    runs_on_the_jvm("namedshapes", "namedshapes");
+}
+
+#[test]
 fn anonymous_class_parents_take_type_arguments_from_the_expected_type() {
     runs_on_the_jvm("anonparentargs", "anonparentargs");
 }
