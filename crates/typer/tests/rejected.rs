@@ -914,3 +914,37 @@ object Test:
     let refusal = "unsupported member of a type applying an alias member of a skolem or class type";
     check(&[(ops, refusal)], &[]);
 }
+
+/// The constructor proxy of a class imported by name or by a wildcard, here without a JDK: an
+/// outer definition of its name, or an outer import of it by name beside a wildcard import,
+/// makes it ambiguous (E049), a term with an `apply` an outer
+/// import supplies is shadowed by it (E177); otherwise it is the class's constructor.
+#[test]
+fn imported_constructor_proxies_beside_outer_terms_of_their_names() {
+    let class = "package p:\n  class K(s: String)\n";
+    let outer = "object Outer:\n  object StringBuilder:\n    def apply(s: String): String = \"outer\"\n";
+    let jdk = format!(
+        "{outer}  object Inner:\n    import java.lang.StringBuilder\n    def run = StringBuilder(\"a\")\n"
+    );
+    let defined = "object Outer:\n  object K:\n    def apply(s: String): String = \"outer\"\n";
+    let named = format!("{class}{defined}  object Inner:\n    import p.K\n    def run = K(\"a\")\n");
+    let wild = format!("{class}{defined}  object Inner:\n    import p.*\n    def run = K(\"a\")\n");
+    let other = "package r:\n  object K:\n    def apply(s: String): String = \"outer\"\n";
+    let inner = "object Outer:\n  object Inner:\n    import p.K\n    def run = K(\"a\")\n";
+    let shadowed = format!("{class}{other}import r.K\n{inner}");
+    let plain = "package r:\n  object K:\n    val x = 1\n";
+    let unshadowed = format!("{class}{plain}import r.K\n{inner}");
+    let wild_inner = "object Outer:\n  object Inner:\n    import p.*\n    def run = K(\"a\")\n";
+    let named_outside = format!("{class}{other}import r.K\n{wild_inner}");
+    let ambiguous = "unsupported ambiguous reference";
+    check(
+        &[
+            (&jdk, ambiguous),
+            (&named, ambiguous),
+            (&wild, ambiguous),
+            (&named_outside, ambiguous),
+            (&shadowed, "unsupported constructor proxy shadowing a term"),
+        ],
+        &[&unshadowed],
+    );
+}

@@ -325,6 +325,38 @@ fn scala2_class_files_are_used_as_dotty_uses_them() {
     assert_eq!(nested.flags, classfile::ACC_PUBLIC | classfile::ACC_STATIC);
 }
 
+/// tests/jvm/scala2/supers/supers.scala implements the super accessors of the traits of a Scala 2
+/// pickle `ACC_PUBLIC` only and those of its own trait `Shifting` also `ACC_SYNTHETIC`, as dotty.
+#[test]
+fn super_accessors_of_scala2_traits_are_not_synthetic() {
+    let source = root().join("tests/jvm/scala2/supers/supers.scala");
+    let jar = root().join("tests/jvm/scala2/supers/supers.jar");
+    let out = root().join("tmp/jvm-test/scala2-supers");
+    let _ = std::fs::remove_dir_all(&out);
+    run(Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
+        .arg("--cp")
+        .arg(&jar)
+        .arg("-d")
+        .arg(&out)
+        .arg(&source));
+    let mut accessors = Vec::new();
+    for name in ["Both", "Stacked", "ShiftedLast", "DoubledLast"] {
+        let class = classfile::read(&std::fs::read(out.join(format!("{name}.class"))).unwrap()).unwrap();
+        let supers = class.methods.into_iter().filter(|m| m.name.contains("$$super$"));
+        accessors.extend(supers.map(|m| format!("{name}.{} {:#06x}", m.name, m.access)));
+    }
+    let dotty_s = [
+        "Both.supers$Twice$$super$f 0x0001",
+        "Both.supers$Twice$$super$g 0x0001",
+        "Stacked.supers$Doubling$$super$push 0x0001",
+        "ShiftedLast.supers$Doubling$$super$push 0x0001",
+        "ShiftedLast.Shifting$$super$push 0x1001",
+        "DoubledLast.Shifting$$super$push 0x1001",
+        "DoubledLast.supers$Doubling$$super$push 0x0001",
+    ];
+    assert_eq!(accessors, dotty_s);
+}
+
 /// tests/jvm/scala2/extractors/extractors.scala matches a Scala 2 case class with a repeated
 /// parameter as dotty does: through its case accessors when the pattern has one argument per
 /// accessor (`Prefixed(p, xs*)`), through `unapplySeq` otherwise (`Many(a, rest*)`).

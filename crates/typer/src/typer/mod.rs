@@ -104,6 +104,7 @@ mod import_alternatives;
 mod import_paths;
 mod import_selectors;
 mod import_tree;
+mod imported_proxies;
 mod imports;
 mod infer;
 mod infix_tuples;

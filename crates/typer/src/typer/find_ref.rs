@@ -190,18 +190,17 @@ impl Typer<'_> {
                         level = self.levels.outer(last);
                         continue;
                     } else {
-                        let types = (!name.is_type && !ctx.mode.is(Mode::EXTENSION_METHOD))
-                            .then(|| {
-                                self.named_import_ref(i, name.text, true)
-                                    .or_else(|| self.wild_import_ref(i, name.text, true))
-                            })
-                            .flatten();
-                        if types.is_some_and(|f| f.syms.iter().any(|&s| self.is_exported_class(s))) {
+                        let term = !name.is_type && !ctx.mode.is(Mode::EXTENSION_METHOD);
+                        let named = term.then(|| self.named_import_ref(i, name.text, true)).flatten();
+                        let prec = if named.is_some() { Prec::NamedImport } else { Prec::WildImport };
+                        let types = named
+                            .or_else(|| term.then(|| self.wild_import_ref(i, name.text, true)).flatten());
+                        let classes = types.map(|f| f.syms).unwrap_or_default();
+                        if classes.iter().any(|&s| self.is_exported_class(s)) {
                             return Err("constructor proxy of an exported class");
                         }
-                        if prev.is_none() && self.imports_jdk_class(i, name.text) {
-                            let outer_def = self.defined_outward(self.levels.outer(l), name, ctx);
-                            return Err(if outer_def { AMBIGUOUS_REFERENCE } else { "constructor proxy" });
+                        if prev.is_none() {
+                            self.imported_proxy(l, &classes, name, prec, ctx)?;
                         }
                         unimported.extend(self.unimported(i));
                     }
@@ -232,7 +231,7 @@ impl Typer<'_> {
     }
 
     /// Whether an import at `l` or outward imports `name` by name.
-    fn outer_named_import(&mut self, l: LevelId, name: Name) -> bool {
+    pub fn outer_named_import(&mut self, l: LevelId, name: Name) -> bool {
         let mut level = Some(l);
         while let Some(i) = level {
             if let Level::Import(imp) = *self.levels.get(i)
@@ -241,20 +240,6 @@ impl Typer<'_> {
                 return true;
             }
             level = self.levels.outer(i);
-        }
-        false
-    }
-
-    /// Whether a scope or class at `level` or outward, or a package in this unit, defines `name`.
-    fn defined_outward(&mut self, mut level: Option<LevelId>, name: Name, ctx: Ctx) -> bool {
-        while let Some(o) = level {
-            let package =
-                matches!(*self.levels.get(o), Level::Members(p) if self.u.symbol(p).kind == Kind::Package);
-            let found = self.defined(o, name, ctx).and_then(|f| self.qualifying(f, o, ctx));
-            if found.is_some_and(|f| !package || self.in_unit(&f.syms)) {
-                return true;
-            }
-            level = self.levels.outer(o);
         }
         false
     }
