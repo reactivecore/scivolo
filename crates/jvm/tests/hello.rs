@@ -1030,3 +1030,13 @@ fn private_static_members_are_named_by_their_object() {
     );
     runs_on_the_jvm("privatestatics", "Privatestatics");
 }
+
+#[test]
+fn using_defaults_of_open_and_nullable_types_run_on_the_jvm() {
+    runs_on_the_jvm("showingdefaults", "showingdefaults");
+}
+
+#[test]
+fn extractors_beside_a_method_of_their_name_take_the_alias_companion() {
+    runs_on_the_jvm("aliasextractors", "aliasextractors");
+}

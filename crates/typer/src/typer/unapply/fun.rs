@@ -6,10 +6,12 @@ use super::super::implicits::Goal;
 use super::super::{Pt, Typer};
 use super::{UnapplyPattern, proto};
 use crate::ctx::{Ctx, Mode};
+use crate::defn;
 use crate::tpd::TNodeId;
 use names::nme;
 use syntax::ast::{NodeId, Span, TName, Tree};
 use syntax::diag::Level;
+use tasty::{SymbolId, TypeId};
 
 /// The refusal of an extractor whose selected method is not `unapply` or `unapplySeq`.
 const NOT_AN_EXTRACTOR: &str = "not an extractor";
@@ -133,8 +135,9 @@ pub fn has_errors_since(t: &Typer<'_>, mark: usize) -> bool {
 }
 
 /// Whether extractor `qual`, `C` or `p.C`, refers to several methods taking explicit arguments,
-/// as `New` imported from `tpd` with `def New(tpt: Tree)` and `def New(tp: Type)`, or `C` to no
-/// term at all, as `Block` inside a class inheriting only `type Block = Trees.Block[Int]`.
+/// as `New` imported from `tpd` with `def New(tpt: Tree)` and `def New(tp: Type)`, to one whose
+/// eta-expansion has no `unapply`, or `C` to no term at all, as `Block` inside a class
+/// inheriting only `type Block = Trees.Block[Int]`.
 fn names_no_extractor(t: &mut Typer<'_>, qual: NodeId, ctx: Ctx) -> bool {
     let (prefix, name) = match *t.ast.tree(qual) {
         Tree::Ident { name } => (None, name),
@@ -156,7 +159,38 @@ fn names_no_extractor(t: &mut Typer<'_>, qual: NodeId, ctx: Ctx) -> bool {
     t.retract_diags(reported);
     let Some(found) = found.ok().filter(|_| clean && !errors) else { return false };
     let Some(found) = found else { return prefix.is_none() };
-    found.syms.len() > 1 && found.syms.iter().all(|&s| t.takes_explicit_args(s))
+    match *found.syms {
+        [s] => t.takes_explicit_args(s) && !eta_may_extract(t, s, t.ast.span(qual), ctx),
+        ref syms => syms.len() > 1 && syms.iter().all(|&s| t.takes_explicit_args(s)),
+    }
+}
+
+/// Whether the eta-expansion of method `s` at `span`, as `(c: Int) => Literal(c)` of
+/// `def Literal(c: Int)(using Context)`, may have a member `unapply` or `unapplySeq` through an
+/// extension method or an implicit view; also if its function type is not known.
+fn eta_may_extract(t: &mut Typer<'_>, s: SymbolId, span: Span, ctx: Ctx) -> bool {
+    let info = t.u.info(s);
+    let info = t.u.poly(info).map_or(info, |p| p.result);
+    let Some(m) = t.u.method(info).filter(|m| !m.implicit) else { return true };
+    let mut parts: Vec<TypeId> = m.params.iter().map(|&(_, p)| p).collect();
+    let mut result = m.result;
+    while let Some(r) = t.u.method(result) {
+        if !r.implicit {
+            return true;
+        }
+        result = r.result;
+    }
+    parts.push(result);
+
+    let Some(class) = t.resolve_full_name(&format!("scala.Function{}", parts.len() - 1), true) else {
+        return true;
+    };
+    let site = defn::type_ref(t.u, class);
+    let site = t.u.intern_applied(site, &parts);
+    let eta = t.build().ident(s, site, span);
+    [nme::UNAPPLY, nme::UNAPPLY_SEQ]
+        .into_iter()
+        .any(|name| t.extension_visible(name, ctx) || view_may_supply(t, eta, name, ctx))
 }
 
 /// Whether an implicit conversion or an extension method of an implicit value may give `qual`
