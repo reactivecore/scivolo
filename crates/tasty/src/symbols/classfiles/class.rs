@@ -8,7 +8,7 @@ use super::super::{Kind, SymbolId, Universe};
 use super::constant::constant_type;
 use super::signature_polymorphic::is_signature_polymorphic;
 use super::signatures::{Sig, Var, bounded_by_object, bounds, cooked};
-use super::{annotation, inner, visibility};
+use super::{annotation, inner, nullness, visibility};
 use crate::tags::{ABSTRACT, FINAL, LOCAL, MUTABLE, OBJECT, PRIVATE, SEALED, STATIC, TRAIT};
 use crate::types::{NameId, Type, TypeId};
 use classfile::{
@@ -149,6 +149,7 @@ pub fn member(
     visibility::qualify(u, s, m.access);
     u.infos.insert(s, info);
     u.classfile_descriptors.insert(s, m.descriptor.clone());
+    nullness::enter(u, s, &m.annotations);
     if !method && m.access & ACC_ENUM != 0 {
         u.classfile_enum_fields.insert(s);
     }
