@@ -103,15 +103,11 @@ fn new_arrays(l: &mut Lower, elem: TypeId, result: TypeId, dims: &[TNodeId], spa
     };
     let (elem_class, result_class) = (literal(l, elem), literal(l, result));
     let int = l.u.class_ref(tasty::defn::INT);
-    let elemtpt = l.type_tree(int, span);
+    let elemtpt = l.type_tree(int, Span::NONE);
     let array = l.u.class_ref(tasty::defn::ARRAY);
     let ints = l.u.intern_applied(array, &[int]);
-    let enclosing = dims.iter().map(|&d| l.tpd.span(d)).reduce(Span::union).unwrap_or(span);
-    let dims_span = match enclosing.exists() && !enclosing.is_inlined_call() {
-        true => Span::new(enclosing.start(), enclosing.end(), enclosing.start()),
-        false => enclosing,
-    };
     let elems = l.tpd.list(dims);
-    let dims = l.tpd.node(Tree::SeqLiteral { elems, elemtpt }, dims_span, Some(ints), None);
+    let dims = l.tpd.node(Tree::SeqLiteral { elems, elemtpt }, Span::NONE, Some(ints), None);
+    let dims = l.positioned(dims);
     Some(l.apply(fun, &[elem_class, result_class, dims], result, span))
 }
