@@ -137,7 +137,7 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
     ("valueclasses", &["Count", "Name"]),
     ("implicitclasses", &["Wrappers"]),
     ("secondaryctors", &["Refs"]),
-    ("mirrorparents", &["Star", "Mark"]),
+    ("mirrorparents", &["Star", "Mark", "Solo"]),
     ("metatargets", &["MetaTargets"]),
     ("doccomments", &["scala/probe/Documented", "scala/probe/Shape"]),
 ];
@@ -181,7 +181,8 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
 /// by name (valueclasses.scala), an implicit class's conversion method shares its parameters'
 /// type trees with the constructor's (implicitclasses.scala), a secondary constructor its type
 /// parameters' bounds as far as they name no type parameter (secondaryctors.scala), a case
-/// object's `Mirror.Singleton` parent sits at the end of its last parent (mirrorparents.scala),
+/// object's `Mirror.Singleton` parent sits at the end of its constructor's and parents' spans,
+/// also where they are synthetic (mirrorparents.scala),
 /// and of two annotations of one class a parameter or value keeps
 /// those meant for it (metatargets.scala), and each documented definition, local ones, auxiliary
 /// constructors, both halves of an object and a variable's setter among them, has its doc comment

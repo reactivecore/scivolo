@@ -49,8 +49,12 @@ fn add_synthetic_members(l: &mut Lower, root: TNodeId, td: TNodeId) -> Result<()
         let mut types = l.u.parents(class);
         types.push(parent);
         l.u.set_parents(class, types);
-        let last = parents.last().map(|&p| l.tpd.span(p)).filter(|s| s.exists());
-        let focus = last.map_or_else(|| l.tpd.span(template).start_pos(), Span::end_pos).to_synthetic();
+        let before = parents.iter().fold(l.tpd.span(constr), |s, &p| s.union(l.tpd.span(p)));
+        let focus = match before.exists() {
+            true => before.end_pos(),
+            false => l.tpd.span(template).start_pos(),
+        };
+        let focus = focus.to_synthetic();
         parents.push(l.type_tree(parent, focus));
     }
     let body = l.tpd.list(&members);
