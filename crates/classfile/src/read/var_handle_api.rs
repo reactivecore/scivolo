@@ -79,5 +79,6 @@ fn method(access: u16, name: &str, descriptor: &str, signature: Option<&str>) ->
         constant: None,
         annotation_default: false,
         param_names: Vec::new(),
+        annotations: Vec::new(),
     }
 }
