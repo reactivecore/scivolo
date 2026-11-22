@@ -379,13 +379,6 @@ fn lambdas_of_static_methods_run_on_the_jvm() {
 }
 
 #[test]
-fn local_methods_in_local_values_of_static_methods_are_refused() {
-    let code = "import scala.annotation.static\nclass S\n\
-                object S { @static def f(n: Int) = { val v = { def h = n; h }; v } }\n";
-    refuses("staticvaldef", code, "local methods in local values of @static methods");
-}
-
-#[test]
 fn javaenums_run_on_the_jvm() {
     runs_on_the_jvm("javaenums", "Javaenums");
 }

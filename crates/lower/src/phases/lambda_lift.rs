@@ -160,7 +160,7 @@ fn prepare(l: &mut Lower, td: TNodeId, pending: &Pending) -> Result<Option<Lifti
     for (i, f) in functions.iter_mut().enumerate() {
         f.this &= !in_static.contains(&i);
     }
-    super::static_lifts::module_loads(l, &mut functions)?;
+    super::static_lifts::module_loads(l, &mut functions);
     super::narrowed::check(l, class, &mut functions)?;
     let methods = methods(l, class, &functions)?;
     Ok(Some(Lifting { td, class, functions, methods, stat_of }))

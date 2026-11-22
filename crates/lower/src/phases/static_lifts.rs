@@ -8,7 +8,7 @@
 
 use super::lambda_lift::Function;
 use super::walk::subtrees;
-use crate::{Backend, Lower, Result, unsupported};
+use crate::{Backend, Lower};
 use syntax::ast::Span;
 use tasty::{Kind, SymbolId};
 use typer::tpd::TNodeId;
@@ -25,12 +25,13 @@ fn enclosing_static(l: &Lower, local: SymbolId) -> Option<(SymbolId, bool)> {
 }
 
 /// Makes method `m` lifted from local function `f` of an `@static` method an `@static` member
-/// moved from that method's object: on Scala.js, and on the JVM if `f` loads the object's module.
+/// moved from that method's object: on Scala.js, and on the JVM if `f` loads the object's module
+/// and is in the method by methods only.
 pub fn mark(l: &mut Lower, m: SymbolId, f: &Function) {
-    if l.backend != Backend::Js && !f.module {
+    let Some((object, by_methods)) = enclosing_static(l, f.sym) else { return };
+    if l.backend != Backend::Js && !(f.module && by_methods) {
         return;
     }
-    let Some((object, _)) = enclosing_static(l, f.sym) else { return };
     let annotation =
         super::casts::class_named(l, tasty::defn::STATIC_ANNOT).expect("scala.annotation.static");
     l.u.annotate(m, annotation);
@@ -49,11 +50,11 @@ pub fn object_home(l: &Lower, local: SymbolId) -> Option<SymbolId> {
 
 /// On the JVM, marks the `functions` of `@static` methods that load their object's module, as
 /// dotty's lifted functions using the object's `this` do: the local methods and the lambdas
-/// referring to or enclosing one. Refuses those not in their method by methods only, as a local
-/// method in a local `val`, which dotty lifts into instance methods of the object.
-pub fn module_loads(l: &Lower, functions: &mut [Function]) -> Result<()> {
+/// referring to or enclosing one. Those not in their method by methods only, as a local method
+/// in a local `val`, become instance methods of the object.
+pub fn module_loads(l: &Lower, functions: &mut [Function]) {
     if l.backend != Backend::Jvm {
-        return Ok(());
+        return;
     }
     let statics: Vec<usize> =
         (0..functions.len()).filter(|&i| enclosing_static(l, functions[i].sym).is_some()).collect();
@@ -76,17 +77,11 @@ pub fn module_loads(l: &Lower, functions: &mut [Function]) -> Result<()> {
             }
         }
     }
+
     for &i in &statics {
-        if functions[i].module
-            && enclosing_static(l, functions[i].sym).is_some_and(|(_, by_methods)| !by_methods)
-        {
-            return unsupported(
-                l.tpd.span(functions[i].def),
-                "local methods in local values of @static methods",
-            );
-        }
+        let f = &mut functions[i];
+        f.this |= f.module && enclosing_static(l, f.sym).is_some_and(|(_, by_methods)| !by_methods);
     }
-    Ok(())
 }
 
 /// Refers to lifted static method `m` at `span`: through the `this` of the object `mark` made it

@@ -15,10 +15,11 @@ use tasty::SymbolId;
 /// if it needs `this` or on Scala.js, else its top-level class, of the object a function of an
 /// `@static` method stays in (`static_lifts::object_home`) before moving (dotty's `logicOwner`).
 pub fn home(l: &Lower, class: SymbolId, f: &Function) -> SymbolId {
+    let class = super::static_lifts::object_home(l, f.sym).unwrap_or(class);
     match f.into {
         Some(c) => c,
         None if f.this || l.backend == crate::Backend::Js => class,
-        None => top_level(l, super::static_lifts::object_home(l, f.sym).unwrap_or(class)),
+        None => top_level(l, class),
     }
 }
 
