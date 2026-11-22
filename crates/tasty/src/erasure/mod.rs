@@ -107,8 +107,8 @@ impl Universe {
                 let args = self.types_of(args).to_vec();
                 self.erase_applied(tycon, &args)
             }
-            Type::This(c)
-            | Type::Alias(c)
+            Type::This(c) => self.erase_self_type(c).unwrap_or_else(|| self.erase(c)),
+            Type::Alias(c)
             | Type::Bounds(_, c)
             | Type::Annotated(c, _)
             | Type::Flexible(c)
@@ -150,14 +150,6 @@ impl Universe {
         })?;
         let info = self.info(value);
         (self.class_symbol(info) != Some(c)).then_some(value)
-    }
-
-    /// The erasure of `t` where values are boxed: a value class as itself.
-    pub fn erase_boxed(&mut self, t: TypeId) -> Erased {
-        match self.value_class(t) {
-            Some(c) => Erased::Class(self.erased_class_name(c)),
-            None => self.erase(t),
-        }
     }
 
     /// The qualified name `prefix.name` stands for when no symbol defines it: a class of a

@@ -9,6 +9,8 @@ mod inner;
 mod java_sources;
 mod javalib;
 mod jdk_api;
+mod method_type;
+mod nullness;
 mod params;
 mod scala2_links;
 mod signature_polymorphic;
@@ -18,6 +20,7 @@ mod visibility;
 pub use annotation::Retention;
 pub use classpath::JavaClasses;
 pub use java_sources::{JavaSources, SourceAnnotation, SourceArg};
+pub use nullness::Nullness;
 pub use signature_polymorphic::SignaturePolymorphic;
 
 use super::{Kind, SymbolId, Universe};
