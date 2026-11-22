@@ -9,8 +9,8 @@ use super::refs::Qualifier;
 use super::{Gen, ir, unsupported};
 use lower::Result;
 use sjsir::{
-    ArrayTypeRef, BaseTypeRef, ClassName, Closure, ClosureFlags, LocalIdent, LocalName, MethodName, NewLambdaDescriptor, ParamDef,
-    Position, SimpleMethodName, Tree, TreeKind, Type, TypeRef,
+    ArrayTypeRef, BaseTypeRef, ClassName, Closure, ClosureFlags, LocalIdent, LocalName, MethodName,
+    NewLambdaDescriptor, ParamDef, Position, SimpleMethodName, Tree, TreeKind, Type, TypeRef,
 };
 use tasty::tags::STATIC;
 use tasty::{Erased, SymbolId};
@@ -59,7 +59,11 @@ impl Gen<'_, '_> {
                 let descriptor = NewLambdaDescriptor {
                     super_class: object()?,
                     interfaces: vec![ir(ClassName::new(tasty::defn::FUNCTION_XXL))?],
-                    method_name: ir(MethodName::new(apply, vec![object_array()?], TypeRef::Class(object()?)))?,
+                    method_name: ir(MethodName::new(
+                        apply,
+                        vec![object_array()?],
+                        TypeRef::Class(object()?),
+                    ))?,
                     param_types: vec![object_array_type()?],
                     result_type: Type::Any,
                 };
