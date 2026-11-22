@@ -108,10 +108,13 @@ pub fn original_name(name: &str, owner: &str) -> OriginalName {
 }
 
 /// Strips from `name` the prefix of its expansion by the class of binary name `owner`, its
-/// flat name followed by `$$` (dotty's `unexpandedName`).
+/// flat name followed by `$$`, else by another class: a prefix up to the first `$$`, as a super
+/// accessor implemented in a class or a member of a local class has (dotty's `unexpandedName`).
 fn unexpanded<'n>(name: &'n str, owner: &str) -> &'n str {
     let prefix = format!("{}{}", owner.replace('.', "$"), name_kinds::EXPAND_SEPARATOR);
-    name.strip_prefix(prefix.as_str()).unwrap_or(name)
+    let other =
+        || name.split_once(name_kinds::EXPAND_SEPARATOR).filter(|(p, _)| !p.is_empty()).map(|(_, n)| n);
+    name.strip_prefix(prefix.as_str()).or_else(other).unwrap_or(name)
 }
 
 impl Gen<'_, '_> {
