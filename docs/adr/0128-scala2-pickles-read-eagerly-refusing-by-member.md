@@ -50,7 +50,7 @@ annotation arguments.
 - **Refused by name**, until ported: super types, path-dependent types other than through a
   method's value parameter, a structural (term) member of a refinement, a refinement referring to
   its `this`, an existential dotty cannot eliminate (`FailureToEliminateExistential`), expanded
-  names and super accessors, macros; extending a class as the next section says.
+  names and super accessors of classes, macros; extending a class as the next section says.
 
 ## Differences from dotty
 - An unapplied class type constructor (`Functor[List]`) stays the class reference; dotty
@@ -76,9 +76,9 @@ annotation arguments.
   a forwarder for each concrete trait method, the `$init$` call of a trait with one (a pickle
   without `$init$` is `NoInits`), a field, getter and trait setter `T$_setter_$x_$eq` for each
   concrete `val` (a pickle has no trait setters), also a private one under its expanded name
-  `p$T$$x`, a setter for a `var`, a lazy value calling `T.x$`. Refused, naming the class: one
-  with a member not read, and one whose class file has an abstract method its pickle does not
-  explain (super accessors).
+  `p$T$$x`, a setter for a `var`, a lazy value calling `T.x$`, an implementation of each super
+  accessor `p$T$$super$m`. Refused, naming the class: one with a member not read, and one whose
+  class file has an abstract method its pickle does not explain.
 
 ## Alternatives
 - Lazy completers as dotty: rejected, `Universe` has no completer machinery and components run

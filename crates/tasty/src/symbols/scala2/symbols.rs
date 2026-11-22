@@ -11,8 +11,8 @@ use super::format::{
     ALIASsym, CLASSsym, EXTMODCLASSref, EXTref, MODULEsym, NONEsym, REFINE_CLASS, TYPEsym, VALsym,
 };
 use super::{Sym, Unpickler};
-use crate::tags::OBJECT;
-use names::nme;
+use crate::tags::{ARTIFACT, OBJECT};
+use names::{name_kinds, nme};
 
 /// The header of a symbol entry: tag, name, owner, flags, access qualifier and type (dotty's
 /// `SymbolInfo`).
@@ -99,6 +99,9 @@ impl Unpickler {
             self.private_values.push((i, owner));
             return Ok(Sym::Skipped);
         }
+        if method && flags & f::SUPERACCESSOR != 0 && u.is_trait(owner) {
+            return self.super_accessor(u, i, h, owner, &name);
+        }
         let trait_value = method && flags & (f::ACCESSOR | f::LAZY) != 0 && u.is_trait(owner);
         let skipped = private && !trait_value
             || h.tag == TYPEsym && flags & (f::PARAM | f::EXISTENTIAL) != 0
@@ -133,6 +136,26 @@ impl Unpickler {
         };
         let s = synthetic(u, owner, &name, kind, &tags);
         u.set_deferred(s, flags & f::DEFERRED != 0);
+        self.enter(u, i, h, s)?;
+        Ok(Sym::Known(s))
+    }
+
+    /// Enters super accessor entry `i` of trait `owner` (`super.m` in a trait) as the deferred
+    /// artifact `p$T$$super$m` a class mixing the trait in implements (dotty's `ResolveSuper`).
+    fn super_accessor(
+        &mut self,
+        u: &mut Universe,
+        i: usize,
+        h: &Header,
+        owner: SymbolId,
+        name: &str,
+    ) -> Result<Sym, String> {
+        let name = match name.starts_with(name_kinds::SUPER_PREFIX) {
+            true => name_kinds::expanded(&u.expanded_prefix(owner), name),
+            false => name.to_owned(),
+        };
+        let s = synthetic(u, owner, &name, Kind::Def, &[ARTIFACT]);
+        u.set_deferred(s, true);
         self.enter(u, i, h, s)?;
         Ok(Sym::Known(s))
     }

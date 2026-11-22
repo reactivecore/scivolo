@@ -117,8 +117,10 @@ fn javax_classes_of_a_jar_are_used() {
 /// of singleton types of values, extractors.scala matching Scala 2 case classes (nested, generic,
 /// repeated, value class), nested.scala creating, extending and matching classes, objects and
 /// traits nested in classes and traits and calling methods of type projections (`Outer#Inner`),
-/// secret.scala and memo.scala extending traits with a private `val` and a private `lazy val`.
-const SCALA2_PROGRAMS: [(&str, &str, &str); 18] = [
+/// secret.scala and memo.scala extending traits with a private `val` and a private `lazy val`,
+/// supers.scala mixing in traits calling `super` (also `abstract override`).
+const SCALA2_PROGRAMS: [(&str, &str, &str); 19] = [
+    ("tests/jvm/scala2/supers/supers.scala", "tests/jvm/scala2/supers/supers.jar", "Supers"),
     ("tests/jvm/scala2/nested/nested.scala", "tests/jvm/scala2/nested/nested.jar", "Nested"),
     ("tests/jvm/scala2/mixins/secret.scala", "tests/jvm/scala2/mixins/mixins.jar", "SecretMain"),
     ("tests/jvm/scala2/mixins/memo.scala", "tests/jvm/scala2/mixins/mixins.jar", "MemoMain"),
