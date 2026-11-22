@@ -5,7 +5,7 @@
 
 use super::casts::class_named;
 use crate::Lower;
-use crate::definitions::primitive_class_name;
+use crate::definitions::{boxed_class, primitive_class_name};
 use crate::symbols::has;
 use tasty::tags::FINAL;
 use tasty::{Erased, SymbolId, Type, TypeId};
@@ -37,8 +37,26 @@ fn check(l: &mut Lower, found: SymbolId, test: SymbolId, unboxed: SymbolId) -> b
 /// Whether tests of values of class `found` for class `test` can be decided statically.
 fn checkable(l: &mut Lower, found: SymbolId, test: SymbolId) -> bool {
     let (found_prim, test_prim) = (is_primitive(l, found), is_primitive(l, test));
-    found_prim == test_prim && !is_value_class(l, found) && !is_value_class(l, test)
+    found_prim == test_prim
+        && !is_value_class(l, found)
+        && !is_value_class(l, test)
+        && !might_be_subtype_at_runtime(l, &l.u.full_name(found), &l.u.full_name(test))
 }
+
+/// Whether a value of the class of binary name `c` can be an instance of class `sup` at runtime
+/// though `c` does not derive from it: on Scala.js, numeric classes or their boxes, as numbers
+/// are JS numbers (dotty's `SJSPlatform.typeMightBeSubtypeAtRuntime`).
+pub fn might_be_subtype_at_runtime(l: &Lower, c: &str, sup: &str) -> bool {
+    let numeric = |name: &str| {
+        NUMERIC
+            .chars()
+            .any(|p| primitive_class_name(p).as_deref() == Some(name) || boxed_class(p) == Some(name))
+    };
+    l.backend == crate::Backend::Js && numeric(c) && numeric(sup)
+}
+
+/// The erased letters of the numeric primitives (dotty's `ScalaNumericValueClasses`).
+const NUMERIC: &str = "bcsijfd";
 
 /// The classes of the values of type `tpe`, `AnyVal` as `Any` and `*:` as its erasure's; none
 /// if unknown (dotty's `effectiveClass`).

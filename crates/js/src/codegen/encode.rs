@@ -98,13 +98,21 @@ fn prim(c: char) -> Result<(PrimRef, Type)> {
 }
 
 /// Determines the name a member named `name` of the class of binary name `owner` had in the
-/// source, if its IR name differs: the name before its expansion by the class's name, unless it
-/// is the encoded name or a trait setter's (dotty's `originalNameOf`).
+/// source, if its IR name differs: the name before its expansion by the class's name, a trait
+/// setter's with its suffix `_$eq` (dotty's `SyntheticSetterName`), unless it is the encoded name
+/// (dotty's `originalNameOf`).
 pub fn original_name(name: &str, owner: &str) -> OriginalName {
-    let unexpanded = unexpanded(name, owner);
-    let special = [nme::CONSTRUCTOR, nme::STATIC_CONSTRUCTOR].contains(&name)
-        || name.contains(name_kinds::TRAIT_SETTER_SEPARATOR);
-    (!special && unexpanded != tasty::encode(name)).then(|| unexpanded.into())
+    if [nme::CONSTRUCTOR, nme::STATIC_CONSTRUCTOR].contains(&name) {
+        return None;
+    }
+    let original = match name.contains(name_kinds::TRAIT_SETTER_SEPARATOR) {
+        true => {
+            let getter = name.strip_suffix(name_kinds::SETTER_SUFFIX).unwrap_or(name);
+            format!("{getter}{}", tasty::encode(name_kinds::SETTER_SUFFIX))
+        }
+        false => unexpanded(name, owner).to_owned(),
+    };
+    (original != tasty::encode(name)).then(|| original.into())
 }
 
 /// Strips from `name` the prefix of its expansion by the class of binary name `owner`, its
@@ -191,9 +199,11 @@ impl Gen<'_, '_> {
         tasty::encode(sym.target.as_deref().unwrap_or(&sym.name))
     }
 
-    /// Determines the name `s` had in the source, if its IR name differs.
+    /// Determines the name `s` had in the source, if its IR name differs; of a mixin accessor or
+    /// forwarder, as a member of the trait it copies.
     pub fn original_name_of(&self, s: SymbolId) -> OriginalName {
-        let owner = self.l.initial_owner(s).map(|o| self.l.u.binary_name(o)).unwrap_or_default();
+        let from = self.l.mixed_in_from(s).unwrap_or(s);
+        let owner = self.l.initial_owner(from).map(|o| self.l.u.binary_name(o)).unwrap_or_default();
         original_name(&self.l.u.symbol(s).name, &owner)
     }
 }

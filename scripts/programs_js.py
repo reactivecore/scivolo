@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """tests/programs through scivolo-js, linked by scala-js-ld, run under node and compared with
-tests/js/<name>/<name>.check if there is one, else with the program's `.check`.
+the program's `.check`.
 
 Usage: scripts/programs_js.py FILTER MODE LINKER JAR...
 
@@ -62,8 +62,7 @@ def compile_(name, out):
 
 def one(name, mode, linker, jars):
     """The outcome and detail of program `name`."""
-    check = ROOT / "tests/js" / name / f"{name}.check"
-    check = check if check.exists() else PROGRAMS / name / f"{name}.check"
+    check = PROGRAMS / name / f"{name}.check"
     if not check.exists():
         return "skipped", "no .check"
     out, js = WORK / "programs" / name / "out", WORK / "programs" / name / "js"
