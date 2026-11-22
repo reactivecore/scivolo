@@ -68,7 +68,7 @@ pub fn erased_type(l: &mut Lower, t: TNodeId) -> Erased {
             let target = l.tpd.tpe(l.tpd.items(args)[0]);
             l.u.erase_boxed(target)
         }
-        Tree::New { .. } => l.u.erase_boxed(l.tpd.tpe(t)),
+        Tree::New { .. } | Tree::This { .. } => l.u.erase_boxed(l.tpd.tpe(t)),
         Tree::Block { expr, .. } => erased_type(l, expr),
         Tree::If { .. } | Tree::Try { .. } if l.boxed_types.contains(&t) => l.u.erase_boxed(l.tpd.tpe(t)),
         Tree::Typed { tpt, .. } => ascription_type(l, tpt),
