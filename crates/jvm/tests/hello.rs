@@ -1040,3 +1040,8 @@ fn using_defaults_of_open_and_nullable_types_run_on_the_jvm() {
 fn extractors_beside_a_method_of_their_name_take_the_alias_companion() {
     runs_on_the_jvm("aliasextractors", "aliasextractors");
 }
+
+#[test]
+fn curried_calls_of_lifted_arguments_eta_expand_against_a_function_type() {
+    runs_on_the_jvm("liftedeta", "liftedeta");
+}
