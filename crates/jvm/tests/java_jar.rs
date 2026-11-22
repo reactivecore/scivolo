@@ -113,9 +113,12 @@ fn javax_classes_of_a_jar_are_used() {
 /// implicit, generic, of an array, with a private value, with a universal trait) through their
 /// extension methods, boxed in arrays, collections and generic calls, and matched by type,
 /// universal.scala a class and a value class extending a Scala 2 universal trait, dependent.scala
-/// calling methods of dependent method types (`rep.R`, `s.type`, implicit and in later lists),
-/// extractors.scala matching Scala 2 case classes (nested, generic, repeated, value class).
-const SCALA2_PROGRAMS: [(&str, &str, &str); 15] = [
+/// calling methods of dependent method types (`rep.R`, `s.type`, implicit and in later lists) and
+/// of singleton types of values, extractors.scala matching Scala 2 case classes (nested, generic,
+/// repeated, value class), nested.scala creating, extending and matching classes, objects and
+/// traits nested in classes and traits.
+const SCALA2_PROGRAMS: [(&str, &str, &str); 16] = [
+    ("tests/jvm/scala2/nested/nested.scala", "tests/jvm/scala2/nested/nested.jar", "Nested"),
     ("tests/jvm/javajar/scala2.scala", "tests/jvm/javajar/legacy/legacy.jar", "Scala2"),
     ("tests/jvm/javajar/scala2_shadow.scala", "tests/jvm/javajar/legacy/legacy.jar", "Scala2Shadow"),
     ("tests/jvm/scala2/basics/basics.scala", "tests/jvm/scala2/basics/basics.jar", "Basics"),

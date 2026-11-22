@@ -6,6 +6,7 @@
 use super::super::builtin::synthetic;
 use super::super::encoded_names::decode;
 use super::super::{Kind, SymbolId, Universe};
+use super::classes::is_inner;
 use super::format::{IMPLICITMETHODtpe, METHODtpe, POLYtpe};
 use super::{Sym, Unpickler, flags as f};
 use crate::tags::{HASDEFAULT, OBJECT};
@@ -47,7 +48,8 @@ impl Unpickler {
     }
 
     /// The type of a constructor of class `s`'s owner from type entry `i`: polymorphic in the
-    /// class's type parameters, returning the class applied to them.
+    /// class's type parameters, returning the class applied to them, seen from the `this` of
+    /// the class enclosing an inner class.
     fn constructor(&mut self, u: &mut Universe, s: SymbolId, i: usize) -> Result<TypeId, String> {
         let class = u.symbol(s).owner.expect("a constructor has an owner");
         let params: Vec<(usize, SymbolId)> = self
@@ -56,7 +58,12 @@ impl Unpickler {
             .filter(|&&(_, p)| u.symbol(p).owner == Some(class) && u.symbol(p).kind == Kind::TypeParam)
             .copied()
             .collect();
-        let class_type = u.types.intern(Type::Sym(None, class));
+        let owner = u.symbol(class).owner.filter(|_| is_inner(u, class));
+        let this = owner.map(|o| {
+            let owner = u.types.intern(Type::Sym(None, o));
+            u.types.intern(Type::This(owner))
+        });
+        let class_type = u.types.intern(Type::Sym(this, class));
         if params.is_empty() {
             return self.method(u, i, Some(class_type));
         }

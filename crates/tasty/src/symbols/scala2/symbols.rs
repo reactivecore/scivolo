@@ -81,9 +81,8 @@ impl Unpickler {
     }
 
     /// Enters member entry `i` of class `owner`, or refuses its name: a value, variable, method,
-    /// type member, or a class or object of an object; a class or object of a class, an expanded
-    /// name, a macro and a private lazy value of a trait are
-    /// refused; a private class parameter's getter waits for `private_values`; other private
+    /// type member, class or object; an expanded name, a macro and a private lazy value of a
+    /// trait are refused; a private class parameter's getter waits for `private_values`; other private
     /// members, existential and stray type parameters (i12641), case accessors `x$access$N` and
     /// extension methods of an object are skipped.
     fn member(&mut self, u: &mut Universe, i: usize, h: &Header, owner: SymbolId) -> Result<Sym, String> {
@@ -112,7 +111,6 @@ impl Unpickler {
             return Ok(Sym::Skipped);
         }
         let refusal = match h.tag {
-            CLASSsym | MODULEsym if !module_class => Some("a class or object of a class"),
             CLASSsym | MODULEsym if flags & f::EXPANDEDNAME != 0 => Some("an expanded name"),
             CLASSsym | MODULEsym => return self.class_or_object(u, i, h, owner, &name),
             _ if flags & f::MACRO != 0 => Some("a macro"),

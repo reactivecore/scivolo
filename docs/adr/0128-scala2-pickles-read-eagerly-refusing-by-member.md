@@ -49,9 +49,8 @@ annotation arguments.
   refers to is (eager entering of cyclic pickles binds symbols before their types are read).
 - **Refused by name**, until ported: super types, path-dependent types other than through a
   method's value parameter, a structural (term) member of a refinement, a refinement referring to
-  its `this`, an existential dotty cannot eliminate (`FailureToEliminateExistential`), classes and
-  objects of classes, expanded names and super accessors, macros; extending a class as the next
-  section says.
+  its `this`, an existential dotty cannot eliminate (`FailureToEliminateExistential`), expanded
+  names and super accessors, macros; extending a class as the next section says.
 
 ## Differences from dotty
 - An unapplied class type constructor (`Functor[List]`) stays the class reference; dotty
