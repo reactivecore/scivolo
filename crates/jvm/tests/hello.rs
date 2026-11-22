@@ -1045,3 +1045,8 @@ fn extractors_beside_a_method_of_their_name_take_the_alias_companion() {
 fn curried_calls_of_lifted_arguments_eta_expand_against_a_function_type() {
     runs_on_the_jvm("liftedeta", "liftedeta");
 }
+
+#[test]
+fn extensions_in_scope_take_receivers_of_wildcard_types() {
+    runs_on_the_jvm("wildcardextensions", "wildcardextensions");
+}
