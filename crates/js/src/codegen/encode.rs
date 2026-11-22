@@ -4,10 +4,10 @@
 
 use super::{Gen, ir};
 use lower::Result;
-use names::{name_kinds, nme};
+use names::nme;
 use sjsir::{
     ArrayTypeRef, BaseTypeRef, ClassIdent, ClassName, FieldIdent, FieldName, MethodIdent, MethodName,
-    OriginalName, Position, PrimRef, SimpleFieldName, SimpleMethodName, Type, TypeRef,
+    Position, PrimRef, SimpleFieldName, SimpleMethodName, Type, TypeRef,
 };
 use tasty::{Erased, SymbolId};
 
@@ -97,31 +97,16 @@ fn prim(c: char) -> Result<(PrimRef, Type)> {
     })
 }
 
-/// Determines the name a member named `name` of the class of binary name `owner` had in the
-/// source, if its IR name differs: the name before its expansion by the class's name, unless it
-/// is the encoded name (dotty's `originalNameOf`).
-pub fn original_name(name: &str, owner: &str) -> OriginalName {
-    let unexpanded = unexpanded(name, owner);
-    let special = [nme::CONSTRUCTOR, nme::STATIC_CONSTRUCTOR].contains(&name);
-    (!special && unexpanded != tasty::encode(name)).then(|| unexpanded.into())
-}
-
-/// Strips from `name` the prefix of its expansion by the class of binary name `owner`, its
-/// flat name followed by `$$` (dotty's `unexpandedName`).
-fn unexpanded<'n>(name: &'n str, owner: &str) -> &'n str {
-    let prefix = format!("{}{}", owner.replace('.', "$"), name_kinds::EXPAND_SEPARATOR);
-    name.strip_prefix(prefix.as_str()).unwrap_or(name)
-}
-
 impl Gen<'_, '_> {
     /// Determines the IR name of class `c` (dotty's `encodeClassName`): of a Java object, its
     /// class's.
     pub fn class_name(&mut self, c: SymbolId) -> Result<ClassName> {
-        let c = match self.l.u.is_module_class(c) && self.l.u.is_java_defined(c) {
-            true => self.l.u.source_module(c).and_then(|m| self.l.u.companion_class(m)).unwrap_or(c),
-            false => c,
-        };
+        let java = self.l.u.is_java_defined(c) || lower::is_jdk_object(self.l.u, c);
         let binary = self.l.u.binary_name(c);
+        let binary = match self.l.u.is_module_class(c) && java {
+            true => binary.strip_suffix('$').unwrap_or(&binary).to_owned(),
+            false => binary,
+        };
         ir(ClassName::new(class_name_of(&binary)))
     }
 
@@ -181,11 +166,5 @@ impl Gen<'_, '_> {
     pub fn encoded_name(&self, s: SymbolId) -> String {
         let sym = self.l.u.symbol(s);
         tasty::encode(sym.target.as_deref().unwrap_or(&sym.name))
-    }
-
-    /// Determines the name `s` had in the source, if its IR name differs.
-    pub fn original_name_of(&self, s: SymbolId) -> OriginalName {
-        let owner = self.l.initial_owner(s).map(|o| self.l.u.binary_name(o)).unwrap_or_default();
-        original_name(&self.l.u.symbol(s).name, &owner)
     }
 }

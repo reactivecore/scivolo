@@ -1,6 +1,6 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/backend/sjs/JSCodeGen.scala
-//! Closures: lambdas of `FunctionN` whose bodies are inlined into typed closures (dotty's
+//! Closures: lambdas of `FunctionN` and `FunctionXXL` whose bodies are inlined into typed closures (dotty's
 //! `genClosure`).
 
 use super::delambdafy::{THIS, var_def};
@@ -9,8 +9,8 @@ use super::refs::Qualifier;
 use super::{Gen, ir, unsupported};
 use lower::Result;
 use sjsir::{
-    ClassName, Closure, ClosureFlags, LocalIdent, LocalName, MethodName, NewLambdaDescriptor, ParamDef,
-    Position, SimpleMethodName, Tree, TreeKind, Type, TypeRef,
+    ArrayTypeRef, BaseTypeRef, ClassName, Closure, ClosureFlags, LocalIdent, LocalName, MethodName,
+    NewLambdaDescriptor, ParamDef, Position, SimpleMethodName, Tree, TreeKind, Type, TypeRef,
 };
 use tasty::tags::STATIC;
 use tasty::{Erased, SymbolId};
@@ -28,8 +28,8 @@ impl Gen<'_, '_> {
         let pos = self.pos_of(t);
         let T::Closure { env, meth, tpt } = *self.l.tpd.tree(t) else { unreachable!("a closure") };
         let target = self.l.tpd.sym(meth).expect("a closure's method");
-        let arity = self.function_arity(t, tpt)?;
         let env = self.l.tpd.items(env).to_vec();
+        let xxl = self.is_function_xxl(t, tpt)?;
         let static_ = self.l.u.symbol(target).flags.has(STATIC);
         let mut captures = Vec::new();
         if !static_ {
@@ -47,35 +47,52 @@ impl Gen<'_, '_> {
             captures.push(self.gen_expr(e)?);
         }
         let outer = std::mem::take(&mut self.locals);
-        let closure = self.gen_typed_closure(t, (target, static_, env.len()), captures, &pos);
+        let closure = self.gen_typed_closure(t, (target, static_, env.len()), captures, (xxl, &pos));
         self.locals = outer;
-        let fun = Tree::new(TreeKind::Closure(Box::new(closure?)), pos.clone());
-        let object = TypeRef::Class(ir(ClassName::new(sjsir::OBJECT_CLASS))?);
-        let method_name = MethodName::new(
-            ir(SimpleMethodName::new(names::nme::APPLY))?,
-            vec![object.clone(); arity],
-            object,
-        );
-        let descriptor = NewLambdaDescriptor {
-            super_class: ir(ClassName::new(format!("{ABSTRACT_FUNCTION}{arity}")))?,
-            interfaces: Vec::new(),
-            method_name: ir(method_name)?,
-            param_types: vec![Type::Any; arity],
-            result_type: Type::Any,
+        let closure = closure?;
+        let arity = closure.params.len();
+        let fun = Tree::new(TreeKind::Closure(Box::new(closure)), pos.clone());
+        let object = || ir(ClassName::new(sjsir::OBJECT_CLASS));
+        let apply = ir(SimpleMethodName::new(names::nme::APPLY))?;
+        let (descriptor, name) = match xxl {
+            true => {
+                let descriptor = NewLambdaDescriptor {
+                    super_class: object()?,
+                    interfaces: vec![ir(ClassName::new(tasty::defn::FUNCTION_XXL))?],
+                    method_name: ir(MethodName::new(
+                        apply,
+                        vec![object_array()?],
+                        TypeRef::Class(object()?),
+                    ))?,
+                    param_types: vec![object_array_type()?],
+                    result_type: Type::Any,
+                };
+                (descriptor, ir(ClassName::new(tasty::defn::FUNCTION_XXL))?)
+            }
+            false => {
+                let refs = vec![TypeRef::Class(object()?); arity];
+                let descriptor = NewLambdaDescriptor {
+                    super_class: ir(ClassName::new(format!("{ABSTRACT_FUNCTION}{arity}")))?,
+                    interfaces: Vec::new(),
+                    method_name: ir(MethodName::new(apply, refs, TypeRef::Class(object()?)))?,
+                    param_types: vec![Type::Any; arity],
+                    result_type: Type::Any,
+                };
+                (descriptor, ir(ClassName::new(format!("{FUNCTION}{arity}")))?)
+            }
         };
-        let name = ir(ClassName::new(format!("{FUNCTION}{arity}")))?;
         let tpe = Type::Class { name, nullable: false, exact: false };
         Ok(Tree::new(TreeKind::NewLambda { descriptor: Box::new(descriptor), fun: Box::new(fun), tpe }, pos))
     }
 
     /// Generates the typed closure of lambda body `target` capturing `captures`, its receiver
-    /// first unless `static_`, then `env` values.
+    /// first unless `static_`, then `env` values; its parameters are arrays for `FunctionXXL`.
     fn gen_typed_closure(
         &mut self,
         t: TNodeId,
         (target, static_, env): (SymbolId, bool, usize),
         capture_values: Vec<Tree>,
-        pos: &Position,
+        (xxl, pos): (bool, &Position),
     ) -> Result<Closure> {
         let this_local = (!static_).then(|| self.locals.fresh(Some(THIS)));
         let def = self.gen_delambdafy_target(target, this_local.clone(), t)?;
@@ -91,7 +108,7 @@ impl Gen<'_, '_> {
             let p = ParamDef {
                 name: ident,
                 original_name: Some(name.as_str().into()),
-                ptpe: Type::Any,
+                ptpe: if xxl { object_array_type()? } else { Type::Any },
                 mutable: false,
                 pos: pos.clone(),
             };
@@ -112,15 +129,16 @@ impl Gen<'_, '_> {
         })
     }
 
-    /// Determines the arity of the function class closure `t` of type tree `tpt` implements;
-    /// refuses other classes.
-    fn function_arity(&mut self, t: TNodeId, tpt: Option<TNodeId>) -> Result<usize> {
-        let tpe = tpt.map_or_else(|| self.l.tpd.tpe(t), |tpt| self.l.tpd.tpe(tpt));
+    /// Tells whether closure `t` of type tree `tpt` implements `FunctionXXL`; a closure without
+    /// type tree implements the `FunctionN` of its arity; refuses other classes.
+    fn is_function_xxl(&mut self, t: TNodeId, tpt: Option<TNodeId>) -> Result<bool> {
+        let Some(tpt) = tpt else { return Ok(false) };
+        let tpe = self.l.tpd.tpe(tpt);
         let class = self.l.u.class_symbol(tpe).map(|c| self.l.u.full_name(c));
-        let arity = class.as_deref().and_then(|c| c.strip_prefix(FUNCTION)).and_then(|n| n.parse().ok());
-        match arity {
-            Some(n) => Ok(n),
-            None => unsupported(self.l.tpd.span(t), "a lambda of a class other than FunctionN on Scala.js"),
+        match class.as_deref() {
+            Some(tasty::defn::FUNCTION_XXL) => Ok(true),
+            Some(c) if c.strip_prefix(FUNCTION).is_some_and(|n| n.parse::<usize>().is_ok()) => Ok(false),
+            _ => unsupported(self.l.tpd.span(t), "a lambda of a class other than FunctionN on Scala.js"),
         }
     }
 
@@ -134,6 +152,18 @@ impl Gen<'_, '_> {
             (_, t) => self.as_instance_of(value, &t, pos.clone())?,
         })
     }
+}
+
+/// Refers to type `Object[]`.
+fn object_array() -> Result<TypeRef> {
+    let base = BaseTypeRef::Class(ir(ClassName::new(sjsir::OBJECT_CLASS))?);
+    Ok(TypeRef::Array(ArrayTypeRef { base, dimensions: 1 }))
+}
+
+/// Converts type `Object[]` to a nullable IR type.
+fn object_array_type() -> Result<Type> {
+    let TypeRef::Array(type_ref) = object_array()? else { unreachable!("an array") };
+    Ok(Type::Array { type_ref, nullable: true, exact: false })
 }
 
 /// Boxes `body` of erased type `tpe`: a unit body followed by `undefined` (dotty's `box`).

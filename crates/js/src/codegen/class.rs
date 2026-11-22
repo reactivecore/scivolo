@@ -8,7 +8,7 @@ use names::nme;
 use sjsir::{ClassDef, ClassIdent, ClassKind, ClassName, MethodDef, OptimizerHints, Position};
 use std::collections::HashMap;
 use tasty::SymbolId;
-use tasty::tags::STATIC;
+use tasty::tags::{ENUM, STATIC};
 use typer::tpd::{TNodeId, Tree};
 
 /// The classes whose instances are JS values, which this backend does not generate.
@@ -58,7 +58,7 @@ impl Gen<'_, '_> {
         let mut defs = Vec::new();
         for stat in stats.collect::<Vec<_>>() {
             let static_field = matches!(self.l.tpd.tree(stat), Tree::ValDef { .. })
-                && self.l.tpd.sym(stat).is_some_and(|f| self.l.u.symbol(f).flags.has(STATIC));
+                && self.l.tpd.sym(stat).is_some_and(|f| self.is_scala_static_field(f));
             let class_init =
                 self.l.tpd.sym(stat).is_some_and(|m| self.l.u.symbol(m).name == nme::STATIC_CONSTRUCTOR);
             if static_field || class_init {
@@ -81,6 +81,13 @@ impl Gen<'_, '_> {
             methods.extend(self.gen_method(dd)?);
         }
         Ok(methods)
+    }
+
+    /// Tells whether field `f` is static but no enum value (a `@static` field, moved to its
+    /// companion class).
+    fn is_scala_static_field(&self, f: SymbolId) -> bool {
+        let flags = self.l.u.symbol(f).flags;
+        flags.has(STATIC) && !flags.has(ENUM)
     }
 
     fn gen_scala_class(
