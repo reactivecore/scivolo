@@ -76,7 +76,7 @@ pub fn is_static(u: &Universe, s: SymbolId) -> bool {
     u.symbol(s).owner.is_some_and(|o| u.is_static_owner(o))
 }
 
-pub const EXTERN: &str = "scala.scalanative.unsafe.package$.extern";
+pub use tasty::defn::{EXTERN, NON_EXTERN};
 
 /// Whether `s` or its owner is Scala Native's `@extern`, unless `s` is not extern: an extension
 /// method or implicit class conversion of an extern object (nscplugin's `PrepNativeInterop`).
@@ -88,7 +88,7 @@ pub fn is_extern(u: &mut Universe, s: SymbolId) -> bool {
     }
     let prep_non_extern =
         u.symbol(s).tree.is_none() && in_extern && (has(u, s, EXTENSION) || is_implicit_class_ctor(u, s));
-    !(prep_non_extern || u.is_annotated(s, "scala.scalanative.annotation.nonExtern"))
+    !(prep_non_extern || u.is_annotated(s, NON_EXTERN))
 }
 
 /// Whether `m` is the implicit conversion of an implicit class beside it.

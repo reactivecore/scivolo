@@ -3,18 +3,11 @@
 //! The annotations nscplugin's `PrepNativeInterop` gives definitions before pickling.
 
 use super::{Refusal, TreePickler};
-use crate::defn::type_ref;
+use crate::defn::{EXTERN, NON_EXTERN, type_ref};
 use names::nme;
 use syntax::ast::Span;
 use tasty::SymbolId;
 use tasty::tags::{ANNOTATION, APPLY, EXTENSION, NEW, SELECTin};
-
-/// The package and name of Scala Native's `@nonExtern`.
-const NON_EXTERN_PACKAGE: &str = "scala.scalanative.annotation";
-const NON_EXTERN: &str = "nonExtern";
-
-/// The full name of the class of Scala Native's `@extern`.
-const EXTERN: &str = "scala.scalanative.unsafe.package$.extern";
 
 impl TreePickler<'_> {
     /// Writes `@nonExtern` for definition `sym` at `span` if it is an extension method or an
@@ -47,13 +40,11 @@ impl TreePickler<'_> {
         let extern_type = (self.u.is_module_class(owner) || self.u.is_trait(owner))
             && (self.u.symbol(owner).is_extern || self.u.is_annotated(owner, EXTERN));
         let candidate = self.u.symbol(sym).flags.has(EXTENSION) || self.wrapped_constructor(sym).is_some();
-        let full = format!("{NON_EXTERN_PACKAGE}.{NON_EXTERN}");
-        extern_type && candidate && !self.u.is_annotated(sym, &full)
+        extern_type && candidate && !self.u.is_annotated(sym, NON_EXTERN)
     }
 
     fn non_extern_class(&mut self) -> Option<SymbolId> {
-        let package = self.u.package(NON_EXTERN_PACKAGE)?;
-        let decls = self.u.decl(package, NON_EXTERN).ok()?;
-        decls.into_iter().find(|&d| self.u.is_class(d))
+        let class = self.u.class_ref(NON_EXTERN);
+        self.u.class_symbol(class)
     }
 }

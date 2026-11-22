@@ -5,13 +5,11 @@
 
 use super::Gen;
 use crate::phases::casts::class_named;
-use crate::symbols::{has, is_extern};
+use crate::symbols::{NON_EXTERN, has, is_extern};
 use crate::{Result, unsupported};
 use nir::{Attr, Defn, DefnKind, Type};
 use tasty::tags::{FIELDaccessor, SYNTHETIC};
 use typer::tpd::{TNodeId, Tree};
-
-const NON_EXTERN: &str = "scala.scalanative.annotation.nonExtern";
 
 impl Gen<'_, '_> {
     /// `def m(...): T = extern`, or a forwarder to such a method, as a declaration of `m`; a
