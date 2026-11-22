@@ -27,7 +27,9 @@ impl Typer<'_> {
         if !name.is_type {
             self.selected_members.insert(qualifier, name.name);
         }
+        let entered = !name.is_type && self.enter_selection(qualifier, &text, pt);
         let mut qual = self.typed_qualifier(qualifier, name, ctx.with_mode(mode));
+        self.leave_selection(entered);
         self.selected_members.remove(&qualifier);
         if self.is_probe_target(id) {
             return self.probe_selection(id, qual, ctx);
@@ -48,6 +50,9 @@ impl Typer<'_> {
             } else if let Err(what) = self.signature_polymorphic_cast(qual, pt) {
                 return self.unsupported(id, what);
             }
+        }
+        if let Some(what) = self.unreduced_qualifier(qual) {
+            return self.unsupported(id, what);
         }
         let (mut converted, mut widened, mut tupled, mut defined, mut healed, mut lifted) =
             (false, false, false, false, false, false);

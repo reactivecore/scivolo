@@ -106,7 +106,12 @@ fn sig_name(u: &mut Universe, t: TypeId, e: &Erased) -> String {
                     u.class_symbol(r)
                 })
             });
-            match found.filter(|&c| u.binary_name(c) == *binary).or_else(|| class_in(u, t, binary, 8)) {
+            let named = |u: &Universe, c: &SymbolId| u.binary_name(*c) == *binary;
+            let found = found.filter(|c| named(u, c)).or_else(|| {
+                let dealiased = u.dealias(t);
+                u.erased_class(dealiased).filter(|c| named(u, c))
+            });
+            match found.or_else(|| class_in(u, t, binary, 8)) {
                 Some(c) => full_name(u, c),
                 None => binary.clone(),
             }
@@ -172,13 +177,30 @@ fn upper_bound(u: &Universe, b: TypeId) -> TypeId {
 }
 
 /// `t` with references to the type parameters of polymorphic types `bounds` replaced by their
-/// upper bounds, as erasure sees them.
+/// upper bounds, as erasure sees them, through bounds of bounds, as `DD[Y] <: CC[Y]` by
+/// `CC[X] <: Iterable[X]`; a parameter within its own bound, as `A <: Comparable[A]`, is kept.
 fn bounded(u: &mut Universe, t: TypeId, bounds: &[(Binder, Vec<TypeId>)]) -> TypeId {
+    bounded_outside(u, t, bounds, &mut Vec::new())
+}
+
+/// `bounded` of `t` within the bounds of the parameters `entered`, which it keeps.
+fn bounded_outside(
+    u: &mut Universe,
+    t: TypeId,
+    bounds: &[(Binder, Vec<TypeId>)],
+    entered: &mut Vec<(Binder, u32)>,
+) -> TypeId {
     u.map_type(t, &mut |u, x| {
         let (b, i) = u.param_ref(x)?;
         let his = &bounds.iter().find(|(binder, _)| *binder == b)?.1;
         let hi = *his.get(i as usize)?;
-        Some(bounded(u, hi, &[]))
+        if entered.contains(&(b, i)) {
+            return Some(x);
+        }
+        entered.push((b, i));
+        let bounded = bounded_outside(u, hi, bounds, entered);
+        entered.pop();
+        Some(bounded)
     })
 }
 
