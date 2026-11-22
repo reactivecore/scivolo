@@ -1,4 +1,4 @@
-import nested.{Box, Ids, Outer}
+import nested.{Box, Ids, Keyed, Outer, Projections}
 import nested.strings.*
 
 class Wide(b: Int) extends Outer(b) {
@@ -25,5 +25,8 @@ object Nested {
     }
     println(new box.Shown {}.show)
     println(Ids.value(Ids("id")))
+    println(Projections.kOf(o.inner(3)) + Projections.kOf(new w.Deeper(4)))
+    val key: Int = Projections.keyOf(new Keyed { type K = Int; def key: Int = 5 })
+    println(key)
   }
 }

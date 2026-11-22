@@ -116,7 +116,7 @@ fn javax_classes_of_a_jar_are_used() {
 /// calling methods of dependent method types (`rep.R`, `s.type`, implicit and in later lists) and
 /// of singleton types of values, extractors.scala matching Scala 2 case classes (nested, generic,
 /// repeated, value class), nested.scala creating, extending and matching classes, objects and
-/// traits nested in classes and traits.
+/// traits nested in classes and traits and calling methods of type projections (`Outer#Inner`).
 const SCALA2_PROGRAMS: [(&str, &str, &str); 16] = [
     ("tests/jvm/scala2/nested/nested.scala", "tests/jvm/scala2/nested/nested.jar", "Nested"),
     ("tests/jvm/javajar/scala2.scala", "tests/jvm/javajar/legacy/legacy.jar", "Scala2"),

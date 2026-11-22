@@ -160,9 +160,10 @@ impl Unpickler {
         Ok(refs)
     }
 
-    /// Refuses prefix entry `pre` unless it is static or a value parameter: none, a package's or
-    /// class's `this`, an object, or a parameter of a method type being read; the `this` type of
-    /// a class that is no object's, the parameter's reference.
+    /// Refuses prefix entry `pre` unless it is static, a value parameter or a type: none, a
+    /// package's or class's `this`, an object, a parameter of a method type being read, or the
+    /// type of a projection `T#X`; the `this` type of a class that is no object's, the
+    /// parameter's reference, the type.
     fn check_prefix(&mut self, u: &mut Universe, pre: usize) -> Result<Option<TypeId>, String> {
         let saved = self.buf.at;
         let (tag, _) = self.seek(pre)?;
@@ -176,6 +177,10 @@ impl Unpickler {
                     return Ok(Some(param));
                 }
                 Some(self.known_at(u, r)?)
+            }
+            TYPEREFtpe => {
+                self.buf.at = saved;
+                return self.ty(u, pre).map(Some);
             }
             _ => return Err(format!("a type selected from {}", refused_type(tag))),
         };

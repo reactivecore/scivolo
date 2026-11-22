@@ -29,6 +29,16 @@ class Box[A](val a: A) {
   trait Shown { def show: String = "shown " + a }
 }
 
+trait Keyed {
+  type K
+  def key: K
+}
+
+object Projections {
+  def kOf(i: Outer#Inner): Int = i.k
+  def keyOf[A <: Keyed](a: A): A#K = a.key
+}
+
 trait Newtype {
   type Base
   trait Tag extends Any
