@@ -683,6 +683,14 @@ js-run file main mode="fast": (js-link file main mode)
     fi
     node tmp/js/$n/js/main.js | diff - "$check"
 
+# Compile tests/programs (names containing `filter`) with scivolo-js, link them in `mode` (fast or
+# full), run them under node and compare with their `.check`; results under tmp/js.
+programs-js filter="" mode="fast": fetch-libs
+    cargo build -q --release -p scivolo-js
+    python3 scripts/programs_js.py '{{ filter }}' {{ mode }} $(scripts/fetch-scala-js-ld.sh) \
+        ref/libs/scalajs-javalib-{{ scalajs_version }}.jar ref/libs/scalajs-library_2.13-{{ scalajs_version }}.jar \
+        ref/libs/scalajs-scalalib_2.13-3.9.0.jar
+
 # Record what the program tests/js/`name` (its Scala files), else tests/jvm/`name`, prints when
 # dotty compiles it for Scala.js (js-fixture), linked by scala-js-ld and run under node, as
 # tests/js/`name`/`name`.check; `main` its object.

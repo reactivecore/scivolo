@@ -92,11 +92,13 @@ fn side_classes(t: &mut Typer<'_>, tpe: TypeId, out: &mut Vec<SymbolId>) {
 /// `tpe` dealiased, its match types reduced and its opaque types replaced by their right-hand
 /// sides, as far as they go (dotty's `translucentSuperType`).
 fn translucent(t: &mut Typer<'_>, tpe: TypeId) -> TypeId {
+    let tpe = t.zonk(tpe);
     let mut tpe = t.u.dealias(tpe);
     for _ in 0..16 {
         let next = match *t.u.ty(tpe) {
             Type::Match { .. } => t.u.try_normalize(tpe),
             Type::Alias(a) => Some(a),
+            Type::Applied(tycon, _) if t.u.var(tycon).is_some() => var_upper_applied(t, tpe),
             _ => opaque_expansion(t, tpe),
         };
         match next {
@@ -105,6 +107,16 @@ fn translucent(t: &mut Typer<'_>, tpe: TypeId) -> TypeId {
         }
     }
     tpe
+}
+
+/// The upper bound of the uninstantiated type variable `tpe` applies, applied to its arguments,
+/// as `Seq[A]` of `?CC[A]` with `CC[X] <: Seq[X]` (dotty's `superType` of an `AppliedType`).
+fn var_upper_applied(t: &mut Typer<'_>, tpe: TypeId) -> Option<TypeId> {
+    let (tycon, args) = t.u.applied(tpe).map(|(tycon, args)| (tycon, args.to_vec()))?;
+    let v = t.u.var(tycon)?;
+    let (_, hi) = tasty::TypeVars::bounds(&t.constraint, v);
+    let applied = t.u.intern_applied(hi, &args);
+    Some(t.u.beta_reduced(applied))
 }
 
 /// The right-hand side of opaque type reference `tpe`, applied to its arguments.

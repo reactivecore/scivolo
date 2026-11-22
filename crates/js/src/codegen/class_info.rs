@@ -3,9 +3,9 @@
 //   compiler/src/dotty/tools/dotc/core/SymUtils.scala
 //! What a class definition says of its class: parents, optimizer hints, original name.
 
-use super::Gen;
+use super::{Gen, ir};
 use lower::Result;
-use sjsir::{ClassIdent, OptimizerHints, OriginalName, Position};
+use sjsir::{ClassIdent, ClassName, OptimizerHints, OriginalName, Position};
 use tasty::{Erased, Kind, SymbolId};
 
 /// The annotation asking the optimizer to inline.
@@ -30,7 +30,8 @@ impl Gen<'_, '_> {
     }
 
     /// Determines the traits class `c` inherits but through its superclass, in declaration order
-    /// (dotty's `directlyInheritedTraits`).
+    /// (dotty's `directlyInheritedTraits`), each erased: `FunctionXXL` for a function trait of more
+    /// parameters.
     pub fn interfaces(&mut self, c: SymbolId, pos: &Position) -> Result<Vec<ClassIdent>> {
         let superclass = self.superclass(c);
         let any_val = self.l.u.defn().any_val;
@@ -38,7 +39,18 @@ impl Gen<'_, '_> {
         let inherited = bases.into_iter().skip(1).take_while(|&b| b != superclass && Some(b) != any_val);
         let mut traits: Vec<SymbolId> = inherited.collect();
         traits.reverse();
-        traits.into_iter().map(|t| self.class_ident(t, pos)).collect()
+        let mut out = Vec::new();
+        for t in traits {
+            let name = self.l.u.full_name(t);
+            let erased = self.l.u.class_ref(&name);
+            out.push(match self.l.u.erase(erased) {
+                Erased::Class(e) if e != name => {
+                    ClassIdent { name: ir(ClassName::new(e))?, pos: pos.clone() }
+                }
+                _ => self.class_ident(t, pos)?,
+            });
+        }
+        Ok(out)
     }
 
     /// Determines the optimizer hints of class `c`: inline if annotated so or a tuple class,

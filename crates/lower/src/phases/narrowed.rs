@@ -52,9 +52,15 @@ pub fn narrow_to(l: &Lower, class: SymbolId, f: &mut Function, c: Option<SymbolI
     }
 }
 
-/// Narrows function `f` into enclosing class `c` if nested deeper than where `f` goes; whether it
-/// did (dotty's `narrowLogicOwner`).
+/// Narrows function `f` into enclosing class `c` if nested deeper than where `f` goes, on Scala.js
+/// its own class unless narrowed, which then needs `this` to reach a class instance `c`; whether
+/// it did (dotty's `narrowLogicOwner`).
 pub fn narrow_logic_owner(l: &Lower, f: &mut Function, c: SymbolId) -> bool {
+    if l.backend == crate::Backend::Js && f.into.is_none() {
+        let this = !f.this && !l.u.is_static_module(c);
+        f.this |= this;
+        return this;
+    }
     let deeper = !f.this && f.into.is_none_or(|i| i != c && within(l, c, i));
     if deeper {
         f.into = Some(c);

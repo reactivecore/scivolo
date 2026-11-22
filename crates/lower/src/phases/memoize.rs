@@ -99,6 +99,10 @@ fn getter(l: &mut Lower, class: SymbolId, stat: TNodeId, getter: SymbolId) -> Op
         _ => span,
     };
     let read = match (bottom, field) {
+        (Some(Erased::Unit), _) if l.backend == crate::Backend::Js => {
+            let unit = l.defs.boxed_unit_unit;
+            l.ident(unit, read_span)
+        }
         (Some(Erased::Unit), _) => l.unit_literal(read_span),
         (Some(Erased::Null), _) => l.null_literal(read_span),
         (Some(_), _) => {

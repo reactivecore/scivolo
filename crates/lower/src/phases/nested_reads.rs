@@ -23,7 +23,8 @@ pub struct Nested {
 
 /// Makes the references to `values` in the classes defined in `stat` of local class `class`
 /// read its `fields` through their enclosing instances, in local functions through `this` of
-/// `class`, which they are then lifted into; but not those to the values `own` lists for a nested
+/// `class`, which they are then lifted into (on Scala.js also through their enclosing instances,
+/// staying in their class); but not those to the values `own` lists for a nested
 /// local class, which captures them itself; fails where not in methods. The local classes that
 /// read fields are named in `class` (dotty's `narrowLogicOwner`), put in `named_in`.
 pub fn redirect(
@@ -56,11 +57,13 @@ pub fn redirect(
                 if !method || !reachable {
                     return unsupported(span, "classes in local classes capturing values");
                 }
-                let outer = match functions.is_empty() {
+                let outer = match functions.is_empty() || l.backend == crate::Backend::Js {
                     true => outer_path(l, (td, inner), class, true, span)?,
                     false => l.this(class, span),
                 };
-                l.narrowed.extend(functions.into_iter().map(|f| (f, class)));
+                if l.backend != crate::Backend::Js {
+                    l.narrowed.extend(functions.into_iter().map(|f| (f, class)));
+                }
                 let read = l.select(outer, fields[i], span);
                 l.copy_node(t, read);
                 if is_local(l, inner) {
