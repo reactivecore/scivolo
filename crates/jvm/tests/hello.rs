@@ -120,7 +120,7 @@ fn parameterless_javalib_methods_take_the_jdk_empty_clause() {
 
 #[test]
 fn jdk_overloads_javalib_lacks_stand_beside_its_own() {
-    runs_on_the_jvm("jdkoverloads", "jdkoverloads");
+    runs_on_the_jvm("jdkjarctors", "jdkjarctors");
 }
 
 #[test]
@@ -136,6 +136,11 @@ fn inserted_applies_skip_inaccessible_alternatives() {
 #[test]
 fn methods_imported_through_equivalent_paths_are_one_reference() {
     runs_on_the_jvm("importpaths", "top.dotc.importpaths");
+}
+
+#[test]
+fn imported_jdk_classes_shadow_scala_aliases_as_constructor_proxies() {
+    runs_on_the_jvm("jdkproxies", "jdkproxies");
 }
 
 #[test]

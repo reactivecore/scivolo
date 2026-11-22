@@ -199,6 +199,9 @@ impl Typer<'_> {
                         if types.is_some_and(|f| f.syms.iter().any(|&s| self.is_exported_class(s))) {
                             return Err("constructor proxy of an exported class");
                         }
+                        if prev.is_none() && self.imports_jdk_class(i, name.text) {
+                            return Err("constructor proxy");
+                        }
                         unimported.extend(self.unimported(i));
                     }
                 }
