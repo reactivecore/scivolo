@@ -21,6 +21,7 @@ mod locals;
 mod method;
 mod ops;
 mod refs;
+mod tries;
 
 use crate::Output;
 use locals::LocalNames;

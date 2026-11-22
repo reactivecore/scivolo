@@ -91,7 +91,7 @@ impl Gen<'_, '_> {
     }
 
     /// Tests whether `value` is an instance of erased type `to` (dotty's `genIsInstanceOf`).
-    fn is_instance_of(&mut self, value: Tree, to: &Erased, pos: Position) -> Result<Tree> {
+    pub fn is_instance_of(&mut self, value: Tree, to: &Erased, pos: Position) -> Result<Tree> {
         Ok(match ir_type(to)? {
             Type::Any => {
                 let null = Box::new(Tree::new(TreeKind::Null, pos.clone()));

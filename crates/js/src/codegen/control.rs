@@ -9,7 +9,7 @@ use sjsir::{Position, Tree, TreeKind, UnaryOp};
 use typer::tpd::TNodeId;
 
 /// The class wrapping JS values thrown as Scala exceptions.
-const JAVASCRIPT_EXCEPTION: &str = "scala.scalajs.js.JavaScriptException";
+pub const JAVASCRIPT_EXCEPTION: &str = "scala.scalajs.js.JavaScriptException";
 
 fn unary(op: UnaryOp, lhs: Tree, pos: &Position) -> Tree {
     Tree::new(TreeKind::UnaryOp { op, lhs: Box::new(lhs) }, pos.clone())
@@ -50,10 +50,5 @@ impl Gen<'_, '_> {
     /// Generates match `t` (dotty's `genMatch`).
     pub fn gen_match(&mut self, t: TNodeId, _stat: bool) -> Result<Tree> {
         unsupported(self.l.tpd.span(t), "a switch match on Scala.js")
-    }
-
-    /// Generates `try` `t` (dotty's `genTry`).
-    pub fn gen_try(&mut self, t: TNodeId, _stat: bool) -> Result<Tree> {
-        unsupported(self.l.tpd.span(t), "a `try` on Scala.js")
     }
 }
