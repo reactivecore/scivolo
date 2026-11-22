@@ -6,9 +6,10 @@ RUN printf 'path-exclude /usr/share/doc/*\npath-exclude /usr/share/man/*\npath-e
       > /etc/dpkg/dpkg.cfg.d/01-nodoc
 
 # clang and zlib build crates/snrt; bc runs `just check`; python3 runs the scripts; nodejs runs
-# `just web-test`.
+# `just web-test`; the JDK runs the JVM backend's tests.
 RUN apt-get update -yqq && apt-get install -yqq --no-install-recommends \
         build-essential clang zlib1g-dev curl ca-certificates git bc python3 nodejs \
+        openjdk-17-jdk-headless \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 ARG JUST_VERSION=1.58.0
@@ -57,7 +58,7 @@ RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | \
 FROM builder AS suite
 
 RUN apt-get update -yqq && apt-get install -yqq --no-install-recommends \
-        openjdk-17-jdk-headless cpio iputils-ping locales rsync zip unzip \
+        cpio iputils-ping locales rsync zip unzip \
     && localedef -i en_US -f UTF-8 en_US.UTF-8 \
     && apt-get clean && rm -rf /var/lib/apt/lists/* \
     && ln -s /usr/local/bin/cs /usr/local/bin/coursier
