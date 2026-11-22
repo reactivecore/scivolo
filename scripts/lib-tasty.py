@@ -4,11 +4,12 @@ Scala Native's build (`just lib-oracle`, tmp/lib/sn/jars).
 
 Usage: scripts/lib-tasty.py MODULE [FILTER]
 
-Lowers the units of MODULE (those of `just lib-compile`, their files' paths containing FILTER) as
-lib-compile does, with `--pickle`, into tmp/lib/MODULE/tasty-out/UNIT/ (UNIT its first file's path
-with `%` for `/`), and compares each TASTy
-file with the oracle's as scripts/jvm-tasty.py does. Each NIR file written is compared with the
-one lib-compile wrote for the unit, if there, to show that pickling leaves the NIR alone.
+Lowers MODULE's files in one unit, as Scala Native's build compiles a module in one run, or, if
+that is refused or FILTER is given, the units of `just lib-compile` (their files' paths containing
+FILTER), with `--pickle`, as lib-compile does, into tmp/lib/MODULE/tasty-out/UNIT/ (UNIT its first
+file's path with `%` for `/`), and compares each TASTy file with the oracle's as
+scripts/jvm-tasty.py does. Each NIR file written is compared with the one lib-compile wrote, if
+there, to show that pickling leaves the NIR alone.
 
 Writes under tmp/lib/MODULE: tasty.tsv (TASTy file, same|differ|ours-only|oracle-only),
 tasty-diffs/ (a unified diff per differing file), tasty-groups.txt (differing files by their first
@@ -64,13 +65,33 @@ def oracle(module):
     return out
 
 
-def nir_changed(module, shown):
-    """The NIR files of unit `shown` that differ from lib-compile's, where it wrote them."""
-    ours, plain = unit_dir(module, shown), lib.WORK / module / "out" / shown
-    if not plain.is_dir():
-        return []
+def nir_changed(module, shown, plain):
+    """The NIR files of unit `shown` that differ from lib-compile's `plain` (relative path to
+    file), where it wrote them."""
+    ours = unit_dir(module, shown)
     return [str(p.relative_to(ours)) for p in ours.rglob("*.nir")
-            if not (plain / p.relative_to(ours)).exists() or (plain / p.relative_to(ours)).read_bytes() != p.read_bytes()]
+            if str(p.relative_to(ours)) in plain and plain[str(p.relative_to(ours))].read_bytes() != p.read_bytes()]
+
+
+def plain_nir(module):
+    """The NIR files lib-compile wrote for `module`'s units, by their path in their unit."""
+    out = lib.WORK / module / "out"
+    units = [u for u in out.iterdir() if u.is_dir()] if out.is_dir() else []
+    return {str(p.relative_to(u)): p for u in units for p in u.rglob("*.nir")}
+
+
+def module_units(module, filter_, env):
+    """The units lowered: the module's files in one unit, as Scala Native's build compiles them
+    in one run, or those of lib-compile if that is refused or FILTER is given."""
+    units = lib.units(module, filter_)
+    if not filter_ and len(units) > 1:
+        whole = lower(module, [f for u in units for f in u], env)
+        if whole[1] == "ok":
+            return [whole]
+        print(f"{module}: one unit {whole[1]}, lowered as lib-compile's units")
+        shutil.rmtree(lib.WORK / module / "tasty-out", ignore_errors=True)
+    with concurrent.futures.ThreadPoolExecutor(lib.JOBS) as pool:
+        return list(pool.map(lambda u: lower(module, u, env), units))
 
 
 def without_addresses(line):
@@ -131,14 +152,13 @@ def main(module, filter_):
     if module == "scalalib":
         env = lib.ENV | {"SCIVOLO_LIBS": str(lib.scalalib_sources.libs(lib.ORACLE_JARS))}
         lib.link_scalalib_root(lib.scalalib_sources.sources(lib.LIBS))
-    with concurrent.futures.ThreadPoolExecutor(lib.JOBS) as pool:
-        done = list(pool.map(lambda u: lower(module, u, env), lib.units(module, filter_)))
-    ours, unpickled, changed = {}, [], []
+    done = module_units(module, filter_, env)
+    ours, unpickled, changed, plain = {}, [], [], plain_nir(module)
     for shown, _, stderr in done:
         unit = unit_dir(module, shown)
         ours |= {str(p.relative_to(unit)): unit for p in unit.rglob("*.tasty")}
         unpickled += [f"{shown}: {l.removeprefix('no TASTy: ')}" for l in stderr if l.startswith("no TASTy: ")]
-        changed += [f"{shown}: {p}" for p in nir_changed(module, shown)]
+        changed += [f"{shown}: {p}" for p in nir_changed(module, shown, plain)]
     rows = compare(module, ours)
     lib_compile.write_tsv(work / "tasty.tsv", rows)
     groups = collections.Counter(r[2] for r in rows if r[1] == "differ")

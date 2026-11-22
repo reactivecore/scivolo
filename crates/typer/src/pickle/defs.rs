@@ -130,7 +130,7 @@ impl TreePickler<'_> {
         let clauses: Vec<Vec<TNodeId>> =
             self.tpd.clause_items(paramss).iter().map(|&c| self.tpd.items(c).to_vec()).collect();
         self.method_params(method, &clauses);
-        self.share_wrapper_params(method, &clauses);
+        self.share_constructor_params(method, &clauses);
         let is_type = |p: &Self, c: &[TNodeId]| matches!(p.tpd.tree(c[0]), T::TypeDef { .. });
         for (i, clause) in clauses.iter().enumerate() {
             if clause.is_empty() {
@@ -157,7 +157,10 @@ impl TreePickler<'_> {
                     self.param_tpts.insert(sym, tpt);
                     self.def(PARAM, sym, None, tpt, None)?
                 }
-                T::TypeDef { rhs, .. } => self.def(TYPEPARAM, sym, None, rhs, None)?,
+                T::TypeDef { rhs, .. } => {
+                    self.param_tpts.insert(sym, rhs);
+                    self.def(TYPEPARAM, sym, None, rhs, None)?
+                }
                 _ => return Err("a parameter of another kind"),
             }
         }

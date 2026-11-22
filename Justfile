@@ -257,8 +257,9 @@ lib-compile module filter="": fetch-libs fetch-scala-native
     cargo build -q --release -p scivolo-lower -p scivolo-nir-dump
     python3 scripts/lib-compile.py '{{ module }}' '{{ filter }}'
 
-# Lower `module` as lib-compile does, with TASTy, and compare its TASTy with lib-oracle's; results
-# under tmp/lib/<module> (tasty.tsv, tasty-groups.txt, tasty-diffs/).
+# Lower `module` in one unit, as Scala Native's build compiles it (lib-compile's units with a
+# `filter`), with TASTy, and compare its TASTy with lib-oracle's; results under tmp/lib/<module>
+# (tasty.tsv, tasty-groups.txt, tasty-diffs/).
 lib-tasty module filter="": fetch-libs fetch-scala-native
     cargo build -q --release -p scivolo-lower
     python3 scripts/lib-tasty.py '{{ module }}' '{{ filter }}'

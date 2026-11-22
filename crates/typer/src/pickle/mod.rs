@@ -10,8 +10,8 @@ mod capture_refs;
 mod cases;
 mod closure_formals;
 mod comments;
+mod constructor_params;
 mod defs;
-mod implicit_wrappers;
 mod inferred_captures;
 mod kept_annotations;
 mod library_annotations;
@@ -88,7 +88,7 @@ pub struct TreePickler<'a> {
     anew_at: FxHashMap<(SymbolId, TNodeId), u32>,
     /// The references to a self pickled as `C.this`, the class name after their tag.
     self_refs: FxHashSet<TNodeId>,
-    /// The type tree of each parameter pickled.
+    /// The type tree of each parameter pickled, a type parameter's bounds.
     param_tpts: FxHashMap<SymbolId, TNodeId>,
     /// The type of each synthetic type tree pickled with the capture-set annotations its
     /// definition's info has (`retaining::keep_captures`), and of each inferred one with the
