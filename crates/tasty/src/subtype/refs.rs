@@ -137,6 +137,14 @@ impl Cmp<'_> {
         p1.is_some() && p2.is_some() && self.sub_prefix(p1, p2)
     }
 
+    /// Whether prefixes `p1` and `p2` are paths that relate as `sub_prefix` decides, so that a
+    /// member of one name looked up on each is the same member (dotty's reload of a `NamedType`
+    /// on its prefix); `B#T` and `A#T` of `class B extends A` are not.
+    pub fn sub_path_both(&mut self, p1: Option<TypeId>, p2: Option<TypeId>) -> bool {
+        let path = |c: &mut Self, p: Option<TypeId>| p.is_some_and(|p| c.is_stable(p));
+        path(self, p1) && path(self, p2) && self.sub_prefix(p1, p2)
+    }
+
     /// Whether prefix `p1` of a reference relates to prefix `p2` of the same symbol's
     /// reference (dotty's `isSubPrefix`): static paths to the same symbol, a package and its
     /// package object, `this` of classes deriving from each other, or `p1 <: p2`; a missing

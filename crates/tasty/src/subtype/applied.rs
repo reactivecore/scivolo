@@ -89,7 +89,7 @@ impl Cmp<'_> {
                         (Some(s1), Some(s2))
                             if s1 == s2 && self.sub_prefix_of(s1, n1.prefix, n2.prefix)
                                 || self.same_name_member(s1, s2)
-                                    && self.sub_prefix_both(n1.prefix, n2.prefix) =>
+                                    && self.sub_path_both(n1.prefix, n2.prefix) =>
                         {
                             (true, None)
                         }
