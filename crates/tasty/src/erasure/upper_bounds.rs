@@ -10,7 +10,9 @@ impl Universe {
     /// `t` with its type parameters replaced by their upper bounds, given the bounds of the
     /// parameters of each polymorphic type; within `t` and those bounds, only those bounded by a
     /// class, also through other parameters, or by a type lambda, whose application is reduced
-    /// until its constructor is no such parameter.
+    /// until its constructor is no such parameter; under Scala 2 erasure, also each parameter that
+    /// is a part of an intersection (`C & SeqOps[A, CC, C]`), as Scala 2 erases such a part by its
+    /// bound.
     pub fn upper_bound(&mut self, t: TypeId, bounds: &[(Binder, Vec<TypeId>)]) -> TypeId {
         self.upper_bound_except(t, bounds, &[])
     }
@@ -48,6 +50,20 @@ impl Universe {
                     applied = u.subst(result, binder, &names, &args);
                 }
                 (applied != x).then(|| u.upper_bound_except(applied, bounds, &seen))
+            }
+            Type::And(l, r) if u.scala2_erasure() => {
+                let mut component = |p: TypeId| {
+                    let param = u.param_ref(p).filter(|r| !reduced.contains(r));
+                    match param.and_then(|(b, i)| Some((b, i, bound(b, i)?))) {
+                        Some((b, i, param_bounds)) => {
+                            let hi = u.bounds(param_bounds).map_or(param_bounds, |(_, hi)| hi);
+                            u.upper_bound_except(hi, bounds, &[reduced, &[(b, i)]].concat())
+                        }
+                        None => u.upper_bound_except(p, bounds, reduced),
+                    }
+                };
+                let (l, r) = (component(l), component(r));
+                Some(u.intern_type(Type::And(l, r)))
             }
             _ => None,
         });
