@@ -66,9 +66,10 @@ fn trait_prefix(l: &Lower, t: SymbolId) -> String {
 }
 
 /// Gives private member `s` other than a constructor its expanded name `p$C$$x` (`p$O$$$x` in
-/// object `O`), `C` the class a lifted or moved static method was defined in with a `_$` before
-/// `x` for each term it was in, a class constructor's `$init$` spelled `$lessinit$greater`, and
-/// makes it neither private nor local (dotty's `ensureNotPrivate`).
+/// object `O`), `C` the class a lifted or moved static method was defined in, or the current
+/// class of the terms it was in, with a `_$` before `x` for each such term, a class
+/// constructor's `$init$` spelled `$lessinit$greater`, and makes it neither private nor local
+/// (dotty's `ensureNotPrivate`).
 pub fn ensure_not_private(l: &mut Lower, s: SymbolId) {
     if !l.u.is_constructor(s) {
         let mut filler = String::new();
