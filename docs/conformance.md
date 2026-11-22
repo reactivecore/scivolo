@@ -869,13 +869,13 @@ the release binaries, run from the repository root:
 
 | Outcome | tests/programs | tests/pos | tests/neg | tests/programs (Native) |
 |---|---:|---:|---:|---:|
-| passed | 287 | 2702 | 1300 | 283 |
-| differ | 24 | 85 | 0 | 28 |
+| passed | 295 | 2771 | 1300 | 290 |
+| differ | 17 | 66 | 0 | 22 |
 | warnings differ | 0 | 9 | 0 | 0 |
 | accepted (neg) | 0 | 0 | 2 | 0 |
-| unsupported | 1 | 242 | 0 | 1 |
+| unsupported | 0 | 192 | 0 | 0 |
 | crashed | 0 | 0 | 0 | 0 |
-| skipped | 32 | 338 | 492 | 0 |
+| skipped | 34 | 338 | 492 | 0 |
 
 Refusals and differences of the frontend and the lowering:
 
@@ -1126,13 +1126,13 @@ Results:
 
 | Outcome | Programs |
 |---|---:|
-| passed | 301 |
+| passed | 304 |
 | wrong output | 7 |
 | linkage error | 1 |
 | crashed | 3 |
 | jvm refused | 17 |
-| typer refused | 2 |
-| **total** | **331** |
+| typer refused | 1 |
+| **total** | **333** |
 
 - **As scalac's class files on the JVM** (platform differences): wrong output `bottomarrays`,
   `universaljoins`, `exprforms` (array class names), `classtags` (`ClassTag` of a nested array),
@@ -1146,7 +1146,6 @@ Results:
   does not find `scala.scalanative`; `overflow` is refused by the typer (a `scalanative.unsafe`
   macro call). `nativeannotations`, which only imports annotations no class file keeps, compiles
   and runs, while dotty refuses its imports.
-- **Typer refused:** `hkerasure` (no implicit argument, as on Scala Native).
 
 Scala's library (#222, ADR 0110): each of the 649 `.scala` files of `scala-library-3.9.0`'s
 sources jar is compiled alone by `scivolo-jvm --scalalib` and its class files compared through
