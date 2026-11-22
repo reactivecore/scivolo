@@ -124,6 +124,36 @@ fn several_files_run_on_the_jvm() {
 }
 
 #[test]
+fn returns_from_methods_of_inherited_result_types_run_on_the_jvm() {
+    runs_on_the_jvm("inheritedreturns", "inheritedreturns");
+}
+
+#[test]
+fn non_public_givens_of_inline_bodies_run_on_the_jvm() {
+    runs_on_the_jvm("inlinegivens", "inlinegivens");
+}
+
+#[test]
+fn shown_arguments_of_parameters_and_union_paths_run_on_the_jvm() {
+    runs_on_the_jvm("shownargs", "shownargs");
+}
+
+#[test]
+fn results_bounded_by_a_union_through_a_variable_keep_necessary_constraints() {
+    runs_on_the_jvm("unionclauses", "unionclauses");
+}
+
+#[test]
+fn applied_type_members_of_one_name_through_one_path_are_the_same() {
+    runs_on_the_jvm("thistrees", "thistrees");
+}
+
+#[test]
+fn members_named_by_refinements_in_type_arguments_are_completed_first() {
+    runs_on_the_jvm("refinedargs", "refinedargs");
+}
+
+#[test]
 fn a_case_class_parameter_capturing_another_parameter_runs_on_the_jvm() {
     runs_on_the_jvm("casecaptures", "casecaptures");
 }
@@ -879,6 +909,32 @@ fn a_type_parameter_in_a_scala2_intersection_erases_to_its_bound() {
     assert!(class.windows(descriptor.len()).any(|w| w == descriptor), "one erases to (SeqOps)Int");
 }
 
+/// Scala 2 erasure of `Tab & C` with `C <: Ta & Tb`: `C` is one part, a class of its own, so the
+/// descriptor takes `C`'s erasure `Ta`; the `LocalVariableTable` erases `C` as an abstract type,
+/// which `Tab` shadows, as dotty's do.
+#[test]
+fn an_intersection_bound_in_a_scala2_intersection_stays_one_part() {
+    let code = "package scala.collection\nimport scala.language.`2.13`\n\
+                trait Ta\ntrait Tb\ntrait Tab extends Ta with Tb\n\
+                object Dom { def two[C <: Ta & Tb](x: Tab & C): Int = 1 }\n";
+    let sources = written("scala2andbound", &[("dom.scala", code)]);
+    let out = root().join("tmp/jvm-test/scala2andbound-out");
+    let _ = std::fs::remove_dir_all(&out);
+    let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
+        .arg("-d")
+        .arg(&out)
+        .args(&sources)
+        .output()
+        .expect("running scivolo-jvm");
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let class = std::fs::read(out.join("scala/collection/Dom$.class")).expect("Dom$.class");
+    let has = |s: &[u8]| class.windows(s.len()).any(|w| w == s);
+    assert!(has(b"(Lscala/collection/Ta;)I"), "two erases to (Ta)Int");
+    let tab = b"Lscala/collection/Tab;";
+    let utf8 = [&[1, 0, tab.len() as u8][..], tab].concat();
+    assert!(has(&utf8), "the LocalVariableTable types x as Tab");
+}
+
 #[test]
 fn a_class_extending_a_namesake_with_statements_of_another_file_compiles() {
     let sources = written(
@@ -985,6 +1041,11 @@ fn members_both_sides_of_a_self_type_share_need_no_joint_member() {
 }
 
 #[test]
+fn value_classes_over_value_classes_unbox_their_values() {
+    runs_on_the_jvm("nestedvalueclasses", "Nestedvalueclasses");
+}
+
+#[test]
 fn ambiguous_imported_extensions_fall_back_to_the_receivers_implicit_scope() {
     runs_on_the_jvm("ambiguousextensions", "ambiguousextensions");
 }
@@ -1049,4 +1110,29 @@ fn private_static_members_are_named_by_their_object() {
         "dotty's name Base$$$hidden"
     );
     runs_on_the_jvm("privatestatics", "Privatestatics");
+}
+
+#[test]
+fn using_defaults_of_open_and_nullable_types_run_on_the_jvm() {
+    runs_on_the_jvm("showingdefaults", "showingdefaults");
+}
+
+#[test]
+fn extractors_beside_a_method_of_their_name_take_the_alias_companion() {
+    runs_on_the_jvm("aliasextractors", "aliasextractors");
+}
+
+#[test]
+fn curried_calls_of_lifted_arguments_eta_expand_against_a_function_type() {
+    runs_on_the_jvm("liftedeta", "liftedeta");
+}
+
+#[test]
+fn extensions_in_scope_take_receivers_of_wildcard_types() {
+    runs_on_the_jvm("wildcardextensions", "wildcardextensions");
+}
+
+#[test]
+fn implicit_values_fit_their_singleton_types() {
+    runs_on_the_jvm("singletongivens", "singletongivens");
 }

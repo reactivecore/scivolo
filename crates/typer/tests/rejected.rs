@@ -859,6 +859,15 @@ fn tuple_selectors_do_not_name_tuple_elements() {
 }
 
 #[test]
+fn applied_members_of_one_name_through_related_classes_differ() {
+    let base = "trait A:\n  type T[X] <: AnyRef\nclass B extends A:\n";
+    let alias = format!("{base}  type T[X] = String\nobject O:\n  def f(x: B#T[Int]): A#T[Int] = x\n");
+    let bounded = format!("{base}  type T[X] <: String\nobject O:\n  def f(x: B#T[Int]): A#T[Int] = x\n");
+    let path = format!("{base}  type T[X] <: String\nobject O:\n  def f(b: B)(x: b.T[Int]): String = x\n");
+    check(&[(&alias, "unsupported adaptation"), (&bounded, "unsupported adaptation")], &[&path]);
+}
+
+#[test]
 fn applied_aliases_of_nothing_are_arguments_of_any_kind() {
     let bind = "trait Bind[Z[_]]\ntype F[X] = Nothing\nobject O { val b: Bind[F[Int]] = null }\n";
     check(&[], &[bind]);
