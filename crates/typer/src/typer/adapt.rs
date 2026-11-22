@@ -111,6 +111,7 @@ impl Typer<'_> {
         if self.conforms(tpe, pt)
             || self.complete_reached_unit_classes(tpe, pt) && self.conforms(tpe, pt)
             || self.complete_named_type_members(tpe, pt) && self.conforms(tpe, pt)
+            || self.completed_refined_members(tpe, pt) && self.conforms(tpe, pt)
         {
             if let Some(ascribed) = self.opaque_ascribed(tree, pt, lifts) {
                 return ascribed;

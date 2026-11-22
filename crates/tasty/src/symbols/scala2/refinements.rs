@@ -6,15 +6,16 @@
 
 use super::super::Universe;
 use super::super::encoded_names::decode;
-use super::Unpickler;
-use super::format::{ALIASsym, NONEsym, TYPEsym, VALsym};
+use super::format::{ALIASsym, IMPLICITMETHODtpe, METHODtpe, NONEsym, TYPEsym, VALsym};
+use super::{Unpickler, flags as f};
 use crate::types::{Type, TypeId};
 use rustc_hash::FxHashMap;
 
 impl Unpickler {
     /// Reads a `REFINEDtpe` body ending at `end`: its parents intersected, refined by each
-    /// declaration of its refinement class. Refuses a term member (a structural type) and a
-    /// reference to the refinement's `this`, which a `RecType` would bind.
+    /// public declaration of its refinement class (a value's field is private): a value `T`, a
+    /// parameterless method `=> T` (dotty's `ExprType`). Refuses a structural method with
+    /// parameters and a reference to the refinement's `this`, which a `RecType` would bind.
     pub fn refined(&mut self, u: &mut Universe, end: usize) -> Result<TypeId, String> {
         let class = self.buf.nat()?;
         let parents = self.refs(end)?;
@@ -26,12 +27,23 @@ impl Unpickler {
         let mut t = t.ok_or("a refinement without parents")?;
         for decl in self.refinement_decls(class)? {
             let h = self.header(decl)?;
+            if h.flags & f::PRIVATE != 0 {
+                continue;
+            }
             let info = match h.tag {
                 ALIASsym => {
                     let alias = self.ty(u, h.info)?;
                     u.types.intern(Type::Alias(alias))
                 }
                 TYPEsym => self.ty(u, h.info)?,
+                VALsym if !self.has_params(h.info)? => {
+                    let t = self.method(u, h.info, None)?;
+                    match h.flags & f::STABLE != 0 {
+                        true => t,
+                        false => u.types.intern(Type::ByName(t)),
+                    }
+                }
+                VALsym => return Err(format!("a structural method `{}`", decode(&h.name))),
                 _ => return Err(format!("a structural member `{}`", decode(&h.name))),
             };
             let name = u.types.intern_name(&decode(&h.name));
@@ -55,6 +67,11 @@ impl Unpickler {
         let tycon = u.types.intern(Type::TypeRef(prefix, name));
         let t = if args.is_empty() { tycon } else { u.types.intern_applied(tycon, args) };
         Ok(u.dealias(t))
+    }
+
+    /// Whether type entry `i` is a method type with type or value parameters.
+    fn has_params(&mut self, i: usize) -> Result<bool, String> {
+        Ok(matches!(self.tag(i)?, METHODtpe | IMPLICITMETHODtpe) || !self.poly_params(i)?.is_empty())
     }
 
     /// The symbol entries the refinement class of entry `class` declares, in pickle order.

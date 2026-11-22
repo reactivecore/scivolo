@@ -3,7 +3,7 @@
 //! The internal names and descriptors of classes, fields and methods.
 
 use lower::jdk_class_name;
-use tasty::{Erased, SymbolId, Universe};
+use tasty::{Erased, SymbolId, Type, Universe};
 
 /// The descriptor of `Nothing`'s values.
 pub const NOTHING: &str = "Lscala/runtime/Nothing$;";
@@ -90,6 +90,22 @@ pub fn method_descriptor(u: &mut Universe, m: SymbolId) -> String {
     let result = if u.is_constructor(m) { Erased::Unit } else { result };
     let params: String = params.iter().map(descriptor).collect();
     method_type(&params, &descriptor(&result))
+}
+
+/// Determines the `LocalVariableTable` descriptor of method parameter `p` bound to a slot of
+/// descriptor `slot`: in Scala 2 code, for an intersection type, the erasure of `p`'s type, whose
+/// type parameters are abstract types rather than their bounds (dotty's `symInfoTK`), else `slot`.
+pub fn param_local_descriptor(u: &mut Universe, p: SymbolId, slot: &str) -> String {
+    let info = u.info(p);
+    let info = u.dealias(info);
+    let scala2 = u.symbol(p).owner.is_some_and(|m| u.erased_as_scala2(m));
+    if !scala2 || !matches!(u.ty(info), Type::And(..)) {
+        return slot.to_owned();
+    }
+    let previous = u.set_scala2_erasure(true);
+    let erased = u.erase_symbol(p);
+    u.set_scala2_erasure(previous);
+    descriptor(&erased)
 }
 
 #[cfg(test)]

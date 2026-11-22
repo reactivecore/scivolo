@@ -10,7 +10,10 @@ impl Universe {
     /// `t` with its type parameters replaced by their upper bounds, given the bounds of the
     /// parameters of each polymorphic type; within `t` and those bounds, only those bounded by a
     /// class, also through other parameters, or by a type lambda, whose application is reduced
-    /// until its constructor is no such parameter.
+    /// until its constructor is no such parameter; under Scala 2 erasure, also each parameter that
+    /// is a part of an intersection (`C & SeqOps[A, CC, C]`), as Scala 2 erases such a part by its
+    /// bound; an intersection bound (`C <: A & B` in `C & D`) stays one part of the outer
+    /// intersection, as the bounds of `C`.
     pub fn upper_bound(&mut self, t: TypeId, bounds: &[(Binder, Vec<TypeId>)]) -> TypeId {
         self.upper_bound_except(t, bounds, &[])
     }
@@ -49,6 +52,11 @@ impl Universe {
                 }
                 (applied != x).then(|| u.upper_bound_except(applied, bounds, &seen))
             }
+            Type::And(l, r) if u.scala2_erasure() => {
+                let l = u.scala2_intersection_part(l, bounds, reduced);
+                let r = u.scala2_intersection_part(r, bounds, reduced);
+                Some(u.intern_type(Type::And(l, r)))
+            }
             _ => None,
         });
         while let Some((b, i)) = self.param_ref(t) {
@@ -56,5 +64,31 @@ impl Universe {
             t = self.bounds(bound).map_or(bound, |(_, hi)| hi);
         }
         t
+    }
+
+    /// Part `p` of an intersection under Scala 2 erasure: a type parameter by its upper bound, an
+    /// intersection bound kept as the parameter's bounds, which `flatten` does not split.
+    fn scala2_intersection_part(
+        &mut self,
+        p: TypeId,
+        bounds: &[(Binder, Vec<TypeId>)],
+        reduced: &[(Binder, u32)],
+    ) -> TypeId {
+        let param = self.param_ref(p).filter(|r| !reduced.contains(r));
+        let Some(((b, i), param_bounds)) = param.and_then(|(b, i)| {
+            let found = bounds.iter().find(|(binder, _)| *binder == b)?.1.get(i as usize)?;
+            Some(((b, i), *found))
+        }) else {
+            return self.upper_bound_except(p, bounds, reduced);
+        };
+
+        let lo_hi = self.bounds(param_bounds);
+        let hi = lo_hi.map_or(param_bounds, |(_, hi)| hi);
+        let hi = self.upper_bound_except(hi, bounds, &[reduced, &[(b, i)]].concat());
+        let dealiased = self.dealias(hi);
+        match (lo_hi, self.ty(dealiased)) {
+            (Some((lo, _)), Type::And(..)) => self.intern_type(Type::Bounds(lo, hi)),
+            _ => hi,
+        }
     }
 }
