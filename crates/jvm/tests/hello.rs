@@ -114,6 +114,11 @@ fn enum_case_applies_win_over_methods_of_the_enum_companion() {
 }
 
 #[test]
+fn parameterless_javalib_methods_take_the_jdk_empty_clause() {
+    runs_on_the_jvm("jdknullary", "jdknullary");
+}
+
+#[test]
 fn anonymous_mirrors_of_inline_bodies_run_on_the_jvm() {
     runs_on_the_jvm("inlinemirrors", "Inlinemirrors");
 }

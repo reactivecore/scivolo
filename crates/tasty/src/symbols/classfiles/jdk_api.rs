@@ -49,15 +49,17 @@ impl Universe {
     }
 
     /// Gives method `m` the type of its declaration `member` in JDK class file `info`
-    /// (`jdk_info`), but where they have different numbers of parameter clauses (javalib's
-    /// `def pattern: String` stays parameterless).
+    /// (`jdk_info`), also a parameterless one where the JDK's takes `()` (javalib's
+    /// `def newKeySet[K]`), but where they have other numbers of parameter clauses.
     fn take_jdk_type(&mut self, m: SymbolId, member: &MemberInfo, info: &ClassInfo) {
         if self.symbol(m).kind != Kind::Def {
             return;
         }
         let Some(t) = jdk_type(self, m, member, info) else { return };
         let own = self.info(m);
-        if self.param_clauses(own).len() == self.param_clauses(t).len() {
+        let (own, theirs) = (self.param_clauses(own), self.param_clauses(t));
+        let nullary = own.is_empty() && matches!(&theirs[..], [(_, ps)] if ps.is_empty());
+        if own.len() == theirs.len() || nullary {
             self.set_info(m, t);
         }
     }

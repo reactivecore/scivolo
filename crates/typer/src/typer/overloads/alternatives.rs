@@ -116,8 +116,7 @@ fn by_size(
     let mut fitting = Vec::new();
     let mut applies = Vec::new();
     for &s in methods {
-        let info = t.u.info(s);
-        let Some((_, ps)) = t.u.param_clauses(info).into_iter().next() else {
+        let info = t.u.info(s);        let Some((_, ps)) = t.u.param_clauses(info).into_iter().next() else {
             applies.extend(result_applies(t, info, n));
             continue;
         };
