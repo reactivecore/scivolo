@@ -44,8 +44,8 @@ impl Typer<'_> {
     }
 
     /// Checks `tree`, the partial application of a call whose arguments were lifted into `defs`,
-    /// as `f(g())` of `def f(a: A)(b: B)`: it is kept where a function is expected or only an
-    /// implicit or `using` clause follows with its type fully defined, and refused otherwise.
+    /// as `f(g())` of `def f(a: A)(b: B)`: it is kept where it is applied further, a function
+    /// type is expected or only an implicit or `using` clause follows, and refused otherwise.
     pub fn lifted_partial(
         &mut self,
         tree: TNodeId,
@@ -60,7 +60,7 @@ impl Typer<'_> {
             return Ok(tree);
         }
         let implicit = self.u.method(tpe).is_some_and(|m| m.implicit);
-        if matches!(pt, Pt::PolyFun(_)) || !(implicit || self.takes_using(tree)) || self.is_open(tpe) {
+        if matches!(pt, Pt::PolyFun(_)) || !(implicit || self.takes_using(tree)) {
             return Err("lifted call of a curried method");
         }
         Ok(tree)
