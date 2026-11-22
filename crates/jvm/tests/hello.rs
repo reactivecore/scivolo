@@ -1050,3 +1050,8 @@ fn curried_calls_of_lifted_arguments_eta_expand_against_a_function_type() {
 fn extensions_in_scope_take_receivers_of_wildcard_types() {
     runs_on_the_jvm("wildcardextensions", "wildcardextensions");
 }
+
+#[test]
+fn implicit_values_fit_their_singleton_types() {
+    runs_on_the_jvm("singletongivens", "singletongivens");
+}
