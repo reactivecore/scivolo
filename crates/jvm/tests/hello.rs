@@ -145,6 +145,10 @@ fn imported_jdk_classes_shadow_scala_aliases_as_constructor_proxies() {
 
 #[test]
 fn an_imported_jdk_class_beside_an_outer_definition_of_its_name_is_ambiguous() {
+    if Command::new("java").arg("-version").output().is_err() {
+        eprintln!("no java on the PATH: skipped");
+        return;
+    }
     let code = "object Outer:\n  object StringBuilder:\n    def apply(s: String): String = \"outer\"\n  \
                 object Inner:\n    import java.lang.StringBuilder\n    def run = StringBuilder(\"a\")\n";
     refuses("jdkproxyouter", code, "ambiguous reference");
