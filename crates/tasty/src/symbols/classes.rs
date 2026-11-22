@@ -46,27 +46,21 @@ impl Universe {
             .take_while(|&k| !matches!(ast.tag(k), SELFDEF | SPLITCLAUSE | DEFDEF | VALDEF | TYPEDEF))
             .map(|parent| parent_type(&mut d, ast, parent))
             .collect();
-        parents
-            .into_iter()
-            .map(|p| {
-                let applied = self.parent_applied(p);
-                self.beta_reduced(applied)
-            })
-            .collect()
+        parents.into_iter().map(|p| self.parent_applied(p)).collect()
     }
 
     /// The type of parent `p`: its type applied to its constructor call's type arguments, but an
     /// alias of an applied type as it is, as `untpd.Tree` for `new Tree(src)` (dotty's
-    /// `readParentType`).
+    /// `readParentType`); beta-reduced.
     fn parent_applied(&mut self, p: Parent) -> TypeId {
-        if p.args.is_empty() {
-            return p.tycon;
+        if p.args.is_empty() || {
+            let dealiased = self.dealias(p.tycon);
+            self.applied(dealiased).is_some()
+        } {
+            return self.beta_reduced(p.tycon);
         }
-        let dealiased = self.dealias(p.tycon);
-        match self.applied(dealiased) {
-            Some(_) => p.tycon,
-            None => self.intern_applied(p.tycon, &p.args),
-        }
+        let applied = self.intern_applied(p.tycon, &p.args);
+        self.beta_reduced(applied)
     }
 
     /// `t`, or the body of type lambda `l` with its parameters replaced if `t` is `l[args]`.
