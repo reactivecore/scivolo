@@ -183,7 +183,7 @@ impl Gen<'_, '_> {
     }
 
     /// Whether `t` is `_`.
-    fn is_wildcard(&self, t: TNodeId) -> bool {
+    pub fn is_wildcard(&self, t: TNodeId) -> bool {
         matches!(*self.l.tpd.tree(t), T::Ident { name } if self.l.names.text(name.name) == names::nme::WILDCARD)
     }
 }
