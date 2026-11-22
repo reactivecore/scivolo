@@ -19,10 +19,12 @@ impl Erased {
 
 impl Universe {
     /// The semi-erasure of `t`: `Value` for a value class other than `this` or a by-name type,
-    /// else its erasure.
+    /// else its erasure; `this` of a class with a self type as that type's erasure.
     pub fn erase_value(&mut self, t: TypeId) -> Erased {
         match *self.ty(t) {
-            Type::This(class) => return self.erase_boxed(class),
+            Type::This(class) => {
+                return self.erase_self_type(class).unwrap_or_else(|| self.erase_boxed(class));
+            }
             Type::ByName(_) => return self.erase(t),
             _ => {}
         }
@@ -31,6 +33,26 @@ impl Universe {
             Some(c) => Erased::Value(self.erased_class_name(c), Box::new(self.erase(widened))),
             None => self.erase(t),
         }
+    }
+
+    /// The erasure of `t` where values are boxed: a value class as itself, `c.this` as `c` or, for
+    /// a class with a self type, as that type.
+    pub fn erase_boxed(&mut self, t: TypeId) -> Erased {
+        if let Type::This(c) = *self.ty(t) {
+            return self.erase_self_type(c).unwrap_or_else(|| self.erase_boxed(c));
+        }
+        match self.value_class(t) {
+            Some(c) => Erased::Class(self.erased_class_name(c)),
+            None => self.erase(t),
+        }
+    }
+
+    /// The erasure of `c.this` for class type `c` with a given self type: that of the self type
+    /// (dotty's `ThisType.underlying` before erasure); `None` for a class without one.
+    pub fn erase_self_type(&mut self, c: TypeId) -> Option<Erased> {
+        let k = self.class_symbol(c).filter(|&k| self.given_self_type(k).is_some())?;
+        let self_type = self.self_type(k);
+        Some(self.erase(self_type))
     }
 
     /// The value class `t` refers to, if any; of an intersection, that of either side (dotty's

@@ -34,8 +34,8 @@ pub fn adapt_from(l: &mut Lower, t: TNodeId, from: Erased, pt: &Erased) -> TNode
             super::ascribed(l, c, tpe, span)
         }
         (Erased::Value(_, u), Erased::Value(_, v)) => adapt_from(l, t, *u, v),
-        (Erased::Value(class, u), pt) if reference(pt) => {
-            let boxed = boxed(l, t, &class, &u);
+        (Erased::Value(class, _), pt) if reference(pt) => {
+            let boxed = boxed(l, t, &class);
             adapt(l, boxed, pt)
         }
         (Erased::Value(_, u), pt) => adapt_from(l, t, *u, pt),
@@ -46,11 +46,14 @@ pub fn adapt_from(l: &mut Lower, t: TNodeId, from: Erased, pt: &Erased) -> TNode
     }
 }
 
-/// `new C(t)` for value `t` of value class `class`, `t` ascribed its erased `underlying` type.
-fn boxed(l: &mut Lower, t: TNodeId, class: &str, underlying: &Erased) -> TNodeId {
+/// `new C(t)` for value `t` of value class `class`, `t` ascribed the erased result type of
+/// `class`'s accessor (dotty's `underlyingOfValueClass`).
+fn boxed(l: &mut Lower, t: TNodeId, class: &str) -> TNodeId {
     let class = class_named(l, class).expect("a value class");
     let span = from_start(l.tpd.span(t));
-    let value_type = type_of(l, underlying);
+    let value = l.u.underlying(class).expect("a value class's value");
+    let declared = l.u.erased_method_value(value).1;
+    let value_type = type_of(l, &declared);
     let tpt = l.type_tree(value_type, Span::NONE);
     let value = l.tpd.node(Tree::Typed { expr: t, tpt }, l.tpd.span(t), Some(value_type), None);
     let new = l.new_(class, span);
