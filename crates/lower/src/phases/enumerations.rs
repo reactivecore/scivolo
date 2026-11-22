@@ -1,7 +1,10 @@
 // Derived from Scala Native 0.5.12 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
 //   nscplugin/src/main/scala-3/scala/scalanative/nscplugin/PrepNativeInterop.scala
+// Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
+//   compiler/src/dotty/tools/dotc/transform/sjs/PrepJSInterop.scala
 //! Values of `scala.Enumeration` defined by `Value`, `Value(i)`, `Value(null)` or
-//! `Value(i, null)`, given their field's name (Scala Native's `PrepNativeInterop`).
+//! `Value(i, null)`, given their field's name (Scala Native's `PrepNativeInterop`); on Scala.js
+//! those of `Value` and `Value(i)` in their Enumeration (dotty's `PrepJSInterop`).
 
 use super::walk::subtrees;
 use crate::{Lower, Result, unsupported};
@@ -23,12 +26,23 @@ pub fn transform(l: &mut Lower, td: TNodeId) -> Result<()> {
             continue;
         }
         let enumeration = l.u.symbol(value).owner.expect("a method's owner");
-        if owner != class || !l.u.derives_from(class, enumeration) {
+        let outside = owner != class || !l.u.derives_from(class, enumeration);
+        if outside && l.backend == crate::Backend::Js {
+            continue;
+        }
+        if outside {
             return unsupported(l.tpd.span(rhs), "Enumeration values outside their Enumeration");
         }
         let tpe = l.tpd.tpe(rhs);
         let default = l.u.symbol(field).name.clone();
-        let named = named_value(l, enumeration, class, &default, index, tpe)?;
+        let start = match l.tpd.span(tpt) {
+            s if s.exists() => s.end_pos(),
+            _ => l.tpd.span(rhs).start_pos(),
+        };
+        let mut named = named_value(l, enumeration, class, &default, index, tpe)?;
+        if l.backend == crate::Backend::Js {
+            named = l.positioned_from(named, start);
+        }
         l.tpd.get_mut(t).tree = Tree::ValDef { name, tpt, rhs: Some(named) };
         l.recopy(t);
     }
@@ -72,7 +86,13 @@ fn named_value(
         let params = l.u.param_clauses(info).into_iter().next().map(|(_, ps)| ps).unwrap_or_default();
         params.len() == arity && params.last().is_some_and(|&p| l.u.erase(p) != Erased::Prim('i'))
     })?;
-    let fun = l.ident(value, Span::NONE);
+    let fun = match l.backend == crate::Backend::Js {
+        true => {
+            let this = l.this(class, Span::NONE);
+            l.select(this, value, Span::NONE)
+        }
+        false => l.ident(value, Span::NONE),
+    };
     let args: Vec<TNodeId> = index.into_iter().chain([name]).collect();
     let apply = l.apply(fun, &args, tpe, Span::NONE);
     Ok(l.positioned(apply))
@@ -109,8 +129,8 @@ fn method(
     found.map_or_else(|| unsupported(Span::NONE, format!("{} without {name}", l.u.full_name(c))), Ok)
 }
 
-/// `Value` of `Enumeration` and the index argument of `t` if `t` is `Value`, `Value(i)`,
-/// `Value(null)` or `Value(i, null)`.
+/// `Value` of `Enumeration` and the index argument of `t` if `t` is `Value`, `Value(i)`, or but
+/// on Scala.js `Value(null)` or `Value(i, null)` (Scala.js's `isValueMethodNoName`).
 fn unnamed_value(l: &mut Lower, t: TNodeId) -> Option<(SymbolId, Option<TNodeId>)> {
     let (fun, args) = match *l.tpd.tree(t) {
         Tree::Apply { fun, args } => (fun, l.tpd.items(args).to_vec()),
@@ -129,11 +149,12 @@ fn unnamed_value(l: &mut Lower, t: TNodeId) -> Option<(SymbolId, Option<TNodeId>
         let tpe = l.tpd.tpe(a);
         l.u.erase(tpe) == Erased::Prim('i')
     };
+    let null_names = l.backend != crate::Backend::Js;
     let index = match args[..] {
         [] => None,
-        [a] if null(l, a) => None,
+        [a] if null_names && null(l, a) => None,
         [a] if int(l, a) => Some(a),
-        [a, b] if null(l, b) => Some(a),
+        [a, b] if null_names && null(l, b) => Some(a),
         _ => return None,
     };
     Some((m, index))

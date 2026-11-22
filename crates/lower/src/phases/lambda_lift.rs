@@ -36,17 +36,16 @@ pub struct Function {
 
 impl Function {
     /// Whether its method is an instance method: one using `this` or narrowed into a class, and
-    /// on Scala.js every one but those in static methods other than `@static` ones, whose
-    /// enclosing class dotty skips (dotty's `liftLocals`, `enclosingClass` of `JavaStatic`).
+    /// on Scala.js every one but those in static methods, whose enclosing class dotty skips
+    /// (dotty's `liftLocals`, `enclosingClass`).
     pub fn instance(&self, l: &mut Lower) -> bool {
         if self.this || self.into.is_some() {
             return true;
         }
         let owners = std::iter::successors(l.u.symbol(self.sym).owner, |&o| l.u.symbol(o).owner);
         let terms: Vec<SymbolId> = owners.take_while(|&o| !l.u.is_class(o)).collect();
-        let in_java_static =
-            terms.into_iter().any(|o| has(l.u, o, STATIC) && !l.u.is_annotated(o, tasty::defn::STATIC_ANNOT));
-        l.backend == crate::Backend::Js && !in_java_static
+        let in_static = terms.into_iter().any(|o| has(l.u, o, STATIC));
+        l.backend == crate::Backend::Js && !in_static
     }
 
     /// Whether this is a lambda's method, kept as a closure or not (dotty's `isAnonymousFunction`).

@@ -4,7 +4,7 @@
 
 use super::{Boxing, Sig};
 use crate::codegen::descriptors::primitive_box;
-use tasty::{Erased, SymbolId, TypeId};
+use tasty::{Erased, Kind, SymbolId, Type, TypeId};
 
 impl Sig<'_> {
     /// Value class `c` of underlying value `value` referred to by `t`, as the value's type seen
@@ -13,9 +13,9 @@ impl Sig<'_> {
         let underlying = self.u.info(value);
         let seen = self.u.as_seen_from(underlying, t, c);
 
-        let declared_primitive = self.is_primitive(underlying);
-        if !declared_primitive && self.is_primitive(seen) {
-            return match self.u.erase(seen) {
+        let declared_primitive = self.primitive(underlying).is_some();
+        if !declared_primitive && let Some(e) = self.primitive(seen) {
+            return match e {
                 Erased::Unit => self.out.push_str("Lscala/runtime/BoxedUnit;"),
                 e => self.class_sig(primitive_box(&e).unwrap_or_default(), &[]),
             };
@@ -36,9 +36,21 @@ impl Sig<'_> {
         self.u.class_symbol(t).is_some_and(|c| any_val.is_some_and(|v| self.u.derives_from(c, v)))
     }
 
-    /// Whether `t` is a primitive class (dotty's `isPrimitiveValueType`).
-    fn is_primitive(&mut self, t: TypeId) -> bool {
-        let Some(c) = self.class_ref(t) else { return false };
-        self.u.underlying(c).is_none() && matches!(self.u.erase(t), Erased::Prim(_) | Erased::Unit)
+    /// The erasure of `t` if its class, also through a type parameter's bound or a constant's
+    /// type, is primitive (dotty's `isPrimitiveValueType`).
+    fn primitive(&mut self, t: TypeId) -> Option<Erased> {
+        let t = self.upper_bounded(t);
+        if let Type::Sym(_, s) = *self.u.ty(t)
+            && self.u.symbol(s).kind == Kind::TypeParam
+            && let info = self.u.info(s)
+            && let Some((_, hi)) = self.u.bounds(info)
+        {
+            return self.primitive(hi);
+        }
+
+        let t = self.u.widen(t);
+        let c = self.u.class_symbol(t)?;
+        let e = self.u.erase(t);
+        (self.u.underlying(c).is_none() && matches!(e, Erased::Prim(_) | Erased::Unit)).then_some(e)
     }
 }

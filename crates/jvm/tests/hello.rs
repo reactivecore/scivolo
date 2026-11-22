@@ -1203,3 +1203,8 @@ fn extensions_in_scope_take_receivers_of_wildcard_types() {
 fn implicit_values_fit_their_singleton_types() {
     runs_on_the_jvm("singletongivens", "singletongivens");
 }
+
+#[test]
+fn value_classes_over_primitive_bounded_parameters_box_in_signatures() {
+    runs_on_the_jvm("boundvalueclasses", "Boundvalueclasses");
+}
