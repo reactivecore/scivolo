@@ -965,6 +965,11 @@ fn members_both_sides_of_a_self_type_share_need_no_joint_member() {
 }
 
 #[test]
+fn value_classes_over_value_classes_unbox_their_values() {
+    runs_on_the_jvm("nestedvalueclasses", "Nestedvalueclasses");
+}
+
+#[test]
 fn ambiguous_imported_extensions_fall_back_to_the_receivers_implicit_scope() {
     runs_on_the_jvm("ambiguousextensions", "ambiguousextensions");
 }
@@ -1029,4 +1034,29 @@ fn private_static_members_are_named_by_their_object() {
         "dotty's name Base$$$hidden"
     );
     runs_on_the_jvm("privatestatics", "Privatestatics");
+}
+
+#[test]
+fn using_defaults_of_open_and_nullable_types_run_on_the_jvm() {
+    runs_on_the_jvm("showingdefaults", "showingdefaults");
+}
+
+#[test]
+fn extractors_beside_a_method_of_their_name_take_the_alias_companion() {
+    runs_on_the_jvm("aliasextractors", "aliasextractors");
+}
+
+#[test]
+fn curried_calls_of_lifted_arguments_eta_expand_against_a_function_type() {
+    runs_on_the_jvm("liftedeta", "liftedeta");
+}
+
+#[test]
+fn extensions_in_scope_take_receivers_of_wildcard_types() {
+    runs_on_the_jvm("wildcardextensions", "wildcardextensions");
+}
+
+#[test]
+fn implicit_values_fit_their_singleton_types() {
+    runs_on_the_jvm("singletongivens", "singletongivens");
 }

@@ -253,6 +253,45 @@ fn java_enum_values_of_a_jar_keep_their_types_and_flags() {
     assert_eq!(mode.flags, dotty_s);
 }
 
+/// Under explicit nulls, tests/jvm/javajar/nullsjar.scala types the members of
+/// tests/jvm/javajar/nulls annotated `@Nonnull` or `@NotNull` non-null and those annotated
+/// `@Nullable` (jsr305 or JetBrains, retained at runtime or in the class file only) `T | Null`, as
+/// dotty does; nullsrefused.scala, assigning a `@Nullable` result to a `String`, is rejected.
+#[test]
+fn nullness_annotations_of_a_jar_type_its_members() {
+    let sourcepath = root().join("tests/jvm/javajar");
+    let flags = ["-sourcepath", sourcepath.to_str().expect("a UTF-8 path")];
+    let Some(jar) = java_jar("javajar-nulls", "nulls/Nulls.java", &flags) else { return };
+    let out = jar.with_file_name("scala");
+    run(&mut scivolo(&jar, &out, "nullsjar"));
+
+    let bytes = std::fs::read(out.join("NullsJar.tasty")).expect("our TASTy");
+    let file = tasty::Tasty::parse(&bytes).expect("a TASTy file");
+    let ast = tasty::Ast::parse(file.section("ASTs").expect("trees").bytes).expect("the trees");
+    let printed = tasty::dump(&ast, &file.names);
+    let type_of = |name: &str| {
+        let line = printed.lines().find(|l| l.trim_start().starts_with(&format!("VALDEF {name}@")));
+        line.and_then(|l| l.split_once(": ")).map(|(_, t)| t.to_owned())
+    };
+    let types = ["sure", "jetSure", "maybe", "jetMaybe", "field", "plain"].map(type_of);
+    let string = Some("java.lang.String".to_owned());
+    let nullable = Some("(java.lang.String | scala.Null)".to_owned());
+    assert_eq!(
+        types[..5],
+        [string.clone(), string, nullable.clone(), nullable.clone(), nullable],
+        "{printed}"
+    );
+    assert_eq!(types[5].as_deref(), Some("(java.lang.String)?"), "{printed}");
+
+    let library = root().join("ref/libs/scala-library-3.9.0.jar");
+    let classpath = format!("{}:{}:{}", out.display(), jar.display(), library.display());
+    let stdout = run(Command::new("java").args(["-Xverify:all", "-cp", &classpath, "NullsJar"]));
+    assert_eq!(stdout, "9\ntrue\nplain\n");
+
+    let refused = output(&mut scivolo(&jar, &jar.with_file_name("refused"), "nullsrefused"));
+    assert!(!refused.status.success(), "a `@Nullable` result was accepted as a `String`");
+}
+
 #[test]
 fn inaccessible_java_classes_and_native_classes_are_refused() {
     let Some(jar) = shapes_jar("javajar-refused") else { return };

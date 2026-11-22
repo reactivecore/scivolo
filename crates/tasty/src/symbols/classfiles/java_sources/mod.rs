@@ -8,6 +8,7 @@ mod enum_constants;
 mod fields;
 mod literals;
 mod member_annotations;
+mod member_infos;
 mod members;
 mod parser;
 mod permitted;

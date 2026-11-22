@@ -67,7 +67,10 @@ impl ImplicitSearch {
         let stripped = t.types().strip_implicit(info);
         let method = t.u.method(stripped).is_some();
         let contextual = t.context_function_parts(pt).is_some();
-        let direct = implicit_fit(t, info, c.sym, pt).ok_or("implicit of another type")?;
+        let direct = match implicit_fit(t, info, c.sym, pt) {
+            None if info != tpe && t.types().conforms(tpe, pt) => true,
+            fit => fit.ok_or("implicit of another type")?,
+        };
         if shallow {
             return Ok(tree);
         }

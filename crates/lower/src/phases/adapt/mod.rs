@@ -69,6 +69,10 @@ pub fn erased_type(l: &mut Lower, t: TNodeId) -> Erased {
             l.u.erase_boxed(target)
         }
         Tree::New { .. } => l.u.erase_boxed(l.tpd.tpe(t)),
+        Tree::This { .. } => match *l.u.ty(l.tpd.tpe(t)) {
+            tasty::Type::This(class) => l.u.erase_boxed(class),
+            _ => l.u.erase_boxed(l.tpd.tpe(t)),
+        },
         Tree::Block { expr, .. } => erased_type(l, expr),
         Tree::If { .. } | Tree::Try { .. } if l.boxed_types.contains(&t) => l.u.erase_boxed(l.tpd.tpe(t)),
         Tree::Typed { tpt, .. } => ascription_type(l, tpt),
@@ -167,7 +171,8 @@ fn adapt_plain(l: &mut Lower, t: TNodeId, from: &Erased, pt: &Erased) -> TNodeId
         }
         (Erased::Null, Erased::Array(_)) => cast(l, t, pt),
         (Erased::Null, Erased::Class(name))
-            if class_named(l, name).is_some_and(|c| l.u.symbol(c).flags.has(OBJECT)) =>
+            if class_named(l, name)
+                .is_some_and(|c| l.u.symbol(c).flags.has(OBJECT) || l.u.underlying(c).is_some()) =>
         {
             let c = cast(l, t, pt);
             l.null_casts.insert(c);
