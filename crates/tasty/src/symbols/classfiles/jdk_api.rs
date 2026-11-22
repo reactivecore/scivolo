@@ -1,9 +1,9 @@
 //! The members of the library's JDK classes as the JDK's class files declare them (ADR 0118).
 
 use super::super::{Kind, SymbolId, Universe};
-use super::class::method_type;
 use super::descriptor_erasure;
 use super::javalib::library_owners;
+use super::method_type::method_type;
 use super::signature_polymorphic::is_signature_polymorphic;
 use super::signatures::Sig;
 use crate::tags::OBJECT;

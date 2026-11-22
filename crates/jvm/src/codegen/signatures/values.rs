@@ -38,6 +38,7 @@ impl Sig<'_> {
 
     /// Whether `t` is a primitive class (dotty's `isPrimitiveValueType`).
     fn is_primitive(&mut self, t: TypeId) -> bool {
-        self.class_ref(t).is_some() && matches!(self.u.erase(t), Erased::Prim(_) | Erased::Unit)
+        let Some(c) = self.class_ref(t) else { return false };
+        self.u.underlying(c).is_none() && matches!(self.u.erase(t), Erased::Prim(_) | Erased::Unit)
     }
 }

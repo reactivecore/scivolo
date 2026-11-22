@@ -24,7 +24,7 @@ pub fn transform(l: &mut Lower, td: TNodeId) -> Result<()> {
     let at = if span.exists() { Span::at(span.point()) } else { span };
     let mut defs = Vec::new();
     for mixin in mixins(l, class) {
-        let library = l.u.symbol(mixin).tree.is_some();
+        let library = l.u.symbol(mixin).tree.is_some() || l.u.is_scala2(mixin);
         for acc in l.u.decls(mixin).unwrap_or_default() {
             if l.super_accessors.contains_key(&acc) {
                 defs.push(implementation(l, class, acc, at)?);
@@ -95,7 +95,8 @@ pub fn decompose<'a>(l: &Lower, acc: SymbolId, name: &'a str) -> Option<(&'a str
     name_kinds::decompose_super(name.strip_prefix(prefix.as_str()).unwrap_or(name))
 }
 
-/// The implementation in `class` of super accessor `acc` of a library trait, at `span`.
+/// The implementation in `class` of super accessor `acc` of a library trait, at `span`; an
+/// artifact unless the trait is Scala 2's (dotty's Scala 2 accessors are no artifacts).
 fn library_implementation(l: &mut Lower, class: SymbolId, acc: SymbolId, span: Span) -> Result<TNodeId> {
     let (expanded, renamed) = (l.u.symbol(acc).name.clone(), l.u.symbol(acc).target.clone());
     let (name, mix) = decompose(l, acc, &expanded).expect("a super accessor name");
@@ -107,7 +108,12 @@ fn library_implementation(l: &mut Lower, class: SymbolId, acc: SymbolId, span: S
     let owner = l.u.symbol(target).owner.expect("a member's owner");
     let this = l.u.this_type(class);
     let info = l.u.member_info(this, acc);
-    let sym = l.u.define(symbol(&expanded, Kind::Def, class, Flags::default().with(ARTIFACT)));
+    let scala2 = l.u.symbol(acc).owner.is_some_and(|o| l.u.is_scala2(o));
+    let flags = match scala2 {
+        true => Flags::default(),
+        false => Flags::default().with(ARTIFACT),
+    };
+    let sym = l.u.define(symbol(&expanded, Kind::Def, class, flags));
     if let Some(t) = &renamed {
         l.u.set_target(sym, t);
     }

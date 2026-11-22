@@ -32,9 +32,10 @@ variable and are refused, and large literals compare unions of growing bounds ag
   outermost search is unified with another made before it or with a variable of a candidate of
   that search (`f[B >: C](using Ordering[B])` with `ordered[A]: Ordering[A]`; without it the two
   bound each other in a cycle the satisfiability checks cannot close), as `result[T]` against
-  the context parameter `WR[U]` makes `T` and `U` one. Other variables are not unified. With unification in
-  nested searches, candidates whose variables dotty instantiates there would get other instances
-  (tests/pos/t7983), and self-recursive candidates would no longer fail (tests/pos/t3883).
+  the context parameter `WR[U]` makes `T` and `U` one. Other variables are not unified. With
+  unification in nested searches, candidates whose variables dotty instantiates there would get
+  other instances (tests/pos/t7983), and self-recursive candidates would no longer fail
+  (tests/pos/t3883).
 - **Candidates:** as in dotty's `typedImplicit`, a candidate is interpolated against the expected
   type once its implicit arguments are applied; one without implicit parameters is not, and its
   open variables, constructor variables included, stay for the enclosing typing

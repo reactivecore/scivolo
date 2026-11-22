@@ -3,6 +3,7 @@
 
 use super::super::encoded_names::encode;
 use super::super::{Kind, SymbolId, Universe};
+use crate::tags::PRIVATE;
 use classfile::{ACC_ABSTRACT, ACC_PRIVATE, ClassInfo};
 
 /// The separator of the name of a trait setter, `T$_setter_$x_$eq` (dotty's `TraitSetterName`).
@@ -48,7 +49,14 @@ impl Universe {
         let internal = self.full_name(c).replace('.', "/");
         let file = self.scala2_class_file(&internal)?;
         let decls = self.symbol(c).decls.clone();
-        let names: Vec<String> = decls.iter().map(|&d| encode(&self.symbol(d).name)).collect();
+        let prefix = self.expanded_prefix(c);
+        let names: Vec<String> = decls
+            .iter()
+            .map(|&d| match self.symbol(d).flags.has(PRIVATE) {
+                true => names::name_kinds::expanded(&prefix, &encode(&self.symbol(d).name)),
+                false => encode(&self.symbol(d).name),
+            })
+            .collect();
         let values: Vec<&String> = names
             .iter()
             .zip(&decls)

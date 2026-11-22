@@ -1,14 +1,13 @@
 //! The class file of a Java source's class as javac writes its signatures: access flags,
-//! parents, generic signatures and descriptors of its members, inner-class entries and
-//! annotations; what the class-file reader enters.
+//! parents, generic signature, members, inner-class entries and annotations; what the
+//! class-file reader enters.
 
 use super::permitted::permitted;
-use super::resolve::{Resolved, Scope, resolve};
-use super::syntax::{Arg, Class, ClassKind, Method, Type, TypeParam};
+use super::resolve::Scope;
+use super::syntax::{Arg, Class, ClassKind, Type, TypeParam};
 use super::{JavaSources, Located};
 use crate::symbols::Universe;
-use classfile::{ACC_STATIC, Annotation, ClassInfo, InnerClass, MemberInfo};
-use names::nme;
+use classfile::{ACC_STATIC, ClassInfo, InnerClass};
 
 /// The internal name of `java.lang.Object`.
 pub const OBJECT: &str = "java/lang/Object";
@@ -65,13 +64,7 @@ pub fn class_info(u: &mut Universe, sources: &JavaSources, at: &Located) -> Resu
     }
     s.scope.in_header = false;
     let annotations = class.annotations.iter().map(|a| s.annotation(u, a)).collect::<Result<_, _>>()?;
-    let fields = class.fields.iter().map(|f| {
-        let (sig, descriptor) = s.ty(u, &f.ty)?;
-        let (access, name, constant) = (f.access, f.name.clone(), f.constant.clone());
-        let (signature, annotation_default, param_names) = (Some(sig), false, Vec::new());
-        Ok(MemberInfo { access, name, descriptor, signature, constant, annotation_default, param_names })
-    });
-    let fields = fields.collect::<Result<_, String>>()?;
+    let fields = class.fields.iter().map(|f| s.field(u, f)).collect::<Result<_, String>>()?;
     let methods = class.methods.iter().map(|m| s.method(u, at, m)).collect::<Result<_, String>>()?;
     let permitted = permitted(u, &mut s, at)?;
     Ok(ClassInfo {
@@ -123,7 +116,7 @@ impl Signatures<'_> {
     /// The generic signature of type parameters `params` (`<T:…>`, empty without any), their
     /// names put in scope with their erasures, that of the first bound, which may name a later
     /// parameter (`<T extends U, U extends Number>`).
-    fn type_params(&mut self, u: &mut Universe, params: &[TypeParam]) -> Result<String, String> {
+    pub fn type_params(&mut self, u: &mut Universe, params: &[TypeParam]) -> Result<String, String> {
         if params.is_empty() {
             return Ok(String::new());
         }
@@ -150,56 +143,5 @@ impl Signatures<'_> {
         }
         out.push('>');
         Ok(out)
-    }
-
-    /// The signature and descriptor of method `m` of class `at`; an inner class's constructor's
-    /// descriptor takes the outer instance first, as javac writes it.
-    fn method(&mut self, u: &mut Universe, at: &Located, m: &Method) -> Result<MemberInfo, String> {
-        let outer_vars = (self.scope.vars.len(), self.erased_vars.len());
-        let mut signature = self.type_params(u, &m.type_params)?;
-        let mut descriptor = String::from("(");
-        if m.name == nme::CONSTRUCTOR
-            && at.class().access & ACC_STATIC == 0
-            && let Some(outer) = at.outer()
-        {
-            descriptor.push_str(&format!("L{};", outer.internal));
-        }
-        signature.push('(');
-        for (_, p) in &m.params {
-            let (sig, desc) = self.ty(u, p)?;
-            signature.push_str(&sig);
-            descriptor.push_str(&desc);
-        }
-        let (sig, desc) = self.ty(u, &m.result)?;
-        signature.push_str(&format!("){sig}"));
-        descriptor.push_str(&format!("){desc}"));
-        self.scope.vars.truncate(outer_vars.0);
-        self.erased_vars.truncate(outer_vars.1);
-        let (access, name, annotation_default) = (m.access, m.name.clone(), m.annotation_default);
-        Ok(MemberInfo {
-            access,
-            name,
-            descriptor,
-            signature: Some(signature),
-            constant: None,
-            annotation_default,
-            param_names: m.params.iter().map(|(n, _)| Some(n.clone())).collect(),
-        })
-    }
-
-    fn annotation(&mut self, u: &mut Universe, a: &super::syntax::Annotation) -> Result<Annotation, String> {
-        let names: Vec<&str> = a.name.iter().map(String::as_str).collect();
-        let Resolved::Class(c) = resolve(u, self.sources, &self.scope, &names)? else {
-            return Err(format!("annotation `@{}` of a type variable", names.join(".")));
-        };
-        let mut class_elements = Vec::new();
-        for (element, class) in &a.class_elements {
-            let names: Vec<&str> = class.iter().map(String::as_str).collect();
-            if let Ok(Resolved::Class(c)) = resolve(u, self.sources, &self.scope, &names) {
-                class_elements.push((element.clone(), format!("L{c};")));
-            }
-        }
-        let enum_elements = a.enum_elements.clone();
-        Ok(Annotation { descriptor: format!("L{c};"), enum_elements, class_elements })
     }
 }

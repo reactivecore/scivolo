@@ -47,11 +47,10 @@ annotation arguments.
   an implicit member is refused. A pickle entered while another one was and
   that refers to a symbol of it is refused with it when that one is refused, or when the member it
   refers to is (eager entering of cyclic pickles binds symbols before their types are read).
-- **Refused by name**, until ported: super types, path-dependent and dependent method types,
-  a structural (term) member of a refinement, a refinement referring to its `this`, an existential
-  dotty cannot eliminate (`FailureToEliminateExistential`), classes and objects of classes,
-  expanded names and super accessors, macros, the extractor (`unapply`) of a case class (also of
-  a value class); extending a class as the next section says. The extractor needs lowering.
+- **Refused by name**, until ported: super types, path-dependent types other than through a
+  method's value parameter, a structural method with parameters, a refinement referring to
+  its `this`, an existential dotty cannot eliminate (`FailureToEliminateExistential`), expanded
+  names and super accessors of classes, macros; extending a class as the next section says.
 
 ## Differences from dotty
 - An unapplied class type constructor (`Functor[List]`) stays the class reference; dotty
@@ -76,9 +75,10 @@ annotation arguments.
 - **Extending** a Scala 2 class or trait is allowed, as dotty's `Mixin` does it for `Scala2x`:
   a forwarder for each concrete trait method, the `$init$` call of a trait with one (a pickle
   without `$init$` is `NoInits`), a field, getter and trait setter `T$_setter_$x_$eq` for each
-  concrete `val` (a pickle has no trait setters), a setter for a `var`, a lazy value calling
-  `T.x$`. Refused, naming the class: one with a member not read, and one whose class file has an
-  abstract method its pickle does not explain (getters of private values, super accessors).
+  concrete `val` (a pickle has no trait setters), also a private one under its expanded name
+  `p$T$$x`, a setter for a `var`, a lazy value calling `T.x$`, an implementation of each super
+  accessor `p$T$$super$m`. Refused, naming the class: one with a member not read, and one whose
+  class file has an abstract method its pickle does not explain.
 
 ## Alternatives
 - Lazy completers as dotty: rejected, `Universe` has no completer machinery and components run

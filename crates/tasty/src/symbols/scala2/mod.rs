@@ -62,6 +62,8 @@ pub struct Unpickler {
     /// The value parameters of the member whose type is read, named and whether they have a
     /// default.
     value_params: Vec<(String, bool)>,
+    /// The references to the value parameters of the method types being read, by entry.
+    value_param_refs: FxHashMap<usize, crate::TypeId>,
     /// The symbol entries of the pickle by owner entry, once a refinement needs them.
     owned: Option<FxHashMap<usize, Vec<usize>>>,
     /// The bounds of the symbols the enclosing existential types bind, by entry.
@@ -115,6 +117,7 @@ pub fn enter(
         own: FxHashSet::default(),
         reading: FxHashSet::default(),
         value_params: Vec::new(),
+        value_param_refs: FxHashMap::default(),
         owned: None,
         existentials: FxHashMap::default(),
         used: FxHashSet::default(),

@@ -77,7 +77,7 @@ impl Gen<'_, '_> {
         }
         let class = self.l.u.class_symbol(self.l.tpd.tpe(new)).expect("an instantiated class");
         if self.is_hijacked(class) {
-            return unsupported(self.l.tpd.span(t), "an instance of a boxed primitive class on Scala.js");
+            return self.gen_new_hijacked(class, ctor, args, pos);
         }
         let class_name = self.class_name(class)?;
         let ctor = self.method_ident(ctor, &pos)?;

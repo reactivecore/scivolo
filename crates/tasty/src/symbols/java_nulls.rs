@@ -1,22 +1,41 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/core/ImplicitNullInterop.scala
-//! The types of JDK members under explicit nulls: their references flexible (dotty's
-//! `ImplicitNullInterop.nullifyMember`).
+//! The types of JDK members under explicit nulls: their references flexible, or `T | Null` and
+//! kept as the member's nullness annotations say (dotty's `ImplicitNullInterop.nullifyMember`).
 
+use super::classfiles::Nullness;
 use super::{Kind, SymbolId, Universe};
 use crate::tags::{ENUM, GIVEN, IMPLICIT};
 use crate::types::{Type, TypeId};
 use names::nme;
 
-/// Whether the type being mapped and the result of a method type in it are made flexible.
+/// How a reference that may hold `null` is nullified (dotty's `NullMode`).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum NullMode {
+    Flexible,
+    Explicit,
+    Skip,
+}
+
+/// How the type being mapped and the result of a method type in it are nullified.
 #[derive(Clone, Copy)]
 struct Modes {
-    current: bool,
-    result: bool,
+    current: NullMode,
+    result: NullMode,
+}
+
+impl Modes {
+    /// The modes of a type nested in another: `Skip` for itself if `skip` (dotty's
+    /// `NullMapState.skipCurrentIf`).
+    fn nested(skip: bool) -> Modes {
+        let current = if skip { NullMode::Skip } else { NullMode::Flexible };
+        Modes { current, result: NullMode::Flexible }
+    }
 }
 
 impl Universe {
-    /// Type `t` of member `def` with its references made flexible if `def` is a JDK member.
+    /// Type `t` of member `def` with its references made flexible if `def` is a JDK member, its
+    /// result `T | Null` instead if it is annotated nullable and kept if annotated not null.
     pub fn nullified_member(&mut self, def: SymbolId, t: TypeId) -> TypeId {
         let s = self.symbol(def);
         let Some(owner) = s.owner else { return t };
@@ -29,9 +48,15 @@ impl Universe {
         if skipped || !self.is_jdk_class(owner) || !self.may_be_java(owner) {
             return t;
         }
-        let current = !self.symbol(def).flags.has(GIVEN) && !self.symbol(def).flags.has(IMPLICIT);
-        let modes = Modes { current, result: current && !self.is_constructor(def) };
-        self.nullify(t, modes)
+        let implicit = self.symbol(def).flags.has(GIVEN) || self.symbol(def).flags.has(IMPLICIT);
+        let current = match self.classfile_nullness(def) {
+            _ if implicit => NullMode::Skip,
+            Some(Nullness::NotNull) => NullMode::Skip,
+            Some(Nullness::Nullable) => NullMode::Explicit,
+            None => NullMode::Flexible,
+        };
+        let result = if self.is_constructor(def) { NullMode::Skip } else { current };
+        self.nullify(t, Modes { current, result })
     }
 
     /// Whether class `c` is read from the JDK's class files in Scala Native's build or on the
@@ -71,7 +96,7 @@ impl Universe {
             Type::Sym(..) | Type::TypeRef(..) | Type::Param(..) => self.nullified(t, modes),
             Type::Applied(tycon, args) => {
                 let java = self.class_symbol(tycon).is_some_and(|c| self.is_jdk_class(c));
-                let inner = Modes { current: !java, result: true };
+                let inner = Modes::nested(java);
                 let args: Vec<_> = (0..self.types_of(args).len())
                     .map(|i| self.nullify(self.types_of(args)[i], inner))
                     .collect();
@@ -82,13 +107,15 @@ impl Universe {
                 let inner = self.nullify(inner, modes);
                 let repeated = self.class_symbol(annot).map(|c| self.full_name(c));
                 let repeated = repeated.as_deref() == Some("scala.annotation.internal.Repeated");
-                match *self.ty(inner) {
-                    Type::Flexible(hi) if repeated => self.intern_type(Type::Annotated(hi, annot)),
-                    Type::Flexible(hi) => {
-                        let annotated = self.intern_type(Type::Annotated(hi, annot));
-                        self.flexible(annotated)
+                match self.nullable_part(inner) {
+                    Some((hi, NullMode::Flexible)) if repeated => {
+                        self.intern_type(Type::Annotated(hi, annot))
                     }
-                    _ => self.intern_type(Type::Annotated(inner, annot)),
+                    Some((hi, mode)) => {
+                        let annotated = self.intern_type(Type::Annotated(hi, annot));
+                        self.with_null(annotated, mode)
+                    }
+                    None => self.intern_type(Type::Annotated(inner, annot)),
                 }
             }
             Type::Poly { binder, params, result } => {
@@ -96,14 +123,15 @@ impl Universe {
                 self.intern_type(Type::Poly { binder, params, result })
             }
             Type::Method { binder, params, result, implicit, contextual } => {
-                let inner = Modes { current: !implicit, result: true };
+                let inner = Modes::nested(implicit);
                 let params: Vec<_> = (0..self.params_of(params).len())
                     .map(|i| {
                         let (n, p) = self.params_of(params)[i];
                         (n, self.nullify(p, inner))
                     })
                     .collect();
-                let result = self.nullify(result, Modes { current: modes.result, result: true });
+                let result =
+                    self.nullify(result, Modes { current: modes.result, result: NullMode::Flexible });
                 self.intern_method(binder, &params, result, implicit, contextual)
             }
             Type::ByName(r) => {
@@ -124,34 +152,54 @@ impl Universe {
                     Type::Or(_, _, soft) => u.intern_type(Type::Or(x, y, soft)),
                     _ => u.intern_type(Type::And(x, y)),
                 };
-                match (*self.ty(x), *self.ty(y)) {
-                    (Type::Flexible(x), Type::Flexible(y)) => {
+                match (self.nullable_part(x), self.nullable_part(y)) {
+                    (Some((x, a)), Some((y, b))) if a == b => {
                         let joined = join(self, x, y);
-                        self.flexible(joined)
+                        self.with_null(joined, a)
                     }
                     _ => join(self, x, y),
                 }
             }
             Type::Refined(parent, name, info) => {
                 let parent = self.nullify(parent, modes);
-                match *self.ty(parent) {
-                    Type::Flexible(hi) => {
+                match self.nullable_part(parent) {
+                    Some((hi, mode)) => {
                         let refined = self.intern_type(Type::Refined(hi, name, info));
-                        self.flexible(refined)
+                        self.with_null(refined, mode)
                     }
-                    _ => self.intern_type(Type::Refined(parent, name, info)),
+                    None => self.intern_type(Type::Refined(parent, name, info)),
                 }
             }
             _ => t,
         }
     }
 
-    /// `t?` if `t` may hold `null` in Java and `modes` makes it flexible (dotty's `needsNull`).
+    /// `t?` or `t | Null` if `t` may hold `null` in Java and as `modes` says (dotty's
+    /// `needsNull`).
     fn nullified(&mut self, t: TypeId, modes: Modes) -> TypeId {
-        if !modes.current || self.needs_no_null(t) {
+        if modes.current == NullMode::Skip || self.needs_no_null(t) {
             return t;
         }
-        self.flexible(t)
+        self.with_null(t, modes.current)
+    }
+
+    /// `t?` for `Flexible`, `t | Null` for `Explicit`, else `t`.
+    fn with_null(&mut self, t: TypeId, mode: NullMode) -> TypeId {
+        match mode {
+            NullMode::Flexible => self.flexible(t),
+            NullMode::Explicit => self.or_null(t),
+            NullMode::Skip => t,
+        }
+    }
+
+    /// The type `t` makes nullable and how: `u` of `u?` or of `u | Null`.
+    fn nullable_part(&mut self, t: TypeId) -> Option<(TypeId, NullMode)> {
+        let ty = *self.ty(t);
+        match ty {
+            Type::Flexible(hi) => Some((hi, NullMode::Flexible)),
+            Type::Or(u, null, false) if self.is_null_ref(null) => Some((u, NullMode::Explicit)),
+            _ => None,
+        }
     }
 
     fn needs_no_null(&mut self, t: TypeId) -> bool {
