@@ -30,6 +30,7 @@ object sized:
 
 class Box[A](val a: A)
 def describe[A](a: A)(using b: Box[A] = Box[A](a)): String = s"box ${b.a}"
+def greet()(implicit s: String = "World"): String = s"hello $s"
 
 @main def showingdefaults =
   println(List(1).showing(i"got $result"))
@@ -38,3 +39,4 @@ def describe[A](a: A)(using b: Box[A] = Box[A](a)): String = s"box ${b.a}"
   locally:
     given Box[Int] = Box(7)
     println(describe(3))
+  println(greet())
