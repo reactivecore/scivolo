@@ -135,20 +135,16 @@ pub fn imported_implicits(t: &mut Typer<'_>, i: usize) -> Result<Vec<(Candidate,
 }
 
 /// A reference to candidate `c` at `span` from `ctx` (dotty's `tpd.ref`): an identifier, or a
-/// selection from `this`; a misfit if `c` is inaccessible and not javalib's, or javalib's and
-/// would need an inline accessor.
+/// selection from `this`; a misfit if `c` is inaccessible and not javalib's, or javalib's
+/// inaccessible and would need an inline accessor.
 pub fn candidate_ref(t: &mut Typer<'_>, c: Candidate, span: Span, ctx: Ctx) -> Result<TNodeId, &'static str> {
     let javalib = !t.syms.is_script(c.sym) && in_jdk(t.u, c.sym);
     let accessible = t.is_accessible_from(c.sym, c.prefix, ctx);
     if !javalib && !accessible {
         return Err("inaccessible implicit");
     }
-    if t.needs_inline_accessor(c.sym, ctx) {
-        return Err(if accessible {
-            "non-public implicit in an inline method"
-        } else {
-            "inaccessible implicit"
-        });
+    if !accessible && t.needs_inline_accessor(c.sym, ctx) {
+        return Err("inaccessible implicit");
     }
     let package_object = t.u.symbol(c.sym).owner.filter(|&o| crate::defn::is_named_package_object(t.u, o));
     let through_object = |t: &mut Typer<'_>, p: Option<Type>, o: SymbolId| match p {

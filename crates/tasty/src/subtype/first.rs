@@ -59,10 +59,7 @@ impl Cmp<'_> {
                     || self.third_try_named(a, b, n2)
             }
             (Some(s1), Some(s2))
-                if self.same_name_member(s1, s2)
-                    && n1.prefix.is_some()
-                    && n2.prefix.is_some()
-                    && self.sub_prefix(n1.prefix, n2.prefix) =>
+                if self.same_name_member(s1, s2) && self.sub_prefix_both(n1.prefix, n2.prefix) =>
             {
                 true
             }
@@ -74,7 +71,7 @@ impl Cmp<'_> {
     /// Whether distinct members `s1` and `s2` share a name and a signature that is not a method's,
     /// are not private and are not both classes, so that references through related prefixes
     /// are the same member.
-    fn same_name_member(&mut self, s1: SymbolId, s2: SymbolId) -> bool {
+    pub fn same_name_member(&mut self, s1: SymbolId, s2: SymbolId) -> bool {
         let (m1, m2) = (self.u.symbol(s1), self.u.symbol(s2));
         let kind = |k: Kind| matches!(k, Kind::Type | Kind::Class | Kind::Val);
         let member = |o: Option<SymbolId>| o.is_some_and(|o| self.u.symbol(o).kind == Kind::Class);

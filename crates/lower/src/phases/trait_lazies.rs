@@ -48,7 +48,7 @@ pub fn module_forwarder(l: &mut Lower, class: SymbolId, getter: SymbolId, span: 
     let (Some(module_class), Some(ctor)) = (module_class, ctor) else {
         return unsupported(span, "objects in traits without their class");
     };
-    if l.u.symbol(module_class).tree.is_some()
+    if (l.u.symbol(module_class).tree.is_some() || l.u.is_scala2(module_class))
         && let Some(outer) = enclosing_instance(l, module_class)
     {
         declare_library(l, module_class, ctor, outer);

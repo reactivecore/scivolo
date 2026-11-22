@@ -64,7 +64,10 @@ impl Typer<'_> {
     fn inferred_type(&mut self, sym: SymbolId, rhs: NodeId, ctx: Ctx) -> TypeId {
         let inherited = self.inherited_result(sym);
         match inherited {
-            Some(i) if !self.keeps_rhs_type(sym) => return i,
+            Some(i) if !self.keeps_rhs_type(sym) => {
+                self.syms.declared_results.insert(sym);
+                return i;
+            }
             Some(_) => {}
             None => self.check_inferred_implicit(sym),
         }
@@ -156,10 +159,7 @@ impl Typer<'_> {
             inner = parent;
         }
         let unit = self.u.class_symbol(inner).is_some_and(|c| self.u.full_name(c) == tasty::defn::UNIT);
-        match self.u.keeps_captures && inner != t && unit {
-            true => inner,
-            false => t,
-        }
+        if self.u.keeps_captures && inner != t && unit { inner } else { t }
     }
 
     /// Whether `t` is the singleton type of a constant of a Java enum of a class file or the JDK,

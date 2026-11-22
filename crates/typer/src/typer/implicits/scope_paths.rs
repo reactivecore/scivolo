@@ -73,13 +73,33 @@ impl ImplicitScope {
         }
         let widened = t.u.widen(p);
         let classes = bound_classes(&mut t.types(), widened, MAX_BOUND_STEPS);
-        for class in classes.ok_or("implicit scope through a value of no class type")? {
+        if classes.is_none() && !union_without_common_implicits(t, widened) {
+            return Err("implicit scope through a value of no class type");
+        }
+        for class in classes.unwrap_or_default() {
             self.add_members(t, class, p);
         }
         match outer {
             Some(outer) => self.add_path(t, outer),
             None => Ok(()),
         }
+    }
+}
+
+/// Whether `tpe` is a union of two sides of classes with no implicit member name in common, as
+/// `ClassSymbol | NoSymbol.type`, whose values add no implicits (dotty's `memberNames` of an
+/// `OrType`).
+fn union_without_common_implicits(t: &mut Typer<'_>, tpe: TypeId) -> bool {
+    let tpe = t.u.dealias(tpe);
+    let Type::Or(a, b, _) = *t.u.ty(tpe) else { return false };
+    let names = |t: &mut Typer<'_>, side: TypeId| {
+        let classes = bound_classes(&mut t.types(), side, MAX_BOUND_STEPS)?;
+        let members: Vec<_> = classes.into_iter().flat_map(|c| implicit_members(t, c, true)).collect();
+        Some(members.into_iter().map(|m| t.u.symbol(m).name.clone()).collect::<Vec<_>>())
+    };
+    match (names(t, a), names(t, b)) {
+        (Some(x), Some(y)) => !x.iter().any(|n| y.contains(n)),
+        _ => false,
     }
 }
 

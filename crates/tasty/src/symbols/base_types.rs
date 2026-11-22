@@ -75,7 +75,7 @@ impl Universe {
         };
         let (prefix, s) = match *self.ty(tycon) {
             Type::Sym(p, s) => (p, s),
-            Type::TypeRef(p, _) => (Some(p), self.resolve_ref(tycon)?),
+            Type::TypeRef(p, _) | Type::TermRef(p, _) => (Some(p), self.resolve_ref(tycon)?),
             _ => return None,
         };
         if self.symbol(s).kind == Kind::Type && self.symbol(s).flags.has(OPAQUE) {

@@ -145,7 +145,7 @@ impl Gen<'_, '_> {
         };
         match name {
             _ if op_type == Type::Any && matches!(name, nme::EQ | nme::NE) => {
-                return unsupported(self.l.tpd.span(t), "`==` of references on Scala.js");
+                return self.gen_universal_equality((lhs, rhs), (l, r), name == nme::NE, pos);
             }
             nme::ZOR => return Ok(cond(l, boolean(true), r)),
             nme::ZAND => return Ok(cond(l, r, boolean(false))),

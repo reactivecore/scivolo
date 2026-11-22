@@ -135,6 +135,9 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
     ("inheritedresults", &["InheritedResults"]),
     ("wildcardselections", &["WildcardSelections"]),
     ("valueclasses", &["Count", "Name"]),
+    ("implicitclasses", &["Wrappers"]),
+    ("secondaryctors", &["Refs"]),
+    ("mirrorparents", &["Star", "Mark", "Solo"]),
     ("metatargets", &["MetaTargets"]),
     ("doccomments", &["scala/probe/Documented", "scala/probe/Shape"]),
 ];
@@ -175,7 +178,12 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
 /// from the parents' base types intersected in order (inheritedresults.scala), and a selection on
 /// a prefix with a wildcard argument is approximated (wildcardselections.scala), and a value class
 /// calls `AnyVal`'s constructor signed with result `Object` and its `hashCode` refers to its value
-/// by name (valueclasses.scala), and of two annotations of one class a parameter or value keeps
+/// by name (valueclasses.scala), an implicit class's conversion method shares its parameters'
+/// type trees with the constructor's (implicitclasses.scala), a secondary constructor its type
+/// parameters' bounds as far as they name no type parameter (secondaryctors.scala), a case
+/// object's `Mirror.Singleton` parent sits at the end of its constructor's and parents' spans,
+/// also where they are synthetic (mirrorparents.scala),
+/// and of two annotations of one class a parameter or value keeps
 /// those meant for it (metatargets.scala), and each documented definition, local ones, auxiliary
 /// constructors, both halves of an object and a variable's setter among them, has its doc comment
 /// in the Comments section (doccomments.scala). Needs a JDK (java on the PATH), as dotty's did.
@@ -226,6 +234,31 @@ fn annotated_repeated_case_params_pickle_as_dotty_s() {
     let ours = std::fs::read(out.join("V.tasty")).expect("our TASTy");
     let theirs = std::fs::read(root().join("tests/jvm/tastylib/casecaptures-V.tasty")).expect("dotty's");
     assert!(trees_and_flags(&ours)[0] == trees_and_flags(&theirs)[0], "V.tasty's trees differ from dotty's");
+}
+
+/// An extern object's extension method compiled for the JVM against nativelib has no
+/// `@nonExtern`, as in dotty's TASTy without Scala Native's compiler plugin (externobjects.scala).
+#[test]
+fn extern_objects_pickle_as_dotty_s_without_native_interop() {
+    let Ok(nativelib) = libs::jar("nativelib") else { return };
+    if Command::new("java").arg("-version").output().is_err() {
+        return;
+    }
+    let out = root().join("tmp/jvm-test/externobjects");
+    let _ = std::fs::remove_dir_all(&out);
+    let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
+        .current_dir(root())
+        .arg("--cp")
+        .arg(&nativelib)
+        .arg("-d")
+        .arg(&out)
+        .arg("tests/jvm/tastylib/externobjects.scala")
+        .output()
+        .expect("running scivolo-jvm");
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let ours = std::fs::read(out.join("CMath.tasty")).expect("our TASTy");
+    let theirs = std::fs::read(root().join("tests/jvm/tastylib/externobjects-CMath.tasty")).expect("dotty's");
+    assert!(trees_and_flags(&ours) == trees_and_flags(&theirs), "CMath.tasty differs from dotty's");
 }
 
 /// Compiles tests/jvm/basetypes/`name`.scala.

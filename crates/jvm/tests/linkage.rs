@@ -94,6 +94,25 @@ fn hoisted_super_arguments_are_polymorphic() {
     assert_eq!(String::from_utf8_lossy(&run.stdout), "first\n(1,c)\nd\n");
 }
 
+/// `self.type` and `this.type` of a trait with a self type erase to the self type's class, also in
+/// generic signatures and as a cast's target; the code verifies and runs.
+#[test]
+fn this_types_of_traits_with_self_types_erase_to_the_self_type() {
+    let out = compile("selferasure");
+    let Some(text) = javap(&out, "selferasure.WithEndMarker") else { return };
+    for expected in
+        ["selferasure.Tree dropEndMarker()", "selferasure.Tree asThis()", "selferasure.Tree twice()"]
+    {
+        assert!(text.contains(expected), "{expected} in\n{text}");
+    }
+    let library = root().join("ref/libs/scala-library-3.9.0.jar");
+    let classpath = format!("{}:{}", out.display(), library.display());
+    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "selferasure.Main"]).output();
+    let run = run.expect("running java");
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    assert_eq!(String::from_utf8_lossy(&run.stdout), "true\ntrue\nList(a)\ntrue\n");
+}
+
 /// A `Null$` call in a branch of a join of type `Null` jumps without being replaced by `null`;
 /// the value is adapted after the join, and the code verifies and runs.
 #[test]
@@ -275,6 +294,15 @@ fn generic_value_class_calls_on_receivers_evaluated_once() {
     let scala2 = method("scala2");
     let stored = scala2.find("astore").unwrap_or_else(|| panic!("a stored receiver in\n{scala2}"));
     assert!(stored < scala2.find("valueclasses/Box$.MODULE$").expect("the extension's object"), "{scala2}");
+}
+
+#[test]
+fn lambdas_defining_local_methods_of_static_methods_stay_static() {
+    let out = compile("staticlambdas");
+    let Some(text) = javap(&out, "Staticunused") else { return };
+    assert!(!text.contains("Staticunused$.MODULE$"), "{text}");
+    let Some(object) = javap(&out, "Staticunused$") else { return };
+    assert!(object.contains("public static final int Staticunused$$_$_$$anonfun$1(int);"), "{object}");
 }
 
 /// Without Scala Native's library on the class path its API does not exist, as for dotty.

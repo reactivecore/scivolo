@@ -104,6 +104,7 @@ mod import_alternatives;
 mod import_paths;
 mod import_selectors;
 mod import_tree;
+mod imported_proxies;
 mod imports;
 mod infer;
 mod infix_tuples;
@@ -176,6 +177,7 @@ mod quote_pattern_checks;
 mod quote_patterns;
 mod quote_tags;
 mod quote_type_bindings;
+mod refined_lookups;
 mod refined_projections;
 mod refined_types;
 mod refinement_members;
@@ -333,6 +335,8 @@ pub struct Typer<'a> {
     pub preset_refs: FxHashMap<NodeId, idents::Found>,
     /// The term member each qualifier being typed is selected for (dotty's `SelectionProto`).
     pub selected_members: FxHashMap<NodeId, syntax::names::Name>,
+    /// The qualifiers being typed for a call of their member, innermost last.
+    pub selection_protos: Vec<implicits::SelectionProto>,
     /// The `new`s of parent calls (dotty's `noCheckNews`).
     pub parent_news: rustc_hash::FxHashSet<NodeId>,
     /// The `new`s of annotations, which may create a Java annotation, each with its annotation.
@@ -513,6 +517,7 @@ impl<'a> Typer<'a> {
             extension_receivers: Default::default(),
             preset_refs: FxHashMap::default(),
             selected_members: FxHashMap::default(),
+            selection_protos: Vec::new(),
             parent_news: Default::default(),
             annotation_news: Default::default(),
             java_annotation_news: Default::default(),

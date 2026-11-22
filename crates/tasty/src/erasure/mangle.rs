@@ -128,25 +128,27 @@ impl Universe {
 
     fn erase_method(&mut self, mut t: TypeId, val: bool, semi: bool) -> (Vec<Erased>, Erased) {
         let erase = |u: &mut Self, t| if semi { u.erase_value(t) } else { u.erase(t) };
-        let mut params = Vec::new();
-        let mut bounds = Vec::new();
+        let (mut params, mut bounds, mut clauses) = (Vec::new(), Vec::new(), Vec::new());
         loop {
             match *self.ty(t) {
                 Type::Poly { binder, params: ps, result } => {
                     bounds.push((binder, self.params_of(ps).iter().map(|&(_, b)| b).collect::<Vec<_>>()));
                     t = result;
                 }
-                Type::Method { params: ps, result, .. } => {
+                Type::Method { binder, params: ps, result, .. } => {
                     params.extend(self.params_of(ps).iter().map(|&(_, p)| p));
+                    clauses.push((binder, self.params_of(ps).to_vec()));
                     t = result;
                 }
                 _ => break,
             }
         }
         params.retain(|&p| !self.is_erased_param(p));
+        let t = self.singleton_param_type(t, &clauses);
         let params = params
             .into_iter()
             .map(|p| {
+                let p = self.singleton_param_type(p, &clauses);
                 let p = self.upper_bound(p, &bounds);
                 erase(self, p).boxing_unit()
             })

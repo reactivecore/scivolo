@@ -2,7 +2,7 @@
 //   compiler/src/dotty/tools/dotc/transform/MoveStatics.scala
 //! dotty's `MoveStatics`: each `@static` method of an object moves to the companion class as a
 //! static method, its values become static fields (`static_values.rs`); methods whose bodies
-//! need the object's `this` or define local methods or classes are refused.
+//! need the object's `this` or define classes, or but on the JVM local methods, are refused.
 
 use super::walk::{class_defs, subtrees};
 use crate::{Lower, Result, unsupported};
@@ -115,18 +115,18 @@ fn is_static(l: &mut Lower, s: SymbolId) -> bool {
 }
 
 /// Refuses `@static` method definition `stat` unless its body needs no `this` and defines no
-/// method but closures' of function types and no class.
+/// class, nor on Scala.js a method but closures' of function types.
 fn check_movable(l: &Lower, stat: TNodeId) -> Result<()> {
     let Tree::DefDef { rhs, .. } = *l.tpd.tree(stat) else { unreachable!("a method") };
-    rhs.map_or(Ok(()), |r| check_needs_no_this(l, r))
+    rhs.map_or(Ok(()), |r| check_needs_no_this(l, r, l.backend == crate::Backend::Jvm))
 }
 
-/// Refuses `t` if it needs the object's `this` or defines a method but closures' of function
-/// types or a class.
-pub fn check_needs_no_this(l: &Lower, t: TNodeId) -> Result<()> {
+/// Refuses `t` if it needs the object's `this` or defines a class, a SAM closure or, unless
+/// `local_defs`, a method but closures' of function types.
+pub fn check_needs_no_this(l: &Lower, t: TNodeId, local_defs: bool) -> Result<()> {
     for t in subtrees(l.tpd, t) {
         let closure = l.tpd.sym(t).is_some_and(|s| l.u.symbol(s).name == nme::ANON_FUN);
-        let local_def = matches!(l.tpd.tree(t), Tree::DefDef { .. }) && !closure;
+        let local_def = matches!(l.tpd.tree(t), Tree::DefDef { .. }) && !closure && !local_defs;
         let sam = matches!(l.tpd.tree(t), Tree::Closure { tpt: Some(_), .. });
         let refused = matches!(l.tpd.tree(t), Tree::This { .. } | Tree::TypeDef { .. } | Tree::Super { .. });
         if local_def || sam || refused {

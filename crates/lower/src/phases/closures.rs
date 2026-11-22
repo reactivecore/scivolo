@@ -72,6 +72,7 @@ pub fn plan(
         if let Some(owner) = l.u.symbol(f.sym).owner {
             l.lifted_from.insert(adapted.sym, owner);
         }
+        super::static_lifts::mark(l, adapted.sym, f);
         adapted
     });
     Ok(Plan { interface: specialized_interface.or(erased_context), adapted })
@@ -96,7 +97,7 @@ pub fn rewrite(
             let receiver = super::outer_fields::outer_path(l, (td, class), c, !f.ctor, from_start(span))?;
             l.select(receiver, target, span)
         }
-        None => l.ident(target, span),
+        None => super::static_lifts::reference(l, target, span),
     };
     let Tree::Closure { tpt, .. } = *l.tpd.tree(closure) else { unreachable!("a closure") };
     let tpt = match plan.interface {

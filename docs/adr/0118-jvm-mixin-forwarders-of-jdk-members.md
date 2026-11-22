@@ -19,8 +19,10 @@ their generic signatures.
   signature is refused.
 - The typer sees the same: a lookup by name hides the library's methods and values the JDK
   lacks (`Universe::jdk_lacking`), and enters the JDK's members of that name where none is
-  left; a method or constructor the JDK has takes the declaration's type, but one whose
-  parameter clauses differ in number (`def pattern: String`).
+  left, else those none of the library's declares (`JarFile`'s constructors); a method or
+  constructor the JDK has takes the declaration's type, also a parameterless one the JDK
+  declares with `()` (`def pattern: String`), but one whose parameter clauses differ in number
+  otherwise.
 
 ## Consequences
 - A call of a javalib-only member is refused as "member not found", as dotty reports it.

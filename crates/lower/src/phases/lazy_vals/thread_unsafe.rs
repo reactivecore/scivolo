@@ -87,7 +87,7 @@ pub fn accessor_body(
     rhs: TNodeId,
     tpe: TypeId,
 ) -> TNodeId {
-    let target = field_ref(l, lazy);
+    let target = elided(l, lazy.class, lazy.field).unwrap_or_else(|| field_ref(l, lazy));
     let store = assign(l, target, rhs);
     let (cond, mut stats, shared) = match flag {
         Some(flag) => {
@@ -118,7 +118,9 @@ pub fn accessor_body(
 fn unshare(l: &mut Lower, body: TNodeId, set: TNodeId, tpe: TypeId) {
     if let Tree::Block { stats, expr } = *l.tpd.tree(body) {
         let read = dup(l, expr);
-        l.tpd.get_mut(read).tpe = Some(tpe);
+        if !matches!(l.tpd.tree(read), Tree::Ident { .. }) {
+            l.tpd.get_mut(read).tpe = Some(tpe);
+        }
         l.tpd.get_mut(body).tree = Tree::Block { stats, expr: read };
     }
     if let Tree::Assign { lhs, rhs } = *l.tpd.tree(set) {
@@ -129,8 +131,18 @@ fn unshare(l: &mut Lower, body: TNodeId, set: TNodeId, tpe: TypeId) {
 
 /// `this.field`, unpositioned.
 fn select_field(l: &mut Lower, class: SymbolId, field: SymbolId) -> TNodeId {
+    if let Some(ident) = elided(l, class, field) {
+        return ident;
+    }
     let this = l.this(class, Span::NONE);
     l.select(this, field, Span::NONE)
+}
+
+/// On Scala.js, `field` of a static owner `class` as an unpositioned identifier, as dotty's
+/// `ref` makes it (`prefixIsElidable`).
+fn elided(l: &mut Lower, class: SymbolId, field: SymbolId) -> Option<TNodeId> {
+    let js_static = l.backend == crate::Backend::Js && l.u.is_static_owner(class);
+    js_static.then(|| l.ident(field, Span::NONE))
 }
 
 fn assign(l: &mut Lower, lhs: TNodeId, rhs: TNodeId) -> TNodeId {

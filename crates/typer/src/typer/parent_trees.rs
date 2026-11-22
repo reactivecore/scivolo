@@ -151,9 +151,10 @@ impl Typer<'_> {
 
     /// Whether parent type `tpe`, an alias of `dealiased`, names a class that a proper subclass of
     /// the alias's class declares, as `Alias` of `trait One { type Op[A]; type Alias = Op[Int] }`
-    /// in `trait Two extends One { trait Op[A] }`.
+    /// in `trait Two extends One { trait Op[A] }`, also applied, as `Alias[Int]` of `type Alias[A] = Op[A]`.
     pub fn overridden_in_subclass(&mut self, tpe: TypeId, dealiased: TypeId) -> bool {
-        let alias_owner = self.u.sym_of(tpe).and_then(|s| self.u.symbol(s).owner);
+        let tycon = self.u.applied(tpe).map_or(tpe, |(tycon, _)| tycon);
+        let alias_owner = self.u.sym_of(tycon).and_then(|s| self.u.symbol(s).owner);
         let class_owner = self.u.class_symbol(dealiased).and_then(|c| self.u.symbol(c).owner);
         let (Some(a), Some(c)) = (alias_owner, class_owner) else { return false };
         tpe != dealiased && a != c && self.u.is_class(a) && self.u.derives_from(c, a)

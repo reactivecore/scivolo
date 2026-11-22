@@ -136,6 +136,7 @@ mod specialize;
 mod specialize_applies;
 mod specialize_tuples;
 mod standard_interpolator;
+mod static_lifts;
 mod static_members;
 mod static_values;
 mod sum_mirrors;

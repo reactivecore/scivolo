@@ -1,9 +1,9 @@
 //! The members of the library's JDK classes as the JDK's class files declare them (ADR 0118).
 
 use super::super::{Kind, SymbolId, Universe};
-use super::class::method_type;
 use super::descriptor_erasure;
 use super::javalib::library_owners;
+use super::method_type::method_type;
 use super::signature_polymorphic::is_signature_polymorphic;
 use super::signatures::Sig;
 use crate::tags::OBJECT;
@@ -25,7 +25,9 @@ impl Universe {
     /// Selects among members `found` of class `owner` those `jdk_lacks` finds, each member
     /// checked once: methods and values, not objects nor members entered from class files. The
     /// others take their types from the JDK (`take_jdk_type`), and are signature polymorphic where
-    /// the JDK's are (javalib's `VarHandle.compareAndSet`).
+    /// the JDK's are (javalib's `VarHandle.compareAndSet`). The JDK's members of their name that
+    /// none of them declares are entered beside them (`JarFile`'s constructor taking a
+    /// `Runtime.Version`).
     pub fn jdk_lacking(&mut self, owner: SymbolId, found: &[SymbolId]) -> Vec<SymbolId> {
         let fresh: Vec<SymbolId> =
             found.iter().copied().filter(|&m| self.jdk_checked.insert(m) && self.is_api_term(m)).collect();
@@ -34,7 +36,7 @@ impl Universe {
         }
         let Some(info) = self.jdk_class_of(owner) else { return Vec::new() };
         let mut lacking = Vec::new();
-        for m in fresh {
+        for &m in &fresh {
             match declaration(self, m, &info) {
                 Some(member) => {
                     self.take_jdk_type(m, member, &info);
@@ -45,19 +47,27 @@ impl Universe {
                 None => lacking.push(m),
             }
         }
+        let declared: Vec<String> =
+            found.iter().filter_map(|&m| declaration(self, m, &info).map(|d| d.descriptor.clone())).collect();
+        if !declared.is_empty() {
+            let name = self.symbol(fresh[0]).name.clone();
+            self.enter_jdk_where(owner, &info, |d| d.name == name && !declared.contains(&d.descriptor));
+        }
         lacking
     }
 
     /// Gives method `m` the type of its declaration `member` in JDK class file `info`
-    /// (`jdk_info`), but where they have different numbers of parameter clauses (javalib's
-    /// `def pattern: String` stays parameterless).
+    /// (`jdk_info`), also a parameterless one where the JDK's takes `()` (javalib's
+    /// `def newKeySet[K]`), but where they have other numbers of parameter clauses.
     fn take_jdk_type(&mut self, m: SymbolId, member: &MemberInfo, info: &ClassInfo) {
         if self.symbol(m).kind != Kind::Def {
             return;
         }
         let Some(t) = jdk_type(self, m, member, info) else { return };
         let own = self.info(m);
-        if self.param_clauses(own).len() == self.param_clauses(t).len() {
+        let (own, theirs) = (self.param_clauses(own), self.param_clauses(t));
+        let nullary = own.is_empty() && matches!(&theirs[..], [(_, ps)] if ps.is_empty());
+        if own.len() == theirs.len() || nullary {
             self.set_info(m, t);
         }
     }

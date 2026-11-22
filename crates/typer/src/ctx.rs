@@ -54,6 +54,9 @@ impl Mode {
     /// The qualifier of `m.apply(args)`, itself and not the trees in it, where a method stays
     /// unexpanded (dotty's `ptWithoutRedundantApply`).
     pub const REDUNDANT_APPLY: Mode = Mode(131072);
+    /// The class of a constructor proxy looked up by its name, where type aliases, which get no
+    /// constructor proxies, are passed over (dotty's companion class of the proxy found).
+    pub const PROXY_CLASS: Mode = Mode(262144);
 
     pub fn is(self, m: Mode) -> bool {
         self.0 & m.0 != 0

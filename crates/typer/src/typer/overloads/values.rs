@@ -9,10 +9,12 @@ use super::mapped::leading_implicit;
 use super::named::applicable_to_proto;
 use super::resolve::result_is_method;
 use super::shapes::unknown_param_function;
+use super::specific::compare_owner;
 use super::{Resolution, VALUE_APPLY};
 use crate::ctx::Ctx;
 use crate::typer::{Pt, Typer};
 use names::nme;
+use std::cmp::Ordering;
 use syntax::ast::Tree;
 use tasty::{Kind, SymbolId, TypeId};
 
@@ -128,13 +130,13 @@ impl Resolution {
     }
 }
 
-/// Finds the alternative of `fitting` as good as each other one and not they as good as it.
+/// Finds the alternative of `fitting` preferred over each other one.
 fn most_specific(t: &mut Typer, fitting: &[Member], ctx: Ctx) -> Result<Option<Member>, &'static str> {
     let mut best = None;
     for &a in fitting {
         let mut beats_all = true;
         for &b in fitting.iter().filter(|&&b| b != a) {
-            beats_all &= as_good(t, a, b, ctx)? && !as_good(t, b, a, ctx)?;
+            beats_all &= compare(t, a, b, ctx)? == Ordering::Greater;
         }
         if beats_all {
             best = Some(a);
@@ -143,23 +145,22 @@ fn most_specific(t: &mut Typer, fitting: &[Member], ctx: Ctx) -> Result<Option<M
     Ok(best)
 }
 
+/// Compares methods `a` and `b` by their owners, a subclass or an object whose companion class
+/// is one winning, and by their parameter types (dotty's `compareWithTypes`).
+fn compare(t: &mut Typer, a: Member, b: Member, ctx: Ctx) -> Result<Ordering, &'static str> {
+    let owner = compare_owner(t, a.0, b.0);
+    let (wins_a, wins_b) = (as_good(t, a, b, ctx)?, as_good(t, b, a, ctx)?);
+    Ok(match owner {
+        Ordering::Greater if wins_a || !wins_b => Ordering::Greater,
+        Ordering::Less if wins_b || !wins_a => Ordering::Less,
+        Ordering::Equal => wins_a.cmp(&wins_b),
+        _ => Ordering::Equal,
+    })
+}
+
 /// Checks whether method `a` is as good as `b` (dotty's `isAsGood` of methods): `b` takes the
-/// parameter types of `a`, both of owners neither of which, nor of their companion classes if
-/// modules, derives from the other (dotty's `compareOwner` 0).
+/// parameter types of `a`.
 fn as_good(t: &mut Typer, (a, pa): Member, (b, pb): Member, ctx: Ctx) -> Result<bool, &'static str> {
-    let (Some(oa), Some(ob)) = (t.u.symbol(a).owner, t.u.symbol(b).owner) else {
-        return Err(VALUE_APPLY);
-    };
-    if oa != ob {
-        let classes = |t: &mut Typer, o: SymbolId| {
-            let companion = t.u.is_module_class(o).then(|| t.u.companion_class(o)).flatten();
-            [Some(o), companion].into_iter().flatten().collect::<Vec<_>>()
-        };
-        let (ca, cb) = (classes(t, oa), classes(t, ob));
-        if ca.iter().any(|&x| cb.iter().any(|&y| t.u.derives_from(x, y) || t.u.derives_from(y, x))) {
-            return Err(VALUE_APPLY);
-        }
-    }
     let Some((formals, false)) = param_types(t, a, pa, false) else { return Err(VALUE_APPLY) };
     applicable(t, b, pb, &formals, false, ctx).ok_or(VALUE_APPLY)
 }

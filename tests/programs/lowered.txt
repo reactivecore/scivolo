@@ -242,3 +242,5 @@ refinedendpoints
 overloadrefs
 implicitchoice
 closureviews
+ofdims
+staticvallambdas

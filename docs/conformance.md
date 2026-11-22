@@ -869,13 +869,13 @@ the release binaries, run from the repository root:
 
 | Outcome | tests/programs | tests/pos | tests/neg | tests/programs (Native) |
 |---|---:|---:|---:|---:|
-| passed | 287 | 2702 | 1300 | 283 |
-| differ | 24 | 85 | 0 | 28 |
+| passed | 295 | 2771 | 1300 | 290 |
+| differ | 17 | 66 | 0 | 22 |
 | warnings differ | 0 | 9 | 0 | 0 |
 | accepted (neg) | 0 | 0 | 2 | 0 |
-| unsupported | 1 | 242 | 0 | 1 |
+| unsupported | 0 | 192 | 0 | 0 |
 | crashed | 0 | 0 | 0 | 0 |
-| skipped | 32 | 338 | 492 | 0 |
+| skipped | 34 | 338 | 492 | 0 |
 
 Refusals and differences of the frontend and the lowering:
 
@@ -1126,13 +1126,13 @@ Results:
 
 | Outcome | Programs |
 |---|---:|
-| passed | 301 |
+| passed | 304 |
 | wrong output | 7 |
 | linkage error | 1 |
 | crashed | 3 |
 | jvm refused | 17 |
-| typer refused | 2 |
-| **total** | **331** |
+| typer refused | 1 |
+| **total** | **333** |
 
 - **As scalac's class files on the JVM** (platform differences): wrong output `bottomarrays`,
   `universaljoins`, `exprforms` (array class names), `classtags` (`ClassTag` of a nested array),
@@ -1146,7 +1146,6 @@ Results:
   does not find `scala.scalanative`; `overflow` is refused by the typer (a `scalanative.unsafe`
   macro call). `nativeannotations`, which only imports annotations no class file keeps, compiles
   and runs, while dotty refuses its imports.
-- **Typer refused:** `hkerasure` (no implicit argument, as on Scala Native).
 
 Scala's library (#222, ADR 0110): each of the 649 `.scala` files of `scala-library-3.9.0`'s
 sources jar is compiled alone by `scivolo-jvm --scalalib` and its class files compared through
@@ -1233,6 +1232,19 @@ accessor of a member of another file of the run (`AccessProxies.accessorDef`). A
 the end of that source sits at its end, where dotty's column runs on along the last line
 (case 1: a debug position, not representable in a unit's offsets). `lib-jar nativelib` lowers all
 of nativelib's source directories as one unit, as Scala Native's build does.
+
+`just lib-tasty MODULE` lowers the module's files as one unit, as Scala Native's build compiles
+them in one run, and compares each TASTy file with that build's. The files that differ do so
+mostly in type sharing (case 1, as in **Quote type sharing** above): dotty writes a type again
+where it is another object. A package's reference read from TASTy (the package's `termRef`), the
+qualifier of an import or a path written in the source and the package's `this` are three objects,
+all pickled `TERMREFpkg`; a reference through an import or a written path names its symbol, one
+read from TASTy or through its owner's `this` its name (`designatorFor`); an implicit-scope
+companion is reached through its class's prefix. Ours tells apart only the package's `this` from
+its reference and a reference by name from one by symbol. Both read back as the same types. Other
+differences left: an inline call's expansions share the parts of the inline body no parameter
+changes (`SHAREDterm` to the first expansion; ours copies them); a match type alias keeps its
+`MATCHtpt` tree where ours pickles its type (clib `stdatomicExt`).
 
 `just lib-compile scalalib` lowers each file of Scala Native's scalalib alone against Scala's
 library, its `LazyVals` replaced by Scala Native's (`scripts/scalalib_sources.py`). As in Scala

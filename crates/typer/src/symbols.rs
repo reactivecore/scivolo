@@ -73,7 +73,8 @@ pub struct Syms {
     pub private_within: FxHashMap<SymbolId, SymbolId>,
     /// The synthetic case-class methods that members of the user replaced, unentered.
     pub retracted: rustc_hash::FxHashSet<SymbolId>,
-    /// The script methods whose definitions state their result types.
+    /// The script methods whose result types are known before their bodies are typed: stated or
+    /// inherited from an overridden member (dotty's `isCompleted` while typing a body).
     pub declared_results: rustc_hash::FxHashSet<SymbolId>,
     /// dotty's `<special-ops>.throw`, once defined.
     pub throw_method: Option<SymbolId>,

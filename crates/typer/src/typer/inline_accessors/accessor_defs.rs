@@ -38,7 +38,7 @@ pub fn accessor_def(t: &mut Typer<'_>, host: SymbolId, access: Access, span: Spa
         clauses.push(Clause { binder: None, params, flags: f::TERM_PARAM });
         crate::defn::type_ref(t.u, t.defn.unit)
     } else {
-        info
+        t.u.by_name(info).unwrap_or(info)
     };
 
     let at = accessor_span(t, host, accessed, span);

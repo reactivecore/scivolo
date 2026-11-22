@@ -13,6 +13,8 @@ pub const OBJECT_CLASS: &str = "java.lang.Object";
 pub const CLASS_CLASS: &str = "java.lang.Class";
 /// Holds the encoded name of `java.lang.Throwable`.
 pub const THROWABLE_CLASS: &str = "java.lang.Throwable";
+/// Holds the encoded name of `java.lang.String`, the hijacked class of strings.
+pub const BOXED_STRING_CLASS: &str = "java.lang.String";
 
 /// The encoded local name of the `this` binding.
 const THIS_LOCAL_NAME: &str = ".this";

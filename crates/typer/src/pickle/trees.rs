@@ -196,7 +196,7 @@ impl TreePickler<'_> {
 
     /// Shares `copy` with `first`, two typings of one type tree, or else their children, as far
     /// as healing did not make them `TypeTree`s.
-    fn share_unhealed(&mut self, first: TNodeId, copy: TNodeId) {
+    pub fn share_unhealed(&mut self, first: TNodeId, copy: TNodeId) {
         if !self.has_type_tree(first) && !self.has_type_tree(copy) {
             self.shared.insert(copy, first);
             return;

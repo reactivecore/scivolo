@@ -85,8 +85,12 @@ impl Cmp<'_> {
                 Type::Annotated(inner, _) => tycon1 = inner,
                 Type::TypeRef(..) | Type::Sym(..) => {
                     let (Some(n1), Some(n2)) = (self.named(tycon1), self.named(tycon2)) else { return false };
-                    let (same, by_gadt) = match (n1.sym, n2.sym) {
-                        (Some(s1), Some(s2)) if s1 == s2 && self.sub_prefix_of(s1, n1.prefix, n2.prefix) => {
+                    let (true, by_gadt) = (match (n1.sym, n2.sym) {
+                        (Some(s1), Some(s2))
+                            if s1 == s2 && self.sub_prefix_of(s1, n1.prefix, n2.prefix)
+                                || self.same_name_member(s1, s2)
+                                    && self.sub_path_both(n1.prefix, n2.prefix) =>
+                        {
                             (true, None)
                         }
                         (Some(_), Some(_)) => match self.same_by_gadt(tycon1, tycon2) {
@@ -95,10 +99,9 @@ impl Cmp<'_> {
                         },
                         (None, None) => (n1.same_unresolved(&n2), None),
                         _ => (false, None),
-                    };
-                    if !same {
+                    }) else {
                         return false;
-                    }
+                    };
                     let tparams = match n2.sym {
                         Some(s) if self.u.symbol(s).kind == Kind::Class => self.u.type_params(s),
                         _ => Vec::new(),

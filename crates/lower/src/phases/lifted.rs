@@ -48,6 +48,7 @@ pub fn methods(l: &mut Lower, class: SymbolId, functions: &[Function]) -> Result
         if let Some(owner) = l.u.symbol(f.sym).owner {
             l.lifted_from.insert(method.sym, owner);
         }
+        super::static_lifts::mark(l, method.sym, f);
         if l.u.symbol(f.sym).flags.has(ARTIFACT) && !l.is_bridge_closure(method.sym) {
             let flags = l.u.symbol(method.sym).flags.with(ARTIFACT);
             l.u.set_flags(method.sym, flags);
@@ -254,7 +255,7 @@ fn retarget_returns(l: &mut Lower, t: TNodeId, function: SymbolId, method: Symbo
 
 /// The definition of `method` from function definition `function`: its proxies, then its
 /// parameters, or the array of them; on Scala.js each proxy at the span of `proxy_spans`, none
-/// if `None`.
+/// if `None`, and the array at none.
 fn def(
     l: &mut Lower,
     function: TNodeId,
@@ -274,7 +275,7 @@ fn def(
         originals.into_iter().filter(|&p| matches!(l.tpd.tree(p), Tree::ValDef { .. })).collect();
     let rhs = match method.all_args {
         Some(all) => {
-            defs.push(l.param_def(all, span));
+            defs.push(l.param_def(all, if js { Span::NONE } else { span }));
             super::bunched::unpacked(l, (method.sym, all), &originals, rhs)?
         }
         None => {

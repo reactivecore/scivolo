@@ -214,6 +214,16 @@ fn a_class_of_both_java_and_scala_sources_is_refused() {
     assert!(!out.exists(), "nothing written");
 }
 
+/// Under explicit nulls, a `@Nullable` method of a Java source compiled alongside returns
+/// `String | Null`, which is not a `String`, as dotty's Namer types it.
+#[test]
+fn a_nullable_method_of_a_java_source_is_not_a_string() {
+    let Some((mut scivolo, _)) = scivolo("nullable") else { return };
+    let refused = output(&mut scivolo);
+    let stderr = String::from_utf8_lossy(&refused.stderr);
+    assert!(!refused.status.success() && stderr.contains("nullable.scala:7:"), "{stderr}");
+}
+
 #[test]
 fn a_receiver_parameter_is_refused_by_name() {
     let Some((mut scivolo, _)) = scivolo("refused") else { return };

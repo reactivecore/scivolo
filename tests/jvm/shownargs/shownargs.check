@@ -1,0 +1,4 @@
+set [1, 2] and <a>
+set [3] and null
+C is called
+<none> is called

@@ -1,9 +1,10 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/backend/sjs/JSCodeGen.scala
-//! Array operations, casts and type tests (dotty's `genArrayOp`, `genTypeApply`,
+//! Array operations, casts and type tests (dotty's `genArrayOp`, `genNewArray`, `genTypeApply`,
 //! `genAsInstanceOf`, `genIsInstanceOf`).
 
-use super::encode::ir_type;
+use super::encode::{ir_type, type_ref};
+use super::equality::StaticMethod;
 use super::{Gen, ir, unsupported};
 use lower::Result;
 use names::nme;
@@ -16,6 +17,10 @@ use typer::tpd::{TNodeId, Tree as T};
 
 /// The exception a failed cast to `Null` or `Nothing` throws.
 const CLASS_CAST_EXCEPTION: &str = "java.lang.ClassCastException";
+/// The class creating arrays of several dimensions.
+const REFLECT_ARRAY: &str = "java.lang.reflect.Array";
+/// The method of `REFLECT_ARRAY` creating an array of several dimensions.
+const NEW_INSTANCE: &str = "newInstance";
 
 impl Gen<'_, '_> {
     /// Generates array operation `name` of `t` on `array` with `args`: `apply`, `update` or
@@ -50,6 +55,35 @@ impl Gen<'_, '_> {
                 Tree::new(TreeKind::UnaryOp { op: UnaryOp::ArrayLength, lhs: Box::new(checked) }, pos)
             }
         })
+    }
+
+    /// Generates `Arrays.newArray(elemClass, arrayClass, dims)` `t` (dotty's `genNewArray`): an IR
+    /// array of one dimension, else `java.lang.reflect.Array.newInstance(elemClass, dims)`.
+    pub fn gen_new_array(&mut self, t: TNodeId, args: &[TNodeId], pos: Position) -> Result<Tree> {
+        let span = self.l.tpd.span(t);
+        let (&[elem_class, array_class, dims], T::ClassLiteral { tpe }) =
+            (args, self.l.tpd.tree(args[1]).clone())
+        else {
+            return unsupported(span, "`newArray` without class literal on Scala.js");
+        };
+        let T::SeqLiteral { elems, .. } = *self.l.tpd.tree(dims) else {
+            return unsupported(span, "`newArray` without dimensions literal on Scala.js");
+        };
+        if let &[dim] = self.l.tpd.items(elems) {
+            let TypeRef::Array(type_ref) = type_ref(&self.l.u.erase_boxed(tpe))? else {
+                return unsupported(self.l.tpd.span(array_class), "`newArray` of a non-array class");
+            };
+            let length = Box::new(self.gen_expr(dim)?);
+            return Ok(Tree::new(TreeKind::NewArray { type_ref, length }, pos));
+        }
+        let elem_class = self.gen_expr(elem_class)?;
+        let dims = self.gen_expr(dims)?;
+        let class = Erased::Class(tasty::defn::CLASS.to_owned());
+        let params = [class, Erased::Array(Box::new(Erased::Prim('i')))];
+        let object = Erased::Class(tasty::defn::OBJECT.to_owned());
+        let method =
+            StaticMethod { class: REFLECT_ARRAY, name: NEW_INSTANCE, params: &params, result: &object };
+        method.apply(vec![elem_class, dims], &pos)
     }
 
     /// Generates cast or type test `t` (dotty's `genTypeApply`).
@@ -91,7 +125,7 @@ impl Gen<'_, '_> {
     }
 
     /// Tests whether `value` is an instance of erased type `to` (dotty's `genIsInstanceOf`).
-    fn is_instance_of(&mut self, value: Tree, to: &Erased, pos: Position) -> Result<Tree> {
+    pub fn is_instance_of(&mut self, value: Tree, to: &Erased, pos: Position) -> Result<Tree> {
         Ok(match ir_type(to)? {
             Type::Any => {
                 let null = Box::new(Tree::new(TreeKind::Null, pos.clone()));

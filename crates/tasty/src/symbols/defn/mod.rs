@@ -100,6 +100,8 @@ pub const META_TARGETS: &[&str] =
     &["field", "getter", "param", "setter", "companionClass", "companionMethod", "beanGetter", "beanSetter"];
 /// The base class of macro annotations.
 pub const MACRO_ANNOTATION: &str = "scala.annotation.MacroAnnotation";
+/// The annotation `(x: @unchecked)` that turns off the checks of a pattern's selector.
+pub const UNCHECKED: &str = "scala.unchecked";
 pub const UNCHECKED_VARIANCE: &str = "scala.annotation.unchecked.uncheckedVariance";
 /// The annotation of the types of repeated parameters in TASTy.
 pub const REPEATED_ANNOT: &str = "scala.annotation.internal.Repeated";
@@ -115,3 +117,7 @@ pub const DECLARED: &str = "scala.caps.internal$.declared";
 /// The annotation naming the primary constructor parameter a secondary constructor's
 /// parameter is passed to, under capture checking.
 pub const PARAM_ALIAS: &str = "scala.caps.internal$.paramAlias";
+/// Scala Native's annotation of C functions and values, and of the objects and traits of them.
+pub const EXTERN: &str = "scala.scalanative.unsafe.package$.extern";
+/// Scala Native's annotation of the members of an extern object that are not extern.
+pub const NON_EXTERN: &str = "scala.scalanative.annotation.nonExtern";

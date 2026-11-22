@@ -819,7 +819,15 @@ trait Two extends One:
   trait Op[A] extends M[A]
   class View2 extends Alias { value.toChar }
 ";
-    check(&[(alias, "unsupported parent alias of a type a subclass overrides with a class")], &[]);
+    let applied = "trait One:
+  type Op[A]
+  type Alias[A] = Op[A]
+trait Two extends One:
+  trait Op[A] extends (A => A)
+  class View2 extends Alias[Int] { def apply(xs: Int) = xs }
+";
+    let refusal = "unsupported parent alias of a type a subclass overrides with a class";
+    check(&[(alias, refusal), (applied, refusal)], &[]);
 }
 
 #[test]
@@ -859,7 +867,84 @@ fn tuple_selectors_do_not_name_tuple_elements() {
 }
 
 #[test]
+fn applied_members_of_one_name_through_related_classes_differ() {
+    let base = "trait A:\n  type T[X] <: AnyRef\nclass B extends A:\n";
+    let alias = format!("{base}  type T[X] = String\nobject O:\n  def f(x: B#T[Int]): A#T[Int] = x\n");
+    let bounded = format!("{base}  type T[X] <: String\nobject O:\n  def f(x: B#T[Int]): A#T[Int] = x\n");
+    let path = format!("{base}  type T[X] <: String\nobject O:\n  def f(b: B)(x: b.T[Int]): String = x\n");
+    check(&[(&alias, "unsupported adaptation"), (&bounded, "unsupported adaptation")], &[&path]);
+}
+
+#[test]
 fn applied_aliases_of_nothing_are_arguments_of_any_kind() {
     let bind = "trait Bind[Z[_]]\ntype F[X] = Nothing\nobject O { val b: Bind[F[Int]] = null }\n";
     check(&[], &[bind]);
+}
+
+#[test]
+fn members_of_annotated_type_constructors_applied_are_refused() {
+    let flow = "import scala.annotation.unchecked.uncheckedVariance as uV
+trait Test:
+  def split[I, M](in: Flow[I, Byte, M]): SubFlow[Byte, M, in.Repr]
+  def test = split(new Flow[Int, Byte, Unit]).via[Char].merge.filter()
+trait FlowOps[+Out, +Mat]:
+  type Repr[+O] <: FlowOps[O, Mat] { type Repr[+O] = FlowOps.this.Repr[O] }
+  def via[O]: Repr[O] = ???
+  def filter(): Repr[Out] = ???
+class Flow[-In, +Out, +Mat] extends FlowOps[Out, Mat]:
+  type Repr[+O] = Flow[In @uV, O, Mat @uV]
+class SubFlow[+Out, +Mat, +F[+_]] extends FlowOps[Out, Mat]:
+  type Repr[+O] = SubFlow[O, Mat @uV, F @uV]
+  def merge: F[Out] = ???
+";
+    check(&[(flow, "unsupported member of an annotated type constructor applied")], &[]);
+}
+
+#[test]
+fn members_of_unreduced_alias_members_of_class_types_are_refused() {
+    let ops = "abstract class Z[R, O] extends Ops[O]:
+  override type EndpointType[_O] = Z[R, _O]
+trait Ops[O]:
+  type EndpointType[_O]
+  def out[T]: EndpointType[T]
+object Test:
+  def basic: Z[Int, Unit] = ???
+  val case1 = basic.out[Any].out[Any]
+";
+    let refusal = "unsupported member of a type applying an alias member of a skolem or class type";
+    check(&[(ops, refusal)], &[]);
+}
+
+/// The constructor proxy of a class imported by name or by a wildcard, here without a JDK: an
+/// outer definition of its name, or an outer import of it by name beside a wildcard import,
+/// makes it ambiguous (E049), a term with an `apply` an outer
+/// import supplies is shadowed by it (E177); otherwise it is the class's constructor.
+#[test]
+fn imported_constructor_proxies_beside_outer_terms_of_their_names() {
+    let class = "package p:\n  class K(s: String)\n";
+    let outer = "object Outer:\n  object StringBuilder:\n    def apply(s: String): String = \"outer\"\n";
+    let jdk = format!(
+        "{outer}  object Inner:\n    import java.lang.StringBuilder\n    def run = StringBuilder(\"a\")\n"
+    );
+    let defined = "object Outer:\n  object K:\n    def apply(s: String): String = \"outer\"\n";
+    let named = format!("{class}{defined}  object Inner:\n    import p.K\n    def run = K(\"a\")\n");
+    let wild = format!("{class}{defined}  object Inner:\n    import p.*\n    def run = K(\"a\")\n");
+    let other = "package r:\n  object K:\n    def apply(s: String): String = \"outer\"\n";
+    let inner = "object Outer:\n  object Inner:\n    import p.K\n    def run = K(\"a\")\n";
+    let shadowed = format!("{class}{other}import r.K\n{inner}");
+    let plain = "package r:\n  object K:\n    val x = 1\n";
+    let unshadowed = format!("{class}{plain}import r.K\n{inner}");
+    let wild_inner = "object Outer:\n  object Inner:\n    import p.*\n    def run = K(\"a\")\n";
+    let named_outside = format!("{class}{other}import r.K\n{wild_inner}");
+    let ambiguous = "unsupported ambiguous reference";
+    check(
+        &[
+            (&jdk, ambiguous),
+            (&named, ambiguous),
+            (&wild, ambiguous),
+            (&named_outside, ambiguous),
+            (&shadowed, "unsupported constructor proxy shadowing a term"),
+        ],
+        &[&unshadowed],
+    );
 }

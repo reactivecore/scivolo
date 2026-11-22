@@ -7,6 +7,7 @@ use super::names::local_name;
 use super::{Refusal, TreePickler};
 use crate::defn::type_ref;
 use crate::tpd::{Clauses, TNodeId, Tree as T};
+use syntax::ast::Span;
 use tasty::tags::*;
 use tasty::{Flags, SymbolId};
 
@@ -96,6 +97,7 @@ impl TreePickler<'_> {
         tpt: TNodeId,
         rhs: Option<TNodeId>,
     ) -> Result<(), Refusal> {
+        let span = self.def_span;
         self.defs.entry(sym).or_insert(None);
         self.register_def(sym);
         if tag == VALDEF && self.u.symbol(sym).flags.has(OBJECT) {
@@ -114,7 +116,7 @@ impl TreePickler<'_> {
             if let Some(rhs) = rhs {
                 p.tree(rhs)?;
             }
-            p.modifiers(sym)
+            p.modifiers(sym, (tag == DEFDEF).then_some(span))
         });
         self.open_defs.pop();
         pickled
@@ -125,6 +127,7 @@ impl TreePickler<'_> {
         let clauses: Vec<Vec<TNodeId>> =
             self.tpd.clause_items(paramss).iter().map(|&c| self.tpd.items(c).to_vec()).collect();
         self.method_params(method, &clauses);
+        self.share_constructor_params(method, &clauses);
         let is_type = |p: &Self, c: &[TNodeId]| matches!(p.tpd.tree(c[0]), T::TypeDef { .. });
         for (i, clause) in clauses.iter().enumerate() {
             if clause.is_empty() {
@@ -151,15 +154,19 @@ impl TreePickler<'_> {
                     self.param_tpts.insert(sym, tpt);
                     self.def(PARAM, sym, None, tpt, None)?
                 }
-                T::TypeDef { rhs, .. } => self.def(TYPEPARAM, sym, None, rhs, None)?,
+                T::TypeDef { rhs, .. } => {
+                    self.param_tpts.insert(sym, rhs);
+                    self.def(TYPEPARAM, sym, None, rhs, None)?
+                }
                 _ => return Err("a parameter of another kind"),
             }
         }
         Ok(())
     }
 
-    /// The modifiers of `sym` (dotty's `pickleModifiers`), without annotations.
-    fn modifiers(&mut self, sym: SymbolId) -> Result<(), Refusal> {
+    /// The modifiers of `sym` (dotty's `pickleModifiers`), those `PrepNativeInterop` adds to a
+    /// method at `def_span` first.
+    fn modifiers(&mut self, sym: SymbolId, def_span: Option<Span>) -> Result<(), Refusal> {
         let s = self.u.symbol(sym);
         let (flags, term, setter) = (s.flags, s.kind.is_term(), s.name.ends_with("_="));
         if flags.has(PRIVATEqualified) || flags.has(PROTECTEDqualified) {
@@ -175,6 +182,9 @@ impl TreePickler<'_> {
         }
         let flags = self.access_qualifier(sym, flags)?;
         self.flags(if term && !setter { flags.without(PARAMsetter) } else { flags }, term);
+        if let Some(span) = def_span.filter(|_| self.file.is_some()) {
+            self.native_annotations(sym, span)?;
+        }
         for (class, annot) in classes.into_iter().zip(trees) {
             self.annotation_anew(sym, annot);
             let class = type_ref(self.u, class);

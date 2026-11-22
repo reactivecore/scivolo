@@ -24,10 +24,27 @@ impl Gen<'_, '_> {
         c == self.l.u.defn().string || boxed || name == tasty::defn::BOXED_UNIT || name == BOXED_UNIT_CLASS
     }
 
+    /// Tells whether member `m` is static (dotty's `JavaStatic`): flagged so, or a member of the
+    /// object of a Java class.
+    pub fn is_java_static(&self, m: SymbolId) -> bool {
+        let owner = self.l.u.symbol(m).owner;
+        self.l.u.symbol(m).flags.has(STATIC) || owner.is_some_and(|o| lower::is_jdk_object(self.l.u, o))
+    }
+
+    /// Strips the type arguments from function `fun` of a call (dotty's `qualifierOf` and the
+    /// symbol of a `TypeApply`).
+    pub fn called_fun(&self, fun: TNodeId) -> TNodeId {
+        match *self.l.tpd.tree(fun) {
+            T::TypeApply { fun, .. } => self.called_fun(fun),
+            _ => fun,
+        }
+    }
+
     /// Generates call `t` (dotty's `genApply`): a super call, an instantiation, a primitive
     /// operation, a boxing, or a call of a method.
     pub fn gen_apply(&mut self, t: TNodeId, stat: bool) -> Result<Tree> {
         let T::Apply { fun, args } = *self.l.tpd.tree(t) else { unreachable!("a call") };
+        let fun = self.called_fun(fun);
         let args = self.l.tpd.items(args).to_vec();
         if let T::Select { qualifier, .. } = *self.l.tpd.tree(fun) {
             match *self.l.tpd.tree(qualifier) {
@@ -77,7 +94,7 @@ impl Gen<'_, '_> {
         }
         let class = self.l.u.class_symbol(self.l.tpd.tpe(new)).expect("an instantiated class");
         if self.is_hijacked(class) {
-            return unsupported(self.l.tpd.span(t), "an instance of a boxed primitive class on Scala.js");
+            return self.gen_new_hijacked(class, ctor, args, pos);
         }
         let class_name = self.class_name(class)?;
         let ctor = self.method_ident(ctor, &pos)?;
@@ -90,11 +107,13 @@ impl Gen<'_, '_> {
     /// instance method on its receiver.
     fn gen_normal_apply(&mut self, t: TNodeId, fun: TNodeId, args: &[TNodeId]) -> Result<Tree> {
         let pos = self.pos_of(t);
-        let m = self.l.tpd.sym(fun).expect("a called method");
+        let Some(m) = self.l.tpd.sym(fun) else {
+            return unsupported(self.l.tpd.span(t), "a call of a function value on Scala.js");
+        };
         if self.is_delambdafy_target(m) {
             return self.gen_apply_inline(t, fun, args);
         }
-        if self.l.u.symbol(m).flags.has(STATIC) {
+        if self.is_java_static(m) {
             let args = self.gen_args(m, args)?;
             return self.apply_static(m, args, &pos);
         }

@@ -34,12 +34,14 @@ pub fn cover(
             None => return Ok(()),
         },
     };
-    if let Some(s) = own {
-        if ty.u.symbol(s).kind == tasty::Kind::Param {
-            return Err(OUTSIDE);
+    let own = match own {
+        Some(s) if ty.u.symbol(s).kind == tasty::Kind::Param => {
+            let info = ty.u.info(s);
+            underlying_type_symbol(ty.u, info)
         }
-        cs.push(s);
-    }
+        _ => own,
+    };
+    cs.extend(own);
     let entered = walk.enter(ty.u, tpe);
     for p in fold {
         cover(ty, cs, p, walk)?;
@@ -71,6 +73,23 @@ fn folded(u: &mut Universe, t: TypeId) -> Result<Option<Fold>, &'static str> {
         Type::Package(p) => (Vec::new(), Some(p)),
         _ => (parts(u, t)?, None),
     }))
+}
+
+/// The type symbol of `t`: the symbol of a type reference, else that of the type `t` stands for
+/// (dotty's `typeSymbol`); `None` for a union, a lambda or a type of no symbol.
+fn underlying_type_symbol(u: &mut Universe, t: TypeId) -> Option<SymbolId> {
+    match *u.ty(t) {
+        Type::Sym(_, s) if u.is_type_symbol(s) => Some(s),
+        Type::Sym(_, s) => {
+            let info = u.info(s);
+            underlying_type_symbol(u, info)
+        }
+        Type::Applied(c, _) => underlying_type_symbol(u, c),
+        Type::Annotated(r, _) | Type::Refined(r, ..) | Type::ByName(r) | Type::Skolem(_, r) => {
+            underlying_type_symbol(u, r)
+        }
+        _ => u.class_symbol(t),
+    }
 }
 
 /// The symbol a reference or applied type refers to.

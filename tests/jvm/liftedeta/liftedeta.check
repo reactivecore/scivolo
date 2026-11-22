@@ -1,0 +1,6 @@
+pre a
+publish
+-a true  3 7 Boolean
+toTerm
+b$$O
+b

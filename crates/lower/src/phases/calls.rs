@@ -34,7 +34,8 @@ impl Lower<'_> {
         ops.into_iter().find(|&m| self.single_param_class(m) == arg)
     }
 
-    /// `m(args)` of Java static method `m`.
+    /// `m(args)` of Java static method `m` or method `m` of a static object, through its owner's
+    /// `this` (dotty's `ref`).
     pub fn static_call(&mut self, m: SymbolId, args: &[TNodeId]) -> TNodeId {
         let fun = self.ident(m, Span::NONE);
         let info = self.u.info(m);

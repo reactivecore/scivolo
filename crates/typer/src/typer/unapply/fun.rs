@@ -4,6 +4,7 @@
 
 use super::super::implicits::Goal;
 use super::super::{Pt, Typer};
+use super::eta_extract::eta_may_extract;
 use super::{UnapplyPattern, proto};
 use crate::ctx::{Ctx, Mode};
 use crate::tpd::TNodeId;
@@ -133,8 +134,9 @@ pub fn has_errors_since(t: &Typer<'_>, mark: usize) -> bool {
 }
 
 /// Whether extractor `qual`, `C` or `p.C`, refers to several methods taking explicit arguments,
-/// as `New` imported from `tpd` with `def New(tpt: Tree)` and `def New(tp: Type)`, or `C` to no
-/// term at all, as `Block` inside a class inheriting only `type Block = Trees.Block[Int]`.
+/// as `New` imported from `tpd` with `def New(tpt: Tree)` and `def New(tp: Type)`, to one whose
+/// eta-expansion has no `unapply`, or `C` to no term at all, as `Block` inside a class
+/// inheriting only `type Block = Trees.Block[Int]`.
 fn names_no_extractor(t: &mut Typer<'_>, qual: NodeId, ctx: Ctx) -> bool {
     let (prefix, name) = match *t.ast.tree(qual) {
         Tree::Ident { name } => (None, name),
@@ -156,12 +158,15 @@ fn names_no_extractor(t: &mut Typer<'_>, qual: NodeId, ctx: Ctx) -> bool {
     t.retract_diags(reported);
     let Some(found) = found.ok().filter(|_| clean && !errors) else { return false };
     let Some(found) = found else { return prefix.is_none() };
-    found.syms.len() > 1 && found.syms.iter().all(|&s| t.takes_explicit_args(s))
+    match *found.syms {
+        [s] => t.takes_explicit_args(s) && !eta_may_extract(t, s, t.ast.span(qual), ctx),
+        ref syms => syms.len() > 1 && syms.iter().all(|&s| t.takes_explicit_args(s)),
+    }
 }
 
 /// Whether an implicit conversion or an extension method of an implicit value may give `qual`
 /// a member `name`.
-fn view_may_supply(t: &mut Typer<'_>, qual: TNodeId, name: &str, ctx: Ctx) -> bool {
+pub fn view_may_supply(t: &mut Typer<'_>, qual: TNodeId, name: &str, ctx: Ctx) -> bool {
     let reported = t.diags.items.len();
     let (found, clean, _) = t.speculatively(|t| t.viewed(qual, Goal::Member(name), ctx));
     t.retract_diags(reported);

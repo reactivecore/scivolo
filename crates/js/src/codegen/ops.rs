@@ -31,14 +31,18 @@ enum Primitive {
     Box,
     Unbox,
     Synchronized,
-    /// A primitive this backend does not generate yet: `##`.
-    Unported,
+    Hash,
+    NewArray,
 }
+
+/// The class of the module whose `newArray` creates arrays.
+const ARRAYS_MODULE: &str = "scala.runtime.Arrays$";
 
 impl Gen<'_, '_> {
     /// Generates call `t` if it is a primitive operation; `None` for another call.
     pub fn gen_primitive(&mut self, t: TNodeId, stat: bool) -> Result<Option<Tree>> {
         let T::Apply { fun, args } = *self.l.tpd.tree(t) else { return Ok(None) };
+        let fun = self.called_fun(fun);
         let Some(m) = self.l.tpd.sym(fun) else { return Ok(None) };
         let Some(kind) = self.primitive_kind(m) else { return Ok(None) };
         let args = self.l.tpd.items(args).to_vec();
@@ -89,8 +93,10 @@ impl Gen<'_, '_> {
                 let r = receiver_or_refuse(self)?;
                 self.gen_synchronized(r, args[0], stat, pos)?
             }
-            Primitive::Unported => {
-                return unsupported(self.l.tpd.span(t), format!("the primitive `{name}` on Scala.js"));
+            Primitive::NewArray => self.gen_new_array(t, &args, pos)?,
+            Primitive::Hash => {
+                let r = receiver_or_refuse(self)?;
+                self.gen_hash(r, pos)?
             }
         }))
     }
@@ -124,7 +130,8 @@ impl Gen<'_, '_> {
         match name.as_str() {
             _ if any && any_op => Some(Primitive::Simple),
             nme::SYNCHRONIZED if any => Some(Primitive::Synchronized),
-            nme::HASHHASH if any => Some(Primitive::Unported),
+            nme::HASHHASH if any => Some(Primitive::Hash),
+            nme::NEW_ARRAY if self.l.u.full_name(owner) == ARRAYS_MODULE => Some(Primitive::NewArray),
             nme::ADD if owner == defn.string => Some(Primitive::Concat),
             _ if array_op && self.l.is_known(owner, Known::Array) => Some(Primitive::Array),
             nme::THROW if self.l.u.symbol(owner).name == nme::OPS_PACKAGE => Some(Primitive::Throw),

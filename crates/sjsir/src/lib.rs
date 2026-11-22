@@ -32,8 +32,8 @@ pub use hash::{
     hash_top_level_export_def,
 };
 pub use names::{
-    CLASS_CLASS, ClassName, FieldName, LabelName, LocalName, MethodName, OBJECT_CLASS, SimpleFieldName,
-    SimpleMethodName, THROWABLE_CLASS,
+    BOXED_STRING_CLASS, CLASS_CLASS, ClassName, FieldName, LabelName, LocalName, MethodName, OBJECT_CLASS,
+    SimpleFieldName, SimpleMethodName, THROWABLE_CLASS,
 };
 pub use ops::{BinaryOp, JsBinaryOp, JsUnaryOp, UnaryOp};
 pub use position::Position;

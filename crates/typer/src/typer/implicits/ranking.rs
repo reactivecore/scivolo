@@ -125,10 +125,10 @@ fn without_implicits(u: &mut Universe, t: TypeId) -> Option<TypeId> {
     }
 }
 
-/// 1 if owner `x` derives from owner `y`, -1 the other way round, an object counting as its
-/// companion class when the larger of the two objects inherits no implicits; else 0 (dotty's
-/// `compareOwner`).
-fn compare_owner(t: &mut Typer<'_>, x: Option<SymbolId>, y: Option<SymbolId>) -> i32 {
+/// Compares owners `x` and `y`: 1 if `x` derives from `y`, -1 the other way round, an object
+/// counting as its companion class when the larger of the two objects inherits no implicits;
+/// else 0 (dotty's `compareOwner`).
+pub fn compare_owner(t: &mut Typer<'_>, x: Option<SymbolId>, y: Option<SymbolId>) -> i32 {
     let (Some(x), Some(y)) = (x, y) else { return 0 };
     if x == y {
         return 0;

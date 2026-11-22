@@ -7,7 +7,7 @@
 use super::super::Typer;
 use super::clauses::{clause, clause_overrides, own_params_info};
 use crate::symbols::Completion;
-use tasty::{Kind, SymbolId, Type, TypeId, Universe};
+use tasty::{Binder, Kind, SymbolId, Type, TypeId, Universe};
 
 /// Whether the result type of member `d` conforms to that of member `m`, both seen from the
 /// class of `site`'s `this` or else from `site`, with `m`'s type and value parameters renamed to
@@ -22,7 +22,7 @@ pub fn result_conforms(t: &mut Typer<'_>, site: TypeId, d: SymbolId, m: SymbolId
 /// type parameter result by its bound; false if a clause of `d` may not override `m`'s.
 fn results_conform(t: &mut Typer<'_>, (site, prefix): (TypeId, TypeId), d: SymbolId, m: SymbolId) -> bool {
     let (mut rd, mut rm) = (own_params_info(t, prefix, d), own_params_info(t, prefix, m));
-    let (mut bounds, mut own_clauses) = (Vec::new(), Vec::new());
+    let (mut bounds, mut own_clauses, mut type_clauses) = (Vec::new(), Vec::new(), Vec::new());
     loop {
         match (clause(t, rd), clause(t, rm)) {
             (Some(a), Some(b)) if a.is_type == b.is_type && a.params.len() == b.params.len() => {
@@ -36,6 +36,7 @@ fn results_conform(t: &mut Typer<'_>, (site, prefix): (TypeId, TypeId), d: Symbo
                     own_clauses.push((a.binder, a.params.clone()));
                 }
                 if a.is_type {
+                    type_clauses.push((a.binder, a.params.len()));
                     for (i, &(_, info)) in a.params.iter().enumerate() {
                         bounds.push((t.u.intern_type(Type::Param(a.binder, i as u32)), info));
                     }
@@ -50,6 +51,10 @@ fn results_conform(t: &mut Typer<'_>, (site, prefix): (TypeId, TypeId), d: Symbo
     let (rd, rm) = (widen_expr(t, rd), widen_expr(t, rm));
     let (rd, rm) = (strip_annotations(t.u, rd), strip_annotations(t.u, rm));
     if conforms_overridden(t, site, rd, rm) {
+        return true;
+    }
+    let (sd, sm) = (own_type_params(t, d, &type_clauses, rd), own_type_params(t, d, &type_clauses, rm));
+    if (sd, sm) != (rd, rm) && conforms_overridden(t, site, sd, sm) {
         return true;
     }
     let mut rd = rd;
@@ -161,6 +166,25 @@ fn complete_named_types(t: &mut Typer<'_>, cls: SymbolId, names: &[String]) {
             }
         }
     }
+}
+
+/// `ty` with its references to the parameters of type clauses `clauses` (binder, size), in order,
+/// made references to the type parameters of `d`, whose bounds the comparison then knows, as
+/// `V <: V1` for `[V1 >: V]`.
+fn own_type_params(t: &mut Typer<'_>, d: SymbolId, clauses: &[(Binder, usize)], ty: TypeId) -> TypeId {
+    let own = t.u.type_params(d);
+    t.u.map_type(ty, &mut |u, x| {
+        let Type::Param(binder, i) = *u.ty(x) else { return None };
+        let mut offset = 0;
+        for &(b, n) in clauses {
+            if b == binder {
+                let s = *own.get(offset + i as usize)?;
+                return Some(u.intern_type(Type::Sym(None, s)));
+            }
+            offset += n;
+        }
+        None
+    })
 }
 
 /// `T` for `=> T`, else `ty`.

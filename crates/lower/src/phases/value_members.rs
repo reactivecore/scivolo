@@ -52,11 +52,5 @@ pub fn hash_code_body(l: &mut Lower, value: SymbolId, cc: CaseClasses) -> TNodeI
     if matches!(l.u.erase(info), Erased::Prim(c) if !matches!(c, 'R' | 'w')) {
         return l.call(value_ref, cc.hash_code, &[]);
     }
-    match cc.objects_module {
-        Some(m) => {
-            let module = l.ident(m, Span::NONE);
-            l.call(module, cc.objects_hash_code, &[value_ref])
-        }
-        None => l.static_call(cc.objects_hash_code, &[value_ref]),
-    }
+    l.static_call(cc.objects_hash_code, &[value_ref])
 }

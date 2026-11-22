@@ -10,11 +10,12 @@ use syntax::source::SourceFile;
 use tasty::Universe;
 
 fn lowered(sources: &[SourceFile]) -> Option<Lowered> {
-    lowered_with(sources, false)
+    lowered_with(sources, false, false)
 }
 
-/// `sources` lowered with TASTy, the JDK stubs standing for the JDK's class files if `jdk_stubs`.
-fn lowered_with(sources: &[SourceFile], jdk_stubs: bool) -> Option<Lowered> {
+/// `sources` lowered with TASTy, the JDK stubs standing for the JDK's class files if `jdk_stubs`,
+/// as javalib's sources if `javalib`.
+fn lowered_with(sources: &[SourceFile], jdk_stubs: bool, javalib: bool) -> Option<Lowered> {
     let mut jars = jars()?;
     let jdk = jars.len()..jars.len() + usize::from(jdk_stubs);
     if jdk_stubs {
@@ -23,6 +24,9 @@ fn lowered_with(sources: &[SourceFile], jdk_stubs: bool) -> Option<Lowered> {
     let mut open = || {
         let mut u = Universe::open(&jars).unwrap();
         u.set_jdk_jars(jdk.clone());
+        if javalib {
+            u.set_javalib_sources();
+        }
         u
     };
     let backend = (Backend::NativeWithTasty, nir_with_tasty);
@@ -69,11 +73,64 @@ fn the_constructor_of_any_val_results_in_object_as_dotty_signs_it() {
 #[test]
 fn a_jdk_stub_annotation_is_built_as_a_java_annotation_by_its_constructor_name() {
     let source = SourceFile::new("d.scala", "class D { @Deprecated def f: Int = 1 }");
-    let Some(out) = lowered_with(&[source], true) else { return };
+    let Some(out) = lowered_with(&[source], true, false) else { return };
     let tasty = tasty::Tasty::parse(&out.tasty[0].bytes).expect("our TASTy");
     let signed: Vec<String> = tasty.names.iter().map(|(r, _)| tasty.names.show_signed(r)).collect();
     let deprecated = signed.iter().find(|n| n.contains("<init>") && n.contains("java.lang.Deprecated"));
     assert!(deprecated.is_none(), "{signed:?}");
+}
+
+/// The `ASTs` section of TASTy `bytes`, printed.
+fn shown_ast(bytes: &[u8]) -> String {
+    let t = tasty::Tasty::parse(bytes).expect("our TASTy");
+    let ast = tasty::Ast::parse(t.section("ASTs").expect("an ASTs section").bytes).expect("the trees");
+    tasty::dump(&ast, &t.names)
+}
+
+#[test]
+fn extension_methods_and_implicit_conversions_of_extern_objects_are_non_extern() {
+    let source = "import scala.scalanative.unsafe.*\n@extern object lib {\n  def f(x: CInt): CInt = extern\n  \
+                  implicit class Ops(val x: Int) extends AnyVal { def g: Int = x }\n  \
+                  extension (x: Int) def h: Int = x\n}";
+    let Some(out) = lowered(&[SourceFile::new("lib.scala", source)]) else { return };
+    let shown = shown_ast(&out.tasty[0].bytes);
+    let annotated = |name: &str| {
+        let def = shown.lines().find(|l| l.trim_start().starts_with(&format!("DEFDEF {name}@")));
+        def.unwrap_or_else(|| panic!("{name} in {shown}"))
+            .contains("@new scala.scalanative.annotation.nonExtern")
+    };
+    assert!(annotated("Ops") && annotated("h") && !annotated("f"), "{shown}");
+}
+
+#[test]
+fn non_extern_comes_before_the_written_annotations() {
+    let source = "import scala.scalanative.unsafe.*\n@extern object lib {\n  \
+                  extension (x: Int) @deprecated(\"d\", \"1\") def h: Int = x\n}";
+    let Some(out) = lowered(&[SourceFile::new("lib.scala", source)]) else { return };
+    let shown = shown_ast(&out.tasty[0].bytes);
+    let def =
+        shown.lines().find(|l| l.trim_start().starts_with("DEFDEF h@")).unwrap_or_else(|| panic!("{shown}"));
+    let at = |name: &str| def.find(name).unwrap_or_else(|| panic!("{name} in {def}"));
+    assert!(at("@new scala.scalanative.annotation.nonExtern") < at("@new deprecated"), "{def}");
+}
+
+#[test]
+fn a_javalib_value_class_hashes_through_objects_by_an_identifier() {
+    let source = SourceFile::new("v.scala", "package java.net\nclass V(val p: AnyRef) extends AnyVal");
+    let Some(out) = lowered_with(&[source], true, true) else { return };
+    let shown = shown_ast(&out.tasty[0].bytes);
+    assert!(shown.contains("APPLY java.util.Objects$.this.hashCode java.net.V@"), "{shown}");
+    assert!(!shown.contains("SELECTin hashCode"), "{shown}");
+}
+
+#[test]
+fn a_sum_mirror_s_ordinal_matches_its_parameter_unchecked() {
+    let source = "sealed trait Dir\nobject Dir { case object Up extends Dir; case object Down extends Dir }";
+    let Some(out) = lowered(&[SourceFile::new("dir.scala", source)]) else { return };
+    let shown = shown_ast(&out.tasty[0].bytes);
+    let ordinal = shown.split("DEFDEF ordinal").nth(1).unwrap_or_else(|| panic!("{shown}"));
+    let selector = ordinal.lines().skip_while(|l| !l.contains("MATCH")).nth(1).unwrap_or_default();
+    assert!(selector.contains("TYPED") && ordinal.contains("scala.unchecked"), "{ordinal}");
 }
 
 #[test]

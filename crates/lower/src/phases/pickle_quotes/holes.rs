@@ -138,7 +138,7 @@ pub fn lambda(l: &mut Lower, contents: &[(TNodeId, Vec<SymbolId>)], owner: Symbo
             })
             .collect();
         let cases = l.tpd.list(&cases);
-        let unchecked = l.u.class_ref("scala.unchecked");
+        let unchecked = l.u.class_ref(tasty::defn::UNCHECKED);
         let annotated = l.u.intern_type(Type::Annotated(int, unchecked));
         let expr = l.ident(idx, Span::NONE);
         let tpt = l.type_tree(annotated, Span::NONE);

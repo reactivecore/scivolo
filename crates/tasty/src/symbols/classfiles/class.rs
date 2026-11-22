@@ -6,11 +6,12 @@
 use super::super::builtin::synthetic;
 use super::super::{Kind, SymbolId, Universe};
 use super::constant::constant_type;
+use super::method_type::method_type;
 use super::signature_polymorphic::is_signature_polymorphic;
 use super::signatures::{Sig, Var, bounded_by_object, bounds, cooked};
-use super::{annotation, inner, visibility};
+use super::{annotation, inner, nullness, visibility};
 use crate::tags::{ABSTRACT, FINAL, LOCAL, MUTABLE, OBJECT, PRIVATE, SEALED, STATIC, TRAIT};
-use crate::types::{NameId, Type, TypeId};
+use crate::types::Type;
 use classfile::{
     ACC_ABSTRACT, ACC_BRIDGE, ACC_ENUM, ACC_FINAL, ACC_INTERFACE, ACC_NATIVE, ACC_PRIVATE, ACC_STATIC,
     ACC_SYNTHETIC, ACC_VARARGS, ClassInfo, MemberInfo,
@@ -149,6 +150,7 @@ pub fn member(
     visibility::qualify(u, s, m.access);
     u.infos.insert(s, info);
     u.classfile_descriptors.insert(s, m.descriptor.clone());
+    nullness::enter(u, s, &m.annotations);
     if !method && m.access & ACC_ENUM != 0 {
         u.classfile_enum_fields.insert(s);
     }
@@ -159,56 +161,4 @@ pub fn member(
         u.set_signature_polymorphic(s);
     }
     Ok(Some(s))
-}
-
-/// The type of method `m` of signature `text`: polymorphic in its type parameters, a
-/// constructor in the class's instead, returning the class's type (dotty's
-/// `normalizeConstructorInfo`), an inner class's without the outer instance its descriptor
-/// starts with (`normalizeConstructorParams`); its parameters named by position as its source or
-/// `MethodParameters` attribute gives them, else `x$0`, `x$1`, …; a constructor with type
-/// parameters of its own is refused.
-pub fn method_type(u: &mut Universe, owners: &Owners, m: &MemberInfo, text: &str) -> Result<TypeId, String> {
-    let mut sig = Sig::new(text);
-    let own = sig.type_params(u)?;
-    let constructor = m.name == nme::CONSTRUCTOR;
-    if constructor && !own.is_empty() {
-        return Err(format!("constructor of signature `{text}` with type parameters of its own"));
-    }
-    let mut params: Vec<(String, &str)> = if constructor { owners.params.clone() } else { Vec::new() };
-    params.extend(own.iter().map(|(n, b)| (n.clone(), *b)));
-    let binder = u.fresh_binder();
-    let mut vars = owners.vars[..if constructor { owners.outer } else { owners.vars.len() }].to_vec();
-    for (i, (name, b)) in params.iter().enumerate() {
-        let param = u.types.intern(Type::Param(binder, i as u32));
-        vars.push((name.clone(), param, bounded_by_object(b)));
-    }
-    let bounds: Vec<(NameId, TypeId)> = params
-        .iter()
-        .map(|(n, b)| Ok((u.types.intern_name(n), bounds(u, b, &vars)?)))
-        .collect::<Result<_, String>>()?;
-    let (mut param_types, mut result) = sig.method(u, &vars, m.access & ACC_VARARGS != 0)?;
-    let inner = inner::is_inner(u, owners.class);
-    if constructor && m.signature.is_none() && inner && !param_types.is_empty() {
-        param_types.remove(0);
-    }
-    if constructor {
-        let class = inner::class_type(u, owners.class);
-        let own = &vars[owners.outer..owners.outer + owners.params.len()];
-        let args: Vec<TypeId> = own.iter().map(|&(_, t, _)| t).collect();
-        result = if args.is_empty() { class } else { u.types.intern_applied(class, &args) };
-    }
-    let names: Vec<_> = param_types
-        .into_iter()
-        .enumerate()
-        .map(|(i, t)| match m.param_names.get(i) {
-            Some(Some(name)) => (u.types.intern_name(name), t),
-            _ => (u.types.intern_name(&format!("x${i}")), t),
-        })
-        .collect();
-    let mbinder = u.fresh_binder();
-    let method = u.types.intern_method(mbinder, &names, result, false, false);
-    Ok(match bounds.is_empty() {
-        true => method,
-        false => u.types.intern_poly(binder, &bounds, method),
-    })
 }

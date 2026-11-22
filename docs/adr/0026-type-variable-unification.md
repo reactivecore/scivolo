@@ -28,12 +28,14 @@ variable and are refused, and large literals compare unions of growing bounds ag
   definitions, also through other variables, is refused. This also refuses tests/pos/i8900a3,
   whose tree from dotty leaves the block's class in the type of a definition outside it. A
   check of all trees after zonking is not made for the same reason.
-- **Implicit searches:** while an implicit argument is searched, only a variable of a candidate
-  of the outermost search is unified, with a variable made before that search (`f[B >: C](using
-  Ordering[B])` with `ordered[A]: Ordering[A]`; without it the two bound each other in a cycle
-  the satisfiability checks cannot close). Other variables are not unified. With unification in
-  nested searches, candidates whose variables dotty instantiates there would get other instances
-  (tests/pos/t7983), and self-recursive candidates would no longer fail (tests/pos/t3883).
+- **Implicit searches:** while an implicit argument is searched, a variable made before the
+  outermost search is unified with another made before it or with a variable of a candidate of
+  that search (`f[B >: C](using Ordering[B])` with `ordered[A]: Ordering[A]`; without it the two
+  bound each other in a cycle the satisfiability checks cannot close), as `result[T]` against
+  the context parameter `WR[U]` makes `T` and `U` one. Other variables are not unified. With
+  unification in nested searches, candidates whose variables dotty instantiates there would get
+  other instances (tests/pos/t7983), and self-recursive candidates would no longer fail
+  (tests/pos/t3883).
 - **Candidates:** as in dotty's `typedImplicit`, a candidate is interpolated against the expected
   type once its implicit arguments are applied; one without implicit parameters is not, and its
   open variables, constructor variables included, stay for the enclosing typing
