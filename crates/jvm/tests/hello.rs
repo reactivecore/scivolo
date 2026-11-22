@@ -149,6 +149,11 @@ fn switches_on_binders_of_char_alternatives_run_on_the_jvm() {
 }
 
 #[test]
+fn overriding_results_use_the_bounds_of_their_type_parameters() {
+    runs_on_the_jvm("boundedoverrides", "boundedoverrides");
+}
+
+#[test]
 fn anonymous_class_parents_take_type_arguments_from_the_expected_type() {
     runs_on_the_jvm("anonparentargs", "anonparentargs");
 }
