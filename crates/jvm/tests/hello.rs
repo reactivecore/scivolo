@@ -1060,3 +1060,28 @@ fn private_static_members_are_named_by_their_object() {
     );
     runs_on_the_jvm("privatestatics", "Privatestatics");
 }
+
+#[test]
+fn using_defaults_of_open_and_nullable_types_run_on_the_jvm() {
+    runs_on_the_jvm("showingdefaults", "showingdefaults");
+}
+
+#[test]
+fn extractors_beside_a_method_of_their_name_take_the_alias_companion() {
+    runs_on_the_jvm("aliasextractors", "aliasextractors");
+}
+
+#[test]
+fn curried_calls_of_lifted_arguments_eta_expand_against_a_function_type() {
+    runs_on_the_jvm("liftedeta", "liftedeta");
+}
+
+#[test]
+fn extensions_in_scope_take_receivers_of_wildcard_types() {
+    runs_on_the_jvm("wildcardextensions", "wildcardextensions");
+}
+
+#[test]
+fn implicit_values_fit_their_singleton_types() {
+    runs_on_the_jvm("singletongivens", "singletongivens");
+}
