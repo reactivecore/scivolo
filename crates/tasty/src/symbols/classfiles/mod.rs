@@ -9,6 +9,7 @@ mod inner;
 mod java_sources;
 mod javalib;
 mod jdk_api;
+mod method_type;
 mod nullness;
 mod params;
 mod scala2_links;
