@@ -77,7 +77,11 @@ impl Universe {
             && pre.is_none_or(|p| match *self.ty(p) {
                 Type::This(_) | Type::NoPrefix | Type::Package(_) | Type::PackageName(_) => true,
                 Type::Sym(_, c) if !self.symbol(c).kind.is_term() => true,
-                _ => self.is_value_path(p),
+                term_ref => {
+                    let package = matches!(term_ref, Type::TermRef(..))
+                        && self.resolve_ref(p).is_some_and(|s| self.symbol(s).kind == Kind::Package);
+                    package || self.is_value_path(p)
+                }
             })
     }
 

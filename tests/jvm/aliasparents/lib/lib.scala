@@ -1,4 +1,4 @@
-package trees
+package top.trees
 
 object Trees:
   abstract class Tree[T](val tag: String):
