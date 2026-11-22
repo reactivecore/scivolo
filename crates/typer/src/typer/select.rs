@@ -51,13 +51,8 @@ impl Typer<'_> {
                 return self.unsupported(id, what);
             }
         }
-        let qual_tycon = self.u.widen(self.tpd.tpe(qual));
-        if self.u.applied(qual_tycon).is_some_and(|(c, _)| matches!(self.u.ty(c), Type::Annotated(..))) {
-            return self.unsupported(id, "member of an annotated type constructor applied");
-        }
-        if self.applies_unreduced_alias_member(qual_tycon) {
-            return self
-                .unsupported(id, "member of a type applying an alias member of a skolem or class type");
+        if let Some(what) = self.unreduced_qualifier(qual) {
+            return self.unsupported(id, what);
         }
         let (mut converted, mut widened, mut tupled, mut defined, mut healed, mut lifted) =
             (false, false, false, false, false, false);
