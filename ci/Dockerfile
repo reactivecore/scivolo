@@ -1,4 +1,4 @@
-FROM debian:bookworm-slim AS builder
+FROM debian:trixie-slim AS builder
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -6,9 +6,10 @@ RUN printf 'path-exclude /usr/share/doc/*\npath-exclude /usr/share/man/*\npath-e
       > /etc/dpkg/dpkg.cfg.d/01-nodoc
 
 # clang and zlib build crates/snrt; bc runs `just check`; python3 runs the scripts; nodejs runs
-# `just web-test`.
+# `just web-test`; OpenJDK 25 runs the JVM backend's tests.
 RUN apt-get update -yqq && apt-get install -yqq --no-install-recommends \
         build-essential clang zlib1g-dev curl ca-certificates git bc python3 nodejs \
+        openjdk-25-jdk-headless \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 ARG JUST_VERSION=1.58.0
@@ -57,10 +58,24 @@ RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | \
 FROM builder AS suite
 
 RUN apt-get update -yqq && apt-get install -yqq --no-install-recommends \
-        openjdk-17-jdk-headless cpio iputils-ping locales rsync zip unzip \
+        cpio iputils-ping locales rsync zip unzip \
     && localedef -i en_US -f UTF-8 en_US.UTF-8 \
     && apt-get clean && rm -rf /var/lib/apt/lists/* \
     && ln -s /usr/local/bin/cs /usr/local/bin/coursier
+
+# Scala Native's build compiles its libraries against JDK 17 (ADR 0095), which trixie lacks.
+ARG JDK17_VERSION=17.0.21.1_2
+ARG JDK17_TAG=jdk-17.0.21.1%2B2
+ARG JDK17_SHA256=0b0ac5eab6db6abaec68c9913bcddb31321e5da411c45073d520d9c125e6f7b4
+ENV JAVA_HOME=/opt/jdk-17
+ENV PATH="${JAVA_HOME}/bin:$PATH"
+RUN curl --proto '=https' --tlsv1.2 -sSfL \
+        "https://github.com/adoptium/temurin17-binaries/releases/download/${JDK17_TAG}/OpenJDK17U-jdk_x64_linux_hotspot_${JDK17_VERSION}.tar.gz" \
+        -o /tmp/jdk.tar.gz && \
+    echo "${JDK17_SHA256}  /tmp/jdk.tar.gz" | sha256sum -c - && \
+    mkdir -p /opt/jdk-17 && tar -xzf /tmp/jdk.tar.gz -C /opt/jdk-17 --strip-components=1 && \
+    rm /tmp/jdk.tar.gz && \
+    java -version
 
 ARG SBT_VERSION=1.12.9
 ARG SBT_SHA256=94d2eda5486d343aebb24c675368c2d220880bbe540457917b65a844d7cb061c
