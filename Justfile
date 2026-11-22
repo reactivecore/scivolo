@@ -682,6 +682,14 @@ js-run file main mode="fast": (js-link file main mode)
     fi
     node tmp/js/$n/js/main.js | diff - "$check"
 
+# Compile tests/programs (names containing `filter`) with scivolo-js, link them in `mode` (fast or
+# full), run them under node and compare with their `.check`; results under tmp/js.
+programs-js filter="" mode="fast": fetch-libs
+    cargo build -q --release -p scivolo-js
+    python3 scripts/programs_js.py '{{ filter }}' {{ mode }} $(scripts/fetch-scala-js-ld.sh) \
+        ref/libs/scalajs-javalib-{{ scalajs_version }}.jar ref/libs/scalajs-library_2.13-{{ scalajs_version }}.jar \
+        ref/libs/scalajs-scalalib_2.13-3.9.0.jar
+
 # Record what the program tests/js/`name` (its Scala files), else tests/jvm/`name`, prints when
 # dotty compiles it for Scala.js (js-fixture), linked by scala-js-ld and run under node, as
 # tests/js/`name`/`name`.check; `main` its object.
@@ -723,6 +731,13 @@ jvm-lib-baseline module="scalalib":
 # published scala-library jar is laid out (ADR 0123), for `just dotty-jvm-report "" run <libs>`.
 jvm-lib-jar module="scalalib":
     python3 scripts/jvm_lib_jar.py '{{ module }}'
+
+# Compile dotty's tests/run and tests/programs with scala-cli 3.9.0 against jvm-lib-jar's jar as
+# their Scala library, and tests/jvm/tastylib's users against scivolo-jvm's output, and run them
+# (the cases whose names contain `filter`); users-report.md under tmp/lib-jvm/scalalib.
+jvm-lib-users filter="":
+    cargo build -q --release -p scivolo-jvm
+    python3 scripts/dotty_users.py '{{ filter }}'
 
 # Read the TASTy files of jvm-build through dotty's TASTy inspector and print their trees.
 jvm-inspect file: (jvm-build file)

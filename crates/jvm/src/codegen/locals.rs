@@ -5,7 +5,7 @@
 //! locals and fields.
 
 use super::body::Body;
-use super::descriptors::{NULL, descriptor};
+use super::descriptors::{NULL, descriptor, param_local_descriptor};
 use super::{Gen, unsupported};
 use classfile::Label;
 use lower::Result;
@@ -88,7 +88,7 @@ impl Gen<'_, '_> {
         }
         for &p in params {
             if let Some(&(_, slot, ref desc)) = b.locals.iter().find(|l| l.0 == p) {
-                let desc = desc.clone();
+                let desc = param_local_descriptor(self.l.u, p, desc);
                 self.name_local(b, p, (&desc, slot), start, true);
             }
         }

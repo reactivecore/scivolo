@@ -949,6 +949,52 @@ fn an_alias_of_the_unit_a_library_class_refers_to_is_completed() {
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
 }
 
+/// `scala.collection.+:.unapply`'s parameter `C & SeqOps[A, CC, C]` erases as dotty's does.
+#[test]
+fn a_type_parameter_in_a_scala2_intersection_erases_to_its_bound() {
+    let code = "package scala.collection\nimport scala.language.`2.13`\n\
+                object Dom { def one[A, C <: SeqOps[A, Seq, C]](t: C & SeqOps[A, Seq, C]): Int = 3 }\n";
+    let sources = written("scala2dominator", &[("dom.scala", code)]);
+    let out = root().join("tmp/jvm-test/scala2dominator-out");
+    let _ = std::fs::remove_dir_all(&out);
+    let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
+        .args(["--scalalib", "-d"])
+        .arg(&out)
+        .args(&sources)
+        .output()
+        .expect("running scivolo-jvm");
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let class = std::fs::read(out.join("scala/collection/Dom$.class")).expect("Dom$.class");
+    let descriptor = b"(Lscala/collection/SeqOps;)I";
+    assert!(class.windows(descriptor.len()).any(|w| w == descriptor), "one erases to (SeqOps)Int");
+}
+
+/// Scala 2 erasure of `Tab & C` with `C <: Ta & Tb`: `C` is one part, a class of its own, so the
+/// descriptor takes `C`'s erasure `Ta`; the `LocalVariableTable` erases `C` as an abstract type,
+/// which `Tab` shadows, as dotty's do.
+#[test]
+fn an_intersection_bound_in_a_scala2_intersection_stays_one_part() {
+    let code = "package scala.collection\nimport scala.language.`2.13`\n\
+                trait Ta\ntrait Tb\ntrait Tab extends Ta with Tb\n\
+                object Dom { def two[C <: Ta & Tb](x: Tab & C): Int = 1 }\n";
+    let sources = written("scala2andbound", &[("dom.scala", code)]);
+    let out = root().join("tmp/jvm-test/scala2andbound-out");
+    let _ = std::fs::remove_dir_all(&out);
+    let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
+        .arg("-d")
+        .arg(&out)
+        .args(&sources)
+        .output()
+        .expect("running scivolo-jvm");
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let class = std::fs::read(out.join("scala/collection/Dom$.class")).expect("Dom$.class");
+    let has = |s: &[u8]| class.windows(s.len()).any(|w| w == s);
+    assert!(has(b"(Lscala/collection/Ta;)I"), "two erases to (Ta)Int");
+    let tab = b"Lscala/collection/Tab;";
+    let utf8 = [&[1, 0, tab.len() as u8][..], tab].concat();
+    assert!(has(&utf8), "the LocalVariableTable types x as Tab");
+}
+
 #[test]
 fn a_class_extending_a_namesake_with_statements_of_another_file_compiles() {
     let sources = written(

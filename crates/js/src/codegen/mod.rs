@@ -23,6 +23,7 @@ mod lambdas;
 mod locals;
 mod method;
 mod ops;
+mod original_names;
 mod refs;
 mod tries;
 

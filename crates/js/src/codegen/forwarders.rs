@@ -82,7 +82,8 @@ impl Gen<'_, '_> {
         out
     }
 
-    /// Determines the names of the parameters of method `m`, of all its clauses.
+    /// Determines the names of the parameters of method `m`, of all its clauses, but its erased
+    /// ones.
     pub fn param_names(&mut self, m: SymbolId) -> Vec<String> {
         let mut info = self.l.u.info(m);
         let mut out = Vec::new();
@@ -91,8 +92,9 @@ impl Gen<'_, '_> {
                 info = p.result;
             }
             let Some(method) = self.l.u.method(info) else { break };
-            out.extend(method.params.iter().map(|&(n, _)| n));
-            info = method.result;
+            let (params, result) = (method.params.to_vec(), method.result);
+            out.extend(params.into_iter().filter(|&(_, t)| !self.l.u.is_erased_param(t)).map(|(n, _)| n));
+            info = result;
         }
         out.into_iter().map(|n| self.l.u.name(n).to_owned()).collect()
     }

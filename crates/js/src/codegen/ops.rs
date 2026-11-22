@@ -42,6 +42,7 @@ impl Gen<'_, '_> {
     /// Generates call `t` if it is a primitive operation; `None` for another call.
     pub fn gen_primitive(&mut self, t: TNodeId, stat: bool) -> Result<Option<Tree>> {
         let T::Apply { fun, args } = *self.l.tpd.tree(t) else { return Ok(None) };
+        let fun = self.called_fun(fun);
         let Some(m) = self.l.tpd.sym(fun) else { return Ok(None) };
         let Some(kind) = self.primitive_kind(m) else { return Ok(None) };
         let args = self.l.tpd.items(args).to_vec();

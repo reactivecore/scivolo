@@ -819,7 +819,15 @@ trait Two extends One:
   trait Op[A] extends M[A]
   class View2 extends Alias { value.toChar }
 ";
-    check(&[(alias, "unsupported parent alias of a type a subclass overrides with a class")], &[]);
+    let applied = "trait One:
+  type Op[A]
+  type Alias[A] = Op[A]
+trait Two extends One:
+  trait Op[A] extends (A => A)
+  class View2 extends Alias[Int] { def apply(xs: Int) = xs }
+";
+    let refusal = "unsupported parent alias of a type a subclass overrides with a class";
+    check(&[(alias, refusal), (applied, refusal)], &[]);
 }
 
 #[test]
@@ -871,4 +879,38 @@ fn applied_members_of_one_name_through_related_classes_differ() {
 fn applied_aliases_of_nothing_are_arguments_of_any_kind() {
     let bind = "trait Bind[Z[_]]\ntype F[X] = Nothing\nobject O { val b: Bind[F[Int]] = null }\n";
     check(&[], &[bind]);
+}
+
+#[test]
+fn members_of_annotated_type_constructors_applied_are_refused() {
+    let flow = "import scala.annotation.unchecked.uncheckedVariance as uV
+trait Test:
+  def split[I, M](in: Flow[I, Byte, M]): SubFlow[Byte, M, in.Repr]
+  def test = split(new Flow[Int, Byte, Unit]).via[Char].merge.filter()
+trait FlowOps[+Out, +Mat]:
+  type Repr[+O] <: FlowOps[O, Mat] { type Repr[+O] = FlowOps.this.Repr[O] }
+  def via[O]: Repr[O] = ???
+  def filter(): Repr[Out] = ???
+class Flow[-In, +Out, +Mat] extends FlowOps[Out, Mat]:
+  type Repr[+O] = Flow[In @uV, O, Mat @uV]
+class SubFlow[+Out, +Mat, +F[+_]] extends FlowOps[Out, Mat]:
+  type Repr[+O] = SubFlow[O, Mat @uV, F @uV]
+  def merge: F[Out] = ???
+";
+    check(&[(flow, "unsupported member of an annotated type constructor applied")], &[]);
+}
+
+#[test]
+fn members_of_unreduced_alias_members_of_class_types_are_refused() {
+    let ops = "abstract class Z[R, O] extends Ops[O]:
+  override type EndpointType[_O] = Z[R, _O]
+trait Ops[O]:
+  type EndpointType[_O]
+  def out[T]: EndpointType[T]
+object Test:
+  def basic: Z[Int, Unit] = ???
+  val case1 = basic.out[Any].out[Any]
+";
+    let refusal = "unsupported member of a type applying an alias member of a skolem or class type";
+    check(&[(ops, refusal)], &[]);
 }

@@ -15,7 +15,7 @@ pub(super) mod singletons;
 
 use super::adapt::erased_type;
 use super::casts::type_of;
-use crate::definitions::boxed_class;
+use crate::definitions::{boxed_class, primitive_class_name};
 use crate::{Lower, Result, unsupported};
 use syntax::ast::Span;
 use tasty::{Erased, Type};
@@ -145,7 +145,10 @@ fn is_instance_of(
         return Ok(constant(l, expr, false));
     }
     if let (Erased::Prim(c), Some(f)) = (&test, found) {
-        return Ok(constant(l, expr, *c == f));
+        let name = |p: char| primitive_class_name(p).unwrap_or_default();
+        if *c == f || !super::sensical::might_be_subtype_at_runtime(l, &name(*c), &name(f)) {
+            return Ok(constant(l, expr, *c == f));
+        }
     }
     if found.is_some() && !matches!(test, Erased::Class(_)) {
         return unsupported(span, "type tests of primitive values");
