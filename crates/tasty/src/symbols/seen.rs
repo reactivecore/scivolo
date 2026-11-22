@@ -59,6 +59,10 @@ impl Universe {
         let (pre, s) = match *self.ty(t) {
             Type::Skolem(..) => return true,
             Type::Sym(pre, s) => (pre, s),
+            Type::TermRef(pre, _) => match self.resolve_ref(t) {
+                Some(s) => (Some(pre), s),
+                None => return false,
+            },
             _ => return false,
         };
         let stable = match self.symbol(s).kind {
