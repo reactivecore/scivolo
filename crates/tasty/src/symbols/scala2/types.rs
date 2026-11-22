@@ -6,14 +6,16 @@
 
 use super::super::defn::{IMMUTABLE_SEQ, REPEATED_ANNOT};
 use super::super::{Kind, SymbolId, Universe};
+use super::classes::is_inner;
 use super::format::*;
 use super::{Sym, Unpickler};
-use crate::tags::OBJECT;
+use crate::tags::{MUTABLE, OBJECT};
 use crate::types::{Type, TypeId};
 
 impl Unpickler {
-    /// Reads type entry `i`; refuses super types, path-dependent and dependent method types and
-    /// a type constructor applied to fewer or more arguments than it takes.
+    /// Reads type entry `i`; refuses super types, the singleton type of a variable or method, a
+    /// type selected from a path other than a value parameter, and a type constructor applied to
+    /// fewer or more arguments than it takes.
     pub fn ty(&mut self, u: &mut Universe, i: usize) -> Result<TypeId, String> {
         let saved = self.buf.at;
         let (tag, end) = self.seek(i)?;
@@ -30,12 +32,14 @@ impl Unpickler {
                     self.buf.at = saved;
                     return Ok(param);
                 }
-                self.check_prefix(u, pre)?;
+                let prefix = self.check_prefix(u, pre)?;
                 let s = self.known_at(u, r)?;
-                if u.symbol(s).kind != Kind::Package && !u.symbol(s).flags.has(OBJECT) {
-                    return Err("a singleton type of a value".into());
+                let sym = u.symbol(s);
+                let value = sym.kind == Kind::Val && !sym.flags.has(OBJECT) && !sym.flags.has(MUTABLE);
+                if sym.kind != Kind::Package && !sym.flags.has(OBJECT) && !value {
+                    return Err("a singleton type of a variable or method".into());
                 }
-                Type::Sym(None, s)
+                Type::Sym(prefix.filter(|_| value), s)
             }
             CONSTANTtpe => {
                 let c = self.buf.nat()?;
@@ -108,10 +112,10 @@ impl Unpickler {
             s = self.known_type(u, sym)?;
         }
         let from_param = this.is_some_and(|p| matches!(u.types.get(p), Type::Param(..)));
-        if from_param && u.symbol(s).kind != Kind::Type {
+        if from_param && u.symbol(s).kind != Kind::Type && !is_inner(u, s) {
             return Err("a dependent method type".into());
         }
-        let prefix = this.filter(|_| u.symbol(s).kind == Kind::Type);
+        let prefix = this.filter(|_| u.symbol(s).kind == Kind::Type || is_inner(u, s));
         let tycon = u.types.intern(Type::Sym(prefix, s));
         let t = if args.is_empty() { tycon } else { u.types.intern_applied(tycon, &args) };
         if u.symbol(s).kind == Kind::Type {

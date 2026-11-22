@@ -1,4 +1,5 @@
-import dependent.{Lib, Rep}
+import dependent.{Aliases, Lib, Rep}
+import dependent.Lib.tagOps
 
 object Dependent {
   def main(args: Array[String]): Unit = {
@@ -12,5 +13,7 @@ object Dependent {
     val t: "t" = Lib.same("t")
     println(t)
     println(Rep.listRep[Int].show(List("a", "b")))
+    println(Lib.tagged(Aliases.tag))
+    println(Aliases.tag.shout)
   }
 }

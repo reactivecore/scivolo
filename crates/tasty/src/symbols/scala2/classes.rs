@@ -62,3 +62,10 @@ impl Unpickler {
         Ok(Sym::Known(s))
     }
 }
+
+/// Whether `s` is a class of a class or trait, whose references keep their prefix.
+pub fn is_inner(u: &Universe, s: SymbolId) -> bool {
+    let owner = u.symbol(s).owner;
+    u.symbol(s).kind == Kind::Class
+        && owner.is_some_and(|o| u.symbol(o).kind == Kind::Class && !u.symbol(o).flags.has(OBJECT))
+}

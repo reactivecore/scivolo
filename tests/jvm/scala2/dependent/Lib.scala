@@ -22,9 +22,24 @@ object Rep {
   }
 }
 
+object Tag {
+  def name: String = "tag"
+}
+
+object Aliases {
+  val tag = Tag
+}
+
 object Lib {
+  def tagged(t: Aliases.tag.type): String = t.name + "!"
+  implicit def tagOps(t: Aliases.tag.type): TagOps = new TagOps(t.name)
+
   def make[F](n: Int)(implicit rep: Rep[F]): rep.R = rep.make(n)
   def twice(rep: Rep[Int])(x: rep.R): String = rep.show(x) + rep.show(x)
   def pair(a: Rep[Int], b: Rep[Int]): (a.R, b.R) = (a.make(1), b.make(2))
   def same(s: String): s.type = s
+}
+
+class TagOps(name: String) {
+  def shout: String = name.toUpperCase
 }
