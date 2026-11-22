@@ -37,10 +37,12 @@ impl TreePickler<'_> {
     /// Whether `PrepNativeInterop` makes `sym` not extern.
     fn is_non_extern(&mut self, sym: SymbolId) -> bool {
         let Some(owner) = self.u.symbol(sym).owner else { return false };
-        let extern_type = (self.u.is_module_class(owner) || self.u.is_trait(owner))
-            && (self.u.symbol(owner).is_extern || self.u.is_annotated(owner, EXTERN));
         let candidate = self.u.symbol(sym).flags.has(EXTENSION) || self.wrapped_constructor(sym).is_some();
-        extern_type && candidate && !self.u.is_annotated(sym, NON_EXTERN)
+        let mut extern_type = || {
+            (self.u.is_module_class(owner) || self.u.is_trait(owner))
+                && (self.u.symbol(owner).is_extern || self.u.is_annotated(owner, EXTERN))
+        };
+        candidate && extern_type() && !self.u.is_annotated(sym, NON_EXTERN)
     }
 
     fn non_extern_class(&mut self) -> Option<SymbolId> {
