@@ -27,7 +27,9 @@ impl Typer<'_> {
         if !name.is_type {
             self.selected_members.insert(qualifier, name.name);
         }
+        let entered = !name.is_type && self.enter_selection(qualifier, &text, pt);
         let mut qual = self.typed_qualifier(qualifier, name, ctx.with_mode(mode));
+        self.leave_selection(entered);
         self.selected_members.remove(&qualifier);
         if self.is_probe_target(id) {
             return self.probe_selection(id, qual, ctx);
@@ -48,6 +50,13 @@ impl Typer<'_> {
             } else if let Err(what) = self.signature_polymorphic_cast(qual, pt) {
                 return self.unsupported(id, what);
             }
+        }
+        let qual_tycon = self.u.widen(self.tpd.tpe(qual));
+        if self.u.applied(qual_tycon).is_some_and(|(c, _)| matches!(self.u.ty(c), Type::Annotated(..))) {
+            return self.unsupported(id, "member of an annotated type constructor applied");
+        }
+        if self.applies_unreduced_alias_member(qual_tycon) {
+            return self.unsupported(id, "member of a type applying an alias member of a skolem or class type");
         }
         let (mut converted, mut widened, mut tupled, mut defined, mut healed, mut lifted) =
             (false, false, false, false, false, false);

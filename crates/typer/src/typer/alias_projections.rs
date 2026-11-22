@@ -50,6 +50,26 @@ impl Typer<'_> {
         self.tpd.node(T::Select { qualifier: qual, name }, span, Some(tpe), class)
     }
 
+    /// Whether `t` applies a type alias member of a class seen from a skolem or an applied class
+    /// type, as `C[Int]#Alias[String]`, which dotty reduces to the alias's right-hand side.
+    pub fn applies_unreduced_alias_member(&mut self, t: TypeId) -> bool {
+        let mut found = false;
+        self.u.map_type(t, &mut |u, part| {
+            let Some((tycon, _)) = u.applied(part) else { return None };
+            let Type::Sym(Some(pre), s) = *u.ty(tycon) else { return None };
+            let member = !u.is_class(s) && u.symbol(s).owner.is_some_and(|o| u.is_class(o));
+            if !member || !matches!(u.ty(pre), Type::Skolem(..) | Type::Applied(..)) {
+                return None;
+            }
+            let name = u.symbol(s).name.clone();
+            let pre = u.widen(pre);
+            let overriding = u.class_symbol(pre).map(|c| u.member_where(c, name.as_str(), |u, m| u.is_type_symbol(m)));
+            found |= overriding.unwrap_or_default().into_iter().any(|m| u.alias_of(m).is_some());
+            None
+        });
+        found
+    }
+
     /// Whether `t` refers to the `this` of a class other than to select a type parameter.
     fn refers_to_this(&mut self, t: TypeId) -> bool {
         let mut this = false;
