@@ -176,14 +176,25 @@ fn upper_bound(u: &Universe, b: TypeId) -> TypeId {
     u.bounds(b).map_or(b, |(_, hi)| hi)
 }
 
+/// How many type parameters bounded by one another, as `DD[Y] <: CC[Y]` by `CC[X] <: Iterable[X]`,
+/// erasure follows at most.
+const MAX_BOUND_CHAIN: u32 = 8;
+
 /// `t` with references to the type parameters of polymorphic types `bounds` replaced by their
 /// upper bounds, as erasure sees them.
 fn bounded(u: &mut Universe, t: TypeId, bounds: &[(Binder, Vec<TypeId>)]) -> TypeId {
+    bounded_within(u, t, bounds, MAX_BOUND_CHAIN)
+}
+
+fn bounded_within(u: &mut Universe, t: TypeId, bounds: &[(Binder, Vec<TypeId>)], depth: u32) -> TypeId {
     u.map_type(t, &mut |u, x| {
         let (b, i) = u.param_ref(x)?;
         let his = &bounds.iter().find(|(binder, _)| *binder == b)?.1;
         let hi = *his.get(i as usize)?;
-        Some(bounded(u, hi, &[]))
+        Some(match depth.checked_sub(1) {
+            Some(depth) => bounded_within(u, hi, bounds, depth),
+            None => bounded_within(u, hi, &[], 0),
+        })
     })
 }
 
