@@ -11,12 +11,14 @@ Cases (names containing FILTER, whose rows replace those of the last run):
 Each compiles with scala-cli (`--scala-library=false`; stops unless its class path is the output
 and the jar alone) and runs on `java -Xverify:all` against its `.check`. A failing case runs
 again with dotty's own library (the published jar, the tastylib library compiled by dotty),
-cached in users/published.tsv; failing there too, it is "fails with dotty's library too".
+cached in users/published.tsv; failing there with the same outcome, error and output, it is
+"fails alike with dotty's library".
 Writes users-results.tsv and users-report.md (failures by dotty's first error) under
 tmp/lib-jvm/scalalib; the report's first line counts the jar's entries by origin.
 """
 import collections
 import concurrent.futures
+import hashlib
 import re
 import shutil
 import subprocess
@@ -30,10 +32,15 @@ WORK = ROOT / "tmp/lib-jvm/scalalib"
 OURS = WORK / "libs" / jvm_lib_jar.PUBLISHED.name
 PUBLISHED = shared(f"ref/libs/scala-library-{SCALA}.jar")
 USERS = WORK / "users"
+RESULTS = WORK / "users-results.tsv"
+CACHE = USERS / "published.tsv"
 TASTYLIB = ROOT / "tests/jvm/tastylib"
 JOBS = 4
+COMPILE_TIMEOUT = TIMEOUT * 3
+DETAIL = 160
+ALIKE = "fails alike with dotty's library"
 OUTCOMES = ["passed", "compile error", "wrong output", "verify error", "linkage error", "crashed", "timeout",
-            "scivolo-jvm refused", "fails with dotty's library too"]
+            "scivolo-jvm refused", ALIKE]
 SKIPPED = ("no sources", "other compiler", "platform-specific", "java sources")
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 LOCATION = re.compile(r"^\S+:\d+:\d+$")
@@ -75,7 +82,7 @@ def first_error(log):
     lines = [ANSI.sub("", l) for l in log.splitlines()]
     errors = [l.removeprefix("[error]").strip() for l in lines if l.startswith("[error]")]
     message = next((l for l in errors if l and not LOCATION.match(l)), "")
-    return (message or next((l for l in lines if l.strip()), ""))[:160].replace("\t", " ")
+    return (message or next((l for l in lines if l.strip()), ""))[:DETAIL].replace("\t", " ")
 
 
 def scala_cli(ws, library, cp, out, sources):
@@ -96,9 +103,9 @@ def compile_case(case, tag, library):
         if i == 0 and case.ours_first and tag == "ours":
             code, _, err = run([str(SCIVOLO_JVM), "-d", str(out), *map(str, sources)], TIMEOUT)
             if code != 0:
-                return "scivolo-jvm refused", next((l for l in err.splitlines() if l.strip()), "")[:160]
+                return "scivolo-jvm refused", next((l for l in err.splitlines() if l.strip()), "")[:DETAIL]
         else:
-            code, stdout, err = run(scala_cli(base / "ws", library, cp, out, sources), TIMEOUT * 3)
+            code, stdout, err = run(scala_cli(base / "ws", library, cp, out, sources), COMPILE_TIMEOUT)
             if code is None:
                 return "timeout", "compiling"
             if code != 0:
@@ -108,6 +115,8 @@ def compile_case(case, tag, library):
 
 
 def outcome(case, tag, library):
+    """The outcome and detail of `case` compiled for `tag` on `library` and run; a wrong output's
+    detail is a digest of the output."""
     cp = compile_case(case, tag, library)
     if isinstance(cp, tuple):
         return cp
@@ -115,10 +124,14 @@ def outcome(case, tag, library):
     cmd = ["java", "-Xverify:all", "-Duser.language=en", "-Duser.country=US", "-cp", classpath, case.main]
     stderr = subprocess.STDOUT if case.merged else subprocess.PIPE
     code, stdout, err = run(cmd, TIMEOUT, stderr=stderr, cwd=case.groups[-1][0].parent)
-    return ran(code, stdout, stdout if case.merged else err, case.check)
+    result = ran(code, stdout, stdout if case.merged else err, case.check)
+    if result[0] == "wrong output":
+        return result[0], "output " + hashlib.sha1(stdout.encode()).hexdigest()[:12]
+    return result
 
 
 def one(case, published):
+    """The outcome of `case` on our library; `ALIKE` if it fails just as on dotty's."""
     library = PUBLISHED if case.ours_first else OURS
     result = outcome(case, "ours", library)
     if result[0] == "passed":
@@ -126,8 +139,8 @@ def one(case, published):
     if case.name not in published:
         published[case.name] = outcome(case, "dotty", PUBLISHED)
     theirs = published[case.name]
-    if theirs[0] != "passed":
-        return "fails with dotty's library too", f"{theirs[0]}: {theirs[1]}"[:160]
+    if theirs == result:
+        return ALIKE, f"{theirs[0]}: {theirs[1]}"[:DETAIL]
     return result
 
 
@@ -136,12 +149,12 @@ def assert_class_path():
     a library fails."""
     hello = ROOT / "tests/programs/hello/hello.scala"
     cmd = scala_cli(USERS / "ws-check", OURS, [], USERS / "check", [hello])
-    code, stdout, _ = run([*cmd, "-p"], TIMEOUT * 3)
+    code, stdout, _ = run([*cmd, "-p"], COMPILE_TIMEOUT)
     entries = stdout.strip().split(":")
     if code != 0 or len(entries) != 2 or entries[1] != str(OURS):
         sys.exit(f"scala-cli's class path is not the output and {OURS}: {stdout.strip()}")
     without = [a for a in cmd if a != str(OURS) and a != "--extra-jars"]
-    if run(without, TIMEOUT * 3)[0] == 0:
+    if run(without, COMPILE_TIMEOUT)[0] == 0:
         sys.exit("scala-cli compiles hello.scala without a library: it adds one of its own")
 
 
@@ -161,7 +174,7 @@ def report(rows):
     md = f"Scala library: `{OURS}`; its entries: {jvm_lib_jar.shares(OURS)}.\n\n"
     md += "| Outcome | " + " | ".join(suites) + " |\n|---|" + "---:|" * len(suites) + "\n"
     md += "".join(f"| {o} | " + " | ".join(str(counts[s, o]) for s in suites) + " |\n" for o in OUTCOMES)
-    failed = [(n, o, d) for n, (o, d) in rows.items() if o not in ("passed", "fails with dotty's library too")]
+    failed = [(n, o, d) for n, (o, d) in rows.items() if o not in ("passed", ALIKE)]
     groups = collections.Counter((o, group(d)) for _, o, d in failed)
     example = {(o, group(d)): n for n, o, d in sorted(failed)}
     md += f"\n### Failures (top {TOP} of {len(groups)} groups)\n\n| Tests | Outcome | First error | Example |\n"
@@ -179,12 +192,12 @@ def main(filter_):
     if code != 0:
         sys.exit(f"compiling DottyRun.java: {err}")
     todo = cases(filter_)
-    published = read(USERS / "published.tsv")
+    published = read(CACHE)
     with concurrent.futures.ThreadPoolExecutor(JOBS) as pool:
         results = list(pool.map(lambda c: one(c, published), todo))
-    save(USERS / "published.tsv", published)
-    rows = (read(WORK / "users-results.tsv") if filter_ else {}) | {c.name: r for c, r in zip(todo, results)}
-    save(WORK / "users-results.tsv", rows)
+    save(CACHE, published)
+    rows = (read(RESULTS) if filter_ else {}) | {c.name: r for c, r in zip(todo, results)}
+    save(RESULTS, rows)
     md = report(rows)
     (WORK / "users-report.md").write_text(md)
     print(md)
