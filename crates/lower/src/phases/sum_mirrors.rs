@@ -132,7 +132,11 @@ pub fn ordinal(
             let case = l.tpd.node(Tree::CaseDef { pat, guard: None, body }, Span::NONE, Some(int), None);
             cases.push(l.positioned(case));
         }
-        let selector = l.copy_ident(args[0]);
+        let param = l.copy_ident(args[0]);
+        let unchecked = l.u.class_ref(tasty::defn::UNCHECKED);
+        let annotated = l.u.intern_type(Type::Annotated(l.tpd.tpe(param), unchecked));
+        let tpt = l.type_tree(annotated, Span::NONE);
+        let selector = l.tpd.node(Tree::Typed { expr: param, tpt }, Span::NONE, Some(annotated), None);
         let cases = l.tpd.list(&cases);
         let m = Tree::Match { selector: Some(selector), cases, kind: MatchKind::Plain };
         let m = l.tpd.node(m, Span::NONE, Some(int), None);

@@ -112,6 +112,16 @@ fn a_javalib_value_class_hashes_through_objects_by_an_identifier() {
 }
 
 #[test]
+fn a_sum_mirror_s_ordinal_matches_its_parameter_unchecked() {
+    let source = "sealed trait Dir\nobject Dir { case object Up extends Dir; case object Down extends Dir }";
+    let Some(out) = lowered(&[SourceFile::new("dir.scala", source)]) else { return };
+    let shown = shown_ast(&out.tasty[0].bytes);
+    let ordinal = shown.split("DEFDEF ordinal").nth(1).unwrap_or_else(|| panic!("{shown}"));
+    let selector = ordinal.lines().skip_while(|l| !l.contains("MATCH")).nth(1).unwrap_or_default();
+    assert!(selector.contains("TYPED") && ordinal.contains("scala.unchecked"), "{ordinal}");
+}
+
+#[test]
 fn a_file_whose_classes_are_not_pickled_keeps_its_nir() {
     let captures =
         "import language.experimental.captureChecking\nclass A\nclass B\ncase class K(a: A^, b: B^{a})";

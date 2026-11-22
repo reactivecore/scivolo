@@ -12,8 +12,7 @@ use crate::tpd::{TNodeId, Tree as T};
 use syntax::config::SourceVersion;
 use tasty::{Type, TypeId, Universe};
 
-/// The annotation `(x: @unchecked)` that turns off the checks of a pattern's selector.
-pub const UNCHECKED: &str = "scala.unchecked";
+pub use crate::defn::UNCHECKED;
 /// The annotation `x.runtimeChecked` gives a selector, matched at run time without a warning.
 const RUNTIME_CHECKED: &str = "scala.annotation.internal.RuntimeChecked";
 

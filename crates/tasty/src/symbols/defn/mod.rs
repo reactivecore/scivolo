@@ -100,6 +100,8 @@ pub const META_TARGETS: &[&str] =
     &["field", "getter", "param", "setter", "companionClass", "companionMethod", "beanGetter", "beanSetter"];
 /// The base class of macro annotations.
 pub const MACRO_ANNOTATION: &str = "scala.annotation.MacroAnnotation";
+/// The annotation `(x: @unchecked)` that turns off the checks of a pattern's selector.
+pub const UNCHECKED: &str = "scala.unchecked";
 pub const UNCHECKED_VARIANCE: &str = "scala.annotation.unchecked.uncheckedVariance";
 /// The annotation of the types of repeated parameters in TASTy.
 pub const REPEATED_ANNOT: &str = "scala.annotation.internal.Repeated";

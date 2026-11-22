@@ -166,7 +166,7 @@ pub fn applied_ref(l: &mut Lower, class: SymbolId) -> TypeId {
 /// `class`'s `appliedRef @unchecked`.
 pub fn unchecked_applied_ref(l: &mut Lower, class: SymbolId) -> TypeId {
     let tpe = applied_ref(l, class);
-    let unchecked = l.u.class_ref("scala.unchecked");
+    let unchecked = l.u.class_ref(tasty::defn::UNCHECKED);
     l.u.intern_type(Type::Annotated(tpe, unchecked))
 }
 
