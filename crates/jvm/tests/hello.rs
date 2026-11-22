@@ -109,6 +109,11 @@ fn static_methods_beside_instance_methods_of_their_names_run_on_the_jvm() {
 }
 
 #[test]
+fn enum_case_applies_win_over_methods_of_the_enum_companion() {
+    runs_on_the_jvm("enumcaseoverload", "enumcaseoverload");
+}
+
+#[test]
 fn anonymous_mirrors_of_inline_bodies_run_on_the_jvm() {
     runs_on_the_jvm("inlinemirrors", "Inlinemirrors");
 }

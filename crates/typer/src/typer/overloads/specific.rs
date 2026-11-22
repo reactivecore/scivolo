@@ -9,12 +9,11 @@ use super::poly_instances::poly_instance;
 use super::{Resolution, UNDECIDED, applicability};
 use crate::typer::Typer;
 use crate::typer::implicits::alt_types::widen_given;
+use crate::typer::implicits::ranking;
 use std::cmp::Ordering;
 use tasty::tags::EXTENSION;
 use tasty::{Kind, SymbolId, Type, TypeId};
 
-/// Why alternatives of unrelated objects are not compared: by their companion classes.
-const OBJECT_OWNERS: &str = "overloaded reference to members of unrelated objects";
 /// Why two values that are as good as each other are not compared: by their singleton types.
 const EQUAL_VALUES: &str = "overloaded values as specific as each other";
 
@@ -84,7 +83,7 @@ impl Resolution {
         (b, tb): Typed,
         views: bool,
     ) -> Result<Ordering, &'static str> {
-        let owner = compare_owner(t, a, b)?;
+        let owner = compare_owner(t, a, b);
         let wins_a = self.as_good(t, (a, ta), (b, tb), views)?;
         let wins_b = self.as_good(t, (b, tb), (a, ta), views)?;
         if wins_a && wins_b && [a, b].iter().all(|&s| t.u.symbol(s).kind != Kind::Def) {
@@ -173,21 +172,9 @@ impl Resolution {
     }
 }
 
-/// Compares the owners of `a` and `b`: a subclass is greater (dotty's `compareOwner`); refuses
-/// unrelated objects, which dotty compares by their companion classes.
-fn compare_owner(t: &mut Typer, a: SymbolId, b: SymbolId) -> Result<Ordering, &'static str> {
-    let (Some(oa), Some(ob)) = (t.u.symbol(a).owner, t.u.symbol(b).owner) else { return Ok(Ordering::Equal) };
-    if oa == ob {
-        return Ok(Ordering::Equal);
-    }
-    if t.u.derives_from(oa, ob) {
-        return Ok(Ordering::Greater);
-    }
-    if t.u.derives_from(ob, oa) {
-        return Ok(Ordering::Less);
-    }
-    if t.u.is_module_class(oa) || t.u.is_module_class(ob) {
-        return Err(OBJECT_OWNERS);
-    }
-    Ok(Ordering::Equal)
+/// Compares the owners of `a` and `b`: a subclass is greater, an object counting as its
+/// companion class (dotty's `compareOwner`).
+pub fn compare_owner(t: &mut Typer, a: SymbolId, b: SymbolId) -> Ordering {
+    let (oa, ob) = (t.u.symbol(a).owner, t.u.symbol(b).owner);
+    ranking::compare_owner(t, oa, ob).cmp(&0)
 }
