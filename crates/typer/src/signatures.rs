@@ -106,7 +106,12 @@ fn sig_name(u: &mut Universe, t: TypeId, e: &Erased) -> String {
                     u.class_symbol(r)
                 })
             });
-            match found.filter(|&c| u.binary_name(c) == *binary).or_else(|| class_in(u, t, binary, 8)) {
+            let named = |u: &Universe, c: &SymbolId| u.binary_name(*c) == *binary;
+            let found = found.filter(|c| named(u, c)).or_else(|| {
+                let dealiased = u.dealias(t);
+                u.erased_class(dealiased).filter(|c| named(u, c))
+            });
+            match found.or_else(|| class_in(u, t, binary, 8)) {
                 Some(c) => full_name(u, c),
                 None => binary.clone(),
             }
