@@ -135,6 +135,7 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
     ("inheritedresults", &["InheritedResults"]),
     ("wildcardselections", &["WildcardSelections"]),
     ("valueclasses", &["Count", "Name"]),
+    ("implicitclasses", &["Wrappers"]),
     ("metatargets", &["MetaTargets"]),
     ("doccomments", &["scala/probe/Documented", "scala/probe/Shape"]),
 ];
@@ -175,7 +176,8 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
 /// from the parents' base types intersected in order (inheritedresults.scala), and a selection on
 /// a prefix with a wildcard argument is approximated (wildcardselections.scala), and a value class
 /// calls `AnyVal`'s constructor signed with result `Object` and its `hashCode` refers to its value
-/// by name (valueclasses.scala), and of two annotations of one class a parameter or value keeps
+/// by name (valueclasses.scala), an implicit class's conversion method shares its parameters'
+/// type trees with the constructor's (implicitclasses.scala), and of two annotations of one class a parameter or value keeps
 /// those meant for it (metatargets.scala), and each documented definition, local ones, auxiliary
 /// constructors, both halves of an object and a variable's setter among them, has its doc comment
 /// in the Comments section (doccomments.scala). Needs a JDK (java on the PATH), as dotty's did.

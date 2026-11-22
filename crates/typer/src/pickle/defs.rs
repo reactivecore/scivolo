@@ -96,6 +96,7 @@ impl TreePickler<'_> {
         tpt: TNodeId,
         rhs: Option<TNodeId>,
     ) -> Result<(), Refusal> {
+        let span = self.def_span;
         self.defs.entry(sym).or_insert(None);
         self.register_def(sym);
         if tag == VALDEF && self.u.symbol(sym).flags.has(OBJECT) {
@@ -114,7 +115,11 @@ impl TreePickler<'_> {
             if let Some(rhs) = rhs {
                 p.tree(rhs)?;
             }
-            p.modifiers(sym)
+            p.modifiers(sym)?;
+            match (tag, p.file) {
+                (DEFDEF, Some(_)) => p.native_annotations(sym, span),
+                _ => Ok(()),
+            }
         });
         self.open_defs.pop();
         pickled
@@ -125,6 +130,7 @@ impl TreePickler<'_> {
         let clauses: Vec<Vec<TNodeId>> =
             self.tpd.clause_items(paramss).iter().map(|&c| self.tpd.items(c).to_vec()).collect();
         self.method_params(method, &clauses);
+        self.share_wrapper_params(method, &clauses);
         let is_type = |p: &Self, c: &[TNodeId]| matches!(p.tpd.tree(c[0]), T::TypeDef { .. });
         for (i, clause) in clauses.iter().enumerate() {
             if clause.is_empty() {

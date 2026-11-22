@@ -31,7 +31,6 @@ pub struct CaseClasses {
     /// `java.util.Objects.hashCode`, a Java static, or a method of javalib's object `Objects`
     /// when javalib's sources are compiled.
     pub objects_hash_code: SymbolId,
-    pub objects_module: Option<SymbolId>,
     /// `MurmurHash3.productHash(x, seed, ignorePrefix)`, its object.
     pub product_hash: SymbolId,
     pub murmur_hash3: SymbolId,
@@ -113,7 +112,6 @@ impl CaseClasses {
                     java_static(u, objects, nme::HASH_CODE, Kind::Def, info)
                 }
             },
-            objects_module,
             product_hash: with_params(u, murmur_class, "productHash", 3)?,
             murmur_hash3,
             ioobe,
