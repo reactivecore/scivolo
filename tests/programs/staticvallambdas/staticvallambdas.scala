@@ -1,3 +1,4 @@
+//> using scala 3.9.0
 import scala.annotation.static
 
 class Wnames
@@ -19,11 +20,8 @@ object Wnames {
   }
 }
 
-object Staticvallambdas {
-  def main(args: Array[String]): Unit = {
-    println(Wnames.direct(List(1, 2)))
-    println(Wnames.viaVal(List(1, 2)))
-    println(Wnames.nested(List(1, 2)))
-    println(Wnames.priv(List(1, 2)))
-  }
-}
+@main def staticvallambdas(): Unit =
+  println(Wnames.direct(List(1, 2)))
+  println(Wnames.viaVal(List(1, 2)))
+  println(Wnames.nested(List(1, 2)))
+  println(Wnames.priv(List(1, 2)))
