@@ -2,7 +2,7 @@
 //   compiler/src/dotty/tools/dotc/transform/MoveStatics.scala
 //! dotty's `MoveStatics`: each `@static` method of an object moves to the companion class as a
 //! static method, its values become static fields (`static_values.rs`); methods whose bodies
-//! need the object's `this` or define local methods or classes are refused.
+//! need the object's `this` or define classes, or but on the JVM local methods, are refused.
 
 use super::walk::{class_defs, subtrees};
 use crate::{Lower, Result, unsupported};
@@ -118,7 +118,7 @@ fn is_static(l: &mut Lower, s: SymbolId) -> bool {
 /// class, nor on Scala.js a method but closures' of function types.
 fn check_movable(l: &Lower, stat: TNodeId) -> Result<()> {
     let Tree::DefDef { rhs, .. } = *l.tpd.tree(stat) else { unreachable!("a method") };
-    rhs.map_or(Ok(()), |r| check_needs_no_this(l, r, l.backend.as_jvm()))
+    rhs.map_or(Ok(()), |r| check_needs_no_this(l, r, l.backend == crate::Backend::Jvm))
 }
 
 /// Refuses `t` if it needs the object's `this` or defines a class, a SAM closure or, unless

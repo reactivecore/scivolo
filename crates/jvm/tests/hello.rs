@@ -369,7 +369,20 @@ fn statics_run_on_the_jvm() {
 
 #[test]
 fn lambdas_of_static_methods_run_on_the_jvm() {
+    let source = root().join("tests/jvm/staticlocals/staticlocals.scala");
+    let (out, compiled) = compile("staticlocals-names", &source);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let class = std::fs::read(out.join("Staticval$.class")).expect("Staticval$.class");
+    let name = b"Staticval$$_$_$$anonfun$1";
+    assert!(class.windows(name.len()).any(|w| w == name), "dotty's name Staticval$$_$_$$anonfun$1");
     runs_on_the_jvm("staticlocals", "Staticlocals");
+}
+
+#[test]
+fn local_methods_in_local_values_of_static_methods_are_refused() {
+    let code = "import scala.annotation.static\nclass S\n\
+                object S { @static def f(n: Int) = { val v = { def h = n; h }; v } }\n";
+    refuses("staticvaldef", code, "local methods in local values of @static methods");
 }
 
 #[test]

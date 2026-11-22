@@ -72,7 +72,7 @@ pub fn plan(
         if let Some(owner) = l.u.symbol(f.sym).owner {
             l.lifted_from.insert(adapted.sym, owner);
         }
-        super::static_lifts::mark(l, adapted.sym, f.sym);
+        super::static_lifts::mark(l, adapted.sym, f);
         adapted
     });
     Ok(Plan { interface: specialized_interface.or(erased_context), adapted })

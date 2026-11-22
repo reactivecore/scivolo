@@ -39,7 +39,7 @@ pub fn calls(
                         return unsupported(span, "local functions narrowed into different classes");
                     }
                     Some(c) => super::outer_fields::outer_path(l, (td, class), c, in_method, span)?,
-                    None => l.this(home, span),
+                    None => l.this(l.initial_owner(methods[i].sym).unwrap_or(home), span),
                 };
                 redirect(l, t, (receiver, &functions[i], &methods[i]), reference, captured, args);
             }

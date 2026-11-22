@@ -21,7 +21,8 @@ use typer::tpd::{TNodeId, Tree};
 
 /// A function to lift: its definition, the block it is in, its closure if a lambda, the function
 /// it is in, the values it captures, whether it needs `this`, the enclosing class it is lifted
-/// into instead, whether it is in the constructor (a field initializer or statement).
+/// into instead, whether it is in the constructor (a field initializer or statement), whether it
+/// loads the module of the object of the `@static` method it is in (`static_lifts::module_loads`).
 pub struct Function {
     pub def: TNodeId,
     pub block: TNodeId,
@@ -32,6 +33,7 @@ pub struct Function {
     pub this: bool,
     pub into: Option<SymbolId>,
     pub ctor: bool,
+    pub module: bool,
 }
 
 impl Function {
@@ -158,6 +160,7 @@ fn prepare(l: &mut Lower, td: TNodeId, pending: &Pending) -> Result<Option<Lifti
     for (i, f) in functions.iter_mut().enumerate() {
         f.this &= !in_static.contains(&i);
     }
+    super::static_lifts::module_loads(l, &mut functions)?;
     super::narrowed::check(l, class, &mut functions)?;
     let methods = methods(l, class, &functions)?;
     Ok(Some(Lifting { td, class, functions, methods, stat_of }))
@@ -176,6 +179,7 @@ fn collect(l: &Lower, t: TNodeId, parent: Option<usize>, out: &mut Vec<Function>
             this: false,
             into: None,
             ctor: false,
+            module: false,
         });
         let index = out.len() - 1;
         if let Tree::DefDef { rhs: Some(rhs), .. } = *l.tpd.tree(def) {
@@ -200,6 +204,7 @@ fn collect(l: &Lower, t: TNodeId, parent: Option<usize>, out: &mut Vec<Function>
                             this: false,
                             into: None,
                             ctor: false,
+                            module: false,
                         });
                         let index = out.len() - 1;
                         collect(l, rhs, Some(index), out);
