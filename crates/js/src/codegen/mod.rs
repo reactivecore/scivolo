@@ -7,6 +7,7 @@
 mod apply;
 mod args;
 mod binary;
+mod boxes;
 mod casts;
 mod class;
 mod class_info;
