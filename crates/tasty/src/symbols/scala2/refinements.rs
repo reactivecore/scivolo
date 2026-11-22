@@ -13,10 +13,9 @@ use rustc_hash::FxHashMap;
 
 impl Unpickler {
     /// Reads a `REFINEDtpe` body ending at `end`: its parents intersected, refined by each
-    /// public declaration of its refinement class (a value's field is private), a value or
-    /// parameterless method `=> T` (dotty's `ExprType`). Refuses
-    /// a structural method with parameters and a reference to the refinement's `this`, which a
-    /// `RecType` would bind.
+    /// public declaration of its refinement class (a value's field is private): a value `T`, a
+    /// parameterless method `=> T` (dotty's `ExprType`). Refuses a structural method with
+    /// parameters and a reference to the refinement's `this`, which a `RecType` would bind.
     pub fn refined(&mut self, u: &mut Universe, end: usize) -> Result<TypeId, String> {
         let class = self.buf.nat()?;
         let parents = self.refs(end)?;

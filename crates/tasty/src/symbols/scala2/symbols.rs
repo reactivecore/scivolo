@@ -83,8 +83,8 @@ impl Unpickler {
     /// Enters member entry `i` of class `owner`, or refuses its name: a value, variable, method,
     /// type member, class or object, also a private value of a trait, whose class implements
     /// it; an expanded name and a macro are refused; a private class parameter's getter waits
-    /// for `private_values`; other private members, existential and stray type parameters (i12641), case accessors `x$access$N` and
-    /// extension methods of an object are skipped.
+    /// for `private_values`; other private members, existential and stray type parameters
+    /// (i12641), case accessors `x$access$N` and extension methods of an object are skipped.
     fn member(&mut self, u: &mut Universe, i: usize, h: &Header, owner: SymbolId) -> Result<Sym, String> {
         let flags = h.flags;
         let method = flags & f::METHOD != 0;
