@@ -3,7 +3,8 @@
 //! `MethodParameters` (§4.7.24), whether there is an `AnnotationDefault` (§4.7.22) and the Scala
 //! compilers' markers.
 
-use super::{Bytes, ConstantValue, Constants};
+use super::Bytes;
+use super::constants::{ConstantValue, Constants};
 use crate::{ACC_SYNTHETIC, InnerClass};
 
 /// The attributes of a class or member read.
