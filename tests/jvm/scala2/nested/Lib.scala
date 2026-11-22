@@ -29,6 +29,14 @@ class Box[A](val a: A) {
   trait Shown { def show: String = "shown " + a }
 }
 
+trait Registry {
+  def tag: String
+  object Items {
+    def first: String = tag + "1"
+  }
+  case class Entry(k: Int)
+}
+
 trait Keyed {
   type K
   def key: K
