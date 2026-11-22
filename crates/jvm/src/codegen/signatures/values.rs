@@ -4,7 +4,7 @@
 
 use super::{Boxing, Sig};
 use crate::codegen::descriptors::primitive_box;
-use tasty::{Erased, SymbolId, TypeId};
+use tasty::{Erased, Kind, SymbolId, Type, TypeId};
 
 impl Sig<'_> {
     /// Value class `c` of underlying value `value` referred to by `t`, as the value's type seen
@@ -36,10 +36,19 @@ impl Sig<'_> {
         self.u.class_symbol(t).is_some_and(|c| any_val.is_some_and(|v| self.u.derives_from(c, v)))
     }
 
-    /// The erasure of `t` if its class, also through a type parameter's bound, is primitive
-    /// (dotty's `isPrimitiveValueType`).
+    /// The erasure of `t` if its class, also through a type parameter's bound or a constant's
+    /// type, is primitive (dotty's `isPrimitiveValueType`).
     fn primitive(&mut self, t: TypeId) -> Option<Erased> {
         let t = self.upper_bounded(t);
+        if let Type::Sym(_, s) = *self.u.ty(t)
+            && self.u.symbol(s).kind == Kind::TypeParam
+            && let info = self.u.info(s)
+            && let Some((_, hi)) = self.u.bounds(info)
+        {
+            return self.primitive(hi);
+        }
+
+        let t = self.u.widen(t);
         let c = self.u.class_symbol(t)?;
         let e = self.u.erase(t);
         (self.u.underlying(c).is_none() && matches!(e, Erased::Prim(_) | Erased::Unit)).then_some(e)
