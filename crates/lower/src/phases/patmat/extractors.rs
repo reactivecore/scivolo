@@ -78,6 +78,25 @@ impl Translator<'_, '_> {
     ) -> Result<PlanId> {
         let extractor = self.l.tpd.sym(self.l.tpd.meth_part(unapp)).expect("an extractor's symbol");
         let span = self.l.tpd.span(unapp);
+        let owner = self.l.u.symbol(extractor).owner.expect("an extractor's owner");
+        let accessors =
+            self.l.u.companion_class(owner).map(|c| case_accessors(self.l, c)).unwrap_or_default();
+        let unapp_type = self.l.tpd.tpe(unapp);
+        let named_field = self.is_named_field_of_get(unapp_type, args);
+        if self.l.u.is_scala2(owner)
+            && has(self.l.u, extractor, SYNTHETIC)
+            && accessors.len() == args.len()
+            && !named_field
+        {
+            let components: Vec<TNodeId> = accessors
+                .iter()
+                .map(|&a| {
+                    let value = self.l.ident(scrutinee, Span::NONE);
+                    self.select_member(value, a)
+                })
+                .collect();
+            return self.match_args_plan(&components, args, on_success);
+        }
         if self.l.u.symbol(extractor).name == nme::UNAPPLY_SEQ {
             return self.let_abstract(unapp, None, |t, result| {
                 let result_type = t.l.u.info(result);
@@ -108,25 +127,6 @@ impl Translator<'_, '_> {
                 let scrutinee = t.l.ident(result, Span::NONE);
                 Ok(t.add(Plan::Test { test: Test::NonEmpty, scrutinee, span, on_success: args_plan }))
             });
-        }
-        let owner = self.l.u.symbol(extractor).owner.expect("an extractor's owner");
-        let accessors =
-            self.l.u.companion_class(owner).map(|c| case_accessors(self.l, c)).unwrap_or_default();
-        let unapp_type = self.l.tpd.tpe(unapp);
-        let named_field = self.is_named_field_of_get(unapp_type, args);
-        if self.l.u.is_scala2(owner)
-            && has(self.l.u, extractor, SYNTHETIC)
-            && accessors.len() == args.len()
-            && !named_field
-        {
-            let components: Vec<TNodeId> = accessors
-                .iter()
-                .map(|&a| {
-                    let value = self.l.ident(scrutinee, Span::NONE);
-                    self.select_member(value, a)
-                })
-                .collect();
-            return self.match_args_plan(&components, args, on_success);
         }
         if self.l.class_of(unapp_type) == Some(self.l.defs.boolean) {
             return Ok(self.add(Plan::Test { test: Test::Guard, scrutinee: unapp, span, on_success }));

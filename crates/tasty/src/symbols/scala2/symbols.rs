@@ -6,14 +6,13 @@
 use super::super::builtin::synthetic;
 use super::super::encoded_names::decode;
 use super::super::{Kind, SymbolId, Universe};
-use super::classes::is_case_companion;
 use super::flags as f;
 use super::format::{
     ALIASsym, CLASSsym, EXTMODCLASSref, EXTref, MODULEsym, NONEsym, REFINE_CLASS, TYPEsym, VALsym,
 };
 use super::{Sym, Unpickler};
-use crate::tags::OBJECT;
-use names::nme;
+use crate::tags::{ARTIFACT, OBJECT};
+use names::{name_kinds, nme};
 
 /// The header of a symbol entry: tag, name, owner, flags, access qualifier and type (dotty's
 /// `SymbolInfo`).
@@ -25,9 +24,6 @@ pub struct Header {
     pub within: Option<usize>,
     pub info: usize,
 }
-
-/// The names of the extractors of a case class's companion, which pattern matching calls.
-const UNAPPLIES: [&str; 2] = ["unapply", "unapplySeq"];
 
 /// The name of a trait's initializer in pickles (dotty's `nme.TRAIT_CONSTRUCTOR`).
 const TRAIT_CONSTRUCTOR: &str = "$init$";
@@ -85,11 +81,10 @@ impl Unpickler {
     }
 
     /// Enters member entry `i` of class `owner`, or refuses its name: a value, variable, method,
-    /// type member, or a class or object of an object; a class or object of a class, an expanded
-    /// name, a macro, the extractor of a case class and a private lazy value of a trait are
-    /// refused; a private class parameter's getter waits for `private_values`; other private
-    /// members, existential and stray type parameters (i12641), case accessors `x$access$N` and
-    /// extension methods of an object are skipped.
+    /// type member, class or object, also a private value of a trait, whose class implements
+    /// it; an expanded name and a macro are refused; a private class parameter's getter waits
+    /// for `private_values`; other private members, existential and stray type parameters
+    /// (i12641), case accessors `x$access$N` and extension methods of an object are skipped.
     fn member(&mut self, u: &mut Universe, i: usize, h: &Header, owner: SymbolId) -> Result<Sym, String> {
         let flags = h.flags;
         let method = flags & f::METHOD != 0;
@@ -100,15 +95,15 @@ impl Unpickler {
         }
         let private = flags & f::PRIVATE != 0 && name != nme::CONSTRUCTOR;
         let module_class = u.symbol(owner).flags.has(OBJECT);
-        if private && flags & f::LAZY != 0 && u.is_trait(owner) {
-            self.refused.push((owner, name, "a private lazy value".to_owned()));
-            return Ok(Sym::Skipped);
-        }
         if private && method && flags & f::PARAMACCESSOR != 0 && !module_class && !u.is_trait(owner) {
             self.private_values.push((i, owner));
             return Ok(Sym::Skipped);
         }
-        let skipped = private
+        if method && flags & f::SUPERACCESSOR != 0 && u.is_trait(owner) {
+            return self.super_accessor(u, i, h, owner, &name);
+        }
+        let trait_value = method && flags & (f::ACCESSOR | f::LAZY) != 0 && u.is_trait(owner);
+        let skipped = private && !trait_value
             || h.tag == TYPEsym && flags & (f::PARAM | f::EXISTENTIAL) != 0
             || flags & f::CASEACCESSOR != 0 && name.contains("$access$")
             || module_class && name.ends_with("$extension");
@@ -116,13 +111,9 @@ impl Unpickler {
             return Ok(Sym::Skipped);
         }
         let refusal = match h.tag {
-            CLASSsym | MODULEsym if !module_class => Some("a class or object of a class"),
             CLASSsym | MODULEsym if flags & f::EXPANDEDNAME != 0 => Some("an expanded name"),
             CLASSsym | MODULEsym => return self.class_or_object(u, i, h, owner, &name),
             _ if flags & f::MACRO != 0 => Some("a macro"),
-            _ if UNAPPLIES.contains(&name.as_str()) && is_case_companion(u, owner) => {
-                Some("the extractor of a case class")
-            }
             _ if flags & (f::EXPANDEDNAME | f::SUPERACCESSOR) != 0 => Some("an expanded name"),
             TYPEsym | ALIASsym => None,
             _ if !method => Some("a field without accessor"),
@@ -145,6 +136,26 @@ impl Unpickler {
         };
         let s = synthetic(u, owner, &name, kind, &tags);
         u.set_deferred(s, flags & f::DEFERRED != 0);
+        self.enter(u, i, h, s)?;
+        Ok(Sym::Known(s))
+    }
+
+    /// Enters super accessor entry `i` of trait `owner` (`super.m` in a trait) as the deferred
+    /// artifact `p$T$$super$m` a class mixing the trait in implements (dotty's `ResolveSuper`).
+    fn super_accessor(
+        &mut self,
+        u: &mut Universe,
+        i: usize,
+        h: &Header,
+        owner: SymbolId,
+        name: &str,
+    ) -> Result<Sym, String> {
+        let name = match name.starts_with(name_kinds::SUPER_PREFIX) {
+            true => name_kinds::expanded(&u.expanded_prefix(owner), name),
+            false => name.to_owned(),
+        };
+        let s = synthetic(u, owner, &name, Kind::Def, &[ARTIFACT]);
+        u.set_deferred(s, true);
         self.enter(u, i, h, s)?;
         Ok(Sym::Known(s))
     }

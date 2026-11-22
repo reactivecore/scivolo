@@ -37,12 +37,14 @@ pub fn case_tag(flags: u64) -> Vec<u8> {
 }
 
 /// Determines the tags of a member's pickled flags `flags`: an accessor is a `FIELDaccessor`,
-/// a `getter` without `STABLE` mutable, a parameter accessor a `PARAMsetter`.
+/// a `getter` without `STABLE` mutable, a parameter accessor a `PARAMsetter`, `abstract override`
+/// abstract and overriding (dotty's `AbsOverride`).
 pub fn member_tags(flags: u64, getter: bool) -> Vec<u8> {
     let pairs = [
         (FINAL, t::FINAL),
         (IMPLICIT, t::IMPLICIT),
-        (OVERRIDE, t::OVERRIDE),
+        (OVERRIDE | ABSOVERRIDE, t::OVERRIDE),
+        (ABSOVERRIDE, t::ABSTRACT),
         (LAZY, t::LAZY),
         (SYNTHETIC, t::SYNTHETIC),
     ];
