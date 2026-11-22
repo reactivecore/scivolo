@@ -200,7 +200,8 @@ impl Typer<'_> {
                             return Err("constructor proxy of an exported class");
                         }
                         if prev.is_none() && self.imports_jdk_class(i, name.text) {
-                            return Err("constructor proxy");
+                            let outer_def = self.defined_outward(self.levels.outer(l), name, ctx);
+                            return Err(if outer_def { AMBIGUOUS_REFERENCE } else { "constructor proxy" });
                         }
                         unimported.extend(self.unimported(i));
                     }
@@ -240,6 +241,20 @@ impl Typer<'_> {
                 return true;
             }
             level = self.levels.outer(i);
+        }
+        false
+    }
+
+    /// Whether a scope or class at `level` or outward, or a package in this unit, defines `name`.
+    fn defined_outward(&mut self, mut level: Option<LevelId>, name: Name, ctx: Ctx) -> bool {
+        while let Some(o) = level {
+            let package =
+                matches!(*self.levels.get(o), Level::Members(p) if self.u.symbol(p).kind == Kind::Package);
+            let found = self.defined(o, name, ctx).and_then(|f| self.qualifying(f, o, ctx));
+            if found.is_some_and(|f| !package || self.in_unit(&f.syms)) {
+                return true;
+            }
+            level = self.levels.outer(o);
         }
         false
     }
