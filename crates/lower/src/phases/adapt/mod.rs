@@ -167,7 +167,8 @@ fn adapt_plain(l: &mut Lower, t: TNodeId, from: &Erased, pt: &Erased) -> TNodeId
         }
         (Erased::Null, Erased::Array(_)) => cast(l, t, pt),
         (Erased::Null, Erased::Class(name))
-            if class_named(l, name).is_some_and(|c| l.u.symbol(c).flags.has(OBJECT)) =>
+            if class_named(l, name)
+                .is_some_and(|c| l.u.symbol(c).flags.has(OBJECT) || l.u.underlying(c).is_some()) =>
         {
             let c = cast(l, t, pt);
             l.null_casts.insert(c);
