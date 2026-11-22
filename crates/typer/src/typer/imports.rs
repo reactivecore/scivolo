@@ -189,11 +189,4 @@ impl Typer<'_> {
         }
         self.selection(i, name, is_type, true)
     }
-
-    /// Checks whether import `i` names class `name` of the JDK explicitly, whose object, from
-    /// its class file, takes the constructor proxies as `import java.lang.StringBuilder` does.
-    pub fn imports_jdk_class(&mut self, i: usize, name: &str) -> bool {
-        let found = self.named_import_ref(i, name, true);
-        found.is_some_and(|f| f.syms.iter().any(|&s| self.u.jdk_class_of(s).is_some()))
-    }
 }
