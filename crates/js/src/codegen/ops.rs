@@ -32,7 +32,11 @@ enum Primitive {
     Unbox,
     Synchronized,
     Hash,
+    NewArray,
 }
+
+/// The class of the module whose `newArray` creates arrays.
+const ARRAYS_MODULE: &str = "scala.runtime.Arrays$";
 
 impl Gen<'_, '_> {
     /// Generates call `t` if it is a primitive operation; `None` for another call.
@@ -88,6 +92,7 @@ impl Gen<'_, '_> {
                 let r = receiver_or_refuse(self)?;
                 self.gen_synchronized(r, args[0], stat, pos)?
             }
+            Primitive::NewArray => self.gen_new_array(t, &args, pos)?,
             Primitive::Hash => {
                 let r = receiver_or_refuse(self)?;
                 self.gen_hash(r, pos)?
@@ -125,6 +130,7 @@ impl Gen<'_, '_> {
             _ if any && any_op => Some(Primitive::Simple),
             nme::SYNCHRONIZED if any => Some(Primitive::Synchronized),
             nme::HASHHASH if any => Some(Primitive::Hash),
+            nme::NEW_ARRAY if self.l.u.full_name(owner) == ARRAYS_MODULE => Some(Primitive::NewArray),
             nme::ADD if owner == defn.string => Some(Primitive::Concat),
             _ if array_op && self.l.is_known(owner, Known::Array) => Some(Primitive::Array),
             nme::THROW if self.l.u.symbol(owner).name == nme::OPS_PACKAGE => Some(Primitive::Throw),
