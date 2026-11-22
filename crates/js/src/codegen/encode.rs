@@ -99,10 +99,11 @@ fn prim(c: char) -> Result<(PrimRef, Type)> {
 
 /// Determines the name a member named `name` of the class of binary name `owner` had in the
 /// source, if its IR name differs: the name before its expansion by the class's name, unless it
-/// is the encoded name (dotty's `originalNameOf`).
+/// is the encoded name or a trait setter's (dotty's `originalNameOf`).
 pub fn original_name(name: &str, owner: &str) -> OriginalName {
     let unexpanded = unexpanded(name, owner);
-    let special = [nme::CONSTRUCTOR, nme::STATIC_CONSTRUCTOR].contains(&name);
+    let special = [nme::CONSTRUCTOR, nme::STATIC_CONSTRUCTOR].contains(&name)
+        || name.contains(name_kinds::TRAIT_SETTER_SEPARATOR);
     (!special && unexpanded != tasty::encode(name)).then(|| unexpanded.into())
 }
 

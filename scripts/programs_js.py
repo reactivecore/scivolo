@@ -81,7 +81,7 @@ def one(name, mode, linker, jars):
     if code is None:
         return "timeout", ""
     if code != 0:
-        return "crashed", first_line(err)
+        return "crashed", first_line(next((l for l in err.splitlines() if re.search(r"Error|Exception", l)), err))
     if printed.rstrip("\n").splitlines() != check.read_text(errors="replace").rstrip("\n").splitlines():
         return "wrong output", ""
     return "passed", ""
