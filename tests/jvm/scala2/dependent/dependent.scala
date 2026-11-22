@@ -15,5 +15,7 @@ object Dependent {
     println(Rep.listRep[Int].show(List("a", "b")))
     println(Lib.tagged(Aliases.tag))
     println(Aliases.tag.shout)
+    class Named(val name: String) { def size: Int = name.length * 2 }
+    println(Lib.sized(new Named("abc")))
   }
 }

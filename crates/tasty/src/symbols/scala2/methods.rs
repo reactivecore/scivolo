@@ -83,7 +83,7 @@ impl Unpickler {
     /// The type of method type entry `i`: a `POLYtpe` with type parameters a polymorphic type,
     /// without the type of its result, a `METHODtpe` a method type, its last result replaced
     /// by `result` if given.
-    fn method(&mut self, u: &mut Universe, i: usize, result: Option<TypeId>) -> Result<TypeId, String> {
+    pub fn method(&mut self, u: &mut Universe, i: usize, result: Option<TypeId>) -> Result<TypeId, String> {
         let saved = self.buf.at;
         let (tag, end) = self.seek(i)?;
         let res = self.buf.nat()?;

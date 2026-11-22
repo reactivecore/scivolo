@@ -38,6 +38,10 @@ object Lib {
   def twice(rep: Rep[Int])(x: rep.R): String = rep.show(x) + rep.show(x)
   def pair(a: Rep[Int], b: Rep[Int]): (a.R, b.R) = (a.make(1), b.make(2))
   def same(s: String): s.type = s
+  def sized(x: { def size: Int; val name: String }): String = {
+    import scala.language.reflectiveCalls
+    x.name + x.size
+  }
 }
 
 class TagOps(name: String) {

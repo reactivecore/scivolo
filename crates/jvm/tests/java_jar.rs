@@ -114,7 +114,7 @@ fn javax_classes_of_a_jar_are_used() {
 /// extension methods, boxed in arrays, collections and generic calls, and matched by type,
 /// universal.scala a class and a value class extending a Scala 2 universal trait, dependent.scala
 /// calling methods of dependent method types (`rep.R`, `s.type`, implicit and in later lists) and
-/// of singleton types of values, extractors.scala matching Scala 2 case classes (nested, generic,
+/// of singleton types of values and structural types, extractors.scala matching Scala 2 case classes (nested, generic,
 /// repeated, value class), nested.scala creating, extending and matching classes, objects and
 /// traits nested in classes and traits and calling methods of type projections (`Outer#Inner`),
 /// secret.scala and memo.scala extending traits with a private `val` and a private `lazy val`,
@@ -180,7 +180,8 @@ fn scala2_class_files_are_read() {
 /// Scala 2 classes of their jars, by name: refused/nested_refused.scala uses an object whose
 /// parent was entered while a refused class (with an implicit member not read) was and refers to
 /// it; refused/existential.scala calls a method of an existential type dotty approximates,
-/// refused/structural.scala one of a structural type; refused/private_within.scala a member
+/// refused/structural.scala one of a structural type with a method taking parameters;
+/// refused/private_within.scala a member
 /// `private[refused]`, which dotty rejects; effect.scala extends a trait with a `val` of type
 /// `Unit` whose getter Scala 2 erases to `()V` (dotty's class lacks it: `NoSuchMethodError`);
 /// macros.scala calls a Scala 2 macro, which dotty rejects too; and
@@ -194,7 +195,7 @@ fn scala2_constructs_not_read_are_refused_by_name() {
             "Scala 2 class file `refused.A` of a jar: refers to the refused `refused.B`",
         ),
         ("refused/existential", "`refused.Lib$.fbounded` of a jar: an existential type that is no wildcard"),
-        ("refused/structural", "`refused.Lib$.struct` of a jar: a structural member `size`"),
+        ("refused/structural", "`refused.Lib$.struct` of a jar: a structural method `apply`"),
         ("refused/private_within", "inaccessible member"),
         (
             "mixins/effect",

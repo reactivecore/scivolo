@@ -48,7 +48,7 @@ annotation arguments.
   that refers to a symbol of it is refused with it when that one is refused, or when the member it
   refers to is (eager entering of cyclic pickles binds symbols before their types are read).
 - **Refused by name**, until ported: super types, path-dependent types other than through a
-  method's value parameter, a structural (term) member of a refinement, a refinement referring to
+  method's value parameter, a structural method with parameters, a refinement referring to
   its `this`, an existential dotty cannot eliminate (`FailureToEliminateExistential`), expanded
   names and super accessors of classes, macros; extending a class as the next section says.
 
