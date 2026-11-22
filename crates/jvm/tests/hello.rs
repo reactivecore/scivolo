@@ -124,6 +124,21 @@ fn several_files_run_on_the_jvm() {
 }
 
 #[test]
+fn returns_from_methods_of_inherited_result_types_run_on_the_jvm() {
+    runs_on_the_jvm("inheritedreturns", "inheritedreturns");
+}
+
+#[test]
+fn non_public_givens_of_inline_bodies_run_on_the_jvm() {
+    runs_on_the_jvm("inlinegivens", "inlinegivens");
+}
+
+#[test]
+fn shown_arguments_of_parameters_and_union_paths_run_on_the_jvm() {
+    runs_on_the_jvm("shownargs", "shownargs");
+}
+
+#[test]
 fn a_case_class_parameter_capturing_another_parameter_runs_on_the_jvm() {
     runs_on_the_jvm("casecaptures", "casecaptures");
 }

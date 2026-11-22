@@ -88,7 +88,7 @@ impl Typer<'_> {
         self.tpd.node(T::WhileDo { cond, body }, span, Some(unit), None)
     }
 
-    /// `return e` from the enclosing method, whose result type is declared.
+    /// `return e` from the enclosing method, whose result type is declared or inherited.
     pub fn typed_return(&mut self, id: NodeId, expr: Option<NodeId>, ctx: Ctx) -> TNodeId {
         let Some(method) = self.enclosing_method(ctx.owner) else {
             return self.unsupported(id, "return outside a method");
