@@ -33,7 +33,7 @@ pub fn transform(
             return unsupported(l.tpd.span(stat), "@static lazy values");
         }
         let Some(rhs) = rhs else { return unsupported(l.tpd.span(stat), "@static values without a value") };
-        super::static_members::check_needs_no_this(l, rhs)?;
+        super::static_members::check_needs_no_this(l, rhs, false)?;
         let flags = l.u.symbol(s).flags.with(STATIC);
         l.u.set_flags(s, flags);
         l.tpd.get_mut(stat).tree = Tree::ValDef { name, tpt, rhs: None };
