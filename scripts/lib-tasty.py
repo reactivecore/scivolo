@@ -82,16 +82,19 @@ def plain_nir(module):
 
 def module_units(module, filter_, env):
     """The units lowered: the module's files in one unit, as Scala Native's build compiles them
-    in one run, or those of lib-compile if that is refused or FILTER is given."""
+    in one run, or those of lib-compile if that is refused or FILTER is given; and the state and
+    first error line of the one unit if it is refused."""
     units = lib.units(module, filter_)
+    whole_refused = ""
     if not filter_ and len(units) > 1:
         whole = lower(module, [f for u in units for f in u], env)
         if whole[1] == "ok":
-            return [whole]
-        print(f"{module}: one unit {whole[1]}, lowered as lib-compile's units")
+            return [whole], ""
+        reason = next((l for l in whole[2] if l.strip() and not l.startswith("no TASTy: ")), "")
+        whole_refused = f"one unit {whole[1]}: {reason[:200]}"
         shutil.rmtree(lib.WORK / module / "tasty-out", ignore_errors=True)
     with concurrent.futures.ThreadPoolExecutor(lib.JOBS) as pool:
-        return list(pool.map(lambda u: lower(module, u, env), units))
+        return list(pool.map(lambda u: lower(module, u, env), units)), whole_refused
 
 
 def without_addresses(line):
@@ -152,7 +155,7 @@ def main(module, filter_):
     if module == "scalalib":
         env = lib.ENV | {"SCIVOLO_LIBS": str(lib.scalalib_sources.libs(lib.ORACLE_JARS))}
         lib.link_scalalib_root(lib.scalalib_sources.sources(lib.LIBS))
-    done = module_units(module, filter_, env)
+    done, whole_refused = module_units(module, filter_, env)
     ours, unpickled, changed, plain = {}, [], [], plain_nir(module)
     for shown, _, stderr in done:
         unit = unit_dir(module, shown)
@@ -171,6 +174,8 @@ def main(module, filter_):
           f"{units['refused']} refused, {units['timeout']} timeout; {len(changed)} NIR files changed by pickling")
     for c in changed:
         print(f"  NIR changed: {c}")
+    if whole_refused:
+        print(f"  {whole_refused}; lowered as lib-compile's units instead")
 
 
 if __name__ == "__main__":

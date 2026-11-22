@@ -34,15 +34,16 @@ impl TreePickler<'_> {
         })
     }
 
-    /// Whether `PrepNativeInterop` makes `sym` not extern.
+    /// Whether `PrepNativeInterop`, a phase of Scala Native's compiler plugin only, makes `sym`
+    /// not extern, also where it is annotated so already.
     fn is_non_extern(&mut self, sym: SymbolId) -> bool {
-        let Some(owner) = self.u.symbol(sym).owner else { return false };
+        let Some(owner) = self.u.symbol(sym).owner.filter(|_| !self.u.targets_jvm()) else { return false };
         let candidate = self.u.symbol(sym).flags.has(EXTENSION) || self.wrapped_constructor(sym).is_some();
         let mut extern_type = || {
             (self.u.is_module_class(owner) || self.u.is_trait(owner))
                 && (self.u.symbol(owner).is_extern || self.u.is_annotated(owner, EXTERN))
         };
-        candidate && extern_type() && !self.u.is_annotated(sym, NON_EXTERN)
+        candidate && extern_type()
     }
 
     fn non_extern_class(&mut self) -> Option<SymbolId> {

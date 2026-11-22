@@ -7,6 +7,7 @@ use super::names::local_name;
 use super::{Refusal, TreePickler};
 use crate::defn::type_ref;
 use crate::tpd::{Clauses, TNodeId, Tree as T};
+use syntax::ast::Span;
 use tasty::tags::*;
 use tasty::{Flags, SymbolId};
 
@@ -115,11 +116,7 @@ impl TreePickler<'_> {
             if let Some(rhs) = rhs {
                 p.tree(rhs)?;
             }
-            p.modifiers(sym)?;
-            match (tag, p.file) {
-                (DEFDEF, Some(_)) => p.native_annotations(sym, span),
-                _ => Ok(()),
-            }
+            p.modifiers(sym, (tag == DEFDEF).then_some(span))
         });
         self.open_defs.pop();
         pickled
@@ -167,8 +164,9 @@ impl TreePickler<'_> {
         Ok(())
     }
 
-    /// The modifiers of `sym` (dotty's `pickleModifiers`), without annotations.
-    fn modifiers(&mut self, sym: SymbolId) -> Result<(), Refusal> {
+    /// The modifiers of `sym` (dotty's `pickleModifiers`), those `PrepNativeInterop` adds to a
+    /// method at `def_span` first.
+    fn modifiers(&mut self, sym: SymbolId, def_span: Option<Span>) -> Result<(), Refusal> {
         let s = self.u.symbol(sym);
         let (flags, term, setter) = (s.flags, s.kind.is_term(), s.name.ends_with("_="));
         if flags.has(PRIVATEqualified) || flags.has(PROTECTEDqualified) {
@@ -184,6 +182,9 @@ impl TreePickler<'_> {
         }
         let flags = self.access_qualifier(sym, flags)?;
         self.flags(if term && !setter { flags.without(PARAMsetter) } else { flags }, term);
+        if let Some(span) = def_span.filter(|_| self.file.is_some()) {
+            self.native_annotations(sym, span)?;
+        }
         for (class, annot) in classes.into_iter().zip(trees) {
             self.annotation_anew(sym, annot);
             let class = type_ref(self.u, class);

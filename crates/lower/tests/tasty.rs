@@ -103,6 +103,18 @@ fn extension_methods_and_implicit_conversions_of_extern_objects_are_non_extern()
 }
 
 #[test]
+fn non_extern_comes_before_the_written_annotations() {
+    let source = "import scala.scalanative.unsafe.*\n@extern object lib {\n  \
+                  extension (x: Int) @deprecated(\"d\", \"1\") def h: Int = x\n}";
+    let Some(out) = lowered(&[SourceFile::new("lib.scala", source)]) else { return };
+    let shown = shown_ast(&out.tasty[0].bytes);
+    let def =
+        shown.lines().find(|l| l.trim_start().starts_with("DEFDEF h@")).unwrap_or_else(|| panic!("{shown}"));
+    let at = |name: &str| def.find(name).unwrap_or_else(|| panic!("{name} in {def}"));
+    assert!(at("@new scala.scalanative.annotation.nonExtern") < at("@new deprecated"), "{def}");
+}
+
+#[test]
 fn a_javalib_value_class_hashes_through_objects_by_an_identifier() {
     let source = SourceFile::new("v.scala", "package java.net\nclass V(val p: AnyRef) extends AnyVal");
     let Some(out) = lowered_with(&[source], true, true) else { return };
