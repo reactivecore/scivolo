@@ -2,7 +2,7 @@
 //   compiler/src/dotty/tools/backend/sjs/JSCodeGen.scala
 //! Universal equality of references (dotty's `genUniversalEqualityOp`, `genEqEqPrimitive`).
 
-use super::encode::type_ref;
+use super::encode::{ir_type, type_ref};
 use super::{Gen, ir};
 use lower::Result;
 use names::nme;
@@ -164,20 +164,36 @@ impl Gen<'_, '_> {
 
 /// Calls the `BoxesRunTime` method of `comparator` on `lhs` and `rhs`.
 fn boxes_run_time_equals(comparator: Comparator, lhs: Tree, rhs: Tree, pos: &Position) -> Result<Tree> {
-    let class = |name: &str| type_ref(&Erased::Class(name.to_owned()));
+    let class = |name: &str| Erased::Class(name.to_owned());
     let (name, params) = match comparator {
         Comparator::NumNum => ("equalsNumNum", [NUMBER, NUMBER]),
         Comparator::NumChar => ("equalsNumChar", [NUMBER, "java.lang.Character"]),
         Comparator::NumObject => ("equalsNumObject", [NUMBER, tasty::defn::OBJECT]),
         Comparator::Objects => (nme::EQUALS, [tasty::defn::OBJECT, tasty::defn::OBJECT]),
     };
-    let params = params.into_iter().map(class).collect::<Result<Vec<_>>>()?;
-    let simple = ir(SimpleMethodName::new(name))?;
-    let method = ir(MethodName::new(simple, params, type_ref(&Erased::Prim('z'))?))?;
-    let method = MethodIdent { name: method, pos: pos.clone() };
-    let class_name = ir(ClassName::new(BOXES_RUN_TIME))?;
-    let args = vec![lhs, rhs];
-    let kind =
-        TreeKind::ApplyStatic { flags: ApplyFlags::default(), class_name, method, args, tpe: Type::Boolean };
-    Ok(Tree::new(kind, pos.clone()))
+    let params = params.map(class);
+    let method = StaticMethod { class: BOXES_RUN_TIME, name, params: &params, result: &Erased::Prim('z') };
+    method.apply(vec![lhs, rhs], pos)
+}
+
+/// A static method of a runtime class, by its erased signature.
+pub struct StaticMethod<'s> {
+    pub class: &'s str,
+    pub name: &'s str,
+    pub params: &'s [Erased],
+    pub result: &'s Erased,
+}
+
+impl StaticMethod<'_> {
+    /// Calls the method with `args` (dotty's `genApplyStatic`).
+    pub fn apply(&self, args: Vec<Tree>, pos: &Position) -> Result<Tree> {
+        let params = self.params.iter().map(type_ref).collect::<Result<Vec<_>>>()?;
+        let simple = ir(SimpleMethodName::new(self.name))?;
+        let method = ir(MethodName::new(simple, params, type_ref(self.result)?))?;
+        let method = MethodIdent { name: method, pos: pos.clone() };
+        let class_name = ir(ClassName::new(self.class))?;
+        let tpe = ir_type(self.result)?;
+        let kind = TreeKind::ApplyStatic { flags: ApplyFlags::default(), class_name, method, args, tpe };
+        Ok(Tree::new(kind, pos.clone()))
+    }
 }

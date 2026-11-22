@@ -17,6 +17,7 @@ mod equality;
 mod expr;
 mod fields;
 mod forwarders;
+mod hashes;
 mod lambdas;
 mod locals;
 mod method;
