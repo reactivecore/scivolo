@@ -63,7 +63,8 @@ impl Typer<'_> {
             }
             let name = u.symbol(s).name.clone();
             let pre = u.widen(pre);
-            let overriding = u.class_symbol(pre).map(|c| u.member_where(c, name.as_str(), |u, m| u.is_type_symbol(m)));
+            let overriding =
+                u.class_symbol(pre).map(|c| u.member_where(c, name.as_str(), |u, m| u.is_type_symbol(m)));
             found |= overriding.unwrap_or_default().into_iter().any(|m| u.alias_of(m).is_some());
             None
         });

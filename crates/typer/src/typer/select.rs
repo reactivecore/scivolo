@@ -56,7 +56,8 @@ impl Typer<'_> {
             return self.unsupported(id, "member of an annotated type constructor applied");
         }
         if self.applies_unreduced_alias_member(qual_tycon) {
-            return self.unsupported(id, "member of a type applying an alias member of a skolem or class type");
+            return self
+                .unsupported(id, "member of a type applying an alias member of a skolem or class type");
         }
         let (mut converted, mut widened, mut tupled, mut defined, mut healed, mut lifted) =
             (false, false, false, false, false, false);

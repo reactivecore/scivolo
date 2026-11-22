@@ -19,6 +19,7 @@ mod view_scope;
 mod widened;
 
 pub use open_views::ViewProto;
+pub use plain_args::is_plain_arg;
 pub use qualifier::QualifierView;
 
 use super::super::{Pt, Typer};

@@ -2,8 +2,11 @@
 //   compiler/src/dotty/tools/dotc/typer/Typer.scala
 //   compiler/src/dotty/tools/dotc/typer/Applications.scala
 
+mod deepen;
 mod defaults;
 mod missing_given;
+
+pub use deepen::SelectionProto;
 
 use super::super::Typer;
 use super::super::dependent_params::{applied_result, mentions_clause_params};
@@ -115,7 +118,13 @@ impl ImplicitClause {
             }
             let before: Vec<TypeId> = found.iter().flatten().map(|&a| t.tpd.tpe(a)).collect();
             let formal = self.substituted(t, p, &before);
-            match t.implicit_arg(formal, self.at, self.ctx, self.depth) {
+            let mut arg = t.implicit_arg(formal, self.at, self.ctx, self.depth);
+            if self.may_profit_from_constraints(t, &arg, i, formal)
+                && t.deepened_selection(self.tree, self.result)
+            {
+                arg = t.implicit_arg(formal, self.at, self.ctx, self.depth);
+            }
+            match arg {
                 Err("no implicit argument") if self.defaultable(t, i, formal) => found.push(None),
                 Err("no implicit argument")
                     if self.depth > 0 && self.meth.is_some_and(|m| t.may_default(self.tree, m, i)) =>
@@ -145,6 +154,24 @@ impl ImplicitClause {
         let result = t.types().without_false_deps_in(self.result, (self.binder, &self.params), self.meth);
         let result = self.substituted(t, result, &arg_types);
         Ok(t.build().apply(self.tree, &args, result, self.span))
+    }
+
+    /// Whether the failed search `arg` for parameter `i` of type `formal` may succeed once the
+    /// call the tree is the qualifier of constrains its type variables: if it is ambiguous, or
+    /// `formal` is not fully defined and has no default (dotty's `canProfitFromMoreConstraints`).
+    fn may_profit_from_constraints(
+        &self,
+        t: &mut Typer<'_>,
+        arg: &Result<TNodeId, &'static str>,
+        i: usize,
+        formal: TypeId,
+    ) -> bool {
+        self.depth == 0
+            && match *arg {
+                Err(AMBIGUOUS) => true,
+                Err("no implicit argument") => !t.is_fully_defined(formal) && !self.defaultable(t, i, formal),
+                _ => false,
+            }
     }
 
     /// Whether `tpe` refers to a parameter of the clause.
