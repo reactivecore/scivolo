@@ -152,7 +152,7 @@ fn expand(l: &mut Lower, stat: TNodeId) -> Result<Expanded> {
     let accessor_def = method_def(l, accessor, info, body);
     l.position_thicket(&[holder_def, init_def, accessor_def]);
     let holder_span = l.tpd.span(holder_def);
-    if holder_span.exists() && span.exists() {
+    if holder_span.exists() && span.exists() && l.backend != crate::Backend::Js {
         l.tpd.get_mut(holder_def).span = holder_span.with_point(span.point());
     }
     let class = boxed.map(|(c, _, _)| c);
@@ -175,6 +175,7 @@ fn holder(l: &mut Lower, owner: SymbolId, name: &str, info: TypeId, span: Span) 
     let sym = l.u.define(symbol(&holder_name, Kind::Val, owner, Flags::default().with(SYNTHETIC)));
     let tpe = type_ref(l.u, class);
     l.u.set_info(sym, tpe);
+    l.local_lazy_holders.insert(sym, span);
     Ok(Holder { sym, class, value })
 }
 

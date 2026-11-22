@@ -38,7 +38,7 @@ impl Universe {
         let ast = &loaded.ast;
         let Some(&template) = ast.kids(typedef).first() else { return Vec::new() };
         let mut d = Decoder::new((file, ast, &loaded.names), by_tree, packages, types);
-        let parents: Vec<TypeId> = ast
+        let parents: Vec<Parent> = ast
             .kids(template)
             .iter()
             .copied()
@@ -46,7 +46,21 @@ impl Universe {
             .take_while(|&k| !matches!(ast.tag(k), SELFDEF | SPLITCLAUSE | DEFDEF | VALDEF | TYPEDEF))
             .map(|parent| parent_type(&mut d, ast, parent))
             .collect();
-        parents.into_iter().map(|p| self.beta_reduced(p)).collect()
+        parents.into_iter().map(|p| self.parent_applied(p)).collect()
+    }
+
+    /// The type of parent `p`: its type applied to its constructor call's type arguments, but an
+    /// alias of an applied type as it is, as `untpd.Tree` for `new Tree(src)` (dotty's
+    /// `readParentType`); beta-reduced.
+    fn parent_applied(&mut self, p: Parent) -> TypeId {
+        if p.args.is_empty() || {
+            let dealiased = self.dealias(p.tycon);
+            self.applied(dealiased).is_some()
+        } {
+            return self.beta_reduced(p.tycon);
+        }
+        let applied = self.intern_applied(p.tycon, &p.args);
+        self.beta_reduced(applied)
     }
 
     /// `t`, or the body of type lambda `l` with its parameters replaced if `t` is `l[args]`.
@@ -151,22 +165,31 @@ impl Universe {
     }
 }
 
-/// The type of a parent in a template: a type tree, or the class of a constructor call such as
+/// A parent of a template as its tree gives it: the type of its `new` or type tree, and the type
+/// arguments of its constructor call if that type is not applied.
+struct Parent {
+    /// The type of the `new` or of the type tree.
+    tycon: TypeId,
+    /// The constructor call's type arguments, as of `new C[T](x)` written `new C(x)`.
+    args: Vec<TypeId>,
+}
+
+/// Reads the parent at `id`: a type tree, or the class of a constructor call such as
 /// `new C[T](x)`, whose `new` or else whose type application carries the type arguments.
-fn parent_type(d: &mut Decoder, ast: &Ast, id: NodeId) -> TypeId {
+fn parent_type(d: &mut Decoder, ast: &Ast, id: NodeId) -> Parent {
     let id = ast.deref(id);
     let k = ast.kids(id);
     match ast.tag(id) {
         TYPEAPPLY if k.len() > 1 => {
             let fun = parent_type(d, ast, k[0]);
-            if matches!(d.get(fun), Type::Applied(..)) {
+            if !fun.args.is_empty() || matches!(d.get(fun.tycon), Type::Applied(..)) {
                 return fun;
             }
             let args: Vec<_> = k[1..].iter().map(|&a| d.ty(a)).collect();
-            d.intern_applied(fun, &args)
+            Parent { tycon: fun.tycon, args }
         }
         APPLY | TYPEAPPLY | SELECT | SELECTin | BLOCK if !k.is_empty() => parent_type(d, ast, k[0]),
-        NEW if !k.is_empty() => d.ty(k[0]),
-        _ => d.ty(id),
+        NEW if !k.is_empty() => Parent { tycon: d.ty(k[0]), args: Vec::new() },
+        _ => Parent { tycon: d.ty(id), args: Vec::new() },
     }
 }

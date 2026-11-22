@@ -26,7 +26,7 @@ pub fn run(l: &mut Lower, root: TNodeId) -> Result<()> {
     super_accessors::transform(l, &classes)?;
     synthetic::add_all(l, root)?;
     for &td in &classes {
-        if l.backend == crate::Backend::Native {
+        if matches!(l.backend, crate::Backend::Native | crate::Backend::Js) {
             enumerations::transform(l, td)?;
         }
         package_objects::transform(l, td);

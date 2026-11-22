@@ -37,7 +37,7 @@ impl Gen<'_, '_> {
                 let name = self.local_ident(s, &pos)?;
                 let original_name = self.original_local_name(s);
                 let vtpe = ir_type(&self.symbol_erasure(s))?;
-                let mutable = self.l.u.symbol(s).flags.has(MUTABLE);
+                let mutable = self.l.u.symbol(s).flags.has(MUTABLE) || self.l.is_local_lazy_holder(s);
                 TreeKind::VarDef { name, original_name, vtpe, mutable, rhs: Box::new(rhs) }
             }
             T::If { cond, thenp, elsep, .. } => {

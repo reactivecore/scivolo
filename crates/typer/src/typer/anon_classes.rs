@@ -11,7 +11,7 @@ use syntax::ast::flags as f;
 use syntax::ast::modifiers::Modifiers;
 use syntax::ast::{NodeId, Span, TName, Tree};
 use tasty::tags::FINAL;
-use tasty::{Type, TypeId};
+use tasty::{NOTHING, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
     /// `new` of template `template` at `id`, against `pt`.
@@ -90,29 +90,29 @@ impl Typer<'_> {
         self.typed_block(block, stats, Some(apply), block_pt, ctx)
     }
 
-    /// Each parent of `template` that names a type constructor of the class of `pt`, applied
-    /// to `pt`'s arguments (dotty's `inferTypeParams` for an expected type of the parent's class).
+    /// Each parent of `template` that names a type constructor, applied to the arguments that
+    /// make it conform to `pt`, as `new EntryIterator { … }` against `Iterator[(K, V)]` (dotty's
+    /// `inferTypeParams`); unchanged if they are not fully defined.
     fn infer_parent_args(&mut self, template: NodeId, pt: TypeId, ctx: Ctx) {
         let Tree::Template { parents_or_derived, .. } = *self.ast.tree(template) else { return };
         let Some(pt_class) = self.u.class_symbol(pt) else { return };
-        let pt_name = self.u.symbol(pt_class).name.clone();
         let mut parents = self.ast.items(parents_or_derived).to_vec();
         let mut changed = false;
         for p in parents.iter_mut() {
-            let (Tree::Ident { name } | Tree::Select { name, .. }) = *self.ast.tree(*p) else { continue };
-            if self.text(name.name) != pt_name {
+            if !matches!(self.ast.tree(*p), Tree::Ident { .. } | Tree::Select { .. }) {
                 continue;
             }
             let typed = self.typed_type(*p, ctx);
             let tpe = self.tpd.tpe(typed);
-            if self.type_arity(tpe) == 0 || self.u.class_symbol(tpe) != Some(pt_class) {
-                continue;
-            }
-            let base = self.u.base_type(pt, pt_class);
-            let Some(Ok(applied)) = base.map(|b| self.fully_defined(b)) else { continue };
+            let Some(class) = self.u.class_symbol(tpe).filter(|_| self.type_arity(tpe) > 0) else { continue };
+            let applied = match class == pt_class {
+                true => self.u.base_type(pt, pt_class).and_then(|b| self.fully_defined(b).ok()),
+                false => self.parent_conforming(class, tpe, pt),
+            };
+            let Some(applied) = applied else { continue };
             let Some(args) = self.u.applied(applied).map(|(_, args)| args.to_vec()) else { continue };
             let span = self.ast.span(*p);
-            let Ok(lambda) = self.eta_expanded(pt_class, tpe) else { continue };
+            let Ok(lambda) = self.eta_expanded(class, tpe) else { continue };
             let typed = match *self.tpd.tree(typed) {
                 T::Ident { name } => {
                     self.tpd.node(T::Ident { name }, self.tpd.span(typed), Some(lambda), None)
@@ -136,6 +136,29 @@ impl Typer<'_> {
                 *parents_or_derived = parents;
             }
         }
+    }
+
+    /// Type constructor `tycon` of class `class` applied to fresh type variables constrained to
+    /// conform to `pt`, fully defined; none if a type parameter is bounded or the application
+    /// does not conform.
+    fn parent_conforming(&mut self, class: SymbolId, tycon: TypeId, pt: TypeId) -> Option<TypeId> {
+        let params = self.u.type_params(class);
+        let unbounded = params.iter().all(|&p| {
+            let info = self.u.info(p);
+            let (lo, hi, arity) = self.bounds_of(info);
+            lo.is_none_or(|lo| lo == NOTHING) && arity == 0 && self.is_exactly_any(hi)
+        });
+        if !unbounded {
+            return None;
+        }
+        let before = self.constraint.attempt();
+        let vars: Vec<TypeId> = params.iter().map(|_| self.constraint.fresh(self.u)).collect();
+        let applied = self.u.intern_applied(tycon, &vars);
+        let defined = self.conforms(applied, pt).then(|| self.fully_defined(applied).ok()).flatten();
+        if defined.is_none() {
+            self.constraint.abandon(before);
+        }
+        defined
     }
 
     /// Expected type `pt` as the parent of an anonymous class without parents: fully defined,

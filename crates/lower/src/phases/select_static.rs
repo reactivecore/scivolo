@@ -77,17 +77,24 @@ pub fn assign_after_qualifier(l: &mut Lower, assign: TNodeId, qualifier: TNodeId
     l.copy_node(assign, block);
 }
 
-/// Makes `{ qual; g }(args)` `{ qual; g(args) }` for a block `transform` made, or one in
+/// Makes `{ qual; g }(args)` `{ qual; g(args) }`, and a closure of `{ qual; g }` a block of the
+/// closure of `g`, for a block `transform` made, or one in
 /// `lifted`, which then holds `t` (dotty's `SelectStatic.normalize`).
 pub fn normalize(l: &mut Lower, t: TNodeId, lifted: &mut FxHashSet<TNodeId>) {
-    let (Tree::Apply { fun, args } | Tree::TypeApply { fun, args }) = *l.tpd.tree(t) else { return };
+    let fun = match *l.tpd.tree(t) {
+        Tree::Apply { fun, .. } | Tree::TypeApply { fun, .. } => fun,
+        Tree::Closure { meth, .. } => meth,
+        _ => return,
+    };
     let Tree::Block { stats, expr } = *l.tpd.tree(fun) else { return };
     if !l.static_selects.contains(&fun) && !lifted.contains(&fun) {
         return;
     }
-    let tree = match l.tpd.tree(t) {
-        Tree::Apply { .. } => Tree::Apply { fun: expr, args },
-        _ => Tree::TypeApply { fun: expr, args },
+    let tree = match *l.tpd.tree(t) {
+        Tree::Apply { args, .. } => Tree::Apply { fun: expr, args },
+        Tree::TypeApply { args, .. } => Tree::TypeApply { fun: expr, args },
+        Tree::Closure { env, tpt, .. } => Tree::Closure { env, meth: expr, tpt },
+        _ => unreachable!("an application or closure"),
     };
     let (tpe, sym) = (l.tpd.get(t).tpe, l.tpd.get(t).sym);
     let applied = l.tpd.node(tree, Span::NONE, tpe, sym);

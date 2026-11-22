@@ -108,6 +108,9 @@ pub struct Lower<'a> {
     lazy_members: FxHashMap<SymbolId, phases::lazy_vals::LazyMembers>,
     /// The accessors of local lazy values, before and after `LambdaLift`.
     local_lazy_accessors: FxHashSet<SymbolId>,
+    /// The holders of local lazy values, variables in dotty's trees (`containerFlags`), each with
+    /// its coordinate, the span of the value's definition.
+    local_lazy_holders: FxHashMap<SymbolId, Span>,
     /// The accessor of each local object, by its value.
     local_objects: FxHashMap<SymbolId, SymbolId>,
     /// The fields of lifted local classes holding the values they capture, each with the
@@ -358,6 +361,7 @@ impl<'a> Lower<'a> {
             lazy_members: FxHashMap::default(),
             local_objects: FxHashMap::default(),
             local_lazy_accessors: FxHashSet::default(),
+            local_lazy_holders: FxHashMap::default(),
             endless_loops: FxHashSet::default(),
             spliced_type_quotes: FxHashSet::default(),
             proxies: Vec::new(),
@@ -442,6 +446,11 @@ impl<'a> Lower<'a> {
     /// Whether `t` was inlined from another source and given the span of the inline call.
     pub fn is_from_other_source(&self, t: TNodeId) -> bool {
         self.own_spans.contains_key(&t)
+    }
+
+    /// Whether local `v` holds a local lazy value, a variable in dotty's trees.
+    pub fn is_local_lazy_holder(&self, v: SymbolId) -> bool {
+        self.local_lazy_holders.contains_key(&v)
     }
 
     /// Whether `LambdaLift` lifted method `m` out of a term.

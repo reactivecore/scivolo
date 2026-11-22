@@ -1,0 +1,6 @@
+3
+s
+public <T> java.lang.Integer Boundvalueclasses$.f(java.lang.Integer)
+public <T extends java.lang.String> T Boundvalueclasses$.h(T)
+public java.lang.Integer E.f(java.lang.Integer)
+public java.lang.Integer E.h(java.lang.Integer)

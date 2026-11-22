@@ -56,7 +56,9 @@ impl Typer<'_> {
             _ => None,
         };
         let found = found.and_then(|(prefix, s)| match self.u.symbol(s).kind == Kind::Type {
-            true if !self.is_exported_class(s) => self.package_class_alias(s).map(|c| (None, c)),
+            true if !self.is_exported_class(s) => {
+                self.package_class_alias(s).map(|c| (None, c)).or_else(|| self.proxy_class(&text, ctx))
+            }
             _ => Some((prefix, s)),
         });
         let found = found.filter(|&(_, c)| self.needs_constructor_proxies(c) || self.is_exported_class(c));

@@ -163,7 +163,7 @@ pub fn adapted_def(
             let this = l.this(owner, span);
             l.select(this, method.sym, span)
         }
-        false => l.ident(method.sym, span),
+        false => super::static_lifts::reference(l, method.sym, span),
     };
     let method_info = l.u.info(method.sym);
     let method_result = l.u.result_type(method_info);

@@ -109,6 +109,73 @@ fn static_methods_beside_instance_methods_of_their_names_run_on_the_jvm() {
 }
 
 #[test]
+fn enum_case_applies_win_over_methods_of_the_enum_companion() {
+    runs_on_the_jvm("enumcaseoverload", "enumcaseoverload");
+}
+
+#[test]
+fn parameterless_javalib_methods_take_the_jdk_empty_clause() {
+    runs_on_the_jvm("jdknullary", "jdknullary");
+}
+
+#[test]
+fn jdk_overloads_javalib_lacks_stand_beside_its_own() {
+    runs_on_the_jvm("jdkjarctors", "jdkjarctors");
+}
+
+#[test]
+fn overloads_narrow_by_shapes_of_named_function_arguments() {
+    runs_on_the_jvm("namedshapes", "namedshapes");
+}
+
+#[test]
+fn inserted_applies_skip_inaccessible_alternatives() {
+    runs_on_the_jvm("privatecaseapply", "privatecaseapply");
+}
+
+#[test]
+fn methods_imported_through_equivalent_paths_are_one_reference() {
+    runs_on_the_jvm("importpaths", "top.dotc.importpaths");
+}
+
+#[test]
+fn imported_jdk_classes_shadow_scala_aliases_as_constructor_proxies() {
+    runs_on_the_jvm("jdkproxies", "jdkproxies");
+}
+
+#[test]
+fn an_imported_jdk_class_beside_an_outer_definition_of_its_name_is_ambiguous() {
+    let code = "object Outer:\n  object StringBuilder:\n    def apply(s: String): String = \"outer\"\n  \
+                object Inner:\n    import java.lang.StringBuilder\n    def run = StringBuilder(\"a\")\n";
+    refuses("jdkproxyouter", code, "ambiguous reference");
+}
+
+#[test]
+fn switches_on_binders_of_char_alternatives_run_on_the_jvm() {
+    runs_on_the_jvm("charalternatives", "charalternatives");
+}
+
+#[test]
+fn overriding_results_use_the_bounds_of_their_type_parameters() {
+    runs_on_the_jvm("boundedoverrides", "boundedoverrides");
+}
+
+#[test]
+fn constructor_proxies_pass_over_aliases_of_their_names() {
+    runs_on_the_jvm("aliasshadowedproxies", "aliasshadowedproxies");
+}
+
+#[test]
+fn inline_accessors_of_by_name_parameters_return_their_values() {
+    runs_on_the_jvm("bynameaccessors", "bynameaccessors");
+}
+
+#[test]
+fn anonymous_class_parents_take_type_arguments_from_the_expected_type() {
+    runs_on_the_jvm("anonparentargs", "anonparentargs");
+}
+
+#[test]
 fn anonymous_mirrors_of_inline_bodies_run_on_the_jvm() {
     runs_on_the_jvm("inlinemirrors", "Inlinemirrors");
 }
@@ -1135,4 +1202,9 @@ fn extensions_in_scope_take_receivers_of_wildcard_types() {
 #[test]
 fn implicit_values_fit_their_singleton_types() {
     runs_on_the_jvm("singletongivens", "singletongivens");
+}
+
+#[test]
+fn value_classes_over_primitive_bounded_parameters_box_in_signatures() {
+    runs_on_the_jvm("boundvalueclasses", "Boundvalueclasses");
 }
