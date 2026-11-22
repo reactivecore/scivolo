@@ -123,11 +123,31 @@ impl Unpickler {
     }
 
     /// The method type of tag `tag`, result entry `res` and parameter entries `refs`, implicit
-    /// if its first parameter is; its last result replaced by `result` if given. Refuses a
-    /// parameter with a default argument.
+    /// if its first parameter is; its last result replaced by `result` if given. The parameters
+    /// are in scope of the later parameter lists and the result (a dependent method type).
     fn method_type(
         &mut self,
         u: &mut Universe,
+        tag: u8,
+        res: usize,
+        refs: &[usize],
+        result: Option<TypeId>,
+    ) -> Result<TypeId, String> {
+        let binder = u.fresh_binder();
+        for (k, &p) in refs.iter().enumerate() {
+            let param = u.types.intern(Type::Param(binder, k as u32));
+            self.value_param_refs.insert(p, param);
+        }
+        let typed = self.method_type_in(u, binder, tag, res, refs, result);
+        refs.iter().for_each(|p| _ = self.value_param_refs.remove(p));
+        typed
+    }
+
+    /// The method type of binder `binder`, its parameters in scope, as `method_type`.
+    fn method_type_in(
+        &mut self,
+        u: &mut Universe,
+        binder: crate::Binder,
         tag: u8,
         res: usize,
         refs: &[usize],
@@ -150,7 +170,6 @@ impl Unpickler {
             (_, Some(r)) => r,
             (_, None) => self.ty(u, res)?,
         };
-        let binder = u.fresh_binder();
         Ok(u.types.intern_method(binder, &params, result, implicit, false))
     }
 }

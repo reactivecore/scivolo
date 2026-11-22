@@ -112,8 +112,9 @@ fn javax_classes_of_a_jar_are_used() {
 /// generic, reference and primitive elements, valueclasses.scala using value classes (case,
 /// implicit, generic, of an array, with a private value, with a universal trait) through their
 /// extension methods, boxed in arrays, collections and generic calls, and matched by type,
-/// universal.scala a class and a value class extending a Scala 2 universal trait.
-const SCALA2_PROGRAMS: [(&str, &str, &str); 13] = [
+/// universal.scala a class and a value class extending a Scala 2 universal trait, dependent.scala
+/// calling methods of dependent method types (`rep.R`, `s.type`, implicit and in later lists).
+const SCALA2_PROGRAMS: [(&str, &str, &str); 14] = [
     ("tests/jvm/javajar/scala2.scala", "tests/jvm/javajar/legacy/legacy.jar", "Scala2"),
     ("tests/jvm/javajar/scala2_shadow.scala", "tests/jvm/javajar/legacy/legacy.jar", "Scala2Shadow"),
     ("tests/jvm/scala2/basics/basics.scala", "tests/jvm/scala2/basics/basics.jar", "Basics"),
@@ -135,6 +136,7 @@ const SCALA2_PROGRAMS: [(&str, &str, &str); 13] = [
         "tests/jvm/scala2/valueclasses/valueclasses.jar",
         "Universal",
     ),
+    ("tests/jvm/scala2/dependent/dependent.scala", "tests/jvm/scala2/dependent/dependent.jar", "Dependent"),
 ];
 
 /// scivolo-jvm compiles the `SCALA2_PROGRAMS` against their jars, read from the classes' Scala 2
@@ -164,9 +166,7 @@ fn scala2_class_files_are_read() {
 /// Scala 2 classes of their jars, by name: refused/nested_refused.scala uses an object whose
 /// parent was entered while a refused class (with an implicit member not read) was and refers to
 /// it; refused/existential.scala calls a method of an existential type dotty approximates,
-/// refused/structural.scala one of a structural type, refused/nested_member.scala one of a nested
-/// object of a dependent method type, which an extension method would answer;
-/// refused/private_within.scala a member `private[refused]`, which dotty rejects;
+/// refused/structural.scala one of a structural type; refused/private_within.scala a member `private[refused]`, which dotty rejects;
 /// shapes/case_match.scala matches on a Scala 2 case class; secret.scala extends a trait with a
 /// private `val`, memo.scala one with a private `lazy val`, effect.scala one with a `val` of type
 /// `Unit` whose getter Scala 2 erases to `()V` (dotty's class lacks it: `NoSuchMethodError`);
@@ -182,7 +182,6 @@ fn scala2_constructs_not_read_are_refused_by_name() {
         ),
         ("refused/existential", "`refused.Lib$.fbounded` of a jar: an existential type that is no wildcard"),
         ("refused/structural", "`refused.Lib$.struct` of a jar: a structural member `size`"),
-        ("refused/nested_member", "`refused.Outer$.Deep$.same` of a jar: a dependent method type"),
         ("refused/private_within", "inaccessible member"),
         ("shapes/case_match", "`shapes.Rect$.unapply` of a jar: the extractor of a case class"),
         (

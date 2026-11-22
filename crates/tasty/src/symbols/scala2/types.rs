@@ -25,9 +25,13 @@ impl Unpickler {
                 Type::This(class)
             }
             SINGLEtpe => {
-                let pre = self.buf.nat()?;
+                let (pre, r) = (self.buf.nat()?, self.buf.nat()?);
+                if let Some(&param) = self.value_param_refs.get(&r) {
+                    self.buf.at = saved;
+                    return Ok(param);
+                }
                 self.check_prefix(u, pre)?;
-                let s = self.known(u)?;
+                let s = self.known_at(u, r)?;
                 if u.symbol(s).kind != Kind::Package && !u.symbol(s).flags.has(OBJECT) {
                     return Err("a singleton type of a value".into());
                 }
@@ -59,6 +63,11 @@ impl Unpickler {
     /// Reads the symbol the buffer refers to next, one of the universe.
     fn known(&mut self, u: &mut Universe) -> Result<SymbolId, String> {
         let r = self.buf.nat()?;
+        self.known_at(u, r)
+    }
+
+    /// Reads the symbol of entry `r`, one of the universe.
+    fn known_at(&mut self, u: &mut Universe, r: usize) -> Result<SymbolId, String> {
         match self.sym(u, r)? {
             Sym::Known(s) => Ok(s),
             Sym::Param => Err("a dependent method type".into()),
@@ -97,6 +106,10 @@ impl Unpickler {
         if self.is_own(s) && u.symbol(s).kind == Kind::Type {
             self.ensure_type_info(u, s)?;
             s = self.known_type(u, sym)?;
+        }
+        let from_param = this.is_some_and(|p| matches!(u.types.get(p), Type::Param(..)));
+        if from_param && u.symbol(s).kind != Kind::Type {
+            return Err("a dependent method type".into());
         }
         let prefix = this.filter(|_| u.symbol(s).kind == Kind::Type);
         let tycon = u.types.intern(Type::Sym(prefix, s));
@@ -143,18 +156,22 @@ impl Unpickler {
         Ok(refs)
     }
 
-    /// Refuses prefix entry `pre` unless it is static: none, a package's or class's `this`, or
-    /// an object; the `this` type of a class that is no object's.
+    /// Refuses prefix entry `pre` unless it is static or a value parameter: none, a package's or
+    /// class's `this`, an object, or a parameter of a method type being read; the `this` type of
+    /// a class that is no object's, the parameter's reference.
     fn check_prefix(&mut self, u: &mut Universe, pre: usize) -> Result<Option<TypeId>, String> {
         let saved = self.buf.at;
         let (tag, _) = self.seek(pre)?;
         let known = match tag {
             NOPREFIXtpe => None,
-            THIStpe | SINGLEtpe => {
-                if tag == SINGLEtpe {
-                    self.buf.nat()?;
+            THIStpe => Some(self.known(u)?),
+            SINGLEtpe => {
+                let (_, r) = (self.buf.nat()?, self.buf.nat()?);
+                if let Some(&param) = self.value_param_refs.get(&r) {
+                    self.buf.at = saved;
+                    return Ok(Some(param));
                 }
-                Some(self.known(u)?)
+                Some(self.known_at(u, r)?)
             }
             _ => return Err(format!("a type selected from {}", refused_type(tag))),
         };
