@@ -724,6 +724,13 @@ jvm-lib-baseline module="scalalib":
 jvm-lib-jar module="scalalib":
     python3 scripts/jvm_lib_jar.py '{{ module }}'
 
+# Compile dotty's tests/run and tests/programs with scala-cli 3.9.0 against jvm-lib-jar's jar as
+# their Scala library, and tests/jvm/tastylib's users against scivolo-jvm's output, and run them
+# (the cases whose names contain `filter`); users-report.md under tmp/lib-jvm/scalalib.
+jvm-lib-users filter="":
+    cargo build -q --release -p scivolo-jvm
+    python3 scripts/dotty_users.py '{{ filter }}'
+
 # Read the TASTy files of jvm-build through dotty's TASTy inspector and print their trees.
 jvm-inspect file: (jvm-build file)
     scala-cli run --server=false --quiet --workspace tmp/jvm/inspect scripts/tasty-inspect.scala -- \
