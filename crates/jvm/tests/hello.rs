@@ -119,6 +119,11 @@ fn parameterless_javalib_methods_take_the_jdk_empty_clause() {
 }
 
 #[test]
+fn anonymous_class_parents_take_type_arguments_from_the_expected_type() {
+    runs_on_the_jvm("anonparentargs", "anonparentargs");
+}
+
+#[test]
 fn anonymous_mirrors_of_inline_bodies_run_on_the_jvm() {
     runs_on_the_jvm("inlinemirrors", "Inlinemirrors");
 }
