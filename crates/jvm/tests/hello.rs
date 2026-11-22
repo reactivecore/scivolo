@@ -144,6 +144,11 @@ fn results_bounded_by_a_union_through_a_variable_keep_necessary_constraints() {
 }
 
 #[test]
+fn applied_type_members_of_one_name_through_one_path_are_the_same() {
+    runs_on_the_jvm("thistrees", "thistrees");
+}
+
+#[test]
 fn a_case_class_parameter_capturing_another_parameter_runs_on_the_jvm() {
     runs_on_the_jvm("casecaptures", "casecaptures");
 }

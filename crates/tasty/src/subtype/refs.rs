@@ -131,6 +131,12 @@ impl Cmp<'_> {
         self.sub_prefix(Some(this), p2)
     }
 
+    /// Whether prefixes `p1` and `p2` both exist and relate as `sub_prefix` decides, as the
+    /// prefixes of references to members of one name must for the references to be the same.
+    pub fn sub_prefix_both(&mut self, p1: Option<TypeId>, p2: Option<TypeId>) -> bool {
+        p1.is_some() && p2.is_some() && self.sub_prefix(p1, p2)
+    }
+
     /// Whether prefix `p1` of a reference relates to prefix `p2` of the same symbol's
     /// reference (dotty's `isSubPrefix`): static paths to the same symbol, a package and its
     /// package object, `this` of classes deriving from each other, or `p1 <: p2`; a missing
