@@ -1264,3 +1264,8 @@ fn static_fields_of_local_value_qualifiers_elide_their_load() {
 fn partial_functions_in_partial_functions_expand_innermost_first() {
     runs_on_the_jvm("nestedpartialfunctions", "Test");
 }
+
+#[test]
+fn local_methods_lifted_into_their_local_object_are_called_on_this() {
+    runs_on_the_jvm("localobjectmethods", "Test");
+}

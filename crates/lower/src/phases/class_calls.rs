@@ -45,7 +45,7 @@ pub fn calls_from_class(
                 };
                 let span = l.tpd.span(reference);
                 let home = l.u.symbol(method.sym).owner.unwrap_or(home);
-                let receiver = match f.instance(l) && !l.u.is_static_module(home) {
+                let receiver = match f.instance(l) && !l.u.is_static_module(home) && home != class {
                     true => super::outer_fields::outer_path(l, (td, class), home, in_method, span)?,
                     false => l.this(home, span),
                 };
