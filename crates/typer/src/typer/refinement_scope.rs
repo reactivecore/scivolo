@@ -159,4 +159,18 @@ impl Typer<'_> {
         });
         narrows.then_some(()).ok_or("structural refinement unlike its existing member")
     }
+
+    /// Whether method refinement `info` named `name` overloads a term member of `parent`: one
+    /// exists and none has `info`'s parameter signature (dotty's `member.isOverloaded` check of
+    /// `typedRefinedTypeTree`).
+    pub fn overloads_in_refinement(&mut self, parent: TypeId, name: &str, info: TypeId) -> bool {
+        let Some((want, _)) = self.u.info_signature(info, false) else { return false };
+        let members = self.type_members(parent, name);
+        let terms: Vec<_> = members.into_iter().filter(|&m| self.u.symbol(m).kind.is_term()).collect();
+        !terms.is_empty()
+            && !terms.into_iter().any(|m| {
+                let (have, scala2) = (self.u.member_info(parent, m), self.u.erased_as_scala2(m));
+                self.u.info_signature(have, scala2).is_none_or(|(params, _)| params == want)
+            })
+    }
 }
