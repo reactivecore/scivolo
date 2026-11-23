@@ -119,7 +119,7 @@ impl Universe {
                         _ => None,
                     })
                 };
-            let same =|u: &mut Universe, (x, y): (TypeId, TypeId)| {
+            let same = |u: &mut Universe, (x, y): (TypeId, TypeId)| {
                 let x = rename(u, x, &ta, &pa, &ma);
                 let y = rename(u, y, &tb, &pb, &mb);
                 let (x, y) = (u.param_paths_named(x, &ma), u.param_paths_named(y, &ma));

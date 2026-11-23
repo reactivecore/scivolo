@@ -149,6 +149,19 @@ fn abstract_types_overridden_by_aliases_are_implemented_through_them() {
 }
 
 #[test]
+fn overrides_of_jdk_generic_array_methods_match_their_object_bound() {
+    if Command::new("java").arg("-version").output().is_err() {
+        eprintln!("no java on the PATH: skipped");
+        return;
+    }
+    let code = "class Coll[E] extends java.util.AbstractCollection[E]:\n  \
+                def iterator(): java.util.Iterator[E] = null\n  def size(): Int = 0\n  \
+                override def toArray[T](a: Array[T]): Array[T] = a\n";
+    refuses("jdkarrayoverride", code, "member overriding nothing");
+    runs_on_the_jvm("jdkgenericarrays", "jdkgenericarrays");
+}
+
+#[test]
 fn inline_expansions_skip_constructor_parameters_of_subclasses() {
     runs_on_the_jvm("inlineprivateparams", "inlineprivateparams");
 }

@@ -11,8 +11,8 @@ const MAX_ALIASES: u32 = 64;
 impl Universe {
     /// `t` with references resolved to their symbols, prefixes of classes and type parameters
     /// dropped, aliases (an abstract type's in its prefix, but `<FromJavaObject>`) and applied type
-    /// lambdas expanded and reduced, annotations removed and `ImpureX` read as `X`. An abstract
-    /// type overridden by an alias in its prefix takes the alias seen from the prefix.
+    /// lambdas expanded and reduced, annotations removed and `ImpureX` read as `X`. An alias member,
+    /// also one overriding an abstract type in its prefix, is seen from the prefix.
     pub fn normalize(&mut self, t: TypeId) -> TypeId {
         self.normalize_within(t, MAX_ALIASES)
     }
@@ -58,24 +58,22 @@ impl Universe {
                     Kind::Class | Kind::TypeParam => Some(u.intern_type(Type::Sym(None, s))),
                     Kind::Type if s == u.defn().from_java_object => Some(u.intern_type(Type::Sym(None, s))),
                     Kind::Type => {
+                        let prefix = match *u.ty(x) {
+                            Type::Sym(p, _) => p,
+                            Type::TypeRef(p, _) => Some(p),
+                            _ => None,
+                        };
                         let a = match u.alias(s) {
-                            Some(a) => a,
+                            Some(a) => u.alias_seen_from(a, prefix, s),
                             None => {
-                                let Type::Sym(Some(prefix), _) = *u.ty(x) else {
-                                    return None;
-                                };
+                                let prefix = prefix.filter(|_| matches!(u.ty(x), Type::Sym(..)))?;
                                 let name = u.interned_name(s);
                                 let member = u.resolve(prefix, name, true).filter(|&m| m != s)?;
                                 if u.symbol(member).kind == Kind::Class {
                                     return Some(u.intern_type(Type::Sym(None, member)));
                                 }
                                 let alias = u.alias(member)?;
-                                match u.symbol(member).owner {
-                                    Some(o) if u.symbol(o).kind == Kind::Class => {
-                                        u.as_seen_from(alias, prefix, o)
-                                    }
-                                    _ => alias,
-                                }
+                                u.alias_seen_from(alias, Some(prefix), member)
                             }
                         };
                         Some(u.normalize_within(a, depth))
@@ -85,6 +83,15 @@ impl Universe {
             }
             _ => None,
         })
+    }
+
+    /// `alias`, the right-hand side of type member `s`, seen from `prefix` if `s` is a member of
+    /// a class.
+    fn alias_seen_from(&mut self, alias: TypeId, prefix: Option<TypeId>, s: SymbolId) -> TypeId {
+        match (prefix, self.symbol(s).owner) {
+            (Some(p), Some(o)) if self.symbol(o).kind == Kind::Class => self.as_seen_from(alias, p, o),
+            _ => alias,
+        }
     }
 
     /// The type type alias `s` stands for, unless a type lambda.
