@@ -15,7 +15,8 @@ use tasty::{Type, TypeId};
 impl TreePickler<'_> {
     /// Type `annotated`, `parent` annotated with class type `annot`: a capture set as
     /// `retaining`'s, else with the annotation tree an annotated expression of the file or a super
-    /// accessor's member gave it, else `new annot()`; told from the others by its
+    /// accessor's member or the value definition of a setter's parameter gave it, else
+    /// `new annot()`; told from the others by its
     /// tree when keyed. Refuses a type several annotated expressions gave, outside their type trees
     /// and the type trees derived from or inferred from one of them (`AnnotationOrigins`), a type
     /// of a derived type tree with several annotated type trees of `annot` it may come from, and a
@@ -45,6 +46,7 @@ impl TreePickler<'_> {
                 Some(origin) => Some(origin.ok_or(several)?),
                 None => match (self.tpd.type_annotation(annotated), self.library_annotation(annotated)?) {
                     (Some(_), Some(_)) => return Err(several),
+                    (Some(None), None) => Some(self.setter_param_annotation(annotated).ok_or(several)?),
                     (own, None) => own.map(|t| t.ok_or(several)).transpose()?,
                     (None, library) => library,
                 },
@@ -123,6 +125,31 @@ impl TreePickler<'_> {
         let tree = origins.of_expr(self.u, self.tpd, selector, annotated)?;
         self.keyed_by_place = true;
         Some(tree)
+    }
+
+    /// The annotation tree of `annotated` that the type tree pickled, a synthetic one of no extent
+    /// at the start of a value definition (its setter's parameter), takes from that definition's
+    /// type tree; marks the type keyed as told by its place.
+    fn setter_param_annotation(&mut self, annotated: TypeId) -> Option<TNodeId> {
+        let tpt = self.type_tree?;
+        let at = self.tpd.span(tpt);
+        if !at.exists() || at.start() != at.end() {
+            return None;
+        }
+        let mut todo = vec![self.root];
+        while let Some(t) = todo.pop() {
+            if let Tree::ValDef { tpt: def_tpt, .. } = *self.tpd.tree(t)
+                && def_tpt != tpt
+                && self.tpd.span(t).start() == at.start()
+                && self.tpd.get(def_tpt).tpe == Some(annotated)
+                && let Some(tree) = self.annotation_of(def_tpt)
+            {
+                self.keyed_by_place = true;
+                return Some(tree);
+            }
+            todo.extend(self.tpd.children(t));
+        }
+        None
     }
 
     /// Whether annotation tree `tree` of class type `annot` is other than `new C()`: it has value
