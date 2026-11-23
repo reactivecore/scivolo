@@ -377,9 +377,10 @@ fn plain(text: &str) -> String {
 }
 
 /// Code as dotty generates it: the enclosing instance of a static object passed to a parent
-/// constructor as the object, a `Null`-typed receiver and a `Nothing`-typed concatenated value
-/// loaded at their own types, no line in the setter of a `Unit` field, and the iterator of a long
-/// tuple's tail taken through `Product`. The code verifies and runs.
+/// constructor as the object, a `Null`-typed receiver, cast operand and concatenated `Nothing`
+/// value loaded at their own types, a `Null`-typed field passed as `null`, no line in the setter
+/// of a `Unit` field, and the iterator of a long tuple's tail taken through `Product`. The code
+/// verifies and runs.
 #[test]
 fn code_shapes_follow_dotty() {
     let out = compile("codeshapes");
@@ -393,9 +394,13 @@ fn code_shapes_follow_dotty() {
         "$qmark$qmark$qmark:()Lscala/runtime/Nothing$; invokedynamic 0 // InvokeDynamic areturn",
         "invokeinterface 1 // InterfaceMethod scala/Product.productIterator",
         "checkcast // class scala/Tuple6",
+        "n0:()Lscala/runtime/Null$; checkcast // class \"[I\"",
     ] {
         assert!(main.contains(expected), "{expected} in\n{main}");
     }
+    let Some(chan) = javap(&out, "codeshapes.Chan") else { return };
+    let expected = "nul:Lscala/runtime/Null$; pop aconst_null invokevirtual";
+    assert!(plain(&chan).contains(expected), "{chan}");
     let Some(fields) = javap_verbose(&out, "codeshapes.Fields") else { return };
     assert!(member_lines(&fields, "public void unit_$eq(").is_empty(), "{fields}");
     let library = root().join("ref/libs/scala-library-3.9.0.jar");
@@ -403,7 +408,7 @@ fn code_shapes_follow_dotty() {
     let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "codeshapes.Main"]).output();
     let run = run.expect("running java");
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
-    assert_eq!(String::from_utf8_lossy(&run.stdout), "4 npe (2,3,4,5,6,7)\n");
+    assert_eq!(String::from_utf8_lossy(&run.stdout), "null\ntrue\n4 npe (2,3,4,5,6,7)\n");
 }
 
 /// Without Scala Native's library on the class path its API does not exist, as for dotty.

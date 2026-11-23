@@ -11,7 +11,13 @@ object Holder extends Inner:
 class Fields:
   var unit: Unit = compiletime.uninitialized
 
+class Chan:
+  private val nul: Null = null
+  def show(): Unit = println(nul)
+
 object Main:
+  def n0: Null = null
+  def nullToArray(): Array[Int] = n0.asInstanceOf[Array[Int]]
   def nullCall(): String =
     val m = null
     try m.toString
@@ -21,4 +27,6 @@ object Main:
   def main(args: Array[String]): Unit =
     val f = Fields()
     f.unit = ()
+    Chan().show()
+    println(nullToArray() == null)
     println(s"${Holder.made()} ${nullCall()} ${tailLong((1, 2, 3, 4, 5, 6, 7))}")
