@@ -45,9 +45,11 @@ impl Universe {
     /// Whether the types of members `a` and `b` of `site` match (dotty's relaxed `matchesType`):
     /// the same numbers of type parameters and the same parameter types, `b`'s type parameters,
     /// symbols or those of its polymorphic type, renamed to `a`'s; clauses past the other's last
-    /// empty.
+    /// empty; their erased parameter types the same (`parameters_agree`), as dotty's signatures
+    /// gate `matches`: `def put[T <: String](t: T)` overloads `def put[T <: E](t: T)` of a
+    /// `Gen[CharSequence]`.
     pub fn info_matches(&mut self, site: TypeId, a: SymbolId, b: SymbolId) -> bool {
-        self.info_matches_in(site, (a, b), Relaxed::default())
+        self.info_matches_in(site, (a, b), Relaxed::default()) && self.parameters_agree(site, a, b)
     }
 
     /// Determines whether the types of members `a` and `b` of `site` match as `info_matches`

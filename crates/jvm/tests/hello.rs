@@ -162,6 +162,11 @@ fn overrides_of_jdk_generic_array_methods_match_their_object_bound() {
 }
 
 #[test]
+fn methods_whose_type_parameter_bounds_erase_differently_seen_from_the_site_overload() {
+    runs_on_the_jvm("boundedoverloads", "boundedoverloads");
+}
+
+#[test]
 fn inline_expansions_skip_constructor_parameters_of_subclasses() {
     runs_on_the_jvm("inlineprivateparams", "inlineprivateparams");
 }
