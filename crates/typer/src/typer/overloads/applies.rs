@@ -55,6 +55,24 @@ impl Resolution {
         applicable_to_proto(t, m, self.prefix, (proto, &arg_types), false, ctx) == Some(true)
     }
 
+    /// Checks whether method `m` applies to the arguments of `proto` without implicit conversions
+    /// and none of the `apply` members `applies` does, as `def f(t: Tree)` beside `def f: Seq[A]`
+    /// for `f(tree)`, so that the first round of dotty's `resolveOverloaded` keeps `m` alone;
+    /// false beside polymorphic alternatives with `apply` members.
+    pub fn alone_applicable(self, t: &mut Typer, m: SymbolId, applies: &[ApplyMember], proto: usize) -> bool {
+        if applies.iter().any(|a| t.u.poly(a.info).is_some()) {
+            return false;
+        }
+        let Ok(arg_types) = self.proto_arg_types(t, proto, &[m]) else { return false };
+        let ctx = t.protos[proto].ctx;
+        if applicable_to_proto(t, m, self.prefix, (proto, &arg_types), false, ctx) != Some(true) {
+            return false;
+        }
+        applies.iter().all(|a| {
+            applicable_to_proto(t, a.apply, Some(a.value), (proto, &arg_types), false, ctx) == Some(false)
+        })
+    }
+
     /// Checks whether the `apply` of `member` takes the parameter types of method `m` (dotty's
     /// `isAsSpecific(m, apply)`); a type parameter of the alternative bounded by `Any` takes any
     /// type, any other part of its parameters none.

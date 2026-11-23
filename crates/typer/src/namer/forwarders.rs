@@ -166,13 +166,8 @@ impl Typer<'_> {
     /// repeated one, which is recorded as such.
     fn set_param_info(&mut self, s: SymbolId, p: TypeId) {
         let Some(elem) = self.repeated_elem(p) else { return self.u.set_info(s, p) };
-        let seq = self.resolve_full_name(crate::defn::IMMUTABLE_SEQ, true);
-        let annot = self.resolve_full_name("scala.annotation.internal.Repeated", true);
-        let (Some(seq), Some(annot)) = (seq, annot) else { return self.u.set_info(s, p) };
-        let seq = crate::defn::type_ref(self.u, seq);
-        let seq = self.u.intern_applied(seq, &[elem]);
-        let annot = crate::defn::type_ref(self.u, annot);
-        let written = self.u.intern_type(Type::Annotated(seq, annot));
+        let Some(written) = self.repeated_written(elem) else { return self.u.set_info(s, p) };
+        let Some((seq, _)) = self.u.annotated(written) else { return self.u.set_info(s, p) };
         self.syms.repeated_params.insert(s, written);
         self.u.set_info(s, seq);
     }

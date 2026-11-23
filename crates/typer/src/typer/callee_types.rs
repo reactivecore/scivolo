@@ -4,7 +4,7 @@
 //! `calleeType` and `inferredFromTarget` in `typedFunctionValue`).
 
 use super::{Pt, Typer};
-use crate::ctx::Ctx;
+use crate::ctx::{Ctx, Mode};
 use names::nme;
 use syntax::ast::{NodeId, Tree};
 use tasty::{Kind, NameId, SymbolId, Type, TypeId};
@@ -63,6 +63,7 @@ impl Typer<'_> {
             index.push(i);
         }
         let (method, _) = self.callee_method(fun, ctx)?;
+        let method = if self.u.method(method).is_some() { method } else { self.apply_info(method)? };
         let formals = self.u.method(method)?.param_types();
         let mut types = Vec::new();
         for i in index {
@@ -131,7 +132,7 @@ impl Typer<'_> {
             }
             Tree::Select { qualifier, name } if !name.is_type && self.is_path_tree(qualifier) => {
                 let text = self.text(name.name).to_owned();
-                let qual = self.typed(qualifier, Pt::Any, ctx);
+                let qual = self.typed(qualifier, Pt::Any, ctx.with_mode(Mode::QUALIFIER));
                 let qualifier = self.spliced(qual);
                 self.ast.get_mut(fun).tree = Tree::Select { qualifier, name };
                 let tpe = self.zonk(self.tpd.tpe(qual));
@@ -177,6 +178,16 @@ impl Typer<'_> {
             }
             _ => None,
         }
+    }
+
+    /// Gives the info of the single `apply` method of value type `tpe` (`Green.apply` of `Green(_)`).
+    fn apply_info(&mut self, tpe: TypeId) -> Option<TypeId> {
+        let tpe = self.u.widen(tpe);
+        let mut applies = self.type_members(tpe, nme::APPLY);
+        applies.retain(|&s| !self.u.is_type_symbol(s));
+        let [s] = applies[..] else { return None };
+        self.complete(s);
+        Some(self.u.member_info(tpe, s))
     }
 
     /// Whether `t` is a path of identifiers and selections.

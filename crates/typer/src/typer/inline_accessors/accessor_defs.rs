@@ -53,13 +53,19 @@ pub fn accessor_def(t: &mut Typer<'_>, host: SymbolId, access: Access, span: Spa
         for &(pname, ptype) in &clause.params {
             let pname = t.u.name(pname).to_owned();
             let name = TName { name: t.name(&pname), is_type };
-            let tpt = accessor_tpt(t, ptype, &clauses[..=i], span)?;
+            let elem = if is_type { None } else { t.repeated_elem(ptype) };
+            let written = elem.and_then(|e| t.repeated_written(e)).unwrap_or(ptype);
+            let tpt = accessor_tpt(t, written, &clauses[..=i], span)?;
             let mods = t.ast.mods(Modifiers::with_flags(clause.flags));
             params.push(match is_type {
                 true => t.ast.node(Tree::TypeDef { name, rhs: tpt, mods }),
                 false => t.ast.node(Tree::ValDef { name, tpt, rhs: None, mods }),
             });
-            args.push(t.ast.node(Tree::Ident { name }));
+            let arg = t.ast.node(Tree::Ident { name });
+            args.push(match elem {
+                Some(_) => t.spread(arg, span),
+                None => arg,
+            });
         }
         let fun = rhs;
         let list = t.ast.list(&args);

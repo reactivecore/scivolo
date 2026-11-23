@@ -101,6 +101,7 @@ impl Typer<'_> {
             | Type::Bounds(_, a)
             | Type::Refined(a, ..)
             | Type::Rec(_, a)
+            | Type::Flexible(a)
             | Type::Annotated(a, _) => self.members_within(a, name, within),
             Type::Applied(..) | Type::TypeRef(..) if self.u.dealias(t) != t => {
                 let dealiased = self.u.dealias(t);

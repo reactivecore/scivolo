@@ -2,6 +2,7 @@
 //   compiler/src/dotty/tools/dotc/typer/Typer.scala
 //! Identifiers (dotty's `typedIdent`) and the references they make.
 
+use super::imported_proxies::applied_name;
 use super::overloads::{AMBIGUOUS, NO_APPLICABLE, NO_SIZE, Unchosen};
 use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
@@ -56,7 +57,7 @@ impl Typer<'_> {
         let before = self.u.refused_lookups();
         let found = match self.preset_refs.remove(&id) {
             Some(found) => Ok(Some(found)),
-            None => self.find_ref(&text, name.is_type, ctx),
+            None => self.find_ref(&text, name.is_type, applied_name(pt, ctx)),
         };
         if let Some(refused) = self.lookup_refusal(id, before) {
             return refused;
