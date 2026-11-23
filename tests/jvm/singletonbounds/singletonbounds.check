@@ -1,0 +1,18 @@
+3
+3
+1
+1
+1
+true
+public java.lang.Integer Singletonbounds$.three(java.lang.Integer)
+public <T> java.lang.Integer Singletonbounds$.three(java.lang.Integer)
+public int Singletonbounds$.plain(int)
+public <T> int Singletonbounds$.plain(int)
+public int[] Singletonbounds$.threes(int[])
+public <T> int[] Singletonbounds$.threes(int[])
+public java.lang.String[] Singletonbounds$.strings(java.lang.String[])
+public <T extends java.lang.String> T[] Singletonbounds$.strings(T[])
+public java.lang.String[] Singletonbounds$.paths(java.lang.String[])
+public <T extends java.lang.String> T[] Singletonbounds$.paths(T[])
+public Singletonbounds$[] Singletonbounds$.selves(Singletonbounds$[])
+public <T extends Singletonbounds$> T[] Singletonbounds$.selves(T[])

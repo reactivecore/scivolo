@@ -149,6 +149,15 @@ impl Universe {
                 let info = self.seen_info(t, s);
                 if self.lambda(info).is_some() { Holder::None } else { self.holder(info) }
             }
+            Type::TermRef(..)
+            | Type::Constant(..)
+            | Type::Str(_)
+            | Type::This(_)
+            | Type::Super(..)
+            | Type::Skolem(..) => match self.widen_once(t) {
+                Some(w) => self.holder(w),
+                None => Holder::None,
+            },
             _ => Holder::None,
         }
     }
