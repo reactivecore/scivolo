@@ -1,0 +1,14 @@
+scala> trait T(val x: Int)
+// defined trait T
+
+scala> class C1 extends T(1)
+// defined class C1
+
+scala> C1().x
+val res0: Int = 1
+
+scala> class C2 extends T(2)
+// defined class C2
+
+scala> C2().x + C1().x
+val res1: Int = 3

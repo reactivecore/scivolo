@@ -39,7 +39,7 @@ pub fn prepare(l: &mut Lower, trait_: SymbolId) {
             continue;
         }
         let flags = l.u.symbol(value).flags.with(FIELDaccessor);
-        l.u.set_flags(value, flags);
+        l.u.set_lowered_kind(value, Kind::Val, flags);
         let info = l.u.info(value);
         if has(l.u, value, MUTABLE) {
             let setter = format!("{}_=", l.u.symbol(value).name);
@@ -56,9 +56,8 @@ pub fn prepare(l: &mut Lower, trait_: SymbolId) {
 /// Makes parameter `param` of a library trait the getter of its value, as `Getters` makes a
 /// trait's own (dotty's `ParamAccessor` of `normalizeFlags`).
 fn param_accessor(l: &mut Lower, param: SymbolId) {
-    l.u.set_kind(param, Kind::Val);
     let flags = l.u.symbol(param).flags.with(PARAMsetter).with(FIELDaccessor);
-    l.u.set_flags(param, flags);
+    l.u.set_lowered_kind(param, Kind::Val, flags);
 }
 
 /// Makes constructor `init` of a library trait take no parameters if it takes some (dotty's
@@ -72,7 +71,7 @@ fn strip_params(l: &mut Lower, init: SymbolId) {
     let unit = l.u.class_ref(tasty::defn::UNIT);
     let binder = l.u.fresh_binder();
     let info = l.u.intern_method(binder, &[], unit, false, false);
-    l.u.set_info(init, info);
+    l.u.set_lowered_info(init, info);
 }
 
 /// Gives each concrete `val` of Scala 2 trait `trait_` of a jar its trait setter, once (dotty's

@@ -264,8 +264,10 @@ pub fn lower_trees<R>(
 ) -> Result<R> {
     let rules = file_match_type_rules(cfgs);
     let outer = std::mem::replace(&mut u.match_type_rules, rules);
+    let outer_lowering = u.set_lowering(true);
     let lowered =
         lower_with_rules(u, (tpd, warnings), root, (names, fresh), (sources, cfgs), (backend, generate));
+    u.set_lowering(outer_lowering);
     u.match_type_rules = outer;
     lowered
 }

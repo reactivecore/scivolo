@@ -109,6 +109,14 @@ pub struct Universe {
     infos: FxHashMap<SymbolId, TypeId>,
     /// The type under explicit nulls of each symbol whose type was asked for in that mode.
     nullified_infos: FxHashMap<SymbolId, TypeId>,
+    /// The type lowering gives each symbol whose type it changes, such as a trait constructor
+    /// without parameters (dotty's denotation after `Mixin`); typing keeps the declared one.
+    lowered_infos: FxHashMap<SymbolId, TypeId>,
+    /// The kind and flags of each symbol whose kind or flags lowering changes, such as a library
+    /// trait's parameter made its accessor, as typing has them while lowering and the reverse.
+    other_phase_kinds: FxHashMap<SymbolId, (Kind, Flags)>,
+    /// Whether the symbols have the types, kinds and flags lowering gives them.
+    lowering: bool,
     /// The GADT constraint of the cases being typed (ADR 0119).
     gadt: GadtConstraint,
     parents: FxHashMap<SymbolId, Vec<TypeId>>,
