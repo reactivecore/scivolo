@@ -99,9 +99,10 @@ impl Typer<'_> {
             })
     }
 
-    /// Whether each wildcard argument of applied type `sel` has no lower bound, is not at a
-    /// contravariant parameter and stands where pattern type `pat`'s base type at `sel`'s class
-    /// has a pattern-bound type, as `Map[? <: K, ? <: V]` against `case m: HashMap[?, ?]`.
+    /// Whether each wildcard argument of applied type `sel` has no lower bound, an upper bound
+    /// without wildcards, is not at a contravariant parameter and stands where pattern type
+    /// `pat`'s base type at `sel`'s class has a pattern-bound type, as `Map[? <: K, ? <: V]`
+    /// against `case m: HashMap[?, ?]`.
     pub fn wildcards_bound_pattern_types(&mut self, pat: TypeId, sel: TypeId) -> bool {
         let Some((_, sargs)) = self.u.applied(sel).map(|(tycon, args)| (tycon, args.to_vec())) else {
             return false;
@@ -116,9 +117,10 @@ impl Typer<'_> {
         pargs.len() == sargs.len()
             && variances.len() == sargs.len()
             && pargs.iter().zip(&sargs).zip(&variances).all(|((&p, &s), &v)| match self.u.bounds(s) {
-                Some((lo, _)) => {
+                Some((lo, hi)) => {
                     v >= 0
                         && self.refers_to_class(lo, nothing)
+                        && !has_wildcard(self.u, hi)
                         && self
                             .u
                             .sym_ref(p)

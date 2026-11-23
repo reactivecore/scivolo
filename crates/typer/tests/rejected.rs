@@ -180,14 +180,22 @@ def test = eat(food.self)\n",
 #[test]
 fn typed_patterns_bound_by_upper_bounded_wildcards_but_at_contravariant_parameters() {
     check(
-        &[(
-            "trait Contra[-T]
+        &[
+            (
+                "trait Contra[-T]
 final case class CC[T](v: T) extends Contra[T]
 def get(x: Contra[? <: String]): String = x match
   case c: CC[t] => c.v
   case _ => \"\"\n",
-            "adaptation",
-        )],
+                "adaptation",
+            ),
+            (
+                "def nested[K](m: java.util.Map[? <: java.util.List[? <: K], ?]): K = m match
+  case h: java.util.HashMap[l, v] => h.keySet().iterator().next().get(0)
+  case _ => ???\n",
+                "member",
+            ),
+        ],
         &[
             "class Inv[T](val v: T)
 class SubInv[T](v: T) extends Inv[T](v)
