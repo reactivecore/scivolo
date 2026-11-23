@@ -187,9 +187,11 @@ impl TreePickler<'_> {
         self.named_ref(prefix, name, is_type)
     }
 
-    /// `prefix.name`, through the symbol it resolves to if it does.
+    /// `prefix.name`, through the symbol it resolves to if it does but for a type of this run,
+    /// which keeps its name (dotty's name designator).
     fn named_ref(&mut self, prefix: TypeId, name: NameId, is_type: bool) -> Result<(), Refusal> {
-        if let Some(s) = self.u.resolve(prefix, name, is_type) {
+        let resolved = self.u.resolve(prefix, name, is_type);
+        if let Some(s) = resolved.filter(|&s| !is_type || !self.is_locally_defined(s)) {
             return self.sym_ref(Some(prefix), s);
         }
         let info = (!is_type).then(|| self.u.term_refinement_named(prefix, name));

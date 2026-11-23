@@ -3,6 +3,7 @@
 //! The bounds the selector gives the types a typed pattern binds (dotty's
 //! `constrainPatternType` on pattern-bound symbols).
 
+use super::super::dependent_results::has_wildcard;
 use super::super::type_ops::TypeOps;
 use super::super::{Pt, Typer};
 use super::Narrowing;
@@ -124,9 +125,10 @@ fn related_alternatives(t: &mut Typer, pat: TypeId, sel: TypeId) -> usize {
 }
 
 /// Tells whether pattern type `pat` against `sel` constrains every type argument of their
-/// common base class, a wildcard argument by its bounds: `pat`'s class final or a case class, or
-/// that base class's parameters invariant (dotty's `assumeInvariantRefinement`, the variant
-/// arguments otherwise left unconstrained); never for an opaque type seen from outside.
+/// common base class: `pat`'s class final or a case class, or that base class's parameters
+/// invariant (dotty's `assumeInvariantRefinement`, the variant arguments otherwise left
+/// unconstrained); a wildcard argument of `sel` only where it bounds a pattern-bound type from
+/// above; never for an opaque type seen from outside.
 pub fn refines_invariantly(t: &mut Typer, pat: TypeId, sel: TypeId) -> bool {
     let sel = t.dealiased(sel);
     if let Type::Or(a, b, _) = *t.u.ty(sel) {
@@ -140,6 +142,9 @@ pub fn refines_invariantly(t: &mut Typer, pat: TypeId, sel: TypeId) -> bool {
     if t.is_opaque_ref(pat) || t.is_opaque_ref(widened) {
         return false;
     }
+    if has_wildcard(t.u, widened) && !t.wildcards_bound_pattern_types(pat, widened) {
+        return false;
+    }
     let (Some(p), Some(s)) = (t.u.class_symbol(pat), t.u.class_symbol(widened)) else { return false };
     let flags = t.u.symbol(p).flags;
     if flags.has(tasty::tags::FINAL) || flags.has(tasty::tags::CASE) {
@@ -151,12 +156,15 @@ pub fn refines_invariantly(t: &mut Typer, pat: TypeId, sel: TypeId) -> bool {
 
 /// Replaces the arguments at variant parameters of class or opaque type application `sel` by
 /// `?` and drops its `Null` parts, as `Map[K, V]` becomes `Map[K, ?]`, since
-/// `constrainSimplePatternType` leaves those arguments unconstrained; `None` if `sel` has no
-/// invariant parameter.
+/// `constrainSimplePatternType` leaves those arguments unconstrained; `None` if `sel` has a
+/// wildcard argument or no invariant parameter.
 pub fn without_variant_args(t: &mut Typer, sel: TypeId) -> Option<TypeId> {
     let sel = t.strip_null(sel);
     let sel = t.dealiased(sel);
     let sel = t.u.widen(sel);
+    if has_wildcard(t.u, sel) {
+        return None;
+    }
     let (tycon, args) = t.u.applied(sel).map(|(tycon, args)| (tycon, args.to_vec()))?;
     let class = match t.is_opaque_ref(tycon) {
         true => t.referenced(tycon)?,

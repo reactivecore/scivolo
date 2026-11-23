@@ -141,6 +141,16 @@ fn a_javalib_bind_of_scala_s_exception_alias_has_the_alias_type() {
 }
 
 #[test]
+fn a_javalib_class_read_by_name_from_tasty_is_pickled_by_name() {
+    let user = "package java.lang\nclass Thread extends Runnable { def run(): Unit = () }\nobject Thread {\n  \
+                def t(): Thread = scala.scalanative.runtime.NativeThread.currentThread match {\n    \
+                case null => null\n    case th => th\n  }\n}";
+    let Some(shown) = javalib_ast(&[("thread.scala", user)]) else { return };
+    let bind = shown.lines().skip_while(|l| !l.contains("BIND th@")).nth(1).unwrap_or_default();
+    assert_eq!(bind.trim(), "java.lang.Thread", "{shown}");
+}
+
+#[test]
 fn a_javalib_jdk_annotation_of_a_local_value_names_its_argument() {
     let user = "package java.io\nobject W {\n  def s(x: AnyRef): Int = { @SuppressWarnings(Array(\"unchecked\")) val y = x; 1 }\n}";
     let Some(shown) = javalib_ast(&[("w.scala", user)]) else { return };
