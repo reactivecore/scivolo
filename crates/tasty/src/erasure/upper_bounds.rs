@@ -13,8 +13,8 @@ impl Universe {
     /// until its constructor is no such parameter; under Scala 2 erasure, also each parameter that
     /// is a part of an intersection (`C & SeqOps[A, CC, C]`), as Scala 2 erases such a part by its
     /// bound; an intersection bound (`C <: A & B` in `C & D`) stays one part of the outer
-    /// intersection, as the bounds of `C`; a match type is reduced before its parameters are
-    /// replaced.
+    /// intersection, as the bounds of `C`; a match type is reduced with its parameters abstract,
+    /// and kept if it does not reduce.
     pub fn upper_bound(&mut self, t: TypeId, bounds: &[(Binder, Vec<TypeId>)]) -> TypeId {
         self.upper_bound_except(t, bounds, &[])
     }
@@ -30,8 +30,11 @@ impl Universe {
             |b: Binder, i: u32| bounds.iter().find(|(binder, _)| *binder == b)?.1.get(i as usize).copied();
         let mut t = self.map_type(t, &mut |u, x| {
             if u.is_match_type(x) {
-                let reduced_or_bound = u.match_reduced_or_bound(x);
-                return Some(u.upper_bound_except(reduced_or_bound, bounds, reduced));
+                let m = u.dealias(x);
+                return Some(match u.try_normalize(m) {
+                    Some(r) => u.upper_bound_except(r, bounds, reduced),
+                    None => x,
+                });
             }
             u.upper_bound_part(x, bounds, reduced)
         });
@@ -93,17 +96,6 @@ impl Universe {
         }
         let d = self.dealias(t);
         matches!(self.ty(d), Type::Match { .. })
-    }
-
-    /// Match type `t` (or an alias of one) reduced with the type parameters in its scrutinee
-    /// abstract, else its bound.
-    fn match_reduced_or_bound(&mut self, t: TypeId) -> TypeId {
-        let m = self.dealias(t);
-        match (self.try_normalize(m), *self.ty(m)) {
-            (Some(r), _) => r,
-            (None, Type::Match { bound, .. }) => bound,
-            (None, _) => m,
-        }
     }
 
     /// Part `p` of an intersection under Scala 2 erasure: a type parameter by its upper bound, an

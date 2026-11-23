@@ -42,7 +42,8 @@ def oracle(key, files):
            str(WORK / key / "ws"), "-d", str(out), *map(str, files)]
     code, stdout, stderr = run(cmd, TIMEOUT * 5)
     if code != 0:
-        return None, next((l for l in (stdout + stderr).splitlines() if "rror" in l), "")[:160]
+        error = next((l for l in (stdout + stderr).splitlines() if "rror" in l), "")
+        return None, re.sub(r"\x1b\[\d+m|\S*/", "", error).strip()[:160]
     stamp.write_text(digest)
     return out, ""
 
