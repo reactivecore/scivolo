@@ -6,6 +6,7 @@
 //! value, set in the class's `<clinit>` and again by the object's constructor; on Scala.js a
 //! static getter per value.
 
+use super::getters::is_param_accessor;
 use crate::definitions::symbol;
 use crate::symbols::has;
 use crate::{Lower, Result, unsupported};
@@ -27,8 +28,7 @@ pub fn add(l: &mut Lower, td: TNodeId, classes: &[TNodeId]) -> Result<()> {
         return Ok(());
     }
     if l.backend == crate::Backend::Js {
-        let getters: Vec<TNodeId> = values.into_iter().map(|v| static_getter(l, class, module, v)).collect();
-        super::outer_traits::append(l, td, &getters);
+        add_static_getters(l, td, module, &values);
         return Ok(());
     }
     let Some(&module_td) = classes.iter().find(|&&c| l.tpd.sym(c) == Some(module_class)) else {
@@ -57,8 +57,25 @@ pub fn add(l: &mut Lower, td: TNodeId, classes: &[TNodeId]) -> Result<()> {
     Ok(())
 }
 
-/// `@static def v(): E = module.v` in enum class `class`, for enum value `v` of object `module`.
-fn static_getter(l: &mut Lower, class: SymbolId, module: SymbolId, v: SymbolId) -> TNodeId {
+/// Adds a static getter per enum value of `values` of object `module` to enum class definition
+/// `td`, after its parameters' values, at the end of its parents.
+fn add_static_getters(l: &mut Lower, td: TNodeId, module: SymbolId, values: &[SymbolId]) {
+    let class = l.tpd.sym(td).expect("a class definition's symbol");
+    let Tree::TypeDef { rhs: template, .. } = *l.tpd.tree(td) else { unreachable!("a class definition") };
+    let Tree::Template { constr, parents, self_, body } = *l.tpd.tree(template) else { return };
+    let spans = l.tpd.items(parents).iter().map(|&p| l.tpd.span(p));
+    let at = spans.fold(Span::NONE, Span::union).end_pos();
+    let getters: Vec<TNodeId> = values.iter().map(|&v| static_getter(l, class, module, v, at)).collect();
+    let mut stats = l.tpd.items(body).to_vec();
+    let params = stats.iter().take_while(|&&s| l.tpd.sym(s).is_some_and(|p| is_param_accessor(l, p))).count();
+    stats.splice(params..params, getters);
+    let body = l.tpd.list(&stats);
+    l.tpd.get_mut(template).tree = Tree::Template { constr, parents, self_, body };
+}
+
+/// `@static def v(): E = module.v` in enum class `class` at `at`, for enum value `v` of object
+/// `module`.
+fn static_getter(l: &mut Lower, class: SymbolId, module: SymbolId, v: SymbolId, at: Span) -> TNodeId {
     let name = l.u.symbol(v).name.clone();
     let flags = Flags::default().with(STATIC).with(ENUM);
     let getter = l.u.define(symbol(&name, Kind::Def, class, flags));
@@ -73,7 +90,7 @@ fn static_getter(l: &mut Lower, class: SymbolId, module: SymbolId, v: SymbolId) 
     let qualifier = l.ident(module, Span::NONE);
     let value = l.select(qualifier, v, Span::NONE);
     let tpt = l.type_tree(tpe, Span::NONE);
-    l.build().def_def(getter, &[&[]], tpt, Some(value), Span::NONE)
+    l.build().def_def(getter, &[&[]], tpt, Some(value), at)
 }
 
 /// `f = value`.

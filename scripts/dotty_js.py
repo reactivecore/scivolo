@@ -150,10 +150,12 @@ def write(filter_, mode, new):
 
 
 def main(filter_, mode, linker, jars):
-    todo = []
-    for name, groups, _, _ in tests(filter_, "run"):
+    todo, all_ = [], list(tests(filter_, "run"))
+    files = {n for n, g, _, _ in all_ if g and g[0] and g[0][0].parent.name == "run"}
+    for name, groups, _, _ in all_:
         check = shared("ref/scala3/tests/run") / f"{name}.check"
-        todo.append((name, groups, check if check.exists() else None))
+        is_dir = groups and groups[0] and groups[0][0].parent.name != "run"
+        todo.append((name + "-dir" if is_dir and name in files else name, groups, check if check.exists() else None))
     with concurrent.futures.ThreadPoolExecutor(JOBS) as pool:
         results = list(pool.map(lambda t: one(*t, mode, linker, jars), todo))
     write(filter_, mode, {t[0]: r for t, r in zip(todo, results)})
