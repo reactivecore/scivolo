@@ -51,7 +51,7 @@ fn programs_against_a_library_jar_lower_as_scala_native_compiles_them() {
         eprintln!("skipped: the library jars are not in ref/libs");
         return;
     }
-    for program in ["superlib", "bridgelib"] {
+    for program in ["superlib", "bridgelib", "traitlib"] {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join(program);
         lowers_as_scala_native(&[&jars[..], &[dir.join("lib/lib.jar")]].concat(), &dir, program);
     }

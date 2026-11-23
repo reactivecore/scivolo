@@ -1,0 +1,6 @@
+ctx 1
+List(mixed 3)
+0
+public java.lang.String Erasedcontexts$.ctx(int)
+public scala.collection.immutable.List<java.lang.String> Erasedcontexts$.mixed(int,int)
+public int Erasedcontexts$.risky(int)

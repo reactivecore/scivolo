@@ -48,7 +48,10 @@ impl TreePickler<'_> {
         };
         self.with_length(TEMPLATE, &mut |p| {
             p.params(&params)?;
-            parents.iter().try_for_each(|&t| p.tree(t))?;
+            let outer = std::mem::replace(&mut p.parents_of, class);
+            let pickled = parents.iter().try_for_each(|&t| p.tree(t));
+            p.parents_of = outer;
+            pickled?;
             if let Some(s) = self_ {
                 p.self_def(s)?;
             }

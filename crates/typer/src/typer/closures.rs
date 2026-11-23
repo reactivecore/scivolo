@@ -63,7 +63,7 @@ impl Typer<'_> {
                 return self.unsupported(p, "function parameter");
             };
             let callee_type = callee.as_ref().and_then(|types| self.callee_formal(formal(i), types[i]));
-            let tpt = match self.closure_param_tpt((p, tpt), formal(i), callee_type, ctx) {
+            let tpt = match self.closure_param_tpt((p, tpt), (formal(i), pt), callee_type, ctx) {
                 Ok(Some(tpt)) => tpt,
                 Ok(None) => {
                     let Some(error) = self.missing_param_type((id, p), (&params, body), pt, ctx) else {

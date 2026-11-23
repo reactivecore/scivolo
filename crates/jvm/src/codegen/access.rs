@@ -18,7 +18,7 @@ use typer::tpd::{List, TNodeId, Tree};
 impl Gen<'_, '_> {
     /// Loads field `f` of `qualifier`, or of the class `prefix` of an identifier without one, or
     /// stores the right-hand side of assignment `value` into it; returns the slots loaded. An
-    /// instance field is named in the qualifier's class.
+    /// instance field is named in its `field_receiver`.
     pub fn field(
         &mut self,
         b: &mut Body,
@@ -33,6 +33,7 @@ impl Gen<'_, '_> {
         }
         let desc = self.storage_descriptor(f);
         let instance = self.receiver(b, (f, false), qualifier, prefix)?;
+        let receiver = if instance { self.field_receiver(b, f, (qualifier, prefix)) } else { None };
         let op = match (instance, value) {
             (true, None) => FieldOp::GetField,
             (false, None) => FieldOp::GetStatic,
@@ -44,7 +45,7 @@ impl Gen<'_, '_> {
             self.cast_to_null(b, v, &desc);
             self.line(b, assign);
         }
-        let owner = match qualifier.filter(|_| instance).and_then(|q| self.receiver_class(q, f)) {
+        let owner = match receiver {
             Some(Receiver::Class(c)) => self.class_name(c),
             _ => self.member_owner(owner).0,
         };
@@ -55,7 +56,8 @@ impl Gen<'_, '_> {
 
     /// Loads the receiver of instance member `m` selected from `qualifier`, or of an identifier
     /// without one whose prefix is `this` of or object class `prefix`; returns whether `m` is an
-    /// instance member. The qualifier of a static member must be an object or `this`, whose load
+    /// instance member. The qualifier of a static member must be idempotent (dotty's
+    /// `isIdempotentExpr`: a stable path such as an object, `this` or a local value), whose load
     /// is elided, as that of a member of an object standing for a JDK class's static members.
     /// A value `m` that is `called` is its getter's call.
     pub fn receiver(
@@ -74,9 +76,8 @@ impl Gen<'_, '_> {
         }
         match qualifier {
             Some(q) if static_ => {
-                let pure = matches!(self.l.tpd.tree(q), Tree::This { .. })
-                    || self.l.tpd.sym(q).is_some_and(|s| self.l.u.is_module(s) || self.l.u.is_class(s));
-                if !pure {
+                let object = self.l.tpd.sym(q).is_some_and(|s| self.l.u.is_module(s) || self.l.u.is_class(s));
+                if !object && !lower::is_idempotent(self.l, q) {
                     return unsupported(self.l.tpd.span(q), "a static member of a qualifier with effects");
                 }
             }

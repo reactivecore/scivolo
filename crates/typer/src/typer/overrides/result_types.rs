@@ -6,7 +6,8 @@
 
 use super::super::Typer;
 use super::clauses::split_bounds;
-use super::result_conformance::{conforms_overridden, result_conforms};
+use super::overriding_aliases::conforms_overridden;
+use super::result_conformance::result_conforms;
 use super::{OverrideChecks, overridable};
 use names::{name_kinds, nme};
 use syntax::ast::flags as f;

@@ -3,8 +3,9 @@
 //! The branches of conditionals, `try`s and switches typed by `Erasure`.
 
 use super::adapt::erased_type;
-use super::casts::type_of;
+use super::casts::{class_named, type_of};
 use super::erasure::typed;
+use crate::definitions::type_ref;
 use crate::{Lower, Result, unsupported};
 use tasty::Erased;
 use typer::tpd::{List, MatchKind, TNodeId, Tree};
@@ -49,10 +50,10 @@ pub fn typed_switch(l: &mut Lower, selector: TNodeId, cases: List) -> Result<Tre
     Ok(Tree::Match { selector: Some(typed(l, selector, None)?), cases, kind: MatchKind::Plain })
 }
 
-/// The branches of conditional or `try` `t`, typed against `pt` if a reference is expected or `t`
-/// is of type `Nothing`, else against the erasure of `t`'s type; `t` then of the erased lub of
-/// their classes if they were typed against a reference, of `pt` if it was of type `Nothing` and
-/// a branch is not.
+/// The branches of conditional or `try` `t`, typed against `pt` if a reference or a value class's
+/// value is expected or `t` is of type `Nothing`, else against the erasure of `t`'s type; `t` then
+/// of the value class expected, of the erased lub of their classes if they were typed against a
+/// reference, of `pt` if it was of type `Nothing` and a branch is not.
 pub fn typed_branches(
     l: &mut Lower,
     t: TNodeId,
@@ -65,15 +66,22 @@ pub fn typed_branches(
     }
     let own = l.u.erase_value(l.tpd.tpe(t));
     let nothing = own == Erased::Nothing;
-    let expected = match pt.filter(|p| reference(p) || nothing) {
+    let expected = match pt.filter(|p| reference(p) || nothing || matches!(p, Erased::Value(..))) {
         Some(p) => p.clone(),
-        None => own,
+        None => own.clone(),
     };
     let mut out = Vec::new();
     for &b in branches {
         out.push(typed(l, b, Some(&expected))?);
     }
-    if nothing && !reference(&expected) && out.iter().any(|&b| erased_type(l, b) != Erased::Nothing) {
+    let falls_through = out.iter().any(|&b| erased_type(l, b) != Erased::Nothing);
+    if let Erased::Value(name, _) = &expected
+        && own != expected
+        && (falls_through || !nothing)
+        && let Some(class) = class_named(l, name)
+    {
+        l.tpd.get_mut(t).tpe = Some(type_ref(l.u, class));
+    } else if nothing && !reference(&expected) && falls_through {
         l.tpd.get_mut(t).tpe = Some(match expected {
             Erased::Unit => l.u.class_ref(tasty::defn::UNIT),
             ref e => type_of(l, e),

@@ -10,7 +10,9 @@ const SOURCE: &str = r#"package sigs
 class Meter(val v: Double) extends AnyVal
 class Name(val s: String) extends AnyVal
 class Box[A](val a: A)
-trait HK[F[_]]
+trait HK[F[_]] {
+  def hkArr(x: Array[F[Int]]): Array[F[Int]] = x
+}
 trait Variant[+A, -B]
 class Bounded[A <: Comparable[A]]
 trait Marker
@@ -40,6 +42,9 @@ class Sigs[A] {
   def meterBound[B <: Meter](b: B): B = b
   def hk[F[_]](f: F[Int]): F[String] = ???
   def hkBound[F[X] <: List[X]](f: F[A]): F[Int] = ???
+  def hkArr[F[_]](x: Array[F[Int]]): Array[F[Int]] = x
+  def hkArrNested[F[_], G[_]](x: Array[F[G[Int]]]): Array[Array[F[Int]]] = ???
+  def hkArrBound[F[X] <: List[X]](x: Array[F[Int]]): Array[F[Int]] = x
   def wildcard(x: Box[?]): Box[? <: A] = ???
   def lower(x: Box[? >: String]): Unit = ()
   def boxed(x: List[Int]): Map[Long, Unit] = ???
@@ -60,6 +65,14 @@ class Sigs[A] {
   def nothing: Nothing = ???
   def anyRef(x: AnyRef, y: Any): Object = x
   def nestedValue(g: Gen[Meter]): Gen[Meter] = g
+  def genUnion(g: Gen[3 | 4]): Gen[3 | 4] = g
+  def genUnionBound[T <: 3 | 4](g: Gen[T]): Gen[T] = g
+  def genIntUnion(g: Gen[Int | Int]): Int = 1
+  def genMixedBound[T <: Int | Long](g: Gen[T]): Gen[T] = g
+  def genNestedNothing(g: Gen[(Nothing | Nothing) | Int]): Gen[(Nothing | Nothing) | Int] = g
+  def genNothingBound[T <: Nothing | Int](g: Gen[T]): Gen[T] = g
+  def genNothingChain[U <: Nothing | Int, T <: U](g: Gen[T]): Gen[T] = g
+  def arrNothingBound[T <: Nothing | Int](a: Array[T]): Array[T] = a
 }
 
 class Gen[A](val a: A) extends AnyVal
@@ -198,6 +211,17 @@ const METHODS: &[(&str, &str, Option<&str>)] = &[
     ("Sigs", "unitAlias", Some("(Lscala/collection/immutable/List<Ljava/lang/Object;>;)V")),
     ("Sigs", "meterBound", Some("<B:Lsigs/Meter;>(D)D")),
     ("Sigs", "nestedValue", Some("(D)D")),
+    ("Sigs", "genUnion", None),
+    ("Sigs", "genUnionBound", Some("<T:Ljava/lang/Object;>(Ljava/lang/Integer;)Ljava/lang/Integer;")),
+    ("Sigs", "genIntUnion", None),
+    ("Sigs", "genMixedBound", Some("<T:Ljava/lang/Object;>(TT;)TT;")),
+    ("Sigs", "genNestedNothing", None),
+    ("Sigs", "genNothingBound", Some("<T:Ljava/lang/Object;>(Ljava/lang/Integer;)Ljava/lang/Integer;")),
+    (
+        "Sigs",
+        "genNothingChain",
+        Some("<U:Ljava/lang/Object;T:Ljava/lang/Object;>(Ljava/lang/Integer;)Ljava/lang/Integer;"),
+    ),
     ("Sigs", "hk", Some("<F:Ljava/lang/Object;>(Ljava/lang/Object;)Ljava/lang/Object;")),
     (
         "Sigs",
@@ -205,6 +229,21 @@ const METHODS: &[(&str, &str, Option<&str>)] = &[
         Some(
             "<F:Lscala/collection/immutable/List<Ljava/lang/Object;>;>(Lscala/collection/immutable/List<TA;>;)\
              Lscala/collection/immutable/List<Ljava/lang/Object;>;",
+        ),
+    ),
+    ("Sigs", "hkArr", Some("<F:Ljava/lang/Object;>(Ljava/lang/Object;)Ljava/lang/Object;")),
+    (
+        "Sigs",
+        "hkArrNested",
+        Some("<F:Ljava/lang/Object;G:Ljava/lang/Object;>(Ljava/lang/Object;)[Ljava/lang/Object;"),
+    ),
+    (
+        "Sigs",
+        "hkArrBound",
+        Some(
+            "<F:Lscala/collection/immutable/List<Ljava/lang/Object;>;>\
+             ([Lscala/collection/immutable/List<Ljava/lang/Object;>;)\
+             [Lscala/collection/immutable/List<Ljava/lang/Object;>;",
         ),
     ),
     ("Sigs", "wildcard", Some("(Lsigs/Box<*>;)Lsigs/Box<+TA;>;")),
@@ -265,12 +304,19 @@ const METHODS: &[(&str, &str, Option<&str>)] = &[
 /// The method descriptors of `SOURCE` that dotty writes, where erasure follows a chain of bounds.
 const DESCRIPTORS: &[(&str, &str, &str)] = &[
     ("Sigs", "chainTrait", "(Ljava/lang/Comparable;)V"),
+    ("Sigs", "genNothingBound", "(Ljava/lang/Integer;)Ljava/lang/Integer;"),
+    ("Sigs", "genNothingChain", "(Ljava/lang/Integer;)Ljava/lang/Integer;"),
+    ("Sigs", "arrNothingBound", "(Ljava/lang/Object;)Ljava/lang/Object;"),
     ("Sigs", "chainClass", "(Lsigs/Box;)V"),
     ("Sigs", "chainArray", "([Lsigs/Marker;)[Lsigs/Marker;"),
     ("Sigs", "chainInt", "(I)I"),
     ("Sigs", "chainKind", "([Lscala/collection/immutable/Seq;)V"),
     ("Sigs", "chainIdentity", "(Ljava/io/Serializable;)V"),
     ("Sigs", "identityInt", "(I)I"),
+    ("Sigs", "hkArr", "(Ljava/lang/Object;)Ljava/lang/Object;"),
+    ("Sigs", "hkArrNested", "(Ljava/lang/Object;)[Ljava/lang/Object;"),
+    ("Sigs", "hkArrBound", "([Lscala/collection/immutable/List;)[Lscala/collection/immutable/List;"),
+    ("HK", "hkArr", "(Ljava/lang/Object;)Ljava/lang/Object;"),
     ("Refined", "one", "(J)J"),
     ("Refined", "arr", "([J)[J"),
     ("Refined", "arrB", "([J)[J"),

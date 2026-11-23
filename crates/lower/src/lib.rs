@@ -24,12 +24,13 @@ pub use isolated::{FileRefusal, Isolated, compile_isolated, compile_sources_isol
 pub use options::Options;
 pub use output::NirFile;
 pub use phases::adapt::erased_type;
+pub use phases::eval_once::is_idempotent;
 pub use phases::java_enums::derives_from_java_enum;
 pub use phases::pure_stats::is_pure_statement;
 pub use phases::sam::abstract_methods;
 pub use phases::same_run::bridges as same_run_bridges;
 use rustc_hash::{FxHashMap, FxHashSet};
-pub use symbols::{is_erased, is_jdk_object};
+pub use symbols::{is_erased, is_java_field, is_jdk_object};
 use syntax::ast::Span;
 use syntax::config::Config;
 use syntax::diag::Diagnostics;
@@ -263,8 +264,10 @@ pub fn lower_trees<R>(
 ) -> Result<R> {
     let rules = file_match_type_rules(cfgs);
     let outer = std::mem::replace(&mut u.match_type_rules, rules);
+    let outer_view = u.set_view(tasty::SymbolView::Lowering);
     let lowered =
         lower_with_rules(u, (tpd, warnings), root, (names, fresh), (sources, cfgs), (backend, generate));
+    u.set_view(outer_view);
     u.match_type_rules = outer;
     lowered
 }
@@ -428,6 +431,11 @@ impl<'a> Lower<'a> {
         self.bridges.contains(&m)
     }
 
+    /// Whether `m` is a value class's extension method `ExtensionMethods` made.
+    pub fn is_extension_method(&self, m: SymbolId) -> bool {
+        self.extensions.values().any(|&e| e == m)
+    }
+
     /// Whether `m` is a varargs forwarder `ElimRepeated` made (dotty's `JavaVarargs`).
     pub fn is_varargs_forwarder(&self, m: SymbolId) -> bool {
         self.varargs_forwarders.contains(&m)
@@ -564,5 +572,11 @@ impl<'a> Lower<'a> {
             && base.len() < sym.name.len()
             && base.ends_with(names::name_kinds::BITMAP_PREFIX);
         flag || self.lazy_members.values().any(|m| m.field == s)
+    }
+
+    /// Whether erasure typed the branches of conditional or `try` `t` against a reference, its
+    /// type's value class then boxed.
+    pub fn has_boxed_type(&self, t: TNodeId) -> bool {
+        self.boxed_types.contains(&t)
     }
 }

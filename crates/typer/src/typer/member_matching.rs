@@ -35,15 +35,8 @@ impl Typer<'_> {
         if !self.u.info_matches_in_refchecks(site, m, d, java) {
             return false;
         }
-        let varargs_forwarder = !java.0 && java.1 && self.has_repeated_param(m);
+        let varargs_forwarder = !java.0 && java.1 && self.u.has_repeated_param(m);
         varargs_forwarder || self.u.parameters_agree(site, m, d)
-    }
-
-    /// Whether method `s` has a repeated parameter `T*`.
-    fn has_repeated_param(&mut self, s: SymbolId) -> bool {
-        let info = self.u.info(s);
-        let params: Vec<TypeId> = self.u.param_clauses(info).into_iter().flat_map(|(_, ps)| ps).collect();
-        params.into_iter().any(|p| self.u.repeated_elem(p).is_some())
     }
 
     /// Whether `s` is a Java member or a member of a JDK class.

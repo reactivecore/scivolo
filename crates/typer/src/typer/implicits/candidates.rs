@@ -146,16 +146,6 @@ pub fn candidate_ref(t: &mut Typer<'_>, c: Candidate, span: Span, ctx: Ctx) -> R
     if !accessible && t.needs_inline_accessor(c.sym, ctx) {
         return Err("inaccessible implicit");
     }
-    let package_object = t.u.symbol(c.sym).owner.filter(|&o| crate::defn::is_named_package_object(t.u, o));
-    let through_object = |t: &mut Typer<'_>, p: Option<Type>, o: SymbolId| match p {
-        Some(Type::Package(_)) => true,
-        Some(Type::This(c)) => match *t.u.ty(c) {
-            Type::Package(_) => true,
-            Type::Sym(_, s) => s == o || t.u.symbol(s).is_package(),
-            _ => false,
-        },
-        _ => false,
-    };
     let prefix = c.prefix.map(|p| *t.u.ty(p));
     let owner = t.u.symbol(c.sym).owner.filter(|&o| t.u.is_class(o));
     if let (Some(Type::Package(p)), Some(owner)) = (&prefix, owner)
@@ -163,13 +153,15 @@ pub fn candidate_ref(t: &mut Typer<'_>, c: Candidate, span: Span, ctx: Ctx) -> R
     {
         return Err(INHERITED_THROUGH_PACKAGE);
     }
-    let tpe = match (prefix, package_object) {
-        (_, Some(o)) if through_object(t, prefix, o) => {
-            let class = crate::defn::type_ref(t.u, o);
-            let this = t.u.intern_type(Type::This(class));
-            t.u.intern_type(Type::Sym(Some(this), c.sym))
-        }
-        _ => t.types().ref_type(c.prefix, c.sym),
+    let owner_object = owner.filter(|&o| crate::defn::is_named_package_object(t.u, o));
+    let direct = c.prefix.is_some_and(|p| match *t.u.ty(crate::defn::package_ref(t.u, p)) {
+        Type::Package(_) => crate::defn::selected_package_object(t.u, p, c.sym).is_some(),
+        Type::This(c) => owner_object.is_some() && t.u.class_symbol(c) == owner_object,
+        _ => false,
+    });
+    let tpe = match direct {
+        true => t.u.intern_type(Type::Sym(c.prefix, c.sym)),
+        false => t.types().ref_type(c.prefix, c.sym),
     };
     let through_path = !t.term_prefix_is_elidable(c.prefix, c.sym, ctx);
     if through_path && c.prefix.and_then(|p| t.path_tree_from(p, span, MAX_PATH_DEPTH, Some(ctx))).is_none() {

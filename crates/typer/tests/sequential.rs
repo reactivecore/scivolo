@@ -420,6 +420,11 @@ fn overrides_with_incompatible_types() {
         "abstract class A { def y: Int }\ntrait T { def y: String = \"\" }\nclass B extends A with T\n",
         "trait T { def y: Int }\ntrait U { def y: String }\nabstract class B extends T with U\n",
         "abstract class X extends ThreadLocal[Int] with java.util.function.Supplier[String]\n",
+        "class T { type This[X] <: T }\nclass A { def p(t: T): t.This[String] = ??? }\nclass B extends A { override def p(t: T): t.This[Int] = ??? }\n",
+        "class P { type T }\nobject Z extends P\nclass A { def f(x: P): x.T = ??? }\nclass B extends A { override def f(y: P): Z.T = ??? }\n",
+        "class P { type T }\nclass A { def f(x: P, y: P): x.T = ??? }\nclass B extends A { override def f(x: P, y: P): y.T = ??? }\n",
+        "class P\nobject Z extends P\nclass A { def f(x: P): x.type = x }\nclass B extends A { override def f(y: P): Z.type = Z }\n",
+        "class T { type This[X] <: T }\nclass A { def p(t: T)(u: T): t.This[String] = ??? }\nclass B extends A { override def p(t: T)(u: T): u.This[String] = ??? }\n",
     ];
     for text in incompatible {
         assert_eq!(
@@ -447,6 +452,9 @@ fn overrides_with_incompatible_types() {
         "class D extends java.util.AbstractList[Int] { def get(i: Int): Int = 1; def size = 0 }\n",
         "class A { def y[X](x: X): List[X] = Nil }\nclass B extends A { override def y[Z](x: Z): List[Z] = Nil }\n",
         "class A { def self: A = this }\nclass B extends A { override def self: this.type = this }\n",
+        "class T { type This[X] <: T }\nobject O { type S = String }\nclass A { def p(t: T): t.This[String] = ??? }\nclass B extends A { override def p(t: T): t.This[O.S] = ??? }\n",
+        "class T { type This[X] <: T }\nclass A { def p[X](t: T): t.This[X] = ??? }\nclass B extends A { override def p[Y](t: T): t.This[Y] = ??? }\n",
+        "class P { type T <: AnyRef }\nclass A { def f(x: P): AnyRef = ??? }\nclass B extends A { override def f(y: P): y.T = ??? }\n",
         "abstract class A { type T; def t: T }\nclass B extends A { type T = Int; def t: Int = 1 }\n",
         "trait T { def y: AnyRef }\nclass B extends T { def y = \"s\" }\n",
         "abstract class A { def y: Int }\ntrait T extends A { def y: Int = 2 }\nclass B extends A with T\n",

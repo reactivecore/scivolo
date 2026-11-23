@@ -7,7 +7,7 @@
 use super::type_ops::TypeOps;
 use super::{Typer, Widen};
 use crate::constraint::Constraint;
-use tasty::{NOTHING, Type, TypeId, TypeVars, Universe, VarId};
+use tasty::{Type, TypeId, TypeVars, Universe, VarId};
 
 /// `t` with the type variables that have instances in `constraint` replaced by them once, a
 /// skolem keeping its identity; with `keep`, a variable applied to arguments whose instance is a
@@ -159,11 +159,26 @@ impl Typer<'_> {
     /// lower bound maximized where it occurs contravariantly, one without minimized where it
     /// occurs covariantly, or invariantly without upper bound.
     pub fn fully_defined_as(&mut self, t: TypeId, bottom_ok: bool) -> Result<TypeId, &'static str> {
+        self.fully_defined_within(t, bottom_ok, usize::MAX)
+    }
+
+    /// `fully_defined`, the variables made from the `fresh`th on left open.
+    pub fn fully_defined_before(&mut self, t: TypeId, fresh: usize) -> Result<TypeId, &'static str> {
+        self.fully_defined_within(t, false, fresh)
+    }
+
+    fn fully_defined_within(
+        &mut self,
+        t: TypeId,
+        bottom_ok: bool,
+        fresh: usize,
+    ) -> Result<TypeId, &'static str> {
         for _ in 0..64 {
             let t = self.zonk(t);
             let mut open = Vec::new();
             self.u.map_type(t, &mut |u, part| {
                 if let Some(v) = u.var(part)
+                    && (v.0 as usize) < fresh
                     && !open.contains(&v)
                 {
                     open.push(v);
@@ -180,11 +195,12 @@ impl Typer<'_> {
                 }
                 let (lo, hi) = self.constraint.bounds(v);
                 let variance = variances.get(&v.0).copied().unwrap_or(0);
-                let from_below = match (self.constraint.direction(self.u, v), lo != NOTHING) {
-                    (0, true) => variance >= 0,
-                    (0, false) => bottom_ok && (variance > 0 || variance == 0 && self.is_exactly_any(hi)),
-                    (direction, _) => direction < 0,
-                };
+                let from_below =
+                    match (self.constraint.direction(self.u, v), self.constraint.has_lower_bound(v, lo)) {
+                        (0, true) => variance >= 0,
+                        (0, false) => bottom_ok && (variance > 0 || variance == 0 && self.is_exactly_any(hi)),
+                        (direction, _) => direction < 0,
+                    };
                 self.instantiate_var_as(v, from_below, true)?;
             }
         }

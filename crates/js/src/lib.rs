@@ -2,6 +2,7 @@
 //! and TASTy (ADR 0129).
 
 mod codegen;
+pub mod link;
 
 use lower::output::Pickles;
 use lower::{Lower, Result};

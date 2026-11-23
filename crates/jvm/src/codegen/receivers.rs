@@ -3,6 +3,7 @@
 //! The class a virtual call or a field access names (dotty's `receiverClass` of `genApply` and
 //! `genCallMethod`).
 
+use super::body::Body;
 use super::callee::Receiver;
 use super::descriptors::{descriptor, internal, method_descriptor};
 use super::{Gen, is_static_member};
@@ -75,6 +76,30 @@ impl Gen<'_, '_> {
                 Some(Receiver::Class(if trait_override && self.overrides_object(m) { owner } else { c }))
             }
             _ => None,
+        }
+    }
+
+    /// The class an access of instance field `f` of `qualifier`, or of the class `prefix` of an
+    /// identifier without one, names; none for its owner. Casts a loaded receiver of a trait to
+    /// the field's class outside traits, as dotty's erasure casts `this` of a trait extending it.
+    pub fn field_receiver(
+        &mut self,
+        b: &mut Body,
+        f: SymbolId,
+        (qualifier, prefix): (Option<TNodeId>, Option<SymbolId>),
+    ) -> Option<Receiver> {
+        let owner = self.l.u.symbol(f).owner?;
+        let receiver = match qualifier {
+            Some(q) => self.receiver_class(q, f),
+            None => prefix.map(Receiver::Class),
+        };
+        match receiver {
+            Some(Receiver::Class(c)) if self.l.u.is_trait(c) && !self.l.u.is_trait(owner) => {
+                let class = self.member_owner(owner).0;
+                b.code.checkcast(b.pool, &class);
+                None
+            }
+            r => r,
         }
     }
 

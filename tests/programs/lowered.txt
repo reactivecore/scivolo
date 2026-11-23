@@ -244,3 +244,6 @@ implicitchoice
 closureviews
 ofdims
 staticvallambdas
+singletonarrays
+nothingunionbounds
+hkarrays

@@ -140,6 +140,12 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
     ("mirrorparents", &["Star", "Mark", "Solo"]),
     ("metatargets", &["MetaTargets"]),
     ("doccomments", &["scala/probe/Documented", "scala/probe/Shape"]),
+    ("annotatedsetters", &["Tree"]),
+    ("pkgimplicits", &["other/Outside", "probe/lib/Inside"]),
+    ("multivals", &["MultiVals"]),
+    ("inlinedshares", &["InlinedShares"]),
+    ("parentimplicits", &["Derived", "Plain"]),
+    ("genericimplicits", &["GenericImplicits"]),
 ];
 
 /// The trees, positions and flag attributes of the classes of `DOTTY_TASTY` are dotty's: the
@@ -186,7 +192,16 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
 /// and of two annotations of one class a parameter or value keeps
 /// those meant for it (metatargets.scala), and each documented definition, local ones, auxiliary
 /// constructors, both halves of an object and a variable's setter among them, has its doc comment
-/// in the Comments section (doccomments.scala). Needs a JDK (java on the PATH), as dotty's did.
+/// in the Comments section (doccomments.scala), a variable's setter parameter takes the
+/// annotation tree of the variable's type tree (annotatedsetters.scala), a package object's
+/// implicit, also one it inherits, found in its package or through an import refers to it through
+/// the package (pkgimplicits.scala), and the variables
+/// of `val x, y: T` share one type tree and those of `val x, y = e` the identifiers and literals
+/// of `e` (multivals.scala), and the expansions of an inline method share the trees of its body
+/// they leave unchanged (inlinedshares.scala), and an implicit class parameter passed to a parent
+/// call is the constructor's parameter (parentimplicits.scala), and a generic implicit class's
+/// conversion shares its result type's arguments with its `new` (genericimplicits.scala). Needs a
+/// JDK (java on the PATH), as dotty's did.
 #[test]
 fn probes_pickle_as_dotty_s() {
     if Command::new("java").arg("-version").output().is_err() {

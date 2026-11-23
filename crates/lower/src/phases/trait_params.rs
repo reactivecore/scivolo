@@ -39,7 +39,7 @@ pub fn strip_params(l: &mut Lower, constr: TNodeId) {
     let binder = l.u.fresh_binder();
     let params: Vec<_> = lifted.iter().map(|&p| (l.u.interned_name(p), l.u.info(p))).collect();
     let info = l.u.intern_method(binder, &params, unit, false, false);
-    l.u.set_info(ctor, info);
+    l.u.set_lowered_info(ctor, info);
 }
 
 /// Parents `parents` of a class with each call of a trait's constructor a type, and the span and

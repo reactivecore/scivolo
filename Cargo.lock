@@ -702,6 +702,7 @@ version = "0.2.4"
 dependencies = [
  "clap",
  "scivolo-classfile",
+ "scivolo-dist",
  "scivolo-jvm",
  "scivolo-libs",
  "scivolo-lower",

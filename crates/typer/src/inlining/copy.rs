@@ -136,6 +136,7 @@ impl<'a> Inlining<'a> {
             self.note_inits(copy);
         }
         self.fold_constants(copy);
+        self.tpd.mark_if_unchanged(t, copy);
         Ok(copy)
     }
 

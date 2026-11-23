@@ -1,11 +1,16 @@
 //! Symbols defined outside TASTy (a script's) and what completes them.
 
+mod lowered;
+
+pub use lowered::SymbolView;
+
 use super::{Flags, Kind, Symbol, SymbolId, Universe};
 use crate::tags::PARAMsetter;
 use crate::types::TypeId;
 
 impl Universe {
-    /// Enters `s` into its owner; `s.tree` is `None` for a symbol without TASTy.
+    /// Enters `s` into its owner; `s.tree` is `None` for a symbol without TASTy. A class or package
+    /// member without TASTy entered in the `Transforms` view or later is hidden from typing.
     /// What `changed` drops is dropped when an owner already looked up by name gets a name new
     /// to it, a class member or a symbol without TASTy; the remembered erasures also when any
     /// owner gets a symbol with a run-time name, or one without TASTy other than a method or a
@@ -37,6 +42,10 @@ impl Universe {
         }
         if let Some(tree) = s.tree {
             self.by_tree.insert(tree, id);
+        }
+        let member = s.owner.is_some_and(|o| self.is_class(o) || self.symbol(o).kind == Kind::Package);
+        if member && !tasty && s.kind != Kind::Package && self.view >= SymbolView::Transforms {
+            self.transformed.insert(id);
         }
         self.symbols.push(s);
         id

@@ -90,7 +90,7 @@ impl Sig<'_> {
 
     /// Replaces a reference to a parameter of the method by its bounds in `t`, the parameters in
     /// its upper bound by theirs, also in the parts of a union such as `T | Null` and as the upper
-    /// bound of a wildcard such as `? <: T`.
+    /// bound of a wildcard such as `? <: T`; an application of one (`F[Int]`) by its upper bound.
     pub fn with_param_bounds(&mut self, t: TypeId) -> TypeId {
         if let Some((_, bounds)) = self.u.param_ref(t).and_then(|(b, i)| self.poly_param(b, i)) {
             let Some((lo, hi)) = self.u.bounds(bounds) else { return bounds };
@@ -107,6 +107,7 @@ impl Sig<'_> {
                 let hi = self.u.bounds(hi).map_or(hi, |(_, hi)| hi);
                 self.u.intern_type(Type::Bounds(lo, hi))
             }
+            Type::Applied(tycon, _) if self.u.param_ref(tycon).is_some() => self.upper_bounded(t),
             _ => t,
         }
     }

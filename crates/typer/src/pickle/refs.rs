@@ -47,6 +47,11 @@ impl TreePickler<'_> {
             (None, _) if self.is_defined_here(s) && (self.file.is_none() || !member) => {
                 return self.direct_ref(s);
             }
+            (None, Some((o, _)))
+                if self.parents_of == Some(o) && sym.flags.has(PARAMsetter) && !sym.name.ends_with("_=") =>
+            {
+                return self.direct_ref(s);
+            }
             (None, Some((o, Kind::Package))) => Prefix::PackageThis(o),
             (None, Some((o, Kind::Class))) => {
                 let class = type_ref(self.u, o);

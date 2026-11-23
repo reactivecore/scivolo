@@ -1,6 +1,7 @@
 # Conformance
 
-How the VM is checked against Scala Native's own test suites, and where it stands.
+How the VM is checked against Scala Native's own test suites, and where it stands; then the own
+frontend, the JVM and the Scala.js backends.
 
 ## Running
 
@@ -857,6 +858,50 @@ the release binaries, run from the repository root:
     - **Observed**: `bug.scala(5:27:MethodDef): a member can have a static constructor name iff it is
       in the static constructor namespace` and `The non JS class Bug cannot have a class
       initializer`; linking fails (`LinkingException: There were 3 ClassDef checking errors`).
+29. **A `try` of a value class's `this` crashes the backend** (dotty 3.9.0).
+    - In a method of a value class, `try this catch ...` of the class's type keeps the type
+      `ErasedValueType` after `Erasure`; `GenBCode` asserts on it.
+    - VM and JVM: the branches unboxed, the `try` of the underlying type (`tests/jvm/valueclasstry`).
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      class Span(val coords: Long) extends AnyVal:
+        def guarded(that: Span): Span =
+          try this
+          catch case _: Throwable => that
+
+      @main def bug(): Unit =
+        println(Span(5L).guarded(Span(1L)).coords)
+      ```
+
+    - **Expected**: `5`.
+    - **Observed**: dotty fails with `java.lang.AssertionError: an unexpected type representation
+      reached the compiler backend while compiling bug.scala: ErasedValueType(TypeRef(ThisType(
+      TypeRef(NoPrefix,module class <empty>)),class Span),TypeRef(ThisType(TypeRef(NoPrefix,module
+      class scala)),class Long)).` The VM and `scivolo-jvm` print `5`.
+30. **`new Array[F[Int]](n)` of a higher-kinded type parameter crashes the backend** (dotty 3.9.0).
+    - `Array[F[Int]]` erases to `Object` (`isGenericArrayElement`); creating one with its
+      `ClassTag` crashes `GenBCode`.
+    - VM and JVM: compiled as `scala.runtime.Arrays.newGenericArray[F[Int]](n)`, as for a generic
+      element; print `2` (case 3). Refused without a `ClassTag[F[Int]]` in scope, whose synthesized
+      tag would make an `Object[]`.
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`; also with
+      `--native --native-version 0.5.12`.
+
+      ```scala
+      import scala.reflect.ClassTag
+
+      def make[F[_]](n: Int)(using ClassTag[F[Int]]): Array[F[Int]] = new Array[F[Int]](n)
+
+      @main def bug(): Unit =
+        println(make[List](2).length)
+      ```
+
+    - **Expected**: `2`.
+    - **Observed**: dotty fails during phase `genBCode` with `java.lang.ClassCastException: class
+      dotty.tools.backend.jvm.ClassBType cannot be cast to class
+      dotty.tools.backend.jvm.ArrayBType`; Scala Native fails too. The VM and `scivolo-jvm`
+      print `2` (`tests/jvm/hkarraynew`).
 
 ## Own frontend: parser, symbols, typer
 
@@ -869,13 +914,13 @@ the release binaries, run from the repository root:
 
 | Outcome | tests/programs | tests/pos | tests/neg | tests/programs (Native) |
 |---|---:|---:|---:|---:|
-| passed | 295 | 2771 | 1300 | 290 |
-| differ | 17 | 66 | 0 | 22 |
+| passed | 295 | 2777 | 1300 | 290 |
+| differ | 17 | 65 | 0 | 22 |
 | warnings differ | 0 | 9 | 0 | 0 |
 | accepted (neg) | 0 | 0 | 2 | 0 |
-| unsupported | 0 | 192 | 0 | 0 |
+| unsupported | 0 | 187 | 0 | 0 |
 | crashed | 0 | 0 | 0 | 0 |
-| skipped | 34 | 338 | 492 | 0 |
+| skipped | 36 | 338 | 492 | 0 |
 
 Refusals and differences of the frontend and the lowering:
 
@@ -1175,6 +1220,37 @@ the published jar, a refused file's from dotty's run; `just dotty-jvm-report "" 
 tmp/lib-jvm/scalalib/libs` types and runs tests/run against it, `just dotty-jvm-report "" run
 tmp/lib-jvm/scalalib/libs/scala-library-3.9.0.jar` types them against the published jar and runs
 them on ours. The jar is not ours alone: each report's first line counts its entries by origin.
+
+### On Scala.js
+
+```sh
+just fetch-scala-js-ld         # once: the Scala.js linker scala-js-ld 1.22.0 into tmp/tools
+just js-check FILE             # its Scala.js IR against dotty -scalajs's, printed
+just js-run FILE MAIN [full]   # linked by scala-js-ld (IR checked), run under node against its .check
+just programs-js [FILTER] [full]   # tests/programs: report and results under tmp/js
+```
+
+`scivolo-js` (ADR 0129) compiles plain Scala, without JavaScript interop, as dotty 3.9.0
+`-scalajs` does: Scala.js IR 1.22 per class, with the JVM backend's class files and TASTy beside
+it. The oracle is dotty's IR: `crates/js/tests/programs.rs` requires the `.sjsir` files of each
+`tests/js` program byte for byte, but for the order of the static forwarders (dotty takes it from
+a hash set of member names; case 1), links each with the IR checker on and runs it under node.
+A program prints what its `.check` says, except where Scala.js prints otherwise (a `Double`
+`6.0` as `6`); those programs have their own `.check` in `tests/js`.
+
+`scivolo-js --link fast|full` links with the `scala-js-ld` of the distribution (none on Linux
+arm64) as scala-cli does, with Scala.js's libraries and the IR checker on;
+`crates/js/tests/link.rs` runs `moderate` in both modes and has scala-cli `--js` compile and run
+`tests/jvm/tastylib/user.scala` against the output directory of its library (in CI on macOS,
+where scala-cli is fetched). A construct the
+generator does not support is refused by name (`tests/js/refused`).
+
+`just programs-js` (fast mode) passes 259 of the 335 test programs; 35 print otherwise, 6 crash
+and 12 do not link, each as dotty `-scalajs`'s own build prints, links or crashes; 21 are refused
+by the Scala.js backend, 1 by the lowering, 1 by the typer. `just dotty-js-report` (fast mode,
+honouring `// scalajs:` markers) passes 1,438 of the 1,462 of dotty's `tests/run` it runs (249
+skipped): 9 print otherwise, 4 crash, 1 does not link, 9 are refused, 1 has earlier groups
+scala-cli does not compile (`transparent`); in full mode 1,437 pass, 12 print otherwise, 2 crash.
 
 ### com-lihaoyi libraries from source
 

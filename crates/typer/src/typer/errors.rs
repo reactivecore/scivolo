@@ -111,6 +111,11 @@ pub fn cannot_instantiate(name: &str, is_trait: bool) -> Message {
     message(42, "Type", true, format!("{name} is {what}; it cannot be instantiated"))
 }
 
+/// `OverloadInRefinement` for a refinement whose method overloads a member of its parent.
+pub fn overload_in_refinement() -> Message {
+    message(133, "Declaration", true, "Refinements cannot introduce overloaded definitions".into())
+}
+
 /// `NotAMember` for member `name`, a type if `is_type`, of a type shown as `site`, followed by
 /// `hint`.
 pub fn not_a_member(name: &str, is_type: bool, site: &str, hint: &str) -> Message {

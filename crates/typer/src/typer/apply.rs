@@ -87,6 +87,7 @@ impl Typer<'_> {
         }
         let meth = self.tpd.sym(self.tpd.meth_part(f));
         let names: Vec<NameId> = params.iter().map(|&(n, _)| n).collect();
+        let result = self.refined_params_as_refs(result, (binder, &params), meth);
         let result = self.without_false_deps(result, (binder, &params), meth);
         let dependent = self.mentions_clause_params(result, (binder, &names), meth);
         let (approx, approx_vars) = match dependent {
@@ -264,7 +265,8 @@ impl Typer<'_> {
         let apply = self.tpd.node(T::Apply { fun: f, args }, self.ast.span(id), Some(tpe), None);
         self.fold_apply(apply);
         let widened = self.widen_enum_case(apply, infix_meth, pt);
-        match self.converted_new_generic_array(widened).and_then(|t| self.lifted_partial(t, &lifted, pt)) {
+        let converted = self.converted_new_generic_array(widened, ctx);
+        match converted.and_then(|t| self.lifted_partial(t, &lifted, pt)) {
             Ok(tree) => {
                 let tree = self.wrap_defs(lifted, tree);
                 let hoisted = !outer.is_empty();

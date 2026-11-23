@@ -7,6 +7,8 @@ A Scala 3.9 interpreter and compiler for scripts, written in Rust, with no JVM.
 - Has its own frontend: dotty's parser, typer and lowering phases, ported to Rust.
 - Has a second backend, `scivolo-jvm`: class files, TASTy and jars for the JVM, from the same
   frontend.
+- Has a third backend, `scivolo-js`: Scala.js IR for plain Scala (no JavaScript interop yet),
+  linked into JavaScript by the bundled Scala.js linker.
 
 ## Status of the project
 
@@ -50,7 +52,7 @@ Headline numbers (macOS arm64, M4 Pro); every suite and gap is in
 [docs/conformance.md](docs/conformance.md), speed in [docs/performance.md](docs/performance.md).
 
 - **VM:** 11,336 of Scala Native's 11,360 unit tests pass (NIR compiled by Scala Native).
-- **Own frontend:** 1,502 of dotty's 1,711 `tests/run` pass through parser, typer, lowering
+- **Own frontend:** 1,504 of dotty's 1,711 `tests/run` pass through parser, typer, lowering
   and VM.
 - **Macros:** 311 of dotty's 321 `tests/run-macros` pass.
 - **Scala Native's library through the own frontend:** javalib 601 of 601 files, auxlib 15 of
@@ -78,6 +80,8 @@ Features:
       compiled from source
 - [x] Startup from a heap snapshot
 - [x] JVM backend: class files, TASTy and jars; JDK classes read from the JDK's class files
+- [x] Scala.js backend for plain Scala: Scala.js IR, class files and TASTy, linked by `scala-js-ld`
+- [ ] Scala.js: JavaScript interop, an own linker
 - [ ] Typer: the rest of Scala 3 (match types in part; GADTs, capture checking)
 - [ ] Macros: the rest of `Quotes`
 - [ ] OS threads
@@ -101,10 +105,11 @@ tar xzf scivolo-<version>-<target>.tar.gz
 export PATH="$PWD/scivolo-<version>-<target>/bin:$PATH"
 ```
 
-- `bin/` holds `scivolo`, `scivolo-aot` and `scivolo-jvm`; `lib/` what they read, the Scala
-  and Scala Native library jars included. The directory may be moved anywhere.
-- `scivolo-aot` needs a C compiler (`cc`) and zlib, `scivolo-jvm` a JDK 17+, `--dep`
-  Coursier; scala-cli is the optional fallback frontend.
+- `bin/` holds `scivolo`, `scivolo-aot`, `scivolo-jvm` and `scivolo-js`; `lib/` what they read,
+  the Scala, Scala Native and Scala.js library jars and the Scala.js linker `scala-js-ld` (not
+  on linux-arm64, which has no build of it) included. The directory may be moved anywhere.
+- `scivolo-aot` needs a C compiler (`cc`) and zlib, `scivolo-jvm` a JDK 17+, the JavaScript of
+  `scivolo-js` node, `--dep` Coursier; scala-cli is the optional fallback frontend.
 
 ### Build from source
 
@@ -179,6 +184,22 @@ java -cp out:ref/libs/scala-library-3.9.0.jar Hello
 - Runs on Java 17+; reads the JDK classes it needs from the installed JDK.
 - Conformance and checks on the JVM: [docs/conformance.md](docs/conformance.md).
 
+### JavaScript
+
+```sh
+cargo build --release -p scivolo-js
+just fetch-scala-js-ld                          # in a source build: the linker into tmp/tools
+scivolo-js -d out hello.scala                   # Scala.js IR, class and TASTy files into out/
+scivolo-js --link fast -d out hello.scala       # also links them into out/main.js
+scivolo-js --link full -d out hello.scala       # optimized by the Closure Compiler
+node out/main.js
+```
+
+- Plain Scala only: no JavaScript interop (`scala.scalajs.js`) yet.
+- Scala.js 1.22.0; scala-cli `--js` compiles and links against the output directory
+  (`--jar out`).
+- Conformance and checks on Scala.js: [docs/conformance.md](docs/conformance.md).
+
 ## How it works
 
 ```mermaid
@@ -192,6 +213,8 @@ flowchart LR
   libs --> vm
   libs --> aot
   front --> jvm[JVM generator] --> jar[(class files, TASTy, jar)]
+  front --> js[Scala.js generator] --> sjsir[(Scala.js IR, TASTy)]
+  sjsir --> ld[scala-js-ld] --> mainjs[JavaScript]
 ```
 
 1. **Parse:** a port of dotty's parser turns the source into syntax trees.
@@ -203,6 +226,8 @@ flowchart LR
    collector.
 5. **Compile:** `scivolo-aot` compiles the NIR with Cranelift into a native executable.
 6. **JVM:** `scivolo-jvm` turns the same lowered trees into class files, TASTy and jars.
+7. **JavaScript:** `scivolo-js` turns them into Scala.js IR, beside the JVM generator's class
+   files and TASTy; Scala.js's linker `scala-js-ld` links the IR into JavaScript.
 
 Decisions are in [docs/adr/](docs/adr/), research in [docs/research/](docs/research/).
 
@@ -225,7 +250,10 @@ The package in `crates/<dir>` is `scivolo-<dir>` (`crates/scivolo` is `scivolo`)
 | `nir` | Reads and writes NIR. |
 | `jvm` | `scivolo-jvm`: the JVM backend. |
 | `classfile` | Reads and writes class files. |
+| `js` | `scivolo-js`: the Scala.js backend. |
+| `sjsir` | Reads and writes Scala.js IR. |
 | `libs` | Finds the library jars and fetches dependencies. |
+| `dist` | Finds the files of an installed distribution. |
 | `libimage` | The cached image of the libraries. |
 | `snrt` | Builds Scala Native's C runtime. |
 | `nir-dump` | Prints NIR files; a development tool. |

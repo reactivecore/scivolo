@@ -25,6 +25,7 @@ pub fn run(l: &mut Lower, root: TNodeId) -> Result<()> {
     let inits = module_purity::objects_with_inits(l, &classes);
     super_accessors::transform(l, &classes)?;
     synthetic::add_all(l, root)?;
+    l.u.set_view(tasty::SymbolView::Transforms);
     for &td in &classes {
         if matches!(l.backend, crate::Backend::Native | crate::Backend::Js) {
             enumerations::transform(l, td)?;
@@ -115,6 +116,7 @@ pub fn run(l: &mut Lower, root: TNodeId) -> Result<()> {
     }
     let (traits, others): (Vec<TNodeId>, Vec<TNodeId>) =
         classes.iter().partition(|&&td| l.tpd.sym(td).is_some_and(|c| l.u.is_trait(c)));
+    l.u.set_view(tasty::SymbolView::Mixin);
     for &td in traits.iter().chain(&others) {
         mixin::transform(l, td)?;
     }

@@ -104,6 +104,27 @@ fn assignments_of_static_vars_through_values_run_on_the_jvm() {
 }
 
 #[test]
+fn arrays_of_applied_higher_kinded_parameters_run_on_the_jvm() {
+    runs_on_the_jvm("hkarrays", "Test");
+}
+
+#[test]
+fn new_arrays_of_applied_higher_kinded_parameters_take_their_class_tags() {
+    runs_on_the_jvm("hkarraynew", "Test");
+}
+
+#[test]
+fn a_new_array_of_an_applied_higher_kinded_parameter_without_a_class_tag_is_refused() {
+    let code = "object Hknotag:\n  def make[F[_]](n: Int): Array[F[Int]] = new Array[F[Int]](n)\n";
+    refuses("hknotag", code, "new Array of an element erased to Object without a ClassTag in scope");
+}
+
+#[test]
+fn package_object_implicits_initialize_their_objects_on_the_jvm() {
+    runs_on_the_jvm("pkginit", "Pkginit");
+}
+
+#[test]
 fn static_methods_beside_instance_methods_of_their_names_run_on_the_jvm() {
     runs_on_the_jvm("staticforwarders", "Staticforwarders");
 }
@@ -141,6 +162,34 @@ fn methods_imported_through_equivalent_paths_are_one_reference() {
 #[test]
 fn imported_jdk_classes_shadow_scala_aliases_as_constructor_proxies() {
     runs_on_the_jvm("jdkproxies", "jdkproxies");
+}
+
+#[test]
+fn abstract_types_overridden_by_aliases_are_implemented_through_them() {
+    runs_on_the_jvm("aliasimplements", "aliasimplements");
+}
+
+#[test]
+fn overrides_of_jdk_generic_array_methods_match_their_object_bound() {
+    if Command::new("java").arg("-version").output().is_err() {
+        eprintln!("no java on the PATH: skipped");
+        return;
+    }
+    let code = "class Coll[E] extends java.util.AbstractCollection[E]:\n  \
+                def iterator(): java.util.Iterator[E] = null\n  def size(): Int = 0\n  \
+                override def toArray[T](a: Array[T]): Array[T] = a\n";
+    refuses("jdkarrayoverride", code, "member overriding nothing");
+    runs_on_the_jvm("jdkgenericarrays", "jdkgenericarrays");
+}
+
+#[test]
+fn methods_whose_type_parameter_bounds_erase_differently_seen_from_the_site_overload() {
+    runs_on_the_jvm("boundedoverloads", "boundedoverloads");
+}
+
+#[test]
+fn inline_expansions_skip_constructor_parameters_of_subclasses() {
+    runs_on_the_jvm("inlineprivateparams", "inlineprivateparams");
 }
 
 #[test]
@@ -1139,6 +1188,11 @@ fn members_both_sides_of_a_self_type_share_need_no_joint_member() {
 }
 
 #[test]
+fn java_fields_assigned_in_traits_extending_their_class_cast_this() {
+    runs_on_the_jvm("traitjavafields", "traitjavafields");
+}
+
+#[test]
 fn value_classes_over_value_classes_unbox_their_values() {
     runs_on_the_jvm("nestedvalueclasses", "Nestedvalueclasses");
 }
@@ -1238,4 +1292,129 @@ fn implicit_values_fit_their_singleton_types() {
 #[test]
 fn value_classes_over_primitive_bounded_parameters_box_in_signatures() {
     runs_on_the_jvm("boundvalueclasses", "Boundvalueclasses");
+}
+
+#[test]
+fn parameters_bounded_by_singleton_types_erase_to_their_widened_bounds() {
+    runs_on_the_jvm("singletonbounds", "Singletonbounds");
+}
+
+#[test]
+fn match_types_over_method_type_parameters_reduce_before_their_bounds_replace_them() {
+    runs_on_the_jvm("matchresults", "Matchresults");
+}
+
+#[test]
+fn signatures_of_results_of_erased_context_functions_take_their_parameters() {
+    runs_on_the_jvm("erasedcontexts", "Erasedcontexts");
+}
+
+#[test]
+fn objects_extending_jdk_classes_get_no_forwarders_to_their_fields() {
+    runs_on_the_jvm("javafieldforwarders", "Javafieldforwarders");
+}
+
+#[test]
+fn members_of_flexible_abstract_types_are_found() {
+    runs_on_the_jvm("flexiblemembers", "flexiblemembers");
+}
+
+#[test]
+fn java_classes_qualify_callees_of_placeholder_functions() {
+    runs_on_the_jvm("javastaticplaceholders", "javastaticplaceholders");
+}
+
+#[test]
+fn case_class_companions_type_placeholder_functions() {
+    runs_on_the_jvm("caseclassplaceholders", "caseclassplaceholders");
+}
+
+#[test]
+fn class_tags_of_context_function_types_name_their_function_class() {
+    runs_on_the_jvm("contextfunctiontags", "contextfunctiontags");
+}
+
+#[test]
+fn pattern_alternatives_of_which_one_narrows_keep_the_bounds_before() {
+    runs_on_the_jvm("gadtalternatives", "gadtalternatives");
+}
+
+#[test]
+fn extractors_named_by_aliases_without_a_term_use_the_class_companion() {
+    runs_on_the_jvm("aliasextractorobjects", "aliasextractorobjects");
+}
+
+#[test]
+fn imported_terms_beat_constructor_proxies_of_the_package() {
+    runs_on_the_jvm("importedproxyterms", "importedproxyterms.Test");
+}
+
+#[test]
+fn methods_applicable_alone_beat_inapplicable_result_applies() {
+    runs_on_the_jvm("overloadvalueapplies", "overloadvalueapplies");
+}
+
+#[test]
+fn imported_aliases_of_one_type_are_the_same_reference_before_completion() {
+    runs_on_the_jvm("importedaliases", "importedaliases.importedaliases");
+}
+
+#[test]
+fn inline_accessors_pass_repeated_parameters_on() {
+    runs_on_the_jvm("inlinevarargaccessors", "inlinevarargaccessors");
+}
+
+#[test]
+fn hard_unions_compared_part_by_part_keep_their_variables_hard() {
+    runs_on_the_jvm("hardunionvars", "hardunionvars");
+}
+
+#[test]
+fn flexible_results_of_wildcard_receivers_avoid_the_closure_parameter() {
+    runs_on_the_jvm("flexibleescapes", "flexibleescapes");
+}
+
+#[test]
+fn unions_with_boxed_unit_erase_to_object() {
+    runs_on_the_jvm("boxedunitlubs", "boxedunitlubs");
+}
+
+#[test]
+fn extension_calls_of_the_implicit_scope_ignore_the_expected_type_until_adapted() {
+    runs_on_the_jvm("shownsettings", "shownsettings");
+}
+
+#[test]
+fn in_scope_extensions_the_expected_type_rejects_fall_back_to_the_implicit_scope() {
+    runs_on_the_jvm("inscopeextensionfallback", "inscopeextensionfallback");
+}
+
+#[test]
+fn method_values_whose_member_does_not_take_the_parameters_convert_the_qualifier() {
+    runs_on_the_jvm("etaqualifiers", "etaqualifiers");
+}
+
+#[test]
+fn branches_of_this_and_a_value_class_value_stay_unboxed() {
+    runs_on_the_jvm("valueclassbranches", "Test");
+}
+
+#[test]
+fn static_fields_of_local_value_qualifiers_elide_their_load() {
+    runs_on_the_jvm("staticqualifiers", "Test");
+}
+
+#[test]
+fn partial_functions_in_partial_functions_expand_innermost_first() {
+    runs_on_the_jvm("nestedpartialfunctions", "Test");
+}
+
+#[test]
+fn local_methods_lifted_into_their_local_object_are_called_on_this() {
+    runs_on_the_jvm("localobjectmethods", "Test");
+}
+
+#[test]
+fn trys_of_this_and_a_value_class_value_stay_unboxed() {
+    runs_on_the_jvm("valueclasstry", "Test");
 }

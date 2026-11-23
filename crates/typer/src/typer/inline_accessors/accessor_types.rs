@@ -17,7 +17,8 @@ pub struct Clause {
 }
 
 /// Makes the parameter and result type trees of typed accessor definition `def` and the type
-/// arguments of its forwarding call type trees of their types (dotty's `tpd.DefDef`).
+/// arguments of its forwarding call type trees of their types, and passes its repeated
+/// parameters on as they are, `f(xs)` for `f(xs*)` (dotty's `tpd.DefDef`, `appliedToArgss`).
 pub fn with_type_trees(tpd: &mut Tpd, def: TNodeId) {
     let T::DefDef { paramss, tpt, rhs, .. } = *tpd.tree(def) else { return };
     let mut tpts = vec![tpt];
@@ -33,7 +34,20 @@ pub fn with_type_trees(tpd: &mut Tpd, def: TNodeId) {
     let mut call = rhs;
     while let Some(c) = call {
         call = match *tpd.tree(c) {
-            T::Apply { fun, .. } | T::Assign { lhs: fun, .. } => Some(fun),
+            T::Apply { fun, args } => {
+                for a in tpd.items(args).to_vec() {
+                    if let T::Typed { expr, .. } = *tpd.tree(a)
+                        && tpd.span(a).is_synthetic()
+                    {
+                        let e = tpd.get(expr);
+                        let (tree, tpe, sym) = (e.tree.clone(), e.tpe, e.sym);
+                        let node = tpd.get_mut(a);
+                        (node.tree, node.tpe, node.sym) = (tree, tpe, sym);
+                    }
+                }
+                Some(fun)
+            }
+            T::Assign { lhs: fun, .. } => Some(fun),
             T::TypeApply { fun, args } => {
                 tpts.extend_from_slice(tpd.items(args));
                 Some(fun)

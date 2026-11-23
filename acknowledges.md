@@ -30,7 +30,14 @@ Apache-2.0, `native/LICENSE-scala-native.md`; JSR-166 public domain.
 ### [Scala.js](https://github.com/scala-js/scala-js) 1.22.0
 
 Apache-2.0. Its IR library (`org.scalajs.ir`: names, types, trees, serializer and hasher),
-translated to Rust in `crates/sjsir`.
+translated to Rust in `crates/sjsir`. Its libraries, shipped unchanged in the distribution's
+`lib/scala`; its linker, which `scivolo-js --link` runs.
+
+### [scala-js-cli](https://github.com/VirtusLab/scala-js-cli) 1.22.0 by VirtusLab
+
+BSD-3-Clause, `licenses/scala-js-cli.txt`. `scala-js-ld`, the Scala.js linker as a native
+executable, shipped unchanged in the distribution's `lib/`; `scivolo-js --link` calls it as
+scala-cli's `ScalaJsLinker` does.
 
 ### [JLine](https://github.com/jline/jline3) 4.0.14
 

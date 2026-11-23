@@ -13,25 +13,27 @@ there, to show that pickling leaves the NIR alone.
 
 Writes under tmp/lib/MODULE: tasty.tsv (TASTy file, same|differ|ours-only|oracle-only),
 tasty-diffs/ (a unified diff per differing file), tasty-groups.txt (differing files by their first
-differing line, numbers replaced by N), unpickled.txt (why the classes of a file have no TASTy);
+differing line, numbers replaced by N, or `sharing only` where the trees with each SHAREDtype
+expanded and the attributes are the same), unpickled.txt (why the classes of a file have no TASTy);
 prints one summary line.
 """
 import collections
 import concurrent.futures
 import difflib
 import importlib
-import re
 import shutil
 import subprocess
 import sys
 import zipfile
 
 import native_modules as lib
+import tasty_printout
 
 lib_compile = importlib.import_module("lib-compile")
 jvm_tasty = importlib.import_module("jvm-tasty")
 
 PICKLE = "--pickle"
+SHARING_ONLY = "sharing only"
 PRINTED_PER_RUN = 400
 
 
@@ -97,24 +99,6 @@ def module_units(module, filter_, env):
         return list(pool.map(lambda u: lower(module, u, env), units)), whole_refused
 
 
-def without_addresses(line):
-    """Printed TASTy line `line` without its address, lengths and the addresses it refers to."""
-    line = re.sub(r"^\s*\d+:", "", line)
-    line = re.sub(r"\(\d+( bytes)?\)", "", line)
-    return re.sub(r"\b(SHARED\w+|\w+symbol|\w+direct|\w+in) \d+", r"\1", line).strip()
-
-
-def first_change(left, right):
-    """The first line that differs between printouts `left` and `right` besides addresses and the
-    order of names, its numbers replaced by N, or `addresses only`."""
-    def trees(lines):
-        start = next((i for i, l in enumerate(lines) if l.startswith("Trees")), 0)
-        return [without_addresses(l) for l in lines[start:]]
-    left, right = trees(left), trees(right)
-    line = next((l for l in difflib.unified_diff(left, right, lineterm="", n=0) if l[:1] in "+-" and l[1:3] not in ("--", "++")), None)
-    return "addresses only" if line is None else re.sub(r"\d+", "N", line)
-
-
 def compare(module, ours):
     """The rows of tasty.tsv for the TASTy files under `ours` (TASTy path to unit directory) and
     the oracle's, writing the diffs."""
@@ -143,7 +127,8 @@ def compare(module, ours):
             path = diffs / f"{name}.diff"
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("\n".join(diff) + "\n")
-            rows.append([name, "differ", first_change(left, right)])
+            shared = cuts[i] == cuts[i + len(names)] and tasty_printout.sharing_only(left, right)
+            rows.append([name, "differ", SHARING_ONLY if shared else tasty_printout.first_change(left, right)])
     return sorted(rows)
 
 
@@ -169,7 +154,8 @@ def main(module, filter_):
     (work / "unpickled.txt").write_text("".join(f"{l}\n" for l in unpickled))
     states = collections.Counter(r[1] for r in rows)
     units = collections.Counter(s for _, s, _ in done)
-    print(f"{module}: tasty {states['same']} same, {states['differ']} differ, {states['ours-only']} ours-only, "
+    print(f"{module}: tasty {states['same']} same, {states['differ']} differ ({groups[SHARING_ONLY]} in sharing only), "
+          f"{states['ours-only']} ours-only, "
           f"{states['oracle-only']} oracle-only; {len(unpickled)} files unpickled; units {units['ok']} ok, "
           f"{units['refused']} refused, {units['timeout']} timeout; {len(changed)} NIR files changed by pickling")
     for c in changed:

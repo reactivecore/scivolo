@@ -37,6 +37,27 @@ impl TreePickler<'_> {
         }
     }
 
+    /// Shares the type arguments of the `new` in right-hand side `rhs` of method `m`, if it is an
+    /// implicit class's conversion method, with those of its result type tree `tpt`: one tree in
+    /// dotty's `desugar.classDef` (`classTypeRef`).
+    pub fn share_wrapper_result(&mut self, m: SymbolId, tpt: TNodeId, rhs: Option<TNodeId>) {
+        let (Some(mut fun), Some(_)) = (rhs, self.wrapped_constructor(m)) else { return };
+        while let T::Apply { fun: f, .. } = *self.tpd.tree(fun) {
+            fun = f;
+        }
+        let (T::TypeApply { args, .. }, T::AppliedTypeTree { args: firsts, .. }) =
+            (self.tpd.tree(fun), self.tpd.tree(tpt))
+        else {
+            return;
+        };
+        let (args, firsts) = (self.tpd.items(*args).to_vec(), self.tpd.items(*firsts).to_vec());
+        if args.len() == firsts.len() {
+            for (first, arg) in firsts.into_iter().zip(args) {
+                self.share_same_types(first, arg);
+            }
+        }
+    }
+
     /// Shares each type tree of `trees` with that of the parameter of `firsts` at its place.
     fn share_all(&mut self, firsts: Vec<SymbolId>, trees: Vec<TNodeId>) {
         if firsts.len() != trees.len() {

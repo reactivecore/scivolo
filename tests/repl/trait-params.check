@@ -1,0 +1,104 @@
+scala> trait T(val x: Int)
+// defined trait T
+
+scala> class C1 extends T(1)
+// defined class C1
+
+scala> C1().x
+val res0: Int = 1
+
+scala> class C2 extends T(2)
+// defined class C2
+
+scala> C2().x + C1().x
+val res1: Int = 3
+
+scala> trait U extends T
+// defined trait U
+
+scala> class D extends T(5) with U
+// defined class D
+
+scala> D().x
+val res2: Int = 5
+
+scala> class E extends U with T(6)
+// defined class E
+
+scala> E().x + D().x + C1().x
+val res3: Int = 12
+
+scala> new T(3) {}.x
+val res4: Int = 3
+
+scala> (new U with T(4) {}).x
+val res5: Int = 4
+
+scala> trait V(var v: Int)
+// defined trait V
+
+scala> class W extends V(1)
+// defined class W
+
+scala> def bump = { val w = W(); w.v = 7; w.v }
+def bump: Int
+
+scala> class W2 extends V(2)
+// defined class W2
+
+scala> W2().v + bump
+val res6: Int = 9
+
+scala> trait P(val a: Int)(val b: String)
+// defined trait P
+
+scala> class Q extends P(1)("z")
+// defined class Q
+
+scala> Q().b + Q().a
+val res7: String = "z1"
+
+scala> trait G[A](val g: A)
+// defined trait G
+
+scala> class H extends G[String]("h")
+// defined class H
+
+scala> class H2 extends G(2)
+// defined class H2
+
+scala> (H(): G[String]).g + ((H2(): G[Int]).g + 1)
+val res8: String = "h3"
+
+scala> trait K(val k: Int) { def twice = k * 2 }
+// defined trait K
+
+scala> object K2 extends K(5)
+// defined object K2
+
+scala> K2.twice
+val res9: Int = 10
+
+scala> class R extends Q
+// defined class R
+
+scala> R().a + H2().g
+val res10: Int = 3
+
+scala> H2().g
+val res11: Int = 2
+
+scala> trait F { val y = 1 }
+// defined trait F
+
+scala> class F1 extends F
+// defined class F1
+
+scala> class F2 extends F1 { override val y = 2 }
+// defined class F2
+
+scala> class F3 extends F1
+// defined class F3
+
+scala> F3().y + F2().y + (F2(): F).y
+val res12: Int = 5

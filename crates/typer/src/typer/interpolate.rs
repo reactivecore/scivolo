@@ -49,7 +49,9 @@ impl Typer<'_> {
         let pending = self.types().filter_by_deps(pending);
         let pending = pending
             .into_iter()
-            .map(|(v, x)| (v, x == 1 || x == 0 && self.constraint.bounds(v).0 != NOTHING))
+            .map(|(v, x)| {
+                (v, x == 1 || x == 0 && self.constraint.has_lower_bound(v, self.constraint.bounds(v).0))
+            })
             .collect();
         self.instantiate_in_order(pending)
     }

@@ -1,8 +1,8 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/backend/sjs/JSCodeGen.scala
 //   compiler/src/dotty/tools/dotc/ast/tpd.scala
-//! References to objects, fields and locals, and assignments (dotty's `Select`, `Ident` and
-//! `Assign` cases of `genStatOrExpr`, `desugarIdent`, `genAssignableField`).
+//! References to objects, fields and locals (dotty's `Select` and `Ident` cases of
+//! `genStatOrExpr`, `desugarIdent`, `genAssignableField`).
 
 use super::encode::{NOTHING_CLASS, ir_type, signature_type_ref};
 use super::{Gen, ir, unsupported};
@@ -54,7 +54,8 @@ impl Gen<'_, '_> {
     }
 
     /// Determines the prefix identifier `id` of a member stands for (dotty's
-    /// `desugarIdentPrefix`): `this` of a class, or an object.
+    /// `desugarIdentPrefix`): `this` of a class, or an object, the package object of a member
+    /// selected through its package.
     pub fn ident_prefix(&mut self, id: TNodeId) -> Option<Qualifier> {
         let s = self.l.tpd.sym(id)?;
         if !self.l.u.symbol(s).owner.is_some_and(|o| self.l.u.is_class(o)) {
@@ -64,6 +65,9 @@ impl Gen<'_, '_> {
             Ty::Sym(Some(p), _) | Ty::TermRef(p, _) => p,
             _ => return None,
         };
+        if let Some(o) = typer::selected_package_object(self.l.u, p, s) {
+            return Some(Qualifier::This(o));
+        }
         match *self.l.u.ty(p) {
             Ty::This(c) => self.l.u.class_symbol(c).map(Qualifier::This),
             Ty::Sym(_, m) if self.l.u.is_module(m) => Some(Qualifier::Module(m)),
@@ -107,15 +111,24 @@ impl Gen<'_, '_> {
         }
     }
 
-    /// Generates selection `t` of `qualifier`.
+    /// Generates selection `t` of `qualifier`; the accessor call of an object of a class is at the
+    /// start of `t`.
     pub fn gen_select(&mut self, t: TNodeId, qualifier: TNodeId, pos: Position) -> Result<Tree> {
         let s = self.l.tpd.sym(t).expect("a selection's symbol");
+        let pos = match self.l.u.is_module(s) && !self.l.u.is_static_symbol(s) {
+            true => self.pos(self.l.tpd.span(t).start_pos()),
+            false => pos,
+        };
         self.gen_member(s, Qualifier::Tree(qualifier), pos)
     }
 
-    /// Generates member `s` of `q` at `pos`: an object, a static field, or a field, one of type
-    /// `Nothing` unboxed.
+    /// Generates member `s` of `q` at `pos`: a static object, the accessor call of an object of a
+    /// class, a static field, or a field, one of type `Nothing` unboxed.
     fn gen_member(&mut self, s: SymbolId, q: Qualifier, pos: Position) -> Result<Tree> {
+        if self.l.u.is_module(s) && !self.l.u.is_static_symbol(s) {
+            let receiver = self.gen_qualifier(q)?;
+            return self.apply_method(receiver, s, Vec::new(), &pos);
+        }
         if self.l.u.is_module(s) {
             return self.load_module(s, pos);
         }
@@ -152,7 +165,7 @@ impl Gen<'_, '_> {
 
     /// Selects field `f` of `q` (dotty's `genAssignableField`), one of type `Nothing` as of
     /// `Nothing$`, which reads unbox.
-    fn field(&mut self, f: SymbolId, q: Qualifier, pos: Position) -> Result<Tree> {
+    pub fn field(&mut self, f: SymbolId, q: Qualifier, pos: Position) -> Result<Tree> {
         let qualifier = self.gen_qualifier(q)?;
         let tpe = match ir_type(&self.symbol_erasure(f))? {
             Type::Nothing => {
@@ -162,41 +175,5 @@ impl Gen<'_, '_> {
         };
         let field = self.field_ident(f, &pos)?;
         Ok(Tree::new(TreeKind::Select { qualifier: Box::new(qualifier), field, tpe }, pos))
-    }
-
-    /// Generates assignment `lhs = rhs` at `pos`; refuses an assignment to a static field of
-    /// another unit and to a member of another prefix than `this` or an object.
-    pub fn gen_assign(&mut self, lhs: TNodeId, rhs: TNodeId, pos: Position) -> Result<Tree> {
-        let s = self.l.tpd.sym(lhs).expect("an assigned symbol");
-        let member = self.l.u.symbol(s).owner.is_some_and(|o| self.l.u.is_class(o));
-        let target = match *self.l.tpd.tree(lhs) {
-            _ if self.l.u.symbol(s).flags.has(STATIC) => self.static_field_target(s, lhs, pos.clone())?,
-            typer::tpd::Tree::Select { qualifier, .. } => {
-                self.field(s, Qualifier::Tree(qualifier), pos.clone())?
-            }
-            _ => match self.ident_prefix(lhs) {
-                Some(q) => self.field(s, q, pos.clone())?,
-                None if member => {
-                    return unsupported(
-                        self.l.tpd.span(lhs),
-                        "an assignment to a member of a path on Scala.js",
-                    );
-                }
-                None => self.var_ref(s, pos.clone())?,
-            },
-        };
-        let rhs = self.gen_expr(rhs)?;
-        Ok(Tree::new(TreeKind::Assign { lhs: Box::new(target), rhs: Box::new(rhs) }, pos))
-    }
-
-    /// Selects static field `f`, assigned by `lhs`, of the class being generated (dotty's
-    /// `genAssignableField` of a `JavaStatic` symbol).
-    fn static_field_target(&mut self, f: SymbolId, lhs: TNodeId, pos: Position) -> Result<Tree> {
-        if self.l.u.symbol(f).owner != self.class {
-            return unsupported(self.l.tpd.span(lhs), "an assignment to a static field on Scala.js");
-        }
-        let tpe = ir_type(&self.symbol_erasure(f))?;
-        let field = self.field_ident(f, &pos)?;
-        Ok(Tree::new(TreeKind::SelectStatic { field, tpe }, pos))
     }
 }

@@ -6,7 +6,7 @@
 use super::encode::BOXED_UNIT_CLASS;
 use super::{Gen, ir};
 use lower::{Known, Result};
-use names::nme;
+use names::{name_kinds, nme};
 use sjsir::{
     ApplyFlags, ArrayTypeRef, BaseTypeRef, ClassName, MethodIdent, MethodName, PrimRef, SimpleMethodName,
     Tree, TreeKind, Type, TypeRef,
@@ -63,10 +63,14 @@ impl Gen<'_, '_> {
         Ok(out)
     }
 
-    /// Tells, of each parameter of method `m` in all its clauses, whether it is repeated.
+    /// Tells, of each parameter of method `m` in all its clauses, whether it is repeated; none of
+    /// a value class's extension method is, made after `ElimRepeated`.
     fn repeated_params(&mut self, m: SymbolId) -> Vec<bool> {
         let mut info = self.l.u.info(m);
         let mut out = Vec::new();
+        if self.l.u.symbol(m).name.ends_with(name_kinds::EXT_METH) && self.l.is_extension_method(m) {
+            return out;
+        }
         loop {
             if let Some(p) = self.l.u.poly(info) {
                 info = p.result;
@@ -80,7 +84,7 @@ impl Gen<'_, '_> {
 
     /// Finds in `t` an array literal a `ScalaRunTime` method wraps, each possibly cast: the
     /// wrapping call, the literal and the index of the method in `WRAPPERS`.
-    fn wrapped_literal(&self, t: TNodeId) -> Option<(TNodeId, TNodeId, usize)> {
+    pub fn wrapped_literal(&self, t: TNodeId) -> Option<(TNodeId, TNodeId, usize)> {
         let wrap = self.uncast(t);
         let T::Apply { fun, args } = *self.l.tpd.tree(wrap) else { return None };
         let m = self.l.tpd.sym(fun)?;

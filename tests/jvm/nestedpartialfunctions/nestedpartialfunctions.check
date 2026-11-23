@@ -1,0 +1,6 @@
+Simple(a!)
+Simple(a)
+Expanded(Simple(p),Simple(k?))
+false
+false
+3

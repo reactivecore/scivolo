@@ -9,6 +9,8 @@ use crate::typer::Typer;
 use tasty::{Erased, Kind, SymbolId, Type, TypeId, Universe};
 
 const EMPTY_TUPLE: &str = "scala.Tuple$package$.EmptyTuple$";
+/// The prefix of the full names of the context function classes, which erase to `FunctionN`.
+const CONTEXT_FUNCTION: &str = "scala.ContextFunction";
 
 /// Determines whether all values of `tpe` share one runtime class, seeing through opaque types
 /// (dotty's `hasStableErasure`); not so for a type parameter or an abstract type member.
@@ -40,7 +42,8 @@ pub fn has_stable_erasure(t: &mut Typer<'_>, tpe: TypeId) -> bool {
 
 /// Finds a reference to the class `tpe` erases to, `tpe` seen through opaque types and with
 /// generic tuples normalized: an array or a value class itself, else the class among those of the
-/// sides of `tpe`, their base classes and `Object` that erases as `tpe` does.
+/// sides of `tpe`, their base classes and `Object` that erases as `tpe` does; for a context
+/// function type the `FunctionN` it erases to.
 pub fn erased_class_type(t: &mut Typer<'_>, tpe: TypeId) -> Option<TypeId> {
     let tpe = translucent(t, tpe);
     let tpe = t.normalized_tuple_type(tpe);
@@ -68,7 +71,16 @@ pub fn erased_class_type(t: &mut Typer<'_>, tpe: TypeId) -> Option<TypeId> {
                 Erased::Class(name) => t.u.binary_name(c) == *name,
                 _ => t.u.erase(class) == erased,
             }
-    })?;
+    });
+    let found = match (found, &erased) {
+        (Some(c), _) => c,
+        (None, Erased::Class(name))
+            if classes.iter().all(|&c| t.u.full_name(c).starts_with(CONTEXT_FUNCTION)) =>
+        {
+            t.resolve_full_name(name, true)?
+        }
+        (None, _) => return None,
+    };
     Some(crate::defn::type_ref(t.u, found))
 }
 

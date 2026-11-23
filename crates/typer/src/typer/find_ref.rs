@@ -116,8 +116,22 @@ impl Typer<'_> {
                             }
                         }
                         if !name.is_type && proxy && !ctx.mode.is(Mode::EXTENSION_METHOD) {
-                            if prev.is_some() {
-                                return Err("constructor proxy and an imported term");
+                            let in_package = matches!(*self.levels.get(l), Level::Members(o) if self.u.symbol(o).kind == Kind::Package);
+                            match (prev.is_some(), in_package) {
+                                (true, true) if !ctx.mode.is(Mode::APPLIED_NAME) => {
+                                    level = self.levels.outer(l);
+                                    continue;
+                                }
+                                (true, true) => {
+                                    let shadows =
+                                        prev.as_ref().is_some_and(|h| self.shadows_proxy(&h.found, ctx));
+                                    return Err(match shadows {
+                                        true => "constructor proxy shadowing a term",
+                                        false => "constructor proxy",
+                                    });
+                                }
+                                (true, false) => return Err("constructor proxy and an imported term"),
+                                _ => {}
                             }
                             let Some(outer) = self.levels.outer(l) else { return Err("constructor proxy") };
                             return match self.find_ref(name.text, false, Ctx { level: outer, ..ctx }) {

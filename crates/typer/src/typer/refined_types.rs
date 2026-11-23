@@ -48,7 +48,11 @@ impl Typer<'_> {
                     Ok((name, info, tree)) => {
                         let n = self.u.intern_name(&name);
                         let refined = self.u.intern_type(Type::Refined(tpe, n, info));
-                        if let Err(what) = self.refines_member(class, tpe, refined, &name) {
+                        let refines = self.refines_member(class, tpe, refined, &name);
+                        if self.overloads_in_refinement(tpe, &name, info) {
+                            let span = self.ast.span(r);
+                            self.error_at(span, super::errors::overload_in_refinement());
+                        } else if let Err(what) = refines {
                             return self.unsupported(r, what);
                         }
                         tpe = refined;

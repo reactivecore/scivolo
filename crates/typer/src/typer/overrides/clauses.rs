@@ -67,20 +67,48 @@ fn bounds_contain(t: &mut Typer<'_>, (ia, ib): (TypeId, TypeId)) -> bool {
 }
 
 /// The lower and upper bound of type member or parameter info `info`, those of a higher-kinded
-/// one as type lambdas.
+/// one as type lambdas, but a lower bound `Nothing` (dotty's `HKTypeLambda.boundsFromParams`).
 pub fn split_bounds(t: &mut Typer<'_>, info: TypeId) -> Option<(TypeId, TypeId)> {
     match *t.u.ty(info) {
         Type::Alias(a) => Some((a, a)),
         Type::Bounds(lo, hi) => Some((lo, hi)),
         Type::Lambda { binder, params, result } => Some(match t.u.bounds(result) {
             Some((lo, hi)) => {
+                let nothing = t.u.is_nothing_ref(lo) || t.u.resolve_ref(lo) == Some(t.u.defn().nothing);
                 let mut lambda = |x| t.u.intern_type(Type::Lambda { binder, params, result: x });
-                (lambda(lo), lambda(hi))
+                (if nothing { lo } else { lambda(lo) }, lambda(hi))
             }
             None => (info, info),
         }),
         _ => None,
     }
+}
+
+/// The term parameter clauses of a method, each its binder and parameters.
+pub type TermClauses = [(Binder, Vec<(NameId, TypeId)>)];
+
+/// Skolems of the types of the parameters of `clauses`, by binder, standing for references to
+/// those parameters as dotty's `TermParamRef`s, whose underlying types are the parameters' types.
+pub fn param_skolems(t: &mut Typer<'_>, clauses: &TermClauses) -> Vec<(Binder, Vec<TypeId>)> {
+    let mut skolems: Vec<(Binder, Vec<TypeId>)> = Vec::new();
+    for (binder, params) in clauses {
+        let made = params.iter().map(|&(_, info)| {
+            let info = params_as_skolems(t, info, &skolems);
+            t.u.fresh_skolem(info)
+        });
+        let made = made.collect();
+        skolems.push((*binder, made));
+    }
+    skolems
+}
+
+/// `ty` with its references to the parameters of `skolems`'s binders replaced by their skolems.
+pub fn params_as_skolems(t: &mut Typer<'_>, ty: TypeId, skolems: &[(Binder, Vec<TypeId>)]) -> TypeId {
+    t.u.map_type(ty, &mut |u, x| {
+        let Type::Param(binder, i) = *u.ty(x) else { return None };
+        let (_, made) = skolems.iter().find(|(b, _)| *b == binder)?;
+        made.get(i as usize).copied()
+    })
 }
 
 /// `ty` with references to type parameters `params` made references to parameters of `binder`.

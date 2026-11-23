@@ -285,6 +285,22 @@ impl Tpd {
         self.copies.insert(copy, self.copy_of(of).unwrap_or(of));
     }
 
+    /// Marks `copy` of `t` as a copy that is one tree with it if it is `t` unchanged: of its kind,
+    /// type, symbol and span, its children such copies of `t`'s (dotty's `TreeTypeMap` keeping a
+    /// tree it maps to itself).
+    pub fn mark_if_unchanged(&mut self, t: TNodeId, copy: TNodeId) {
+        let (a, b) = (self.get(t), self.get(copy));
+        let same = std::mem::discriminant(&a.tree) == std::mem::discriminant(&b.tree)
+            && (a.tpe, a.sym, a.span) == (b.tpe, b.sym, b.span);
+        let (ts, cs) = (self.children(t), self.children(copy));
+        let leaf_same = !ts.is_empty() || a.tree == b.tree;
+        let children_same = ts.len() == cs.len()
+            && ts.iter().zip(cs.iter()).all(|(&o, &c)| self.copy_of(c) == Some(self.copy_of(o).unwrap_or(o)));
+        if same && leaf_same && children_same {
+            self.mark_copy(copy, t);
+        }
+    }
+
     /// The tree `id` is a copy of, if marked one.
     pub fn copy_of(&self, id: TNodeId) -> Option<TNodeId> {
         self.copies.get(&id).copied()

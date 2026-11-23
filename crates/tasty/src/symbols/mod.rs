@@ -73,6 +73,7 @@ pub use bodies::BodyInfo;
 pub use builtin::{ANY, NOTHING};
 pub use classfiles::{JavaSources, Retention, SourceAnnotation, SourceArg};
 pub use companions::{module_class_name, module_name};
+pub use define::SymbolView;
 pub use defn::Defn;
 pub use encoded_names::{decode, encode};
 pub use function_classes::MAX_IMPLEMENTED_ARITY;
@@ -109,6 +110,19 @@ pub struct Universe {
     infos: FxHashMap<SymbolId, TypeId>,
     /// The type under explicit nulls of each symbol whose type was asked for in that mode.
     nullified_infos: FxHashMap<SymbolId, TypeId>,
+    /// The type lowering gives each symbol whose type it changes, such as a trait constructor
+    /// without parameters (dotty's denotation after `Mixin`); other views keep the declared one.
+    lowered_infos: FxHashMap<SymbolId, TypeId>,
+    /// The kind and flags of each symbol whose kind or flags lowering changes, such as a library
+    /// trait's parameter made its accessor, as typing has them while lowering and the reverse.
+    other_phase_kinds: FxHashMap<SymbolId, (Kind, Flags)>,
+    /// Which types, kinds, flags and members the symbols have.
+    view: SymbolView,
+    /// The class and package members entered in the `Transforms` view or later.
+    transformed: FxHashSet<SymbolId>,
+    /// The declarations with the transforms' members of each owner they are hidden from while
+    /// typing.
+    typer_hidden: FxHashMap<SymbolId, Vec<SymbolId>>,
     /// The GADT constraint of the cases being typed (ADR 0119).
     gadt: GadtConstraint,
     parents: FxHashMap<SymbolId, Vec<TypeId>>,

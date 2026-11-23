@@ -1,5 +1,5 @@
 use std::path::Path;
-use tasty::{Binder, Erased, FileId, Flags, Kind, Symbol, SymbolId, Type, TypeId, Universe};
+use tasty::{Binder, Erased, FileId, Flags, Kind, Symbol, SymbolId, SymbolView, Type, TypeId, Universe};
 
 fn stdlib() -> Option<Universe> {
     let jar = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ref/libs/scala-library-3.9.0.jar");
@@ -135,6 +135,22 @@ fn renamed_and_unentered_members_resolve_no_more() {
     assert_eq!(u.resolve_ref(r), Some(t2));
     u.unenter(t2);
     assert_eq!(u.resolve_ref(r), None);
+}
+
+#[test]
+fn transforms_members_are_hidden_from_typing_only() {
+    let mut u = Universe::empty();
+    let root = u.root();
+    let c = u.define(symbol("C", Kind::Class, root));
+    let (a, b) = (u.define(symbol("a", Kind::Def, c)), u.define(symbol("b", Kind::Def, c)));
+    u.set_view(SymbolView::Transforms);
+    let lowered = u.define(symbol("a$lzy", Kind::Val, c));
+    u.set_view(SymbolView::Typer);
+    assert_eq!(u.symbol(c).decls, [a, b]);
+    u.unenter(a);
+    let typed = u.define(symbol("d", Kind::Def, c));
+    u.set_view(SymbolView::Lowering);
+    assert_eq!(u.symbol(c).decls, [b, lowered, typed]);
 }
 
 /// Checks `has_full_name` and `full_name_starts_with` of `s` against its `full_name`.
