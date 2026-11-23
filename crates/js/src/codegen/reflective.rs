@@ -101,7 +101,7 @@ impl Gen<'_, '_> {
                     "a reflective call of parameter classes other than `classOf` on Scala.js",
                 );
             };
-            let erased = self.l.u.erase(tpe);
+            let erased = self.l.u.erase_boxed(tpe);
             let pos = self.pos_of(value);
             let generated = self.gen_expr(value)?;
             actual.push(self.as_instance_of(generated, &ir_type(&erased)?, pos)?);
@@ -110,11 +110,11 @@ impl Gen<'_, '_> {
         Ok((params, actual))
     }
 
-    /// Lists the elements of `t` if it wraps a sequence literal as varargs, `wrap(Array(x..))`.
+    /// Lists the elements of the array literal a `ScalaRunTime` method wraps in `t`, if it is one
+    /// (dotty's `WrapArray(JavaSeqLiteral)`).
     fn varargs_elements(&self, t: TNodeId) -> Option<Vec<TNodeId>> {
-        let T::Apply { args, .. } = *self.l.tpd.tree(t) else { return None };
-        let &[seq] = self.l.tpd.items(args) else { return None };
-        let T::SeqLiteral { elems, .. } = *self.l.tpd.tree(seq) else { return None };
+        let (_, literal, _) = self.wrapped_literal(t)?;
+        let T::SeqLiteral { elems, .. } = *self.l.tpd.tree(literal) else { return None };
         Some(self.l.tpd.items(elems).to_vec())
     }
 }

@@ -6,6 +6,7 @@
 
 mod apply;
 mod args;
+mod assigns;
 mod binary;
 mod boxes;
 mod casts;
