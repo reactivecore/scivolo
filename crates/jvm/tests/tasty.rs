@@ -149,6 +149,7 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
     ("nestedmirrors", &["p/Refs"]),
     ("shadowedparams", &["LockImpl"]),
     ("parammembers", &["p/IntBuf"]),
+    ("wildcardbounds", &["Puts"]),
 ];
 
 /// The trees, positions and flag attributes of the classes of `DOTTY_TASTY` are dotty's: the
@@ -208,7 +209,8 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
 /// (nestedmirrors.scala), and a class parameter hiding an inherited Scala method without
 /// parameters is an identifier (shadowedparams.scala), and a type member selected from a class
 /// parameter of an applied class refers to the member of the argument's class
-/// (parammembers.scala). Needs a
+/// (parammembers.scala), and a typed pattern's wildcard arguments take their bounds from the
+/// selector's wildcard arguments (wildcardbounds.scala). Needs a
 /// JDK (java on the PATH), as dotty's did.
 #[test]
 fn probes_pickle_as_dotty_s() {

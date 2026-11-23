@@ -216,6 +216,7 @@ mod structural_calls;
 mod summon_from;
 mod supers;
 mod synthetic_parents;
+mod testable_types;
 mod this;
 mod this_calls;
 mod this_constr_calls;

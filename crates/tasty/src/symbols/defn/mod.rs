@@ -84,6 +84,7 @@ pub const RUNTIME_EXPR: &str = "scala.quoted.runtime.Expr$";
 /// The class of the `scala.quoted.runtime.Patterns` object.
 pub const PATTERNS: &str = "scala.quoted.runtime.Patterns$";
 
+pub const ANNOTATION: &str = "scala.annotation.Annotation";
 pub const TAILREC: &str = "scala.annotation.tailrec";
 pub const STATIC_ANNOT: &str = "scala.annotation.static";
 pub const VARARGS: &str = "scala.annotation.varargs";

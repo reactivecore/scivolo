@@ -123,6 +123,37 @@ fn a_javalib_value_class_hashes_through_objects_by_an_identifier() {
     assert!(!shown.contains("SELECTin hashCode"), "{shown}");
 }
 
+/// The trees of the first file of `sources`, javalib's sources against the JDK stubs.
+fn javalib_ast(sources: &[(&str, &str)]) -> Option<String> {
+    let files: Vec<SourceFile> = sources.iter().map(|&(name, text)| SourceFile::new(name, text)).collect();
+    let out = lowered_with(&files, true, true)?;
+    Some(shown_ast(&out.tasty[0].bytes))
+}
+
+#[test]
+fn a_javalib_bind_of_scala_s_exception_alias_has_the_alias_type() {
+    let user = "package java.io\nobject W {\n  def f(g: () => Unit): Unit =\n    try g() catch { case e: InterruptedException => () }\n}";
+    let lang = "package java.lang\nclass Throwable extends Object with java.io.Serializable\n\
+                class Exception extends Throwable\nclass InterruptedException extends Exception";
+    let Some(shown) = javalib_ast(&[("w.scala", user), ("lang.scala", lang)]) else { return };
+    let bind = shown.lines().skip_while(|l| !l.contains("BIND e@")).nth(1).unwrap_or_default();
+    assert_eq!(bind.trim(), "scala.package.InterruptedException", "{shown}");
+}
+
+#[test]
+fn a_javalib_jdk_annotation_of_a_local_value_names_its_argument() {
+    let user = "package java.io\nobject W {\n  def s(x: AnyRef): Int = { @SuppressWarnings(Array(\"unchecked\")) val y = x; 1 }\n}";
+    let Some(shown) = javalib_ast(&[("w.scala", user)]) else { return };
+    assert!(shown.contains("@new SuppressWarnings.<init>(NAMEDARG("), "{shown}");
+}
+
+#[test]
+fn a_javalib_call_of_a_nullary_jdk_method_is_applied() {
+    let user = "package java.io\nobject W {\n  def i(x: java.time.Instant): Long = x.getEpochSecond\n}";
+    let Some(shown) = javalib_ast(&[("w.scala", user)]) else { return };
+    assert!(shown.contains("SELECTin getEpochSecond"), "{shown}");
+}
+
 #[test]
 fn a_sum_mirror_s_ordinal_matches_its_parameter_unchecked() {
     let source = "sealed trait Dir\nobject Dir { case object Up extends Dir; case object Down extends Dir }";
