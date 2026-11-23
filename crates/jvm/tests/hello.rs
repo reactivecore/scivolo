@@ -1244,3 +1244,8 @@ fn value_classes_over_primitive_bounded_parameters_box_in_signatures() {
 fn parameters_bounded_by_singleton_types_erase_to_their_widened_bounds() {
     runs_on_the_jvm("singletonbounds", "Singletonbounds");
 }
+
+#[test]
+fn match_types_over_method_type_parameters_reduce_before_their_bounds_replace_them() {
+    runs_on_the_jvm("matchresults", "Matchresults");
+}
