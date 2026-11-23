@@ -87,10 +87,12 @@ impl Universe {
         }
     }
 
-    /// Gives the owners `hide_transformed` changed their declarations back, in their order, then
-    /// those typing entered since.
+    /// Gives the owners `hide_transformed` changed their declarations back, in their order without
+    /// those typing removed since, then those typing entered since.
     fn show_transformed(&mut self) {
         for (owner, mut all) in std::mem::take(&mut self.typer_hidden) {
+            let typed: FxHashSet<SymbolId> = self.symbol(owner).decls.iter().copied().collect();
+            all.retain(|d| self.transformed.contains(d) || typed.contains(d));
             let known: FxHashSet<SymbolId> = all.iter().copied().collect();
             all.extend(self.symbol(owner).decls.iter().copied().filter(|d| !known.contains(d)));
             self.symbols[owner.0 as usize].decls = all;
