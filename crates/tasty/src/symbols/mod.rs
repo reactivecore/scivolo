@@ -116,8 +116,13 @@ pub struct Universe {
     /// The kind and flags of each symbol whose kind or flags lowering changes, such as a library
     /// trait's parameter made its accessor, as typing has them while lowering and the reverse.
     other_phase_kinds: FxHashMap<SymbolId, (Kind, Flags)>,
-    /// Which types, kinds and flags the symbols have.
+    /// Which types, kinds, flags and members the symbols have.
     view: SymbolView,
+    /// The class and package members entered in the `Transforms` view or later.
+    transformed: FxHashSet<SymbolId>,
+    /// The declarations with the transforms' members of each owner they are hidden from while
+    /// typing.
+    typer_hidden: FxHashMap<SymbolId, Vec<SymbolId>>,
     /// The GADT constraint of the cases being typed (ADR 0119).
     gadt: GadtConstraint,
     parents: FxHashMap<SymbolId, Vec<TypeId>>,

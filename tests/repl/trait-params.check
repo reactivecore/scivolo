@@ -78,3 +78,27 @@ scala> object K2 extends K(5)
 
 scala> K2.twice
 val res9: Int = 10
+
+scala> class R extends Q
+// defined class R
+
+scala> R().a + H2().g
+val res10: Int = 3
+
+scala> H2().g
+val res11: Int = 2
+
+scala> trait F { val y = 1 }
+// defined trait F
+
+scala> class F1 extends F
+// defined class F1
+
+scala> class F2 extends F1 { override val y = 2 }
+// defined class F2
+
+scala> class F3 extends F1
+// defined class F3
+
+scala> F3().y + F2().y + (F2(): F).y
+val res12: Int = 5

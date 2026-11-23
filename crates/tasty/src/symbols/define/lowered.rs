@@ -1,17 +1,21 @@
-//! The types, kinds and flags lowering gives symbols, kept apart from typing's.
+//! The types, kinds, flags and members lowering gives symbols, kept apart from typing's.
 
 use crate::types::TypeId;
 use crate::{Flags, Kind, SymbolId, Universe};
+use rustc_hash::FxHashSet;
 
-/// Which types, kinds and flags the symbols have.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// Which types, kinds, flags and members the symbols have.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum SymbolView {
     /// Those typing gives them.
     #[default]
     Typer,
-    /// The kinds and flags lowering gives them, their declared types.
+    /// The kinds, flags and members lowering gives them, their declared types.
     Lowering,
-    /// The kinds, flags and types lowering gives them (dotty's denotations from `Mixin` on).
+    /// As `Lowering`; the class and package members entered from now on are lowering's only
+    /// (dotty's phases after `Pickler`, whose members a later REPL input does not see).
+    Transforms,
+    /// As `Transforms`, with the types lowering gives them (dotty's denotations from `Mixin` on).
     Mixin,
 }
 
@@ -35,11 +39,15 @@ impl Universe {
         }
     }
 
-    /// Gives the symbols the types, kinds and flags of `view`; returns the view they had.
+    /// Gives the symbols the types, kinds, flags and members of `view`; returns the view they had.
     pub fn set_view(&mut self, view: SymbolView) -> SymbolView {
         let before = std::mem::replace(&mut self.view, view);
         if (before == SymbolView::Typer) != (view == SymbolView::Typer) {
             self.swap_kinds();
+            match view {
+                SymbolView::Typer => self.hide_transformed(),
+                _ => self.show_transformed(),
+            }
         }
         if (before == SymbolView::Mixin) != (view == SymbolView::Mixin) && !self.lowered_infos.is_empty() {
             self.changed();
@@ -58,6 +66,35 @@ impl Universe {
             if let Some(owner) = self.symbol(sym).owner {
                 self.decls_changed(owner);
             }
+        }
+    }
+
+    /// Takes the members lowering's transforms entered out of their owners' declarations,
+    /// keeping the declarations with them for `show_transformed`.
+    fn hide_transformed(&mut self) {
+        let owners: FxHashSet<SymbolId> =
+            self.transformed.iter().filter_map(|&s| self.symbol(s).owner).collect();
+        for owner in owners {
+            let all = self.symbol(owner).decls.clone();
+            let typed: Vec<SymbolId> =
+                all.iter().copied().filter(|d| !self.transformed.contains(d)).collect();
+            if typed.len() == all.len() {
+                continue;
+            }
+            self.symbols[owner.0 as usize].decls = typed;
+            self.typer_hidden.insert(owner, all);
+            self.decls_changed(owner);
+        }
+    }
+
+    /// Gives the owners `hide_transformed` changed their declarations back, in their order, then
+    /// those typing entered since.
+    fn show_transformed(&mut self) {
+        for (owner, mut all) in std::mem::take(&mut self.typer_hidden) {
+            let known: FxHashSet<SymbolId> = all.iter().copied().collect();
+            all.extend(self.symbol(owner).decls.iter().copied().filter(|d| !known.contains(d)));
+            self.symbols[owner.0 as usize].decls = all;
+            self.decls_changed(owner);
         }
     }
 }

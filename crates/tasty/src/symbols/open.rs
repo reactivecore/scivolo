@@ -46,6 +46,8 @@ impl Universe {
             lowered_infos: FxHashMap::default(),
             other_phase_kinds: FxHashMap::default(),
             view: SymbolView::Typer,
+            transformed: Default::default(),
+            typer_hidden: FxHashMap::default(),
             gadt: Default::default(),
             parents: FxHashMap::default(),
             linearizations: FxHashMap::default(),
