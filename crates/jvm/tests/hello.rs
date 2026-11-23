@@ -1299,3 +1299,13 @@ fn hard_unions_compared_part_by_part_keep_their_variables_hard() {
 fn flexible_results_of_wildcard_receivers_avoid_the_closure_parameter() {
     runs_on_the_jvm("flexibleescapes", "flexibleescapes");
 }
+
+#[test]
+fn extension_calls_of_the_implicit_scope_ignore_the_expected_type_until_adapted() {
+    runs_on_the_jvm("shownsettings", "shownsettings");
+}
+
+#[test]
+fn method_values_whose_member_does_not_take_the_parameters_convert_the_qualifier() {
+    runs_on_the_jvm("etaqualifiers", "etaqualifiers");
+}
