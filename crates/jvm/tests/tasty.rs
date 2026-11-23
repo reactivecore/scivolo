@@ -188,7 +188,8 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
 /// those meant for it (metatargets.scala), and each documented definition, local ones, auxiliary
 /// constructors, both halves of an object and a variable's setter among them, has its doc comment
 /// in the Comments section (doccomments.scala), and a variable's setter parameter takes the
-/// annotation tree of the variable's type tree (annotatedsetters.scala). Needs a JDK (java on the PATH), as dotty's did.
+/// annotation tree of the variable's type tree (annotatedsetters.scala). Needs a JDK (java on the
+/// PATH), as dotty's did.
 #[test]
 fn probes_pickle_as_dotty_s() {
     if Command::new("java").arg("-version").output().is_err() {

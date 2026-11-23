@@ -1382,3 +1382,8 @@ fn partial_functions_in_partial_functions_expand_innermost_first() {
 fn local_methods_lifted_into_their_local_object_are_called_on_this() {
     runs_on_the_jvm("localobjectmethods", "Test");
 }
+
+#[test]
+fn trys_of_this_and_a_value_class_value_stay_unboxed() {
+    runs_on_the_jvm("valueclasstry", "Test");
+}

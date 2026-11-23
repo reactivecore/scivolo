@@ -13,10 +13,10 @@ use tasty::SymbolId;
 use typer::tpd::{TNodeId, Tree};
 
 /// Makes the calls of local methods defined outside them in lifted local class `caller` and the
-/// classes nested in it but `callers` call their lifted methods, each of `lifted`'s class with its functions and
-/// methods, passing a local trait method's parameters standing for the values, else the class's
-/// fields in its methods and its constructor's parameters elsewhere, else the fields of an
-/// enclosing local class (dotty's `proxyRef`).
+/// classes nested in it but `callers` call their lifted methods, each of `lifted`'s class with its
+/// functions and methods, passing a local trait method's parameters standing for the values, else
+/// the class's fields in its methods and its constructor's parameters elsewhere, else the fields
+/// of an enclosing local class (dotty's `proxyRef`).
 pub fn calls_from_class(
     l: &mut Lower,
     caller: &Caller,
