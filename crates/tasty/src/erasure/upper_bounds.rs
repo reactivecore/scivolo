@@ -12,7 +12,8 @@ impl Universe {
     /// class, also through other parameters, or by a type lambda, whose application is reduced
     /// until its constructor is no such parameter; one whose bound fits no JVM array but erases to
     /// a class other than `Object` (`T <: Nothing | Int`) by its bounds, which keep an array of it
-    /// generic (dotty's `isGenericArrayElement`); under Scala 2 erasure, also each parameter that
+    /// generic (dotty's `isGenericArrayElement`), as is such an application whose reduction fits no
+    /// JVM array (`F[Int]` of `F[_]`); under Scala 2 erasure, also each parameter that
     /// is a part of an intersection (`C & SeqOps[A, CC, C]`), as Scala 2 erases such a part by its
     /// bound; an intersection bound (`C <: A & B` in `C & D`) stays one part of the outer
     /// intersection, as the bounds of `C`; a match type is reduced with its parameters abstract,
@@ -84,7 +85,15 @@ impl Universe {
                     let args = u.types_of(args).to_vec();
                     applied = u.subst(result, binder, &names, &args);
                 }
-                (applied != x).then(|| u.upper_bound_except(applied, bounds, &seen))
+                if applied == x {
+                    return None;
+                }
+
+                let hi = u.upper_bound_except(applied, bounds, &seen);
+                let hi = u.bounds(hi).map_or(hi, |(_, hi)| hi);
+                let nothing = u.class_ref("scala.Nothing");
+                let bounded = u.intern_type(Type::Bounds(nothing, hi));
+                Some(if u.is_generic(bounded) { bounded } else { hi })
             }
             Type::And(l, r) if u.scala2_erasure() => {
                 let l = u.scala2_intersection_part(l, bounds, reduced);
