@@ -986,8 +986,14 @@ Refusals and differences of the frontend and the lowering:
   - `tests/pos/gadt-TypeSafeLambda`: `c.first` without dotty's cast (Upstream bugs to report, 22).
 - **`typeChecks`.** Code the parser or typer reports an error for is `false`. A construct the typer
   refuses, with no error reported before it, refuses the program, where dotty may answer.
-  `typeCheckErrors` gives `Nil` or the errors of inline expansions in the code, and is refused
-  for an error of the parser or typer, as messages and positions differ from dotty's.
+  `typeCheckErrors` lists the errors of the parser or of the typer and its inline expansions as
+  dotty does (count, columns, kinds, the last reported first), and is refused for errors after
+  a construct the typer refuses, of desugaring, or outside the code. Their messages are ours (a
+  compile error may have another message). Code that is not a constant string is an error
+  without dotty's `but was:` and the argument's tree, so dotty's `tests/run/typeCheckErrors`
+  prints `Error(argument to compileError must be a statically known String,…)` for
+  `Error(argument to compileError must be a statically known String but was: augmentString("1")
+  * 2,…)`.
 - **Macro annotations.** Refused: arguments other than literals or in several lists; on a
   definition the typer did not type (in a quote or library inline body), arguments at all; a class
   with an outer instance or erased parameters; a result that drops the annotated definition, returns
@@ -1074,8 +1080,9 @@ Results:
 | skipped | 173 |
 | **total** | **1711** |
 
-- **Typer refused:** an inline expansion of a type referring to a binding (`i13332shapeless`),
-  `typeChecks` of a non-constant string (`typeCheckErrors`).
+- **Typer refused:** an inline expansion of a type referring to a binding (`i13332shapeless`).
+- **Wrong output:** `typeCheckErrors`, whose message for code that is not a constant string is
+  ours (`typeChecks` above).
 - `Runtime.totalMemory`,
   `maxMemory` and `freeMemory`, which Scala Native's javalib lacks and the overlay adds (ADR
   0008), are typed through `libs/jdk-stubs/JdkMemberDeclarations.scala`.
@@ -1155,7 +1162,8 @@ Results:
 | skipped | 14 | 1 |
 | **total** | **1711** | **321** |
 
-- **Typer refused (run):** `i13332shapeless` and `typeCheckErrors`, as in the VM's report.
+- **Typer refused (run):** `i13332shapeless`, as in the VM's report.
+- **Wrong output (run):** `typeCheckErrors`, as in the VM's report.
 - **Tests with Java sources:** all pass.
 - **Crash:** `lambda-serialization-gc` casts the application class loader to `URLClassLoader`,
   which fails for scalac's class files too, as the runner does not load tests through one.

@@ -59,7 +59,7 @@ impl Inlining<'_> {
             ("typeCheckErrors", Some(arg), _) => match self.checked_errors(arg, owner, span)? {
                 (_, Some(errors)) if errors.is_empty() => self.no_errors(call, span)?,
                 (code, Some(errors)) => self.error_values(call, &code, &errors, span)?,
-                (_, None) => return Err((span, "typeCheckErrors of code with errors")),
+                (_, None) => return Err((span, "typeCheckErrors of code with errors it cannot list")),
             },
             ("constValue", _, Some(t)) => {
                 let tpe = self.tpd.tpe(t);

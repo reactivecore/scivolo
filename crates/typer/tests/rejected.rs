@@ -87,6 +87,21 @@ def f: Int =
 }
 
 #[test]
+fn type_checks_of_code_that_is_not_a_constant_string() {
+    check(
+        &[(
+            "import scala.compiletime.testing.typeChecks
+def g(x: String): Boolean = typeChecks(x)\n",
+            "argument to compileError must be a statically known String",
+        )],
+        &["import scala.compiletime.testing.typeChecks
+def g(): Boolean =
+  val x = \"1\"
+  typeChecks(x)\n"],
+    );
+}
+
+#[test]
 fn structural_members_of_local_values_aliasing_paths_in_the_type_of_a_block() {
     check(
         &[],
