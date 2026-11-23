@@ -114,16 +114,7 @@ impl Cmp<'_> {
             Type::And(x, y) if x == y => self.recur(x, b),
             Type::Or(x, y, soft) => match self.compare_atoms(a, b, false) {
                 Some(decided) => decided,
-                None => {
-                    let res = self.recur(x, b) && self.recur(y, b);
-                    if res
-                        && !soft
-                        && let Some(v) = self.u.var(b)
-                    {
-                        self.vars.harden(v);
-                    }
-                    res
-                }
+                None => self.union_below(x, y, soft, b),
             },
             Type::Annotated(p, _) => self.recur(p, b),
             Type::Match { .. } => match self.reduced(a) {

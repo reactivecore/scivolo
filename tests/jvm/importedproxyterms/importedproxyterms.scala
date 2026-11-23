@@ -12,5 +12,6 @@ object Test {
   def main(args: Array[String]): Unit = {
     println(new UnnecessaryNN("x"))
     println(UnnecessaryNN.ordinal)
+    println(UnnecessaryNN("y"))
   }
 }

@@ -18,6 +18,7 @@ mod first;
 mod fourth;
 mod gadt_narrow;
 mod glb;
+mod harden;
 mod hk;
 mod join;
 mod lift;
