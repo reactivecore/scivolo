@@ -879,6 +879,27 @@ the release binaries, run from the repository root:
       reached the compiler backend while compiling bug.scala: ErasedValueType(TypeRef(ThisType(
       TypeRef(NoPrefix,module class <empty>)),class Span),TypeRef(ThisType(TypeRef(NoPrefix,module
       class scala)),class Long)).` The VM and `scivolo-jvm` print `5`.
+30. **`new Array[F[Int]](n)` of a higher-kinded type parameter crashes the backend** (dotty 3.9.0).
+    - `Array[F[Int]]` erases to `Object` (`isGenericArrayElement`); creating one with its
+      `ClassTag` crashes `GenBCode`.
+    - VM and JVM: refused (generic array creation).
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`; also with
+      `--native --native-version 0.5.12`.
+
+      ```scala
+      import scala.reflect.ClassTag
+
+      def make[F[_]](n: Int)(using ClassTag[F[Int]]): Array[F[Int]] = new Array[F[Int]](n)
+
+      @main def bug(): Unit =
+        println(make[List](2).length)
+      ```
+
+    - **Expected**: `2`.
+    - **Observed**: dotty fails during phase `genBCode` with `java.lang.ClassCastException: class
+      dotty.tools.backend.jvm.ClassBType cannot be cast to class
+      dotty.tools.backend.jvm.ArrayBType`. The VM falls back to scala-cli and fails the same way;
+      `scivolo-jvm` stops with `the JVM backend does not support operations on generic arrays`.
 
 ## Own frontend: parser, symbols, typer
 

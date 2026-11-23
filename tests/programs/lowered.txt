@@ -246,3 +246,4 @@ ofdims
 staticvallambdas
 singletonarrays
 nothingunionbounds
+hkarrays

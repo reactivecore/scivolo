@@ -10,7 +10,9 @@ const SOURCE: &str = r#"package sigs
 class Meter(val v: Double) extends AnyVal
 class Name(val s: String) extends AnyVal
 class Box[A](val a: A)
-trait HK[F[_]]
+trait HK[F[_]] {
+  def hkArr(x: Array[F[Int]]): Array[F[Int]] = x
+}
 trait Variant[+A, -B]
 class Bounded[A <: Comparable[A]]
 trait Marker
@@ -40,6 +42,9 @@ class Sigs[A] {
   def meterBound[B <: Meter](b: B): B = b
   def hk[F[_]](f: F[Int]): F[String] = ???
   def hkBound[F[X] <: List[X]](f: F[A]): F[Int] = ???
+  def hkArr[F[_]](x: Array[F[Int]]): Array[F[Int]] = x
+  def hkArrNested[F[_], G[_]](x: Array[F[G[Int]]]): Array[Array[F[Int]]] = ???
+  def hkArrBound[F[X] <: List[X]](x: Array[F[Int]]): Array[F[Int]] = x
   def wildcard(x: Box[?]): Box[? <: A] = ???
   def lower(x: Box[? >: String]): Unit = ()
   def boxed(x: List[Int]): Map[Long, Unit] = ???
@@ -226,6 +231,21 @@ const METHODS: &[(&str, &str, Option<&str>)] = &[
              Lscala/collection/immutable/List<Ljava/lang/Object;>;",
         ),
     ),
+    ("Sigs", "hkArr", Some("<F:Ljava/lang/Object;>(Ljava/lang/Object;)Ljava/lang/Object;")),
+    (
+        "Sigs",
+        "hkArrNested",
+        Some("<F:Ljava/lang/Object;G:Ljava/lang/Object;>(Ljava/lang/Object;)[Ljava/lang/Object;"),
+    ),
+    (
+        "Sigs",
+        "hkArrBound",
+        Some(
+            "<F:Lscala/collection/immutable/List<Ljava/lang/Object;>;>\
+             ([Lscala/collection/immutable/List<Ljava/lang/Object;>;)\
+             [Lscala/collection/immutable/List<Ljava/lang/Object;>;",
+        ),
+    ),
     ("Sigs", "wildcard", Some("(Lsigs/Box<*>;)Lsigs/Box<+TA;>;")),
     ("Sigs", "lower", Some("(Lsigs/Box<-Ljava/lang/String;>;)V")),
     (
@@ -293,6 +313,10 @@ const DESCRIPTORS: &[(&str, &str, &str)] = &[
     ("Sigs", "chainKind", "([Lscala/collection/immutable/Seq;)V"),
     ("Sigs", "chainIdentity", "(Ljava/io/Serializable;)V"),
     ("Sigs", "identityInt", "(I)I"),
+    ("Sigs", "hkArr", "(Ljava/lang/Object;)Ljava/lang/Object;"),
+    ("Sigs", "hkArrNested", "(Ljava/lang/Object;)[Ljava/lang/Object;"),
+    ("Sigs", "hkArrBound", "([Lscala/collection/immutable/List;)[Lscala/collection/immutable/List;"),
+    ("HK", "hkArr", "(Ljava/lang/Object;)Ljava/lang/Object;"),
     ("Refined", "one", "(J)J"),
     ("Refined", "arr", "([J)[J"),
     ("Refined", "arrB", "([J)[J"),

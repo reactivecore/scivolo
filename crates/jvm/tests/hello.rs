@@ -104,6 +104,11 @@ fn assignments_of_static_vars_through_values_run_on_the_jvm() {
 }
 
 #[test]
+fn arrays_of_applied_higher_kinded_parameters_run_on_the_jvm() {
+    runs_on_the_jvm("hkarrays", "Test");
+}
+
+#[test]
 fn package_object_implicits_initialize_their_objects_on_the_jvm() {
     runs_on_the_jvm("pkginit", "Pkginit");
 }
