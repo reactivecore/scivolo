@@ -30,7 +30,7 @@ impl TypeOps<'_> {
 
     /// `t` with instantiated type variables replaced by their instances, normalized.
     pub fn zonk(&mut self, t: TypeId) -> TypeId {
-        super::infer::zonked(self.u, self.constraint, t, false)
+        super::zonk::zonked(self.u, self.constraint, t, false)
     }
 
     /// Whether `t` has no uninstantiated type variables (dotty's `isFullyDefined` with
