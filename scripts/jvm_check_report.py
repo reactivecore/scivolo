@@ -95,9 +95,9 @@ def write(filter_, new):
     md += f"\n### Class files by first change (top {TOP} of {len(groups)}, {groups.total()} files)\n\n"
     md += "| Files | First change | Example |\n|---:|---|---|\n"
     md += "".join(f"| {c} | `{g.replace('|', '\\|')}` | {examples[g]} |\n" for g, c in groups.most_common(TOP))
-    failed = collections.Counter(r[0][1] for r in rows.values() if r[0][0] in ("scalac failed", "ours failed"))
-    md += "\n### Not compiled\n\n| Programs | Reason |\n|---:|---|\n"
-    md += "".join(f"| {c} | {r.replace('|', '\\|')} |\n" for r, c in failed.most_common(TOP))
+    failed = collections.Counter(r[0][:2] for r in rows.values() if r[0][0] in ("scalac failed", "ours failed"))
+    md += "\n### Not compiled\n\n| Programs | Outcome | Reason |\n|---:|---|---|\n"
+    md += "".join(f"| {c} | {o} | {r.replace('|', '\\|')} |\n" for (o, r), c in failed.most_common(TOP))
     report.write_text(md)
     print(md)
 
