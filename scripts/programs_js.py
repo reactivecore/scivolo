@@ -9,11 +9,13 @@ those of the last run. Writes programs-results.tsv and programs-report.md under 
 
 Each row that does not pass also tells whether it equals dotty's Scala.js output: the program
 compiled by dotty 3.9.0 `--js` through scala-cli (cached by the sources' hash), linked by the
-same linker and run under node at the same path; `yes` only on equal exit state, stdout and stderr.
+same linker and run under node at the same path; `yes` only on equal exit state, stdout and stderr,
+or where neither links, equal linking errors.
 """
 import collections
 import concurrent.futures
 import hashlib
+import itertools
 import os
 import re
 import shutil
@@ -79,6 +81,12 @@ def link_and_run(name, ir, mode, linker, jars):
     return run(["node", str(js / "main.js")], cwd=PROGRAMS / name)
 
 
+def link_errors(err):
+    """The lines of the linking errors the linker reported in `err`, without its own stack trace,
+    whose threads vary from run to run, in a fixed order."""
+    return sorted(itertools.takewhile(lambda l: not l.startswith("Exception in thread"), err.splitlines()))
+
+
 def one(name, mode, linker, jars):
     """The outcome and detail of program `name`, and what it printed if it ran."""
     check = PROGRAMS / name / f"{name}.check"
@@ -104,17 +112,18 @@ def one(name, mode, linker, jars):
 
 def dotty_ir(name, jars):
     """The directory of dotty's Scala.js IR of program `name`, else why dotty did not compile it."""
-    files = sorted((PROGRAMS / name).glob("*.scala"))
-    digest = hashlib.sha256(b"".join(f.read_bytes() for f in files)).hexdigest()
+    files = sorted(str(f.relative_to(ROOT)) for f in (PROGRAMS / name).glob("*.scala"))
+    version = next(m[1] for j in jars if (m := re.search(r"javalib-([\d.]+)\.jar$", j)))
+    options = ["-S", "3.9.0", "--js", "--js-version", version, "-O", f"-scalajs-mapSourceURI:file://{ROOT}/"]
+    digest = hashlib.sha256("\0".join(options + files).encode()
+                            + b"".join((ROOT / f).read_bytes() for f in files)).hexdigest()
     base = WORK / "programs" / name
     ref, stamp = base / "ref", base / "ref.sha256"
     if stamp.exists() and stamp.read_text() == digest:
         return ref
     shutil.rmtree(ref, ignore_errors=True)
-    version = re.search(r"javalib-(.*)\.jar", " ".join(jars))[1]
-    code, out, err = run(["scala-cli", "--power", "compile", "-S", "3.9.0", "--js", "--js-version", version,
-                          "--server=false", "--quiet", "--workspace", str(base / "ws"), "-d", str(ref),
-                          *map(str, files)], timeout=DOTTY_TIMEOUT)
+    code, out, err = run(["scala-cli", "--power", "compile", *options, "--server=false", "--quiet",
+                          "--workspace", str(base / "ws"), "-d", str(ref), *files], timeout=DOTTY_TIMEOUT)
     if code != 0:
         return "dotty does not compile it: " + ("timeout" if code is None else first_line(err or out))
     stamp.write_text(digest)
@@ -130,12 +139,14 @@ def as_dotty(name, mode, linker, jars, ran):
     theirs = link_and_run(name, ref, mode, linker, jars)
     if ran is None:
         return "no: ours did not compile"
-    if ran == theirs and isinstance(ran, str):
+    if isinstance(ran, str) and isinstance(theirs, str) and link_errors(ran) == link_errors(theirs):
         return "yes: neither links: " + first_line(ran)
     if isinstance(theirs, str):
         return "no: dotty's IR does not link: " + first_line(theirs)
-    if isinstance(ran, str) or ran[0] is None or theirs[0] is None:
-        return "no"
+    if isinstance(ran, str):
+        return "no: ours does not link, dotty's runs"
+    if ran[0] is None or theirs[0] is None:
+        return "no: timeout"
     return "yes" if ran == theirs else "no"
 
 
@@ -163,8 +174,8 @@ def write(filter_, new):
     linked = sum(counts[o] for o in LINKED)
     md = f"compiled {compiled}, linked {linked}, passed {counts['passed']} of {len(rows)}\n\n"
     md += "| Outcome | Programs | Equal to dotty's Scala.js output |\n|---|---:|---:|\n"
-    md += "".join(f"| {o} | {counts[o]} | {sum(x == o and y.startswith('yes') for x, _, y in rows.values())} |\n"
-                  for o in OUTCOMES)
+    equal = collections.Counter(o for o, _, y in rows.values() if y.startswith("yes"))
+    md += "".join(f"| {o} | {counts[o]} | {'-' if o in ('passed', 'skipped') else equal[o]} |\n" for o in OUTCOMES)
     unlike = sorted(n for n, (o, _, y) in rows.items() if o in COMPILED and y and not y.startswith("yes"))
     md += f"\n### Compiled, not as dotty's Scala.js output ({len(unlike)})\n\n"
     md += "".join(f"- {n}: {rows[n][0]}; {rows[n][2]}\n" for n in unlike)
