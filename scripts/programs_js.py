@@ -82,9 +82,11 @@ def link_and_run(name, ir, mode, linker, jars):
 
 
 def link_errors(err):
-    """The lines of the linking errors the linker reported in `err`, without its own stack trace,
-    whose threads vary from run to run, in a fixed order."""
-    return sorted(itertools.takewhile(lambda l: not l.startswith("Exception in thread"), err.splitlines()))
+    """The linking errors the linker reported in `err`, in a fixed order: their first lines, without
+    the `called from` chains and the linker's stack trace, which vary from run to run with the
+    threads of its analysis."""
+    lines = itertools.takewhile(lambda l: not l.startswith("Exception in thread"), err.splitlines())
+    return sorted({l for l in lines if l and not l[0].isspace()})
 
 
 def one(name, mode, linker, jars):
