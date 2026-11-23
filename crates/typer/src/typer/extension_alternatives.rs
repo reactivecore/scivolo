@@ -30,7 +30,7 @@ impl Typer<'_> {
     ) -> TNodeId {
         let mut fits = Vec::new();
         for (k, alt) in alts.iter().enumerate() {
-            if self.receivers_reject(qual, alt.clone(), ctx) {
+            if self.receivers_reject(qual, alt.clone(), pt, ctx) {
                 continue;
             }
             let reported = self.diags.items.len();

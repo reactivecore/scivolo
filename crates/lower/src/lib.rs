@@ -429,6 +429,11 @@ impl<'a> Lower<'a> {
         self.bridges.contains(&m)
     }
 
+    /// Whether `m` is a value class's extension method `ExtensionMethods` made.
+    pub fn is_extension_method(&self, m: SymbolId) -> bool {
+        self.extensions.values().any(|&e| e == m)
+    }
+
     /// Whether `m` is a varargs forwarder `ElimRepeated` made (dotty's `JavaVarargs`).
     pub fn is_varargs_forwarder(&self, m: SymbolId) -> bool {
         self.varargs_forwarders.contains(&m)

@@ -1172,6 +1172,11 @@ fn members_both_sides_of_a_self_type_share_need_no_joint_member() {
 }
 
 #[test]
+fn java_fields_assigned_in_traits_extending_their_class_cast_this() {
+    runs_on_the_jvm("traitjavafields", "traitjavafields");
+}
+
+#[test]
 fn value_classes_over_value_classes_unbox_their_values() {
     runs_on_the_jvm("nestedvalueclasses", "Nestedvalueclasses");
 }
@@ -1361,6 +1366,11 @@ fn unions_with_boxed_unit_erase_to_object() {
 #[test]
 fn extension_calls_of_the_implicit_scope_ignore_the_expected_type_until_adapted() {
     runs_on_the_jvm("shownsettings", "shownsettings");
+}
+
+#[test]
+fn in_scope_extensions_the_expected_type_rejects_fall_back_to_the_implicit_scope() {
+    runs_on_the_jvm("inscopeextensionfallback", "inscopeextensionfallback");
 }
 
 #[test]

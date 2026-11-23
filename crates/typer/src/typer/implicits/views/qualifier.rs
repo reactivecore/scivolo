@@ -84,7 +84,7 @@ impl Typer<'_> {
         if fits || diagnosed {
             return None;
         }
-        if self.extension_visible(name, ctx) && !self.extensions_reject(qual, name, ctx) {
+        if self.extension_visible(name, ctx) && !self.extensions_reject(qual, name, Pt::Any, ctx) {
             return Some(QualifierView::Extension);
         }
         let all_args = args == self.protos[proto].args;

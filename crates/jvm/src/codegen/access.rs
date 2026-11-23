@@ -18,7 +18,7 @@ use typer::tpd::{List, TNodeId, Tree};
 impl Gen<'_, '_> {
     /// Loads field `f` of `qualifier`, or of the class `prefix` of an identifier without one, or
     /// stores the right-hand side of assignment `value` into it; returns the slots loaded. An
-    /// instance field is named in the qualifier's class.
+    /// instance field is named in its `field_receiver`.
     pub fn field(
         &mut self,
         b: &mut Body,
@@ -33,6 +33,7 @@ impl Gen<'_, '_> {
         }
         let desc = self.storage_descriptor(f);
         let instance = self.receiver(b, (f, false), qualifier, prefix)?;
+        let receiver = if instance { self.field_receiver(b, f, (qualifier, prefix)) } else { None };
         let op = match (instance, value) {
             (true, None) => FieldOp::GetField,
             (false, None) => FieldOp::GetStatic,
@@ -44,7 +45,7 @@ impl Gen<'_, '_> {
             self.cast_to_null(b, v, &desc);
             self.line(b, assign);
         }
-        let owner = match qualifier.filter(|_| instance).and_then(|q| self.receiver_class(q, f)) {
+        let owner = match receiver {
             Some(Receiver::Class(c)) => self.class_name(c),
             _ => self.member_owner(owner).0,
         };
