@@ -1320,7 +1320,19 @@ companion is reached through its class's prefix. Ours tells apart only the packa
 its reference and a reference by name from one by symbol. Both read back as the same types. Other
 differences left: an inline call's expansions share the parts of the inline body no parameter
 changes (`SHAREDterm` to the first expansion; ours copies them); a match type alias keeps its
-`MATCHtpt` tree where ours pickles its type (clib `stdatomicExt`).
+`MATCHtpt` tree where ours pickles its type (clib `stdatomicExt`). Open differences beyond
+sharing, not accepted (`just lib-tasty javalib`, groups in `tmp/lib/javalib/tasty-groups.txt`):
+a typed pattern's bind gets the glb of pattern and scrutinee where dotty's pattern type
+variables take their bounds from the scrutinee (`HashMap`, `PriorityQueue`,
+`PriorityBlockingQueue`) or where the pattern is an alias of a class the scrutinee's type
+derives from (`PipedReader`, `PipedInputStream`: `case e: InterruptedException` of `scala`'s
+alias); a bind of a scrutinee read from TASTy keeps the scrutinee's type by name in dotty
+(`Thread`); a Java annotation of a local value keeps its argument positional (`@SuppressWarnings`
+in `ConcurrentLinkedQueue`, `ConcurrentLinkedDeque`, `ScheduledThreadPoolExecutor`); a Scala
+method of an empty parameter list from TASTy is selected without its application
+(`FileTime`: `Instant.MIN.getEpochSecond`); `stackalloc`/`alloc` inline calls (`File`,
+`PosixFileAttributeViewImpl`, `WindowsDosFileAttributeView`); and single files (`ProcessExitCheckerFreeBSD`, `Files`, `ConcurrentHashMap`, `ForkJoinTask`, `Striped64`,
+`FileHelpers`, `WindowsPath`, `WindowsUserPrincipal`, `WindowsUserPrincipalLookupService`).
 
 `just lib-compile scalalib` lowers each file of Scala Native's scalalib alone against Scala's
 library, its `LazyVals` replaced by Scala Native's (`scripts/scalalib_sources.py`). As in Scala
