@@ -102,3 +102,24 @@ object Unread:
 
 object Refused:
   val r: Object { type T } = null
+
+object Owners:
+  def siblings(rs: List[Type[?]])(using Quotes): Int =
+    val a = rs.map { r => r match { case '[t] => Escaped(0, "", Option.empty[Expr[t]]) } }
+    val b = rs.map { r => r match { case '[t] => Escaped(1, "", Option.empty[Expr[t]]) } }
+    a.size + b.size
+
+  def nested(rs: List[Type[?]])(using Quotes): Int =
+    val a = rs.map { r =>
+      r match
+        case '[u] =>
+          val inner = rs.map { s => s match { case '[t] => Escaped(0, "", Option.empty[Expr[(u, t)]]) } }
+          inner.size
+    }
+    a.sum
+
+  def inLocalDef(rs: List[Type[?]])(using Quotes): Int =
+    def go(): Int =
+      val a = rs.map { r => r match { case '[t] => Escaped(0, "", Option.empty[Expr[t]]) } }
+      a.size
+    go()
