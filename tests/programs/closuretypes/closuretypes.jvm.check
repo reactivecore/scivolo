@@ -1,14 +1,3 @@
 42
 ab01
 Exception in thread "main" java.lang.SecurityException: Prohibited package name: java.closuretypes
-	at java.base/java.lang.ClassLoader.preDefineClass(ClassLoader.java:910)
-	at java.base/java.lang.ClassLoader.defineClass(ClassLoader.java:1025)
-	at java.base/java.security.SecureClassLoader.defineClass(SecureClassLoader.java:150)
-	at java.base/jdk.internal.loader.BuiltinClassLoader.defineClass(BuiltinClassLoader.java:862)
-	at java.base/jdk.internal.loader.BuiltinClassLoader.findClassOnClassPathOrNull(BuiltinClassLoader.java:760)
-	at java.base/jdk.internal.loader.BuiltinClassLoader.loadClassOrNull(BuiltinClassLoader.java:681)
-	at java.base/jdk.internal.loader.BuiltinClassLoader.loadClass(BuiltinClassLoader.java:639)
-	at java.base/jdk.internal.loader.ClassLoaders$AppClassLoader.loadClass(ClassLoaders.java:188)
-	at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:526)
-	at closuretypes$.main(closuretypes.scala:66)
-	at closuretypes.main(closuretypes.scala)

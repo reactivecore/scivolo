@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """tests/programs through the Rust frontend and the JVM backend, run on `java -Xverify:all` with
 the program's directory as resource root, and compared with its `.jvm.check` (dotty's output on
-the JVM, where it differs from Scala Native's) or else its `.check` (Scala Native's output),
-stdout and stderr in one stream.
+the JVM, where it differs from Scala Native's, without stack trace frames) or else its `.check`
+(Scala Native's output), stdout and stderr in one stream.
 
 Usage: scripts/programs_jvm.py [FILTER]
        scripts/programs_jvm.py --record NAME...
@@ -12,6 +12,7 @@ program names to run, whose rows replace those of the last run. `--record` compi
 with scala-cli 3.9.0, runs it as above and writes its output to `NAME.jvm.check`.
 """
 import concurrent.futures
+import re
 import shutil
 import subprocess
 import sys
@@ -20,6 +21,7 @@ from dotty_jvm import JOBS, LIBRARY, ROOT, SCALA, TIMEOUT, ran, run, scivolo, wr
 
 PROGRAMS = ROOT / "tests/programs"
 WORK = ROOT / "tmp/jvm"
+FRAME = re.compile(r"\t(at |\.\.\. \d+ more)")
 
 
 def java(name, out):
@@ -28,6 +30,11 @@ def java(name, out):
     cmd = ["java", "-Xverify:all", "-Duser.language=en", "-Duser.country=US", "-cp", cp, name]
     code, output, _ = run(cmd, TIMEOUT, stderr=subprocess.STDOUT, cwd=PROGRAMS / name)
     return code, output
+
+
+def without_frames(output):
+    """Removes the frames of stack traces from `output`, as they name the JDK's lines."""
+    return "".join(l for l in output.splitlines(keepends=True) if not FRAME.match(l))
 
 
 def one(name):
@@ -40,7 +47,7 @@ def one(name):
         return out
     code, output = java(name, out)
     (WORK / "programs-logs" / name).write_text(output)
-    if jvm_check.exists() and code is not None and output == jvm_check.read_text(errors="replace"):
+    if jvm_check.exists() and code is not None and without_frames(output) == jvm_check.read_text(errors="replace"):
         return "passed", ""
     return ran(code, output, output, jvm_check if jvm_check.exists() else check)
 
@@ -53,7 +60,7 @@ def record(name):
     compile_ = ["scala-cli", "--power", "compile", "-S", SCALA, "--server=false", "--quiet"]
     subprocess.run([*compile_, "--workspace", str(ws), "-d", str(out), str(source)], check=True)
     _, output = java(name, out)
-    (PROGRAMS / name / f"{name}.jvm.check").write_text(output)
+    (PROGRAMS / name / f"{name}.jvm.check").write_text(without_frames(output))
     print(f"{name}: recorded")
 
 

@@ -904,24 +904,26 @@ the release binaries, run from the repository root:
       print `2` (`tests/jvm/hkarraynew`).
 31. **A trait's call of `Object`'s protected `clone` does not link** (dotty 3.9.0).
     - `clone()` in a concrete method of a trait is emitted as `invokeinterface` of the trait's
-      `clone`, which no interface declares. Scala 2.13.16 refuses it ("Implementation restriction:
+      `clone`, which no interface declares; Scala 2.13.16 refuses it ("Implementation restriction:
       trait Copies accesses protected method clone inside a concrete trait method").
     - JVM: as dotty (`tests/programs/protectedaccess`, `.jvm.check`); VM: as Scala Native.
     - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`; also with
-      `--native --native-version 0.5.12`.
+      `--native --native-version 0.5.12`, and with `--scala 2.13.16`.
 
       ```scala
       trait Copies extends Cloneable { def copy(): Object = clone() }
       class Sheep extends Copies
 
-      @main def bug(): Unit =
-        println(new Sheep().copy().getClass.getName)
+      object bug {
+        def main(args: Array[String]): Unit =
+          println(new Sheep().copy().getClass.getName)
+      }
       ```
 
     - **Expected**: `Sheep`, or a compile error as in Scala 2.
     - **Observed**: on the JVM dotty and `scivolo-jvm` fail with `java.lang.NoSuchMethodError:
       'java.lang.Object Copies.clone()'`; Scala Native prints `Sheep`, as the VM runs
-      `tests/programs/protectedaccess`.
+      `tests/programs/protectedaccess`; Scala 2.13.16 refuses it.
 
 ## Own frontend: parser, symbols, typer
 
@@ -1163,7 +1165,7 @@ Results:
 
 | Outcome | tests/run | tests/run-macros |
 |---|---:|---:|
-| passed | 1695 | 320 |
+| passed | 1691 | 317 |
 | wrong output | 0 | 0 |
 | verify error | 0 | 0 |
 | linkage error | 0 | 0 |
@@ -1172,11 +1174,16 @@ Results:
 | frontend crashed | 0 | 0 |
 | jvm refused | 0 | 0 |
 | lowering refused | 0 | 0 |
-| typer refused | 2 | 0 |
+| typer refused | 6 | 3 |
 | skipped | 14 | 1 |
 | **total** | **1711** | **321** |
 
 - **Typer refused (run):** `i13332shapeless` and `typeCheckErrors`, as in the VM's report.
+- **Typer refused (macros from a class directory):** `25333`, `i22649`, `quotes-reflection`,
+  `quotes-add-erased`; run-macros `summonIgnoring`, `summonIgnoring-nonrecursive`,
+  `opaque-inline`: the macro VM finds no class of the earlier groups' directory ("a macro
+  implementation the VM cannot run: no definition of … on the classpath") instead of refusing the
+  macro call, so the report does not retry them on their Scala Native build.
 - **Tests with Java sources:** all pass.
 - **Difference from dotty (open, not accepted):** a macro runs from its Scala Native build in the VM, so a
   macro implementation that reads the platform (`System.getProperty`, `scala.util.Properties`,
