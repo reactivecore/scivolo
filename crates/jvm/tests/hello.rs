@@ -675,6 +675,24 @@ fn a_macro_implementation_read_from_tasty_is_refused_by_name() {
     refused("CaughtStub", "caught", caught);
 }
 
+#[test]
+fn a_refused_macro_expansion_names_its_reason_in_the_file_it_refuses() {
+    let code = "object InFile:\n  def main(args: Array[String]): Unit = println(legacy.Legacy.refusedFile)\n";
+    let (dir, _, _) = compile_over_legacy("InFile", code);
+    let other = dir.join("Other.scala");
+    std::fs::write(&other, "object Other:\n  val x = 1\n").expect("writing");
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+    cmd.env("SCIVOLO_CACHE", dir.join("cache")).arg("--cp").arg(root().join("tests/macros/lib/legacy33.jar"));
+    cmd.arg("-d").arg(dir.join("out")).arg(dir.join("InFile.scala")).arg(&other);
+    let compiled = cmd.output().expect("running scivolo-jvm");
+
+    let stderr = String::from_utf8_lossy(&compiled.stderr);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(!compiled.status.success());
+    let reason = "InFile.scala: the typer does not support a macro implementation read from TASTy";
+    assert!(stderr.contains(reason), "{stderr}");
+}
+
 /// Compiles `code` as tmp/jvm-test/`name`.scala and expects a refusal containing `message`.
 fn refuses(name: &str, code: &str, message: &str) {
     let source = root().join(format!("tmp/jvm-test/{name}.scala"));
