@@ -63,7 +63,7 @@ pub fn transform(l: &mut Lower, td: TNodeId) -> Result<()> {
         {
             return unsupported(span, "specialized functions");
         }
-        let inits = !l.u.no_inits(mixin) || library && super::library_traits::has_lazy(l, mixin);
+        let inits = !l.u.no_inits(mixin) || library && super::library_traits::has_class_inits(l, mixin);
         if library && inits {
             super::library_traits::prepare(l, mixin);
         }

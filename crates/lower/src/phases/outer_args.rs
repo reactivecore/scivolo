@@ -162,6 +162,13 @@ fn path(l: &mut Lower, class: SymbolId, p: TypeId, span: Span) -> Result<TNodeId
             };
             Ok(l.select(qualifier, s, span))
         }
+        Type::TermRef(q, _) => match l.u.resolve_ref(p) {
+            Some(s) => {
+                let resolved = l.u.intern_type(Type::Sym(Some(q), s));
+                path(l, class, resolved, span)
+            }
+            None => unsupported(span, refused),
+        },
         _ => unsupported(span, refused),
     }
 }
