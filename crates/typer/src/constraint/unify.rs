@@ -66,9 +66,11 @@ impl Constraint {
         and_parts(u, zonked, &mut parts);
         let mut kept: Vec<TypeId> = Vec::new();
         for (i, &p) in parts.iter().enumerate() {
-            let below = |c: &Self, u: &mut Universe, j: usize| c.is_below(u, parts[j], p, MAX_PARTS);
-            let dropped = (0..parts.len())
-                .any(|j| j != i && below(self, u, j) && (j < i || !self.is_below(u, p, parts[j], MAX_PARTS)));
+            let dropped = parts.iter().enumerate().any(|(j, &q)| {
+                j != i
+                    && self.is_below(u, q, p, MAX_VAR_CHAIN)
+                    && (j < i || !self.is_below(u, p, q, MAX_VAR_CHAIN))
+            });
             if !dropped {
                 kept.push(p);
             }
@@ -89,7 +91,7 @@ impl Constraint {
 }
 
 /// How many variables `is_below` follows through their upper bounds.
-const MAX_PARTS: u32 = 8;
+const MAX_VAR_CHAIN: u32 = 8;
 
 fn and_parts(u: &Universe, t: TypeId, out: &mut Vec<TypeId>) {
     match *u.ty(t) {
