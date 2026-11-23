@@ -28,6 +28,7 @@ impl TreePickler<'_> {
     /// A reference to `s` through `prefix`, a member of a class or package without one through
     /// its owner's `this`.
     pub fn sym_ref(&mut self, prefix: Option<TypeId>, s: SymbolId) -> Result<(), Refusal> {
+        let s = prefix.map_or(s, |p| self.reloaded_type_member(p, s));
         let sym = self.u.symbol(s);
         let (is_type, owner) = (sym.kind.is_type(), sym.owner);
         if sym.kind == Kind::Package {
@@ -87,6 +88,22 @@ impl TreePickler<'_> {
         self.byte(if is_type { TYPEREF } else { TERMREF });
         self.signed_name(s, !is_type)?;
         self.prefix(prefix)
+    }
+
+    /// The member that type member `s` is in the class of path `prefix`, the one overriding it
+    /// there if any (dotty's `NamedType.withPrefix` reloading a member whose info depends on the
+    /// prefix).
+    fn reloaded_type_member(&mut self, prefix: TypeId, s: SymbolId) -> SymbolId {
+        let path = match *self.u.ty(prefix) {
+            Type::Sym(Some(_), v) => self.u.symbol(v).kind.is_term(),
+            t => matches!(t, Type::TermRef(..)),
+        };
+        if !path || self.u.symbol(s).kind != Kind::Type {
+            return s;
+        }
+        let name = self.u.interned_name(s);
+        let found = self.u.resolve(prefix, name, true);
+        found.filter(|&r| self.u.symbol(r).kind == Kind::Type).unwrap_or(s)
     }
 
     /// Prefix `p` of static member `s` of a Java class, the class's `this` as the `this` of its

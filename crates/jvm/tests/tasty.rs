@@ -146,6 +146,9 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
     ("inlinedshares", &["InlinedShares"]),
     ("parentimplicits", &["Derived", "Plain"]),
     ("genericimplicits", &["GenericImplicits"]),
+    ("nestedmirrors", &["p/Refs"]),
+    ("shadowedparams", &["LockImpl"]),
+    ("parammembers", &["p/IntBuf"]),
 ];
 
 /// The trees, positions and flag attributes of the classes of `DOTTY_TASTY` are dotty's: the
@@ -200,7 +203,12 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
 /// of `e` (multivals.scala), and the expansions of an inline method share the trees of its body
 /// they leave unchanged (inlinedshares.scala), and an implicit class parameter passed to a parent
 /// call is the constructor's parameter (parentimplicits.scala), and a generic implicit class's
-/// conversion shares its result type's arguments with its `new` (genericimplicits.scala). Needs a
+/// conversion shares its result type's arguments with its `new` (genericimplicits.scala), and the
+/// `MirroredMonoType` of a case class in an object refers to it through the object's path
+/// (nestedmirrors.scala), and a class parameter hiding an inherited Scala method without
+/// parameters is an identifier (shadowedparams.scala), and a type member selected from a class
+/// parameter of an applied class refers to the member of the argument's class
+/// (parammembers.scala). Needs a
 /// JDK (java on the PATH), as dotty's did.
 #[test]
 fn probes_pickle_as_dotty_s() {

@@ -53,6 +53,33 @@ impl Typer<'_> {
         }
     }
 
+    /// Whether value `sym` found among `syms` is overloaded, the Scala methods without
+    /// parameters it hides not counted (dotty's `MethodNotAMethodMatch` of member lookup).
+    pub fn is_overloaded_value(&mut self, sym: SymbolId, syms: &[SymbolId]) -> bool {
+        syms.iter().any(|&other| other != sym && !self.hides_method(sym, other))
+    }
+
+    /// Whether Scala value `value` matches Scala method `method` of empty parameter lists.
+    fn hides_method(&mut self, value: SymbolId, method: SymbolId) -> bool {
+        if self.u.is_java_defined(value) || self.u.is_java_defined(method) {
+            return false;
+        }
+        let value_info = self.u.info(value);
+        if matches!(self.u.ty(value_info), Type::Method { .. } | Type::Poly { .. }) {
+            return false;
+        }
+        let mut t = self.u.info(method);
+        let mut clauses = 0;
+        while let Type::Method { params, result, .. } = *self.u.ty(t) {
+            if !self.u.params_of(params).is_empty() {
+                return false;
+            }
+            clauses += 1;
+            t = result;
+        }
+        clauses > 0 && !matches!(self.u.ty(t), Type::Poly { .. })
+    }
+
     /// Whether a reference of type `tpe` from `ctx` can be an identifier, its prefix implicit.
     pub fn prefix_is_elidable(&mut self, tpe: TypeId, ctx: Ctx) -> bool {
         let Some((prefix, sym)) = self.u.sym_ref(tpe) else { return true };
