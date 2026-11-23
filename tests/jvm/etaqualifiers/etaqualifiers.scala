@@ -6,7 +6,12 @@ class BoxOps(b: Box):
 
 given Conversion[Box, BoxOps] = BoxOps(_)
 
+def ok: String =
+  println("ok")
+  "ab"
+
 @main def etaqualifiers(): Unit =
+  println("abc".filterNot(ok.contains))
   val s = "  ab \n"
   println(s.reverse.dropWhile("\n ".contains).reverse + "|")
   println(List(1, 2, 3).filter(Box(2).has))
