@@ -690,7 +690,7 @@ js-run file main mode="fast": (js-link file main mode)
     n=$(basename "$f" .scala)
     check=tests/js/$n/$n.check
     if [ ! -f "$check" ]; then
-        if [ -d "$f" ]; then check=$(ls "$f"/*.check); else check="${f%.scala}.check"; fi
+        if [ -d "$f" ]; then check="$f/$(basename "$f").check"; else check="${f%.scala}.check"; fi
     fi
     node tmp/js/$n/js/main.js | diff - "$check"
 
