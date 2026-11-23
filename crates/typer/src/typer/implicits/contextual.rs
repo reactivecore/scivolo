@@ -147,12 +147,12 @@ fn level_refs(t: &mut Typer<'_>, l: LevelId) -> Result<Option<Refs>, &'static st
                 Some(members) => members.clone(),
                 None => package_implicits(t, pkg)?,
             };
-            let mut cands = Vec::new();
-            for (c, sym) in members {
-                let this = crate::defn::type_ref(t.u, c);
-                let prefix = Some(t.u.intern_type(Type::This(this)));
-                cands.push((Candidate { sym, prefix }, t.u.symbol(sym).name.clone()));
-            }
+            let package = t.u.intern_type(Type::Package(pkg));
+            let prefix = Some(t.u.intern_type(Type::This(package)));
+            let cands = members
+                .into_iter()
+                .map(|(_, sym)| (Candidate { sym, prefix }, t.u.symbol(sym).name.clone()))
+                .collect();
             Refs { cands, prec: Prec::Definition, owner: Some(pkg) }
         }
         Level::Members(_) => return Ok(None),

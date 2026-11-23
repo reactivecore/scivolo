@@ -106,12 +106,21 @@ impl Gen<'_, '_> {
     }
 
     /// The class of `this` or of the static object that identifier `id`'s prefix stands for
-    /// (dotty's `desugarIdent`).
+    /// (dotty's `desugarIdent`), the package object of a member selected through its package.
     pub fn ident_prefix(&mut self, id: TNodeId) -> Option<SymbolId> {
         let p = match *self.l.u.ty(self.l.tpd.tpe(id)) {
             Type::Sym(Some(p), _) | Type::TermRef(p, _) => p,
             _ => return None,
         };
+        let package = match *self.l.u.ty(p) {
+            Type::Package(_) => true,
+            Type::This(c) => matches!(self.l.u.ty(c), Type::Package(_)),
+            _ => false,
+        };
+        let owner = self.l.tpd.sym(id).and_then(|s| self.l.u.symbol(s).owner);
+        if let Some(o) = owner.filter(|&o| package && self.l.u.is_module_class(o)) {
+            return Some(o);
+        }
         match *self.l.u.ty(p) {
             Type::This(c) => self.l.u.class_symbol(c),
             Type::Sym(_, s) if self.l.u.is_module(s) && self.l.u.is_static_symbol(s) => {

@@ -140,6 +140,8 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
     ("mirrorparents", &["Star", "Mark", "Solo"]),
     ("metatargets", &["MetaTargets"]),
     ("doccomments", &["scala/probe/Documented", "scala/probe/Shape"]),
+    ("pkgimplicits", &["other/Outside", "probe/lib/Inside"]),
+    ("multivals", &["MultiVals"]),
 ];
 
 /// The trees, positions and flag attributes of the classes of `DOTTY_TASTY` are dotty's: the
@@ -186,7 +188,9 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
 /// and of two annotations of one class a parameter or value keeps
 /// those meant for it (metatargets.scala), and each documented definition, local ones, auxiliary
 /// constructors, both halves of an object and a variable's setter among them, has its doc comment
-/// in the Comments section (doccomments.scala). Needs a JDK (java on the PATH), as dotty's did.
+/// in the Comments section (doccomments.scala), a package object's implicit found in its package
+/// or through an import refers to it through the package (pkgimplicits.scala), and the variables
+/// of `val x, y: T` share one type tree (multivals.scala). Needs a JDK (java on the PATH), as dotty's did.
 #[test]
 fn probes_pickle_as_dotty_s() {
     if Command::new("java").arg("-version").output().is_err() {
