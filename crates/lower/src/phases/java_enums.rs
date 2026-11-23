@@ -26,11 +26,8 @@ pub fn transform(l: &mut Lower, root: TNodeId, classes: &[TNodeId]) -> Result<()
     for &td in classes {
         let class = l.tpd.sym(td).expect("a class definition's symbol");
         if has(l.u, class, ENUM) && !l.u.is_module_class(class) && derives_from_java_enum(l, class) {
-            if l.backend == crate::Backend::Js {
-                return unsupported(l.tpd.span(td), "an enum extending java.lang.Enum on Scala.js");
-            }
             complete_enum_class(l, td)?;
-            if l.backend == crate::Backend::Jvm {
+            if matches!(l.backend, crate::Backend::Jvm | crate::Backend::Js) {
                 super::java_enum_forwarders::add(l, td, classes)?;
             }
         }
@@ -135,13 +132,21 @@ fn called_class(l: &Lower, p: TNodeId) -> Option<SymbolId> {
 
 /// `args` appended to the last argument list of constructor call `call`, whose method type
 /// becomes `info` with the parameters of its last clause completed if given, else `info` of the
-/// call's own with them added.
+/// call's own with them added. An argument without a span gets the end of the one before it, or
+/// of the called function.
 fn add_args(l: &mut Lower, call: TNodeId, args: &[TNodeId], info: Option<TypeId>) {
     let call = match *l.tpd.tree(call) {
         Tree::Block { expr, .. } => expr,
         _ => call,
     };
     let Tree::Apply { fun, args: old } = *l.tpd.tree(call) else { return };
+    let before = l.tpd.items(old).last().copied().unwrap_or(fun);
+    let end = l.tpd.span(before).end_pos();
+    for &a in args {
+        if !l.tpd.span(a).exists() {
+            l.tpd.get_mut(a).span = end;
+        }
+    }
     let joined = [l.tpd.items(old), args].concat();
     let list = l.tpd.list(&joined);
     l.tpd.get_mut(call).tree = Tree::Apply { fun, args: list };

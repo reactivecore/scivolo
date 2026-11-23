@@ -1,9 +1,10 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/transform/CompleteJavaEnums.scala
 //   compiler/src/dotty/tools/dotc/transform/MoveStatics.scala
-//! On the JVM, the static forwarders of a Java enum class to the enum values of its companion
-//! object (dotty's `addedEnumForwarders`, `enumForwarderInitializers`): a static variable per
-//! value, set in the class's `<clinit>` and again by the object's constructor.
+//! The static forwarders of a Java enum class to the enum values of its companion object
+//! (dotty's `addedEnumForwarders`, `enumForwarderInitializers`): on the JVM a static variable per
+//! value, set in the class's `<clinit>` and again by the object's constructor; on Scala.js a
+//! static getter per value.
 
 use crate::definitions::symbol;
 use crate::symbols::has;
@@ -23,6 +24,11 @@ pub fn add(l: &mut Lower, td: TNodeId, classes: &[TNodeId]) -> Result<()> {
     let values: Vec<SymbolId> =
         decls.into_iter().filter(|&v| l.u.symbol(v).kind == Kind::Val && has(l.u, v, ENUM)).collect();
     if values.is_empty() {
+        return Ok(());
+    }
+    if l.backend == crate::Backend::Js {
+        let getters: Vec<TNodeId> = values.into_iter().map(|v| static_getter(l, class, module, v)).collect();
+        super::outer_traits::append(l, td, &getters);
         return Ok(());
     }
     let Some(&module_td) = classes.iter().find(|&&c| l.tpd.sym(c) == Some(module_class)) else {
@@ -49,6 +55,25 @@ pub fn add(l: &mut Lower, td: TNodeId, classes: &[TNodeId]) -> Result<()> {
     super::outer_traits::append(l, td, &defs);
     super::outer_traits::append(l, module_td, &resets);
     Ok(())
+}
+
+/// `@static def v(): E = module.v` in enum class `class`, for enum value `v` of object `module`.
+fn static_getter(l: &mut Lower, class: SymbolId, module: SymbolId, v: SymbolId) -> TNodeId {
+    let name = l.u.symbol(v).name.clone();
+    let flags = Flags::default().with(STATIC).with(ENUM);
+    let getter = l.u.define(symbol(&name, Kind::Def, class, flags));
+    let annotation =
+        super::casts::class_named(l, tasty::defn::STATIC_ANNOT).expect("scala.annotation.static");
+    l.u.annotate(getter, annotation);
+    let info = l.u.info(v);
+    let tpe = l.u.widen(info);
+    let binder = l.u.fresh_binder();
+    let method = l.u.intern_method(binder, &[], tpe, false, false);
+    l.u.set_info(getter, method);
+    let qualifier = l.ident(module, Span::NONE);
+    let value = l.select(qualifier, v, Span::NONE);
+    let tpt = l.type_tree(tpe, Span::NONE);
+    l.build().def_def(getter, &[&[]], tpt, Some(value), Span::NONE)
 }
 
 /// `f = value`.
