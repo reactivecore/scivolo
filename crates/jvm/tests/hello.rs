@@ -1294,3 +1294,8 @@ fn inline_accessors_pass_repeated_parameters_on() {
 fn hard_unions_compared_part_by_part_keep_their_variables_hard() {
     runs_on_the_jvm("hardunionvars", "hardunionvars");
 }
+
+#[test]
+fn flexible_results_of_wildcard_receivers_avoid_the_closure_parameter() {
+    runs_on_the_jvm("flexibleescapes", "flexibleescapes");
+}
