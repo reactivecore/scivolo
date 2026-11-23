@@ -116,8 +116,14 @@ impl Typer<'_> {
                             }
                         }
                         if !name.is_type && proxy && !ctx.mode.is(Mode::EXTENSION_METHOD) {
-                            if prev.is_some() {
-                                return Err("constructor proxy and an imported term");
+                            let in_package = matches!(*self.levels.get(l), Level::Members(o) if self.u.symbol(o).kind == Kind::Package);
+                            match (prev.is_some(), in_package) {
+                                (true, true) => {
+                                    level = self.levels.outer(l);
+                                    continue;
+                                }
+                                (true, false) => return Err("constructor proxy and an imported term"),
+                                _ => {}
                             }
                             let Some(outer) = self.levels.outer(l) else { return Err("constructor proxy") };
                             return match self.find_ref(name.text, false, Ctx { level: outer, ..ctx }) {

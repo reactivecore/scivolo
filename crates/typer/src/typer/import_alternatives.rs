@@ -98,6 +98,8 @@ impl Typer<'_> {
         if let ([s], [t]) = (&a.syms[..], &b.syms[..])
             && s != t
         {
+            self.complete(*s);
+            self.complete(*t);
             let (p, q) = (ref_type(self.u, a.prefix, *s), ref_type(self.u, b.prefix, *t));
             return self.u.is_subtype(p, q) && self.u.is_subtype(q, p);
         }

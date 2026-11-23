@@ -92,6 +92,7 @@ impl Resolution {
             _ => self.resolve_overloaded(t, &fitting, proto)?,
         };
         if !applies.is_empty()
+            && !self.alone_applicable(t, chosen, &applies, proto)
             && (!self.wins_over_applies(t, chosen, &applies, proto)
                 || self.result_fits(t, chosen, proto) == Some(false))
         {

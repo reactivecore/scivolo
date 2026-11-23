@@ -5,7 +5,7 @@
 use super::gadt_cast::GADT_HEALED_VIEW;
 use super::implicits::{Goal, QualifierView, Viewed};
 use super::source_splices::STAGING_REFERENCE;
-use super::{Pt, Typer};
+use super::{Pt, Typer, not_a_member::MEMBER_NOT_FOUND};
 use crate::ctx::{Ctx, Mode};
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
@@ -161,7 +161,7 @@ impl Typer<'_> {
                     let dynamic = dynamic.or_else(|| self.selectable_field(id, (qual, qual_tpe), name, ctx));
                     return dynamic.unwrap_or_else(|| self.member_not_found(id, qual, name, ctx));
                 }
-                Ok(None) => return self.unsupported(id, "member not found"),
+                Ok(None) => return self.unsupported(id, MEMBER_NOT_FOUND),
                 Err(what) => return self.unsupported(id, what),
             }
             converted = true;
@@ -176,7 +176,7 @@ impl Typer<'_> {
             return refined;
         }
         if syms.is_empty() {
-            return self.unsupported(id, "member not found");
+            return self.unsupported(id, MEMBER_NOT_FOUND);
         }
         let syms = match converted {
             true => syms,

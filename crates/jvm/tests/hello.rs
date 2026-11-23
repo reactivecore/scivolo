@@ -1254,3 +1254,33 @@ fn java_classes_qualify_callees_of_placeholder_functions() {
 fn case_class_companions_type_placeholder_functions() {
     runs_on_the_jvm("caseclassplaceholders", "caseclassplaceholders");
 }
+
+#[test]
+fn class_tags_of_context_function_types_name_their_function_class() {
+    runs_on_the_jvm("contextfunctiontags", "contextfunctiontags");
+}
+
+#[test]
+fn pattern_alternatives_of_which_one_narrows_keep_the_bounds_before() {
+    runs_on_the_jvm("gadtalternatives", "gadtalternatives");
+}
+
+#[test]
+fn extractors_named_by_aliases_without_a_term_use_the_class_companion() {
+    runs_on_the_jvm("aliasextractorobjects", "aliasextractorobjects");
+}
+
+#[test]
+fn imported_terms_beat_constructor_proxies_of_the_package() {
+    runs_on_the_jvm("importedproxyterms", "importedproxyterms.Test");
+}
+
+#[test]
+fn methods_applicable_alone_beat_inapplicable_result_applies() {
+    runs_on_the_jvm("overloadvalueapplies", "overloadvalueapplies");
+}
+
+#[test]
+fn imported_aliases_of_one_type_are_the_same_reference_before_completion() {
+    runs_on_the_jvm("importedaliases", "importedaliases.importedaliases");
+}

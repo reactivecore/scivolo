@@ -68,7 +68,12 @@ pub fn erased_class_type(t: &mut Typer<'_>, tpe: TypeId) -> Option<TypeId> {
                 Erased::Class(name) => t.u.binary_name(c) == *name,
                 _ => t.u.erase(class) == erased,
             }
-    })?;
+    });
+    let found = match (found, &erased) {
+        (Some(c), _) => c,
+        (None, Erased::Class(name)) => t.resolve_full_name(name, true)?,
+        (None, _) => return None,
+    };
     Some(crate::defn::type_ref(t.u, found))
 }
 
