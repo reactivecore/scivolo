@@ -24,3 +24,8 @@ trait TreeInfo[T <: Trees.Untyped] { self: Trees.Instance[T] =>
 }
 
 object untpd extends Trees.Instance[Trees.Untyped]
+
+trait Reflect:
+  type Node <: AnyRef
+  def same[N <: Node](n: N): N
+  def call(n: Node): Node = same(n)
