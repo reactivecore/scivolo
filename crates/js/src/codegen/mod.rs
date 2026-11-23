@@ -24,6 +24,7 @@ mod locals;
 mod method;
 mod ops;
 mod original_names;
+mod reflective;
 mod refs;
 mod tries;
 

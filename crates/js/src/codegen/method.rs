@@ -124,7 +124,9 @@ impl Gen<'_, '_> {
         if params.len() != types.len() {
             return unsupported(self.l.tpd.span(dd), "parameters other than the method type's on Scala.js");
         }
-        let synthetic = self.l.mixed_in_from(sym).is_some();
+        let super_accessor =
+            self.l.u.symbol(sym).name.contains(names::name_kinds::SUPER_PREFIX) && !self.l.is_bridge(sym);
+        let synthetic = self.l.mixed_in_from(sym).is_some() || super_accessor;
         let mut out = Vec::new();
         for (p, t) in params.into_iter().zip(types) {
             let s = self.l.tpd.sym(p).expect("a parameter's symbol");
@@ -144,13 +146,15 @@ impl Gen<'_, '_> {
     }
 
     /// Determines the optimizer hints of method `m`: inline if annotated so or a lambda's body,
-    /// noinline if annotated so.
+    /// noinline if annotated so; a mixin forwarder has the annotations of the trait method it
+    /// calls.
     fn method_hints(&mut self, m: SymbolId) -> OptimizerHints {
+        let annotated = self.l.mixed_in_from(m).unwrap_or(m);
         let mut hints = OptimizerHints::default();
-        if self.l.u.is_annotated(m, INLINE_ANNOTATION) || self.is_anonymous_function(m) {
+        if self.l.u.is_annotated(annotated, INLINE_ANNOTATION) || self.is_anonymous_function(m) {
             hints = hints.with_inline();
         }
-        if self.l.u.is_annotated(m, NOINLINE_ANNOTATION) {
+        if self.l.u.is_annotated(annotated, NOINLINE_ANNOTATION) {
             hints = hints.with_noinline();
         }
         hints
