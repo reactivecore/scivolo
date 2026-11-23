@@ -181,16 +181,14 @@ impl Gen<'_, '_> {
     /// The value of the prefix `p` of a reference to `sym`: an object, `this`, or the package
     /// object of a member selected through its package.
     fn gen_prefix(&mut self, p: tasty::TypeId, sym: SymbolId, span: Span) -> Result<ValId> {
-        let package_object = self.l.u.symbol(sym).owner.filter(|&o| self.l.u.is_module_class(o));
+        if let Some(o) = typer::selected_package_object(self.l.u, p, sym) {
+            return self.this_of(o, span);
+        }
         match *self.l.u.ty(p) {
             tasty::Type::This(c) => match self.l.u.class_symbol(c) {
                 Some(c) => self.this_of(c, span),
-                None => match (self.l.u.ty(c), package_object) {
-                    (tasty::Type::Package(_), Some(o)) => self.this_of(o, span),
-                    _ => unsupported(span, "`this` of a type that is not a class"),
-                },
+                None => unsupported(span, "`this` of a type that is not a class"),
             },
-            tasty::Type::Package(_) if let Some(o) = package_object => self.this_of(o, span),
             tasty::Type::Sym(_, s) if self.l.u.is_module(s) && crate::symbols::is_static(self.l.u, s) => {
                 Ok(self.gen_module(s))
             }

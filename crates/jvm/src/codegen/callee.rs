@@ -112,13 +112,7 @@ impl Gen<'_, '_> {
             Type::Sym(Some(p), _) | Type::TermRef(p, _) => p,
             _ => return None,
         };
-        let package = match *self.l.u.ty(p) {
-            Type::Package(_) => true,
-            Type::This(c) => matches!(self.l.u.ty(c), Type::Package(_)),
-            _ => false,
-        };
-        let owner = self.l.tpd.sym(id).and_then(|s| self.l.u.symbol(s).owner);
-        if let Some(o) = owner.filter(|&o| package && self.l.u.is_module_class(o)) {
+        if let Some(o) = self.l.tpd.sym(id).and_then(|s| typer::selected_package_object(self.l.u, p, s)) {
             return Some(o);
         }
         match *self.l.u.ty(p) {

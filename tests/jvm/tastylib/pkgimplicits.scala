@@ -1,5 +1,8 @@
 package probe {
-  package object lib {
+  trait Names {
+    implicit val name: String = "lib"
+  }
+  package object lib extends Names {
     implicit class Twice(val x: Int) extends AnyVal {
       def twice: Int = x * 2
     }
@@ -9,6 +12,7 @@ package probe {
 package probe.lib {
   object Inside {
     def f: Int = 3.twice
+    def g: String = implicitly[String]
   }
 }
 

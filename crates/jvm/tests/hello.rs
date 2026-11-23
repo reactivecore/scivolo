@@ -104,6 +104,11 @@ fn assignments_of_static_vars_through_values_run_on_the_jvm() {
 }
 
 #[test]
+fn package_object_implicits_initialize_their_objects_on_the_jvm() {
+    runs_on_the_jvm("pkginit", "Pkginit");
+}
+
+#[test]
 fn static_methods_beside_instance_methods_of_their_names_run_on_the_jvm() {
     runs_on_the_jvm("staticforwarders", "Staticforwarders");
 }

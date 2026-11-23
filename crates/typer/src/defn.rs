@@ -87,6 +87,17 @@ pub fn inheriting_package_object(u: &mut Universe, pkg: SymbolId, owner: SymbolI
         .find(|&o| o != owner && u.symbol(o).name == "package$" && u.linearization(o).contains(&owner))
 }
 
+/// Finds the class of the package object that member `sym` of package `prefix` (the package or
+/// its `this`) is selected from: the one declaring it, else the object `package` inheriting it.
+pub fn selected_package_object(u: &mut Universe, prefix: TypeId, sym: SymbolId) -> Option<SymbolId> {
+    let Type::Package(pkg) = *u.ty(package_ref(u, prefix)) else { return None };
+    let owner = u.symbol(sym).owner.filter(|&o| u.symbol(o).kind == Kind::Class)?;
+    match is_named_package_object(u, owner) {
+        true => Some(owner),
+        false => inheriting_package_object(u, pkg, owner),
+    }
+}
+
 /// `class[args]`.
 pub fn applied(u: &mut Universe, class: SymbolId, args: Vec<TypeId>) -> TypeId {
     let tycon = type_ref(u, class);
