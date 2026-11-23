@@ -109,6 +109,11 @@ fn arrays_of_applied_higher_kinded_parameters_run_on_the_jvm() {
 }
 
 #[test]
+fn new_arrays_of_applied_higher_kinded_parameters_take_their_class_tags() {
+    runs_on_the_jvm("hkarraynew", "Test");
+}
+
+#[test]
 fn package_object_implicits_initialize_their_objects_on_the_jvm() {
     runs_on_the_jvm("pkginit", "Pkginit");
 }

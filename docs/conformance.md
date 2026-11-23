@@ -882,7 +882,8 @@ the release binaries, run from the repository root:
 30. **`new Array[F[Int]](n)` of a higher-kinded type parameter crashes the backend** (dotty 3.9.0).
     - `Array[F[Int]]` erases to `Object` (`isGenericArrayElement`); creating one with its
       `ClassTag` crashes `GenBCode`.
-    - VM and JVM: refused (generic array creation).
+    - VM and JVM: compiled as `scala.runtime.Arrays.newGenericArray[F[Int]](n)`, as for a generic
+      element; print `2` (case 3).
     - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`; also with
       `--native --native-version 0.5.12`.
 
@@ -898,8 +899,8 @@ the release binaries, run from the repository root:
     - **Expected**: `2`.
     - **Observed**: dotty fails during phase `genBCode` with `java.lang.ClassCastException: class
       dotty.tools.backend.jvm.ClassBType cannot be cast to class
-      dotty.tools.backend.jvm.ArrayBType`. The VM falls back to scala-cli and fails the same way;
-      `scivolo-jvm` stops with `the JVM backend does not support operations on generic arrays`.
+      dotty.tools.backend.jvm.ArrayBType`; Scala Native fails too. The VM and `scivolo-jvm`
+      print `2` (`tests/jvm/hkarraynew`).
 
 ## Own frontend: parser, symbols, typer
 
