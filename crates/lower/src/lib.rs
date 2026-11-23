@@ -161,6 +161,10 @@ pub struct Lower<'a> {
     mixed_from: FxHashMap<SymbolId, SymbolId>,
     /// The specialized `apply` methods `SpecializeFunctions` made, without a position.
     specialized: FxHashSet<SymbolId>,
+    /// The constructor each `$superArg$` method of `HoistSuperArgs` took its argument from.
+    super_args: FxHashMap<SymbolId, SymbolId>,
+    /// The `apply` methods whose bodies `SpecializeFunctions` moved to specialized ones.
+    moved_to_specialized: FxHashSet<SymbolId>,
     /// The names of the field and `$lzyINIT` method of each lazy value a class gets from a trait
     /// member, by class and member.
     mixed_in_lazy_names: FxHashMap<(SymbolId, SymbolId), (String, String)>,
@@ -387,6 +391,8 @@ impl<'a> Lower<'a> {
             mixed_in: FxHashSet::default(),
             mixed_from: FxHashMap::default(),
             specialized: FxHashSet::default(),
+            moved_to_specialized: FxHashSet::default(),
+            super_args: FxHashMap::default(),
             mixed_in_lazy_names: FxHashMap::default(),
             forwarded: FxHashMap::default(),
             jdk_forwarded: FxHashMap::default(),
@@ -500,6 +506,16 @@ impl<'a> Lower<'a> {
     /// The owner of `s`, of a lifted local class the one before lifting.
     pub fn original_owner(&self, s: SymbolId) -> Option<SymbolId> {
         self.local_classes.get(&s).copied().or(self.u.symbol(s).owner)
+    }
+
+    /// Gives the constructor whose super call argument `$superArg$` method `m` holds, if it is one.
+    pub fn super_arg_constructor(&self, m: SymbolId) -> Option<SymbolId> {
+        self.super_args.get(&m).copied()
+    }
+
+    /// Whether `apply` method `m` had its body moved to a specialized `apply$mc…$sp`.
+    pub fn is_moved_to_specialized(&self, m: SymbolId) -> bool {
+        self.moved_to_specialized.contains(&m)
     }
 
     /// The method local function `f` became when `LambdaLift` lifted it, else `f`.

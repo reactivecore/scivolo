@@ -16,6 +16,10 @@ use typer::tpd::{TNodeId, Tree};
 /// The flags an `InnerClasses` entry keeps: all but `ACC_SUPER` and `ACC_MODULE`.
 const INNER_CLASSES_FLAGS: u16 = !(ACC_SUPER | ACC_MODULE);
 
+/// The start of the name of a class's local dummy, the owner of its statements (dotty's
+/// `LocalDummy`).
+const LOCAL_DUMMY: &str = "<local ";
+
 /// The class of the lookup argument of `invokedynamic` bootstrap methods.
 const LOOKUP: &str = "java/lang/invoke/MethodHandles$Lookup";
 
@@ -105,20 +109,26 @@ impl Gen<'_, '_> {
     }
 
     /// The method local class `c` is defined in, the getter of a field or the accessor of a local
-    /// lazy value whose initializer defines it, if any.
+    /// lazy value whose initializer defines it, the constructor of a super call argument defining
+    /// it, if any; none for an `apply` whose body moved to a specialized one.
     fn enclosing_method(&self, c: SymbolId) -> Option<SymbolId> {
         let mut s = self.l.original_owner(c)?;
         loop {
             if let Some(accessor) = self.l.local_lazy_accessor(s) {
                 return Some(self.l.lifted_method(accessor));
             }
+            if let Some(ctor) = self.l.super_arg_constructor(s) {
+                return Some(ctor);
+            }
             match self.l.u.symbol(s).kind {
                 Kind::Class | Kind::Package => return None,
+                Kind::Def if self.l.is_moved_to_specialized(s) => return None,
                 Kind::Def if !self.l.u.symbol(s).flags.has(tasty::tags::SYNTHETIC) => {
                     return Some(self.l.lifted_method(s));
                 }
                 Kind::Val
                     if self.l.has_getter(s)
+                        && !self.l.u.symbol(s).name.starts_with(LOCAL_DUMMY)
                         && !self.l.is_getterless_field(s)
                         && !self.l.u.symbol(s).flags.has(tasty::tags::SYNTHETIC)
                         && !self.l.u.symbol(s).flags.has(tasty::tags::STATIC) =>

@@ -348,6 +348,28 @@ fn summoned_givens_are_receivers_and_local_givens_enclose_their_classes() {
     assert_eq!(String::from_utf8_lossy(&run.stdout), "int 3 long 1\n");
 }
 
+/// The `EnclosingMethod` of a class in a super call argument names the constructor, of one in an
+/// `apply` specialized for primitives or in a class body's by-name argument none. It runs.
+#[test]
+fn enclosing_methods_are_dotty_original_owners() {
+    let out = compile("enclosing");
+    for (class, expected) in [
+        ("Sub$$anon$1", "// enclosing.Sub.<init>"),
+        ("Captured$Local$1", "// enclosing.Captured"),
+        ("Spec$Days$2$", "// enclosing.Spec"),
+    ] {
+        let Some(text) = javap_verbose(&out, &format!("enclosing.{class}")) else { return };
+        let line = text.lines().find(|l| l.starts_with("EnclosingMethod")).unwrap_or_default();
+        assert!(line.ends_with(expected), "{expected} in\n{text}");
+    }
+    let library = root().join("ref/libs/scala-library-3.9.0.jar");
+    let classpath = format!("{}:{}", out.display(), library.display());
+    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "enclosing.Main"]).output();
+    let run = run.expect("running java");
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    assert_eq!(String::from_utf8_lossy(&run.stdout), "mon\n6 3\n");
+}
+
 /// `javap` text `text` with constant pool indexes and code offsets dropped and blanks collapsed.
 fn plain(text: &str) -> String {
     let offset = |w: &str| w.strip_suffix(':').is_some_and(|n| n.bytes().all(|b| b.is_ascii_digit()));
