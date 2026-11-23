@@ -308,6 +308,18 @@ fn inherited_java_fields_are_accessed_in_the_class_of_this() {
     }
 }
 
+/// The protected accessors of an object call the members they access in the object's class, as
+/// dotty's `AccessProxies` on the object's `this`.
+#[test]
+fn protected_accessors_of_objects_call_in_the_object_class() {
+    let out = compile("protectedobjects");
+    let Some(text) = javap(&out, "protectedobjects.b.O$") else { return };
+    for member in ["bump:(I)I", "count_$eq:(I)V"] {
+        let call = text.lines().find(|l| l.contains(member)).unwrap_or_else(|| panic!("{member} in\n{text}"));
+        assert!(call.ends_with(&format!("// Method {member}")), "{call}");
+    }
+}
+
 #[test]
 fn lambdas_defining_local_methods_of_static_methods_stay_static() {
     let out = compile("staticlambdas");

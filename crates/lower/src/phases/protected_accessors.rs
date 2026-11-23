@@ -7,12 +7,12 @@
 
 use super::mixin::{has_body, java_named};
 use super::walk;
-use crate::definitions::symbol;
+use crate::definitions::{symbol, type_ref};
 use crate::{Lower, Result, unsupported};
 use names::name_kinds;
 use syntax::ast::Span;
 use tasty::tags::{OVERRIDE, SYNTHETIC};
-use tasty::{Flags, Kind, SymbolId, TypeId};
+use tasty::{Flags, Kind, SymbolId, Type, TypeId};
 use typer::protected_access::{self, host_for_accessor_of, needs_accessor_if_not_in_subclass};
 use typer::tpd::{TNodeId, Tree};
 
@@ -165,10 +165,14 @@ fn rewired(l: &mut Lower, qualifier: Option<TNodeId>, acc: SymbolId, span: Span)
     }
 }
 
-/// `sym` of class `class` from inside it: by name in a static object, else on its `this`.
+/// `sym` of class `class` from inside it, as a member of `class`: by name in a static object, else
+/// on its `this`.
 fn reference(l: &mut Lower, class: SymbolId, sym: SymbolId, span: Span) -> TNodeId {
     if l.u.is_static_module(class) {
-        return l.ident(sym, span);
+        let class_ref = type_ref(l.u, class);
+        let this = l.u.intern_type(Type::This(class_ref));
+        let tpe = l.u.intern_type(Type::Sym(Some(this), sym));
+        return l.build().ident(sym, tpe, span);
     }
     let this = l.this(class, span);
     l.select(this, sym, span)
