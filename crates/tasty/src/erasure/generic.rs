@@ -38,6 +38,10 @@ impl Universe {
                 let first = holders.next();
                 first.is_some_and(|h| h == Holder::None || holders.any(|x| x != h))
             }
+            Type::Applied(tycon, _) if self.lambda(tycon).is_some() => {
+                let reduced = self.beta_reduced(t);
+                self.is_generic(reduced)
+            }
             Type::Applied(tycon, list) => {
                 let args = self.types_of(list).to_vec();
                 match self.expand_opaque(tycon, &args).or_else(|| self.expand(tycon, &args)) {
