@@ -1,4 +1,5 @@
-//! Locates the precompiled Scala Native libraries and the Scala standard library's TASTy: in
+//! Locates the precompiled Scala Native libraries, the Scala.js libraries and the Scala standard
+//! library's TASTy: in
 //! `$SCIVOLO_LIBS` if set, then in the distribution, then in the Coursier cache; and maps their
 //! library image.
 
@@ -10,6 +11,9 @@ use std::path::{Path, PathBuf};
 
 pub use libimage::SCALA;
 pub const NATIVE: &str = "0.5.12";
+
+/// The Scala.js version whose IR scivolo-js writes and whose libraries and linker it uses.
+pub const SCALA_JS: &str = "1.22.0";
 
 /// A hash of the workspace's sources, which keys what the build derives from them.
 pub const BUILD: &str = env!("SCIVOLO_BUILD");
@@ -59,12 +63,26 @@ pub fn image(jars: &[PathBuf]) -> io::Result<&'static Image> {
 /// Locates the Scala standard library's jar, with its TASTy: in `$SCIVOLO_LIBS`, the
 /// distribution's `lib/scala/` or the Coursier cache; or says where it is missing.
 pub fn scala_library() -> Result<PathBuf, String> {
-    let file = format!("scala-library-{SCALA}.jar");
-    let rel = format!("https/repo1.maven.org/maven2/org/scala-lang/scala-library/{SCALA}/{file}");
+    locate("org/scala-lang", "scala-library", SCALA).ok_or_else(|| missing("scala-library", SCALA))
+}
+
+/// Locates the Scala.js libraries a Scala.js program links with, in classpath order: javalib,
+/// the Scala.js library and Scala's library built for Scala.js; or says which one is missing.
+pub fn scala_js_jars() -> Result<Vec<PathBuf>, String> {
+    let jars =
+        [("scalajs-javalib", SCALA_JS), ("scalajs-library_2.13", SCALA_JS), ("scalajs-scalalib_2.13", SCALA)];
+    jars.iter()
+        .map(|(lib, version)| locate("org/scala-js", lib, version).ok_or_else(|| missing(lib, version)))
+        .collect()
+}
+
+/// Locates jar `artifact`-`version` of Maven group `group` (a path, e.g. `org/scala-lang`): by
+/// its file name in `$SCIVOLO_LIBS` or the distribution's `lib/scala/`, else in a Coursier cache.
+fn locate(group: &str, artifact: &str, version: &str) -> Option<PathBuf> {
+    let file = format!("{artifact}-{version}.jar");
+    let rel = format!("https/repo1.maven.org/maven2/{group}/{artifact}/{version}/{file}");
     let flat = flat_dirs().into_iter().map(|dir| dir.join(&file));
-    flat.chain(coursier_roots().into_iter().map(|root| root.join(&rel)))
-        .find(|p| p.exists())
-        .ok_or_else(|| missing("scala-library", SCALA))
+    flat.chain(coursier_roots().into_iter().map(|root| root.join(&rel))).find(|p| p.exists())
 }
 
 /// The error of a library jar found nowhere.
@@ -95,20 +113,6 @@ fn coursier_roots() -> Vec<PathBuf> {
         .collect()
 }
 
-/// Where each library jar may be, relative to a search root.
-fn candidates(lib: &str) -> Vec<(PathBuf, String)> {
-    let dir = format!("{lib}_native0.5_3");
-    let version = match lib {
-        "scalalib" => format!("{SCALA}%2B{NATIVE}"),
-        _ => NATIVE.to_string(),
-    };
-    let file = format!("{dir}-{version}.jar");
-    let mut out: Vec<(PathBuf, String)> = flat_dirs().into_iter().map(|dir| (dir, file.clone())).collect();
-    let rel = format!("https/repo1.maven.org/maven2/org/scala-native/{dir}/{version}/{file}");
-    out.extend(coursier_roots().into_iter().map(|root| (root, rel.clone())));
-    out
-}
-
 /// The library jars, in classpath order, or the first one that is missing.
 pub fn jars() -> Result<Vec<PathBuf>, String> {
     LIBS.iter().map(|lib| jar(lib)).collect()
@@ -116,11 +120,11 @@ pub fn jars() -> Result<Vec<PathBuf>, String> {
 
 /// Locates the jar of Scala Native library `lib` (e.g. `nativelib`), or says where it is missing.
 pub fn jar(lib: &str) -> Result<PathBuf, String> {
-    candidates(lib)
-        .into_iter()
-        .map(|(root, rel)| root.join(rel))
-        .find(|p| p.exists())
-        .ok_or_else(|| missing(lib, NATIVE))
+    let version = match lib {
+        "scalalib" => format!("{SCALA}%2B{NATIVE}"),
+        _ => NATIVE.to_string(),
+    };
+    locate("org/scala-native", &format!("{lib}_native0.5_3"), &version).ok_or_else(|| missing(lib, NATIVE))
 }
 
 /// Where the library image lives: `$SCIVOLO_CACHE`, else the user's cache directory.

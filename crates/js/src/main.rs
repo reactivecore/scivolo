@@ -1,5 +1,6 @@
 use clap::Parser;
 use jsgen::Output;
+use jsgen::link::{self, Mode};
 use lower::{Isolated, Options};
 use std::path::{Path, PathBuf};
 use syntax::source::SourceFile;
@@ -8,7 +9,8 @@ use tasty::Universe;
 /// Compiles Scala files through the Rust frontend for Scala.js: a Scala.js IR file (`.sjsir`), a
 /// JVM class file and the TASTy of each class, as dotty `-scalajs` does. The files are typed as one
 /// unit, with the options of their `//> using options` directives. When the frontend refuses a
-/// file, the refused files are reported, nothing is written and the run fails.
+/// file, the refused files are reported, nothing is written and the run fails. With `--link`, the
+/// files are then linked with the bundled `scala-js-ld` into `main.js` beside them.
 ///
 /// Environment: SCIVOLO_LIBS holds the library jars (default: the distribution's, else the
 /// Coursier cache).
@@ -21,6 +23,12 @@ struct Cli {
     /// The directory to write the files to.
     #[arg(short)]
     d: PathBuf,
+    /// Links the program into `<d>/main.js`, optimized (`fast`) or also minified (`full`).
+    #[arg(long)]
+    link: Option<Mode>,
+    /// The class whose `main` method the linked program runs (default: the one there is).
+    #[arg(long)]
+    main_class: Option<String>,
     /// A compiler option of all sources, checked as the options of their directives.
     #[arg(long = "scalac-option", allow_hyphen_values = true)]
     scalac_options: Vec<String>,
@@ -30,7 +38,7 @@ struct Cli {
 }
 
 fn main() {
-    let Cli { cp, d: out, scalac_options: mut options, files } = Cli::parse();
+    let Cli { cp, d: out, link, main_class, scalac_options: mut options, files } = Cli::parse();
     let library = library_jars().unwrap_or_else(|e| fail(&e));
     let jars = [&library[..], &cp].concat();
     let on_the_jvm: Vec<usize> = std::iter::once(0).chain(library.len()..jars.len()).collect();
@@ -59,14 +67,17 @@ fn main() {
     let Isolated { out: files, refused, .. } =
         lower::compile_isolated(&mut open, &sources, config, None, backend)
             .unwrap_or_else(|e| fail(&message(&e)));
-    if refused.is_empty() {
-        write(&out, &files);
-    }
     for r in &refused {
         eprintln!("{}: {}", r.file, message(&r.refusal));
     }
     if !refused.is_empty() {
         std::process::exit(1);
+    }
+
+    write(&out, &files);
+    if let Some(mode) = link {
+        let main = link::main_class(&files, main_class.as_deref()).unwrap_or_else(|e| fail(&e));
+        link::link(&out, &main, mode).unwrap_or_else(|e| fail(&e));
     }
 }
 

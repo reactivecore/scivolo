@@ -25,6 +25,8 @@ const POLL: Duration = Duration::from_millis(20);
 const REFUSAL_COMMENT: &str = "// refused: ";
 /// The directory of `tests/js` of the refused programs.
 const REFUSED: &str = "refused";
+/// The directory of `tests/js` of what a user of scivolo-js's output prints (tests/link.rs).
+const USERS: &str = "users";
 /// The path prefix of the Scala.js jars in `scripts/fetch-libs.sh`'s list.
 const SCALA_JS_JARS: &str = "org/scala-js/";
 /// The script fetching scala-js-ld, whose `dir=` line names the directory it puts it in.
@@ -188,12 +190,13 @@ fn ir_difference(name: &str) -> Option<String> {
     None
 }
 
-/// Lists the directories of `tests/js` but `refused`, each with whether it holds dotty's IR.
+/// Lists the directories of `tests/js` but `refused` and `users`, each with whether it holds
+/// dotty's IR.
 fn program_dirs() -> Vec<(String, bool)> {
     let entries = std::fs::read_dir(root().join("tests/js")).expect("tests/js");
     let mut out: Vec<(String, bool)> = entries
         .map(|e| e.expect("a directory entry").path())
-        .filter(|p| p.is_dir() && p.file_name().is_some_and(|n| n != REFUSED))
+        .filter(|p| p.is_dir() && p.file_name().is_some_and(|n| n != REFUSED && n != USERS))
         .map(|p| (p.file_name().expect("a name").to_string_lossy().into_owned(), p.join("sjsir").is_dir()))
         .collect();
     out.sort();
