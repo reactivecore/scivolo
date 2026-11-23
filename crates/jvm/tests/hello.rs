@@ -589,6 +589,31 @@ fn a_macro_call_runs_from_tasty() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+#[test]
+fn a_macro_call_runs_from_the_tasty_of_a_class_directory() {
+    if Command::new("java").arg("-version").output().is_err() {
+        eprintln!("no java on the PATH: skipped");
+        return;
+    }
+    let dir = root().join("tmp/jvm-test/from-tasty-dir").join(std::process::id().to_string());
+    let (classes, source, out) = (dir.join("classes"), dir.join("FromDir.scala"), dir.join("out"));
+    let jar = std::fs::File::open(root().join("tests/macros/lib/macros-jvm.jar")).expect("the jar");
+    zip::ZipArchive::new(jar).and_then(|mut z| z.extract(&classes)).expect("extracting the jar");
+    let code = "object FromDir:\n  def main(args: Array[String]) = println(macrolib.Macros.twice(3))\n";
+    std::fs::write(&source, code).expect("writing");
+    let cache = dir.join("cache");
+
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+    cmd.env("SCIVOLO_CACHE", &cache).arg("--cp").arg(&classes).arg("-d").arg(&out).arg(&source);
+    let compiled = cmd.output().expect("running scivolo-jvm");
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let library = root().join("ref/libs/scala-library-3.9.0.jar");
+    let classpath = format!("{}:{}:{}", out.display(), classes.display(), library.display());
+    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "FromDir"]).output();
+    assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), "6\n");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Compiles `code` as tmp/jvm-test/from-tasty-33/`name`.scala with only the macro library built
 /// by Scala 3.3.3 (`tests/macros/lib/Legacy33.scala`) on the classpath, in a cache of its own.
 fn compile_over_legacy(name: &str, code: &str) -> (PathBuf, PathBuf, Output) {

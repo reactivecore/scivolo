@@ -1157,7 +1157,7 @@ a `URLClassLoader` over the test's class path, as dotty's test runner calls it, 
 `java -Xverify:all`; its output is compared with dotty's `.check`
 file (run-macros: the one recorded in `tests/dotty-checks` where that exists), compiled from the
 directory that holds `tests/`. Earlier compilation groups are compiled by scala-cli for the JVM;
-for a macro call also for Scala Native, whose NIR the macro runs from in the VM (ADR 0112).
+a macro runs in the VM from the NIR lowered from their TASTy (ADR 0130).
 Skipped: tests for another platform or compiled partly by another compiler; Java sources are
 compiled (#242). Failures are grouped by the refusal or the first exception line.
 
@@ -1165,7 +1165,7 @@ Results:
 
 | Outcome | tests/run | tests/run-macros |
 |---|---:|---:|
-| passed | 1691 | 317 |
+| passed | 1695 | 320 |
 | wrong output | 0 | 0 |
 | verify error | 0 | 0 |
 | linkage error | 0 | 0 |
@@ -1174,21 +1174,16 @@ Results:
 | frontend crashed | 0 | 0 |
 | jvm refused | 0 | 0 |
 | lowering refused | 0 | 0 |
-| typer refused | 6 | 3 |
+| typer refused | 2 | 0 |
 | skipped | 14 | 1 |
 | **total** | **1711** | **321** |
 
 - **Typer refused (run):** `i13332shapeless` and `typeCheckErrors`, as in the VM's report.
-- **Typer refused (macros from a class directory):** `25333`, `i22649`, `quotes-reflection`,
-  `quotes-add-erased`; run-macros `summonIgnoring`, `summonIgnoring-nonrecursive`,
-  `opaque-inline`: the macro VM finds no class of the earlier groups' directory ("a macro
-  implementation the VM cannot run: no definition of … on the classpath") instead of refusing the
-  macro call, so the report does not retry them on their Scala Native build.
 - **Tests with Java sources:** all pass.
-- **Difference from dotty (open, not accepted):** a macro runs from its Scala Native build in the VM, so a
-  macro implementation that reads the platform (`System.getProperty`, `scala.util.Properties`,
-  runtime class names) sees Scala Native's; what it reflects on (`Symbol`s, types) is the JVM
-  build's TASTy, as for dotty.
+- **Difference from dotty (open, not accepted):** a macro runs in the VM over Scala Native's
+  library, so a macro implementation that reads the platform (`System.getProperty`,
+  `scala.util.Properties`, runtime class names) sees Scala Native's; what it reflects on
+  (`Symbol`s, types) is the JVM build's TASTy, as for dotty.
 
 `just programs-jvm` compiles each of `tests/programs` with `scivolo-jvm`, runs it on
 `java -Xverify:all` with the program's directory as resource root, as Scala Native embeds it, and

@@ -11,7 +11,7 @@ macro call.
 ## Decision
 - `scivolo-jvm --macro-cp DIR` runs macro calls in a VM over the library's NIR and `DIR`'s; the
   typer still reads the TASTy of `--cp`. `--macro-cp` is optional: NIR it lacks is lowered from
-  the TASTy of the `--cp` jars (ADR 0130); its NIR is preferred.
+  the TASTy of the `--cp` jars and class directories (ADR 0130); its NIR is preferred.
 - `scripts/dotty_jvm.py` compiles the earlier groups of a test twice when the last group calls a
   macro: for the JVM (class files and TASTy, the typer's classpath and the run's) and for Scala
   Native (NIR, the macro classpath; the build `scripts/dotty-lower.py` keeps).

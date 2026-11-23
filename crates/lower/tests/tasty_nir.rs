@@ -74,6 +74,21 @@ fn a_lowered_file_is_marked_only_once_its_nir_files_are_written() {
 }
 
 #[test]
+fn a_class_directory_is_lowered_without_a_cache_entry() {
+    let Some((library, dir)) = setup("classdir") else { return };
+    let classes = dir.join("classes");
+    let jar = std::fs::File::open(root().join("tests/macros/lib/macros-jvm.jar")).expect("the jar");
+    zip::ZipArchive::new(jar).and_then(|mut z| z.extract(&classes)).expect("extracting the jar");
+
+    let mut provider = TastyNir::new(&library, std::slice::from_ref(&classes));
+    let lowered = provider.nir("macrolib.Macros$").is_some();
+    let entry = entry_of(&classes);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(lowered, "{:?}", provider.take_refusals());
+    assert_eq!(entry, None);
+}
+
+#[test]
 fn refused_tasty_files_are_cached_as_refused() {
     let Some((library, dir)) = setup("refused") else { return };
     let jar = broken_jar(&dir);
