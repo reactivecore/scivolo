@@ -52,7 +52,7 @@ Headline numbers (macOS arm64, M4 Pro); every suite and gap is in
 [docs/conformance.md](docs/conformance.md), speed in [docs/performance.md](docs/performance.md).
 
 - **VM:** 11,336 of Scala Native's 11,360 unit tests pass (NIR compiled by Scala Native).
-- **Own frontend:** 1,502 of dotty's 1,711 `tests/run` pass through parser, typer, lowering
+- **Own frontend:** 1,504 of dotty's 1,711 `tests/run` pass through parser, typer, lowering
   and VM.
 - **Macros:** 311 of dotty's 321 `tests/run-macros` pass.
 - **Scala Native's library through the own frontend:** javalib 601 of 601 files, auxlib 15 of

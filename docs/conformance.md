@@ -891,13 +891,13 @@ the release binaries, run from the repository root:
 
 | Outcome | tests/programs | tests/pos | tests/neg | tests/programs (Native) |
 |---|---:|---:|---:|---:|
-| passed | 295 | 2771 | 1300 | 290 |
-| differ | 17 | 66 | 0 | 22 |
+| passed | 295 | 2777 | 1300 | 290 |
+| differ | 17 | 65 | 0 | 22 |
 | warnings differ | 0 | 9 | 0 | 0 |
 | accepted (neg) | 0 | 0 | 2 | 0 |
-| unsupported | 0 | 192 | 0 | 0 |
+| unsupported | 0 | 187 | 0 | 0 |
 | crashed | 0 | 0 | 0 | 0 |
-| skipped | 34 | 338 | 492 | 0 |
+| skipped | 36 | 338 | 492 | 0 |
 
 Refusals and differences of the frontend and the lowering:
 
