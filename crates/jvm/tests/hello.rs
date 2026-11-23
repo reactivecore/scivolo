@@ -1269,6 +1269,26 @@ fn value_classes_over_primitive_bounded_parameters_box_in_signatures() {
 }
 
 #[test]
+fn parameters_bounded_by_singleton_types_erase_to_their_widened_bounds() {
+    runs_on_the_jvm("singletonbounds", "Singletonbounds");
+}
+
+#[test]
+fn match_types_over_method_type_parameters_reduce_before_their_bounds_replace_them() {
+    runs_on_the_jvm("matchresults", "Matchresults");
+}
+
+#[test]
+fn signatures_of_results_of_erased_context_functions_take_their_parameters() {
+    runs_on_the_jvm("erasedcontexts", "Erasedcontexts");
+}
+
+#[test]
+fn objects_extending_jdk_classes_get_no_forwarders_to_their_fields() {
+    runs_on_the_jvm("javafieldforwarders", "Javafieldforwarders");
+}
+
+#[test]
 fn members_of_flexible_abstract_types_are_found() {
     runs_on_the_jvm("flexiblemembers", "flexiblemembers");
 }
