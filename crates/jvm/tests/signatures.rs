@@ -60,6 +60,10 @@ class Sigs[A] {
   def nothing: Nothing = ???
   def anyRef(x: AnyRef, y: Any): Object = x
   def nestedValue(g: Gen[Meter]): Gen[Meter] = g
+  def genUnion(g: Gen[3 | 4]): Gen[3 | 4] = g
+  def genUnionBound[T <: 3 | 4](g: Gen[T]): Gen[T] = g
+  def genIntUnion(g: Gen[Int | Int]): Int = 1
+  def genMixedBound[T <: Int | Long](g: Gen[T]): Gen[T] = g
 }
 
 class Gen[A](val a: A) extends AnyVal
@@ -198,6 +202,10 @@ const METHODS: &[(&str, &str, Option<&str>)] = &[
     ("Sigs", "unitAlias", Some("(Lscala/collection/immutable/List<Ljava/lang/Object;>;)V")),
     ("Sigs", "meterBound", Some("<B:Lsigs/Meter;>(D)D")),
     ("Sigs", "nestedValue", Some("(D)D")),
+    ("Sigs", "genUnion", None),
+    ("Sigs", "genUnionBound", Some("<T:Ljava/lang/Object;>(Ljava/lang/Integer;)Ljava/lang/Integer;")),
+    ("Sigs", "genIntUnion", None),
+    ("Sigs", "genMixedBound", Some("<T:Ljava/lang/Object;>(TT;)TT;")),
     ("Sigs", "hk", Some("<F:Ljava/lang/Object;>(Ljava/lang/Object;)Ljava/lang/Object;")),
     (
         "Sigs",
