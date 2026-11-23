@@ -8,6 +8,7 @@ use crate::Lower;
 use crate::definitions::Known;
 use names::nme;
 use syntax::ast::Span;
+use tasty::{Kind, Type};
 use typer::tpd::{TNodeId, Tree};
 
 /// The array literal for `Array.apply` call `t`, if it applies one.
@@ -19,7 +20,9 @@ pub fn array_literal(l: &mut Lower, t: TNodeId) -> Option<TNodeId> {
         return None;
     }
     match *l.tpd.items(args) {
-        [seq, tag] if is_class_tag_of_literal(l, tag) => wrapped_literal(l, seq),
+        [seq, tag] if is_class_tag_of_literal(l, tag) => {
+            wrapped_literal(l, seq).filter(|&literal| !is_cast_to_primitives(l, seq, literal))
+        }
         [first, seq] => {
             let literal = wrapped_literal(l, seq)?;
             let Tree::SeqLiteral { elems, elemtpt } = *l.tpd.tree(literal) else { return None };
@@ -32,6 +35,22 @@ pub fn array_literal(l: &mut Lower, t: TNodeId) -> Option<TNodeId> {
         }
         _ => None,
     }
+}
+
+/// Whether wrapped array `literal` of `wrap`, a `wrapXArray` call of a primitive `X`, has elements
+/// of another type than the primitive class (`Array[3](3)`), which dotty casts before wrapping
+/// them and so does not take as an array literal.
+fn is_cast_to_primitives(l: &mut Lower, wrap: TNodeId, literal: TNodeId) -> bool {
+    let wrap = l.tpd.strip_typed(wrap);
+    let Some(m) = l.tpd.sym(l.tpd.meth_part(wrap)) else { return false };
+    if l.u.symbol(m).name == nme::WRAP_REF_ARRAY {
+        return false;
+    }
+    let Tree::SeqLiteral { elemtpt, .. } = *l.tpd.tree(literal) else { return false };
+    let elem = l.u.dealias(l.tpd.tpe(elemtpt));
+    let class = matches!(l.u.ty(elem), Type::Sym(..) | Type::TypeRef(..))
+        && l.u.referenced(elem).is_some_and(|s| l.u.symbol(s).kind == Kind::Class);
+    !class
 }
 
 /// Whether `t` is `ClassTag.apply(classOf[C])`, its argument cast or not, or a `ClassTag` of a

@@ -33,6 +33,8 @@ enum Primitive {
     Synchronized,
     Hash,
     NewArray,
+    /// `Selectable.selectDynamic` if `true`, else `Selectable.applyDynamic`.
+    Reflective(bool),
 }
 
 /// The class of the module whose `newArray` creates arrays.
@@ -94,6 +96,10 @@ impl Gen<'_, '_> {
                 self.gen_synchronized(r, args[0], stat, pos)?
             }
             Primitive::NewArray => self.gen_new_array(t, &args, pos)?,
+            Primitive::Reflective(select) => {
+                let r = receiver_or_refuse(self)?;
+                self.gen_reflective_call(t, r, &args, select, pos)?
+            }
             Primitive::Hash => {
                 let r = receiver_or_refuse(self)?;
                 self.gen_hash(r, pos)?
@@ -135,6 +141,11 @@ impl Gen<'_, '_> {
             nme::ADD if owner == defn.string => Some(Primitive::Concat),
             _ if array_op && self.l.is_known(owner, Known::Array) => Some(Primitive::Array),
             nme::THROW if self.l.u.symbol(owner).name == nme::OPS_PACKAGE => Some(Primitive::Throw),
+            nme::SELECT_DYNAMIC | nme::APPLY_DYNAMIC
+                if self.l.is_known(owner, Known::ReflectiveSelectable) =>
+            {
+                Some(Primitive::Reflective(name == nme::SELECT_DYNAMIC))
+            }
             _ => None,
         }
     }

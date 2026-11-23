@@ -69,6 +69,14 @@ impl Typer<'_> {
         }
     }
 
+    /// Gives `Seq[elem] @Repeated`, the type a repeated parameter's type tree gives it.
+    pub fn repeated_written(&mut self, elem: TypeId) -> Option<TypeId> {
+        let seq = self.seq_of(elem)?;
+        let annot = self.resolve_full_name(REPEATED_ANNOT, true)?;
+        let annot = crate::defn::type_ref(self.u, annot);
+        Some(self.u.intern_type(Type::Annotated(seq, annot)))
+    }
+
     /// `<repeated>[elem]`.
     pub fn repeated_type(&mut self, elem: TypeId) -> TypeId {
         let class = self.repeated_class();

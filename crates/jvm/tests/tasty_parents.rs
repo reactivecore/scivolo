@@ -49,3 +49,8 @@ fn classes_read_from_tasty_extend_aliases_of_applied_classes() {
 fn members_of_paths_typed_by_overridden_abstract_types_read_from_tasty_resolve() {
     runs_against_tasty("overriddenbounds", "overriddenbounds");
 }
+
+#[test]
+fn overrides_match_members_of_self_types_and_higher_kinded_bounds_read_from_tasty() {
+    runs_against_tasty("selftypeoverrides", "Selftypeoverrides");
+}

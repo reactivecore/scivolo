@@ -45,9 +45,20 @@ impl Universe {
     /// Whether the types of members `a` and `b` of `site` match (dotty's relaxed `matchesType`):
     /// the same numbers of type parameters and the same parameter types, `b`'s type parameters,
     /// symbols or those of its polymorphic type, renamed to `a`'s; clauses past the other's last
-    /// empty.
+    /// empty; their erased parameter types the same (`parameters_agree`), as dotty's signatures
+    /// gate `matches`: `def put[T <: String](t: T)` overloads `def put[T <: E](t: T)` of a
+    /// `Gen[CharSequence]`. Methods with a repeated parameter skip that test, as `ElimRepeated`
+    /// erases a Scala `T*` overriding Java's `T...` to an array.
     pub fn info_matches(&mut self, site: TypeId, a: SymbolId, b: SymbolId) -> bool {
         self.info_matches_in(site, (a, b), Relaxed::default())
+            && (self.has_repeated_param(a) || self.has_repeated_param(b) || self.parameters_agree(site, a, b))
+    }
+
+    /// Determines whether method `s` has a repeated parameter `T*`.
+    pub fn has_repeated_param(&mut self, s: SymbolId) -> bool {
+        let info = self.info(s);
+        let params: Vec<TypeId> = self.param_clauses(info).into_iter().flat_map(|(_, ps)| ps).collect();
+        params.into_iter().any(|p| self.repeated_elem(p).is_some())
     }
 
     /// Determines whether the types of members `a` and `b` of `site` match as `info_matches`
@@ -94,6 +105,7 @@ impl Universe {
                 _ if relaxed.repeated => (self.from_repeated(x), self.from_repeated(y)),
                 _ => return false,
             };
+            let raw = (x, y);
             let (x, y) = (self.normalize(x), self.normalize(y));
             if let Some(&(da, db)) = declared.get(k) {
                 let (ja, jb) = relaxed.java;
@@ -118,10 +130,13 @@ impl Universe {
                         _ => None,
                     })
                 };
-            let x = rename(self, x, &ta, &pa, &ma);
-            let y = rename(self, y, &tb, &pb, &mb);
-            let (x, y) = (self.param_paths_named(x, &ma), self.param_paths_named(y, &ma));
-            x == y || self.is_same_type_in(x, y, &mut crate::subtype::NoVars)
+            let same = |u: &mut Universe, (x, y): (TypeId, TypeId)| {
+                let x = rename(u, x, &ta, &pa, &ma);
+                let y = rename(u, y, &tb, &pb, &mb);
+                let (x, y) = (u.param_paths_named(x, &ma), u.param_paths_named(y, &ma));
+                x == y || u.is_same_type_in(x, y, &mut crate::subtype::NoVars)
+            };
+            same(self, (x, y)) || self.is_this_site(site) && same(self, raw)
         })
     }
 
@@ -138,7 +153,17 @@ impl Universe {
 
     /// Whether `t` is a reference to a class, whose members have the parameters they declare.
     fn is_class_site(&self, t: TypeId) -> bool {
+        let t = match *self.ty(t) {
+            Type::This(c) => c,
+            _ => t,
+        };
         matches!(*self.ty(t), Type::Sym(_, c) if self.symbol(c).kind == super::Kind::Class)
+    }
+
+    /// Whether `t` is the `this` of a class, whose members of its self type `normalize` cannot
+    /// see from their prefix.
+    fn is_this_site(&self, t: TypeId) -> bool {
+        matches!(*self.ty(t), Type::This(_))
     }
 
     /// Whether method types `a` and `b` have as many type parameters per clause and as many value

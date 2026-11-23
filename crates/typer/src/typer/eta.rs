@@ -148,7 +148,7 @@ impl Typer<'_> {
     }
 
     /// Builds `expr*` at `span`, passing `expr` to a repeated parameter.
-    fn spread(&mut self, expr: NodeId, span: Span) -> NodeId {
+    pub fn spread(&mut self, expr: NodeId, span: Span) -> NodeId {
         let star = self.name(nme::WILDCARD_STAR);
         let tpt = self.ast.node(Tree::Ident { name: TName { name: star, is_type: true } });
         self.ast.with_span(tpt, span);

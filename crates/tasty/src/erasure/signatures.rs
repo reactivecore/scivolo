@@ -120,9 +120,11 @@ impl Universe {
     }
 
     /// Computes the signature of member `s` of `site` with the aliases `site` gives to the types
-    /// in its info followed, as `Repr[Int]` for `String` in a class with `type Repr[X] = String`.
+    /// in its info followed, as `Repr[Int]` for `String` in a class with `type Repr[X] = String`;
+    /// its own type parameters erase to their bounds seen from `site`.
     pub fn dealiased_signature(&mut self, site: TypeId, s: SymbolId, scala2: bool) -> Signature {
         let info = self.member_info(site, s);
+        let info = self.own_type_params_as_refs(info, s);
         let info = self.map_type(info, &mut |u, x| {
             if !matches!(u.ty(x), Type::Applied(..) | Type::Sym(Some(_), _)) {
                 return None;
@@ -130,6 +132,24 @@ impl Universe {
             Some(u.normalize(x)).filter(|&n| n != x)
         });
         self.info_signature(info, scala2)
+    }
+
+    /// `info`, the type of method `s`, with its references to `s`'s type parameter symbols made
+    /// references to the parameters of its polymorphic types, in order.
+    fn own_type_params_as_refs(&mut self, info: TypeId, s: SymbolId) -> TypeId {
+        let own = self.type_params(s);
+        let mut offset = 0;
+        let mut info = info;
+        for (binder, n) in self.poly_binders(info) {
+            let params = own.get(offset..offset + n).unwrap_or_default().to_vec();
+            info = self.map_type(info, &mut |u, x| {
+                let Type::Sym(None, p) = *u.ty(x) else { return None };
+                let i = params.iter().position(|&q| q == p)?;
+                Some(u.intern_type(Type::Param(binder, i as u32)))
+            });
+            offset += n;
+        }
+        info
     }
 
     /// Whether method `s` is erased as Scala 2 erases: not inline, of a Scala 2 class, not lifted
