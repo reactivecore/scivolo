@@ -99,55 +99,6 @@ impl Unpickler<'_> {
         Ok(self.bare(T::Bind { name, body }, Some(tpe), Some(sym)))
     }
 
-    /// Defines the type variables the patterns under `pat` but not under a nested definition bind,
-    /// owned by the current owner (dotty's `OwnerTree.findOwner`); for a definition's body also
-    /// those an inferred type outside their case refers to, as TASTy before 3.4 may.
-    pub fn define_type_binds(&mut self, pat: NodeId) {
-        self.define_type_bind(pat);
-        for c in self.kids(pat) {
-            if !matches!(self.tag(c), VALDEF | DEFDEF | TYPEDEF | TEMPLATE) {
-                self.define_type_binds(c);
-            }
-        }
-    }
-
-    /// Defines the type variable at `pat` if it is a type `BIND` not yet defined.
-    fn define_type_bind(&mut self, pat: NodeId) {
-        let k = self.kids(pat);
-        let is_type =
-            |p: &Self| p.tag(pat) == BIND && matches!(p.tag(p.ast().deref(k[0])), TYPEBOUNDS | TYPEBOUNDStpt);
-        if is_type(self) && self.u.defined_at(self.file, pat).is_none() {
-            let s = self.u.define(Symbol {
-                name: self.name(pat),
-                kind: Kind::Type,
-                owner: Some(self.owner),
-                flags: Flags::default().with(CASE),
-                target: None,
-                is_extern: false,
-                derived: self.is_derived_name(pat),
-                decls: Vec::new(),
-                tree: Some((self.file, pat)),
-            });
-            self.u.unenter(s);
-            let info = self.ty(k[0]);
-            self.u.set_info(s, info);
-        }
-    }
-
-    /// `BIND` of a type in a pattern's type tree: the type variable `define_type_binds` defined.
-    pub fn type_bind(&mut self, id: NodeId) -> Result<TNodeId, Refusal> {
-        let s = self.u.defined_at(self.file, id).ok_or("type binding outside a case read from TASTy")?;
-        let k = self.kids(id);
-        let info = self.u.info(s);
-        let body = match self.tag(k[1]) == IDENTtpt && self.name(k[1]) == nme::WILDCARD {
-            true => self.bare(T::TypeTree { inferred: false }, Some(info), None),
-            false => self.tpt(k[1])?,
-        };
-        let name = self.tname(id, true);
-        let tpe = self.u.intern_type(Type::Sym(None, s));
-        Ok(self.bare(T::Bind { name, body }, Some(tpe), Some(s)))
-    }
-
     fn define_bind(&mut self, id: NodeId, tpe: NodeId) -> SymbolId {
         let modifiers = self.kids(id).into_iter().map(|m| self.tag(m)).collect::<Vec<_>>();
         let flags = [GIVEN, IMPLICIT]

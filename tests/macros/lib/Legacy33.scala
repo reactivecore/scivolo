@@ -36,6 +36,19 @@ object Legacy:
   inline def preferred[A]: String = ${ preferredImpl[A] }
   def preferredImpl[A: Type](using q: Quotes): Expr[String] = Preferring[A](q, Type.of[A]).describe
 
+  inline def escaping[A]: String = ${ escapingImpl[A] }
+  def escapingImpl[A: Type](using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val fields = List(TypeRepr.of[A], TypeRepr.of[Int]).zipWithIndex.map { case (r, i) =>
+      r.asType match
+        case '[t] =>
+          val default: Option[Expr[t]] = None
+          Escaped(i, r.show, default)
+    }
+    Expr(fields.map(f => s"${f.i}:${f.shown}").mkString(","))
+
+case class Escaped[T](i: Int, shown: String, default: Option[Expr[T]])
+
 trait Based[A]:
   def q: Quotes
   protected implicit lazy val baseTpe: Type[A] =
