@@ -191,11 +191,13 @@ impl Gen<'_, '_> {
         s.tree.is_none() && s.owner.is_some_and(made_in)
     }
 
-    /// Whether `m` is a method or a getter, defined in this unit or in a library.
+    /// Whether `m` is a method or a getter, defined in this unit or in a library; a Java field is
+    /// neither.
     fn is_method_member(&self, m: SymbolId) -> bool {
         let s = self.l.u.symbol(m);
         let library = s.tree.is_some();
-        s.kind == Kind::Def || s.flags.has(FIELDaccessor) || library && s.kind == Kind::Val
+        let accessor = s.flags.has(FIELDaccessor) || library && s.kind == Kind::Val;
+        s.kind == Kind::Def || accessor && !lower::is_java_field(self.l.u, m)
     }
 
     /// Whether a forwarder calls member method `m`: neither deferred, a constructor, private,

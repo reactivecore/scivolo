@@ -1254,3 +1254,8 @@ fn match_types_over_method_type_parameters_reduce_before_their_bounds_replace_th
 fn signatures_of_results_of_erased_context_functions_take_their_parameters() {
     runs_on_the_jvm("erasedcontexts", "Erasedcontexts");
 }
+
+#[test]
+fn objects_extending_jdk_classes_get_no_forwarders_to_their_fields() {
+    runs_on_the_jvm("javafieldforwarders", "Javafieldforwarders");
+}

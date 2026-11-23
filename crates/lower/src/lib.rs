@@ -29,7 +29,7 @@ pub use phases::pure_stats::is_pure_statement;
 pub use phases::sam::abstract_methods;
 pub use phases::same_run::bridges as same_run_bridges;
 use rustc_hash::{FxHashMap, FxHashSet};
-pub use symbols::{is_erased, is_jdk_object};
+pub use symbols::{is_erased, is_java_field, is_jdk_object};
 use syntax::ast::Span;
 use syntax::config::Config;
 use syntax::diag::Diagnostics;
