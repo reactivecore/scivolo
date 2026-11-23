@@ -95,6 +95,7 @@ impl Gen<'_, '_> {
                     slots += size;
                     recipe.push(TAG_ARG);
                     types.push_str(&desc);
+                    self.own_type(b, o, &desc);
                     self.expr(b, o)?;
                 }
             }

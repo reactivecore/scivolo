@@ -337,8 +337,7 @@ fn summoned_givens_are_receivers_and_local_givens_enclose_their_classes() {
     let out = compile("givencalls");
     let Some(main) = javap(&out, "givencalls.Main$") else { return };
     let expected = "invokevirtual // Method givencalls/Show$given_Show_Int$.show:(Ljava/lang/Object;)";
-    let main = main.split_whitespace().filter(|w| !w.starts_with('#')).collect::<Vec<_>>().join(" ");
-    assert!(main.contains(expected), "{expected} in\n{main}");
+    assert!(plain(&main).contains(expected), "{expected} in\n{main}");
     let Some(anon) = javap_verbose(&out, "givencalls.Main$$anon$1") else { return };
     assert!(anon.contains("// givencalls.Main$.loc$1"), "{anon}");
     let library = root().join("ref/libs/scala-library-3.9.0.jar");
@@ -347,6 +346,42 @@ fn summoned_givens_are_receivers_and_local_givens_enclose_their_classes() {
     let run = run.expect("running java");
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
     assert_eq!(String::from_utf8_lossy(&run.stdout), "int 3 long 1\n");
+}
+
+/// `javap` text `text` with constant pool indexes and code offsets dropped and blanks collapsed.
+fn plain(text: &str) -> String {
+    let offset = |w: &str| w.strip_suffix(':').is_some_and(|n| n.bytes().all(|b| b.is_ascii_digit()));
+    text.split_whitespace().filter(|w| !w.starts_with('#') && !offset(w)).collect::<Vec<_>>().join(" ")
+}
+
+/// Code as dotty generates it: the enclosing instance of a static object passed to a parent
+/// constructor as the object, a `Null`-typed receiver and a `Nothing`-typed concatenated value
+/// loaded at their own types, no line in the setter of a `Unit` field, and the iterator of a long
+/// tuple's tail taken through `Product`. The code verifies and runs.
+#[test]
+fn code_shapes_follow_dotty() {
+    let out = compile("codeshapes");
+    let Some(anon) = javap(&out, "codeshapes.Holder$$anon$1") else { return };
+    let expected = "getstatic // Field codeshapes/Holder$.MODULE$:Lcodeshapes/Holder$; invokespecial";
+    assert!(plain(&anon).contains(expected), "{anon}");
+    let Some(main) = javap(&out, "codeshapes.Main$") else { return };
+    let main = plain(&main);
+    for expected in [
+        "aload_1 invokevirtual // Method java/lang/Object.toString",
+        "$qmark$qmark$qmark:()Lscala/runtime/Nothing$; invokedynamic 0 // InvokeDynamic areturn",
+        "invokeinterface 1 // InterfaceMethod scala/Product.productIterator",
+        "checkcast // class scala/Tuple6",
+    ] {
+        assert!(main.contains(expected), "{expected} in\n{main}");
+    }
+    let Some(fields) = javap_verbose(&out, "codeshapes.Fields") else { return };
+    assert!(member_lines(&fields, "public void unit_$eq(").is_empty(), "{fields}");
+    let library = root().join("ref/libs/scala-library-3.9.0.jar");
+    let classpath = format!("{}:{}", out.display(), library.display());
+    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "codeshapes.Main"]).output();
+    let run = run.expect("running java");
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    assert_eq!(String::from_utf8_lossy(&run.stdout), "4 npe (2,3,4,5,6,7)\n");
 }
 
 /// Without Scala Native's library on the class path its API does not exist, as for dotty.

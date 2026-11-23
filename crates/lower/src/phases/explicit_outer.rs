@@ -114,9 +114,13 @@ pub fn terms(l: &Lower, t: TNodeId, nested: bool) -> Vec<TNodeId> {
 }
 
 /// The classes from the enclosing instance of `class` out to the one `t` is `this` of, if `t`
-/// is `this` of a class enclosing `class` through enclosing instances (dotty's `outer.path`).
+/// is `this` of a class enclosing `class` through enclosing instances and not a static object
+/// (dotty's `outer.path` in `Erasure.typedThis`).
 pub fn outer_this(l: &mut Lower, t: TNodeId, class: SymbolId) -> Option<Vec<SymbolId>> {
     let target = l.tpd.sym(t).filter(|_| matches!(l.tpd.tree(t), Tree::This { .. }))?;
+    if l.u.is_static_module(target) {
+        return None;
+    }
     outer_chain(l, class, target)
 }
 
