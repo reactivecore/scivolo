@@ -3,7 +3,7 @@
 //! The type of a function value's parameter: declared, or the expected function type's (dotty's
 //! `typedFunctionValue`).
 
-use super::Typer;
+use super::{Pt, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use syntax::ast::NodeId;
@@ -11,12 +11,13 @@ use tasty::{Type, TypeId, TypeVars};
 
 impl Typer<'_> {
     /// The type tree of parameter `p` declared with `tpt`, or `callee`, its type from the callee,
-    /// or from `formal`, its type in the expected function type; `Ok(None)` if `p` has none,
+    /// or from `formal`, its type in the expected function type `pt`, its variables instantiated,
+    /// those invariant in `pt` improved (`improve_invariant_vars`); `Ok(None)` if `p` has none,
     /// `Err` the refusal.
     pub fn closure_param_tpt(
         &mut self,
         (p, tpt): (NodeId, NodeId),
-        formal: Option<TypeId>,
+        (formal, pt): (Option<TypeId>, Pt),
         callee: Option<TypeId>,
         ctx: Ctx,
     ) -> Result<Option<TNodeId>, TNodeId> {
@@ -30,7 +31,11 @@ impl Typer<'_> {
         let formal = self.zonk(formal);
         let formal = self.without_erased_param(formal);
         let formal = self.u.bounds(formal).map_or(formal, |(lo, _)| lo);
-        let formal = match self.fully_defined(formal) {
+        let fresh = self.constraint.count();
+        if let Pt::Type(pt) = pt {
+            self.improve_invariant_vars(formal, pt);
+        }
+        let formal = match self.fully_defined_before(formal, fresh) {
             Ok(t) if !self.has_proto_wildcard(t) => t,
             Ok(_) => return Err(self.unsupported(p, "parameter type left open by the expected type")),
             Err(what) => return Err(self.unsupported(p, what)),

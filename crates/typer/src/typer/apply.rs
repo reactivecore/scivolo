@@ -87,6 +87,7 @@ impl Typer<'_> {
         }
         let meth = self.tpd.sym(self.tpd.meth_part(f));
         let names: Vec<NameId> = params.iter().map(|&(n, _)| n).collect();
+        let result = self.refined_params_as_refs(result, (binder, &params), meth);
         let result = self.without_false_deps(result, (binder, &params), meth);
         let dependent = self.mentions_clause_params(result, (binder, &names), meth);
         let (approx, approx_vars) = match dependent {

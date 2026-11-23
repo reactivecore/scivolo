@@ -17,6 +17,22 @@ impl Constraint {
         }
     }
 
+    /// Creates a fresh variable whose lower bound `Nothing` counts as one, so that it is
+    /// instantiated from below.
+    pub fn fresh_bottom_bounded(&mut self, u: &mut Universe) -> TypeId {
+        let t = self.fresh(u);
+        if let Some(v) = u.var(t) {
+            self.bottom_bounded.insert(v.0);
+        }
+        t
+    }
+
+    /// Determines whether lower bound `lo` of `v` counts as one: other than exactly `Nothing`, or
+    /// `v` made by `fresh_bottom_bounded` (dotty's `hasLowerBound`).
+    pub fn has_lower_bound(&self, v: VarId, lo: TypeId) -> bool {
+        lo != NOTHING || self.bottom_bounded.contains(&v.0)
+    }
+
     /// 1 (maximize) if `v`'s bounds are narrower than its declared ones only from above, -1
     /// (minimize) if only from below, else 0.
     pub fn direction(&mut self, u: &mut Universe, v: VarId) -> i8 {

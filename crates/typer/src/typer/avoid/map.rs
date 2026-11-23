@@ -159,7 +159,7 @@ impl Avoid<'_> {
             return Some(Approx::Exact(tpe));
         }
         let (lo, hi) = t.constraint.bounds(var);
-        let from_below = v > 0 || v == 0 && lo != NOTHING;
+        let from_below = v > 0 || v == 0 && t.constraint.has_lower_bound(var, lo);
         let bound = match t.instance_type(var, (from_below, false)) {
             Ok(inst) => inst,
             Err(_) => t.zonk(if from_below { lo } else { hi }),
