@@ -108,6 +108,8 @@ pub struct TreePickler<'a> {
     /// are seen from, and of the annotation tree pickled now (dotty's `Annotation.mapWith`).
     accessor_seen: Option<(TypeId, SymbolId)>,
     annotation_seen: Option<(TypeId, SymbolId)>,
+    /// The class whose parent calls are pickled now, where its parameters are the constructor's.
+    parents_of: Option<SymbolId>,
     /// Whether the source version keeps capture-set annotations as types (dotty's
     /// `enablesCompactAnnotation`).
     compact_annotations: bool,
@@ -260,6 +262,7 @@ fn pickle_trees<'a>(
         accessor_owners: FxHashMap::default(),
         accessor_seen: None,
         annotation_seen: None,
+        parents_of: None,
         compact_annotations: file
             .map_or(source.is_none_or(|s| s.compact_annotations), |f| f.facts.attributes.compact_annotations),
         file,
