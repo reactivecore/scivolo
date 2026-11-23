@@ -1284,3 +1284,8 @@ fn methods_applicable_alone_beat_inapplicable_result_applies() {
 fn imported_aliases_of_one_type_are_the_same_reference_before_completion() {
     runs_on_the_jvm("importedaliases", "importedaliases.importedaliases");
 }
+
+#[test]
+fn inline_accessors_pass_repeated_parameters_on() {
+    runs_on_the_jvm("inlinevarargaccessors", "inlinevarargaccessors");
+}
