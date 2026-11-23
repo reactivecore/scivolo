@@ -28,11 +28,31 @@ impl Universe {
     ) -> TypeId {
         let bound =
             |b: Binder, i: u32| bounds.iter().find(|(binder, _)| *binder == b)?.1.get(i as usize).copied();
-        let mut t = self.map_type(t, &mut |u, x| match { *u.ty(x) } {
-            Type::Applied(..) | Type::Match { .. } if u.is_match_type(x) => {
+        let mut t = self.map_type(t, &mut |u, x| {
+            if u.is_match_type(x) {
                 let reduced_or_bound = u.match_reduced_or_bound(x);
-                Some(u.upper_bound_except(reduced_or_bound, bounds, reduced))
+                return Some(u.upper_bound_except(reduced_or_bound, bounds, reduced));
             }
+            u.upper_bound_part(x, bounds, reduced)
+        });
+        while let Some((b, i)) = self.param_ref(t) {
+            let Some(bound) = bound(b, i) else { break };
+            t = self.bounds(bound).map_or(bound, |(_, hi)| hi);
+        }
+        t
+    }
+
+    /// The replacement of part `x` of a type by `upper_bound_except`, other than a match type's.
+    fn upper_bound_part(
+        &mut self,
+        x: TypeId,
+        bounds: &[(Binder, Vec<TypeId>)],
+        reduced: &[(Binder, u32)],
+    ) -> Option<TypeId> {
+        let bound =
+            |b: Binder, i: u32| bounds.iter().find(|(binder, _)| *binder == b)?.1.get(i as usize).copied();
+        let u = self;
+        match *u.ty(x) {
             Type::Param(b, i) if !reduced.contains(&(b, i)) => {
                 let param_bounds = bound(b, i)?;
                 let (lo, hi) = u.bounds(param_bounds)?;
@@ -63,16 +83,14 @@ impl Universe {
                 Some(u.intern_type(Type::And(l, r)))
             }
             _ => None,
-        });
-        while let Some((b, i)) = self.param_ref(t) {
-            let Some(bound) = bound(b, i) else { break };
-            t = self.bounds(bound).map_or(bound, |(_, hi)| hi);
         }
-        t
     }
 
     /// Whether `t` is or dealiases to a match type.
     fn is_match_type(&mut self, t: TypeId) -> bool {
+        if !matches!(self.ty(t), Type::Applied(..) | Type::Match { .. }) {
+            return false;
+        }
         let d = self.dealias(t);
         matches!(self.ty(d), Type::Match { .. })
     }
