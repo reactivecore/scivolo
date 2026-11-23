@@ -47,9 +47,18 @@ impl Universe {
     /// symbols or those of its polymorphic type, renamed to `a`'s; clauses past the other's last
     /// empty; their erased parameter types the same (`parameters_agree`), as dotty's signatures
     /// gate `matches`: `def put[T <: String](t: T)` overloads `def put[T <: E](t: T)` of a
-    /// `Gen[CharSequence]`.
+    /// `Gen[CharSequence]`. Methods with a repeated parameter skip that test, as `ElimRepeated`
+    /// erases a Scala `T*` overriding Java's `T...` to an array.
     pub fn info_matches(&mut self, site: TypeId, a: SymbolId, b: SymbolId) -> bool {
-        self.info_matches_in(site, (a, b), Relaxed::default()) && self.parameters_agree(site, a, b)
+        self.info_matches_in(site, (a, b), Relaxed::default())
+            && (self.has_repeated_param(a) || self.has_repeated_param(b) || self.parameters_agree(site, a, b))
+    }
+
+    /// Determines whether method `s` has a repeated parameter `T*`.
+    pub fn has_repeated_param(&mut self, s: SymbolId) -> bool {
+        let info = self.info(s);
+        let params: Vec<TypeId> = self.param_clauses(info).into_iter().flat_map(|(_, ps)| ps).collect();
+        params.into_iter().any(|p| self.repeated_elem(p).is_some())
     }
 
     /// Determines whether the types of members `a` and `b` of `site` match as `info_matches`
