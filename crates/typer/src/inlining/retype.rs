@@ -113,7 +113,7 @@ impl Inlining<'_> {
                 if let T::Select { qualifier: q, .. } = &mut self.tpd.get_mut(t).tree {
                     *q = qualifier;
                 }
-                self.reselect(t, qualifier, self.names.text(name.name).to_owned())?;
+                self.reselect(t, qualifier, before, self.names.text(name.name).to_owned())?;
                 self.reprefix(t, before);
                 self.retyped(t, owner)
             }

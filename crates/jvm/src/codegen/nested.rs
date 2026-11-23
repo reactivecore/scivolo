@@ -104,11 +104,14 @@ impl Gen<'_, '_> {
             || owner.is_some_and(|o| self.l.u.symbol(o).kind.is_term())
     }
 
-    /// The method local class `c` is defined in, the getter of a field whose initializer defines
-    /// it, if any.
+    /// The method local class `c` is defined in, the getter of a field or the accessor of a local
+    /// lazy value whose initializer defines it, if any.
     fn enclosing_method(&self, c: SymbolId) -> Option<SymbolId> {
         let mut s = self.l.original_owner(c)?;
         loop {
+            if let Some(accessor) = self.l.local_lazy_accessor(s) {
+                return Some(self.l.lifted_method(accessor));
+            }
             match self.l.u.symbol(s).kind {
                 Kind::Class | Kind::Package => return None,
                 Kind::Def if !self.l.u.symbol(s).flags.has(tasty::tags::SYNTHETIC) => {

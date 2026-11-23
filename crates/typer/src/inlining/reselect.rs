@@ -9,9 +9,19 @@ use tasty::tags::{LOCAL, PRIVATE};
 use tasty::{SymbolId, Type, TypeId};
 
 impl Inlining<'_> {
-    /// Makes selection `t` of `name` from retyped `qualifier` select the member dotty's retyping
-    /// selects instead (`selectionType`), if there is one.
-    pub fn reselect(&mut self, t: TNodeId, qualifier: TNodeId, name: String) -> Result<(), Unsupported> {
+    /// Makes selection `t` of `name` from retyped `qualifier`, a path of type `before` until
+    /// retyped, select the member dotty's retyping selects instead (`selectionType`), if there is
+    /// one; a selection from another qualifier keeps its member, as its prefix stays.
+    pub fn reselect(
+        &mut self,
+        t: TNodeId,
+        qualifier: TNodeId,
+        before: Option<TypeId>,
+        name: String,
+    ) -> Result<(), Unsupported> {
+        if !before.is_some_and(|b| self.is_path(b)) {
+            return Ok(());
+        }
         let refused = (self.tpd.span(t), "inline expansion selecting an overriding member");
         if let Some(m) = self.reselected(t, qualifier, name).map_err(|()| refused)? {
             let prefix = self.tpd.tpe(qualifier);
@@ -97,6 +107,15 @@ impl Inlining<'_> {
         {
             let prefix = self.u.revealed_opaque(prefix).unwrap_or(prefix);
             self.tpd.get_mut(t).tpe = Some(self.u.intern_type(Type::Sym(Some(prefix), s)));
+        }
+    }
+
+    /// Whether `t` is a reference to a term or a `this`.
+    fn is_path(&self, t: TypeId) -> bool {
+        match *self.u.ty(t) {
+            Type::This(_) | Type::RecThis(_) | Type::TermRef(..) | Type::Skolem(..) => true,
+            Type::Sym(_, s) => self.u.symbol(s).kind.is_term(),
+            _ => false,
         }
     }
 

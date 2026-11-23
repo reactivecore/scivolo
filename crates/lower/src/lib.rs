@@ -114,6 +114,8 @@ pub struct Lower<'a> {
     local_lazy_holders: FxHashMap<SymbolId, Span>,
     /// The accessor of each local object, by its value.
     local_objects: FxHashMap<SymbolId, SymbolId>,
+    /// The accessor of each local lazy value or object, by its value and by its `$lzyINIT` method.
+    local_lazies: FxHashMap<SymbolId, SymbolId>,
     /// The fields of lifted local classes holding the values they capture, each with the
     /// constructor parameter setting it.
     proxies: Vec<(SymbolId, SymbolId)>,
@@ -363,6 +365,7 @@ impl<'a> Lower<'a> {
             lazy_fields: Vec::new(),
             lazy_members: FxHashMap::default(),
             local_objects: FxHashMap::default(),
+            local_lazies: FxHashMap::default(),
             local_lazy_accessors: FxHashSet::default(),
             local_lazy_holders: FxHashMap::default(),
             endless_loops: FxHashSet::default(),
@@ -454,6 +457,12 @@ impl<'a> Lower<'a> {
     /// Whether `t` was inlined from another source and given the span of the inline call.
     pub fn is_from_other_source(&self, t: TNodeId) -> bool {
         self.own_spans.contains_key(&t)
+    }
+
+    /// Gives the accessor of local lazy value or object `v`, or of the one whose `$lzyINIT`
+    /// method `v` is, if it is one.
+    pub fn local_lazy_accessor(&self, v: SymbolId) -> Option<SymbolId> {
+        self.local_lazies.get(&v).copied()
     }
 
     /// Whether local `v` holds a local lazy value, a variable in dotty's trees.

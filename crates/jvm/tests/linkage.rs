@@ -329,6 +329,26 @@ fn lambdas_defining_local_methods_of_static_methods_stay_static() {
     assert!(object.contains("public static final int Staticunused$$_$_$$anonfun$1(int);"), "{object}");
 }
 
+/// A method of a given that `summonInline` finds is called on the given's class, through the
+/// bridge of the method it selects; a class in a local given's right-hand side is enclosed by the
+/// given's accessor. The code verifies and runs.
+#[test]
+fn summoned_givens_are_receivers_and_local_givens_enclose_their_classes() {
+    let out = compile("givencalls");
+    let Some(main) = javap(&out, "givencalls.Main$") else { return };
+    let expected = "invokevirtual // Method givencalls/Show$given_Show_Int$.show:(Ljava/lang/Object;)";
+    let main = main.split_whitespace().filter(|w| !w.starts_with('#')).collect::<Vec<_>>().join(" ");
+    assert!(main.contains(expected), "{expected} in\n{main}");
+    let Some(anon) = javap_verbose(&out, "givencalls.Main$$anon$1") else { return };
+    assert!(anon.contains("// givencalls.Main$.loc$1"), "{anon}");
+    let library = root().join("ref/libs/scala-library-3.9.0.jar");
+    let classpath = format!("{}:{}", out.display(), library.display());
+    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "givencalls.Main"]).output();
+    let run = run.expect("running java");
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    assert_eq!(String::from_utf8_lossy(&run.stdout), "int 3 long 1\n");
+}
+
 /// Without Scala Native's library on the class path its API does not exist, as for dotty.
 #[test]
 fn scala_native_api_without_its_jar_is_refused() {
