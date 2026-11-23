@@ -99,22 +99,26 @@ impl Typer<'_> {
             })
     }
 
-    /// Whether each wildcard argument of applied type `sel` has no lower bound and stands where
-    /// pattern type `pat`'s base type at `sel`'s class has a pattern-bound type, as `Map[? <: K,
-    /// ? <: V]` against `case m: HashMap[?, ?]`.
+    /// Whether each wildcard argument of applied type `sel` has no lower bound, is not at a
+    /// contravariant parameter and stands where pattern type `pat`'s base type at `sel`'s class
+    /// has a pattern-bound type, as `Map[? <: K, ? <: V]` against `case m: HashMap[?, ?]`.
     pub fn wildcards_bound_pattern_types(&mut self, pat: TypeId, sel: TypeId) -> bool {
         let Some((_, sargs)) = self.u.applied(sel).map(|(tycon, args)| (tycon, args.to_vec())) else {
             return false;
         };
-        let base = self.u.class_symbol(sel).and_then(|s| self.u.base_type(pat, s));
+        let Some(class) = self.u.class_symbol(sel) else { return false };
+        let base = self.u.base_type(pat, class);
         let Some(pargs) = base.and_then(|b| self.u.applied(b)).map(|(_, args)| args.to_vec()) else {
             return false;
         };
+        let variances = self.u.variances(class);
         let nothing = self.u.defn().nothing;
         pargs.len() == sargs.len()
-            && pargs.iter().zip(&sargs).all(|(&p, &s)| match self.u.bounds(s) {
+            && variances.len() == sargs.len()
+            && pargs.iter().zip(&sargs).zip(&variances).all(|((&p, &s), &v)| match self.u.bounds(s) {
                 Some((lo, _)) => {
-                    self.refers_to_class(lo, nothing)
+                    v >= 0
+                        && self.refers_to_class(lo, nothing)
                         && self
                             .u
                             .sym_ref(p)

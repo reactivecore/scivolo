@@ -178,6 +178,33 @@ def test = eat(food.self)\n",
 }
 
 #[test]
+fn typed_patterns_bound_by_upper_bounded_wildcards_but_at_contravariant_parameters() {
+    check(
+        &[(
+            "trait Contra[-T]
+final case class CC[T](v: T) extends Contra[T]
+def get(x: Contra[? <: String]): String = x match
+  case c: CC[t] => c.v
+  case _ => \"\"\n",
+            "adaptation",
+        )],
+        &[
+            "class Inv[T](val v: T)
+class SubInv[T](v: T) extends Inv[T](v)
+def inv[K](x: Inv[? <: K]): K = x match
+  case s: SubInv[t] => s.v
+  case o => o.v\n",
+            "def head[K](x: List[? <: K]): Option[K] = x match
+  case c: ::[t] => Some(c.head)
+  case _ => None\n",
+            "def size[K, V](m: java.util.Map[? <: K, ? <: V]): Option[K] = m match
+  case h: java.util.HashMap[k, v] => Some(h.keySet().iterator().next())
+  case _ => None\n",
+        ],
+    );
+}
+
+#[test]
 fn java_methods_implemented_with_object_for_any() {
     check(
         &[],
