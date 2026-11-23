@@ -20,6 +20,10 @@ Behave as dotty and Scala Native do. A difference is accepted only when:
 
 The MR names each such difference and which case it is.
 
+A compile error may have another message than dotty's when it says the same and helps as much,
+also where a program sees it (`typeCheckErrors`); it has dotty's error code (`E008` …). User code
+that breaks on such a message gets its own ticket.
+
 An example in an issue, MR, comment or doc is self-complete: pasted unchanged into a file, it
 shows the claim, so it has every definition, import and compiler flag it needs. It states what
 dotty and we do with it, as run, not as remembered.
