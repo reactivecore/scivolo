@@ -566,4 +566,10 @@ impl<'a> Lower<'a> {
             && base.ends_with(names::name_kinds::BITMAP_PREFIX);
         flag || self.lazy_members.values().any(|m| m.field == s)
     }
+
+    /// Whether erasure typed the branches of conditional or `try` `t` against a reference, its
+    /// type's value class then boxed.
+    pub fn has_boxed_type(&self, t: TNodeId) -> bool {
+        self.boxed_types.contains(&t)
+    }
 }

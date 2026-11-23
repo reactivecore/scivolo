@@ -6,8 +6,16 @@ class Span(val coords: Long) extends AnyVal:
     case 1 => that
     case _ => throw IllegalArgumentException(n.toString)
 
+class Store[K, V]:
+  private var m = Map.empty[K, V]
+  def update(k: K, v: V): Unit = m = m.updated(k, v)
+  def apply(k: K): V = m(k)
+
 object Test:
   def main(args: Array[String]): Unit =
+    val store = Store[Int, Span]()
+    store(1) = if args.isEmpty then Span(0x700000003L) else Span(1L)
+    println(store(1).coords)
     val big = Span(0x123456789aL)
     println(Span(0L).orElse(big).coords)
     println(big.orElse(Span(7L)).coords)
