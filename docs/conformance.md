@@ -858,6 +858,27 @@ the release binaries, run from the repository root:
     - **Observed**: `bug.scala(5:27:MethodDef): a member can have a static constructor name iff it is
       in the static constructor namespace` and `The non JS class Bug cannot have a class
       initializer`; linking fails (`LinkingException: There were 3 ClassDef checking errors`).
+29. **A `try` of a value class's `this` crashes the backend** (dotty 3.9.0).
+    - In a method of a value class, `try this catch ...` of the class's type keeps the type
+      `ErasedValueType` after `Erasure`; `GenBCode` asserts on it.
+    - VM and JVM: the branches unboxed, the `try` of the underlying type (`tests/jvm/valueclasstry`).
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      class Span(val coords: Long) extends AnyVal:
+        def guarded(that: Span): Span =
+          try this
+          catch case _: Throwable => that
+
+      @main def bug(): Unit =
+        println(Span(5L).guarded(Span(1L)).coords)
+      ```
+
+    - **Expected**: `5`.
+    - **Observed**: dotty fails with `java.lang.AssertionError: an unexpected type representation
+      reached the compiler backend while compiling bug.scala: ErasedValueType(TypeRef(ThisType(
+      TypeRef(NoPrefix,module class <empty>)),class Span),TypeRef(ThisType(TypeRef(NoPrefix,module
+      class scala)),class Long)).` The VM and `scivolo-jvm` print `5`.
 
 ## Own frontend: parser, symbols, typer
 

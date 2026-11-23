@@ -1362,3 +1362,28 @@ fn extension_calls_of_the_implicit_scope_ignore_the_expected_type_until_adapted(
 fn method_values_whose_member_does_not_take_the_parameters_convert_the_qualifier() {
     runs_on_the_jvm("etaqualifiers", "etaqualifiers");
 }
+
+#[test]
+fn branches_of_this_and_a_value_class_value_stay_unboxed() {
+    runs_on_the_jvm("valueclassbranches", "Test");
+}
+
+#[test]
+fn static_fields_of_local_value_qualifiers_elide_their_load() {
+    runs_on_the_jvm("staticqualifiers", "Test");
+}
+
+#[test]
+fn partial_functions_in_partial_functions_expand_innermost_first() {
+    runs_on_the_jvm("nestedpartialfunctions", "Test");
+}
+
+#[test]
+fn local_methods_lifted_into_their_local_object_are_called_on_this() {
+    runs_on_the_jvm("localobjectmethods", "Test");
+}
+
+#[test]
+fn trys_of_this_and_a_value_class_value_stay_unboxed() {
+    runs_on_the_jvm("valueclasstry", "Test");
+}

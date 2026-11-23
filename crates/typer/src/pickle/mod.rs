@@ -25,6 +25,7 @@ mod quote_source;
 mod refs;
 mod retaining;
 mod selects;
+mod setter_params;
 mod sharing;
 mod signed_names;
 mod super_accessor_defs;

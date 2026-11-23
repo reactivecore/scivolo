@@ -5,18 +5,18 @@ use super::lambda_lift::Function;
 use super::lift_names::Caller;
 use super::lifted::Method;
 use super::lifted_calls::{call_of, push_terms_in, redirect};
-use super::local_free::{is_method, original_owner};
+use super::local_free::{is_method, original_owner, within};
 use super::walk::{children, is_class_def};
 use crate::{Lower, Result, unsupported};
 use syntax::ast::Span;
 use tasty::SymbolId;
 use typer::tpd::{TNodeId, Tree};
 
-/// Makes the calls of local methods in lifted local class `caller` and the classes nested in it
-/// but `callers` call their lifted methods, each of `lifted`'s class with its functions and
-/// methods, passing a local trait method's parameters standing for the values, else the class's
-/// fields in its methods and its constructor's parameters elsewhere, else the fields of an
-/// enclosing local class (dotty's `proxyRef`).
+/// Makes the calls of local methods defined outside them in lifted local class `caller` and the
+/// classes nested in it but `callers` call their lifted methods, each of `lifted`'s class with its
+/// functions and methods, passing a local trait method's parameters standing for the values, else
+/// the class's fields in its methods and its constructor's parameters elsewhere, else the fields
+/// of an enclosing local class (dotty's `proxyRef`).
 pub fn calls_from_class(
     l: &mut Lower,
     caller: &Caller,
@@ -39,6 +39,7 @@ pub fn calls_from_class(
                 let found = lifted.iter().find_map(|&(c, fs, ms)| {
                     call_of(l, t, fs).map(|(i, reference, args)| (c, &fs[i], &ms[i], reference, args))
                 });
+                let found = found.filter(|&(_, f, ..)| !within(l, f.sym, class));
                 let Some((home, f, method, reference, args)) = found else {
                     push_terms_in(l, t, &mut todo);
                     continue;
