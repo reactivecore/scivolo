@@ -153,7 +153,7 @@ pub fn adapted_def(
         l.u.set_info(p, t);
         defs.push(l.param_def(p, span));
     }
-    let arg_span = if l.backend == crate::Backend::Js { span } else { Span::NONE };
+    let arg_span = if l.backend == crate::Backend::Js { span.start_pos() } else { Span::NONE };
     let args: Vec<TNodeId> =
         defs.iter().map(|&d| l.ident(l.tpd.sym(d).expect("a parameter"), arg_span)).collect();
     let owner = l.u.symbol(method.sym).owner.expect("a method's class");

@@ -6,9 +6,14 @@ Usage: scripts/programs_js.py FILTER MODE LINKER JAR...
 
 MODE is fast or full; FILTER is a substring of the program names to run, whose rows replace
 those of the last run. Writes programs-results.tsv and programs-report.md under tmp/js.
+
+Each row that does not pass also tells whether it equals dotty's Scala.js output: the program
+compiled by dotty 3.9.0 `--js` through scala-cli (cached by the sources' hash), linked by the
+same linker and run under node at the same path; `yes` only on equal exit state, stdout and stderr.
 """
 import collections
 import concurrent.futures
+import hashlib
 import os
 import re
 import shutil
@@ -60,30 +65,83 @@ def compile_(name, out):
     return "frontend crashed", message
 
 
-def one(name, mode, linker, jars):
-    """The outcome and detail of program `name`."""
-    check = PROGRAMS / name / f"{name}.check"
-    if not check.exists():
-        return "skipped", "no .check"
-    out, js = WORK / "programs" / name / "out", WORK / "programs" / name / "js"
-    if failed := compile_(name, out):
-        return failed
+def link_and_run(name, ir, mode, linker, jars):
+    """The error of linking the IR in `ir`, else the exit code, stdout and stderr of running it
+    under node, linked into the same directory for every compiler."""
+    js = WORK / "programs" / name / "js"
     shutil.rmtree(js, ignore_errors=True)
     js.mkdir(parents=True)
     flag = "-u" if mode == "full" else "-f"
-    code, _, err = run([linker, "-q", "-c", "--noStdlib", flag, "-z", str(js), "-mm", f"{name}.main", str(out), *jars])
+    code, _, err = run([linker, "-q", "-c", "--noStdlib", flag, "-z", str(js), "-mm", f"{name}.main", str(ir), *jars])
     if code != 0:
-        return "link failed", "timeout" if code is None else first_line(err)
-    code, printed, err = run(["node", str(js / "main.js")], cwd=PROGRAMS / name)
+        return "timeout" if code is None else first_line(err)
+    return run(["node", str(js / "main.js")], cwd=PROGRAMS / name)
+
+
+def one(name, mode, linker, jars):
+    """The outcome and detail of program `name`, and what it printed if it ran."""
+    check = PROGRAMS / name / f"{name}.check"
+    if not check.exists():
+        return "skipped", "no .check", None
+    out = WORK / "programs" / name / "out"
+    if failed := compile_(name, out):
+        return *failed, None
+    ran = link_and_run(name, out, mode, linker, jars)
+    if isinstance(ran, str):
+        return "link failed", ran, None
+    code, printed, err = ran
     (WORK / "programs-logs").mkdir(parents=True, exist_ok=True)
     (WORK / "programs-logs" / name).write_text(printed + err)
     if code is None:
-        return "timeout", ""
+        return "timeout", "", ran
     if code != 0:
-        return "crashed", first_line(next((l for l in err.splitlines() if re.search(r"Error|Exception", l)), err))
+        return "crashed", first_line(next((l for l in err.splitlines() if re.search(r"Error|Exception", l)), err)), ran
     if printed.rstrip("\n").splitlines() != check.read_text(errors="replace").rstrip("\n").splitlines():
-        return "wrong output", ""
-    return "passed", ""
+        return "wrong output", "", ran
+    return "passed", "", ran
+
+
+def dotty_ir(name, jars):
+    """The directory of dotty's Scala.js IR of program `name`, else why dotty did not compile it."""
+    files = sorted((PROGRAMS / name).glob("*.scala"))
+    digest = hashlib.sha256(b"".join(f.read_bytes() for f in files)).hexdigest()
+    base = WORK / "programs" / name
+    ref, stamp = base / "ref", base / "ref.sha256"
+    if stamp.exists() and stamp.read_text() == digest:
+        return ref
+    shutil.rmtree(ref, ignore_errors=True)
+    version = re.search(r"javalib-(.*)\.jar", " ".join(jars))[1]
+    code, out, err = run(["scala-cli", "--power", "compile", "-S", "3.9.0", "--js", "--js-version", version,
+                          "--server=false", "--quiet", "--workspace", str(base / "ws"), "-d", str(ref),
+                          *map(str, files)])
+    if code != 0:
+        return "dotty does not compile it: " + ("timeout" if code is None else first_line(err or out))
+    stamp.write_text(digest)
+    return ref
+
+
+def as_dotty(name, mode, linker, jars, ran):
+    """`yes` if program `name`, which printed `ran` if it ran, does exactly what dotty's Scala.js
+    output does, else `no` and why."""
+    ref = dotty_ir(name, jars)
+    if isinstance(ref, str):
+        return "no: " + ref
+    theirs = link_and_run(name, ref, mode, linker, jars)
+    if isinstance(theirs, str):
+        return "no: dotty's IR does not link: " + theirs
+    if ran is None:
+        return "no: ours did not run"
+    if ran[0] is None or theirs[0] is None:
+        return "no: timeout"
+    return "yes" if ran == theirs else "no"
+
+
+def row(name, mode, linker, jars):
+    """The outcome and detail of program `name`, and whether it equals dotty's output unless it
+    passed."""
+    outcome, detail, ran = one(name, mode, linker, jars)
+    dotty = "" if outcome in ("passed", "skipped") else as_dotty(name, mode, linker, jars, ran)
+    return outcome, detail, dotty
 
 
 def group(detail):
@@ -95,15 +153,20 @@ def write(filter_, new):
     """Writes the rows `new` over those of the last run, their counts and top groups."""
     path, report = WORK / "programs-results.tsv", WORK / "programs-report.md"
     old = [l.split("\t") for l in path.read_text().splitlines()] if filter_ and path.exists() else []
-    rows = {r[0]: (r[1], r[2]) for r in old} | new
-    path.write_text("".join(f"{n}\t{o}\t{d}\n" for n, (o, d) in sorted(rows.items())))
-    counts = collections.Counter(o for o, _ in rows.values())
+    rows = {r[0]: (r[1], r[2], r[3] if len(r) > 3 else "") for r in old} | new
+    path.write_text("".join(f"{n}\t{o}\t{d}\t{y}\n" for n, (o, d, y) in sorted(rows.items())))
+    counts = collections.Counter(o for o, _, _ in rows.values())
     compiled = sum(counts[o] for o in COMPILED)
     linked = sum(counts[o] for o in LINKED)
     md = f"compiled {compiled}, linked {linked}, passed {counts['passed']} of {len(rows)}\n\n"
-    md += "| Outcome | Programs |\n|---|---:|\n" + "".join(f"| {o} | {counts[o]} |\n" for o in OUTCOMES)
+    md += "| Outcome | Programs | Equal to dotty's Scala.js output |\n|---|---:|---:|\n"
+    md += "".join(f"| {o} | {counts[o]} | {sum(x == o and y == 'yes' for x, _, y in rows.values())} |\n"
+                  for o in OUTCOMES)
+    unlike = sorted(n for n, (o, _, y) in rows.items() if o in LINKED and y != "yes" and o != "passed")
+    md += f"\n### Run, not as dotty's Scala.js output ({len(unlike)})\n\n"
+    md += "".join(f"- {n}: {rows[n][0]}; {rows[n][2]}\n" for n in unlike)
     for outcome in GROUPED:
-        reasons = collections.Counter(group(d) for o, d in rows.values() if o == outcome)
+        reasons = collections.Counter(group(d) for o, d, _ in rows.values() if o == outcome)
         md += f"\n### {outcome.capitalize()} (top {TOP} of {len(reasons)})\n\n| Programs | Reason |\n|---:|---|\n"
         md += "".join(f"| {c} | {r.replace('|', '\\|')} |\n" for r, c in reasons.most_common(TOP))
     report.write_text(md)
@@ -113,7 +176,7 @@ def write(filter_, new):
 def main(filter_, mode, linker, jars):
     names = sorted(p.name for p in PROGRAMS.iterdir() if p.is_dir() and filter_ in p.name)
     with concurrent.futures.ThreadPoolExecutor(JOBS) as pool:
-        results = list(pool.map(lambda n: one(n, mode, linker, jars), names))
+        results = list(pool.map(lambda n: row(n, mode, linker, jars), names))
     write(filter_, dict(zip(names, results)))
 
 
