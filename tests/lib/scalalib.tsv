@@ -420,9 +420,9 @@ src/scala/package.scala	ok		4	0	0	0	0
 src/scala/quoted/Expr.scala	ok		28	0	0	0	0
 src/scala/quoted/ExprMap.scala	ok		14	0	0	0	0
 src/scala/quoted/Exprs.scala	ok		2	0	0	0	0
-src/scala/quoted/FromExpr.scala	ok		37	1	0	0	0
+src/scala/quoted/FromExpr.scala	ok		38	0	0	0	0
 src/scala/quoted/Quotes.scala	ok		233	0	0	0	0
-src/scala/quoted/ToExpr.scala	ok		96	10	0	0	0
+src/scala/quoted/ToExpr.scala	ok		106	0	0	0	0
 src/scala/quoted/Type.scala	ok		4	0	0	0	0
 src/scala/quoted/Varargs.scala	ok		4	0	0	0	0
 src/scala/quoted/runtime/Expr.scala	ok		2	0	0	0	0
