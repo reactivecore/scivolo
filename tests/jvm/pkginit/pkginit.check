@@ -1,0 +1,13 @@
+outside before
+inherited init
+lib init
+depth init
+8
+7
+inside before
+7 inh
+6
+deep before
+inner init
+2.5 7 inh
+7

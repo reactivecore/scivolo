@@ -122,7 +122,7 @@ impl Gen<'_, '_> {
             Receiver::Tree(t) => self.gen_expr(t)?,
             Receiver::Prefix(p, at) => {
                 let saved = self.at_span(at);
-                let v = self.gen_prefix(p, at)?;
+                let v = self.gen_prefix(p, sym, at)?;
                 self.m.pos = saved;
                 v
             }
@@ -178,8 +178,12 @@ impl Gen<'_, '_> {
         self.val(Val::Global(name, ptr))
     }
 
-    /// The value of the prefix `p` of a reference: an object, or `this`.
-    fn gen_prefix(&mut self, p: tasty::TypeId, span: Span) -> Result<ValId> {
+    /// The value of the prefix `p` of a reference to `sym`: an object, `this`, or the package
+    /// object of a member selected through its package.
+    fn gen_prefix(&mut self, p: tasty::TypeId, sym: SymbolId, span: Span) -> Result<ValId> {
+        if let Some(o) = typer::selected_package_object(self.l.u, p, sym) {
+            return self.this_of(o, span);
+        }
         match *self.l.u.ty(p) {
             tasty::Type::This(c) => match self.l.u.class_symbol(c) {
                 Some(c) => self.this_of(c, span),

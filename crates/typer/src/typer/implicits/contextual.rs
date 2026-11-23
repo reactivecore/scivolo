@@ -52,7 +52,7 @@ impl<'a> Typer<'a> {
         let mut chain = Vec::new();
         let mut level = Some(ctx.level);
         while let Some(l) = level {
-            chain.extend(level_refs(self, l)?);
+            chain.extend(level_refs(self, l, ctx.owner)?);
             level = self.levels.outer(l);
         }
         let mut seen: Vec<Leveled> = Vec::new();
@@ -118,8 +118,9 @@ fn combined<'a>(
 }
 
 /// The implicits level `l` makes visible, if any; the outermost level, the root package, has
-/// none, the empty package's being those of its package clause's level.
-fn level_refs(t: &mut Typer<'_>, l: LevelId) -> Result<Option<Refs>, &'static str> {
+/// none, the empty package's being those of its package clause's level. A package's are seen
+/// through the package, those of a package object enclosing `owner` through its `this`.
+fn level_refs(t: &mut Typer<'_>, l: LevelId, owner: SymbolId) -> Result<Option<Refs>, &'static str> {
     let refs = match t.levels.get(l) {
         Level::Scope(entries) => {
             let entries = entries.clone();
@@ -147,9 +148,11 @@ fn level_refs(t: &mut Typer<'_>, l: LevelId) -> Result<Option<Refs>, &'static st
                 Some(members) => members.clone(),
                 None => package_implicits(t, pkg)?,
             };
+            let package = t.u.intern_type(Type::Package(pkg));
             let mut cands = Vec::new();
             for (c, sym) in members {
-                let this = crate::defn::type_ref(t.u, c);
+                let enclosing = std::iter::successors(Some(owner), |&o| t.u.symbol(o).owner).any(|o| o == c);
+                let this = if enclosing { crate::defn::type_ref(t.u, c) } else { package };
                 let prefix = Some(t.u.intern_type(Type::This(this)));
                 cands.push((Candidate { sym, prefix }, t.u.symbol(sym).name.clone()));
             }

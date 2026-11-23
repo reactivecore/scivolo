@@ -327,6 +327,12 @@ pub struct Typer<'a> {
     /// The typed type tree of each typed pattern's type tree, which a pattern definition's
     /// variable shares (dotty's `makePatDef`).
     pub pattern_tpts: FxHashMap<NodeId, TNodeId>,
+    /// The first typed type tree of each value definition's type tree, which the other variables
+    /// of `val x, y: T` share (dotty's `TypedAhead`).
+    pub val_tpts: FxHashMap<NodeId, TNodeId>,
+    /// The first typed right-hand side of each value definition of inferred type by its source
+    /// range, which the other variables of `val x, y = e` share.
+    pub val_rhss: FxHashMap<(u32, u32), TNodeId>,
     /// Untyped trees that stand for typed ones (dotty's `TypedSplice`).
     pub splices: FxHashMap<NodeId, TNodeId>,
     /// The owners of spliced trees, which their definitions leave when spliced (`TypedSplice.owner`).
@@ -515,6 +521,8 @@ impl<'a> Typer<'a> {
             interactive: cfg.interactive,
             ahead: FxHashMap::default(),
             pattern_tpts: FxHashMap::default(),
+            val_tpts: FxHashMap::default(),
+            val_rhss: FxHashMap::default(),
             splices: FxHashMap::default(),
             splice_owners: FxHashMap::default(),
             extension_receivers: Default::default(),

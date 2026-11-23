@@ -106,6 +106,7 @@ impl TreePickler<'_> {
         self.keep_captures(sym, tpt)?;
         self.keep_overriding_captures(sym, tpt);
         self.declare_closure_formals(sym, tpt, rhs)?;
+        self.share_wrapper_result(sym, tpt, rhs);
         self.open_defs.push(sym);
         let pickled = self.with_length(tag, &mut |p| {
             p.name(&local_name(p.u, sym));
