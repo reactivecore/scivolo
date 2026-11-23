@@ -42,7 +42,8 @@ impl Typer<'_> {
         Ok(self.build().apply(type_apply, &args, result, span))
     }
 
-    /// Whether `t` is `Array[...[U]]` of a generic `U` (dotty's `isGenericArrayArg`), `array`
+    /// Whether `t` is `Array[...[U]]` of a generic `U` (dotty's `isGenericArrayArg`) or of a `U`
+    /// whose arrays erase to `Object`, such as `F[Int]` of a type parameter `F[_]`; `array` is
     /// the class `Array`.
     fn is_generic_array_arg(&mut self, t: TypeId, array: SymbolId) -> bool {
         let t = self.u.dealias(t);
@@ -50,7 +51,7 @@ impl Typer<'_> {
             Some((tycon, first)) if self.u.class_symbol(tycon) == Some(array) => {
                 first.is_some_and(|a| self.is_generic_array_arg(a, array))
             }
-            _ => self.is_generic(t, 16),
+            _ => self.is_generic(t, 16) || self.u.is_generic(t),
         }
     }
 
