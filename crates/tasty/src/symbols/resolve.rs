@@ -78,17 +78,23 @@ impl Universe {
 
     /// The type member of the class of `prefix` that overrides the abstract type member of its
     /// own class that value `term` has as its type, as `Ref.BT` for `p.binder` with `val binder:
-    /// BT` of `Bound` and `p: Ref`; `None` if `term`'s type is no such member.
+    /// BT` of `Bound` and `p: Ref`; `None` if `term`'s type is no such member, or one of an
+    /// enclosing class that `prefix`'s class does not derive from.
     fn overriding_type(&mut self, prefix: TypeId, term: SymbolId) -> Option<SymbolId> {
         if self.symbol(term).kind != Kind::Val || self.symbol(term).flags.has(OBJECT) {
             return None;
         }
         let info = self.info(term);
         let Type::Sym(Some(this), declared) = *self.types.get(info) else { return None };
-        if !matches!(self.types.get(this), Type::This(_)) || self.symbol(declared).kind != Kind::Type {
+        let Type::This(this_class) = *self.types.get(this) else { return None };
+        if self.symbol(declared).kind != Kind::Type {
             return None;
         }
+        let this_class = self.class_symbol(this_class)?;
         let owner = self.prefix_owner(prefix)?;
+        if !self.derives_from(owner, this_class) {
+            return None;
+        }
         let name = self.symbol(declared).name.clone();
         let found = self.member_where(owner, name.as_str(), |u, s| u.symbol(s).kind == Kind::Type);
         found.into_iter().next().filter(|&s| s != declared)

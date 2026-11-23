@@ -26,7 +26,16 @@ class Settings:
 extension (sc: StringContext) def em(args: Fmt.Shown*)(using Ctx): String =
   sc.parts.zip(args.map(Fmt.str) :+ "").map(_ + _).mkString
 
+class Q
+object Q:
+  given ops: AnyRef with
+    extension (q: Q) def g: Int = 1
+    extension (q: Any) def g: String = "any"
+
 @main def shownsettings(): Unit =
   given Ctx = Ctx(1)
   val settings = Settings()
   println(em"max ${settings.max.value}, name ${settings.name.value}")
+  val s: String = Q().g
+  val i: Int = Q().g
+  println(s"$s $i")
