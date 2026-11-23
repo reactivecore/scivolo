@@ -15,8 +15,8 @@ use tasty::{Type, TypeId};
 impl TreePickler<'_> {
     /// Type `annotated`, `parent` annotated with class type `annot`: a capture set as
     /// `retaining`'s, else with the annotation tree an annotated expression of the file or a super
-    /// accessor's member gave it, else `new annot()`; told from the others by its
-    /// tree when keyed. Refuses a type several annotated expressions gave, outside their type trees
+    /// accessor's member or the value definition of a setter's parameter gave it, else
+    /// `new annot()`; told from the others by its tree when keyed. Refuses a type several annotated expressions gave, outside their type trees
     /// and the type trees derived from or inferred from one of them (`AnnotationOrigins`), a type
     /// of a derived type tree with several annotated type trees of `annot` it may come from, and a
     /// type traced back to one of several annotation trees of the file where that one has
@@ -45,6 +45,7 @@ impl TreePickler<'_> {
                 Some(origin) => Some(origin.ok_or(several)?),
                 None => match (self.tpd.type_annotation(annotated), self.library_annotation(annotated)?) {
                     (Some(_), Some(_)) => return Err(several),
+                    (Some(None), None) => Some(self.setter_param_annotation(annotated).ok_or(several)?),
                     (own, None) => own.map(|t| t.ok_or(several)).transpose()?,
                     (None, library) => library,
                 },
@@ -134,7 +135,7 @@ impl TreePickler<'_> {
     }
 
     /// The annotation tree of type tree `tpt`, if an annotated expression or type gave its type.
-    fn annotation_of(&self, tpt: TNodeId) -> Option<TNodeId> {
+    pub fn annotation_of(&self, tpt: TNodeId) -> Option<TNodeId> {
         match *self.tpd.tree(tpt) {
             Tree::Annotated { annot, .. } => Some(annot),
             _ => self.tpd.tpt_annotation(tpt),

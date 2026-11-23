@@ -12,9 +12,14 @@ use tasty::Erased;
 use typer::tpd::{TNodeId, Tree};
 
 impl Gen<'_, '_> {
-    /// The descriptor of `t`'s erased type.
+    /// The descriptor of `t`'s erased type, a value class boxed where erasure typed the branches
+    /// of conditional or `try` `t` against a reference.
     pub fn desc_of(&mut self, t: TNodeId) -> String {
-        descriptor(&self.l.u.erase(self.l.tpd.tpe(t)))
+        let tpe = self.l.tpd.tpe(t);
+        match self.l.has_boxed_type(t) {
+            true => descriptor(&self.l.u.erase_boxed(tpe)),
+            false => descriptor(&self.l.u.erase(tpe)),
+        }
     }
 
     /// Generates `t` and returns its value of descriptor `result` from the method.
