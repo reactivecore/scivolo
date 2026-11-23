@@ -683,6 +683,15 @@ js-run file main mode="fast": (js-link file main mode)
     fi
     node tmp/js/$n/js/main.js | diff - "$check"
 
+# Compile dotty's tests/run (names containing `filter`) with scivolo-js, honouring their
+# `// scalajs:` markers, link them in `mode` (fast or full), run them under node and compare with
+# their `.check`; dotty-results-<mode>.tsv and dotty-report-<mode>.md under tmp/js.
+dotty-js-report filter="" mode="fast": fetch-libs
+    cargo build -q --release -p scivolo-js
+    python3 scripts/dotty_js.py '{{ filter }}' {{ mode }} $(scripts/fetch-scala-js-ld.sh) \
+        ref/libs/scalajs-javalib-{{ scalajs_version }}.jar ref/libs/scalajs-library_2.13-{{ scalajs_version }}.jar \
+        ref/libs/scalajs-scalalib_2.13-3.9.0.jar
+
 # Compile tests/programs (names containing `filter`) with scivolo-js, link them in `mode` (fast or
 # full), run them under node and compare with their `.check`, and each that does not pass with
 # dotty's Scala.js output of it; results under tmp/js.
