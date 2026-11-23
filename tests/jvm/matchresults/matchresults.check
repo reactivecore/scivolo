@@ -2,6 +2,7 @@
 1
 3
 2
+Some(1)
 public java.lang.Object Matchresults$.elem(scala.collection.immutable.List)
 public java.lang.Object Matchresults$.exact()
 public int Matchresults$.inner(int)
