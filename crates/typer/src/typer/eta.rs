@@ -123,10 +123,9 @@ impl Typer<'_> {
         if repeated && let Some(last) = ids.last_mut() {
             *last = self.spread(*last, start);
         }
-        let fun = self.ast.node(Tree::TypeTree);
-        self.ast.with_span(fun, self.tpd.span(lifted));
-        self.splices.insert(fun, lifted);
-        self.splice_owners.insert(fun, ctx.owner);
+        let expected =
+            below.filter(|_| inferred && defs.is_empty()).and_then(|p| self.function_parts(p, ids.len()));
+        let fun = self.eta_body_fun(lifted, expected.map(|(types, _)| types), ctx);
         let args = self.ast.list(&ids);
         let body = self.ast.node(Tree::Apply { fun, args });
         self.ast.with_span(body, whole);

@@ -1244,3 +1244,8 @@ fn value_classes_over_primitive_bounded_parameters_box_in_signatures() {
 fn extension_calls_of_the_implicit_scope_ignore_the_expected_type_until_adapted() {
     runs_on_the_jvm("shownsettings", "shownsettings");
 }
+
+#[test]
+fn method_values_whose_member_does_not_take_the_parameters_convert_the_qualifier() {
+    runs_on_the_jvm("etaqualifiers", "etaqualifiers");
+}
