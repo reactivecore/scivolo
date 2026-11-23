@@ -684,7 +684,8 @@ js-run file main mode="fast": (js-link file main mode)
     node tmp/js/$n/js/main.js | diff - "$check"
 
 # Compile tests/programs (names containing `filter`) with scivolo-js, link them in `mode` (fast or
-# full), run them under node and compare with their `.check`; results under tmp/js.
+# full), run them under node and compare with their `.check`, and each that does not pass with
+# dotty's Scala.js output of it; results under tmp/js.
 programs-js filter="" mode="fast": fetch-libs
     cargo build -q --release -p scivolo-js
     python3 scripts/programs_js.py '{{ filter }}' {{ mode }} $(scripts/fetch-scala-js-ld.sh) \

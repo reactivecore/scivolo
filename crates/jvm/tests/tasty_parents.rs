@@ -1,4 +1,5 @@
-//! Programs of tests/jvm/`name` compiled against the TASTy of their library `lib/lib.scala`.
+//! Programs compiled against the TASTy of a library compiled before: tests/jvm/`name`/lib, its
+//! user tests/jvm/`name`/`name`.scala.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -16,9 +17,9 @@ fn scivolo(classpath: Option<&Path>, out: &Path, source: &Path) {
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
 }
 
-/// Compiles tests/jvm/`name`'s library, then its program against the library's TASTy, and runs
-/// `main` on `java -Xverify:all` when that is on the PATH, comparing with its `.check`.
-fn runs_against_library(name: &str, main: &str) {
+/// Compiles tests/jvm/`name`/lib/lib.scala, then `name`.scala against its TASTy, runs `main` on
+/// `java -Xverify:all` and compares its output with `name`.check.
+fn runs_against_tasty(name: &str, main: &str) {
     if Command::new("java").arg("-version").output().is_err() {
         eprintln!("no java on the PATH: skipped");
         return;
@@ -41,10 +42,15 @@ fn runs_against_library(name: &str, main: &str) {
 
 #[test]
 fn classes_read_from_tasty_extend_aliases_of_applied_classes() {
-    runs_against_library("aliasparents", "Aliasparents");
+    runs_against_tasty("aliasparents", "Aliasparents");
+}
+
+#[test]
+fn members_of_paths_typed_by_overridden_abstract_types_read_from_tasty_resolve() {
+    runs_against_tasty("overriddenbounds", "overriddenbounds");
 }
 
 #[test]
 fn overrides_match_members_of_self_types_and_higher_kinded_bounds_read_from_tasty() {
-    runs_against_library("selftypeoverrides", "Selftypeoverrides");
+    runs_against_tasty("selftypeoverrides", "Selftypeoverrides");
 }
