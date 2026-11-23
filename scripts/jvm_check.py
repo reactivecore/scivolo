@@ -120,24 +120,32 @@ def inner_class_flags(path):
     return sorted(out)
 
 
-def main(ref, out):
+def compare(ref, out):
+    """Each class file and TASTy file of `ref` or `out` with its unified diff: `only in ours` or
+    `only in scalac` for a file one side lacks, empty for a class file that is the same."""
     ref, out = pathlib.Path(ref), pathlib.Path(out)
-    failed = False
-    names = sorted({p.relative_to(d) for d in (ref, out) for p in d.rglob("*.class")})
-    for name in names:
+    result = []
+    for name in sorted({p.relative_to(d) for d in (ref, out) for p in d.rglob("*.class")}):
         a, b = ref / name, out / name
         if not a.exists() or not b.exists():
-            print(f"{name}: only in {'ours' if b.exists() else 'scalac'}")
-            failed = True
+            result.append((name, [f"only in {'ours' if b.exists() else 'scalac'}"]))
             continue
         left, right = code(a) + attributes(a), code(b) + attributes(b)
-        diff = list(difflib.unified_diff(left, right, f"scalac/{name}", f"ours/{name}", lineterm=""))
-        print("\n".join(diff) if diff else f"{name}: same")
-        failed |= bool(diff)
+        result.append((name, list(difflib.unified_diff(left, right, f"scalac/{name}", f"ours/{name}", lineterm=""))))
     for name in sorted({p.relative_to(d) for d in (ref, out) for p in d.rglob("*.tasty")}):
         if not (ref / name).exists() or not (out / name).exists():
-            print(f"{name}: only in {'ours' if (out / name).exists() else 'scalac'}")
-            failed = True
+            result.append((name, [f"only in {'ours' if (out / name).exists() else 'scalac'}"]))
+    return result
+
+
+def main(ref, out):
+    failed = False
+    for name, diff in compare(ref, out):
+        if len(diff) == 1:
+            print(f"{name}: {diff[0]}")
+        else:
+            print("\n".join(diff) if diff else f"{name}: same")
+        failed |= bool(diff)
     sys.exit(1 if failed else 0)
 
 

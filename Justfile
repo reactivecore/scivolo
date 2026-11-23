@@ -609,6 +609,12 @@ jvm-build file:
 jvm-check file: (jvm-fixture file) (jvm-build file)
     python3 scripts/jvm_check.py tmp/jvm/$(basename {{ file }} .scala)/ref tmp/jvm/$(basename {{ file }} .scala)/out
 
+# Run jvm-check over tests/programs and tests/jvm (default: all; FILTER a substring of
+# `suite/program`) into tmp/jvm-check: programs same / differ, class files by first change.
+jvm-check-report filter="":
+    cargo build -q --release -p scivolo-jvm
+    python3 scripts/jvm_check_report.py '{{ filter }}'
+
 # The Scala.js version whose IR scivolo-js writes and whose linker links it.
 scalajs_version := "1.22.0"
 
