@@ -1222,6 +1222,13 @@ arm64) as scala-cli does, with Scala.js's libraries and the IR checker on;
 where scala-cli is fetched). A construct the
 generator does not support is refused by name (`tests/js/refused`).
 
+`just programs-js` (fast mode) passes 258 of the 335 test programs; 34 print otherwise, 6 crash
+and 11 do not link, each as dotty `-scalajs`'s own build prints, links or crashes; 24 are refused
+by the Scala.js backend, 1 by the lowering, 1 by the typer. `just dotty-js-report` (fast mode,
+honouring `// scalajs:` markers) passes 1,434 of the 1,462 of dotty's `tests/run` it runs (249
+skipped): 9 print otherwise, 4 crash, 1 does not link, 14 are refused, 1 has earlier groups
+scala-cli does not compile (`transparent`).
+
 ### com-lihaoyi libraries from source
 
 `just lib-source NAME` compiles each file of a library on its own and compares its NIR with
