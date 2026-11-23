@@ -155,7 +155,7 @@ pub fn candidate_ref(t: &mut Typer<'_>, c: Candidate, span: Span, ctx: Ctx) -> R
     }
     let owner_object = owner.filter(|&o| crate::defn::is_named_package_object(t.u, o));
     let direct = c.prefix.is_some_and(|p| match *t.u.ty(crate::defn::package_ref(t.u, p)) {
-        Type::Package(_) => true,
+        Type::Package(_) => owner_object.is_some(),
         Type::This(c) => owner_object.is_some() && t.u.class_symbol(c) == owner_object,
         _ => false,
     });

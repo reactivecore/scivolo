@@ -119,7 +119,8 @@ fn combined<'a>(
 
 /// The implicits level `l` makes visible, if any; the outermost level, the root package, has
 /// none, the empty package's being those of its package clause's level. A package's are seen
-/// through the package, those of a package object enclosing `owner` through its `this`.
+/// through the package, those of a package object enclosing `owner` and those it inherits
+/// through its `this`.
 fn level_refs(t: &mut Typer<'_>, l: LevelId, owner: SymbolId) -> Result<Option<Refs>, &'static str> {
     let refs = match t.levels.get(l) {
         Level::Scope(entries) => {
@@ -152,7 +153,8 @@ fn level_refs(t: &mut Typer<'_>, l: LevelId, owner: SymbolId) -> Result<Option<R
             let mut cands = Vec::new();
             for (c, sym) in members {
                 let enclosing = std::iter::successors(Some(owner), |&o| t.u.symbol(o).owner).any(|o| o == c);
-                let this = if enclosing { crate::defn::type_ref(t.u, c) } else { package };
+                let inherited = t.u.symbol(sym).owner != Some(c);
+                let this = if enclosing || inherited { crate::defn::type_ref(t.u, c) } else { package };
                 let prefix = Some(t.u.intern_type(Type::This(this)));
                 cands.push((Candidate { sym, prefix }, t.u.symbol(sym).name.clone()));
             }
