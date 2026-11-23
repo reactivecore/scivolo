@@ -85,7 +85,9 @@ fn class_signature<'a>(
     let outer = vars.len();
     let Some(signature) = info.signature.as_deref() else {
         let names = info.superclass.iter().chain(&info.interfaces);
-        let parents = names.map(|n| if n == "java/lang/Object" { object } else { cooked(u, n) }).collect();
+        let mut parents =
+            names.map(|n| if n == "java/lang/Object" { object } else { cooked(u, n) }).collect();
+        u.adjust_for_boxed_unit(class, &mut parents);
         u.parents.insert(class, parents);
         return Ok(Owners { class, statics, params: Vec::new(), vars, outer });
     };
@@ -106,6 +108,7 @@ fn class_signature<'a>(
         let parent = sig.ty(u, &vars)?;
         parents.push(if parent == from_java_object { object } else { parent });
     }
+    u.adjust_for_boxed_unit(class, &mut parents);
     u.parents.insert(class, parents);
     Ok(Owners { class, statics, params, vars, outer })
 }

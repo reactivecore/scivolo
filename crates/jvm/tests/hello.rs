@@ -1301,6 +1301,11 @@ fn flexible_results_of_wildcard_receivers_avoid_the_closure_parameter() {
 }
 
 #[test]
+fn unions_with_boxed_unit_erase_to_object() {
+    runs_on_the_jvm("boxedunitlubs", "boxedunitlubs");
+}
+
+#[test]
 fn extension_calls_of_the_implicit_scope_ignore_the_expected_type_until_adapted() {
     runs_on_the_jvm("shownsettings", "shownsettings");
 }
