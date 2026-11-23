@@ -1289,3 +1289,8 @@ fn imported_aliases_of_one_type_are_the_same_reference_before_completion() {
 fn inline_accessors_pass_repeated_parameters_on() {
     runs_on_the_jvm("inlinevarargaccessors", "inlinevarargaccessors");
 }
+
+#[test]
+fn hard_unions_compared_part_by_part_keep_their_variables_hard() {
+    runs_on_the_jvm("hardunionvars", "hardunionvars");
+}

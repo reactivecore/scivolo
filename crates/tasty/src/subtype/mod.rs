@@ -58,6 +58,9 @@ pub trait TypeVars {
     fn add_upper(&mut self, u: &mut Universe, v: VarId, hi: TypeId) -> bool;
     /// The lower and upper bound of `v`.
     fn bounds(&self, v: VarId) -> (TypeId, TypeId);
+    /// Marks `v` to keep the unions of its lower bound when instantiated, as after a hard union
+    /// was compared below it part by part (dotty's `hardenTypeVars`).
+    fn harden(&mut self, _v: VarId) {}
     /// Whether a comparison may only consult the constraint.
     fn frozen(&self) -> bool;
     fn mark(&self) -> Mark;
