@@ -8,6 +8,7 @@
 
 use super::anon_class::{class_symbol, def, instance, override_sym, param, wildcard};
 use super::lambda_lift::lambda;
+use super::nested_partial_functions::{copy_tests, moved};
 use super::sam::is_platform_sam;
 use super::sam_classes::to_anon_class;
 use super::tree_copy::{Copier, copy};
@@ -59,16 +60,27 @@ pub fn transform(l: &mut Lower, root: TNodeId) -> Result<bool> {
             classes = true;
         }
     }
-    for c in &found {
-        let inner = subtrees(l.tpd, c.def);
-        if found.iter().any(|d| inner.contains(&d.block)) {
-            return unsupported(l.tpd.span(c.block), "partial functions in partial functions");
-        }
-    }
-    for c in &found {
-        to_partial_function(l, c)?;
+    let mut done = vec![false; found.len()];
+    for i in 0..found.len() {
+        expand_innermost_first(l, &found, i, &mut done)?;
     }
     Ok(classes || !found.is_empty())
+}
+
+/// Expands closure `found[i]` after the closures of `found` inside it, as dotty's `MegaPhase`
+/// transforms children before their parents.
+fn expand_innermost_first(l: &mut Lower, found: &[Closure], i: usize, done: &mut [bool]) -> Result<()> {
+    if done[i] {
+        return Ok(());
+    }
+    done[i] = true;
+    let inner = subtrees(l.tpd, found[i].def);
+    for j in 0..found.len() {
+        if !done[j] && inner.contains(&found[j].block) {
+            expand_innermost_first(l, found, j, done)?;
+        }
+    }
+    to_partial_function(l, &found[i])
 }
 
 fn to_partial_function(l: &mut Lower, c: &Closure) -> Result<()> {
@@ -180,7 +192,13 @@ fn translate_match(
     defined: bool,
 ) -> Result<TNodeId> {
     let syms = std::iter::once((x.param, pf_param)).collect();
-    let copied = copy(l, &mut Copier { syms, from: x.anon, to: method }, x.rhs)?;
+    let mut copier = Copier { syms, from: x.anon, to: method };
+    let nested = subtrees(l.tpd, x.rhs).into_iter().any(|s| matches!(l.tpd.tree(s), Tree::TypeDef { .. }));
+    let copied = match (nested, defined) {
+        (false, _) => copy(l, &mut copier, x.rhs)?,
+        (true, true) => copy_tests(l, &mut copier, x.rhs)?,
+        (true, false) => moved(l, x.rhs, (x.param, pf_param), (x.anon, method)),
+    };
     let Tree::Match { selector: Some(selector), cases, kind } = *l.tpd.tree(copied) else {
         unreachable!("a match")
     };

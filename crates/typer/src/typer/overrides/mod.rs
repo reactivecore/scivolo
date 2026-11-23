@@ -12,6 +12,7 @@ mod member_overrides;
 mod name_clashes;
 mod override_kinds;
 mod overrides_nothing;
+mod overriding_aliases;
 mod result_conformance;
 mod result_types;
 

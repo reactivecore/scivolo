@@ -24,6 +24,7 @@ pub use isolated::{FileRefusal, Isolated, compile_isolated, compile_sources_isol
 pub use options::Options;
 pub use output::NirFile;
 pub use phases::adapt::erased_type;
+pub use phases::eval_once::is_idempotent;
 pub use phases::java_enums::derives_from_java_enum;
 pub use phases::pure_stats::is_pure_statement;
 pub use phases::sam::abstract_methods;
@@ -564,5 +565,11 @@ impl<'a> Lower<'a> {
             && base.len() < sym.name.len()
             && base.ends_with(names::name_kinds::BITMAP_PREFIX);
         flag || self.lazy_members.values().any(|m| m.field == s)
+    }
+
+    /// Whether erasure typed the branches of conditional or `try` `t` against a reference, its
+    /// type's value class then boxed.
+    pub fn has_boxed_type(&self, t: TNodeId) -> bool {
+        self.boxed_types.contains(&t)
     }
 }
