@@ -296,6 +296,18 @@ fn generic_value_class_calls_on_receivers_evaluated_once() {
     assert!(stored < scala2.find("valueclasses/Box$.MODULE$").expect("the extension's object"), "{scala2}");
 }
 
+/// An inherited Java field named without a qualifier is accessed in the class of its `this`, as
+/// dotty's `fieldOp` with the qualifier's class.
+#[test]
+fn inherited_java_fields_are_accessed_in_the_class_of_this() {
+    let out = compile("inheritedfields");
+    let Some(text) = javap(&out, "inheritedfields.Interrupted$") else { return };
+    for op in [": putfield", ": getfield"] {
+        let access = text.lines().find(|l| l.contains(op)).unwrap_or_else(|| panic!("{op} in\n{text}"));
+        assert!(access.ends_with("// Field bytesTransferred:I"), "{access}");
+    }
+}
+
 #[test]
 fn lambdas_defining_local_methods_of_static_methods_stay_static() {
     let out = compile("staticlambdas");
