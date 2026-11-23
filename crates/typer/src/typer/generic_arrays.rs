@@ -8,11 +8,17 @@ use super::Typer;
 use crate::defn::ARRAY;
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
-use tasty::tags::OPAQUE;
+use tasty::tags::{INLINE, OPAQUE};
 use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
-    pub fn converted_new_generic_array(&mut self, tree: TNodeId) -> Result<TNodeId, &'static str> {
+    /// Rewrites `new Array[T](n)` in `owner` as `newGenericArray[T](n)` when `T` is generic or,
+    /// outside inline methods, when arrays of `T` erase to `Object`.
+    pub fn converted_new_generic_array(
+        &mut self,
+        tree: TNodeId,
+        owner: SymbolId,
+    ) -> Result<TNodeId, &'static str> {
         let T::Apply { fun, args } = *self.tpd.tree(tree) else { return Ok(tree) };
         let T::TypeApply { fun: ctor, args: targs } = *self.tpd.tree(fun) else { return Ok(tree) };
         let &[targ] = self.tpd.items(targs) else { return Ok(tree) };
@@ -26,7 +32,11 @@ impl Typer<'_> {
         let tpe = self.tpd.tpe(tree);
         self.fully_defined_as(tpe, true)?;
         let elem = self.zonk(self.tpd.tpe(targ));
-        if !self.is_generic_array_arg(elem, array) {
+        let in_inline_method = std::iter::successors(Some(owner), |&o| self.u.symbol(o).owner).any(|o| {
+            let s = self.u.symbol(o);
+            s.kind == Kind::Def && s.flags.has(INLINE)
+        });
+        if !self.is_generic_array_arg(elem, array, !in_inline_method) {
             return Ok(tree);
         }
         let module = self.resolve_full_name("scala.runtime.Arrays", false).ok_or("scala.runtime.Arrays")?;
@@ -42,16 +52,16 @@ impl Typer<'_> {
         Ok(self.build().apply(type_apply, &args, result, span))
     }
 
-    /// Whether `t` is `Array[...[U]]` of a generic `U` (dotty's `isGenericArrayArg`) or of a `U`
-    /// whose arrays erase to `Object`, such as `F[Int]` of a type parameter `F[_]`; `array` is
-    /// the class `Array`.
-    fn is_generic_array_arg(&mut self, t: TypeId, array: SymbolId) -> bool {
+    /// Whether `t` is `Array[...[U]]` of a generic `U` (dotty's `isGenericArrayArg`) or, if
+    /// `erased`, of a `U` whose arrays erase to `Object`, such as `F[Int]` of a type parameter
+    /// `F[_]`; `array` is the class `Array`.
+    fn is_generic_array_arg(&mut self, t: TypeId, array: SymbolId, erased: bool) -> bool {
         let t = self.u.dealias(t);
         match self.u.applied(t).map(|(tycon, args)| (tycon, args.first().copied())) {
             Some((tycon, first)) if self.u.class_symbol(tycon) == Some(array) => {
-                first.is_some_and(|a| self.is_generic_array_arg(a, array))
+                first.is_some_and(|a| self.is_generic_array_arg(a, array, erased))
             }
-            _ => self.is_generic(t, 16) || self.u.is_generic(t),
+            _ => self.is_generic(t, 16) || erased && self.u.is_generic(t),
         }
     }
 

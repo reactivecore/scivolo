@@ -11,6 +11,8 @@ object Test:
     a(1) = x
     a(1)
 
+  inline def inlined[F[_]](n: Int): Array[F[Int]] = new Array[F[Int]](n)
+
   def lists(a: Array[List[Int]]): Int = a.length
   def options(a: Array[Array[Option[Int]]]): Int = a.length + a(0).length
 
@@ -22,3 +24,5 @@ object Test:
     n(0) = Array(Some(1), None)
     println(options(n))
     println(filled[Option](Some(7)))
+    println(lists(inlined[List](6)))
+    println(inlined[Option](1).asInstanceOf[AnyRef].isInstanceOf[Array[Option[Int]]])
