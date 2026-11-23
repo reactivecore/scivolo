@@ -1259,3 +1259,8 @@ fn branches_of_this_and_a_value_class_value_stay_unboxed() {
 fn static_fields_of_local_value_qualifiers_elide_their_load() {
     runs_on_the_jvm("staticqualifiers", "Test");
 }
+
+#[test]
+fn partial_functions_in_partial_functions_expand_innermost_first() {
+    runs_on_the_jvm("nestedpartialfunctions", "Test");
+}

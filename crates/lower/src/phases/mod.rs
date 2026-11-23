@@ -100,6 +100,7 @@ mod mixin_forwarders;
 mod module_purity;
 mod narrowed;
 mod native_interop;
+mod nested_partial_functions;
 mod nested_reads;
 mod non_local_returns;
 mod nullable_fields;
