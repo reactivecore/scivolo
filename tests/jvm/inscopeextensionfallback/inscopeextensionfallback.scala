@@ -45,3 +45,4 @@ object RExt:
   val s: String = R().h
   val i: Int = R().h
   println(s"$s $i")
+  adaptedResults()

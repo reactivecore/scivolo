@@ -5,3 +5,19 @@ in scope
 companion
 32 rep
 any 1
+companion get
+Other(101)
+in scope get
+()
+in scope get
+3
+in scope same
+8
+in scope get
+3
+in scope get
+List(1)
+in scope cget
+true
+B put
+11
