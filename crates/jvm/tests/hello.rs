@@ -1364,6 +1364,11 @@ fn extension_calls_of_the_implicit_scope_ignore_the_expected_type_until_adapted(
 }
 
 #[test]
+fn in_scope_extensions_the_expected_type_rejects_fall_back_to_the_implicit_scope() {
+    runs_on_the_jvm("inscopeextensionfallback", "inscopeextensionfallback");
+}
+
+#[test]
 fn method_values_whose_member_does_not_take_the_parameters_convert_the_qualifier() {
     runs_on_the_jvm("etaqualifiers", "etaqualifiers");
 }
