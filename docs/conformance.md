@@ -883,7 +883,8 @@ the release binaries, run from the repository root:
     - `Array[F[Int]]` erases to `Object` (`isGenericArrayElement`); creating one with its
       `ClassTag` crashes `GenBCode`.
     - VM and JVM: compiled as `scala.runtime.Arrays.newGenericArray[F[Int]](n)`, as for a generic
-      element; print `2` (case 3).
+      element; print `2` (case 3). Refused without a `ClassTag[F[Int]]` in scope, whose synthesized
+      tag would make an `Object[]`.
     - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`; also with
       `--native --native-version 0.5.12`.
 

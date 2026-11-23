@@ -5,20 +5,18 @@
 //! takes a class tag (dotty's `convertNewGenericArray`).
 
 use super::Typer;
-use crate::defn::ARRAY;
+use crate::ctx::{Ctx, Mode};
+use crate::defn::{ARRAY, CLASS_TAG};
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use tasty::tags::{INLINE, OPAQUE};
 use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
-    /// Rewrites `new Array[T](n)` in `owner` as `newGenericArray[T](n)` when `T` is generic or,
-    /// outside inline methods, when arrays of `T` erase to `Object`.
-    pub fn converted_new_generic_array(
-        &mut self,
-        tree: TNodeId,
-        owner: SymbolId,
-    ) -> Result<TNodeId, &'static str> {
+    /// Rewrites `new Array[T](n)` in `ctx` as `newGenericArray[T](n)` when `T` is generic or,
+    /// outside inline methods, when arrays of `T` erase to `Object`; refuses the latter without a
+    /// `ClassTag[T]` in scope.
+    pub fn converted_new_generic_array(&mut self, tree: TNodeId, ctx: Ctx) -> Result<TNodeId, &'static str> {
         let T::Apply { fun, args } = *self.tpd.tree(tree) else { return Ok(tree) };
         let T::TypeApply { fun: ctor, args: targs } = *self.tpd.tree(fun) else { return Ok(tree) };
         let &[targ] = self.tpd.items(targs) else { return Ok(tree) };
@@ -32,12 +30,15 @@ impl Typer<'_> {
         let tpe = self.tpd.tpe(tree);
         self.fully_defined_as(tpe, true)?;
         let elem = self.zonk(self.tpd.tpe(targ));
-        let in_inline_method = std::iter::successors(Some(owner), |&o| self.u.symbol(o).owner).any(|o| {
+        let in_inline_method = std::iter::successors(Some(ctx.owner), |&o| self.u.symbol(o).owner).any(|o| {
             let s = self.u.symbol(o);
             s.kind == Kind::Def && s.flags.has(INLINE)
         });
         if !self.is_generic_array_arg(elem, array, !in_inline_method) {
             return Ok(tree);
+        }
+        if !self.is_generic_array_arg(elem, array, false) {
+            self.given_class_tag(elem, tree, ctx)?;
         }
         let module = self.resolve_full_name("scala.runtime.Arrays", false).ok_or("scala.runtime.Arrays")?;
         let method = self.resolve_full_name("scala.runtime.Arrays$.newGenericArray", false);
@@ -50,6 +51,17 @@ impl Typer<'_> {
         let type_apply = self.build().type_apply(select, &[targ], poly, span);
         let args = self.tpd.items(args).to_vec();
         Ok(self.build().apply(type_apply, &args, result, span))
+    }
+
+    /// Checks that `ctx` has a `ClassTag[elem]` other than a synthesized one for `tree`.
+    fn given_class_tag(&mut self, elem: TypeId, tree: TNodeId, ctx: Ctx) -> Result<(), &'static str> {
+        let class_tag = self.resolve_full_name(CLASS_TAG, true).ok_or("ClassTag")?;
+        let wanted = crate::defn::applied(self.u, class_tag, vec![elem]);
+        let at = self.tpd.span(tree);
+        match self.implicit_arg(wanted, at, ctx.with_mode(Mode::NO_SYNTHESIS), 0) {
+            Ok(_) => Ok(()),
+            Err(_) => Err("new Array of an element erased to Object without a ClassTag in scope"),
+        }
     }
 
     /// Whether `t` is `Array[...[U]]` of a generic `U` (dotty's `isGenericArrayArg`) or, if

@@ -114,6 +114,12 @@ fn new_arrays_of_applied_higher_kinded_parameters_take_their_class_tags() {
 }
 
 #[test]
+fn a_new_array_of_an_applied_higher_kinded_parameter_without_a_class_tag_is_refused() {
+    let code = "object Hknotag:\n  def make[F[_]](n: Int): Array[F[Int]] = new Array[F[Int]](n)\n";
+    refuses("hknotag", code, "new Array of an element erased to Object without a ClassTag in scope");
+}
+
+#[test]
 fn package_object_implicits_initialize_their_objects_on_the_jvm() {
     runs_on_the_jvm("pkginit", "Pkginit");
 }

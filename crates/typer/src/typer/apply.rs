@@ -265,7 +265,7 @@ impl Typer<'_> {
         let apply = self.tpd.node(T::Apply { fun: f, args }, self.ast.span(id), Some(tpe), None);
         self.fold_apply(apply);
         let widened = self.widen_enum_case(apply, infix_meth, pt);
-        let converted = self.converted_new_generic_array(widened, ctx.owner);
+        let converted = self.converted_new_generic_array(widened, ctx);
         match converted.and_then(|t| self.lifted_partial(t, &lifted, pt)) {
             Ok(tree) => {
                 let tree = self.wrap_defs(lifted, tree);
