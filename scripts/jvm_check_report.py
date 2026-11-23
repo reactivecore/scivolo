@@ -11,6 +11,7 @@ a substring of `suite/program`; its rows replace those of the last run.
 import collections
 import concurrent.futures
 import hashlib
+import re
 import shutil
 import sys
 
@@ -51,6 +52,11 @@ def first_change(diff):
     return next((l for l in diff[2:] if l[:1] in "-+"), diff[0]).strip()[:160]
 
 
+def group(change):
+    """A first change with its numbers replaced by `N`, for counting alike changes together."""
+    return re.sub(r"\d+", "N", change)
+
+
 def one(key):
     """The outcome of program `key`, a detail, and the first change of each differing class file."""
     files = sources(ROOT / "tests" / key)
@@ -79,12 +85,12 @@ def write(filter_, new):
     path.write_text("".join(lines))
     counts = collections.Counter(r[0][0] for r in rows.values())
     md = "| Outcome | Programs |\n|---|---:|\n" + "".join(f"| {o} | {counts[o]} |\n" for o in [*OUTCOMES, "skipped"])
-    groups = collections.Counter(r[3] for rs in rows.values() for r in rs if r[0] == "differ")
+    groups = collections.Counter(group(r[3]) for rs in rows.values() for r in rs if r[0] == "differ")
     examples = {}
     for key in sorted(rows):
         for r in rows[key]:
             if r[0] == "differ":
-                examples.setdefault(r[3], f"{key} {r[2]}")
+                examples.setdefault(group(r[3]), f"{key} {r[2]}")
     md += f"\n### Class files by first change (top {TOP} of {len(groups)}, {groups.total()} files)\n\n"
     md += "| Files | First change | Example |\n|---:|---|---|\n"
     md += "".join(f"| {c} | `{g.replace('|', '\\|')}` | {examples[g]} |\n" for g, c in groups.most_common(TOP))
