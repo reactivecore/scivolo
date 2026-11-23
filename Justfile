@@ -357,10 +357,15 @@ dotty-jvm-report filter="" dir="run" libs="":
     python3 scripts/dotty-tests.py jvm '{{ filter }}' '{{ dir }}' '{{ libs }}'
 
 # Compile tests/programs (default: all) with scivolo-jvm, run them on `java -Xverify:all` and
-# compare with their `.check`; programs-results.tsv and programs-report.md under tmp/jvm.
+# compare with their `.jvm.check` or else `.check`; programs-results.tsv and programs-report.md
+# under tmp/jvm.
 programs-jvm filter="":
     cargo build -q --release -p scivolo-jvm
     python3 scripts/programs_jvm.py '{{ filter }}'
+
+# Record dotty's JVM output of tests/programs NAMES in their `.jvm.check` (scala-cli 3.9.0).
+programs-jvm-record +names:
+    python3 scripts/programs_jvm.py --record {{ names }}
 
 # Link the dotty tests failing in the VM as Scala Native binaries and run them, for dotty-report.
 dotty-native filter="":

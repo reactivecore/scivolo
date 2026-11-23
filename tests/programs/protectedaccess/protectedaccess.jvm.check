@@ -1,0 +1,10 @@
+false false false 2
+init! init
+23
+1 b
+Exception in thread "main" java.lang.NoSuchMethodError: 'java.lang.Object Copies.clone()'
+	at Copies.copy(protectedaccess.scala:34)
+	at Copies.copy$(protectedaccess.scala:34)
+	at Sheep.copy(protectedaccess.scala:36)
+	at protectedaccess$.main(protectedaccess.scala:54)
+	at protectedaccess.main(protectedaccess.scala)
