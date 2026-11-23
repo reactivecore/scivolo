@@ -24,6 +24,7 @@ pub use isolated::{FileRefusal, Isolated, compile_isolated, compile_sources_isol
 pub use options::Options;
 pub use output::NirFile;
 pub use phases::adapt::erased_type;
+pub use phases::eval_once::is_idempotent;
 pub use phases::java_enums::derives_from_java_enum;
 pub use phases::pure_stats::is_pure_statement;
 pub use phases::sam::abstract_methods;

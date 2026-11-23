@@ -1249,3 +1249,13 @@ fn extension_calls_of_the_implicit_scope_ignore_the_expected_type_until_adapted(
 fn method_values_whose_member_does_not_take_the_parameters_convert_the_qualifier() {
     runs_on_the_jvm("etaqualifiers", "etaqualifiers");
 }
+
+#[test]
+fn branches_of_this_and_a_value_class_value_stay_unboxed() {
+    runs_on_the_jvm("valueclassbranches", "Test");
+}
+
+#[test]
+fn static_fields_of_local_value_qualifiers_elide_their_load() {
+    runs_on_the_jvm("staticqualifiers", "Test");
+}

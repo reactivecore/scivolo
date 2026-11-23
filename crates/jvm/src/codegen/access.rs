@@ -55,7 +55,8 @@ impl Gen<'_, '_> {
 
     /// Loads the receiver of instance member `m` selected from `qualifier`, or of an identifier
     /// without one whose prefix is `this` of or object class `prefix`; returns whether `m` is an
-    /// instance member. The qualifier of a static member must be an object or `this`, whose load
+    /// instance member. The qualifier of a static member must be idempotent (dotty's
+    /// `isIdempotentExpr`: a stable path such as an object, `this` or a local value), whose load
     /// is elided, as that of a member of an object standing for a JDK class's static members.
     /// A value `m` that is `called` is its getter's call.
     pub fn receiver(
@@ -74,9 +75,8 @@ impl Gen<'_, '_> {
         }
         match qualifier {
             Some(q) if static_ => {
-                let pure = matches!(self.l.tpd.tree(q), Tree::This { .. })
-                    || self.l.tpd.sym(q).is_some_and(|s| self.l.u.is_module(s) || self.l.u.is_class(s));
-                if !pure {
+                let class = self.l.tpd.sym(q).is_some_and(|s| self.l.u.is_class(s));
+                if !class && !lower::is_idempotent(self.l, q) {
                     return unsupported(self.l.tpd.span(q), "a static member of a qualifier with effects");
                 }
             }
