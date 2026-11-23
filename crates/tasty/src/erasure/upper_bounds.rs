@@ -10,7 +10,9 @@ impl Universe {
     /// `t` with its type parameters replaced by their upper bounds, given the bounds of the
     /// parameters of each polymorphic type; within `t` and those bounds, only those bounded by a
     /// class, also through other parameters, or by a type lambda, whose application is reduced
-    /// until its constructor is no such parameter; under Scala 2 erasure, also each parameter that
+    /// until its constructor is no such parameter; one whose bound fits no JVM array but erases to
+    /// a class other than `Object` (`T <: Nothing | Int`) by its bounds, which keep an array of it
+    /// generic (dotty's `isGenericArrayElement`); under Scala 2 erasure, also each parameter that
     /// is a part of an intersection (`C & SeqOps[A, CC, C]`), as Scala 2 erases such a part by its
     /// bound; an intersection bound (`C <: A & B` in `C & D`) stays one part of the outer
     /// intersection, as the bounds of `C`; a match type is reduced with its parameters abstract,
@@ -61,8 +63,12 @@ impl Universe {
                 let (lo, hi) = u.bounds(param_bounds)?;
                 let seen = [reduced, &[(b, i)]].concat();
                 let hi = u.upper_bound_except(hi, bounds, &seen);
+                let hi = u.bounds(hi).map_or(hi, |(_, hi)| hi);
                 let bounded = u.intern_type(Type::Bounds(lo, hi));
-                (!u.is_generic(bounded)).then_some(hi)
+                if !u.is_generic(bounded) {
+                    return Some(hi);
+                }
+                (u.erase(hi) != super::object()).then_some(bounded)
             }
             Type::Applied(..) => {
                 let (mut applied, mut seen) = (x, reduced.to_vec());

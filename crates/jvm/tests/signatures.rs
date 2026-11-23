@@ -64,6 +64,10 @@ class Sigs[A] {
   def genUnionBound[T <: 3 | 4](g: Gen[T]): Gen[T] = g
   def genIntUnion(g: Gen[Int | Int]): Int = 1
   def genMixedBound[T <: Int | Long](g: Gen[T]): Gen[T] = g
+  def genNestedNothing(g: Gen[(Nothing | Nothing) | Int]): Gen[(Nothing | Nothing) | Int] = g
+  def genNothingBound[T <: Nothing | Int](g: Gen[T]): Gen[T] = g
+  def genNothingChain[U <: Nothing | Int, T <: U](g: Gen[T]): Gen[T] = g
+  def arrNothingBound[T <: Nothing | Int](a: Array[T]): Array[T] = a
 }
 
 class Gen[A](val a: A) extends AnyVal
@@ -206,6 +210,13 @@ const METHODS: &[(&str, &str, Option<&str>)] = &[
     ("Sigs", "genUnionBound", Some("<T:Ljava/lang/Object;>(Ljava/lang/Integer;)Ljava/lang/Integer;")),
     ("Sigs", "genIntUnion", None),
     ("Sigs", "genMixedBound", Some("<T:Ljava/lang/Object;>(TT;)TT;")),
+    ("Sigs", "genNestedNothing", None),
+    ("Sigs", "genNothingBound", Some("<T:Ljava/lang/Object;>(Ljava/lang/Integer;)Ljava/lang/Integer;")),
+    (
+        "Sigs",
+        "genNothingChain",
+        Some("<U:Ljava/lang/Object;T:Ljava/lang/Object;>(Ljava/lang/Integer;)Ljava/lang/Integer;"),
+    ),
     ("Sigs", "hk", Some("<F:Ljava/lang/Object;>(Ljava/lang/Object;)Ljava/lang/Object;")),
     (
         "Sigs",
@@ -273,6 +284,9 @@ const METHODS: &[(&str, &str, Option<&str>)] = &[
 /// The method descriptors of `SOURCE` that dotty writes, where erasure follows a chain of bounds.
 const DESCRIPTORS: &[(&str, &str, &str)] = &[
     ("Sigs", "chainTrait", "(Ljava/lang/Comparable;)V"),
+    ("Sigs", "genNothingBound", "(Ljava/lang/Integer;)Ljava/lang/Integer;"),
+    ("Sigs", "genNothingChain", "(Ljava/lang/Integer;)Ljava/lang/Integer;"),
+    ("Sigs", "arrNothingBound", "(Ljava/lang/Object;)Ljava/lang/Object;"),
     ("Sigs", "chainClass", "(Lsigs/Box;)V"),
     ("Sigs", "chainArray", "([Lsigs/Marker;)[Lsigs/Marker;"),
     ("Sigs", "chainInt", "(I)I"),
