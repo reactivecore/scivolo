@@ -1,4 +1,6 @@
 workflow:
+  auto_cancel:
+    on_new_commit: interruptible
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: '$CI_COMMIT_BRANCH == "main"'
@@ -191,12 +193,13 @@ nir-stale:
     - just overlay-stale
 
 # The library compiled by the own frontend against Scala Native's build with Scala 3.9.0, the
-# unit tests on its jars and the test programs linked against them (`just ci-lib`): in scheduled
-# pipelines, and on demand in a merge request that touches the library scripts and in pipelines
-# run by hand. The oracle is cached per version of lib-oracle.sh and of the Scala Native checkout.
+# unit tests on its jars and the test programs linked against them (`just ci-lib`): on every push
+# to main (cancelled by the next push), and on demand in a merge request that touches the library
+# scripts and in pipelines run by hand. The oracle is cached per version of lib-oracle.sh and of
+# the Scala Native checkout.
 lib:linux:
   stage: test
-  interruptible: false
+  interruptible: true
   timeout: 4h
   image: ${SUITE_IMAGE}
   needs:
@@ -205,7 +208,7 @@ lib:linux:
   variables:
     XDG_CACHE_HOME: ${CI_PROJECT_DIR}/.cache
   rules:
-    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       changes: [scripts/lib-*, scripts/native_modules.py, scripts/sn-report-compare.py, tests/lib/**/*, ci/Dockerfile, Justfile]
       when: manual
