@@ -17,6 +17,15 @@ trait Boxed[A](val item: A, hidden: Int):
 trait Curried(val x: Int)(val y: Int):
   def sum: Int = x + y
 
+trait Cell(var c: Int):
+  def bump(): Int = { c += 1; c }
+
+trait Logged(val tag: String):
+  lazy val lz: String = { println("lz " + tag); tag * 2 }
+  val w: Int = { println("w " + tag); tag.length }
+
+trait Twice extends Logged
+
 abstract class Instance[T]:
   abstract class TreeTraverser:
     def traverse(t: T): Unit

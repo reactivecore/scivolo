@@ -95,13 +95,15 @@ pub fn prepare_scala2(l: &mut Lower, trait_: SymbolId) {
     }
 }
 
-/// Whether library trait `trait_` has a parameter, an object or a lazy value with an
-/// initializer, which a class mixing it in initializes.
+/// Whether library trait `trait_` has a parameter (also one `prepare` made an accessor), an
+/// object or a lazy value with an initializer, which a class mixing it in initializes.
 pub fn has_class_inits(l: &mut Lower, trait_: SymbolId) -> bool {
     let decls = l.u.decls(trait_).unwrap_or_default();
     decls.into_iter().any(|v| match l.u.symbol(v).kind {
         Kind::Param => true,
-        Kind::Val => l.u.is_module(v) || has(l.u, v, LAZY) && l.u.body(v).is_some(),
+        Kind::Val => {
+            has(l.u, v, PARAMsetter) || l.u.is_module(v) || has(l.u, v, LAZY) && l.u.body(v).is_some()
+        }
         _ => false,
     })
 }
