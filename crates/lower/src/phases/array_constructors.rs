@@ -5,7 +5,7 @@
 //! dotty's `ArrayConstructors` for `Array.ofDim`: `Array.ofDim[T](n)` of a non-generic `T` other
 //! than a value class is `new Array[T](n)`, of several dimensions
 //! `scala.runtime.Arrays.newArray(classOf[T], classOf[R], Array(n, ..))`, after the prefix of a
-//! selected `ofDim`.
+//! selected `ofDim`; on Scala.js, `new Array[T](n)` is `scala.runtime.Arrays.newArray` too.
 
 use super::walk::subtrees;
 use crate::Lower;
@@ -15,7 +15,8 @@ use syntax::ast::Span;
 use tasty::{Erased, Type, TypeId};
 use typer::tpd::{TNodeId, Tree};
 
-/// Rewrites the calls of `Array.ofDim` in class definition `td`.
+/// Rewrites the calls of `Array.ofDim`, and on Scala.js `new Array[T](n)`, in class definition
+/// `td`.
 pub fn transform(l: &mut Lower, td: TNodeId) {
     for t in subtrees(l.tpd, td) {
         if let Some(new) = expanded(l, t).or_else(|| constructed(l, t)) {
@@ -56,9 +57,9 @@ fn expanded(l: &mut Lower, t: TNodeId) -> Option<TNodeId> {
     }
 }
 
-/// On Scala.js, the array `t`, `new Array[T](n)` of a non-generic `T` other than a value class,
-/// makes, `scala.runtime.Arrays.newArray(classOf[T], classOf[Array[T]], Array(n))`, which erasure
-/// casts where an array is expected.
+/// On Scala.js, builds the replacement of `t`, `new Array[T](n)` of a non-generic `T` other than
+/// a value class or `Unit`: `scala.runtime.Arrays.newArray(classOf[T], classOf[Array[T]],
+/// Array(n))`, which erasure casts where an array is expected.
 fn constructed(l: &mut Lower, t: TNodeId) -> Option<TNodeId> {
     if l.backend != crate::Backend::Js {
         return None;

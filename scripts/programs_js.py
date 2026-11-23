@@ -9,8 +9,8 @@ those of the last run. Writes programs-results.tsv and programs-report.md under 
 
 Each row that does not pass also tells whether it equals dotty's Scala.js output: the program
 compiled by dotty 3.9.0 `--js` through scala-cli (cached by the sources' hash), linked by the
-same linker and run under node at the same path; `yes` only on equal exit state, stdout and stderr,
-or where neither links, equal linking errors.
+same linker and run under node at the same path; `yes` only on the same IR files, else on equal
+exit state, stdout and stderr, or where neither links, equal linking errors.
 """
 import collections
 import concurrent.futures
@@ -89,6 +89,11 @@ def link_errors(err):
     return sorted({l for l in lines if l and not l[0].isspace()})
 
 
+def ir_files(ir):
+    """The bytes of the `.sjsir` files under `ir`, by their path from it."""
+    return {f.relative_to(ir): f.read_bytes() for f in sorted(ir.rglob("*.sjsir"))}
+
+
 def one(name, mode, linker, jars):
     """The outcome and detail of program `name`, and what it printed if it ran."""
     check = PROGRAMS / name / f"{name}.check"
@@ -138,9 +143,11 @@ def as_dotty(name, mode, linker, jars, ran):
     ref = dotty_ir(name, jars)
     if isinstance(ref, str):
         return "no: " + ref
-    theirs = link_and_run(name, ref, mode, linker, jars)
     if ran is None:
         return "no: ours did not compile"
+    if ir_files(WORK / "programs" / name / "out") == ir_files(ref):
+        return "yes: the same IR"
+    theirs = link_and_run(name, ref, mode, linker, jars)
     if isinstance(ran, str) and isinstance(theirs, str) and link_errors(ran) == link_errors(theirs):
         return "yes: neither links: " + first_line(ran)
     if isinstance(theirs, str):
