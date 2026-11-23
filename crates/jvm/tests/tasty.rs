@@ -142,6 +142,7 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
     ("doccomments", &["scala/probe/Documented", "scala/probe/Shape"]),
     ("pkgimplicits", &["other/Outside", "probe/lib/Inside"]),
     ("multivals", &["MultiVals"]),
+    ("inlinedshares", &["InlinedShares"]),
 ];
 
 /// The trees, positions and flag attributes of the classes of `DOTTY_TASTY` are dotty's: the
@@ -190,7 +191,9 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
 /// constructors, both halves of an object and a variable's setter among them, has its doc comment
 /// in the Comments section (doccomments.scala), a package object's implicit found in its package
 /// or through an import refers to it through the package (pkgimplicits.scala), and the variables
-/// of `val x, y: T` share one type tree (multivals.scala). Needs a JDK (java on the PATH), as dotty's did.
+/// of `val x, y: T` share one type tree and those of `val x, y = e` the identifiers and literals
+/// of `e` (multivals.scala), and the expansions of an inline method share the trees of its body
+/// they leave unchanged (inlinedshares.scala). Needs a JDK (java on the PATH), as dotty's did.
 #[test]
 fn probes_pickle_as_dotty_s() {
     if Command::new("java").arg("-version").output().is_err() {

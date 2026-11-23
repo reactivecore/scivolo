@@ -22,22 +22,21 @@ impl Typer<'_> {
             self.u.info(s)
         });
         let rhs_ctx = sym.map_or(ctx, |s| ctx.with_owner(s));
-        let tpt_id = tpt;
-        let tpt = match self.ready(tpt, rhs_ctx) {
+        let typed_tpt = match self.ready(tpt, rhs_ctx) {
             Some(typed) => typed,
             None => self.typed_tpt(tpt, info, rhs_ctx),
         };
-        self.share_tpt(tpt_id, tpt, sym);
         let pt = info.map_or(Pt::Any, Pt::Type);
-        let Some(rhs) = self.non_deferred_rhs(sym, rhs, rhs_ctx) else {
+        let Some(rhs_id) = self.non_deferred_rhs(sym, rhs, rhs_ctx) else {
             return self.unsupported(id, "deferred given of another deferred");
         };
-        let rhs = rhs.map(|r| match *self.ast.tree(r) {
+        let rhs = rhs_id.map(|r| match *self.ast.tree(r) {
             Tree::Ident { name } if self.text(name.name) == nme::WILDCARD => {
                 self.default_initializer(id, r, sym, info)
             }
             _ => self.typed(r, pt, rhs_ctx),
         });
+        self.share_trees((tpt, typed_tpt), rhs_id.zip(rhs), sym);
         let span = self.ast.span(id);
         let inline = sym.is_some_and(|s| {
             let s = self.u.symbol(s);
@@ -50,7 +49,7 @@ impl Typer<'_> {
         if inline && !in_inline_method && (!constant || rhs.is_some_and(|r| !self.is_inline_value_rhs(r))) {
             return self.unsupported(id, "inline value of a type that is not constant or impure");
         }
-        self.tpd.node(T::ValDef { name, tpt, rhs }, span, None, sym)
+        self.tpd.node(T::ValDef { name, tpt: typed_tpt, rhs }, span, None, sym)
     }
 
     /// The `_` right-hand side `rhs` of variable field `vdef`, of the field's type `info`.

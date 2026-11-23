@@ -3,6 +3,9 @@ object MultiVals {
 
   def f(n: Int): Double = {
     var x, y, z: Double = 0
-    x + y + z + n
+    var e, g = false
+    var i, j = 0
+    val h, k = List(n)
+    if (e || g) h.size else x + y + z + n + k.size
   }
 }
