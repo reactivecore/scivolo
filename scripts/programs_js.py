@@ -27,6 +27,7 @@ WORK = ROOT / "tmp/js"
 SCIVOLO_JS = ROOT / "target/release/scivolo-js"
 JOBS = max(2, (os.cpu_count() or 4) // 2)
 TIMEOUT = int(os.environ.get("SCIVOLO_TIMEOUT", "60"))
+DOTTY_TIMEOUT = 10 * TIMEOUT
 OUTCOMES = ["passed", "wrong output", "crashed", "timeout", "link failed", "js refused", "lowering refused",
             "typer refused", "frontend crashed", "skipped"]
 COMPILED = {"passed", "wrong output", "crashed", "timeout", "link failed"}
@@ -35,10 +36,10 @@ GROUPED = ["link failed", "crashed", "js refused", "lowering refused", "typer re
 TOP = 25
 
 
-def run(cmd, cwd=ROOT):
+def run(cmd, cwd=ROOT, timeout=TIMEOUT):
     """The exit code (None on a timeout), output and error output of `cmd`."""
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=TIMEOUT, cwd=cwd)
+        r = subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=timeout, cwd=cwd)
     except subprocess.TimeoutExpired:
         return None, "", ""
     return r.returncode, r.stdout, r.stderr
@@ -74,7 +75,7 @@ def link_and_run(name, ir, mode, linker, jars):
     flag = "-u" if mode == "full" else "-f"
     code, _, err = run([linker, "-q", "-c", "--noStdlib", flag, "-z", str(js), "-mm", f"{name}.main", str(ir), *jars])
     if code != 0:
-        return "timeout" if code is None else first_line(err)
+        return "timeout" if code is None else err.strip() or "no error output"
     return run(["node", str(js / "main.js")], cwd=PROGRAMS / name)
 
 
@@ -88,7 +89,7 @@ def one(name, mode, linker, jars):
         return *failed, None
     ran = link_and_run(name, out, mode, linker, jars)
     if isinstance(ran, str):
-        return "link failed", ran, None
+        return "link failed", first_line(ran), ran
     code, printed, err = ran
     (WORK / "programs-logs").mkdir(parents=True, exist_ok=True)
     (WORK / "programs-logs" / name).write_text(printed + err)
@@ -113,7 +114,7 @@ def dotty_ir(name, jars):
     version = re.search(r"javalib-(.*)\.jar", " ".join(jars))[1]
     code, out, err = run(["scala-cli", "--power", "compile", "-S", "3.9.0", "--js", "--js-version", version,
                           "--server=false", "--quiet", "--workspace", str(base / "ws"), "-d", str(ref),
-                          *map(str, files)])
+                          *map(str, files)], timeout=DOTTY_TIMEOUT)
     if code != 0:
         return "dotty does not compile it: " + ("timeout" if code is None else first_line(err or out))
     stamp.write_text(digest)
@@ -127,12 +128,14 @@ def as_dotty(name, mode, linker, jars, ran):
     if isinstance(ref, str):
         return "no: " + ref
     theirs = link_and_run(name, ref, mode, linker, jars)
-    if isinstance(theirs, str):
-        return "no: dotty's IR does not link: " + theirs
     if ran is None:
-        return "no: ours did not run"
-    if ran[0] is None or theirs[0] is None:
-        return "no: timeout"
+        return "no: ours did not compile"
+    if ran == theirs and isinstance(ran, str):
+        return "yes: neither links: " + first_line(ran)
+    if isinstance(theirs, str):
+        return "no: dotty's IR does not link: " + first_line(theirs)
+    if isinstance(ran, str) or ran[0] is None or theirs[0] is None:
+        return "no"
     return "yes" if ran == theirs else "no"
 
 
@@ -160,10 +163,10 @@ def write(filter_, new):
     linked = sum(counts[o] for o in LINKED)
     md = f"compiled {compiled}, linked {linked}, passed {counts['passed']} of {len(rows)}\n\n"
     md += "| Outcome | Programs | Equal to dotty's Scala.js output |\n|---|---:|---:|\n"
-    md += "".join(f"| {o} | {counts[o]} | {sum(x == o and y == 'yes' for x, _, y in rows.values())} |\n"
+    md += "".join(f"| {o} | {counts[o]} | {sum(x == o and y.startswith('yes') for x, _, y in rows.values())} |\n"
                   for o in OUTCOMES)
-    unlike = sorted(n for n, (o, _, y) in rows.items() if o in LINKED and y != "yes" and o != "passed")
-    md += f"\n### Run, not as dotty's Scala.js output ({len(unlike)})\n\n"
+    unlike = sorted(n for n, (o, _, y) in rows.items() if o in COMPILED and y and not y.startswith("yes"))
+    md += f"\n### Compiled, not as dotty's Scala.js output ({len(unlike)})\n\n"
     md += "".join(f"- {n}: {rows[n][0]}; {rows[n][2]}\n" for n in unlike)
     for outcome in GROUPED:
         reasons = collections.Counter(group(d) for o, d, _ in rows.values() if o == outcome)
