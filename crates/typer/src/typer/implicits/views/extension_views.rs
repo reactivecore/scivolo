@@ -15,7 +15,8 @@ use tasty::{Binding, SymbolId, Type};
 
 impl Typer<'_> {
     /// Types selection `id` of `name` from `qual` as `c.name(qual)`, the extension method of
-    /// implicit value `c` a view search found, as `"ab".twice` becomes `ops.twice("ab")`.
+    /// implicit value `c` a view search found, as `"ab".twice` becomes `ops.twice("ab")`. An
+    /// expected value type does not take part in typing the call, which is adapted to it after.
     pub fn implicit_extension_select(
         &mut self,
         id: NodeId,
@@ -34,7 +35,13 @@ impl Typer<'_> {
         let qual = self.captured_receiver(qual, &methods);
         let qualifier = self.spliced(container);
         let fun = self.ast.node(Tree::Select { qualifier, name });
-        self.ext_method_apply(id, fun, qual, pt, ctx)
+        match pt {
+            Pt::Type(_) => {
+                let applied = self.ext_method_apply(id, fun, qual, Pt::Any, ctx);
+                self.adapt(applied, pt, ctx)
+            }
+            _ => self.ext_method_apply(id, fun, qual, pt, ctx),
+        }
     }
 }
 

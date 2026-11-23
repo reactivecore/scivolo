@@ -1239,3 +1239,8 @@ fn implicit_values_fit_their_singleton_types() {
 fn value_classes_over_primitive_bounded_parameters_box_in_signatures() {
     runs_on_the_jvm("boundvalueclasses", "Boundvalueclasses");
 }
+
+#[test]
+fn extension_calls_of_the_implicit_scope_ignore_the_expected_type_until_adapted() {
+    runs_on_the_jvm("shownsettings", "shownsettings");
+}
