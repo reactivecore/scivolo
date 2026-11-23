@@ -16,6 +16,7 @@ path = "src/main.rs"
 [dependencies]
 clap.workspace = true
 classfile.workspace = true
+dist.workspace = true
 jvmgen.workspace = true
 libs.workspace = true
 lower.workspace = true

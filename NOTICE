@@ -13,9 +13,16 @@ below. Each such file names its upstream files in its first lines.
 - PPrint by Li Haoyi, MIT; see licenses/pprint.txt.
 
 The binary distribution also ships, unchanged, the library jars of Scala
-(scala-library, Apache-2.0) and Scala Native (Apache-2.0; in the distribution
-its license is licenses/scala-native.md) in lib/scala, and Scala Native's C
-runtime, compiled, in lib/.
+(scala-library, Apache-2.0), Scala Native (Apache-2.0; in the distribution
+its license is licenses/scala-native.md) and Scala.js (scalajs-javalib,
+scalajs-library, scalajs-scalalib; Apache-2.0, its NOTICE follows below) in
+lib/scala, and Scala Native's C runtime, compiled, in lib/.
+
+Except on Linux arm64, it also ships, unchanged, lib/scala-js-ld 1.22.0, the
+Scala.js linker's command line from VirtusLab's scala-js-cli
+(https://github.com/VirtusLab/scala-js-cli), BSD-3-Clause; see
+licenses/scala-js-cli.txt. It is a GraalVM native image of the Scala.js linker
+(Apache-2.0) and the libraries scala-js-cli's build names.
 
 --------------------------------------------------------------------------------
 
