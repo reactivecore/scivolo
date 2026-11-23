@@ -56,15 +56,19 @@ fn linked_programs_run_in_fast_and_full_mode() {
     for mode in ["fast", "full"] {
         let out = compile(&["--link", mode], &[PROGRAM], &format!("link-{mode}"));
         assert_prints(&out, "tests/programs/moderate/moderate.check");
+        for kept in ["moderate.sjsir", "moderate.class", "moderate.tasty"] {
+            assert!(out.join(kept).exists(), "{mode}: {kept} removed by linking");
+        }
     }
 }
 
 /// scala-cli 3.9.0 `--js` compiles and runs tests/jvm/tastylib/user.scala against the
 /// directory scivolo-js writes tests/jvm/tastylib/tastylib.scala to, when it and a JDK are on
-/// the PATH.
+/// the PATH; they must be under CI on macOS.
 #[test]
 fn scala_cli_compiles_a_user_of_the_output() {
     if !runs("scala-cli") || !runs("java") {
+        assert!(!cfg!(target_os = "macos") || std::env::var_os("CI").is_none(), "no scala-cli or java");
         eprintln!("no scala-cli or java on the PATH: skipped");
         return;
     }

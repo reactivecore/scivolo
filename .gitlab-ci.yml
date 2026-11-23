@@ -310,7 +310,7 @@ dist:macos:
       policy: pull
 
 # Native shell runner: `image:` is ignored, the runner provides rustup and `just`, and it
-# keeps target/ between pipelines.
+# keeps target/ between pipelines. scala-cli comes from scripts/fetch-scala-cli.sh.
 test:macos:
   stage: test
   interruptible: true
@@ -325,5 +325,8 @@ test:macos:
     - key: scivolo-libs-macos
       paths: *libs_cache_paths
   script:
+    - scripts/fetch-scala-cli.sh
+    - export PATH="$CI_PROJECT_DIR/tmp/tools/scala-cli-1.14.0:$PATH"
     - rustc --version && cargo --version && just --version && clang --version && node --version
+    - java -version && scala-cli version --cli-version
     - just ci

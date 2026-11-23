@@ -11,6 +11,12 @@ pub const LINKER: &str = "scala-js-ld";
 /// The IR name of the method a program starts with.
 const MAIN_METHOD: &str = "main;[Ljava.lang.String;V";
 
+/// The directory in the output directory the linker writes to.
+const LINK_DIR: &str = ".scala-js-ld";
+
+/// The file the linked program is written to.
+const MAIN_JS: &str = "main.js";
+
 /// How the linker optimizes the program.
 #[derive(Clone, Copy, clap::ValueEnum)]
 pub enum Mode {
@@ -31,18 +37,24 @@ pub fn link(out: &Path, main: &str, mode: Mode) -> Result<(), String> {
         Mode::Fast => "--fastOpt",
         Mode::Full => "--fullOpt",
     };
+    let dir = out.join(LINK_DIR);
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir(&dir).map_err(|e| format!("creating {}: {e}", dir.display()))?;
+
     let status = Command::new(&ld)
         .args(["-q", "--checkIR", "--noStdlib", opt, "-z"])
-        .arg(out)
+        .arg(&dir)
         .args(["-mm", &format!("{main}.main")])
         .arg(out)
         .args(&jars)
         .status()
         .map_err(|e| format!("running {}: {e}", ld.display()))?;
-    match status.success() {
-        true => Ok(()),
-        false => Err(format!("{LINKER} failed ({status})")),
+    if !status.success() {
+        return Err(format!("{LINKER} failed ({status})"));
     }
+
+    std::fs::rename(dir.join(MAIN_JS), out.join(MAIN_JS)).map_err(|e| format!("moving {MAIN_JS}: {e}"))?;
+    std::fs::remove_dir_all(&dir).map_err(|e| format!("removing {}: {e}", dir.display()))
 }
 
 /// Locates the linker: in the distribution's `lib/`, else where `just fetch-scala-js-ld` puts it.

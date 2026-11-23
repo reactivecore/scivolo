@@ -21,8 +21,11 @@ lib/scala, and Scala Native's C runtime, compiled, in lib/.
 Except on Linux arm64, it also ships, unchanged, lib/scala-js-ld 1.22.0, the
 Scala.js linker's command line from VirtusLab's scala-js-cli
 (https://github.com/VirtusLab/scala-js-cli), BSD-3-Clause; see
-licenses/scala-js-cli.txt. It is a GraalVM native image of the Scala.js linker
-(Apache-2.0) and the libraries scala-js-cli's build names.
+licenses/scala-js-cli.txt. It is a GraalVM CE 22.3.1 (Java 17) native image of
+scala-js-cli with the Scala.js linker 1.22.0 and its Google Closure Compiler
+(Apache-2.0), the Scala 2.13 library (Apache-2.0), scopt, os-lib and
+jsoniter-scala (MIT), scalajs-importmap, and GraalVM's Substrate VM runtime and
+the OpenJDK 17 class library (GPL-2.0 with the Classpath Exception).
 
 --------------------------------------------------------------------------------
 
