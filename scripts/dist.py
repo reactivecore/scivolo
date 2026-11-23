@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""The relocatable distribution of scivolo, scivolo-aot and scivolo-jvm.
+"""The relocatable distribution of scivolo, scivolo-aot, scivolo-jvm and scivolo-js.
 
 Usage: scripts/dist.py build   build tmp/dist/scivolo-<version>-<target>/ and its .tar.gz
        scripts/dist.py check   run hello.scala through each program of a copy of it
 
-Layout: bin/ the programs; lib/ the C runtime, the checked-in TASTy jars, lib/scala/ the
-library jars (from fetch-libs.sh), lib/aot/ the runtime archive and C stubs of native executables.
+Layout: bin/ the programs; lib/ the C runtime, the checked-in TASTy jars, the Scala.js linker
+scala-js-ld (from fetch-scala-js-ld.sh; none on Linux arm64), lib/scala/ the library jars (from
+fetch-libs.sh), lib/aot/ the runtime archive and C stubs of native executables.
 """
 import json
 import os
@@ -19,16 +20,23 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "tmp/dist"
 CHECK = ROOT / "tmp/dist-check"
-PROGRAMS = ["scivolo", "scivolo-aot", "scivolo-jvm"]
+PROGRAMS = ["scivolo", "scivolo-aot", "scivolo-jvm", "scivolo-js"]
 CHECKED_IN = ["javalib-tasty-0.5.12.jar", "jdk-declarations.jar"]
 DOCS = ["LICENSE", "NOTICE", "README.md"]
 SCALA_LIBRARY = "scala-library-3.9.0.jar"
-# The jars crates/libs loads (its LIBS and the standard library), as fetch-libs.sh names them.
+# The jars crates/libs loads (its LIBS, the standard library and the Scala.js libraries), as
+# fetch-libs.sh names them.
 LIBRARY = [
     *(f"{lib}_native0.5_3-0.5.12.jar" for lib in ["auxlib", "javalib", "nativelib", "clib", "posixlib"]),
     "scalalib_native0.5_3-3.9.0%2B0.5.12.jar",
     SCALA_LIBRARY,
+    "scalajs-javalib-1.22.0.jar",
+    "scalajs-library_2.13-1.22.0.jar",
+    "scalajs-scalalib_2.13-3.9.0.jar",
 ]
+LINKER = "scala-js-ld"
+# The targets fetch-scala-js-ld.sh has a linker for.
+LINKER_TARGETS = ["macos-arm64", "macos-x86_64", "linux-x86_64"]
 HELLO = "hello"
 EXPECTED = "Hello, world!\n"
 TIMEOUT = 30  # seconds per compile or run, as the test programs
@@ -79,6 +87,10 @@ def build():
     shutil.copy2(snrt / shared, lib)
     shutil.copy2(snrt / "libsnrt.a", lib / "aot")
     shutil.copytree(ROOT / "crates/aot/c", lib / "aot/c")
+    if target() in LINKER_TARGETS:
+        fetch = ROOT / "scripts/fetch-scala-js-ld.sh"
+        linker = subprocess.run([fetch], check=True, stdout=subprocess.PIPE, text=True).stdout.strip()
+        shutil.copy2(linker, lib / LINKER)
     for jar in CHECKED_IN:
         shutil.copy2(ROOT / "libs" / jar, lib)
     for jar in LIBRARY:
@@ -137,6 +149,15 @@ def check():
         expect("scivolo-jvm", run(["java", "-cp", cp, HELLO], env, work))
     else:
         print("dist-check: scivolo-jvm: compiled; no java to run it")
+    if target() not in LINKER_TARGETS:
+        run([bin_dir / "scivolo-js", "-d", "js", source], env, work)
+        print(f"dist-check: scivolo-js: compiled; no {LINKER} for {target()}")
+        return
+    run([bin_dir / "scivolo-js", "--link", "fast", "-d", "js", source], env, work)
+    if shutil.which("node"):
+        expect("scivolo-js", run(["node", "js/main.js"], env, work))
+    else:
+        print("dist-check: scivolo-js: linked; no node to run it")
 
 
 if __name__ == "__main__":
