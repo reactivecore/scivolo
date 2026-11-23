@@ -115,6 +115,7 @@ pub fn run(l: &mut Lower, root: TNodeId) -> Result<()> {
     }
     let (traits, others): (Vec<TNodeId>, Vec<TNodeId>) =
         classes.iter().partition(|&&td| l.tpd.sym(td).is_some_and(|c| l.u.is_trait(c)));
+    l.u.set_view(tasty::SymbolView::Mixin);
     for &td in traits.iter().chain(&others) {
         mixin::transform(l, td)?;
     }

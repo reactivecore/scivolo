@@ -1,7 +1,7 @@
 //! Opening a universe over the TASTy of jars or of a library image: its packages known, no file
 //! read yet.
 
-use super::{Defn, Error, Flags, Kind, Symbol, Universe, builtin};
+use super::{Defn, Error, Flags, Kind, Symbol, SymbolView, Universe, builtin};
 use crate::library::Library;
 use crate::types::Types;
 use libimage::Image;
@@ -45,7 +45,7 @@ impl Universe {
             nullified_infos: FxHashMap::default(),
             lowered_infos: FxHashMap::default(),
             other_phase_kinds: FxHashMap::default(),
-            lowering: false,
+            view: SymbolView::Typer,
             gadt: Default::default(),
             parents: FxHashMap::default(),
             linearizations: FxHashMap::default(),

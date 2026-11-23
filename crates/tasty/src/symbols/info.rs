@@ -9,10 +9,10 @@ use crate::{NodeId, View, view};
 impl Universe {
     /// The declared type of `sym`: a method's type, a value's type, a type member's alias or
     /// bounds, a type parameter's bounds; `Other(TEMPLATE)` for classes and packages. Under
-    /// explicit nulls a JDK member's references are flexible. While lowering, the type lowering
-    /// gave `sym`, if any.
+    /// explicit nulls a JDK member's references are flexible. In the `Mixin` view, the type
+    /// lowering gave `sym`, if any.
     pub fn info(&mut self, sym: SymbolId) -> TypeId {
-        if self.lowering
+        if self.view == super::SymbolView::Mixin
             && let Some(&t) = self.lowered_infos.get(&sym)
         {
             return t;
