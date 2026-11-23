@@ -1249,3 +1249,8 @@ fn members_of_flexible_abstract_types_are_found() {
 fn java_classes_qualify_callees_of_placeholder_functions() {
     runs_on_the_jvm("javastaticplaceholders", "javastaticplaceholders");
 }
+
+#[test]
+fn case_class_companions_type_placeholder_functions() {
+    runs_on_the_jvm("caseclassplaceholders", "caseclassplaceholders");
+}

@@ -63,6 +63,7 @@ impl Typer<'_> {
             index.push(i);
         }
         let (method, _) = self.callee_method(fun, ctx)?;
+        let method = if self.u.method(method).is_some() { method } else { self.apply_info(method)? };
         let formals = self.u.method(method)?.param_types();
         let mut types = Vec::new();
         for i in index {
@@ -177,6 +178,16 @@ impl Typer<'_> {
             }
             _ => None,
         }
+    }
+
+    /// Gives the info of the single `apply` method of value type `tpe` (`Green.apply` of `Green(_)`).
+    fn apply_info(&mut self, tpe: TypeId) -> Option<TypeId> {
+        let tpe = self.u.widen(tpe);
+        let mut applies = self.type_members(tpe, nme::APPLY);
+        applies.retain(|&s| !self.u.is_type_symbol(s));
+        let [s] = applies[..] else { return None };
+        self.complete(s);
+        Some(self.u.member_info(tpe, s))
     }
 
     /// Whether `t` is a path of identifiers and selections.
