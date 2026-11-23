@@ -160,7 +160,9 @@ impl Typer<'_> {
             return Ok(true);
         }
         if self.extension_visible(name, ctx) {
-            if !self.extensions_reject(qual, name, ctx) || self.implicit_member_found(qual, name, ctx) {
+            if !self.extensions_reject(qual, name, Pt::Any, ctx)
+                || self.implicit_member_found(qual, name, ctx)
+            {
                 return Ok(true);
             }
             return Err("extension method");
