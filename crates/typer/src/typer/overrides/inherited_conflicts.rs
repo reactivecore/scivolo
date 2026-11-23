@@ -29,12 +29,9 @@ impl OverrideChecks {
                     && !n.contains(name_kinds::DEFAULT_GETTER)
             };
             for name in names.iter().filter(checked) {
-                let concrete: Vec<SymbolId> = self
-                    .bases
-                    .iter()
-                    .flat_map(|&b| overridable(t.u, b, name))
-                    .filter(|&m| t.is_concrete(m))
-                    .collect();
+                let named: Vec<SymbolId> =
+                    self.bases.iter().flat_map(|&b| overridable(t.u, b, name)).collect();
+                let concrete: Vec<SymbolId> = named.into_iter().filter(|&m| t.is_concrete(m)).collect();
                 for &m in &concrete {
                     complete_pending(t, m);
                 }

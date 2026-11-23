@@ -41,7 +41,13 @@ impl Universe {
             Type::Applied(tycon, list) => {
                 let args = self.types_of(list).to_vec();
                 match self.expand_opaque(tycon, &args).or_else(|| self.expand(tycon, &args)) {
-                    Some(alias) => self.is_generic(alias),
+                    Some(alias) => match *self.ty(alias) {
+                        Type::Match { bound, .. } => {
+                            let upper = self.try_normalize(alias).unwrap_or(bound);
+                            self.holder(upper) == Holder::None
+                        }
+                        _ => self.is_generic(alias),
+                    },
                     None if let Some(alias) = self.overriding_member(tycon) => {
                         let applied = self.intern_type(Type::Applied(alias, list));
                         let reduced = self.dealias_step(applied);
@@ -149,6 +155,15 @@ impl Universe {
                 let info = self.seen_info(t, s);
                 if self.lambda(info).is_some() { Holder::None } else { self.holder(info) }
             }
+            Type::TermRef(..)
+            | Type::Constant(..)
+            | Type::Str(_)
+            | Type::This(_)
+            | Type::Super(..)
+            | Type::Skolem(..) => match self.widen_once(t) {
+                Some(w) => self.holder(w),
+                None => Holder::None,
+            },
             _ => Holder::None,
         }
     }

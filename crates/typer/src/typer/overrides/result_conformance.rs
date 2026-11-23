@@ -50,6 +50,7 @@ fn results_conform(t: &mut Typer<'_>, (site, prefix): (TypeId, TypeId), d: Symbo
 
     let (rd, rm) = (widen_expr(t, rd), widen_expr(t, rm));
     let (rd, rm) = (strip_annotations(t.u, rd), strip_annotations(t.u, rm));
+    let (rd, rm) = (param_paths_named(t.u, rd), param_paths_named(t.u, rm));
     if conforms_overridden(t, site, rd, rm) {
         return true;
     }
@@ -128,6 +129,24 @@ fn strip_annotations(u: &mut Universe, ty: TypeId) -> TypeId {
     u.map_type(ty, &mut |u, x| match *u.ty(x) {
         Type::Annotated(inner, _) => Some(strip_annotations(u, inner)),
         _ => None,
+    })
+}
+
+/// `ty` with each type member selected on a path from a method parameter selected by name, as a
+/// result read from TASTy refers to it, as `copied.ThisTree` of `(copied: Tree): copied.ThisTree`.
+fn param_paths_named(u: &mut Universe, ty: TypeId) -> TypeId {
+    u.map_type(ty, &mut |u, x| {
+        let Type::Sym(Some(p), s) = *u.ty(x) else { return None };
+        let mut root = p;
+        while let Type::Sym(Some(q), _) | Type::TermRef(q, _) | Type::TypeRef(q, _) = *u.ty(root) {
+            root = q;
+        }
+        if u.symbol(s).kind != Kind::Type || u.param_ref(root).is_none() {
+            return None;
+        }
+        let p = param_paths_named(u, p);
+        let name = u.interned_name(s);
+        Some(u.intern_type(Type::TypeRef(p, name)))
     })
 }
 

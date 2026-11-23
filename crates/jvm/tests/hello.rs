@@ -144,6 +144,34 @@ fn imported_jdk_classes_shadow_scala_aliases_as_constructor_proxies() {
 }
 
 #[test]
+fn abstract_types_overridden_by_aliases_are_implemented_through_them() {
+    runs_on_the_jvm("aliasimplements", "aliasimplements");
+}
+
+#[test]
+fn overrides_of_jdk_generic_array_methods_match_their_object_bound() {
+    if Command::new("java").arg("-version").output().is_err() {
+        eprintln!("no java on the PATH: skipped");
+        return;
+    }
+    let code = "class Coll[E] extends java.util.AbstractCollection[E]:\n  \
+                def iterator(): java.util.Iterator[E] = null\n  def size(): Int = 0\n  \
+                override def toArray[T](a: Array[T]): Array[T] = a\n";
+    refuses("jdkarrayoverride", code, "member overriding nothing");
+    runs_on_the_jvm("jdkgenericarrays", "jdkgenericarrays");
+}
+
+#[test]
+fn methods_whose_type_parameter_bounds_erase_differently_seen_from_the_site_overload() {
+    runs_on_the_jvm("boundedoverloads", "boundedoverloads");
+}
+
+#[test]
+fn inline_expansions_skip_constructor_parameters_of_subclasses() {
+    runs_on_the_jvm("inlineprivateparams", "inlineprivateparams");
+}
+
+#[test]
 fn an_imported_jdk_class_beside_an_outer_definition_of_its_name_is_ambiguous() {
     if Command::new("java").arg("-version").output().is_err() {
         eprintln!("no java on the PATH: skipped");
@@ -1238,6 +1266,26 @@ fn implicit_values_fit_their_singleton_types() {
 #[test]
 fn value_classes_over_primitive_bounded_parameters_box_in_signatures() {
     runs_on_the_jvm("boundvalueclasses", "Boundvalueclasses");
+}
+
+#[test]
+fn parameters_bounded_by_singleton_types_erase_to_their_widened_bounds() {
+    runs_on_the_jvm("singletonbounds", "Singletonbounds");
+}
+
+#[test]
+fn match_types_over_method_type_parameters_reduce_before_their_bounds_replace_them() {
+    runs_on_the_jvm("matchresults", "Matchresults");
+}
+
+#[test]
+fn signatures_of_results_of_erased_context_functions_take_their_parameters() {
+    runs_on_the_jvm("erasedcontexts", "Erasedcontexts");
+}
+
+#[test]
+fn objects_extending_jdk_classes_get_no_forwarders_to_their_fields() {
+    runs_on_the_jvm("javafieldforwarders", "Javafieldforwarders");
 }
 
 #[test]

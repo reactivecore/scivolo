@@ -5,7 +5,7 @@ use super::{Inlining, Unsupported};
 use crate::tpd::{TNodeId, Tree as T};
 use crate::typer::dependent_params::applied_result;
 use crate::typer::type_apply::instantiate_poly;
-use tasty::tags::PRIVATE;
+use tasty::tags::{LOCAL, PRIVATE};
 use tasty::{SymbolId, Type, TypeId};
 
 impl Inlining<'_> {
@@ -25,11 +25,14 @@ impl Inlining<'_> {
     /// The member named `name` that selection `t` from `qualifier` finds in the class of the
     /// qualifier's type before the owner of the selected symbol, a type for a type, a term with
     /// the selected symbol's signature for a term, abstract ones only for an abstract selected
-    /// symbol: none if there is none, `Err` if there are several or it is private.
+    /// symbol: none if there is none, `Err` if there are several or it is private. A member
+    /// private to its object (`private[this]`, a constructor parameter) counts only selected from
+    /// a `this`, as dotty's `ensureAccessible` takes the non-private member otherwise.
     fn reselected(&mut self, t: TNodeId, qualifier: TNodeId, name: String) -> Result<Option<SymbolId>, ()> {
         let (Some(sym), Some(q)) = (self.tpd.sym(t), self.tpd.get(qualifier).tpe) else { return Ok(None) };
         let owner = self.u.symbol(sym).owner;
         let concrete = !self.is_abstract(sym);
+        let through_this = matches!(*self.u.ty(q), Type::This(_));
         let widened = self.u.widen(q);
         let Some(c) = self.u.class_symbol(widened) else { return Ok(None) };
         for base in self.u.linearization(c) {
@@ -41,7 +44,10 @@ impl Inlining<'_> {
             let same: Vec<SymbolId> = (decls.into_iter())
                 .filter(|&d| {
                     let term = self.u.symbol(d).kind.is_term();
+                    let flags = self.u.symbol(d).flags;
+                    let object_private = flags.has(PRIVATE) && flags.has(LOCAL);
                     self.u.symbol(d).name == name
+                        && (through_this || !object_private)
                         && term == self.u.symbol(sym).kind.is_term()
                         && !(concrete && self.is_abstract(d))
                         && (!term || self.u.matches(site, d, sym))
