@@ -84,6 +84,33 @@ pub fn split_bounds(t: &mut Typer<'_>, info: TypeId) -> Option<(TypeId, TypeId)>
     }
 }
 
+/// The term parameter clauses of a method, each its binder and parameters.
+pub type TermClauses = [(Binder, Vec<(NameId, TypeId)>)];
+
+/// Skolems of the types of the parameters of `clauses`, by binder, standing for references to
+/// those parameters as dotty's `TermParamRef`s, whose underlying types are the parameters' types.
+pub fn param_skolems(t: &mut Typer<'_>, clauses: &TermClauses) -> Vec<(Binder, Vec<TypeId>)> {
+    let mut skolems: Vec<(Binder, Vec<TypeId>)> = Vec::new();
+    for (binder, params) in clauses {
+        let made = params.iter().map(|&(_, info)| {
+            let info = params_as_skolems(t, info, &skolems);
+            t.u.fresh_skolem(info)
+        });
+        let made = made.collect();
+        skolems.push((*binder, made));
+    }
+    skolems
+}
+
+/// `ty` with its references to the parameters of `skolems`'s binders replaced by their skolems.
+pub fn params_as_skolems(t: &mut Typer<'_>, ty: TypeId, skolems: &[(Binder, Vec<TypeId>)]) -> TypeId {
+    t.u.map_type(ty, &mut |u, x| {
+        let Type::Param(binder, i) = *u.ty(x) else { return None };
+        let (_, made) = skolems.iter().find(|(b, _)| *b == binder)?;
+        made.get(i as usize).copied()
+    })
+}
+
 /// `ty` with references to type parameters `params` made references to parameters of `binder`.
 fn type_param_refs(t: &mut Typer<'_>, ty: TypeId, params: &[SymbolId], binder: Binder) -> TypeId {
     t.u.map_type(ty, &mut |u, x| {

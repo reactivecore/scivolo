@@ -5,7 +5,7 @@
 //! `Type.overrides` of `checkOverride`, with its `upwardsSelf` retry).
 
 use super::super::Typer;
-use super::clauses::{clause, clause_overrides, own_params_info};
+use super::clauses::{clause, clause_overrides, own_params_info, param_skolems, params_as_skolems};
 use crate::symbols::Completion;
 use tasty::{Binder, Kind, SymbolId, Type, TypeId, Universe};
 
@@ -18,7 +18,8 @@ pub fn result_conforms(t: &mut Typer<'_>, site: TypeId, d: SymbolId, m: SymbolId
 }
 
 /// Whether the result type of member `d` conforms to that of member `m`, both seen from `prefix`
-/// in the class of `site`, else with abstract types replaced by the aliases overriding them and a
+/// in the class of `site`, else with references to `d`'s term parameters as paths of their types,
+/// else with abstract types replaced by the aliases overriding them and a
 /// type parameter result by its bound; false if a clause of `d` may not override `m`'s.
 fn results_conform(t: &mut Typer<'_>, (site, prefix): (TypeId, TypeId), d: SymbolId, m: SymbolId) -> bool {
     let (mut rd, mut rm) = (own_params_info(t, prefix, d), own_params_info(t, prefix, m));
@@ -52,6 +53,11 @@ fn results_conform(t: &mut Typer<'_>, (site, prefix): (TypeId, TypeId), d: Symbo
     let (rd, rm) = (strip_annotations(t.u, rd), strip_annotations(t.u, rm));
     let (rd, rm) = (param_paths_named(t.u, rd), param_paths_named(t.u, rm));
     if conforms_overridden(t, site, rd, rm) {
+        return true;
+    }
+    let skolems = param_skolems(t, &own_clauses);
+    let (kd, km) = (params_as_skolems(t, rd, &skolems), params_as_skolems(t, rm, &skolems));
+    if (kd, km) != (rd, rm) && conforms_overridden(t, site, kd, km) {
         return true;
     }
     let (sd, sm) = (own_type_params(t, d, &type_clauses, rd), own_type_params(t, d, &type_clauses, rm));
