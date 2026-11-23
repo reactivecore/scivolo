@@ -1,6 +1,7 @@
 # Conformance
 
-How the VM is checked against Scala Native's own test suites, and where it stands.
+How the VM is checked against Scala Native's own test suites, and where it stands; then the own
+frontend, the JVM and the Scala.js backends.
 
 ## Running
 
@@ -1175,6 +1176,29 @@ the published jar, a refused file's from dotty's run; `just dotty-jvm-report "" 
 tmp/lib-jvm/scalalib/libs` types and runs tests/run against it, `just dotty-jvm-report "" run
 tmp/lib-jvm/scalalib/libs/scala-library-3.9.0.jar` types them against the published jar and runs
 them on ours. The jar is not ours alone: each report's first line counts its entries by origin.
+
+### On Scala.js
+
+```sh
+just fetch-scala-js-ld         # once: the Scala.js linker scala-js-ld 1.22.0 into tmp/tools
+just js-check FILE             # its Scala.js IR against dotty -scalajs's, printed
+just js-run FILE MAIN [full]   # linked by scala-js-ld (IR checked), run under node against its .check
+just programs-js [FILTER] [full]   # tests/programs: report and results under tmp/js
+```
+
+`scivolo-js` (ADR 0129) compiles plain Scala, without JavaScript interop, as dotty 3.9.0
+`-scalajs` does: Scala.js IR 1.22 per class, with the JVM backend's class files and TASTy beside
+it. The oracle is dotty's IR: `crates/js/tests/programs.rs` requires the `.sjsir` files of each
+`tests/js` program byte for byte, but for the order of the static forwarders (dotty takes it from
+a hash set of member names; case 1), links each with the IR checker on and runs it under node.
+A program prints what its `.check` says, except where Scala.js prints otherwise (a `Double`
+`6.0` as `6`); those programs have their own `.check` in `tests/js`.
+
+`scivolo-js --link fast|full` links with the `scala-js-ld` of the distribution (none on Linux
+arm64) as scala-cli does, with Scala.js's libraries and the IR checker on;
+`crates/js/tests/link.rs` runs `moderate` in both modes and has scala-cli `--js` compile and run
+`tests/jvm/tastylib/user.scala` against the output directory of its library. A construct the
+generator does not support is refused by name (`tests/js/refused`).
 
 ### com-lihaoyi libraries from source
 
