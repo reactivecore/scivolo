@@ -266,6 +266,13 @@ fn methods_clashing_after_erasure_with_java_generic_members() {
                 clash,
             ),
             ("class L extends java.util.ArrayList[String] { def add(o: Object): Boolean = false }\n", clash),
+            (
+                "class Coll[E] extends java.util.AbstractCollection[E]:
+  def iterator(): java.util.Iterator[E] = null
+  def size(): Int = 0
+  override def toArray[T](a: Array[T]): Array[T] = a\n",
+                "member overriding nothing",
+            ),
         ],
         &[
             "class L extends java.util.ArrayList[String] { override def add(o: String): Boolean = false }\n",

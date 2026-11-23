@@ -11,7 +11,8 @@ const MAX_ALIASES: u32 = 64;
 impl Universe {
     /// `t` with references resolved to their symbols, prefixes of classes and type parameters
     /// dropped, aliases (an abstract type's in its prefix, but `<FromJavaObject>`) and applied type
-    /// lambdas expanded and reduced, annotations removed and `ImpureX` read as `X`.
+    /// lambdas expanded and reduced, annotations removed and `ImpureX` read as `X`. An abstract
+    /// type overridden by an alias in its prefix takes the alias seen from the prefix.
     pub fn normalize(&mut self, t: TypeId) -> TypeId {
         self.normalize_within(t, MAX_ALIASES)
     }
@@ -68,7 +69,13 @@ impl Universe {
                                 if u.symbol(member).kind == Kind::Class {
                                     return Some(u.intern_type(Type::Sym(None, member)));
                                 }
-                                u.alias(member)?
+                                let alias = u.alias(member)?;
+                                match u.symbol(member).owner {
+                                    Some(o) if u.symbol(o).kind == Kind::Class => {
+                                        u.as_seen_from(alias, prefix, o)
+                                    }
+                                    _ => alias,
+                                }
                             }
                         };
                         Some(u.normalize_within(a, depth))

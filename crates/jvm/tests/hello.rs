@@ -144,6 +144,16 @@ fn imported_jdk_classes_shadow_scala_aliases_as_constructor_proxies() {
 }
 
 #[test]
+fn abstract_types_overridden_by_aliases_are_implemented_through_them() {
+    runs_on_the_jvm("aliasimplements", "aliasimplements");
+}
+
+#[test]
+fn inline_expansions_skip_constructor_parameters_of_subclasses() {
+    runs_on_the_jvm("inlineprivateparams", "inlineprivateparams");
+}
+
+#[test]
 fn an_imported_jdk_class_beside_an_outer_definition_of_its_name_is_ambiguous() {
     if Command::new("java").arg("-version").output().is_err() {
         eprintln!("no java on the PATH: skipped");
