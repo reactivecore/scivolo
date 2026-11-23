@@ -82,9 +82,7 @@ def compiled(name, groups, dir, options=None):
     if before is None:
         return ("earlier groups failed", why), []
     outcome = scivolo(key, groups[-1], [before], [])
-    if isinstance(outcome, tuple) and outcome[0] == "typer refused" and (
-        outcome[1] == "macro call" or outcome[1].startswith("a macro implementation the VM cannot run")
-    ):
+    if isinstance(outcome, tuple) and outcome[0] == "typer refused" and "macro" in outcome[1]:
         nir, why = native_earlier(name + split, groups, dir, options or [])
         if nir is None:
             return ("earlier groups failed", f"Scala Native: {why}"), []
