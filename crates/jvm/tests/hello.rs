@@ -1239,3 +1239,13 @@ fn implicit_values_fit_their_singleton_types() {
 fn value_classes_over_primitive_bounded_parameters_box_in_signatures() {
     runs_on_the_jvm("boundvalueclasses", "Boundvalueclasses");
 }
+
+#[test]
+fn members_of_flexible_abstract_types_are_found() {
+    runs_on_the_jvm("flexiblemembers", "flexiblemembers");
+}
+
+#[test]
+fn java_classes_qualify_callees_of_placeholder_functions() {
+    runs_on_the_jvm("javastaticplaceholders", "javastaticplaceholders");
+}
