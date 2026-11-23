@@ -66,7 +66,7 @@ def one(key):
     ref, why = oracle(key, files)
     if ref is None:
         return "scalac failed", why, []
-    out = scivolo(key, files, [], [], WORK / key / "out")
+    out = scivolo(key, files, [], WORK / key / "out")
     if isinstance(out, tuple):
         return "ours failed", f"{out[0]}: {out[1]}", []
     changes = [(str(n), first_change(d)) for n, d in jvm_check.compare(ref, out) if d]
