@@ -1324,11 +1324,12 @@ changes (`SHAREDterm` to the first expansion; ours copies them); a match type al
 sharing, not accepted (`just lib-tasty javalib`, groups in `tmp/lib/javalib/tasty-groups.txt`):
 a typed pattern's bind gets the glb of pattern and scrutinee where dotty's pattern type
 variables take their bounds from the scrutinee (`HashMap`, `PriorityQueue`,
-`PriorityBlockingQueue`) or where the pattern is an alias of a class the scrutinee's type
-derives from (`PipedReader`, `PipedInputStream`: `case e: InterruptedException` of `scala`'s
-alias); a bind of a scrutinee read from TASTy keeps the scrutinee's type by name in dotty
-(`Thread`); a Java annotation of a local value keeps its argument positional (`@SuppressWarnings`
-in `ConcurrentLinkedQueue`, `ConcurrentLinkedDeque`, `ScheduledThreadPoolExecutor`); a Scala
+`PriorityBlockingQueue`) and, in javalib only, where the pattern is `scala`'s alias
+`InterruptedException` (`PipedReader`, `PipedInputStream`; the JVM compiles it as dotty); a bind
+of a scrutinee read from TASTy keeps the scrutinee's type by name in dotty (`Thread`); in javalib
+only, `@SuppressWarnings(Array(...))` of a local value keeps its argument positional where dotty
+names it `value` (`ConcurrentLinkedQueue`, `ConcurrentLinkedDeque`,
+`ScheduledThreadPoolExecutor`; the JVM compiles it as dotty); a Scala
 method of an empty parameter list from TASTy is selected without its application
 (`FileTime`: `Instant.MIN.getEpochSecond`); `stackalloc`/`alloc` inline calls (`File`,
 `PosixFileAttributeViewImpl`, `WindowsDosFileAttributeView`); and single files (`ProcessExitCheckerFreeBSD`, `Files`, `ConcurrentHashMap`, `ForkJoinTask`, `Striped64`,
