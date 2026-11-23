@@ -92,9 +92,7 @@ impl Typer<'_> {
         same && pargs.len() == sargs.len()
             && pargs.iter().zip(&sargs).all(|(&p, &s)| match self.u.sym_ref(p) {
                 Some((None, b)) if syms.contains(&b) => match self.u.bounds(s) {
-                    Some((lo, hi)) => {
-                        self.u.class_symbol(lo) == Some(nothing) && self.u.class_symbol(hi) == Some(any)
-                    }
+                    Some((lo, hi)) => self.refers_to_class(lo, nothing) && self.refers_to_class(hi, any),
                     None => false,
                 },
                 _ => !self.refers_to(p, syms),
@@ -125,6 +123,16 @@ impl Typer<'_> {
         };
         let (_, hi) = self.u.bounds(info)?;
         (hi != sel).then_some(hi)
+    }
+
+    /// Whether `t` is a reference to class `c` itself, not to an abstract type bounded by it.
+    fn refers_to_class(&mut self, t: TypeId, c: SymbolId) -> bool {
+        let t = self.u.dealias(t);
+        match *self.u.ty(t) {
+            Type::Sym(_, s) => s == c,
+            Type::TypeRef(p, name) => self.u.resolve(p, name, true) == Some(c),
+            _ => false,
+        }
     }
 
     /// Of bound `old` and `new`, the one that implies the other, the lower bound by `lower`; `None`
