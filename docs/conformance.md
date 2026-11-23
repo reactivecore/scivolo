@@ -45,7 +45,7 @@ With the scalalib jar `just lib-jar scalalib` builds in place of the published o
 (`just lib-jar-report scalalib`), every test passes, fails and skips as above. That jar holds
 our NIR of all of scalalib's files lowered as one unit, as Scala Native's build compiles them, and
 the published NIR of the classes Scala Native takes from Scala 2.13. It lacks 91 NIR files of the
-published jar (case 1): 49 anonymous classes, 25 lambdas, 13 `ManifestFactory$*Manifest$`
+published jar (case 1): 49 anonymous classes, 25 lambdas, 14 `ManifestFactory$*Manifest$`
 objects, `RedBlackTree$partitioner$1$`, `TreeSet$sub$1$` and `Parser$ParseException`. Scala
 Native's build with Scala 3.9.0 (`just lib-oracle`, tmp/lib/sn/scalalib) emits none of them, and
 in the published jar no class outside the 91 refers to one (`just nir-dump` of each of its NIR
@@ -1345,9 +1345,11 @@ completes `CompoundProcess` first when a name lookup on `ProcessImpl`'s self typ
 `SingleDenotation.computeAsSeenFrom` forcing the class's info); our lookup does not complete
 member classes. `Process.scala`, `ProcessBuilderImpl.scala` and `ProcessImpl.scala` alone: dotty
 `$3$`, ours `$2$` for `DummyProcess`; without `Process.scala` both `$2$`. Case 1: private names,
-the same meaning. `DummyProcess`'s is a local of its constructor; `CompoundProcess`'s lazy value
-is referenced only by `ProcessImpl$CompoundProcess` and its companion's `VarHandle` of the
-same unit, and `ProcessImpl.scala` has no inline methods whose TASTy could refer to it.
+the same meaning. `DummyProcess`'s is a local of its constructor; `CompoundProcess`'s lazy value,
+its initializer's closures (static methods of `ProcessImpl`) and its companion's `VarHandle` are
+referenced only by the 5 other differing files, all of `ProcessImpl.scala`, which has no inline
+methods whose TASTy could refer to them; `ProcessImpl` and `CompoundProcess` are
+`private[process]`, so no source outside the package names them.
 
 ## Native executables
 
