@@ -1150,8 +1150,9 @@ just jvm-lib-jar scalalib       # its class files and TASTy as a library jar; tm
 `scivolo-jvm` writes class version 61 (Java 17) with stack map frames; its output is semantically
 equivalent to scalac 3.9.0's, not byte-identical, and scala-cli compiles against the jars it writes.
 
-Each test is compiled by `scivolo-jvm` (#142) and its `Test.main` called through reflection, as
-dotty's test runner calls it, on `java -Xverify:all`; its output is compared with dotty's `.check`
+Each test is compiled by `scivolo-jvm` (#142) and its `Test.main` called through reflection from
+a `URLClassLoader` over the test's class path, as dotty's test runner calls it, on
+`java -Xverify:all`; its output is compared with dotty's `.check`
 file (run-macros: the one recorded in `tests/dotty-checks` where that exists), compiled from the
 directory that holds `tests/`. Earlier compilation groups are compiled by scala-cli for the JVM;
 for a macro call also for Scala Native, whose NIR the macro runs from in the VM (ADR 0112).
@@ -1162,11 +1163,11 @@ Results:
 
 | Outcome | tests/run | tests/run-macros |
 |---|---:|---:|
-| passed | 1694 | 320 |
+| passed | 1695 | 320 |
 | wrong output | 0 | 0 |
 | verify error | 0 | 0 |
 | linkage error | 0 | 0 |
-| crashed | 1 | 0 |
+| crashed | 0 | 0 |
 | timeout | 0 | 0 |
 | frontend crashed | 0 | 0 |
 | jvm refused | 0 | 0 |
@@ -1177,8 +1178,6 @@ Results:
 
 - **Typer refused (run):** `i13332shapeless` and `typeCheckErrors`, as in the VM's report.
 - **Tests with Java sources:** all pass.
-- **Crash:** `lambda-serialization-gc` casts the application class loader to `URLClassLoader`,
-  which fails for scalac's class files too, as the runner does not load tests through one.
 - **Difference from dotty (open, not accepted):** a macro runs from its Scala Native build in the VM, so a
   macro implementation that reads the platform (`System.getProperty`, `scala.util.Properties`,
   runtime class names) sees Scala Native's; what it reflects on (`Symbol`s, types) is the JVM
