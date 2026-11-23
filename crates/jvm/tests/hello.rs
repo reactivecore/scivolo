@@ -1172,6 +1172,11 @@ fn members_both_sides_of_a_self_type_share_need_no_joint_member() {
 }
 
 #[test]
+fn java_fields_assigned_in_traits_extending_their_class_cast_this() {
+    runs_on_the_jvm("traitjavafields", "traitjavafields");
+}
+
+#[test]
 fn value_classes_over_value_classes_unbox_their_values() {
     runs_on_the_jvm("nestedvalueclasses", "Nestedvalueclasses");
 }
