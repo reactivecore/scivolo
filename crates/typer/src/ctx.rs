@@ -57,6 +57,8 @@ impl Mode {
     /// The class of a constructor proxy looked up by its name, where type aliases, which get no
     /// constructor proxies, are passed over (dotty's companion class of the proxy found).
     pub const PROXY_CLASS: Mode = Mode(262144);
+    /// The lookup of a name applied to arguments, `C(...)` (dotty's `FunOrPolyProto`).
+    pub const APPLIED_NAME: Mode = Mode(524288);
 
     pub fn is(self, m: Mode) -> bool {
         self.0 & m.0 != 0

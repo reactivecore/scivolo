@@ -21,7 +21,8 @@ impl Constraint {
     /// more deeply than `at` whose bounds refer to one by a new variable above it made `at` (dotty's
     /// `legalVar`); a type member of a local value by its alias, or by its bound where not
     /// invariant, an application of one by its alias, or by its upper bound applied where
-    /// covariant; an invariant argument by the wildcard of its avoided bounds where covariant.
+    /// covariant; an invariant argument by the wildcard of its avoided bounds where covariant; a
+    /// flexible type `T?` by `T` avoided, flexible.
     /// `None` if another such symbol remains.
     pub fn avoided(&mut self, u: &mut Universe, t: TypeId, at: At, v: i32) -> Option<TypeId> {
         if !self.refers_to_local(u, t, at, LOCAL_REF_DEPTH) {
@@ -146,6 +147,10 @@ impl Constraint {
             Type::And(a, b) => {
                 let (a, b) = (self.avoided(u, a, at, v)?, self.avoided(u, b, at, v)?);
                 Some(meet(u, a, b))
+            }
+            Type::Flexible(a) => {
+                let a = self.avoided(u, a, at, v)?;
+                Some(u.flexible(a))
             }
             Type::Or(a, b, soft) => {
                 let (a, b) = (self.avoided(u, a, at, v)?, self.avoided(u, b, at, v)?);

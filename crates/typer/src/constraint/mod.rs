@@ -253,6 +253,14 @@ impl TypeVars for Constraint {
         true
     }
 
+    fn harden(&mut self, v: VarId) {
+        let i = v.0 as usize;
+        if self.vars[i].instance.is_none() && !self.vars[i].hard && !self.propagating {
+            self.log.push((i, self.vars[i]));
+            self.vars[i].hard = true;
+        }
+    }
+
     fn add_upper(&mut self, u: &mut Universe, v: VarId, hi: TypeId) -> bool {
         let e = self.vars[v.0 as usize];
         if let Some(t) = e.instance {
