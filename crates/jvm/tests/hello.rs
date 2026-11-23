@@ -1345,6 +1345,11 @@ fn extractors_named_by_aliases_without_a_term_use_the_class_companion() {
 }
 
 #[test]
+fn universal_traits_completed_in_a_parent_cycle_keep_their_any_parent() {
+    runs_on_the_jvm("universalcycleparents", "universalcycleparents");
+}
+
+#[test]
 fn imported_terms_beat_constructor_proxies_of_the_package() {
     runs_on_the_jvm("importedproxyterms", "importedproxyterms.Test");
 }

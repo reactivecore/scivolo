@@ -57,6 +57,9 @@ UNITS = {
                  "scala/scala/scalanative/nio/fs/windows/WindowsPathParser.scala"]],
     "nativelib": [["scala-3/scala/scalanative/unsafe/UnsafePackageCompat.scala",
                    "scala/scala/scalanative/unsafe/package.scala", "scala/scala/scalanative/unsafe/Ptr.scala"]],
+    "scalalib": [["src/scala/quoted/ToExpr.scala", "src/scala/quoted/FromExpr.scala", "src/scala/Predef.scala",
+                  "src/scala/math/BigInt.scala", "src/scala/collection/Iterable.scala",
+                  "src/scala/collection/Factory.scala"]],
 }
 # The option that makes scivolo-jvm and scivolo-lower write the output of a unit's accepted files.
 LEAVE_OUT = "--leave-out-refused"

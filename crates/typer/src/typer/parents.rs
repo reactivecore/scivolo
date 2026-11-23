@@ -164,14 +164,15 @@ impl Typer<'_> {
     }
 
     /// Reports trait `cls` of definition `tree`, whose parents are set now, if its class parent
-    /// was taken as `Object` while they were completed and is another class.
+    /// was taken as `Object` while they were completed and is a subclass of `Object`.
     pub fn check_object_parent_assumed(&mut self, cls: SymbolId, tree: NodeId) {
         if !self.object_parents_assumed.contains(&cls) {
             return;
         }
         self.object_parents_assumed.retain(|&c| c != cls);
         let first = self.u.parents(cls).first().and_then(|&p| self.u.class_symbol(p));
-        if self.real_class_parent(first) != self.defn.object {
+        let real = self.real_class_parent(first);
+        if real != self.defn.object && self.u.derives_from(real, self.defn.object) {
             self.unsupported(tree, "class parent of a trait whose parents were being completed");
         }
     }
