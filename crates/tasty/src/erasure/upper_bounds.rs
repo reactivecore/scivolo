@@ -91,8 +91,7 @@ impl Universe {
 
                 let hi = u.upper_bound_except(applied, bounds, &seen);
                 let hi = u.bounds(hi).map_or(hi, |(_, hi)| hi);
-                let nothing = u.class_ref("scala.Nothing");
-                let bounded = u.intern_type(Type::Bounds(nothing, hi));
+                let bounded = u.intern_type(Type::Bounds(crate::NOTHING, hi));
                 Some(if u.is_generic(bounded) { bounded } else { hi })
             }
             Type::And(l, r) if u.scala2_erasure() => {
