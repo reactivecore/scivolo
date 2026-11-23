@@ -130,7 +130,10 @@ impl Inlining<'_> {
             let line = text.text[start..].lines().next().unwrap_or("").trim_end_matches([' ', '\n']);
             let column = text.column(offset);
             let (message, line) = (quoted(&e.message), quoted(line));
-            let kind = format!("{:?}", e.kind);
+            let kind = match e.kind {
+                ErrorKind::Parser => "Parser",
+                ErrorKind::Typer => "Typer",
+            };
             values.push(format!("{testing}.Error({message}, {line}, {column}, {testing}.ErrorKind.{kind})"));
         }
         let list = format!("_root_.scala.collection.immutable.List[{testing}.Error]({})", values.join(", "));
