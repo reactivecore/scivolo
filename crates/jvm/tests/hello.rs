@@ -1239,3 +1239,8 @@ fn implicit_values_fit_their_singleton_types() {
 fn value_classes_over_primitive_bounded_parameters_box_in_signatures() {
     runs_on_the_jvm("boundvalueclasses", "Boundvalueclasses");
 }
+
+#[test]
+fn unions_with_boxed_unit_erase_to_object() {
+    runs_on_the_jvm("boxedunitlubs", "boxedunitlubs");
+}
