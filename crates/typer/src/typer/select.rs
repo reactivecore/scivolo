@@ -133,7 +133,8 @@ impl Typer<'_> {
                 continue;
             }
             if self.extension_visible(&text, ctx)
-                && !(self.extensions_reject(qual, &text, ctx) && self.implicit_member_found(qual, &text, ctx))
+                && !(self.extensions_reject(qual, &text, pt, ctx)
+                    && self.implicit_member_found(qual, &text, ctx))
             {
                 if self.extension_ambiguous(&text, ctx)
                     && let Ok(Some(Viewed::Extension(c))) = self.viewed(qual, Goal::of_select(&text, pt), ctx)
