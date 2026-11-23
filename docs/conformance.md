@@ -1197,7 +1197,8 @@ A program prints what its `.check` says, except where Scala.js prints otherwise 
 `scivolo-js --link fast|full` links with the `scala-js-ld` of the distribution (none on Linux
 arm64) as scala-cli does, with Scala.js's libraries and the IR checker on;
 `crates/js/tests/link.rs` runs `moderate` in both modes and has scala-cli `--js` compile and run
-`tests/jvm/tastylib/user.scala` against the output directory of its library. A construct the
+`tests/jvm/tastylib/user.scala` against the output directory of its library (in CI on macOS,
+where scala-cli is fetched). A construct the
 generator does not support is refused by name (`tests/js/refused`).
 
 ### com-lihaoyi libraries from source
