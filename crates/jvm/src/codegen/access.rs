@@ -75,8 +75,8 @@ impl Gen<'_, '_> {
         }
         match qualifier {
             Some(q) if static_ => {
-                let class = self.l.tpd.sym(q).is_some_and(|s| self.l.u.is_class(s));
-                if !class && !lower::is_idempotent(self.l, q) {
+                let object = self.l.tpd.sym(q).is_some_and(|s| self.l.u.is_module(s) || self.l.u.is_class(s));
+                if !object && !lower::is_idempotent(self.l, q) {
                     return unsupported(self.l.tpd.span(q), "a static member of a qualifier with effects");
                 }
             }

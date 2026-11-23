@@ -18,3 +18,4 @@ object Test:
     made().init()
     println(made().init().get)
     println(Counter().init().get)
+    println(java.lang.Integer.parseInt("42"))
