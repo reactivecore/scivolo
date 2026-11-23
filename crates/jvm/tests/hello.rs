@@ -1259,3 +1259,18 @@ fn signatures_of_results_of_erased_context_functions_take_their_parameters() {
 fn objects_extending_jdk_classes_get_no_forwarders_to_their_fields() {
     runs_on_the_jvm("javafieldforwarders", "Javafieldforwarders");
 }
+
+#[test]
+fn unions_with_boxed_unit_erase_to_object() {
+    runs_on_the_jvm("boxedunitlubs", "boxedunitlubs");
+}
+
+#[test]
+fn extension_calls_of_the_implicit_scope_ignore_the_expected_type_until_adapted() {
+    runs_on_the_jvm("shownsettings", "shownsettings");
+}
+
+#[test]
+fn method_values_whose_member_does_not_take_the_parameters_convert_the_qualifier() {
+    runs_on_the_jvm("etaqualifiers", "etaqualifiers");
+}

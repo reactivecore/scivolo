@@ -5,7 +5,7 @@
 //! dotty's `ArrayConstructors` for `Array.ofDim`: `Array.ofDim[T](n)` of a non-generic `T` other
 //! than a value class is `new Array[T](n)`, of several dimensions
 //! `scala.runtime.Arrays.newArray(classOf[T], classOf[R], Array(n, ..))`, after the prefix of a
-//! selected `ofDim`.
+//! selected `ofDim`; on Scala.js, `new Array[T](n)` is `scala.runtime.Arrays.newArray` too.
 
 use super::walk::subtrees;
 use crate::Lower;
@@ -15,10 +15,11 @@ use syntax::ast::Span;
 use tasty::{Erased, Type, TypeId};
 use typer::tpd::{TNodeId, Tree};
 
-/// Rewrites the calls of `Array.ofDim` in class definition `td`.
+/// Rewrites the calls of `Array.ofDim`, and on Scala.js `new Array[T](n)`, in class definition
+/// `td`.
 pub fn transform(l: &mut Lower, td: TNodeId) {
     for t in subtrees(l.tpd, td) {
-        if let Some(new) = expanded(l, t) {
+        if let Some(new) = expanded(l, t).or_else(|| constructed(l, t)) {
             let span = l.tpd.span(t);
             l.copy_node(t, new);
             l.tpd.get_mut(t).span = span;
@@ -54,6 +55,31 @@ fn expanded(l: &mut Lower, t: TNodeId) -> Option<TNodeId> {
         Tree::Select { qualifier, .. } => Some(l.block(&[qualifier], new, span)),
         _ => Some(new),
     }
+}
+
+/// On Scala.js, builds the replacement of `t`, `new Array[T](n)` of a non-generic `T` other than
+/// a value class or `Unit`: `scala.runtime.Arrays.newArray(classOf[T], classOf[Array[T]],
+/// Array(n))`, which erasure casts where an array is expected.
+fn constructed(l: &mut Lower, t: TNodeId) -> Option<TNodeId> {
+    if l.backend != crate::Backend::Js {
+        return None;
+    }
+    let Tree::Apply { fun, args } = *l.tpd.tree(t) else { return None };
+    let fun = match *l.tpd.tree(fun) {
+        Tree::TypeApply { fun, .. } => fun,
+        _ => fun,
+    };
+    let Tree::Select { qualifier, .. } = *l.tpd.tree(fun) else { return None };
+    let (Tree::New { .. }, &[n]) = (l.tpd.tree(qualifier), l.tpd.items(args)) else { return None };
+    let tpe = l.tpd.tpe(t);
+    if !l.u.is_class_named(tpe, tasty::defn::ARRAY) {
+        return None;
+    }
+    let (_, &[elem]) = l.u.applied(tpe)? else { return None };
+    if is_generic(l, elem) || l.u.value_class(elem).is_some() || l.u.erase(elem) == Erased::Unit {
+        return None;
+    }
+    new_arrays(l, elem, tpe, &[n], l.tpd.span(t))
 }
 
 /// Whether `t` may be other than a class type (dotty's `TypeErasure.isGeneric`).

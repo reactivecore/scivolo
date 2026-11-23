@@ -61,9 +61,12 @@ impl Universe {
             | Type::Skolem(_, c)
             | Type::Rec(_, c) => self.prefix_owner(c),
             Type::Sym(_, s) => self.symbol_owner(s),
-            Type::TermRef(..) => {
+            Type::TermRef(p, _) => {
                 let term = self.resolve_ref(prefix)?;
-                self.symbol_owner(term)
+                match self.overriding_type(p, term) {
+                    Some(t) => self.symbol_owner(t),
+                    None => self.symbol_owner(term),
+                }
             }
             Type::Applied(..) => match self.dealias(prefix) {
                 d if d != prefix => self.prefix_owner(d),
@@ -71,6 +74,30 @@ impl Universe {
             },
             _ => self.class_symbol(prefix),
         }
+    }
+
+    /// The type member of the class of `prefix` that overrides the abstract type member of its
+    /// own class that value `term` has as its type, as `Ref.BT` for `p.binder` with `val binder:
+    /// BT` of `Bound` and `p: Ref`; `None` if `term`'s type is no such member, or one of an
+    /// enclosing class that `prefix`'s class does not derive from.
+    fn overriding_type(&mut self, prefix: TypeId, term: SymbolId) -> Option<SymbolId> {
+        if self.symbol(term).kind != Kind::Val || self.symbol(term).flags.has(OBJECT) {
+            return None;
+        }
+        let info = self.info(term);
+        let Type::Sym(Some(this), declared) = *self.types.get(info) else { return None };
+        let Type::This(this_class) = *self.types.get(this) else { return None };
+        if self.symbol(declared).kind != Kind::Type {
+            return None;
+        }
+        let this_class = self.class_symbol(this_class)?;
+        let owner = self.prefix_owner(prefix)?;
+        if !self.derives_from(owner, this_class) {
+            return None;
+        }
+        let name = self.symbol(declared).name.clone();
+        let found = self.member_where(owner, name.as_str(), |u, s| u.symbol(s).kind == Kind::Type);
+        found.into_iter().next().filter(|&s| s != declared)
     }
 
     /// The package or class whose members a path to `s` selects: `s` itself, an object's class,
