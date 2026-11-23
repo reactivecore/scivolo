@@ -100,6 +100,7 @@ impl Typer<'_> {
         let use_lower = from_below || self.open_vars(hi).contains(&v);
         let bound = self.with_refined_var_members(if use_lower { lo } else { hi }, forced);
         let inst = self.zonk(bound);
+        let inst = if use_lower { inst } else { self.constraint.met_upper(self.u, hi, inst) };
         let inst = self.with_match_alias_vars_defined(inst);
         let inst = self.simplified_inferred(inst);
         if !from_below {
