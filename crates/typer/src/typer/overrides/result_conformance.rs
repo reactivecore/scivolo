@@ -6,7 +6,7 @@
 
 use super::super::Typer;
 use super::clauses::{clause, clause_overrides, own_params_info, param_skolems, params_as_skolems};
-use crate::symbols::Completion;
+use super::overriding_aliases::conforms_overridden;
 use tasty::{Binder, Kind, SymbolId, Type, TypeId, Universe};
 
 /// Whether the result type of member `d` conforms to that of member `m`, both seen from the
@@ -114,22 +114,6 @@ fn complete_base_classes(t: &mut Typer<'_>, ty: TypeId) {
     }
 }
 
-/// Whether `a` conforms to `b`, else with the abstract types they refer to replaced by the aliases
-/// overriding them in the class of `site`.
-pub fn conforms_overridden(t: &mut Typer<'_>, site: TypeId, a: TypeId, b: TypeId) -> bool {
-    if t.conforms(a, b) {
-        return true;
-    }
-    complete_overriders(t, site, &[a, b]);
-    t.complete_refined_members(a, b);
-    if t.conforms(a, b) {
-        return true;
-    }
-    let overridden = |t: &mut Typer<'_>, ty: TypeId| t.u.map_type(ty, &mut |u, x| u.overriding_member(x));
-    let (a, b) = (overridden(t, a), overridden(t, b));
-    t.conforms(a, b)
-}
-
 /// `ty` without its annotations, as capture sets.
 fn strip_annotations(u: &mut Universe, ty: TypeId) -> TypeId {
     u.map_type(ty, &mut |u, x| match *u.ty(x) {
@@ -154,43 +138,6 @@ fn param_paths_named(u: &mut Universe, ty: TypeId) -> TypeId {
         let name = u.interned_name(s);
         Some(u.intern_type(Type::TypeRef(p, name)))
     })
-}
-
-/// Completes the type members of the unit in the base classes of `site`'s class and of the
-/// classes of the prefixes on which `types` refer to abstract types, named as those types.
-fn complete_overriders(t: &mut Typer<'_>, site: TypeId, types: &[TypeId]) {
-    let (mut names, mut prefixes) = (Vec::new(), vec![site]);
-    for &ty in types {
-        t.u.map_type(ty, &mut |u, x| {
-            if let Type::Sym(Some(p), s) = *u.ty(x)
-                && u.symbol(s).kind == Kind::Type
-            {
-                names.push(u.symbol(s).name.clone());
-                prefixes.push(match *u.ty(p) {
-                    Type::This(c) => c,
-                    _ => p,
-                });
-            }
-            None
-        });
-    }
-    let classes: Vec<SymbolId> = prefixes.into_iter().filter_map(|p| t.u.class_symbol(p)).collect();
-    for cls in classes {
-        complete_named_types(t, cls, &names);
-    }
-}
-
-/// Completes the pending type members named `names` of the unit in the base classes of `cls`.
-fn complete_named_types(t: &mut Typer<'_>, cls: SymbolId, names: &[String]) {
-    for b in t.u.linearization(cls) {
-        let decls = t.u.symbol(b).decls.clone();
-        for d in decls {
-            let pending = matches!(t.syms.completions.get(&d), Some(Completion::Pending { .. }));
-            if pending && t.u.symbol(d).kind == Kind::Type && names.contains(&t.u.symbol(d).name) {
-                t.complete(d);
-            }
-        }
-    }
 }
 
 /// `ty` with its references to the parameters of type clauses `clauses` (binder, size), in order,
