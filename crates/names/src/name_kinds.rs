@@ -33,6 +33,8 @@ pub const TEMP_RESULT: &str = "ev$";
 pub const TERM_FILLER: &str = "_$";
 /// The separator of a default getter's name.
 pub const DEFAULT_GETTER: &str = "$default$";
+/// The suffix of a value class's extension method's name.
+pub const EXT_METH: &str = "$extension";
 /// A constructor's name `<init>` as part of another name.
 pub const DEFAULT_GETTER_INIT: &str = "$lessinit$greater";
 /// The prefix of the type tags of a specialized name, after the name.
@@ -120,7 +122,7 @@ pub fn default_getter(name: &str, n: usize) -> String {
 
 /// Builds the name of the extension method of value class method `name` (dotty's `ExtMethName`).
 pub fn ext_meth(name: &str) -> String {
-    format!("{name}$extension")
+    format!("{name}{EXT_METH}")
 }
 
 /// Builds the name of a forwarder to parameter accessor `name` (dotty's `ParamAccessorName`).
