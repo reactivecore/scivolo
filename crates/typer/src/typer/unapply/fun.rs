@@ -21,7 +21,8 @@ const NO_EXTRACTOR_METHOD: &str = "extractor without unapply";
 
 impl UnapplyPattern {
     /// Selects the extractor method of `qual` as `select_unapply` does or, if that fails with
-    /// errors or `qual` has no `unapply` or `unapplySeq` and `qual` names a type alias of a
+    /// errors or a missing member, as `untpd.GenericApply` for an alias `GenericApply` without a
+    /// term, or `qual` has no `unapply` or `unapplySeq` and `qual` names a type alias of a
     /// class, that of the class's companion object, as `Block` for
     /// `type Block = Trees.Block[Int]`; the errors of the first try if both fail. Each failed try
     /// followed by another has its changes to the constraint and the implicit dictionary undone.
