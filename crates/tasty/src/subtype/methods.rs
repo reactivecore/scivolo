@@ -1,0 +1,69 @@
+// Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
+//   compiler/src/dotty/tools/dotc/core/TypeComparer.scala
+//! Method types against method types (dotty's `compareMethod`, `matchingMethodParams` and the
+//! `isSubInfo` of `hasMatchingMember`).
+
+use super::Cmp;
+use crate::types::{Type, TypeId};
+
+/// Two method types with the parameters of the right one renamed to those of the left one.
+struct Aligned {
+    left: Vec<TypeId>,
+    right: Vec<TypeId>,
+    results: [TypeId; 2],
+}
+
+impl Cmp<'_> {
+    /// Determines whether method type `a` is below method type `b`: parameter types the same, `b`
+    /// implicit only if `a` is, results below each other (dotty's `compareMethod`).
+    pub fn compare_methods(&mut self, a: TypeId, b: TypeId) -> bool {
+        let Some(m) = self.aligned(a, b) else { return false };
+        if !m.left.iter().zip(&m.right).all(|(&x, &y)| self.recur_frozen(x, y) && self.recur_frozen(y, x)) {
+            return false;
+        }
+        self.recur(m.results[0], m.results[1])
+    }
+
+    /// Determines whether member info `a` implements refinement info `b`, both method types: each
+    /// parameter type of `b` below that of `a` with the constraint frozen, the result infos below
+    /// each other, curried methods clause by clause (dotty's relaxed `isSubInfo` of
+    /// `hasMatchingMember`, contravariant in the parameter types).
+    pub fn method_info_conforms(&mut self, a: TypeId, b: TypeId) -> bool {
+        let Some(m) = self.aligned(a, b) else { return false };
+        if !m.left.iter().zip(&m.right).all(|(&x, &y)| self.recur_frozen(y, x)) {
+            return false;
+        }
+        let [r1, r2] = m.results;
+        match (self.u.ty(r1), self.u.ty(r2)) {
+            (Type::Method { .. }, Type::Method { .. }) => self.method_info_conforms(r1, r2),
+            _ => self.recur_fresh(r1, r2),
+        }
+    }
+
+    /// `a` and `b` aligned, if both are method types with as many parameters and `b` is implicit
+    /// only if `a` is.
+    fn aligned(&mut self, a: TypeId, b: TypeId) -> Option<Aligned> {
+        let Type::Method { binder: b1, params: p1, result: r1, implicit: i1, .. } = *self.u.ty(a) else {
+            return None;
+        };
+        let Type::Method { binder: b2, params: p2, result: r2, implicit: i2, .. } = *self.u.ty(b) else {
+            return None;
+        };
+        let (p1, p2) = (self.u.params_of(p1).to_vec(), self.u.params_of(p2).to_vec());
+        if p1.len() != p2.len() || !i1 && i2 {
+            return None;
+        }
+        let names: Vec<_> = p2.iter().map(|&(n, _)| n).collect();
+        let refs: Vec<TypeId> =
+            (0..p1.len() as u32).map(|i| self.u.intern_type(Type::Param(b1, i))).collect();
+        let own = |s: &mut Self, t: TypeId| s.u.param_syms_as_refs(t, &p1, b1);
+        let theirs = |s: &mut Self, t: TypeId| {
+            let t = s.u.param_syms_as_refs(t, &p2, b2);
+            s.u.subst(t, b2, &names, &refs)
+        };
+        let left = p1.iter().map(|&(_, x)| own(self, x)).collect();
+        let right = p2.iter().map(|&(_, y)| theirs(self, y)).collect();
+        let results = [own(self, r1), theirs(self, r2)];
+        Some(Aligned { left, right, results })
+    }
+}

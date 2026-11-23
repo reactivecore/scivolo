@@ -124,7 +124,10 @@ impl Universe {
         };
         let base = self.symbol(s).owner?;
         let widened = self.widen(declared);
-        let declared = self.dealias(widened);
+        let mut declared = self.dealias(widened);
+        while let Type::Refined(parent, ..) | Type::Rec(_, parent) = *self.ty(declared) {
+            declared = self.dealias(parent);
+        }
         let cls = self.class_symbol(declared).filter(|&c| c != base && self.derives_from(c, base))?;
         Some((cls, base))
     }

@@ -36,8 +36,9 @@ impl Cmp<'_> {
     /// Determines whether method `m`, of info `have`, may implement the method the last refinement
     /// of `refined` declares: in a bound or self type, if the refined type's class has a member of
     /// that name, so no reflection is needed, or dispatches without parameter types, or if `m` as
-    /// declared has the parameter signature of the refinement.
-    pub fn signatures_ok(&mut self, m: SymbolId, have: TypeId, refined: TypeId) -> bool {
+    /// declared (`have` for a refinement, `m` `None`) has the parameter signature of the
+    /// refinement.
+    pub fn signatures_ok(&mut self, m: Option<SymbolId>, have: TypeId, refined: TypeId) -> bool {
         let Type::Refined(_, name, want) = *self.u.ty(refined) else { return true };
         let (Type::Method { .. }, Type::Method { .. }) = (*self.u.ty(have), *self.u.ty(want)) else {
             return true;
@@ -55,11 +56,11 @@ impl Cmp<'_> {
         {
             return true;
         }
-        let mut declared = self.u.info(m);
+        let mut declared = m.map_or(have, |m| self.u.info(m));
         if let Type::Poly { result, .. } = *self.u.ty(declared) {
             declared = result;
         }
-        let scala2 = self.u.erased_as_scala2(m);
+        let scala2 = m.is_some_and(|m| self.u.erased_as_scala2(m));
         match (self.u.info_signature(declared, scala2), self.u.info_signature(want, false)) {
             (Some((p1, _)), Some((p2, _))) => p1 == p2 || self.has_type_var(want),
             _ => false,

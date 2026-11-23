@@ -32,7 +32,7 @@ impl Cmp<'_> {
                         },
                         None => have,
                     };
-                    if self.sub_info(a, have, info) {
+                    if self.sub_info(a, have, info) && self.signatures_ok(None, have, refined) {
                         return true;
                     }
                     if self.u.bounds(have).is_none() {
@@ -74,7 +74,7 @@ impl Cmp<'_> {
             }
             let have = self.u.member_info(site, m);
             let expr = self.member_as_expr(m, have, info);
-            self.sub_info(a, expr, info) && self.signatures_ok(m, have, refined)
+            self.sub_info(a, expr, info) && self.signatures_ok(Some(m), have, refined)
                 || self.abstract_member_matches(a, m, have, info)
                 || self.stable_member_matches(a, m, info)
         })
@@ -139,6 +139,7 @@ impl Cmp<'_> {
                 let ((lo1, hi1), (lo2, hi2)) = (bounds(self, have), bounds(self, want));
                 self.recur_fresh(lo2, lo1) && self.recur_fresh(hi1, hi2)
             }
+            (Type::Method { .. }, Type::Method { .. }) => self.method_info_conforms(have, want),
             (_, Type::Method { .. } | Type::Poly { .. }) => self.recur_fresh(have, want),
             (Type::Method { params, result, .. }, Type::ByName(want))
                 if self.u.params_of(params).is_empty() =>
