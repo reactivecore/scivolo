@@ -990,10 +990,11 @@ Refusals and differences of the frontend and the lowering:
   dotty does (count, columns, kinds, the last reported first), and is refused for errors after
   a construct the typer refuses, of desugaring, or outside the code. Their messages are ours (a
   compile error may have another message). Code that is not a constant string is an error
-  without dotty's `but was:` and the argument's tree, so dotty's `tests/run/typeCheckErrors`
-  prints `Error(argument to compileError must be a statically known String,…)` for
-  `Error(argument to compileError must be a statically known String but was: augmentString("1")
-  * 2,…)`.
+  whose `but was:` shows the argument as `codeOf` does, and is left out for an argument
+  `codeOf` refuses. Open, not accepted: dotty lists an error of an inline expansion in an
+  argument of an overloaded method twice, we once; with `inline def inner(): Int =
+  compiletime.error("inner")` and `inline def outer(): Int = 1 + inner()`,
+  `typeCheckErrors("outer()")` is two `Error(inner,outer(),…)` in dotty, one in ours.
 - **Macro annotations.** Refused: arguments other than literals or in several lists; on a
   definition the typer did not type (in a quote or library inline body), arguments at all; a class
   with an outer instance or erased parameters; a result that drops the annotated definition, returns
@@ -1081,8 +1082,6 @@ Results:
 | **total** | **1711** |
 
 - **Typer refused:** an inline expansion of a type referring to a binding (`i13332shapeless`).
-- **Wrong output:** `typeCheckErrors`, whose message for code that is not a constant string is
-  ours (`typeChecks` above).
 - `Runtime.totalMemory`,
   `maxMemory` and `freeMemory`, which Scala Native's javalib lacks and the overlay adds (ADR
   0008), are typed through `libs/jdk-stubs/JdkMemberDeclarations.scala`.
@@ -1163,7 +1162,6 @@ Results:
 | **total** | **1711** | **321** |
 
 - **Typer refused (run):** `i13332shapeless`, as in the VM's report.
-- **Wrong output (run):** `typeCheckErrors`, as in the VM's report.
 - **Tests with Java sources:** all pass.
 - **Crash:** `lambda-serialization-gc` casts the application class loader to `URLClassLoader`,
   which fails for scalac's class files too, as the runner does not load tests through one.

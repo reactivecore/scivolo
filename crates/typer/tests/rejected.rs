@@ -92,7 +92,7 @@ fn type_checks_of_code_that_is_not_a_constant_string() {
         &[(
             "import scala.compiletime.testing.typeChecks
 def g(x: String): Boolean = typeChecks(x)\n",
-            "argument to compileError must be a statically known String",
+            "argument to compileError must be a statically known String but was: x",
         )],
         &["import scala.compiletime.testing.typeChecks
 def g(): Boolean =

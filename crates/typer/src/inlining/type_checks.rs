@@ -11,7 +11,7 @@ use syntax::source::SourceFile;
 use tasty::tags::INLINE;
 use tasty::{Kind, SymbolId};
 
-/// The error for code of `typeChecks` that is not a constant string; dotty's adds the argument.
+/// The error for code of `typeChecks` that is not a constant string, before the argument shown.
 const NOT_CONSTANT: &str = "argument to compileError must be a statically known String";
 
 /// What reported an error of the code of `typeChecks` (`scala.compiletime.testing.ErrorKind`).
@@ -63,7 +63,11 @@ impl Inlining<'_> {
             code = inlined?;
         }
         let Some(C::String(code)) = self.code_constant(code) else {
-            self.error(self.tpd.span(self.stripped(underlying)), NOT_CONSTANT.to_owned());
+            let message = match self.code(underlying, false) {
+                Some(shown) => format!("{NOT_CONSTANT} but was: {shown}"),
+                None => NOT_CONSTANT.to_owned(),
+            };
+            self.error(self.tpd.span(self.stripped(underlying)), message);
             return Ok((String::new(), Some(Vec::new())));
         };
         let code = String::from_utf16_lossy(&code);
