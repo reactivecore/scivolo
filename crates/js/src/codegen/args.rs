@@ -80,7 +80,7 @@ impl Gen<'_, '_> {
 
     /// Finds in `t` an array literal a `ScalaRunTime` method wraps, each possibly cast: the
     /// wrapping call, the literal and the index of the method in `WRAPPERS`.
-    fn wrapped_literal(&self, t: TNodeId) -> Option<(TNodeId, TNodeId, usize)> {
+    pub fn wrapped_literal(&self, t: TNodeId) -> Option<(TNodeId, TNodeId, usize)> {
         let wrap = self.uncast(t);
         let T::Apply { fun, args } = *self.l.tpd.tree(wrap) else { return None };
         let m = self.l.tpd.sym(fun)?;

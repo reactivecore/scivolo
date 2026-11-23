@@ -31,9 +31,23 @@ fn original_name(name: &str, owner: &str) -> OriginalName {
             let getter = name.strip_suffix(name_kinds::SETTER_SUFFIX).unwrap_or(name);
             format!("{getter}{}", tasty::encode(name_kinds::SETTER_SUFFIX))
         }
-        false => unexpanded(name, owner).to_owned(),
+        false => constructor_lambda(unexpanded(name, owner)),
     };
     (original != tasty::encode(name)).then(|| original.into())
+}
+
+/// Spells the constructor's `$lessinit$greater$` after the `_$`s of an unexpanded lambda name
+/// `_$$lessinit$greater$$anonfun$1` as `$init$$`, the name the lambda had before its expansion.
+fn constructor_lambda(name: &str) -> String {
+    let rest = name.trim_start_matches(name_kinds::TERM_FILLER);
+    let filler = &name[..name.len() - rest.len()];
+    let init = name_kinds::unique_prefix(name_kinds::DEFAULT_GETTER_INIT);
+    match rest.strip_prefix(init.as_str()) {
+        Some(lambda) if !filler.is_empty() => {
+            [filler, &name_kinds::unique_prefix(nme::TRAIT_CONSTRUCTOR), lambda].concat()
+        }
+        _ => name.to_owned(),
+    }
 }
 
 /// Strips from `name` the prefix of its expansion by the class of binary name `owner`, its

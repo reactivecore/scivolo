@@ -103,6 +103,15 @@ impl OverrideChecks {
         }
     }
 
+    /// The prefix to match the class's members from: its `this` if it has a self type, whose
+    /// members its members' types may name, else the class.
+    fn matching_site(&self, t: &mut Typer<'_>) -> TypeId {
+        match t.u.given_self_type(self.cls) {
+            Some(_) => t.u.intern_type(tasty::Type::This(self.site)),
+            None => self.site,
+        }
+    }
+
     /// Whether the class is neither abstract, a trait nor annotated by a macro.
     fn is_concrete(&self, t: &mut Typer<'_>) -> bool {
         let class = t.u.symbol(self.cls);
@@ -140,13 +149,15 @@ fn has_default_args(syms: &Syms, def: SymbolId) -> bool {
     clauses.into_iter().flatten().flatten().any(|p| syms.flags.get(p).is_some_and(|fl| fl.is(f::HAS_DEFAULT)))
 }
 
-/// The term members of class `c` named `name` that a subclass can override.
-fn overridable(u: &Universe, c: SymbolId, name: &str) -> Vec<SymbolId> {
+/// The term members of class `c` named `name` that a subclass can override, those of a JDK class
+/// of the library as its class file declares them.
+fn overridable(u: &mut Universe, c: SymbolId, name: &str) -> Vec<SymbolId> {
+    let decls = u.jdk_viewed_decls(c);
     let keep = |&&d: &&SymbolId| {
         let s = u.symbol(d);
         s.name == name && s.is_term_member() && !s.is_private()
     };
-    u.symbol(c).decls.iter().filter(keep).copied().collect()
+    decls.iter().filter(keep).copied().collect()
 }
 
 /// Whether `cls` or one of its declarations has a macro annotation.

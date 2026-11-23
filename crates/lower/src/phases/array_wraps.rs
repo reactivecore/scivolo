@@ -8,7 +8,7 @@
 use crate::{Lower, Result, unsupported};
 use names::nme;
 use syntax::ast::Span;
-use tasty::{Binder, Erased, Kind, Type, TypeId};
+use tasty::{Binder, Erased, Kind, SymbolId, Type, TypeId};
 use typer::tpd::{TNodeId, Tree};
 
 /// The classes whose arrays `ScalaRunTime` wraps by their own method.
@@ -104,8 +104,7 @@ pub fn array_of(l: &mut Lower, elem: TypeId) -> TypeId {
 
 /// The `ScalaRunTime` method wrapping an array of `elem` (dotty's `wrapArrayMethodName`).
 fn wrapper(l: &mut Lower, elem: TypeId) -> String {
-    let elem = l.u.dealias(elem);
-    let Some(class) = l.u.class_symbol(elem).filter(|&c| l.u.symbol(c).kind == Kind::Class) else {
+    let Some(class) = element_class(l, elem) else {
         return nme::GENERIC_WRAP_ARRAY.into();
     };
     let name = l.u.full_name(class);
@@ -115,4 +114,21 @@ fn wrapper(l: &mut Lower, elem: TypeId) -> String {
     let value_class = l.u.defn().any_val.is_some_and(|v| l.u.derives_from(class, v));
     let generic = value_class || NOT_RUNTIME.contains(&name.as_str());
     if generic { nme::GENERIC_WRAP_ARRAY } else { nme::WRAP_REF_ARRAY }.into()
+}
+
+/// The class of element type `t`, its singleton types widened, of a match type its bound's, of a union
+/// the class both its parts have (dotty's `classSymbol`, but for unions of different classes,
+/// whose join it takes).
+fn element_class(l: &mut Lower, t: TypeId) -> Option<SymbolId> {
+    let t = l.u.widen(t);
+    let t = l.u.dealias(t);
+    match *l.u.ty(t) {
+        Type::Or(a, b, _) => {
+            let a = element_class(l, a)?;
+            return (element_class(l, b)? == a).then_some(a);
+        }
+        Type::Match { bound, .. } => return element_class(l, bound),
+        _ => {}
+    }
+    l.u.class_symbol(t).filter(|&c| l.u.symbol(c).kind == Kind::Class)
 }

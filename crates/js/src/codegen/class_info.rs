@@ -31,7 +31,7 @@ impl Gen<'_, '_> {
 
     /// Determines the traits class `c` inherits but through its superclass, in declaration order
     /// (dotty's `directlyInheritedTraits`), each erased: `FunctionXXL` for a function trait of more
-    /// parameters.
+    /// parameters; those erased to `Object` are dropped, as erasure drops them from the parents.
     pub fn interfaces(&mut self, c: SymbolId, pos: &Position) -> Result<Vec<ClassIdent>> {
         let superclass = self.superclass(c);
         let any_val = self.l.u.defn().any_val;
@@ -44,6 +44,7 @@ impl Gen<'_, '_> {
             let name = self.l.u.full_name(t);
             let erased = self.l.u.class_ref(&name);
             out.push(match self.l.u.erase(erased) {
+                Erased::Class(e) if e == tasty::defn::OBJECT => continue,
                 Erased::Class(e) if e != name => {
                     ClassIdent { name: ir(ClassName::new(e))?, pos: pos.clone() }
                 }

@@ -67,15 +67,16 @@ fn bounds_contain(t: &mut Typer<'_>, (ia, ib): (TypeId, TypeId)) -> bool {
 }
 
 /// The lower and upper bound of type member or parameter info `info`, those of a higher-kinded
-/// one as type lambdas.
+/// one as type lambdas, but a lower bound `Nothing` (dotty's `HKTypeLambda.boundsFromParams`).
 pub fn split_bounds(t: &mut Typer<'_>, info: TypeId) -> Option<(TypeId, TypeId)> {
     match *t.u.ty(info) {
         Type::Alias(a) => Some((a, a)),
         Type::Bounds(lo, hi) => Some((lo, hi)),
         Type::Lambda { binder, params, result } => Some(match t.u.bounds(result) {
             Some((lo, hi)) => {
+                let nothing = t.u.is_nothing_ref(lo) || t.u.resolve_ref(lo) == Some(t.u.defn().nothing);
                 let mut lambda = |x| t.u.intern_type(Type::Lambda { binder, params, result: x });
-                (lambda(lo), lambda(hi))
+                (if nothing { lo } else { lambda(lo) }, lambda(hi))
             }
             None => (info, info),
         }),

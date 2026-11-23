@@ -948,3 +948,13 @@ fn imported_constructor_proxies_beside_outer_terms_of_their_names() {
         &[&unshadowed],
     );
 }
+
+#[test]
+fn package_constructor_proxies_applied_beside_imported_terms_with_apply() {
+    let holder =
+        "package pb\nobject Holder { object K { def apply(s: String): String = s } }\nimport Holder.*\n";
+    let class = "class K(val reason: String)\n";
+    let applied = format!("{holder}{class}object Test:\n  def run = K(\"y\")\n");
+    let selected = format!("{holder}{class}object Test:\n  def run = K.apply(\"y\")\n");
+    check(&[(&applied, "unsupported constructor proxy shadowing a term")], &[&selected]);
+}

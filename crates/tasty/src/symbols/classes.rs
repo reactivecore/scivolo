@@ -23,13 +23,19 @@ impl Universe {
             Some((file, id)) if self.symbol(c).kind == Kind::Class => self.decode_parents(file, id),
             _ => Vec::new(),
         };
+        self.adjust_for_boxed_unit(c, &mut parents);
+        self.parents.insert(c, parents.clone());
+        parents
+    }
+
+    /// Drops `java.io.Serializable` from `parents` of class `c` if it is `BoxedUnit` (dotty's
+    /// `adjustForBoxedUnit`).
+    pub fn adjust_for_boxed_unit(&mut self, c: SymbolId, parents: &mut Vec<TypeId>) {
         if self.full_name(c) == super::defn::BOXED_UNIT {
             parents.retain(|&p| {
                 self.class_symbol(p).is_none_or(|p| self.full_name(p) != "java.io.Serializable")
             });
         }
-        self.parents.insert(c, parents.clone());
-        parents
     }
 
     fn decode_parents(&mut self, file: FileId, typedef: NodeId) -> Vec<TypeId> {

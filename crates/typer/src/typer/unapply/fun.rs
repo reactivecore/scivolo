@@ -3,6 +3,7 @@
 //! The selection of `C.unapply` or `C.unapplySeq` (dotty's `trySelectUnapply`).
 
 use super::super::implicits::Goal;
+use super::super::not_a_member::MEMBER_NOT_FOUND;
 use super::super::{Pt, Typer};
 use super::eta_extract::eta_may_extract;
 use super::{UnapplyPattern, proto};
@@ -20,7 +21,8 @@ const NO_EXTRACTOR_METHOD: &str = "extractor without unapply";
 
 impl UnapplyPattern {
     /// Selects the extractor method of `qual` as `select_unapply` does or, if that fails with
-    /// errors or `qual` has no `unapply` or `unapplySeq` and `qual` names a type alias of a
+    /// errors or a missing member, as `untpd.GenericApply` for an alias `GenericApply` without a
+    /// term, or `qual` has no `unapply` or `unapplySeq` and `qual` names a type alias of a
     /// class, that of the class's companion object, as `Block` for
     /// `type Block = Trees.Block[Int]`; the errors of the first try if both fail. Each failed try
     /// followed by another has its changes to the constraint and the implicit dictionary undone.
@@ -28,13 +30,18 @@ impl UnapplyPattern {
         let (reported, unsupported) = (t.diags.items.len(), t.unsupported.clone());
         let (before, dictionary) = (t.constraint.attempt(), t.history.snapshot());
         let first = self.select_unapply(t, qual, true);
-        let failed = match first {
-            Ok(_) => has_errors_since(t, reported),
-            Err(what) => what == NOT_AN_EXTRACTOR || what == NO_EXTRACTOR_METHOD,
-        };
-        if !failed || t.unsupported != unsupported {
+        let first_refusal = t.unsupported.clone();
+        let missing =
+            unsupported.is_none() && first_refusal.as_ref().is_some_and(|(_, w)| w == MEMBER_NOT_FOUND);
+        let failed = missing
+            || match first {
+                Ok(_) => has_errors_since(t, reported),
+                Err(what) => what == NOT_AN_EXTRACTOR || what == NO_EXTRACTOR_METHOD,
+            };
+        if !failed || t.unsupported != unsupported && !missing {
             return first;
         }
+        t.unsupported = unsupported.clone();
 
         let first_diags = t.diags.items[reported..].to_vec();
         t.retract_diags(reported);
@@ -55,6 +62,7 @@ impl UnapplyPattern {
         if first == Err(NO_EXTRACTOR_METHOD) {
             return self.select_unapply(t, qual, false);
         }
+        t.unsupported = first_refusal;
         alias?;
 
         let completed = t.diags.items.split_off(kept);

@@ -1,9 +1,9 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/typer/Typer.scala
 
-use super::Typer;
 use super::find_ref::{AMBIGUOUS_REFERENCE, Name, Prec};
-use crate::ctx::{Ctx, Level, LevelId};
+use super::{Pt, Typer};
+use crate::ctx::{Ctx, Level, LevelId, Mode};
 use tasty::{Kind, SymbolId};
 
 impl Typer<'_> {
@@ -56,5 +56,14 @@ impl Typer<'_> {
             level = self.levels.outer(o);
         }
         false
+    }
+}
+
+/// Gives `ctx` for the lookup of a name of expected type `pt`, marked as applied where `pt`
+/// is an application, where a package's constructor proxy beats an imported term.
+pub fn applied_name(pt: Pt, ctx: Ctx) -> Ctx {
+    match pt {
+        Pt::Fun(_) | Pt::PolyFun(_) => ctx.adding(Mode::APPLIED_NAME),
+        _ => ctx,
     }
 }

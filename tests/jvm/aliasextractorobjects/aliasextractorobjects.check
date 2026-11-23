@@ -1,0 +1,1 @@
+List(Apply(f, List(x)), Apply(Apply(f, List(x)), List()))

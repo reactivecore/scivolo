@@ -191,20 +191,24 @@ impl Gen<'_, '_> {
         s.tree.is_none() && s.owner.is_some_and(made_in)
     }
 
-    /// Whether `m` is a method or a getter, defined in this unit or in a library.
+    /// Whether `m` is a method or a getter, defined in this unit or in a library; a Java field is
+    /// neither.
     fn is_method_member(&self, m: SymbolId) -> bool {
         let s = self.l.u.symbol(m);
         let library = s.tree.is_some();
-        s.kind == Kind::Def || s.flags.has(FIELDaccessor) || library && s.kind == Kind::Val
+        let accessor = s.flags.has(FIELDaccessor) || library && s.kind == Kind::Val;
+        s.kind == Kind::Def || accessor && !lower::is_java_field(self.l.u, m)
     }
 
     /// Whether a forwarder calls member method `m`: neither deferred, a constructor, private,
-    /// protected, Java package-private, static, a macro, inline, erased, lifted, nor of an
-    /// expanded name (a trait setter's name is not one, though the name of its value may be).
+    /// protected, Java package-private, static, a macro, inline, erased, lifted, nor, but on
+    /// Scala.js, of an expanded name (a trait setter's name is not one, though the name of its
+    /// value may be).
     fn has_forwarder(&mut self, m: SymbolId) -> bool {
         let s = self.l.u.symbol(m);
         let excluded = [PRIVATE, PROTECTED, PROTECTEDqualified, STATIC, MACRO, INLINE];
-        let expanded = s.name.contains(name_kinds::EXPAND_SEPARATOR)
+        let expanded = self.l.backend != lower::Backend::Js
+            && s.name.contains(name_kinds::EXPAND_SEPARATOR)
             && !s.name.contains(name_kinds::TRAIT_SETTER_SEPARATOR);
         let package_private = s.flags.has(PRIVATEqualified) && self.l.u.is_java_defined(m);
         let excluded = excluded.iter().any(|&f| s.flags.has(f)) || expanded || package_private;
