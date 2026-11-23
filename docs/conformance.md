@@ -1326,18 +1326,14 @@ differences left: an inline call's expansions share the parts of the inline body
 changes (`SHAREDterm` to the first expansion; ours copies them); a match type alias keeps its
 `MATCHtpt` tree where ours pickles its type (clib `stdatomicExt`). Open differences beyond
 sharing, not accepted (`just lib-tasty javalib`, groups in `tmp/lib/javalib/tasty-groups.txt`):
-a typed pattern's bind gets the glb of pattern and scrutinee where dotty's pattern type
-variables take their bounds from the scrutinee (`HashMap`, `PriorityQueue`,
-`PriorityBlockingQueue`) and, in javalib only, where the pattern is `scala`'s alias
-`InterruptedException` (`PipedReader`, `PipedInputStream`; the JVM compiles it as dotty); a bind
-of a scrutinee read from TASTy keeps the scrutinee's type by name in dotty (`Thread`); in javalib
-only, `@SuppressWarnings(Array(...))` of a local value keeps its argument positional where dotty
-names it `value` (`ConcurrentLinkedQueue`, `ConcurrentLinkedDeque`,
-`ScheduledThreadPoolExecutor`; the JVM compiles it as dotty); a Scala
-method of an empty parameter list from TASTy is selected without its application
-(`FileTime`: `Instant.MIN.getEpochSecond`); `stackalloc`/`alloc` inline calls (`File`,
-`PosixFileAttributeViewImpl`, `WindowsDosFileAttributeView`); and single files (`ProcessExitCheckerFreeBSD`, `Files`, `ConcurrentHashMap`, `ForkJoinTask`, `Striped64`,
-`FileHelpers`, `WindowsPath`, `WindowsUserPrincipal`, `WindowsUserPrincipalLookupService`).
+the bounds a typed pattern's wildcard takes from the selector are other types than dotty's
+(`PriorityQueue`, `PriorityBlockingQueue`) or, equal, an alias where dotty keeps bounds
+(`ScheduledThreadPoolExecutor`); a reference to a library object is not shared
+(`ConcurrentLinkedDeque`: `stdatomic`), nor the prefix of an annotation argument's element type
+(`Striped64`); `stackalloc`/`alloc` inline calls (`File`, `PosixFileAttributeViewImpl`,
+`WindowsDosFileAttributeView`); and single files (`ProcessExitCheckerFreeBSD`, `Files`,
+`ConcurrentHashMap`, `ForkJoinTask`, `FileHelpers`, `WindowsPath`, `WindowsUserPrincipal`,
+`WindowsUserPrincipalLookupService`).
 
 `just lib-compile scalalib` lowers each file of Scala Native's scalalib alone against Scala's
 library, its `LazyVals` replaced by Scala Native's (`scripts/scalalib_sources.py`). As in Scala
