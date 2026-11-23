@@ -87,8 +87,16 @@ def compile_(sources, cp, out):
 
 
 def one(name, groups, check, mode, linker, jars):
-    """The outcome and detail of test `name`."""
+    """The outcome and detail of test `name`; a failure linked with compliant semantics says so."""
     options = markers([f for g in groups for f in g if f.suffix == ".scala"])
+    outcome, detail = run_one(name, groups, check, mode, linker, jars, options)
+    if "--compliant-semantics" in options and outcome in LINKED - {"passed"}:
+        detail = f"compliant asInstanceOfs only: {detail}"
+    return outcome, detail
+
+
+def run_one(name, groups, check, mode, linker, jars, options):
+    """The outcome and detail of test `name` with the `// scalajs:` options `options`."""
     if reason := skip_reason(groups, options):
         return "skipped", reason
     base = WORK / "tests" / name

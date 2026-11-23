@@ -53,9 +53,6 @@ impl Gen<'_, '_> {
                 _ => {}
             }
         }
-        if let Some(tree) = self.gen_reflective_call(t, fun, &args)? {
-            return Ok(tree);
-        }
         if let Some(tree) = self.gen_primitive(t, stat)? {
             return Ok(tree);
         }
@@ -85,8 +82,10 @@ impl Gen<'_, '_> {
     fn gen_new(&mut self, t: TNodeId, fun: TNodeId, new: TNodeId, args: &[TNodeId]) -> Result<Tree> {
         let pos = self.pos_of(t);
         let ctor = self.l.tpd.sym(fun).expect("a constructor");
-        let erased = self.l.u.erase(self.l.tpd.tpe(new));
-        if let TypeRef::Array(type_ref) = type_ref(&erased)? {
+        let tpe = self.l.tpd.tpe(new);
+        if self.l.u.is_class_named(tpe, tasty::defn::ARRAY)
+            && let TypeRef::Array(type_ref) = type_ref(&self.l.u.erase(tpe))?
+        {
             let &[length] = args else {
                 return unsupported(self.l.tpd.span(t), "arrays of several dimensions");
             };

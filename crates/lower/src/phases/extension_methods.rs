@@ -141,9 +141,13 @@ fn move_body(l: &mut Lower, owner: Owner, def: TNodeId, ext: SymbolId) -> TNodeI
         ext_clauses.push(clause);
         let originals: Vec<SymbolId> = items.iter().filter_map(|&p| l.tpd.sym(p)).collect();
         let fresh: Vec<SymbolId> = originals.into_iter().map(|p| fresh_param(l, p, m)).collect();
-        let defs: Vec<TNodeId> = fresh.iter().map(|&p| l.param_def(p, l.tpd.span(items[0]))).collect();
+        let defs: Vec<TNodeId> =
+            fresh.iter().zip(&items).map(|(&p, &i)| l.param_def(p, l.tpd.span(i))).collect();
         kept.push(l.tpd.list(&defs));
         forwarded.push(fresh);
+        for p in items {
+            l.tpd.get_mut(p).span = Span::at(span.point());
+        }
     }
     rewire_body(l, owner, m, ext, this, rhs);
     for &clause in &ext_clauses[1..] {
