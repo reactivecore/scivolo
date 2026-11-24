@@ -319,6 +319,11 @@ fn members_of_later_classes_match_through_their_type_aliases() {
     runs_on_the_jvm("forwardcompare", "forwardcompare");
 }
 
+#[test]
+fn name_based_extractors_with_a_get_value_bind_their_result() {
+    runs_on_the_jvm("valextractor", "valextractor");
+}
+
 /// A super accessor through prefix `other.Views` whose capture set names the enclosing
 /// `Outer.this`, which dotty writes as `{other}`, is refused.
 #[test]
