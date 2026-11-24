@@ -66,9 +66,14 @@ impl Resolution {
     ) -> Result<bool, &'static str> {
         let instance = poly_instance(t, tp, s, false);
         let Some(m) = t.u.method(instance) else { return Ok(false) };
-        let (binder, mut formals, rest) = (m.binder, m.param_types(), m.result);
-        if formals.iter().chain([&rest]).any(|&f| mentions_params(t.u, f, binder, s)) {
+        let (binder, mut formals, mut rest, params) =
+            (m.binder, m.param_types(), m.result, m.params.to_vec());
+        if formals.iter().any(|&f| mentions_params(t.u, f, binder, s)) {
             return Err(DEPENDENT);
+        }
+        if mentions_params(t.u, rest, binder, s) {
+            let approx = t.result_type_approx(rest, (binder, &params), Some(s), Pt::Type(result));
+            rest = approx.ok_or(DEPENDENT)?.0;
         }
         let elem = formals.last().and_then(|&p| t.repeated_elem(p));
         if elem.is_some() {
