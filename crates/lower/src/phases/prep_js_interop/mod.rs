@@ -6,6 +6,7 @@
 mod constructor_of;
 mod global_names;
 mod imports;
+mod js_classes;
 mod load_spec_args;
 mod members;
 
@@ -50,6 +51,9 @@ pub fn check(l: &mut Lower, root: TNodeId) {
     });
     for (t, s) in defs.into_iter().rev() {
         let at = l.tpd.span(t);
+        if l.u.is_class(s) && is_js_type(l, s) {
+            js_classes::check_class(l, t, s);
+        }
         match (l.u.is_annotated(s, JS_NATIVE), l.u.is_class(s)) {
             (false, _) => check_non_native(l, s, at),
             (true, false) => members::check_native_member(l, t, s),
