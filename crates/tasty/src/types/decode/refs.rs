@@ -5,10 +5,42 @@
 use super::Decoder;
 use crate::NodeId;
 use crate::tags::*;
-use crate::types::{Binder, Type};
+use crate::types::{Binder, Type, TypeId};
 use names::nme;
 
 impl Decoder<'_> {
+    /// The prefix of the reference at `id`, its first child; a package as its `this` if the
+    /// decoder refers to members of packages so.
+    pub fn prefix(&mut self, id: NodeId) -> TypeId {
+        let prefix = self.kid(id, 0);
+        match self.types.get(prefix) {
+            Type::Package(_) if self.package_this => self.types.intern(Type::This(prefix)),
+            _ => prefix,
+        }
+    }
+
+    /// The prefix of the type reference at `id`; an object as its class if the decoder refers to
+    /// members of packages through their `this`, as a class file refers to a static nested class.
+    pub fn type_prefix(&mut self, id: NodeId) -> TypeId {
+        let prefix = self.prefix(id);
+        if !self.package_this {
+            return prefix;
+        }
+        let (outer, object) = match *self.types.get(prefix) {
+            Type::TermRef(p, name) => (p, self.types.name(name).to_owned()),
+            Type::Sym(Some(p), _) => {
+                let path = self.ast.deref(self.ast.kids(id)[0]);
+                let def =
+                    (self.ast.tag(path) == TERMREFsymbol).then(|| self.ast.at(self.ast.node(path).a as u32));
+                let Some(Some(def)) = def else { return prefix };
+                (p, self.text(def).to_owned())
+            }
+            _ => return prefix,
+        };
+        let class = self.types.intern_name(&crate::symbols::module_class_name(&object));
+        self.types.intern(Type::TypeRef(outer, class))
+    }
+
     /// Decodes the `REFINEDtpt` at `id`: its parent refined by its members, a recursive type if a
     /// member refers to another (dotty's `assignType` of a `RefinedTypeTree`, `RecType.closeOver`).
     pub fn refined_tpt(&mut self, id: NodeId) -> Type {
