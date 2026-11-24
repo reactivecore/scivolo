@@ -5,7 +5,7 @@
 //! The definitions of non-native JS classes and objects (dotty's `genNonNativeJSClass`).
 
 use super::delambdafy::THIS;
-use super::js_types::JS_NAME_ANNOT;
+use super::js_types::{Convention, JS_NAME_ANNOT};
 use super::{Gen, ir, unsupported};
 use lower::Result;
 use names::name_kinds;
@@ -116,6 +116,7 @@ impl Gen<'_, '_> {
                 let at = self.l.tpd.span(stat);
                 return unsupported(at, "a secondary constructor of a non-native JS class on Scala.js");
             }
+            self.check_js_class_member(m, stat, rhs.is_some())?;
             let lazy = self.l.u.symbol(m).flags.has(LAZY);
             if exposed && accessor && !lazy || rhs.is_none() || self.is_ignorable_default_param(stat) {
                 continue;
@@ -156,5 +157,33 @@ impl Gen<'_, '_> {
             optimizer_hints: OptimizerHints::default(),
             pos: pos.clone(),
         })
+    }
+
+    /// Reports dotty's error on how JS calls member `m` defined by `stat`, `concrete` or not, of a
+    /// non-native JS class (dotty's `transformValOrDefDefInJSType`): an `apply` method, a bracket
+    /// access or call, an operator, each without `@JSName`; a parameterless `apply` is the lowering's
+    /// error.
+    fn check_js_class_member(&mut self, m: SymbolId, stat: TNodeId, concrete: bool) -> Result<()> {
+        let at = self.l.tpd.span(stat);
+        let message = match self.convention(m, at)? {
+            Convention::Call if self.is_parameterless(m) => return Ok(()),
+            Convention::Call if concrete => {
+                "A non-native JS class cannot declare a concrete method named `apply` without `@JSName`"
+            }
+            Convention::Call => {
+                "A non-native JS type can only declare an abstract method named `apply` without `@JSName` if it is the SAM of a trait that extends js.Function"
+            }
+            Convention::BracketAccess => "@JSBracketAccess is not allowed in non-native JS classes",
+            Convention::BracketCall => "@JSBracketCall is not allowed in non-native JS classes",
+            Convention::Unary(_) => {
+                "A non-native JS class cannot declare a method named like a unary operation without `@JSName`"
+            }
+            Convention::Binary(_) => {
+                "A non-native JS class cannot declare a method named like a binary operation without `@JSName`"
+            }
+            Convention::Method(_) | Convention::Property(_) => return Ok(()),
+        };
+        self.l.report_error(at, message);
+        Ok(())
     }
 }

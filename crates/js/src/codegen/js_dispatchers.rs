@@ -23,8 +23,8 @@ type Alternatives = Vec<(SymbolId, TNodeId)>;
 impl Gen<'_, '_> {
     /// Generates the dispatchers of the exposed methods `exposed` of the current non-native JS
     /// class, one per JS name in their order (dotty's `genJSClassDispatchers`): a JS property of
-    /// a getter and a setter, else a JS method. Refuses overloads, a property and a method of
-    /// one name, and operators.
+    /// a getter and a setter, else a JS method; none for an operator, which is an error. Refuses
+    /// overloads and a property and a method of one name.
     pub fn gen_js_class_dispatchers(&mut self, exposed: Alternatives) -> Result<Vec<JsMethodPropDef>> {
         let mut names: Vec<(String, bool, Alternatives)> = Vec::new();
         for (m, dd) in exposed {
@@ -32,12 +32,7 @@ impl Gen<'_, '_> {
             let (name, prop) = match self.convention(m, at)? {
                 Convention::Property(n) => (n, true),
                 Convention::Method(n) => (n, false),
-                _ => {
-                    return unsupported(
-                        at,
-                        "an operator, `apply` or bracket member of a non-native JS class",
-                    );
-                }
+                _ => continue,
             };
             match names.iter_mut().find(|(n, ..)| *n == name) {
                 Some((_, p, _)) if *p != prop => {
