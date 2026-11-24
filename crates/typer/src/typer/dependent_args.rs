@@ -14,9 +14,9 @@ impl Typer<'_> {
     /// Constrains each pending variable of `approx_vars`, which approximated a parameter in the
     /// expected result of an application (`result_type_approx`), from below by its argument as a
     /// singleton: `singletons`, what the result substituted, else the argument's type `args` if
-    /// stable, else a skolem of it. Refuses an argument local to a variable whose bounds refer to
-    /// the approximation, directly or through other variables, which dotty avoids by a variable
-    /// above it (`legalVar`).
+    /// stable, else a skolem of it. An argument local to a variable whose bounds refer to the
+    /// approximation, directly or through other variables, is avoided in those bounds, as dotty
+    /// does by a variable above the approximation (`legalVar`); refused where it cannot be.
     pub fn constrain_approx_vars(
         &mut self,
         approx_vars: &[TypeId],

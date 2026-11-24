@@ -22,8 +22,10 @@ impl Constraint {
     /// `legalVar`); a type member of a local value by its alias, or by its bound where not
     /// invariant, an application of one by its alias, or by its upper bound applied where
     /// covariant; an invariant argument by the wildcard of its avoided bounds where covariant; a
-    /// flexible type `T?` by `T` avoided, flexible.
-    /// `None` if another such symbol remains.
+    /// flexible type `T?` by `T` avoided, flexible; a type member of a variable, also applied, by the
+    /// member of the variable avoided at a nonnegative variance (dotty's prefix of `mapOver`).
+    /// `None` if another such symbol remains, also in the arguments of an applied type member of a
+    /// path (`p.M[x.type]`).
     pub fn avoided(&mut self, u: &mut Universe, t: TypeId, at: At, v: i32) -> Option<TypeId> {
         if !self.refers_to_local(u, t, at, LOCAL_REF_DEPTH) {
             return Some(t);
@@ -50,6 +52,12 @@ impl Constraint {
             Type::Sym(Some(pre), s) if self.is_open_var(u, pre) => {
                 let pre = self.avoided(u, pre, at, v.max(0))?;
                 Some(u.intern_type(Type::Sym(Some(pre), s)))
+            }
+            Type::Applied(tycon, _)
+                if matches!(*u.ty(tycon), Type::Sym(Some(_), s) if u.symbol(s).kind == Kind::Type)
+                    && !self.refers_to_local(u, tycon, at, LOCAL_REF_DEPTH) =>
+            {
+                None
             }
             Type::Applied(tycon, _) if u.class_symbol(tycon).is_none() || u.dealias(t) != t => {
                 let dealiased = u.dealias(t);
