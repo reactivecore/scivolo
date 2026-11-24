@@ -5,7 +5,7 @@ use rustc_hash::{FxHashSet, FxHasher};
 use std::fs::File;
 use std::hash::{Hash, Hasher};
 use std::io::{self, Read, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use zip::ZipArchive;
 
 /// Identifies what `spec` puts in an image: the program's version, the tag, the derived files'
@@ -25,6 +25,31 @@ pub fn key(spec: &Spec) -> io::Result<u64> {
         }
     }
     Ok(h.finish())
+}
+
+/// The lock a process holds while it builds the image with a key in a directory; its file is
+/// removed when it is dropped.
+pub struct BuildLock {
+    path: PathBuf,
+    _file: File,
+}
+
+impl BuildLock {
+    /// Waits until no other process or thread builds the image with key `key` in directory `dir`,
+    /// and holds that lock.
+    pub fn acquire(dir: &Path, key: u64) -> io::Result<Self> {
+        std::fs::create_dir_all(dir)?;
+        let path = dir.join(format!("libs-{key:016x}.lock"));
+        let file = File::create(&path)?;
+        file.lock()?;
+        Ok(Self { path, _file: file })
+    }
+}
+
+impl Drop for BuildLock {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.path);
+    }
 }
 
 /// Writes the image of `spec` to `path`, in directory `dir`, through a staging file only this

@@ -69,9 +69,12 @@ fn check_expanded(name: &str, args: &[&str]) {
     let tmp = Path::new(env!("CARGO_TARGET_TMPDIR")).join("aot-macros").join(name);
     let cache = tmp.join("cache");
     let _ = std::fs::remove_dir_all(cache.join("aot-units"));
+    let images = Path::new(env!("CARGO_TARGET_TMPDIR")).join("images");
+    libimage::cache::share_images(&images, &cache);
     let mut compile = Command::new(env!("CARGO_BIN_EXE_scivolo-aot"));
     compile.env("SCIVOLO_CACHE", &cache).args(args).arg(&dir);
     build_with(&mut compile, &tmp.join(name), MACRO_TIMEOUT);
+    libimage::cache::share_images(&cache, &images);
     let out = run_bin(&tmp.join(name), &[]);
     assert_eq!(out, std::fs::read_to_string(dir.join(format!("{name}.check"))).expect("the .check file"));
 }

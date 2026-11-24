@@ -27,16 +27,20 @@ fn check_script(name: &str, as_flags: bool) {
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join(format!("{name}.scala"));
     std::fs::write(&file, code.iter().map(|l| format!("{l}\n")).collect::<String>()).unwrap();
-    let _ = std::fs::remove_dir_all(dir.join("cache").join("scripts"));
+    let cache = dir.join("cache");
+    let _ = std::fs::remove_dir_all(cache.join("scripts"));
+    let images = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("images");
+    libimage::cache::share_images(&images, &cache);
     let flags = deps.iter().filter(|_| as_flags).flat_map(|d| ["--dep", d]);
     let out = Command::new(env!("CARGO_BIN_EXE_scivolo"))
         .env("SCIVOLO_TIMEOUT", "300")
         .env("SCIVOLO_FRONTEND", "strict")
-        .env("SCIVOLO_CACHE", dir.join("cache"))
+        .env("SCIVOLO_CACHE", &cache)
         .args(flags)
         .arg(&file)
         .output()
         .unwrap();
+    libimage::cache::share_images(&cache, &images);
     let expected = std::fs::read_to_string(src.join(format!("{name}.check"))).unwrap();
     assert_eq!(String::from_utf8_lossy(&out.stdout), expected, "{}", String::from_utf8_lossy(&out.stderr));
 }

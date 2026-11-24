@@ -3,6 +3,7 @@
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -83,10 +84,10 @@ fn run_tests_with_java_sources_print_their_check() {
         .map(|e| e.expect("an entry").file_name().into_string().expect("a name"))
         .collect();
     names.sort();
-    for name in names {
-        let out = root().join("tmp/jvm-test/javasources-runs").join(&name);
+    in_parallel(&names, |name| {
+        let out = root().join("tmp/jvm-test/javasources-runs").join(name);
         let _ = std::fs::remove_dir_all(&out);
-        let mut files: Vec<PathBuf> = std::fs::read_dir(tests.join(&name))
+        let mut files: Vec<PathBuf> = std::fs::read_dir(tests.join(name))
             .expect("the sources")
             .map(|e| e.expect("an entry").path())
             .collect();
@@ -107,9 +108,24 @@ fn run_tests_with_java_sources_print_their_check() {
         let classpath = format!("{}:{}:{}", classes.display(), earlier_classes.display(), library.display());
         let stdout = run(Command::new("java").args(["-Xverify:all", "-cp", &classpath, "Test"]));
         let check =
-            std::fs::read_to_string(tests.join(&name).join(format!("{name}.check"))).unwrap_or_default();
+            std::fs::read_to_string(tests.join(name).join(format!("{name}.check"))).unwrap_or_default();
         assert_eq!(stdout, check, "{name}");
-    }
+    });
+}
+
+/// Runs `check` on each of `items`, on as many threads as there are cores.
+fn in_parallel<T: Sync>(items: &[T], check: impl Fn(&T) + Sync) {
+    let next = AtomicUsize::new(0);
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).min(items.len());
+    std::thread::scope(|s| {
+        for _ in 0..threads {
+            s.spawn(|| {
+                while let Some(item) = items.get(next.fetch_add(1, Ordering::Relaxed)) {
+                    check(item);
+                }
+            });
+        }
+    });
 }
 
 /// With an output jar, javac's classes of the Java sources go into the jar with the Scala ones.

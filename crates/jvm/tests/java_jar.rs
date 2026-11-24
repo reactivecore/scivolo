@@ -3,6 +3,7 @@
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -163,7 +164,7 @@ fn scala2_class_files_are_read() {
         return;
     }
     let library = root().join("ref/libs/scala-library-3.9.0.jar");
-    for (source, jar, main) in SCALA2_PROGRAMS {
+    in_parallel(&SCALA2_PROGRAMS, |&(source, jar, main)| {
         let (source, jar) = (root().join(source), root().join(jar));
         let out = root().join("tmp/jvm-test/scala2").join(main);
         let _ = std::fs::remove_dir_all(&out);
@@ -173,7 +174,22 @@ fn scala2_class_files_are_read() {
         let stdout = run(Command::new("java").args(["-Xverify:all", "-cp", &classpath, main]));
         let check = std::fs::read_to_string(source.with_extension("check")).expect("a .check file");
         assert_eq!(stdout, check, "{main}");
-    }
+    });
+}
+
+/// Runs `check` on each of `items`, on as many threads as there are cores.
+fn in_parallel<T: Sync>(items: &[T], check: impl Fn(&T) + Sync) {
+    let next = AtomicUsize::new(0);
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).min(items.len());
+    std::thread::scope(|s| {
+        for _ in 0..threads {
+            s.spawn(|| {
+                while let Some(item) = items.get(next.fetch_add(1, Ordering::Relaxed)) {
+                    check(item);
+                }
+            });
+        }
+    });
 }
 
 /// scivolo-jvm refuses the programs of tests/jvm/scala2 that use what it does not read of the
