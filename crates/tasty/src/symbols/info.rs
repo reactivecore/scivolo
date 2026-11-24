@@ -142,9 +142,11 @@ impl Universe {
     }
 
     fn with_decoder<R>(&mut self, file: FileId, f: impl FnOnce(&mut Decoder) -> R) -> R {
+        let jdk = self.is_jdk_file(file);
         let Universe { files, by_tree, packages, types, .. } = self;
         let loaded = files[file.0 as usize].decoded();
-        let mut d = Decoder::new((file, &loaded.ast, &loaded.names), by_tree, packages, types);
+        let d = Decoder::new((file, &loaded.ast, &loaded.names), by_tree, packages, types);
+        let mut d = d.with_package_this(jdk);
         f(&mut d)
     }
 }

@@ -32,6 +32,9 @@ pub struct Decoder<'a> {
     /// The members of the refinements being decoded, by the binder of their recursive type, and
     /// whether a member refers to one of them.
     selves: Vec<(NodeId, Binder, bool)>,
+    /// Whether a member of a package is referred to through the package's `this`, as a class file
+    /// refers to classes (dotty's `ClassfileParser`): the file stands for the JDK's class files.
+    package_this: bool,
 }
 
 /// How deep types nest at most; deeper ones decode as `Other`.
@@ -55,7 +58,15 @@ impl<'a> Decoder<'a> {
             refining: Vec::new(),
             captures: Vec::new(),
             selves: Vec::new(),
+            package_this: false,
         }
+    }
+
+    /// Makes the decoder refer to members of packages through the packages' `this` if
+    /// `package_this`, as a class file does.
+    pub fn with_package_this(mut self, package_this: bool) -> Self {
+        self.package_this = package_this;
+        self
     }
 
     /// The text of the name the node at `id` refers to.
@@ -108,7 +119,11 @@ impl<'a> Decoder<'a> {
     fn and_or(&self, tycon: TypeId) -> Option<bool> {
         let Type::TypeRef(prefix, name) = *self.types.get(tycon) else { return None };
         let scala = self.packages.get("scala");
-        if !matches!(self.types.get(prefix), Type::Package(p) if Some(p) == scala) {
+        let package = match *self.types.get(prefix) {
+            Type::This(p) => *self.types.get(p),
+            t => t,
+        };
+        if !matches!(package, Type::Package(p) if Some(&p) == scala) {
             return None;
         }
         match self.types.name(name) {
@@ -126,6 +141,16 @@ impl<'a> Decoder<'a> {
         }
     }
 
+    /// The prefix of the reference at `id`, its first child; a package as its `this` if the
+    /// decoder refers to members of packages so.
+    fn prefix(&mut self, id: NodeId) -> TypeId {
+        let prefix = self.kid(id, 0);
+        match self.types.get(prefix) {
+            Type::Package(_) if self.package_this => self.types.intern(Type::This(prefix)),
+            _ => prefix,
+        }
+    }
+
     fn decode(&mut self, id: NodeId) -> Type {
         let ast = self.ast;
         let (n, k) = (ast.node(id), ast.kids(id));
@@ -136,8 +161,8 @@ impl<'a> Decoder<'a> {
             IDENTtpt | IDENT | SINGLETONtpt | INLINED if !k.is_empty() => self.decode(k[0]),
             FLEXIBLEtype if !k.is_empty() => Type::Flexible(self.kid(id, 0)),
             SUPERtype if k.len() > 1 => self.decode(k[1]),
-            TYPEREF | SELECTtpt | TYPEREFin => Type::TypeRef(self.kid(id, 0), self.name(id)),
-            TERMREF | SELECT | TERMREFin | SELECTin => Type::TermRef(self.kid(id, 0), self.name(id)),
+            TYPEREF | SELECTtpt | TYPEREFin => Type::TypeRef(self.prefix(id), self.name(id)),
+            TERMREF | SELECT | TERMREFin | SELECTin => Type::TermRef(self.prefix(id), self.name(id)),
             TYPEREFdirect | TERMREFdirect | TYPEREFsymbol | TERMREFsymbol => self.symbol_ref(id),
             TYPEREFpkg | TERMREFpkg => self.package_ref(id),
             THIS | QUALTHIS => Type::This(self.kid(id, 0)),

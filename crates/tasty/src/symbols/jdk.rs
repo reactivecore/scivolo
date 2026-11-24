@@ -91,6 +91,11 @@ impl super::Universe {
     /// Whether class `c` is one of the JDK jars'.
     pub fn is_from_jdk_jars(&self, c: crate::SymbolId) -> bool {
         let Some((file, _)) = self.symbol(c).tree else { return false };
+        self.is_jdk_file(file)
+    }
+
+    /// Whether loaded file `file` is one of the JDK jars'.
+    pub fn is_jdk_file(&self, file: super::FileId) -> bool {
         let jar = self.library.jar_of(&self.files[file.0 as usize].path);
         jar.is_some_and(|j| self.jdk_jars.contains(&j))
     }

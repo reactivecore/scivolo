@@ -43,7 +43,7 @@ impl Decoder<'_> {
         let n = ast.node(id);
         let Some(def) = ast.at(n.a as u32) else { return Type::Other(n.tag) };
         let renamed = ast.kids(id).first().is_some_and(|&p| self.is_jdk_renamed(p, def));
-        let prefix = (matches!(n.tag, TYPEREFsymbol | TERMREFsymbol) && !renamed).then(|| self.kid(id, 0));
+        let prefix = (matches!(n.tag, TYPEREFsymbol | TERMREFsymbol) && !renamed).then(|| self.prefix(id));
         if let Some((binder, i)) = self.capture(def) {
             return Type::Param(binder, i);
         }
