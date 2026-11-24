@@ -11,11 +11,11 @@ fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-/// Compiles tests/jvm/tastylib into the jar tmp/jvm-test/tastylib/geo.jar.
-fn geo_jar() -> PathBuf {
-    let out = root().join("tmp/jvm-test/tastylib");
+/// Compiles tests/jvm/tastylib into the jar tmp/jvm-test/`dir`/geo.jar.
+fn geo_jar(dir: &str) -> PathBuf {
+    let out = root().join("tmp/jvm-test").join(dir);
     let _ = std::fs::remove_dir_all(&out);
-    std::fs::create_dir_all(&out).expect("tmp/jvm-test/tastylib");
+    std::fs::create_dir_all(&out).expect("tmp/jvm-test/<dir>");
     let jar = out.join("geo.jar");
     let source = root().join("tests/jvm/tastylib/tastylib.scala");
     let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
@@ -36,7 +36,7 @@ fn entry(zip: &mut zip::ZipArchive<std::fs::File>, name: &str) -> Vec<u8> {
 
 #[test]
 fn the_jar_holds_a_manifest_and_the_tasty_its_classes_name() {
-    let mut zip = zip::ZipArchive::new(std::fs::File::open(geo_jar()).unwrap()).unwrap();
+    let mut zip = zip::ZipArchive::new(std::fs::File::open(geo_jar("tastylib")).unwrap()).unwrap();
     let manifest = String::from_utf8(entry(&mut zip, "META-INF/MANIFEST.MF")).unwrap();
     assert_eq!(
         manifest,
@@ -508,7 +508,7 @@ fn scala_cli_compiles_against_the_jar() {
         eprintln!("no scala-cli or java on the PATH: skipped");
         return;
     }
-    let jar = geo_jar();
+    let jar = geo_jar("tastylib-scala-cli");
     let dir = jar.parent().expect("a directory").to_owned();
     let compiled = Command::new("scala-cli")
         .args(["--power", "compile", "-S", "3.9.0", "--server=false", "--quiet", "--workspace"])
