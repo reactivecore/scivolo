@@ -5,7 +5,7 @@
 //! The definitions of non-native JS classes and objects (dotty's `genNonNativeJSClass`).
 
 use super::delambdafy::THIS;
-use super::js_types::{Convention, JS_NAME_ANNOT};
+use super::js_types::JS_NAME_ANNOT;
 use super::{Gen, ir, unsupported};
 use lower::Result;
 use names::name_kinds;
@@ -15,8 +15,8 @@ use sjsir::{
 };
 use syntax::ast::Span;
 use tasty::SymbolId;
-use tasty::tags::{FIELDaccessor, LAZY, PROTECTED, SYNTHETIC};
-use typer::tpd::{TNodeId, Tree as T};
+use tasty::tags::{PROTECTED, SYNTHETIC};
+use typer::tpd::TNodeId;
 
 /// The trait of `selectDynamic` and its kin, which the definition of a JS class does not list.
 const SCALA_DYNAMIC: &str = "scala.Dynamic";
@@ -101,42 +101,11 @@ impl Gen<'_, '_> {
         if !self.l.u.is_static_owner(owner) {
             return unsupported(span, "a nested or local non-native JS class on Scala.js");
         }
+        let members = self.gen_js_class_members(td)?;
         let template = self.l.tpd.class_template(td).expect("a class template");
-        let mut methods = Vec::new();
-        let mut dispatch = Vec::new();
-        let mut defs = Vec::new();
-        for stat in self.l.tpd.items(template.body).to_vec() {
-            let T::DefDef { rhs, .. } = *self.l.tpd.tree(stat) else { continue };
-            let m = self.l.tpd.sym(stat).expect("a method's symbol");
-            match self.is_delambdafy_target(m) {
-                true => _ = self.delambdafy.insert(m, stat),
-                false => defs.push((stat, m, rhs)),
-            }
-        }
-        for (stat, m, rhs) in defs {
-            let exposed = self.is_js_exposed(m);
-            let accessor = self.l.u.symbol(m).flags.has(FIELDaccessor);
-            if self.l.u.is_constructor(m) {
-                let at = self.l.tpd.span(stat);
-                return unsupported(at, "a secondary constructor of a non-native JS class on Scala.js");
-            }
-            self.check_js_class_member(m, stat, rhs.is_some())?;
-            let lazy = self.l.u.symbol(m).flags.has(LAZY);
-            if exposed && accessor && !lazy || rhs.is_none() || self.is_ignorable_default_param(stat) {
-                continue;
-            }
-            methods.extend(self.gen_method(stat)?);
-            if exposed {
-                let field = self.l.lazy_field(m);
-                let items = self.l.tpd.items(template.body);
-                let field_def =
-                    items.iter().copied().find(|&s| field.is_some() && self.l.tpd.sym(s) == field);
-                dispatch.push((m, field_def.unwrap_or(stat)));
-            }
-        }
         let constructor = self.gen_js_constructor(template.constr, pos)?;
         let (fields, _) = self.gen_fields(td)?;
-        let js_method_props = self.gen_js_class_dispatchers(dispatch)?;
+        let js_method_props = self.gen_js_class_dispatchers(members.exposed)?;
         let mut interfaces = Vec::new();
         for i in self.interfaces(sym, pos)? {
             if i.name.as_str() != SCALA_DYNAMIC {
@@ -157,7 +126,7 @@ impl Gen<'_, '_> {
             js_super_class: None,
             js_native_load_spec: None,
             fields,
-            methods,
+            methods: members.methods,
             js_constructor: Some(constructor),
             js_method_props,
             js_native_members: Vec::new(),
@@ -165,33 +134,5 @@ impl Gen<'_, '_> {
             optimizer_hints: OptimizerHints::default(),
             pos: pos.clone(),
         })
-    }
-
-    /// Reports dotty's error on how JS calls member `m` defined by `stat`, `concrete` or not, of a
-    /// non-native JS class (dotty's `transformValOrDefDefInJSType`): an `apply` method, a bracket
-    /// access or call, an operator, each without `@JSName`; a parameterless `apply` is the lowering's
-    /// error.
-    fn check_js_class_member(&mut self, m: SymbolId, stat: TNodeId, concrete: bool) -> Result<()> {
-        let at = self.l.tpd.span(stat);
-        let message = match self.convention(m, at)? {
-            Convention::Call if self.is_parameterless(m) => return Ok(()),
-            Convention::Call if concrete => {
-                "A non-native JS class cannot declare a concrete method named `apply` without `@JSName`"
-            }
-            Convention::Call => {
-                "A non-native JS type can only declare an abstract method named `apply` without `@JSName` if it is the SAM of a trait that extends js.Function"
-            }
-            Convention::BracketAccess => "@JSBracketAccess is not allowed in non-native JS classes",
-            Convention::BracketCall => "@JSBracketCall is not allowed in non-native JS classes",
-            Convention::Unary(_) => {
-                "A non-native JS class cannot declare a method named like a unary operation without `@JSName`"
-            }
-            Convention::Binary(_) => {
-                "A non-native JS class cannot declare a method named like a binary operation without `@JSName`"
-            }
-            Convention::Method(_) | Convention::Property(_) => return Ok(()),
-        };
-        self.l.report_error(at, message);
-        Ok(())
     }
 }

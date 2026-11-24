@@ -145,8 +145,8 @@ impl Gen<'_, '_> {
     }
 
     /// Calls default getter `getter` of method `m` with the first of arguments `prev` it takes
-    /// (dotty's `genCallDefaultGetter`): a constructor's on its companion object, a method's on
-    /// `this`; a unit result followed by `undefined`.
+    /// (dotty's `genCallDefaultGetter`): a constructor's on its companion object, `undefined` for a
+    /// native JS one, a method's on `this`; a unit result followed by `undefined`.
     fn call_default_getter(
         &mut self,
         m: SymbolId,
@@ -156,9 +156,10 @@ impl Gen<'_, '_> {
     ) -> Result<Tree> {
         let taken = self.l.u.erased_method(getter).0.len();
         let args = prev[..taken].to_vec();
+        let module = self.l.u.symbol(getter).owner.expect("a default getter's object");
         let call = match self.l.u.is_constructor(m) {
+            true if self.is_js_type(module) => Tree::new(TreeKind::Undefined, pos.clone()),
             true => {
-                let module = self.l.u.symbol(getter).owner.expect("a default getter's object");
                 let receiver = self.load_module(module, pos.clone())?;
                 self.apply_method(receiver, getter, args, pos)?
             }

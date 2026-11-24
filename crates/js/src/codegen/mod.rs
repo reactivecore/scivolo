@@ -23,6 +23,7 @@ mod hashes;
 mod js_args;
 mod js_calls;
 mod js_class_def;
+mod js_class_members;
 mod js_classes;
 mod js_constructor;
 mod js_dispatch;
