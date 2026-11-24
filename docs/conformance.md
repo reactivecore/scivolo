@@ -1419,14 +1419,8 @@ companion is reached through its class's prefix. Ours tells apart only the packa
 its reference and a reference by name from one by symbol. Both read back as the same types. Other
 differences left: an inline call's expansions share the parts of the inline body no parameter
 changes (`SHAREDterm` to the first expansion; ours copies them); a match type alias keeps its
-`MATCHtpt` tree where ours pickles its type (clib `stdatomicExt`). Open differences beyond
-sharing, not accepted (`just lib-tasty javalib`, groups in `tmp/lib/javalib/tasty-groups.txt`):
-a typed pattern's annotated type is shared with the type
-argument inferred from it where dotty pickles a new type sharing only the annotation tree
-(`PosixFileAttributeViewImpl`); a wildcard argument of `Comparable`, which Scala Native defines
-as `_Comparable[A]`, is bounded by `Any` where dotty takes the JDK's `<FromJavaObject>`, and the
-prefix of a JDK stub's static nested class is its companion object where dotty's is the
-companion's class (`ConcurrentHashMap`).
+`MATCHtpt` tree where ours pickles its type (clib `stdatomicExt`). javalib's files differ in
+sharing only; the checked-in `libs/javalib-tasty-0.5.12.jar` is ours (`just javalib-tasty`).
 
 `just lib-compile scalalib` lowers each file of Scala Native's scalalib alone against Scala's
 library, its `LazyVals` replaced by Scala Native's (`scripts/scalalib_sources.py`). As in Scala
