@@ -228,6 +228,31 @@ def inv[K](x: Inv[? <: K]): K = x match
 }
 
 #[test]
+fn typed_pattern_wildcards_bounded_by_their_declared_bound_are_no_aliases() {
+    let classes = "import scala.reflect.ClassTag
+trait R[V]
+trait T[V <: AnyRef] extends R[V]
+trait U[V] extends R[V]
+trait W[V <: CharSequence] extends R[V]\n";
+    let declared = format!(
+        "{classes}def f(x: R[AnyRef]): String = x match
+  case t: T[v] => summon[ClassTag[v]].toString
+  case _ => \"\"\n"
+    );
+    let unbounded = format!(
+        "{classes}def f(x: R[AnyRef]): String = x match
+  case t: U[v] => summon[ClassTag[v]].toString
+  case _ => \"\"\n"
+    );
+    let same = format!(
+        "{classes}def f(x: R[CharSequence]): String = x match
+  case t: W[v] => summon[ClassTag[v]].toString
+  case _ => \"\"\n"
+    );
+    check(&[(&declared, "implicit")], &[&unbounded, &same]);
+}
+
+#[test]
 fn java_methods_implemented_with_object_for_any() {
     check(
         &[],

@@ -174,6 +174,33 @@ fn a_sum_mirror_s_ordinal_matches_its_parameter_unchecked() {
     assert!(selector.contains("TYPED") && ordinal.contains("scala.unchecked"), "{ordinal}");
 }
 
+/// The line of `shown` with the first type pattern binding a wildcard.
+fn wildcard_bind(shown: &str) -> &str {
+    let line = shown.lines().find(|l| l.contains("[BIND("));
+    line.unwrap_or_else(|| panic!("{shown}")).trim()
+}
+
+#[test]
+fn a_wildcard_of_a_secondary_constructor_s_pattern_is_bounded_by_the_class_s_parameter() {
+    let source = "trait Coll[A]\nclass PQ[E] private (internal: Boolean) extends Coll[E] {\n  \
+                  def this(c: Coll[? <: E]) = this(c match {\n    case c: PQ[?] => true\n    \
+                  case _ => false\n  })\n}";
+    let Some(out) = lowered(&[SourceFile::new("pq.scala", source)]) else { return };
+    let shown = shown_ast(&out.tasty[1].bytes);
+    let bind = wildcard_bind(&shown);
+    assert!(bind.starts_with("PQ[BIND(>: scala.Nothing <: <empty>.this.PQ@"), "{bind}");
+}
+
+#[test]
+fn a_wildcard_keeps_its_declared_bound_where_the_selector_s_is_its_alias() {
+    let source = "trait R[V]\ntrait T[V <: AnyRef] extends R[V]\nobject A {\n  \
+                  def f(x: R[AnyRef]): Int = x match {\n    case t: T[?] => 1\n    case _ => 0\n  }\n}";
+    let Some(out) = lowered(&[SourceFile::new("a.scala", source)]) else { return };
+    let shown = shown_ast(&out.tasty[2].bytes);
+    let bind = wildcard_bind(&shown);
+    assert!(bind.starts_with("T[BIND(>: java.lang.Object <: scala.AnyRef, "), "{bind}");
+}
+
 #[test]
 fn a_companion_s_ordinal_refers_to_the_objects_of_a_nested_sum_by_their_paths() {
     let source = "object W {\n  sealed trait T\n  object T {\n    case object A extends T\n    case object B extends T\n  }\n}";

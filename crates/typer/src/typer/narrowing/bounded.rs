@@ -59,18 +59,19 @@ impl Narrowing {
             })
         };
         let mut ok = true;
+        let mut declared = Vec::new();
         for (&s, &v) in syms.iter().zip(&vars) {
             let info = t.u.info(s);
-            if let Some((lo, hi)) = t.u.bounds(info) {
-                let (lo, hi) = (subst(t.u, lo), subst(t.u, hi));
-                t.constraint.declare(t.u, v, lo, hi);
-                ok &= t.conforms(lo, v) && t.conforms(v, hi);
-            }
+            let bounds = t.u.bounds(info).map(|(lo, hi)| (subst(t.u, lo), subst(t.u, hi)));
+            let (lo, hi) = bounds.unwrap_or((tasty::NOTHING, tasty::ANY));
+            t.constraint.declare(t.u, v, lo, hi);
+            ok &= t.conforms(lo, v) && t.conforms(v, hi);
+            declared.push((lo, hi));
         }
         let pat = subst(t.u, tpe);
         let ok = ok && constrain_pattern(t, pat, sel).unwrap_or(false);
         let bounds: Vec<(TypeId, TypeId)> = match ok {
-            true => vars.iter().map(|&v| t.types().var_bounds_of(v)).collect(),
+            true => vars.iter().zip(declared).map(|(&v, d)| t.types().var_bounds_of(v, d)).collect(),
             false => Vec::new(),
         };
         t.constraint.rollback(mark);
@@ -88,6 +89,7 @@ impl Narrowing {
             return tpe;
         }
         for (&s, (lo, hi)) in syms.iter().zip(bounds) {
+            let (lo, hi) = (t.with_class_params(lo), t.with_class_params(hi));
             let info = match lo == hi {
                 true => Type::Alias(lo),
                 false => Type::Bounds(lo, hi),
@@ -180,13 +182,20 @@ pub fn without_variant_args(t: &mut Typer, sel: TypeId) -> Option<TypeId> {
 }
 
 impl TypeOps<'_> {
-    /// Gives the bounds of type variable `v` zonked, both its instance if it has one.
-    fn var_bounds_of(&mut self, v: TypeId) -> (TypeId, TypeId) {
+    /// Gives the bounds of type variable `v` zonked, both its instance if it has one, each the
+    /// one of its `declared` bounds it is equivalent to, as dotty's `addOneBound` keeps a bound
+    /// within the one added.
+    fn var_bounds_of(&mut self, v: TypeId, declared: (TypeId, TypeId)) -> (TypeId, TypeId) {
         let Some(id) = self.u.var(v) else { return (v, v) };
         let (lo, hi) = match self.constraint.instance(id) {
             Some(t) => (t, t),
             None => self.constraint.bounds(id),
         };
-        (self.zonk(lo), self.zonk(hi))
+        let (lo, hi) = (self.zonk(lo), self.zonk(hi));
+        let (lo_d, hi_d) = (self.zonk(declared.0), self.zonk(declared.1));
+        let mut kept = |sub, sup, d| sub != sup && !self.has_type_var(d) && self.u.is_subtype(sub, sup);
+        let lo = if kept(lo, lo_d, lo_d) { lo_d } else { lo };
+        let hi = if kept(hi_d, hi, hi_d) { hi_d } else { hi };
+        (lo, hi)
     }
 }

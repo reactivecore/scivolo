@@ -1388,9 +1388,7 @@ differences left: an inline call's expansions share the parts of the inline body
 changes (`SHAREDterm` to the first expansion; ours copies them); a match type alias keeps its
 `MATCHtpt` tree where ours pickles its type (clib `stdatomicExt`). Open differences beyond
 sharing, not accepted (`just lib-tasty javalib`, groups in `tmp/lib/javalib/tasty-groups.txt`):
-the bounds a typed pattern's wildcard takes from the selector are other types than dotty's
-(`PriorityQueue`, `PriorityBlockingQueue`) or, equal, an alias where dotty keeps bounds
-(`ScheduledThreadPoolExecutor`); a typed pattern's annotated type is shared with the type
+a typed pattern's annotated type is shared with the type
 argument inferred from it where dotty pickles a new type sharing only the annotation tree
 (`PosixFileAttributeViewImpl`); a wildcard argument of `Comparable`, which Scala Native defines
 as `_Comparable[A]`, is bounded by `Any` where dotty takes the JDK's `<FromJavaObject>`, and the
