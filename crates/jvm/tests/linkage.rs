@@ -420,6 +420,15 @@ fn scala_native_api_without_its_jar_is_refused() {
     assert!(stderr.contains("scala.scalanative.runtime.RawPtr"), "{stderr}");
 }
 
+/// A match on Java's `byte` constants is a switch, as dotty's.
+#[test]
+fn matches_on_java_byte_constants_are_switches() {
+    let out = compile("switches");
+    let Some(text) = javap(&out, "switches.JavaConstants$") else { return };
+    assert!(text.contains("tableswitch   { // 4 to 9") && text.contains("lookupswitch  { // 5"), "{text}");
+    assert!(!text.contains("if_icmp"), "{text}");
+}
+
 #[test]
 fn raw_pointers_are_ordinary_classes() {
     let out = compile_with("rawtypes", &[&root().join(NATIVELIB)]);
