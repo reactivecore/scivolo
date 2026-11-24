@@ -58,7 +58,7 @@ impl Typer<'_> {
         let defined = self.is_fully_defined(p);
         let stripped = self.strip_implicit(result);
         let stripped = self.zonk(stripped);
-        self.refinement_result((result, meth), pt)?;
+        self.refinement_result(result, pt)?;
         if defined && self.u.class_symbol(p) == Some(self.defn.unit) {
             return Ok(());
         }
@@ -67,10 +67,13 @@ impl Typer<'_> {
             true => self.proto_normalized((result, meth), p, follow, 8),
             false => {
                 let value = match self.refers_to_implicit_params(result, stripped, meth) {
-                    true => self.wildcard_result(result, meth).map(|approx| self.zonk(approx)),
-                    false => Some(stripped),
+                    true => {
+                        let approx = self.wildcard_result(result, meth);
+                        self.zonk(approx)
+                    }
+                    false => stripped,
                 };
-                value
+                Some(value)
                     .filter(|&r| !matches!(self.u.ty(r), Type::Method { .. } | Type::Poly { .. }))
                     .map(|r| if follow { self.context_result(r) } else { r })
             }
@@ -81,23 +84,13 @@ impl Typer<'_> {
         Ok(())
     }
 
-    /// Refuses implicit method type `result` of `meth` under a `pt` with type variables whose
-    /// result selects a type member only a refinement has, or a higher-kinded member of an
-    /// implicit parameter unapplied (no wildcard approximation).
-    pub fn refinement_result(
-        &mut self,
-        (result, meth): (TypeId, Option<SymbolId>),
-        pt: Pt,
-    ) -> Result<(), &'static str> {
+    /// Refuses implicit method type `result` under a `pt` with type variables whose result
+    /// selects a type member only a refinement has.
+    pub fn refinement_result(&mut self, result: TypeId, pt: Pt) -> Result<(), &'static str> {
         let Pt::Type(p) = pt else { return Ok(()) };
         let stripped = self.strip_implicit(result);
         if stripped == result || self.is_fully_defined(p) {
             return Ok(());
-        }
-        if self.wildcard_result(result, meth).is_none() {
-            return Err(
-                "implicit method result with a higher-kinded member of an implicit parameter unapplied",
-            );
         }
 
         let mut found = false;
@@ -143,7 +136,7 @@ impl Typer<'_> {
                 self.proto_normalized((result, meth), pt, true, depth)
             }
             Type::Method { implicit: true, .. } => {
-                let result = self.wildcard_result(t, meth)?;
+                let result = self.wildcard_result(t, meth);
                 self.proto_normalized((result, meth), pt, true, depth)
             }
             Type::Method { binder, params, result, .. } => {

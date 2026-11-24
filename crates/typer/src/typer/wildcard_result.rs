@@ -6,15 +6,15 @@
 
 use super::Typer;
 use super::dependent_params::clause_param;
-use tasty::{Kind, NameId, SymbolId, Type, TypeId, Universe};
+use tasty::{ANY, Kind, NOTHING, NameId, SymbolId, Type, TypeId, Universe};
 
 impl Typer<'_> {
     /// Gives the result of method type `t` of `meth` after its leading implicit clauses, each of
     /// their parameters replaced by a wildcard of its type, a selection on such a wildcard by a
-    /// wildcard, as are its applications (`fn.R[Y]` for `using fn: Fn` becomes `?`); `None` where
-    /// a higher-kinded type member is selected on such a parameter and not applied (`Bar[fn.F]`
-    /// with `F[_]` kept unapplied).
-    pub fn wildcard_result(&mut self, mut t: TypeId, meth: Option<SymbolId>) -> Option<TypeId> {
+    /// wildcard, as are its applications (`fn.R[Y]` for `using fn: Fn` becomes `?`); an unapplied
+    /// higher-kinded type member by a wildcard of its kind (`Bar[fn.F]` with `type F[_]` becomes
+    /// `Bar[? <: [X] =>> Any]`, dotty's `WildcardType.sameKindAs`).
+    pub fn wildcard_result(&mut self, mut t: TypeId, meth: Option<SymbolId>) -> TypeId {
         while let Type::Method { binder, params, result, implicit: true, .. } = *self.u.ty(t) {
             let params = self.u.params_of(params).to_vec();
             let names: Vec<NameId> = params.iter().map(|&(n, _)| n).collect();
@@ -25,37 +25,53 @@ impl Typer<'_> {
                 wilds.push(self.u.intern_type(Type::Wildcard(Some(bounds))));
             }
             let param = |u: &Universe, part: TypeId| clause_param(u, part, (binder, &names), meth);
-            t = wildcarded(self.u, result, &param, &wilds)?;
+            t = wildcarded(self.u, result, &param, &wilds);
         }
-        Some(t)
+        t
     }
 }
 
 /// `t` with each parameter `param` numbers replaced by its wildcard, selections and their
-/// applications on one by an unbounded wildcard; `None` for an unapplied higher-kinded selection.
+/// applications on one by an unbounded wildcard, an unapplied higher-kinded type member by a
+/// wildcard of its kind.
 fn wildcarded(
     u: &mut Universe,
     t: TypeId,
     param: &dyn Fn(&Universe, TypeId) -> Option<usize>,
     wilds: &[TypeId],
-) -> Option<TypeId> {
-    let mut hk = false;
-    let mapped = u.map_type(t, &mut |u, part| {
+) -> TypeId {
+    u.map_type(t, &mut |u, part| {
         if let Some(i) = param(u, part) {
             return wilds.get(i).copied();
         }
-        let selection = match u.applied(part) {
-            Some((tycon, _)) if on_param(u, tycon, param) => true,
-            _ => {
-                let on = on_param(u, part, param);
-                let s = u.sym_of(part).filter(|_| on);
-                hk |= s.is_some_and(|s| u.symbol(s).kind == Kind::Type && !u.type_params(s).is_empty());
-                on
-            }
-        };
-        selection.then(|| u.intern_type(Type::Wildcard(None)))
-    });
-    (!hk).then_some(mapped)
+        let applied = matches!(u.applied(part), Some((tycon, _)) if on_param(u, tycon, param));
+        if applied {
+            return Some(u.intern_type(Type::Wildcard(None)));
+        }
+        if !on_param(u, part, param) {
+            return None;
+        }
+        let bounds = u
+            .sym_of(part)
+            .and_then(|s| hk_top_type(u, s))
+            .map(|top| u.intern_type(Type::Bounds(NOTHING, top)));
+        Some(u.intern_type(Type::Wildcard(bounds)))
+    })
+}
+
+/// The top type of the kind of higher-kinded type member `s`, `[X] =>> Any` for `type F[X]`
+/// (dotty's `topType`); `None` for a member of simple kind.
+fn hk_top_type(u: &mut Universe, s: SymbolId) -> Option<TypeId> {
+    if u.symbol(s).kind != Kind::Type || u.type_params(s).is_empty() {
+        return None;
+    }
+    let info = u.info(s);
+    let lambda = match *u.ty(info) {
+        Type::Bounds(_, hi) | Type::Alias(hi) => hi,
+        _ => info,
+    };
+    let Type::Lambda { binder, params, .. } = *u.ty(lambda) else { return None };
+    Some(u.intern_type(Type::Lambda { binder, params, result: ANY }))
 }
 
 /// Whether `t` selects a member on a parameter `param` numbers, directly or through a path.

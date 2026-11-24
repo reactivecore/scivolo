@@ -109,13 +109,13 @@ impl Constraint {
         self.searches.pop();
     }
 
-    /// Whether `v` and `w` may be unified: outside searches, or in an outermost search at least
-    /// one made before it.
+    /// Whether `v` and `w` may be unified: outside searches and in nested ones, in an outermost
+    /// search where at least one was made before it.
     fn unifiable(&self, v: VarId, w: VarId) -> bool {
         match self.searches[..] {
             [] => true,
             [m] => (v.0 as usize) < m || (w.0 as usize) < m,
-            _ => false,
+            _ => true,
         }
     }
 

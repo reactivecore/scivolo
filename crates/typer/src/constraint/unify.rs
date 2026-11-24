@@ -51,6 +51,58 @@ fn without_var(u: &mut Universe, t: TypeId, v: VarId) -> Option<TypeId> {
     }
 }
 
+impl Constraint {
+    /// Gives `zonked`, the zonked upper bound `raw` of a variable, as the intersection of its
+    /// parts, each dropped where another lies below it, an open variable by its upper bound, if
+    /// a part of `raw`'s top-level intersection is a type variable (dotty's `fullUpperBound`,
+    /// which joins the variables above it by `&`).
+    pub fn met_upper(&self, u: &mut Universe, raw: TypeId, zonked: TypeId) -> TypeId {
+        let mut raw_parts = Vec::new();
+        and_parts(u, raw, &mut raw_parts);
+        if !raw_parts.iter().any(|&p| u.var(p).is_some()) {
+            return zonked;
+        }
+        let mut parts = Vec::new();
+        and_parts(u, zonked, &mut parts);
+        let mut kept: Vec<TypeId> = Vec::new();
+        for (i, &p) in parts.iter().enumerate() {
+            let dropped = parts.iter().enumerate().any(|(j, &q)| {
+                j != i
+                    && self.is_below(u, q, p, MAX_VAR_CHAIN)
+                    && (j < i || !self.is_below(u, p, q, MAX_VAR_CHAIN))
+            });
+            if !dropped {
+                kept.push(p);
+            }
+        }
+        kept.into_iter().reduce(|a, b| u.glb(a, b)).unwrap_or(zonked)
+    }
+
+    /// Whether `a` lies below `b`, an open variable `a` where a part of its upper bound does.
+    fn is_below(&self, u: &mut Universe, a: TypeId, b: TypeId, depth: u32) -> bool {
+        if u.is_subtype(a, b) {
+            return true;
+        }
+        let Some(v) = u.var(a).filter(|&v| self.instance(v).is_none() && depth > 0) else { return false };
+        let mut parts = Vec::new();
+        and_parts(u, self.bounds(v).1, &mut parts);
+        parts.into_iter().any(|p| p != ANY && self.is_below(u, p, b, depth - 1))
+    }
+}
+
+/// How many variables `is_below` follows through their upper bounds.
+const MAX_VAR_CHAIN: u32 = 8;
+
+fn and_parts(u: &Universe, t: TypeId, out: &mut Vec<TypeId>) {
+    match *u.ty(t) {
+        Type::And(a, b) => {
+            and_parts(u, a, out);
+            and_parts(u, b, out);
+        }
+        _ => out.push(t),
+    }
+}
+
 /// Whether `t` has a type variable among its parts.
 pub fn has_var(u: &mut Universe, t: TypeId) -> bool {
     let mut found = false;
