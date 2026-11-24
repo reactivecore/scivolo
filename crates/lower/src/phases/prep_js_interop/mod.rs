@@ -4,9 +4,12 @@
 //! members, reported as dotty reports them.
 
 mod global_names;
+mod imports;
+mod load_spec_args;
 mod members;
 
 pub use global_names::{RESERVED_JS_IDENTIFIERS, is_valid_js_global_ref_name};
+pub use load_spec_args::{LoadSpecAnnotation, LoadSpecArg, LoadSpecValue, load_spec_annotation};
 
 use crate::{Known, Lower};
 use names::name_kinds::SETTER_SUFFIX;
@@ -51,7 +54,8 @@ pub fn check(l: &mut Lower, root: TNodeId) {
     }
 }
 
-/// Checks that non-native definition `s` at `at` has no load spec annotation.
+/// Checks that non-native definition `s` at `at` has no load spec annotation, reported at the
+/// annotation.
 fn check_non_native(l: &mut Lower, s: SymbolId, at: Span) {
     for (annot, message) in [
         (JS_GLOBAL, "@JSGlobal can only be used on native JS definitions (with @js.native)."),
@@ -59,7 +63,8 @@ fn check_non_native(l: &mut Lower, s: SymbolId, at: Span) {
         (JS_GLOBAL_SCOPE, "@JSGlobalScope can only be used on native JS objects (with @js.native)."),
     ] {
         if l.u.is_annotated(s, annot) {
-            l.report_error(at, message);
+            let span = load_spec_annotation(l, s, annot).map_or(at, |a| a.span);
+            l.report_error(span, message);
         }
     }
 }
@@ -127,6 +132,7 @@ fn check_load_spec(l: &mut Lower, s: SymbolId, at: Span) {
             l.report_error(at, "@JSGlobalScope can only be used on native JS objects (with @js.native).");
         }
         Some(JS_GLOBAL) => check_global(l, s, at),
+        Some(JS_IMPORT) => imports::check_import(l, s, at),
         _ => {}
     }
 }
@@ -152,6 +158,12 @@ fn check_global(l: &mut Lower, s: SymbolId, at: Span) {
         }
         None => name,
     };
+    check_global_ref_path(l, &path, at);
+}
+
+/// Checks that global path `path` of a definition at `at` starts with a valid JS identifier
+/// (dotty's `checkGlobalRefPath`).
+fn check_global_ref_path(l: &mut Lower, path: &str, at: Span) {
     let global = path.split('.').next().unwrap_or_default();
     if !is_valid_js_global_ref_name(global) {
         let message =

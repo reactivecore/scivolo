@@ -26,7 +26,10 @@ pub use output::NirFile;
 pub use phases::adapt::erased_type;
 pub use phases::eval_once::is_idempotent;
 pub use phases::java_enums::derives_from_java_enum;
-pub use phases::prep_js_interop::{RESERVED_JS_IDENTIFIERS, is_valid_js_global_ref_name};
+pub use phases::prep_js_interop::{
+    LoadSpecAnnotation, LoadSpecArg, LoadSpecValue, RESERVED_JS_IDENTIFIERS, is_valid_js_global_ref_name,
+    load_spec_annotation,
+};
 pub use phases::pure_stats::is_pure_statement;
 pub use phases::sam::abstract_methods;
 pub use phases::same_run::bridges as same_run_bridges;

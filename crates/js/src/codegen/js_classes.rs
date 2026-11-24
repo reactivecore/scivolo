@@ -6,8 +6,10 @@
 
 use super::js_types::JS_NAME_ANNOT;
 use super::{Gen, unsupported};
-use lower::Result;
-use sjsir::{ClassDef, ClassKind, JsGlobalSpec, JsNativeLoadSpec, OptimizerHints, Position, Utf16String};
+use lower::{Result, load_spec_annotation};
+use sjsir::{
+    ClassDef, ClassKind, JsGlobalSpec, JsImportSpec, JsNativeLoadSpec, OptimizerHints, Position, Utf16String,
+};
 use syntax::ast::Span;
 use tasty::SymbolId;
 
@@ -20,7 +22,7 @@ const SCALA_DYNAMIC: &str = "scala.Dynamic";
 
 impl Gen<'_, '_> {
     /// Generates the definition of native JS type `sym` at `span` (dotty's `genRawJSClassData`):
-    /// no members, and for a class or object where JS has it. Refuses `@JSImport`.
+    /// no members, and for a class or object where JS has it.
     pub fn gen_raw_js_class_data(&mut self, sym: SymbolId, span: Span, pos: &Position) -> Result<ClassDef> {
         let trait_ = self.l.u.is_trait(sym);
         let kind = match (trait_, self.l.u.is_module_class(sym)) {
@@ -67,8 +69,9 @@ impl Gen<'_, '_> {
     }
 
     /// Determines where JS has native class, object or def `sym` (dotty's
-    /// `computeJSNativeLoadSpecOfInPhase`): its JS name in a native JS object, else the path of its
-    /// `@JSGlobal`, by default its name. Refuses `@JSImport` and a name this run has no literal of.
+    /// `computeJSNativeLoadSpecOfInPhase`): its JS name in a native JS object, else its `@JSImport`
+    /// or the path of its `@JSGlobal`, by default its name. Refuses a name this run has no literal
+    /// of.
     pub fn native_load_spec(&mut self, sym: SymbolId, span: Span) -> Result<JsNativeLoadSpec> {
         let owner = self.l.u.symbol(sym).owner.expect("a definition's owner");
         if self.l.u.is_class(owner) && self.is_native_js(owner) {
@@ -79,12 +82,16 @@ impl Gen<'_, '_> {
             let mut spec = self.native_load_spec(owner, span)?;
             match &mut spec {
                 JsNativeLoadSpec::Global(g) => g.path.push(name),
-                _ => unreachable!("only globals are loaded"),
+                JsNativeLoadSpec::Import(i) => i.path.push(name),
+                JsNativeLoadSpec::ImportWithGlobalFallback(i, g) => {
+                    i.path.push(name.clone());
+                    g.path.push(name);
+                }
             }
             return Ok(spec);
         }
         if self.l.u.is_annotated(sym, JS_IMPORT_ANNOT) {
-            return unsupported(span, "a native JS class or object of @JSImport on Scala.js");
+            return self.import_load_spec(sym, span);
         }
         let annotation =
             self.l.u.annotations(sym).iter().copied().find(|&c| self.l.u.full_name(c) == JS_GLOBAL_ANNOT);
@@ -96,9 +103,30 @@ impl Gen<'_, '_> {
             Some(Some(path)) => path.clone(),
             Some(None) => return unsupported(span, "The argument to @JSGlobal must be a literal string."),
         };
-        let mut parts = path.split('.').map(Utf16String::from);
-        let global_ref = parts.next().expect("a global's name");
-        Ok(JsNativeLoadSpec::Global(JsGlobalSpec { global_ref, path: parts.collect() }))
+        Ok(JsNativeLoadSpec::Global(global_spec(&path)))
+    }
+
+    /// Determines the module and path of the `@JSImport` of native class, object or def `sym`,
+    /// and its global fallback (dotty's `computeJSNativeLoadSpecOfInPhase`): the module's
+    /// namespace for `JSImport.Namespace`, by default the name of `sym`. Refuses an annotation this
+    /// run did not type.
+    fn import_load_spec(&mut self, sym: SymbolId, span: Span) -> Result<JsNativeLoadSpec> {
+        let Some(annot) = load_spec_annotation(self.l, sym, JS_IMPORT_ANNOT) else {
+            return unsupported(span, "a native JS class or object of @JSImport of another run on Scala.js");
+        };
+        let Some(module) = annot.string(0) else {
+            return unsupported(span, "The first argument to @JSImport must be a literal string.");
+        };
+        let path = match (annot.string(1), annot.args.len()) {
+            (Some(name), _) => split_path(name),
+            (None, 1) => split_path(&default_js_name(&self.l.u.symbol(sym).name)),
+            (None, _) => Vec::new(),
+        };
+        let import = JsImportSpec { module: Utf16String::from(module), path };
+        Ok(match annot.string(2) {
+            Some(fallback) => JsNativeLoadSpec::ImportWithGlobalFallback(import, global_spec(fallback)),
+            None => JsNativeLoadSpec::Import(import),
+        })
     }
 
     /// Determines the JS name of `sym` (dotty's `jsName`): its `@JSName`, else its name.
@@ -117,4 +145,17 @@ impl Gen<'_, '_> {
 /// object's class.
 fn default_js_name(name: &str) -> String {
     name.strip_suffix('$').unwrap_or(name).to_owned()
+}
+
+/// Splits property path `path` at its dots (dotty's `parsePath`).
+fn split_path(path: &str) -> Vec<Utf16String> {
+    path.split('.').map(Utf16String::from).collect()
+}
+
+/// Determines the global variable and property path of global path `path` (dotty's
+/// `parseGlobalPath`).
+fn global_spec(path: &str) -> JsGlobalSpec {
+    let mut parts = split_path(path).into_iter();
+    let global_ref = parts.next().expect("a global's name");
+    JsGlobalSpec { global_ref, path: parts.collect() }
 }
