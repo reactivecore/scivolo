@@ -9,7 +9,7 @@ use super::narrowed::{encloses, enclosing_instance, narrow_logic_owner, narrow_t
 use super::walk::{children, is_type_tree};
 use crate::symbols::{has, is_static};
 use crate::{Lower, Result, unsupported};
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 use tasty::tags::MUTABLE;
 use tasty::{Kind, SymbolId, Type, TypeId};
 use typer::tpd::{TNodeId, Tree};
@@ -29,13 +29,16 @@ enum Callee {
 
 /// Sets the captured values and `this` of `functions` of `class`, whose methods have the bodies
 /// `roots`, local classes lifted into `class` if `in_class`, those of `pending` using values where
-/// they were defined and passed them where created.
+/// they were defined and passed them where created. A function calling one of `capturing`, the
+/// local methods of enclosing classes that capture values, reads them from fields of `class`, so
+/// it needs `this` (dotty's `narrowLogicOwner` of `markFree`).
 pub fn dependencies(
     l: &mut Lower,
     functions: &mut [Function],
     class: SymbolId,
     roots: &[TNodeId],
     (in_class, pending): (bool, &Pending),
+    capturing: &FxHashSet<SymbolId>,
 ) -> Result<()> {
     let defs: FxHashMap<TNodeId, usize> = functions.iter().enumerate().map(|(i, f)| (f.def, i)).collect();
     let mut called = Vec::<(usize, Vec<Callee>)>::new();
@@ -87,10 +90,15 @@ pub fn dependencies(
                     add_call(&mut called, i, Callee::Function(j));
                     continue;
                 }
+                if capturing.contains(&s) {
+                    functions[i].this = true;
+                    continue;
+                }
                 let owner = l.u.symbol(s).owner;
                 let member = owner.is_some_and(|o| l.u.is_class(o));
                 let implicit_this = member && implicit_this(l, l.tpd.get(t).tpe) == Some(class);
-                functions[i].this |= (owner == Some(class) || implicit_this) && !l.u.is_module_class(class);
+                let static_object = l.u.is_module_class(class) && !l.local_classes.contains_key(&class);
+                functions[i].this |= (owner == Some(class) || implicit_this) && !static_object;
                 let local = matches!(l.u.symbol(s).kind, Kind::Val | Kind::Param)
                     && owner.is_some_and(|o| matches!(l.u.symbol(o).kind, Kind::Def | Kind::Val));
                 if local
@@ -146,13 +154,15 @@ fn steps<'p>(l: &Lower, t: TNodeId, pending: &'p Pending) -> Vec<Step<'p>> {
 }
 
 /// The class whose `this` the prefix of reference type `tpe` starts with, through non-static
-/// members (dotty's `captureImplicitThis`).
+/// members, a lifted local class counting as not static (dotty's `captureImplicitThis`).
 fn implicit_this(l: &Lower, tpe: Option<TypeId>) -> Option<SymbolId> {
     match *l.u.ty(tpe?) {
         Type::Sym(prefix, s) if l.u.symbol(s).kind.is_term() && !is_static(l.u, s) => {
             implicit_this(l, prefix)
         }
-        Type::This(c) => l.u.sym_of(c).filter(|&c| !l.u.is_static_owner(c)),
+        Type::This(c) => {
+            l.u.sym_of(c).filter(|&c| !l.u.is_static_owner(c) || l.local_classes.contains_key(&c))
+        }
         _ => None,
     }
 }

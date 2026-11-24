@@ -3,7 +3,7 @@
 
 use super::{Code, method_slots};
 use crate::kind::Kind;
-use crate::opcodes::{ANEWARRAY, IALOAD, IASTORE, IRETURN, NEWARRAY, POP, POP2, RETURN};
+use crate::opcodes::{ANEWARRAY, IALOAD, IASTORE, IRETURN, MULTIANEWARRAY, NEWARRAY, POP, POP2, RETURN};
 use crate::pool::{Constant, Handle, Pool};
 
 impl Code {
@@ -100,6 +100,13 @@ impl Code {
             return self.op(ANEWARRAY, &index.to_be_bytes(), 0);
         };
         self.op(NEWARRAY, &[atype], 0);
+    }
+
+    /// The new array of descriptor `array` with its `dims` outer dimensions, their lengths on
+    /// the stack.
+    pub fn multi_new_array(&mut self, pool: &mut Pool, array: &str, dims: u8) {
+        let [i0, i1] = pool.class(array).to_be_bytes();
+        self.op(MULTIANEWARRAY, &[i0, i1, dims], 1 - i32::from(dims));
     }
 
     /// The load (`store` false) or store of an element of an array of element descriptor `elem`.

@@ -3,7 +3,7 @@
 
 mod pickles;
 
-use super::super::{SymbolId, Universe, module_class_name};
+use super::super::{SymbolId, Universe, encode, module_class_name};
 use super::java_sources::JavaSources;
 use super::{JDK_ROOTS, class};
 use crate::types::NameId;
@@ -147,7 +147,8 @@ impl Universe {
         let name = self.name(name).to_owned();
         let class = name.strip_suffix('$').unwrap_or(&name);
         let outer = self.full_name(pkg).replace('.', "/");
-        let internal = if outer.is_empty() { class.to_owned() } else { format!("{outer}/{class}") };
+        let file = encode(class);
+        let internal = if outer.is_empty() { file } else { format!("{outer}/{file}") };
         let names = [class.to_owned(), module_class_name(class)];
         let defined = self.symbol(pkg).decls.iter().any(|&d| names.contains(&self.symbol(d).name));
         if class.contains(['$', '/']) || defined {

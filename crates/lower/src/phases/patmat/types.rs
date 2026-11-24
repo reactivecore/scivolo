@@ -115,11 +115,29 @@ impl Translator<'_, '_> {
         let outer_test = match outer_test {
             Some(OuterTest::Has(_)) => self.type_apply(outer, self.l.defs.type_test, pre, boolean),
             _ => {
-                let expected = singleton(self.l, pre).expect("a singleton prefix");
+                let expected = self.prefix_value(pre).expect("a singleton prefix");
                 self.l.call(outer, self.l.defs.eq, &[expected])
             }
         };
         self.l.call(test, self.l.defs.and, &[outer_test])
+    }
+
+    /// The value of singleton prefix `pre` in the match's owner: an object whose class encloses
+    /// the owner, selected on a `this` or a package, by that class's `this` (dotty's `ref`).
+    fn prefix_value(&mut self, pre: TypeId) -> Option<TNodeId> {
+        let (prefix, module) = match *self.l.u.ty(pre) {
+            Type::Sym(p, s) => (p, Some(s)),
+            Type::TermRef(p, name) => (Some(p), self.l.u.resolve(p, name, false)),
+            _ => (None, None),
+        };
+        let enclosing = prefix
+            .is_none_or(|p| matches!(self.l.u.ty(p), Type::This(_) | Type::Package(_) | Type::NoPrefix));
+        let module = module.filter(|&m| enclosing && self.l.u.is_module(m));
+        let class = module.and_then(|m| self.l.u.module_class(m));
+        match class.filter(|&c| crate::phases::local_free::within(self.l, self.owner, c)) {
+            Some(c) => Some(self.l.this(c, Span::NONE)),
+            None => singleton(self.l, pre),
+        }
     }
 
     /// A copy without spans of the path singleton type tree `tpt` refers to, as the phases before

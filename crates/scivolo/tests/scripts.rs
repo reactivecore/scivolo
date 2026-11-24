@@ -30,16 +30,19 @@ fn scivolo(dir: &Path, file: &str, mode: &str) -> Run {
 
 fn scivolo_with(dir: &Path, options: &[&str], file: &str, mode: &str) -> Run {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let (images, cache) = (PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("images"), dir.join("cache"));
+    libimage::cache::share_images(&images, &cache);
     let out = Command::new(env!("CARGO_BIN_EXE_scivolo"))
         .args(options.iter().flat_map(|o| ["-O", o]))
         .env("SCIVOLO_LIBS", root.join("ref/libs"))
-        .env("SCIVOLO_CACHE", dir.join("cache"))
+        .env("SCIVOLO_CACHE", &cache)
         .env("SCIVOLO_FRONTEND", mode)
         .env("SCIVOLO_SCALA_CLI", dir.join("scala-cli"))
         .env("SCIVOLO_TIMEOUT", "60")
         .arg(dir.join(file))
         .output()
         .unwrap();
+    libimage::cache::share_images(&cache, &images);
     let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
     let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
     Run { out, stdout, stderr }

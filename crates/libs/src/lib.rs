@@ -46,8 +46,7 @@ pub fn image(jars: &[PathBuf]) -> io::Result<&'static Image> {
         true => tasty::symbol_table(data),
         false => vm::nir_table(name, data),
     };
-    let tag =
-        format!("nir member tables 1, tasty symbol tables {}, build {}", tasty::SYMBOL_TABLE_VERSION, BUILD);
+    let tag = format!("nir member tables 1, tasty symbol tables {}", tasty::SYMBOL_TABLE_VERSION);
     let packages = |names: &[&str]| tasty::package_table(names).into_bytes();
     let version = tasty::package_table_version();
     let spec = Spec {
@@ -56,6 +55,7 @@ pub fn image(jars: &[PathBuf]) -> io::Result<&'static Image> {
         extra: &extra,
         derived: &[Derived { name: tasty::PACKAGE_TABLE, version: &version, contents: &packages }],
         tag: &tag,
+        build: BUILD,
     };
     Ok(Box::leak(Box::new(Image::open(&spec, &cache_dir())?)))
 }

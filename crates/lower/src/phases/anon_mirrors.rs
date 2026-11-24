@@ -55,7 +55,8 @@ pub fn anon_mirror_support(
             (cc.mirror_sum, enum_ordinal(l, class, (linked, mono), focus)?.into_iter().collect())
         }
         AnonMirror::Sum => {
-            let ordinal = super::sum_mirrors::ordinal(l, root, (class, linked), mono, focus)?;
+            let refs = (mono, super::sum_mirrors::ChildRefs::ThroughPrefix);
+            let ordinal = super::sum_mirrors::ordinal(l, root, (class, linked), refs, focus)?;
             (cc.mirror_sum, ordinal.into_iter().collect())
         }
     })

@@ -3,7 +3,7 @@
 //! Calls of members of structural types through `scala.reflect.Selectable` (dotty's
 //! `genReflectiveCall`).
 
-use super::encode::{ir_type, signature_type_ref};
+use super::encode::signature_type_ref;
 use super::{Gen, ir, unsupported};
 use lower::Result;
 use sjsir::{ApplyFlags, MethodIdent, MethodName, Position, SimpleMethodName, Tree, TreeKind, Type, TypeRef};
@@ -104,7 +104,8 @@ impl Gen<'_, '_> {
             let erased = self.l.u.erase_boxed(tpe);
             let pos = self.pos_of(value);
             let generated = self.gen_expr(value)?;
-            actual.push(self.as_instance_of(generated, &ir_type(&erased)?, pos)?);
+            let to = self.ir_type(&erased)?;
+            actual.push(self.as_instance_of(generated, &to, pos)?);
             params.push(signature_type_ref(&erased)?);
         }
         Ok((params, actual))

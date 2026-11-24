@@ -154,7 +154,7 @@ impl Typer<'_> {
             Tree::Tuple { trees } => self.typed_tuple_type(id, trees, ctx),
             Tree::Parens { t } => self.typed_type(t, ctx),
             Tree::MatchTypeTree { bound, selector, cases } => {
-                self.typed_match_type_tree(id, (bound, selector, cases), ctx)
+                self.typed_match_type_tree(id, (bound, selector, cases), None, ctx)
             }
             t => {
                 let what = format!("type tree {t:?}");

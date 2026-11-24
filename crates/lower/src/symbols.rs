@@ -54,7 +54,8 @@ pub use typer::protected_access::{is_java_static, is_jdk_object};
 
 /// Whether `s` is a Java field: one of a JDK stub or a JDK jar, or a value javalib's class (not
 /// trait) in a JDK package declares outside private and lazy ones, which dotty reads from the
-/// JDK's class; not one of Scala Native's renamed classes such as `_Class`.
+/// JDK's class, on the JVM also a parameter it declares as a field (`FilterInputStream.in`); not
+/// one of Scala Native's renamed classes such as `_Class`.
 pub fn is_java_field(u: &Universe, s: SymbolId) -> bool {
     let jdk_class = |c| {
         let name = u.full_name(c);
@@ -64,7 +65,8 @@ pub fn is_java_field(u: &Universe, s: SymbolId) -> bool {
             && !u.is_trait(c)
             && tasty::defined_name(&name).is_none()
     };
-    let javalib = u.symbol(s).kind == Kind::Val
+    let kind = u.symbol(s).kind;
+    let javalib = (kind == Kind::Val || kind == Kind::Param && u.targets_jvm())
         && ![PRIVATE, STATIC, LAZY].iter().any(|&f| has(u, s, f))
         && !u.is_module(s)
         && u.symbol(s).owner.is_some_and(jdk_class);

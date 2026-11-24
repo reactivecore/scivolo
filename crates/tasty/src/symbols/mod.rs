@@ -77,7 +77,7 @@ pub use define::SymbolView;
 pub use defn::Defn;
 pub use encoded_names::{decode, encode};
 pub use function_classes::MAX_IMPLEMENTED_ARITY;
-pub use jdk::{defined_name, jdk_name};
+pub use jdk::{defined_name, jdk_name, jdk_type_param};
 pub use lookup::LookupName;
 pub use packages::{PACKAGE_TABLE, package_table, package_table_version};
 pub use predicates::is_package_object_name;
@@ -252,8 +252,13 @@ pub struct Universe {
     /// Whether normalized types keep capture-checking annotations: in a capture-checked file
     /// (ADR 0126).
     pub keeps_captures: bool,
+    /// Whether `map_type` is dealiasing a type constructor to see if it is an eta-expansion.
+    pub following_eta_alias: bool,
     /// Whether `erase` erases as Scala 2 does, for the signature of a Scala 2 symbol.
     scala2_erasure: bool,
+    /// Whether `erase` erases a union to Scala.js's pseudo-union, for the type of a Scala 2
+    /// symbol rather than a signature (dotty's `isSymbol && sourceLanguage.isScala2`).
+    pseudo_unions: bool,
 }
 
 #[derive(Debug)]
@@ -393,6 +398,17 @@ impl Universe {
     /// Makes `erase` erase as Scala 2 does if `on`, returning the previous mode.
     pub fn set_scala2_erasure(&mut self, on: bool) -> bool {
         std::mem::replace(&mut self.scala2_erasure, on)
+    }
+
+    /// Whether `erase` erases a union to Scala.js's pseudo-union.
+    pub fn pseudo_unions(&self) -> bool {
+        self.pseudo_unions
+    }
+
+    /// Makes `erase` erase a union to Scala.js's pseudo-union if `on`, returning the previous
+    /// mode.
+    pub fn set_pseudo_unions(&mut self, on: bool) -> bool {
+        std::mem::replace(&mut self.pseudo_unions, on)
     }
 
     /// The arena of the types decoded so far.

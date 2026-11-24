@@ -84,7 +84,7 @@ impl UnapplyPattern {
     /// patterns against the extractor's result, then a type test if the own type is narrower
     /// than the expected one.
     fn run(mut self, t: &mut Typer<'_>, fun: NodeId) -> Result<TNodeId, &'static str> {
-        self.retype_tuple_arg_types(t);
+        let retyped = self.retype_tuple_arg_types(t);
         let extractor = self.extractor(t, fun)?;
         let unapp = extractor.fun;
 
@@ -103,6 +103,9 @@ impl UnapplyPattern {
         let (implicits, patterns) = (t.tpd.list(&implicits), t.tpd.list(&patterns));
         let span = t.ast.span(self.id);
         let tree = t.tpd.node(T::UnApply { fun: unapp, implicits, patterns }, span, Some(own), None);
+        if retyped.contains(&true) {
+            t.tpd.set_selector_patterns(tree, retyped);
+        }
         t.record_inline_extractor(unapp, self.ctx);
         if !tested || t.is_bottom_type(sel) {
             return Ok(tree);
@@ -113,23 +116,27 @@ impl UnapplyPattern {
     /// Replaces the element types of a tuple scrutinee of the patterns' arity by the types of
     /// the typed patterns among them whose type is an applied type tree that typing leaves
     /// as written, as `Option[String]` of `(y: Option[String], z)` against `(Some[String], Int)`;
-    /// others, as `List[?]`, keep the element type.
-    fn retype_tuple_arg_types(&mut self, t: &mut Typer<'_>) {
+    /// others, as `List[?]`, keep the element type. Returns which patterns gave their types.
+    fn retype_tuple_arg_types(&mut self, t: &mut Typer<'_>) -> Vec<bool> {
         let sel = self.scrutinee;
-        let Some((tycon, targs)) = t.u.applied(sel).map(|(c, targs)| (c, targs.to_vec())) else { return };
+        let Some((tycon, targs)) = t.u.applied(sel).map(|(c, targs)| (c, targs.to_vec())) else {
+            return Vec::new();
+        };
         let tuple = format!("scala.Tuple{}", targs.len());
         if targs.len() != self.args.len() || t.u.class_symbol(tycon).is_none_or(|c| t.u.full_name(c) != tuple)
         {
-            return;
+            return Vec::new();
         }
         let mut elems = targs.clone();
-        for (elem, &a) in elems.iter_mut().zip(&self.args) {
+        let mut retyped = vec![false; elems.len()];
+        for ((elem, &a), given) in elems.iter_mut().zip(&self.args).zip(&mut retyped) {
             if let Tree::Typed { tpt, .. } = *t.ast.tree(a)
                 && matches!(t.ast.tree(tpt), Tree::AppliedTypeTree { .. })
             {
                 let typed = t.typed_type(tpt, self.ctx.with_mode(Mode::PATTERN_TYPE));
                 if args_kept(t, tpt, typed) {
                     *elem = t.tpd.tpe(typed);
+                    *given = true;
                 }
             }
         }
@@ -137,6 +144,7 @@ impl UnapplyPattern {
             let sel = t.u.intern_applied(tycon, &elems);
             (self.sel, self.scrutinee) = (sel, sel);
         }
+        retyped
     }
 }
 

@@ -116,6 +116,7 @@ mod patmat;
 mod pickle_quotes;
 mod pipeline;
 mod poly_functions;
+pub(crate) mod prep_js_interop;
 mod protected_accessors;
 mod proxy_names;
 pub(crate) mod pure_stats;

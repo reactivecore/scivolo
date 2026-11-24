@@ -14,6 +14,7 @@ use crate::definitions::{symbol, type_ref};
 use crate::{Lower, Result, unsupported};
 use names::{name_kinds, nme};
 use syntax::ast::{Span, TName};
+use tasty::tags::{PRIVATE, PROTECTED};
 use tasty::{Flags, Kind, SymbolId};
 use typer::RETAINED_BODY;
 use typer::tpd::{TNodeId, Tree};
@@ -33,6 +34,7 @@ pub fn transform(l: &mut Lower, classes: &[TNodeId]) -> Result<Vec<Moved>> {
         if l.u.is_trait(class) || l.u.underlying(class).is_none() {
             continue;
         }
+        widen_constructors(l, class);
         let Tree::TypeDef { rhs: template, .. } = *l.tpd.tree(td) else { unreachable!("a class definition") };
         let Tree::Template { body, self_, .. } = *l.tpd.tree(template) else { continue };
         let self_name = self_.and_then(|s| match *l.tpd.tree(s) {
@@ -77,6 +79,16 @@ pub fn transform(l: &mut Lower, classes: &[TNodeId]) -> Result<Vec<Moved>> {
         append(l, companion, &defs);
     }
     Ok(moved)
+}
+
+/// Makes the private and protected constructors of value class `class` public.
+fn widen_constructors(l: &mut Lower, class: SymbolId) {
+    for c in l.u.decls(class).unwrap_or_default() {
+        if l.u.is_constructor(c) {
+            let flags = l.u.symbol(c).flags.without(PRIVATE).without(PROTECTED);
+            l.u.set_flags(c, flags);
+        }
+    }
 }
 
 /// Gives the call of each forwarder of `moved` the span of its extension method's body, the one

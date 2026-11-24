@@ -11,8 +11,6 @@ use tasty::SymbolId;
 use tasty::tags::{ENUM, STATIC};
 use typer::tpd::{TNodeId, Tree};
 
-/// The classes whose instances are JS values, which this backend does not generate.
-const JS_ANY: &str = "scala.scalajs.js.Any";
 /// The annotations of JS interop on Scala classes and members.
 const JS_ANNOTATIONS: [&str; 5] = [
     "scala.scalajs.js.annotation.JSExport",
@@ -23,29 +21,33 @@ const JS_ANNOTATIONS: [&str; 5] = [
 ];
 
 impl Gen<'_, '_> {
-    /// Generates class definition `td` and, for a top-level object without companion class, the
-    /// class of its static forwarders, if it has any; nothing for the primitive classes and
-    /// `Array`; refuses JS types, JS exports and `@static` fields.
+    /// Generates class definition `td`, a native JS type's without members, and the class of the
+    /// static forwarders of a top-level object without companion; nothing for the primitives and
+    /// `Array`. Refuses JS exports and `@static` fields.
     pub fn gen_class(&mut self, td: TNodeId) -> Result<(Option<ClassDef>, Option<ClassDef>)> {
         let sym = self.l.tpd.sym(td).expect("a class definition's symbol");
         let primitive = sym == self.l.u.defn().unit || self.l.primitive_of_class(sym).is_some();
         if primitive || self.l.is_known(sym, lower::Known::Array) {
             return Ok((None, None));
         }
-        let span = self.l.tpd.span(td);
-        if self.l.u.linearization(sym).iter().any(|&b| self.l.u.full_name(b) == JS_ANY) {
-            return unsupported(span, "a JS type (a class or trait extending js.Any)");
-        }
+        let (span, js) = (self.l.tpd.span(td), self.is_js_type(sym));
         self.check_js_annotations(sym, td)?;
         self.file = self.l.sources.index(span.point());
         self.class = Some(sym);
         self.delambdafy = HashMap::new();
         let pos = self.pos(span);
-        let methods = self.gen_members(td)?;
+        if self.is_non_native_js_class(sym) {
+            let mut class = self.gen_non_native_js_class(td, sym, &pos)?;
+            ir(sjsir::hash_class_def(&mut class))?;
+            return Ok((Some(class), None));
+        }
+        let methods = if js { Vec::new() } else { self.gen_members(td)? };
         let (mut class, forwarder_class) = match self.l.u.is_trait(sym) {
+            _ if js => (self.gen_raw_js_class_data(sym, span, &pos)?, None),
             true => (self.gen_interface(sym, methods, &pos)?, None),
             false => self.gen_scala_class((td, sym), methods, &pos)?,
         };
+        class.js_native_members = std::mem::take(&mut self.native_members);
         ir(sjsir::hash_class_def(&mut class))?;
         Ok((Some(class), forwarder_class))
     }
@@ -63,6 +65,10 @@ impl Gen<'_, '_> {
                 self.l.tpd.sym(stat).is_some_and(|m| self.l.u.symbol(m).name == nme::STATIC_CONSTRUCTOR);
             if static_field || class_init {
                 return unsupported(self.l.tpd.span(stat), "a @static field on Scala.js");
+            }
+            if self.add_js_native_member_def(stat, template.constr)? || self.is_ignorable_default_param(stat)
+            {
+                continue;
             }
             match self.l.tpd.tree(stat) {
                 Tree::DefDef { .. } => {

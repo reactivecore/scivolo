@@ -61,6 +61,7 @@ fn tags(l: &mut Lower, elems: &[TypeId]) -> Option<String> {
         .iter()
         .map(|&e| {
             let widened = l.u.widen(e);
+            let widened = l.u.dealias(widened);
             l.u.class_symbol(widened).map(|c| l.u.full_name(c))
         })
         .collect();

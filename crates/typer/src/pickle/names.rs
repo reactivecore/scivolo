@@ -175,12 +175,19 @@ impl TreePickler<'_> {
     }
 
     /// The name of `s` in a reference: its local name if defined in the quote, else a default
-    /// getter's if it is one.
+    /// getter's if it is one; a type parameter of a renamed JDK class by its JDK name.
     pub fn ref_name(&self, s: SymbolId) -> Name {
         if let Some(name) = self.accessor_name(s) {
             return name;
         }
-        match (self.is_defined_here(s), derived_name(&self.u.symbol(s).name)) {
+        let sym = self.u.symbol(s);
+        if sym.kind == Kind::TypeParam
+            && let Some(o) = sym.owner
+            && let Some(jdk) = tasty::jdk_type_param(&self.u.full_name(o), &sym.name)
+        {
+            return Name::utf8(jdk);
+        }
+        match (self.is_defined_here(s), derived_name(&sym.name)) {
             (true, _) => local_name(self.u, s),
             (false, Some(getter @ Name::DefaultGetter(..))) => getter,
             (false, _) => sym_name(self.u, s),

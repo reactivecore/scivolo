@@ -1,7 +1,7 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/transform/PatternMatcher.scala
 //! Sequences of equality tests against distinct `Int`-range or `String` literals emitted as a
-//! switch: a match on an `Int` or `String` whose patterns are literals (dotty's
+//! switch: a match on an `Int`-range type or `String` whose patterns are literals (dotty's
 //! `collectSwitchCases`, `emitSwitchMatch`).
 
 use super::Translator;
@@ -83,14 +83,19 @@ impl Translator<'_, '_> {
         }
     }
 
-    /// Whether `t` is an `Int`-range or `String` literal not in `seen`, then added to it.
+    /// Whether `t` is an `Int`-range or `String` literal whose value is not in `seen`, then added
+    /// to it.
     fn new_constant(&self, t: TNodeId, seen: &mut Vec<Constant>) -> bool {
         let Tree::Literal { ref value } = *self.l.tpd.tree(t) else { return false };
-        let switchable = matches!(value, Constant::Char(_) | Constant::Int(_) | Constant::String(_));
-        if !switchable || seen.contains(value) {
+        let value = match (int_range(value), value) {
+            (Some(i), _) => Constant::Int(i),
+            (None, Constant::String(_)) => value.clone(),
+            _ => return false,
+        };
+        if seen.contains(&value) {
             return false;
         }
-        seen.push(value.clone());
+        seen.push(value);
         true
     }
 
@@ -140,8 +145,21 @@ impl Translator<'_, '_> {
 
     /// Literal `t` as an `Int` literal unless `Int` or `String`.
     fn int_literal(&mut self, t: TNodeId) -> TNodeId {
-        let Tree::Literal { value: Constant::Char(c) } = *self.l.tpd.tree(t) else { return t };
+        let Tree::Literal { ref value } = *self.l.tpd.tree(t) else { return t };
+        let Some(i) = int_range(value).filter(|_| !matches!(value, Constant::Int(_))) else { return t };
         let span = self.l.tpd.span(t);
-        self.l.build().literal(Constant::Int(i32::from(c)), span)
+        self.l.build().literal(Constant::Int(i), span)
+    }
+}
+
+/// The value of a `Byte`, `Short`, `Char` or `Int` constant as an `Int` (dotty's `isIntRange`
+/// and `intValue`).
+fn int_range(c: &Constant) -> Option<i32> {
+    match *c {
+        Constant::Byte(b) => Some(i32::from(b)),
+        Constant::Short(s) => Some(i32::from(s)),
+        Constant::Char(c) => Some(i32::from(c)),
+        Constant::Int(i) => Some(i),
+        _ => None,
     }
 }

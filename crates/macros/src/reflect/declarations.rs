@@ -27,7 +27,7 @@ impl Host {
             return self.u.class_symbol(any).ok_or("a library without scala.Any");
         }
         if name == "scala.<repeated>" {
-            typer::unpickle::define_repeated(&mut self.u)?;
+            typer::unpickle::define_specials(&mut self.u)?;
         }
         let c = self.u.class_ref(&name);
         let c = self.u.class_symbol(c).or_else(|| self.static_module_class(&name));

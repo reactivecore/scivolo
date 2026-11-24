@@ -124,7 +124,10 @@ fn main() {
     if leave_out_refused {
         eprintln!("typings: {typings}");
     }
-    for r in &refused {
+    for (i, r) in refused.iter().enumerate() {
+        if leave_out_refused && (i == 0 || refused[i - 1].typing != r.typing) {
+            eprintln!("typing {}", r.typing);
+        }
         eprintln!("{}: {}", r.file, message(&r.refusal));
     }
     if !refused.is_empty() {

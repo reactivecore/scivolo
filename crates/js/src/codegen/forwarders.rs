@@ -3,7 +3,6 @@
 //! Static forwarders to the methods of a top-level object, in the order of their names (dotty's
 //! `genStaticForwardersFromModuleClass`).
 
-use super::encode::ir_type;
 use super::{Gen, ir, unsupported};
 use lower::Result;
 use sjsir::{
@@ -16,6 +15,7 @@ use tasty::tags::PRIVATE;
 
 impl Gen<'_, '_> {
     /// Generates the static forwarders to the methods of object class `module`, at `pos`, but to
+    /// its native JS defs and their default getters, and to
     /// those named, by their `@targetName` if they have one, as a Scala static member of its
     /// companion class, its own or inherited (dotty's `staticNames`).
     pub fn gen_forwarders(&mut self, module: SymbolId, pos: &Position) -> Result<Vec<MethodDef>> {
@@ -23,7 +23,7 @@ impl Gen<'_, '_> {
         let mut out = Vec::new();
         for m in jvmgen::forwarded_methods(self.l, module) {
             let s = self.l.u.symbol(m);
-            if statics.contains(s.target.as_ref().unwrap_or(&s.name)) {
+            if statics.contains(s.target.as_ref().unwrap_or(&s.name)) || self.is_of_native_def(m) {
                 continue;
             }
             let outer = std::mem::take(&mut self.locals);
@@ -45,18 +45,19 @@ impl Gen<'_, '_> {
         for (n, t) in names.iter().zip(&types) {
             let local = ir(LocalName::new(self.locals.fresh(Some(&tasty::encode(n)))))?;
             let ident = LocalIdent { name: local, pos: pos.clone() };
-            let ptpe = ir_type(t)?;
+            let ptpe = self.ir_type(t)?;
             args.push(ParamDef { name: ident, original_name: None, ptpe, mutable: false, pos: pos.clone() });
         }
         let refs = args.iter().map(param_ref).collect();
         let receiver = Tree::new(TreeKind::LoadModule(self.class_name(module)?), pos.clone());
         let body = self.apply_method(receiver, m, refs, pos)?;
+        let result_type = self.ir_type(&result)?;
         Ok(MethodDef {
             flags: MemberFlags::default().with_namespace(MemberNamespace::PublicStatic),
             name,
             original_name: self.original_name_of(m),
             args,
-            result_type: ir_type(&result)?,
+            result_type,
             body: Some(body),
             optimizer_hints: OptimizerHints::default(),
             version: Version::Unversioned,

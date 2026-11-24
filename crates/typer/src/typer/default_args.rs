@@ -80,6 +80,7 @@ impl Typer<'_> {
                 _ => return Err("default argument"),
             };
             let (mut receiver, mut site) = (receiver, self.tpd.tpe(receiver));
+            self.complete_path(site);
             let mut sym_name = getter_name.replace(name_kinds::DEFAULT_GETTER_INIT, nme::CONSTRUCTOR);
             if self.type_members(site, &sym_name).is_empty()
                 && let Some(module) = self.given_class_companion(method)

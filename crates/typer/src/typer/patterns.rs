@@ -51,8 +51,14 @@ impl Typer<'_> {
                 Err(what) => return self.unsupported(id, what),
             }
         }
-        let expr = self.typed(expr, Pt::Type(tpe), ctx);
+        let expr = match *self.ast.tree(expr) {
+            Tree::Ident { name } if pattern && self.text(name.name) == nme::WILDCARD => {
+                self.wildcard_pattern(expr, name, Pt::Type(tpe))
+            }
+            _ => self.typed(expr, Pt::Type(tpe), ctx),
+        };
         let span = self.ast.span(id);
+        let tpe = if pattern { self.simplified(tpe) } else { tpe };
         self.tpd.node(T::Typed { expr, tpt }, span, Some(tpe), None)
     }
 

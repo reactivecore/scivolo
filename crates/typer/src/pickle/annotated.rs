@@ -12,6 +12,10 @@ use syntax::ast::Span;
 use tasty::tags::{ANNOTATEDtpt, ANNOTATEDtype, APPLY, NEW, REFINEDtpt, SELECTin};
 use tasty::{Type, TypeId};
 
+/// The key byte of an annotated type of a tuple's element type a pattern's type tree gave, told
+/// from the pattern's type.
+const SELECTOR_ELEMENT: u8 = 1;
+
 impl TreePickler<'_> {
     /// Type `annotated`, `parent` annotated with class type `annot`: a capture set as
     /// `retaining`'s, else with the annotation tree an annotated expression of the file or a super
@@ -64,6 +68,10 @@ impl TreePickler<'_> {
                 }
                 let key = p.tree_key(tree);
                 p.buf.buf.write_bytes(&key.to_le_bytes());
+                if p.selector_annots.contains(&tree) {
+                    p.byte(SELECTOR_ELEMENT);
+                    p.keyed_by_place = true;
+                }
                 Ok(())
             });
         }

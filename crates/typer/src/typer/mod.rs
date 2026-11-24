@@ -26,6 +26,7 @@ mod bean_properties;
 mod by_name_repeated;
 mod call_types;
 mod callee_types;
+mod cannot_be_accessed;
 pub(crate) mod capture_types;
 mod captured_paths;
 mod case_companion;
@@ -97,6 +98,7 @@ mod gadt_cast;
 mod gadt_full_bounds;
 mod gadt_register;
 mod generic_arrays;
+mod harden_unions;
 mod harmonize;
 mod ident_hint;
 mod idents;
@@ -120,6 +122,7 @@ mod java_enums;
 mod java_members;
 mod java_objects;
 mod jdk_members;
+mod kept_trees;
 mod lift;
 mod linter;
 mod literals;
@@ -238,6 +241,7 @@ mod type_arity;
 mod type_checks;
 mod type_defs;
 mod type_lambdas;
+mod type_member_completion;
 mod type_mismatch;
 mod type_ops;
 mod type_prefix;
@@ -344,8 +348,9 @@ pub struct Typer<'a> {
     /// Identifiers made for one of several imported extension methods, with what each refers to
     /// (dotty's `TypedSplice(ref(alt))` in `tryExtension`).
     pub preset_refs: FxHashMap<NodeId, idents::Found>,
-    /// The term member each qualifier being typed is selected for (dotty's `SelectionProto`).
-    pub selected_members: FxHashMap<NodeId, syntax::names::Name>,
+    /// The term member each qualifier being typed is selected for, and what is expected of the
+    /// member (dotty's `SelectionProto`).
+    pub selected_members: FxHashMap<NodeId, (syntax::names::Name, Pt)>,
     /// The qualifiers being typed for a call of their member, innermost last.
     pub selection_protos: Vec<implicits::SelectionProto>,
     /// The `new`s of parent calls (dotty's `noCheckNews`).

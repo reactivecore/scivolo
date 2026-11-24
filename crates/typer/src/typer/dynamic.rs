@@ -22,6 +22,9 @@ pub struct DynamicCall {
     targs: Vec<NodeId>,
 }
 
+/// The marker trait of the classes whose missing members are dynamic calls.
+const DYNAMIC: &str = "scala.Dynamic";
+
 fn is_dynamic_method(name: &str) -> bool {
     matches!(name, nme::APPLY_DYNAMIC | nme::SELECT_DYNAMIC | nme::UPDATE_DYNAMIC | nme::APPLY_DYNAMIC_NAMED)
 }
@@ -130,7 +133,17 @@ impl Typer<'_> {
     pub fn derives_dynamic(&mut self, qual: TNodeId) -> bool {
         let tpe = self.tpd.tpe(qual);
         let tpe = self.zonk(tpe);
-        self.derives_from_named(tpe, "scala.Dynamic")
+        self.type_derives_dynamic(tpe)
+    }
+
+    /// Whether type `t`, either side of an intersection, derives from `Dynamic` (dotty's
+    /// `derivesFrom`).
+    fn type_derives_dynamic(&mut self, t: tasty::TypeId) -> bool {
+        let widened = self.u.widen(t);
+        match *self.u.ty(widened) {
+            tasty::Type::And(a, b) => self.type_derives_dynamic(a) || self.type_derives_dynamic(b),
+            _ => self.derives_from_named(t, DYNAMIC),
+        }
     }
 
     /// A placeholder tree of the error type standing for `call`.

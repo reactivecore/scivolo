@@ -11,11 +11,14 @@ impl Typer<'_> {
     /// Gives each of `syms`, the types pattern type `pat` binds, its bounds against `sel`, a class
     /// applied without wildcards at variant parameters only: those of the same class bound a
     /// pattern-bound argument by the selector's at its variance, any other pattern none; whether
-    /// it did, `false` for other selectors and arguments.
+    /// it did, `false` for other selectors and arguments; for an abstract `sel`, its upper bound.
     pub fn bound_by_variant_args(&mut self, pat: TypeId, sel: TypeId, syms: &[SymbolId]) -> bool {
         let sel = self.strip_null(sel);
         let sel = self.dealiased(sel);
         let sel = self.u.widen(sel);
+        if let Some(hi) = self.abstract_upper(sel) {
+            return self.bound_by_variant_args(pat, hi, syms);
+        }
         let Some((tycon, sargs)) = self.u.applied(sel).map(|(tycon, args)| (tycon, args.to_vec())) else {
             return false;
         };

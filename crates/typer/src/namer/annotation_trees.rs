@@ -45,14 +45,17 @@ impl Typer<'_> {
     }
 
     /// Types the annotations of the unit's definitions not typed yet in their contexts, an
-    /// annotation two definitions share once, in the context of the first one queued, and keeps
-    /// them on their symbols.
+    /// annotation two definitions share once, in the context of the first one queued, but again
+    /// for an object's class, and keeps them on their symbols.
     pub fn typed_annotations(&mut self) {
         let mut typed_trees: FxHashMap<NodeId, Option<TNodeId>> = FxHashMap::default();
         let mut i = 0;
         while let Some(&(sym, annot, ctx)) = self.syms.annotation_trees.get(i) {
             i += 1;
             let typed = match typed_trees.get(&annot) {
+                Some(&Some(first)) if self.u.is_module_class(sym) || self.u.is_module(sym) => {
+                    Some(self.typed_annotation_again(annot, ctx, first))
+                }
                 Some(&t) => t,
                 None => {
                     let typed = self.in_file_of(annot, |t| t.typed_annotation(annot, ctx));
@@ -73,6 +76,21 @@ impl Typer<'_> {
             self.tpd.annotate(sym, typed);
         }
         self.syms.annotation_trees.clear();
+    }
+
+    /// Types annotation tree `annot` of an object's class again in `ctx`, as dotty types the
+    /// annotations its object's value and class share (`desugar.moduleDef`), the trees it keeps
+    /// shared with `first`, the typed tree of the value's; its reports are those of `first`.
+    fn typed_annotation_again(&mut self, annot: NodeId, ctx: Ctx, first: TNodeId) -> TNodeId {
+        let reported = self.diags.items.len();
+        let typed = self.in_file_of(annot, |t| t.typed_annotation(annot, ctx));
+        self.diags.items.truncate(reported);
+        if self.is_error(typed) || self.tpd.tpe(typed) != self.tpd.tpe(first) {
+            return first;
+        }
+        self.witness_names_literal(annot, typed);
+        self.share_typed_again((annot, typed), first);
+        typed
     }
 
     /// Passes the names of `@WitnessNames` annotation `typed`, of tree `annot`, as the bare

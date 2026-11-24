@@ -100,7 +100,7 @@ impl Splicer<'_> {
         }
         let before = self.retyped;
         for child in children(l.tpd, t) {
-            let at = child_at(l, t, child);
+            let at = l.copied_child_start(t, child);
             self.walk(l, (child, at), level, owner);
         }
         self.retype_applied(l, t, before);
@@ -154,16 +154,6 @@ impl Splicer<'_> {
         c.of.push(s);
         param
     }
-}
-
-/// The span a tree replacing `child` of `parent` gets as dotty's constructor of the parent's copy
-/// gives it: the end of the siblings before, else the start of the first sibling with a span.
-fn child_at(l: &Lower, parent: TNodeId, child: TNodeId) -> Span {
-    l.after_siblings(parent, child).unwrap_or_else(|| {
-        let siblings = children(l.tpd, parent).into_iter().filter(|&c| c != child);
-        let start = siblings.map(|c| l.tpd.span(c)).filter(|s| s.exists()).map(|s| s.start()).min();
-        start.map_or(l.tpd.span(parent).start_pos(), |s| Span::synthetic(s, s)).to_synthetic()
-    })
 }
 
 /// `T` of the `Expr[T]` parameter `param`.

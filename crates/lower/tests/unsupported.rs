@@ -109,6 +109,10 @@ const CASES: &[(&str, &str)] = &[
         "classes in local classes capturing values",
     ),
     (
+        "class M { var c = 0; def f(n: Int) = { def g(x: Int) = x + n; new AnyRef { List(1).foreach(x => c = g(x)) } } }",
+        "local classes calling local methods through other methods",
+    ),
+    (
         "class A { val x: Int = scala.compiletime.uninitialized }",
         "`uninitialized` other than as a variable field's value",
     ),

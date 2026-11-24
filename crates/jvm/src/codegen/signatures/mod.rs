@@ -150,6 +150,10 @@ impl<'u> Sig<'u> {
             }
             Type::ByName(r) => self.class_sig("scala/Function0", &[r]),
             Type::Method { .. } | Type::Poly { .. } => self.method(t, top),
+            Type::Flexible(u) => match self.is_value(u) {
+                false => self.jsig(u, top, boxing),
+                true => self.erased(t, boxing),
+            },
             Type::Or(a, b, _) => {
                 match (self.class_named(a, classes::NULL), self.class_named(b, classes::NULL)) {
                     (false, true) if !self.is_value(a) => self.jsig(a, top, boxing),

@@ -228,6 +228,31 @@ def inv[K](x: Inv[? <: K]): K = x match
 }
 
 #[test]
+fn typed_pattern_wildcards_bounded_by_their_declared_bound_are_no_aliases() {
+    let classes = "import scala.reflect.ClassTag
+trait R[V]
+trait T[V <: AnyRef] extends R[V]
+trait U[V] extends R[V]
+trait W[V <: CharSequence] extends R[V]\n";
+    let declared = format!(
+        "{classes}def f(x: R[AnyRef]): String = x match
+  case t: T[v] => summon[ClassTag[v]].toString
+  case _ => \"\"\n"
+    );
+    let unbounded = format!(
+        "{classes}def f(x: R[AnyRef]): String = x match
+  case t: U[v] => summon[ClassTag[v]].toString
+  case _ => \"\"\n"
+    );
+    let same = format!(
+        "{classes}def f(x: R[CharSequence]): String = x match
+  case t: W[v] => summon[ClassTag[v]].toString
+  case _ => \"\"\n"
+    );
+    check(&[(&declared, "implicit")], &[&unbounded, &same]);
+}
+
+#[test]
 fn java_methods_implemented_with_object_for_any() {
     check(
         &[],
@@ -1007,4 +1032,35 @@ fn package_constructor_proxies_applied_beside_imported_terms_with_apply() {
     let applied = format!("{holder}{class}object Test:\n  def run = K(\"y\")\n");
     let selected = format!("{holder}{class}object Test:\n  def run = K.apply(\"y\")\n");
     check(&[(&applied, "unsupported constructor proxy shadowing a term")], &[&selected]);
+}
+
+#[test]
+fn object_private_constructors_called_from_the_companion() {
+    check(
+        &[
+            (
+                "final class L private[this] (val x: Long) extends AnyVal
+object L:
+  def make(x: Long): L = new L(x)\n",
+                "constructor L cannot be accessed as a member of L from object L.
+  private constructor L can only be accessed from class L.",
+            ),
+            (
+                "class P private (val x: Int)\nobject Q:\n  def make: P = new P(1)\n",
+                "constructor P cannot be accessed as a member of P from object Q.
+  private constructor P can only be accessed from class P.",
+            ),
+            (
+                "class P private (val x: Int)\ndef bad: P = new P(1)\n",
+                "constructor P cannot be accessed as a member of P from the top-level definitions in package <empty>.",
+            ),
+            (
+                "class P private (val x: Int)\nobject Q:\n  val f = new Object:\n    def g: P = new P(1)\n",
+                "unsupported inaccessible member",
+            ),
+        ],
+        &["final class L private (val x: Long) extends AnyVal
+object L:
+  def make(x: Long): L = new L(x)\n"],
+    );
 }

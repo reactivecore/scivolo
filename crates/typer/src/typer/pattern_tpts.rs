@@ -29,37 +29,19 @@ impl Typer<'_> {
         }
     }
 
-    /// Marks the leaves of typed right-hand side `typed` of untyped `rhs` as copies of those of
-    /// the one typed first from the same source if the trees have the same kinds and types: the
-    /// variables of `val x, y = e` and `val x, y: T = e` share `e`'s identifiers and literals,
-    /// typed in place.
+    /// Marks the parts of typed right-hand side `typed` of untyped `rhs` as copies of those of
+    /// the one typed first from the same source (`share_typed_again`): the variables of
+    /// `val x, y = e` and `val x, y: T = e` share `e`'s trees typed in place.
     fn share_rhs(&mut self, rhs: NodeId, typed: TNodeId) {
         let span = self.ast.span(rhs);
-        if !span.exists() || span.is_synthetic() {
+        if !span.exists() {
             return;
         }
         let Some(&first) = self.val_rhss.get(&(span.start(), span.end())) else {
             self.val_rhss.insert((span.start(), span.end()), typed);
             return;
         };
-        let numbers = self.number_spans(rhs);
-        let mut pairs = vec![(typed, first)];
-        while let Some((copy, of)) = pairs.pop() {
-            let (a, b) = (self.tpd.get(copy), self.tpd.get(of));
-            let number = numbers.contains(&(a.span.start(), a.span.end()));
-            if copy == of || number || std::mem::discriminant(&a.tree) != std::mem::discriminant(&b.tree) {
-                continue;
-            }
-            let (copies, ofs) = (self.tpd.children(copy), self.tpd.children(of));
-            match copies.is_empty() {
-                true if (a.tpe, a.sym, a.span) == (b.tpe, b.sym, b.span) && ofs.is_empty() => {
-                    self.tpd.mark_copy(copy, of)
-                }
-                true => {}
-                false if copies.len() == ofs.len() => pairs.extend(copies.into_iter().zip(ofs)),
-                false => {}
-            }
-        }
+        self.share_typed_again((rhs, typed), first);
     }
 
     /// Marks the parts of typed type tree `typed` of untyped `tpt` as copies of those of the typed
@@ -79,14 +61,6 @@ impl Typer<'_> {
                 self.tpd.mark_copy(copy, of);
             }
         }
-    }
-
-    /// The source ranges of the number literals in untyped tree `id`, typed anew each time
-    /// (dotty's `Number`).
-    fn number_spans(&self, id: NodeId) -> Vec<(u32, u32)> {
-        let number = |a: &syntax::ast::Ast, n| matches!(a.tree(n), syntax::ast::Tree::Number { .. });
-        let numbers = self.ast.subtrees(id, &number).into_iter().map(|n| self.ast.span(n));
-        numbers.map(|s| (s.start(), s.end())).collect()
     }
 
     /// Marks typed type tree `typed` of untyped `tpt` as a copy of the one typed first for `tpt`

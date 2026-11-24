@@ -1,6 +1,7 @@
 //! Keeping the cache directory small: last-use marks, and removal of what went unused.
 
 use std::fs::File;
+use std::hash::{Hash, Hasher};
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 
@@ -41,6 +42,43 @@ pub fn is_staging(s: &str, key_prefix: &str, suffix: &str) -> bool {
     })
 }
 
+/// Whether `s` names a library image: `libs-`, a cache key and `.img`.
+pub fn is_image(s: &str) -> bool {
+    s.strip_prefix("libs-").and_then(|n| n.strip_suffix(".img")).is_some_and(is_key)
+}
+
+/// Links each library image of cache directory `from` that cache directory `to` lacks into
+/// `to`, or copies it where linking fails; removes the images of `to` unused for `IMAGE_UNUSED`.
+pub fn share_images(from: &Path, to: &Path) {
+    let Ok(entries) = std::fs::read_dir(from) else { return };
+    let _ = std::fs::create_dir_all(to);
+    prune(to, IMAGE_UNUSED, is_image);
+    let names = entries.flatten().map(|e| e.file_name()).filter(|n| n.to_str().is_some_and(is_image));
+    for name in names {
+        let (source, target) = (from.join(&name), to.join(&name));
+        if std::fs::hard_link(&source, &target).is_ok() || target.exists() {
+            continue;
+        }
+        let staging = staging_path(&target);
+        let copied =
+            std::fs::OpenOptions::new().write(true).create_new(true).open(&staging).and_then(|mut file| {
+                std::io::copy(&mut File::open(&source)?, &mut file)?;
+                file.set_modified(SystemTime::now())
+            });
+        if copied.and_then(|()| std::fs::rename(&staging, &target)).is_err() {
+            let _ = std::fs::remove_file(&staging);
+        }
+    }
+}
+
+/// Names a file in the directory of `path` that only this thread writes before renaming it to
+/// `path`: its name with `.tmp`, the process id and a hash of the thread's id.
+pub fn staging_path(path: &Path) -> std::path::PathBuf {
+    let mut thread = rustc_hash::FxHasher::default();
+    std::thread::current().id().hash(&mut thread);
+    path.with_extension(format!("tmp{}{:06}", std::process::id(), thread.finish() % 1_000_000))
+}
+
 /// Marks file or directory `path` as used now.
 pub fn touch(path: &Path) {
     let _ = File::open(path).and_then(|f| f.set_modified(SystemTime::now()));
@@ -65,7 +103,7 @@ pub fn prune(dir: &Path, age: Duration, ours: impl Fn(&str) -> bool) {
 
 #[cfg(test)]
 mod tests {
-    use super::{ABANDONED, UNUSED, is_key, is_staging, prune, prune_due, touch};
+    use super::{ABANDONED, UNUSED, is_key, is_staging, prune, prune_due, share_images, touch};
     use std::fs::{self, File};
     use std::time::{Duration, SystemTime};
 
@@ -109,5 +147,24 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
         assert_eq!(left, [false, true, true, false, true, true, true]);
         assert_eq!((due, due_again), ([true, false], true));
+    }
+
+    #[test]
+    fn shares_the_images_a_cache_lacks() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../tmp/share-test")
+            .join(std::process::id().to_string());
+        let (from, to) = (dir.join("from"), dir.join("to"));
+        let (new, held) = ("libs-00000000000000aa.img", "libs-00000000000000bb.img");
+        fs::create_dir_all(&to).and_then(|()| fs::create_dir_all(&from)).expect("the directories");
+        fs::write(to.join(held), b"to's").expect("a file");
+        for (name, data) in [(new, "image"), (held, "from's"), ("snap-00000000000000aa.bin", "snapshot")] {
+            fs::write(from.join(name), data).expect("a file");
+        }
+        share_images(&from, &to);
+        let read = |name: &str| fs::read_to_string(to.join(name)).ok();
+        let shared = [read(new), read(held), read("snap-00000000000000aa.bin")];
+        let _ = fs::remove_dir_all(&dir);
+        assert_eq!(shared, [Some("image".into()), Some("to's".into()), None]);
     }
 }

@@ -1,7 +1,7 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/core/ConstraintHandling.scala
 //   compiler/src/dotty/tools/dotc/core/Types.scala
-//! Unions of inferred types joined or hardened (dotty's `widenUnion`, `hardenUnions`).
+//! Unions of inferred types joined (dotty's `widenUnion`).
 
 use super::Typer;
 use super::type_ops::TypeOps;
@@ -107,10 +107,21 @@ impl TypeOps<'_> {
         self.u.is_null_ref(d)
     }
 
-    /// The join of union `t`; an error where it is not known or intersects a function class.
+    /// Checks whether `t` refers to type variables.
+    fn has_type_vars(&mut self, t: TypeId) -> bool {
+        let mut found = false;
+        self.u.map_type(t, &mut |u, part| {
+            found |= u.var(part).is_some();
+            None
+        });
+        found
+    }
+
+    /// The join of union `t`; an error where it is not known, or intersects a function class and
+    /// `t` refers to type variables.
     fn join(&mut self, t: TypeId) -> Result<TypeId, &'static str> {
         let joined = self.u.join(t).ok_or("union widening")?;
-        if !matches!(self.u.ty(joined), Type::And(..)) {
+        if !matches!(self.u.ty(joined), Type::And(..)) || !self.has_type_vars(t) {
             return Ok(joined);
         }
         let mut parts = vec![joined];
@@ -162,38 +173,5 @@ impl TypeOps<'_> {
             self.constraint.rollback(mark);
         }
         ok
-    }
-
-    /// Makes the top-level unions of `t` hard, also inside intersections, refinements and type
-    /// lambda results (dotty's `hardenUnions`).
-    pub fn harden_unions(&mut self, t: TypeId) -> TypeId {
-        let widened = self.widened(t);
-        match *self.u.ty(widened) {
-            Type::And(a, b) => {
-                let (ha, hb) = (self.harden_unions(a), self.harden_unions(b));
-                self.u.intern_type(Type::And(ha, hb))
-            }
-            Type::Refined(parent, name, info) => {
-                let hard = self.harden_unions(parent);
-                self.u.intern_type(Type::Refined(hard, name, info))
-            }
-            Type::Rec(binder, parent) => {
-                let hard = self.harden_unions(parent);
-                self.u.intern_type(Type::Rec(binder, hard))
-            }
-            Type::Lambda { binder, params, result } => {
-                let hard = self.harden_unions(result);
-                self.u.intern_type(Type::Lambda { binder, params, result: hard })
-            }
-            Type::Or(a, b, _) => {
-                let (ha, hb) = (self.harden_unions(a), self.harden_unions(b));
-                self.u.intern_type(Type::Or(ha, hb, false))
-            }
-            Type::Flexible(hi) => {
-                let hard = self.harden_unions(hi);
-                self.u.flexible(hard)
-            }
-            _ => t,
-        }
     }
 }

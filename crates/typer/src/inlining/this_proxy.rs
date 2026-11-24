@@ -77,7 +77,7 @@ impl Expansion<'_, '_> {
     /// The proxy of the `this` of class `cls` for call prefix `q` of type `qt`, bound first.
     fn bind_class_this(&mut self, cls: SymbolId, q: TNodeId, qt: TypeId) -> Result<SymbolId, Unsupported> {
         let stable = match *self.i.u.ty(qt) {
-            Type::Sym(_, s) => self.i.u.symbol(s).kind.is_term() && self.i.pure().is_stable_member(s),
+            Type::Sym(..) => crate::typer::stability::is_stable_path(self.i.u, qt),
             Type::This(_) => true,
             _ => false,
         };

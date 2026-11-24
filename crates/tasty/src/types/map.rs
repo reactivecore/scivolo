@@ -63,6 +63,38 @@ impl Universe {
         self.resolve(q, name, false).filter(|&m| self.symbol(m).kind == Kind::Val).unwrap_or(s)
     }
 
+    /// Determines the eta-expansion `[X, Y] =>> C[X, Y]` type constructor alias `tycon` stands
+    /// for, if `args` has no wildcard (dotty's `followAlias` in `appliedTo`).
+    fn eta_alias(&mut self, tycon: TypeId, args: &[TypeId]) -> Option<TypeId> {
+        if args.iter().any(|&a| self.bounds(a).is_some()) {
+            return None;
+        }
+        if self.following_eta_alias || !matches!(self.ty(tycon), Type::Sym(Some(_), _) | Type::TypeRef(..)) {
+            return None;
+        }
+        self.following_eta_alias = true;
+        let dealiased = self.dealias(tycon);
+        self.following_eta_alias = false;
+        (dealiased != tycon && self.is_class_eta_expansion(dealiased)).then_some(dealiased)
+    }
+
+    /// Determines whether `t` is a type lambda `[X, Y] =>> C[X, Y]` of a class `C`.
+    fn is_class_eta_expansion(&mut self, t: TypeId) -> bool {
+        let Some(l) = self.lambda(t) else { return false };
+        let (binder, names, result) = (l.binder, l.names(), l.result);
+        let Some((body_tycon, _)) = self.applied(result) else { return false };
+        if self.class_symbol(body_tycon).is_none() {
+            return false;
+        }
+        let Some((_, body_args)) = self.applied(result) else { return false };
+        let own = |i: usize, a: &Type| match *a {
+            Type::Param(b, j) => b == binder && j as usize == i,
+            Type::Local(_, n) => n == names[i],
+            _ => false,
+        };
+        body_args.len() == names.len() && body_args.iter().enumerate().all(|(i, &a)| own(i, self.ty(a)))
+    }
+
     /// Determines whether `t` is `Nothing` or an alias of it (dotty's `isRef(defn.NothingClass)`),
     /// following declared alias right-hand sides without seeing them from a prefix.
     pub fn is_nothing_ref(&mut self, mut t: TypeId) -> bool {
@@ -128,6 +160,12 @@ impl Universe {
                     None => self.types_of(list).to_vec(),
                     Some(args) => args,
                 };
+                if mapped != c
+                    && let Some(eta) = self.eta_alias(mapped, &args)
+                {
+                    let applied = self.intern_applied(eta, &args);
+                    return self.beta_reduced(applied);
+                }
                 let applied = self.intern_applied(mapped, &args);
                 let lambda = self.lambda(mapped).is_some();
                 return if mapped != c && lambda { self.beta_reduced(applied) } else { applied };

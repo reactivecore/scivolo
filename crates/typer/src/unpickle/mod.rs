@@ -69,7 +69,7 @@ pub fn inline_def(
     if u.body_info(file).is_err() {
         return Err("inline method of an unreadable TASTy file");
     }
-    define_repeated(u)?;
+    define_specials(u)?;
     let mut unpickler = Unpickler { u, tpd, names, file, meth, owner: meth, holes: None, stubs: None };
     unpickler.inline_def(id)
 }
@@ -93,7 +93,7 @@ fn definition_tree(u: &mut Universe, sym: SymbolId) -> Result<(FileId, NodeId), 
     if u.body_info(file).is_err() {
         return Err("a definition of an unreadable TASTy file");
     }
-    define_repeated(u)?;
+    define_specials(u)?;
     Ok((file, id))
 }
 
@@ -109,11 +109,13 @@ pub fn annotations(
     unpickler.annotations(id)
 }
 
-/// Defines the class `scala.<repeated>` of repeated parameter types, which pickled trees name.
-pub fn define_repeated(u: &mut Universe) -> Result<(), Refusal> {
+/// Defines the symbols of package `scala` that pickled trees name and no class file declares: the
+/// class `<repeated>` of repeated parameter types and `summonFrom`'s scrutinee type `implicit`.
+pub fn define_specials(u: &mut Universe) -> Result<(), Refusal> {
     let scala = u.package("scala").ok_or("a library without package scala")?;
     let synthetic = tasty::Flags::default().with(tasty::tags::SYNTHETIC);
     crate::special::special(u, scala, names::nme::REPEATED_PARAM_CLASS, tasty::Kind::Class, synthetic);
+    crate::special::implicit_scrutinee(u, scala);
     Ok(())
 }
 

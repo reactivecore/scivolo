@@ -22,8 +22,10 @@ impl Constraint {
     /// `legalVar`); a type member of a local value by its alias, or by its bound where not
     /// invariant, an application of one by its alias, or by its upper bound applied where
     /// covariant; an invariant argument by the wildcard of its avoided bounds where covariant; a
-    /// flexible type `T?` by `T` avoided, flexible.
-    /// `None` if another such symbol remains.
+    /// flexible type `T?` by `T` avoided, flexible; a type member of a variable, also applied, by the
+    /// member of the variable avoided at a nonnegative variance (dotty's prefix of `mapOver`).
+    /// `None` if another such symbol remains, also in the arguments of an applied type member of a
+    /// path (`p.M[x.type]`).
     pub fn avoided(&mut self, u: &mut Universe, t: TypeId, at: At, v: i32) -> Option<TypeId> {
         if !self.refers_to_local(u, t, at, LOCAL_REF_DEPTH) {
             return Some(t);
@@ -39,6 +41,24 @@ impl Constraint {
                 None if v == 0 => self.unified_at(u, x, at),
                 None => None,
             },
+            Type::Applied(tycon, args) if self.selects_on_open_var(u, tycon) => {
+                let args = u.types_of(args).to_vec();
+                if args.iter().any(|&a| self.refers_to_local(u, a, at, LOCAL_REF_DEPTH)) {
+                    return None;
+                }
+                let tycon = self.avoided(u, tycon, at, v)?;
+                Some(u.intern_applied(tycon, &args))
+            }
+            Type::Sym(Some(pre), s) if self.is_open_var(u, pre) => {
+                let pre = self.avoided(u, pre, at, v.max(0))?;
+                Some(u.intern_type(Type::Sym(Some(pre), s)))
+            }
+            Type::Applied(tycon, _)
+                if matches!(*u.ty(tycon), Type::Sym(Some(_), s) if u.symbol(s).kind == Kind::Type)
+                    && !self.refers_to_local(u, tycon, at, LOCAL_REF_DEPTH) =>
+            {
+                None
+            }
             Type::Applied(tycon, _) if u.class_symbol(tycon).is_none() || u.dealias(t) != t => {
                 let dealiased = u.dealias(t);
                 if dealiased == t { None } else { self.avoided(u, dealiased, at, v) }
@@ -158,6 +178,11 @@ impl Constraint {
             }
             _ => None,
         }
+    }
+
+    /// Whether `t` is a type member selected on a variable without instance.
+    fn selects_on_open_var(&self, u: &Universe, t: TypeId) -> bool {
+        matches!(*u.ty(t), Type::Sym(Some(pre), _) if self.is_open_var(u, pre))
     }
 
     /// Value reference `t` widened and dealiased, then `avoided`.

@@ -5,7 +5,7 @@
 //! Layout, little-endian: `MAGIC`, `u32` entry count, then per entry `u64` offset and length of
 //! its name, its data and its extra blob (empty if none), sorted by name; then the contents.
 
-use crate::build::{build, key};
+use crate::build::{BuildLock, build, key};
 use crate::cache;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -31,13 +31,15 @@ pub struct Derived<'a> {
 
 /// What an image holds: the files of `sources` whose names `keep` accepts, the first of equal
 /// names winning, each with the blob `extra` computes, and the `derived` files. `tag` names what
-/// `keep` and `extra` do, and changes when they do.
+/// `keep` and `extra` do, and changes when they do; `build` is the hash of the code that runs
+/// them (`libs::BUILD`).
 pub struct Spec<'a> {
     pub sources: &'a [Source],
     pub keep: fn(&str) -> bool,
     pub extra: &'a dyn Fn(&str, &[u8]) -> Vec<u8>,
     pub derived: &'a [Derived<'a>],
     pub tag: &'a str,
+    pub build: &'a str,
 }
 
 pub struct Image {
@@ -66,11 +68,13 @@ impl Image {
             cache::touch(&path);
             return Ok(image);
         }
+        let _lock = BuildLock::acquire(dir, key)?;
+        if let Ok(image) = Self::map(&path, key) {
+            return Ok(image);
+        }
         cache::prune(dir, cache::ABANDONED, |n| cache::is_staging(n, "libs-", ".tmp"));
         build(spec, dir, &path)?;
-        cache::prune(dir, cache::IMAGE_UNUSED, |n| {
-            n.strip_prefix("libs-").and_then(|n| n.strip_suffix(".img")).is_some_and(cache::is_key)
-        });
+        cache::prune(dir, cache::IMAGE_UNUSED, cache::is_image);
         Self::map(&path, key)
     }
 

@@ -13,11 +13,12 @@ impl Universe {
     /// children's definitions (dotty's `children`); `None` for a class without TASTy.
     pub fn decoded_children(&mut self, c: SymbolId) -> Option<Vec<TypeId>> {
         let (file, id) = self.symbol(c).tree?;
+        let jdk = self.is_jdk_file(file);
         let Universe { files, by_tree, packages, types, .. } = self;
         let loaded = files[file.0 as usize].decoded();
         let ast = &loaded.ast;
         let View::TypeDef { mods, .. } = view(ast, id) else { return None };
-        let mut d = Decoder::new((file, ast, &loaded.names), by_tree, packages, types);
+        let mut d = Decoder::new((file, ast, &loaded.names), by_tree, packages, types).with_package_this(jdk);
         let annotated: Vec<(TypeId, Option<TypeId>)> = annotations(ast, mods)
             .map(|(ty, call)| (d.ty(ty), type_arg(ast, call).map(|a| d.ty(a))))
             .collect();

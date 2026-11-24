@@ -25,7 +25,7 @@ impl Typer<'_> {
         let redundant = apply && matches!(pt, Pt::Fun(_));
         let mode = if redundant { mode.with(Mode::REDUNDANT_APPLY) } else { mode };
         if !name.is_type {
-            self.selected_members.insert(qualifier, name.name);
+            self.selected_members.insert(qualifier, (name.name, pt));
         }
         let entered = !name.is_type && self.enter_selection(qualifier, &text, pt);
         let mut qual = self.typed_qualifier(qualifier, name, ctx.with_mode(mode));
@@ -56,6 +56,7 @@ impl Typer<'_> {
         }
         let (mut converted, mut widened, mut tupled, mut defined, mut healed, mut lifted) =
             (false, false, false, false, false, false);
+        let mut completed = false;
         let before = self.u.refused_lookups();
         let (qual_tpe, syms) = loop {
             let qual_tpe = self.tpd.tpe(qual);
@@ -68,6 +69,12 @@ impl Typer<'_> {
                 .collect();
             if let Some(refused) = self.lookup_refusal(id, before) {
                 return refused;
+            }
+            if syms.is_empty() && !completed {
+                completed = true;
+                if self.complete_named_type_members(qual_tpe, qual_tpe) {
+                    continue;
+                }
             }
             if syms.is_empty() && self.needs_joint_member(qual_tpe, &text) {
                 return self.unsupported(id, "intersection member of an intersected type");
@@ -187,6 +194,9 @@ impl Typer<'_> {
             Ok(sym) => self.jdk_inherited(sym),
             Err(e) => return self.unchosen(id, e.what, pt),
         };
+        if let Some(error) = self.inaccessible_constructor(id, sym, qual_tpe, ctx) {
+            return error;
+        }
         if !converted && !self.is_accessible_from(sym, Some(qual_tpe), ctx) {
             if self.extension_visible(&text, ctx) {
                 return self.extension_select(id, qual, name, pt, ctx);

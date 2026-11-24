@@ -131,6 +131,9 @@ pub fn compile_attributed<R>(
     let trees = (&mut typed.tpd, &mut typed.diags);
     let lowered =
         crate::lower_trees(u, trees, typed.root, (&mut names, &mut fresh), sources, (backend, generate));
+    if typed.diags.has_errors() {
+        return Err(type_errors(&typed.diags, &located));
+    }
     let out = lowered.map_err(|e| {
         let stage = match (in_backend, backend) {
             (true, crate::Backend::Jvm) => "the JVM backend",
@@ -185,10 +188,10 @@ pub fn at_point(sources: &Sources, at: syntax::ast::Span) -> String {
     }
 }
 
-/// `FILE:LINE:COLUMN` of `offset`.
+/// `FILE:LINE:COLUMN` of `offset`, the line 1-based and the column 0-based, as dotty prints them.
 pub fn position(sources: &Sources, offset: Offset) -> String {
     let (file, at) = sources.locate(offset);
-    format!("{}:{}:{}", file.name, file.offset_to_line(at) + 1, file.column(at) + 1)
+    format!("{}:{}:{}", file.name, file.offset_to_line(at) + 1, file.column(at))
 }
 
 /// A refusal `what` listing the errors among `diags`, each with its position in `sources`.

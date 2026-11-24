@@ -19,10 +19,11 @@ pub struct Isolated<R> {
     pub typings: usize,
 }
 
-/// A source file left out of a unit and why.
+/// A source file left out of a unit, why, and the typing that refused it, counted from 1.
 pub struct FileRefusal {
     pub file: String,
     pub refusal: Refusal,
+    pub typing: usize,
 }
 
 /// The NIR files of `compile_isolated`.
@@ -75,7 +76,7 @@ pub fn compile_isolated<R>(
                         kept[i] = with_text(&files[i], blank(&files[i].text));
                     }
                     let names = at.iter().map(|&i| files[i].name.clone()).collect::<Vec<_>>().join(", ");
-                    refused.push(FileRefusal { file: names, refusal });
+                    refused.push(FileRefusal { file: names, refusal, typing: typings });
                 }
                 if refused.len() == before {
                     return Err(refusals.swap_remove(0).refusal);

@@ -420,6 +420,37 @@ fn scala_native_api_without_its_jar_is_refused() {
     assert!(stderr.contains("scala.scalanative.runtime.RawPtr"), "{stderr}");
 }
 
+/// A match on Java's `byte` constants is a switch, as dotty's.
+#[test]
+fn matches_on_java_byte_constants_are_switches() {
+    let out = compile("switches");
+    let Some(text) = javap(&out, "switches.JavaConstants$") else { return };
+    assert!(text.contains("tableswitch   { // 4 to 9") && text.contains("lookupswitch  { // 5"), "{text}");
+    assert!(!text.contains("if_icmp"), "{text}");
+}
+
+/// `Array.ofDim` of several dimensions is a `multianewarray`, of one an `anewarray`, as dotty's.
+#[test]
+fn array_of_dims_is_a_new_array_instruction() {
+    let out = compile("ofdim");
+    let Some(text) = javap(&out, "ofdim.Matrices$") else { return };
+    for expected in [", 2 // class \"[[J\"", ", 3 // class \"[[[Ljava/lang/String;\"", "anewarray"] {
+        let squeezed = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(squeezed.contains(expected), "{expected} in\n{text}");
+    }
+    assert!(!text.contains("scala/runtime/Arrays"), "{text}");
+}
+
+/// A tuple of opaque aliases of `Long` outside their scope is a specialized tuple, as dotty's.
+#[test]
+fn tuples_of_opaque_longs_are_specialized() {
+    let out = compile("opaquetuples");
+    let Some(text) = javap(&out, "opaquetuples.Flags$") else { return };
+    for expected in ["scala/Tuple2$mcJJ$sp.\"<init>\":(JJ)V", "scala/Tuple2._1$mcJ$sp:()J"] {
+        assert!(text.contains(expected), "{expected} in\n{text}");
+    }
+}
+
 #[test]
 fn raw_pointers_are_ordinary_classes() {
     let out = compile_with("rawtypes", &[&root().join(NATIVELIB)]);

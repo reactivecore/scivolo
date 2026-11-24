@@ -1,0 +1,11 @@
+primary 2..5
+3
+primary 0..4
+from zero
+4
+primary 0..3
+from zero
+labelled abc
+3
+primary 1..2
+1

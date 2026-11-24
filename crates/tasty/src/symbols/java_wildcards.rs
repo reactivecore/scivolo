@@ -3,13 +3,15 @@
 //! The wildcards of JDK members, which javalib and the JDK's declarations write `?`: bounded by
 //! `<FromJavaObject>`, as dotty reads Java signatures.
 
-use super::{ANY, SymbolId, Universe};
+use super::{ANY, Kind, SymbolId, Universe};
 use crate::types::{Type, TypeId};
 
 impl Universe {
     /// Type `t` of member `def` of a Java class of a `java.*` or `javax.*` package with the upper
     /// bound `Any` of its type arguments made `<FromJavaObject>`, but for those of arrays, which
-    /// Java has no wildcards for.
+    /// Java has no wildcards for. When javalib's sources are compiled, the upper bound `Any` of a
+    /// type parameter of a JDK class javalib defines under another name too, as the JDK's class
+    /// file declares it.
     pub fn with_java_wildcards(&mut self, def: SymbolId, t: TypeId) -> TypeId {
         let Some(owner) = self.symbol(def).owner else { return t };
         let class = self.full_name(owner);
@@ -17,6 +19,14 @@ impl Universe {
             return t;
         }
         let from_java_object = self.intern_type(Type::Sym(None, self.defn().from_java_object));
+        if let Type::Bounds(lo, hi) = *self.ty(t)
+            && self.symbol(def).kind == Kind::TypeParam
+            && self.javalib_sources()
+            && super::jdk::defined_name(&class).is_some()
+            && self.is_any(hi)
+        {
+            return self.intern_type(Type::Bounds(lo, from_java_object));
+        }
         self.java_wildcards(t, from_java_object)
     }
 
@@ -26,11 +36,10 @@ impl Universe {
             if u.is_class_named(tycon, super::defn::ARRAY) {
                 return None;
             }
-            let any = u.defn().any;
             let args = args.into_iter().map(|a| {
                 let ty = *u.ty(a);
                 match ty {
-                    Type::Bounds(lo, hi) if hi == ANY || u.referenced(hi) == Some(any) => {
+                    Type::Bounds(lo, hi) if u.is_any(hi) => {
                         let lo = u.java_wildcards(lo, from_java_object);
                         u.intern_type(Type::Bounds(lo, from_java_object))
                     }
@@ -40,5 +49,10 @@ impl Universe {
             let args: Vec<_> = args.collect();
             Some(u.intern_applied(tycon, &args))
         })
+    }
+
+    fn is_any(&mut self, t: TypeId) -> bool {
+        let any = self.defn().any;
+        t == ANY || self.referenced(t) == Some(any)
     }
 }

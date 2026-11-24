@@ -15,6 +15,7 @@ use super::walk::children;
 use crate::symbols::{has, is_static};
 use crate::{Lower, Result, unsupported};
 use names::nme;
+use rustc_hash::FxHashSet;
 use tasty::tags::{FIELDaccessor, LAZY, STATIC};
 use tasty::{Kind, SymbolId};
 use typer::tpd::{TNodeId, Tree};
@@ -70,9 +71,11 @@ struct Lifting {
 /// classes, naming them with the proxies and local classes of `pending`; the proxies are named
 /// first, those found by dotty's `computeFreeVars` and of `$adapted` methods last.
 pub fn transform(l: &mut Lower, classes: &[TNodeId], mut pending: Pending) -> Result<()> {
-    let mut liftings = Vec::new();
+    let (mut liftings, mut capturing) = (Vec::<Lifting>::new(), FxHashSet::default());
     for &td in classes {
-        liftings.extend(prepare(l, td, &pending)?);
+        let Some(c) = prepare(l, td, &pending, &capturing)? else { continue };
+        capturing.extend(c.functions.iter().filter(|f| !f.captured.is_empty()).map(|f| f.sym));
+        liftings.push(c);
     }
     let named: Vec<Named> = liftings
         .iter()
@@ -108,7 +111,12 @@ pub fn transform(l: &mut Lower, classes: &[TNodeId], mut pending: Pending) -> Re
 }
 
 /// The functions of class definition `td` with their dependencies and methods, if any.
-fn prepare(l: &mut Lower, td: TNodeId, pending: &Pending) -> Result<Option<Lifting>> {
+fn prepare(
+    l: &mut Lower,
+    td: TNodeId,
+    pending: &Pending,
+    capturing: &FxHashSet<SymbolId>,
+) -> Result<Option<Lifting>> {
     let class = l.tpd.sym(td).expect("a class definition's symbol");
     let Tree::TypeDef { rhs: template, .. } = *l.tpd.tree(td) else { unreachable!("a class definition") };
     let Tree::Template { parents, .. } = *l.tpd.tree(template) else { return Ok(None) };
@@ -156,7 +164,7 @@ fn prepare(l: &mut Lower, td: TNodeId, pending: &Pending) -> Result<Option<Lifti
         f.this = (!f.is_anonymous(l) || f.ctor) && in_class;
     }
     super::narrowed::narrow(l, class, &mut functions);
-    dependencies(l, &mut functions, class, &roots, (in_class, pending))?;
+    dependencies(l, &mut functions, class, &roots, (in_class, pending), capturing)?;
     for (i, f) in functions.iter_mut().enumerate() {
         f.this &= !in_static.contains(&i);
     }

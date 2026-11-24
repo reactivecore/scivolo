@@ -76,6 +76,7 @@ impl TreePickler<'_> {
                 self.byte(NEW);
                 self.tree(tpt)
             }
+            T::Typed { expr, .. } if let Some(param) = self.passed_repeated_param(expr) => self.tree(param),
             T::Typed { expr, tpt } => {
                 self.share_placeholder_tpt(expr, tpt);
                 match self.typed_tpts.is_empty() {
@@ -117,6 +118,10 @@ impl TreePickler<'_> {
                     p.tree(body)
                 })
             }
+            T::MatchTypeTree { bound, selector, cases } => {
+                let heads: Vec<TNodeId> = bound.into_iter().chain([selector]).collect();
+                self.node(MATCHtpt, &heads, &[cases])
+            }
             T::TypeBoundsTree { lo, hi, alias } => self.with_length(TYPEBOUNDStpt, &mut |p| {
                 p.tree(lo)?;
                 match alias {
@@ -134,6 +139,9 @@ impl TreePickler<'_> {
             T::WhileDo { cond, body } => self.node(WHILE, &[cond, body], &[]),
             T::SeqLiteral { elems, elemtpt } => self.node(REPEATED, &[elemtpt], &[elems]),
             T::Inlined { call, bindings, expansion } => self.inlined(call, bindings, expansion),
+            T::TypeTree { .. } if let Some(repeated) = self.repeated_param_type(id) => {
+                self.ty(repeated, false)
+            }
             T::TypeTree { .. } => {
                 self.empty_inferred_captures(id, typed()?);
                 self.type_tree = Some(id);

@@ -928,6 +928,39 @@ the release binaries, run from the repository root:
     - **Observed**: on the JVM dotty and `scivolo-jvm` fail with `java.lang.NoSuchMethodError:
       'java.lang.Object Copies.clone()'`; Scala Native prints `Sheep`, as the VM runs
       `tests/programs/protectedaccess`; Scala 2.13.16 refuses it.
+32. **An outer test inside an object compares with that object, not the pattern's prefix**
+    (dotty 3.9.0).
+    - `PatternMatcher`'s outer test builds the prefix `other.O` with `tpd.ref`, which takes the
+      `this` of `O`'s class whenever the match is inside it, whatever the prefix.
+    - Ours takes the class's `this` only for an object selected on a `this` or a package
+      (`an_outer_test_against_another_instance_s_object_loads_that_object_in_the_object_s_class`).
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`; also with
+      `--native --native-version 0.5.12`.
+
+      ```scala
+      class C {
+        object O {
+          class I
+          val i = new I
+          def test(other: C): String = (other.O.i: Any) match {
+            case _: other.O.I => "match"
+            case _ => "no"
+          }
+        }
+      }
+
+      object bug {
+        def main(args: Array[String]): Unit = {
+          val c = new C
+          println(c.O.test(c))
+          println(c.O.test(new C))
+        }
+      }
+      ```
+
+    - **Expected**: `match` twice: `other.O.i` is an `other.O.I`.
+    - **Observed**: dotty on the JVM and Scala Native print `match`, then `no`; our lowering
+      (`just lower-run bug.scala bug`) prints `match` twice.
 
 ## Own frontend: parser, symbols, typer
 
@@ -1385,17 +1418,8 @@ read from TASTy or through its owner's `this` its name (`designatorFor`); an imp
 companion is reached through its class's prefix. Ours tells apart only the package's `this` from
 its reference and a reference by name from one by symbol. Both read back as the same types. Other
 differences left: an inline call's expansions share the parts of the inline body no parameter
-changes (`SHAREDterm` to the first expansion; ours copies them); a match type alias keeps its
-`MATCHtpt` tree where ours pickles its type (clib `stdatomicExt`). Open differences beyond
-sharing, not accepted (`just lib-tasty javalib`, groups in `tmp/lib/javalib/tasty-groups.txt`):
-the bounds a typed pattern's wildcard takes from the selector are other types than dotty's
-(`PriorityQueue`, `PriorityBlockingQueue`) or, equal, an alias where dotty keeps bounds
-(`ScheduledThreadPoolExecutor`); a reference to a library object is not shared
-(`ConcurrentLinkedDeque`: `stdatomic`), nor the prefix of an annotation argument's element type
-(`Striped64`); `stackalloc`/`alloc` inline calls (`File`, `PosixFileAttributeViewImpl`,
-`WindowsDosFileAttributeView`); and single files (`ProcessExitCheckerFreeBSD`, `Files`,
-`ConcurrentHashMap`, `ForkJoinTask`, `FileHelpers`, `WindowsPath`, `WindowsUserPrincipal`,
-`WindowsUserPrincipalLookupService`).
+changes (`SHAREDterm` to the first expansion; ours copies them). javalib's and clib's files
+differ in sharing only; the checked-in `libs/javalib-tasty-0.5.12.jar` is ours (`just javalib-tasty`).
 
 `just lib-compile scalalib` lowers each file of Scala Native's scalalib alone against Scala's
 library, its `LazyVals` replaced by Scala Native's (`scripts/scalalib_sources.py`). As in Scala

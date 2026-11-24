@@ -52,6 +52,15 @@ pub fn define_and_or(u: &mut Universe, scala: SymbolId) {
     }
 }
 
+/// Defines `scala.implicit`, the abstract type `summonFrom`'s patterns are typed against, unless
+/// the universe has it, and returns its type (dotty's `ImplicitScrutineeTypeRef`).
+pub fn implicit_scrutinee(u: &mut Universe, scala: SymbolId) -> tasty::TypeId {
+    let sym = special(u, scala, nme::IMPLICIT_SCRUTINEE, Kind::Type, Flags::default());
+    let bounds = u.intern_type(Type::Bounds(tasty::NOTHING, tasty::ANY));
+    u.set_info(sym, bounds);
+    type_ref(u, sym)
+}
+
 /// dotty's `<special-ops>.spread[T](x$0: Any): T`, defined if no one has.
 pub fn spread_method(u: &mut Universe) -> SymbolId {
     let ops = u.enter_package(nme::OPS_PACKAGE);

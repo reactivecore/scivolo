@@ -756,6 +756,18 @@ jvm-lib-baseline module="scalalib":
 jvm-lib-jar module="scalalib":
     python3 scripts/jvm_lib_jar.py '{{ module }}'
 
+# Compile Scala 3's compiler with scivolo-jvm in one run against its dependencies (not its
+# published jar), its Java sources with javac, pack the class files into
+# tmp/compiler-jar/scala3-compiler_3-3.9.0.jar and verify them on `java -Xverify:all` (#223).
+compiler-jar:
+    cargo build -q --release -p scivolo-jvm
+    python3 scripts/compiler_jar.py
+
+# Compile dotty's tests/run (those whose names contain `filter`) with the published compiler jar
+# and with compiler-jar's, run them on the JVM and compare; dotty-run.md under tmp/compiler-jar.
+dotty-compiler-report filter="":
+    python3 scripts/dotty_compiler.py '{{ filter }}'
+
 # Compile dotty's tests/run and tests/programs with scala-cli 3.9.0 against jvm-lib-jar's jar as
 # their Scala library, and tests/jvm/tastylib's users against scivolo-jvm's output, and run them
 # (the cases whose names contain `filter`); users-report.md under tmp/lib-jvm/scalalib.
@@ -901,9 +913,13 @@ pickle-fixture:
     target/release/scivolo-nir-dump 'tmp/pickle-fixture/out/probe/Probe$.nir' > tmp/pickle-fixture/probe.dump
     python3 -I tests/pickle/quotes.py tmp/pickle-fixture/probe.dump tests/pickle
 
-# Rebuild the checked-in libs/javalib-tasty-<version>.jar (sbt, JDK) from ref/scala-native;
-# `lib-jar javalib` writes ours beside it and lists the files that differ.
-javalib-tasty:
+# Rebuild the checked-in libs/javalib-tasty-0.5.12.jar with `lib-jar javalib`, the TASTy we
+# pickle from javalib's sources.
+javalib-tasty: (lib-jar "javalib")
+    cp tmp/lib/javalib/javalib-tasty-0.5.12.jar libs/
+
+# Build Scala Native's javalib TASTy (sbt, JDK) from ref/scala-native into the checked-in jar.
+javalib-tasty-sbt:
     scripts/javalib-tasty.sh
 
 # Rebuild the checked-in libs/jdk-stubs.jar, the TASTy of libs/jdk-stubs as dotty's pickler writes
@@ -943,8 +959,24 @@ dist:
 dist-check:
     python3 scripts/dist.py check
 
-# Everything a pipeline job runs; the cache it leaves holds only the entries it used.
-ci: cache-mark fetch-libs fetch-scala-js-ld native-stale gates test-portable web-test check cache-prune
+# Whether `ci` runs the release `check`: SCIVOLO_RELEASE_CHECK, `true` when unset.
+release_check := env_var_or_default("SCIVOLO_RELEASE_CHECK", "true")
+
+# Everything a pipeline job runs; the cache it leaves holds only the entries it used. The
+# browser's module is linted, built and tested on Linux only, `check` only when `release_check`.
+ci: target-trim cache-mark fetch-libs fetch-scala-js-ld native-stale gates test-portable
+    if [ "{{ os() }}" = linux ]; then "{{ just_executable() }}" web-lint web-test; fi
+    if [ "{{ release_check }}" = true ]; then "{{ just_executable() }}" check; fi
+    "{{ just_executable() }}" cache-prune
+
+# The size of target/ in KiB above which `target-trim` removes it in CI.
+target_limit_kib := "20000000"
+
+# In CI, run `cargo clean` when target/ is larger than `target_limit_kib`.
+target-trim:
+    if [ -n "${CI:-}" ] && [ -d target ] && [ "$(du -sk target | cut -f1)" -gt {{ target_limit_kib }} ]; then \
+        cargo clean; \
+    fi
 
 # Mark the time from which `cache-prune` counts cache entries as used.
 cache-mark:
@@ -1010,7 +1042,14 @@ test *args:
 # Lint the VM's portable mode (ADR 0127) and run the REPL transcripts and its own tests in it.
 test-portable:
     cargo clippy -p scivolo-repl --features portable --all-targets {{ locked }} -- -D warnings
-    cargo test -p scivolo-repl --features portable {{ locked }} --test scripted --test portable --test portable_stress
+    if cargo nextest --version >/dev/null 2>&1; then \
+        cargo nextest run -p scivolo-repl --features portable {{ locked }} --test scripted --test portable --test portable_stress; \
+    else \
+        cargo test -p scivolo-repl --features portable {{ locked }} --test scripted --test portable --test portable_stress; \
+    fi
+
+# Lint the browser's module in portable mode.
+web-lint:
     cargo clippy -p scivolo-web --features portable --all-targets {{ locked }} -- -D warnings
 
 # The browser's module, built by a rustup toolchain, which has the wasm32 target.

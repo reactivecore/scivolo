@@ -94,6 +94,16 @@ fn partial_applications_take_apply_under_scala_3_3() {
 }
 
 #[test]
+fn context_function_results_called_with_named_arguments_take_the_context_arguments() {
+    runs_on_the_jvm("contextnamedargs", "Test");
+}
+
+#[test]
+fn lambdas_in_local_objects_using_inherited_members_take_this() {
+    runs_on_the_jvm("localobjectlambda", "Test");
+}
+
+#[test]
 fn blocks_selecting_structural_members_of_local_selectables_run() {
     runs_on_the_jvm("selectableblock", "Test");
 }
@@ -500,6 +510,16 @@ fn java_annotations_run_on_the_jvm() {
 #[test]
 fn jumps_over_32_kib_run_on_the_jvm() {
     runs_on_the_jvm("widejumps", "Widejumps");
+    let Ok(javap) =
+        Command::new("javap").arg("-c").arg(root().join("tmp/jvm-test/widejumps/Widejumps$.class")).output()
+    else {
+        eprintln!("no javap on the PATH: code size not checked");
+        return;
+    };
+    let code = String::from_utf8_lossy(&javap.stdout);
+    let run = code.split("\n\n").find(|m| m.contains(" run(boolean, int);")).expect("the method run");
+    let offsets = run.lines().filter_map(|l| l.trim().split_once(':')?.0.parse::<usize>().ok());
+    assert!(offsets.max().expect("run's code") > i16::MAX as usize, "run's code is under 32 KiB");
 }
 
 #[test]
@@ -1152,7 +1172,7 @@ fn a_javalib_member_the_jdk_lacks_is_not_found() {
         return;
     }
     let code = "object R { def f = java.lang.ProcessBuilder.nullFile }";
-    refuses("refusedjdk", code, "member not found");
+    refuses("refusedjdk", code, "value nullFile is not a member of object ProcessBuilder");
     let code = "object R { def f(m: java.util.HashMap[String, String]) = m.usingEntry }";
     refuses("refusedjdkhelper", code, "member not found");
 }
@@ -1250,6 +1270,21 @@ fn value_classes_over_value_classes_unbox_their_values() {
 #[test]
 fn ambiguous_imported_extensions_fall_back_to_the_receivers_implicit_scope() {
     runs_on_the_jvm("ambiguousextensions", "ambiguousextensions");
+}
+
+#[test]
+fn extensions_in_scope_without_their_using_arguments_fall_back_to_the_implicit_scope() {
+    runs_on_the_jvm("extensionusingfallback", "extensionusingfallback");
+}
+
+#[test]
+fn members_of_implicit_class_companions_are_chosen_by_their_arguments() {
+    runs_on_the_jvm("implicitclassapply", "implicitclassapply");
+}
+
+#[test]
+fn protected_fields_of_jdk_classes_are_read_and_assigned_as_fields() {
+    runs_on_the_jvm("javaparamfields", "javaparamfields");
 }
 
 #[test]
@@ -1472,4 +1507,34 @@ fn local_methods_lifted_into_their_local_object_are_called_on_this() {
 #[test]
 fn trys_of_this_and_a_value_class_value_stay_unboxed() {
     runs_on_the_jvm("valueclasstry", "Test");
+}
+
+#[test]
+fn inline_call_prefixes_through_an_inline_call_bind_their_value() {
+    runs_on_the_jvm("unstableinlineprefix", "Test");
+}
+
+#[test]
+fn lambdas_of_local_objects_calling_capturing_local_methods_take_this() {
+    runs_on_the_jvm("localobjectlambdas", "Test");
+}
+
+#[test]
+fn enum_cases_with_an_explicit_companion_number_their_classes_before_the_shared_one() {
+    runs_on_the_jvm("enumcompanionanon", "Test");
+}
+
+#[test]
+fn private_constructors_of_value_classes_are_public() {
+    runs_on_the_jvm("valueclassctors", "Test");
+}
+
+#[test]
+fn java_results_under_explicit_nulls_keep_their_generic_signatures() {
+    runs_on_the_jvm("flexiblesignatures", "Test");
+}
+
+#[test]
+fn class_parameters_only_javalib_declares_are_not_members_of_jdk_classes() {
+    runs_on_the_jvm("jdkonlymembers", "jdkonlymembers");
 }

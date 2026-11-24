@@ -5,16 +5,17 @@
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-/// Compiles tests/jvm/tastylib into the jar tmp/jvm-test/tastylib/geo.jar.
-fn geo_jar() -> PathBuf {
-    let out = root().join("tmp/jvm-test/tastylib");
+/// Compiles tests/jvm/tastylib into the jar tmp/jvm-test/`dir`/geo.jar.
+fn geo_jar(dir: &str) -> PathBuf {
+    let out = root().join("tmp/jvm-test").join(dir);
     let _ = std::fs::remove_dir_all(&out);
-    std::fs::create_dir_all(&out).expect("tmp/jvm-test/tastylib");
+    std::fs::create_dir_all(&out).expect("tmp/jvm-test/<dir>");
     let jar = out.join("geo.jar");
     let source = root().join("tests/jvm/tastylib/tastylib.scala");
     let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
@@ -35,7 +36,7 @@ fn entry(zip: &mut zip::ZipArchive<std::fs::File>, name: &str) -> Vec<u8> {
 
 #[test]
 fn the_jar_holds_a_manifest_and_the_tasty_its_classes_name() {
-    let mut zip = zip::ZipArchive::new(std::fs::File::open(geo_jar()).unwrap()).unwrap();
+    let mut zip = zip::ZipArchive::new(std::fs::File::open(geo_jar("tastylib")).unwrap()).unwrap();
     let manifest = String::from_utf8(entry(&mut zip, "META-INF/MANIFEST.MF")).unwrap();
     assert_eq!(
         manifest,
@@ -150,6 +151,8 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
     ("shadowedparams", &["LockImpl"]),
     ("parammembers", &["p/IntBuf"]),
     ("wildcardbounds", &["Puts"]),
+    ("patternannotations", &["PatternAnnotations", "SwitchCases"]),
+    ("inlinevarargs", &["InlineVarargs"]),
 ];
 
 /// The trees, positions and flag attributes of the classes of `DOTTY_TASTY` are dotty's: the
@@ -210,14 +213,18 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
 /// parameters is an identifier (shadowedparams.scala), and a type member selected from a class
 /// parameter of an applied class refers to the member of the argument's class
 /// (parammembers.scala), and a typed pattern's wildcard arguments take their bounds from the
-/// selector's wildcard arguments (wildcardbounds.scala). Needs a
+/// selector's wildcard arguments (wildcardbounds.scala), and a type argument inferred from a
+/// partial function, its receiver or an implicit argument takes the annotation tree of the typed
+/// pattern among several of its class, and a pattern of a match on a case's variable that of
+/// the variable's selector (patternannotations.scala), and an inline accessor's repeated
+/// parameter has type `<repeated>[T]` and is passed on as it is (inlinevarargs.scala). Needs a
 /// JDK (java on the PATH), as dotty's did.
 #[test]
 fn probes_pickle_as_dotty_s() {
     if Command::new("java").arg("-version").output().is_err() {
         return;
     }
-    for &(name, classes) in DOTTY_TASTY {
+    in_parallel(DOTTY_TASTY, |&(name, classes)| {
         let out = root().join("tmp/jvm-test").join(name);
         let _ = std::fs::remove_dir_all(&out);
         let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
@@ -227,15 +234,34 @@ fn probes_pickle_as_dotty_s() {
             .arg(format!("tests/jvm/tastylib/{name}.scala"))
             .output()
             .expect("running scivolo-jvm");
-        assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
-        for class in classes {
-            let ours = std::fs::read(out.join(format!("{class}.tasty"))).expect("our TASTy");
+        assert!(run.status.success(), "{name}: {}", String::from_utf8_lossy(&run.stderr));
+        for class in classes.iter() {
+            let ours = std::fs::read(out.join(format!("{class}.tasty")));
             let simple = class.rsplit('/').next().expect("a class name");
             let theirs = std::fs::read(root().join(format!("tests/jvm/tastylib/{name}-{simple}.tasty")));
-            let same = trees_and_flags(&ours) == trees_and_flags(&theirs.expect("dotty's"));
-            assert!(same, "{name}'s {class}.tasty differs from dotty's");
+            let ours = ours.unwrap_or_else(|e| panic!("{name}: our {class}.tasty: {e}"));
+            let theirs = theirs.unwrap_or_else(|e| panic!("{name}: dotty's {class}.tasty: {e}"));
+            assert!(
+                trees_and_flags(&ours) == trees_and_flags(&theirs),
+                "{name}'s {class}.tasty differs from dotty's"
+            );
         }
-    }
+    });
+}
+
+/// Runs `check` on each of `items`, on as many threads as there are cores.
+fn in_parallel<T: Sync>(items: &[T], check: impl Fn(&T) + Sync) {
+    let next = AtomicUsize::new(0);
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).min(items.len());
+    std::thread::scope(|s| {
+        for _ in 0..threads {
+            s.spawn(|| {
+                while let Some(item) = items.get(next.fetch_add(1, Ordering::Relaxed)) {
+                    check(item);
+                }
+            });
+        }
+    });
 }
 
 /// The trees of `V` of tests/jvm/tastylib/casecaptures.scala, whose repeated parameter has a
@@ -387,11 +413,10 @@ fn library_annotations_pickle_as_dotty_s() {
     }
 }
 
-/// A named tuple type of tests/jvm/tastylib/exportedaliases/lib.scala, read from its TASTy, reduces
-/// through the export forwarders of match type aliases: use.scala selects a field of it.
-#[test]
-fn exported_match_aliases_reduce_from_tasty() {
-    let out = root().join("tmp/jvm-test/exportedaliases");
+/// Compiles tests/jvm/tastylib/`dir`/lib.scala, then use.scala against its TASTy, into
+/// tmp/jvm-test/`dir`; the output of `Use` on `java -Xverify:all`, `None` without java.
+fn lib_and_use_output(dir: &str) -> Option<String> {
+    let out = root().join("tmp/jvm-test").join(dir);
     let _ = std::fs::remove_dir_all(&out);
     let (lib, user) = (out.join("lib"), out.join("use"));
     let compile = |dest: &Path, flags: &[&str], source: &str| {
@@ -400,7 +425,7 @@ fn exported_match_aliases_reduce_from_tasty() {
             .args(flags)
             .arg("-d")
             .arg(dest)
-            .arg(format!("tests/jvm/tastylib/exportedaliases/{source}.scala"))
+            .arg(format!("tests/jvm/tastylib/{dir}/{source}.scala"))
             .output()
             .expect("running scivolo-jvm");
         assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
@@ -409,44 +434,40 @@ fn exported_match_aliases_reduce_from_tasty() {
     compile(&user, &["--cp", lib.to_str().expect("a path")], "use");
     if Command::new("java").arg("-version").output().is_err() {
         eprintln!("no java on the PATH: not run");
-        return;
+        return None;
     }
     let library = root().join("ref/libs/scala-library-3.9.0.jar");
     let classpath = format!("{}:{}:{}", user.display(), lib.display(), library.display());
     let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "Use"]).output().expect("java");
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
-    assert_eq!(String::from_utf8_lossy(&run.stdout), "1\n");
+    Some(String::from_utf8_lossy(&run.stdout).into_owned())
+}
+
+/// A named tuple type of tests/jvm/tastylib/exportedaliases/lib.scala, read from its TASTy, reduces
+/// through the export forwarders of match type aliases: use.scala selects a field of it.
+#[test]
+fn exported_match_aliases_reduce_from_tasty() {
+    if let Some(out) = lib_and_use_output("exportedaliases") {
+        assert_eq!(out, "1\n");
+    }
 }
 
 /// A higher-kinded type member of tests/jvm/tastylib/prefixmembers/lib.scala that a subclass
 /// bounds anew, read from its TASTy, has both bounds through a prefix of the subclass.
 #[test]
 fn overriding_higher_kinded_bounds_meet_from_tasty() {
-    let out = root().join("tmp/jvm-test/prefixmembers");
-    let _ = std::fs::remove_dir_all(&out);
-    let (lib, user) = (out.join("lib"), out.join("use"));
-    let compile = |dest: &Path, flags: &[&str], source: &str| {
-        let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
-            .current_dir(root())
-            .args(flags)
-            .arg("-d")
-            .arg(dest)
-            .arg(format!("tests/jvm/tastylib/prefixmembers/{source}.scala"))
-            .output()
-            .expect("running scivolo-jvm");
-        assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
-    };
-    compile(&lib, &[], "lib");
-    compile(&user, &["--cp", lib.to_str().expect("a path")], "use");
-    if Command::new("java").arg("-version").output().is_err() {
-        eprintln!("no java on the PATH: not run");
-        return;
+    if let Some(out) = lib_and_use_output("prefixmembers") {
+        assert_eq!(out, "Hole(1)\n");
     }
-    let library = root().join("ref/libs/scala-library-3.9.0.jar");
-    let classpath = format!("{}:{}:{}", user.display(), lib.display(), library.display());
-    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "Use"]).output().expect("java");
-    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
-    assert_eq!(String::from_utf8_lossy(&run.stdout), "Hole(1)\n");
+}
+
+/// A `summonFrom` with a wildcard case in an inline method of tests/jvm/tastylib/summonfrom/lib.scala,
+/// read from its TASTy, refers to `scala.implicit` and expands to either case: dotty prints the same.
+#[test]
+fn summon_from_bodies_read_from_tasty() {
+    if let Some(out) = lib_and_use_output("summonfrom") {
+        assert_eq!(out, "Int(1)\ns\n");
+    }
 }
 
 /// The `Fields` of the `Selectable` classes of tests/jvm/tastylib/selectablelib.jar, dotty's
@@ -488,7 +509,7 @@ fn scala_cli_compiles_against_the_jar() {
         eprintln!("no scala-cli or java on the PATH: skipped");
         return;
     }
-    let jar = geo_jar();
+    let jar = geo_jar("tastylib-scala-cli");
     let dir = jar.parent().expect("a directory").to_owned();
     let compiled = Command::new("scala-cli")
         .args(["--power", "compile", "-S", "3.9.0", "--server=false", "--quiet", "--workspace"])

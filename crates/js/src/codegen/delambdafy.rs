@@ -87,7 +87,8 @@ impl Gen<'_, '_> {
         Ok(Tree::block(stats, pos))
     }
 
-    /// Prepends to `params` the receiver of method `m` as local `this_local`, if given.
+    /// Prepends to `params` the receiver of method `m` as local `this_local`, if given, unless
+    /// `m`, of a non-native JS class, has its explicit `this` among them.
     pub fn with_receiver(
         &mut self,
         mut params: Vec<ParamDef>,
@@ -95,8 +96,11 @@ impl Gen<'_, '_> {
         m: SymbolId,
         pos: &Position,
     ) -> Result<Vec<ParamDef>> {
+        let owner = self.l.u.symbol(m).owner.expect("a method's class");
+        if self.is_non_native_js_class(owner) {
+            return Ok(params);
+        }
         if let Some(local) = this_local {
-            let owner = self.l.u.symbol(m).owner.expect("a method's class");
             let ptpe = self.class_type(owner)?;
             let name = LocalIdent { name: ir(LocalName::new(local))?, pos: pos.clone() };
             let receiver =

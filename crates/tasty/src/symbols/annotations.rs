@@ -101,6 +101,16 @@ impl Universe {
         first_string(ast, names, call)
     }
 
+    /// The first string argument of the annotation of the class with full name `full` on `sym`,
+    /// in its TASTy or recorded for a symbol of this run.
+    pub fn annotation_literal(&mut self, sym: SymbolId, full: &str) -> Option<String> {
+        if self.symbol(sym).tree.is_some() {
+            return self.annotation_string(sym, full);
+        }
+        let class = self.annotations(sym).iter().copied().find(|&c| self.full_name(c) == full)?;
+        self.annotation_strings(sym, class).first().cloned().flatten()
+    }
+
     /// Records the annotations on `from`, in its TASTy or recorded, on `to` with their string
     /// arguments and meta-annotations, but those of the class with full name `except`.
     pub fn copy_annotations(&mut self, from: SymbolId, to: SymbolId, except: &str) {

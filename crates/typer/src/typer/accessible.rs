@@ -129,7 +129,7 @@ impl Typer<'_> {
 
     /// The innermost class enclosing `ctx` that derives from `sym`'s owner (dotty's
     /// `enclosingSubClass`).
-    fn enclosing_sub_class(&mut self, sym: SymbolId, ctx: Ctx) -> Option<SymbolId> {
+    pub fn enclosing_sub_class(&mut self, sym: SymbolId, ctx: Ctx) -> Option<SymbolId> {
         let owner = self.u.symbol(sym).owner?;
         let mut o = Some(ctx.owner);
         while let Some(s) = o {

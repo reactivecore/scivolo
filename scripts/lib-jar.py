@@ -8,8 +8,7 @@ holds, as one unit (all of a JOINT module's together),
 as lib-compile.py does each file, and writes tmp/lib/MODULE/<the published jar's name>: that NIR, the resources under
 src/main/resources/scala-native verbatim, the TASTy scivolo-lower pickles if the published jar has
 TASTy, and a manifest as sbt writes it. javalib's TASTy, which its published jar lacks, goes into
-tmp/lib/javalib/JAVALIB_TASTY instead, beside the checked-in one, which `just javalib-tasty`
-builds with sbt. scalalib's files of
+tmp/lib/javalib/JAVALIB_TASTY instead, which `just javalib-tasty` checks in. scalalib's files of
 scalalib_sources.py are lowered as one unit; its jar takes the NIR of the
 classes Scala Native's build takes from Scala 2.13 from the published jar (listed in
 tmp/lib/scalalib/jar-taken.txt). Compares the jar's own NIR with lib-compile's oracle (diffs under

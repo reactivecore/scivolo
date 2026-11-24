@@ -1,14 +1,15 @@
 //! Compiles each program that `tests/js/<name>/sjsir` holds dotty's Scala.js IR of, its Scala files
 //! those of `tests/js/<name>`, else of `tests/jvm/<name>`, with scivolo-js and requires dotty's
 //! `.sjsir` files: the same files with the same bytes, but for the order of the static forwarders,
-//! which dotty takes from a hash set of member names. Links each with scala-js-ld and runs it under
-//! node against its `.check`. Requires the programs of `tests/js/refused` refused as their first
+//! which dotty takes from a hash set of member names. Links each with scala-js-ld, to each module
+//! kind its `.modules` lists, and runs it under node against its `.check`. Requires the programs of `tests/js/refused` refused as their first
 //! line says.
 
 use std::collections::BTreeMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use sjsir::{ClassDef, MemberNamespace, MethodDef, Tree, TreeKind};
@@ -37,6 +38,10 @@ const LINKER_DIR_LINE: &str = "dir=";
 const TOOLS_DIR: &str = "tmp/tools/";
 /// The file name of the linker in its directory.
 const LINKER: &str = "scala-js-ld";
+/// The module kind of the programs that list none.
+const NO_MODULE: &str = "NoModule";
+/// The module kind whose output node runs as an ES module, from a `.mjs` file.
+const ES_MODULE: &str = "ESModule";
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -168,14 +173,10 @@ fn class_difference(ours: &ClassDef, dottys: &ClassDef) -> Option<String> {
     Some(format!("{methods}\n{}", first_difference(&a, &b)))
 }
 
-/// Describes how the IR scivolo-js writes for program `name` differs from dotty's.
-fn ir_difference(name: &str) -> Option<String> {
+/// Describes how the IR scivolo-js wrote for program `name` into `out` differs from dotty's.
+fn ir_difference(name: &str, out: &Path) -> Option<String> {
     let expected = sjsir_files(&root().join("tests/js").join(name).join("sjsir"));
-    let out = match compile(&sources(name), name) {
-        Ok(out) => out,
-        Err(e) => return Some(format!("{name}: refused: {e}")),
-    };
-    let actual = sjsir_files(&out);
+    let actual = sjsir_files(out);
     let (ours, dottys): (Vec<&String>, Vec<&String>) = (actual.keys().collect(), expected.keys().collect());
     if ours != dottys {
         return Some(format!("{name}: files {ours:?}, dotty's {dottys:?}"));
@@ -208,14 +209,57 @@ fn programs() -> Vec<String> {
     program_dirs().into_iter().filter(|(_, ir)| *ir).map(|(n, _)| n).collect()
 }
 
+/// Runs `check` on each of `items`, on as many threads as there are cores, and returns its
+/// results in the order of `items`.
+fn in_parallel<T: Sync, R: Send>(items: &[T], check: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    let next = AtomicUsize::new(0);
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).min(items.len());
+    let mut results: Vec<(usize, R)> = std::thread::scope(|s| {
+        let workers: Vec<_> = (0..threads)
+            .map(|_| {
+                s.spawn(|| {
+                    let mut done = Vec::new();
+                    loop {
+                        let i = next.fetch_add(1, Ordering::Relaxed);
+                        let Some(item) = items.get(i) else { return done };
+                        done.push((i, check(item)));
+                    }
+                })
+            })
+            .collect();
+        workers.into_iter().flat_map(|w| w.join().unwrap_or_else(|p| std::panic::resume_unwind(p))).collect()
+    });
+    results.sort_by_key(|(i, _)| *i);
+    results.into_iter().map(|(_, r)| r).collect()
+}
+
+/// Describes how program `name` differs from dotty's: its IR, and, with `linker`, how it runs
+/// under node.
+fn program_differences(name: &str, linker: Option<&Linker>) -> Vec<String> {
+    let out = match compile(&sources(name), name) {
+        Ok(out) => out,
+        Err(e) => return vec![format!("{name}: refused: {e}")],
+    };
+    let ir = ir_difference(name, &out);
+    let runs = linker.into_iter().flat_map(|l| {
+        module_kinds(name)
+            .into_iter()
+            .filter_map(|kind| run_difference(&l.ld, &l.libs, name, &out, &kind))
+            .collect::<Vec<_>>()
+    });
+    ir.into_iter().chain(runs).collect()
+}
+
 #[test]
-fn programs_compile_to_dottys_scala_js_ir() {
+fn programs_compile_to_dottys_scala_js_ir_and_run_as_dottys_under_node() {
+    let linker = linker_and_libraries();
     let mut failures: Vec<String> = program_dirs()
         .into_iter()
         .filter(|(_, ir)| !ir)
         .map(|(n, _)| format!("tests/js/{n}: no dotty IR (`just js-expect {n}`)"))
         .collect();
-    failures.extend(programs().iter().filter_map(|n| ir_difference(n)));
+    failures
+        .extend(in_parallel(&programs(), |n| program_differences(n, linker.as_ref())).into_iter().flatten());
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
 }
 
@@ -275,16 +319,31 @@ fn linker() -> Option<PathBuf> {
     path.exists().then_some(path)
 }
 
-/// Links program `name`'s IR in `out` with scala-js-ld `ld` and `libs`, runs it under node and
-/// describes how it fails or how its output differs from its `.check`, if it does.
-fn run_difference(ld: &Path, libs: &[PathBuf], name: &str, out: &Path) -> Option<String> {
+/// Lists the module kinds program `name` is linked to: the lines of `tests/js/<name>/<name>.modules`,
+/// else `NoModule`.
+fn module_kinds(name: &str) -> Vec<String> {
+    let file = root().join("tests/js").join(name).join(format!("{name}.modules"));
+    match std::fs::read_to_string(file) {
+        Ok(kinds) => kinds.lines().map(str::to_owned).collect(),
+        Err(_) => vec![NO_MODULE.to_owned()],
+    }
+}
+
+/// Links program `name`'s IR in `out` with scala-js-ld `ld` and `libs` to module kind `kind`, runs
+/// it under node and describes how it fails or how its output differs from its `.check`, if it does.
+fn run_difference(ld: &Path, libs: &[PathBuf], name: &str, out: &Path, kind: &str) -> Option<String> {
     let Some(main) = main_class(out) else { return Some(format!("{name}: no main method")) };
-    let js = root().join("tmp/js-test/run").join(name);
+    let js = root().join("tmp/js-test/run").join(name).join(kind);
     let _ = std::fs::remove_dir_all(&js);
     std::fs::create_dir_all(&js).expect("the output directory");
+    let file = match kind {
+        ES_MODULE => "main.mjs",
+        _ => "main.js",
+    };
     let mut link = Command::new(ld);
     link.args(["-q", "-c", "--noStdlib", "-n", "-z"])
         .arg(&js)
+        .args(["-k", kind, "--jsFilePattern", &file.replace("main", "%s")])
         .args(["-mm", &format!("{main}.main")])
         .arg(out);
     match output(link.args(libs), "scala-js-ld") {
@@ -294,7 +353,7 @@ fn run_difference(ld: &Path, libs: &[PathBuf], name: &str, out: &Path) -> Option
         }
         Err(e) => return Some(format!("{name}: {e}")),
     }
-    let run = match output(Command::new("node").arg(js.join("main.js")), "node") {
+    let run = match output(Command::new("node").arg(js.join(file)), "node") {
         Ok(run) => run,
         Err(e) => return Some(format!("{name}: {e}")),
     };
@@ -307,8 +366,15 @@ fn run_difference(ld: &Path, libs: &[PathBuf], name: &str, out: &Path) -> Option
         .then(|| format!("{name}: {}, printed\n{printed}expected\n{expected}stderr\n{errors}", run.status))
 }
 
-#[test]
-fn programs_run_as_dottys_under_node() {
+/// scala-js-ld and the Scala.js libraries programs link with.
+struct Linker {
+    ld: PathBuf,
+    libs: Vec<PathBuf>,
+}
+
+/// Locates scala-js-ld and the Scala.js libraries if they and node are present; fails the test
+/// in CI if not.
+fn linker_and_libraries() -> Option<Linker> {
     let libs = scala_js_libraries();
     let present = !libs.is_empty() && libs.iter().all(|l| l.exists());
     let node = output(Command::new("node").arg("--version"), "node").is_ok_and(|o| o.status.success());
@@ -318,16 +384,9 @@ fn programs_run_as_dottys_under_node() {
             "scala-js-ld, node or the Scala.js libraries {libs:?} missing"
         );
         eprintln!(
-            "scala-js-ld, node or the Scala.js libraries {libs:?} missing (`just fetch-scala-js-ld fetch-libs`): skipped"
+            "scala-js-ld, node or the Scala.js libraries {libs:?} missing (`just fetch-scala-js-ld fetch-libs`): runs skipped"
         );
-        return;
+        return None;
     };
-    let mut failures = Vec::new();
-    for name in programs() {
-        match compile(&sources(&name), &format!("run-ir/{name}")) {
-            Ok(out) => failures.extend(run_difference(&ld, &libs, &name, &out)),
-            Err(e) => failures.push(format!("{name}: refused: {e}")),
-        }
-    }
-    assert!(failures.is_empty(), "{}", failures.join("\n\n"));
+    Some(Linker { ld, libs })
 }

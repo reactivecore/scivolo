@@ -54,6 +54,9 @@ pub struct Tpd {
     fresh_types: FxHashSet<TNodeId>,
     /// The type with capture-set annotations of each inferred type tree whose type lost them.
     captured_types: FxHashMap<TNodeId, TypeId>,
+    /// For each extractor pattern against a tuple, which of its patterns' type trees gave the
+    /// tuple's element types.
+    selector_patterns: FxHashMap<TNodeId, Vec<bool>>,
     /// Each annotation tree of a library's annotated type read, or why it was not.
     library_annotations: FxHashMap<tasty::AnnotationTree, Result<TNodeId, &'static str>>,
 }
@@ -278,6 +281,18 @@ impl Tpd {
     /// The type with capture-set annotations inferred type tree `tpt` has, if recorded.
     pub fn captured_type(&self, tpt: TNodeId) -> Option<TypeId> {
         self.captured_types.get(&tpt).copied()
+    }
+
+    /// Records which patterns of extractor pattern `unapply` had their type trees typed again for
+    /// the element types of the tuple it matches (`given[i]` for the `i`th pattern).
+    pub fn set_selector_patterns(&mut self, unapply: TNodeId, given: Vec<bool>) {
+        self.selector_patterns.insert(unapply, given);
+    }
+
+    /// Which patterns of extractor pattern `unapply` gave the element types of the tuple it
+    /// matches, if any did.
+    pub fn selector_patterns(&self, unapply: TNodeId) -> Option<&[bool]> {
+        self.selector_patterns.get(&unapply).map(Vec::as_slice)
     }
 
     /// Marks `copy` as a copy of `of` that is one tree with it in dotty's.

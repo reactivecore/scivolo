@@ -10,7 +10,12 @@ use tasty::{Binder, Erased, SymbolId, Type, TypeId, Universe};
 
 /// The parameter part of the signature of method `s`, e.g. `["1", "java.lang.Object"]`.
 pub fn params_sig(u: &mut Universe, s: SymbolId) -> Vec<String> {
-    let mut t = u.info(s);
+    let info = u.info(s);
+    info_params_sig(u, info)
+}
+
+/// The parameter part of the signature of method type `t`.
+pub fn info_params_sig(u: &mut Universe, mut t: TypeId) -> Vec<String> {
     let mut parts = Vec::new();
     let mut bounds: Vec<(Binder, Vec<TypeId>)> = Vec::new();
     loop {
@@ -52,7 +57,12 @@ pub fn constructor_results_in_class(u: &mut Universe, c: SymbolId) -> bool {
 /// `eraseArray`, and for `AnyVal`, dotty's `specialErasure`) or a value class's underlying type,
 /// `None` if `s` is not a method (dotty's `Signature.NotAMethod`).
 pub fn result_sig(u: &mut Universe, s: SymbolId) -> Option<String> {
-    let mut t = u.info(s);
+    let info = u.info(s);
+    info_result_sig(u, info, Some(s))
+}
+
+/// The result part of the signature of type `t`, the info of `s` if given.
+pub fn info_result_sig(u: &mut Universe, mut t: TypeId, s: Option<SymbolId>) -> Option<String> {
     let mut method = false;
     let mut bounds: Vec<(Binder, Vec<TypeId>)> = Vec::new();
     while let Some(b) = u.poly(t).or_else(|| u.method(t)) {
@@ -65,7 +75,7 @@ pub fn result_sig(u: &mut Universe, s: SymbolId) -> Option<String> {
     if !method {
         return None;
     }
-    if u.is_constructor(s) {
+    if let Some(s) = s.filter(|&s| u.is_constructor(s)) {
         let c = u.symbol(s).owner?;
         let name = full_name(u, c);
         if name == crate::defn::PAIR {

@@ -9,6 +9,11 @@ use super::candidates::{Candidate, implicit_members};
 use super::parts::Parts;
 use tasty::{SymbolId, Type, TypeId, Universe};
 
+/// The package of Scala.js's `UnitOps`, whose conversion of `A | Unit` to `js.UndefOrOps[A]`
+/// the implicit scope of `Unit` holds on Scala.js (dotty's `UnionOpsModuleRef`).
+const UNIT_OPS_PACKAGE: &str = "scala.scalajs.js.internal";
+const UNIT_OPS: &str = "UnitOps";
+
 /// The implicits of an implicit scope, and the objects and values they are members of (dotty's
 /// `companionRefs`) as references.
 #[derive(Default)]
@@ -43,7 +48,8 @@ impl ImplicitScope {
         Ok(out)
     }
 
-    /// Adds the implicits of the companions of class `c` and its base classes, and of `prefix`.
+    /// Adds the implicits of the companions of class `c` and its base classes, of Scala.js's
+    /// `UnitOps` for `Unit` where the library has it, and of `prefix`.
     fn add_class(
         &mut self,
         t: &mut Typer<'_>,
@@ -92,6 +98,14 @@ impl ImplicitScope {
             };
             let Some(module_class) = t.u.module_class(module) else { continue };
             self.add_members(t, module_class, module_ref);
+        }
+        if c == t.u.defn().unit
+            && let Some(package) = t.u.package(UNIT_OPS_PACKAGE)
+            && let Some(class) = t.u.module_class_in(package, UNIT_OPS)
+            && let Some(module) = t.u.source_module(class)
+        {
+            let module_ref = crate::defn::type_ref(t.u, module);
+            self.add_members(t, class, module_ref);
         }
         if let Some(p) = prefix {
             self.add_static_module(t, p);

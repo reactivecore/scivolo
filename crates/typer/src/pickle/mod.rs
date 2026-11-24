@@ -23,6 +23,7 @@ mod positions;
 mod quote_patterns;
 mod quote_source;
 mod refs;
+mod repeated_accessor_params;
 mod retaining;
 mod selects;
 mod setter_params;
@@ -166,6 +167,9 @@ pub struct TreePickler<'a> {
     pattern_selector: Option<TNodeId>,
     /// The annotation trees pickled in types, in order (dotty's `typeAnnots`).
     type_annots: Vec<TNodeId>,
+    /// The annotation trees of the type trees that gave the element types of the tuple the
+    /// extractor pickled now matches, while its extractor and type are pickled.
+    selector_annots: Vec<TNodeId>,
     root: TNodeId,
     /// The definitions of `root`, collected at the first inferred type of several annotation trees.
     origins: Option<annotation_origins::AnnotationOrigins>,
@@ -173,6 +177,8 @@ pub struct TreePickler<'a> {
     keyed_by_place: bool,
     /// The library annotation tree a refusal needs read first.
     unread: Option<tasty::AnnotationTree>,
+    /// The repeated parameters of inline accessors and their type trees' `<repeated>[T]` types.
+    repeated_params: repeated_accessor_params::RepeatedParams,
 }
 
 /// The TASTy of quote `root`, `holes` its term holes, without positions (dotty's `pickleQuote`).
@@ -290,11 +296,13 @@ fn pickle_trees<'a>(
         scrutinee: None,
         pattern_selector: None,
         type_annots: Vec::new(),
+        selector_annots: Vec::new(),
         root,
         origins: None,
         keyed_by_place: false,
         refused_at: None,
         unread: None,
+        repeated_params: Default::default(),
     };
     let at = |p: &TreePickler| p.refused_at.unwrap_or_else(|| p.tpd.span(root));
     let pickled = p.tree(root);

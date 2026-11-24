@@ -2,7 +2,6 @@
 //   compiler/src/dotty/tools/backend/sjs/JSCodeGen.scala
 //! Assignments (dotty's `Assign` case of `genStatOrExpr`, `genAssignableField`).
 
-use super::encode::ir_type;
 use super::refs::Qualifier;
 use super::{Gen, unsupported};
 use lower::Result;
@@ -12,10 +11,14 @@ use tasty::tags::STATIC;
 use typer::tpd::TNodeId;
 
 impl Gen<'_, '_> {
-    /// Generates assignment `lhs = rhs` at `pos`; refuses an assignment to a static field of
-    /// another unit and to a member of another prefix than `this` or an object.
+    /// Generates assignment `lhs = rhs` at `pos`, none to the field of a native JS val, which JS
+    /// holds (dotty's `Assign` case); refuses an assignment to a static field of another unit and to a
+    /// member of another prefix than `this` or an object.
     pub fn gen_assign(&mut self, lhs: TNodeId, rhs: TNodeId, pos: Position) -> Result<Tree> {
         let s = self.l.tpd.sym(lhs).expect("an assigned symbol");
+        if self.is_native_field(s) {
+            return Ok(Tree::new(TreeKind::Skip, pos));
+        }
         let member = self.l.u.symbol(s).owner.is_some_and(|o| self.l.u.is_class(o));
         let target = match *self.l.tpd.tree(lhs) {
             _ if self.l.u.symbol(s).flags.has(STATIC) => self.static_field_target(s, lhs, pos.clone())?,
@@ -33,7 +36,10 @@ impl Gen<'_, '_> {
                 None => self.var_ref(s, pos.clone())?,
             },
         };
-        let rhs = self.gen_expr(rhs)?;
+        let mut rhs = self.gen_expr(rhs)?;
+        if member && self.l.u.symbol(s).owner.is_some_and(|o| self.is_non_native_js_class(o)) {
+            rhs = super::boxes::boxed(rhs, &self.symbol_erasure(s), &pos);
+        }
         Ok(Tree::new(TreeKind::Assign { lhs: Box::new(target), rhs: Box::new(rhs) }, pos))
     }
 
@@ -43,7 +49,8 @@ impl Gen<'_, '_> {
         if self.l.u.symbol(f).owner != self.class {
             return unsupported(self.l.tpd.span(lhs), "an assignment to a static field on Scala.js");
         }
-        let tpe = ir_type(&self.symbol_erasure(f))?;
+        let erased = self.symbol_erasure(f);
+        let tpe = self.ir_type(&erased)?;
         let field = self.field_ident(f, &pos)?;
         Ok(Tree::new(TreeKind::SelectStatic { field, tpe }, pos))
     }

@@ -103,6 +103,10 @@ pub fn execute(f: &mut Frame, code: &[u8], at: usize, pool: &Pool, this: &str) -
             let c = pool.class_name(u16_at(code, at + 1));
             f.push(VType::Object(if c.starts_with('[') { format!("[{c}") } else { format!("[L{c};") }));
         }
+        0xc5 => {
+            f.pop(usize::from(code[at + 3]))?;
+            f.push(VType::Object(pool.class_name(u16_at(code, at + 1))))
+        }
         0xbe | 0xc1 => {
             f.pop(1)?;
             f.push(VType::Int)
@@ -212,6 +216,7 @@ mod tests {
         let class = pool.class("a/D");
         let strings = pool.class("java/lang/String");
         let ints = pool.class("[I");
+        let long_matrix = pool.class("[[J");
         let field = pool.member(Ref::Field, "a/C", "x", "J");
         let method = pool.member(Ref::Method, "a/C", "m", "(IJ)D");
         let interface = pool.member(Ref::InterfaceMethod, "a/I", "n", "(I)La/D;");
@@ -245,6 +250,7 @@ mod tests {
             (vec![0xbc, 11], vec![Int], vec![obj("[J")]),
             (with(0xbd, strings), vec![Int], vec![obj("[Ljava/lang/String;")]),
             (with(0xbd, ints), vec![Int], vec![obj("[[I")]),
+            ([&with(0xc5, long_matrix)[..], &[2]].concat(), vec![Int, Int], vec![obj("[[J")]),
             (vec![0xbe], vec![obj("[I")], vec![Int]),
             (vec![0x5c], vec![Long, Top], vec![Long, Top, Long, Top]),
             (vec![0x59], vec![Int], vec![Int, Int]),
