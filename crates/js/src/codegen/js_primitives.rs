@@ -34,11 +34,13 @@ enum JsPrimitive {
 }
 
 /// The Scala.js primitives: the object class and name of each method, and what it does.
-const PRIMITIVES: [(&str, &str, JsPrimitive); 27] = [
+const PRIMITIVES: [(&str, &str, JsPrimitive); 29] = [
     ("scala.scalajs.js.Dynamic$", "newInstance", JsPrimitive::DynNew),
     ("scala.scalajs.js.Array$", "apply", JsPrimitive::ArrCreate),
     ("scala.scalajs.js.package$", "typeOf", JsPrimitive::TypeOf),
     ("scala.scalajs.js.package$", "native", JsPrimitive::Native),
+    ("scala.scalajs.js.package$", "constructorOf", JsPrimitive::Refused),
+    ("scala.scalajs.js.ConstructorTag$", "materialize", JsPrimitive::Refused),
     ("scala.scalajs.js.package$", "async", JsPrimitive::Refused),
     ("scala.scalajs.js.package$", "await", JsPrimitive::Refused),
     ("scala.scalajs.js.new$", "target", JsPrimitive::Refused),
@@ -126,6 +128,11 @@ impl Gen<'_, '_> {
     }
 
     /// Classifies method `m` if it is a Scala.js primitive.
+    /// Tells whether method `m` is `js.native`.
+    pub fn is_js_native_stub(&mut self, m: SymbolId) -> bool {
+        self.js_primitive(m) == Some(JsPrimitive::Native)
+    }
+
     fn js_primitive(&mut self, m: SymbolId) -> Option<JsPrimitive> {
         let owner = self.l.u.symbol(m).owner?;
         let name = self.l.u.symbol(m).name.clone();
