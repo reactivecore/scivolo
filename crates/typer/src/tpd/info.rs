@@ -61,6 +61,7 @@ impl Tpd {
                 | Tree::AppliedTypeTree { .. }
                 | Tree::TypeBoundsTree { .. }
                 | Tree::LambdaTypeTree { .. }
+                | Tree::MatchTypeTree { .. }
                 | Tree::RefinedTypeTree { .. }
                 | Tree::Annotated { .. }
         ) || matches!(*self.tree(t), Tree::Ident { name } | Tree::Select { name, .. } if name.is_type)

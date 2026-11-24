@@ -215,6 +215,12 @@ pub enum Tree {
         tpt: TNodeId,
         refinements: List,
     },
+    /// `selector match { cases }` bounded by `bound`, its cases `CaseDef`s of type trees.
+    MatchTypeTree {
+        bound: TNodeId,
+        selector: TNodeId,
+        cases: List,
+    },
     Bind {
         name: TName,
         body: TNodeId,
@@ -381,6 +387,11 @@ impl Tree {
             Tree::LambdaTypeTree { tparams, body } => {
                 f(L(tparams));
                 f(N(body));
+            }
+            Tree::MatchTypeTree { bound, selector, cases } => {
+                f(N(bound));
+                f(N(selector));
+                f(L(cases));
             }
             Tree::Bind { name, body } => {
                 f(Nm(*name));

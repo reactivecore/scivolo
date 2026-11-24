@@ -304,6 +304,27 @@ fn a_jdk_stub_s_static_nested_class_has_its_companion_s_class_as_prefix() {
 }
 
 #[test]
+fn a_match_type_alias_keeps_its_match_type_tree_bounded_by_the_inferred_lub() {
+    let source = "class A\nclass B\nobject M {\n  type F[T] = T match {\n    case Int => A\n    \
+                  case List[t] => Option[t]\n    case _ => B\n  }\n}";
+    let Some(out) = lowered(&[SourceFile::new("m.scala", source)]) else { return };
+    let bytes = &out.tasty[2].bytes;
+    let t = tasty::Tasty::parse(bytes).expect("our TASTy");
+    let ast = tasty::Ast::parse(t.section("ASTs").expect("an ASTs section").bytes).expect("the trees");
+    use tasty::tags::{APPLIEDtpt, BIND, CASEDEF, IDENTtpt, MATCHtpt, ORtype};
+    let Some((m, _)) = ast.nodes().find(|&(id, _)| ast.tag(id) == MATCHtpt) else {
+        panic!("{}", shown_ast(bytes))
+    };
+    let tags = |id| -> Vec<u8> { ast.kids(id).iter().map(|&k| ast.tag(ast.deref(k))).collect() };
+    let kids = tags(m);
+    assert!(kids[0] == ORtype && kids[2..] == [CASEDEF; 3], "{}", shown_ast(bytes));
+    assert_eq!(tags(ast.kids(m)[0])[0], ORtype, "{}", shown_ast(bytes));
+    let list = ast.kids(ast.kids(m)[3])[0];
+    assert_eq!(tags(list), [IDENTtpt, BIND], "{}", shown_ast(bytes));
+    assert_eq!(ast.tag(ast.kids(ast.kids(m)[3])[1]), APPLIEDtpt, "{}", shown_ast(bytes));
+}
+
+#[test]
 fn a_jdk_stub_refers_to_the_members_of_a_package_through_its_this_as_a_class_file_does() {
     let Some(mut jars) = jars() else { return };
     let jdk = jars.len()..jars.len() + 1;
