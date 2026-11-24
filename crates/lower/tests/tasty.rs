@@ -303,20 +303,6 @@ fn a_selection_of_a_pattern_definition_s_value_has_its_unique_name() {
 }
 
 #[test]
-#[ignore]
-fn probe_tmp() {
-    let source = std::fs::read_to_string("../../tmp/probe.scala").unwrap();
-    let jdk = std::env::var("PROBE_JDK").is_ok();
-    let Some(out) = lowered_with(&[SourceFile::new("p.scala", &source)], jdk, false) else { return };
-    std::fs::write("../../tmp/probe.out", shown_ast(&out.tasty[0].bytes)).unwrap();
-    for f in &out.tasty {
-        let p = std::path::Path::new("../../tmp/probe-ours").join(&f.path);
-        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-        std::fs::write(p, &f.bytes).unwrap();
-    }
-}
-
-#[test]
 fn a_file_whose_classes_are_not_pickled_keeps_its_nir() {
     let captures =
         "import language.experimental.captureChecking\nclass A\nclass B\ncase class K(a: A^, b: B^{a})";
