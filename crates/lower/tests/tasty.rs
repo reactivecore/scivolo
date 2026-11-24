@@ -175,6 +175,43 @@ fn a_sum_mirror_s_ordinal_matches_its_parameter_unchecked() {
 }
 
 #[test]
+fn values_of_one_rhs_share_its_written_leaves_but_not_overloads_and_inferred_arguments() {
+    let source = "import scala.scalanative.unsafe.*\nobject W {\n  \
+                  def f(): Unit = Zone.acquire { implicit z =>\n    val a, b = alloc[CInt]()\n    ()\n  }\n}";
+    let Some(out) = lowered(&[SourceFile::new("w.scala", source)]) else { return };
+    let shown = shown_ast(&out.tasty[0].bytes);
+    let rhs: Vec<&str> = shown.lines().skip_while(|l| !l.contains("VALDEF b@")).skip(1).take(5).collect();
+    let shared: Vec<&str> = rhs.iter().map(|l| l.trim()).filter(|l| l.starts_with("SHAREDterm")).collect();
+    assert!(matches!(shared[..], [s] if s.ends_with("IDENTtpt")), "{shown}");
+}
+
+#[test]
+fn a_method_a_refinement_of_the_qualifier_gives_is_selected_from_it_by_the_refined_signature() {
+    let source = "trait A { def owner(): AnyRef }\nclass C {\n  \
+                  private def a = new A { override def owner(): String = \"o\" }\n  def f: AnyRef = a.owner()\n}";
+    let Some(out) = lowered(&[SourceFile::new("c.scala", source)]) else { return };
+    let c = out.tasty.iter().find(|f| f.path == "C.tasty").expect("C's TASTy");
+    let shown = shown_ast(&c.bytes);
+    let f = shown.split("DEFDEF f@").nth(1).unwrap_or_else(|| panic!("{shown}"));
+    assert!(f.contains("SELECT owner") && !f.contains("SELECTin"), "{f}");
+    let t = tasty::Tasty::parse(&c.bytes).expect("our TASTy");
+    let signed: Vec<String> = t.names.iter().map(|(r, _)| t.names.show_signed(r)).collect();
+    assert!(signed.iter().any(|n| n.contains("owner") && n.contains("java.lang.String")), "{signed:?}");
+}
+
+#[test]
+fn probe_tmp() {
+    let source = std::fs::read_to_string("../../tmp/probe.scala").unwrap();
+    let Some(out) = lowered(&[SourceFile::new("p.scala", &source)]) else { return };
+    std::fs::write("../../tmp/probe.out", shown_ast(&out.tasty[0].bytes)).unwrap();
+    for f in &out.tasty {
+        let p = std::path::Path::new("../../tmp/probe-ours").join(&f.path);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, &f.bytes).unwrap();
+    }
+}
+
+#[test]
 fn a_file_whose_classes_are_not_pickled_keeps_its_nir() {
     let captures =
         "import language.experimental.captureChecking\nclass A\nclass B\ncase class K(a: A^, b: B^{a})";

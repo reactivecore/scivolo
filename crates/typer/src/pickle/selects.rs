@@ -67,6 +67,13 @@ impl TreePickler<'_> {
             |u: &mut tasty::Universe, s| u.symbol(s).owner.is_some_and(|c| is_java_annotation(u, c));
         let method = sym.filter(|&s| !name.is_type && result_sig(self.u, s).is_some());
         let method = method.filter(|&s| !(self.u.is_constructor(s) && java_annotation(self.u, s)));
+        if let Some(s) = method
+            && let Some(info) = self.refined_method(qual, name)
+        {
+            self.byte(SELECT);
+            self.refined_signed_name(s, info)?;
+            return self.qualifier(id, qual);
+        }
         let Some(s) = method.filter(|_| !self.holes.contains_key(&qual)) else {
             self.byte(if name.is_type { SELECTtpt } else { SELECT });
             match method {
@@ -85,6 +92,21 @@ impl TreePickler<'_> {
             p.qualifier(id, qual)?;
             p.ty(owner, false)
         })
+    }
+
+    /// The method type a refinement of the widened type of `qual` gives member `name`, which
+    /// dotty selects from the qualifier (`isRefinedMethod`).
+    fn refined_method(&mut self, qual: TNodeId, name: TName) -> Option<TypeId> {
+        let text = self.names.text(name.name).to_owned();
+        let tpe = self.tpd.get(qual).tpe?;
+        let mut t = self.u.widen(tpe);
+        while let Type::Refined(parent, n, info) = *self.u.ty(t) {
+            if self.u.name(n) == text {
+                return matches!(self.u.ty(info), Type::Method { .. } | Type::Poly { .. }).then_some(info);
+            }
+            t = parent;
+        }
+        None
     }
 }
 

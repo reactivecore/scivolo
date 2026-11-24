@@ -32,7 +32,8 @@ impl Typer<'_> {
     /// Marks the leaves of typed right-hand side `typed` of untyped `rhs` as copies of those of
     /// the one typed first from the same source if the trees have the same kinds and types: the
     /// variables of `val x, y = e` and `val x, y: T = e` share `e`'s identifiers and literals,
-    /// typed in place.
+    /// typed in place. Inferred arguments and references to overloaded members are typed anew
+    /// (dotty's implicit search and `adaptOverloaded`).
     fn share_rhs(&mut self, rhs: NodeId, typed: TNodeId) {
         let span = self.ast.span(rhs);
         if !span.exists() || span.is_synthetic() {
@@ -43,6 +44,7 @@ impl Typer<'_> {
             return;
         };
         let numbers = self.number_spans(rhs);
+        let leaves = self.leaf_spans(rhs);
         let mut pairs = vec![(typed, first)];
         while let Some((copy, of)) = pairs.pop() {
             let (a, b) = (self.tpd.get(copy), self.tpd.get(of));
@@ -51,8 +53,13 @@ impl Typer<'_> {
                 continue;
             }
             let (copies, ofs) = (self.tpd.children(copy), self.tpd.children(of));
+            let written = leaves.contains(&(a.span.start(), a.span.end()));
             match copies.is_empty() {
-                true if (a.tpe, a.sym, a.span) == (b.tpe, b.sym, b.span) && ofs.is_empty() => {
+                true if (a.tpe, a.sym, a.span) == (b.tpe, b.sym, b.span)
+                    && ofs.is_empty()
+                    && written
+                    && !a.sym.is_some_and(|s| self.is_overloaded_member(s)) =>
+                {
                     self.tpd.mark_copy(copy, of)
                 }
                 true => {}
@@ -87,6 +94,20 @@ impl Typer<'_> {
         let number = |a: &syntax::ast::Ast, n| matches!(a.tree(n), syntax::ast::Tree::Number { .. });
         let numbers = self.ast.subtrees(id, &number).into_iter().map(|n| self.ast.span(n));
         numbers.map(|s| (s.start(), s.end())).collect()
+    }
+
+    /// The source ranges of the trees without children in untyped tree `id`.
+    fn leaf_spans(&self, id: NodeId) -> Vec<(u32, u32)> {
+        let leaf = |a: &syntax::ast::Ast, n| a.child_nodes(n).is_empty();
+        let leaves = self.ast.subtrees(id, &leaf).into_iter().map(|n| self.ast.span(n));
+        leaves.map(|s| (s.start(), s.end())).collect()
+    }
+
+    /// Whether term `sym`'s owner declares another member of its name.
+    fn is_overloaded_member(&mut self, sym: SymbolId) -> bool {
+        let symbol = self.u.symbol(sym);
+        let (Some(owner), name) = (symbol.owner, symbol.name.clone()) else { return false };
+        symbol.kind.is_term() && self.u.decls_named(owner, name.as_str()).len() > 1
     }
 
     /// Marks typed type tree `typed` of untyped `tpt` as a copy of the one typed first for `tpt`

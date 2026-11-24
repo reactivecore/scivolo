@@ -5,11 +5,11 @@
 
 use super::names::package_name;
 use super::{Refusal, TreePickler};
-use crate::signatures::{constructor_results_in_class, params_sig, result_sig};
+use crate::signatures::{constructor_results_in_class, info_params_sig, info_result_sig, params_sig, result_sig};
 use crate::tpd::print::symbols::full_name;
 use tasty::tags::OBJECT;
 use tasty::write::{Name, ParamSig};
-use tasty::{Kind, SymbolId, Universe};
+use tasty::{Kind, SymbolId, TypeId, Universe};
 
 /// The name of a class in a signature, `full` its full name: qualified, a module class's as an
 /// `OBJECTCLASS` name, each array dimension a `[]` on the last part.
@@ -125,13 +125,27 @@ fn class_sig_name(u: &Universe, c: SymbolId) -> Name {
 impl TreePickler<'_> {
     /// The name of `s`, signed if `signed` and `s` is a method (dotty's `pickleNameAndSig`).
     pub fn signed_name(&mut self, s: SymbolId, signed: bool) -> Result<(), Refusal> {
-        let orig = self.ref_name(s);
         let result = if signed { result_sig(self.u, s) } else { None };
         let Some(result) = result else {
+            let orig = self.ref_name(s);
             self.name(&orig);
             return Ok(());
         };
-        let params = params_sig(self.u, s)
+        let params = params_sig(self.u, s);
+        self.name_with_sig(s, &params, &result)
+    }
+
+    /// The name of `s` signed with the signature of refined method type `info` (the signature of
+    /// dotty's `isRefinedMethod` denotation).
+    pub fn refined_signed_name(&mut self, s: SymbolId, info: TypeId) -> Result<(), Refusal> {
+        let result = info_result_sig(self.u, info, None).ok_or("a refinement that is no method")?;
+        let params = info_params_sig(self.u, info);
+        self.name_with_sig(s, &params, &result)
+    }
+
+    fn name_with_sig(&mut self, s: SymbolId, params: &[String], result: &str) -> Result<(), Refusal> {
+        let orig = self.ref_name(s);
+        let params = params
             .iter()
             .map(|p| match p.parse() {
                 Ok(n) => Ok(ParamSig::TypeParams(n)),
@@ -146,7 +160,7 @@ impl TreePickler<'_> {
         let class = self.u.symbol(s).owner.filter(|_| self.u.is_constructor(s));
         let result = match class.filter(|&c| constructor_results_in_class(self.u, c)) {
             Some(class) => Box::new(class_sig_name(self.u, class)),
-            None => Box::new(sig_type_name(self.u, &result)?),
+            None => Box::new(sig_type_name(self.u, result)?),
         };
         self.name(&Name::Signed { orig: Box::new(orig), target: Box::new(target), result, params });
         Ok(())
