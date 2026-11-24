@@ -64,9 +64,13 @@ fn add_synthetic_members(l: &mut Lower, root: TNodeId, td: TNodeId) -> Result<()
 }
 
 /// `private def writeReplace(): AnyRef = new ModuleSerializationProxy(classOf[C.type])` for a
-/// static object `C` without one (dotty's `serializableObjectMethod`).
+/// static object `C` without one, none for a JS object (dotty's `serializableObjectMethod`,
+/// `shouldReceiveJavaSerializationMethods`).
 fn serializable_object_method(l: &mut Lower, class: SymbolId, span: Span) -> Result<Vec<TNodeId>> {
     if !l.u.is_static_module(class) || has_serialization_method(l, class, nme::WRITE_REPLACE) {
+        return Ok(Vec::new());
+    }
+    if l.u.linearization(class).iter().any(|&b| l.is_known(b, crate::Known::JsAny)) {
         return Ok(Vec::new());
     }
     let span = if span.exists() { Span::synthetic(span.point(), span.point()) } else { span };

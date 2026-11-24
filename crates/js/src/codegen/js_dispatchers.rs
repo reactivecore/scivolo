@@ -88,7 +88,7 @@ impl Gen<'_, '_> {
     /// Generates JS property `name` of the getter and the setter among `alts` (dotty's
     /// `genExportProperty`).
     fn gen_export_property(&mut self, name: &str, alts: &[(SymbolId, TNodeId)]) -> Result<JsPropertyDef> {
-        let pos = self.pos_of(alts[0].1);
+        let pos = self.pos_of(alts[alts.len() - 1].1);
         let (getters, setters): (Vec<_>, Vec<_>) =
             alts.iter().partition(|&&(m, _)| self.l.u.erased_method(m).0.is_empty());
         if getters.len() > 1 || setters.len() > 1 {
@@ -96,20 +96,22 @@ impl Gen<'_, '_> {
             return unsupported(at, "overloaded properties of a non-native JS class on Scala.js");
         }
         let getter_body = match getters.first() {
-            Some(&&(m, _)) => {
+            Some(&&(m, dd)) => {
                 let exported = Exported::of(self, m)?;
                 let registry = Registry { fixed: Vec::new(), rest: None };
-                Some(self.gen_apply_for_exported(&exported, &registry, &pos)?)
+                let at = self.pos_of(dd);
+                Some(self.gen_apply_for_exported(&exported, &registry, &at)?)
             }
             None => None,
         };
         let setter_arg_and_body = match setters.first() {
-            Some(&&(m, _)) => {
+            Some(&&(m, dd)) => {
                 let exported = Exported::of(self, m)?;
                 let arg = ir(LocalName::new(self.locals.fresh(Some(ARG))))?;
                 let param = any_param(&arg, &pos);
                 let registry = Registry { fixed: vec![arg], rest: None };
-                Some((param, self.gen_apply_for_exported(&exported, &registry, &pos)?))
+                let at = self.pos_of(dd);
+                Some((param, self.gen_apply_for_exported(&exported, &registry, &at)?))
             }
             None => None,
         };

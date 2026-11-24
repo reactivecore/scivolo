@@ -5,9 +5,9 @@
 
 use super::{Gen, ir};
 use lower::Result;
-use names::name_kinds;
+use names::{name_kinds, nme};
 use sjsir::{
-    JsBinaryOp, LocalIdent, LocalName, ParamDef, Position, Tree, TreeKind, TreeOrJsSpread, Type, Utf16String,
+    BinaryOp, LocalIdent, LocalName, ParamDef, Position, Tree, TreeKind, TreeOrJsSpread, Type, Utf16String,
 };
 use tasty::{Erased, SymbolId};
 
@@ -42,14 +42,17 @@ impl Exported {
             true => g.l.u.companion_module(owner).and_then(|o| g.l.u.module_class(o)),
             false => Some(owner),
         };
-        let base = match ctor {
-            true => name_kinds::DEFAULT_GETTER_INIT.to_owned(),
-            false => g.l.u.symbol(m).name.clone(),
+        let bases = match ctor {
+            true => vec![nme::CONSTRUCTOR.to_owned(), name_kinds::DEFAULT_GETTER_INIT.to_owned()],
+            false => vec![g.l.u.symbol(m).name.clone()],
         };
         let mut defaults = Vec::new();
         for i in 0..params.len() {
-            let name = format!("{base}{}{}", name_kinds::DEFAULT_GETTER, i + 1);
-            defaults.push(target.and_then(|t| g.l.u.decl(t, name.as_str()).ok()?.first().copied()));
+            let getter = bases.iter().find_map(|base| {
+                let name = format!("{base}{}{}", name_kinds::DEFAULT_GETTER, i + 1);
+                g.l.u.decl(target?, name.as_str()).ok()?.first().copied()
+            });
+            defaults.push(getter);
         }
         Ok(Exported { sym: m, params, defaults })
     }
@@ -130,8 +133,7 @@ impl Gen<'_, '_> {
         let Some(getter) = exported.defaults[i] else { return Ok(unboxed) };
 
         let undefined = Box::new(tree(TreeKind::Undefined));
-        let cond =
-            tree(TreeKind::JsBinaryOp { op: JsBinaryOp::StrictEq, lhs: Box::new(arg), rhs: undefined });
+        let cond = tree(TreeKind::BinaryOp { op: BinaryOp::RefEq, lhs: Box::new(arg), rhs: undefined });
         let default = self.call_default_getter(exported.sym, getter, prev, pos)?;
         let tpe = unboxed.tpe();
         Ok(tree(TreeKind::If {

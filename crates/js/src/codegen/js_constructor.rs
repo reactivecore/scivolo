@@ -116,9 +116,9 @@ impl Gen<'_, '_> {
                     self.split_ctor(s, parts)?;
                 }
                 if self.l.tpd.span(expr) == self.l.tpd.span(t)
-                    && let (T::Literal { .. }, Some(&last)) = (self.l.tpd.tree(expr), stats.last())
+                    && matches!(self.l.tpd.tree(expr), T::Literal { .. })
                 {
-                    let at = self.pos(Span::at(self.l.tpd.span(last).end()));
+                    let at = self.pos(Span::at(self.l.tpd.span(t).end()));
                     let skip = Tree::new(TreeKind::Skip, at);
                     match parts.super_call {
                         Some(_) => parts.after.push(skip),
