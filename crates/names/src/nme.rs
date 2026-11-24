@@ -36,6 +36,8 @@ pub const ERROR: &str = "<error>";
 pub const NO_NAME: &str = "<none>";
 /// The name of the class of repeated parameters.
 pub const REPEATED_PARAM_CLASS: &str = "<repeated>";
+/// The name of the type of `summonFrom`'s scrutinee, `scala.implicit`.
+pub const IMPLICIT_SCRUTINEE: &str = "implicit";
 /// The name `_` of a wildcard.
 pub const WILDCARD: &str = "_";
 /// The name `_*` of a sequence wildcard.

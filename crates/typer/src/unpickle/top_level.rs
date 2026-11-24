@@ -4,7 +4,7 @@
 //! Whole TASTy files: package clauses with their imports, classes, objects and the definitions
 //! of `x$package`, each class with its template.
 
-use super::{Refusal, Stubbed, Unpickler, define_repeated};
+use super::{Refusal, Stubbed, Unpickler, define_specials};
 use crate::tpd::{TNodeId, Tpd, Tree as T};
 use syntax::ast::{Span, TName};
 use syntax::names::Names;
@@ -44,7 +44,7 @@ pub fn top_level(
     if u.has_attribute(file, JAVA_ATTRIBUTE) || u.has_attribute(file, OUTLINE_ATTRIBUTE) {
         return Err("a TASTy file without trees");
     }
-    define_repeated(u)?;
+    define_specials(u)?;
     let scala = u.package("scala").ok_or("a library without package scala")?;
     crate::special::define_and_or(u, scala);
     let root = u.root();

@@ -3,7 +3,7 @@
 //! The annotation trees of a library's annotated types (dotty's `ANNOTATEDtype` case of
 //! `readType`), read without positions.
 
-use super::{Refusal, Unpickler, define_repeated};
+use super::{Refusal, Unpickler, define_specials};
 use crate::tpd::{TNodeId, Tpd};
 use syntax::ast::Span;
 use syntax::names::Names;
@@ -27,7 +27,7 @@ pub fn type_annotation(
     if !is_static(u.file(tree.file).0, tree.node) {
         return Err("a library type annotation referring to other than static definitions");
     }
-    define_repeated(u)?;
+    define_specials(u)?;
     let owner = u.package("scala").ok_or("a library without package scala")?;
     let mut unpickler =
         Unpickler { u, tpd, names, file: tree.file, meth: owner, owner, holes: None, stubs: None };
