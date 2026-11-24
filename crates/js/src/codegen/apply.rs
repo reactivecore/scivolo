@@ -39,8 +39,12 @@ impl Gen<'_, '_> {
         if self.l.tpd.sym(fun).is_some_and(|m| self.is_js_default_param(m)) {
             return unsupported(self.l.tpd.span(t), "a default argument of a JS member apart from its call");
         }
+        let js_class = self.class.is_some_and(|c| self.is_non_native_js_class(c));
         if let T::Select { qualifier, .. } = *self.l.tpd.tree(fun) {
             match *self.l.tpd.tree(qualifier) {
+                T::Super { qual, .. } if js_class => {
+                    return self.gen_js_super_call(t, (fun, qual), &args, stat);
+                }
                 T::Super { qual, .. } => return self.gen_super_call(t, fun, qual, &args),
                 T::New { .. } => return self.gen_new(t, fun, qualifier, &args),
                 _ => {}

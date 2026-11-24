@@ -52,6 +52,35 @@ impl Gen<'_, '_> {
         self.gen_js_call(JsCall { at, pos, member, receiver, args }, stat)
     }
 
+    /// Generates super call `t` of `fun` on `this` tree `qual` with `args` in a non-native JS
+    /// class (dotty's `genJSSuperCall`): a method of `Object` or a private method as a Scala call,
+    /// else a JS call through the constructor of the super class.
+    pub fn gen_js_super_call(
+        &mut self,
+        t: TNodeId,
+        (fun, qual): (TNodeId, TNodeId),
+        args: &[TNodeId],
+        stat: bool,
+    ) -> Result<Tree> {
+        let (at, pos) = (self.l.tpd.span(t), self.pos_of(t));
+        let member = self.l.tpd.sym(fun).expect("a called method");
+        let owner = self.l.u.symbol(member).owner.expect("a member's class");
+        let receiver = Box::new(self.gen_expr(qual)?);
+        if self.l.u.binary_name(owner) == tasty::defn::OBJECT {
+            let args = self.gen_args(member, args)?;
+            return self.apply_method(*receiver, member, args, &pos);
+        }
+        if self.is_non_native_js_class(owner) && !self.is_js_exposed(member) {
+            let args = std::iter::once(*receiver).chain(self.gen_args(member, args)?).collect();
+            return self.apply_static(member, args, &pos);
+        }
+        let superclass = self.superclass(self.class.expect("a class"));
+        let super_class = Box::new(self.load_js_constructor(superclass, at, &pos)?);
+        let args = self.gen_js_args(member, args)?;
+        let receiver = JsReceiver::Super { super_class, receiver };
+        self.gen_js_call(JsCall { at, pos, member, receiver, args }, stat)
+    }
+
     /// Generates call `c` of a member of a JS type as its calling convention says (dotty's
     /// `genApplyJSMethodGeneric`), its result unboxed to the member's type in an expression.
     fn gen_js_call(&mut self, c: JsCall, stat: bool) -> Result<Tree> {

@@ -18,12 +18,16 @@ const GLOBAL_SCOPE_INFO: &str =
 const GLOBAL_SCOPE_AS_VALUE: &str = "Loading the global scope as a value (anywhere but as the left-hand-side of a `.`-selection) is not allowed.";
 /// The global dotty refers to after an error on a global reference.
 const ERRONEOUS: &str = "erroneous";
+/// dotty's error on a super call of a JS operator or function call.
+const ILLEGAL_SUPER_CALL: &str = "Illegal super call in Scala.js-defined JS class";
 
-/// The receiver of a call of a JS member: a value, or the global scope (dotty's
-/// `MaybeGlobalScope`).
+/// The receiver of a call of a JS member: a value, the global scope (dotty's
+/// `MaybeGlobalScope`), or `this` through the constructor of the JS super class (dotty's
+/// `jsSuperClassValue`).
 pub enum JsReceiver {
     Value(Box<Tree>),
     GlobalScope,
+    Super { super_class: Box<Tree>, receiver: Box<Tree> },
 }
 
 /// What a reference in the global scope does, for dotty's errors.
@@ -80,6 +84,10 @@ impl Gen<'_, '_> {
                 self.l.report_error(at, format!("{GLOBAL_SCOPE_AS_VALUE}{GLOBAL_SCOPE_INFO}"));
                 Tree::new(TreeKind::Undefined, pos.clone())
             }
+            JsReceiver::Super { receiver, .. } => {
+                self.l.report_error(at, ILLEGAL_SUPER_CALL);
+                *receiver
+            }
         }
     }
 
@@ -99,6 +107,10 @@ impl Gen<'_, '_> {
                     .global_ref_name(&item, GlobalUse::Select, at)?
                     .unwrap_or_else(|| ERRONEOUS.to_owned());
                 return Ok(Tree::new(TreeKind::JsGlobalRef(name.as_str().into()), pos.clone()));
+            }
+            JsReceiver::Super { super_class, receiver } => {
+                let kind = TreeKind::JsSuperSelect { super_class, receiver, item: Box::new(item) };
+                return Ok(Tree::new(kind, pos.clone()));
             }
         };
         Ok(Tree::new(TreeKind::JsSelect { qualifier, item: Box::new(item) }, pos.clone()))
@@ -121,6 +133,11 @@ impl Gen<'_, '_> {
                 };
                 let fun = Box::new(Tree::new(TreeKind::JsGlobalRef(name.as_str().into()), pos.clone()));
                 return Ok(Tree::new(TreeKind::JsFunctionApply { fun, args }, pos.clone()));
+            }
+            JsReceiver::Super { super_class, receiver } => {
+                let kind =
+                    TreeKind::JsSuperMethodCall { super_class, receiver, method: Box::new(method), args };
+                return Ok(Tree::new(kind, pos.clone()));
             }
         };
         let kind = TreeKind::JsMethodApply { receiver, method: Box::new(method), args };

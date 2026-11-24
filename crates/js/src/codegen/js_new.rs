@@ -34,7 +34,7 @@ impl Gen<'_, '_> {
 
     /// Loads the constructor of JS class `class` (dotty's `genLoadJSConstructor`); refuses a
     /// class of no static owner.
-    fn load_js_constructor(&mut self, class: SymbolId, at: Span, pos: &Position) -> Result<Tree> {
+    pub fn load_js_constructor(&mut self, class: SymbolId, at: Span, pos: &Position) -> Result<Tree> {
         if !self.l.u.is_static_owner(self.l.u.symbol(class).owner.expect("a class's owner")) {
             return unsupported(at, "a nested JS class on Scala.js");
         }
