@@ -314,6 +314,11 @@ fn lambdas_in_anonymous_class_constructors_calling_capturing_local_methods_take_
     runs_on_the_jvm("ctorlambdacaptures", "ctorlambdacaptures");
 }
 
+#[test]
+fn members_of_later_classes_match_through_their_type_aliases() {
+    runs_on_the_jvm("forwardcompare", "forwardcompare");
+}
+
 /// A super accessor through prefix `other.Views` whose capture set names the enclosing
 /// `Outer.this`, which dotty writes as `{other}`, is refused.
 #[test]
