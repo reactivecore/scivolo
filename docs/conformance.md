@@ -1211,6 +1211,43 @@ Results:
   refused by our typer (a `scalanative.unsafe` macro call). `nativeannotations`, which only imports annotations no class file keeps, compiles
   and runs, while dotty refuses its imports.
 
+`just jvm-check-report` compiles each program of `tests/programs` and `tests/jvm` with scala-cli
+3.9.0 (`-sourceroot` the repository, as `scivolo-jvm` names sources in pickled quotes) and with
+`scivolo-jvm`, and compares their class files as `just jvm-check` does (#221); report and rows
+under tmp/jvm-check. Results:
+
+| Outcome | Programs |
+|---|---:|
+| same | 401 |
+| differ | 37 |
+| scalac failed | 28 |
+| ours failed | 1 |
+| skipped | 8 |
+
+- **Upstream bug (case 3):** `inlinemirrors`, the anonymous mirror lacking `fromProduct` (Upstream
+  bugs to report, 9).
+- **Ours failed:** `tests/jvm/refused`, a refusal test: a super accessor's capture set naming
+  `Outer.this`, which dotty pickles as `{other}`.
+- **Scalac failed:** Scala Native APIs, and tests that compile against fixtures or class files of
+  their own.
+- **Differences open, not accepted:**
+  - dead code after `Nothing` and `Null` values: `boxedunitlubs`, `deadoperands`, `bottomarrays`,
+    `casts`, `locallazy`, `tryfinally`, `typetests`, `typetests4`;
+  - casts: `memberarrays`, `hkmemberarrays` (a `checkcast` of an array erased to `Object`),
+    `nullcasts` (`Null` to `String`), `nullobjectunbox` (`null` to a value class);
+  - line numbers: `inlinevarargaccessors`, `functionsxxl`, `TBouterthis`, `superargs2`, and the
+    constructor of an enum's companion object (`Lw24mirrors`, `Mm24typelevel`);
+  - optimizations dotty makes: `IArray` and array literals (`iarrays`, `namedarrayspread`,
+    `Lw26arrayvarargs`, `ty24dependent`), `multianewarray` of `Array.ofDim` (`ofdims`),
+    specialized tuple accessors (`units`);
+  - members and signatures: `$superArg$` methods (`localclasses2`, `polyctors`), an `$adapted`
+    closure (`calleeclosures`), the closure parameters of `primitivecasts`, generic signatures of
+    synthetic fields (`namedtuples`) and of an override with union bounds (`nothingunionbounds`),
+    a `FunctionXXL` lambda's `$deserializeLambda$` (`contextxxl`);
+  - locals of quoted code's splices (`quotecaptures`, `quotecaptures2`, `quotelambdas`,
+    `quoteshapes`);
+  - trait methods of classes in a package `java.*`, which the JVM does not load (`closuretypes`).
+
 Scala's library (#222, ADR 0110): each of the 649 `.scala` files of `scala-library-3.9.0`'s
 sources jar is compiled alone by `scivolo-jvm --scalalib` and its class files compared through
 javap text, code and attributes apart, with dotty 3.9.0's from one run over the whole sources jar

@@ -180,6 +180,7 @@ fn specialize_def(l: &mut Lower, class: SymbolId, dd: TNodeId) -> Result<Option<
         l.tpd.get_mut(p).span = Span::NONE;
     }
     l.specialized.insert(spec);
+    l.moved_to_specialized.insert(sym);
     let rhs_span = l.tpd.span(rhs).to_synthetic();
     let def = l.build().def_def(spec, &[&old_params], tpt, Some(rhs), rhs_span);
     let this = l.this(class, Span::NONE);

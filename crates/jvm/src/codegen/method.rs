@@ -157,11 +157,15 @@ impl Gen<'_, '_> {
                 classfile::value_slots(&desc)
             }
             Tree::Select { qualifier, .. } if let Some(f) = sym.filter(|&s| !self.is_method(s)) => {
-                self.field(b, f, (Some(qualifier), None), None)?
+                let slots = self.field(b, f, (Some(qualifier), None), None)?;
+                super::callee::adapt_value(b, t, &self.storage_descriptor(f));
+                slots
             }
             Tree::Ident { .. } if let Some(f) = sym.filter(|&s| self.is_class_field(s)) => {
                 let prefix = self.ident_prefix(t);
-                self.field(b, f, (None, prefix), None)?
+                let slots = self.field(b, f, (None, prefix), None)?;
+                super::callee::adapt_value(b, t, &self.storage_descriptor(f));
+                slots
             }
             Tree::Assign { lhs, rhs } => match (self.l.tpd.tree(lhs), self.l.tpd.sym(lhs)) {
                 (&Tree::Select { qualifier, .. }, Some(f)) => {

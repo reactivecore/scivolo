@@ -81,7 +81,7 @@ impl Gen<'_, '_> {
                     return unsupported(self.l.tpd.span(q), "a static member of a qualifier with effects");
                 }
             }
-            Some(q) => _ = self.expr(b, q)?,
+            Some(q) => _ = self.qualifier(b, q)?,
             None if static_ => {}
             None => match prefix {
                 Some(c) if self.l.u.is_module_class(c) => _ = self.load_module(b, c, span)?,

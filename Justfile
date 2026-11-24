@@ -600,10 +600,12 @@ lower-run file main="": release (lower file)
     m="{{ main }}"; [ -z "$m" ] && m=$(basename {{ file }} .scala); \
     SCIVOLO_TIMEOUT=${SCIVOLO_TIMEOUT:-60} target/release/scivolo --cp tmp/lowered/$(basename {{ file }} .scala) $m
 
-# Compile a Scala file with scala-cli (Scala 3.9.0, JVM) into tmp/jvm/<file name>/ref.
+# Compile a Scala file with scala-cli (Scala 3.9.0, JVM) into tmp/jvm/<file name>/ref, its source
+# paths relative to the repository, as scivolo-jvm writes them.
 jvm-fixture file:
     n=$(basename {{ file }} .scala); rm -rf tmp/jvm/$n/ref; \
-    scala-cli --power compile -S 3.9.0 --server=false --quiet --workspace tmp/jvm/$n/ws -d tmp/jvm/$n/ref {{ file }}
+    scala-cli --power compile -S 3.9.0 --server=false --quiet --workspace tmp/jvm/$n/ws \
+        -O -sourceroot -O {{ justfile_directory() }} -d tmp/jvm/$n/ref {{ file }}
 
 # Compile a Scala file with scivolo-jvm into tmp/jvm/<file name>/out.
 jvm-build file:

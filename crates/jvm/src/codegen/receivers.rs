@@ -5,7 +5,7 @@
 
 use super::body::Body;
 use super::callee::Receiver;
-use super::descriptors::{descriptor, internal, method_descriptor};
+use super::descriptors::{NOTHING, NULL, descriptor, internal, method_descriptor};
 use super::{Gen, is_static_member};
 use names::nme;
 use tasty::{Erased, SymbolId};
@@ -35,6 +35,26 @@ impl Gen<'_, '_> {
         let made =
             matches!(qualifier.map(|q| self.l.tpd.tree(q)), Some(Tree::New { .. } | Tree::Super { .. }));
         !made && !self.is_static_access(m, true)
+    }
+
+    /// Loads receiver `q` at its own type, a `Null$` value as it is (dotty's `genLoadQualifier`);
+    /// returns its slots.
+    pub fn qualifier(&mut self, b: &mut Body, q: TNodeId) -> lower::Result<i32> {
+        if self.desc_of(q) == NULL {
+            self.expect_null(b, q);
+        }
+        self.expr(b, q)
+    }
+
+    /// Makes `t` of descriptor `desc`, generated next, keep a `Null$` or `Nothing$` value as it
+    /// is (dotty's `genLoad` at the tree's own type, which adapts nothing).
+    pub fn own_type(&mut self, b: &mut Body, t: TNodeId, desc: &str) {
+        match (desc, self.l.tpd.tree(t)) {
+            (NULL, _) => self.expect_null(b, t),
+            (NOTHING, &Tree::Apply { fun, .. }) => b.sent_phantom = Some(fun),
+            (NOTHING, Tree::TypeApply { .. }) => b.sent_phantom = Some(t),
+            _ => {}
+        }
     }
 
     /// The class a virtual call of `m` on `qualifier` names: the qualifier's erased class (its

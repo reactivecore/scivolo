@@ -158,6 +158,7 @@ fn setter(
         *fence = true;
     }
     let rhs = match (bottom(l, getter), field) {
+        (Some(_), _) if l.backend == crate::Backend::Jvm => l.unit_literal(Span::NONE),
         (Some(_), _) if rhs.is_none() => {
             let s = l.tpd.span(stat);
             l.unit_literal(if s.exists() { s.with_point(s.start()) } else { s })

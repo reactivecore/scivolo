@@ -110,6 +110,7 @@ impl Gen<'_, '_> {
         let cast = self.l.u.symbol(m).name == nme::AS_INSTANCE_OF && matches!(tested, Array(_));
         b.cast_operand = cast.then_some(qualifier);
         match reference(&from) {
+            true if cast => _ = self.qualifier(b, qualifier)?,
             true => _ = self.expr(b, qualifier)?,
             false => self.box_value(b, qualifier)?,
         }

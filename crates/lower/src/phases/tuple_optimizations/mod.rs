@@ -149,12 +149,12 @@ fn tuple_tail(
         let product = l.product().ok()?;
         let product_type = type_ref(l.u, product);
         let product_iterator = method(l, product, nme::PRODUCT_ITERATOR)?;
-        let qual = l.ensure_conforms(tup, product_type);
+        let qual = l.as_instance(tup, product_type);
         let iterator = select_applied(l, qual, product_iterator);
         let mut it = Once::new(l, iterator, owner);
         let first = next(l, &mut it)?;
         let rest = from_iterator(l, size - 1, &mut it)?;
-        let rest = l.ensure_conforms(rest, l.tpd.tpe(t));
+        let rest = l.as_instance(rest, l.tpd.tpe(t));
         let block = l.block(&[first], rest, Span::NONE);
         let block = l.positioned(block);
         Some(it.wrap(l, block, kept))
@@ -241,7 +241,7 @@ fn to_array(l: &mut Lower, t: TNodeId, tup: TNodeId) -> Option<TNodeId> {
     } else if size <= MAX_TUPLE_ARITY {
         let product = l.product().ok()?;
         let product_type = type_ref(l.u, product);
-        let arg = l.ensure_conforms(tup, product_type);
+        let arg = l.as_instance(tup, product_type);
         tuples_call(l, "productToArray", &[arg])
     } else {
         None
@@ -259,7 +259,7 @@ fn from_iterator_cast(
 ) -> Option<TNodeId> {
     let mut it = Once::new(l, it, owner);
     let tuple = from_iterator(l, size, &mut it)?;
-    let tuple = l.ensure_conforms(tuple, tpe);
+    let tuple = l.as_instance(tuple, tpe);
     Some(it.wrap(l, tuple, &mut Vec::new()))
 }
 
