@@ -77,6 +77,17 @@ impl Lower<'_> {
         span.exists().then(|| span.end_pos().to_synthetic())
     }
 
+    /// The span a tree replacing `child` of `parent` gets as dotty's constructor of the parent's
+    /// copy gives it: the end of the siblings before, else the start of the first sibling with a
+    /// span, else the start of `parent`.
+    pub fn copied_child_start(&self, parent: TNodeId, child: TNodeId) -> Span {
+        self.after_siblings(parent, child).unwrap_or_else(|| {
+            let siblings = children(self.tpd, parent).into_iter().filter(|&c| c != child);
+            let start = siblings.map(|c| self.tpd.span(c)).filter(|s| s.exists()).map(|s| s.start()).min();
+            start.map_or(self.tpd.span(parent).start_pos(), |s| Span::synthetic(s, s)).to_synthetic()
+        })
+    }
+
     /// `after_siblings` of `t` in the one of `trees` it is a child of.
     pub fn after_siblings_among(&self, trees: &[TNodeId], t: TNodeId) -> Option<Span> {
         let parent = trees.iter().find(|&&p| children(self.tpd, p).into_iter().any(|c| c == t))?;

@@ -30,5 +30,7 @@ object Jsconstructorof {
     val dateTag = js.constructorTag[MyDate]
     println(dateTag.newInstance(9).getTime())
     println(js.special.instanceof(tag.newInstance(), js.constructorOf[Emitter]))
+    val typed = (js.constructorOf[MyDate]: js.Dynamic)
+    println(Seq(js.constructorOf[MyDate], typed).distinct.size)
   }
 }

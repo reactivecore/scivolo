@@ -65,7 +65,7 @@ pub fn rewrite(l: &mut Lower, root: TNodeId) {
         let node = l.tpd.get_mut(t);
         (node.tree, node.span, node.sym) = (tree, span, sym);
         if made == Made::ConstructorOf {
-            let start = l.after_siblings(parent, t).unwrap_or_else(|| l.tpd.span(parent).start_pos());
+            let start = l.copied_child_start(parent, t);
             l.positioned_from(t, start);
         }
     }
