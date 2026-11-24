@@ -4,7 +4,7 @@
 //! members, objects and the parameter classes, applied types, bounds and constants, dispatching
 //! lambdas, refinements, existentials and annotated types.
 
-use super::super::defn::{IMMUTABLE_SEQ, REPEATED_ANNOT};
+use super::super::defn::{IMMUTABLE_SEQ, PSEUDO_UNION, REPEATED_ANNOT};
 use super::super::{Kind, SymbolId, Universe};
 use super::classes::is_inner;
 use super::format::*;
@@ -110,6 +110,11 @@ impl Unpickler {
         if self.is_own(s) && u.symbol(s).kind == Kind::Type {
             self.ensure_type_info(u, s)?;
             s = self.known_type(u, sym)?;
+        }
+        if let &[a, b] = &args[..]
+            && u.full_name(s) == PSEUDO_UNION
+        {
+            return Ok(u.types.intern(Type::Or(a, b, false)));
         }
         let from_param = this.is_some_and(|p| matches!(u.types.get(p), Type::Param(..)));
         if from_param && u.symbol(s).kind != Kind::Type && !is_inner(u, s) {

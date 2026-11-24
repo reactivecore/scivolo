@@ -113,6 +113,7 @@ impl Universe {
             distributes_and: true,
             keeps_captures: false,
             scala2_erasure: false,
+            pseudo_unions: false,
         };
         let root = u.define(Symbol {
             name: String::new(),

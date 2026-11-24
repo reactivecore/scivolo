@@ -42,7 +42,7 @@ fn main() {
     let library = library_jars().unwrap_or_else(|e| fail(&e));
     let jars = [&library[..], &cp].concat();
     let on_the_jvm: Vec<usize> =
-        [0, library.len() - 1].into_iter().chain(library.len()..jars.len()).collect();
+        [0, library.len() - 2].into_iter().chain(library.len()..jars.len()).collect();
     let mut open = || {
         let mut u = Universe::open(&jars).unwrap_or_else(|e| fail(&format!("opening the library: {e:?}")));
         u.set_jdk(classfile::Jdk::default());
@@ -84,14 +84,15 @@ fn main() {
 
 /// The jars the sources are typed against, Scala's standard library first: Scala's library and
 /// the JDK, through javalib's TASTy and the JDK's declarations, with the Scala Native libraries
-/// javalib's TASTy refers to, and last `scalajs-library`, read from its class files.
+/// javalib's TASTy refers to, then `scalajs-library`, read from its class files, and last Scala's
+/// library built for Scala.js, for the TASTy of its Scala.js classes (`js.internal.UnitOps`).
 fn library_jars() -> Result<Vec<PathBuf>, String> {
     let mut out = vec![libs::scala_library()?];
     for lib in ["nativelib", "clib", "posixlib"] {
         out.push(libs::jar(lib)?);
     }
     out.extend([libs::JAVALIB_TASTY_JAR, libs::JDK_DECLARATIONS_JAR].map(libs::checked_in));
-    out.push(libs::scala_js_library()?);
+    out.extend(libs::scala_js_jars()?.into_iter().skip(1));
     Ok(out)
 }
 

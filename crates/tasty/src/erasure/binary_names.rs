@@ -2,7 +2,7 @@
 //   compiler/src/dotty/tools/dotc/core/SymDenotations.scala
 
 use super::compactify::compactify;
-use crate::symbols::{defined_name, encode, module_class_name, module_name};
+use crate::symbols::{decode, defined_name, encode, module_class_name, module_name};
 use crate::tags::{OBJECT as MODULE, SYNTHETIC};
 use crate::{Kind, SymbolId, Universe};
 
@@ -14,11 +14,21 @@ impl Universe {
         self.class_name_with(c, compactify)
     }
 
-    /// Finds the class of binary name `name`: a class of a package, or one nested in classes and
-    /// objects whose names have no `$`.
+    /// Finds the class of binary name `name`: a class of a package, its name encoded (`$bar`), or
+    /// one nested in classes and objects whose names have no `$`.
     pub fn class_of_binary_name(&mut self, name: &str) -> Option<SymbolId> {
         let (pkg, flat) = name.rsplit_once('.').unwrap_or(("", name));
-        let mut owners = vec![self.package(pkg)?];
+        let package = self.package(pkg)?;
+        let decoded = decode(flat);
+        if decoded != flat {
+            let decls = self.decl(package, &decoded).unwrap_or_default();
+            if let Some(c) =
+                decls.into_iter().find(|&d| self.symbol(d).kind == Kind::Class && self.binary_name(d) == name)
+            {
+                return Some(c);
+            }
+        }
+        let mut owners = vec![package];
         for segment in flat.split('$').filter(|s| !s.is_empty()) {
             let mut inner = Vec::new();
             for o in owners {
