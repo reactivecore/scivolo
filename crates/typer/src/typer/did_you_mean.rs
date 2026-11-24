@@ -102,7 +102,8 @@ impl Typer<'_> {
         self.known_bases(site)?.into_iter().try_for_each(|base| self.decl_names(base, names))
     }
 
-    /// The linearization of class `site`, completed; `None` if the universe may not know its members.
+    /// The linearization of class `site`, completed, JDK classes as their class files declare
+    /// them; `None` if the universe may not know its members.
     pub fn known_bases(&mut self, site: SymbolId) -> Option<Vec<SymbolId>> {
         self.complete(site);
         let bases = self.u.linearization(site);
@@ -110,7 +111,7 @@ impl Typer<'_> {
             self.complete(base);
             let full = self.u.full_name(base);
             let unknown_parent = self.u.parents(base).into_iter().any(|p| self.u.class_symbol(p).is_none());
-            let jdk = is_jdk(&full) && !KNOWN_JAVA.contains(&&*full);
+            let jdk = is_jdk(&full) && !KNOWN_JAVA.contains(&&*full) && !self.u.is_jdk_viewed(base);
             if unknown_parent || jdk || self.has_undeclared_members(base) {
                 return None;
             }

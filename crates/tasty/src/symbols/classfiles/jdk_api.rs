@@ -72,11 +72,12 @@ impl Universe {
         }
     }
 
-    /// Whether `m` is a method or a value of a class's TASTy, neither an object, a trait's
-    /// constructor nor `String.+`, which dotty adds to the JDK's `String`.
+    /// Whether `m` is a method, a value or a class parameter (`Date.milliseconds`) of a class's
+    /// TASTy, neither an object, a trait's constructor nor `String.+`, which dotty adds to the
+    /// JDK's `String`.
     fn is_api_term(&self, m: SymbolId) -> bool {
         let s = self.symbol(m);
-        let term = s.kind == Kind::Def || s.kind == Kind::Val && !s.flags.has(OBJECT);
+        let term = s.kind == Kind::Def || matches!(s.kind, Kind::Val | Kind::Param) && !s.flags.has(OBJECT);
         let trait_init = s.name == nme::CONSTRUCTOR && s.owner.is_some_and(|o| self.is_trait(o));
         let string_add = s.name == nme::ADD && s.owner == Some(self.defn().string);
         term && !trait_init && !string_add && !self.classfile_descriptors.contains_key(&m)
@@ -94,6 +95,30 @@ impl Universe {
             }
         }
         self.symbol(c).decls.clone()
+    }
+
+    /// Determines whether the declarations of library class `c` are those of its JDK class file,
+    /// as dotty's `ClassfileParser` reads them: `c` has one with the parents of `c` but `Object`
+    /// and `Any`, the library's members the JDK lacks hidden and all of the JDK's entered.
+    pub fn is_jdk_viewed(&mut self, c: SymbolId) -> bool {
+        let Some(info) = self.jdk_class_of(c) else { return false };
+        let root = |p: &str| p == "java/lang/Object" || p == "scala/Any";
+        let jdk = info.superclass.iter().chain(&info.interfaces);
+        let mut jdk: Vec<&str> = jdk.map(String::as_str).filter(|p| !root(p)).collect();
+        let parents = self.parents(c);
+        let mut own: Vec<String> = parents
+            .into_iter()
+            .filter_map(|p| self.class_symbol(p).map(|p| self.full_name(p).replace('.', "/")))
+            .filter(|p| !root(p))
+            .collect();
+        jdk.sort_unstable();
+        own.sort_unstable();
+        if jdk != own {
+            return false;
+        }
+        self.jdk_viewed_decls(c);
+        self.enter_jdk_members(c);
+        true
     }
 
     /// Reads the type of member `m` of a `java.*` or `javax.*` class of the library from that

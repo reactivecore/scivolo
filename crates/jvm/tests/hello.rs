@@ -1152,7 +1152,7 @@ fn a_javalib_member_the_jdk_lacks_is_not_found() {
         return;
     }
     let code = "object R { def f = java.lang.ProcessBuilder.nullFile }";
-    refuses("refusedjdk", code, "member not found");
+    refuses("refusedjdk", code, "value nullFile is not a member of object ProcessBuilder");
     let code = "object R { def f(m: java.util.HashMap[String, String]) = m.usingEntry }";
     refuses("refusedjdkhelper", code, "member not found");
 }
@@ -1472,4 +1472,9 @@ fn local_methods_lifted_into_their_local_object_are_called_on_this() {
 #[test]
 fn trys_of_this_and_a_value_class_value_stay_unboxed() {
     runs_on_the_jvm("valueclasstry", "Test");
+}
+
+#[test]
+fn class_parameters_only_javalib_declares_are_not_members_of_jdk_classes() {
+    runs_on_the_jvm("jdkonlymembers", "jdkonlymembers");
 }
