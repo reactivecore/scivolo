@@ -150,7 +150,8 @@ impl Typer<'_> {
     }
 
     /// The upper bound of `t`, `F[args]` for an abstract type `F` bounded by a type lambda, applied
-    /// to `args`.
+    /// to `args`; for `p.F`, the bounds of `F` and of the members overriding it in `p`'s class
+    /// met, as `md.ThisTree[U]` of an `md: MemberDef[U]` is bounded by `MemberDef[U]`.
     fn abstract_applied_upper(&mut self, t: TypeId) -> Option<TypeId> {
         let (tycon, args) = self.u.applied(t).map(|(tycon, args)| (tycon, args.to_vec()))?;
         let s = self.u.referenced(tycon)?;
@@ -158,7 +159,12 @@ impl Typer<'_> {
             return None;
         }
         self.complete(s);
-        let info = self.u.info(s);
+        self.complete_overriders(tycon);
+        let info = match *self.u.ty(tycon) {
+            Type::Sym(Some(p), _) => self.u.overriding_bounds(p, s),
+            _ => None,
+        };
+        let info = info.unwrap_or_else(|| self.u.info(s));
         let (_, hi) = self.u.bounds(info)?;
         self.u.lambda(hi)?;
         let applied = self.u.intern_applied(hi, &args);
