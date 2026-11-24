@@ -11,7 +11,7 @@ use super::{Resolution, UNDECIDED};
 use crate::typer::{Pt, Typer};
 use tasty::{MAX_IMPLEMENTED_ARITY, SymbolId, TypeId};
 
-/// Why a method whose parameter or result types depend on its parameters is not compared.
+/// Why a method whose parameter types depend on its parameters is not compared.
 const DEPENDENT: &str = "overloads with dependent parameters";
 /// Why a method that takes fewer arguments by defaults is not compared with a function type.
 const DEFAULTS: &str = "overloaded method with default arguments against a function type";
@@ -56,7 +56,8 @@ impl Resolution {
     }
 
     /// Checks whether alternative `s` of type `tp` applies to arguments of types `args` with a
-    /// result fitting `result` (dotty's `isApplicableMethodRef`), constraining type variables.
+    /// result fitting `result` (dotty's `isApplicableMethodRef`), constraining type variables; a
+    /// result that depends on the parameters approximated as dotty's `resultTypeApprox` does.
     fn applies_to_types(
         self,
         t: &mut Typer,
