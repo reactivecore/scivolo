@@ -36,6 +36,19 @@ object Legacy:
   inline def preferred[A]: String = ${ preferredImpl[A] }
   def preferredImpl[A: Type](using q: Quotes): Expr[String] = Preferring[A](q, Type.of[A]).describe
 
+  inline def escaping[A]: String = ${ escapingImpl[A] }
+  def escapingImpl[A: Type](using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val fields = List(TypeRepr.of[A], TypeRepr.of[Int]).zipWithIndex.map { case (r, i) =>
+      r.asType match
+        case '[t] =>
+          val default: Option[Expr[t]] = None
+          Escaped(i, r.show, default)
+    }
+    Expr(fields.map(f => s"${f.i}:${f.shown}").mkString(","))
+
+case class Escaped[T](i: Int, shown: String, default: Option[Expr[T]])
+
 trait Based[A]:
   def q: Quotes
   protected implicit lazy val baseTpe: Type[A] =
@@ -89,3 +102,24 @@ object Unread:
 
 object Refused:
   val r: Object { type T } = null
+
+object Owners:
+  def siblings(rs: List[Type[?]])(using Quotes): Int =
+    val a = rs.map { r => r match { case '[t] => Escaped(0, "", Option.empty[Expr[t]]) } }
+    val b = rs.map { r => r match { case '[t] => Escaped(1, "", Option.empty[Expr[t]]) } }
+    a.size + b.size
+
+  def nested(rs: List[Type[?]])(using Quotes): Int =
+    val a = rs.map { r =>
+      r match
+        case '[u] =>
+          val inner = rs.map { s => s match { case '[t] => Escaped(0, "", Option.empty[Expr[(u, t)]]) } }
+          inner.size
+    }
+    a.sum
+
+  def inLocalDef(rs: List[Type[?]])(using Quotes): Int =
+    def go(): Int =
+      val a = rs.map { r => r match { case '[t] => Escaped(0, "", Option.empty[Expr[t]]) } }
+      a.size
+    go()

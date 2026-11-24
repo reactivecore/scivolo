@@ -162,6 +162,18 @@ fn a_pattern_type_variable_is_owned_by_its_closest_enclosing_definition() {
 }
 
 #[test]
+fn pattern_type_variables_of_closures_are_owned_by_the_innermost_closure() {
+    let Some((mut u, _)) = with_jar("tests/macros/lib/legacy33.jar") else { return };
+    let (tree, stubs) = read_file(&mut u, "legacy/Owners.tasty").unwrap();
+    assert!(stubs.is_empty(), "{stubs:?}");
+    let count = |name: &str| tree.matches(&format!("sym=\"legacy.Owners$.{name}\"")).count();
+    assert_eq!(count("_$_$_$t"), count("_$_$_$r") - count("_$_$_$u"), "{tree}");
+    assert_eq!(count("_$_$_$_$_$t"), count("_$_$_$_$_$s"), "{tree}");
+    assert_eq!(count("_$_$_$_$t"), count("_$_$_$_$r"), "{tree}");
+    assert_eq!(count("_$t") + count("_$_$t"), 0, "{tree}");
+}
+
+#[test]
 fn annotated_type_trees_are_read() {
     let Some(mut u) = universe() else { return };
     let defs = inline_defs(&mut u, "scala.util", "boundary$", "apply");

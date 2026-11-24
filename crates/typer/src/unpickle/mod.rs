@@ -27,6 +27,7 @@ mod terms;
 mod top_level;
 mod tpts;
 mod type_annotations;
+mod type_binds;
 
 use crate::tpd::{TNodeId, Tpd, Tree as T};
 use syntax::ast::{Span, TName};
