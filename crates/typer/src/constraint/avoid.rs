@@ -39,6 +39,18 @@ impl Constraint {
                 None if v == 0 => self.unified_at(u, x, at),
                 None => None,
             },
+            Type::Applied(tycon, args) if self.selects_on_open_var(u, tycon) => {
+                let args = u.types_of(args).to_vec();
+                if args.iter().any(|&a| self.refers_to_local(u, a, at, LOCAL_REF_DEPTH)) {
+                    return None;
+                }
+                let tycon = self.avoided(u, tycon, at, v)?;
+                Some(u.intern_applied(tycon, &args))
+            }
+            Type::Sym(Some(pre), s) if self.is_open_var(u, pre) => {
+                let pre = self.avoided(u, pre, at, v.max(0))?;
+                Some(u.intern_type(Type::Sym(Some(pre), s)))
+            }
             Type::Applied(tycon, _) if u.class_symbol(tycon).is_none() || u.dealias(t) != t => {
                 let dealiased = u.dealias(t);
                 if dealiased == t { None } else { self.avoided(u, dealiased, at, v) }
@@ -158,6 +170,11 @@ impl Constraint {
             }
             _ => None,
         }
+    }
+
+    /// Whether `t` is a type member selected on a variable without instance.
+    fn selects_on_open_var(&self, u: &Universe, t: TypeId) -> bool {
+        matches!(*u.ty(t), Type::Sym(Some(pre), _) if self.is_open_var(u, pre))
     }
 
     /// Value reference `t` widened and dealiased, then `avoided`.

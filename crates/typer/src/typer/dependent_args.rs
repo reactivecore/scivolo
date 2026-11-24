@@ -31,17 +31,21 @@ impl Typer<'_> {
                     self.u.fresh_skolem(widened)
                 }
             };
-            if self.escapes_through(v, singleton) {
-                return Err("local type escaping through a type variable");
-            }
+            let escaping = self.escapes_through(v, singleton);
             self.u.is_subtype_in(singleton, var, &mut self.constraint);
+            for w in escaping {
+                let w = self.u.intern_type(Type::Var(w));
+                if !self.constraint.avoid_in_bounds(self.u, w) {
+                    return Err("local type escaping through a type variable");
+                }
+            }
         }
         Ok(())
     }
 
-    /// Whether `singleton` refers to a value defined after a pending variable other than `v`
-    /// whose bounds refer to `v`, directly or through other pending variables.
-    fn escapes_through(&mut self, v: VarId, singleton: TypeId) -> bool {
+    /// The pending variables other than `v` made before a value `singleton` refers to whose
+    /// bounds refer to `v`, directly or through other pending variables.
+    fn escapes_through(&mut self, v: VarId, singleton: TypeId) -> Vec<VarId> {
         let mut locals: Vec<SymbolId> = Vec::new();
         self.u.map_type(singleton, &mut |u, part| match *u.ty(part) {
             Type::Sym(_, s) if u.symbol(s).kind.is_term() => {
@@ -64,7 +68,8 @@ impl Typer<'_> {
                 }
             }
         }
-        reaching[1..].iter().any(|&w| locals.iter().any(|&s| !self.constraint.made_after(w, s)))
+        reaching.retain(|&w| w != v && locals.iter().any(|&s| !self.constraint.made_after(w, s)));
+        reaching
     }
 
     /// Replaces in `t` each type member of an instantiated variable that a refinement of the
