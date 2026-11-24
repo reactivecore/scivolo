@@ -1,8 +1,8 @@
 //! Compiles each program that `tests/js/<name>/sjsir` holds dotty's Scala.js IR of, its Scala files
 //! those of `tests/js/<name>`, else of `tests/jvm/<name>`, with scivolo-js and requires dotty's
 //! `.sjsir` files: the same files with the same bytes, but for the order of the static forwarders,
-//! which dotty takes from a hash set of member names. Links each with scala-js-ld and runs it under
-//! node against its `.check`. Requires the programs of `tests/js/refused` refused as their first
+//! which dotty takes from a hash set of member names. Links each with scala-js-ld, to each module
+//! kind its `.modules` lists, and runs it under node against its `.check`. Requires the programs of `tests/js/refused` refused as their first
 //! line says.
 
 use std::collections::BTreeMap;
@@ -37,6 +37,10 @@ const LINKER_DIR_LINE: &str = "dir=";
 const TOOLS_DIR: &str = "tmp/tools/";
 /// The file name of the linker in its directory.
 const LINKER: &str = "scala-js-ld";
+/// The module kind of the programs that list none.
+const NO_MODULE: &str = "NoModule";
+/// The module kind whose output node runs as an ES module, from a `.mjs` file.
+const ES_MODULE: &str = "ESModule";
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -275,16 +279,31 @@ fn linker() -> Option<PathBuf> {
     path.exists().then_some(path)
 }
 
-/// Links program `name`'s IR in `out` with scala-js-ld `ld` and `libs`, runs it under node and
-/// describes how it fails or how its output differs from its `.check`, if it does.
-fn run_difference(ld: &Path, libs: &[PathBuf], name: &str, out: &Path) -> Option<String> {
+/// Lists the module kinds program `name` is linked to: the lines of `tests/js/<name>/<name>.modules`,
+/// else `NoModule`.
+fn module_kinds(name: &str) -> Vec<String> {
+    let file = root().join("tests/js").join(name).join(format!("{name}.modules"));
+    match std::fs::read_to_string(file) {
+        Ok(kinds) => kinds.lines().map(str::to_owned).collect(),
+        Err(_) => vec![NO_MODULE.to_owned()],
+    }
+}
+
+/// Links program `name`'s IR in `out` with scala-js-ld `ld` and `libs` to module kind `kind`, runs
+/// it under node and describes how it fails or how its output differs from its `.check`, if it does.
+fn run_difference(ld: &Path, libs: &[PathBuf], name: &str, out: &Path, kind: &str) -> Option<String> {
     let Some(main) = main_class(out) else { return Some(format!("{name}: no main method")) };
-    let js = root().join("tmp/js-test/run").join(name);
+    let js = root().join("tmp/js-test/run").join(name).join(kind);
     let _ = std::fs::remove_dir_all(&js);
     std::fs::create_dir_all(&js).expect("the output directory");
+    let file = match kind {
+        ES_MODULE => "main.mjs",
+        _ => "main.js",
+    };
     let mut link = Command::new(ld);
     link.args(["-q", "-c", "--noStdlib", "-n", "-z"])
         .arg(&js)
+        .args(["-k", kind, "--jsFilePattern", &file.replace("main", "%s")])
         .args(["-mm", &format!("{main}.main")])
         .arg(out);
     match output(link.args(libs), "scala-js-ld") {
@@ -294,7 +313,7 @@ fn run_difference(ld: &Path, libs: &[PathBuf], name: &str, out: &Path) -> Option
         }
         Err(e) => return Some(format!("{name}: {e}")),
     }
-    let run = match output(Command::new("node").arg(js.join("main.js")), "node") {
+    let run = match output(Command::new("node").arg(js.join(file)), "node") {
         Ok(run) => run,
         Err(e) => return Some(format!("{name}: {e}")),
     };
@@ -325,7 +344,11 @@ fn programs_run_as_dottys_under_node() {
     let mut failures = Vec::new();
     for name in programs() {
         match compile(&sources(&name), &format!("run-ir/{name}")) {
-            Ok(out) => failures.extend(run_difference(&ld, &libs, &name, &out)),
+            Ok(out) => {
+                for kind in module_kinds(&name) {
+                    failures.extend(run_difference(&ld, &libs, &name, &out, &kind));
+                }
+            }
             Err(e) => failures.push(format!("{name}: refused: {e}")),
         }
     }

@@ -31,7 +31,7 @@ pub fn class_name_of(binary: &str) -> String {
     }
 }
 
-/// Converts erased type `e` to an IR type (dotty's `toIRType`).
+/// Converts erased type `e`, of no JS type, to an IR type (dotty's `toIRType`).
 pub fn ir_type(e: &Erased) -> Result<Type> {
     Ok(match e {
         Erased::Prim(c) => prim(*c)?.1,
@@ -115,20 +115,35 @@ impl Gen<'_, '_> {
         Ok(ClassIdent { name: self.class_name(c)?, pos: pos.clone() })
     }
 
-    /// Determines the IR type of instances of class `c` (dotty's `encodeClassType`).
+    /// Determines the IR type of instances of class `c` (dotty's `encodeClassType`): `any` for
+    /// `Object` and the JS types.
     pub fn class_type(&mut self, c: SymbolId) -> Result<Type> {
         let name = self.class_name(c)?;
-        Ok(match name.as_str() == sjsir::OBJECT_CLASS {
+        Ok(match name.as_str() == sjsir::OBJECT_CLASS || self.is_js_type(c) {
             true => Type::Any,
             false => Type::Class { name, nullable: true, exact: false },
         })
     }
 
+    /// Converts erased type `e` to an IR type (dotty's `toIRType`), `any` for a JS type.
+    pub fn ir_type(&mut self, e: &Erased) -> Result<Type> {
+        match e {
+            Erased::Class(c) if self.is_js_type_named(c) => Ok(Type::Any),
+            Erased::Value(_, underlying) => self.ir_type(underlying),
+            e => ir_type(e),
+        }
+    }
+
     /// Determines the IR name of method `m` (dotty's `encodeMethodSym`): its erased parameter
-    /// types and result, `<init>` for a class constructor, `$init$` for a trait's.
+    /// types and result, `<init>` for a class constructor, `$init$` for a trait's; a method of a
+    /// non-native JS class first takes its class, its explicit `this`.
     pub fn method_name(&mut self, m: SymbolId) -> Result<MethodName> {
         let (params, result) = self.l.u.erased_method(m);
-        let params = params.iter().map(signature_type_ref).collect::<Result<Vec<_>>>()?;
+        let mut params = params.iter().map(signature_type_ref).collect::<Result<Vec<_>>>()?;
+        let owner = self.l.u.symbol(m).owner.expect("a method's owner");
+        if self.is_non_native_js_class(owner) && !self.l.u.symbol(m).flags.has(tasty::tags::STATIC) {
+            params.insert(0, TypeRef::Class(self.class_name(owner)?));
+        }
         let constructor = self.l.u.is_constructor(m);
         let result = if constructor { TypeRef::VOID } else { signature_type_ref(&result)? };
         let simple = match constructor {

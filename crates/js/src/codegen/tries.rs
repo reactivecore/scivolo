@@ -127,7 +127,7 @@ impl Gen<'_, '_> {
         let body = match c.bound {
             None => self.gen_stat_or_expr(c.body, stat)?,
             Some(s) => {
-                let vtpe = ir_type(&c.tpe)?;
+                let vtpe = self.ir_type(&c.tpe)?;
                 let cast = self.as_instance_of(exception.clone(), &vtpe, pos.clone())?;
                 let name = self.local_ident(s, &pos)?;
                 let original_name: OriginalName = self.original_local_name(s);
@@ -140,7 +140,7 @@ impl Gen<'_, '_> {
         if c.tpe == throwable() {
             return Ok(body);
         }
-        let cond = self.is_instance_of(exception.clone(), &c.tpe, pos.clone())?;
+        let cond = self.is_instance_of(exception.clone(), &c.tpe, (self.l.tpd.span(c.case), pos.clone()))?;
         let kind = TreeKind::If {
             cond: Box::new(cond),
             thenp: Box::new(body),

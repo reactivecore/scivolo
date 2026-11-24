@@ -1,0 +1,161 @@
+// Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
+//   compiler/src/dotty/tools/backend/sjs/JSCodeGen.scala
+//   compiler/src/dotty/tools/backend/sjs/JSPrimitives.scala
+//! The primitives of the Scala.js library (dotty's `JSPrimitives`, `genJSPrimitive`).
+
+use super::{Gen, ir, unsupported};
+use lower::Result;
+use sjsir::{ClassName, JsBinaryOp, JsUnaryOp, Position, Tree, TreeKind, TreeOrJsSpread, Type, UnaryOp};
+use tasty::SymbolId;
+use typer::tpd::{TNodeId, Tree as T};
+
+/// What a call of a Scala.js primitive does (dotty's `JSPrimitives` codes).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum JsPrimitive {
+    /// `js.Dynamic.newInstance(c)(args)`.
+    DynNew,
+    /// `js.Array(elems)`.
+    ArrCreate,
+    TypeOf,
+    /// `js.native` outside a facade.
+    Native,
+    StrictEq,
+    In,
+    InstanceOf,
+    Delete,
+    Debugger,
+    Throw,
+    WrapAsThrowable,
+    UnwrapFromThrowable,
+    /// `js.|.from` and `js.|.fromTypeConstructor`: their first argument.
+    UnionFrom,
+    /// `runtime.constructorOf(classOf[C])`.
+    ConstructorOf,
+    /// A primitive this backend does not generate yet.
+    Refused,
+}
+
+/// The Scala.js primitives: the object class and name of each method, and what it does.
+const PRIMITIVES: [(&str, &str, JsPrimitive); 29] = [
+    ("scala.scalajs.js.Dynamic$", "newInstance", JsPrimitive::DynNew),
+    ("scala.scalajs.js.Array$", "apply", JsPrimitive::ArrCreate),
+    ("scala.scalajs.js.package$", "typeOf", JsPrimitive::TypeOf),
+    ("scala.scalajs.js.package$", "native", JsPrimitive::Native),
+    ("scala.scalajs.js.package$", "constructorOf", JsPrimitive::Refused),
+    ("scala.scalajs.js.ConstructorTag$", "materialize", JsPrimitive::Refused),
+    ("scala.scalajs.js.package$", "async", JsPrimitive::Refused),
+    ("scala.scalajs.js.package$", "await", JsPrimitive::Refused),
+    ("scala.scalajs.js.new$", "target", JsPrimitive::Refused),
+    ("scala.scalajs.js.import$", "apply", JsPrimitive::Refused),
+    ("scala.scalajs.js.import$", "meta", JsPrimitive::Refused),
+    ("scala.scalajs.runtime.package$", "constructorOf", JsPrimitive::ConstructorOf),
+    ("scala.scalajs.runtime.package$", "createInnerJSClass", JsPrimitive::Refused),
+    ("scala.scalajs.runtime.package$", "createLocalJSClass", JsPrimitive::Refused),
+    ("scala.scalajs.runtime.package$", "withContextualJSClassValue", JsPrimitive::Refused),
+    ("scala.scalajs.runtime.package$", "dynamicImport", JsPrimitive::Refused),
+    ("scala.scalajs.js.special.package$", "strictEquals", JsPrimitive::StrictEq),
+    ("scala.scalajs.js.special.package$", "in", JsPrimitive::In),
+    ("scala.scalajs.js.special.package$", "instanceof", JsPrimitive::InstanceOf),
+    ("scala.scalajs.js.special.package$", "delete", JsPrimitive::Delete),
+    ("scala.scalajs.js.special.package$", "forin", JsPrimitive::Refused),
+    ("scala.scalajs.js.special.package$", "throw", JsPrimitive::Throw),
+    ("scala.scalajs.js.special.package$", "tryCatch", JsPrimitive::Refused),
+    ("scala.scalajs.js.special.package$", "wrapAsThrowable", JsPrimitive::WrapAsThrowable),
+    ("scala.scalajs.js.special.package$", "unwrapFromThrowable", JsPrimitive::UnwrapFromThrowable),
+    ("scala.scalajs.js.special.package$", "debugger", JsPrimitive::Debugger),
+    ("scala.scalajs.js.|$", "from", JsPrimitive::UnionFrom),
+    ("scala.scalajs.js.|$", "fromTypeConstructor", JsPrimitive::UnionFrom),
+    ("scala.scalajs.LinkingInfo$", "linkTimeIf", JsPrimitive::Refused),
+];
+
+/// The class `typeof` gives an instance of.
+const STRING_CLASS: &str = "java.lang.String";
+/// dotty's error on `js.native` outside a facade type.
+const NATIVE_OUTSIDE_FACADE: &str = "js.native may only be used as stub implementation in facade types";
+
+impl Gen<'_, '_> {
+    /// Generates call `t` if it calls a Scala.js primitive (dotty's `genJSPrimitive`); `None`
+    /// for another call. `js.native` outside a facade is dotty's error. Refuses the primitives
+    /// of JS classes, `async`, imports, `forin`, `tryCatch` and `linkTimeIf`.
+    pub fn gen_js_primitive(&mut self, t: TNodeId) -> Result<Option<Tree>> {
+        let T::Apply { fun, args } = *self.l.tpd.tree(t) else { return Ok(None) };
+        let fun = self.called_fun(fun);
+        let Some(m) = self.l.tpd.sym(fun) else { return Ok(None) };
+        let Some(code) = self.js_primitive(m) else { return Ok(None) };
+        let args = self.l.tpd.items(args).to_vec();
+        let (at, pos) = (self.l.tpd.span(t), self.pos_of(t));
+        let tree = |kind| Tree::new(kind, pos.clone());
+        Ok(Some(match code {
+            JsPrimitive::DynNew => {
+                let mut args = self.gen_js_args(m, &args)?.into_iter();
+                let Some(TreeOrJsSpread::Tree(ctor)) = args.next() else { unreachable!("a JS class") };
+                tree(TreeKind::JsNew { ctor: Box::new(ctor), args: args.collect() })
+            }
+            JsPrimitive::ArrCreate => tree(TreeKind::JsArrayConstr(self.gen_js_args(m, &args)?)),
+            JsPrimitive::TypeOf => {
+                let arg = self.gen_expr(args[0])?;
+                let typeof_ = match arg.kind {
+                    TreeKind::JsGlobalRef(_) => TreeKind::JsTypeOfGlobalRef(Box::new(arg)),
+                    _ => TreeKind::JsUnaryOp { op: JsUnaryOp::Typeof, lhs: Box::new(arg) },
+                };
+                let string =
+                    Type::Class { name: ir(ClassName::new(STRING_CLASS))?, nullable: true, exact: false };
+                tree(TreeKind::AsInstanceOf { expr: Box::new(tree(typeof_)), tpe: string })
+            }
+            JsPrimitive::Native => {
+                self.l.report_error(at, NATIVE_OUTSIDE_FACADE);
+                tree(TreeKind::Undefined)
+            }
+            JsPrimitive::StrictEq => self.js_binary(JsBinaryOp::StrictEq, &args, &pos)?,
+            JsPrimitive::In => boolean(self.js_binary(JsBinaryOp::In, &args, &pos)?, &pos),
+            JsPrimitive::InstanceOf => boolean(self.js_binary(JsBinaryOp::Instanceof, &args, &pos)?, &pos),
+            JsPrimitive::Delete => {
+                let (qualifier, item) =
+                    (Box::new(self.gen_expr(args[0])?), Box::new(self.gen_expr(args[1])?));
+                tree(TreeKind::JsDelete { qualifier, item })
+            }
+            JsPrimitive::Debugger => tree(TreeKind::Debugger),
+            JsPrimitive::Throw => unary(UnaryOp::Throw, self.gen_expr(args[0])?, &pos),
+            JsPrimitive::WrapAsThrowable => unary(UnaryOp::WrapAsThrowable, self.gen_expr(args[0])?, &pos),
+            JsPrimitive::UnwrapFromThrowable => {
+                let checked = unary(UnaryOp::CheckNotNull, self.gen_expr(args[0])?, &pos);
+                unary(UnaryOp::UnwrapFromThrowable, checked, &pos)
+            }
+            JsPrimitive::UnionFrom => self.gen_expr(args[0])?,
+            JsPrimitive::ConstructorOf => self.gen_constructor_of(args[0], (at, pos.clone()))?,
+            JsPrimitive::Refused => {
+                let name = self.l.u.symbol(m).name.clone();
+                return unsupported(at, format!("the Scala.js primitive `{name}`"));
+            }
+        }))
+    }
+
+    /// Classifies method `m` if it is a Scala.js primitive.
+    /// Tells whether method `m` is `js.native`.
+    pub fn is_js_native_stub(&mut self, m: SymbolId) -> bool {
+        self.js_primitive(m) == Some(JsPrimitive::Native)
+    }
+
+    fn js_primitive(&mut self, m: SymbolId) -> Option<JsPrimitive> {
+        let owner = self.l.u.symbol(m).owner?;
+        let name = self.l.u.symbol(m).name.clone();
+        let owner = self.l.u.full_name(owner);
+        PRIMITIVES.iter().find(|(o, n, _)| *o == owner && *n == name).map(|p| p.2)
+    }
+
+    /// Applies JS binary operator `op` to the two `args`.
+    fn js_binary(&mut self, op: JsBinaryOp, args: &[TNodeId], pos: &Position) -> Result<Tree> {
+        let (lhs, rhs) = (Box::new(self.gen_expr(args[0])?), Box::new(self.gen_expr(args[1])?));
+        Ok(Tree::new(TreeKind::JsBinaryOp { op, lhs, rhs }, pos.clone()))
+    }
+}
+
+/// Casts JS value `t` to a boolean.
+fn boolean(t: Tree, pos: &Position) -> Tree {
+    Tree::new(TreeKind::AsInstanceOf { expr: Box::new(t), tpe: Type::Boolean }, pos.clone())
+}
+
+/// Applies unary operator `op` to `lhs`.
+fn unary(op: UnaryOp, lhs: Tree, pos: &Position) -> Tree {
+    Tree::new(TreeKind::UnaryOp { op, lhs: Box::new(lhs) }, pos.clone())
+}

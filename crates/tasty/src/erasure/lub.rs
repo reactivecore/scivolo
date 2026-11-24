@@ -14,6 +14,12 @@ impl Universe {
     /// else `Object`.
     pub fn erase_or(&mut self, a: TypeId, b: TypeId) -> Erased {
         let (ea, eb) = (self.erase(a), self.erase(b));
+        let null_stripped = |e: &Erased, null: &Erased| {
+            *null == Erased::Null && matches!(e, Erased::Class(_) | Erased::Array(_))
+        };
+        if self.pseudo_unions() && !null_stripped(&ea, &eb) && !null_stripped(&eb, &ea) {
+            return Erased::Class(crate::defn::PSEUDO_UNION_CLASS.into());
+        }
         if matches!((&ea, &eb), (Erased::Unit, Erased::Null) | (Erased::Null, Erased::Unit)) {
             return Erased::boxed_unit();
         }

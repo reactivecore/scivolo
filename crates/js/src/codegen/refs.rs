@@ -4,13 +4,14 @@
 //! References to objects, fields and locals (dotty's `Select` and `Ident` cases of
 //! `genStatOrExpr`, `desugarIdent`, `genAssignableField`).
 
-use super::encode::{NOTHING_CLASS, ir_type, signature_type_ref};
+use super::encode::{NOTHING_CLASS, signature_type_ref};
 use super::{Gen, ir, unsupported};
 use lower::Result;
 use sjsir::{
     ApplyFlags, ClassName, LocalName, MethodIdent, MethodName, Position, SimpleMethodName, Tree, TreeKind,
     Type, TypeRef,
 };
+use syntax::ast::Span;
 use tasty::tags::STATIC;
 use tasty::{SymbolId, Type as Ty};
 use typer::tpd::TNodeId;
@@ -33,6 +34,7 @@ impl Gen<'_, '_> {
             Some(local) => {
                 Tree::new(TreeKind::VarRef { name: LocalName::new(local).expect("a local"), tpe }, pos)
             }
+            None if tpe == Type::Any => Tree::new(TreeKind::VarRef { name: LocalName::this(), tpe }, pos),
             None => Tree::new(TreeKind::VarRef { name: LocalName::this(), tpe: tpe.to_non_nullable() }, pos),
         }
     }
@@ -43,13 +45,17 @@ impl Gen<'_, '_> {
             true => c,
             false => self.l.u.module_class(c).expect("an object's class"),
         };
+        if self.is_js_type(c) {
+            return self.load_js_module(c, Span::NONE, pos);
+        }
         Ok(Tree::new(TreeKind::LoadModule(self.class_name(c)?), pos))
     }
 
     /// Refers to local `s` (dotty's `genVarRef`).
     pub fn var_ref(&mut self, s: SymbolId, pos: Position) -> Result<Tree> {
         let name = self.local_name(s)?;
-        let tpe = ir_type(&self.symbol_erasure(s))?;
+        let erased = self.symbol_erasure(s);
+        let tpe = self.ir_type(&erased)?;
         Ok(Tree::new(TreeKind::VarRef { name, tpe }, pos))
     }
 
@@ -104,8 +110,10 @@ impl Gen<'_, '_> {
         let in_package =
             self.l.u.symbol(s).owner.is_some_and(|o| self.l.u.symbol(o).kind == tasty::Kind::Package);
         let prefixed = typed_prefixed || in_package;
+        let package_object =
+            self.l.u.symbol(s).name == names::nme::PACKAGE && self.l.tpd.span(id) != Span::NONE;
         match self.l.u.is_module(s) {
-            true if prefixed => self.load_module(s, Position::none()),
+            true if prefixed && !package_object => self.load_module(s, Position::none()),
             true => self.load_module(s, pos),
             false => self.var_ref(s, pos),
         }
@@ -135,8 +143,15 @@ impl Gen<'_, '_> {
         if self.l.u.symbol(s).flags.has(STATIC) {
             return self.static_field(s, pos);
         }
+        if self.is_native_member(s) {
+            return self.gen_js_native_member_ref(s, &[], (Span::NONE, pos));
+        }
         let field = self.field(s, q, pos.clone())?;
-        match ir_type(&self.symbol_erasure(s))? {
+        let erased = self.symbol_erasure(s);
+        if self.l.u.symbol(s).owner.is_some_and(|o| self.is_non_native_js_class(o)) {
+            return self.js_unbox(field, &erased, Span::NONE, pos);
+        }
+        match self.ir_type(&erased)? {
             Type::Nothing => self.as_instance_of(field, &Type::Nothing, pos),
             _ => Ok(field),
         }
@@ -153,7 +168,7 @@ impl Gen<'_, '_> {
             return Ok(Tree::new(TreeKind::ClassOf(TypeRef::VOID), pos));
         }
         let erased = self.symbol_erasure(f);
-        let tpe = ir_type(&erased)?;
+        let tpe = self.ir_type(&erased)?;
         let simple = ir(SimpleMethodName::new(self.encoded_name(f)))?;
         let method = ir(MethodName::new(simple, Vec::new(), signature_type_ref(&erased)?))?;
         let method = MethodIdent { name: method, pos: pos.clone() };
@@ -167,7 +182,12 @@ impl Gen<'_, '_> {
     /// `Nothing$`, which reads unbox.
     pub fn field(&mut self, f: SymbolId, q: Qualifier, pos: Position) -> Result<Tree> {
         let qualifier = self.gen_qualifier(q)?;
-        let tpe = match ir_type(&self.symbol_erasure(f))? {
+        let owner = self.l.u.symbol(f).owner.expect("a field's class");
+        if self.is_non_native_js_class(owner) {
+            return self.js_class_field(f, qualifier, pos);
+        }
+        let erased = self.symbol_erasure(f);
+        let tpe = match self.ir_type(&erased)? {
             Type::Nothing => {
                 Type::Class { name: ir(ClassName::new(NOTHING_CLASS))?, nullable: true, exact: false }
             }

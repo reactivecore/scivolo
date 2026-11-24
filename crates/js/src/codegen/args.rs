@@ -15,9 +15,9 @@ use tasty::SymbolId;
 use typer::tpd::{TNodeId, Tree as T};
 
 /// The object of Scala.js's varargs methods.
-const RUNTIME_PACKAGE: &str = "scala.scalajs.runtime.package$";
+pub const RUNTIME_PACKAGE: &str = "scala.scalajs.runtime.package$";
 /// The class of the sequences varargs methods make.
-const SEQ: &str = "scala.collection.immutable.Seq";
+pub const SEQ: &str = "scala.collection.immutable.Seq";
 
 /// The element type of an array a `ScalaRunTime` wrapping method takes.
 #[derive(Clone, Copy)]
@@ -64,11 +64,16 @@ impl Gen<'_, '_> {
     }
 
     /// Tells, of each parameter of method `m` in all its clauses, whether it is repeated; none of
-    /// a value class's extension method is, made after `ElimRepeated`.
-    fn repeated_params(&mut self, m: SymbolId) -> Vec<bool> {
+    /// a value class's extension method is, made after `ElimRepeated`, but those of a Scala 2
+    /// pickle.
+    pub fn repeated_params(&mut self, m: SymbolId) -> Vec<bool> {
         let mut info = self.l.u.info(m);
         let mut out = Vec::new();
-        if self.l.u.symbol(m).name.ends_with(name_kinds::EXT_METH) && self.l.is_extension_method(m) {
+        let pickled = self.l.u.symbol(m).owner.is_some_and(|o| self.l.u.is_pickled(o));
+        if self.l.u.symbol(m).name.ends_with(name_kinds::EXT_METH)
+            && self.l.is_extension_method(m)
+            && !pickled
+        {
             return out;
         }
         loop {

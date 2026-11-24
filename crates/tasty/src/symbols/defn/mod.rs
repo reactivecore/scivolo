@@ -59,6 +59,11 @@ pub const TUPLES_CLASS: &str = "scala.runtime.Tuples$";
 pub const NAMED_TUPLE_CLASS: &str = "scala.NamedTuple$";
 pub const NAMED_TUPLE: &str = "scala.NamedTuple$.NamedTuple";
 pub const IMMUTABLE_SEQ: &str = "scala.collection.immutable.Seq";
+/// Scala.js's pseudo-union `js.|`, read from Scala 2 pickles as a union and erased to itself in
+/// their signatures (dotty's `PseudoUnionClass`).
+pub const PSEUDO_UNION: &str = "scala.scalajs.js.|";
+/// The binary name of `PSEUDO_UNION`.
+pub const PSEUDO_UNION_CLASS: &str = "scala.scalajs.js.$bar";
 /// The class of case classes and tuples, whose selectors `_1`, ..., `_n` patterns match.
 pub const PRODUCT: &str = "scala.Product";
 pub const EQUALS: &str = "scala.Equals";

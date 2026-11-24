@@ -256,6 +256,9 @@ pub struct Universe {
     pub following_eta_alias: bool,
     /// Whether `erase` erases as Scala 2 does, for the signature of a Scala 2 symbol.
     scala2_erasure: bool,
+    /// Whether `erase` erases a union to Scala.js's pseudo-union, for the type of a Scala 2
+    /// symbol rather than a signature (dotty's `isSymbol && sourceLanguage.isScala2`).
+    pseudo_unions: bool,
 }
 
 #[derive(Debug)]
@@ -395,6 +398,17 @@ impl Universe {
     /// Makes `erase` erase as Scala 2 does if `on`, returning the previous mode.
     pub fn set_scala2_erasure(&mut self, on: bool) -> bool {
         std::mem::replace(&mut self.scala2_erasure, on)
+    }
+
+    /// Whether `erase` erases a union to Scala.js's pseudo-union.
+    pub fn pseudo_unions(&self) -> bool {
+        self.pseudo_unions
+    }
+
+    /// Makes `erase` erase a union to Scala.js's pseudo-union if `on`, returning the previous
+    /// mode.
+    pub fn set_pseudo_unions(&mut self, on: bool) -> bool {
+        std::mem::replace(&mut self.pseudo_unions, on)
     }
 
     /// The arena of the types decoded so far.

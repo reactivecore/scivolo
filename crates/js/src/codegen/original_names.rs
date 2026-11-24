@@ -21,9 +21,13 @@ impl Gen<'_, '_> {
 /// Determines the name a member named `name` of the class of binary name `owner` had in the
 /// source, if its IR name differs: the name before its expansion by the class's name, a trait
 /// setter's with its suffix `_$eq` (dotty's `SyntheticSetterName`), unless it is the encoded name
-/// (dotty's `originalNameOf`).
+/// (dotty's `originalNameOf`); a constructor's default getter is named `$lessinit$greater$default$N`
+/// (dotty's `DefaultGetterName`).
 fn original_name(name: &str, owner: &str) -> OriginalName {
     if [nme::CONSTRUCTOR, nme::STATIC_CONSTRUCTOR].contains(&name) {
+        return None;
+    }
+    if name.strip_prefix(nme::CONSTRUCTOR).is_some_and(|rest| rest.starts_with(name_kinds::DEFAULT_GETTER)) {
         return None;
     }
     let original = match name.contains(name_kinds::TRAIT_SETTER_SEPARATOR) {

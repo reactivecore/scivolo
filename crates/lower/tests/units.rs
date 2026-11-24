@@ -26,7 +26,7 @@ fn sources_refer_to_each_other_and_errors_name_their_file() {
     assert!(error.starts_with("type errors:") && error.contains("b.scala:1:"), "{error}");
     let error = compile("sealed trait S", "class C extends S").expect_err("a sealed parent");
     assert!(
-        error.contains("b.scala:1:7: Cannot extend sealed trait S in a different source file"),
+        error.contains("b.scala:1:6: Cannot extend sealed trait S in a different source file"),
         "{error}"
     );
     let error = compile("class C", "object C").expect_err("split companions");
