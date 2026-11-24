@@ -124,12 +124,13 @@ impl Typer<'_> {
         }
     }
 
-    /// Completes the unit's type members not yet completed that `a` or `b` refer to by name, as
-    /// library types do, or select from a prefix whose class overrides them, as `p.T` for
-    /// `p: C` and `C`'s `type T = D`; whether there were any.
+    /// Completes the unit's type members not yet completed that `a` or `b`, also widened, refer to
+    /// by name, as library types do, or select from a prefix whose class overrides them, as `p.T`
+    /// for `p: C` and `C`'s `type T = D`; whether there were any.
     pub fn complete_named_type_members(&mut self, a: TypeId, b: TypeId) -> bool {
         let mut named = Vec::new();
-        for t in [a, b] {
+        let (wa, wb) = (self.u.widen(a), self.u.widen(b));
+        for t in [a, b, wa, wb] {
             self.u.map_type(t, &mut |u, part| {
                 if matches!(u.ty(part), Type::TypeRef(..) | Type::Sym(Some(_), _)) {
                     named.push(part);
@@ -174,6 +175,25 @@ impl Typer<'_> {
         if self.u.is_type_symbol(s) {
             for (m, _) in self.u.overriders(prefix, s) {
                 self.complete(m);
+            }
+        }
+    }
+
+    /// Completes the values of path `t` and of its prefixes, innermost first, and their classes
+    /// with the unit's classes among their base classes, which seeing a member from `t` reads, as
+    /// the synthetic companion `TreeMap` of `tpd.TreeMap` and `tpd`'s class.
+    pub fn complete_path(&mut self, t: TypeId) {
+        let mut path = vec![t];
+        while let Type::TermRef(prefix, _) | Type::Sym(Some(prefix), _) = *self.u.ty(path[path.len() - 1]) {
+            path.push(prefix);
+        }
+        for p in path.into_iter().rev() {
+            if let Type::Sym(_, s) = *self.u.ty(p) {
+                self.complete(s);
+            }
+            let widened = self.u.widen(p);
+            if let Some(c) = self.u.class_symbol(widened) {
+                self.complete_bases(c);
             }
         }
     }
