@@ -11,8 +11,8 @@ use tasty::tags::STATIC;
 use typer::tpd::TNodeId;
 
 impl Gen<'_, '_> {
-    /// Generates assignment `lhs = rhs` at `pos`, none to a native JS val, which its object's
-    /// constructor initializes; refuses an assignment to a static field of another unit and to a
+    /// Generates assignment `lhs = rhs` at `pos`, none to the field of a native JS val, which JS
+    /// holds (dotty's `Assign` case); refuses an assignment to a static field of another unit and to a
     /// member of another prefix than `this` or an object.
     pub fn gen_assign(&mut self, lhs: TNodeId, rhs: TNodeId, pos: Position) -> Result<Tree> {
         let s = self.l.tpd.sym(lhs).expect("an assigned symbol");

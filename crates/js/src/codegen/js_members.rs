@@ -1,7 +1,7 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/backend/sjs/JSCodeGen.scala
-//! The native JS defs of Scala objects, `@js.native @JSGlobal def f(...) = js.native`: their
-//! definitions and calls (dotty's `genJSNativeMemberDef`, `genJSNativeMemberSelectOrCall`).
+//! The native JS vals and defs of Scala objects, `@js.native @JSGlobal def f(...) = js.native`:
+//! their definitions and uses (dotty's `genJSNativeMemberDef`, `genJSNativeMemberSelectOrCall`).
 
 use super::Gen;
 use lower::Result;
