@@ -27,5 +27,8 @@ object Jsconstructorof {
     val tag = js.constructorTag[Emitter]
     println(tag.constructor == js.constructorOf[Emitter])
     println(js.special.instanceof(make[Emitter]()(using tag), js.constructorOf[Emitter]))
+    val dateTag = js.constructorTag[MyDate]
+    println(dateTag.newInstance(9).getTime())
+    println(js.special.instanceof(tag.newInstance(), js.constructorOf[Emitter]))
   }
 }

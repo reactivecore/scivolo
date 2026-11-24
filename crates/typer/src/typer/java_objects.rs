@@ -25,7 +25,7 @@ impl Typer<'_> {
     /// `FromJavaObject` for element type `elem` of a repeated parameter of `method` that
     /// `from_java_object` makes `Any`, `elem` otherwise (dotty's element type of the arguments).
     pub fn java_object_elem(&mut self, method: Option<SymbolId>, elem: TypeId) -> TypeId {
-        if self.from_java_object(method, elem) != ANY {
+        if elem == ANY || self.from_java_object(method, elem) != ANY {
             return elem;
         }
         let from_java_object = self.u.defn().from_java_object;
