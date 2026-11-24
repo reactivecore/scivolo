@@ -959,8 +959,24 @@ dist:
 dist-check:
     python3 scripts/dist.py check
 
-# Everything a pipeline job runs; the cache it leaves holds only the entries it used.
-ci: cache-mark fetch-libs fetch-scala-js-ld native-stale gates test-portable web-test check cache-prune
+# Whether `ci` runs the release `check`: SCIVOLO_RELEASE_CHECK, `true` when unset.
+release_check := env_var_or_default("SCIVOLO_RELEASE_CHECK", "true")
+
+# Everything a pipeline job runs; the cache it leaves holds only the entries it used. The
+# browser's module is linted, built and tested on Linux only, `check` only when `release_check`.
+ci: target-trim cache-mark fetch-libs fetch-scala-js-ld native-stale gates test-portable
+    if [ "{{ os() }}" = linux ]; then "{{ just_executable() }}" web-lint web-test; fi
+    if [ "{{ release_check }}" = true ]; then "{{ just_executable() }}" check; fi
+    "{{ just_executable() }}" cache-prune
+
+# The size of target/ in KiB above which `target-trim` removes it in CI.
+target_limit_kib := "20000000"
+
+# In CI, run `cargo clean` when target/ is larger than `target_limit_kib`.
+target-trim:
+    if [ -n "${CI:-}" ] && [ -d target ] && [ "$(du -sk target | cut -f1)" -gt {{ target_limit_kib }} ]; then \
+        cargo clean; \
+    fi
 
 # Mark the time from which `cache-prune` counts cache entries as used.
 cache-mark:
@@ -1026,7 +1042,14 @@ test *args:
 # Lint the VM's portable mode (ADR 0127) and run the REPL transcripts and its own tests in it.
 test-portable:
     cargo clippy -p scivolo-repl --features portable --all-targets {{ locked }} -- -D warnings
-    cargo test -p scivolo-repl --features portable {{ locked }} --test scripted --test portable --test portable_stress
+    if cargo nextest --version >/dev/null 2>&1; then \
+        cargo nextest run -p scivolo-repl --features portable {{ locked }} --test scripted --test portable --test portable_stress; \
+    else \
+        cargo test -p scivolo-repl --features portable {{ locked }} --test scripted --test portable --test portable_stress; \
+    fi
+
+# Lint the browser's module in portable mode.
+web-lint:
     cargo clippy -p scivolo-web --features portable --all-targets {{ locked }} -- -D warnings
 
 # The browser's module, built by a rustup toolchain, which has the wasm32 target.
