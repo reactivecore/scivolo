@@ -135,8 +135,8 @@ pub fn naming_key(
     outer.unwrap_or((naming_order(l, enclosing, tree_start(l, ctd)), 1))
 }
 
-/// The first offset of class definition `td` or of a statement of its body: an explicit object's
-/// body starts with its synthetic companion's statements, which precede it in the source.
+/// The first offset of class definition `td` or of a statement of its body, as an explicit
+/// object's that starts with its synthetic companion's statements.
 fn tree_start(l: &Lower, td: TNodeId) -> Offset {
     let body = l.tpd.class_template(td).map(|t| l.tpd.items(t.body)).unwrap_or_default();
     let starts = body.iter().map(|&s| l.tpd.span(s)).filter(|s| s.exists()).map(|s| s.start());
