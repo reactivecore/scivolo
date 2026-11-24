@@ -47,7 +47,7 @@ pub fn adapt_from(l: &mut Lower, t: TNodeId, from: Erased, pt: &Erased) -> TNode
 }
 
 /// `new C(t)` for value `t` of value class `class`, `t` ascribed the erased result type of
-/// `class`'s accessor (dotty's `underlyingOfValueClass`).
+/// `class`'s accessor (dotty's `underlyingOfValueClass`), of the boxed type.
 fn boxed(l: &mut Lower, t: TNodeId, class: &str) -> TNodeId {
     let class = class_named(l, class).expect("a value class");
     let span = from_start(l.tpd.span(t));
@@ -61,7 +61,9 @@ fn boxed(l: &mut Lower, t: TNodeId, class: &str) -> TNodeId {
     let ctor = *ctor.first().expect("a value class's constructor");
     let fun = l.select(new, ctor, span);
     let tpe = type_ref(l.u, class);
-    l.apply(fun, &[value], tpe, span)
+    let boxed = l.apply(fun, &[value], tpe, span);
+    l.boxed_types.insert(boxed);
+    boxed
 }
 
 /// `t`, of erased type `from`, as the value of value class `class` with erased underlying type
