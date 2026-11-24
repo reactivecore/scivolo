@@ -62,11 +62,8 @@ impl Narrowing {
         let mut declared = Vec::new();
         for (&s, &v) in syms.iter().zip(&vars) {
             let info = t.u.info(s);
-            let Some((lo, hi)) = t.u.bounds(info) else {
-                declared.push((tasty::NOTHING, tasty::ANY));
-                continue;
-            };
-            let (lo, hi) = (subst(t.u, lo), subst(t.u, hi));
+            let bounds = t.u.bounds(info).map(|(lo, hi)| (subst(t.u, lo), subst(t.u, hi)));
+            let (lo, hi) = bounds.unwrap_or((tasty::NOTHING, tasty::ANY));
             t.constraint.declare(t.u, v, lo, hi);
             ok &= t.conforms(lo, v) && t.conforms(v, hi);
             declared.push((lo, hi));
@@ -196,8 +193,9 @@ impl TypeOps<'_> {
         };
         let (lo, hi) = (self.zonk(lo), self.zonk(hi));
         let (lo_d, hi_d) = (self.zonk(declared.0), self.zonk(declared.1));
-        let lo = if lo != lo_d && self.u.is_subtype(lo, lo_d) { lo_d } else { lo };
-        let hi = if hi != hi_d && self.u.is_subtype(hi_d, hi) { hi_d } else { hi };
+        let mut kept = |sub, sup, d| sub != sup && !self.has_type_var(d) && self.u.is_subtype(sub, sup);
+        let lo = if kept(lo, lo_d, lo_d) { lo_d } else { lo };
+        let hi = if kept(hi_d, hi, hi_d) { hi_d } else { hi };
         (lo, hi)
     }
 }
