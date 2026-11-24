@@ -123,14 +123,17 @@ impl Translator<'_, '_> {
     }
 
     /// The value of singleton prefix `pre` in the match's owner: an object whose class encloses
-    /// the owner by that class's `this` (dotty's `ref`).
+    /// the owner, selected on a `this` or a package, by that class's `this` (dotty's `ref`).
     fn prefix_value(&mut self, pre: TypeId) -> Option<TNodeId> {
-        let module = match *self.l.u.ty(pre) {
-            Type::Sym(_, s) => Some(s),
-            Type::TermRef(p, name) => self.l.u.resolve(p, name, false),
-            _ => None,
+        let (prefix, module) = match *self.l.u.ty(pre) {
+            Type::Sym(p, s) => (p, Some(s)),
+            Type::TermRef(p, name) => (Some(p), self.l.u.resolve(p, name, false)),
+            _ => (None, None),
         };
-        let class = module.filter(|&m| self.l.u.is_module(m)).and_then(|m| self.l.u.module_class(m));
+        let enclosing = prefix
+            .is_none_or(|p| matches!(self.l.u.ty(p), Type::This(_) | Type::Package(_) | Type::NoPrefix));
+        let module = module.filter(|&m| enclosing && self.l.u.is_module(m));
+        let class = module.and_then(|m| self.l.u.module_class(m));
         match class.filter(|&c| crate::phases::local_free::within(self.l, self.owner, c)) {
             Some(c) => Some(self.l.this(c, Span::NONE)),
             None => singleton(self.l, pre),
