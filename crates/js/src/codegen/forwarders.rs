@@ -15,6 +15,7 @@ use tasty::tags::PRIVATE;
 
 impl Gen<'_, '_> {
     /// Generates the static forwarders to the methods of object class `module`, at `pos`, but to
+    /// its native JS defs and their default getters, and to
     /// those named, by their `@targetName` if they have one, as a Scala static member of its
     /// companion class, its own or inherited (dotty's `staticNames`).
     pub fn gen_forwarders(&mut self, module: SymbolId, pos: &Position) -> Result<Vec<MethodDef>> {
@@ -22,7 +23,7 @@ impl Gen<'_, '_> {
         let mut out = Vec::new();
         for m in jvmgen::forwarded_methods(self.l, module) {
             let s = self.l.u.symbol(m);
-            if statics.contains(s.target.as_ref().unwrap_or(&s.name)) {
+            if statics.contains(s.target.as_ref().unwrap_or(&s.name)) || self.is_of_native_def(m) {
                 continue;
             }
             let outer = std::mem::take(&mut self.locals);

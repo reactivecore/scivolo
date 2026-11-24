@@ -154,7 +154,7 @@ impl Gen<'_, '_> {
     }
 
     /// Tells whether method `m` has no parameter lists, not even an empty one.
-    fn is_parameterless(&mut self, m: SymbolId) -> bool {
+    pub fn is_parameterless(&mut self, m: SymbolId) -> bool {
         let mut info = self.l.u.info(m);
         if let Some(p) = self.l.u.poly(info) {
             info = p.result;

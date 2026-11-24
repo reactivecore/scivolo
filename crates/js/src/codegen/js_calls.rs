@@ -107,7 +107,7 @@ impl Gen<'_, '_> {
     }
 
     /// Unboxes `value`, a JS value, to erased type `to` (dotty's `unbox`); refuses a value class.
-    fn js_unbox(&mut self, value: Tree, to: &Erased, at: Span, pos: Position) -> Result<Tree> {
+    pub fn js_unbox(&mut self, value: Tree, to: &Erased, at: Span, pos: Position) -> Result<Tree> {
         match to {
             Erased::Unit => Ok(value),
             Erased::Value(..) => unsupported(at, "a value class from JS on Scala.js"),

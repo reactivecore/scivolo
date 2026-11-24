@@ -99,9 +99,8 @@ impl Gen<'_, '_> {
     }
 
     /// Tells whether `m` is the getter of a default argument that JS supplies (dotty's
-    /// `isJSDefaultParam`): of the constructor of a JS class, or of a member of a native JS type;
-    /// the members of non-native JS classes and native JS members of Scala objects are refused
-    /// before.
+    /// `isJSDefaultParam`): of the constructor of a JS class, of a member of a native JS type or
+    /// JS trait, or of a native JS def of a Scala object.
     pub fn is_js_default_param(&mut self, m: SymbolId) -> bool {
         let name = self.l.u.symbol(m).name.clone();
         if !name.contains(DEFAULT_GETTER) {
@@ -111,6 +110,9 @@ impl Gen<'_, '_> {
         if name.starts_with(DEFAULT_GETTER_INIT) {
             return self.l.u.companion_class(owner).is_some_and(|c| self.is_js_type(c));
         }
-        self.is_js_type(owner) && (self.is_native_js(owner) || self.l.u.is_trait(owner))
+        match self.is_js_type(owner) {
+            true => self.is_native_js(owner) || self.l.u.is_trait(owner),
+            false => self.l.u.is_module_class(owner) && self.is_of_native_def(m),
+        }
     }
 }

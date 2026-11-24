@@ -105,8 +105,7 @@ impl Gen<'_, '_> {
     }
 
     /// Generates call `t` of method `fun` (dotty's `genNormalApply`): a static method, a member
-    /// of a JS type, or an instance method on its receiver. Refuses a native JS member of a
-    /// Scala object.
+    /// of a JS type, a native JS def of a Scala object, or an instance method on its receiver.
     fn gen_normal_apply(&mut self, t: TNodeId, fun: TNodeId, args: &[TNodeId], stat: bool) -> Result<Tree> {
         let pos = self.pos_of(t);
         let Some(m) = self.l.tpd.sym(fun) else {
@@ -123,7 +122,7 @@ impl Gen<'_, '_> {
             return self.gen_js_apply(t, fun, args, stat);
         }
         if self.is_native_js(m) {
-            return unsupported(self.l.tpd.span(t), "a native JS member of a Scala object on Scala.js");
+            return self.gen_js_native_member_call(t, m, args);
         }
         let receiver = match *self.l.tpd.tree(fun) {
             T::Select { qualifier, .. } => Qualifier::Tree(qualifier),

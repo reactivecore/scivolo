@@ -23,15 +23,15 @@ const JS_ANNOTATIONS: [&str; 5] = [
 impl Gen<'_, '_> {
     /// Generates class definition `td` and, for a top-level object without companion class, the
     /// class of its static forwarders, if it has any; nothing for the primitive classes and
-    /// `Array`; refuses JS types, JS exports and `@static` fields.
+    /// `Array`; a native JS type without members. Refuses non-native JS classes, JS exports and
+    /// `@static` fields.
     pub fn gen_class(&mut self, td: TNodeId) -> Result<(Option<ClassDef>, Option<ClassDef>)> {
         let sym = self.l.tpd.sym(td).expect("a class definition's symbol");
         let primitive = sym == self.l.u.defn().unit || self.l.primitive_of_class(sym).is_some();
         if primitive || self.l.is_known(sym, lower::Known::Array) {
             return Ok((None, None));
         }
-        let span = self.l.tpd.span(td);
-        let js = self.is_js_type(sym);
+        let (span, js) = (self.l.tpd.span(td), self.is_js_type(sym));
         if js && !self.is_native_js(sym) && !self.l.u.is_trait(sym) {
             return unsupported(span, "a non-native JS class (a class extending js.Any without @js.native)");
         }
@@ -46,6 +46,7 @@ impl Gen<'_, '_> {
             true => (self.gen_interface(sym, methods, &pos)?, None),
             false => self.gen_scala_class((td, sym), methods, &pos)?,
         };
+        class.js_native_members = std::mem::take(&mut self.native_members);
         ir(sjsir::hash_class_def(&mut class))?;
         Ok((Some(class), forwarder_class))
     }
@@ -63,6 +64,10 @@ impl Gen<'_, '_> {
                 self.l.tpd.sym(stat).is_some_and(|m| self.l.u.symbol(m).name == nme::STATIC_CONSTRUCTOR);
             if static_field || class_init {
                 return unsupported(self.l.tpd.span(stat), "a @static field on Scala.js");
+            }
+            if let Some(m) = self.l.tpd.sym(stat).filter(|&m| self.is_native_member(m)) {
+                self.add_js_native_member_def(m, self.l.tpd.span(stat))?;
+                continue;
             }
             match self.l.tpd.tree(stat) {
                 Tree::DefDef { .. } => {

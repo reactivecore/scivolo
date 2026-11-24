@@ -24,6 +24,7 @@ mod js_args;
 mod js_calls;
 mod js_classes;
 mod js_globals;
+mod js_members;
 mod js_new;
 mod js_primitives;
 mod js_types;
@@ -71,6 +72,8 @@ pub struct Gen<'l, 'a> {
     anon_class_targets: HashSet<SymbolId>,
     /// Whether each class asked about is a JS type.
     js_types: HashMap<SymbolId, bool>,
+    /// The native JS defs of the class being generated.
+    native_members: Vec<sjsir::JsNativeMemberDef>,
 }
 
 /// Generates the Scala.js IR files of lowered unit `root` (dotty's `genCompilationUnit`): a file
@@ -90,6 +93,7 @@ pub fn unit(l: &mut Lower, root: TNodeId) -> Result<Vec<Output>> {
         delambdafy: HashMap::new(),
         anon_class_targets: HashSet::new(),
         js_types: HashMap::new(),
+        native_members: Vec::new(),
     };
     let mut class_defs = Vec::new();
     collect_classes(g.l, root, &mut class_defs);

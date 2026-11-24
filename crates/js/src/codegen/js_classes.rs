@@ -44,7 +44,7 @@ impl Gen<'_, '_> {
         let static_owner = self.l.u.symbol(sym).owner.is_some_and(|o| self.l.u.is_static_owner(o));
         let js_native_load_spec = match trait_ || self.is_global_scope(sym) || !static_owner {
             true => None,
-            false => Some(self.load_spec(sym, span)?),
+            false => Some(self.native_load_spec(sym, span)?),
         };
         Ok(ClassDef {
             name: self.class_ident(sym, pos)?,
@@ -66,17 +66,17 @@ impl Gen<'_, '_> {
         })
     }
 
-    /// Determines where JS has native class or object `sym` (dotty's
+    /// Determines where JS has native class, object or def `sym` (dotty's
     /// `computeJSNativeLoadSpecOfInPhase`): its JS name in a native JS object, else the path of its
     /// `@JSGlobal`, by default its name. Refuses `@JSImport` and a name this run has no literal of.
-    fn load_spec(&mut self, sym: SymbolId, span: Span) -> Result<JsNativeLoadSpec> {
-        let owner = self.l.u.symbol(sym).owner.expect("a class's owner");
+    pub fn native_load_spec(&mut self, sym: SymbolId, span: Span) -> Result<JsNativeLoadSpec> {
+        let owner = self.l.u.symbol(sym).owner.expect("a definition's owner");
         if self.l.u.is_class(owner) && self.is_native_js(owner) {
             let name = Utf16String::from(self.js_name(sym, span)?.as_str());
             if self.is_global_scope(owner) {
                 return Ok(JsNativeLoadSpec::Global(JsGlobalSpec { global_ref: name, path: Vec::new() }));
             }
-            let mut spec = self.load_spec(owner, span)?;
+            let mut spec = self.native_load_spec(owner, span)?;
             match &mut spec {
                 JsNativeLoadSpec::Global(g) => g.path.push(name),
                 _ => unreachable!("only globals are loaded"),
