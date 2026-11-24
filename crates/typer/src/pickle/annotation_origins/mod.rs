@@ -3,6 +3,7 @@
 //! The annotation tree an inferred type tree's annotated type, or a part of it, came from: the one
 //! of the definition, pattern variable or type ascription its right-hand side ends in.
 
+mod binders;
 mod nested;
 mod type_args;
 
@@ -58,10 +59,7 @@ impl AnnotationOrigins {
             origins.add_ascription_or_cast(u, tpd, t);
             origins.add_params(tpd, t);
             origins.add_type_args(u, tpd, t);
-            if let T::Closure { meth, tpt: Some(tpt), .. } = *tpd.tree(t) {
-                origins.rhs_of.insert(tpt, meth);
-            }
-            origins.add_case_binders(tpd, t);
+            origins.add_closure_or_case_binders(tpd, t);
             let (tpt, rhs) = match *tpd.tree(t) {
                 T::ValDef { tpt, rhs, .. } | T::DefDef { tpt, rhs, .. } => (tpt, rhs),
                 T::Bind { body, .. } => match *tpd.tree(body) {
@@ -79,20 +77,6 @@ impl AnnotationOrigins {
         }
         origins.merge_retyped();
         origins
-    }
-
-    /// Records, of match `t`, each case's pattern variable without a type (`case op =>`) as typed
-    /// by the selector.
-    fn add_case_binders(&mut self, tpd: &Tpd, t: TNodeId) {
-        let T::Match { selector: Some(selector), cases, .. } = *tpd.tree(t) else { return };
-        for &c in tpd.items(cases) {
-            let T::CaseDef { pat, .. } = *tpd.tree(c) else { continue };
-            if let (T::Bind { body, .. }, Some(sym)) = (tpd.tree(pat), tpd.sym(pat))
-                && matches!(tpd.tree(*body), T::Ident { .. })
-            {
-                self.selector_of.insert(sym, selector);
-            }
-        }
     }
 
     /// Takes the annotated type trees of one span and type as one, the first typed: a type tree
