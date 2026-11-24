@@ -5,9 +5,10 @@
 
 use super::boxes::boxed;
 use super::delambdafy::{THIS, var_def};
+use super::lambda_kinds::LambdaKind;
 use super::refs::Qualifier;
-use super::{Gen, ir, unsupported};
-use lower::{Known, Result};
+use super::{Gen, ir};
+use lower::Result;
 use sjsir::{
     ArrayTypeRef, BaseTypeRef, ClassName, Closure, ClosureFlags, LocalIdent, LocalName, MethodName,
     NewLambdaDescriptor, ParamDef, Position, SimpleMethodName, Tree, TreeKind, Type, TypeRef,
@@ -20,16 +21,6 @@ use typer::tpd::{TNodeId, Tree as T};
 const ABSTRACT_FUNCTION: &str = "scala.runtime.AbstractFunction";
 /// The prefix of the function classes `scala.FunctionN`.
 const FUNCTION: &str = "scala.Function";
-
-/// What a lambda implements.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum LambdaKind {
-    /// `scala.FunctionN`.
-    Function,
-    Xxl,
-    /// A JS function type, an arrow function.
-    Js,
-}
 
 impl Gen<'_, '_> {
     /// Generates closure `t` as a lambda of its function class (dotty's `genClosure`): a typed
@@ -61,7 +52,16 @@ impl Gen<'_, '_> {
         let closure = self.gen_typed_closure(t, (target, static_, env.len()), captures, (xxl, &pos));
         self.locals = outer;
         let mut closure = closure?;
-        if kind == LambdaKind::Js {
+        if kind == LambdaKind::ThisFunction && !closure.params.is_empty() {
+            let closure = this_function(closure, &pos);
+            return Ok(Tree::new(TreeKind::Closure(Box::new(closure)), pos));
+        }
+        if kind == LambdaKind::ThisFunction {
+            let message =
+                "The SAM or apply method for a js.ThisFunction must have a leading non-varargs parameter";
+            self.l.report_error(self.l.tpd.span(t), message);
+        }
+        if matches!(kind, LambdaKind::Js | LambdaKind::ThisFunction) {
             closure.flags = ClosureFlags::ARROW;
             return Ok(Tree::new(TreeKind::Closure(Box::new(closure)), pos));
         }
@@ -143,33 +143,20 @@ impl Gen<'_, '_> {
             capture_values,
         })
     }
+}
 
-    /// Classifies closure `t` of type tree `tpt` by the class it implements; a closure without
-    /// type tree implements the `FunctionN` of its arity. Refuses other Scala classes, a
-    /// `js.ThisFunction` and a JS function type whose method has a repeated parameter.
-    fn lambda_kind(&mut self, t: TNodeId, tpt: Option<TNodeId>) -> Result<LambdaKind> {
-        let Some(tpt) = tpt else { return Ok(LambdaKind::Function) };
-        let tpe = self.l.tpd.tpe(tpt);
-        let class = self.l.u.class_symbol(tpe);
-        let at = self.l.tpd.span(t);
-        if let Some(c) = class.filter(|&c| self.is_js_type(c)) {
-            if self.l.u.linearization(c).iter().any(|&b| self.l.is_known(b, Known::JsThisFunction)) {
-                return unsupported(at, "a lambda of a js.ThisFunction on Scala.js");
-            }
-            let sam = lower::abstract_methods(self.l, c);
-            if sam.into_iter().any(|m| self.repeated_params(m).contains(&true)) {
-                return unsupported(at, "a JS function lambda with a repeated parameter on Scala.js");
-            }
-            return Ok(LambdaKind::Js);
-        }
-        match class.map(|c| self.l.u.full_name(c)).as_deref() {
-            Some(tasty::defn::FUNCTION_XXL) => Ok(LambdaKind::Xxl),
-            Some(c) if c.strip_prefix(FUNCTION).is_some_and(|n| n.parse::<usize>().is_ok()) => {
-                Ok(LambdaKind::Function)
-            }
-            _ => unsupported(at, "a lambda of a class other than FunctionN on Scala.js"),
-        }
-    }
+/// Turns typed `closure` of a `js.ThisFunction` at `pos` into a JS function whose `this` its first
+/// parameter stands for.
+fn this_function(mut closure: Closure, pos: &Position) -> Closure {
+    let this_param = closure.params.remove(0);
+    let at = this_param.pos.clone();
+    let this =
+        Tree::new(TreeKind::VarRef { name: LocalName::this(), tpe: this_param.ptpe.clone() }, at.clone());
+    let this_def = var_def(this_param, this, &at);
+    let body = std::mem::replace(&mut closure.body, Tree::new(TreeKind::Skip, pos.clone()));
+    closure.body = Tree::block(vec![this_def, body], pos.clone());
+    closure.flags = ClosureFlags::FUNCTION;
+    closure
 }
 
 /// Refers to type `Object[]`.

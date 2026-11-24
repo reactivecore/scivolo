@@ -3,6 +3,7 @@
 //! The checks of `PrepJSInterop` on native JS classes, objects, traits, vals and defs and their
 //! members, reported as dotty reports them.
 
+mod constructor_of;
 mod global_names;
 mod imports;
 mod load_spec_args;
@@ -33,7 +34,8 @@ const LOAD_SPECS: [(&str, &str); 3] =
 /// local class or one not extending `js.Any`, the load spec annotations of native JS types, vals
 /// and defs (`checkJSNativeDefinition`, `checkJSNativeLoadSpecOf`) and on other definitions
 /// (`checkJSNativeSpecificAnnotsOnNonJSNative`), native vals and defs outside static Scala
-/// objects, and the members of native JS types that do not call `js.native`.
+/// objects, and the members of native JS types that do not call `js.native`; rewrites
+/// `js.constructorOf` and `js.ConstructorTag.materialize`.
 pub fn check(l: &mut Lower, root: TNodeId) {
     let defs = l.tpd.fold(Vec::new(), root, &mut |mut out, t| {
         if let Tree::TypeDef { .. } | Tree::ValDef { .. } | Tree::DefDef { .. } = l.tpd.tree(t)
@@ -52,6 +54,7 @@ pub fn check(l: &mut Lower, root: TNodeId) {
             (true, true) => check_native_class(l, t, s),
         }
     }
+    constructor_of::rewrite(l, root);
 }
 
 /// Checks that non-native definition `s` at `at` has no load spec annotation, reported at the

@@ -29,6 +29,8 @@ enum JsPrimitive {
     UnwrapFromThrowable,
     /// `js.|.from` and `js.|.fromTypeConstructor`: their first argument.
     UnionFrom,
+    /// `runtime.constructorOf(classOf[C])`.
+    ConstructorOf,
     /// A primitive this backend does not generate yet.
     Refused,
 }
@@ -46,7 +48,7 @@ const PRIMITIVES: [(&str, &str, JsPrimitive); 29] = [
     ("scala.scalajs.js.new$", "target", JsPrimitive::Refused),
     ("scala.scalajs.js.import$", "apply", JsPrimitive::Refused),
     ("scala.scalajs.js.import$", "meta", JsPrimitive::Refused),
-    ("scala.scalajs.runtime.package$", "constructorOf", JsPrimitive::Refused),
+    ("scala.scalajs.runtime.package$", "constructorOf", JsPrimitive::ConstructorOf),
     ("scala.scalajs.runtime.package$", "createInnerJSClass", JsPrimitive::Refused),
     ("scala.scalajs.runtime.package$", "createLocalJSClass", JsPrimitive::Refused),
     ("scala.scalajs.runtime.package$", "withContextualJSClassValue", JsPrimitive::Refused),
@@ -120,6 +122,7 @@ impl Gen<'_, '_> {
                 unary(UnaryOp::UnwrapFromThrowable, checked, &pos)
             }
             JsPrimitive::UnionFrom => self.gen_expr(args[0])?,
+            JsPrimitive::ConstructorOf => self.gen_constructor_of(args[0], (at, pos.clone()))?,
             JsPrimitive::Refused => {
                 let name = self.l.u.symbol(m).name.clone();
                 return unsupported(at, format!("the Scala.js primitive `{name}`"));

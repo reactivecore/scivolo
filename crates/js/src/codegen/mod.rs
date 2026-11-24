@@ -28,6 +28,7 @@ mod js_members;
 mod js_new;
 mod js_primitives;
 mod js_types;
+mod lambda_kinds;
 mod lambdas;
 mod locals;
 mod method;

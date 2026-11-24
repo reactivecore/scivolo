@@ -444,7 +444,7 @@ impl<'a> Lower<'a> {
 
     /// Reports compile error `message` at `at`, as dotty's `report.error` in a phase or backend
     /// does; the unit is then refused with its errors.
-    pub fn report_error(&mut self, at: Span, message: impl Into<String>) {
+    pub fn report_error(&mut self, at: Span, message: impl Into<syntax::diag::Message>) {
         let message = message.into();
         match at.exists() {
             true => self.warnings.error_at(at.start(), at.end(), at.point(), message),
