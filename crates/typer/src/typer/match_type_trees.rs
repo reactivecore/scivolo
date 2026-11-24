@@ -160,25 +160,6 @@ impl Typer<'_> {
         Some(TypedCase { case: self.u.intern_lambda(binder, &params, result), body, captures, trees })
     }
 
-    /// Makes each reference to one of `captures` in pattern type tree `tree` the type variable's
-    /// definition, `t @ _` bounded as the variable.
-    fn bind_captures(&mut self, tree: TNodeId, captures: &[SymbolId]) {
-        let node = self.tpd.get(tree);
-        if let (&T::Ident { name }, Some(sym)) = (&node.tree, node.sym)
-            && captures.contains(&sym)
-        {
-            let (span, bounds) = (node.span, self.u.info(sym));
-            let wildcard = TName { name: self.name(nme::WILDCARD), is_type: false };
-            let body = self.tpd.node(T::Ident { name: wildcard }, span, Some(bounds), None);
-            let node = self.tpd.get_mut(tree);
-            (node.tree, node.tpe) = (T::Bind { name, body }, Some(bounds));
-            return;
-        }
-        for c in self.tpd.children(tree).into_iter().collect::<Vec<_>>() {
-            self.bind_captures(c, captures);
-        }
-    }
-
     /// A type variable `name` of a match type case, unbounded, entered in `level` if given.
     fn capture_symbol(&mut self, name: &str, ctx: Ctx, level: Option<LevelId>) -> SymbolId {
         let sym = self.syms.define(self.u, name, Kind::Type, ctx.owner, CASE);
