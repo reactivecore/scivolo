@@ -147,7 +147,7 @@ fn steps<'p>(l: &Lower, t: TNodeId, pending: &'p Pending) -> Vec<Step<'p>> {
 }
 
 /// The class whose `this` the prefix of reference type `tpe` starts with, through non-static
-/// members (dotty's `captureImplicitThis`).
+/// members, a lifted local class counting as not static (dotty's `captureImplicitThis`).
 fn implicit_this(l: &Lower, tpe: Option<TypeId>) -> Option<SymbolId> {
     match *l.u.ty(tpe?) {
         Type::Sym(prefix, s) if l.u.symbol(s).kind.is_term() && !is_static(l.u, s) => {

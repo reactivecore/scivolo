@@ -99,6 +99,11 @@ fn context_function_results_called_with_named_arguments_take_the_context_argumen
 }
 
 #[test]
+fn lambdas_in_local_objects_using_inherited_members_take_this() {
+    runs_on_the_jvm("localobjectlambda", "Test");
+}
+
+#[test]
 fn blocks_selecting_structural_members_of_local_selectables_run() {
     runs_on_the_jvm("selectableblock", "Test");
 }
