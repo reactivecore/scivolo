@@ -23,11 +23,11 @@ impl Universe {
     }
 
     /// Selects among members `found` of class `owner` those `jdk_lacks` finds, each member
-    /// checked once: methods and values, not objects nor members entered from class files. The
-    /// others take their types from the JDK (`take_jdk_type`), and are signature polymorphic where
-    /// the JDK's are (javalib's `VarHandle.compareAndSet`). The JDK's members of their name that
-    /// none of them declares are entered beside them (`JarFile`'s constructor taking a
-    /// `Runtime.Version`).
+    /// checked once: methods, values and class parameters, not objects nor members entered from
+    /// class files. The others take their types from the JDK (`take_jdk_type`), and are signature
+    /// polymorphic where the JDK's are (javalib's `VarHandle.compareAndSet`). The JDK's members of
+    /// their name that none of them declares are entered beside them (`JarFile`'s constructor
+    /// taking a `Runtime.Version`).
     pub fn jdk_lacking(&mut self, owner: SymbolId, found: &[SymbolId]) -> Vec<SymbolId> {
         let fresh: Vec<SymbolId> =
             found.iter().copied().filter(|&m| self.jdk_checked.insert(m) && self.is_api_term(m)).collect();

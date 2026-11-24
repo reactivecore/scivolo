@@ -11,11 +11,15 @@ use syntax::ast::NodeId;
 use tasty::tags::PRIVATE;
 use tasty::{SymbolId, TypeId};
 
+/// How dotty shows the class of the top-level definitions of the empty package.
+const TOP_LEVEL_OF_EMPTY: &str = "the top-level definitions in package <empty>";
+
 impl Typer<'_> {
-    /// `CannotBeAccessed` for selection `id` of `sym` through `prefix` in `ctx`, if `sym` is the
-    /// only constructor of a class of the empty package, private but not `private[C]`, and
+    /// Reports `CannotBeAccessed` for selection `id` of `sym` through `prefix` in `ctx`, if `sym`
+    /// is the only constructor of a class of the empty package, private but not `private[C]`, and
     /// inaccessible there, outside its subclasses: `new L(x)` of `class L private[this] (x: Long)`
-    /// in object `L`. `None` for another member or where it is accessible.
+    /// in object `L`. `None` for another member, where it is accessible, or from an anonymous
+    /// class.
     pub fn inaccessible_constructor(
         &mut self,
         id: NodeId,
@@ -43,9 +47,21 @@ impl Typer<'_> {
 
         let name = self.u.symbol(class).name.clone();
         let from = self.enclosing_class(ctx.owner)?;
-        let from = self.shown_class(from);
+        let from = self.shown_from(from)?;
         let pre = self.u.show_user(prefix);
         Some(self.error(id, super::errors::private_constructor(&name, &pre, &from)))
+    }
+
+    /// Class `c` of the empty package as dotty shows where an access is from: `object Q`, `the
+    /// top-level definitions in package <empty>`; `None` for an anonymous class.
+    fn shown_from(&self, c: SymbolId) -> Option<String> {
+        let owner = self.u.symbol(c).owner?;
+        if self.u.is_package_object(c) {
+            return self.is_empty_package(owner).then(|| TOP_LEVEL_OF_EMPTY.to_owned());
+        }
+        let name = &self.u.symbol(c).name;
+        let name = if self.u.is_module_class(c) { name.strip_suffix('$').unwrap_or(name) } else { name };
+        (!name.contains('$')).then(|| self.shown_class(c))
     }
 
     /// Whether class `c` is a trait or an object's class.

@@ -1025,6 +1025,14 @@ object L:
                 "constructor P cannot be accessed as a member of P from object Q.
   private constructor P can only be accessed from class P.",
             ),
+            (
+                "class P private (val x: Int)\ndef bad: P = new P(1)\n",
+                "constructor P cannot be accessed as a member of P from the top-level definitions in package <empty>.",
+            ),
+            (
+                "class P private (val x: Int)\nobject Q:\n  val f = new Object:\n    def g: P = new P(1)\n",
+                "unsupported inaccessible member",
+            ),
         ],
         &["final class L private (val x: Long) extends AnyVal
 object L:
