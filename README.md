@@ -7,7 +7,7 @@ A Scala 3.9 interpreter and compiler for scripts, written in Rust, with no JVM.
 - Has its own frontend: dotty's parser, typer and lowering phases, ported to Rust.
 - Has a second backend, `scivolo-jvm`: class files, TASTy and jars for the JVM, from the same
   frontend.
-- Has a third backend, `scivolo-js`: Scala.js IR for plain Scala (no JavaScript interop yet),
+- Has a third backend, `scivolo-js`: Scala.js IR for Scala and part of the JavaScript interop,
   linked into JavaScript by the bundled Scala.js linker.
 
 ## Status of the project
@@ -81,7 +81,8 @@ Features:
 - [x] Startup from a heap snapshot
 - [x] JVM backend: class files, TASTy and jars; JDK classes read from the JDK's class files
 - [x] Scala.js backend for plain Scala: Scala.js IR, class files and TASTy, linked by `scala-js-ld`
-- [ ] Scala.js: JavaScript interop, an own linker
+- [x] Scala.js interop: `js.Dynamic`, native JS types, `@JSImport`, non-native JS classes
+- [ ] Scala.js: the rest of the interop (nested JS classes, exports), an own linker
 - [ ] Typer: the rest of Scala 3 (match types in part; GADTs, capture checking)
 - [ ] Macros: the rest of `Quotes`
 - [ ] OS threads
