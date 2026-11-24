@@ -4,12 +4,13 @@
 //! their definitions and uses (dotty's `genJSNativeMemberDef`, `genJSNativeMemberSelectOrCall`).
 
 use super::Gen;
+use super::js_args::is_constructor_default_getter;
 use lower::Result;
-use names::name_kinds::{DEFAULT_GETTER, DEFAULT_GETTER_INIT};
+use names::name_kinds::DEFAULT_GETTER;
 use sjsir::{JsNativeMemberDef, MemberFlags, MemberNamespace, Position, Tree, TreeKind};
 use syntax::ast::Span;
 use tasty::{Kind, SymbolId};
-use typer::tpd::TNodeId;
+use typer::tpd::{TNodeId, Tree as T};
 
 impl Gen<'_, '_> {
     /// Tells whether member `m` of a Scala class is a native JS val or def.
@@ -30,7 +31,8 @@ impl Gen<'_, '_> {
             return true;
         }
         let name = self.l.u.symbol(m).name.clone();
-        let Some((method, _)) = name.split_once(DEFAULT_GETTER).filter(|(n, _)| *n != DEFAULT_GETTER_INIT)
+        let Some((method, _)) =
+            name.split_once(DEFAULT_GETTER).filter(|_| !is_constructor_default_getter(&name))
         else {
             return false;
         };
@@ -77,6 +79,33 @@ impl Gen<'_, '_> {
         };
         self.native_members.push(member);
         Ok(true)
+    }
+
+    /// Tells whether `dd` is a default getter of a Scala object the IR leaves out (dotty's
+    /// `isIgnorableDefaultParam`): of the constructor of its native JS companion class, or
+    /// `= js.native` of a native JS def.
+    pub fn is_ignorable_default_param(&mut self, dd: TNodeId) -> bool {
+        let (Some(m), T::DefDef { rhs, .. }) = (self.l.tpd.sym(dd), self.l.tpd.tree(dd).clone()) else {
+            return false;
+        };
+        let name = self.l.u.symbol(m).name.clone();
+        let Some(owner) = self.l.u.symbol(m).owner.filter(|&o| self.l.u.is_module_class(o)) else {
+            return false;
+        };
+        if !name.contains(DEFAULT_GETTER) {
+            return false;
+        }
+        if is_constructor_default_getter(&name) {
+            return self.l.u.companion_class(owner).is_some_and(|c| self.is_native_js(c));
+        }
+        let native_rhs = rhs.is_some_and(|r| {
+            let fun = match *self.l.tpd.tree(r) {
+                T::Apply { fun, .. } => self.called_fun(fun),
+                _ => r,
+            };
+            self.l.tpd.sym(fun).is_some_and(|f| self.is_js_native_stub(f))
+        });
+        !self.is_js_type(owner) && self.is_of_native_def(m) && native_rhs
     }
 
     /// Generates reference or call `t` of native JS val or def `m` with `args` (dotty's

@@ -19,6 +19,14 @@ const TO_JS_VAR_ARGS: &str = "toJSVarArgs";
 const JS_ARRAY: &str = "scala.scalajs.js.Array";
 const NIL: &str = "scala.collection.immutable.Nil";
 
+/// Tells whether `name` is the name of a default getter of a constructor, `<init>$default$N` or
+/// encoded.
+pub fn is_constructor_default_getter(name: &str) -> bool {
+    [DEFAULT_GETTER_INIT, names::nme::CONSTRUCTOR]
+        .iter()
+        .any(|p| name.strip_prefix(p).is_some_and(|rest| rest.starts_with(DEFAULT_GETTER)))
+}
+
 impl Gen<'_, '_> {
     /// Generates the arguments `args` of a call of JS member `m` (dotty's `genActualJSArgs`): each
     /// boxed to a JS value, the elements of an array literal passed to a repeated parameter one by
@@ -107,7 +115,7 @@ impl Gen<'_, '_> {
             return false;
         }
         let Some(owner) = self.l.u.symbol(m).owner else { return false };
-        if name.starts_with(DEFAULT_GETTER_INIT) {
+        if is_constructor_default_getter(&name) {
             return self.l.u.companion_class(owner).is_some_and(|c| self.is_js_type(c));
         }
         match self.is_js_type(owner) {

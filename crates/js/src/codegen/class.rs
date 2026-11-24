@@ -64,7 +64,8 @@ impl Gen<'_, '_> {
             if static_field || class_init {
                 return unsupported(self.l.tpd.span(stat), "a @static field on Scala.js");
             }
-            if self.add_js_native_member_def(stat, template.constr)? {
+            if self.add_js_native_member_def(stat, template.constr)? || self.is_ignorable_default_param(stat)
+            {
                 continue;
             }
             match self.l.tpd.tree(stat) {
