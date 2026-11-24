@@ -27,15 +27,12 @@ struct JsCall {
 
 impl Gen<'_, '_> {
     /// Generates call `t` of member `m` of a JS type through `fun` with `args` (dotty's JS case
-    /// of `genNormalApply`). Refuses a member of a non-native JS class and a call through a
-    /// prefix dotty's `desugarIdent` does not make.
+    /// of `genNormalApply`): a private member of a non-native JS class statically with its
+    /// receiver first. Refuses a call through a prefix dotty's `desugarIdent` does not make.
     pub fn gen_js_apply(&mut self, t: TNodeId, fun: TNodeId, args: &[TNodeId], stat: bool) -> Result<Tree> {
         let at = self.l.tpd.span(t);
         let member = self.l.tpd.sym(fun).expect("a called method");
         let owner = self.l.u.symbol(member).owner.expect("a member's class");
-        if !self.is_native_js(owner) && !self.l.u.is_trait(owner) {
-            return unsupported(at, "a call of a member of a non-native JS class on Scala.js");
-        }
         let receiver = match *self.l.tpd.tree(fun) {
             T::Select { qualifier, .. } => Qualifier::Tree(qualifier),
             _ => match self.ident_prefix(fun) {
@@ -43,6 +40,12 @@ impl Gen<'_, '_> {
                 None => return unsupported(at, "a call of a JS member of a path on Scala.js"),
             },
         };
+        if self.is_non_native_js_class(owner) && !self.is_js_exposed(member) {
+            let pos = self.pos_of(t);
+            let mut all = vec![self.gen_qualifier(receiver)?];
+            all.extend(self.gen_args(member, args)?);
+            return self.apply_static(member, all, &pos);
+        }
         let receiver = self.gen_receiver(receiver)?;
         let args = self.gen_js_args(member, args)?;
         let pos = self.pos_of(t);

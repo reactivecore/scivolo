@@ -1,21 +1,23 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/backend/sjs/JSCodeGen.scala
 //! The arguments of calls of JS members (dotty's `genActualJSArgs`, `genJSRepeatedParam`,
-//! `isJSDefaultParam`).
+//! `isJSDefaultParam`, `genJSArrayToVarArgs`).
 
 use super::args::{RUNTIME_PACKAGE, SEQ};
 use super::{Gen, ir, unsupported};
 use lower::Result;
 use names::name_kinds::{DEFAULT_GETTER, DEFAULT_GETTER_INIT};
 use sjsir::{
-    ApplyFlags, ClassName, MethodIdent, MethodName, SimpleMethodName, Tree, TreeKind, TreeOrJsSpread, Type,
-    TypeRef,
+    ApplyFlags, ClassName, MethodIdent, MethodName, Position, SimpleMethodName, Tree, TreeKind,
+    TreeOrJsSpread, Type, TypeRef,
 };
 use tasty::{Erased, SymbolId};
 use typer::tpd::{TNodeId, Tree as T};
 
 /// The method of `RUNTIME_PACKAGE` converting a sequence to a JS array.
 const TO_JS_VAR_ARGS: &str = "toJSVarArgs";
+/// The method of `RUNTIME_PACKAGE` converting a JS array to a sequence.
+const TO_SCALA_VAR_ARGS: &str = "toScalaVarArgs";
 const JS_ARRAY: &str = "scala.scalajs.js.Array";
 const NIL: &str = "scala.collection.immutable.Nil";
 
@@ -122,5 +124,18 @@ impl Gen<'_, '_> {
             true => self.is_native_js(owner) || self.l.u.is_trait(owner),
             false => self.l.u.is_module_class(owner) && self.is_of_native_def(m),
         }
+    }
+
+    /// Converts JS array `arr` to a sequence (dotty's `genJSArrayToVarArgs`).
+    pub fn gen_js_array_to_var_args(&mut self, arr: Tree, pos: &Position) -> Result<Tree> {
+        let simple = ir(SimpleMethodName::new(TO_SCALA_VAR_ARGS))?;
+        let params = vec![TypeRef::Class(ir(ClassName::new(JS_ARRAY))?)];
+        let name = ir(MethodName::new(simple, params, TypeRef::Class(ir(ClassName::new(SEQ))?)))?;
+        let receiver =
+            Box::new(Tree::new(TreeKind::LoadModule(ir(ClassName::new(RUNTIME_PACKAGE))?), pos.clone()));
+        let method = MethodIdent { name, pos: pos.clone() };
+        let tpe = Type::Class { name: ir(ClassName::new(SEQ))?, nullable: true, exact: false };
+        let kind = TreeKind::Apply { flags: ApplyFlags::default(), receiver, method, args: vec![arr], tpe };
+        Ok(Tree::new(kind, pos.clone()))
     }
 }

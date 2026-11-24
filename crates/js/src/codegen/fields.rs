@@ -4,11 +4,11 @@
 //! `genClassFields`).
 
 use super::encode::{NOTHING_CLASS, signature_type_ref};
-use super::{Gen, ir};
+use super::{Gen, ir, unsupported};
 use lower::Result;
 use sjsir::{
-    AnyFieldDef, ClassName, FieldDef, MemberFlags, MemberNamespace, MethodDef, MethodIdent, MethodName,
-    OptimizerHints, SimpleMethodName, Tree, TreeKind, Type, Version,
+    AnyFieldDef, ClassName, FieldDef, JsFieldDef, MemberFlags, MemberNamespace, MethodDef, MethodIdent,
+    MethodName, OptimizerHints, SimpleMethodName, Tree, TreeKind, Type, Version,
 };
 use tasty::SymbolId;
 use tasty::tags::{MUTABLE, STATIC};
@@ -34,12 +34,24 @@ impl Gen<'_, '_> {
             let member_flags =
                 MemberFlags::default().with_mutable(static_ || flags.has(MUTABLE)).with_namespace(namespace);
             let erased = self.symbol_erasure(f);
+            let js_class = self.class.is_some_and(|c| self.is_non_native_js_class(c));
+            if js_class && let tasty::Erased::Value(..) = erased {
+                return unsupported(
+                    self.l.tpd.span(stat),
+                    "a field of a value class in a non-native JS class",
+                );
+            }
             let ftpe = match self.ir_type(&erased)? {
                 Type::Nothing => {
                     Type::Class { name: ir(ClassName::new(NOTHING_CLASS))?, nullable: true, exact: false }
                 }
                 t => t,
             };
+            if js_class && self.is_js_exposed(f) {
+                let name = self.field_js_name(f, &pos)?;
+                fields.push(AnyFieldDef::JsField(JsFieldDef { flags: member_flags, name, ftpe, pos }));
+                continue;
+            }
             let name = self.field_ident(f, &pos)?;
             let original_name = self.original_name_of(f);
             fields.push(AnyFieldDef::Field(FieldDef { flags: member_flags, name, original_name, ftpe, pos }));

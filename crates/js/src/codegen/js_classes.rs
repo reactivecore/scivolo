@@ -130,7 +130,7 @@ impl Gen<'_, '_> {
     }
 
     /// Determines the JS name of `sym` (dotty's `jsName`): its `@JSName`, else its name.
-    fn js_name(&mut self, sym: SymbolId, span: Span) -> Result<String> {
+    pub fn js_name(&mut self, sym: SymbolId, span: Span) -> Result<String> {
         if !self.l.u.is_annotated(sym, JS_NAME_ANNOT) {
             return Ok(default_js_name(&self.l.u.symbol(sym).name));
         }

@@ -34,6 +34,7 @@ impl Gen<'_, '_> {
             Some(local) => {
                 Tree::new(TreeKind::VarRef { name: LocalName::new(local).expect("a local"), tpe }, pos)
             }
+            None if tpe == Type::Any => Tree::new(TreeKind::VarRef { name: LocalName::this(), tpe }, pos),
             None => Tree::new(TreeKind::VarRef { name: LocalName::this(), tpe: tpe.to_non_nullable() }, pos),
         }
     }
@@ -147,6 +148,9 @@ impl Gen<'_, '_> {
         }
         let field = self.field(s, q, pos.clone())?;
         let erased = self.symbol_erasure(s);
+        if self.l.u.symbol(s).owner.is_some_and(|o| self.is_non_native_js_class(o)) {
+            return self.js_unbox(field, &erased, Span::NONE, pos);
+        }
         match self.ir_type(&erased)? {
             Type::Nothing => self.as_instance_of(field, &Type::Nothing, pos),
             _ => Ok(field),
@@ -178,6 +182,10 @@ impl Gen<'_, '_> {
     /// `Nothing$`, which reads unbox.
     pub fn field(&mut self, f: SymbolId, q: Qualifier, pos: Position) -> Result<Tree> {
         let qualifier = self.gen_qualifier(q)?;
+        let owner = self.l.u.symbol(f).owner.expect("a field's class");
+        if self.is_non_native_js_class(owner) {
+            return self.js_class_field(f, qualifier, pos);
+        }
         let erased = self.symbol_erasure(f);
         let tpe = match self.ir_type(&erased)? {
             Type::Nothing => {

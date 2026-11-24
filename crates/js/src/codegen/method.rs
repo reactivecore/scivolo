@@ -91,13 +91,18 @@ impl Gen<'_, '_> {
             return Ok(m);
         }
         let flags = self.l.u.symbol(sym).flags;
-        m.flags = m.flags.with_namespace(match (flags.has(STATIC), flags.has(PRIVATE)) {
+        let js_class = self.class.is_some_and(|c| self.is_non_native_js_class(c));
+        m.flags = m.flags.with_namespace(match (flags.has(STATIC) || js_class, flags.has(PRIVATE)) {
             (true, true) => MemberNamespace::PrivateStatic,
             (true, false) => MemberNamespace::PublicStatic,
             (false, true) => MemberNamespace::Private,
             (false, false) => MemberNamespace::Public,
         });
         m.pos = self.pos_of(rhs);
+        if js_class && !flags.has(STATIC) {
+            let this = self.js_this_param(&m.pos)?;
+            m.args.insert(0, this);
+        }
         let body = match m.result_type {
             Type::Void => self.gen_stat(rhs)?,
             _ => self.gen_expr(rhs)?,

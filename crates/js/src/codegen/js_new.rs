@@ -13,7 +13,7 @@ use typer::tpd::{TNodeId, Tree as T};
 impl Gen<'_, '_> {
     /// Generates `new` of JS class `class` with constructor `ctor` and `args` (dotty's
     /// `genNewJSClass` of a static class): `{}` and `[]` for `js.Object` and `js.Array` without
-    /// arguments, else `new` of its constructor. Refuses a non-native JS class.
+    /// arguments, else `new` of its constructor.
     pub fn gen_new_js(
         &mut self,
         class: SymbolId,
@@ -21,9 +21,6 @@ impl Gen<'_, '_> {
         args: &[TNodeId],
         (at, pos): (Span, Position),
     ) -> Result<Tree> {
-        if !self.is_native_js(class) {
-            return unsupported(at, "a non-native JS class on Scala.js");
-        }
         if args.is_empty() && self.l.is_known(class, Known::JsObject) {
             return Ok(Tree::new(TreeKind::JsObjectConstr(Vec::new()), pos));
         }
@@ -46,7 +43,7 @@ impl Gen<'_, '_> {
 
     /// Generates `runtime.constructorOf(classOf[C])` of argument `arg` (dotty's
     /// `resolveReifiedJSClassSym` and `genLoadJSConstructor`): the constructor of class `C`.
-    /// Refuses a non-native JS class and a class an object or a trait, which dotty reported.
+    /// Refuses a class an object or a trait, which dotty reported.
     pub fn gen_constructor_of(&mut self, arg: TNodeId, (at, pos): (Span, Position)) -> Result<Tree> {
         let T::ClassLiteral { tpe } = *self.l.tpd.tree(arg) else {
             return unsupported(at, "runtime.constructorOf of other than a class literal on Scala.js");
@@ -56,9 +53,6 @@ impl Gen<'_, '_> {
         let Some(class) = class.filter(|&c| !self.l.u.is_trait(c) && !self.l.u.is_module_class(c)) else {
             return unsupported(at, "js.constructorOf of a type other than a class on Scala.js");
         };
-        if !self.is_native_js(class) {
-            return unsupported(at, "js.constructorOf of a non-native JS class on Scala.js");
-        }
         self.load_js_constructor(class, at, &pos)
     }
 

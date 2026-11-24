@@ -23,7 +23,7 @@ const JS_ANNOTATIONS: [&str; 5] = [
 impl Gen<'_, '_> {
     /// Generates class definition `td`, a native JS type's without members, and the class of the
     /// static forwarders of a top-level object without companion; nothing for the primitives and
-    /// `Array`. Refuses non-native JS classes, JS exports and `@static` fields.
+    /// `Array`. Refuses JS exports and `@static` fields.
     pub fn gen_class(&mut self, td: TNodeId) -> Result<(Option<ClassDef>, Option<ClassDef>)> {
         let sym = self.l.tpd.sym(td).expect("a class definition's symbol");
         let primitive = sym == self.l.u.defn().unit || self.l.primitive_of_class(sym).is_some();
@@ -31,14 +31,16 @@ impl Gen<'_, '_> {
             return Ok((None, None));
         }
         let (span, js) = (self.l.tpd.span(td), self.is_js_type(sym));
-        if js && !self.is_native_js(sym) && !self.l.u.is_trait(sym) {
-            return unsupported(span, "a non-native JS class (a class extending js.Any without @js.native)");
-        }
         self.check_js_annotations(sym, td)?;
         self.file = self.l.sources.index(span.point());
         self.class = Some(sym);
         self.delambdafy = HashMap::new();
         let pos = self.pos(span);
+        if self.is_non_native_js_class(sym) {
+            let mut class = self.gen_non_native_js_class(td, sym, &pos)?;
+            ir(sjsir::hash_class_def(&mut class))?;
+            return Ok((Some(class), None));
+        }
         let methods = if js { Vec::new() } else { self.gen_members(td)? };
         let (mut class, forwarder_class) = match self.l.u.is_trait(sym) {
             _ if js => (self.gen_raw_js_class_data(sym, span, &pos)?, None),

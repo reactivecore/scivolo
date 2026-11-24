@@ -135,10 +135,15 @@ impl Gen<'_, '_> {
     }
 
     /// Determines the IR name of method `m` (dotty's `encodeMethodSym`): its erased parameter
-    /// types and result, `<init>` for a class constructor, `$init$` for a trait's.
+    /// types and result, `<init>` for a class constructor, `$init$` for a trait's; a method of a
+    /// non-native JS class first takes its class, its explicit `this`.
     pub fn method_name(&mut self, m: SymbolId) -> Result<MethodName> {
         let (params, result) = self.l.u.erased_method(m);
-        let params = params.iter().map(signature_type_ref).collect::<Result<Vec<_>>>()?;
+        let mut params = params.iter().map(signature_type_ref).collect::<Result<Vec<_>>>()?;
+        let owner = self.l.u.symbol(m).owner.expect("a method's owner");
+        if self.is_non_native_js_class(owner) && !self.l.u.symbol(m).flags.has(tasty::tags::STATIC) {
+            params.insert(0, TypeRef::Class(self.class_name(owner)?));
+        }
         let constructor = self.l.u.is_constructor(m);
         let result = if constructor { TypeRef::VOID } else { signature_type_ref(&result)? };
         let simple = match constructor {
