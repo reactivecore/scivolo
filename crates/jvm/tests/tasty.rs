@@ -387,11 +387,10 @@ fn library_annotations_pickle_as_dotty_s() {
     }
 }
 
-/// A named tuple type of tests/jvm/tastylib/exportedaliases/lib.scala, read from its TASTy, reduces
-/// through the export forwarders of match type aliases: use.scala selects a field of it.
-#[test]
-fn exported_match_aliases_reduce_from_tasty() {
-    let out = root().join("tmp/jvm-test/exportedaliases");
+/// Compiles tests/jvm/tastylib/`dir`/lib.scala, then use.scala against its TASTy, into
+/// tmp/jvm-test/`dir`; the output of `Use` on `java -Xverify:all`, `None` without java.
+fn lib_and_use_output(dir: &str) -> Option<String> {
+    let out = root().join("tmp/jvm-test").join(dir);
     let _ = std::fs::remove_dir_all(&out);
     let (lib, user) = (out.join("lib"), out.join("use"));
     let compile = |dest: &Path, flags: &[&str], source: &str| {
@@ -400,7 +399,7 @@ fn exported_match_aliases_reduce_from_tasty() {
             .args(flags)
             .arg("-d")
             .arg(dest)
-            .arg(format!("tests/jvm/tastylib/exportedaliases/{source}.scala"))
+            .arg(format!("tests/jvm/tastylib/{dir}/{source}.scala"))
             .output()
             .expect("running scivolo-jvm");
         assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
@@ -409,44 +408,40 @@ fn exported_match_aliases_reduce_from_tasty() {
     compile(&user, &["--cp", lib.to_str().expect("a path")], "use");
     if Command::new("java").arg("-version").output().is_err() {
         eprintln!("no java on the PATH: not run");
-        return;
+        return None;
     }
     let library = root().join("ref/libs/scala-library-3.9.0.jar");
     let classpath = format!("{}:{}:{}", user.display(), lib.display(), library.display());
     let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "Use"]).output().expect("java");
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
-    assert_eq!(String::from_utf8_lossy(&run.stdout), "1\n");
+    Some(String::from_utf8_lossy(&run.stdout).into_owned())
+}
+
+/// A named tuple type of tests/jvm/tastylib/exportedaliases/lib.scala, read from its TASTy, reduces
+/// through the export forwarders of match type aliases: use.scala selects a field of it.
+#[test]
+fn exported_match_aliases_reduce_from_tasty() {
+    if let Some(out) = lib_and_use_output("exportedaliases") {
+        assert_eq!(out, "1\n");
+    }
 }
 
 /// A higher-kinded type member of tests/jvm/tastylib/prefixmembers/lib.scala that a subclass
 /// bounds anew, read from its TASTy, has both bounds through a prefix of the subclass.
 #[test]
 fn overriding_higher_kinded_bounds_meet_from_tasty() {
-    let out = root().join("tmp/jvm-test/prefixmembers");
-    let _ = std::fs::remove_dir_all(&out);
-    let (lib, user) = (out.join("lib"), out.join("use"));
-    let compile = |dest: &Path, flags: &[&str], source: &str| {
-        let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
-            .current_dir(root())
-            .args(flags)
-            .arg("-d")
-            .arg(dest)
-            .arg(format!("tests/jvm/tastylib/prefixmembers/{source}.scala"))
-            .output()
-            .expect("running scivolo-jvm");
-        assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
-    };
-    compile(&lib, &[], "lib");
-    compile(&user, &["--cp", lib.to_str().expect("a path")], "use");
-    if Command::new("java").arg("-version").output().is_err() {
-        eprintln!("no java on the PATH: not run");
-        return;
+    if let Some(out) = lib_and_use_output("prefixmembers") {
+        assert_eq!(out, "Hole(1)\n");
     }
-    let library = root().join("ref/libs/scala-library-3.9.0.jar");
-    let classpath = format!("{}:{}:{}", user.display(), lib.display(), library.display());
-    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "Use"]).output().expect("java");
-    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
-    assert_eq!(String::from_utf8_lossy(&run.stdout), "Hole(1)\n");
+}
+
+/// A `summonFrom` with a wildcard case in an inline method of tests/jvm/tastylib/summonfrom/lib.scala,
+/// read from its TASTy, refers to `scala.implicit` and expands to either case: dotty prints the same.
+#[test]
+fn summon_from_bodies_read_from_tasty() {
+    if let Some(out) = lib_and_use_output("summonfrom") {
+        assert_eq!(out, "Int(1)\ns\n");
+    }
 }
 
 /// The `Fields` of the `Selectable` classes of tests/jvm/tastylib/selectablelib.jar, dotty's

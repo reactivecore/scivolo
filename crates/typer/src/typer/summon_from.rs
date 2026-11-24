@@ -11,7 +11,7 @@ use names::nme;
 use syntax::ast::modifiers::Modifiers;
 use syntax::ast::tree::MatchKind;
 use syntax::ast::{List, NodeId, TName, Tree};
-use tasty::{Flags, Kind, NOTHING, Type, TypeId};
+use tasty::{NOTHING, TypeId};
 
 impl Typer<'_> {
     /// `summonFrom(args)`: its one argument a pattern matching closure.
@@ -90,10 +90,7 @@ impl Typer<'_> {
         if let Some(t) = self.syms.implicit_scrutinee {
             return t;
         }
-        let sym = crate::special::special(self.u, self.defn.scala, "implicit", Kind::Type, Flags::default());
-        let bounds = self.u.intern_type(Type::Bounds(NOTHING, tasty::ANY));
-        self.u.set_info(sym, bounds);
-        let t = crate::defn::type_ref(self.u, sym);
+        let t = crate::special::implicit_scrutinee(self.u, self.defn.scala);
         self.syms.implicit_scrutinee = Some(t);
         t
     }
