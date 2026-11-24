@@ -1,4 +1,4 @@
-// refused: @js.native members may only call js.native.
+// refused: nativedefbody.scala:8:33: @js.native members may only call js.native.
 import scala.scalajs.js
 import scala.scalajs.js.annotation.JSGlobal
 

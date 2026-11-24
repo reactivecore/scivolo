@@ -1,4 +1,4 @@
-// refused: js.native may only be used as stub implementation in facade types
+// refused: jsnativestub.scala:5:15: js.native may only be used as stub implementation in facade types
 import scala.scalajs.js
 
 object Jsnativestub {

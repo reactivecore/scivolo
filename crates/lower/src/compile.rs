@@ -88,13 +88,14 @@ fn is_empty_unit(ast: &Ast, root: NodeId) -> bool {
     }
 }
 
-/// ` at LINE:COLUMN` of span `at` in `source`, if it has a position there.
+/// ` at LINE:COLUMN` of span `at` in `source`, if it has a position there, the column 0-based as
+/// dotty prints it.
 fn at_point(source: &SourceFile, at: Span) -> String {
     if !at.exists() || at.is_in_other_source() {
         return String::new();
     }
     let point = at.without_inlined_call().point();
-    format!(" at {}:{}", source.offset_to_line(point) + 1, source.column(point) + 1)
+    format!(" at {}:{}", source.offset_to_line(point) + 1, source.column(point))
 }
 
 /// The NIR files of typed unit `root`, one per top-level name, under the default settings.

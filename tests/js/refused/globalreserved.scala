@@ -1,4 +1,4 @@
-// refused: Invalid selection in the global scope of the reserved identifier name `class`.
+// refused: globalreserved.scala:5:66: Invalid selection in the global scope of the reserved identifier name `class`.
 import scala.scalajs.js
 
 object Globalreserved {

@@ -1,4 +1,4 @@
-// refused: Concrete members of JS native types may only call js.native.
+// refused: nativebody.scala:8:26: Concrete members of JS native types may only call js.native.
 import scala.scalajs.js
 import scala.scalajs.js.annotation.JSGlobal
 
