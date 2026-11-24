@@ -1033,3 +1033,34 @@ fn package_constructor_proxies_applied_beside_imported_terms_with_apply() {
     let selected = format!("{holder}{class}object Test:\n  def run = K.apply(\"y\")\n");
     check(&[(&applied, "unsupported constructor proxy shadowing a term")], &[&selected]);
 }
+
+#[test]
+fn object_private_constructors_called_from_the_companion() {
+    check(
+        &[
+            (
+                "final class L private[this] (val x: Long) extends AnyVal
+object L:
+  def make(x: Long): L = new L(x)\n",
+                "constructor L cannot be accessed as a member of L from object L.
+  private constructor L can only be accessed from class L.",
+            ),
+            (
+                "class P private (val x: Int)\nobject Q:\n  def make: P = new P(1)\n",
+                "constructor P cannot be accessed as a member of P from object Q.
+  private constructor P can only be accessed from class P.",
+            ),
+            (
+                "class P private (val x: Int)\ndef bad: P = new P(1)\n",
+                "constructor P cannot be accessed as a member of P from the top-level definitions in package <empty>.",
+            ),
+            (
+                "class P private (val x: Int)\nobject Q:\n  val f = new Object:\n    def g: P = new P(1)\n",
+                "unsupported inaccessible member",
+            ),
+        ],
+        &["final class L private (val x: Long) extends AnyVal
+object L:
+  def make(x: Long): L = new L(x)\n"],
+    );
+}

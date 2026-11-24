@@ -194,6 +194,9 @@ impl Typer<'_> {
             Ok(sym) => self.jdk_inherited(sym),
             Err(e) => return self.unchosen(id, e.what, pt),
         };
+        if let Some(error) = self.inaccessible_constructor(id, sym, qual_tpe, ctx) {
+            return error;
+        }
         if !converted && !self.is_accessible_from(sym, Some(qual_tpe), ctx) {
             if self.extension_visible(&text, ctx) {
                 return self.extension_select(id, qual, name, pt, ctx);

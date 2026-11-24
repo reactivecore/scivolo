@@ -1172,7 +1172,7 @@ fn a_javalib_member_the_jdk_lacks_is_not_found() {
         return;
     }
     let code = "object R { def f = java.lang.ProcessBuilder.nullFile }";
-    refuses("refusedjdk", code, "member not found");
+    refuses("refusedjdk", code, "value nullFile is not a member of object ProcessBuilder");
     let code = "object R { def f(m: java.util.HashMap[String, String]) = m.usingEntry }";
     refuses("refusedjdkhelper", code, "member not found");
 }
@@ -1532,4 +1532,9 @@ fn private_constructors_of_value_classes_are_public() {
 #[test]
 fn java_results_under_explicit_nulls_keep_their_generic_signatures() {
     runs_on_the_jvm("flexiblesignatures", "Test");
+}
+
+#[test]
+fn class_parameters_only_javalib_declares_are_not_members_of_jdk_classes() {
+    runs_on_the_jvm("jdkonlymembers", "jdkonlymembers");
 }

@@ -107,7 +107,8 @@ impl Typer<'_> {
             || matches!(full.as_str(), "scala" | "java.lang" | "scala.Predef$" | "scala.Predef")
     }
 
-    fn is_empty_package(&self, s: SymbolId) -> bool {
+    /// Whether `s` is the root or the empty package.
+    pub fn is_empty_package(&self, s: SymbolId) -> bool {
         let sym = self.u.symbol(s);
         sym.kind == Kind::Package
             && (sym.owner.is_none() || matches!(sym.name.as_str(), "" | nme::EMPTY_PACKAGE | nme::ROOT))

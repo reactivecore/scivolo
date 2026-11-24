@@ -7,6 +7,7 @@
 
 use super::{Pt, Typer};
 use crate::ctx::Ctx;
+use names::nme;
 use syntax::ast::flags as f;
 use syntax::config::Features;
 use tasty::{SymbolId, Type, TypeId};
@@ -140,10 +141,13 @@ impl Typer<'_> {
         self.u.symbol(sym).flags.has(tasty::tags::LOCAL) && !self.is_privileged_prefix(prefix, owner)
     }
 
-    /// Whether `sym` may not lose `Local` (dotty's `canBeLocal`): not a script member, or a
-    /// parameter or its accessor.
+    /// Whether `sym` may not lose `Local` (dotty's `canBeLocal`): not a script member, a
+    /// constructor, or a parameter or its accessor.
     fn keeps_local(&self, sym: SymbolId) -> bool {
-        self.syms.flags.get(&sym).is_none_or(|fl| fl.is(f::PARAM) || fl.is(f::PARAM_ACCESSOR))
+        let name = &self.u.symbol(sym).name;
+        name == nme::CONSTRUCTOR
+            || name == nme::TRAIT_CONSTRUCTOR
+            || self.syms.flags.get(&sym).is_none_or(|fl| fl.is(f::PARAM) || fl.is(f::PARAM_ACCESSOR))
     }
 
     /// Whether `prefix` is the `this` of class `owner` or the object whose class it is (dotty's

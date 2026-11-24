@@ -123,6 +123,15 @@ pub fn not_a_member(name: &str, is_type: bool, site: &str, hint: &str) -> Messag
     message(8, "Not Found", false, format!("{kind} {name} is not a member of {site}{hint}"))
 }
 
+/// `CannotBeAccessed` for the private constructor of class `class`, selected from a path of the
+/// type shown as `pre` in the class or object shown as `from`.
+pub fn private_constructor(class: &str, pre: &str, from: &str) -> Message {
+    let text = format!(
+        "constructor {class} cannot be accessed as a member of {pre} from {from}.\n  private constructor {class} can only be accessed from class {class}."
+    );
+    message(173, "Reference", false, text)
+}
+
 /// `NotAPath` for the type shown as `tpe`, used as `usage`, e.g. "type prefix", a reference to
 /// inline parameter `inline_param` if any.
 pub fn not_a_path(tpe: &str, usage: &str, inline_param: Option<&str>) -> Message {

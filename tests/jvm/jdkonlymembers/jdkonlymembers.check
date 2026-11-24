@@ -1,0 +1,5 @@
+List(Error(value milliseconds is not a member of java.util.Date,new java.util.Date(5L).milliseconds,23,Typer))
+List(Error(value milliseconds is not a member of java.util.Date,val d = new java.util.Date(5L); d.milliseconds,34,Typer))
+List(Error(value capacity is not a member of java.util.concurrent.ArrayBlockingQueue[Int],new java.util.concurrent.ArrayBlockingQueue[Int](2).capacity,52,Typer))
+List(Error(value fair is not a member of java.util.concurrent.locks.ReentrantReadWriteLock - did you mean ReentrantReadWriteLock.wait?,new java.util.concurrent.locks.ReentrantReadWriteLock(true).fair,60,Typer))
+5

@@ -125,7 +125,8 @@ impl Typer<'_> {
     }
 
     /// Whether `show_user` shows type reference `part` as dotty's error messages do: by its name
-    /// alone, or through objects from the root package.
+    /// alone, through objects from the root package, or a `java` or `javax` class by its full
+    /// name (`java.util.Date`).
     pub fn shown_as_dotty(&mut self, part: TypeId) -> bool {
         let sym = match *self.u.ty(part) {
             Type::Sym(_, s) => s,
@@ -146,13 +147,20 @@ impl Typer<'_> {
         while let Some(o) = owner {
             let s = self.u.symbol(o);
             match s.kind {
-                Kind::Package => return o == self.u.root(),
+                Kind::Package => {
+                    return o == self.u.root() || is_jdk_full_name(&self.u.full_name(sym), &text);
+                }
                 Kind::Class if s.flags.has(OBJECT) => owner = s.owner,
                 _ => return false,
             }
         }
         false
     }
+}
+
+/// Whether `text` is `full`, the full name of a class of a `java` or `javax` package.
+fn is_jdk_full_name(full: &str, text: &str) -> bool {
+    text == full && (full.starts_with("java.") || full.starts_with("javax."))
 }
 
 /// Whether type `part` is a class, an alias, a package, an object, `this` or a constant, applied
