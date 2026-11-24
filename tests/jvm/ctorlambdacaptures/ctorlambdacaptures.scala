@@ -14,4 +14,14 @@ def run(k: Int, s: String): String =
     List(3).foreach(x => List(x).foreach(y => out += twice(y)))
   out
 
-@main def ctorlambdacaptures(): Unit = println(run(10, "v"))
+class M:
+  var c = 0
+  def f(n: Int) =
+    def g(x: Int) = x + n
+    new AnyRef { List(1).foreach(x => c = g(x)) }
+
+@main def ctorlambdacaptures(): Unit =
+  println(run(10, "v"))
+  val m = M()
+  m.f(41)
+  println(m.c)
