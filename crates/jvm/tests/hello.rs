@@ -1483,3 +1483,8 @@ fn inline_call_prefixes_through_an_inline_call_bind_their_value() {
 fn lambdas_of_local_objects_calling_capturing_local_methods_take_this() {
     runs_on_the_jvm("localobjectlambdas", "Test");
 }
+
+#[test]
+fn enum_cases_with_an_explicit_companion_number_their_classes_before_the_shared_one() {
+    runs_on_the_jvm("enumcompanionanon", "Test");
+}

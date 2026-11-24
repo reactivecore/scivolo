@@ -132,7 +132,15 @@ pub fn naming_key(
     if method || has(l.u, s, LAZY) {
         return outer.filter(|&(_, sequence)| sequence != 0).unwrap_or(in_method);
     }
-    outer.unwrap_or((naming_order(l, enclosing, l.tpd.span(ctd).start()), 1))
+    outer.unwrap_or((naming_order(l, enclosing, tree_start(l, ctd)), 1))
+}
+
+/// The first offset of class definition `td` or of a statement of its body: an explicit object's
+/// body starts with its synthetic companion's statements, which precede it in the source.
+fn tree_start(l: &Lower, td: TNodeId) -> Offset {
+    let body = l.tpd.class_template(td).map(|t| l.tpd.items(t.body)).unwrap_or_default();
+    let starts = body.iter().map(|&s| l.tpd.span(s)).filter(|s| s.exists()).map(|s| s.start());
+    starts.fold(l.tpd.span(td).start(), Offset::min)
 }
 
 /// The naming key of a local class and its sequence.
