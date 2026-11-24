@@ -77,7 +77,7 @@ pub use define::SymbolView;
 pub use defn::Defn;
 pub use encoded_names::{decode, encode};
 pub use function_classes::MAX_IMPLEMENTED_ARITY;
-pub use jdk::{defined_name, jdk_name};
+pub use jdk::{defined_name, jdk_name, jdk_type_param};
 pub use lookup::LookupName;
 pub use packages::{PACKAGE_TABLE, package_table, package_table_version};
 pub use predicates::is_package_object_name;

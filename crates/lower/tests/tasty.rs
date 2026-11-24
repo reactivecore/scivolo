@@ -185,6 +185,15 @@ fn a_companion_s_ordinal_refers_to_the_objects_of_a_nested_sum_by_their_paths() 
 }
 
 #[test]
+fn a_type_parameter_of_a_renamed_jdk_class_is_referred_to_by_its_jdk_name() {
+    let source = "object O {\n  def read[B](c: Class[B]): B = null.asInstanceOf[B]\n  \
+                  def f(cls: Class[?]) = read(cls)\n}";
+    let Some(out) = lowered(&[SourceFile::new("o.scala", source)]) else { return };
+    let bytes = &out.tasty[0].bytes;
+    assert!(has_name(bytes, "T") && !has_name(bytes, "A"), "{}", shown_ast(bytes));
+}
+
+#[test]
 fn values_of_one_rhs_share_its_written_leaves_but_not_overloads_and_inferred_arguments() {
     let source = "import scala.scalanative.unsafe.*\nobject W {\n  \
                   def f(): Unit = Zone.acquire { implicit z =>\n    val a, b = alloc[CInt]()\n    ()\n  }\n}";
@@ -221,7 +230,8 @@ fn a_selection_of_a_pattern_definition_s_value_has_its_unique_name() {
 #[ignore]
 fn probe_tmp() {
     let source = std::fs::read_to_string("../../tmp/probe.scala").unwrap();
-    let Some(out) = lowered(&[SourceFile::new("p.scala", &source)]) else { return };
+    let jdk = std::env::var("PROBE_JDK").is_ok();
+    let Some(out) = lowered_with(&[SourceFile::new("p.scala", &source)], jdk, false) else { return };
     std::fs::write("../../tmp/probe.out", shown_ast(&out.tasty[0].bytes)).unwrap();
     for f in &out.tasty {
         let p = std::path::Path::new("../../tmp/probe-ours").join(&f.path);

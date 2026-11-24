@@ -5,7 +5,9 @@
 
 use super::names::package_name;
 use super::{Refusal, TreePickler};
-use crate::signatures::{constructor_results_in_class, info_params_sig, info_result_sig, params_sig, result_sig};
+use crate::signatures::{
+    constructor_results_in_class, info_params_sig, info_result_sig, params_sig, result_sig,
+};
 use crate::tpd::print::symbols::full_name;
 use tasty::tags::OBJECT;
 use tasty::write::{Name, ParamSig};

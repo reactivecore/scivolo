@@ -42,6 +42,28 @@ pub fn jdk_member(owner: &str, name: &str) -> Option<String> {
     (owner == "java.lang.Object").then(|| name.strip_prefix("__").map(str::to_owned)).flatten()
 }
 
+/// The type parameters of renamed JDK classes Scala Native names otherwise: the class (JDK
+/// name), Scala Native's name and the JDK's.
+const TYPE_PARAMS: [(&str, &str, &str); 2] =
+    [("java.lang.Class", "A", "T"), ("java.lang.Comparable", "A", "T")];
+
+/// Determines the JDK name of type parameter `name` of renamed JDK class `owner` (qualified, JDK
+/// name), if Scala Native names it otherwise: `Class[A]` is the JDK's `Class<T>`.
+pub fn jdk_type_param(owner: &str, name: &str) -> Option<&'static str> {
+    TYPE_PARAMS.iter().find(|&&(c, defined, _)| c == owner && defined == name).map(|&(_, _, jdk)| jdk)
+}
+
+/// Whether `jdk` is the JDK's name of a type parameter Scala Native names otherwise.
+pub fn is_renamed_type_param(jdk: &str) -> bool {
+    TYPE_PARAMS.iter().any(|&(_, _, j)| j == jdk)
+}
+
+/// Determines the name Scala Native gives type parameter `jdk` of renamed JDK class `owner`
+/// (qualified, JDK name), if it names it otherwise.
+pub fn defined_type_param(owner: &str, jdk: &str) -> Option<&'static str> {
+    TYPE_PARAMS.iter().find(|&&(c, _, j)| c == owner && j == jdk).map(|&(_, defined, _)| defined)
+}
+
 impl super::Universe {
     /// Makes the classes of javalib's TASTy Scala classes, not the JDK's, as when compiling
     /// javalib's sources.
