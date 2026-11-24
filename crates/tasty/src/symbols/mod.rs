@@ -252,6 +252,8 @@ pub struct Universe {
     /// Whether normalized types keep capture-checking annotations: in a capture-checked file
     /// (ADR 0126).
     pub keeps_captures: bool,
+    /// Whether `map_type` is dealiasing a type constructor to see if it is an eta-expansion.
+    pub following_eta_alias: bool,
     /// Whether `erase` erases as Scala 2 does, for the signature of a Scala 2 symbol.
     scala2_erasure: bool,
 }

@@ -69,20 +69,30 @@ impl Universe {
         if args.iter().any(|&a| self.bounds(a).is_some()) {
             return None;
         }
+        if self.following_eta_alias || !matches!(self.ty(tycon), Type::Sym(Some(_), _) | Type::TypeRef(..)) {
+            return None;
+        }
+        self.following_eta_alias = true;
         let dealiased = self.dealias(tycon);
-        let l = self.lambda(dealiased).filter(|_| dealiased != tycon)?;
+        self.following_eta_alias = false;
+        (dealiased != tycon && self.is_class_eta_expansion(dealiased)).then_some(dealiased)
+    }
+
+    /// Determines whether `t` is a type lambda `[X, Y] =>> C[X, Y]` of a class `C`.
+    fn is_class_eta_expansion(&mut self, t: TypeId) -> bool {
+        let Some(l) = self.lambda(t) else { return false };
         let (binder, names, result) = (l.binder, l.names(), l.result);
-        let (body_tycon, _) = self.applied(result)?;
-        self.class_symbol(body_tycon)?;
-        let (_, body_args) = self.applied(result)?;
+        let Some((body_tycon, _)) = self.applied(result) else { return false };
+        if self.class_symbol(body_tycon).is_none() {
+            return false;
+        }
+        let Some((_, body_args)) = self.applied(result) else { return false };
         let own = |i: usize, a: &Type| match *a {
             Type::Param(b, j) => b == binder && j as usize == i,
             Type::Local(_, n) => n == names[i],
             _ => false,
         };
-        let eta =
-            body_args.len() == names.len() && body_args.iter().enumerate().all(|(i, &a)| own(i, self.ty(a)));
-        eta.then_some(dealiased)
+        body_args.len() == names.len() && body_args.iter().enumerate().all(|(i, &a)| own(i, self.ty(a)))
     }
 
     /// Determines whether `t` is `Nothing` or an alias of it (dotty's `isRef(defn.NothingClass)`),

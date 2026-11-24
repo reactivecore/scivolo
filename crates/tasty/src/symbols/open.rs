@@ -112,6 +112,7 @@ impl Universe {
             match_type_rules: crate::MatchTypeRules::Spec,
             distributes_and: true,
             keeps_captures: false,
+            following_eta_alias: false,
             scala2_erasure: false,
         };
         let root = u.define(Symbol {
