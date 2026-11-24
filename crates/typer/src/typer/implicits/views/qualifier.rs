@@ -69,9 +69,10 @@ impl Typer<'_> {
                     .iter()
                     .any(|&s| t.applicable(s, Some(prefix), &adapted, false, arg_ctx) == Some(true));
                 let fits = direct
-                    || syms
-                        .iter()
-                        .any(|&s| t.applicable(s, Some(prefix), &adapted, true, arg_ctx) != Some(false));
+                    || syms.iter().any(|&s| match t.applicable(s, Some(prefix), &adapted, true, arg_ctx) {
+                        Some(fits) => fits,
+                        None => !value_without_apply(t, s, prefix),
+                    });
                 (fits, types)
             })
         });
@@ -123,6 +124,18 @@ impl Typer<'_> {
 }
 
 /// Tells whether `n` arguments are passed to the only one of `syms` as a tuple of their arity.
+/// Whether member `s` of `prefix` is a value or a method without parameters whose type has no
+/// `apply`, which no arguments apply to, as `def end: Int` beside `def end(i: Int)` for
+/// `m.end(g)` (dotty's `isApplicableType` of a value).
+fn value_without_apply(t: &mut Typer<'_>, s: SymbolId, prefix: TypeId) -> bool {
+    if !t.is_nullary(s) && t.u.symbol(s).kind != tasty::Kind::Val {
+        return false;
+    }
+    let info = t.u.member_info(prefix, s);
+    let result = t.u.by_name(info).unwrap_or_else(|| t.u.result_type(info));
+    t.u.class_symbol(result).is_some() && t.non_private_members(result, nme::APPLY).is_empty()
+}
+
 fn auto_tupled(t: &mut Typer<'_>, (prefix, syms): (TypeId, &[SymbolId]), n: usize, ctx: Ctx) -> bool {
     let &[s] = syms else { return false };
     if n < 2 || !t.is_unary(s) || t.feature_enabled(Features::NO_AUTO_TUPLING, nme::NO_AUTO_TUPLING, ctx) {

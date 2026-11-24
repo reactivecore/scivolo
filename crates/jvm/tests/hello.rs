@@ -339,6 +339,11 @@ fn local_methods_of_objects_in_classes_using_this_are_their_methods() {
     runs_on_the_jvm("nestedobjlocals", "nestedobjlocals");
 }
 
+#[test]
+fn extensions_apply_where_only_a_nullary_member_has_the_name_otherwise() {
+    runs_on_the_jvm("extbesidenullary", "extbesidenullary");
+}
+
 /// A super accessor through prefix `other.Views` whose capture set names the enclosing
 /// `Outer.this`, which dotty writes as `{other}`, is refused.
 #[test]
