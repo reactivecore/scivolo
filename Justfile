@@ -913,9 +913,13 @@ pickle-fixture:
     target/release/scivolo-nir-dump 'tmp/pickle-fixture/out/probe/Probe$.nir' > tmp/pickle-fixture/probe.dump
     python3 -I tests/pickle/quotes.py tmp/pickle-fixture/probe.dump tests/pickle
 
-# Rebuild the checked-in libs/javalib-tasty-<version>.jar (sbt, JDK) from ref/scala-native;
-# `lib-jar javalib` writes ours beside it and lists the files that differ.
-javalib-tasty:
+# Rebuild the checked-in libs/javalib-tasty-0.5.12.jar with `lib-jar javalib`, the TASTy we
+# pickle from javalib's sources.
+javalib-tasty: (lib-jar "javalib")
+    cp tmp/lib/javalib/javalib-tasty-0.5.12.jar libs/
+
+# Build Scala Native's javalib TASTy (sbt, JDK) from ref/scala-native into the checked-in jar.
+javalib-tasty-sbt:
     scripts/javalib-tasty.sh
 
 # Rebuild the checked-in libs/jdk-stubs.jar, the TASTy of libs/jdk-stubs as dotty's pickler writes

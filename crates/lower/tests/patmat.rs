@@ -526,3 +526,22 @@ def @K$::caught(scala.Function0): int : (@K$, @scala.Function0) => int {
 }"],
     );
 }
+
+#[test]
+fn an_outer_test_against_another_instance_s_object_loads_that_object_in_the_object_s_class() {
+    let source = r#"class C {
+  object O {
+    class I
+    val i = new I
+    def test(other: C): String = (other.O.i: Any) match {
+      case _: other.O.I => "match"
+      case _ => "no"
+    }
+  }
+}"#;
+    let Some(dump) = lowered(source, "C$O$") else { return };
+    let test = dump.split("def @C$O$::test").nth(1).unwrap_or_else(|| panic!("{dump}"));
+    let test = &test[..test.find("\n}").unwrap_or(test.len())];
+    let loads = test.matches("method %1 <other> : @C, O(): C$O$").count();
+    assert!(loads == 2 && !test.contains("<this> : @C$O$\n"), "{test}");
+}

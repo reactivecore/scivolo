@@ -27,8 +27,8 @@ pub use subtype::{Changes, Mark, MatchTypeRules, NoVars, NullMode, TypeVars};
 pub use symbols::{
     ANY, BodyInfo, Defn, Error as LoadError, FileId, Flags, JavaSources, Kind, MAX_IMPLEMENTED_ARITY,
     NOTHING, PACKAGE_TABLE, Retention, SYMBOL_TABLE_VERSION, SourceAnnotation, SourceArg, Symbol, SymbolId,
-    SymbolView, Universe, decode, defined_name, defn, encode, is_package_object_name, module_class_name,
-    module_name, package_table, package_table_version, symbol_table,
+    SymbolView, Universe, decode, defined_name, defn, encode, is_package_object_name, jdk_type_param,
+    module_class_name, module_name, package_table, package_table_version, symbol_table,
 };
 pub use types::{
     AnnotationTree, Binder, Binding, Highlight, MAX_STEPS, NameId, ParamList, Type, TypeId, TypeList, Types,

@@ -5,10 +5,36 @@
 use super::Decoder;
 use crate::NodeId;
 use crate::tags::*;
-use crate::types::{Binder, Type};
+use crate::types::{Binder, Type, TypeId};
 use names::nme;
 
 impl Decoder<'_> {
+    /// The prefix of the reference at `id`, its first child; a package as its `this` if the
+    /// decoder refers to members of packages so.
+    pub fn prefix(&mut self, id: NodeId) -> TypeId {
+        let prefix = self.kid(id, 0);
+        match self.types.get(prefix) {
+            Type::Package(_) if self.package_this => self.types.intern(Type::This(prefix)),
+            _ => prefix,
+        }
+    }
+
+    /// The prefix of the type reference at `id`; an object of the file as its class if the
+    /// decoder refers to members of packages through their `this`, as a class file refers to a
+    /// static nested class.
+    pub fn type_prefix(&mut self, id: NodeId) -> TypeId {
+        let prefix = self.prefix(id);
+        let Type::Sym(Some(outer), _) = *self.types.get(prefix) else { return prefix };
+        let path = self.ast.deref(self.ast.kids(id)[0]);
+        if !self.package_this || self.ast.tag(path) != TERMREFsymbol {
+            return prefix;
+        }
+        let Some(def) = self.ast.at(self.ast.node(path).a as u32) else { return prefix };
+        let class = crate::symbols::module_class_name(self.text(def));
+        let class = self.types.intern_name(&class);
+        self.types.intern(Type::TypeRef(outer, class))
+    }
+
     /// Decodes the `REFINEDtpt` at `id`: its parent refined by its members, a recursive type if a
     /// member refers to another (dotty's `assignType` of a `RefinedTypeTree`, `RecType.closeOver`).
     pub fn refined_tpt(&mut self, id: NodeId) -> Type {
@@ -43,7 +69,7 @@ impl Decoder<'_> {
         let n = ast.node(id);
         let Some(def) = ast.at(n.a as u32) else { return Type::Other(n.tag) };
         let renamed = ast.kids(id).first().is_some_and(|&p| self.is_jdk_renamed(p, def));
-        let prefix = (matches!(n.tag, TYPEREFsymbol | TERMREFsymbol) && !renamed).then(|| self.kid(id, 0));
+        let prefix = (matches!(n.tag, TYPEREFsymbol | TERMREFsymbol) && !renamed).then(|| self.prefix(id));
         if let Some((binder, i)) = self.capture(def) {
             return Type::Param(binder, i);
         }

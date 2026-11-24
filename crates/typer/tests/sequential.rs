@@ -334,8 +334,10 @@ fn match_types_reduce_in_conformance() {
             "adaptation",
         ),
         (
-            "object Q { type M[X] <: Int = X match { case Int => String } }",
-            "match type case body outside the bound",
+            "object Q3 { class A; class B extends A; class C extends A
+             type F[X, Y] <: A = X match { case Int => Y match { case Int => B; case _ => C }; case _ => B }
+             def a[Y](f: F[Int, Y]): A = f; def bc[Y](f: F[Int, Y]): B | C = f }",
+            "",
         ),
         ("object R { val b: scala.compiletime.ops.any.==[1, 1L] = false }", "adaptation"),
     ];
@@ -346,6 +348,22 @@ fn match_types_reduce_in_conformance() {
     let text = "object T { type M[X] <: F = X match { case Int => String }; type F = Undefined }";
     let typed = type_unit(&mut u, &mut units, "t.scala", text);
     assert_eq!(typed, Err("type errors [\"Not found: type Undefined\"]".into()));
+    let outside = [
+        ("object Q { type M[X] <: Int = X match { case Int => String } }", "Int"),
+        (
+            "object Q2 { class A; class B extends A; type F[X, Y] <: A = X match {
+             case Int => Y match { case Int => B; case _ => String }; case _ => B } }",
+            "Q2.A",
+        ),
+    ];
+    for (text, required) in outside {
+        let typed = type_unit(&mut u, &mut units, "t.scala", text);
+        assert_eq!(
+            typed,
+            Err(format!("type errors [\"Found:    String\\nRequired: {required}\"]")),
+            "{text}"
+        );
+    }
 }
 
 #[test]

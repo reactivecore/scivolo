@@ -43,6 +43,27 @@ impl Typer<'_> {
             .collect()
     }
 
+    /// Replaces in `tpe` each type parameter of a secondary constructor linked to its class's by
+    /// that one, as dotty's GADT constraint unifies the two.
+    pub fn with_class_params(&mut self, tpe: TypeId) -> TypeId {
+        self.u.map_type(tpe, &mut |u, x| {
+            let (None, s) = u.sym_ref(x)? else { return None };
+            let owner = u.symbol(s).owner?;
+            if u.symbol(owner).name != nme::CONSTRUCTOR {
+                return None;
+            }
+            let info = u.info(s);
+            let (lo, hi) = u.bounds(info)?;
+            let class = u.symbol(owner).owner?;
+            match *u.ty(lo) {
+                Type::Sym(Some(this), c) if lo == hi && matches!(*u.ty(this), Type::This(_)) => {
+                    u.type_params(class).contains(&c).then_some(lo)
+                }
+                _ => None,
+            }
+        })
+    }
+
     /// Restores the infos `link_constructor_params` replaced.
     pub fn unlink_constructor_params(&mut self, saved: Vec<(SymbolId, TypeId)>) {
         for (p, info) in saved {

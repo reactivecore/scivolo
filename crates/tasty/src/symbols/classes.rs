@@ -39,11 +39,13 @@ impl Universe {
     }
 
     fn decode_parents(&mut self, file: FileId, typedef: NodeId) -> Vec<TypeId> {
+        let jdk = self.is_jdk_file(file);
         let Universe { files, by_tree, packages, types, .. } = self;
         let loaded = files[file.0 as usize].decoded();
         let ast = &loaded.ast;
         let Some(&template) = ast.kids(typedef).first() else { return Vec::new() };
-        let mut d = Decoder::new((file, ast, &loaded.names), by_tree, packages, types);
+        let d = Decoder::new((file, ast, &loaded.names), by_tree, packages, types);
+        let mut d = d.with_package_this(jdk);
         let parents: Vec<Parent> = ast
             .kids(template)
             .iter()

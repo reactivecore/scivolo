@@ -6,6 +6,7 @@
 use super::names::local_name;
 use super::{Refusal, TreePickler};
 use crate::tpd::{List, MatchKind, TNodeId, Tree};
+use tasty::TypeId;
 use tasty::tags::*;
 
 impl TreePickler<'_> {
@@ -78,7 +79,9 @@ impl TreePickler<'_> {
         })
     }
 
-    /// An extractor pattern: its extractor, implicit arguments, type and patterns.
+    /// An extractor pattern: its extractor, implicit arguments, type and patterns; the annotated
+    /// types of the tuple element types its patterns' type trees gave are other types than the
+    /// patterns'.
     pub fn unapply(
         &mut self,
         id: TNodeId,
@@ -89,15 +92,34 @@ impl TreePickler<'_> {
         let tpe = self.tpd.get(id).tpe.ok_or("an extractor pattern without a type")?;
         let tpe = self.cleaned_pattern_type(tpe);
         let (implicits, patterns) = (self.tpd.items(implicits).to_vec(), self.tpd.items(patterns).to_vec());
+        let selector_annots = self.selector_annots(id, &patterns);
         self.with_length(UNAPPLY, &mut |p| {
-            p.tree(fun)?;
-            for &i in &implicits {
-                p.byte(IMPLICITarg);
-                p.tree(i)?;
-            }
-            p.ty(tpe, false)?;
+            let outer = std::mem::replace(&mut p.selector_annots, selector_annots.clone());
+            let pickled = p.unapply_fun(fun, &implicits, tpe);
+            p.selector_annots = outer;
+            pickled?;
             patterns.iter().try_for_each(|&t| p.tree(t))
         })
+    }
+
+    fn unapply_fun(&mut self, fun: TNodeId, implicits: &[TNodeId], tpe: TypeId) -> Result<(), Refusal> {
+        self.tree(fun)?;
+        for &i in implicits {
+            self.byte(IMPLICITarg);
+            self.tree(i)?;
+        }
+        self.ty(tpe, false)
+    }
+
+    /// The annotation trees of the type trees of those of `patterns` that gave the element types
+    /// of the tuple extractor pattern `id` matches.
+    fn selector_annots(&self, id: TNodeId, patterns: &[TNodeId]) -> Vec<TNodeId> {
+        let Some(given) = self.tpd.selector_patterns(id).filter(|g| g.len() == patterns.len()) else {
+            return Vec::new();
+        };
+        let given = patterns.iter().zip(given).filter(|&(_, &g)| g);
+        let tpts = given.flat_map(|(&p, _)| self.annotated_tpts(p));
+        tpts.filter_map(|t| self.annotation_of(t)).collect()
     }
 
     /// The type trees of the typed patterns in pattern `t`, and the annotated type trees in them.

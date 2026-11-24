@@ -118,6 +118,10 @@ impl TreePickler<'_> {
                     p.tree(body)
                 })
             }
+            T::MatchTypeTree { bound, selector, cases } => {
+                let heads: Vec<TNodeId> = bound.into_iter().chain([selector]).collect();
+                self.node(MATCHtpt, &heads, &[cases])
+            }
             T::TypeBoundsTree { lo, hi, alias } => self.with_length(TYPEBOUNDStpt, &mut |p| {
                 p.tree(lo)?;
                 match alias {

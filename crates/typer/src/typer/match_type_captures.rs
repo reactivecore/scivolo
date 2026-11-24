@@ -1,11 +1,49 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/typer/Typer.scala
-//! The bounds of the type variables a match type case binds (dotty's `mapPatternBounds`).
+//! The type variables a match type case binds: their bounds (dotty's `mapPatternBounds`) and
+//! definitions.
 
 use super::Typer;
+use crate::ctx::{Ctx, LevelId};
+use crate::tpd::{TNodeId, Tree as T};
+use names::nme;
+use syntax::ast::flags::CASE;
+use syntax::ast::{NodeId, TName, Tree};
 use tasty::{ANY, Kind, NOTHING, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
+    /// Defines type variable `name` of a match type case, unbounded, entered in `level` if given.
+    pub fn capture_symbol(&mut self, name: &str, ctx: Ctx, level: Option<LevelId>) -> SymbolId {
+        let sym = self.syms.define(self.u, name, Kind::Type, ctx.owner, CASE);
+        let bounds = self.u.intern_type(Type::Bounds(NOTHING, ANY));
+        self.u.set_info(sym, bounds);
+        if let Some(level) = level {
+            self.levels.enter(level, name, sym);
+        }
+        sym
+    }
+
+    /// Collects the names of the type variables pattern `pat` binds: its lower-case type
+    /// identifiers; a repeated one is reported.
+    pub fn type_variables(&mut self, pat: NodeId) -> Vec<String> {
+        let idents =
+            self.ast.subtrees(pat, &|a, n| matches!(a.tree(n), Tree::Ident { name } if name.is_type));
+        let mut names = Vec::new();
+        for i in idents {
+            let Tree::Ident { name } = *self.ast.tree(i) else { continue };
+            let text = self.text(name.name).to_owned();
+            if !text.starts_with(|c: char| c.is_lowercase()) {
+                continue;
+            }
+            if names.contains(&text) {
+                self.error_at(self.ast.span(i), super::errors::duplicate_bind(&text));
+            } else {
+                names.push(text);
+            }
+        }
+        names
+    }
+
     /// Gives each of `captures` that is an argument of a class type in `pat` the bounds of the
     /// class's type parameter.
     pub fn bound_captures(&mut self, pat: TypeId, captures: &[SymbolId]) {
@@ -37,6 +75,25 @@ impl Typer<'_> {
                 false => self.with_param_bounds(info, params.get(i).copied(), &params),
             };
             self.u.set_info(s, bounds);
+        }
+    }
+
+    /// Makes each reference to one of `captures` in pattern type tree `tree` the type variable's
+    /// definition, `t @ _` bounded as the variable.
+    pub fn bind_captures(&mut self, tree: TNodeId, captures: &[SymbolId]) {
+        let node = self.tpd.get(tree);
+        if let (&T::Ident { name }, Some(sym)) = (&node.tree, node.sym)
+            && captures.contains(&sym)
+        {
+            let (span, bounds) = (node.span, self.u.info(sym));
+            let wildcard = TName { name: self.name(nme::WILDCARD), is_type: false };
+            let body = self.tpd.node(T::Ident { name: wildcard }, span, Some(bounds), None);
+            let node = self.tpd.get_mut(tree);
+            (node.tree, node.tpe) = (T::Bind { name, body }, Some(bounds));
+            return;
+        }
+        for c in self.tpd.children(tree).into_iter().collect::<Vec<_>>() {
+            self.bind_captures(c, captures);
         }
     }
 

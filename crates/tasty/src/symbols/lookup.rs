@@ -53,6 +53,12 @@ impl Universe {
             if self.is_pickled(owner) {
                 self.look_up_refused_member(owner, name);
             }
+            if super::jdk::is_renamed_type_param(self.name(name))
+                && self.named(owner, name).is_empty()
+                && let Some(defined) = super::jdk::defined_type_param(&self.full_name(owner), self.name(name))
+            {
+                return self.decl(owner, defined);
+            }
             return Ok(self.named(owner, name).to_vec());
         }
         if self.name(name).starts_with('_')

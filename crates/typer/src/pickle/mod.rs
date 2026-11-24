@@ -167,6 +167,9 @@ pub struct TreePickler<'a> {
     pattern_selector: Option<TNodeId>,
     /// The annotation trees pickled in types, in order (dotty's `typeAnnots`).
     type_annots: Vec<TNodeId>,
+    /// The annotation trees of the type trees that gave the element types of the tuple the
+    /// extractor pickled now matches, while its extractor and type are pickled.
+    selector_annots: Vec<TNodeId>,
     root: TNodeId,
     /// The definitions of `root`, collected at the first inferred type of several annotation trees.
     origins: Option<annotation_origins::AnnotationOrigins>,
@@ -293,6 +296,7 @@ fn pickle_trees<'a>(
         scrutinee: None,
         pattern_selector: None,
         type_annots: Vec::new(),
+        selector_annots: Vec::new(),
         root,
         origins: None,
         keyed_by_place: false,
