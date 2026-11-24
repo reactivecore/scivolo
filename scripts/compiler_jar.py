@@ -80,12 +80,18 @@ def one_run(deps, files):
 
 
 def compile_java(deps, java):
-    """Compiles the `.java` sources with javac into JAVAC against our classes; javac's error, if any."""
+    """Compiles each `.java` source with javac into JAVAC against our classes and the other Java
+    sources; file → javac's first error line of those it refuses."""
     shutil.rmtree(JAVAC, ignore_errors=True)
     cp = os.pathsep.join([str(CLASSES), *deps])
-    cmd = ["javac", "--release", "17", "-nowarn", "-cp", cp, "-d", str(JAVAC), *java]
-    r = subprocess.run(cmd, cwd=SRC, capture_output=True, text=True)
-    return "" if r.returncode == 0 else (r.stdout + r.stderr).strip()
+    failed = {}
+    for f in java:
+        cmd = ["javac", "--release", "17", "-nowarn", "-J-Duser.language=en", "-cp", cp, "-sourcepath", ".",
+               "-implicit:class", "-d", str(JAVAC), f]
+        r = subprocess.run(cmd, cwd=SRC, capture_output=True, text=True)
+        if r.returncode != 0:
+            failed[f] = next((l for l in (r.stdout + r.stderr).splitlines() if "error" in l), "javac failed")
+    return failed
 
 
 def entries(published):
@@ -130,7 +136,7 @@ def main(pack_only):
         refused = dict(l.split("\t", 1) for l in (WORK / "refused.tsv").read_text().splitlines())
     else:
         refused = one_run(deps, [*scala, *sjs, *java])
-    javac_error = compile_java(runtime, java)
+    javac_failed = compile_java(runtime, java)
     jar = entries(published)
     with zipfile.ZipFile(JAR, "w", zipfile.ZIP_DEFLATED) as z:
         for name, (b, _) in jar.items():
@@ -138,7 +144,7 @@ def main(pack_only):
     origins = collections.Counter(o for _, o in jar.values())
     lacking = missing(jar, published)
     print(f"{len(scala) + len(sjs)} Scala files in one run: {len(refused)} refused (refused.tsv); {len(java)} Java "
-          f"files: " + (f"javac failed: {javac_error.splitlines()[0]}" if javac_error else "compiled"))
+          f"files: {len(javac_failed)} refused by javac" + "".join(f"\n  {f}: {e}" for f, e in javac_failed.items()))
     print(f"{JAR}: {len(jar)} entries: " + ", ".join(f"{origins[o]} {o}" for o in ORIGINS)
           + f"; {len(lacking)} of the published jar's class files missing (missing.tsv)")
     failed = verify(jar, runtime)
