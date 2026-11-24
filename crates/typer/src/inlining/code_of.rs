@@ -22,9 +22,9 @@ impl Inlining<'_> {
         Ok(self.literal(C::String(text.encode_utf16().collect()), span))
     }
 
-    /// Tree `t` shown; `local` if it is an operand or a receiver, which prints no infix operation,
-    /// block or definition.
-    fn code(&mut self, t: TNodeId, local: bool) -> Option<String> {
+    /// Shows tree `t` as dotty's `RefinedPrinter` does; `local` if it is an operand or a receiver,
+    /// which prints no infix operation, block or definition. `None` for a tree it does not print.
+    pub fn code(&mut self, t: TNodeId, local: bool) -> Option<String> {
         match self.tpd.tree(t).clone() {
             T::Literal { value } => constant_text(&value),
             T::Ident { name } => {
@@ -35,7 +35,8 @@ impl Inlining<'_> {
                 };
                 let text = self.names.text(name.name).to_owned();
                 let span = self.tpd.span(t);
-                let unquoted = span.end().checked_sub(span.start()).is_some_and(|n| n as usize == text.len());
+                let unquoted = span.is_synthetic()
+                    || span.end().checked_sub(span.start()).is_some_and(|n| n as usize == text.len());
                 if !unquoted || text.contains('$') {
                     return None;
                 }

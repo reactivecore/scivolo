@@ -29,6 +29,14 @@ impl Parser<'_> {
         stats
     }
 
+    /// Parses the source as a block's statements up to the first token that ends them, as the code
+    /// of `typeChecks` is parsed (dotty's `Parser.block`).
+    pub fn parse_block(&mut self) -> NodeId {
+        let start = self.offset();
+        let t = self.block(false);
+        self.at_span1(start, t)
+    }
+
     /// `{package QualId semi} TopStatSeq`.
     fn compilation_unit(&mut self) -> NodeId {
         let stats = self.check_no_escaping_placeholders(|p| p.top_stats());

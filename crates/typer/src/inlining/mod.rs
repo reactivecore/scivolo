@@ -80,6 +80,7 @@ pub use purity::Purity;
 pub use quote_match::bound_types;
 pub use quote_matcher::quote_match;
 pub use reflect::Reflect;
+pub use type_checks::{CodeError, ErrorKind, code_errors};
 
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tpd};

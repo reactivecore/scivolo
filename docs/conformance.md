@@ -1008,8 +1008,15 @@ Refusals and differences of the frontend and the lowering:
   - `tests/pos/gadt-TypeSafeLambda`: `c.first` without dotty's cast (Upstream bugs to report, 22).
 - **`typeChecks`.** Code the parser or typer reports an error for is `false`. A construct the typer
   refuses, with no error reported before it, refuses the program, where dotty may answer.
-  `typeCheckErrors` gives `Nil` or the errors of inline expansions in the code, and is refused
-  for an error of the parser or typer, as messages and positions differ from dotty's.
+  `typeCheckErrors` lists the errors of the parser or of the typer and its inline expansions as
+  dotty does (count, columns, kinds, the last reported first), and is refused for errors after
+  a construct the typer refuses, of desugaring, or outside the code. Their messages are ours (a
+  compile error may have another message). Code that is not a constant string is an error
+  whose `but was:` shows the argument as `codeOf` does, and is left out for an argument
+  `codeOf` refuses. Open, not accepted: dotty lists an error of an inline expansion in an
+  argument of an overloaded method twice, we once; with `inline def inner(): Int =
+  compiletime.error("inner")` and `inline def outer(): Int = 1 + inner()`,
+  `typeCheckErrors("outer()")` is two `Error(inner,outer(),…)` in dotty, one in ours.
 - **Macro annotations.** Refused: arguments other than literals or in several lists; on a
   definition the typer did not type (in a quote or library inline body), arguments at all; a class
   with an outer instance or erased parameters; a result that drops the annotated definition, returns
@@ -1096,8 +1103,7 @@ Results:
 | skipped | 173 |
 | **total** | **1711** |
 
-- **Typer refused:** an inline expansion of a type referring to a binding (`i13332shapeless`),
-  `typeChecks` of a non-constant string (`typeCheckErrors`).
+- **Typer refused:** an inline expansion of a type referring to a binding (`i13332shapeless`).
 - `Runtime.totalMemory`,
   `maxMemory` and `freeMemory`, which Scala Native's javalib lacks and the overlay adds (ADR
   0008), are typed through `libs/jdk-stubs/JdkMemberDeclarations.scala`.
@@ -1178,7 +1184,7 @@ Results:
 | skipped | 14 | 1 |
 | **total** | **1711** | **321** |
 
-- **Typer refused (run):** `i13332shapeless` and `typeCheckErrors`, as in the VM's report.
+- **Typer refused (run):** `i13332shapeless`, as in the VM's report.
 - **Tests with Java sources:** all pass.
 - **Difference from dotty (open, not accepted):** a macro runs in the VM over Scala Native's
   library, so a macro implementation that reads the platform (`System.getProperty`,

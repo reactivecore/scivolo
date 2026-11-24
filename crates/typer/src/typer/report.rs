@@ -60,9 +60,9 @@ impl Typer<'_> {
     }
 
     /// Reports an error at `span`, with its point as the position; without a position if `span`
-    /// does not exist or is in another source.
+    /// does not exist or is in another source than the unit and the code of `typeChecks`.
     pub fn error_at(&mut self, span: Span, msg: impl Into<Message>) {
-        match span.exists() && !span.is_in_other_source() {
+        match span.exists() && (!span.is_in_other_source() || self.checked_code.is_some()) {
             true => self.diags.error_at(span.start(), span.end(), span.point(), msg),
             false => self.diags.error_unpositioned(msg),
         }
