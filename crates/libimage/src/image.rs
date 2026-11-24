@@ -31,13 +31,15 @@ pub struct Derived<'a> {
 
 /// What an image holds: the files of `sources` whose names `keep` accepts, the first of equal
 /// names winning, each with the blob `extra` computes, and the `derived` files. `tag` names what
-/// `keep` and `extra` do, and changes when they do.
+/// `keep` and `extra` do, and changes when they do; `build` is the hash of the code that runs
+/// them (`libs::BUILD`).
 pub struct Spec<'a> {
     pub sources: &'a [Source],
     pub keep: fn(&str) -> bool,
     pub extra: &'a dyn Fn(&str, &[u8]) -> Vec<u8>,
     pub derived: &'a [Derived<'a>],
     pub tag: &'a str,
+    pub build: &'a str,
 }
 
 pub struct Image {

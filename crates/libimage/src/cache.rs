@@ -1,6 +1,7 @@
 //! Keeping the cache directory small: last-use marks, and removal of what went unused.
 
 use std::fs::File;
+use std::hash::{Hash, Hasher};
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 
@@ -58,11 +59,24 @@ pub fn share_images(from: &Path, to: &Path) {
         if std::fs::hard_link(&source, &target).is_ok() || target.exists() {
             continue;
         }
-        let staging = target.with_extension(format!("tmp{}", std::process::id()));
-        if std::fs::copy(&source, &staging).and_then(|_| std::fs::rename(&staging, &target)).is_err() {
+        let staging = staging_path(&target);
+        let copied =
+            std::fs::OpenOptions::new().write(true).create_new(true).open(&staging).and_then(|mut file| {
+                std::io::copy(&mut File::open(&source)?, &mut file)?;
+                file.set_modified(SystemTime::now())
+            });
+        if copied.and_then(|()| std::fs::rename(&staging, &target)).is_err() {
             let _ = std::fs::remove_file(&staging);
         }
     }
+}
+
+/// Names a file in the directory of `path` that only this thread writes before renaming it to
+/// `path`: its name with `.tmp`, the process id and a hash of the thread's id.
+pub fn staging_path(path: &Path) -> std::path::PathBuf {
+    let mut thread = rustc_hash::FxHasher::default();
+    std::thread::current().id().hash(&mut thread);
+    path.with_extension(format!("tmp{}{:06}", std::process::id(), thread.finish() % 1_000_000))
 }
 
 /// Marks file or directory `path` as used now.
