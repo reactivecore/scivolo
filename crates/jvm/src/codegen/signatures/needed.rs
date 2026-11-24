@@ -15,7 +15,9 @@ pub fn may_need(u: &mut Universe, t: TypeId, aliased: bool) -> bool {
     let t = u.dealias_opaque(t);
     let class = match *u.ty(t) {
         Type::ByName(_) => return true,
-        Type::Method { params, result, .. } => {
+        Type::Method { binder, params, result, .. } => {
+            let clause = (binder, u.params_of(params).to_vec());
+            let result = u.singleton_param_type(result, &[clause]);
             return may_need(u, result, aliased)
                 || (0..u.params_of(params).len()).any(|i| {
                     let p = u.params_of(params)[i].1;

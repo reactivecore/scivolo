@@ -324,6 +324,11 @@ fn name_based_extractors_with_a_get_value_bind_their_result() {
     runs_on_the_jvm("valextractor", "valextractor");
 }
 
+#[test]
+fn value_class_methods_returning_this_type_return_the_underlying_value() {
+    runs_on_the_jvm("valthistype", "valthistype");
+}
+
 /// A super accessor through prefix `other.Views` whose capture set names the enclosing
 /// `Outer.this`, which dotty writes as `{other}`, is refused.
 #[test]

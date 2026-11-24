@@ -169,8 +169,8 @@ pub fn has_extension(l: &mut Lower, m: SymbolId) -> bool {
 }
 
 /// The extension method `m$extension` of method `m` of a value class, in the companion object's
-/// class: of type `($this: C)` then `m`'s, inside `m`'s type parameters, with `m`'s `@targetName`;
-/// entered once per method, so overloads get their own.
+/// class: of type `($this: C)` then `m`'s with `C.this` as `$this`, inside `m`'s type parameters,
+/// with `m`'s `@targetName`; entered once per method, so overloads get their own.
 pub fn extension(l: &mut Lower, m: SymbolId) -> Option<SymbolId> {
     let class = l.u.symbol(m).owner?;
     let info = l.u.info(m);
@@ -197,6 +197,11 @@ pub fn extension(l: &mut Lower, m: SymbolId) -> Option<SymbolId> {
         Type::ByName(result) => (None, result),
         _ => (None, info),
     };
+    let self_ref = l.u.intern_type(Type::Param(binder, 0));
+    let result = l.u.map_type(result, &mut |u, t| {
+        let Type::This(c) = *u.ty(t) else { return None };
+        (u.class_symbol(c) == Some(class)).then_some(self_ref)
+    });
     let mut info = l.u.intern_method(binder, &params, result, false, false);
     if let Some((binder, params)) = poly {
         info = l.u.intern_type(Type::Poly { binder, params, result: info });

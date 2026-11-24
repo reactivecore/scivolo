@@ -18,12 +18,15 @@ impl Erased {
 }
 
 impl Universe {
-    /// The semi-erasure of `t`: `Value` for a value class other than `this` or a by-name type,
-    /// else its erasure; `this` of a class with a self type as that type's erasure.
+    /// The semi-erasure of `t`: `Value` for a value class, also as `this.type`, other than a
+    /// by-name type, else its erasure; `this` of a class with a self type as that type's erasure.
     pub fn erase_value(&mut self, t: TypeId) -> Erased {
         match *self.ty(t) {
             Type::This(class) => {
-                return self.erase_self_type(class).unwrap_or_else(|| self.erase_boxed(class));
+                return match self.erase_self_type(class) {
+                    Some(e) => e,
+                    None => self.erase_value(class),
+                };
             }
             Type::ByName(_) => return self.erase(t),
             _ => {}
