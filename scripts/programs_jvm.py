@@ -42,7 +42,7 @@ def one(name):
     jvm_check = check.with_suffix(".jvm.check")
     if not check.exists():
         return "skipped", "no .check"
-    out = scivolo(name, [source], [], [], WORK / "programs" / name)
+    out = scivolo(name, [source], [], WORK / "programs" / name)
     if isinstance(out, tuple):
         return out
     code, output = java(name, out)
