@@ -45,15 +45,16 @@ impl Gen<'_, '_> {
     }
 
     /// Tests whether `value` is an instance of JS type of binary name `binary` (dotty's
-    /// `genIsInstanceOf`): `instanceof` its constructor; refuses a JS trait as dotty does.
+    /// `genIsInstanceOf`): `instanceof` its constructor; a JS trait is dotty's error.
     pub fn js_instance_of(&mut self, value: Tree, binary: &str, pos: Position) -> Result<Tree> {
         let class = self.l.u.class_of_binary_name(binary).expect("a JS type's class");
         if self.l.u.is_trait(class) {
             let name = self.l.u.full_name(class);
-            return unsupported(
+            self.l.report_error(
                 Span::NONE,
                 format!("isInstanceOf[{name}] not supported because it is a JS trait"),
             );
+            return Ok(Tree::new(TreeKind::BooleanLiteral(true), pos));
         }
         let rhs = Box::new(self.load_js_constructor(class, Span::NONE, &pos)?);
         let test = TreeKind::JsBinaryOp { op: JsBinaryOp::Instanceof, lhs: Box::new(value), rhs };

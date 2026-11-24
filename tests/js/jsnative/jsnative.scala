@@ -44,5 +44,13 @@ object Native {
     println(o.isInstanceOf[js.Date])
     println(js.Dynamic.global.Math.min(1, 2))
     println(d == p)
+    val obj = new js.Object
+    val arr = new js.Array[Int]
+    arr.push(1, 2)
+    println(arr.length + js.Object.keys(obj).length)
+    val big = js.BigInt("5") + js.BigInt("7")
+    println(big.toString())
+    val dd = js.Dynamic.newInstance(js.Dynamic.global.Date)(0)
+    println(js.Dynamic.global.Number(dd))
   }
 }
