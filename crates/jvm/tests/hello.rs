@@ -1258,6 +1258,11 @@ fn extensions_in_scope_without_their_using_arguments_fall_back_to_the_implicit_s
 }
 
 #[test]
+fn members_of_implicit_class_companions_are_chosen_by_their_arguments() {
+    runs_on_the_jvm("implicitclassapply", "implicitclassapply");
+}
+
+#[test]
 fn protected_fields_of_jdk_classes_are_read_and_assigned_as_fields() {
     runs_on_the_jvm("javaparamfields", "javaparamfields");
 }

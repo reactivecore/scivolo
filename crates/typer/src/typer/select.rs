@@ -25,7 +25,7 @@ impl Typer<'_> {
         let redundant = apply && matches!(pt, Pt::Fun(_));
         let mode = if redundant { mode.with(Mode::REDUNDANT_APPLY) } else { mode };
         if !name.is_type {
-            self.selected_members.insert(qualifier, name.name);
+            self.selected_members.insert(qualifier, (name.name, pt));
         }
         let entered = !name.is_type && self.enter_selection(qualifier, &text, pt);
         let mut qual = self.typed_qualifier(qualifier, name, ctx.with_mode(mode));

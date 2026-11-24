@@ -64,8 +64,9 @@ pub struct Resolution {
     pt: Pt,
     /// The context the reference is typed in.
     ctx: Ctx,
-    /// The term member selected of the reference, if it is a qualifier.
-    member: Option<Name>,
+    /// The term member selected of the reference, if it is a qualifier, and what is expected of
+    /// the member.
+    member: Option<(Name, Pt)>,
 }
 
 /// Why an overloaded name denotes no alternative: the construct outside the subset or the error

@@ -4,7 +4,9 @@
 //! `SelectionProto.isMatchedBy`).
 
 use super::Resolution;
+use super::named::applicable_to_proto;
 use super::normalized::normalized;
+use crate::ctx::Ctx;
 use crate::typer::{Pt, Typer};
 use syntax::names::Name;
 use tasty::{SymbolId, Type, TypeId};
@@ -14,36 +16,51 @@ use tasty::{SymbolId, Type, TypeId};
 const MEMBER_OF_BOTH: &str = "overloaded qualifier whose values and methods have the selected member";
 /// Why a qualifier is not resolved when an alternative's type is undetermined.
 const UNDETERMINED: &str = "overloaded qualifier of an undetermined type";
+/// Why a qualifier is not resolved when whether its member applies to the arguments is undecided.
+const UNDECIDED: &str = "overloaded qualifier whose member's applicability is undecided";
+
+/// The arguments a selected member is applied to: the index of their `FunProto` and their types.
+type Applied<'a> = Option<(usize, &'a [TypeId])>;
 
 impl Resolution {
     /// Keeps the alternatives of `alts` whose types, normalized, have term member `name`, as
     /// `f(x: Int): Int` for `f.andThen(g)` beside `def f: Int` (dotty's `isMatchedBy` of a
-    /// `SelectionProto`, without comparing the member with what is expected of it); refuses
-    /// values beside methods taking parameters that have it, unless it is a member of `Any` or
-    /// `Object`, and alternatives of undetermined types.
+    /// `SelectionProto`). Where values and methods taking parameters have it, keeps those whose
+    /// member applies to the arguments `expected` supplies, as the object of an
+    /// `implicit class C` for `C.apply(x)` that only its `apply` takes. Refuses values beside
+    /// methods that have it otherwise, unless it is a member of `Any` or `Object`, and
+    /// alternatives of undetermined types.
     pub fn having_member(
         self,
         t: &mut Typer,
         alts: &[SymbolId],
-        name: Name,
+        (name, expected): (Name, Pt),
     ) -> Result<Vec<SymbolId>, &'static str> {
         let text = t.text(name).to_owned();
-        let (mut kept, mut values, mut methods) = (Vec::new(), false, false);
+        let mut found = Vec::new();
         for &s in alts {
             let tp = self.alt_type(t, s);
-            if !has_member(t, (s, tp), &text)? {
-                continue;
-            }
-            kept.push(s);
-            match takes_params(t, tp) {
-                true => methods = true,
-                false => values = true,
+            if has_member(t, (s, tp), &text, None, self.ctx)? {
+                found.push((s, takes_params(t, tp)));
             }
         }
-        match values && methods && !is_universal(t, &text) {
-            true => Err(MEMBER_OF_BOTH),
-            false => Ok(kept),
+        let both = |f: &[(SymbolId, bool)]| f.iter().any(|a| a.1) && f.iter().any(|a| !a.1);
+        if both(&found) && !is_universal(t, &text) {
+            let Pt::Fun(proto) = expected else { return Err(MEMBER_OF_BOTH) };
+            let arg_types = self.proto_arg_types(t, proto, &[])?;
+            let mut applying = Vec::new();
+            for &(s, takes) in &found {
+                let tp = self.alt_type(t, s);
+                if has_member(t, (s, tp), &text, Some((proto, &arg_types)), self.ctx)? {
+                    applying.push((s, takes));
+                }
+            }
+            if both(&applying) {
+                return Err(MEMBER_OF_BOTH);
+            }
+            found = applying;
         }
+        Ok(found.into_iter().map(|(s, _)| s).collect())
     }
 }
 
@@ -52,33 +69,57 @@ pub fn takes_params(t: &Typer, tp: TypeId) -> bool {
     t.u.method(t.u.strip_poly(tp)).is_some_and(|m| !m.implicit && !m.params.is_empty())
 }
 
-/// Checks whether alternative `alt` of type `tp`, normalized, has a term member named `text`: a
-/// method with an empty parameter list as a function, else its result (dotty's `normalize`
-/// against a `SelectionProto`).
-fn has_member(t: &mut Typer, (alt, tp): (SymbolId, TypeId), text: &str) -> Result<bool, &'static str> {
-    if has_term_member(t, (alt, tp), text)? {
+/// Checks whether alternative `alt` of type `tp`, normalized, has a term member named `text`,
+/// applicable to the arguments `applied` if given: a method with an empty parameter list as a
+/// function, else its result (dotty's `normalize` against a `SelectionProto`).
+fn has_member(
+    t: &mut Typer,
+    (alt, tp): (SymbolId, TypeId),
+    text: &str,
+    applied: Applied,
+    ctx: Ctx,
+) -> Result<bool, &'static str> {
+    if has_term_member(t, (alt, tp), text, applied, ctx)? {
         return Ok(true);
     }
     match t.u.method(tp) {
-        Some(m) if m.params.is_empty() && !m.implicit => has_term_member(t, (alt, m.result), text),
+        Some(m) if m.params.is_empty() && !m.implicit => {
+            has_term_member(t, (alt, m.result), text, applied, ctx)
+        }
         _ => Ok(false),
     }
 }
 
-/// Checks whether type `tp` of `alt`, normalized, has a term member named `text`; refuses an
-/// undetermined type variable.
-fn has_term_member(t: &mut Typer, (alt, tp): (SymbolId, TypeId), text: &str) -> Result<bool, &'static str> {
+/// Checks whether type `tp` of `alt`, normalized, has a term member named `text`, applicable
+/// through implicit conversions to the arguments `applied` if given (dotty's
+/// `normalizedCompatible` with the member's `FunProto`); refuses an undetermined type variable
+/// and an undecided applicability.
+fn has_term_member(
+    t: &mut Typer,
+    (alt, tp): (SymbolId, TypeId),
+    text: &str,
+    applied: Applied,
+    ctx: Ctx,
+) -> Result<bool, &'static str> {
     let before = t.constraint.attempt();
     let found = normalized(t, tp, alt, Pt::Any).map(|norm| {
         let norm = t.zonk(norm);
-        let members = t.type_members(norm, text);
+        let members: Vec<SymbolId> =
+            t.type_members(norm, text).into_iter().filter(|&m| !t.u.is_type_symbol(m)).collect();
         let unknown = matches!(t.u.ty(norm), Type::Var(_));
-        (unknown, members.into_iter().any(|m| !t.u.is_type_symbol(m)))
+        let applies = match applied {
+            None => Some(!members.is_empty()),
+            Some(args) => members.iter().try_fold(false, |any, &m| {
+                Some(any | applicable_to_proto(t, m, Some(norm), args, true, ctx)?)
+            }),
+        };
+        (unknown, applies)
     });
     t.constraint.abandon(before);
     match found? {
         (true, _) => Err(UNDETERMINED),
-        (false, found) => Ok(found),
+        (false, None) => Err(UNDECIDED),
+        (false, Some(found)) => Ok(found),
     }
 }
 
