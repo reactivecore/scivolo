@@ -3,9 +3,7 @@
 //! Calls of members of JS types (dotty's JS cases of `genNormalApply`,
 //! `genApplyJSMethodGeneric`).
 
-use super::js_globals::{
-    JsReceiver, method_apply_or_global_ref_apply, rule_out_global_scope, select_or_global_ref,
-};
+use super::js_globals::JsReceiver;
 use super::js_types::Convention;
 use super::refs::Qualifier;
 use super::{Gen, unsupported};
@@ -57,15 +55,16 @@ impl Gen<'_, '_> {
         let JsCall { at, pos, member, receiver, mut args } = c;
         let tree = |kind| Tree::new(kind, pos.clone());
         let boxed = match self.convention(member, at)? {
-            Convention::Unary(op) => {
-                tree(TreeKind::JsUnaryOp { op, lhs: Box::new(rule_out_global_scope(receiver, at)?) })
-            }
+            Convention::Unary(op) => tree(TreeKind::JsUnaryOp {
+                op,
+                lhs: Box::new(self.rule_out_global_scope(receiver, at, &pos)),
+            }),
             Convention::Binary(op) => {
-                let lhs = Box::new(rule_out_global_scope(receiver, at)?);
+                let lhs = Box::new(self.rule_out_global_scope(receiver, at, &pos));
                 tree(TreeKind::JsBinaryOp { op, lhs, rhs: Box::new(no_spread(args.remove(0), at)?) })
             }
             Convention::Call => {
-                let fun = Box::new(rule_out_global_scope(receiver, at)?);
+                let fun = Box::new(self.rule_out_global_scope(receiver, at, &pos));
                 let owner = self.l.u.symbol(member).owner.expect("a member's class");
                 let linearization = self.l.u.linearization(owner);
                 match linearization.iter().any(|&b| self.l.is_known(b, Known::JsThisFunction)) {
@@ -76,17 +75,21 @@ impl Gen<'_, '_> {
                     false => tree(TreeKind::JsFunctionApply { fun, args }),
                 }
             }
-            Convention::Property(name) => select_or_assign(receiver, string(&name, &pos), args, at, &pos)?,
+            Convention::Property(name) => {
+                let lhs = self.select_or_global_ref(receiver, string(&name, &pos), at, &pos)?;
+                get_or_assign(lhs, args, at, &pos)?
+            }
             Convention::BracketAccess => {
                 let key = no_spread(args.remove(0), at)?;
-                select_or_assign(receiver, key, args, at, &pos)?
+                let lhs = self.select_or_global_ref(receiver, key, at, &pos)?;
+                get_or_assign(lhs, args, at, &pos)?
             }
             Convention::BracketCall => {
                 let method = no_spread(args.remove(0), at)?;
-                method_apply_or_global_ref_apply(receiver, method, args, at, &pos)?
+                self.method_apply_or_global_ref_apply(receiver, method, args, (at, &pos))?
             }
             Convention::Method(name) => {
-                method_apply_or_global_ref_apply(receiver, string(&name, &pos), args, at, &pos)?
+                self.method_apply_or_global_ref_apply(receiver, string(&name, &pos), args, (at, &pos))?
             }
         };
         if stat {
@@ -121,15 +124,8 @@ impl Gen<'_, '_> {
     }
 }
 
-/// Selects `item` of `receiver`, or assigns the only one of `args` to it.
-fn select_or_assign(
-    receiver: JsReceiver,
-    item: Tree,
-    args: Vec<TreeOrJsSpread>,
-    at: Span,
-    pos: &Position,
-) -> Result<Tree> {
-    let lhs = select_or_global_ref(receiver, item, at, pos)?;
+/// Reads `lhs`, or assigns the only one of `args` to it.
+fn get_or_assign(lhs: Tree, args: Vec<TreeOrJsSpread>, at: Span, pos: &Position) -> Result<Tree> {
     let mut args = args.into_iter();
     match (args.next(), args.next()) {
         (None, _) => Ok(lhs),

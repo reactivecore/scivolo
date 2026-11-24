@@ -71,8 +71,8 @@ const NATIVE_OUTSIDE_FACADE: &str = "js.native may only be used as stub implemen
 
 impl Gen<'_, '_> {
     /// Generates call `t` if it calls a Scala.js primitive (dotty's `genJSPrimitive`); `None`
-    /// for another call. Refuses `js.native` outside a facade with dotty's error, and the
-    /// primitives of JS classes, `async`, imports, `forin`, `tryCatch` and `linkTimeIf`.
+    /// for another call. `js.native` outside a facade is dotty's error. Refuses the primitives
+    /// of JS classes, `async`, imports, `forin`, `tryCatch` and `linkTimeIf`.
     pub fn gen_js_primitive(&mut self, t: TNodeId) -> Result<Option<Tree>> {
         let T::Apply { fun, args } = *self.l.tpd.tree(t) else { return Ok(None) };
         let fun = self.called_fun(fun);
@@ -98,7 +98,10 @@ impl Gen<'_, '_> {
                     Type::Class { name: ir(ClassName::new(STRING_CLASS))?, nullable: true, exact: false };
                 tree(TreeKind::AsInstanceOf { expr: Box::new(tree(typeof_)), tpe: string })
             }
-            JsPrimitive::Native => return unsupported(at, NATIVE_OUTSIDE_FACADE),
+            JsPrimitive::Native => {
+                self.l.report_error(at, NATIVE_OUTSIDE_FACADE);
+                tree(TreeKind::Undefined)
+            }
             JsPrimitive::StrictEq => self.js_binary(JsBinaryOp::StrictEq, &args, &pos)?,
             JsPrimitive::In => boolean(self.js_binary(JsBinaryOp::In, &args, &pos)?, &pos),
             JsPrimitive::InstanceOf => boolean(self.js_binary(JsBinaryOp::Instanceof, &args, &pos)?, &pos),

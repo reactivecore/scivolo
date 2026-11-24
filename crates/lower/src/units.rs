@@ -131,6 +131,9 @@ pub fn compile_attributed<R>(
     let trees = (&mut typed.tpd, &mut typed.diags);
     let lowered =
         crate::lower_trees(u, trees, typed.root, (&mut names, &mut fresh), sources, (backend, generate));
+    if typed.diags.has_errors() {
+        return Err(type_errors(&typed.diags, &located));
+    }
     let out = lowered.map_err(|e| {
         let stage = match (in_backend, backend) {
             (true, crate::Backend::Jvm) => "the JVM backend",

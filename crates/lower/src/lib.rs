@@ -26,6 +26,7 @@ pub use output::NirFile;
 pub use phases::adapt::erased_type;
 pub use phases::eval_once::is_idempotent;
 pub use phases::java_enums::derives_from_java_enum;
+pub use phases::prep_js_interop::{RESERVED_JS_IDENTIFIERS, is_valid_js_global_ref_name};
 pub use phases::pure_stats::is_pure_statement;
 pub use phases::sam::abstract_methods;
 pub use phases::same_run::bridges as same_run_bridges;
@@ -305,6 +306,9 @@ fn lower_with_rules<R>(
     l.backend = backend.phases();
     let starts: Vec<_> = l.sources.files().iter().skip(1).map(|&(base, _)| base).collect();
     l.record_files(root, &starts);
+    if backend == Backend::Js {
+        phases::prep_js_interop::check(&mut l, root);
+    }
     let out = codegen::annotations::check_annotations(&mut l, root)
         .and_then(|()| phases::run(&mut l, root))
         .and_then(|()| generate(&mut l, root));
@@ -433,6 +437,16 @@ impl<'a> Lower<'a> {
     /// Whether `while` loop `t` has no condition (dotty's `WhileDo(EmptyTree, _)`).
     pub fn is_endless_loop(&self, t: TNodeId) -> bool {
         self.endless_loops.contains(&t)
+    }
+
+    /// Reports compile error `message` at `at`, as dotty's `report.error` in a phase or backend
+    /// does; the unit is then refused with its errors.
+    pub fn report_error(&mut self, at: Span, message: impl Into<String>) {
+        let message = message.into();
+        match at.exists() {
+            true => self.warnings.error_at(at.start(), at.end(), at.point(), message),
+            false => self.warnings.error_unpositioned(message),
+        }
     }
 
     /// Whether `m` is a bridge `Bridges` made or a lambda's `$adapted` method.
