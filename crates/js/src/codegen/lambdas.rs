@@ -1,12 +1,12 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/backend/sjs/JSCodeGen.scala
-//! Closures: lambdas of `FunctionN` and `FunctionXXL` whose bodies are inlined into typed closures (dotty's
-//! `genClosure`).
+//! Closures: lambdas of `FunctionN` and `FunctionXXL` whose bodies are inlined into typed closures,
+//! and of JS function types, arrow functions (dotty's `genClosure`).
 
 use super::delambdafy::{THIS, var_def};
 use super::refs::Qualifier;
 use super::{Gen, ir, unsupported};
-use lower::Result;
+use lower::{Known, Result};
 use sjsir::{
     ArrayTypeRef, BaseTypeRef, ClassName, Closure, ClosureFlags, LocalIdent, LocalName, MethodName,
     NewLambdaDescriptor, ParamDef, Position, SimpleMethodName, Tree, TreeKind, Type, TypeRef,
@@ -20,6 +20,16 @@ const ABSTRACT_FUNCTION: &str = "scala.runtime.AbstractFunction";
 /// The prefix of the function classes `scala.FunctionN`.
 const FUNCTION: &str = "scala.Function";
 
+/// What a lambda implements.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum LambdaKind {
+    /// `scala.FunctionN`.
+    Function,
+    Xxl,
+    /// A JS function type, an arrow function.
+    Js,
+}
+
 impl Gen<'_, '_> {
     /// Generates closure `t` as a lambda of its function class (dotty's `genClosure`): a typed
     /// closure capturing the receiver and environment of its body; refuses other SAM classes.
@@ -28,7 +38,8 @@ impl Gen<'_, '_> {
         let T::Closure { env, meth, tpt } = *self.l.tpd.tree(t) else { unreachable!("a closure") };
         let target = self.l.tpd.sym(meth).expect("a closure's method");
         let env = self.l.tpd.items(env).to_vec();
-        let xxl = self.is_function_xxl(t, tpt)?;
+        let kind = self.lambda_kind(t, tpt)?;
+        let xxl = kind == LambdaKind::Xxl;
         let static_ = self.l.u.symbol(target).flags.has(STATIC);
         let mut captures = Vec::new();
         if !static_ {
@@ -48,7 +59,11 @@ impl Gen<'_, '_> {
         let outer = std::mem::take(&mut self.locals);
         let closure = self.gen_typed_closure(t, (target, static_, env.len()), captures, (xxl, &pos));
         self.locals = outer;
-        let closure = closure?;
+        let mut closure = closure?;
+        if kind == LambdaKind::Js {
+            closure.flags = ClosureFlags::ARROW;
+            return Ok(Tree::new(TreeKind::Closure(Box::new(closure)), pos));
+        }
         let arity = closure.params.len();
         let fun = Tree::new(TreeKind::Closure(Box::new(closure)), pos.clone());
         let object = || ir(ClassName::new(sjsir::OBJECT_CLASS));
@@ -128,16 +143,30 @@ impl Gen<'_, '_> {
         })
     }
 
-    /// Tells whether closure `t` of type tree `tpt` implements `FunctionXXL`; a closure without
-    /// type tree implements the `FunctionN` of its arity; refuses other classes.
-    fn is_function_xxl(&mut self, t: TNodeId, tpt: Option<TNodeId>) -> Result<bool> {
-        let Some(tpt) = tpt else { return Ok(false) };
+    /// Classifies closure `t` of type tree `tpt` by the class it implements; a closure without
+    /// type tree implements the `FunctionN` of its arity. Refuses other Scala classes, a
+    /// `js.ThisFunction` and a JS function type whose method has a repeated parameter.
+    fn lambda_kind(&mut self, t: TNodeId, tpt: Option<TNodeId>) -> Result<LambdaKind> {
+        let Some(tpt) = tpt else { return Ok(LambdaKind::Function) };
         let tpe = self.l.tpd.tpe(tpt);
-        let class = self.l.u.class_symbol(tpe).map(|c| self.l.u.full_name(c));
-        match class.as_deref() {
-            Some(tasty::defn::FUNCTION_XXL) => Ok(true),
-            Some(c) if c.strip_prefix(FUNCTION).is_some_and(|n| n.parse::<usize>().is_ok()) => Ok(false),
-            _ => unsupported(self.l.tpd.span(t), "a lambda of a class other than FunctionN on Scala.js"),
+        let class = self.l.u.class_symbol(tpe);
+        let at = self.l.tpd.span(t);
+        if let Some(c) = class.filter(|&c| self.is_js_type(c)) {
+            if self.l.u.linearization(c).iter().any(|&b| self.l.is_known(b, Known::JsThisFunction)) {
+                return unsupported(at, "a lambda of a js.ThisFunction on Scala.js");
+            }
+            let sam = lower::abstract_methods(self.l, c);
+            if sam.into_iter().any(|m| self.repeated_params(m).contains(&true)) {
+                return unsupported(at, "a JS function lambda with a repeated parameter on Scala.js");
+            }
+            return Ok(LambdaKind::Js);
+        }
+        match class.map(|c| self.l.u.full_name(c)).as_deref() {
+            Some(tasty::defn::FUNCTION_XXL) => Ok(LambdaKind::Xxl),
+            Some(c) if c.strip_prefix(FUNCTION).is_some_and(|n| n.parse::<usize>().is_ok()) => {
+                Ok(LambdaKind::Function)
+            }
+            _ => unsupported(at, "a lambda of a class other than FunctionN on Scala.js"),
         }
     }
 
