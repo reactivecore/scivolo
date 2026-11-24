@@ -9,7 +9,7 @@ use super::narrowed::{encloses, enclosing_instance, narrow_logic_owner, narrow_t
 use super::walk::{children, is_type_tree};
 use crate::symbols::{has, is_static};
 use crate::{Lower, Result, unsupported};
-use rustc_hash::{FxHashMap, FxHashSet};
+use rustc_hash::FxHashMap;
 use tasty::tags::MUTABLE;
 use tasty::{Kind, SymbolId, Type, TypeId};
 use typer::tpd::{TNodeId, Tree};
@@ -30,15 +30,16 @@ enum Callee {
 /// Sets the captured values and `this` of `functions` of `class`, whose methods have the bodies
 /// `roots`, local classes lifted into `class` if `in_class`, those of `pending` using values where
 /// they were defined and passed them where created. A function calling one of `capturing`, the
-/// local methods of enclosing classes that capture values, reads them from fields of `class`, so
-/// it needs `this` (dotty's `narrowLogicOwner` of `markFree`).
+/// local methods of enclosing classes with the values they capture, takes the constructor
+/// parameters standing for them if it is in the constructor, else reads them from fields of
+/// `class`, so it needs `this` (dotty's `narrowLogicOwner` of `markFree`).
 pub fn dependencies(
     l: &mut Lower,
     functions: &mut [Function],
     class: SymbolId,
     roots: &[TNodeId],
     (in_class, pending): (bool, &Pending),
-    capturing: &FxHashSet<SymbolId>,
+    capturing: &FxHashMap<SymbolId, Vec<SymbolId>>,
 ) -> Result<()> {
     let defs: FxHashMap<TNodeId, usize> = functions.iter().enumerate().map(|(i, f)| (f.def, i)).collect();
     let mut called = Vec::<(usize, Vec<Callee>)>::new();
@@ -90,8 +91,11 @@ pub fn dependencies(
                     add_call(&mut called, i, Callee::Function(j));
                     continue;
                 }
-                if capturing.contains(&s) {
-                    functions[i].this = true;
+                if let Some(values) = capturing.get(&s) {
+                    match ctor_params(l, &functions[i], class, values) {
+                        Some(params) => params.into_iter().for_each(|p| _ = mark_free(l, functions, p, i)),
+                        None => functions[i].this = true,
+                    }
                     continue;
                 }
                 let owner = l.u.symbol(s).owner;
@@ -165,6 +169,13 @@ fn implicit_this(l: &Lower, tpe: Option<TypeId>) -> Option<SymbolId> {
         }
         _ => None,
     }
+}
+
+/// The constructor parameters of lifted local class `class` standing for `values`, if `f` is in
+/// its constructor and it has one for each (dotty's `nestedInConstructor` of `markFree`).
+fn ctor_params(l: &Lower, f: &Function, class: SymbolId, values: &[SymbolId]) -> Option<Vec<SymbolId>> {
+    f.ctor.then_some(())?;
+    values.iter().map(|&v| l.captured_params.get(&(class, v)).copied()).collect()
 }
 
 /// Records that function `caller` calls `callee`.

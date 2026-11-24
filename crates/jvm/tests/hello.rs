@@ -309,6 +309,11 @@ fn a_case_class_parameter_capturing_another_parameter_runs_on_the_jvm() {
     runs_on_the_jvm("casecaptures", "casecaptures");
 }
 
+#[test]
+fn lambdas_in_anonymous_class_constructors_calling_capturing_local_methods_take_the_proxies() {
+    runs_on_the_jvm("ctorlambdacaptures", "ctorlambdacaptures");
+}
+
 /// A super accessor through prefix `other.Views` whose capture set names the enclosing
 /// `Outer.this`, which dotty writes as `{other}`, is refused.
 #[test]

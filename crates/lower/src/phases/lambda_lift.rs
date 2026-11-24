@@ -15,7 +15,7 @@ use super::walk::children;
 use crate::symbols::{has, is_static};
 use crate::{Lower, Result, unsupported};
 use names::nme;
-use rustc_hash::FxHashSet;
+use rustc_hash::FxHashMap;
 use tasty::tags::{FIELDaccessor, LAZY, STATIC};
 use tasty::{Kind, SymbolId};
 use typer::tpd::{TNodeId, Tree};
@@ -71,10 +71,11 @@ struct Lifting {
 /// classes, naming them with the proxies and local classes of `pending`; the proxies are named
 /// first, those found by dotty's `computeFreeVars` and of `$adapted` methods last.
 pub fn transform(l: &mut Lower, classes: &[TNodeId], mut pending: Pending) -> Result<()> {
-    let (mut liftings, mut capturing) = (Vec::<Lifting>::new(), FxHashSet::default());
+    let (mut liftings, mut capturing) = (Vec::<Lifting>::new(), FxHashMap::default());
     for &td in classes {
         let Some(c) = prepare(l, td, &pending, &capturing)? else { continue };
-        capturing.extend(c.functions.iter().filter(|f| !f.captured.is_empty()).map(|f| f.sym));
+        let captures = c.functions.iter().filter(|f| !f.captured.is_empty());
+        capturing.extend(captures.map(|f| (f.sym, f.captured.clone())));
         liftings.push(c);
     }
     let named: Vec<Named> = liftings
@@ -115,7 +116,7 @@ fn prepare(
     l: &mut Lower,
     td: TNodeId,
     pending: &Pending,
-    capturing: &FxHashSet<SymbolId>,
+    capturing: &FxHashMap<SymbolId, Vec<SymbolId>>,
 ) -> Result<Option<Lifting>> {
     let class = l.tpd.sym(td).expect("a class definition's symbol");
     let Tree::TypeDef { rhs: template, .. } = *l.tpd.tree(td) else { unreachable!("a class definition") };
