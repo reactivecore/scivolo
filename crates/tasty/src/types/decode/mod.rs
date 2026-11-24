@@ -151,6 +151,28 @@ impl<'a> Decoder<'a> {
         }
     }
 
+    /// The prefix of the type reference at `id`; an object as its class if the decoder refers to
+    /// members of packages through their `this`, as a class file refers to a static nested class.
+    fn type_prefix(&mut self, id: NodeId) -> TypeId {
+        let prefix = self.prefix(id);
+        if !self.package_this {
+            return prefix;
+        }
+        let (outer, object) = match *self.types.get(prefix) {
+            Type::TermRef(p, name) => (p, self.types.name(name).to_owned()),
+            Type::Sym(Some(p), _) => {
+                let path = self.ast.deref(self.ast.kids(id)[0]);
+                let def =
+                    (self.ast.tag(path) == TERMREFsymbol).then(|| self.ast.at(self.ast.node(path).a as u32));
+                let Some(Some(def)) = def else { return prefix };
+                (p, self.text(def).to_owned())
+            }
+            _ => return prefix,
+        };
+        let class = self.types.intern_name(&crate::symbols::module_class_name(&object));
+        self.types.intern(Type::TypeRef(outer, class))
+    }
+
     fn decode(&mut self, id: NodeId) -> Type {
         let ast = self.ast;
         let (n, k) = (ast.node(id), ast.kids(id));
@@ -161,7 +183,7 @@ impl<'a> Decoder<'a> {
             IDENTtpt | IDENT | SINGLETONtpt | INLINED if !k.is_empty() => self.decode(k[0]),
             FLEXIBLEtype if !k.is_empty() => Type::Flexible(self.kid(id, 0)),
             SUPERtype if k.len() > 1 => self.decode(k[1]),
-            TYPEREF | SELECTtpt | TYPEREFin => Type::TypeRef(self.prefix(id), self.name(id)),
+            TYPEREF | SELECTtpt | TYPEREFin => Type::TypeRef(self.type_prefix(id), self.name(id)),
             TERMREF | SELECT | TERMREFin | SELECTin => Type::TermRef(self.prefix(id), self.name(id)),
             TYPEREFdirect | TERMREFdirect | TYPEREFsymbol | TERMREFsymbol => self.symbol_ref(id),
             TYPEREFpkg | TERMREFpkg => self.package_ref(id),

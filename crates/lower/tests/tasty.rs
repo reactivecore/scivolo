@@ -283,6 +283,27 @@ fn a_tuple_s_element_type_a_typed_pattern_gives_is_another_annotated_type_than_t
 }
 
 #[test]
+fn a_javalib_wildcard_of_comparable_is_bounded_as_the_jdk_s_type_parameter() {
+    let user = "package java.util\nobject W {\n  \
+                def f(x: AnyRef): Int = x match {\n    case _: Comparable[?] => 1\n    case _ => 0\n  }\n}";
+    let Some(shown) = javalib_ast(&[("w.scala", user)]) else { return };
+    let bind = wildcard_bind(&shown);
+    assert!(
+        bind.starts_with("Comparable[BIND(>: scala.Nothing <: <special-ops>.<FromJavaObject>, "),
+        "{bind}"
+    );
+}
+
+#[test]
+fn a_jdk_stub_s_static_nested_class_has_its_companion_s_class_as_prefix() {
+    let user = "package java.util\nobject W {\n  \
+                def f(s: java.io.ObjectOutputStream): Unit = { val p = s.putFields(); () }\n}";
+    let Some(shown) = javalib_ast(&[("w.scala", user)]) else { return };
+    let p = shown.lines().find(|l| l.contains("VALDEF p@")).unwrap_or_default();
+    assert!(p.ends_with(": java.io.ObjectOutputStream$.PutField"), "{shown}");
+}
+
+#[test]
 fn a_jdk_stub_refers_to_the_members_of_a_package_through_its_this_as_a_class_file_does() {
     let Some(mut jars) = jars() else { return };
     let jdk = jars.len()..jars.len() + 1;
