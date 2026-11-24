@@ -238,6 +238,47 @@ fn a_typed_pattern_s_variable_has_the_simplified_pattern_type_and_its_wildcard_t
 }
 
 #[test]
+fn a_jdk_stub_refers_to_the_members_of_a_package_through_its_this_as_a_class_file_does() {
+    let Some(mut jars) = jars() else { return };
+    let jdk = jars.len()..jars.len() + 1;
+    jars.push(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../libs/jdk-stubs.jar"));
+    let mut u = Universe::open(&jars).unwrap();
+    u.set_jdk_jars(jdk);
+    let lang = u.package("java.lang").expect("java.lang");
+    let class = u.decl(lang, "SuppressWarnings").unwrap().into_iter().find(|&s| u.is_class(s)).unwrap();
+    let value = u.decl(class, "value").unwrap()[0];
+    let info = u.info(value);
+    let result = u.result_type(info);
+    let string = u.applied(result).map(|(_, args)| args[0]).expect("Array[String]");
+    let prefix = match *u.ty(string) {
+        tasty::Type::Sym(Some(p), _) | tasty::Type::TypeRef(p, _) => p,
+        t => panic!("{t:?}"),
+    };
+    assert!(matches!(u.ty(prefix), tasty::Type::This(_)), "{:?}", u.ty(prefix));
+}
+
+#[test]
+fn an_object_s_class_types_its_annotation_again_sharing_the_trees_typed_in_place() {
+    let source = "@SuppressWarnings(Array(\"serial\"))\nobject O";
+    let Some(out) = lowered_with(&[SourceFile::new("o.scala", source)], true, false) else { return };
+    let t = tasty::Tasty::parse(&out.tasty[0].bytes).expect("our TASTy");
+    let ast = tasty::Ast::parse(t.section("ASTs").expect("an ASTs section").bytes).expect("the trees");
+    use tasty::tags::{ANNOTATION, APPLY, NAMEDARG};
+    let trees: Vec<u8> = (ast.nodes())
+        .filter(|&(id, _)| ast.tag(id) == ANNOTATION)
+        .filter_map(|(id, _)| ast.kids(id).get(1).map(|&k| ast.tag(k)))
+        .collect();
+    let apply_of_named_arg =
+        |id| ast.tag(id) == APPLY && ast.kids(id).iter().any(|&k| ast.tag(k) == NAMEDARG);
+    let annots = ast.nodes().filter(|&(id, _)| apply_of_named_arg(id)).count();
+    assert!(
+        trees.iter().filter(|&&t| t == APPLY).count() == 3 && annots == 2,
+        "{}",
+        shown_ast(&out.tasty[0].bytes)
+    );
+}
+
+#[test]
 fn a_method_a_refinement_of_the_qualifier_gives_is_selected_from_it_by_the_refined_signature() {
     let source = "trait A { def owner(): AnyRef }\nclass C {\n  \
                   private def a = new A { override def owner(): String = \"o\" }\n  def f: AnyRef = a.owner()\n}";

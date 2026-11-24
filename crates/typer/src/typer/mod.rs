@@ -120,6 +120,7 @@ mod java_enums;
 mod java_members;
 mod java_objects;
 mod jdk_members;
+mod kept_trees;
 mod lift;
 mod linter;
 mod literals;
