@@ -27,15 +27,11 @@ pub struct Exported {
 }
 
 impl Exported {
-    /// Describes method `m`, a constructor's default getters in its companion object.
+    /// Describes method `m`, of default getters if it has defaults (dotty's `hasDefaultParams`), a
+    /// constructor's in its companion object.
     pub fn of(g: &mut Gen, m: SymbolId) -> Result<Exported> {
-        let erased = g.l.u.erased_method(m).0;
-        let repeated = g.repeated_params(m);
-        let params: Vec<(Erased, bool)> = erased
-            .into_iter()
-            .enumerate()
-            .map(|(i, e)| (e, repeated.get(i).copied().unwrap_or(false)))
-            .collect();
+        let repeated = g.repeated_params(m).into_iter().chain(std::iter::repeat(false));
+        let params: Vec<(Erased, bool)> = g.l.u.erased_method(m).0.into_iter().zip(repeated).collect();
         let owner = g.l.u.symbol(m).owner.expect("a method's class");
         let ctor = g.l.u.is_constructor(m);
         let target = match ctor {
@@ -46,9 +42,11 @@ impl Exported {
             true => vec![nme::CONSTRUCTOR.to_owned(), name_kinds::DEFAULT_GETTER_INIT.to_owned()],
             false => vec![g.l.u.symbol(m).name.clone()],
         };
+        let decls = g.l.u.decls(m).unwrap_or_default();
+        let has_defaults = decls.iter().any(|&p| g.l.u.symbol(p).flags.has(tasty::tags::HASDEFAULT));
         let mut defaults = Vec::new();
         for i in 0..params.len() {
-            let getter = bases.iter().find_map(|base| {
+            let getter = bases.iter().filter(|_| has_defaults).find_map(|base| {
                 let name = format!("{base}{}{}", name_kinds::DEFAULT_GETTER, i + 1);
                 g.l.u.decl(target?, name.as_str()).ok()?.first().copied()
             });
