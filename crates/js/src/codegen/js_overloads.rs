@@ -4,7 +4,7 @@
 //! `genExportMethodMultiAlts`, `genOverloadDispatchSameArgcRec`).
 
 use super::js_dispatch::{Exported, Registry};
-use super::js_type_tests::TypeTest;
+use super::js_type_tests::{TestGroups, TypeTest};
 use super::{Gen, unsupported};
 use lower::Result;
 use sjsir::{MatchCase, Position, Tree, TreeKind, TreeOrJsSpread, Type, UnaryOp, Utf16String};
@@ -101,9 +101,10 @@ impl Gen<'_, '_> {
             return unsupported(first.at, "overloads of a non-native JS class that JS cannot tell apart");
         }
         let tpe = Overload::result_type(alts);
-        let mut by_test: Vec<(TypeTest, Vec<usize>)> = Vec::new();
+        let mut by_test: TestGroups = Vec::new();
         for &i in group {
-            let test = self.type_test(&alts[i].exported.params[index].0, alts[i].at)?;
+            let (sym, at) = (alts[i].exported.sym, alts[i].at);
+            let test = self.type_test((sym, index), &alts[i].exported.params[index].0, at)?;
             match by_test.iter_mut().find(|(t, _)| *t == test) {
                 Some((_, sub)) => sub.insert(0, i),
                 None => by_test.push((test, vec![i])),
@@ -112,29 +113,27 @@ impl Gen<'_, '_> {
         if by_test.len() == 1 {
             return self.dispatch_same_argc(alts, group, registry, (index + 1, argc));
         }
-        by_test.sort_by_key(|(t, _)| t.rank());
+        let by_test = self.sort_tests(by_test);
 
         let mut elsep = throw_type_error(&first.pos);
         for (test, sub) in by_test.into_iter().rev() {
-            let pos = alts[sub[0]].pos.clone();
+            let o = &alts[sub[0]];
+            let (pos, at, erased) = (o.pos.clone(), o.at, o.exported.params[index].0.clone());
             let arg = self.arg_ref(registry, index, &pos);
             let then = self.dispatch_same_argc(alts, &sub, registry, (index + 1, argc))?;
-            elsep = match test {
-                TypeTest::None => then,
-                TypeTest::Primitive(test_type, _) => {
-                    let cond = Box::new(Tree::new(
-                        TreeKind::IsInstanceOf { expr: Box::new(arg), test_type },
-                        pos.clone(),
-                    ));
-                    let kind = TreeKind::If {
-                        cond,
-                        thenp: Box::new(then),
-                        elsep: Box::new(elsep),
-                        tpe: tpe.clone(),
-                    };
-                    Tree::new(kind, pos)
+            let cond = match test {
+                TypeTest::None => {
+                    elsep = then;
+                    continue;
                 }
+                TypeTest::Primitive(test_type, _) => {
+                    Tree::new(TreeKind::IsInstanceOf { expr: Box::new(arg), test_type }, pos.clone())
+                }
+                TypeTest::Instance(_) => self.is_instance_of(arg, &erased, (at, pos.clone()))?,
             };
+            let (thenp, elsep_) = (Box::new(then), Box::new(elsep));
+            elsep =
+                Tree::new(TreeKind::If { cond: Box::new(cond), thenp, elsep: elsep_, tpe: tpe.clone() }, pos);
         }
         Ok(elsep)
     }

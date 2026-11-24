@@ -1,4 +1,4 @@
-// refused: overloads on a class type of a non-native JS class on Scala.js
+// refused: overloads on a generic class of a non-native JS class on Scala.js
 import scala.scalajs.js
 
 class Printer extends js.Object {
