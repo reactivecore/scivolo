@@ -242,7 +242,10 @@ fn program_differences(name: &str, linker: Option<&Linker>) -> Vec<String> {
     };
     let ir = ir_difference(name, &out);
     let runs = linker.into_iter().flat_map(|l| {
-        module_kinds(name).into_iter().filter_map(|kind| run_difference(&l.ld, &l.libs, name, &out, &kind)).collect::<Vec<_>>()
+        module_kinds(name)
+            .into_iter()
+            .filter_map(|kind| run_difference(&l.ld, &l.libs, name, &out, &kind))
+            .collect::<Vec<_>>()
     });
     ir.into_iter().chain(runs).collect()
 }
