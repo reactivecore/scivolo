@@ -15,9 +15,9 @@ use tasty::SymbolId;
 use typer::tpd::{TNodeId, Tree as T};
 
 /// The object of Scala.js's varargs methods.
-const RUNTIME_PACKAGE: &str = "scala.scalajs.runtime.package$";
+pub const RUNTIME_PACKAGE: &str = "scala.scalajs.runtime.package$";
 /// The class of the sequences varargs methods make.
-const SEQ: &str = "scala.collection.immutable.Seq";
+pub const SEQ: &str = "scala.collection.immutable.Seq";
 
 /// The element type of an array a `ScalaRunTime` wrapping method takes.
 #[derive(Clone, Copy)]

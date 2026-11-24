@@ -2,6 +2,7 @@
 //   compiler/src/dotty/tools/backend/sjs/JSCodeGen.scala
 //! Instances of hijacked classes, `new java.lang.Integer(1)` (dotty's `genNewHijackedClass`).
 
+use super::encode::BOXED_UNIT_CLASS;
 use super::{Gen, ir};
 use lower::Result;
 use sjsir::{ApplyFlags, MethodIdent, MethodName, Position, SimpleMethodName, Tree, TreeKind, Type, TypeRef};
@@ -10,8 +11,18 @@ use typer::tpd::TNodeId;
 
 /// The simple name of the static method of a hijacked class standing for its constructor.
 const NEW: &str = "new";
+/// The erasure letters of the primitives whose boxes are JS primitives.
+const BOXED_PRIMITIVES: &str = "zcbsijfd";
 
 impl Gen<'_, '_> {
+    /// Tells whether instances of class `c` are JS primitives, which `new` does not create
+    /// (dotty's `isHijackedClass`): `String`, the primitives' boxes and the units'.
+    pub fn is_hijacked(&self, c: SymbolId) -> bool {
+        let name = self.l.u.binary_name(c);
+        let boxed = BOXED_PRIMITIVES.chars().any(|p| lower::boxed_class(p) == Some(name.as_str()));
+        c == self.l.u.defn().string || boxed || name == tasty::defn::BOXED_UNIT || name == BOXED_UNIT_CLASS
+    }
+
     /// Generates `new C(args)` of hijacked class `class` through constructor `ctor`: a call of
     /// `C.new` with the constructor's parameter types, returning a `C`.
     pub fn gen_new_hijacked(

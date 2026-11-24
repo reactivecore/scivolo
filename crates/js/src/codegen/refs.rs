@@ -11,6 +11,7 @@ use sjsir::{
     ApplyFlags, ClassName, LocalName, MethodIdent, MethodName, Position, SimpleMethodName, Tree, TreeKind,
     Type, TypeRef,
 };
+use syntax::ast::Span;
 use tasty::tags::STATIC;
 use tasty::{SymbolId, Type as Ty};
 use typer::tpd::TNodeId;
@@ -43,6 +44,9 @@ impl Gen<'_, '_> {
             true => c,
             false => self.l.u.module_class(c).expect("an object's class"),
         };
+        if self.is_js_type(c) {
+            return self.load_js_module(c, Span::NONE, pos);
+        }
         Ok(Tree::new(TreeKind::LoadModule(self.class_name(c)?), pos))
     }
 
@@ -105,8 +109,10 @@ impl Gen<'_, '_> {
         let in_package =
             self.l.u.symbol(s).owner.is_some_and(|o| self.l.u.symbol(o).kind == tasty::Kind::Package);
         let prefixed = typed_prefixed || in_package;
+        let package_object =
+            self.l.u.symbol(s).name == names::nme::PACKAGE && self.l.tpd.span(id) != Span::NONE;
         match self.l.u.is_module(s) {
-            true if prefixed => self.load_module(s, Position::none()),
+            true if prefixed && !package_object => self.load_module(s, Position::none()),
             true => self.load_module(s, pos),
             false => self.var_ref(s, pos),
         }

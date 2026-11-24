@@ -41,7 +41,8 @@ fn main() {
     let Cli { cp, d: out, link, main_class, scalac_options: mut options, files } = Cli::parse();
     let library = library_jars().unwrap_or_else(|e| fail(&e));
     let jars = [&library[..], &cp].concat();
-    let on_the_jvm: Vec<usize> = [0, library.len() - 1].into_iter().chain(library.len()..jars.len()).collect();
+    let on_the_jvm: Vec<usize> =
+        [0, library.len() - 1].into_iter().chain(library.len()..jars.len()).collect();
     let mut open = || {
         let mut u = Universe::open(&jars).unwrap_or_else(|e| fail(&format!("opening the library: {e:?}")));
         u.set_jdk(classfile::Jdk::default());

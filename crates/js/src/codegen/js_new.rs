@@ -14,7 +14,13 @@ impl Gen<'_, '_> {
     /// Generates `new` of JS class `class` with constructor `ctor` and `args` (dotty's
     /// `genNewJSClass` of a static class): `{}` and `[]` for `js.Object` and `js.Array` without
     /// arguments, else `new` of its constructor. Refuses a non-native JS class.
-    pub fn gen_new_js(&mut self, class: SymbolId, ctor: SymbolId, args: &[TNodeId], (at, pos): (Span, Position)) -> Result<Tree> {
+    pub fn gen_new_js(
+        &mut self,
+        class: SymbolId,
+        ctor: SymbolId,
+        args: &[TNodeId],
+        (at, pos): (Span, Position),
+    ) -> Result<Tree> {
         if !self.is_native_js(class) {
             return unsupported(at, "a non-native JS class on Scala.js");
         }
@@ -44,7 +50,10 @@ impl Gen<'_, '_> {
         let class = self.l.u.class_of_binary_name(binary).expect("a JS type's class");
         if self.l.u.is_trait(class) {
             let name = self.l.u.full_name(class);
-            return unsupported(Span::NONE, format!("isInstanceOf[{name}] not supported because it is a JS trait"));
+            return unsupported(
+                Span::NONE,
+                format!("isInstanceOf[{name}] not supported because it is a JS trait"),
+            );
         }
         let rhs = Box::new(self.load_js_constructor(class, Span::NONE, &pos)?);
         let test = TreeKind::JsBinaryOp { op: JsBinaryOp::Instanceof, lhs: Box::new(value), rhs };

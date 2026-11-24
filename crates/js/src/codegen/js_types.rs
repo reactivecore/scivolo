@@ -11,8 +11,8 @@ use tasty::{Kind, SymbolId};
 
 /// The annotation Scala.js puts on the classes and traits extending `js.Any`.
 const JS_TYPE_ANNOT: &str = "scala.scalajs.js.annotation.internal.JSType";
-/// The annotation of native JS types and members, `@js.native`.
-const JS_NATIVE_ANNOT: &str = "scala.scalajs.js.native";
+/// The annotation of native JS types and members, `@js.native`, a class of the package object.
+const JS_NATIVE_ANNOT: &str = "scala.scalajs.js.package$.native";
 const JS_GLOBAL_SCOPE_ANNOT: &str = "scala.scalajs.js.annotation.JSGlobalScope";
 const JS_NAME_ANNOT: &str = "scala.scalajs.js.annotation.JSName";
 const JS_BRACKET_ACCESS_ANNOT: &str = "scala.scalajs.js.annotation.JSBracketAccess";
@@ -113,7 +113,10 @@ impl Gen<'_, '_> {
         let name = self.l.u.symbol(m).name.clone();
         if self.l.u.is_annotated(m, JS_NAME_ANNOT) {
             let Some(js_name) = self.l.u.annotation_string(m, JS_NAME_ANNOT) else {
-                return unsupported(at, format!("a call of `{name}`, whose @JSName is not a literal of this run"));
+                return unsupported(
+                    at,
+                    format!("a call of `{name}`, whose @JSName is not a literal of this run"),
+                );
             };
             return Ok(self.property_or_method(m, js_name));
         }
