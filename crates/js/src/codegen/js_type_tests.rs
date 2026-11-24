@@ -4,6 +4,7 @@
 //! `typeTestForTpe`, `topoSortDistinctsWith`).
 
 use super::encode::BOXED_UNIT_CLASS;
+use super::js_overloads::Overload;
 use super::{Gen, unsupported};
 use lower::Result;
 use sjsir::Type;
@@ -95,6 +96,28 @@ impl Gen<'_, '_> {
             acc.insert(0, last);
         }
         acc
+    }
+
+    /// Refuses two tests of `groups` of `alts` that one argument may pass both, of a trait and a
+    /// class or trait neither derives from, where an alternative of one has another Scala name
+    /// than one of the other.
+    pub fn check_name_order(&mut self, alts: &[Overload], groups: &TestGroups, at: Span) -> Result<()> {
+        for (i, (a, sub_a)) in groups.iter().enumerate() {
+            for (b, sub_b) in &groups[i + 1..] {
+                let (TypeTest::Instance(c1), TypeTest::Instance(c2)) = (a, b) else { continue };
+                let shared = self.l.u.is_trait(*c1) || self.l.u.is_trait(*c2);
+                let unordered = !self.l.u.derives_from(*c1, *c2) && !self.l.u.derives_from(*c2, *c1);
+                let name = |g: &Self, k: usize| g.l.u.symbol(alts[k].exported.sym).name.clone();
+                let renamed = sub_a.iter().any(|&x| sub_b.iter().any(|&y| name(self, x) != name(self, y)));
+                if shared && unordered && renamed {
+                    return unsupported(
+                        at,
+                        "overloads of several Scala names of one JS name on unrelated traits on Scala.js",
+                    );
+                }
+            }
+        }
+        Ok(())
     }
 
     /// Tells whether test `a` may come before test `b` (the order of dotty's

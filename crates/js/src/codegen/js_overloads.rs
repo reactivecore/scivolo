@@ -125,6 +125,7 @@ impl Gen<'_, '_> {
         if by_test.len() == 1 {
             return self.dispatch_same_argc(alts, group, registry, (index + 1, max_argc));
         }
+        self.check_name_order(alts, &by_test, first.at)?;
         let by_test = self.sort_tests(by_test);
 
         let mut elsep = throw_type_error(&first.pos);
