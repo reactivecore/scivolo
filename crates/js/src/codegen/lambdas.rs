@@ -3,6 +3,7 @@
 //! Closures: lambdas of `FunctionN` and `FunctionXXL` whose bodies are inlined into typed closures,
 //! and of JS function types, arrow functions (dotty's `genClosure`).
 
+use super::boxes::boxed;
 use super::delambdafy::{THIS, var_def};
 use super::refs::Qualifier;
 use super::{Gen, ir, unsupported};
@@ -12,7 +13,7 @@ use sjsir::{
     NewLambdaDescriptor, ParamDef, Position, SimpleMethodName, Tree, TreeKind, Type, TypeRef,
 };
 use tasty::tags::STATIC;
-use tasty::{Erased, SymbolId};
+use tasty::SymbolId;
 use typer::tpd::{TNodeId, Tree as T};
 
 /// The base class of lambdas of `FunctionN` (`scala.runtime.AbstractFunctionN`).
@@ -169,17 +170,6 @@ impl Gen<'_, '_> {
             _ => unsupported(at, "a lambda of a class other than FunctionN on Scala.js"),
         }
     }
-
-    /// Unboxes `value` to erased type `tpe` (dotty's `unbox`).
-    fn unboxed(&mut self, value: Tree, tpe: &Erased, pos: &Position) -> Result<Tree> {
-        Ok(match (tpe, self.ir_type(tpe)?) {
-            (Erased::Prim(_), t) => {
-                Tree::new(TreeKind::AsInstanceOf { expr: Box::new(value), tpe: t }, pos.clone())
-            }
-            (Erased::Unit, _) => value,
-            (_, t) => self.as_instance_of(value, &t, pos.clone())?,
-        })
-    }
 }
 
 /// Refers to type `Object[]`.
@@ -192,12 +182,4 @@ fn object_array() -> Result<TypeRef> {
 fn object_array_type() -> Result<Type> {
     let TypeRef::Array(type_ref) = object_array()? else { unreachable!("an array") };
     Ok(Type::Array { type_ref, nullable: true, exact: false })
-}
-
-/// Boxes `body` of erased type `tpe`: a unit body followed by `undefined` (dotty's `box`).
-fn boxed(body: Tree, tpe: &Erased, pos: &Position) -> Tree {
-    match tpe {
-        Erased::Unit => Tree::block(vec![body, Tree::new(TreeKind::Undefined, pos.clone())], pos.clone()),
-        _ => body,
-    }
 }
