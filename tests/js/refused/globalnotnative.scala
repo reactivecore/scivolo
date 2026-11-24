@@ -1,4 +1,4 @@
-// refused: @JSGlobal can only be used on native JS definitions (with @js.native).
+// refused: 4:0: @JSGlobal can only be used on native JS definitions (with @js.native).
 import scala.scalajs.js.annotation.JSGlobal
 
 @JSGlobal
