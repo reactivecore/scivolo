@@ -1493,3 +1493,8 @@ fn enum_cases_with_an_explicit_companion_number_their_classes_before_the_shared_
 fn private_constructors_of_value_classes_are_public() {
     runs_on_the_jvm("valueclassctors", "Test");
 }
+
+#[test]
+fn java_results_under_explicit_nulls_keep_their_generic_signatures() {
+    runs_on_the_jvm("flexiblesignatures", "Test");
+}
