@@ -596,6 +596,11 @@ impl<'a> Lower<'a> {
         getter.or_else(|| self.lazy_members.iter().find(|(_, m)| m.field == field).map(|(&a, _)| a))
     }
 
+    /// The field holding the lazy value of accessor `accessor`.
+    pub fn lazy_field(&self, accessor: SymbolId) -> Option<SymbolId> {
+        self.lazy_members.get(&accessor).map(|m| m.field)
+    }
+
     /// Whether `Memoize` made a field for getter `getter`.
     pub fn has_field(&self, getter: SymbolId) -> bool {
         self.fields.iter().any(|(&f, &g)| g == getter && f != getter)

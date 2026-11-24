@@ -34,7 +34,8 @@ impl Gen<'_, '_> {
     pub fn is_js_exposed(&mut self, s: SymbolId) -> bool {
         let sym = self.l.u.symbol(s);
         let Some(owner) = sym.owner.filter(|_| sym.kind.is_term()) else { return false };
-        let s = self.l.field_getter(s).unwrap_or(s);
+        let getter = self.l.field_getter(s).filter(|&g| self.l.u.symbol(g).name == sym.name);
+        let s = getter.unwrap_or(s);
         let qualified = self.l.u.access_qualifier(s).is_some();
         let sym = self.l.u.symbol(s);
         let private = sym.is_private() || (qualified && !sym.flags.has(PROTECTED));
@@ -103,13 +104,16 @@ impl Gen<'_, '_> {
         let template = self.l.tpd.class_template(td).expect("a class template");
         let mut methods = Vec::new();
         let mut dispatch = Vec::new();
+        let mut defs = Vec::new();
         for stat in self.l.tpd.items(template.body).to_vec() {
             let T::DefDef { rhs, .. } = *self.l.tpd.tree(stat) else { continue };
             let m = self.l.tpd.sym(stat).expect("a method's symbol");
-            if self.is_delambdafy_target(m) {
-                self.delambdafy.insert(m, stat);
-                continue;
+            match self.is_delambdafy_target(m) {
+                true => _ = self.delambdafy.insert(m, stat),
+                false => defs.push((stat, m, rhs)),
             }
+        }
+        for (stat, m, rhs) in defs {
             let exposed = self.is_js_exposed(m);
             let accessor = self.l.u.symbol(m).flags.has(FIELDaccessor);
             if self.l.u.is_constructor(m) {
@@ -123,7 +127,11 @@ impl Gen<'_, '_> {
             }
             methods.extend(self.gen_method(stat)?);
             if exposed {
-                dispatch.push((m, stat));
+                let field = self.l.lazy_field(m);
+                let items = self.l.tpd.items(template.body);
+                let field_def =
+                    items.iter().copied().find(|&s| field.is_some() && self.l.tpd.sym(s) == field);
+                dispatch.push((m, field_def.unwrap_or(stat)));
             }
         }
         let constructor = self.gen_js_constructor(template.constr, pos)?;
