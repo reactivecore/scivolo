@@ -1,4 +1,4 @@
-// refused: @js.native vals and defs can only appear in static Scala objects
+// refused: 6:2: @js.native vals and defs can only appear in static Scala objects
 import scala.scalajs.js
 import scala.scalajs.js.annotation.JSGlobal
 

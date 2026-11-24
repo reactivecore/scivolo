@@ -61,6 +61,12 @@ pub fn load_spec_annotation(l: &mut Lower, sym: SymbolId, full: &str) -> Option<
     Some(LoadSpecAnnotation { span, args })
 }
 
+/// Determines the span of the annotation of the class with full name `full` on `sym` as this run
+/// typed it, else `at`.
+pub fn annotation_span(l: &mut Lower, sym: SymbolId, full: &str, at: Span) -> Span {
+    load_spec_annotation(l, sym, full).map_or(at, |a| a.span)
+}
+
 /// Determines what annotation argument `arg` is.
 fn value(l: &mut Lower, arg: typer::tpd::TNodeId) -> LoadSpecValue {
     if let Tree::Literal { value: Constant::String(s) } = l.tpd.tree(arg) {

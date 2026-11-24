@@ -12,6 +12,8 @@ mod members;
 pub use global_names::{RESERVED_JS_IDENTIFIERS, is_valid_js_global_ref_name};
 pub use load_spec_args::{LoadSpecAnnotation, LoadSpecArg, LoadSpecValue, load_spec_annotation};
 
+use load_spec_args::annotation_span;
+
 use crate::{Known, Lower};
 use names::name_kinds::SETTER_SUFFIX;
 use names::nme;
@@ -66,25 +68,28 @@ fn check_non_native(l: &mut Lower, s: SymbolId, at: Span) {
         (JS_GLOBAL_SCOPE, "@JSGlobalScope can only be used on native JS objects (with @js.native)."),
     ] {
         if l.u.is_annotated(s, annot) {
-            let span = load_spec_annotation(l, s, annot).map_or(at, |a| a.span);
+            let span = annotation_span(l, s, annot, at);
             l.report_error(span, message);
         }
     }
 }
 
-/// Checks native class, object or trait `c` defined by `td` and its members.
+/// Checks native class, object or trait `c` defined by `td` and its members, the errors on
+/// `@js.native` and the load spec annotations reported at the annotation.
 fn check_native_class(l: &mut Lower, td: TNodeId, c: SymbolId) {
     let at = l.tpd.span(td);
+    let native_at = annotation_span(l, c, JS_NATIVE, at);
     if l.u.is_local(c) {
-        l.report_error(at, "@js.native is not allowed on local definitions");
+        l.report_error(native_at, "@js.native is not allowed on local definitions");
     } else if !is_js_type(l, c) {
         let message =
             "Classes, traits and objects not extending js.Any may not have an @js.native annotation";
-        l.report_error(at, message);
+        l.report_error(native_at, message);
     } else if l.u.is_trait(c) {
         for (annot, name) in LOAD_SPECS {
             if l.u.is_annotated(c, annot) {
-                l.report_error(at, format!("Traits may not have an @{name} annotation."));
+                let span = annotation_span(l, c, annot, at);
+                l.report_error(span, format!("Traits may not have an @{name} annotation."));
             }
         }
     } else {

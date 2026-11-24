@@ -3,10 +3,11 @@
 //! The checks of the members of native JS types and of native JS vals and defs
 //! (`transformValOrDefDefInJSType`, `transformJSNativeValOrDefDef`, `checkRHSCallsJSNative`).
 
+use super::load_spec_args::annotation_span;
 use super::{JS_NATIVE, check_load_spec, is_js_type};
 use crate::Lower;
 use names::name_kinds::{DEFAULT_GETTER, SETTER_SUFFIX};
-use tasty::tags::{LAZY, MUTABLE, PARAM, SYNTHETIC};
+use tasty::tags::{FIELDaccessor, LAZY, MUTABLE, PARAM, SYNTHETIC};
 use tasty::{Kind, SymbolId};
 use typer::tpd::{TNodeId, Tree};
 
@@ -27,19 +28,24 @@ pub fn check_members(l: &mut Lower, td: TNodeId) {
 }
 
 /// Checks native JS val or def `m` defined by `stat`: in a static Scala object, not a variable,
-/// lazy value or setter, `= js.native`, loaded from JS.
+/// lazy value or setter, `= js.native`, loaded from JS; the errors on `@js.native` reported at it.
+/// The setter of a native `var` is not checked, its `var` is.
 pub fn check_native_member(l: &mut Lower, stat: TNodeId, m: SymbolId) {
+    if l.u.symbol(m).flags.has(FIELDaccessor) && l.u.symbol(m).name.ends_with(SETTER_SUFFIX) {
+        return;
+    }
     let at = l.tpd.span(stat);
+    let native_at = annotation_span(l, m, JS_NATIVE, at);
     if l.u.is_local(m) {
-        return l.report_error(at, "@js.native is not allowed on local definitions");
+        return l.report_error(native_at, "@js.native is not allowed on local definitions");
     }
     if !in_static_scala_objects(l, m) {
-        return l.report_error(at, "@js.native vals and defs can only appear in static Scala objects");
+        return l.report_error(native_at, "@js.native vals and defs can only appear in static Scala objects");
     }
     let sym = l.u.symbol(m);
     let setter = sym.kind == Kind::Def && sym.name.ends_with(SETTER_SUFFIX);
     if sym.flags.has(LAZY) || sym.flags.has(MUTABLE) || setter {
-        l.report_error(at, "@js.native is not allowed on vars, lazy vals and setter defs");
+        l.report_error(native_at, "@js.native is not allowed on vars, lazy vals and setter defs");
     }
     check_rhs(l, stat, "@js.native members");
     check_load_spec(l, m, at);
