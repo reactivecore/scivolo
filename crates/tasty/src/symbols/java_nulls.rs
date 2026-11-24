@@ -39,8 +39,10 @@ impl Universe {
     pub fn nullified_member(&mut self, def: SymbolId, t: TypeId) -> TypeId {
         let s = self.symbol(def);
         let Some(owner) = s.owner else { return t };
+        let field_param = s.kind == Kind::Param && self.is_class(owner);
+        let s = self.symbol(def);
         let skipped = matches!(s.name.as_str(), nme::TYPE_ | nme::GET_CLASS | nme::TO_STRING)
-            || !matches!(s.kind, Kind::Def | Kind::Val)
+            || !(matches!(s.kind, Kind::Def | Kind::Val) || field_param)
             || s.flags.has(ENUM)
             || self.is_java_enum_constant(def, t)
             || self.is_module(def)

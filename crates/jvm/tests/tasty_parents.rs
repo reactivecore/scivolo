@@ -56,6 +56,11 @@ fn classes_implement_the_parameters_of_traits_read_from_tasty() {
 }
 
 #[test]
+fn members_of_unit_aliases_named_by_tasty_types_are_found_before_their_definition() {
+    runs_against_tasty("unitaliases", "unitaliases");
+}
+
+#[test]
 fn overrides_match_members_of_self_types_and_higher_kinded_bounds_read_from_tasty() {
     runs_against_tasty("selftypeoverrides", "Selftypeoverrides");
 }

@@ -128,6 +128,7 @@ impl TreePickler<'_> {
         let clauses: Vec<Vec<TNodeId>> =
             self.tpd.clause_items(paramss).iter().map(|&c| self.tpd.items(c).to_vec()).collect();
         self.method_params(method, &clauses);
+        self.note_repeated_accessor_params(method, &clauses);
         self.share_constructor_params(method, &clauses);
         let is_type = |p: &Self, c: &[TNodeId]| matches!(p.tpd.tree(c[0]), T::TypeDef { .. });
         for (i, clause) in clauses.iter().enumerate() {

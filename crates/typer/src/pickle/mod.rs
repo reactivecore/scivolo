@@ -23,6 +23,7 @@ mod positions;
 mod quote_patterns;
 mod quote_source;
 mod refs;
+mod repeated_accessor_params;
 mod retaining;
 mod selects;
 mod setter_params;
@@ -173,6 +174,8 @@ pub struct TreePickler<'a> {
     keyed_by_place: bool,
     /// The library annotation tree a refusal needs read first.
     unread: Option<tasty::AnnotationTree>,
+    /// The repeated parameters of inline accessors and their type trees' `<repeated>[T]` types.
+    repeated_params: repeated_accessor_params::RepeatedParams,
 }
 
 /// The TASTy of quote `root`, `holes` its term holes, without positions (dotty's `pickleQuote`).
@@ -295,6 +298,7 @@ fn pickle_trees<'a>(
         keyed_by_place: false,
         refused_at: None,
         unread: None,
+        repeated_params: Default::default(),
     };
     let at = |p: &TreePickler| p.refused_at.unwrap_or_else(|| p.tpd.span(root));
     let pickled = p.tree(root);

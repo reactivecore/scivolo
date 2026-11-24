@@ -3,6 +3,7 @@
 //! The annotation tree an inferred type tree's annotated type, or a part of it, came from: the one
 //! of the definition, pattern variable or type ascription its right-hand side ends in.
 
+mod binders;
 mod nested;
 mod type_args;
 
@@ -20,7 +21,8 @@ type Found = Option<Option<TNodeId>>;
 
 /// The definitions of a tree pickled: the type tree of each, the right-hand side of each
 /// inferred or cast type tree, the parameter type trees of each method and the eta-expanded
-/// parameters, the arguments and expected type of each inferred type argument, and the annotation
+/// parameters, the arguments and expected type of each inferred type argument, the selector of
+/// each case's pattern variable without a type, and the annotation
 /// of each annotated type tree by its span and type.
 pub struct AnnotationOrigins {
     tpts: FxHashMap<SymbolId, TNodeId>,
@@ -29,6 +31,7 @@ pub struct AnnotationOrigins {
     eta: FxHashMap<TNodeId, ParamOf>,
     call_args: FxHashMap<TNodeId, Vec<TNodeId>>,
     pts: FxHashMap<TNodeId, TNodeId>,
+    selector_of: FxHashMap<SymbolId, TNodeId>,
     annotated_at: Vec<(Offset, Offset, TypeId, TNodeId)>,
 }
 
@@ -43,6 +46,7 @@ impl AnnotationOrigins {
             eta: FxHashMap::default(),
             call_args: FxHashMap::default(),
             pts: FxHashMap::default(),
+            selector_of: FxHashMap::default(),
             annotated_at: Vec::new(),
         };
         let mut stack = vec![root];
@@ -55,6 +59,7 @@ impl AnnotationOrigins {
             origins.add_ascription_or_cast(u, tpd, t);
             origins.add_params(tpd, t);
             origins.add_type_args(u, tpd, t);
+            origins.add_closure_or_case_binders(tpd, t);
             let (tpt, rhs) = match *tpd.tree(t) {
                 T::ValDef { tpt, rhs, .. } | T::DefDef { tpt, rhs, .. } => (tpt, rhs),
                 T::Bind { body, .. } => match *tpd.tree(body) {
@@ -159,8 +164,14 @@ impl AnnotationOrigins {
     fn of_rhs(&self, q: &Query, rhs: TNodeId, hops: usize) -> Found {
         let tpd = q.tpd;
         match *tpd.tree(rhs) {
-            T::Typed { tpt, .. } => self.of_tpt(q, tpt, hops),
+            T::Typed { expr, tpt } => {
+                (self.of_tpt(q, tpt, hops)).or_else(|| self.of_rhs(q, expr, hops.checked_sub(1)?))
+            }
             T::Block { expr, .. } => self.of_rhs(q, expr, hops),
+            T::Ident { .. } if let Some(&selector) = tpd.sym(rhs).and_then(|s| self.selector_of.get(&s)) => {
+                self.of_rhs(q, selector, hops.checked_sub(1)?)
+            }
+            T::Closure { meth, .. } => self.of_rhs(q, meth, hops.checked_sub(1)?),
             T::Apply { fun, .. } => self.of_rhs(q, fun, hops),
             T::TypeApply { fun, .. } => (self.of_rhs(q, fun, hops))
                 .or_else(|| self.of_inferred_type_args(q, rhs, hops.checked_sub(1)?)),

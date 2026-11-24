@@ -1253,6 +1253,21 @@ fn ambiguous_imported_extensions_fall_back_to_the_receivers_implicit_scope() {
 }
 
 #[test]
+fn extensions_in_scope_without_their_using_arguments_fall_back_to_the_implicit_scope() {
+    runs_on_the_jvm("extensionusingfallback", "extensionusingfallback");
+}
+
+#[test]
+fn members_of_implicit_class_companions_are_chosen_by_their_arguments() {
+    runs_on_the_jvm("implicitclassapply", "implicitclassapply");
+}
+
+#[test]
+fn protected_fields_of_jdk_classes_are_read_and_assigned_as_fields() {
+    runs_on_the_jvm("javaparamfields", "javaparamfields");
+}
+
+#[test]
 fn imported_extension_alternatives_precede_the_receivers_implicit_scope() {
     runs_on_the_jvm("extensionalternatives", "extensionalternatives");
 }
