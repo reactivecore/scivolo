@@ -15,5 +15,9 @@ object Jsdynamic {
     println(date.getTime())
     date.answer = 42
     println(date.answer)
+    val lit = js.Dynamic.literal(a = 1, b = "two")
+    lit.c = true
+    println(js.JSON.stringify(lit))
+    println(js.Dynamic.literal("x" -> 1).x)
   }
 }
