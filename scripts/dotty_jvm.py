@@ -134,8 +134,9 @@ def one(name, groups, check, reason, dir, logs):
         out, cp = compiled(name, [*groups[:-1], quoted, rest], dir, using_options(groups[-1]))
     if isinstance(out, tuple):
         return out
-    classpath = os.pathsep.join(map(str, [out, *cp, os.environ.get("SCIVOLO_RUN_LIBRARY", LIBRARY), LAUNCHER]))
-    cmd = ["java", "-Xverify:all", "-Duser.language=en", "-Duser.country=US", "-cp", classpath, "DottyRun"]
+    classpath = os.pathsep.join(map(str, [os.environ.get("SCIVOLO_RUN_LIBRARY", LIBRARY), LAUNCHER]))
+    test_cp = os.pathsep.join(map(str, [out, *cp]))
+    cmd = ["java", "-Xverify:all", "-Duser.language=en", "-Duser.country=US", "-cp", classpath, "DottyRun", test_cp]
     code, stdout, err = run(cmd, TIMEOUT, cwd=out)
     (logs / out.name).write_text(stdout + "\n--- stderr ---\n" + err)
     return ran(code, stdout, err, check)

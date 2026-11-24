@@ -1,0 +1,3 @@
+42
+ab01
+Exception in thread "main" java.lang.SecurityException: Prohibited package name: java.closuretypes

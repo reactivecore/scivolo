@@ -902,6 +902,28 @@ the release binaries, run from the repository root:
       dotty.tools.backend.jvm.ClassBType cannot be cast to class
       dotty.tools.backend.jvm.ArrayBType`; Scala Native fails too. The VM and `scivolo-jvm`
       print `2` (`tests/jvm/hkarraynew`).
+31. **A trait's call of `Object`'s protected `clone` does not link** (dotty 3.9.0).
+    - `clone()` in a concrete method of a trait is emitted as `invokeinterface` of the trait's
+      `clone`, which no interface declares; Scala 2.13.16 refuses it ("Implementation restriction:
+      trait Copies accesses protected method clone inside a concrete trait method").
+    - JVM: as dotty (`tests/programs/protectedaccess`, `.jvm.check`); VM: as Scala Native.
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`; also with
+      `--native --native-version 0.5.12`, and with `--scala 2.13.16`.
+
+      ```scala
+      trait Copies extends Cloneable { def copy(): Object = clone() }
+      class Sheep extends Copies
+
+      object bug {
+        def main(args: Array[String]): Unit =
+          println(new Sheep().copy().getClass.getName)
+      }
+      ```
+
+    - **Expected**: `Sheep`, or a compile error as in Scala 2.
+    - **Observed**: on the JVM dotty and `scivolo-jvm` fail with `java.lang.NoSuchMethodError:
+      'java.lang.Object Copies.clone()'`; Scala Native prints `Sheep`, as the VM runs
+      `tests/programs/protectedaccess`; Scala 2.13.16 refuses it.
 
 ## Own frontend: parser, symbols, typer
 
@@ -1130,8 +1152,9 @@ just jvm-lib-jar scalalib       # its class files and TASTy as a library jar; tm
 `scivolo-jvm` writes class version 61 (Java 17) with stack map frames; its output is semantically
 equivalent to scalac 3.9.0's, not byte-identical, and scala-cli compiles against the jars it writes.
 
-Each test is compiled by `scivolo-jvm` (#142) and its `Test.main` called through reflection, as
-dotty's test runner calls it, on `java -Xverify:all`; its output is compared with dotty's `.check`
+Each test is compiled by `scivolo-jvm` (#142) and its `Test.main` called through reflection from
+a `URLClassLoader` over the test's class path, as dotty's test runner calls it, on
+`java -Xverify:all`; its output is compared with dotty's `.check`
 file (run-macros: the one recorded in `tests/dotty-checks` where that exists), compiled from the
 directory that holds `tests/`. Earlier compilation groups are compiled by scala-cli for the JVM;
 for a macro call also for Scala Native, whose NIR the macro runs from in the VM (ADR 0112).
@@ -1142,54 +1165,55 @@ Results:
 
 | Outcome | tests/run | tests/run-macros |
 |---|---:|---:|
-| passed | 1694 | 320 |
+| passed | 1691 | 317 |
 | wrong output | 0 | 0 |
 | verify error | 0 | 0 |
 | linkage error | 0 | 0 |
-| crashed | 1 | 0 |
+| crashed | 0 | 0 |
 | timeout | 0 | 0 |
 | frontend crashed | 0 | 0 |
 | jvm refused | 0 | 0 |
 | lowering refused | 0 | 0 |
-| typer refused | 2 | 0 |
+| typer refused | 6 | 3 |
 | skipped | 14 | 1 |
 | **total** | **1711** | **321** |
 
 - **Typer refused (run):** `i13332shapeless` and `typeCheckErrors`, as in the VM's report.
+- **Typer refused (macros from a class directory):** `25333`, `i22649`, `quotes-reflection`,
+  `quotes-add-erased`; run-macros `summonIgnoring`, `summonIgnoring-nonrecursive`,
+  `opaque-inline`: the macro VM finds no class of the earlier groups' directory ("a macro
+  implementation the VM cannot run: no definition of … on the classpath") instead of refusing the
+  macro call, so the report does not retry them on their Scala Native build.
 - **Tests with Java sources:** all pass.
-- **Crash:** `lambda-serialization-gc` casts the application class loader to `URLClassLoader`,
-  which fails for scalac's class files too, as the runner does not load tests through one.
 - **Difference from dotty (open, not accepted):** a macro runs from its Scala Native build in the VM, so a
   macro implementation that reads the platform (`System.getProperty`, `scala.util.Properties`,
   runtime class names) sees Scala Native's; what it reflects on (`Symbol`s, types) is the JVM
   build's TASTy, as for dotty.
 
 `just programs-jvm` compiles each of `tests/programs` with `scivolo-jvm`, runs it on
-`java -Xverify:all` and compares its stdout and stderr, in one stream, with its `.check` (Scala
-Native's output).
+`java -Xverify:all` with the program's directory as resource root, as Scala Native embeds it, and
+compares its stdout and stderr, in one stream, with its `.jvm.check` where Scala Native's output
+differs from dotty's on the JVM (`just programs-jvm-record NAME` records dotty's), else with its
+`.check` (Scala Native's output).
 Results:
 
 | Outcome | Programs |
 |---|---:|
-| passed | 304 |
-| wrong output | 7 |
-| linkage error | 1 |
-| crashed | 3 |
+| passed | 319 |
 | jvm refused | 17 |
 | typer refused | 1 |
-| **total** | **333** |
+| **total** | **337** |
 
-- **As scalac's class files on the JVM** (platform differences): wrong output `bottomarrays`,
-  `universaljoins`, `exprforms` (array class names), `classtags` (`ClassTag` of a nested array),
-  `staticinit` (object initialization order), `unitarrays` (`Array[Unit]` elements),
-  `enumerations` (`Enumeration` names a value by reflection on getters, and a `private val` has
-  none: `<Invalid enum: no field for #20>`); crashes
-  `closuretypes` (a package named `java.*`), `matchtypearrays` (`ClassCastException`), `resources`
-  (no resource directory on the classpath); linkage error `protectedaccess` (`NoSuchMethodError`
-  of `Copies.clone()`, an `invokeinterface` of `Object`'s protected `clone`).
-- **Scala Native APIs:** refused unless Scala Native's jars are on the class path, where dotty
-  does not find `scala.scalanative`; `overflow` is refused by the typer (a `scalanative.unsafe`
-  macro call). `nativeannotations`, which only imports annotations no class file keeps, compiles
+- **Dotty's JVM output (`.jvm.check`):** `bottomarrays`, `universaljoins`, `exprforms` (array
+  class names), `classtags` (`ClassTag` of a nested array), `staticinit` (object initialization
+  order), `unitarrays` (`Array[Unit]` elements), `enumerations` (`Enumeration` names a value by
+  reflection on getters, and a `private val` has none: `<Invalid enum: no field for #20>`);
+  `closuretypes` throws `SecurityException` (a package named `java.*`), `matchtypearrays`
+  `ClassCastException` (`Array[Any](a, a).asInstanceOf[Array[A]]`), `protectedaccess`
+  `NoSuchMethodError` (Upstream bugs to report, 31).
+- **Scala Native APIs:** refused unless Scala Native's jars are on the class path; dotty refuses
+  all 17 and `overflow` on the JVM (`E008 Not Found Error`: `scala.scalanative`); `overflow` is
+  refused by our typer (a `scalanative.unsafe` macro call). `nativeannotations`, which only imports annotations no class file keeps, compiles
   and runs, while dotty refuses its imports.
 
 Scala's library (#222, ADR 0110): each of the 649 `.scala` files of `scala-library-3.9.0`'s

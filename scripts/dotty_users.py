@@ -66,8 +66,10 @@ def cases(filter_):
             dotty = shared(f"ref/scala3/tests/{name.removesuffix('-dir')}.check")
             out.append(Case(name, groups, dotty if dotty.exists() else check, "DottyRun"))
     for p in sorted((ROOT / "tests/programs").iterdir()):
-        if (p / f"{p.name}.check").exists():
-            out.append(Case(f"programs/{p.name}", [[p / f"{p.name}.scala"]], p / f"{p.name}.check", p.name, True))
+        check, jvm_check = p / f"{p.name}.check", p / f"{p.name}.jvm.check"
+        if check.exists():
+            check = jvm_check if jvm_check.exists() else check
+            out.append(Case(f"programs/{p.name}", [[p / f"{p.name}.scala"]], check, p.name, True))
     out.append(Case("tastylib/user", [[TASTYLIB / "tastylib.scala"], [TASTYLIB / "user.scala"]],
                     TASTYLIB / "user.check", "User", ours_first=True))
     for d in sorted(p for p in TASTYLIB.iterdir() if (p / "use.scala").exists()):
