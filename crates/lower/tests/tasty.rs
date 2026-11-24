@@ -267,6 +267,22 @@ fn a_typed_pattern_s_variable_has_the_simplified_pattern_type_and_its_wildcard_t
 }
 
 #[test]
+fn a_tuple_s_element_type_a_typed_pattern_gives_is_another_annotated_type_than_the_pattern_s() {
+    let source = "import java.util.Set\nobject P {\n  def set(p: Set[String]): Unit = ()\n  \
+                  def f(name: String, value: Object): Unit =\n    (name, value) match {\n      \
+                  case (\"p\", s: Set[String @unchecked]) => set(s)\n      case _ => ()\n    }\n}";
+    let Some(out) = lowered(&[SourceFile::new("p.scala", source)]) else { return };
+    let t = tasty::Tasty::parse(&out.tasty[0].bytes).expect("our TASTy");
+    let ast = tasty::Ast::parse(t.section("ASTs").expect("an ASTs section").bytes).expect("the trees");
+    use tasty::tags::{ANNOTATEDtype, SHAREDterm};
+    let annotated: Vec<bool> = (ast.nodes())
+        .filter(|&(id, _)| ast.tag(id) == ANNOTATEDtype)
+        .map(|(id, _)| ast.kids(id).last().is_some_and(|&k| ast.tag(k) == SHAREDterm))
+        .collect();
+    assert_eq!(annotated, [false, true], "{}", shown_ast(&out.tasty[0].bytes));
+}
+
+#[test]
 fn a_jdk_stub_refers_to_the_members_of_a_package_through_its_this_as_a_class_file_does() {
     let Some(mut jars) = jars() else { return };
     let jdk = jars.len()..jars.len() + 1;
