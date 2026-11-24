@@ -44,8 +44,12 @@ read-only-file cases, because the CI container runs as root.
 With the scalalib jar `just lib-jar scalalib` builds in place of the published one
 (`just lib-jar-report scalalib`), every test passes, fails and skips as above. That jar holds
 our NIR of all of scalalib's files lowered as one unit, as Scala Native's build compiles them, and
-the published NIR of the classes Scala Native takes from Scala 2.13. It lacks 91 NIR files of the published jar: anonymous classes and
-lambdas that Scala Native's build of Scala 3.9.0 does not emit and no other class references.
+the published NIR of the classes Scala Native takes from Scala 2.13. It lacks 91 NIR files of the
+published jar (case 1): 49 anonymous classes, 25 lambdas, 14 `ManifestFactory$*Manifest$`
+objects, `RedBlackTree$partitioner$1$`, `TreeSet$sub$1$` and `Parser$ParseException`. Scala
+Native's build with Scala 3.9.0 (`just lib-oracle`, tmp/lib/sn/scalalib) emits none of them, and
+in the published jar no class outside the 91 refers to one (`just nir-dump` of each of its NIR
+files, searched for `@` and their names), so the linker never reaches them.
 
 A feature the VM lacks throws `java.lang.InternalError("scivolo: unsupported: …")`, a missing class
 `NoClassDefFoundError`, a missing C function `UnsatisfiedLinkError`, so one gap fails a test
@@ -1351,7 +1355,7 @@ a test program `just lib-link` does not link and run as expected.
 | clib | 21 of 21 | 115 | | |
 | posixlib | 67 of 67 | 270 | | |
 | windowslib | 34 | 130 | | |
-| scalalib | 649 of 649 | 4,381 | 17 | 11 |
+| scalalib | 649 of 649 | 4,392 | 17 | |
 | test-interface-sbt-defs | 11 of 11 | 26 | | |
 | test-interface-common | 13 of 13 | 109 | | |
 | test-interface | 8 of 8 | 45 | | |
@@ -1382,19 +1386,29 @@ companion is reached through its class's prefix. Ours tells apart only the packa
 its reference and a reference by name from one by symbol. Both read back as the same types. Other
 differences left: an inline call's expansions share the parts of the inline body no parameter
 changes (`SHAREDterm` to the first expansion; ours copies them); a match type alias keeps its
-`MATCHtpt` tree where ours pickles its type (clib `stdatomicExt`).
+`MATCHtpt` tree where ours pickles its type (clib `stdatomicExt`). Open differences beyond
+sharing, not accepted (`just lib-tasty javalib`, groups in `tmp/lib/javalib/tasty-groups.txt`):
+the bounds a typed pattern's wildcard takes from the selector are other types than dotty's
+(`PriorityQueue`, `PriorityBlockingQueue`) or, equal, an alias where dotty keeps bounds
+(`ScheduledThreadPoolExecutor`); a reference to a library object is not shared
+(`ConcurrentLinkedDeque`: `stdatomic`), nor the prefix of an annotation argument's element type
+(`Striped64`); `stackalloc`/`alloc` inline calls (`File`, `PosixFileAttributeViewImpl`,
+`WindowsDosFileAttributeView`); and single files (`ProcessExitCheckerFreeBSD`, `Files`,
+`ConcurrentHashMap`, `ForkJoinTask`, `FileHelpers`, `WindowsPath`, `WindowsUserPrincipal`,
+`WindowsUserPrincipalLookupService`).
 
 `just lib-compile scalalib` lowers each file of Scala Native's scalalib alone against Scala's
 library, its `LazyVals` replaced by Scala Native's (`scripts/scalalib_sources.py`). As in Scala
 Native's build of the whole module, a selection of a synthetic member of a case class of Scala's
 library (`(a, b).hashCode()`) selects the member it overrides (`Any.hashCode`): those members do
-not exist yet while a class of the same run is typed. `ToExpr$ArrayOf*ToExpr$` (8),
-`ToExpr$BigIntToExpr$`, `ToExpr$MapToExpr` and `FromExpr$MapFromExpr` differ in quote type
-sharing (case 1, as in **Quote type sharing** above, types shared across the files of the
-whole-module build); scala-cli's builds of `ToExpr.scala` and `FromExpr.scala` alone have their
-quotes as ours, up to the source path. `lib-jar scalalib` lowers all files as one unit, as Scala
-Native's build does: their quotes are as the oracle's. There, `ProcessImpl`'s `$N$` names of
-pattern definitions (`CompoundProcess`'s `$1$`, `DummyProcess`'s `$3$` in dotty, `$3$` and `$2$`
+not exist yet while a class of the same run is typed. It lowers `quoted/ToExpr.scala` and
+`quoted/FromExpr.scala` as one unit with `Predef.scala`, `math/BigInt.scala`,
+`collection/Iterable.scala` and `collection/Factory.scala`: their quotes' holes have types of those
+files' signatures, whose `scala` prefix is the package's `this` when typed from source and the
+package's reference when read from TASTy, which type sharing tells apart. Alone, dotty
+(scala-cli) and ours pickle the same quotes, which differ from the whole-module build's.
+`lib-jar scalalib` lowers all files as one unit, as Scala Native's build does. There,
+`ProcessImpl`'s `$N$` names of pattern definitions (`CompoundProcess`'s `$1$`, `DummyProcess`'s `$3$` in dotty, `$3$` and `$2$`
 in ours) follow the order in which the member classes of `ProcessImpl` are completed. Dotty
 completes `CompoundProcess` first when a name lookup on `ProcessImpl`'s self type
 (`ProcessImpl & Process.type`, `Process` of the same run) computes its members as seen from it
@@ -1402,9 +1416,11 @@ completes `CompoundProcess` first when a name lookup on `ProcessImpl`'s self typ
 `SingleDenotation.computeAsSeenFrom` forcing the class's info); our lookup does not complete
 member classes. `Process.scala`, `ProcessBuilderImpl.scala` and `ProcessImpl.scala` alone: dotty
 `$3$`, ours `$2$` for `DummyProcess`; without `Process.scala` both `$2$`. Case 1: private names,
-the same meaning. `DummyProcess`'s is a local of its constructor; `CompoundProcess`'s lazy value
-is referenced only by `ProcessImpl$CompoundProcess` and its companion's `VarHandle` of the
-same unit, and `ProcessImpl.scala` has no inline methods whose TASTy could refer to it.
+the same meaning. `DummyProcess`'s is a local of its constructor; `CompoundProcess`'s lazy value,
+its initializer's closures (static methods of `ProcessImpl`) and its companion's `VarHandle` are
+referenced only by the 5 other differing files, all of `ProcessImpl.scala`, which has no inline
+methods whose TASTy could refer to them; `ProcessImpl` and `CompoundProcess` are
+`private[process]`, so no source outside the package names them.
 
 ## Native executables
 

@@ -18,14 +18,15 @@ use typer::tpd::{TNodeId, Tree};
 
 /// `def fromProduct(x$0: Product): M = { val a$1 = x$0.productElement(0).asInstanceOf[A]; ...; new C[Ts](a$1, ...) }`
 /// (dotty's `fromProductBody`), `M` the `MirroredMonoType` `mono`, a generic `C` applied to its
-/// type parameters' upper bounds; none if `class` has one. From the first `@unroll` parameter
+/// type parameters' upper bounds, `C` through its prefix in `mono` for an anonymous mirror, else
+/// through its owner's `this`; none if `class` has one. From the first `@unroll` parameter
 /// on, an element is `if arity > i then x$0.productElement(i) else C.<init>$default$(i+1)`, after
 /// `val arity = x$0.productArity`.
 pub fn from_product(
     l: &mut Lower,
     class: SymbolId,
     case_class: SymbolId,
-    mono: TypeId,
+    (mono, anonymous): (TypeId, bool),
     focus: Span,
 ) -> Result<Option<TNodeId>> {
     let cc = l.case_classes()?;
@@ -98,7 +99,7 @@ pub fn from_product(
                 None => arg,
             });
         }
-        let new = new_seen_from(l, case_class, Some(mono));
+        let new = new_seen_from(l, case_class, anonymous.then_some(mono));
         let created = l.call(new, ctor, &refs);
         l.tpd.get_mut(created).tpe = Some(created_type);
         let block = l.block(&defs, created, Span::NONE);

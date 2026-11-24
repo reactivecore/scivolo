@@ -92,12 +92,41 @@ impl Typer<'_> {
         same && pargs.len() == sargs.len()
             && pargs.iter().zip(&sargs).all(|(&p, &s)| match self.u.sym_ref(p) {
                 Some((None, b)) if syms.contains(&b) => match self.u.bounds(s) {
-                    Some((lo, hi)) => {
-                        self.u.class_symbol(lo) == Some(nothing) && self.u.class_symbol(hi) == Some(any)
-                    }
+                    Some((lo, hi)) => self.refers_to_class(lo, nothing) && self.refers_to_class(hi, any),
                     None => false,
                 },
                 _ => !self.refers_to(p, syms),
+            })
+    }
+
+    /// Whether each wildcard argument of applied type `sel` has no lower bound, an upper bound
+    /// without wildcards, is not at a contravariant parameter and stands where pattern type
+    /// `pat`'s base type at `sel`'s class has a pattern-bound type, as `Map[? <: K, ? <: V]`
+    /// against `case m: HashMap[?, ?]`.
+    pub fn wildcards_bound_pattern_types(&mut self, pat: TypeId, sel: TypeId) -> bool {
+        let Some((_, sargs)) = self.u.applied(sel).map(|(tycon, args)| (tycon, args.to_vec())) else {
+            return false;
+        };
+        let Some(class) = self.u.class_symbol(sel) else { return false };
+        let base = self.u.base_type(pat, class);
+        let Some(pargs) = base.and_then(|b| self.u.applied(b)).map(|(_, args)| args.to_vec()) else {
+            return false;
+        };
+        let variances = self.u.variances(class);
+        let nothing = self.u.defn().nothing;
+        pargs.len() == sargs.len()
+            && variances.len() == sargs.len()
+            && pargs.iter().zip(&sargs).zip(&variances).all(|((&p, &s), &v)| match self.u.bounds(s) {
+                Some((lo, hi)) => {
+                    v >= 0
+                        && self.refers_to_class(lo, nothing)
+                        && !has_wildcard(self.u, hi)
+                        && self
+                            .u
+                            .sym_ref(p)
+                            .is_some_and(|(pre, b)| pre.is_none() && self.u.is_pattern_bound(b))
+                }
+                None => true,
             })
     }
 
@@ -125,6 +154,16 @@ impl Typer<'_> {
         };
         let (_, hi) = self.u.bounds(info)?;
         (hi != sel).then_some(hi)
+    }
+
+    /// Whether `t` is a reference to class `c` itself, not to an abstract type bounded by it.
+    fn refers_to_class(&mut self, t: TypeId, c: SymbolId) -> bool {
+        let t = self.u.dealias(t);
+        match *self.u.ty(t) {
+            Type::Sym(_, s) => s == c,
+            Type::TypeRef(p, name) => self.u.resolve(p, name, true) == Some(c),
+            _ => false,
+        }
     }
 
     /// Of bound `old` and `new`, the one that implies the other, the lower bound by `lower`; `None`

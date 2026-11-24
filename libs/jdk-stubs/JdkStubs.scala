@@ -162,8 +162,8 @@ package java.time {
   }
 
   final class Instant private () {
-    def getEpochSecond: Long = 0L
-    def getNano: Int = 0
+    def getEpochSecond(): Long = 0L
+    def getNano(): Int = 0
     def toEpochMilli(): Long = 0L
   }
 

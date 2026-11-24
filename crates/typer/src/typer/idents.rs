@@ -132,8 +132,8 @@ impl Typer<'_> {
         }
         let tpe = self.ref_type(found.prefix, sym);
         let span = self.ast.span(id);
-        let overloaded_accessor = found.syms.len() > 1
-            && self.is_param_or_accessor(sym)
+        let overloaded_accessor = self.is_param_or_accessor(sym)
+            && self.is_overloaded_value(sym, &found.syms)
             && found.prefix.is_some_and(|p| {
                 let class = self.u.this_of(p).and_then(|c| self.u.class_symbol(c));
                 class.is_some_and(|c| !self.u.is_static_owner(c))

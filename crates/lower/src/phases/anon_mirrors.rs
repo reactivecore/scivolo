@@ -49,7 +49,7 @@ pub fn anon_mirror_support(
                     fresh(l, class, &name);
                 }
             }
-            (cc.mirror_product, from_product(l, class, linked, mono, focus)?.into_iter().collect())
+            (cc.mirror_product, from_product(l, class, linked, (mono, true), focus)?.into_iter().collect())
         }
         AnonMirror::Sum if has(l.u, linked, ENUM) => {
             (cc.mirror_sum, enum_ordinal(l, class, (linked, mono), focus)?.into_iter().collect())

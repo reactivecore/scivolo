@@ -153,6 +153,37 @@ fn transforms_members_are_hidden_from_typing_only() {
     assert_eq!(u.symbol(c).decls, [b, lowered, typed]);
 }
 
+/// Resolves `name` in `p._1` with `p: (first, Int)`.
+fn resolve_in_first(u: &mut Universe, first: TypeId, name: &str) -> Option<SymbolId> {
+    let (tuple, int) = (class(u, "scala", "Tuple2"), class(u, "scala", "Int"));
+    let empty = u.enter_package("<empty>");
+    let shape = u.define(symbol("Shape", Kind::Class, empty));
+    let p = u.define(symbol("p", Kind::Val, shape));
+    let (tuple_t, int_t, shape_t) = (sym_type(u, tuple), sym_type(u, int), sym_type(u, shape));
+    let info = u.intern_applied(tuple_t, &[first, int_t]);
+    u.set_info(p, info);
+    let this = u.intern_type(Type::This(shape_t));
+    let p_ref = u.intern_type(Type::Sym(Some(this), p));
+    let first_val = u.member(tuple, "_1")[0];
+    assert!(matches!(u.symbol(first_val).kind, Kind::Val | Kind::Param), "{:?}", u.symbol(first_val).kind);
+    let path = u.intern_type(Type::Sym(Some(p_ref), first_val));
+    let name = u.intern_name(name);
+    u.resolve(path, name, false)
+}
+
+#[test]
+fn members_of_class_parameter_values_resolve_through_the_argument() {
+    let Some(mut u) = stdlib() else { return };
+    let (int, long) = (class(&mut u, "scala", "Int"), class(&mut u, "scala", "Long"));
+    let (int_t, long_t) = (sym_type(&mut u, int), sym_type(&mut u, long));
+    let to_long = resolve_in_first(&mut u, int_t, "toLong").unwrap();
+    assert_eq!(u.symbol(to_long).owner, Some(int));
+
+    let union = u.intern_type(Type::Or(int_t, long_t, false));
+    let to_string = resolve_in_first(&mut u, union, "toString").unwrap();
+    assert_eq!(u.full_name(to_string), "scala.Any.toString");
+}
+
 /// Checks `has_full_name` and `full_name_starts_with` of `s` against its `full_name`.
 fn check_full_name(u: &Universe, s: SymbolId) {
     let full = u.full_name(s);
