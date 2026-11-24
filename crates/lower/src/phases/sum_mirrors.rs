@@ -6,7 +6,7 @@
 
 use super::casts::class_named;
 use super::mirror_prefixes::{child_prefix, class_prefix};
-use super::mirrors::{has_mirror_method, is_generic_product};
+use super::mirrors::{has_mirror_method, is_generic_product, reachable_child_ref};
 use super::walk::class_defs;
 use crate::definitions::{Known, type_ref};
 use crate::symbols::has;
@@ -93,13 +93,22 @@ pub fn enum_ordinal(
     Ok(Some(l.with_span(def, focus)))
 }
 
+/// How the cases of a sum mirror's `ordinal` refer to the children (dotty's `ordinalBody`).
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum ChildRefs {
+    /// From outside their owners, objects by their paths, as a companion's (`rawRef`).
+    Reachable,
+    /// Through the prefix of the mirrored type, as an anonymous mirror's (`childPres`).
+    ThroughPrefix,
+}
+
 /// `def ordinal(x$0: P): Int` of class `class` for sealed class `sealed` of unit `root`, `P` the
-/// type `param`; none if `class` has one.
+/// type `param`, its cases referring to the children by `refs`; none if `class` has one.
 pub fn ordinal(
     l: &mut Lower,
     root: TNodeId,
     (class, sealed): (SymbolId, SymbolId),
-    param: TypeId,
+    (param, refs): (TypeId, ChildRefs),
     focus: Span,
 ) -> Result<Option<TNodeId>> {
     let cc = l.case_classes()?;
@@ -120,8 +129,10 @@ pub fn ordinal(
     let (_, def) = l.method_like(class, like, flags, info, focus, |l, args, _| {
         let mut cases = Vec::new();
         for (i, &c) in children.iter().enumerate() {
-            let tpe = match pre.and_then(|pre| child_prefix(l, pre, (sealed, c), class)) {
+            let through = pre.filter(|_| refs == ChildRefs::ThroughPrefix);
+            let tpe = match through.and_then(|pre| child_prefix(l, pre, (sealed, c), class)) {
                 Some(pre) => l.u.intern_type(Type::Sym(Some(pre), c)),
+                None if refs == ChildRefs::Reachable => reachable_child_ref(l, c),
                 None => type_ref(l.u, c),
             };
             let name = l.term_name(nme::WILDCARD);

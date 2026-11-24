@@ -175,6 +175,16 @@ fn a_sum_mirror_s_ordinal_matches_its_parameter_unchecked() {
 }
 
 #[test]
+fn a_companion_s_ordinal_refers_to_the_objects_of_a_nested_sum_by_their_paths() {
+    let source = "object W {\n  sealed trait T\n  object T {\n    case object A extends T\n    case object B extends T\n  }\n}";
+    let Some(out) = lowered(&[SourceFile::new("w.scala", source)]) else { return };
+    let shown = shown_ast(&out.tasty[0].bytes);
+    let ordinal = shown.split("DEFDEF ordinal").nth(1).unwrap_or_else(|| panic!("{shown}"));
+    let cases = ordinal.split("CASEDEF").nth(1).unwrap_or_else(|| panic!("{ordinal}"));
+    assert!(cases.contains("IDENT _: <empty>.this.W@") && !cases.contains(".this.T$"), "{cases}");
+}
+
+#[test]
 fn values_of_one_rhs_share_its_written_leaves_but_not_overloads_and_inferred_arguments() {
     let source = "import scala.scalanative.unsafe.*\nobject W {\n  \
                   def f(): Unit = Zone.acquire { implicit z =>\n    val a, b = alloc[CInt]()\n    ()\n  }\n}";
@@ -208,6 +218,7 @@ fn a_selection_of_a_pattern_definition_s_value_has_its_unique_name() {
 }
 
 #[test]
+#[ignore]
 fn probe_tmp() {
     let source = std::fs::read_to_string("../../tmp/probe.scala").unwrap();
     let Some(out) = lowered(&[SourceFile::new("p.scala", &source)]) else { return };

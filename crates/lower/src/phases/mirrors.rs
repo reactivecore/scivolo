@@ -9,7 +9,7 @@ use super::anon_mirrors::anon_mirror_support;
 use super::case_members::existing_def;
 use super::enum_values::is_enum_value;
 use super::from_product::from_product;
-use super::sum_mirrors::{enum_ordinal, is_generic_sum};
+use super::sum_mirrors::{ChildRefs, enum_ordinal, is_generic_sum};
 use super::walk::subtrees;
 use crate::definitions::{symbol, type_ref};
 use crate::symbols::has;
@@ -58,7 +58,8 @@ pub fn mirror_support(
     } else if product {
         (cc.mirror_product, from_product(l, class, linked, (mono_ref, false), focus)?)
     } else {
-        (cc.mirror_sum, super::sum_mirrors::ordinal(l, root, (class, linked), mono_ref, focus)?)
+        let refs = (mono_ref, ChildRefs::Reachable);
+        (cc.mirror_sum, super::sum_mirrors::ordinal(l, root, (class, linked), refs, focus)?)
     };
     Ok(Some((parent, mono.into_iter().chain(method).collect())))
 }
@@ -113,6 +114,24 @@ fn raw_type_ref(l: &mut Lower, c: SymbolId) -> TypeId {
     let any_kind = type_ref(l.u, any_kind);
     let wildcard = l.u.intern_type(Type::Bounds(tasty::NOTHING, any_kind));
     l.u.intern_applied(tycon, &vec![wildcard; params.len()])
+}
+
+/// Refers to child `c` of a sealed class from outside its owners, the objects of its prefix by
+/// their paths: a class with wildcard arguments, an object by its value, a local one by its class
+/// (dotty's `reachableRawTypeRef`, `reachableTermRef`).
+pub fn reachable_child_ref(l: &mut Lower, c: SymbolId) -> TypeId {
+    if !l.u.symbol(c).kind.is_term() {
+        return raw_type_ref(l, c);
+    }
+    let owner = l.u.symbol(c).owner;
+    if owner.is_some_and(|o| l.u.symbol(o).kind.is_term())
+        && let Some(class) = l.u.module_class(c)
+    {
+        let no_prefix = l.u.intern_type(Type::NoPrefix);
+        return l.u.intern_type(Type::Sym(Some(no_prefix), class));
+    }
+    let prefix = reachable_prefix(l, owner);
+    l.u.intern_type(Type::Sym(prefix, c))
 }
 
 /// The prefix of a reference to a member of `owner`, an object by its path, not its `this`
