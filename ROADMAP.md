@@ -101,7 +101,7 @@ libraries work (`just dotty-lower-report "" run-macros`).
   stack map frames, TASTy per top-level class
   ([ADR 0105](docs/adr/0105-jvm-tasty-from-the-typer.md)) and jars scala-cli compiles against;
   JDK classes and members javalib lacks come from the JDK's class files (ADR 0106, 0107). dotty's
-  `tests/run`, `tests/run-macros` (macros run from a Scala Native build, ADR 0112) and
+  `tests/run`, `tests/run-macros` (macros run from NIR lowered from their TASTy, ADR 0130) and
   `tests/programs` on the JVM: docs/conformance.md. Open:
   - what ADR 0107 does not enter;
   - the crash and JVM refusals listed in docs/conformance.md;

@@ -1,0 +1,5 @@
+false false false 2
+init! init
+23
+1 b
+Exception in thread "main" java.lang.NoSuchMethodError: 'java.lang.Object Copies.clone()'

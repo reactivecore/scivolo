@@ -10,10 +10,15 @@ use tasty::{SymbolId, Type, TypeId};
 
 impl Inlining<'_> {
     /// Makes selection `t` of `name` from retyped `qualifier` select the member dotty's retyping
-    /// selects instead (`selectionType`), if there is one.
+    /// selects instead (`selectionType`), if there is one: the member of the selection's prefix,
+    /// which it keeps unless it is a path, else of the retyped qualifier's type.
     pub fn reselect(&mut self, t: TNodeId, qualifier: TNodeId, name: String) -> Result<(), Unsupported> {
+        let site = match self.tpd.get(t).tpe.and_then(|tpe| self.u.sym_ref(tpe)) {
+            Some((Some(prefix), _)) if !self.is_path(prefix) => Some(prefix),
+            _ => self.tpd.get(qualifier).tpe,
+        };
         let refused = (self.tpd.span(t), "inline expansion selecting an overriding member");
-        if let Some(m) = self.reselected(t, qualifier, name).map_err(|()| refused)? {
+        if let Some(m) = self.reselected(t, site, name).map_err(|()| refused)? {
             let prefix = self.tpd.tpe(qualifier);
             let tpe = crate::defn::ref_type(self.u, Some(prefix), m);
             let node = self.tpd.get_mut(t);
@@ -22,14 +27,14 @@ impl Inlining<'_> {
         Ok(())
     }
 
-    /// The member named `name` that selection `t` from `qualifier` finds in the class of the
-    /// qualifier's type before the owner of the selected symbol, a type for a type, a term with
+    /// The member named `name` that selection `t` from a qualifier of type `q` finds in the class
+    /// of `q` before the owner of the selected symbol, a type for a type, a term with
     /// the selected symbol's signature for a term, abstract ones only for an abstract selected
     /// symbol: none if there is none, `Err` if there are several or it is private. A member
     /// private to its object (`private[this]`, a constructor parameter) counts only selected from
     /// a `this`, as dotty's `ensureAccessible` takes the non-private member otherwise.
-    fn reselected(&mut self, t: TNodeId, qualifier: TNodeId, name: String) -> Result<Option<SymbolId>, ()> {
-        let (Some(sym), Some(q)) = (self.tpd.sym(t), self.tpd.get(qualifier).tpe) else { return Ok(None) };
+    fn reselected(&mut self, t: TNodeId, q: Option<TypeId>, name: String) -> Result<Option<SymbolId>, ()> {
+        let (Some(sym), Some(q)) = (self.tpd.sym(t), q) else { return Ok(None) };
         let owner = self.u.symbol(sym).owner;
         let concrete = !self.is_abstract(sym);
         let through_this = matches!(*self.u.ty(q), Type::This(_));
@@ -97,6 +102,15 @@ impl Inlining<'_> {
         {
             let prefix = self.u.revealed_opaque(prefix).unwrap_or(prefix);
             self.tpd.get_mut(t).tpe = Some(self.u.intern_type(Type::Sym(Some(prefix), s)));
+        }
+    }
+
+    /// Whether `t` is a reference to a term or a `this`.
+    fn is_path(&self, t: TypeId) -> bool {
+        match *self.u.ty(t) {
+            Type::This(_) | Type::RecThis(_) | Type::TermRef(..) | Type::Skolem(..) => true,
+            Type::Sym(_, s) => self.u.symbol(s).kind.is_term(),
+            _ => false,
         }
     }
 

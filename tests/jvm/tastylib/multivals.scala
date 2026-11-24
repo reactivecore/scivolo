@@ -6,6 +6,7 @@ object MultiVals {
     var e, g = false
     var i, j = 0
     val h, k = List(n)
-    if (e || g) h.size else x + y + z + n + k.size
+    var l, m: Long = 0L
+    if (e || g) h.size else x + y + z + n + k.size + l + m
   }
 }

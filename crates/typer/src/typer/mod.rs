@@ -216,6 +216,7 @@ mod structural_calls;
 mod summon_from;
 mod supers;
 mod synthetic_parents;
+mod testable_types;
 mod this;
 mod this_calls;
 mod this_constr_calls;
@@ -264,6 +265,7 @@ mod wild_approx;
 mod wildcard_aliases;
 mod wildcard_members;
 mod wildcard_result;
+mod zonk;
 mod zonk_trees;
 
 use crate::ctx::{Ctx, LevelId, Levels};

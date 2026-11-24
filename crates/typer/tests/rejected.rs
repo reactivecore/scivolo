@@ -87,6 +87,21 @@ def f: Int =
 }
 
 #[test]
+fn type_checks_of_code_that_is_not_a_constant_string() {
+    check(
+        &[(
+            "import scala.compiletime.testing.typeChecks
+def g(x: String): Boolean = typeChecks(x)\n",
+            "argument to compileError must be a statically known String but was: x",
+        )],
+        &["import scala.compiletime.testing.typeChecks
+def g(): Boolean =
+  val x = \"1\"
+  typeChecks(x)\n"],
+    );
+}
+
+#[test]
 fn structural_members_of_local_values_aliasing_paths_in_the_type_of_a_block() {
     check(
         &[],
@@ -174,6 +189,41 @@ def test = eat(food.self)\n",
             "adaptation",
         )],
         &[],
+    );
+}
+
+#[test]
+fn typed_patterns_bound_by_upper_bounded_wildcards_but_at_contravariant_parameters() {
+    check(
+        &[
+            (
+                "trait Contra[-T]
+final case class CC[T](v: T) extends Contra[T]
+def get(x: Contra[? <: String]): String = x match
+  case c: CC[t] => c.v
+  case _ => \"\"\n",
+                "adaptation",
+            ),
+            (
+                "def nested[K](m: java.util.Map[? <: java.util.List[? <: K], ?]): K = m match
+  case h: java.util.HashMap[l, v] => h.keySet().iterator().next().get(0)
+  case _ => ???\n",
+                "member",
+            ),
+        ],
+        &[
+            "class Inv[T](val v: T)
+class SubInv[T](v: T) extends Inv[T](v)
+def inv[K](x: Inv[? <: K]): K = x match
+  case s: SubInv[t] => s.v
+  case o => o.v\n",
+            "def head[K](x: List[? <: K]): Option[K] = x match
+  case c: ::[t] => Some(c.head)
+  case _ => None\n",
+            "def size[K, V](m: java.util.Map[? <: K, ? <: V]): Option[K] = m match
+  case h: java.util.HashMap[k, v] => Some(h.keySet().iterator().next())
+  case _ => None\n",
+        ],
     );
 }
 

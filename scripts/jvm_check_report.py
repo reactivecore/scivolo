@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """`jvm_check.py` over tests/programs and tests/jvm: each program compiled by scala-cli 3.9.0 (the
-oracle, kept while its sources stay unchanged) and by scivolo-jvm, its class files compared.
+oracle, kept while its sources stay unchanged; source paths relative to the repository, as
+scivolo-jvm writes them in pickled quotes) and by scivolo-jvm, its class files compared.
 
 Usage: scripts/jvm_check_report.py [FILTER]
 
@@ -34,12 +35,13 @@ def sources(dir):
 def oracle(key, files):
     """The class directory scala-cli compiles `files` to, or None and why it failed."""
     out, stamp = WORK / key / "ref", WORK / key / "ref.sha"
-    digest = hashlib.sha256(b"".join(f.read_bytes() for f in files)).hexdigest()
+    options = ["-O", "-sourceroot", "-O", str(ROOT)]
+    digest = hashlib.sha256(b"".join(f.read_bytes() for f in files) + " ".join(options).encode()).hexdigest()
     if stamp.exists() and stamp.read_text() == digest:
         return out, ""
     shutil.rmtree(out, ignore_errors=True)
     cmd = ["scala-cli", "--power", "compile", "-S", "3.9.0", "--server=false", "--quiet", "--workspace",
-           str(WORK / key / "ws"), "-d", str(out), *map(str, files)]
+           str(WORK / key / "ws"), *options, "-d", str(out), *map(str, files)]
     code, stdout, stderr = run(cmd, TIMEOUT * 5)
     if code != 0:
         error = next((l for l in (stdout + stderr).splitlines() if "rror" in l), "")
@@ -66,7 +68,7 @@ def one(key):
     ref, why = oracle(key, files)
     if ref is None:
         return "scalac failed", why, []
-    out = scivolo(key, files, [], [], WORK / key / "out")
+    out = scivolo(key, files, [], WORK / key / "out")
     if isinstance(out, tuple):
         return "ours failed", f"{out[0]}: {out[1]}", []
     changes = [(str(n), first_change(d)) for n, d in jvm_check.compare(ref, out) if d]

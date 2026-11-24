@@ -21,17 +21,19 @@ impl Typer<'_> {
         if !written {
             return;
         }
-        match (self.is_inferred_tpt(tpt.0), rhs) {
-            (false, _) => self.share_val_tpt(tpt.0, tpt.1),
-            (true, Some((rhs, typed))) => self.share_inferred_rhs(rhs, typed),
-            (true, None) => {}
+        if !self.is_inferred_tpt(tpt.0) {
+            self.share_val_tpt(tpt.0, tpt.1);
+        }
+        if let Some((rhs, typed)) = rhs {
+            self.share_rhs(rhs, typed);
         }
     }
 
     /// Marks the leaves of typed right-hand side `typed` of untyped `rhs` as copies of those of
     /// the one typed first from the same source if the trees have the same kinds and types: the
-    /// variables of `val x, y = e` share `e`'s identifiers and literals, typed in place.
-    fn share_inferred_rhs(&mut self, rhs: NodeId, typed: TNodeId) {
+    /// variables of `val x, y = e` and `val x, y: T = e` share `e`'s identifiers and literals,
+    /// typed in place.
+    fn share_rhs(&mut self, rhs: NodeId, typed: TNodeId) {
         let span = self.ast.span(rhs);
         if !span.exists() || span.is_synthetic() {
             return;

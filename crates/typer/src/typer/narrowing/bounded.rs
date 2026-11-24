@@ -125,9 +125,10 @@ fn related_alternatives(t: &mut Typer, pat: TypeId, sel: TypeId) -> usize {
 }
 
 /// Tells whether pattern type `pat` against `sel` constrains every type argument of their
-/// common base class: `sel` without wildcard arguments, and `pat`'s class final or a case class,
-/// or that base class's parameters invariant (dotty's `assumeInvariantRefinement`, the variant
-/// arguments otherwise left unconstrained); never for an opaque type seen from outside.
+/// common base class: `pat`'s class final or a case class, or that base class's parameters
+/// invariant (dotty's `assumeInvariantRefinement`, the variant arguments otherwise left
+/// unconstrained); a wildcard argument of `sel` only where it bounds a pattern-bound type from
+/// above; never for an opaque type seen from outside.
 pub fn refines_invariantly(t: &mut Typer, pat: TypeId, sel: TypeId) -> bool {
     let sel = t.dealiased(sel);
     if let Type::Or(a, b, _) = *t.u.ty(sel) {
@@ -138,7 +139,10 @@ pub fn refines_invariantly(t: &mut Typer, pat: TypeId, sel: TypeId) -> bool {
         };
     }
     let widened = t.u.widen(sel);
-    if has_wildcard(t.u, widened) || t.is_opaque_ref(pat) || t.is_opaque_ref(widened) {
+    if t.is_opaque_ref(pat) || t.is_opaque_ref(widened) {
+        return false;
+    }
+    if has_wildcard(t.u, widened) && !t.wildcards_bound_pattern_types(pat, widened) {
         return false;
     }
     let (Some(p), Some(s)) = (t.u.class_symbol(pat), t.u.class_symbol(widened)) else { return false };

@@ -44,8 +44,12 @@ read-only-file cases, because the CI container runs as root.
 With the scalalib jar `just lib-jar scalalib` builds in place of the published one
 (`just lib-jar-report scalalib`), every test passes, fails and skips as above. That jar holds
 our NIR of all of scalalib's files lowered as one unit, as Scala Native's build compiles them, and
-the published NIR of the classes Scala Native takes from Scala 2.13. It lacks 91 NIR files of the published jar: anonymous classes and
-lambdas that Scala Native's build of Scala 3.9.0 does not emit and no other class references.
+the published NIR of the classes Scala Native takes from Scala 2.13. It lacks 91 NIR files of the
+published jar (case 1): 49 anonymous classes, 25 lambdas, 14 `ManifestFactory$*Manifest$`
+objects, `RedBlackTree$partitioner$1$`, `TreeSet$sub$1$` and `Parser$ParseException`. Scala
+Native's build with Scala 3.9.0 (`just lib-oracle`, tmp/lib/sn/scalalib) emits none of them, and
+in the published jar no class outside the 91 refers to one (`just nir-dump` of each of its NIR
+files, searched for `@` and their names), so the linker never reaches them.
 
 A feature the VM lacks throws `java.lang.InternalError("scivolo: unsupported: …")`, a missing class
 `NoClassDefFoundError`, a missing C function `UnsatisfiedLinkError`, so one gap fails a test
@@ -902,6 +906,28 @@ the release binaries, run from the repository root:
       dotty.tools.backend.jvm.ClassBType cannot be cast to class
       dotty.tools.backend.jvm.ArrayBType`; Scala Native fails too. The VM and `scivolo-jvm`
       print `2` (`tests/jvm/hkarraynew`).
+31. **A trait's call of `Object`'s protected `clone` does not link** (dotty 3.9.0).
+    - `clone()` in a concrete method of a trait is emitted as `invokeinterface` of the trait's
+      `clone`, which no interface declares; Scala 2.13.16 refuses it ("Implementation restriction:
+      trait Copies accesses protected method clone inside a concrete trait method").
+    - JVM: as dotty (`tests/programs/protectedaccess`, `.jvm.check`); VM: as Scala Native.
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`; also with
+      `--native --native-version 0.5.12`, and with `--scala 2.13.16`.
+
+      ```scala
+      trait Copies extends Cloneable { def copy(): Object = clone() }
+      class Sheep extends Copies
+
+      object bug {
+        def main(args: Array[String]): Unit =
+          println(new Sheep().copy().getClass.getName)
+      }
+      ```
+
+    - **Expected**: `Sheep`, or a compile error as in Scala 2.
+    - **Observed**: on the JVM dotty and `scivolo-jvm` fail with `java.lang.NoSuchMethodError:
+      'java.lang.Object Copies.clone()'`; Scala Native prints `Sheep`, as the VM runs
+      `tests/programs/protectedaccess`; Scala 2.13.16 refuses it.
 
 ## Own frontend: parser, symbols, typer
 
@@ -986,8 +1012,15 @@ Refusals and differences of the frontend and the lowering:
   - `tests/pos/gadt-TypeSafeLambda`: `c.first` without dotty's cast (Upstream bugs to report, 22).
 - **`typeChecks`.** Code the parser or typer reports an error for is `false`. A construct the typer
   refuses, with no error reported before it, refuses the program, where dotty may answer.
-  `typeCheckErrors` gives `Nil` or the errors of inline expansions in the code, and is refused
-  for an error of the parser or typer, as messages and positions differ from dotty's.
+  `typeCheckErrors` lists the errors of the parser or of the typer and its inline expansions as
+  dotty does (count, columns, kinds, the last reported first), and is refused for errors after
+  a construct the typer refuses, of desugaring, or outside the code. Their messages are ours (a
+  compile error may have another message). Code that is not a constant string is an error
+  whose `but was:` shows the argument as `codeOf` does, and is left out for an argument
+  `codeOf` refuses. Open, not accepted: dotty lists an error of an inline expansion in an
+  argument of an overloaded method twice, we once; with `inline def inner(): Int =
+  compiletime.error("inner")` and `inline def outer(): Int = 1 + inner()`,
+  `typeCheckErrors("outer()")` is two `Error(inner,outer(),…)` in dotty, one in ours.
 - **Macro annotations.** Refused: arguments other than literals or in several lists; on a
   definition the typer did not type (in a quote or library inline body), arguments at all; a class
   with an outer instance or erased parameters; a result that drops the annotated definition, returns
@@ -1074,8 +1107,7 @@ Results:
 | skipped | 173 |
 | **total** | **1711** |
 
-- **Typer refused:** an inline expansion of a type referring to a binding (`i13332shapeless`),
-  `typeChecks` of a non-constant string (`typeCheckErrors`).
+- **Typer refused:** an inline expansion of a type referring to a binding (`i13332shapeless`).
 - `Runtime.totalMemory`,
   `maxMemory` and `freeMemory`, which Scala Native's javalib lacks and the overlay adds (ADR
   0008), are typed through `libs/jdk-stubs/JdkMemberDeclarations.scala`.
@@ -1130,11 +1162,12 @@ just jvm-lib-jar scalalib       # its class files and TASTy as a library jar; tm
 `scivolo-jvm` writes class version 61 (Java 17) with stack map frames; its output is semantically
 equivalent to scalac 3.9.0's, not byte-identical, and scala-cli compiles against the jars it writes.
 
-Each test is compiled by `scivolo-jvm` (#142) and its `Test.main` called through reflection, as
-dotty's test runner calls it, on `java -Xverify:all`; its output is compared with dotty's `.check`
+Each test is compiled by `scivolo-jvm` (#142) and its `Test.main` called through reflection from
+a `URLClassLoader` over the test's class path, as dotty's test runner calls it, on
+`java -Xverify:all`; its output is compared with dotty's `.check`
 file (run-macros: the one recorded in `tests/dotty-checks` where that exists), compiled from the
 directory that holds `tests/`. Earlier compilation groups are compiled by scala-cli for the JVM;
-for a macro call also for Scala Native, whose NIR the macro runs from in the VM (ADR 0112).
+a macro runs in the VM from the NIR lowered from their TASTy (ADR 0130).
 Skipped: tests for another platform or compiled partly by another compiler; Java sources are
 compiled (#242). Failures are grouped by the refusal or the first exception line.
 
@@ -1142,11 +1175,11 @@ Results:
 
 | Outcome | tests/run | tests/run-macros |
 |---|---:|---:|
-| passed | 1694 | 320 |
+| passed | 1695 | 320 |
 | wrong output | 0 | 0 |
 | verify error | 0 | 0 |
 | linkage error | 0 | 0 |
-| crashed | 1 | 0 |
+| crashed | 0 | 0 |
 | timeout | 0 | 0 |
 | frontend crashed | 0 | 0 |
 | jvm refused | 0 | 0 |
@@ -1155,42 +1188,75 @@ Results:
 | skipped | 14 | 1 |
 | **total** | **1711** | **321** |
 
-- **Typer refused (run):** `i13332shapeless` and `typeCheckErrors`, as in the VM's report.
+- **Typer refused (run):** `i13332shapeless`, as in the VM's report.
 - **Tests with Java sources:** all pass.
-- **Crash:** `lambda-serialization-gc` casts the application class loader to `URLClassLoader`,
-  which fails for scalac's class files too, as the runner does not load tests through one.
-- **Difference from dotty (open, not accepted):** a macro runs from its Scala Native build in the VM, so a
-  macro implementation that reads the platform (`System.getProperty`, `scala.util.Properties`,
-  runtime class names) sees Scala Native's; what it reflects on (`Symbol`s, types) is the JVM
-  build's TASTy, as for dotty.
+- **Difference from dotty (open, not accepted):** a macro runs in the VM over Scala Native's
+  library, so a macro implementation that reads the platform (`System.getProperty`,
+  `scala.util.Properties`, runtime class names) sees Scala Native's; what it reflects on
+  (`Symbol`s, types) is the JVM build's TASTy, as for dotty.
 
 `just programs-jvm` compiles each of `tests/programs` with `scivolo-jvm`, runs it on
-`java -Xverify:all` and compares its stdout and stderr, in one stream, with its `.check` (Scala
-Native's output).
+`java -Xverify:all` with the program's directory as resource root, as Scala Native embeds it, and
+compares its stdout and stderr, in one stream, with its `.jvm.check` where Scala Native's output
+differs from dotty's on the JVM (`just programs-jvm-record NAME` records dotty's), else with its
+`.check` (Scala Native's output).
 Results:
 
 | Outcome | Programs |
 |---|---:|
-| passed | 304 |
-| wrong output | 7 |
-| linkage error | 1 |
-| crashed | 3 |
+| passed | 319 |
 | jvm refused | 17 |
 | typer refused | 1 |
-| **total** | **333** |
+| **total** | **337** |
 
-- **As scalac's class files on the JVM** (platform differences): wrong output `bottomarrays`,
-  `universaljoins`, `exprforms` (array class names), `classtags` (`ClassTag` of a nested array),
-  `staticinit` (object initialization order), `unitarrays` (`Array[Unit]` elements),
-  `enumerations` (`Enumeration` names a value by reflection on getters, and a `private val` has
-  none: `<Invalid enum: no field for #20>`); crashes
-  `closuretypes` (a package named `java.*`), `matchtypearrays` (`ClassCastException`), `resources`
-  (no resource directory on the classpath); linkage error `protectedaccess` (`NoSuchMethodError`
-  of `Copies.clone()`, an `invokeinterface` of `Object`'s protected `clone`).
-- **Scala Native APIs:** refused unless Scala Native's jars are on the class path, where dotty
-  does not find `scala.scalanative`; `overflow` is refused by the typer (a `scalanative.unsafe`
-  macro call). `nativeannotations`, which only imports annotations no class file keeps, compiles
+- **Dotty's JVM output (`.jvm.check`):** `bottomarrays`, `universaljoins`, `exprforms` (array
+  class names), `classtags` (`ClassTag` of a nested array), `staticinit` (object initialization
+  order), `unitarrays` (`Array[Unit]` elements), `enumerations` (`Enumeration` names a value by
+  reflection on getters, and a `private val` has none: `<Invalid enum: no field for #20>`);
+  `closuretypes` throws `SecurityException` (a package named `java.*`), `matchtypearrays`
+  `ClassCastException` (`Array[Any](a, a).asInstanceOf[Array[A]]`), `protectedaccess`
+  `NoSuchMethodError` (Upstream bugs to report, 31).
+- **Scala Native APIs:** refused unless Scala Native's jars are on the class path; dotty refuses
+  all 17 and `overflow` on the JVM (`E008 Not Found Error`: `scala.scalanative`); `overflow` is
+  refused by our typer (a `scalanative.unsafe` macro call). `nativeannotations`, which only imports annotations no class file keeps, compiles
   and runs, while dotty refuses its imports.
+
+`just jvm-check-report` compiles each program of `tests/programs` and `tests/jvm` with scala-cli
+3.9.0 (`-sourceroot` the repository, as `scivolo-jvm` names sources in pickled quotes) and with
+`scivolo-jvm`, and compares their class files as `just jvm-check` does (#221); report and rows
+under tmp/jvm-check. Results:
+
+| Outcome | Programs |
+|---|---:|
+| same | 401 |
+| differ | 37 |
+| scalac failed | 28 |
+| ours failed | 1 |
+| skipped | 8 |
+
+- **Upstream bug (case 3):** `inlinemirrors`, the anonymous mirror lacking `fromProduct` (Upstream
+  bugs to report, 9).
+- **Ours failed:** `tests/jvm/refused`, a refusal test: a super accessor's capture set naming
+  `Outer.this`, which dotty pickles as `{other}`.
+- **Scalac failed:** Scala Native APIs, and tests that compile against fixtures or class files of
+  their own.
+- **Differences open, not accepted:**
+  - dead code after `Nothing` and `Null` values: `boxedunitlubs`, `deadoperands`, `bottomarrays`,
+    `casts`, `locallazy`, `tryfinally`, `typetests`, `typetests4`;
+  - casts: `memberarrays`, `hkmemberarrays` (a `checkcast` of an array erased to `Object`),
+    `nullcasts` (`Null` to `String`), `nullobjectunbox` (`null` to a value class);
+  - line numbers: `inlinevarargaccessors`, `functionsxxl`, `TBouterthis`, `superargs2`, and the
+    constructor of an enum's companion object (`Lw24mirrors`, `Mm24typelevel`);
+  - optimizations dotty makes: `IArray` and array literals (`iarrays`, `namedarrayspread`,
+    `Lw26arrayvarargs`, `ty24dependent`), `multianewarray` of `Array.ofDim` (`ofdims`),
+    specialized tuple accessors (`units`);
+  - members and signatures: `$superArg$` methods (`localclasses2`, `polyctors`), an `$adapted`
+    closure (`calleeclosures`), the closure parameters of `primitivecasts`, generic signatures of
+    synthetic fields (`namedtuples`) and of an override with union bounds (`nothingunionbounds`),
+    a `FunctionXXL` lambda's `$deserializeLambda$` (`contextxxl`);
+  - locals of quoted code's splices (`quotecaptures`, `quotecaptures2`, `quotelambdas`,
+    `quoteshapes`);
+  - trait methods of classes in a package `java.*`, which the JVM does not load (`closuretypes`).
 
 Scala's library (#222, ADR 0110): each of the 649 `.scala` files of `scala-library-3.9.0`'s
 sources jar is compiled alone by `scivolo-jvm --scalalib` and its class files compared through
@@ -1289,7 +1355,7 @@ a test program `just lib-link` does not link and run as expected.
 | clib | 21 of 21 | 115 | | |
 | posixlib | 67 of 67 | 270 | | |
 | windowslib | 34 | 130 | | |
-| scalalib | 649 of 649 | 4,381 | 17 | 11 |
+| scalalib | 649 of 649 | 4,392 | 17 | |
 | test-interface-sbt-defs | 11 of 11 | 26 | | |
 | test-interface-common | 13 of 13 | 109 | | |
 | test-interface | 8 of 8 | 45 | | |
@@ -1320,19 +1386,29 @@ companion is reached through its class's prefix. Ours tells apart only the packa
 its reference and a reference by name from one by symbol. Both read back as the same types. Other
 differences left: an inline call's expansions share the parts of the inline body no parameter
 changes (`SHAREDterm` to the first expansion; ours copies them); a match type alias keeps its
-`MATCHtpt` tree where ours pickles its type (clib `stdatomicExt`).
+`MATCHtpt` tree where ours pickles its type (clib `stdatomicExt`). Open differences beyond
+sharing, not accepted (`just lib-tasty javalib`, groups in `tmp/lib/javalib/tasty-groups.txt`):
+the bounds a typed pattern's wildcard takes from the selector are other types than dotty's
+(`PriorityQueue`, `PriorityBlockingQueue`) or, equal, an alias where dotty keeps bounds
+(`ScheduledThreadPoolExecutor`); a reference to a library object is not shared
+(`ConcurrentLinkedDeque`: `stdatomic`), nor the prefix of an annotation argument's element type
+(`Striped64`); `stackalloc`/`alloc` inline calls (`File`, `PosixFileAttributeViewImpl`,
+`WindowsDosFileAttributeView`); and single files (`ProcessExitCheckerFreeBSD`, `Files`,
+`ConcurrentHashMap`, `ForkJoinTask`, `FileHelpers`, `WindowsPath`, `WindowsUserPrincipal`,
+`WindowsUserPrincipalLookupService`).
 
 `just lib-compile scalalib` lowers each file of Scala Native's scalalib alone against Scala's
 library, its `LazyVals` replaced by Scala Native's (`scripts/scalalib_sources.py`). As in Scala
 Native's build of the whole module, a selection of a synthetic member of a case class of Scala's
 library (`(a, b).hashCode()`) selects the member it overrides (`Any.hashCode`): those members do
-not exist yet while a class of the same run is typed. `ToExpr$ArrayOf*ToExpr$` (8),
-`ToExpr$BigIntToExpr$`, `ToExpr$MapToExpr` and `FromExpr$MapFromExpr` differ in quote type
-sharing (case 1, as in **Quote type sharing** above, types shared across the files of the
-whole-module build); scala-cli's builds of `ToExpr.scala` and `FromExpr.scala` alone have their
-quotes as ours, up to the source path. `lib-jar scalalib` lowers all files as one unit, as Scala
-Native's build does: their quotes are as the oracle's. There, `ProcessImpl`'s `$N$` names of
-pattern definitions (`CompoundProcess`'s `$1$`, `DummyProcess`'s `$3$` in dotty, `$3$` and `$2$`
+not exist yet while a class of the same run is typed. It lowers `quoted/ToExpr.scala` and
+`quoted/FromExpr.scala` as one unit with `Predef.scala`, `math/BigInt.scala`,
+`collection/Iterable.scala` and `collection/Factory.scala`: their quotes' holes have types of those
+files' signatures, whose `scala` prefix is the package's `this` when typed from source and the
+package's reference when read from TASTy, which type sharing tells apart. Alone, dotty
+(scala-cli) and ours pickle the same quotes, which differ from the whole-module build's.
+`lib-jar scalalib` lowers all files as one unit, as Scala Native's build does. There,
+`ProcessImpl`'s `$N$` names of pattern definitions (`CompoundProcess`'s `$1$`, `DummyProcess`'s `$3$` in dotty, `$3$` and `$2$`
 in ours) follow the order in which the member classes of `ProcessImpl` are completed. Dotty
 completes `CompoundProcess` first when a name lookup on `ProcessImpl`'s self type
 (`ProcessImpl & Process.type`, `Process` of the same run) computes its members as seen from it
@@ -1340,9 +1416,11 @@ completes `CompoundProcess` first when a name lookup on `ProcessImpl`'s self typ
 `SingleDenotation.computeAsSeenFrom` forcing the class's info); our lookup does not complete
 member classes. `Process.scala`, `ProcessBuilderImpl.scala` and `ProcessImpl.scala` alone: dotty
 `$3$`, ours `$2$` for `DummyProcess`; without `Process.scala` both `$2$`. Case 1: private names,
-the same meaning. `DummyProcess`'s is a local of its constructor; `CompoundProcess`'s lazy value
-is referenced only by `ProcessImpl$CompoundProcess` and its companion's `VarHandle` of the
-same unit, and `ProcessImpl.scala` has no inline methods whose TASTy could refer to it.
+the same meaning. `DummyProcess`'s is a local of its constructor; `CompoundProcess`'s lazy value,
+its initializer's closures (static methods of `ProcessImpl`) and its companion's `VarHandle` are
+referenced only by the 5 other differing files, all of `ProcessImpl.scala`, which has no inline
+methods whose TASTy could refer to them; `ProcessImpl` and `CompoundProcess` are
+`private[process]`, so no source outside the package names them.
 
 ## Native executables
 

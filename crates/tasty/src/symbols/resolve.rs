@@ -60,9 +60,13 @@ impl Universe {
             | Type::Refined(c, ..)
             | Type::Skolem(_, c)
             | Type::Rec(_, c) => self.prefix_owner(c),
-            Type::Sym(_, s) => self.symbol_owner(s),
+            Type::Sym(Some(p), s) => self.param_arg_owner(p, s).or_else(|| self.symbol_owner(s)),
+            Type::Sym(None, s) => self.symbol_owner(s),
             Type::TermRef(p, _) => {
                 let term = self.resolve_ref(prefix)?;
+                if let Some(owner) = self.param_arg_owner(p, term) {
+                    return Some(owner);
+                }
                 match self.overriding_type(p, term) {
                     Some(t) => self.symbol_owner(t),
                     None => self.symbol_owner(term),
@@ -74,6 +78,22 @@ impl Universe {
             },
             _ => self.class_symbol(prefix),
         }
+    }
+
+    /// The class of the argument `prefix` gives the class type parameter that value `term` has as
+    /// its type, as `IntBuffer` for `p.self` with `class GenBuffer[B](val self: B)` and `p:
+    /// GenBuffer[IntBuffer]`; `None` for an argument without one class, as a union.
+    fn param_arg_owner(&mut self, prefix: TypeId, term: SymbolId) -> Option<SymbolId> {
+        if !matches!(self.symbol(term).kind, Kind::Val | Kind::Param) {
+            return None;
+        }
+        let info = self.info(term);
+        let Type::Sym(_, param) = *self.types.get(info) else { return None };
+        let arg = self.arg_for_param(prefix, param)?;
+        if self.bounds(arg).is_some() {
+            return None;
+        }
+        self.prefix_owner(arg)
     }
 
     /// The type member of the class of `prefix` that overrides the abstract type member of its

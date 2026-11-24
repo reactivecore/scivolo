@@ -231,6 +231,9 @@ fn hoist(l: &mut Lower, h: &mut Hoister, arg: TNodeId, lifted: &[SymbolId], span
     }
     let ctor_at = l.tpd.span(constr);
     l.coords.insert(m, ctor_at);
+    if let Some(ctor) = l.tpd.sym(constr) {
+        l.super_args.insert(m, ctor);
+    }
     let param_defs: Vec<TNodeId> = params.iter().map(|&p| l.param_def(p, ctor_at)).collect();
     let tpt = l.type_tree(result, at);
     let none = params.is_empty() && l.u.type_params(class).is_empty();

@@ -88,7 +88,7 @@ impl Typer<'_> {
                 has_var |= u.var(p).is_some();
                 None
             });
-            if has_var { super::infer::zonked(u, constraint, t, false) } else { t }
+            if has_var { super::zonk::zonked(u, constraint, t, false) } else { t }
         });
     }
 

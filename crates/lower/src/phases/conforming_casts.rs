@@ -18,11 +18,20 @@ impl Lower<'_> {
         self.cast_unless_conforms(t, tpe, self.defs.type_cast)
     }
 
+    /// `t.asInstanceOf[tpe]`, also where its type conforms (dotty's `asInstance`).
+    pub fn as_instance(&mut self, t: TNodeId, tpe: TypeId) -> TNodeId {
+        self.cast(t, tpe, self.defs.as_instance_of)
+    }
+
     fn cast_unless_conforms(&mut self, t: TNodeId, tpe: TypeId, cast: SymbolId) -> TNodeId {
         let from = self.tpd.tpe(t);
         if self.u.is_subtype(from, tpe) {
             return t;
         }
+        self.cast(t, tpe, cast)
+    }
+
+    fn cast(&mut self, t: TNodeId, tpe: TypeId, cast: SymbolId) -> TNodeId {
         let fun = self.select(t, cast, Span::NONE);
         let fun = self.positioned(fun);
         let tpt = self.type_tree(tpe, Span::NONE);

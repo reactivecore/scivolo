@@ -56,7 +56,7 @@ pub fn mirror_support(
     let (parent, method) = if is_enum {
         (cc.mirror_sum, enum_ordinal(l, class, (linked, mono_ref), focus)?)
     } else if product {
-        (cc.mirror_product, from_product(l, class, linked, mono_ref, focus)?)
+        (cc.mirror_product, from_product(l, class, linked, (mono_ref, false), focus)?)
     } else {
         (cc.mirror_sum, super::sum_mirrors::ordinal(l, root, (class, linked), mono_ref, focus)?)
     };
@@ -103,14 +103,31 @@ fn mono_type(l: &mut Lower, class: SymbolId, linked: SymbolId, focus: Span) -> (
 /// `c[? >: Nothing <: AnyKind, ...]`, a wildcard for each type parameter of class `c` (dotty's
 /// `reachableRawTypeRef`).
 fn raw_type_ref(l: &mut Lower, c: SymbolId) -> TypeId {
+    let prefix = reachable_prefix(l, l.u.symbol(c).owner);
+    let tycon = l.u.intern_type(Type::Sym(prefix, c));
     let params = l.u.type_params(c);
     if params.is_empty() {
-        return type_ref(l.u, c);
+        return tycon;
     }
     let any_kind = l.u.defn().any_kind;
     let any_kind = type_ref(l.u, any_kind);
     let wildcard = l.u.intern_type(Type::Bounds(tasty::NOTHING, any_kind));
-    crate::definitions::applied(l.u, c, vec![wildcard; params.len()])
+    l.u.intern_applied(tycon, &vec![wildcard; params.len()])
+}
+
+/// The prefix of a reference to a member of `owner`, an object by its path, not its `this`
+/// (dotty's `reachableThisType`); `None` for a package or a term.
+fn reachable_prefix(l: &mut Lower, owner: Option<SymbolId>) -> Option<TypeId> {
+    let o = owner.filter(|&o| l.u.symbol(o).kind == Kind::Class)?;
+    if l.u.is_module_class(o)
+        && let Some(module) = l.u.source_module(o)
+    {
+        let outer = reachable_prefix(l, l.u.symbol(module).owner);
+        return Some(l.u.intern_type(Type::Sym(outer, module)));
+    }
+    let outer = reachable_prefix(l, l.u.symbol(o).owner);
+    let class = l.u.intern_type(Type::Sym(outer, o));
+    Some(l.u.intern_type(Type::This(class)))
 }
 
 /// The companion class of object class `class` of unit `root`; of a local one, the class of its

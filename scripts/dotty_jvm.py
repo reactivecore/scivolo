@@ -4,7 +4,7 @@ Writes jvm-report.md and jvm-results.tsv under tmp/dotty/<versions> (another dir
 dotty's tests: jvm-report-DIR.md, jvm-results-DIR.tsv; LIBS a directory of library jars: typed and
 run against its scala-library jar, suffix -library; a jar: run on it, suffix -library-run). Earlier
 groups are compiled by scala-cli for the JVM; the last group by scivolo-jvm, which sees their TASTy
-and, for a macro call, runs the macro in the VM over their Scala Native build (ADR 0112).
+and, for a macro call, runs the macro in the VM on the NIR lowered from it (ADR 0130).
 `scripts/DottyRun.java` calls `Test.main` through reflection, as dotty's test runner does.
 """
 import collections
@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 import jvm_lib_jar
-from dotty_sources import ROOT, SCALA, WORK, compile_groups, quoted_files, run, shared, tests, using_options
+from dotty_sources import ROOT, SCALA, WORK, quoted_files, run, shared, tests, using_options
 
 SCIVOLO_JVM = ROOT / "target/release/scivolo-jvm"
 LIBRARY = shared(f"ref/libs/scala-library-{SCALA}.jar")
@@ -58,44 +58,26 @@ def earlier(key, groups, options):
     return out, ""
 
 
-def native_earlier(name, groups, dir, options):
-    """The Scala Native output (NIR) of all groups but the last, as `scripts/dotty-lower.py` keeps it."""
-    out = WORK / "earlier" / dir / name
-    if not (out / ".done").exists():
-        shutil.rmtree(out, ignore_errors=True)
-        out.mkdir(parents=True)
-        code, log = compile_groups(f"{dir}-{name}", groups[:-1], out, TIMEOUT * 3, options)
-        if code != 0:
-            return None, errors(log)
-        (out / ".done").touch()
-    return out, ""
-
-
 def compiled(name, groups, dir, options=None):
     """The class directory of the test and its classpath, or an outcome and detail; macro calls
-    into earlier groups run on their Scala Native build. With `options`, the last group was split."""
+    into earlier groups run on the NIR lowered from their TASTy. With `options`, the last group
+    was split."""
     key = name if dir == "run" else f"{dir}-{name}"
     if len(groups) == 1:
-        return scivolo(key, groups[-1], [], []), []
+        return scivolo(key, groups[-1], []), []
     split = "" if options is None else "-split"
     before, why = earlier(key + split, groups, options or [])
     if before is None:
         return ("earlier groups failed", why), []
-    outcome = scivolo(key, groups[-1], [before], [])
-    if outcome == ("typer refused", "macro call"):
-        nir, why = native_earlier(name + split, groups, dir, options or [])
-        if nir is None:
-            return ("earlier groups failed", f"Scala Native: {why}"), []
-        outcome = scivolo(key, groups[-1], [before], [nir])
-    return outcome, [before]
+    return scivolo(key, groups[-1], [before]), [before]
 
 
-def scivolo(key, sources, cp, macro_cp, out=None):
+def scivolo(key, sources, cp, out=None):
     """The class directory scivolo-jvm compiles `sources` to (default: one for `key` in WORK), or
     an outcome and detail."""
     out = out or WORK / "jvm" / key
     shutil.rmtree(out, ignore_errors=True)
-    flags = [a for c in cp for a in ("--cp", str(c))] + [a for c in macro_cp for a in ("--macro-cp", str(c))]
+    flags = [a for c in cp for a in ("--cp", str(c))]
     root = next(p.parent for p in sources[0].parents if p.name == "tests")
     files = [str(s.relative_to(root)) for s in sources]
     code, _, err = run([str(SCIVOLO_JVM), *flags, "-d", str(out), *files], TIMEOUT, cwd=root)
@@ -134,8 +116,9 @@ def one(name, groups, check, reason, dir, logs):
         out, cp = compiled(name, [*groups[:-1], quoted, rest], dir, using_options(groups[-1]))
     if isinstance(out, tuple):
         return out
-    classpath = os.pathsep.join(map(str, [out, *cp, os.environ.get("SCIVOLO_RUN_LIBRARY", LIBRARY), LAUNCHER]))
-    cmd = ["java", "-Xverify:all", "-Duser.language=en", "-Duser.country=US", "-cp", classpath, "DottyRun"]
+    classpath = os.pathsep.join(map(str, [os.environ.get("SCIVOLO_RUN_LIBRARY", LIBRARY), LAUNCHER]))
+    test_cp = os.pathsep.join(map(str, [out, *cp]))
+    cmd = ["java", "-Xverify:all", "-Duser.language=en", "-Duser.country=US", "-cp", classpath, "DottyRun", test_cp]
     code, stdout, err = run(cmd, TIMEOUT, cwd=out)
     (logs / out.name).write_text(stdout + "\n--- stderr ---\n" + err)
     return ran(code, stdout, err, check)

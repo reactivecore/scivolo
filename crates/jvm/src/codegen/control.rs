@@ -157,7 +157,7 @@ impl Gen<'_, '_> {
                     b.null_values.insert(fun);
                 }
             }
-            Tree::Ident { .. } | Tree::TypeApply { .. } => _ = b.null_values.insert(t),
+            Tree::Ident { .. } | Tree::Select { .. } | Tree::TypeApply { .. } => _ = b.null_values.insert(t),
             _ => {}
         }
     }

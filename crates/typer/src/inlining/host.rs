@@ -16,9 +16,9 @@ const ABORTED: &str = "Macro expansion was aborted by the macro without any erro
 /// The trees and tables an expansion works on, lent back to the typer for a search.
 pub type Lent<'l> = (&'l mut Universe, &'l mut Tpd, &'l mut Names, &'l mut FreshNames);
 
-/// The errors of the code of `typeChecks`: the messages and spans of those inline expansions
-/// reported; `None` if the parser or the typer reported one.
-pub type CheckedErrors = Option<Vec<(Span, String)>>;
+/// The errors of the code of `typeChecks` in the order reported; `None` if one has no position in
+/// the code or the list may lack one.
+pub type CheckedErrors = Option<Vec<super::CodeError>>;
 
 /// An import selector: the name it imports (empty for `given`), the name it is visible as (`_`
 /// for none), and the bound of a `given T`.

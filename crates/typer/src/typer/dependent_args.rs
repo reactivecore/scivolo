@@ -6,8 +6,8 @@
 //! instantiated variables.
 
 use super::Typer;
-use super::infer::zonked;
 use super::stability::is_stable_path;
+use super::zonk::zonked;
 use tasty::{SymbolId, Type, TypeId, TypeVars, VarId};
 
 impl Typer<'_> {

@@ -6,14 +6,46 @@ use super::{CheckedErrors, Inlining, Unsupported};
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::Span;
 use syntax::ast::constant::Constant as C;
+use syntax::diag::{Diagnostic, Level};
 use syntax::source::SourceFile;
 use tasty::tags::INLINE;
 use tasty::{Kind, SymbolId};
 
+/// The error for code of `typeChecks` that is not a constant string, before the argument shown.
+const NOT_CONSTANT: &str = "argument to compileError must be a statically known String";
+
+/// What reported an error of the code of `typeChecks` (`scala.compiletime.testing.ErrorKind`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ErrorKind {
+    Parser,
+    Typer,
+}
+
+/// An error of the code of `typeChecks`: its span in the code, message and kind.
+#[derive(Clone, Debug)]
+pub struct CodeError {
+    pub at: Span,
+    pub message: String,
+    pub kind: ErrorKind,
+}
+
+/// Converts the errors among `diags` to errors of kind `kind` of the code of `typeChecks`, a
+/// parser's at offsets of the code, the typer's in another source; `None` if one is elsewhere.
+pub fn code_errors(diags: &[Diagnostic], kind: ErrorKind) -> CheckedErrors {
+    let errors = diags.iter().filter(|d| d.level == Level::Error);
+    errors
+        .map(|d| {
+            let at = Span::new(d.start, d.end, d.offset?);
+            let at = if kind == ErrorKind::Parser { at.in_other_source() } else { at };
+            at.is_in_other_source().then(|| CodeError { at, message: d.message.clone(), kind })
+        })
+        .collect()
+}
+
 impl Inlining<'_> {
     /// The constant string `code` of `typeChecks(code)` and the errors of parsing, typing it in
     /// the context of the outermost call inside the imports of the code being expanded, and
-    /// expanding it.
+    /// expanding it; for code that is not a constant string, no errors after reporting one.
     pub fn checked_errors(
         &mut self,
         arg: TNodeId,
@@ -31,7 +63,12 @@ impl Inlining<'_> {
             code = inlined?;
         }
         let Some(C::String(code)) = self.code_constant(code) else {
-            return Err((span, "typeChecks of code that is not a constant string"));
+            let message = match self.code(underlying, false) {
+                Some(shown) => format!("{NOT_CONSTANT} but was: {shown}"),
+                None => NOT_CONSTANT.to_owned(),
+            };
+            self.error(self.tpd.span(self.stripped(underlying)), message);
+            return Ok((String::new(), Some(Vec::new())));
         };
         let code = String::from_utf16_lossy(&code);
         let ctx = self.ctx.ok_or((span, "typeChecks without the call's context"))?;
@@ -75,28 +112,33 @@ impl Inlining<'_> {
     }
 
     /// The list of errors `typeCheckErrors(code)` call `call` returns for the errors `errors` of
-    /// expansions in `code`: `Error(message, line, column, ErrorKind.Typer)` values ascribed the
-    /// call's type (dotty's `packErrors`); refused for an error outside the code.
+    /// `code`: `Error(message, line, column, kind)` values, the last reported first as dotty's
+    /// `Reporter.allErrors` lists them, ascribed the call's type (dotty's `packErrors`); refused
+    /// for an error outside the code.
     pub fn error_values(
         &mut self,
         call: TNodeId,
         code: &str,
-        errors: &[(Span, String)],
+        errors: &[super::CodeError],
         span: Span,
     ) -> Result<TNodeId, Unsupported> {
-        let text = SourceFile::new("tasty-reflect", format!("{{\n{code}\n}}"));
+        let text = SourceFile::new("tasty-reflect", code);
         let testing = "_root_.scala.compiletime.testing";
         let mut values = Vec::new();
-        for (at, message) in errors {
-            let offset = at.in_own_source().point();
-            if !at.is_in_other_source() || offset as usize >= text.text.len() {
+        for e in errors.iter().rev() {
+            let offset = e.at.in_own_source().without_inlined_call().point();
+            if !e.at.is_in_other_source() || offset as usize > text.text.len() {
                 return Err((span, "typeCheckErrors of an error outside its code"));
             }
             let start = text.line_to_offset(text.offset_to_line(offset)) as usize;
             let line = text.text[start..].lines().next().unwrap_or("").trim_end_matches([' ', '\n']);
             let column = text.column(offset);
-            let (message, line) = (quoted(message), quoted(line));
-            values.push(format!("{testing}.Error({message}, {line}, {column}, {testing}.ErrorKind.Typer)"));
+            let (message, line) = (quoted(&e.message), quoted(line));
+            let kind = match e.kind {
+                ErrorKind::Parser => "Parser",
+                ErrorKind::Typer => "Typer",
+            };
+            values.push(format!("{testing}.Error({message}, {line}, {column}, {testing}.ErrorKind.{kind})"));
         }
         let list = format!("_root_.scala.collection.immutable.List[{testing}.Error]({})", values.join(", "));
         let ctx = self.ctx.ok_or((span, "typeCheckErrors without the call's context"))?;

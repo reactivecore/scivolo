@@ -357,10 +357,15 @@ dotty-jvm-report filter="" dir="run" libs="":
     python3 scripts/dotty-tests.py jvm '{{ filter }}' '{{ dir }}' '{{ libs }}'
 
 # Compile tests/programs (default: all) with scivolo-jvm, run them on `java -Xverify:all` and
-# compare with their `.check`; programs-results.tsv and programs-report.md under tmp/jvm.
+# compare with their `.jvm.check` or else `.check`; programs-results.tsv and programs-report.md
+# under tmp/jvm.
 programs-jvm filter="":
     cargo build -q --release -p scivolo-jvm
     python3 scripts/programs_jvm.py '{{ filter }}'
+
+# Record dotty's JVM output of tests/programs NAMES in their `.jvm.check` (scala-cli 3.9.0).
+programs-jvm-record +names:
+    python3 scripts/programs_jvm.py --record {{ names }}
 
 # Link the dotty tests failing in the VM as Scala Native binaries and run them, for dotty-report.
 dotty-native filter="":
@@ -595,10 +600,12 @@ lower-run file main="": release (lower file)
     m="{{ main }}"; [ -z "$m" ] && m=$(basename {{ file }} .scala); \
     SCIVOLO_TIMEOUT=${SCIVOLO_TIMEOUT:-60} target/release/scivolo --cp tmp/lowered/$(basename {{ file }} .scala) $m
 
-# Compile a Scala file with scala-cli (Scala 3.9.0, JVM) into tmp/jvm/<file name>/ref.
+# Compile a Scala file with scala-cli (Scala 3.9.0, JVM) into tmp/jvm/<file name>/ref, its source
+# paths relative to the repository, as scivolo-jvm writes them.
 jvm-fixture file:
     n=$(basename {{ file }} .scala); rm -rf tmp/jvm/$n/ref; \
-    scala-cli --power compile -S 3.9.0 --server=false --quiet --workspace tmp/jvm/$n/ws -d tmp/jvm/$n/ref {{ file }}
+    scala-cli --power compile -S 3.9.0 --server=false --quiet --workspace tmp/jvm/$n/ws \
+        -O -sourceroot -O {{ justfile_directory() }} -d tmp/jvm/$n/ref {{ file }}
 
 # Compile a Scala file with scivolo-jvm into tmp/jvm/<file name>/out.
 jvm-build file:
@@ -685,7 +692,7 @@ js-run file main mode="fast": (js-link file main mode)
     n=$(basename "$f" .scala)
     check=tests/js/$n/$n.check
     if [ ! -f "$check" ]; then
-        if [ -d "$f" ]; then check=$(ls "$f"/*.check); else check="${f%.scala}.check"; fi
+        if [ -d "$f" ]; then check="$f/$(basename "$f").check"; else check="${f%.scala}.check"; fi
     fi
     node tmp/js/$n/js/main.js | diff - "$check"
 

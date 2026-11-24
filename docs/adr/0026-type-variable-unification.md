@@ -1,4 +1,4 @@
-# ADR 0026 — Type variables that bound each other are unified, in implicit searches only across the outermost one
+# ADR 0026 — Type variables that bound each other are unified, in the outermost implicit search only across it
 
 Status: accepted · Date: 2026-10-15
 
@@ -32,10 +32,14 @@ variable and are refused, and large literals compare unions of growing bounds ag
   outermost search is unified with another made before it or with a variable of a candidate of
   that search (`f[B >: C](using Ordering[B])` with `ordered[A]: Ordering[A]`; without it the two
   bound each other in a cycle the satisfiability checks cannot close), as `result[T]` against
-  the context parameter `WR[U]` makes `T` and `U` one. Other variables are not unified. With
-  unification in nested searches, candidates whose variables dotty instantiates there would get
-  other instances (tests/pos/t7983), and self-recursive candidates would no longer fail
-  (tests/pos/t3883).
+  the context parameter `WR[U]` makes `T` and `U` one. Two variables of candidates of the
+  outermost search are not unified. In nested searches all variables are unified, as in dotty:
+  `id[F2]: WrapperConvert[F2, F2]` for `WrapperConvert[F1, CB]` makes `F2` and `F1` one, where
+  `F2 <: F1 & CB` would instantiate `F2` to an intersection of type constructors (i18062).
+- **Upper bounds through variables:** a variable instantiated from an upper bound that holds
+  another variable takes the intersection of its parts without those above another part, an open
+  variable compared by its upper bound (dotty's `fullUpperBound`, joined by `&`): `ShapeLevel &
+  ?L` with `?L <: Flat` gives `?L` (tests/pos/t7983).
 - **Candidates:** as in dotty's `typedImplicit`, a candidate is interpolated against the expected
   type once its implicit arguments are applied; one without implicit parameters is not, and its
   open variables, constructor variables included, stay for the enclosing typing

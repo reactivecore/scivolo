@@ -5,7 +5,7 @@
 
 use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
-use crate::inlining::CheckedErrors;
+use crate::inlining::{CheckedErrors, ErrorKind, code_errors};
 use crate::tpd::TNodeId;
 use syntax::ast::{Ast, NodeId, TName, Tree};
 use syntax::config::Config;
@@ -18,25 +18,23 @@ use tasty::{Flags, Kind, Symbol, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
     /// Statements `code` as a block typed in `ctx`, owned by a synthetic value of the context's
-    /// owner, its spans in another source at the offsets of `{\n code \n}`; the errors if parsing
-    /// or typing them reports one, whose diagnostics and the constructs outside the subset it
-    /// holds are dropped.
+    /// owner, its spans in another source at the offsets of `code`; the errors if parsing or
+    /// typing them reports one, whose diagnostics and the constructs outside the subset it holds
+    /// are dropped (dotty's `compileForErrors` up to the typer).
     pub fn typed_code_in(&mut self, code: &str, ctx: Ctx) -> Result<TNodeId, CheckedErrors> {
-        let text = format!("{{\n{code}\n}}");
-        let source = SourceFile::new("tasty-reflect", &text);
+        let source = SourceFile::new("tasty-reflect", code);
         let mut p = Parser::new(&source, self.names, Config::default());
         p.ast = std::mem::take(&mut *self.ast);
         p.fresh = std::mem::take(&mut *self.fresh);
         let first = p.ast.node(Tree::Empty).index();
-        let stats = p.parse_stats();
-        let cfg = p.s.cfg;
-        let block = match stats[..] {
-            [block] if !p.s.diags.has_errors() => Some(
-                Desugar::new(&mut p.ast, p.s.names, &mut p.s.diags, &mut p.fresh, &source, cfg).expr(block),
-            ),
-            _ => None,
-        };
+        let block = p.parse_block();
+        let syntax_errors = code_errors(&p.s.diags.items, ErrorKind::Parser);
         let parsed = !p.s.diags.has_errors();
+        let cfg = p.s.cfg;
+        let block = parsed.then(|| {
+            Desugar::new(&mut p.ast, p.s.names, &mut p.s.diags, &mut p.fresh, &source, cfg).expr(block)
+        });
+        let desugared = !p.s.diags.has_errors();
         let end = p.ast.node(Tree::Empty).index();
         *self.ast = std::mem::take(&mut p.ast);
         *self.fresh = std::mem::take(&mut p.fresh);
@@ -44,7 +42,10 @@ impl Typer<'_> {
             let node = self.ast.get_mut(NodeId::new(i));
             node.span = node.span.in_other_source();
         }
-        let block = block.filter(|_| parsed).ok_or(None)?;
+        if !parsed {
+            return Err(syntax_errors);
+        }
+        let block = block.filter(|_| desugared).ok_or(None)?;
         let dummy = self.u.define(Symbol {
             name: "$typingDummy".to_owned(),
             kind: Kind::Val,
@@ -66,7 +67,11 @@ impl Typer<'_> {
         let refused = std::mem::replace(&mut self.unsupported, outer.0);
         let end = first_refusal.unwrap_or(self.diags.items.len()).max(mark);
         let errors = self.diags.items[mark..end].iter().filter(|d| d.level == Level::Error).count();
-        let expanded = self.expansion_errors.split_off(expansion_mark);
+        let listed = match first_refusal {
+            None => code_errors(&self.diags.items[mark..], ErrorKind::Typer),
+            Some(_) => None,
+        };
+        self.expansion_errors.truncate(expansion_mark);
         if errors == 0 && self.unsupported.is_none() {
             self.unsupported = refused;
         }
@@ -77,7 +82,7 @@ impl Typer<'_> {
         self.erasure_diags.items.truncate(erasure_mark);
         match errors {
             0 => Ok(typed),
-            n => Err((expanded.len() == n).then_some(expanded)),
+            _ => Err(listed),
         }
     }
 

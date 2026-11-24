@@ -101,7 +101,7 @@ impl Typer<'_> {
             _ if implicit => body_tpe,
             Pt::Type(p) if stable_or_literal || named_tuple => p,
             Pt::Type(p) if self.binds_tuple_pt(body_tpe, p) => p,
-            Pt::Type(p) if !self.is_bottom_type(p) && !self.u.is_subtype(body_tpe, p) => {
+            Pt::Type(p) if !self.is_bottom_type(p) && !self.bind_conforms(body_tpe, p) => {
                 self.u.glb(body_tpe, p)
             }
             _ => body_tpe,
@@ -116,28 +116,19 @@ impl Typer<'_> {
         self.tpd.node(T::Bind { name, body }, self.ast.span(id), Some(tpe), Some(sym))
     }
 
+    /// Whether a bind's pattern type `body` conforms to its expected type `pt`, the unit's
+    /// classes they reach completed first.
+    fn bind_conforms(&mut self, body: TypeId, pt: TypeId) -> bool {
+        self.u.is_subtype(body, pt)
+            || self.complete_reached_unit_classes(body, pt) && self.u.is_subtype(body, pt)
+    }
+
     /// Whether `t` is `Nothing`, or `Null` without safe nulls (dotty's `isBottomType`).
     pub fn is_bottom_type(&mut self, t: TypeId) -> bool {
         let b = self.u.defn();
         let (nothing, null) = (b.nothing, b.null);
         let safe = self.u.null_mode().safe;
         matches!(self.u.class_symbol(t), Some(c) if c == nothing || c == null && !safe)
-    }
-
-    /// Whether `t` is a class type, possibly applied, without wildcard arguments.
-    pub fn is_checkable_class_type(&mut self, t: TypeId) -> bool {
-        self.is_class_type(t, false)
-    }
-
-    /// Whether a typed pattern can test for `t`: a class, singleton, or their union or intersection.
-    pub fn is_testable_type(&mut self, t: TypeId) -> bool {
-        let t = self.dealiased(t);
-        match *self.u.ty(t) {
-            Type::And(a, b) | Type::Or(a, b, _) => self.is_testable_type(a) && self.is_testable_type(b),
-            Type::TermRef(..) | Type::This(_) | Type::Constant(..) | Type::Str(_) => true,
-            Type::Sym(_, s) if !self.u.symbol(s).kind.is_type() => true,
-            _ => self.is_class_type(t, true),
-        }
     }
 
     /// `t` with its aliases, also those of script symbols, followed.
@@ -154,19 +145,6 @@ impl Typer<'_> {
             t = target;
         }
         t
-    }
-
-    /// Whether `t` is a class type, possibly applied, with wildcard arguments if `wildcards`.
-    pub fn is_class_type(&mut self, t: TypeId, wildcards: bool) -> bool {
-        let t = self.dealiased(t);
-        let (tycon, args) = self.u.applied(t).map_or((t, Vec::new()), |(tc, args)| (tc, args.to_vec()));
-        let sym = match *self.u.ty(tycon) {
-            Type::Sym(_, s) => Some(s),
-            Type::TypeRef(p, name) => self.u.resolve(p, name, true),
-            _ => None,
-        };
-        let class = sym.is_some_and(|s| self.u.symbol(s).kind == Kind::Class);
-        class && (wildcards || args.iter().all(|&a| self.u.bounds(a).is_none()))
     }
 
     /// Whether identifier `id` named `text` is a variable pattern: a lower-case name, not

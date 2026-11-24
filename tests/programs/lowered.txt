@@ -247,3 +247,4 @@ staticvallambdas
 singletonarrays
 nothingunionbounds
 hkarrays
+hkordering

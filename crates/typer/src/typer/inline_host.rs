@@ -5,8 +5,8 @@ use super::Typer;
 use super::implicits::is_misfit;
 use crate::ctx::{Ctx, Level, Mode};
 use crate::inlining::{
-    AnnotationCall, Annotations, CheckedErrors, Expanded, Host, ImportSelector, Inlining, Lent, MacroCall,
-    MacroError, Macros,
+    AnnotationCall, Annotations, CheckedErrors, CodeError, ErrorKind, Expanded, Host, ImportSelector,
+    Inlining, Lent, MacroCall, MacroError, Macros,
 };
 use crate::tpd::{TNodeId, Tree as T};
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
@@ -144,8 +144,9 @@ impl Host for Typer<'_> {
         let errors = self.diags.items[diags..].iter().filter(|d| d.level == syntax::diag::Level::Error);
         let errors = errors.count();
         self.diags.items.truncate(diags);
-        let reported = self.expansion_errors.split_off(expansions);
-        (reported.len() == errors).then_some(reported)
+        let reported = self.expansion_errors.split_off(expansions).into_iter();
+        let reported = reported.map(|(at, message)| CodeError { at, message, kind: ErrorKind::Typer });
+        (reported.len() == errors).then(|| reported.collect())
     }
 
     fn typed_code(&mut self, lent: Lent<'_>, code: &str, ctx: Ctx) -> Result<TNodeId, CheckedErrors> {
@@ -165,7 +166,11 @@ impl Host for Typer<'_> {
     }
 
     fn expand_macro(&mut self, lent: Lent<'_>, call: &MacroCall) -> Result<Expanded, MacroError> {
-        self.with_macros(lent, call.span, |m, lent, annotations| m.expand(lent, call, annotations))
+        let at = match call.span.is_in_other_source() && call.expansion.exists() {
+            true => call.expansion,
+            false => call.span,
+        };
+        self.with_macros(lent, at, |m, lent, annotations| m.expand(lent, call, annotations))
     }
 
     fn annotations(&self, s: SymbolId) -> Vec<TNodeId> {

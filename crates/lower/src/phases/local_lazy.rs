@@ -140,6 +140,7 @@ fn expand(l: &mut Lower, stat: TNodeId) -> Result<Expanded> {
     let init_def = method_def(l, init, info, synced);
     let accessor = method_symbol(l, &name, owner, info);
     l.local_lazy_accessors.insert(accessor);
+    l.local_lazies.extend([(value, accessor), (init, accessor)]);
     if let Some(&at) = l.inlined_at.get(&value) {
         l.inlined_at.extend([(init, at), (accessor, at)]);
     }
