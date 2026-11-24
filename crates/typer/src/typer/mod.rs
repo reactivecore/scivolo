@@ -26,6 +26,7 @@ mod bean_properties;
 mod by_name_repeated;
 mod call_types;
 mod callee_types;
+mod cannot_be_accessed;
 pub(crate) mod capture_types;
 mod captured_paths;
 mod case_companion;

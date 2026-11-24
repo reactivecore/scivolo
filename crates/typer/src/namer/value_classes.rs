@@ -213,7 +213,7 @@ impl Typer<'_> {
     }
 
     /// Class `cls` as dotty shows a symbol: `class C`, `trait T`, `object O`.
-    fn shown_class(&self, cls: SymbolId) -> String {
+    pub fn shown_class(&self, cls: SymbolId) -> String {
         let flags = self.dotty_flags(cls);
         let name = &self.u.symbol(cls).name;
         if flags.is(f::MODULE) {
