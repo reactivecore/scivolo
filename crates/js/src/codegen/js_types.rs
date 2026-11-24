@@ -14,7 +14,8 @@ const JS_TYPE_ANNOT: &str = "scala.scalajs.js.annotation.internal.JSType";
 /// The annotation of native JS types and members, `@js.native`, a class of the package object.
 const JS_NATIVE_ANNOT: &str = "scala.scalajs.js.package$.native";
 const JS_GLOBAL_SCOPE_ANNOT: &str = "scala.scalajs.js.annotation.JSGlobalScope";
-const JS_NAME_ANNOT: &str = "scala.scalajs.js.annotation.JSName";
+/// The annotation of the JS name of a member or native JS class, `@JSName`.
+pub const JS_NAME_ANNOT: &str = "scala.scalajs.js.annotation.JSName";
 const JS_BRACKET_ACCESS_ANNOT: &str = "scala.scalajs.js.annotation.JSBracketAccess";
 const JS_BRACKET_CALL_ANNOT: &str = "scala.scalajs.js.annotation.JSBracketCall";
 const JS_OPERATOR_ANNOT: &str = "scala.scalajs.js.annotation.JSOperator";
@@ -112,7 +113,7 @@ impl Gen<'_, '_> {
         }
         let name = self.l.u.symbol(m).name.clone();
         if self.l.u.is_annotated(m, JS_NAME_ANNOT) {
-            let Some(js_name) = self.l.u.annotation_string(m, JS_NAME_ANNOT) else {
+            let Some(js_name) = self.l.u.annotation_literal(m, JS_NAME_ANNOT) else {
                 return unsupported(
                     at,
                     format!("a call of `{name}`, whose @JSName is not a literal of this run"),

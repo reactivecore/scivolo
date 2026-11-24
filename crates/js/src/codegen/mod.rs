@@ -22,6 +22,7 @@ mod forwarders;
 mod hashes;
 mod js_args;
 mod js_calls;
+mod js_classes;
 mod js_globals;
 mod js_new;
 mod js_primitives;

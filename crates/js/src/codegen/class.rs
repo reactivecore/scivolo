@@ -11,8 +11,6 @@ use tasty::SymbolId;
 use tasty::tags::{ENUM, STATIC};
 use typer::tpd::{TNodeId, Tree};
 
-/// The classes whose instances are JS values, which this backend does not generate.
-const JS_ANY: &str = "scala.scalajs.js.Any";
 /// The annotations of JS interop on Scala classes and members.
 const JS_ANNOTATIONS: [&str; 5] = [
     "scala.scalajs.js.annotation.JSExport",
@@ -33,16 +31,18 @@ impl Gen<'_, '_> {
             return Ok((None, None));
         }
         let span = self.l.tpd.span(td);
-        if self.l.u.linearization(sym).iter().any(|&b| self.l.u.full_name(b) == JS_ANY) {
-            return unsupported(span, "a JS type (a class or trait extending js.Any)");
+        let js = self.is_js_type(sym);
+        if js && !self.is_native_js(sym) && !self.l.u.is_trait(sym) {
+            return unsupported(span, "a non-native JS class (a class extending js.Any without @js.native)");
         }
         self.check_js_annotations(sym, td)?;
         self.file = self.l.sources.index(span.point());
         self.class = Some(sym);
         self.delambdafy = HashMap::new();
         let pos = self.pos(span);
-        let methods = self.gen_members(td)?;
+        let methods = if js { Vec::new() } else { self.gen_members(td)? };
         let (mut class, forwarder_class) = match self.l.u.is_trait(sym) {
+            _ if js => (self.gen_raw_js_class_data(sym, span, &pos)?, None),
             true => (self.gen_interface(sym, methods, &pos)?, None),
             false => self.gen_scala_class((td, sym), methods, &pos)?,
         };

@@ -104,7 +104,14 @@ impl Gen<'_, '_> {
         if class.is_some_and(|c| self.is_global_scope(c)) {
             return Ok(JsReceiver::GlobalScope);
         }
-        Ok(JsReceiver::Value(Box::new(self.gen_qualifier(q)?)))
+        let value = match (q, class) {
+            (Qualifier::Tree(t), Some(c)) => {
+                let pos = self.pos_of(t);
+                self.load_module(c, pos)?
+            }
+            _ => self.gen_qualifier(q)?,
+        };
+        Ok(JsReceiver::Value(Box::new(value)))
     }
 }
 
