@@ -16,7 +16,18 @@ impl AnnotationOrigins {
                 let args = tpd.items(args);
                 for targ in inferred_type_args(tpd, fun) {
                     let direct = direct_args(u, tpd, fun, targ, args);
-                    self.call_args.insert(targ, if direct.is_empty() { args.to_vec() } else { direct });
+                    let origins = match direct.is_empty() {
+                        true => args.iter().copied().chain(receiver(tpd, fun)).collect(),
+                        false => direct,
+                    };
+                    self.call_args.insert(targ, origins);
+                }
+                for &arg in args {
+                    for targ in inferred_type_args(tpd, arg) {
+                        self.call_args
+                            .entry(targ)
+                            .or_insert_with(|| receiver(tpd, fun).into_iter().collect());
+                    }
                 }
                 return;
             }
@@ -66,6 +77,15 @@ fn inferred_type_args(tpd: &Tpd, fun: TNodeId) -> Vec<TNodeId> {
     let T::TypeApply { args, .. } = *tpd.tree(fun) else { return Vec::new() };
     let args = tpd.items(args).iter().copied();
     args.filter(|&a| matches!(tpd.tree(a), T::TypeTree { inferred: true })).collect()
+}
+
+/// The qualifier of type application `fun`, as `xs` of `xs.toMap[K, V]`.
+fn receiver(tpd: &Tpd, fun: TNodeId) -> Option<TNodeId> {
+    let T::TypeApply { fun, .. } = *tpd.tree(fun) else { return None };
+    match *tpd.tree(fun) {
+        T::Select { qualifier, .. } => Some(qualifier),
+        _ => None,
+    }
 }
 
 /// The arguments `args` of type application `fun` whose parameter's type is type argument

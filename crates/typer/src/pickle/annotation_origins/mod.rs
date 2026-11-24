@@ -55,6 +55,9 @@ impl AnnotationOrigins {
             origins.add_ascription_or_cast(u, tpd, t);
             origins.add_params(tpd, t);
             origins.add_type_args(u, tpd, t);
+            if let T::Closure { meth, tpt: Some(tpt), .. } = *tpd.tree(t) {
+                origins.rhs_of.insert(tpt, meth);
+            }
             let (tpt, rhs) = match *tpd.tree(t) {
                 T::ValDef { tpt, rhs, .. } | T::DefDef { tpt, rhs, .. } => (tpt, rhs),
                 T::Bind { body, .. } => match *tpd.tree(body) {
@@ -161,6 +164,7 @@ impl AnnotationOrigins {
         match *tpd.tree(rhs) {
             T::Typed { tpt, .. } => self.of_tpt(q, tpt, hops),
             T::Block { expr, .. } => self.of_rhs(q, expr, hops),
+            T::Closure { meth, .. } => self.of_rhs(q, meth, hops.checked_sub(1)?),
             T::Apply { fun, .. } => self.of_rhs(q, fun, hops),
             T::TypeApply { fun, .. } => (self.of_rhs(q, fun, hops))
                 .or_else(|| self.of_inferred_type_args(q, rhs, hops.checked_sub(1)?)),
