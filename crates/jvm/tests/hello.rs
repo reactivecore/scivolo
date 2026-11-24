@@ -1478,3 +1478,8 @@ fn trys_of_this_and_a_value_class_value_stay_unboxed() {
 fn inline_call_prefixes_through_an_inline_call_bind_their_value() {
     runs_on_the_jvm("unstableinlineprefix", "Test");
 }
+
+#[test]
+fn lambdas_of_local_objects_calling_capturing_local_methods_take_this() {
+    runs_on_the_jvm("localobjectlambdas", "Test");
+}

@@ -16,7 +16,8 @@ Writes tmp/compiler-jar/scala3-compiler_3-3.9.0.jar, laid out as the published j
 - published (refused file): the published jar's entries of a file scivolo-jvm refused;
 - published (no source): those of no file of ref/scala3 (the generated Scala.js IR);
 - resource: the published jar's other entries.
-Also results.tsv (file, ok|refused|crashed|timeout, reason) and jar.tsv (entry, origin); prints
+Also results.tsv (file, ok|refused|crashed|timeout, reason), jar.tsv (entry, origin) and
+verify.tsv (each of our classes that fails to link on `java -Xverify:all`, and the error); prints
 the counts.
 """
 import collections
@@ -138,6 +139,19 @@ def entries(rows, java, jar):
     return dict(sorted(out.items()))
 
 
+def verify(jar, cp):
+    """Our classes of `jar` that fail to link on `java -Xverify:all` against the compiler's
+    dependencies `cp`: class → error, written to verify.tsv."""
+    out = WORK / "verifier"
+    subprocess.run(["javac", "-d", str(out), str(ROOT / "scripts/VerifyClasses.java")], check=True)
+    names = "".join(n.removesuffix(".class").replace("/", ".") + "\n" for n, (_, o) in jar.items()
+                    if o == "ours" and n.endswith(".class"))
+    r = subprocess.run(["java", "-Xverify:all", "-cp", str(out), "VerifyClasses", os.pathsep.join([str(JAR), *cp[1:]])],
+                       input=names, capture_output=True, text=True, check=True)
+    (WORK / "verify.tsv").write_text(r.stdout)
+    return dict(l.split("\t", 1) for l in r.stdout.splitlines())
+
+
 def main(filter_):
     WORK.mkdir(parents=True, exist_ok=True)
     cp = classpath()
@@ -152,6 +166,9 @@ def main(filter_):
     origins = collections.Counter(o for _, o in jar.values())
     print(f"{len(rows)} Scala files: " + ", ".join(f"{states[s]} {s}" for s in STATES) + f"; {len(java)} Java files")
     print(f"{JAR}: {len(jar)} entries: " + ", ".join(f"{origins[o]} {o}" for o in ORIGINS))
+    failed = verify(jar, cp)
+    kinds = collections.Counter(re.sub(r" Exception Details.*| \(.*", "", e) for e in failed.values())
+    print(f"{len(failed)} of our classes fail to link (verify.tsv): {dict(kinds.most_common(8))}")
 
 
 if __name__ == "__main__":

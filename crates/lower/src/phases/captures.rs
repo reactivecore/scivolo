@@ -9,7 +9,7 @@ use super::narrowed::{encloses, enclosing_instance, narrow_logic_owner, narrow_t
 use super::walk::{children, is_type_tree};
 use crate::symbols::{has, is_static};
 use crate::{Lower, Result, unsupported};
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 use tasty::tags::MUTABLE;
 use tasty::{Kind, SymbolId, Type, TypeId};
 use typer::tpd::{TNodeId, Tree};
@@ -29,13 +29,16 @@ enum Callee {
 
 /// Sets the captured values and `this` of `functions` of `class`, whose methods have the bodies
 /// `roots`, local classes lifted into `class` if `in_class`, those of `pending` using values where
-/// they were defined and passed them where created.
+/// they were defined and passed them where created. A function calling one of `capturing`, the
+/// local methods of enclosing classes that capture values, reads them from fields of `class`, so
+/// it needs `this` (dotty's `narrowLogicOwner` of `markFree`).
 pub fn dependencies(
     l: &mut Lower,
     functions: &mut [Function],
     class: SymbolId,
     roots: &[TNodeId],
     (in_class, pending): (bool, &Pending),
+    capturing: &FxHashSet<SymbolId>,
 ) -> Result<()> {
     let defs: FxHashMap<TNodeId, usize> = functions.iter().enumerate().map(|(i, f)| (f.def, i)).collect();
     let mut called = Vec::<(usize, Vec<Callee>)>::new();
@@ -85,6 +88,10 @@ pub fn dependencies(
             (Tree::Ident { .. }, Some(s)) => {
                 if let Some(j) = functions.iter().position(|f| f.sym == s) {
                     add_call(&mut called, i, Callee::Function(j));
+                    continue;
+                }
+                if capturing.contains(&s) {
+                    functions[i].this = true;
                     continue;
                 }
                 let owner = l.u.symbol(s).owner;
