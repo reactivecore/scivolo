@@ -18,7 +18,8 @@ impl Typer<'_> {
     /// receiver, as `extension (s: String) def twice` for `1.twice`: its type, also with its
     /// wildcards captured, conforms to none of their receiver types, their type parameters as
     /// variables constrained first by the result conforming to `pt`, and no implicit view converts
-    /// it to one. Under `pt` `Shown`, `extension [T](s: Setting[T]) def value: T` rejects
+    /// it to one, or a `using` clause right after the receiver finds no argument, unless `pt`
+    /// passes it explicitly (`s.value(using st)`). Under `pt` `Shown`, `extension [T](s: Setting[T]) def value: T` rejects
     /// `Setting[Int]`, as dotty's `extMethodApply` fails for `value[Shown](settings.max)`.
     pub fn extensions_reject(&mut self, qual: TNodeId, name: &str, pt: Pt, ctx: Ctx) -> bool {
         let Ok(Some(found)) = self.find_ref(name, false, extension_ctx(ctx)) else { return false };
@@ -30,6 +31,7 @@ impl Typer<'_> {
     pub fn receivers_reject(&mut self, qual: TNodeId, found: Found, pt: Pt, ctx: Ctx) -> bool {
         let qual_tpe = self.zonk(self.tpd.tpe(qual));
         let qual_tpe = self.u.widen(qual_tpe);
+        let using_given = matches!(pt, Pt::Fun(p) if self.protos[p].using);
         for s in found.syms {
             if !self.u.symbol(s).is_extension() {
                 return false;
@@ -49,7 +51,8 @@ impl Typer<'_> {
                 let fits = t.conforms(qual_tpe, receiver)
                     || t.captured_wildcards(qual_tpe).is_some_and(|c| t.conforms(c, receiver))
                     || !matches!(t.viewed(qual, Goal::Conform(receiver), ctx), Ok(None));
-                fits && !clause.rest.is_some_and(|rest| using_args_missing(t, rest, qual, ctx))
+                fits && (using_given
+                    || !clause.rest.is_some_and(|rest| using_args_missing(t, rest, qual, ctx)))
             });
             if accepted || !clean {
                 return false;

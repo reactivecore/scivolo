@@ -25,11 +25,11 @@ type Applied<'a> = Option<(usize, &'a [TypeId])>;
 impl Resolution {
     /// Keeps the alternatives of `alts` whose types, normalized, have term member `name`, as
     /// `f(x: Int): Int` for `f.andThen(g)` beside `def f: Int` (dotty's `isMatchedBy` of a
-    /// `SelectionProto`). Where values and methods taking parameters have it, keeps those whose
-    /// member applies to the arguments `expected` supplies, as the object of an
-    /// `implicit class C` for `C.apply(x)` that only its `apply` takes. Refuses values beside
-    /// methods that have it otherwise, unless it is a member of `Any` or `Object`, and
-    /// alternatives of undetermined types.
+    /// `SelectionProto`). Where values and methods taking parameters have it, keeps the values
+    /// whose member applies to the arguments `expected` supplies, as the object of an
+    /// `implicit class C` for `C.apply(x)`, as dotty's `narrowMostSpecific` prefers a value to a
+    /// method. Refuses values beside methods that have it otherwise, unless it is a member of
+    /// `Any` or `Object`, and alternatives of undetermined types.
     pub fn having_member(
         self,
         t: &mut Typer,
@@ -49,13 +49,13 @@ impl Resolution {
             let Pt::Fun(proto) = expected else { return Err(MEMBER_OF_BOTH) };
             let arg_types = self.proto_arg_types(t, proto, &[])?;
             let mut applying = Vec::new();
-            for &(s, takes) in &found {
+            for &(s, takes) in found.iter().filter(|a| !a.1) {
                 let tp = self.alt_type(t, s);
                 if has_member(t, (s, tp), &text, Some((proto, &arg_types)), self.ctx)? {
                     applying.push((s, takes));
                 }
             }
-            if both(&applying) {
+            if applying.is_empty() {
                 return Err(MEMBER_OF_BOTH);
             }
             found = applying;
