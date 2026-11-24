@@ -337,6 +337,17 @@ fn match_types_reduce_in_conformance() {
             "object Q { type M[X] <: Int = X match { case Int => String } }",
             "match type case body outside the bound",
         ),
+        (
+            "object Q2 { class A; class B extends A; type F[X, Y] <: A = X match {
+             case Int => Y match { case Int => B; case _ => String }; case _ => B } }",
+            "match type case body outside the bound",
+        ),
+        (
+            "object Q3 { class A; class B extends A; class C extends A
+             type F[X, Y] <: A = X match { case Int => Y match { case Int => B; case _ => C }; case _ => B }
+             def a[Y](f: F[Int, Y]): A = f; def bc[Y](f: F[Int, Y]): B | C = f }",
+            "",
+        ),
         ("object R { val b: scala.compiletime.ops.any.==[1, 1L] = false }", "adaptation"),
     ];
     for (text, what) in cases {

@@ -325,6 +325,23 @@ fn a_match_type_alias_keeps_its_match_type_tree_bounded_by_the_inferred_lub() {
 }
 
 #[test]
+fn a_match_type_nested_in_a_bounded_one_is_bounded_by_the_lub_of_its_cases() {
+    let source = "class A\nclass B extends A\nclass C extends A\nobject M {\n  type F[X, Y] <: A = X match {\n    \
+                  case Int => Y match {\n      case Int => B\n      case _   => C\n    }\n    \
+                  case _ => B\n  }\n}";
+    let Some(out) = lowered(&[SourceFile::new("nested.scala", source)]) else { return };
+    let m = out.tasty.iter().find(|f| f.path == "M.tasty").expect("M's TASTy");
+    let bytes = &m.bytes;
+    let t = tasty::Tasty::parse(bytes).expect("our TASTy");
+    let ast = tasty::Ast::parse(t.section("ASTs").expect("an ASTs section").bytes).expect("the trees");
+    use tasty::tags::{IDENTtpt, MATCHtpt, ORtype};
+    let matches: Vec<_> = ast.nodes().filter(|&(id, _)| ast.tag(id) == MATCHtpt).map(|(id, _)| id).collect();
+    let bound = |m| ast.tag(ast.deref(ast.kids(m)[0]));
+    assert!(matches.len() == 2 && bound(matches[0]) == IDENTtpt, "{}", shown_ast(bytes));
+    assert_eq!(bound(matches[1]), ORtype, "{}", shown_ast(bytes));
+}
+
+#[test]
 fn a_recursive_match_type_alias_keeps_its_match_type_tree_without_a_bound() {
     let source = "import scala.compiletime.ops.int.S\nobject L {\n  type Len[T <: Tuple] = T match {\n    \
                   case EmptyTuple => 0\n    case h *: t => S[Len[t]]\n  }\n}";
