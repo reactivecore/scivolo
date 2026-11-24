@@ -3,7 +3,7 @@
 //! The fields of a class and the static getters of its static fields (dotty's
 //! `genClassFields`).
 
-use super::encode::{NOTHING_CLASS, ir_type, signature_type_ref};
+use super::encode::{NOTHING_CLASS, signature_type_ref};
 use super::{Gen, ir};
 use lower::Result;
 use sjsir::{
@@ -30,7 +30,7 @@ impl Gen<'_, '_> {
             let member_flags =
                 MemberFlags::default().with_mutable(static_ || flags.has(MUTABLE)).with_namespace(namespace);
             let erased = self.symbol_erasure(f);
-            let ftpe = match ir_type(&erased)? {
+            let ftpe = match self.ir_type(&erased)? {
                 Type::Nothing => {
                     Type::Class { name: ir(ClassName::new(NOTHING_CLASS))?, nullable: true, exact: false }
                 }
@@ -52,7 +52,8 @@ impl Gen<'_, '_> {
         let class = self.class.expect("a class");
         let class_name = self.class_name(class)?;
         let field = self.field_ident(f, &pos)?;
-        let ftpe = ir_type(&self.symbol_erasure(f))?;
+        let erased = self.symbol_erasure(f);
+        let ftpe = self.ir_type(&erased)?;
         let body = Tree::block(
             vec![
                 Tree::new(TreeKind::LoadModule(class_name), pos.clone()),

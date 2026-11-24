@@ -36,7 +36,7 @@ impl Gen<'_, '_> {
         let Erased::Array(elem) = lower::erased_type(self.l, array) else {
             return unsupported(self.l.tpd.span(t), "an operation on a generic array on Scala.js");
         };
-        let tpe = ir_type(&elem)?;
+        let tpe = self.ir_type(&elem)?;
         let array = Box::new(self.gen_expr(array)?);
         let mut args = args.iter().map(|&a| self.gen_expr(a)).collect::<Result<Vec<_>>>()?.into_iter();
         let select = |args: &mut std::vec::IntoIter<Tree>| {
@@ -98,7 +98,10 @@ impl Gen<'_, '_> {
         let to = self.l.u.erase_boxed(target);
         let value = self.gen_expr(qualifier)?;
         match self.l.u.symbol(m).name.as_str() {
-            nme::AS_INSTANCE_OF => self.as_instance_of(value, &ir_type(&to)?, pos),
+            nme::AS_INSTANCE_OF => {
+                let to = self.ir_type(&to)?;
+                self.as_instance_of(value, &to, pos)
+            }
             nme::IS_INSTANCE_OF => Ok(self.is_instance_of(value, &to, pos)?),
             _ => unsupported(self.l.tpd.span(t), "a type application on Scala.js"),
         }
@@ -126,6 +129,11 @@ impl Gen<'_, '_> {
 
     /// Tests whether `value` is an instance of erased type `to` (dotty's `genIsInstanceOf`).
     pub fn is_instance_of(&mut self, value: Tree, to: &Erased, pos: Position) -> Result<Tree> {
+        if let Erased::Class(c) = to
+            && self.is_js_type_named(c)
+        {
+            return self.js_instance_of(value, c, pos);
+        }
         Ok(match ir_type(to)? {
             Type::Any => {
                 let null = Box::new(Tree::new(TreeKind::Null, pos.clone()));

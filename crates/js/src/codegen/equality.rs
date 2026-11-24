@@ -112,8 +112,8 @@ impl Gen<'_, '_> {
         Ok((Tree::new(def, pos.clone()), var))
     }
 
-    /// Whether either side may be a boxed number, character or boolean at run time, unless both
-    /// are of the same final class other than `Float` and `Double`.
+    /// Whether either side is of a JS type or may be a boxed number, character or boolean at run
+    /// time, unless both are of the same final class other than `Float` and `Double`.
     fn must_use_any_comparator(
         &mut self,
         left: TNodeId,
@@ -121,6 +121,9 @@ impl Gen<'_, '_> {
         lc: Option<SymbolId>,
         rc: Option<SymbolId>,
     ) -> bool {
+        if [lc, rc].into_iter().flatten().any(|c| self.is_js_type(c)) {
+            return true;
+        }
         if !(self.is_maybe_boxed(lc) && self.is_maybe_boxed(rc)) {
             return false;
         }

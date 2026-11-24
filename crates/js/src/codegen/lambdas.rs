@@ -4,7 +4,6 @@
 //! `genClosure`).
 
 use super::delambdafy::{THIS, var_def};
-use super::encode::ir_type;
 use super::refs::Qualifier;
 use super::{Gen, ir, unsupported};
 use lower::Result;
@@ -144,7 +143,7 @@ impl Gen<'_, '_> {
 
     /// Unboxes `value` to erased type `tpe` (dotty's `unbox`).
     fn unboxed(&mut self, value: Tree, tpe: &Erased, pos: &Position) -> Result<Tree> {
-        Ok(match (tpe, ir_type(tpe)?) {
+        Ok(match (tpe, self.ir_type(tpe)?) {
             (Erased::Prim(_), t) => {
                 Tree::new(TreeKind::AsInstanceOf { expr: Box::new(value), tpe: t }, pos.clone())
             }

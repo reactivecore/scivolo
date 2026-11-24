@@ -4,7 +4,6 @@
 //! `genParamDef`).
 
 use super::class_info::{INLINE_ANNOTATION, NOINLINE_ANNOTATION};
-use super::encode::ir_type;
 use super::{Gen, ir, unsupported};
 use lower::Result;
 use names::nme;
@@ -63,7 +62,10 @@ impl Gen<'_, '_> {
         let trait_init = self.l.u.is_constructor(sym) && !constructor;
         let result_type = match self.l.u.is_constructor(sym) {
             true => Type::Void,
-            false => ir_type(&self.l.u.erased_method(sym).1)?,
+            false => {
+                let result = self.l.u.erased_method(sym).1;
+                self.ir_type(&result)?
+            }
         };
         let mut m = MethodDef {
             flags: MemberFlags::default(),
@@ -133,7 +135,8 @@ impl Gen<'_, '_> {
             let pos = if synthetic { Position::none() } else { self.pos_of(p) };
             let name = self.local_ident(s, &pos)?;
             let original_name = self.original_local_name(s);
-            out.push(ParamDef { name, original_name, ptpe: ir_type(&t)?, mutable: false, pos });
+            let ptpe = self.ir_type(&t)?;
+            out.push(ParamDef { name, original_name, ptpe, mutable: false, pos });
         }
         Ok(out)
     }

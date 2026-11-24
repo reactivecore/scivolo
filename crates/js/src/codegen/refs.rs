@@ -4,7 +4,7 @@
 //! References to objects, fields and locals (dotty's `Select` and `Ident` cases of
 //! `genStatOrExpr`, `desugarIdent`, `genAssignableField`).
 
-use super::encode::{NOTHING_CLASS, ir_type, signature_type_ref};
+use super::encode::{NOTHING_CLASS, signature_type_ref};
 use super::{Gen, ir, unsupported};
 use lower::Result;
 use sjsir::{
@@ -49,7 +49,8 @@ impl Gen<'_, '_> {
     /// Refers to local `s` (dotty's `genVarRef`).
     pub fn var_ref(&mut self, s: SymbolId, pos: Position) -> Result<Tree> {
         let name = self.local_name(s)?;
-        let tpe = ir_type(&self.symbol_erasure(s))?;
+        let erased = self.symbol_erasure(s);
+        let tpe = self.ir_type(&erased)?;
         Ok(Tree::new(TreeKind::VarRef { name, tpe }, pos))
     }
 
@@ -136,7 +137,8 @@ impl Gen<'_, '_> {
             return self.static_field(s, pos);
         }
         let field = self.field(s, q, pos.clone())?;
-        match ir_type(&self.symbol_erasure(s))? {
+        let erased = self.symbol_erasure(s);
+        match self.ir_type(&erased)? {
             Type::Nothing => self.as_instance_of(field, &Type::Nothing, pos),
             _ => Ok(field),
         }
@@ -153,7 +155,7 @@ impl Gen<'_, '_> {
             return Ok(Tree::new(TreeKind::ClassOf(TypeRef::VOID), pos));
         }
         let erased = self.symbol_erasure(f);
-        let tpe = ir_type(&erased)?;
+        let tpe = self.ir_type(&erased)?;
         let simple = ir(SimpleMethodName::new(self.encoded_name(f)))?;
         let method = ir(MethodName::new(simple, Vec::new(), signature_type_ref(&erased)?))?;
         let method = MethodIdent { name: method, pos: pos.clone() };
@@ -167,7 +169,8 @@ impl Gen<'_, '_> {
     /// `Nothing$`, which reads unbox.
     pub fn field(&mut self, f: SymbolId, q: Qualifier, pos: Position) -> Result<Tree> {
         let qualifier = self.gen_qualifier(q)?;
-        let tpe = match ir_type(&self.symbol_erasure(f))? {
+        let erased = self.symbol_erasure(f);
+        let tpe = match self.ir_type(&erased)? {
             Type::Nothing => {
                 Type::Class { name: ir(ClassName::new(NOTHING_CLASS))?, nullable: true, exact: false }
             }

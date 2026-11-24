@@ -2,7 +2,7 @@
 //   compiler/src/dotty/tools/backend/sjs/JSCodeGen.scala
 //! Statements and expressions (dotty's `genStatOrExpr`).
 
-use super::encode::{ir_type, type_ref};
+use super::encode::type_ref;
 use super::{Gen, ir, unsupported};
 use lower::Result;
 use sjsir::{LabelName, Tree, TreeKind, Type, Utf16String};
@@ -36,7 +36,8 @@ impl Gen<'_, '_> {
                 };
                 let name = self.local_ident(s, &pos)?;
                 let original_name = self.original_local_name(s);
-                let vtpe = ir_type(&self.symbol_erasure(s))?;
+                let erased = self.symbol_erasure(s);
+                let vtpe = self.ir_type(&erased)?;
                 let mutable = self.l.u.symbol(s).flags.has(MUTABLE) || self.l.is_local_lazy_holder(s);
                 TreeKind::VarDef { name, original_name, vtpe, mutable, rhs: Box::new(rhs) }
             }
@@ -125,7 +126,8 @@ impl Gen<'_, '_> {
 
     /// Converts the erased type of `t` to an IR type (dotty's `toIRType(tree.tpe)`).
     pub fn tree_type(&mut self, t: TNodeId) -> Result<Type> {
-        ir_type(&lower::erased_type(self.l, t))
+        let erased = lower::erased_type(self.l, t);
+        self.ir_type(&erased)
     }
 
     fn is_label(&self, s: SymbolId) -> bool {

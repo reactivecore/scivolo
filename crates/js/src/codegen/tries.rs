@@ -127,7 +127,7 @@ impl Gen<'_, '_> {
         let body = match c.bound {
             None => self.gen_stat_or_expr(c.body, stat)?,
             Some(s) => {
-                let vtpe = ir_type(&c.tpe)?;
+                let vtpe = self.ir_type(&c.tpe)?;
                 let cast = self.as_instance_of(exception.clone(), &vtpe, pos.clone())?;
                 let name = self.local_ident(s, &pos)?;
                 let original_name: OriginalName = self.original_local_name(s);

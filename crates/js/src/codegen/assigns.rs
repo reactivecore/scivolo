@@ -2,7 +2,6 @@
 //   compiler/src/dotty/tools/backend/sjs/JSCodeGen.scala
 //! Assignments (dotty's `Assign` case of `genStatOrExpr`, `genAssignableField`).
 
-use super::encode::ir_type;
 use super::refs::Qualifier;
 use super::{Gen, unsupported};
 use lower::Result;
@@ -43,7 +42,8 @@ impl Gen<'_, '_> {
         if self.l.u.symbol(f).owner != self.class {
             return unsupported(self.l.tpd.span(lhs), "an assignment to a static field on Scala.js");
         }
-        let tpe = ir_type(&self.symbol_erasure(f))?;
+        let erased = self.symbol_erasure(f);
+        let tpe = self.ir_type(&erased)?;
         let field = self.field_ident(f, &pos)?;
         Ok(Tree::new(TreeKind::SelectStatic { field, tpe }, pos))
     }

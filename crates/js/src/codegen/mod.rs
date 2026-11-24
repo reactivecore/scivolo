@@ -2,7 +2,7 @@
 //   compiler/src/dotty/tools/backend/sjs/JSCodeGen.scala
 //   compiler/src/dotty/tools/backend/sjs/JSPositions.scala
 //! Scala.js IR from the lowered trees: a port of dotty's `JSCodeGen` for Scala classes, traits and
-//! objects without JS interop.
+//! objects, and their uses of native JS types.
 
 mod apply;
 mod args;
@@ -20,6 +20,10 @@ mod expr;
 mod fields;
 mod forwarders;
 mod hashes;
+mod js_args;
+mod js_calls;
+mod js_new;
+mod js_types;
 mod lambdas;
 mod locals;
 mod method;
@@ -61,6 +65,8 @@ pub struct Gen<'l, 'a> {
     delambdafy: HashMap<SymbolId, TNodeId>,
     /// The lambda bodies anonymous classes call, which stay methods.
     anon_class_targets: HashSet<SymbolId>,
+    /// Whether each class asked about is a JS type.
+    js_types: HashMap<SymbolId, bool>,
 }
 
 /// Generates the Scala.js IR files of lowered unit `root` (dotty's `genCompilationUnit`): a file
@@ -79,6 +85,7 @@ pub fn unit(l: &mut Lower, root: TNodeId) -> Result<Vec<Output>> {
         locals: LocalNames::default(),
         delambdafy: HashMap::new(),
         anon_class_targets: HashSet::new(),
+        js_types: HashMap::new(),
     };
     let mut class_defs = Vec::new();
     collect_classes(g.l, root, &mut class_defs);

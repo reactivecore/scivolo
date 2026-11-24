@@ -65,7 +65,7 @@ impl Gen<'_, '_> {
 
     /// Tells, of each parameter of method `m` in all its clauses, whether it is repeated; none of
     /// a value class's extension method is, made after `ElimRepeated`.
-    fn repeated_params(&mut self, m: SymbolId) -> Vec<bool> {
+    pub fn repeated_params(&mut self, m: SymbolId) -> Vec<bool> {
         let mut info = self.l.u.info(m);
         let mut out = Vec::new();
         if self.l.u.symbol(m).name.ends_with(name_kinds::EXT_METH) && self.l.is_extension_method(m) {

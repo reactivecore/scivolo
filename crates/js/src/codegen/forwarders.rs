@@ -3,7 +3,6 @@
 //! Static forwarders to the methods of a top-level object, in the order of their names (dotty's
 //! `genStaticForwardersFromModuleClass`).
 
-use super::encode::ir_type;
 use super::{Gen, ir, unsupported};
 use lower::Result;
 use sjsir::{
@@ -45,18 +44,19 @@ impl Gen<'_, '_> {
         for (n, t) in names.iter().zip(&types) {
             let local = ir(LocalName::new(self.locals.fresh(Some(&tasty::encode(n)))))?;
             let ident = LocalIdent { name: local, pos: pos.clone() };
-            let ptpe = ir_type(t)?;
+            let ptpe = self.ir_type(t)?;
             args.push(ParamDef { name: ident, original_name: None, ptpe, mutable: false, pos: pos.clone() });
         }
         let refs = args.iter().map(param_ref).collect();
         let receiver = Tree::new(TreeKind::LoadModule(self.class_name(module)?), pos.clone());
         let body = self.apply_method(receiver, m, refs, pos)?;
+        let result_type = self.ir_type(&result)?;
         Ok(MethodDef {
             flags: MemberFlags::default().with_namespace(MemberNamespace::PublicStatic),
             name,
             original_name: self.original_name_of(m),
             args,
-            result_type: ir_type(&result)?,
+            result_type,
             body: Some(body),
             optimizer_hints: OptimizerHints::default(),
             version: Version::Unversioned,

@@ -76,6 +76,13 @@ pub fn scala_js_jars() -> Result<Vec<PathBuf>, String> {
         .collect()
 }
 
+/// Locates the Scala.js library (`scalajs-library`), whose Scala 2 pickles declare `js.Any` and
+/// the other JS types; or says where it is missing.
+pub fn scala_js_library() -> Result<PathBuf, String> {
+    let lib = "scalajs-library_2.13";
+    locate("org/scala-js", lib, SCALA_JS).ok_or_else(|| missing(lib, SCALA_JS))
+}
+
 /// Locates jar `artifact`-`version` of Maven group `group` (a path, e.g. `org/scala-lang`): by
 /// its file name in `$SCIVOLO_LIBS` or the distribution's `lib/scala/`, else in a Coursier cache.
 fn locate(group: &str, artifact: &str, version: &str) -> Option<PathBuf> {

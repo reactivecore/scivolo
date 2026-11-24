@@ -3,7 +3,7 @@
 //! Calls: super calls, instantiations and calls of methods (dotty's `genApply`, `genSuperCall`,
 //! `genApplyNew`, `genNormalApply`, `genApplyMethod*`).
 
-use super::encode::{BOXED_UNIT_CLASS, ir_type, type_ref};
+use super::encode::{BOXED_UNIT_CLASS, type_ref};
 use super::refs::Qualifier;
 use super::{Gen, unsupported};
 use lower::Result;
@@ -196,7 +196,10 @@ impl Gen<'_, '_> {
     fn result_type(&mut self, m: SymbolId) -> Result<Type> {
         match self.l.u.is_constructor(m) {
             true => Ok(Type::Void),
-            false => ir_type(&self.l.u.erased_method(m).1),
+            false => {
+                let result = self.l.u.erased_method(m).1;
+                self.ir_type(&result)
+            }
         }
     }
 }

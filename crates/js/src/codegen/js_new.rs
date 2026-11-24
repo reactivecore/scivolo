@@ -1,0 +1,54 @@
+// Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
+//   compiler/src/dotty/tools/backend/sjs/JSCodeGen.scala
+//! Instances of JS classes: their creation and type tests (dotty's `genNewJSClass`,
+//! `genLoadJSConstructor`, the JS case of `genIsInstanceOf`).
+
+use super::{Gen, unsupported};
+use lower::{Known, Result};
+use sjsir::{JsBinaryOp, Position, Tree, TreeKind, Type};
+use syntax::ast::Span;
+use tasty::SymbolId;
+use typer::tpd::TNodeId;
+
+impl Gen<'_, '_> {
+    /// Generates `new` of JS class `class` with constructor `ctor` and `args` (dotty's
+    /// `genNewJSClass` of a static class): `{}` and `[]` for `js.Object` and `js.Array` without
+    /// arguments, else `new` of its constructor. Refuses a non-native JS class.
+    pub fn gen_new_js(&mut self, class: SymbolId, ctor: SymbolId, args: &[TNodeId], (at, pos): (Span, Position)) -> Result<Tree> {
+        if !self.is_native_js(class) {
+            return unsupported(at, "a non-native JS class on Scala.js");
+        }
+        if args.is_empty() && self.l.is_known(class, Known::JsObject) {
+            return Ok(Tree::new(TreeKind::JsObjectConstr(Vec::new()), pos));
+        }
+        if args.is_empty() && self.l.is_known(class, Known::JsArray) {
+            return Ok(Tree::new(TreeKind::JsArrayConstr(Vec::new()), pos));
+        }
+        let args = self.gen_js_args(ctor, args)?;
+        let ctor = Box::new(self.load_js_constructor(class, at, &pos)?);
+        Ok(Tree::new(TreeKind::JsNew { ctor, args }, pos))
+    }
+
+    /// Loads the constructor of JS class `class` (dotty's `genLoadJSConstructor`); refuses a
+    /// class of no static owner.
+    fn load_js_constructor(&mut self, class: SymbolId, at: Span, pos: &Position) -> Result<Tree> {
+        if !self.l.u.is_static_owner(self.l.u.symbol(class).owner.expect("a class's owner")) {
+            return unsupported(at, "a nested JS class on Scala.js");
+        }
+        Ok(Tree::new(TreeKind::LoadJsConstructor(self.class_name(class)?), pos.clone()))
+    }
+
+    /// Tests whether `value` is an instance of JS type of binary name `binary` (dotty's
+    /// `genIsInstanceOf`): `instanceof` its constructor; refuses a JS trait as dotty does.
+    pub fn js_instance_of(&mut self, value: Tree, binary: &str, pos: Position) -> Result<Tree> {
+        let class = self.l.u.class_of_binary_name(binary).expect("a JS type's class");
+        if self.l.u.is_trait(class) {
+            let name = self.l.u.full_name(class);
+            return unsupported(Span::NONE, format!("isInstanceOf[{name}] not supported because it is a JS trait"));
+        }
+        let rhs = Box::new(self.load_js_constructor(class, Span::NONE, &pos)?);
+        let test = TreeKind::JsBinaryOp { op: JsBinaryOp::Instanceof, lhs: Box::new(value), rhs };
+        let test = Box::new(Tree::new(test, pos.clone()));
+        Ok(Tree::new(TreeKind::AsInstanceOf { expr: test, tpe: Type::Boolean }, pos))
+    }
+}

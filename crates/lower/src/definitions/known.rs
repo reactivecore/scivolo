@@ -41,10 +41,16 @@ pub enum Known {
     Tuple2,
     JavaEnum,
     ReflectiveSelectable,
+    /// Scala.js's `js.Any`, the root of the JS types.
+    JsAny,
+    JsObject,
+    JsArray,
+    /// Scala.js's `js.ThisFunction`, whose `apply` passes its first argument as `this`.
+    JsThisFunction,
 }
 
 /// The number of `Known` symbols.
-pub const COUNT: usize = Known::ReflectiveSelectable as usize + 1;
+pub const COUNT: usize = Known::JsThisFunction as usize + 1;
 
 impl Known {
     /// Returns the full name and the kind of the symbol.
@@ -69,6 +75,10 @@ impl Known {
             Known::Tuple2 => ("scala.Tuple2", Kind::Class),
             Known::JavaEnum => (JAVA_ENUM, Kind::Class),
             Known::ReflectiveSelectable => (REFLECTIVE_SELECTABLE, Kind::Class),
+            Known::JsAny => ("scala.scalajs.js.Any", Kind::Class),
+            Known::JsObject => ("scala.scalajs.js.Object", Kind::Class),
+            Known::JsArray => ("scala.scalajs.js.Array", Kind::Class),
+            Known::JsThisFunction => ("scala.scalajs.js.ThisFunction", Kind::Class),
         }
     }
 }
