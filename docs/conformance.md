@@ -1418,9 +1418,8 @@ read from TASTy or through its owner's `this` its name (`designatorFor`); an imp
 companion is reached through its class's prefix. Ours tells apart only the package's `this` from
 its reference and a reference by name from one by symbol. Both read back as the same types. Other
 differences left: an inline call's expansions share the parts of the inline body no parameter
-changes (`SHAREDterm` to the first expansion; ours copies them); a match type alias keeps its
-`MATCHtpt` tree where ours pickles its type (clib `stdatomicExt`). javalib's files differ in
-sharing only; the checked-in `libs/javalib-tasty-0.5.12.jar` is ours (`just javalib-tasty`).
+changes (`SHAREDterm` to the first expansion; ours copies them). javalib's and clib's files
+differ in sharing only; the checked-in `libs/javalib-tasty-0.5.12.jar` is ours (`just javalib-tasty`).
 
 `just lib-compile scalalib` lowers each file of Scala Native's scalalib alone against Scala's
 library, its `LazyVals` replaced by Scala Native's (`scripts/scalalib_sources.py`). As in Scala
