@@ -1,0 +1,15 @@
+import scala.scalajs.js
+
+object Jsdynamic {
+  def main(args: Array[String]): Unit = {
+    js.Dynamic.global.console.log("x")
+    val c = js.Dynamic.global.console
+    c.log("y", 1, true)
+    val d = js.Dynamic.global.Date
+    println(d.now().asInstanceOf[Double] > 0)
+    val o: js.Dynamic = js.JSON.parse("{\"a\":1}")
+    o.b = "two"
+    println(js.JSON.stringify(o))
+    println(o.selectDynamic("a"))
+  }
+}
