@@ -11,5 +11,9 @@ object Jsdynamic {
     o.b = "two"
     println(js.JSON.stringify(o))
     println(o.selectDynamic("a"))
+    val date = js.Dynamic.newInstance(js.Dynamic.global.Date)(0)
+    println(date.getTime())
+    date.answer = 42
+    println(date.answer)
   }
 }
