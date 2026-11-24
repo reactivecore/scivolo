@@ -4,12 +4,46 @@
 //! definitions.
 
 use super::Typer;
+use crate::ctx::{Ctx, LevelId};
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
-use syntax::ast::TName;
+use syntax::ast::flags::CASE;
+use syntax::ast::{NodeId, TName, Tree};
 use tasty::{ANY, Kind, NOTHING, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
+    /// Defines type variable `name` of a match type case, unbounded, entered in `level` if given.
+    pub fn capture_symbol(&mut self, name: &str, ctx: Ctx, level: Option<LevelId>) -> SymbolId {
+        let sym = self.syms.define(self.u, name, Kind::Type, ctx.owner, CASE);
+        let bounds = self.u.intern_type(Type::Bounds(NOTHING, ANY));
+        self.u.set_info(sym, bounds);
+        if let Some(level) = level {
+            self.levels.enter(level, name, sym);
+        }
+        sym
+    }
+
+    /// Collects the names of the type variables pattern `pat` binds: its lower-case type
+    /// identifiers; a repeated one is reported.
+    pub fn type_variables(&mut self, pat: NodeId) -> Vec<String> {
+        let idents =
+            self.ast.subtrees(pat, &|a, n| matches!(a.tree(n), Tree::Ident { name } if name.is_type));
+        let mut names = Vec::new();
+        for i in idents {
+            let Tree::Ident { name } = *self.ast.tree(i) else { continue };
+            let text = self.text(name.name).to_owned();
+            if !text.starts_with(|c: char| c.is_lowercase()) {
+                continue;
+            }
+            if names.contains(&text) {
+                self.error_at(self.ast.span(i), super::errors::duplicate_bind(&text));
+            } else {
+                names.push(text);
+            }
+        }
+        names
+    }
+
     /// Gives each of `captures` that is an argument of a class type in `pat` the bounds of the
     /// class's type parameter.
     pub fn bound_captures(&mut self, pat: TypeId, captures: &[SymbolId]) {

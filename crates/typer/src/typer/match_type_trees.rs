@@ -4,10 +4,9 @@
 //! `MatchCase` under a type lambda over the type variables its pattern binds.
 
 use super::Typer;
-use crate::ctx::{Ctx, Level, LevelId, Mode};
+use crate::ctx::{Ctx, Level, Mode};
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
-use syntax::ast::flags::CASE;
 use syntax::ast::{List, NodeId, TName, Tree};
 use syntax::config::SourceVersion;
 use tasty::{ANY, Kind, NOTHING, NameId, SymbolId, Type, TypeId};
@@ -28,8 +27,8 @@ impl Typer<'_> {
     /// to `pt`, the bound of the match type a nested one is a case of (dotty's
     /// `typedMatchTypeTree`). Its bound is the written one, else its case bodies' lub, else (a
     /// case still being completed) `pt`, else `Any`; case bodies conform to the written bound
-    /// or `pt`. Refuses a higher-kinded scrutinee, a guard, a pattern outside the reducible
-    /// subset, a body outside the bound, an inferred bound but `Any` under 3.6-migration.
+    /// or `pt`, else are reported. Refuses a higher-kinded scrutinee, a guard, a pattern outside
+    /// the reducible subset, an inferred bound but `Any` under 3.6-migration.
     pub fn typed_match_type_tree(
         &mut self,
         id: NodeId,
@@ -50,18 +49,22 @@ impl Typer<'_> {
         let mut case_trees = Some(Vec::new());
         let (mut lub, mut provisional) = (NOTHING, false);
         for c in self.ast.items(cases).to_vec() {
-            let Tree::CaseDef { pat, guard: None, body } = *self.ast.tree(c) else {
+            let Tree::CaseDef { pat, guard: None, body: written } = *self.ast.tree(c) else {
                 return self.unsupported(c, "match type case");
             };
-            let Some(typed) = self.typed_type_case(pat, (body, outer), ctx) else {
-                return self.unsupported(c, "match type case");
+            let errors = self.diags.error_count();
+            let Some(typed) = self.typed_type_case(pat, (written, outer), ctx) else {
+                return match self.diags.error_count() > errors {
+                    true => self.error_tree(self.ast.span(c)),
+                    false => self.unsupported(c, "match type case"),
+                };
             };
             let TypedCase { case, body, captures, trees } = typed;
             if !self.u.is_reducible_case(case) {
                 return self.unsupported(c, "match type pattern outside the subset");
             }
-            if outer.is_some_and(|b| !self.u.is_subtype(body, b)) {
-                return self.unsupported(c, "match type case body outside the bound");
+            if let Some(b) = outer.filter(|&b| !self.u.is_subtype(body, b)) {
+                return self.body_outside_bound(c, (written, body), b);
             }
             provisional |= self.is_provisional_type(body);
             if !provisional && lub != ANY {
@@ -90,6 +93,18 @@ impl Typer<'_> {
         let Some(cases) = case_trees else { return self.type_tree(tpe, span, false) };
         let tree = T::MatchTypeTree { bound: bound_tree, selector, cases: self.tpd.list(&cases) };
         self.tpd.node(tree, span, Some(tpe), None)
+    }
+
+    /// Reports body `written`, of type `body`, of case `c` as not conforming to `bound` (dotty's
+    /// `TypeMismatch`), an error tree; refuses a body of a match type still being completed.
+    fn body_outside_bound(&mut self, c: NodeId, (written, body): (NodeId, TypeId), bound: TypeId) -> TNodeId {
+        if self.is_provisional_type(body) {
+            return self.unsupported(c, "match type case body outside the bound");
+        }
+        let msg = super::errors::type_mismatch(&self.u.show_user(body), &self.u.show_user(bound));
+        let span = self.ast.span(written);
+        self.error_at(span, msg);
+        self.error_tree(span)
     }
 
     /// Types case `pat => body` of a match type bounded by `outer`, a nested match type without
@@ -166,37 +181,5 @@ impl Typer<'_> {
             Some(u.intern_type(Type::Param(binder, i as u32)))
         });
         Some(TypedCase { case: self.u.intern_lambda(binder, &params, result), body, captures, trees })
-    }
-
-    /// A type variable `name` of a match type case, unbounded, entered in `level` if given.
-    fn capture_symbol(&mut self, name: &str, ctx: Ctx, level: Option<LevelId>) -> SymbolId {
-        let sym = self.syms.define(self.u, name, Kind::Type, ctx.owner, CASE);
-        let bounds = self.u.intern_type(Type::Bounds(NOTHING, ANY));
-        self.u.set_info(sym, bounds);
-        if let Some(level) = level {
-            self.levels.enter(level, name, sym);
-        }
-        sym
-    }
-
-    /// The names of the type variables pattern `pat` binds: its lower-case type identifiers; a
-    /// repeated one is reported.
-    fn type_variables(&mut self, pat: NodeId) -> Vec<String> {
-        let idents =
-            self.ast.subtrees(pat, &|a, n| matches!(a.tree(n), Tree::Ident { name } if name.is_type));
-        let mut names = Vec::new();
-        for i in idents {
-            let Tree::Ident { name } = *self.ast.tree(i) else { continue };
-            let text = self.text(name.name).to_owned();
-            if !text.starts_with(|c: char| c.is_lowercase()) {
-                continue;
-            }
-            if names.contains(&text) {
-                self.error_at(self.ast.span(i), super::errors::duplicate_bind(&text));
-            } else {
-                names.push(text);
-            }
-        }
-        names
     }
 }
