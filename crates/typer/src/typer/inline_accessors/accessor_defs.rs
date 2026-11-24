@@ -63,7 +63,7 @@ pub fn accessor_def(t: &mut Typer<'_>, host: SymbolId, access: Access, span: Spa
             });
             let arg = t.ast.node(Tree::Ident { name });
             args.push(match elem {
-                Some(_) => t.spread(arg, span),
+                Some(_) => t.spread(arg, at),
                 None => arg,
             });
         }
