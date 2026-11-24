@@ -4,9 +4,11 @@
 //! `genJSClassDispatchers`, `genExportMethod`, `genExportProperty`).
 
 use super::js_dispatch::{ARG, Exported, Registry, any_param, js_this};
+use super::js_overloads::Overload;
 use super::js_types::Convention;
 use super::{Gen, ir, unsupported};
 use lower::Result;
+use names::nme;
 use sjsir::{
     JsMethodDef, JsMethodPropDef, JsPropertyDef, LocalIdent, LocalName, MemberFlags, MemberNamespace,
     OptimizerHints, Position, Tree, TreeKind, Utf16String, Version,
@@ -92,18 +94,27 @@ impl Gen<'_, '_> {
         Ok(())
     }
 
-    /// Generates JS method `name` calling the only one of `alts` (dotty's `genExportMethod`).
+    /// Generates JS method `name` dispatching to `alts`, the last defined first as dotty's scope
+    /// lists them (dotty's `genExportMethod`). Refuses an overloaded `toString` with parameters.
     fn gen_export_method(&mut self, name: &str, alts: &[(SymbolId, TNodeId)]) -> Result<JsMethodDef> {
-        let &[(m, dd)] = alts else {
+        let mut overloads = Vec::new();
+        for &(m, dd) in alts.iter().rev() {
+            let exported = Exported::of(self, m)?;
+            overloads.push(Overload { exported, pos: self.pos_of(dd), at: self.l.tpd.span(dd) });
+        }
+        if name == nme::TO_STRING && overloads.iter().all(|o| !o.exported.params.is_empty()) {
             return unsupported(
-                self.l.tpd.span(alts[1].1),
-                "overloaded methods of a non-native JS class on Scala.js",
+                overloads[0].at,
+                "a `toString` with parameters of a non-native JS class on Scala.js",
             );
+        }
+        let pos = overloads[0].pos.clone();
+        let refs: Vec<&Exported> = overloads.iter().map(|o| &o.exported).collect();
+        let (args, rest_param, registry) = self.formal_args(&refs, &pos)?;
+        let body = match overloads.as_slice() {
+            [only] => self.gen_apply_for_exported(&only.exported, &registry, &only.pos.clone())?,
+            _ => self.gen_overloads(&overloads, &registry, &pos)?,
         };
-        let pos = self.pos_of(dd);
-        let exported = Exported::of(self, m)?;
-        let (args, rest_param, registry) = self.formal_args(&exported, &pos)?;
-        let body = self.gen_apply_for_exported(&exported, &registry, &pos)?;
         Ok(JsMethodDef {
             flags: MemberFlags::default().with_namespace(MemberNamespace::Public),
             name: Tree::new(TreeKind::StringLiteral(Utf16String::from(name)), pos.clone()),
@@ -158,7 +169,7 @@ impl Gen<'_, '_> {
 
     /// Calls `exported` on `this` with the Scala arguments of the JS arguments of `registry`, each
     /// in a local, its result boxed (dotty's `genApplyForSingleExportedNonJSSuperCall`).
-    fn gen_apply_for_exported(
+    pub fn gen_apply_for_exported(
         &mut self,
         exported: &Exported,
         registry: &Registry,

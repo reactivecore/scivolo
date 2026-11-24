@@ -58,14 +58,24 @@ impl Exported {
     }
 
     /// Counts the arguments before the first with a default or repeated (dotty's `minArgc`).
-    fn min_argc(&self) -> usize {
+    pub fn min_argc(&self) -> usize {
         (0..self.params.len())
             .find(|&i| self.defaults[i].is_some() || self.params[i].1)
             .unwrap_or(self.params.len())
     }
 
-    fn has_repeated(&self) -> bool {
+    pub fn has_repeated(&self) -> bool {
         self.params.last().is_some_and(|p| p.1)
+    }
+
+    /// Counts the parameters but a repeated one (dotty's `maxNonRepeatedArgc`).
+    pub fn max_non_repeated(&self) -> usize {
+        self.params.len() - usize::from(self.has_repeated())
+    }
+
+    /// Tells whether parameter `i` has a default argument (dotty's `hasDefaultAt`).
+    pub fn has_default_at(&self, i: usize) -> bool {
+        self.defaults.get(i).is_some_and(Option::is_some)
     }
 }
 
@@ -81,14 +91,15 @@ impl Gen<'_, '_> {
     /// takes, and a rest parameter for the others.
     pub fn formal_args(
         &mut self,
-        exported: &Exported,
+        alts: &[&Exported],
         pos: &Position,
     ) -> Result<(Vec<ParamDef>, Option<ParamDef>, Registry)> {
-        let min_argc = exported.min_argc();
-        let max_non_repeated = exported.params.len() - usize::from(exported.has_repeated());
+        let min_argc = alts.iter().map(|e| e.min_argc()).min().unwrap_or(0);
+        let repeated = alts.iter().any(|e| e.has_repeated());
+        let max_non_repeated = alts.iter().map(|e| e.max_non_repeated()).max().unwrap_or(0);
         let fixed: Vec<LocalName> =
             (0..min_argc).map(|_| ir(LocalName::new(self.locals.fresh(Some(ARG))))).collect::<Result<_>>()?;
-        let rest = match max_non_repeated != min_argc || exported.has_repeated() {
+        let rest = match max_non_repeated != min_argc || repeated {
             true => Some(ir(LocalName::new(self.locals.fresh(Some(REST))))?),
             false => None,
         };

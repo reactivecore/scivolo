@@ -67,7 +67,7 @@ impl Gen<'_, '_> {
         }
 
         let exported = Exported::of(self, ctor)?;
-        let (args, rest_param, registry) = self.formal_args(&exported, pos)?;
+        let (args, rest_param, registry) = self.formal_args(&[&exported], pos)?;
         let cpos = self.pos_of(dd);
         let mut assigns = Vec::new();
         let mut prev = Vec::new();

@@ -31,6 +31,7 @@ mod js_dispatchers;
 mod js_globals;
 mod js_members;
 mod js_new;
+mod js_overloads;
 mod js_primitives;
 mod js_types;
 mod lambda_kinds;
