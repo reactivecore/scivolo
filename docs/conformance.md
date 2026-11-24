@@ -1388,9 +1388,7 @@ differences left: an inline call's expansions share the parts of the inline body
 changes (`SHAREDterm` to the first expansion; ours copies them); a match type alias keeps its
 `MATCHtpt` tree where ours pickles its type (clib `stdatomicExt`). Open differences beyond
 sharing, not accepted (`just lib-tasty javalib`, groups in `tmp/lib/javalib/tasty-groups.txt`):
-the bounds a typed pattern's wildcard takes from the selector are other types than dotty's
-(`PriorityQueue`, `PriorityBlockingQueue`) or, equal, an alias where dotty keeps bounds
-(`ScheduledThreadPoolExecutor`); a reference to a library object is not shared
+a reference to a library object is not shared
 (`ConcurrentLinkedDeque`: `stdatomic`), nor the prefix of an annotation argument's element type
 (`Striped64`); `stackalloc`/`alloc` inline calls (`File`, `PosixFileAttributeViewImpl`,
 `WindowsDosFileAttributeView`); and single files (`ProcessExitCheckerFreeBSD`, `Files`,
