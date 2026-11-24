@@ -205,6 +205,22 @@ fn values_of_one_rhs_share_its_written_leaves_but_not_overloads_and_inferred_arg
 }
 
 #[test]
+fn values_of_one_rhs_share_a_written_tree_whose_parts_they_share_but_not_an_inserted_apply() {
+    let source = "class N[E]\nclass D[E] {\n  def f(): Unit = {\n    var h, p = null.asInstanceOf[N[E]]\n    \
+                  val a, b = List(\"x\")\n    h = p\n  }\n}";
+    let Some(out) = lowered(&[SourceFile::new("d.scala", source)]) else { return };
+    let d = out.tasty.iter().find(|f| f.path == "D.tasty").expect("D's TASTy");
+    let shown = shown_ast(&d.bytes);
+    let rhs = |v: &str| -> Vec<String> {
+        let lines = shown.lines().skip_while(|l| !l.contains(&format!("VALDEF {v}@"))).skip(1);
+        lines.take(4).map(|l| l.trim().to_owned()).collect()
+    };
+    assert!(rhs("p")[0].starts_with("SHAREDterm"), "{shown}");
+    let b = rhs("b");
+    assert!(b[2] == "SELECTin apply" && b[3].starts_with("SHAREDterm"), "{shown}");
+}
+
+#[test]
 fn a_method_a_refinement_of_the_qualifier_gives_is_selected_from_it_by_the_refined_signature() {
     let source = "trait A { def owner(): AnyRef }\nclass C {\n  \
                   private def a = new A { override def owner(): String = \"o\" }\n  def f: AnyRef = a.owner()\n}";
