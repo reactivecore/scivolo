@@ -1488,3 +1488,8 @@ fn lambdas_of_local_objects_calling_capturing_local_methods_take_this() {
 fn enum_cases_with_an_explicit_companion_number_their_classes_before_the_shared_one() {
     runs_on_the_jvm("enumcompanionanon", "Test");
 }
+
+#[test]
+fn private_constructors_of_value_classes_are_public() {
+    runs_on_the_jvm("valueclassctors", "Test");
+}

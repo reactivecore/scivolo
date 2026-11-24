@@ -33,7 +33,7 @@ SRC = shared("ref/scala3/compiler/src")
 JVM = ROOT / "target/release/scivolo-jvm"
 JAR = WORK / "scala3-compiler_3-3.9.0.jar"
 CLASSES, JAVAC, SJS_SRC = WORK / "classes", WORK / "javac", WORK / "scalajs-ir-src"
-SJS_IR = "org.scala-js:scalajs-ir_2.13:1.22.0"
+SJS_IR = "org.scala-js:scalajs-ir_3:1.22.0"
 ORIGINS = ["ours", "javac", "resource"]
 
 
