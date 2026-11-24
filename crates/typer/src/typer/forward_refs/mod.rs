@@ -65,6 +65,7 @@ impl<'a> ForwardRefs<'a> {
                 return;
             }
             _ if tpd.is_type_tree(t) => return,
+            T::Import { .. } => return,
             T::Ident { .. } => sym.into_iter().for_each(|s| self.enter_reference(s, t)),
             T::New { tpt } => {
                 let Some(tpe) = tpd.get(tpt).tpe else { return };
