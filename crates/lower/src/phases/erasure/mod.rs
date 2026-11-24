@@ -126,6 +126,9 @@ pub fn typed(l: &mut Lower, t: TNodeId, pt: Option<&Erased>) -> Result<TNodeId> 
         Tree::Assign { lhs, .. } => {
             let erased = erased_type(l, lhs);
             typed_except(l, t, lhs, Some(&erased))?;
+            if matches!(l.tpd.tree(lhs), Tree::Select { .. }) {
+                map_children(l, lhs, &mut |l, c| typed(l, c, None))?;
+            }
             super::captured_vars::drop_ascription(l, t);
             None
         }
