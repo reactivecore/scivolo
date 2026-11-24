@@ -142,6 +142,9 @@ impl Gen<'_, '_> {
         if self.l.u.symbol(s).flags.has(STATIC) {
             return self.static_field(s, pos);
         }
+        if self.is_native_member(s) {
+            return self.gen_js_native_member_ref(s, &[], (Span::NONE, pos));
+        }
         let field = self.field(s, q, pos.clone())?;
         let erased = self.symbol_erasure(s);
         match self.ir_type(&erased)? {

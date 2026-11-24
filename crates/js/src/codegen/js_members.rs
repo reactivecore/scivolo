@@ -3,10 +3,10 @@
 //! The native JS defs of Scala objects, `@js.native @JSGlobal def f(...) = js.native`: their
 //! definitions and calls (dotty's `genJSNativeMemberDef`, `genJSNativeMemberSelectOrCall`).
 
-use super::{Gen, unsupported};
+use super::Gen;
 use lower::Result;
 use names::name_kinds::{DEFAULT_GETTER, DEFAULT_GETTER_INIT};
-use sjsir::{JsNativeMemberDef, MemberFlags, MemberNamespace, Tree, TreeKind};
+use sjsir::{JsNativeMemberDef, MemberFlags, MemberNamespace, Position, Tree, TreeKind};
 use syntax::ast::Span;
 use tasty::{Kind, SymbolId};
 use typer::tpd::TNodeId;
@@ -15,6 +15,12 @@ impl Gen<'_, '_> {
     /// Tells whether member `m` of a Scala class is a native JS val or def.
     pub fn is_native_member(&mut self, m: SymbolId) -> bool {
         !self.l.u.is_class(m) && !self.l.u.is_module(m) && self.is_native_js(m)
+    }
+
+    /// Tells whether `f` is the field of a native JS val or the val itself, which JS holds.
+    pub fn is_native_field(&mut self, f: SymbolId) -> bool {
+        let getter = self.l.field_getter(f).unwrap_or(f);
+        self.is_native_member(getter)
     }
 
     /// Tells whether method `m` is a native JS def or the getter of a default argument of one
@@ -33,12 +39,35 @@ impl Gen<'_, '_> {
         decls.into_iter().any(|d| self.is_native_js(d))
     }
 
-    /// Generates the definition of native JS def `m` at `span`, where JS has it, into the class's
-    /// native members (dotty's `genJSNativeMemberDef`). Refuses a native JS val.
-    pub fn add_js_native_member_def(&mut self, m: SymbolId, span: Span) -> Result<()> {
-        if self.l.u.symbol(m).kind != Kind::Def {
-            return unsupported(span, "a native JS val of a Scala object on Scala.js");
+    /// Generates the definition of the native JS val or def class member `stat` defines, where JS
+    /// has it, into the class's native members (dotty's `genJSNativeMemberDef`): of a val from its
+    /// field, at its initial value in constructor `constr`, the getter left out. Tells whether
+    /// `stat` is one.
+    pub fn add_js_native_member_def(&mut self, stat: TNodeId, constr: TNodeId) -> Result<bool> {
+        let Some(s) = self.l.tpd.sym(stat) else { return Ok(false) };
+        let val = matches!(self.l.tpd.tree(stat), typer::tpd::Tree::ValDef { .. });
+        let def = matches!(self.l.tpd.tree(stat), typer::tpd::Tree::DefDef { .. });
+        let m = match () {
+            _ if val && self.is_native_field(s) => self.l.field_getter(s).unwrap_or(s),
+            _ if def && self.is_native_member(s) => match self.l.u.symbol(s).kind {
+                Kind::Def => s,
+                _ => return Ok(true),
+            },
+            _ => return Ok(false),
+        };
+        let initial = |g: &Self| {
+            g.l.tpd.fold(None, constr, &mut |found, t| match *g.l.tpd.tree(t) {
+                typer::tpd::Tree::Assign { lhs, rhs } if g.l.tpd.sym(lhs) == Some(s) => {
+                    Some(g.l.tpd.span(rhs))
+                }
+                _ => found,
+            })
+        };
+        let span = match val {
+            true => initial(self),
+            false => None,
         }
+        .unwrap_or_else(|| self.l.tpd.span(stat));
         let pos = self.pos(span);
         let member = JsNativeMemberDef {
             flags: MemberFlags::default().with_namespace(MemberNamespace::PublicStatic),
@@ -47,17 +76,24 @@ impl Gen<'_, '_> {
             pos,
         };
         self.native_members.push(member);
-        Ok(())
+        Ok(true)
     }
 
-    /// Generates call `t` of native JS def `m` with `args` (dotty's
-    /// `genJSNativeMemberSelectOrCall`): the member called as a JS function, its result unboxed.
-    /// Refuses a native JS val.
+    /// Generates reference or call `t` of native JS val or def `m` with `args` (dotty's
+    /// `genJSNativeMemberSelectOrCall`): the member, called as a JS function unless it has no
+    /// parameter lists, its result unboxed.
     pub fn gen_js_native_member_call(&mut self, t: TNodeId, m: SymbolId, args: &[TNodeId]) -> Result<Tree> {
         let (at, pos) = (self.l.tpd.span(t), self.pos_of(t));
-        if self.l.u.symbol(m).kind != Kind::Def {
-            return unsupported(at, "a native JS val of a Scala object on Scala.js");
-        }
+        self.gen_js_native_member_ref(m, args, (at, pos))
+    }
+
+    /// `gen_js_native_member_call` of `m` with `args` at `at`, its tree at `pos`.
+    pub fn gen_js_native_member_ref(
+        &mut self,
+        m: SymbolId,
+        args: &[TNodeId],
+        (at, pos): (Span, Position),
+    ) -> Result<Tree> {
         let owner = self.l.u.symbol(m).owner.expect("a member's class");
         let class_name = self.class_name(owner)?;
         let member = self.method_ident(m, &pos)?;

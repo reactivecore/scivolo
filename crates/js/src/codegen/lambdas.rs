@@ -12,8 +12,8 @@ use sjsir::{
     ArrayTypeRef, BaseTypeRef, ClassName, Closure, ClosureFlags, LocalIdent, LocalName, MethodName,
     NewLambdaDescriptor, ParamDef, Position, SimpleMethodName, Tree, TreeKind, Type, TypeRef,
 };
-use tasty::tags::STATIC;
 use tasty::SymbolId;
+use tasty::tags::STATIC;
 use typer::tpd::{TNodeId, Tree as T};
 
 /// The base class of lambdas of `FunctionN` (`scala.runtime.AbstractFunctionN`).

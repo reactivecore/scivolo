@@ -17,6 +17,10 @@ object Globals {
   @js.native
   @JSGlobal("Math.E")
   def e: Double = js.native
+
+  @js.native
+  @JSGlobal("Math.PI")
+  val pi: Double = js.native
 }
 
 object Members {
@@ -26,5 +30,6 @@ object Members {
     println(Globals.isNaN(0.0 / 0.0))
     println(Globals.random() < 1)
     println(Globals.e > 2)
+    println(Globals.pi > 3)
   }
 }

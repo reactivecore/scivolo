@@ -15,14 +15,18 @@ use tasty::tags::{MUTABLE, STATIC};
 use typer::tpd::{TNodeId, Tree as T};
 
 impl Gen<'_, '_> {
-    /// Generates the fields of class definition `td`, but its objects, and the static getters
-    /// of its static fields; a field of type `Nothing` holds a `Nothing$` instead.
+    /// Generates the fields of class definition `td`, but its objects and native JS vals, and the
+    /// static getters of its static fields; a field of type `Nothing` holds a `Nothing$` instead.
     pub fn gen_fields(&mut self, td: TNodeId) -> Result<(Vec<AnyFieldDef>, Vec<MethodDef>)> {
         let template = self.l.tpd.class_template(td).expect("a class template");
         let (mut fields, mut getters) = (Vec::new(), Vec::new());
         for stat in self.l.tpd.items(template.body).to_vec() {
             let T::ValDef { .. } = self.l.tpd.tree(stat) else { continue };
-            let Some(f) = self.l.tpd.sym(stat).filter(|&f| !self.l.u.is_module(f)) else { continue };
+            let Some(f) =
+                self.l.tpd.sym(stat).filter(|&f| !self.l.u.is_module(f) && !self.is_native_field(f))
+            else {
+                continue;
+            };
             let pos = self.pos_of(stat);
             let flags = self.l.u.symbol(f).flags;
             let static_ = flags.has(STATIC);
