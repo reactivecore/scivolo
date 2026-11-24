@@ -47,7 +47,7 @@ impl Typer<'_> {
     /// Whether dotty's typer keeps written tree `copy` as `of` when it keeps their parts: of
     /// the same type, symbol and source and of the kind of the untyped tree there (not an
     /// `apply` or `()` it inserts), not an inferred type tree, an application of a method type,
-    /// which it builds anew, or a reference to an overloaded member.
+    /// which it builds anew, or a reference to an overloaded method.
     fn is_kept(&mut self, copy: TNodeId, of: TNodeId, written: &WrittenParts) -> bool {
         let (a, b) = (self.tpd.get(copy), self.tpd.get(of));
         let range = span_range(a.span);
@@ -83,8 +83,12 @@ impl Typer<'_> {
         parts
     }
 
-    /// Whether term `sym`'s owner declares another term of its name.
+    /// Whether term `sym`, not a constructor, has an owner that declares another term of its
+    /// name.
     fn is_overloaded_member(&mut self, sym: SymbolId) -> bool {
+        if self.u.is_constructor(sym) {
+            return false;
+        }
         let symbol = self.u.symbol(sym);
         let (Some(owner), name, term) = (symbol.owner, symbol.name.clone(), symbol.kind.is_term()) else {
             return false;

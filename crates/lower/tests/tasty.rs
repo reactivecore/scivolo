@@ -206,8 +206,9 @@ fn values_of_one_rhs_share_its_written_leaves_but_not_overloads_and_inferred_arg
 
 #[test]
 fn values_of_one_rhs_share_a_written_tree_whose_parts_they_share_but_not_an_inserted_apply() {
-    let source = "class N[E]\nclass D[E] {\n  def f(): Unit = {\n    var h, p = null.asInstanceOf[N[E]]\n    \
-                  val a, b = List(\"x\")\n    h = p\n  }\n}";
+    let source = "class N[E]\nclass M private () { def this(s: String) = this() }\nclass D[E] {\n  \
+                  def f(): Unit = {\n    var h, p = null.asInstanceOf[N[E]]\n    \
+                  val a, b = List(\"x\")\n    val c, d = new M(\"x\")\n    h = p\n  }\n}";
     let Some(out) = lowered(&[SourceFile::new("d.scala", source)]) else { return };
     let d = out.tasty.iter().find(|f| f.path == "D.tasty").expect("D's TASTy");
     let shown = shown_ast(&d.bytes);
@@ -218,6 +219,7 @@ fn values_of_one_rhs_share_a_written_tree_whose_parts_they_share_but_not_an_inse
     assert!(rhs("p")[0].starts_with("SHAREDterm"), "{shown}");
     let b = rhs("b");
     assert!(b[2] == "SELECTin apply" && b[3].starts_with("SHAREDterm"), "{shown}");
+    assert!(rhs("d")[0].starts_with("SHAREDterm"), "{shown}");
 }
 
 #[test]
