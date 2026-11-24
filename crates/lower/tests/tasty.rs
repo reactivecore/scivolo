@@ -200,6 +200,14 @@ fn a_method_a_refinement_of_the_qualifier_gives_is_selected_from_it_by_the_refin
 }
 
 #[test]
+fn a_selection_of_a_pattern_definition_s_value_has_its_unique_name() {
+    let source = "class Multi(p: (Int, Int)) {\n  private val (a, b) = p\n  def s: Int = a + b\n}";
+    let Some(out) = lowered(&[SourceFile::new("m.scala", source)]) else { return };
+    let shown = shown_ast(&out.tasty[0].bytes);
+    assert!(shown.contains("SELECT _1") && !has_name(&out.tasty[0].bytes, "$2$"), "{shown}");
+}
+
+#[test]
 fn probe_tmp() {
     let source = std::fs::read_to_string("../../tmp/probe.scala").unwrap();
     let Some(out) = lowered(&[SourceFile::new("p.scala", &source)]) else { return };
