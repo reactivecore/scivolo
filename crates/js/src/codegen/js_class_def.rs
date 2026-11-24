@@ -103,7 +103,7 @@ impl Gen<'_, '_> {
         }
         let members = self.gen_js_class_members(td)?;
         let template = self.l.tpd.class_template(td).expect("a class template");
-        let constructor = self.gen_js_constructor(template.constr, pos)?;
+        let constructor = self.gen_js_constructor((template.constr, &members.constructors), pos)?;
         let (fields, _) = self.gen_fields(td)?;
         let js_method_props = self.gen_js_class_dispatchers(members.exposed)?;
         let mut interfaces = Vec::new();

@@ -12,18 +12,19 @@ use tasty::tags::{FIELDaccessor, LAZY};
 use tasty::{Erased, SymbolId};
 use typer::tpd::{TNodeId, Tree as T};
 
-/// The methods of a non-native JS class, and its exposed methods, each with the definition
-/// giving its position.
+/// The methods of a non-native JS class, its exposed methods, each with the definition giving
+/// its position, and its secondary constructors.
 pub struct JsClassMembers {
     pub methods: Vec<MethodDef>,
     pub exposed: Vec<(SymbolId, TNodeId)>,
+    pub constructors: Vec<TNodeId>,
 }
 
 impl Gen<'_, '_> {
-    /// Generates the methods of non-native JS class definition `td` but its constructor, its
+    /// Generates the methods of non-native JS class definition `td` but its constructors, its
     /// abstract methods and the accessors of its exposed fields, keeping the bodies of its lambdas
     /// (dotty's member loop of `genNonNativeJSClass`); a lazy value's position is its field's.
-    /// Refuses a secondary constructor and a value class JS gets from an exposed method.
+    /// Refuses a value class JS gets from an exposed method.
     pub fn gen_js_class_members(&mut self, td: TNodeId) -> Result<JsClassMembers> {
         let template = self.l.tpd.class_template(td).expect("a class template");
         let items = self.l.tpd.items(template.body).to_vec();
@@ -37,11 +38,12 @@ impl Gen<'_, '_> {
             }
         }
 
-        let mut out = JsClassMembers { methods: Vec::new(), exposed: Vec::new() };
+        let mut out = JsClassMembers { methods: Vec::new(), exposed: Vec::new(), constructors: Vec::new() };
         for (stat, m, rhs) in defs {
             let at = self.l.tpd.span(stat);
             if self.l.u.is_constructor(m) {
-                return unsupported(at, "a secondary constructor of a non-native JS class on Scala.js");
+                out.constructors.push(stat);
+                continue;
             }
             self.check_js_class_member(m, stat, rhs.is_some())?;
             let exposed = self.is_js_exposed(m);

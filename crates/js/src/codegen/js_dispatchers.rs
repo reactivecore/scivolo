@@ -100,7 +100,7 @@ impl Gen<'_, '_> {
         let mut overloads = Vec::new();
         for &(m, dd) in alts.iter().rev() {
             let exported = Exported::of(self, m)?;
-            overloads.push(Overload { exported, pos: self.pos_of(dd), at: self.l.tpd.span(dd) });
+            overloads.push(Overload { exported, pos: self.pos_of(dd), at: self.l.tpd.span(dd), ctor: None });
         }
         if name == nme::TO_STRING && overloads.iter().all(|o| !o.exported.params.is_empty()) {
             return unsupported(
