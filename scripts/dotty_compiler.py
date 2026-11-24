@@ -56,7 +56,7 @@ def one(compiler, cp, name, groups, check, reason):
     log = ""
     options = using_options([s for g in groups for s in g])
     for sources in groups:
-        cmd = ["java", "-Xverify:all", "-Xss8m", "-cp", os.pathsep.join(cp), "dotty.tools.dotc.Main",
+        cmd = ["java", "-Xverify:all", "-Xss8m", "-Duser.language=en", "-cp", os.pathsep.join(cp), "dotty.tools.dotc.Main",
                "-classpath", os.pathsep.join(map(str, [LIBRARY, out])), "-d", str(out), *options, *map(str, sources)]
         code, stdout, err = run(cmd, TIMEOUT)
         log += stdout + err

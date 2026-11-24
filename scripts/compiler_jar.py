@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Scala 3's compiler as a jar from one scivolo-jvm run over all its sources (#223, #241).
 
-Usage: scripts/compiler_jar.py
+Usage: scripts/compiler_jar.py [--pack]
 
 The `.scala` and `.java` files of ref/scala3/compiler/src and the Scala.js IR sources its build
 generates (scalajs-ir 1.22.0's, package `org.scalajs.ir` renamed `dotty.tools.sjs.ir`) are typed by
 scivolo-jvm as one unit with the options of the compiler's sbt build, against the compiler's
 dependencies only (not its published jar), into tmp/compiler-jar/classes, leaving out the refused
-files and those that need them; the `.java` files by javac against those classes.
+files and those that need them; the `.java` files by javac against those classes. With `--pack`,
+the last run's classes are packed and verified again without a run.
 
 Writes tmp/compiler-jar/scala3-compiler_3-3.9.0.jar: our class and TASTy files, javac's class files
 and the published jar's entries that are neither (resources such as compiler.properties). Also
@@ -107,8 +108,8 @@ def missing(jar, published):
 
 
 def verify(jar, deps):
-    """Our classes of `jar` that fail to link on `java -Xverify:all` against the compiler's
-    dependencies `deps`: class → error, written to verify.tsv."""
+    """Our classes of `jar` that fail to link on `java -Xverify:all` against the compiler's runtime
+    dependencies `deps` (Scala's library included): class → error, written to verify.tsv."""
     out = WORK / "verifier"
     subprocess.run(["javac", "-d", str(out), str(ROOT / "scripts/VerifyClasses.java")], check=True)
     names = "".join(n.removesuffix(".class").replace("/", ".") + "\n" for n, (_, o) in jar.items()
@@ -119,14 +120,17 @@ def verify(jar, deps):
     return dict(l.split("\t", 1) for l in r.stdout.splitlines())
 
 
-def main():
+def main(pack_only):
     WORK.mkdir(parents=True, exist_ok=True)
-    deps, published = dependencies(), classpath()[0]
+    (published, *runtime), deps = classpath(), dependencies()
     scala = sorted(str(p.relative_to(SRC)) for p in SRC.rglob("*.scala"))
     java = sorted(str(p.relative_to(SRC)) for p in SRC.rglob("*.java"))
     sjs = sjs_sources()
-    refused = one_run(deps, [*scala, *sjs, *java])
-    javac_error = compile_java(deps, java)
+    if pack_only:
+        refused = dict(l.split("\t", 1) for l in (WORK / "refused.tsv").read_text().splitlines())
+    else:
+        refused = one_run(deps, [*scala, *sjs, *java])
+    javac_error = compile_java(runtime, java)
     jar = entries(published)
     with zipfile.ZipFile(JAR, "w", zipfile.ZIP_DEFLATED) as z:
         for name, (b, _) in jar.items():
@@ -137,10 +141,10 @@ def main():
           f"files: " + (f"javac failed: {javac_error.splitlines()[0]}" if javac_error else "compiled"))
     print(f"{JAR}: {len(jar)} entries: " + ", ".join(f"{origins[o]} {o}" for o in ORIGINS)
           + f"; {len(lacking)} of the published jar's class files missing (missing.tsv)")
-    failed = verify(jar, deps)
+    failed = verify(jar, runtime)
     kinds = collections.Counter(re.sub(r" Exception Details.*| \(.*", "", e) for e in failed.values())
     print(f"{len(failed)} of our classes fail to link (verify.tsv): {dict(kinds.most_common(8))}")
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1:] == ["--pack"])
