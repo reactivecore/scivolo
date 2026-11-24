@@ -12,6 +12,7 @@ use sjsir::{
     BinaryOp, ClassName, MethodIdent, MethodName, Position, SimpleMethodName, Tree, TreeKind, Type, TypeRef,
     UnaryOp,
 };
+use syntax::ast::Span;
 use tasty::Erased;
 use typer::tpd::{TNodeId, Tree as T};
 
@@ -102,7 +103,7 @@ impl Gen<'_, '_> {
                 let to = self.ir_type(&to)?;
                 self.as_instance_of(value, &to, pos)
             }
-            nme::IS_INSTANCE_OF => Ok(self.is_instance_of(value, &to, pos)?),
+            nme::IS_INSTANCE_OF => Ok(self.is_instance_of(value, &to, (self.l.tpd.span(t), pos))?),
             _ => unsupported(self.l.tpd.span(t), "a type application on Scala.js"),
         }
     }
@@ -127,12 +128,13 @@ impl Gen<'_, '_> {
         })
     }
 
-    /// Tests whether `value` is an instance of erased type `to` (dotty's `genIsInstanceOf`).
-    pub fn is_instance_of(&mut self, value: Tree, to: &Erased, pos: Position) -> Result<Tree> {
+    /// Tests whether `value` is an instance of erased type `to` at `at` (dotty's
+    /// `genIsInstanceOf`).
+    pub fn is_instance_of(&mut self, value: Tree, to: &Erased, (at, pos): (Span, Position)) -> Result<Tree> {
         if let Erased::Class(c) = to
             && self.is_js_type_named(c)
         {
-            return self.js_instance_of(value, c, pos);
+            return self.js_instance_of(value, c, (at, pos));
         }
         Ok(match ir_type(to)? {
             Type::Any => {

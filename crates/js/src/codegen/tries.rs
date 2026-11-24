@@ -140,7 +140,7 @@ impl Gen<'_, '_> {
         if c.tpe == throwable() {
             return Ok(body);
         }
-        let cond = self.is_instance_of(exception.clone(), &c.tpe, pos.clone())?;
+        let cond = self.is_instance_of(exception.clone(), &c.tpe, (self.l.tpd.span(c.case), pos.clone()))?;
         let kind = TreeKind::If {
             cond: Box::new(cond),
             thenp: Box::new(body),

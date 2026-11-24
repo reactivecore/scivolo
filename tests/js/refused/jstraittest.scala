@@ -1,4 +1,4 @@
-// refused: isInstanceOf[Point] not supported because it is a JS trait
+// refused: jstraittest.scala:10:26: isInstanceOf[Point] not supported because it is a JS trait
 import scala.scalajs.js
 
 @js.native
