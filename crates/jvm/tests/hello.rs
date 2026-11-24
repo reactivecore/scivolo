@@ -94,6 +94,16 @@ fn partial_applications_take_apply_under_scala_3_3() {
 }
 
 #[test]
+fn context_function_results_called_with_named_arguments_take_the_context_arguments() {
+    runs_on_the_jvm("contextnamedargs", "Test");
+}
+
+#[test]
+fn lambdas_in_local_objects_using_inherited_members_take_this() {
+    runs_on_the_jvm("localobjectlambda", "Test");
+}
+
+#[test]
 fn blocks_selecting_structural_members_of_local_selectables_run() {
     runs_on_the_jvm("selectableblock", "Test");
 }
@@ -1250,6 +1260,21 @@ fn value_classes_over_value_classes_unbox_their_values() {
 #[test]
 fn ambiguous_imported_extensions_fall_back_to_the_receivers_implicit_scope() {
     runs_on_the_jvm("ambiguousextensions", "ambiguousextensions");
+}
+
+#[test]
+fn extensions_in_scope_without_their_using_arguments_fall_back_to_the_implicit_scope() {
+    runs_on_the_jvm("extensionusingfallback", "extensionusingfallback");
+}
+
+#[test]
+fn members_of_implicit_class_companions_are_chosen_by_their_arguments() {
+    runs_on_the_jvm("implicitclassapply", "implicitclassapply");
+}
+
+#[test]
+fn protected_fields_of_jdk_classes_are_read_and_assigned_as_fields() {
+    runs_on_the_jvm("javaparamfields", "javaparamfields");
 }
 
 #[test]

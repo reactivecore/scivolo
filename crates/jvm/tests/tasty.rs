@@ -150,6 +150,8 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
     ("shadowedparams", &["LockImpl"]),
     ("parammembers", &["p/IntBuf"]),
     ("wildcardbounds", &["Puts"]),
+    ("patternannotations", &["PatternAnnotations", "SwitchCases"]),
+    ("inlinevarargs", &["InlineVarargs"]),
 ];
 
 /// The trees, positions and flag attributes of the classes of `DOTTY_TASTY` are dotty's: the
@@ -210,7 +212,11 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
 /// parameters is an identifier (shadowedparams.scala), and a type member selected from a class
 /// parameter of an applied class refers to the member of the argument's class
 /// (parammembers.scala), and a typed pattern's wildcard arguments take their bounds from the
-/// selector's wildcard arguments (wildcardbounds.scala). Needs a
+/// selector's wildcard arguments (wildcardbounds.scala), and a type argument inferred from a
+/// partial function, its receiver or an implicit argument takes the annotation tree of the typed
+/// pattern among several of its class, and a pattern of a match on a case's variable that of
+/// the variable's selector (patternannotations.scala), and an inline accessor's repeated
+/// parameter has type `<repeated>[T]` and is passed on as it is (inlinevarargs.scala). Needs a
 /// JDK (java on the PATH), as dotty's did.
 #[test]
 fn probes_pickle_as_dotty_s() {

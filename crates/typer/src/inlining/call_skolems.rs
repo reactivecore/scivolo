@@ -61,7 +61,25 @@ pub fn call_skolems(
         let i = param_index(u, part)?;
         chosen.get(i).copied().flatten().or_else(|| args.get(i).copied())
     });
+    let substituted = with_skolems_of(u, substituted, &skolems);
     let same =
         substituted == actual || u.is_subtype(substituted, actual) && u.is_subtype(actual, substituted);
     same.then_some(chosen)
+}
+
+/// Replaces each skolem of `t` that is not among `skolems` by the one of `skolems` of the same
+/// type, the type of the call's function and the call's own having been copied apart, each with
+/// fresh skolems, by an inline expansion; `t` if a type has none or several.
+fn with_skolems_of(u: &mut Universe, t: TypeId, skolems: &[TypeId]) -> TypeId {
+    let info = |u: &Universe, s: TypeId| match *u.ty(s) {
+        Type::Skolem(_, i) => Some(i),
+        _ => None,
+    };
+    u.map_type(t, &mut |u, part| {
+        let i = info(u, part).filter(|_| !skolems.contains(&part))?;
+        match skolems.iter().filter(|&&s| info(u, s) == Some(i)).collect::<Vec<_>>()[..] {
+            [&s] => Some(s),
+            _ => None,
+        }
+    })
 }

@@ -11,7 +11,7 @@ use super::{Resolution, UNDECIDED};
 use crate::typer::{Pt, Typer};
 use tasty::{MAX_IMPLEMENTED_ARITY, SymbolId, TypeId};
 
-/// Why a method whose parameter or result types depend on its parameters is not compared.
+/// Why a method whose parameter types depend on its parameters is not compared.
 const DEPENDENT: &str = "overloads with dependent parameters";
 /// Why a method that takes fewer arguments by defaults is not compared with a function type.
 const DEFAULTS: &str = "overloaded method with default arguments against a function type";
@@ -56,7 +56,8 @@ impl Resolution {
     }
 
     /// Checks whether alternative `s` of type `tp` applies to arguments of types `args` with a
-    /// result fitting `result` (dotty's `isApplicableMethodRef`), constraining type variables.
+    /// result fitting `result` (dotty's `isApplicableMethodRef`), constraining type variables; a
+    /// result that depends on the parameters approximated as dotty's `resultTypeApprox` does.
     fn applies_to_types(
         self,
         t: &mut Typer,
@@ -66,9 +67,14 @@ impl Resolution {
     ) -> Result<bool, &'static str> {
         let instance = poly_instance(t, tp, s, false);
         let Some(m) = t.u.method(instance) else { return Ok(false) };
-        let (binder, mut formals, rest) = (m.binder, m.param_types(), m.result);
-        if formals.iter().chain([&rest]).any(|&f| mentions_params(t.u, f, binder, s)) {
+        let (binder, mut formals, mut rest, params) =
+            (m.binder, m.param_types(), m.result, m.params.to_vec());
+        if formals.iter().any(|&f| mentions_params(t.u, f, binder, s)) {
             return Err(DEPENDENT);
+        }
+        if mentions_params(t.u, rest, binder, s) {
+            let approx = t.result_type_approx(rest, (binder, &params), Some(s), Pt::Type(result));
+            rest = approx.ok_or(DEPENDENT)?.0;
         }
         let elem = formals.last().and_then(|&p| t.repeated_elem(p));
         if elem.is_some() {

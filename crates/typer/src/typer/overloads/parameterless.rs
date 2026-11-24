@@ -102,8 +102,8 @@ impl Resolution {
                 compatible.push(s);
             }
         }
-        if let (Pt::Any, Some(name)) = (self.pt, self.member) {
-            compatible = self.having_member(t, &compatible, name)?;
+        if let (Pt::Any, Some(member)) = (self.pt, self.member) {
+            compatible = self.having_member(t, &compatible, member)?;
         }
         if matches!(self.pt, Pt::Any) {
             let values: Vec<SymbolId> = compatible

@@ -18,7 +18,8 @@ impl Typer<'_> {
     /// receiver, as `extension (s: String) def twice` for `1.twice`: its type, also with its
     /// wildcards captured, conforms to none of their receiver types, their type parameters as
     /// variables constrained first by the result conforming to `pt`, and no implicit view converts
-    /// it to one. Under `pt` `Shown`, `extension [T](s: Setting[T]) def value: T` rejects
+    /// it to one, or a `using` clause right after the receiver finds no argument, unless `pt`
+    /// passes it explicitly (`s.value(using st)`). Under `pt` `Shown`, `extension [T](s: Setting[T]) def value: T` rejects
     /// `Setting[Int]`, as dotty's `extMethodApply` fails for `value[Shown](settings.max)`.
     pub fn extensions_reject(&mut self, qual: TNodeId, name: &str, pt: Pt, ctx: Ctx) -> bool {
         let Ok(Some(found)) = self.find_ref(name, false, extension_ctx(ctx)) else { return false };
@@ -30,6 +31,7 @@ impl Typer<'_> {
     pub fn receivers_reject(&mut self, qual: TNodeId, found: Found, pt: Pt, ctx: Ctx) -> bool {
         let qual_tpe = self.zonk(self.tpd.tpe(qual));
         let qual_tpe = self.u.widen(qual_tpe);
+        let using_given = matches!(pt, Pt::Fun(p) if self.protos[p].using);
         for s in found.syms {
             if !self.u.symbol(s).is_extension() {
                 return false;
@@ -46,9 +48,11 @@ impl Typer<'_> {
                     let _ = t.constrain_applied_result(Some(s), rest, pt);
                 }
                 let receiver = clause.receiver;
-                t.conforms(qual_tpe, receiver)
+                let fits = t.conforms(qual_tpe, receiver)
                     || t.captured_wildcards(qual_tpe).is_some_and(|c| t.conforms(c, receiver))
-                    || !matches!(t.viewed(qual, Goal::Conform(receiver), ctx), Ok(None))
+                    || !matches!(t.viewed(qual, Goal::Conform(receiver), ctx), Ok(None));
+                fits && (using_given
+                    || !clause.rest.is_some_and(|rest| using_args_missing(t, rest, qual, ctx)))
             });
             if accepted || !clean {
                 return false;
@@ -90,6 +94,18 @@ impl Typer<'_> {
         let (found, clean, _) = self.speculatively(|t| t.viewed(qual, Goal::Member(name), ctx));
         clean && matches!(found, Ok(Some(Viewed::Extension(_) | Viewed::Converted(_))))
     }
+}
+
+/// Tells whether `rest`, the type after an extension method's receiver clause, starts with a
+/// `using` clause one of whose arguments no implicit search finds, as `(using SettingsState)` of
+/// `extension [T](s: Setting[T]) def value` where only a `Context` is given.
+fn using_args_missing(t: &mut Typer<'_>, rest: TypeId, qual: TNodeId, ctx: Ctx) -> bool {
+    let Type::Method { binder, params, implicit: true, .. } = *t.u.ty(rest) else { return false };
+    let at = t.tpd.get(qual).span;
+    let formals: Vec<TypeId> = t.u.params_of(params).iter().map(|&(_, p)| p).collect();
+    formals
+        .into_iter()
+        .any(|p| !t.mentions_params(p, binder, None) && t.implicit_exists(p, at, ctx, 0) == Ok(false))
 }
 
 /// The receiver clause of an extension method's type.

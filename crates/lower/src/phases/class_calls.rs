@@ -27,10 +27,10 @@ pub fn calls_from_class(
     while let Some((td, class)) = classes.pop() {
         let Tree::TypeDef { rhs: template, .. } = *l.tpd.tree(td) else { unreachable!("a class definition") };
         for stat in children(l.tpd, template) {
-            let in_method = matches!(l.tpd.tree(stat), Tree::DefDef { .. }) && is_method(l, l.tpd.sym(stat));
             let own = l.tpd.sym(stat).and_then(|m| l.trait_methods.get(&m)).map(|(_, pairs)| pairs.clone());
-            let mut todo = vec![stat];
-            while let Some(t) = todo.pop() {
+            let mut todo = vec![(stat, false)];
+            while let Some((t, in_method)) = todo.pop() {
+                let in_method = in_method || defines_method(l, t);
                 if matches!(l.tpd.tree(t), Tree::TypeDef { .. }) {
                     let nested = l.tpd.sym(t).filter(|c| is_class_def(l.tpd, t) && !callers.contains(c));
                     classes.extend(nested.map(|c| (t, c)));
@@ -41,7 +41,9 @@ pub fn calls_from_class(
                 });
                 let found = found.filter(|&(_, f, ..)| !within(l, f.sym, class));
                 let Some((home, f, method, reference, args)) = found else {
-                    push_terms_in(l, t, &mut todo);
+                    let mut terms = Vec::new();
+                    push_terms_in(l, t, &mut terms);
+                    todo.extend(terms.into_iter().map(|c| (c, in_method)));
                     continue;
                 };
                 let span = l.tpd.span(reference);
@@ -64,11 +66,17 @@ pub fn calls_from_class(
                     captured.push(proxy);
                 }
                 redirect(l, t, (receiver, f, method), reference, captured, args);
-                todo.extend(children(l.tpd, t));
+                todo.extend(children(l.tpd, t).into_iter().map(|c| (c, in_method)));
             }
         }
     }
     Ok(())
+}
+
+/// Whether `t` defines a method whose body runs outside the constructor: a member's or that of a
+/// lambda in the constructor.
+fn defines_method(l: &Lower, t: TNodeId) -> bool {
+    matches!(l.tpd.tree(t), Tree::DefDef { .. }) && is_method(l, l.tpd.sym(t))
 }
 
 /// The field of local class `caller` for value `v` read in a method, else its constructor's

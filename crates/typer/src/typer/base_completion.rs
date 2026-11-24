@@ -1,5 +1,5 @@
-//! Completion of the unit's classes and type members before a base class test, a conformance
-//! test or an erasure.
+//! Completion of the unit's classes before a base class test, a conformance test, an erasure or
+//! a member read from a path.
 
 use super::Typer;
 use crate::symbols::Completion;
@@ -124,56 +124,21 @@ impl Typer<'_> {
         }
     }
 
-    /// Completes the unit's type members not yet completed that `a` or `b` refer to by name, as
-    /// library types do, or select from a prefix whose class overrides them, as `p.T` for
-    /// `p: C` and `C`'s `type T = D`; whether there were any.
-    pub fn complete_named_type_members(&mut self, a: TypeId, b: TypeId) -> bool {
-        let mut named = Vec::new();
-        for t in [a, b] {
-            self.u.map_type(t, &mut |u, part| {
-                if matches!(u.ty(part), Type::TypeRef(..) | Type::Sym(Some(_), _)) {
-                    named.push(part);
-                }
-                None
-            });
+    /// Completes the values of path `t` and of its prefixes, innermost first, and their classes
+    /// with the unit's classes among their base classes, which seeing a member from `t` reads, as
+    /// the synthetic companion `TreeMap` of `tpd.TreeMap` and `tpd`'s class.
+    pub fn complete_path(&mut self, t: TypeId) {
+        let mut path = vec![t];
+        while let Type::TermRef(prefix, _) | Type::Sym(Some(prefix), _) = *self.u.ty(path[path.len() - 1]) {
+            path.push(prefix);
         }
-        let mut any = false;
-        for part in named {
-            let s = match *self.u.ty(part) {
-                Type::Sym(Some(prefix), s) => self.overriding_type_member(prefix, s),
-                _ => self.u.resolve_ref(part),
-            };
-            let Some(s) = s else { continue };
-            if self.u.symbol(s).kind == Kind::Type
-                && matches!(self.syms.completions.get(&s), Some(Completion::Pending { .. }))
-            {
+        for p in path.into_iter().rev() {
+            if let Type::Sym(_, s) = *self.u.ty(p) {
                 self.complete(s);
-                any = true;
             }
-        }
-        any
-    }
-
-    /// The type member named as type member `s` of the class of `prefix`'s underlying type, if
-    /// other than `s`.
-    fn overriding_type_member(&mut self, prefix: TypeId, s: SymbolId) -> Option<SymbolId> {
-        if self.u.symbol(s).kind != Kind::Type {
-            return None;
-        }
-        let widened = self.u.widen(prefix);
-        let class = self.u.class_symbol(widened)?;
-        let name = self.u.symbol(s).name.clone();
-        let found = self.u.member_where(class, &name, |u, m| u.symbol(m).kind == Kind::Type);
-        found.first().copied().filter(|&m| m != s)
-    }
-
-    /// Completes the type members by which the class of `t`'s prefix overrides the type member
-    /// `t` refers to, as `type ThisTree[+T] = DefDef[T]` for `d.ThisTree` of a `d: DefDef[T]`.
-    pub fn complete_overriders(&mut self, t: TypeId) {
-        let Type::Sym(Some(prefix), s) = *self.u.ty(t) else { return };
-        if self.u.is_type_symbol(s) {
-            for (m, _) in self.u.overriders(prefix, s) {
-                self.complete(m);
+            let widened = self.u.widen(p);
+            if let Some(c) = self.u.class_symbol(widened) {
+                self.complete_bases(c);
             }
         }
     }

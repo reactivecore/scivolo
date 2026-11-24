@@ -97,7 +97,8 @@ pub fn dependencies(
                 let owner = l.u.symbol(s).owner;
                 let member = owner.is_some_and(|o| l.u.is_class(o));
                 let implicit_this = member && implicit_this(l, l.tpd.get(t).tpe) == Some(class);
-                functions[i].this |= (owner == Some(class) || implicit_this) && !l.u.is_module_class(class);
+                let static_object = l.u.is_module_class(class) && !l.local_classes.contains_key(&class);
+                functions[i].this |= (owner == Some(class) || implicit_this) && !static_object;
                 let local = matches!(l.u.symbol(s).kind, Kind::Val | Kind::Param)
                     && owner.is_some_and(|o| matches!(l.u.symbol(o).kind, Kind::Def | Kind::Val));
                 if local
@@ -153,13 +154,15 @@ fn steps<'p>(l: &Lower, t: TNodeId, pending: &'p Pending) -> Vec<Step<'p>> {
 }
 
 /// The class whose `this` the prefix of reference type `tpe` starts with, through non-static
-/// members (dotty's `captureImplicitThis`).
+/// members, a lifted local class counting as not static (dotty's `captureImplicitThis`).
 fn implicit_this(l: &Lower, tpe: Option<TypeId>) -> Option<SymbolId> {
     match *l.u.ty(tpe?) {
         Type::Sym(prefix, s) if l.u.symbol(s).kind.is_term() && !is_static(l.u, s) => {
             implicit_this(l, prefix)
         }
-        Type::This(c) => l.u.sym_of(c).filter(|&c| !l.u.is_static_owner(c)),
+        Type::This(c) => {
+            l.u.sym_of(c).filter(|&c| !l.u.is_static_owner(c) || l.local_classes.contains_key(&c))
+        }
         _ => None,
     }
 }
