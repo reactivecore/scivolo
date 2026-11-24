@@ -325,6 +325,22 @@ fn a_match_type_alias_keeps_its_match_type_tree_bounded_by_the_inferred_lub() {
 }
 
 #[test]
+fn a_recursive_match_type_alias_keeps_its_match_type_tree_without_a_bound() {
+    let source = "import scala.compiletime.ops.int.S\nobject L {\n  type Len[T <: Tuple] = T match {\n    \
+                  case EmptyTuple => 0\n    case h *: t => S[Len[t]]\n  }\n}";
+    let Some(out) = lowered(&[SourceFile::new("l.scala", source)]) else { return };
+    let bytes = &out.tasty[0].bytes;
+    let t = tasty::Tasty::parse(bytes).expect("our TASTy");
+    let ast = tasty::Ast::parse(t.section("ASTs").expect("an ASTs section").bytes).expect("the trees");
+    use tasty::tags::{CASEDEF, MATCHtpt};
+    let Some((m, _)) = ast.nodes().find(|&(id, _)| ast.tag(id) == MATCHtpt) else {
+        panic!("{}", shown_ast(bytes))
+    };
+    let kids: Vec<u8> = ast.kids(m).iter().map(|&k| ast.tag(ast.deref(k))).collect();
+    assert!(kids.len() == 3 && kids[0] != CASEDEF && kids[1..] == [CASEDEF; 2], "{}", shown_ast(bytes));
+}
+
+#[test]
 fn a_jdk_stub_refers_to_the_members_of_a_package_through_its_this_as_a_class_file_does() {
     let Some(mut jars) = jars() else { return };
     let jdk = jars.len()..jars.len() + 1;

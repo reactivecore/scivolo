@@ -215,9 +215,10 @@ pub enum Tree {
         tpt: TNodeId,
         refinements: List,
     },
-    /// `selector match { cases }` bounded by `bound`, its cases `CaseDef`s of type trees.
+    /// `selector match { cases }` bounded by `bound`, `Any` without, its cases `CaseDef`s of
+    /// type trees.
     MatchTypeTree {
-        bound: TNodeId,
+        bound: Option<TNodeId>,
         selector: TNodeId,
         cases: List,
     },
@@ -389,7 +390,7 @@ impl Tree {
                 f(N(body));
             }
             Tree::MatchTypeTree { bound, selector, cases } => {
-                f(N(bound));
+                f(O(bound));
                 f(N(selector));
                 f(L(cases));
             }

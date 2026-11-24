@@ -55,10 +55,10 @@ impl Typer<'_> {
             if bound.is_some_and(|b| !self.u.is_subtype(body, b)) {
                 return self.unsupported(c, "match type case body outside the bound");
             }
-            if lub != ANY {
+            provisional |= self.is_provisional_type(body);
+            if !provisional && lub != ANY {
                 let avoided = self.types().avoid_captures(body, &captures, 1);
-                provisional = self.is_provisional_type(body);
-                lub = if provisional { ANY } else { self.u.lub(lub, avoided) };
+                lub = self.u.lub(lub, avoided);
             }
             case_types.push(case);
             let span = self.ast.span(c);
@@ -67,23 +67,18 @@ impl Typer<'_> {
                 all
             });
         }
+        let lub = if provisional { ANY } else { lub };
         if bound.is_none() && lub != ANY && self.source_version == SourceVersion::V3_6.migrating_variant() {
             return self.unsupported(id, "inferred match type bound under 3.6-migration");
         }
-        let bound_tree = match bound_tree {
-            Some(b) => Some(b),
-            None => (!provisional).then(|| self.type_tree(lub, self.ast.span(id), true)),
-        };
+        let bound_tree =
+            bound_tree.or_else(|| (!provisional).then(|| self.type_tree(lub, self.ast.span(id), true)));
         let bound = bound.unwrap_or(lub);
         let tpe = self.u.intern_match(bound, scrutinee, &case_types);
         let tpe = self.u.try_normalize(tpe).unwrap_or(tpe);
-        match (bound_tree, case_trees) {
-            (Some(bound), Some(cases)) => {
-                let tree = T::MatchTypeTree { bound, selector, cases: self.tpd.list(&cases) };
-                self.tpd.node(tree, self.ast.span(id), Some(tpe), None)
-            }
-            _ => self.type_tree(tpe, self.ast.span(id), false),
-        }
+        let Some(cases) = case_trees else { return self.type_tree(tpe, self.ast.span(id), false) };
+        let tree = T::MatchTypeTree { bound: bound_tree, selector, cases: self.tpd.list(&cases) };
+        self.tpd.node(tree, self.ast.span(id), Some(tpe), None)
     }
 
     /// Types case `pat => body`, a match type body without a bound bounded by `outer`; `None` if
