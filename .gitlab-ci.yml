@@ -6,7 +6,7 @@ workflow:
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_LABELS =~ /(^|,)release-check(,|$)/
       variables:
-        GIT_CLEAN_FLAGS: &mr_clean_flags -ffdx -e /target/ -e /.cargo/ -e /ref/libs/ -e /tmp/cache/ -e /tmp/tools/ -e /.cache/
+        GIT_CLEAN_FLAGS: &mr_clean_flags -ffdx -e /target/ -e /.cargo/ -e /ref/libs/ -e /tmp/tools/ -e /.cache/
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       variables:
         GIT_CLEAN_FLAGS: *mr_clean_flags
