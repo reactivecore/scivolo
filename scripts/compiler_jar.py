@@ -43,8 +43,13 @@ def dependencies():
 
 
 def classpath():
-    """The published compiler jar first, then its dependencies."""
-    return coursier("--classpath", COMPILER)[0].split(os.pathsep)
+    """The published compiler jar first, then its dependencies; fails unless exactly one jar is
+    the compiler's."""
+    jars = coursier("--classpath", COMPILER)[0].split(os.pathsep)
+    published = [j for j in jars if Path(j).name == JAR.name]
+    if len(published) != 1:
+        sys.exit(f"no single {JAR.name} on the compiler's class path: {jars}")
+    return [*published, *(j for j in jars if j not in published)]
 
 
 def sjs_sources():
