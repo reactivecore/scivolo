@@ -37,6 +37,7 @@ fn image(jars: &[PathBuf], name: &str, table: bool) -> &'static Image {
         extra: &|_, data| tasty::symbol_table(data),
         derived: if table { &derived } else { &[] },
         tag: &tag,
+        build: "test",
     };
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
     let _ = std::fs::remove_dir_all(&dir);

@@ -3,13 +3,16 @@ object Widejumps {
 
   inline def x2(inline body: Unit): Unit = { body; body }
   inline def x16(inline body: Unit): Unit = x2(x2(x2(x2(body))))
-  inline def x4096(inline body: Unit): Unit = x16(x16(x16(body)))
+  inline def x256(inline body: Unit): Unit = x16(x16(body))
 
   def run(b: Boolean, times: Int): Int = {
     var i = 0
     while (i < times) {
       if (b) {
-        x4096 { n += 1 }
+        x256 {
+          n += 1; n += 1; n += 1; n += 1; n += 1; n += 1; n += 1; n += 1
+          n += 1; n += 1; n += 1; n += 1; n += 1; n += 1; n += 1; n += 1
+        }
       }
       i += 1
     }

@@ -5,16 +5,17 @@
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-/// Compiles tests/jvm/tastylib into the jar tmp/jvm-test/tastylib/geo.jar.
-fn geo_jar() -> PathBuf {
-    let out = root().join("tmp/jvm-test/tastylib");
+/// Compiles tests/jvm/tastylib into the jar tmp/jvm-test/`dir`/geo.jar.
+fn geo_jar(dir: &str) -> PathBuf {
+    let out = root().join("tmp/jvm-test").join(dir);
     let _ = std::fs::remove_dir_all(&out);
-    std::fs::create_dir_all(&out).expect("tmp/jvm-test/tastylib");
+    std::fs::create_dir_all(&out).expect("tmp/jvm-test/<dir>");
     let jar = out.join("geo.jar");
     let source = root().join("tests/jvm/tastylib/tastylib.scala");
     let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
@@ -35,7 +36,7 @@ fn entry(zip: &mut zip::ZipArchive<std::fs::File>, name: &str) -> Vec<u8> {
 
 #[test]
 fn the_jar_holds_a_manifest_and_the_tasty_its_classes_name() {
-    let mut zip = zip::ZipArchive::new(std::fs::File::open(geo_jar()).unwrap()).unwrap();
+    let mut zip = zip::ZipArchive::new(std::fs::File::open(geo_jar("tastylib")).unwrap()).unwrap();
     let manifest = String::from_utf8(entry(&mut zip, "META-INF/MANIFEST.MF")).unwrap();
     assert_eq!(
         manifest,
@@ -223,7 +224,7 @@ fn probes_pickle_as_dotty_s() {
     if Command::new("java").arg("-version").output().is_err() {
         return;
     }
-    for &(name, classes) in DOTTY_TASTY {
+    in_parallel(DOTTY_TASTY, |&(name, classes)| {
         let out = root().join("tmp/jvm-test").join(name);
         let _ = std::fs::remove_dir_all(&out);
         let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
@@ -233,15 +234,34 @@ fn probes_pickle_as_dotty_s() {
             .arg(format!("tests/jvm/tastylib/{name}.scala"))
             .output()
             .expect("running scivolo-jvm");
-        assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
-        for class in classes {
-            let ours = std::fs::read(out.join(format!("{class}.tasty"))).expect("our TASTy");
+        assert!(run.status.success(), "{name}: {}", String::from_utf8_lossy(&run.stderr));
+        for class in classes.iter() {
+            let ours = std::fs::read(out.join(format!("{class}.tasty")));
             let simple = class.rsplit('/').next().expect("a class name");
             let theirs = std::fs::read(root().join(format!("tests/jvm/tastylib/{name}-{simple}.tasty")));
-            let same = trees_and_flags(&ours) == trees_and_flags(&theirs.expect("dotty's"));
-            assert!(same, "{name}'s {class}.tasty differs from dotty's");
+            let ours = ours.unwrap_or_else(|e| panic!("{name}: our {class}.tasty: {e}"));
+            let theirs = theirs.unwrap_or_else(|e| panic!("{name}: dotty's {class}.tasty: {e}"));
+            assert!(
+                trees_and_flags(&ours) == trees_and_flags(&theirs),
+                "{name}'s {class}.tasty differs from dotty's"
+            );
         }
-    }
+    });
+}
+
+/// Runs `check` on each of `items`, on as many threads as there are cores.
+fn in_parallel<T: Sync>(items: &[T], check: impl Fn(&T) + Sync) {
+    let next = AtomicUsize::new(0);
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).min(items.len());
+    std::thread::scope(|s| {
+        for _ in 0..threads {
+            s.spawn(|| {
+                while let Some(item) = items.get(next.fetch_add(1, Ordering::Relaxed)) {
+                    check(item);
+                }
+            });
+        }
+    });
 }
 
 /// The trees of `V` of tests/jvm/tastylib/casecaptures.scala, whose repeated parameter has a
@@ -489,7 +509,7 @@ fn scala_cli_compiles_against_the_jar() {
         eprintln!("no scala-cli or java on the PATH: skipped");
         return;
     }
-    let jar = geo_jar();
+    let jar = geo_jar("tastylib-scala-cli");
     let dir = jar.parent().expect("a directory").to_owned();
     let compiled = Command::new("scala-cli")
         .args(["--power", "compile", "-S", "3.9.0", "--server=false", "--quiet", "--workspace"])

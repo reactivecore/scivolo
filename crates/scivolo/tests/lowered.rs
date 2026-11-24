@@ -43,6 +43,8 @@ fn prints_the_checks(dir: &Path, cache: &str, programs: &[(&str, &str)]) {
     }
     let cache = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(cache);
     let _ = std::fs::remove_dir_all(cache.join("scripts"));
+    let images = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("images");
+    libimage::cache::share_images(&images, &cache);
     in_parallel(programs, |&(program, main)| {
         let dir = dir.join(program);
         let run = Command::new(env!("CARGO_BIN_EXE_scivolo"))
@@ -60,6 +62,7 @@ fn prints_the_checks(dir: &Path, cache: &str, programs: &[(&str, &str)]) {
         let expected = std::fs::read_to_string(dir.join(format!("{program}.check"))).unwrap();
         assert_eq!(String::from_utf8_lossy(&run.stdout), expected, "{program}");
     });
+    libimage::cache::share_images(&cache, &images);
 }
 
 /// Runs `check` on each of `items`, on as many threads as there are cores.

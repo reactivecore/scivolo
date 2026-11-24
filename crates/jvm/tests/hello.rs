@@ -510,6 +510,16 @@ fn java_annotations_run_on_the_jvm() {
 #[test]
 fn jumps_over_32_kib_run_on_the_jvm() {
     runs_on_the_jvm("widejumps", "Widejumps");
+    let Ok(javap) =
+        Command::new("javap").arg("-c").arg(root().join("tmp/jvm-test/widejumps/Widejumps$.class")).output()
+    else {
+        eprintln!("no javap on the PATH: code size not checked");
+        return;
+    };
+    let code = String::from_utf8_lossy(&javap.stdout);
+    let run = code.split("\n\n").find(|m| m.contains(" run(boolean, int);")).expect("the method run");
+    let offsets = run.lines().filter_map(|l| l.trim().split_once(':')?.0.parse::<usize>().ok());
+    assert!(offsets.max().expect("run's code") > i16::MAX as usize, "run's code is under 32 KiB");
 }
 
 #[test]
