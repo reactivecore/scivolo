@@ -334,6 +334,11 @@ fn boxed_value_class_arguments_are_stashed_as_objects_around_tries() {
     runs_on_the_jvm("valtrystash", "valtrystash");
 }
 
+#[test]
+fn local_methods_of_objects_in_classes_using_this_are_their_methods() {
+    runs_on_the_jvm("nestedobjlocals", "nestedobjlocals");
+}
+
 /// A super accessor through prefix `other.Views` whose capture set names the enclosing
 /// `Outer.this`, which dotty writes as `{other}`, is refused.
 #[test]

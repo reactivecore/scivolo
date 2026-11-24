@@ -101,7 +101,7 @@ pub fn dependencies(
                 let owner = l.u.symbol(s).owner;
                 let member = owner.is_some_and(|o| l.u.is_class(o));
                 let implicit_this = member && implicit_this(l, l.tpd.get(t).tpe) == Some(class);
-                let static_object = l.u.is_module_class(class) && !l.local_classes.contains_key(&class);
+                let static_object = l.u.is_static_module(class) && !l.local_classes.contains_key(&class);
                 functions[i].this |= (owner == Some(class) || implicit_this) && !static_object;
                 let local = matches!(l.u.symbol(s).kind, Kind::Val | Kind::Param)
                     && owner.is_some_and(|o| matches!(l.u.symbol(o).kind, Kind::Def | Kind::Val));
