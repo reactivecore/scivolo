@@ -94,6 +94,11 @@ fn partial_applications_take_apply_under_scala_3_3() {
 }
 
 #[test]
+fn context_function_results_called_with_named_arguments_take_the_context_arguments() {
+    runs_on_the_jvm("contextnamedargs", "Test");
+}
+
+#[test]
 fn blocks_selecting_structural_members_of_local_selectables_run() {
     runs_on_the_jvm("selectableblock", "Test");
 }

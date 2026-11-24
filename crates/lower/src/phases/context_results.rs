@@ -72,7 +72,7 @@ pub fn transform(l: &mut Lower, root: TNodeId) -> Result<()> {
         for a in applies {
             let Tree::Apply { fun, args } = *l.tpd.tree(a) else { unreachable!("an apply") };
             let Tree::Select { qualifier, .. } = *l.tpd.tree(fun) else { unreachable!("a select") };
-            l.tpd.get_mut(a).tree = Tree::Apply { fun: qualifier, args };
+            l.tpd.get_mut(a).tree = applied_into_blocks(l, a, qualifier, args);
         }
     }
     for t in subtrees(l.tpd, root) {
@@ -201,12 +201,25 @@ fn flat_call(l: &mut Lower, t: TNodeId, flattened: &[Flattened]) -> Option<(Vec<
             applies.push(r);
             r = qualifier;
         }
+        while let Tree::Block { expr, .. } = *l.tpd.tree(r) {
+            r = expr;
+        }
         if applies.len() == f.depth && references(l, r, f) {
             applies.reverse();
             return Some((applies, l.tpd.meth_part(r)));
         }
     }
     None
+}
+
+/// The tree of call `a` of `fun` to `args`, pushed into `fun`'s blocks, as named arguments give
+/// them (dotty's `app` in `Erasure.Typer.typedApply`).
+fn applied_into_blocks(l: &mut Lower, a: TNodeId, fun: TNodeId, args: typer::tpd::List) -> Tree {
+    let Tree::Block { stats, expr } = *l.tpd.tree(fun) else { return Tree::Apply { fun, args } };
+    let inner = applied_into_blocks(l, a, expr, args);
+    let (span, tpe) = (l.tpd.span(a), l.tpd.get(a).tpe);
+    let expr = l.tpd.node(inner, span, tpe, None);
+    Tree::Block { stats, expr }
 }
 
 /// Whether `t` applies flattened method `f` to all of its original parameter clauses.
