@@ -56,6 +56,7 @@ impl Typer<'_> {
         }
         let (mut converted, mut widened, mut tupled, mut defined, mut healed, mut lifted) =
             (false, false, false, false, false, false);
+        let mut completed = false;
         let before = self.u.refused_lookups();
         let (qual_tpe, syms) = loop {
             let qual_tpe = self.tpd.tpe(qual);
@@ -68,6 +69,12 @@ impl Typer<'_> {
                 .collect();
             if let Some(refused) = self.lookup_refusal(id, before) {
                 return refused;
+            }
+            if syms.is_empty() && !completed {
+                completed = true;
+                if self.complete_named_type_members(qual_tpe, qual_tpe) {
+                    continue;
+                }
             }
             if syms.is_empty() && self.needs_joint_member(qual_tpe, &text) {
                 return self.unsupported(id, "intersection member of an intersected type");
