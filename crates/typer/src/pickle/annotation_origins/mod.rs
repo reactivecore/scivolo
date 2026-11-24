@@ -20,7 +20,8 @@ type Found = Option<Option<TNodeId>>;
 
 /// The definitions of a tree pickled: the type tree of each, the right-hand side of each
 /// inferred or cast type tree, the parameter type trees of each method and the eta-expanded
-/// parameters, the arguments and expected type of each inferred type argument, and the annotation
+/// parameters, the arguments and expected type of each inferred type argument, the selector of
+/// each case's pattern variable without a type, and the annotation
 /// of each annotated type tree by its span and type.
 pub struct AnnotationOrigins {
     tpts: FxHashMap<SymbolId, TNodeId>,
@@ -29,6 +30,7 @@ pub struct AnnotationOrigins {
     eta: FxHashMap<TNodeId, ParamOf>,
     call_args: FxHashMap<TNodeId, Vec<TNodeId>>,
     pts: FxHashMap<TNodeId, TNodeId>,
+    selector_of: FxHashMap<SymbolId, TNodeId>,
     annotated_at: Vec<(Offset, Offset, TypeId, TNodeId)>,
 }
 
@@ -43,6 +45,7 @@ impl AnnotationOrigins {
             eta: FxHashMap::default(),
             call_args: FxHashMap::default(),
             pts: FxHashMap::default(),
+            selector_of: FxHashMap::default(),
             annotated_at: Vec::new(),
         };
         let mut stack = vec![root];
@@ -58,6 +61,7 @@ impl AnnotationOrigins {
             if let T::Closure { meth, tpt: Some(tpt), .. } = *tpd.tree(t) {
                 origins.rhs_of.insert(tpt, meth);
             }
+            origins.add_case_binders(tpd, t);
             let (tpt, rhs) = match *tpd.tree(t) {
                 T::ValDef { tpt, rhs, .. } | T::DefDef { tpt, rhs, .. } => (tpt, rhs),
                 T::Bind { body, .. } => match *tpd.tree(body) {
@@ -75,6 +79,20 @@ impl AnnotationOrigins {
         }
         origins.merge_retyped();
         origins
+    }
+
+    /// Records, of match `t`, each case's pattern variable without a type (`case op =>`) as typed
+    /// by the selector.
+    fn add_case_binders(&mut self, tpd: &Tpd, t: TNodeId) {
+        let T::Match { selector: Some(selector), cases, .. } = *tpd.tree(t) else { return };
+        for &c in tpd.items(cases) {
+            let T::CaseDef { pat, .. } = *tpd.tree(c) else { continue };
+            if let (T::Bind { body, .. }, Some(sym)) = (tpd.tree(pat), tpd.sym(pat))
+                && matches!(tpd.tree(*body), T::Ident { .. })
+            {
+                self.selector_of.insert(sym, selector);
+            }
+        }
     }
 
     /// Takes the annotated type trees of one span and type as one, the first typed: a type tree
@@ -162,8 +180,13 @@ impl AnnotationOrigins {
     fn of_rhs(&self, q: &Query, rhs: TNodeId, hops: usize) -> Found {
         let tpd = q.tpd;
         match *tpd.tree(rhs) {
-            T::Typed { tpt, .. } => self.of_tpt(q, tpt, hops),
+            T::Typed { expr, tpt } => {
+                (self.of_tpt(q, tpt, hops)).or_else(|| self.of_rhs(q, expr, hops.checked_sub(1)?))
+            }
             T::Block { expr, .. } => self.of_rhs(q, expr, hops),
+            T::Ident { .. } if let Some(&selector) = tpd.sym(rhs).and_then(|s| self.selector_of.get(&s)) => {
+                self.of_rhs(q, selector, hops.checked_sub(1)?)
+            }
             T::Closure { meth, .. } => self.of_rhs(q, meth, hops.checked_sub(1)?),
             T::Apply { fun, .. } => self.of_rhs(q, fun, hops),
             T::TypeApply { fun, .. } => (self.of_rhs(q, fun, hops))
