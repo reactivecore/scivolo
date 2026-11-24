@@ -10,6 +10,8 @@ if [ ! -x "$bin" ]; then
     https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-0.9.150/cargo-nextest-0.9.150-universal-apple-darwin.tar.gz \
     -o "$dir/nextest.tar.gz"
   echo "82a759b4d218d38359424196ab244c470e8f7c7d149c814fbbeef4d67c3c301a  $dir/nextest.tar.gz" | shasum -a 256 -c --quiet -
-  tar -xzf "$dir/nextest.tar.gz" -C "$dir" cargo-nextest
+  tar -xzOf "$dir/nextest.tar.gz" cargo-nextest > "$bin.part"
   rm "$dir/nextest.tar.gz"
+  chmod +x "$bin.part"
+  mv "$bin.part" "$bin"
 fi

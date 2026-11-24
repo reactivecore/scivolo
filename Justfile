@@ -949,9 +949,9 @@ release_check := env_var_or_default("SCIVOLO_RELEASE_CHECK", "true")
 # Everything a pipeline job runs; the cache it leaves holds only the entries it used. The
 # browser's module is linted, built and tested on Linux only, `check` only when `release_check`.
 ci: target-trim cache-mark fetch-libs fetch-scala-js-ld native-stale gates test-portable
-    if [ "{{ os() }}" = linux ]; then {{ just_executable() }} web-lint web-test; fi
-    if [ "{{ release_check }}" = true ]; then {{ just_executable() }} check; fi
-    {{ just_executable() }} cache-prune
+    if [ "{{ os() }}" = linux ]; then "{{ just_executable() }}" web-lint web-test; fi
+    if [ "{{ release_check }}" = true ]; then "{{ just_executable() }}" check; fi
+    "{{ just_executable() }}" cache-prune
 
 # The size of target/ in KiB above which `target-trim` removes it in CI.
 target_limit_kib := "20000000"
