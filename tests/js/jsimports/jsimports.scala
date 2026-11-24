@@ -6,6 +6,11 @@ import scala.scalajs.js.annotation._
 object Path extends js.Object {
   def join(a: String, b: String): String = js.native
   val sep: String = js.native
+
+  @js.native
+  object posix extends js.Object {
+    def dirname(p: String): String = js.native
+  }
 }
 
 @js.native
@@ -67,5 +72,6 @@ object Jsimports {
     println(dirname("/x/y.txt"))
     println(basename("/x/y.txt"))
     println(separator)
+    println(Path.posix.dirname("/a/b"))
   }
 }

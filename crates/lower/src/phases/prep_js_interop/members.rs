@@ -20,7 +20,7 @@ pub fn check_members(l: &mut Lower, td: TNodeId) {
         let Some(m) = l.tpd.sym(stat) else { continue };
         let sym = l.u.symbol(m);
         let skipped = sym.flags.has(SYNTHETIC) || sym.flags.has(PARAM) || sym.name.contains(DEFAULT_GETTER);
-        if skipped || sym.name.ends_with(SETTER_SUFFIX) || l.u.is_constructor(m) {
+        if skipped || sym.name.ends_with(SETTER_SUFFIX) || l.u.is_constructor(m) || l.u.is_module(m) {
             continue;
         }
         check_rhs(l, stat, "Concrete members of JS native types");
