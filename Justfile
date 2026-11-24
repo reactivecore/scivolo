@@ -756,12 +756,12 @@ jvm-lib-baseline module="scalalib":
 jvm-lib-jar module="scalalib":
     python3 scripts/jvm_lib_jar.py '{{ module }}'
 
-# Compile Scala 3's compiler file by file with scivolo-jvm against the published jar (the files
-# whose paths contain `filter` again) and its Java sources with javac, and pack the class files
-# into tmp/compiler-jar/scala3-compiler_3-3.9.0.jar, a refused file's from the published jar (#223).
-compiler-jar filter="":
+# Compile Scala 3's compiler with scivolo-jvm in one run against its dependencies (not its
+# published jar), its Java sources with javac, pack the class files into
+# tmp/compiler-jar/scala3-compiler_3-3.9.0.jar and verify them on `java -Xverify:all` (#223).
+compiler-jar:
     cargo build -q --release -p scivolo-jvm
-    python3 scripts/compiler_jar.py '{{ filter }}'
+    python3 scripts/compiler_jar.py
 
 # Compile dotty's tests/run (those whose names contain `filter`) with the published compiler jar
 # and with compiler-jar's, run them on the JVM and compare; dotty-run.md under tmp/compiler-jar.
