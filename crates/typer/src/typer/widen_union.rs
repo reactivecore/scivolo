@@ -107,10 +107,21 @@ impl TypeOps<'_> {
         self.u.is_null_ref(d)
     }
 
-    /// The join of union `t`; an error where it is not known or intersects a function class.
+    /// Checks whether `t` refers to type variables.
+    fn has_type_vars(&mut self, t: TypeId) -> bool {
+        let mut found = false;
+        self.u.map_type(t, &mut |u, part| {
+            found |= u.var(part).is_some();
+            None
+        });
+        found
+    }
+
+    /// The join of union `t`; an error where it is not known, or intersects a function class and
+    /// `t` refers to type variables.
     fn join(&mut self, t: TypeId) -> Result<TypeId, &'static str> {
         let joined = self.u.join(t).ok_or("union widening")?;
-        if !matches!(self.u.ty(joined), Type::And(..)) {
+        if !matches!(self.u.ty(joined), Type::And(..)) || !self.has_type_vars(t) {
             return Ok(joined);
         }
         let mut parts = vec![joined];
