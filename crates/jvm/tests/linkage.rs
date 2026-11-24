@@ -441,6 +441,16 @@ fn array_of_dims_is_a_new_array_instruction() {
     assert!(!text.contains("scala/runtime/Arrays"), "{text}");
 }
 
+/// A tuple of opaque aliases of `Long` outside their scope is a specialized tuple, as dotty's.
+#[test]
+fn tuples_of_opaque_longs_are_specialized() {
+    let out = compile("opaquetuples");
+    let Some(text) = javap(&out, "opaquetuples.Flags$") else { return };
+    for expected in ["scala/Tuple2$mcJJ$sp.\"<init>\":(JJ)V", "scala/Tuple2._1$mcJ$sp:()J"] {
+        assert!(text.contains(expected), "{expected} in\n{text}");
+    }
+}
+
 #[test]
 fn raw_pointers_are_ordinary_classes() {
     let out = compile_with("rawtypes", &[&root().join(NATIVELIB)]);
