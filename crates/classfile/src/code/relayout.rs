@@ -109,7 +109,7 @@ fn remapped(insn: &[u8], entry: &mut dyn FnMut(u16) -> u16) -> Option<Vec<u8>> {
                 Err(_) => [&[LDC_W][..], &i.to_be_bytes()].concat(),
             }
         }
-        0x14 | 0xb2..=0xbb | 0xbd | 0xc0 | 0xc1 => {
+        0x14 | 0xb2..=0xbb | 0xbd | 0xc0 | 0xc1 | 0xc5 => {
             let mut out = insn.to_vec();
             out[1..3].copy_from_slice(&entry(index()).to_be_bytes());
             out

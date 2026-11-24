@@ -11,6 +11,9 @@ use names::nme;
 use syntax::ast::Span;
 use typer::tpd::{List, TNodeId, Tree};
 
+/// The binary name of `scala.runtime.Arrays`'s module class.
+const ARRAYS: &str = "scala.runtime.Arrays$";
+
 impl Gen<'_, '_> {
     /// Call `t` of `fun` with `args` if it is `new Array[T](n)` or an array's `apply`, `update` or
     /// `length`; `None` for another call.
@@ -18,6 +21,9 @@ impl Gen<'_, '_> {
         let Some(m) = self.l.tpd.sym(fun) else { return Ok(None) };
         let owner = self.l.u.symbol(m).owner.map(|o| self.l.u.binary_name(o));
         let Tree::Select { qualifier, .. } = *self.l.tpd.tree(fun) else { return Ok(None) };
+        if owner.as_deref() == Some(ARRAYS) && self.l.u.symbol(m).name == nme::NEW_ARRAY {
+            return self.new_array(b, args);
+        }
         if owner.as_deref() != Some("scala.Array") {
             return Ok(None);
         }
@@ -63,6 +69,32 @@ impl Gen<'_, '_> {
         };
         self.line(b, t);
         Ok(Some(slots))
+    }
+
+    /// `scala.runtime.Arrays.newArray(classOf[E], classOf[A], Array(n, ..))` with `args` as a new
+    /// array of type `A` with the lengths `n, ..` of its outer dimensions, as `Array.ofDim[E](n,
+    /// ..)` makes it (dotty's `mkArrayConstructorCall`); `None` for other arguments.
+    fn new_array(&mut self, b: &mut Body, args: List) -> Result<Option<i32>> {
+        let &[_, class, lengths] = self.l.tpd.items(args) else { return Ok(None) };
+        let (&Tree::ClassLiteral { tpe }, &Tree::SeqLiteral { elems, .. }) =
+            (self.l.tpd.tree(class), self.l.tpd.tree(lengths))
+        else {
+            return Ok(None);
+        };
+        let array = descriptor(&self.l.u.erase(tpe));
+        let lengths = self.l.tpd.items(elems).to_vec();
+        let dims = array.bytes().take_while(|&c| c == b'[').count();
+        let Some(n) = u8::try_from(lengths.len()).ok().filter(|&n| n > 0 && usize::from(n) <= dims) else {
+            return Ok(None);
+        };
+        for length in lengths {
+            self.operand(b, length, Kind::Int)?;
+        }
+        match n {
+            1 => b.code.new_array(b.pool, &array[1..]),
+            _ => b.code.multi_new_array(b.pool, &array, n),
+        }
+        Ok(Some(1))
     }
 
     /// Array literal `t` of `elems`: the array, then each element stored.

@@ -429,6 +429,18 @@ fn matches_on_java_byte_constants_are_switches() {
     assert!(!text.contains("if_icmp"), "{text}");
 }
 
+/// `Array.ofDim` of several dimensions is a `multianewarray`, of one an `anewarray`, as dotty's.
+#[test]
+fn array_of_dims_is_a_new_array_instruction() {
+    let out = compile("ofdim");
+    let Some(text) = javap(&out, "ofdim.Matrices$") else { return };
+    for expected in [", 2 // class \"[[J\"", ", 3 // class \"[[[Ljava/lang/String;\"", "anewarray"] {
+        let squeezed = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(squeezed.contains(expected), "{expected} in\n{text}");
+    }
+    assert!(!text.contains("scala/runtime/Arrays"), "{text}");
+}
+
 #[test]
 fn raw_pointers_are_ordinary_classes() {
     let out = compile_with("rawtypes", &[&root().join(NATIVELIB)]);

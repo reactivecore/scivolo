@@ -75,6 +75,7 @@ pub const ATHROW: u8 = 0xbf;
 pub const MONITORENTER: u8 = 0xc2;
 pub const MONITOREXIT: u8 = 0xc3;
 pub const WIDE: u8 = 0xc4;
+pub const MULTIANEWARRAY: u8 = 0xc5;
 pub const IFNULL: u8 = 0xc6;
 pub const IFNONNULL: u8 = 0xc7;
 pub const GOTO_W: u8 = 0xc8;
