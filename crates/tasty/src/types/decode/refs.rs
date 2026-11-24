@@ -19,25 +19,19 @@ impl Decoder<'_> {
         }
     }
 
-    /// The prefix of the type reference at `id`; an object as its class if the decoder refers to
-    /// members of packages through their `this`, as a class file refers to a static nested class.
+    /// The prefix of the type reference at `id`; an object of the file as its class if the
+    /// decoder refers to members of packages through their `this`, as a class file refers to a
+    /// static nested class.
     pub fn type_prefix(&mut self, id: NodeId) -> TypeId {
         let prefix = self.prefix(id);
-        if !self.package_this {
+        let Type::Sym(Some(outer), _) = *self.types.get(prefix) else { return prefix };
+        let path = self.ast.deref(self.ast.kids(id)[0]);
+        if !self.package_this || self.ast.tag(path) != TERMREFsymbol {
             return prefix;
         }
-        let (outer, object) = match *self.types.get(prefix) {
-            Type::TermRef(p, name) => (p, self.types.name(name).to_owned()),
-            Type::Sym(Some(p), _) => {
-                let path = self.ast.deref(self.ast.kids(id)[0]);
-                let def =
-                    (self.ast.tag(path) == TERMREFsymbol).then(|| self.ast.at(self.ast.node(path).a as u32));
-                let Some(Some(def)) = def else { return prefix };
-                (p, self.text(def).to_owned())
-            }
-            _ => return prefix,
-        };
-        let class = self.types.intern_name(&crate::symbols::module_class_name(&object));
+        let Some(def) = self.ast.at(self.ast.node(path).a as u32) else { return prefix };
+        let class = crate::symbols::module_class_name(self.text(def));
+        let class = self.types.intern_name(&class);
         self.types.intern(Type::TypeRef(outer, class))
     }
 
