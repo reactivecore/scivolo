@@ -30,9 +30,9 @@ enum Callee {
 /// Sets the captured values and `this` of `functions` of `class`, whose methods have the bodies
 /// `roots`, local classes lifted into `class` if `in_class`, those of `pending` using values where
 /// they were defined and passed them where created. A function calling one of `capturing`, the
-/// local methods of enclosing classes with the values they capture, takes the constructor
-/// parameters standing for them if it is in the constructor, else reads them from fields of
-/// `class`, so it needs `this` (dotty's `narrowLogicOwner` of `markFree`).
+/// local methods of enclosing classes with the values they capture, needs `this` (dotty's
+/// `narrowLogicOwner` of `markFree`) and takes the constructor parameters standing for them if it
+/// is in the constructor, else reads them from fields of `class`.
 pub fn dependencies(
     l: &mut Lower,
     functions: &mut [Function],
@@ -92,10 +92,10 @@ pub fn dependencies(
                     continue;
                 }
                 if let Some(values) = capturing.get(&s) {
-                    match ctor_params(l, &functions[i], class, values) {
-                        Some(params) => params.into_iter().for_each(|p| _ = mark_free(l, functions, p, i)),
-                        None => functions[i].this = true,
+                    for p in ctor_params(l, &functions[i], class, values).unwrap_or_default() {
+                        mark_free(l, functions, p, i);
                     }
+                    functions[i].this = true;
                     continue;
                 }
                 let owner = l.u.symbol(s).owner;

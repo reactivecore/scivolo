@@ -20,8 +20,22 @@ class M:
     def g(x: Int) = x + n
     new AnyRef { List(1).foreach(x => c = g(x)) }
 
+class MatchType(val k: Int):
+  private var ctx: List[Int] = Nil
+
+  def reduced(scale: Int): List[Int] =
+    def info(x: Int): Int = x * scale + k
+    new Traverser:
+      var footprint: Set[Int] = Set()
+      def traverse(x: Int) = footprint += x
+      traverse(1)
+      traverse(2)
+      for x <- footprint do ctx = info(x) :: ctx
+    ctx
+
 @main def ctorlambdacaptures(): Unit =
   println(run(10, "v"))
   val m = M()
   m.f(41)
   println(m.c)
+  println(MatchType(5).reduced(10))
