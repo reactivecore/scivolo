@@ -221,6 +221,23 @@ fn values_of_one_rhs_share_a_written_tree_whose_parts_they_share_but_not_an_inse
 }
 
 #[test]
+fn a_typed_pattern_s_variable_has_the_simplified_pattern_type_and_its_wildcard_the_written_one() {
+    let source = "import java.util.{Collection, RandomAccess}\nobject P {\n  \
+                  def g(t: Collection[String]): Int = t match {\n    \
+                  case l: java.util.List[String] with RandomAccess @unchecked => l.size()\n    case _ => 0\n  }\n}";
+    let Some(out) = lowered(&[SourceFile::new("p.scala", source)]) else { return };
+    let shown = shown_ast(&out.tasty[0].bytes);
+    let mut lines = shown.lines().skip_while(|l| !l.contains("BIND l@")).skip(1);
+    let bind = lines.next().unwrap_or_else(|| panic!("{shown}"));
+    let wildcard = lines.find(|l| l.contains("IDENT _:")).unwrap_or_else(|| panic!("{shown}"));
+    assert!(bind.trim() == "(java.util.RandomAccess & java.util.List[scala.Predef.String])", "{shown}");
+    assert!(
+        wildcard.contains("List[scala.Predef.String] & java.util.RandomAccess @new unchecked"),
+        "{shown}"
+    );
+}
+
+#[test]
 fn a_method_a_refinement_of_the_qualifier_gives_is_selected_from_it_by_the_refined_signature() {
     let source = "trait A { def owner(): AnyRef }\nclass C {\n  \
                   private def a = new A { override def owner(): String = \"o\" }\n  def f: AnyRef = a.owner()\n}";
