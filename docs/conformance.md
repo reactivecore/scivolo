@@ -1390,12 +1390,12 @@ changes (`SHAREDterm` to the first expansion; ours copies them); a match type al
 sharing, not accepted (`just lib-tasty javalib`, groups in `tmp/lib/javalib/tasty-groups.txt`):
 the bounds a typed pattern's wildcard takes from the selector are other types than dotty's
 (`PriorityQueue`, `PriorityBlockingQueue`) or, equal, an alias where dotty keeps bounds
-(`ScheduledThreadPoolExecutor`); a reference to a library object is not shared
-(`ConcurrentLinkedDeque`: `stdatomic`), nor the prefix of an annotation argument's element type
-(`Striped64`); `stackalloc`/`alloc` inline calls (`File`, `PosixFileAttributeViewImpl`,
-`WindowsDosFileAttributeView`); and single files (`ProcessExitCheckerFreeBSD`, `Files`,
-`ConcurrentHashMap`, `ForkJoinTask`, `FileHelpers`, `WindowsPath`, `WindowsUserPrincipal`,
-`WindowsUserPrincipalLookupService`).
+(`ScheduledThreadPoolExecutor`); a typed pattern's annotated type is shared with the type
+argument inferred from it where dotty pickles a new type sharing only the annotation tree
+(`PosixFileAttributeViewImpl`); a wildcard argument of `Comparable`, which Scala Native defines
+as `_Comparable[A]`, is bounded by `Any` where dotty takes the JDK's `<FromJavaObject>`, and the
+prefix of a JDK stub's static nested class is its companion object where dotty's is the
+companion's class (`ConcurrentHashMap`).
 
 `just lib-compile scalalib` lowers each file of Scala Native's scalalib alone against Scala's
 library, its `LazyVals` replaced by Scala Native's (`scripts/scalalib_sources.py`). As in Scala
