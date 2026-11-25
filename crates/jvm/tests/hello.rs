@@ -1115,7 +1115,7 @@ fn the_library_sees_the_jdk_17_api() {
 }
 
 /// Runs scivolo-jvm `--scalalib` on `files` (name, code) as the whole library into
-/// tmp/jvm-test/`name`-out, with Scala Native's jars but no Scala library to be found.
+/// tmp/jvm-test/`name`-out, with Scala Native's nativelib (ADR 0146) but no other jar to be found.
 fn library_alone(name: &str, files: &[(&str, &str)]) -> (PathBuf, Output) {
     let sources = written(name, files);
     let out = root().join(format!("tmp/jvm-test/{name}-out"));
@@ -1123,10 +1123,8 @@ fn library_alone(name: &str, files: &[(&str, &str)]) -> (PathBuf, Output) {
     let libs = root().join(format!("tmp/jvm-test/{name}-libs"));
     let _ = std::fs::remove_dir_all(&libs);
     std::fs::create_dir_all(&libs).expect("the libs directory");
-    for lib in ["nativelib", "clib", "posixlib"] {
-        let jar = libs::jar(lib).expect("Scala Native's libraries");
-        std::fs::copy(&jar, libs.join(jar.file_name().expect("a file name"))).expect("copying a jar");
-    }
+    let jar = libs::jar("nativelib").expect("Scala Native's nativelib");
+    std::fs::copy(&jar, libs.join(jar.file_name().expect("a file name"))).expect("copying nativelib");
     let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
     command.env("SCIVOLO_LIBS", &libs).env("COURSIER_CACHE", &libs).env("HOME", &libs);
     let run = command.args(["--scalalib", "-d"]).arg(&out).args(&sources).output();
