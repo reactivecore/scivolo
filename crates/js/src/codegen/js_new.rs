@@ -36,9 +36,9 @@ impl Gen<'_, '_> {
                 let kept =
                     args.iter().enumerate().filter(|(i, _)| !captures.get(*i).copied().unwrap_or(false));
                 let kept: Vec<TNodeId> = kept.map(|(_, &a)| a).collect();
-                (value, self.gen_js_args(ctor, &kept)?)
+                (value, self.gen_js_args(ctor, &kept, &pos)?)
             }
-            _ => (self.load_js_constructor(class, at, &pos)?, self.gen_js_args(ctor, args)?),
+            _ => (self.load_js_constructor(class, at, &pos)?, self.gen_js_args(ctor, args, &pos)?),
         };
         Ok(Tree::new(TreeKind::JsNew { ctor: Box::new(ctor_value), args }, pos))
     }

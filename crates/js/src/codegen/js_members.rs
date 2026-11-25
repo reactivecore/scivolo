@@ -130,7 +130,7 @@ impl Gen<'_, '_> {
         let boxed = match self.is_parameterless(m) {
             true => value,
             false => {
-                let args = self.gen_js_args(m, args)?;
+                let args = self.gen_js_args(m, args, &pos)?;
                 Tree::new(TreeKind::JsFunctionApply { fun: Box::new(value), args }, pos.clone())
             }
         };

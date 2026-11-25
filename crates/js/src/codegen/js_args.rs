@@ -33,13 +33,18 @@ impl Gen<'_, '_> {
     /// Generates the arguments `args` of a call of JS member `m` (dotty's `genActualJSArgs`): each
     /// boxed to a JS value, the elements of an array literal passed to a repeated parameter one by
     /// one, `Nil` as none, another sequence spread; a default argument is left out at the end and
-    /// `undefined` before another. Refuses a value class.
-    pub fn gen_js_args(&mut self, m: SymbolId, args: &[TNodeId]) -> Result<Vec<TreeOrJsSpread>> {
+    /// `undefined` at the call's position `pos` before another. Refuses a value class.
+    pub fn gen_js_args(
+        &mut self,
+        m: SymbolId,
+        args: &[TNodeId],
+        pos: &Position,
+    ) -> Result<Vec<TreeOrJsSpread>> {
         let repeated = self.repeated_params(m);
         let mut out = Vec::new();
         for (i, &a) in args.iter().enumerate() {
             if self.is_js_default_param_call(a) {
-                out.push(Err(self.pos_of(a)));
+                out.push(Err(pos.clone()));
                 continue;
             }
             match repeated.get(i).copied().unwrap_or(false) {

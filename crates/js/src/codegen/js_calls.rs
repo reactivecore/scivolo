@@ -47,8 +47,8 @@ impl Gen<'_, '_> {
             return self.apply_static(member, all, &pos);
         }
         let receiver = self.gen_receiver(receiver)?;
-        let args = self.gen_js_args(member, args)?;
         let pos = self.pos_of(t);
+        let args = self.gen_js_args(member, args, &pos)?;
         self.gen_js_call(JsCall { at, pos, member, receiver, args }, stat)
     }
 
@@ -76,7 +76,7 @@ impl Gen<'_, '_> {
         }
         let superclass = self.superclass(self.class.expect("a class"));
         let super_class = Box::new(self.load_js_constructor(superclass, at, &pos)?);
-        let args = self.gen_js_args(member, args)?;
+        let args = self.gen_js_args(member, args, &pos)?;
         let receiver = JsReceiver::Super { super_class, receiver };
         self.gen_js_call(JsCall { at, pos, member, receiver, args }, stat)
     }

@@ -92,11 +92,11 @@ impl Gen<'_, '_> {
         let tree = |kind| Tree::new(kind, pos.clone());
         Ok(Some(match code {
             JsPrimitive::DynNew => {
-                let mut args = self.gen_js_args(m, &args)?.into_iter();
+                let mut args = self.gen_js_args(m, &args, &pos)?.into_iter();
                 let Some(TreeOrJsSpread::Tree(ctor)) = args.next() else { unreachable!("a JS class") };
                 tree(TreeKind::JsNew { ctor: Box::new(ctor), args: args.collect() })
             }
-            JsPrimitive::ArrCreate => tree(TreeKind::JsArrayConstr(self.gen_js_args(m, &args)?)),
+            JsPrimitive::ArrCreate => tree(TreeKind::JsArrayConstr(self.gen_js_args(m, &args, &pos)?)),
             JsPrimitive::TypeOf => {
                 let arg = self.gen_expr(args[0])?;
                 let typeof_ = match arg.kind {
