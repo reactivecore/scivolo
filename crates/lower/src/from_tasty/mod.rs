@@ -3,6 +3,7 @@
 //   compiler/src/dotty/tools/dotc/fromtasty/ReadTasty.scala
 //! The NIR of a library's TASTy files, as dotty's `-from-tasty` run compiles them.
 
+mod java_types;
 mod source;
 
 use crate::units::at_point;
@@ -36,15 +37,45 @@ impl<'a> FromTasty<'a> {
     /// of its top-level classes and objects, as dotty's `-from-tasty` run does
     /// (`TASTYRun`, `ReadTasty.readTASTY`) with Scala Native's phases: reads it whole
     /// (`unpickle::top_level`), expands its inline calls (`Units::finish_unpickled`), then runs
-    /// the lowering. A member whose body is not read throws `java.lang.InternalError` with why.
-    /// Refused, with the name: no such file, a file without positions, a refused read, a macro
-    /// call, or an inline call or tree the inlining or lowering does not support.
+    /// the lowering. A member whose body is not read, and a macro call, throw
+    /// `java.lang.InternalError` with why. Refused, with the name: no such file, a file without
+    /// positions, a refused read, or an inline call or tree the inlining or lowering does not
+    /// support.
     pub fn compile(&mut self, top: &str) -> Result<Vec<NirFile>, Refusal> {
         let mut u = (self.open)();
         let run = catch_unwind(AssertUnwindSafe(|| lowered(&mut u, top)));
         let lowered = run.unwrap_or_else(|panic| Err(crate::output::panicked(&*panic)));
         lowered.map_err(|what| Refusal { what: format!("{what} ({top})"), diags: Diagnostics::default() })
     }
+
+    /// Compiles the Java interface of top-level name `top` read from a class file into its NIR
+    /// file, as a Scala trait of its abstract methods (`java_types::interface_tree`). Refused,
+    /// with the name: a class, a member with code, or what the lowering does not support.
+    pub fn compile_java(&mut self, top: &str) -> Result<Vec<NirFile>, Refusal> {
+        let mut u = (self.open)();
+        let run = catch_unwind(AssertUnwindSafe(|| java_lowered(&mut u, top)));
+        let lowered = run.unwrap_or_else(|panic| Err(crate::output::panicked(&*panic)));
+        lowered.map_err(|what| Refusal { what: format!("{what} ({top})"), diags: Diagnostics::default() })
+    }
+}
+
+/// The NIR file of the Java interface of top-level name `top` in `u`, or why not.
+fn java_lowered(u: &mut Universe, top: &str) -> Result<Vec<NirFile>, String> {
+    let (mut tpd, mut names, mut fresh) = (Tpd::default(), Names::default(), FreshNames::default());
+    let root = java_types::interface_tree(u, &mut tpd, &mut names, top)?;
+    let src = syntax::source::SourceFile::new(format!("{}.class", top.replace('.', "/")), String::new());
+    let cfgs = [Config::from_options(&[])];
+    let mut diags = Diagnostics::default();
+    let generate = (Backend::Native, crate::codegen::unit);
+    crate::lower_trees(
+        u,
+        (&mut tpd, &mut diags),
+        root,
+        (&mut names, &mut fresh),
+        (Sources::one(&src), &cfgs),
+        generate,
+    )
+    .map_err(|e| format!("the lowering does not support {}", e.what))
 }
 
 /// The NIR files of the TASTy file of top-level name `top` in `u`, or why not.

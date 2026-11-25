@@ -927,8 +927,8 @@ legacy-fixture:
     scala-cli --power compile --quiet --scala 3.3.3 --server=false \
         --scalac-option -sourceroot --scalac-option {{ justfile_directory() }} \
         --workspace tmp/macro-fixture/ws33 -d tmp/macro-fixture/out33 \
-        tests/macros/lib/Legacy33.scala tests/macros/lib/legacy/Here.scala tests/macros/lib/legacy/Marker.java
-    javac --release 17 -d tmp/macro-fixture/out33 tests/macros/lib/legacy/Marker.java
+        tests/macros/lib/Legacy33.scala tests/macros/lib/legacy/*.scala tests/macros/lib/legacy/*.java
+    javac --release 17 -d tmp/macro-fixture/out33 tests/macros/lib/legacy/*.java
     cp tests/macros/lib/legacy/Messages.properties tmp/macro-fixture/out33/legacy/
     (cd tmp/macro-fixture/out33 && zip -q -X -r {{ justfile_directory() }}/tests/macros/lib/legacy33.jar . -i '*/' '*.tasty' '*.class' '*.properties')
 

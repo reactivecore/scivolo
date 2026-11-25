@@ -76,6 +76,16 @@ object Legacy:
       def next(): Int = { spent = true; 7 }
     Expr(once.sum)
 
+  inline def greeted: String = ${ greetedImpl }
+  def greetedImpl(using Quotes): Expr[String] =
+    val greeter: Greeter = name => "hi " + name
+    Expr(greeter.greet("java"))
+
+  inline def defaulted: String = ${ defaultedImpl }
+  def defaultedImpl(using Quotes): Expr[String] =
+    val d: Defaulted = new Defaulted {}
+    Expr(d.name())
+
   def lined: Int = Here.line
 
   inline def reached: Int = ${ reachedImpl }

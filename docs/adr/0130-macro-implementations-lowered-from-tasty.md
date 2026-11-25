@@ -20,8 +20,13 @@ compiled before (ADR 0112). TASTy holds the bodies after `PostTyper`, before `In
   refused as "a macro implementation the VM cannot run: …" also when the macro caught it. A
   file refused whole is a missing class, and the expansion that missed it is refused as "a macro
   implementation read from TASTy: <reason> (<class>)", also when the macro caught the error. A
-  name without TASTy keeps the missing-class error. Macro calls inside such a file are refused
-  (no nested expansion while the VM runs).
+  macro call inside such a file (TASTy holds it unexpanded) becomes such a throw of "a macro
+  call in a macro implementation read from TASTy" (no nested expansion while the VM runs), so
+  only an expansion reaching it is refused, as `Position.here` in ScalaTest's `Assertions`.
+- **Java interfaces** of the `--cp` entries without TASTy (`org.scalatest.compatible.Assertion`)
+  are lowered from their class files as a Scala trait of their abstract methods, the NIR its
+  Scala Native build has; one with a default or static method, a field or a generic method, and
+  a Java class, are refused whole. Other names without TASTy keep the missing-class error.
 - **TASTy of older compilers** is read as dotty 3.9's `TreeUnpickler` reads it: the source path
   from the Positions section when there is no `SOURCEFILE` attribute (before 3.4), quote
   patterns encoded as `QuoteMatching` extractors (before 3.5) decoded into quote patterns
@@ -47,10 +52,14 @@ compiled before (ADR 0112). TASTy holds the bodies after `PostTyper`, before `In
   with its nested files, so a rebuilt directory would be served stale NIR.
 - Class directories left to `--macro-cp`: rejected, a macro compiled for the JVM in a directory
   would be refused where dotty runs it.
+- Nested macro calls refused with their file: rejected, it refuses every macro of a file with
+  one inline macro call anywhere (ScalaTest's assertions).
+- Java interfaces as overlay traits of the libraries that need them: rejected, a patch per
+  library; Java code (class bodies, default methods) stays out of reach either way.
 
 ## Consequences
-- A macro sees Scala Native's library, as with `--macro-cp` (ADR 0112); Java and Scala 2
-  callees have no TASTy and stay missing classes.
+- A macro sees Scala Native's library, as with `--macro-cp` (ADR 0112); Java classes with code
+  and Scala 2 callees have no TASTy and stay missing classes.
 - A macro defined in a `--cp` class directory pays its lowering on every compile.
 - play-json 3.0.6 (TASTy of Scala 3.3.3) `Json.format` and usql 0.6.0 `derives SqlTabular`
   expand from their jars alone (`just from-tasty-libs`).

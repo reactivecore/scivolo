@@ -87,8 +87,9 @@ impl TastyNir {
         }
     }
 
-    /// Lowers or reads from the cache the TASTy file `tasty` of the source `at`; records why not.
-    fn lower(&mut self, at: usize, tasty: &str) {
+    /// Lowers or reads from the cache the TASTy file `tasty` of the source `at`, or its Java class
+    /// file if `java`; records why not.
+    fn lower(&mut self, at: usize, tasty: &str, java: bool) {
         let Some(source) = self.sources.as_ref().and_then(|s| s.get(at)) else { return };
         let why = match source.cache().map_or(Cached::Absent, |c| c.state(tasty)) {
             Cached::Lowered => return,
@@ -102,7 +103,10 @@ impl TastyNir {
                     u.use_java_classfiles(&read).unwrap_or_else(|e| panic!("{e:?}"));
                     u
                 };
-                let compiled = catch_unwind(AssertUnwindSafe(|| FromTasty::new(&mut open).compile(tasty)));
+                let compiled = catch_unwind(AssertUnwindSafe(|| {
+                    let mut from = FromTasty::new(&mut open);
+                    if java { from.compile_java(tasty) } else { from.compile(tasty) }
+                }));
                 let why = match compiled {
                     Ok(Ok(files)) => {
                         let files: Vec<(String, Vec<u8>)> =
@@ -125,15 +129,21 @@ impl TastyNir {
         self.refused.insert(tasty.to_owned(), why);
     }
 
-    /// The source and top-level name of the TASTy file that defines NIR top-level name `top`.
-    fn tasty_of(&mut self, top: &str) -> Option<(usize, String)> {
+    /// The source and top-level name of the TASTy file that defines NIR top-level name `top`, and
+    /// whether it is a Java class file instead: that of `top`, a top-level class without TASTy.
+    fn tasty_of(&mut self, top: &str) -> Option<(usize, String, bool)> {
         let (paths, jars) = (&self.source_paths, &self.jars);
         let sources =
             self.sources.get_or_insert_with(|| paths.iter().filter_map(|p| Source::open(p, jars)).collect());
-        tasty_names(top).into_iter().find_map(|name| {
+        let tasty = tasty_names(top).into_iter().find_map(|name| {
             let rel = format!("{}.tasty", name.replace('.', "/"));
             let at = sources.iter().position(|s| s.holds(&rel))?;
-            Some((at, name.to_owned()))
+            Some((at, name.to_owned(), false))
+        });
+        tasty.or_else(|| {
+            let rel = format!("{}.class", top.replace('.', "/"));
+            let at = sources.iter().position(|s| s.holds(&rel)).filter(|_| !top.contains('$'))?;
+            Some((at, top.to_owned(), true))
         })
     }
 }
@@ -143,9 +153,9 @@ impl vm::MissingClasses for TastyNir {
         if let Some(bytes) = self.lowered.remove(top) {
             return Some(bytes);
         }
-        let (at, tasty) = self.tasty_of(top)?;
+        let (at, tasty, java) = self.tasty_of(top)?;
         if self.done.insert(tasty.clone()) {
-            self.lower(at, &tasty);
+            self.lower(at, &tasty, java);
         } else if let Some(why) = self.refused.get(&tasty) {
             self.refusals.push(why.clone());
         }
