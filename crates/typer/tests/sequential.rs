@@ -161,6 +161,18 @@ fn type_patterns_against_unions_of_related_classes_are_refused() {
 }
 
 #[test]
+fn refusals_of_completions_in_retracted_attempts_are_kept() {
+    let Some(mut u) = universe() else { return };
+    let text = "class Box[T](val v: T); object IntBox extends Box[Int](1)
+        object O { def g = C().f(IntBox); class C {
+        def f(u: Box[Int] | IntBox.type) = u match { case b: Box[t] => b.v; case _ => 0 } } }";
+    assert_eq!(
+        type_unit(&mut u, &mut Units::default(), "c.scala", text),
+        Err("unsupported type pattern against a union of related classes".to_owned())
+    );
+}
+
+#[test]
 fn overloads_ambiguous_with_an_apply_of_a_result() {
     let Some(mut u) = universe() else { return };
     let mut units = Units::default();
