@@ -466,6 +466,17 @@ fn given_imports_from_the_missing_scala_native_api_supply_no_names() {
     assert!(stderr.contains("nativegivens.scala:4:15"), "{stderr}");
 }
 
+/// A named argument of a constant type, `a = { 1 + 1 }`, stays in place when the arguments are
+/// lifted, as dotty's `LiftComplex`: `main` stores no `Int` local.
+#[test]
+fn named_constant_arguments_are_not_lifted() {
+    let out = compile("liftedconstants");
+    let Some(main) = javap(&out, "liftedconstants$") else { return };
+    let main = plain(&main);
+    assert!(main.contains("invokevirtual // Method describe:(I)Ljava/lang/String; astore_3"), "{main}");
+    assert!(!main.contains("istore"), "{main}");
+}
+
 /// A match on Java's `byte` constants is a switch, as dotty's.
 #[test]
 fn matches_on_java_byte_constants_are_switches() {

@@ -43,10 +43,11 @@ impl Typer<'_> {
         expr_purity(self, tree) & IDEMPOTENT == IDEMPOTENT
     }
 
-    /// Tells whether `tree` is a path whose evaluation has no effect, as `a.b` of stable values
-    /// (dotty's `isPurePath`).
+    /// Tells whether `tree` is a path whose evaluation has no effect, as `a.b` of stable values,
+    /// or a pure expression of a constant type, as `{ 1 + 1 }` (dotty's `isPurePath`).
     pub fn is_pure_path(&mut self, tree: TNodeId) -> bool {
-        expr_purity(self, tree) == PURE_PATH
+        let p = expr_purity(self, tree);
+        if has_constant_type(&self.tpd, self.u, tree) { p & PURE == PURE } else { p == PURE_PATH }
     }
 }
 
