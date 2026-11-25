@@ -4,8 +4,9 @@
 //! of inner classes).
 
 use super::constructor_of::{constructor_of, runtime_method};
-use super::explicit_locals::add_locals;
-use super::explicit_news::wrap_news;
+use super::explicit_locals::{LocalClassValue, add_locals};
+use super::explicit_news::{js_class_value, wrap_news};
+use super::explicit_supers::wrap_super_calls;
 use super::is_js_type;
 use crate::definitions::{applied, symbol, type_ref};
 use crate::phases::getters::is_param_accessor;
@@ -24,9 +25,9 @@ pub const JS_CLASS_FIELD_SUFFIX: &str = "$jsname";
 /// `ExplicitJSClasses`): before each JS class `C` of a Scala class, a field `C$jsname` of
 /// `runtime.createInnerJSClass(classOf[C], js.constructorOf[Parent])` at the end of the member
 /// before; after each local one a local of its value (`add_locals`); each `new` of one wrapped
-/// in `runtime.withContextualJSClassValue(value, …)`. Refuses a JS class extending an inner or
-/// local JS class, a JS class in a trait, a JS class or a JS object, a generic local JS class,
-/// and a `new` of an inner JS class of a prefix that is no path or of a local one in itself.
+/// in `runtime.withContextualJSClassValue(value, …)`. Refuses a JS class in a trait, a JS class
+/// or a JS object, a generic local JS class, and a `new` of an inner JS class of a prefix that is
+/// no path or of a local one in itself.
 pub fn transform(l: &mut Lower, root: TNodeId) -> Result<()> {
     let templates = l.tpd.fold(Vec::new(), root, &mut |mut out, t| {
         if let Some(c) = l.tpd.sym(t).filter(|_| matches!(l.tpd.tree(t), Tree::TypeDef { .. }))
@@ -40,7 +41,8 @@ pub fn transform(l: &mut Lower, root: TNodeId) -> Result<()> {
         add_fields(l, td, class)?;
     }
     let locals = add_locals(l, root)?;
-    wrap_news(l, root, &locals)
+    wrap_news(l, root, &locals)?;
+    wrap_super_calls(l, root, &locals)
 }
 
 /// Tells whether class `c` is an inner JS class: a JS class, not a trait or an object, of a
@@ -107,7 +109,7 @@ fn js_class_field(
     (class, inner): (SymbolId, SymbolId),
     (def, span): (TNodeId, Span),
 ) -> Result<TNodeId> {
-    let parent_class = static_parent(l, def)?;
+    let parent_value = parent_value(l, def, &[])?;
     let name = format!("{}{JS_CLASS_FIELD_SUFFIX}", l.u.symbol(inner).name);
     let flags = Flags::default().with(SYNTHETIC).with(ARTIFACT);
     let field = l.u.define(symbol(&name, Kind::Val, class, flags));
@@ -115,8 +117,6 @@ fn js_class_field(
     l.u.set_info(field, any_ref);
     let inner_tpe = type_ref(l.u, inner);
     let class_value = class_literal(l, inner_tpe);
-    let parent_tpe = type_ref(l.u, parent_class);
-    let parent_value = constructor_of(l, parent_tpe);
     let create = runtime_method(l, CREATE_INNER_JS_CLASS);
     let rhs = l.static_call(create, &[class_value, parent_value]);
     let rhs = l.with_span(rhs, span);
@@ -124,18 +124,31 @@ fn js_class_field(
     Ok(l.build().val_def(field, tpt, Some(rhs), span))
 }
 
-/// Determines the superclass of class definition `def` (dotty's `extractSuperTypeConstructor`);
-/// refuses a nested JS class.
-pub fn static_parent(l: &mut Lower, def: TNodeId) -> Result<SymbolId> {
+/// Builds the JS class value of the superclass of class definition `def` (dotty's
+/// `genJSConstructorOf` of `extractSuperTypeConstructor`): of an inner JS class its field in its
+/// prefix, of a local one its local among `locals`, else its constructor. Refuses an inner JS
+/// class of no stable prefix and a local one without local.
+pub fn parent_value(l: &mut Lower, def: TNodeId, locals: &[LocalClassValue]) -> Result<TNodeId> {
     let template = l.tpd.class_template(def).expect("a class template");
     let parent = l.tpd.items(template.parents)[0];
     let parent_tpe = l.tpd.tpe(parent);
     let parent_class = l.class_of(parent_tpe).expect("a parent class");
-    let owner = l.u.symbol(parent_class).owner.expect("a class's owner");
-    match l.u.is_local(parent_class) || !l.u.is_static_owner(owner) {
-        true => unsupported(l.tpd.span(def), "a JS class extending a nested JS class on Scala.js"),
-        false => Ok(parent_class),
+    if let Some(v) = locals.iter().find(|v| v.class == parent_class) {
+        return Ok(l.ident(v.local, Span::NONE));
     }
+    if is_inner_js_class(l, parent_class) {
+        return match js_class_value(l, parent_tpe, parent_class, Span::NONE) {
+            Some(value) => Ok(value),
+            None => {
+                unsupported(l.tpd.span(def), "a JS class extending an inner JS class of no stable prefix")
+            }
+        };
+    }
+    if l.u.is_local(parent_class) {
+        return unsupported(l.tpd.span(def), "a JS class extending a local JS class of another scope");
+    }
+    let parent_tpe = type_ref(l.u, parent_class);
+    Ok(constructor_of(l, parent_tpe))
 }
 
 /// `classOf[tpe]`, without span.

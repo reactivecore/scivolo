@@ -144,13 +144,13 @@ impl Gen<'_, '_> {
         this: &str,
     ) -> Result<ClassDef> {
         let outer = (self.class.replace(class), std::mem::take(&mut self.delambdafy), self.method.take());
-        let outer_this = self.this_local.take();
+        let (outer_this, outer_value) = (self.this_local.take(), self.contextual_js_class.take());
         let outer_self = self.anon_self.replace(this.to_owned());
         let outer_file = self.file;
         let pos = self.pos_of(td);
         let def = self.gen_non_native_js_class(td, class, &pos);
         (self.class, self.delambdafy, self.method) = outer;
-        self.this_local = outer_this;
+        (self.this_local, self.contextual_js_class) = (outer_this, outer_value);
         self.anon_self = outer_self;
         self.file = outer_file;
         def

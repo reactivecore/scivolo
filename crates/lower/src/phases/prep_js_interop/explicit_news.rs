@@ -20,7 +20,8 @@ const WITH_CONTEXTUAL_JS_CLASS_VALUE: &str = "withContextualJSClassValue";
 /// Wraps each `new p.C(args)` of an inner JS class `C` of unit `root` in
 /// `withContextualJSClassValue(p.C$jsname, new p.C(args))`, and each of a local JS class of
 /// `locals`, each with the local holding its value, in that of its local (dotty's
-/// `transformApply`), the value at the start of the `new`. Refuses a prefix that is no path and
+/// `transformApply`), the value at the start of the `new`; not a superclass's constructor call.
+/// Refuses a prefix that is no path and
 /// a `new` of a local JS class in its own definition or a fake `new` of it.
 pub fn wrap_news(l: &mut Lower, root: TNodeId, locals: &LocalClassValues) -> Result<()> {
     let news = l.tpd.fold(Vec::new(), root, &mut |mut out, t| {
@@ -31,8 +32,15 @@ pub fn wrap_news(l: &mut Lower, root: TNodeId, locals: &LocalClassValues) -> Res
         }
         out
     });
-    let funs: Vec<TNodeId> = news.iter().map(|&(_, fun, _)| fun).collect();
-    let wrapped = news.into_iter().filter(|(t, ..)| !funs.contains(t) && !locals.fake_news.contains(t));
+    let mut skipped: Vec<TNodeId> = news.iter().map(|&(_, fun, _)| fun).collect();
+    skipped.extend(locals.fake_news.iter().copied());
+    skipped.extend(l.tpd.fold(Vec::new(), root, &mut |mut out, t| {
+        if let Tree::Template { parents, .. } = *l.tpd.tree(t) {
+            out.extend(l.tpd.items(parents).iter().copied());
+        }
+        out
+    }));
+    let wrapped = news.into_iter().filter(|(t, ..)| !skipped.contains(t));
     for (t, _, new) in wrapped.collect::<Vec<_>>() {
         let class_tpe = l.tpd.tpe(new);
         let Some(class) = l.class_of(class_tpe) else { continue };
@@ -97,7 +105,7 @@ fn new_of(l: &Lower, mut fun: TNodeId) -> Option<TNodeId> {
 
 /// Builds `p.C$jsname` at `span` of inner JS class `class` of type `tpe` with prefix `p`, if `p`
 /// is a path.
-fn js_class_value(l: &mut Lower, tpe: TypeId, class: SymbolId, span: Span) -> Option<TNodeId> {
+pub fn js_class_value(l: &mut Lower, tpe: TypeId, class: SymbolId, span: Span) -> Option<TNodeId> {
     let prefix = prefix_of(l, tpe)?;
     let path = path_tree(l, prefix, span)?;
     let owner = l.u.symbol(class).owner.expect("a class's owner");
@@ -138,7 +146,7 @@ fn path_tree(l: &mut Lower, t: TypeId, span: Span) -> Option<TNodeId> {
 }
 
 /// Makes call `t` of a constructor `withContextualJSClassValue[T](value, t)`.
-fn wrap(l: &mut Lower, t: TNodeId, value: TNodeId) {
+pub fn wrap(l: &mut Lower, t: TNodeId, value: TNodeId) {
     let node = l.tpd.get(t);
     let (tree, span, tpe, sym) = (node.tree.clone(), node.span, node.tpe, node.sym);
     let copy = l.tpd.node(tree, span, tpe, sym);

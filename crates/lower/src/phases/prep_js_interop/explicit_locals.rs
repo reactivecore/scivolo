@@ -4,8 +4,8 @@
 //! The JS class values of local JS classes made explicit (dotty's `ExplicitJSClasses`, step (C),
 //! and `AddLocalJSFakeNews`).
 
-use super::constructor_of::{constructor_of, runtime_method};
-use super::explicit_classes::{class_literal, js_class_of, static_parent};
+use super::constructor_of::runtime_method;
+use super::explicit_classes::{class_literal, js_class_of, parent_value};
 use crate::definitions::{symbol, type_ref};
 use crate::phases::array_wraps::array_of;
 use crate::{Lower, Result, unsupported};
@@ -58,7 +58,7 @@ pub fn add_locals(l: &mut Lower, root: TNodeId) -> Result<LocalClassValues> {
             out.push(stat);
             let Some(c) = l.tpd.sym(stat).filter(|&c| is_local_js_class(l, c)) else { continue };
             if matches!(l.tpd.tree(stat), Tree::TypeDef { .. }) {
-                let (local, def) = class_value_def(l, c, (stat, &mut locals.fake_news))?;
+                let (local, def) = class_value_def(l, c, stat, &mut locals)?;
                 locals.values.push(LocalClassValue { class: c, local, def: stat });
                 out.push(def);
             }
@@ -79,14 +79,15 @@ pub fn is_local_js_class(l: &mut Lower, c: SymbolId) -> bool {
 }
 
 /// Generates the local holding the JS class value of local JS class `c` of definition `def`, at
-/// the end of it, its fake `new`s added to `fakes`.
+/// the end of it, its superclass's among `locals` if local, its fake `new`s added to them.
 fn class_value_def(
     l: &mut Lower,
     c: SymbolId,
-    (def, fakes): (TNodeId, &mut Vec<TNodeId>),
+    def: TNodeId,
+    locals: &mut LocalClassValues,
 ) -> Result<(SymbolId, TNodeId)> {
     let at = l.tpd.span(def);
-    let parent = static_parent(l, def)?;
+    let parent_value = parent_value(l, def, &locals.values)?;
     if !l.u.type_params(c).is_empty() {
         return unsupported(at, "a generic local JS class on Scala.js");
     }
@@ -99,9 +100,7 @@ fn class_value_def(
 
     let class_tpe = type_ref(l.u, c);
     let class_value = class_literal(l, class_tpe);
-    let parent_tpe = type_ref(l.u, parent);
-    let parent_value = constructor_of(l, parent_tpe);
-    let fake_news = fake_news(l, c, class_tpe, fakes);
+    let fake_news = fake_news(l, c, class_tpe, &mut locals.fake_news);
     let create = runtime_method(l, CREATE_LOCAL_JS_CLASS);
     let rhs = l.static_call(create, &[class_value, parent_value, fake_news]);
     let span = Span::at(at.end());

@@ -54,7 +54,8 @@ impl Gen<'_, '_> {
 
     /// Generates super call `t` of `fun` on `this` tree `qual` with `args` in a non-native JS
     /// class (dotty's `genJSSuperCall`): a method of `Object` or a private method as a Scala call,
-    /// else a JS call through the constructor of the super class.
+    /// else a JS call through the contextual JS class value, of a nested super class, or the
+    /// constructor of the super class.
     pub fn gen_js_super_call(
         &mut self,
         t: TNodeId,
@@ -74,8 +75,13 @@ impl Gen<'_, '_> {
             let args = std::iter::once(*receiver).chain(self.gen_args(member, args)?).collect();
             return self.apply_static(member, args, &pos);
         }
-        let superclass = self.superclass(self.class.expect("a class"));
-        let super_class = Box::new(self.load_js_constructor(superclass, at, &pos)?);
+        let super_class = match self.contextual_js_class.take() {
+            Some(value) => Box::new(value),
+            None => {
+                let superclass = self.superclass(self.class.expect("a class"));
+                Box::new(self.load_js_constructor(superclass, at, &pos)?)
+            }
+        };
         let args = self.gen_js_args(member, args, &pos)?;
         let receiver = JsReceiver::Super { super_class, receiver };
         self.gen_js_call(JsCall { at, pos, member, receiver, args }, stat)
