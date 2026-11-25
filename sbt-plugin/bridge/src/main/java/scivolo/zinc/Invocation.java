@@ -39,7 +39,7 @@ final class Invocation {
   final Path workingDirectory;
   /** The sources Zinc passed by their path as given to scivolo-jvm; the other listed ones lack. */
   final Map<String, VirtualFile> sources;
-  /** Whether Zinc's options ask for SemanticDB files, which Scivolo does not write. */
+  /** Whether Zinc's options ask for SemanticDB files (`-Xsemanticdb`), which Scivolo does not write. */
   final boolean semanticdbDropped;
 
   private Invocation(
@@ -75,10 +75,11 @@ final class Invocation {
         sourceRoot = Paths.get(options[++i]).toAbsolutePath();
       } else if (o.equals("-d") && i + 1 < options.length) {
         i++;
-      } else if (o.equals("-Xsemanticdb") || o.equals("-semanticdb-text")) {
+      } else if (o.equals("-Xsemanticdb") || o.equals("-Ysemanticdb")) {
         semanticdb = true;
-      } else if (o.equals("-semanticdb-target") && i + 1 < options.length) {
-        semanticdb = true;
+      } else if (o.equals("-semanticdb-text") || o.startsWith("-semanticdb-target:")) {
+        continue;
+      } else if (o.equals("-semanticdb-target")) {
         i++;
       } else if (o.equals("-encoding") && i + 1 < options.length) {
         String encoding = options[++i];

@@ -477,11 +477,12 @@ pub fn match_type_rules(v: SourceVersion) -> tasty::MatchTypeRules {
 }
 
 /// Refuses source version `3.0-migration`, which types as Scala 2 does (dotty's `migrateTo3`),
-/// and `-rewrite`, which patches the source where a migrating version warns.
+/// and `-rewrite` with a migrating source version, under which dotty patches the source where
+/// it would warn (`report.errorOrMigrationWarning`).
 pub fn check_source_version(cfg: &Config) -> Result<(), String> {
-    match (cfg.source_version.migrate_to_3(), cfg.rewrite) {
+    match (cfg.source_version.migrate_to_3(), cfg.rewrite && cfg.source_version.migrating) {
         (true, _) => Err("source version 3.0-migration".into()),
-        (_, true) => Err("-rewrite".into()),
+        (_, true) => Err("-rewrite with a migrating source version".into()),
         _ => Ok(()),
     }
 }

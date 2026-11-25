@@ -68,13 +68,21 @@ impl DerivedTypeTree {
         Some(t.u.info(var))
     }
 
-    /// A reference to the class named `name`: the class around the tree (dotty's watched
-    /// definition, which an inherited member of that name does not shadow), else the class the
-    /// name finds; a given class in an inline method completed.
+    /// A reference to the class named `name` (dotty's watched definition): the innermost class
+    /// around the tree if it has that name, else the class the name finds, else the companion
+    /// class of the innermost object around the tree; a given class in an inline method completed.
     fn class_type(&self, t: &mut Typer<'_>, name: &str) -> Option<TypeId> {
-        let c = match enclosing_class(t.u, self.ctx.owner, name) {
+        let enclosing = innermost_class(t.u, self.ctx.owner);
+        let own = enclosing.filter(|&c| !t.u.is_module_class(c) && t.u.symbol(c).name == name);
+        let c = match own {
             Some(c) => c,
-            None => t.class_named(name, self.ctx)?,
+            None => match t.class_named(name, self.ctx) {
+                Some(c) => c,
+                None => {
+                    let module = enclosing.filter(|&c| t.u.is_module_class(c))?;
+                    t.u.companion_class(module).filter(|&c| t.u.symbol(c).name == name)?
+                }
+            },
         };
         let inline_owner = t.u.symbol(self.ctx.owner).flags.has(tasty::tags::INLINE);
         if inline_owner && t.u.symbol(c).flags.has(tasty::tags::GIVEN) {
@@ -84,11 +92,11 @@ impl DerivedTypeTree {
     }
 }
 
-/// The innermost class named `name` among `owner` and its owners.
-fn enclosing_class(u: &Universe, owner: SymbolId, name: &str) -> Option<SymbolId> {
+/// The innermost class or object class among `owner` and its owners.
+fn innermost_class(u: &Universe, owner: SymbolId) -> Option<SymbolId> {
     let mut at = Some(owner);
     while let Some(o) = at {
-        if u.is_class(o) && !u.is_module_class(o) && u.symbol(o).name == name {
+        if u.is_class(o) {
             return Some(o);
         }
         at = u.symbol(o).owner;

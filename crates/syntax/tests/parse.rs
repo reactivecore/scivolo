@@ -221,3 +221,13 @@ fn scala3_keywords_are_identifiers_when_migrating() {
          This can be rewritten automatically under -rewrite -source 3.0-migration."
     );
 }
+
+#[test]
+fn rewrite_parses_what_dotty_rewrites() {
+    let old = "object A:\n  def f(x: Boolean) = if (x) 1 else 2\n";
+    assert_eq!(parse_with(old, &["-new-syntax", "-rewrite"]), parse(old));
+    assert!(parse_with(old, &["-new-syntax"]).contains("This construct is not allowed under -new-syntax"));
+    let indented = "object A {\n  def f =\n    val a = 1\n    a\n}\n";
+    assert_eq!(parse_with(indented, &["-no-indent", "-rewrite"]), parse(indented));
+    assert_ne!(parse_with(indented, &["-no-indent"]), parse(indented));
+}

@@ -98,7 +98,7 @@ pub enum KindProjector {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Config {
     pub source_version: SourceVersion,
-    /// `-no-indent` or `-old-syntax`.
+    /// `-no-indent`.
     pub no_indent: bool,
     /// `-indent`.
     pub indent: bool,
@@ -153,8 +153,11 @@ impl Config {
         v.is_at_least(SourceVersion::V3_8) || v.is_at_least(SourceVersion::V3_7) && self.preview
     }
 
-    /// Whether indentation is significant, as dotty's `indentSyntax` with `allowIndent`.
+    /// Whether indentation is significant, as dotty's `indentSyntax` with `allowIndent`: also
+    /// under `-no-indent -rewrite`, which rewrites indentation to braces.
     pub fn indent_syntax(&self) -> bool {
-        !(self.no_indent || self.source_version.migrate_to_3() && !self.indent)
+        let no_indent =
+            self.no_indent || self.old_syntax || self.source_version.migrate_to_3() && !self.indent;
+        !no_indent || self.no_indent && self.rewrite
     }
 }

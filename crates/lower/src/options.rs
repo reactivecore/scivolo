@@ -35,8 +35,7 @@ impl Options {
     }
 }
 
-/// Whether option `o` cannot change the code of a program dotty compiles; `-rewrite` patches the
-/// source files only, which the frontend does not.
+/// Whether option `o` cannot change the code of a program dotty compiles.
 fn no_code_effect(o: &str) -> bool {
     matches!(
         o,
@@ -47,7 +46,6 @@ fn no_code_effect(o: &str) -> bool {
             | "-unchecked"
             | "-Yretain-trees"
             | "-Xcheck-macros"
-            | "-rewrite"
     ) || ["-W", "-opt", "-Ycheck"].iter().any(|p| o.starts_with(p))
 }
 

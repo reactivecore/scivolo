@@ -55,7 +55,7 @@ public final class CompilerBridge implements CompilerInterface2 {
         throw new Failed(Arrays.asList(options), Collections.singletonList(refused));
       }
       if (invocation.semanticdbDropped) {
-        log.warn(() -> "Scivolo writes no SemanticDB files; -Xsemanticdb and -semanticdb-target are ignored");
+        log.warn(() -> "Scivolo writes no SemanticDB files; the SemanticDB options are ignored");
       }
       for (VirtualFile source : sources) {
         callback.startSource(source);
