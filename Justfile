@@ -763,6 +763,12 @@ compiler-jar:
     cargo build -q --release -p scivolo-jvm
     python3 scripts/compiler_jar.py
 
+# Build Scala 3.9.0's library and compiler from their sources with scivolo-jvm and run hello
+# world with the new compiler (examples/bootstrap-scala-compiler, #330); work files in tmp/bootstrap.
+bootstrap *args: fetch-libs
+    cargo build -q --release -p scivolo-jvm
+    python3 examples/bootstrap-scala-compiler/bootstrap.py --scivolo-jvm target/release/scivolo-jvm --work tmp/bootstrap {{ args }}
+
 # Compile dotty's tests/run (those whose names contain `filter`) with the published compiler jar
 # and with compiler-jar's, run them on the JVM and compare; dotty-run.md under tmp/compiler-jar.
 dotty-compiler-report filter="":
