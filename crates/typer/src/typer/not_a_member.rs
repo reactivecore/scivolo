@@ -24,7 +24,19 @@ pub const MEMBER_NOT_FOUND: &str = "member not found";
 impl Typer<'_> {
     /// `not_a_member`, else refused as a missing member.
     pub fn member_not_found(&mut self, id: NodeId, qual: TNodeId, name: TName, ctx: Ctx) -> TNodeId {
+        if let Some(site) = self.hidden_package_site(qual, name) {
+            let text = self.text(name.name).to_owned();
+            return self.error(id, super::errors::not_a_member(&text, false, &site, ""));
+        }
         self.not_a_member(id, qual, name, ctx).unwrap_or_else(|| self.unsupported(id, MEMBER_NOT_FOUND))
+    }
+
+    /// The package, shown, whose member `name` selected from `qual` is a package hidden from the
+    /// JVM's class path (`scala.scalanative`), which no member of the package's is named close to.
+    fn hidden_package_site(&mut self, qual: TNodeId, name: TName) -> Option<String> {
+        let Type::Package(p) = *self.u.ty(self.tpd.tpe(qual)) else { return None };
+        let text = self.text(name.name).to_owned();
+        (!name.is_type && self.u.is_hidden_package(p, &text)).then(|| self.u.full_name(p))
     }
 
     /// `NotAMember` for selection `id` of `name` from term `qual` in `ctx`, whose type has no

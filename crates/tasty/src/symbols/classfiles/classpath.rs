@@ -6,6 +6,7 @@ mod pickles;
 use super::super::{SymbolId, Universe, encode, module_class_name};
 use super::java_sources::JavaSources;
 use super::{JDK_ROOTS, class};
+use crate::defn::{SCALA_NATIVE, SCALA_NATIVE_DIR};
 use crate::types::NameId;
 use classfile::{ACC_MODULE, ACC_PRIVATE, ACC_PROTECTED, ACC_PUBLIC, ACC_STATIC, ClassInfo, Jdk, Scala};
 use pickles::{Completed, scala2_class};
@@ -64,9 +65,16 @@ impl JavaClasses {
 impl Universe {
     /// Makes the Java classes of the class files of the jars of indices `read` known and enters
     /// their packages: those of no TASTy file the JDK view does not provide. The library's
-    /// runtime stubs of these classes are dropped.
+    /// runtime stubs of these classes are dropped. Without a class or TASTy file of Scala Native's
+    /// API among them, package `scala.scalanative` is no member of `scala`, as on dotty's JVM
+    /// class path; TASTy still refers to it.
     pub fn use_java_classfiles(&mut self, read: &[usize]) -> std::io::Result<()> {
         let mut jars = self.library.java_classes(read)?;
+        let native = jars.keys().any(|n| n.starts_with(SCALA_NATIVE_DIR))
+            || self.library.has_tasty_under(SCALA_NATIVE_DIR, read);
+        if !native && let Some(p) = self.package(SCALA_NATIVE) {
+            self.unenter(p);
+        }
         let jdk = &mut self.jdk;
         jars.retain(|name, _| !jdk_provides(jdk, name));
         let packages: FxHashSet<String> =
@@ -87,12 +95,19 @@ impl Universe {
         Ok(())
     }
 
+    /// Determines whether package `owner`'s member `name` is a package `use_java_classfiles` took
+    /// out of it, which TASTy still refers to.
+    pub fn is_hidden_package(&self, owner: SymbolId, name: &str) -> bool {
+        let prefix = self.full_name(owner);
+        let full = if prefix.is_empty() { name.to_owned() } else { format!("{prefix}.{name}") };
+        self.package(&full).is_some_and(|p| !self.symbol(owner).decls.contains(&p))
+    }
+
     /// Tells whether a jar given to `use_java_classfiles` has a class file of internal name
     /// `internal`, also one with TASTy beside it.
-    pub fn has_class_file(&mut self, internal: &str) -> bool {
+    pub fn has_class_file(&self, internal: &str) -> bool {
         let Some(classes) = &self.java_classes else { return false };
-        let jars = classes.read_jars.clone();
-        jars.into_iter().any(|jar| self.library.read_class(jar, internal).is_ok())
+        classes.read_jars.iter().any(|&jar| self.library.has_class(jar, internal))
     }
 
     /// Makes the classes of Java sources `sources` known and enters their packages; they shadow

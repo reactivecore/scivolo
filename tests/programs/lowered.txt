@@ -90,6 +90,7 @@ protectedpackages
 localtraits
 casts
 intersectioncasts
+nullsingletoncasts
 genericarrays
 typetests
 formats
@@ -249,3 +250,4 @@ nothingunionbounds
 hkarrays
 hkordering
 compilerconstructs
+bareuniversals

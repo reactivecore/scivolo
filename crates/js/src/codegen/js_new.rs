@@ -27,15 +27,33 @@ impl Gen<'_, '_> {
         if args.is_empty() && self.l.is_known(class, Known::JsArray) {
             return Ok(Tree::new(TreeKind::JsArrayConstr(Vec::new()), pos));
         }
-        let args = self.gen_js_args(ctor, args)?;
-        let ctor = Box::new(self.load_js_constructor(class, at, &pos)?);
-        Ok(Tree::new(TreeKind::JsNew { ctor, args }, pos))
+        let (ctor_value, args) = match self.contextual_js_class.clone() {
+            Some(value) if self.is_nested_js_class(class) && self.l.is_anonymous_class(class) => {
+                let captures = args.iter().map(|&a| self.gen_expr(a)).collect::<Result<Vec<_>>>()?;
+                return self.gen_new_anon_js_class(class, (value, captures), &pos);
+            }
+            Some(value) if self.is_nested_js_class(class) && self.l.is_object_class(class) => {
+                let mut capture_values = vec![value];
+                for &a in args {
+                    capture_values.push(self.gen_expr(a)?);
+                }
+                let class_name = self.class_name(class)?;
+                let created = Tree::new(TreeKind::CreateJsClass { class_name, capture_values }, pos.clone());
+                (created, Vec::new())
+            }
+            Some(value) if self.is_nested_js_class(class) => {
+                let captures = self.capture_args(ctor);
+                (value, self.gen_js_args_but(ctor, args, &captures, &pos)?)
+            }
+            _ => (self.load_js_constructor(class, at, &pos)?, self.gen_js_args(ctor, args, &pos)?),
+        };
+        Ok(Tree::new(TreeKind::JsNew { ctor: Box::new(ctor_value), args }, pos))
     }
 
     /// Loads the constructor of JS class `class` (dotty's `genLoadJSConstructor`); refuses a
-    /// class of no static owner.
+    /// nested class.
     pub fn load_js_constructor(&mut self, class: SymbolId, at: Span, pos: &Position) -> Result<Tree> {
-        if !self.l.u.is_static_owner(self.l.u.symbol(class).owner.expect("a class's owner")) {
+        if self.is_nested_js_class(class) {
             return unsupported(at, "a nested JS class on Scala.js");
         }
         Ok(Tree::new(TreeKind::LoadJsConstructor(self.class_name(class)?), pos.clone()))
@@ -58,8 +76,11 @@ impl Gen<'_, '_> {
 
     /// Tests whether `value` is an instance of JS type of binary name `binary` (dotty's
     /// `genIsInstanceOf`) at `at`: `instanceof` its constructor; a JS trait is dotty's error.
+    /// Refuses a local JS class, as `case x: L` matches it.
     pub fn js_instance_of(&mut self, value: Tree, binary: &str, (at, pos): (Span, Position)) -> Result<Tree> {
-        let class = self.l.u.class_of_binary_name(binary).expect("a JS type's class");
+        let Some(class) = self.l.u.class_of_binary_name(binary) else {
+            return unsupported(at, "a type test of a local JS class on Scala.js");
+        };
         if self.l.u.is_trait(class) {
             let name = self.l.u.full_name(class);
             self.l.report_error(at, format!("isInstanceOf[{name}] not supported because it is a JS trait"));

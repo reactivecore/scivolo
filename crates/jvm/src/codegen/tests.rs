@@ -19,6 +19,17 @@ fn with_gen<R>(source: &str, f: impl FnOnce(&mut Gen, TNodeId) -> R) -> Option<R
 
 /// Runs `f` as `with_gen` does, the unit compiled with compiler options `options`.
 fn with_gen_options<R>(options: &[&str], source: &str, f: impl FnOnce(&mut Gen, TNodeId) -> R) -> Option<R> {
+    with_gen_classfiles(None, options, source, f)
+}
+
+/// Runs `f` as `with_gen_options` does, the class files of the jars of indices `classfiles` read
+/// as scivolo-jvm reads them.
+fn with_gen_classfiles<R>(
+    classfiles: Option<&[usize]>,
+    options: &[&str],
+    source: &str,
+    f: impl FnOnce(&mut Gen, TNodeId) -> R,
+) -> Option<R> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let jars = typer::dump::library_jars(&root.join("ref/libs"));
     if let Some(missing) = jars.iter().find(|j| !j.exists()) {
@@ -26,6 +37,10 @@ fn with_gen_options<R>(options: &[&str], source: &str, f: impl FnOnce(&mut Gen, 
         return None;
     }
     let mut u = Universe::open(&jars).expect("the library");
+    if let Some(read) = classfiles {
+        u.set_jdk(classfile::Jdk::default());
+        u.use_java_classfiles(read).expect("the library's class files");
+    }
     let generate = |l: &mut Lower, root, _| {
         let (out, lambdas, classes, tasty) = (Vec::new(), Vec::new(), HashMap::new(), HashMap::new());
         let mut g = Gen { l, out, lambdas, classes, tasty, jdk: classfile::Jdk::default() };
@@ -95,6 +110,22 @@ fn with_body<R>(g: &mut Gen, root: TNodeId, name: &str, pool: &mut Pool, f: impl
 
 const LONG_A: &str = "Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const LONG_B: &str = "Bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+
+#[test]
+fn tuples_specialize_only_to_classes_of_the_library() {
+    let created = |classfiles: &[usize]| {
+        with_gen_classfiles(Some(classfiles), &[], "class A { def f = (1, 2) }", |g, root| {
+            let Tree::DefDef { rhs: Some(rhs), .. } = *g.l.tpd.tree(definition(g, root, "f")) else {
+                panic!("f has no body")
+            };
+            let tpe = g.l.tpd.tpe(rhs);
+            g.l.u.class_symbol(tpe).map(|c| g.l.u.full_name(c))
+        })
+    };
+    let Some(published) = created(&[0]) else { return };
+    assert_eq!(published.as_deref(), Some("scala.Tuple2$mcII$sp"));
+    assert_eq!(created(&[]).flatten().as_deref(), Some("scala.Tuple2"));
+}
 
 #[test]
 fn common_superclasses_as_the_jvm_sees_them() {

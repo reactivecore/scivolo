@@ -164,6 +164,7 @@ impl Universe {
 
     /// Removes `sym`, a symbol defined outside TASTy, from the declarations of its owner.
     pub fn unenter(&mut self, sym: SymbolId) {
+        self.stand_ins.remove(&sym);
         if let Some(owner) = self.symbol(sym).owner {
             self.symbols[owner.0 as usize].decls.retain(|&d| d != sym);
             self.decls_changed(owner);

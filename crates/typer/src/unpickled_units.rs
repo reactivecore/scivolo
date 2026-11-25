@@ -29,7 +29,7 @@ impl Units {
 
         let refusals = typer.with_inlining(false, |i| i.run_all(root));
         self.refused.extend(refusals.into_iter().map(|(at, what)| (at, what.to_owned())));
-        self.refused.extend(typer.unsupported.take());
+        self.refused.extend(typer.take_refusals());
         if std::mem::take(&mut typer.u.reductions_exhausted) {
             self.refused.push((Span::NONE, "match type reduction over the reduction budget".into()));
         }

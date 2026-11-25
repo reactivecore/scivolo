@@ -85,7 +85,10 @@ impl UnapplyPattern {
     /// than the expected one.
     fn run(mut self, t: &mut Typer<'_>, fun: NodeId) -> Result<TNodeId, &'static str> {
         let retyped = self.retype_tuple_arg_types(t);
-        let extractor = self.extractor(t, fun)?;
+        let extractor = match self.extractor(t, fun) {
+            Err(fun::ERRONEOUS_EXTRACTOR) => return Ok(self.erroneous(t)),
+            extractor => extractor?,
+        };
         let unapp = extractor.fun;
 
         let own = self.pattern_type(t, extractor.method.arg_type, extractor.vars, unapp)?;
@@ -111,6 +114,20 @@ impl UnapplyPattern {
             return Ok(tree);
         }
         t.type_tested_unapply(self.id, tree, own, sel, self.ctx)
+    }
+
+    /// The pattern of an erroneous extractor, an error with its argument patterns typed against
+    /// `Any`.
+    fn erroneous(&self, t: &mut Typer<'_>) -> TNodeId {
+        let patterns: Vec<TNodeId> = self
+            .args
+            .iter()
+            .map(|&a| product_patterns::typed_pattern_arg(t, a, tasty::ANY, self.ctx))
+            .collect();
+        let (fun, span) = (t.error_tree(t.ast.span(self.id)), t.ast.span(self.id));
+        let (implicits, patterns) = (t.tpd.list(&[]), t.tpd.list(&patterns));
+        let error = t.u.intern_type(tasty::Type::Error);
+        t.tpd.node(T::UnApply { fun, implicits, patterns }, span, Some(error), None)
     }
 
     /// Replaces the element types of a tuple scrutinee of the patterns' arity by the types of

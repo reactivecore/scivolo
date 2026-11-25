@@ -16,6 +16,9 @@ use syntax::diag::Level;
 /// The refusal of an extractor whose selected method is not `unapply` or `unapplySeq`.
 const NOT_AN_EXTRACTOR: &str = "not an extractor";
 
+/// The failure of an extractor whose path is an error already reported.
+pub const ERRONEOUS_EXTRACTOR: &str = "erroneous extractor";
+
 /// The refusal of an extractor without a member, extension or view `unapply` or `unapplySeq`.
 const NO_EXTRACTOR_METHOD: &str = "extractor without unapply";
 
@@ -90,6 +93,9 @@ impl UnapplyPattern {
         }
         let ident = matches!(t.ast.tree(qual), Tree::Ident { .. });
         let typed = t.typed(qual, Pt::Any, if ident { ctx.with_mode(Mode::EXTRACTOR) } else { ctx });
+        if t.is_error(typed) {
+            return Err(ERRONEOUS_EXTRACTOR);
+        }
         let tpe = t.tpd.tpe(typed);
         let tpe = t.widen_if_unstable(tpe);
         let member = t.members_found(tpe, nme::UNAPPLY, false).is_some();

@@ -6,7 +6,7 @@
 //! its branch.
 #![allow(non_upper_case_globals)]
 
-use super::getters::is_const_final;
+use super::getters::is_constant_value;
 use super::module_purity::is_pure_value;
 use super::walk::walk_class_up;
 use crate::Lower;
@@ -85,7 +85,7 @@ fn const_to_literal(l: &mut Lower, t: TNodeId, inits: &FxHashSet<SymbolId>) {
         }
     }
     let Some(s) = l.tpd.sym(t).filter(|_| is_pure(l, t)) else { return };
-    if !is_const_final(l, s) && !has(l.u, s, INLINE) && through(l, t, inits) {
+    if !is_constant_value(l, s) && !has(l.u, s, INLINE) && through(l, t, inits) {
         return;
     }
     let underlying = term_ref_underlying(l, l.tpd.tpe(t));

@@ -23,7 +23,9 @@ earlier releases only, so JDK N's has N−1's API). dotty reads the running JDK'
 - Without a readable JDK (no `java`, or a jlinked runtime with a compressed `lib/modules` and no
   `lib/ct.sym`), `MethodHandles.lookup`, `Lookup.findVarHandle` and `VarHandle.compareAndSet` are
   known from a table in the reader: every thread-safe lazy value and `given` alias calls them, and
-  their class files come out the same as with a JDK. A readable JDK lacking them refuses those.
+  their class files come out the same as with a JDK. The table also knows `Class`, the type of
+  the class literals they pass, with its type parameter and no member (ADR 0146). A readable JDK
+  lacking them refuses those.
 - **Not taken:** a generated table of the JDK 17 classes' static fields, the earlier state: it
   says nothing about methods, and fails at run time for a member the JDK lacks.
 - **Not taken:** refusing lazy values without a readable JDK: programs that use nothing else of

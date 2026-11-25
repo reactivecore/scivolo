@@ -12,16 +12,19 @@ extension (m: M)
   def end(g: Group): Int = m.end(g.ordinal) * 10
 
 class Checker:
+  def early(m: Match): Int = Conversion(m).last(Group.Index)
+
   extension (descriptor: Match)
     def at(g: Group): Int = descriptor.start(g.ordinal)
     def end(g: Group): Int = descriptor.end(g.ordinal)
 
   final class Conversion(val descriptor: Match):
     def range(g: Group): String = s"${descriptor.at(g)}-${descriptor.end(g)}"
+    def last(g: Group) = descriptor.end(g)
 
   def run(): String =
     val m = "(a)(bc)".r.findFirstMatchIn("xabc").get
-    Conversion(m).range(Group.Index)
+    s"${Conversion(m).range(Group.Index)} ${early(m)}"
 
 class G:
   val ensuring = 1

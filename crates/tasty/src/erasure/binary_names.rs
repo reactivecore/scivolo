@@ -1,10 +1,11 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/core/SymDenotations.scala
 
+use super::Erased;
 use super::compactify::compactify;
 use crate::symbols::{decode, defined_name, encode, module_class_name, module_name};
 use crate::tags::{OBJECT as MODULE, SYNTHETIC};
-use crate::{Kind, SymbolId, Universe};
+use crate::{Kind, SymbolId, Type, TypeId, Universe};
 
 impl Universe {
     /// The binary name of class `c`: `pkg.Name`, `Outer$Inner`, `Object$Inner`; target names encoded,
@@ -40,6 +41,31 @@ impl Universe {
             owners = inner;
         }
         owners.into_iter().find(|&c| self.binary_name(c) == name)
+    }
+
+    /// Tells whether type `t` erases to an object's class, which `null` does not conform to
+    /// (dotty's `isNullableClass`), as `O.type | Null`, `O.type & AnyRef` and `T <: O.type` do.
+    pub fn is_module_erasure(&mut self, t: TypeId) -> bool {
+        let erased = self.erase(t);
+        let Erased::Class(name) = &erased else { return false };
+        if self.class_of_binary_name(name).is_some_and(|c| self.is_module_class(c)) {
+            return true;
+        }
+
+        let mut parts = vec![t];
+        while let Some(p) = parts.pop() {
+            let p = self.dealias(p);
+            let module_ref = self.sym_of(p).is_some_and(|s| self.is_module(s));
+            let p = self.widen(p);
+            if let Type::Or(a, b, _) | Type::And(a, b) = *self.ty(p) {
+                parts.extend([a, b]);
+            } else if (module_ref || self.class_symbol(p).is_some_and(|c| self.is_module_class(c)))
+                && self.erase(p) == erased
+            {
+                return true;
+            }
+        }
+        false
     }
 
     /// `binary_name` without `compactify`, the prefix of an expanded name (`C$$$outer`).

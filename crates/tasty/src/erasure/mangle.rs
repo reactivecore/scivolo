@@ -115,7 +115,7 @@ impl Universe {
     fn erase_method_of(&mut self, def: SymbolId, semi: bool) -> (Vec<Erased>, Erased) {
         let scala2 = self.erased_as_scala2(def);
         let previous = self.set_scala2_erasure(scala2);
-        let pseudo_unions = self.set_pseudo_unions(scala2);
+        let pseudo_unions = self.set_pseudo_unions(scala2 && self.scala_js);
         let (info, val) = (self.info(def), self.symbol(def).kind == Kind::Val);
         let erased = self.erase_method(info, val, semi);
         self.set_pseudo_unions(pseudo_unions);

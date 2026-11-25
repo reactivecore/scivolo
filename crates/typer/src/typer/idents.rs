@@ -63,6 +63,7 @@ impl Typer<'_> {
             return refused;
         }
         let found = match found {
+            Ok(Some(found)) if self.is_error_found(&found) => return self.error_tree(self.ast.span(id)),
             Ok(Some(found)) => found,
             Ok(None) if matches!(pt, Pt::Fun(_) | Pt::PolyFun(_)) && !name.is_type => {
                 return self.proxy_ident(id, name, pt, ctx);

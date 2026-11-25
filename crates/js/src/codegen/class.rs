@@ -11,19 +11,13 @@ use tasty::SymbolId;
 use tasty::tags::{ENUM, STATIC};
 use typer::tpd::{TNodeId, Tree};
 
-/// The annotations of JS interop on Scala classes and members.
-const JS_ANNOTATIONS: [&str; 5] = [
-    "scala.scalajs.js.annotation.JSExport",
-    "scala.scalajs.js.annotation.JSExportAll",
-    "scala.scalajs.js.annotation.JSExportTopLevel",
-    "scala.scalajs.js.annotation.JSExportStatic",
-    "scala.scalajs.reflect.annotation.EnableReflectiveInstantiation",
-];
+/// The annotations of JS interop on Scala classes and members that are refused.
+const JS_ANNOTATIONS: [&str; 1] = ["scala.scalajs.reflect.annotation.EnableReflectiveInstantiation"];
 
 impl Gen<'_, '_> {
     /// Generates class definition `td`, a native JS type's without members, and the class of the
     /// static forwarders of a top-level object without companion; nothing for the primitives and
-    /// `Array`. Refuses JS exports and `@static` fields.
+    /// `Array`. Refuses reflective instantiation and `@static` fields.
     pub fn gen_class(&mut self, td: TNodeId) -> Result<(Option<ClassDef>, Option<ClassDef>)> {
         let sym = self.l.tpd.sym(td).expect("a class definition's symbol");
         let primitive = sym == self.l.u.defn().unit || self.l.primitive_of_class(sym).is_some();
@@ -105,7 +99,8 @@ impl Gen<'_, '_> {
         let name = self.class_ident(sym, pos)?;
         let original_name = self.original_class_name(sym);
         let (fields, static_getters) = self.gen_fields(td)?;
-        methods.extend(static_getters);
+        let exports = self.gen_exports((sym, td))?;
+        methods.extend(static_getters.into_iter().chain(self.export_initializer(sym, &exports.1, pos)?));
         let module = self.l.u.is_static_module(sym);
         let mut forwarder_class = None;
         if self.is_forwarder_candidate(sym) {
@@ -132,6 +127,7 @@ impl Gen<'_, '_> {
         class.super_class = Some(self.class_ident(superclass, pos)?);
         class.interfaces = self.interfaces(sym, pos)?;
         class.fields = fields;
+        (class.js_method_props, class.top_level_export_defs) = exports;
         class.optimizer_hints = self.class_hints(sym);
         Ok((class, forwarder_class))
     }
@@ -185,7 +181,8 @@ impl Gen<'_, '_> {
         })
     }
 
-    /// Refuses the JS interop annotations on class `sym` of definition `td` and on its members.
+    /// Refuses `@EnableReflectiveInstantiation` on class `sym` of definition
+    /// `td` and on its members.
     fn check_js_annotations(&mut self, sym: SymbolId, td: TNodeId) -> Result<()> {
         let template = self.l.tpd.class_template(td).expect("a class template");
         let members =

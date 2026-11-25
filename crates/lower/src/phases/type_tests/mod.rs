@@ -39,7 +39,7 @@ pub fn intercept(l: &mut Lower, t: TNodeId) -> Result<()> {
         l.tpd.get_mut(fun).sym = Some(l.defs.as_instance_of);
     }
     let span = l.tpd.span(t);
-    let Tree::Select { qualifier: expr, .. } = *l.tpd.tree(fun) else {
+    let Some(expr) = receiver(l, fun) else {
         return unsupported(span, "type tests and casts without a receiver");
     };
     let tpt = l.tpd.items(args)[0];
@@ -55,6 +55,16 @@ pub fn intercept(l: &mut Lower, t: TNodeId) -> Result<()> {
         l.tpd.get_mut(t).span = span;
     }
     Ok(())
+}
+
+/// Determines the value tested or cast by `fun`: the qualifier of `x.isInstanceOf`, the one a
+/// bare `isInstanceOf` leaves implicit.
+fn receiver(l: &mut Lower, fun: TNodeId) -> Option<TNodeId> {
+    match *l.tpd.tree(fun) {
+        Tree::Select { qualifier, .. } => Some(qualifier),
+        Tree::Ident { .. } => super::ident_prefix::ident_prefix(l, fun, l.tpd.span(fun)),
+        _ => None,
+    }
 }
 
 /// `expr.isInstanceOf[target]` erased (dotty's `transformTypeTest`).

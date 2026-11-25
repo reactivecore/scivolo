@@ -3,6 +3,7 @@
 //! The well-known symbols (dotty's `defn`) and the full names of the library symbols referred to
 //! by name.
 
+mod stand_ins;
 mod table;
 
 pub use table::Defn;
@@ -123,6 +124,10 @@ pub const DECLARED: &str = "scala.caps.internal$.declared";
 /// The annotation naming the primary constructor parameter a secondary constructor's
 /// parameter is passed to, under capture checking.
 pub const PARAM_ALIAS: &str = "scala.caps.internal$.paramAlias";
+/// Scala Native's API package.
+pub const SCALA_NATIVE: &str = "scala.scalanative";
+/// The directory of `SCALA_NATIVE`'s class and TASTy files.
+pub const SCALA_NATIVE_DIR: &str = "scala/scalanative/";
 /// Scala Native's annotation of C functions and values, and of the objects and traits of them.
 pub const EXTERN: &str = "scala.scalanative.unsafe.package$.extern";
 /// Scala Native's annotation of the members of an extern object that are not extern.

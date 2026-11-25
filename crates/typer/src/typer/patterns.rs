@@ -40,7 +40,7 @@ impl Typer<'_> {
             self.pattern_tpts.insert(tpt_id, tpt);
         }
         let tpe = self.bounded_pattern_type(tpt, pattern, pt, ctx);
-        if pattern && !self.is_testable_type(tpe) {
+        if pattern && !self.is_testable_type(tpe) && !self.is_error(tpt) {
             match self.try_with_type_test(id, expr, tpt_id, tpe, pt, ctx) {
                 Ok(Some(tagged)) => return tagged,
                 Ok(None) if ctx.mode.is(Mode::INLINE_CASE) => {}

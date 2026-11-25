@@ -12,8 +12,12 @@ use syntax::diag::{Diagnostic, Level};
 use tasty::SymbolId;
 
 /// Adds the synthetic members of the classes of typed unit `root`, its files starting at the
-/// offsets given but the first (dotty's `SyntheticMembers` as PostTyper runs it), or why it cannot.
-pub type SyntheticMembers = fn(Lent<'_>, TNodeId, &[syntax::source::Offset]) -> Result<(), (Span, String)>;
+/// offsets given but the first and typed under the settings given (dotty's `SyntheticMembers` as
+/// PostTyper runs it), or why it cannot.
+pub type SyntheticMembers = fn(Lent<'_>, TNodeId, UnitFiles<'_>) -> Result<(), (Span, String)>;
+
+/// The files of a unit: the offsets they start at but the first, and their settings in order.
+pub type UnitFiles<'a> = (&'a [syntax::source::Offset], &'a [syntax::config::Config]);
 
 /// Wraps typed source files `files` in a package clause of the root package.
 pub fn root_package(typer: &mut Typer, files: &[TNodeId]) -> TNodeId {
@@ -93,9 +97,8 @@ impl Units {
         }
         if let Some(root) = self.kept_root(typer, typed, files) {
             let lent = (&mut *typer.u, &mut typer.tpd, &mut *typer.names, &mut *typer.fresh);
-            if let Err((at, what)) =
-                self.synthetic_members.map_or(Ok(()), |add| add(lent, root, &typer.file_starts))
-            {
+            let files = (&typer.file_starts[..], &typer.file_cfgs[..]);
+            if let Err((at, what)) = self.synthetic_members.map_or(Ok(()), |add| add(lent, root, files)) {
                 typer.unsupported_at(at, &what);
                 self.note(typer);
             }
@@ -110,9 +113,9 @@ impl Units {
         }
     }
 
-    /// Moves the typer's refusal into `refused`.
+    /// Moves the typer's refusals into `refused`.
     fn note(&mut self, typer: &mut Typer) {
-        self.refused.extend(typer.unsupported.take());
+        self.refused.extend(typer.take_refusals());
     }
 
     /// The top-level trees among `files` of the files no refusal or type error lies in, none if a

@@ -218,6 +218,10 @@ pub struct Universe {
     jdk_jars: std::ops::Range<usize>,
     /// The jar whose classes are compiled in the same run as the sources, if one is.
     same_run_jar: Option<usize>,
+    /// Whether the sources are Scala's library.
+    compiles_scala_library: bool,
+    /// The well-known library symbols entered before the sources that define them (ADR 0145).
+    stand_ins: FxHashSet<SymbolId>,
     /// How many `resolve` calls are in progress.
     resolving: u32,
     /// The intersections and unions whose base types `base_type` is merging, with the base class.
@@ -259,6 +263,8 @@ pub struct Universe {
     /// Whether `erase` erases a union to Scala.js's pseudo-union, for the type of a Scala 2
     /// symbol rather than a signature (dotty's `isSymbol && sourceLanguage.isScala2`).
     pseudo_unions: bool,
+    /// Whether the sources are compiled for Scala.js (dotty's `-scalajs`).
+    pub scala_js: bool,
 }
 
 #[derive(Debug)]

@@ -203,6 +203,23 @@ fn member(u: &mut Universe, class: &str, name: &str) -> SymbolId {
 }
 
 #[test]
+fn unions_of_scala2_symbols_erase_to_the_pseudo_union_for_scala_js_only() {
+    if universe().is_none() {
+        return;
+    }
+    let erased = |scala_js: bool| {
+        let mut u = universe().unwrap();
+        u.scala_js = scala_js;
+        let c = u.class_ref("scala.collection.immutable.LazyListIterable");
+        let c = u.class_symbol(c).unwrap();
+        let ctors = u.decl(c, "<init>").unwrap();
+        ctors.iter().map(|&m| u.erased_method(m).0).find(|p| p.len() == 1).unwrap()
+    };
+    assert_eq!(erased(false), vec![class("java.lang.Object")]);
+    assert_eq!(erased(true), vec![class(tasty::defn::PSEUDO_UNION_CLASS)]);
+}
+
+#[test]
 fn method_signatures_of_library_methods() {
     let Some(mut u) = universe() else { return };
     let scala_native = [

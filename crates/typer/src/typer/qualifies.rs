@@ -56,9 +56,18 @@ impl Typer<'_> {
         found.syms.first().map(|&c| (found.prefix, c))
     }
 
+    /// Determines whether `found` is a member of an error, as every name an import of an
+    /// erroneous path supplies.
+    pub fn is_error_found(&self, found: &Found) -> bool {
+        found.syms.is_empty() && found.prefix.is_some_and(|p| *self.u.ty(p) == Type::Error)
+    }
+
     /// `found` without its symbols other than extension methods if `ctx` looks for those, other
     /// than classes if it looks for the class of a constructor proxy.
     pub fn extensions_only(&self, mut found: Found, ctx: Ctx) -> Option<Found> {
+        if self.is_error_found(&found) {
+            return Some(found);
+        }
         if ctx.mode.is(Mode::EXTENSION_METHOD) {
             found.syms.retain(|&s| self.u.symbol(s).flags.has(tasty::tags::EXTENSION));
         }

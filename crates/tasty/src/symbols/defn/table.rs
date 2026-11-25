@@ -5,7 +5,8 @@ use crate::symbols::{Kind, SymbolId, Universe};
 
 /// The well-known symbols: the packages `scala` and `java.lang` and the classes without TASTy,
 /// entered with the universe; `Predef`, `Unit` and `String`, entered by `enter_library_defn`;
-/// and those each copy resolves on its first use.
+/// and those each copy resolves on its first use. Those of the library are its TASTy's, else,
+/// when the sources are the library, its sources' (ADR 0145).
 #[derive(Clone, Copy)]
 pub struct Defn {
     pub scala: SymbolId,
@@ -148,15 +149,22 @@ impl Universe {
     }
 
     /// Enters `Predef`, `Unit` and `String` into the well-known symbols, looked up anew, and
-    /// returns them.
+    /// `AnyVal` if not yet there; returns them. When the sources are the library, those it lacks
+    /// are stand-ins for the sources' definitions.
     pub fn enter_library_defn(&mut self) -> Result<Defn, String> {
         let d = self.defn;
-        let predef = self.library_member(d.scala, "Predef", Kind::Val)?;
-        let unit = self.library_member(d.scala, "Unit", Kind::Class)?;
+        let predef = self.well_known_member(d.scala, "Predef", Kind::Val)?;
+        let unit = self.well_known_member(d.scala, "Unit", Kind::Class)?;
+        let any_val = match d.any_val {
+            None if self.compiles_scala_library() => {
+                Some(self.well_known_member(d.scala, "AnyVal", Kind::Class)?)
+            }
+            found => found,
+        };
         let object = self.library_member(d.java_lang, "Object", Kind::Class)?;
         debug_assert_eq!(object, d.object);
         let string = self.library_member(d.java_lang, "String", Kind::Class)?;
-        self.defn = Defn { predef, unit, string, ..d };
+        self.defn = Defn { predef, unit, string, any_val, ..d };
         Ok(self.defn)
     }
 

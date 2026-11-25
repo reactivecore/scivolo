@@ -14,6 +14,11 @@ use names::nme;
 /// The members of `Object`'s TASTy that `Any` declares.
 const HIDDEN: [&str; 4] = [nme::EQUALS, nme::HASH_CODE, nme::TO_STRING, nme::GET_CLASS];
 
+/// The names of `Object`'s monitor methods.
+const NOTIFY: &str = "notify";
+const NOTIFY_ALL: &str = "notifyAll";
+const WAIT: &str = "wait";
+
 /// The members of `Any` that do not observe their arguments (dotty's `pureMethods`).
 const PURE_ANY_METHODS: [&str; 9] = [
     nme::EQ,
@@ -95,12 +100,35 @@ pub fn enter(u: &mut Universe, any: SymbolId, object: SymbolId) {
     if u.symbol(object).decls.iter().all(|&d| u.symbol(d).name != nme::CLONE) {
         method(u, object, nme::CLONE, &[], object_type, &[PROTECTED]);
     }
+    if u.symbol(object).tree.is_none() {
+        stand_in_object_members(u, object);
+    }
     let string_class = u
         .package("java.lang")
         .and_then(|p| u.decl(p, "String").ok()?.into_iter().find(|&s| u.symbol(s).kind == Kind::Class));
     if let Some(s) = string_class {
         method(u, s, nme::ADD, &[(nme::X_0, ANY)], string, &[FINAL]);
     }
+}
+
+/// Enters the members dotty gives `object` beside `enter`'s when no library defines it: its
+/// constructor (`ensureConstructor`), `finalize`, `notify`, `notifyAll` and the three `wait`s
+/// (`ObjectMethods`).
+fn stand_in_object_members(u: &mut Universe, object: SymbolId) {
+    let scala = u.enter_package("scala");
+    let scala = u.types.intern(Type::Package(scala));
+    let mut scala_type = |name: &str| {
+        let name = u.types.intern_name(name);
+        u.types.intern(Type::TypeRef(scala, name))
+    };
+    let (unit, long, int) = (scala_type("Unit"), scala_type("Long"), scala_type("Int"));
+    method(u, object, nme::CONSTRUCTOR, &[], unit, &[]);
+    method(u, object, nme::FINALIZE, &[], unit, &[PROTECTED]);
+    method(u, object, NOTIFY, &[], unit, &[FINAL]);
+    method(u, object, NOTIFY_ALL, &[], unit, &[FINAL]);
+    method(u, object, WAIT, &[], unit, &[FINAL]);
+    method(u, object, WAIT, &[(nme::X_0, long)], unit, &[FINAL]);
+    method(u, object, WAIT, &[(nme::X_0, long), (nme::X_1, int)], unit, &[FINAL]);
 }
 
 /// A reference to class `name` of package `pkg` through the package's `this` (dotty's `typeRef`),

@@ -149,16 +149,20 @@ impl Resolution {
         Err(Unchosen { what: AMBIGUOUS, ambiguous: Some(applicable) })
     }
 
-    /// Compares alternatives `a` and `b` (dotty's `compare`): 1 if `a` is better, -1 if `b` is, 0
-    /// if neither; `None` if undecided.
+    /// Compares alternatives `a` and `b` (dotty's `compare`), an extension method never as good
+    /// as another method: 1 if `a` is better, -1 if `b` is, 0 if neither; `None` if undecided.
     fn compare_alts(self, t: &mut Typer, (a, b): (SymbolId, SymbolId), views: bool, ctx: Ctx) -> Option<i32> {
         let (oa, ob) = (t.u.symbol(a).owner?, t.u.symbol(b).owner?);
         let derives = |t: &mut Typer, x, y| i32::from(x != y && t.u.derives_from(x, y));
         let owner_score = derives(t, oa, ob) - derives(t, ob, oa);
         let (pa, va) = applicability::rigid_param_types(t, a, self.prefix)?;
         let (pb, vb) = applicability::rigid_param_types(t, b, self.prefix)?;
-        let wins_a = (!va || vb) && applicability::applicable(t, b, self.prefix, &pa, views, ctx)?;
-        let wins_b = (!vb || va) && applicability::applicable(t, a, self.prefix, &pb, views, ctx)?;
+        let ext = |t: &Typer, s: SymbolId| t.u.symbol(s).flags.has(tasty::tags::EXTENSION);
+        let (ea, eb) = (ext(t, a), ext(t, b));
+        let wins_a =
+            (!va || vb) && (!ea || eb) && applicability::applicable(t, b, self.prefix, &pa, views, ctx)?;
+        let wins_b =
+            (!vb || va) && (!eb || ea) && applicability::applicable(t, a, self.prefix, &pb, views, ctx)?;
         Some(match owner_score {
             1 => i32::from(wins_a || !wins_b),
             -1 => -i32::from(wins_b || !wins_a),

@@ -31,6 +31,14 @@ pub fn tuple_tags(elems: &[String]) -> Option<String> {
     elems.iter().map(|e| table.iter().find(|(n, _)| n == e).map(|&(_, t)| t)).collect()
 }
 
+/// Determines whether the library has the class `Tuple{n}$mc<tags>$sp` (dotty's
+/// `isSpecializableTuple`): on a backend that reads the jars' class files, whether one of them
+/// has its class file, else always.
+pub fn has_specialized_tuple(u: &Universe, tags: &str) -> bool {
+    let name = name_kinds::specialized(&format!("Tuple{}", tags.len()), tags);
+    !u.uses_java_classfiles() || u.has_class_file(&format!("scala/{name}"))
+}
+
 /// The primitive class type of type tag `tag`.
 fn tag_type(u: &mut Universe, tag: char) -> TypeId {
     let name = TUPLE2.iter().find(|&&(_, t)| t == tag).map_or("scala.Int", |&(n, _)| n);

@@ -76,11 +76,15 @@ impl Typer<'_> {
         self.u.intern_type(Type::TermRef(prefix, name))
     }
 
-    /// Checks that the named selectors of import `i` name members of its path, that no name is
-    /// imported twice, and that no name is both imported and unimported.
+    /// Checks that the named selectors of import `i` name members of its path, unless the path
+    /// is erroneous, that no name is imported twice, and that no name is both imported and
+    /// unimported.
     fn check_selectors(&mut self, i: usize) -> Result<(), &'static str> {
         let ImportEntry::Done(info) = &self.imports[i] else { return Ok(()) };
         let qual = info.qual;
+        if *self.u.ty(qual) == Type::Error {
+            return Ok(());
+        }
         let named: Vec<(String, String)> = info
             .selectors
             .iter()

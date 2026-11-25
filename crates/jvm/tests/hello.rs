@@ -5,6 +5,13 @@ fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
+/// A scivolo-jvm command compiling part of Scala's library, the rest from its published jar.
+fn scalalib_part() -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+    command.args(["--scalalib", "--cp"]).arg(libs::scala_library().expect("Scala's library"));
+    command
+}
+
 /// Runs scivolo-jvm on `source` into tmp/jvm-test/`name`.
 fn compile(name: &str, source: &Path) -> (PathBuf, Output) {
     compile_all(name, &[source.to_owned()])
@@ -12,15 +19,51 @@ fn compile(name: &str, source: &Path) -> (PathBuf, Output) {
 
 /// Runs scivolo-jvm on `sources` together into tmp/jvm-test/`name`.
 fn compile_all(name: &str, sources: &[PathBuf]) -> (PathBuf, Output) {
+    compile_against(name, sources, Command::new(env!("CARGO_BIN_EXE_scivolo-jvm")))
+}
+
+/// Runs scivolo-jvm `command` on `sources` together into tmp/jvm-test/`name`.
+fn compile_against(name: &str, sources: &[PathBuf], mut command: Command) -> (PathBuf, Output) {
     let out = root().join("tmp/jvm-test").join(name);
     let _ = std::fs::remove_dir_all(&out);
-    let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm")).arg("-d").arg(&out).args(sources).output();
+    let run = command.arg("-d").arg(&out).args(sources).output();
     (out, run.expect("running scivolo-jvm"))
+}
+
+#[test]
+fn type_check_errors_in_named_packages_give_dotty_s_hints() {
+    runs_on_the_jvm("packagedtypecheckerrors", "p.Test");
+}
+
+#[test]
+fn type_check_errors_of_a_name_dotty_may_hint_at_without_the_hint_are_refused() {
+    let code = "object Tce:\n  def main(args: Array[String]) =\n    \
+                println(scala.compiletime.testing.typeCheckErrors(\"Optin(1)\"))\n";
+    refuses("tcehint", code, "the typer does not support");
+}
+
+/// A scivolo-jvm command that finds no library jar but those copied from `jars` into
+/// tmp/jvm-test/`name`-libs.
+fn only_with(name: &str, jars: &[PathBuf]) -> Command {
+    let libs = root().join(format!("tmp/jvm-test/{name}-libs"));
+    let _ = std::fs::remove_dir_all(&libs);
+    std::fs::create_dir_all(&libs).expect("the libs directory");
+    for jar in jars {
+        std::fs::copy(jar, libs.join(jar.file_name().expect("a file name"))).expect("copying a jar");
+    }
+    let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+    command.env("SCIVOLO_LIBS", &libs).env("COURSIER_CACHE", &libs).env("HOME", &libs);
+    command
 }
 
 /// Compiles the `.scala` files of tests/jvm/`name` in one run and runs it on `java -Xverify:all`
 /// in the en-US locale when that is on the PATH.
 fn runs_on_the_jvm(name: &str, main: &str) {
+    runs_compiled_by(name, main, Command::new(env!("CARGO_BIN_EXE_scivolo-jvm")));
+}
+
+/// Compiles tests/jvm/`name` with scivolo-jvm `command` and runs it as `runs_on_the_jvm` does.
+fn runs_compiled_by(name: &str, main: &str, command: Command) {
     if Command::new("java").arg("-version").output().is_err() {
         eprintln!("no java on the PATH: skipped");
         return;
@@ -32,7 +75,7 @@ fn runs_on_the_jvm(name: &str, main: &str) {
         .filter(|p| p.extension().is_some_and(|x| x == "scala"))
         .collect();
     sources.sort();
-    let (out, compiled) = compile_all(name, &sources);
+    let (out, compiled) = compile_against(name, &sources, command);
     assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
     let classpath =
         format!("{}:{}", out.display(), root().join("ref/libs/scala-library-3.9.0.jar").display());
@@ -49,83 +92,51 @@ fn runs_on_the_jvm(name: &str, main: &str) {
 }
 
 #[test]
-fn hello_runs_on_the_jvm() {
-    runs_on_the_jvm("hello", "Hello");
+fn programs_compile_without_scala_native_jars() {
+    let command = only_with("withoutnativelib", &[libs::scala_library().expect("Scala's library")]);
+    runs_compiled_by("withoutnativelib", "withoutnativelib", command);
 }
 
 #[test]
-fn operands_ascribed_to_nothing_throw_on_the_jvm() {
-    runs_on_the_jvm("deadoperands", "deadoperands");
+fn objects_monitor_methods_are_final() {
+    for (name, member) in [("overridewait", "wait"), ("overridenotify", "notifyAll")] {
+        let code = format!("class Lock:\n  override def {member}(): Unit = ()\n");
+        let sources = written(&format!("{name}-src"), &[("lock.scala", &code)]);
+        let (_, run) = compile(name, &sources[0]);
+        let stderr = String::from_utf8_lossy(&run.stderr);
+        assert!(!run.status.success() && stderr.contains("override of a final member"), "{stderr}");
+    }
+}
+
+/// Whether the TASTy of `def f(x: <param>) = i(x.getClass)`, its `Class[?]` converted by a given
+/// `Show[Class[?]]` under `-Yexplicit-nulls`, names `<FromJavaObject>`.
+fn captured_class_names_from_java_object(name: &str, param: &str) -> bool {
+    let code = format!(
+        "//> using options -Yexplicit-nulls\nimport scala.language.implicitConversions\n\
+         object Fmt:\n  opaque type Shown = Any\n  trait Show[-T]:\n    def show(x: T): Shown\n  \
+         given toShown[T](using s: Show[T]): Conversion[T, Shown] = s.show(_)\n  \
+         given Show[Class[?]] = x => x.getName\n  def i(args: Shown*): String = args.mkString\n\
+         class Tree\nimport Fmt.{{*, given}}\nobject Cls:\n  def f(x: {param}): String = i(x.getClass)\n"
+    );
+    let sources = written(&format!("{name}-src"), &[("cls.scala", &code)]);
+    let (out, compiled) = compile(name, &sources[0]);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let tasty = std::fs::read(out.join("Cls.tasty")).expect("Cls.tasty");
+    let bound = b"<FromJavaObject>";
+    tasty.windows(bound.len()).any(|w| w == bound)
 }
 
 #[test]
-fn searches_in_this_calls_of_local_classes_skip_their_members() {
-    runs_on_the_jvm("thiscallsearch", "Test");
+fn captured_wildcards_of_class_file_classes_drop_object_bounds_they_conform_to() {
+    assert!(
+        !captured_class_names_from_java_object("capturedtree", "Tree"),
+        "TypeBox[Nothing, Tree & <FromJavaObject>]"
+    );
 }
 
 #[test]
-fn inline_methods_returning_match_aliases_do_not_constrain_type_variables() {
-    runs_on_the_jvm("inlinematchalias", "Test");
-}
-
-#[test]
-fn array_spreads_of_named_arguments_beside_defaults_stay_arrays() {
-    runs_on_the_jvm("namedarrayspread", "Test");
-}
-
-#[test]
-fn wildcard_imports_being_typed_are_skipped() {
-    runs_on_the_jvm("completingimport", "completingimport.Test");
-}
-
-#[test]
-fn parents_completed_under_an_import_being_typed_keep_their_types() {
-    runs_on_the_jvm("completingparent", "Test");
-}
-
-#[test]
-fn legacy_match_types_keep_the_outer_constraint_frozen() {
-    runs_on_the_jvm("legacymatchvars", "Test");
-}
-
-#[test]
-fn partial_applications_take_apply_under_scala_3_3() {
-    runs_on_the_jvm("partialapply", "Test");
-}
-
-#[test]
-fn context_function_results_called_with_named_arguments_take_the_context_arguments() {
-    runs_on_the_jvm("contextnamedargs", "Test");
-}
-
-#[test]
-fn lambdas_in_local_objects_using_inherited_members_take_this() {
-    runs_on_the_jvm("localobjectlambda", "Test");
-}
-
-#[test]
-fn blocks_selecting_structural_members_of_local_selectables_run() {
-    runs_on_the_jvm("selectableblock", "Test");
-}
-
-#[test]
-fn assignments_of_static_vars_through_values_run_on_the_jvm() {
-    runs_on_the_jvm("staticassign", "Staticassign");
-}
-
-#[test]
-fn arrays_of_applied_higher_kinded_parameters_run_on_the_jvm() {
-    runs_on_the_jvm("hkarrays", "Test");
-}
-
-#[test]
-fn new_arrays_of_applied_higher_kinded_parameters_take_their_class_tags() {
-    runs_on_the_jvm("hkarraynew", "Test");
-}
-
-#[test]
-fn type_check_errors_list_the_parser_and_typer_errors() {
-    runs_on_the_jvm("typecheckerrors", "Test");
+fn captured_wildcards_of_class_file_classes_take_object_bounds_over_any() {
+    assert!(captured_class_names_from_java_object("capturedany", "Any"), "TypeBox[Nothing, Any]");
 }
 
 #[test]
@@ -135,76 +146,11 @@ fn a_new_array_of_an_applied_higher_kinded_parameter_without_a_class_tag_is_refu
 }
 
 #[test]
-fn package_object_implicits_initialize_their_objects_on_the_jvm() {
-    runs_on_the_jvm("pkginit", "Pkginit");
-}
-
-#[test]
-fn static_methods_beside_instance_methods_of_their_names_run_on_the_jvm() {
-    runs_on_the_jvm("staticforwarders", "Staticforwarders");
-}
-
-#[test]
-fn enum_case_applies_win_over_methods_of_the_enum_companion() {
-    runs_on_the_jvm("enumcaseoverload", "enumcaseoverload");
-}
-
-#[test]
-fn parameterless_javalib_methods_take_the_jdk_empty_clause() {
-    runs_on_the_jvm("jdknullary", "jdknullary");
-}
-
-#[test]
-fn jdk_overloads_javalib_lacks_stand_beside_its_own() {
-    runs_on_the_jvm("jdkjarctors", "jdkjarctors");
-}
-
-#[test]
-fn overloads_narrow_by_shapes_of_named_function_arguments() {
-    runs_on_the_jvm("namedshapes", "namedshapes");
-}
-
-#[test]
-fn inserted_applies_skip_inaccessible_alternatives() {
-    runs_on_the_jvm("privatecaseapply", "privatecaseapply");
-}
-
-#[test]
-fn methods_imported_through_equivalent_paths_are_one_reference() {
-    runs_on_the_jvm("importpaths", "top.dotc.importpaths");
-}
-
-#[test]
-fn imported_jdk_classes_shadow_scala_aliases_as_constructor_proxies() {
-    runs_on_the_jvm("jdkproxies", "jdkproxies");
-}
-
-#[test]
-fn abstract_types_overridden_by_aliases_are_implemented_through_them() {
-    runs_on_the_jvm("aliasimplements", "aliasimplements");
-}
-
-#[test]
-fn overrides_of_jdk_generic_array_methods_match_their_object_bound() {
-    if Command::new("java").arg("-version").output().is_err() {
-        eprintln!("no java on the PATH: skipped");
-        return;
-    }
+fn an_override_of_a_jdk_generic_array_method_matching_nothing_is_refused() {
     let code = "class Coll[E] extends java.util.AbstractCollection[E]:\n  \
                 def iterator(): java.util.Iterator[E] = null\n  def size(): Int = 0\n  \
                 override def toArray[T](a: Array[T]): Array[T] = a\n";
     refuses("jdkarrayoverride", code, "member overriding nothing");
-    runs_on_the_jvm("jdkgenericarrays", "jdkgenericarrays");
-}
-
-#[test]
-fn methods_whose_type_parameter_bounds_erase_differently_seen_from_the_site_overload() {
-    runs_on_the_jvm("boundedoverloads", "boundedoverloads");
-}
-
-#[test]
-fn inline_expansions_skip_constructor_parameters_of_subclasses() {
-    runs_on_the_jvm("inlineprivateparams", "inlineprivateparams");
 }
 
 #[test]
@@ -232,116 +178,6 @@ fn super_accessors_of_standard_library_traits_are_synthetic() {
         accessor.expect("the super accessor").access,
         classfile::ACC_PUBLIC | classfile::ACC_SYNTHETIC
     );
-}
-
-#[test]
-fn switches_on_binders_of_char_alternatives_run_on_the_jvm() {
-    runs_on_the_jvm("charalternatives", "charalternatives");
-}
-
-#[test]
-fn overriding_results_use_the_bounds_of_their_type_parameters() {
-    runs_on_the_jvm("boundedoverrides", "boundedoverrides");
-}
-
-#[test]
-fn constructor_proxies_pass_over_aliases_of_their_names() {
-    runs_on_the_jvm("aliasshadowedproxies", "aliasshadowedproxies");
-}
-
-#[test]
-fn inline_accessors_of_by_name_parameters_return_their_values() {
-    runs_on_the_jvm("bynameaccessors", "bynameaccessors");
-}
-
-#[test]
-fn anonymous_class_parents_take_type_arguments_from_the_expected_type() {
-    runs_on_the_jvm("anonparentargs", "anonparentargs");
-}
-
-#[test]
-fn anonymous_mirrors_of_inline_bodies_run_on_the_jvm() {
-    runs_on_the_jvm("inlinemirrors", "Inlinemirrors");
-}
-
-#[test]
-fn bridges_returning_context_functions_over_22_parameters_run_on_the_jvm() {
-    runs_on_the_jvm("contextxxl", "Contextxxl");
-}
-
-#[test]
-fn several_files_run_on_the_jvm() {
-    runs_on_the_jvm("units", "Units");
-}
-
-#[test]
-fn returns_from_methods_of_inherited_result_types_run_on_the_jvm() {
-    runs_on_the_jvm("inheritedreturns", "inheritedreturns");
-}
-
-#[test]
-fn non_public_givens_of_inline_bodies_run_on_the_jvm() {
-    runs_on_the_jvm("inlinegivens", "inlinegivens");
-}
-
-#[test]
-fn shown_arguments_of_parameters_and_union_paths_run_on_the_jvm() {
-    runs_on_the_jvm("shownargs", "shownargs");
-}
-
-#[test]
-fn results_bounded_by_a_union_through_a_variable_keep_necessary_constraints() {
-    runs_on_the_jvm("unionclauses", "unionclauses");
-}
-
-#[test]
-fn applied_type_members_of_one_name_through_one_path_are_the_same() {
-    runs_on_the_jvm("thistrees", "thistrees");
-}
-
-#[test]
-fn members_named_by_refinements_in_type_arguments_are_completed_first() {
-    runs_on_the_jvm("refinedargs", "refinedargs");
-}
-
-#[test]
-fn a_case_class_parameter_capturing_another_parameter_runs_on_the_jvm() {
-    runs_on_the_jvm("casecaptures", "casecaptures");
-}
-
-#[test]
-fn lambdas_in_anonymous_class_constructors_calling_capturing_local_methods_take_the_proxies() {
-    runs_on_the_jvm("ctorlambdacaptures", "ctorlambdacaptures");
-}
-
-#[test]
-fn members_of_later_classes_match_through_their_type_aliases() {
-    runs_on_the_jvm("forwardcompare", "forwardcompare");
-}
-
-#[test]
-fn name_based_extractors_with_a_get_value_bind_their_result() {
-    runs_on_the_jvm("valextractor", "valextractor");
-}
-
-#[test]
-fn value_class_methods_returning_this_type_return_the_underlying_value() {
-    runs_on_the_jvm("valthistype", "valthistype");
-}
-
-#[test]
-fn boxed_value_class_arguments_are_stashed_as_objects_around_tries() {
-    runs_on_the_jvm("valtrystash", "valtrystash");
-}
-
-#[test]
-fn local_methods_of_objects_in_classes_using_this_are_their_methods() {
-    runs_on_the_jvm("nestedobjlocals", "nestedobjlocals");
-}
-
-#[test]
-fn extensions_apply_where_only_a_nullary_member_has_the_name_otherwise() {
-    runs_on_the_jvm("extbesidenullary", "extbesidenullary");
 }
 
 /// A super accessor through prefix `other.Views` whose capture set names the enclosing
@@ -377,177 +213,20 @@ fn a_file_of_a_unit_compiles_as_alone() {
 }
 
 #[test]
-fn boxed_values_cast_to_their_expected_class_run_on_the_jvm() {
-    runs_on_the_jvm("boxedcasts", "Boxedcasts");
-}
-
-#[test]
-fn objects_run_on_the_jvm() {
-    runs_on_the_jvm("objects", "Objects");
-}
-
-#[test]
-fn arith_runs_on_the_jvm() {
-    runs_on_the_jvm("arith", "Arith");
-}
-
-#[test]
-fn loops_run_on_the_jvm() {
-    runs_on_the_jvm("loops", "Loops");
-}
-
-#[test]
-fn frames_run_on_the_jvm() {
-    runs_on_the_jvm("frames", "Frames");
-}
-
-#[test]
-fn classes_run_on_the_jvm() {
-    runs_on_the_jvm("classes", "Classes");
-}
-
-#[test]
-fn traits_run_on_the_jvm() {
-    runs_on_the_jvm("traits", "Traits");
-}
-
-#[test]
-fn inline_vals_run_on_the_jvm() {
-    runs_on_the_jvm("inlinevals", "Inlinevals");
-}
-
-#[test]
-fn members_of_parent_refinements_are_dropped_on_the_jvm() {
-    runs_on_the_jvm("parentrefinements", "ParentRefinements");
-}
-
-#[test]
-fn conversions_for_members_diverge_by_their_prototypes() {
-    runs_on_the_jvm("viewdivergence", "ViewDivergence");
-}
-
-#[test]
-fn inline_arguments_narrowed_to_constants_keep_their_skolems() {
-    runs_on_the_jvm("namedtupleinit", "NamedTupleInit");
-}
-
-#[test]
-fn closures_run_on_the_jvm() {
-    runs_on_the_jvm("closures", "Closures");
-}
-
-#[test]
-fn concatenations_run_on_the_jvm() {
-    runs_on_the_jvm("concat", "Concat");
-}
-
-#[test]
-fn trycatch_runs_on_the_jvm() {
-    runs_on_the_jvm("trycatch", "Trycatch");
-}
-
-#[test]
-fn matches_run_on_the_jvm() {
-    runs_on_the_jvm("matches", "Matches");
-}
-
-#[test]
-fn manylambdas_run_on_the_jvm() {
-    runs_on_the_jvm("manylambdas", "Manylambdas");
-}
-
-#[test]
-fn lazyvals_run_on_the_jvm() {
-    runs_on_the_jvm("lazyvals", "Lazyvals");
-}
-
-#[test]
-fn statics_run_on_the_jvm() {
-    runs_on_the_jvm("statics", "Statics");
-}
-
-#[test]
-fn lambdas_of_static_methods_run_on_the_jvm() {
+fn lambdas_of_static_methods_take_dottys_names() {
     let source = root().join("tests/jvm/staticlocals/staticlocals.scala");
     let (out, compiled) = compile("staticlocals-names", &source);
     assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
     let class = std::fs::read(out.join("Staticval$.class")).expect("Staticval$.class");
     let name = b"Staticval$$_$_$$anonfun$1";
     assert!(class.windows(name.len()).any(|w| w == name), "dotty's name Staticval$$_$_$$anonfun$1");
-    runs_on_the_jvm("staticlocals", "Staticlocals");
 }
 
 #[test]
-fn javaenums_run_on_the_jvm() {
-    runs_on_the_jvm("javaenums", "Javaenums");
-}
-
-#[test]
-fn jdkstatics_run_on_the_jvm() {
-    runs_on_the_jvm("jdkstatics", "Jdkstatics");
-}
-
-#[test]
-fn jdk_nullary_overloads_against_a_type_variable_run_on_the_jvm() {
-    runs_on_the_jvm("jdkoverloads", "Jdkoverloads");
-}
-
-#[test]
-fn jdk_mixin_forwarders_run_on_the_jvm() {
-    runs_on_the_jvm("jdkmixins", "Jdkmixins");
-}
-
-#[test]
-fn attributes_run_on_the_jvm() {
-    runs_on_the_jvm("attributes", "Attributes");
-}
-
-#[test]
-fn streams_run_on_the_jvm() {
-    runs_on_the_jvm("streams", "Streams");
-}
-
-#[test]
-fn super_accessors_run_on_the_jvm() {
-    runs_on_the_jvm("superaccessors", "Superaccessors");
-}
-
-#[test]
-fn jdk_classes_javalib_lacks_run_on_the_jvm() {
-    runs_on_the_jvm("jdkclasses", "Jdkclasses");
-}
-
-#[test]
-fn classes_implementing_java_annotations_run_on_the_jvm() {
-    runs_on_the_jvm("annotationimpls", "Annotationimpls");
-}
-
-#[test]
-fn named_arguments_of_repeated_methods_run_on_the_jvm() {
-    runs_on_the_jvm("namedvarargs", "Namedvarargs");
-}
-
-#[test]
-fn signature_polymorphic_calls_run_on_the_jvm() {
-    runs_on_the_jvm("sigpoly", "Sigpoly");
-}
-
-#[test]
-fn jdk_members_under_explicit_nulls_run_on_the_jvm() {
-    runs_on_the_jvm("explicitnulls", "Explicitnulls");
-}
-
-#[test]
-fn java_annotations_run_on_the_jvm() {
-    runs_on_the_jvm("javaannotations", "Javaannotations");
-}
-
-#[test]
-fn jumps_over_32_kib_run_on_the_jvm() {
-    runs_on_the_jvm("widejumps", "Widejumps");
-    let Ok(javap) =
-        Command::new("javap").arg("-c").arg(root().join("tmp/jvm-test/widejumps/Widejumps$.class")).output()
-    else {
+fn methods_of_over_32_kib_take_wide_jumps() {
+    let (out, compiled) = compile("widejumps", &root().join("tests/jvm/widejumps/widejumps.scala"));
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let Ok(javap) = Command::new("javap").arg("-c").arg(out.join("Widejumps$.class")).output() else {
         eprintln!("no javap on the PATH: code size not checked");
         return;
     };
@@ -558,23 +237,29 @@ fn jumps_over_32_kib_run_on_the_jvm() {
 }
 
 #[test]
-fn arrays_of_type_members_cast_as_dotty_on_the_jvm() {
-    runs_on_the_jvm("memberarrays", "Memberarrays");
-}
-
-#[test]
-fn arrays_of_overridden_higher_kinded_members_erase_as_dotty_on_the_jvm() {
-    runs_on_the_jvm("hkmemberarrays", "Hkmemberarrays");
-}
-
-#[test]
-fn members_aliased_by_the_class_of_a_prefix_run_as_dotty_on_the_jvm() {
-    runs_on_the_jvm("prefixaliases", "Prefixaliases");
-}
-
-#[test]
-fn private_objects_keep_their_names_on_the_jvm() {
-    runs_on_the_jvm("privateobjects", "Privateobjects");
+fn null_casts_to_objects_keep_their_checkcast_as_dotty() {
+    let source = root().join("tests/jvm/nullsingletoncasts/nullsingletoncasts.scala");
+    let (out, compiled) = compile("nullsingletoncasts", &source);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let Ok(javap) = Command::new("javap").arg("-c").arg(out.join("Casts$.class")).output() else {
+        eprintln!("no javap on the PATH: casts not checked");
+        return;
+    };
+    let code = String::from_utf8_lossy(&javap.stdout);
+    for (method, cast) in [
+        ("union", true),
+        ("inter", true),
+        ("single", true),
+        ("caseObj", true),
+        ("term", false),
+        ("lit", false),
+        ("unionTerm", false),
+        ("bounded", true),
+        ("local", true),
+    ] {
+        let body = code.split("\n\n").find(|m| m.contains(&format!(" {method}();"))).expect(method);
+        assert_eq!(body.contains("checkcast"), cast, "{method}: {body}");
+    }
 }
 
 #[test]
@@ -875,8 +560,8 @@ fn any_val_of_a_unit_of_several_files_is_the_well_known_any_val() {
     let sources = written("anyvalunit", &[("AnyVal.scala", any_val), ("v.scala", value)]);
     let out = root().join("tmp/jvm-test/anyvalunit-out");
     let _ = std::fs::remove_dir_all(&out);
-    let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
-        .args(["--scalalib", "--leave-out-refused", "-d"])
+    let run = scalalib_part()
+        .args(["--leave-out-refused", "-d"])
         .arg(&out)
         .args(&sources)
         .output()
@@ -910,12 +595,7 @@ fn a_tuple_class_of_the_unit_extends_its_generic_tuple() {
         written("tupleunit", &[("Tuple2.scala", tuple2), ("use.scala", user), ("main.scala", main)]);
     let unit = root().join("tmp/jvm-test/tupleunit-out");
     let _ = std::fs::remove_dir_all(&unit);
-    let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
-        .args(["--scalalib", "-d"])
-        .arg(&unit)
-        .args(&sources)
-        .output()
-        .expect("running scivolo-jvm");
+    let run = scalalib_part().arg("-d").arg(&unit).args(&sources).output().expect("running scivolo-jvm");
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
     let (alone, compiled) = compile("tupleunit-alone", &sources[1]);
     assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
@@ -948,17 +628,12 @@ fn var_handles_of_mixed_in_lazy_values_come_first() {
     let code = "trait T { lazy val t: String = \"t\" }\n\
                 class Lz extends T { lazy val a: String = \"a\"; lazy val b: String = \"b\" }\n";
     let sources = written("lazyhandles-src", &[("lz.scala", code)]);
-    let (out, compiled) = compile("lazyhandles", &sources[0]);
+    let (out, compiled) = compile("lazyhandles-order", &sources[0]);
     assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
     let class = std::fs::read(out.join("Lz.class")).expect("Lz.class");
     let at = |n: &str| class.windows(n.len()).position(|w| w == n.as_bytes()).expect(n);
     assert!(at("t$lzy1$lzyHandle") < at("b$lzy1$lzyHandle"));
     assert!(at("b$lzy1$lzyHandle") < at("a$lzy1$lzyHandle"));
-}
-
-#[test]
-fn lazy_values_initialize_through_var_handles_on_the_jvm() {
-    runs_on_the_jvm("lazyhandles", "Lazyhandles");
 }
 
 /// A class with lazy values and a `given` alias.
@@ -1106,15 +781,64 @@ fn the_library_sees_the_jdk_17_api() {
     let sources = written("jdk17view", &[("a.scala", code)]);
     let out = root().join("tmp/jvm-test/jdk17view-out");
     let _ = std::fs::remove_dir_all(&out);
-    let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
-        .args(["--scalalib", "-d"])
-        .arg(&out)
-        .args(&sources)
-        .output()
-        .expect("running scivolo-jvm");
+    let run = scalalib_part().arg("-d").arg(&out).args(&sources).output().expect("running scivolo-jvm");
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
     let class = std::fs::read(out.join("p/A.class")).expect("p/A.class");
     assert!(!class.windows(5).any(|w| w == b"close"), "a forwarder to JDK 19's ExecutorService.close");
+}
+
+/// Runs scivolo-jvm `--scalalib` on `files` (name, code) as the whole library into
+/// tmp/jvm-test/`name`-out, with no library jar to be found (ADR 0146).
+fn library_alone(name: &str, files: &[(&str, &str)]) -> (PathBuf, Output) {
+    let sources = written(name, files);
+    let mut command = only_with(name, &[]);
+    command.arg("--scalalib");
+    compile_against(&format!("{name}-out"), &sources, command)
+}
+
+#[test]
+fn the_library_is_typed_from_its_sources_alone() {
+    let any_val = "package scala\ntransparent abstract class AnyVal extends Any, Matchable\n";
+    let unit = "package scala\nfinal abstract class Unit private extends AnyVal\n";
+    let boolean = "package scala\nfinal abstract class Boolean private extends AnyVal { def &&(x: Boolean): Boolean }\n";
+    let runtime = "package scala.runtime\nclass ModuleSerializationProxy(c: Class[?])\n";
+    let predef = "package scala\nobject Predef { def identity[A](x: A): A = x }\n";
+    let user = "package p\nclass C { def u: Unit = (); def s: String = identity(\"s\") }\n";
+    let files = [
+        ("AnyVal.scala", any_val),
+        ("Unit.scala", unit),
+        ("Boolean.scala", boolean),
+        ("Proxy.scala", runtime),
+        ("Predef.scala", predef),
+        ("c.scala", user),
+    ];
+    let (out, run) = library_alone("libalone", &files);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let class = std::fs::read(out.join("p/C.class")).expect("p/C.class");
+    assert!(class.windows(13).any(|w| w == b"scala/Predef$"), "identity is Predef's");
+}
+
+#[test]
+fn a_library_without_predef_is_refused() {
+    let unit = "package scala\nfinal abstract class Unit private extends AnyVal\n";
+    let any_val = "package scala\ntransparent abstract class AnyVal extends Any, Matchable\n";
+    let (_, run) = library_alone("libnopredef", &[("Unit.scala", unit), ("AnyVal.scala", any_val)]);
+    assert!(!run.status.success());
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(stderr.contains("scala.Predef missing from the library"), "{stderr}");
+}
+
+#[test]
+fn a_library_whose_predef_is_refused_names_it() {
+    let unit = "package scala\nfinal abstract class Unit private extends AnyVal\n";
+    let any_val = "package scala\ntransparent abstract class AnyVal extends Any, Matchable\n";
+    let predef = "package scala\nimport scala.language.`2.13`\nobject Predef\n";
+    let files = [("Unit.scala", unit), ("AnyVal.scala", any_val), ("Predef.scala", predef)];
+    let (_, run) = library_alone("librefusedpredef", &files);
+    assert!(!run.status.success());
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(stderr.contains("scala.Predef missing from the library, after refusing"), "{stderr}");
+    assert!(stderr.contains("Predef.scala: "), "{stderr}");
 }
 
 #[test]
@@ -1132,12 +856,7 @@ fn an_alias_of_the_unit_a_library_class_refers_to_is_completed() {
     let sources = written("aliasunit", &[("use.scala", user), ("package.scala", package)]);
     let out = root().join("tmp/jvm-test/aliasunit-out");
     let _ = std::fs::remove_dir_all(&out);
-    let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
-        .args(["--scalalib", "-d"])
-        .arg(&out)
-        .args(&sources)
-        .output()
-        .expect("running scivolo-jvm");
+    let run = scalalib_part().arg("-d").arg(&out).args(&sources).output().expect("running scivolo-jvm");
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
 }
 
@@ -1149,12 +868,7 @@ fn a_type_parameter_in_a_scala2_intersection_erases_to_its_bound() {
     let sources = written("scala2dominator", &[("dom.scala", code)]);
     let out = root().join("tmp/jvm-test/scala2dominator-out");
     let _ = std::fs::remove_dir_all(&out);
-    let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
-        .args(["--scalalib", "-d"])
-        .arg(&out)
-        .args(&sources)
-        .output()
-        .expect("running scivolo-jvm");
+    let run = scalalib_part().arg("-d").arg(&out).args(&sources).output().expect("running scivolo-jvm");
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
     let class = std::fs::read(out.join("scala/collection/Dom$.class")).expect("Dom$.class");
     let descriptor = b"(Lscala/collection/SeqOps;)I";
@@ -1263,101 +977,6 @@ fn a_refused_file_refuses_the_unit() {
 }
 
 #[test]
-fn null_comparisons_of_annotated_type_parameters_run_on_the_jvm() {
-    runs_on_the_jvm("annotatedequality", "annotatedequality");
-}
-
-#[test]
-fn assignments_to_getters_with_using_clauses_call_their_setters() {
-    runs_on_the_jvm("usingsetters", "usingsetters");
-}
-
-#[test]
-fn inline_values_folding_final_values_of_objects_run_on_the_jvm() {
-    runs_on_the_jvm("foldedinlinevals", "foldedinlinevals");
-}
-
-#[test]
-fn self_types_aliased_after_the_inheriting_class_conform() {
-    runs_on_the_jvm("laterselfaliases", "laterselfaliases");
-}
-
-#[test]
-fn members_of_a_self_typed_class_leave_selections_to_conversions() {
-    runs_on_the_jvm("selftypeviews", "selftypeviews");
-}
-
-#[test]
-fn members_both_sides_of_a_self_type_share_need_no_joint_member() {
-    runs_on_the_jvm("selftypeproxies", "selftypeproxies");
-}
-
-#[test]
-fn java_fields_assigned_in_traits_extending_their_class_cast_this() {
-    runs_on_the_jvm("traitjavafields", "traitjavafields");
-}
-
-#[test]
-fn value_classes_over_value_classes_unbox_their_values() {
-    runs_on_the_jvm("nestedvalueclasses", "Nestedvalueclasses");
-}
-
-#[test]
-fn ambiguous_imported_extensions_fall_back_to_the_receivers_implicit_scope() {
-    runs_on_the_jvm("ambiguousextensions", "ambiguousextensions");
-}
-
-#[test]
-fn extensions_in_scope_without_their_using_arguments_fall_back_to_the_implicit_scope() {
-    runs_on_the_jvm("extensionusingfallback", "extensionusingfallback");
-}
-
-#[test]
-fn members_of_implicit_class_companions_are_chosen_by_their_arguments() {
-    runs_on_the_jvm("implicitclassapply", "implicitclassapply");
-}
-
-#[test]
-fn protected_fields_of_jdk_classes_are_read_and_assigned_as_fields() {
-    runs_on_the_jvm("javaparamfields", "javaparamfields");
-}
-
-#[test]
-fn imported_extension_alternatives_precede_the_receivers_implicit_scope() {
-    runs_on_the_jvm("extensionalternatives", "extensionalternatives");
-}
-
-#[test]
-fn lambdas_against_generic_java_sams_infer_their_results() {
-    runs_on_the_jvm("javagenericsams", "javagenericsams");
-}
-
-#[test]
-fn singleton_types_of_transparent_inline_calls_run_on_the_jvm() {
-    runs_on_the_jvm("inlinedsingletons", "inlinedsingletons");
-}
-
-#[test]
-fn top_level_private_opaque_types_run_on_the_jvm() {
-    runs_on_the_jvm("privateopaques", "privateopaques");
-}
-
-#[test]
-fn enum_cases_precede_proxies_of_classes_other_files_add_to_the_package() {
-    runs_on_the_jvm("enumcaseproxies", "p.enumcaseproxies");
-}
-
-#[test]
-fn conversions_for_applied_members_keep_the_constraint_of_the_arguments() {
-    runs_on_the_jvm("viewargconstraints", "Test");
-}
-
-#[test]
-fn conversions_for_auto_tupled_arguments_keep_no_constraint_of_the_tuple() {
-    runs_on_the_jvm("viewtupledargs", "Test");
-}
-
-#[test]
 fn a_conversion_whose_members_both_apply_is_refused() {
     let code = "import scala.language.implicitConversions\n\
                 trait Name[A]:\n  def name: String\n\
@@ -1381,195 +1000,9 @@ fn private_static_members_are_named_by_their_object() {
         class.windows(b"Base$$$hidden".len()).any(|w| w == b"Base$$$hidden"),
         "dotty's name Base$$$hidden"
     );
-    runs_on_the_jvm("privatestatics", "Privatestatics");
 }
 
 #[test]
-fn using_defaults_of_open_and_nullable_types_run_on_the_jvm() {
-    runs_on_the_jvm("showingdefaults", "showingdefaults");
-}
-
-#[test]
-fn extractors_beside_a_method_of_their_name_take_the_alias_companion() {
-    runs_on_the_jvm("aliasextractors", "aliasextractors");
-}
-
-#[test]
-fn curried_calls_of_lifted_arguments_eta_expand_against_a_function_type() {
-    runs_on_the_jvm("liftedeta", "liftedeta");
-}
-
-#[test]
-fn extensions_in_scope_take_receivers_of_wildcard_types() {
-    runs_on_the_jvm("wildcardextensions", "wildcardextensions");
-}
-
-#[test]
-fn implicit_values_fit_their_singleton_types() {
-    runs_on_the_jvm("singletongivens", "singletongivens");
-}
-
-#[test]
-fn value_classes_over_primitive_bounded_parameters_box_in_signatures() {
-    runs_on_the_jvm("boundvalueclasses", "Boundvalueclasses");
-}
-
-#[test]
-fn parameters_bounded_by_singleton_types_erase_to_their_widened_bounds() {
-    runs_on_the_jvm("singletonbounds", "Singletonbounds");
-}
-
-#[test]
-fn match_types_over_method_type_parameters_reduce_before_their_bounds_replace_them() {
-    runs_on_the_jvm("matchresults", "Matchresults");
-}
-
-#[test]
-fn signatures_of_results_of_erased_context_functions_take_their_parameters() {
-    runs_on_the_jvm("erasedcontexts", "Erasedcontexts");
-}
-
-#[test]
-fn objects_extending_jdk_classes_get_no_forwarders_to_their_fields() {
-    runs_on_the_jvm("javafieldforwarders", "Javafieldforwarders");
-}
-
-#[test]
-fn members_of_flexible_abstract_types_are_found() {
-    runs_on_the_jvm("flexiblemembers", "flexiblemembers");
-}
-
-#[test]
-fn java_classes_qualify_callees_of_placeholder_functions() {
-    runs_on_the_jvm("javastaticplaceholders", "javastaticplaceholders");
-}
-
-#[test]
-fn case_class_companions_type_placeholder_functions() {
-    runs_on_the_jvm("caseclassplaceholders", "caseclassplaceholders");
-}
-
-#[test]
-fn class_tags_of_context_function_types_name_their_function_class() {
-    runs_on_the_jvm("contextfunctiontags", "contextfunctiontags");
-}
-
-#[test]
-fn pattern_alternatives_of_which_one_narrows_keep_the_bounds_before() {
-    runs_on_the_jvm("gadtalternatives", "gadtalternatives");
-}
-
-#[test]
-fn extractors_named_by_aliases_without_a_term_use_the_class_companion() {
-    runs_on_the_jvm("aliasextractorobjects", "aliasextractorobjects");
-}
-
-#[test]
-fn universal_traits_completed_in_a_parent_cycle_keep_their_any_parent() {
-    runs_on_the_jvm("universalcycleparents", "universalcycleparents");
-}
-
-#[test]
-fn imported_terms_beat_constructor_proxies_of_the_package() {
-    runs_on_the_jvm("importedproxyterms", "importedproxyterms.Test");
-}
-
-#[test]
-fn methods_applicable_alone_beat_inapplicable_result_applies() {
-    runs_on_the_jvm("overloadvalueapplies", "overloadvalueapplies");
-}
-
-#[test]
-fn imported_aliases_of_one_type_are_the_same_reference_before_completion() {
-    runs_on_the_jvm("importedaliases", "importedaliases.importedaliases");
-}
-
-#[test]
-fn inline_accessors_pass_repeated_parameters_on() {
-    runs_on_the_jvm("inlinevarargaccessors", "inlinevarargaccessors");
-}
-
-#[test]
-fn hard_unions_compared_part_by_part_keep_their_variables_hard() {
-    runs_on_the_jvm("hardunionvars", "hardunionvars");
-}
-
-#[test]
-fn flexible_results_of_wildcard_receivers_avoid_the_closure_parameter() {
-    runs_on_the_jvm("flexibleescapes", "flexibleescapes");
-}
-
-#[test]
-fn unions_with_boxed_unit_erase_to_object() {
-    runs_on_the_jvm("boxedunitlubs", "boxedunitlubs");
-}
-
-#[test]
-fn extension_calls_of_the_implicit_scope_ignore_the_expected_type_until_adapted() {
-    runs_on_the_jvm("shownsettings", "shownsettings");
-}
-
-#[test]
-fn in_scope_extensions_the_expected_type_rejects_fall_back_to_the_implicit_scope() {
-    runs_on_the_jvm("inscopeextensionfallback", "inscopeextensionfallback");
-}
-
-#[test]
-fn method_values_whose_member_does_not_take_the_parameters_convert_the_qualifier() {
-    runs_on_the_jvm("etaqualifiers", "etaqualifiers");
-}
-
-#[test]
-fn branches_of_this_and_a_value_class_value_stay_unboxed() {
-    runs_on_the_jvm("valueclassbranches", "Test");
-}
-
-#[test]
-fn static_fields_of_local_value_qualifiers_elide_their_load() {
-    runs_on_the_jvm("staticqualifiers", "Test");
-}
-
-#[test]
-fn partial_functions_in_partial_functions_expand_innermost_first() {
-    runs_on_the_jvm("nestedpartialfunctions", "Test");
-}
-
-#[test]
-fn local_methods_lifted_into_their_local_object_are_called_on_this() {
-    runs_on_the_jvm("localobjectmethods", "Test");
-}
-
-#[test]
-fn trys_of_this_and_a_value_class_value_stay_unboxed() {
-    runs_on_the_jvm("valueclasstry", "Test");
-}
-
-#[test]
-fn inline_call_prefixes_through_an_inline_call_bind_their_value() {
-    runs_on_the_jvm("unstableinlineprefix", "Test");
-}
-
-#[test]
-fn lambdas_of_local_objects_calling_capturing_local_methods_take_this() {
-    runs_on_the_jvm("localobjectlambdas", "Test");
-}
-
-#[test]
-fn enum_cases_with_an_explicit_companion_number_their_classes_before_the_shared_one() {
-    runs_on_the_jvm("enumcompanionanon", "Test");
-}
-
-#[test]
-fn private_constructors_of_value_classes_are_public() {
-    runs_on_the_jvm("valueclassctors", "Test");
-}
-
-#[test]
-fn java_results_under_explicit_nulls_keep_their_generic_signatures() {
-    runs_on_the_jvm("flexiblesignatures", "Test");
-}
-
-#[test]
-fn class_parameters_only_javalib_declares_are_not_members_of_jdk_classes() {
-    runs_on_the_jvm("jdkonlymembers", "jdkonlymembers");
+fn bare_universal_members_in_package_objects_refer_to_imports() {
+    runs_on_the_jvm("bareuniversals", "bareuniversals");
 }

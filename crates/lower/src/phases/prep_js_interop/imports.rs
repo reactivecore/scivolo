@@ -2,8 +2,9 @@
 //   compiler/src/dotty/tools/dotc/transform/sjs/PrepJSInterop.scala
 //! The checks of the `@JSImport` of a native JS class, object, val or def.
 
+use super::JS_IMPORT;
+use super::globals::check_global_ref_path;
 use super::load_spec_args::{LoadSpecValue, load_spec_annotation};
-use super::{JS_IMPORT, check_global_ref_path};
 use crate::Lower;
 use names::name_kinds::SETTER_SUFFIX;
 use names::nme;

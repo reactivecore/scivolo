@@ -4,7 +4,7 @@
 //! `genClassFields`).
 
 use super::encode::{NOTHING_CLASS, signature_type_ref};
-use super::{Gen, ir, unsupported};
+use super::{Gen, ir};
 use lower::Result;
 use sjsir::{
     AnyFieldDef, ClassName, FieldDef, JsFieldDef, MemberFlags, MemberNamespace, MethodDef, MethodIdent,
@@ -16,7 +16,9 @@ use typer::tpd::{TNodeId, Tree as T};
 
 impl Gen<'_, '_> {
     /// Generates the fields of class definition `td`, but its objects and native JS vals, and the
-    /// static getters of its static fields; a field of type `Nothing` holds a `Nothing$` instead.
+    /// static getters of its static fields; a field of type `Nothing` holds a `Nothing$` instead,
+    /// a field exported at the top level is static of type `any`, one exported as a static
+    /// member is its companion JS class's.
     pub fn gen_fields(&mut self, td: TNodeId) -> Result<(Vec<AnyFieldDef>, Vec<MethodDef>)> {
         let template = self.l.tpd.class_template(td).expect("a class template");
         let (mut fields, mut getters) = (Vec::new(), Vec::new());
@@ -27,21 +29,20 @@ impl Gen<'_, '_> {
             else {
                 continue;
             };
+            if self.static_export_name(f).is_some() {
+                continue;
+            }
             let pos = self.pos_of(stat);
             let flags = self.l.u.symbol(f).flags;
-            let static_ = flags.has(STATIC);
+            let exported = self.is_top_level_exported_field(f);
+            let static_ = flags.has(STATIC) || exported;
             let namespace = if static_ { MemberNamespace::PublicStatic } else { MemberNamespace::Public };
             let member_flags =
                 MemberFlags::default().with_mutable(static_ || flags.has(MUTABLE)).with_namespace(namespace);
             let erased = self.symbol_erasure(f);
             let js_class = self.class.is_some_and(|c| self.is_non_native_js_class(c));
-            if js_class && let tasty::Erased::Value(..) = erased {
-                return unsupported(
-                    self.l.tpd.span(stat),
-                    "a field of a value class in a non-native JS class",
-                );
-            }
             let ftpe = match self.ir_type(&erased)? {
+                _ if exported => Type::Any,
                 Type::Nothing => {
                     Type::Class { name: ir(ClassName::new(NOTHING_CLASS))?, nullable: true, exact: false }
                 }
@@ -55,7 +56,7 @@ impl Gen<'_, '_> {
             let name = self.field_ident(f, &pos)?;
             let original_name = self.original_name_of(f);
             fields.push(AnyFieldDef::Field(FieldDef { flags: member_flags, name, original_name, ftpe, pos }));
-            if static_ {
+            if static_ && !exported {
                 getters.push(self.static_getter(f, stat)?);
             }
         }

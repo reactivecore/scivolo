@@ -147,9 +147,12 @@ impl Gen<'_, '_> {
             false => self.box_value(b, qualifier)?,
         }
         b.cast_operand = None;
+        let null_dropped = matches!(tested, Class(_))
+            && !self.l.u.is_module_erasure(self.l.tpd.tpe(targ))
+            && self.is_written_null(qualifier, span);
         match self.l.u.symbol(m).name.as_str() {
             nme::IS_INSTANCE_OF => b.code.instance_of(b.pool, &class_internal(&tested)),
-            nme::AS_INSTANCE_OF if matches!(tested, Class(_)) && self.is_written_null(qualifier, span) => {}
+            nme::AS_INSTANCE_OF if null_dropped => {}
             nme::AS_INSTANCE_OF => {
                 b.code.checkcast(b.pool, &class_internal(&tested));
                 if !sent {

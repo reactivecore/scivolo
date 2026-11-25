@@ -34,8 +34,9 @@ struct Cli {
     /// The jar manifest's `Main-Class` (dotty's `-Xmain-class`).
     #[arg(long)]
     main_class: Option<String>,
-    /// The sources are Scala's library's: its classes are compiled in the same run, against the
-    /// JDK 17 API as its build's `-java-output-version 17`.
+    /// The sources are Scala's library's, typed without its jar; or part of it, the rest in the
+    /// first `--cp` jar, compiled in the same run. Against the JDK 17 API as its build's
+    /// `-java-output-version 17`.
     #[arg(long)]
     scalalib: bool,
     /// A compiler option of all sources, checked as the options of their directives.
@@ -66,9 +67,10 @@ fn main() {
         scala2_report,
         files,
     } = Cli::parse();
-    let library = library_jars().unwrap_or_else(|e| fail(&e));
+    let library = library_jars(scalalib).unwrap_or_else(|e| fail(&e));
+    let scala_library = usize::from(!scalalib);
     let jars = [&library[..], &cp].concat();
-    let on_the_jvm: Vec<usize> = std::iter::once(0).chain(library.len()..jars.len()).collect();
+    let on_the_jvm: Vec<usize> = (0..scala_library).chain(library.len()..jars.len()).collect();
     let (java, files): (Vec<&String>, Vec<&String>) = files.iter().partition(|f| javac::is_java(f));
     let java_sources = javac::parse(&java).unwrap_or_else(|e| fail(&e));
     let mut open = || {
@@ -78,8 +80,11 @@ fn main() {
             .unwrap_or_else(|e| fail(&format!("reading the class files of {jars:?}: {e}")));
         u.use_java_sources(java_sources.clone());
         if scalalib {
-            u.set_same_run_jar(0);
+            u.set_compiles_scala_library();
             u.set_jdk_17_view();
+            if !cp.is_empty() {
+                u.set_same_run_jar(library.len());
+            }
         }
         u
     };
@@ -113,7 +118,7 @@ fn main() {
         write(&out, &entries(&classes), main_class.as_deref());
     }
     if refused.is_empty() && !java.is_empty() {
-        let classpath: Vec<PathBuf> = std::iter::once(library[0].clone()).chain(cp).collect();
+        let classpath: Vec<PathBuf> = library[..scala_library].iter().cloned().chain(cp).collect();
         let java_classes = javac::compile(&java, &out, &classpath).unwrap_or_else(|e| fail(&e));
         if !java_classes.is_empty() {
             let mut all = entries(&classes);
@@ -135,13 +140,11 @@ fn main() {
     }
 }
 
-/// The jars the sources are typed against, Scala's standard library first: those
-/// `typer::dump::library_jars` lists, found as the VM finds its libraries.
-fn library_jars() -> Result<Vec<PathBuf>, String> {
-    let mut out = vec![libs::scala_library()?];
-    for lib in ["nativelib", "clib", "posixlib"] {
-        out.push(libs::jar(lib)?);
-    }
+/// The jars the sources are typed against, found as the VM finds its libraries: Scala's standard
+/// library unless the sources are it, then the JDK's API as the typer sees it: the TASTy of Scala
+/// Native's javalib, checked in, and the JDK declarations (ADR 0146).
+fn library_jars(scalalib: bool) -> Result<Vec<PathBuf>, String> {
+    let mut out = if scalalib { Vec::new() } else { vec![libs::scala_library()?] };
     out.extend([libs::JAVALIB_TASTY_JAR, libs::JDK_DECLARATIONS_JAR].map(libs::checked_in));
     Ok(out)
 }

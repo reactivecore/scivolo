@@ -75,7 +75,7 @@ impl Inlining<'_> {
         let ctx = self.within_imports(ctx);
         let mark = self.host.error_count();
         let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
-        let errors = match self.host.typed_code(lent, &code, ctx) {
+        let errors = match self.host.typed_code(lent, &code, (ctx, span)) {
             Ok(typed) => {
                 let (bodies, with_inits) = (self.bodies.clone(), self.with_inits.clone());
                 let parts = ((&mut *self.u, &mut *self.tpd), (&mut *self.names, &mut *self.fresh));
@@ -143,8 +143,8 @@ impl Inlining<'_> {
         let list = format!("_root_.scala.collection.immutable.List[{testing}.Error]({})", values.join(", "));
         let ctx = self.ctx.ok_or((span, "typeCheckErrors without the call's context"))?;
         let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
-        let typed =
-            self.host.typed_code(lent, &list, ctx).map_err(|_| (span, "the errors of typeCheckErrors"))?;
+        let typed = (self.host.typed_code(lent, &list, (ctx, span)))
+            .map_err(|_| (span, "the errors of typeCheckErrors"))?;
         let list = self.stripped(typed);
         let mut todo = vec![list];
         while let Some(t) = todo.pop() {

@@ -961,6 +961,80 @@ the release binaries, run from the repository root:
     - **Expected**: `match` twice: `other.O.i` is an `other.O.I`.
     - **Observed**: dotty on the JVM and Scala Native print `match`, then `no`; our lowering
       (`just lower-run bug.scala bug`) prints `match` twice.
+33. **`@JSExport` of a class whose constructor has default arguments crashes PrepJSInterop**
+    (dotty 3.9.0, Scala.js 1.22.0).
+    - `genExportDefaultGetter` looks for the constructor's default getters in the enclosing
+      object, which does not hold them, and asserts.
+    - `scivolo-js` refuses the export (`tests/js/refused/exportctordefaults.scala`).
+    - **Reproduce**: `scala-cli compile --server=false --scala 3.9.0 --js --js-version 1.22.0 bug.scala`
+
+      ```scala
+      import scala.scalajs.js.annotation.*
+
+      object Outer {
+        @JSExport
+        class Inner(val x: Int = 1)
+      }
+      ```
+
+    - **Expected**: it compiles; JS calls `Outer.Inner()` with `x` 1.
+    - **Observed**: dotty fails with `java.lang.AssertionError: assertion failed: Cannot find
+      default getter for param 0 of constructor Inner`.
+34. **A `val` of a value class in a non-native JS class is stored unboxed and read boxed**
+    (dotty 3.9.0, Scala.js 1.22.0).
+    - The field holds the underlying value (its type at `elimErasedValueType` is erased), while
+      `c.v` from Scala unboxes it as an instance of the value class.
+    - `scivolo-js` writes the same IR.
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 --js --js-version 1.22.0 bug.scala`
+
+      ```scala
+      import scala.scalajs.js
+
+      class Meter(val v: Double) extends AnyVal
+
+      class C extends js.Object {
+        val m: Meter = new Meter(1)
+      }
+
+      object Main {
+        def main(args: Array[String]): Unit = println(new C().m.v)
+      }
+      ```
+
+    - **Expected**: `1`.
+    - **Observed**: `UndefinedBehaviorError: java.lang.ClassCastException: number(1) cannot be
+      cast to Meter`.
+35. **A type pattern of an inner or local JS class breaks the class at run time**
+    (dotty 3.9.0, Scala.js 1.22.0).
+    - `case _: In` loads the constructor of `In` without its class captures, as a static JS
+      class; `x.isInstanceOf[In]` works. A local JS class fails alike, and so does
+      `x.isInstanceOf[AA]` through `type AA = In`, which `ExplicitJSClasses` does not dealias.
+    - `scivolo-js` refuses the patterns (`tests/js/refused/jsclassinnermatch.scala`,
+      `jsclasslocalmatch.scala`); it dealiases `AA` and tests against the class value of `In`.
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 --js --js-version 1.22.0 bug.scala`
+
+      ```scala
+      import scala.scalajs.js
+
+      class Box {
+        class In extends js.Object
+        def test(x: Any): Boolean = x match {
+          case _: In => true
+          case _     => false
+        }
+      }
+
+      object Main {
+        def main(args: Array[String]): Unit = {
+          val b = new Box
+          println(b.test(new b.In))
+        }
+      }
+      ```
+
+    - **Expected**: `true`.
+    - **Observed**: `TypeError: Class extends value undefined is not a constructor or null` at
+      `class $b_LBox$In extends $superClass`.
 
 ## Own frontend: parser, symbols, typer
 
@@ -1268,7 +1342,8 @@ under tmp/jvm-check. Results:
 | skipped | 8 |
 
 - **Upstream bug (case 3):** `inlinemirrors`, the anonymous mirror lacking `fromProduct` (Upstream
-  bugs to report, 9).
+  bugs to report, 9); `namedarrayspread`, the lifted array spread that dotty casts to `Seq`
+  (Upstream bugs to report, 25).
 - **Ours failed:** `tests/jvm/refused`, a refusal test: a super accessor's capture set naming
   `Outer.this`, which dotty pickles as `{other}`.
 - **Scalac failed:** Scala Native APIs, and tests that compile against fixtures or class files of
@@ -1280,9 +1355,9 @@ under tmp/jvm-check. Results:
     `nullcasts` (`Null` to `String`), `nullobjectunbox` (`null` to a value class);
   - line numbers: `inlinevarargaccessors`, `functionsxxl`, `TBouterthis`, `superargs2`, and the
     constructor of an enum's companion object (`Lw24mirrors`, `Mm24typelevel`);
-  - optimizations dotty makes: `IArray` and array literals (`iarrays`, `namedarrayspread`,
-    `Lw26arrayvarargs`, `ty24dependent`), `multianewarray` of `Array.ofDim` (`ofdims`),
-    specialized tuple accessors (`units`);
+  - optimizations dotty makes: `IArray` and array literals (`iarrays`, `Lw26arrayvarargs`,
+    `ty24dependent`), `multianewarray` of `Array.ofDim` (`ofdims`), specialized tuple accessors
+    (`units`);
   - members and signatures: `$superArg$` methods (`localclasses2`, `polyctors`), an `$adapted`
     closure (`calleeclosures`), the closure parameters of `primitivecasts`, generic signatures of
     synthetic fields (`namedtuples`) and of an override with union bounds (`nothingunionbounds`),

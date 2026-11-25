@@ -33,8 +33,13 @@ impl Typer<'_> {
                 }
                 let tycon = self.tpd.tpe(tpt);
                 let mut arg_ids = self.ast.items(args).to_vec();
+                if self.is_error(tpt) {
+                    let typed: Vec<TNodeId> = arg_ids.iter().map(|&a| self.typed_type(a, ctx)).collect();
+                    let (args, error) = (self.tpd.list(&typed), self.u.intern_type(tasty::Type::Error));
+                    return self.tpd.node(T::AppliedTypeTree { tpt, args }, span, Some(error), None);
+                }
                 let arity = self.type_arity(tycon);
-                if !self.is_error(tpt) && arity != arg_ids.len() {
+                if arity != arg_ids.len() {
                     let Some(error) = self.wrong_type_arg_count(id, tycon, &arg_ids) else {
                         return self.unsupported(id, "wrong number of type arguments");
                     };
@@ -68,9 +73,7 @@ impl Typer<'_> {
                 {
                     return self.unsupported(id, "compile-time operation type");
                 }
-                if let Some(what) =
-                    self.type_args_problem(tycon, arity, &arg_types).filter(|_| !self.is_error(tpt))
-                {
+                if let Some(what) = self.type_args_problem(tycon, arity, &arg_types) {
                     return self.unsupported(id, what);
                 }
                 let arg_types: Vec<TypeId> =
@@ -131,7 +134,10 @@ impl Typer<'_> {
                     return self.typed_annotated_type(id, singleton, annot, ctx);
                 }
                 let reference = self.typed(reference, Pt::Any, ctx.adding(Mode::SINGLETON_REF));
-                if !self.is_stable_reference(reference) && !self.is_capability(reference, ctx) {
+                if !self.is_stable_reference(reference)
+                    && !self.is_capability(reference, ctx)
+                    && !self.is_error(reference)
+                {
                     return self.unsupported(id, "singleton type of an unstable reference");
                 }
                 let tpe = self.tpd.tpe(reference);

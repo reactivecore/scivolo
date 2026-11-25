@@ -131,25 +131,26 @@ impl Gen<'_, '_> {
     }
 
     /// Generates member `s` of `q` at `pos`: a static object, the accessor call of an object of a
-    /// class, a static field, or a field, one of type `Nothing` unboxed.
+    /// class, a static field, a field exported at the top level, or a field, one of type
+    /// `Nothing` unboxed.
     fn gen_member(&mut self, s: SymbolId, q: Qualifier, pos: Position) -> Result<Tree> {
         if self.l.u.is_module(s) && !self.l.u.is_static_symbol(s) {
             let receiver = self.gen_qualifier(q)?;
             return self.apply_method(receiver, s, Vec::new(), &pos);
         }
-        if self.l.u.is_module(s) {
-            return self.load_module(s, pos);
-        }
-        if self.l.u.symbol(s).flags.has(STATIC) {
-            return self.static_field(s, pos);
+        match () {
+            _ if self.l.u.is_module(s) => return self.load_module(s, pos),
+            _ if self.l.u.symbol(s).flags.has(STATIC) => return self.static_field(s, pos),
+            _ if self.is_exported_field(s) => return self.exported_field_value(s, pos),
+            _ => {}
         }
         if self.is_native_member(s) {
-            return self.gen_js_native_member_ref(s, &[], (Span::NONE, pos));
+            return self.gen_js_native_member_ref(s, &[], pos);
         }
         let field = self.field(s, q, pos.clone())?;
-        let erased = self.symbol_erasure(s);
+        let erased = self.field_erasure(s);
         if self.l.u.symbol(s).owner.is_some_and(|o| self.is_non_native_js_class(o)) {
-            return self.js_unbox(field, &erased, Span::NONE, pos);
+            return self.js_unbox(field, &erased, pos);
         }
         match self.ir_type(&erased)? {
             Type::Nothing => self.as_instance_of(field, &Type::Nothing, pos),

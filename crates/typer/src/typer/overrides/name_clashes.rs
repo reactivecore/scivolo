@@ -25,6 +25,8 @@ impl OverrideChecks {
                 if t.u.symbol(a).run_name() == t.u.symbol(b).run_name()
                     && t.is_scala_static(a) == t.is_scala_static(b)
                     && t.u.erased_method(a) == t.u.erased_method(b)
+                    && !super::is_erroneous(t, a)
+                    && !super::is_erroneous(t, b)
                 {
                     return Some("double definition");
                 }

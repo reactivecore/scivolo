@@ -23,7 +23,7 @@ impl Typer<'_> {
     pub fn extension_visible(&mut self, name: &str, ctx: Ctx) -> bool {
         let found = self.find_ref(name, false, extension_ctx(ctx));
         let Ok(Some(found)) = found else { return found.is_err() };
-        !found.syms.is_empty()
+        !found.syms.is_empty() || self.is_error_found(&found)
     }
 
     /// Whether the extension methods named `name` that `ctx` sees are ambiguous, also when the
@@ -42,6 +42,9 @@ impl Typer<'_> {
         let Ok(Some(found)) = self.find_ref_with(&text, false, ctx, Some(&mut alts)) else {
             return self.unsupported(id, "extension method among other definitions");
         };
+        if self.is_error_found(&found) {
+            return self.error_tree(self.ast.span(id));
+        }
         if self.tpd.sym(qual).is_some_and(|s| self.u.symbol(s).kind == tasty::Kind::Package) {
             return self.unsupported(id, "extension method on a package");
         }

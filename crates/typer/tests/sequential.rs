@@ -161,6 +161,40 @@ fn type_patterns_against_unions_of_related_classes_are_refused() {
 }
 
 #[test]
+fn refusals_of_completions_in_retracted_attempts_are_kept() {
+    let Some(mut u) = universe() else { return };
+    let text = "class Box[T](val v: T); object IntBox extends Box[Int](1)
+        object O { def g = C().f(IntBox); class C {
+        def f(u: Box[Int] | IntBox.type) = u match { case b: Box[t] => b.v; case _ => 0 } } }";
+    assert_eq!(
+        type_unit(&mut u, &mut Units::default(), "c.scala", text),
+        Err("unsupported type pattern against a union of related classes".to_owned())
+    );
+}
+
+#[test]
+fn errors_of_completions_in_type_checked_code_are_kept() {
+    let Some(mut u) = universe() else { return };
+    let text = "import scala.compiletime.testing.typeChecks
+        object O { val ok = typeChecks(\"P.m\") }
+        object P { def m = { val s: String = 1; s } }";
+    let typed = type_unit(&mut u, &mut Units::default(), "c.scala", text);
+    assert!(
+        typed.as_ref().is_err_and(|e| e.starts_with("type errors") && e.contains("Required: String")),
+        "{typed:?}"
+    );
+}
+
+#[test]
+fn errors_of_completions_of_definitions_in_type_checked_code_stay_in_it() {
+    let Some(mut u) = universe() else { return };
+    let text = "import scala.compiletime.testing.typeCheckErrors
+        object O { val errors = typeCheckErrors(\"val x: Missing = 1\") }";
+    let typed = type_unit(&mut u, &mut Units::default(), "c.scala", text);
+    assert!(typed.is_ok(), "{typed:?}");
+}
+
+#[test]
 fn overloads_ambiguous_with_an_apply_of_a_result() {
     let Some(mut u) = universe() else { return };
     let mut units = Units::default();

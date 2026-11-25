@@ -29,6 +29,9 @@ impl Typer<'_> {
     /// Tells whether none of the extension methods `found` takes `qual` as its receiver under
     /// `pt`, as `extensions_reject` decides.
     pub fn receivers_reject(&mut self, qual: TNodeId, found: Found, pt: Pt, ctx: Ctx) -> bool {
+        if self.is_error_found(&found) {
+            return false;
+        }
         let qual_tpe = self.zonk(self.tpd.tpe(qual));
         let qual_tpe = self.u.widen(qual_tpe);
         let using_given = matches!(pt, Pt::Fun(p) if self.protos[p].using);

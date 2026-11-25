@@ -1,0 +1,438 @@
+//! Compiles each program that `tests/js/<name>/sjsir` holds dotty's Scala.js IR of, its Scala files
+//! those of `tests/js/<name>`, else of `tests/jvm/<name>`, with scivolo-js and requires dotty's
+//! `.sjsir` files: the same files with the same bytes, but for the order of the static forwarders
+//! and of the exported JS members of Scala classes, which dotty takes from hash sets of member
+//! names. Runs each under node against its `.check`:
+//! together with the others (`together`), or, when it lists module kinds in `.modules` or is one of
+//! `ALONE`, linked alone with scala-js-ld to each module kind. Requires the programs of
+//! `tests/js/refused` refused as their first line says.
+
+mod together;
+
+use std::collections::BTreeMap;
+use std::io::Read;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output, Stdio};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::{Duration, Instant};
+
+use sjsir::{ClassDef, ClassKind, JsMethodPropDef, MemberNamespace, MethodDef, Tree, TreeKind};
+
+/// The lines of context around the first difference of two printed members.
+const CONTEXT_LINES: usize = 12;
+/// The IR name of the method a program runs.
+const MAIN_METHOD: &str = "main;[Ljava.lang.String;V";
+/// The longest a compile, link or run of a test program may take.
+const TIMEOUT: Duration = Duration::from_secs(30);
+/// The programs linked and run alone, though they list no module kinds: those whose output names
+/// their classes, and `jsfunctions`, which prints after its `main` returned.
+const ALONE: &[&str] = &["javaenums", "jsfunctions", "jsvalueboundary", "valueclass"];
+/// The interval at which a running subprocess is polled.
+const POLL: Duration = Duration::from_millis(20);
+/// The start of the first line of a refused program, followed by the refusal it expects.
+const REFUSAL_COMMENT: &str = "// refused: ";
+/// The directory of `tests/js` of the refused programs.
+const REFUSED: &str = "refused";
+/// The directory of `tests/js` of what a user of scivolo-js's output prints (tests/link.rs).
+const USERS: &str = "users";
+/// The path prefix of the Scala.js jars in `scripts/fetch-libs.sh`'s list.
+const SCALA_JS_JARS: &str = "org/scala-js/";
+/// The script fetching scala-js-ld, whose `dir=` line names the directory it puts it in.
+const FETCH_LINKER: &str = "scripts/fetch-scala-js-ld.sh";
+/// The start of the line of `FETCH_LINKER` naming the linker's directory.
+const LINKER_DIR_LINE: &str = "dir=";
+/// The directory of the fetched tools, from the repository root.
+const TOOLS_DIR: &str = "tmp/tools/";
+/// The file name of the linker in its directory.
+const LINKER: &str = "scala-js-ld";
+/// The module kind of the programs that list none.
+const NO_MODULE: &str = "NoModule";
+/// The module kind whose output node runs as an ES module, from a `.mjs` file.
+const ES_MODULE: &str = "ESModule";
+
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+/// All of `stream`, read on a thread of its own.
+fn drain(mut stream: impl Read + Send + 'static) -> std::thread::JoinHandle<Vec<u8>> {
+    std::thread::spawn(move || {
+        let mut bytes = Vec::new();
+        let _ = stream.read_to_end(&mut bytes);
+        bytes
+    })
+}
+
+/// Runs `cmd`, stopped and refused after `TIMEOUT`.
+fn output(cmd: &mut Command, what: &str) -> Result<Output, String> {
+    output_within(cmd, what, TIMEOUT)
+}
+
+/// Runs `cmd`, stopped and refused after `limit`.
+fn output_within(cmd: &mut Command, what: &str, limit: Duration) -> Result<Output, String> {
+    let mut child =
+        cmd.stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| format!("{what}: {e}"))?;
+    let stdout = drain(child.stdout.take().expect("piped stdout"));
+    let stderr = drain(child.stderr.take().expect("piped stderr"));
+    let start = Instant::now();
+    let status = loop {
+        if let Some(status) = child.try_wait().map_err(|e| format!("{what}: {e}"))? {
+            break status;
+        }
+        if start.elapsed() > limit {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(format!("{what}: timeout after {limit:?}"));
+        }
+        std::thread::sleep(POLL);
+    };
+    let (stdout, stderr) = (stdout.join().expect(what), stderr.join().expect(what));
+    Ok(Output { status, stdout, stderr })
+}
+
+/// Collects the `.sjsir` files under `dir`, by their path from it.
+fn sjsir_files(dir: &Path) -> BTreeMap<String, Vec<u8>> {
+    let mut out = BTreeMap::new();
+    let mut todo = vec![dir.to_owned()];
+    while let Some(d) = todo.pop() {
+        for entry in std::fs::read_dir(&d).unwrap_or_else(|e| panic!("reading {d:?}: {e}")) {
+            let path = entry.expect("a directory entry").path();
+            if path.is_dir() {
+                todo.push(path);
+            } else if path.extension().is_some_and(|x| x == "sjsir") {
+                let name = path.strip_prefix(dir).expect("a file under dir").to_string_lossy().into_owned();
+                out.insert(name, std::fs::read(&path).expect("an IR file"));
+            }
+        }
+    }
+    out
+}
+
+/// Lists the Scala files of directory `dir`, a path from the repository root.
+fn scala_files(dir: &Path) -> Vec<PathBuf> {
+    let Ok(entries) = std::fs::read_dir(root().join(dir)) else { return Vec::new() };
+    let mut out: Vec<PathBuf> = entries
+        .map(|e| dir.join(e.expect("a directory entry").file_name()))
+        .filter(|p| p.extension().is_some_and(|x| x == "scala"))
+        .collect();
+    out.sort();
+    out
+}
+
+/// Lists the Scala files of program `name`: those of `tests/js/<name>`, else of `tests/jvm/<name>`.
+fn sources(name: &str) -> Vec<PathBuf> {
+    let own = scala_files(&Path::new("tests/js").join(name));
+    if own.is_empty() { scala_files(&Path::new("tests/jvm").join(name)) } else { own }
+}
+
+/// Compiles `sources` with scivolo-js from the repository root, as dotty compiled them, into
+/// `tmp/js-test/<out>`; a refusal gives its error output.
+fn compile(sources: &[PathBuf], out: &str) -> Result<PathBuf, String> {
+    let out = Path::new("tmp/js-test").join(out);
+    let _ = std::fs::remove_dir_all(root().join(&out));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_scivolo-js"));
+    cmd.current_dir(root()).arg("-d").arg(&out).args(sources);
+    let run = output(&mut cmd, "scivolo-js")?;
+    match run.status.success() {
+        true => Ok(root().join(out)),
+        false => Err(String::from_utf8_lossy(&run.stderr).into_owned()),
+    }
+}
+
+/// Tells whether `m` is a static forwarder: a public static method calling a method of an object.
+fn is_forwarder(m: &MethodDef) -> bool {
+    let calls_object = matches!(
+        &m.body,
+        Some(Tree { kind: TreeKind::Apply { receiver, .. }, .. })
+            if matches!(receiver.kind, TreeKind::LoadModule(_))
+    );
+    m.flags.namespace() == Some(MemberNamespace::PublicStatic) && calls_object
+}
+
+/// Reads class `bytes` with its trailing static forwarders sorted by name, and the JS members
+/// of a Scala class, its exports, which dotty orders by hashing member names.
+fn normalized(bytes: &[u8]) -> ClassDef {
+    let mut class = sjsir::deserialize(bytes).expect("an IR file");
+    let start = class.methods.len() - class.methods.iter().rev().take_while(|m| is_forwarder(m)).count();
+    class.methods[start..].sort_by_cached_key(|m| m.name.name.display());
+    if matches!(class.kind, ClassKind::Class | ClassKind::ModuleClass) {
+        class.js_method_props.sort_by_cached_key(|p| match p {
+            JsMethodPropDef::Method(m) => format!("{:?}", m.name),
+            JsMethodPropDef::Property(p) => format!("{:?}", p.name),
+        });
+    }
+    class
+}
+
+/// Prints the lines around the first difference of the debug forms of `ours` and `dottys`.
+fn first_difference(ours: &impl std::fmt::Debug, dottys: &impl std::fmt::Debug) -> String {
+    let (ours, dottys) = (format!("{ours:#?}"), format!("{dottys:#?}"));
+    let (ours, dottys): (Vec<&str>, Vec<&str>) = (ours.lines().collect(), dottys.lines().collect());
+    let at = ours.iter().zip(&dottys).take_while(|(a, b)| a == b).count();
+    let window = |lines: &[&str]| {
+        let from = at.saturating_sub(CONTEXT_LINES);
+        lines[from..(at + CONTEXT_LINES).min(lines.len())].join("\n")
+    };
+    format!("--- ours, line {at}:\n{}\n--- dotty's:\n{}", window(&ours), window(&dottys))
+}
+
+/// Describes how class `ours` differs from `dottys`, if it does.
+fn class_difference(ours: &ClassDef, dottys: &ClassDef) -> Option<String> {
+    if ours == dottys {
+        return None;
+    }
+    let methods = ours.methods.iter().zip(&dottys.methods);
+    if let Some((a, b)) = methods.into_iter().find(|(a, b)| a != b) {
+        return Some(format!("method {}:\n{}", b.name.name.display(), first_difference(a, b)));
+    }
+    let (mut a, mut b) = (ours.clone(), dottys.clone());
+    let names = |c: &ClassDef| c.methods.iter().map(|m| m.name.name.display()).collect::<Vec<_>>();
+    let methods = format!("methods {:?}, dotty's {:?}", names(ours), names(dottys));
+    (a.methods, b.methods) = (Vec::new(), Vec::new());
+    Some(format!("{methods}\n{}", first_difference(&a, &b)))
+}
+
+/// Describes how the IR scivolo-js wrote for program `name` into `out` differs from dotty's.
+fn ir_difference(name: &str, out: &Path) -> Option<String> {
+    let expected = sjsir_files(&root().join("tests/js").join(name).join("sjsir"));
+    let actual = sjsir_files(out);
+    let (ours, dottys): (Vec<&String>, Vec<&String>) = (actual.keys().collect(), expected.keys().collect());
+    if ours != dottys {
+        return Some(format!("{name}: files {ours:?}, dotty's {dottys:?}"));
+    }
+    for (file, bytes) in &expected {
+        if actual[file] != *bytes
+            && let Some(d) = class_difference(&normalized(&actual[file]), &normalized(bytes))
+        {
+            return Some(format!("{name}/{file}: {d}"));
+        }
+    }
+    None
+}
+
+/// Lists the directories of `tests/js` but `refused` and `users`, each with whether it holds
+/// dotty's IR.
+fn program_dirs() -> Vec<(String, bool)> {
+    let entries = std::fs::read_dir(root().join("tests/js")).expect("tests/js");
+    let mut out: Vec<(String, bool)> = entries
+        .map(|e| e.expect("a directory entry").path())
+        .filter(|p| p.is_dir() && p.file_name().is_some_and(|n| n != REFUSED && n != USERS))
+        .map(|p| (p.file_name().expect("a name").to_string_lossy().into_owned(), p.join("sjsir").is_dir()))
+        .collect();
+    out.sort();
+    out
+}
+
+/// Lists the programs `tests/js` holds dotty's IR of.
+fn programs() -> Vec<String> {
+    program_dirs().into_iter().filter(|(_, ir)| *ir).map(|(n, _)| n).collect()
+}
+
+/// Runs `check` on each of `items`, on as many threads as there are cores, and returns its
+/// results in the order of `items`.
+fn in_parallel<T: Sync, R: Send>(items: &[T], check: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    let next = AtomicUsize::new(0);
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).min(items.len());
+    let mut results: Vec<(usize, R)> = std::thread::scope(|s| {
+        let workers: Vec<_> = (0..threads)
+            .map(|_| {
+                s.spawn(|| {
+                    let mut done = Vec::new();
+                    loop {
+                        let i = next.fetch_add(1, Ordering::Relaxed);
+                        let Some(item) = items.get(i) else { return done };
+                        done.push((i, check(item)));
+                    }
+                })
+            })
+            .collect();
+        workers.into_iter().flat_map(|w| w.join().unwrap_or_else(|p| std::panic::resume_unwind(p))).collect()
+    });
+    results.sort_by_key(|(i, _)| *i);
+    results.into_iter().map(|(_, r)| r).collect()
+}
+
+/// Tells whether program `name` is linked and run alone: it lists module kinds or is one of `ALONE`.
+fn runs_alone(name: &str) -> bool {
+    ALONE.contains(&name) || root().join("tests/js").join(name).join(format!("{name}.modules")).exists()
+}
+
+/// How program `name` differs from dotty's, and the class of its `main` when it is to run
+/// together with the others.
+struct Compiled {
+    differences: Vec<String>,
+    together: Option<String>,
+}
+
+/// Describes how program `name` differs from dotty's: its IR, and, with `linker`, how it runs
+/// under node when it runs alone.
+fn program_differences(name: &str, linker: Option<&Linker>) -> Compiled {
+    let out = match compile(&sources(name), name) {
+        Ok(out) => out,
+        Err(e) => return Compiled { differences: vec![format!("{name}: refused: {e}")], together: None },
+    };
+    let ir = ir_difference(name, &out);
+    if !runs_alone(name) {
+        let main = main_class(&out);
+        let no_main = main.is_none().then(|| format!("{name}: no main method"));
+        let differences = ir.into_iter().chain(no_main.filter(|_| linker.is_some())).collect();
+        return Compiled { differences, together: main };
+    }
+    let runs = linker.into_iter().flat_map(|l| {
+        module_kinds(name)
+            .into_iter()
+            .filter_map(|kind| run_difference(&l.ld, &l.libs, name, &out, &kind))
+            .collect::<Vec<_>>()
+    });
+    Compiled { differences: ir.into_iter().chain(runs).collect(), together: None }
+}
+
+#[test]
+fn programs_compile_to_dottys_scala_js_ir_and_run_as_dottys_under_node() {
+    let linker = linker_and_libraries();
+    let mut failures: Vec<String> = program_dirs()
+        .into_iter()
+        .filter(|(_, ir)| !ir)
+        .map(|(n, _)| format!("tests/js/{n}: no dotty IR (`just js-expect {n}`)"))
+        .collect();
+    let programs = programs();
+    let compiled = in_parallel(&programs, |n| program_differences(n, linker.as_ref()));
+    let mains: Vec<(String, String)> = programs
+        .iter()
+        .zip(&compiled)
+        .filter_map(|(name, c)| Some((name.clone(), c.together.clone()?)))
+        .collect();
+    failures.extend(compiled.into_iter().flat_map(|c| c.differences));
+    if let Some(linker) = &linker {
+        failures.extend(together::run_together(linker, &mains));
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n\n"));
+}
+
+#[test]
+fn programs_beyond_scala_js_support_are_refused() {
+    let mut failures = Vec::new();
+    for source in scala_files(&Path::new("tests/js").join(REFUSED)) {
+        let name = source.file_stem().expect("a file name").to_string_lossy().into_owned();
+        let text = std::fs::read_to_string(root().join(&source)).expect("a refused program");
+        let Some(refusal) = text.lines().next().and_then(|l| l.strip_prefix(REFUSAL_COMMENT)) else {
+            failures.push(format!("{name}: no `{REFUSAL_COMMENT}` first line"));
+            continue;
+        };
+        match compile(std::slice::from_ref(&source), &format!("{REFUSED}/{name}")) {
+            Ok(_) => failures.push(format!("{name}: compiled")),
+            Err(e) if e.contains(refusal) && !e.contains("panicked") => {}
+            Err(e) => failures.push(format!("{name}: expected `{refusal}`, got: {e}")),
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n\n"));
+}
+
+/// Finds the class with the static `main` method of program output `out` (the class of the
+/// forwarders of the object defining it).
+fn main_class(out: &Path) -> Option<String> {
+    let classes = sjsir_files(out).into_values().map(|b| sjsir::deserialize(&b).expect("an IR file"));
+    let mut mains = classes.filter(|c| {
+        c.methods.iter().any(|m| {
+            m.flags.namespace() == Some(MemberNamespace::PublicStatic) && m.name.name.display() == MAIN_METHOD
+        })
+    });
+    mains.next().map(|c| c.name.name.as_str().to_owned())
+}
+
+/// Determines the expected output of program `name`: `tests/js/<name>/<name>.check`, where
+/// Scala.js prints otherwise, else the JVM's.
+fn check_file(name: &str) -> PathBuf {
+    let own = root().join("tests/js").join(name).join(format!("{name}.check"));
+    if own.exists() { own } else { root().join("tests/jvm").join(name).join(format!("{name}.check")) }
+}
+
+/// Lists the Scala.js libraries programs link with, in `ref/libs`, as `scripts/fetch-libs.sh`
+/// fetches them.
+fn scala_js_libraries() -> Vec<PathBuf> {
+    let list = std::fs::read_to_string(root().join("scripts/fetch-libs.sh")).expect("scripts/fetch-libs.sh");
+    let jars = list.lines().filter(|l| l.contains(SCALA_JS_JARS));
+    jars.filter_map(|l| l.rsplit('/').next()).map(|jar| root().join("ref/libs").join(jar.trim())).collect()
+}
+
+/// Determines the path of scala-js-ld in the directory `scripts/fetch-scala-js-ld.sh` downloads it
+/// to, if it is there.
+fn linker() -> Option<PathBuf> {
+    let script = std::fs::read_to_string(root().join(FETCH_LINKER)).expect(FETCH_LINKER);
+    let dir = script.lines().find_map(|l| l.strip_prefix(LINKER_DIR_LINE))?;
+    let dir = dir.rsplit_once(TOOLS_DIR)?.1.trim();
+    let path = root().join(TOOLS_DIR).join(dir).join(LINKER);
+    path.exists().then_some(path)
+}
+
+/// Lists the module kinds program `name` is linked to: the lines of `tests/js/<name>/<name>.modules`,
+/// else `NoModule`.
+fn module_kinds(name: &str) -> Vec<String> {
+    let file = root().join("tests/js").join(name).join(format!("{name}.modules"));
+    match std::fs::read_to_string(file) {
+        Ok(kinds) => kinds.lines().map(str::to_owned).collect(),
+        Err(_) => vec![NO_MODULE.to_owned()],
+    }
+}
+
+/// Links program `name`'s IR in `out` with scala-js-ld `ld` and `libs` to module kind `kind`, runs
+/// it under node and describes how it fails or how its output differs from its `.check`, if it does.
+fn run_difference(ld: &Path, libs: &[PathBuf], name: &str, out: &Path, kind: &str) -> Option<String> {
+    let Some(main) = main_class(out) else { return Some(format!("{name}: no main method")) };
+    let js = root().join("tmp/js-test/run").join(name).join(kind);
+    let _ = std::fs::remove_dir_all(&js);
+    std::fs::create_dir_all(&js).expect("the output directory");
+    let file = match kind {
+        ES_MODULE => "main.mjs",
+        _ => "main.js",
+    };
+    let mut link = Command::new(ld);
+    link.args(["-q", "-c", "--noStdlib", "-n", "-z"])
+        .arg(&js)
+        .args(["-k", kind, "--jsFilePattern", &file.replace("main", "%s")])
+        .args(["-mm", &format!("{main}.main")])
+        .arg(out);
+    match output(link.args(libs), "scala-js-ld") {
+        Ok(link) if link.status.success() => {}
+        Ok(link) => {
+            return Some(format!("{name}: linking failed: {}", String::from_utf8_lossy(&link.stderr)));
+        }
+        Err(e) => return Some(format!("{name}: {e}")),
+    }
+    let run = match output(Command::new("node").arg(js.join(file)), "node") {
+        Ok(run) => run,
+        Err(e) => return Some(format!("{name}: {e}")),
+    };
+    let (printed, errors) = (String::from_utf8_lossy(&run.stdout), String::from_utf8_lossy(&run.stderr));
+    let check = check_file(name);
+    let Ok(expected) = std::fs::read_to_string(&check) else {
+        return Some(format!("{name}: no {}", check.display()));
+    };
+    (!run.status.success() || printed != expected)
+        .then(|| format!("{name}: {}, printed\n{printed}expected\n{expected}stderr\n{errors}", run.status))
+}
+
+/// scala-js-ld and the Scala.js libraries programs link with.
+struct Linker {
+    ld: PathBuf,
+    libs: Vec<PathBuf>,
+}
+
+/// Locates scala-js-ld and the Scala.js libraries if they and node are present; fails the test
+/// in CI if not.
+fn linker_and_libraries() -> Option<Linker> {
+    let libs = scala_js_libraries();
+    let present = !libs.is_empty() && libs.iter().all(|l| l.exists());
+    let node = output(Command::new("node").arg("--version"), "node").is_ok_and(|o| o.status.success());
+    let Some(ld) = linker().filter(|_| present && node) else {
+        assert!(
+            std::env::var_os("CI").is_none(),
+            "scala-js-ld, node or the Scala.js libraries {libs:?} missing"
+        );
+        eprintln!(
+            "scala-js-ld, node or the Scala.js libraries {libs:?} missing (`just fetch-scala-js-ld fetch-libs`): runs skipped"
+        );
+        return None;
+    };
+    Some(Linker { ld, libs })
+}

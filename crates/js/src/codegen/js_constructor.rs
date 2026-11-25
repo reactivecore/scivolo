@@ -5,14 +5,16 @@
 
 use super::js_ctor_parts::PrimaryParts;
 use super::js_ctor_tree::{Chosen, CtorNode};
-use super::js_dispatch::{Exported, Registry};
+use super::js_dispatch::Exported;
 use super::js_overloads::Overload;
 use super::{Gen, ir, unsupported};
 use lower::Result;
 use sjsir::{
     JsConstructorBody, JsConstructorDef, LocalIdent, LocalName, MemberFlags, MemberNamespace, OptimizerHints,
-    Position, Tree, TreeKind, Type, Utf16String, Version,
+    ParamDef, Position, Tree, TreeKind, Type, Utf16String, Version,
 };
+use syntax::ast::Span;
+use tasty::SymbolId;
 use typer::tpd::{TNodeId, Tree as T};
 
 /// The base of the local holding the number of the chosen constructor.
@@ -25,20 +27,30 @@ impl Gen<'_, '_> {
     /// the number of the one the JS arguments choose, the secondary constructors' statements
     /// before their calls, the primary's before the super constructor call but its field
     /// initializers, the call, the others, then the secondary constructors' after their calls.
+    /// Its class captures, of a nested class, are its super class (`super_param`) and the outer
+    /// instances its constructors take; `this` is the local of an anonymous class's instance.
     pub fn gen_js_constructor(
         &mut self,
         (primary, secondaries): (TNodeId, &[TNodeId]),
+        super_param: Option<&str>,
         pos: &Position,
-    ) -> Result<JsConstructorDef> {
+    ) -> Result<(JsConstructorDef, Vec<ParamDef>)> {
         let ctor = self.l.tpd.sym(primary).expect("a constructor's symbol");
         let outer = std::mem::take(&mut self.locals);
         let outer_method = self.method.replace(ctor);
         let outer_initialized = std::mem::replace(&mut self.module_initialized, false);
+        let outer_captures = std::mem::take(&mut self.js_class_captures);
+        let outer_this = std::mem::replace(&mut self.this_local, self.anon_self.clone());
+        if let Some(name) = super_param {
+            self.locals.fresh(Some(name));
+        }
         let out = self.gen_js_constructor_in_scope((primary, secondaries), pos);
+        self.this_local = outer_this;
+        let captures = std::mem::replace(&mut self.js_class_captures, outer_captures);
         self.locals = outer;
         self.method = outer_method;
         self.module_initialized = outer_initialized;
-        out
+        Ok((out?, captures.into_iter().map(|(_, p)| p).collect()))
     }
 
     fn gen_js_constructor_in_scope(
@@ -69,15 +81,35 @@ impl Gen<'_, '_> {
         let mut before = Vec::new();
         let defs = std::iter::once(primary).chain(secondary_defs.iter().copied()).collect::<Vec<_>>();
         for &dd in &defs {
-            for p in self.term_params(dd) {
+            let params = self.term_params(dd);
+            let rhs = match *self.l.tpd.tree(dd) {
+                T::DefDef { rhs, .. } => rhs,
+                _ => None,
+            };
+            let own = params
+                .iter()
+                .copied()
+                .filter(|&p| self.l.tpd.sym(p).is_some_and(|s| !self.is_capture_param(s)));
+            let anonymous = self.l.is_anonymous_class(self.class.expect("a class"));
+            let rhs = rhs.filter(|_| !anonymous);
+            let start = |s: Span| Span::new(s.start(), s.end(), s.start());
+            let ctor_at = start(self.l.tpd.span(dd));
+            let next = own.chain(rhs).map(|t| self.l.tpd.span(t)).find(|s| s.exists());
+            let first_at = next.map(start).or(anonymous.then_some(ctor_at));
+            for p in params {
                 let s = self.l.tpd.sym(p).expect("a parameter's symbol");
+                let at = match self.l.tpd.span(p) {
+                    _ if self.l.is_captured_param(s) => ctor_at,
+                    at if at.exists() => at,
+                    _ => first_at.unwrap_or(Span::NONE),
+                };
                 let name = self.local_ident(s, pos)?;
                 let original_name = self.original_local_name(s);
                 let erased = self.symbol_erasure(s);
                 let vtpe = self.ir_type(&erased)?;
                 let rhs = Box::new(zero_of(&vtpe, pos));
                 let def = TreeKind::VarDef { name, original_name, vtpe, mutable: true, rhs };
-                before.push(Tree::new(def, self.pos_of(p)));
+                before.push(Tree::new(def, self.pos(at)));
             }
         }
 
@@ -88,9 +120,18 @@ impl Gen<'_, '_> {
         for (index, num) in order {
             let dd = index.map_or(primary, |i| secondary_defs[i]);
             let sym = self.l.tpd.sym(dd).expect("a constructor's symbol");
-            let params =
+            let params: Vec<SymbolId> =
                 self.term_params(dd).into_iter().map(|p| self.l.tpd.sym(p).expect("a parameter")).collect();
-            let exported = Exported::of(self, sym)?;
+            let mut captured = Vec::new();
+            for &p in &params {
+                captured.push(self.is_capture_param(p));
+                if self.is_capture_param(p) {
+                    let at = self.pos_of(dd);
+                    let capture = self.capture_param(p, &at)?;
+                    self.js_class_captures.push((p, capture));
+                }
+            }
+            let exported = Exported::of_kept(self, sym, &captured)?;
             alts.push(Overload {
                 exported,
                 pos: self.pos_of(dd),
@@ -136,26 +177,10 @@ impl Gen<'_, '_> {
             pos: pos.clone(),
         })
     }
-
-    /// Assigns the Scala arguments of the JS arguments of `registry` to the parameters of
-    /// constructor `o`, then gives its number (dotty's body of `genJSClassCtorDispatch`).
-    pub fn gen_ctor_dispatch_body(&mut self, o: &Overload, registry: &Registry) -> Result<Tree> {
-        let (params, num) = o.ctor.clone().expect("a constructor");
-        let mut stats = Vec::new();
-        let mut prev = Vec::new();
-        for (i, &s) in params.iter().enumerate() {
-            let rhs = Box::new(self.gen_scala_arg((&o.exported, i), registry, &prev, &o.pos)?);
-            let lhs = self.var_ref(s, o.pos.clone())?;
-            prev.push(lhs.clone());
-            stats.push(Tree::new(TreeKind::Assign { lhs: Box::new(lhs), rhs }, o.pos.clone()));
-        }
-        stats.push(Tree::new(TreeKind::IntLiteral(num), o.pos.clone()));
-        Ok(Tree::block(stats, o.pos.clone()))
-    }
 }
 
 /// Builds the zero of IR type `tpe` (Scala.js's `zeroOf`).
-fn zero_of(tpe: &Type, pos: &Position) -> Tree {
+pub fn zero_of(tpe: &Type, pos: &Position) -> Tree {
     let kind = match tpe {
         Type::Boolean => TreeKind::BooleanLiteral(false),
         Type::Char => TreeKind::CharLiteral(0),
