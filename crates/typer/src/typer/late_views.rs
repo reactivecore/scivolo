@@ -26,11 +26,11 @@ pub struct LateViews {
 
 /// A selection `qual.name` of one member `sym` as seen from `prefix`, called with arguments.
 pub struct Deferred {
-    pub qual: TNodeId,
-    pub prefix: TypeId,
-    pub sym: SymbolId,
-    pub name: String,
-    pub ctx: Ctx,
+    qual: TNodeId,
+    prefix: TypeId,
+    sym: SymbolId,
+    name: String,
+    ctx: Ctx,
 }
 
 impl LateViews {
@@ -78,6 +78,22 @@ pub struct Call {
 }
 
 impl Typer<'_> {
+    /// Gives the qualifier view of selection `qual.name` of `sym`, a member of `prefix`, that
+    /// waits for the call to the arguments of `pt` to fail; `None` if `qualifier_view` would try
+    /// none.
+    pub fn deferred_view(
+        &mut self,
+        (qual, prefix): (TNodeId, TypeId),
+        sym: SymbolId,
+        name: &str,
+        pt: Pt,
+        ctx: Ctx,
+    ) -> Option<Deferred> {
+        let Pt::Fun(proto) = pt else { return None };
+        self.viewed_args((prefix, &[sym]), name, proto, ctx)?;
+        Some(Deferred { qual, prefix, sym, name: name.to_owned(), ctx })
+    }
+
     /// Types `fun`, the function of a call, with expected type `pt`, a selection's qualifier
     /// view deferred until the call fails.
     pub fn typed_callee(&mut self, fun: NodeId, pt: Pt, ctx: Ctx) -> TNodeId {

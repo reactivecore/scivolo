@@ -4,7 +4,6 @@
 
 use super::gadt_cast::GADT_HEALED_VIEW;
 use super::implicits::{Goal, QualifierView, Viewed};
-use super::late_views::Deferred;
 use super::source_splices::STAGING_REFERENCE;
 use super::{Pt, Typer, not_a_member::MEMBER_NOT_FOUND};
 use crate::ctx::{Ctx, Mode};
@@ -87,15 +86,8 @@ impl Typer<'_> {
                 return self.unsupported(id, "intersection member of an intersected type");
             }
             let late = !converted && !name.is_type && self.late_views.is_call(id) && syms.len() == 1;
-            if late && let Pt::Fun(proto) = pt {
-                let viewed = self.viewed_args((qual_tpe, &syms), &text, proto, ctx).is_some();
-                deferred = viewed.then(|| Deferred {
-                    qual,
-                    prefix: qual_tpe,
-                    sym: syms[0],
-                    name: text.clone(),
-                    ctx,
-                });
+            if late {
+                deferred = self.deferred_view((qual, qual_tpe), syms[0], &text, pt, ctx);
             }
             if !syms.is_empty()
                 && !converted
