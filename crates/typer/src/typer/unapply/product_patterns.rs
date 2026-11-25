@@ -104,7 +104,7 @@ fn auto_tupled_patterns(t: &mut Typer<'_>, args: &[NodeId]) -> NodeId {
 }
 
 /// Types pattern `a`, possibly named, against expected type `tpe`.
-fn typed_pattern_arg(t: &mut Typer<'_>, a: NodeId, tpe: TypeId, ctx: Ctx) -> TNodeId {
+pub fn typed_pattern_arg(t: &mut Typer<'_>, a: NodeId, tpe: TypeId, ctx: Ctx) -> TNodeId {
     let Tree::NamedArg { name, arg } = *t.ast.tree(a) else { return t.typed(a, Pt::Type(tpe), ctx) };
     let arg = t.typed(arg, Pt::Type(tpe), ctx);
     let tpe = t.tpd.tpe(arg);

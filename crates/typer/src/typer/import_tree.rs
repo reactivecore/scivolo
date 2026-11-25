@@ -76,25 +76,6 @@ impl Typer<'_> {
         self.u.intern_type(Type::TermRef(prefix, name))
     }
 
-    /// Determines whether an import enclosing `ctx` of an erroneous path makes a member visible as
-    /// `name`, which then refers to an error, as dotty's members of an error type do.
-    pub fn imported_from_error(&mut self, name: &str, ctx: crate::ctx::Ctx) -> bool {
-        let mut level = Some(ctx.level);
-        while let Some(l) = level {
-            if let Level::Import(i) = *self.levels.get(l)
-                && let Some(info) = self.import_info(i)
-            {
-                let (qual, names) =
-                    (info.qual, info.selectors.iter().any(|s| s.name == nme::WILDCARD || s.rename == name));
-                if names && *self.u.ty(qual) == Type::Error {
-                    return true;
-                }
-            }
-            level = self.levels.outer(l);
-        }
-        false
-    }
-
     /// Checks that the named selectors of import `i` name members of its path, unless the path
     /// is erroneous, that no name is imported twice, and that no name is both imported and
     /// unimported.

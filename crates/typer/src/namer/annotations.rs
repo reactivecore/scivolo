@@ -33,7 +33,12 @@ impl Typer<'_> {
         }
         let ctx = self.annot_ctx(sym, ctx);
         for annot in annots {
-            let Some((class, metas)) = self.annotation_class(annot, ctx) else {
+            let annotation = self.annotation_type(annot, ctx);
+            if annotation.as_ref().is_some_and(|&(t, _)| *self.u.ty(t) == tasty::Type::Error) {
+                continue;
+            }
+            let Some((class, metas)) = annotation.and_then(|(t, m)| Some((self.u.class_symbol(t)?, m)))
+            else {
                 self.unsupported(annot, "annotation");
                 continue;
             };
@@ -66,6 +71,13 @@ impl Typer<'_> {
     /// The class of annotation `annot`, its type tree typed in `ctx` (dotty's
     /// `typedAheadAnnotationClass`).
     pub fn annotation_class(&mut self, annot: NodeId, ctx: Ctx) -> Option<(SymbolId, Vec<SymbolId>)> {
+        let (tpe, metas) = self.annotation_type(annot, ctx)?;
+        Some((self.u.class_symbol(tpe)?, metas))
+    }
+
+    /// The dealiased type of annotation `annot` and the classes of the meta-annotations on its way,
+    /// its type tree typed in `ctx`.
+    fn annotation_type(&mut self, annot: NodeId, ctx: Ctx) -> Option<(TypeId, Vec<SymbolId>)> {
         let mut t = annot;
         while let Tree::Apply { fun: inner, .. }
         | Tree::TypeApply { fun: inner, .. }
@@ -87,8 +99,7 @@ impl Typer<'_> {
                 next => tpe = next,
             }
         }
-        let tpe = self.dealiased(tpe);
-        Some((self.u.class_symbol(tpe)?, metas))
+        Some((self.dealiased(tpe), metas))
     }
 
     /// Follows the alias `t` refers to, also that of a script symbol, once, keeping the

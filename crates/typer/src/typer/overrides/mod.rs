@@ -132,6 +132,8 @@ impl OverrideChecks {
                 if t.is_scala_static(a) == t.is_scala_static(b)
                     && t.same_member(self.site, a, b)
                     && t.u.erased_method(a).0 == t.u.erased_method(b).0
+                    && !is_erroneous(t, a)
+                    && !is_erroneous(t, b)
                 {
                     return Some("double definition");
                 }
@@ -142,6 +144,12 @@ impl OverrideChecks {
         }
         None
     }
+}
+
+/// Whether the type of `sym` has an error in it (dotty's `isErroneous`).
+pub fn is_erroneous(t: &mut Typer<'_>, sym: SymbolId) -> bool {
+    let info = t.u.info(sym);
+    t.type_parts(info).into_iter().any(|p| *t.u.ty(p) == tasty::Type::Error)
 }
 
 /// Whether method `def` of the unit has a parameter with a default argument.

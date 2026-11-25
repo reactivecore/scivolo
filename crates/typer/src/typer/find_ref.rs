@@ -241,6 +241,9 @@ impl Typer<'_> {
         if hit.prec == Prec::WildImport && self.outer_named_import(l, name) {
             return Ok(hit.found);
         }
+        if self.is_error_found(&prev.found) || self.is_error_found(&hit.found) {
+            return Ok(prev.found);
+        }
         Err(AMBIGUOUS_REFERENCE)
     }
 

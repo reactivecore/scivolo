@@ -441,6 +441,21 @@ fn names_imported_from_the_missing_scala_native_api_report_nothing_more() {
     assert!(stderr.contains(&format!(":1:13: {error}")) && stderr.contains(&format!(":2:13: {error}")));
 }
 
+/// A wildcard import of the missing Scala Native API supplies every name as an error, in
+/// annotations, singleton types, patterns, context bounds and extension calls, so only its first
+/// error is reported, as dotty's one E008 of tests/jvm/linkage/nativewildcards.scala.
+#[test]
+fn wildcard_imports_from_the_missing_scala_native_api_supply_every_name() {
+    let (_, run) = scivolo("nativewildcards", &[]);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(!run.status.success());
+    assert_eq!(stderr.matches("is not a member").count(), 1, "{stderr}");
+    assert!(
+        stderr.contains("nativewildcards.scala:1:13: value scalanative is not a member of scala"),
+        "{stderr}"
+    );
+}
+
 /// A match on Java's `byte` constants is a switch, as dotty's.
 #[test]
 fn matches_on_java_byte_constants_are_switches() {

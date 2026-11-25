@@ -146,10 +146,14 @@ impl Typer<'_> {
 
     /// The members named `member` of import `i`'s path; for a wildcard, the givens only if a
     /// `given` selector imports them and the others only if it is a `_` wildcard (dotty's
-    /// `selection`).
+    /// `selection`). Of an erroneous path, every name is an error without symbols, as dotty's
+    /// members of an error type.
     fn selection(&mut self, i: usize, member: &str, is_type: bool, wildcard: bool) -> Option<Found> {
         let info = self.import_info(i)?;
         let (qual, plain_wild) = (info.qual, info.has(nme::WILDCARD));
+        if *self.u.ty(qual) == tasty::Type::Error {
+            return Some(Found { prefix: Some(qual), syms: Vec::new() });
+        }
         let mut syms: Vec<SymbolId> = self.type_members(qual, member);
         syms.retain(|&s| self.u.is_type_symbol(s) == is_type);
         if wildcard {
