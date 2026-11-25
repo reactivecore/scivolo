@@ -81,6 +81,7 @@ fn getter(l: &mut Lower, class: SymbolId, stat: TNodeId, getter: SymbolId) -> Op
         }
         let field = l.u.define(symbol(&name_text, Kind::Val, class, flags));
         l.fields.insert(field, getter);
+        l.getter_fields.insert(getter, field);
         let info = l.u.info(getter);
         l.u.set_info(field, info);
         let field_span = if mixed_in && init.is_none() { Span::NONE } else { span };
