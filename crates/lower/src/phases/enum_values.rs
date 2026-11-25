@@ -116,8 +116,11 @@ pub fn child_index(l: &Lower, value: SymbolId) -> Option<i32> {
 
 /// The value parameter `name` of method `m` (dotty's `paramSymss`).
 pub fn param(l: &Lower, m: SymbolId, name: &str) -> Option<SymbolId> {
-    let mut decls = l.u.symbol(m).decls.iter().copied();
-    decls.find(|&p| l.u.symbol(p).kind == Kind::Param && l.u.symbol(p).name == name)
+    let named = |p: &SymbolId| l.u.symbol(*p).kind == Kind::Param && l.u.symbol(*p).name == name;
+    let mut params = l.u.symbol(m).decls.iter().copied().filter(named);
+    let param = params.next();
+    debug_assert!(params.next().is_none(), "parameter {name} entered twice");
+    param
 }
 
 /// `private def readResolve(): AnyRef = E.fromOrdinal(this.ordinal)` for the class of a value of
