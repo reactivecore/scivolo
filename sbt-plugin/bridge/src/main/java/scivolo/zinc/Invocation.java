@@ -29,6 +29,9 @@ final class Invocation {
   /** The option naming the file that lists all main sources, set by the plugin. */
   static final String SOURCES = "--scivolo-sources=";
 
+  /** The option asking for the API of the classes that are not local, set by the plugin. */
+  static final String API = "--scivolo-api";
+
   /** The option that changes with the sources, the class path or the distribution, set by the plugin. */
   static final String STAMP = "--scivolo-stamp=";
 
@@ -58,6 +61,7 @@ final class Invocation {
     Path home = null;
     Path listed = null;
     boolean semanticdb = false;
+    boolean api = false;
     Path sourceRoot = Paths.get("").toAbsolutePath();
     List<String> classpath = new ArrayList<>();
     List<String> compilerOptions = new ArrayList<>();
@@ -69,6 +73,8 @@ final class Invocation {
         listed = Paths.get(o.substring(SOURCES.length()));
       } else if (o.startsWith(STAMP)) {
         continue;
+      } else if (o.equals(API)) {
+        api = true;
       } else if ((o.equals("-classpath") || o.equals("-cp")) && i + 1 < options.length) {
         classpath.add(options[++i]);
       } else if (o.equals("-sourceroot") && i + 1 < options.length) {
@@ -97,6 +103,9 @@ final class Invocation {
     List<String> command = new ArrayList<>();
     command.add(home.resolve("bin").resolve("scivolo-jvm").toString());
     command.add("--no-javac");
+    if (api) {
+      command.add("--zinc-api");
+    }
     command.add("--report");
     command.add(report.toString());
     command.add("-d");

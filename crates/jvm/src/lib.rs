@@ -4,5 +4,5 @@ mod codegen;
 pub mod jar;
 
 pub use codegen::{
-    ApiKind, ClassApi, ClassBytes, DefApi, MAIN_DESCRIPTOR, NonLocal, forwarded_methods, unit,
+    ApiKind, ClassApi, ClassBytes, DefApi, MAIN_DESCRIPTOR, NonLocal, forwarded_methods, unit, unit_for_zinc,
 };

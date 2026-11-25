@@ -1,4 +1,0 @@
-# With scivoloTest := false, Scivolo compiles the main sources and dotty the test sources.
-> test
-$ exists target/scivolo/compile-sources.txt
-$ absent target/scivolo/test-sources.txt

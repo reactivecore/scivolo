@@ -40,7 +40,9 @@ impl Gen<'_, '_> {
         let mut class =
             ClassBytes::new(name.to_owned(), cf, (tasty, self.source_index(td)), &mut |_, _| None)
                 .or_else(|e| unsupported(self.l.tpd.span(td), e))?;
-        class.non_local = Some(NonLocal { name: scala_name(self.l.u, module), api: None });
+        if self.zinc {
+            class.non_local = Some(NonLocal { name: scala_name(self.l.u, module), api: None });
+        }
         self.out.push(class);
         Ok(())
     }

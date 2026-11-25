@@ -136,7 +136,8 @@ final class ClassApi {
         Singleton.of(Path.of(path.toArray(new PathComponent[0]))), full.substring(dot + 1));
   }
 
+  /** The names of list field `field`, separated by line feeds. */
   private static List<String> words(String field) {
-    return field.isEmpty() ? new ArrayList<>() : Arrays.asList(field.split(" "));
+    return field.isEmpty() ? new ArrayList<>() : Arrays.asList(field.split("\n"));
   }
 }

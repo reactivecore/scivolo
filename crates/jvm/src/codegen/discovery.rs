@@ -5,9 +5,9 @@
 
 use super::Gen;
 use super::descriptors::method_descriptor;
+use names::nme;
 use tasty::tags::{ABSTRACT, PRIVATE, PRIVATEqualified, PROTECTED, PROTECTEDqualified, TRAIT};
 use tasty::{Kind, SymbolId};
-use typer::tpd::{List, Tree};
 
 /// The descriptor of a `main` method the JVM starts.
 pub const MAIN_DESCRIPTOR: &str = "([Ljava/lang/String;)V";
@@ -51,9 +51,9 @@ pub struct DefApi {
 }
 
 impl Gen<'_, '_> {
-    /// Determines what Zinc knows of class `sym` with body `body`; none for a local class (dotty's
-    /// `isLocal` before local classes are lifted).
-    pub fn non_local(&mut self, sym: SymbolId, body: List) -> Option<NonLocal> {
+    /// Determines what Zinc knows of class `sym`; none for a local class (dotty's `isLocal` before
+    /// local classes are lifted).
+    pub fn non_local(&mut self, sym: SymbolId) -> Option<NonLocal> {
         if self.is_local(sym) {
             return None;
         }
@@ -65,9 +65,8 @@ impl Gen<'_, '_> {
         };
         let top_level = u.symbol(sym).owner.is_some_and(|o| u.symbol(o).kind == Kind::Package);
         let is_abstract = kind == ApiKind::Trait || u.symbol(sym).flags.has(ABSTRACT);
-        let bases = u.linearization(sym).into_iter().skip(1).map(|b| scala_name(u, b)).collect();
-        let concrete = self.concrete_methods(body);
-        let defs = self.api_defs(sym, &concrete);
+        let bases = u.linearization(sym).into_iter().skip(1).map(|b| type_name(u, b)).collect();
+        let defs = self.api_defs(sym, kind);
         let u = &mut *self.l.u;
         let annotations = annotation_names(u, sym);
         let api =
@@ -75,34 +74,28 @@ impl Gen<'_, '_> {
         Some(NonLocal { name: scala_name(u, sym), api: Some(api) })
     }
 
-    /// The methods with a body among the statements of class body `body`.
-    fn concrete_methods(&self, body: List) -> Vec<SymbolId> {
-        let stats = self.l.tpd.items(body).to_vec();
-        let concrete =
-            stats.into_iter().filter(|&s| matches!(self.l.tpd.tree(s), Tree::DefDef { rhs: Some(_), .. }));
-        concrete.filter_map(|s| self.l.tpd.sym(s)).collect()
-    }
-
-    /// The methods of class `c`, declared and inherited, that carry annotations or are a `main`;
-    /// `concrete` the declared ones with a body.
-    fn api_defs(&mut self, c: SymbolId, concrete: &[SymbolId]) -> Vec<DefApi> {
-        let u = &mut *self.l.u;
-        let declared = u.symbol(c).decls.clone();
+    /// The methods of class `c` of kind `kind`, declared and inherited from bases not of Scala 2,
+    /// that carry annotations or are a `main`, but an object's constructor (dotty's
+    /// `apiClassStructure`).
+    fn api_defs(&mut self, c: SymbolId, kind: ApiKind) -> Vec<DefApi> {
+        let declared = self.l.u.symbol(c).decls.clone();
         let mut members = declared.clone();
-        for base in u.linearization(c).into_iter().skip(1) {
-            let inherited = u.symbol(base).decls.clone();
-            let kept = inherited.into_iter().filter(|&m| !u.symbol(m).flags.has(PRIVATE));
+        for base in self.l.u.linearization(c).into_iter().skip(1).filter(|&b| !self.l.u.is_scala2(b)) {
+            let inherited = self.l.u.symbol(base).decls.clone();
+            let kept = inherited.into_iter().filter(|&m| !self.l.u.symbol(m).flags.has(PRIVATE));
             members.extend(kept.filter(|m| !declared.contains(m)));
         }
         let mut out = Vec::new();
         for m in members {
-            if u.symbol(m).kind != Kind::Def || u.is_constructor(m) {
+            let constructor = self.l.u.is_constructor(m);
+            if self.l.u.symbol(m).kind != Kind::Def || constructor && kind == ApiKind::Module {
                 continue;
             }
+            let concrete = lower::has_body(self.l, m) || self.l.u.is_concrete_classfile_member(m);
+            let u = &mut *self.l.u;
             let annotations = annotation_names(u, m);
-            let concrete = concrete.contains(&m) || u.body(m).is_some() || u.is_concrete_classfile_member(m);
             let public = is_public(u, m);
-            let main = u.symbol(m).name == "main"
+            let main = u.symbol(m).name == nme::MAIN
                 && public
                 && concrete
                 && method_descriptor(u, m) == MAIN_DESCRIPTOR;
@@ -114,11 +107,17 @@ impl Gen<'_, '_> {
     }
 }
 
-/// Determines the full name of class `c` as Scala names it, an object's without its `$` (dotty's
-/// `classNameAsString`).
+/// Determines the full name of class `c` in Scala, an object's without the `$` of its class
+/// (dotty's `classNameAsString`): `p.O$.C` for class `C` of object `p.O`.
 pub fn scala_name(u: &tasty::Universe, c: SymbolId) -> String {
     let full = u.full_name(c);
-    full.strip_suffix('$').unwrap_or(&full).replace("$.", ".")
+    full.strip_suffix('$').unwrap_or(&full).to_owned()
+}
+
+/// The path of class `c` as Zinc's `Discovery.simpleName` reads it from a type: `p.O.C` for class
+/// `C` of object `p.O`.
+fn type_name(u: &tasty::Universe, c: SymbolId) -> String {
+    scala_name(u, c).replace("$.", ".")
 }
 
 /// Whether `s` is public: neither private nor protected, qualified or not (dotty's `apiAccess`).

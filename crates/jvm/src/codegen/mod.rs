@@ -73,14 +73,26 @@ pub struct Gen<'l, 'a> {
     tasty: HashMap<SymbolId, Vec<u8>>,
     /// The JDK's classes where the universe has no JDK.
     jdk: classfile::Jdk,
+    /// Whether each class not local gets what Zinc knows of it (`ClassBytes::non_local`).
+    zinc: bool,
 }
 
 /// The class files of lowered unit `root`, `pickles` the TASTy of its top-level classes.
 pub fn unit(l: &mut Lower, root: TNodeId, pickles: Pickles) -> Result<Vec<ClassBytes>> {
+    unit_with(l, root, pickles, false)
+}
+
+/// The class files of `unit`, each class not local with what Zinc knows of it: its name and the
+/// API test discovery reads.
+pub fn unit_for_zinc(l: &mut Lower, root: TNodeId, pickles: Pickles) -> Result<Vec<ClassBytes>> {
+    unit_with(l, root, pickles, true)
+}
+
+fn unit_with(l: &mut Lower, root: TNodeId, pickles: Pickles, zinc: bool) -> Result<Vec<ClassBytes>> {
     class_bytes::check_super_accessors(l, &pickles.classes)?;
     let tasty = pickles.classes.into_iter().map(|p| (p.class, p.tasty)).collect();
     let (out, lambdas, classes, jdk) = (Vec::new(), Vec::new(), HashMap::new(), classfile::Jdk::default());
-    let mut g = Gen { l, out, lambdas, classes, tasty, jdk };
+    let mut g = Gen { l, out, lambdas, classes, tasty, jdk, zinc };
     g.collect_classes(root);
     let mut todo = vec![root];
     while let Some(t) = todo.pop() {
@@ -103,7 +115,7 @@ pub fn unit(l: &mut Lower, root: TNodeId, pickles: Pickles) -> Result<Vec<ClassB
 /// themselves (dotty's `addForwarders` as Scala.js's `genStaticForwardersFromModuleClass`).
 pub fn forwarded_methods(l: &mut Lower, module: SymbolId) -> Vec<SymbolId> {
     let (out, lambdas, classes, tasty) = (Vec::new(), Vec::new(), HashMap::new(), HashMap::new());
-    let mut g = Gen { l, out, lambdas, classes, tasty, jdk: classfile::Jdk::default() };
+    let mut g = Gen { l, out, lambdas, classes, tasty, jdk: classfile::Jdk::default(), zinc: false };
     g.forwarded_as(module, None, true).into_iter().map(|f| f.method).collect()
 }
 

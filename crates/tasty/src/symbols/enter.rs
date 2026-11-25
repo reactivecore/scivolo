@@ -45,8 +45,8 @@ impl Universe {
     }
 
     /// Enters `entries` of loaded file `file`, each into the symbol of its owner entry; a Scala 2
-    /// macro defined in Scala 3 is defined without entering it, as its class has a Scala 3
-    /// inline method in its place (dotty's `isScala2MacroDefinedInScala3`).
+    /// macro defined in Scala 3 is defined with its class as owner but not entered into it
+    /// (dotty's `isScala2MacroDefinedInScala3`), but in `StringContext`.
     fn enter_entries(&mut self, file: FileId, entries: Vec<Entry>) {
         let mut ids: Vec<SymbolId> = Vec::with_capacity(entries.len());
         for e in entries {
@@ -58,17 +58,21 @@ impl Universe {
             let (owner, name) = self.jdk_renamed(owner, e.name);
             let scala2_macro = e.flags.has(MACRO) && e.flags.has(ERASED) && !e.flags.has(INLINE);
             let hidden = scala2_macro && self.is_class(owner) && self.full_name(owner) != STRING_CONTEXT;
-            ids.push(self.define(Symbol {
+            let id = self.define(Symbol {
                 name,
                 kind,
-                owner: (!hidden).then_some(owner),
+                owner: Some(owner),
                 flags: e.flags,
                 target: e.target,
                 is_extern: e.is_extern,
                 derived: e.derived,
                 decls: Vec::new(),
                 tree: Some((file, e.tree)),
-            }));
+            });
+            if hidden {
+                self.unenter(id);
+            }
+            ids.push(id);
         }
     }
 

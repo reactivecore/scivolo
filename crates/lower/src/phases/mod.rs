@@ -97,7 +97,7 @@ mod memoize;
 mod methods;
 mod mirror_prefixes;
 mod mirrors;
-mod mixin;
+pub(crate) mod mixin;
 mod mixin_forwarders;
 mod module_purity;
 mod narrowed;

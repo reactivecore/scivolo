@@ -31,3 +31,8 @@ $ exists target/scala-3.9.0/classes/hello/Main.class
 $ delete target/scala-3.9.0/classes/hello/Main.class
 > compile
 $ exists target/scala-3.9.0/classes/hello/Main.class
+
+# A changed signature of a main class recompiles the tests that use it.
+$ copy-file changes/Main.scala src/main/scala/hello/Main.scala
+> compile
+-> Test/compile
