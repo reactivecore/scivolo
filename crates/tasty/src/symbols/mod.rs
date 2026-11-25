@@ -259,6 +259,8 @@ pub struct Universe {
     /// Whether `erase` erases a union to Scala.js's pseudo-union, for the type of a Scala 2
     /// symbol rather than a signature (dotty's `isSymbol && sourceLanguage.isScala2`).
     pseudo_unions: bool,
+    /// Whether the sources are compiled for Scala.js (dotty's `-scalajs`).
+    pub scala_js: bool,
 }
 
 #[derive(Debug)]
