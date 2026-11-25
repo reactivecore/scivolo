@@ -3,9 +3,11 @@
 //! The `new`s of inner JS classes given their JS class values (dotty's `ExplicitJSClasses`,
 //! step (E) and `genJSConstructorOf` of an inner class).
 
-use super::constructor_of::runtime_method;
+use super::constructor_of::{constructor_of, runtime_method};
 use super::explicit_classes::{JS_CLASS_FIELD_SUFFIX, is_inner_js_class};
 use super::explicit_locals::LocalClassValues;
+use super::is_js_type;
+use crate::definitions::type_ref;
 use crate::{Lower, Result, unsupported};
 use names::nme;
 use syntax::ast::Span;
@@ -50,11 +52,33 @@ pub fn wrap_news(l: &mut Lower, root: TNodeId, locals: &LocalClassValues) -> Res
                     return unsupported(at, "a `new` of an inner JS class of no stable prefix on Scala.js");
                 }
             },
+            None if is_nested_js_object(l, class) => {
+                let parent = l.u.parents(class).first().copied().and_then(|p| l.class_of(p));
+                let owner = parent.and_then(|p| l.u.symbol(p).owner).expect("a parent class's owner");
+                let in_js = l.u.symbol(class).owner.is_some_and(|o| is_js_type(l, o));
+                if !l.u.is_static_owner(owner) || in_js {
+                    return unsupported(
+                        at,
+                        "a nested JS object extending a nested JS class or in a JS type on Scala.js",
+                    );
+                }
+                let parent_tpe = type_ref(l.u, parent.expect("a parent class"));
+                let value = constructor_of(l, parent_tpe);
+                l.with_span(value, start)
+            }
             None => continue,
         };
         wrap(l, t, value);
     }
     Ok(())
+}
+
+/// Tells whether class `c` is a nested JS object: the class of a JS object of a class or a
+/// method.
+fn is_nested_js_object(l: &mut Lower, c: SymbolId) -> bool {
+    let owner = l.u.symbol(c).owner.expect("a class's owner");
+    let nested = l.u.in_method_or_value(c) || l.u.is_class(owner) && !l.u.is_static_owner(owner);
+    l.u.is_module_class(c) && nested && is_js_type(l, c)
 }
 
 /// Finds the `New` of call `fun` of a constructor, through its applications.

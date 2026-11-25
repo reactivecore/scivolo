@@ -460,6 +460,12 @@ impl<'a> Lower<'a> {
         self.bridges.contains(&m)
     }
 
+    /// Whether class `c` is an object's class, also once lifted out of a method.
+    pub fn is_object_class(&self, c: SymbolId) -> bool {
+        let lifted = self.local_names.get(&c).is_some_and(|n| tasty::module_name(n).is_some());
+        self.u.is_module_class(c) || lifted && self.u.symbol(c).flags.has(tasty::tags::FINAL)
+    }
+
     /// Whether `p` is a parameter of a lifted local class's constructor taking a captured value.
     pub fn is_captured_param(&self, p: SymbolId) -> bool {
         self.captured_params.values().any(|&q| q == p)

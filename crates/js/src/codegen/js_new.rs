@@ -28,6 +28,15 @@ impl Gen<'_, '_> {
             return Ok(Tree::new(TreeKind::JsArrayConstr(Vec::new()), pos));
         }
         let (ctor_value, args) = match self.contextual_js_class.clone() {
+            Some(value) if self.is_nested_js_class(class) && self.l.is_object_class(class) => {
+                let mut capture_values = vec![value];
+                for &a in args {
+                    capture_values.push(self.gen_expr(a)?);
+                }
+                let class_name = self.class_name(class)?;
+                let created = Tree::new(TreeKind::CreateJsClass { class_name, capture_values }, pos.clone());
+                (created, Vec::new())
+            }
             Some(value) if self.is_nested_js_class(class) => {
                 if self.repeated_params(ctor).contains(&true) {
                     return unsupported(at, "a repeated parameter of a nested JS class on Scala.js");
