@@ -48,15 +48,19 @@ impl Universe {
                 if u.bounds(arg).is_none() {
                     return Some(arg);
                 }
-                if matches!(u.ty(seen), Type::And(..) | Type::Or(..)) {
-                    merged.push((c, seen));
+                if merged.iter().any(|&(d, _)| d == c) {
+                    return Some(x);
+                }
+                if matches!(u.ty(seen), Type::And(..) | Type::Or(..))
+                    && let Some(args) = u.merged_base_args(c, seen)
+                {
+                    merged.push((c, args));
                     return Some(x);
                 }
                 Some(u.intern_type(Type::Sym(Some(prefix), param)))
             }
         });
-        merged.dedup();
-        let seen = merged.into_iter().fold(seen, |t, (c, base)| self.merged_args_approximated(t, c, base));
+        let seen = merged.into_iter().fold(seen, |t, (c, args)| self.subst_approx(t, c, &args));
         self.refined_selects(seen, prefix)
     }
 

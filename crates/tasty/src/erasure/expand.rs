@@ -127,9 +127,9 @@ impl Universe {
                 names.iter().position(|&m| m == n).and_then(|i| args.get(i).copied())
             }
             Type::Param(b, i) if b == binder => args.get(i as usize).copied(),
-            Type::Or(a, b, _) => {
+            Type::Or(a, b, soft) => {
                 let (x, y) = (u.subst(a, binder, names, args), u.subst(b, binder, names, args));
-                ((x, y) != (a, b) && x == y).then_some(x)
+                Some(if (x, y) != (a, b) && x == y { x } else { u.intern_type(Type::Or(x, y, soft)) })
             }
             _ => None,
         })

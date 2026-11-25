@@ -75,8 +75,8 @@ impl Universe {
     /// a wildcard's bounds among them (dotty's `argForParam`). Of an intersection or a union of
     /// base types, the parts' arguments are merged: `&` for a covariant parameter of an
     /// intersection or a contravariant one of a union, else `|`; an invariant parameter takes
-    /// bounds, `? >: T | Int <: T & Int` for `Inv[T] & Inv[Int]`. `None` for a part's wildcard or
-    /// different arguments with type variables.
+    /// bounds, `? >: T | Int <: T & Int` for `Inv[T] & Inv[Int]`; a part's wildcard is the
+    /// parameter selected on that part. `None` for different arguments with type variables.
     pub fn merged_base_arg(&mut self, base: TypeId, index: usize, variance: i32) -> Option<TypeId> {
         let (a, b, and) = match *self.ty(base) {
             Type::And(a, b) => (a, b, true),
@@ -98,25 +98,29 @@ impl Universe {
         })
     }
 
-    /// Replaces in `t` the type parameters of class `c` by the arguments intersection or union
-    /// `base` gives them, by a range where one is a type bounds (dotty's `AsSeenFromMap`
-    /// deriving a selection as a range); keeps `t` if a parameter has no argument.
-    pub fn merged_args_approximated(&mut self, t: TypeId, c: SymbolId, base: TypeId) -> TypeId {
+    /// Determines the arguments intersection or union `base` gives the type parameters of class
+    /// `c`, by `merged_base_arg`; `None` if one has none.
+    pub fn merged_base_args(&mut self, c: SymbolId, base: TypeId) -> Option<Vec<TypeId>> {
         let params = self.type_params(c);
-        let args: Option<Vec<_>> = params
+        params
             .iter()
             .enumerate()
             .map(|(i, &p)| self.merged_base_arg(base, i, self.symbol(p).variance()))
-            .collect();
-        args.map_or(t, |args| self.subst_approx(t, c, &args))
+            .collect()
     }
 
     /// The argument part `part` of a merged base type gives: a merged one for a nested
-    /// intersection or union, `None` for a wildcard.
+    /// intersection or union, the parameter selected on `part` for a wildcard (dotty's
+    /// `TypeRef(pre, tparam)`).
     fn part_arg(&mut self, part: TypeId, index: usize, variance: i32) -> Option<TypeId> {
         let arg = self.merged_base_arg(part, index, variance)?;
-        let connective = matches!(self.ty(part), Type::And(..) | Type::Or(..));
-        (connective || self.bounds(arg).is_none()).then_some(arg)
+        if matches!(self.ty(part), Type::And(..) | Type::Or(..)) || self.bounds(arg).is_none() {
+            return Some(arg);
+        }
+        let tycon = self.applied(part)?.0;
+        let class = self.class_symbol(tycon)?;
+        let param = *self.type_params(class).get(index)?;
+        Some(self.intern_type(Type::Sym(Some(part), param)))
     }
 
     /// The bounds `x & y` (`meet`) or `x | y` of two type bounds, one of them if it contains or is
