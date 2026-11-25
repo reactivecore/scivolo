@@ -24,6 +24,7 @@ impl Universe {
             _ => Vec::new(),
         };
         self.adjust_for_boxed_unit(c, &mut parents);
+        self.adjust_for_native_runtime(&mut parents);
         self.parents.insert(c, parents.clone());
         parents
     }

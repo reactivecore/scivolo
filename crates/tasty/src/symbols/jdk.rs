@@ -3,6 +3,8 @@
 //! The JDK classes Scala Native defines under other names (nscplugin's `NirGenName`), entered
 //! under their JDK names.
 
+use crate::types::{Type, TypeId};
+
 /// Each class's qualified name where Scala Native defines it, and its JDK name.
 pub const RENAMED: [(&str, &str); 9] = [
     ("scala.scalanative.runtime._Class", "java.lang.Class"),
@@ -15,6 +17,10 @@ pub const RENAMED: [(&str, &str); 9] = [
     ("java.lang.annotation._Retention", "java.lang.annotation.Retention"),
     ("java.io._Serializable", "java.io.Serializable"),
 ];
+
+/// The classes of Scala Native's nativelib that javalib's classes extend, and the JDK classes
+/// they stand for where nativelib is not loaded: the parents of the JDK's class files.
+const NATIVE_PARENTS: [(&str, &str); 1] = [("scala.scalanative.runtime.Throwable", "java.lang.Object")];
 
 /// The JDK package and name of top-level `name` in package `pkg`, a module class's `$` kept,
 /// if Scala Native defines it under another name.
@@ -105,12 +111,30 @@ impl super::Universe {
         self.javalib_sources
     }
 
+    /// Replaces each of `parents` that refers to a class of `NATIVE_PARENTS` the universe lacks by
+    /// the JDK class it stands for: javalib's `Throwable` extends `Object` without nativelib.
+    pub fn adjust_for_native_runtime(&mut self, parents: &mut [TypeId]) {
+        for p in parents.iter_mut() {
+            let Type::TypeRef(prefix, name) = *self.ty(*p) else { continue };
+            let pkg = match *self.ty(prefix) {
+                Type::Package(pkg) => self.full_name(pkg),
+                Type::PackageName(pkg) => self.name(pkg).to_owned(),
+                _ => continue,
+            };
+            let full = format!("{pkg}.{}", self.name(name));
+            let Some(&(_, jdk)) = NATIVE_PARENTS.iter().find(|(native, _)| *native == full) else { continue };
+            if self.class_symbol(*p).is_none() {
+                *p = self.class_ref(jdk);
+            }
+        }
+    }
+
     /// Whether class `c` may be a Java class, if its name says so: one from TASTy or a JDK class
     /// file, or a Java class of the Scala library entered without one; when javalib's sources are
     /// compiled, only a class of the JDK jars or a JDK class javalib defines under another name.
     pub fn may_be_java(&self, c: crate::SymbolId) -> bool {
         if self.symbol(c).tree.is_none() {
-            return self.is_from_classfile(c) || self.is_library_java_stub(c);
+            return self.is_from_classfile(c) || self.is_library_java_stub(c) || c == self.defn().object;
         }
         if !self.javalib_sources {
             return true;

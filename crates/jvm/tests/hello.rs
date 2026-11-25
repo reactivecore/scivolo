@@ -19,15 +19,39 @@ fn compile(name: &str, source: &Path) -> (PathBuf, Output) {
 
 /// Runs scivolo-jvm on `sources` together into tmp/jvm-test/`name`.
 fn compile_all(name: &str, sources: &[PathBuf]) -> (PathBuf, Output) {
+    compile_against(name, sources, Command::new(env!("CARGO_BIN_EXE_scivolo-jvm")))
+}
+
+/// Runs scivolo-jvm `command` on `sources` together into tmp/jvm-test/`name`.
+fn compile_against(name: &str, sources: &[PathBuf], mut command: Command) -> (PathBuf, Output) {
     let out = root().join("tmp/jvm-test").join(name);
     let _ = std::fs::remove_dir_all(&out);
-    let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm")).arg("-d").arg(&out).args(sources).output();
+    let run = command.arg("-d").arg(&out).args(sources).output();
     (out, run.expect("running scivolo-jvm"))
+}
+
+/// A scivolo-jvm command that finds no library jar but those copied from `jars` into
+/// tmp/jvm-test/`name`-libs.
+fn only_with(name: &str, jars: &[PathBuf]) -> Command {
+    let libs = root().join(format!("tmp/jvm-test/{name}-libs"));
+    let _ = std::fs::remove_dir_all(&libs);
+    std::fs::create_dir_all(&libs).expect("the libs directory");
+    for jar in jars {
+        std::fs::copy(jar, libs.join(jar.file_name().expect("a file name"))).expect("copying a jar");
+    }
+    let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+    command.env("SCIVOLO_LIBS", &libs).env("COURSIER_CACHE", &libs).env("HOME", &libs);
+    command
 }
 
 /// Compiles the `.scala` files of tests/jvm/`name` in one run and runs it on `java -Xverify:all`
 /// in the en-US locale when that is on the PATH.
 fn runs_on_the_jvm(name: &str, main: &str) {
+    runs_compiled_by(name, main, Command::new(env!("CARGO_BIN_EXE_scivolo-jvm")));
+}
+
+/// Compiles tests/jvm/`name` with scivolo-jvm `command` and runs it as `runs_on_the_jvm` does.
+fn runs_compiled_by(name: &str, main: &str, command: Command) {
     if Command::new("java").arg("-version").output().is_err() {
         eprintln!("no java on the PATH: skipped");
         return;
@@ -39,7 +63,7 @@ fn runs_on_the_jvm(name: &str, main: &str) {
         .filter(|p| p.extension().is_some_and(|x| x == "scala"))
         .collect();
     sources.sort();
-    let (out, compiled) = compile_all(name, &sources);
+    let (out, compiled) = compile_against(name, &sources, command);
     assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
     let classpath =
         format!("{}:{}", out.display(), root().join("ref/libs/scala-library-3.9.0.jar").display());
@@ -58,6 +82,12 @@ fn runs_on_the_jvm(name: &str, main: &str) {
 #[test]
 fn hello_runs_on_the_jvm() {
     runs_on_the_jvm("hello", "Hello");
+}
+
+#[test]
+fn programs_compile_without_scala_native_jars() {
+    let command = only_with("withoutnativelib", &[libs::scala_library().expect("Scala's library")]);
+    runs_compiled_by("withoutnativelib", "withoutnativelib", command);
 }
 
 #[test]
@@ -1115,20 +1145,12 @@ fn the_library_sees_the_jdk_17_api() {
 }
 
 /// Runs scivolo-jvm `--scalalib` on `files` (name, code) as the whole library into
-/// tmp/jvm-test/`name`-out, with Scala Native's nativelib (ADR 0146) but no other jar to be found.
+/// tmp/jvm-test/`name`-out, with no library jar to be found (ADR 0146).
 fn library_alone(name: &str, files: &[(&str, &str)]) -> (PathBuf, Output) {
     let sources = written(name, files);
-    let out = root().join(format!("tmp/jvm-test/{name}-out"));
-    let _ = std::fs::remove_dir_all(&out);
-    let libs = root().join(format!("tmp/jvm-test/{name}-libs"));
-    let _ = std::fs::remove_dir_all(&libs);
-    std::fs::create_dir_all(&libs).expect("the libs directory");
-    let jar = libs::jar("nativelib").expect("Scala Native's nativelib");
-    std::fs::copy(&jar, libs.join(jar.file_name().expect("a file name"))).expect("copying nativelib");
-    let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
-    command.env("SCIVOLO_LIBS", &libs).env("COURSIER_CACHE", &libs).env("HOME", &libs);
-    let run = command.args(["--scalalib", "-d"]).arg(&out).args(&sources).output();
-    (out, run.expect("running scivolo-jvm"))
+    let mut command = only_with(name, &[]);
+    command.arg("--scalalib");
+    compile_against(&format!("{name}-out"), &sources, command)
 }
 
 #[test]

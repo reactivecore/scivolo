@@ -142,10 +142,9 @@ fn main() {
 
 /// The jars the sources are typed against, found as the VM finds its libraries: Scala's standard
 /// library unless the sources are it, then the JDK's API as the typer sees it: the TASTy of Scala
-/// Native's nativelib and javalib (ADR 0146) and the JDK declarations.
+/// Native's javalib, checked in, and the JDK declarations (ADR 0146).
 fn library_jars(scalalib: bool) -> Result<Vec<PathBuf>, String> {
     let mut out = if scalalib { Vec::new() } else { vec![libs::scala_library()?] };
-    out.push(libs::jar("nativelib")?);
     out.extend([libs::JAVALIB_TASTY_JAR, libs::JDK_DECLARATIONS_JAR].map(libs::checked_in));
     Ok(out)
 }
