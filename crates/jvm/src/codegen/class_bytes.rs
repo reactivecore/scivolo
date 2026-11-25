@@ -52,20 +52,22 @@ pub fn scala_markers(cf: &mut ClassFile, mirror: bool) {
     }
 }
 
-/// A class file: the class's internal name, its bytes and the TASTy its `TASTY` attribute names.
+/// A class file: the class's internal name, its bytes, the TASTy its `TASTY` attribute names and
+/// the index of its source file among the unit's files.
 pub struct ClassBytes {
     pub name: String,
     pub bytes: Vec<u8>,
     pub tasty: Option<Vec<u8>>,
+    pub source: usize,
 }
 
 impl ClassBytes {
-    /// Class `cf` named `name` with the `TASTY` attribute of `tasty` if given; `lub` gives the
-    /// common superclass of two classes for its stack map frames.
+    /// Class `cf` named `name` of the unit's file `source` with the `TASTY` attribute of `tasty`
+    /// if given; `lub` gives the common superclass of two classes for its stack map frames.
     pub fn new(
         name: String,
         mut cf: ClassFile,
-        tasty: Option<Vec<u8>>,
+        (tasty, source): (Option<Vec<u8>>, usize),
         lub: &mut Lub,
     ) -> Result<Self, String> {
         if let Some(tasty) = &tasty {
@@ -73,6 +75,6 @@ impl ClassBytes {
                 tasty::Tasty::parse(tasty).map_err(|e| format!("our TASTy unreadable: {e:?}"))?.header;
             cf.custom_attribute("TASTY", header.uuid.to_vec());
         }
-        Ok(ClassBytes { name, bytes: cf.bytes(lub)?, tasty })
+        Ok(ClassBytes { name, bytes: cf.bytes(lub)?, tasty, source })
     }
 }

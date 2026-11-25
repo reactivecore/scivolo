@@ -1,5 +1,9 @@
 use syntax::config::Config;
 
+/// The refusal of a program with warnings where `Options::fatal` holds, as the typer does not
+/// implement `-Wconf`'s filters.
+pub const UNSUPPORTED_FATAL_WARNINGS: &str = "the typer does not support warnings under -Werror or -Wconf";
+
 /// The settings that compiler options give the lowering: the frontend's, whether warnings are
 /// fatal, and the macros'.
 #[derive(Debug)]

@@ -5,7 +5,7 @@ use crate::{NirFile, Refusal};
 use syntax::ast::Ast;
 use syntax::config::Config;
 use syntax::desugar::Desugar;
-use syntax::diag::{Diagnostics, Level};
+use syntax::diag::{Diagnostic, Diagnostics, Level};
 use syntax::names::{FreshNames, Names};
 use syntax::parse::Parser;
 use syntax::source::{Offset, SourceFile, Sources};
@@ -194,11 +194,12 @@ pub fn position(sources: &Sources, offset: Offset) -> String {
     format!("{}:{}:{}", file.name, file.offset_to_line(at) + 1, file.column(at))
 }
 
-/// A refusal `what` listing the errors among `diags`, each with its position in `sources`.
+/// A refusal `what` listing and holding the errors among `diags`, each with its position in `sources`.
 fn refusal(what: &str, diags: &Diagnostics, sources: &Sources) -> Refusal {
-    let errors = diags.items.iter().filter(|d| d.level == syntax::diag::Level::Error).map(|d| {
+    let items: Vec<Diagnostic> = diags.items.iter().filter(|d| d.level == Level::Error).cloned().collect();
+    let listed = items.iter().map(|d| {
         let at = d.offset.map_or_else(String::new, |o| format!("{}: ", position(sources, o)));
         format!("\n  {at}{}", d.message)
     });
-    refused(format!("{what}:{}", errors.collect::<String>()))
+    Refusal { what: format!("{what}:{}", listed.collect::<String>()), diags: Diagnostics { items } }
 }

@@ -93,6 +93,9 @@ colors (fansi).
 - **OpenJDK's jimage** ([openjdk/jdk](https://github.com/openjdk/jdk)): the layout of the
   run-time image `lib/modules` (`BasicImageReader`, `ImageLocation`), read by
   `crates/classfile/src/read/jimage.rs` ([ADR 0106](docs/adr/0106-jvm-jdk-classes-from-jimage-or-ct-sym.md)).
+- **dotty's sbt bridge** (`scala3-sbt-bridge`) and **Zinc** ([sbt/zinc](https://github.com/sbt/zinc)),
+  Apache-2.0: how a compiler bridge hands sources, options, problems and products to Zinc,
+  followed by `sbt-plugin/bridge` ([ADR 0132](docs/adr/0132-sbt-through-a-zinc-bridge-without-api.md)).
 
 - **Cranelift** ([cranelift.dev](https://cranelift.dev/)), Apache-2.0 with LLVM exception: the
   code generator of `scivolo-aot` (`crates/aot`), used as a library

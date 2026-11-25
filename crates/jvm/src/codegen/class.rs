@@ -118,7 +118,8 @@ impl Gen<'_, '_> {
         let (own, mirrored) = if mirror { (None, tasty) } else { (tasty, None) };
         scala_markers(&mut cf, false);
         check_native_references(self.l, &cf, self.l.tpd.span(td))?;
-        let class = ClassBytes::new(name.clone(), cf, own, &mut |a, b| self.jvm_lub(a, b));
+        let source = self.source_index(td);
+        let class = ClassBytes::new(name.clone(), cf, (own, source), &mut |a, b| self.jvm_lub(a, b));
         let class = class.or_else(|e| unsupported(self.l.tpd.span(td), e))?;
         self.out.push(class);
         if mirror {
@@ -193,5 +194,10 @@ impl Gen<'_, '_> {
     pub fn source_name(&self, t: TNodeId) -> String {
         let (file, _) = self.l.sources.locate(self.l.tpd.span(t).start());
         file.name.rsplit('/').next().unwrap_or_default().to_owned()
+    }
+
+    /// The index among the unit's files of the file that defines class `t`.
+    pub fn source_index(&self, t: TNodeId) -> usize {
+        self.l.sources.index(self.l.tpd.span(t).start())
     }
 }

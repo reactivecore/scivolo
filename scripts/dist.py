@@ -3,6 +3,7 @@
 
 Usage: scripts/dist.py build   build tmp/dist/scivolo-<version>-<target>/ and its .tar.gz
        scripts/dist.py check   run hello.scala through each program of a copy of it
+       scripts/dist.py path    print the directory `build` writes
 
 Layout: bin/ the programs; lib/ the C runtime, the checked-in TASTy jars, the Scala.js linker
 scala-js-ld (from fetch-scala-js-ld.sh; none on Linux arm64), lib/scala/ the library jars (from
@@ -161,4 +162,4 @@ def check():
 
 
 if __name__ == "__main__":
-    {"build": build, "check": check}[sys.argv[1]]()
+    {"build": build, "check": check, "path": lambda: print(DIST / name())}[sys.argv[1]]()
