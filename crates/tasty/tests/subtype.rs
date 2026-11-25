@@ -377,9 +377,7 @@ fn lub_and_glb_are_least_and_greatest_among_the_fixture_types() {
             }
             // `Array[Int] & Array[? <: Object]` merges into `Array[? >: Int <: Int & Object]`,
             // as dotty's `glbArgs` does, which is below neither.
-            let merged_wildcard =
-                u.applied(glb).is_some() && (has_wildcard_arg(&mut u, a) || has_wildcard_arg(&mut u, b));
-            if !merged_wildcard && (!u.is_subtype(glb, a) || !u.is_subtype(glb, b)) {
+            if !has_wildcard_arg(&mut u, glb) && (!u.is_subtype(glb, a) || !u.is_subtype(glb, b)) {
                 wrong.push(format!("glb of {pair}, {}, is not below both", u.show(glb)));
             }
             for k in 0..n {
