@@ -157,6 +157,7 @@ mod tuple_optimizations;
 mod type_tests;
 mod uncache_given_aliases;
 mod uninitialized_defs;
+mod unit_index;
 mod value_classes;
 mod value_members;
 mod varargs_forwarders;

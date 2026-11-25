@@ -20,9 +20,9 @@ pub fn derives_from_java_enum(l: &mut Lower, c: SymbolId) -> bool {
     l.u.linearization(c).into_iter().any(|b| l.is_known(b, Known::JavaEnum))
 }
 
-/// Completes the enum classes of `classes` of unit `root` that extend `java.lang.Enum`, then the
-/// classes of their values.
-pub fn transform(l: &mut Lower, root: TNodeId, classes: &[TNodeId]) -> Result<()> {
+/// Completes the enum classes of `classes` that extend `java.lang.Enum`, then the classes of
+/// their values.
+pub fn transform(l: &mut Lower, classes: &[TNodeId]) -> Result<()> {
     for &td in classes {
         let class = l.tpd.sym(td).expect("a class definition's symbol");
         if has(l.u, class, ENUM) && !l.u.is_module_class(class) && derives_from_java_enum(l, class) {
@@ -35,7 +35,7 @@ pub fn transform(l: &mut Lower, root: TNodeId, classes: &[TNodeId]) -> Result<()
     for &td in classes {
         let class = l.tpd.sym(td).expect("a class definition's symbol");
         if super::enum_values::is_enum_value(l, class) && derives_from_java_enum(l, class) {
-            complete_value_class(l, root, td, class)?;
+            complete_value_class(l, td, class)?;
         }
     }
     Ok(())
@@ -81,15 +81,14 @@ fn complete_enum_class(l: &mut Lower, td: TNodeId) -> Result<()> {
     Ok(())
 }
 
-/// Passes the name and ordinal of the enum value whose class `class` defines `td` in unit
-/// `root` to its enum class's constructor: the parameters of `$new`, or literals for a case.
-fn complete_value_class(l: &mut Lower, root: TNodeId, td: TNodeId, class: SymbolId) -> Result<()> {
+/// Passes the name and ordinal of the enum value whose class `class` defines `td` to its enum
+/// class's constructor: the parameters of `$new`, or literals for a case.
+fn complete_value_class(l: &mut Lower, td: TNodeId, class: SymbolId) -> Result<()> {
     let (_, parents) = template_parts(l, td);
     let owner = l.u.symbol(class).owner.expect("a local class's owner");
     let span = l.tpd.span(td);
     let args = if l.u.symbol(owner).name == nme::DOLLAR_NEW {
-        let (Some(name), Some(ordinal)) =
-            (param(l, root, owner, nme::NAME_DOLLAR), param(l, root, owner, nme::ORDINAL_DOLLAR_))
+        let (Some(name), Some(ordinal)) = (param(l, owner, nme::NAME_DOLLAR), param(l, owner, nme::ORDINAL_DOLLAR_))
         else {
             return unsupported(span, "an enum value constructor without its parameters");
         };

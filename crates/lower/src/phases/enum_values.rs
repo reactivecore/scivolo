@@ -6,14 +6,13 @@
 
 use super::case_members::existing_def;
 use super::synthetic::{has_serialization_method, private_method};
-use super::walk::subtrees;
 use crate::symbols::has;
 use crate::{Lower, Result, unsupported};
 use names::nme;
 use syntax::ast::Span;
 use tasty::tags::{CASE, ENUM, OVERRIDE, SYNTHETIC};
 use tasty::{Flags, Kind, SymbolId};
-use typer::tpd::{TNodeId, Tree};
+use typer::tpd::TNodeId;
 
 /// Whether `class` is the anonymous class of an enum value.
 pub fn is_enum_value(l: &mut Lower, class: SymbolId) -> bool {
@@ -21,15 +20,14 @@ pub fn is_enum_value(l: &mut Lower, class: SymbolId) -> bool {
     l.u.symbol(class).name.starts_with(nme::ANON_CLASS) && first.is_some_and(|c| has(l.u, c, ENUM))
 }
 
-/// The synthetic members of enum value class `class` in unit `root`, at `span`'s point.
-pub fn enum_value_members(l: &mut Lower, root: TNodeId, class: SymbolId, span: Span) -> Result<Vec<TNodeId>> {
+/// The synthetic members of enum value class `class`, at `span`'s point.
+pub fn enum_value_members(l: &mut Lower, class: SymbolId, span: Span) -> Result<Vec<TNodeId>> {
     if !is_enum_value(l, class) {
         return Ok(Vec::new());
     }
     let owner = l.u.symbol(class).owner.expect("a local class's owner");
     let source = if l.u.symbol(owner).name == nme::DOLLAR_NEW {
-        let (Some(name), Some(ordinal)) =
-            (param(l, root, owner, nme::NAME_DOLLAR), param(l, root, owner, nme::ORDINAL_DOLLAR_))
+        let (Some(name), Some(ordinal)) = (param(l, owner, nme::NAME_DOLLAR), param(l, owner, nme::ORDINAL_DOLLAR_))
         else {
             return unsupported(span, "an enum value constructor without its parameters");
         };
@@ -115,15 +113,10 @@ pub fn child_index(l: &Lower, value: SymbolId) -> Option<i32> {
     cases.position(|d| d == value).map(|i| i as i32)
 }
 
-/// The parameter `name` of method `m` in unit `root`.
-pub fn param(l: &Lower, root: TNodeId, m: SymbolId, name: &str) -> Option<SymbolId> {
-    let def = subtrees(l.tpd, root)
-        .into_iter()
-        .find(|&t| matches!(l.tpd.tree(t), Tree::DefDef { .. }) && l.tpd.sym(t) == Some(m))?;
-    let Tree::DefDef { paramss, .. } = *l.tpd.tree(def) else { return None };
-    let clauses = l.tpd.clause_items(paramss).to_vec();
-    let params = clauses.into_iter().flat_map(|c| l.tpd.items(c).to_vec());
-    params.filter_map(|p| l.tpd.sym(p)).find(|&p| l.u.symbol(p).name == name)
+/// The value parameter `name` of method `m` (dotty's `paramSymss`).
+pub fn param(l: &Lower, m: SymbolId, name: &str) -> Option<SymbolId> {
+    let mut decls = l.u.symbol(m).decls.iter().copied();
+    decls.find(|&p| l.u.symbol(p).kind == Kind::Param && l.u.symbol(p).name == name)
 }
 
 /// `private def readResolve(): AnyRef = E.fromOrdinal(this.ordinal)` for the class of a value of

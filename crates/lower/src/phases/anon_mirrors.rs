@@ -8,6 +8,7 @@ use super::case_members::case_accessors;
 use super::from_product::from_product;
 use super::lift_names::fresh;
 use super::sum_mirrors::enum_ordinal;
+use super::unit_index::UnitIndex;
 use crate::definitions::type_ref;
 use crate::symbols::has;
 use crate::{Lower, Result, unsupported};
@@ -21,7 +22,7 @@ use typer::tpd::{AnonMirror, TNodeId};
 /// a second time, as dotty's PostTyper synthesizes it in the call too.
 pub fn anon_mirror_support(
     l: &mut Lower,
-    root: TNodeId,
+    unit: &UnitIndex,
     class: SymbolId,
     kind: AnonMirror,
     span: Span,
@@ -56,7 +57,7 @@ pub fn anon_mirror_support(
         }
         AnonMirror::Sum => {
             let refs = (mono, super::sum_mirrors::ChildRefs::ThroughPrefix);
-            let ordinal = super::sum_mirrors::ordinal(l, root, (class, linked), refs, focus)?;
+            let ordinal = super::sum_mirrors::ordinal(l, unit, (class, linked), refs, focus)?;
             (cc.mirror_sum, ordinal.into_iter().collect())
         }
     })
