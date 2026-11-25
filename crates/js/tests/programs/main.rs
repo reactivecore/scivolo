@@ -1,9 +1,12 @@
 //! Compiles each program that `tests/js/<name>/sjsir` holds dotty's Scala.js IR of, its Scala files
 //! those of `tests/js/<name>`, else of `tests/jvm/<name>`, with scivolo-js and requires dotty's
 //! `.sjsir` files: the same files with the same bytes, but for the order of the static forwarders,
-//! which dotty takes from a hash set of member names. Links each with scala-js-ld, to each module
-//! kind its `.modules` lists, and runs it under node against its `.check`. Requires the programs of `tests/js/refused` refused as their first
-//! line says.
+//! which dotty takes from a hash set of member names. Runs each under node against its `.check`:
+//! together with the others (`together`), or, when it lists module kinds in `.modules` or is one of
+//! `ALONE`, linked alone with scala-js-ld to each module kind. Requires the programs of
+//! `tests/js/refused` refused as their first line says.
+
+mod together;
 
 use std::collections::BTreeMap;
 use std::io::Read;
@@ -20,6 +23,9 @@ const CONTEXT_LINES: usize = 12;
 const MAIN_METHOD: &str = "main;[Ljava.lang.String;V";
 /// The longest a compile, link or run of a test program may take.
 const TIMEOUT: Duration = Duration::from_secs(30);
+/// The programs linked and run alone, though they list no module kinds: those whose output names
+/// their classes, and `jsfunctions`, which prints after its `main` returned.
+const ALONE: &[&str] = &["javaenums", "jsfunctions", "valueclass"];
 /// The interval at which a running subprocess is polled.
 const POLL: Duration = Duration::from_millis(20);
 /// The start of the first line of a refused program, followed by the refusal it expects.
@@ -58,6 +64,11 @@ fn drain(mut stream: impl Read + Send + 'static) -> std::thread::JoinHandle<Vec<
 
 /// Runs `cmd`, stopped and refused after `TIMEOUT`.
 fn output(cmd: &mut Command, what: &str) -> Result<Output, String> {
+    output_within(cmd, what, TIMEOUT)
+}
+
+/// Runs `cmd`, stopped and refused after `limit`.
+fn output_within(cmd: &mut Command, what: &str, limit: Duration) -> Result<Output, String> {
     let mut child =
         cmd.stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| format!("{what}: {e}"))?;
     let stdout = drain(child.stdout.take().expect("piped stdout"));
@@ -67,10 +78,10 @@ fn output(cmd: &mut Command, what: &str) -> Result<Output, String> {
         if let Some(status) = child.try_wait().map_err(|e| format!("{what}: {e}"))? {
             break status;
         }
-        if start.elapsed() > TIMEOUT {
+        if start.elapsed() > limit {
             let _ = child.kill();
             let _ = child.wait();
-            return Err(format!("{what}: timeout after {TIMEOUT:?}"));
+            return Err(format!("{what}: timeout after {limit:?}"));
         }
         std::thread::sleep(POLL);
     };
@@ -233,21 +244,39 @@ fn in_parallel<T: Sync, R: Send>(items: &[T], check: impl Fn(&T) -> R + Sync) ->
     results.into_iter().map(|(_, r)| r).collect()
 }
 
+/// Tells whether program `name` is linked and run alone: it lists module kinds or is one of `ALONE`.
+fn runs_alone(name: &str) -> bool {
+    ALONE.contains(&name) || root().join("tests/js").join(name).join(format!("{name}.modules")).exists()
+}
+
+/// How program `name` differs from dotty's, and the class of its `main` when it is to run
+/// together with the others.
+struct Compiled {
+    differences: Vec<String>,
+    together: Option<String>,
+}
+
 /// Describes how program `name` differs from dotty's: its IR, and, with `linker`, how it runs
-/// under node.
-fn program_differences(name: &str, linker: Option<&Linker>) -> Vec<String> {
+/// under node when it runs alone.
+fn program_differences(name: &str, linker: Option<&Linker>) -> Compiled {
     let out = match compile(&sources(name), name) {
         Ok(out) => out,
-        Err(e) => return vec![format!("{name}: refused: {e}")],
+        Err(e) => return Compiled { differences: vec![format!("{name}: refused: {e}")], together: None },
     };
     let ir = ir_difference(name, &out);
+    if !runs_alone(name) {
+        let main = main_class(&out);
+        let no_main = main.is_none().then(|| format!("{name}: no main method"));
+        let differences = ir.into_iter().chain(no_main.filter(|_| linker.is_some())).collect();
+        return Compiled { differences, together: main };
+    }
     let runs = linker.into_iter().flat_map(|l| {
         module_kinds(name)
             .into_iter()
             .filter_map(|kind| run_difference(&l.ld, &l.libs, name, &out, &kind))
             .collect::<Vec<_>>()
     });
-    ir.into_iter().chain(runs).collect()
+    Compiled { differences: ir.into_iter().chain(runs).collect(), together: None }
 }
 
 #[test]
@@ -258,8 +287,17 @@ fn programs_compile_to_dottys_scala_js_ir_and_run_as_dottys_under_node() {
         .filter(|(_, ir)| !ir)
         .map(|(n, _)| format!("tests/js/{n}: no dotty IR (`just js-expect {n}`)"))
         .collect();
-    failures
-        .extend(in_parallel(&programs(), |n| program_differences(n, linker.as_ref())).into_iter().flatten());
+    let programs = programs();
+    let compiled = in_parallel(&programs, |n| program_differences(n, linker.as_ref()));
+    let mains: Vec<(String, String)> = programs
+        .iter()
+        .zip(&compiled)
+        .filter_map(|(name, c)| Some((name.clone(), c.together.clone()?)))
+        .collect();
+    failures.extend(compiled.into_iter().flat_map(|c| c.differences));
+    if let Some(linker) = &linker {
+        failures.extend(together::run_together(linker, &mains));
+    }
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
 }
 

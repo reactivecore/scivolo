@@ -1,3 +1,5 @@
+mod together;
+
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
@@ -155,21 +157,22 @@ fn run(name: &str, entry: &str, arg: &str) -> String {
     build_and_run(&["--cp", &cp, "--entry", entry], &bin, &[arg])
 }
 
-/// What the executable built from test program `name`, main class `name`, prints.
+/// What the executable built from Scala Native's NIR of test program `name`, main class `name`,
+/// prints.
 fn run_main(name: &str) -> String {
     let bin = Path::new(env!("CARGO_TARGET_TMPDIR")).join("aot-main").join(name);
     let cp = program(name).to_string_lossy().into_owned();
     build_and_run(&["--cp", &cp, name], &bin, &[])
 }
 
-fn check(name: &str) -> String {
-    std::fs::read_to_string(program(name).join(format!("{name}.check"))).expect("the .check file")
+#[test]
+fn scala_natives_nir_runs_through_its_main_class() {
+    assert_eq!(run_main("linktime"), check("linktime"));
+    assert_eq!(run_main("nullrecv"), check("nullrecv"));
 }
 
-#[test]
-fn hello_and_fib_run_through_their_main() {
-    assert_eq!(run_main("hello"), check("hello"));
-    assert_eq!(run_main("fib"), check("fib"));
+fn check(name: &str) -> String {
+    std::fs::read_to_string(program(name).join(format!("{name}.check"))).expect("the .check file")
 }
 
 #[test]
@@ -190,16 +193,6 @@ fn sources_use_a_dependency_from_the_coursier_cache() {
     let bin = Path::new(env!("CARGO_TARGET_TMPDIR")).join("aot-src").join("deps");
     let out = build_and_run(&[&dir.to_string_lossy()], &bin, &[]);
     assert_eq!(out, std::fs::read_to_string(dir.join("deps.check")).expect("the .check file"));
-}
-
-#[test]
-fn unit_compared_as_object_and_methods_of_null() {
-    assert_eq!(run_main("nullrecv"), check("nullrecv"));
-}
-
-#[test]
-fn link_time_methods_computed_from_others() {
-    assert_eq!(run_main("linktime"), check("linktime"));
 }
 
 #[test]
