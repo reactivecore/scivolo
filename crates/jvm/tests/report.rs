@@ -73,6 +73,20 @@ fn reports_type_errors_with_their_positions() {
 }
 
 #[test]
+fn reports_syntax_errors_in_their_file_and_errors_of_later_typings() {
+    let first = "object First:\n  val n: Int = 1\n";
+    let broken = "object Broken:\n  val x =\n";
+    let mistyped = "object Mistyped:\n  val é: Int = \"x\"\n";
+    let files = [("First.scala", first), ("Broken.scala", broken), ("Mistyped.scala", mistyped)];
+    let (run, records, _, src) = report("syntax", &[], &files);
+    assert!(!run.status.success());
+    let errors: Vec<&Vec<String>> = records.iter().filter(|r| r[0] == "problem").collect();
+    let at = |file: &str| errors.iter().find(|r| r[2] == path(&src, file)).map(|r| r[3..6].to_vec());
+    assert_eq!(at("Broken.scala"), Some(vec!["2".into(), "9".into(), "24".into()]), "{records:?}");
+    assert_eq!(at("Mistyped.scala"), Some(vec!["2".into(), "15".into(), "32".into()]), "{records:?}");
+}
+
+#[test]
 fn refuses_warnings_under_fatal_warnings() {
     let warned = "object W:\n  def f(implicit x: Int): Int = x\n  val y: Int = f(2)\n";
     let (run, records, out, _) = report("fatal", &["--scalac-option=-Werror"], &[("W.scala", warned)]);

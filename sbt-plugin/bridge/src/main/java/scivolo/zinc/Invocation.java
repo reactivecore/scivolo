@@ -1,11 +1,14 @@
 package scivolo.zinc;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -22,6 +25,9 @@ final class Invocation {
   /** The option naming the Scivolo distribution, set by the plugin. */
   static final String HOME = "--scivolo-home=";
 
+  /** The option naming the file that lists all main sources, set by the plugin. */
+  static final String SOURCES = "--scivolo-sources=";
+
   /** The option that changes with the sources, the class path or the distribution, set by the plugin. */
   static final String STAMP = "--scivolo-stamp=";
 
@@ -30,7 +36,7 @@ final class Invocation {
 
   final List<String> command;
   final Path workingDirectory;
-  /** The sources by their path as given to scivolo-jvm. */
+  /** The sources Zinc passed by their path as given to scivolo-jvm; the other listed ones lack. */
   final Map<String, VirtualFile> sources;
 
   private Invocation(List<String> command, Path workingDirectory, Map<String, VirtualFile> sources) {
@@ -39,9 +45,13 @@ final class Invocation {
     this.sources = sources;
   }
 
-  /** Builds the invocation compiling `sources` into `out` with Zinc's `options`. */
+  /**
+   * Builds the invocation compiling `sources` and the other sources the plugin lists into `out`
+   * with Zinc's `options`.
+   */
   static Invocation of(String[] options, VirtualFile[] sources, Path out, Path report) {
     Path home = null;
+    Path listed = null;
     Path sourceRoot = Paths.get("").toAbsolutePath();
     List<String> classpath = new ArrayList<>();
     List<String> compilerOptions = new ArrayList<>();
@@ -49,6 +59,8 @@ final class Invocation {
       String o = options[i];
       if (o.startsWith(HOME)) {
         home = Paths.get(o.substring(HOME.length()));
+      } else if (o.startsWith(SOURCES)) {
+        listed = Paths.get(o.substring(SOURCES.length()));
       } else if (o.startsWith(STAMP)) {
         continue;
       } else if ((o.equals("-classpath") || o.equals("-cp")) && i + 1 < options.length) {
@@ -99,6 +111,20 @@ final class Invocation {
       byPath.put(path, source);
       command.add(path);
     }
+    for (String path : listed == null ? Collections.<String>emptyList() : readLines(listed)) {
+      String absolute = Paths.get(path).toAbsolutePath().toString();
+      if (!path.isEmpty() && !byPath.containsKey(absolute)) {
+        command.add(absolute);
+      }
+    }
     return new Invocation(command, sourceRoot, byPath);
+  }
+
+  private static List<String> readLines(Path file) {
+    try {
+      return Files.readAllLines(file, StandardCharsets.UTF_8);
+    } catch (IOException e) {
+      throw new IllegalArgumentException("reading the list of sources " + file + ": " + e);
+    }
   }
 }

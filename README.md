@@ -194,8 +194,8 @@ The sbt 1.x plugin compiles a project's main Scala sources with `scivolo-jvm`; t
 dotty. The project needs `scalaVersion` 3.9.x.
 
 ```scala
-// project/plugins.sbt
-addSbtPlugin("net.reactivecore" % "sbt-scivolo" % "<version>")
+// project/plugins.sbt, after `just sbt-plugin-publish-local`
+addSbtPlugin("net.reactivecore" % "sbt-scivolo" % "0.0.0-SNAPSHOT")
 
 // build.sbt: a distribution's directory, or the environment's SCIVOLO_HOME
 enablePlugins(ScivoloPlugin)
@@ -204,8 +204,8 @@ scivoloHome := Some(file("/opt/scivolo-0.2.4-macos-arm64"))
 
 - Every change compiles all main sources anew; a program Scivolo refuses fails the compile
   ([ADR 0132](docs/adr/0132-sbt-through-a-zinc-bridge-without-api.md)).
-- `just sbt-plugin-publish-local` publishes it as `0.0.0-SNAPSHOT`, `just sbt-plugin-test` runs
-  its scripted tests; a `v*` tag publishes it to Maven Central with the tag's version.
+- `just sbt-plugin-publish-local` publishes it to the local Ivy repository, `just sbt-plugin-test`
+  runs its scripted tests.
 
 ### JavaScript
 

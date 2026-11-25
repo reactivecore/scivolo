@@ -5,8 +5,8 @@
 //! - `class PATH SOURCE`: a class file written, its path from the output root;
 //! - `main CLASS SOURCE`: a class with a `public static void main(String[])`, its binary name;
 //! - `problem SEVERITY SOURCE LINE COLUMN OFFSET LINE_TEXT CODE MESSAGE`: an `error` or `warning`,
-//!   the line 1-based, the column 0-based and the byte offset in the file, all empty without a
-//!   position; the code is dotty's message number (`E008`), empty without one.
+//!   the line 1-based, the column and the offset in the file 0-based, both in UTF-16 units, all
+//!   empty without a position; the code is dotty's message number (`E008`), empty without one.
 //!
 //! A source is the file as given on the command line.
 
@@ -18,6 +18,12 @@ use syntax::source::{SourceFile, Sources};
 
 /// The descriptor of a `main` method the JVM starts.
 const MAIN_DESCRIPTOR: &str = "([Ljava/lang/String;)V";
+
+/// The tag of a problem record.
+const PROBLEM: &str = "problem";
+
+/// The severity of an error.
+const ERROR: &str = "error";
 
 /// The outcome of a run: the files as given and as read, the classes written, the files refused
 /// and the warnings.
@@ -47,39 +53,38 @@ pub fn write(path: &Path, run: &Run, failed: Option<&str>) -> Result<(), String>
         refusal(&mut out, run, &sources, r);
     }
     if let Some(message) = failed {
-        record(&mut out, &["problem", "error", "", "", "", "", "", "", message]);
+        record(&mut out, &[PROBLEM, ERROR, "", "", "", "", "", "", message]);
     }
     std::fs::write(path, out).map_err(|e| format!("writing {path:?}: {e}"))
 }
 
-/// Writes the problems of refusal `r`: the errors of the first typing, or one error naming its
-/// files where a later typing refused them for errors, as those follow from files left out
-/// before; a refusal without errors, such as a construct the backend does not support, as one.
+/// Writes the problems of refusal `r`: its errors, or one error of its message where it has
+/// none, such as a construct the backend does not support.
 fn refusal(out: &mut String, run: &Run, sources: &Sources, r: &FileRefusal) {
+    if !r.refusal.diags.items.is_empty() {
+        return r.refusal.diags.items.iter().for_each(|d| problem(out, run, sources, d));
+    }
     let source = run.sources.iter().position(|s| s.name == r.file).map_or("", |i| run.given[i]);
-    let message = match &r.refusal.diags.items[..] {
-        [] => r.refusal.what.clone(),
-        errors if r.typing == 1 => return errors.iter().for_each(|d| problem(out, run, sources, d)),
-        _ => format!("{}: not compiled, it needs a file refused before", r.file),
-    };
-    record(out, &["problem", "error", source, "", "", "", "", "", &message]);
+    record(out, &[PROBLEM, ERROR, source, "", "", "", "", "", &r.refusal.what]);
 }
 
 /// Writes the problem of diagnostic `d`.
 fn problem(out: &mut String, run: &Run, sources: &Sources, d: &Diagnostic) {
     let severity = match d.level {
-        Level::Error => "error",
+        Level::Error => ERROR,
         Level::Warning => "warning",
     };
     let code = d.id.map_or_else(String::new, |id| format!("E{:03}", id.code));
     let Some(offset) = d.offset else {
-        return record(out, &["problem", severity, "", "", "", "", "", &code, &d.message]);
+        return record(out, &[PROBLEM, severity, "", "", "", "", "", &code, &d.message]);
     };
     let (file, at) = sources.locate(offset);
     let source = run.given[sources.index(offset)];
-    let text = file.text[file.start_of_line(at) as usize..].split(['\n', '\r']).next().unwrap_or_default();
-    let (line, column) = ((file.offset_to_line(at) + 1).to_string(), file.column(at).to_string());
-    record(out, &["problem", severity, source, &line, &column, &at.to_string(), text, &code, &d.message]);
+    let start = file.start_of_line(at) as usize;
+    let text = file.text[start..].split(['\n', '\r']).next().unwrap_or_default();
+    let utf16 = |from: usize| file.text[from..at as usize].encode_utf16().count().to_string();
+    let line = (file.offset_to_line(at) + 1).to_string();
+    record(out, &[PROBLEM, severity, source, &line, &utf16(start), &utf16(0), text, &code, &d.message]);
 }
 
 /// Determines whether class file `bytes` has a `public static void main(String[])`.

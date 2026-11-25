@@ -15,7 +15,8 @@ its frontend extracts no Zinc API (#169).
 - The bridge runs the distribution's `scivolo-jvm` as a process with `--no-javac` (Zinc runs
   javac afterwards) and `--report`, a line-based file of the classes, main classes and
   positioned problems, and hands them to Zinc.
-- Every class goes to Zinc as a local class: no API, no dependencies.
+- Every class goes to Zinc as a local class: no API, no dependencies. The bridge compiles all
+  main sources, which the plugin lists, also when Zinc passes only some.
 - Instead the plugin adds the option `--scivolo-stamp`, a hash of the main sources, the
   dependency class path and `scivolo-jvm`. A changed option makes Zinc drop its previous analysis
   and compile all main sources anew, so any change recompiles everything.

@@ -10,7 +10,7 @@ use macro_vm::LazyVm;
 use macros::Macros;
 use std::path::{Path, PathBuf};
 use syntax::diag::Diagnostics;
-use syntax::source::SourceFile;
+use syntax::source::{SourceFile, Sources};
 use tasty::Universe;
 
 /// Compiles Scala files through the Rust frontend into JVM class files and TASTy files; the
@@ -160,6 +160,11 @@ fn main() {
         eprintln!("{}: {}", r.file, message(&r.refusal));
     }
     if let Some(message) = fatal {
+        let located = Sources::new(&sources).unwrap_or_else(|e| fail(&e));
+        for w in &warnings.items {
+            let at = w.offset.map_or_else(String::new, |o| format!("{}: ", lower::position(&located, o)));
+            eprintln!("warning: {at}{}", w.message);
+        }
         fail(message);
     }
     if !refused.is_empty() {

@@ -23,3 +23,8 @@ $ delete src/main/scala/hello/Name.scala
 $ copy-file target/Name.scala src/main/scala/hello/Name.scala
 > compile
 $ exists target/scala-3.9.0/classes/hello/Main.class
+
+# A source Zinc recompiles alone, for a deleted class file, is compiled with all others.
+$ delete target/scala-3.9.0/classes/hello/Main.class
+> compile
+$ exists target/scala-3.9.0/classes/hello/Main.class

@@ -17,8 +17,8 @@ final class Report {
   private Report() {}
 
   /**
-   * Reports the classes and main classes of `report` to `callback` and adds its problems to
-   * `problems`; `out` is the output directory.
+   * Reports the classes and main classes of the sources Zinc passed in `report` to `callback`
+   * and adds all problems to `problems`; `out` is the output directory.
    */
   static void read(
       Path report, Invocation invocation, Path out, AnalysisCallback callback, List<Problem> problems) {
@@ -36,10 +36,14 @@ final class Report {
       VirtualFile source = f.size() > 2 ? invocation.sources.get(f.get(2)) : null;
       switch (f.get(0)) {
         case "class":
-          callback.generatedLocalClass(known(source, line), out.resolve(f.get(1)));
+          if (source != null) {
+            callback.generatedLocalClass(source, out.resolve(f.get(1)));
+          }
           break;
         case "main":
-          callback.mainClass(known(source, line), f.get(1));
+          if (source != null) {
+            callback.mainClass(source, f.get(1));
+          }
           break;
         case "problem":
           problems.add(problem(f, source));
@@ -60,13 +64,6 @@ final class Report {
     Path file = source != null ? ((PathBasedFile) source).toPath() : null;
     ScivoloProblem.At at = new ScivoloProblem.At(path, file, line, column, offset, f.get(6));
     return new ScivoloProblem(severity, at, f.get(7), f.get(8));
-  }
-
-  private static VirtualFile known(VirtualFile source, String line) {
-    if (source == null) {
-      throw new IllegalStateException("a record of Scivolo's report without a known source: " + line);
-    }
-    return source;
   }
 
   private static Integer number(String field) {
