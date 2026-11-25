@@ -131,7 +131,9 @@ slower meanwhile:
    [research 36](docs/research/36-compiling-the-native-stdlib.md), ADR 0042, 0043, 0046): `just
    lib-compile MODULE` lowers each file and compares its NIR with Scala Native's 3.9.0 build of
    it (`just lib-oracle`), reporting files that differ only in the order of var slots (Scala
-   Native takes them from a hash set) as `var-order`; results in docs/conformance.md. Windows
+   Native takes them from a hash set) as `var-order`; results in docs/conformance.md. The TASTy
+   of javalib and clib equals dotty's up to shared trees (`just lib-tasty MODULE`), and
+   `libs/javalib-tasty-0.5.12.jar` is our own pickling. Windows
    is out of scope. Open: the rest of scalalib.
 6. **Startup** (#9): decoded definitions and lowered code in the heap snapshot.
 
