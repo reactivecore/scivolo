@@ -1,0 +1,6 @@
+List(Error(Not found: missing,missing,0,Typer))
+List(Error(Not found: Tesst - did you mean Test?,Tesst,0,Typer))
+List(Error(Not found: missing,missing,0,Typer))
+List(Error(Not found: Sek - did you mean Seq? or perhaps Set?,Sek,0,Typer))
+List(Error(Not found: Iterater - did you mean Iterator?,Iterater,0,Typer))
+List(Error(Not found: zzmissing,zzmissing,0,Typer))

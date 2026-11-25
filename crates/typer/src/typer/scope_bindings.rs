@@ -20,12 +20,25 @@ pub struct Bindings {
 }
 
 impl Typer<'_> {
-    /// The bindings of all levels of `ctx`; `None` where they are not all known.
+    /// The bindings of all levels of `ctx`; `None` where they are not all known. The members of a
+    /// named package right outside an import are unknown names: dotty's hint skips that package
+    /// unless something else lies between (`nextInteresting`).
     pub fn bindings(&mut self, ctx: Ctx) -> Option<Bindings> {
         let mut b = Bindings::default();
         let mut level = Some(ctx.level);
+        let mut after_import = false;
         while let Some(l) = level {
+            let in_import =
+                std::mem::replace(&mut after_import, matches!(self.levels.get(l), Level::Import(_)));
             match self.levels.get(l) {
+                &Level::Members(p)
+                    if in_import && p != self.u.root() && self.u.symbol(p).kind == Kind::Package =>
+                {
+                    let mut members = Bindings::default();
+                    self.member_bindings(p, None, &mut members)?;
+                    b.unknown.extend(members.found.into_iter().map(|(n, ..)| n).chain(members.left_out));
+                    b.unknown.append(&mut members.unknown);
+                }
                 Level::Scope(entries) => {
                     for (n, s) in entries.clone() {
                         let sym = self.u.symbol(s);
@@ -34,12 +47,6 @@ impl Typer<'_> {
                             false => b.found.push((n, s, None)),
                         }
                     }
-                }
-                &Level::Members(p) if self.u.symbol(p).kind == Kind::Package => {
-                    if p != self.u.root() {
-                        return None;
-                    }
-                    self.member_bindings(p, None, &mut b)?;
                 }
                 &Level::Members(c) => self.member_bindings(c, None, &mut b)?,
                 &Level::Import(i) => self.import_bindings(i, &mut b)?,

@@ -3,6 +3,7 @@
 //! The code of `scala.compiletime.testing.typeChecks` parsed and typed in the context of the
 //! call (dotty's `Inlines.Intrinsics.compileForErrors`).
 
+use super::did_you_mean::close;
 use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::inlining::{CheckedErrors, ErrorKind, code_errors};
@@ -96,7 +97,8 @@ impl Typer<'_> {
     }
 
     /// `MissingIdent` for identifier `id` named `name` of the code of `typeChecks`, outside a
-    /// pattern, if no binding of all levels of `ctx` has its name; `None` otherwise.
+    /// pattern, if no binding of all levels of `ctx` has its name or one close to it, which dotty's
+    /// hint may suggest; `None` otherwise.
     pub fn unbound_in_checked_code(&mut self, id: NodeId, name: TName, ctx: Ctx) -> Option<TNodeId> {
         let (root, _) = self.checked_code?;
         if ctx.mode.is(Mode::PATTERN) || !self.ast.exists_subtree(root, &|_, n| n == id) {
@@ -104,8 +106,9 @@ impl Typer<'_> {
         }
         let text = self.text(name.name).to_owned();
         let b = self.bindings(ctx)?;
-        let same = |n: &String| *n == text || n.strip_suffix('$') == Some(text.as_str());
-        let named = b.found.iter().map(|(n, ..)| n).chain(&b.left_out).chain(&b.unknown).any(same);
+        let units: Vec<u16> = text.encode_utf16().collect();
+        let near = |n: &String| *n == text || close(&units, n) || close(&units, n.trim_end_matches('$'));
+        let named = b.found.iter().map(|(n, ..)| n).chain(&b.left_out).chain(&b.unknown).any(near);
         (!named).then(|| self.error(id, super::errors::not_found(&text, name.is_type, "")))
     }
 
