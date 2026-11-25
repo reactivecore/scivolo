@@ -72,9 +72,10 @@ fn add_to_class(l: &mut Lower, td: TNodeId) -> Result<()> {
         }
         let primary = stat == constr && scala_class;
         for info in exports_of(l, sym, at, primary) {
-            let field = l.u.symbol(sym).kind != Kind::Def;
-            if matches!(info.destination, Destination::TopLevel(_)) && field {
-                refused = refused.and(unsupported(info.span, "a @JSExportTopLevel of a field on Scala.js"));
+            let final_field = l.u.symbol(sym).kind != Kind::Def && l.u.symbol(sym).flags.has(FINAL);
+            if matches!(info.destination, Destination::TopLevel(_)) && final_field {
+                let message = "a @JSExportTopLevel of a final field on Scala.js";
+                refused = refused.and(unsupported(info.span, message));
             } else if info.destination == Destination::Normal && ctor {
                 refused = refused.and(unsupported(info.span, NESTED_EXPORT));
             } else if info.destination == Destination::Normal {

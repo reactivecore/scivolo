@@ -60,6 +60,9 @@ object Api {
   @JSExportTopLevel("shout") def shout(s: String): String = s.toUpperCase
   @JSExportTopLevel("nothing") def nothing(): Unit = println("nothing")
   @JSExportTopLevel("join") def join(sep: String, parts: String*): String = parts.mkString(sep)
+  @JSExportTopLevel("answer") val answer: Int = 42
+  @JSExportTopLevel("count") var count: Int = 0
+  @JSExportTopLevel("label") var label: String = "start"
 }
 
 object Main {
@@ -97,6 +100,12 @@ object Main {
     println(exports.shout("hey"))
     println(js.typeOf(exports.nothing()))
     println(exports.join("-", "a", "b", "c"))
+    println(exports.answer)
+    Api.count += 3
+    println(exports.count)
+    Api.label = "changed"
+    println(exports.label)
+    println(Api.answer + Api.count)
     println(exports.Tools.hi("b"))
     val v = js.Dynamic.newInstance(exports.Vec)(1, 2)
     println(v.len)

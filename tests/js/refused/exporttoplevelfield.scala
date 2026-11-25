@@ -1,6 +1,6 @@
-// refused: a @JSExportTopLevel of a field on Scala.js
+// refused: a @JSExportTopLevel of a final field on Scala.js
 import scala.scalajs.js.annotation.*
 
 object Api {
-  @JSExportTopLevel("answer") val answer: Int = 42
+  @JSExportTopLevel("answer") final val answer = 42
 }

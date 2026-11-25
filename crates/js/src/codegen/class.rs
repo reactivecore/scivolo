@@ -100,7 +100,8 @@ impl Gen<'_, '_> {
         let name = self.class_ident(sym, pos)?;
         let original_name = self.original_class_name(sym);
         let (fields, static_getters) = self.gen_fields(td)?;
-        methods.extend(static_getters);
+        let exports = self.gen_exports((sym, td))?;
+        methods.extend(static_getters.into_iter().chain(self.export_initializer(sym, &exports.1, pos)?));
         let module = self.l.u.is_static_module(sym);
         let mut forwarder_class = None;
         if self.is_forwarder_candidate(sym) {
@@ -122,7 +123,6 @@ impl Gen<'_, '_> {
             }
         }
         let superclass = self.superclass(sym);
-        let exports = self.gen_exports((sym, td))?;
         let mut class = self.plain_class(name, original_name, methods, pos)?;
         class.kind = if module { ClassKind::ModuleClass } else { ClassKind::Class };
         class.super_class = Some(self.class_ident(superclass, pos)?);
