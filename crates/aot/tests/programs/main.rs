@@ -157,6 +157,20 @@ fn run(name: &str, entry: &str, arg: &str) -> String {
     build_and_run(&["--cp", &cp, "--entry", entry], &bin, &[arg])
 }
 
+/// What the executable built from Scala Native's NIR of test program `name`, main class `name`,
+/// prints.
+fn run_main(name: &str) -> String {
+    let bin = Path::new(env!("CARGO_TARGET_TMPDIR")).join("aot-main").join(name);
+    let cp = program(name).to_string_lossy().into_owned();
+    build_and_run(&["--cp", &cp, name], &bin, &[])
+}
+
+#[test]
+fn scala_natives_nir_runs_through_its_main_class() {
+    assert_eq!(run_main("linktime"), check("linktime"));
+    assert_eq!(run_main("nullrecv"), check("nullrecv"));
+}
+
 fn check(name: &str) -> String {
     std::fs::read_to_string(program(name).join(format!("{name}.check"))).expect("the .check file")
 }
