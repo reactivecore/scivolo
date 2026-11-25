@@ -50,6 +50,14 @@ object Legacy:
   inline def optional[A]: String = ${ optionalImpl[A] }
   def optionalImpl[A: Type](using q: Quotes): Expr[String] = Optionals(q).describe[A]
 
+  inline def joint: Int = ${ jointImpl }
+  def jointImpl(using Quotes): Expr[Int] =
+    val p: Named & Shown = new Named with Shown { def name: String = "abc" }
+    Expr(p.name.length)
+
+trait Named { def name: String }
+trait Shown { def name: Any }
+
 case class Escaped[T](i: Int, shown: String, default: Option[Expr[T]])
 
 trait SelfTyped { self: OptionSide =>

@@ -1,6 +1,10 @@
+// Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
+//   compiler/src/dotty/tools/dotc/core/Types.scala
+//! Self types of classes and the base classes of types (dotty's `givenSelfType`, `baseClasses`).
+
 use super::{Kind, SymbolId, Universe};
 use crate::tags::{DEFDEF, OBJECT, SELFDEF, TRAIT, TYPEDEF, VALDEF};
-use crate::types::{Type, TypeId};
+use crate::types::{MAX_STEPS, Type, TypeId};
 
 impl Universe {
     /// The given self type of class `c` (dotty's `givenSelfType`), if it declares one other than
@@ -32,16 +36,29 @@ impl Universe {
 
     /// Determines the base classes of `t` in linearization order, of an intersection those of
     /// its right side not in its left side's first (dotty's `AndType.baseClasses`), of a class's
-    /// `this` those of its self type.
+    /// `this` those of its self type, of another type those of its widened, dealiased type.
     pub fn base_classes(&mut self, t: TypeId) -> Vec<SymbolId> {
+        self.base_classes_within(t, MAX_STEPS)
+    }
+
+    fn base_classes_within(&mut self, t: TypeId, steps: u32) -> Vec<SymbolId> {
+        let Some(steps) = steps.checked_sub(1) else { return Vec::new() };
         let t = match *self.ty(t) {
             Type::This(c) => self.class_symbol(c).map_or(t, |k| self.self_type(k)),
             _ => t,
         };
         let Type::And(l, r) = *self.ty(t) else {
-            return self.class_symbol(t).map(|c| self.linearization(c)).unwrap_or_default();
+            if let Some(c) = self.class_symbol(t) {
+                return self.linearization(c);
+            }
+            let widened = self.widen(t);
+            let underlying = self.dealias(widened);
+            return match underlying == t {
+                true => Vec::new(),
+                false => self.base_classes_within(underlying, steps),
+            };
         };
-        let (left, right) = (self.base_classes(l), self.base_classes(r));
+        let (left, right) = (self.base_classes_within(l, steps), self.base_classes_within(r, steps));
         let mut out = Vec::new();
         for c in right {
             if !left.contains(&c) {

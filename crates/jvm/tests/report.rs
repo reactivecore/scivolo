@@ -99,6 +99,16 @@ fn ignores_wconf_rules_dotty_does_not_parse() {
 }
 
 #[test]
+fn reports_no_warning_under_nowarn() {
+    let warned = "object W:\n  def f(implicit x: Int): Int = x\n  val y: Int = f(2)\n";
+    let options = ["--scalac-option=-nowarn", "--scalac-option=-Werror", "--scalac-option=-Wconf:a:x"];
+    let (run, records, out, _) = report("nowarn", &options, &[("W.scala", warned)]);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    assert!(!records.iter().any(|r| r[0] == "problem"), "{records:?}");
+    assert!(out.join("W.class").exists());
+}
+
+#[test]
 fn refuses_warnings_under_fatal_warnings() {
     let warned = "object W:\n  def f(implicit x: Int): Int = x\n  val y: Int = f(2)\n";
     let (run, records, out, _) = report("fatal", &["--scalac-option=-Werror"], &[("W.scala", warned)]);

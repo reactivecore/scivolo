@@ -117,6 +117,7 @@ fn main() {
     let options: Vec<&str> = options.iter().map(String::as_str).collect();
     let Options { config, macros: settings, fatal, wconf_warning } = Options::checked(&options)
         .unwrap_or_else(|o| fail(&format!("the typer does not support option `{o}`")));
+    let nowarn = config.warnings.nowarn;
     let copies = sources.iter().map(|s| SourceFile::new(s.name.clone(), s.text.clone())).collect();
     let mut runner =
         LazyVm { vm: None, macro_cp, library: library.clone(), cp: cp.clone(), sources: copies, settings };
@@ -126,7 +127,10 @@ fn main() {
         lower::compile_isolated(&mut open, &sources, config, Some(&mut runner as &mut dyn Macros), backend);
     let whole = compiled.is_err();
     let Isolated { out: classes, refused, typings, diags } = compiled.unwrap_or_else(refused_whole);
-    let warnings = lower::with_wconf_warning(diags, wconf_warning);
+    let warnings = match nowarn {
+        true => Diagnostics::default(),
+        false => lower::with_wconf_warning(diags, wconf_warning),
+    };
     let fatal = (fatal && !warnings.items.is_empty()).then_some(lower::UNSUPPORTED_FATAL_WARNINGS);
     let accepted = refused.is_empty() && fatal.is_none();
     let written = if accepted || leave_out_refused { &classes[..] } else { &[] };

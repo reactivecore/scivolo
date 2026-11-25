@@ -31,21 +31,25 @@ pub fn preferred(u: &mut Universe, prefix: TypeId, sym: SymbolId) -> SymbolId {
 
 /// Determines the member a selection on `prefix` denotes of `found`, members of the same name and
 /// signature from the sides of an intersection, as `Denotation.meet` merges them (dotty's
-/// `mergeSingleDenot`): the symbol `symScore` prefers, on a tie the one whose type conforms to
-/// the other's; none where dotty keeps both, overloaded.
+/// `mergeSingleDenot`): the one `symScore` allows whose type conforms to the other's, else the
+/// one `symScore` prefers, recorded as the joint member of both with the meet of their types;
+/// none where the types have no meet and dotty keeps both, overloaded.
 pub fn merged(u: &mut Universe, prefix: TypeId, found: &[SymbolId]) -> Option<SymbolId> {
     let (&first, rest) = found.split_first()?;
-    rest.iter().try_fold(first, |a, &b| match score(u, prefix, a, b) {
-        s if s > 0 => Some(a),
-        s if s < 0 => Some(b),
-        _ => {
-            let (ia, ib) = (u.member_info(prefix, a), u.member_info(prefix, b));
-            match (u.is_subtype(ib, ia), u.is_subtype(ia, ib)) {
-                (true, _) => Some(b),
-                (_, true) => Some(a),
-                _ => None,
-            }
+    rest.iter().try_fold(first, |a, &b| {
+        let s = score(u, prefix, a, b);
+        let (ia, ib) = (u.side_member_info(prefix, a), u.side_member_info(prefix, b));
+        let (ra, rb) = u.aligned_results((a, ia), (b, ib));
+        if s <= 0 && u.is_subtype(rb, ra) {
+            return Some(b);
         }
+        if s >= 0 && u.is_subtype(ra, rb) {
+            return Some(a);
+        }
+        u.info_meet(ia, ib)?;
+        let joint = if s >= 0 { a } else { b };
+        u.set_joint_member(prefix, joint, (a, b));
+        Some(joint)
     })
 }
 

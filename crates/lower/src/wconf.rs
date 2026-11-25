@@ -10,14 +10,20 @@ const WCONF: &str = "-Wconf:";
 /// The categories a `cat=` filter names.
 const CATEGORIES: [&str; 4] = ["configuration", "deprecation", "feature", "unchecked"];
 
-/// The actions of the rules of all `-Wconf` options among `options`, or the warning dotty reports
-/// at the first warning where one of them does not parse, its rules then ignored (dotty's
+/// The names of the action that turns a warning into an error.
+const ERROR: [&str; 2] = ["error", "e"];
+
+/// The names of the other actions.
+const OTHER_ACTIONS: [&str; 8] = ["warning", "w", "verbose", "v", "info", "i", "silent", "s"];
+
+/// Collects the actions of the rules of all `-Wconf` options among `options`, or the warning dotty
+/// reports at the first warning where one of them does not parse, its rules then ignored (dotty's
 /// `WConf.fromSettings` and `WConf.parsed`). A rule is `FILTER&...&FILTER:ACTION`, rules separated
-/// by commas; `id=` and `name=` filters and the patterns of `msg=`, `src=` and `origin=` are
-/// taken as valid.
+/// by commas; the patterns of `msg=`, `src=` and `origin=` filters and whether the message an
+/// `id=` or `name=` filter names exists are not checked.
 pub fn actions<'a>(options: &[&'a str]) -> Result<Vec<&'a str>, String> {
-    let rules: Vec<&str> =
-        options.iter().filter_map(|o| o.strip_prefix(WCONF)).flat_map(|r| r.split(',')).collect();
+    let values = options.iter().filter_map(|o| o.strip_prefix(WCONF));
+    let rules: Vec<&str> = values.flat_map(|r| java_split(r, ',')).collect();
     let (mut actions, mut errors) = (Vec::new(), Vec::new());
     for rule in rules.iter().rev() {
         match parse(rule) {
@@ -49,21 +55,25 @@ pub fn with_wconf_warning(warnings: Diagnostics, wconf: Option<String>) -> Diagn
 
 /// Determines whether `action` turns a warning into an error.
 pub fn is_error(action: &str) -> bool {
-    matches!(action, "error" | "e")
+    ERROR.contains(&action)
 }
 
 /// The action of `rule`, or why it does not parse.
 fn parse(rule: &str) -> Result<&str, Vec<String>> {
-    let [filters, action] = rule.split(':').collect::<Vec<_>>()[..] else {
+    let [filters, action] = java_split(rule, ':')[..] else {
         return Err(vec!["exactly one `:` expected (<filter>&...&<filter>:<action>)".into()]);
     };
-    let errors: Vec<String> = filters.split('&').filter_map(|f| filter(f).err()).collect();
+    let filters = java_split(filters, '&');
+    if filters.is_empty() {
+        return Err(vec!["no filters or no action defined".into()]);
+    }
+    let errors: Vec<String> = filters.into_iter().filter_map(|f| filter(f).err()).collect();
     if !errors.is_empty() {
         return Err(errors);
     }
-    match action {
-        "error" | "e" | "warning" | "w" | "verbose" | "v" | "info" | "i" | "silent" | "s" => Ok(action),
-        _ => Err(vec![format!("unknown action: `{action}`")]),
+    match ERROR.contains(&action) || OTHER_ACTIONS.contains(&action) {
+        true => Ok(action),
+        false => Err(vec![format!("unknown action: `{action}`")]),
     }
 }
 
@@ -74,13 +84,34 @@ fn filter(filter: &str) -> Result<(), String> {
     }
     match filter.split_once('=') {
         Some((key, conf)) if !key.is_empty() && !conf.is_empty() => match key {
-            "msg" | "id" | "name" | "src" | "origin" => Ok(()),
+            "msg" | "name" | "src" | "origin" => Ok(()),
+            "id" if is_error_id(conf) => Ok(()),
+            "id" => Err(format!("invalid error message id: {conf}")),
             "cat" if CATEGORIES.contains(&conf) => Ok(()),
             "cat" => Err(format!("unknown category: {conf}")),
             _ => Err(format!("unknown filter: {key}")),
         },
         _ => Err(format!("unknown filter: {filter}")),
     }
+}
+
+/// Whether `conf` has the form of an error message number, `E` and digits or digits (dotty's
+/// `ErrorId`).
+fn is_error_id(conf: &str) -> bool {
+    let digits = conf.strip_prefix('E').unwrap_or(conf);
+    !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit())
+}
+
+/// Splits `s` at `sep` as Java's `String.split` does: where `sep` occurs, without the empty
+/// pieces at the end.
+fn java_split(s: &str, sep: char) -> Vec<&str> {
+    let mut pieces: Vec<&str> = s.split(sep).collect();
+    if pieces.len() > 1 {
+        while pieces.last() == Some(&"") {
+            pieces.pop();
+        }
+    }
+    pieces
 }
 
 #[cfg(test)]
@@ -92,6 +123,15 @@ mod tests {
         let options = ["-Wconf:cat=deprecation:w,any:e", "-deprecation", "-Wconf:msg=a&src=b:s"];
         assert_eq!(actions(&options), Ok(vec!["s", "e", "w"]));
         assert!(actions(&options).unwrap().iter().any(|a| is_error(a)));
+        assert_eq!(actions(&["-Wconf:id=E008:s,id=12:e"]), Ok(vec!["e", "s"]));
+    }
+
+    #[test]
+    fn drops_empty_pieces_at_the_end_as_java_splits() {
+        for o in ["-Wconf:any:e,", "-Wconf:any:e:", "-Wconf:any&:e"] {
+            assert_eq!(actions(&[o]), Ok(vec!["e"]), "{o}");
+        }
+        assert!(actions(&["-Wconf:&:e"]).unwrap_err().ends_with("no filters or no action defined"));
     }
 
     #[test]
@@ -109,5 +149,6 @@ mod tests {
                 .unwrap_err()
                 .ends_with("exactly one `:` expected (<filter>&...&<filter>:<action>)")
         );
+        assert!(actions(&["-Wconf:id=x8:s"]).unwrap_err().ends_with("invalid error message id: x8"));
     }
 }
