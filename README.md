@@ -64,6 +64,9 @@ Headline numbers (macOS arm64, M4 Pro); every suite and gap is in
 - **Native executables:** 308 of 318 test programs, built from source.
 - **JVM backend:** 1,690 of dotty's 1,711 `tests/run` and 320 of 321 `tests/run-macros` pass on
   `java -Xverify:all`.
+- **The Scala 3 compiler through the own frontend:** all 609 files compile in one run
+  (`just compiler-jar`); the jar passes 1,618 of dotty's 1,618 `tests/run`, as the published
+  compiler does.
 - **Startup:** hello 7.5 ms from the heap snapshot; `moderate.scala` 48 ms edit-then-run
   (scala-cli: 360–520 ms, python3 startup: 18 ms).
 
