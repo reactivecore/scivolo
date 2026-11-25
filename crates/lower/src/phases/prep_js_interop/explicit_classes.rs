@@ -66,19 +66,17 @@ fn add_fields(l: &mut Lower, td: TNodeId, class: SymbolId) -> Result<()> {
     let mut out = Vec::with_capacity(stats.len());
     for stat in stats.iter().copied() {
         let inner = l.tpd.sym(stat).filter(|_| matches!(l.tpd.tree(stat), Tree::TypeDef { .. }));
+        let static_js = l.u.is_static_module(class) && is_js_type(l, class);
         match inner {
-            Some(c) if is_inner_js_class(l, c) => {
-                if is_js_type(l, class) || l.u.is_trait(class) {
-                    return unsupported(l.tpd.span(stat), "a JS class in a JS class or a trait on Scala.js");
+            Some(c) if is_inner_js_class(l, c) || static_js && js_class_of(l, c) => {
+                if l.u.is_trait(class) {
+                    return unsupported(l.tpd.span(stat), "a JS class in a trait on Scala.js");
                 }
                 let accessor = |l: &Lower, p: TNodeId| l.tpd.sym(p).is_some_and(|s| is_param_accessor(l, s));
                 let previous = out.iter().rev().find(|&&p| !accessor(l, p)).map(|&p| l.tpd.span(p));
                 let previous = previous.filter(|s| s.exists());
-                let at = Span::at(previous.map_or_else(|| params_end(l, constr), |p| p.end()));
+                let at = Span::at(previous.map_or_else(|| params_end(l, constr, parents), |p| p.end()));
                 out.push(js_class_field(l, (class, c), (stat, at))?);
-            }
-            Some(c) if l.u.is_static_module(class) && is_js_type(l, class) && js_class_of(l, c) => {
-                return unsupported(l.tpd.span(stat), "a JS class in a JS object on Scala.js");
             }
             _ => {}
         }
@@ -91,34 +89,49 @@ fn add_fields(l: &mut Lower, td: TNodeId, class: SymbolId) -> Result<()> {
     Ok(())
 }
 
-/// The end of the parameters of primary constructor `constr`, past their closing parenthesis as
+/// The end of the header of a class of primary constructor `constr` and `parents`: of its last
+/// parent written, else of the constructor's parameters, past their closing parenthesis as
 /// dotty's span of the constructor ends.
-fn params_end(l: &Lower, constr: TNodeId) -> syntax::source::Offset {
+fn params_end(l: &Lower, constr: TNodeId, parents: typer::tpd::List) -> syntax::source::Offset {
     let end = l.tpd.span(constr).end();
     let (file, at) = l.sources.locate(end);
-    match file.text.as_bytes().get(at as usize) {
+    let end = match file.text.as_bytes().get(at as usize) {
         Some(b')') => end + 1,
         _ => end,
-    }
+    };
+    let parents = l.tpd.items(parents).iter().map(|&p| l.tpd.span(p)).filter(|s| s.exists());
+    parents.map(|s| s.end()).filter(|&e| e > end).max().unwrap_or(end)
 }
 
-/// Generates at `span` the field `C$jsname` of `class` holding the JS class value of its inner JS
-/// class `inner` of definition `def`.
+/// Generates at `span` the field `C$jsname` of `class` holding the JS class value of its JS class
+/// `inner` of definition `def`: `createInnerJSClass` of it, its constructor in a static object;
+/// in a JS type, the field is exposed as the class.
 fn js_class_field(
     l: &mut Lower,
     (class, inner): (SymbolId, SymbolId),
     (def, span): (TNodeId, Span),
 ) -> Result<TNodeId> {
-    let parent_value = parent_value(l, def, &[])?;
+    let parent_value = match l.u.is_static_module(class) {
+        true => None,
+        false => Some(parent_value(l, def, &[])?),
+    };
     let name = format!("{}{JS_CLASS_FIELD_SUFFIX}", l.u.symbol(inner).name);
     let flags = Flags::default().with(SYNTHETIC).with(ARTIFACT);
     let field = l.u.define(symbol(&name, Kind::Val, class, flags));
+    if is_js_type(l, class) {
+        l.js_class_fields.insert(field, inner);
+    }
     let any_ref = l.u.class_ref(tasty::defn::OBJECT);
     l.u.set_info(field, any_ref);
     let inner_tpe = type_ref(l.u, inner);
-    let class_value = class_literal(l, inner_tpe);
-    let create = runtime_method(l, CREATE_INNER_JS_CLASS);
-    let rhs = l.static_call(create, &[class_value, parent_value]);
+    let rhs = match parent_value {
+        Some(parent_value) => {
+            let class_value = class_literal(l, inner_tpe);
+            let create = runtime_method(l, CREATE_INNER_JS_CLASS);
+            l.static_call(create, &[class_value, parent_value])
+        }
+        None => constructor_of(l, inner_tpe),
+    };
     let rhs = l.with_span(rhs, span);
     let tpt = l.type_tree(any_ref, Span::NONE);
     Ok(l.build().val_def(field, tpt, Some(rhs), span))

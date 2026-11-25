@@ -177,6 +177,8 @@ pub struct Lower<'a> {
     forwarded: FxHashMap<SymbolId, SymbolId>,
     /// The JDK trait method each forwarder `Mixin` made calls.
     jdk_forwarded: FxHashMap<SymbolId, SymbolId>,
+    /// The JS class whose value each field `ExplicitJSClasses` made in a JS type holds.
+    pub js_class_fields: FxHashMap<SymbolId, SymbolId>,
     /// The span of each getter's right-hand side as `Getters` made it, its point at its start.
     getter_rhs: FxHashMap<SymbolId, Span>,
     /// The given aliases `UncacheGivenAliases` made methods, lazy values again once lowered.
@@ -406,6 +408,7 @@ impl<'a> Lower<'a> {
             mixed_in_lazy_names: FxHashMap::default(),
             forwarded: FxHashMap::default(),
             jdk_forwarded: FxHashMap::default(),
+            js_class_fields: FxHashMap::default(),
             getter_rhs: FxHashMap::default(),
             uncached_givens: Vec::new(),
             outers: FxHashMap::default(),

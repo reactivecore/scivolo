@@ -45,6 +45,9 @@ impl Gen<'_, '_> {
         let Some(owner) = sym.owner.filter(|_| sym.kind.is_term()) else { return false };
         let getter = self.l.field_getter(s).filter(|&g| self.l.u.symbol(g).name == sym.name);
         let s = getter.unwrap_or(s);
+        if self.l.js_class_fields.contains_key(&s) {
+            return true;
+        }
         let qualified = self.l.u.access_qualifier(s).is_some();
         let sym = self.l.u.symbol(s);
         let private = sym.is_private() || (qualified && !sym.flags.has(PROTECTED));
@@ -109,6 +112,7 @@ impl Gen<'_, '_> {
     pub fn field_js_name(&mut self, f: SymbolId, pos: &Position) -> Result<Tree> {
         let getter = self.l.field_getter(f).unwrap_or(f);
         let name = match self.l.u.is_annotated(getter, JS_NAME_ANNOT) {
+            _ if self.l.js_class_fields.contains_key(&getter) => self.js_name(getter, Span::NONE)?,
             true => self.js_name(getter, Span::NONE)?,
             false => self.l.u.symbol(getter).name.clone(),
         };
