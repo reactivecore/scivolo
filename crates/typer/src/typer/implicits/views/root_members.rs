@@ -58,8 +58,9 @@ impl Typer<'_> {
         false
     }
 
-    /// Tells whether the unit has a given or implicit definition or parameter, or an extension
-    /// method named `name` if one is given, entered or not.
+    /// Tells whether the file typed has a given or implicit definition or parameter, or an
+    /// extension method named `name` if one is given, entered or not; or another file of the unit
+    /// has such a member of a package, class or object.
     pub fn script_may_supply(&self, name: Option<&str>) -> bool {
         let supplies = |ast: &Ast, n: NodeId| {
             match *ast.tree(n) {
@@ -72,7 +73,13 @@ impl Typer<'_> {
             _ => ast.mods_of(n).is_some_and(|m| ast.modifiers(m).flags.is(f::GIVEN_OR_IMPLICIT)),
         }
         };
-        self.ast.exists_subtree(self.unit, &supplies)
+        let Tree::Thicket { trees } = *self.ast.tree(self.unit) else {
+            return self.ast.exists_subtree(self.unit, &supplies);
+        };
+        self.ast.items(trees).iter().any(|&root| match self.file_of(self.ast.span(root)) == self.file {
+            true => self.ast.exists_subtree(root, &supplies),
+            false => has_member(self.ast, root, &supplies),
+        })
     }
 
     /// Adds the classes of the objects the imports in `ctx` import from, or of the objects of the
@@ -166,6 +173,26 @@ fn finds_completing(t: &mut Typer<'_>, name: &str, ctx: Ctx) -> bool {
             found.syms.iter().any(|s| matches!(t.syms.completions.get(s), Some(Completion::Completing(_))))
         }
     }
+}
+
+/// Whether a definition of a package, class or object under `root`, `root` included, satisfies
+/// `p`; locals and parameters left out.
+fn has_member(ast: &Ast, root: NodeId, p: &dyn Fn(&Ast, NodeId) -> bool) -> bool {
+    let mut found = false;
+    ast.for_each_tree(root, &mut |n| {
+        found = found || p(ast, n);
+        !found
+            && matches!(
+                ast.tree(n),
+                Tree::PackageDef { .. }
+                    | Tree::TypeDef { .. }
+                    | Tree::ModuleDef { .. }
+                    | Tree::Template { .. }
+                    | Tree::Thicket { .. }
+                    | Tree::ExtMethods { .. }
+            )
+    });
+    found
 }
 
 /// Whether class `c` or a base class of it declares a member named one of `names`.

@@ -625,6 +625,28 @@ fn tuples_are_pair_children_by_their_offsets_in_their_own_files() {
 }
 
 #[test]
+fn type_check_errors_see_the_parameters_of_their_own_file_only_and_refusals_name_it() {
+    let Some(jars) = jars() else { return };
+    let a = "import scala.compiletime.testing.typeCheckErrors\n\
+             object A { def e = typeCheckErrors(\"new java.lang.Object().milliseconds\") }";
+    let compile = |b: &str| {
+        let sources = [SourceFile::new("a.scala", a), SourceFile::new("b.scala", b)];
+        let mut open = || Universe::open(&jars).unwrap();
+        let isolated = lower::compile_sources_isolated(&mut open, &sources, Config::from_options(&[]), None);
+        let isolated = isolated.unwrap_or_else(|r| panic!("{}", r.what));
+        let refused: Vec<String> =
+            isolated.refused.iter().map(|r| format!("{}: {}", r.file, r.refusal.what)).collect();
+        (isolated.out.into_iter().map(|f| f.name).collect::<Vec<_>>(), refused)
+    };
+    let (names, refused) = compile("object B { def f(n: Int)(using s: String) = n }");
+    assert!(refused.is_empty() && names.contains(&"A$".to_owned()), "{refused:?} {names:?}");
+    let (names, refused) = compile("object B { given s: String = \"s\" }");
+    let [refused] = &refused[..] else { panic!("{refused:?}") };
+    assert!(refused.starts_with("a.scala: ") && refused.contains("at a.scala:2:"), "{refused}");
+    assert!(names.contains(&"B$".to_owned()), "{names:?}");
+}
+
+#[test]
 fn methods_returning_an_object_are_stable_paths() {
     let Some(jars) = jars() else { return };
     let a = "package p\nobject A { object N { class Q }; @inline def M = N }\n";

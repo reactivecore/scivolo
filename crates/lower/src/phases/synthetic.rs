@@ -17,9 +17,19 @@ use tasty::tags::{PRIVATE, SYNTHETIC};
 use tasty::{Flags, Kind, SymbolId, Type, TypeId};
 use typer::tpd::{TNodeId, Tree};
 
-/// Adds the synthetic members each class of unit `root` lacks, inner classes first.
+/// Adds the synthetic members each class of unit `root` lacks, inner classes first, each with the
+/// capture checking of its file.
 pub fn add_all(l: &mut Lower, root: TNodeId) -> Result<()> {
-    class_defs_inner_first(l.tpd, root).into_iter().try_for_each(|td| add_synthetic_members(l, root, td))
+    let outer = l.u.keeps_captures;
+    let added = class_defs_inner_first(l.tpd, root).into_iter().try_for_each(|td| {
+        let class = l.tpd.sym(td).expect("a class definition's symbol");
+        if let Some(&checked) = l.capture_checked.get(l.file_of(class)) {
+            l.u.keeps_captures = checked;
+        }
+        add_synthetic_members(l, root, td)
+    });
+    l.u.keeps_captures = outer;
+    added
 }
 
 /// Adds the synthetic members of class definition `td` of unit `root`.
