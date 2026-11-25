@@ -460,6 +460,16 @@ impl<'a> Lower<'a> {
         self.bridges.contains(&m)
     }
 
+    /// Whether `p` is a parameter of a lifted local class's constructor taking a captured value.
+    pub fn is_captured_param(&self, p: SymbolId) -> bool {
+        self.captured_params.values().any(|&q| q == p)
+    }
+
+    /// Counts the parameters of constructor `ctor` of a lifted local class taking captured values.
+    pub fn captured_param_count(&self, ctor: SymbolId) -> usize {
+        self.captured_params.values().filter(|&&p| self.u.symbol(p).owner == Some(ctor)).count()
+    }
+
     /// Whether `m` is the accessor of the outer instance `ExplicitOuter` made.
     pub fn is_outer_accessor(&self, m: SymbolId) -> bool {
         self.outer_accessors.values().any(|&a| a == m)

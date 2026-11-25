@@ -27,51 +27,26 @@ impl Gen<'_, '_> {
         if args.is_empty() && self.l.is_known(class, Known::JsArray) {
             return Ok(Tree::new(TreeKind::JsArrayConstr(Vec::new()), pos));
         }
-        let owner = self.l.u.symbol(class).owner.expect("a class's owner");
         let (ctor_value, args) = match self.contextual_js_class.clone() {
-            Some(value) if !self.l.u.is_static_owner(owner) => {
+            Some(value) if self.is_nested_js_class(class) => {
                 if self.repeated_params(ctor).contains(&true) {
                     return unsupported(at, "a repeated parameter of a nested JS class on Scala.js");
                 }
-                let info = self.l.u.info(ctor);
-                let params = self.l.u.method_clauses(info).into_iter().flat_map(|(_, ps)| ps);
-                let outer: Vec<bool> = params.map(|(n, _)| self.l.u.name(n) == names::nme::OUTER).collect();
-                let kept = args.iter().enumerate().filter(|(i, _)| !outer.get(*i).copied().unwrap_or(false));
+                let captures = self.capture_args(ctor);
+                let kept =
+                    args.iter().enumerate().filter(|(i, _)| !captures.get(*i).copied().unwrap_or(false));
                 let kept: Vec<TNodeId> = kept.map(|(_, &a)| a).collect();
                 (value, self.gen_js_args(ctor, &kept)?)
             }
             _ => (self.load_js_constructor(class, at, &pos)?, self.gen_js_args(ctor, args)?),
         };
-        let ctor = ctor_value;
-        Ok(Tree::new(TreeKind::JsNew { ctor: Box::new(ctor), args }, pos))
-    }
-
-    /// Generates `runtime.createInnerJSClass(classOf[C], superClass)` of arguments `args`
-    /// (dotty's `genJSPrimitive` of `CREATE_INNER_JS_CLASS`): the JS class value of inner class
-    /// `C`, capturing its super class and `this` once per constructor taking an outer instance.
-    pub fn gen_create_inner_js_class(
-        &mut self,
-        args: &[TNodeId],
-        (at, pos): (Span, Position),
-    ) -> Result<Tree> {
-        let T::ClassLiteral { tpe } = *self.l.tpd.tree(args[0]) else {
-            return unsupported(at, "runtime.createInnerJSClass of other than a class literal on Scala.js");
-        };
-        let class = self.l.u.class_symbol(tpe).expect("an inner JS class");
-        let mut capture_values = vec![self.gen_expr(args[1])?];
-        for ctor in self.l.u.decls_named(class, names::nme::CONSTRUCTOR) {
-            if !self.l.u.erased_method(ctor).0.is_empty() {
-                capture_values.push(self.gen_this(pos.clone()));
-            }
-        }
-        let class_name = self.class_name(class)?;
-        Ok(Tree::new(TreeKind::CreateJsClass { class_name, capture_values }, pos))
+        Ok(Tree::new(TreeKind::JsNew { ctor: Box::new(ctor_value), args }, pos))
     }
 
     /// Loads the constructor of JS class `class` (dotty's `genLoadJSConstructor`); refuses a
-    /// class of no static owner.
+    /// nested class.
     pub fn load_js_constructor(&mut self, class: SymbolId, at: Span, pos: &Position) -> Result<Tree> {
-        if !self.l.u.is_static_owner(self.l.u.symbol(class).owner.expect("a class's owner")) {
+        if self.is_nested_js_class(class) {
             return unsupported(at, "a nested JS class on Scala.js");
         }
         Ok(Tree::new(TreeKind::LoadJsConstructor(self.class_name(class)?), pos.clone()))

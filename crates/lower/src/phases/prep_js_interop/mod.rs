@@ -5,6 +5,7 @@
 
 mod constructor_of;
 mod explicit_classes;
+mod explicit_locals;
 mod explicit_news;
 mod export_destinations;
 mod export_infos;

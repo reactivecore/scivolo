@@ -83,6 +83,9 @@ impl Gen<'_, '_> {
 
     /// Tells whether the class of binary name `binary` is a JS type.
     pub fn is_js_type_named(&mut self, binary: &str) -> bool {
+        if self.unit_js_classes.contains(binary) {
+            return true;
+        }
         match self.l.u.class_of_binary_name(binary) {
             Some(c) => self.is_js_type(c),
             None => false,

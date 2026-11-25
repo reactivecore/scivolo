@@ -9,7 +9,6 @@ use super::js_dispatch::Exported;
 use super::js_overloads::Overload;
 use super::{Gen, ir, unsupported};
 use lower::Result;
-use names::nme;
 use sjsir::{
     JsConstructorBody, JsConstructorDef, LocalIdent, LocalName, MemberFlags, MemberNamespace, OptimizerHints,
     ParamDef, Position, Tree, TreeKind, Type, Utf16String, Version,
@@ -85,17 +84,27 @@ impl Gen<'_, '_> {
                 T::DefDef { rhs, .. } => rhs,
                 _ => None,
             };
-            let next = params.iter().copied().chain(rhs).map(|t| self.l.tpd.span(t)).find(|s| s.exists());
-            let first_at = next.map(|s| Span::new(s.start(), s.end(), s.start()));
+            let own = params
+                .iter()
+                .copied()
+                .filter(|&p| self.l.tpd.sym(p).is_some_and(|s| !self.is_capture_param(s)));
+            let next = own.chain(rhs).map(|t| self.l.tpd.span(t)).find(|s| s.exists());
+            let start = |s: Span| Span::new(s.start(), s.end(), s.start());
+            let first_at = next.map(start);
+            let ctor_at = start(self.l.tpd.span(dd));
             for p in params {
                 let s = self.l.tpd.sym(p).expect("a parameter's symbol");
+                let at = match self.l.tpd.span(p) {
+                    _ if self.l.is_captured_param(s) => ctor_at,
+                    at if at.exists() => at,
+                    _ => first_at.unwrap_or(Span::NONE),
+                };
                 let name = self.local_ident(s, pos)?;
                 let original_name = self.original_local_name(s);
                 let erased = self.symbol_erasure(s);
                 let vtpe = self.ir_type(&erased)?;
                 let rhs = Box::new(zero_of(&vtpe, pos));
                 let def = TreeKind::VarDef { name, original_name, vtpe, mutable: true, rhs };
-                let at = Some(self.l.tpd.span(p)).filter(|s| s.exists()).or(first_at).unwrap_or(Span::NONE);
                 before.push(Tree::new(def, self.pos(at)));
             }
         }
@@ -111,8 +120,8 @@ impl Gen<'_, '_> {
                 self.term_params(dd).into_iter().map(|p| self.l.tpd.sym(p).expect("a parameter")).collect();
             let mut captured = Vec::new();
             for &p in &params {
-                captured.push(self.l.u.symbol(p).name == nme::OUTER);
-                if self.l.u.symbol(p).name == nme::OUTER {
+                captured.push(self.is_capture_param(p));
+                if self.is_capture_param(p) {
                     let at = self.pos_of(dd);
                     let capture = self.capture_param(p, &at)?;
                     self.js_class_captures.push((p, capture));

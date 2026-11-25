@@ -24,6 +24,7 @@ mod js_args;
 mod js_calls;
 mod js_class_def;
 mod js_class_members;
+mod js_class_values;
 mod js_classes;
 mod js_constructor;
 mod js_ctor_dispatch;
@@ -92,6 +93,8 @@ pub struct Gen<'l, 'a> {
     contextual_js_class: Option<sjsir::Tree>,
     /// The class captures of the JS constructor being generated, by the parameter they set.
     js_class_captures: Vec<(SymbolId, sjsir::ParamDef)>,
+    /// The IR names of the JS types the unit defines.
+    unit_js_classes: HashSet<String>,
 }
 
 /// Generates the Scala.js IR files of lowered unit `root` (dotty's `genCompilationUnit`): a file
@@ -114,9 +117,17 @@ pub fn unit(l: &mut Lower, root: TNodeId) -> Result<Vec<Output>> {
         native_members: Vec::new(),
         contextual_js_class: None,
         js_class_captures: Vec::new(),
+        unit_js_classes: HashSet::new(),
     };
     let mut class_defs = Vec::new();
     collect_classes(g.l, root, &mut class_defs);
+    for &td in &class_defs {
+        let c = g.l.tpd.sym(td).expect("a class definition's symbol");
+        if g.is_js_type(c) {
+            let name = g.class_name(c)?;
+            g.unit_js_classes.insert(name.as_str().to_owned());
+        }
+    }
     g.anon_class_targets = delambdafy::called_from_anonymous_classes(&g, &class_defs);
     let (mut classes, mut forwarder_classes) = (Vec::new(), Vec::new());
     for td in class_defs {

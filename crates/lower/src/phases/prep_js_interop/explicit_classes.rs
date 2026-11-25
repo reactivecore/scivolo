@@ -4,6 +4,7 @@
 //! of inner classes).
 
 use super::constructor_of::{constructor_of, runtime_method};
+use super::explicit_locals::add_locals;
 use super::explicit_news::wrap_news;
 use super::is_js_type;
 use crate::definitions::{applied, symbol, type_ref};
@@ -18,12 +19,13 @@ const CREATE_INNER_JS_CLASS: &str = "createInnerJSClass";
 /// The suffix of the field holding the JS class value of an inner JS class.
 pub const JS_CLASS_FIELD_SUFFIX: &str = "$jsname";
 
-/// Makes the JS class values of the inner JS classes of unit `root` explicit (dotty's
+/// Makes the JS class values of the inner and local JS classes of unit `root` explicit (dotty's
 /// `ExplicitJSClasses`): before each JS class `C` of a Scala class, a field `C$jsname` of
 /// `runtime.createInnerJSClass(classOf[C], js.constructorOf[Parent])` at the end of the member
-/// before; each `new p.C(args)` wrapped in `runtime.withContextualJSClassValue(p.C$jsname, …)`.
-/// Refuses a JS class extending an inner or local JS class, a JS class in a trait, a JS class or
-/// a JS object, and a `new` of an inner JS class of a prefix that is no path.
+/// before; after each local one a local of its value (`add_locals`); each `new` of one wrapped
+/// in `runtime.withContextualJSClassValue(value, …)`. Refuses a JS class extending an inner or
+/// local JS class, a JS class in a trait, a JS class or a JS object, a generic local JS class,
+/// and a `new` of an inner JS class of a prefix that is no path or of a local one in itself.
 pub fn transform(l: &mut Lower, root: TNodeId) -> Result<()> {
     let templates = l.tpd.fold(Vec::new(), root, &mut |mut out, t| {
         if let Some(c) = l.tpd.sym(t).filter(|_| matches!(l.tpd.tree(t), Tree::TypeDef { .. }))
@@ -36,7 +38,8 @@ pub fn transform(l: &mut Lower, root: TNodeId) -> Result<()> {
     for (td, class) in templates {
         add_fields(l, td, class)?;
     }
-    wrap_news(l, root)
+    let locals = add_locals(l, root)?;
+    wrap_news(l, root, &locals)
 }
 
 /// Tells whether class `c` is an inner JS class: a JS class, not a trait or an object, of a
@@ -47,7 +50,7 @@ pub fn is_inner_js_class(l: &mut Lower, c: SymbolId) -> bool {
 }
 
 /// Tells whether `c` is a JS class, not a trait or an object.
-fn js_class_of(l: &mut Lower, c: SymbolId) -> bool {
+pub fn js_class_of(l: &mut Lower, c: SymbolId) -> bool {
     l.u.is_class(c) && !l.u.is_trait(c) && !l.u.is_module_class(c) && is_js_type(l, c)
 }
 
@@ -90,15 +93,7 @@ fn js_class_field(
     (class, inner): (SymbolId, SymbolId),
     (def, span): (TNodeId, Span),
 ) -> Result<TNodeId> {
-    let template = l.tpd.class_template(def).expect("a class template");
-    let parent = l.tpd.items(template.parents)[0];
-    let parent_tpe = l.tpd.tpe(parent);
-    let parent_class = l.class_of(parent_tpe).expect("a parent class");
-    let owner = l.u.symbol(parent_class).owner.expect("a class's owner");
-    if l.u.is_local(parent_class) || !l.u.is_static_owner(owner) {
-        return unsupported(l.tpd.span(def), "a JS class extending a nested JS class on Scala.js");
-    }
-
+    let parent_class = static_parent(l, def)?;
     let name = format!("{}{JS_CLASS_FIELD_SUFFIX}", l.u.symbol(inner).name);
     let flags = Flags::default().with(SYNTHETIC).with(ARTIFACT);
     let field = l.u.define(symbol(&name, Kind::Val, class, flags));
@@ -115,8 +110,22 @@ fn js_class_field(
     Ok(l.build().val_def(field, tpt, Some(rhs), span))
 }
 
+/// Determines the superclass of class definition `def` (dotty's `extractSuperTypeConstructor`);
+/// refuses a nested JS class.
+pub fn static_parent(l: &mut Lower, def: TNodeId) -> Result<SymbolId> {
+    let template = l.tpd.class_template(def).expect("a class template");
+    let parent = l.tpd.items(template.parents)[0];
+    let parent_tpe = l.tpd.tpe(parent);
+    let parent_class = l.class_of(parent_tpe).expect("a parent class");
+    let owner = l.u.symbol(parent_class).owner.expect("a class's owner");
+    match l.u.is_local(parent_class) || !l.u.is_static_owner(owner) {
+        true => unsupported(l.tpd.span(def), "a JS class extending a nested JS class on Scala.js"),
+        false => Ok(parent_class),
+    }
+}
+
 /// `classOf[tpe]`, without span.
-fn class_literal(l: &mut Lower, tpe: TypeId) -> TNodeId {
+pub fn class_literal(l: &mut Lower, tpe: TypeId) -> TNodeId {
     let class = l.u.class_ref(tasty::defn::CLASS);
     let class = l.u.class_symbol(class).expect("java.lang.Class");
     let class = applied(l.u, class, vec![tpe]);

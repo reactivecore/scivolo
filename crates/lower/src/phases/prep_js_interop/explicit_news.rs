@@ -5,6 +5,7 @@
 
 use super::constructor_of::runtime_method;
 use super::explicit_classes::{JS_CLASS_FIELD_SUFFIX, is_inner_js_class};
+use super::explicit_locals::LocalClassValues;
 use crate::{Lower, Result, unsupported};
 use names::nme;
 use syntax::ast::Span;
@@ -15,9 +16,11 @@ use typer::tpd::{TNodeId, Tree};
 const WITH_CONTEXTUAL_JS_CLASS_VALUE: &str = "withContextualJSClassValue";
 
 /// Wraps each `new p.C(args)` of an inner JS class `C` of unit `root` in
-/// `withContextualJSClassValue(p.C$jsname, new p.C(args))` (dotty's `transformApply`), the value
-/// at the start of the `new`. Refuses a prefix that is no path.
-pub fn wrap_news(l: &mut Lower, root: TNodeId) -> Result<()> {
+/// `withContextualJSClassValue(p.C$jsname, new p.C(args))`, and each of a local JS class of
+/// `locals`, each with the local holding its value, in that of its local (dotty's
+/// `transformApply`), the value at the start of the `new`. Refuses a prefix that is no path and
+/// a `new` of a local JS class in its own definition or a fake `new` of it.
+pub fn wrap_news(l: &mut Lower, root: TNodeId, locals: &LocalClassValues) -> Result<()> {
     let news = l.tpd.fold(Vec::new(), root, &mut |mut out, t| {
         if let Tree::Apply { fun, .. } = *l.tpd.tree(t)
             && let Some(new) = new_of(l, fun)
@@ -27,13 +30,27 @@ pub fn wrap_news(l: &mut Lower, root: TNodeId) -> Result<()> {
         out
     });
     let funs: Vec<TNodeId> = news.iter().map(|&(_, fun, _)| fun).collect();
-    for (t, _, new) in news.into_iter().filter(|(t, ..)| !funs.contains(t)) {
+    let wrapped = news.into_iter().filter(|(t, ..)| !funs.contains(t) && !locals.fake_news.contains(t));
+    for (t, _, new) in wrapped.collect::<Vec<_>>() {
         let class_tpe = l.tpd.tpe(new);
-        let Some(class) = l.class_of(class_tpe).filter(|&c| is_inner_js_class(l, c)) else { continue };
+        let Some(class) = l.class_of(class_tpe) else { continue };
         let at = l.tpd.span(t);
         let start = Span::new(at.start(), at.end(), at.start());
-        let Some(value) = js_class_value(l, class_tpe, class, start) else {
-            return unsupported(at, "a `new` of an inner JS class of no stable prefix on Scala.js");
+        let value = match locals.values.iter().find(|v| v.class == class) {
+            Some(v) => {
+                let (local, def) = (v.local, v.def);
+                if l.tpd.fold(false, def, &mut |found, n| found || n == t) {
+                    return unsupported(at, "a `new` of a local JS class in itself on Scala.js");
+                }
+                l.ident(local, start)
+            }
+            None if is_inner_js_class(l, class) => match js_class_value(l, class_tpe, class, start) {
+                Some(value) => value,
+                None => {
+                    return unsupported(at, "a `new` of an inner JS class of no stable prefix on Scala.js");
+                }
+            },
+            None => continue,
         };
         wrap(l, t, value);
     }

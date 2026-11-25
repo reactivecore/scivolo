@@ -8,7 +8,7 @@ use super::delambdafy::THIS;
 use super::js_types::JS_NAME_ANNOT;
 use super::{Gen, ir, unsupported};
 use lower::Result;
-use names::name_kinds;
+use names::{name_kinds, nme};
 use sjsir::{
     ClassDef, ClassKind, LocalIdent, LocalName, OptimizerHints, ParamDef, Position, Tree, TreeKind, Type,
     Utf16String,
@@ -59,6 +59,20 @@ impl Gen<'_, '_> {
             && !self.l.is_outer_accessor(s)
     }
 
+    /// Tells whether class `c` is a nested JS class, an inner or a local one (dotty's
+    /// `isNestedJSClass`), also once lambda lifting moved a local one.
+    pub fn is_nested_js_class(&mut self, c: SymbolId) -> bool {
+        let owner = self.l.u.symbol(c).owner.expect("a class's owner");
+        let local = self.l.u.owner_before_lifting(c).is_some_and(|o| self.l.u.symbol(o).kind.is_term());
+        self.is_js_type(c) && (local || !self.l.u.is_static_owner(owner))
+    }
+
+    /// Tells whether constructor parameter `p` of a JS class is a class capture: the outer
+    /// instance or a captured value (dotty's `JSParamInfo.capture`).
+    pub fn is_capture_param(&self, p: SymbolId) -> bool {
+        self.l.u.symbol(p).name == nme::OUTER || self.l.is_captured_param(p)
+    }
+
     /// Builds the explicit `this` parameter at `pos` of a method of a non-native JS class, which
     /// `this` stands for in its body (dotty's `genMethodDef`).
     pub fn js_this_param(&mut self, pos: &Position) -> Result<ParamDef> {
@@ -99,7 +113,8 @@ impl Gen<'_, '_> {
     /// Generates non-native JS class or object `sym` of definition `td` (dotty's
     /// `genNonNativeJSClass`): its methods with an explicit `this`, its JS constructor merging
     /// the constructor's statements around the super constructor call, its fields, and a
-    /// dispatcher for each JS name of an exposed method. Refuses a nested class.
+    /// dispatcher for each JS name of an exposed method; of a nested class, its super class and
+    /// outer instance or captured values as class captures. Refuses a nested object.
     pub fn gen_non_native_js_class(
         &mut self,
         td: TNodeId,
@@ -107,11 +122,9 @@ impl Gen<'_, '_> {
         pos: &Position,
     ) -> Result<ClassDef> {
         let span = self.l.tpd.span(td);
-        let owner = self.l.u.symbol(sym).owner.expect("a class's owner");
-        let local = self.l.u.owner_before_lifting(sym).is_some_and(|o| self.l.u.symbol(o).kind.is_term());
-        let nested = local || !self.l.u.is_static_owner(owner);
-        if local || nested && self.l.u.is_module_class(sym) {
-            return unsupported(span, "a local non-native JS class or a nested JS object on Scala.js");
+        let nested = self.is_nested_js_class(sym);
+        if nested && self.l.u.is_module_class(sym) {
+            return unsupported(span, "a nested JS object on Scala.js");
         }
         let members = self.gen_js_class_members(td)?;
         let template = self.l.tpd.class_template(td).expect("a class template");
