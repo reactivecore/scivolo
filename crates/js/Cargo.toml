@@ -27,5 +27,8 @@ tasty.workspace = true
 typer.workspace = true
 version.workspace = true
 
+[dev-dependencies]
+testprograms.workspace = true
+
 [lints]
 workspace = true

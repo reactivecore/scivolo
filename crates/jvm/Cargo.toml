@@ -27,5 +27,8 @@ version.workspace = true
 vm.workspace = true
 zip.workspace = true
 
+[dev-dependencies]
+testprograms.workspace = true
+
 [lints]
 workspace = true

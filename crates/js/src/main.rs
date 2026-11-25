@@ -9,7 +9,8 @@ use tasty::Universe;
 /// Compiles Scala files through the Rust frontend for Scala.js: a Scala.js IR file (`.sjsir`), a
 /// JVM class file and the TASTy of each class, as dotty `-scalajs` does. The files are typed as one
 /// unit, with the options of their `//> using options` directives. When the frontend refuses a
-/// file, the refused files are reported, nothing is written and the run fails. With `--link`, the
+/// file, the refused files are reported, nothing is written (but with `--leave-out-refused`) and
+/// the run fails. With `--link`, the
 /// files are then linked with the bundled `scala-js-ld` into `main.js` beside them.
 ///
 /// Environment: SCIVOLO_LIBS holds the library jars (default: the distribution's, else the
@@ -32,13 +33,18 @@ struct Cli {
     /// A compiler option of all sources, checked as the options of their directives.
     #[arg(long = "scalac-option", allow_hyphen_values = true)]
     scalac_options: Vec<String>,
+    /// Writes the files of the sources the frontend accepts, leaving out the refused ones and the
+    /// files that need them, then fails; for tests and measurements only.
+    #[arg(long)]
+    leave_out_refused: bool,
     /// The Scala files.
     #[arg(required = true)]
     files: Vec<String>,
 }
 
 fn main() {
-    let Cli { cp, d: out, link, main_class, scalac_options: mut options, files } = Cli::parse();
+    let Cli { cp, d: out, link, main_class, scalac_options: mut options, leave_out_refused, files } =
+        Cli::parse();
     let library = library_jars().unwrap_or_else(|e| fail(&e));
     let jars = [&library[..], &cp].concat();
     let on_the_jvm: Vec<usize> =
@@ -71,11 +77,13 @@ fn main() {
     for r in &refused {
         eprintln!("{}: {}", r.file, message(&r.refusal));
     }
+    if refused.is_empty() || leave_out_refused {
+        write(&out, &files);
+    }
     if !refused.is_empty() {
         std::process::exit(1);
     }
 
-    write(&out, &files);
     if let Some(mode) = link {
         let main = link::main_class(&files, main_class.as_deref()).unwrap_or_else(|e| fail(&e));
         link::link(&out, &main, mode).unwrap_or_else(|e| fail(&e));

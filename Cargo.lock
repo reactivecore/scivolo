@@ -710,6 +710,7 @@ dependencies = [
  "scivolo-sjsir",
  "scivolo-syntax",
  "scivolo-tasty",
+ "scivolo-testprograms",
  "scivolo-typer",
  "scivolo-version",
 ]
@@ -726,6 +727,7 @@ dependencies = [
  "scivolo-names",
  "scivolo-syntax",
  "scivolo-tasty",
+ "scivolo-testprograms",
  "scivolo-typer",
  "scivolo-version",
  "scivolo-vm",
@@ -860,6 +862,10 @@ dependencies = [
  "scivolo-nir",
  "zip",
 ]
+
+[[package]]
+name = "scivolo-testprograms"
+version = "0.2.4"
 
 [[package]]
 name = "scivolo-typer"
