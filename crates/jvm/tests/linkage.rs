@@ -418,7 +418,10 @@ fn scala_native_api_without_its_jar_is_refused() {
     let (_, run) = scivolo("rawtypes", &[]);
     assert!(!run.status.success());
     let stderr = String::from_utf8_lossy(&run.stderr);
-    assert!(stderr.contains("scala.scalanative.runtime.RawPtr"), "{stderr}");
+    assert!(
+        stderr.contains("import of a missing member at ../../tests/jvm/linkage/rawtypes.scala:1:7"),
+        "{stderr}"
+    );
 }
 
 /// A match on Java's `byte` constants is a switch, as dotty's.

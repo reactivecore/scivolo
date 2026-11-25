@@ -18,7 +18,8 @@ dotty reads the JDK from its class files and gives `Object` its members itself
 - Without nativelib:
   - `Object` is the universe's stand-in with dotty's members: its constructor, `finalize`,
     `notify`, `notifyAll` and the `wait`s beside `any_members`';
-  - `Class` comes from its JDK class file (ADR 0107);
+  - `Class` comes from its JDK class file (ADR 0107); without a readable JDK, the reader's table
+    of ADR 0106 knows it with its type parameter and no member;
   - a parent of javalib's TASTy naming a nativelib class the universe lacks stands for the JDK
     class file's parent: `Throwable` extends `Object`; its stack trace methods come from its
     class file.
@@ -29,6 +30,9 @@ dotty reads the JDK from its class files and gives `Object` its members itself
     the 498 programs of `tests/programs` and `tests/jvm` are refused, against 28.
 
 ## Consequences
-- The bootstrap (`examples/bootstrap-scala-compiler`) needs no Scala Native jar; a macro call
-  still loads Scala Native's NIR to run in the VM.
+- The bootstrap (`examples/bootstrap-scala-compiler`) needs no Scala Native jar. A macro call
+  still needs them: the VM runs Scala Native's NIR, and the macro implementations read from TASTy
+  are lowered against nativelib's TASTy.
+- Without a readable JDK, `Class`'s and `Throwable`'s members javalib does not declare are refused
+  as other JDK members are (ADR 0106).
 - Typing the JDK from its class files on the JVM would also drop javalib's TASTy.

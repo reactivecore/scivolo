@@ -1,5 +1,6 @@
 //! The members of `MethodHandles`, `MethodHandles.Lookup` and `VarHandle` that lazy values call,
-//! as the class files of JDK 9 and later declare them, for a compilation without a readable JDK.
+//! as the class files of JDK 9 and later declare them, and the class `Class` of the class
+//! literals they pass, for a compilation without a readable JDK.
 
 use super::{ClassInfo, MemberInfo};
 use crate::{
@@ -9,8 +10,9 @@ use crate::{
 const METHOD_HANDLES: &str = "java/lang/invoke/MethodHandles";
 const LOOKUP: &str = "java/lang/invoke/MethodHandles$Lookup";
 const VAR_HANDLE: &str = "java/lang/invoke/VarHandle";
+const CLASS: &str = "java/lang/Class";
 
-/// Describes class `name` if it is one of the three classes.
+/// Describes class `name` if it is one of the four classes.
 pub fn class(name: &str) -> Option<ClassInfo> {
     let lookup = InnerClass {
         inner: LOOKUP.into(),
@@ -49,6 +51,10 @@ pub fn class(name: &str) -> Option<ClassInfo> {
                 None,
             )],
             ..info(ACC_PUBLIC | ACC_ABSTRACT | ACC_SUPER, name)
+        },
+        CLASS => ClassInfo {
+            signature: Some("<T:Ljava/lang/Object;>Ljava/lang/Object;".into()),
+            ..info(ACC_PUBLIC | ACC_FINAL | ACC_SUPER, name)
         },
         _ => return None,
     })

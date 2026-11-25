@@ -12,7 +12,7 @@ pub struct LazyVm {
     pub vm: Option<Vm>,
     /// The `--macro-cp` entries.
     pub macro_cp: Vec<PathBuf>,
-    /// The library jars the sources are typed against, Scala Native's view.
+    /// The library jars the sources are typed against, without Scala Native's.
     pub library: Vec<PathBuf>,
     /// The `--cp` entries.
     pub cp: Vec<PathBuf>,
@@ -37,13 +37,18 @@ impl LazyVm {
         out
     }
 
-    /// The VM, its missing classes lowered from the TASTy of the `--cp` entries.
+    /// The VM, its missing classes lowered from the TASTy of the `--cp` entries against the
+    /// library with Scala Native's nativelib, which the lowering to NIR refers to.
     fn start(&self) -> Result<Vm, String> {
         let nir = libs::jars()?;
         let classpath =
             Classpath::with_jars(&self.macro_cp, &nir).map_err(|e| format!("{:?}: {e}", self.macro_cp))?;
         let mut vm = Vm::new(classpath).map_err(|e| format!("the macro VM: {e}"))?;
-        vm.world.set_missing(Box::new(lower::TastyNir::new(&self.library, &self.cp)));
+        let mut library = self.library.clone();
+        let javalib =
+            library.iter().position(|j| j.ends_with(libs::JAVALIB_TASTY_JAR)).unwrap_or(library.len());
+        library.insert(javalib, libs::jar("nativelib")?);
+        vm.world.set_missing(Box::new(lower::TastyNir::new(&library, &self.cp)));
         Ok(vm)
     }
 }
