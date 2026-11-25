@@ -22,7 +22,9 @@ dotty reads the JDK from its class files and gives `Object` its members itself
     of ADR 0106 knows it with its type parameter and no member;
   - a parent of javalib's TASTy naming a nativelib class the universe lacks stands for the JDK
     class file's parent: `Throwable` extends `Object`; its stack trace methods come from its
-    class file.
+    class file. The other nativelib parents are those of javalib's own thread classes
+    (`java.lang.VirtualThread`, `java.lang.impl.PosixThread`, …), which the JDK does not have;
+    they stay unresolved.
 - A program that uses `scala.scalanative` is refused on the JVM, as dotty rejects it.
 - **Not taken:**
   - nativelib's TASTy beside javalib's: the bootstrap needs a Scala Native jar;

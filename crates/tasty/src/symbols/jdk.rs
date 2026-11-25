@@ -18,8 +18,9 @@ pub const RENAMED: [(&str, &str); 9] = [
     ("java.io._Serializable", "java.io.Serializable"),
 ];
 
-/// The classes of Scala Native's nativelib that javalib's classes extend, and the JDK classes
-/// they stand for where nativelib is not loaded: the parents of the JDK's class files.
+/// The classes of Scala Native's nativelib that javalib's JDK classes extend, and the JDK classes
+/// they stand for where nativelib is not loaded: the parents of the JDK's class files. javalib's
+/// other nativelib parents are those of its own thread classes, which the JDK lacks.
 const NATIVE_PARENTS: [(&str, &str); 1] = [("scala.scalanative.runtime.Throwable", "java.lang.Object")];
 
 /// The JDK package and name of top-level `name` in package `pkg`, a module class's `$` kept,
