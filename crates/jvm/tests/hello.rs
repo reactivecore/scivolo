@@ -388,7 +388,9 @@ fn macros_built_by_scala_3_3_run_from_tasty() {
                 \x20   println(legacy.Legacy.members[P])\n\
                 \x20   println(legacy.Legacy.converted[Q])\n\
                 \x20   println(legacy.Legacy.preferred[String])\n\
-                \x20   println(legacy.Legacy.escaping[String])\n";
+                \x20   println(legacy.Legacy.escaping[String])\n\
+                \x20   println(legacy.Legacy.optional[Option[Int]])\n\
+                \x20   println(legacy.Legacy.optional[String])\n";
     let (dir, out, compiled) = compile_over_legacy("Legacy33", code);
     assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
     let (jar, library) =
@@ -397,7 +399,7 @@ fn macros_built_by_scala_3_3_run_from_tasty() {
     let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "Legacy33"]).output();
     let expected = "list of scala.Int\nother java.lang.String\n2\nP P 1\nto Q\n\
                     scala.collection.immutable.List[scala.Predef.String]\n\
-                    0:scala.Predef.String,1:scala.Int\n";
+                    0:scala.Predef.String,1:scala.Int\noption of scala.Int\nplain\n";
     assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), expected);
     let _ = std::fs::remove_dir_all(&dir);
 }

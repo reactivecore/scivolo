@@ -47,7 +47,49 @@ object Legacy:
     }
     Expr(fields.map(f => s"${f.i}:${f.shown}").mkString(","))
 
+  inline def optional[A]: String = ${ optionalImpl[A] }
+  def optionalImpl[A: Type](using q: Quotes): Expr[String] = Optionals(q).describe[A]
+
 case class Escaped[T](i: Int, shown: String, default: Option[Expr[T]])
+
+trait SelfTyped { self: OptionSide =>
+  type Q <: Quotes
+  protected val quotes: Q
+
+  import quotes.reflect.*
+
+  private given q: Q = quotes
+
+  protected object OptionArg:
+    def unapply(tpr: TypeRepr): Option[TypeRepr] =
+      if self.isOptional(tpr) then
+        tpr match
+          case AppliedType(_, args) => args.headOption
+          case _ => None
+      else None
+}
+
+trait OptionSide:
+  type Q <: Quotes
+  protected val quotes: Q
+
+  import quotes.reflect.*
+
+  private given q: Q = quotes
+
+  protected final def isOptional(tpr: TypeRepr): Boolean = tpr <:< TypeRepr.of[Option[?]]
+
+class Optionals(q0: Quotes) extends SelfTyped with OptionSide:
+  type Q = Quotes
+  protected val quotes: Q = q0
+
+  import quotes.reflect.*
+
+  def describe[A: Type]: Expr[String] =
+    given Quotes = quotes
+    TypeRepr.of[A] match
+      case OptionArg(arg) => Expr("option of " + arg.show)
+      case _ => Expr("plain")
 
 trait Based[A]:
   def q: Quotes

@@ -6,7 +6,7 @@
 
 use super::Typer;
 use crate::ctx::{Ctx, Mode};
-use tasty::tags::{PRIVATE, PRIVATEqualified, PROTECTED, PROTECTEDqualified, TRAIT};
+use tasty::tags::{PRIVATE, PRIVATEqualified, PROTECTED, PROTECTEDqualified};
 use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
@@ -146,7 +146,7 @@ impl Typer<'_> {
             if self.u.derives_from(ob, oa) {
                 return -1;
             }
-            if let Some(first) = self.base_classes(site).into_iter().find(|&c| c == oa || c == ob) {
+            if let Some(first) = self.u.base_classes(site).into_iter().find(|&c| c == oa || c == ob) {
                 return if first == oa { 1 } else { -1 };
             }
         }
@@ -170,24 +170,5 @@ impl Typer<'_> {
         }
         let qualified = flags.has(PRIVATEqualified) || self.syms.private_within.contains_key(&s);
         u8::from(!(qualified || flags.has(PROTECTED) || flags.has(PROTECTEDqualified))) + 1
-    }
-
-    /// The base classes of `t`, those of an intersection's right side not in its left side's
-    /// first (dotty's `AndType.baseClasses`).
-    fn base_classes(&mut self, t: TypeId) -> Vec<SymbolId> {
-        let Type::And(l, r) = *self.u.ty(t) else {
-            return self.u.class_symbol(t).map(|c| self.u.linearization(c)).unwrap_or_default();
-        };
-        let (left, right) = (self.base_classes(l), self.base_classes(r));
-        let mut out = Vec::new();
-        for c in right {
-            if !left.contains(&c) {
-                out.push(c);
-            } else if !self.u.symbol(c).flags.has(TRAIT) {
-                break;
-            }
-        }
-        out.extend(left);
-        out
     }
 }

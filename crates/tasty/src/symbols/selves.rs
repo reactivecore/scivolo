@@ -1,5 +1,5 @@
 use super::{Kind, SymbolId, Universe};
-use crate::tags::{DEFDEF, OBJECT, SELFDEF, TYPEDEF, VALDEF};
+use crate::tags::{DEFDEF, OBJECT, SELFDEF, TRAIT, TYPEDEF, VALDEF};
 use crate::types::{Type, TypeId};
 
 impl Universe {
@@ -27,6 +27,30 @@ impl Universe {
                 out.extend(self.linearization(class));
             }
         }
+        out
+    }
+
+    /// Determines the base classes of `t` in linearization order, of an intersection those of
+    /// its right side not in its left side's first (dotty's `AndType.baseClasses`), of a class's
+    /// `this` those of its self type.
+    pub fn base_classes(&mut self, t: TypeId) -> Vec<SymbolId> {
+        let t = match *self.ty(t) {
+            Type::This(c) => self.class_symbol(c).map_or(t, |k| self.self_type(k)),
+            _ => t,
+        };
+        let Type::And(l, r) = *self.ty(t) else {
+            return self.class_symbol(t).map(|c| self.linearization(c)).unwrap_or_default();
+        };
+        let (left, right) = (self.base_classes(l), self.base_classes(r));
+        let mut out = Vec::new();
+        for c in right {
+            if !left.contains(&c) {
+                out.push(c);
+            } else if !self.symbol(c).flags.has(TRAIT) {
+                break;
+            }
+        }
+        out.extend(left);
         out
     }
 

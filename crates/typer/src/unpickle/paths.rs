@@ -40,7 +40,7 @@ impl Unpickler<'_> {
                     Type::Package(p) => self.u.decls_named(p, &name),
                     _ => self.u.member_of_type(prefix, &name),
                 };
-                let sym = self.at_signature(found, id, false)?;
+                let sym = self.at_signature((prefix, found), id, false)?;
                 let tpe = crate::defn::ref_type(self.u, Some(prefix), sym);
                 self.ref_tree(tpe)
             }

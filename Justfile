@@ -454,6 +454,7 @@ from-tasty-libs:
         if [ "$got" = "$(printf '%b' "$expected")" ]; then echo "$name: ok (${cold}s cold)"; else echo "$name: got $got"; status=1; fi
     }
     check json jsonMain org.playframework:play-json_3:3.0.6 '{"a":1,"b":"x"}'
+    check jsonoption optionalMain org.playframework:play-json_3:3.0.6 '{"a":1,"b":"x"}\n{"a":2}'
     check usql usqlMain net.reactivecore:usql_3:0.6.0 'people\nid,full_name,age'
     echo "cache: $(du -sh "$SCIVOLO_CACHE/tasty-nir" | cut -f1)"
     exit $status
@@ -881,9 +882,8 @@ split-fixture name:
 # Compile the macro library tests/macros/lib with Scala Native into tests/macros/lib/macros.jar:
 # NIR and TASTy, as a `--dep` jar holds them, and the class files dotty's oracle runs (javac's of
 # its Java sources); and into tests/macros/lib/macros-jvm.jar, the same without NIR, as a JVM-only
-# library ships. tests/macros/lib/Legacy33.scala goes into tests/macros/lib/legacy33.jar, built for
-# the JVM by Scala 3.3.3, whose TASTy has the encodings before 3.5 (as play-json 3.0.6's).
-macro-fixture:
+# library ships; then `legacy-fixture`.
+macro-fixture: && legacy-fixture
     #!/usr/bin/env bash
     set -euo pipefail
     rm -rf tmp/macro-fixture
@@ -892,9 +892,16 @@ macro-fixture:
         --workspace tmp/macro-fixture/ws -d tmp/macro-fixture/out tests/macros/lib/Macros.scala \
         tests/macros/lib/*.java
     javac --release 17 -d tmp/macro-fixture/out tests/macros/lib/*.java
-    rm -f tests/macros/lib/macros.jar tests/macros/lib/macros-jvm.jar tests/macros/lib/legacy33.jar
+    rm -f tests/macros/lib/macros.jar tests/macros/lib/macros-jvm.jar
     (cd tmp/macro-fixture/out && zip -q -X -r {{ justfile_directory() }}/tests/macros/lib/macros.jar . -i '*/' '*.nir' '*.tasty' '*.class')
     (cd tmp/macro-fixture/out && zip -q -X -r {{ justfile_directory() }}/tests/macros/lib/macros-jvm.jar . -i '*/' '*.tasty' '*.class')
+
+# Compile tests/macros/lib/Legacy33.scala for the JVM with Scala 3.3.3, whose TASTy has the
+# encodings before 3.5 (as play-json 3.0.6's), into tests/macros/lib/legacy33.jar.
+legacy-fixture:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    rm -rf tmp/macro-fixture/ws33 tmp/macro-fixture/out33 tests/macros/lib/legacy33.jar
     scala-cli --power compile --quiet --scala 3.3.3 --server=false \
         --scalac-option -sourceroot --scalac-option {{ justfile_directory() }} \
         --workspace tmp/macro-fixture/ws33 -d tmp/macro-fixture/out33 tests/macros/lib/Legacy33.scala

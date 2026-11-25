@@ -56,12 +56,12 @@ impl Unpickler<'_> {
             let name = self.tname(id, false);
             return Ok(self.bare(T::Select { qualifier: qual, name }, Some(tpe), None));
         }
-        let (sym, prefix) = match self.at_signature(found, id, is_type) {
+        let (sym, prefix) = match self.at_signature((prefix, found), id, is_type) {
             Ok(sym) => (sym, prefix),
             Err(refusal) => {
                 let revealed = self.u.revealed_opaque(prefix).ok_or(refusal)?;
                 let found = self.u.member_of_type(revealed, &name);
-                (self.at_signature(found, id, is_type)?, revealed)
+                (self.at_signature((revealed, found), id, is_type)?, revealed)
             }
         };
         let sym = super::concrete::preferred(self.u, prefix, sym);
@@ -82,11 +82,11 @@ impl Unpickler<'_> {
         let prefix = self.widen_if_unstable(tpe);
         let name = self.name(id);
         let decls = self.u.decls_named(owner, &name);
-        let sym = match self.at_signature(decls, id, false) {
+        let sym = match self.at_signature((prefix, decls), id, false) {
             Ok(s) => s,
             Err(_) => {
                 let inherited = self.u.member_where(owner, &name, |u, m| !u.symbol(m).flags.has(PRIVATE));
-                self.at_signature(inherited, id, false)?
+                self.at_signature((prefix, inherited), id, false)?
             }
         };
         let prefix = self.u.revealed_opaque(prefix).unwrap_or(prefix);
@@ -106,11 +106,12 @@ impl Unpickler<'_> {
         self.bare(T::Select { qualifier, name }, Some(tpe), Some(sym))
     }
 
-    /// The one symbol among `found` of the kind and signature of the name at `id` (dotty's
+    /// The one symbol among `found`, members of `prefix`, of the kind and signature of the name at
+    /// `id`, several merged as dotty merges the members of an intersection's sides (dotty's
     /// `atSignature`).
     pub fn at_signature(
         &mut self,
-        found: Vec<SymbolId>,
+        (prefix, found): (TypeId, Vec<SymbolId>),
         id: NodeId,
         is_type: bool,
     ) -> Result<SymbolId, Refusal> {
@@ -128,7 +129,8 @@ impl Unpickler<'_> {
         match matching[..] {
             [s] => Ok(s),
             [] => Err("selection of an unknown member read from TASTy"),
-            _ => Err("selection of an overloaded member read from TASTy"),
+            _ => super::concrete::merged(self.u, prefix, &matching)
+                .ok_or("selection of an overloaded member read from TASTy"),
         }
     }
 

@@ -4,8 +4,8 @@
 mod pickles;
 
 use super::super::{SymbolId, Universe, encode, module_class_name};
+use super::class;
 use super::java_sources::JavaSources;
-use super::{JDK_ROOTS, class};
 use crate::defn::{SCALA_NATIVE, SCALA_NATIVE_DIR};
 use crate::types::NameId;
 use classfile::{ACC_MODULE, ACC_PRIVATE, ACC_PROTECTED, ACC_PUBLIC, ACC_STATIC, ClassInfo, Jdk, Scala};
@@ -245,12 +245,11 @@ pub fn java_class(u: &mut Universe, internal: &str) -> Option<Rc<ClassInfo>> {
     classes.read[internal].clone()
 }
 
-/// Tells whether the JDK view provides class `internal` in place of a jar's: a class of a package
-/// of `JDK_ROOTS` that `jdk` has, or without a JDK, any class of `java.*` and `javax.*`.
+/// Tells whether the JDK view provides class `internal` in place of a jar's: a class `jdk` has,
+/// or without a JDK, any class of `java.*` and `javax.*`.
 fn jdk_provides(jdk: &mut Option<Jdk>, internal: &str) -> bool {
     let Some(jdk) = jdk else { return internal.starts_with("java/") || internal.starts_with("javax/") };
-    let root = internal.split_once('/').map(|(root, _)| root);
-    root.is_some_and(|r| JDK_ROOTS.contains(&r)) && jdk.has_class(internal)
+    jdk.has_class(internal)
 }
 
 /// Internal name `internal` with dots for its slashes.
