@@ -128,21 +128,21 @@ impl Gen<'_, '_> {
             return Ok(boxed);
         }
 
-        let result = self.l.u.erased_method(member).1;
+        let result = self.js_erased_method(member).1;
         let getter = self.l.u.symbol(member).kind != tasty::Kind::Def;
         match result {
             Erased::Class(c) if c == tasty::defn::BOXED_UNIT && getter => {
                 Ok(Tree::block(vec![boxed, tree(TreeKind::Undefined)], pos.clone()))
             }
-            result => self.js_unbox(boxed, &result, at, pos),
+            result => self.js_unbox(boxed, &result, pos),
         }
     }
 
     /// Unboxes `value`, a JS value, to erased type `to` (dotty's `unbox`); refuses a value class.
-    pub fn js_unbox(&mut self, value: Tree, to: &Erased, at: Span, pos: Position) -> Result<Tree> {
+    pub fn js_unbox(&mut self, value: Tree, to: &Erased, pos: Position) -> Result<Tree> {
         match to {
             Erased::Unit => Ok(value),
-            Erased::Value(..) => unsupported(at, "a value class from JS on Scala.js"),
+            Erased::Value(name, _) => self.js_unbox_value(value, name, &pos),
             to => {
                 let tpe = self.ir_type(to)?;
                 match to {

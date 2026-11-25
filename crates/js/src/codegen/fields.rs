@@ -4,7 +4,7 @@
 //! `genClassFields`).
 
 use super::encode::{NOTHING_CLASS, signature_type_ref};
-use super::{Gen, ir, unsupported};
+use super::{Gen, ir};
 use lower::Result;
 use sjsir::{
     AnyFieldDef, ClassName, FieldDef, JsFieldDef, MemberFlags, MemberNamespace, MethodDef, MethodIdent,
@@ -41,12 +41,6 @@ impl Gen<'_, '_> {
                 MemberFlags::default().with_mutable(static_ || flags.has(MUTABLE)).with_namespace(namespace);
             let erased = self.symbol_erasure(f);
             let js_class = self.class.is_some_and(|c| self.is_non_native_js_class(c));
-            if js_class && let tasty::Erased::Value(..) = erased {
-                return unsupported(
-                    self.l.tpd.span(stat),
-                    "a field of a value class in a non-native JS class",
-                );
-            }
             let ftpe = match self.ir_type(&erased)? {
                 _ if exported => Type::Any,
                 Type::Nothing => {

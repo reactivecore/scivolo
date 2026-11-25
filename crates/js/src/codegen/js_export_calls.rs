@@ -63,8 +63,8 @@ impl Gen<'_, '_> {
                 false => self.apply_method(receiver, m, args, pos)?,
             }
         };
-        let result = self.l.u.erased_method(m).1;
-        Ok(super::boxes::boxed(call, &result, pos))
+        let result = self.js_erased_method(m).1;
+        self.js_boxed(call, &result, pos)
     }
 
     /// Calls default getter `getter` of `exported` with the first of arguments `prev` it takes

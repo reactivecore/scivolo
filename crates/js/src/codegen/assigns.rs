@@ -40,7 +40,8 @@ impl Gen<'_, '_> {
         };
         let mut rhs = self.gen_expr(rhs)?;
         if exported || member && self.l.u.symbol(s).owner.is_some_and(|o| self.is_non_native_js_class(o)) {
-            rhs = super::boxes::boxed(rhs, &self.symbol_erasure(s), &pos);
+            let erased = self.field_erasure(s);
+            rhs = self.js_boxed(rhs, &erased, &pos)?;
         }
         Ok(Tree::new(TreeKind::Assign { lhs: Box::new(target), rhs: Box::new(rhs) }, pos))
     }

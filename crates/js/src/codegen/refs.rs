@@ -145,12 +145,12 @@ impl Gen<'_, '_> {
             _ => {}
         }
         if self.is_native_member(s) {
-            return self.gen_js_native_member_ref(s, &[], (Span::NONE, pos));
+            return self.gen_js_native_member_ref(s, &[], pos);
         }
         let field = self.field(s, q, pos.clone())?;
-        let erased = self.symbol_erasure(s);
+        let erased = self.field_erasure(s);
         if self.l.u.symbol(s).owner.is_some_and(|o| self.is_non_native_js_class(o)) {
-            return self.js_unbox(field, &erased, Span::NONE, pos);
+            return self.js_unbox(field, &erased, pos);
         }
         match self.ir_type(&erased)? {
             Type::Nothing => self.as_instance_of(field, &Type::Nothing, pos),

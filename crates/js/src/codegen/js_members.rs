@@ -8,7 +8,6 @@ use super::js_args::is_constructor_default_getter;
 use lower::Result;
 use names::name_kinds::DEFAULT_GETTER;
 use sjsir::{JsNativeMemberDef, MemberFlags, MemberNamespace, Position, Tree, TreeKind};
-use syntax::ast::Span;
 use tasty::{Kind, SymbolId};
 use typer::tpd::{TNodeId, Tree as T};
 
@@ -112,17 +111,12 @@ impl Gen<'_, '_> {
     /// `genJSNativeMemberSelectOrCall`): the member, called as a JS function unless it has no
     /// parameter lists, its result unboxed.
     pub fn gen_js_native_member_call(&mut self, t: TNodeId, m: SymbolId, args: &[TNodeId]) -> Result<Tree> {
-        let (at, pos) = (self.l.tpd.span(t), self.pos_of(t));
-        self.gen_js_native_member_ref(m, args, (at, pos))
+        let pos = self.pos_of(t);
+        self.gen_js_native_member_ref(m, args, pos)
     }
 
-    /// `gen_js_native_member_call` of `m` with `args` at `at`, its tree at `pos`.
-    pub fn gen_js_native_member_ref(
-        &mut self,
-        m: SymbolId,
-        args: &[TNodeId],
-        (at, pos): (Span, Position),
-    ) -> Result<Tree> {
+    /// `gen_js_native_member_call` of `m` with `args`, its tree at `pos`.
+    pub fn gen_js_native_member_ref(&mut self, m: SymbolId, args: &[TNodeId], pos: Position) -> Result<Tree> {
         let owner = self.l.u.symbol(m).owner.expect("a member's class");
         let class_name = self.class_name(owner)?;
         let member = self.method_ident(m, &pos)?;
@@ -134,7 +128,7 @@ impl Gen<'_, '_> {
                 Tree::new(TreeKind::JsFunctionApply { fun: Box::new(value), args }, pos.clone())
             }
         };
-        let result = self.l.u.erased_method(m).1;
-        self.js_unbox(boxed, &result, at, pos)
+        let result = self.js_erased_method(m).1;
+        self.js_unbox(boxed, &result, pos)
     }
 }

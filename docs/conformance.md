@@ -980,6 +980,30 @@ the release binaries, run from the repository root:
     - **Expected**: it compiles; JS calls `Outer.Inner()` with `x` 1.
     - **Observed**: dotty fails with `java.lang.AssertionError: assertion failed: Cannot find
       default getter for param 0 of constructor Inner`.
+34. **A `val` of a value class in a non-native JS class is stored unboxed and read boxed**
+    (dotty 3.9.0, Scala.js 1.22.0).
+    - The field holds the underlying value (its type at `elimErasedValueType` is erased), while
+      `c.v` from Scala unboxes it as an instance of the value class.
+    - `scivolo-js` writes the same IR.
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 --js --js-version 1.22.0 bug.scala`
+
+      ```scala
+      import scala.scalajs.js
+
+      class Meter(val v: Double) extends AnyVal
+
+      class C extends js.Object {
+        val m: Meter = new Meter(1)
+      }
+
+      object Main {
+        def main(args: Array[String]): Unit = println(new C().m.v)
+      }
+      ```
+
+    - **Expected**: `1`.
+    - **Observed**: `UndefinedBehaviorError: java.lang.ClassCastException: number(1) cannot be
+      cast to Meter`.
 
 ## Own frontend: parser, symbols, typer
 

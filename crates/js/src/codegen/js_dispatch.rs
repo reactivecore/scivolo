@@ -18,7 +18,8 @@ const REST: &str = "rest";
 /// The JS method of arrays copying a part of them.
 const SLICE: &str = "slice";
 
-/// A method JS calls (dotty's `Exported`): its parameters, each repeated or not, the default
+/// A method JS calls (dotty's `Exported`): its parameters' erased types, a repeated one's of its
+/// elements, each repeated or not, the default
 /// getters of those with a default argument, and whether it is called on its object rather than
 /// on `this` (a top-level export).
 pub struct Exported {
@@ -38,10 +39,16 @@ impl Exported {
     /// Describes method `m` as `of` does, without the parameters `captured` marks, the captures
     /// of a nested JS class's constructor.
     pub fn of_kept(g: &mut Gen, m: SymbolId, captured: &[bool]) -> Result<Exported> {
-        let repeated = g.repeated_params(m).into_iter().chain(std::iter::repeat(false));
-        let params = g.l.u.erased_method(m).0.into_iter().zip(repeated).enumerate();
-        let params: Vec<(Erased, bool)> =
-            params.filter(|(i, _)| !captured.get(*i).copied().unwrap_or(false)).map(|(_, p)| p).collect();
+        let repeated = g.repeated_elems(m).into_iter().chain(std::iter::repeat(None));
+        let params = g.js_erased_method(m).0.into_iter().zip(repeated).map(|(e, elem)| match elem {
+            Some(elem) => (g.l.u.erase(elem), true),
+            None => (e, false),
+        });
+        let params: Vec<(Erased, bool)> = params
+            .enumerate()
+            .filter(|(i, _)| !captured.get(*i).copied().unwrap_or(false))
+            .map(|(_, p)| p)
+            .collect();
         let owner = g.l.u.symbol(m).owner.expect("a method's class");
         let ctor = g.l.u.is_constructor(m);
         let target = match ctor {
@@ -74,6 +81,12 @@ impl Exported {
 
     pub fn has_repeated(&self) -> bool {
         self.params.last().is_some_and(|p| p.1)
+    }
+
+    /// The erased type of argument `i`, past the parameters that of the repeated one's elements
+    /// (dotty's `exportArgTypeAt`).
+    pub fn arg_type_at(&self, i: usize) -> &Erased {
+        &self.params.get(i).or(self.params.last().filter(|p| p.1)).expect("a parameter or varargs").0
     }
 
     /// Counts the parameters but a repeated one (dotty's `maxNonRepeatedArgc`).
@@ -153,7 +166,7 @@ impl Gen<'_, '_> {
                 tree(TreeKind::JsSelect { qualifier: Box::new(rest()), item })
             }
         };
-        let unboxed = self.js_unbox(arg.clone(), &erased, syntax::ast::Span::NONE, pos.clone())?;
+        let unboxed = self.js_unbox(arg.clone(), &erased, pos.clone())?;
         let Some(getter) = exported.defaults[i] else { return Ok(unboxed) };
 
         let undefined = Box::new(tree(TreeKind::Undefined));

@@ -9,15 +9,18 @@ use super::{Gen, unsupported};
 use lower::Result;
 use sjsir::Type;
 use syntax::ast::Span;
-use tasty::{Erased, SymbolId};
+use tasty::Erased;
+
+/// The classes an array is an instance of besides arrays.
+const ARRAY_BASES: [&str; 3] = [tasty::defn::OBJECT, "java.io.Serializable", "java.lang.Cloneable"];
 
 /// The run-time test telling an argument of one overload from another's (dotty's `RTTypeTest`):
-/// of a primitive type with its rank, of being an instance of a class without type parameters,
-/// or none.
+/// of a primitive type with its rank, of being an instance of an erased class or array type, or
+/// none.
 #[derive(Clone, PartialEq)]
 pub enum TypeTest {
     Primitive(Type, u8),
-    Instance(SymbolId),
+    Instance(Erased),
     None,
 }
 
@@ -25,11 +28,11 @@ pub enum TypeTest {
 pub type TestGroups = Vec<(TypeTest, Vec<usize>)>;
 
 impl Gen<'_, '_> {
-    /// Determines the run-time test of parameter `index` of erased type `e` of method `m`
-    /// (dotty's `typeTestForTpe`); refuses a value class and a class with type parameters at `at`.
-    pub fn type_test(&mut self, (m, index): (SymbolId, usize), e: &Erased, at: Span) -> Result<TypeTest> {
-        if let Erased::Value(..) = e {
-            return unsupported(at, "overloads on a value class of a non-native JS class on Scala.js");
+    /// Determines the run-time test of an argument of erased type `e` (dotty's `typeTestForTpe`):
+    /// a value class's of its class.
+    pub fn type_test(&mut self, e: &Erased) -> Result<TypeTest> {
+        if let Erased::Value(class, _) = e {
+            return Ok(TypeTest::Instance(Erased::Class(class.clone())));
         }
         Ok(match self.ir_type(e)? {
             Type::Any | Type::AnyNotNull => TypeTest::None,
@@ -49,30 +52,8 @@ impl Gen<'_, '_> {
             Type::Class { name, .. } if name.as_str() == sjsir::BOXED_STRING_CLASS => {
                 TypeTest::Primitive(Type::String, 9)
             }
-            Type::Class { .. } => match self.param_class(m, index) {
-                Some(c) => TypeTest::Instance(c),
-                None => {
-                    return unsupported(
-                        at,
-                        "overloads on a generic class of a non-native JS class on Scala.js",
-                    );
-                }
-            },
-            _ => return unsupported(at, "overloads on an array of a non-native JS class on Scala.js"),
+            _ => TypeTest::Instance(e.clone()),
         })
-    }
-
-    /// Determines the class of parameter `index` of method `m` if it is a class without type
-    /// parameters.
-    fn param_class(&mut self, m: SymbolId, index: usize) -> Option<SymbolId> {
-        let mut info = self.l.u.info(m);
-        if let Some(p) = self.l.u.poly(info) {
-            info = p.result;
-        }
-        let tpe = *self.l.u.method(info)?.param_types().get(index)?;
-        let tpe = self.l.u.dealias(tpe);
-        let c = self.l.u.class_symbol(tpe)?;
-        self.l.u.type_params(c).is_empty().then_some(c)
     }
 
     /// Orders `groups` so that a test comes before those it is less than (dotty's
@@ -104,9 +85,17 @@ impl Gen<'_, '_> {
     pub fn check_name_order(&mut self, alts: &[Overload], groups: &TestGroups, at: Span) -> Result<()> {
         for (i, (a, sub_a)) in groups.iter().enumerate() {
             for (b, sub_b) in &groups[i + 1..] {
-                let (TypeTest::Instance(c1), TypeTest::Instance(c2)) = (a, b) else { continue };
-                let shared = self.l.u.is_trait(*c1) || self.l.u.is_trait(*c2);
-                let unordered = !self.l.u.derives_from(*c1, *c2) && !self.l.u.derives_from(*c2, *c1);
+                let (TypeTest::Instance(Erased::Class(c1)), TypeTest::Instance(Erased::Class(c2))) = (a, b)
+                else {
+                    continue;
+                };
+                let (Some(c1), Some(c2)) =
+                    (self.l.u.class_of_binary_name(c1), self.l.u.class_of_binary_name(c2))
+                else {
+                    continue;
+                };
+                let shared = self.l.u.is_trait(c1) || self.l.u.is_trait(c2);
+                let unordered = !self.l.u.derives_from(c1, c2) && !self.l.u.derives_from(c2, c1);
                 let name = |g: &Self, k: usize| g.l.u.symbol(alts[k].exported.sym).name.clone();
                 let renamed = sub_a.iter().any(|&x| sub_b.iter().any(|&y| name(self, x) != name(self, y)));
                 if shared && unordered && renamed {
@@ -127,9 +116,27 @@ impl Gen<'_, '_> {
             (_, TypeTest::None) => true,
             (TypeTest::None, _) => false,
             (TypeTest::Primitive(_, r1), TypeTest::Primitive(_, r2)) => r1 <= r2,
-            (TypeTest::Instance(c1), TypeTest::Instance(c2)) => self.l.u.derives_from(*c1, *c2),
+            (TypeTest::Instance(t1), TypeTest::Instance(t2)) => self.erased_le(t1, t2),
             (TypeTest::Primitive(..), TypeTest::Instance(_)) => true,
             (TypeTest::Instance(_), TypeTest::Primitive(..)) => false,
+        }
+    }
+
+    /// Tells whether erased type `a` conforms to erased type `b`, both classes or arrays.
+    fn erased_le(&mut self, a: &Erased, b: &Erased) -> bool {
+        match (a, b) {
+            (Erased::Class(x), Erased::Class(y)) => {
+                match (self.l.u.class_of_binary_name(x), self.l.u.class_of_binary_name(y)) {
+                    (Some(x), Some(y)) => self.l.u.derives_from(x, y),
+                    _ => x == y,
+                }
+            }
+            (Erased::Array(x), Erased::Array(y)) => match (x.as_ref(), y.as_ref()) {
+                (Erased::Prim(_), _) | (_, Erased::Prim(_)) => x == y,
+                _ => self.erased_le(x, y),
+            },
+            (Erased::Array(_), Erased::Class(y)) => ARRAY_BASES.contains(&y.as_str()),
+            _ => false,
         }
     }
 }

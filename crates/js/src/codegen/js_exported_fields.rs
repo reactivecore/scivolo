@@ -66,8 +66,8 @@ impl Gen<'_, '_> {
     /// Reads exported field `f`, unboxed.
     pub fn exported_field_value(&mut self, f: SymbolId, pos: Position) -> Result<Tree> {
         let field = self.exported_field(f, &pos)?;
-        let erased = self.symbol_erasure(f);
-        self.js_unbox(field, &erased, Span::NONE, pos)
+        let erased = self.field_erasure(f);
+        self.js_unbox(field, &erased, pos)
     }
 
     /// Generates the static initializer of object `class` loading it if `exports` export a field

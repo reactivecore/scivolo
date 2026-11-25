@@ -89,8 +89,7 @@ impl Gen<'_, '_> {
     /// the type of argument `index` and the following up to `max_argc` (dotty's
     /// `genOverloadDispatchSameArgcRec`): the tests of primitive types by their rank, of classes
     /// before their base classes, then the alternatives of no test; an argument with a default
-    /// may be `undefined`. Refuses alternatives it cannot tell apart, which dotty reports, and a
-    /// test of a repeated argument.
+    /// may be `undefined`. Refuses alternatives it cannot tell apart, which dotty reports.
     fn dispatch_same_argc(
         &mut self,
         alts: &[Overload],
@@ -109,14 +108,8 @@ impl Gen<'_, '_> {
         let tpe = Overload::result_type(alts);
         let mut by_test: TestGroups = Vec::new();
         for &i in group {
-            let (e, at) = (&alts[i].exported, alts[i].at);
-            let Some((erased, false)) = e.params.get(index).cloned() else {
-                return unsupported(
-                    at,
-                    "overloads told apart by a repeated argument of a non-native JS class",
-                );
-            };
-            let test = self.type_test((e.sym, index), &erased, at)?;
+            let erased = alts[i].exported.arg_type_at(index).clone();
+            let test = self.type_test(&erased)?;
             match by_test.iter_mut().find(|(t, _)| *t == test) {
                 Some((_, sub)) => sub.insert(0, i),
                 None => by_test.push((test, vec![i])),
@@ -131,7 +124,7 @@ impl Gen<'_, '_> {
         let mut elsep = throw_type_error(&first.pos);
         for (test, sub) in by_test.into_iter().rev() {
             let o = &alts[sub[0]];
-            let (pos, at, erased) = (o.pos.clone(), o.at, o.exported.params[index].0.clone());
+            let (pos, at) = (o.pos.clone(), o.at);
             let arg = self.arg_ref(registry, index, &pos);
             let then = self.dispatch_same_argc(alts, &sub, registry, (index + 1, max_argc))?;
             let test_arg = arg.clone();
@@ -143,7 +136,7 @@ impl Gen<'_, '_> {
                 TypeTest::Primitive(test_type, _) => {
                     Tree::new(TreeKind::IsInstanceOf { expr: Box::new(test_arg), test_type }, pos.clone())
                 }
-                TypeTest::Instance(_) => self.is_instance_of(test_arg, &erased, (at, pos.clone()))?,
+                TypeTest::Instance(erased) => self.is_instance_of(test_arg, &erased, (at, pos.clone()))?,
             };
             let cond = match sub.iter().any(|&i| alts[i].exported.has_default_at(index)) {
                 true => or_undefined(cond, arg, &pos),

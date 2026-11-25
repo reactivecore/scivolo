@@ -47,6 +47,7 @@ mod js_super_dispatch;
 mod js_top_level_exports;
 mod js_type_tests;
 mod js_types;
+mod js_value_boxes;
 mod lambda_kinds;
 mod lambdas;
 mod locals;
