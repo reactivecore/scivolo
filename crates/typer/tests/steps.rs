@@ -42,6 +42,5 @@ fn nested_calls_failing_before_a_qualifier_view() {
     }
     let text = format!("object Nested {{\n  val big = BigInt(5)\n  val n = {e}\n}}\n");
     let Some(steps) = steps(&text) else { return };
-    eprintln!("steps {steps}");
-    assert!(steps < 20_000_000, "took {steps} steps");
+    assert!(steps < 400_000, "took {steps} steps");
 }
