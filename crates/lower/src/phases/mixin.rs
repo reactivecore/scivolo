@@ -112,6 +112,7 @@ pub fn mixins(l: &mut Lower, class: SymbolId) -> Vec<SymbolId> {
         .take_while(|&b| Some(b) != superclass && (superclass.is_some() || l.u.is_trait(b)))
         .filter(|&b| l.u.is_trait(b))
         .collect();
+    out.retain(|&b| !super::js_traits::is_js_trait(l, b));
     out.reverse();
     out
 }
