@@ -82,6 +82,11 @@ pub const PROGRAMS: &[Program] = &[
     program("jdkproxies", "jdkproxies", "imported jdk classes shadow scala aliases as constructor proxies"),
     program("jdkroots", "jdkroots", "jdk classes of org.* and jdk.* packages are entered"),
     program(
+        "shadowedcaseclass",
+        "shadowedcaseclass",
+        "a case class's copy and apply refer to it where an inherited type member has its name",
+    ),
+    program(
         "aliasimplements",
         "aliasimplements",
         "abstract types overridden by aliases are implemented through them",

@@ -35,7 +35,8 @@ impl Options {
     }
 }
 
-/// Whether option `o` cannot change the code of a program dotty compiles.
+/// Whether option `o` cannot change the code of a program dotty compiles; `-rewrite` patches the
+/// source files only, which the frontend does not.
 fn no_code_effect(o: &str) -> bool {
     matches!(
         o,
@@ -46,6 +47,7 @@ fn no_code_effect(o: &str) -> bool {
             | "-unchecked"
             | "-Yretain-trees"
             | "-Xcheck-macros"
+            | "-rewrite"
     ) || ["-W", "-opt", "-Ycheck"].iter().any(|p| o.starts_with(p))
 }
 
@@ -74,7 +76,8 @@ mod tests {
 
     #[test]
     fn ignores_options_without_code_effect() {
-        let options = ["-experimental", "-feature", "-unchecked", "-Xcheck-macros", "-opt", "-Ycheck:all"];
+        let options =
+            ["-experimental", "-feature", "-unchecked", "-Xcheck-macros", "-opt", "-Ycheck:all", "-rewrite"];
         assert!(Options::checked(&options).is_ok());
         let lints = Options::checked(&["-Wunused:all", "-Wnonunit-statement"]).unwrap().config.warnings.lints;
         assert!(lints.contains(syntax::config::Lints::NONUNIT_STATEMENT));
