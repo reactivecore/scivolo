@@ -445,4 +445,9 @@ pub const PROGRAMS: &[Program] = &[
         "jdkonlymembers",
         "class parameters only javalib declares are not members of jdk classes",
     ),
+    program(
+        "invariantintersection",
+        "invariantintersection",
+        "members of intersections and unions of one invariant class take merged arguments",
+    ),
 ];

@@ -1,8 +1,11 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/core/SymDenotations.scala
 //   compiler/src/dotty/tools/dotc/core/TypeComparer.scala
+//   compiler/src/dotty/tools/dotc/core/TypeOps.scala
+//   compiler/src/dotty/tools/dotc/core/Types.scala
 //! Base types that several parents of a class give a base class, intersected (dotty's
-//! `baseTypeOf` folding the parents with `&`, `glbArgs`).
+//! `baseTypeOf` folding the parents with `&`, `glbArgs`), and the arguments merged base types
+//! give type parameters (`argForParam`).
 
 use super::{SymbolId, Universe};
 use crate::tags::{CONTRAVARIANT, COVARIANT};
@@ -88,13 +91,24 @@ impl Universe {
             return None;
         }
         let meet = and == (variance >= 0);
-        let (Some(xb), Some(yb)) = (self.bounds(x), self.bounds(y)) else {
-            if variance != 0 {
-                return Some(if meet { self.glb(x, y) } else { self.lub(x, y) });
-            }
-            return Some(self.merged_bounds((x, x), (y, y), meet));
-        };
-        Some(self.merged_bounds(xb, yb, meet))
+        Some(match (self.bounds(x), self.bounds(y)) {
+            (None, None) if variance != 0 && meet => self.glb(x, y),
+            (None, None) if variance != 0 => self.lub(x, y),
+            (xb, yb) => self.merged_bounds(xb.unwrap_or((x, x)), yb.unwrap_or((y, y)), meet),
+        })
+    }
+
+    /// Replaces in `t` the type parameters of class `c` by the arguments intersection or union
+    /// `base` gives them, by a range where one is a type bounds (dotty's `AsSeenFromMap`
+    /// deriving a selection as a range); keeps `t` if a parameter has no argument.
+    pub fn merged_args_approximated(&mut self, t: TypeId, c: SymbolId, base: TypeId) -> TypeId {
+        let params = self.type_params(c);
+        let args: Option<Vec<_>> = params
+            .iter()
+            .enumerate()
+            .map(|(i, &p)| self.merged_base_arg(base, i, self.symbol(p).variance()))
+            .collect();
+        args.map_or(t, |args| self.subst_approx(t, c, &args))
     }
 
     /// The argument part `part` of a merged base type gives: a merged one for a nested
@@ -107,7 +121,12 @@ impl Universe {
 
     /// The bounds `x & y` (`meet`) or `x | y` of two type bounds, one of them if it contains or is
     /// contained in the other (dotty's `TypeBounds.&` and `TypeBounds.|`).
-    fn merged_bounds(&mut self, (lo1, hi1): (TypeId, TypeId), (lo2, hi2): (TypeId, TypeId), meet: bool) -> TypeId {
+    fn merged_bounds(
+        &mut self,
+        (lo1, hi1): (TypeId, TypeId),
+        (lo2, hi2): (TypeId, TypeId),
+        meet: bool,
+    ) -> TypeId {
         let first_inside = self.is_subtype(lo2, lo1) && self.is_subtype(hi1, hi2);
         let second_inside = self.is_subtype(lo1, lo2) && self.is_subtype(hi2, hi1);
         let (lo, hi) = match (meet, first_inside, second_inside) {

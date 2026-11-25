@@ -60,16 +60,6 @@ impl Universe {
         self.refined_selects(seen, prefix)
     }
 
-    /// `t` with the type parameters of class `c` replaced by the arguments intersection or union
-    /// `base` gives them, a range where one is a type bounds (dotty's `AsSeenFromMap` deriving
-    /// a selection as a range); `t` if a parameter has no argument.
-    fn merged_args_approximated(&mut self, t: TypeId, c: SymbolId, base: TypeId) -> TypeId {
-        let params = self.type_params(c);
-        let args: Option<Vec<_>> =
-            params.iter().enumerate().map(|(i, &p)| self.merged_base_arg(base, i, self.symbol(p).variance())).collect();
-        args.map_or(t, |args| self.subst_approx(t, c, &args))
-    }
-
     /// Whether `t` is a stable path to a value: a skolem, or a reference to an immutable value or
     /// a parameter neither by-name nor inline, through `this`, a package, a type or such a path.
     pub fn is_value_path(&mut self, t: TypeId) -> bool {
