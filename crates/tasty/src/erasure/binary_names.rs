@@ -1,10 +1,11 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/core/SymDenotations.scala
 
+use super::Erased;
 use super::compactify::compactify;
 use crate::symbols::{decode, defined_name, encode, module_class_name, module_name};
 use crate::tags::{OBJECT as MODULE, SYNTHETIC};
-use crate::{Kind, SymbolId, Universe};
+use crate::{Kind, SymbolId, Type, TypeId, Universe};
 
 impl Universe {
     /// The binary name of class `c`: `pkg.Name`, `Outer$Inner`, `Object$Inner`; target names encoded,
@@ -40,6 +41,26 @@ impl Universe {
             owners = inner;
         }
         owners.into_iter().find(|&c| self.binary_name(c) == name)
+    }
+
+    /// Tells whether type `t` erases to an object's class, which `null` does not conform to
+    /// (dotty's `isNullableClass`), as `O.type | Null` and `O.type & AnyRef` do.
+    pub fn is_module_erasure(&mut self, t: TypeId) -> bool {
+        let Erased::Class(name) = self.erase(t) else { return false };
+        let mut parts = vec![t];
+        while let Some(p) = parts.pop() {
+            let p = self.dealias(p);
+            let p = self.widen(p);
+            if let Type::Or(a, b, _) | Type::And(a, b) = *self.ty(p) {
+                parts.extend([a, b]);
+            } else if let Some(c) = self.class_symbol(p)
+                && self.is_module_class(c)
+                && self.binary_name(c) == name
+            {
+                return true;
+            }
+        }
+        false
     }
 
     /// `binary_name` without `compactify`, the prefix of an expanded name (`C$$$outer`).
