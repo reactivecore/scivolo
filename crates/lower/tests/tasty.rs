@@ -421,19 +421,12 @@ fn a_selection_of_a_pattern_definition_s_value_has_its_unique_name() {
 }
 
 #[test]
-fn a_file_whose_classes_are_not_pickled_keeps_its_nir() {
+fn a_capture_checked_case_class_is_pickled_before_a_file_without_capture_checking() {
     let captures =
         "import language.experimental.captureChecking\nclass A\nclass B\ncase class K(a: A^, b: B^{a})";
-    let sources = [SourceFile::new("a.scala", captures), SourceFile::new("b.scala", "class D")];
+    let sources = [SourceFile::new("a.scala", captures), SourceFile::new("b.scala", "case class D(x: Int)")];
     let Some(out) = lowered(&sources) else { return };
-    let names: Vec<&str> = out.nir.iter().map(|f| f.name.as_str()).collect();
-    assert!(names.contains(&"K") && names.contains(&"D"), "{names:?}");
+    assert!(out.unpickled.is_empty(), "{:?}", out.unpickled);
     let paths: Vec<&str> = out.tasty.iter().map(|f| f.path.as_str()).collect();
-    assert_eq!(paths, ["D.tasty"]);
-    let [why] = &out.unpickled[..] else { panic!("{:?}", out.unpickled) };
-    assert!(
-        why.starts_with("pickling a synthetic type tree of a capture set")
-            && why.ends_with("at a.scala:4:11"),
-        "{why}"
-    );
+    assert_eq!(paths, ["A.tasty", "B.tasty", "K.tasty", "D.tasty"]);
 }

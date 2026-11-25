@@ -64,7 +64,7 @@ impl Host for NoHost {
         Some(Vec::new())
     }
 
-    fn typed_code(&mut self, _: Lent<'_>, _: &str, _: Ctx) -> Result<TNodeId, CheckedErrors> {
+    fn typed_code(&mut self, _: Lent<'_>, _: &str, _: (Ctx, Span)) -> Result<TNodeId, CheckedErrors> {
         Err(None)
     }
 

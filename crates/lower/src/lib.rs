@@ -243,6 +243,8 @@ pub struct Lower<'a> {
     force_forwarders: bool,
     /// Whether each file of the unit keeps capture-set annotations as types in TASTy, by index.
     compact_annotations: Vec<bool>,
+    /// Whether each file of the unit is capture-checked, by index.
+    capture_checked: Vec<bool>,
     pub backend: Backend,
     /// The warnings the phases report.
     warnings: Diagnostics,
@@ -306,6 +308,7 @@ fn lower_with_rules<R>(
     l.explicit_nulls = cfg.explicit_nulls;
     l.force_forwarders = cfg.force_forwarders;
     l.compact_annotations = cfgs.iter().map(|c| c.source_version.enables_compact_annotation()).collect();
+    l.capture_checked = cfgs.iter().map(|c| c.features.capture_checking()).collect();
     l.backend = backend.phases();
     let starts: Vec<_> = l.sources.files().iter().skip(1).map(|&(base, _)| base).collect();
     l.record_files(root, &starts);
@@ -339,13 +342,14 @@ pub fn typer_units() -> typer::Units {
 fn synthetic_members(
     lent: Lent<'_>,
     root: TNodeId,
-    starts: &[syntax::source::Offset],
+    (starts, cfgs): typer::UnitFiles<'_>,
 ) -> std::result::Result<(), (Span, String)> {
     let (u, tpd, names, fresh) = lent;
     let sources = Sources::new([]).map_err(|what| (Span::NONE, what))?;
     Lower::new(u, tpd, (names, fresh), sources)
         .and_then(|mut l| {
             l.before_inlining = true;
+            l.capture_checked = cfgs.iter().map(|c| c.features.capture_checking()).collect();
             l.record_files(root, starts);
             phases::synthetic::add_all(&mut l, root)
         })
@@ -432,6 +436,7 @@ impl<'a> Lower<'a> {
             explicit_nulls: false,
             force_forwarders: true,
             compact_annotations: Vec::new(),
+            capture_checked: Vec::new(),
             backend: Backend::Native,
             warnings: Diagnostics::default(),
         })

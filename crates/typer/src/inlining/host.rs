@@ -64,9 +64,15 @@ pub trait Host {
     fn error_count(&self) -> (usize, usize);
     /// The errors reported since `mark`, which it takes back.
     fn errors_since(&mut self, mark: (usize, usize)) -> CheckedErrors;
-    /// Statements `code` parsed and typed as a block in `ctx`, or the errors that reports
-    /// (dotty's `Inlines.Intrinsics.compileForErrors` up to the typer).
-    fn typed_code(&mut self, lent: Lent<'_>, code: &str, ctx: Ctx) -> Result<TNodeId, CheckedErrors>;
+    /// Statements `code` parsed and typed as a block in `ctx` under the settings of the file of the
+    /// call at `at`, a refusal in them at the call, or the errors that reports (dotty's
+    /// `Inlines.Intrinsics.compileForErrors` up to the typer).
+    fn typed_code(
+        &mut self,
+        lent: Lent<'_>,
+        code: &str,
+        in_call: (Ctx, Span),
+    ) -> Result<TNodeId, CheckedErrors>;
     /// The typed definition of inline method `meth` of the unit, `Ok(None)` if it has none.
     fn inline_def(&mut self, lent: Lent<'_>, meth: SymbolId) -> Result<Option<TNodeId>, &'static str>;
     /// What macro call `call` expands to (dotty's `Splicer.splice`).
