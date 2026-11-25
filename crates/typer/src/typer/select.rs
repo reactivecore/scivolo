@@ -4,6 +4,7 @@
 
 use super::gadt_cast::GADT_HEALED_VIEW;
 use super::implicits::{Goal, QualifierView, Viewed};
+use super::late_views::Chosen;
 use super::source_splices::STAGING_REFERENCE;
 use super::{Pt, Typer, not_a_member::MEMBER_NOT_FOUND};
 use crate::ctx::{Ctx, Mode};
@@ -85,9 +86,9 @@ impl Typer<'_> {
             if syms.is_empty() && self.needs_joint_member(qual_tpe, &text) {
                 return self.unsupported(id, "intersection member of an intersected type");
             }
-            let late = !converted && !name.is_type && self.late_views.is_call(id) && syms.len() == 1;
-            if late {
-                deferred = self.deferred_view((qual, qual_tpe), syms[0], &text, pt, ctx);
+            let late = forced.is_none() && !converted && !name.is_type && self.late_views.is_call(id);
+            if late && !syms.is_empty() {
+                deferred = self.deferred_view((qual, qual_tpe), &syms, &text, pt, ctx);
             }
             if !syms.is_empty()
                 && !converted
@@ -207,9 +208,10 @@ impl Typer<'_> {
             true => syms,
             false => self.accessible_or_inherited(syms, qual_tpe, &text, ctx),
         };
-        let sym = match self.choose_reference(id, (&syms, Some(qual_tpe)), pt, ctx) {
-            Ok(sym) => self.jdk_inherited(sym),
-            Err(e) => return self.unchosen(id, e.what, pt),
+        let sym = match self.chosen_or_viewed(id, (&syms, qual_tpe), pt, ctx) {
+            Chosen::Sym(sym) => self.jdk_inherited(sym),
+            Chosen::Unchosen(e) => return self.unchosen(id, e.what, pt),
+            Chosen::Viewed => return self.typed_select(id, qualifier, name, pt, ctx),
         };
         if let Some(error) = self.inaccessible_constructor(id, sym, qual_tpe, ctx) {
             return error;

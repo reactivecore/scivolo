@@ -4,6 +4,7 @@
 //! `tryWithImplicitOnQualifier` as the fallback of `tryEither`).
 
 use super::implicits::{QualifierView, Snapshot};
+use super::overloads::Unchosen;
 use super::protos::FunProto;
 use super::unique_names::UniqueMark;
 use super::{Pt, Typer};
@@ -24,13 +25,21 @@ pub struct LateViews {
     forced: FxHashMap<NodeId, (TNodeId, QualifierView)>,
 }
 
-/// A selection `qual.name` of one member `sym` as seen from `prefix`, called with arguments.
+/// A selection `qual.name` of members `syms` as seen from `prefix`, called with arguments.
 pub struct Deferred {
     qual: TNodeId,
     prefix: TypeId,
-    sym: SymbolId,
+    syms: Vec<SymbolId>,
     name: String,
     ctx: Ctx,
+}
+
+/// The alternative of an overloaded selection the arguments of its call choose.
+pub enum Chosen {
+    Sym(SymbolId),
+    Unchosen(Unchosen),
+    /// None, but a view on the qualifier applies; the selection is to be typed again with it.
+    Viewed,
 }
 
 impl LateViews {
@@ -78,20 +87,53 @@ pub struct Call {
 }
 
 impl Typer<'_> {
-    /// Gives the qualifier view of selection `qual.name` of `sym`, a member of `prefix`, that
+    /// Gives the qualifier view of selection `qual.name` of `syms`, members of `prefix`, that
     /// waits for the call to the arguments of `pt` to fail; `None` if `qualifier_view` would try
     /// none.
     pub fn deferred_view(
         &mut self,
         (qual, prefix): (TNodeId, TypeId),
-        sym: SymbolId,
+        syms: &[SymbolId],
         name: &str,
         pt: Pt,
         ctx: Ctx,
     ) -> Option<Deferred> {
         let Pt::Fun(proto) = pt else { return None };
-        self.viewed_args((prefix, &[sym]), name, proto, ctx)?;
-        Some(Deferred { qual, prefix, sym, name: name.to_owned(), ctx })
+        self.viewed_args((prefix, syms), name, proto, ctx)?;
+        Some(Deferred { qual, prefix, syms: syms.to_vec(), name: name.to_owned(), ctx })
+    }
+
+    /// Chooses the alternative of `syms`, members of `prefix`, that selection `id` denotes, as
+    /// `choose_reference` does; if none applies to the arguments of `pt` and the selection's
+    /// qualifier view was deferred, as `1.max(big)` with `big: BigInt`, the choice is undone
+    /// and the view tried, to be typed with if it applies (dotty's `adaptOverloaded` falling back
+    /// to `tryInsertImplicitOnQualifier`).
+    pub fn chosen_or_viewed(
+        &mut self,
+        id: NodeId,
+        (syms, prefix): (&[SymbolId], TypeId),
+        pt: Pt,
+        ctx: Ctx,
+    ) -> Chosen {
+        let overloaded = self.late_views.deferred.get(&id).is_some_and(|d| d.syms.len() > 1);
+        let deferred = if overloaded { self.late_views.deferred.remove(&id) } else { None };
+        let (Pt::Fun(proto), Some(d)) = (pt, deferred) else {
+            return self
+                .choose_reference(id, (syms, Some(prefix)), pt, ctx)
+                .map_or_else(Chosen::Unchosen, Chosen::Sym);
+        };
+        let trial = CallTrial::start(self, proto);
+        if let Ok(sym) = self.choose_reference(id, (syms, Some(prefix)), pt, ctx) {
+            self.late_views.deferred.insert(id, d);
+            return Chosen::Sym(sym);
+        }
+        trial.undo(self, proto);
+
+        if let Some(view) = self.qualifier_view(d.qual, (d.prefix, &d.syms), &d.name, pt, d.ctx) {
+            self.late_views.forced.insert(id, (d.qual, view));
+            return Chosen::Viewed;
+        }
+        self.choose_reference(id, (syms, Some(prefix)), pt, ctx).map_or_else(Chosen::Unchosen, Chosen::Sym)
     }
 
     /// Types `fun`, the function of a call, with expected type `pt`, a selection's qualifier
@@ -119,7 +161,7 @@ impl Typer<'_> {
         trial.undo(self, call.proto);
 
         let pt = Pt::Fun(call.proto);
-        let f = match self.qualifier_view(d.qual, (d.prefix, &[d.sym]), &d.name, pt, d.ctx) {
+        let f = match self.qualifier_view(d.qual, (d.prefix, &d.syms), &d.name, pt, d.ctx) {
             Some(view) => {
                 self.late_views.forced.insert(call.fun, (d.qual, view));
                 self.typed(call.fun, pt, call.fun_ctx)
