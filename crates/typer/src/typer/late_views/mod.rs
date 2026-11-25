@@ -1,21 +1,20 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/typer/Applications.scala
+//   compiler/src/dotty/tools/dotc/typer/Typer.scala
 //! Views on the qualifier of a call tried after the call failed (dotty's `typedApply` with
 //! `tryWithImplicitOnQualifier` as the fallback of `tryEither`).
 
-use super::implicits::{QualifierView, Snapshot};
+mod trial;
+
+use super::implicits::QualifierView;
 use super::overloads::Unchosen;
-use super::protos::FunProto;
-use super::unique_names::UniqueMark;
 use super::{Pt, Typer};
-use crate::constraint::attempt::Attempt;
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use rustc_hash::{FxHashMap, FxHashSet};
-use syntax::ast::{NodeId, Span};
-use syntax::diag::Level;
-use syntax::names::FreshCounters;
+use syntax::ast::NodeId;
 use tasty::{SymbolId, TypeId};
+use trial::CallTrial;
 
 /// The selections whose qualifier view waits for their call to fail, and those retyped with one.
 #[derive(Default)]
@@ -58,18 +57,6 @@ impl LateViews {
     pub fn take_forced(&mut self, id: NodeId) -> Option<(TNodeId, QualifierView)> {
         self.forced.remove(&id)
     }
-}
-
-/// The state before a call is typed, restored if it fails (dotty's `TyperState` of `tryEither`).
-struct CallTrial {
-    diags: usize,
-    unsupported: Option<(Span, String)>,
-    constraint: Attempt,
-    dictionary: Snapshot,
-    uniques: UniqueMark,
-    counters: FreshCounters,
-    proto: FunProto,
-    fresh: Vec<NodeId>,
 }
 
 /// An application `fun(args)` at `id`, its arguments in `proto`: what it is expected to be, the
@@ -169,42 +156,5 @@ impl Typer<'_> {
             None => f,
         };
         self.typed_call(call, f)
-    }
-}
-
-impl CallTrial {
-    fn start(t: &mut Typer<'_>, proto: usize) -> Self {
-        let p = &t.protos[proto];
-        let args: Vec<NodeId> = p.args.iter().chain(p.dual.iter().flatten()).copied().collect();
-        let fresh = t.undefined_trees(&args);
-        CallTrial {
-            diags: t.diags.items.len(),
-            unsupported: t.unsupported.clone(),
-            constraint: t.constraint.attempt(),
-            dictionary: t.history.snapshot(),
-            uniques: t.syms.uniques.mark(),
-            counters: t.fresh.counters(),
-            proto: t.protos[proto].clone(),
-            fresh,
-        }
-    }
-
-    /// Whether typing the call reported an error or a refusal, or gave an erroneous `call`.
-    fn failed(&self, t: &mut Typer<'_>, call: TNodeId) -> bool {
-        t.diags.items[self.diags.min(t.diags.items.len())..].iter().any(|d| d.level == Level::Error)
-            || t.unsupported != self.unsupported
-            || t.is_error(call)
-    }
-
-    /// Undoes what typing the call did, the definitions entered under its arguments forgotten.
-    fn undo(self, t: &mut Typer<'_>, proto: usize) {
-        t.retract_diags(self.diags);
-        t.constraint.abandon(self.constraint);
-        t.restore_unsupported(self.unsupported);
-        t.history.restore(self.dictionary);
-        t.syms.uniques.rollback(self.uniques);
-        t.fresh.reset_counters(self.counters);
-        t.protos[proto] = self.proto;
-        t.forget_definitions(self.fresh);
     }
 }
