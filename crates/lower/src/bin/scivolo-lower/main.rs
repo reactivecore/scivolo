@@ -126,7 +126,7 @@ fn main() {
         options
             .extend(directives.unwrap_or_else(|d| fail(&format!("the typer does not support {d}"))).options);
     }
-    let Options { config: cfg, fatal, macros: settings } = Options::checked(&options)
+    let Options { config: cfg, fatal, macros: settings, .. } = Options::checked(&options)
         .unwrap_or_else(|o| fail(&format!("the typer does not support option `{o}`")));
     let copies = || sources.iter().map(|s| SourceFile::new(s.name.clone(), s.text.clone())).collect();
     let mut runner = vm.as_mut().map(|vm| VmMacros { vm, sources: copies(), settings });
