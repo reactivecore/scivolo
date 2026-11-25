@@ -5,15 +5,19 @@ import java.lang.reflect.InvocationTargetException
 import java.net.URLClassLoader
 
 /** Runs the `main` of each class its arguments name, one after another, an argument `name=dir`
-  * loading the class from the class directory `dir` in a class loader of its own; prints each
-  * one's output and then `Mark`, the argument and `ok` or the exception that ended it, on one line.
+  * loading the class from the class directory `dir` in a class loader of its own; prints `Start`
+  * and the argument on one line, then each one's output and then `Mark`, the argument and `ok` or
+  * the exception that ended it, on one line.
   */
 object Runner:
+  val Start = "\u0001program-start "
   val Mark = "\u0001program-end "
 
   def main(args: Array[String]): Unit =
     val out = System.out
     for name <- args do
+      out.println(Start + name)
+      out.flush()
       val bytes = ByteArrayOutputStream()
       val capture = PrintStream(bytes, true, "UTF-8")
       System.setOut(capture)

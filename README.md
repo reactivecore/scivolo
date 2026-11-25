@@ -262,6 +262,7 @@ The package in `crates/<dir>` is `scivolo-<dir>` (`crates/scivolo` is `scivolo`)
 | `snrt` | Builds Scala Native's C runtime. |
 | `nir-dump` | Prints NIR files; a development tool. |
 | `version` | The version the programs report, with the commit outside a release tag. |
+| `testprograms` | Compiles a backend's test programs as units and reads their runs from one process; tests only. |
 
 Outside the crates:
 

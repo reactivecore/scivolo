@@ -9,15 +9,17 @@ use testprograms::Ended;
 const RUNNER: &str = "scivolo.programs.Runner";
 
 /// Runs the runner over `classpath` on `java -Xverify:all` in the en-US locale with the arguments
-/// `args`; returns how each program that ran ended, by its argument, and the JVM's standard error.
+/// `args`, again after a program that stops the JVM; returns how each program that ran ended, by
+/// its argument, and the JVMs' standard error.
 pub fn run(classpath: &[PathBuf], args: &[String]) -> (BTreeMap<String, Ended>, String) {
     let classpath: Vec<String> = classpath.iter().map(|p| p.display().to_string()).collect();
-    let run = Command::new("java")
-        .args(["-Xverify:all", "-Duser.language=en", "-Duser.country=US"])
-        .args(["-cp", &classpath.join(":"), RUNNER])
-        .args(args)
-        .output()
-        .expect("running java");
-    let ended = testprograms::read_ended(&String::from_utf8_lossy(&run.stdout));
-    (ended, String::from_utf8_lossy(&run.stderr).into_owned())
+    testprograms::run_all(args, |args| {
+        let run = Command::new("java")
+            .args(["-Xverify:all", "-Duser.language=en", "-Duser.country=US"])
+            .args(["-cp", &classpath.join(":"), RUNNER])
+            .args(args)
+            .output()
+            .expect("running java");
+        (String::from_utf8_lossy(&run.stdout).into_owned(), String::from_utf8_lossy(&run.stderr).into_owned())
+    })
 }
