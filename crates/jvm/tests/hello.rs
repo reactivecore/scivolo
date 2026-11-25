@@ -948,7 +948,7 @@ fn var_handles_of_mixed_in_lazy_values_come_first() {
     let code = "trait T { lazy val t: String = \"t\" }\n\
                 class Lz extends T { lazy val a: String = \"a\"; lazy val b: String = \"b\" }\n";
     let sources = written("lazyhandles-src", &[("lz.scala", code)]);
-    let (out, compiled) = compile("lazyhandles", &sources[0]);
+    let (out, compiled) = compile("lazyhandles-order", &sources[0]);
     assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
     let class = std::fs::read(out.join("Lz.class")).expect("Lz.class");
     let at = |n: &str| class.windows(n.len()).position(|w| w == n.as_bytes()).expect(n);

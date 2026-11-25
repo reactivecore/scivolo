@@ -47,8 +47,8 @@ pub fn has_stable_erasure(t: &mut Typer<'_>, tpe: TypeId) -> bool {
 pub fn erased_class_type(t: &mut Typer<'_>, tpe: TypeId) -> Option<TypeId> {
     let tpe = translucent(t, tpe);
     let tpe = t.normalized_tuple_type(tpe);
-    if t.types().class_args(tpe, ARRAY).is_some() {
-        return Some(tpe);
+    if let Some(args) = t.types().class_args(tpe, ARRAY) {
+        return Some(erased_array(t, tpe, &args));
     }
     let mut classes = Vec::new();
     side_classes(t, tpe, &mut classes);
@@ -82,6 +82,19 @@ pub fn erased_class_type(t: &mut Typer<'_>, tpe: TypeId) -> Option<TypeId> {
         (None, _) => return None,
     };
     Some(crate::defn::type_ref(t.u, found))
+}
+
+/// Makes array type `tpe` with type arguments `args` the array of the class its element erases
+/// to, a wildcard element by its upper bound: `Array[String]` for `Array[? <: String]` (dotty's
+/// `escapeJavaArray` of the erasure); `tpe` itself unless it erases to an array of a class.
+fn erased_array(t: &mut Typer<'_>, tpe: TypeId, args: &[TypeId]) -> TypeId {
+    let (&[elem], Erased::Array(_)) = (args, t.u.erase(tpe)) else { return tpe };
+    let elem = match *t.u.ty(elem) {
+        Type::Bounds(_, hi) => hi,
+        _ => elem,
+    };
+    let (Some(elem), Some((tycon, _))) = (erased_class_type(t, elem), t.u.applied(tpe)) else { return tpe };
+    t.u.intern_applied(tycon, &[elem])
 }
 
 /// Adds the classes of the sides of intersection or union `tpe`, or of `tpe`, to `out`.
