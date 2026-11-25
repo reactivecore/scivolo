@@ -11,10 +11,10 @@ use super::export_overrides::{NewExporter, check_overrides};
 use super::export_proxies::{ProxyTarget, default_params, proxy_def, result_to_any};
 use super::is_js_type;
 use crate::definitions::{symbol, type_ref};
-use crate::{Lower, Result};
+use crate::{Lower, Result, unsupported};
 use names::name_kinds::DEFAULT_GETTER;
 use tasty::tags::{FINAL, PROTECTED, SYNTHETIC};
-use tasty::{Flags, Kind, SymbolId};
+use tasty::{Erased, Flags, Kind, SymbolId};
 use typer::tpd::{TNodeId, Tree};
 
 /// The prefix of the names of exporters of methods (dotty's `MethodExportPrefix`).
@@ -68,6 +68,7 @@ fn add_to_class(l: &mut Lower, td: TNodeId) -> Result<()> {
         check_static_fields_first(l, &stats);
     }
     let mut exporters = Vec::new();
+    let mut signatures: Vec<(String, Vec<Erased>)> = Vec::new();
     for stat in std::iter::once(constr).chain(stats.iter().copied()) {
         if matches!(l.tpd.tree(stat), Tree::TypeDef { .. }) && l.tpd.class_template(stat).is_some() {
             match nested_exporters(l, class, stat) {
@@ -88,7 +89,14 @@ fn add_to_class(l: &mut Lower, td: TNodeId) -> Result<()> {
         let primary = stat == constr && scala_class;
         for info in exports_of(l, sym, at, primary) {
             if info.destination == Destination::Normal && !ctor {
-                exporters.extend(export_defs(l, class, sym, &info)?);
+                let defs = export_defs(l, class, sym, &info)?;
+                let exporter = l.tpd.sym(defs[0]).expect("an exporter's symbol");
+                let signature = (l.u.symbol(exporter).name.clone(), erased_params(l, sym));
+                if signatures.contains(&signature) {
+                    refused = refused.and(unsupported(info.span, "double definition of exporters"));
+                }
+                signatures.push(signature);
+                exporters.extend(defs);
             }
         }
     }
@@ -97,6 +105,14 @@ fn add_to_class(l: &mut Lower, td: TNodeId) -> Result<()> {
         l.tpd.get_mut(template).tree = Tree::Template { constr, parents, self_, body };
     }
     refused
+}
+
+/// Erases the parameter types of member `sym`, none for a value.
+fn erased_params(l: &mut Lower, sym: SymbolId) -> Vec<Erased> {
+    match l.u.symbol(sym).kind {
+        Kind::Def => l.u.erased_method(sym).0,
+        _ => Vec::new(),
+    }
 }
 
 /// Generates the exporter of member `sym` of `class` for export `info`, then those of its default
