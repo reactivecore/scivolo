@@ -101,10 +101,11 @@ impl Typer<'_> {
                         continue;
                     }
                     for s in [o, m] {
-                        if matches!(self.syms.completions.get(&s), Some(Completion::Pending { .. })) {
+                        if self.is_pending(s) {
                             self.complete(s);
                         }
                     }
+                    self.complete_overriding_types(c, classes, [o, m]);
                     if !self.signatures_differ(o, m)
                         && self.u.info_matches(site, o, m)
                         && self.same_member(site, o, m)
@@ -121,5 +122,31 @@ impl Typer<'_> {
             }
         }
         out
+    }
+
+    /// Completes the pending type members of class `c` overriding one of base classes `classes`
+    /// that the types of `members` name, as `type ThisName = ClassName` of a class defined later
+    /// for `def compareTo(that: ThisName)` of its base class.
+    fn complete_overriding_types(&mut self, c: SymbolId, classes: &[SymbolId], members: [SymbolId; 2]) {
+        let mut decls = self.u.symbol(c).decls.clone();
+        decls.retain(|&d| self.u.is_type_symbol(d) && self.is_pending(d));
+        for d in decls {
+            let name = self.u.symbol(d).name.clone();
+            let mut overridden = Vec::new();
+            for &base in classes.iter().filter(|&&b| b != c) {
+                overridden.extend(
+                    self.u.decls_named(base, name.as_str()).into_iter().filter(|&s| self.u.is_type_symbol(s)),
+                );
+            }
+            let infos = members.map(|s| self.u.info(s));
+            if !overridden.is_empty() && infos.into_iter().any(|i| self.refers_to(i, &overridden)) {
+                self.complete(d);
+            }
+        }
+    }
+
+    /// Whether `s` is a definition of the unit not completed yet.
+    fn is_pending(&self, s: SymbolId) -> bool {
+        matches!(self.syms.completions.get(&s), Some(Completion::Pending { .. }))
     }
 }

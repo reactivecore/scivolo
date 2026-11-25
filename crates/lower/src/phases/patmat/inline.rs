@@ -62,8 +62,8 @@ impl Translator<'_, '_> {
         }
     }
 
-    /// Replaces the references in `t` to the variables to drop by their initializers, an
-    /// initializer without span at the reference's.
+    /// Replaces the references in `t` to the variables to drop by their initializers, those in
+    /// the initializers too, an initializer without span at the reference's.
     fn inline_tree(&mut self, t: TNodeId, drop: &dyn Fn(&Self, SymbolId) -> bool) {
         let mut todo = vec![t];
         while let Some(t) = todo.pop() {
@@ -75,6 +75,8 @@ impl Translator<'_, '_> {
                 if !self.l.tpd.span(t).exists() {
                     self.l.with_span(t, span);
                 }
+                todo.push(t);
+                continue;
             }
             todo.extend(children(self.l.tpd, t));
         }

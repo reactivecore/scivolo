@@ -309,6 +309,41 @@ fn a_case_class_parameter_capturing_another_parameter_runs_on_the_jvm() {
     runs_on_the_jvm("casecaptures", "casecaptures");
 }
 
+#[test]
+fn lambdas_in_anonymous_class_constructors_calling_capturing_local_methods_take_the_proxies() {
+    runs_on_the_jvm("ctorlambdacaptures", "ctorlambdacaptures");
+}
+
+#[test]
+fn members_of_later_classes_match_through_their_type_aliases() {
+    runs_on_the_jvm("forwardcompare", "forwardcompare");
+}
+
+#[test]
+fn name_based_extractors_with_a_get_value_bind_their_result() {
+    runs_on_the_jvm("valextractor", "valextractor");
+}
+
+#[test]
+fn value_class_methods_returning_this_type_return_the_underlying_value() {
+    runs_on_the_jvm("valthistype", "valthistype");
+}
+
+#[test]
+fn boxed_value_class_arguments_are_stashed_as_objects_around_tries() {
+    runs_on_the_jvm("valtrystash", "valtrystash");
+}
+
+#[test]
+fn local_methods_of_objects_in_classes_using_this_are_their_methods() {
+    runs_on_the_jvm("nestedobjlocals", "nestedobjlocals");
+}
+
+#[test]
+fn extensions_apply_where_only_a_nullary_member_has_the_name_otherwise() {
+    runs_on_the_jvm("extbesidenullary", "extbesidenullary");
+}
+
 /// A super accessor through prefix `other.Views` whose capture set names the enclosing
 /// `Outer.this`, which dotty writes as `{other}`, is refused.
 #[test]

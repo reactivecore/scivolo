@@ -559,10 +559,6 @@ fn no_false_errors_behind_unsupported_constructs() {
             "concrete class with an unimplemented member",
         ),
         (
-            "class G:\n  val ensuring = 1\nobject M:\n  val h = G().ensuring(true)\n",
-            "application of a non-method",
-        ),
-        (
             "class C:\n  val n = 1\nobject C:\n  extension (c: C) def n(i: Int) = i\nobject M:\n  val x = (new C).n(1)\n",
             "application of a non-method",
         ),

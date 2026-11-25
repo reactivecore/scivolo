@@ -49,6 +49,12 @@ fn java_text_blocks_alias_meta_annotations_and_package_private_receivers_run() {
     runs_as_checked("access", "Access", "access.check");
 }
 
+/// Assignments to Java fields of a value read through a case class getter.
+#[test]
+fn java_fields_assigned_through_getters_call_the_getters() {
+    runs_as_checked("fieldassign", "fieldassign", "fieldassign.check");
+}
+
 /// Compiles tests/jvm/javasources/`dir`, runs `main` on `java -Xverify:all` and compares its
 /// output with tests/jvm/javasources/`check`.
 fn runs_as_checked(dir: &str, main: &str, check: &str) {

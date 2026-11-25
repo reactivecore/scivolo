@@ -23,14 +23,17 @@ pub fn calls_from_class(
     callers: &[SymbolId],
     lifted: &[(SymbolId, &[Function], &[Method])],
 ) -> Result<()> {
+    let in_ctor = lifted.iter().find(|e| e.0 == caller.class).map_or(&[][..], |e| e.1);
     let mut classes = vec![(caller.td, caller.class)];
     while let Some((td, class)) = classes.pop() {
         let Tree::TypeDef { rhs: template, .. } = *l.tpd.tree(td) else { unreachable!("a class definition") };
         for stat in children(l.tpd, template) {
             let own = l.tpd.sym(stat).and_then(|m| l.trait_methods.get(&m)).map(|(_, pairs)| pairs.clone());
-            let mut todo = vec![(stat, false)];
-            while let Some((t, in_method)) = todo.pop() {
+            let mut todo = vec![(stat, false, false)];
+            while let Some((t, in_method, in_function)) = todo.pop() {
                 let in_method = in_method || defines_method(l, t);
+                let in_function =
+                    in_function || class == caller.class && in_ctor.iter().any(|f| f.ctor && f.def == t);
                 if matches!(l.tpd.tree(t), Tree::TypeDef { .. }) {
                     let nested = l.tpd.sym(t).filter(|c| is_class_def(l.tpd, t) && !callers.contains(c));
                     classes.extend(nested.map(|c| (t, c)));
@@ -43,7 +46,7 @@ pub fn calls_from_class(
                 let Some((home, f, method, reference, args)) = found else {
                     let mut terms = Vec::new();
                     push_terms_in(l, t, &mut terms);
-                    todo.extend(terms.into_iter().map(|c| (c, in_method)));
+                    todo.extend(terms.into_iter().map(|c| (c, in_method, in_function)));
                     continue;
                 };
                 let span = l.tpd.span(reference);
@@ -52,11 +55,14 @@ pub fn calls_from_class(
                     true => super::outer_fields::outer_path(l, (td, class), home, in_method, span)?,
                     false => l.this(home, span),
                 };
+                let has_param = |v: &SymbolId| caller.params.iter().any(|(w, _)| w == v);
+                let in_function = in_function && f.captured.iter().all(has_param);
                 let mut captured = Vec::new();
                 for &v in &f.captured {
                     let proxy = match &own {
                         Some(pairs) => pairs.iter().find(|&&(w, _)| w == v).map(|&(_, p)| l.ident(p, span)),
                         None if class != caller.class => None,
+                        None if in_function => own_proxy(l, caller, v, false, span),
                         None => own_proxy(l, caller, v, in_method, span),
                     };
                     let proxy = match proxy {
@@ -66,7 +72,7 @@ pub fn calls_from_class(
                     captured.push(proxy);
                 }
                 redirect(l, t, (receiver, f, method), reference, captured, args);
-                todo.extend(children(l.tpd, t).into_iter().map(|c| (c, in_method)));
+                todo.extend(children(l.tpd, t).into_iter().map(|c| (c, in_method, in_function)));
             }
         }
     }

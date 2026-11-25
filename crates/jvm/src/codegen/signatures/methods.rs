@@ -12,6 +12,7 @@ impl Sig<'_> {
     pub fn method(&mut self, mut t: TypeId, top: bool) {
         let mut tparams = Vec::new();
         let mut vparams = Vec::new();
+        let mut clauses = Vec::new();
         loop {
             match *self.u.ty(t) {
                 Type::Poly { binder, params, result } => {
@@ -26,7 +27,8 @@ impl Sig<'_> {
                     self.poly.push((binder, encoded));
                     t = result;
                 }
-                Type::Method { params, result, .. } => {
+                Type::Method { binder, params, result, .. } => {
+                    clauses.push((binder, self.u.params_of(params).to_vec()));
                     let params = self.u.params_of(params);
                     let names: Vec<&str> = params.iter().map(|&(n, _)| self.u.name(n)).collect();
                     let java_enum =
@@ -39,6 +41,7 @@ impl Sig<'_> {
                 _ => break,
             }
         }
+        let t = self.u.singleton_param_type(t, &clauses);
         vparams.retain(|&p| !self.u.is_erased_param(p));
         if let Some(c) = self.extended.filter(|_| top) {
             let class_params = self.u.type_params(c).into_iter();
