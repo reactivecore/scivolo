@@ -34,7 +34,7 @@ pub fn tuple_tags(elems: &[String]) -> Option<String> {
 /// Determines whether the library has the class `Tuple{n}$mc<tags>$sp` (dotty's
 /// `isSpecializableTuple`): on a backend that reads the jars' class files, whether one of them
 /// has its class file, else always.
-pub fn has_specialized_tuple(u: &mut Universe, tags: &str) -> bool {
+pub fn has_specialized_tuple(u: &Universe, tags: &str) -> bool {
     let name = name_kinds::specialized(&format!("Tuple{}", tags.len()), tags);
     !u.uses_java_classfiles() || u.has_class_file(&format!("scala/{name}"))
 }
