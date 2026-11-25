@@ -117,6 +117,7 @@ pub fn transform(
             reselect(l, init, rhs);
         }
         stats.push(init);
+        l.thread_safe_lazy_fields.insert(lazy.field);
         let field = LazyField { class, field: lazy.field, accessor, span };
         match l.mixed_in.contains(&accessor) {
             true => mixed_in.push(field),
@@ -168,6 +169,7 @@ pub fn define_members(l: &mut Lower, class: SymbolId, accessor: SymbolId, rhs: T
     l.u.unenter(field);
     l.u.set_info(field, object);
     l.lazy_members.insert(accessor, LazyMembers { init, field });
+    l.lazy_field_accessors.insert(field, accessor);
     for s in super::walk::subtrees(l.tpd, rhs) {
         let defined =
             matches!(l.tpd.tree(s), Tree::ValDef { .. } | Tree::DefDef { .. } | Tree::TypeDef { .. });
@@ -203,7 +205,7 @@ fn is_eager_module(l: &Lower, accessor: SymbolId) -> bool {
 
 /// Whether `field` holds an eager object.
 pub fn is_eager_field(l: &Lower, field: SymbolId) -> bool {
-    l.lazy_members.iter().any(|(&accessor, m)| m.field == field && is_eager_module(l, accessor))
+    l.lazy_field_accessors.get(&field).is_some_and(|&accessor| is_eager_module(l, accessor))
 }
 
 /// The field `x$lzyN` of eager object `accessor` of definition `stat`, initialized with `rhs`,
