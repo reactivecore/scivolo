@@ -455,4 +455,9 @@ pub const PROGRAMS: &[Program] = &[
         "latequalifierviews",
         "a view on the qualifier is tried only after the call fails",
     ),
+    program(
+        "invariantintersection",
+        "invariantintersection",
+        "members of intersections and unions of one invariant class take merged arguments",
+    ),
 ];

@@ -78,9 +78,9 @@ impl Cmp<'_> {
         }
     }
 
-    /// `a & b`, merged into one application of a common constructor where all arguments merge, and
-    /// with a wildcard among them where that gives a type below both; of an annotated type, its
-    /// parent's with the other type, `(A & B)` of `A @x & B` and `B @x & A` (dotty's
+    /// `a & b`, merged into one application of a common constructor where all arguments merge,
+    /// `Map[K, V] & Map[? <: String, V]` into `Map[? >: K <: K & String, V]`; of an annotated
+    /// type, its parent's with the other type, `(A & B)` of `A @x & B` and `B @x & A` (dotty's
     /// `distributeAnd` both ways, the applications merged only where `distributes_and`).
     pub fn and_type(&mut self, a: TypeId, b: TypeId) -> TypeId {
         if self.u.distributes_and
@@ -93,11 +93,7 @@ impl Cmp<'_> {
             let args: Option<Vec<TypeId>> =
                 (0..args1.len()).map(|i| self.glb_arg(args1[i], args2[i], variances[i])).collect();
             if let Some(args) = args {
-                let wildcards = args1.iter().chain(&args2).any(|&x| self.arg_bounds(x).is_some());
-                let merged = self.u.intern_applied(c1, &args);
-                if !wildcards || self.recur_frozen(merged, a) && self.recur_frozen(merged, b) {
-                    return merged;
-                }
+                return self.u.intern_applied(c1, &args);
             }
         }
         match (*self.u.ty(a), *self.u.ty(b)) {

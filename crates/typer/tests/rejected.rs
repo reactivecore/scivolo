@@ -590,6 +590,16 @@ fn sequence_arguments_of_unions_or_intersections_of_arrays_are_refused() {
 }
 
 #[test]
+fn upper_bounds_merging_a_wildcard_application_are_not_below_both() {
+    let program = "class P[A, B](val a: A, val b: B)
+trait L
+trait R
+def g[T](f: T => Unit, h: T => Unit): T => Unit = f
+def use(x: P[L, Int] & P[R, Int]) = g((y: P[L, Int]) => (), (y: P[? <: R, Int]) => ())(x)\n";
+    check(&[(program, "adaptation")], &[]);
+}
+
+#[test]
 fn comparisons_with_null_of_a_value_type_argument() {
     check(
         &[

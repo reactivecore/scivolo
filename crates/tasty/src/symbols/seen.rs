@@ -20,6 +20,7 @@ impl Universe {
             Type::Super(this, _) => this,
             _ => prefix,
         };
+        let mut merged = Vec::new();
         let seen = self.map_type_and_kept_sets(t, &mut |u, x| match *u.ty(x) {
             Type::Sym(Some(_), s) if u.is_static_symbol(s) && !u.sees_opaques(s) => Some(x),
             Type::This(c) => {
@@ -41,15 +42,25 @@ impl Universe {
                 };
                 let seen = u.base_type(prefix, c)?;
                 let param = u.type_params(c)[i];
-                let Some(arg) = u.union_base_arg(seen, i, u.symbol(param).variance(), Self::base_arg) else {
+                let Some(arg) = u.merged_base_arg(seen, i, u.symbol(param).variance()) else {
                     return matches!(u.ty(seen), Type::Or(..)).then_some(x);
                 };
                 if u.bounds(arg).is_none() {
                     return Some(arg);
                 }
+                if merged.iter().any(|&(d, _)| d == c) {
+                    return Some(x);
+                }
+                if matches!(u.ty(seen), Type::And(..) | Type::Or(..))
+                    && let Some(args) = u.merged_base_args(c, seen)
+                {
+                    merged.push((c, args));
+                    return Some(x);
+                }
                 Some(u.intern_type(Type::Sym(Some(prefix), param)))
             }
         });
+        let seen = merged.into_iter().fold(seen, |t, (c, args)| self.subst_approx(t, c, &args));
         self.refined_selects(seen, prefix)
     }
 
@@ -133,7 +144,7 @@ impl Universe {
         let index = self.type_params(class).iter().position(|&q| q == p)?;
         let widened = self.widen(prefix);
         let base = self.base_type(widened, class)?;
-        self.union_base_arg(base, index, self.symbol(p).variance(), Self::base_arg)
+        self.merged_base_arg(base, index, self.symbol(p).variance())
     }
 
     /// Determines the alias that only `prefix` gives `s`: for a class type parameter its
@@ -162,19 +173,6 @@ impl Universe {
             return (self.as_seen_from(lo, prefix, class) == lo).then(|| self.lub(arg_lo, lo));
         }
         None
-    }
-
-    /// The `i`th argument of base type `base`; of an intersection, its first part's; of a union,
-    /// its parts' if they agree.
-    fn base_arg(&mut self, base: TypeId, i: usize) -> Option<TypeId> {
-        match *self.ty(base) {
-            Type::And(a, _) => self.base_arg(a, i),
-            Type::Or(a, b, _) => {
-                let x = self.base_arg(a, i)?;
-                (self.base_arg(b, i)? == x).then_some(x)
-            }
-            _ => self.applied(base)?.1.get(i).copied(),
-        }
     }
 
     /// The type of member `m` of `prefix`; a joint member of an intersection, its joint type.
