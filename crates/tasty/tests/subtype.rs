@@ -641,6 +641,28 @@ fn base_types_found_while_a_gadt_bound_is_narrowed_are_not_remembered() {
 }
 
 #[test]
+fn base_types_found_under_bounds_a_case_sets_are_not_remembered() {
+    let Some(mut u) = universe() else { return };
+    let [(t, t_ref)] = gadt_symbols(&mut u, [("T", 0)]);
+    let (inv_int, int) = (parse(&mut u, "oracle.Inv[scala.Int]"), parse(&mut u, "scala.Int"));
+    let (inv_tycon, _) = u.applied(inv_int).unwrap();
+    let inv = u.class_symbol(inv_int).unwrap();
+    let inv_t = u.intern_applied(inv_tycon, &[t_ref]);
+    let both = u.intern_type(Type::And(inv_t, inv_int));
+
+    let mark = u.gadt().mark();
+    u.set_gadt_bounds(t, Some((int, int)));
+    assert!(u.gadt().is_narrowing());
+    let narrowed = u.base_type(both, inv).unwrap();
+    assert!(u.is_subtype(narrowed, inv_t) && u.is_subtype(narrowed, inv_int));
+
+    u.gadt_mut().rollback(mark);
+    assert!(!u.gadt().is_narrowing() && !u.is_subtype(inv_t, inv_int));
+    let plain = u.base_type(both, inv).unwrap();
+    assert!(u.is_subtype(plain, inv_t) && u.is_subtype(plain, inv_int), "{}", u.show(plain));
+}
+
+#[test]
 fn gadt_symbols_ordered_both_ways_unify_keeping_the_shallower() {
     let Some(mut u) = universe() else { return };
     for (deeper_first, kept) in [(false, 0), (true, 1)] {
