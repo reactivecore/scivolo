@@ -22,7 +22,7 @@ use typer::tpd::TNodeId;
 const SCALA_DYNAMIC: &str = "scala.Dynamic";
 /// The class capture of a nested JS class holding its super class (dotty's
 /// `JSSuperClassParamName`).
-const SUPER_CLASS_PARAM: &str = "superClass$";
+pub const SUPER_CLASS_PARAM: &str = "superClass$";
 
 /// Builds the class capture `name` of the super class at `pos`.
 fn super_class_param(name: LocalName, pos: &Position) -> ParamDef {

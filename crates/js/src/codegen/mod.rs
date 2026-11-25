@@ -41,6 +41,7 @@ mod js_new;
 mod js_overloads;
 mod js_primitives;
 mod js_static_exports;
+mod js_super_dispatch;
 mod js_top_level_exports;
 mod js_type_tests;
 mod js_types;

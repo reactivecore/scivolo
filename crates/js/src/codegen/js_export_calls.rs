@@ -16,13 +16,18 @@ const PREP: &str = "prep";
 impl Gen<'_, '_> {
     /// Calls `exported` with the Scala arguments of the JS arguments of `registry`, each in a
     /// local, its result boxed: on `this`, on its object for a top-level export, a constructor as
-    /// `new`.
+    /// `new`; a method of a JS super class as a JS super call.
     pub fn gen_apply_for_exported(
         &mut self,
         exported: &Exported,
         registry: &Registry,
         pos: &Position,
     ) -> Result<Tree> {
+        let class = self.class.expect("a class");
+        let inherited = self.l.u.symbol(exported.sym).owner != Some(class);
+        if inherited && self.is_non_native_js_class(class) {
+            return self.gen_js_super_forward(exported, registry, pos);
+        }
         let mut stats = Vec::new();
         let mut refs = Vec::new();
         for i in 0..exported.params.len() {

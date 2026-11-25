@@ -23,8 +23,9 @@ type Alternatives = Vec<(SymbolId, TNodeId)>;
 impl Gen<'_, '_> {
     /// Generates the dispatchers of the exposed methods `exposed` of the current non-native JS
     /// class, one per JS name in their order (dotty's `genJSClassDispatchers`): a JS property of
-    /// a getter and a setter, else a JS method; none for an operator, which is an error. Refuses
-    /// overloads and a property and a method of one name.
+    /// a getter and a setter, else a JS method, also over the methods of its JS super classes of
+    /// the name; none for an operator, which is an error. Refuses a property and a method of one
+    /// name.
     pub fn gen_js_class_dispatchers(&mut self, exposed: Alternatives) -> Result<Vec<JsMethodPropDef>> {
         let mut names: Vec<(String, bool, Alternatives)> = Vec::new();
         for (m, dd) in exposed {
@@ -45,9 +46,9 @@ impl Gen<'_, '_> {
 
         let mut out = Vec::new();
         for (name, prop, alts) in names {
-            self.check_no_inherited_alternative(&name, &alts)?;
+            let inherited = self.inherited_alternatives(&name, &alts, prop)?;
             let outer = std::mem::take(&mut self.locals);
-            let alts: Vec<_> = alts.into_iter().rev().collect();
+            let alts: Vec<_> = alts.into_iter().rev().chain(inherited).collect();
             let def = match prop {
                 true => self.gen_export_property(&name, &alts, false).map(JsMethodPropDef::Property),
                 false => self.gen_export_method(&name, &alts, false).map(JsMethodPropDef::Method),
@@ -56,41 +57,6 @@ impl Gen<'_, '_> {
             out.push(def?);
         }
         Ok(out)
-    }
-
-    /// Refuses a method of JS name `name` that the current class inherits from a JS type besides
-    /// `alts` (one of dotty's alternatives of `genJSClassDispatcher` that `alts` neither are nor
-    /// override).
-    fn check_no_inherited_alternative(&mut self, name: &str, alts: &[(SymbolId, TNodeId)]) -> Result<()> {
-        let class = self.class.expect("a class");
-        let at = self.l.tpd.span(alts[0].1);
-        for base in self.l.u.linearization(class).into_iter().skip(1) {
-            if !self.is_js_type(base) {
-                continue;
-            }
-            let non_native = self.is_non_native_js_class(base);
-            for d in self.l.u.symbol(base).decls.clone() {
-                let sym = self.l.u.symbol(d);
-                let member = sym.kind.is_term() && !self.l.u.is_module(d) && !self.l.u.is_constructor(d);
-                let visible = if non_native { self.is_js_exposed(d) } else { !sym.is_private() };
-                if !member || self.l.field_getter(d).is_some() || !visible {
-                    continue;
-                }
-                let same_name = match self.convention(d, at)? {
-                    Convention::Property(n) | Convention::Method(n) => n == name,
-                    _ => false,
-                };
-                let d_name = self.l.u.symbol(d).name.clone();
-                let d_erased = self.l.u.erased_method(d);
-                let overridden = alts.iter().any(|&(a, _)| {
-                    self.l.u.symbol(a).name == d_name && self.l.u.erased_method(a) == d_erased
-                });
-                if same_name && !overridden {
-                    return unsupported(at, "an overload of a method of a JS super class on Scala.js");
-                }
-            }
-        }
-        Ok(())
     }
 
     /// Generates JS method `name` dispatching to `alts` in dotty's order, a static one calling
