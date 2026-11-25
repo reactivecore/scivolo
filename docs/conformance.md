@@ -1281,8 +1281,9 @@ under tmp/jvm-check. Results:
     `nullcasts` (`Null` to `String`), `nullobjectunbox` (`null` to a value class);
   - line numbers: `inlinevarargaccessors`, `functionsxxl`, `TBouterthis`, `superargs2`, and the
     constructor of an enum's companion object (`Lw24mirrors`, `Mm24typelevel`);
-  - optimizations dotty makes: `IArray` and array literals (`iarrays`, `Lw26arrayvarargs`, `ty24dependent`), `multianewarray` of `Array.ofDim` (`ofdims`),
-    specialized tuple accessors (`units`);
+  - optimizations dotty makes: `IArray` and array literals (`iarrays`, `Lw26arrayvarargs`,
+    `ty24dependent`), `multianewarray` of `Array.ofDim` (`ofdims`), specialized tuple accessors
+    (`units`);
   - members and signatures: `$superArg$` methods (`localclasses2`, `polyctors`), an `$adapted`
     closure (`calleeclosures`), the closure parameters of `primitivecasts`, generic signatures of
     synthetic fields (`namedtuples`) and of an override with union bounds (`nothingunionbounds`),
