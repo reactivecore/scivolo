@@ -26,7 +26,7 @@ const MAIN_METHOD: &str = "main;[Ljava.lang.String;V";
 const TIMEOUT: Duration = Duration::from_secs(30);
 /// The programs linked and run alone, though they list no module kinds: those whose output names
 /// their classes, and `jsfunctions`, which prints after its `main` returned.
-const ALONE: &[&str] = &["javaenums", "jsfunctions", "valueclass"];
+const ALONE: &[&str] = &["javaenums", "jsfunctions", "jsvalueboundary", "valueclass"];
 /// The interval at which a running subprocess is polled.
 const POLL: Duration = Duration::from_millis(20);
 /// The start of the first line of a refused program, followed by the refusal it expects.
