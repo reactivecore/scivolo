@@ -1,7 +1,8 @@
 //! Compiles each program that `tests/js/<name>/sjsir` holds dotty's Scala.js IR of, its Scala files
 //! those of `tests/js/<name>`, else of `tests/jvm/<name>`, with scivolo-js and requires dotty's
-//! `.sjsir` files: the same files with the same bytes, but for the order of the static forwarders,
-//! which dotty takes from a hash set of member names. Links each with scala-js-ld, to each module
+//! `.sjsir` files: the same files with the same bytes, but for the order of the static forwarders
+//! and of the exported JS members of Scala classes, which dotty takes from hash sets of member
+//! names. Links each with scala-js-ld, to each module
 //! kind its `.modules` lists, and runs it under node against its `.check`. Requires the programs of `tests/js/refused` refused as their first
 //! line says.
 
@@ -12,7 +13,7 @@ use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
-use sjsir::{ClassDef, MemberNamespace, MethodDef, Tree, TreeKind};
+use sjsir::{ClassDef, ClassKind, JsMethodPropDef, MemberNamespace, MethodDef, Tree, TreeKind};
 
 /// The lines of context around the first difference of two printed members.
 const CONTEXT_LINES: usize = 12;
@@ -137,11 +138,18 @@ fn is_forwarder(m: &MethodDef) -> bool {
     m.flags.namespace() == Some(MemberNamespace::PublicStatic) && calls_object
 }
 
-/// Reads class `bytes` with its trailing static forwarders sorted by name.
+/// Reads class `bytes` with its trailing static forwarders sorted by name, and the JS members
+/// of a Scala class, its exports, which dotty orders by hashing member names.
 fn normalized(bytes: &[u8]) -> ClassDef {
     let mut class = sjsir::deserialize(bytes).expect("an IR file");
     let start = class.methods.len() - class.methods.iter().rev().take_while(|m| is_forwarder(m)).count();
     class.methods[start..].sort_by_cached_key(|m| m.name.name.display());
+    if matches!(class.kind, ClassKind::Class | ClassKind::ModuleClass) {
+        class.js_method_props.sort_by_cached_key(|p| match p {
+            JsMethodPropDef::Method(m) => format!("{:?}", m.name),
+            JsMethodPropDef::Property(p) => format!("{:?}", p.name),
+        });
+    }
     class
 }
 

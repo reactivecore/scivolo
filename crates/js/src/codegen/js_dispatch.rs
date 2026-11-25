@@ -1,7 +1,7 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/backend/sjs/JSExportsGen.scala
 //! The Scala arguments of a method JS calls from the JS arguments of a dispatcher or a JS
-//! constructor (dotty's `Exported`, `FormalArgsRegistry`, `genScalaArg`, `genCallDefaultGetter`).
+//! constructor (dotty's `Exported`, `FormalArgsRegistry`, `genScalaArg`).
 
 use super::{Gen, ir};
 use lower::Result;
@@ -18,17 +18,19 @@ const REST: &str = "rest";
 /// The JS method of arrays copying a part of them.
 const SLICE: &str = "slice";
 
-/// A method JS calls (dotty's `Exported`): its parameters, each repeated or not, and the
-/// default getters of those with a default argument.
+/// A method JS calls (dotty's `Exported`): its parameters, each repeated or not, the default
+/// getters of those with a default argument, and whether it is called on its object rather than
+/// on `this` (a top-level export).
 pub struct Exported {
     pub sym: SymbolId,
     pub params: Vec<(Erased, bool)>,
     defaults: Vec<Option<SymbolId>>,
+    pub static_: bool,
 }
 
 impl Exported {
     /// Describes method `m`, of default getters if it has defaults (dotty's `hasDefaultParams`), a
-    /// constructor's in its companion object.
+    /// constructor's in its companion object; called on `this`.
     pub fn of(g: &mut Gen, m: SymbolId) -> Result<Exported> {
         let repeated = g.repeated_params(m).into_iter().chain(std::iter::repeat(false));
         let params: Vec<(Erased, bool)> = g.l.u.erased_method(m).0.into_iter().zip(repeated).collect();
@@ -52,7 +54,7 @@ impl Exported {
             });
             defaults.push(getter);
         }
-        Ok(Exported { sym: m, params, defaults })
+        Ok(Exported { sym: m, params, defaults, static_: false })
     }
 
     /// Counts the arguments before the first with a default or repeated (dotty's `minArgc`).
@@ -143,7 +145,7 @@ impl Gen<'_, '_> {
 
         let undefined = Box::new(tree(TreeKind::Undefined));
         let cond = tree(TreeKind::BinaryOp { op: BinaryOp::RefEq, lhs: Box::new(arg), rhs: undefined });
-        let default = self.call_default_getter(exported.sym, getter, prev, pos)?;
+        let default = self.call_default_getter(exported, getter, prev, pos)?;
         let tpe = unboxed.tpe();
         Ok(tree(TreeKind::If {
             cond: Box::new(cond),
@@ -151,33 +153,6 @@ impl Gen<'_, '_> {
             elsep: Box::new(unboxed),
             tpe,
         }))
-    }
-
-    /// Calls default getter `getter` of method `m` with the first of arguments `prev` it takes
-    /// (dotty's `genCallDefaultGetter`): a constructor's on its companion object, `undefined` for a
-    /// native JS one, a method's on `this`; a unit result followed by `undefined`.
-    fn call_default_getter(
-        &mut self,
-        m: SymbolId,
-        getter: SymbolId,
-        prev: &[Tree],
-        pos: &Position,
-    ) -> Result<Tree> {
-        let taken = self.l.u.erased_method(getter).0.len();
-        let args = prev[..taken].to_vec();
-        let module = self.l.u.symbol(getter).owner.expect("a default getter's object");
-        let call = match self.l.u.is_constructor(m) {
-            true if self.is_js_type(module) => Tree::new(TreeKind::Undefined, pos.clone()),
-            true => {
-                let receiver = self.load_module(module, pos.clone())?;
-                self.apply_method(receiver, getter, args, pos)?
-            }
-            false => self.apply_static(getter, std::iter::once(js_this(pos)).chain(args).collect(), pos)?,
-        };
-        Ok(match call.tpe() {
-            Type::Void => Tree::block(vec![call, Tree::new(TreeKind::Undefined, pos.clone())], pos.clone()),
-            _ => call,
-        })
     }
 }
 

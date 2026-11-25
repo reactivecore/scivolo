@@ -7,6 +7,8 @@ Scivolo contains code translated from, and changed relative to, the projects
 below. Each such file names its upstream files in its first lines.
 
 - Scala 3 (dotty), Apache-2.0; its NOTICE follows below.
+- The Scala 2.13 standard library (scala/scala), Apache-2.0; Scala 3's NOTICE
+  below covers it.
 - Scala Native, Apache-2.0; see native/LICENSE-scala-native.md.
 - Scala.js, Apache-2.0; its NOTICE follows below.
 - JLine, BSD-3-Clause; see licenses/jline.txt.

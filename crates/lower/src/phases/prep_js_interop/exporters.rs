@@ -1,0 +1,134 @@
+// Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
+//   compiler/src/dotty/tools/dotc/transform/sjs/PrepJSExports.scala
+//   compiler/src/dotty/tools/dotc/transform/sjs/JSExportUtils.scala
+//! The exporters of the members of Scala classes and objects that JS sees under their exported
+//! names (dotty's `genExport`, `genExportDefs`, `genExportDefaultGetter`).
+
+use super::export_infos::{Destination, ExportInfo, exports_of, is_js_property};
+use super::export_proxies::{default_params, proxy_def, result_to_any};
+use super::is_js_type;
+use crate::definitions::{symbol, type_ref};
+use crate::{Lower, Result, unsupported};
+use names::name_kinds::DEFAULT_GETTER;
+use tasty::tags::{FINAL, PROTECTED, SYNTHETIC};
+use tasty::{Flags, Kind, SymbolId};
+use typer::tpd::{TNodeId, Tree};
+
+/// The prefix of the names of exporters of methods (dotty's `MethodExportPrefix`).
+pub const METHOD_EXPORT_PREFIX: &str = "$js$exported$meth$";
+/// The prefix of the names of exporters of properties (dotty's `PropExportPrefix`).
+pub const PROP_EXPORT_PREFIX: &str = "$js$exported$prop$";
+/// The refusal of a class or object exported as a member.
+const NESTED_EXPORT: &str = "a @JSExport of a class or object on Scala.js";
+
+/// Adds to each class and object of unit `root` the exporters of its members (dotty's
+/// `genExport` of `transformMemberDef` and `transformTemplate`), after its other members; reports
+/// dotty's errors on all exports. Refuses exports of classes and objects as members and
+/// top-level exports of fields, after reporting the errors of all classes.
+pub fn add(l: &mut Lower, root: TNodeId) -> Result<()> {
+    let classes = l.tpd.fold(Vec::new(), root, &mut |mut out, t| {
+        if let Tree::TypeDef { .. } = l.tpd.tree(t)
+            && l.tpd.class_template(t).is_some()
+        {
+            out.push(t);
+        }
+        out
+    });
+    let mut refused = Ok(());
+    for td in classes {
+        refused = refused.and(add_to_class(l, td));
+    }
+    refused
+}
+
+/// Adds the exporters of the members of class definition `td`, after checking the exports of
+/// the class itself.
+fn add_to_class(l: &mut Lower, td: TNodeId) -> Result<()> {
+    let class = l.tpd.sym(td).expect("a class definition's symbol");
+    let scala_class = !l.u.is_module_class(class) && !l.u.is_trait(class) && !is_js_type(l, class);
+    let mut refused = Ok(());
+    if !scala_class {
+        let at = l.tpd.span(td);
+        let infos = exports_of(l, class, at, false);
+        let owner = l.u.symbol(class).owner.expect("a class's owner");
+        if infos.iter().any(|i| i.destination == Destination::Normal) && l.u.is_class(owner) {
+            refused = unsupported(at, NESTED_EXPORT);
+        }
+    }
+
+    let Tree::TypeDef { rhs: template, .. } = *l.tpd.tree(td) else { return Ok(()) };
+    let Tree::Template { constr, parents, self_, body } = *l.tpd.tree(template) else { return Ok(()) };
+    let stats = l.tpd.items(body).to_vec();
+    let mut exporters = Vec::new();
+    for stat in std::iter::once(constr).chain(stats.iter().copied()) {
+        if !matches!(l.tpd.tree(stat), Tree::DefDef { .. } | Tree::ValDef { .. }) {
+            continue;
+        }
+        let Some(sym) = l.tpd.sym(stat).filter(|&s| !l.u.is_module(s)) else { continue };
+        let at = l.tpd.span(stat);
+        let ctor = l.u.is_constructor(sym);
+        if ctor && l.u.is_module_class(class) {
+            continue;
+        }
+        let primary = stat == constr && scala_class;
+        for info in exports_of(l, sym, at, primary) {
+            let field = l.u.symbol(sym).kind != Kind::Def;
+            if matches!(info.destination, Destination::TopLevel(_)) && field {
+                refused = refused.and(unsupported(info.span, "a @JSExportTopLevel of a field on Scala.js"));
+            } else if info.destination == Destination::Normal && ctor {
+                refused = refused.and(unsupported(info.span, NESTED_EXPORT));
+            } else if info.destination == Destination::Normal {
+                exporters.extend(export_defs(l, class, sym, &info)?);
+            }
+        }
+    }
+    if !exporters.is_empty() {
+        let body = l.tpd.list(&[stats, exporters].concat());
+        l.tpd.get_mut(template).tree = Tree::Template { constr, parents, self_, body };
+    }
+    refused
+}
+
+/// Generates the exporter of member `sym` of `class` for export `info`, then those of its default
+/// getters (dotty's `genExportDefs`): a method of the exported name calling `sym`, its result
+/// typed `Any`, at the annotation.
+fn export_defs(l: &mut Lower, class: SymbolId, sym: SymbolId, info: &ExportInfo) -> Result<Vec<TNodeId>> {
+    let method = l.u.symbol(sym).kind == Kind::Def;
+    let prop = !method || is_js_property(l, sym);
+    let prefix = if prop { PROP_EXPORT_PREFIX } else { METHOD_EXPORT_PREFIX };
+    let name = format!("{prefix}{}", info.js_name);
+    let flags = l.u.symbol(sym).flags;
+    let mut copied = Flags::default().with(SYNTHETIC);
+    for flag in [PROTECTED, FINAL] {
+        if flags.has(flag) {
+            copied = copied.with(flag);
+        }
+    }
+    let any = type_ref(l.u, l.u.defn().any);
+    let exp_info = match method {
+        true => {
+            let info = l.u.info(sym);
+            result_to_any(l, info, any)
+        }
+        false => any,
+    };
+    let exporter = l.u.define(symbol(&name, Kind::Def, class, copied));
+    l.u.set_info(exporter, exp_info);
+    l.coords.insert(exporter, info.span);
+    let mut out = vec![proxy_def(l, (class, sym), exporter, info.span)?];
+
+    let target_name = l.u.symbol(sym).name.clone();
+    let defaults = default_params(l, sym);
+    for (i, _) in defaults.iter().enumerate().filter(|(_, d)| **d) {
+        let getters = l.u.decls_named(class, format!("{target_name}{DEFAULT_GETTER}{}", i + 1).as_str());
+        let [getter] = getters[..] else { continue };
+        let name = format!("{name}{DEFAULT_GETTER}{}", i + 1);
+        let flags = l.u.symbol(getter).flags;
+        let exp_getter = l.u.define(symbol(&name, Kind::Def, class, flags));
+        let getter_info = l.u.info(getter);
+        l.u.set_info(exp_getter, getter_info);
+        l.coords.insert(exp_getter, info.span);
+        out.push(proxy_def(l, (class, getter), exp_getter, info.span)?);
+    }
+    Ok(out)
+}

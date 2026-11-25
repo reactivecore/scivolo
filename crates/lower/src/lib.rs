@@ -27,8 +27,9 @@ pub use phases::adapt::erased_type;
 pub use phases::eval_once::is_idempotent;
 pub use phases::java_enums::derives_from_java_enum;
 pub use phases::prep_js_interop::{
-    LoadSpecAnnotation, LoadSpecArg, LoadSpecValue, RESERVED_JS_IDENTIFIERS, is_valid_js_global_ref_name,
-    load_spec_annotation,
+    DEFAULT_MODULE_ID, JS_EXPORT_STATIC, JS_EXPORT_TOP_LEVEL, LoadSpecAnnotation, LoadSpecArg, LoadSpecValue,
+    METHOD_EXPORT_PREFIX, PROP_EXPORT_PREFIX, RESERVED_JS_IDENTIFIERS, annotations_of,
+    is_valid_js_global_ref_name, load_spec_annotation,
 };
 pub use phases::pure_stats::is_pure_statement;
 pub use phases::sam::abstract_methods;
@@ -309,10 +310,12 @@ fn lower_with_rules<R>(
     l.backend = backend.phases();
     let starts: Vec<_> = l.sources.files().iter().skip(1).map(|&(base, _)| base).collect();
     l.record_files(root, &starts);
-    if backend == Backend::Js {
-        phases::prep_js_interop::check(&mut l, root);
-    }
-    let out = codegen::annotations::check_annotations(&mut l, root)
+    let prep = match backend {
+        Backend::Js => phases::prep_js_interop::check(&mut l, root),
+        _ => Ok(()),
+    };
+    let out = prep
+        .and_then(|()| codegen::annotations::check_annotations(&mut l, root))
         .and_then(|()| phases::run(&mut l, root))
         .and_then(|()| generate(&mut l, root));
     phases::recache_given_aliases(&mut l);

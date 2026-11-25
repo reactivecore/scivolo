@@ -4,18 +4,27 @@
 //! members, reported as dotty reports them.
 
 mod constructor_of;
+mod export_destinations;
+mod export_infos;
+mod export_proxies;
+mod export_targets;
+mod exporters;
 mod global_names;
 mod imports;
 mod js_classes;
 mod load_spec_args;
 mod members;
 
+pub use export_infos::{DEFAULT_MODULE_ID, JS_EXPORT_STATIC, JS_EXPORT_TOP_LEVEL};
+pub use exporters::{METHOD_EXPORT_PREFIX, PROP_EXPORT_PREFIX};
 pub use global_names::{RESERVED_JS_IDENTIFIERS, is_valid_js_global_ref_name};
-pub use load_spec_args::{LoadSpecAnnotation, LoadSpecArg, LoadSpecValue, load_spec_annotation};
+pub use load_spec_args::{
+    LoadSpecAnnotation, LoadSpecArg, LoadSpecValue, annotations_of, load_spec_annotation,
+};
 
 use load_spec_args::annotation_span;
 
-use crate::{Known, Lower};
+use crate::{Known, Lower, Result};
 use names::name_kinds::SETTER_SUFFIX;
 use names::nme;
 use syntax::ast::Span;
@@ -37,9 +46,10 @@ const LOAD_SPECS: [(&str, &str); 3] =
 /// local class or one not extending `js.Any`, the load spec annotations of native JS types, vals
 /// and defs (`checkJSNativeDefinition`, `checkJSNativeLoadSpecOf`) and on other definitions
 /// (`checkJSNativeSpecificAnnotsOnNonJSNative`), native vals and defs outside static Scala
-/// objects, and the members of native JS types that do not call `js.native`; rewrites
-/// `js.constructorOf` and `js.ConstructorTag.materialize`.
-pub fn check(l: &mut Lower, root: TNodeId) {
+/// objects, the members of native JS types not calling `js.native`, and exports; rewrites
+/// `js.constructorOf` and `js.ConstructorTag.materialize` and adds the exporters of members.
+/// Refuses what `exporters::add` refuses, and a unit with errors, which end it as in dotty.
+pub fn check(l: &mut Lower, root: TNodeId) -> Result<()> {
     let defs = l.tpd.fold(Vec::new(), root, &mut |mut out, t| {
         if let Tree::TypeDef { .. } | Tree::ValDef { .. } | Tree::DefDef { .. } = l.tpd.tree(t)
             && let Some(s) = l.tpd.sym(t)
@@ -61,6 +71,11 @@ pub fn check(l: &mut Lower, root: TNodeId) {
         }
     }
     constructor_of::rewrite(l, root);
+    exporters::add(l, root)?;
+    match l.warnings.has_errors() {
+        true => crate::unsupported(Span::NONE, "a unit with errors of PrepJSInterop"),
+        false => Ok(()),
+    }
 }
 
 /// Checks that non-native definition `s` at `at` has no load spec annotation, reported at the

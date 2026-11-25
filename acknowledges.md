@@ -15,6 +15,11 @@ Apache-2.0. The compiler, scala3-repl and tasty-core, translated to Rust in `cra
 `crates/typer`, `crates/tasty`, `crates/lower`, `crates/repl`, `crates/macros` and
 `crates/vm`; its JVM backend in `crates/jvm` and `crates/classfile`; `overlay/src/scala/quoted/runtime/impl` follows `QuotesImpl`.
 
+### [Scala 2 standard library](https://github.com/scala/scala) 2.13
+
+Apache-2.0. The iteration order of the immutable `HashMap` and the hashes it orders by
+(`MurmurHash3`), translated to Rust in `crates/js`.
+
 ### [Scala Native](https://github.com/scala-native/scala-native) 0.5.12
 
 Apache-2.0, `native/LICENSE-scala-native.md`; JSR-166 public domain.

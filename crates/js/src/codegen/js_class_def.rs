@@ -113,6 +113,7 @@ impl Gen<'_, '_> {
             }
         }
         let superclass = self.superclass(sym);
+        let top_level_export_defs = self.gen_top_level_exports((sym, td), &Vec::new())?;
         Ok(ClassDef {
             name: self.class_ident(sym, pos)?,
             original_name: self.original_class_name(sym),
@@ -130,7 +131,7 @@ impl Gen<'_, '_> {
             js_constructor: Some(constructor),
             js_method_props,
             js_native_members: Vec::new(),
-            top_level_export_defs: Vec::new(),
+            top_level_export_defs,
             optimizer_hints: OptimizerHints::default(),
             pos: pos.clone(),
         })
