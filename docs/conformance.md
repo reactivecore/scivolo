@@ -961,6 +961,25 @@ the release binaries, run from the repository root:
     - **Expected**: `match` twice: `other.O.i` is an `other.O.I`.
     - **Observed**: dotty on the JVM and Scala Native print `match`, then `no`; our lowering
       (`just lower-run bug.scala bug`) prints `match` twice.
+33. **`@JSExport` of a class whose constructor has default arguments crashes PrepJSInterop**
+    (dotty 3.9.0, Scala.js 1.22.0).
+    - `genExportDefaultGetter` looks for the constructor's default getters in the enclosing
+      object, which does not hold them, and asserts.
+    - `scivolo-js` refuses the export (`tests/js/refused/exportctordefaults.scala`).
+    - **Reproduce**: `scala-cli compile --server=false --scala 3.9.0 --js --js-version 1.22.0 bug.scala`
+
+      ```scala
+      import scala.scalajs.js.annotation.*
+
+      object Outer {
+        @JSExport
+        class Inner(val x: Int = 1)
+      }
+      ```
+
+    - **Expected**: it compiles; JS calls `Outer.Inner()` with `x` 1.
+    - **Observed**: dotty fails with `java.lang.AssertionError: assertion failed: Cannot find
+      default getter for param 0 of constructor Inner`.
 
 ## Own frontend: parser, symbols, typer
 

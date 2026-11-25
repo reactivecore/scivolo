@@ -6,7 +6,8 @@
 
 use super::export_destinations::check_static_fields_first;
 use super::export_infos::{Destination, ExportInfo, exports_of, is_js_property};
-use super::export_proxies::{default_params, proxy_def, result_to_any};
+use super::export_nested::nested_exporters;
+use super::export_proxies::{ProxyTarget, default_params, proxy_def, result_to_any};
 use super::is_js_type;
 use crate::definitions::{symbol, type_ref};
 use crate::{Lower, Result, unsupported};
@@ -19,13 +20,12 @@ use typer::tpd::{TNodeId, Tree};
 pub const METHOD_EXPORT_PREFIX: &str = "$js$exported$meth$";
 /// The prefix of the names of exporters of properties (dotty's `PropExportPrefix`).
 pub const PROP_EXPORT_PREFIX: &str = "$js$exported$prop$";
-/// The refusal of a class or object exported as a member.
-const NESTED_EXPORT: &str = "a @JSExport of a class or object on Scala.js";
 
 /// Adds to each class and object of unit `root` the exporters of its members (dotty's
-/// `genExport` of `transformMemberDef` and `transformTemplate`), after its other members; reports
-/// dotty's errors on all exports. Refuses exports of classes and objects as members and
-/// top-level exports of fields, after reporting the errors of all classes.
+/// `genExport` of `transformMemberDef` and `transformTemplate`) and of its classes and objects
+/// (`nested_exporters`), after its other members; reports dotty's errors on all exports.
+/// Refuses what `nested_exporters` refuses and top-level exports of final fields, after
+/// reporting the errors of all classes.
 pub fn add(l: &mut Lower, root: TNodeId) -> Result<()> {
     let classes = l.tpd.fold(Vec::new(), root, &mut |mut out, t| {
         if let Tree::TypeDef { .. } = l.tpd.tree(t)
@@ -47,14 +47,10 @@ pub fn add(l: &mut Lower, root: TNodeId) -> Result<()> {
 fn add_to_class(l: &mut Lower, td: TNodeId) -> Result<()> {
     let class = l.tpd.sym(td).expect("a class definition's symbol");
     let scala_class = !l.u.is_module_class(class) && !l.u.is_trait(class) && !is_js_type(l, class);
+    let nested = l.u.symbol(class).owner.is_some_and(|o| l.u.is_class(o));
     let mut refused = Ok(());
-    if !scala_class {
-        let at = l.tpd.span(td);
-        let infos = exports_of(l, class, at, false);
-        let owner = l.u.symbol(class).owner.expect("a class's owner");
-        if infos.iter().any(|i| i.destination == Destination::Normal) && l.u.is_class(owner) {
-            refused = unsupported(at, NESTED_EXPORT);
-        }
+    if !scala_class && !nested {
+        exports_of(l, class, l.tpd.span(td), false);
     }
 
     let Tree::TypeDef { rhs: template, .. } = *l.tpd.tree(td) else { return Ok(()) };
@@ -65,13 +61,20 @@ fn add_to_class(l: &mut Lower, td: TNodeId) -> Result<()> {
     }
     let mut exporters = Vec::new();
     for stat in std::iter::once(constr).chain(stats.iter().copied()) {
+        if matches!(l.tpd.tree(stat), Tree::TypeDef { .. }) && l.tpd.class_template(stat).is_some() {
+            match nested_exporters(l, class, stat) {
+                Ok(defs) => exporters.extend(defs),
+                Err(e) => refused = refused.and(Err(e)),
+            }
+            continue;
+        }
         if !matches!(l.tpd.tree(stat), Tree::DefDef { .. } | Tree::ValDef { .. }) {
             continue;
         }
         let Some(sym) = l.tpd.sym(stat).filter(|&s| !l.u.is_module(s)) else { continue };
         let at = l.tpd.span(stat);
         let ctor = l.u.is_constructor(sym);
-        if ctor && l.u.is_module_class(class) {
+        if ctor && (l.u.is_module_class(class) || nested) {
             continue;
         }
         let primary = stat == constr && scala_class;
@@ -80,9 +83,7 @@ fn add_to_class(l: &mut Lower, td: TNodeId) -> Result<()> {
             if matches!(info.destination, Destination::TopLevel(_)) && final_field {
                 let message = "a @JSExportTopLevel of a final field on Scala.js";
                 refused = refused.and(unsupported(info.span, message));
-            } else if info.destination == Destination::Normal && ctor {
-                refused = refused.and(unsupported(info.span, NESTED_EXPORT));
-            } else if info.destination == Destination::Normal {
+            } else if info.destination == Destination::Normal && !ctor {
                 exporters.extend(export_defs(l, class, sym, &info)?);
             }
         }
@@ -120,7 +121,7 @@ fn export_defs(l: &mut Lower, class: SymbolId, sym: SymbolId, info: &ExportInfo)
     let exporter = l.u.define(symbol(&name, Kind::Def, class, copied));
     l.u.set_info(exporter, exp_info);
     l.coords.insert(exporter, info.span);
-    let mut out = vec![proxy_def(l, (class, sym), exporter, info.span)?];
+    let mut out = vec![proxy_def(l, (class, ProxyTarget::Member(sym)), exporter, info.span)?];
 
     let target_name = l.u.symbol(sym).name.clone();
     let defaults = default_params(l, sym);
@@ -133,7 +134,7 @@ fn export_defs(l: &mut Lower, class: SymbolId, sym: SymbolId, info: &ExportInfo)
         let getter_info = l.u.info(getter);
         l.u.set_info(exp_getter, getter_info);
         l.coords.insert(exp_getter, info.span);
-        out.push(proxy_def(l, (class, getter), exp_getter, info.span)?);
+        out.push(proxy_def(l, (class, ProxyTarget::Member(getter)), exp_getter, info.span)?);
     }
     Ok(out)
 }

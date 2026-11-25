@@ -9,6 +9,7 @@ mod explicit_locals;
 mod explicit_news;
 mod export_destinations;
 mod export_infos;
+mod export_nested;
 mod export_proxies;
 mod export_targets;
 mod exporters;

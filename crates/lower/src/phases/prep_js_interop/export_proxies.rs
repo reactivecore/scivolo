@@ -3,7 +3,7 @@
 //! The definitions of exporters, methods calling the member they export (dotty's
 //! `genProxyDefDef`, `finalResultTypeToAny`).
 
-use crate::definitions::symbol;
+use crate::definitions::{symbol, type_ref};
 use crate::{Lower, Result, unsupported};
 use syntax::ast::Span;
 use tasty::tags::HASDEFAULT;
@@ -34,13 +34,29 @@ pub fn result_to_any(l: &mut Lower, t: TypeId, any: TypeId) -> TypeId {
     }
 }
 
-/// Generates the definition of method `proxy` of `class` at the point of `at` calling `target` on
-/// `this` with its parameters, clause by clause (dotty's `genProxyDefDef`), the call at the
-/// start of `at` without parameters as dotty's spanless trees; a parameter has a default if the
-/// target's has one. Refuses a polymorphic method.
+/// The class of member `m`.
+fn class_of(l: &Lower, m: SymbolId) -> SymbolId {
+    l.u.symbol(m).owner.expect("a member's class")
+}
+
+/// What an exporter calls.
+#[derive(Clone, Copy)]
+pub enum ProxyTarget {
+    /// A member of `this`.
+    Member(SymbolId),
+    /// A constructor, with `new`.
+    Constructor(SymbolId),
+    /// The value of a tree without parameters.
+    Value(TNodeId),
+}
+
+/// Generates the definition of method `proxy` of `class` at the point of `at` calling `target`
+/// with its parameters, clause by clause (dotty's `genProxyDefDef`): a member on `this`, a
+/// constructor with `new`; the call at the start of `at` without parameters as dotty's spanless
+/// trees; a parameter has a default if the target's has one. Refuses a polymorphic method.
 pub fn proxy_def(
     l: &mut Lower,
-    (class, target): (SymbolId, SymbolId),
+    (class, target): (SymbolId, ProxyTarget),
     proxy: SymbolId,
     at: Span,
 ) -> Result<TNodeId> {
@@ -49,7 +65,10 @@ pub fn proxy_def(
     if !l.u.poly_binders(info).is_empty() {
         return unsupported(span, "a @JSExport of a polymorphic method on Scala.js");
     }
-    let defaults = default_params(l, target);
+    let defaults = match target {
+        ProxyTarget::Member(m) | ProxyTarget::Constructor(m) => default_params(l, m),
+        ProxyTarget::Value(_) => Vec::new(),
+    };
     let (mut clauses, mut argss) = (Vec::new(), Vec::new());
     let mut index = 0;
     for (_, params) in l.u.method_clauses(info) {
@@ -74,14 +93,28 @@ pub fn proxy_def(
         0 => Span::new(at.start(), at.end(), at.start()),
         _ => span,
     };
-    let this = l.this(class, call_at);
-    let mut call = l.select(this, target, call_at);
-    let mut tpe = l.u.info(target);
+    let (mut call, method) = match target {
+        ProxyTarget::Member(m) => {
+            let this = l.this(class, call_at);
+            (l.select(this, m, call_at), m)
+        }
+        ProxyTarget::Constructor(ctor) => {
+            let new = l.new_(class_of(l, ctor), call_at);
+            (l.select(new, ctor, call_at), ctor)
+        }
+        ProxyTarget::Value(t) => {
+            let t = l.with_span(t, call_at);
+            let tpt = l.type_tree(l.u.result_type(info), span);
+            return Ok(l.build().def_def(proxy, &[], tpt, Some(t), span));
+        }
+    };
+    let created = matches!(target, ProxyTarget::Constructor(_)).then(|| type_ref(l.u, class_of(l, method)));
+    let mut tpe = l.u.info(method);
     for args in &argss {
         if let Type::Method { result, .. } = *l.u.ty(tpe) {
             tpe = result;
         }
-        call = l.apply(call, args, tpe, call_at);
+        call = l.apply(call, args, created.unwrap_or(tpe), call_at);
     }
     let result = l.u.result_type(info);
     let tpt = l.type_tree(result, span);
