@@ -128,42 +128,6 @@ impl Typer<'_> {
         args.iter().map(|&a| self.tpd.tpe(a)).collect()
     }
 
-    /// Bounds `bounds` intersected with those of type parameter `param` that refer to none of
-    /// `params`.
-    pub fn with_param_bounds(
-        &mut self,
-        bounds: TypeId,
-        param: Option<SymbolId>,
-        params: &[SymbolId],
-    ) -> TypeId {
-        let (Some(param), Some((lo, hi))) = (param, self.u.bounds(bounds)) else {
-            return bounds;
-        };
-        self.complete(param);
-        let info = self.u.info(param);
-        let Some((plo, phi)) = self.u.bounds(info) else { return bounds };
-        let b = self.u.defn();
-        let (any, nothing) = (b.any, b.nothing);
-        let independent = |t: &mut Self, x| !t.refers_to(x, params);
-        let is = |t: &mut Self, x, c| t.u.class_symbol(x) == Some(c);
-        let hi = match (is(self, hi, any), is(self, phi, any) || !independent(self, phi)) {
-            (_, true) => hi,
-            _ if hi == phi => hi,
-            (true, false) => phi,
-            _ if self.u.sym_of(phi) == Some(b.from_java_object) && self.types().frozen_conforms(hi, phi) => {
-                hi
-            }
-            _ => self.u.intern_type(Type::And(hi, phi)),
-        };
-        let lo = match (is(self, lo, nothing), is(self, plo, nothing) || !independent(self, plo)) {
-            (_, true) => lo,
-            _ if lo == plo => lo,
-            (true, false) => plo,
-            _ => self.u.intern_type(Type::Or(lo, plo, false)),
-        };
-        self.u.intern_type(Type::Bounds(lo, hi))
-    }
-
     /// The types bound in pattern `t`, appended to `out`, each with whether it is bound on an
     /// extractor's type arguments (`in_targs`), its bounds known.
     pub fn pattern_types(&self, t: TNodeId, out: &mut Vec<(SymbolId, bool)>, in_targs: bool) {
