@@ -424,6 +424,9 @@ pub struct Typer<'a> {
     pub accessors: inline_accessors::Accessors,
     /// The implicit members of the unit's package objects in each package, once asked for.
     pub package_implicits: FxHashMap<SymbolId, Vec<(SymbolId, SymbolId)>>,
+    /// The implicits each import makes visible, by import index, once seen from classes whose
+    /// completion has ended (dotty's `ImportInfo.importedImplicits`).
+    pub imported_implicits: FxHashMap<usize, Vec<(implicits::candidates::Candidate, String)>>,
     /// The forwarders of each export clause in a class body.
     pub exports: FxHashMap<NodeId, crate::namer::exports::Exported>,
     pub derivations: deriving::Derivations,
@@ -571,6 +574,7 @@ impl<'a> Typer<'a> {
             alias_variances: FxHashMap::default(),
             accessors: Default::default(),
             package_implicits: FxHashMap::default(),
+            imported_implicits: FxHashMap::default(),
             exports: FxHashMap::default(),
             derivations: Default::default(),
             known_pattern_types: FxHashSet::default(),
