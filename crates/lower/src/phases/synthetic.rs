@@ -7,6 +7,7 @@
 use super::case_members::case_members;
 use super::enum_values::enum_value_members;
 use super::mirrors::mirror_support;
+use super::unit_index::UnitIndex;
 use super::value_members::value_members;
 use super::walk::class_defs_inner_first;
 use crate::definitions::{applied, symbol};
@@ -21,19 +22,20 @@ use typer::tpd::{TNodeId, Tree};
 /// capture checking of its file.
 pub fn add_all(l: &mut Lower, root: TNodeId) -> Result<()> {
     let outer = l.u.keeps_captures;
+    let unit = UnitIndex::new(l.tpd, root);
     let added = class_defs_inner_first(l.tpd, root).into_iter().try_for_each(|td| {
         let class = l.tpd.sym(td).expect("a class definition's symbol");
         if let Some(&checked) = l.capture_checked.get(l.file_of(class)) {
             l.u.keeps_captures = checked;
         }
-        add_synthetic_members(l, root, td)
+        add_synthetic_members(l, &unit, td)
     });
     l.u.keeps_captures = outer;
     added
 }
 
-/// Adds the synthetic members of class definition `td` of unit `root`.
-fn add_synthetic_members(l: &mut Lower, root: TNodeId, td: TNodeId) -> Result<()> {
+/// Adds the synthetic members of class definition `td` of the unit `unit` indexes.
+fn add_synthetic_members(l: &mut Lower, unit: &UnitIndex, td: TNodeId) -> Result<()> {
     let class = l.tpd.sym(td).expect("a class definition's symbol");
     let Tree::TypeDef { rhs: template, .. } = *l.tpd.tree(td) else { unreachable!("a class definition") };
     let Tree::Template { constr, parents, self_, body } = *l.tpd.tree(template) else {
@@ -41,12 +43,12 @@ fn add_synthetic_members(l: &mut Lower, root: TNodeId, td: TNodeId) -> Result<()
     };
     let span = l.tpd.span(td);
     let mut members = serializable_object_method(l, class, span)?;
-    members.extend(enum_value_members(l, root, class, span)?);
+    members.extend(enum_value_members(l, class, span)?);
     members.extend(case_members(l, class, span)?);
     members.extend(value_members(l, class, span)?);
     let mirror = match l.u.is_scala2(class) {
         true => None,
-        false => mirror_support(l, root, class, span)?,
+        false => mirror_support(l, unit, class, span)?,
     };
     if members.is_empty() && mirror.is_none() {
         return Ok(());
