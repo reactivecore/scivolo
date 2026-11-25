@@ -5,7 +5,7 @@
 
 use super::Gen;
 use lower::Result;
-use sjsir::{Tree, TreeKind};
+use sjsir::{Position, Tree, TreeKind};
 use syntax::ast::Span;
 use tasty::SymbolId;
 use typer::tpd::{TNodeId, Tree as T};
@@ -19,15 +19,16 @@ pub struct PrimaryParts {
 }
 
 /// A secondary constructor of a JS class split around its call of another constructor of the
-/// class: its parameters, the statements before, the called constructor and its arguments, the
-/// statements after (dotty's `SplitSecondaryJSCtor`).
+/// class: its parameters, the statements before, the called constructor and its arguments, none
+/// for a default one, the statements after, its position (dotty's `SplitSecondaryJSCtor`).
 pub struct SecondaryCtor {
     pub sym: SymbolId,
     pub params: Vec<SymbolId>,
     pub before: Vec<Tree>,
     pub target: SymbolId,
-    pub args: Vec<Tree>,
+    pub args: Vec<Option<Tree>>,
     pub after: Vec<Tree>,
+    pub pos: Position,
 }
 
 impl Gen<'_, '_> {
@@ -94,6 +95,7 @@ impl Gen<'_, '_> {
             target: sym,
             args: Vec::new(),
             after: Vec::new(),
+            pos: self.pos_of(dd),
         };
         let mut called = false;
         for t in stats {
@@ -102,7 +104,11 @@ impl Gen<'_, '_> {
             {
                 ctor.target = self.l.tpd.sym(fun).expect("a constructor");
                 let args = self.l.tpd.items(args).to_vec();
-                ctor.args = self.gen_args(ctor.target, &args)?;
+                let defaults: Vec<bool> = args.iter().map(|&a| self.is_js_default_param_call(a)).collect();
+                let given: Vec<TNodeId> =
+                    args.into_iter().filter(|&a| !self.is_js_default_param_call(a)).collect();
+                let mut given = self.gen_args(ctor.target, &given)?.into_iter();
+                ctor.args = defaults.into_iter().map(|d| if d { None } else { given.next() }).collect();
                 called = true;
                 continue;
             }

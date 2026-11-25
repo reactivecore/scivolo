@@ -81,6 +81,11 @@ impl Exported {
         self.params.len() - usize::from(self.has_repeated())
     }
 
+    /// The default getter of parameter `i`, if it has a default argument.
+    pub fn default_getter(&self, i: usize) -> Option<SymbolId> {
+        self.defaults.get(i).copied().flatten()
+    }
+
     /// Tells whether parameter `i` has a default argument (dotty's `hasDefaultAt`).
     pub fn has_default_at(&self, i: usize) -> bool {
         self.defaults.get(i).is_some_and(Option::is_some)
@@ -153,7 +158,7 @@ impl Gen<'_, '_> {
 
         let undefined = Box::new(tree(TreeKind::Undefined));
         let cond = tree(TreeKind::BinaryOp { op: BinaryOp::RefEq, lhs: Box::new(arg), rhs: undefined });
-        let default = self.call_default_getter(exported, getter, prev, pos)?;
+        let default = self.call_default_getter(exported, getter, prev, (pos, pos))?;
         let tpe = unboxed.tpe();
         Ok(tree(TreeKind::If {
             cond: Box::new(cond),

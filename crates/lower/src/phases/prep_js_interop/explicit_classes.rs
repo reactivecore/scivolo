@@ -8,6 +8,7 @@ use super::explicit_locals::add_locals;
 use super::explicit_news::wrap_news;
 use super::is_js_type;
 use crate::definitions::{applied, symbol, type_ref};
+use crate::phases::getters::is_param_accessor;
 use crate::{Lower, Result, unsupported};
 use syntax::ast::Span;
 use tasty::tags::{ARTIFACT, SYNTHETIC};
@@ -68,8 +69,10 @@ fn add_fields(l: &mut Lower, td: TNodeId, class: SymbolId) -> Result<()> {
                 if is_js_type(l, class) || l.u.is_trait(class) {
                     return unsupported(l.tpd.span(stat), "a JS class in a JS class or a trait on Scala.js");
                 }
-                let previous = out.last().map(|&p| l.tpd.span(p)).filter(|s| s.exists());
-                let at = Span::at(previous.unwrap_or(l.tpd.span(template)).end());
+                let accessor = |l: &Lower, p: TNodeId| l.tpd.sym(p).is_some_and(|s| is_param_accessor(l, s));
+                let previous = out.iter().rev().find(|&&p| !accessor(l, p)).map(|&p| l.tpd.span(p));
+                let previous = previous.filter(|s| s.exists());
+                let at = Span::at(previous.map_or_else(|| params_end(l, constr), |p| p.end()));
                 out.push(js_class_field(l, (class, c), (stat, at))?);
             }
             Some(c) if l.u.is_static_module(class) && is_js_type(l, class) && js_class_of(l, c) => {
@@ -84,6 +87,17 @@ fn add_fields(l: &mut Lower, td: TNodeId, class: SymbolId) -> Result<()> {
         l.tpd.get_mut(template).tree = Tree::Template { constr, parents, self_, body };
     }
     Ok(())
+}
+
+/// The end of the parameters of primary constructor `constr`, past their closing parenthesis as
+/// dotty's span of the constructor ends.
+fn params_end(l: &Lower, constr: TNodeId) -> syntax::source::Offset {
+    let end = l.tpd.span(constr).end();
+    let (file, at) = l.sources.locate(end);
+    match file.text.as_bytes().get(at as usize) {
+        Some(b')') => end + 1,
+        _ => end,
+    }
 }
 
 /// Generates at `span` the field `C$jsname` of `class` holding the JS class value of its inner JS

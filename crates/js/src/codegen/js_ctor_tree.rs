@@ -4,8 +4,9 @@
 //! constructor, each run if the chosen constructor calls it (dotty's `ConstructorTree`,
 //! `genJSClassCtorBody`).
 
-use super::Gen;
 use super::js_ctor_parts::SecondaryCtor;
+use super::js_dispatch::Exported;
+use super::{Gen, unsupported};
 use lower::Result;
 use sjsir::{BinaryOp, LocalName, Position, Tree, TreeKind, Type};
 use tasty::SymbolId;
@@ -71,11 +72,39 @@ impl Gen<'_, '_> {
             stats.push(self.ctor_pre_stats(c, (&ctor.params, secondaries), chosen)?);
         }
         stats.extend(ctor.before.iter().cloned());
+        let mut normal = Vec::new();
         for (&param, arg) in target_params.iter().zip(&ctor.args) {
-            let lhs = Box::new(self.var_ref(param, chosen.pos.clone())?);
-            stats.push(Tree::new(TreeKind::Assign { lhs, rhs: Box::new(arg.clone()) }, chosen.pos.clone()));
+            let rhs = match arg {
+                Some(arg) => arg.clone(),
+                None => self.default_ctor_arg((ctor, target_params), normal.len(), (&normal, chosen.pos))?,
+            };
+            let lhs = self.var_ref(param, chosen.pos.clone())?;
+            if !self.is_capture_param(param) {
+                normal.push(lhs.clone());
+            }
+            stats.push(Tree::new(
+                TreeKind::Assign { lhs: Box::new(lhs), rhs: Box::new(rhs) },
+                chosen.pos.clone(),
+            ));
         }
         Ok(if_overload(node, Tree::block(stats, chosen.pos.clone()), chosen))
+    }
+
+    /// Calls the default getter of argument `index`, but the class captures, of the constructor
+    /// `ctor` calls, of parameters `params`, of the previous arguments `prev`, an outer instance
+    /// at `outer_at` (dotty's `genCallDefaultGetter` of `preStats`).
+    fn default_ctor_arg(
+        &mut self,
+        (ctor, params): (&SecondaryCtor, &[SymbolId]),
+        index: usize,
+        (prev, outer_at): (&[Tree], &Position),
+    ) -> Result<Tree> {
+        let captured: Vec<bool> = params.iter().map(|&p| self.is_capture_param(p)).collect();
+        let exported = Exported::of_kept(self, ctor.target, &captured)?;
+        let Some(getter) = exported.default_getter(index) else {
+            return unsupported(syntax::ast::Span::NONE, "a default argument without getter on Scala.js");
+        };
+        self.call_default_getter(&exported, getter, prev, (&ctor.pos, outer_at))
     }
 
     /// Generates the statements of secondary constructor `node` and of those calling it after
