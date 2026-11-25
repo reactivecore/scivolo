@@ -1,6 +1,7 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/core/Definitions.scala
 //   compiler/src/dotty/tools/dotc/core/SymDenotations.scala
+//   compiler/src/dotty/tools/dotc/typer/Typer.scala
 use super::Typer;
 use super::find_ref::Name;
 use crate::ctx::{Level, LevelId};

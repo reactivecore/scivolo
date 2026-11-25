@@ -49,6 +49,6 @@ pub fn qualify_synchronized(l: &mut Lower, sel: TNodeId) -> Result<()> {
     let span = l.tpd.span(sel);
     match crate::phases::ident_prefix::qualify(l, sel, span) {
         true => Ok(()),
-        false => unsupported(l.tpd.span(sel), "`synchronized` on a prefix other than `this` or an object"),
+        false => unsupported(span, "`synchronized` on a prefix other than `this` or an object"),
     }
 }
