@@ -23,7 +23,7 @@ pub const KNOWN_JAVA: [&str; 3] = ["java.lang.Object", "java.lang.Comparable", "
 
 impl Typer<'_> {
     /// The names of all bindings dotty's hint may suggest in `ctx`, and more; `None` where they
-    /// are not all known, as in a named package or with members of the JDK.
+    /// are not all known, as with members of the JDK.
     pub fn candidates(&mut self, ctx: Ctx) -> Option<Vec<String>> {
         let mut script: Vec<SymbolId> = self.syms.flags.keys().copied().collect();
         script.extend(self.syms.by_tree.values().copied());
@@ -35,9 +35,6 @@ impl Typer<'_> {
         while let Some(l) = level {
             match self.levels.get(l) {
                 Level::Scope(entries) => names.extend(entries.iter().map(|(n, _)| n.clone())),
-                &Level::Members(p) if p != self.u.root() && self.u.symbol(p).kind == Kind::Package => {
-                    return None;
-                }
                 &Level::Members(owner) => sites.push(owner),
                 &Level::Import(i) => {
                     let info = self.import_info(i)?;

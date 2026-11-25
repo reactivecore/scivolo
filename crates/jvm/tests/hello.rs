@@ -19,6 +19,18 @@ fn compile_all(name: &str, sources: &[PathBuf]) -> (PathBuf, Output) {
 }
 
 #[test]
+fn type_check_errors_in_named_packages_give_dotty_s_hints() {
+    runs_on_the_jvm("packagedtypecheckerrors", "p.Test");
+}
+
+#[test]
+fn type_check_errors_of_a_name_dotty_may_hint_at_without_the_hint_are_refused() {
+    let code = "object Tce:\n  def main(args: Array[String]) =\n    \
+                println(scala.compiletime.testing.typeCheckErrors(\"Optin(1)\"))\n";
+    refuses("tcehint", code, "the typer does not support");
+}
+
+#[test]
 fn a_new_array_of_an_applied_higher_kinded_parameter_without_a_class_tag_is_refused() {
     let code = "object Hknotag:\n  def make[F[_]](n: Int): Array[F[Int]] = new Array[F[Int]](n)\n";
     refuses("hknotag", code, "new Array of an element erased to Object without a ClassTag in scope");
