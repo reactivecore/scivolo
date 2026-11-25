@@ -31,3 +31,17 @@ fn large_map_of_sets_of_constants() {
     let Some(steps) = steps(&text) else { return };
     assert!(steps < 20_000_000, "took {steps} steps");
 }
+
+/// Nested operators on `Int`s whose innermost argument is a `BigInt`, as `2 * (1 + (3 * big))`:
+/// each call fails before its qualifier is converted.
+#[test]
+fn nested_calls_failing_before_a_qualifier_view() {
+    let mut e = "big".to_owned();
+    for i in 0..8 {
+        e = format!("{} {} ({e})", i % 5 + 1, if i % 2 == 0 { "*" } else { "+" });
+    }
+    let text = format!("object Nested {{\n  val big = BigInt(5)\n  val n = {e}\n}}\n");
+    let Some(steps) = steps(&text) else { return };
+    eprintln!("steps {steps}");
+    assert!(steps < 20_000_000, "took {steps} steps");
+}

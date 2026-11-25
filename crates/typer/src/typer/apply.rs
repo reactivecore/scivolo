@@ -26,9 +26,7 @@ impl Typer<'_> {
         let fun_proto =
             super::protos::FunProto { args: arg_ids, ctx, typed: None, pt, deep: false, dual, using };
         self.protos.push(fun_proto);
-        let call = Call { id, fun, proto, pt, fun_ctx, plain_ctx, ctx };
-        let f = self.typed_callee(fun, Pt::Fun(proto), fun_ctx);
-        self.call_or_viewed(call, f)
+        self.typed_application(Call { id, fun, proto, pt, fun_ctx, plain_ctx, ctx })
     }
 
     /// Types call `call` of its function typed as `f`.

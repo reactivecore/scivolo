@@ -16,12 +16,15 @@ use syntax::ast::NodeId;
 use tasty::{SymbolId, TypeId};
 use trial::CallTrial;
 
-/// The selections whose qualifier view waits for their call to fail, and those retyped with one.
+/// The selections whose qualifier view waits for their call to fail, those retyped with one, and
+/// those whose call failed while the outermost application open was typed.
 #[derive(Default)]
 pub struct LateViews {
     calls: FxHashSet<NodeId>,
     deferred: FxHashMap<NodeId, Deferred>,
     forced: FxHashMap<NodeId, (TNodeId, QualifierView)>,
+    failed: FxHashSet<NodeId>,
+    open: usize,
 }
 
 /// A selection `qual.name` of members `syms` as seen from `prefix`, called with arguments.
@@ -94,7 +97,7 @@ impl Typer<'_> {
     /// `choose_reference` does; if none applies to the arguments of `pt` and the selection's
     /// qualifier view was deferred, as `1.max(big)` with `big: BigInt`, the choice is undone
     /// and the view tried, to be typed with if it applies (dotty's `adaptOverloaded` falling back
-    /// to `tryInsertImplicitOnQualifier`).
+    /// to `tryInsertImplicitOnQualifier`). A choice that failed before is not tried again.
     pub fn chosen_or_viewed(
         &mut self,
         id: NodeId,
@@ -109,12 +112,15 @@ impl Typer<'_> {
                 .choose_reference(id, (syms, Some(prefix)), pt, ctx)
                 .map_or_else(Chosen::Unchosen, Chosen::Sym);
         };
-        let trial = CallTrial::start(self, proto);
-        if let Ok(sym) = self.choose_reference(id, (syms, Some(prefix)), pt, ctx) {
-            self.late_views.deferred.insert(id, d);
-            return Chosen::Sym(sym);
+        if !self.late_views.failed.contains(&id) {
+            let trial = CallTrial::start(self, proto);
+            if let Ok(sym) = self.choose_reference(id, (syms, Some(prefix)), pt, ctx) {
+                self.late_views.deferred.insert(id, d);
+                return Chosen::Sym(sym);
+            }
+            trial.undo(self, proto);
+            self.late_views.failed.insert(id);
         }
-        trial.undo(self, proto);
 
         if let Some(view) = self.qualifier_view(d.qual, (d.prefix, &d.syms), &d.name, pt, d.ctx) {
             self.late_views.forced.insert(id, (d.qual, view));
@@ -123,9 +129,22 @@ impl Typer<'_> {
         self.choose_reference(id, (syms, Some(prefix)), pt, ctx).map_or_else(Chosen::Unchosen, Chosen::Sym)
     }
 
+    /// Types application `call`, a qualifier view of its function deferred until the call fails.
+    /// A call that failed is not tried again while the outermost application is typed.
+    pub fn typed_application(&mut self, call: Call) -> TNodeId {
+        self.late_views.open += 1;
+        let f = self.typed_callee(call.fun, Pt::Fun(call.proto), call.fun_ctx);
+        let tree = self.call_or_viewed(call, f);
+        self.late_views.open -= 1;
+        if self.late_views.open == 0 {
+            self.late_views.failed.clear();
+        }
+        tree
+    }
+
     /// Types `fun`, the function of a call, with expected type `pt`, a selection's qualifier
     /// view deferred until the call fails.
-    pub fn typed_callee(&mut self, fun: NodeId, pt: Pt, ctx: Ctx) -> TNodeId {
+    fn typed_callee(&mut self, fun: NodeId, pt: Pt, ctx: Ctx) -> TNodeId {
         let fresh = self.late_views.calls.insert(fun);
         let f = self.typed(fun, pt, ctx);
         if fresh {
@@ -138,14 +157,17 @@ impl Typer<'_> {
     /// view was deferred and the call fails, as `n.max(big)` with `n: Int` and `big: BigInt`,
     /// the call is undone, and typed again on the qualifier converted or as an extension call if
     /// a view applies (dotty's `tryWithImplicitOnQualifier`).
-    pub fn call_or_viewed(&mut self, call: Call, f: TNodeId) -> TNodeId {
+    fn call_or_viewed(&mut self, call: Call, f: TNodeId) -> TNodeId {
         let Some(d) = self.late_views.deferred.remove(&call.fun) else { return self.typed_call(call, f) };
-        let trial = CallTrial::start(self, call.proto);
-        let tree = self.typed_call(call, f);
-        if !trial.failed(self, tree) {
-            return tree;
+        if !self.late_views.failed.contains(&call.fun) {
+            let trial = CallTrial::start(self, call.proto);
+            let tree = self.typed_call(call, f);
+            if !trial.failed(self, tree) {
+                return tree;
+            }
+            trial.undo(self, call.proto);
+            self.late_views.failed.insert(call.fun);
         }
-        trial.undo(self, call.proto);
 
         let pt = Pt::Fun(call.proto);
         let f = match self.qualifier_view(d.qual, (d.prefix, &d.syms), &d.name, pt, d.ctx) {
