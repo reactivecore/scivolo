@@ -78,7 +78,7 @@ impl Typer<'_> {
         if let (Some((_, first)), Some(f)) = (&mut self.checked_code, first_refusal) {
             *first = Some(first.unwrap_or(mark).min(f).min(mark));
         }
-        self.diags.items.truncate(mark);
+        self.retract_diags(mark);
         self.erasure_diags.items.truncate(erasure_mark);
         match errors {
             0 => Ok(typed),

@@ -173,6 +173,19 @@ fn refusals_of_completions_in_retracted_attempts_are_kept() {
 }
 
 #[test]
+fn errors_of_completions_in_type_checked_code_are_kept() {
+    let Some(mut u) = universe() else { return };
+    let text = "import scala.compiletime.testing.typeChecks
+        object O { val ok = typeChecks(\"P.m\") }
+        object P { def m = { val s: String = 1; s } }";
+    let typed = type_unit(&mut u, &mut Units::default(), "c.scala", text);
+    assert!(
+        typed.as_ref().is_err_and(|e| e.starts_with("type errors") && e.contains("Required: String")),
+        "{typed:?}"
+    );
+}
+
+#[test]
 fn overloads_ambiguous_with_an_apply_of_a_result() {
     let Some(mut u) = universe() else { return };
     let mut units = Units::default();
