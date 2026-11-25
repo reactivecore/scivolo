@@ -7,6 +7,7 @@
 use super::export_destinations::check_static_fields_first;
 use super::export_infos::{Destination, ExportInfo, exports_of, is_js_property};
 use super::export_nested::nested_exporters;
+use super::export_overrides::{NewExporter, check_overrides};
 use super::export_proxies::{ProxyTarget, default_params, proxy_def, result_to_any};
 use super::is_js_type;
 use crate::definitions::{symbol, type_ref};
@@ -113,6 +114,7 @@ fn export_defs(l: &mut Lower, class: SymbolId, sym: SymbolId, info: &ExportInfo)
         }
         false => any,
     };
+    check_overrides(l, &NewExporter { name: &name, target: sym, class }, info.span);
     let exporter = l.u.define(symbol(&name, Kind::Def, class, copied));
     l.u.set_info(exporter, exp_info);
     l.coords.insert(exporter, info.span);
