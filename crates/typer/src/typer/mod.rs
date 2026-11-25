@@ -123,6 +123,7 @@ mod java_members;
 mod java_objects;
 mod jdk_members;
 mod kept_trees;
+mod late_views;
 mod lift;
 mod linter;
 mod literals;
@@ -354,6 +355,8 @@ pub struct Typer<'a> {
     /// The term member each qualifier being typed is selected for, and what is expected of the
     /// member (dotty's `SelectionProto`).
     pub selected_members: FxHashMap<NodeId, (syntax::names::Name, Pt)>,
+    /// The selections whose qualifier view is tried after their call fails.
+    pub late_views: late_views::LateViews,
     /// The qualifiers being typed for a call of their member, innermost last.
     pub selection_protos: Vec<implicits::SelectionProto>,
     /// The `new`s of parent calls (dotty's `noCheckNews`).
@@ -543,6 +546,7 @@ impl<'a> Typer<'a> {
             extension_receivers: Default::default(),
             preset_refs: FxHashMap::default(),
             selected_members: FxHashMap::default(),
+            late_views: Default::default(),
             selection_protos: Vec::new(),
             parent_news: Default::default(),
             annotation_news: Default::default(),

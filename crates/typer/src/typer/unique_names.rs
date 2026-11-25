@@ -18,6 +18,26 @@ pub struct UniqueOrder {
     syms: Vec<(SymbolId, usize)>,
 }
 
+/// The lengths of a `UniqueOrder` at one point.
+pub struct UniqueMark {
+    met: usize,
+    syms: usize,
+}
+
+impl UniqueOrder {
+    pub fn mark(&self) -> UniqueMark {
+        UniqueMark { met: self.met.len(), syms: self.syms.len() }
+    }
+
+    /// Forgets the names met and the symbols recorded after `mark`.
+    pub fn rollback(&mut self, mark: UniqueMark) {
+        for key in self.met.drain(mark.met.min(self.met.len())..) {
+            self.seen.remove(&key);
+        }
+        self.syms.truncate(mark.syms);
+    }
+}
+
 impl Typer<'_> {
     /// Makes `prefix` followed by the next number for it in the file of `span`.
     pub fn fresh_name(&mut self, span: Span, prefix: &str) -> Name {

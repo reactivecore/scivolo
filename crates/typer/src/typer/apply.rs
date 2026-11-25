@@ -2,6 +2,7 @@
 //   compiler/src/dotty/tools/dotc/typer/Applications.scala
 //! Applications `f(args)` (dotty's `typedApply`).
 
+use super::late_views::Call;
 use super::varargs::Varargs;
 use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
@@ -25,7 +26,12 @@ impl Typer<'_> {
         let fun_proto =
             super::protos::FunProto { args: arg_ids, ctx, typed: None, pt, deep: false, dual, using };
         self.protos.push(fun_proto);
-        let f = self.typed(fun, Pt::Fun(proto), fun_ctx);
+        self.typed_application(Call { id, fun, proto, pt, fun_ctx, plain_ctx, ctx })
+    }
+
+    /// Types call `call` of its function typed as `f`.
+    pub fn typed_call(&mut self, call: Call, f: TNodeId) -> TNodeId {
+        let Call { id, fun, proto, pt, plain_ctx, ctx, .. } = call;
         let fun_ctx = plain_ctx;
         let once = !matches!(self.ast.tree(fun), Tree::Apply { .. });
         if self.protos[proto].args.is_empty() && once && self.drops_empty_args(f) {
@@ -278,28 +284,6 @@ impl Typer<'_> {
             }
             Err(what) => self.unsupported(id, what),
         }
-    }
-
-    /// Whether argument `a` is a sequence passed to a repeated parameter, `xs*` or `p = xs*`.
-    pub fn is_sequence_arg(&self, a: NodeId) -> bool {
-        match *self.ast.tree(a) {
-            Tree::NamedArg { arg, .. } => self.is_sequence_arg(arg),
-            Tree::Typed { tpt, .. } => {
-                matches!(*self.ast.tree(tpt), Tree::Ident { name } if self.text(name.name) == "_*")
-            }
-            _ => false,
-        }
-    }
-
-    /// Types sequence argument `a`, named or not, passed to a repeated parameter of element type
-    /// `elem`, as `pretyped_sequence_arg` does with `pre`, its value typed by overload resolution.
-    pub fn named_sequence_arg(&mut self, a: NodeId, pre: Option<TNodeId>, elem: TypeId, ctx: Ctx) -> TNodeId {
-        let Tree::NamedArg { name, arg } = *self.ast.tree(a) else {
-            return self.pretyped_sequence_arg(a, pre, elem, ctx);
-        };
-        let arg = self.pretyped_sequence_arg(arg, pre, elem, ctx);
-        let tpe = self.tpd.get(arg).tpe;
-        self.tpd.node(T::NamedArg { name, arg }, self.ast.span(a), tpe, None)
     }
 
     /// The parameters of the value clauses of script method `method` that `f` applies.

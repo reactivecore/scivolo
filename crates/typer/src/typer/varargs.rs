@@ -5,7 +5,7 @@ use super::harmonize::Before;
 use super::{Pt, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
-use syntax::ast::NodeId;
+use syntax::ast::{NodeId, Tree};
 use tasty::{SymbolId, TypeId};
 
 /// The repeated parameter of a call, whose arguments become one sequence literal.
@@ -59,5 +59,27 @@ impl Typer<'_> {
             self.note_spreads(expr, ctx);
         }
         Ok(arg)
+    }
+
+    /// Whether argument `a` is a sequence passed to a repeated parameter, `xs*` or `p = xs*`.
+    pub fn is_sequence_arg(&self, a: NodeId) -> bool {
+        match *self.ast.tree(a) {
+            Tree::NamedArg { arg, .. } => self.is_sequence_arg(arg),
+            Tree::Typed { tpt, .. } => {
+                matches!(*self.ast.tree(tpt), Tree::Ident { name } if self.text(name.name) == "_*")
+            }
+            _ => false,
+        }
+    }
+
+    /// Types sequence argument `a`, named or not, passed to a repeated parameter of element type
+    /// `elem`, as `pretyped_sequence_arg` does with `pre`, its value typed by overload resolution.
+    pub fn named_sequence_arg(&mut self, a: NodeId, pre: Option<TNodeId>, elem: TypeId, ctx: Ctx) -> TNodeId {
+        let Tree::NamedArg { name, arg } = *self.ast.tree(a) else {
+            return self.pretyped_sequence_arg(a, pre, elem, ctx);
+        };
+        let arg = self.pretyped_sequence_arg(arg, pre, elem, ctx);
+        let tpe = self.tpd.get(arg).tpe;
+        self.tpd.node(T::NamedArg { name, arg }, self.ast.span(a), tpe, None)
     }
 }
