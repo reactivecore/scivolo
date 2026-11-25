@@ -4,7 +4,8 @@
 //! `genProxyDefDef`, `finalResultTypeToAny`).
 
 use crate::definitions::{symbol, type_ref};
-use crate::{Lower, Result, unsupported};
+use crate::phases::super_accessors::type_params;
+use crate::{Lower, Result};
 use syntax::ast::Span;
 use tasty::tags::HASDEFAULT;
 use tasty::{Flags, Kind, SymbolId, Type, TypeId};
@@ -53,7 +54,8 @@ pub enum ProxyTarget {
 /// Generates the definition of method `proxy` of `class` at the point of `at` calling `target`
 /// with its parameters, clause by clause (dotty's `genProxyDefDef`): a member on `this`, a
 /// constructor with `new`; the call at the start of `at` without parameters as dotty's spanless
-/// trees; a parameter has a default if the target's has one. Refuses a polymorphic method.
+/// trees; a parameter has a default if the target's has one; of a polymorphic method, with type
+/// parameters of its own passed on.
 pub fn proxy_def(
     l: &mut Lower,
     (class, target): (SymbolId, ProxyTarget),
@@ -62,9 +64,7 @@ pub fn proxy_def(
 ) -> Result<TNodeId> {
     let span = Span::new(at.point(), at.end(), at.point());
     let info = l.u.info(proxy);
-    if !l.u.poly_binders(info).is_empty() {
-        return unsupported(span, "a @JSExport of a polymorphic method on Scala.js");
-    }
+    let (tparams, info) = type_params(l, proxy, info);
     let defaults = match target {
         ProxyTarget::Member(m) | ProxyTarget::Constructor(m) => default_params(l, m),
         ProxyTarget::Value(_) => Vec::new(),
@@ -110,6 +110,13 @@ pub fn proxy_def(
     };
     let created = matches!(target, ProxyTarget::Constructor(_)).then(|| type_ref(l.u, class_of(l, method)));
     let mut tpe = l.u.info(method);
+    if let Some(poly) = l.u.poly(tpe).filter(|_| !tparams.is_empty()) {
+        let (binder, names, result) = (poly.binder, poly.names(), poly.result);
+        let targs: Vec<TypeId> = tparams.iter().map(|&t| l.u.intern_type(Type::Sym(None, t))).collect();
+        tpe = l.u.subst(result, binder, &names, &targs);
+        let trees: Vec<TNodeId> = targs.iter().map(|&t| l.type_tree(t, call_at)).collect();
+        call = l.build().type_apply(call, &trees, tpe, call_at);
+    }
     for args in &argss {
         if let Type::Method { result, .. } = *l.u.ty(tpe) {
             tpe = result;
@@ -118,6 +125,8 @@ pub fn proxy_def(
     }
     let result = l.u.result_type(info);
     let tpt = l.type_tree(result, span);
-    let clauses: Vec<&[TNodeId]> = clauses.iter().map(Vec::as_slice).collect();
+    let tdefs: Vec<TNodeId> = tparams.iter().map(|&t| l.type_param_def(t, span)).collect();
+    let tclause = Some(tdefs.as_slice()).filter(|t| !t.is_empty());
+    let clauses: Vec<&[TNodeId]> = tclause.into_iter().chain(clauses.iter().map(Vec::as_slice)).collect();
     Ok(l.build().def_def(proxy, &clauses, tpt, Some(call), span))
 }
