@@ -168,7 +168,8 @@ fn a_member_of_both_sides_of_an_intersection_is_the_one_its_base_classes_list_fi
     let Some((mut u, _)) = with_jar("tests/macros/lib/legacy33.jar") else { return };
     let (tree, stubs) = read_file(&mut u, "legacy/Legacy.tasty").unwrap();
     assert!(stubs.is_empty(), "{stubs:?}");
-    assert!(tree.contains("(Select 2820..2826@2822 sym=\"legacy.Shown.name#()\""), "{tree}");
+    assert!(tree.contains("sym=\"legacy.Shown.name#()\""), "{tree}");
+    assert!(!tree.contains("sym=\"legacy.Named.name#()\""), "{tree}");
 }
 
 #[test]

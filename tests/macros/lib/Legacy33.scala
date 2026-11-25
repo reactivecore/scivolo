@@ -68,6 +68,19 @@ object Legacy:
     val none: Option[Marker] = None
     Expr(none.isEmpty)
 
+  inline def counted: Int = ${ countedImpl }
+  def countedImpl(using Quotes): Expr[Int] =
+    val once = new Iterator[Int]:
+      private var spent = false
+      def hasNext: Boolean = !spent
+      def next(): Int = { spent = true; 7 }
+    Expr(once.sum)
+
+  def lined: Int = Here.line
+
+  inline def reached: Int = ${ reachedImpl }
+  def reachedImpl(using Quotes): Expr[Int] = Expr(lined)
+
   inline def joint: Int = ${ jointImpl }
   def jointImpl(using Quotes): Expr[Int] =
     val p: Named & Shown = new Named with Shown { def name: String = "abc" }

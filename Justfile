@@ -443,6 +443,18 @@ jvm-dep dep file:
     out=tmp/jvm-dep/$(basename '{{ file }}' .scala); rm -rf "$out"
     target/release/scivolo-jvm "${args[@]}" -d "$out" '{{ file }}'
 
+# Compile Scala files `files` with scivolo-jvm against the colon-separated class path in file
+# `cp_file` (e.g. sbt's `export Test/dependencyClasspath`) into tmp/jvm-cp/.
+[positional-arguments]
+jvm-cp cp_file +files:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cargo build -q --release -p scivolo-jvm
+    args=(); IFS=: read -ra entries < "$1"; for j in "${entries[@]}"; do args+=(--cp "$j"); done
+    shift
+    rm -rf tmp/jvm-cp
+    target/release/scivolo-jvm "${args[@]}" -d tmp/jvm-cp "$@"
+
 # Compile tests/from-tasty-libs with scivolo-jvm against the JVM-only jars of play-json 3.0.6 and
 # usql 0.6.0 (coursier), their macros lowered from TASTy in a fresh cache, and run each on
 # `java -Xverify:all` against what dotty prints. Needs the network on first use. Not in `ci`.
@@ -915,7 +927,7 @@ legacy-fixture:
     scala-cli --power compile --quiet --scala 3.3.3 --server=false \
         --scalac-option -sourceroot --scalac-option {{ justfile_directory() }} \
         --workspace tmp/macro-fixture/ws33 -d tmp/macro-fixture/out33 \
-        tests/macros/lib/Legacy33.scala tests/macros/lib/legacy/Marker.java
+        tests/macros/lib/Legacy33.scala tests/macros/lib/legacy/Here.scala tests/macros/lib/legacy/Marker.java
     javac --release 17 -d tmp/macro-fixture/out33 tests/macros/lib/legacy/Marker.java
     cp tests/macros/lib/legacy/Messages.properties tmp/macro-fixture/out33/legacy/
     (cd tmp/macro-fixture/out33 && zip -q -X -r {{ justfile_directory() }}/tests/macros/lib/legacy33.jar . -i '*/' '*.tasty' '*.class' '*.properties')

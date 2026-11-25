@@ -14,7 +14,7 @@ use syntax::names::{FreshNames, Names};
 use syntax::source::Sources;
 use tasty::Universe;
 use typer::Fallback;
-use typer::inlining::{AnnotationCall, Annotations, Expanded, Lent, MacroCall, MacroError, Macros};
+use typer::inlining::{AnnotationCall, Annotations, Expanded, Lent, MacroCall, MacroError, Macros, Quoted};
 use typer::tpd::Tpd;
 
 /// The refusal of a macro call in a file read from TASTy.
@@ -81,12 +81,29 @@ fn lowered(u: &mut Universe, top: &str) -> Result<Vec<NirFile>, String> {
         .map_err(|e| format!("the lowering does not support {}{}", e.what, at_point(&located, e.at)))
 }
 
-/// The macros of a file read from TASTy: none expands.
+/// The macros of a file read from TASTy: each call expands to a throw of its refusal, which
+/// refuses the macro running the file's code only where it reaches the call, as the call of
+/// `Position.here` in a method of ScalaTest's `Assertions` that its `fail` macro does not call.
 struct Nested;
 
 impl Macros for Nested {
-    fn expand(&mut self, _: Lent<'_>, _: &MacroCall, _: &Annotations) -> Result<Expanded, MacroError> {
-        Err(MacroError::Unsupported(NESTED_MACRO.into()))
+    fn expand(
+        &mut self,
+        (u, tpd, names, _): Lent<'_>,
+        call: &MacroCall,
+        _: &Annotations,
+    ) -> Result<Expanded, MacroError> {
+        let reason = format!("{NESTED_MACRO} ({})", u.full_name(call.method));
+        let throw = typer::unpickle::throw_unsupported(u, tpd, names, &reason)
+            .map_err(|what| MacroError::Unsupported(what.into()))?;
+        let exprs = vec![Quoted::Tree(throw)];
+        Ok(Expanded {
+            exprs,
+            results: vec![0],
+            warnings: Vec::new(),
+            found: Vec::new(),
+            annotations: Default::default(),
+        })
     }
 
     fn expand_annotation(
