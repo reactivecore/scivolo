@@ -83,6 +83,9 @@ impl Gen<'_, '_> {
 
     /// Tells whether the class of binary name `binary` is a JS type.
     pub fn is_js_type_named(&mut self, binary: &str) -> bool {
+        if self.unit_js_classes.contains(binary) {
+            return true;
+        }
         match self.l.u.class_of_binary_name(binary) {
             Some(c) => self.is_js_type(c),
             None => false,
@@ -102,8 +105,8 @@ impl Gen<'_, '_> {
     /// Determines how member `m` of a JS type is called (dotty's `JSCallingConvention.of`):
     /// `@JSBracketAccess`, `@JSBracketCall`, `apply` as a call, an operator by its name, a
     /// property (a value, a method without parameter lists, a setter) or a method, by its
-    /// `@JSName` or its name. Refuses a `@JSName` this reader has no literal of (of a Scala 2
-    /// library, or computed).
+    /// `@JSName` or its name; the field of a JS class's value a property of the class's JS name.
+    /// Refuses a `@JSName` this reader has no literal of (of a Scala 2 library, or computed).
     pub fn convention(&mut self, m: SymbolId, at: Span) -> Result<Convention> {
         if self.l.u.is_annotated(m, JS_BRACKET_ACCESS_ANNOT) {
             return Ok(Convention::BracketAccess);
@@ -112,6 +115,10 @@ impl Gen<'_, '_> {
             return Ok(Convention::BracketCall);
         }
         let name = self.l.u.symbol(m).name.clone();
+        if self.l.js_class_fields.contains_key(&m) {
+            let js_name = self.js_name(m, at)?;
+            return Ok(Convention::Property(js_name));
+        }
         if self.l.u.is_annotated(m, JS_NAME_ANNOT) {
             let Some(js_name) = self.l.u.annotation_literal(m, JS_NAME_ANNOT) else {
                 return unsupported(
@@ -139,6 +146,11 @@ impl Gen<'_, '_> {
         }
         let js_name = name.strip_suffix(name_kinds::SETTER_SUFFIX).unwrap_or(&name).to_owned();
         Ok(self.property_or_method(m, js_name))
+    }
+
+    /// Tells whether `m` is a JS getter or setter (dotty's `isJSProperty`).
+    pub fn is_js_property(&mut self, m: SymbolId) -> bool {
+        matches!(self.property_or_method(m, String::new()), Convention::Property(_))
     }
 
     /// A property of `m` named `js_name` if `m` is a getter or setter (dotty's `isJSProperty`),

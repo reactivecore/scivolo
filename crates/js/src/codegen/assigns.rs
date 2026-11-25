@@ -20,8 +20,10 @@ impl Gen<'_, '_> {
             return Ok(Tree::new(TreeKind::Skip, pos));
         }
         let member = self.l.u.symbol(s).owner.is_some_and(|o| self.l.u.is_class(o));
+        let exported = self.is_exported_field(s);
         let target = match *self.l.tpd.tree(lhs) {
             _ if self.l.u.symbol(s).flags.has(STATIC) => self.static_field_target(s, lhs, pos.clone())?,
+            _ if exported => self.exported_field(s, &pos)?,
             typer::tpd::Tree::Select { qualifier, .. } => {
                 self.field(s, Qualifier::Tree(qualifier), pos.clone())?
             }
@@ -37,8 +39,9 @@ impl Gen<'_, '_> {
             },
         };
         let mut rhs = self.gen_expr(rhs)?;
-        if member && self.l.u.symbol(s).owner.is_some_and(|o| self.is_non_native_js_class(o)) {
-            rhs = super::boxes::boxed(rhs, &self.symbol_erasure(s), &pos);
+        if exported || member && self.l.u.symbol(s).owner.is_some_and(|o| self.is_non_native_js_class(o)) {
+            let erased = self.field_erasure(s);
+            rhs = self.js_boxed(rhs, &erased, &pos)?;
         }
         Ok(Tree::new(TreeKind::Assign { lhs: Box::new(target), rhs: Box::new(rhs) }, pos))
     }

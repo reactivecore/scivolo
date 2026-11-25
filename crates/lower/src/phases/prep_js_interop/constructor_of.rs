@@ -103,7 +103,7 @@ fn check_class(l: &mut Lower, targ: TNodeId) {
 }
 
 /// `runtime.constructorOf(classOf[tpe])`, without spans, as dotty makes it.
-fn constructor_of(l: &mut Lower, tpe: tasty::TypeId) -> TNodeId {
+pub fn constructor_of(l: &mut Lower, tpe: tasty::TypeId) -> TNodeId {
     let class = l.u.class_ref(tasty::defn::CLASS);
     let class = l.u.class_symbol(class).expect("java.lang.Class");
     let class = crate::definitions::applied(l.u, class, vec![tpe]);
@@ -113,7 +113,7 @@ fn constructor_of(l: &mut Lower, tpe: tasty::TypeId) -> TNodeId {
 }
 
 /// The method of the Scala.js runtime's package object named `name`.
-fn runtime_method(l: &mut Lower, name: &str) -> SymbolId {
+pub fn runtime_method(l: &mut Lower, name: &str) -> SymbolId {
     let runtime = l.u.class_of_binary_name(RUNTIME_PACKAGE).expect("the Scala.js runtime");
     let methods = l.u.decl(runtime, name).unwrap_or_default();
     let &[m] = methods.as_slice() else { unreachable!("one Scala.js runtime method {name}") };

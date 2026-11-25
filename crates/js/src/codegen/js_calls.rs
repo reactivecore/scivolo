@@ -47,14 +47,15 @@ impl Gen<'_, '_> {
             return self.apply_static(member, all, &pos);
         }
         let receiver = self.gen_receiver(receiver)?;
-        let args = self.gen_js_args(member, args)?;
         let pos = self.pos_of(t);
+        let args = self.gen_js_args(member, args, &pos)?;
         self.gen_js_call(JsCall { at, pos, member, receiver, args }, stat)
     }
 
     /// Generates super call `t` of `fun` on `this` tree `qual` with `args` in a non-native JS
     /// class (dotty's `genJSSuperCall`): a method of `Object` or a private method as a Scala call,
-    /// else a JS call through the constructor of the super class.
+    /// else a JS call through the contextual JS class value, of a nested super class, or the
+    /// constructor of the super class.
     pub fn gen_js_super_call(
         &mut self,
         t: TNodeId,
@@ -74,9 +75,14 @@ impl Gen<'_, '_> {
             let args = std::iter::once(*receiver).chain(self.gen_args(member, args)?).collect();
             return self.apply_static(member, args, &pos);
         }
-        let superclass = self.superclass(self.class.expect("a class"));
-        let super_class = Box::new(self.load_js_constructor(superclass, at, &pos)?);
-        let args = self.gen_js_args(member, args)?;
+        let super_class = match self.contextual_js_class.take() {
+            Some(value) => Box::new(value),
+            None => {
+                let superclass = self.superclass(self.class.expect("a class"));
+                Box::new(self.load_js_constructor(superclass, at, &pos)?)
+            }
+        };
+        let args = self.gen_js_args(member, args, &pos)?;
         let receiver = JsReceiver::Super { super_class, receiver };
         self.gen_js_call(JsCall { at, pos, member, receiver, args }, stat)
     }
@@ -128,21 +134,21 @@ impl Gen<'_, '_> {
             return Ok(boxed);
         }
 
-        let result = self.l.u.erased_method(member).1;
+        let result = self.js_erased_method(member).1;
         let getter = self.l.u.symbol(member).kind != tasty::Kind::Def;
         match result {
             Erased::Class(c) if c == tasty::defn::BOXED_UNIT && getter => {
                 Ok(Tree::block(vec![boxed, tree(TreeKind::Undefined)], pos.clone()))
             }
-            result => self.js_unbox(boxed, &result, at, pos),
+            result => self.js_unbox(boxed, &result, pos),
         }
     }
 
     /// Unboxes `value`, a JS value, to erased type `to` (dotty's `unbox`); refuses a value class.
-    pub fn js_unbox(&mut self, value: Tree, to: &Erased, at: Span, pos: Position) -> Result<Tree> {
+    pub fn js_unbox(&mut self, value: Tree, to: &Erased, pos: Position) -> Result<Tree> {
         match to {
             Erased::Unit => Ok(value),
-            Erased::Value(..) => unsupported(at, "a value class from JS on Scala.js"),
+            Erased::Value(name, _) => self.js_unbox_value(value, name, &pos),
             to => {
                 let tpe = self.ir_type(to)?;
                 match to {

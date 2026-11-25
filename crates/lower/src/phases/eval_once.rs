@@ -58,7 +58,8 @@ pub fn is_idempotent(l: &mut Lower, t: TNodeId) -> bool {
     }
 }
 
-/// `val ev$N = expr` in `owner` (dotty's `evalOnce`), with its symbol.
+/// `val ev$N = expr` in `owner` (dotty's `evalOnce`), with its symbol; the definition's position
+/// is at the start of `expr`.
 pub fn eval_once(l: &mut Lower, expr: TNodeId, owner: SymbolId) -> (SymbolId, TNodeId) {
     let tpe = l.u.widen(l.tpd.tpe(expr));
     eval_once_as(l, expr, owner, tpe)
@@ -72,7 +73,8 @@ pub fn eval_once_as(l: &mut Lower, expr: TNodeId, owner: SymbolId, tpe: TypeId) 
     let span = l.tpd.span(expr);
     let tpt = l.type_tree(tpe, span);
     let term = l.term_name(&name);
-    let def = l.tpd.node(Tree::ValDef { name: term, tpt, rhs: Some(expr) }, span, Some(tpe), Some(ev));
+    let at = if span.exists() { span.with_point(span.start()) } else { span };
+    let def = l.tpd.node(Tree::ValDef { name: term, tpt, rhs: Some(expr) }, at, Some(tpe), Some(ev));
     l.evaluated_once.push((ev, span, l.erasure_owner.is_some()));
     (ev, def)
 }

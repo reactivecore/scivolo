@@ -13,6 +13,14 @@ pub const RESERVED_JS_IDENTIFIERS: [&str; 46] = [
     "with", "yield",
 ];
 
+/// Tells whether `name` is a JS identifier name (Scala.js's `isJSIdentifierName`): a letter, `$`
+/// or `_`, then letters, digits, `$`, `_` and the zero-width joiners.
+pub fn is_js_identifier_name(name: &str) -> bool {
+    let start = |c: char| c.is_alphabetic() || c == '$' || c == '_';
+    let part = |c: char| start(c) || c.is_alphanumeric() || c == '\u{200C}' || c == '\u{200D}';
+    name.chars().next().is_some_and(start) && name.chars().all(part)
+}
+
 /// Tells whether a JS global reference may name `name` (Scala.js's `isValidJSGlobalRefName`):
 /// `this`, or an identifier of ASCII letters, digits, `$` and `_` not reserved.
 pub fn is_valid_js_global_ref_name(name: &str) -> bool {

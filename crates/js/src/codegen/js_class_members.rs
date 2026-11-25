@@ -4,12 +4,12 @@
 //! The methods of a non-native JS class and the checks of how JS calls them (dotty's member loop
 //! of `genNonNativeJSClass`, the JS class cases of `transformValOrDefDefInJSType`).
 
+use super::Gen;
 use super::js_types::Convention;
-use super::{Gen, unsupported};
 use lower::Result;
 use sjsir::MethodDef;
+use tasty::SymbolId;
 use tasty::tags::{FIELDaccessor, LAZY};
-use tasty::{Erased, SymbolId};
 use typer::tpd::{TNodeId, Tree as T};
 
 /// The methods of a non-native JS class, its exposed methods, each with the definition giving
@@ -40,7 +40,6 @@ impl Gen<'_, '_> {
 
         let mut out = JsClassMembers { methods: Vec::new(), exposed: Vec::new(), constructors: Vec::new() };
         for (stat, m, rhs) in defs {
-            let at = self.l.tpd.span(stat);
             if self.l.u.is_constructor(m) {
                 out.constructors.push(stat);
                 continue;
@@ -51,9 +50,6 @@ impl Gen<'_, '_> {
             let exposed_field = exposed && flags.has(FIELDaccessor) && !flags.has(LAZY);
             if exposed_field || rhs.is_none() || self.is_ignorable_default_param(stat) {
                 continue;
-            }
-            if exposed && let Erased::Value(..) = self.l.u.erased_method(m).1 {
-                return unsupported(at, "a value class returned to JS on Scala.js");
             }
             out.methods.extend(self.gen_method(stat)?);
             if exposed {

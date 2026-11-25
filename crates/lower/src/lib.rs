@@ -27,8 +27,9 @@ pub use phases::adapt::erased_type;
 pub use phases::eval_once::is_idempotent;
 pub use phases::java_enums::derives_from_java_enum;
 pub use phases::prep_js_interop::{
-    LoadSpecAnnotation, LoadSpecArg, LoadSpecValue, RESERVED_JS_IDENTIFIERS, is_valid_js_global_ref_name,
-    load_spec_annotation,
+    DEFAULT_MODULE_ID, JS_EXPORT_STATIC, JS_EXPORT_TOP_LEVEL, LoadSpecAnnotation, LoadSpecArg, LoadSpecValue,
+    METHOD_EXPORT_PREFIX, PROP_EXPORT_PREFIX, RESERVED_JS_IDENTIFIERS, annotations_of,
+    is_valid_js_global_ref_name, load_spec_annotation,
 };
 pub use phases::pure_stats::is_pure_statement;
 pub use phases::sam::abstract_methods;
@@ -176,6 +177,8 @@ pub struct Lower<'a> {
     forwarded: FxHashMap<SymbolId, SymbolId>,
     /// The JDK trait method each forwarder `Mixin` made calls.
     jdk_forwarded: FxHashMap<SymbolId, SymbolId>,
+    /// The JS class whose value each field `ExplicitJSClasses` made in a JS type holds.
+    pub js_class_fields: FxHashMap<SymbolId, SymbolId>,
     /// The span of each getter's right-hand side as `Getters` made it, its point at its start.
     getter_rhs: FxHashMap<SymbolId, Span>,
     /// The given aliases `UncacheGivenAliases` made methods, lazy values again once lowered.
@@ -309,10 +312,12 @@ fn lower_with_rules<R>(
     l.backend = backend.phases();
     let starts: Vec<_> = l.sources.files().iter().skip(1).map(|&(base, _)| base).collect();
     l.record_files(root, &starts);
-    if backend == Backend::Js {
-        phases::prep_js_interop::check(&mut l, root);
-    }
-    let out = codegen::annotations::check_annotations(&mut l, root)
+    let prep = match backend {
+        Backend::Js => phases::prep_js_interop::check(&mut l, root),
+        _ => Ok(()),
+    };
+    let out = prep
+        .and_then(|()| codegen::annotations::check_annotations(&mut l, root))
         .and_then(|()| phases::run(&mut l, root))
         .and_then(|()| generate(&mut l, root));
     phases::recache_given_aliases(&mut l);
@@ -403,6 +408,7 @@ impl<'a> Lower<'a> {
             mixed_in_lazy_names: FxHashMap::default(),
             forwarded: FxHashMap::default(),
             jdk_forwarded: FxHashMap::default(),
+            js_class_fields: FxHashMap::default(),
             getter_rhs: FxHashMap::default(),
             uncached_givens: Vec::new(),
             outers: FxHashMap::default(),
@@ -455,6 +461,33 @@ impl<'a> Lower<'a> {
     /// Whether `m` is a bridge `Bridges` made or a lambda's `$adapted` method.
     pub fn is_bridge(&self, m: SymbolId) -> bool {
         self.bridges.contains(&m)
+    }
+
+    /// Whether class `c` is anonymous, also once lifted out of a method.
+    pub fn is_anonymous_class(&self, c: SymbolId) -> bool {
+        let name = self.local_names.get(&c).unwrap_or(&self.u.symbol(c).name);
+        name.starts_with(names::nme::ANON_CLASS)
+    }
+
+    /// Whether class `c` is an object's class, also once lifted out of a method.
+    pub fn is_object_class(&self, c: SymbolId) -> bool {
+        let lifted = self.local_names.get(&c).is_some_and(|n| tasty::module_name(n).is_some());
+        self.u.is_module_class(c) || lifted && self.u.symbol(c).flags.has(tasty::tags::FINAL)
+    }
+
+    /// Whether `p` is a parameter of a lifted local class's constructor taking a captured value.
+    pub fn is_captured_param(&self, p: SymbolId) -> bool {
+        self.captured_params.values().any(|&q| q == p)
+    }
+
+    /// Counts the parameters of constructor `ctor` of a lifted local class taking captured values.
+    pub fn captured_param_count(&self, ctor: SymbolId) -> usize {
+        self.captured_params.values().filter(|&&p| self.u.symbol(p).owner == Some(ctor)).count()
+    }
+
+    /// Whether `m` is the accessor of the outer instance `ExplicitOuter` made.
+    pub fn is_outer_accessor(&self, m: SymbolId) -> bool {
+        self.outer_accessors.values().any(|&a| a == m)
     }
 
     /// Whether `m` is a value class's extension method `ExtensionMethods` made.

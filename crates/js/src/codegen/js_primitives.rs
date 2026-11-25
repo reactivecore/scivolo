@@ -31,6 +31,11 @@ enum JsPrimitive {
     UnionFrom,
     /// `runtime.constructorOf(classOf[C])`.
     ConstructorOf,
+    /// `runtime.createInnerJSClass(classOf[C], superClass)` and
+    /// `runtime.createLocalJSClass(classOf[C], superClass, fakeNews)`.
+    CreateJsClass,
+    /// `runtime.withContextualJSClassValue(jsclass, inner)`.
+    WithContextualJsClassValue,
     /// A primitive this backend does not generate yet.
     Refused,
 }
@@ -49,9 +54,9 @@ const PRIMITIVES: [(&str, &str, JsPrimitive); 29] = [
     ("scala.scalajs.js.import$", "apply", JsPrimitive::Refused),
     ("scala.scalajs.js.import$", "meta", JsPrimitive::Refused),
     ("scala.scalajs.runtime.package$", "constructorOf", JsPrimitive::ConstructorOf),
-    ("scala.scalajs.runtime.package$", "createInnerJSClass", JsPrimitive::Refused),
-    ("scala.scalajs.runtime.package$", "createLocalJSClass", JsPrimitive::Refused),
-    ("scala.scalajs.runtime.package$", "withContextualJSClassValue", JsPrimitive::Refused),
+    ("scala.scalajs.runtime.package$", "createInnerJSClass", JsPrimitive::CreateJsClass),
+    ("scala.scalajs.runtime.package$", "createLocalJSClass", JsPrimitive::CreateJsClass),
+    ("scala.scalajs.runtime.package$", "withContextualJSClassValue", JsPrimitive::WithContextualJsClassValue),
     ("scala.scalajs.runtime.package$", "dynamicImport", JsPrimitive::Refused),
     ("scala.scalajs.js.special.package$", "strictEquals", JsPrimitive::StrictEq),
     ("scala.scalajs.js.special.package$", "in", JsPrimitive::In),
@@ -87,11 +92,11 @@ impl Gen<'_, '_> {
         let tree = |kind| Tree::new(kind, pos.clone());
         Ok(Some(match code {
             JsPrimitive::DynNew => {
-                let mut args = self.gen_js_args(m, &args)?.into_iter();
+                let mut args = self.gen_js_args(m, &args, &pos)?.into_iter();
                 let Some(TreeOrJsSpread::Tree(ctor)) = args.next() else { unreachable!("a JS class") };
                 tree(TreeKind::JsNew { ctor: Box::new(ctor), args: args.collect() })
             }
-            JsPrimitive::ArrCreate => tree(TreeKind::JsArrayConstr(self.gen_js_args(m, &args)?)),
+            JsPrimitive::ArrCreate => tree(TreeKind::JsArrayConstr(self.gen_js_args(m, &args, &pos)?)),
             JsPrimitive::TypeOf => {
                 let arg = self.gen_expr(args[0])?;
                 let typeof_ = match arg.kind {
@@ -123,6 +128,14 @@ impl Gen<'_, '_> {
             }
             JsPrimitive::UnionFrom => self.gen_expr(args[0])?,
             JsPrimitive::ConstructorOf => self.gen_constructor_of(args[0], (at, pos.clone()))?,
+            JsPrimitive::CreateJsClass => self.gen_create_js_class(&args, (at, pos.clone()))?,
+            JsPrimitive::WithContextualJsClassValue => {
+                let value = self.gen_expr(args[0])?;
+                let outer = self.contextual_js_class.replace(value);
+                let inner = self.gen_expr(args[1]);
+                self.contextual_js_class = outer;
+                inner?
+            }
             JsPrimitive::Refused => {
                 let name = self.l.u.symbol(m).name.clone();
                 return unsupported(at, format!("the Scala.js primitive `{name}`"));

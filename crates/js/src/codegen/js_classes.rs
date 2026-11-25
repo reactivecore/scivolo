@@ -129,8 +129,12 @@ impl Gen<'_, '_> {
         })
     }
 
-    /// Determines the JS name of `sym` (dotty's `jsName`): its `@JSName`, else its name.
+    /// Determines the JS name of `sym` (dotty's `jsName`): its `@JSName`, else its name; of the
+    /// field of a JS class's value, the class's.
     pub fn js_name(&mut self, sym: SymbolId, span: Span) -> Result<String> {
+        if let Some(&class) = self.l.js_class_fields.get(&sym) {
+            return self.js_name(class, span);
+        }
         if !self.l.u.is_annotated(sym, JS_NAME_ANNOT) {
             return Ok(default_js_name(&self.l.u.symbol(sym).name));
         }

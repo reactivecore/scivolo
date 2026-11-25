@@ -11,7 +11,7 @@ use sjsir::{
     ApplyFlags, ArrayTypeRef, BaseTypeRef, ClassName, MethodIdent, MethodName, PrimRef, SimpleMethodName,
     Tree, TreeKind, Type, TypeRef,
 };
-use tasty::SymbolId;
+use tasty::{SymbolId, TypeId};
 use typer::tpd::{TNodeId, Tree as T};
 
 /// The object of Scala.js's varargs methods.
@@ -67,6 +67,12 @@ impl Gen<'_, '_> {
     /// a value class's extension method is, made after `ElimRepeated`, but those of a Scala 2
     /// pickle.
     pub fn repeated_params(&mut self, m: SymbolId) -> Vec<bool> {
+        self.repeated_elems(m).into_iter().map(|e| e.is_some()).collect()
+    }
+
+    /// Determines, of each parameter of method `m` in all its clauses, its element type if it is
+    /// repeated, as `repeated_params` tells.
+    pub fn repeated_elems(&mut self, m: SymbolId) -> Vec<Option<TypeId>> {
         let mut info = self.l.u.info(m);
         let mut out = Vec::new();
         let pickled = self.l.u.symbol(m).owner.is_some_and(|o| self.l.u.is_pickled(o));
@@ -82,7 +88,7 @@ impl Gen<'_, '_> {
             }
             let Some(method) = self.l.u.method(info) else { return out };
             let (params, result) = (method.param_types(), method.result);
-            out.extend(params.into_iter().map(|p| self.l.u.repeated_elem(p).is_some()));
+            out.extend(params.into_iter().map(|p| self.l.u.repeated_elem(p)));
             info = result;
         }
     }

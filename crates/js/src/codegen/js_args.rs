@@ -4,7 +4,7 @@
 //! `isJSDefaultParam`, `genJSArrayToVarArgs`).
 
 use super::args::{RUNTIME_PACKAGE, SEQ};
-use super::{Gen, ir, unsupported};
+use super::{Gen, ir};
 use lower::Result;
 use names::name_kinds::{DEFAULT_GETTER, DEFAULT_GETTER_INIT};
 use sjsir::{
@@ -32,19 +32,45 @@ pub fn is_constructor_default_getter(name: &str) -> bool {
 impl Gen<'_, '_> {
     /// Generates the arguments `args` of a call of JS member `m` (dotty's `genActualJSArgs`): each
     /// boxed to a JS value, the elements of an array literal passed to a repeated parameter one by
-    /// one, `Nil` as none, another sequence spread; a default argument is left out at the end and
-    /// `undefined` before another. Refuses a value class.
-    pub fn gen_js_args(&mut self, m: SymbolId, args: &[TNodeId]) -> Result<Vec<TreeOrJsSpread>> {
+    /// one, `Nil` as none, another sequence spread, a value class's value as an instance of its
+    /// class; a default argument is left out at the end and `undefined` at the call's position
+    /// `pos` before another.
+    pub fn gen_js_args(
+        &mut self,
+        m: SymbolId,
+        args: &[TNodeId],
+        pos: &Position,
+    ) -> Result<Vec<TreeOrJsSpread>> {
+        self.gen_js_args_but(m, args, &[], pos)
+    }
+
+    /// `gen_js_args` without the arguments `skipped` marks, the captures of a nested JS class's
+    /// constructor.
+    pub fn gen_js_args_but(
+        &mut self,
+        m: SymbolId,
+        args: &[TNodeId],
+        skipped: &[bool],
+        pos: &Position,
+    ) -> Result<Vec<TreeOrJsSpread>> {
         let repeated = self.repeated_params(m);
+        let params = self.l.u.erased_method_value(m).0;
         let mut out = Vec::new();
         for (i, &a) in args.iter().enumerate() {
-            if self.is_js_default_param_call(a) {
-                out.push(Err(self.pos_of(a)));
+            if skipped.get(i).copied().unwrap_or(false) {
                 continue;
             }
-            match repeated.get(i).copied().unwrap_or(false) {
-                true => out.extend(self.gen_js_repeated(a)?.into_iter().map(Ok)),
-                false => out.push(Ok(TreeOrJsSpread::Tree(self.gen_js_boxed(a)?))),
+            if self.is_js_default_param_call(a) {
+                out.push(Err(pos.clone()));
+                continue;
+            }
+            match (repeated.get(i).copied().unwrap_or(false), params.get(i)) {
+                (true, _) => out.extend(self.gen_js_repeated(a)?.into_iter().map(Ok)),
+                (false, Some(e @ Erased::Value(..))) => {
+                    let value = self.gen_expr(a)?;
+                    out.push(Ok(TreeOrJsSpread::Tree(self.js_boxed(value, e, pos)?)));
+                }
+                (false, _) => out.push(Ok(TreeOrJsSpread::Tree(self.gen_js_boxed(a)?))),
             }
         }
 
@@ -88,11 +114,14 @@ impl Gen<'_, '_> {
     }
 
     /// Generates `a` boxed to a JS value (dotty's `box`): a unit followed by `undefined`, the
-    /// other values as they are; refuses a value class.
+    /// a value class's value as an instance of its class, the other values as they are.
     fn gen_js_boxed(&mut self, a: TNodeId) -> Result<Tree> {
         let value = self.gen_expr(a)?;
         match lower::erased_type(self.l, a) {
-            Erased::Value(..) => unsupported(self.l.tpd.span(a), "a value class passed to JS on Scala.js"),
+            e @ Erased::Value(..) => {
+                let pos = self.pos_of(a);
+                self.js_boxed(value, &e, &pos)
+            }
             Erased::Unit => {
                 let pos = self.pos_of(a);
                 Ok(Tree::block(vec![value, Tree::new(TreeKind::Undefined, pos.clone())], pos))
@@ -102,7 +131,7 @@ impl Gen<'_, '_> {
     }
 
     /// Tells whether `a` calls the getter of a default argument of a JS member.
-    fn is_js_default_param_call(&mut self, a: TNodeId) -> bool {
+    pub fn is_js_default_param_call(&mut self, a: TNodeId) -> bool {
         let T::Apply { fun, .. } = *self.l.tpd.tree(a) else { return false };
         let fun = self.called_fun(fun);
         self.l.tpd.sym(fun).is_some_and(|m| self.is_js_default_param(m))

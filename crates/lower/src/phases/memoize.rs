@@ -51,7 +51,7 @@ pub fn transform(l: &mut Lower, td: TNodeId) -> Result<()> {
         stats.extend(fields.get(&stat).copied());
         stats.push(stat);
     }
-    if fence {
+    if fence || super::js_traits::mixes_in_js_trait_val(l, class) {
         let spans = super::walk::children(l.tpd, template).into_iter().map(|c| l.tpd.span(c));
         let end = spans.filter(|s| s.exists()).reduce(Span::union).unwrap_or(l.tpd.span(template));
         let release_fence = l.equality()?.release_fence;

@@ -48,17 +48,27 @@ impl LoadSpecAnnotation {
 /// Reads the annotation of the class with full name `full` on `sym` as this run typed it; `None`
 /// if this run typed none.
 pub fn load_spec_annotation(l: &mut Lower, sym: SymbolId, full: &str) -> Option<LoadSpecAnnotation> {
-    let annots = l.tpd.annotations(sym).to_vec();
-    let annot = annots
-        .into_iter()
-        .find(|&a| l.u.class_symbol(l.tpd.tpe(a)).is_some_and(|c| l.u.full_name(c) == full))?;
-    let span = l.tpd.span(annot);
-    let Tree::Apply { args, .. } = *l.tpd.tree(annot) else {
-        return Some(LoadSpecAnnotation { span, args: Vec::new() });
-    };
-    let args = l.tpd.items(args).to_vec();
-    let args = args.into_iter().map(|a| LoadSpecArg { value: value(l, a), span: l.tpd.span(a) }).collect();
-    Some(LoadSpecAnnotation { span, args })
+    annotations_of(l, sym, &[full]).into_iter().next().map(|(_, a)| a)
+}
+
+/// Reads the annotations of the classes with full names `fulls` on `sym` as this run typed them,
+/// in their order, each with the index of its class in `fulls`.
+pub fn annotations_of(l: &mut Lower, sym: SymbolId, fulls: &[&str]) -> Vec<(usize, LoadSpecAnnotation)> {
+    let mut out = Vec::new();
+    for annot in l.tpd.annotations(sym).to_vec() {
+        let Some(class) = l.u.class_symbol(l.tpd.tpe(annot)) else { continue };
+        let full = l.u.full_name(class);
+        let Some(i) = fulls.iter().position(|f| *f == full) else { continue };
+        let span = l.tpd.span(annot);
+        let args = match *l.tpd.tree(annot) {
+            Tree::Apply { args, .. } => l.tpd.items(args).to_vec(),
+            _ => Vec::new(),
+        };
+        let args =
+            args.into_iter().map(|a| LoadSpecArg { value: value(l, a), span: l.tpd.span(a) }).collect();
+        out.push((i, LoadSpecAnnotation { span, args }));
+    }
+    out
 }
 
 /// Determines the span of the annotation of the class with full name `full` on `sym` as this run

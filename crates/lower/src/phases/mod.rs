@@ -70,6 +70,7 @@ mod inline_patterns;
 mod interpolators;
 mod java_enum_forwarders;
 pub(crate) mod java_enums;
+mod js_traits;
 mod lambda_lift;
 mod lazy_init;
 mod lazy_trees;

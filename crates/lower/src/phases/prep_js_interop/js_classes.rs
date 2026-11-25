@@ -3,11 +3,11 @@
 //! The checks of `PrepJSInterop` on the classes and objects extending `js.Any` and on the members
 //! of the non-native ones (`transformJSClassDef`, `transformValOrDefDefInJSType`).
 
-use super::{JS_NAME, JS_NATIVE};
+use super::{JS_NAME, JS_NATIVE, js_trait_members};
 use crate::{Known, Lower};
 use names::nme;
 use tasty::SymbolId;
-use tasty::tags::{CASE, FINAL, PROTECTED};
+use tasty::tags::{ABSTRACT, CASE, FINAL, PROTECTED};
 use typer::tpd::{TNodeId, Tree};
 
 /// The trait of `selectDynamic` and its kin, which JS types may extend.
@@ -15,18 +15,44 @@ const SCALA_DYNAMIC: &str = "scala.Dynamic";
 
 /// Checks class or object `c` extending `js.Any` of definition `td` (dotty's
 /// `transformJSClassDef`): no `case`, parents extending `js.Any`, `AnyRef` only for a native one,
-/// no native JS trait for a non-native one, the first error only as dotty shows one per position;
-/// then the members of a non-native one.
+/// no native JS trait for a non-native one, a non-native one neither in a native JS type nor
+/// local and abstract, the first error only as dotty shows one per position; then the members of
+/// a non-native one.
 pub fn check_class(l: &mut Lower, td: TNodeId, c: SymbolId) {
     let native = l.u.is_annotated(c, JS_NATIVE);
     let trait_ = l.u.is_trait(c);
-    if let Some(message) = class_error(l, c, native || trait_) {
+    let error =
+        class_error(l, c, native || trait_).or_else(|| (!native).then(|| place_error(l, c)).flatten());
+    if let Some(message) = error {
         let at = l.tpd.span(td);
         l.report_error(at, message);
     }
-    if !native && !trait_ {
+    if !native {
         check_members(l, td, c);
     }
+    if !native && trait_ {
+        js_trait_members::check(l, td);
+    }
+}
+
+/// Determines the error on where non-native JS class, trait or object `c` is defined: in a
+/// native JS class, trait or object, or local and abstract.
+fn place_error(l: &mut Lower, c: SymbolId) -> Option<String> {
+    let owner = l.u.symbol(c).owner.filter(|&o| l.u.is_class(o));
+    if let Some(o) = owner.filter(|&o| l.u.is_annotated(o, JS_NATIVE)) {
+        return Some(match l.u.is_module_class(o) {
+            false => {
+                "Native JS classes and traits cannot contain non-native JS classes, traits or objects".into()
+            }
+            true if !l.u.is_trait(c) => {
+                "Native JS objects cannot contain inner non-native JS classes or objects".into()
+            }
+            true => return None,
+        });
+    }
+    let abstract_ = l.u.symbol(c).flags.has(ABSTRACT) && !l.u.is_trait(c);
+    (abstract_ && l.u.in_method_or_value(c))
+        .then(|| "Implementation restriction: local JS classes cannot be abstract".into())
 }
 
 /// Determines the first error on class `c` extending `js.Any`, `native_or_trait` or not.

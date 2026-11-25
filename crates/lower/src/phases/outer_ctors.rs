@@ -39,7 +39,8 @@ pub fn declare(l: &mut Lower, td: TNodeId, class: SymbolId) {
     }
 }
 
-/// Passes `param` first if `t` calls a constructor of `class` on `this`.
+/// Passes `param` first if `t` calls a constructor of `class` on `this`; on Scala.js at the
+/// start of the first argument, as dotty places it.
 fn pass(l: &mut Lower, t: TNodeId, class: SymbolId, param: SymbolId) {
     let Tree::Apply { fun, args } = *l.tpd.tree(t) else { return };
     let callee = super::walk::without_type_args(l.tpd, fun);
@@ -49,7 +50,12 @@ fn pass(l: &mut Lower, t: TNodeId, class: SymbolId, param: SymbolId) {
     if !on_this || ctor.is_none() {
         return;
     }
-    let value = l.ident(param, Span::NONE);
+    let first = l.tpd.items(args).first().map(|&a| l.tpd.span(a)).filter(|s| s.exists());
+    let at = match (l.backend, first) {
+        (crate::Backend::Js, Some(s)) => Span::new(s.start(), s.end(), s.start()),
+        _ => Span::NONE,
+    };
+    let value = l.ident(param, at);
     let all: Vec<TNodeId> = std::iter::once(value).chain(l.tpd.items(args).iter().copied()).collect();
     let args = l.tpd.list(&all);
     l.tpd.get_mut(t).tree = Tree::Apply { fun, args };

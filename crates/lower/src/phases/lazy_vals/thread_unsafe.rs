@@ -64,9 +64,10 @@ pub fn is_thread_unsafe(l: &mut Lower, accessor: SymbolId) -> bool {
 }
 
 /// The flag of lazy value `lazy` of type `tpe`, defined in its class, unless an object's type
-/// excludes `null`, which then marks the field unset.
+/// excludes `null`, which then marks the field unset; on Scala.js always, as dotty -scalajs
+/// flags the objects of classes.
 pub fn flag(l: &mut Lower, lazy: &Lazy, tpe: TypeId) -> Option<SymbolId> {
-    if l.u.class_symbol(tpe).is_some_and(|c| l.u.is_module_class(c)) {
+    if l.backend != crate::Backend::Js && l.u.class_symbol(tpe).is_some_and(|c| l.u.is_module_class(c)) {
         return None;
     }
     let name = l.fresh_name(lazy.accessor, &name_kinds::lazy_bitmap(&l.u.symbol(lazy.accessor).name));
