@@ -32,6 +32,6 @@ mod views;
 pub use attempts::{CANDIDATE_OUTSIDE, NESTED_OUTSIDE};
 pub use clauses::SelectionProto;
 pub use false_deps::method_without_false_deps;
-pub use history::History;
+pub use history::{History, Snapshot};
 pub use search::is_misfit;
 pub use views::{Goal, QualifierView, Viewed};

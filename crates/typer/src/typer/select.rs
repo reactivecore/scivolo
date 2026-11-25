@@ -4,6 +4,7 @@
 
 use super::gadt_cast::GADT_HEALED_VIEW;
 use super::implicits::{Goal, QualifierView, Viewed};
+use super::late_views::Deferred;
 use super::source_splices::STAGING_REFERENCE;
 use super::{Pt, Typer, not_a_member::MEMBER_NOT_FOUND};
 use crate::ctx::{Ctx, Mode};
@@ -27,9 +28,15 @@ impl Typer<'_> {
         if !name.is_type {
             self.selected_members.insert(qualifier, (name.name, pt));
         }
-        let entered = !name.is_type && self.enter_selection(qualifier, &text, pt);
-        let mut qual = self.typed_qualifier(qualifier, name, ctx.with_mode(mode));
-        self.leave_selection(entered);
+        let (mut qual, mut forced) = match self.late_views.take_forced(id) {
+            Some((qual, view)) => (qual, Some(view)),
+            None => {
+                let entered = !name.is_type && self.enter_selection(qualifier, &text, pt);
+                let qual = self.typed_qualifier(qualifier, name, ctx.with_mode(mode));
+                self.leave_selection(entered);
+                (qual, None)
+            }
+        };
         self.selected_members.remove(&qualifier);
         if self.is_probe_target(id) {
             return self.probe_selection(id, qual, ctx);
@@ -56,7 +63,7 @@ impl Typer<'_> {
         }
         let (mut converted, mut widened, mut tupled, mut defined, mut healed, mut lifted) =
             (false, false, false, false, false, false);
-        let mut completed = false;
+        let (mut completed, mut deferred) = (false, None);
         let before = self.u.refused_lookups();
         let (qual_tpe, syms) = loop {
             let qual_tpe = self.tpd.tpe(qual);
@@ -79,10 +86,18 @@ impl Typer<'_> {
             if syms.is_empty() && self.needs_joint_member(qual_tpe, &text) {
                 return self.unsupported(id, "intersection member of an intersected type");
             }
+            let late = !converted && !name.is_type && self.late_views.is_call(id) && syms.len() == 1;
+            if late {
+                deferred = Some(Deferred { qual, prefix: qual_tpe, sym: syms[0], name: text.clone(), ctx });
+            }
             if !syms.is_empty()
                 && !converted
                 && !name.is_type
-                && let Some(view) = self.qualifier_view(qual, (qual_tpe, &syms), &text, pt, ctx)
+                && let Some(view) = match forced.take() {
+                    Some(view) => Some(view),
+                    None if late => None,
+                    None => self.qualifier_view(qual, (qual_tpe, &syms), &text, pt, ctx),
+                }
             {
                 match view {
                     QualifierView::Converted(q) => (qual, converted) = (q, true),
@@ -102,7 +117,7 @@ impl Typer<'_> {
                 && !self.has_selectable(&syms, qual_tpe, &text, ctx)
                 && let Ok(Some(Viewed::Converted(q))) = self.viewed(qual, Goal::Member(&text), ctx)
             {
-                (qual, converted) = (q, true);
+                (qual, converted, deferred) = (q, true, None);
                 continue;
             }
             if !syms.is_empty() || converted || name.is_type {
@@ -174,6 +189,9 @@ impl Typer<'_> {
             }
             converted = true;
         };
+        if let Some(d) = deferred {
+            self.late_views.defer(id, d);
+        }
         if name.is_type {
             self.check_stable_prefix(qual, super::type_prefix::TYPE_PREFIX, ctx);
         }
