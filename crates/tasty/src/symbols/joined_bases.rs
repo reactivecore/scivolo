@@ -68,31 +68,56 @@ impl Universe {
         Some(self.intern_applied(tycon, &args))
     }
 
-    /// Determines the argument a union of base types `base` gives the parameter at `index` of
-    /// `variance` (dotty's `argForParam` of an `OrType`): the lub of the parts' covariant
-    /// arguments, the glb of contravariant ones; `None` for different invariant ones, wildcards
-    /// or arguments with type variables.
-    pub fn union_base_arg(
-        &mut self,
-        base: TypeId,
-        index: usize,
-        variance: i32,
-        arg: fn(&mut Self, TypeId, usize) -> Option<TypeId>,
-    ) -> Option<TypeId> {
-        let Type::Or(a, b, _) = *self.ty(base) else { return arg(self, base, index) };
-        let (x, y) =
-            (self.union_base_arg(a, index, variance, arg)?, self.union_base_arg(b, index, variance, arg)?);
+    /// Determines the argument base type `base` gives the parameter at `index` of `variance`,
+    /// a wildcard's bounds among them (dotty's `argForParam`). Of an intersection or a union of
+    /// base types, the parts' arguments are merged: `&` for a covariant parameter of an
+    /// intersection or a contravariant one of a union, else `|`; an invariant parameter takes
+    /// bounds, `? >: T | Int <: T & Int` for `Inv[T] & Inv[Int]`. `None` for a part's wildcard or
+    /// different arguments with type variables.
+    pub fn merged_base_arg(&mut self, base: TypeId, index: usize, variance: i32) -> Option<TypeId> {
+        let (a, b, and) = match *self.ty(base) {
+            Type::And(a, b) => (a, b, true),
+            Type::Or(a, b, _) => (a, b, false),
+            _ => return self.applied(base)?.1.get(index).copied(),
+        };
+        let (x, y) = (self.part_arg(a, index, variance)?, self.part_arg(b, index, variance)?);
         if x == y {
             return Some(x);
         }
-        if self.bounds(x).is_some() || self.bounds(y).is_some() || self.has_var(x) || self.has_var(y) {
+        if self.has_var(x) || self.has_var(y) {
             return None;
         }
-        match variance {
-            1 => Some(self.lub(x, y)),
-            -1 => Some(self.glb(x, y)),
-            _ => None,
-        }
+        let meet = and == (variance >= 0);
+        let (Some(xb), Some(yb)) = (self.bounds(x), self.bounds(y)) else {
+            if variance != 0 {
+                return Some(if meet { self.glb(x, y) } else { self.lub(x, y) });
+            }
+            return Some(self.merged_bounds((x, x), (y, y), meet));
+        };
+        Some(self.merged_bounds(xb, yb, meet))
+    }
+
+    /// The argument part `part` of a merged base type gives: a merged one for a nested
+    /// intersection or union, `None` for a wildcard.
+    fn part_arg(&mut self, part: TypeId, index: usize, variance: i32) -> Option<TypeId> {
+        let arg = self.merged_base_arg(part, index, variance)?;
+        let connective = matches!(self.ty(part), Type::And(..) | Type::Or(..));
+        (connective || self.bounds(arg).is_none()).then_some(arg)
+    }
+
+    /// The bounds `x & y` (`meet`) or `x | y` of two type bounds, one of them if it contains or is
+    /// contained in the other (dotty's `TypeBounds.&` and `TypeBounds.|`).
+    fn merged_bounds(&mut self, (lo1, hi1): (TypeId, TypeId), (lo2, hi2): (TypeId, TypeId), meet: bool) -> TypeId {
+        let first_inside = self.is_subtype(lo2, lo1) && self.is_subtype(hi1, hi2);
+        let second_inside = self.is_subtype(lo1, lo2) && self.is_subtype(hi2, hi1);
+        let (lo, hi) = match (meet, first_inside, second_inside) {
+            (true, _, true) => (lo2, hi2),
+            (true, true, _) | (false, _, true) => (lo1, hi1),
+            (false, true, _) => (lo2, hi2),
+            (true, ..) => (self.lub(lo1, lo2), self.glb(hi1, hi2)),
+            (false, ..) => (self.glb(lo1, lo2), self.lub(hi1, hi2)),
+        };
+        self.intern_type(Type::Bounds(lo, hi))
     }
 
     fn has_var(&mut self, t: TypeId) -> bool {

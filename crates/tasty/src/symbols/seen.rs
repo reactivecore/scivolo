@@ -20,6 +20,7 @@ impl Universe {
             Type::Super(this, _) => this,
             _ => prefix,
         };
+        let mut merged = Vec::new();
         let seen = self.map_type_and_kept_sets(t, &mut |u, x| match *u.ty(x) {
             Type::Sym(Some(_), s) if u.is_static_symbol(s) && !u.sees_opaques(s) => Some(x),
             Type::This(c) => {
@@ -41,16 +42,32 @@ impl Universe {
                 };
                 let seen = u.base_type(prefix, c)?;
                 let param = u.type_params(c)[i];
-                let Some(arg) = u.union_base_arg(seen, i, u.symbol(param).variance(), Self::base_arg) else {
+                let Some(arg) = u.merged_base_arg(seen, i, u.symbol(param).variance()) else {
                     return matches!(u.ty(seen), Type::Or(..)).then_some(x);
                 };
                 if u.bounds(arg).is_none() {
                     return Some(arg);
                 }
+                if matches!(u.ty(seen), Type::And(..) | Type::Or(..)) {
+                    merged.push((c, seen));
+                    return Some(x);
+                }
                 Some(u.intern_type(Type::Sym(Some(prefix), param)))
             }
         });
+        merged.dedup();
+        let seen = merged.into_iter().fold(seen, |t, (c, base)| self.merged_args_approximated(t, c, base));
         self.refined_selects(seen, prefix)
+    }
+
+    /// `t` with the type parameters of class `c` replaced by the arguments intersection or union
+    /// `base` gives them, a range where one is a type bounds (dotty's `AsSeenFromMap` deriving
+    /// a selection as a range); `t` if a parameter has no argument.
+    fn merged_args_approximated(&mut self, t: TypeId, c: SymbolId, base: TypeId) -> TypeId {
+        let params = self.type_params(c);
+        let args: Option<Vec<_>> =
+            params.iter().enumerate().map(|(i, &p)| self.merged_base_arg(base, i, self.symbol(p).variance())).collect();
+        args.map_or(t, |args| self.subst_approx(t, c, &args))
     }
 
     /// Whether `t` is a stable path to a value: a skolem, or a reference to an immutable value or
@@ -133,7 +150,7 @@ impl Universe {
         let index = self.type_params(class).iter().position(|&q| q == p)?;
         let widened = self.widen(prefix);
         let base = self.base_type(widened, class)?;
-        self.union_base_arg(base, index, self.symbol(p).variance(), Self::base_arg)
+        self.merged_base_arg(base, index, self.symbol(p).variance())
     }
 
     /// Determines the alias that only `prefix` gives `s`: for a class type parameter its
@@ -162,19 +179,6 @@ impl Universe {
             return (self.as_seen_from(lo, prefix, class) == lo).then(|| self.lub(arg_lo, lo));
         }
         None
-    }
-
-    /// The `i`th argument of base type `base`; of an intersection, its first part's; of a union,
-    /// its parts' if they agree.
-    fn base_arg(&mut self, base: TypeId, i: usize) -> Option<TypeId> {
-        match *self.ty(base) {
-            Type::And(a, _) => self.base_arg(a, i),
-            Type::Or(a, b, _) => {
-                let x = self.base_arg(a, i)?;
-                (self.base_arg(b, i)? == x).then_some(x)
-            }
-            _ => self.applied(base)?.1.get(i).copied(),
-        }
     }
 
     /// The type of member `m` of `prefix`; a joint member of an intersection, its joint type.
