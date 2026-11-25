@@ -19,7 +19,8 @@ const CONSTRUCTOR_OF: &str = "constructorOf";
 
 /// Rewrites, in unit `root`, `x.isInstanceOf[C]` of an inner or local JS class `C` to
 /// `js.special.instanceof(x, value)` and `runtime.constructorOf(classOf[C])` to `value`, the JS
-/// class value of `C` (dotty's `transformTypeApply`), at the start of the tree.
+/// class value of `C` (dotty's `transformTypeApply`), the call at the start of `x`, the value at
+/// the start of the tree.
 pub fn rewrite(l: &mut Lower, root: TNodeId, locals: &LocalClassValues) {
     let constructor_of = runtime_method(l, CONSTRUCTOR_OF);
     let trees = l.tpd.fold(Vec::new(), root, &mut |mut out, t| {
@@ -39,7 +40,9 @@ pub fn rewrite(l: &mut Lower, root: TNodeId, locals: &LocalClassValues) {
                 let Some(value) = nested_class_value(l, l.tpd.tpe(targ), locals, after) else { continue };
                 let instanceof = special_method(l, INSTANCEOF);
                 let call = l.static_call(instanceof, &[qualifier, value]);
-                let call = l.with_span(call, start);
+                let from =
+                    Some(l.tpd.span(qualifier)).filter(|s| s.exists()).map_or(at.start(), |s| s.start());
+                let call = l.with_span(call, Span::new(from, at.end(), from));
                 l.copy_node(t, call);
             }
             Tree::Apply { fun, args } if l.tpd.sym(fun) == Some(constructor_of) => {
