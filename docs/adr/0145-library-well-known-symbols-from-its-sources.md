@@ -39,6 +39,6 @@ their place.
 ## Consequences
 - The bootstrap's library stage reads no Scala jar. Its classes and TASTy are byte-identical to
   those typed against the published TASTy.
-- Scala Native's `nativelib`, `clib`, `posixlib` and `javalib` TASTy are still read on the JVM,
-  because they define `java.lang.Object`, `String` and the JDK API the typer sees (ADR 0072,
-  0107).
+- Scala Native's `javalib` TASTy and the JDK declarations, the JDK API the typer sees, are still
+  read on the JVM (ADR 0072, 0107); so are `nativelib`'s, `clib`'s and `posixlib`'s, the API of
+  `scala.scalanative`, without which the library is refused.

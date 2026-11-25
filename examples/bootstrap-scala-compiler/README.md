@@ -46,14 +46,15 @@ and `compiler.properties` that scala3's build generates and the library's `rootd
 
 `scivolo-jvm` comes with these jars (in its distribution's `lib/`, or in `$SCIVOLO_LIBS`):
 
-- `scala-library-3.9.0.jar`: the published library, read by every run but the library stage's,
-  which types the library from its sources and javac compiles its Java files against their
-  classes. The later stages read the library built by the library stage in its place
-  (`WORK/libs`, beside the other jars of `$SCIVOLO_LIBS` if set).
+- `scala-library-3.9.0.jar`: the published library, read by no stage. The library stage types
+  the library from its sources, and javac compiles its Java files against their classes; the
+  later stages read the library built by the library stage in its place (`WORK/libs`, beside
+  the other jars of `$SCIVOLO_LIBS` if set).
 - Scala Native's `javalib` TASTy and the JDK declarations: the JDK's classes as the frontend
-  types them, the JDK's class files giving what they lack; with the TASTy of Scala Native's
-  `nativelib` (which defines `java.lang.Object`, `String`, `Class`, …), `clib` and `posixlib`,
-  which `javalib`'s refers to. Every stage reads them.
+  types them, the JDK's class files giving what they lack. Every stage reads them.
+- The TASTy of Scala Native's `nativelib`, `clib` and `posixlib`: the API of package
+  `scala.scalanative` (their `java.lang` classes are NIR only). Every stage reads it, the library
+  stage included; without `nativelib`'s, the library stage fails.
 - Scala Native's libraries' NIR, only when a macro is called; the bootstrap calls none.
 
 Scala.js's jars are not read: the compiler's Scala.js IR is compiled from its sources.
