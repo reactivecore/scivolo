@@ -89,6 +89,13 @@ impl Library {
         }
     }
 
+    /// Determines whether a jar of indices `read` has a TASTy file under directory `dir`, e.g.
+    /// `scala/scalanative/`.
+    pub fn has_tasty_under(&self, dir: &str, read: &[usize]) -> bool {
+        let Library::Jars { files, .. } = self else { return false };
+        files.iter().any(|(path, jar)| path.starts_with(dir) && read.contains(jar))
+    }
+
     /// Lists the Java class files of the jars of indices `read`, those of a package of no `.tasty`
     /// file of their top-level class's name: each internal name, e.g.
     /// `scala/runtime/BoxesRunTime`, with the first jar that has it; none in an image.

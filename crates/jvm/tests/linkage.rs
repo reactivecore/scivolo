@@ -413,11 +413,57 @@ fn code_shapes_follow_dotty() {
 
 /// Without Scala Native's library on the class path its API does not exist, as for dotty.
 #[test]
-fn scala_native_api_without_its_jar_is_refused() {
+fn scala_native_api_without_its_jar_is_not_found() {
     let (_, run) = scivolo("rawtypes", &[]);
     assert!(!run.status.success());
     let stderr = String::from_utf8_lossy(&run.stderr);
-    assert!(stderr.contains("scala.scalanative.runtime.RawPtr"), "{stderr}");
+    assert!(stderr.contains("value scalanative is not a member of scala"), "{stderr}");
+}
+
+/// An inline method of Scala Native's API is not found either, which leaves no reference to it.
+#[test]
+fn scala_native_inline_api_without_its_jar_is_not_found() {
+    let (_, run) = scivolo("nativesizeof", &[]);
+    assert!(!run.status.success());
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(stderr.contains("value scalanative is not a member of scala"), "{stderr}");
+}
+
+/// The names imported from Scala Native's API without its jar are errors that report nothing more,
+/// in types and applied, as dotty's two E008 errors of tests/jvm/linkage/nativeimports.scala.
+#[test]
+fn names_imported_from_the_missing_scala_native_api_report_nothing_more() {
+    let (_, run) = scivolo("nativeimports", &[]);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    let error = "value scalanative is not a member of scala";
+    assert!(!run.status.success());
+    assert!(stderr.starts_with("type errors: ") && stderr.matches(error).count() == 2, "{stderr}");
+    assert!(stderr.contains(&format!(":1:13: {error}")) && stderr.contains(&format!(":2:13: {error}")));
+}
+
+/// A wildcard import of the missing Scala Native API supplies every name as an error, in
+/// annotations, singleton types, patterns, context bounds and extension calls, so only its first
+/// error is reported, as dotty's one E008 of tests/jvm/linkage/nativewildcards.scala.
+#[test]
+fn wildcard_imports_from_the_missing_scala_native_api_supply_every_name() {
+    let (_, run) = scivolo("nativewildcards", &[]);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(!run.status.success());
+    assert_eq!(stderr.matches("is not a member").count(), 1, "{stderr}");
+    assert!(
+        stderr.contains("nativewildcards.scala:1:13: value scalanative is not a member of scala"),
+        "{stderr}"
+    );
+}
+
+/// A `given` import of the missing Scala Native API supplies no names, so a later unresolved name
+/// is reported, as dotty's E006 at 4:15 of tests/jvm/linkage/nativegivens.scala.
+#[test]
+fn given_imports_from_the_missing_scala_native_api_supply_no_names() {
+    let (_, run) = scivolo("nativegivens", &[]);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(!run.status.success());
+    assert!(stderr.contains("nativegivens.scala:4:15"), "{stderr}");
 }
 
 /// A match on Java's `byte` constants is a switch, as dotty's.

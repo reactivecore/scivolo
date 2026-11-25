@@ -309,13 +309,16 @@ fn nullness_annotations_of_a_jar_type_its_members() {
 }
 
 #[test]
-fn inaccessible_java_classes_and_native_classes_are_refused() {
+fn inaccessible_java_classes_are_refused_and_native_classes_not_found() {
     let Some(jar) = shapes_jar("javajar-refused") else { return };
-    for name in ["hidden", "subpackage", "shelf", "native"] {
+    for name in ["hidden", "subpackage", "shelf"] {
         let out = output(&mut scivolo(&jar, &jar.with_file_name(name), name));
         let stderr = String::from_utf8_lossy(&out.stderr);
         assert!(!out.status.success() && stderr.contains("does not support"), "{name}: {stderr}");
     }
+    let out = output(&mut scivolo(&jar, &jar.with_file_name("native"), "native"));
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(stderr.contains("value scalanative is not a member of scala"), "native: {stderr}");
 }
 
 /// tests/jvm/scala2/shapes/shapes.scala compiles as dotty does: the `InnerClasses` entry of the

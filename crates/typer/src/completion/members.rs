@@ -98,7 +98,7 @@ impl Typer<'_> {
             sym.owner == Some(self.defn.object) && !OBJECT_MEMBERS.split_whitespace().any(|m| m == sym.name);
         let valid =
             sym.name != nme::CONSTRUCTOR && !sym.derived && !setter && !flags.has(ARTIFACT) && !hidden;
-        let native = sym.kind == Kind::Package && self.u.full_name(s).starts_with("scala.scalanative");
+        let native = sym.kind == Kind::Package && self.u.full_name(s).starts_with(tasty::defn::SCALA_NATIVE);
         let valid = valid && !native;
         let package_object = self.u.module_class(s).is_some_and(|c| self.is_named_package_object(c));
         valid && !package_object && self.is_visible(s, this, ctx)

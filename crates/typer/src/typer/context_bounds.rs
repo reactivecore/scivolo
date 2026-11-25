@@ -22,6 +22,9 @@ impl Typer<'_> {
         let typed_tycon = self.typed_type(tycon, ctx);
         let tycon_tpe = self.tpd.tpe(typed_tycon);
         let span = self.ast.span(id);
+        if self.is_error(typed_tycon) {
+            return self.error_tree(span);
+        }
         let splice = self.ast.node(Tree::TypeTree);
         self.ast.with_span(splice, self.tpd.span(typed_tycon));
         self.splices.insert(splice, typed_tycon);
