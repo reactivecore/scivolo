@@ -1007,9 +1007,10 @@ the release binaries, run from the repository root:
 35. **A type pattern of an inner or local JS class breaks the class at run time**
     (dotty 3.9.0, Scala.js 1.22.0).
     - `case _: In` loads the constructor of `In` without its class captures, as a static JS
-      class; `x.isInstanceOf[In]` works. A local JS class fails alike.
-    - `scivolo-js` refuses both (`tests/js/refused/jsclassinnermatch.scala`,
-      `jsclasslocalmatch.scala`).
+      class; `x.isInstanceOf[In]` works. A local JS class fails alike, and so does
+      `x.isInstanceOf[AA]` through `type AA = In`, which `ExplicitJSClasses` does not dealias.
+    - `scivolo-js` refuses the patterns (`tests/js/refused/jsclassinnermatch.scala`,
+      `jsclasslocalmatch.scala`); it dealiases `AA` and tests against the class value of `In`.
     - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 --js --js-version 1.22.0 bug.scala`
 
       ```scala
