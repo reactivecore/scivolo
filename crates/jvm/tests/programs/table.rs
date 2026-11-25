@@ -144,6 +144,11 @@ pub const PROGRAMS: &[Program] = &[
         "returns from methods of inherited result types run on the JVM",
     ),
     program("inlinegivens", "inlinegivens", "non public givens of inline bodies run on the JVM"),
+    program(
+        "importedimplicits",
+        "importedimplicits",
+        "imported implicits resolve as dotty's, also when searched before their objects are typed",
+    ),
     program("shownargs", "shownargs", "shown arguments of parameters and union paths run on the JVM"),
     program(
         "unionclauses",
