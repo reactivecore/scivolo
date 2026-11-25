@@ -56,10 +56,11 @@ impl Jdk {
         }
     }
 
-    /// Whether the JDK has a class in package `pkg`, an internal name such as `java/time`.
+    /// Whether the JDK has a class in package `pkg`, an internal name such as `java/time`. Without
+    /// a readable JDK, only the packages of the classes lazy values call are known.
     pub fn has_package(&mut self, pkg: &str) -> bool {
         if self.packages.is_none() {
-            let names = self.source().map_or_else(Vec::new, |s| s.packages());
+            let names = self.source().map_or_else(var_handle_api::packages, |s| s.packages());
             let mut packages = HashSet::new();
             for name in names {
                 let mut pkg = name.as_str();

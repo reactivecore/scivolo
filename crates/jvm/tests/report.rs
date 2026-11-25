@@ -87,6 +87,28 @@ fn reports_syntax_errors_in_their_file_and_errors_of_later_typings() {
 }
 
 #[test]
+fn ignores_wconf_rules_dotty_does_not_parse() {
+    let warned = "object W:\n  def f(implicit x: Int): Int = x\n  val y: Int = f(2)\n";
+    let wconf = "--scalac-option=-Wconf:cat=deprecation:w,cat=scaladoc:ws,any:e";
+    let (run, records, out, _) = report("wconf", &[wconf], &[("W.scala", warned)]);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let problems: Vec<&Vec<String>> = records.iter().filter(|r| r[0] == "problem").collect();
+    assert!(problems.iter().all(|r| r[1] == "warning") && problems.len() == 2, "{records:?}");
+    assert!(problems[0][8].starts_with("Failed to parse `-Wconf` configuration"), "{records:?}");
+    assert!(out.join("W.class").exists());
+}
+
+#[test]
+fn reports_no_warning_under_nowarn() {
+    let warned = "object W:\n  def f(implicit x: Int): Int = x\n  val y: Int = f(2)\n";
+    let options = ["--scalac-option=-nowarn", "--scalac-option=-Werror", "--scalac-option=-Wconf:a:x"];
+    let (run, records, out, _) = report("nowarn", &options, &[("W.scala", warned)]);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    assert!(!records.iter().any(|r| r[0] == "problem"), "{records:?}");
+    assert!(out.join("W.class").exists());
+}
+
+#[test]
 fn refuses_warnings_under_fatal_warnings() {
     let warned = "object W:\n  def f(implicit x: Int): Int = x\n  val y: Int = f(2)\n";
     let (run, records, out, _) = report("fatal", &["--scalac-option=-Werror"], &[("W.scala", warned)]);

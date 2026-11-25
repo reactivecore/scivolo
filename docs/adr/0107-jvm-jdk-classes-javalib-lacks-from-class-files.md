@@ -12,9 +12,10 @@ dotty reads all of them from class files (`ClassfileParser`). ADR 0106 finds the
 ## Decision
 - A universe has a JDK and reads class files only for the JVM backend (`Universe::set_jdk`,
   `use_java_classfiles`); the NIR path does neither.
-- **JDK classes.** A name a `java.*`, `javax.*` or `sun.*` package (or the root, for `java`,
-  `javax`, `sun`) lacks in the library, its files and its package objects is looked up in the JDK
-  last: a JDK package is entered, a public top-level class with its object and object's class.
+- **JDK classes.** A name a package in one of the JDK's root packages (or the root, for those
+  roots: `java`, `javax`, `jdk`, `org`, `sun`, …, as the JDK's class files have them) lacks in the
+  library, its files and its package objects is looked up in the JDK last: a JDK package is
+  entered, a public top-level class with its object and object's class.
 - **JDK members.** With a JDK, the first failed lookup of a name in a `java.*` or `javax.*` class
   of the library other than `Object` enters, once per class and base classes first, the public
   and protected members of its class file named as no library member of the class or its bases

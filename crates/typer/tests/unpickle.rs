@@ -162,6 +162,14 @@ fn a_pattern_type_variable_is_owned_by_its_closest_enclosing_definition() {
 }
 
 #[test]
+fn a_member_of_both_sides_of_an_intersection_is_the_one_its_base_classes_list_first() {
+    let Some((mut u, _)) = with_jar("tests/macros/lib/legacy33.jar") else { return };
+    let (tree, stubs) = read_file(&mut u, "legacy/Legacy.tasty").unwrap();
+    assert!(stubs.is_empty(), "{stubs:?}");
+    assert!(tree.contains("(Select 2124..2130@2126 sym=\"legacy.Shown.name#()\""), "{tree}");
+}
+
+#[test]
 fn pattern_type_variables_of_closures_are_owned_by_the_innermost_closure() {
     let Some((mut u, _)) = with_jar("tests/macros/lib/legacy33.jar") else { return };
     let (tree, stubs) = read_file(&mut u, "legacy/Owners.tasty").unwrap();

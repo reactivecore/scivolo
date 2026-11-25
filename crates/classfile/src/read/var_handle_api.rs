@@ -12,6 +12,11 @@ const LOOKUP: &str = "java/lang/invoke/MethodHandles$Lookup";
 const VAR_HANDLE: &str = "java/lang/invoke/VarHandle";
 const CLASS: &str = "java/lang/Class";
 
+/// Lists the internal names of the packages of the four classes.
+pub fn packages() -> Vec<String> {
+    vec!["java/lang".into(), "java/lang/invoke".into()]
+}
+
 /// Describes class `name` if it is one of the four classes.
 pub fn class(name: &str) -> Option<ClassInfo> {
     let lookup = InnerClass {

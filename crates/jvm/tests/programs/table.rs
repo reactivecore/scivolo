@@ -80,6 +80,7 @@ pub const PROGRAMS: &[Program] = &[
         "methods imported through equivalent paths are one reference",
     ),
     program("jdkproxies", "jdkproxies", "imported jdk classes shadow scala aliases as constructor proxies"),
+    program("jdkroots", "jdkroots", "jdk classes of org.* and jdk.* packages are entered"),
     program(
         "aliasimplements",
         "aliasimplements",

@@ -8,9 +8,10 @@ pub const UNSUPPORTED_FATAL_WARNINGS: &str = "the typer does not support warning
 #[derive(Debug)]
 pub struct Options {
     pub config: Config,
-    /// `-Werror`, `-Xfatal-warnings` or a `-Wconf` option is given that does not only silence or
-    /// keep warnings.
+    /// `-Werror` or `-Xfatal-warnings` is given, or a `-Wconf` rule turning warnings into errors.
     pub fatal: bool,
+    /// The warning dotty reports at the first warning where the `-Wconf` rules do not parse.
+    pub wconf_warning: Option<String>,
     pub macros: macros::Settings,
 }
 
@@ -19,25 +20,19 @@ impl Options {
     /// dotty generates that the frontend does not implement; else the first option the
     /// frontend does not implement.
     pub fn checked(options: &[&str]) -> Result<Options, String> {
-        let fatal = options.iter().any(|o| ["-Werror", "-Xfatal-warnings"].contains(o) || fatal_wconf(o));
+        let (wconf_fatal, wconf_warning) = match crate::wconf::actions(options) {
+            Ok(actions) => (actions.into_iter().any(crate::wconf::is_error), None),
+            Err(warning) => (false, Some(warning)),
+        };
+        let fatal = wconf_fatal || options.iter().any(|o| ["-Werror", "-Xfatal-warnings"].contains(o));
         let macros = macros::Settings::from_options(options);
         let rest: Vec<&str> = options
             .iter()
             .copied()
             .filter(|o| !macros::Settings::reads(o) && (!no_code_effect(o) || Config::checked(&[o]).is_ok()))
             .collect();
-        Ok(Options { config: Config::checked(&rest)?, fatal, macros })
+        Ok(Options { config: Config::checked(&rest)?, fatal, wconf_warning, macros })
     }
-}
-
-/// Whether `o` is a `-Wconf` option with a rule whose action is not `silent`, `info`, `verbose`
-/// or `warning`.
-fn fatal_wconf(o: &str) -> bool {
-    let Some(rules) = o.strip_prefix("-Wconf") else { return false };
-    let kept = ["s", "silent", "i", "info", "v", "verbose", "w", "warning"];
-    rules
-        .strip_prefix(':')
-        .is_none_or(|r| r.split(',').any(|rule| !kept.contains(&rule.rsplit(':').next().unwrap_or(""))))
 }
 
 /// Whether option `o` cannot change the code of a program dotty compiles.
@@ -67,6 +62,14 @@ mod tests {
         for o in ["-deprecation", "-Wconf:any:silent", "-Wconf:msg=a:s,any:w"] {
             assert!(!Options::checked(&[o]).unwrap().fatal, "{o}");
         }
+    }
+
+    #[test]
+    fn ignores_wconf_rules_dotty_does_not_parse() {
+        let options = Options::checked(&["-Wconf:cat=deprecation:w,cat=scaladoc:ws,any:e"]).unwrap();
+        assert!(!options.fatal);
+        assert!(options.wconf_warning.is_some_and(|w| w.contains("unknown category: scaladoc")));
+        assert!(Options::checked(&["-Werror", "-Wconf:any:x"]).unwrap().fatal);
     }
 
     #[test]
