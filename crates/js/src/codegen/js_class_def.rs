@@ -20,6 +20,15 @@ use typer::tpd::TNodeId;
 
 /// The trait of `selectDynamic` and its kin, which the definition of a JS class does not list.
 const SCALA_DYNAMIC: &str = "scala.Dynamic";
+/// The class capture of a nested JS class holding its super class (dotty's
+/// `JSSuperClassParamName`).
+const SUPER_CLASS_PARAM: &str = "superClass$";
+
+/// Builds the class capture `name` of the super class at `pos`.
+fn super_class_param(name: LocalName, pos: &Position) -> ParamDef {
+    let name = LocalIdent { name, pos: pos.clone() };
+    ParamDef { name, original_name: None, ptpe: Type::Any, mutable: false, pos: pos.clone() }
+}
 
 impl Gen<'_, '_> {
     /// Tells whether `c` is a class or object extending `js.Any` without `@js.native` (dotty's
@@ -47,6 +56,7 @@ impl Gen<'_, '_> {
             && !self.l.u.is_constructor(s)
             && !default_getter
             && !self.l.is_bridge(s)
+            && !self.l.is_outer_accessor(s)
     }
 
     /// Builds the explicit `this` parameter at `pos` of a method of a non-native JS class, which
@@ -98,12 +108,23 @@ impl Gen<'_, '_> {
     ) -> Result<ClassDef> {
         let span = self.l.tpd.span(td);
         let owner = self.l.u.symbol(sym).owner.expect("a class's owner");
-        if !self.l.u.is_static_owner(owner) {
-            return unsupported(span, "a nested or local non-native JS class on Scala.js");
+        let local = self.l.u.owner_before_lifting(sym).is_some_and(|o| self.l.u.symbol(o).kind.is_term());
+        let nested = local || !self.l.u.is_static_owner(owner);
+        if local || nested && self.l.u.is_module_class(sym) {
+            return unsupported(span, "a local non-native JS class or a nested JS object on Scala.js");
         }
         let members = self.gen_js_class_members(td)?;
         let template = self.l.tpd.class_template(td).expect("a class template");
-        let constructor = self.gen_js_constructor((template.constr, &members.constructors), pos)?;
+        let super_param = nested.then_some(SUPER_CLASS_PARAM);
+        let ctors = (template.constr, members.constructors.as_slice());
+        let (constructor, captures) = self.gen_js_constructor(ctors, super_param, pos)?;
+        let js_class_captures = super_param.map(|name| {
+            let name = LocalName::new(name).expect("a local name");
+            std::iter::once(super_class_param(name, pos)).chain(captures).collect::<Vec<_>>()
+        });
+        let js_super_class = js_class_captures.as_ref().map(|c| {
+            Tree::new(TreeKind::VarRef { name: c[0].name.name.clone(), tpe: Type::Any }, pos.clone())
+        });
         let (fields, _) = self.gen_fields(td)?;
         let js_method_props = self.gen_js_class_dispatchers(members.exposed)?;
         let mut interfaces = Vec::new();
@@ -121,10 +142,10 @@ impl Gen<'_, '_> {
                 true => ClassKind::JsModuleClass,
                 false => ClassKind::JsClass,
             },
-            js_class_captures: None,
+            js_class_captures,
             super_class: Some(self.class_ident(superclass, pos)?),
             interfaces,
-            js_super_class: None,
+            js_super_class,
             js_native_load_spec: None,
             fields,
             methods: members.methods,

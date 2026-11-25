@@ -460,6 +460,11 @@ impl<'a> Lower<'a> {
         self.bridges.contains(&m)
     }
 
+    /// Whether `m` is the accessor of the outer instance `ExplicitOuter` made.
+    pub fn is_outer_accessor(&self, m: SymbolId) -> bool {
+        self.outer_accessors.values().any(|&a| a == m)
+    }
+
     /// Whether `m` is a value class's extension method `ExtensionMethods` made.
     pub fn is_extension_method(&self, m: SymbolId) -> bool {
         self.extensions.values().any(|&e| e == m)

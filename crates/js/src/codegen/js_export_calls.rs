@@ -4,9 +4,10 @@
 //! (dotty's `genApplyForSingleExportedNonJSSuperCall`, `genResult`, `genCallDefaultGetter`).
 
 use super::js_dispatch::{Exported, Registry, js_this};
-use super::{Gen, ir};
+use super::{Gen, ir, unsupported};
 use lower::Result;
 use sjsir::{LocalIdent, LocalName, MemberNamespace, Position, Tree, TreeKind, Type};
+use syntax::ast::Span;
 use tasty::SymbolId;
 
 /// The base of the locals of the Scala arguments of a dispatcher.
@@ -79,7 +80,10 @@ impl Gen<'_, '_> {
         let call = match on_module {
             true if self.is_js_type(module) => Tree::new(TreeKind::Undefined, pos.clone()),
             true => {
-                let receiver = self.load_module(module, pos.clone())?;
+                let receiver = match self.l.u.is_static_module(module) {
+                    true => self.load_module(module, pos.clone())?,
+                    false => self.inner_module(module, pos)?,
+                };
                 self.apply_method(receiver, getter, args, pos)?
             }
             false if self.is_non_native_js_class(class) => {
@@ -94,6 +98,21 @@ impl Gen<'_, '_> {
             Type::Void => Tree::block(vec![call, Tree::new(TreeKind::Undefined, pos.clone())], pos.clone()),
             _ => call,
         })
+    }
+
+    /// Loads object class `module` of a class through its accessor on the outer instance the
+    /// constructor being generated captures (dotty's module accessor of `genCallDefaultGetter`).
+    /// Refuses an object of a constructor capturing no outer instance.
+    fn inner_module(&mut self, module: SymbolId, pos: &Position) -> Result<Tree> {
+        let outer_class = self.l.u.symbol(module).owner.expect("an object's owner");
+        let name = self.l.u.symbol(module).name.trim_end_matches('$').to_owned();
+        let accessor =
+            self.l.u.decls_named(outer_class, name.as_str()).into_iter().find(|&d| self.l.u.is_module(d));
+        let (Some(accessor), Some(&(outer, _))) = (accessor, self.js_class_captures.first()) else {
+            return unsupported(Span::NONE, "a default argument of a nested class's constructor on Scala.js");
+        };
+        let receiver = self.var_ref(outer, pos.clone())?;
+        self.apply_method(receiver, accessor, Vec::new(), pos)
     }
 }
 

@@ -32,8 +32,16 @@ impl Exported {
     /// Describes method `m`, of default getters if it has defaults (dotty's `hasDefaultParams`), a
     /// constructor's in its companion object; called on `this`.
     pub fn of(g: &mut Gen, m: SymbolId) -> Result<Exported> {
+        Exported::of_kept(g, m, &[])
+    }
+
+    /// Describes method `m` as `of` does, without the parameters `captured` marks, the captures
+    /// of a nested JS class's constructor.
+    pub fn of_kept(g: &mut Gen, m: SymbolId, captured: &[bool]) -> Result<Exported> {
         let repeated = g.repeated_params(m).into_iter().chain(std::iter::repeat(false));
-        let params: Vec<(Erased, bool)> = g.l.u.erased_method(m).0.into_iter().zip(repeated).collect();
+        let params = g.l.u.erased_method(m).0.into_iter().zip(repeated).enumerate();
+        let params: Vec<(Erased, bool)> =
+            params.filter(|(i, _)| !captured.get(*i).copied().unwrap_or(false)).map(|(_, p)| p).collect();
         let owner = g.l.u.symbol(m).owner.expect("a method's class");
         let ctor = g.l.u.is_constructor(m);
         let target = match ctor {

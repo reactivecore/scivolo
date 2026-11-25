@@ -4,17 +4,21 @@
 //! members, reported as dotty reports them.
 
 mod constructor_of;
+mod explicit_classes;
+mod explicit_news;
 mod export_destinations;
 mod export_infos;
 mod export_proxies;
 mod export_targets;
 mod exporters;
 mod global_names;
+mod globals;
 mod imports;
 mod js_classes;
 mod load_spec_args;
 mod members;
 
+pub use explicit_classes::transform as explicit_js_classes;
 pub use export_infos::{DEFAULT_MODULE_ID, JS_EXPORT_STATIC, JS_EXPORT_TOP_LEVEL};
 pub use exporters::{METHOD_EXPORT_PREFIX, PROP_EXPORT_PREFIX};
 pub use global_names::{RESERVED_JS_IDENTIFIERS, is_valid_js_global_ref_name};
@@ -25,8 +29,6 @@ pub use load_spec_args::{
 use load_spec_args::annotation_span;
 
 use crate::{Known, Lower, Result};
-use names::name_kinds::SETTER_SUFFIX;
-use names::nme;
 use syntax::ast::Span;
 use tasty::SymbolId;
 use typer::tpd::{TNodeId, Tree};
@@ -158,43 +160,8 @@ fn check_load_spec(l: &mut Lower, s: SymbolId, at: Span) {
         Some(JS_GLOBAL_SCOPE) if !module => {
             l.report_error(at, "@JSGlobalScope can only be used on native JS objects (with @js.native).");
         }
-        Some(JS_GLOBAL) => check_global(l, s, at),
+        Some(JS_GLOBAL) => globals::check_global(l, s, at),
         Some(JS_IMPORT) => imports::check_import(l, s, at),
         _ => {}
-    }
-}
-
-/// Checks the `@JSGlobal` of native definition `s`: a literal, a name for an `apply` or a setter,
-/// a valid global.
-fn check_global(l: &mut Lower, s: SymbolId, at: Span) {
-    let class = l.u.annotations(s).iter().copied().find(|&a| l.u.full_name(a) == JS_GLOBAL);
-    let given = class.and_then(|a| l.u.annotation_strings(s, a).first().cloned());
-    let name = l.u.symbol(s).name.clone();
-    let name = name.strip_suffix('$').unwrap_or(&name).to_owned();
-    let path = match given {
-        Some(Some(path)) => path,
-        Some(None) => return l.report_error(at, "The argument to @JSGlobal must be a literal string."),
-        None if name == nme::APPLY => {
-            let message = "Native JS definitions named 'apply' must have an explicit name in @JSGlobal";
-            return l.report_error(at, message);
-        }
-        None if name.ends_with(SETTER_SUFFIX) => {
-            let message =
-                "Native JS definitions with a name ending in '_=' must have an explicit name in @JSGlobal";
-            return l.report_error(at, message);
-        }
-        None => name,
-    };
-    check_global_ref_path(l, &path, at);
-}
-
-/// Checks that global path `path` of a definition at `at` starts with a valid JS identifier
-/// (dotty's `checkGlobalRefPath`).
-fn check_global_ref_path(l: &mut Lower, path: &str, at: Span) {
-    let global = path.split('.').next().unwrap_or_default();
-    if !is_valid_js_global_ref_name(global) {
-        let message =
-            format!("The name of a JS global variable must be a valid JS identifier (got '{global}')");
-        l.report_error(at, message);
     }
 }
