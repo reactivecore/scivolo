@@ -90,6 +90,17 @@ fn programs_compile_without_scala_native_jars() {
     runs_compiled_by("withoutnativelib", "withoutnativelib", command);
 }
 
+#[test]
+fn objects_monitor_methods_are_final() {
+    for (name, member) in [("overridewait", "wait"), ("overridenotify", "notifyAll")] {
+        let code = format!("class Lock:\n  override def {member}(): Unit = ()\n");
+        let sources = written(&format!("{name}-src"), &[("lock.scala", &code)]);
+        let (_, run) = compile(name, &sources[0]);
+        let stderr = String::from_utf8_lossy(&run.stderr);
+        assert!(!run.status.success() && stderr.contains("override of a final member"), "{stderr}");
+    }
+}
+
 /// Whether the TASTy of `def f(x: <param>) = i(x.getClass)`, its `Class[?]` converted by a given
 /// `Show[Class[?]]` under `-Yexplicit-nulls`, names `<FromJavaObject>`.
 fn captured_class_names_from_java_object(name: &str, param: &str) -> bool {
