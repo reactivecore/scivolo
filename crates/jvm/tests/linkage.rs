@@ -456,6 +456,16 @@ fn wildcard_imports_from_the_missing_scala_native_api_supply_every_name() {
     );
 }
 
+/// A `given` import of the missing Scala Native API supplies no names, so a later unresolved name
+/// is reported, as dotty's E006 at 4:15 of tests/jvm/linkage/nativegivens.scala.
+#[test]
+fn given_imports_from_the_missing_scala_native_api_supply_no_names() {
+    let (_, run) = scivolo("nativegivens", &[]);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(!run.status.success());
+    assert!(stderr.contains("nativegivens.scala:4:15"), "{stderr}");
+}
+
 /// A match on Java's `byte` constants is a switch, as dotty's.
 #[test]
 fn matches_on_java_byte_constants_are_switches() {
