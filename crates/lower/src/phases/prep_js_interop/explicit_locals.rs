@@ -8,7 +8,7 @@ use super::constructor_of::runtime_method;
 use super::explicit_classes::{class_literal, js_class_of, parent_value};
 use crate::definitions::{symbol, type_ref};
 use crate::phases::array_wraps::array_of;
-use crate::{Lower, Result, unsupported};
+use crate::{Lower, Result};
 use names::nme;
 use syntax::ast::Span;
 use tasty::{Flags, Kind, SymbolId, TypeId};
@@ -41,8 +41,8 @@ pub struct LocalClassValues {
 /// Adds after each local JS class `C` of unit `root` the local
 /// `val C$jsclassN = runtime.createLocalJSClass(classOf[C], js.constructorOf[Parent], fakeNews)`,
 /// `fakeNews` an array of a `new C(???, …)` per constructor, whose captures lambda lifting adds
-/// (dotty's `transformTypeDef` and `AddLocalJSFakeNews`). Refuses a generic local JS class and
-/// one extending a nested JS class.
+/// (dotty's `transformTypeDef` and `AddLocalJSFakeNews`). Refuses one extending a local JS class
+/// of another scope.
 pub fn add_locals(l: &mut Lower, root: TNodeId) -> Result<LocalClassValues> {
     let blocks = l.tpd.fold(Vec::new(), root, &mut |mut out, t| {
         if let Tree::Block { stats, .. } = *l.tpd.tree(t) {
@@ -88,9 +88,6 @@ fn class_value_def(
 ) -> Result<(SymbolId, TNodeId)> {
     let at = l.tpd.span(def);
     let parent_value = parent_value(l, def, &locals.values)?;
-    if !l.u.type_params(c).is_empty() {
-        return unsupported(at, "a generic local JS class on Scala.js");
-    }
     let owner = l.u.symbol(c).owner.expect("a local class's owner");
     let base = format!("{}{JS_CLASS_LOCAL_SUFFIX}", l.u.symbol(c).name);
     let name = l.fresh_name(c, &base);
