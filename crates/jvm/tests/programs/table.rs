@@ -10,26 +10,27 @@ const fn program(dir: &'static str, main: &'static str, what: &'static str) -> P
 }
 
 /// The programs compiled alone, outside a package of their own, and loaded by a class loader of
-/// their own: those whose output names their classes or that load classes by name; and those the
-/// typer refuses in a unit of several programs or in a package: `typecheckerrors` (its
-/// `typeCheckErrors` of an unresolved name in a package), `jdkonlymembers` (its `typeCheckErrors`
-/// of a missing member beside e.g. `hkarraynew`), `casecaptures` (its capture sets beside e.g.
-/// `caseclassplaceholders`).
+/// their own.
 pub const ALONE: &[&str] = &[
+    // Their output names their classes, or they load classes by name.
     "attributes",
     "boundvalueclasses",
-    "casecaptures",
     "enumcompanionanon",
     "erasedcontexts",
     "javaannotations",
     "javafieldforwarders",
-    "jdkonlymembers",
     "matchresults",
     "objects",
     "privateobjects",
     "singletonbounds",
     "superaccessors",
+    // #331: `typeCheckErrors` of an unresolved name inside a package is refused.
     "typecheckerrors",
+    // #332: refused in a unit with other files, `jdkonlymembers` beside `hkarraynew` (its
+    // `typeCheckErrors` of a missing member), `casecaptures` beside `caseclassplaceholders` (its
+    // capture sets).
+    "casecaptures",
+    "jdkonlymembers",
 ];
 
 /// The programs compiled as units and run from one JVM; each prints its `dir`/`dir`.check.
