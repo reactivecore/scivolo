@@ -28,7 +28,7 @@ impl Gen<'_, '_> {
     /// before their calls, the primary's before the super constructor call but its field
     /// initializers, the call, the others, then the secondary constructors' after their calls.
     /// Its class captures, of a nested class, are its super class (`super_param`) and the outer
-    /// instances its constructors take.
+    /// instances its constructors take; `this` is the local of an anonymous class's instance.
     pub fn gen_js_constructor(
         &mut self,
         (primary, secondaries): (TNodeId, &[TNodeId]),
@@ -40,10 +40,12 @@ impl Gen<'_, '_> {
         let outer_method = self.method.replace(ctor);
         let outer_initialized = std::mem::replace(&mut self.module_initialized, false);
         let outer_captures = std::mem::take(&mut self.js_class_captures);
+        let outer_this = std::mem::replace(&mut self.this_local, self.anon_self.clone());
         if let Some(name) = super_param {
             self.locals.fresh(Some(name));
         }
         let out = self.gen_js_constructor_in_scope((primary, secondaries), pos);
+        self.this_local = outer_this;
         let captures = std::mem::replace(&mut self.js_class_captures, outer_captures);
         self.locals = outer;
         self.method = outer_method;
@@ -88,10 +90,12 @@ impl Gen<'_, '_> {
                 .iter()
                 .copied()
                 .filter(|&p| self.l.tpd.sym(p).is_some_and(|s| !self.is_capture_param(s)));
-            let next = own.chain(rhs).map(|t| self.l.tpd.span(t)).find(|s| s.exists());
+            let anonymous = self.l.is_anonymous_class(self.class.expect("a class"));
+            let rhs = rhs.filter(|_| !anonymous);
             let start = |s: Span| Span::new(s.start(), s.end(), s.start());
-            let first_at = next.map(start);
             let ctor_at = start(self.l.tpd.span(dd));
+            let next = own.chain(rhs).map(|t| self.l.tpd.span(t)).find(|s| s.exists());
+            let first_at = next.map(start).or(anonymous.then_some(ctor_at));
             for p in params {
                 let s = self.l.tpd.sym(p).expect("a parameter's symbol");
                 let at = match self.l.tpd.span(p) {
@@ -176,7 +180,7 @@ impl Gen<'_, '_> {
 }
 
 /// Builds the zero of IR type `tpe` (Scala.js's `zeroOf`).
-fn zero_of(tpe: &Type, pos: &Position) -> Tree {
+pub fn zero_of(tpe: &Type, pos: &Position) -> Tree {
     let kind = match tpe {
         Type::Boolean => TreeKind::BooleanLiteral(false),
         Type::Char => TreeKind::CharLiteral(0),

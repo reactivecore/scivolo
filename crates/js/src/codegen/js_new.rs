@@ -28,6 +28,10 @@ impl Gen<'_, '_> {
             return Ok(Tree::new(TreeKind::JsArrayConstr(Vec::new()), pos));
         }
         let (ctor_value, args) = match self.contextual_js_class.clone() {
+            Some(value) if self.is_nested_js_class(class) && self.l.is_anonymous_class(class) => {
+                let captures = args.iter().map(|&a| self.gen_expr(a)).collect::<Result<Vec<_>>>()?;
+                return self.gen_new_anon_js_class(class, (value, captures), &pos);
+            }
             Some(value) if self.is_nested_js_class(class) && self.l.is_object_class(class) => {
                 let mut capture_values = vec![value];
                 for &a in args {

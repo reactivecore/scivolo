@@ -6,7 +6,7 @@
 
 use super::delambdafy::THIS;
 use super::js_types::JS_NAME_ANNOT;
-use super::{Gen, ir, unsupported};
+use super::{Gen, ir};
 use lower::Result;
 use names::{name_kinds, nme};
 use sjsir::{
@@ -89,9 +89,14 @@ impl Gen<'_, '_> {
     }
 
     /// Selects field `f` of `qualifier`, an instance of a non-native JS class (dotty's
-    /// `genAssignableField`): by its JS name if exposed, else privately.
+    /// `genAssignableField`): by its JS name if exposed, else privately, of an anonymous class
+    /// in its object of private fields.
     pub fn js_class_field(&mut self, f: SymbolId, qualifier: Tree, pos: Position) -> Result<Tree> {
         let qualifier = Box::new(qualifier);
+        let owner = self.l.u.symbol(f).owner.expect("a field's class");
+        if !self.is_js_exposed(f) && self.l.is_anonymous_class(owner) {
+            return self.anon_private_field(f, qualifier, pos);
+        }
         if !self.is_js_exposed(f) {
             let field = self.field_ident(f, &pos)?;
             return Ok(Tree::new(TreeKind::JsPrivateSelect { qualifier, field }, pos));
@@ -122,9 +127,6 @@ impl Gen<'_, '_> {
         pos: &Position,
     ) -> Result<ClassDef> {
         let nested = self.is_nested_js_class(sym);
-        if nested && self.l.is_anonymous_class(sym) {
-            return unsupported(self.l.tpd.span(td), "an anonymous JS class on Scala.js");
-        }
         let members = self.gen_js_class_members(td)?;
         let template = self.l.tpd.class_template(td).expect("a class template");
         let super_param = nested.then_some(SUPER_CLASS_PARAM);

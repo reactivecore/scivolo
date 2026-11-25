@@ -74,11 +74,12 @@ pub fn wrap_news(l: &mut Lower, root: TNodeId, locals: &LocalClassValues) -> Res
 }
 
 /// Tells whether class `c` is a nested JS object: the class of a JS object of a class or a
-/// method.
+/// method, or an anonymous JS class (dotty's `isConsideredAnObject`).
 fn is_nested_js_object(l: &mut Lower, c: SymbolId) -> bool {
     let owner = l.u.symbol(c).owner.expect("a class's owner");
     let nested = l.u.in_method_or_value(c) || l.u.is_class(owner) && !l.u.is_static_owner(owner);
-    l.u.is_module_class(c) && nested && is_js_type(l, c)
+    let object = l.u.is_module_class(c) || l.is_anonymous_class(c) && !l.u.is_trait(c);
+    object && nested && is_js_type(l, c)
 }
 
 /// Finds the `New` of call `fun` of a constructor, through its applications.

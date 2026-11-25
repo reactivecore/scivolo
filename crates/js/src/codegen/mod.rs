@@ -20,6 +20,8 @@ mod fields;
 mod forwarders;
 mod hash_order;
 mod hashes;
+mod js_anon_classes;
+mod js_anon_parts;
 mod js_args;
 mod js_calls;
 mod js_class_def;
@@ -101,6 +103,10 @@ pub struct Gen<'l, 'a> {
     unit_js_classes: HashSet<String>,
     /// The definitions of the classes of the unit.
     unit_classes: HashMap<SymbolId, TNodeId>,
+    /// The local of the instance of the anonymous JS class being generated.
+    anon_self: Option<String>,
+    /// The classes generated where their instances are created (dotty's `generatedClasses`).
+    generated: Vec<ClassDef>,
 }
 
 /// Generates the Scala.js IR files of lowered unit `root` (dotty's `genCompilationUnit`): a file
@@ -125,6 +131,8 @@ pub fn unit(l: &mut Lower, root: TNodeId) -> Result<Vec<Output>> {
         js_class_captures: Vec::new(),
         unit_js_classes: HashSet::new(),
         unit_classes: HashMap::new(),
+        anon_self: None,
+        generated: Vec::new(),
     };
     let mut class_defs = Vec::new();
     collect_classes(g.l, root, &mut class_defs);
@@ -139,10 +147,15 @@ pub fn unit(l: &mut Lower, root: TNodeId) -> Result<Vec<Output>> {
     g.anon_class_targets = delambdafy::called_from_anonymous_classes(&g, &class_defs);
     let (mut classes, mut forwarder_classes) = (Vec::new(), Vec::new());
     for td in class_defs {
+        let c = g.l.tpd.sym(td).expect("a class definition's symbol");
+        if g.is_nested_js_class(c) && g.l.is_anonymous_class(c) {
+            continue;
+        }
         let (class, forwarders) = g.gen_class(td)?;
         classes.extend(class);
         forwarder_classes.extend(forwarders);
     }
+    classes.append(&mut g.generated);
     let lower_name = |c: &ClassDef| c.name.name.as_str().to_lowercase();
     let taken: Vec<String> = classes.iter().map(lower_name).collect();
     forwarder_classes.retain(|c| !taken.contains(&lower_name(c)));
