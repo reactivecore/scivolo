@@ -186,6 +186,15 @@ fn errors_of_completions_in_type_checked_code_are_kept() {
 }
 
 #[test]
+fn errors_of_completions_of_definitions_in_type_checked_code_stay_in_it() {
+    let Some(mut u) = universe() else { return };
+    let text = "import scala.compiletime.testing.typeCheckErrors
+        object O { val errors = typeCheckErrors(\"val x: Missing = 1\") }";
+    let typed = type_unit(&mut u, &mut Units::default(), "c.scala", text);
+    assert!(typed.is_ok(), "{typed:?}");
+}
+
+#[test]
 fn overloads_ambiguous_with_an_apply_of_a_result() {
     let Some(mut u) = universe() else { return };
     let mut units = Units::default();

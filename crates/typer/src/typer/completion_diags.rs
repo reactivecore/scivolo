@@ -35,6 +35,16 @@ impl Typer<'_> {
         self.diags.items.extend(kept);
     }
 
+    /// Drops the diagnostics from `mark` on but those completions reported outside the code of
+    /// `typeChecks`, whose definitions report to its own reporter.
+    pub fn retract_checked_code_diags(&mut self, mark: usize) {
+        self.retract_diags(mark);
+        let mark = mark.min(self.diags.items.len());
+        let kept = self.diags.items.split_off(mark).into_iter();
+        let kept = kept.filter(|d| !Span::synthetic(d.start, d.end).is_in_other_source());
+        self.diags.items.extend(kept);
+    }
+
     /// Takes the refusals recorded: those of completions, then the first one since.
     pub fn take_refusals(&mut self) -> Vec<(Span, String)> {
         let mut refusals = std::mem::take(&mut self.completion_refusals);
