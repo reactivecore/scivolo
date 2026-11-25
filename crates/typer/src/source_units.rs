@@ -74,20 +74,20 @@ impl Units {
         for (file, roots) in file_roots.iter().enumerate() {
             typer.enter_file(file);
             typer.index(roots, ctx);
-            self.refused.extend(typer.unsupported.take());
+            self.refused.extend(typer.take_refusals());
         }
         typer.check_split_companions();
         typer.complete_library_aliases();
-        self.refused.extend(typer.unsupported.take());
+        self.refused.extend(typer.take_refusals());
         let mut typed = Vec::new();
         for (file, roots) in file_roots.iter().enumerate() {
             typer.enter_file(file);
             typed.extend(roots.iter().map(|&r| typer.typed(r, typer::Pt::Any, ctx)));
-            self.refused.extend(typer.unsupported.take());
+            self.refused.extend(typer.take_refusals());
         }
         typer.typed_java_source_annotations(ctx);
         typer.check_well_known_uses();
-        self.refused.extend(typer.unsupported.take());
+        self.refused.extend(typer.take_refusals());
         let unit = finish::root_package(&mut typer, &typed);
         self.finish(typer, unit, &typed)
     }

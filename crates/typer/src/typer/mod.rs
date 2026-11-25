@@ -308,6 +308,8 @@ pub struct Typer<'a> {
     pub diags: Diagnostics,
     /// The diagnostics completions reported.
     pub completion_diags: Vec<syntax::diag::Diagnostic>,
+    /// The first construct outside the subset of each completion that met one, and where.
+    pub completion_refusals: Vec<(Span, String)>,
     /// The warnings dotty reports after the typer, in erasure.
     pub erasure_diags: Diagnostics,
     /// The language features the options and the unit's language imports enable.
@@ -516,6 +518,7 @@ impl<'a> Typer<'a> {
             syms,
             diags: Diagnostics::default(),
             completion_diags: Vec::new(),
+            completion_refusals: Vec::new(),
             erasure_diags: Diagnostics::default(),
             features: cfg.features,
             explicit_nulls: cfg.explicit_nulls,

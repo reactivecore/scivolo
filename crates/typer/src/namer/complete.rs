@@ -38,7 +38,7 @@ impl Typer<'_> {
         let import_path_objects = if object_val { None } else { self.import_path_objects.take() };
         let span = self.ast.span(tree);
         let outer_file = if span.exists() { self.enter_file(self.file_of(span)) } else { self.file };
-        let reported = self.diags.items.len();
+        let reported = self.start_completion_reports();
         self.set_provisional_info(sym, tree, ctx);
         let open = std::mem::take(&mut self.history.open);
         let start = self.constraint.attempt();
@@ -90,7 +90,7 @@ impl Typer<'_> {
             self.import_path_objects = import_path_objects;
         }
         self.complete_late_forwarders(sym);
-        self.record_completion_diags(reported);
+        self.record_completion_reports(reported);
         self.constraint.keep(start);
         self.history.open = open;
         self.invalidate_if_clashing(sym);

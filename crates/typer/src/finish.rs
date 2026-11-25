@@ -110,9 +110,9 @@ impl Units {
         }
     }
 
-    /// Moves the typer's refusal into `refused`.
+    /// Moves the typer's refusals into `refused`.
     fn note(&mut self, typer: &mut Typer) {
-        self.refused.extend(typer.unsupported.take());
+        self.refused.extend(typer.take_refusals());
     }
 
     /// The top-level trees among `files` of the files no refusal or type error lies in, none if a
