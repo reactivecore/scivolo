@@ -11,9 +11,10 @@ use super::{Gen, ir, unsupported};
 use lower::Result;
 use names::nme;
 use sjsir::{
-    JsMethodDef, JsMethodPropDef, JsPropertyDef, LocalName, MemberFlags, OptimizerHints, Tree, TreeKind,
-    Utf16String, Version,
+    JsMethodDef, JsMethodPropDef, JsPropertyDef, LocalName, MemberFlags, OptimizerHints, Position, Tree,
+    TreeKind, Utf16String, Version,
 };
+use syntax::ast::Span;
 use tasty::SymbolId;
 use typer::tpd::TNodeId;
 
@@ -60,8 +61,8 @@ impl Gen<'_, '_> {
     }
 
     /// Generates JS method `name` dispatching to `alts` in dotty's order, a static one calling
-    /// them on their object if `static_` (dotty's `genExportMethod`). Refuses an overloaded
-    /// `toString` with parameters.
+    /// them on their object if `static_` (dotty's `genExportMethod`); `Any.toString` first among
+    /// alternatives named `toString` that all take parameters.
     pub fn gen_export_method(
         &mut self,
         name: &str,
@@ -74,13 +75,14 @@ impl Gen<'_, '_> {
             exported.static_ = static_;
             overloads.push(Overload { exported, pos: self.pos_of(dd), at: self.l.tpd.span(dd), ctor: None });
         }
-        if name == nme::TO_STRING && overloads.iter().all(|o| !o.exported.params.is_empty()) {
-            return unsupported(
-                overloads[0].at,
-                "a `toString` with parameters of a non-native JS class on Scala.js",
-            );
-        }
         let pos = overloads[0].pos.clone();
+        if name == nme::TO_STRING && overloads.iter().all(|o| !o.exported.params.is_empty()) {
+            let any = self.l.u.defn().any;
+            let to_string = self.l.u.decls_named(any, nme::TO_STRING)[0];
+            let mut exported = Exported::of(self, to_string)?;
+            exported.static_ = static_;
+            overloads.insert(0, Overload { exported, pos: Position::none(), at: Span::NONE, ctor: None });
+        }
         let refs: Vec<&Exported> = overloads.iter().map(|o| &o.exported).collect();
         let (args, rest_param, registry) = self.formal_args(&refs, &pos)?;
         let body = match overloads.as_slice() {
