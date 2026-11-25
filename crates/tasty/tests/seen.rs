@@ -206,3 +206,20 @@ fn member_types_as_seen_from_a_prefix() {
     let t = u.member_info(list_int, prepended);
     assert!(u.show(t).contains("scala.collection.immutable.List[B]"), "{}", u.show(t));
 }
+
+/// Of `HashMap[Int, ?] & HashMap[Long, Int]`, the parameters of `put` are no longer those of
+/// `HashMap.this`, though a part gives `V` a wildcard.
+#[test]
+fn members_of_intersections_with_a_wildcard_keep_no_class_parameter() {
+    let Some(mut u) = stdlib() else { return };
+    let map = class(&mut u, "scala.collection.mutable", "HashMap");
+    let (int, long) = (class(&mut u, "scala", "Int"), class(&mut u, "scala", "Long"));
+    let tycon = u.intern_type(Type::Sym(None, map));
+    let [int, long] = [int, long].map(|s| u.intern_type(Type::Sym(None, s)));
+    let wildcard = u.intern_type(Type::Bounds(tasty::NOTHING, tasty::ANY));
+    let (a, b) = (u.intern_applied(tycon, &[int, wildcard]), u.intern_applied(tycon, &[long, int]));
+    let both = u.intern_type(Type::And(a, b));
+    let put = u.member(map, "put")[0];
+    let t = u.member_info(both, put);
+    assert!(!u.show(t).contains("this"), "{}", u.show(t));
+}
