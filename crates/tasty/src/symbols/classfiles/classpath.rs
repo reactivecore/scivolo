@@ -105,10 +105,9 @@ impl Universe {
 
     /// Tells whether a jar given to `use_java_classfiles` has a class file of internal name
     /// `internal`, also one with TASTy beside it.
-    pub fn has_class_file(&mut self, internal: &str) -> bool {
+    pub fn has_class_file(&self, internal: &str) -> bool {
         let Some(classes) = &self.java_classes else { return false };
-        let jars = classes.read_jars.clone();
-        jars.into_iter().any(|jar| self.library.read_class(jar, internal).is_ok())
+        classes.read_jars.iter().any(|&jar| self.library.has_class(jar, internal))
     }
 
     /// Makes the classes of Java sources `sources` known and enters their packages; they shadow

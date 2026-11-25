@@ -139,6 +139,16 @@ impl Library {
         paths
     }
 
+    /// Tells whether jar `jar` has the class file of internal name `class`, without reading it.
+    pub fn has_class(&self, jar: usize, class: &str) -> bool {
+        let Library::Jars { jars, .. } = self else { return false };
+        let path = format!("{class}.class");
+        match &jars[jar] {
+            Archive::Zip(zip) => zip.index_for_name(&path).is_some(),
+            Archive::Dir(dir) => dir.join(path).is_file(),
+        }
+    }
+
     /// Reads the class file of internal name `class` from jar `jar`.
     pub fn read_class(&mut self, jar: usize, class: &str) -> io::Result<Vec<u8>> {
         let Library::Jars { jars, .. } = self else { return Err(io::ErrorKind::NotFound.into()) };

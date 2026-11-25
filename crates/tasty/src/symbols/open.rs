@@ -95,6 +95,8 @@ impl Universe {
             jdk_17_view: false,
             jdk_jars: 0..0,
             same_run_jar: None,
+            compiles_scala_library: false,
+            stand_ins: Default::default(),
             resolving: 0,
             merging_bases: Default::default(),
             base_type_cuts: 0,
@@ -115,6 +117,7 @@ impl Universe {
             following_eta_alias: false,
             scala2_erasure: false,
             pseudo_unions: false,
+            scala_js: false,
         };
         let root = u.define(Symbol {
             name: String::new(),

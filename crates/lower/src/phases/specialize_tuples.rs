@@ -7,7 +7,9 @@
 use super::adapted::behaves_as_scala2;
 use super::elideable::is_elideable;
 use super::walk::walk_class_up;
-use crate::definitions::{Known, specialized_accessor, specialized_tuple_ctor, tuple_tags};
+use crate::definitions::{
+    Known, has_specialized_tuple, specialized_accessor, specialized_tuple_ctor, tuple_tags,
+};
 use crate::{Lower, Result, unsupported};
 use names::{name_kinds, nme};
 use rustc_hash::FxHashSet;
@@ -55,7 +57,8 @@ fn tuple_of(l: &mut Lower, s: SymbolId) -> Option<SymbolId> {
     matches!(l.u.full_name(class).as_str(), "scala.Tuple1" | "scala.Tuple2").then_some(class)
 }
 
-/// The type tags of the specialized class of a tuple of element types `elems`, if any.
+/// The type tags of the specialized class of a tuple of element types `elems`, if the library
+/// has it.
 fn tags(l: &mut Lower, elems: &[TypeId]) -> Option<String> {
     let names: Option<Vec<String>> = elems
         .iter()
@@ -65,7 +68,7 @@ fn tags(l: &mut Lower, elems: &[TypeId]) -> Option<String> {
             l.u.class_symbol(widened).map(|c| l.u.full_name(c))
         })
         .collect();
-    tuple_tags(&names?)
+    tuple_tags(&names?).filter(|tags| has_specialized_tuple(l.u, tags))
 }
 
 /// Makes `t`, `fun(args)`, create the specialized tuple class if `fun` is the `apply` or

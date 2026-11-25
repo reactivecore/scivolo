@@ -113,6 +113,35 @@ test:linux:
     - cargo nextest --version && nproc
     - just ci
 
+# Scala 3's library and compiler built from source by scivolo-jvm (`just bootstrap`): in the
+# release check only, so not in a merge request without the label `release-check`.
+bootstrap:linux:
+  image: ${CI_IMAGE}
+  stage: test
+  interruptible: true
+  rules:
+    - *not_scheduled
+    - if: $SCIVOLO_RELEASE_CHECK == "false"
+      when: never
+    - when: on_success
+  needs:
+    - job: build-image
+      artifacts: true
+  variables:
+    XDG_CACHE_HOME: ${CI_PROJECT_DIR}/.cache
+  cache:
+    - key: scivolo-cargo-linux
+      paths: *cargo_cache_paths
+      policy: pull
+    - key: scivolo-libs-linux
+      paths: *libs_cache_paths
+      policy: pull
+    - key: scivolo-bootstrap-downloads
+      paths: [tmp/bootstrap/downloads]
+  script:
+    - java -version && python3 --version
+    - just bootstrap --stage2
+
 # Scala Native's unit tests: on main, and on demand in a merge request.
 .suite:
   stage: test

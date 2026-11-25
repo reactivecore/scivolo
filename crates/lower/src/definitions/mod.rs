@@ -35,7 +35,7 @@ pub use sequences::Sequences;
 use std::cell::Cell;
 pub use strings::Strings;
 use tasty::{Kind, SymbolId, Type, TypeId, Universe};
-pub use tuples::{specialized_accessor, specialized_tuple_ctor, tuple_tags};
+pub use tuples::{has_specialized_tuple, specialized_accessor, specialized_tuple_ctor, tuple_tags};
 
 pub struct Definitions {
     /// `scala.Boolean`.

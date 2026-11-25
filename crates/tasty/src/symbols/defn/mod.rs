@@ -3,6 +3,7 @@
 //! The well-known symbols (dotty's `defn`) and the full names of the library symbols referred to
 //! by name.
 
+mod stand_ins;
 mod table;
 
 pub use table::Defn;
