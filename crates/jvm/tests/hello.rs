@@ -90,6 +90,37 @@ fn programs_compile_without_scala_native_jars() {
     runs_compiled_by("withoutnativelib", "withoutnativelib", command);
 }
 
+/// Whether the TASTy of `def f(x: <param>) = i(x.getClass)`, its `Class[?]` converted by a given
+/// `Show[Class[?]]` under `-Yexplicit-nulls`, names `<FromJavaObject>`.
+fn captured_class_names_from_java_object(name: &str, param: &str) -> bool {
+    let code = format!(
+        "//> using options -Yexplicit-nulls\nimport scala.language.implicitConversions\n\
+         object Fmt:\n  opaque type Shown = Any\n  trait Show[-T]:\n    def show(x: T): Shown\n  \
+         given toShown[T](using s: Show[T]): Conversion[T, Shown] = s.show(_)\n  \
+         given Show[Class[?]] = x => x.getName\n  def i(args: Shown*): String = args.mkString\n\
+         class Tree\nimport Fmt.{{*, given}}\nobject Cls:\n  def f(x: {param}): String = i(x.getClass)\n"
+    );
+    let sources = written(&format!("{name}-src"), &[("cls.scala", &code)]);
+    let (out, compiled) = compile(name, &sources[0]);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let tasty = std::fs::read(out.join("Cls.tasty")).expect("Cls.tasty");
+    let bound = b"<FromJavaObject>";
+    tasty.windows(bound.len()).any(|w| w == bound)
+}
+
+#[test]
+fn captured_wildcards_of_class_file_classes_drop_object_bounds_they_conform_to() {
+    assert!(
+        !captured_class_names_from_java_object("capturedtree", "Tree"),
+        "TypeBox[Nothing, Tree & <FromJavaObject>]"
+    );
+}
+
+#[test]
+fn captured_wildcards_of_class_file_classes_take_object_bounds_over_any() {
+    assert!(captured_class_names_from_java_object("capturedany", "Any"), "TypeBox[Nothing, Any]");
+}
+
 #[test]
 fn operands_ascribed_to_nothing_throw_on_the_jvm() {
     runs_on_the_jvm("deadoperands", "deadoperands");

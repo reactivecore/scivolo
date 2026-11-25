@@ -150,6 +150,9 @@ impl Typer<'_> {
             (_, true) => hi,
             _ if hi == phi => hi,
             (true, false) => phi,
+            _ if self.u.sym_of(phi) == Some(b.from_java_object) && self.types().frozen_conforms(hi, phi) => {
+                hi
+            }
             _ => self.u.intern_type(Type::And(hi, phi)),
         };
         let lo = match (is(self, lo, nothing), is(self, plo, nothing) || !independent(self, plo)) {

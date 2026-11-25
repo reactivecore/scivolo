@@ -1,0 +1,34 @@
+# ADR 0146 — JVM compiles read no Scala Native jar
+
+Status: accepted · Date: 2026-11-25
+
+## Context
+On the JVM the typer sees the JDK through Scala Native's javalib TASTy and the JDK declarations
+(ADR 0072), both checked in, and the JDK's class files give what they lack (ADR 0107). javalib is
+compiled against nativelib, and its TASTy refers to it:
+- `java.lang.Object` and `java.lang.Class` are nativelib's `scala.scalanative.runtime._Object`
+  and `_Class`, entered under their JDK names;
+- `java.lang.Throwable` extends nativelib's `scala.scalanative.runtime.Throwable`.
+
+dotty reads the JDK from its class files and gives `Object` its members itself
+(`Definitions.ObjectClass`, `ObjectMethods`).
+
+## Decision
+- A JVM compile (`scivolo-jvm`) reads no Scala Native jar: no nativelib, clib or posixlib.
+- Without nativelib:
+  - `Object` is the universe's stand-in with dotty's members: its constructor, `finalize`,
+    `notify`, `notifyAll` and the `wait`s beside `any_members`';
+  - `Class` comes from its JDK class file (ADR 0107);
+  - a parent of javalib's TASTy naming a nativelib class the universe lacks stands for the JDK
+    class file's parent: `Throwable` extends `Object`; its stack trace methods come from its
+    class file.
+- A program that uses `scala.scalanative` is refused on the JVM, as dotty rejects it.
+- **Not taken:**
+  - nativelib's TASTy beside javalib's: the bootstrap needs a Scala Native jar;
+  - the JDK typed from its class files alone, without javalib's TASTy, as dotty does: 284 of
+    the 498 programs of `tests/programs` and `tests/jvm` are refused, against 28.
+
+## Consequences
+- The bootstrap (`examples/bootstrap-scala-compiler`) needs no Scala Native jar; a macro call
+  still loads Scala Native's NIR to run in the VM.
+- Typing the JDK from its class files on the JVM would also drop javalib's TASTy.
