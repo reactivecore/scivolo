@@ -64,15 +64,13 @@ impl Typer<'_> {
         }
         let found = match found {
             Ok(Some(found)) => found,
+            Ok(None) if self.imported_from_error(&text, ctx) => return self.error_tree(self.ast.span(id)),
             Ok(None) if matches!(pt, Pt::Fun(_) | Pt::PolyFun(_)) && !name.is_type => {
                 return self.proxy_ident(id, name, pt, ctx);
             }
             Ok(None) => {
                 if let Some(t) = self.unresolved_term(id, name, ctx) {
                     return t;
-                }
-                if self.imported_from_error(&text, ctx) {
-                    return self.error_tree(self.ast.span(id));
                 }
                 return match self.not_found(id, name, ctx) {
                     Some(error) => error,

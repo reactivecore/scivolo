@@ -429,6 +429,18 @@ fn scala_native_inline_api_without_its_jar_is_not_found() {
     assert!(stderr.contains("value scalanative is not a member of scala"), "{stderr}");
 }
 
+/// The names imported from Scala Native's API without its jar are errors that report nothing more,
+/// in types and applied, as dotty's two E008 errors of tests/jvm/linkage/nativeimports.scala.
+#[test]
+fn names_imported_from_the_missing_scala_native_api_report_nothing_more() {
+    let (_, run) = scivolo("nativeimports", &[]);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    let error = "value scalanative is not a member of scala";
+    assert!(!run.status.success());
+    assert!(stderr.starts_with("type errors: ") && stderr.matches(error).count() == 2, "{stderr}");
+    assert!(stderr.contains(&format!(":1:13: {error}")) && stderr.contains(&format!(":2:13: {error}")));
+}
+
 /// A match on Java's `byte` constants is a switch, as dotty's.
 #[test]
 fn matches_on_java_byte_constants_are_switches() {
