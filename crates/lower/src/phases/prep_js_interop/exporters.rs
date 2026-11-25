@@ -24,17 +24,25 @@ pub const PROP_EXPORT_PREFIX: &str = "$js$exported$prop$";
 
 /// Adds to each class and object of unit `root` the exporters of its members (dotty's
 /// `genExport` of `transformMemberDef` and `transformTemplate`) and of its classes and objects
-/// (`nested_exporters`), after its other members; reports dotty's errors on all exports.
-/// Refuses what `nested_exporters` refuses, after reporting the errors of all classes.
+/// (`nested_exporters`), after its other members; reports dotty's errors on all exports, also
+/// of local vals and defs. Refuses what `nested_exporters` refuses, after reporting the errors
+/// of all classes.
 pub fn add(l: &mut Lower, root: TNodeId) -> Result<()> {
-    let classes = l.tpd.fold(Vec::new(), root, &mut |mut out, t| {
-        if let Tree::TypeDef { .. } = l.tpd.tree(t)
-            && l.tpd.class_template(t).is_some()
-        {
-            out.push(t);
+    let (classes, locals) = l.tpd.fold((Vec::new(), Vec::new()), root, &mut |mut out, t| {
+        match l.tpd.tree(t) {
+            Tree::TypeDef { .. } if l.tpd.class_template(t).is_some() => out.0.push(t),
+            Tree::ValDef { .. } | Tree::DefDef { .. } => out.1.push(t),
+            _ => {}
         }
         out
     });
+    for t in locals {
+        let Some(s) = l.tpd.sym(t) else { continue };
+        if l.u.in_method_or_value(s) && !l.u.is_module(s) && l.u.symbol(s).kind != Kind::Param {
+            let at = l.tpd.span(t);
+            exports_of(l, s, at, false);
+        }
+    }
     let mut refused = Ok(());
     for td in classes {
         refused = refused.and(add_to_class(l, td));
