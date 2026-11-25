@@ -61,18 +61,25 @@ pub fn wrap_news(l: &mut Lower, root: TNodeId, locals: &LocalClassValues) -> Res
                 }
             },
             None if is_nested_js_object(l, class) => {
-                let parent = l.u.parents(class).first().copied().and_then(|p| l.class_of(p));
-                let owner = parent.and_then(|p| l.u.symbol(p).owner).expect("a parent class's owner");
-                let in_js = l.u.symbol(class).owner.is_some_and(|o| is_js_type(l, o));
-                if !l.u.is_static_owner(owner) || in_js {
-                    return unsupported(
-                        at,
-                        "a nested JS object extending a nested JS class or in a JS type on Scala.js",
-                    );
+                let parent_tpe = l.u.parents(class).first().copied().expect("a parent");
+                let parent = l.class_of(parent_tpe).expect("a parent class");
+                if l.u.symbol(class).owner.is_some_and(|o| is_js_type(l, o)) {
+                    return unsupported(at, "a nested JS object in a JS type on Scala.js");
                 }
-                let parent_tpe = type_ref(l.u, parent.expect("a parent class"));
-                let value = constructor_of(l, parent_tpe);
-                l.with_span(value, start)
+                match nested_class_value(l, parent_tpe, locals, start) {
+                    Some(value) => value,
+                    None if is_inner_js_class(l, parent) || l.u.is_local(parent) => {
+                        return unsupported(
+                            at,
+                            "a nested JS object extending a JS class of no stable prefix",
+                        );
+                    }
+                    None => {
+                        let parent_tpe = type_ref(l.u, parent);
+                        let value = constructor_of(l, parent_tpe);
+                        l.with_span(value, start)
+                    }
+                }
             }
             None => continue,
         };
