@@ -101,11 +101,12 @@ def fresh(d):
     return d
 
 
-def pack(jar, classes, resources=None, main_class=None):
-    """Packs the files under `classes` and the `resources` (name → text) into `jar`."""
-    manifest = "Manifest-Version: 1.0\r\n" + (f"Main-Class: {main_class}\r\n" if main_class else "") + "\r\n"
+def pack(jar, classes, resources=None, attributes=None):
+    """Packs the files under `classes` and the `resources` (name → text) into `jar`, its manifest
+    with `attributes` (name → value)."""
+    manifest = "".join(f"{k}: {v}\r\n" for k, v in {"Manifest-Version": "1.0", **(attributes or {})}.items())
     with zipfile.ZipFile(jar, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr("META-INF/MANIFEST.MF", manifest)
+        z.writestr("META-INF/MANIFEST.MF", manifest + "\r\n")
         for name, text in (resources or {}).items():
             z.writestr(name, text)
         for p in sorted(p for p in classes.rglob("*") if p.is_file()):
@@ -134,16 +135,18 @@ class Bootstrap:
         run(cmd, root, None if scalalib else {**os.environ, "SCIVOLO_LIBS": str(self.libs)})
         return out
 
-    def library(self, src):
+    def library(self, src, resources):
         """Builds the library and makes it the one of `libs`, beside the other jars of the
         caller's $SCIVOLO_LIBS."""
+        texts = {p.name: p.read_text() for p in resources.iterdir()}
         jar = pack(self.jars / f"scala-library-{VERSION}.jar",
                    self.scivolo("library", src, sources(src), LIBRARY_OPTIONS, scalalib=True),
-                   {"library.properties": LIBRARY_PROPERTIES})
+                   {"library.properties": LIBRARY_PROPERTIES, **texts}, {"Automatic-Module-Name": "scala.library"})
         shutil.copy(jar, fresh(self.libs))
-        theirs = [j for j in Path(os.environ.get("SCIVOLO_LIBS", "/-")).glob("*.jar") if j.name != jar.name]
+        theirs = Path(os.environ["SCIVOLO_LIBS"]).glob("*.jar") if "SCIVOLO_LIBS" in os.environ else []
         for j in theirs:
-            (self.libs / j.name).symlink_to(j.resolve())
+            if j.name != jar.name:
+                (self.libs / j.name).symlink_to(j.resolve())
         return jar
 
     def interfaces(self, src):
@@ -154,7 +157,8 @@ class Bootstrap:
     def compiler(self, src, scala_js, cp):
         files = [*sources(src), *scala_js_ir(scala_js, fresh(self.work / "src/sjs-ir"))]
         return pack(self.jars / f"scala3-compiler_3-{VERSION}.jar", self.scivolo("compiler", src, files, OPTIONS, cp),
-                    {"compiler.properties": COMPILER_PROPERTIES}, "dotty.tools.dotc.Main")
+                    {"compiler.properties": COMPILER_PROPERTIES},
+                    {"Main-Class": "dotty.tools.dotc.Main", "Git-Hash": GIT_HASH})
 
     def hello(self, scalac, library):
         source = self.work / "hello/hello.scala"
@@ -170,7 +174,7 @@ class Bootstrap:
             unpack(fetch(*SCALA_JS, downloads), self.work / "src/scala-js", ["ir"]),
             [fetch(*j, downloads) for j in JARS]))
 
-        library = self.stage("library", self.library, scala3 / "library/src")
+        library = self.stage("library", self.library, scala3 / "library/src", scala3 / "library/resources")
         tasty = self.stage("tasty-core", lambda src: pack(
             self.jars / f"tasty-core_3-{VERSION}.jar", self.scivolo("tasty-core", src, sources(src), OPTIONS)),
             scala3 / "tasty/src")

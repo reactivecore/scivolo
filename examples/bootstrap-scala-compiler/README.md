@@ -1,10 +1,11 @@
 # Bootstrapping Scala 3 with scivolo-jvm
 
 `bootstrap.py` builds the Scala 3.9.0 standard library and compiler from their sources with
-`scivolo-jvm`, then compiles and runs hello world with the new compiler. No Scala jar, sbt,
-scala-cli or coursier is involved: the sources come from GitHub tags, the compiler's three Java
-dependencies (`scala-asm`, sbt's `compiler-interface` and `util-interface`) from Maven Central,
-each pinned by its SHA-256.
+`scivolo-jvm`, then compiles and runs hello world with the new compiler. No sbt, scala-cli,
+coursier or Scala compiler is involved, and no Scala jar is downloaded: the sources come from
+GitHub tags, the compiler's three Java dependencies (`scala-asm`, sbt's `compiler-interface` and
+`util-interface`) from Maven Central, each pinned by its SHA-256. The Scala jars `scivolo-jvm`
+comes with are still read, see below.
 
 ## Prerequisites
 
@@ -19,6 +20,9 @@ each pinned by its SHA-256.
 ```sh
 python3 bootstrap.py --scivolo-jvm ~/scivolo/bin/scivolo-jvm --work /tmp/scala3-bootstrap
 ```
+
+In a checkout of this repository, `just bootstrap [--stage2]` builds `scivolo-jvm` and runs it
+with the work directory `tmp/bootstrap`.
 
 Stages, each timed:
 
@@ -35,11 +39,25 @@ With `--stage2`, the new compiler compiles the library's sources once more.
 
 The jars land in `WORK/jars`: `scala-library-3.9.0.jar`, `tasty-core_3-3.9.0.jar`,
 `scala3-interfaces-3.9.0.jar` and `scala3-compiler_3-3.9.0.jar`, with the `library.properties`
-and `compiler.properties` that scala3's build generates.
+and `compiler.properties` that scala3's build generates and the library's `rootdoc.txt`.
 
-`scivolo-jvm` types the library's sources against the library TASTy it comes with, as scala3's
-build types them against its reference compiler's; the later stages are typed against the
-library built in stage 2 (`WORK/libs`, beside the jars of `$SCIVOLO_LIBS` if set).
+## The Scala jars scivolo-jvm reads
+
+`scivolo-jvm` comes with these jars (in its distribution's `lib/`, or in `$SCIVOLO_LIBS`) and
+reads them in every run:
+
+- `scala-library-3.9.0.jar`: the published library. The library stage is typed against its
+  TASTy and sees its class files; javac compiles the library's Java files against it. scala3's
+  build types the library from its own sources instead (`-sourcepath`, no library on the
+  classpath); `scivolo-jvm` cannot yet, as it takes the library's well-known classes (`Predef`,
+  `Int`, …) from TASTy before it reads any source. The later stages read the library built by
+  the library stage in its place (`WORK/libs`, beside the other jars of `$SCIVOLO_LIBS` if set).
+- Scala Native's `javalib` TASTy and the JDK declarations: the JDK's classes as the frontend
+  types them; with the TASTy of Scala Native's `nativelib`, `clib` and `posixlib`, which
+  `javalib`'s refers to.
+- Scala Native's libraries' NIR, only when a macro is called; the bootstrap calls none.
+
+Scala.js's jars are not read: the compiler's Scala.js IR is compiled from its sources.
 
 ## Differences from the published jars
 
