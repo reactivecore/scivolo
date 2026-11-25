@@ -413,11 +413,20 @@ fn code_shapes_follow_dotty() {
 
 /// Without Scala Native's library on the class path its API does not exist, as for dotty.
 #[test]
-fn scala_native_api_without_its_jar_is_refused() {
+fn scala_native_api_without_its_jar_is_not_found() {
     let (_, run) = scivolo("rawtypes", &[]);
     assert!(!run.status.success());
     let stderr = String::from_utf8_lossy(&run.stderr);
-    assert!(stderr.contains("scala.scalanative.runtime.RawPtr"), "{stderr}");
+    assert!(stderr.contains("value scalanative is not a member of scala"), "{stderr}");
+}
+
+/// An inline method of Scala Native's API is not found either, which leaves no reference to it.
+#[test]
+fn scala_native_inline_api_without_its_jar_is_not_found() {
+    let (_, run) = scivolo("nativesizeof", &[]);
+    assert!(!run.status.success());
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(stderr.contains("value scalanative is not a member of scala"), "{stderr}");
 }
 
 /// A match on Java's `byte` constants is a switch, as dotty's.

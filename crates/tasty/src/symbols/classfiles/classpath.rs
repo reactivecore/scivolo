@@ -95,6 +95,14 @@ impl Universe {
         Ok(())
     }
 
+    /// Determines whether package `owner`'s member `name` is a package `use_java_classfiles` took
+    /// out of it, which TASTy still refers to.
+    pub fn is_hidden_package(&self, owner: SymbolId, name: &str) -> bool {
+        let prefix = self.full_name(owner);
+        let full = if prefix.is_empty() { name.to_owned() } else { format!("{prefix}.{name}") };
+        self.package(&full).is_some_and(|p| !self.symbol(owner).decls.contains(&p))
+    }
+
     /// Tells whether a jar given to `use_java_classfiles` has a class file of internal name
     /// `internal`, also one with TASTy beside it.
     pub fn has_class_file(&mut self, internal: &str) -> bool {

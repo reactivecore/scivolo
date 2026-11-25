@@ -30,6 +30,14 @@ impl Typer<'_> {
         if self.is_pending_dynamic(f) {
             return self.dynamic_type_apply(f, arg_ids, pt, ctx);
         }
+        if self.is_error(f) {
+            if self.poly_protos[poly].typed.take().is_none() {
+                for &a in &arg_ids {
+                    self.typed_type(a, ctx);
+                }
+            }
+            return self.error_tree(self.ast.span(id));
+        }
         let const_value = matches!(
             fun_name.as_deref().and_then(|n| n.strip_prefix("scala.compiletime.package$package$.")),
             Some("constValue" | "constValueOpt")
