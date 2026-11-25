@@ -1,7 +1,7 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/transform/LambdaLift.scala
 //! Moving the definitions of lifted local classes from their blocks to their packages, through
-//! the parent of each tree of the unit, kept across the moves.
+//! the parents of each tree of the unit, kept across the moves.
 
 use super::walk::children;
 use crate::Lower;
@@ -12,42 +12,93 @@ use typer::tpd::{TNodeId, Tree};
 /// The trees of a unit by their parents, and its package definitions in `subtrees` order.
 pub struct Placement {
     root: TNodeId,
+    /// The first parent of each tree but the root, in `subtrees` order.
     parent: FxHashMap<TNodeId, TNodeId>,
+    /// The other parents of the trees shared by several, in `subtrees` order.
+    more: FxHashMap<TNodeId, Vec<TNodeId>>,
     package_defs: Vec<TNodeId>,
-    /// Whether a tree has several parents, where moves walk the unit instead.
-    shared: bool,
 }
 
 impl Placement {
-    /// Finds the parent of each tree of unit `root`.
+    /// Finds the parents of each tree of unit `root`.
     pub fn of(l: &Lower, root: TNodeId) -> Self {
-        let (trees, parents) = subtrees_with_parents(l, root);
-        let mut placement =
-            Placement { root, parent: FxHashMap::default(), package_defs: Vec::new(), shared: false };
-        for (&t, p) in trees.iter().zip(parents) {
+        let mut placement = Placement {
+            root,
+            parent: FxHashMap::default(),
+            more: FxHashMap::default(),
+            package_defs: Vec::new(),
+        };
+        let mut trees = vec![root];
+        let mut i = 0;
+        while i < trees.len() {
+            let t = trees[i];
             if matches!(l.tpd.tree(t), Tree::PackageDef { .. }) {
                 placement.package_defs.push(t);
             }
-            if let Some(p) = p {
-                placement.shared |= placement.parent.insert(t, trees[p]).is_some();
+            let start = trees.len();
+            l.tpd.extend_traversed(t, &mut trees);
+            for &c in &trees[start..] {
+                placement.link(c, t);
             }
+            i += 1;
         }
         placement
     }
 
-    /// The trees from `td` up to the root, if each is still a child of the next.
-    fn path(&self, l: &Lower, td: TNodeId) -> Option<Vec<TNodeId>> {
-        let mut path = vec![td];
-        while let Some(&last) = path.last()
-            && last != self.root
-        {
-            let p = *self.parent.get(&last)?;
-            if path.len() > self.parent.len() || !children(l.tpd, p).contains(&last) {
-                return None;
+    /// The parents of `t`, in `subtrees` order.
+    fn parents(&self, t: TNodeId) -> impl Iterator<Item = TNodeId> + '_ {
+        let more = self.more.get(&t).map_or(&[][..], Vec::as_slice);
+        self.parent.get(&t).copied().into_iter().chain(more.iter().copied())
+    }
+
+    /// Records `p` as a parent of `t`.
+    fn link(&mut self, t: TNodeId, p: TNodeId) {
+        match self.parent.get(&t) {
+            None => _ = self.parent.insert(t, p),
+            Some(&first) if first == p => {}
+            Some(_) => {
+                let more = self.more.entry(t).or_default();
+                if !more.contains(&p) {
+                    more.push(p);
+                }
             }
-            path.push(p);
         }
-        Some(path)
+    }
+
+    /// Forgets `p` as a parent of `t`.
+    fn unlink(&mut self, t: TNodeId, p: TNodeId) {
+        let more = self.more.get_mut(&t);
+        if self.parent.get(&t) == Some(&p) {
+            match more.filter(|m| !m.is_empty()) {
+                Some(m) => _ = self.parent.insert(t, m.remove(0)),
+                None => _ = self.parent.remove(&t),
+            }
+        } else if let Some(m) = more {
+            m.retain(|&q| q != p);
+        }
+    }
+
+    /// The trees `td` is in, itself and the root too; `None` if a parent recorded on the way no
+    /// longer has its child or a tree on the way is not from the root.
+    fn ancestors(&self, l: &Lower, td: TNodeId) -> Option<FxHashSet<TNodeId>> {
+        let mut found = FxHashSet::from_iter([td]);
+        let mut todo = vec![td];
+        while let Some(t) = todo.pop() {
+            if t == self.root {
+                continue;
+            }
+            let mut parents = self.parents(t).peekable();
+            parents.peek()?;
+            for p in parents {
+                if !children(l.tpd, p).contains(&t) {
+                    return None;
+                }
+                if found.insert(p) {
+                    todo.push(p);
+                }
+            }
+        }
+        Some(found)
     }
 }
 
@@ -68,61 +119,29 @@ pub fn lift(
     l.u.enter(class);
     l.local_classes.insert(class, owner);
     l.u.set_owner_before_lifting(class, owner);
-    let in_package = |l: &Lower, t: TNodeId| {
+
+    let ancestors = placement.ancestors(l, td).unwrap_or_else(|| {
+        *placement = Placement::of(l, placement.root);
+        placement.ancestors(l, td).unwrap_or_default()
+    });
+    let in_package = |t: TNodeId| {
         matches!(*l.tpd.tree(t), Tree::PackageDef { pid, .. }
             if l.tpd.sym(t) == Some(package) || l.tpd.sym(pid) == Some(package))
     };
-    let path = (!placement.shared).then(|| placement.path(l, td)).flatten();
-    let target = path.as_ref().and_then(|path| {
-        let mut defs = placement.package_defs.iter().copied().filter(|&t| in_package(l, t));
-        defs.rfind(|t| path.contains(t))
-    });
-    let (Some(path), Some(target)) = (path, target) else {
-        let from = lift_walking(l, placement.root, td, in_package);
-        if !placement.shared {
-            *placement = Placement::of(l, placement.root);
-        }
-        return from;
-    };
-    let from = path.get(1).and_then(|&b| remove_stat(l, b, td).map(|index| (b, index)));
-    append_stat(l, target, td);
-    match from {
-        Some(_) => _ = placement.parent.insert(td, target),
-        None => placement.shared = true,
-    }
-    from
-}
+    let mut defs = placement.package_defs.iter().copied().filter(|&t| in_package(t));
+    let first = defs.clone().next();
+    let target = defs.rfind(|t| ancestors.contains(t)).or(first);
 
-/// `lift` by a walk of unit `root`, for trees of several parents.
-fn lift_walking(
-    l: &mut Lower,
-    root: TNodeId,
-    td: TNodeId,
-    in_package: impl Fn(&Lower, TNodeId) -> bool,
-) -> Option<(TNodeId, usize)> {
     let mut from = None;
-    let (trees, parents) = subtrees_with_parents(l, root);
-    let package_defs: Vec<TNodeId> = trees.iter().copied().filter(|&t| in_package(l, t)).collect();
-    let mut around = FxHashSet::default();
-    for i in (0..trees.len()).filter(|&i| trees[i] == td) {
-        let mut at = Some(i);
-        while let Some(i) = at {
-            around.insert(trees[i]);
-            at = parents[i];
+    for b in placement.parents(td).collect::<Vec<_>>() {
+        if let Some(index) = remove_stat(l, b, td) {
+            from = Some((b, index));
+            placement.unlink(td, b);
         }
     }
-    let enclosing = package_defs.iter().rfind(|&t| around.contains(t));
-    let target = enclosing.or(package_defs.first()).copied();
-    for t in trees {
-        match *l.tpd.tree(t) {
-            Tree::Block { .. } => {
-                if let Some(index) = remove_stat(l, t, td) {
-                    from = Some((t, index));
-                }
-            }
-            Tree::PackageDef { .. } if Some(t) == target => append_stat(l, t, td),
-            _ => {}
-        }
+    if let Some(target) = target {
+        append_stat(l, target, td);
+        placement.link(td, target);
     }
     from
 }
@@ -145,18 +164,4 @@ fn append_stat(l: &mut Lower, p: TNodeId, td: TNodeId) {
     all.push(td);
     let stats = l.tpd.list(&all);
     l.tpd.get_mut(p).tree = Tree::PackageDef { pid, stats };
-}
-
-/// Finds `root` and the trees in it in `subtrees` order, with the index of each one's parent.
-fn subtrees_with_parents(l: &Lower, root: TNodeId) -> (Vec<TNodeId>, Vec<Option<usize>>) {
-    let (mut trees, mut parents) = (vec![root], vec![None]);
-    let mut i = 0;
-    while i < trees.len() {
-        for c in children(l.tpd, trees[i]) {
-            trees.push(c);
-            parents.push(Some(i));
-        }
-        i += 1;
-    }
-    (trees, parents)
 }

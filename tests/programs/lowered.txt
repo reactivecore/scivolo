@@ -251,3 +251,4 @@ hkarrays
 hkordering
 compilerconstructs
 bareuniversals
+sharedlifts

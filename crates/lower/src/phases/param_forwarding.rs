@@ -10,7 +10,7 @@ use crate::Lower;
 use crate::definitions::symbol;
 use crate::symbols::has;
 use names::name_kinds;
-use rustc_hash::FxHashSet;
+use rustc_hash::{FxHashMap, FxHashSet};
 use tasty::tags::{FIELDaccessor, MUTABLE, PARAMalias, PARAMsetter, PRIVATE, PRIVATEqualified, STABLE};
 use tasty::{Kind, SymbolId, Type};
 use typer::tpd::{TNodeId, Template, Tree};
@@ -38,9 +38,22 @@ pub fn transform(l: &mut Lower, root: TNodeId, classes: &[TNodeId]) {
             Some(Forward { td, stat, sym, alias })
         })
         .collect();
+    let mut redirects = Redirects::default();
     for f in forwards {
-        forward(l, root, &f);
+        forward(l, &f, &mut redirects);
     }
+    if !redirects.to.is_empty() {
+        redirect(l, root, &redirects);
+    }
+}
+
+/// The accessors replaced by forwarders, and the superclass calls where each stays.
+#[derive(Default)]
+struct Redirects {
+    /// The forwarder of each replaced accessor.
+    to: FxHashMap<SymbolId, SymbolId>,
+    /// The replaced accessors of the class of each superclass call.
+    kept_in: FxHashMap<TNodeId, Vec<SymbolId>>,
 }
 
 /// Whether `s` is a forwarder `x$accessor` of a class parameter.
@@ -99,9 +112,9 @@ pub fn is_accessible(l: &mut Lower, m: SymbolId, class: SymbolId) -> bool {
     std::iter::successors(Some(class), |&c| l.u.symbol(c).owner).any(|c| c == within)
 }
 
-/// Replaces `f.stat` by `private def x$accessor = super.x` and makes the references to `f.sym`
-/// in unit `root` but its class's superclass call refer to it.
-fn forward(l: &mut Lower, root: TNodeId, f: &Forward) {
+/// Replaces `f.stat` by `private def x$accessor = super.x` and adds to `redirects` that the
+/// references to `f.sym` but in its class's superclass call refer to it.
+fn forward(l: &mut Lower, f: &Forward, redirects: &mut Redirects) {
     let class = l.u.symbol(f.sym).owner.expect("a parameter accessor's class");
     let span = l.tpd.span(f.stat);
     let name = name_kinds::param_accessor(&l.u.symbol(f.sym).name);
@@ -124,17 +137,27 @@ fn forward(l: &mut Lower, root: TNodeId, f: &Forward) {
     };
     let body = l.tpd.list(&stats);
     l.tpd.get_mut(template).tree = Tree::Template { constr, parents, self_, body };
-    redirect(l, root, &calls, f.sym, acc);
+    redirects.to.insert(f.sym, acc);
+    for call in calls {
+        redirects.kept_in.entry(call).or_default().push(f.sym);
+    }
 }
 
-/// Makes the references to `from` under `t` outside `skipped` refer to `to`.
-fn redirect(l: &mut Lower, t: TNodeId, skipped: &[TNodeId], from: SymbolId, to: SymbolId) {
-    let mut todo = vec![t];
-    while let Some(t) = todo.pop() {
-        todo.extend(children(l.tpd, t).into_iter().filter(|c| !skipped.contains(c)));
-        if l.tpd.sym(t) != Some(from) {
-            continue;
+/// Makes the references under `t` to the accessors of `redirects` refer to their forwarders,
+/// but those in the superclass calls they are kept in.
+fn redirect(l: &mut Lower, t: TNodeId, redirects: &Redirects) {
+    let mut kept: Vec<Vec<SymbolId>> = vec![Vec::new()];
+    let mut todo = vec![(t, 0)];
+    while let Some((t, mut within)) = todo.pop() {
+        if let Some(syms) = redirects.kept_in.get(&t) {
+            let mut inner = kept[within].clone();
+            inner.extend(syms);
+            kept.push(inner);
+            within = kept.len() - 1;
         }
+        todo.extend(children(l.tpd, t).into_iter().map(|c| (c, within)));
+        let Some(from) = l.tpd.sym(t) else { continue };
+        let Some(&to) = redirects.to.get(&from).filter(|_| !kept[within].contains(&from)) else { continue };
         let name = l.term_name(&l.u.symbol(to).name.clone());
         let tree = match *l.tpd.tree(t) {
             Tree::Ident { .. } => Tree::Ident { name },
