@@ -40,6 +40,7 @@ mod js_members;
 mod js_new;
 mod js_overloads;
 mod js_primitives;
+mod js_static_exports;
 mod js_top_level_exports;
 mod js_type_tests;
 mod js_types;
@@ -97,6 +98,8 @@ pub struct Gen<'l, 'a> {
     js_class_captures: Vec<(SymbolId, sjsir::ParamDef)>,
     /// The IR names of the JS types the unit defines.
     unit_js_classes: HashSet<String>,
+    /// The definitions of the classes of the unit.
+    unit_classes: HashMap<SymbolId, TNodeId>,
 }
 
 /// Generates the Scala.js IR files of lowered unit `root` (dotty's `genCompilationUnit`): a file
@@ -120,11 +123,13 @@ pub fn unit(l: &mut Lower, root: TNodeId) -> Result<Vec<Output>> {
         contextual_js_class: None,
         js_class_captures: Vec::new(),
         unit_js_classes: HashSet::new(),
+        unit_classes: HashMap::new(),
     };
     let mut class_defs = Vec::new();
     collect_classes(g.l, root, &mut class_defs);
     for &td in &class_defs {
         let c = g.l.tpd.sym(td).expect("a class definition's symbol");
+        g.unit_classes.insert(c, td);
         if g.is_js_type(c) {
             let name = g.class_name(c)?;
             g.unit_js_classes.insert(name.as_str().to_owned());

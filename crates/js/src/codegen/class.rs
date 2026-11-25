@@ -12,13 +12,12 @@ use tasty::tags::{ENUM, STATIC};
 use typer::tpd::{TNodeId, Tree};
 
 /// The annotations of JS interop on Scala classes and members that are refused.
-const JS_ANNOTATIONS: [&str; 2] =
-    [lower::JS_EXPORT_STATIC, "scala.scalajs.reflect.annotation.EnableReflectiveInstantiation"];
+const JS_ANNOTATIONS: [&str; 1] = ["scala.scalajs.reflect.annotation.EnableReflectiveInstantiation"];
 
 impl Gen<'_, '_> {
     /// Generates class definition `td`, a native JS type's without members, and the class of the
     /// static forwarders of a top-level object without companion; nothing for the primitives and
-    /// `Array`. Refuses static JS exports and `@static` fields.
+    /// `Array`. Refuses reflective instantiation and `@static` fields.
     pub fn gen_class(&mut self, td: TNodeId) -> Result<(Option<ClassDef>, Option<ClassDef>)> {
         let sym = self.l.tpd.sym(td).expect("a class definition's symbol");
         let primitive = sym == self.l.u.defn().unit || self.l.primitive_of_class(sym).is_some();
@@ -182,7 +181,7 @@ impl Gen<'_, '_> {
         })
     }
 
-    /// Refuses `@JSExportStatic` and `@EnableReflectiveInstantiation` on class `sym` of definition
+    /// Refuses `@EnableReflectiveInstantiation` on class `sym` of definition
     /// `td` and on its members.
     fn check_js_annotations(&mut self, sym: SymbolId, td: TNodeId) -> Result<()> {
         let template = self.l.tpd.class_template(td).expect("a class template");

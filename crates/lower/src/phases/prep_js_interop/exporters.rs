@@ -4,6 +4,7 @@
 //! The exporters of the members of Scala classes and objects that JS sees under their exported
 //! names (dotty's `genExport`, `genExportDefs`, `genExportDefaultGetter`).
 
+use super::export_destinations::check_static_fields_first;
 use super::export_infos::{Destination, ExportInfo, exports_of, is_js_property};
 use super::export_proxies::{default_params, proxy_def, result_to_any};
 use super::is_js_type;
@@ -59,6 +60,9 @@ fn add_to_class(l: &mut Lower, td: TNodeId) -> Result<()> {
     let Tree::TypeDef { rhs: template, .. } = *l.tpd.tree(td) else { return Ok(()) };
     let Tree::Template { constr, parents, self_, body } = *l.tpd.tree(template) else { return Ok(()) };
     let stats = l.tpd.items(body).to_vec();
+    if l.u.is_module_class(class) {
+        check_static_fields_first(l, &stats);
+    }
     let mut exporters = Vec::new();
     for stat in std::iter::once(constr).chain(stats.iter().copied()) {
         if !matches!(l.tpd.tree(stat), Tree::DefDef { .. } | Tree::ValDef { .. }) {

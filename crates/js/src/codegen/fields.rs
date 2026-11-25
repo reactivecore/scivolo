@@ -17,7 +17,8 @@ use typer::tpd::{TNodeId, Tree as T};
 impl Gen<'_, '_> {
     /// Generates the fields of class definition `td`, but its objects and native JS vals, and the
     /// static getters of its static fields; a field of type `Nothing` holds a `Nothing$` instead,
-    /// a field exported at the top level is static of type `any`.
+    /// a field exported at the top level is static of type `any`, one exported as a static
+    /// member is its companion JS class's.
     pub fn gen_fields(&mut self, td: TNodeId) -> Result<(Vec<AnyFieldDef>, Vec<MethodDef>)> {
         let template = self.l.tpd.class_template(td).expect("a class template");
         let (mut fields, mut getters) = (Vec::new(), Vec::new());
@@ -28,6 +29,9 @@ impl Gen<'_, '_> {
             else {
                 continue;
             };
+            if self.static_export_name(f).is_some() {
+                continue;
+            }
             let pos = self.pos_of(stat);
             let flags = self.l.u.symbol(f).flags;
             let exported = self.is_top_level_exported_field(f);

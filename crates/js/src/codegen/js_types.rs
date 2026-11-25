@@ -144,6 +144,11 @@ impl Gen<'_, '_> {
         Ok(self.property_or_method(m, js_name))
     }
 
+    /// Tells whether `m` is a JS getter or setter (dotty's `isJSProperty`).
+    pub fn is_js_property(&mut self, m: SymbolId) -> bool {
+        matches!(self.property_or_method(m, String::new()), Convention::Property(_))
+    }
+
     /// A property of `m` named `js_name` if `m` is a getter or setter (dotty's `isJSProperty`),
     /// else a method.
     fn property_or_method(&mut self, m: SymbolId, js_name: String) -> Convention {

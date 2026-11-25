@@ -93,7 +93,7 @@ impl Gen<'_, '_> {
     }
 
     /// Tells whether method `m` is the getter or setter of a field.
-    fn is_accessor(&mut self, m: SymbolId) -> bool {
+    pub fn is_accessor(&mut self, m: SymbolId) -> bool {
         if self.l.u.symbol(m).kind != Kind::Def {
             return false;
         }

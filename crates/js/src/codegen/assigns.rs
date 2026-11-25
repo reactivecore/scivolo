@@ -20,7 +20,7 @@ impl Gen<'_, '_> {
             return Ok(Tree::new(TreeKind::Skip, pos));
         }
         let member = self.l.u.symbol(s).owner.is_some_and(|o| self.l.u.is_class(o));
-        let exported = self.is_top_level_exported_field(s);
+        let exported = self.is_exported_field(s);
         let target = match *self.l.tpd.tree(lhs) {
             _ if self.l.u.symbol(s).flags.has(STATIC) => self.static_field_target(s, lhs, pos.clone())?,
             _ if exported => self.exported_field(s, &pos)?,

@@ -3,10 +3,11 @@
 //   compiler/src/dotty/tools/dotc/reporting/UniqueMessagePositions.scala
 //! dotty's errors on where a definition is exported to (the destination checks of `exportsOf`).
 
+use super::export_infos::JS_EXPORT_STATIC;
 use super::export_infos::{Destination, ExportInfo, is_js_getter, is_js_property};
 use super::export_targets::param_flags;
 use super::global_names::is_js_identifier_name;
-use super::load_spec_args::LoadSpecAnnotation;
+use super::load_spec_args::{LoadSpecAnnotation, annotations_of};
 use super::{JS_NATIVE, is_js_type};
 use crate::Lower;
 use names::name_kinds::SETTER_SUFFIX;
@@ -14,6 +15,7 @@ use names::nme;
 use syntax::ast::Span;
 use tasty::tags::{LAZY, MUTABLE};
 use tasty::{Kind, SymbolId};
+use typer::tpd::{TNodeId, Tree};
 
 const TOP_LEVEL_JS_EXPORT: &str =
     "@JSExport is forbidden on top-level definitions. Use @JSExportTopLevel instead.";
@@ -23,6 +25,7 @@ const APPLY: &str = "A member cannot be exported to function application. Add @J
 const STATIC_OWNER: &str =
     "Only a static object whose companion class is a non-native JS class may export its members as static.";
 const STATIC_APPLY: &str = "A member cannot be exported to function application as static. Use @JSExportStatic(\"apply\") to export it under the name 'apply'.";
+const STATIC_ORDER: &str = "@JSExportStatic vals and vars must be defined before any other val/var, and before any constructor statement.";
 const STATIC_TWICE: &str = "Fields (val or var) cannot be exported as static more than once";
 const STATIC_AND_TOP_LEVEL: &str =
     "Fields (val or var) cannot be exported both as static and at the top-level";
@@ -124,6 +127,28 @@ pub fn check_duplicates(l: &mut Lower, (sym, at): (SymbolId, Span), infos: &[Exp
             Destination::Static if k != first => report(l, i.span, STATIC_TWICE),
             Destination::TopLevel(_) => report(l, i.span, STATIC_AND_TOP_LEVEL),
             _ => {}
+        }
+    }
+}
+
+/// Reports the `@JSExportStatic` fields among the statements `stats` of an object after another
+/// field or a statement (dotty's check of `transformTemplate`).
+pub fn check_static_fields_first(l: &mut Lower, stats: &[TNodeId]) {
+    let mut seen = false;
+    for &stat in stats {
+        match l.tpd.tree(stat) {
+            Tree::ValDef { .. } => {
+                let Some(f) = l.tpd.sym(stat) else { continue };
+                if !annotations_of(l, f, &[JS_EXPORT_STATIC]).is_empty() {
+                    if seen {
+                        report(l, l.tpd.span(stat), STATIC_ORDER);
+                    }
+                } else if !l.u.symbol(f).flags.has(LAZY) {
+                    seen = true;
+                }
+            }
+            Tree::DefDef { .. } | Tree::TypeDef { .. } => {}
+            _ => seen = true,
         }
     }
 }

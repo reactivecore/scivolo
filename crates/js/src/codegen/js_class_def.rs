@@ -138,14 +138,15 @@ impl Gen<'_, '_> {
         let js_super_class = js_class_captures.as_ref().map(|c| {
             Tree::new(TreeKind::VarRef { name: c[0].name.name.clone(), tpe: Type::Any }, pos.clone())
         });
-        let (fields, _) = self.gen_fields(td)?;
-        let js_method_props = self.gen_js_class_dispatchers(members.exposed)?;
-        let mut interfaces = Vec::new();
-        for i in self.interfaces(sym, pos)? {
-            if i.name.as_str() != SCALA_DYNAMIC {
-                interfaces.push(i);
-            }
-        }
+        let statics = self.gen_static_exports(sym, pos)?;
+        let (mut fields, _) = self.gen_fields(td)?;
+        fields.extend(statics.fields);
+        let mut methods = members.methods;
+        methods.extend(statics.initializer);
+        let mut js_method_props = self.gen_js_class_dispatchers(members.exposed)?;
+        js_method_props.extend(statics.method_props);
+        let mut interfaces = self.interfaces(sym, pos)?;
+        interfaces.retain(|i| i.name.as_str() != SCALA_DYNAMIC);
         let superclass = self.superclass(sym);
         let top_level_export_defs = self.gen_top_level_exports((sym, td), &Vec::new())?;
         Ok(ClassDef {
@@ -161,7 +162,7 @@ impl Gen<'_, '_> {
             js_super_class,
             js_native_load_spec: None,
             fields,
-            methods: members.methods,
+            methods,
             js_constructor: Some(constructor),
             js_method_props,
             js_native_members: Vec::new(),

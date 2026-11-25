@@ -141,7 +141,7 @@ impl Gen<'_, '_> {
         match () {
             _ if self.l.u.is_module(s) => return self.load_module(s, pos),
             _ if self.l.u.symbol(s).flags.has(STATIC) => return self.static_field(s, pos),
-            _ if self.is_top_level_exported_field(s) => return self.exported_field_value(s, pos),
+            _ if self.is_exported_field(s) => return self.exported_field_value(s, pos),
             _ => {}
         }
         if self.is_native_member(s) {
