@@ -84,7 +84,9 @@ fn with_jar(jar: &str) -> Option<(Universe, usize)> {
     }
     let index = jars.len();
     jars.push(root.join(jar));
-    Some((Universe::open(&jars).expect("the library"), index))
+    let mut u = Universe::open(&jars).expect("the library");
+    u.use_java_classfiles(&[index]).expect("the jar's class files");
+    Some((u, index))
 }
 
 /// The TASTy file `path` of the library read whole, printed, with its stubbed members.
@@ -166,7 +168,7 @@ fn a_member_of_both_sides_of_an_intersection_is_the_one_its_base_classes_list_fi
     let Some((mut u, _)) = with_jar("tests/macros/lib/legacy33.jar") else { return };
     let (tree, stubs) = read_file(&mut u, "legacy/Legacy.tasty").unwrap();
     assert!(stubs.is_empty(), "{stubs:?}");
-    assert!(tree.contains("(Select 2124..2130@2126 sym=\"legacy.Shown.name#()\""), "{tree}");
+    assert!(tree.contains("(Select 2820..2826@2822 sym=\"legacy.Shown.name#()\""), "{tree}");
 }
 
 #[test]

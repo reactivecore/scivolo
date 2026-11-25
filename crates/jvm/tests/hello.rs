@@ -92,6 +92,11 @@ fn runs_compiled_by(name: &str, main: &str, command: Command) {
 }
 
 #[test]
+fn several_can_equal_givens_of_the_library_take_one() {
+    runs_on_the_jvm("canequalgivens", "canequalgivens");
+}
+
+#[test]
 fn programs_compile_without_scala_native_jars() {
     let command = only_with("withoutnativelib", &[libs::scala_library().expect("Scala's library")]);
     runs_compiled_by("withoutnativelib", "withoutnativelib", command);
@@ -392,7 +397,11 @@ fn macros_built_by_scala_3_3_run_from_tasty() {
                 \x20   println(legacy.Legacy.optional[Option[Int]])\n\
                 \x20   println(legacy.Legacy.optional[String])\n\
                 \x20   println(legacy.Legacy.joint)\n\
-                \x20   println(summon[legacy.Located].line)\n";
+                \x20   println(summon[legacy.Located].line)\n\
+                \x20   println(legacy.Legacy.spliced)\n\
+                \x20   println(legacy.Legacy.fromScalaFile)\n\
+                \x20   println(legacy.Legacy.bundled)\n\
+                \x20   println(legacy.Legacy.marked)\n";
     let (dir, out, compiled) = compile_over_legacy("Legacy33", code);
     assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
     let (jar, library) =
@@ -401,7 +410,8 @@ fn macros_built_by_scala_3_3_run_from_tasty() {
     let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "Legacy33"]).output();
     let expected = "list of scala.Int\nother java.lang.String\n2\nP P 1\nto Q\n\
                     scala.collection.immutable.List[scala.Predef.String]\n\
-                    0:scala.Predef.String,1:scala.Int\noption of scala.Int\nplain\n3\n42\n";
+                    0:scala.Predef.String,1:scala.Int\noption of scala.Int\nplain\n3\n42\n\
+                    spliced!\ntrue\nhello from a bundle\ntrue\n";
     assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), expected);
     let _ = std::fs::remove_dir_all(&dir);
 }

@@ -50,6 +50,24 @@ object Legacy:
   inline def optional[A]: String = ${ optionalImpl[A] }
   def optionalImpl[A: Type](using q: Quotes): Expr[String] = Optionals(q).describe[A]
 
+  inline def spliced: String = ${ splicedImpl }
+  def splicedImpl(using Quotes): Expr[String] =
+    val word = "spliced"
+    '{ ${ Expr(word) } + "!" }
+
+  inline def fromScalaFile: Boolean = ${ fromScalaFileImpl }
+  def fromScalaFileImpl(using q: Quotes): Expr[Boolean] =
+    Expr(q.reflect.Position.ofMacroExpansion.sourceFile.toString.endsWith(".scala"))
+
+  inline def bundled: String = ${ bundledImpl }
+  def bundledImpl(using Quotes): Expr[String] =
+    Expr(java.util.ResourceBundle.getBundle("legacy.Messages").getString("greeting"))
+
+  inline def marked: Boolean = ${ markedImpl }
+  def markedImpl(using Quotes): Expr[Boolean] =
+    val none: Option[Marker] = None
+    Expr(none.isEmpty)
+
   inline def joint: Int = ${ jointImpl }
   def jointImpl(using Quotes): Expr[Int] =
     val p: Named & Shown = new Named with Shown { def name: String = "abc" }

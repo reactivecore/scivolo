@@ -5,6 +5,7 @@
 
 use super::super::super::extension_calls::extension_ctx;
 use super::super::super::idents::Found;
+use super::super::super::overloads::NO_APPLICABLE;
 use super::super::super::{Pt, Typer};
 use super::{Goal, Viewed};
 use crate::ctx::Ctx;
@@ -89,6 +90,43 @@ impl Typer<'_> {
             }
             _ => None,
         })
+    }
+
+    /// Types selection `id` of `name` from `qual` as a call of the extension methods named `name`
+    /// that `ctx` sees; where none applies to the arguments of `pt`, through a given extension
+    /// method or an implicit conversion of `qual` instead, else with the extensions' failure
+    /// (dotty's `tryExtensionOrConversion`), as `"a" should "b"` for the overloaded
+    /// `extension [T](t: T) def should(m: Matcher[T])` and a conversion of `String` to a class
+    /// with `should(right: String)`.
+    pub fn extension_or_view_select(
+        &mut self,
+        id: NodeId,
+        qual: TNodeId,
+        name: TName,
+        pt: Pt,
+        ctx: Ctx,
+    ) -> TNodeId {
+        let before = self.unsupported.clone();
+        let (attempt, dictionary, diags) =
+            (self.constraint.attempt(), self.history.snapshot(), self.diags.items.len());
+        let call = self.extension_select(id, qual, name, pt, ctx);
+        let unapplicable = self.unsupported.as_ref().is_some_and(|(_, what)| what == NO_APPLICABLE);
+        if self.unsupported == before || !unapplicable || !matches!(pt, Pt::Fun(_)) {
+            return call;
+        }
+
+        let failure = std::mem::replace(&mut self.unsupported, before.clone());
+        self.constraint.abandon(attempt);
+        self.history.restore(dictionary);
+        let failed_diags = self.diags.items.split_off(diags);
+        match self.view_select(id, qual, name, pt, ctx) {
+            Ok(Some(viewed)) if self.unsupported == before => viewed,
+            _ => {
+                self.unsupported = failure;
+                self.diags.items.extend(failed_diags);
+                call
+            }
+        }
     }
 
     /// Tells whether a view search finds an extension or a conversion for the selection of `name`

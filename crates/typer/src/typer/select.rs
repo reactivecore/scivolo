@@ -163,7 +163,7 @@ impl Typer<'_> {
                 {
                     return self.implicit_extension_select(id, qual, c, name, pt, ctx);
                 }
-                return self.extension_select(id, qual, name, pt, ctx);
+                return self.extension_or_view_select(id, qual, name, pt, ctx);
             }
             match self.viewed(qual, Goal::of_select(&text, pt), ctx) {
                 Ok(None) if !healed && self.gadt.narrowing(self.u) => {

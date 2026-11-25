@@ -11,6 +11,7 @@ use std::fs::File;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use tasty::Universe;
+use tasty::defn::SCALA_NATIVE_DIR;
 use zip::ZipArchive;
 
 /// A jar or class directory whose TASTy files are lowered; a jar has a cache entry.
@@ -55,6 +56,10 @@ pub struct TastyNir {
     sources: Option<Vec<Source>>,
     /// The paths of the sources among `jars`.
     source_paths: Vec<PathBuf>,
+    /// The number of library jars, before the sources in `jars`.
+    library_jars: usize,
+    /// The jars whose Java class files the universes read, found in the first universe.
+    java_jars: Option<Vec<usize>>,
     /// NIR files lowered and not yet asked for, by top-level name.
     lowered: FxHashMap<String, Vec<u8>>,
     /// The TASTy files lowered or refused, by top-level name.
@@ -73,6 +78,8 @@ impl TastyNir {
             jars: [library, sources].concat(),
             sources: None,
             source_paths: sources.iter().filter(|p| p.exists()).cloned().collect(),
+            library_jars: library.len(),
+            java_jars: None,
             lowered: FxHashMap::default(),
             done: FxHashSet::default(),
             refused: FxHashMap::default(),
@@ -87,8 +94,14 @@ impl TastyNir {
             Cached::Lowered => return,
             Cached::Refused(why) => why,
             Cached::Absent => {
-                let jars = &self.jars;
-                let mut open = || Universe::open(jars).unwrap_or_else(|e| panic!("{e:?}"));
+                let (jars, library_jars, java_jars) = (&self.jars, self.library_jars, &mut self.java_jars);
+                let mut open = || {
+                    let mut u = Universe::open(jars).unwrap_or_else(|e| panic!("{e:?}"));
+                    let counts = (library_jars, jars.len());
+                    let read = java_jars.get_or_insert_with(|| java_jars_of(&u, counts)).clone();
+                    u.use_java_classfiles(&read).unwrap_or_else(|e| panic!("{e:?}"));
+                    u
+                };
                 let compiled = catch_unwind(AssertUnwindSafe(|| FromTasty::new(&mut open).compile(tasty)));
                 let why = match compiled {
                     Ok(Ok(files)) => {
@@ -152,6 +165,14 @@ impl vm::MissingClasses for TastyNir {
     fn refusal(&self, name: &str) -> Option<String> {
         tasty_names(name).into_iter().find_map(|tasty| self.refused.get(tasty).cloned())
     }
+}
+
+/// The jars of universe `u` over `jars` jars whose Java class files a universe of Scala Native's
+/// view reads: those of the library, its first `library_jars` jars, with Scala Native's API, and
+/// the sources.
+fn java_jars_of(u: &Universe, (library_jars, jars): (usize, usize)) -> Vec<usize> {
+    let native = |i: usize| u.tasty_paths(i).iter().any(|p| p.starts_with(SCALA_NATIVE_DIR));
+    (0..library_jars).filter(|&i| native(i)).chain(library_jars..jars).collect()
 }
 
 /// The top-level names of the TASTy files that may define NIR top-level name `top`, longest
