@@ -50,6 +50,9 @@ pub fn typed_apply(l: &mut Lower, t: TNodeId, mut fun: TNodeId, args: List) -> R
         }
         _ => fun,
     };
+    if is_object_op(l, sel) {
+        crate::phases::ident_prefix::qualify(l, sel, Span::NONE);
+    }
     if let Tree::Select { qualifier, name } = *l.tpd.tree(sel) {
         let qualifier = typed_qualifier(l, sel, qualifier)?;
         l.tpd.get_mut(sel).tree = Tree::Select { qualifier, name };
@@ -76,6 +79,16 @@ pub fn typed_apply(l: &mut Lower, t: TNodeId, mut fun: TNodeId, args: List) -> R
         typed_args.push(typed(l, a, params.get(i))?);
     }
     Ok(Tree::Apply { fun, args: l.tpd.list(&typed_args) })
+}
+
+/// Whether `fun` refers to an operation of `Any` or `Object` the backend generates inline: `==`,
+/// `!=`, `##`, `eq`, `ne`.
+pub fn is_object_op(l: &Lower, fun: TNodeId) -> bool {
+    let Some(m) = l.tpd.sym(fun) else { return false };
+    let defn = l.u.defn();
+    let ops = [nme::EQ, nme::NE, nme::HASHHASH, nme::REF_EQ, nme::REF_NE];
+    let s = l.u.symbol(m);
+    s.owner.is_some_and(|o| o == defn.any || o == defn.object) && ops.contains(&s.name.as_str())
 }
 
 /// Whether `n` arguments go to erased parameters `params` as one array: a `FunctionXXL`'s

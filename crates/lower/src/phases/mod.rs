@@ -65,6 +65,7 @@ mod function_xxl_forwarders;
 mod get_class;
 pub(crate) mod getters;
 mod hoist_super_args;
+mod ident_prefix;
 mod initializers;
 mod inline_patterns;
 mod interpolators;

@@ -6,7 +6,7 @@
 
 use crate::{Lower, Result, unsupported};
 use names::nme;
-use tasty::{Erased, Type};
+use tasty::Erased;
 use typer::tpd::{TNodeId, Tree};
 
 /// The erased parameters and result of array operation `fun`, a selection of `apply`, `update`
@@ -44,17 +44,11 @@ pub fn synchronized_type(l: &mut Lower, fun: TNodeId) -> Option<Erased> {
     is_synchronized(l, fun).then(|| l.u.erase(l.tpd.tpe(targ)).boxing_unit())
 }
 
-/// Makes identifier `sel` of `synchronized` its selection on the `this` of its type's prefix, as
-/// nscplugin's `DesugaredSelect` sees it.
+/// Makes identifier `sel` of `synchronized` its selection on the qualifier it leaves implicit.
 pub fn qualify_synchronized(l: &mut Lower, sel: TNodeId) -> Result<()> {
-    let Tree::Ident { name } = *l.tpd.tree(sel) else { return Ok(()) };
     let span = l.tpd.span(sel);
-    let class = match *l.u.ty(l.tpd.tpe(sel)) {
-        Type::Sym(Some(p), _) | Type::TermRef(p, _) => l.u.this_of(p).and_then(|c| l.u.class_symbol(c)),
-        _ => None,
-    };
-    let Some(class) = class else { return unsupported(span, "`synchronized` on a prefix other than `this`") };
-    let qualifier = l.this(class, span);
-    l.tpd.get_mut(sel).tree = Tree::Select { qualifier, name };
-    Ok(())
+    match crate::phases::ident_prefix::qualify(l, sel, span) {
+        true => Ok(()),
+        false => unsupported(l.tpd.span(sel), "`synchronized` on a prefix other than `this` or an object"),
+    }
 }

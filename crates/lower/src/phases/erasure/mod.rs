@@ -175,6 +175,10 @@ pub fn typed(l: &mut Lower, t: TNodeId, pt: Option<&Erased>) -> Result<TNodeId> 
     }
     l.recopy_class_literals(t);
     let applied = is_parameterless_ref(l, t) || calls::is_unapplied_hash_code(l, t);
+    if applied && calls::is_object_op(l, t) {
+        let span = l.tpd.span(t);
+        super::ident_prefix::qualify(l, t, span);
+    }
     let t = if applied { applied_to_none(l, t) } else { t };
     let (span, e) = (l.tpd.span(t), elided(l, t));
     let Some(pt) = pt else { return Ok(e) };

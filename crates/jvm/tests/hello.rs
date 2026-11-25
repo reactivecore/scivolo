@@ -1573,3 +1573,8 @@ fn java_results_under_explicit_nulls_keep_their_generic_signatures() {
 fn class_parameters_only_javalib_declares_are_not_members_of_jdk_classes() {
     runs_on_the_jvm("jdkonlymembers", "jdkonlymembers");
 }
+
+#[test]
+fn bare_universal_members_in_package_objects_refer_to_imports() {
+    runs_on_the_jvm("bareuniversals", "bareuniversals");
+}
