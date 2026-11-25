@@ -5,11 +5,17 @@ impl super::Universe {
     /// the sources are scalalib's and the jar Scala's library.
     pub fn set_same_run_jar(&mut self, jar: usize) {
         self.same_run_jar = Some(jar);
+        self.compiles_scala_library = true;
+    }
+
+    /// Makes the sources Scala's library, typed without its TASTy.
+    pub fn set_compiles_scala_library(&mut self) {
+        self.compiles_scala_library = true;
     }
 
     /// Whether the sources are Scala's library (dotty's `-Ycompile-scala2-library`).
     pub fn compiles_scala_library(&self) -> bool {
-        self.same_run_jar.is_some()
+        self.compiles_scala_library
     }
 
     /// Whether symbol `s` from TASTy is compiled in the same run as the sources: any when

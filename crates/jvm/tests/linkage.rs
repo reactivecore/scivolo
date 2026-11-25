@@ -209,7 +209,8 @@ fn forwarders_see_the_bridges_and_mixin_forwarders_of_the_library() {
     let _ = std::fs::remove_dir_all(&out);
     let source = root().join("tests/jvm/linkage/libforwarders.scala");
     let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
-    let run = command.args(["--scalalib", "-d"]).arg(&out).arg(source).output().expect("running scivolo-jvm");
+    command.args(["--scalalib", "--cp"]).arg(libs::scala_library().expect("Scala's library"));
+    let run = command.arg("-d").arg(&out).arg(source).output().expect("running scivolo-jvm");
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
     let Some(text) = javap_verbose(&out, "libforwarders.Nl") else { return };
     let flags = |header: &str| {

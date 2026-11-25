@@ -76,6 +76,9 @@ impl Units {
             typer.index(roots, ctx);
             self.refused.extend(typer.unsupported.take());
         }
+        if let Some(name) = typer.u.stand_in_left() {
+            return Err(unsupported(format!("{name} missing from the library")));
+        }
         typer.check_split_companions();
         typer.complete_library_aliases();
         self.refused.extend(typer.unsupported.take());

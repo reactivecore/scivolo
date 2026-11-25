@@ -5,6 +5,13 @@ fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
+/// A scivolo-jvm command compiling part of Scala's library, the rest from its published jar.
+fn scalalib_part() -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+    command.args(["--scalalib", "--cp"]).arg(libs::scala_library().expect("Scala's library"));
+    command
+}
+
 /// Runs scivolo-jvm on `source` into tmp/jvm-test/`name`.
 fn compile(name: &str, source: &Path) -> (PathBuf, Output) {
     compile_all(name, &[source.to_owned()])
@@ -875,8 +882,8 @@ fn any_val_of_a_unit_of_several_files_is_the_well_known_any_val() {
     let sources = written("anyvalunit", &[("AnyVal.scala", any_val), ("v.scala", value)]);
     let out = root().join("tmp/jvm-test/anyvalunit-out");
     let _ = std::fs::remove_dir_all(&out);
-    let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
-        .args(["--scalalib", "--leave-out-refused", "-d"])
+    let run = scalalib_part()
+        .args(["--leave-out-refused", "-d"])
         .arg(&out)
         .args(&sources)
         .output()
@@ -910,12 +917,7 @@ fn a_tuple_class_of_the_unit_extends_its_generic_tuple() {
         written("tupleunit", &[("Tuple2.scala", tuple2), ("use.scala", user), ("main.scala", main)]);
     let unit = root().join("tmp/jvm-test/tupleunit-out");
     let _ = std::fs::remove_dir_all(&unit);
-    let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
-        .args(["--scalalib", "-d"])
-        .arg(&unit)
-        .args(&sources)
-        .output()
-        .expect("running scivolo-jvm");
+    let run = scalalib_part().arg("-d").arg(&unit).args(&sources).output().expect("running scivolo-jvm");
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
     let (alone, compiled) = compile("tupleunit-alone", &sources[1]);
     assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
@@ -1106,15 +1108,53 @@ fn the_library_sees_the_jdk_17_api() {
     let sources = written("jdk17view", &[("a.scala", code)]);
     let out = root().join("tmp/jvm-test/jdk17view-out");
     let _ = std::fs::remove_dir_all(&out);
-    let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
-        .args(["--scalalib", "-d"])
-        .arg(&out)
-        .args(&sources)
-        .output()
-        .expect("running scivolo-jvm");
+    let run = scalalib_part().arg("-d").arg(&out).args(&sources).output().expect("running scivolo-jvm");
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
     let class = std::fs::read(out.join("p/A.class")).expect("p/A.class");
     assert!(!class.windows(5).any(|w| w == b"close"), "a forwarder to JDK 19's ExecutorService.close");
+}
+
+/// Runs scivolo-jvm `--scalalib` on `files` (name, code) as the whole library, without its jar,
+/// into tmp/jvm-test/`name`-out.
+fn library_alone(name: &str, files: &[(&str, &str)]) -> (PathBuf, Output) {
+    let sources = written(name, files);
+    let out = root().join(format!("tmp/jvm-test/{name}-out"));
+    let _ = std::fs::remove_dir_all(&out);
+    let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+    let run = command.args(["--scalalib", "-d"]).arg(&out).args(&sources).output();
+    (out, run.expect("running scivolo-jvm"))
+}
+
+#[test]
+fn the_library_is_typed_from_its_sources_alone() {
+    let any_val = "package scala\ntransparent abstract class AnyVal extends Any, Matchable\n";
+    let unit = "package scala\nfinal abstract class Unit private extends AnyVal\n";
+    let boolean = "package scala\nfinal abstract class Boolean private extends AnyVal { def &&(x: Boolean): Boolean }\n";
+    let runtime = "package scala.runtime\nclass ModuleSerializationProxy(c: Class[?])\n";
+    let predef = "package scala\nobject Predef { def identity[A](x: A): A = x }\n";
+    let user = "package p\nclass C { def u: Unit = (); def s: String = identity(\"s\") }\n";
+    let files = [
+        ("AnyVal.scala", any_val),
+        ("Unit.scala", unit),
+        ("Boolean.scala", boolean),
+        ("Proxy.scala", runtime),
+        ("Predef.scala", predef),
+        ("c.scala", user),
+    ];
+    let (out, run) = library_alone("libalone", &files);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let class = std::fs::read(out.join("p/C.class")).expect("p/C.class");
+    assert!(class.windows(13).any(|w| w == b"scala/Predef$"), "identity is Predef's");
+}
+
+#[test]
+fn a_library_without_predef_is_refused() {
+    let unit = "package scala\nfinal abstract class Unit private extends AnyVal\n";
+    let any_val = "package scala\ntransparent abstract class AnyVal extends Any, Matchable\n";
+    let (_, run) = library_alone("libnopredef", &[("Unit.scala", unit), ("AnyVal.scala", any_val)]);
+    assert!(!run.status.success());
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(stderr.contains("scala.Predef missing from the library"), "{stderr}");
 }
 
 #[test]
@@ -1132,12 +1172,7 @@ fn an_alias_of_the_unit_a_library_class_refers_to_is_completed() {
     let sources = written("aliasunit", &[("use.scala", user), ("package.scala", package)]);
     let out = root().join("tmp/jvm-test/aliasunit-out");
     let _ = std::fs::remove_dir_all(&out);
-    let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
-        .args(["--scalalib", "-d"])
-        .arg(&out)
-        .args(&sources)
-        .output()
-        .expect("running scivolo-jvm");
+    let run = scalalib_part().arg("-d").arg(&out).args(&sources).output().expect("running scivolo-jvm");
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
 }
 
@@ -1149,12 +1184,7 @@ fn a_type_parameter_in_a_scala2_intersection_erases_to_its_bound() {
     let sources = written("scala2dominator", &[("dom.scala", code)]);
     let out = root().join("tmp/jvm-test/scala2dominator-out");
     let _ = std::fs::remove_dir_all(&out);
-    let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
-        .args(["--scalalib", "-d"])
-        .arg(&out)
-        .args(&sources)
-        .output()
-        .expect("running scivolo-jvm");
+    let run = scalalib_part().arg("-d").arg(&out).args(&sources).output().expect("running scivolo-jvm");
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
     let class = std::fs::read(out.join("scala/collection/Dom$.class")).expect("Dom$.class");
     let descriptor = b"(Lscala/collection/SeqOps;)I";
