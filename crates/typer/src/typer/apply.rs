@@ -288,28 +288,6 @@ impl Typer<'_> {
         }
     }
 
-    /// Whether argument `a` is a sequence passed to a repeated parameter, `xs*` or `p = xs*`.
-    pub fn is_sequence_arg(&self, a: NodeId) -> bool {
-        match *self.ast.tree(a) {
-            Tree::NamedArg { arg, .. } => self.is_sequence_arg(arg),
-            Tree::Typed { tpt, .. } => {
-                matches!(*self.ast.tree(tpt), Tree::Ident { name } if self.text(name.name) == "_*")
-            }
-            _ => false,
-        }
-    }
-
-    /// Types sequence argument `a`, named or not, passed to a repeated parameter of element type
-    /// `elem`, as `pretyped_sequence_arg` does with `pre`, its value typed by overload resolution.
-    pub fn named_sequence_arg(&mut self, a: NodeId, pre: Option<TNodeId>, elem: TypeId, ctx: Ctx) -> TNodeId {
-        let Tree::NamedArg { name, arg } = *self.ast.tree(a) else {
-            return self.pretyped_sequence_arg(a, pre, elem, ctx);
-        };
-        let arg = self.pretyped_sequence_arg(arg, pre, elem, ctx);
-        let tpe = self.tpd.get(arg).tpe;
-        self.tpd.node(T::NamedArg { name, arg }, self.ast.span(a), tpe, None)
-    }
-
     /// The parameters of the value clauses of script method `method` that `f` applies.
     fn applied_params(&self, mut f: TNodeId, method: Option<tasty::SymbolId>) -> Vec<tasty::SymbolId> {
         let mut n = 0;
