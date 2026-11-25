@@ -90,6 +90,7 @@ protectedpackages
 localtraits
 casts
 intersectioncasts
+nullsingletoncasts
 genericarrays
 typetests
 formats

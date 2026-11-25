@@ -558,6 +558,31 @@ fn jumps_over_32_kib_run_on_the_jvm() {
 }
 
 #[test]
+fn null_casts_to_objects_keep_their_checkcast_as_dotty() {
+    runs_on_the_jvm("nullsingletoncasts", "nullsingletoncasts");
+    let class = root().join("tmp/jvm-test/nullsingletoncasts/Casts$.class");
+    let Ok(javap) = Command::new("javap").arg("-c").arg(class).output() else {
+        eprintln!("no javap on the PATH: casts not checked");
+        return;
+    };
+    let code = String::from_utf8_lossy(&javap.stdout);
+    for (method, cast) in [
+        ("union", true),
+        ("inter", true),
+        ("single", true),
+        ("caseObj", true),
+        ("term", false),
+        ("lit", false),
+        ("unionTerm", false),
+        ("bounded", true),
+        ("local", true),
+    ] {
+        let body = code.split("\n\n").find(|m| m.contains(&format!(" {method}();"))).expect(method);
+        assert_eq!(body.contains("checkcast"), cast, "{method}: {body}");
+    }
+}
+
+#[test]
 fn arrays_of_type_members_cast_as_dotty_on_the_jvm() {
     runs_on_the_jvm("memberarrays", "Memberarrays");
 }

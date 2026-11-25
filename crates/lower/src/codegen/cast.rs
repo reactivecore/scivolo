@@ -7,7 +7,6 @@
 use super::Gen;
 use crate::phases::adapt::erased_type;
 use crate::phases::casts::conforms;
-use crate::symbols::is_singleton;
 use crate::{Result, unsupported};
 use nir::{Conv, Op, Type, TypeId, ValId};
 use syntax::ast::Span;
@@ -111,7 +110,7 @@ impl Gen<'_, '_> {
         let null_literal = matches!(self.l.tpd.tree(qualifier), Tree::Literal { value: Constant::Null });
         let null_conforms = (erased_from == Erased::Null || null_literal)
             && !matches!(ty, Type::Array { .. })
-            && !is_singleton(self.l.u, self.l.tpd.tpe(t))
+            && !self.l.u.is_module_erasure(target)
             && !self.l.null_casts.contains(&t);
         let same = match (&f, &ty) {
             (Type::Ref { name: a, .. }, Type::Ref { name: b, .. }) => a == b,
