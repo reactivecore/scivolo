@@ -48,13 +48,40 @@ fn reports_classes_and_main_classes_and_leaves_java_to_the_caller() {
     let (run, records, out, src) = report("accepted", &[], &[("Main.scala", main), ("Util.java", util)]);
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
     let scala = path(&src, "Main.scala");
-    for class in ["Main.class", "Main$.class"] {
-        assert!(records.contains(&vec!["class".into(), class.into(), scala.clone()]), "{records:?}");
+    for (class, binary) in [("Main.class", "Main"), ("Main$.class", "Main$")] {
+        let record: Vec<String> = ["class", class, &scala, binary, "Main"].map(str::to_owned).to_vec();
+        assert!(records.contains(&record), "{records:?}");
     }
     assert!(records.contains(&vec!["main".into(), "Main".into(), scala.clone()]), "{records:?}");
     assert_eq!(records.iter().filter(|r| r[0] == "main").count(), 1, "{records:?}");
     assert!(!records.iter().any(|r| r[0] == "problem"), "{records:?}");
     assert!(out.join("Main.class").exists() && !out.join("Util.class").exists());
+}
+
+#[test]
+fn reports_the_api_test_discovery_reads() {
+    let specs = "package specs\n\
+                 trait Suite\n\
+                 abstract class Base extends Suite\n\
+                 class MySpec extends Base\n\
+                 object Runner:\n  def main(args: Array[String]): Unit = ()\n\
+                 object Outer:\n  class Nested\n\
+                 class Annotated:\n  @deprecated def old(): Unit = ()\n\
+                 def local(): Unit =\n  class Local\n  ()\n";
+    let (run, records, _, src) = report("api", &[], &[("Specs.scala", specs)]);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let file = path(&src, "Specs.scala");
+    let has =
+        |fields: &[&str]| records.iter().any(|r| r.iter().map(String::as_str).eq(fields.iter().copied()));
+    assert!(has(&["class", "specs/MySpec.class", &file, "specs.MySpec", "specs.MySpec"]), "{records:?}");
+    let bases = "specs.Base specs.Suite java.lang.Object scala.Matchable scala.Any";
+    assert!(has(&["api", &file, "specs.MySpec", "class", "true", "true", "false", bases, ""]), "{records:?}");
+    assert!(has(&["class", "specs/Outer$Nested.class", &file, "specs.Outer$Nested", "specs.Outer.Nested"]));
+    let runner = records.iter().position(|r| r[0] == "api" && r[2] == "specs.Runner").expect("Runner's api");
+    assert_eq!(records[runner + 1], ["def", "main", "true", "true", ""], "{records:?}");
+    let annotated = records.iter().position(|r| r[0] == "api" && r[2] == "specs.Annotated").expect("an api");
+    assert_eq!(records[annotated + 1], ["def", "old", "true", "false", "scala.deprecated"], "{records:?}");
+    assert!(has(&["class", "specs/Specs$package$Local$1.class", &file]), "{records:?}");
 }
 
 #[test]

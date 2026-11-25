@@ -5,11 +5,12 @@ import sbt.Keys._
 import sbt.internal.inc.ZincUtil
 
 /**
- * Compiles a project's main Scala sources with Scivolo's scivolo-jvm instead of dotty; test
- * sources stay with dotty. Zinc runs Scivolo through its own compiler bridge, which reports no
- * API or dependencies and compiles all main sources listed in `--scivolo-sources`; the option
- * `--scivolo-stamp` changes with any main source, the class path or the distribution, and a
- * changed option makes Zinc compile all main sources anew.
+ * Compiles a project's main and test Scala sources with Scivolo's scivolo-jvm instead of dotty,
+ * the test sources unless `scivoloTest` is `false`.
+ * Zinc runs Scivolo through its own compiler bridge, which reports the API test discovery reads
+ * but no dependencies and compiles all sources of the configuration listed in
+ * `--scivolo-sources`; the option `--scivolo-stamp` changes with any of those sources, the class
+ * path or the distribution, and a changed option makes Zinc compile them all anew.
  */
 object ScivoloPlugin extends AutoPlugin {
   override def requires = plugins.JvmPlugin
@@ -17,9 +18,10 @@ object ScivoloPlugin extends AutoPlugin {
 
   object autoImport {
     val scivoloHome = settingKey[Option[File]](
-      "The Scivolo distribution that compiles the main sources (default: the environment's SCIVOLO_HOME)"
+      "The Scivolo distribution that compiles the main and test sources (default: the environment's SCIVOLO_HOME)"
     )
     val scivoloBridge = taskKey[File]("The compiler bridge jar through which Zinc runs Scivolo")
+    val scivoloTest = settingKey[Boolean]("Whether Scivolo compiles the test sources, else dotty (default: true)")
   }
   import autoImport._
 
@@ -30,24 +32,32 @@ object ScivoloPlugin extends AutoPlugin {
     scivoloHome := sys.env.get("SCIVOLO_HOME").map(file)
   )
 
-  override def projectSettings: Seq[Setting[_]] = Seq(
-    scivoloBridge := Bridge.retrieve(dependencyResolution.value, target.value, streams.value.log),
-    Compile / compile / compilers := {
+  override def projectSettings: Seq[Setting[_]] =
+    Seq(
+      scivoloBridge := Bridge.retrieve(dependencyResolution.value, target.value, streams.value.log),
+      scivoloTest   := true
+    ) ++ compiledByScivolo(Compile, Def.setting(true)) ++ compiledByScivolo(Test, scivoloTest)
+
+  /** Makes Scivolo compile the Scala sources of `config` where `enabled` holds, else dotty. */
+  private def compiledByScivolo(config: Configuration, enabled: Def.Initialize[Boolean]): Seq[Setting[_]] = Seq(
+    config / compile / compilers := {
       val scalac = ZincUtil.scalaCompiler(scalaInstance.value, scivoloBridge.value, classpathOptions.value)
-      (Compile / compile / compilers).value.withScalac(scalac)
+      val dotty  = (ThisProject / Zero / Zero / compilers).value
+      if (enabled.value) (config / compile / compilers).value.withScalac(scalac) else dotty
     },
-    Test / compilers := (ThisProject / Zero / Zero / compilers).value,
-    Compile / compile / scalacOptions ++= {
-      val jvm = scivoloJvm(scivoloHome.value, scalaVersion.value)
-      val main = (Compile / sources).value
-      val listed = target.value / "scivolo" / "sources.txt"
-      IO.writeLines(listed, main.map(_.getAbsolutePath))
-      val stamp = Stamp.of(jvm +: (Compile / dependencyClasspath).value.files, main)
-      Seq(
-        s"--scivolo-home=${jvm.getParentFile.getParentFile}",
-        s"--scivolo-sources=$listed",
-        s"--scivolo-stamp=$stamp"
-      )
+    config / compile / scalacOptions ++= {
+      val (home, version, all) = (scivoloHome.value, scalaVersion.value, (config / sources).value)
+      val classpath            = (config / dependencyClasspath).value.files
+      if (enabled.value) {
+        val jvm    = scivoloJvm(home, version)
+        val listed = target.value / "scivolo" / s"${config.name}-sources.txt"
+        IO.writeLines(listed, all.map(_.getAbsolutePath))
+        Seq(
+          s"--scivolo-home=${jvm.getParentFile.getParentFile}",
+          s"--scivolo-sources=$listed",
+          s"--scivolo-stamp=${Stamp.of(jvm +: classpath, all)}"
+        )
+      } else Nil
     }
   )
 

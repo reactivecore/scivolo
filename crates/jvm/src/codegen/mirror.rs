@@ -6,6 +6,7 @@
 use super::annotation_holders::Holder;
 use super::class_bytes::scala_markers;
 use super::descriptors::class_descriptor;
+use super::discovery::{NonLocal, scala_name};
 use super::forwarded::Forwarded;
 use super::signatures::Member;
 use super::{ClassBytes, Gen, unsupported};
@@ -36,8 +37,10 @@ impl Gen<'_, '_> {
         cf.source_file(&source);
         self.nested_attributes(&mut cf, module, declared);
         scala_markers(&mut cf, true);
-        let class = ClassBytes::new(name.to_owned(), cf, (tasty, self.source_index(td)), &mut |_, _| None)
-            .or_else(|e| unsupported(self.l.tpd.span(td), e))?;
+        let mut class =
+            ClassBytes::new(name.to_owned(), cf, (tasty, self.source_index(td)), &mut |_, _| None)
+                .or_else(|e| unsupported(self.l.tpd.span(td), e))?;
+        class.non_local = Some(NonLocal { name: scala_name(self.l.u, module), api: None });
         self.out.push(class);
         Ok(())
     }

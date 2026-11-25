@@ -19,6 +19,7 @@ mod cond;
 mod control;
 mod descriptors;
 mod deserialize;
+mod discovery;
 mod equality;
 mod forwarded;
 mod generic_infos;
@@ -50,6 +51,7 @@ mod traits;
 mod tries;
 
 pub use class_bytes::ClassBytes;
+pub use discovery::{ApiKind, ClassApi, DefApi, MAIN_DESCRIPTOR, NonLocal};
 
 use lower::output::Pickles;
 use lower::{Lower, Result, Unsupported};

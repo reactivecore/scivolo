@@ -3,4 +3,6 @@
 mod codegen;
 pub mod jar;
 
-pub use codegen::{ClassBytes, forwarded_methods, unit};
+pub use codegen::{
+    ApiKind, ClassApi, ClassBytes, DefApi, MAIN_DESCRIPTOR, NonLocal, forwarded_methods, unit,
+};

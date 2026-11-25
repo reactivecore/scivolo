@@ -1,9 +1,12 @@
-# Scivolo compiles the main sources, javac the Java ones; dotty compiles the tests against them.
+# Scivolo compiles the main and test sources, javac the Java ones; sbt discovers and runs the tests.
 > compile
 $ exists target/scala-3.9.0/classes/hello/Main.class
 $ exists target/scala-3.9.0/classes/hello/Main.tasty
 $ exists target/scala-3.9.0/classes/hello/Greeting.class
 > Test/compile
+$ exists target/scala-3.9.0/test-classes/hello/MainSuite.tasty
+> testOnly hello.MainSuite
+$ exists target/tested.txt
 > run
 $ exists target/greeting.txt
 

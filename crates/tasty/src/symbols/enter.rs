@@ -1,10 +1,12 @@
 //! Entering the symbols a top-level file defines: from the library image's symbol table of the
 //! file if it has one, else from the decoded file.
 
+use super::defn::STRING_CONTEXT;
 use super::entries::{Entry, entries};
 use super::loaded::{Decoded, Loaded};
 use super::{Error, FileId, Kind, Symbol, SymbolId, Universe, table};
 use crate::NodeId;
+use crate::tags::{ERASED, INLINE, MACRO};
 
 impl Universe {
     /// Loads the file at `path` and enters its symbols, and the JDK's declarations over them.
@@ -42,7 +44,9 @@ impl Universe {
         Ok(file)
     }
 
-    /// Enters `entries` of loaded file `file`, each into the symbol of its owner entry.
+    /// Enters `entries` of loaded file `file`, each into the symbol of its owner entry; a Scala 2
+    /// macro defined in Scala 3 is defined without entering it, as its class has a Scala 3
+    /// inline method in its place (dotty's `isScala2MacroDefinedInScala3`).
     fn enter_entries(&mut self, file: FileId, entries: Vec<Entry>) {
         let mut ids: Vec<SymbolId> = Vec::with_capacity(entries.len());
         for e in entries {
@@ -52,10 +56,12 @@ impl Universe {
                 continue;
             };
             let (owner, name) = self.jdk_renamed(owner, e.name);
+            let scala2_macro = e.flags.has(MACRO) && e.flags.has(ERASED) && !e.flags.has(INLINE);
+            let hidden = scala2_macro && self.is_class(owner) && self.full_name(owner) != STRING_CONTEXT;
             ids.push(self.define(Symbol {
                 name,
                 kind,
-                owner: Some(owner),
+                owner: (!hidden).then_some(owner),
                 flags: e.flags,
                 target: e.target,
                 is_extern: e.is_extern,
