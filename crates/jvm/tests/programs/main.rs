@@ -22,8 +22,8 @@ fn programs_run_on_the_jvm() {
     let out = root().join("tmp/jvm-test/programs");
     let _ = std::fs::remove_dir_all(&out);
     let runner = out.join("runner");
-    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/programs/Runner.scala");
-    let compiled = unit::scivolo_jvm(&runner, &[source]);
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/programs/JvmRunner.scala");
+    let compiled = unit::scivolo_jvm(&runner, &[source, testprograms::runner_source()]);
     assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
 
     let tests = root().join("tests/jvm");

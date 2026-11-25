@@ -5,8 +5,8 @@ use std::path::PathBuf;
 use std::process::Command;
 use testprograms::Ended;
 
-/// The class of the runner.
-const RUNNER: &str = "scivolo.programs.Runner";
+/// The class of the JVM's runner (JvmRunner.scala).
+const RUNNER: &str = "scivolo.programs.JvmRunner";
 
 /// Runs the runner over `classpath` on `java -Xverify:all` in the en-US locale with the arguments
 /// `args`; returns how each program that ran ended, by its argument, and the JVM's standard error.

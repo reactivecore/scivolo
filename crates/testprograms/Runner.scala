@@ -2,7 +2,7 @@ package scivolo.programs
 
 import java.io.{ByteArrayOutputStream, PrintStream}
 
-/** Runs test programs one after another, each program's `ProgramRun` calling `run`. */
+/** Runs test programs one after another, each through `run`. */
 object Runner:
   val Mark = "\u0001program-end "
 
