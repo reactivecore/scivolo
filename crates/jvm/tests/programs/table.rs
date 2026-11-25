@@ -445,4 +445,9 @@ pub const PROGRAMS: &[Program] = &[
         "jdkonlymembers",
         "class parameters only javalib declares are not members of jdk classes",
     ),
+    program(
+        "latequalifierviews",
+        "latequalifierviews",
+        "a view on the qualifier is tried only after the call fails",
+    ),
 ];
