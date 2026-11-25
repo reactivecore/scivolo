@@ -1,4 +1,4 @@
-// refused: 6:3: double definition of exporters
+// refused: double definition of exporters at tests/js/refused/exportclash.scala:6:3
 import scala.scalajs.js.annotation.*
 
 class A {
