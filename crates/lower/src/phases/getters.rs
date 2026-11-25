@@ -149,8 +149,15 @@ pub fn is_param_accessor(l: &Lower, s: SymbolId) -> bool {
     has(l.u, s, PARAMsetter)
 }
 
-/// Whether `s` is a `final` value, not a variable, of a constant type.
+/// Whether `s` is a `final` value, not a variable, of a constant type, which needs no field
+/// (dotty's `isConstExprFinalVal`).
 pub fn is_const_final(l: &mut Lower, s: SymbolId) -> bool {
+    is_constant_value(l, s) && !super::prep_js_interop::sjs_needs_field(l, s)
+}
+
+/// Whether `s` is a `final` value, not a variable, of a constant type, whose references are its
+/// constant.
+pub fn is_constant_value(l: &mut Lower, s: SymbolId) -> bool {
     let value = l.u.symbol(s).kind == Kind::Val || has(l.u, s, FIELDaccessor);
     if !has(l.u, s, FINAL) || has(l.u, s, MUTABLE) || !value {
         return false;

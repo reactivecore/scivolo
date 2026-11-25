@@ -10,7 +10,7 @@ use super::export_nested::nested_exporters;
 use super::export_proxies::{ProxyTarget, default_params, proxy_def, result_to_any};
 use super::is_js_type;
 use crate::definitions::{symbol, type_ref};
-use crate::{Lower, Result, unsupported};
+use crate::{Lower, Result};
 use names::name_kinds::DEFAULT_GETTER;
 use tasty::tags::{FINAL, PROTECTED, SYNTHETIC};
 use tasty::{Flags, Kind, SymbolId};
@@ -24,8 +24,7 @@ pub const PROP_EXPORT_PREFIX: &str = "$js$exported$prop$";
 /// Adds to each class and object of unit `root` the exporters of its members (dotty's
 /// `genExport` of `transformMemberDef` and `transformTemplate`) and of its classes and objects
 /// (`nested_exporters`), after its other members; reports dotty's errors on all exports.
-/// Refuses what `nested_exporters` refuses and top-level exports of final fields, after
-/// reporting the errors of all classes.
+/// Refuses what `nested_exporters` refuses, after reporting the errors of all classes.
 pub fn add(l: &mut Lower, root: TNodeId) -> Result<()> {
     let classes = l.tpd.fold(Vec::new(), root, &mut |mut out, t| {
         if let Tree::TypeDef { .. } = l.tpd.tree(t)
@@ -79,11 +78,7 @@ fn add_to_class(l: &mut Lower, td: TNodeId) -> Result<()> {
         }
         let primary = stat == constr && scala_class;
         for info in exports_of(l, sym, at, primary) {
-            let final_field = l.u.symbol(sym).kind != Kind::Def && l.u.symbol(sym).flags.has(FINAL);
-            if matches!(info.destination, Destination::TopLevel(_)) && final_field {
-                let message = "a @JSExportTopLevel of a final field on Scala.js";
-                refused = refused.and(unsupported(info.span, message));
-            } else if info.destination == Destination::Normal && !ctor {
+            if info.destination == Destination::Normal && !ctor {
                 exporters.extend(export_defs(l, class, sym, &info)?);
             }
         }

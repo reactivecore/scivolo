@@ -127,6 +127,16 @@ fn is_js_type(l: &mut Lower, c: SymbolId) -> bool {
     l.u.linearization(c).iter().any(|&b| l.is_known(b, Known::JsAny))
 }
 
+/// Tells whether value `s` needs a field on Scala.js although constant (dotty's
+/// `sjsNeedsField`): a member of a JS type, or exported to the top level or as static.
+pub fn sjs_needs_field(l: &mut Lower, s: SymbolId) -> bool {
+    let owner = l.u.symbol(s).owner;
+    l.backend == crate::Backend::Js
+        && (owner.is_some_and(|o| is_js_type(l, o))
+            || l.u.is_annotated(s, JS_EXPORT_TOP_LEVEL)
+            || l.u.is_annotated(s, JS_EXPORT_STATIC))
+}
+
 /// Checks where JS has native class, object, val or def `s` defined at `at` (dotty's
 /// `checkJSNativeLoadSpecOf`, `checkAndGetJSNativeLoadingSpecAnnotOf`).
 fn check_load_spec(l: &mut Lower, s: SymbolId, at: Span) {
