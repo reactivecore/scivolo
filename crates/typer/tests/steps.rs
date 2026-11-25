@@ -31,3 +31,15 @@ fn large_map_of_sets_of_constants() {
     let Some(steps) = steps(&text) else { return };
     assert!(steps < 20_000_000, "took {steps} steps");
 }
+
+/// A parameter typed by a union of a type parameter and 64 case classes and objects, erased
+/// within a time budget.
+#[test]
+fn wide_union_with_type_parameter() {
+    let classes: String = (0..32).map(|i| format!("case class C{i}(i: Int)\ncase object D{i}\n")).collect();
+    let parts: Vec<String> = (0..32).flat_map(|i| [format!("C{i}"), format!("D{i}.type")]).collect();
+    let text = format!("{classes}def f[T](x: T | {}): Int = 1\n", parts.join(" | "));
+    let start = std::time::Instant::now();
+    let Some(_) = steps(&text) else { return };
+    assert!(start.elapsed().as_secs() < 20, "took {:?}", start.elapsed());
+}
