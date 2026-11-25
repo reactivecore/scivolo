@@ -6,7 +6,7 @@
 
 use super::delambdafy::THIS;
 use super::js_types::JS_NAME_ANNOT;
-use super::{Gen, ir};
+use super::{Gen, ir, unsupported};
 use lower::Result;
 use names::{name_kinds, nme};
 use sjsir::{
@@ -122,6 +122,9 @@ impl Gen<'_, '_> {
         pos: &Position,
     ) -> Result<ClassDef> {
         let nested = self.is_nested_js_class(sym);
+        if nested && self.l.is_anonymous_class(sym) {
+            return unsupported(self.l.tpd.span(td), "an anonymous JS class on Scala.js");
+        }
         let members = self.gen_js_class_members(td)?;
         let template = self.l.tpd.class_template(td).expect("a class template");
         let super_param = nested.then_some(SUPER_CLASS_PARAM);

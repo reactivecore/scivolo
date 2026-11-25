@@ -75,7 +75,7 @@ pub fn add_locals(l: &mut Lower, root: TNodeId) -> Result<LocalClassValues> {
 /// Tells whether `c` is a local JS class: a JS class, not a trait or an object, of a method or a
 /// value.
 pub fn is_local_js_class(l: &mut Lower, c: SymbolId) -> bool {
-    l.u.in_method_or_value(c) && js_class_of(l, c)
+    l.u.in_method_or_value(c) && js_class_of(l, c) && !l.is_anonymous_class(c)
 }
 
 /// Generates the local holding the JS class value of local JS class `c` of definition `def`, at

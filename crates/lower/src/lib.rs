@@ -460,6 +460,12 @@ impl<'a> Lower<'a> {
         self.bridges.contains(&m)
     }
 
+    /// Whether class `c` is anonymous, also once lifted out of a method.
+    pub fn is_anonymous_class(&self, c: SymbolId) -> bool {
+        let name = self.local_names.get(&c).unwrap_or(&self.u.symbol(c).name);
+        name.starts_with(names::nme::ANON_CLASS)
+    }
+
     /// Whether class `c` is an object's class, also once lifted out of a method.
     pub fn is_object_class(&self, c: SymbolId) -> bool {
         let lifted = self.local_names.get(&c).is_some_and(|n| tasty::module_name(n).is_some());
