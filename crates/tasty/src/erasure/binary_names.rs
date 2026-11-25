@@ -44,18 +44,23 @@ impl Universe {
     }
 
     /// Tells whether type `t` erases to an object's class, which `null` does not conform to
-    /// (dotty's `isNullableClass`), as `O.type | Null` and `O.type & AnyRef` do.
+    /// (dotty's `isNullableClass`), as `O.type | Null`, `O.type & AnyRef` and `T <: O.type` do.
     pub fn is_module_erasure(&mut self, t: TypeId) -> bool {
-        let Erased::Class(name) = self.erase(t) else { return false };
+        let erased = self.erase(t);
+        let Erased::Class(name) = &erased else { return false };
+        if self.class_of_binary_name(name).is_some_and(|c| self.is_module_class(c)) {
+            return true;
+        }
+
         let mut parts = vec![t];
         while let Some(p) = parts.pop() {
             let p = self.dealias(p);
+            let module_ref = self.sym_of(p).is_some_and(|s| self.is_module(s));
             let p = self.widen(p);
             if let Type::Or(a, b, _) | Type::And(a, b) = *self.ty(p) {
                 parts.extend([a, b]);
-            } else if let Some(c) = self.class_symbol(p)
-                && self.is_module_class(c)
-                && self.binary_name(c) == name
+            } else if (module_ref || self.class_symbol(p).is_some_and(|c| self.is_module_class(c)))
+                && self.erase(p) == erased
             {
                 return true;
             }

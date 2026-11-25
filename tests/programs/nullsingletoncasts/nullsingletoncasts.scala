@@ -12,6 +12,10 @@ object Casts:
   def term: s.type = null.asInstanceOf[s.type]
   def lit: "a" = null.asInstanceOf["a"]
   def unionTerm: s.type | Null = null.asInstanceOf[s.type | Null]
+  def bounded[X <: O.type]: X = null.asInstanceOf[X]
+  def local: AnyRef =
+    object L
+    null.asInstanceOf[L.type | Null]
 
 @main def nullsingletoncasts =
   println(Casts.union)
@@ -21,3 +25,5 @@ object Casts:
   println(Casts.term)
   println(Casts.lit)
   println(Casts.unionTerm)
+  println(Casts.bounded[O.type])
+  println(Casts.local)

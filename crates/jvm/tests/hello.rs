@@ -574,6 +574,8 @@ fn null_casts_to_objects_keep_their_checkcast_as_dotty() {
         ("term", false),
         ("lit", false),
         ("unionTerm", false),
+        ("bounded", true),
+        ("local", true),
     ] {
         let body = code.split("\n\n").find(|m| m.contains(&format!(" {method}();"))).expect(method);
         assert_eq!(body.contains("checkcast"), cast, "{method}: {body}");
