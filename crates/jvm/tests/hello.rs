@@ -1114,13 +1114,21 @@ fn the_library_sees_the_jdk_17_api() {
     assert!(!class.windows(5).any(|w| w == b"close"), "a forwarder to JDK 19's ExecutorService.close");
 }
 
-/// Runs scivolo-jvm `--scalalib` on `files` (name, code) as the whole library, without its jar,
-/// into tmp/jvm-test/`name`-out.
+/// Runs scivolo-jvm `--scalalib` on `files` (name, code) as the whole library into
+/// tmp/jvm-test/`name`-out, with Scala Native's jars but no Scala library to be found.
 fn library_alone(name: &str, files: &[(&str, &str)]) -> (PathBuf, Output) {
     let sources = written(name, files);
     let out = root().join(format!("tmp/jvm-test/{name}-out"));
     let _ = std::fs::remove_dir_all(&out);
+    let libs = root().join(format!("tmp/jvm-test/{name}-libs"));
+    let _ = std::fs::remove_dir_all(&libs);
+    std::fs::create_dir_all(&libs).expect("the libs directory");
+    for lib in ["nativelib", "clib", "posixlib"] {
+        let jar = libs::jar(lib).expect("Scala Native's libraries");
+        std::fs::copy(&jar, libs.join(jar.file_name().expect("a file name"))).expect("copying a jar");
+    }
     let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+    command.env("SCIVOLO_LIBS", &libs).env("COURSIER_CACHE", &libs).env("HOME", &libs);
     let run = command.args(["--scalalib", "-d"]).arg(&out).args(&sources).output();
     (out, run.expect("running scivolo-jvm"))
 }
@@ -1155,6 +1163,19 @@ fn a_library_without_predef_is_refused() {
     assert!(!run.status.success());
     let stderr = String::from_utf8_lossy(&run.stderr);
     assert!(stderr.contains("scala.Predef missing from the library"), "{stderr}");
+}
+
+#[test]
+fn a_library_whose_predef_is_refused_names_it() {
+    let unit = "package scala\nfinal abstract class Unit private extends AnyVal\n";
+    let any_val = "package scala\ntransparent abstract class AnyVal extends Any, Matchable\n";
+    let predef = "package scala\nimport scala.language.`2.13`\nobject Predef\n";
+    let files = [("Unit.scala", unit), ("AnyVal.scala", any_val), ("Predef.scala", predef)];
+    let (_, run) = library_alone("librefusedpredef", &files);
+    assert!(!run.status.success());
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(stderr.contains("scala.Predef missing from the library, after refusing"), "{stderr}");
+    assert!(stderr.contains("Predef.scala: "), "{stderr}");
 }
 
 #[test]

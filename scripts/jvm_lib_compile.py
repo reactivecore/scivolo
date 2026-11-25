@@ -36,7 +36,8 @@ SRC, ORACLE = WORK / "sources", WORK / "dotty"
 JVM = ROOT / "target/release/scivolo-jvm"
 # The options scivolo-jvm does not take: it reads UTF-8 and writes Java 17 class files only.
 FIXED = {"-encoding", "UTF8", "--java-output-version:17"}
-OPTIONS = ["--scalalib", *(f"--scalac-option={o}" for o in jvm_lib_oracle.LIBRARY_OPTIONS if o not in FIXED)]
+OPTIONS = ["--scalalib", "--cp", str(LIBS / "scala-library-3.9.0.jar"),
+           *(f"--scalac-option={o}" for o in jvm_lib_oracle.LIBRARY_OPTIONS if o not in FIXED)]
 STATES = ["same", "attributes differ", "code differs", "refused", "crashed", "timeout"]
 JOBS = os.cpu_count() or 4
 TIMEOUT = 60

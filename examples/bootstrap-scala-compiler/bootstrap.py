@@ -127,8 +127,8 @@ class Bootstrap:
         return out
 
     def scivolo(self, name, root, files, options, cp=(), scalalib=False):
-        """Compiles `files` (under `root`) in one scivolo-jvm run into classes/`name`, against the
-        library scivolo-jvm comes with for the library, else against `libs`."""
+        """Compiles `files` (under `root`) in one scivolo-jvm run into classes/`name`: the library
+        from its sources alone, else against the library of `libs`."""
         out = fresh(self.work / "classes" / name)
         cmd = [self.jvm, *(["--scalalib"] if scalalib else []), *(a for j in cp for a in ("--cp", j)),
                *(f"--scalac-option={o}" for o in options), "-d", out, *files]

@@ -41,7 +41,7 @@ pub fn compile_sources_isolated(
 /// refusals of an attempt that lie in some files leave them out, blanked so that the others keep
 /// their offsets, and the rest is compiled again, so that a file needing a refused one is
 /// refused in turn. Refuses the whole unit where it has one file, or no refusal of an attempt
-/// lies in a file not left out already.
+/// lies in a file not left out already, naming the first file refused before, if any.
 pub fn compile_isolated<R>(
     open: &mut dyn FnMut() -> Universe,
     files: &[SourceFile],
@@ -79,7 +79,14 @@ pub fn compile_isolated<R>(
                     refused.push(FileRefusal { file: names, refusal, typing: typings });
                 }
                 if refused.len() == before {
-                    return Err(refusals.swap_remove(0).refusal);
+                    let mut refusal = refusals.swap_remove(0).refusal;
+                    if let Some(first) = refused.first() {
+                        refusal.what = format!(
+                            "{}, after refusing {}: {}",
+                            refusal.what, first.file, first.refusal.what
+                        );
+                    }
+                    return Err(refusal);
                 }
             }
         }
