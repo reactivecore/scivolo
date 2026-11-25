@@ -2,6 +2,8 @@
 //   compiler/src/dotty/tools/dotc/core/Definitions.scala
 //   compiler/src/dotty/tools/dotc/core/SymDenotations.scala
 use super::Typer;
+use super::find_ref::Name;
+use crate::ctx::{Level, LevelId};
 use crate::symbols::Completion;
 use syntax::ast::Span;
 use tasty::SymbolId;
@@ -51,6 +53,17 @@ impl Typer<'_> {
                 self.complete(o);
             }
         }
+    }
+
+    /// Returns the level outside `l` if `l` holds the members of a package object that a lookup
+    /// of `name` skips: always for a term, for a type unless the object defines opaque types
+    /// (dotty's `isTransparentPackageObject`); else `l`. A bare `getClass` in a top-level
+    /// definition thus refers to `Predef.getClass`, not to the package object's.
+    pub fn past_package_object(&self, l: LevelId, name: Name) -> LevelId {
+        let Level::Members(o) = *self.levels.get(l) else { return l };
+        let opaque = self.u.symbol(o).flags.has(tasty::tags::OPAQUE);
+        let transparent = self.is_named_package_object(o) && (!name.is_type || !opaque);
+        self.levels.outer(l).filter(|_| transparent).unwrap_or(l)
     }
 
     /// Whether member `m` of package object `o` is one its package has: not private, and not

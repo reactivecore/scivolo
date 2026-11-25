@@ -73,7 +73,7 @@ impl Typer<'_> {
         let mut unimported = Vec::new();
         let mut root_package = None;
         let mut level = Some(ctx.level);
-        while let Some(l) = level
+        while let Some(l) = level.map(|l| self.past_package_object(l, name))
             && root_package != Some(l)
         {
             let scope = self.levels.def_scope(l);
