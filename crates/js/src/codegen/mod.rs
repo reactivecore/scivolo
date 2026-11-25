@@ -38,6 +38,7 @@ mod js_export_calls;
 mod js_exported_fields;
 mod js_exports;
 mod js_globals;
+mod js_inherited_exports;
 mod js_members;
 mod js_new;
 mod js_overloads;

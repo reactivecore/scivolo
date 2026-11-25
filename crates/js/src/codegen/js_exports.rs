@@ -3,12 +3,11 @@
 //! The JS members of Scala classes and objects their exporters give (dotty's
 //! `genMemberExports`, `genMemberExport`).
 
-use super::{Gen, unsupported};
+use super::Gen;
 use lower::{METHOD_EXPORT_PREFIX, PROP_EXPORT_PREFIX, Result};
-use names::name_kinds::DEFAULT_GETTER;
 use sjsir::{JsMethodPropDef, TopLevelExportDef};
 use syntax::ast::Span;
-use tasty::{Kind, SymbolId};
+use tasty::SymbolId;
 use typer::tpd::{TNodeId, Tree};
 
 /// The members of a class definition, each with its definition.
@@ -28,25 +27,26 @@ impl Gen<'_, '_> {
         Ok((self.gen_member_exports(class, &members)?, self.gen_top_level_exports((class, td), &members)?))
     }
 
-    /// Generates the JS methods and properties of the exporters among `members` of Scala class
-    /// `class`, one per exported name in their order (dotty's `genMemberExports`): their
-    /// alternatives the last defined first. Refuses exports also inherited from a base class or
-    /// trait.
+    /// Generates the JS methods and properties of the exporters Scala class `class` of members
+    /// `members` declares or inherits, one per exported name its superclass does not export with
+    /// the same signature (dotty's `genMemberExports`): its own names in their order, then the
+    /// inherited ones; their alternatives as `class_exporters` gives them.
     fn gen_member_exports(&mut self, class: SymbolId, members: &Members) -> Result<Vec<JsMethodPropDef>> {
-        let exporters: Members = members.iter().copied().filter(|&(m, _)| self.is_exporter(m)).collect();
+        let exporters = self.class_exporters(class, members)?;
+        let own = exporters.iter().rev().filter(|e| members.contains(e));
+        let inherited = exporters.iter().filter(|e| !members.contains(e));
         let mut names: Vec<String> = Vec::new();
-        for &(m, _) in &exporters {
-            let name = &self.l.u.symbol(m).name;
-            if !names.contains(name) {
-                names.push(name.clone());
+        for &(m, _) in own.chain(inherited) {
+            let name = self.l.u.symbol(m).name.clone();
+            if !names.contains(&name) && !self.exported_by_superclass(class, m) {
+                names.push(name);
             }
         }
-        self.check_no_inherited_exports(class, &names, exporters.first().map(|e| e.1))?;
 
         let mut out = Vec::new();
         for name in names {
             let alts: Members =
-                exporters.iter().rev().copied().filter(|&(m, _)| self.l.u.symbol(m).name == name).collect();
+                exporters.iter().copied().filter(|&(m, _)| self.l.u.symbol(m).name == name).collect();
             let (js_name, prop) = match name.strip_prefix(PROP_EXPORT_PREFIX) {
                 Some(js) => (js.to_owned(), true),
                 None => (name.strip_prefix(METHOD_EXPORT_PREFIX).unwrap_or(&name).to_owned(), false),
@@ -61,40 +61,6 @@ impl Gen<'_, '_> {
             out.push(def?);
         }
         Ok(out)
-    }
-
-    /// Tells whether method `m` is an exporter (dotty's `isExportName`).
-    fn is_exporter(&self, m: SymbolId) -> bool {
-        let name = &self.l.u.symbol(m).name;
-        self.l.u.symbol(m).kind == Kind::Def
-            && (name.starts_with(METHOD_EXPORT_PREFIX) || name.starts_with(PROP_EXPORT_PREFIX))
-            && !name.contains(DEFAULT_GETTER)
-    }
-
-    /// Refuses exporters of `class` named among `names` or by a trait it extends that its base
-    /// classes also declare.
-    fn check_no_inherited_exports(
-        &mut self,
-        class: SymbolId,
-        names: &[String],
-        first: Option<TNodeId>,
-    ) -> Result<()> {
-        let at = first.map_or(Span::NONE, |t| self.l.tpd.span(t));
-        for base in self.l.u.linearization(class).into_iter().skip(1) {
-            for d in self.l.u.symbol(base).decls.clone() {
-                if !self.is_exporter(d) {
-                    continue;
-                }
-                let redeclared = names.contains(&self.l.u.symbol(d).name);
-                if redeclared || self.l.u.is_trait(base) && !self.l.u.is_trait(class) {
-                    return unsupported(
-                        at,
-                        "a JS export also inherited from a base class or trait on Scala.js",
-                    );
-                }
-            }
-        }
-        Ok(())
     }
 
     /// Reports an exported method and property of one JS name `js_name` (dotty's
