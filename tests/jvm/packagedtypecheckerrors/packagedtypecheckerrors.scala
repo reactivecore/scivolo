@@ -6,3 +6,4 @@ object Test:
     println(scala.compiletime.testing.typeCheckErrors("Tesst"))
     q.Imported.run()
     scala.collection.Hints.run()
+    r.Renamed.run()

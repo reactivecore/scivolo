@@ -56,7 +56,8 @@ impl Typer<'_> {
         Some(b)
     }
 
-    /// Adds the bindings import `i` makes visible to `b`.
+    /// Adds the bindings import `i` makes visible to `b`, a renamed one under its imported name as
+    /// dotty's `likeSpaced` gives it, its new name left out.
     fn import_bindings(&mut self, i: usize, b: &mut Bindings) -> Option<()> {
         if self.unimported(i).is_some() {
             return None;
@@ -79,7 +80,8 @@ impl Typer<'_> {
             }
             for (_, rename) in selectors.iter().filter(|(name, _)| *name == n) {
                 if rename != nme::WILDCARD {
-                    b.found.push((rename.clone(), s, p));
+                    b.found.push((n.clone(), s, p));
+                    b.left_out.extend((*rename != n).then(|| rename.clone()));
                     bound = true;
                 }
             }
