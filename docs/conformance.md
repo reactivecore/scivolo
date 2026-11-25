@@ -1004,6 +1004,36 @@ the release binaries, run from the repository root:
     - **Expected**: `1`.
     - **Observed**: `UndefinedBehaviorError: java.lang.ClassCastException: number(1) cannot be
       cast to Meter`.
+35. **A type pattern of an inner or local JS class breaks the class at run time**
+    (dotty 3.9.0, Scala.js 1.22.0).
+    - `case _: In` loads the constructor of `In` without its class captures, as a static JS
+      class; `x.isInstanceOf[In]` works. A local JS class fails alike.
+    - `scivolo-js` refuses both (`tests/js/refused/jsclassinnermatch.scala`,
+      `jsclasslocalmatch.scala`).
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 --js --js-version 1.22.0 bug.scala`
+
+      ```scala
+      import scala.scalajs.js
+
+      class Box {
+        class In extends js.Object
+        def test(x: Any): Boolean = x match {
+          case _: In => true
+          case _     => false
+        }
+      }
+
+      object Main {
+        def main(args: Array[String]): Unit = {
+          val b = new Box
+          println(b.test(new b.In))
+        }
+      }
+      ```
+
+    - **Expected**: `true`.
+    - **Observed**: `TypeError: Class extends value undefined is not a constructor or null` at
+      `class $b_LBox$In extends $superClass`.
 
 ## Own frontend: parser, symbols, typer
 

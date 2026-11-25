@@ -76,8 +76,11 @@ impl Gen<'_, '_> {
 
     /// Tests whether `value` is an instance of JS type of binary name `binary` (dotty's
     /// `genIsInstanceOf`) at `at`: `instanceof` its constructor; a JS trait is dotty's error.
+    /// Refuses a local JS class, as `case x: L` matches it.
     pub fn js_instance_of(&mut self, value: Tree, binary: &str, (at, pos): (Span, Position)) -> Result<Tree> {
-        let class = self.l.u.class_of_binary_name(binary).expect("a JS type's class");
+        let Some(class) = self.l.u.class_of_binary_name(binary) else {
+            return unsupported(at, "a type test of a local JS class on Scala.js");
+        };
         if self.l.u.is_trait(class) {
             let name = self.l.u.full_name(class);
             self.l.report_error(at, format!("isInstanceOf[{name}] not supported because it is a JS trait"));
