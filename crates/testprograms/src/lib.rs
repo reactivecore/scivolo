@@ -6,7 +6,7 @@ mod runner;
 mod units;
 mod wrap;
 
-pub use ended::{Ended, MARK, compare, read_ended};
+pub use ended::{Ended, compare, read_ended, run_all};
 pub use runner::{RUNNER_MAIN, program_run, program_run_main, runner_main, runner_source};
 pub use units::{Compile, compile_units};
 pub use wrap::{PACKAGE_PREFIX, Source, Wrapped, package, scala_files, wrap};

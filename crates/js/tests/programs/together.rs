@@ -24,7 +24,8 @@ fn scivolo_js(runner: Option<&Path>, out: &Path, files: &[PathBuf]) -> Output {
 }
 
 /// Compiles, links and runs the programs `mains` names, each with the class of its `main`, under
-/// node; describes how each fails, prefixed by its name.
+/// node, linking again without the programs a failed link names; describes how each fails,
+/// prefixed by its name.
 pub fn run_together(linker: &Linker, mains: &[(String, String)]) -> Vec<String> {
     let out = root().join("tmp/js-test/together");
     let _ = std::fs::remove_dir_all(&out);
@@ -42,14 +43,24 @@ pub fn run_together(linker: &Linker, mains: &[(String, String)]) -> Vec<String> 
             extra: Some(testprograms::program_run(name, &format!("{main}.main(Array())"))),
         })
         .collect();
-    let (classes, missing) =
+    let (classes, mut missing) =
         testprograms::compile_units(&sources, &out, &|dir, files| scivolo_js(Some(&runner), dir, files));
-    let ran: Vec<&str> =
+    let mut ran: Vec<&str> =
         mains.iter().map(|(n, _)| n.as_str()).filter(|n| !missing.contains_key(*n)).collect();
 
-    let (stdout, stderr) = match link_and_run(linker, &out, &[runner, classes], &ran) {
-        Ok(run) => run,
-        Err(e) => return vec![format!("the programs together: {e}")],
+    let dirs = [runner, classes];
+    let (stdout, stderr) = loop {
+        let e = match link_and_run(linker, &out, &dirs, &ran) {
+            Ok(run) => break run,
+            Err(e) => e,
+        };
+        let named = |n: &&str| e.contains(&format!("{}.", testprograms::package(n)));
+        let (failed, rest): (Vec<&str>, Vec<&str>) = ran.into_iter().partition(named);
+        if failed.is_empty() {
+            return vec![format!("the programs together: {e}")];
+        }
+        missing.extend(failed.into_iter().map(|n| (n.to_owned(), e.clone())));
+        ran = rest;
     };
     let ended = testprograms::read_ended(&stdout);
     let failures = mains.iter().filter_map(|(name, _)| {
