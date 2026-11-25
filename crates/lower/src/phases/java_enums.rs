@@ -88,7 +88,8 @@ fn complete_value_class(l: &mut Lower, td: TNodeId, class: SymbolId) -> Result<(
     let owner = l.u.symbol(class).owner.expect("a local class's owner");
     let span = l.tpd.span(td);
     let args = if l.u.symbol(owner).name == nme::DOLLAR_NEW {
-        let (Some(name), Some(ordinal)) = (param(l, owner, nme::NAME_DOLLAR), param(l, owner, nme::ORDINAL_DOLLAR_))
+        let (Some(name), Some(ordinal)) =
+            (param(l, owner, nme::NAME_DOLLAR), param(l, owner, nme::ORDINAL_DOLLAR_))
         else {
             return unsupported(span, "an enum value constructor without its parameters");
         };

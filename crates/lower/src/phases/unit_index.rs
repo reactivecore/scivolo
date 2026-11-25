@@ -25,7 +25,8 @@ impl UnitIndex {
                 blocks.entry(class).or_insert(stats);
             }
         }
-        let classes = class_defs(tpd, root).into_iter().filter_map(|td| Some((tpd.span(td).start(), tpd.sym(td)?)));
+        let classes =
+            class_defs(tpd, root).into_iter().filter_map(|td| Some((tpd.span(td).start(), tpd.sym(td)?)));
         UnitIndex { blocks, classes: classes.collect() }
     }
 

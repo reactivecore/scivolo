@@ -27,7 +27,8 @@ pub fn enum_value_members(l: &mut Lower, class: SymbolId, span: Span) -> Result<
     }
     let owner = l.u.symbol(class).owner.expect("a local class's owner");
     let source = if l.u.symbol(owner).name == nme::DOLLAR_NEW {
-        let (Some(name), Some(ordinal)) = (param(l, owner, nme::NAME_DOLLAR), param(l, owner, nme::ORDINAL_DOLLAR_))
+        let (Some(name), Some(ordinal)) =
+            (param(l, owner, nme::NAME_DOLLAR), param(l, owner, nme::ORDINAL_DOLLAR_))
         else {
             return unsupported(span, "an enum value constructor without its parameters");
         };
