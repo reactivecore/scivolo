@@ -76,8 +76,8 @@ impl Typer<'_> {
         self.u.intern_type(Type::TermRef(prefix, name))
     }
 
-    /// Whether an import enclosing `ctx` of an erroneous path makes a member visible as `name`,
-    /// which then refers to an error, as dotty's members of an error type do.
+    /// Determines whether an import enclosing `ctx` of an erroneous path makes a member visible as
+    /// `name`, which then refers to an error, as dotty's members of an error type do.
     pub fn imported_from_error(&mut self, name: &str, ctx: crate::ctx::Ctx) -> bool {
         let mut level = Some(ctx.level);
         while let Some(l) = level {
