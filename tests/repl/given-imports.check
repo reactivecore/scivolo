@@ -1,0 +1,34 @@
+scala> trait Show[A] { def show(a: A): String }
+// defined trait Show
+
+scala> object A { given Show[Int] = _ => "a" }
+// defined object A
+
+scala> import A.given
+
+scala> summon[Show[Int]].show(1)
+val res0: String = "a"
+
+scala> object A { given Show[Int] = _ => "a2" }
+// defined object A
+
+scala> summon[Show[Int]].show(1)
+val res1: String = "a"
+
+scala> import A.given
+
+scala> summon[Show[Int]].show(1)
+val res2: String = "a2"
+
+scala> object B { given Show[Int] = _ => "b"; given Show[String] = _ => "bs" }
+// defined object B
+
+scala> import B.{given Show[String]}
+
+scala> summon[Show[String]].show("") + summon[Show[Int]].show(1)
+val res3: String = "bsa2"
+
+scala> import B.given
+
+scala> summon[Show[Int]].show(1)
+val res4: String = "b"
