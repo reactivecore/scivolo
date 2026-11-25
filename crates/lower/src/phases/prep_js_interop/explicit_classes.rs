@@ -42,7 +42,9 @@ pub fn transform(l: &mut Lower, root: TNodeId) -> Result<()> {
     }
     let locals = add_locals(l, root)?;
     wrap_news(l, root, &locals)?;
-    wrap_super_calls(l, root, &locals)
+    wrap_super_calls(l, root, &locals)?;
+    super::explicit_type_tests::rewrite(l, root, &locals);
+    Ok(())
 }
 
 /// Tells whether class `c` is an inner JS class: a JS class, not a trait or an object, of a

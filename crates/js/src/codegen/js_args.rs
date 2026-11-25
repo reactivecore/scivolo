@@ -41,10 +41,25 @@ impl Gen<'_, '_> {
         args: &[TNodeId],
         pos: &Position,
     ) -> Result<Vec<TreeOrJsSpread>> {
+        self.gen_js_args_but(m, args, &[], pos)
+    }
+
+    /// `gen_js_args` without the arguments `skipped` marks, the captures of a nested JS class's
+    /// constructor.
+    pub fn gen_js_args_but(
+        &mut self,
+        m: SymbolId,
+        args: &[TNodeId],
+        skipped: &[bool],
+        pos: &Position,
+    ) -> Result<Vec<TreeOrJsSpread>> {
         let repeated = self.repeated_params(m);
         let params = self.l.u.erased_method_value(m).0;
         let mut out = Vec::new();
         for (i, &a) in args.iter().enumerate() {
+            if skipped.get(i).copied().unwrap_or(false) {
+                continue;
+            }
             if self.is_js_default_param_call(a) {
                 out.push(Err(pos.clone()));
                 continue;

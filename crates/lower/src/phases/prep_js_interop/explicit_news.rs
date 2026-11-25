@@ -114,6 +114,21 @@ pub fn js_class_value(l: &mut Lower, tpe: TypeId, class: SymbolId, span: Span) -
     Some(l.select(path, field, span))
 }
 
+/// Builds at `span` the JS class value of class type `tpe` if it is an inner or local JS class
+/// (dotty's `genJSConstructorOf`): its field in its prefix, its local among `locals`.
+pub fn nested_class_value(
+    l: &mut Lower,
+    tpe: TypeId,
+    locals: &LocalClassValues,
+    span: Span,
+) -> Option<TNodeId> {
+    let class = l.class_of(tpe)?;
+    if let Some(v) = locals.values.iter().find(|v| v.class == class) {
+        return Some(l.ident(v.local, span));
+    }
+    is_inner_js_class(l, class).then(|| js_class_value(l, tpe, class, span)).flatten()
+}
+
 /// The prefix of class type `t`.
 fn prefix_of(l: &mut Lower, t: TypeId) -> Option<TypeId> {
     match *l.u.ty(t) {

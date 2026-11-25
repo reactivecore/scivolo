@@ -58,13 +58,9 @@ impl Gen<'_, '_> {
             T::Apply { fun, args } if self.is_constructor_on(fun, true) => {
                 let m = self.l.tpd.sym(fun).expect("a constructor");
                 let captures = self.capture_args(m);
-                let args = self.l.tpd.items(args).iter().enumerate();
-                let args: Vec<TNodeId> = args
-                    .filter(|(i, _)| !captures.get(*i).copied().unwrap_or(false))
-                    .map(|(_, &a)| a)
-                    .collect();
+                let args = self.l.tpd.items(args).to_vec();
                 let pos = self.pos_of(t);
-                let args = self.gen_js_args(m, &args, &pos)?;
+                let args = self.gen_js_args_but(m, &args, &captures, &pos)?;
                 parts.super_call = Some(Tree::new(TreeKind::JsSuperConstructorCall(args), pos));
                 return Ok(());
             }

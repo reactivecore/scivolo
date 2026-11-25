@@ -42,14 +42,8 @@ impl Gen<'_, '_> {
                 (created, Vec::new())
             }
             Some(value) if self.is_nested_js_class(class) => {
-                if self.repeated_params(ctor).contains(&true) {
-                    return unsupported(at, "a repeated parameter of a nested JS class on Scala.js");
-                }
                 let captures = self.capture_args(ctor);
-                let kept =
-                    args.iter().enumerate().filter(|(i, _)| !captures.get(*i).copied().unwrap_or(false));
-                let kept: Vec<TNodeId> = kept.map(|(_, &a)| a).collect();
-                (value, self.gen_js_args(ctor, &kept, &pos)?)
+                (value, self.gen_js_args_but(ctor, args, &captures, &pos)?)
             }
             _ => (self.load_js_constructor(class, at, &pos)?, self.gen_js_args(ctor, args, &pos)?),
         };
