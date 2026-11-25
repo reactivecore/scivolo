@@ -84,6 +84,12 @@ impl Diagnostic {
     pub fn pos(&self) -> String {
         self.offset.map_or("-".into(), |o| o.to_string())
     }
+
+    /// Moves the diagnostic by `base`, from a file's offsets to those of a unit it starts in at `base`.
+    pub fn shift(&mut self, base: Offset) {
+        (self.start, self.end, self.offset) =
+            (self.start + base, self.end + base, self.offset.map(|o| o + base));
+    }
 }
 
 #[derive(Default)]

@@ -1,0 +1,30 @@
+# Scivolo compiles the main sources, javac the Java ones; dotty compiles the tests against them.
+> compile
+$ exists target/scala-3.9.0/classes/hello/Main.class
+$ exists target/scala-3.9.0/classes/hello/Main.tasty
+$ exists target/scala-3.9.0/classes/hello/Greeting.class
+> Test/compile
+> run
+$ exists target/greeting.txt
+
+# A type error fails the compile; removing it compiles again.
+$ copy-file changes/Broken.scala src/main/scala/hello/Broken.scala
+-> compile
+$ delete src/main/scala/hello/Broken.scala
+> compile
+$ absent target/scala-3.9.0/classes/hello/Broken.class
+
+# Changing or removing a file recompiles the files that use it.
+$ copy-file src/main/scala/hello/Name.scala target/Name.scala
+$ copy-file changes/Name.scala src/main/scala/hello/Name.scala
+-> compile
+$ delete src/main/scala/hello/Name.scala
+-> compile
+$ copy-file target/Name.scala src/main/scala/hello/Name.scala
+> compile
+$ exists target/scala-3.9.0/classes/hello/Main.class
+
+# A source Zinc recompiles alone, for a deleted class file, is compiled with all others.
+$ delete target/scala-3.9.0/classes/hello/Main.class
+> compile
+$ exists target/scala-3.9.0/classes/hello/Main.class

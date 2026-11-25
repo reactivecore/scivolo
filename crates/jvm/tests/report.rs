@@ -1,0 +1,98 @@
+//! The report scivolo-jvm writes with `--report` for build tools: classes, main classes and
+//! problems.
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+/// Runs scivolo-jvm with `--no-javac --report` and `args` on `files` (name, text), written into
+/// tmp/jvm-test/report-`name`; returns the run, the report's records split into fields, the output
+/// directory and the source directory.
+fn report(name: &str, args: &[&str], files: &[(&str, &str)]) -> (Output, Vec<Vec<String>>, PathBuf, PathBuf) {
+    let dir = root().join("tmp/jvm-test").join(format!("report-{name}"));
+    let _ = std::fs::remove_dir_all(&dir);
+    let (src, out, report) = (dir.join("src"), dir.join("out"), dir.join("report.tsv"));
+    std::fs::create_dir_all(&src).expect("a source directory");
+    let paths: Vec<PathBuf> = files
+        .iter()
+        .map(|(file, text)| {
+            std::fs::write(src.join(file), text).expect("a source");
+            src.join(file)
+        })
+        .collect();
+    let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
+        .args(["--no-javac", "--report"])
+        .arg(&report)
+        .arg("-d")
+        .arg(&out)
+        .args(args)
+        .args(&paths)
+        .output()
+        .expect("running scivolo-jvm");
+    let text = std::fs::read_to_string(&report).expect("a report");
+    let records = text.lines().map(|l| l.split('\t').map(str::to_owned).collect()).collect();
+    (run, records, out, src)
+}
+
+fn path(src: &Path, file: &str) -> String {
+    src.join(file).to_string_lossy().into_owned()
+}
+
+#[test]
+fn reports_classes_and_main_classes_and_leaves_java_to_the_caller() {
+    let main = "object Main:\n  def main(args: Array[String]): Unit = println(Util.name)\n";
+    let util = "public class Util { public static String name = \"util\"; }\n";
+    let (run, records, out, src) = report("accepted", &[], &[("Main.scala", main), ("Util.java", util)]);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let scala = path(&src, "Main.scala");
+    for class in ["Main.class", "Main$.class"] {
+        assert!(records.contains(&vec!["class".into(), class.into(), scala.clone()]), "{records:?}");
+    }
+    assert!(records.contains(&vec!["main".into(), "Main".into(), scala.clone()]), "{records:?}");
+    assert_eq!(records.iter().filter(|r| r[0] == "main").count(), 1, "{records:?}");
+    assert!(!records.iter().any(|r| r[0] == "problem"), "{records:?}");
+    assert!(out.join("Main.class").exists() && !out.join("Util.class").exists());
+}
+
+#[test]
+fn reports_type_errors_with_their_positions() {
+    let bad = "object Bad:\n  val n: Int = \"one\"\n";
+    let good = "object Good:\n  val m: Int = 1\n";
+    let (run, records, out, src) = report("errors", &[], &[("Bad.scala", bad), ("Good.scala", good)]);
+    assert!(!run.status.success());
+    let errors: Vec<&Vec<String>> = records.iter().filter(|r| r[0] == "problem").collect();
+    let [error] = errors[..] else { panic!("{records:?}") };
+    let expected =
+        ["problem", "error", &path(&src, "Bad.scala"), "2", "15", "27", "  val n: Int = \"one\"", "E007"];
+    assert_eq!(error[..8], expected, "{records:?}");
+    assert!(error[8].starts_with("Found:    (\"one\" : String)\\nRequired: Int"), "{records:?}");
+    assert!(!records.iter().any(|r| r[0] == "class") && !out.exists(), "{records:?}");
+}
+
+#[test]
+fn reports_syntax_errors_in_their_file_and_errors_of_later_typings() {
+    let first = "object First:\n  val n: Int = 1\n";
+    let broken = "object Broken:\n  val x =\n";
+    let mistyped = "object Mistyped:\n  val é: Int = \"x\"\n";
+    let files = [("First.scala", first), ("Broken.scala", broken), ("Mistyped.scala", mistyped)];
+    let (run, records, _, src) = report("syntax", &[], &files);
+    assert!(!run.status.success());
+    let errors: Vec<&Vec<String>> = records.iter().filter(|r| r[0] == "problem").collect();
+    let at = |file: &str| errors.iter().find(|r| r[2] == path(&src, file)).map(|r| r[3..6].to_vec());
+    assert_eq!(at("Broken.scala"), Some(vec!["2".into(), "9".into(), "24".into()]), "{records:?}");
+    assert_eq!(at("Mistyped.scala"), Some(vec!["2".into(), "15".into(), "32".into()]), "{records:?}");
+}
+
+#[test]
+fn refuses_warnings_under_fatal_warnings() {
+    let warned = "object W:\n  def f(implicit x: Int): Int = x\n  val y: Int = f(2)\n";
+    let (run, records, out, _) = report("fatal", &["--scalac-option=-Werror"], &[("W.scala", warned)]);
+    assert!(!run.status.success());
+    let severities: Vec<&str> = records.iter().filter(|r| r[0] == "problem").map(|r| r[1].as_str()).collect();
+    assert_eq!(severities, ["warning", "error"], "{records:?}");
+    assert_eq!(records.last().map(|r| r[8].as_str()), Some(lower::UNSUPPORTED_FATAL_WARNINGS));
+    assert!(!out.exists());
+}

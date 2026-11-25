@@ -965,6 +965,20 @@ dist:
 dist-check:
     python3 scripts/dist.py check
 
+# Run the sbt plugin's scripted tests (sbt-plugin/plugin/src/sbt-test) with the distribution.
+sbt-plugin-test: dist
+    cd sbt-plugin && SCIVOLO_HOME="$(python3 ../scripts/dist.py path)" sbt -batch scripted
+
+# Publish the sbt plugin and its compiler bridge to the local Ivy repository, as version
+# 0.0.0-SNAPSHOT.
+sbt-plugin-publish-local:
+    cd sbt-plugin && sbt -batch publishLocal
+
+# Run sbt with the commands `args` in the sbt project `dir`, the distribution as SCIVOLO_HOME.
+[positional-arguments]
+sbt-try dir *args:
+    home="$(python3 scripts/dist.py path)" && cd "$1" && shift && SCIVOLO_HOME="$home" sbt -batch "$@"
+
 # Whether `ci` runs the release `check`: SCIVOLO_RELEASE_CHECK, `true` when unset.
 release_check := env_var_or_default("SCIVOLO_RELEASE_CHECK", "true")
 

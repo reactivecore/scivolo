@@ -36,7 +36,7 @@ impl Gen<'_, '_> {
         cf.source_file(&source);
         self.nested_attributes(&mut cf, module, declared);
         scala_markers(&mut cf, true);
-        let class = ClassBytes::new(name.to_owned(), cf, tasty, &mut |_, _| None)
+        let class = ClassBytes::new(name.to_owned(), cf, (tasty, self.source_index(td)), &mut |_, _| None)
             .or_else(|e| unsupported(self.l.tpd.span(td), e))?;
         self.out.push(class);
         Ok(())

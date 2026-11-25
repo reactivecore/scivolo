@@ -156,9 +156,7 @@ fn main() {
         std::process::exit(1);
     }
     match lowered {
-        Ok((_, warnings)) if fatal && !warnings.items.is_empty() => {
-            fail("the typer does not support warnings under -Werror or -Wconf")
-        }
+        Ok((_, warnings)) if fatal && !warnings.items.is_empty() => fail(lower::UNSUPPORTED_FATAL_WARNINGS),
         Ok((lowered, _)) => {
             lowered.write(&out).unwrap_or_else(|e| fail(&format!("writing {e}")));
             lowered.nir.iter().for_each(|f| println!("{}.nir", f.name));
@@ -168,7 +166,8 @@ fn main() {
             }
         }
         Err(e) => {
-            let error = e.diags.items.iter().find(|d| d.level == syntax::diag::Level::Error);
+            let listed = e.what.contains('\n');
+            let error = e.diags.items.iter().find(|d| d.level == syntax::diag::Level::Error && !listed);
             fail(&match error {
                 Some(d) => format!("{}: {}", e.what, d.message.replace('\n', " ")),
                 None => e.what.replace("\n  ", " "),

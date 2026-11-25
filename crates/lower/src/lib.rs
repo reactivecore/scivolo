@@ -21,7 +21,7 @@ use definitions::Definitions;
 pub use definitions::{Known, boxed_class};
 pub use from_tasty::FromTasty;
 pub use isolated::{FileRefusal, Isolated, compile_isolated, compile_sources_isolated};
-pub use options::Options;
+pub use options::{Options, UNSUPPORTED_FATAL_WARNINGS};
 pub use output::NirFile;
 pub use phases::adapt::erased_type;
 pub use phases::eval_once::is_idempotent;

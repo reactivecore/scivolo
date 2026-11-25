@@ -188,6 +188,25 @@ java -cp out:ref/libs/scala-library-3.9.0.jar Hello
 - Runs on Java 17+; reads the JDK classes it needs from the installed JDK.
 - Conformance and checks on the JVM: [docs/conformance.md](docs/conformance.md).
 
+### sbt
+
+The sbt 1.x plugin compiles a project's main Scala sources with `scivolo-jvm`; tests stay with
+dotty. The project needs `scalaVersion` 3.9.x.
+
+```scala
+// project/plugins.sbt, after `just sbt-plugin-publish-local`
+addSbtPlugin("net.reactivecore" % "sbt-scivolo" % "0.0.0-SNAPSHOT")
+
+// build.sbt: a distribution's directory, or the environment's SCIVOLO_HOME
+enablePlugins(ScivoloPlugin)
+scivoloHome := Some(file("/opt/scivolo-0.2.4-macos-arm64"))
+```
+
+- Every change compiles all main sources anew; a program Scivolo refuses fails the compile
+  ([ADR 0132](docs/adr/0132-sbt-through-a-zinc-bridge-without-api.md)).
+- `just sbt-plugin-publish-local` publishes it to the local Ivy repository, `just sbt-plugin-test`
+  runs its scripted tests.
+
 ### JavaScript
 
 ```sh

@@ -1,13 +1,16 @@
 mod javac;
 mod macro_vm;
+mod output;
+mod report;
 
 use clap::Parser;
 use jvmgen::ClassBytes;
-use lower::{Isolated, Options};
+use lower::{FileRefusal, Isolated, Options, Refusal};
 use macro_vm::LazyVm;
 use macros::Macros;
 use std::path::{Path, PathBuf};
-use syntax::source::SourceFile;
+use syntax::diag::Diagnostics;
+use syntax::source::{SourceFile, Sources};
 use tasty::Universe;
 
 /// Compiles Scala files through the Rust frontend into JVM class files and TASTy files; the
@@ -42,6 +45,13 @@ struct Cli {
     /// A compiler option of all sources, checked as the options of their directives.
     #[arg(long = "scalac-option", allow_hyphen_values = true)]
     scalac_options: Vec<String>,
+    /// Leaves the Java files to javac run afterwards by the caller, as sbt's Zinc does.
+    #[arg(long)]
+    no_javac: bool,
+    /// Writes the classes, main classes and problems of the run to this file for a build tool
+    /// (`report.rs` describes its records).
+    #[arg(long)]
+    report: Option<PathBuf>,
     /// Writes the classes of the files the frontend accepts, leaving out the refused ones and the
     /// files that need them, then fails; for measurements only.
     #[arg(long)]
@@ -63,6 +73,8 @@ fn main() {
         main_class,
         scalalib,
         scalac_options: mut options,
+        no_javac,
+        report,
         leave_out_refused,
         scala2_report,
         files,
@@ -103,27 +115,39 @@ fn main() {
         })
         .collect();
     let options: Vec<&str> = options.iter().map(String::as_str).collect();
-    let Options { config, macros: settings, .. } = Options::checked(&options)
+    let Options { config, macros: settings, fatal } = Options::checked(&options)
         .unwrap_or_else(|o| fail(&format!("the typer does not support option `{o}`")));
     let copies = sources.iter().map(|s| SourceFile::new(s.name.clone(), s.text.clone())).collect();
     let mut runner =
         LazyVm { vm: None, macro_cp, library: library.clone(), cp: cp.clone(), sources: copies, settings };
     let backend = (lower::Backend::Jvm, jvmgen::unit);
-    let message = |e: &lower::Refusal| e.what.replace("\n  ", " ");
-    let Isolated { out: classes, refused, typings, .. } =
-        lower::compile_isolated(&mut open, &sources, config, Some(&mut runner as &mut dyn Macros), backend)
-            .unwrap_or_else(|e| fail(&message(&e)));
-    javac::check_clashes(&java_sources, classes.iter().map(|c| c.name.as_str())).unwrap_or_else(|e| fail(&e));
-    if refused.is_empty() || leave_out_refused {
-        write(&out, &entries(&classes), main_class.as_deref());
+    let message = |e: &Refusal| e.what.replace("\n  ", " ");
+    let compiled =
+        lower::compile_isolated(&mut open, &sources, config, Some(&mut runner as &mut dyn Macros), backend);
+    let whole = compiled.is_err();
+    let Isolated { out: classes, refused, typings, diags: warnings } = compiled.unwrap_or_else(refused_whole);
+    let fatal = (fatal && !warnings.items.is_empty()).then_some(lower::UNSUPPORTED_FATAL_WARNINGS);
+    let accepted = refused.is_empty() && fatal.is_none();
+    let written = if accepted || leave_out_refused { &classes[..] } else { &[] };
+    if let Some(path) = &report {
+        let warnings = &warnings.items;
+        let run = report::Run { given: &files, sources: &sources, written, refused: &refused, warnings };
+        report::write(path, &run, fatal).unwrap_or_else(|e| fail(&e));
     }
-    if refused.is_empty() && !java.is_empty() {
+    if whole {
+        fail(&message(&refused[0].refusal));
+    }
+    javac::check_clashes(&java_sources, classes.iter().map(|c| c.name.as_str())).unwrap_or_else(|e| fail(&e));
+    let mut entries = output::entries(written);
+    if accepted || leave_out_refused {
+        output::write(&out, &entries, main_class.as_deref()).unwrap_or_else(|e| fail(&e));
+    }
+    if accepted && !java.is_empty() && !no_javac {
         let classpath: Vec<PathBuf> = library[..scala_library].iter().cloned().chain(cp).collect();
         let java_classes = javac::compile(&java, &out, &classpath).unwrap_or_else(|e| fail(&e));
         if !java_classes.is_empty() {
-            let mut all = entries(&classes);
-            all.extend(java_classes.iter().map(|(name, bytes)| (name.clone(), &bytes[..])));
-            write(&out, &all, main_class.as_deref());
+            entries.extend(java_classes.iter().map(|(name, bytes)| (name.clone(), &bytes[..])));
+            output::write(&out, &entries, main_class.as_deref()).unwrap_or_else(|e| fail(&e));
         }
     }
     if leave_out_refused {
@@ -134,6 +158,14 @@ fn main() {
             eprintln!("typing {}", r.typing);
         }
         eprintln!("{}: {}", r.file, message(&r.refusal));
+    }
+    if let Some(message) = fatal {
+        let located = Sources::new(&sources).unwrap_or_else(|e| fail(&e));
+        for w in &warnings.items {
+            let at = w.offset.map_or_else(String::new, |o| format!("{}: ", lower::position(&located, o)));
+            eprintln!("warning: {at}{}", w.message);
+        }
+        fail(message);
     }
     if !refused.is_empty() {
         std::process::exit(1);
@@ -149,27 +181,10 @@ fn library_jars(scalalib: bool) -> Result<Vec<PathBuf>, String> {
     Ok(out)
 }
 
-/// Writes `entries` into the jar or directory `out`, the jar's manifest naming `main_class`.
-fn write(out: &Path, entries: &[(String, &[u8])], main_class: Option<&str>) {
-    if out.extension().is_some_and(|e| e == "jar") {
-        jvmgen::jar::write(out, entries, main_class)
-            .unwrap_or_else(|e| fail(&format!("writing {out:?}: {e}")));
-        return;
-    }
-    for &(ref name, bytes) in entries {
-        let path = out.join(name);
-        if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir).unwrap_or_else(|e| fail(&format!("creating {dir:?}: {e}")));
-        }
-        std::fs::write(&path, bytes).unwrap_or_else(|e| fail(&format!("writing {path:?}: {e}")));
-    }
-}
-
-/// The class and TASTy files of `classes`, each its path from the output root and its bytes.
-fn entries(classes: &[ClassBytes]) -> Vec<(String, &[u8])> {
-    let class_files = classes.iter().map(|c| (format!("{}.class", c.name), &c.bytes[..]));
-    let tasty = classes.iter().filter_map(|c| Some((format!("{}.tasty", c.name), &c.tasty.as_ref()?[..])));
-    class_files.chain(tasty).collect()
+/// The outcome of a unit refused as a whole for `refusal`.
+fn refused_whole(refusal: Refusal) -> Isolated<Vec<ClassBytes>> {
+    let refused = vec![FileRefusal { file: String::new(), refusal, typing: 1 }];
+    Isolated { out: Vec::new(), diags: Diagnostics::default(), refused, typings: 1 }
 }
 
 /// Path `f` from the working directory, the source root (dotty's `SourceFile.relativePath`).
