@@ -17,16 +17,18 @@ impl Parser<'_> {
         self.syntax_error_span(format!("This construct is not allowed under {option}.{notice}"), span);
     }
 
-    /// Under `-new-syntax` (or `-source future`), old syntax at `span` is an error.
+    /// Under `-new-syntax` (or `-source future`) without `-rewrite`, old syntax at `span` is an
+    /// error; with it dotty patches the source, which the frontend does not (#346).
     pub fn rewrite_to_new_syntax(&mut self, span: Span) {
-        if self.new_syntax {
+        if self.new_syntax && !self.s.cfg.rewrite {
             self.syntax_version_error("-new-syntax or -language:future", span);
         }
     }
 
-    /// Under `-old-syntax`, new syntax at `span` is an error.
+    /// Under `-old-syntax` without `-rewrite`, new syntax at `span` is an error; with it dotty
+    /// patches the source, which the frontend does not (#346).
     pub fn rewrite_to_old_syntax(&mut self, span: Span) {
-        if self.s.cfg.old_syntax {
+        if self.s.cfg.old_syntax && !self.s.cfg.rewrite {
             self.syntax_version_error("-old-syntax", span);
         }
     }

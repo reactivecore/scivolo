@@ -18,8 +18,9 @@ import xsbti.VirtualFile;
 
 /**
  * The scivolo-jvm command line of a Zinc compile: Zinc's options, of which the plugin's own name
- * the distribution and the class path and source root become arguments, the rest compiler
- * options; Java sources are parsed for their declarations and left to Zinc's javac.
+ * the distribution and the class path and source root become arguments, the SemanticDB ones are
+ * dropped, the rest compiler options; Java sources are parsed for their declarations and left to
+ * Zinc's javac.
  */
 final class Invocation {
   /** The option naming the Scivolo distribution, set by the plugin. */
@@ -38,11 +39,15 @@ final class Invocation {
   final Path workingDirectory;
   /** The sources Zinc passed by their path as given to scivolo-jvm; the other listed ones lack. */
   final Map<String, VirtualFile> sources;
+  /** Whether Zinc's options ask for SemanticDB files (`-Xsemanticdb`), which Scivolo does not write. */
+  final boolean semanticdbDropped;
 
-  private Invocation(List<String> command, Path workingDirectory, Map<String, VirtualFile> sources) {
+  private Invocation(
+      List<String> command, Path workingDirectory, Map<String, VirtualFile> sources, boolean semanticdbDropped) {
     this.command = command;
     this.workingDirectory = workingDirectory;
     this.sources = sources;
+    this.semanticdbDropped = semanticdbDropped;
   }
 
   /**
@@ -52,6 +57,7 @@ final class Invocation {
   static Invocation of(String[] options, VirtualFile[] sources, Path out, Path report) {
     Path home = null;
     Path listed = null;
+    boolean semanticdb = false;
     Path sourceRoot = Paths.get("").toAbsolutePath();
     List<String> classpath = new ArrayList<>();
     List<String> compilerOptions = new ArrayList<>();
@@ -68,6 +74,12 @@ final class Invocation {
       } else if (o.equals("-sourceroot") && i + 1 < options.length) {
         sourceRoot = Paths.get(options[++i]).toAbsolutePath();
       } else if (o.equals("-d") && i + 1 < options.length) {
+        i++;
+      } else if (o.equals("-Xsemanticdb") || o.equals("-Ysemanticdb")) {
+        semanticdb = true;
+      } else if (o.equals("-semanticdb-text") || o.startsWith("-semanticdb-target:")) {
+        continue;
+      } else if (o.equals("-semanticdb-target")) {
         i++;
       } else if (o.equals("-encoding") && i + 1 < options.length) {
         String encoding = options[++i];
@@ -117,7 +129,7 @@ final class Invocation {
         command.add(absolute);
       }
     }
-    return new Invocation(command, sourceRoot, byPath);
+    return new Invocation(command, sourceRoot, byPath, semanticdb);
   }
 
   private static List<String> readLines(Path file) {

@@ -10,7 +10,7 @@ use crate::defn::type_ref;
 use crate::tpd::TNodeId;
 use syntax::ast::tree::DerivedKind;
 use syntax::ast::{NodeId, TName, Tree};
-use tasty::{Kind, TypeId, Universe};
+use tasty::{Kind, SymbolId, TypeId, Universe};
 
 /// The type of one type tree the desugaring leaves to the typer (dotty's `DerivedTypeTree`): the
 /// copy of a class's constructor parameter in its `copy` method or companion `apply`, of an enum
@@ -68,15 +68,40 @@ impl DerivedTypeTree {
         Some(t.u.info(var))
     }
 
-    /// A reference to the class named `name`; a given class in an inline method completed.
+    /// A reference to the class named `name` (dotty's watched definition): the innermost class
+    /// around the tree if it has that name, else the class the name finds, else the companion
+    /// class of the innermost object around the tree; a given class in an inline method completed.
     fn class_type(&self, t: &mut Typer<'_>, name: &str) -> Option<TypeId> {
-        let c = t.class_named(name, self.ctx)?;
+        let enclosing = innermost_class(t.u, self.ctx.owner);
+        let own = enclosing.filter(|&c| !t.u.is_module_class(c) && t.u.symbol(c).name == name);
+        let c = match own {
+            Some(c) => c,
+            None => match t.class_named(name, self.ctx) {
+                Some(c) => c,
+                None => {
+                    let module = enclosing.filter(|&c| t.u.is_module_class(c))?;
+                    t.u.companion_class(module).filter(|&c| t.u.symbol(c).name == name)?
+                }
+            },
+        };
         let inline_owner = t.u.symbol(self.ctx.owner).flags.has(tasty::tags::INLINE);
         if inline_owner && t.u.symbol(c).flags.has(tasty::tags::GIVEN) {
             t.complete(c);
         }
         Some(type_ref(t.u, c))
     }
+}
+
+/// The innermost class or object class among `owner` and its owners.
+fn innermost_class(u: &Universe, owner: SymbolId) -> Option<SymbolId> {
+    let mut at = Some(owner);
+    while let Some(o) = at {
+        if u.is_class(o) {
+            return Some(o);
+        }
+        at = u.symbol(o).owner;
+    }
+    None
 }
 
 /// `ctx` with the scope just outside the members of the innermost class around it, where the

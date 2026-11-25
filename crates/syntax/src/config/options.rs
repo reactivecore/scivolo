@@ -4,6 +4,10 @@ use names::nme;
 
 use super::{Config, Features, KindProjector, SourceVersion};
 
+/// The option that makes dotty patch the sources; two of its targets (`-new-syntax`,
+/// `-old-syntax`, `-indent`, `-no-indent`) together are refused, as dotty reports them.
+const REWRITE: &str = "-rewrite";
+
 /// The `-language:` features that only silence feature warnings.
 const WARNING_ONLY_FEATURES: [&str; 4] =
     [nme::IMPLICIT_CONVERSIONS, "reflectiveCalls", nme::HIGHER_KINDS, "existentials"];
@@ -66,16 +70,10 @@ impl Config {
                     }
                 }
                 "-no-indent" | "-noindent" => cfg.no_indent = true,
-                "-old-syntax" => {
-                    cfg.no_indent = true;
-                    cfg.old_syntax = true;
-                }
+                "-old-syntax" => cfg.old_syntax = true,
                 "-new-syntax" => cfg.new_syntax = true,
                 "-preview" => cfg.preview = true,
-                "-rewrite" => {
-                    cfg.rewrite = true;
-                    unknown(arg)
-                }
+                REWRITE => cfg.rewrite = true,
                 "-indent" => cfg.indent = true,
                 "-experimental" => experimental = true,
                 "-Yexplicit-nulls" => cfg.explicit_nulls = true,
@@ -110,6 +108,10 @@ impl Config {
                 }
             }
         }
+        let targets = [cfg.new_syntax, cfg.old_syntax, cfg.indent, cfg.no_indent];
+        if cfg.rewrite && targets.into_iter().filter(|&t| t).count() > 1 {
+            unknown(REWRITE);
+        }
         let viral = VIRAL_FEATURES.iter().find(|(f, _)| cfg.features.contains(*f));
         cfg.experimental = viral.map(|&(_, why)| why).or(experimental.then_some("-experimental"));
         cfg
@@ -124,7 +126,7 @@ mod tests {
     fn names_the_first_option_not_implemented() {
         let bad: [&[&str]; 9] = [
             &["-source"],
-            &["-rewrite"],
+            &["-rewrite", "-new-syntax", "-indent"],
             &["-Xmixin-force-forwarders:junit"],
             &["-source:3.0-migration"],
             &["-source:nonsense"],
@@ -142,6 +144,19 @@ mod tests {
         assert!(!Config::checked(&["-Xmixin-force-forwarders:false"]).unwrap().force_forwarders);
         assert!(Config::checked(&["-Wnonunit-statement", "-source", "3.9"]).is_ok());
         assert!(Config::checked(&["-source:3.4-migration"]).unwrap().source_version.migrating);
+    }
+
+    #[test]
+    fn rewriting_to_braces_keeps_indentation_significant() {
+        let indented = |options: &[&str]| Config::checked(options).unwrap().indent_syntax();
+        assert!(
+            indented(&[]) && indented(&["-no-indent", "-rewrite"]) && indented(&["-new-syntax", "-rewrite"])
+        );
+        assert!(
+            !indented(&["-no-indent"])
+                && !indented(&["-old-syntax"])
+                && !indented(&["-old-syntax", "-rewrite"])
+        );
     }
 
     #[test]

@@ -99,6 +99,16 @@ fn ignores_wconf_rules_dotty_does_not_parse() {
 }
 
 #[test]
+fn compiles_old_syntax_under_new_syntax_and_rewrite() {
+    let old = "object Old:\n  def f(x: Boolean): Int = if (x) 1 else 2\n";
+    let options = ["--scalac-option=-new-syntax", "--scalac-option=-rewrite"];
+    let (run, records, out, _) = report("rewrite", &options, &[("Old.scala", old)]);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    assert!(!records.iter().any(|r| r[0] == "problem"), "{records:?}");
+    assert!(out.join("Old.class").exists());
+}
+
+#[test]
 fn reports_no_warning_under_nowarn() {
     let warned = "object W:\n  def f(implicit x: Int): Int = x\n  val y: Int = f(2)\n";
     let options = ["--scalac-option=-nowarn", "--scalac-option=-Werror", "--scalac-option=-Wconf:a:x"];

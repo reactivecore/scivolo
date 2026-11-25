@@ -74,7 +74,8 @@ mod tests {
 
     #[test]
     fn ignores_options_without_code_effect() {
-        let options = ["-experimental", "-feature", "-unchecked", "-Xcheck-macros", "-opt", "-Ycheck:all"];
+        let options =
+            ["-experimental", "-feature", "-unchecked", "-Xcheck-macros", "-opt", "-Ycheck:all", "-rewrite"];
         assert!(Options::checked(&options).is_ok());
         let lints = Options::checked(&["-Wunused:all", "-Wnonunit-statement"]).unwrap().config.warnings.lints;
         assert!(lints.contains(syntax::config::Lints::NONUNIT_STATEMENT));
