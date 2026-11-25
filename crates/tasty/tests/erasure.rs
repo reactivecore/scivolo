@@ -71,6 +71,9 @@ fn erasure_of_unions_and_intersections() {
     let dotty = [
         ("java.lang.String | scala.Null", class("java.lang.String")),
         ("scala.Nothing | scala.Int", Erased::Prim('i')),
+        ("scala.Unit | scala.Null", class("scala.runtime.BoxedUnit")),
+        ("scala.Unit | scala.Null | scala.Unit", class("scala.runtime.BoxedUnit")),
+        ("scala.Unit | scala.Null | java.lang.String", class("java.lang.Object")),
         ("scala.Int | java.lang.String", class("java.lang.Object")),
         ("scala.Int | scala.Long", class("java.lang.Object")),
         ("1 | 2", Erased::Prim('i')),

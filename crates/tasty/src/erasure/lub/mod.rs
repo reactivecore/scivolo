@@ -34,8 +34,10 @@ impl UnionErasure {
         if u.pseudo_unions() && !null_stripped(&ea, &eb) && !null_stripped(&eb, &ea) {
             return Erased::Class(crate::defn::PSEUDO_UNION_CLASS.into());
         }
-        if matches!((&ea, &eb), (Erased::Unit, Erased::Null) | (Erased::Null, Erased::Unit)) {
-            return Erased::boxed_unit();
+        let boxed_unit = Erased::boxed_unit();
+        let unit_or = |x: &Erased, y: &Erased| *x == Erased::Unit && (*y == Erased::Null || *y == boxed_unit);
+        if unit_or(&ea, &eb) || unit_or(&eb, &ea) {
+            return boxed_unit;
         }
         let nothing = ea == Erased::Nothing || eb == Erased::Nothing;
         if !nothing && (u.is_value_class(a) || u.is_value_class(b)) {
