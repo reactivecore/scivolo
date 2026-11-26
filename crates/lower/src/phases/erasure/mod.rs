@@ -74,6 +74,7 @@ pub fn typed(l: &mut Lower, t: TNodeId, pt: Option<&Erased>) -> Result<TNodeId> 
             if let Tree::Select { qualifier, name } = *l.tpd.tree(fun) {
                 let qualifier = typed_qualifier(l, fun, qualifier)?;
                 l.tpd.get_mut(fun).tree = Tree::Select { qualifier, name };
+                l.recopy_class_literals(fun);
             }
             Some(Tree::TypeApply { fun, args })
         }
