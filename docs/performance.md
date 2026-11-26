@@ -64,6 +64,9 @@ on a shared machine; CPU is user + sys, so scalac's includes its JIT and GC thre
 | javalib (Native) | 601 | scivolo-lower | 2 | 84.9 | 84.9 | 2,174 |
 | | | scalac cold | | 11.1 | 48.6 | 845 |
 | | | scalac warm | | 3.3 | 5.4 | 1,541 |
+| Scala 3 compiler (JVM) | 587 | scivolo-jvm | 0 | 24.8 | 25.3 | 921 |
+| | | scalac cold | | 30.5 | 113.9 | 1,751 |
+| | | scalac warm | | 11.85 | 21.6 | 2,369 |
 
 - Against cold scalac, scivolo is 13–24× faster in wall time on tasty-core and upickle-core
   (minima of 5 runs on a quiet machine). Against warm scalac, tasty-core is 2.3× (`scivolo-jvm`)
@@ -76,6 +79,9 @@ on a shared machine; CPU is user + sys, so scalac's includes its JIT and GC thre
   checking, 8 typer gaps of the whole unit) and each refusal round types the unit again, 3
   typings in all (#249). scalac compiles its Scala and Java sources as one unit: its rows are
   not comparable.
+- The Scala 3 compiler: `scivolo-jvm` types its 587 files once, single-threaded, 1.2× faster in
+  wall time than cold scalac and 4.5× less CPU (359 G instructions retired, load 10–50); warm
+  scalac is 2.1× faster in wall time (#343).
 - javalib's two refused files are left out after one typing of the unit (127.6 s CPU on a
   loaded machine), and scalac compiles it to class files without Scala Native's plugin: its
   rows are not comparable either.
