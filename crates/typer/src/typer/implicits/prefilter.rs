@@ -100,9 +100,9 @@ fn unrelated(t: &mut Typer<'_>, a: TypeId, b: TypeId, depth: u32) -> bool {
     depth > 0 && aa.len() == ba.len() && aa.iter().zip(&ba).any(|(&x, &y)| unrelated(t, x, y, depth - 1))
 }
 
-/// Whether a type of class `sub` may conform to one of class `sup`: `sub` derives from `sup`,
+/// Tells whether a type of class `sub` may conform to one of class `sup`: `sub` derives from `sup`,
 /// or both are tuple classes other than two `TupleN` of different arities.
-fn related(u: &mut Universe, sub: SymbolId, sup: SymbolId) -> bool {
+pub fn related(u: &mut Universe, sub: SymbolId, sup: SymbolId) -> bool {
     match (tuple_class(&u.full_name(sub)), tuple_class(&u.full_name(sup))) {
         (Some(Some(n)), Some(Some(m))) if n != m => false,
         (Some(_), Some(_)) => true,
@@ -115,9 +115,9 @@ fn open_var(t: &Typer<'_>, tpe: TypeId) -> Option<VarId> {
     t.u.var(tpe).filter(|&v| t.constraint.instance(v).is_none())
 }
 
-/// The class `tpe` refers to and its type arguments, if it is a class other than a special one
-/// whose base classes are known.
-fn nominal(t: &mut Typer<'_>, tpe: TypeId) -> Option<(SymbolId, Vec<TypeId>)> {
+/// Determines the class `tpe` refers to and its type arguments, if it is a class other than a
+/// special one whose base classes are known.
+pub fn nominal(t: &mut Typer<'_>, tpe: TypeId) -> Option<(SymbolId, Vec<TypeId>)> {
     let tpe = t.u.dealias(tpe);
     let (tycon, args) = t.u.applied(tpe).map_or((tpe, Vec::new()), |(tycon, args)| (tycon, args.to_vec()));
     let c = match *t.u.ty(tycon) {

@@ -11,6 +11,7 @@ mod fallback;
 mod may_view;
 mod member_fits;
 mod open_views;
+mod param_classes;
 mod plain_args;
 mod qualifier;
 mod root_members;

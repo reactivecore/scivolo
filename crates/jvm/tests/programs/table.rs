@@ -460,4 +460,9 @@ pub const PROGRAMS: &[Program] = &[
         "invariantintersection",
         "members of intersections and unions of one invariant class take merged arguments",
     ),
+    program(
+        "viewparamclasses",
+        "viewparamclasses",
+        "conversions apply to arguments of a class other than their parameter's that conform to it",
+    ),
 ];
