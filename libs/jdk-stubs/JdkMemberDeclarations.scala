@@ -94,6 +94,9 @@ package java.util {
 }
 
 package java.util {
+  abstract class ResourceBundle
+  object ResourceBundle { @static def getBundle(baseName: String): ResourceBundle = null }
+
   class Properties extends Hashtable[Object, Object] {
     override def size(): Int = 0
     override def isEmpty(): scala.Boolean = true

@@ -79,7 +79,7 @@ impl ViewSearch<'_> {
         let converted = t.build().apply(fun, &[arg], result, span.to_synthetic());
         if let Some(params) = t.u.method(result).filter(|m| m.implicit).map(|m| m.params.to_vec()) {
             if let Goal::Conform(pt) = goal {
-                let value = t.strip_implicit(result);
+                let value = t.wildcard_result(result, Some(c.sym));
                 let (fits, _, _) = t.speculatively(|t| t.conforms(value, pt));
                 if !fits {
                     return Err("conversion to another type");

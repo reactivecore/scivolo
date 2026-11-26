@@ -6,6 +6,7 @@
 mod call_views;
 mod conversions;
 mod extension_containers;
+mod extension_or_view;
 mod extension_views;
 mod fallback;
 mod goal;
@@ -16,6 +17,7 @@ mod param_classes;
 mod plain_args;
 mod qualifier;
 mod root_members;
+mod shaped_args;
 mod view_kinds;
 mod view_scope;
 mod widened;

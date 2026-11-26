@@ -8,6 +8,7 @@ use super::ranking::most_specific;
 use super::search::{ImplicitSearch, is_misfit};
 use super::unsettled::has_unbounded_var;
 use crate::ctx::Ctx;
+use crate::defn::CAN_EQUAL;
 use crate::symbols::Completion;
 use crate::tpd::TNodeId;
 use syntax::ast::Span;
@@ -161,4 +162,13 @@ impl ImplicitSearch {
         }
         Ok(types.windows(2).all(|w| w[0] == w[1]))
     }
+}
+
+/// Tells whether the candidates `found` are all givens of object `CanEqual`, as
+/// `canEqualOption` and `canEqualOptions` for `CanEqual[Option[Int], None.type]`; all of them
+/// are `CanEqual.derived`.
+pub fn library_can_equals(t: &mut Typer<'_>, found: &[Candidate]) -> bool {
+    let Some(class) = t.resolve_full_name(CAN_EQUAL, true) else { return false };
+    let Some(object) = t.u.companion_module(class).and_then(|m| t.u.module_class(m)) else { return false };
+    found.iter().all(|c| t.u.symbol(c.sym).owner == Some(object))
 }
