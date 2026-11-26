@@ -17,7 +17,11 @@ const SUPER_ACCESSOR: &str = "super$";
 const LOCAL_DUMMY: &str = "<local ";
 
 impl ExtractApi {
-    /// Hashes the API of class `c` (dotty's `apiClass`, `apiClassStructure`).
+    /// Hashes the API of class, trait or object class `c` (dotty's `apiClass`,
+    /// `apiClassStructure`): its shell; per name and scope (`given`s and `implicit`s apart) the
+    /// members it declares or inherits from bases not compiled by Scala 2, but the private ones,
+    /// type parameters and its local dummy; for a trait its private fields; whether it declares
+    /// a macro. A declared member adds its annotations and, an inline method, its body.
     pub fn class_hashes(&self, typer: &mut Typer, c: SymbolId) -> ClassHashes {
         let shell = hash(&self.shell(typer, c));
         let declared = typer.u.symbol(c).decls.clone();
