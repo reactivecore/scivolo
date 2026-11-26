@@ -126,6 +126,9 @@ pub struct Lower<'a> {
     /// The holders of local lazy values, variables in dotty's trees (`containerFlags`), each with
     /// its coordinate, the span of the value's definition.
     local_lazy_holders: FxHashMap<SymbolId, Span>,
+    /// The coordinate of the local of each local JS class's value, the span of the class's
+    /// definition (Scala.js).
+    js_class_local_coords: FxHashMap<SymbolId, Span>,
     /// The accessor of each local object, by its value.
     local_objects: FxHashMap<SymbolId, SymbolId>,
     /// The accessor of each local lazy value or object, by its value and by its `$lzyINIT` method.
@@ -213,6 +216,9 @@ pub struct Lower<'a> {
     file_starts: Vec<syntax::source::Offset>,
     /// The term each method `LambdaLift` lifted was defined in.
     lifted_from: FxHashMap<SymbolId, SymbolId>,
+    /// The part after the `$$` of the name of each private member made public and of each outer
+    /// accessor.
+    unexpanded: FxHashMap<SymbolId, String>,
     /// The object class each static member `MoveStatics` moved was defined in.
     moved_from: FxHashMap<SymbolId, SymbolId>,
     /// The method each function `LambdaLift` lifted became.
@@ -405,6 +411,7 @@ impl<'a> Lower<'a> {
             local_lazies: FxHashMap::default(),
             local_lazy_accessors: FxHashSet::default(),
             local_lazy_holders: FxHashMap::default(),
+            js_class_local_coords: FxHashMap::default(),
             endless_loops: FxHashSet::default(),
             spliced_type_quotes: FxHashSet::default(),
             proxies: Vec::new(),
@@ -441,6 +448,7 @@ impl<'a> Lower<'a> {
             class_files: FxHashMap::default(),
             file_starts: Vec::new(),
             lifted_from: FxHashMap::default(),
+            unexpanded: FxHashMap::default(),
             moved_from: FxHashMap::default(),
             lifted_to: FxHashMap::default(),
             super_accessors: FxHashMap::default(),
@@ -601,6 +609,12 @@ impl<'a> Lower<'a> {
     /// The method local function `f` became when `LambdaLift` lifted it, else `f`.
     pub fn lifted_method(&self, f: SymbolId) -> SymbolId {
         self.lifted_to.get(&f).copied().unwrap_or(f)
+    }
+
+    /// Determines the part after the `$$` of the expanded name of member `s`, a private member
+    /// made public or an outer accessor: `$outer` of `p$O$$$$outer` (dotty's `unexpandedName`).
+    pub fn unexpanded_name(&self, s: SymbolId) -> Option<&str> {
+        self.unexpanded.get(&s).map(String::as_str)
     }
 
     /// The trait member that mixin accessor or forwarder `m` copies or calls.

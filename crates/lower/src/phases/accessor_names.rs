@@ -91,8 +91,9 @@ pub fn ensure_not_private(l: &mut Lower, s: SymbolId) {
             _ => unique_unqualified(own),
         };
         let prefix = [l.u.expanded_prefix(base).as_str(), module].concat();
-        let name = name_kinds::expanded(&prefix, &[filler.as_str(), own.as_str()].concat());
-        l.u.rename(s, &name);
+        let unexpanded = [filler.as_str(), own.as_str()].concat();
+        l.u.rename(s, &name_kinds::expanded(&prefix, &unexpanded));
+        l.unexpanded.insert(s, unexpanded);
     }
     let flags = l.u.symbol(s).flags.without(PRIVATE).without(LOCAL);
     l.u.set_flags(s, flags);

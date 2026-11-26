@@ -1,4 +1,4 @@
-// refused: double definition of exporters at tests/js/refused/exportclash.scala:6:3
+// refused: 5:3: Conflicting definitions:
 import scala.scalajs.js.annotation.*
 
 class A {
@@ -9,4 +9,11 @@ class A {
   var e: Int = 1
   @JSExport("e") def f: Int = e
   @JSExport("e") def g(v: Int): Unit = e = v
+  @JSExport("m") def m1(i: Int, s: String): Int = i
+  @JSExport("m") def m2(j: Int, t: String): String = t
+}
+
+object O {
+  @JSExport("n") def n1(a: Array[Int]): Int = 1
+  @JSExport("n") def n2(b: Array[Int]): Int = 2
 }
