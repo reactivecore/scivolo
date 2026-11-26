@@ -470,9 +470,5 @@ pub const PROGRAMS: &[Program] = &[
         "nestedmismatchviews",
         "extensions are tried after a mismatch inside an argument",
     ),
-    program(
-        "unionargresults",
-        "Unionargresults",
-        "dependent results of union arguments are value types",
-    ),
+    program("unionargresults", "Unionargresults", "dependent results of union arguments are value types"),
 ];
