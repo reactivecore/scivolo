@@ -11,7 +11,7 @@ use super::function_classes::function_class_arity;
 use super::getters::{is_abstract_var_setter, is_const_final, is_param_accessor, is_setter};
 use super::library_traits::define_setter;
 use super::mixin::has_body;
-use super::trait_lazies::{lazy_forwarder, module_forwarder};
+use super::trait_lazies::{is_js_object, lazy_forwarder, module_forwarder};
 use super::trait_params::TraitCall;
 use crate::definitions::symbol;
 use crate::symbols::has;
@@ -137,6 +137,9 @@ pub fn mixed_in(
     for &getter in &decls {
         if is_param_accessor(l, getter) && !is_setter(l, getter) {
             out.push(super::trait_params::param_init(l, class, getter, args.next(), span)?);
+        } else if l.u.is_module(getter) && is_js_object(l, getter) {
+            let at = if span.exists() { Span::at(span.point()) } else { span };
+            out.push(lazy_forwarder(l, class, mixin, getter, at));
         } else if l.u.is_module(getter) {
             out.push(module_forwarder(l, class, getter, span)?);
         } else if has(l.u, getter, LAZY) && has_body(l, getter) && implemented_by(l, class, getter) {
