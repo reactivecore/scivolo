@@ -113,6 +113,20 @@ fn objects_monitor_methods_are_final() {
     }
 }
 
+/// Conversions to a class with a protected member and to one with a public member of the selected
+/// name are ambiguous, as in dotty.
+#[test]
+fn conversions_to_protected_and_public_members_are_ambiguous() {
+    let code = "import scala.language.implicitConversions\n\
+        class A:\n  protected def foo: Int = 1\nclass B:\n  def foo: Int = 2\nclass X\n\
+        given Conversion[X, A] = _ => new A\ngiven Conversion[X, B] = _ => new B\n\
+        @main def amb(): Unit = println(X().foo)\n";
+    let sources = written("protectedviews-src", &[("amb.scala", code)]);
+    let (_, run) = compile("protectedviews", &sources[0]);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(!run.status.success() && stderr.contains("ambiguous"), "{stderr}");
+}
+
 /// A match type on a type parameter stays stuck, as in dotty, when the case gives it a GADT lower
 /// bound only, an upper bound no case is disjoint from, or no GADT bound.
 #[test]
