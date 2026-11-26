@@ -1035,6 +1035,77 @@ the release binaries, run from the repository root:
     - **Expected**: `true`.
     - **Observed**: `TypeError: Class extends value undefined is not a constructor or null` at
       `class $b_LBox$In extends $superClass`.
+36. **Auto-tupling is decided on the members before an extension is tried** (dotty 3.9.0).
+    - `Typer.adapt1` tuples the arguments if all members are unary (`needsTupledDual`); the
+      extension tried after them is resolved with the tuple, so `b.flip("a", "b")` and
+      `flip(b)("a", "b")` differ, although the reference rewrites one into the other.
+    - Ours resolves the extension with the arguments as written; for the program below it differs
+      from dotty in meaning (case 3; `tests/jvm/extensiontupling`, on the VM and the JVM).
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      class Box:
+        def flip(x: Int): String = s"member $x"
+        def flip(x: Boolean): String = s"member $x"
+
+      extension (b: Box)
+        def flip(d: Any): String = s"extension $d"
+        def flip(s: String, t: String): String = s"extension $s$t"
+
+      @main def bug(): Unit =
+        val b = Box()
+        println(b.flip("a", "b"))
+        println(flip(b)("a", "b"))
+      ```
+
+    - **Expected**: `extension ab` twice (ours).
+    - **Observed**: `extension (a,b)`, then `extension ab`; with `flip(d: Double)` instead of
+      `flip(d: Any)`: `[E007] Found: (String, String) Required: Double` at 11:17.
+37. **No extension is tried if an argument mismatches the member inside the argument**
+    (dotty 3.9.0).
+    - `FunProto.hasInnerErrors` counts the mismatch of `"a"` against `Int` inside `Some("a")` as
+      an error of the argument itself, and `tryWithImplicitOnQualifier` gives up on
+      `hasErrorArg`. Dotty accepts the same call with the argument in a `val`, and
+      scala/scala3#20335 (fixed by #23212, "Try extensions for arguments with type mismatch
+      error") made the fallback intended for arguments that mismatch the member.
+    - Ours tries the extension (case 3; `tests/jvm/nestedmismatchviews`, one and two parameters,
+      on the VM and the JVM).
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      class Box(val n: Int):
+        def flip(x: Option[Int]): String = s"member $x"
+      extension (b: Box) def flip(x: Option[String]): String = s"extension $x"
+      @main def flip = println(Box(1).flip(Some("a")))
+      ```
+
+    - **Expected**: `extension Some(a)` (ours), as dotty prints for `val o = Some("a")` and
+      `println(Box(1).flip(o))`.
+    - **Observed**: `[E007] Found: ("a" : String) Required: Int` at 4:42; the same with a second
+      parameter (`flip(x: Option[Int], y: Int)`, extension `flip(x: Option[String], y: String)`,
+      `Box(1).flip(Some("a"), "b")`).
+38. **A dependent result selected from a union argument is typed as type bounds**
+    (dotty 3.9.0).
+    - `safeSubstParam` skolemizes the argument's type `Inv[A1] | Inv[A2]`; `argForParam` returns
+      bounds for a non-variant parameter of an `|` prefix, which become the type of the call.
+    - Ours types `hs` as `Int` (case 3; `tests/jvm/unionargresults`, on the VM and the JVM).
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      object IfArg {
+        class Inv[A](val a: A)
+        def inv(x: Inv[?]) = x.a
+        def main(args: Array[String]): Unit = {
+          val hs = inv(if (args.isEmpty) Inv(9) else Inv(10))
+          println(List(hs))
+        }
+      }
+      ```
+
+    - **Expected**: `List(9)` (ours), `hs: Int`.
+    - **Observed**: compiler crash, `java.lang.AssertionError: assertion failed` at
+      `OrderingConstraint.replace(OrderingConstraint.scala:682)`; with `println(hs)` it prints
+      `9`, and `-Vprint:typer` shows `val hs:  >: Int <: Int`.
 
 ## Own frontend: parser, symbols, typer
 

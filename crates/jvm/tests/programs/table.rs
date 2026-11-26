@@ -460,4 +460,19 @@ pub const PROGRAMS: &[Program] = &[
         "invariantintersection",
         "members of intersections and unions of one invariant class take merged arguments",
     ),
+    program(
+        "extensiontupling",
+        "extensiontupling",
+        "extensions after unary members take their arguments untupled",
+    ),
+    program(
+        "nestedmismatchviews",
+        "nestedmismatchviews",
+        "extensions are tried after a mismatch inside an argument",
+    ),
+    program(
+        "unionargresults",
+        "Unionargresults",
+        "dependent results of union arguments are value types",
+    ),
 ];
