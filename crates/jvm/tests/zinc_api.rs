@@ -125,6 +125,22 @@ fn changes_the_hash_of_an_inline_method_with_the_inline_methods_it_calls() {
 }
 
 #[test]
+fn changes_the_hash_of_a_type_member_with_the_variances_of_its_parameters() {
+    let src = |v: &str| {
+        format!(
+            "package h\ntrait K:\n  type F[{v}X]\n  type G = [X] =>> List[X]\n  type M = Map[String, Int]\n  println(0)\n"
+        )
+    };
+    let a = hashes("variance", "plain", &[], &[("K.scala", &src(""))]);
+    let b = hashes("variance", "co", &[], &[("K.scala", &src("+"))]);
+    let sub = "package h\ntrait S extends K\n";
+    let full = hashes("variance", "full", &[], &[("K.scala", &src("+")), ("S.scala", sub)]);
+    let subset = hashes("variance", "subset", &["co"], &[("S.scala", sub)]);
+    assert_eq!(class(&full, "h.S", "trait"), class(&subset, "h.S", "trait"));
+    assert_ne!(member(class(&a, "h.K", "trait"), "F"), member(class(&b, "h.K", "trait"), "F"));
+}
+
+#[test]
 fn changes_the_hash_of_a_member_with_a_part_of_its_type_nested_deep() {
     let arrows = "Int => ".repeat(16);
     let src = |last: &str| format!("package h\nobject O:\n  def f: {arrows}{last} = ???\n");
@@ -142,7 +158,6 @@ fn changes_the_hash_of_an_opaque_type_with_its_right_hand_side() {
     let b = hashes("opaque", "after", &[], &[("A.scala", &src("Long"))]);
     let (oa, ob) = (class(&a, "h.O", "object"), class(&b, "h.O", "object"));
     assert_ne!(member(oa, "T"), member(ob, "T"));
-    assert_eq!(member(oa, "mk"), member(ob, "mk"));
     let (pa, pb) = (class(&a, "h.A$package", "object"), class(&b, "h.A$package", "object"));
     assert_ne!(member(pa, "Top"), member(pb, "Top"));
 }

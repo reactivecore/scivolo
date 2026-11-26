@@ -13,6 +13,9 @@ use tasty::{Kind, SymbolId};
 /// The prefix of a super accessor's name (dotty's `SuperAccessorName`).
 const SUPER_ACCESSOR: &str = "super$";
 
+/// The prefix of the name of a class's local dummy, the owner of its statements.
+const LOCAL_DUMMY: &str = "<local ";
+
 impl ExtractApi {
     /// Hashes the API of class `c` (dotty's `apiClass`, `apiClassStructure`).
     pub fn class_hashes(&self, typer: &mut Typer, c: SymbolId) -> ClassHashes {
@@ -26,7 +29,7 @@ impl ExtractApi {
         let mut by_name: BTreeMap<(String, bool), Vec<String>> = BTreeMap::new();
         for m in members {
             let sym = typer.u.symbol(m);
-            if sym.flags.has(PRIVATE) || sym.kind == Kind::TypeParam {
+            if sym.flags.has(PRIVATE) || sym.kind == Kind::TypeParam || sym.name.starts_with(LOCAL_DUMMY) {
                 continue;
             }
             let key = (zinc_name(typer.u, m).0, sym.is_implicit());

@@ -26,7 +26,8 @@ pub fn modifiers(u: &mut Universe, s: SymbolId) -> String {
 
 /// The signature of member `m` as text: its name, modifiers and info, a constructor's without
 /// its result, which TASTy and sources give differently; an opaque type's with its right-hand
-/// side, a method's with the positions of its parameters with defaults.
+/// side, a method's with the positions of its parameters with defaults, a type alias's with its
+/// right-hand side only.
 pub fn signature(u: &mut Universe, m: SymbolId) -> String {
     let mut info = u.info(m);
     let name = u.symbol(m).name.clone();
@@ -41,6 +42,9 @@ pub fn signature(u: &mut Universe, m: SymbolId) -> String {
         && let Some(rhs) = u.opaque_rhs(m)
     {
         write!(out, " = {}", types::whole(u, rhs)).unwrap();
+    }
+    if let Some(alias) = u.alias_of(m) {
+        return format!("{out} = {}", types::whole(u, alias));
     }
     if !u.is_constructor(m) {
         return format!("{out} {}", types::whole(u, info));

@@ -38,20 +38,21 @@ fn is_static_prefix(u: &mut Universe, p: Option<TypeId>) -> bool {
 }
 
 pub fn tpe(u: &mut Universe, t: TypeId) -> String {
-    Printer { u, binders: Vec::new(), max_depth: MAX_DEPTH }.tpe(t, 0)
+    Printer { u, binders: Vec::new(), whole: false }.tpe(t, 0)
 }
 
-/// Prints type `t` as `tpe` does, but its parts nested deeper than `tpe` shows.
+/// Prints type `t` as `tpe` does, but also its parts nested deeper than `tpe` shows and the
+/// variances a type lambda declares.
 pub fn whole(u: &mut Universe, t: TypeId) -> String {
-    Printer { u, binders: Vec::new(), max_depth: MAX_WHOLE_DEPTH }.tpe(t, 0)
+    Printer { u, binders: Vec::new(), whole: true }.tpe(t, 0)
 }
 
 /// A type printer, the parameter names of the binders it is inside, whether of term
-/// parameters, and the deepest nesting it prints.
+/// parameters, and whether it prints a type whole.
 struct Printer<'a> {
     u: &'a mut Universe,
     binders: Vec<(Binder, Vec<String>, bool)>,
-    max_depth: u32,
+    whole: bool,
 }
 
 impl Printer<'_> {
@@ -84,6 +85,27 @@ impl Printer<'_> {
         shown
     }
 
+    /// A type lambda with its declared variances, a lambda over bounds as the bounds over
+    /// lambdas sources give, a lower bound `Nothing` without its lambda.
+    fn whole_lambda(&mut self, binder: Binder, ps: &[(NameId, TypeId)], result: TypeId, n: u32) -> String {
+        let variances = self.u.declared_variances(binder).map_or_else(String::new, |v| format!("{v:?}"));
+        let Type::Bounds(lo, hi) = *self.u.ty(result) else {
+            let (ps, result) = self.bound(binder, ps, result, false, n);
+            return format!("[{ps}] {variances}=>> {result}");
+        };
+        let (shown, hi) = self.bound(binder, ps, hi, false, n);
+        let lo_sym = match *self.u.ty(lo) {
+            Type::Sym(_, s) => Some(s),
+            Type::TypeRef(..) => self.u.resolve_ref(lo),
+            _ => None,
+        };
+        let lo = match lo_sym == Some(self.u.defn().nothing) {
+            true => self.tpe(lo, n),
+            false => format!("[{shown}] {variances}=>> {}", self.bound(binder, ps, lo, false, n).1),
+        };
+        format!(">: {lo} <: [{shown}] {variances}=>> {hi}")
+    }
+
     /// How dotty prints `s`, a parameter of a method or poly type being printed, which TASTy
     /// refers to by its symbol and dotty by its parameter reference.
     fn bound_param(&mut self, s: SymbolId) -> Option<String> {
@@ -104,9 +126,14 @@ impl Printer<'_> {
     }
 
     fn tpe(&mut self, t: TypeId, d: u32) -> String {
-        if d > self.max_depth {
+        if d > if self.whole { MAX_WHOLE_DEPTH } else { MAX_DEPTH } {
             return "…".into();
         }
+        let t = match *self.u.ty(t) {
+            Type::Annotated(..) => t,
+            _ if self.whole => self.u.dealias(t),
+            _ => t,
+        };
         let n = d + 1;
         let ty = *self.u.ty(t);
         match ty {
@@ -185,6 +212,10 @@ impl Printer<'_> {
                 let ps = self.u.params_of(ps).to_vec();
                 let (ps, result) = self.bound(binder, &ps, result, false, n);
                 format!("[{ps}]{result}")
+            }
+            Type::Lambda { binder, params: ps, result } if self.whole => {
+                let ps = self.u.params_of(ps).to_vec();
+                self.whole_lambda(binder, &ps, result, n)
             }
             Type::Lambda { binder, params: ps, result } => {
                 let ps = self.u.params_of(ps).to_vec();
