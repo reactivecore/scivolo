@@ -72,9 +72,13 @@ pub fn transform(
             stats.extend(eager_module(l, accessor, stat, rhs));
             continue;
         }
+        let field_span = match l.mixed_in.contains(&accessor) {
+            true => l.tpd.span(td),
+            false => span,
+        };
         if thread_unsafe::is_thread_unsafe(l, accessor) {
             let lazy = define(l, class, accessor, nullables);
-            stats.extend(thread_unsafe::members(l, &lazy, stat, rhs)?);
+            stats.extend(thread_unsafe::members(l, &lazy, (stat, field_span), rhs)?);
             continue;
         }
         let defs = l.lazy_vals()?;
@@ -82,7 +86,6 @@ pub fn transform(
         let lazy = define(l, class, accessor, nullables);
         let object = object(l);
         let field_tpt = l.type_tree(object, Span::NONE);
-        let field_span = if l.mixed_in.contains(&accessor) { Span::NONE } else { span };
         stats.push(l.build().val_def(lazy.field, field_tpt, None, field_span));
         let handle = match l.backend {
             Backend::Jvm => {
