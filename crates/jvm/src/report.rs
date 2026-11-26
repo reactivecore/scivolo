@@ -2,7 +2,15 @@
 //! tabs, a tab, line feed, carriage return or backslash in a field escaped as `\t`, `\n`, `\r`
 //! or `\\`:
 //!
-//! - `class PATH SOURCE`: a class file written, its path from the output root;
+//! - `class PATH SOURCE [BINARY NAME]`: a class file written, its path from the output root;
+//!   under `--zinc-api`, for a class that is not local, its binary name and its name in Scala
+//!   (`p.O$.C` for `p/O$C`);
+//! - `api SOURCE NAME KIND TOP_LEVEL PUBLIC ABSTRACT BASES ANNOTATIONS`: under `--zinc-api`, the
+//!   part of a class's API that sbt's test discovery reads, the kind `class`, `trait` or
+//!   `object`, the base classes in linearization order as paths (`p.O.C`) and the annotation
+//!   classes by full name, each list's names separated by line feeds;
+//! - `def NAME PUBLIC MAIN ANNOTATIONS`: a method of the `api` record before it that carries
+//!   annotations or is a `main`;
 //! - `main CLASS SOURCE`: a class with a `public static void main(String[])`, its binary name;
 //! - `problem SEVERITY SOURCE LINE COLUMN OFFSET LINE_TEXT CODE MESSAGE`: an `error` or `warning`,
 //!   the line 1-based, the column and the offset in the file 0-based, both in UTF-16 units, all
@@ -10,17 +18,23 @@
 //!
 //! A source is the file as given on the command line.
 
-use jvmgen::ClassBytes;
+use jvmgen::{ApiKind, ClassApi, ClassBytes, MAIN_DESCRIPTOR};
 use lower::FileRefusal;
 use std::path::Path;
 use syntax::diag::{Diagnostic, Level};
 use syntax::source::{SourceFile, Sources};
 
-/// The descriptor of a `main` method the JVM starts.
-const MAIN_DESCRIPTOR: &str = "([Ljava/lang/String;)V";
-
 /// The tag of a problem record.
 const PROBLEM: &str = "problem";
+
+/// The tag of a class record.
+const CLASS: &str = "class";
+
+/// The tag of a main class record.
+const MAIN: &str = "main";
+
+/// The separator of the names of a list field.
+const NAMES: &str = "\n";
 
 /// The severity of an error.
 const ERROR: &str = "error";
@@ -41,9 +55,18 @@ pub fn write(path: &Path, run: &Run, failed: Option<&str>) -> Result<(), String>
     let mut out = String::new();
     for c in run.written {
         let source = run.given[c.source];
-        record(&mut out, &["class", &format!("{}.class", c.name), source]);
+        let path = format!("{}.class", c.name);
+        match &c.non_local {
+            Some(n) => {
+                record(&mut out, &[CLASS, &path, source, &c.name.replace('/', "."), &n.name]);
+                if let Some(api) = &n.api {
+                    class_api(&mut out, source, &n.name, api);
+                }
+            }
+            None => record(&mut out, &[CLASS, &path, source]),
+        }
         if has_main(&c.bytes) {
-            record(&mut out, &["main", &c.name.replace('/', "."), source]);
+            record(&mut out, &[MAIN, &c.name.replace('/', "."), source]);
         }
     }
     for d in run.warnings {
@@ -56,6 +79,22 @@ pub fn write(path: &Path, run: &Run, failed: Option<&str>) -> Result<(), String>
         record(&mut out, &[PROBLEM, ERROR, "", "", "", "", "", "", message]);
     }
     std::fs::write(path, out).map_err(|e| format!("writing {path:?}: {e}"))
+}
+
+/// Writes the `api` and `def` records of class `name` of `source`.
+fn class_api(out: &mut String, source: &str, name: &str, api: &ClassApi) {
+    let kind = match api.kind {
+        ApiKind::Class => CLASS,
+        ApiKind::Trait => "trait",
+        ApiKind::Module => "object",
+    };
+    let flags = [api.top_level, api.public, api.is_abstract].map(|f| f.to_string());
+    let (bases, annotations) = (api.bases.join(NAMES), api.annotations.join(NAMES));
+    record(out, &["api", source, name, kind, &flags[0], &flags[1], &flags[2], &bases, &annotations]);
+    for d in &api.defs {
+        let (public, main) = (d.public.to_string(), d.main.to_string());
+        record(out, &["def", &d.name, &public, &main, &d.annotations.join(NAMES)]);
+    }
 }
 
 /// Writes the problems of refusal `r`: its errors, or one error of its message where it has
@@ -94,7 +133,7 @@ fn has_main(bytes: &[u8]) -> bool {
     class
         .methods
         .iter()
-        .any(|m| m.name == "main" && m.descriptor == MAIN_DESCRIPTOR && m.access & wanted == wanted)
+        .any(|m| m.name == names::nme::MAIN && m.descriptor == MAIN_DESCRIPTOR && m.access & wanted == wanted)
 }
 
 /// Appends the record of `fields` to `out`.

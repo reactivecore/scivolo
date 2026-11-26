@@ -1,15 +1,21 @@
+mod inputs;
 mod javac;
 mod macro_vm;
 mod output;
 mod report;
 
 use clap::Parser;
+use inputs::{library_jars, relative_path};
 use jvmgen::ClassBytes;
 use lower::{FileRefusal, Isolated, Options, Refusal};
 use macro_vm::LazyVm;
 use macros::Macros;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use syntax::diag::Diagnostics;
+
+/// The JVM backend's generation of a lowered unit's class files.
+type Generate =
+    fn(&mut lower::Lower, typer::tpd::TNodeId, lower::output::Pickles) -> lower::Result<Vec<ClassBytes>>;
 use syntax::source::{SourceFile, Sources};
 use tasty::Universe;
 
@@ -52,6 +58,10 @@ struct Cli {
     /// (`report.rs` describes its records).
     #[arg(long)]
     report: Option<PathBuf>,
+    /// Writes into the report what sbt's Zinc knows of each class that is not local: its names and
+    /// the API test discovery reads.
+    #[arg(long)]
+    zinc_api: bool,
     /// Writes the classes of the files the frontend accepts, leaving out the refused ones and the
     /// files that need them, then fails; for measurements only.
     #[arg(long)]
@@ -75,6 +85,7 @@ fn main() {
         scalac_options: mut options,
         no_javac,
         report,
+        zinc_api,
         leave_out_refused,
         scala2_report,
         files,
@@ -121,7 +132,8 @@ fn main() {
     let copies = sources.iter().map(|s| SourceFile::new(s.name.clone(), s.text.clone())).collect();
     let mut runner =
         LazyVm { vm: None, macro_cp, library: library.clone(), cp: cp.clone(), sources: copies, settings };
-    let backend = (lower::Backend::Jvm, jvmgen::unit);
+    let backend =
+        (lower::Backend::Jvm, if zinc_api { jvmgen::unit_for_zinc as Generate } else { jvmgen::unit });
     let message = |e: &Refusal| e.what.replace("\n  ", " ");
     let compiled =
         lower::compile_isolated(&mut open, &sources, config, Some(&mut runner as &mut dyn Macros), backend);
@@ -177,26 +189,10 @@ fn main() {
     }
 }
 
-/// The jars the sources are typed against, found as the VM finds its libraries: Scala's standard
-/// library unless the sources are it, then the JDK's API as the typer sees it: the TASTy of Scala
-/// Native's javalib, checked in, and the JDK declarations (ADR 0146).
-fn library_jars(scalalib: bool) -> Result<Vec<PathBuf>, String> {
-    let mut out = if scalalib { Vec::new() } else { vec![libs::scala_library()?] };
-    out.extend([libs::JAVALIB_TASTY_JAR, libs::JDK_DECLARATIONS_JAR].map(libs::checked_in));
-    Ok(out)
-}
-
 /// The outcome of a unit refused as a whole for `refusal`.
 fn refused_whole(refusal: Refusal) -> Isolated<Vec<ClassBytes>> {
     let refused = vec![FileRefusal { file: String::new(), refusal, typing: 1 }];
     Isolated { out: Vec::new(), diags: Diagnostics::default(), refused, typings: 1 }
-}
-
-/// Path `f` from the working directory, the source root (dotty's `SourceFile.relativePath`).
-fn relative_path(f: &str) -> String {
-    let cwd = std::env::current_dir().ok();
-    let under = cwd.as_deref().and_then(|cwd| Path::new(f).strip_prefix(cwd).ok());
-    under.map_or_else(|| f.to_owned(), |p| p.to_string_lossy().into_owned())
 }
 
 fn fail(message: &str) -> ! {
