@@ -67,15 +67,16 @@ pub fn push_terms_in(l: &Lower, t: TNodeId, todo: &mut Vec<TNodeId>) {
 /// lists, the reference past type arguments, and the arguments.
 pub fn call_of(l: &Lower, t: TNodeId, functions: &[Function]) -> Option<(usize, TNodeId, Vec<TNodeId>)> {
     let (fun, args) = match *l.tpd.tree(t) {
-        Tree::Apply { fun, args } => (fun, l.tpd.items(args).to_vec()),
-        _ => (t, Vec::new()),
+        Tree::Apply { fun, args } => (fun, Some(args)),
+        _ => (t, None),
     };
     let reference = super::walk::without_type_args(l.tpd, fun);
+    if !matches!(l.tpd.tree(reference), Tree::Ident { .. }) {
+        return None;
+    }
     let i = l.tpd.sym(reference).and_then(|s| functions.iter().position(|f| f.sym == s))?;
-    let call = functions[i].closure.is_none()
-        && matches!(l.tpd.tree(reference), Tree::Ident { .. })
-        && (fun != t || is_parameterless(l, functions[i].def));
-    call.then_some((i, reference, args))
+    let call = functions[i].closure.is_none() && (fun != t || is_parameterless(l, functions[i].def));
+    call.then(|| (i, reference, args.map_or_else(Vec::new, |a| l.tpd.items(a).to_vec())))
 }
 
 /// Makes call or reference `t` of function `f` call `method` on `receiver`, with `captured` then

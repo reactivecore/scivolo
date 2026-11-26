@@ -14,6 +14,8 @@ use crate::symbols::has;
 use crate::{Lower, Result};
 use names::{name_kinds, nme};
 use rustc_hash::{FxHashMap, FxHashSet};
+use std::cmp::Reverse;
+use std::collections::BinaryHeap;
 use syntax::source::Offset;
 use tasty::tags::LAZY;
 use tasty::{Kind, NameId, SymbolId};
@@ -168,12 +170,25 @@ pub fn fresh_name(l: &mut Lower, at: SymbolId, base: NameId) -> NameId {
 /// The items of `sequences` merged by position, each sequence's in its order, an earlier
 /// sequence's first on a tie.
 pub fn merged<K: Ord + Copy, T: Copy>(sequences: &[Vec<(K, T)>]) -> Vec<T> {
-    let mut next = vec![0; sequences.len()];
+    let head = |s: usize, i: usize| sequences[s].get(i).map(|&(k, _)| Reverse((k, s, i)));
+    let mut heads: BinaryHeap<_> = (0..sequences.len()).filter_map(|s| head(s, 0)).collect();
     let mut out = Vec::new();
-    loop {
-        let heads = (0..sequences.len()).filter(|&s| next[s] < sequences[s].len());
-        let Some(s) = heads.min_by_key(|&s| sequences[s][next[s]].0) else { return out };
-        out.push(sequences[s][next[s]].1);
-        next[s] += 1;
+    while let Some(Reverse((_, s, i))) = heads.pop() {
+        out.push(sequences[s][i].1);
+        heads.extend(head(s, i + 1));
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::merged;
+
+    #[test]
+    fn merges_heads_by_position_earlier_sequence_first_on_a_tie() {
+        let sequences = vec![vec![(1, 'a'), (3, 'b')], vec![(1, 'c'), (2, 'd')], vec![]];
+        assert_eq!(merged(&sequences), vec!['a', 'c', 'd', 'b']);
+        let unsorted = vec![vec![(2, 'a'), (1, 'b')], vec![(1, 'c')]];
+        assert_eq!(merged(&unsorted), vec!['c', 'a', 'b']);
     }
 }
