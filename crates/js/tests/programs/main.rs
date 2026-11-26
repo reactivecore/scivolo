@@ -25,8 +25,10 @@ const MAIN_METHOD: &str = "main;[Ljava.lang.String;V";
 /// The longest a compile, link or run of a test program may take.
 const TIMEOUT: Duration = Duration::from_secs(30);
 /// The programs linked and run alone, though they list no module kinds: those whose output names
-/// their classes, and `jsfunctions` and `junit`, which print after their `main` returned.
-const ALONE: &[&str] = &["javaenums", "jsfunctions", "jsvalueboundary", "junit", "valueclass"];
+/// their classes, `jsfunctions` and `junit`, which print after their `main` returned, and
+/// `reflectivebootstrapper`, which looks its classes up by name.
+const ALONE: &[&str] =
+    &["javaenums", "jsfunctions", "jsvalueboundary", "junit", "reflectivebootstrapper", "valueclass"];
 /// The interval at which a running subprocess is polled.
 const POLL: Duration = Duration::from_millis(20);
 /// The start of the first line of a refused program, followed by the refusal it expects.

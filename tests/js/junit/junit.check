@@ -10,7 +10,8 @@ junittests.TimedTests TestSelector(junittests.TimedTests.quick) Success
 junittests.AsyncTests TestSelector(junittests.AsyncTests.later) Failure: later
 junittests.IgnoredTests TestSelector(junittests.IgnoredTests.ignored) Skipped
 junittests.InheritedTests TestSelector(junittests.InheritedTests.inherited) Success
-junittests.OverridingTests TestSelector(junittests.OverridingTests.kept) Success
+junittests.OverridingTests TestSelector(junittests.OverridingTests.own) Success
+junittests.OverloadingTests TestSelector(junittests.OverloadingTests.kept) Success
 junittests.Suites$NestedTests TestSelector(junittests.Suites$NestedTests.nested) Success
 junittests.Suites$Deeper$DeepTests TestSelector(junittests.Suites$Deeper$DeepTests.deep) Failure: deep
 done

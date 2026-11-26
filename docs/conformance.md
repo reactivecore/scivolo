@@ -1165,9 +1165,9 @@ the release binaries, run from the repository root:
 45. **A JUnit test class nested in a class fails `-scalajs` with an internal error** (dotty
     3.9.0).
     - `JUnitBootstrappers.genNewInstance` calls `New(testClass.typeRef, Nil)`, but after
-      `ExplicitOuter` the inner class's constructor takes the outer instance; the tree checker of
-      the next phase reports the arity mismatch as the compile error.
-    - Ours refuses the class: `a JUnit test class nested in a class on Scala.js`
+      `ExplicitOuter` the inner class's constructor takes the outer instance; `TypeAssigner`
+      reports the arity mismatch of that `Apply` as the compile error.
+    - Ours refuses the class: `a JUnit test class nested in a class or trait`
       (`tests/js/refused/junitnested.scala`).
     - **Reproduce**: `scala-cli compile --server=false -S 3.9.0 --js --js-version 1.22.0 bug.scala`
 

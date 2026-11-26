@@ -45,7 +45,8 @@ impl Gen<'_, '_> {
             .l
             .original_owner(sym)
             .is_some_and(|o| !matches!(self.l.u.symbol(o).kind, Kind::Class | Kind::Package));
-        if !enabled || local || self.l.u.is_module_class(sym) && !self.l.u.is_static_module(sym) {
+        let nested_module = self.l.u.is_module_class(sym) && !self.l.u.is_static_module(sym);
+        if !enabled || local || nested_module || self.l.u.is_trait(sym) {
             return Ok(None);
         }
 
