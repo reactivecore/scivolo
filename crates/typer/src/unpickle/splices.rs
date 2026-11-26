@@ -8,9 +8,15 @@ use crate::defn::ref_type;
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::TName;
 use tasty::tags::{CASE, EXPLICITtpt, GIVEN, MACRO, OBJECT};
-use tasty::{Flags, Kind, NodeId, Symbol, Type};
+use tasty::{Flags, Kind, NodeId, Symbol, SymbolId, Type};
 
 const NO_RUNTIME: Refusal = "a library without scala.quoted.runtime.Expr";
+
+/// The method of `scala.quoted.runtime.Expr` a splice calls.
+const SPLICE: &str = "splice";
+
+/// The method of `scala.quoted.runtime.Expr` a splice in a quote calls in TASTy before 3.5.
+const NESTED_SPLICE: &str = "nestedSplice";
 const PATTERN_SHAPE: Refusal = "a quote pattern of another shape read from TASTy";
 
 impl Unpickler<'_> {
@@ -21,7 +27,7 @@ impl Unpickler<'_> {
 
     /// `SPLICE`.
     pub fn splice(&mut self, id: NodeId) -> Result<TNodeId, Refusal> {
-        self.runtime_call(id, "splice")
+        self.runtime_call(id, SPLICE)
     }
 
     /// `QUOTE`.
@@ -93,10 +99,32 @@ impl Unpickler<'_> {
         Ok(self.bare(T::SplicePattern { body, typeargs, args }, Some(tpe), None))
     }
 
+    /// Decodes a nested splice of TASTy before 3.5, `nestedSplice[T](quotes)(content)`, into
+    /// `splice[T](content)` if `fun` applied to `args` is one (dotty's `nestedSpliceExpr`).
+    pub fn nested_splice(&mut self, fun: TNodeId, args: &[TNodeId]) -> Result<Option<TNodeId>, Refusal> {
+        let (&[content], &T::Apply { fun: inner, args: quotes }) = (args, self.tpd.tree(fun)) else {
+            return Ok(None);
+        };
+        if self.tpd.items(quotes).len() != 1 {
+            return Ok(None);
+        }
+        let &T::TypeApply { fun: method, args: targs } = self.tpd.tree(inner) else { return Ok(None) };
+        let (Some(method), &[tpt]) = (self.tpd.sym(method), self.tpd.items(targs)) else { return Ok(None) };
+        if self.u.symbol(method).name != NESTED_SPLICE || self.runtime_sym(NESTED_SPLICE)? != method {
+            return Ok(None);
+        }
+        self.runtime_applied(SPLICE, content, tpt).map(Some)
+    }
+
     /// `scala.quoted.runtime.Expr.<name>[T](e)` of the expression and type tree at `id`.
     fn runtime_call(&mut self, id: NodeId, name: &str) -> Result<TNodeId, Refusal> {
         let k = self.kids(id);
         let (arg, tpt) = (self.term(k[0])?, self.tpt(k[1])?);
+        self.runtime_applied(name, arg, tpt)
+    }
+
+    /// `scala.quoted.runtime.Expr.<name>[T](arg)`, `T` the type of `tpt`.
+    fn runtime_applied(&mut self, name: &str, arg: TNodeId, tpt: TNodeId) -> Result<TNodeId, Refusal> {
         let fun = self.runtime_expr(name)?;
         let tpe = self.type_apply_type(fun, &[tpt])?;
         let targs = self.tpd.list(&[tpt]);
@@ -108,18 +136,31 @@ impl Unpickler<'_> {
 
     /// A reference to method `name` of object `scala.quoted.runtime.Expr`.
     fn runtime_expr(&mut self, name: &str) -> Result<TNodeId, Refusal> {
-        let pkg = self.u.package("scala.quoted.runtime").ok_or(NO_RUNTIME)?;
-        let decls = self.u.decls_named(pkg, "Expr");
-        let is_module =
-            |u: &tasty::Universe, s| u.symbol(s).kind == Kind::Val && u.symbol(s).flags.has(OBJECT);
-        let module = decls.into_iter().find(|&s| is_module(self.u, s)).ok_or(NO_RUNTIME)?;
-        let class = self.u.module_class(module).ok_or(NO_RUNTIME)?;
-        let found = self.u.decls_named(class, name);
-        let [sym] = found[..] else { return Err(NO_RUNTIME) };
+        let (pkg, module) = self.runtime_module()?;
+        let sym = self.runtime_sym(name)?;
         let pkg = self.u.intern_type(Type::Package(pkg));
         let module = ref_type(self.u, Some(pkg), module);
         let tpe = ref_type(self.u, Some(module), sym);
         let name = TName { name: self.names.intern(name), is_type: false };
         Ok(self.bare(T::Ident { name }, Some(tpe), Some(sym)))
+    }
+
+    /// Method `name` of object `scala.quoted.runtime.Expr`.
+    fn runtime_sym(&mut self, name: &str) -> Result<SymbolId, Refusal> {
+        let (_, module) = self.runtime_module()?;
+        let class = self.u.module_class(module).ok_or(NO_RUNTIME)?;
+        let found = self.u.decls_named(class, name);
+        let [sym] = found[..] else { return Err(NO_RUNTIME) };
+        Ok(sym)
+    }
+
+    /// Package `scala.quoted.runtime` and its object `Expr`.
+    fn runtime_module(&mut self) -> Result<(SymbolId, SymbolId), Refusal> {
+        let pkg = self.u.package("scala.quoted.runtime").ok_or(NO_RUNTIME)?;
+        let decls = self.u.decls_named(pkg, "Expr");
+        let is_module =
+            |u: &tasty::Universe, s| u.symbol(s).kind == Kind::Val && u.symbol(s).flags.has(OBJECT);
+        let module = decls.into_iter().find(|&s| is_module(self.u, s)).ok_or(NO_RUNTIME)?;
+        Ok((pkg, module))
     }
 }
