@@ -7,12 +7,10 @@
 use super::super::super::{Pt, Typer};
 use super::super::divergence::THROUGH_CONVERSION;
 use super::member_fits::{constrain_by_member, member_applies};
-use super::plain_args::is_plain_arg;
 use super::{Goal, ViewSearch, Viewed};
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use names::nme;
-use syntax::ast::NodeId;
 use syntax::config::Features;
 use tasty::{SymbolId, Type, TypeId};
 
@@ -119,31 +117,8 @@ impl Typer<'_> {
         }
         converted.map(QualifierView::Converted)
     }
-
-    /// Finds the arguments of `proto` that `qualifier_view` checks `syms`, members `name` of
-    /// `prefix`, against: `None` if it tries no view for them, as for a constructor, arguments
-    /// typed before but not kept by a failed call to them, not all literals or paths, or
-    /// arguments auto-tupled.
-    pub fn viewed_args(
-        &mut self,
-        (prefix, syms): (TypeId, &[SymbolId]),
-        name: &str,
-        proto: usize,
-        ctx: Ctx,
-    ) -> Option<Vec<NodeId>> {
-        let args = self.untupled_args(proto, syms).unwrap_or_else(|| self.protos[proto].args.clone());
-        if name == nme::CONSTRUCTOR
-            || (self.protos[proto].typed.is_some() && !self.late_views.kept_args(proto))
-            || !args.iter().all(|&a| is_plain_arg(self.ast, a) && !self.is_sequence_arg(a))
-            || auto_tupled(self, (prefix, syms), args.len(), ctx)
-        {
-            return None;
-        }
-        Some(args)
-    }
 }
 
-/// Tells whether `n` arguments are passed to the only one of `syms` as a tuple of their arity.
 /// Whether member `s` of `prefix` is a value or a method without parameters whose type has no
 /// `apply`, which no arguments apply to, as `def end: Int` beside `def end(i: Int)` for
 /// `m.end(g)` (dotty's `isApplicableType` of a value).
@@ -154,19 +129,6 @@ fn value_without_apply(t: &mut Typer<'_>, s: SymbolId, prefix: TypeId) -> bool {
     let info = t.u.member_info(prefix, s);
     let result = t.u.by_name(info).unwrap_or_else(|| t.u.result_type(info));
     t.u.class_symbol(result).is_some() && t.non_private_members(result, nme::APPLY).is_empty()
-}
-
-fn auto_tupled(t: &mut Typer<'_>, (prefix, syms): (TypeId, &[SymbolId]), n: usize, ctx: Ctx) -> bool {
-    let &[s] = syms else { return false };
-    if n < 2 || !t.is_unary(s) || t.feature_enabled(Features::NO_AUTO_TUPLING, nme::NO_AUTO_TUPLING, ctx) {
-        return false;
-    }
-    let Some(class) = t.resolve_full_name(&format!("scala.Tuple{n}"), true) else { return true };
-    let tuple = crate::defn::applied(t.u, class, vec![tasty::NOTHING; n]);
-    let (fits, _, _) = t.speculatively(|t| {
-        t.param_types(s, Some(prefix), true).is_none_or(|(params, _)| t.conforms(tuple, params[0]))
-    });
-    fits
 }
 
 /// Gives argument types `types` as the one type of their tuple if the only one of `syms` takes

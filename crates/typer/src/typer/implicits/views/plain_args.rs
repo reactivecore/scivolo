@@ -2,9 +2,35 @@
 //! paths and the like, whose local definitions are entered anew when typed again.
 
 use super::super::super::Typer;
+use crate::ctx::Ctx;
+use names::nme;
 use syntax::ast::{Ast, NodeId, Tree};
+use syntax::config::Features;
+use tasty::{SymbolId, TypeId};
 
 impl Typer<'_> {
+    /// Finds the arguments of `proto` that `qualifier_view` checks `syms`, members `name` of
+    /// `prefix`, against: `None` if it tries no view for them, as for a constructor, arguments
+    /// typed before but not kept by a failed call to them, not all literals or paths, or
+    /// arguments auto-tupled.
+    pub fn viewed_args(
+        &mut self,
+        (prefix, syms): (TypeId, &[SymbolId]),
+        name: &str,
+        proto: usize,
+        ctx: Ctx,
+    ) -> Option<Vec<NodeId>> {
+        let args = self.untupled_args(proto, syms).unwrap_or_else(|| self.protos[proto].args.clone());
+        if name == nme::CONSTRUCTOR
+            || (self.protos[proto].typed.is_some() && !self.late_views.kept_args(proto))
+            || !args.iter().all(|&a| is_plain_arg(self.ast, a) && !self.is_sequence_arg(a))
+            || auto_tupled(self, (prefix, syms), args.len(), ctx)
+        {
+            return None;
+        }
+        Some(args)
+    }
+
     /// Runs `f`, which types `args` speculatively, and forgets the definitions under `args` it
     /// entered, as `val y` in `(x: Int) => { val y = x; y }`, so that typing them again defines
     /// them anew.
@@ -66,6 +92,20 @@ pub fn is_plain_arg(ast: &Ast, a: NodeId) -> bool {
         }
         _ => false,
     }
+}
+
+/// Tells whether `n` arguments are passed to the only one of `syms` as a tuple of their arity.
+fn auto_tupled(t: &mut Typer<'_>, (prefix, syms): (TypeId, &[SymbolId]), n: usize, ctx: Ctx) -> bool {
+    let &[s] = syms else { return false };
+    if n < 2 || !t.is_unary(s) || t.feature_enabled(Features::NO_AUTO_TUPLING, nme::NO_AUTO_TUPLING, ctx) {
+        return false;
+    }
+    let Some(class) = t.resolve_full_name(&format!("scala.Tuple{n}"), true) else { return true };
+    let tuple = crate::defn::applied(t.u, class, vec![tasty::NOTHING; n]);
+    let (fits, _, _) = t.speculatively(|t| {
+        t.param_types(s, Some(prefix), true).is_none_or(|(params, _)| t.conforms(tuple, params[0]))
+    });
+    fits
 }
 
 /// Tells whether `t` defines no class, object, type or method.
