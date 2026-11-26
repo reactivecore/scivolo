@@ -2,26 +2,17 @@ package scivolo.sbtplugin
 
 import java.io.File
 import java.nio.charset.StandardCharsets
-import java.nio.file.Files
 import java.security.MessageDigest
 
 /** A hash of files that changes when one of them does. */
 private[sbtplugin] object Stamp {
 
-  /**
-   * Hashes the path, size and modification time of `stated` and of the files in the directories
-   * among them, and the path and contents of `read`.
-   */
-  def of(stated: Seq[File], read: Seq[File]): String = {
+  /** Hashes the path, size and modification time of the files in directory `dir`. */
+  def of(dir: File): String = {
     val digest = MessageDigest.getInstance("SHA-256")
-    def add(text: String): Unit = digest.update(text.getBytes(StandardCharsets.UTF_8))
-    for (f <- stated.flatMap(expand)) {
-      add(s"${f.getAbsolutePath}\u0000${f.length}\u0000${f.lastModified}\n")
-    }
-    for (f <- read) {
-      add(s"${f.getAbsolutePath}\u0000")
-      if (f.isFile) digest.update(Files.readAllBytes(f.toPath))
-      add("\n")
+    for (f <- expand(dir)) {
+      val line = s"${f.getAbsolutePath}\u0000${f.length}\u0000${f.lastModified}\n"
+      digest.update(line.getBytes(StandardCharsets.UTF_8))
     }
     digest.digest().map(b => f"$b%02x").mkString
   }

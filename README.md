@@ -202,8 +202,9 @@ enablePlugins(ScivoloPlugin)
 scivoloHome := Some(file("/opt/scivolo-0.2.4-macos-arm64"))
 ```
 
-- Every change compiles all main sources anew; a program Scivolo refuses fails the compile
-  ([ADR 0132](docs/adr/0132-sbt-through-a-zinc-bridge-without-api.md)).
+- Zinc compiles incrementally: a change recompiles its file and the files its API change
+  affects; a program Scivolo refuses fails the compile
+  ([ADR 0132](docs/adr/0132-sbt-through-a-zinc-bridge.md)).
 - `just sbt-plugin-publish-local` publishes it to the local Ivy repository, `just sbt-plugin-test`
   runs its scripted tests.
 

@@ -49,8 +49,7 @@ final class Invocation {
   }
 
   /**
-   * Builds the invocation compiling `sources` and the other sources the plugin lists into `out`
-   * with Zinc's `options`.
+   * Builds the invocation compiling `sources` into `out` with Zinc's `options`.
    */
   static Invocation of(String[] options, VirtualFile[] sources, Path out, Path report) {
     Path home = null;

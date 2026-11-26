@@ -44,7 +44,7 @@ object ScivoloPlugin extends AutoPlugin {
       val home = scivoloJvm(scivoloHome.value, scalaVersion.value).getParentFile.getParentFile
       Seq(
         s"--scivolo-home=$home",
-        s"--scivolo-stamp=${Stamp.of(Seq(home), Nil)}",
+        s"--scivolo-stamp=${Stamp.of(home)}",
         "--scivolo-api"
       )
     }
