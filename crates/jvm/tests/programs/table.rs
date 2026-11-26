@@ -460,4 +460,9 @@ pub const PROGRAMS: &[Program] = &[
         "invariantintersection",
         "members of intersections and unions of one invariant class take merged arguments",
     ),
+    program(
+        "caselambdashapes",
+        "caselambdashapes",
+        "case lambdas take the arity of the expected function, without a view on the qualifier",
+    ),
 ];
