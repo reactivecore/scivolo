@@ -104,6 +104,7 @@ pub fn compile_attributed<R>(
     typer.unpickled = (backend == crate::Backend::NativeWithTasty).then(Vec::new);
     let typed = typer.type_units(u, &mut ast, (&mut names, &mut fresh), &units, macros);
     timings.include(&typer.timings);
+    drop(ast);
     let mut typed = match typed {
         Ok(typed) => typed,
         Err(Fallback::Unsupported { what, at }) => {
@@ -130,8 +131,11 @@ pub fn compile_attributed<R>(
     let unpickled = typer.unpickled.take().unwrap_or_default().into_iter();
     let unpickled = unpickled.map(|(at, what)| format!("{what}{}", at_point(&located, at))).collect();
     let pickles = Pickles { classes: std::mem::take(&mut typed.pickles), refused: unpickled };
+    drop(typer);
+    typed.tpd.shrink();
     let (mut in_backend, mut codegen, start) = (false, Duration::ZERO, Started::now());
     let generate = |l: &mut crate::Lower, root| {
+        l.tpd.shrink();
         let start = Started::now();
         let out = generate(l, root, pickles).inspect_err(|_| in_backend = true);
         codegen = start.elapsed();
