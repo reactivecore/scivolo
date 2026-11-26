@@ -95,9 +95,10 @@ pub struct Gen<'l, 'a> {
     delambdafy: HashMap<SymbolId, TNodeId>,
     /// The lambda bodies anonymous classes call, which stay methods.
     anon_class_targets: HashSet<SymbolId>,
-    /// The bodies of `js.async` lambdas, where `js.await` may be used (dotty's
-    /// `methodsAllowingJSAwait`).
+    /// The `js.async` lambda bodies allowing `js.await` (dotty's `methodsAllowingJSAwait`).
     await_methods: HashSet<SymbolId>,
+    /// The locals of lifted JS default arguments (dotty's `undefinedDefaultParams`).
+    undefined_default_params: HashSet<SymbolId>,
     /// Whether each class asked about is a JS type.
     js_types: HashMap<SymbolId, bool>,
     /// The native JS defs of the class being generated.
@@ -133,6 +134,7 @@ pub fn unit(l: &mut Lower, root: TNodeId) -> Result<Vec<Output>> {
         delambdafy: HashMap::new(),
         anon_class_targets: HashSet::new(),
         await_methods: HashSet::new(),
+        undefined_default_params: HashSet::new(),
         js_types: HashMap::new(),
         native_members: Vec::new(),
         contextual_js_class: None,
@@ -173,9 +175,7 @@ pub fn unit(l: &mut Lower, root: TNodeId) -> Result<Vec<Output>> {
 /// Collects the class definitions of `t` and of their bodies, outer ones first.
 fn collect_classes(l: &Lower, t: TNodeId, out: &mut Vec<TNodeId>) {
     match *l.tpd.tree(t) {
-        Tree::PackageDef { stats, .. } => {
-            l.tpd.items(stats).iter().for_each(|&s| collect_classes(l, s, out));
-        }
+        Tree::PackageDef { stats, .. } => l.tpd.items(stats).iter().for_each(|&s| collect_classes(l, s, out)),
         Tree::TypeDef { .. } if let Some(template) = l.tpd.class_template(t) => {
             out.push(t);
             l.tpd.items(template.body).iter().for_each(|&s| collect_classes(l, s, out));
