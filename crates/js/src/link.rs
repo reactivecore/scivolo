@@ -14,9 +14,6 @@ const MAIN_METHOD: &str = "main;[Ljava.lang.String;V";
 /// The directory in the output directory the linker writes to.
 const LINK_DIR: &str = ".scala-js-ld";
 
-/// The name of the module the linker writes, without its extension.
-const MAIN: &str = "main";
-
 /// How the linker optimizes the program.
 #[derive(Clone, Copy, clap::ValueEnum)]
 pub enum Mode {
@@ -60,7 +57,8 @@ impl ModuleKind {
 }
 
 /// Links the IR in directory `out` with the Scala.js libraries into `out/main.js` (`main.mjs` for
-/// an ES module) of module kind `kind`, which runs the `main` method of class `main` on loading,
+/// an ES module), and the module of each other `moduleID` of a top-level export beside it, of
+/// module kind `kind`, which runs the `main` method of class `main` on loading,
 /// if given (scala-cli's `ScalaJsLinker` with `--noStdlib`, `--moduleKind`, `-mm` and `--fastOpt`
 /// or `--fullOpt`). The linker checks the IR first. Refuses when the linker or a library is missing
 /// (there is no `scala-js-ld` for Linux arm64) or the linker fails.
@@ -71,7 +69,6 @@ pub fn link(out: &Path, main: Option<&str>, mode: Mode, kind: ModuleKind) -> Res
         Mode::Fast => "--fastOpt",
         Mode::Full => "--fullOpt",
     };
-    let file = format!("{MAIN}.{}", kind.extension());
     let dir = out.join(LINK_DIR);
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir(&dir).map_err(|e| format!("creating {}: {e}", dir.display()))?;
@@ -93,7 +90,12 @@ pub fn link(out: &Path, main: Option<&str>, mode: Mode, kind: ModuleKind) -> Res
         return Err(format!("{LINKER} failed ({status})"));
     }
 
-    std::fs::rename(dir.join(&file), out.join(&file)).map_err(|e| format!("moving {file}: {e}"))?;
+    let linked = std::fs::read_dir(&dir).map_err(|e| format!("reading {}: {e}", dir.display()))?;
+    for entry in linked {
+        let file = entry.map_err(|e| format!("reading {}: {e}", dir.display()))?.file_name();
+        let moved = std::fs::rename(dir.join(&file), out.join(&file));
+        moved.map_err(|e| format!("moving {}: {e}", file.to_string_lossy()))?;
+    }
     std::fs::remove_dir_all(&dir).map_err(|e| format!("removing {}: {e}", dir.display()))
 }
 

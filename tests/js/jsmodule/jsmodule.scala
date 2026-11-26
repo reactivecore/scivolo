@@ -35,4 +35,7 @@ object Jsmodule {
 
   @JSExportTopLevel("version")
   val version: String = "1.0"
+
+  @JSExportTopLevel("twice", "other")
+  def twice(n: Int): Int = n * 2
 }
