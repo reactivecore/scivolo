@@ -137,7 +137,7 @@ fn main() {
     let backend =
         (lower::Backend::Jvm, if zinc_api { jvmgen::unit_for_zinc as Generate } else { jvmgen::unit });
     let message = |e: &Refusal| e.what.replace("\n  ", " ");
-    let earlier = std::env::temp_dir().join(format!("scivolo-jvm-{}", std::process::id()));
+    let earlier = out.with_extension(suspended::EARLIER_DIR);
     let compiled = suspended::compile(&mut open, &sources, (config, backend), &mut runner, &earlier);
     let whole = compiled.is_err();
     let Isolated { out: classes, refused, typings, diags } = compiled.unwrap_or_else(refused_whole);

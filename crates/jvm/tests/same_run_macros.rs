@@ -24,13 +24,18 @@ fn compile(out: &Path, files: &[&str]) -> Output {
 }
 
 /// A macro of Mac.scala called from Use.scala and from Later.scala, which Use.scala also calls:
-/// both callers compile after Mac.scala, write dotty's TASTy and run.
+/// both callers compile after Mac.scala, write dotty's TASTy and run. The stale directory of an
+/// interrupted earlier run beside the output is not read and is removed.
 #[test]
 fn macros_called_in_their_run_expand_after_their_file_compiles() {
     let out = root().join("tmp/jvm-test/samerunmacro");
     let _ = std::fs::remove_dir_all(&out);
+    let earlier = out.with_extension("earlier");
+    std::fs::create_dir_all(earlier.join("mr")).expect("a stale directory");
+    std::fs::write(earlier.join("mr/Later.tasty"), b"stale").expect("a stale TASTy file");
     let run = compile(&out, &FILES);
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    assert!(!earlier.exists(), "{earlier:?} left behind");
     for class in ["Use", "Later"] {
         let ours = std::fs::read(out.join(format!("mr/{class}.tasty"))).expect("our TASTy");
         let dotty = root().join(format!("tests/jvm/samerunmacro/dotty-{class}.tasty"));

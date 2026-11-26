@@ -10,12 +10,15 @@ use syntax::config::Config;
 use syntax::source::SourceFile;
 use tasty::Universe;
 
+/// The extension of the directory beside the output that holds the classes of the earlier runs.
+pub const EARLIER_DIR: &str = "earlier";
+
 /// Compiles `sources` as `lower::compile_isolated` does, each attempt in a universe that `open`
 /// gives with the class path entries it is handed before the `--cp` entries. While a run
 /// suspends files for macro implementations it defines and compiles some other file, the
 /// suspended and refused files are compiled again in a new run, the classes of the earlier runs
-/// in directory `classes` on the class path of the universe and of the macro VM `runner`;
-/// that directory is removed afterwards.
+/// in directory `classes`, emptied first, on the class path of the universe and of the macro VM
+/// `runner`; that directory is removed afterwards.
 pub fn compile(
     open: &mut dyn FnMut(&[PathBuf]) -> Universe,
     sources: &[SourceFile],
@@ -51,10 +54,11 @@ pub fn compile(
                 *k = lower::copied(s, true);
             }
         }
+        extra = vec![classes.to_path_buf()];
+        let _ = std::fs::remove_dir_all(classes);
         if let Err(e) = output::write(classes, &output::entries(&done.out), None) {
             break Err(Refusal { what: e, diags: Default::default() });
         }
-        extra = vec![classes.to_path_buf()];
         runner.cp = [&extra[..], &cp[..]].concat();
         runner.vm = None;
     };
