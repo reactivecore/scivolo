@@ -12,10 +12,14 @@ use typer::tpd::TNodeId;
 
 /// Collects the definitions of the test classes of class definition `td`, a statement of a
 /// package: `td` itself and those nested in objects, as dotty's `Flatten` lifts them to the
-/// package. Refuses one nested in a class, which dotty fails on.
+/// package. Refuses a local one and one nested in a class, which dotty fails on.
 pub fn test_classes(l: &mut Lower, td: TNodeId, out: &mut Vec<TNodeId>) -> Result<()> {
     let class = l.tpd.sym(td).expect("a class's symbol");
     if is_test_class(l, class) {
+        let owner = l.original_owner(class).map(|o| l.u.symbol(o).kind);
+        if !matches!(owner, Some(Kind::Class | Kind::Package)) {
+            return unsupported(l.tpd.span(td), "a local JUnit test class on Scala.js");
+        }
         if !l.u.is_static_symbol(class) {
             return unsupported(l.tpd.span(td), "a JUnit test class nested in a class on Scala.js");
         }

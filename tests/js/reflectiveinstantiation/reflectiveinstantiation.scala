@@ -32,15 +32,19 @@ object Outer {
 }
 
 object reflectiveinstantiation {
+  private val pkg = classOf[Plugin].getName.stripSuffix("Plugin")
+
+  private def unqualified(name: String): String = name.stripPrefix(pkg)
+
   private def constructors(name: String): Unit =
-    println(name + ": " + Reflect.lookupInstantiatableClass(name).map(
-      _.declaredConstructors.map(_.parameterTypes.map(_.getName).mkString("(", ", ", ")")).mkString(" ")))
+    println(name + ": " + Reflect.lookupInstantiatableClass(pkg + name).map(
+      _.declaredConstructors.map(_.parameterTypes.map(t => unqualified(t.getName)).mkString("(", ", ", ")")).mkString(" ")))
 
   private def instance(name: String): Unit =
-    println(Reflect.lookupInstantiatableClass(name).map(_.newInstance().asInstanceOf[Plugin].name))
+    println(Reflect.lookupInstantiatableClass(pkg + name).map(_.newInstance().asInstanceOf[Plugin].name))
 
   private def module(name: String): Unit =
-    println(name + ": " + Reflect.lookupLoadableModuleClass(name).map(_.loadModule() match {
+    println(name + ": " + Reflect.lookupLoadableModuleClass(pkg + name).map(_.loadModule() match {
       case p: Plugin => p.name
       case other     => String.valueOf(other)
     }))
@@ -53,7 +57,7 @@ object reflectiveinstantiation {
     constructors("Plugin")
     constructors("Hidden")
     constructors("Holder$Member")
-    val c = Reflect.lookupInstantiatableClass("Args").get
+    val c = Reflect.lookupInstantiatableClass(pkg + "Args").get
     val full = c.getConstructor(classOf[Int], classOf[String], classOf[Array[Int]], classOf[Boolean]).get
     println(full.newInstance(7, "seven", Array(1, 2), false).asInstanceOf[Plugin].name)
     println(c.getConstructor(classOf[String]).get.newInstance("one").asInstanceOf[Plugin].name)
