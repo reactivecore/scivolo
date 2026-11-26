@@ -1,16 +1,19 @@
 //! Several source files through the whole frontend as one unit, each referring to the others.
 
+use crate::attributed::{Attributed, at_point, file_at, refusal, type_errors};
 use crate::output::Pickles;
 use crate::{NirFile, Refusal};
+use std::time::Duration;
 use syntax::ast::Ast;
 use syntax::config::Config;
 use syntax::desugar::Desugar;
-use syntax::diag::{Diagnostic, Diagnostics, Level};
+use syntax::diag::Diagnostics;
 use syntax::names::{FreshNames, Names};
 use syntax::parse::Parser;
-use syntax::source::{Offset, SourceFile, Sources};
+use syntax::source::{SourceFile, Sources};
 use tasty::Universe;
 use typer::inlining::Macros;
+use typer::timings::{Stage, Started, Timings};
 use typer::tpd::TNodeId;
 use typer::{Fallback, SourceUnit};
 
@@ -41,17 +44,13 @@ pub fn compile_units<R>(
         impl FnOnce(&mut crate::Lower, TNodeId, Pickles) -> crate::Result<R>,
     ),
 ) -> Result<(R, Diagnostics), Refusal> {
-    compile_attributed(u, files, cfg, macros, (backend, generate)).map_err(|mut r| r.swap_remove(0).refusal)
-}
-
-/// A refusal of a unit and the indices of the files it lies in, none if it lies in no file.
-pub struct Attributed {
-    pub refusal: Refusal,
-    pub files: Vec<usize>,
+    let mut timings = Timings::default();
+    let compiled = compile_attributed(u, files, cfg, macros, (backend, generate), &mut timings);
+    compiled.map_err(|mut r| r.swap_remove(0).refusal)
 }
 
 /// `compile_units`, its refusals attributed to the files they lie in: one or more, the first
-/// the one `compile_units` gives.
+/// the one `compile_units` gives; adds the time of its stages to `timings`.
 pub fn compile_attributed<R>(
     u: &mut Universe,
     files: &[SourceFile],
@@ -61,7 +60,9 @@ pub fn compile_attributed<R>(
         crate::Backend,
         impl FnOnce(&mut crate::Lower, TNodeId, Pickles) -> crate::Result<R>,
     ),
+    timings: &mut Timings,
 ) -> Result<(R, Diagnostics), Vec<Attributed>> {
+    let start = Started::now();
     if backend.as_jvm() {
         u.set_jvm_target();
     }
@@ -90,6 +91,7 @@ pub fn compile_attributed<R>(
         ast.shift_spans(mark, base);
         units.push(SourceUnit { root, start: base, cfg: file_cfg });
     }
+    timings.add(Stage::Parse, start);
     if !syntax_errors.is_empty() {
         return Err(syntax_errors);
     }
@@ -101,6 +103,7 @@ pub fn compile_attributed<R>(
     }
     typer.unpickled = (backend == crate::Backend::NativeWithTasty).then(Vec::new);
     let typed = typer.type_units(u, &mut ast, (&mut names, &mut fresh), &units, macros);
+    timings.include(&typer.timings);
     let mut typed = match typed {
         Ok(typed) => typed,
         Err(Fallback::Unsupported { what, at }) => {
@@ -127,11 +130,18 @@ pub fn compile_attributed<R>(
     let unpickled = typer.unpickled.take().unwrap_or_default().into_iter();
     let unpickled = unpickled.map(|(at, what)| format!("{what}{}", at_point(&located, at))).collect();
     let pickles = Pickles { classes: std::mem::take(&mut typed.pickles), refused: unpickled };
-    let mut in_backend = false;
-    let generate = |l: &mut crate::Lower, root| generate(l, root, pickles).inspect_err(|_| in_backend = true);
+    let (mut in_backend, mut codegen, start) = (false, Duration::ZERO, Started::now());
+    let generate = |l: &mut crate::Lower, root| {
+        let start = Started::now();
+        let out = generate(l, root, pickles).inspect_err(|_| in_backend = true);
+        codegen = start.elapsed();
+        out
+    };
     let trees = (&mut typed.tpd, &mut typed.diags);
     let lowered =
         crate::lower_trees(u, trees, typed.root, (&mut names, &mut fresh), sources, (backend, generate));
+    timings.add_duration(Stage::Codegen, codegen);
+    timings.add_duration(Stage::Lowering, start.elapsed().saturating_sub(codegen));
     if typed.diags.has_errors() {
         return Err(type_errors(&typed.diags, &located));
     }
@@ -147,28 +157,6 @@ pub fn compile_attributed<R>(
     Ok((out, typed.diags))
 }
 
-/// The refusal for the errors among `diags`, if any, in the files they are in, none if one of them
-/// has no position.
-fn type_errors(diags: &Diagnostics, sources: &Sources) -> Vec<Attributed> {
-    if !diags.has_errors() {
-        return Vec::new();
-    }
-    let errors = diags.items.iter().filter(|d| d.level == Level::Error);
-    let mut files: Vec<usize> =
-        errors.map(|d| d.offset.map(|o| sources.index(o))).collect::<Option<_>>().unwrap_or_default();
-    files.sort_unstable();
-    files.dedup();
-    vec![Attributed { refusal: refusal("type errors", diags, sources), files }]
-}
-
-/// The index of the file the point of `at` is in, if it has one in `sources`.
-fn file_at(sources: &Sources, at: syntax::ast::Span) -> Vec<usize> {
-    match at.exists() && !at.is_in_other_source() {
-        true => vec![sources.index(at.without_inlined_call().point())],
-        false => Vec::new(),
-    }
-}
-
 fn copy(f: &SourceFile) -> SourceFile {
     let mut copy = SourceFile::new(f.name.clone(), f.text.clone());
     copy.tasty_path.clone_from(&f.tasty_path);
@@ -177,28 +165,4 @@ fn copy(f: &SourceFile) -> SourceFile {
 
 fn refused(what: String) -> Refusal {
     Refusal { what, diags: Diagnostics::default() }
-}
-
-/// ` at FILE:LINE:COLUMN` of the point of `at`, if it has one in `sources`.
-pub fn at_point(sources: &Sources, at: syntax::ast::Span) -> String {
-    match at.exists() && !at.is_in_other_source() {
-        true => format!(" at {}", position(sources, at.without_inlined_call().point())),
-        false => String::new(),
-    }
-}
-
-/// `FILE:LINE:COLUMN` of `offset`, the line 1-based and the column 0-based, as dotty prints them.
-pub fn position(sources: &Sources, offset: Offset) -> String {
-    let (file, at) = sources.locate(offset);
-    format!("{}:{}:{}", file.name, file.offset_to_line(at) + 1, file.column(at))
-}
-
-/// A refusal `what` listing and holding the errors among `diags`, each with its position in `sources`.
-fn refusal(what: &str, diags: &Diagnostics, sources: &Sources) -> Refusal {
-    let items: Vec<Diagnostic> = diags.items.iter().filter(|d| d.level == Level::Error).cloned().collect();
-    let listed = items.iter().map(|d| {
-        let at = d.offset.map_or_else(String::new, |o| format!("{}: ", position(sources, o)));
-        format!("\n  {at}{}", d.message)
-    });
-    Refusal { what: format!("{what}:{}", listed.collect::<String>()), diags: Diagnostics { items } }
 }

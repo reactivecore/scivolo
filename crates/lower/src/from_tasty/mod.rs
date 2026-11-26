@@ -6,7 +6,7 @@
 mod java_types;
 mod source;
 
-use crate::units::at_point;
+use crate::attributed::at_point;
 use crate::{Backend, NirFile, Refusal};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use syntax::config::Config;

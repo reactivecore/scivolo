@@ -1,0 +1,58 @@
+//! Refusals of a unit attributed to its source files, and positions as refusals print them.
+
+use crate::Refusal;
+use syntax::diag::{Diagnostic, Diagnostics, Level};
+use syntax::source::{Offset, Sources};
+
+/// A refusal of a unit and the indices of the files it lies in, none if it lies in no file.
+pub struct Attributed {
+    pub refusal: Refusal,
+    pub files: Vec<usize>,
+}
+
+/// The refusal for the errors among `diags`, if any, in the files they are in, none if one of them
+/// has no position.
+pub fn type_errors(diags: &Diagnostics, sources: &Sources) -> Vec<Attributed> {
+    if !diags.has_errors() {
+        return Vec::new();
+    }
+    let errors = diags.items.iter().filter(|d| d.level == Level::Error);
+    let mut files: Vec<usize> =
+        errors.map(|d| d.offset.map(|o| sources.index(o))).collect::<Option<_>>().unwrap_or_default();
+    files.sort_unstable();
+    files.dedup();
+    vec![Attributed { refusal: refusal("type errors", diags, sources), files }]
+}
+
+/// The index of the file the point of `at` is in, if it has one in `sources`.
+pub fn file_at(sources: &Sources, at: syntax::ast::Span) -> Vec<usize> {
+    match at.exists() && !at.is_in_other_source() {
+        true => vec![sources.index(at.without_inlined_call().point())],
+        false => Vec::new(),
+    }
+}
+
+/// Makes a refusal `what` listing and holding the errors among `diags`, each with its position
+/// in `sources`.
+pub fn refusal(what: &str, diags: &Diagnostics, sources: &Sources) -> Refusal {
+    let items: Vec<Diagnostic> = diags.items.iter().filter(|d| d.level == Level::Error).cloned().collect();
+    let listed = items.iter().map(|d| {
+        let at = d.offset.map_or_else(String::new, |o| format!("{}: ", position(sources, o)));
+        format!("\n  {at}{}", d.message)
+    });
+    Refusal { what: format!("{what}:{}", listed.collect::<String>()), diags: Diagnostics { items } }
+}
+
+/// ` at FILE:LINE:COLUMN` of the point of `at`, if it has one in `sources`.
+pub fn at_point(sources: &Sources, at: syntax::ast::Span) -> String {
+    match at.exists() && !at.is_in_other_source() {
+        true => format!(" at {}", position(sources, at.without_inlined_call().point())),
+        false => String::new(),
+    }
+}
+
+/// `FILE:LINE:COLUMN` of `offset`, the line 1-based and the column 0-based, as dotty prints them.
+pub fn position(sources: &Sources, offset: Offset) -> String {
+    let (file, at) = sources.locate(offset);
+    format!("{}:{}:{}", file.name, file.offset_to_line(at) + 1, file.column(at))
+}

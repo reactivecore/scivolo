@@ -19,10 +19,12 @@ mod signatures;
 mod source_units;
 mod special;
 mod symbols;
+pub mod timings;
 pub mod tpd;
 mod typer;
 pub mod unpickle;
 mod unpickled_units;
+pub mod workers;
 
 use crate::ctx::Ctx;
 use crate::inlining::Macros;
@@ -90,6 +92,8 @@ pub struct Units {
     pub refused: Vec<(Span, String)>,
     /// The type errors of the last unit if it was refused for a construct it does not support.
     pub errors: Diagnostics,
+    /// The time spent indexing, typing bodies, pickling and finishing the units so far.
+    pub timings: timings::Timings,
 }
 
 impl Units {

@@ -13,13 +13,23 @@ pub struct Options {
     /// The warning dotty reports at the first warning where the `-Wconf` rules do not parse.
     pub wconf_warning: Option<String>,
     pub macros: macros::Settings,
+    /// The threads of `-Ybackend-parallelism N`, if given.
+    pub backend_parallelism: Option<usize>,
 }
+
+/// Dotty's option for the number of backend threads, followed by the number or a colon and it.
+const BACKEND_PARALLELISM: &str = "-Ybackend-parallelism";
+
+/// The largest number of threads dotty's `-Ybackend-parallelism` accepts.
+const MAX_BACKEND_PARALLELISM: usize = 16;
 
 impl Options {
     /// The settings given by `options`, which ignore options without effect on the code
     /// dotty generates that the frontend does not implement; else the first option the
     /// frontend does not implement.
     pub fn checked(options: &[&str]) -> Result<Options, String> {
+        let (backend_parallelism, options) = backend_parallelism(options)?;
+        let options = &options[..];
         let (wconf_fatal, wconf_warning) = match crate::wconf::actions(options) {
             Ok(actions) => (actions.into_iter().any(crate::wconf::is_error), None),
             Err(warning) => (false, Some(warning)),
@@ -31,8 +41,33 @@ impl Options {
             .copied()
             .filter(|o| !macros::Settings::reads(o) && (!no_code_effect(o) || Config::checked(&[o]).is_ok()))
             .collect();
-        Ok(Options { config: Config::checked(&rest)?, fatal, wconf_warning, macros })
+        Ok(Options { config: Config::checked(&rest)?, fatal, wconf_warning, macros, backend_parallelism })
     }
+}
+
+/// The number of the last `-Ybackend-parallelism` among `options`, and the others; refuses one
+/// without a number from 1 to 16, which dotty rejects.
+fn backend_parallelism<'a>(options: &[&'a str]) -> Result<(Option<usize>, Vec<&'a str>), String> {
+    let (mut threads, mut rest) = (None, Vec::new());
+    let mut args = options.iter().copied();
+    while let Some(arg) = args.next() {
+        let value = match arg.strip_prefix(BACKEND_PARALLELISM) {
+            Some("") => args.next(),
+            Some(colon) => colon.strip_prefix(':'),
+            None => {
+                rest.push(arg);
+                continue;
+            }
+        };
+        let n = value.and_then(|v| v.parse::<usize>().ok());
+        let in_range = n.filter(|n| (1..=MAX_BACKEND_PARALLELISM).contains(n));
+        let refused = || match arg == BACKEND_PARALLELISM {
+            true => format!("{arg} {}", value.unwrap_or_default()),
+            false => arg.to_owned(),
+        };
+        threads = Some(in_range.ok_or_else(refused)?);
+    }
+    Ok((threads, rest))
 }
 
 /// Whether option `o` cannot change the code of a program dotty compiles.
@@ -86,6 +121,19 @@ mod tests {
         let o = Options::checked(&["-Xmacro-settings:a,b", "-Yretain-trees"]).unwrap();
         assert!(o.macros.retain_trees);
         assert_eq!(o.macros.macro_settings, ["a", "b"]);
+    }
+
+    #[test]
+    fn reads_backend_parallelism() {
+        let threads = |o: &[&str]| Options::checked(o).map(|o| o.backend_parallelism);
+        assert_eq!(threads(&["-Ybackend-parallelism", "4", "-deprecation"]), Ok(Some(4)));
+        assert_eq!(threads(&["-Ybackend-parallelism:16"]), Ok(Some(16)));
+        assert_eq!(threads(&["-feature"]), Ok(None));
+        assert_eq!(
+            threads(&["-Ybackend-parallelism", "17"]).err().as_deref(),
+            Some("-Ybackend-parallelism 17")
+        );
+        assert_eq!(threads(&["-Ybackend-parallelism:0"]).err().as_deref(), Some("-Ybackend-parallelism:0"));
     }
 
     #[test]

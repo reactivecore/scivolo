@@ -104,7 +104,9 @@ impl Units {
             }
         }
         if let Some(kept) = self.kept_files(typer, files) {
+            let start = crate::timings::Started::now();
             self.pickle_files(typer, &kept, pickles);
+            self.timings.add(crate::timings::Stage::Pickling, start);
         }
         if let Some(root) = self.kept_root(typer, typed, files) {
             let refusals = typer.with_inlining(false, |i| i.run_all(root));
