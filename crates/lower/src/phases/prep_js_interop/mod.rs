@@ -73,7 +73,7 @@ pub fn check(l: &mut Lower, root: TNodeId) -> Result<()> {
         }
         out
     });
-    for (t, s) in defs.into_iter().rev() {
+    for (t, s) in defs {
         let at = l.tpd.span(t);
         js_names::check_internal(l, s);
         if l.u.is_class(s) && is_js_type(l, s) {
