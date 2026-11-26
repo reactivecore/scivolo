@@ -103,7 +103,7 @@ impl AnnotationOrigins {
     /// written one's span with that type, else with that annotation class (a class parameter's
     /// type of the class's type parameters); of an inferred type tree, a flow-typing cast's or an
     /// eta-expanded parameter's, the tree its right-hand side, qualifier or method parameter gives
-    /// (`of_tpt`).
+    /// (`of_tpt`); and whether dotty's inference drops `annotated` there (`of_type_arg`).
     pub fn of_type_tree(
         &self,
         u: &Universe,
@@ -111,22 +111,27 @@ impl AnnotationOrigins {
         tpt: TNodeId,
         annotated: TypeId,
         annot: TypeId,
-    ) -> Found {
+    ) -> (Found, bool) {
         match *tpd.tree(tpt) {
             T::TypeTree { inferred: false }
                 if !self.rhs_of.contains_key(&tpt) && !self.eta.contains_key(&tpt) =>
             {
-                (self.derived(tpd, tpt, |t, _| t == annotated))
-                    .or_else(|| self.derived(tpd, tpt, |_, a| tpd.get(a).tpe == Some(annot)))
+                let found = (self.derived(tpd, tpt, |t, _| t == annotated))
+                    .or_else(|| self.derived(tpd, tpt, |_, a| tpd.get(a).tpe == Some(annot)));
+                (found, false)
             }
-            _ => self.of_tpt(&Query { u, tpd, annotated }, tpt, MAX_HOPS),
+            _ => {
+                let q = Query { u, tpd, annotated, simplified: Default::default() };
+                let found = self.of_tpt(&q, tpt, MAX_HOPS);
+                (found, q.simplified.get())
+            }
         }
     }
 
     /// The annotation tree of `annotated` that expression `expr` gives, `Some(None)` if several
     /// may (a match selector's, for the types of its patterns).
     pub fn of_expr(&self, u: &Universe, tpd: &Tpd, expr: TNodeId, annotated: TypeId) -> Found {
-        self.of_rhs(&Query { u, tpd, annotated }, expr, MAX_HOPS)
+        self.of_rhs(&Query { u, tpd, annotated, simplified: Default::default() }, expr, MAX_HOPS)
     }
 
     /// The tree type tree `tpt` gives `q.annotated`, the whole of its type or a part: an
@@ -211,9 +216,11 @@ fn original(tpd: &Tpd, annot: TNodeId) -> TNodeId {
     tpd.copy_of(annot).unwrap_or(annot)
 }
 
-/// The annotated type an annotation tree is looked for, and the trees and types it is in.
+/// The annotated type an annotation tree is looked for, and the trees and types it is in;
+/// `simplified` set where dotty's inference drops it (`type_args`).
 pub struct Query<'a> {
     u: &'a Universe,
     tpd: &'a Tpd,
     annotated: TypeId,
+    simplified: std::cell::Cell<bool>,
 }

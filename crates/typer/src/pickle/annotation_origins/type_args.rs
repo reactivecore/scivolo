@@ -51,7 +51,11 @@ impl AnnotationOrigins {
 
     /// The tree inferred type argument `targ` gets `q.annotated` from, of the arguments of its
     /// call's first clause and the expected type, `Some(None)` if they give several, `None` if
-    /// `targ` is no inferred type argument.
+    /// `targ` is no inferred type argument. Sets `q.simplified` for an `@uncheckedVariance` the
+    /// arguments and the expected type give as different trees: dotty's bounds of the type
+    /// variable are then two annotated types, told apart by their annotation objects, so it stays
+    /// open and is instantiated simplified, without the annotation (`instanceType`), where one
+    /// tree reaching both bounds makes it their instance (`addOneBound.tryReplace`).
     pub fn of_type_arg(&self, q: &Query, targ: TNodeId, hops: usize) -> Option<Found> {
         let args = self.call_args.get(&targ).map(Vec::as_slice).unwrap_or_default();
         let pt = self.pts.get(&targ);
@@ -59,9 +63,15 @@ impl AnnotationOrigins {
             return None;
         }
         let Some(hops) = hops.checked_sub(1) else { return Some(Some(None)) };
-        let from_args = args.iter().map(|&a| self.of_rhs(q, a, hops));
-        let from_pt = pt.map(|&pt| self.of_tpt(q, pt, hops));
-        Some(from_args.chain(from_pt).fold(None, merge))
+        let from_args = args.iter().map(|&a| self.of_rhs(q, a, hops)).fold(None, merge);
+        let from_pt = pt.and_then(|&pt| self.of_tpt(q, pt, hops));
+        if let (Some(Some(a)), Some(Some(p))) = (from_args, from_pt)
+            && a != p
+            && q.is_unchecked_variance()
+        {
+            q.simplified.set(true);
+        }
+        Some(merge(from_args, from_pt))
     }
 
     /// The tree the inferred type arguments of type application `call` give, `Some(None)` if
@@ -69,6 +79,18 @@ impl AnnotationOrigins {
     pub fn of_inferred_type_args(&self, q: &Query, call: TNodeId, hops: usize) -> Found {
         let targs = inferred_type_args(q.tpd, call).into_iter();
         targs.map(|targ| self.of_tpt(q, targ, hops)).fold(None, merge)
+    }
+}
+
+impl Query<'_> {
+    /// Whether the annotated type looked for is annotated with `@uncheckedVariance`.
+    fn is_unchecked_variance(&self) -> bool {
+        match *self.u.ty(self.annotated) {
+            Type::Annotated(_, class) => {
+                self.u.sym_of(class).is_some_and(|c| self.u.full_name(c) == crate::defn::UNCHECKED_VARIANCE)
+            }
+            _ => false,
+        }
     }
 }
 
