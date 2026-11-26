@@ -32,7 +32,7 @@ object Outer {
 }
 
 object reflectiveinstantiation {
-  private val pkg = classOf[Plugin].getName.stripSuffix("Plugin")
+  private val pkg = getClass.getName.stripSuffix("reflectiveinstantiation$")
 
   private def unqualified(name: String): String = name.stripPrefix(pkg)
 
