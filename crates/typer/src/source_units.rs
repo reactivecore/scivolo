@@ -2,7 +2,9 @@
 
 use crate::ctx::Ctx;
 use crate::inlining::Macros;
+use crate::timings::Stage;
 use crate::{Fallback, Typed, Typer, Units, finish, typer};
+use std::time::Instant;
 use syntax::ast::{Ast, NodeId, Span, Tree};
 use syntax::diag::Diagnostics;
 use syntax::names::{FreshNames, Names};
@@ -44,6 +46,7 @@ impl Units {
         units: &[SourceUnit],
         macros: Option<&mut dyn Macros>,
     ) -> Result<Typed, Fallback> {
+        let start = Instant::now();
         let file_roots: Vec<Vec<NodeId>> = units
             .iter()
             .map(|unit| match *ast.tree(unit.root) {
@@ -83,6 +86,9 @@ impl Units {
         typer.check_split_companions();
         typer.complete_library_aliases();
         self.refused.extend(typer.take_refusals());
+        self.timings.add(Stage::Index, start);
+
+        let start = Instant::now();
         let mut typed = Vec::new();
         for (file, roots) in file_roots.iter().enumerate() {
             typer.enter_file(file);
@@ -92,7 +98,13 @@ impl Units {
         typer.typed_java_source_annotations(ctx);
         typer.check_well_known_uses();
         self.refused.extend(typer.take_refusals());
+        self.timings.add(Stage::Bodies, start);
+
+        let start = Instant::now();
+        let pickling = self.timings.get(Stage::Pickling);
         let unit = finish::root_package(&mut typer, &typed);
-        self.finish(typer, unit, &typed)
+        let finished = self.finish(typer, unit, &typed);
+        self.timings.add_outer(Stage::Finish, start, (Stage::Pickling, pickling));
+        finished
     }
 }

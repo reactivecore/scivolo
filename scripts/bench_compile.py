@@ -8,7 +8,8 @@ same sources and classpath, by scivolo-jvm, scivolo-lower (Native), scalac on a 
 and scalac WARM_RUNS times in one JVM (warm, scripts/ScalacWarm.java), each RUNS times, the tools
 alternating. Prints and writes to tmp/bench-compile/CODEBASE.md, per tool: files refused, the times
 scivolo typed the unit, wall and user+sys CPU seconds (min of the runs; warm: of the runs after
-WARMUP), CPU per file, peak RSS, and the ratios scalac / scivolo. The machine may be loaded: CPU
+WARMUP), CPU per file, peak RSS, and the ratios scalac / scivolo; then the wall seconds per stage
+of scivolo-jvm's fastest run, as its `--timings` prints them. The machine may be loaded: CPU
 time and minima are the numbers to read. A refused file is left out of the unit and the rest
 compiled again (lib.LEAVE_OUT, ADR 0116), so its codebase's scivolo times are not comparable.
 `compiler-accepted` and `compiler-half` are all and the first half of the compiler's files the last
@@ -143,12 +144,14 @@ CODEBASES = {"tasty-core": tasty_core, "upickle-core": upickle_core, "scalalib":
 @dataclass
 class Run:
     """One compilation: wall and CPU seconds, peak RSS in MB, files refused (None: the run failed),
-    the number of times scivolo typed the unit (None: scalac)."""
+    the number of times scivolo typed the unit (None: scalac), the seconds per stage scivolo-jvm's
+    `--timings` printed."""
     wall: float
     cpu: float
     rss: float
     refused: int | None
     typings: int | None = None
+    stages: dict = field(default_factory=dict)
 
 
 def counted(log):
@@ -156,6 +159,14 @@ def counted(log):
     lines = log.read_text(errors="replace").splitlines()
     typings = [int(m[1]) for l in lines if (m := re.fullmatch(r"typings: (\d+)", l))]
     return sum(len(refused_files(l)) for l in lines), sum(typings) if typings else None
+
+
+def stage_times(log):
+    """The seconds per stage of the `timing STAGE SECONDS` lines in file `log`, summed per stage."""
+    stages = {}
+    for m in re.finditer(r"^timing (\S+) ([\d.]+)$", log.read_text(errors="replace"), re.M):
+        stages[m[1]] = stages.get(m[1], 0) + float(m[2])
+    return stages
 
 
 def timed(cmd, cwd, env, log):
@@ -168,7 +179,7 @@ def timed(cmd, cwd, env, log):
     refused, typings = counted(log)
     ok = os.waitstatus_to_exitcode(status) == 0 or refused > 0
     rss = usage.ru_maxrss / (1 << 20 if sys.platform == "darwin" else 1 << 10)
-    return Run(wall, usage.ru_utime + usage.ru_stime, rss, refused if ok else None, typings)
+    return Run(wall, usage.ru_utime + usage.ru_stime, rss, refused if ok else None, typings, stage_times(log))
 
 
 def timed_all(cmds, cwd, env, log):
@@ -182,7 +193,7 @@ def timed_all(cmds, cwd, env, log):
     refused, typings = counted(log)
     refused += sum(files for r, files in runs if r.refused is None)
     return Run(sum(r.wall for r, _ in runs), sum(r.cpu for r, _ in runs), max(r.rss for r, _ in runs), refused,
-               typings)
+               typings, stage_times(log))
 
 
 def scalac_classpath():
@@ -202,7 +213,7 @@ def commands(c, out, cp):
     java = ["java", "-Xss8m", "-cp"]
     scalac = lambda tool: [*c.scalac, "-d", str(out / tool), *c.files]
     whole = len(c.files)
-    jvm = lambda: [([str(RELEASE / "scivolo-jvm"), lib.LEAVE_OUT, *c.jvm, "-d", str(out / "scivolo-jvm"), *c.files], whole)]
+    jvm = lambda: [([str(RELEASE / "scivolo-jvm"), lib.LEAVE_OUT, "--timings", *c.jvm, "-d", str(out / "scivolo-jvm"), *c.files], whole)]
     lower = lambda: [([str(RELEASE / "scivolo-lower"), lib.LEAVE_OUT, *c.lower, *c.files, str(out / "scivolo-lower")],
                       whole)]
     tools = {
@@ -227,7 +238,9 @@ def best(runs):
     ok = [r for r in runs if r.refused is not None]
     if not ok:
         return None
-    return Run(min(r.wall for r in ok), min(r.cpu for r in ok), min(r.rss for r in ok), ok[0].refused, ok[0].typings)
+    fastest = min(ok, key=lambda r: r.wall)
+    return Run(min(r.wall for r in ok), min(r.cpu for r in ok), min(r.rss for r in ok), ok[0].refused, ok[0].typings,
+               fastest.stages)
 
 
 def bench(name, runs):
@@ -260,9 +273,22 @@ def report(name, files, runs, results, out):
         typings = "" if r.typings is None else r.typings
         lines.append(f"| {tool} | {r.refused} | {typings} | {r.wall:.2f} | {r.cpu:.2f} | {r.cpu / files * 1000:.1f} "
                      f"| {r.rss:.0f} | {ratio(cold)} | {ratio(warm)} |")
+    lines += stage_table(results.get("scivolo-jvm"))
     text = "\n".join(lines) + "\n"
     (WORK / f"{name}.md").write_text(text)
     print(text)
+
+
+def stage_table(run):
+    """The lines of a table of the stages of scivolo-jvm's fastest `run`, wall seconds and share of
+    the run's total; none without `--timings` lines."""
+    if run is None or "total" not in run.stages:
+        return []
+    total = run.stages["total"]
+    lines = ["", "scivolo-jvm stages, fastest run (`--timings`):", "", "| stage | wall s | share |", "|---|--:|--:|"]
+    for stage, secs in run.stages.items():
+        lines.append(f"| {stage} | {secs:.2f} | {secs / total * 100 if total else 0:.1f} % |")
+    return lines
 
 
 if __name__ == "__main__":

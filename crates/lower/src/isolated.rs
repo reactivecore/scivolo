@@ -2,21 +2,25 @@
 //! need them.
 
 use crate::Refusal;
-use crate::units::{Attributed, compile_attributed};
+use crate::attributed::Attributed;
+use crate::units::compile_attributed;
+use std::time::Instant;
 use syntax::config::Config;
 use syntax::diag::Diagnostics;
 use syntax::source::SourceFile;
 use tasty::Universe;
 use typer::inlining::Macros;
+use typer::timings::{Stage, Timings};
 use typer::tpd::TNodeId;
 
-/// The output of the files a unit accepts, its warnings, the refusals of the others and the
-/// number of times the unit was typed.
+/// The output of the files a unit accepts, its warnings, the refusals of the others, the
+/// number of times the unit was typed and the time of its stages over all typings.
 pub struct Isolated<R> {
     pub out: R,
     pub diags: Diagnostics,
     pub refused: Vec<FileRefusal>,
     pub typings: usize,
+    pub timings: Timings,
 }
 
 /// A source file left out of a unit, why, and the typing that refused it, counted from 1.
@@ -56,13 +60,16 @@ pub fn compile_isolated<R>(
     let mut left_out = vec![false; files.len()];
     let mut refused = Vec::new();
     let mut typings = 0;
+    let mut timings = Timings::default();
     loop {
         typings += 1;
+        let start = Instant::now();
         let mut u = open();
+        timings.add(Stage::Open, start);
         let generate = (backend, &mut generate);
         let lent = macros.as_deref_mut().map(|m| m as &mut dyn Macros);
-        match compile_attributed(&mut u, &kept, cfg, lent, generate) {
-            Ok((out, diags)) => return Ok(Isolated { out, diags, refused, typings }),
+        match compile_attributed(&mut u, &kept, cfg, lent, generate, &mut timings) {
+            Ok((out, diags)) => return Ok(Isolated { out, diags, refused, typings, timings }),
             Err(mut refusals) => {
                 let before = refused.len();
                 for Attributed { refusal, files: at } in std::mem::take(&mut refusals) {

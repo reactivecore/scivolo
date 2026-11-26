@@ -2,6 +2,7 @@ mod inputs;
 mod javac;
 mod macro_vm;
 mod output;
+mod problems;
 mod report;
 
 use clap::Parser;
@@ -10,13 +11,16 @@ use jvmgen::ClassBytes;
 use lower::{FileRefusal, Isolated, Options, Refusal};
 use macro_vm::LazyVm;
 use macros::Macros;
+use problems::fail;
 use std::path::PathBuf;
+use std::time::Instant;
 use syntax::diag::Diagnostics;
+use typer::timings::{Stage, Timings};
 
 /// The JVM backend's generation of a lowered unit's class files.
 type Generate =
     fn(&mut lower::Lower, typer::tpd::TNodeId, lower::output::Pickles) -> lower::Result<Vec<ClassBytes>>;
-use syntax::source::{SourceFile, Sources};
+use syntax::source::SourceFile;
 use tasty::Universe;
 
 /// Compiles Scala files through the Rust frontend into JVM class files and TASTy files; the
@@ -71,6 +75,9 @@ struct Cli {
     /// for measurements only.
     #[arg(long)]
     scala2_report: bool,
+    /// Prints the wall time of each stage of the run to stderr, in seconds.
+    #[arg(long = "timings")]
+    print_timings: bool,
     /// The Scala and Java files.
     #[arg(required_unless_present = "scala2_report")]
     files: Vec<String>,
@@ -89,8 +96,10 @@ fn main() {
         zinc_api,
         leave_out_refused,
         scala2_report,
+        print_timings,
         files,
     } = Cli::parse();
+    let begun = Instant::now();
     let cp: Vec<PathBuf> = cp.into_iter().filter(|p| p.exists()).collect();
     let library = library_jars(scalalib).unwrap_or_else(|e| fail(&e));
     let scala_library = usize::from(!scalalib);
@@ -136,11 +145,11 @@ fn main() {
         LazyVm { vm: None, macro_cp, library: library.clone(), cp: cp.clone(), sources: copies, settings };
     let backend =
         (lower::Backend::Jvm, if zinc_api { jvmgen::unit_for_zinc as Generate } else { jvmgen::unit });
-    let message = |e: &Refusal| e.what.replace("\n  ", " ");
     let compiled =
         lower::compile_isolated(&mut open, &sources, config, Some(&mut runner as &mut dyn Macros), backend);
     let whole = compiled.is_err();
-    let Isolated { out: classes, refused, typings, diags } = compiled.unwrap_or_else(refused_whole);
+    let Isolated { out: classes, refused, typings, diags, mut timings } =
+        compiled.unwrap_or_else(refused_whole);
     let warnings = match nowarn {
         true => Diagnostics::default(),
         false => lower::with_wconf_warning(diags, wconf_warning),
@@ -154,50 +163,37 @@ fn main() {
         report::write(path, &run, fatal).unwrap_or_else(|e| fail(&e));
     }
     if whole {
-        fail(&message(&refused[0].refusal));
+        fail(&problems::message(&refused[0].refusal));
     }
     javac::check_clashes(&java_sources, classes.iter().map(|c| c.name.as_str())).unwrap_or_else(|e| fail(&e));
     let mut entries = output::entries(written);
+    let start = Instant::now();
     if accepted || leave_out_refused {
         output::write(&out, &entries, main_class.as_deref()).unwrap_or_else(|e| fail(&e));
     }
+    timings.add(Stage::Writing, start);
     if accepted && !java.is_empty() && !no_javac {
+        let start = Instant::now();
         let classpath: Vec<PathBuf> = library[..scala_library].iter().cloned().chain(cp).collect();
         let java_classes = javac::compile(&java, &out, &classpath).unwrap_or_else(|e| fail(&e));
+        timings.add(Stage::Javac, start);
         if !java_classes.is_empty() {
+            let start = Instant::now();
             entries.extend(java_classes.iter().map(|(name, bytes)| (name.clone(), &bytes[..])));
             output::write(&out, &entries, main_class.as_deref()).unwrap_or_else(|e| fail(&e));
+            timings.add(Stage::Writing, start);
         }
     }
-    if leave_out_refused {
-        eprintln!("typings: {typings}");
+    if print_timings {
+        timings.lines(begun.elapsed()).iter().for_each(|line| eprintln!("{line}"));
     }
-    for (i, r) in refused.iter().enumerate() {
-        if leave_out_refused && (i == 0 || refused[i - 1].typing != r.typing) {
-            eprintln!("typing {}", r.typing);
-        }
-        eprintln!("{}: {}", r.file, message(&r.refusal));
-    }
-    if let Some(message) = fatal {
-        let located = Sources::new(&sources).unwrap_or_else(|e| fail(&e));
-        for w in &warnings.items {
-            let at = w.offset.map_or_else(String::new, |o| format!("{}: ", lower::position(&located, o)));
-            eprintln!("warning: {at}{}", w.message);
-        }
-        fail(message);
-    }
-    if !refused.is_empty() {
-        std::process::exit(1);
-    }
+    let run = problems::Refused { refused: &refused, typings, leave_out_refused };
+    problems::report(&run, fatal, (&warnings, &sources));
 }
 
 /// The outcome of a unit refused as a whole for `refusal`.
 fn refused_whole(refusal: Refusal) -> Isolated<Vec<ClassBytes>> {
     let refused = vec![FileRefusal { file: String::new(), refusal, typing: 1 }];
-    Isolated { out: Vec::new(), diags: Diagnostics::default(), refused, typings: 1 }
-}
-
-fn fail(message: &str) -> ! {
-    eprintln!("{message}");
-    std::process::exit(1)
+    let timings = Timings::default();
+    Isolated { out: Vec::new(), diags: Diagnostics::default(), refused, typings: 1, timings }
 }
