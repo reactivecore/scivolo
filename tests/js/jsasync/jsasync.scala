@@ -15,5 +15,9 @@ object Jsasync {
     }
     p.`then`[Unit]((v: Int) => println(v))
     js.async(println("started"))
+    js.async {
+      val z = js.await(p)
+      println(s"unit block got $z")
+    }
   }
 }
