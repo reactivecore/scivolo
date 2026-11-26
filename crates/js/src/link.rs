@@ -57,7 +57,8 @@ impl ModuleKind {
 }
 
 /// Links the IR in directory `out` with the Scala.js libraries into `out/main.js` (`main.mjs` for
-/// an ES module), and the module of each other `moduleID` of a top-level export beside it, of
+/// an ES module; none when only other modules have code), and the module of each other `moduleID`
+/// of a top-level export beside it, of
 /// module kind `kind`, which runs the `main` method of class `main` on loading,
 /// if given (scala-cli's `ScalaJsLinker` with `--noStdlib`, `--moduleKind`, `-mm` and `--fastOpt`
 /// or `--fullOpt`). The linker checks the IR first. Refuses when the linker or a library is missing
