@@ -76,18 +76,21 @@ pub fn check(l: &mut Lower, root: TNodeId) -> Result<()> {
     for (t, s) in defs {
         let at = l.tpd.span(t);
         js_names::check_internal(l, s);
-        if l.u.is_class(s) && is_js_type(l, s) {
-            js_classes::check_class(l, t, s);
-        } else if l.u.is_class(s) && in_native_js_type(l, s) && !l.u.symbol(s).is_synthetic() {
-            let message = "Native JS traits, classes and objects cannot contain inner Scala traits, classes or objects (i.e., not extending js.Any)";
-            l.report_error(at, message);
-        }
         match (l.u.is_annotated(s, JS_NATIVE), l.u.is_class(s)) {
             (false, _) => check_non_native(l, s, at),
             (true, false) => members::check_native_member(l, t, s),
             (true, true) => check_native_class(l, t, s),
         }
         js_names::check(l, s);
+        if l.u.is_class(s) && is_js_type(l, s) {
+            js_classes::check_class(l, t, s);
+        } else if l.u.is_class(s) && in_native_js_type(l, s) && !l.u.symbol(s).is_synthetic() {
+            let message = "Native JS traits, classes and objects cannot contain inner Scala traits, classes or objects (i.e., not extending js.Any)";
+            l.report_error(at, message);
+        }
+        if l.u.is_class(s) && l.u.is_annotated(s, JS_NATIVE) {
+            members::check_members(l, t);
+        }
     }
     dynamic_literals::check(l, root);
     constructor_of::rewrite(l, root);
@@ -113,8 +116,8 @@ fn check_non_native(l: &mut Lower, s: SymbolId, at: Span) {
     }
 }
 
-/// Checks native class, object or trait `c` defined by `td` and its members, the errors on
-/// `@js.native` and the load spec annotations reported at the annotation.
+/// Checks native class, object or trait `c` defined by `td`, the errors on `@js.native` and
+/// the load spec annotations reported at the annotation.
 fn check_native_class(l: &mut Lower, td: TNodeId, c: SymbolId) {
     let at = l.tpd.span(td);
     let native_at = annotation_span(l, c, JS_NATIVE, at);
@@ -143,7 +146,6 @@ fn check_native_class(l: &mut Lower, td: TNodeId, c: SymbolId) {
     } else {
         check_load_spec(l, c, at);
     }
-    members::check_members(l, td);
 }
 
 /// Tells whether `s` is a member of a native JS type.
