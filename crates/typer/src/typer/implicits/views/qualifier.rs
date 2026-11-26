@@ -41,6 +41,9 @@ impl Typer<'_> {
         let args = self.viewed_args((prefix, syms), name, proto, ctx)?;
         let arg_ctx = self.protos[proto].ctx;
         let kept = self.kept_typed_args(proto, &args);
+        if kept.is_none() && !args.iter().all(|&a| is_plain_arg(self.ast, a)) {
+            return None;
+        }
         let (reported, uniques, counters) =
             (self.diags.items.len(), self.syms.uniques.clone(), self.fresh.counters());
         let ((fits, types), _, _) = self.forgetting_definitions(&args, |t| {
@@ -122,8 +125,9 @@ impl Typer<'_> {
 
     /// Finds the arguments of `proto` that `qualifier_view` checks `syms`, members `name` of
     /// `prefix`, against: `None` if it tries no view for them, as for a constructor, arguments
-    /// typed before but not kept by a failed call to them, not all literals or paths, or
-    /// arguments auto-tupled.
+    /// typed before but not kept by a failed call to them, sequence arguments, arguments auto-tupled,
+    /// or arguments not all literals or paths unless a failed call to overloaded `syms` keeps them
+    /// typed, as the block in `1 + { val x = 5; x * big }`.
     pub fn viewed_args(
         &mut self,
         (prefix, syms): (TypeId, &[SymbolId]),
@@ -132,9 +136,14 @@ impl Typer<'_> {
         ctx: Ctx,
     ) -> Option<Vec<NodeId>> {
         let args = self.untupled_args(proto, syms).unwrap_or_else(|| self.protos[proto].args.clone());
+        let p = &self.protos[proto];
+        let kept = p.typed.is_some() && self.late_views.kept_args(proto);
+        let keepable =
+            args == p.args && (kept || p.typed.is_none() && syms.len() > 1 && self.args_keepable(proto));
         if name == nme::CONSTRUCTOR
-            || (self.protos[proto].typed.is_some() && !self.late_views.kept_args(proto))
-            || !args.iter().all(|&a| is_plain_arg(self.ast, a) && !self.is_sequence_arg(a))
+            || (p.typed.is_some() && !kept)
+            || args.iter().any(|&a| self.is_sequence_arg(a))
+            || !(keepable || args.iter().all(|&a| is_plain_arg(self.ast, a)))
             || auto_tupled(self, (prefix, syms), args.len(), ctx)
         {
             return None;

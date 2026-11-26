@@ -51,15 +51,25 @@ impl Resolution {
         if let Some(typed) = &t.protos[proto].typed {
             return Ok(typed.clone());
         }
-        let args = t.protos[proto].args.clone();
-        let typed = match args.iter().any(|&a| is_function_literal(t, a)) {
-            true => self.typed_args(t, proto, alts)?,
-            false => t.trial_typed_args(proto, |t| self.typed_args(t, proto, alts))?,
+        let typed = match t.args_keepable(proto) {
+            false => self.typed_args(t, proto, alts)?,
+            true => t.trial_typed_args(proto, |t| self.typed_args(t, proto, alts))?,
         };
         t.protos[proto].typed = Some(typed.clone());
         Ok(typed)
     }
+}
 
+impl Typer<'_> {
+    /// Tells whether `pretyped_args` keeps the arguments of `proto` typed when a call to them is
+    /// tried and fails: none is a function literal, which it may type against a type the
+    /// alternatives give.
+    pub fn args_keepable(&self, proto: usize) -> bool {
+        !self.protos[proto].args.iter().any(|&a| is_function_literal(self, a))
+    }
+}
+
+impl Resolution {
     /// Types the arguments of `proto` for `pretyped_args`.
     fn typed_args(
         self,
