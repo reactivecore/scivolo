@@ -116,7 +116,27 @@ pub fn check_native_member(l: &mut Lower, stat: TNodeId, m: SymbolId) {
         l.report_error(span, "@JSBracketCall is not allowed on @js.native vals and defs");
     }
     check_rhs(l, stat, "@js.native members");
+    check_no_override(l, m, at);
     check_load_spec(l, m, at);
+}
+
+/// Reports native JS val or def `m` at `at` if it overrides or implements a member of a base
+/// class (dotty's `allOverriddenSymbols` check of `transformJSNativeValOrDefDef`).
+fn check_no_override(l: &mut Lower, m: SymbolId, at: syntax::ast::Span) {
+    let owner = l.u.symbol(m).owner.expect("a member's class");
+    let site = l.u.this_type(owner);
+    let name = l.u.symbol(m).name.clone();
+    for base in l.u.linearization(owner).into_iter().skip(1) {
+        let overridden = l.u.decls_named(base, &name).into_iter().find(|&d| {
+            l.u.symbol(d).kind.is_term() && !l.u.symbol(d).flags.has(PRIVATE) && l.u.matches(site, m, d)
+        });
+        if let Some(d) = overridden {
+            let verb = if l.u.is_deferred(d) { "implement" } else { "override" };
+            let full = l.u.full_name(d);
+            l.report_error(at, format!("An @js.native member cannot {verb} the inherited member {full}"));
+            return;
+        }
+    }
 }
 
 /// Whether every class enclosing `m` is a Scala object.
