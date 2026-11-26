@@ -3,8 +3,8 @@
 //! JS objects and the global scope (dotty's `genLoadModuleOrGlobalScope`, `genExprOrGlobalScope`,
 //! `ruleOutGlobalScope`, `genJSSelectOrGlobalRef`, `genJSMethodApplyOrGlobalRefApply`).
 
+use super::Gen;
 use super::refs::Qualifier;
-use super::{Gen, unsupported};
 use lower::{RESERVED_JS_IDENTIFIERS, Result, is_valid_js_global_ref_name};
 use sjsir::{Position, Tree, TreeKind, TreeOrJsSpread};
 use syntax::ast::Span;
@@ -145,7 +145,7 @@ impl Gen<'_, '_> {
     }
 
     /// The name of global reference `item`, a string literal of a JS identifier; another name is
-    /// one of dotty's errors and gives `None`. Refuses a name of other than ASCII characters.
+    /// one of dotty's errors and gives `None`.
     fn global_ref_name(&mut self, item: &Tree, what: GlobalUse, at: Span) -> Result<Option<String>> {
         let (reserved, doing) = match what {
             GlobalUse::Select => ("selection", "Selecting a field"),
@@ -158,9 +158,6 @@ impl Gen<'_, '_> {
             return Ok(None);
         };
         let name = name.to_string_lossy();
-        if !name.is_ascii() {
-            return unsupported(at, "a global reference of a non-ASCII name on Scala.js");
-        }
         if is_valid_js_global_ref_name(&name) {
             return Ok(Some(name));
         }
