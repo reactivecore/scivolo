@@ -2,8 +2,9 @@
 //! copiers return a tree whose parts and type are kept.
 
 use super::Typer;
+use super::pattern_tpts::same_trees;
 use crate::tpd::{TNodeId, Tree as T};
-use syntax::ast::{NodeId, Span, Tree as S};
+use syntax::ast::{Attrs, NodeId, Span, Tree as S};
 use tasty::{SymbolId, Type};
 
 impl Typer<'_> {
@@ -15,6 +16,19 @@ impl Typer<'_> {
     pub fn share_typed_again(&mut self, (tree, typed): (NodeId, TNodeId), first: TNodeId) {
         let written = WrittenParts { numbers: self.number_spans(tree), all: self.written_parts(tree) };
         self.share_part(typed, first, &written);
+    }
+
+    /// Marks `typed`, typed from untyped tree `tree` marked `TYPED_IN_PLACE`, and its parts as
+    /// copies of the tree typed first from `tree` if they have the same kinds, types and spans
+    /// (dotty's `withType` on a tree typed before).
+    pub fn share_typed_in_place(&mut self, tree: NodeId, typed: TNodeId) {
+        if !self.ast.attrs(tree).contains(Attrs::TYPED_IN_PLACE) {
+            return;
+        }
+        let first = *self.typed_in_place.entry(tree).or_insert(typed);
+        for (copy, of) in same_trees(&self.tpd, typed, first).unwrap_or_default() {
+            self.tpd.mark_copy(copy, of);
+        }
     }
 
     /// Marks typed tree `copy` as a copy of `of` if it and its parts are kept, else those of its

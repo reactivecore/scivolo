@@ -77,6 +77,10 @@ impl Attrs {
     pub const INFIX_OP: Attrs = Attrs(1 << 23);
     /// An infix operation whose right operand is a block or a match, not in parentheses.
     pub const INFIX_BLOCK_RIGHT: Attrs = Attrs(1 << 24);
+    /// A tree desugaring puts in several places that keeps its typed tree when typed again (the
+    /// `this.e` of an enum's `$values` and `valueOf`, the raw enum type `rawRef` gives, the
+    /// `ordinal` of `fromOrdinal`).
+    pub const TYPED_IN_PLACE: Attrs = Attrs(1 << 25);
 
     pub fn contains(self, a: Attrs) -> bool {
         self.0 & a.0 == a.0

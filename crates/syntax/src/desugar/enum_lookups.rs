@@ -40,6 +40,7 @@ impl Desugar<'_> {
     /// `$values`, `values` and `valueOf` over the value cases `values`.
     fn enum_scaffolding(&mut self, values: &[NodeId]) -> Vec<NodeId> {
         let raw = self.raw_enum_ref();
+        self.ast.add_attrs(raw, Attrs::TYPED_IN_PLACE);
         let array = self.array_literal(values, raw);
         let values_name = self.term(nme::DOLLAR_VALUES);
         let tpt = self.type_tree();
@@ -103,6 +104,7 @@ impl Desugar<'_> {
         let param = self.enum_param(nme::ORDINAL, "scala.Int");
         let raw = self.raw_enum_ref();
         let ordinal = self.ident(ordinal_name);
+        self.ast.add_attrs(ordinal, Attrs::TYPED_IN_PLACE);
         let to_string = self.term(nme::TO_STRING);
         let body = if !cached {
             let (_, throw) = self.lookup_throw(
