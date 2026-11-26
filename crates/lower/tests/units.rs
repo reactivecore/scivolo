@@ -42,6 +42,59 @@ fn sources_refer_to_each_other_and_errors_name_their_file() {
 }
 
 #[test]
+fn top_level_definitions_of_a_package_in_two_files_conflict() {
+    let Some(jars) = jars() else { return };
+    let compile = |a: &str, b: &str| {
+        let sources = [SourceFile::new("a.scala", a), SourceFile::new("b.scala", b)];
+        let mut u = Universe::open(&jars).unwrap();
+        lower::compile_sources(&mut u, &sources, Config::from_options(&[]), None)
+            .map(|_| ())
+            .map_err(|r| r.what)
+    };
+    let rejected = [
+        (
+            "def f(x: Int) = 1",
+            "def f(x: String) = 2\ndef g = f(1)",
+            "b.scala:2:4: f is already defined as method f in a.scala\n\nNote that overloaded methods",
+        ),
+        ("val v = 1", "def v = 2", "b.scala:2:4: v is already defined as value v in a.scala"),
+        ("object O", "def O = 1", "b.scala:2:4: O is already defined as object O in a.scala"),
+        (
+            "class C",
+            "def C = 3",
+            "b.scala:2:4: C clashes with class C in a.scala; the two must be defined together",
+        ),
+        ("class C", "type C", "b.scala:2:5: C is already defined as class C in a.scala"),
+        (
+            "given Int = 1",
+            "given Int = 2",
+            "b.scala:2:6: given_Int is already defined as given instance given_Int in a.scala",
+        ),
+        (
+            "package object q { def k = 1 }",
+            "package q {\n  def k = 2\n}",
+            "b.scala:3:6: k is already defined as method k in a.scala",
+        ),
+    ];
+    for (a, b, error) in rejected {
+        let (a, b) = (format!("package p\n{a}"), format!("package p\n{b}"));
+        let got = compile(&a, &b).expect_err(&b);
+        assert!(got.contains(error), "{a} / {b}: {got}");
+    }
+    compile("package p\ndef f(x: Int) = 1", "package p\nclass D\nobject D\ndef g = f(1)")
+        .expect("no conflict");
+    compile("package p\ndef f(x: Int) = 1\ndef f(x: String) = 2", "package q\ndef f = 3").expect("one group");
+    let one = SourceFile::new("one.scala", "package p\nclass C\ndef C = 3");
+    let mut u = Universe::open(&jars).unwrap();
+    let got = lower::compile_sources(&mut u, &[one], Config::from_options(&[]), None)
+        .map(|_| ())
+        .map_err(|r| r.what);
+    assert!(
+        got.expect_err("a class and a term").contains("one.scala:3:4: C clashes with class C in one.scala")
+    );
+}
+
+#[test]
 fn qualified_protected_members_are_read_inside_their_qualifier_without_accessors() {
     let Some(jars) = jars() else { return };
     let m = SourceFile::new("m.scala", "package p.q\nclass M(protected[p] var elems: Array[Long])");

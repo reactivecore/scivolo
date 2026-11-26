@@ -38,6 +38,7 @@ mod provisional;
 mod replaced_members;
 mod scala2_parents;
 mod split_companions;
+mod toplevel_conflicts;
 mod value_classes;
 
 use crate::ctx::{Ctx, Level};
@@ -120,7 +121,7 @@ impl Typer<'_> {
             Some(n) => [nme::CONSTRUCTOR, name_kinds::DEFAULT_GETTER, n].concat(),
             None => text,
         };
-        self.check_definition(tree, &text, kind, ctx, written);
+        let text = self.check_definition(tree, text, kind, ctx, written);
         let ctor = text == nme::CONSTRUCTOR;
         let within = self.ast.modifiers(mods).private_within.map(|q| self.text(q).to_owned());
         let within = within.map(|q| self.enclosing_class_named(ctx.owner, &q));

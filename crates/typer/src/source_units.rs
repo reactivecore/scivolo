@@ -69,6 +69,7 @@ impl Units {
             Typer::new(u, (ast, unit), (names, fresh), cfg, &mut self.syms).map_err(unsupported)?;
         typer.file_starts = units.iter().skip(1).map(|unit| unit.start).collect();
         typer.file_cfgs = units.iter().map(|unit| unit.cfg).collect();
+        typer.file_names = self.source_names.clone();
         typer.macros = macros.map(|m| m as &mut dyn Macros);
         let ctx = Ctx::root(&mut typer);
         for (file, roots) in file_roots.iter().enumerate() {

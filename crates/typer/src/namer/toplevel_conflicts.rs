@@ -1,0 +1,104 @@
+// Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
+//   compiler/src/dotty/tools/dotc/typer/Namer.scala
+//   compiler/src/dotty/tools/dotc/reporting/messages.scala
+//! Definitions of a package that conflict with one in another group of its top-level
+//! definitions (dotty's `Namer.checkNoConflict` for packages and package objects).
+
+use crate::ctx::Ctx;
+use crate::typer::Typer;
+use names::nme;
+use syntax::ast::NodeId;
+use syntax::ast::flags as f;
+use syntax::diag::{Message, MessageId};
+use tasty::{Kind, SymbolId};
+
+/// dotty's `AlreadyDefinedID`.
+const ALREADY_DEFINED: u16 = 161;
+
+impl Typer<'_> {
+    /// Reports dotty's `AlreadyDefined` for definition `tree` of `name` and `kind` in `ctx` if a
+    /// definition of this run with that name is in another group of top-level definitions of the
+    /// package: in the package itself or in another package object for a member of a package
+    /// object, in a package object for a member of a package. A class without a companion counts
+    /// as a term too, as dotty's constructor companion. `private` members of a named package
+    /// object do not conflict. Returns whether it reported.
+    pub fn check_toplevel_conflict(&mut self, tree: NodeId, name: &str, kind: Kind, ctx: Ctx) -> bool {
+        let owner = ctx.owner;
+        if name == nme::CONSTRUCTOR {
+            return false;
+        }
+        let groups = match self.u.symbol(owner).owner {
+            _ if self.u.symbol(owner).kind == Kind::Package => self.package_objects_of(owner, None),
+            Some(package) if self.u.is_package_object(owner) => {
+                let mut groups = vec![package];
+                groups.extend(self.package_objects_of(package, Some(owner)));
+                groups
+            }
+            _ => return false,
+        };
+        let is_type = !kind.is_term();
+        let Some(other) = groups.into_iter().find_map(|g| self.conflicting_in(g, name, is_type)) else {
+            return false;
+        };
+        let span = self.ast.span(tree);
+        let text = self.already_defined(name, is_type, other);
+        let id = MessageId { code: ALREADY_DEFINED, kind: "Naming", explained: false };
+        self.error_at(span, Message { text, id: Some(id) });
+        true
+    }
+
+    /// The package objects of this run in `package` but `except`.
+    fn package_objects_of(&self, package: SymbolId, except: Option<SymbolId>) -> Vec<SymbolId> {
+        let decls = &self.u.symbol(package).decls;
+        let objects =
+            decls.iter().copied().filter(|&d| self.syms.is_script(d) && self.u.is_package_object(d));
+        objects.filter(|&d| Some(d) != except).collect()
+    }
+
+    /// A definition of this run named `name` in `group`, a type if `is_type`, else a term or a
+    /// class without a companion in a package.
+    fn conflicting_in(&self, group: SymbolId, name: &str, is_type: bool) -> Option<SymbolId> {
+        let in_package = self.u.symbol(group).kind == Kind::Package;
+        let named: Vec<SymbolId> = (self.u.symbol(group).decls.iter().copied())
+            .filter(|&d| self.syms.is_script(d) && self.u.symbol(d).name == name)
+            .filter(|&d| in_package || !self.syms.flags_of(d).is(f::PRIVATE))
+            .collect();
+        let same = named.iter().copied().find(|&d| self.u.is_type_symbol(d) == is_type);
+        let companionless = || {
+            let class = named.iter().copied().find(|&d| self.u.is_class(d) && !self.u.is_module_class(d));
+            class.filter(|_| in_package && !is_type && same.is_none())
+        };
+        same.or_else(companionless)
+    }
+
+    /// dotty's `AlreadyDefined` text for `name` and `conflicting`, with the path of the file
+    /// `conflicting` is defined in, if known.
+    fn already_defined(&self, name: &str, is_type: bool, conflicting: SymbolId) -> String {
+        let s = self.u.symbol(conflicting);
+        let described = match self.u.is_module(conflicting) {
+            true => format!("object {}", s.name),
+            false => self.syms.described(self.u, conflicting),
+        };
+        let tree = self.syms.def_trees.get(&conflicting).copied();
+        let file = tree.and_then(|t| self.file_names.get(self.file_of(self.ast.span(t))));
+        let place = file.map_or(String::new(), |f| format!(" in {f}"));
+        if is_type == self.u.is_type_symbol(conflicting) {
+            let flags = self.syms.flags_of(conflicting);
+            let note = match () {
+                _ if flags.is(f::GIVEN) && name.starts_with("given_") => GIVEN_NOTE,
+                _ if s.kind == Kind::Def => OVERLOAD_NOTE,
+                _ => "",
+            };
+            format!("{name} is already defined as {described}{place}{note}")
+        } else {
+            format!("{name} clashes with {described}{place}; the two must be defined together")
+        }
+    }
+}
+
+/// dotty's note on a conflict with a method.
+const OVERLOAD_NOTE: &str =
+    "\n\nNote that overloaded methods must all be defined in the same group of toplevel definitions";
+
+/// dotty's note on a conflict with an anonymous given, without its example.
+const GIVEN_NOTE: &str = "\n\nProvide an explicit, unique name to given definitions,\nsince the names assigned to anonymous givens may clash.";
