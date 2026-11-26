@@ -17,6 +17,27 @@ impl Typer<'_> {
     /// error tree; `None` where dotty may find it, words the message otherwise, suggests a name, or
     /// types trees that typing skips after the error.
     pub fn not_found(&mut self, id: NodeId, name: TName, ctx: Ctx) -> Option<TNodeId> {
+        self.missing(id, name, None, ctx)
+    }
+
+    /// `MissingIdent` for identifier `id` named `name`, the function of an application to
+    /// arguments if `applied`, else to type arguments, that names neither a term nor a type in
+    /// `ctx` (dotty's `typedFunPart` reports the error of the identifier when no constructor
+    /// proxy is found); as [`Self::not_found`].
+    pub fn not_found_called(&mut self, id: NodeId, name: TName, applied: bool, ctx: Ctx) -> Option<TNodeId> {
+        self.missing(id, name, Some(applied), ctx)
+    }
+
+    /// The tree of identifier `id` named `name`, a function whose type names no class with
+    /// constructor proxies: the error of `typeChecks` code, else refused.
+    pub fn no_proxy(&mut self, id: NodeId, name: TName, ctx: Ctx) -> TNodeId {
+        let unbound = self.unbound_in_checked_code(id, name, ctx);
+        unbound.unwrap_or_else(|| self.unsupported(id, "constructor proxy"))
+    }
+
+    /// `MissingIdent` for `id` named `name`, the function of the applications around it if
+    /// `called`, to arguments if `called` holds `true`.
+    fn missing(&mut self, id: NodeId, name: TName, called: Option<bool>, ctx: Ctx) -> Option<TNodeId> {
         let text = self.text(name.name).to_owned();
         let plain = text.chars().next().is_some_and(|c| !c.is_ascii_digit())
             && text.chars().all(|c| c.is_alphanumeric() || c == '_');
@@ -25,10 +46,20 @@ impl Typer<'_> {
         }
         let root = self.enclosing_definition(id, ctx)?;
         let mut path = Vec::new();
-        if !path_to(self.ast, root, id, &mut path) || path.windows(2).any(|w| uncertain_edge(self.ast, w)) {
+        if !path_to(self.ast, root, id, &mut path) {
             return None;
         }
-        let message = self.missing_ident(&text, name.is_type, ctx)?;
+        let mut checked = &path[..];
+        while called.is_some()
+            && checked.len() >= 2
+            && is_function_of(self.ast, checked[checked.len() - 2], checked[checked.len() - 1])
+        {
+            checked = &checked[..checked.len() - 1];
+        }
+        if checked.windows(2).any(|w| uncertain_edge(self.ast, w)) {
+            return None;
+        }
+        let message = self.missing_ident(&text, name.is_type, called == Some(true), ctx)?;
         Some(self.error(id, message))
     }
 
@@ -124,6 +155,11 @@ pub fn uncertain_edge(ast: &Ast, w: &[NodeId]) -> bool {
         Tree::PatDef { .. } | Tree::Bind { .. } | Tree::Alternative { .. } => true,
         _ => false,
     }
+}
+
+/// Whether `child` is the function of application `parent`.
+fn is_function_of(ast: &Ast, parent: NodeId, child: NodeId) -> bool {
+    matches!(*ast.tree(parent), Tree::Apply { fun, .. } | Tree::TypeApply { fun, .. } if fun == child)
 }
 
 /// Whether `to` is `from` or under it; the trees from `from` to `to` pushed onto `path` if so.

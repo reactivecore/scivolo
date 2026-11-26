@@ -1,0 +1,3 @@
+List(Error(Not found: Optin - did you mean Option? or perhaps Option?,Optin(1),0,Typer))
+List(Error(Not found: zork,zork(1),0,Typer))
+List(Error(Not found: zork,zork[Int](1),0,Typer))

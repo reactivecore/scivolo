@@ -65,6 +65,7 @@ impl Typer<'_> {
         let alts: Vec<String> = qualifying[1..]
             .iter()
             .take_while(|(d, _)| *d == best)
+            .filter(|(_, n)| *n != first)
             .map(|(_, n)| format!("{prefix}{n}"))
             .collect();
         Some(super::errors::did_you_mean(&format!("{prefix}{first}"), &alts))
