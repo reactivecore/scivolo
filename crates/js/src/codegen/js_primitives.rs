@@ -29,6 +29,11 @@ enum JsPrimitive {
     LinkTimeIf,
     Async,
     Await,
+    /// `` js.`new`.target ``.
+    NewTarget,
+    /// `` js.`import`(specifier) ``.
+    Import,
+    ImportMeta,
     Throw,
     WrapAsThrowable,
     UnwrapFromThrowable,
@@ -46,7 +51,7 @@ enum JsPrimitive {
 }
 
 /// The Scala.js primitives: the object class and name of each method, and what it does.
-const PRIMITIVES: [(&str, &str, JsPrimitive); 29] = [
+const PRIMITIVES: [(&str, &str, JsPrimitive); 30] = [
     ("scala.scalajs.js.Dynamic$", "newInstance", JsPrimitive::DynNew),
     ("scala.scalajs.js.Array$", "apply", JsPrimitive::ArrCreate),
     ("scala.scalajs.js.package$", "typeOf", JsPrimitive::TypeOf),
@@ -55,9 +60,10 @@ const PRIMITIVES: [(&str, &str, JsPrimitive); 29] = [
     ("scala.scalajs.js.ConstructorTag$", "materialize", JsPrimitive::Refused),
     ("scala.scalajs.js.package$", "async", JsPrimitive::Async),
     ("scala.scalajs.js.package$", "await", JsPrimitive::Await),
-    ("scala.scalajs.js.new$", "target", JsPrimitive::Refused),
-    ("scala.scalajs.js.import$", "apply", JsPrimitive::Refused),
-    ("scala.scalajs.js.import$", "meta", JsPrimitive::Refused),
+    ("scala.scalajs.js.package$", "dynamicImport", JsPrimitive::Refused),
+    ("scala.scalajs.js.new$", "target", JsPrimitive::NewTarget),
+    ("scala.scalajs.js.import$", "apply", JsPrimitive::Import),
+    ("scala.scalajs.js.import$", "meta", JsPrimitive::ImportMeta),
     ("scala.scalajs.runtime.package$", "constructorOf", JsPrimitive::ConstructorOf),
     ("scala.scalajs.runtime.package$", "createInnerJSClass", JsPrimitive::CreateJsClass),
     ("scala.scalajs.runtime.package$", "createLocalJSClass", JsPrimitive::CreateJsClass),
@@ -86,7 +92,7 @@ const NATIVE_OUTSIDE_FACADE: &str = "js.native may only be used as stub implemen
 impl Gen<'_, '_> {
     /// Generates call `t` if it calls a Scala.js primitive (dotty's `genJSPrimitive`); `None`
     /// for another call, `stat` if it is a statement. `js.native` outside a facade is dotty's
-    /// error. Refuses `js.new.target` and imports.
+    /// error. Refuses `js.dynamicImport`.
     pub fn gen_js_primitive(&mut self, t: TNodeId, stat: bool) -> Result<Option<Tree>> {
         let T::Apply { fun, args } = *self.l.tpd.tree(t) else { return Ok(None) };
         let fun = self.called_fun(fun);
@@ -130,6 +136,9 @@ impl Gen<'_, '_> {
             JsPrimitive::LinkTimeIf => self.gen_link_time_if(t, &args, stat)?,
             JsPrimitive::Async => self.gen_async(args[0], at, &pos)?,
             JsPrimitive::Await => self.gen_await(&args, at, &pos)?,
+            JsPrimitive::NewTarget => self.gen_new_target(at, &pos),
+            JsPrimitive::Import => tree(TreeKind::JsImportCall(Box::new(self.gen_expr(args[0])?))),
+            JsPrimitive::ImportMeta => tree(TreeKind::JsImportMeta),
             JsPrimitive::Throw => unary(UnaryOp::Throw, self.gen_expr(args[0])?, &pos),
             JsPrimitive::WrapAsThrowable => unary(UnaryOp::WrapAsThrowable, self.gen_expr(args[0])?, &pos),
             JsPrimitive::UnwrapFromThrowable => {
