@@ -49,6 +49,24 @@ impl Stage {
     }
 }
 
+/// A point in time a stage started at; none where the platform has no clock
+/// (`wasm32-unknown-unknown`, the browser build), where every stage takes no time.
+#[derive(Clone, Copy, Debug)]
+pub struct Started(Option<Instant>);
+
+impl Started {
+    /// Reads the clock.
+    pub fn now() -> Started {
+        let clockless = cfg!(all(target_family = "wasm", target_os = "unknown"));
+        Started((!clockless).then(Instant::now))
+    }
+
+    /// The time since this start.
+    pub fn elapsed(self) -> Duration {
+        self.0.map_or(Duration::ZERO, |i| i.elapsed())
+    }
+}
+
 /// The wall time spent in each stage so far, summed over the typings of a unit.
 #[derive(Clone, Copy, Default, Debug)]
 pub struct Timings {
@@ -57,7 +75,7 @@ pub struct Timings {
 
 impl Timings {
     /// Adds the time since `start` to `stage`.
-    pub fn add(&mut self, stage: Stage, start: Instant) {
+    pub fn add(&mut self, stage: Stage, start: Started) {
         self.add_duration(stage, start.elapsed());
     }
 
@@ -68,7 +86,7 @@ impl Timings {
 
     /// Adds the time since `start` to `stage`, less the time stage `inner`, run within it, took
     /// meanwhile: `inner_before` is what `inner` had at `start`.
-    pub fn add_outer(&mut self, stage: Stage, start: Instant, (inner, inner_before): (Stage, Duration)) {
+    pub fn add_outer(&mut self, stage: Stage, start: Started, (inner, inner_before): (Stage, Duration)) {
         let inner_spent = self.get(inner).saturating_sub(inner_before);
         self.add_duration(stage, start.elapsed().saturating_sub(inner_spent));
     }
