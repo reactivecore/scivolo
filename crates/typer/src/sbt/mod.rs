@@ -92,16 +92,6 @@ pub struct MirrorUse {
     pub sum: bool,
 }
 
-/// A mirror the typer synthesized for class `class`, the sum mirror if `sum`, owned by `owner` at
-/// `at`.
-#[derive(Clone, Copy, Debug)]
-pub struct MirrorUse {
-    pub owner: SymbolId,
-    pub at: syntax::ast::Span,
-    pub class: SymbolId,
-    pub sum: bool,
-}
-
 /// The names and classes one class uses (dotty's `FoundDepsInClass`): each name with whether a
 /// match depends on the children of its sealed class.
 #[derive(Default)]
