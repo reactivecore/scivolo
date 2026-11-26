@@ -190,8 +190,8 @@ java -cp out:ref/libs/scala-library-3.9.0.jar Hello
 
 ### sbt
 
-The sbt 1.x plugin compiles a project's main Scala sources with `scivolo-jvm`; tests stay with
-dotty. The project needs `scalaVersion` 3.9.x.
+The sbt 1.x plugin compiles a project's main and test Scala sources with `scivolo-jvm`. The
+project needs `scalaVersion` 3.9.x.
 
 ```scala
 // project/plugins.sbt, after `just sbt-plugin-publish-local`

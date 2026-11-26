@@ -31,6 +31,8 @@ pub const REPEATED: &str = "scala.<repeated>";
 pub const SOME: &str = "scala.Some";
 pub const DYNAMIC: &str = "scala.Dynamic";
 pub const SELECTABLE: &str = "scala.Selectable";
+/// The class whose Scala 2 macros `s`, `f` and `raw` are entered.
+pub const STRING_CONTEXT: &str = "scala.StringContext";
 pub const FUNCTION0: &str = "scala.Function0";
 /// The class of functions above the library's arities, applied to an array of their arguments.
 pub const FUNCTION_XXL: &str = "scala.runtime.FunctionXXL";

@@ -139,7 +139,7 @@ impl Gen<'_, '_> {
 
     /// Whether a term owns `sym` directly or through classes, before local classes were lifted
     /// (dotty's `isLocal` at erasure).
-    fn is_local(&self, sym: SymbolId) -> bool {
+    pub fn is_local(&self, sym: SymbolId) -> bool {
         let mut s = sym;
         while let Some(o) = self.l.original_owner(s) {
             match self.l.u.symbol(o).kind {

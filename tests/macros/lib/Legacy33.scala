@@ -55,6 +55,15 @@ object Legacy:
     val p: Named & Shown = new Named with Shown { def name: String = "abc" }
     Expr(p.name.length)
 
+final class Located(val line: Int)
+
+trait LocatedMacro:
+  import scala.language.experimental.macros
+  inline implicit def generate: Located = new Located(42)
+  implicit def generate: Located = macro ???
+
+object Located extends LocatedMacro
+
 trait Named { def name: String }
 trait Shown { def name: Any }
 
