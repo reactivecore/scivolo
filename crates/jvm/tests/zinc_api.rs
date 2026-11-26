@@ -106,6 +106,17 @@ fn changes_the_hash_of_an_inline_method_with_its_body() {
 }
 
 #[test]
+fn names_a_constructor_as_its_uses_do() {
+    let before = "package h\nclass A(x: Int)\n";
+    let after = "package h\nclass A(x: Int, y: Int)\n";
+    let a = hashes("constructor", "before", &[], &[("A.scala", before)]);
+    let b = hashes("constructor", "after", &[], &[("A.scala", after)]);
+    let (a, b) = (class(&a, "h.A", "class"), class(&b, "h.A", "class"));
+    assert_ne!(member(a, "h;A;init;"), member(b, "h;A;init;"));
+    assert_eq!(member(a, "java;lang;Object;init;"), member(b, "java;lang;Object;init;"));
+}
+
+#[test]
 fn changes_the_hash_of_a_member_with_its_annotation_arguments() {
     let before = "package h\nclass A:\n  @deprecated(\"old\") def f: Int = 1\n  def g: Int = 1\n";
     let after = "package h\nclass A:\n  @deprecated(\"older\") def f: Int = 1\n  def g: Int = 1\n";

@@ -4,7 +4,7 @@
 use super::text::{body, modifiers, signature};
 use super::{ClassHashes, ExtractApi, NameHash, hash};
 use crate::Typer;
-use crate::sbt::zinc_names::class_name;
+use crate::sbt::zinc_names::{class_name, zinc_name};
 use crate::tpd::print::types;
 use std::collections::BTreeMap;
 use tasty::tags::{MACRO, PRIVATE, SEALED, TRAIT};
@@ -29,7 +29,7 @@ impl ExtractApi {
             if sym.flags.has(PRIVATE) || sym.kind == Kind::TypeParam {
                 continue;
             }
-            let key = (sym.name.clone(), sym.is_implicit());
+            let key = (zinc_name(typer.u, m).0, sym.is_implicit());
             let mut text = signature(typer.u, m);
             if declared.contains(&m) {
                 text.push_str(&annotations(typer, m));

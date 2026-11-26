@@ -24,8 +24,9 @@ use crate::tpd::{TNodeId, Tree};
 use rustc_hash::FxHashMap;
 use tasty::SymbolId;
 
-/// The hash of the signatures of the members named `name` of a class; `implicit` for the
-/// implicit or given ones (Zinc's `UseScope.Implicit`).
+/// The hash of the signatures of the members named `name` of a class, by the name a use of them
+/// records (`p;C;init;` for a constructor); `implicit` for the implicit or given ones (Zinc's
+/// `UseScope.Implicit`).
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub struct NameHash {
     pub name: String,
