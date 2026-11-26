@@ -2,7 +2,7 @@
 //   compiler/src/dotty/tools/dotc/sbt/ExtractDependencies.scala
 //   compiler/src/dotty/tools/dotc/transform/Inlining.scala
 
-use super::recorder::enclosing_class;
+use super::recorder::{enclosing_class, is_local};
 use super::type_deps::referenced_symbols;
 use super::zinc_names::zinc_name;
 use super::{Context, ExtractDependencies};
@@ -225,19 +225,6 @@ fn inheritance_context(u: &Universe, class: SymbolId) -> Context {
         true => Context::LocalInheritance,
         false => Context::Inheritance,
     }
-}
-
-/// Whether `s` is owned by a term, directly or through classes (dotty's `isLocal`).
-fn is_local(u: &Universe, s: SymbolId) -> bool {
-    let mut s = s;
-    while let Some(o) = u.symbol(s).owner {
-        match u.symbol(o).kind {
-            Kind::Package => return false,
-            k if k.is_term() => return true,
-            _ => s = o,
-        }
-    }
-    false
 }
 
 /// The name of import selector identifier `id`.

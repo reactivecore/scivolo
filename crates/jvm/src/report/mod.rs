@@ -5,12 +5,16 @@
 //! - `class PATH SOURCE [BINARY NAME]`: a class file written, its path from the output root;
 //!   under `--zinc-api`, for a class that is not local, its binary name and its name in Scala
 //!   (`p.O$.C` for `p/O$C`);
-//! - `api SOURCE NAME KIND TOP_LEVEL PUBLIC ABSTRACT BASES ANNOTATIONS`: under `--zinc-api`, the
-//!   part of a class's API that sbt's test discovery reads, the kind `class`, `trait` or
-//!   `object`, the base classes in linearization order as paths (`p.O.C`) and the annotation
-//!   classes by full name, each list's names separated by line feeds;
+//! - `api SOURCE NAME KIND TOP_LEVEL PUBLIC ABSTRACT BASES ANNOTATIONS SHELL PRIVATE MACRO`:
+//!   under `--zinc-api`, the part of a class's API that sbt's test discovery reads, the kind
+//!   `class`, `trait` or `object`, the base classes in linearization order as paths (`p.O.C`)
+//!   and the annotation classes by full name, each list's names separated by line feeds; then
+//!   the hashes of its shell and of a trait's private fields (`0` for a class) as 16 hexadecimal
+//!   digits, and whether it declares a macro (`typer::sbt::ExtractApi` says what they cover);
 //! - `def NAME PUBLIC MAIN ANNOTATIONS`: a method of the `api` record before it that carries
 //!   annotations or is a `main`;
+//! - `name NAME SCOPE HASH`: under `--zinc-api`, the hash of the signatures of the members named
+//!   `NAME` of the `api` record's class before it, in Zinc's `UseScope` `Default` or `Implicit`;
 //! - `dep FROM CONTEXT ON`: under `--zinc-api`, class `FROM` depends on class `ON` of the run's
 //!   sources, both by their names in Scala, the context Zinc's `DependencyContext`
 //!   (`DependencyByMemberRef`);
@@ -32,6 +36,8 @@ use std::path::{Path, PathBuf};
 use syntax::diag::{Diagnostic, Level};
 use syntax::source::{SourceFile, Sources};
 use typer::sbt::Dependencies;
+
+mod zinc;
 
 /// The tag of a problem record.
 const PROBLEM: &str = "problem";
@@ -71,7 +77,9 @@ pub fn write(path: &Path, run: &Run, failed: Option<&str>) -> Result<(), String>
             Some(n) => {
                 record(&mut out, &[CLASS, &path, source, &c.name.replace('/', "."), &n.name]);
                 if let Some(api) = &n.api {
-                    class_api(&mut out, source, &n.name, api);
+                    let hashes = zinc::hashes(run, &n.name, api.kind);
+                    class_api(&mut out, (source, &n.name), api, &zinc::api_fields(hashes));
+                    zinc::names(&mut out, hashes);
                 }
             }
             None => record(&mut out, &[CLASS, &path, source]),
@@ -80,7 +88,7 @@ pub fn write(path: &Path, run: &Run, failed: Option<&str>) -> Result<(), String>
             record(&mut out, &[MAIN, &c.name.replace('/', "."), source]);
         }
     }
-    dependencies(&mut out, run);
+    zinc::dependencies(&mut out, run);
     for d in run.warnings {
         problem(&mut out, run, &sources, d);
     }
@@ -93,8 +101,9 @@ pub fn write(path: &Path, run: &Run, failed: Option<&str>) -> Result<(), String>
     std::fs::write(path, out).map_err(|e| format!("writing {path:?}: {e}"))
 }
 
-/// Writes the `api` and `def` records of class `name` of `source`.
-fn class_api(out: &mut String, source: &str, name: &str, api: &ClassApi) {
+/// Writes the `api` and `def` records of class `name` of `source`, the `api` record ending in
+/// `hashes`.
+fn class_api(out: &mut String, (source, name): (&str, &str), api: &ClassApi, hashes: &[String; 3]) {
     let kind = match api.kind {
         ApiKind::Class => CLASS,
         ApiKind::Trait => "trait",
@@ -102,35 +111,12 @@ fn class_api(out: &mut String, source: &str, name: &str, api: &ClassApi) {
     };
     let flags = [api.top_level, api.public, api.is_abstract].map(|f| f.to_string());
     let (bases, annotations) = (api.bases.join(NAMES), api.annotations.join(NAMES));
-    record(out, &["api", source, name, kind, &flags[0], &flags[1], &flags[2], &bases, &annotations]);
+    let mut fields = vec!["api", source, name, kind, &flags[0], &flags[1], &flags[2], &bases, &annotations];
+    fields.extend(hashes.iter().map(String::as_str));
+    record(out, &fields);
     for d in &api.defs {
         let (public, main) = (d.public.to_string(), d.main.to_string());
         record(out, &["def", &d.name, &public, &main, &d.annotations.join(NAMES)]);
-    }
-}
-
-/// Writes the `dep`, `binary` and `use` records of the run.
-fn dependencies(out: &mut String, run: &Run) {
-    let (deps, entries) = run.deps;
-    for d in &deps.classes {
-        record(out, &["dep", &d.from, d.context.zinc_name(), &d.on]);
-    }
-    for d in &deps.binaries {
-        let on_jvm = d.origin.as_ref().and_then(|(entry, file)| Some((entries[*entry]?, file)));
-        let entry = on_jvm.map_or_else(String::new, |(path, file)| {
-            match path.is_dir() {
-                true => path
-                    .join(file.strip_suffix(".tasty").map_or_else(|| file.clone(), |f| format!("{f}.class"))),
-                false => path.clone(),
-            }
-            .to_string_lossy()
-            .into_owned()
-        });
-        record(out, &["binary", run.given[d.source], &d.from, d.context.zinc_name(), &d.binary, &entry]);
-    }
-    for u in &deps.used {
-        let scopes = if u.sealed { ["Default", "PatMatTarget"].join(NAMES) } else { "Default".to_owned() };
-        record(out, &["use", &u.class, &u.name, &scopes]);
     }
 }
 

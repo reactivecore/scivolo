@@ -5,10 +5,13 @@
 //! depends on and the names it uses (dotty's `ExtractDependencies`, with the inline expansions
 //! `Inlining` adds).
 
+mod api;
 mod collect;
 mod recorder;
 mod type_deps;
 mod zinc_names;
+
+pub use api::{ClassHashes, ExtractApi, NameHash};
 
 use crate::Typer;
 use crate::tpd::TNodeId;
@@ -70,12 +73,13 @@ pub struct UsedName {
     pub sealed: bool,
 }
 
-/// What Zinc learns of a unit's dependencies, sorted.
+/// What Zinc learns of a unit's dependencies, sorted, and of its classes' APIs.
 #[derive(Default, Debug)]
 pub struct Dependencies {
     pub classes: Vec<ClassDependency>,
     pub binaries: Vec<BinaryDependency>,
     pub used: Vec<UsedName>,
+    pub apis: Vec<ClassHashes>,
 }
 
 /// The names and classes one class uses (dotty's `FoundDepsInClass`): each name with whether a

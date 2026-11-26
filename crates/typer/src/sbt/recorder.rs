@@ -121,6 +121,19 @@ fn non_local_enclosing_class(u: &Universe, owner: SymbolId) -> Option<SymbolId> 
     Some(class)
 }
 
+/// Whether `s` is owned by a term, directly or through classes (dotty's `isLocal`).
+pub fn is_local(u: &Universe, s: SymbolId) -> bool {
+    let mut s = s;
+    while let Some(o) = u.symbol(s).owner {
+        match u.symbol(o).kind {
+            Kind::Package => return false,
+            k if k.is_term() => return true,
+            _ => s = o,
+        }
+    }
+    false
+}
+
 /// The class or package `s` is or is in, refinement classes skipped (dotty's `enclosingClass`).
 pub fn enclosing_class(u: &Universe, mut s: SymbolId) -> Option<SymbolId> {
     loop {

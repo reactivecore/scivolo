@@ -4,7 +4,7 @@
 use crate::Typer;
 use crate::inlining::Lent;
 use crate::pickle::Pickled;
-use crate::sbt::{Dependencies, ExtractDependencies};
+use crate::sbt::{Dependencies, ExtractApi, ExtractDependencies};
 use crate::tpd::TNodeId;
 use crate::{Fallback, Typed, Units};
 use syntax::ast::Span;
@@ -110,8 +110,12 @@ impl Units {
                 self.note(typer);
             }
         }
+        let mut apis = Vec::new();
         if let Some(kept) = self.kept_files(typer, files) {
             self.pickle_files(typer, &kept, out);
+            if deps.is_some() {
+                apis = ExtractApi::default().run(typer, &kept);
+            }
         }
         if let Some(root) = self.kept_root(typer, typed, files) {
             let refusals = typer.with_inlining(false, |i| i.run_all(root));
@@ -121,7 +125,7 @@ impl Units {
         if let (Some(deps), Some(kept)) = (&mut deps, self.kept_files(typer, files)) {
             deps.inlined(typer, &kept);
         }
-        deps.map(|d| d.finish(typer)).unwrap_or_default()
+        deps.map(|d| Dependencies { apis, ..d.finish(typer) }).unwrap_or_default()
     }
 
     /// Moves the typer's refusals into `refused`.
