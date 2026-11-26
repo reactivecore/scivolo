@@ -21,3 +21,14 @@ object Meters:
   extension (m: Double)
     def value: Double = m
     def plus(o: Double): Double = m + o
+
+object Parts:
+  extension [T](xs: List[T])
+    def second: T = xs.tail.head
+    def firstOr(d: T): T = xs.headOption.getOrElse(d)
+  extension (f: Int => Int)
+    def ap(i: Int): Int = f(i)
+    def ap2(i: Int): Int = f(f(i))
+  extension (xs: Int*)
+    def total: Int = xs.sum
+    def items: Int = xs.length

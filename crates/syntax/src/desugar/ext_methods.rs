@@ -15,7 +15,14 @@ impl Desugar<'_> {
         for &clause in &ext_paramss {
             for p in self.ast.items(clause).to_vec() {
                 if let Tree::ValDef { tpt, .. } = *self.ast.tree(p) {
-                    self.ast.add_attrs(tpt, Attrs::TYPED_IN_PLACE);
+                    let mut parts = Vec::new();
+                    self.ast.for_each_tree(tpt, &mut |n| {
+                        parts.push(n);
+                        true
+                    });
+                    for part in parts {
+                        self.ast.add_attrs(part, Attrs::TYPED_IN_PLACE);
+                    }
                 }
             }
         }

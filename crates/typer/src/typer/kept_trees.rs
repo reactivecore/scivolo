@@ -2,8 +2,7 @@
 //! copiers return a tree whose parts and type are kept.
 
 use super::Typer;
-use super::pattern_tpts::same_trees;
-use crate::tpd::{TNodeId, Tree as T};
+use crate::tpd::{TNodeId, Tpd, Tree as T};
 use syntax::ast::{Attrs, NodeId, Span, Tree as S};
 use tasty::{SymbolId, Type};
 
@@ -19,16 +18,14 @@ impl Typer<'_> {
     }
 
     /// Marks `typed`, typed from untyped tree `tree` marked `TYPED_IN_PLACE`, and its parts as
-    /// copies of the tree typed first from `tree` if they have the same kinds, types and spans
-    /// (dotty's `withType` on a tree typed before).
+    /// copies of those of the tree typed first from `tree` where they are typed in place (dotty's
+    /// `withType` and tree copiers on a tree typed before, see `share_in_place`).
     pub fn share_typed_in_place(&mut self, tree: NodeId, typed: TNodeId) {
         if !self.ast.attrs(tree).contains(Attrs::TYPED_IN_PLACE) {
             return;
         }
         let first = *self.typed_in_place.entry(tree).or_insert(typed);
-        for (copy, of) in same_trees(&self.tpd, typed, first).unwrap_or_default() {
-            self.tpd.mark_copy(copy, of);
-        }
+        share_in_place(&mut self.tpd, (typed, first), false);
     }
 
     /// Marks typed tree `copy` as a copy of `of` if it and its parts are kept, else those of its
@@ -143,6 +140,35 @@ fn typed_kind(tree: &T) -> PartKind {
         T::New { .. } => PartKind::New,
         _ => PartKind::Other,
     }
+}
+
+/// Marks typed tree `copy` and its parts as copies of `of`'s, each where it has the kind, type,
+/// symbol and span of `of`'s, is not a type tree the typer adds as a part (one dotty builds anew,
+/// e.g. the `Function1` of `Int => Int`) and all its parts are marked; whether `copy` is one
+/// tree with `of`.
+fn share_in_place(tpd: &mut Tpd, (copy, of): (TNodeId, TNodeId), part: bool) -> bool {
+    if copy == of {
+        return true;
+    }
+    let (copies, ofs) = (tpd.children(copy), tpd.children(of));
+    let (a, b) = (tpd.get(copy), tpd.get(of));
+    if std::mem::discriminant(&a.tree) != std::mem::discriminant(&b.tree) || copies.len() != ofs.len() {
+        return false;
+    }
+    let same = (a.tpe, a.sym, a.span) == (b.tpe, b.sym, b.span)
+        && !(part && matches!(a.tree, T::TypeTree { .. }))
+        && (!copies.is_empty() || a.tree == b.tree);
+
+    let mut parts = true;
+    for pair in copies.into_iter().zip(ofs) {
+        parts &= share_in_place(tpd, pair, true);
+    }
+
+    let shared = same && parts;
+    if shared {
+        tpd.mark_copy(copy, of);
+    }
+    shared
 }
 
 /// The source range of `s`.
