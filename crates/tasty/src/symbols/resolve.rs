@@ -51,10 +51,12 @@ impl Universe {
         }
     }
 
-    /// The package or class whose members a prefix selects.
+    /// The package or class whose members a prefix selects; a package read by name before it
+    /// was entered (a JDK package entered on demand) as the package entered since.
     fn prefix_owner(&mut self, prefix: TypeId) -> Option<SymbolId> {
         match *self.types.get(prefix) {
             Type::Package(p) => Some(p),
+            Type::PackageName(n) => self.package(self.name(n)),
             Type::This(c)
             | Type::Super(_, c)
             | Type::Refined(c, ..)

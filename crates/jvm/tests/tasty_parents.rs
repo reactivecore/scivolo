@@ -51,6 +51,11 @@ fn members_of_paths_typed_by_overridden_abstract_types_read_from_tasty_resolve()
 }
 
 #[test]
+fn a_conversion_in_the_scopes_of_both_sides_of_a_view_is_one_candidate() {
+    runs_against_tasty("viewscopeonce", "viewscope.Viewscopeonce");
+}
+
+#[test]
 fn classes_implement_the_parameters_of_traits_read_from_tasty() {
     runs_against_tasty("traitparams", "traitparams");
 }

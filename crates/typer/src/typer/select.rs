@@ -95,12 +95,18 @@ impl Typer<'_> {
                 && !name.is_type
                 && let Some(view) = match forced.take() {
                     Some(view) => Some(view),
-                    None if late => None,
-                    None => self.qualifier_view(qual, (qual_tpe, &syms), &text, pt, ctx),
+                    None => match self.shaped_args_view(qual, (qual_tpe, &syms), &text, pt, ctx) {
+                        Some(view) => Some(view),
+                        None if late => None,
+                        None => self.qualifier_view(qual, (qual_tpe, &syms), &text, pt, ctx),
+                    },
                 }
             {
                 match view {
                     QualifierView::Converted(q) => (qual, converted) = (q, true),
+                    QualifierView::Implicit(c) => {
+                        return self.implicit_extension_select(id, qual, c, name, pt, ctx);
+                    }
                     QualifierView::Extension => {
                         let call = self.extension_select(id, qual, name, pt, ctx);
                         let span = self.ast.span(id);
@@ -163,7 +169,7 @@ impl Typer<'_> {
                 {
                     return self.implicit_extension_select(id, qual, c, name, pt, ctx);
                 }
-                return self.extension_select(id, qual, name, pt, ctx);
+                return self.extension_or_view_select(id, qual, name, pt, ctx);
             }
             match self.viewed(qual, Goal::of_select(&text, pt), ctx) {
                 Ok(None) if !healed && self.gadt.narrowing(self.u) => {
