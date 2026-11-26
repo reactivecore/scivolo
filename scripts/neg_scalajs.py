@@ -2,8 +2,8 @@
 
 Usage: neg_scalajs.py DIR SCIVOLO_JS FILTER
 
-A file matches when scivolo-js reports errors on exactly the lines its `// error` markers name,
-as often as they name them, and, where a `.check` file records dotty's errors, each of them at
+A file matches when scivolo-js reports errors on exactly the lines its `// error` (and, under
+`-Werror`, `// warn`) markers name, as often as they name them, and, where a `.check` file records dotty's errors, each of them at
 dotty's line and column with dotty's first message line. Writes tmp/js/neg-scalajs/results.tsv
 (file, status, detail) and prints the counts.
 """
@@ -26,7 +26,7 @@ def expected_lines(path):
     lines = collections.Counter()
     with open(path, encoding="utf-8") as f:
         for i, line in enumerate(f, 1):
-            n = len(re.findall(r"//\s*error\b", line))
+            n = len(re.findall(r"//\s*(?:error|warn)\b", line))
             if n:
                 lines[i] += n
     return lines

@@ -7,6 +7,7 @@
 //! `ALONE`, linked alone with scala-js-ld to each module kind. Requires the programs of
 //! `tests/js/refused` refused as their first line says.
 
+mod neg;
 mod together;
 
 use std::collections::BTreeMap;
@@ -210,13 +211,17 @@ fn ir_difference(name: &str, out: &Path) -> Option<String> {
     None
 }
 
-/// Lists the directories of `tests/js` but `refused` and `users`, each with whether it holds
-/// dotty's IR.
+/// Lists the directories of `tests/js` but `refused`, `neg` and `users`, each with whether it
+/// holds dotty's IR.
 fn program_dirs() -> Vec<(String, bool)> {
     let entries = std::fs::read_dir(root().join("tests/js")).expect("tests/js");
     let mut out: Vec<(String, bool)> = entries
         .map(|e| e.expect("a directory entry").path())
-        .filter(|p| p.is_dir() && p.file_name().is_some_and(|n| n != REFUSED && n != USERS))
+        .filter(|p| {
+            p.is_dir()
+                && p.file_name()
+                    .is_some_and(|n| ![REFUSED, neg::NEG, USERS].contains(&n.to_str().unwrap_or_default()))
+        })
         .map(|p| (p.file_name().expect("a name").to_string_lossy().into_owned(), p.join("sjsir").is_dir()))
         .collect();
     out.sort();

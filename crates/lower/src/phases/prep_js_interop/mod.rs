@@ -63,6 +63,7 @@ pub fn check(l: &mut Lower, root: TNodeId) -> Result<()> {
         if let Tree::TypeDef { .. } | Tree::ValDef { .. } | Tree::DefDef { .. } = l.tpd.tree(t)
             && let Some(s) = l.tpd.sym(t)
             && (l.u.is_class(s) || !matches!(l.tpd.tree(t), Tree::TypeDef { .. }) && !l.u.is_module(s))
+            && !crate::phases::getters::is_setter(l, s)
         {
             out.push((t, s));
         }
