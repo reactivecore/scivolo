@@ -3,7 +3,8 @@
 //   compiler/src/dotty/tools/dotc/printing/RefinedPrinter.scala
 //   compiler/src/dotty/tools/dotc/printing/ReplPrinter.scala
 //! Paths and prefixes: the root and empty packages, `scala`, `java.lang`, `Predef` and REPL
-//! wrapper objects omitted as prefixes, of packages too (`collection.Seq`); package objects skipped.
+//! wrapper objects omitted as prefixes, of packages too (`collection.Seq`); package objects skipped;
+//! for Scala.js messages, the classes of Scala 2 libraries by their full names.
 
 use super::{Printer, simple};
 use crate::tags::OBJECT;
@@ -75,6 +76,54 @@ pub fn bare_classes(u: &mut Universe) -> FxHashSet<SymbolId> {
 }
 
 impl Printer<'_> {
+    /// Shows a reference to type `name`, symbol `s` if resolved, through `prefix` or else its
+    /// owners; under `scala2_full`, a class of a Scala 2 library in a package not omitted by its
+    /// full name, as dotty shows the package's `this` a Scala 2 signature refers through.
+    pub fn named(&mut self, prefix: Option<TypeId>, s: Option<SymbolId>, name: &str) -> String {
+        if let Some(s) = s {
+            let sym = self.u.symbol(s);
+            if sym.kind == Kind::TypeParam || self.bare.contains(&s) {
+                return simple(&sym.name).to_owned();
+            }
+            if sym.kind == Kind::Class && sym.flags.has(OBJECT) {
+                return format!("{}.type", self.symbol_path(prefix, s).shown);
+            }
+            if self.scala2_full
+                && let Some(full) = self.scala2_full_name(s)
+            {
+                return full;
+            }
+        }
+        let prefix = match (prefix, s) {
+            (Some(p), _) => self.prefix(p),
+            (None, Some(s)) => {
+                let path = self.owner_path(s);
+                prefix_text(path)
+            }
+            (None, None) => String::new(),
+        };
+        format!("{prefix}{}", simple(name))
+    }
+
+    /// The full name of class or type `s` if a Scala 2 library defines it in a package not
+    /// omitted or its package object.
+    fn scala2_full_name(&mut self, s: SymbolId) -> Option<String> {
+        let sym = self.u.symbol(s);
+        let owner = sym.owner?;
+        let o = self.u.symbol(owner);
+        let class = match (sym.kind, o.kind) {
+            (Kind::Class, Kind::Package) => s,
+            (Kind::Class | Kind::Type, Kind::Class) if is_package_object(&o.name) => owner,
+            _ => return None,
+        };
+        if !self.u.is_scala2(class) {
+            return None;
+        }
+        let name = sym.name.clone();
+        let owner = self.owner_path(s).full;
+        (!is_omitted(&owner)).then(|| join(&owner, &name))
+    }
+
     /// The text of prefix `p`, `.` included.
     pub fn prefix(&mut self, p: TypeId) -> String {
         let path = self.path(p);

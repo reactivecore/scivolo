@@ -123,7 +123,7 @@ fn shown(l: &mut Lower, site: TypeId, m: SymbolId, convention: &str, located: bo
     let name = s.name.clone();
     let owner = s.owner.expect("a member's owner");
     let info = l.u.member_info(site, m);
-    let mut info = scala_js_prefixed(&l.u.show_user(info));
+    let mut info = l.u.show_scala2_full(info);
     if kind == "method" && !info.starts_with(['(', '[', '=']) {
         info = format!("=> {info}");
     }
@@ -135,23 +135,4 @@ fn shown(l: &mut Lower, site: TypeId, m: SymbolId, convention: &str, located: bo
         false => String::new(),
     };
     format!("{kind} {name}{place} of type {info} called from JS as '{convention}'")
-}
-
-/// Spells the Scala.js types of `text` by their full names, `scala.scalajs.js.UndefOr`, as
-/// dotty shows the classes of a Scala 2 library.
-fn scala_js_prefixed(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut rest = text;
-    while let Some(i) = rest.find("scalajs.") {
-        let word_start =
-            i == 0 || !rest[..i].ends_with(|c: char| c.is_alphanumeric() || c == '.' || c == '_');
-        out.push_str(&rest[..i]);
-        if word_start {
-            out.push_str("scala.");
-        }
-        out.push_str("scalajs.");
-        rest = &rest[i + "scalajs.".len()..];
-    }
-    out.push_str(rest);
-    out
 }
