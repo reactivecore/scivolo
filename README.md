@@ -66,7 +66,7 @@ Headline numbers (macOS arm64, M4 Pro); every suite and gap is in
   `java -Xverify:all`.
 - **The Scala 3 compiler through the own frontend:** all 609 files compile in one run
   (`just compiler-jar`); the jar passes 1,618 of dotty's 1,618 `tests/run`, as the published
-  compiler does.
+  compiler does. Single-threaded, `scivolo-jvm` compiles it in 24.8 s, cold scalac in 30.5 s.
 - **Startup:** hello 7.5 ms from the heap snapshot; `moderate.scala` 48 ms edit-then-run
   (scala-cli: 360–520 ms, python3 startup: 18 ms).
 
