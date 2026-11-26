@@ -1161,6 +1161,31 @@ the release binaries, run from the repository root:
 
     - **Expected**: `B.p 1 s` twice (ours).
     - **Observed**: `[E007] Found: ("s" : String) Required: Int` at 15:19 and at 16:36.
+45. **A JUnit test class nested in a class fails `-scalajs` with an internal error** (dotty
+    3.9.0).
+    - `JUnitBootstrappers.genNewInstance` calls `New(testClass.typeRef, Nil)`, but after
+      `ExplicitOuter` the inner class's constructor takes the outer instance; `TypeAssigner`
+      reports the arity mismatch of that `Apply` as the compile error.
+    - Ours refuses the class: `a JUnit test class nested in a class or trait`
+      (`tests/js/refused/junitnested.scala`).
+    - **Reproduce**: `scala-cli compile --server=false -S 3.9.0 --js --js-version 1.22.0 bug.scala`
+
+      ```scala
+      //> using dep org.scala-js:scalajs-junit-test-runtime_2.13:1.22.0
+      import org.junit.Test
+
+      class Holder {
+        class InnerTests {
+          @Test def inner(): Unit = ()
+        }
+      }
+      ```
+
+    - **Expected**: a user-facing error that a test class cannot be an inner class, or none.
+    - **Observed**: `wrong number of arguments at repeatableAnnotations for ($outer: Holder):
+      Holder.this.InnerTests: (InnerTests#<init> : ($outer: Holder): Holder.this.InnerTests),
+      expected: 1, found: 0`.
+
 46. **A default argument of a JS class in a local class crashes the backend** (dotty 3.9.0,
     Scala.js 1.22.0, `JSExportsGen.genCallDefaultGetter`).
     - The default getter lives in the companion of `In`, an object of the local class `Out`;
@@ -1189,31 +1214,6 @@ the release binaries, run from the repository root:
     - **Expected**: `5`.
     - **Observed**: `java.lang.AssertionError: assertion failed: expected exactly one capture` at
       `JSExportsGen.genCallDefaultGetter(JSExportsGen.scala:743)`.
-
-45. **A JUnit test class nested in a class fails `-scalajs` with an internal error** (dotty
-    3.9.0).
-    - `JUnitBootstrappers.genNewInstance` calls `New(testClass.typeRef, Nil)`, but after
-      `ExplicitOuter` the inner class's constructor takes the outer instance; `TypeAssigner`
-      reports the arity mismatch of that `Apply` as the compile error.
-    - Ours refuses the class: `a JUnit test class nested in a class or trait`
-      (`tests/js/refused/junitnested.scala`).
-    - **Reproduce**: `scala-cli compile --server=false -S 3.9.0 --js --js-version 1.22.0 bug.scala`
-
-      ```scala
-      //> using dep org.scala-js:scalajs-junit-test-runtime_2.13:1.22.0
-      import org.junit.Test
-
-      class Holder {
-        class InnerTests {
-          @Test def inner(): Unit = ()
-        }
-      }
-      ```
-
-    - **Expected**: a user-facing error that a test class cannot be an inner class, or none.
-    - **Observed**: `wrong number of arguments at repeatableAnnotations for ($outer: Holder):
-      Holder.this.InnerTests: (InnerTests#<init> : ($outer: Holder): Holder.this.InnerTests),
-      expected: 1, found: 0`.
 
 ## Own frontend: parser, symbols, typer
 
