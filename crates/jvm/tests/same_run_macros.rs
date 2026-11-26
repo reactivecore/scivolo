@@ -18,9 +18,31 @@ fn root() -> PathBuf {
 
 /// Runs scivolo-jvm from the repository root on `files` into `out`.
 fn compile(out: &Path, files: &[&str]) -> Output {
+    compile_with(&[], out, files)
+}
+
+/// Runs scivolo-jvm from the repository root with options `args` on `files` into `out`.
+fn compile_with(args: &[&str], out: &Path, files: &[&str]) -> Output {
     let mut run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
-    run.current_dir(root()).arg("-d").arg(out).args(files);
+    run.current_dir(root()).args(args).arg("-d").arg(out).args(files);
     run.output().expect("running scivolo-jvm")
+}
+
+/// Under `--zinc-api` the files calling a macro of the run are refused, not compiled in a later
+/// run (#390); the file defining the macro is not.
+#[test]
+fn macros_called_in_their_run_are_refused_under_zinc_api() {
+    let out = root().join("tmp/jvm-test/samerunmacro-zinc");
+    let _ = std::fs::remove_dir_all(&out);
+    let run = compile_with(&["--zinc-api"], &out, &FILES);
+    assert!(!run.status.success(), "compiled under --zinc-api");
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    for file in &FILES[1..] {
+        assert!(stderr.contains(&format!("{file}: ")), "{file} not refused: {stderr}");
+    }
+    assert!(!stderr.contains(&format!("{}: ", FILES[0])), "Mac.scala refused: {stderr}");
+    assert!(stderr.contains("a macro implementation defined in the same run"), "{stderr}");
+    assert!(!out.with_extension("earlier").exists(), "a later run started");
 }
 
 /// A macro of Mac.scala called from Use.scala and from Later.scala, which Use.scala also calls:
