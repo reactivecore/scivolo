@@ -4,6 +4,7 @@
 //! Views on the qualifier of a call tried after the call failed (dotty's `typedApply` with
 //! `tryWithImplicitOnQualifier` as the fallback of `tryEither`).
 
+mod arg_outcomes;
 mod trial;
 mod unadapted;
 
@@ -12,6 +13,7 @@ use super::overloads::Unchosen;
 use super::{Pt, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
+use arg_outcomes::ArgOutcome;
 use rustc_hash::{FxHashMap, FxHashSet};
 use syntax::ast::NodeId;
 use tasty::{SymbolId, TypeId};
@@ -22,7 +24,7 @@ use unadapted::{Captured, Unadapted};
 /// those whose call failed while the outermost application open was typed; the prototypes of the
 /// calls tried that keep their typed arguments, those of one method that keep them before their
 /// adaptation, and of those failed that kept them; the argument and prototype whose typing is to
-/// record it before its adaptation, and that record.
+/// record it before its adaptation, and that record; how the arguments of the calls tried fared.
 #[derive(Default)]
 pub struct LateViews {
     calls: FxHashSet<NodeId>,
@@ -35,6 +37,7 @@ pub struct LateViews {
     kept: FxHashSet<usize>,
     capture: Option<(NodeId, usize)>,
     captured: Option<Captured>,
+    typed_args: FxHashMap<(usize, NodeId), ArgOutcome>,
 }
 
 /// A selection `qual.name` of members `syms` as seen from `prefix`, called with arguments.

@@ -58,18 +58,36 @@ impl Unadapted {
 }
 
 impl Typer<'_> {
-    /// Types `a`, a positional argument, against its parameter type `formal` as `arg_against`
-    /// does with `pre`, `a` typed before if any; if `a` is not typed yet, is argument `i` of
-    /// `proto` taken by value, and `start_keeping_unadapted` keeps the arguments of `proto`,
-    /// records `a` typed before its adaptation.
+    /// Types `a`, positional argument `i` of `proto`, against its parameter type `formal` as
+    /// `arg_against` does with `pre`, `a` typed before if any, and records how `a` fared; if `a` is not typed yet, is taken by value, and
+    /// `start_keeping_unadapted` keeps the arguments of `proto`, records `a` typed before its
+    /// adaptation.
     pub fn trial_arg_against(
         &mut self,
-        at: Option<(usize, usize)>,
+        (proto, i): (usize, usize),
+        by_name: bool,
         (a, pre): (NodeId, Option<TNodeId>),
         formal: TypeId,
         ctx: Ctx,
     ) -> TNodeId {
-        let (Some((proto, i)), None) = (at, pre) else { return self.arg_against(a, pre, formal, ctx) };
+        let before = self.arg_reports();
+        let arg = self.unadapted_arg_against((proto, i), by_name, (a, pre), formal, ctx);
+        self.note_typed_arg((proto, a), before);
+        arg
+    }
+
+    /// Types `a` as `trial_arg_against` does, without recording how it fared.
+    fn unadapted_arg_against(
+        &mut self,
+        (proto, i): (usize, usize),
+        by_name: bool,
+        (a, pre): (NodeId, Option<TNodeId>),
+        formal: TypeId,
+        ctx: Ctx,
+    ) -> TNodeId {
+        if by_name || pre.is_some() {
+            return self.arg_against(a, pre, formal, ctx);
+        }
         let Some(u) = self.late_views.unadapted.get_mut(&proto).filter(|u| !u.broken) else {
             return self.arg_against(a, None, formal, ctx);
         };

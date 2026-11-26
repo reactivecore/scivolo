@@ -44,7 +44,9 @@ impl Typer<'_> {
         let args = self.viewed_args((prefix, syms), name, proto, ctx)?;
         let arg_ctx = self.protos[proto].ctx;
         let kept = self.kept_typed_args(proto, &args);
-        if kept.is_none() && !args.iter().all(|&a| is_retypable_arg(self.ast, a)) {
+        if !self.args_retypable(proto, kept.is_some())
+            || kept.is_none() && !args.iter().all(|&a| is_retypable_arg(self.ast, a))
+        {
             return None;
         }
         let (reported, uniques, counters) =

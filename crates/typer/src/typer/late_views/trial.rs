@@ -54,6 +54,7 @@ impl CallTrial {
     /// them is the first change of the trial and reports nothing (dotty's `FunProto.typedArgs`
     /// typed in the prototype's `TyperState`, outside `tryEither`).
     pub fn start_keeping_args(t: &mut Typer<'_>, proto: usize) -> Self {
+        t.forget_typed_args(proto);
         t.late_views.trials.insert(proto, None);
         Self::start(t, proto)
     }
@@ -70,6 +71,7 @@ impl CallTrial {
     pub fn succeed(self, t: &mut Typer<'_>, proto: usize) {
         t.late_views.trials.remove(&proto);
         t.late_views.unadapted.remove(&proto);
+        t.forget_typed_args(proto);
     }
 
     /// Undoes what typing the call to the arguments of `proto` did, the definitions entered
