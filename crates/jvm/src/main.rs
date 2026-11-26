@@ -3,13 +3,13 @@ mod javac;
 mod macro_vm;
 mod output;
 mod report;
+mod suspended;
 
 use clap::Parser;
 use inputs::{library_jars, relative_path};
 use jvmgen::ClassBytes;
 use lower::{FileRefusal, Isolated, Options, Refusal};
 use macro_vm::LazyVm;
-use macros::Macros;
 use std::path::PathBuf;
 use syntax::diag::Diagnostics;
 
@@ -94,11 +94,11 @@ fn main() {
     let cp: Vec<PathBuf> = cp.into_iter().filter(|p| p.exists()).collect();
     let library = library_jars(scalalib).unwrap_or_else(|e| fail(&e));
     let scala_library = usize::from(!scalalib);
-    let jars = [&library[..], &cp].concat();
-    let on_the_jvm: Vec<usize> = (0..scala_library).chain(library.len()..jars.len()).collect();
     let (java, files): (Vec<&String>, Vec<&String>) = files.iter().partition(|f| javac::is_java(f));
     let java_sources = javac::parse(&java).unwrap_or_else(|e| fail(&e));
-    let mut open = || {
+    let mut open = |earlier: &[PathBuf]| {
+        let jars = [&library[..], earlier, &cp].concat();
+        let on_the_jvm: Vec<usize> = (0..scala_library).chain(library.len()..jars.len()).collect();
         let mut u = Universe::open(&jars).unwrap_or_else(|e| fail(&format!("opening the library: {e:?}")));
         u.set_jdk(classfile::Jdk::default());
         u.use_java_classfiles(&on_the_jvm)
@@ -108,13 +108,13 @@ fn main() {
             u.set_compiles_scala_library();
             u.set_jdk_17_view();
             if !cp.is_empty() {
-                u.set_same_run_jar(library.len());
+                u.set_same_run_jar(library.len() + earlier.len());
             }
         }
         u
     };
     if scala2_report {
-        open().scala2_report().iter().for_each(|line| println!("{line}"));
+        open(&[]).scala2_report().iter().for_each(|line| println!("{line}"));
         return;
     }
     let sources: Vec<SourceFile> = files
@@ -137,8 +137,8 @@ fn main() {
     let backend =
         (lower::Backend::Jvm, if zinc_api { jvmgen::unit_for_zinc as Generate } else { jvmgen::unit });
     let message = |e: &Refusal| e.what.replace("\n  ", " ");
-    let compiled =
-        lower::compile_isolated(&mut open, &sources, config, Some(&mut runner as &mut dyn Macros), backend);
+    let earlier = std::env::temp_dir().join(format!("scivolo-jvm-{}", std::process::id()));
+    let compiled = suspended::compile(&mut open, &sources, (config, backend), &mut runner, &earlier);
     let whole = compiled.is_err();
     let Isolated { out: classes, refused, typings, diags } = compiled.unwrap_or_else(refused_whole);
     let warnings = match nowarn {

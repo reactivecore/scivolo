@@ -7,6 +7,10 @@ use syntax::ast::constant::Constant;
 use syntax::diag::Level;
 use tasty::{SymbolId, TypeId};
 
+/// The refusal of a macro call whose implementation the unit defines: the build tool compiles
+/// the calling file after the others (dotty's `CompilationUnit.suspend`).
+pub const SUSPENDED: &str = "a macro implementation defined in the same run";
+
 /// An argument of a macro implementation: a quoted expression, a type, the `Quotes`, a literal or
 /// the elements of a repeated parameter.
 #[derive(Clone, Debug)]
