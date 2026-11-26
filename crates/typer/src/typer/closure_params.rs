@@ -25,7 +25,7 @@ impl Typer<'_> {
             return Ok(Some(self.typed_type(tpt, ctx)));
         }
         if let Some(t) = callee {
-            let t = self.from_repeated(t);
+            let t = self.seq_of_repeated(t);
             return Ok(Some(self.type_tree(t, self.ast.span(p).end_pos(), formal.is_some())));
         }
         let Some(formal) = formal else { return Ok(None) };
@@ -41,13 +41,13 @@ impl Typer<'_> {
             Ok(_) => return Err(self.unsupported(p, "parameter type left open by the expected type")),
             Err(what) => return Err(self.unsupported(p, what)),
         };
-        let formal = self.from_repeated(formal);
+        let formal = self.seq_of_repeated(formal);
         Ok(Some(self.type_tree(formal, self.ast.span(p).end_pos(), true)))
     }
 
     /// Translates repeated parameter type `T*` to `Seq[T]`, other types unchanged (dotty's
     /// `translateFromRepeated` to a `Seq`).
-    fn from_repeated(&mut self, t: TypeId) -> TypeId {
+    fn seq_of_repeated(&mut self, t: TypeId) -> TypeId {
         self.repeated_elem(t).and_then(|e| self.seq_of(e)).unwrap_or(t)
     }
 
