@@ -465,4 +465,9 @@ pub const PROGRAMS: &[Program] = &[
         "caselambdashapes",
         "case lambdas take the arity of the expected function, without a view on the qualifier",
     ),
+    program(
+        "viewparamclasses",
+        "viewparamclasses",
+        "conversions apply to arguments of a class other than their parameter's that conform to it",
+    ),
 ];

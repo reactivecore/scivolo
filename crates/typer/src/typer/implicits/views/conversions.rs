@@ -6,6 +6,7 @@
 use super::super::super::widening::widens;
 use super::super::super::{Pt, Typer};
 use super::super::candidates::{Candidate, INHERITED_THROUGH_PACKAGE, candidate_ref};
+use super::param_classes::takes_other_class;
 use super::view_kinds::{ViewKind, view_kind};
 use super::{Goal, ViewSearch};
 use crate::tpd::TNodeId;
@@ -28,6 +29,9 @@ impl ViewSearch<'_> {
         widen: bool,
     ) -> Result<TNodeId, &'static str> {
         let (tree, goal, ctx) = (self.tree, self.goal, self.ctx);
+        if takes_other_class(t, c, t.tpd.tpe(tree)) {
+            return Err("conversion of another type");
+        }
         let kind = view_kind(t, c);
         if kind == ViewKind::None {
             return Err("not a conversion");
