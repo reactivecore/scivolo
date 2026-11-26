@@ -37,12 +37,13 @@ impl LazyVm {
         out
     }
 
-    /// The VM, its missing classes lowered from the TASTy of the `--cp` entries against the
-    /// library with Scala Native's nativelib, which the lowering to NIR refers to.
+    /// The VM over the `--macro-cp` entries, then the `--cp` entries for their resources, its
+    /// missing classes lowered from the TASTy of the `--cp` entries against the library with
+    /// Scala Native's nativelib, which the lowering to NIR refers to.
     fn start(&self) -> Result<Vm, String> {
         let nir = libs::jars()?;
-        let classpath =
-            Classpath::with_jars(&self.macro_cp, &nir).map_err(|e| format!("{:?}: {e}", self.macro_cp))?;
+        let own = [&self.macro_cp[..], &self.cp[..]].concat();
+        let classpath = Classpath::with_jars(&own, &nir).map_err(|e| format!("{own:?}: {e}"))?;
         let mut vm = Vm::new(classpath).map_err(|e| format!("the macro VM: {e}"))?;
         let mut library = self.library.clone();
         let javalib =

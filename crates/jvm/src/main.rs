@@ -30,7 +30,8 @@ use tasty::Universe;
 #[derive(Parser)]
 #[command(name = "scivolo-jvm", version = version::VERSION)]
 struct Cli {
-    /// A jar or directory of TASTy and Java class files the sources see.
+    /// A jar or directory of TASTy and Java class files the sources see; left out if it does not
+    /// exist, as dotty leaves out a missing class path entry.
     #[arg(long)]
     cp: Vec<PathBuf>,
     /// A jar or directory of NIR files compiled before; macro calls run in a VM over the library's NIR,
@@ -90,6 +91,7 @@ fn main() {
         scala2_report,
         files,
     } = Cli::parse();
+    let cp: Vec<PathBuf> = cp.into_iter().filter(|p| p.exists()).collect();
     let library = library_jars(scalalib).unwrap_or_else(|e| fail(&e));
     let scala_library = usize::from(!scalalib);
     let jars = [&library[..], &cp].concat();

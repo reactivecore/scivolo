@@ -19,6 +19,8 @@ use tasty::{SymbolId, Type, TypeId};
 pub enum QualifierView {
     /// As a call of the extension methods in scope.
     Extension,
+    /// As a call of an extension method of this implicit value or companion object.
+    Implicit(super::super::candidates::Candidate),
     /// On the qualifier converted.
     Converted(TNodeId),
 }
