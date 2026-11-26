@@ -144,3 +144,13 @@ fn a_corrupt_file_is_reported_each_time_and_others_still_load() {
     assert_eq!(u.loaded_files(), 1);
     assert!(u.decls(p).is_err());
 }
+
+#[test]
+fn a_reference_through_a_package_read_by_name_resolves_in_the_package_entered_since() {
+    let Some(mut u) = stdlib() else { return };
+    let package = u.intern_name("scala.collection");
+    let prefix = u.intern_type(tasty::Type::PackageName(package));
+    let seq = u.intern_name("Seq");
+    let resolved = u.resolve(prefix, seq, true).expect("scala.collection.Seq");
+    assert_eq!(u.full_name(resolved), "scala.collection.Seq");
+}

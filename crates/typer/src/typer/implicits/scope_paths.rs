@@ -40,17 +40,23 @@ impl ImplicitScope {
     pub fn add_members(&mut self, t: &mut Typer<'_>, class: SymbolId, prefix: TypeId) {
         let key = static_form(t.u, prefix);
         for sym in implicit_members(t, class, true) {
-            let same = |u: &mut Universe, c: &Candidate| {
-                c.sym == sym && c.prefix.map(|p| static_form(u, p)) == Some(key)
-            };
-            if !self.implicits.iter().any(|c| same(t.u, c)) {
-                self.implicits.push(Candidate { sym, prefix: Some(prefix) });
-            }
+            self.add_implicit(t.u, Candidate { sym, prefix: Some(prefix) });
         }
         if let Some((p, sym)) = t.u.sym_ref(key)
             && !self.containers.contains(&Candidate { sym, prefix: p })
         {
             self.containers.push(Candidate { sym, prefix: p });
+        }
+    }
+
+    /// Adds candidate `c` unless the scope has it, also selected from another form of the same
+    /// static path (`p.O` and `O`).
+    pub fn add_implicit(&mut self, u: &mut Universe, c: Candidate) {
+        let key = c.prefix.map(|p| static_form(u, p));
+        let same =
+            |u: &mut Universe, d: &Candidate| d.sym == c.sym && d.prefix.map(|p| static_form(u, p)) == key;
+        if !self.implicits.iter().any(|d| same(u, d)) {
+            self.implicits.push(c);
         }
     }
 
@@ -103,10 +109,14 @@ fn union_without_common_implicits(t: &mut Typer<'_>, tpe: TypeId) -> bool {
     }
 }
 
-/// Reference `t` to a member of a package through the package, as `type_ref` refers to it.
+/// Reference `t` to a member of a package, through the package or without a prefix, as
+/// `type_ref` refers to it.
 fn static_form(u: &mut Universe, t: TypeId) -> TypeId {
     match *u.ty(t) {
         Type::Sym(Some(p), s) if matches!(u.ty(p), Type::Package(_)) => crate::defn::type_ref(u, s),
+        Type::Sym(None, s) if u.symbol(s).owner.is_some_and(|o| u.symbol(o).kind == tasty::Kind::Package) => {
+            crate::defn::type_ref(u, s)
+        }
         _ => t,
     }
 }

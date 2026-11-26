@@ -20,6 +20,8 @@ use tasty::{SymbolId, Type, TypeId};
 pub enum QualifierView {
     /// As a call of the extension methods in scope.
     Extension,
+    /// As a call of an extension method of this implicit value or companion object.
+    Implicit(super::super::candidates::Candidate),
     /// On the qualifier converted.
     Converted(TNodeId),
 }
@@ -38,6 +40,12 @@ impl Typer<'_> {
         ctx: Ctx,
     ) -> Option<QualifierView> {
         let Pt::Fun(proto) = pt else { return None };
+        if name != nme::CONSTRUCTOR
+            && self.protos[proto].typed.is_none()
+            && let Some(view) = self.shaped_args_view(qual, (prefix, syms), name, proto, ctx)
+        {
+            return Some(view);
+        }
         let args = self.viewed_args((prefix, syms), name, proto, ctx)?;
         let arg_ctx = self.protos[proto].ctx;
         let (reported, uniques, counters) =

@@ -15,7 +15,9 @@ impl ViewSearch<'_> {
     pub fn scope(&self, t: &mut Typer<'_>, from: TypeId) -> Result<ImplicitScope, &'static str> {
         let mut scope = ImplicitScope::of(t, from)?;
         if let Goal::Conform(pt) = self.goal {
-            scope.implicits.extend(t.implicit_scope(pt)?);
+            for c in t.implicit_scope(pt)? {
+                scope.add_implicit(t.u, c);
+            }
         }
         if let Some(name) = self.goal.member()
             && scope.implicits.iter().any(|c| {

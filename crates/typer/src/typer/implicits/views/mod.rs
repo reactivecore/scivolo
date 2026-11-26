@@ -14,6 +14,7 @@ mod open_views;
 mod plain_args;
 mod qualifier;
 mod root_members;
+mod shaped_args;
 mod view_kinds;
 mod view_scope;
 mod widened;

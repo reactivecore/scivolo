@@ -255,3 +255,4 @@ sharedlifts
 extensionfallback
 notgiveninner
 dependentconversion
+shapedextension

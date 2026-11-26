@@ -101,6 +101,9 @@ impl Typer<'_> {
             {
                 match view {
                     QualifierView::Converted(q) => (qual, converted) = (q, true),
+                    QualifierView::Implicit(c) => {
+                        return self.implicit_extension_select(id, qual, c, name, pt, ctx);
+                    }
                     QualifierView::Extension => {
                         let call = self.extension_select(id, qual, name, pt, ctx);
                         let span = self.ast.span(id);
