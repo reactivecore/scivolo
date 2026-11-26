@@ -100,7 +100,10 @@ impl ViewSearch<'_> {
         let result = t.zonk(result);
         t.tpd.get_mut(converted).tpe = Some(result);
         if let Some(name) = goal.member()
-            && !t.type_members(result, name).iter().any(|&m| !t.u.symbol(m).is_private())
+            && !t
+                .type_members(result, name)
+                .into_iter()
+                .any(|m| !t.u.symbol(m).is_private() && t.is_accessible_from(m, Some(result), ctx))
         {
             return Err("conversion to another type");
         }
