@@ -49,6 +49,32 @@ fn nested_calls_failing_before_a_qualifier_view() {
     assert!(sixteen < 3 * eight, "took {eight} steps at depth 8, {sixteen} at depth 16");
 }
 
+/// The subtype steps of typing `depth` nested calls of one method `add` whose innermost argument
+/// needs a view on the qualifier, as `M(1).add(M(2).add(w))` with `w: W` and a view `M => W`.
+fn nested_single_view_steps(depth: usize) -> Option<u64> {
+    let mut e = "w".to_owned();
+    for i in 0..depth {
+        e = format!("M({i}).add({e})");
+    }
+    steps(&format!(
+        "import scala.language.implicitConversions\n\
+         class M(val n: Int):\n  def add(o: M): M = M(n + o.n)\n\
+         class W(val n: Int):\n  def add(o: W): W = W(n + o.n)\n\
+         object M:\n  implicit def toW(m: M): W = W(m.n)\n\
+         object Nested:\n  val w = W(5)\n  val n = {e}\n"
+    ))
+}
+
+/// Nested calls of one method failing before a qualifier view, typed in steps linear in their
+/// depth.
+#[test]
+fn nested_single_method_calls_failing_before_a_qualifier_view() {
+    let (Some(eight), Some(sixteen)) = (nested_single_view_steps(8), nested_single_view_steps(16)) else {
+        return;
+    };
+    assert!(sixteen < 3 * eight, "took {eight} steps at depth 8, {sixteen} at depth 16");
+}
+
 /// A parameter typed by a union of a type parameter and 24 case classes and objects, erased
 /// within a time budget.
 #[test]

@@ -35,10 +35,10 @@ pub struct TyperMark {
 /// The arguments of a call typed while the call was tried, as the first change of the trial:
 /// the state after, and the trees under them that typing defined nothing for.
 pub struct TrialArgs {
-    before: TyperMark,
-    after: TyperMark,
-    typed: Vec<Option<TNodeId>>,
-    fresh: Vec<NodeId>,
+    pub before: TyperMark,
+    pub after: TyperMark,
+    pub typed: Vec<Option<TNodeId>>,
+    pub fresh: Vec<NodeId>,
 }
 
 impl CallTrial {
@@ -69,13 +69,16 @@ impl CallTrial {
     /// Ends the trial of a call that did not fail.
     pub fn succeed(self, t: &mut Typer<'_>, proto: usize) {
         t.late_views.trials.remove(&proto);
+        t.late_views.unadapted.remove(&proto);
     }
 
     /// Undoes what typing the call to the arguments of `proto` did, the definitions entered
-    /// under them forgotten; if `start_keeping_args` began the trial and typing the arguments was
-    /// its first change, only what came after that.
+    /// under them forgotten; if `start_keeping_args` or `start_keeping_unadapted` began the trial
+    /// and typing the arguments was its first change, only what came after that.
     pub fn undo(self, t: &mut Typer<'_>, proto: usize) {
+        let unadapted = t.late_views.unadapted.remove(&proto).and_then(|u| u.finished(&self.proto.args));
         let kept = t.late_views.trials.remove(&proto).flatten();
+        let kept = unadapted.or(kept);
         let Some(args) = kept.filter(|a| a.before.is_same(&self.state)) else {
             self.state.restore(t);
             t.protos[proto] = self.proto;
@@ -103,7 +106,7 @@ impl Typer<'_> {
         let before = TyperMark::take(self);
         let typed = f(self)?;
         let after = TyperMark::take(self);
-        if after.diags == before.diags && after.unsupported == before.unsupported {
+        if after.reports_nothing_since(&before) {
             let p = &self.protos[proto];
             let args: Vec<NodeId> = p.args.iter().chain(p.dual.iter().flatten()).copied().collect();
             let fresh = self.undefined_trees(&args);
@@ -125,7 +128,8 @@ impl Typer<'_> {
 }
 
 impl TyperMark {
-    fn take(t: &Typer<'_>) -> Self {
+    /// Records the typer's current state.
+    pub fn take(t: &Typer<'_>) -> Self {
         TyperMark {
             diags: t.diags.items.len(),
             unsupported: t.unsupported.clone(),
@@ -145,8 +149,13 @@ impl TyperMark {
         t.fresh.reset_counters(self.counters);
     }
 
+    /// Tells whether nothing was reported or refused between `before` and `self`.
+    pub fn reports_nothing_since(&self, before: &TyperMark) -> bool {
+        self.diags == before.diags && self.unsupported == before.unsupported
+    }
+
     /// Tells whether nothing a trial undoes changed between `self` and `other`.
-    fn is_same(&self, other: &TyperMark) -> bool {
+    pub fn is_same(&self, other: &TyperMark) -> bool {
         let lazies = |m: &TyperMark| -> Vec<_> {
             m.dictionary.0.iter().map(|l| (l.tpe, l.number, l.rhs, l.refs.len())).collect()
         };

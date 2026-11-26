@@ -12,8 +12,8 @@ impl Typer<'_> {
     /// Finds the arguments of `proto` that `qualifier_view` checks `syms`, members `name` of
     /// `prefix`, against: `None` if it tries no view for them, as for a constructor, arguments
     /// typed before but not kept by a failed call to them, sequence arguments, arguments
-    /// auto-tupled, or arguments not all literals or paths unless a failed call to overloaded
-    /// `syms` keeps them typed, as the block in `1 + { val x = 5; x * big }`.
+    /// auto-tupled, or arguments not all literals or paths unless a failed call to `syms` may
+    /// keep them typed, as the block in `1 + { val x = 5; x * big }`.
     pub fn viewed_args(
         &mut self,
         (prefix, syms): (TypeId, &[SymbolId]),
@@ -24,8 +24,7 @@ impl Typer<'_> {
         let args = self.untupled_args(proto, syms).unwrap_or_else(|| self.protos[proto].args.clone());
         let p = &self.protos[proto];
         let kept = p.typed.is_some() && self.late_views.kept_args(proto);
-        let keepable =
-            args == p.args && (kept || p.typed.is_none() && syms.len() > 1 && self.args_keepable(proto));
+        let keepable = args == p.args && (kept || p.typed.is_none() && self.args_keepable(proto));
         if name == nme::CONSTRUCTOR
             || (p.typed.is_some() && !kept)
             || args.iter().any(|&a| self.is_sequence_arg(a))
@@ -112,6 +111,13 @@ fn auto_tupled(t: &mut Typer<'_>, (prefix, syms): (TypeId, &[SymbolId]), n: usiz
         t.param_types(s, Some(prefix), true).is_none_or(|(params, _)| t.conforms(tuple, params[0]))
     });
     fits
+}
+
+/// Tells whether argument `a` may be typed without an expected type for a view on the qualifier
+/// of its call that kept no typed arguments: a plain argument, or one defining no member, as
+/// `{ val x = 5; W(x) }` (dotty's `FunProto.typedArgs` of an argument not cached).
+pub fn is_retypable_arg(ast: &Ast, a: NodeId) -> bool {
+    is_plain_arg(ast, a) || defines_no_member(ast, a)
 }
 
 /// Tells whether `t` defines no class, object, type or method.

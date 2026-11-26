@@ -471,6 +471,11 @@ pub const PROGRAMS: &[Program] = &[
         "a member of another arity retried on the qualifier converted, arguments untupled first",
     ),
     program(
+        "singleargviews",
+        "singleargviews",
+        "a view on the qualifier of a call of one method reuses its arguments typed once",
+    ),
+    program(
         "invariantintersection",
         "invariantintersection",
         "members of intersections and unions of one invariant class take merged arguments",

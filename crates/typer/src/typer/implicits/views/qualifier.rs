@@ -7,7 +7,7 @@
 use super::super::super::{Pt, Typer};
 use super::super::divergence::THROUGH_CONVERSION;
 use super::member_fits::{constrain_by_member, member_applies};
-use super::plain_args::is_plain_arg;
+use super::plain_args::is_retypable_arg;
 use super::{Goal, ViewSearch, Viewed};
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
@@ -44,7 +44,7 @@ impl Typer<'_> {
         let args = self.viewed_args((prefix, syms), name, proto, ctx)?;
         let arg_ctx = self.protos[proto].ctx;
         let kept = self.kept_typed_args(proto, &args);
-        if kept.is_none() && !args.iter().all(|&a| is_plain_arg(self.ast, a)) {
+        if kept.is_none() && !args.iter().all(|&a| is_retypable_arg(self.ast, a)) {
             return None;
         }
         let (reported, uniques, counters) =

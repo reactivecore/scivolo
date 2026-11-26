@@ -5,6 +5,7 @@
 //! `tryWithImplicitOnQualifier` as the fallback of `tryEither`).
 
 mod trial;
+mod unadapted;
 
 use super::implicits::QualifierView;
 use super::overloads::Unchosen;
@@ -15,10 +16,13 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use syntax::ast::NodeId;
 use tasty::{SymbolId, TypeId};
 use trial::{CallTrial, TrialArgs};
+use unadapted::{Captured, Unadapted};
 
 /// The selections whose qualifier view waits for their call to fail, those retyped with one, and
 /// those whose call failed while the outermost application open was typed; the prototypes of the
-/// calls tried that keep their typed arguments, and of those failed that kept them.
+/// calls tried that keep their typed arguments, those of one method that keep them before their
+/// adaptation, and of those failed that kept them; the argument and prototype whose typing is to
+/// record it before its adaptation, and that record.
 #[derive(Default)]
 pub struct LateViews {
     calls: FxHashSet<NodeId>,
@@ -27,7 +31,10 @@ pub struct LateViews {
     failed: FxHashSet<NodeId>,
     open: usize,
     trials: FxHashMap<usize, Option<TrialArgs>>,
+    unadapted: FxHashMap<usize, Unadapted>,
     kept: FxHashSet<usize>,
+    capture: Option<(NodeId, usize)>,
+    captured: Option<Captured>,
 }
 
 /// A selection `qual.name` of members `syms` as seen from `prefix`, called with arguments.
@@ -169,9 +176,10 @@ impl Typer<'_> {
     fn call_or_viewed(&mut self, call: Call, f: TNodeId) -> TNodeId {
         let Some(d) = self.late_views.deferred.remove(&call.fun) else { return self.typed_call(call, f) };
         if !self.late_views.failed.contains(&call.fun) {
-            let trial = CallTrial::start(self, call.proto);
+            let trial = CallTrial::start_keeping_unadapted(self, call.proto);
             let tree = self.typed_call(call, f);
             if !trial.failed(self, tree) {
+                trial.succeed(self, call.proto);
                 return tree;
             }
             trial.undo(self, call.proto);
