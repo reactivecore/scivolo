@@ -90,7 +90,7 @@ impl Typer<'_> {
         match self.implicit_arg(pt, at, ctx, 0) {
             Ok(_) => Ok(()),
             Err(what) if !is_misfit(what) => Err(what),
-            Err(_) => match (self.plain_text(a), self.plain_text(b)) {
+            Err(_) => match (self.class_or_plain_text(a), self.class_or_plain_text(b)) {
                 (Some(l), Some(r)) if report && self.certainly_incomparable(a, b, at, ctx) => {
                     self.diags.error_at(
                         at.start(),

@@ -44,6 +44,19 @@ impl Typer<'_> {
         Some(self.u.show_user(t)).filter(|text| !text.contains(['<', '?']))
     }
 
+    /// `t` as dotty's message shows it, as `plain_text` does, or a reference to a class of a
+    /// Scala 2 library without type parameters by its full name, which dotty prints through its
+    /// package's `this` (`scala.scalajs.js.Dynamic`).
+    pub fn class_or_plain_text(&mut self, t: TypeId) -> Option<String> {
+        if let Some(text) = self.plain_text(t) {
+            return Some(text);
+        }
+        let Type::Sym(_, c) = *self.u.ty(t) else { return None };
+        let plain_class = self.u.symbol(c).kind == Kind::Class && self.u.type_params(c).is_empty();
+        let in_package = self.u.symbol(c).owner.is_some_and(|o| self.u.symbol(o).kind == Kind::Package);
+        (plain_class && in_package && self.u.is_scala2(c)).then(|| self.u.full_name(c))
+    }
+
     /// The non-module term singleton `t` refers to.
     pub fn term_symbol(&mut self, t: TypeId) -> Option<SymbolId> {
         let s = match *self.u.ty(t) {
