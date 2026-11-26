@@ -59,11 +59,20 @@ impl Universe {
     }
 
     /// The value class `t` refers to, if any; of an intersection, that of either side (dotty's
-    /// `erasedGlb` ranks value classes first).
+    /// `erasedGlb` ranks value classes first); of a union with `Nothing`, that of the other side
+    /// (dotty's `erasedLub`).
     pub fn value_class(&mut self, t: TypeId) -> Option<SymbolId> {
         let dealiased = self.dealias(t);
-        if let Type::And(a, b) = *self.ty(dealiased) {
-            return self.value_class(a).or_else(|| self.value_class(b));
+        match *self.ty(dealiased) {
+            Type::And(a, b) => return self.value_class(a).or_else(|| self.value_class(b)),
+            Type::Or(a, b, _) => {
+                return match (self.erase(a), self.erase(b)) {
+                    (_, Erased::Nothing) => self.value_class(a),
+                    (Erased::Nothing, _) => self.value_class(b),
+                    _ => None,
+                };
+            }
+            _ => {}
         }
         self.class_symbol(dealiased).filter(|&c| self.underlying(c).is_some())
     }

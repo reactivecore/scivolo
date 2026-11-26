@@ -161,7 +161,10 @@ impl ImplicitSearch {
     /// The argument the candidates of one group give, `None` to go on with the next group.
     fn in_group(&self, t: &mut Typer<'_>, group: Vec<Candidate>) -> Result<Option<TNodeId>, &'static str> {
         let (pt, coherent) = (self.pt, self.coherent);
-        let group = fitting(t, &group, |t, c| self.tried(t, c, true))?;
+        let group = match group[..] {
+            [_] if !coherent => group,
+            _ => fitting(t, &group, |t, c| self.tried(t, c, true))?,
+        };
         let existence = self.ctx.mode.is(Mode::EXISTENCE);
         if coherent && existence && !t.types().is_fully_defined(pt) {
             return self.first_fitting(t, &group);

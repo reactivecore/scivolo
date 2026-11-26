@@ -12,6 +12,7 @@ mod closure_formals;
 mod comments;
 mod constructor_params;
 mod defs;
+mod dropped_annotations;
 mod inferred_captures;
 mod kept_annotations;
 mod library_annotations;

@@ -6,8 +6,8 @@
 use super::super::Typer;
 use super::candidates::Candidate;
 use super::dictionary::Dictionary;
+use super::fit_memos::cannot_fit_memoized;
 use super::measures::Measure;
-use super::prefilter::cannot_fit;
 use super::search::ImplicitSearch;
 use super::views::ViewProto;
 use crate::ctx::Ctx;
@@ -105,7 +105,7 @@ impl ImplicitSearch {
         if let Some(k) = t.u.class_symbol(result) {
             t.complete(k);
         }
-        if cannot_fit(t, c.sym, pt) || t.types().is_function_type(pt) && !self.is_eligible(t, c) {
+        if cannot_fit_memoized(t, c.sym, pt) || t.types().is_function_type(pt) && !self.is_eligible(t, c) {
             return Err("implicit of another type");
         }
         if self.diverges(t, c)? {

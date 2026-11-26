@@ -5,9 +5,12 @@
 
 use super::{Kind, SymbolId, Universe};
 
+/// What the name of an object's class adds to the object's.
+const MODULE_CLASS_SUFFIX: &str = "$";
+
 /// The name of the class of object `module`: `C$` for `C`.
 pub fn module_class_name(module: &str) -> String {
-    format!("{module}$")
+    format!("{module}{MODULE_CLASS_SUFFIX}")
 }
 
 /// The name of the object whose class is named `class`: `C` for `C$`.
@@ -20,9 +23,10 @@ impl Universe {
     /// name, the class of its type, else none.
     pub fn module_class(&mut self, module: SymbolId) -> Option<SymbolId> {
         let owner = self.symbol(module).owner?;
-        let name = module_class_name(&self.symbol(module).name);
+        let Universe { symbols, types, .. } = self;
+        let name = types.intern_joined_name(&symbols[module.0 as usize].name, MODULE_CLASS_SUFFIX);
         let beside: Vec<SymbolId> =
-            self.decls_named(owner, &name).into_iter().filter(|&c| self.is_class(c)).collect();
+            self.decls_named(owner, name).into_iter().filter(|&c| self.is_class(c)).collect();
         if let [c] = beside[..] {
             return Some(c);
         }
@@ -32,8 +36,8 @@ impl Universe {
 
     /// The class of object `module` declared in `owner`.
     pub fn module_class_in(&mut self, owner: SymbolId, module: &str) -> Option<SymbolId> {
-        let name = module_class_name(module);
-        self.decl(owner, &name).ok()?.into_iter().find(|&c| self.is_class(c))
+        let name = self.types.intern_joined_name(module, MODULE_CLASS_SUFFIX);
+        self.decl(owner, name).ok()?.into_iter().find(|&c| self.is_class(c))
     }
 
     /// The object of module class `c`: among several of its name, the one typed `c`, else none.

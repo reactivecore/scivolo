@@ -6,6 +6,7 @@
 
 use super::lambda_lift::Function;
 use super::local_free::{enclosing_class, is_term, original_owner, top_level, within};
+use super::nested_reads::through_outer;
 use super::walk::subtrees;
 use crate::{Lower, Result, unsupported};
 use rustc_hash::FxHashMap;
@@ -94,14 +95,30 @@ fn enclosing_traits(l: &Lower, class: SymbolId) -> Vec<SymbolId> {
 }
 
 /// Keeps in `class` the functions narrowed into an enclosing class only through calls that need
-/// `this`; fails where a function narrowed itself needs `this`, or a lambda is narrowed into a
-/// local class other than the function it is created in.
-pub fn check(l: &Lower, class: SymbolId, functions: &mut [Function]) -> Result<()> {
+/// `this`, and those narrowed for reading the fields of an enclosing local class that need
+/// `this` of `class` too, as a lambda in a method of `class` reading `name` captured by
+/// `class` and `v` captured by an enclosing local class: their reads of those fields go through
+/// the enclosing instances of `class` (dotty's `this.$outer.v$1`). Fails where such a function
+/// stays beside another one narrowed for reading such fields, which may call it or be nested in
+/// it, and where a lambda is narrowed into a local class other than the function it is created in.
+pub fn check(l: &mut Lower, class: SymbolId, functions: &mut [Function]) -> Result<()> {
     let outside = |f: &Function| f.into.is_some_and(|c| c != class);
-    for f in functions.iter_mut().filter(|f| f.this && outside(f)) {
-        if l.narrowed.contains_key(&f.sym) {
-            return unsupported(l.tpd.span(f.def), "local functions using two enclosing instances");
+    let reading = |l: &Lower, f: &Function| outside(f) && l.narrowed.contains_key(&f.sym);
+    let staying: Vec<usize> =
+        (0..functions.len()).filter(|&i| functions[i].this && reading(l, &functions[i])).collect();
+    let narrowed = (0..functions.len()).any(|i| !staying.contains(&i) && reading(l, &functions[i]));
+    let reads: Vec<_> =
+        functions.iter().map(|f| l.narrowed_reads.remove(&f.sym).unwrap_or_default()).collect();
+    if let (Some(&i), true) = (staying.first(), narrowed) {
+        return unsupported(l.tpd.span(functions[i].def), "local functions using two enclosing instances");
+    }
+    for &i in &staying {
+        l.narrowed.remove(&functions[i].sym);
+        for &read in &reads[i] {
+            through_outer(l, read)?;
         }
+    }
+    for f in functions.iter_mut().filter(|f| f.this && outside(f)) {
         f.into = None;
     }
     let local =

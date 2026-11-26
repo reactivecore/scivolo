@@ -46,6 +46,14 @@ impl Universe {
             || owner == builtins.object && matches!(name, nme::REF_EQ | nme::REF_NE)
     }
 
+    /// Determines whether member `m` is final as the JDK's `Object` declares it: final, or one of
+    /// `Object`'s monitor methods, which Scala Native's `Object` does not make final.
+    pub fn is_final_as_in_jdk(&self, m: SymbolId) -> bool {
+        let s = self.symbol(m);
+        s.flags.has(FINAL)
+            || s.owner == Some(self.defn().object) && matches!(s.name.as_str(), NOTIFY | NOTIFY_ALL | WAIT)
+    }
+
     /// Whether `m` is one of the members `enter` gives `Object`, which are Scala ones.
     pub fn is_entered_object_member(&self, m: SymbolId) -> bool {
         let s = self.symbol(m);

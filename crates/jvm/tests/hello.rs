@@ -92,6 +92,16 @@ fn runs_compiled_by(name: &str, main: &str, command: Command) {
 }
 
 #[test]
+fn java_interfaces_read_from_class_files_are_parents_called_with_no_arguments() {
+    runs_on_the_jvm("javainterfaceparents", "javainterfaceparents");
+}
+
+#[test]
+fn structural_members_of_a_type_parameter_s_bound_are_called() {
+    runs_on_the_jvm("structuralbounds", "structuralbounds");
+}
+
+#[test]
 fn several_can_equal_givens_of_the_library_take_one() {
     runs_on_the_jvm("canequalgivens", "canequalgivens");
 }
@@ -109,7 +119,80 @@ fn objects_monitor_methods_are_final() {
         let sources = written(&format!("{name}-src"), &[("lock.scala", &code)]);
         let (_, run) = compile(name, &sources[0]);
         let stderr = String::from_utf8_lossy(&run.stderr);
-        assert!(!run.status.success() && stderr.contains("override of a final member"), "{stderr}");
+        let error = format!("cannot override final member method {member} in class Object");
+        assert!(!run.status.success() && stderr.contains(&error), "{stderr}");
+    }
+}
+
+/// Conversions to a class with a protected member and to one with a public member of the selected
+/// name are ambiguous, as in dotty.
+#[test]
+fn conversions_to_protected_and_public_members_are_ambiguous() {
+    let code = "import scala.language.implicitConversions\n\
+        class A:\n  protected def foo: Int = 1\nclass B:\n  def foo: Int = 2\nclass X\n\
+        given Conversion[X, A] = _ => new A\ngiven Conversion[X, B] = _ => new B\n\
+        @main def amb(): Unit = println(X().foo)\n";
+    let sources = written("protectedviews-src", &[("amb.scala", code)]);
+    let (_, run) = compile("protectedviews", &sources[0]);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(!run.status.success() && stderr.contains("ambiguous"), "{stderr}");
+}
+
+/// Conversions to a JDK class with a protected member, `ArrayList.removeRange` or
+/// `Thread.clone`, and to one with a public member of the selected name are ambiguous, as in
+/// dotty (E007).
+#[test]
+fn conversions_to_protected_jdk_and_public_members_are_ambiguous() {
+    let cases = [
+        (
+            "protectedjdkrange",
+            "class P:\n  def removeRange(from: Int, to: Int): String = s\"P.removeRange $from $to\"\n\
+             implicit def toList(x: X): java.util.ArrayList[String] = java.util.ArrayList[String]()\n",
+            "X().removeRange(0, 0)",
+        ),
+        (
+            "protectedjdkclone",
+            "class P:\n  override def clone(): String = \"P.clone\"\n\
+             implicit def toThread(x: X): Thread = Thread()\n",
+            "X().clone()",
+        ),
+    ];
+    for (name, defs, call) in cases {
+        let code = format!(
+            "import scala.language.implicitConversions\nclass X\n{defs}\
+             implicit def toP(x: X): P = P()\n@main def {name}(): Unit = println({call})\n"
+        );
+        let sources = written(&format!("{name}-src"), &[(&format!("{name}.scala"), &code)]);
+        let (_, run) = compile(name, &sources[0]);
+        let stderr = String::from_utf8_lossy(&run.stderr);
+        assert!(!run.status.success() && stderr.contains("ambiguous"), "{name}: {stderr}");
+    }
+}
+
+/// A match type on a type parameter stays stuck, as in dotty, when the case gives it a GADT lower
+/// bound only, an upper bound no case is disjoint from, or no GADT bound.
+#[test]
+fn match_types_stay_stuck_without_a_disjoint_gadt_upper_bound() {
+    let swap = "type Swap[X] = X match\n  case String => Int\n  case Int => String\n";
+    let cases = [
+        (
+            "gadtlower",
+            "sealed trait G[+A]\ncase object GI extends G[Int]\n",
+            "case GI => val r: String = e; r",
+        ),
+        (
+            "gadtunion",
+            "sealed trait G[-A]\ncase object GI extends G[Int | String]\n",
+            "case GI => val r: String = e; r",
+        ),
+        ("gadtnone", "sealed trait G[-A]\ncase object GI extends G[Int]\n", "case _ => val r: String = e; r"),
+    ];
+    for (name, tag, case) in cases {
+        let code = format!("{tag}{swap}def f[T](g: G[T], e: Swap[T]): String = g match\n  {case}\n");
+        let sources = written(&format!("{name}-src"), &[("stuck.scala", &code)]);
+        let (_, run) = compile(name, &sources[0]);
+        let stderr = String::from_utf8_lossy(&run.stderr);
+        assert!(!run.status.success() && stderr.contains("stuck.scala:7:"), "{name}: {stderr}");
     }
 }
 
@@ -1034,6 +1117,71 @@ fn private_static_members_are_named_by_their_object() {
         class.windows(b"Base$$$hidden".len()).any(|w| w == b"Base$$$hidden"),
         "dotty's name Base$$$hidden"
     );
+}
+
+/// The `InnerClasses` entries of class file `class` of the program `code` compiles to, as
+/// (inner class, outer class, flags).
+fn inner_classes(name: &str, code: &str, class: &str) -> Vec<(String, Option<String>, u16)> {
+    inner_classes_of(name, &[(&format!("{name}.scala"), code)], class)
+}
+
+/// The `InnerClasses` entries of class file `class` of the sources `files` compile to.
+fn inner_classes_of(name: &str, files: &[(&str, &str)], class: &str) -> Vec<(String, Option<String>, u16)> {
+    let sources = written(&format!("{name}-src"), files);
+    let (out, compiled) = compile_all(name, &sources);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let class = classfile::read(&std::fs::read(out.join(class)).expect("the class file")).unwrap();
+    class.inner_classes.into_iter().map(|c| (c.inner, c.outer, c.flags)).collect()
+}
+
+#[test]
+fn a_deeply_nested_local_class_lists_the_classes_it_is_in_after_lifting() {
+    let code = "object LiftInner:\n  def nested(n: Int): String =\n    class Outer:\n      \
+                def show: String =\n        class Inner:\n          def show: String =\n            \
+                class Deepest:\n              def show = \"deep\"\n            Deepest().show\n        \
+                Inner().show + n\n    Outer().show\n";
+    let entries = inner_classes("liftinner", code, "LiftInner$Deepest$1.class");
+    let names: Vec<&str> = entries.iter().map(|(inner, _, _)| inner.as_str()).collect();
+    assert_eq!(names, ["LiftInner$Deepest$1", "LiftInner$Inner$1"]);
+}
+
+#[test]
+fn a_doubly_nested_java_class_lists_its_java_outer_class_with_its_own_flags() {
+    let redirect = |access: &str| {
+        format!(
+            "object RedirectType:\n  def t: ProcessBuilder.Redirect.Type = \
+             ProcessBuilder.Redirect.INHERIT.`type`()\n  def pipe = {access}\n"
+        )
+    };
+    let (outer, ty) = ("java/lang/ProcessBuilder$Redirect", "java/lang/ProcessBuilder$Redirect$Type");
+    use classfile::{ACC_ABSTRACT, ACC_ENUM, ACC_FINAL, ACC_PUBLIC, ACC_STATIC};
+    let (redirect_flags, enum_flags) =
+        (ACC_PUBLIC | ACC_STATIC | ACC_ABSTRACT, ACC_PUBLIC | ACC_STATIC | ACC_FINAL | ACC_ENUM);
+    let expected = |ty_flags| {
+        vec![
+            (outer.to_owned(), Some("java/lang/ProcessBuilder".to_owned()), redirect_flags),
+            (ty.to_owned(), Some("java/lang/ProcessBuilder$Redirect$".to_owned()), ty_flags),
+        ]
+    };
+    let plain = inner_classes("redirecttype", &redirect("0"), "RedirectType$.class");
+    assert_eq!(plain, expected(enum_flags));
+    let sealed =
+        inner_classes("redirectpipe", &redirect("ProcessBuilder.Redirect.Type.PIPE"), "RedirectType$.class");
+    assert_eq!(sealed, expected(enum_flags & !ACC_FINAL | ACC_ABSTRACT));
+}
+
+#[test]
+fn a_java_enum_is_abstract_once_matched_or_of_a_java_source() {
+    use classfile::{ACC_ABSTRACT, ACC_ENUM, ACC_PUBLIC, ACC_STATIC};
+    let sealed = ACC_PUBLIC | ACC_STATIC | ACC_ABSTRACT | ACC_ENUM;
+    let matched = "object MatchState:\n  def f(t: Thread.State): Int = t match { case _ => 1 }\n";
+    let state = ("java/lang/Thread$State".to_owned(), Some("java/lang/Thread".to_owned()), sealed);
+    assert_eq!(inner_classes("matchstate", matched, "MatchState$.class"), [state]);
+    let java = "public class Palette {\n  public enum Color { RED, GREEN }\n}\n";
+    let scala = "object UseColor:\n  def f(c: Palette.Color): Int = c.ordinal\n";
+    let files = [("Palette.java", java), ("UseColor.scala", scala)];
+    let color = ("Palette$Color".to_owned(), Some("Palette".to_owned()), sealed);
+    assert_eq!(inner_classes_of("usecolor", &files, "UseColor$.class"), [color]);
 }
 
 #[test]

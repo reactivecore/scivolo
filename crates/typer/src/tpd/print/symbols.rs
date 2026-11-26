@@ -12,6 +12,13 @@ use tasty::{Kind, SymbolId, Universe};
 /// as dotty gives it, `$:$$`; a context function parameter `contextual$N` as an empty name; the
 /// owners of evidence `evidence$N` and wildcard parameters `_$N` with `$` for `<` and `>`.
 pub fn full_name(u: &Universe, s: SymbolId) -> String {
+    let mut out = String::with_capacity(u.full_name_len(s));
+    push_full_name(u, s, &mut out);
+    out
+}
+
+/// Appends `full_name(u, s)` to `out`.
+fn push_full_name(u: &Universe, s: SymbolId, out: &mut String) {
     let name = &u.symbol(s).name;
     let digits = |n: &str| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit());
     let unique =
@@ -23,24 +30,28 @@ pub fn full_name(u: &Universe, s: SymbolId) -> String {
         _ => name.as_str(),
     };
     if s == u.root() {
-        return nme::EMPTY_PACKAGE.into();
+        out.push_str(nme::EMPTY_PACKAGE);
+        return;
     }
-    let mut filler = String::new();
+    let mut fillers = 0;
     let mut encl = u.symbol(s).owner;
     while let Some(e) = encl.filter(|&e| !matches!(u.symbol(e).kind, Kind::Class | Kind::Package)) {
         encl = u.symbol(e).owner;
-        filler.push_str("_$");
+        fillers += 1;
     }
-    let prefix = match encl {
-        Some(e) if e != u.root() => format!("{}.", full_name(u, e)),
-        _ => String::new(),
-    };
+
+    let start = out.len();
+    if let Some(e) = encl.filter(|&e| e != u.root()) {
+        push_full_name(u, e, out);
+        out.push('.');
+    }
     let derived = ["evidence$", "_$"].iter().any(|k| name.strip_prefix(k).is_some_and(digits));
-    let prefix = match derived {
-        true => prefix.replace(['<', '>'], "$"),
-        false => prefix,
-    };
-    format!("{prefix}{filler}{name}")
+    if derived && out[start..].contains(['<', '>']) {
+        let prefix = out.split_off(start).replace(['<', '>'], "$");
+        out.push_str(&prefix);
+    }
+    (0..fillers).for_each(|_| out.push_str("_$"));
+    out.push_str(name);
 }
 
 /// `s` quoted, a method with its signature, as in `"scala.Predef$.println#(java.lang.Object)"`.

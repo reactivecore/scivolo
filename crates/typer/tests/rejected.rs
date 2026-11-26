@@ -24,7 +24,18 @@ fn universe() -> Option<Universe> {
 
 /// The outcome of typing `text` alone with errors taking precedence over unsupported constructs.
 fn outcome(text: &str) -> Result<(), String> {
-    let Some(mut u) = universe() else { return Ok(()) };
+    match typed(text) {
+        None | Some(Ok(())) => Ok(()),
+        Some(Err(Fallback::Unsupported { what, .. })) => Err(format!("unsupported {what}")),
+        Some(Err(Fallback::Errors(d))) => {
+            Err(d.unique().iter().map(|d| d.message.as_str()).collect::<Vec<_>>().join("\n"))
+        }
+    }
+}
+
+/// Types `text` alone as `outcome` does; none without the library.
+fn typed(text: &str) -> Option<Result<(), Fallback>> {
+    let mut u = universe()?;
     let u = &mut u;
     let source = SourceFile::new("main.scala", text);
     let mut names = Names::default();
@@ -34,13 +45,7 @@ fn outcome(text: &str) -> Result<(), String> {
     let root = Desugar::new(&mut p.ast, p.s.names, &mut p.s.diags, &mut p.fresh, &source, cfg).unit(root);
     assert!(!p.s.diags.has_errors(), "syntax errors in {text}");
     let typed = Units::errors_first().type_unit(u, &mut p.ast, (p.s.names, &mut p.fresh), (root, cfg), None);
-    match typed {
-        Ok(_) => Ok(()),
-        Err(Fallback::Unsupported { what, .. }) => Err(format!("unsupported {what}")),
-        Err(Fallback::Errors(d)) => {
-            Err(d.unique().iter().map(|d| d.message.as_str()).collect::<Vec<_>>().join("\n"))
-        }
-    }
+    Some(typed.map(|_| ()))
 }
 
 /// Checks that each of `rejected`, a program and a part of its error, fails with that error and
@@ -747,6 +752,69 @@ fn conversions_of_a_qualifier_do_not_convert_the_arguments() {
 }
 
 #[test]
+fn conversions_to_protected_jdk_and_public_members_are_ambiguous() {
+    let prelude = "import scala.language.implicitConversions\nclass X\n";
+    let to_p = "implicit def toP(x: X): P = P()\n";
+    let range = format!(
+        "{prelude}class P:\n  def removeRange(from: Int, to: Int): String = \"P\"\n{to_p}\
+         implicit def toList(x: X): java.util.ArrayList[String] = java.util.ArrayList[String]()\n\
+         val r = X().removeRange(0, 0)\n"
+    );
+    let clone = format!(
+        "{prelude}class P:\n  override def clone(): String = \"P\"\n{to_p}\
+         implicit def toThread(x: X): Thread = Thread()\nval r = X().clone()\n"
+    );
+    let ambiguous = "ambiguous implicit conversions";
+    check(&[(clone.as_str(), ambiguous), (&range, ambiguous)], &[]);
+}
+
+/// An argument that mismatches the failed member inside it, as `Some("x")` for an
+/// `Option[Int]`, gets the view, unlike in dotty (docs/conformance.md, upstream bug 37); one
+/// erroneous by itself fails again with the view's member.
+#[test]
+fn arguments_erroneous_against_the_member_try_a_view_on_the_qualifier() {
+    let classes = "import scala.language.implicitConversions\n\
+                   class A { def q(x: Option[Int], y: Int) = 0; def m(x: A, y: Int) = 0 }\n\
+                   class B { def q(x: Option[String], y: String) = 1; def m(x: B, y: String) = 1 }\n\
+                   object A { implicit def toB(a: A): B = B() }\n";
+    let inner = format!("{classes}val r = A().q(Some(\"x\"), \"s\")\n");
+    let in_block = format!("{classes}def side() = 1\nval r = A().q({{ side(); Some(\"x\") }}, \"s\")\n");
+    let branch = format!("{classes}val b = B()\nval r = A().m(if b.m(b, \"\") > 0 then b else b, \"s\")\n");
+    let outside = format!("{classes}def side() = 1\nval r = A().q({{ side(); None }}, \"s\")\n");
+    let by_itself = format!("{classes}val r = A().q(Some(nope), \"s\")\n");
+    check(&[(by_itself.as_str(), "nope")], &[inner.as_str(), &in_block, &branch, &outside]);
+}
+
+#[test]
+fn a_view_on_the_qualifier_takes_arguments_with_their_using_clauses_applied() {
+    let text = "class Name(val s: String)\nclass Ctx\n\
+                object Decorators { extension (s: String) def concat(name: Name)(using Ctx): String = s + name.s }\n\
+                import Decorators.*\n\
+                class Sym(n: Name) { def name(using Ctx): Name = n }\n\
+                def conv(sym: Sym)(using Ctx): String = \"to\".concat(sym.name)\n";
+    check(&[], &[text]);
+}
+
+/// `{ val v = 5; v }` typed against `Long` is a `Long`, which dotty keeps for the view's `Any`,
+/// also after the expected type `?T` of `id` got a bound; `List.empty` typed against `List[?T]`
+/// is kept with the instance of its own variable, as dotty does.
+#[test]
+fn a_view_on_the_qualifier_keeps_arguments_typed_after_constraints_changed() {
+    if universe().is_none() {
+        return;
+    }
+    let text = "import scala.language.implicitConversions\n\
+                class A { def f(x: Long, y: Int): Long = 0L; def q[T](x: List[T], y: Int) = 0 }\n\
+                class B { def f(x: Any, y: String): Any = x; def q(x: Any, y: String) = 1 }\n\
+                object A { implicit def toB(a: A): B = B() }\ndef id[T](t: T): T = t\n\
+                val direct = A().f({ val v = 5; v }, \"s\")\n\
+                val nested = id(A().f({ val v = 5; v }, \"s\"))\n\
+                val fresh = A().q({ val v = 5; List.empty }, \"s\")\n\
+                val inner = id(A().q({ val v = List.empty; v }, \"s\"))\n";
+    assert_eq!(outcome(text), Ok(()), "{text}");
+}
+
+#[test]
 fn checks_of_single_constructs() {
     check(
         &[
@@ -891,6 +959,20 @@ object One:
         "{objects}object T:\n  import One.*\n  import Two.*\n  import Three.*\n  def t = \"five\".wow\n"
     );
     check(&[(&ambiguous, "Ambiguous extension methods")], &[&fits, &outer]);
+}
+
+#[test]
+fn extension_methods_beside_an_import_of_an_erroneous_path_are_ambiguous() {
+    let erroneous = "object M:
+  object A:
+    extension (x: Int) def twice: Int = x * 2
+  object B
+  def m(): Int =
+    import B.missing.*
+    import this.A.*
+    1.twice
+";
+    check(&[(erroneous, "value missing is not a member of object M.B\nAmbiguous extension methods")], &[]);
 }
 
 #[test]
@@ -1072,5 +1154,105 @@ object L:
         &["final class L private (val x: Long) extends AnyVal
 object L:
   def make(x: Long): L = new L(x)\n"],
+    );
+}
+
+#[test]
+fn opaque_aliases_and_type_members_after_the_same_reference_was_compared() {
+    let opaque = "object M:
+  opaque type T = Int
+  val t: T = 1
+  def inside(x: T): Int = x
+  def same(x: T): T = x
+";
+    let members = "trait A:
+  type T
+  def get: T
+class B extends A:
+  type T = Int
+  def get: T = 1
+class C extends A:
+  type T = String
+  def get: T = \"c\"
+object Main:
+  def b(x: B): Int = x.get
+";
+    let gadt = "enum Expr[A]:
+  case IntE(i: Int) extends Expr[Int]
+trait Box { type T; def t: T }
+object Main:
+  def boxed[A](e: Expr[A], b: Box { type T = A }): A = e match
+    case Expr.IntE(_) => val x: Int = b.t; x
+";
+    check(
+        &[
+            (&format!("{opaque}def outside: Int = M.same(M.t)\n"), "unsupported adaptation"),
+            (&format!("{members}  def c(x: C): Int = x.get\n"), "unsupported adaptation"),
+            (
+                &format!("{gadt}  def after[A](b: Box {{ type T = A }}): Int = b.t\n"),
+                "unsupported adaptation",
+            ),
+        ],
+        &[
+            &format!("{opaque}def outside: M.T = M.same(M.t)\n"),
+            &format!("{members}  def c(x: C): String = x.get\n"),
+            &format!("{gadt}  def after[A](b: Box {{ type T = A }}): A = b.t\n"),
+            "def outside(t: M.T): Int = M.toInt(t)
+object M:
+  opaque type T = Int
+  inline def toInt(x: T): Int = x
+  def inside(x: T): Int = x
+",
+            "def outside(t: M.T): Int = M.toInt(t) + M.inside(t)
+object M:
+  opaque type T = Int
+  inline def toInt(x: T): Int = x + 1
+  def inside(x: T): Int = x
+  def lub(b: Boolean, x: T): Int = if b then x else 1
+",
+        ],
+    );
+}
+
+#[test]
+fn overrides_of_final_members_are_e164_errors_at_the_member() {
+    let wait = "class A:\n  override def wait(): Unit = ()\n";
+    let Some(Err(Fallback::Errors(d))) = typed(wait) else {
+        assert!(universe().is_none(), "no errors for {wait}");
+        return;
+    };
+    let first = d.unique()[0];
+    assert_eq!(first.id.map(|id| id.code), Some(164));
+    assert_eq!(first.offset, Some(wait.find("wait").expect("the name") as u32));
+    let base = "class B:\n  final def f: Int = 1\n  def g: Int = 2\n";
+    check(
+        &[
+            (
+                wait,
+                "error overriding method wait in class Object of type (): Unit;\n  method wait of type (): Unit cannot override final member method wait in class Object",
+            ),
+            (
+                &format!("{base}class C extends B:\n  override def f: Int = 3\n"),
+                "error overriding method f in class B of type => Int;\n  method f of type => Int cannot override final member method f in class B",
+            ),
+        ],
+        &[&format!("{base}class C extends B:\n  override def g: Int = 3\n")],
+    );
+}
+
+#[test]
+fn overrides_of_objects_and_concrete_inline_methods_are_e164_errors() {
+    check(
+        &[
+            (
+                "class A:\n  object X\nclass B extends A:\n  override def X: Nothing = ???\n",
+                "error overriding object X in class A;\n  method X of type => Nothing cannot override final member object X in class A",
+            ),
+            (
+                "class A:\n  inline def f: Int = 1\nclass B extends A:\n  override def f: Int = 2\n",
+                "error overriding method f in class A of type => Int;\n  method f of type => Int cannot override final member method f in class A",
+            ),
+        ],
+        &[],
     );
 }

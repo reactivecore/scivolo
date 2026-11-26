@@ -34,6 +34,9 @@ impl TreePickler<'_> {
             Some(tree) => Some(Ok(tree)),
             None => self.member_annotation(parent, annot),
         };
+        if tpt.is_none() && self.dropped_by_inference(annotated, parent, annot) {
+            return self.parent_in_place(parent);
+        }
         let tree = match tpt {
             Some(tree) => Some(tree?.ok_or(several)?),
             None => match self

@@ -14,11 +14,21 @@ const ARRAY: &str = "scala.Array";
 
 impl Typer<'_> {
     /// Checks definition `tree` of `name` with the dotty flags `flags` of its modifiers in
-    /// `ctx`, before its symbol is entered.
-    pub fn check_definition(&mut self, tree: NodeId, name: &str, kind: Kind, ctx: Ctx, flags: FlagSet) {
-        if let Some(what) = self.definition_problem(tree, name, kind, ctx, flags) {
+    /// `ctx`, before its symbol is entered; returns the name to enter it with, a fresh one if it
+    /// conflicts with a definition of another group of top-level definitions (dotty's
+    /// `freshened`).
+    pub fn check_definition(
+        &mut self,
+        tree: NodeId,
+        name: String,
+        kind: Kind,
+        ctx: Ctx,
+        flags: FlagSet,
+    ) -> String {
+        if let Some(what) = self.definition_problem(tree, &name, kind, ctx, flags) {
             self.unsupported(tree, what);
         }
+        self.checked_toplevel_name(self.ast.span(tree), name, kind, ctx.owner)
     }
 
     fn definition_problem(

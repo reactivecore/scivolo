@@ -262,7 +262,7 @@ mod untupled;
 mod valid_infix;
 mod varargs;
 mod variance_check;
-mod variance_ops;
+pub(crate) mod variance_ops;
 mod variances;
 mod variant_pattern_args;
 mod widen_inferred;
@@ -431,6 +431,11 @@ pub struct Typer<'a> {
     /// The implicits each import makes visible, by import index, once seen from classes whose
     /// completion has ended (dotty's `ImportInfo.importedImplicits`).
     pub imported_implicits: FxHashMap<usize, Vec<(implicits::candidates::Candidate, String)>>,
+    /// Whether conversion method `.0` cannot take an argument of type `.1` by their classes, once
+    /// asked for (dotty's `eligibleCache` of a view).
+    pub view_params: FxHashMap<(SymbolId, tasty::TypeId), bool>,
+    /// Which implicits cannot fit expected types, once asked for, by what `cannot_fit` reads.
+    pub fit_memos: implicits::FitMemos,
     /// The forwarders of each export clause in a class body.
     pub exports: FxHashMap<NodeId, crate::namer::exports::Exported>,
     pub derivations: deriving::Derivations,
@@ -462,6 +467,8 @@ pub struct Typer<'a> {
     pub file_starts: Vec<syntax::source::Offset>,
     /// The settings of each source file of a unit of several, none for a unit of one.
     pub file_cfgs: Vec<Config>,
+    /// The path of each source file of the unit, if known.
+    pub file_names: Vec<String>,
     /// The well-known symbols a definition of the unit replaces, not yet defined.
     pub replaced_well_known: Vec<SymbolId>,
     /// The well-known symbols a definition of the unit replaced.
@@ -581,6 +588,8 @@ impl<'a> Typer<'a> {
             accessors: Default::default(),
             package_implicits: FxHashMap::default(),
             imported_implicits: FxHashMap::default(),
+            view_params: FxHashMap::default(),
+            fit_memos: Default::default(),
             exports: FxHashMap::default(),
             derivations: Default::default(),
             known_pattern_types: FxHashSet::default(),
@@ -598,6 +607,7 @@ impl<'a> Typer<'a> {
             replaced_well_known: Vec::new(),
             replaced_by: Vec::new(),
             file_cfgs: Vec::new(),
+            file_names: Vec::new(),
             file: 0,
             macros: None,
         };
@@ -616,6 +626,7 @@ impl<'a> Typer<'a> {
             return self.unsupported(id, "nesting too deep");
         }
         self.depth += 1;
+        let capture = self.unadapted_capture(id);
         self.type_uniques(id);
         let outer = self.u.set_comparison_owner(Some(ctx.owner));
         let nulls = self.null_mode(ctx);
@@ -656,6 +667,9 @@ impl<'a> Typer<'a> {
             self.settle_type(tree, inner);
         }
         let tree = self.structural_call(tree, inner);
+        if let Some(proto) = capture {
+            self.capture_unadapted((id, tree), proto);
+        }
         let adapted = self.adapt(tree, pt, ctx);
         let adapted = self.structural_call(adapted, inner);
         self.locked_vars = locked;

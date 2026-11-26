@@ -9,29 +9,21 @@
 //! (dotty's `filterMatching`).
 
 use super::super::Typer;
+use super::super::type_ops::CONTEXT_FUNCTION;
 use super::alt_types::alt_type;
 use super::as_good::relaxed_conforms;
 use super::candidates::Candidate;
 use super::function_goals::implicit_value_type;
 use super::search::ImplicitSearch;
-use crate::defn::PRODUCT;
 use crate::symbols::Completion;
 use tasty::{SymbolId, Type, TypeId, TypeVars, Universe, VarId};
 
 /// How deep type arguments are compared.
 const DEPTH: u32 = 4;
-/// Classes whose types conform to or from others other than by their base classes.
-const SPECIAL: [&str; 9] = [
-    "scala.Any",
-    "scala.AnyKind",
-    "scala.AnyVal",
-    "scala.Matchable",
-    "java.lang.Object",
-    "scala.Singleton",
-    "scala.Nothing",
-    "scala.Null",
-    PRODUCT,
-];
+/// The classes of package `scala` whose types conform to or from others other than by their base
+/// classes; `java.lang.Object` and the `ContextFunctionN` are the others.
+const SPECIAL: [&str; 8] =
+    ["Any", "AnyKind", "AnyVal", "Matchable", "Singleton", "Nothing", "Null", "Product"];
 
 impl ImplicitSearch {
     /// Whether candidate `c` gives a value that may conform to `pt` (dotty's `filterMatching`
@@ -100,10 +92,10 @@ fn unrelated(t: &mut Typer<'_>, a: TypeId, b: TypeId, depth: u32) -> bool {
     depth > 0 && aa.len() == ba.len() && aa.iter().zip(&ba).any(|(&x, &y)| unrelated(t, x, y, depth - 1))
 }
 
-/// Whether a type of class `sub` may conform to one of class `sup`: `sub` derives from `sup`,
+/// Tells whether a type of class `sub` may conform to one of class `sup`: `sub` derives from `sup`,
 /// or both are tuple classes other than two `TupleN` of different arities.
-fn related(u: &mut Universe, sub: SymbolId, sup: SymbolId) -> bool {
-    match (tuple_class(&u.full_name(sub)), tuple_class(&u.full_name(sup))) {
+pub fn related(u: &mut Universe, sub: SymbolId, sup: SymbolId) -> bool {
+    match (tuple_class(u, sub), tuple_class(u, sup)) {
         (Some(Some(n)), Some(Some(m))) if n != m => false,
         (Some(_), Some(_)) => true,
         _ => u.derives_from(sub, sup),
@@ -115,9 +107,9 @@ fn open_var(t: &Typer<'_>, tpe: TypeId) -> Option<VarId> {
     t.u.var(tpe).filter(|&v| t.constraint.instance(v).is_none())
 }
 
-/// The class `tpe` refers to and its type arguments, if it is a class other than a special one
-/// whose base classes are known.
-fn nominal(t: &mut Typer<'_>, tpe: TypeId) -> Option<(SymbolId, Vec<TypeId>)> {
+/// Determines the class `tpe` refers to and its type arguments, if it is a class other than a
+/// special one whose base classes are known.
+pub fn nominal(t: &mut Typer<'_>, tpe: TypeId) -> Option<(SymbolId, Vec<TypeId>)> {
     let tpe = t.u.dealias(tpe);
     let (tycon, args) = t.u.applied(tpe).map_or((tpe, Vec::new()), |(tycon, args)| (tycon, args.to_vec()));
     let c = match *t.u.ty(tycon) {
@@ -125,16 +117,24 @@ fn nominal(t: &mut Typer<'_>, tpe: TypeId) -> Option<(SymbolId, Vec<TypeId>)> {
         Type::TypeRef(..) => t.u.resolve_ref(tycon)?,
         _ => return None,
     };
-    let full = t.u.full_name(c);
-    let special = SPECIAL.contains(&full.as_str()) || full.starts_with("scala.ContextFunction");
+    let special = match scala_name(t.u, c) {
+        Some(name) => SPECIAL.contains(&name) || name.starts_with(CONTEXT_FUNCTION),
+        None => t.u.symbol(c).owner == Some(t.u.defn().java_lang) && t.u.symbol(c).name == "Object",
+    };
     let known = matches!(t.syms.completions.get(&c), None | Some(Completion::Done))
         && !t.syms.incomplete.contains(&c);
     (t.u.symbol(c).is_class() && !special && known).then_some((c, args))
 }
 
-/// Whether `full` names a tuple class, with its arity if it is a `TupleN`.
-fn tuple_class(full: &str) -> Option<Option<u32>> {
-    let name = full.strip_prefix("scala.")?;
+/// The name of `c` if package `scala` declares it.
+fn scala_name(u: &Universe, c: SymbolId) -> Option<&str> {
+    let s = u.symbol(c);
+    (s.owner == Some(u.defn().scala)).then_some(s.name.as_str())
+}
+
+/// Whether `c` is a tuple class, with its arity if it is a `TupleN`.
+fn tuple_class(u: &Universe, c: SymbolId) -> Option<Option<u32>> {
+    let name = scala_name(u, c)?;
     match name {
         "Tuple" | "*:" | "EmptyTuple" | "EmptyTuple$" | "NonEmptyTuple" => Some(None),
         _ => name.strip_prefix("Tuple")?.parse().ok().map(Some),

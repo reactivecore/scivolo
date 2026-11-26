@@ -16,7 +16,8 @@ const ALTERNATIVE_OUTSIDE: &str = "imported extension method alternative outside
 impl Typer<'_> {
     /// Selection `id` of `name` from `qual` as a call of the extension methods of one of `alts`:
     /// each tried, the only one that fits kept, else the first; two that fit are ambiguous unless
-    /// a given extension method or an implicit conversion of `qual` supplies `name`.
+    /// a given extension method or an implicit conversion of `qual` supplies `name`. An
+    /// alternative from an import of an erroneous path fits, as dotty's selection from an error.
     /// Refuses alternatives whose attempt meets a construct outside the subset or changes the
     /// dictionary of by-name implicits.
     pub fn ext_alternatives_apply(
@@ -30,6 +31,10 @@ impl Typer<'_> {
     ) -> TNodeId {
         let mut fits = Vec::new();
         for (k, alt) in alts.iter().enumerate() {
+            if self.is_error_found(alt) {
+                fits.push(k);
+                continue;
+            }
             if self.receivers_reject(qual, alt.clone(), pt, ctx) {
                 continue;
             }
@@ -69,7 +74,7 @@ impl Typer<'_> {
     }
 
     /// `ext_method_apply` of the extension methods `alt` refers to, named as they are, not as an
-    /// import renames them.
+    /// import renames them; an error tree for those of an import of an erroneous path.
     pub fn preset_ext_apply(
         &mut self,
         id: NodeId,
@@ -79,7 +84,11 @@ impl Typer<'_> {
         pt: Pt,
         ctx: Ctx,
     ) -> TNodeId {
-        let own = self.u.symbol(alt.syms[0]).name.clone();
+        if self.is_error_found(alt) {
+            return self.error_tree(self.ast.span(id));
+        }
+        let Some(&first) = alt.syms.first() else { return self.unsupported(id, ALTERNATIVE_OUTSIDE) };
+        let own = self.u.symbol(first).name.clone();
         let name = TName { name: self.name(&own), ..name };
         let fun = self.ast.node(Tree::Ident { name });
         self.preset_refs.insert(fun, alt.clone());

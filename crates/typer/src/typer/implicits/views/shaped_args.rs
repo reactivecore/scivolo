@@ -4,12 +4,14 @@
 //! qualifier (dotty's `tryWithImplicitOnQualifier` after the member's application fails with
 //! `WrongNumberOfParameters`).
 
+use super::super::super::overloads::unknown_param_function;
 use super::super::super::{Pt, Typer};
 use super::qualifier::QualifierView;
 use super::{Goal, Viewed};
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use names::nme;
+use syntax::ast::Tree;
 use tasty::{SymbolId, TypeId};
 
 impl Typer<'_> {
@@ -18,8 +20,10 @@ impl Typer<'_> {
     /// `q.map { (a, b) => a }` for `def map[P](f: Path[T] => P)` beside an extension `map` of a
     /// two-parameter function in the companion of `q`'s class: as a call of an extension method
     /// in scope that takes `qual`, else through an implicit value's or companion's extension
-    /// method, else on `qual` converted; `None` for a constructor, arguments typed before, shapes
-    /// that leave a member or no function argument with parameters of unknown types, or no view.
+    /// method, else on `qual` converted; `None` for a constructor, arguments typed before, no
+    /// function literal argument with parameters of unknown types (a case lambda takes the
+    /// arity of the expected function, dotty's `makeCaseLambda`), shapes that leave a member, or
+    /// no view.
     pub fn shaped_args_view(
         &mut self,
         qual: TNodeId,
@@ -29,7 +33,13 @@ impl Typer<'_> {
         ctx: Ctx,
     ) -> Option<QualifierView> {
         let Pt::Fun(proto) = pt else { return None };
-        if name == nme::CONSTRUCTOR || self.protos[proto].typed.is_some() {
+        let function_literal = |t: &Self, a| {
+            unknown_param_function(t, a).is_some_and(|f| matches!(t.ast.tree(f), Tree::Function { .. }))
+        };
+        if name == nme::CONSTRUCTOR
+            || self.protos[proto].typed.is_some()
+            || !self.protos[proto].args.iter().any(|&a| function_literal(self, a))
+        {
             return None;
         }
         if !self.shapes_exclude(syms, prefix, proto, ctx).unwrap_or(false) {

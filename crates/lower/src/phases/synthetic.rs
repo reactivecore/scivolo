@@ -9,7 +9,6 @@ use super::enum_values::enum_value_members;
 use super::mirrors::mirror_support;
 use super::unit_index::UnitIndex;
 use super::value_members::value_members;
-use super::walk::class_defs_inner_first;
 use crate::definitions::{applied, symbol};
 use crate::{Lower, Result, unsupported};
 use names::nme;
@@ -23,7 +22,7 @@ use typer::tpd::{TNodeId, Tree};
 pub fn add_all(l: &mut Lower, root: TNodeId) -> Result<()> {
     let outer = l.u.keeps_captures;
     let unit = UnitIndex::new(l.tpd, root);
-    let added = class_defs_inner_first(l.tpd, root).into_iter().try_for_each(|td| {
+    let added = unit.inner_first().iter().try_for_each(|&td| {
         let class = l.tpd.sym(td).expect("a class definition's symbol");
         if let Some(&checked) = l.capture_checked.get(l.file_of(class)) {
             l.u.keeps_captures = checked;

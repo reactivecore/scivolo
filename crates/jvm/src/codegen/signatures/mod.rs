@@ -155,6 +155,10 @@ impl<'u> Sig<'u> {
                 true => self.erased(t, boxing),
             },
             Type::Or(a, b, _) => {
+                if self.u.value_class(t).is_some() {
+                    let side = if self.u.erase(b) == Erased::Nothing { a } else { b };
+                    return self.jsig(side, top, boxing);
+                }
                 match (self.class_named(a, classes::NULL), self.class_named(b, classes::NULL)) {
                     (false, true) if !self.is_value(a) => self.jsig(a, top, boxing),
                     (true, false) if !self.is_value(b) => self.jsig(b, top, boxing),

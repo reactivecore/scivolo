@@ -1,9 +1,9 @@
 //! The origins of an annotated type in an inferred type argument: the arguments it is inferred
 //! from and the expected type it is constrained by.
 
-use super::{AnnotationOrigins, Found, Query};
+use super::{AnnotationOrigins, Found, MAX_HOPS, Query};
 use crate::tpd::{TNodeId, Tpd, Tree as T};
-use tasty::{Type, Universe};
+use tasty::{Type, TypeId, Universe};
 
 impl AnnotationOrigins {
     /// Records, of the inferred type arguments of call `t`, the arguments of its first clause
@@ -62,6 +62,17 @@ impl AnnotationOrigins {
         let from_args = args.iter().map(|&a| self.of_rhs(q, a, hops));
         let from_pt = pt.map(|&pt| self.of_tpt(q, pt, hops));
         Some(from_args.chain(from_pt).fold(None, merge))
+    }
+
+    /// Tells whether the arguments of the call of inferred type argument `targ` and its expected
+    /// type give `annotated` as one tree each, two different ones, as `Col[T @uV]` of
+    /// `factory: Factory[T, Col[T @uV]]` and of the result of
+    /// `def to[Col[_]](factory: ..): Col[T @uV] = items.to(factory)`.
+    pub fn gives_two_trees(&self, u: &Universe, tpd: &Tpd, targ: TNodeId, annotated: TypeId) -> bool {
+        let (Some(args), Some(&pt)) = (self.call_args.get(&targ), self.pts.get(&targ)) else { return false };
+        let q = Query { u, tpd, annotated };
+        let from_args = args.iter().map(|&a| self.of_rhs(&q, a, MAX_HOPS)).fold(None, merge);
+        matches!((from_args, self.of_tpt(&q, pt, MAX_HOPS)), (Some(Some(a)), Some(Some(p))) if a != p)
     }
 
     /// The tree the inferred type arguments of type application `call` give, `Some(None)` if

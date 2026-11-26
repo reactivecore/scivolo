@@ -32,12 +32,14 @@ mod java_annotation_args;
 mod java_source_annotations;
 mod module_vals;
 mod non_cyclic;
+mod package_private;
 mod params;
 mod private_leaks;
 mod provisional;
 mod replaced_members;
 mod scala2_parents;
 mod split_companions;
+mod toplevel_conflicts;
 mod value_classes;
 
 use crate::ctx::{Ctx, Level};
@@ -120,7 +122,7 @@ impl Typer<'_> {
             Some(n) => [nme::CONSTRUCTOR, name_kinds::DEFAULT_GETTER, n].concat(),
             None => text,
         };
-        self.check_definition(tree, &text, kind, ctx, written);
+        let text = self.check_definition(tree, text, kind, ctx, written);
         let ctor = text == nme::CONSTRUCTOR;
         let within = self.ast.modifiers(mods).private_within.map(|q| self.text(q).to_owned());
         let within = within.map(|q| self.enclosing_class_named(ctx.owner, &q));
@@ -169,17 +171,7 @@ impl Typer<'_> {
         {
             self.syms.set_flags(self.u, ctx.owner, owner_flags.or(f::OPAQUE));
         }
-        if package_private {
-            let owner = ctx.owner;
-            let package = if self.u.symbol(owner).kind == Kind::Package {
-                Some(owner)
-            } else {
-                self.u.symbol(owner).owner
-            };
-            self.syms.private_within.extend(package.map(|p| (sym, p)));
-        }
-        self.syms.private_within.extend(within.flatten().map(|c| (sym, c)));
-        self.u.set_access_qualifier(sym, self.syms.private_within.get(&sym).copied());
+        self.record_access_qualifier(sym, package_private, within.flatten());
         let completion_ctx = match self.levels.outer(ctx.level) {
             Some(outer) if ctor => Ctx { level: outer, ..ctx },
             _ => ctx,
@@ -196,11 +188,5 @@ impl Typer<'_> {
             self.record_witness_names(sym, mods);
         }
         Some(sym)
-    }
-
-    /// Whether `owner` is a package or a package object, whose private members are private to the
-    /// package (dotty's `skipWeakOwner`).
-    fn is_package_level(&self, owner: SymbolId) -> bool {
-        self.u.symbol(owner).kind == Kind::Package || self.is_named_package_object(owner)
     }
 }

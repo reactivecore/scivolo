@@ -9,10 +9,11 @@ use tasty::{Flags, Kind, SymbolId, Universe};
 use typer::tpd::{Build, TNodeId, Tpd, Tree as T};
 
 /// Builds `package p { trait I { def <init>(): Unit; def m(x: A): B; .. } }` for the Java
-/// interface `top` of the class files the universe reads: its trait constructor, as a Scala
-/// trait has, and its abstract methods; the interface without the class file's `ABSTRACT`, which
-/// a Scala trait lacks. `None` for a name not defined by Java, as a Scala 2 class. Refused: a
-/// Java class, a generic interface, a default or static method, a field, a generic method.
+/// interface `top` of the class files the universe reads: a trait constructor of its own, as a
+/// Scala trait has, in place of the reader's `<init>()`, and its abstract methods; the interface
+/// without the class file's `ABSTRACT`, which a Scala trait lacks. `None` for a name not defined
+/// by Java, as a Scala 2 class. Refused: a Java class, a generic interface, a constructor with
+/// parameters (an annotation's), a default or static method, a field, a generic method.
 pub fn interface_tree(
     u: &mut Universe,
     tpd: &mut Tpd,
@@ -33,6 +34,13 @@ pub fn interface_tree(
     let mut body = Vec::new();
     for member in u.decls(class).map_err(|e| format!("{e:?}"))? {
         let sym = u.symbol(member);
+        if sym.name == nme::CONSTRUCTOR {
+            let info = u.info(member);
+            if u.method(info).is_some_and(|m| m.params.is_empty()) {
+                continue;
+            }
+            return Err(format!("a Java constructor with parameters ({})", u.full_name(member)));
+        }
         if sym.kind != Kind::Def || sym.flags.has(tasty::tags::STATIC) || !u.is_deferred(member) {
             return Err(format!("a Java member with code ({})", u.full_name(member)));
         }

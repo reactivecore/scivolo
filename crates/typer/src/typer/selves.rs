@@ -154,12 +154,13 @@ impl Typer<'_> {
         self.u.intern_type(Type::Annotated(parent, annot))
     }
 
-    /// Refuses member `sym` selected through `prefix`, not a `this`, if its info refers through
-    /// its owner's `this` to a self-type member that neither the owner nor `prefix` has.
+    /// Refuses member `sym` selected through `prefix`, not a `this` or `super`, if its info refers
+    /// through its owner's `this` to a self-type member that neither the owner nor `prefix` has.
     pub fn check_self_members(&mut self, sym: SymbolId, prefix: Option<TypeId>) -> Result<(), &'static str> {
         let (Some(prefix), Some(owner)) = (prefix, self.u.symbol(sym).owner) else { return Ok(()) };
         self.ensure_self(owner);
-        if self.u.given_self_type(owner).is_none() || self.u.this_of(prefix).is_some() {
+        let inside = self.u.this_of(prefix).is_some() || matches!(self.u.ty(prefix), Type::Super(..));
+        if self.u.given_self_type(owner).is_none() || inside {
             return Ok(());
         }
         self.complete(sym);

@@ -256,3 +256,8 @@ extensionfallback
 notgiveninner
 dependentconversion
 shapedextension
+classliteralcases
+gadtviewmember
+valueornothing
+narrowedthis
+selfsuper
