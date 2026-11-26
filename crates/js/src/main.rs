@@ -18,7 +18,8 @@ use tasty::Universe;
 #[derive(Parser)]
 #[command(name = "scivolo-js", version = version::VERSION)]
 struct Cli {
-    /// A jar or directory of TASTy and Java class files the sources see.
+    /// A jar or directory of TASTy and Java class files the sources see; `--link` links its
+    /// Scala.js IR with them.
     #[arg(long)]
     cp: Vec<PathBuf>,
     /// The directory to write the files to.
@@ -87,7 +88,7 @@ fn main() {
 
     if let Some(mode) = link {
         let main = link::main_class(&files, main_class.as_deref()).unwrap_or_else(|e| fail(&e));
-        link::link(&out, &main, mode).unwrap_or_else(|e| fail(&e));
+        link::link(&out, &cp, &main, mode).unwrap_or_else(|e| fail(&e));
     }
 }
 

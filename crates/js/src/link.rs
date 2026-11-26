@@ -26,13 +26,14 @@ pub enum Mode {
     Full,
 }
 
-/// Links the IR in directory `out` with the Scala.js libraries into `out/main.js`, which runs
-/// the `main` method of class `main` (scala-cli's `ScalaJsLinker` with `--noStdlib`, `-mm` and
-/// `--fastOpt` or `--fullOpt`). The linker checks the IR first. Refuses when the linker or a
-/// library is missing (there is no `scala-js-ld` for Linux arm64) or the linker fails.
-pub fn link(out: &Path, main: &str, mode: Mode) -> Result<(), String> {
+/// Links the IR in directory `out` with the Scala.js libraries and the jars or directories `cp`
+/// into `out/main.js`, which runs the `main` method of class `main` (scala-cli's `ScalaJsLinker`
+/// with `--noStdlib`, `-mm` and `--fastOpt` or `--fullOpt`). The linker checks the IR first.
+/// Refuses when the linker or a library is missing (there is no `scala-js-ld` for Linux arm64)
+/// or the linker fails.
+pub fn link(out: &Path, cp: &[PathBuf], main: &str, mode: Mode) -> Result<(), String> {
     let ld = linker()?;
-    let jars = libs::scala_js_jars()?;
+    let jars = [libs::scala_js_jars()?, cp.to_vec()].concat();
     let opt = match mode {
         Mode::Fast => "--fastOpt",
         Mode::Full => "--fullOpt",

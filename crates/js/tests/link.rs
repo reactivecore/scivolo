@@ -41,16 +41,45 @@ fn assert_prints(out: &Path, check: &str) {
     assert_eq!(String::from_utf8_lossy(&run.stdout), expected);
 }
 
-#[test]
-fn linked_programs_run_in_fast_and_full_mode() {
+/// Tells whether the linker, the Scala.js libraries, node and `jars` are there; they must be
+/// under CI.
+fn can_link(jars: &[PathBuf]) -> bool {
     let missing = match (jsgen::link::linker(), libs::scala_js_jars(), runs("node")) {
         (Err(e), _, _) | (_, Err(e), _) => Some(e),
         (_, _, false) => Some("no node".to_owned()),
-        _ => None,
+        _ => jars.iter().find(|j| !j.exists()).map(|j| format!("no {}", j.display())),
     };
-    if let Some(e) = missing {
+    if let Some(e) = &missing {
         assert!(std::env::var_os("CI").is_none(), "{e}");
         eprintln!("{e} (`just fetch-scala-js-ld fetch-libs`): skipped");
+    }
+    missing.is_none()
+}
+
+/// A JUnit program, its Scala.js JUnit jars and its output.
+const JUNIT: &str = "tests/js/junit/junit.scala";
+const JUNIT_JARS: [&str; 2] =
+    ["scalajs-junit-test-runtime_2.13-1.22.0.jar", "scalajs-test-interface_2.13-1.22.0.jar"];
+const JUNIT_CHECK: &str = "tests/js/junit/junit.check";
+
+#[test]
+fn a_junit_program_links_with_its_classpath() {
+    let jars: Vec<PathBuf> = JUNIT_JARS.iter().map(|j| root().join("ref/libs").join(j)).collect();
+    if !can_link(&jars) {
+        return;
+    }
+    let mut args = vec!["--link", "fast", "--main-class", "junittests.Runner"];
+    let jars: Vec<String> = jars.iter().map(|j| j.display().to_string()).collect();
+    for jar in &jars {
+        args.extend(["--cp", jar.as_str()]);
+    }
+    let out = compile(&args, &[JUNIT], "link-junit");
+    assert_prints(&out, JUNIT_CHECK);
+}
+
+#[test]
+fn linked_programs_run_in_fast_and_full_mode() {
+    if !can_link(&[]) {
         return;
     }
     for mode in ["fast", "full"] {
