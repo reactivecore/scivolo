@@ -1,0 +1,7 @@
+optL None
+listL 0
+listL 0
+optL Some(4)
+optL Some(4)
+listL 6
+seq List(A, B)
