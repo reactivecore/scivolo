@@ -44,7 +44,7 @@ fn with_gen_classfiles<R>(
     let generate = |l: &mut Lower, root, _| {
         let (out, lambdas, classes, tasty) = (Vec::new(), Vec::new(), HashMap::new(), HashMap::new());
         let jdk = classfile::Jdk::default();
-        let mut g = Gen { l, out, lambdas, classes, tasty, jdk, zinc: false, referenced: None };
+        let mut g = Gen { l, out, lambdas, classes, tasty, jdk, zinc: false, enum_uses: None };
         g.collect_classes(root);
         Ok(f(&mut g, root))
     };
