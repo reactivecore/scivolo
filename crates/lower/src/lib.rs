@@ -216,6 +216,9 @@ pub struct Lower<'a> {
     file_starts: Vec<syntax::source::Offset>,
     /// The term each method `LambdaLift` lifted was defined in.
     lifted_from: FxHashMap<SymbolId, SymbolId>,
+    /// The part after the `$$` of the name of each private member made public and of each outer
+    /// accessor.
+    unexpanded: FxHashMap<SymbolId, String>,
     /// The object class each static member `MoveStatics` moved was defined in.
     moved_from: FxHashMap<SymbolId, SymbolId>,
     /// The method each function `LambdaLift` lifted became.
@@ -445,6 +448,7 @@ impl<'a> Lower<'a> {
             class_files: FxHashMap::default(),
             file_starts: Vec::new(),
             lifted_from: FxHashMap::default(),
+            unexpanded: FxHashMap::default(),
             moved_from: FxHashMap::default(),
             lifted_to: FxHashMap::default(),
             super_accessors: FxHashMap::default(),
@@ -605,6 +609,12 @@ impl<'a> Lower<'a> {
     /// The method local function `f` became when `LambdaLift` lifted it, else `f`.
     pub fn lifted_method(&self, f: SymbolId) -> SymbolId {
         self.lifted_to.get(&f).copied().unwrap_or(f)
+    }
+
+    /// Determines the part after the `$$` of the expanded name of member `s`, a private member
+    /// made public or an outer accessor: `$outer` of `p$O$$$$outer` (dotty's `unexpandedName`).
+    pub fn unexpanded_name(&self, s: SymbolId) -> Option<&str> {
+        self.unexpanded.get(&s).map(String::as_str)
     }
 
     /// The trait member that mixin accessor or forwarder `m` copies or calls.

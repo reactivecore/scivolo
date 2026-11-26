@@ -211,6 +211,7 @@ pub fn outer_accessor(l: &mut Lower, class: SymbolId) -> SymbolId {
     l.u.set_info(m, info);
     l.u.set_deferred(m, l.u.is_trait(class));
     l.outer_accessors.insert(class, m);
+    l.unexpanded.insert(m, names::nme::OUTER.to_owned());
     m
 }
 
