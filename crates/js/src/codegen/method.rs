@@ -125,7 +125,8 @@ impl Gen<'_, '_> {
 
     /// Generates the parameters of method definition `dd` of method `sym`, typed as its
     /// erased signature.
-    fn gen_params(&mut self, dd: TNodeId, sym: SymbolId) -> Result<Vec<ParamDef>> {
+    /// Generates the parameters of method definition `dd` of method `sym`.
+    pub fn gen_params(&mut self, dd: TNodeId, sym: SymbolId) -> Result<Vec<ParamDef>> {
         let params = self.term_params(dd);
         let (types, _) = self.l.u.erased_method(sym);
         if params.len() != types.len() {

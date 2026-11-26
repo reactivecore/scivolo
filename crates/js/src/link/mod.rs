@@ -1,5 +1,7 @@
 //! Links a program's Scala.js IR into JavaScript with the Scala.js linker `scala-js-ld`.
 
+mod outputs;
+
 use crate::Output;
 use sjsir::MemberNamespace;
 use std::path::{Path, PathBuf};
@@ -61,8 +63,9 @@ impl ModuleKind {
 /// of a top-level export beside it, of
 /// module kind `kind`, which runs the `main` method of class `main` on loading,
 /// if given (scala-cli's `ScalaJsLinker` with `--noStdlib`, `--moduleKind`, `-mm` and `--fastOpt`
-/// or `--fullOpt`). The linker checks the IR first. Refuses when the linker or a library is missing
-/// (there is no `scala-js-ld` for Linux arm64) or the linker fails.
+/// or `--fullOpt`). The linker checks the IR first. The files of an earlier link into `out` are
+/// removed. Refuses when the linker or a library is missing (there is no `scala-js-ld` for Linux
+/// arm64), the linker fails, or a linked file would overwrite another file of `out`.
 pub fn link(out: &Path, main: Option<&str>, mode: Mode, kind: ModuleKind) -> Result<(), String> {
     let ld = linker()?;
     let jars = libs::scala_js_jars()?;
@@ -91,13 +94,9 @@ pub fn link(out: &Path, main: Option<&str>, mode: Mode, kind: ModuleKind) -> Res
         return Err(format!("{LINKER} failed ({status})"));
     }
 
-    let linked = std::fs::read_dir(&dir).map_err(|e| format!("reading {}: {e}", dir.display()))?;
-    for entry in linked {
-        let file = entry.map_err(|e| format!("reading {}: {e}", dir.display()))?.file_name();
-        let moved = std::fs::rename(dir.join(&file), out.join(&file));
-        moved.map_err(|e| format!("moving {}: {e}", file.to_string_lossy()))?;
-    }
-    std::fs::remove_dir_all(&dir).map_err(|e| format!("removing {}: {e}", dir.display()))
+    let moved = outputs::move_into(&dir, out);
+    std::fs::remove_dir_all(&dir).map_err(|e| format!("removing {}: {e}", dir.display()))?;
+    moved
 }
 
 /// Locates the linker: in the distribution's `lib/`, else where `just fetch-scala-js-ld` puts it.
@@ -115,7 +114,8 @@ pub fn linker() -> Result<PathBuf, String> {
 
 /// Determines the class whose `main` method a program of `files` starts with: `chosen` if given,
 /// else the one class with a static `main(Array[String])`, else none for a module (`kind` other
-/// than `NoModule`); refuses several, and none for a script.
+/// than `NoModule`) or a script with top-level exports, its global variables; refuses several,
+/// and none for a script without exports.
 pub fn main_class(
     files: &[Output],
     chosen: Option<&str>,
@@ -124,7 +124,7 @@ pub fn main_class(
     if let Some(c) = chosen {
         return Ok(Some(c.to_owned()));
     }
-    let mut mains = Vec::new();
+    let (mut mains, mut exports) = (Vec::new(), false);
     for f in files.iter().filter(|f| f.path.ends_with(".sjsir")) {
         let class = sjsir::deserialize(&f.bytes).map_err(|e| format!("reading {}: {e:?}", f.path))?;
         let is_main = |m: &sjsir::MethodDef| {
@@ -133,10 +133,11 @@ pub fn main_class(
         if class.methods.iter().any(is_main) {
             mains.push(class.name.name.as_str().to_owned());
         }
+        exports |= !class.top_level_export_defs.is_empty();
     }
     match <[String; 1]>::try_from(mains) {
         Ok([main]) => Ok(Some(main)),
-        Err(mains) if mains.is_empty() && kind != ModuleKind::NoModule => Ok(None),
+        Err(mains) if mains.is_empty() && (exports || kind != ModuleKind::NoModule) => Ok(None),
         Err(mains) if mains.is_empty() => {
             Err("no main method to link (`--main-class`, or `--module-kind` for a module)".to_owned())
         }

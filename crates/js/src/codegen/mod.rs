@@ -34,6 +34,7 @@ mod js_ctor_parts;
 mod js_ctor_tree;
 mod js_dispatch;
 mod js_dispatchers;
+mod js_dynamic_imports;
 mod js_export_calls;
 mod js_exported_fields;
 mod js_exports;
