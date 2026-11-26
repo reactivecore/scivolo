@@ -101,6 +101,7 @@ pub fn compile_attributed<R>(
     }
     typer.unpickled = (backend == crate::Backend::NativeWithTasty).then(Vec::new);
     let typed = typer.type_units(u, &mut ast, (&mut names, &mut fresh), &units, macros);
+    drop(ast);
     let mut typed = match typed {
         Ok(typed) => typed,
         Err(Fallback::Unsupported { what, at }) => {
@@ -127,8 +128,13 @@ pub fn compile_attributed<R>(
     let unpickled = typer.unpickled.take().unwrap_or_default().into_iter();
     let unpickled = unpickled.map(|(at, what)| format!("{what}{}", at_point(&located, at))).collect();
     let pickles = Pickles { classes: std::mem::take(&mut typed.pickles), refused: unpickled };
+    drop(typer);
+    typed.tpd.shrink();
     let mut in_backend = false;
-    let generate = |l: &mut crate::Lower, root| generate(l, root, pickles).inspect_err(|_| in_backend = true);
+    let generate = |l: &mut crate::Lower, root| {
+        l.tpd.shrink();
+        generate(l, root, pickles).inspect_err(|_| in_backend = true)
+    };
     let trees = (&mut typed.tpd, &mut typed.diags);
     let lowered =
         crate::lower_trees(u, trees, typed.root, (&mut names, &mut fresh), sources, (backend, generate));
