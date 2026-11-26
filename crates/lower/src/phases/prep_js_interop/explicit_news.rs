@@ -154,7 +154,7 @@ fn path_tree(l: &mut Lower, t: TypeId, span: Span) -> Option<TNodeId> {
             Some(l.this(class, span))
         }
         Type::Sym(prefix, s) if l.u.symbol(s).kind.is_term() => {
-            let qual = prefix.filter(|&p| !matches!(l.u.ty(p), Type::NoPrefix | Type::Package(_)));
+            let qual = prefix.filter(|&p| !is_package_prefix(l, p));
             match qual {
                 Some(p) if !l.u.is_local(s) => {
                     let qual = path_tree(l, p, span)?;
@@ -164,6 +164,15 @@ fn path_tree(l: &mut Lower, t: TypeId, span: Span) -> Option<TNodeId> {
             }
         }
         _ => None,
+    }
+}
+
+/// Tells whether prefix `t` is none or a package, also as `p.this`.
+fn is_package_prefix(l: &Lower, t: TypeId) -> bool {
+    match *l.u.ty(t) {
+        Type::NoPrefix | Type::Package(_) => true,
+        Type::This(c) => matches!(l.u.ty(c), Type::Package(_)),
+        _ => false,
     }
 }
 
