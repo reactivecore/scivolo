@@ -23,9 +23,10 @@ pub struct Unadapted {
     broken: bool,
 }
 
-/// An argument typed before its adaptation: the tree, the state then, and the trees under the
-/// call's arguments that define nothing yet.
+/// An argument typed before its adaptation: the argument, its tree, the state then, and the
+/// trees under the call's arguments that define nothing yet.
 pub struct Captured {
+    arg: NodeId,
     tree: TNodeId,
     mark: TyperMark,
     fresh: Vec<NodeId>,
@@ -86,7 +87,7 @@ impl Typer<'_> {
         let Some(u) = self.late_views.unadapted.get_mut(&proto) else { return arg };
         let follows = u.last.as_ref().is_none_or(|last| before.is_same(last));
         match captured {
-            Some(c) if follows && c.mark.reports_nothing_since(&before) => {
+            Some(c) if c.arg == a && follows && c.mark.reports_nothing_since(&before) => {
                 u.first.get_or_insert(before);
                 u.typed.push((a, c.tree));
                 u.last = Some(c.mark);
@@ -103,9 +104,9 @@ impl Typer<'_> {
         self.late_views.capture.take_if(|&mut (a, _)| a == id).map(|(_, proto)| proto)
     }
 
-    /// Records `tree`, an argument of `proto` a trial keeps, typed before its adaptation.
-    pub fn capture_unadapted(&mut self, tree: TNodeId, proto: usize) {
+    /// Records `tree`, argument `arg` of `proto` a trial keeps, typed before its adaptation.
+    pub fn capture_unadapted(&mut self, (arg, tree): (NodeId, TNodeId), proto: usize) {
         let fresh = self.undefined_trees(&self.protos[proto].args);
-        self.late_views.captured = Some(Captured { tree, mark: TyperMark::take(self), fresh });
+        self.late_views.captured = Some(Captured { arg, tree, mark: TyperMark::take(self), fresh });
     }
 }

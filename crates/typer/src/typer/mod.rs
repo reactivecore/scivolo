@@ -658,7 +658,7 @@ impl<'a> Typer<'a> {
         }
         let tree = self.structural_call(tree, inner);
         if let Some(proto) = capture {
-            self.capture_unadapted(tree, proto);
+            self.capture_unadapted((id, tree), proto);
         }
         let adapted = self.adapt(tree, pt, ctx);
         let adapted = self.structural_call(adapted, inner);
