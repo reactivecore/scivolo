@@ -6,9 +6,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-/// The programs of `tests/jvm` that also run through the VM, those Scala Native fails to compile
-/// or link among them, each its name and main class.
-const JVM_PROGRAMS: [(&str, &str); 8] = [
+/// The programs of `tests/jvm` that also run through the VM, those Scala Native fails to compile,
+/// link or run as we do among them, each its name and main class.
+const JVM_PROGRAMS: [(&str, &str); 11] = [
     ("staticassign", "Staticassign"),
     ("staticforwarders", "Staticforwarders"),
     ("inlinemirrors", "Inlinemirrors"),
@@ -17,6 +17,9 @@ const JVM_PROGRAMS: [(&str, &str); 8] = [
     ("pkginit", "Pkginit"),
     ("hkarraynew", "Test"),
     ("keptliteralviews", "keptliteralviews"),
+    ("extensiontupling", "extensiontupling"),
+    ("nestedmismatchviews", "nestedmismatchviews"),
+    ("unionargresults", "Unionargresults"),
 ];
 
 #[test]

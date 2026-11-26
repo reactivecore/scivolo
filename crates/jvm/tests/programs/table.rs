@@ -500,4 +500,15 @@ pub const PROGRAMS: &[Program] = &[
         "gadtmatchtypes",
         "match types reduce past cases disjoint from a type parameter's GADT upper bound",
     ),
+    program(
+        "extensiontupling",
+        "extensiontupling",
+        "extensions after unary members take their arguments untupled",
+    ),
+    program(
+        "nestedmismatchviews",
+        "nestedmismatchviews",
+        "extensions are tried after a mismatch inside an argument",
+    ),
+    program("unionargresults", "Unionargresults", "dependent results of union arguments are value types"),
 ];
