@@ -443,14 +443,18 @@ jvm-dep dep file:
     out=tmp/jvm-dep/$(basename '{{ file }}' .scala); rm -rf "$out"
     target/release/scivolo-jvm "${args[@]}" -d "$out" '{{ file }}'
 
-# Compile Scala files `files` with scivolo-jvm against the colon-separated class path in file
-# `cp_file` (e.g. sbt's `export Test/dependencyClasspath`) into tmp/jvm-cp/.
+# Compile Scala files `files` with scivolo-jvm against the colon-separated class paths in the
+# comma-separated files `cp_files` (e.g. sbt's `export Test/dependencyClasspath`), in order, into
+# tmp/jvm-cp/.
 [positional-arguments]
-jvm-cp cp_file +files:
+jvm-cp cp_files +files:
     #!/usr/bin/env bash
     set -euo pipefail
     cargo build -q --release -p scivolo-jvm
-    args=(); IFS=: read -ra entries < "$1"; for j in "${entries[@]}"; do args+=(--cp "$j"); done
+    args=(); IFS=, read -ra cp_files <<< "$1"
+    for f in "${cp_files[@]}"; do
+        IFS=: read -ra entries < "$f"; for j in "${entries[@]}"; do args+=(--cp "$j"); done
+    done
     shift
     rm -rf tmp/jvm-cp
     target/release/scivolo-jvm "${args[@]}" -d tmp/jvm-cp "$@"

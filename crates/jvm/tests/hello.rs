@@ -92,6 +92,11 @@ fn runs_compiled_by(name: &str, main: &str, command: Command) {
 }
 
 #[test]
+fn structural_members_of_a_type_parameter_s_bound_are_called() {
+    runs_on_the_jvm("structuralbounds", "structuralbounds");
+}
+
+#[test]
 fn several_can_equal_givens_of_the_library_take_one() {
     runs_on_the_jvm("canequalgivens", "canequalgivens");
 }
