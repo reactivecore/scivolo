@@ -4,6 +4,8 @@ package junittests
 import org.junit.*
 import org.junit.Assert.*
 import sbt.testing.*
+import scala.concurrent.Future
+import scala.util.{Failure, Try}
 
 class PassingTests {
   private var steps = 0
@@ -25,6 +27,10 @@ class FailingTests {
 
 class ThrowingTests {
   @Test def throws(): Unit = throw new IllegalStateException("boom")
+}
+
+class AsyncTests {
+  @Test def later(): Future[Try[Unit]] = Future.successful(Failure(new AssertionError("later")))
 }
 
 class IgnoredTests {
@@ -64,7 +70,7 @@ object Runner {
     val framework = new com.novocode.junit.JUnitFramework
     val fingerprint = framework.fingerprints()(0)
     val runner = framework.runner(Array("-n"), Array(), null)
-    val classes = List("PassingTests", "FailingTests", "ThrowingTests", "IgnoredTests", "InheritedTests")
+    val classes = List("PassingTests", "FailingTests", "ThrowingTests", "AsyncTests", "IgnoredTests", "InheritedTests")
     val defs = classes.map(c => new TaskDef(s"junittests.$c", fingerprint, false, Array(new SuiteSelector)))
     run(runner.tasks(defs.toArray).toList)
   }
