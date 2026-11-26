@@ -4,6 +4,7 @@
 //! members, reported as dotty reports them.
 
 mod constructor_of;
+mod dynamic_imports;
 mod explicit_classes;
 mod explicit_locals;
 mod explicit_news;
@@ -79,6 +80,7 @@ pub fn check(l: &mut Lower, root: TNodeId) -> Result<()> {
         }
     }
     constructor_of::rewrite(l, root);
+    dynamic_imports::rewrite(l, root);
     exporters::add(l, root)?;
     match l.warnings.has_errors() {
         true => crate::unsupported(Span::NONE, "a unit with errors of PrepJSInterop"),

@@ -34,6 +34,7 @@ mod js_ctor_parts;
 mod js_ctor_tree;
 mod js_dispatch;
 mod js_dispatchers;
+mod js_dynamic_imports;
 mod js_export_calls;
 mod js_exported_fields;
 mod js_exports;
@@ -90,8 +91,7 @@ pub struct Gen<'l, 'a> {
     module_initialized: bool,
     /// The names of the current local name scope.
     locals: LocalNames,
-    /// The bodies of the lambdas of the class being generated, by method (dotty's
-    /// `delambdafyTargetDefDefs`).
+    /// The lambda bodies of the class being generated (dotty's `delambdafyTargetDefDefs`).
     delambdafy: HashMap<SymbolId, TNodeId>,
     /// The lambda bodies anonymous classes call, which stay methods.
     anon_class_targets: HashSet<SymbolId>,

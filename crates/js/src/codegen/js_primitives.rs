@@ -46,6 +46,7 @@ enum JsPrimitive {
     CreateJsClass,
     /// `runtime.withContextualJSClassValue(jsclass, inner)`.
     WithContextualJsClassValue,
+    DynamicImport,
     /// A primitive this backend does not generate yet.
     Refused,
 }
@@ -68,7 +69,7 @@ const PRIMITIVES: [(&str, &str, JsPrimitive); 30] = [
     ("scala.scalajs.runtime.package$", "createInnerJSClass", JsPrimitive::CreateJsClass),
     ("scala.scalajs.runtime.package$", "createLocalJSClass", JsPrimitive::CreateJsClass),
     ("scala.scalajs.runtime.package$", "withContextualJSClassValue", JsPrimitive::WithContextualJsClassValue),
-    ("scala.scalajs.runtime.package$", "dynamicImport", JsPrimitive::Refused),
+    ("scala.scalajs.runtime.package$", "dynamicImport", JsPrimitive::DynamicImport),
     ("scala.scalajs.js.special.package$", "strictEquals", JsPrimitive::StrictEq),
     ("scala.scalajs.js.special.package$", "in", JsPrimitive::In),
     ("scala.scalajs.js.special.package$", "instanceof", JsPrimitive::InstanceOf),
@@ -136,6 +137,7 @@ impl Gen<'_, '_> {
             JsPrimitive::LinkTimeIf => self.gen_link_time_if(t, &args, stat)?,
             JsPrimitive::Async => self.gen_async(args[0], at, &pos)?,
             JsPrimitive::Await => self.gen_await(&args, at, &pos)?,
+            JsPrimitive::DynamicImport => self.gen_dynamic_import(args[0], at, &pos)?,
             JsPrimitive::NewTarget => self.gen_new_target(at, &pos),
             JsPrimitive::Import => tree(TreeKind::JsImportCall(Box::new(self.gen_expr(args[0])?))),
             JsPrimitive::ImportMeta => tree(TreeKind::JsImportMeta),
