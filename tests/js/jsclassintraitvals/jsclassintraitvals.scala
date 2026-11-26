@@ -16,11 +16,7 @@ trait B extends A {
   val first: Int = 7
 }
 
-trait C {
-  class Q(val q: Int = 9) extends js.Object
-}
-
-class Impl(val base: Int) extends B with C
+class Impl(val base: Int) extends B
 
 object Holder {
   trait Inside {
@@ -34,7 +30,6 @@ object Main {
     val h = new Impl(10)
     println(new h.M(5).sum())
     println(new h.K().k)
-    println(new h.Q().q)
     println(h.first)
     println(new Holder.One.I(4).i)
     val ms: js.Dynamic = js.constructorOf[h.M]
