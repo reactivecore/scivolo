@@ -77,11 +77,16 @@ impl Cmp<'_> {
     }
 
     /// `t`'s disjointness boundary ⌈t⌉: class types, unique values, unions, intersections and
-    /// lambdas as they are, others through their supertype.
+    /// lambdas as they are, a type parameter with GADT bounds through its GADT upper bound, others
+    /// through their supertype.
     fn boundary(&mut self, mut t: TypeId) -> TypeId {
         for _ in 0..MAX_STEPS {
             t = match *self.u.ty(t) {
                 Type::Sym(..) | Type::TypeRef(..) | Type::TermRef(..) => {
+                    if let Some((_, hi)) = self.gadt_bounds(t) {
+                        t = hi;
+                        continue;
+                    }
                     let Some(s) = self.named(t).and_then(|n| n.sym) else { return t };
                     let sym = self.u.symbol(s);
                     let (kind, flags) = (sym.kind, sym.flags);
