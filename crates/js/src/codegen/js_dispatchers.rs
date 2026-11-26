@@ -102,14 +102,16 @@ impl Gen<'_, '_> {
     }
 
     /// Generates JS property `name` of the getter and the setter among `alts`, a static one if
-    /// `static_` (dotty's `genExportProperty`).
+    /// `static_` (dotty's `genExportProperty`); the property and its setter's parameter at the
+    /// bare span of the first, its name at its position.
     pub fn gen_export_property(
         &mut self,
         name: &str,
         alts: &[(SymbolId, TNodeId)],
         static_: bool,
     ) -> Result<JsPropertyDef> {
-        let pos = self.pos_of(alts[0].1);
+        let pos = self.bare_span_pos(alts[0].1);
+        let name_pos = self.pos_of(alts[0].1);
         let (getters, setters): (Vec<_>, Vec<_>) =
             alts.iter().partition(|&&(m, _)| self.l.u.erased_method(m).0.is_empty());
         if getters.len() > 1 || setters.len() > 1 {
@@ -140,7 +142,7 @@ impl Gen<'_, '_> {
         };
         Ok(JsPropertyDef {
             flags: MemberFlags::default().with_namespace(namespace(static_)),
-            name: Tree::new(TreeKind::StringLiteral(Utf16String::from(name)), pos.clone()),
+            name: Tree::new(TreeKind::StringLiteral(Utf16String::from(name)), name_pos),
             getter_body,
             setter_arg_and_body,
             version: Version::Unversioned,

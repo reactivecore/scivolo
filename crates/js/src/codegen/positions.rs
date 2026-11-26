@@ -44,6 +44,17 @@ impl Gen<'_, '_> {
         Position::new(source.clone(), file.offset_to_line(at) as i32, file.column(at) as i32)
     }
 
+    /// Converts the span of tree `t` to an IR position at its offset in its file but read
+    /// against the file of the current class (dotty's `span2irPos` of a symbol's bare span).
+    pub fn bare_span_pos(&mut self, t: TNodeId) -> Position {
+        let span = self.l.tpd.span(t).without_inlined_call();
+        if !span.exists() || span.is_in_other_source() || self.l.sources.index(span.point()) == self.file {
+            return self.pos(span);
+        }
+        let at = self.l.sources.locate(span.point()).1;
+        self.pos(Span::at(at).in_other_source())
+    }
+
     /// Converts the span of tree `t` to an IR position.
     pub fn pos_of(&mut self, t: TNodeId) -> Position {
         let span = self.l.tpd.span(t);

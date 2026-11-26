@@ -126,6 +126,9 @@ pub struct Lower<'a> {
     /// The holders of local lazy values, variables in dotty's trees (`containerFlags`), each with
     /// its coordinate, the span of the value's definition.
     local_lazy_holders: FxHashMap<SymbolId, Span>,
+    /// The coordinate of the local of each local JS class's value, the span of the class's
+    /// definition (Scala.js).
+    js_class_local_coords: FxHashMap<SymbolId, Span>,
     /// The accessor of each local object, by its value.
     local_objects: FxHashMap<SymbolId, SymbolId>,
     /// The accessor of each local lazy value or object, by its value and by its `$lzyINIT` method.
@@ -405,6 +408,7 @@ impl<'a> Lower<'a> {
             local_lazies: FxHashMap::default(),
             local_lazy_accessors: FxHashSet::default(),
             local_lazy_holders: FxHashMap::default(),
+            js_class_local_coords: FxHashMap::default(),
             endless_loops: FxHashSet::default(),
             spliced_type_quotes: FxHashSet::default(),
             proxies: Vec::new(),

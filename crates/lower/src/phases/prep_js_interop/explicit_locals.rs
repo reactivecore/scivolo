@@ -92,6 +92,7 @@ fn class_value_def(
     let base = format!("{}{JS_CLASS_LOCAL_SUFFIX}", l.u.symbol(c).name);
     let name = l.fresh_name(c, &base);
     let local = l.u.define(symbol(&name, Kind::Val, owner, Flags::default()));
+    l.js_class_local_coords.insert(local, at);
     let any_ref = l.u.class_ref(tasty::defn::OBJECT);
     l.u.set_info(local, any_ref);
 
