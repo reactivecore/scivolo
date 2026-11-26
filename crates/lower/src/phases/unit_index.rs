@@ -1,6 +1,6 @@
 //! The trees of a unit the synthetic members look up by symbol, found in one walk per pass.
 
-use super::walk::{class_defs, is_class_def, subtrees};
+use super::walk::{ClassDefs, is_class_def, ordered_class_defs, subtrees};
 use rustc_hash::FxHashMap;
 use tasty::SymbolId;
 use typer::tpd::{List, TNodeId, Tpd, Tree};
@@ -12,6 +12,8 @@ pub struct UnitIndex {
     blocks: FxHashMap<SymbolId, List>,
     /// The start and symbol of each class definition, outer classes first.
     classes: Vec<(u32, SymbolId)>,
+    /// The class definitions, each after the classes it contains.
+    inner_first: Vec<TNodeId>,
 }
 
 impl UnitIndex {
@@ -25,9 +27,14 @@ impl UnitIndex {
                 blocks.entry(class).or_insert(stats);
             }
         }
-        let classes =
-            class_defs(tpd, root).into_iter().filter_map(|td| Some((tpd.span(td).start(), tpd.sym(td)?)));
-        UnitIndex { blocks, classes: classes.collect() }
+        let ClassDefs { outer_first, inner_first } = ordered_class_defs(tpd, root);
+        let classes = outer_first.into_iter().filter_map(|td| Some((tpd.span(td).start(), tpd.sym(td)?)));
+        UnitIndex { blocks, classes: classes.collect(), inner_first }
+    }
+
+    /// The class definitions of the unit, each after the classes it contains.
+    pub fn inner_first(&self) -> &[TNodeId] {
+        &self.inner_first
     }
 
     /// The statements of the block that defines local class `class`.
