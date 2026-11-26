@@ -24,3 +24,4 @@ val c = true
   println(A().p(if c then "x" else "y", "s"))
   println(N().p(1, "s"))
   println(N().p(if c then 1 else 2, "s"))
+  println(N().p({ val v = 5; v }, "s"))

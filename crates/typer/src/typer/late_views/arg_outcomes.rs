@@ -60,10 +60,20 @@ impl Typer<'_> {
     }
 
     /// Forgets the arguments of `proto` a failed call kept typed, so a call through a view types
-    /// them again.
+    /// them again, the definitions entered under them forgotten.
     pub fn drop_kept_args(&mut self, proto: usize) {
         self.late_views.kept.remove(&proto);
         self.protos[proto].typed = None;
+        let mut defined = Vec::new();
+        for &a in &self.protos[proto].args {
+            self.ast.for_each_tree(a, &mut |n| {
+                if self.syms.by_tree.contains_key(&n) {
+                    defined.push(n);
+                }
+                true
+            });
+        }
+        self.forget_definitions(defined);
     }
 
     /// Forgets how the arguments of `proto` fared.
