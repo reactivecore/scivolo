@@ -14,16 +14,18 @@ impl Gen<'_, '_> {
     pub fn original_name_of(&self, s: SymbolId) -> OriginalName {
         let from = self.l.mixed_in_from(s).unwrap_or(s);
         let owner = self.l.initial_owner(from).map(|o| self.l.u.binary_name(o)).unwrap_or_default();
-        original_name(&self.l.u.symbol(s).name, &owner)
+        let name = &self.l.u.symbol(s).name;
+        let unexpanded = self.l.unexpanded_name(from).filter(|u| name.ends_with(u));
+        original_name(name, unexpanded.unwrap_or_else(|| unexpanded_by(name, &owner)))
     }
 }
 
-/// Determines the name a member named `name` of the class of binary name `owner` had in the
-/// source, if its IR name differs: the name before its expansion by the class's name, a trait
-/// setter's with its suffix `_$eq` (dotty's `SyntheticSetterName`), unless it is the encoded name
-/// (dotty's `originalNameOf`); a constructor's default getter is named `$lessinit$greater$default$N`
-/// (dotty's `DefaultGetterName`).
-fn original_name(name: &str, owner: &str) -> OriginalName {
+/// Determines the name a member named `name`, `unexpanded` before its expansion, had in the
+/// source, if its IR name differs: `unexpanded`, a trait setter's with its suffix `_$eq`
+/// (dotty's `SyntheticSetterName`), unless it is the encoded name (dotty's `originalNameOf`); a
+/// constructor's default getter is named `$lessinit$greater$default$N` (dotty's
+/// `DefaultGetterName`).
+fn original_name(name: &str, unexpanded: &str) -> OriginalName {
     if [nme::CONSTRUCTOR, nme::STATIC_CONSTRUCTOR].contains(&name) {
         return None;
     }
@@ -35,7 +37,7 @@ fn original_name(name: &str, owner: &str) -> OriginalName {
             let getter = name.strip_suffix(name_kinds::SETTER_SUFFIX).unwrap_or(name);
             format!("{getter}{}", tasty::encode(name_kinds::SETTER_SUFFIX))
         }
-        false => constructor_lambda(unexpanded(name, owner)),
+        false => constructor_lambda(unexpanded),
     };
     (original != tasty::encode(name)).then(|| original.into())
 }
@@ -56,22 +58,12 @@ fn constructor_lambda(name: &str) -> String {
 
 /// Strips from `name` the prefix of its expansion by the class of binary name `owner`, its
 /// flat name followed by `$$`, else up to the first `$$` that of a local class (with `$_$`) or
-/// of the trait of a super accessor (dotty's `unexpandedName`); of an object's member, the
-/// prefix ending in the `$` of its flat name.
-fn unexpanded<'n>(name: &'n str, owner: &str) -> &'n str {
+/// of the trait of a super accessor (dotty's `unexpandedName`).
+fn unexpanded_by<'n>(name: &'n str, owner: &str) -> &'n str {
     let prefix = format!("{}{}", owner.replace('.', "$"), name_kinds::EXPAND_SEPARATOR);
     let local = format!("${}", name_kinds::TERM_FILLER);
-    let split = |sep: &str| {
-        let i = name.find(sep)?;
-        let p_end = i + sep.len() - name_kinds::EXPAND_SEPARATOR.len();
-        Some((&name[..p_end], &name[i + sep.len()..]))
-    };
     let other = || {
-        let module =
-            owner.ends_with('$').then(|| split(&format!("${}", name_kinds::EXPAND_SEPARATOR))).flatten();
-        let (p, n) = module
-            .filter(|(p, _)| p.contains(local.as_str()))
-            .or_else(|| split(name_kinds::EXPAND_SEPARATOR))?;
+        let (p, n) = name.split_once(name_kinds::EXPAND_SEPARATOR)?;
         (p.contains(local.as_str()) || n.starts_with(name_kinds::SUPER_PREFIX)).then_some(n)
     };
     name.strip_prefix(prefix.as_str()).or_else(other).unwrap_or(name)
