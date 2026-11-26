@@ -122,7 +122,8 @@ impl Typer<'_> {
 
     /// Finds the arguments of `proto` that `qualifier_view` checks `syms`, members `name` of
     /// `prefix`, against: `None` if it tries no view for them, as for a constructor, arguments
-    /// typed before or not all literals or paths, or arguments auto-tupled.
+    /// typed before but not kept by a failed call to them, not all literals or paths, or
+    /// arguments auto-tupled.
     pub fn viewed_args(
         &mut self,
         (prefix, syms): (TypeId, &[SymbolId]),
