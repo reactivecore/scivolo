@@ -15,7 +15,7 @@ const OVERRIDE_ERROR: u16 = 164;
 
 /// Reports declaration `d` of a class, seen from `site`, overriding final member `m` (dotty's
 /// `checkOverride` case (1.2), `cannot override final member`), as for
-/// `class A { override def wait(): Unit = () }`; at `d`'s definition, else at `span`.
+/// `class A { override def wait(): Unit = () }`; at the name of `d`'s definition, else at `span`.
 pub fn report_final_override(t: &mut Typer<'_>, site: TypeId, (d, m): (SymbolId, SymbolId), span: Span) {
     let shown = |t: &mut Typer<'_>, s: SymbolId| {
         let info = t.u.member_info(site, s);
@@ -33,7 +33,10 @@ pub fn report_final_override(t: &mut Typer<'_>, site: TypeId, (d, m): (SymbolId,
         "error overriding {located} of type {other};\n  {described} of type {member} cannot override final member {located}"
     );
     let tree = t.syms.by_tree.iter().find(|&(_, &s)| s == d).map(|(&tree, _)| tree);
-    let at = tree.map_or(span, |tree| t.ast.span(tree));
+    let at = tree.map_or(span, |tree| {
+        let point = t.ast.span(tree).point();
+        Span::new(point, point, point)
+    });
     let id = MessageId { code: OVERRIDE_ERROR, kind: "Declaration", explained: false };
     t.error_at(at, Message { text, id: Some(id) });
 }
