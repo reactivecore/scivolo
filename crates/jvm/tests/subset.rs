@@ -215,26 +215,12 @@ fn edited_files_and_their_users_recompile_into_the_output_directory() {
         eprintln!("no java or javac on the PATH: skipped");
         return;
     }
-    let dir = root().join("tmp/jvm-test/subset-edit");
-    let _ = std::fs::remove_dir_all(&dir);
-    let src = dir.join("src");
-    std::fs::create_dir_all(&src).expect("a source directory");
-    let given: Vec<String> = [&SCALA[..], &[JAVA]]
-        .concat()
-        .iter()
-        .map(|f| f.replace("tests/jvm/subset", "tmp/jvm-test/subset-edit/src"))
-        .collect();
+    let (dir, given) = copied_program("subset-edit");
     let given: Vec<&str> = given.iter().map(String::as_str).collect();
-    for (from, to) in [&SCALA[..], &[JAVA]].concat().iter().zip(&given) {
-        std::fs::copy(root().join(from), root().join(to)).expect("a copy");
-    }
     let (out, report) = (dir.join("out"), dir.join("report.txt"));
     compile(&out, None, &given, Some(&report));
 
-    let lib = root().join(given[LIB]);
-    let text = std::fs::read_to_string(&lib).expect("Lib.scala");
-    let edited = text.replace("x * 2", "x * 3").replace("x * x", "x * x + 1");
-    std::fs::write(&lib, edited).expect("the edited Lib.scala");
+    edit(given[LIB], &[("x * 2", "x * 3"), ("x * x", "x * x + 1")]);
     let before = files(&out);
     let main = given[SCALA.len() - 1];
     let reshared = products(&report, main, &before);
@@ -257,4 +243,59 @@ fn edited_files_and_their_users_recompile_into_the_output_directory() {
     let printed = java(&[&out], "subset.Main");
     assert_eq!(printed, java(&[&full], "subset.Main"));
     assert!(printed.contains("\n10\n") && printed.contains("hello 63"), "{printed}");
+}
+
+/// Copies the program's files into a fresh directory tmp/jvm-test/`name`/src; the directory and
+/// the copies' paths from the repository root.
+fn copied_program(name: &str) -> (PathBuf, Vec<String>) {
+    let dir = root().join("tmp/jvm-test").join(name);
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("src")).expect("a source directory");
+    let sources = [&SCALA[..], &[JAVA]].concat();
+    let to = format!("tmp/jvm-test/{name}/src");
+    let given: Vec<String> = sources.iter().map(|f| f.replace("tests/jvm/subset", &to)).collect();
+    for (from, to) in sources.iter().zip(&given) {
+        std::fs::copy(root().join(from), root().join(to)).expect("a copy");
+    }
+    (dir, given)
+}
+
+/// Replaces in file `path` from the repository root each pair's first text by its second.
+fn edit(path: &str, replacements: &[(&str, &str)]) {
+    let path = root().join(path);
+    let text = std::fs::read_to_string(&path).expect("a source");
+    let edited = replacements.iter().fold(text, |text, (from, to)| text.replace(from, to));
+    std::fs::write(&path, edited).expect("the edited source");
+}
+
+/// A definition renamed in Lib.scala and at its use in Main.scala: both files compiled against the
+/// old classes write what a full compile writes, and the old Main.scala, compiled against the new
+/// classes before the old ones, is refused, as dotty refuses it (E006 Not found: twice).
+#[test]
+fn old_classes_of_recompiled_files_are_not_seen() {
+    let (dir, given) = copied_program("subset-stale");
+    let given: Vec<&str> = given.iter().map(String::as_str).collect();
+    let (old, report) = (dir.join("old"), dir.join("report.txt"));
+    compile(&old, None, &given, Some(&report));
+
+    let main = given[SCALA.len() - 1];
+    edit(given[LIB], &[("def twice(x: Int): Int = x * 2", "def thrice(x: Int): Int = x * 3")]);
+    edit(main, &[("twice(21)", "thrice(14)")]);
+    let new = dir.join("new");
+    compile(&new, Some(&old), &[given[LIB], main], None);
+    let full = dir.join("full");
+    compile(&full, None, &given, None);
+    let (reshared, full) = (products(&report, main, &files(&old)), files(&full));
+    for (name, bytes) in files(&new).iter().filter(|(n, _)| !reshared.contains(n)) {
+        assert!(full[name] == *bytes, "{name} differs from the full compile");
+    }
+
+    let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
+        .current_dir(root())
+        .args(["--cp".as_ref(), new.as_os_str(), "--cp".as_ref(), old.as_os_str(), "-d".as_ref()])
+        .arg(dir.join("refused"))
+        .arg(MAIN)
+        .output()
+        .expect("running scivolo-jvm");
+    assert!(!run.status.success(), "the old Main.scala sees the old twice");
 }
