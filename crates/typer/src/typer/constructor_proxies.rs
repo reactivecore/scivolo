@@ -54,7 +54,7 @@ impl Typer<'_> {
         let found = match self.find_ref(&text, true, ctx) {
             Ok(Some(found)) => found.syms.first().map(|&c| (found.prefix, c)),
             Ok(None) => {
-                let missing = self.not_found_called(id, name, ctx);
+                let missing = self.not_found_called(id, name, matches!(pt, Pt::Fun(_)), ctx);
                 if let Some(error) = missing.or_else(|| self.unbound_in_checked_code(id, name, ctx)) {
                     return error;
                 }

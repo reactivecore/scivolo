@@ -35,11 +35,10 @@ fn type_check_errors_in_named_packages_give_dotty_s_hints() {
     runs_on_the_jvm("packagedtypecheckerrors", "p.Test");
 }
 
+/// A missing name applied to arguments gets dotty's hint, which names classes too.
 #[test]
-fn type_check_errors_of_a_name_dotty_may_hint_at_without_the_hint_are_refused() {
-    let code = "object Tce:\n  def main(args: Array[String]) =\n    \
-                println(scala.compiletime.testing.typeCheckErrors(\"Optin(1)\"))\n";
-    refuses("tcehint", code, "the typer does not support");
+fn type_check_errors_of_called_missing_names_give_dotty_s_hints() {
+    runs_on_the_jvm("calledtypecheckerrors", "p.Test");
 }
 
 /// A scivolo-jvm command that finds no library jar but those copied from `jars` into

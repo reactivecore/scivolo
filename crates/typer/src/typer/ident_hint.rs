@@ -11,9 +11,16 @@ use syntax::diag::Message;
 use tasty::{Kind, SymbolId};
 
 impl Typer<'_> {
-    /// `MissingIdent` for `missing`, a type if `is_type`, not the function of an application, in
-    /// `ctx`; `None` where its text is not certain.
-    pub fn missing_ident(&mut self, missing: &str, is_type: bool, ctx: Ctx) -> Option<Message> {
+    /// `MissingIdent` for `missing`, a type if `is_type`, the function of an application if
+    /// `applied`, in `ctx`; `None` where its text is not certain. An applied term's hint also
+    /// names classes, which have constructor proxies (dotty's `kindOK` with `isApplied`).
+    pub fn missing_ident(
+        &mut self,
+        missing: &str,
+        is_type: bool,
+        applied: bool,
+        ctx: Ctx,
+    ) -> Option<Message> {
         let units: Vec<u16> = missing.encode_utf16().collect();
         let near = |n: &str| close(&units, n) || close(&units, n.trim_end_matches('$'));
         let b = self.bindings(ctx)?;
@@ -25,7 +32,7 @@ impl Typer<'_> {
         let (mut wrong, mut module) = (false, false);
         for &(ref name, sym, _) in &b.found {
             let shown = if self.u.is_module_class(sym) { name.trim_end_matches('$') } else { name.as_str() };
-            if shown == missing && self.kind_ok(sym, !is_type)? {
+            if shown == missing && self.kind_ok(sym, !is_type, false)? {
                 wrong = true;
                 module |= self.u.is_module(sym);
             }
@@ -39,7 +46,7 @@ impl Typer<'_> {
             if !near(&name) {
                 continue;
             }
-            match self.kind_ok(sym, is_type) {
+            match self.kind_ok(sym, is_type, applied) {
                 Some(false) => {}
                 Some(true) if close(&units, &name) => {
                     match distance(&units, &name.encode_utf16().collect::<Vec<_>>()) {
@@ -51,17 +58,18 @@ impl Typer<'_> {
             }
         }
         found.sort_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)));
-        let mut qualifying: Vec<(usize, String)> = Vec::new();
+        let mut qualifying: Vec<(usize, String, bool)> = Vec::new();
         for (d, name, sym, site) in found {
             if self.is_accessible_from(sym, site, ctx) {
-                qualifying.push((d, name));
+                qualifying.push((d, name, self.u.symbol(sym).kind.is_type()));
             }
         }
-        let Some((best, first)) = qualifying.first().cloned() else {
+        let Some((best, first, first_type)) = qualifying.first().cloned() else {
             return doubtful.is_empty().then(|| errors::not_found(missing, is_type, ""));
         };
+        let at_best = qualifying[1..].iter().take_while(|(d, ..)| *d == best);
         let alts: Vec<String> =
-            qualifying[1..].iter().take_while(|(d, _)| *d == best).map(|(_, n)| n.clone()).collect();
+            at_best.filter(|(_, n, t)| (n, *t) != (&first, first_type)).map(|(_, n, _)| n.clone()).collect();
         let dist = |n: &str| distance(&units, &n.trim_end_matches('$').encode_utf16().collect::<Vec<_>>());
         let extra: Vec<&String> = doubtful.iter().filter(|n| **n != first && dist(n) <= best).collect();
         let others = alts.iter().filter(|n| **n != first).count();
@@ -73,9 +81,10 @@ impl Typer<'_> {
 
     /// Whether binding `sym` is of the kind dotty's hint looks for; `None` where the hint may show
     /// it otherwise or leave it out, as an object's class.
-    fn kind_ok(&mut self, sym: SymbolId, is_type: bool) -> Option<bool> {
+    fn kind_ok(&mut self, sym: SymbolId, is_type: bool, applied: bool) -> Option<bool> {
         match (is_type, self.u.symbol(sym).kind) {
             (true, Kind::Class) if self.u.is_module_class(sym) => None,
+            (false, Kind::Class) if applied => Some(!self.u.is_module_class(sym)),
             (false, Kind::Package) => None,
             (true, k) => Some(k.is_type()),
             (false, k) => Some(k.is_term()),
