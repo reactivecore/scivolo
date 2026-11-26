@@ -9,10 +9,11 @@ use tasty::{Flags, Kind, SymbolId, Universe};
 use typer::tpd::{Build, TNodeId, Tpd, Tree as T};
 
 /// Builds `package p { trait I { def <init>(): Unit; def m(x: A): B; .. } }` for the Java
-/// interface `top` of the class files the universe reads: its trait constructor, as a Scala
-/// trait has, and its abstract methods; the interface without the class file's `ABSTRACT`, which
-/// a Scala trait lacks. `None` for a name not defined by Java, as a Scala 2 class. Refused: a
-/// Java class, a generic interface, a default or static method, a field, a generic method.
+/// interface `top` of the class files the universe reads: a trait constructor of its own, as a
+/// Scala trait has, in place of the reader's `<init>()`, and its abstract methods; the interface
+/// without the class file's `ABSTRACT`, which a Scala trait lacks. `None` for a name not defined
+/// by Java, as a Scala 2 class. Refused: a Java class, a generic interface, a constructor with
+/// parameters (an annotation's), a default or static method, a field, a generic method.
 pub fn interface_tree(
     u: &mut Universe,
     tpd: &mut Tpd,
@@ -31,12 +32,14 @@ pub fn interface_tree(
     u.set_flags(class, flags);
 
     let mut body = Vec::new();
-    let mut constructor = None;
     for member in u.decls(class).map_err(|e| format!("{e:?}"))? {
         let sym = u.symbol(member);
         if sym.name == nme::CONSTRUCTOR {
-            constructor = Some(member);
-            continue;
+            let info = u.info(member);
+            if u.method(info).is_some_and(|m| m.params.is_empty()) {
+                continue;
+            }
+            return Err(format!("a Java constructor with parameters ({})", u.full_name(member)));
         }
         if sym.kind != Kind::Def || sym.flags.has(tasty::tags::STATIC) || !u.is_deferred(member) {
             return Err(format!("a Java member with code ({})", u.full_name(member)));
@@ -44,8 +47,7 @@ pub fn interface_tree(
         body.push(abstract_def(u, tpd, names, member)?);
     }
 
-    let constr = constructor.unwrap_or_else(|| trait_constructor(u, class));
-    u.set_deferred(constr, true);
+    let constr = trait_constructor(u, class);
     let constr = abstract_def(u, tpd, names, constr)?;
     let parents: Vec<TNodeId> = u.parents(class).into_iter().map(|p| type_tree(tpd, p)).collect();
     let (parents, body) = (tpd.list(&parents), tpd.list(&body));

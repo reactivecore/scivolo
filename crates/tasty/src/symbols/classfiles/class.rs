@@ -61,7 +61,7 @@ pub fn enter(
     entered.into_iter().for_each(|s| visibility::qualify(u, s, access));
     u.java_stubs.extend(entered);
     u.classfile_classes.extend(entered);
-    let default = interface_constructor(info);
+    let default = interface_constructor(info, access);
     let members =
         info.fields.iter().map(|f| (f, false)).chain(info.methods.iter().chain(&default).map(|m| (m, true)));
     let members: Vec<SymbolId> =
@@ -73,9 +73,9 @@ pub fn enter(
 /// The public constructor `<init>()` of an interface but an annotation whose class file declares
 /// none, as `new java.util.EventListener() {}` calls (dotty's `doEnsureConstructor` of a Java
 /// trait; an annotation gets its own, `addAnnotationConstructor`).
-fn interface_constructor(info: &ClassInfo) -> Option<MemberInfo> {
+fn interface_constructor(info: &ClassInfo, access: u16) -> Option<MemberInfo> {
     let declared = info.methods.iter().any(|m| m.name == nme::CONSTRUCTOR);
-    let interface = info.access & ACC_INTERFACE != 0 && info.access & ACC_ANNOTATION == 0;
+    let interface = access & ACC_INTERFACE != 0 && access & ACC_ANNOTATION == 0;
     (interface && !declared).then(|| MemberInfo {
         access: ACC_PUBLIC,
         name: nme::CONSTRUCTOR.to_owned(),
