@@ -32,6 +32,7 @@ pub fn check_class(l: &mut Lower, td: TNodeId, c: SymbolId) {
         let at = l.tpd.span(td);
         l.report_error(at, message);
     }
+    super::js_overrides::check(l, td, c);
     check_members(l, td, c, native);
     if !native && trait_ {
         js_trait_members::check(l, td);

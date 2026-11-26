@@ -24,6 +24,7 @@ mod globals;
 mod imports;
 mod js_classes;
 mod js_names;
+mod js_overrides;
 mod js_trait_members;
 mod load_spec_args;
 mod load_specs;

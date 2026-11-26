@@ -5,6 +5,7 @@
 
 use super::JS_NAME;
 use super::js_classes::has_param_list;
+use super::load_spec_args::annotations_of;
 use crate::Lower;
 use names::nme;
 use tasty::SymbolId;
@@ -37,6 +38,49 @@ const BINARY_OPERATORS: [(&str, bool); 18] = [
     ("||", true),
     ("**", false),
 ];
+
+/// Names how JS calls term member `m` of a JS type as dotty's messages do (dotty's
+/// `JSCallingConvention.of` and `displayName`): `method 'foo'`, `property 'foo'`, `function
+/// application`, …; `None` for a JS name that is no literal.
+pub fn convention_name(l: &mut Lower, m: SymbolId) -> Option<String> {
+    if l.u.is_annotated(m, JS_BRACKET_ACCESS) {
+        return Some("bracket access".into());
+    }
+    if l.u.is_annotated(m, JS_BRACKET_CALL) {
+        return Some("bracket call".into());
+    }
+    let sym = l.u.symbol(m);
+    let (name, def) = (sym.name.clone(), sym.kind == tasty::Kind::Def);
+    let params = if def { l.u.erased_method(m).0.len() } else { 0 };
+    let annotated = l.u.is_annotated(m, JS_NAME);
+    let written =
+        annotations_of(l, m, &[JS_NAME]).into_iter().next().map(|(_, a)| a.string(0).map(str::to_owned));
+    let js_name = match written.or_else(|| annotated.then(|| l.u.annotation_literal(m, JS_NAME))) {
+        Some(literal) => literal?,
+        None if name == nme::APPLY => return Some("function application".into()),
+        None if UNARY_OPERATORS.contains(&name.as_str()) && params == 0 => {
+            return Some("unary operator".into());
+        }
+        None if params == 1
+            && BINARY_OPERATORS
+                .iter()
+                .any(|&(n, d)| n == name && (d || l.u.is_annotated(m, JS_OPERATOR))) =>
+        {
+            return Some("binary operator".into());
+        }
+        None => name
+            .trim_end_matches('$')
+            .strip_suffix(names::name_kinds::SETTER_SUFFIX)
+            .unwrap_or(name.trim_end_matches('$'))
+            .to_owned(),
+    };
+    let setter = def && name.ends_with(names::name_kinds::SETTER_SUFFIX);
+    let getter = l.u.is_module(m) || !def || params == 0 && !has_param_list(l, m);
+    Some(match getter || setter {
+        true => format!("property '{js_name}'"),
+        false => format!("method '{js_name}'"),
+    })
+}
 
 /// Determines dotty's error on how JS calls member `m` of definition `stat` of a non-native JS
 /// class (dotty's `JSCallingConvention` cases of `transformValOrDefDefInJSType`): a bracket
