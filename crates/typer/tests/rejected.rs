@@ -752,6 +752,23 @@ fn conversions_of_a_qualifier_do_not_convert_the_arguments() {
 }
 
 #[test]
+fn conversions_to_protected_jdk_and_public_members_are_ambiguous() {
+    let prelude = "import scala.language.implicitConversions\nclass X\n";
+    let to_p = "implicit def toP(x: X): P = P()\n";
+    let range = format!(
+        "{prelude}class P:\n  def removeRange(from: Int, to: Int): String = \"P\"\n{to_p}\
+         implicit def toList(x: X): java.util.ArrayList[String] = java.util.ArrayList[String]()\n\
+         val r = X().removeRange(0, 0)\n"
+    );
+    let clone = format!(
+        "{prelude}class P:\n  override def clone(): String = \"P\"\n{to_p}\
+         implicit def toThread(x: X): Thread = Thread()\nval r = X().clone()\n"
+    );
+    let ambiguous = "ambiguous implicit conversions";
+    check(&[(clone.as_str(), ambiguous), (&range, ambiguous)], &[]);
+}
+
+#[test]
 fn checks_of_single_constructs() {
     check(
         &[

@@ -470,4 +470,9 @@ pub const PROGRAMS: &[Program] = &[
         "viewparamclasses",
         "conversions apply to arguments of a class other than their parameter's that conform to it",
     ),
+    program(
+        "gadtmatchtypes",
+        "gadtmatchtypes",
+        "match types reduce past cases disjoint from a type parameter's GADT upper bound",
+    ),
 ];

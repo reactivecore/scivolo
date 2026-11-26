@@ -9,8 +9,11 @@ use super::super::candidates::{Candidate, INHERITED_THROUGH_PACKAGE, candidate_r
 use super::param_classes::takes_other_class;
 use super::view_kinds::{ViewKind, view_kind};
 use super::{Goal, ViewSearch};
+use crate::ctx::Ctx;
+use crate::protected_access::javalib_only;
 use crate::tpd::TNodeId;
-use tasty::{Binding, Type, TypeId};
+use tasty::tags::{PROTECTED, PROTECTEDqualified};
+use tasty::{Binding, SymbolId, Type, TypeId};
 
 /// The class of given conversions.
 const CONVERSION: &str = "scala.Conversion";
@@ -104,7 +107,7 @@ impl ViewSearch<'_> {
         let result = t.zonk(result);
         t.tpd.get_mut(converted).tpe = Some(result);
         if let Some(name) = goal.member()
-            && !t.type_members(result, name).iter().any(|&m| !t.u.symbol(m).is_private())
+            && !t.type_members(result, name).into_iter().any(|m| selectable_after_view(t, m, result, ctx))
         {
             return Err("conversion to another type");
         }
@@ -165,6 +168,18 @@ impl ViewSearch<'_> {
         let target = t.u.intern_applied(conversion, &[t.tpd.tpe(self.tree), pt]);
         t.gadt_adapted(fun, target)
     }
+}
+
+/// Whether member `m` of a conversion's `result` lets the conversion serve its selection: not
+/// private, and accessible or protected (dotty's `isAccessibleFrom` with `superAccess`), a
+/// protected member that javalib adds to a JDK class only where it is accessible.
+fn selectable_after_view(t: &mut Typer<'_>, m: SymbolId, result: TypeId, ctx: Ctx) -> bool {
+    let s = t.u.symbol(m);
+    if s.is_private() {
+        return false;
+    }
+    let protected = s.flags.has(PROTECTED) || s.flags.has(PROTECTEDqualified);
+    protected && !javalib_only(t.u, m) || t.is_accessible_from(m, Some(result), ctx)
 }
 
 /// Whether conversion method `c` cannot convert a tree of type `arg` to fit `goal`: its result

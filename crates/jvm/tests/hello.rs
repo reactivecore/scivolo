@@ -114,6 +114,78 @@ fn objects_monitor_methods_are_final() {
     }
 }
 
+/// Conversions to a class with a protected member and to one with a public member of the selected
+/// name are ambiguous, as in dotty.
+#[test]
+fn conversions_to_protected_and_public_members_are_ambiguous() {
+    let code = "import scala.language.implicitConversions\n\
+        class A:\n  protected def foo: Int = 1\nclass B:\n  def foo: Int = 2\nclass X\n\
+        given Conversion[X, A] = _ => new A\ngiven Conversion[X, B] = _ => new B\n\
+        @main def amb(): Unit = println(X().foo)\n";
+    let sources = written("protectedviews-src", &[("amb.scala", code)]);
+    let (_, run) = compile("protectedviews", &sources[0]);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(!run.status.success() && stderr.contains("ambiguous"), "{stderr}");
+}
+
+/// Conversions to a JDK class with a protected member, `ArrayList.removeRange` or
+/// `Thread.clone`, and to one with a public member of the selected name are ambiguous, as in
+/// dotty (E007).
+#[test]
+fn conversions_to_protected_jdk_and_public_members_are_ambiguous() {
+    let cases = [
+        (
+            "protectedjdkrange",
+            "class P:\n  def removeRange(from: Int, to: Int): String = s\"P.removeRange $from $to\"\n\
+             implicit def toList(x: X): java.util.ArrayList[String] = java.util.ArrayList[String]()\n",
+            "X().removeRange(0, 0)",
+        ),
+        (
+            "protectedjdkclone",
+            "class P:\n  override def clone(): String = \"P.clone\"\n\
+             implicit def toThread(x: X): Thread = Thread()\n",
+            "X().clone()",
+        ),
+    ];
+    for (name, defs, call) in cases {
+        let code = format!(
+            "import scala.language.implicitConversions\nclass X\n{defs}\
+             implicit def toP(x: X): P = P()\n@main def {name}(): Unit = println({call})\n"
+        );
+        let sources = written(&format!("{name}-src"), &[(&format!("{name}.scala"), &code)]);
+        let (_, run) = compile(name, &sources[0]);
+        let stderr = String::from_utf8_lossy(&run.stderr);
+        assert!(!run.status.success() && stderr.contains("ambiguous"), "{name}: {stderr}");
+    }
+}
+
+/// A match type on a type parameter stays stuck, as in dotty, when the case gives it a GADT lower
+/// bound only, an upper bound no case is disjoint from, or no GADT bound.
+#[test]
+fn match_types_stay_stuck_without_a_disjoint_gadt_upper_bound() {
+    let swap = "type Swap[X] = X match\n  case String => Int\n  case Int => String\n";
+    let cases = [
+        (
+            "gadtlower",
+            "sealed trait G[+A]\ncase object GI extends G[Int]\n",
+            "case GI => val r: String = e; r",
+        ),
+        (
+            "gadtunion",
+            "sealed trait G[-A]\ncase object GI extends G[Int | String]\n",
+            "case GI => val r: String = e; r",
+        ),
+        ("gadtnone", "sealed trait G[-A]\ncase object GI extends G[Int]\n", "case _ => val r: String = e; r"),
+    ];
+    for (name, tag, case) in cases {
+        let code = format!("{tag}{swap}def f[T](g: G[T], e: Swap[T]): String = g match\n  {case}\n");
+        let sources = written(&format!("{name}-src"), &[("stuck.scala", &code)]);
+        let (_, run) = compile(name, &sources[0]);
+        let stderr = String::from_utf8_lossy(&run.stderr);
+        assert!(!run.status.success() && stderr.contains("stuck.scala:7:"), "{name}: {stderr}");
+    }
+}
+
 /// Whether the TASTy of `def f(x: <param>) = i(x.getClass)`, its `Class[?]` converted by a given
 /// `Show[Class[?]]` under `-Yexplicit-nulls`, names `<FromJavaObject>`.
 fn captured_class_names_from_java_object(name: &str, param: &str) -> bool {

@@ -257,3 +257,4 @@ notgiveninner
 dependentconversion
 shapedextension
 classliteralcases
+gadtviewmember
