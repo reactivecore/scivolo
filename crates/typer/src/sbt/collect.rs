@@ -7,10 +7,13 @@ use super::type_deps::referenced_symbols;
 use super::zinc_names::zinc_name;
 use super::{Context, ExtractDependencies};
 use crate::Typer;
-use crate::tpd::{TNodeId, Tree};
+use crate::tpd::{List, TNodeId, Tree};
 use names::nme;
 use tasty::tags::{INLINE, SEALED};
 use tasty::{Kind, SymbolId, TypeId, Universe};
+
+/// The name of a `given` import selector.
+const GIVEN_SELECTOR: &str = "given";
 
 /// Which trees a walk records.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -60,29 +63,7 @@ impl ExtractDependencies {
             if pass == Pass::Typed {
                 self.record_inline_call_args(typer, t, (owner, file));
             }
-            let tpd = &typer.tpd;
-            let u = &*typer.u;
-            match *tpd.tree(t) {
-                Tree::Inlined { call, .. } if !recorded => todo.extend(
-                    tpd.owned_children(t, owner).filter(|&(c, _)| Some(c) != call).map(|(c, o)| (c, o, true)),
-                ),
-                Tree::Inlined { call: Some(call), .. } if pass == Pass::Typed => {
-                    todo.push((call, owner, false))
-                }
-                Tree::Inlined { call, .. } => todo.extend(
-                    tpd.owned_children(t, owner)
-                        .filter(|&(c, _)| Some(c) != call)
-                        .map(|(c, o)| (c, o, inlined)),
-                ),
-                Tree::ValDef { .. } if !inlined && tpd.sym(t).is_some_and(|s| u.is_module(s)) => {}
-                Tree::Template { self_, .. } if !inlined && u.is_module_class(owner) => todo.extend(
-                    tpd.owned_children(t, owner)
-                        .filter(|&(c, _)| Some(c) != self_)
-                        .map(|(c, o)| (c, o, inlined)),
-                ),
-                Tree::Import { expr, .. } => todo.push((expr, owner, inlined)),
-                _ => todo.extend(tpd.owned_children(t, owner).map(|(c, o)| (c, o, inlined))),
-            }
+            push_children(typer, (t, owner, inlined), pass, &mut todo);
             todo[start..].reverse();
         }
     }
@@ -101,37 +82,10 @@ impl ExtractDependencies {
                 }
             }
             Tree::Import { expr, selectors, export: false } => {
-                let prefix = typer.tpd.tpe(expr);
-                for &sel in &typer.tpd.items(selectors).to_vec() {
-                    let Tree::ImportSelector { imported, renamed, .. } = *typer.tpd.tree(sel) else {
-                        continue;
-                    };
-                    let Some(name) = selector_name(typer, imported) else { continue };
-                    if matches!(name.as_str(), nme::WILDCARD | "given" | "") {
-                        continue;
-                    }
-                    for s in typer.u.member_of_type(prefix, &name) {
-                        self.add_member_ref(typer.u, at, s);
-                    }
-                    if let Some(rename) = renamed.and_then(|r| selector_name(typer, r)).filter(|r| *r != name)
-                    {
-                        self.add_used_name(typer.u, at, (rename, false), false);
-                    }
-                }
+                self.record_import(typer, (expr, selectors), at)
             }
             Tree::Import { expr, selectors, export: true } => {
-                let wildcard = typer.tpd.items(selectors).to_vec().into_iter().any(|sel| {
-                    let Tree::ImportSelector { imported, .. } = *typer.tpd.tree(sel) else { return false };
-                    selector_name(typer, imported)
-                        .is_some_and(|n| matches!(n.as_str(), nme::WILDCARD | "given" | ""))
-                });
-                let prefix = typer.tpd.tpe(expr);
-                let prefix = typer.u.widen(prefix);
-                if let (true, Some(dep)) = (wildcard, typer.u.class_symbol(prefix)) {
-                    let class = enclosing_class(typer.u, at.0).unwrap_or(at.0);
-                    let context = inheritance_context(typer.u, class);
-                    self.add_class_dependency(typer.u, at, dep, context);
-                }
+                self.record_export(typer, (expr, selectors), at)
             }
             Tree::TypeTree { .. } => self.add_type_dependency(typer.u, at, tpe),
             Tree::Ident { .. } | Tree::Select { .. } => {
@@ -154,6 +108,47 @@ impl ExtractDependencies {
                 }
             }
             _ => {}
+        }
+    }
+
+    /// Records the term and type members import `path.{selectors}` names but by a wildcard, and
+    /// each name it renames one to.
+    fn record_import(
+        &mut self,
+        typer: &mut Typer,
+        (path, selectors): (TNodeId, List),
+        at: (SymbolId, usize),
+    ) {
+        let prefix = typer.tpd.tpe(path);
+        for &sel in &typer.tpd.items(selectors).to_vec() {
+            let Tree::ImportSelector { imported, renamed, .. } = *typer.tpd.tree(sel) else { continue };
+            let Some(name) = selector_name(typer, imported).filter(|n| !is_wildcard(n)) else { continue };
+            for s in typer.u.member_of_type(prefix, &name) {
+                self.add_member_ref(typer.u, at, s);
+            }
+            if let Some(rename) = renamed.and_then(|r| selector_name(typer, r)).filter(|r| *r != name) {
+                self.add_used_name(typer.u, at, (rename, false), false);
+            }
+        }
+    }
+
+    /// Records a wildcard export `path.{selectors}` as an inheritance of the class of `path`:
+    /// the forwarders follow the members that class adds.
+    fn record_export(
+        &mut self,
+        typer: &mut Typer,
+        (path, selectors): (TNodeId, List),
+        at: (SymbolId, usize),
+    ) {
+        let wildcard = typer.tpd.items(selectors).iter().any(|&sel| {
+            let Tree::ImportSelector { imported, .. } = *typer.tpd.tree(sel) else { return false };
+            selector_name(typer, imported).is_some_and(|n| is_wildcard(&n))
+        });
+        let prefix = typer.u.widen(typer.tpd.tpe(path));
+        if let (true, Some(dep)) = (wildcard, typer.u.class_symbol(prefix)) {
+            let class = enclosing_class(typer.u, at.0).unwrap_or(at.0);
+            let context = inheritance_context(typer.u, class);
+            self.add_class_dependency(typer.u, at, dep, context);
         }
     }
 
@@ -196,6 +191,35 @@ impl ExtractDependencies {
     }
 }
 
+/// Pushes the trees the walk of `pass` visits after `t`, owned by `owner` and `inlined` if inside
+/// an inline expansion, onto `todo`, each with its owner and whether it is inside an expansion:
+/// the call of an inline call in `Typed`, its bindings and expansion in `Inlined`; no module
+/// value and no self type of an object's class outside an expansion; an import's path; else the
+/// children.
+fn push_children(
+    typer: &Typer,
+    (t, owner, inlined): (TNodeId, SymbolId, bool),
+    pass: Pass,
+    todo: &mut Vec<Step>,
+) {
+    let (tpd, u) = (&typer.tpd, &*typer.u);
+    let but = |left_out: Option<TNodeId>, inlined: bool, todo: &mut Vec<Step>| {
+        let children = tpd.owned_children(t, owner).filter(|&(c, _)| Some(c) != left_out);
+        todo.extend(children.map(|(c, o)| (c, o, inlined)));
+    };
+    match *tpd.tree(t) {
+        Tree::Inlined { call: Some(call), .. } if pass == Pass::Typed => todo.push((call, owner, false)),
+        Tree::Inlined { call, .. } => but(call, pass == Pass::Inlined, todo),
+        Tree::ValDef { .. } if !inlined && tpd.sym(t).is_some_and(|s| u.is_module(s)) => {}
+        Tree::Template { self_, .. } if !inlined && u.is_module_class(owner) => but(self_, inlined, todo),
+        Tree::Import { expr, .. } => todo.push((expr, owner, inlined)),
+        _ => but(None, inlined, todo),
+    }
+}
+
+/// A tree a walk visits, its owner and whether it is inside an inline expansion.
+type Step = (TNodeId, SymbolId, bool);
+
 /// The class a dependency on `s` is one on: an object's class for the object, else the class
 /// `s` is or is in; none for a package or a symbol ignored.
 fn dependency_class(u: &mut Universe, s: SymbolId) -> Option<SymbolId> {
@@ -225,6 +249,11 @@ fn inheritance_context(u: &Universe, class: SymbolId) -> Context {
         true => Context::LocalInheritance,
         false => Context::Inheritance,
     }
+}
+
+/// Whether import selector name `name` is a wildcard, `_` or `given` (dotty's `isWildcard`).
+fn is_wildcard(name: &str) -> bool {
+    matches!(name, nme::WILDCARD | GIVEN_SELECTOR | "")
 }
 
 /// The name of import selector identifier `id`.
