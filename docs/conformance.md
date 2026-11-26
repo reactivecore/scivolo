@@ -1035,7 +1035,7 @@ the release binaries, run from the repository root:
     - **Expected**: `true`.
     - **Observed**: `TypeError: Class extends value undefined is not a constructor or null` at
       `class $b_LBox$In extends $superClass`.
-36. **A self reference in a named super constructor argument out of order is not reported**
+39. **A self reference in a named super constructor argument out of order is not reported**
     (dotty 3.9.0, `CheckNoSuperThis`).
     - Named arguments out of order lift into a block before the call, whose `Apply` pattern
       `CheckNoSuperThis` does not match; in order, `bug.v` is an error.
