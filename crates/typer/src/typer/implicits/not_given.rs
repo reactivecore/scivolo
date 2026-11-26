@@ -42,9 +42,7 @@ impl ImplicitSearch {
         for part in t.types().type_parts(negated) {
             let Some(class) = t.u.class_symbol(part) else { continue };
             let name = t.u.full_name(class);
-            let inner =
-                t.u.symbol(class).owner.is_some_and(|o| t.u.symbol(o).is_class() && !t.u.is_module_class(o));
-            if inner || UNSEARCHED.iter().any(|u| name.starts_with(u)) {
+            if UNSEARCHED.iter().any(|u| name.starts_with(u)) {
                 return Err("NotGiven of a type whose instances the search may miss");
             }
         }

@@ -7,7 +7,7 @@
 use super::getters::is_setter;
 use crate::symbols::{has, is_extern, is_java_field};
 use crate::{Lower, Result, unsupported};
-use tasty::tags::{FIELDaccessor, MUTABLE, TRAIT};
+use tasty::tags::{FIELDaccessor, LOCAL, MUTABLE, PRIVATE, TRAIT};
 use tasty::{Kind, SymbolId};
 use typer::tpd::{TNodeId, Tree};
 
@@ -23,7 +23,9 @@ pub fn transform(l: &mut Lower, td: TNodeId) -> Result<()> {
         if let Some(trait_) = l.tpd.sym(lhs).and_then(|s| library_trait_var(l, s)) {
             super::library_traits::prepare(l, trait_);
         }
-        let var = l.tpd.sym(lhs).filter(|&s| has(l.u, s, FIELDaccessor) || is_library_var_param(l, s));
+        let var = l.tpd.sym(lhs).filter(|&s| {
+            has(l.u, s, FIELDaccessor) || is_library_var_param(l, s) && !is_private_local_field(l, s)
+        });
         let Some(var) = var.filter(|&s| !is_extern(l.u, s) && !is_java_field(l.u, s)) else {
             continue;
         };
@@ -82,6 +84,12 @@ fn is_library_var_param(l: &Lower, s: SymbolId) -> bool {
         && sym.tree.is_some()
         && sym.owner.is_some_and(|o| l.u.is_class(o) && !has(l.u, o, TRAIT));
     (param || member) && sym.flags.has(MUTABLE)
+}
+
+/// Whether `s` is a `private[this]` variable the getters phase kept as a field, which has no
+/// setter, as `private var spent` of a class read from TASTy.
+fn is_private_local_field(l: &Lower, s: SymbolId) -> bool {
+    has(l.u, s, PRIVATE) && has(l.u, s, LOCAL) && l.fields.contains_key(&s)
 }
 
 /// The library trait whose `var` `s` is, if it is one.
