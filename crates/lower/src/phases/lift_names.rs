@@ -13,7 +13,7 @@ use super::proxy_names::name_proxies;
 use crate::symbols::has;
 use crate::{Lower, Result};
 use names::{name_kinds, nme};
-use rustc_hash::FxHashSet;
+use rustc_hash::{FxHashMap, FxHashSet};
 use syntax::source::Offset;
 use tasty::tags::LAZY;
 use tasty::{Kind, NameId, SymbolId};
@@ -52,7 +52,7 @@ pub struct Pending {
     pub proxies: Vec<Proxy>,
     pub deps: Option<Dependencies>,
     pub classes: Vec<LocalClass>,
-    pub definitions: Vec<(TNodeId, usize, Vec<SymbolId>)>,
+    pub definitions: FxHashMap<TNodeId, Vec<(usize, Vec<SymbolId>)>>,
     pub passed: FxHashSet<TNodeId>,
     pub callers: Vec<Caller>,
     pub late: Vec<((usize, usize), SymbolId)>,

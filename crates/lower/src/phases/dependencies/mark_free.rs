@@ -63,13 +63,14 @@ impl Collect<'_, '_> {
         }
         if (!self.is_real_class(intermediate) || self.nested_in_constructor(encl)) && !self.l.u.is_trait(encl)
         {
-            match self.free.iter_mut().find(|(o, _)| *o == encl) {
-                Some((_, vs)) if vs.contains(&v) => {}
-                Some((_, vs)) => {
+            match self.free_at.get(&encl).map(|&i| &mut self.free[i].1) {
+                Some(vs) if vs.contains(&v) => {}
+                Some(vs) => {
                     vs.push(v);
                     self.changed = true;
                 }
                 None => {
+                    self.free_at.insert(encl, self.free.len());
                     self.free.push((encl, vec![v]));
                     self.order.push((encl, false));
                     self.changed = true;

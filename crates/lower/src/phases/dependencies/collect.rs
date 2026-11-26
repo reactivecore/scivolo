@@ -109,10 +109,13 @@ impl Collect<'_, '_> {
 
     fn add_called(&mut self, caller: Option<SymbolId>, callee: SymbolId) {
         let Some(caller) = caller else { return };
-        match self.called.iter_mut().find(|(c, _)| *c == (caller, false)) {
-            Some((_, cs)) if !cs.contains(&callee) => cs.push(callee),
+        match self.called_at.get(&caller) {
+            Some(&i) if !self.called[i].1.contains(&callee) => self.called[i].1.push(callee),
             Some(_) => {}
-            None => self.called.push(((caller, false), vec![callee])),
+            None => {
+                self.called_at.insert(caller, self.called.len());
+                self.called.push(((caller, false), vec![callee]));
+            }
         }
     }
 }

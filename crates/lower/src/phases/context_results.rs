@@ -19,6 +19,20 @@ struct Flattened {
     depth: usize,
 }
 
+/// The indices in the flattened methods of each method, and their largest number of closures.
+struct Index {
+    by_method: FxHashMap<SymbolId, Vec<usize>>,
+    max_depth: usize,
+}
+
+impl Index {
+    fn new(flattened: &[Flattened]) -> Self {
+        let mut by_method = FxHashMap::<SymbolId, Vec<usize>>::default();
+        flattened.iter().enumerate().for_each(|(i, f)| by_method.entry(f.m).or_default().push(i));
+        Index { by_method, max_depth: flattened.iter().map(|f| f.depth).max().unwrap_or(0) }
+    }
+}
+
 /// Flattens the methods of unit `root` whose right-hand sides are context closures of their
 /// context function result types (dotty's `annotateContextResults`), the library methods
 /// annotated `ContextResultCount`, and their calls; refuses those overriding or overridden by
@@ -27,7 +41,8 @@ pub fn transform(l: &mut Lower, root: TNodeId) -> Result<()> {
     let mut defs = Vec::new();
     let mut counts = FxHashMap::default();
     let mut inline_rhss = Vec::new();
-    for t in subtrees(l.tpd, root) {
+    let trees = subtrees(l.tpd, root);
+    for &t in &trees {
         let Tree::DefDef { tpt, rhs, .. } = *l.tpd.tree(t) else { continue };
         let Some(m) = l.tpd.sym(t) else { continue };
         defs.push(m);
@@ -41,7 +56,7 @@ pub fn transform(l: &mut Lower, root: TNodeId) -> Result<()> {
     }
     let defined: FxHashSet<SymbolId> = defs.iter().copied().collect();
     let mut flattened = Vec::new();
-    for t in subtrees(l.tpd, root) {
+    for t in trees {
         let Some(m) = l.tpd.sym(t) else { continue };
         let library = super::context_library::flatten_reference(l, t, m);
         let new = library.filter(|_| flattened.iter().all(|f: &Flattened| f.m != m));
@@ -62,9 +77,12 @@ pub fn transform(l: &mut Lower, root: TNodeId) -> Result<()> {
         super::erased_context_results::rename_direct(l, m, info);
         flattened.push(Flattened { m, clauses, depth });
     }
+    let index = Index::new(&flattened);
     let calls: Vec<_> = match flattened.is_empty() {
         true => Vec::new(),
-        false => subtrees(l.tpd, root).into_iter().filter_map(|t| flat_call(l, t, &flattened)).collect(),
+        false => {
+            subtrees(l.tpd, root).into_iter().filter_map(|t| flat_call(l, t, &flattened, &index)).collect()
+        }
     };
     let mut handled: FxHashSet<TNodeId> = inline_rhss.into_iter().flat_map(|r| subtrees(l.tpd, r)).collect();
     for (applies, r) in calls {
@@ -84,7 +102,7 @@ pub fn transform(l: &mut Lower, root: TNodeId) -> Result<()> {
         }
         let Some(s) = l.tpd.sym(t) else { continue };
         let other_unit = !defined.contains(&s) && l.u.symbol(s).tree.is_none() && has_context_result(l, s);
-        if flattened.iter().any(|f| f.m == s) || is_annotated(l, s) || other_unit {
+        if index.by_method.contains_key(&s) || is_annotated(l, s) || other_unit {
             return unsupported(l.tpd.span(t), "methods with context function results");
         }
     }
@@ -187,29 +205,43 @@ pub fn with_result(l: &mut Lower, t: TypeId, result: TypeId) -> TypeId {
 }
 
 /// The `apply` calls of a call `t` of a flattened method through its context closures,
-/// innermost first, and the reference to the method.
-fn flat_call(l: &mut Lower, t: TNodeId, flattened: &[Flattened]) -> Option<(Vec<TNodeId>, TNodeId)> {
-    for f in flattened {
-        let mut applies = Vec::new();
-        let mut r = t;
-        for _ in 0..f.depth {
-            let Tree::Apply { fun, .. } = *l.tpd.tree(r) else { break };
-            let Tree::Select { qualifier, .. } = *l.tpd.tree(fun) else { break };
-            if !is_context_apply(l, fun) {
-                break;
-            }
-            applies.push(r);
-            r = qualifier;
+/// innermost first, and the reference to the method, the first of `flattened` it calls.
+fn flat_call(
+    l: &mut Lower,
+    t: TNodeId,
+    flattened: &[Flattened],
+    index: &Index,
+) -> Option<(Vec<TNodeId>, TNodeId)> {
+    let (by_method, max_depth) = (&index.by_method, index.max_depth);
+    let (mut applies, mut r, mut found) = (Vec::new(), t, None::<(usize, TNodeId)>);
+    loop {
+        let mut inner = r;
+        while let Tree::Block { expr, .. } = *l.tpd.tree(inner) {
+            inner = expr;
         }
-        while let Tree::Block { expr, .. } = *l.tpd.tree(r) {
-            r = expr;
+        let depth = applies.len();
+        let first = reference(l, inner).and_then(|(m, clauses)| {
+            let fits = |&&i: &&usize| flattened[i].depth == depth && flattened[i].clauses == clauses;
+            by_method.get(&m)?.iter().find(fits).copied()
+        });
+        if let Some(i) = first.filter(|&i| found.is_none_or(|(j, _)| i < j)) {
+            found = Some((i, inner));
         }
-        if applies.len() == f.depth && references(l, r, f) {
-            applies.reverse();
-            return Some((applies, l.tpd.meth_part(r)));
+        if depth == max_depth {
+            break;
         }
+        let Tree::Apply { fun, .. } = *l.tpd.tree(r) else { break };
+        let Tree::Select { qualifier, .. } = *l.tpd.tree(fun) else { break };
+        if !is_context_apply(l, fun) {
+            break;
+        }
+        applies.push(r);
+        r = qualifier;
     }
-    None
+    let (i, inner) = found?;
+    applies.truncate(flattened[i].depth);
+    applies.reverse();
+    Some((applies, l.tpd.meth_part(inner)))
 }
 
 /// The tree of call `a` of `fun` to `args`, pushed into `fun`'s blocks, as named arguments give
@@ -222,17 +254,15 @@ fn applied_into_blocks(l: &mut Lower, a: TNodeId, fun: TNodeId, args: typer::tpd
     Tree::Block { stats, expr }
 }
 
-/// Whether `t` applies flattened method `f` to all of its original parameter clauses.
-fn references(l: &Lower, mut t: TNodeId, f: &Flattened) -> bool {
+/// The method `t` applies and to how many parameter clauses.
+fn reference(l: &Lower, mut t: TNodeId) -> Option<(SymbolId, usize)> {
     let mut applied = 0;
     loop {
         match *l.tpd.tree(t) {
             Tree::Apply { fun, .. } => (applied, t) = (applied + 1, fun),
             Tree::TypeApply { fun, .. } => t = fun,
-            Tree::Ident { .. } | Tree::Select { .. } => {
-                return applied == f.clauses && l.tpd.sym(t) == Some(f.m);
-            }
-            _ => return false,
+            Tree::Ident { .. } | Tree::Select { .. } => return Some((l.tpd.sym(t)?, applied)),
+            _ => return None,
         }
     }
 }
