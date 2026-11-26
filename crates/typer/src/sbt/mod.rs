@@ -82,6 +82,16 @@ pub struct Dependencies {
     pub apis: Vec<ClassHashes>,
 }
 
+/// A mirror the typer synthesized for class `class`, the sum mirror if `sum`, owned by `owner` at
+/// `at`.
+#[derive(Clone, Copy, Debug)]
+pub struct MirrorUse {
+    pub owner: SymbolId,
+    pub at: syntax::ast::Span,
+    pub class: SymbolId,
+    pub sum: bool,
+}
+
 /// The names and classes one class uses (dotty's `FoundDepsInClass`): each name with whether a
 /// match depends on the children of its sealed class.
 #[derive(Default)]
@@ -95,7 +105,7 @@ struct Found {
 /// after (dotty's `Inlining`). A dependency belongs to the closest enclosing class that is not
 /// local; one outside any class to the last top-level class of its file.
 ///
-/// Not extracted yet: the mirror dependencies of `Mirror` synthesis (dotty's `Synthesizer`).
+/// A synthesized `Mirror` adds a dependency on its class, as dotty's `Synthesizer` records it.
 #[derive(Default)]
 pub struct ExtractDependencies {
     found: FxHashMap<SymbolId, Found>,
@@ -112,6 +122,10 @@ impl ExtractDependencies {
             let file = typer.file_of(typer.tpd.span(f));
             self.enter_classes(typer, f, file);
             self.collect(typer, f, file, collect::Pass::Typed);
+        }
+        for m in std::mem::take(&mut typer.mirrors) {
+            let file = typer.file_of(m.at);
+            self.add_mirror(typer.u, (m.owner, file), m);
         }
     }
 

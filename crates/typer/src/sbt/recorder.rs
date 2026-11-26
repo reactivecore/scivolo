@@ -1,8 +1,11 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/sbt/ExtractDependencies.scala
+//   compiler/src/dotty/tools/dotc/typer/Synthesizer.scala
 
-use super::zinc_names::{binary_class_name, class_name, java_class_name};
-use super::{BinaryDependency, ClassDependency, Context, Dependencies, ExtractDependencies, Found, UsedName};
+use super::zinc_names::{binary_class_name, class_name, java_class_name, zinc_name};
+use super::{
+    BinaryDependency, ClassDependency, Context, Dependencies, ExtractDependencies, Found, MirrorUse, UsedName,
+};
 use names::nme;
 use rustc_hash::FxHashSet;
 use tasty::{ClassOrigin, Kind, SymbolId, Universe};
@@ -34,6 +37,23 @@ impl ExtractDependencies {
     ) {
         let Some(found) = self.found_in(u, owner, file) else { return };
         found.classes.insert((on, context));
+    }
+
+    /// Records that the class owning `at.0` in file `at.1` depends on the class of mirror `m`:
+    /// on its primary constructor for a product mirror, on its children for a sum mirror
+    /// (dotty's `Synthesizer.productMirror` and `sumMirror`).
+    pub fn add_mirror(&mut self, u: &mut Universe, at: (SymbolId, usize), m: MirrorUse) {
+        self.add_class_dependency(u, at, m.class, Context::MemberRef);
+        let name = match m.sum {
+            true => Some(zinc_name(u, m.class)),
+            false => {
+                let constructors = u.decl(m.class, nme::CONSTRUCTOR).unwrap_or_default();
+                constructors.first().map(|&c| zinc_name(u, c))
+            }
+        };
+        if let Some(name) = name {
+            self.add_used_name(u, at, name, m.sum);
+        }
     }
 
     /// The dependencies of the class not local closest to `owner`, else of the class

@@ -33,6 +33,7 @@ impl MirrorSynthesis {
         if !self.is_generic_product(t, cls) {
             return Ok(None);
         }
+        t.mirrors.push(crate::sbt::MirrorUse { owner: self.ctx.owner, at, class: cls, sum: false });
         let accessors = case_accessors(t, cls);
         let labels: Vec<String> = accessors.iter().map(|&a| t.u.symbol(a).name.clone()).collect();
         let site = t.u.lambda(mirrored).map_or(mirrored, |l| l.result);
