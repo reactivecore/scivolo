@@ -20,6 +20,12 @@ use tasty::tags::{FIELDaccessor, LAZY, STATIC};
 use tasty::{Kind, SymbolId};
 use typer::tpd::{TNodeId, Tree};
 
+/// The rank of the methods lifted from field initializers and statements among those of their
+/// class: first, as dotty lifts them out of the constructor, where `Constructors` moved them.
+const CONSTRUCTOR_RANK: usize = 0;
+/// The rank of the methods lifted from the class's methods, after those of the constructor.
+const MEMBER_RANK: usize = 1;
+
 /// A function to lift: its definition, the block it is in, its closure if a lambda, the function
 /// it is in, the values it captures, whether it needs `this`, the enclosing class it is lifted
 /// into instead, whether it is in the constructor (a field initializer or statement), whether it
@@ -93,7 +99,7 @@ pub fn transform(l: &mut Lower, classes: &[TNodeId], mut pending: Pending) -> Re
         let (lifted, adapted) = lift(l, (c.td, c.class), &c.functions, &c.methods)?;
         deferred.extend(adapted);
         let path = class_path(l, c.td, classes);
-        let mut stat = 0;
+        let (mut stat, mut in_ctor) = (0, false);
         for def in lifted {
             let sym = l.tpd.sym(def);
             let owner = sym.and_then(|s| l.u.symbol(s).owner);
@@ -101,9 +107,10 @@ pub fn transform(l: &mut Lower, classes: &[TNodeId], mut pending: Pending) -> Re
                 return unsupported(l.tpd.span(def), "lifting into a class of another unit");
             };
             if let Some(i) = c.methods.iter().position(|m| Some(m.sym) == sym) {
-                stat = c.stat_of[i];
+                (stat, in_ctor) = (c.stat_of[i], c.functions[i].ctor);
             }
-            placed.push((td, [&path[..], &[stat]].concat(), def));
+            let rank = if in_ctor { CONSTRUCTOR_RANK } else { MEMBER_RANK };
+            placed.push((td, [&path[..], &[rank, stat]].concat(), def));
         }
     }
     append_in_order(l, placed);
