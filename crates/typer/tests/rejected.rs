@@ -759,21 +759,24 @@ fn arguments_erroneous_by_themselves_try_no_view_on_the_qualifier() {
     check(&[(inner.as_str(), ""), (&in_block, "")], &[branch.as_str(), &outside]);
 }
 
-/// `{ val v = 5; v }` typed against `Long` is a `Long`, which dotty keeps for the view's `Any`;
-/// where the failed call keeps no arguments typed, typing it again would give an `Int`.
+/// `{ val v = 5; v }` typed against `Long` is a `Long`, which dotty keeps for the view's `Any`,
+/// also after the expected type `?T` of `id` got a bound; `List.empty` typed against `List[?T]`
+/// mentions a variable of the failed call, so it is not kept, and typing it again is refused.
 #[test]
 fn a_view_on_the_qualifier_refuses_arguments_it_cannot_keep() {
     if universe().is_none() {
         return;
     }
     let text = "import scala.language.implicitConversions\n\
-                class A { def f(x: Long, y: Int): Long = 0L }\nclass B { def f(x: Any, y: String): Any = x }\n\
+                class A { def f(x: Long, y: Int): Long = 0L; def q[T](x: List[T], y: Int) = 0 }\n\
+                class B { def f(x: Any, y: String): Any = x; def q(x: Any, y: String) = 1 }\n\
                 object A { implicit def toB(a: A): B = B() }\ndef id[T](t: T): T = t\n\
-                val direct = A().f({ val v = 5; v }, \"s\")\n";
+                val direct = A().f({ val v = 5; v }, \"s\")\n\
+                val nested = id(A().f({ val v = 5; v }, \"s\"))\n";
     assert_eq!(outcome(text), Ok(()), "{text}");
-    let nested = format!("{text}val nested = id(A().f({{ val v = 5; v }}, \"s\"))\n");
-    let got = outcome(&nested).expect_err(&nested);
-    assert!(got.starts_with("unsupported"), "{nested}: {got}");
+    let fresh = format!("{text}val fresh = A().q({{ val v = 5; List.empty }}, \"s\")\n");
+    let got = outcome(&fresh).expect_err(&fresh);
+    assert!(got.starts_with("unsupported"), "{fresh}: {got}");
 }
 
 #[test]

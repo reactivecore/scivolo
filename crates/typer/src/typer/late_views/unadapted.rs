@@ -132,7 +132,7 @@ impl Typer<'_> {
     /// Tells whether the type of `tree` or of a tree under it mentions a variable made since `a`.
     pub fn mentions_vars_since(&mut self, a: Attempt, tree: TNodeId) -> bool {
         let types = self.tpd.fold(Vec::new(), tree, &mut |mut v, n| {
-            v.push(self.tpd.tpe(n));
+            v.extend(self.tpd.get(n).tpe);
             v
         });
         let mut found = false;
