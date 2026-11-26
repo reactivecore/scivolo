@@ -3,6 +3,7 @@
 //! The checks of the members of native JS types and of native JS vals and defs
 //! (`transformValOrDefDefInJSType`, `transformJSNativeValOrDefDef`, `checkRHSCallsJSNative`).
 
+use super::calling_conventions::{JS_BRACKET_ACCESS, JS_BRACKET_CALL};
 use super::load_spec_args::annotation_span;
 use super::{JS_NATIVE, check_load_spec, is_js_type};
 use crate::Lower;
@@ -11,9 +12,6 @@ use names::name_kinds::{DEFAULT_GETTER, SETTER_SUFFIX};
 use tasty::tags::{FIELDaccessor, LAZY, LOCAL, MUTABLE, PARAM, PRIVATE, PROTECTED, SYNTHETIC};
 use tasty::{Kind, SymbolId};
 use typer::tpd::{TNodeId, Tree};
-
-const JS_BRACKET_ACCESS: &str = "scala.scalajs.js.annotation.JSBracketAccess";
-const JS_BRACKET_CALL: &str = "scala.scalajs.js.annotation.JSBracketCall";
 
 /// Checks the members of native JS type definition `td`: none private but a `private[this]`
 /// constructor and the parameters; the concrete ones `= js.native` with an explicit type, a

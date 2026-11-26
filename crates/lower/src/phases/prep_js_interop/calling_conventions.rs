@@ -12,8 +12,8 @@ use names::nme;
 use tasty::SymbolId;
 use typer::tpd::{TNodeId, Tree};
 
-const JS_BRACKET_ACCESS: &str = "scala.scalajs.js.annotation.JSBracketAccess";
-const JS_BRACKET_CALL: &str = "scala.scalajs.js.annotation.JSBracketCall";
+pub const JS_BRACKET_ACCESS: &str = "scala.scalajs.js.annotation.JSBracketAccess";
+pub const JS_BRACKET_CALL: &str = "scala.scalajs.js.annotation.JSBracketCall";
 const JS_OPERATOR: &str = "scala.scalajs.js.annotation.JSOperator";
 /// The method names JS calls as unary operators (dotty's `JSUnaryOpMethodName`).
 const UNARY_OPERATORS: [&str; 4] = ["unary_+", "unary_-", "unary_~", "unary_!"];
