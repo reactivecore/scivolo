@@ -1,0 +1,76 @@
+//> using dep org.scala-js:scalajs-junit-test-runtime_2.13:1.22.0
+package junittests
+
+import org.junit.*
+import org.junit.Assert.*
+import sbt.testing.*
+
+class PassingTests {
+  private var steps = 0
+
+  @Before def setUp(): Unit = steps += 1
+  @After def tearDown(): Unit = println(s"after, steps $steps")
+
+  @Test def adds(): Unit = assertEquals(1, steps)
+}
+
+object PassingTests {
+  @BeforeClass def start(): Unit = println("before class")
+  @AfterClass def stop(): Unit = println("after class")
+}
+
+class FailingTests {
+  @Test def fails(): Unit = assertEquals("wrong sum", 5, 2 + 2)
+}
+
+class ThrowingTests {
+  @Test def throws(): Unit = throw new IllegalStateException("boom")
+}
+
+class IgnoredTests {
+  @Ignore @Test def ignored(): Unit = fail("ran")
+}
+
+abstract class BaseTests {
+  @Test def inherited(): Unit = assertTrue(true)
+}
+
+class InheritedTests extends BaseTests
+
+class NoTests {
+  def helper(): Int = 1
+}
+
+/** Runs the test classes with the Scala.js JUnit framework, one after the other, and prints the
+ *  events it reports. */
+object Runner {
+  private val handler = new EventHandler {
+    def handle(e: Event): Unit = {
+      val error = if (e.throwable().isDefined()) s": ${e.throwable().get().getMessage()}" else ""
+      println(s"${e.fullyQualifiedName()} ${e.selector()} ${e.status()}$error")
+    }
+  }
+
+  private val logger = new Logger {
+    def ansiCodesSupported(): Boolean = false
+    def error(msg: String): Unit = ()
+    def warn(msg: String): Unit = ()
+    def info(msg: String): Unit = ()
+    def debug(msg: String): Unit = ()
+    def trace(t: Throwable): Unit = ()
+  }
+
+  def main(args: Array[String]): Unit = {
+    val framework = new com.novocode.junit.JUnitFramework
+    val fingerprint = framework.fingerprints()(0)
+    val runner = framework.runner(Array("-n"), Array(), null)
+    val classes = List("PassingTests", "FailingTests", "ThrowingTests", "IgnoredTests", "InheritedTests")
+    val defs = classes.map(c => new TaskDef(s"junittests.$c", fingerprint, false, Array(new SuiteSelector)))
+    run(runner.tasks(defs.toArray).toList)
+  }
+
+  private def run(tasks: List[Task]): Unit = tasks match {
+    case task :: rest => task.execute(handler, Array(logger), _ => run(rest))
+    case Nil => println("done")
+  }
+}

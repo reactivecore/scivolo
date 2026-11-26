@@ -27,16 +27,17 @@ const AFTER_CLASS: &str = "org.junit.AfterClass";
 const BOOTSTRAPPER: &str = "org.scalajs.junit.Bootstrapper";
 const INSTANCE: &str = "instance";
 
-/// Adds the bootstrapper objects of the test classes of the packages of unit `root` after their
-/// classes (dotty's `transformPackageDef`). A test class is a class, not an object, abstract
-/// class or trait, that or whose superclasses declare a `@Test` method; each test is a `@Test`
-/// method of it or of a base class. Refuses a nested test class, `@Test` with arguments
-/// (`expected`, `timeout`) and a test of another result than `Unit` or `Future[Try[Unit]]`.
+/// Adds the bootstrapper objects of the test classes of each package of unit `root` after its
+/// statements, positioned at their end (dotty's `transformPackageDef`). A test class is a
+/// class, not an object, abstract class or trait, that or whose superclasses declare a `@Test`
+/// method; each test is a `@Test` method of it or of a base class. Refuses a nested test class,
+/// `@Test` with arguments (`expected`, `timeout`) and a test of another result than `Unit` or
+/// `Future[Try[Unit]]`.
 pub fn transform(l: &mut Lower, root: TNodeId) -> Result<()> {
     let Tree::PackageDef { pid, stats } = *l.tpd.tree(root) else { return Ok(()) };
-    let mut out = Vec::new();
-    for stat in l.tpd.items(stats).to_vec() {
-        out.push(stat);
+    let mut stats = l.tpd.items(stats).to_vec();
+    let mut bootstrappers = Vec::new();
+    for &stat in &stats {
         if matches!(l.tpd.tree(stat), Tree::PackageDef { .. }) {
             transform(l, stat)?;
             continue;
@@ -44,12 +45,38 @@ pub fn transform(l: &mut Lower, root: TNodeId) -> Result<()> {
         let Some(class) = l.tpd.sym(stat).filter(|_| l.tpd.class_template(stat).is_some()) else { continue };
         refuse_nested(l, stat)?;
         if is_test_class(l, class) {
-            out.push(bootstrapper(l, class, l.tpd.span(stat))?);
+            let span = l.tpd.span(stat);
+            bootstrappers.push((bootstrapper(l, class, span)?, span));
         }
     }
-    let stats = l.tpd.list(&out);
+    if bootstrappers.is_empty() {
+        return Ok(());
+    }
+
+    stats.extend(bootstrappers.iter().map(|&(td, _)| td));
+    let stats = l.tpd.list(&stats);
     l.tpd.get_mut(root).tree = Tree::PackageDef { pid, stats };
+    l.recopy(root);
+    for (td, span) in bootstrappers {
+        position_as_symbols(l, td, span);
+    }
     Ok(())
+}
+
+/// Gives class definition `td` span `span`, its test class's, and drops the spans of the
+/// parameters of its methods, as the Scala.js back end positions classes and parameters by
+/// their symbols, which have the test class's and no span.
+fn position_as_symbols(l: &mut Lower, td: TNodeId, span: Span) {
+    l.tpd.get_mut(td).span = span;
+    let template = l.tpd.class_template(td).expect("a class template");
+    for def in l.tpd.items(template.body).to_vec() {
+        let Tree::DefDef { paramss, .. } = *l.tpd.tree(def) else { continue };
+        for clause in l.tpd.clause_items(paramss).to_vec() {
+            for p in l.tpd.items(clause).to_vec() {
+                l.tpd.get_mut(p).span = Span::NONE;
+            }
+        }
+    }
 }
 
 /// Refuses the test classes nested in class definition `td`.

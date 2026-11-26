@@ -25,8 +25,8 @@ const MAIN_METHOD: &str = "main;[Ljava.lang.String;V";
 /// The longest a compile, link or run of a test program may take.
 const TIMEOUT: Duration = Duration::from_secs(30);
 /// The programs linked and run alone, though they list no module kinds: those whose output names
-/// their classes, and `jsfunctions`, which prints after its `main` returned.
-const ALONE: &[&str] = &["javaenums", "jsfunctions", "jsvalueboundary", "valueclass"];
+/// their classes, and `jsfunctions` and `junit`, which print after their `main` returned.
+const ALONE: &[&str] = &["javaenums", "jsfunctions", "jsvalueboundary", "junit", "valueclass"];
 /// The interval at which a running subprocess is polled.
 const POLL: Duration = Duration::from_millis(20);
 /// The start of the first line of a refused program, followed by the refusal it expects.
@@ -125,13 +125,25 @@ fn sources(name: &str) -> Vec<PathBuf> {
     if own.is_empty() { scala_files(&Path::new("tests/jvm").join(name)) } else { own }
 }
 
+/// Lists the jars of `ref/libs` program `name` is compiled against beyond the standard ones: the
+/// lines of `tests/js/<name>/<name>.cp`, as its `//> using dep` directives name them for dotty.
+fn classpath(name: &str) -> Vec<PathBuf> {
+    let file = root().join("tests/js").join(name).join(format!("{name}.cp"));
+    let jars = std::fs::read_to_string(file).unwrap_or_default();
+    jars.lines().map(|jar| root().join("ref/libs").join(jar)).collect()
+}
+
 /// Compiles `sources` with scivolo-js from the repository root, as dotty compiled them, into
-/// `tmp/js-test/<out>`; a refusal gives its error output.
-fn compile(sources: &[PathBuf], out: &str) -> Result<PathBuf, String> {
+/// `tmp/js-test/<out>`, against the jars `cp`; a refusal gives its error output.
+fn compile(sources: &[PathBuf], out: &str, cp: &[PathBuf]) -> Result<PathBuf, String> {
     let out = Path::new("tmp/js-test").join(out);
     let _ = std::fs::remove_dir_all(root().join(&out));
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_scivolo-js"));
-    cmd.current_dir(root()).arg("-d").arg(&out).args(sources);
+    cmd.current_dir(root());
+    for jar in cp {
+        cmd.arg("--cp").arg(jar);
+    }
+    cmd.arg("-d").arg(&out).args(sources);
     let run = output(&mut cmd, "scivolo-js")?;
     match run.status.success() {
         true => Ok(root().join(out)),
@@ -267,7 +279,7 @@ struct Compiled {
 /// Describes how program `name` differs from dotty's: its IR, and, with `linker`, how it runs
 /// under node when it runs alone.
 fn program_differences(name: &str, linker: Option<&Linker>) -> Compiled {
-    let out = match compile(&sources(name), name) {
+    let out = match compile(&sources(name), name, &classpath(name)) {
         Ok(out) => out,
         Err(e) => return Compiled { differences: vec![format!("{name}: refused: {e}")], together: None },
     };
@@ -319,7 +331,7 @@ fn programs_beyond_scala_js_support_are_refused() {
             failures.push(format!("{name}: no `{REFUSAL_COMMENT}` first line"));
             continue;
         };
-        match compile(std::slice::from_ref(&source), &format!("{REFUSED}/{name}")) {
+        match compile(std::slice::from_ref(&source), &format!("{REFUSED}/{name}"), &[]) {
             Ok(_) => failures.push(format!("{name}: compiled")),
             Err(e) if e.contains(refusal) && !e.contains("panicked") => {}
             Err(e) => failures.push(format!("{name}: expected `{refusal}`, got: {e}")),

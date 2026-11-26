@@ -1,0 +1,9 @@
+before class
+after, steps 1
+junittests.PassingTests TestSelector(junittests.PassingTests.adds) Success
+after class
+junittests.FailingTests TestSelector(junittests.FailingTests.fails) Failure: wrong sum expected:<5> but was:<4>
+junittests.ThrowingTests TestSelector(junittests.ThrowingTests.throws) Failure: boom
+junittests.IgnoredTests TestSelector(junittests.IgnoredTests.ignored) Skipped
+junittests.InheritedTests TestSelector(junittests.InheritedTests.inherited) Success
+done
