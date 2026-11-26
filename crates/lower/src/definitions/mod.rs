@@ -32,7 +32,7 @@ pub use primitives::{Primitive, boxed_class, primitive_class_name};
 pub use refs::{Ref, ref_class};
 pub use resolved::Serialization;
 pub use sequences::Sequences;
-use std::cell::Cell;
+use std::sync::OnceLock;
 pub use strings::Strings;
 use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 pub use tuples::{has_specialized_tuple, specialized_accessor, specialized_tuple_ctor, tuple_tags};
@@ -78,7 +78,7 @@ pub struct Definitions {
     product: Option<SymbolId>,
     scala_run_time: Option<SymbolId>,
     array_clone: Option<SymbolId>,
-    known: [Cell<Option<SymbolId>>; known::COUNT],
+    known: [OnceLock<SymbolId>; known::COUNT],
 }
 
 impl Definitions {

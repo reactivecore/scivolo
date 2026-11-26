@@ -10,7 +10,7 @@ use crate::types::Type;
 use classfile::{ACC_ANNOTATION, ACC_PRIVATE, ACC_PROTECTED, ACC_PUBLIC, ACC_STATIC, ClassInfo, MemberInfo};
 use names::nme;
 use rustc_hash::FxHashSet;
-use std::rc::Rc;
+use std::sync::Arc;
 
 impl Universe {
     /// Enters into class `c`, a `java.*` or `javax.*` class of the library other than `Object`,
@@ -120,7 +120,7 @@ impl Universe {
 
     /// The JDK class file of class `c` if the universe has a JDK and `c` is a `java.*` or
     /// `javax.*` class (or object's class) of the library other than `Object`.
-    pub fn jdk_class_of(&mut self, c: SymbolId) -> Option<Rc<ClassInfo>> {
+    pub fn jdk_class_of(&mut self, c: SymbolId) -> Option<Arc<ClassInfo>> {
         let s = self.symbol(c);
         if self.jdk.is_none() || self.javalib_sources || s.kind != Kind::Class || s.tree.is_none() {
             return None;
@@ -143,7 +143,7 @@ impl Universe {
 
     /// The JDK class file of library class `c` if `c` is named as a `java.*` or `javax.*` class
     /// (or object's class) other than `Object`.
-    fn read_jdk_class_of(&mut self, c: SymbolId) -> Option<Rc<ClassInfo>> {
+    fn read_jdk_class_of(&mut self, c: SymbolId) -> Option<Arc<ClassInfo>> {
         let statics = self.symbol(c).flags.has(OBJECT);
         if !self.full_name_starts_with(c, "java.") && !self.full_name_starts_with(c, "javax.") {
             return None;

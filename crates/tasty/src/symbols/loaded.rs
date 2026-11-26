@@ -3,7 +3,7 @@
 use super::bodies::BodyInfo;
 use crate::{Ast, NodeId, Tasty};
 use std::borrow::Cow;
-use std::cell::OnceCell;
+use std::sync::OnceLock;
 
 /// A file's trees, and its name table shown as text.
 pub struct Decoded {
@@ -37,7 +37,7 @@ pub struct Loaded {
     pub path: String,
     pub bytes: Cow<'static, [u8]>,
     pub scala2: bool,
-    decoded: OnceCell<Decoded>,
+    decoded: OnceLock<Decoded>,
     /// The trees its symbol table entered and their tags, checked when it is decoded.
     entered: Vec<(NodeId, u8)>,
     /// Its spans and signatures, decoded when a body is first read.
@@ -52,7 +52,7 @@ impl Loaded {
         scala2: bool,
         entered: Vec<(NodeId, u8)>,
     ) -> Self {
-        Self { path: path.to_owned(), bytes, scala2, decoded: OnceCell::new(), entered, body_info: None }
+        Self { path: path.to_owned(), bytes, scala2, decoded: OnceLock::new(), entered, body_info: None }
     }
 
     pub fn decoded_now(path: &str, bytes: Cow<'static, [u8]>, decoded: Decoded) -> Self {
