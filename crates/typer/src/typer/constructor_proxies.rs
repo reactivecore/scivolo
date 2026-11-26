@@ -53,7 +53,14 @@ impl Typer<'_> {
         let text = self.text(name.name).to_owned();
         let found = match self.find_ref(&text, true, ctx) {
             Ok(Some(found)) => found.syms.first().map(|&c| (found.prefix, c)),
-            _ => None,
+            Ok(None) => {
+                let missing = self.not_found_called(id, name, ctx);
+                if let Some(error) = missing.or_else(|| self.unbound_in_checked_code(id, name, ctx)) {
+                    return error;
+                }
+                None
+            }
+            Err(_) => None,
         };
         let found = found.and_then(|(prefix, s)| match self.u.symbol(s).kind == Kind::Type {
             true if !self.is_exported_class(s) => {

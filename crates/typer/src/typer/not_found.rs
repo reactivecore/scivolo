@@ -17,6 +17,19 @@ impl Typer<'_> {
     /// error tree; `None` where dotty may find it, words the message otherwise, suggests a name, or
     /// types trees that typing skips after the error.
     pub fn not_found(&mut self, id: NodeId, name: TName, ctx: Ctx) -> Option<TNodeId> {
+        self.missing(id, name, false, ctx)
+    }
+
+    /// `MissingIdent` for identifier `id` named `name`, the function of an application, that names
+    /// neither a term nor a type in `ctx` (dotty's `typedFunPart` reports the error of the
+    /// identifier when no constructor proxy is found); as [`Self::not_found`].
+    pub fn not_found_called(&mut self, id: NodeId, name: TName, ctx: Ctx) -> Option<TNodeId> {
+        self.missing(id, name, true, ctx)
+    }
+
+    /// `MissingIdent` for `id` named `name`, the function of the application that is its parent if
+    /// `called`.
+    fn missing(&mut self, id: NodeId, name: TName, called: bool, ctx: Ctx) -> Option<TNodeId> {
         let text = self.text(name.name).to_owned();
         let plain = text.chars().next().is_some_and(|c| !c.is_ascii_digit())
             && text.chars().all(|c| c.is_alphanumeric() || c == '_');
@@ -25,7 +38,17 @@ impl Typer<'_> {
         }
         let root = self.enclosing_definition(id, ctx)?;
         let mut path = Vec::new();
-        if !path_to(self.ast, root, id, &mut path) || path.windows(2).any(|w| uncertain_edge(self.ast, w)) {
+        if !path_to(self.ast, root, id, &mut path) {
+            return None;
+        }
+        let mut checked = &path[..];
+        while called
+            && checked.len() >= 2
+            && is_function_of(self.ast, checked[checked.len() - 2], checked[checked.len() - 1])
+        {
+            checked = &checked[..checked.len() - 1];
+        }
+        if checked.windows(2).any(|w| uncertain_edge(self.ast, w)) {
             return None;
         }
         let message = self.missing_ident(&text, name.is_type, ctx)?;
@@ -124,6 +147,11 @@ pub fn uncertain_edge(ast: &Ast, w: &[NodeId]) -> bool {
         Tree::PatDef { .. } | Tree::Bind { .. } | Tree::Alternative { .. } => true,
         _ => false,
     }
+}
+
+/// Whether `child` is the function of application `parent`.
+fn is_function_of(ast: &Ast, parent: NodeId, child: NodeId) -> bool {
+    matches!(*ast.tree(parent), Tree::Apply { fun, .. } | Tree::TypeApply { fun, .. } if fun == child)
 }
 
 /// Whether `to` is `from` or under it; the trees from `from` to `to` pushed onto `path` if so.
