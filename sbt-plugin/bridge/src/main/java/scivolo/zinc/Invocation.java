@@ -1,14 +1,11 @@
 package scivolo.zinc;
 
 import java.io.File;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -17,22 +14,20 @@ import xsbti.PathBasedFile;
 import xsbti.VirtualFile;
 
 /**
- * The scivolo-jvm command line of a Zinc compile: Zinc's options, of which the plugin's own name
- * the distribution and the class path and source root become arguments, the SemanticDB ones are
- * dropped, the rest compiler options; Java sources are parsed for their declarations and left to
- * Zinc's javac.
+ * The scivolo-jvm command line of a Zinc compile of the sources Zinc passes: Zinc's options, of
+ * which the plugin's own name the distribution and the class path (with the output directory,
+ * whose classes the sources not recompiled left) and source root become arguments, the SemanticDB
+ * ones are dropped, the rest compiler options; Java sources are parsed for their declarations and
+ * left to Zinc's javac.
  */
 final class Invocation {
   /** The option naming the Scivolo distribution, set by the plugin. */
   static final String HOME = "--scivolo-home=";
 
-  /** The option naming the file that lists all main sources, set by the plugin. */
-  static final String SOURCES = "--scivolo-sources=";
-
-  /** The option asking for the API of the classes that are not local, set by the plugin. */
+  /** The option asking for the API and dependencies of the classes, set by the plugin. */
   static final String API = "--scivolo-api";
 
-  /** The option that changes with the sources, the class path or the distribution, set by the plugin. */
+  /** The option that changes with the distribution, set by the plugin. */
   static final String STAMP = "--scivolo-stamp=";
 
   /** The names of the encoding Scivolo reads sources in. */
@@ -59,7 +54,6 @@ final class Invocation {
    */
   static Invocation of(String[] options, VirtualFile[] sources, Path out, Path report) {
     Path home = null;
-    Path listed = null;
     boolean semanticdb = false;
     boolean api = false;
     Path sourceRoot = Paths.get("").toAbsolutePath();
@@ -69,8 +63,6 @@ final class Invocation {
       String o = options[i];
       if (o.startsWith(HOME)) {
         home = Paths.get(o.substring(HOME.length()));
-      } else if (o.startsWith(SOURCES)) {
-        listed = Paths.get(o.substring(SOURCES.length()));
       } else if (o.startsWith(STAMP)) {
         continue;
       } else if (o.equals(API)) {
@@ -113,7 +105,7 @@ final class Invocation {
     for (String entries : classpath) {
       for (String entry : entries.split(File.pathSeparator)) {
         Path p = Paths.get(entry).toAbsolutePath();
-        if (!entry.isEmpty() && Files.exists(p) && !p.equals(out.toAbsolutePath())) {
+        if (!entry.isEmpty() && Files.exists(p)) {
           command.add("--cp");
           command.add(p.toString());
         }
@@ -132,20 +124,6 @@ final class Invocation {
       byPath.put(path, source);
       command.add(path);
     }
-    for (String path : listed == null ? Collections.<String>emptyList() : readLines(listed)) {
-      String absolute = Paths.get(path).toAbsolutePath().toString();
-      if (!path.isEmpty() && !byPath.containsKey(absolute)) {
-        command.add(absolute);
-      }
-    }
     return new Invocation(command, sourceRoot, byPath, semanticdb);
-  }
-
-  private static List<String> readLines(Path file) {
-    try {
-      return Files.readAllLines(file, StandardCharsets.UTF_8);
-    } catch (IOException e) {
-      throw new IllegalArgumentException("reading the list of sources " + file + ": " + e);
-    }
   }
 }
