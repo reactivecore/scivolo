@@ -40,6 +40,8 @@ class Sigs[A] {
   def unitAliasBound[B <: U](b: B): B = b
   def unitAlias(x: List[Int]): U = ()
   def meterBound[B <: Meter](b: B): B = b
+  def metersOrNothing(ms: List[Meter | Nothing]): Unit = ()
+  def arrOrNothing(a: Array[Meter | Nothing]): Array[Nothing | Meter] = a
   def hk[F[_]](f: F[Int]): F[String] = ???
   def hkBound[F[X] <: List[X]](f: F[A]): F[Int] = ???
   def hkArr[F[_]](x: Array[F[Int]]): Array[F[Int]] = x
@@ -210,6 +212,8 @@ const METHODS: &[(&str, &str, Option<&str>)] = &[
     ("Sigs", "unitAliasBound", Some("<B:Lscala/runtime/BoxedUnit;>(TB;)TB;")),
     ("Sigs", "unitAlias", Some("(Lscala/collection/immutable/List<Ljava/lang/Object;>;)V")),
     ("Sigs", "meterBound", Some("<B:Lsigs/Meter;>(D)D")),
+    ("Sigs", "metersOrNothing", Some("(Lscala/collection/immutable/List<Lsigs/Meter;>;)V")),
+    ("Sigs", "arrOrNothing", None),
     ("Sigs", "nestedValue", Some("(D)D")),
     ("Sigs", "genUnion", None),
     ("Sigs", "genUnionBound", Some("<T:Ljava/lang/Object;>(Ljava/lang/Integer;)Ljava/lang/Integer;")),
