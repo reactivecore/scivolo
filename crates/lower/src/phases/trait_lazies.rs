@@ -41,6 +41,15 @@ pub fn name_mixed_in(l: &mut Lower, class: SymbolId) {
     }
 }
 
+/// Tells whether object `getter` of a trait is a JS object on Scala.js, which classes get as
+/// `lazy val x = super[T].x` (dotty's `Mixin.traitInits`), not as a `new` of their own.
+pub fn is_js_object(l: &mut Lower, getter: SymbolId) -> bool {
+    let Some(class) = l.u.module_class(getter).filter(|_| l.backend == crate::Backend::Js) else {
+        return false;
+    };
+    l.u.linearization(class).into_iter().any(|b| l.is_known(b, crate::Known::JsAny))
+}
+
 /// The lazy object `x = new T$x$(this)` of class `class` for object `getter` of a trait.
 pub fn module_forwarder(l: &mut Lower, class: SymbolId, getter: SymbolId, span: Span) -> Result<TNodeId> {
     let module_class = l.u.module_class(getter);

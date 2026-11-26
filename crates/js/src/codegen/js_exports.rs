@@ -67,11 +67,16 @@ impl Gen<'_, '_> {
     /// `genMemberExport`), `prop` for alternatives `alts` exporting a property.
     fn check_export_kind_conflict(&mut self, class: SymbolId, (js_name, prop): (&str, bool), alts: &Members) {
         let other = format!("{}{js_name}", if prop { METHOD_EXPORT_PREFIX } else { PROP_EXPORT_PREFIX });
-        let Some(conflicting) = self.l.u.decls_named(class, other.as_str()).first().copied() else { return };
+        let bases = self.l.u.linearization(class);
+        let conflicting =
+            bases.into_iter().find_map(|b| self.l.u.decls_named(b, other.as_str()).first().copied());
+        let Some(conflicting) = conflicting else { return };
         let kind = if prop { "property" } else { "method" };
         let full = self.l.u.full_name(conflicting);
+        let own = alts.iter().filter(|&&(m, _)| self.l.u.symbol(m).owner == Some(class));
+        let at = own.map(|&(_, t)| self.l.tpd.span(t)).min_by_key(|s| s.point());
         let at =
-            alts.iter().map(|&(_, t)| self.l.tpd.span(t)).min_by_key(|s| s.point()).unwrap_or(Span::NONE);
+            at.or_else(|| self.unit_classes.get(&class).map(|&td| self.l.tpd.span(td))).unwrap_or(Span::NONE);
         self.l.report_error(at, format!("Exported {kind} {js_name} conflicts with {full}"));
     }
 }

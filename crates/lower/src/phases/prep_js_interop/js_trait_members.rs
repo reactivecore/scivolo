@@ -27,7 +27,7 @@ pub fn check(l: &mut Lower, td: TNodeId) {
         };
         let Some(m) = l.tpd.sym(stat) else { continue };
         let flags = l.u.symbol(m).flags;
-        if flags.has(SYNTHETIC) || l.u.is_constructor(m) || is_setter(l, m) {
+        if flags.has(SYNTHETIC) || l.u.is_constructor(m) || is_setter(l, m) || l.u.is_module(m) {
             continue;
         }
         let at = l.tpd.span(stat);

@@ -15,6 +15,7 @@ mod control;
 mod delambdafy;
 mod encode;
 mod equality;
+mod erased_text;
 mod expr;
 mod fields;
 mod forwarders;
@@ -106,6 +107,8 @@ pub struct Gen<'l, 'a> {
     native_members: Vec<sjsir::JsNativeMemberDef>,
     /// The JS class value a `new` of a nested JS class makes (dotty's `contextualJSClassValue`).
     contextual_js_class: Option<sjsir::Tree>,
+    /// The JS name of the exported method whose overload dispatch is being generated.
+    dispatch_name: Option<String>,
     /// The class captures of the JS constructor being generated, by the parameter they set.
     js_class_captures: Vec<(SymbolId, sjsir::ParamDef)>,
     /// The IR names of the JS types the unit defines.
@@ -139,6 +142,7 @@ pub fn unit(l: &mut Lower, root: TNodeId) -> Result<Vec<Output>> {
         js_types: HashMap::new(),
         native_members: Vec::new(),
         contextual_js_class: None,
+        dispatch_name: None,
         js_class_captures: Vec::new(),
         unit_js_classes: HashSet::new(),
         unit_classes: HashMap::new(),

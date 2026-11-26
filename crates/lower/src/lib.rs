@@ -483,12 +483,21 @@ impl<'a> Lower<'a> {
     }
 
     /// Reports compile error `message` at `at`, as dotty's `report.error` in a phase or backend
-    /// does; the unit is then refused with its errors.
+    /// does; the unit is then refused with its errors. An error whose span overlaps that of an
+    /// error reported before is dropped (dotty's `UniqueMessagePositions`).
     pub fn report_error(&mut self, at: Span, message: impl Into<syntax::diag::Message>) {
         let message = message.into();
-        match at.exists() {
-            true => self.warnings.error_at(at.start(), at.end(), at.point(), message),
-            false => self.warnings.error_unpositioned(message),
+        if !at.exists() {
+            return self.warnings.error_unpositioned(message);
+        }
+        let overlaps = |d: &&syntax::diag::Diagnostic| {
+            d.level == syntax::diag::Level::Error
+                && d.offset.is_some()
+                && d.start <= at.end()
+                && at.start() <= d.end
+        };
+        if !self.warnings.items.iter().any(|d| overlaps(&d)) {
+            self.warnings.error_at(at.start(), at.end(), at.point(), message);
         }
     }
 

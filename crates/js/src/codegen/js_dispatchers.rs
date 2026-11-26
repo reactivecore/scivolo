@@ -7,7 +7,7 @@ use super::js_dispatch::{ARG, Exported, Registry, any_param};
 use super::js_export_calls::namespace;
 use super::js_overloads::Overload;
 use super::js_types::Convention;
-use super::{Gen, ir, unsupported};
+use super::{Gen, ir};
 use lower::Result;
 use names::nme;
 use sjsir::{
@@ -37,8 +37,14 @@ impl Gen<'_, '_> {
                 _ => continue,
             };
             match names.iter_mut().find(|(n, ..)| *n == name) {
-                Some((_, p, _)) if *p != prop => {
-                    return unsupported(at, "a JS property and a JS method of one name on Scala.js");
+                Some((_, p, alts)) if *p != prop => {
+                    let class = self.class.expect("a class");
+                    let first = self.l.tpd.span(alts[0].1);
+                    let message = format!(
+                        "Conflicting properties and methods for {}::Literal({name}).",
+                        self.l.u.full_name(class)
+                    );
+                    self.l.report_error(first, message);
                 }
                 Some((.., alts)) => alts.push((m, dd)),
                 None => names.push((name, prop, vec![(m, dd)])),
@@ -85,10 +91,13 @@ impl Gen<'_, '_> {
         }
         let refs: Vec<&Exported> = overloads.iter().map(|o| &o.exported).collect();
         let (args, rest_param, registry) = self.formal_args(&refs, &pos)?;
+        let outer = self.dispatch_name.replace(name.to_owned());
         let body = match overloads.as_slice() {
-            [only] => self.gen_apply_for_exported(&only.exported, &registry, &only.pos.clone())?,
-            _ => self.gen_overloads(&overloads, &registry, &pos)?,
+            [only] => self.gen_apply_for_exported(&only.exported, &registry, &only.pos.clone()),
+            _ => self.gen_overloads(&overloads, &registry, &pos),
         };
+        self.dispatch_name = outer;
+        let body = body?;
         Ok(JsMethodDef {
             flags: MemberFlags::default().with_namespace(namespace(static_)),
             name: Tree::new(TreeKind::StringLiteral(Utf16String::from(name)), pos.clone()),
@@ -99,6 +108,33 @@ impl Gen<'_, '_> {
             version: Version::Unversioned,
             pos,
         })
+    }
+
+    /// Reports that JS cannot tell apart the overloads at `group` of `alts` of JS method `name`
+    /// (dotty's `reportCannotDisambiguateError`), at the last of them the current class defines,
+    /// else at the class.
+    pub fn report_cannot_disambiguate(&mut self, name: &str, alts: &[(SymbolId, Span)]) {
+        let class = self.class.expect("a class");
+        let syms: Vec<SymbolId> = alts.iter().map(|&(s, _)| s).collect();
+        let own = alts.iter().filter(|&&(s, _)| self.l.u.symbol(s).owner == Some(class));
+        let at = own.map(|&(_, at)| at).max_by_key(|s| s.point());
+        let at =
+            at.or_else(|| self.unit_classes.get(&class).map(|&td| self.l.tpd.span(td))).unwrap_or(Span::NONE);
+        let first = self.l.u.symbol(syms[0]).name.clone();
+        let kind = match self.is_js_property(syms[0]) {
+            true if first.ends_with(names::name_kinds::SETTER_SUFFIX) => "setter",
+            true => "getter",
+            false => "method",
+        };
+        let full_kind = if self.is_js_type(class) { kind.to_owned() } else { format!("exported {kind}") };
+        let mut infos: Vec<String> =
+            syms.iter().map(|&s| super::erased_text::erased_info(self.l, s)).collect();
+        infos.sort();
+        let message = format!(
+            "Cannot disambiguate overloads for {full_kind} {name} with types\n  {}",
+            infos.join("\n  ")
+        );
+        self.l.report_error(at, message);
     }
 
     /// Generates JS property `name` of the getter and the setter among `alts`, a static one if
@@ -114,9 +150,16 @@ impl Gen<'_, '_> {
         let name_pos = self.pos_of(alts[0].1);
         let (getters, setters): (Vec<_>, Vec<_>) =
             alts.iter().partition(|&&(m, _)| self.l.u.erased_method(m).0.is_empty());
-        if getters.len() > 1 || setters.len() > 1 {
-            let at = self.l.tpd.span(alts[0].1);
-            return unsupported(at, "overloaded JS properties on Scala.js");
+        let spanned = |g: &Self, alts: &[&(SymbolId, TNodeId)]| -> Vec<(SymbolId, Span)> {
+            alts.iter().map(|&&(m, t)| (m, g.l.tpd.span(t))).collect()
+        };
+        if getters.len() > 1 {
+            let all: Vec<&(SymbolId, TNodeId)> = alts.iter().collect();
+            let all = spanned(self, &all);
+            self.report_cannot_disambiguate(name, &all);
+        } else if setters.len() > 1 {
+            let setters = spanned(self, &setters);
+            self.report_cannot_disambiguate(name, &setters);
         }
         let getter_body = match getters.first() {
             Some(&&(m, dd)) => {
