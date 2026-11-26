@@ -109,6 +109,22 @@ const CASES: &[(&str, &str)] = &[
         "classes in local classes capturing values",
     ),
     (
+        "import scala.reflect.Selectable.reflectiveSelectable\n\
+         trait C { type T; type A <: AnyRef { def get: T } }\n\
+         object O { def f(c: C)(a: c.A): c.T = a.get }",
+        "structural member of a bound referring to a path or itself",
+    ),
+    (
+        "import scala.reflect.Selectable.reflectiveSelectable\n\
+         object O { def f[T <: AnyRef { type A; def a: A; def id(x: A): A }](t: T) = t.id(t.a) }",
+        "structural member of a bound referring to a path or itself",
+    ),
+    (
+        "import scala.reflect.Selectable.reflectiveSelectable\n\
+         object O { def g[T <: AnyRef { val v: Int }](t: T) = t.v }",
+        "structural value of a type parameter's bound",
+    ),
+    (
         "trait M { def m: Int }\n\
          object O { def f(v: Int): M = new M { def m = {\n\
          class Inner { def x = 1; def both = { def g() = { def h() = v; h() + x }; g() } }\n\

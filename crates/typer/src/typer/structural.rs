@@ -32,7 +32,16 @@ impl Typer<'_> {
             None => {
                 let widened = self.u.widen(pre);
                 let hi = self.upper_bound(widened)?;
-                (self.u.term_refinement_named(hi, n)?, true)
+                let info = self.u.term_refinement_named(hi, n)?;
+                if self.mentions_this(hi) {
+                    return Some(
+                        self.unsupported(id, "structural member of a bound referring to a path or itself"),
+                    );
+                }
+                if !matches!(self.u.ty(info), Type::Method { .. }) && self.u.by_name(info).is_none() {
+                    return Some(self.unsupported(id, "structural value of a type parameter's bound"));
+                }
+                (info, true)
             }
         };
         let mut recursive = false;
@@ -108,6 +117,17 @@ impl Typer<'_> {
             call
         };
         self.cast_to_captured(boxed, tpe).unwrap_or_else(|what| self.unsupported_tree(at, what))
+    }
+
+    /// Tells whether `t` mentions a `this` or the `this` of a recursive type, as a path-dependent
+    /// bound `AnyRef { def get: C.this.T }` or a refinement whose members refer to one another.
+    fn mentions_this(&mut self, t: TypeId) -> bool {
+        let mut found = false;
+        self.u.map_type(t, &mut |u, part| {
+            found |= matches!(u.ty(part), Type::This(_) | Type::RecThis(_));
+            None
+        });
+        found
     }
 
     /// The upper bound of `t` if it refers to an abstract type or a type parameter, as
