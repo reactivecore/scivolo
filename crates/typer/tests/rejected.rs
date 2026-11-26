@@ -962,6 +962,20 @@ object One:
 }
 
 #[test]
+fn extension_methods_beside_an_import_of_an_erroneous_path_are_ambiguous() {
+    let erroneous = "object M:
+  object A:
+    extension (x: Int) def twice: Int = x * 2
+  object B
+  def m(): Int =
+    import B.missing.*
+    import this.A.*
+    1.twice
+";
+    check(&[(erroneous, "value missing is not a member of object M.B\nAmbiguous extension methods")], &[]);
+}
+
+#[test]
 fn parent_aliases_of_types_a_subclass_overrides_with_a_class_are_refused() {
     let alias = "trait One:
   type Op[A]
