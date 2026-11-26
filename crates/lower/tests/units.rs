@@ -89,6 +89,9 @@ fn top_level_definitions_of_a_package_in_two_files_conflict() {
     }
     compile("package p\ndef f(x: Int) = 1", "package p\nclass D\nobject D\ndef g = f(1)")
         .expect("no conflict");
+    for z in ["trait Z", "abstract class Z"] {
+        compile("package object p { def Z: Z = null }", &format!("package p\n{z}")).expect(z);
+    }
     compile("package p\ndef f(x: Int) = 1\ndef f(x: String) = 2", "package q\ndef f = 3").expect("one group");
     let one = SourceFile::new("one.scala", "package p\nclass C\ndef C = 3");
     let mut u = Universe::open(&jars).unwrap();
