@@ -6,6 +6,7 @@
 //! `TASTY` attribute, the UUID of the class's TASTy (dotty's `genTastyAndSetAttributes`,
 //! `pickleMarkerForeign`, `initJClass`).
 
+use super::discovery::NonLocal;
 use super::inline_info::{SCALA3_INLINE_INFO, empty_inline_info};
 use classfile::{ClassFile, Lub};
 use lower::{Lower, Unsupported};
@@ -52,13 +53,14 @@ pub fn scala_markers(cf: &mut ClassFile, mirror: bool) {
     }
 }
 
-/// A class file: the class's internal name, its bytes, the TASTy its `TASTY` attribute names and
-/// the index of its source file among the unit's files.
+/// A class file: the class's internal name, its bytes, the TASTy its `TASTY` attribute names, the
+/// index of its source file among the unit's files, and what Zinc knows of a class not local.
 pub struct ClassBytes {
     pub name: String,
     pub bytes: Vec<u8>,
     pub tasty: Option<Vec<u8>>,
     pub source: usize,
+    pub non_local: Option<NonLocal>,
 }
 
 impl ClassBytes {
@@ -75,6 +77,6 @@ impl ClassBytes {
                 tasty::Tasty::parse(tasty).map_err(|e| format!("our TASTy unreadable: {e:?}"))?.header;
             cf.custom_attribute("TASTY", header.uuid.to_vec());
         }
-        Ok(ClassBytes { name, bytes: cf.bytes(lub)?, tasty, source })
+        Ok(ClassBytes { name, bytes: cf.bytes(lub)?, tasty, source, non_local: None })
     }
 }

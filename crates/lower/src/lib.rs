@@ -28,6 +28,7 @@ pub use output::NirFile;
 pub use phases::adapt::erased_type;
 pub use phases::eval_once::is_idempotent;
 pub use phases::java_enums::derives_from_java_enum;
+pub use phases::mixin::has_body;
 pub use phases::prep_js_interop::{
     DEFAULT_MODULE_ID, JS_EXPORT_STATIC, JS_EXPORT_TOP_LEVEL, LoadSpecAnnotation, LoadSpecArg, LoadSpecValue,
     METHOD_EXPORT_PREFIX, PROP_EXPORT_PREFIX, RESERVED_JS_IDENTIFIERS, annotations_of,

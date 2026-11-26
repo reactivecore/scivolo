@@ -433,6 +433,16 @@ from-tasty-report jar cp="":
     target/release/scivolo-from-tasty '{{ jar }}' --cp '{{ cp }}' --list > "tmp/from-tasty/$(basename '{{ jar }}' .jar).tsv"
     grep -v '\.tasty	' "tmp/from-tasty/$(basename '{{ jar }}' .jar).tsv"
 
+# Compile `file` with scivolo-jvm into tmp/jvm-dep/<file name> against dependency `dep`
+# (`org:name_3:version`, fetched by coursier with its dependencies).
+jvm-dep dep file:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cargo build -q --release -p scivolo-jvm
+    args=(); for j in $(coursier fetch -q '{{ dep }}'); do args+=(--cp "$j"); done
+    out=tmp/jvm-dep/$(basename '{{ file }}' .scala); rm -rf "$out"
+    target/release/scivolo-jvm "${args[@]}" -d "$out" '{{ file }}'
+
 # Compile tests/from-tasty-libs with scivolo-jvm against the JVM-only jars of play-json 3.0.6 and
 # usql 0.6.0 (coursier), their macros lowered from TASTy in a fresh cache, and run each on
 # `java -Xverify:all` against what dotty prints. Needs the network on first use. Not in `ci`.

@@ -22,9 +22,9 @@ import xsbti.compile.DependencyChanges;
 import xsbti.compile.Output;
 
 /**
- * Compiles the sources Zinc passes with Scivolo's scivolo-jvm and reports its classes, main
- * classes and problems to Zinc. All classes are reported as local classes, without API or
- * dependencies: the plugin makes Zinc recompile all sources on any change.
+ * Compiles the sources Zinc passes with Scivolo's scivolo-jvm and reports its classes, the API of
+ * those that are not local as far as test discovery reads it, its main classes and problems to
+ * Zinc; without dependencies, the plugin makes Zinc recompile all sources on any change.
  */
 public final class CompilerBridge implements CompilerInterface2 {
   /** Creates the bridge; Zinc loads it as a service. */
