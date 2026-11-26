@@ -105,7 +105,7 @@ pub fn transform(l: &mut Lower, root: TNodeId, classes: &[TNodeId]) -> Result<Pe
         named.insert(class, (at, sequence));
         let placement = placement.get_or_insert_with(|| Placement::of(l, root));
         if let Some((block, index)) = lift(l, placement, td, class) {
-            pending.definitions.push((block, index, free.values.clone()));
+            pending.definitions.entry(block).or_default().push((index, free.values.clone()));
         }
         classes.push(Some((LocalClass { at, class, outer: named_in }, sequence)));
     }

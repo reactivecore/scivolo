@@ -149,9 +149,9 @@ pub fn dependencies(
 /// The children of `t`, with the definitions of the local classes lifted out of it, if a block.
 fn steps<'p>(l: &Lower, t: TNodeId, pending: &'p Pending) -> Vec<Step<'p>> {
     let mut steps: Vec<Step> = children(l.tpd, t).into_iter().map(Step::Tree).collect();
-    let mut lifted: Vec<_> = pending.definitions.iter().rev().filter(|d| d.0 == t).collect();
-    lifted.sort_by_key(|d| std::cmp::Reverse(d.1));
-    for (_, index, values) in lifted {
+    let mut lifted: Vec<_> = pending.definitions.get(&t).into_iter().flatten().rev().collect();
+    lifted.sort_by_key(|d| std::cmp::Reverse(d.0));
+    for (index, values) in lifted {
         steps.insert(*index, Step::Class(values));
     }
     steps

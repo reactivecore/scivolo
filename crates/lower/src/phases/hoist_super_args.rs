@@ -13,6 +13,7 @@ use crate::definitions::{symbol, type_ref};
 use crate::symbols::is_static;
 use crate::{Lower, Result, unsupported};
 use names::name_kinds;
+use rustc_hash::FxHashMap;
 use syntax::ast::Span;
 use tasty::tags::{PRIVATE, STATIC, SYNTHETIC};
 use tasty::{Flags, Kind, SymbolId, Type, TypeId};
@@ -30,7 +31,7 @@ struct Hoister {
     refused: Option<Span>,
 }
 
-pub fn transform(l: &mut Lower, root: TNodeId, td: TNodeId) -> Result<()> {
+pub fn transform(l: &mut Lower, root: TNodeId, td: TNodeId, enclosing: &mut Enclosing) -> Result<()> {
     let class = l.tpd.sym(td).expect("a class definition's symbol");
     let Tree::TypeDef { rhs: template, .. } = *l.tpd.tree(td) else { return Ok(()) };
     let Tree::Template { constr, parents, self_, body } = *l.tpd.tree(template) else { return Ok(()) };
@@ -61,24 +62,52 @@ pub fn transform(l: &mut Lower, root: TNodeId, td: TNodeId) -> Result<()> {
         l.tpd.get_mut(template).tree = Tree::Template { constr, parents, self_, body };
         return Ok(());
     }
-    for t in subtrees(l.tpd, root) {
-        let (Tree::Block { stats, .. } | Tree::Template { body: stats, .. }) = *l.tpd.tree(t) else {
-            continue;
-        };
-        let mut items = l.tpd.items(stats).to_vec();
-        let Some(i) = items.iter().position(|&s| s == td) else { continue };
-        items.splice(i + 1..i + 1, h.defs);
-        let stats = l.tpd.list(&items);
-        match l.tpd.tree(t).clone() {
-            Tree::Block { expr, .. } => l.tpd.get_mut(t).tree = Tree::Block { stats, expr },
-            Tree::Template { constr, parents, self_, .. } => {
-                l.tpd.get_mut(t).tree = Tree::Template { constr, parents, self_, body: stats }
-            }
-            _ => unreachable!("a block or template"),
+    let Some(t) = enclosing.of(l, root, td) else { return Ok(()) };
+    let mut items = l.tpd.items(stats_of(l, t).expect("statements")).to_vec();
+    let i = items.iter().position(|&s| s == td).expect("the class definition");
+    items.splice(i + 1..i + 1, h.defs);
+    let stats = l.tpd.list(&items);
+    match l.tpd.tree(t).clone() {
+        Tree::Block { expr, .. } => l.tpd.get_mut(t).tree = Tree::Block { stats, expr },
+        Tree::Template { constr, parents, self_, .. } => {
+            l.tpd.get_mut(t).tree = Tree::Template { constr, parents, self_, body: stats }
         }
-        break;
+        _ => unreachable!("a block or template"),
     }
     Ok(())
+}
+
+/// The block or template each class definition of a unit is a statement of, the first in
+/// `subtrees` order, found at first use.
+#[derive(Default)]
+pub struct Enclosing(Option<FxHashMap<TNodeId, TNodeId>>);
+
+impl Enclosing {
+    /// Finds the block or template of unit `root` that class definition `td` is a statement of.
+    fn of(&mut self, l: &Lower, root: TNodeId, td: TNodeId) -> Option<TNodeId> {
+        let has = |t: TNodeId| stats_of(l, t).is_some_and(|s| l.tpd.items(s).contains(&td));
+        let found = self.0.get_or_insert_with(|| {
+            let mut found = FxHashMap::default();
+            for t in subtrees(l.tpd, root) {
+                for &s in stats_of(l, t).map_or(&[][..], |s| l.tpd.items(s)) {
+                    if matches!(l.tpd.tree(s), Tree::TypeDef { .. }) {
+                        found.entry(s).or_insert(t);
+                    }
+                }
+            }
+            found
+        });
+        let known = found.get(&td).copied().filter(|&t| has(t));
+        known.or_else(|| subtrees(l.tpd, root).into_iter().find(|&t| has(t)))
+    }
+}
+
+/// The statements of `t` if a block or template.
+fn stats_of(l: &Lower, t: TNodeId) -> Option<typer::tpd::List> {
+    match *l.tpd.tree(t) {
+        Tree::Block { stats, .. } | Tree::Template { body: stats, .. } => Some(stats),
+        _ => None,
+    }
 }
 
 /// Hoists the arguments of superclass call `call`, a block defining values `lifted` and those

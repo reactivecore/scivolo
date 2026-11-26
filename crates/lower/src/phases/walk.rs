@@ -130,32 +130,39 @@ pub fn subtrees(tpd: &Tpd, t: TNodeId) -> Vec<TNodeId> {
 
 /// The class definitions of unit `root`, local ones too, each before the classes it contains.
 pub fn class_defs(tpd: &Tpd, root: TNodeId) -> Vec<TNodeId> {
-    ordered_class_defs(tpd, root, false)
+    ordered_class_defs(tpd, root).outer_first
 }
 
-/// The class definitions of unit `root`, each after the classes it contains (PostTyper's order).
-pub fn class_defs_inner_first(tpd: &Tpd, root: TNodeId) -> Vec<TNodeId> {
-    ordered_class_defs(tpd, root, true)
+/// The class definitions of a unit in two orders.
+pub struct ClassDefs {
+    /// Each before the classes it contains.
+    pub outer_first: Vec<TNodeId>,
+    /// Each after the classes it contains (PostTyper's order).
+    pub inner_first: Vec<TNodeId>,
 }
 
-fn ordered_class_defs(tpd: &Tpd, root: TNodeId, inner_first: bool) -> Vec<TNodeId> {
-    let (mut out, mut todo, mut kids) = (Vec::new(), vec![(root, false)], Vec::new());
+/// Finds the class definitions of unit `root`, local ones too.
+pub fn ordered_class_defs(tpd: &Tpd, root: TNodeId) -> ClassDefs {
+    let mut defs = ClassDefs { outer_first: Vec::new(), inner_first: Vec::new() };
+    let (mut todo, mut kids) = (vec![(root, false)], Vec::new());
     while let Some((t, done)) = todo.pop() {
         match *tpd.tree(t) {
             _ if done => {
-                out.push(t);
+                defs.inner_first.push(t);
                 continue;
             }
             Tree::TypeDef { rhs, .. } if !matches!(tpd.tree(rhs), Tree::Template { .. }) => continue,
-            Tree::TypeDef { .. } if inner_first => todo.push((t, true)),
-            Tree::TypeDef { .. } => out.push(t),
+            Tree::TypeDef { .. } => {
+                defs.outer_first.push(t);
+                todo.push((t, true));
+            }
             _ => {}
         }
         kids.clear();
         tpd.extend_traversed(t, &mut kids);
         todo.extend(kids.iter().rev().map(|&c| (c, false)));
     }
-    out
+    defs
 }
 
 /// Keeps the class definitions of `classes` that are not inside the `dropped` trees.

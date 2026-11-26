@@ -104,6 +104,9 @@ pub fn transform(l: &mut Lower, root: TNodeId) -> Result<()> {
             return unsupported(l.tpd.span(t), "@static members");
         }
     }
+    if blocks.is_empty() && l.static_selects.is_empty() {
+        return Ok(());
+    }
     for t in subtrees(l.tpd, root).into_iter().rev() {
         super::select_static::normalize(l, t, &mut blocks);
     }

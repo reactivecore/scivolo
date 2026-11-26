@@ -24,17 +24,19 @@ pub struct Dependencies {
     pub free: Vec<(SymbolId, Vec<SymbolId>)>,
     /// The innermost enclosing class each local class uses the values of (dotty's `logicOwner`).
     pub logic_owners: FxHashMap<SymbolId, SymbolId>,
-    /// The owners in the order they first got a value, `true` for the `$adapted` method of the
-    /// lambda (the keys of dotty's `free`).
-    pub order: Vec<(SymbolId, bool)>,
     /// The number of owners `CollectDependencies` found, before `computeFreeVars`.
     pub traversed: usize,
+    /// The index of each owner in `free`.
+    free_at: FxHashMap<SymbolId, usize>,
+    /// The index of each owner in the order they first got a value, `true` for the `$adapted`
+    /// method of the lambda (the keys of dotty's `free`).
+    order_at: FxHashMap<(SymbolId, bool), usize>,
 }
 
 impl Dependencies {
     /// The values free in `owner`, in order.
     pub fn of(&self, owner: SymbolId) -> &[SymbolId] {
-        self.free.iter().find(|(o, _)| *o == owner).map_or(&[], |(_, vs)| vs)
+        self.free_at.get(&owner).map_or(&[], |&i| &self.free[i].1)
     }
 
     /// Sorts `values` in the order of the values free in `owner`, if all are.
@@ -47,13 +49,13 @@ impl Dependencies {
 
     /// The index of `owner` among the owners and of `value` among its values.
     pub fn rank(&self, owner: SymbolId, value: SymbolId) -> Option<(usize, usize)> {
-        let i = self.order.iter().position(|&o| o == (owner, false))?;
+        let i = *self.order_at.get(&(owner, false))?;
         Some((i, self.of(owner).iter().position(|&v| v == value)?))
     }
 
     /// The index of the `$adapted` method of lambda `f` among the owners, and `j`.
     pub fn adapted_rank(&self, f: SymbolId, j: usize) -> Option<(usize, usize)> {
-        Some((self.order.iter().position(|&o| o == (f, true))?, j))
+        Some((*self.order_at.get(&(f, true))?, j))
     }
 }
 
@@ -63,8 +65,12 @@ struct Collect<'a, 'l> {
     inits: FxHashMap<SymbolId, Vec<SymbolId>>,
     created: FxHashMap<TNodeId, SymbolId>,
     free: Vec<(SymbolId, Vec<SymbolId>)>,
+    /// The index of each owner in `free`.
+    free_at: FxHashMap<SymbolId, usize>,
     /// Each caller, `true` for the `$adapted` method of the lambda, and its callees.
     called: Vec<((SymbolId, bool), Vec<SymbolId>)>,
+    /// The index of each caller but the `$adapted` methods in `called`.
+    called_at: FxHashMap<SymbolId, usize>,
     logic_owners: FxHashMap<SymbolId, SymbolId>,
     order: Vec<(SymbolId, bool)>,
     /// The number of values of each lambda its `$adapted` method has.
@@ -105,12 +111,27 @@ pub fn dependencies(l: &mut Lower, root: TNodeId) -> Dependencies {
     let l: &Lower = l;
     let (free, called, order) = (Vec::new(), Vec::new(), Vec::new());
     let (logic_owners, adapted) = (FxHashMap::default(), FxHashMap::default());
-    let mut c =
-        Collect { l, ctors, inits, created, free, called, logic_owners, order, adapted, changed: false };
+    let (free_at, called_at) = (FxHashMap::default(), FxHashMap::default());
+    let mut c = Collect {
+        l,
+        ctors,
+        inits,
+        created,
+        free,
+        free_at,
+        called,
+        called_at,
+        logic_owners,
+        order,
+        adapted,
+        changed: false,
+    };
     c.visit(root, None);
     let traversed = c.order.len();
     c.compute_free_vars();
-    Dependencies { free: c.free, logic_owners: c.logic_owners, order: c.order, traversed }
+    let mut order_at = FxHashMap::default();
+    c.order.iter().enumerate().for_each(|(i, &o)| _ = order_at.entry(o).or_insert(i));
+    Dependencies { free: c.free, logic_owners: c.logic_owners, traversed, free_at: c.free_at, order_at }
 }
 
 /// Whether `s` is defined in a term, a method or class of a local trait, or is the constructor
@@ -130,7 +151,7 @@ impl Collect<'_, '_> {
             for i in 0..self.called.len() {
                 let ((caller, adapted), callees) = self.called[i].clone();
                 for callee in callees {
-                    let values = self.free.iter().find(|(o, _)| *o == callee).map(|(_, vs)| vs.clone());
+                    let values = self.free_at.get(&callee).map(|&j| self.free[j].1.clone());
                     let values = values.unwrap_or_default();
                     if adapted {
                         self.adapt(caller, values.len());

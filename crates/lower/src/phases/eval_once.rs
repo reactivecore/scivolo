@@ -85,6 +85,9 @@ pub fn eval_once_as(l: &mut Lower, expr: TNodeId, owner: SymbolId, tpe: TypeId) 
 /// the one made before it.
 pub fn renumber(l: &mut Lower, root: TNodeId) {
     let values = std::mem::take(&mut l.evaluated_once);
+    if values.is_empty() {
+        return;
+    }
     let syms: FxHashSet<SymbolId> = values.iter().map(|&(v, ..)| v).collect();
     let mut at = FxHashMap::default();
     for t in subtrees(l.tpd, root) {

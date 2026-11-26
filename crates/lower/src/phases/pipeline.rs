@@ -55,9 +55,10 @@ pub fn run(l: &mut Lower, root: TNodeId) -> Result<()> {
     for &td in &classes {
         setter_calls::transform(l, td)?;
     }
+    let mut enclosing = hoist_super_args::Enclosing::default();
     for &td in &classes {
         by_name::transform(l, td);
-        hoist_super_args::transform(l, root, td)?;
+        hoist_super_args::transform(l, root, td, &mut enclosing)?;
         super_self_refs::check(l, td)?;
     }
     patmat::transform(l, root, unit_owner, &moved)?;
