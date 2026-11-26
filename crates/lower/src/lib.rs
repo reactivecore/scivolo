@@ -163,6 +163,8 @@ pub struct Lower<'a> {
     local_classes: FxHashMap<SymbolId, SymbolId>,
     /// The local classes renamed when lifted, each with its name before.
     local_names: FxHashMap<SymbolId, String>,
+    /// The local classes renamed when lifted, each with the class it was lifted into.
+    lifted_owners: FxHashMap<SymbolId, SymbolId>,
     /// The `while` loops without a condition (dotty's `WhileDo(EmptyTree, _)`) that phases made.
     endless_loops: FxHashSet<TNodeId>,
     /// The type quotes `Splicing` gave the tags of types of their quote, pickled even when
@@ -410,6 +412,7 @@ impl<'a> Lower<'a> {
             applied_references: FxHashSet::default(),
             local_classes: FxHashMap::default(),
             local_names: FxHashMap::default(),
+            lifted_owners: FxHashMap::default(),
             explicit_casts: FxHashSet::default(),
             null_casts: FxHashSet::default(),
             boxed_types: FxHashSet::default(),
@@ -572,6 +575,12 @@ impl<'a> Lower<'a> {
     /// The owner of `s`, of a lifted local class the one before lifting.
     pub fn original_owner(&self, s: SymbolId) -> Option<SymbolId> {
         self.local_classes.get(&s).copied().or(self.u.symbol(s).owner)
+    }
+
+    /// Gives the class `LambdaLift` lifted local class `c` into (dotty's owner after
+    /// `LambdaLift`), if it lifted it.
+    pub fn lifted_owner(&self, c: SymbolId) -> Option<SymbolId> {
+        self.lifted_owners.get(&c).copied()
     }
 
     /// Gives the constructor whose super call argument `$superArg$` method `m` holds, if it is one.

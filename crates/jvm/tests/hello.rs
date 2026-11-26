@@ -1005,6 +1005,52 @@ fn private_static_members_are_named_by_their_object() {
     );
 }
 
+/// The `InnerClasses` entries of class file `class` of the program `code` compiles to, as
+/// (inner class, outer class, flags).
+fn inner_classes(name: &str, code: &str, class: &str) -> Vec<(String, Option<String>, u16)> {
+    let sources = written(&format!("{name}-src"), &[(&format!("{name}.scala"), code)]);
+    let (out, compiled) = compile(name, &sources[0]);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let class = classfile::read(&std::fs::read(out.join(class)).expect("the class file")).unwrap();
+    class.inner_classes.into_iter().map(|c| (c.inner, c.outer, c.flags)).collect()
+}
+
+#[test]
+fn a_deeply_nested_local_class_lists_the_classes_it_is_in_after_lifting() {
+    let code = "object LiftInner:\n  def nested(n: Int): String =\n    class Outer:\n      \
+                def show: String =\n        class Inner:\n          def show: String =\n            \
+                class Deepest:\n              def show = \"deep\"\n            Deepest().show\n        \
+                Inner().show + n\n    Outer().show\n";
+    let entries = inner_classes("liftinner", code, "LiftInner$Deepest$1.class");
+    let names: Vec<&str> = entries.iter().map(|(inner, _, _)| inner.as_str()).collect();
+    assert_eq!(names, ["LiftInner$Deepest$1", "LiftInner$Inner$1"]);
+}
+
+#[test]
+fn a_doubly_nested_java_class_lists_its_java_outer_class_with_its_own_flags() {
+    let redirect = |access: &str| {
+        format!(
+            "object RedirectType:\n  def t: ProcessBuilder.Redirect.Type = \
+             ProcessBuilder.Redirect.INHERIT.`type`()\n  def pipe = {access}\n"
+        )
+    };
+    let (outer, ty) = ("java/lang/ProcessBuilder$Redirect", "java/lang/ProcessBuilder$Redirect$Type");
+    use classfile::{ACC_ABSTRACT, ACC_ENUM, ACC_FINAL, ACC_PUBLIC, ACC_STATIC};
+    let (redirect_flags, enum_flags) =
+        (ACC_PUBLIC | ACC_STATIC | ACC_ABSTRACT, ACC_PUBLIC | ACC_STATIC | ACC_FINAL | ACC_ENUM);
+    let expected = |ty_flags| {
+        vec![
+            (outer.to_owned(), Some("java/lang/ProcessBuilder".to_owned()), redirect_flags),
+            (ty.to_owned(), Some("java/lang/ProcessBuilder$Redirect$".to_owned()), ty_flags),
+        ]
+    };
+    let plain = inner_classes("redirecttype", &redirect("0"), "RedirectType$.class");
+    assert_eq!(plain, expected(enum_flags));
+    let sealed =
+        inner_classes("redirectpipe", &redirect("ProcessBuilder.Redirect.Type.PIPE"), "RedirectType$.class");
+    assert_eq!(sealed, expected(enum_flags & !ACC_FINAL | ACC_ABSTRACT));
+}
+
 #[test]
 fn bare_universal_members_in_package_objects_refer_to_imports() {
     runs_on_the_jvm("bareuniversals", "bareuniversals");
