@@ -8,6 +8,9 @@ use tasty::{Binder, Kind, NameId, SymbolId, Type, TypeId, Universe};
 /// The deepest type nesting printed.
 const MAX_DEPTH: u32 = 14;
 
+/// The deepest type nesting printed whole, beyond any type a program writes or infers.
+const MAX_WHOLE_DEPTH: u32 = 512;
+
 /// Whether a reference with prefix `p` prints as its symbol's full name: no prefix, a package,
 /// or the `this` of a package or object.
 fn is_static_prefix(u: &mut Universe, p: Option<TypeId>) -> bool {
@@ -35,14 +38,20 @@ fn is_static_prefix(u: &mut Universe, p: Option<TypeId>) -> bool {
 }
 
 pub fn tpe(u: &mut Universe, t: TypeId) -> String {
-    Printer { u, binders: Vec::new() }.tpe(t, 0)
+    Printer { u, binders: Vec::new(), max_depth: MAX_DEPTH }.tpe(t, 0)
 }
 
-/// A type printer and the parameter names of the binders it is inside, whether of term
-/// parameters.
+/// Prints type `t` as `tpe` does, but its parts nested deeper than `tpe` shows.
+pub fn whole(u: &mut Universe, t: TypeId) -> String {
+    Printer { u, binders: Vec::new(), max_depth: MAX_WHOLE_DEPTH }.tpe(t, 0)
+}
+
+/// A type printer, the parameter names of the binders it is inside, whether of term
+/// parameters, and the deepest nesting it prints.
 struct Printer<'a> {
     u: &'a mut Universe,
     binders: Vec<(Binder, Vec<String>, bool)>,
+    max_depth: u32,
 }
 
 impl Printer<'_> {
@@ -95,7 +104,7 @@ impl Printer<'_> {
     }
 
     fn tpe(&mut self, t: TypeId, d: u32) -> String {
-        if d > MAX_DEPTH {
+        if d > self.max_depth {
             return "…".into();
         }
         let n = d + 1;

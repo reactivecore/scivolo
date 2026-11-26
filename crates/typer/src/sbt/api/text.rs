@@ -7,7 +7,8 @@ use crate::tpd::{TNodeId, Tpd, Tree};
 use std::fmt::Write;
 use syntax::ast::constant::Constant;
 use syntax::names::Names;
-use tasty::{SymbolId, Type, Universe};
+use tasty::tags::HASDEFAULT;
+use tasty::{Kind, SymbolId, Type, Universe};
 
 /// The modifiers, access and kind of `s` as text, the same in every run.
 pub fn modifiers(u: &mut Universe, s: SymbolId) -> String {
@@ -24,19 +25,31 @@ pub fn modifiers(u: &mut Universe, s: SymbolId) -> String {
 }
 
 /// The signature of member `m` as text: its name, modifiers and info, a constructor's without
-/// its result, which TASTy and sources give differently.
+/// its result, which TASTy and sources give differently; an opaque type's with its right-hand
+/// side, a method's with the positions of its parameters with defaults.
 pub fn signature(u: &mut Universe, m: SymbolId) -> String {
     let mut info = u.info(m);
     let name = u.symbol(m).name.clone();
     let mut out = format!("{name} {} :", modifiers(u, m));
+    let params = u.symbol(m).decls.iter().filter(|&&p| u.symbol(p).kind == Kind::Param);
+    let defaults: Vec<usize> =
+        params.enumerate().filter(|&(_, &p)| u.symbol(p).flags.has(HASDEFAULT)).map(|(i, _)| i).collect();
+    for i in defaults {
+        write!(out, " default {i}").unwrap();
+    }
+    if u.symbol(m).is_opaque()
+        && let Some(rhs) = u.opaque_rhs(m)
+    {
+        write!(out, " = {}", types::whole(u, rhs)).unwrap();
+    }
     if !u.is_constructor(m) {
-        return format!("{out} {}", types::tpe(u, info));
+        return format!("{out} {}", types::whole(u, info));
     }
     while let Type::Method { params, result, .. } | Type::Poly { params, result, .. } = *u.ty(info) {
         let params = u.params_of(params).to_vec();
         out.push_str(" (");
         for (n, p) in params {
-            write!(out, "{}: {}, ", u.name(n).to_owned(), types::tpe(u, p)).unwrap();
+            write!(out, "{}: {}, ", u.name(n).to_owned(), types::whole(u, p)).unwrap();
         }
         out.push(')');
         info = result;
@@ -57,7 +70,7 @@ pub fn body(tpd: &Tpd, names: &Names, u: &mut Universe, t: TNodeId) -> String {
             write!(out, " {}", full_name(u, s)).unwrap();
         }
         if let Some(tpe) = node.tpe {
-            write!(out, " :{}", types::tpe(u, tpe)).unwrap();
+            write!(out, " :{}", types::whole(u, tpe)).unwrap();
         }
         match &node.tree {
             Tree::Ident { name } | Tree::Select { name, .. } => {

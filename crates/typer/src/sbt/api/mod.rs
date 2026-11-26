@@ -8,13 +8,15 @@
 //! - Shell: the kind, modifiers, access, annotations, type parameters, self type, parents and
 //!   sealed children.
 //! - Member: declared and inherited from bases not of Scala 2, but the private ones; its kind,
-//!   modifiers, access and info; a declared one's annotations with their arguments and, for an
-//!   inline method, its body, both without positions. An inherited member's annotations and body
-//!   are left out, so that a class has the same hashes whether its bases are compiled with it or
-//!   read from TASTy; a change there changes the base's hashes, and Zinc invalidates the
-//!   subclasses through their inheritance dependency.
+//!   modifiers, access and info, an opaque type's right-hand side, which parameters have
+//!   defaults; a declared one's annotations with their arguments and, for an inline method, its
+//!   body and those of the inline methods it refers to, transitively, without positions. An
+//!   inherited member's annotations and body are left out, so that a class has the same hashes
+//!   whether its bases are compiled with it or read from TASTy; a change there changes the
+//!   base's hashes, and a use of the member depends on the base, its owner.
 //! - Trait private fields: its private `val`s, `var`s and objects, and its super accessors.
 
+mod inline;
 mod members;
 mod text;
 

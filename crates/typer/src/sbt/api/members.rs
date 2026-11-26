@@ -34,7 +34,7 @@ impl ExtractApi {
             if declared.contains(&m) {
                 text.push_str(&annotations(typer, m));
                 if let Some(&rhs) = self.inline_bodies.get(&m) {
-                    text.push_str(&body(&typer.tpd, typer.names, typer.u, rhs));
+                    text.push_str(&self.inline_text(typer, m, rhs));
                 }
             }
             by_name.entry(key).or_default().push(text);
@@ -67,10 +67,10 @@ impl ExtractApi {
             out.push(signature(typer.u, p));
         }
         if let Some(own) = typer.u.given_self_type(c) {
-            out.push(format!("self {}", types::tpe(typer.u, own)));
+            out.push(format!("self {}", types::whole(typer.u, own)));
         }
         for p in typer.u.parents(c) {
-            out.push(format!("extends {}", types::tpe(typer.u, p)));
+            out.push(format!("extends {}", types::whole(typer.u, p)));
         }
         if typer.u.symbol(c).flags.has(SEALED) {
             let children = typer.sealed_children(c).unwrap_or_default();

@@ -106,6 +106,59 @@ fn changes_the_hash_of_an_inline_method_with_its_body() {
 }
 
 #[test]
+fn changes_the_hash_of_an_inline_method_with_the_inline_methods_it_calls() {
+    let outer = "package h\nobject A:\n  inline def outer: Int = inner + X.inner\n  inline def inner: Int = ";
+    let lib = |v: &str| format!("package h\nobject X:\n  inline def inner: Int = {v}\n");
+    let run = |name: &str, here: &str, there: &str| {
+        hashes("nested", &format!("lib-{name}"), &[], &[("X.scala", &lib(there))]);
+        let all =
+            hashes("nested", name, &[&format!("lib-{name}")], &[("A.scala", &format!("{outer}{here}\n"))]);
+        member(class(&all, "h.A", "object"), "outer").to_owned()
+    };
+    let base = run("base", "1", "1");
+    assert_ne!(base, run("here", "2", "1"), "an inline method of the same file");
+    assert_ne!(base, run("there", "1", "2"), "an inline method read from TASTy");
+    assert_eq!(base, run("same", "1", "1"));
+    let both = [("X.scala", lib("1")), ("A.scala", format!("{outer}1\n"))];
+    let together = hashes("nested", "together", &[], &both.each_ref().map(|(f, t)| (*f, t.as_str())));
+    assert_eq!(base, member(class(&together, "h.A", "object"), "outer"), "X compiled with A");
+}
+
+#[test]
+fn changes_the_hash_of_a_member_with_a_part_of_its_type_nested_deep() {
+    let arrows = "Int => ".repeat(16);
+    let src = |last: &str| format!("package h\nobject O:\n  def f: {arrows}{last} = ???\n");
+    let a = hashes("deep", "before", &[], &[("A.scala", &src("Int"))]);
+    let b = hashes("deep", "after", &[], &[("A.scala", &src("Long"))]);
+    assert_ne!(member(class(&a, "h.O", "object"), "f"), member(class(&b, "h.O", "object"), "f"));
+}
+
+#[test]
+fn changes_the_hash_of_an_opaque_type_with_its_right_hand_side() {
+    let src = |rhs: &str| {
+        format!("package h\nopaque type Top = {rhs}\nobject O:\n  opaque type T = {rhs}\n  def mk: T = 1\n")
+    };
+    let a = hashes("opaque", "before", &[], &[("A.scala", &src("Int"))]);
+    let b = hashes("opaque", "after", &[], &[("A.scala", &src("Long"))]);
+    let (oa, ob) = (class(&a, "h.O", "object"), class(&b, "h.O", "object"));
+    assert_ne!(member(oa, "T"), member(ob, "T"));
+    assert_eq!(member(oa, "mk"), member(ob, "mk"));
+    let (pa, pb) = (class(&a, "h.A$package", "object"), class(&b, "h.A$package", "object"));
+    assert_ne!(member(pa, "Top"), member(pb, "Top"));
+}
+
+#[test]
+fn changes_the_hash_of_a_method_with_the_defaults_of_its_parameters() {
+    let src = |p: &str| format!("package h\nclass A:\n  def f({p}): Int = x\n");
+    let a = hashes("defaults", "none", &[], &[("A.scala", &src("x: Int"))]);
+    let b = hashes("defaults", "one", &[], &[("A.scala", &src("x: Int = 1"))]);
+    let c = hashes("defaults", "other", &[], &[("A.scala", &src("x: Int = 2"))]);
+    let (a, b, c) = (class(&a, "h.A", "class"), class(&b, "h.A", "class"), class(&c, "h.A", "class"));
+    assert_ne!(member(a, "f"), member(b, "f"));
+    assert_eq!(member(b, "f"), member(c, "f"));
+}
+
+#[test]
 fn names_a_constructor_as_its_uses_do() {
     let before = "package h\nclass A(x: Int)\n";
     let after = "package h\nclass A(x: Int, y: Int)\n";
