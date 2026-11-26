@@ -36,6 +36,10 @@ enum JsPrimitive {
     CreateJsClass,
     /// `runtime.withContextualJSClassValue(jsclass, inner)`.
     WithContextualJsClassValue,
+    /// `js.import(specifier)`.
+    Import,
+    /// `js.import.meta`.
+    ImportMeta,
     /// A primitive this backend does not generate yet.
     Refused,
 }
@@ -51,8 +55,8 @@ const PRIMITIVES: [(&str, &str, JsPrimitive); 29] = [
     ("scala.scalajs.js.package$", "async", JsPrimitive::Refused),
     ("scala.scalajs.js.package$", "await", JsPrimitive::Refused),
     ("scala.scalajs.js.new$", "target", JsPrimitive::Refused),
-    ("scala.scalajs.js.import$", "apply", JsPrimitive::Refused),
-    ("scala.scalajs.js.import$", "meta", JsPrimitive::Refused),
+    ("scala.scalajs.js.import$", "apply", JsPrimitive::Import),
+    ("scala.scalajs.js.import$", "meta", JsPrimitive::ImportMeta),
     ("scala.scalajs.runtime.package$", "constructorOf", JsPrimitive::ConstructorOf),
     ("scala.scalajs.runtime.package$", "createInnerJSClass", JsPrimitive::CreateJsClass),
     ("scala.scalajs.runtime.package$", "createLocalJSClass", JsPrimitive::CreateJsClass),
@@ -81,7 +85,7 @@ const NATIVE_OUTSIDE_FACADE: &str = "js.native may only be used as stub implemen
 impl Gen<'_, '_> {
     /// Generates call `t` if it calls a Scala.js primitive (dotty's `genJSPrimitive`); `None`
     /// for another call. `js.native` outside a facade is dotty's error. Refuses the primitives
-    /// of JS classes, `async`, imports, `forin`, `tryCatch` and `linkTimeIf`.
+    /// of JS classes, `async`, `dynamicImport`, `forin`, `tryCatch` and `linkTimeIf`.
     pub fn gen_js_primitive(&mut self, t: TNodeId) -> Result<Option<Tree>> {
         let T::Apply { fun, args } = *self.l.tpd.tree(t) else { return Ok(None) };
         let fun = self.called_fun(fun);
@@ -136,6 +140,8 @@ impl Gen<'_, '_> {
                 self.contextual_js_class = outer;
                 inner?
             }
+            JsPrimitive::Import => tree(TreeKind::JsImportCall(Box::new(self.gen_expr(args[0])?))),
+            JsPrimitive::ImportMeta => tree(TreeKind::JsImportMeta),
             JsPrimitive::Refused => {
                 let name = self.l.u.symbol(m).name.clone();
                 return unsupported(at, format!("the Scala.js primitive `{name}`"));
