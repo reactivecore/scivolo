@@ -722,6 +722,13 @@ js-run file main mode="fast": (js-link file main mode)
     fi
     node tmp/js/$n/js/main.js | diff - "$check"
 
+# Compile dotty's tests/neg-scalajs (names containing `filter`; fetched into
+# ref/scala3-tests/neg-scalajs) with scivolo-js and compare its errors with their `// error`
+# markers and `.check` files; results in tmp/js/neg-scalajs/results.tsv.
+neg-scalajs-report filter="": fetch-libs
+    cargo build -q --release -p scivolo-js
+    python3 scripts/neg_scalajs.py ref/scala3-tests/neg-scalajs target/release/scivolo-js '{{ filter }}'
+
 # Compile dotty's tests/run (names containing `filter`) with scivolo-js, honouring their
 # `// scalajs:` markers, link them in `mode` (fast or full), run them under node and compare with
 # their `.check`; dotty-results-<mode>.tsv and dotty-report-<mode>.md under tmp/js.
