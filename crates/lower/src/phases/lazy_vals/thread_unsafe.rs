@@ -16,14 +16,19 @@ use tasty::{Flags, Kind, SymbolId, TypeId};
 use typer::tpd::{TNodeId, Tree};
 
 /// The field, the flag if any and the accessor definition `stat` of lazy value `lazy`, the
-/// accessor computing `rhs`.
-pub fn members(l: &mut Lower, lazy: &Lazy, stat: TNodeId, rhs: TNodeId) -> Result<Vec<TNodeId>> {
+/// accessor computing `rhs`; the field at `field_span`.
+pub fn members(
+    l: &mut Lower,
+    lazy: &Lazy,
+    (stat, field_span): (TNodeId, Span),
+    rhs: TNodeId,
+) -> Result<Vec<TNodeId>> {
     let span = l.tpd.span(stat);
     let info = l.u.info(lazy.accessor);
     let tpe = value_type(l, info);
     l.u.set_info(lazy.field, tpe);
     let field_tpt = l.type_tree(tpe, Span::NONE);
-    let mut out = vec![l.build().val_def(lazy.field, field_tpt, None, span)];
+    let mut out = vec![l.build().val_def(lazy.field, field_tpt, None, field_span)];
     let flag = flag(l, lazy, tpe);
     if let Some(flag) = flag {
         let boolean = l.u.info(flag);
