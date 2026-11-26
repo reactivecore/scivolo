@@ -4,13 +4,12 @@
 use crate::Refusal;
 use crate::attributed::Attributed;
 use crate::units::compile_attributed;
-use std::time::Instant;
 use syntax::config::Config;
 use syntax::diag::Diagnostics;
 use syntax::source::SourceFile;
 use tasty::Universe;
 use typer::inlining::Macros;
-use typer::timings::{Stage, Timings};
+use typer::timings::{Stage, Started, Timings};
 use typer::tpd::TNodeId;
 
 /// The output of the files a unit accepts, its warnings, the refusals of the others, the
@@ -63,7 +62,7 @@ pub fn compile_isolated<R>(
     let mut timings = Timings::default();
     loop {
         typings += 1;
-        let start = Instant::now();
+        let start = Started::now();
         let mut u = open();
         timings.add(Stage::Open, start);
         let generate = (backend, &mut generate);

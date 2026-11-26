@@ -3,7 +3,7 @@
 use crate::attributed::{Attributed, at_point, file_at, refusal, type_errors};
 use crate::output::Pickles;
 use crate::{NirFile, Refusal};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use syntax::ast::Ast;
 use syntax::config::Config;
 use syntax::desugar::Desugar;
@@ -13,7 +13,7 @@ use syntax::parse::Parser;
 use syntax::source::{SourceFile, Sources};
 use tasty::Universe;
 use typer::inlining::Macros;
-use typer::timings::{Stage, Timings};
+use typer::timings::{Stage, Started, Timings};
 use typer::tpd::TNodeId;
 use typer::{Fallback, SourceUnit};
 
@@ -62,7 +62,7 @@ pub fn compile_attributed<R>(
     ),
     timings: &mut Timings,
 ) -> Result<(R, Diagnostics), Vec<Attributed>> {
-    let start = Instant::now();
+    let start = Started::now();
     if backend.as_jvm() {
         u.set_jvm_target();
     }
@@ -130,9 +130,9 @@ pub fn compile_attributed<R>(
     let unpickled = typer.unpickled.take().unwrap_or_default().into_iter();
     let unpickled = unpickled.map(|(at, what)| format!("{what}{}", at_point(&located, at))).collect();
     let pickles = Pickles { classes: std::mem::take(&mut typed.pickles), refused: unpickled };
-    let (mut in_backend, mut codegen, start) = (false, Duration::ZERO, Instant::now());
+    let (mut in_backend, mut codegen, start) = (false, Duration::ZERO, Started::now());
     let generate = |l: &mut crate::Lower, root| {
-        let start = Instant::now();
+        let start = Started::now();
         let out = generate(l, root, pickles).inspect_err(|_| in_backend = true);
         codegen = start.elapsed();
         out

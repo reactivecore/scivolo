@@ -13,9 +13,8 @@ use macro_vm::LazyVm;
 use macros::Macros;
 use problems::fail;
 use std::path::PathBuf;
-use std::time::Instant;
 use syntax::diag::Diagnostics;
-use typer::timings::{Stage, Timings};
+use typer::timings::{Stage, Started, Timings};
 
 /// The JVM backend's generation of a lowered unit's class files.
 type Generate =
@@ -99,7 +98,7 @@ fn main() {
         print_timings,
         files,
     } = Cli::parse();
-    let begun = Instant::now();
+    let begun = Started::now();
     let cp: Vec<PathBuf> = cp.into_iter().filter(|p| p.exists()).collect();
     let library = library_jars(scalalib).unwrap_or_else(|e| fail(&e));
     let scala_library = usize::from(!scalalib);
@@ -167,18 +166,18 @@ fn main() {
     }
     javac::check_clashes(&java_sources, classes.iter().map(|c| c.name.as_str())).unwrap_or_else(|e| fail(&e));
     let mut entries = output::entries(written);
-    let start = Instant::now();
+    let start = Started::now();
     if accepted || leave_out_refused {
         output::write(&out, &entries, main_class.as_deref()).unwrap_or_else(|e| fail(&e));
     }
     timings.add(Stage::Writing, start);
     if accepted && !java.is_empty() && !no_javac {
-        let start = Instant::now();
+        let start = Started::now();
         let classpath: Vec<PathBuf> = library[..scala_library].iter().cloned().chain(cp).collect();
         let java_classes = javac::compile(&java, &out, &classpath).unwrap_or_else(|e| fail(&e));
         timings.add(Stage::Javac, start);
         if !java_classes.is_empty() {
-            let start = Instant::now();
+            let start = Started::now();
             entries.extend(java_classes.iter().map(|(name, bytes)| (name.clone(), &bytes[..])));
             output::write(&out, &entries, main_class.as_deref()).unwrap_or_else(|e| fail(&e));
             timings.add(Stage::Writing, start);
