@@ -12,6 +12,8 @@ use typer::tpd::{TNodeId, Tree};
 
 /// The trait of `selectDynamic` and its kin, which JS types may extend.
 const SCALA_DYNAMIC: &str = "scala.Dynamic";
+const JS_BRACKET_ACCESS: &str = "scala.scalajs.js.annotation.JSBracketAccess";
+const JS_BRACKET_CALL: &str = "scala.scalajs.js.annotation.JSBracketCall";
 
 /// Checks class or object `c` extending `js.Any` of definition `td` (dotty's
 /// `transformJSClassDef`): no `case`, parents extending `js.Any`, `AnyRef` only for a native one,
@@ -31,9 +33,7 @@ pub fn check_class(l: &mut Lower, td: TNodeId, c: SymbolId) {
         let at = l.tpd.span(td);
         l.report_error(at, message);
     }
-    if !native {
-        check_members(l, td, c);
-    }
+    check_members(l, td, c, native);
     if !native && trait_ {
         js_trait_members::check(l, td);
     }
@@ -83,11 +83,11 @@ fn class_error(l: &mut Lower, c: SymbolId, native_or_trait: bool) -> Option<Stri
     None
 }
 
-/// Checks the members of non-native JS class or object `c` of definition `td` (dotty's
-/// `transformValOrDefDefInJSType`): `equals` and `hashCode` of `Any` not overridden, a
-/// parameterless `apply` named with `@JSName`, private methods not overloaded, qualified private
-/// members final.
-fn check_members(l: &mut Lower, td: TNodeId, c: SymbolId) {
+/// Checks the members of JS class, trait or object `c` of definition `td`, `native` or not
+/// (dotty's `transformValOrDefDefInJSType`): `equals` and `hashCode` of `Any` not overridden, a
+/// parameterless `apply` named with `@JSName`; of a non-native one also how JS calls them,
+/// private methods not overloaded, qualified private members final.
+fn check_members(l: &mut Lower, td: TNodeId, c: SymbolId, native: bool) {
     let Some(template) = l.tpd.class_template(td) else { return };
     for stat in l.tpd.items(template.body).to_vec() {
         if !matches!(l.tpd.tree(stat), Tree::DefDef { .. } | Tree::ValDef { .. }) {
@@ -103,11 +103,17 @@ fn check_members(l: &mut Lower, td: TNodeId, c: SymbolId) {
             let message = "A member named apply represents function application in JavaScript. A parameterless member should be exported as a property. You must add @JSName(\"apply\")";
             l.report_error(at, message);
         }
+        if let Some(message) = calling_convention_error(l, m, stat).filter(|_| !native) {
+            l.report_error(at, message);
+        }
         if name == "equals" && params.as_ref().is_some_and(|p| p.len() == 1 && is_object(&p[0])) {
             l.report_error(at, "error overriding method equals(that: Any): Boolean in a JS class;\n  method equals(that: Any): Boolean is considered final in trait js.Any;\n  if you want to define a method named \"equals\" in JavaScript, use a different name and add @JSName(\"equals\").");
         }
         if name == "hashCode" && params.as_ref().is_some_and(|p| p.is_empty()) && has_param_list(l, m) {
             l.report_error(at, "error overriding method hashCode(): Int in a JS class;\n  method hashCode(): Int is considered final in trait js.Any;\n  if you want to define a method named \"hashCode\" in JavaScript, use a different name and add @JSName(\"hashCode\").");
+        }
+        if native {
+            continue;
         }
         let qualified = l.u.access_qualifier(m).is_some();
         let flags = l.u.symbol(m).flags;
@@ -126,6 +132,25 @@ fn check_members(l: &mut Lower, td: TNodeId, c: SymbolId) {
             l.report_error(at, "Qualified private members in non-native JS classes must be final");
         }
     }
+}
+
+/// Determines dotty's error on how JS calls method `m` of definition `stat` of a non-native JS
+/// class, where it needs no JS name: a bracket access or call, a concrete `apply` with
+/// parameters (dotty's `JSCallingConvention` cases of `transformValOrDefDefInJSType`); the
+/// backend reports the operators and an abstract `apply`.
+fn calling_convention_error(l: &mut Lower, m: SymbolId, stat: TNodeId) -> Option<&'static str> {
+    if l.u.is_annotated(m, JS_BRACKET_ACCESS) {
+        return Some("@JSBracketAccess is not allowed in non-native JS classes");
+    }
+    if l.u.is_annotated(m, JS_BRACKET_CALL) {
+        return Some("@JSBracketCall is not allowed in non-native JS classes");
+    }
+    let apply = l.u.symbol(m).name == nme::APPLY && l.u.symbol(m).kind == tasty::Kind::Def;
+    let concrete = matches!(l.tpd.tree(stat), Tree::DefDef { rhs: Some(_), .. });
+    let call =
+        apply && !l.u.is_annotated(m, JS_NAME) && has_param_list(l, m) && !l.u.erased_method(m).0.is_empty();
+    (call && concrete)
+        .then_some("A non-native JS class cannot declare a concrete method named `apply` without `@JSName`")
 }
 
 /// Tells whether method `m` has a parameter list, even an empty one.
