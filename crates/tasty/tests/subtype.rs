@@ -740,3 +740,49 @@ fn gadt_narrowing_in_either_branch_keeps_the_weaker_or_none() {
     assert!(u.constrain_gadt_in(t_ref, int_or_matchable, &mut NoVars));
     assert_eq!(u.gadt_bounds(t), Some((NOTHING, matchable)), "the weaker bound is kept");
 }
+
+#[test]
+fn opaque_aliases_through_this_are_remembered_per_comparison_owner() {
+    let mut u = Universe::empty();
+    let root = u.root();
+    let class = |u: &mut Universe, name: &str, flags| {
+        let decls = Vec::new();
+        let s = tasty::Symbol {
+            name: name.into(),
+            kind: Kind::Class,
+            owner: Some(root),
+            flags,
+            target: None,
+            is_extern: false,
+            derived: false,
+            decls,
+            tree: None,
+        };
+        u.define(s)
+    };
+    let (x, c) = (
+        class(&mut u, "X", Flags::default()),
+        class(&mut u, "C", Flags::default().with(tasty::tags::OPAQUE)),
+    );
+    let unbounded = u.intern_type(Type::Bounds(NOTHING, ANY));
+    let opaque = define(&mut u, "U", Kind::Type, c, unbounded);
+    u.set_flags(opaque, Flags::default().with(tasty::tags::OPAQUE));
+    let x_ref = u.intern_type(Type::Sym(None, x));
+    u.set_opaque_alias(opaque, x_ref);
+    let inside = define(&mut u, "inside", Kind::Def, c, x_ref);
+    let outside = define(&mut u, "outside", Kind::Def, root, x_ref);
+    let c_ref = u.intern_type(Type::Sym(None, c));
+    let this = u.intern_type(Type::This(c_ref));
+    let u_ref = u.intern_type(Type::Sym(Some(this), opaque));
+
+    let seen = |u: &mut Universe, owner| {
+        u.set_comparison_owner(Some(owner));
+        [u.is_subtype(u_ref, x_ref), u.is_subtype(x_ref, u_ref), u.base_type(u_ref, x).is_some()]
+    };
+    for _ in 0..2 {
+        assert_eq!(seen(&mut u, inside), [true; 3]);
+        assert_eq!(seen(&mut u, inside), [true; 3]);
+        assert_eq!(seen(&mut u, outside), [false; 3]);
+        assert_eq!(seen(&mut u, outside), [false; 3]);
+    }
+}
