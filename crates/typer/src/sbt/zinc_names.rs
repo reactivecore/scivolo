@@ -45,28 +45,34 @@ pub fn java_class_name(u: &Universe, c: SymbolId) -> String {
     }
 }
 
-/// The binary name of class `c` of the class path, a Java class's object's that of the class
-/// (dotty's `binaryClassName`).
-pub fn binary_class_name(u: &Universe, c: SymbolId) -> String {
+/// The binary name of class `c` of the class path, a Java class's object's that of the class,
+/// `c` being the JDK's if `jdk` (dotty's `binaryClassName`).
+pub fn binary_class_name(u: &Universe, c: SymbolId, jdk: bool) -> String {
     let name = u.binary_name(c);
-    match u.is_module_class(c) && u.is_java_defined(c) {
+    match u.is_module_class(c) && (jdk || u.is_java_defined(c)) {
         true => name.strip_suffix('$').unwrap_or(&name).to_owned(),
         false => name,
     }
 }
 
 /// The name sbt records for a use of `s` (dotty's `zincMangledName`): a constructor's
-/// `p;C;init;`, else its name, an object's class's without the `$`; a type's if the second is
-/// set.
+/// `p;C;init;`, else its name without a last `$` (an object's class's, `$asInstanceOf$`) but a
+/// fresh name's `$1$`; a type's if the second is set.
 pub fn zinc_name(u: &Universe, s: SymbolId) -> (String, bool) {
     let sym = u.symbol(s);
     if u.is_constructor(s) {
         let owner = sym.owner.map(|o| full_name(u, o)).unwrap_or_default();
         return (format!("{};init;", owner.replace('.', ";")), false);
     }
-    let name = match u.is_module_class(s) {
-        true => sym.name.strip_suffix('$').unwrap_or(&sym.name),
-        false => &sym.name,
+    let name = match sym.name.strip_suffix('$') {
+        Some(stripped) if !stripped.is_empty() && !is_fresh(stripped) => stripped,
+        _ => &sym.name,
     };
     (name.to_owned(), sym.kind.is_type())
+}
+
+/// Whether `name` with a `$` after it is a fresh name without prefix, `$1` of `$1$` (dotty's
+/// `UniqueName` of an empty name).
+fn is_fresh(name: &str) -> bool {
+    name.strip_prefix('$').is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
 }

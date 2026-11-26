@@ -8,6 +8,7 @@ use super::{
 };
 use names::nme;
 use rustc_hash::FxHashSet;
+use tasty::tags::STATIC;
 use tasty::{ClassOrigin, Kind, SymbolId, Universe};
 
 impl ExtractDependencies {
@@ -105,7 +106,7 @@ impl ExtractDependencies {
                     Some(ClassOrigin::Jdk) => None,
                     Some(ClassOrigin::Entry { entry, file }) => Some((entry, file)),
                 };
-                let binary = binary_class_name(u, on);
+                let binary = binary_class_name(u, on, origin.is_none());
                 binaries.insert(BinaryDependency {
                     source,
                     from: from_name.clone(),
@@ -141,12 +142,18 @@ fn non_local_enclosing_class(u: &Universe, owner: SymbolId) -> Option<SymbolId> 
     Some(class)
 }
 
-/// The class or package `s` is or is in, refinement classes skipped (dotty's `enclosingClass`).
+/// The class or package `s` is or is in, refinement classes skipped and the class of a static
+/// term (an enum case, a Java static) too (dotty's `enclosingClass`).
 pub fn enclosing_class(u: &Universe, mut s: SymbolId) -> Option<SymbolId> {
+    let mut skip = false;
     loop {
         let sym = u.symbol(s);
-        if matches!(sym.kind, Kind::Class | Kind::Package) && sym.name != nme::REFINE_CLASS {
-            return Some(s);
+        let static_term = sym.kind.is_term() && sym.flags.has(STATIC);
+        match sym.kind {
+            Kind::Package => return Some(s),
+            Kind::Class if !skip && sym.name != nme::REFINE_CLASS => return Some(s),
+            Kind::Class => skip = false,
+            _ => skip |= static_term,
         }
         s = sym.owner?;
     }

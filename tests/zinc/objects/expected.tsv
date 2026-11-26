@@ -1,0 +1,40 @@
+binary	tests/zinc/objects/A.scala	p.Implicits	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/objects/A.scala	p.Implicits	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/objects/A.scala	p.Implicits	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/objects/A.scala	p.Implicits$.Other	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/objects/A.scala	p.Implicits$.Other	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/objects/A.scala	p.Implicits$.Other	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/objects/A.scala	p.Implicits$.Other	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/objects/A.scala	p.Implicits$.Plain	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/objects/A.scala	p.Implicits$.Plain	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/objects/A.scala	p.Implicits$.Plain	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/objects/A.scala	p.Implicits$.Plain	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/objects/A.scala	p.Top	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/objects/A.scala	p.Top	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/objects/A.scala	p.Top	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/objects/A.scala	p.Top	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+use	p.Implicits	Object	Default
+use	p.Implicits	Unit	Default
+use	p.Implicits	java;lang;Object;init;	Default
+use	p.Implicits$.Other	Implicits	Default
+use	p.Implicits$.Other	Int	Default
+use	p.Implicits$.Other	Object	Default
+use	p.Implicits$.Other	Other	Default
+use	p.Implicits$.Other	Unit	Default
+use	p.Implicits$.Other	java;lang;Object;init;	Default
+use	p.Implicits$.Plain	*	Default
+use	p.Implicits$.Plain	Implicits	Default
+use	p.Implicits$.Plain	Int	Default
+use	p.Implicits$.Plain	Object	Default
+use	p.Implicits$.Plain	Plain	Default
+use	p.Implicits$.Plain	Unit	Default
+use	p.Implicits$.Plain	i	Default
+use	p.Implicits$.Plain	java;lang;Object;init;	Default
+use	p.Top	*	Default
+use	p.Top	Int	Default
+use	p.Top	Object	Default
+use	p.Top	Top	Default
+use	p.Top	Unit	Default
+use	p.Top	i	Default
+use	p.Top	java;lang;Object;init;	Default
+use	p.Top	p	Default

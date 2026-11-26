@@ -17,11 +17,17 @@ pub enum ClassOrigin {
 
 impl Universe {
     /// Determines the file class `c` is read from; none for a class of the run's Scala sources
-    /// or one the compiler defines (`Any`, `<repeated>`), but `java.lang.Object`, the JDK's.
+    /// or one the compiler defines (`Any`, `<repeated>`), but `java.lang.Object`, the JDK's. A
+    /// class of a jar whose class files are not read (javalib's TASTy, the JDK's declarations)
+    /// is the JDK's.
     pub fn class_origin(&self, c: SymbolId) -> Option<ClassOrigin> {
+        let classes = self.java_classes.as_ref();
         if let Some((file, _)) = self.symbol(c).tree {
             let path = &self.files[file.0 as usize].path;
             let entry = self.library.jar_of(path)?;
+            if classes.is_some_and(|j| !j.reads_jar(entry)) {
+                return Some(ClassOrigin::Jdk);
+            }
             return Some(ClassOrigin::Entry { entry, file: path.clone() });
         }
         if c == self.defn().object {
@@ -36,7 +42,6 @@ impl Universe {
             false => &binary,
         };
         let internal = class.replace('.', "/");
-        let classes = self.java_classes.as_ref();
         match classes.and_then(|j| j.jar_of(&internal)) {
             Some(entry) => Some(ClassOrigin::Entry { entry, file: format!("{internal}.class") }),
             None if classes.is_some_and(|j| j.in_sources(&internal)) => Some(ClassOrigin::JavaSource),

@@ -1,0 +1,51 @@
+binary	tests/zinc/selftypes/Other.scala	p.Other	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/selftypes/Other.scala	p.Other	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/selftypes/Other.scala	p.Other	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/selftypes/Other.scala	p.Other	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/selftypes/Outer.scala	p.Outer	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/selftypes/Outer.scala	p.Outer	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/selftypes/Outer.scala	p.Outer	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/selftypes/Outer.scala	p.Outer.Inner	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/selftypes/Outer.scala	p.Outer.Inner	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/selftypes/Outer.scala	p.Outer.Inner	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/selftypes/Outer.scala	p.Outer.Inner	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/selftypes/Outer.scala	p.Outer.Nested	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/selftypes/Outer.scala	p.Outer.Nested	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/selftypes/Outer.scala	p.Outer.Nested	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/selftypes/Outer.scala	p.Outer.Nested$.Deeper	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/selftypes/Outer.scala	p.Outer.Nested$.Deeper	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/selftypes/Outer.scala	p.Outer.Nested$.Deeper	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/selftypes/Outer.scala	p.Outer.Nested$.Deeper	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+dep	p.Outer	DependencyByMemberRef	p.Other
+dep	p.Outer.Inner	DependencyByMemberRef	p.Other
+dep	p.Outer.Nested$.Deeper	DependencyByMemberRef	p.Other
+use	p.Other	Int	Default
+use	p.Other	Object	Default
+use	p.Other	Unit	Default
+use	p.Other	p	Default
+use	p.Outer	Object	Default
+use	p.Outer	Other	Default
+use	p.Outer	Unit	Default
+use	p.Outer	p	Default
+use	p.Outer.Inner	*	Default
+use	p.Outer.Inner	Inner	Default
+use	p.Outer.Inner	Int	Default
+use	p.Outer.Inner	Object	Default
+use	p.Outer.Inner	Other	Default
+use	p.Outer.Inner	Outer	Default
+use	p.Outer.Inner	Unit	Default
+use	p.Outer.Inner	i	Default
+use	p.Outer.Inner	java;lang;Object;init;	Default
+use	p.Outer.Nested	Object	Default
+use	p.Outer.Nested	Unit	Default
+use	p.Outer.Nested	java;lang;Object;init;	Default
+use	p.Outer.Nested$.Deeper	*	Default
+use	p.Outer.Nested$.Deeper	Deeper	Default
+use	p.Outer.Nested$.Deeper	Int	Default
+use	p.Outer.Nested$.Deeper	Nested	Default
+use	p.Outer.Nested$.Deeper	Object	Default
+use	p.Outer.Nested$.Deeper	Other	Default
+use	p.Outer.Nested$.Deeper	Outer	Default
+use	p.Outer.Nested$.Deeper	Unit	Default
+use	p.Outer.Nested$.Deeper	j	Default
+use	p.Outer.Nested$.Deeper	java;lang;Object;init;	Default

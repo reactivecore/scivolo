@@ -77,13 +77,23 @@ fn records(case: &str) -> BTreeSet<String> {
 
 /// Checks that the records of `case` are dotty's.
 fn check(case: &str) {
+    check_with_extra(case, &[]);
+}
+
+/// Checks that the records of `case` are dotty's and records `extra`, used names dotty leaves out.
+fn check_with_extra(case: &str, extra: &[&str]) {
     let expected = std::fs::read_to_string(root().join("tests/zinc").join(case).join("expected.tsv"))
         .expect("the expected records");
     let expected: BTreeSet<String> = expected.lines().map(str::to_owned).collect();
     let actual = records(case);
     let missing: Vec<&String> = expected.difference(&actual).collect();
-    let extra: Vec<&String> = actual.difference(&expected).collect();
-    assert!(missing.is_empty() && extra.is_empty(), "missing: {missing:#?}\nextra: {extra:#?}");
+    let more: Vec<&String> = actual.difference(&expected).collect();
+    let unexpected: Vec<&&String> = more.iter().filter(|l| !extra.contains(&l.as_str())).collect();
+    let absent: Vec<&&str> = extra.iter().filter(|l| !actual.contains(**l)).collect();
+    assert!(
+        missing.is_empty() && unexpected.is_empty() && absent.is_empty(),
+        "missing: {missing:#?}\nextra: {unexpected:#?}\nextra no longer given: {absent:#?}"
+    );
 }
 
 #[test]
@@ -131,4 +141,55 @@ fn reports_the_classes_of_synthesized_mirrors_and_their_constructors_and_childre
 #[test]
 fn reports_classes_of_a_class_path_directory_by_the_class_file_beside_their_tasty() {
     check("classpath");
+}
+
+#[test]
+fn reports_type_aliases_opaque_types_abstract_types_and_exported_members() {
+    let opaque_bounds = ["use\tp.Opaques$.Op\tAny\tDefault", "use\tp.Opaques$.Op\tNothing\tDefault"];
+    check_with_extra("aliases", &opaque_bounds);
+}
+
+#[test]
+fn reports_extension_methods_top_level_definitions_conversions_and_given_imports() {
+    check("extensions");
+}
+
+#[test]
+fn reports_self_types_local_classes_annotations_class_literals_and_patterns() {
+    check("patterns");
+}
+
+#[test]
+fn reports_java_statics_inline_givens_and_jdk_objects_by_the_java_class() {
+    check("statics");
+}
+
+#[test]
+fn reports_the_type_arguments_of_a_macro_of_the_class_path() {
+    check("macros");
+}
+
+#[test]
+fn reports_constants_enum_cases_implicit_classes_default_arguments_and_super_calls() {
+    check_with_extra("members", &["use\tp.Interp\t<repeated>\tDefault"]);
+}
+
+#[test]
+fn reports_top_level_definitions_package_objects_and_classes_in_values() {
+    check("toplevel");
+}
+
+#[test]
+fn reports_what_inline_methods_of_the_class_path_expand_to() {
+    check("library");
+}
+
+#[test]
+fn reports_the_object_a_class_of_an_object_refers_to_through_this() {
+    check("objects");
+}
+
+#[test]
+fn reports_classes_of_a_trait_with_a_self_type() {
+    check("selftypes");
 }

@@ -49,15 +49,14 @@ const NAMES: &str = "\n";
 const ERROR: &str = "error";
 
 /// The outcome of a run: the files as given and as read, the classes written, the files refused,
-/// the warnings, and the dependencies with the class path entries they index, `None` for the
-/// JDK's.
+/// the warnings, and the dependencies with the class path entries they index.
 pub struct Run<'a> {
     pub given: &'a [&'a String],
     pub sources: &'a [SourceFile],
     pub written: &'a [ClassBytes],
     pub refused: &'a [FileRefusal],
     pub warnings: &'a [Diagnostic],
-    pub deps: (&'a Dependencies, &'a [Option<&'a PathBuf>]),
+    pub deps: (&'a Dependencies, &'a [PathBuf]),
 }
 
 /// Writes the report of `run` to `path`, with error `failed` that refuses the run as a whole.
@@ -116,8 +115,8 @@ fn dependencies(out: &mut String, run: &Run) {
         record(out, &["dep", &d.from, d.context.zinc_name(), &d.on]);
     }
     for d in &deps.binaries {
-        let on_jvm = d.origin.as_ref().and_then(|(entry, file)| Some((entries[*entry]?, file)));
-        let entry = on_jvm.map_or_else(String::new, |(path, file)| {
+        let entry = d.origin.as_ref().map_or_else(String::new, |(entry, file)| {
+            let path = &entries[*entry];
             match path.is_dir() {
                 true => path
                     .join(file.strip_suffix(".tasty").map_or_else(|| file.clone(), |f| format!("{f}.class"))),

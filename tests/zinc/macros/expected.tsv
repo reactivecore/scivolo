@@ -1,0 +1,24 @@
+binary	tests/zinc/macros/Use.scala	q.Target	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/macros/Use.scala	q.Target	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/macros/Use.scala	q.Target	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/macros/Use.scala	q.U	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/macros/Use.scala	q.U	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/macros/Use.scala	q.U	DependencyByMemberRef	java.lang.String	jdk
+binary	tests/zinc/macros/Use.scala	q.U	DependencyByMemberRef	m.Mac$	out
+binary	tests/zinc/macros/Use.scala	q.U	DependencyByMemberRef	scala.Predef$	scala-library-3.9.0.jar
+binary	tests/zinc/macros/Use.scala	q.U	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+use	q.Target	Object	Default
+use	q.Target	Unit	Default
+use	q.Target	java;lang;Object;init;	Default
+use	q.U	Any	Default
+use	q.U	Mac	Default
+use	q.U	Nothing	Default
+use	q.U	Object	Default
+use	q.U	Predef	Default
+use	q.U	String	Default
+use	q.U	Target	Default
+use	q.U	Unit	Default
+use	q.U	java;lang;Object;init;	Default
+use	q.U	m	Default
+use	q.U	name	Default
+use	q.U	q	Default
