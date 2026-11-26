@@ -47,12 +47,13 @@ fn assert_prints(out: &Path, file: &str, check: &str) {
     assert_eq!(String::from_utf8_lossy(&run.stdout), expected);
 }
 
-/// Tells whether the linker, the Scala.js libraries and node are present; fails in CI if not.
-fn can_link() -> bool {
+/// Tells whether the linker, the Scala.js libraries, node and `jars` are there; they must be
+/// under CI.
+fn can_link(jars: &[PathBuf]) -> bool {
     let missing = match (jsgen::link::linker(), libs::scala_js_jars(), runs("node")) {
         (Err(e), _, _) | (_, Err(e), _) => Some(e),
         (_, _, false) => Some("no node".to_owned()),
-        _ => None,
+        _ => jars.iter().find(|j| !j.exists()).map(|j| format!("no {}", j.display())),
     };
     if let Some(e) = &missing {
         assert!(std::env::var_os("CI").is_none(), "{e}");
@@ -61,9 +62,30 @@ fn can_link() -> bool {
     missing.is_none()
 }
 
+/// A JUnit program, its Scala.js JUnit jars and its output.
+const JUNIT: &str = "tests/js/junit/junit.scala";
+const JUNIT_JARS: [&str; 2] =
+    ["scalajs-junit-test-runtime_2.13-1.22.0.jar", "scalajs-test-interface_2.13-1.22.0.jar"];
+const JUNIT_CHECK: &str = "tests/js/junit/junit.check";
+
+#[test]
+fn a_junit_program_links_with_its_classpath() {
+    let jars: Vec<PathBuf> = JUNIT_JARS.iter().map(|j| root().join("ref/libs").join(j)).collect();
+    if !can_link(&jars) {
+        return;
+    }
+    let mut args = vec!["--link", "fast", "--main-class", "junittests.Runner"];
+    let jars: Vec<String> = jars.iter().map(|j| j.display().to_string()).collect();
+    for jar in &jars {
+        args.extend(["--cp", jar.as_str()]);
+    }
+    let out = compile(&args, &[JUNIT], "link-junit");
+    assert_prints(&out, "main.js", JUNIT_CHECK);
+}
+
 #[test]
 fn linked_programs_run_in_fast_and_full_mode() {
-    if !can_link() {
+    if !can_link(&[]) {
         return;
     }
     for mode in ["fast", "full"] {
@@ -80,7 +102,7 @@ fn linked_programs_run_in_fast_and_full_mode() {
 /// `require`s (CommonJS) and `import`s (ES module) from the program's JavaScript files.
 #[test]
 fn linked_modules_are_loaded_from_node() {
-    if !can_link() {
+    if !can_link(&[]) {
         return;
     }
     for (kind, driver) in [("CommonJSModule", "jsmodule.js"), ("ESModule", "jsmodule.mjs")] {
@@ -97,7 +119,7 @@ fn linked_modules_are_loaded_from_node() {
 /// whose top-level exports are global variables of node's `vm` context.
 #[test]
 fn scripts_without_main_export_globals() {
-    if !can_link() {
+    if !can_link(&[]) {
         return;
     }
     let out = compile(&["--link", "fast"], &[GLOBALS], "globals");
@@ -110,7 +132,7 @@ fn scripts_without_main_export_globals() {
 /// refuses to overwrite a file it did not write.
 #[test]
 fn links_replace_their_own_files_only() {
-    if !can_link() {
+    if !can_link(&[]) {
         return;
     }
     let out = compile(&["--link", "fast", "--module-kind", "CommonJSModule"], &[GLOBALS], "relink");

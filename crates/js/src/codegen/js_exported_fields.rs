@@ -70,20 +70,25 @@ impl Gen<'_, '_> {
         self.js_unbox(field, &erased, pos)
     }
 
-    /// Generates the static initializer of object `class` loading it if `exports` export a field
-    /// (dotty's `genStaticConstructorWithStats` of `genScalaClass`).
-    pub fn export_initializer(
+    /// Generates the static initializer of class `class`: its registration for reflective
+    /// instantiation, then, for an object if `exports` export a field, loading it (dotty's
+    /// `genStaticConstructorWithStats` of `genScalaClass`).
+    pub fn static_initializer(
         &mut self,
         class: SymbolId,
         exports: &[TopLevelExportDef],
         pos: &Position,
     ) -> Result<Option<MethodDef>> {
-        if !exports.iter().any(|e| matches!(e.kind, TopLevelExportKind::Field { .. })) {
+        let mut stats: Vec<Tree> = self.reflective_registration(class, pos)?.into_iter().collect();
+        if exports.iter().any(|e| matches!(e.kind, TopLevelExportKind::Field { .. })) {
+            stats.push(Tree::new(TreeKind::LoadModule(self.class_name(class)?), pos.clone()));
+        }
+        if stats.is_empty() {
             return Ok(None);
         }
         let simple = ir(SimpleMethodName::new(STATIC_INITIALIZER))?;
         let name = ir(MethodName::new(simple, Vec::new(), TypeRef::VOID))?;
-        let load = Tree::new(TreeKind::LoadModule(self.class_name(class)?), pos.clone());
+        let load = Tree::block(stats, pos.clone());
         Ok(Some(MethodDef {
             flags: MemberFlags::default().with_namespace(MemberNamespace::StaticConstructor),
             name: MethodIdent { name, pos: pos.clone() },

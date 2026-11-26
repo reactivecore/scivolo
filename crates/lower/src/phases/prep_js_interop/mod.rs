@@ -26,7 +26,7 @@ mod js_trait_members;
 mod load_spec_args;
 mod members;
 
-pub use explicit_classes::transform as explicit_js_classes;
+pub use explicit_classes::{class_literal, transform as explicit_js_classes};
 pub use export_infos::{DEFAULT_MODULE_ID, JS_EXPORT_STATIC, JS_EXPORT_TOP_LEVEL};
 pub use exporters::{METHOD_EXPORT_PREFIX, PROP_EXPORT_PREFIX};
 pub use global_names::{RESERVED_JS_IDENTIFIERS, is_valid_js_global_ref_name};

@@ -58,17 +58,23 @@ impl ModuleKind {
     }
 }
 
-/// Links the IR in directory `out` with the Scala.js libraries into `out/main.js` (`main.mjs` for
-/// an ES module; none when only other modules have code), and the module of each other `moduleID`
-/// of a top-level export beside it, of
+/// Links the IR in directory `out` with the Scala.js libraries and the jars or directories `cp`
+/// into `out/main.js` (`main.mjs` for an ES module; none when only other modules have code), and
+/// the module of each other `moduleID` of a top-level export beside it, of
 /// module kind `kind`, which runs the `main` method of class `main` on loading,
 /// if given (scala-cli's `ScalaJsLinker` with `--noStdlib`, `--moduleKind`, `-mm` and `--fastOpt`
 /// or `--fullOpt`). The linker checks the IR first. The files of an earlier link into `out` are
 /// removed. Refuses when the linker or a library is missing (there is no `scala-js-ld` for Linux
 /// arm64), the linker fails, or a linked file would overwrite another file of `out`.
-pub fn link(out: &Path, main: Option<&str>, mode: Mode, kind: ModuleKind) -> Result<(), String> {
+pub fn link(
+    out: &Path,
+    cp: &[PathBuf],
+    main: Option<&str>,
+    mode: Mode,
+    kind: ModuleKind,
+) -> Result<(), String> {
     let ld = linker()?;
-    let jars = libs::scala_js_jars()?;
+    let jars = [libs::scala_js_jars()?, cp.to_vec()].concat();
     let opt = match mode {
         Mode::Fast => "--fastOpt",
         Mode::Full => "--fullOpt",
