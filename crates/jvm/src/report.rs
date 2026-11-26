@@ -11,6 +11,14 @@
 //!   classes by full name, each list's names separated by line feeds;
 //! - `def NAME PUBLIC MAIN ANNOTATIONS`: a method of the `api` record before it that carries
 //!   annotations or is a `main`;
+//! - `dep FROM CONTEXT ON`: under `--zinc-api`, class `FROM` depends on class `ON` of the run's
+//!   sources, both by their names in Scala, the context Zinc's `DependencyContext`
+//!   (`DependencyByMemberRef`);
+//! - `binary SOURCE FROM CONTEXT BINARY ENTRY`: under `--zinc-api`, class `FROM` of `SOURCE`
+//!   depends on a class of the class path of binary name `BINARY`, read from `ENTRY`: a jar, a
+//!   class file of a directory (beside its TASTy file), empty for the JDK's;
+//! - `use CLASS NAME SCOPES`: under `--zinc-api`, class `CLASS` uses name `NAME` in Zinc's
+//!   `UseScope`s `SCOPES`, a list;
 //! - `main CLASS SOURCE`: a class with a `public static void main(String[])`, its binary name;
 //! - `problem SEVERITY SOURCE LINE COLUMN OFFSET LINE_TEXT CODE MESSAGE`: an `error` or `warning`,
 //!   the line 1-based, the column and the offset in the file 0-based, both in UTF-16 units, all
@@ -20,9 +28,10 @@
 
 use jvmgen::{ApiKind, ClassApi, ClassBytes, MAIN_DESCRIPTOR};
 use lower::FileRefusal;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use syntax::diag::{Diagnostic, Level};
 use syntax::source::{SourceFile, Sources};
+use typer::sbt::Dependencies;
 
 /// The tag of a problem record.
 const PROBLEM: &str = "problem";
@@ -39,14 +48,16 @@ const NAMES: &str = "\n";
 /// The severity of an error.
 const ERROR: &str = "error";
 
-/// The outcome of a run: the files as given and as read, the classes written, the files refused
-/// and the warnings.
+/// The outcome of a run: the files as given and as read, the classes written, the files refused,
+/// the warnings, and the dependencies with the class path entries they index, `None` for the
+/// JDK's.
 pub struct Run<'a> {
     pub given: &'a [&'a String],
     pub sources: &'a [SourceFile],
     pub written: &'a [ClassBytes],
     pub refused: &'a [FileRefusal],
     pub warnings: &'a [Diagnostic],
+    pub deps: (&'a Dependencies, &'a [Option<&'a PathBuf>]),
 }
 
 /// Writes the report of `run` to `path`, with error `failed` that refuses the run as a whole.
@@ -69,6 +80,7 @@ pub fn write(path: &Path, run: &Run, failed: Option<&str>) -> Result<(), String>
             record(&mut out, &[MAIN, &c.name.replace('/', "."), source]);
         }
     }
+    dependencies(&mut out, run);
     for d in run.warnings {
         problem(&mut out, run, &sources, d);
     }
@@ -94,6 +106,31 @@ fn class_api(out: &mut String, source: &str, name: &str, api: &ClassApi) {
     for d in &api.defs {
         let (public, main) = (d.public.to_string(), d.main.to_string());
         record(out, &["def", &d.name, &public, &main, &d.annotations.join(NAMES)]);
+    }
+}
+
+/// Writes the `dep`, `binary` and `use` records of the run.
+fn dependencies(out: &mut String, run: &Run) {
+    let (deps, entries) = run.deps;
+    for d in &deps.classes {
+        record(out, &["dep", &d.from, d.context.zinc_name(), &d.on]);
+    }
+    for d in &deps.binaries {
+        let on_jvm = d.origin.as_ref().and_then(|(entry, file)| Some((entries[*entry]?, file)));
+        let entry = on_jvm.map_or_else(String::new, |(path, file)| {
+            match path.is_dir() {
+                true => path
+                    .join(file.strip_suffix(".tasty").map_or_else(|| file.clone(), |f| format!("{f}.class"))),
+                false => path.clone(),
+            }
+            .to_string_lossy()
+            .into_owned()
+        });
+        record(out, &["binary", run.given[d.source], &d.from, d.context.zinc_name(), &d.binary, &entry]);
+    }
+    for u in &deps.used {
+        let scopes = if u.sealed { ["Default", "PatMatTarget"].join(NAMES) } else { "Default".to_owned() };
+        record(out, &["use", &u.class, &u.name, &scopes]);
     }
 }
 

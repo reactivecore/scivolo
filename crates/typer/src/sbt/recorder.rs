@@ -1,0 +1,133 @@
+// Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
+//   compiler/src/dotty/tools/dotc/sbt/ExtractDependencies.scala
+
+use super::zinc_names::{binary_class_name, class_name, java_class_name};
+use super::{BinaryDependency, ClassDependency, Context, Dependencies, ExtractDependencies, Found, UsedName};
+use names::nme;
+use rustc_hash::FxHashSet;
+use tasty::{ClassOrigin, Kind, SymbolId, Universe};
+
+impl ExtractDependencies {
+    /// Records that the class owning `owner` in file `file` uses name `name`, a type's if its
+    /// second is set, and the children of the sealed class of that name if `sealed` (dotty's
+    /// `addUsedRawName`).
+    pub fn add_used_name(
+        &mut self,
+        u: &Universe,
+        (owner, file): (SymbolId, usize),
+        name: (String, bool),
+        sealed: bool,
+    ) {
+        let Some(found) = self.found_in(u, owner, file) else { return };
+        let scope = found.names.entry(name).or_insert(false);
+        *scope |= sealed;
+    }
+
+    /// Records that the class owning `owner` in file `file` depends on class `on` in `context`
+    /// (dotty's `addClassDependency`).
+    pub fn add_class_dependency(
+        &mut self,
+        u: &Universe,
+        (owner, file): (SymbolId, usize),
+        on: SymbolId,
+        context: Context,
+    ) {
+        let Some(found) = self.found_in(u, owner, file) else { return };
+        found.classes.insert((on, context));
+    }
+
+    /// The dependencies of the class not local closest to `owner`, else of the class
+    /// responsible for the imports of file `file` (dotty's `resolveDependencyFromClass`).
+    fn found_in(&mut self, u: &Universe, owner: SymbolId, file: usize) -> Option<&mut Found> {
+        let class = match non_local_enclosing_class(u, owner) {
+            Some(c) if u.symbol(c).kind != Kind::Package => c,
+            _ => *self.responsible.get(&file)?,
+        };
+        Some(self.found.entry(class).or_default())
+    }
+
+    /// Turns what was recorded into what Zinc is told (dotty's `sendToZinc`): a class of the
+    /// run's sources as a class dependency, unless it is in the source of the dependent class
+    /// and the dependency is not by inheritance; a class of the class path as a binary
+    /// dependency; nothing for a class without a file.
+    pub fn dependencies(self, u: &mut Universe) -> Dependencies {
+        let mut out = Dependencies::default();
+        let (mut classes, mut binaries, mut used) =
+            (FxHashSet::default(), FxHashSet::default(), FxHashSet::default());
+        for (&from, found) in &self.found {
+            let from_name = class_name(u, from);
+            let Some(&source) = self.run_classes.get(&from) else { continue };
+            for ((name, _), &sealed) in &found.names {
+                used.insert(UsedName { class: from_name.clone(), name: name.clone(), sealed });
+            }
+            for &(on, context) in &found.classes {
+                let inheritance = matches!(context, Context::Inheritance | Context::LocalInheritance);
+                if let Some(&file) = self.run_classes.get(&on) {
+                    if inheritance || file != source {
+                        classes.insert(ClassDependency {
+                            from: from_name.clone(),
+                            context,
+                            on: class_name(u, on),
+                        });
+                    }
+                    continue;
+                }
+                let origin = match u.class_origin(on) {
+                    None => continue,
+                    Some(ClassOrigin::JavaSource) => {
+                        classes.insert(ClassDependency {
+                            from: from_name.clone(),
+                            context,
+                            on: java_class_name(u, on),
+                        });
+                        continue;
+                    }
+                    Some(ClassOrigin::Jdk) => None,
+                    Some(ClassOrigin::Entry { entry, file }) => Some((entry, file)),
+                };
+                let binary = binary_class_name(u, on);
+                binaries.insert(BinaryDependency {
+                    source,
+                    from: from_name.clone(),
+                    context,
+                    binary,
+                    origin,
+                });
+            }
+        }
+        out.classes = classes.into_iter().collect();
+        out.binaries = binaries.into_iter().collect();
+        out.used = used.into_iter().collect();
+        out.classes.sort();
+        out.binaries.sort();
+        out.used.sort();
+        out
+    }
+}
+
+/// The class not local closest to `owner` (dotty's `nonLocalEnclosingClass`): the enclosing class
+/// of the outermost term among the owners, a package if there is no class.
+fn non_local_enclosing_class(u: &Universe, owner: SymbolId) -> Option<SymbolId> {
+    let mut class = enclosing_class(u, owner)?;
+    let mut s = class;
+    while u.symbol(s).kind != Kind::Package {
+        if u.symbol(s).kind.is_term() {
+            class = enclosing_class(u, s)?;
+            s = class;
+        } else {
+            s = u.symbol(s).owner?;
+        }
+    }
+    Some(class)
+}
+
+/// The class or package `s` is or is in, refinement classes skipped (dotty's `enclosingClass`).
+pub fn enclosing_class(u: &Universe, mut s: SymbolId) -> Option<SymbolId> {
+    loop {
+        let sym = u.symbol(s);
+        if matches!(sym.kind, Kind::Class | Kind::Package) && sym.name != nme::REFINE_CLASS {
+            return Some(s);
+        }
+        s = sym.owner?;
+    }
+}

@@ -1,0 +1,95 @@
+binary	tests/zinc/imports/Defs.scala	imp.Defs	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/imports/Defs.scala	imp.Defs	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/imports/Defs.scala	imp.Defs	DependencyByMemberRef	java.lang.String	jdk
+binary	tests/zinc/imports/Defs.scala	imp.Defs	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/imports/Defs.scala	imp.Defs	DependencyByMemberRef	scala.Predef$	scala-library-3.9.0.jar
+binary	tests/zinc/imports/Defs.scala	imp.Defs	DependencyByMemberRef	scala.Tuple2	scala-library-3.9.0.jar
+binary	tests/zinc/imports/Defs.scala	imp.Defs	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/imports/Defs.scala	imp.Defs$.Inner	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/imports/Defs.scala	imp.Defs$.Inner	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/imports/Defs.scala	imp.Defs$.Inner	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/imports/Defs.scala	imp.Forwarded	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/imports/Defs.scala	imp.Forwarded	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/imports/Defs.scala	imp.Forwarded	DependencyByMemberRef	java.lang.String	jdk
+binary	tests/zinc/imports/Defs.scala	imp.Forwarded	DependencyByMemberRef	scala.Predef$	scala-library-3.9.0.jar
+binary	tests/zinc/imports/Defs.scala	imp.Forwarded	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/imports/Uses.scala	imp.Exporter	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/imports/Uses.scala	imp.Exporter	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/imports/Uses.scala	imp.Exporter	DependencyByMemberRef	java.lang.String	jdk
+binary	tests/zinc/imports/Uses.scala	imp.Exporter	DependencyByMemberRef	scala.Predef$	scala-library-3.9.0.jar
+binary	tests/zinc/imports/Uses.scala	imp.Exporter	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/imports/Uses.scala	imp.Uses	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/imports/Uses.scala	imp.Uses	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/imports/Uses.scala	imp.Uses	DependencyByMemberRef	java.lang.String	jdk
+binary	tests/zinc/imports/Uses.scala	imp.Uses	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/imports/Uses.scala	imp.Uses	DependencyByMemberRef	scala.Predef$	scala-library-3.9.0.jar
+binary	tests/zinc/imports/Uses.scala	imp.Uses	DependencyByMemberRef	scala.Tuple2	scala-library-3.9.0.jar
+binary	tests/zinc/imports/Uses.scala	imp.Uses	DependencyByMemberRef	scala.Tuple2$	scala-library-3.9.0.jar
+binary	tests/zinc/imports/Uses.scala	imp.Uses	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/imports/Uses.scala	imp.Uses	DependencyByMemberRef	scala.collection.IterableFactory	scala-library-3.9.0.jar
+binary	tests/zinc/imports/Uses.scala	imp.Uses	DependencyByMemberRef	scala.collection.mutable.ArrayBuffer	scala-library-3.9.0.jar
+binary	tests/zinc/imports/Uses.scala	imp.Uses	DependencyByMemberRef	scala.collection.mutable.ArrayBuffer$	scala-library-3.9.0.jar
+dep	imp.Exporter	DependencyByInheritance	imp.Forwarded
+dep	imp.Exporter	DependencyByMemberRef	imp.Forwarded
+dep	imp.Uses	DependencyByMemberRef	imp.Defs
+dep	imp.Uses	DependencyByMemberRef	imp.Defs$.Inner
+use	imp.Defs	*	Default
+use	imp.Defs	+	Default
+use	imp.Defs	A	Default
+use	imp.Defs	Any	Default
+use	imp.Defs	Defs	Default
+use	imp.Defs	Id	Default
+use	imp.Defs	Int	Default
+use	imp.Defs	Nothing	Default
+use	imp.Defs	Object	Default
+use	imp.Defs	Predef	Default
+use	imp.Defs	String	Default
+use	imp.Defs	Tuple2	Default
+use	imp.Defs	Unit	Default
+use	imp.Defs	java;lang;Object;init;	Default
+use	imp.Defs	s	Default
+use	imp.Defs	x	Default
+use	imp.Defs$.Inner	Object	Default
+use	imp.Defs$.Inner	Unit	Default
+use	imp.Defs$.Inner	java;lang;Object;init;	Default
+use	imp.Exporter	Forwarded	Default
+use	imp.Exporter	Object	Default
+use	imp.Exporter	Predef	Default
+use	imp.Exporter	String	Default
+use	imp.Exporter	Unit	Default
+use	imp.Exporter	hello	Default
+use	imp.Exporter	java;lang;Object;init;	Default
+use	imp.Forwarded	Object	Default
+use	imp.Forwarded	Predef	Default
+use	imp.Forwarded	String	Default
+use	imp.Forwarded	Unit	Default
+use	imp.Forwarded	imp	Default
+use	imp.Forwarded	java;lang;Object;init;	Default
+use	imp.Uses	+	Default
+use	imp.Uses	<repeated>	Default
+use	imp.Uses	Any	Default
+use	imp.Uses	ArrayBuffer	Default
+use	imp.Uses	Defs	Default
+use	imp.Uses	Exporter	Default
+use	imp.Uses	Id	Default
+use	imp.Uses	Inner	Default
+use	imp.Uses	Int	Default
+use	imp.Uses	Nothing	Default
+use	imp.Uses	Object	Default
+use	imp.Uses	Pair	Default
+use	imp.Uses	Predef	Default
+use	imp.Uses	String	Default
+use	imp.Uses	Tuple2	Default
+use	imp.Uses	Unit	Default
+use	imp.Uses	apply	Default
+use	imp.Uses	collection	Default
+use	imp.Uses	hello	Default
+use	imp.Uses	imp	Default
+use	imp.Uses	imp;Defs$;Inner;init;	Default
+use	imp.Uses	java;lang;Object;init;	Default
+use	imp.Uses	mutable	Default
+use	imp.Uses	nothing	Default
+use	imp.Uses	scala	Default
+use	imp.Uses	twice	Default
+use	imp.Uses	x	Default
+use	imp.Uses	zero	Default

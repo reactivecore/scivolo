@@ -128,15 +128,20 @@ fn main() {
         })
         .collect();
     let options: Vec<&str> = options.iter().map(String::as_str).collect();
-    let Options { config, macros: settings, fatal, wconf_warning } = Options::checked(&options)
+    let Options { mut config, macros: settings, fatal, wconf_warning } = Options::checked(&options)
         .unwrap_or_else(|o| fail(&format!("the typer does not support option `{o}`")));
     let nowarn = config.warnings.nowarn;
     let copies = sources.iter().map(|s| SourceFile::new(s.name.clone(), s.text.clone())).collect();
     let mut runner =
         LazyVm { vm: None, macro_cp, library: library.clone(), cp: cp.clone(), sources: copies, settings };
-    let backend =
-        (lower::Backend::Jvm, if zinc_api { jvmgen::unit_for_zinc as Generate } else { jvmgen::unit });
+    let generate = if zinc_api { jvmgen::unit_for_zinc as Generate } else { jvmgen::unit };
+    let mut dependencies = typer::sbt::Dependencies::default();
+    let backend = (lower::Backend::Jvm, |l: &mut lower::Lower, root, mut pickles: lower::output::Pickles| {
+        dependencies = std::mem::take(&mut pickles.dependencies);
+        generate(l, root, pickles)
+    });
     let message = |e: &Refusal| e.what.replace("\n  ", " ");
+    config.zinc = zinc_api;
     let compiled =
         lower::compile_isolated(&mut open, &sources, config, Some(&mut runner as &mut dyn Macros), backend);
     let whole = compiled.is_err();
@@ -150,7 +155,11 @@ fn main() {
     let written = if accepted || leave_out_refused { &classes[..] } else { &[] };
     if let Some(path) = &report {
         let warnings = &warnings.items;
-        let run = report::Run { given: &files, sources: &sources, written, refused: &refused, warnings };
+        let on_jvm = |(i, jar)| on_the_jvm.contains(&i).then_some(jar);
+        let entries: Vec<Option<&PathBuf>> = jars.iter().enumerate().map(on_jvm).collect();
+        let deps = (&dependencies, &entries[..]);
+        let run =
+            report::Run { given: &files, sources: &sources, written, refused: &refused, warnings, deps };
         report::write(path, &run, fatal).unwrap_or_else(|e| fail(&e));
     }
     if whole {

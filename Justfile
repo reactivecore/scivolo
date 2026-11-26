@@ -633,6 +633,20 @@ jvm-fixture file:
     scala-cli --power compile -S 3.9.0 --server=false --quiet --workspace tmp/jvm/$n/ws \
         -O -sourceroot -O {{ justfile_directory() }} -d tmp/jvm/$n/ref {{ file }}
 
+# Record the dependencies and used names dotty 3.9.0 reports to sbt's Zinc for the sources of
+# each directory of tests/zinc (default: all) into its expected.tsv, as scivolo-jvm's
+# `--zinc-api` records.
+zinc-deps-record *cases:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cases="{{ cases }}"; [ -z "$cases" ] && cases=$(ls tests/zinc)
+    for c in $cases; do
+        files=$(find tests/zinc/$c -name '*.scala' -o -name '*.java' | sort)
+        mkdir -p tmp/zinc-deps/$c
+        scala-cli --power run --server=false --quiet --workspace tmp/zinc-deps/ws scripts/zinc-deps/Record.scala \
+            -- tests/zinc/$c/expected.tsv -usejavacp -d tmp/zinc-deps/$c $files
+    done
+
 # Compile a Scala file with scivolo-jvm into tmp/jvm/<file name>/out.
 jvm-build file:
     cargo build -q --release -p scivolo-jvm

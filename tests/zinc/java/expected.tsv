@@ -1,0 +1,34 @@
+binary	tests/zinc/java/Uses.scala	jav.Uses	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/java/Uses.scala	jav.Uses	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/java/Uses.scala	jav.Uses	DependencyByMemberRef	java.lang.String	jdk
+binary	tests/zinc/java/Uses.scala	jav.Uses	DependencyByMemberRef	java.util.ArrayList	jdk
+binary	tests/zinc/java/Uses.scala	jav.Uses	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/java/Uses.scala	jav.Uses	DependencyByMemberRef	scala.Predef$	scala-library-3.9.0.jar
+binary	tests/zinc/java/Uses.scala	jav.Uses	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/java/Uses.scala	jav.Uses	DependencyByMemberRef	scala.collection.mutable.StringBuilder	scala-library-3.9.0.jar
+binary	tests/zinc/java/Uses.scala	jav.Uses	DependencyByMemberRef	scala.package$	scala-library-3.9.0.jar
+dep	jav.Uses	DependencyByMemberRef	jav.Counter
+dep	jav.Uses	DependencyByMemberRef	jav.Counter.Step
+use	jav.Uses	+	Default
+use	jav.Uses	<FromJavaObject>	Default
+use	jav.Uses	ArrayList	Default
+use	jav.Uses	Counter	Default
+use	jav.Uses	Int	Default
+use	jav.Uses	Nothing	Default
+use	jav.Uses	Object	Default
+use	jav.Uses	Predef	Default
+use	jav.Uses	Step	Default
+use	jav.Uses	String	Default
+use	jav.Uses	StringBuilder	Default
+use	jav.Uses	Unit	Default
+use	jav.Uses	jav	Default
+use	jav.Uses	jav;Counter$;Step;init;	Default
+use	jav.Uses	jav;Counter;init;	Default
+use	jav.Uses	java	Default
+use	jav.Uses	java;lang;Object;init;	Default
+use	jav.Uses	java;util;ArrayList;init;	Default
+use	jav.Uses	next	Default
+use	jav.Uses	package	Default
+use	jav.Uses	scala;collection;mutable;StringBuilder;init;	Default
+use	jav.Uses	size	Default
+use	jav.Uses	util	Default

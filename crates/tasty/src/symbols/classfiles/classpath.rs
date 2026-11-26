@@ -56,6 +56,11 @@ impl JavaClasses {
         self.jars.get(internal).copied()
     }
 
+    /// Determines whether a Java source of the run declares class `internal`.
+    pub fn in_sources(&self, internal: &str) -> bool {
+        self.sources.declares(internal)
+    }
+
     /// Determines whether a jar's class file or a Java source declares class `internal`.
     pub fn declares(&self, internal: &str) -> bool {
         self.in_jars(internal) || self.sources.declares(internal)
