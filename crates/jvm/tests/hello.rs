@@ -113,6 +113,33 @@ fn objects_monitor_methods_are_final() {
     }
 }
 
+/// A match type on a type parameter stays stuck, as in dotty, when the case gives it a GADT lower
+/// bound only, an upper bound no case is disjoint from, or no GADT bound.
+#[test]
+fn match_types_stay_stuck_without_a_disjoint_gadt_upper_bound() {
+    let swap = "type Swap[X] = X match\n  case String => Int\n  case Int => String\n";
+    let cases = [
+        (
+            "gadtlower",
+            "sealed trait G[+A]\ncase object GI extends G[Int]\n",
+            "case GI => val r: String = e; r",
+        ),
+        (
+            "gadtunion",
+            "sealed trait G[-A]\ncase object GI extends G[Int | String]\n",
+            "case GI => val r: String = e; r",
+        ),
+        ("gadtnone", "sealed trait G[-A]\ncase object GI extends G[Int]\n", "case _ => val r: String = e; r"),
+    ];
+    for (name, tag, case) in cases {
+        let code = format!("{tag}{swap}def f[T](g: G[T], e: Swap[T]): String = g match\n  {case}\n");
+        let sources = written(&format!("{name}-src"), &[("stuck.scala", &code)]);
+        let (_, run) = compile(name, &sources[0]);
+        let stderr = String::from_utf8_lossy(&run.stderr);
+        assert!(!run.status.success() && stderr.contains("stuck.scala:7:"), "{name}: {stderr}");
+    }
+}
+
 /// Whether the TASTy of `def f(x: <param>) = i(x.getClass)`, its `Class[?]` converted by a given
 /// `Show[Class[?]]` under `-Yexplicit-nulls`, names `<FromJavaObject>`.
 fn captured_class_names_from_java_object(name: &str, param: &str) -> bool {
