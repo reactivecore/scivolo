@@ -40,6 +40,7 @@ mod walk;
 pub use match_types::MatchTypeRules;
 pub use no_vars::NoVars;
 pub use null::NullMode;
+pub use refs::Meaning;
 pub use unions::Unions;
 
 use crate::Universe;

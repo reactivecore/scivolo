@@ -1,8 +1,11 @@
 //! Results about types remembered while the universe and the context of comparisons stay the
-//! same: base types (dotty's `baseTypeCache`) and member types as seen from a prefix (dotty's
-//! `PreDenotation.asSeenFrom` cache).
+//! same: base types (dotty's `baseTypeCache`), member types as seen from a prefix (dotty's
+//! `PreDenotation.asSeenFrom` cache) and what named types stand for (dotty's
+//! `NamedType.lastDenotation`).
 
 use super::{SymbolId, Universe};
+use crate::subtype::Meaning;
+use crate::types::TypeId;
 use crate::{MatchTypeRules, NullMode};
 use rustc_hash::FxHashMap;
 use std::hash::Hash;
@@ -10,7 +13,7 @@ use std::hash::Hash;
 /// The results found in one context, by their arguments.
 pub struct ContextMemo<K, V> {
     context: Option<MemoContext>,
-    found: FxHashMap<K, V>,
+    found: FxHashMap<K, Found<V>>,
 }
 
 impl<K, V> Default for ContextMemo<K, V> {
@@ -19,13 +22,17 @@ impl<K, V> Default for ContextMemo<K, V> {
     }
 }
 
-/// What the results depend on beside their arguments.
+/// A result and the comparison owner it holds for, `None` if it holds for every owner.
+struct Found<V> {
+    value: V,
+    owner: Option<Option<SymbolId>>,
+}
+
+/// What the results depend on beside their arguments and the comparison owner.
 #[derive(Clone, Copy, PartialEq)]
 struct MemoContext {
     /// The universe's generation.
     generation: u64,
-    /// The symbol comparisons are made in, which opaque types it sees through.
-    owner: Option<SymbolId>,
     null_mode: NullMode,
     checks_bounds_or_self_type: bool,
     opaques_elided: bool,
@@ -40,6 +47,7 @@ struct MemoContext {
 #[derive(PartialEq)]
 struct MemoEffects {
     context: Option<MemoContext>,
+    owner: Option<SymbolId>,
     binders: u32,
     opaque_lifts: u64,
     base_type_cuts: u64,
@@ -51,39 +59,59 @@ struct MemoEffects {
 /// binder, skolem or opaque lift, took no match type reduction and cut no base type short, no
 /// refused reduction is recorded (`reductions_exhausted`) and no GADT bound is narrowed (dotty's
 /// `baseTypeOf` skipping `record` while `gadt.isNarrowing`); none is kept or used while a
-/// resolution or a reduction is in progress.
-pub fn remembered<K: Hash + Eq, V: Copy>(
+/// resolution or a reduction is in progress. A result whose computation asked for the comparison
+/// owner (`read_comparison_owner`) is used only under the same owner, the others under any.
+pub fn remembered<K: Hash + Eq, V: Clone>(
     u: &mut Universe,
     memo: fn(&mut Universe) -> &mut ContextMemo<K, V>,
     key: K,
     compute: impl FnOnce(&mut Universe) -> V,
 ) -> V {
     let Some(context) = context(u) else { return compute(u) };
+    let owner = u.comparison_owner;
     let m = memo(u);
     if m.context == Some(context)
-        && let Some(&found) = m.found.get(&key)
+        && let Some(found) = m.found.get(&key)
+        && found.owner.is_none_or(|o| o == owner)
     {
-        return found;
+        let (value, by_owner) = (found.value.clone(), found.owner.is_some());
+        if by_owner {
+            u.owner_reads += 1;
+        }
+        return value;
     }
 
-    let before = effects(u);
-    let found = compute(u);
+    let (before, reads) = (effects(u), u.owner_reads);
+    let value = compute(u);
     if effects(u) == before && !u.reductions_exhausted && !u.gadt.is_narrowing() {
+        let by_owner = (u.owner_reads != reads).then_some(owner);
         let m = memo(u);
         if m.context != Some(context) {
             m.found.clear();
             m.context = Some(context);
         }
-        m.found.insert(key, found);
+        m.found.insert(key, Found { value: value.clone(), owner: by_owner });
     }
-    found
+    value
+}
+
+impl Universe {
+    /// Runs `compute` for what type `s` stands for through `prefix`, or gets what it gave in the
+    /// same context (`remembered`).
+    pub fn remembered_meaning(
+        &mut self,
+        s: SymbolId,
+        prefix: Option<TypeId>,
+        compute: impl FnOnce(&mut Universe) -> Meaning,
+    ) -> Meaning {
+        remembered(self, |u| &mut u.meanings, (s, prefix), compute)
+    }
 }
 
 fn context(u: &Universe) -> Option<MemoContext> {
     let free = u.resolving == 0 && u.reducing == 0;
     free.then_some(MemoContext {
         generation: u.generation,
-        owner: u.comparison_owner,
         null_mode: u.null_mode,
         checks_bounds_or_self_type: u.checks_bounds_or_self_type,
         opaques_elided: u.opaques_elided,
@@ -96,6 +124,7 @@ fn context(u: &Universe) -> Option<MemoContext> {
 fn effects(u: &Universe) -> MemoEffects {
     MemoEffects {
         context: context(u),
+        owner: u.comparison_owner,
         binders: u.binders,
         opaque_lifts: u.opaque_lifts,
         base_type_cuts: u.base_type_cuts,

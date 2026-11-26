@@ -46,69 +46,70 @@ fn class_param_arg(u: &mut Universe, p: SymbolId, prefix: TypeId) -> Option<Mean
     Some(u.bounds(arg).map_or(Meaning::Alias(arg), |(lo, hi)| Meaning::Abstract(lo, hi)))
 }
 
-/// What symbol `s` stands for when referred to through `prefix`.
+/// What symbol `s` stands for when referred to through `prefix`; for a type, remembered while the
+/// universe and the context of comparisons stay the same (dotty's `NamedType.lastDenotation`).
 pub fn meaning(u: &mut Universe, s: SymbolId, prefix: Option<TypeId>) -> Meaning {
+    match u.symbol(s).kind {
+        Kind::Class => Meaning::Class(s),
+        Kind::Type | Kind::TypeParam => u.remembered_meaning(s, prefix, |u| type_meaning(u, s, prefix)),
+        _ => Meaning::Term(s),
+    }
+}
+
+/// What type or type parameter `s` stands for when referred to through `prefix`.
+fn type_meaning(u: &mut Universe, s: SymbolId, prefix: Option<TypeId>) -> Meaning {
     let seen = |u: &mut Universe, t: TypeId| match (prefix, u.symbol(s).owner) {
         (Some(p), Some(owner)) if u.symbol(owner).kind == Kind::Class => u.as_seen_from(t, p, owner),
         _ => t,
     };
-    match u.symbol(s).kind {
-        Kind::Class => Meaning::Class(s),
-        Kind::Type | Kind::TypeParam => {
-            let name = u.interned_name(s);
-            let member = u.symbol(s).kind == Kind::Type;
-            if member && prefix.is_some_and(|p| u.is_hidden_private(s, p)) {
-                return Meaning::Unknown;
+    let name = u.interned_name(s);
+    let member = u.symbol(s).kind == Kind::Type;
+    if member && prefix.is_some_and(|p| u.is_hidden_private(s, p)) {
+        return Meaning::Unknown;
+    }
+    if let Some(refined) = prefix.filter(|_| member).and_then(|p| refined_meaning(u, p, name)) {
+        let info = u.info(s);
+        return match (refined, *u.ty(info)) {
+            (Meaning::Abstract(lo, hi), Type::Bounds(lo2, hi2)) => {
+                let (lo2, hi2) = (seen(u, lo2), seen(u, hi2));
+                Meaning::Abstract(u.lub(lo, lo2), u.glb(hi, hi2))
             }
-            if let Some(refined) = prefix.filter(|_| member).and_then(|p| refined_meaning(u, p, name)) {
-                let info = u.info(s);
-                return match (refined, *u.ty(info)) {
-                    (Meaning::Abstract(lo, hi), Type::Bounds(lo2, hi2)) => {
-                        let (lo2, hi2) = (seen(u, lo2), seen(u, hi2));
-                        Meaning::Abstract(u.lub(lo, lo2), u.glb(hi, hi2))
-                    }
-                    (refined, _) => refined,
-                };
-            }
-            if let Some(arg) = prefix.filter(|_| !member).and_then(|p| class_param_arg(u, s, p)) {
-                return arg;
-            }
-            let opaque = u.visible_opaque_alias(s, prefix);
-            if let Some(alias) = opaque.or_else(|| u.alias_of(s)) {
-                return Meaning::Alias(match (prefix, u.symbol(s).owner) {
-                    (Some(p), Some(owner)) if u.symbol(owner).kind == Kind::Class => {
-                        u.as_seen_from(alias, p, owner)
-                    }
-                    _ => alias,
-                });
-            }
-            if let Some(alias) = prefix.filter(|_| member).and_then(|p| u.overriding_alias(p, s)) {
-                return Meaning::Alias(alias);
-            }
-            if let Some(info) = prefix.filter(|_| member).and_then(|p| u.overriding_bounds(p, s))
-                && let Type::Bounds(lo, hi) = *u.ty(info)
-            {
-                return Meaning::Abstract(lo, hi);
-            }
-            if let Some((lo, hi)) = u.opaque_bounds(s) {
-                return Meaning::Abstract(seen(u, lo), seen(u, hi));
-            }
-            let info = u.info(s);
-            match *u.ty(info) {
-                Type::Bounds(lo, hi) => Meaning::Abstract(seen(u, lo), seen(u, hi)),
-                Type::Lambda { binder, params, result } => {
-                    let variances = u.variances(s);
-                    u.declare_lambda_variances(binder, variances);
-                    let (lo, hi) = u.bounds(result).unwrap_or((NOTHING, ANY));
-                    let lambda = |u: &mut Universe, body| {
-                        let body = seen(u, body);
-                        u.intern_type(Type::Lambda { binder, params, result: body })
-                    };
-                    Meaning::Abstract(lambda(u, lo), lambda(u, hi))
-                }
-                _ => Meaning::Abstract(NOTHING, ANY),
-            }
+            (refined, _) => refined,
+        };
+    }
+    if let Some(arg) = prefix.filter(|_| !member).and_then(|p| class_param_arg(u, s, p)) {
+        return arg;
+    }
+
+    let opaque = u.visible_opaque_alias(s, prefix);
+    if let Some(alias) = opaque.or_else(|| u.alias_of(s)) {
+        return Meaning::Alias(seen(u, alias));
+    }
+    if let Some(alias) = prefix.filter(|_| member).and_then(|p| u.overriding_alias(p, s)) {
+        return Meaning::Alias(alias);
+    }
+    if let Some(info) = prefix.filter(|_| member).and_then(|p| u.overriding_bounds(p, s))
+        && let Type::Bounds(lo, hi) = *u.ty(info)
+    {
+        return Meaning::Abstract(lo, hi);
+    }
+    if let Some((lo, hi)) = u.opaque_bounds(s) {
+        return Meaning::Abstract(seen(u, lo), seen(u, hi));
+    }
+
+    let info = u.info(s);
+    match *u.ty(info) {
+        Type::Bounds(lo, hi) => Meaning::Abstract(seen(u, lo), seen(u, hi)),
+        Type::Lambda { binder, params, result } => {
+            let variances = u.variances(s);
+            u.declare_lambda_variances(binder, variances);
+            let (lo, hi) = u.bounds(result).unwrap_or((NOTHING, ANY));
+            let lambda = |u: &mut Universe, body| {
+                let body = seen(u, body);
+                u.intern_type(Type::Lambda { binder, params, result: body })
+            };
+            Meaning::Abstract(lambda(u, lo), lambda(u, hi))
         }
-        _ => Meaning::Term(s),
+        _ => Meaning::Abstract(NOTHING, ANY),
     }
 }

@@ -13,11 +13,10 @@ impl Universe {
     /// `private[q]` or `protected[q]` one. A Java class's package boundary does not extend to
     /// subpackages. A `protected` class is also accessible in subclasses of its owner.
     pub fn is_class_accessible_from(&mut self, c: SymbolId, site: SymbolId) -> bool {
-        let flags = self.symbol(c).flags;
-        let modifiers = [PRIVATE, PRIVATEqualified, PROTECTED, PROTECTEDqualified];
-        if !modifiers.iter().any(|&f| flags.has(f)) && !self.access_qualifiers.contains_key(&c) {
+        if !self.has_access_modifier(c) {
             return true;
         }
+        let flags = self.symbol(c).flags;
         let Some(owner) = self.symbol(c).owner else { return true };
         let (java, protected) = (self.is_java_defined(c), flags.has(PROTECTED));
         if java && protected && self.is_module_class(owner) {
@@ -53,6 +52,15 @@ impl Universe {
     /// Determines whether the code being compared (`set_comparison_owner`) may name class `c`;
     /// every class where that code is not known.
     pub fn is_class_accessible_here(&mut self, c: SymbolId) -> bool {
-        self.comparison_owner.is_none_or(|site| self.is_class_accessible_from(c, site))
+        if !self.has_access_modifier(c) {
+            return true;
+        }
+        self.read_comparison_owner().is_none_or(|site| self.is_class_accessible_from(c, site))
+    }
+
+    fn has_access_modifier(&self, c: SymbolId) -> bool {
+        let flags = self.symbol(c).flags;
+        let modifiers = [PRIVATE, PRIVATEqualified, PROTECTED, PROTECTEDqualified];
+        modifiers.iter().any(|&f| flags.has(f)) || self.access_qualifiers.contains_key(&c)
     }
 }

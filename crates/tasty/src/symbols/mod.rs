@@ -133,6 +133,8 @@ pub struct Universe {
     base_types: context_memo::ContextMemo<(TypeId, SymbolId), Option<TypeId>>,
     /// The types of members as seen from prefixes, by prefix and member.
     member_infos: context_memo::ContextMemo<(TypeId, SymbolId), TypeId>,
+    /// What type symbols stand for through prefixes, by symbol and prefix.
+    meanings: context_memo::ContextMemo<(SymbolId, Option<TypeId>), crate::subtype::Meaning>,
     /// The type parameters of each class and method that declares some, in order.
     declared_type_params: FxHashMap<SymbolId, Vec<SymbolId>>,
     /// The abstract methods and values among the symbols defined outside TASTy.
@@ -201,6 +203,8 @@ pub struct Universe {
     opaques_elided: bool,
     /// The symbol whose definition comparisons are made in (dotty's `ctx.owner`), if known.
     comparison_owner: Option<SymbolId>,
+    /// How often a result asked for the comparison owner (`read_comparison_owner`).
+    owner_reads: u64,
     null_mode: crate::NullMode,
     /// Whether comparisons check a type argument's bounds or a self type.
     checks_bounds_or_self_type: bool,
