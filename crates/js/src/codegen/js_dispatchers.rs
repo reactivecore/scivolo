@@ -85,10 +85,13 @@ impl Gen<'_, '_> {
         }
         let refs: Vec<&Exported> = overloads.iter().map(|o| &o.exported).collect();
         let (args, rest_param, registry) = self.formal_args(&refs, &pos)?;
+        let outer = self.dispatch_name.replace(name.to_owned());
         let body = match overloads.as_slice() {
-            [only] => self.gen_apply_for_exported(&only.exported, &registry, &only.pos.clone())?,
-            _ => self.gen_overloads(&overloads, &registry, &pos)?,
+            [only] => self.gen_apply_for_exported(&only.exported, &registry, &only.pos.clone()),
+            _ => self.gen_overloads(&overloads, &registry, &pos),
         };
+        self.dispatch_name = outer;
+        let body = body?;
         Ok(JsMethodDef {
             flags: MemberFlags::default().with_namespace(namespace(static_)),
             name: Tree::new(TreeKind::StringLiteral(Utf16String::from(name)), pos.clone()),
@@ -99,6 +102,33 @@ impl Gen<'_, '_> {
             version: Version::Unversioned,
             pos,
         })
+    }
+
+    /// Reports that JS cannot tell apart the overloads at `group` of `alts` of JS method `name`
+    /// (dotty's `reportCannotDisambiguateError`), at the last of them the current class defines,
+    /// else at the class.
+    pub fn report_cannot_disambiguate(&mut self, name: &str, alts: &[Overload], group: &[usize]) {
+        let class = self.class.expect("a class");
+        let syms: Vec<SymbolId> = group.iter().map(|&i| alts[i].exported.sym).collect();
+        let own = group.iter().filter(|&&i| self.l.u.symbol(alts[i].exported.sym).owner == Some(class));
+        let at = own.map(|&i| alts[i].at).max_by_key(|s| s.point());
+        let at =
+            at.or_else(|| self.unit_classes.get(&class).map(|&td| self.l.tpd.span(td))).unwrap_or(Span::NONE);
+        let first = self.l.u.symbol(syms[0]).name.clone();
+        let kind = match self.is_js_property(syms[0]) {
+            true if first.ends_with(names::name_kinds::SETTER_SUFFIX) => "setter",
+            true => "getter",
+            false => "method",
+        };
+        let full_kind = if self.is_js_type(class) { kind.to_owned() } else { format!("exported {kind}") };
+        let mut infos: Vec<String> =
+            syms.iter().map(|&s| super::erased_text::erased_info(self.l, s)).collect();
+        infos.sort();
+        let message = format!(
+            "Cannot disambiguate overloads for {full_kind} {name} with types\n  {}",
+            infos.join("\n  ")
+        );
+        self.l.report_error(at, message);
     }
 
     /// Generates JS property `name` of the getter and the setter among `alts`, a static one if
