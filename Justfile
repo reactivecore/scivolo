@@ -635,16 +635,20 @@ jvm-fixture file:
 
 # Record the dependencies and used names dotty 3.9.0 reports to sbt's Zinc for the sources of
 # each directory of tests/zinc (default: all) into its expected.tsv, as scivolo-jvm's
-# `--zinc-api` records.
+# `--zinc-api` records; the sources of its `lib` directory compiled before, on the class path.
 zinc-deps-record *cases:
     #!/usr/bin/env bash
     set -euo pipefail
     cases="{{ cases }}"; [ -z "$cases" ] && cases=$(ls tests/zinc)
     for c in $cases; do
-        files=$(find tests/zinc/$c -name '*.scala' -o -name '*.java' | sort)
-        mkdir -p tmp/zinc-deps/$c
+        files=$(find tests/zinc/$c -maxdepth 1 \( -name '*.scala' -o -name '*.java' \) | sort)
+        rm -rf tmp/zinc-deps/$c; mkdir -p tmp/zinc-deps/$c/out tmp/zinc-deps/$c/lib
+        if [ -d tests/zinc/$c/lib ]; then
+            scala-cli --power compile -S 3.9.0 --server=false --quiet --workspace tmp/zinc-deps/ws \
+                -d tmp/zinc-deps/$c/lib tests/zinc/$c/lib
+        fi
         scala-cli --power run --server=false --quiet --workspace tmp/zinc-deps/ws scripts/zinc-deps/Record.scala \
-            -- tests/zinc/$c/expected.tsv -usejavacp -d tmp/zinc-deps/$c $files
+            -- tests/zinc/$c/expected.tsv -usejavacp -cp tmp/zinc-deps/$c/lib -d tmp/zinc-deps/$c/out $files
     done
 
 # Compile a Scala file with scivolo-jvm into tmp/jvm/<file name>/out.

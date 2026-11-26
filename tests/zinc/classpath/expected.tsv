@@ -1,0 +1,18 @@
+binary	tests/zinc/classpath/Use.scala	use.Use	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/classpath/Use.scala	use.Use	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/classpath/Use.scala	use.Use	DependencyByMemberRef	lib.Lib	out
+binary	tests/zinc/classpath/Use.scala	use.Use	DependencyByMemberRef	lib.Lib$	out
+binary	tests/zinc/classpath/Use.scala	use.Use	DependencyByMemberRef	lib.Lib$Inner	out
+binary	tests/zinc/classpath/Use.scala	use.Use	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/classpath/Use.scala	use.Use	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+use	use.Use	Inner	Default
+use	use.Use	Int	Default
+use	use.Use	Lib	Default
+use	use.Use	Object	Default
+use	use.Use	Unit	Default
+use	use.Use	java;lang;Object;init;	Default
+use	use.Use	lib	Default
+use	use.Use	lib;Lib$;Inner;init;	Default
+use	use.Use	make	Default
+use	use.Use	use	Default
+use	use.Use	v	Default

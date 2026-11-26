@@ -2,6 +2,7 @@
 //! reports to sbt's Zinc for the same sources (`just zinc-deps-record`, tests/zinc/*/expected.tsv).
 
 use std::collections::BTreeSet;
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -9,30 +10,51 @@ fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-/// The `dep`, `binary` and `use` records of compiling the sources of tests/zinc/`case`, a binary
-/// dependency's class path entry as the recording names it: `jdk`, a jar's file name or `out`.
+/// The Scala and Java files of directory `dir` of the repository, by their paths from its root.
+fn sources(dir: &str) -> Vec<String> {
+    let mut files: Vec<String> = std::fs::read_dir(root().join(dir))
+        .expect("a test directory")
+        .map(|e| e.expect("an entry").file_name().to_string_lossy().into_owned())
+        .filter(|f| f.ends_with(".scala") || f.ends_with(".java"))
+        .map(|f| format!("{dir}/{f}"))
+        .collect();
+    files.sort();
+    files
+}
+
+/// Runs scivolo-jvm from the repository root with `args`, and checks that it succeeds.
+fn compile(args: &[&OsStr]) {
+    let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
+        .current_dir(root())
+        .arg("--no-javac")
+        .args(args)
+        .output()
+        .expect("running scivolo-jvm");
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+}
+
+/// The `dep`, `binary` and `use` records of compiling the sources of tests/zinc/`case`, those of
+/// its `lib` directory compiled before onto the class path; a binary dependency's class path
+/// entry as the recording names it: `jdk`, a jar's file name or `out` for a class file, which
+/// must exist.
 fn records(case: &str) -> BTreeSet<String> {
     let dir = root().join("tmp/jvm-test").join(format!("zinc-{case}"));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("an output directory");
-    let mut files: Vec<String> = std::fs::read_dir(root().join("tests/zinc").join(case))
-        .expect("a test directory")
-        .map(|e| e.expect("an entry").file_name().to_string_lossy().into_owned())
-        .filter(|f| f.ends_with(".scala") || f.ends_with(".java"))
-        .map(|f| format!("tests/zinc/{case}/{f}"))
-        .collect();
-    files.sort();
-    let report = dir.join("report.tsv");
-    let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
-        .current_dir(root())
-        .args(["--no-javac", "--zinc-api", "--report"])
-        .arg(&report)
-        .arg("-d")
-        .arg(dir.join("out"))
-        .args(&files)
-        .output()
-        .expect("running scivolo-jvm");
-    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let lib = dir.join("lib");
+    let lib_dir = format!("tests/zinc/{case}/lib");
+    if root().join(&lib_dir).exists() {
+        let files = sources(&lib_dir);
+        let mut args: Vec<&OsStr> = vec!["-d".as_ref(), lib.as_os_str()];
+        args.extend(files.iter().map(OsStr::new));
+        compile(&args);
+    }
+    let (report, out) = (dir.join("report.tsv"), dir.join("out"));
+    let files = sources(&format!("tests/zinc/{case}"));
+    let mut args: Vec<&OsStr> = vec!["--zinc-api".as_ref(), "--report".as_ref(), report.as_os_str()];
+    args.extend(["--cp".as_ref(), lib.as_os_str(), "-d".as_ref(), out.as_os_str()]);
+    args.extend(files.iter().map(OsStr::new));
+    compile(&args);
     let text = std::fs::read_to_string(&report).expect("a report");
     let kept = text.lines().filter(|l| ["dep\t", "binary\t", "use\t"].iter().any(|t| l.starts_with(t)));
     kept.map(|l| {
@@ -42,7 +64,10 @@ fn records(case: &str) -> BTreeSet<String> {
             fields[5] = match (fields[5], entry.extension().is_some_and(|e| e == "jar")) {
                 ("", _) => "jdk",
                 (_, true) => entry.file_name().and_then(|n| n.to_str()).unwrap_or_default(),
-                _ => "out",
+                _ => {
+                    assert!(root().join(entry).is_file(), "no class file {entry:?}");
+                    "out"
+                }
             };
         }
         fields.join("\t")
@@ -89,4 +114,9 @@ fn reports_givens_and_using_clauses() {
 #[test]
 fn reports_java_sources_and_jdk_classes() {
     check("java");
+}
+
+#[test]
+fn reports_classes_of_a_class_path_directory_by_the_class_file_beside_their_tasty() {
+    check("classpath");
 }
