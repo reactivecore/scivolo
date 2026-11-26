@@ -113,6 +113,20 @@ impl Typer<'_> {
         Resolution { prefix, pt, ctx, member }.choose(self, &syms)
     }
 
+    /// Checks whether the shapes of the arguments of `proto` exclude all of `syms`, members of
+    /// `prefix`, as `(a, b) => a` excludes `def map[P](f: Path[T] => P)` (dotty's
+    /// `narrowByShapes`).
+    pub fn shapes_exclude(
+        &mut self,
+        syms: &[SymbolId],
+        prefix: TypeId,
+        proto: usize,
+        ctx: Ctx,
+    ) -> Result<bool, &'static str> {
+        let resolution = Resolution { prefix: Some(prefix), pt: Pt::Fun(proto), ctx, member: None };
+        resolution.shapes_exclude(self, syms, proto)
+    }
+
     /// Checks whether an argument of type `arg` fits a parameter of type `param` in `ctx`,
     /// through an implicit conversion if `views` (dotty's `isCompatible`, else its direct
     /// applicability); `None` if undecided.
