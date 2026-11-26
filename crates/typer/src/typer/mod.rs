@@ -262,7 +262,7 @@ mod untupled;
 mod valid_infix;
 mod varargs;
 mod variance_check;
-mod variance_ops;
+pub(crate) mod variance_ops;
 mod variances;
 mod variant_pattern_args;
 mod widen_inferred;

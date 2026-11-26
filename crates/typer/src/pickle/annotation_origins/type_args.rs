@@ -1,9 +1,9 @@
 //! The origins of an annotated type in an inferred type argument: the arguments it is inferred
 //! from and the expected type it is constrained by.
 
-use super::{AnnotationOrigins, Found, Query};
+use super::{AnnotationOrigins, Found, MAX_HOPS, Query};
 use crate::tpd::{TNodeId, Tpd, Tree as T};
-use tasty::{Type, Universe};
+use tasty::{Type, TypeId, Universe};
 
 impl AnnotationOrigins {
     /// Records, of the inferred type arguments of call `t`, the arguments of its first clause
@@ -51,11 +51,7 @@ impl AnnotationOrigins {
 
     /// The tree inferred type argument `targ` gets `q.annotated` from, of the arguments of its
     /// call's first clause and the expected type, `Some(None)` if they give several, `None` if
-    /// `targ` is no inferred type argument. Sets `q.simplified` for an `@uncheckedVariance` the
-    /// arguments and the expected type give as different trees: dotty's bounds of the type
-    /// variable are then two annotated types, told apart by their annotation objects, so it stays
-    /// open and is instantiated simplified, without the annotation (`instanceType`), where one
-    /// tree reaching both bounds makes it their instance (`addOneBound.tryReplace`).
+    /// `targ` is no inferred type argument.
     pub fn of_type_arg(&self, q: &Query, targ: TNodeId, hops: usize) -> Option<Found> {
         let args = self.call_args.get(&targ).map(Vec::as_slice).unwrap_or_default();
         let pt = self.pts.get(&targ);
@@ -63,15 +59,20 @@ impl AnnotationOrigins {
             return None;
         }
         let Some(hops) = hops.checked_sub(1) else { return Some(Some(None)) };
-        let from_args = args.iter().map(|&a| self.of_rhs(q, a, hops)).fold(None, merge);
-        let from_pt = pt.and_then(|&pt| self.of_tpt(q, pt, hops));
-        if let (Some(Some(a)), Some(Some(p))) = (from_args, from_pt)
-            && a != p
-            && q.is_unchecked_variance()
-        {
-            q.simplified.set(true);
-        }
-        Some(merge(from_args, from_pt))
+        let from_args = args.iter().map(|&a| self.of_rhs(q, a, hops));
+        let from_pt = pt.map(|&pt| self.of_tpt(q, pt, hops));
+        Some(from_args.chain(from_pt).fold(None, merge))
+    }
+
+    /// Tells whether the arguments of the call of inferred type argument `targ` and its expected
+    /// type give `annotated` as one tree each, two different ones, as `Col[T @uV]` of
+    /// `factory: Factory[T, Col[T @uV]]` and of the result of
+    /// `def to[Col[_]](factory: ..): Col[T @uV] = items.to(factory)`.
+    pub fn gives_two_trees(&self, u: &Universe, tpd: &Tpd, targ: TNodeId, annotated: TypeId) -> bool {
+        let (Some(args), Some(&pt)) = (self.call_args.get(&targ), self.pts.get(&targ)) else { return false };
+        let q = Query { u, tpd, annotated };
+        let from_args = args.iter().map(|&a| self.of_rhs(&q, a, MAX_HOPS)).fold(None, merge);
+        matches!((from_args, self.of_tpt(&q, pt, MAX_HOPS)), (Some(Some(a)), Some(Some(p))) if a != p)
     }
 
     /// The tree the inferred type arguments of type application `call` give, `Some(None)` if
@@ -79,18 +80,6 @@ impl AnnotationOrigins {
     pub fn of_inferred_type_args(&self, q: &Query, call: TNodeId, hops: usize) -> Found {
         let targs = inferred_type_args(q.tpd, call).into_iter();
         targs.map(|targ| self.of_tpt(q, targ, hops)).fold(None, merge)
-    }
-}
-
-impl Query<'_> {
-    /// Whether the annotated type looked for is annotated with `@uncheckedVariance`.
-    fn is_unchecked_variance(&self) -> bool {
-        match *self.u.ty(self.annotated) {
-            Type::Annotated(_, class) => {
-                self.u.sym_of(class).is_some_and(|c| self.u.full_name(c) == crate::defn::UNCHECKED_VARIANCE)
-            }
-            _ => false,
-        }
     }
 }
 

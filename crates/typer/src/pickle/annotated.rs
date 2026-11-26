@@ -20,9 +20,7 @@ impl TreePickler<'_> {
     /// Type `annotated`, `parent` annotated with class type `annot`: a capture set as
     /// `retaining`'s, else with the annotation tree an annotated expression of the file or a super
     /// accessor's member or the value definition of a setter's parameter gave it, else
-    /// `new annot()`; told from the others by its tree when keyed; `parent` alone where dotty's
-    /// inference drops the annotation (`AnnotationOrigins::of_type_arg`), written in place, as
-    /// its key is `parent`'s. Refuses a type several annotated expressions gave, outside their type trees
+    /// `new annot()`; told from the others by its tree when keyed. Refuses a type several annotated expressions gave, outside their type trees
     /// and the type trees derived from or inferred from one of them (`AnnotationOrigins`), a type
     /// of a derived type tree with several annotated type trees of `annot` it may come from, and a
     /// type traced back to one of several annotation trees of the file where that one has
@@ -36,24 +34,22 @@ impl TreePickler<'_> {
             Some(tree) => Some(Ok(tree)),
             None => self.member_annotation(parent, annot),
         };
+        if tpt.is_none() && self.dropped_by_inference(annotated, parent, annot) {
+            return self.parent_in_place(parent);
+        }
         let tree = match tpt {
             Some(tree) => Some(tree?.ok_or(several)?),
             None => match self
                 .selector_annotation(annotated)
-                .map(|found| (found, false))
                 .or_else(|| self.origin_annotation(annotated, annot))
             {
-                Some((_, true)) => {
-                    let at = self.buf.buf.current_addr();
-                    return self.new_type(parent, false, at);
-                }
-                Some((Some(tree), _))
+                Some(Some(tree))
                     if self.tpd.type_annotation(annotated) == Some(None)
                         && self.has_arguments(tree, annot) =>
                 {
                     return Err("an annotated type traced to one of several annotation trees with arguments");
                 }
-                Some((origin, _)) => Some(origin.ok_or(several)?),
+                Some(origin) => Some(origin.ok_or(several)?),
                 None => match (self.tpd.type_annotation(annotated), self.library_annotation(annotated)?) {
                     (Some(_), Some(_)) => return Err(several),
                     (Some(None), None) => Some(self.setter_param_annotation(annotated).ok_or(several)?),
@@ -122,14 +118,13 @@ impl TreePickler<'_> {
 
     /// The annotation tree of `annotated`, of annotation class `annot` and part of the type of the
     /// type tree pickled, that the type tree it derives from or the right-hand side it is inferred
-    /// from gave, `Some(None)` if several may have, and whether dotty's inference drops the
-    /// annotation there; marks the type keyed as told by its place.
-    fn origin_annotation(&mut self, annotated: TypeId, annot: TypeId) -> Option<(Option<TNodeId>, bool)> {
+    /// from gave, `Some(None)` if several may have; marks the type keyed as told by its place.
+    fn origin_annotation(&mut self, annotated: TypeId, annot: TypeId) -> Option<Option<TNodeId>> {
         let tpt = self.type_tree?;
         let origins = self.origins.get_or_insert_with(|| AnnotationOrigins::new(self.u, self.tpd, self.root));
-        let (tree, simplified) = origins.of_type_tree(self.u, self.tpd, tpt, annotated, annot);
+        let tree = origins.of_type_tree(self.u, self.tpd, tpt, annotated, annot)?;
         self.keyed_by_place = true;
-        Some((tree?, simplified))
+        Some(tree)
     }
 
     /// The annotation tree of `annotated` in a pattern that the match's selector gives (dotty's
