@@ -478,6 +478,22 @@ fn named_constant_arguments_are_not_lifted() {
     assert!(!main.contains("istore"), "{main}");
 }
 
+/// The methods lifted into a class, also from local classes, follow dotty's order: those of the
+/// constructor's statements first, then those of the methods, each in the order of the statements.
+#[test]
+fn lifted_methods_of_local_classes_follow_their_statements() {
+    let out = compile("liftorder");
+    let Some(text) = javap(&out, "D") else { return };
+    let lifted: Vec<&str> = text
+        .lines()
+        .filter(|l| l.contains(" static final int ") && l.ends_with("(int);"))
+        .filter_map(|l| Some(l.rsplit(['_', ' ']).next()?.trim_start_matches('$')))
+        .collect();
+    let expected =
+        ["sc$1(int);", "de$1(int);", "vw$1(int);", "mb$1(int);", "ma$1(int);", "own$1(int);", "lf$1(int);"];
+    assert_eq!(lifted, expected, "{text}");
+}
+
 /// A match on Java's `byte` constants is a switch, as dotty's.
 #[test]
 fn matches_on_java_byte_constants_are_switches() {
