@@ -101,13 +101,15 @@ impl Typer<'_> {
             return Some(QualifierView::Converted(q));
         }
         let converted = self.converted_for(qual, name, (proto, all_args), (&dual, tupled), ctx);
+        let converted =
+            converted.or_else(|| kept.and_then(|_| self.converted_retyped(qual, name, (proto, &args), ctx)));
         converted.map(QualifierView::Converted)
     }
 
     /// Finds `qual` converted to have a member `name` that applies to arguments of `types`, those
     /// of `proto` if `all_args`, else of some of them, as one tuple if `tupled`; a member that
     /// takes them untupled constrains their types.
-    fn converted_for(
+    pub fn converted_for(
         &mut self,
         qual: TNodeId,
         name: &str,

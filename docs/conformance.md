@@ -1128,6 +1128,39 @@ the release binaries, run from the repository root:
     - **Observed**: compiles; `java.lang.VerifyError: Bad type on operand stack` in
       `bug$.<init>()V`: `Type uninitializedThis (current frame, stack[0]) is not assignable to
       'bug$'`.
+40. **A view on the qualifier is searched with arguments typed for the member that does not
+    apply** (dotty 3.9.0).
+    - `FunProto.cacheTypedArg` keeps each argument typed against the first member's parameter
+      type: `1` against `Long` is `1L`, an `if` of strings against `T <: AnyVal` is `StringOps`.
+      `tryInsertImplicitOnQualifier` searches the view with these and finds none. The reference
+      (Implicit Conversions, case 3) converts `e.m(args)` to `v(e).m(args)` when no member of
+      `e` is applicable; dotty accepts `A.toB(A()).p(1, "s")` written out, and the call with
+      the argument in a `val`. A sibling of entry 37.
+    - Ours finds the view and applies `B.p` (case 3; `tests/jvm/viewargretyped`, on the VM and
+      the JVM).
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      import scala.language.implicitConversions
+
+      class A:
+        def p(x: Long, y: Int): String = "A.p"
+
+      class B:
+        def p(x: Int, y: String): String = s"B.p $x $y"
+
+      object A:
+        implicit def toB(a: A): B = B()
+
+      val c = true
+
+      @main def num(): Unit =
+        println(A().p(1, "s"))
+        println(A().p(if c then 1 else 2, "s"))
+      ```
+
+    - **Expected**: `B.p 1 s` twice (ours).
+    - **Observed**: `[E007] Found: ("s" : String) Required: Int` at 15:19 and at 16:36.
 
 ## Own frontend: parser, symbols, typer
 
