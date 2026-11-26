@@ -1,7 +1,7 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/core/unpickleScala2/Scala2Unpickler.scala
 //! Annotations of a pickle (dotty's `readSymbolAnnotation`, `readAnnotation`, the `ANNOTATEDtpe`
-//! case of `readType`): their classes, without their arguments.
+//! case of `readType`): their classes and, of symbol annotations, a string literal first argument.
 
 use super::super::Universe;
 use super::format::{ANNOTINFO, LITERALstring, LITERALtree, SYMANNOT, TREE};
@@ -9,8 +9,9 @@ use super::{Sym, Unpickler};
 use crate::types::{Type, TypeId};
 
 impl Unpickler {
-    /// Annotates the symbols this pickle entered with the classes of their `SYMANNOT` entries;
-    /// an annotation whose class is not read is left out, as dotty reads it only when asked.
+    /// Annotates the symbols this pickle entered with the classes of their `SYMANNOT` entries and
+    /// records the string literal of a first argument, `None` for another one; an annotation
+    /// whose class is not read is left out, as dotty reads it only when asked.
     pub fn symbol_annotations(&mut self, u: &mut Universe) -> Result<(), String> {
         for i in 0..self.index.len() {
             if self.tag(i)? != SYMANNOT {
