@@ -3,6 +3,7 @@
 //! The bootstrapper's `tests` and `invokeTest`, which list and run the tests.
 
 use super::super::lazy_trees::{block, call, if_, local, method, val_def};
+use super::super::prep_js_interop::class_literal;
 use super::{INSTANCE, TEST, constructor_of, known, new_method};
 use crate::definitions::type_ref;
 use crate::{Lower, Result, unsupported};
@@ -16,6 +17,10 @@ const NO_SUCH_METHOD: &str = "java.lang.NoSuchMethodException";
 const FUTURE: &str = "scala.concurrent.Future";
 const SUCCESS: &str = "scala.util.Success";
 const STRING: &str = "java.lang.String";
+/// The `@Test` parameter naming the exception a test is to throw.
+const EXPECTED: &str = "expected";
+/// The `@Test` parameter giving a test's time limit.
+const TIMEOUT: &str = "timeout";
 
 /// `def tests(): Array[TestMetadata]`, the name, whether `@Ignore`d and the `@Test` annotation
 /// of each of `tests` (dotty's `genTests`).
@@ -24,9 +29,18 @@ pub fn tests(l: &mut Lower, class: SymbolId, tests: &[SymbolId], span: Span) -> 
     let annotation = known(l, TEST, span)?;
     let (string, boolean) = (known(l, STRING, span)?, l.defs.boolean);
     let metadata_ctor = constructor_of(l, metadata, &[string, boolean, annotation], span)?;
-    let annotation_ctor = constructor_of(l, annotation, &[], span)?;
+    let mut annotations = Vec::new();
     for &t in tests {
-        refuse_arguments(l, t)?;
+        let args = annotation_args(l, t)?;
+        let types: Vec<_> = args.iter().map(|&a| l.tpd.tpe(a)).collect();
+        let classes: Vec<SymbolId> = types
+            .into_iter()
+            .filter_map(|t| {
+                let wide = l.u.widen(t);
+                l.u.class_symbol(wide)
+            })
+            .collect();
+        annotations.push((constructor_of(l, annotation, &classes, span)?, args));
     }
     let metadata_type = type_ref(l.u, metadata);
     let array = l.u.class_ref(tasty::defn::ARRAY);
@@ -35,13 +49,14 @@ pub fn tests(l: &mut Lower, class: SymbolId, tests: &[SymbolId], span: Span) -> 
     let def = l.forwarding_def(sym, Span::NONE, |l, _, _| {
         let elems: Vec<TNodeId> = tests
             .iter()
-            .map(|&t| {
+            .zip(&annotations)
+            .map(|(&t, (annotation_ctor, args))| {
                 let name = tasty::encode(&l.u.symbol(t).name);
                 let name = l.string_literal(&name);
                 let ignored = l.u.is_annotated(t, IGNORE);
                 let ignored = l.boolean_literal(ignored);
                 let new_annotation = l.new_(annotation, Span::NONE);
-                let annotation = call(l, new_annotation, annotation_ctor, &[]);
+                let annotation = call(l, new_annotation, *annotation_ctor, args);
                 let new_metadata = l.new_(metadata, Span::NONE);
                 call(l, new_metadata, metadata_ctor, &[name, ignored, annotation])
             })
@@ -54,16 +69,46 @@ pub fn tests(l: &mut Lower, class: SymbolId, tests: &[SymbolId], span: Span) -> 
     Ok(l.positioned(def))
 }
 
-/// Refuses `@Test` with arguments on test `t`.
-fn refuse_arguments(l: &mut Lower, t: SymbolId) -> Result<()> {
-    for annot in l.tpd.annotations(t).to_vec() {
-        let is_test = l.u.class_symbol(l.tpd.tpe(annot)).is_some_and(|c| l.u.full_name(c) == TEST);
-        if is_test && matches!(*l.tpd.tree(annot), Tree::Apply { args, .. } if !l.tpd.items(args).is_empty())
-        {
-            return unsupported(l.tpd.span(annot), "a JUnit @Test with arguments on Scala.js");
-        }
+/// Determines the arguments of the `@Test` annotation of test `t` for its constructor (dotty's
+/// `mappedArguments`): `classOf[E]` for `expected = classOf[E]`, the literal of
+/// `timeout = <literal>`. Refuses any other argument, as dotty does.
+fn annotation_args(l: &mut Lower, t: SymbolId) -> Result<Vec<TNodeId>> {
+    let annots = l.tpd.annotations(t).to_vec();
+    let test = annots
+        .into_iter()
+        .find(|&a| l.u.class_symbol(l.tpd.tpe(a)).is_some_and(|c| l.u.full_name(c) == TEST));
+    let Some(Tree::Apply { args, .. }) = test.map(|a| l.tpd.tree(a).clone()) else { return Ok(Vec::new()) };
+    let mut out = Vec::new();
+    for arg in l.tpd.items(args).to_vec() {
+        let mapped = match *l.tpd.tree(arg) {
+            Tree::NamedArg { name, arg: value } => match (l.names.text(name.name), l.tpd.tree(value).clone())
+            {
+                (EXPECTED, Tree::ClassLiteral { tpe }) => Some(class_literal(l, tpe)),
+                (EXPECTED, Tree::TypeApply { args, .. }) => {
+                    let first = l.tpd.items(args).first().copied();
+                    first.map(|a| l.tpd.tpe(a)).map(|tpe| class_literal(l, tpe))
+                }
+                (TIMEOUT, Tree::Literal { .. }) => {
+                    let n = l.tpd.get(value);
+                    let (tree, span, tpe) = (n.tree.clone(), n.span, n.tpe);
+                    Some(l.tpd.node(tree, span, tpe, None))
+                }
+                _ => None,
+            },
+            _ => None,
+        };
+        let Some(mapped) = mapped else {
+            let shown = match *l.tpd.tree(arg) {
+                Tree::NamedArg { name, .. } => l.names.text(name.name).to_owned(),
+                _ => "the argument".to_owned(),
+            };
+            let what =
+                format!("{shown} is an unsupported argument for the JUnit @Test annotation in this position");
+            return unsupported(l.tpd.span(arg), what);
+        };
+        out.push(mapped);
     }
-    Ok(())
+    Ok(out)
 }
 
 /// `def invokeTest(instance: Object, name: String): Future`, running the test `name` on

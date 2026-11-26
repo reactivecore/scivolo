@@ -31,8 +31,8 @@ const INSTANCE: &str = "instance";
 /// statements, positioned at their end (dotty's `transformPackageDef`). A test class is a
 /// class, not an object, abstract class or trait, that or whose superclasses declare a `@Test`
 /// method; each test is a `@Test` method of it or of a base class. Refuses a nested test class,
-/// `@Test` with arguments (`expected`, `timeout`) and a test of another result than `Unit` or
-/// `Future[Try[Unit]]`.
+/// `@Test` arguments other than `expected = classOf[E]` and `timeout = <literal>` (as dotty
+/// does), and a test of another result than `Unit` or `Future[Try[Unit]]` (as dotty does).
 pub fn transform(l: &mut Lower, root: TNodeId) -> Result<()> {
     let Tree::PackageDef { pid, stats } = *l.tpd.tree(root) else { return Ok(()) };
     let mut stats = l.tpd.items(stats).to_vec();
@@ -161,8 +161,10 @@ fn bootstrapper(l: &mut Lower, test: SymbolId, span: Span) -> Result<TNodeId> {
     let body = l.tpd.list(&defs);
     let template = Tree::Template { constr, parents, self_: None, body };
     let template = l.tpd.node(template, Span::NONE, None, Some(class));
+    let template = l.positioned(template);
     let name = TName { name: l.names.intern(&class_name), is_type: true };
-    Ok(l.tpd.node(Tree::TypeDef { name, rhs: template }, Span::NONE, None, Some(class)))
+    let td = l.tpd.node(Tree::TypeDef { name, rhs: template }, Span::NONE, None, Some(class));
+    Ok(l.positioned(td))
 }
 
 /// The class of full name `full`, which the JUnit runtime or the library defines.

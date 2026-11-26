@@ -4,6 +4,9 @@ junittests.PassingTests TestSelector(junittests.PassingTests.adds) Success
 after class
 junittests.FailingTests TestSelector(junittests.FailingTests.fails) Failure: wrong sum expected:<5> but was:<4>
 junittests.ThrowingTests TestSelector(junittests.ThrowingTests.throws) Failure: boom
+junittests.ExpectingTests TestSelector(junittests.ExpectingTests.expects) Success
+junittests.MissingTests TestSelector(junittests.MissingTests.misses) Failure: Expected exception: java.lang.IllegalStateException
+junittests.TimedTests TestSelector(junittests.TimedTests.quick) Success
 junittests.AsyncTests TestSelector(junittests.AsyncTests.later) Failure: later
 junittests.IgnoredTests TestSelector(junittests.IgnoredTests.ignored) Skipped
 junittests.InheritedTests TestSelector(junittests.InheritedTests.inherited) Success

@@ -128,7 +128,11 @@ fn sources(name: &str) -> Vec<PathBuf> {
 /// Lists the jars of `ref/libs` program `name` is compiled against beyond the standard ones: the
 /// lines of `tests/js/<name>/<name>.cp`, as its `//> using dep` directives name them for dotty.
 fn classpath(name: &str) -> Vec<PathBuf> {
-    let file = root().join("tests/js").join(name).join(format!("{name}.cp"));
+    listed_jars(&root().join("tests/js").join(name).join(format!("{name}.cp")))
+}
+
+/// Lists the jars of `ref/libs` named by the lines of `file`, if it exists.
+fn listed_jars(file: &Path) -> Vec<PathBuf> {
     let jars = std::fs::read_to_string(file).unwrap_or_default();
     jars.lines().map(|jar| root().join("ref/libs").join(jar)).collect()
 }
@@ -331,7 +335,8 @@ fn programs_beyond_scala_js_support_are_refused() {
             failures.push(format!("{name}: no `{REFUSAL_COMMENT}` first line"));
             continue;
         };
-        match compile(std::slice::from_ref(&source), &format!("{REFUSED}/{name}"), &[]) {
+        let cp = listed_jars(&root().join(source.with_extension("cp")));
+        match compile(std::slice::from_ref(&source), &format!("{REFUSED}/{name}"), &cp) {
             Ok(_) => failures.push(format!("{name}: compiled")),
             Err(e) if e.contains(refusal) && !e.contains("panicked") => {}
             Err(e) => failures.push(format!("{name}: expected `{refusal}`, got: {e}")),

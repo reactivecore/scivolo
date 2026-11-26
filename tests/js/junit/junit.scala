@@ -29,6 +29,18 @@ class ThrowingTests {
   @Test def throws(): Unit = throw new IllegalStateException("boom")
 }
 
+class ExpectingTests {
+  @Test(expected = classOf[IllegalStateException]) def expects(): Unit = throw new IllegalStateException
+}
+
+class MissingTests {
+  @Test(expected = classOf[IllegalStateException], timeout = 100000L) def misses(): Unit = ()
+}
+
+class TimedTests {
+  @Test(timeout = 100000L) def quick(): Unit = ()
+}
+
 class AsyncTests {
   @Test def later(): Future[Try[Unit]] = Future.successful(Failure(new AssertionError("later")))
 }
@@ -70,7 +82,8 @@ object Runner {
     val framework = new com.novocode.junit.JUnitFramework
     val fingerprint = framework.fingerprints()(0)
     val runner = framework.runner(Array("-n"), Array(), null)
-    val classes = List("PassingTests", "FailingTests", "ThrowingTests", "AsyncTests", "IgnoredTests", "InheritedTests")
+    val classes = List("PassingTests", "FailingTests", "ThrowingTests", "ExpectingTests", "MissingTests", "TimedTests", "AsyncTests",
+      "IgnoredTests", "InheritedTests")
     val defs = classes.map(c => new TaskDef(s"junittests.$c", fingerprint, false, Array(new SuiteSelector)))
     run(runner.tasks(defs.toArray).toList)
   }
