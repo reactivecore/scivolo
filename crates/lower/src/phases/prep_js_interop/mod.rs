@@ -21,6 +21,7 @@ mod global_names;
 mod globals;
 mod imports;
 mod js_classes;
+mod js_names;
 mod js_trait_members;
 mod load_spec_args;
 mod members;
@@ -79,6 +80,7 @@ pub fn check(l: &mut Lower, root: TNodeId) -> Result<()> {
             (true, false) => members::check_native_member(l, t, s),
             (true, true) => check_native_class(l, t, s),
         }
+        js_names::check(l, s);
     }
     constructor_of::rewrite(l, root);
     exporters::add(l, root)?;
@@ -156,11 +158,15 @@ fn check_load_spec(l: &mut Lower, s: SymbolId, at: Span) {
                 format!("Nested JS classes and objects cannot have an @{name} annotation."),
             );
         }
+        if l.u.is_static_owner(owner) {
+            for (_, name) in annotations_of(l, s, &[JS_NAME]) {
+                if name.args.first().is_some_and(|a| !a.is_string) {
+                    let message = "Implementation restriction: @JSName with a js.Symbol is not supported on nested native classes and objects";
+                    l.report_error(name.span, message);
+                }
+            }
+        }
         return;
-    }
-    if l.u.is_annotated(s, JS_NAME) {
-        let span = annotation_span(l, s, JS_NAME, at);
-        l.report_error(span, "@JSName can only be used on members of JS types.");
     }
     let module = l.u.is_module_class(s);
     let message = match module {
