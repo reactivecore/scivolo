@@ -1541,7 +1541,8 @@ A program prints what its `.check` says, except where Scala.js prints otherwise 
 `scivolo-js --link fast|full` links with the `scala-js-ld` of the distribution (none on Linux
 arm64) as scala-cli does, with Scala.js's libraries and the IR checker on;
 `--module-kind` (`NoModule`, `CommonJSModule`, `ESModule`, scala-js-ld's `--moduleKind`) links a
-module, which needs no `main` method; an ES module goes to `main.mjs` so that node loads it as one.
+module, which needs no `main` method; an ES module goes to `main.mjs` so that node loads it as one,
+and the module of each other `moduleID` of `@JSExportTopLevel` goes beside it.
 `crates/js/tests/link.rs` runs `moderate` in both modes, has node `require` and `import`
 `tests/js/jsmodule` (top-level exports, `@JSImport` of a file beside it) and has scala-cli `--js` compile and run
 `tests/jvm/tastylib/user.scala` against the output directory of its library (in CI on macOS,
