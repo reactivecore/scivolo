@@ -460,4 +460,9 @@ pub const PROGRAMS: &[Program] = &[
         "invariantintersection",
         "members of intersections and unions of one invariant class take merged arguments",
     ),
+    program(
+        "gadtmatchtypes",
+        "gadtmatchtypes",
+        "match types reduce past cases disjoint from a type parameter's GADT upper bound",
+    ),
 ];

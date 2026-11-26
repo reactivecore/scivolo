@@ -92,6 +92,11 @@ fn runs_compiled_by(name: &str, main: &str, command: Command) {
 }
 
 #[test]
+fn several_can_equal_givens_of_the_library_take_one() {
+    runs_on_the_jvm("canequalgivens", "canequalgivens");
+}
+
+#[test]
 fn programs_compile_without_scala_native_jars() {
     let command = only_with("withoutnativelib", &[libs::scala_library().expect("Scala's library")]);
     runs_compiled_by("withoutnativelib", "withoutnativelib", command);
@@ -105,6 +110,33 @@ fn objects_monitor_methods_are_final() {
         let (_, run) = compile(name, &sources[0]);
         let stderr = String::from_utf8_lossy(&run.stderr);
         assert!(!run.status.success() && stderr.contains("override of a final member"), "{stderr}");
+    }
+}
+
+/// A match type on a type parameter stays stuck, as in dotty, when the case gives it a GADT lower
+/// bound only, an upper bound no case is disjoint from, or no GADT bound.
+#[test]
+fn match_types_stay_stuck_without_a_disjoint_gadt_upper_bound() {
+    let swap = "type Swap[X] = X match\n  case String => Int\n  case Int => String\n";
+    let cases = [
+        (
+            "gadtlower",
+            "sealed trait G[+A]\ncase object GI extends G[Int]\n",
+            "case GI => val r: String = e; r",
+        ),
+        (
+            "gadtunion",
+            "sealed trait G[-A]\ncase object GI extends G[Int | String]\n",
+            "case GI => val r: String = e; r",
+        ),
+        ("gadtnone", "sealed trait G[-A]\ncase object GI extends G[Int]\n", "case _ => val r: String = e; r"),
+    ];
+    for (name, tag, case) in cases {
+        let code = format!("{tag}{swap}def f[T](g: G[T], e: Swap[T]): String = g match\n  {case}\n");
+        let sources = written(&format!("{name}-src"), &[("stuck.scala", &code)]);
+        let (_, run) = compile(name, &sources[0]);
+        let stderr = String::from_utf8_lossy(&run.stderr);
+        assert!(!run.status.success() && stderr.contains("stuck.scala:7:"), "{name}: {stderr}");
     }
 }
 
@@ -368,7 +400,9 @@ fn compile_over_legacy(name: &str, code: &str) -> (PathBuf, PathBuf, Output) {
     std::fs::write(&source, code).expect("writing");
     let jar = root().join("tests/macros/lib/legacy33.jar");
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
-    cmd.env("SCIVOLO_CACHE", dir.join("cache")).arg("--cp").arg(&jar).arg("-d").arg(&out).arg(&source);
+    let never_built = dir.join("never-built-classes");
+    cmd.env("SCIVOLO_CACHE", dir.join("cache")).args(["--cp".as_ref(), jar.as_os_str()]);
+    cmd.args(["--cp".as_ref(), never_built.as_os_str()]).arg("-d").arg(&out).arg(&source);
     (dir, out, cmd.output().expect("running scivolo-jvm"))
 }
 
@@ -392,7 +426,14 @@ fn macros_built_by_scala_3_3_run_from_tasty() {
                 \x20   println(legacy.Legacy.optional[Option[Int]])\n\
                 \x20   println(legacy.Legacy.optional[String])\n\
                 \x20   println(legacy.Legacy.joint)\n\
-                \x20   println(summon[legacy.Located].line)\n";
+                \x20   println(summon[legacy.Located].line)\n\
+                \x20   println(legacy.Legacy.spliced)\n\
+                \x20   println(legacy.Legacy.fromScalaFile)\n\
+                \x20   println(legacy.Legacy.bundled)\n\
+                \x20   println(legacy.Legacy.marked)\n\
+                \x20   println(legacy.Legacy.counted)\n\
+                \x20   println(legacy.Legacy.greeted)\n\
+                \x20   println(legacy.Legacy.spanned)\n";
     let (dir, out, compiled) = compile_over_legacy("Legacy33", code);
     assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
     let (jar, library) =
@@ -401,7 +442,8 @@ fn macros_built_by_scala_3_3_run_from_tasty() {
     let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "Legacy33"]).output();
     let expected = "list of scala.Int\nother java.lang.String\n2\nP P 1\nto Q\n\
                     scala.collection.immutable.List[scala.Predef.String]\n\
-                    0:scala.Predef.String,1:scala.Int\noption of scala.Int\nplain\n3\n42\n";
+                    0:scala.Predef.String,1:scala.Int\noption of scala.Int\nplain\n3\n42\n\
+                    spliced!\ntrue\nhello from a bundle\ntrue\n7\nhi java\n5 ms\n";
     assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), expected);
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -424,6 +466,21 @@ fn a_macro_implementation_read_from_tasty_is_refused_by_name() {
     let caught = "a macro implementation the VM cannot run: type tree of another kind read from TASTy \
                   (legacy.Unread$.size)";
     refused("CaughtStub", "caught", caught);
+    let nested = "a macro implementation the VM cannot run: a macro call in a macro implementation read \
+                  from TASTy (legacy.Here$.lineImpl)";
+    refused("ReachedNested", "reached", nested);
+    let defaulted = "a Java member with code (legacy.Defaulted.name) (legacy.Defaulted)";
+    refused("JavaDefault", "defaulted", defaulted);
+    refused(
+        "JavaClass",
+        "counted3",
+        "a macro implementation read from TASTy: a Java class with code (legacy.Counted)",
+    );
+    refused(
+        "JavaGeneric",
+        "mapped",
+        "a macro implementation read from TASTy: a generic Java interface (legacy.Mapper)",
+    );
 }
 
 #[test]
