@@ -28,6 +28,13 @@ impl Typer<'_> {
         self.missing(id, name, Some(applied), ctx)
     }
 
+    /// The tree of identifier `id` named `name`, a function whose type names no class with
+    /// constructor proxies: the error of `typeChecks` code, else refused.
+    pub fn no_proxy(&mut self, id: NodeId, name: TName, ctx: Ctx) -> TNodeId {
+        let unbound = self.unbound_in_checked_code(id, name, ctx);
+        unbound.unwrap_or_else(|| self.unsupported(id, "constructor proxy"))
+    }
+
     /// `MissingIdent` for `id` named `name`, the function of the applications around it if
     /// `called`, to arguments if `called` holds `true`.
     fn missing(&mut self, id: NodeId, name: TName, called: Option<bool>, ctx: Ctx) -> Option<TNodeId> {
