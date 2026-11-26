@@ -623,6 +623,7 @@ impl<'a> Typer<'a> {
             return self.unsupported(id, "nesting too deep");
         }
         self.depth += 1;
+        let capture = self.unadapted_capture(id);
         self.type_uniques(id);
         let outer = self.u.set_comparison_owner(Some(ctx.owner));
         let nulls = self.null_mode(ctx);
@@ -663,6 +664,9 @@ impl<'a> Typer<'a> {
             self.settle_type(tree, inner);
         }
         let tree = self.structural_call(tree, inner);
+        if let Some(proto) = capture {
+            self.capture_unadapted((id, tree), proto);
+        }
         let adapted = self.adapt(tree, pt, ctx);
         let adapted = self.structural_call(adapted, inner);
         self.locked_vars = locked;

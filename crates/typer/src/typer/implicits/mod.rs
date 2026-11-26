@@ -36,4 +36,4 @@ pub use false_deps::method_without_false_deps;
 pub use fit_memos::FitMemos;
 pub use history::{History, Snapshot};
 pub use search::is_misfit;
-pub use views::{Goal, QualifierView, Viewed};
+pub use views::{Goal, QualifierView, Viewed, is_plain_arg};

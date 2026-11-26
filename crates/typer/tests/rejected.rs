@@ -769,6 +769,38 @@ fn conversions_to_protected_jdk_and_public_members_are_ambiguous() {
 }
 
 #[test]
+fn arguments_erroneous_by_themselves_try_no_view_on_the_qualifier() {
+    let classes = "import scala.language.implicitConversions\n\
+                   class A { def q(x: Option[Int], y: Int) = 0; def m(x: A, y: Int) = 0 }\n\
+                   class B { def q(x: Option[String], y: String) = 1; def m(x: B, y: String) = 1 }\n\
+                   object A { implicit def toB(a: A): B = B() }\n";
+    let inner = format!("{classes}val r = A().q(Some(\"x\"), \"s\")\n");
+    let in_block = format!("{classes}def side() = 1\nval r = A().q({{ side(); Some(\"x\") }}, \"s\")\n");
+    let branch = format!("{classes}val b = B()\nval r = A().m(if b.m(b, \"\") > 0 then b else b, \"s\")\n");
+    let outside = format!("{classes}def side() = 1\nval r = A().q({{ side(); None }}, \"s\")\n");
+    check(&[(inner.as_str(), ""), (&in_block, "")], &[branch.as_str(), &outside]);
+}
+
+/// `{ val v = 5; v }` typed against `Long` is a `Long`, which dotty keeps for the view's `Any`,
+/// also after the expected type `?T` of `id` got a bound; `List.empty` typed against `List[?T]`
+/// is kept with the instance of its own variable, as dotty does.
+#[test]
+fn a_view_on_the_qualifier_keeps_arguments_typed_after_constraints_changed() {
+    if universe().is_none() {
+        return;
+    }
+    let text = "import scala.language.implicitConversions\n\
+                class A { def f(x: Long, y: Int): Long = 0L; def q[T](x: List[T], y: Int) = 0 }\n\
+                class B { def f(x: Any, y: String): Any = x; def q(x: Any, y: String) = 1 }\n\
+                object A { implicit def toB(a: A): B = B() }\ndef id[T](t: T): T = t\n\
+                val direct = A().f({ val v = 5; v }, \"s\")\n\
+                val nested = id(A().f({ val v = 5; v }, \"s\"))\n\
+                val fresh = A().q({ val v = 5; List.empty }, \"s\")\n\
+                val inner = id(A().q({ val v = List.empty; v }, \"s\"))\n";
+    assert_eq!(outcome(text), Ok(()), "{text}");
+}
+
+#[test]
 fn checks_of_single_constructs() {
     check(
         &[

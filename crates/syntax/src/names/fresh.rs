@@ -15,6 +15,13 @@ pub struct FreshNames {
 #[derive(Clone)]
 pub struct FreshCounters(Counters);
 
+impl FreshCounters {
+    /// Tells whether `self` and `other` are copies of the same counters, no name made between.
+    pub fn is_copy_of(&self, other: &FreshCounters) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
 /// The counters of each file, shared between copies until changed.
 type Counters = Arc<Vec<Arc<FileCounters>>>;
 
