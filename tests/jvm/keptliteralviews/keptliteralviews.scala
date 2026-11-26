@@ -2,13 +2,19 @@
 // qualifier: the arguments stay typed against the failed member's parameter types.
 import scala.language.implicitConversions
 
+case class KW[T](x: T)
+
 class KA:
   def f(x: Long, y: Int): Long = 0L
   def p[T](x: T, y: Int): String = "KA.p"
+  def g[T](x: Long, t: T, y: Int): T = t
+  def w(x: KW[Long], y: Int): Long = 0L
 
 class KB:
   def f(x: Any, y: String): Any = x
   def p(x: Any, y: String): String = s"KB.p ${x.getClass.getName} $x $y"
+  def g(x: Any, t: Any, y: String): String = x.getClass.getName
+  def w(x: Any, y: String): String = x.asInstanceOf[KW[?]].x.getClass.getName
 
 object KA:
   implicit def toKB(a: KA): KB = KB()
@@ -27,3 +33,9 @@ def kside(i: Int): Unit = println(s"side $i")
   println(kid(KA().p({ kside(7); 4L }, "t")))
   println(kshow(kid(KA().f({ val v = 5; v }, "s"))))
   println(kid(KA().p(List(1), "u")))
+  println(kshow(kid(KA().f(kid(5), "s"))))
+  println(kid(KA().w(KW(5), "s")))
+  println(KA().g(5, 1, "s"))
+  println(kid(KA().g(5, 1, "s")))
+  println(kshow(kid(KA().f(KA().f(5, "s").toString.length, "t"))))
+  println(kid(KA().p({ val l = List(5); l.head }, "v")))

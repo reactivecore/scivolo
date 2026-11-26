@@ -32,13 +32,14 @@ pub struct TyperMark {
     counters: FreshCounters,
 }
 
-/// The arguments of a call typed while the call was tried, as the first change of the trial:
-/// the state after, and the trees under them that typing defined nothing for.
+/// The arguments of a call typed while it was tried: the states around, the trees under them
+/// that typing defined nothing for, and whether constraints changed between them.
 pub struct TrialArgs {
     pub before: TyperMark,
     pub after: TyperMark,
     pub typed: Vec<Option<TNodeId>>,
     pub fresh: Vec<NodeId>,
+    pub gaps: bool,
 }
 
 impl CallTrial {
@@ -76,37 +77,44 @@ impl CallTrial {
 
     /// Undoes what typing the call to the arguments of `proto` did, the definitions entered
     /// under them forgotten; if `start_keeping_args` or `start_keeping_unadapted` began the trial
-    /// and typing the arguments was its first change, only what came after that. If only
-    /// constraints changed before the arguments, as the callee's type parameters or a bound of an
-    /// outer variable from the expected result, keeps the arguments when typing them constrained
-    /// only variables of the trial and their trees mention none.
+    /// and typing the arguments was its first change, only what came after that; if constraints
+    /// changed before or between them, as for `id(a.f(5, "s"))`, all the trial's constraints but
+    /// the instances its variables got (dotty keeps the arguments, drops the trial's constraint).
     pub fn undo(self, t: &mut Typer<'_>, proto: usize) {
         let unadapted = t.late_views.unadapted.remove(&proto).and_then(|u| u.finished(&self.proto.args));
         let kept = t.late_views.trials.remove(&proto).flatten();
-        let Some((args, state)) = unadapted.or(kept).and_then(|a| self.kept_state(t, a)) else {
+        let args = unadapted.or(kept).filter(|a| a.before.is_same_but_constraint(&self.state));
+        let Some(args) = args.filter(|a| self.keeps_constraint(t, a)) else {
             self.state.restore(t);
             t.protos[proto] = self.proto;
             t.forget_definitions(self.fresh);
             return;
         };
-        state.restore(t);
+        TyperMark { constraint: t.constraint.attempt(), ..args.after }.restore(t);
         t.protos[proto] = FunProto { typed: Some(args.typed), ..self.proto };
         t.forget_definitions(args.fresh);
         t.late_views.kept.insert(proto);
     }
 
-    /// Gives `args` with the state an undo keeping them restores, if they may be kept.
-    fn kept_state(&self, t: &mut Typer<'_>, args: TrialArgs) -> Option<(TrialArgs, TyperMark)> {
-        if args.before.is_same(&self.state) {
-            let after = args.after.clone();
-            return Some((args, after));
+    /// Takes the constraint back to after `args` and tells whether they may be kept: if
+    /// constraints changed before or between them, their trees mention no variable left open by
+    /// the trial or changed by them, and, with changes between, none is a method not applied yet.
+    fn keeps_constraint(&self, t: &mut Typer<'_>, args: &TrialArgs) -> bool {
+        let (trial, before, after) = (self.state.constraint, args.before.constraint, args.after.constraint);
+        t.constraint.abandon(after);
+        if !args.gaps && before == trial {
+            return true;
         }
-        let trial = self.state.constraint;
-        let own = args.before.is_same_but_constraint(&self.state)
-            && t.constraint.changes_only_new_vars(trial, (args.before.constraint, args.after.constraint))
-            && !args.typed.iter().flatten().any(|&a| t.mentions_vars_since(trial, a));
-        let state = TyperMark { constraint: trial, ..args.after.clone() };
-        own.then_some((args, state))
+        let Some(changed) = t.constraint.older_vars_changed(trial, (before, after)) else { return false };
+        let typed = args.typed.iter().flatten();
+        if typed.clone().any(|&a| t.mentions_vars_since((trial, &changed), a))
+            || args.gaps && typed.clone().any(|&a| t.is_method_typed(a))
+        {
+            return false;
+        }
+        t.constraint.keep_instances((trial, after));
+        t.constraint.abandon(trial);
+        true
     }
 }
 
@@ -128,7 +136,7 @@ impl Typer<'_> {
             let p = &self.protos[proto];
             let args: Vec<NodeId> = p.args.iter().chain(p.dual.iter().flatten()).copied().collect();
             let fresh = self.undefined_trees(&args);
-            let args = TrialArgs { before, after, typed: typed.clone(), fresh };
+            let args = TrialArgs { before, after, typed: typed.clone(), fresh, gaps: false };
             self.late_views.trials.insert(proto, Some(args));
         }
         Ok(typed)
@@ -172,13 +180,13 @@ impl TyperMark {
         self.diags == before.diags && self.unsupported == before.unsupported
     }
 
-    /// Tells whether nothing a trial undoes changed between `self` and `other`.
-    pub fn is_same(&self, other: &TyperMark) -> bool {
-        self.constraint == other.constraint && self.is_same_but_constraint(other)
+    /// Tells whether constraints changed between `before` and `self`.
+    pub fn constrained_since(&self, before: &TyperMark) -> bool {
+        self.constraint != before.constraint
     }
 
     /// Tells whether nothing a trial undoes but constraints changed between `self` and `other`.
-    fn is_same_but_constraint(&self, other: &TyperMark) -> bool {
+    pub fn is_same_but_constraint(&self, other: &TyperMark) -> bool {
         let lazies = |m: &TyperMark| -> Vec<_> {
             m.dictionary.0.iter().map(|l| (l.tpe, l.number, l.rhs, l.refs.len())).collect()
         };

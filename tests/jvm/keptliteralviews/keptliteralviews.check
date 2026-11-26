@@ -5,3 +5,9 @@ side 7
 KB.p java.lang.Long 4 t
 java.lang.Long
 KB.p scala.collection.immutable.$colon$colon List(1) u
+java.lang.Long
+java.lang.Long
+java.lang.Long
+java.lang.Long
+java.lang.Integer
+KB.p java.lang.Integer 5 v

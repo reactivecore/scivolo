@@ -43,11 +43,22 @@ impl Constraint {
         self.log.extend(older);
     }
 
-    /// Tells whether the changes from `a` to `b`, a later state, concern only variables made since
-    /// `trial` and let no local symbol escape.
-    pub fn changes_only_new_vars(&self, trial: Attempt, (a, b): (Attempt, Attempt)) -> bool {
-        let changed = self.log.get(a.mark.0..b.mark.0);
-        a.escaped == b.escaped && changed.is_some_and(|c| c.iter().all(|&(i, _)| i >= trial.vars))
+    /// Lists the variables made before `trial` that changed from `a` to `b`, a later state, if no
+    /// local symbol escaped meanwhile.
+    pub fn older_vars_changed(&self, trial: Attempt, (a, b): (Attempt, Attempt)) -> Option<Vec<VarId>> {
+        let changed = self.log.get(a.mark.0..b.mark.0).filter(|_| a.escaped == b.escaped)?;
+        Some(changed.iter().filter(|&&(i, _)| i < trial.vars).map(|&(i, _)| VarId(i as u32)).collect())
+    }
+
+    /// Keeps the instances of the variables made from `a` to `b`, the current state, from being
+    /// undone by abandoning `a` or an earlier attempt.
+    pub fn keep_instances(&mut self, (a, b): (Attempt, Attempt)) {
+        debug_assert!(b.mark.0 == self.log.len());
+        let changed: Vec<_> = self.log.drain(a.mark.0..).collect();
+        let vars = &self.vars;
+        let made = a.vars..b.vars;
+        self.log
+            .extend(changed.into_iter().filter(|&(i, _)| !made.contains(&i) || vars[i].instance.is_none()));
     }
 
     /// Tells whether `v` was made since `a`.
@@ -134,5 +145,21 @@ mod tests {
         assert_eq!(c.instance(instantiated), Some(tasty::ANY));
         assert!(c.is_pending(outer));
         assert_eq!(c.pending_from(0).collect::<Vec<_>>(), [outer, kept]);
+    }
+
+    #[test]
+    fn kept_instances_survive_an_abandoned_attempt_and_open_variables_do_not() {
+        let (mut c, mut u) = (Constraint::default(), Universe::empty());
+        let outer = var(&mut c, &mut u);
+        let a = c.attempt();
+        let instantiated = var(&mut c, &mut u);
+        let open = var(&mut c, &mut u);
+        c.instantiate(instantiated, tasty::ANY);
+        c.instantiate(outer, tasty::ANY);
+        c.keep_instances((a, c.attempt()));
+        c.abandon(a);
+        assert_eq!(c.instance(instantiated), Some(tasty::ANY));
+        assert!(!c.is_pending(open));
+        assert_eq!(c.pending_from(0).collect::<Vec<_>>(), [outer]);
     }
 }

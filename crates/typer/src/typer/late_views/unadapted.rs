@@ -9,18 +9,20 @@ use crate::constraint::attempt::Attempt;
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use syntax::ast::{NodeId, Tree};
-use tasty::TypeId;
+use tasty::{Type, TypeId, TypeVars, VarId};
 
 /// The arguments of a call of one method typed while the call is tried, in their order, each as
 /// it was before its adaptation: the state before the first and before the last's adaptation,
-/// and the trees under the arguments that typing defined nothing for then; broken once an
-/// argument reported something, changed the state after the one before, or was typed otherwise.
+/// the trees under the arguments that typing defined nothing for then, and whether constraints
+/// changed between them; broken once an argument reported something, changed more than
+/// constraints after the one before, or was typed otherwise.
 #[derive(Default)]
 pub struct Unadapted {
     first: Option<TyperMark>,
     last: Option<TyperMark>,
     typed: Vec<(NodeId, TNodeId)>,
     fresh: Vec<NodeId>,
+    gaps: bool,
     broken: bool,
 }
 
@@ -54,7 +56,7 @@ impl Unadapted {
             return None;
         }
         let typed = self.typed.into_iter().map(|(_, t)| Some(t)).collect();
-        Some(TrialArgs { before, after, typed, fresh: self.fresh })
+        Some(TrialArgs { before, after, typed, fresh: self.fresh, gaps: self.gaps })
     }
 }
 
@@ -104,9 +106,10 @@ impl Typer<'_> {
         let captured = self.late_views.captured.take();
 
         let Some(u) = self.late_views.unadapted.get_mut(&proto) else { return arg };
-        let follows = u.last.as_ref().is_none_or(|last| before.is_same(last));
+        let follows = u.last.as_ref().is_none_or(|last| before.is_same_but_constraint(last));
         match captured {
             Some(c) if c.arg == a && follows && c.mark.reports_nothing_since(&before) => {
+                u.gaps |= u.last.as_ref().is_some_and(|last| before.constrained_since(last));
                 u.first.get_or_insert(before);
                 u.typed.push((a, c.tree));
                 u.last = Some(c.mark);
@@ -129,19 +132,34 @@ impl Typer<'_> {
         self.late_views.captured = Some(Captured { arg, tree, mark: TyperMark::take(self), fresh });
     }
 
-    /// Tells whether the type of `tree` or of a tree under it mentions a variable made since `a`.
-    pub fn mentions_vars_since(&mut self, a: Attempt, tree: TNodeId) -> bool {
-        let types = self.tpd.fold(Vec::new(), tree, &mut |mut v, n| {
+    /// Tells whether the type of `tree` or of a tree under it mentions, also through instances, a
+    /// variable made since `a` and not instantiated, or one of `changed`.
+    pub fn mentions_vars_since(&mut self, (a, changed): (Attempt, &[VarId]), tree: TNodeId) -> bool {
+        let mut types = self.tpd.fold(Vec::new(), tree, &mut |mut v, n| {
             v.extend(self.tpd.get(n).tpe);
             v
         });
-        let mut found = false;
-        for tpe in types {
+        let (mut seen, mut found) = (Vec::new(), false);
+        while let Some(tpe) = types.pop() {
             self.u.map_type(tpe, &mut |u, part| {
-                found |= u.var(part).is_some_and(|v| self.constraint.made_since(a, v));
+                if let Some(v) = u.var(part).filter(|v| !seen.contains(v)) {
+                    seen.push(v);
+                    match self.constraint.instance(v) {
+                        _ if changed.contains(&v) => found = true,
+                        Some(inst) => types.push(inst),
+                        None => found |= self.constraint.made_since(a, v),
+                    }
+                }
                 None
             });
         }
         found
+    }
+
+    /// Tells whether `tree` is a method or polymorphic method not applied yet.
+    pub fn is_method_typed(&mut self, tree: TNodeId) -> bool {
+        let tpe = self.zonk(self.tpd.tpe(tree));
+        let info = self.method_info(tpe).unwrap_or(tpe);
+        matches!(self.u.ty(info), Type::Method { .. } | Type::Poly { .. })
     }
 }

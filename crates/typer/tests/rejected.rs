@@ -761,9 +761,9 @@ fn arguments_erroneous_by_themselves_try_no_view_on_the_qualifier() {
 
 /// `{ val v = 5; v }` typed against `Long` is a `Long`, which dotty keeps for the view's `Any`,
 /// also after the expected type `?T` of `id` got a bound; `List.empty` typed against `List[?T]`
-/// mentions a variable of the failed call, so it is not kept, and typing it again is refused.
+/// is kept with the instance of its own variable, as dotty does.
 #[test]
-fn a_view_on_the_qualifier_refuses_arguments_it_cannot_keep() {
+fn a_view_on_the_qualifier_keeps_arguments_typed_after_constraints_changed() {
     if universe().is_none() {
         return;
     }
@@ -772,11 +772,10 @@ fn a_view_on_the_qualifier_refuses_arguments_it_cannot_keep() {
                 class B { def f(x: Any, y: String): Any = x; def q(x: Any, y: String) = 1 }\n\
                 object A { implicit def toB(a: A): B = B() }\ndef id[T](t: T): T = t\n\
                 val direct = A().f({ val v = 5; v }, \"s\")\n\
-                val nested = id(A().f({ val v = 5; v }, \"s\"))\n";
+                val nested = id(A().f({ val v = 5; v }, \"s\"))\n\
+                val fresh = A().q({ val v = 5; List.empty }, \"s\")\n\
+                val inner = id(A().q({ val v = List.empty; v }, \"s\"))\n";
     assert_eq!(outcome(text), Ok(()), "{text}");
-    let fresh = format!("{text}val fresh = A().q({{ val v = 5; List.empty }}, \"s\")\n");
-    let got = outcome(&fresh).expect_err(&fresh);
-    assert!(got.starts_with("unsupported"), "{fresh}: {got}");
 }
 
 #[test]
