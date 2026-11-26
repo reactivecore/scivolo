@@ -24,9 +24,8 @@ several threads.
   orders of hash maps.
 - **Merge in file order**: class files, TASTy and warnings in the order of the files; of several
   refusals or panics, the first in file order reaches the caller.
-- **Threads**: `std::thread::scope` with a fixed number of workers that take the next file
-  index from an atomic counter and keep their results until the merge; a named stack size; no
-  locks around the universe.
+- **Threads**: a fixed number of scoped worker threads per stage, no thread pool kept between
+  stages, no locks around the universe.
 - **One code path**: one thread runs the same tasks inline, one after the other; so does the
   browser build (`crates/web`).
 - **Thread count**: `scivolo-jvm --threads N`, else dotty's `-Ybackend-parallelism N`, else 1 as
@@ -48,5 +47,5 @@ several threads.
 - A stage on forks recomputes per file the memos the base lacks; the stages before it must
   leave the base complete enough that a fork's additions stay small.
 - Output identity holds by construction only for stages on forks; `just par-check` guards each.
-- `--threads` beyond 1 changes nothing until a stage runs on forks, but for writing the class
-  files of an output directory.
+- A task runs on a worker's stack with more threads and on the caller's with one, so a stage
+  moved onto forks needs the same stack depth on both.

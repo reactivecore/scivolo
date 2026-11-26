@@ -20,15 +20,26 @@ type Outcome<T> = Result<T, Box<dyn Any + Send>>;
 /// the other. Otherwise `threads` workers (no more than there are tasks) take the next index
 /// from a shared counter until none is left, on scoped threads with `WORKER_STACK` each.
 ///
-/// A task that panics does not stop the others; once all have run, the panic of the first such
-/// task in index order is raised again on the calling thread, as running them inline would
-/// raise it. A refusal is a result like any other: of `Result`s, `collect` into
-/// `Result<Vec<_>, _>` gives the first refusal in index order.
+/// A task that panics does not stop the others, on any number of threads; once all have run,
+/// the panic of the first such task in index order is raised again on the calling thread. A
+/// refusal is a result like any other: of `Result`s, `collect` into `Result<Vec<_>, _>` gives the
+/// first refusal in index order.
 pub fn run_indexed<T: Send>(threads: usize, tasks: usize, task: impl Fn(usize) -> T + Sync) -> Vec<T> {
-    if threads <= 1 || tasks <= 1 {
-        return (0..tasks).map(task).collect();
-    }
+    let run = |i: usize| catch_unwind(AssertUnwindSafe(|| task(i)));
+    let outcomes = match threads <= 1 || tasks <= 1 {
+        true => (0..tasks).map(run).collect(),
+        false => on_workers(threads, tasks, run),
+    };
+    outcomes.into_iter().map(|o| o.unwrap_or_else(|p| resume_unwind(p))).collect()
+}
 
+/// Runs `run` on each index of `0..tasks` on `threads` scoped workers and returns the outcomes
+/// in index order.
+fn on_workers<T: Send>(
+    threads: usize,
+    tasks: usize,
+    run: impl Fn(usize) -> Outcome<T> + Sync,
+) -> Vec<Outcome<T>> {
     let next = AtomicUsize::new(0);
     let work = || {
         let mut done: Vec<(usize, Outcome<T>)> = Vec::new();
@@ -37,7 +48,7 @@ pub fn run_indexed<T: Send>(threads: usize, tasks: usize, task: impl Fn(usize) -
             if i >= tasks {
                 return done;
             }
-            done.push((i, catch_unwind(AssertUnwindSafe(|| task(i)))));
+            done.push((i, run(i)));
         }
     };
     let finished: Vec<Vec<(usize, Outcome<T>)>> = std::thread::scope(|scope| {
@@ -53,14 +64,14 @@ pub fn run_indexed<T: Send>(threads: usize, tasks: usize, task: impl Fn(usize) -
     for (i, outcome) in finished.into_iter().flatten() {
         slots[i] = Some(outcome);
     }
-    let outcome = |slot: Option<Outcome<T>>| slot.expect("every task ran");
-    slots.into_iter().map(|slot| outcome(slot).unwrap_or_else(|p| resume_unwind(p))).collect()
+    slots.into_iter().map(|slot| slot.expect("every task ran")).collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::run_indexed;
     use std::panic::catch_unwind;
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     #[test]
     fn results_in_index_order() {
@@ -83,8 +94,10 @@ mod tests {
     #[test]
     fn first_panic_in_index_order() {
         for threads in [1, 2, 8] {
+            let ran = AtomicUsize::new(0);
             let panicked = catch_unwind(|| {
                 run_indexed(threads, 40, |i| {
+                    ran.fetch_add(1, Ordering::Relaxed);
                     if i == 5 || i == 30 {
                         std::panic::panic_any(i);
                     }
@@ -93,6 +106,7 @@ mod tests {
             });
             let payload = panicked.expect_err("a task panicked");
             assert_eq!(payload.downcast_ref::<usize>(), Some(&5), "{threads} threads");
+            assert_eq!(ran.into_inner(), 40, "every task runs on {threads} threads");
         }
     }
 }
