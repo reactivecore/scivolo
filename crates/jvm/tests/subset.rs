@@ -11,11 +11,12 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// The Scala files of the program, as given on the command line from the repository root.
-const SCALA: [&str; 5] = [
+const SCALA: [&str; 6] = [
     "tests/jvm/subset/Shapes.scala",
     "tests/jvm/subset/Lib.scala",
     "tests/jvm/subset/Macros.scala",
     "tests/jvm/subset/Traits.scala",
+    "tests/jvm/subset/Derive.scala",
     MAIN,
 ];
 
@@ -152,7 +153,8 @@ fn has_java() -> bool {
 /// its own old classes there and once without them, writes the full compile's classes: a sealed
 /// hierarchy and its exhaustive match, companions, enums, case classes with defaults, an inline
 /// method with an inline accessor, top-level definitions with inline and transparent matches,
-/// opaque types, givens, a macro definition and a Java class.
+/// opaque types, givens, a macro definition, a Java class, traits with fields mixed in, value
+/// classes, mirrors and derivation, exports, protected members and a package object.
 #[test]
 fn files_compiled_alone_write_the_classes_of_the_full_compile() {
     if !has_java() {

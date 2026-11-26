@@ -13,3 +13,6 @@ n:item3/1 n:item3/2 2 3
 5
 k@4 6 8
 true
+2 List(left, right)
+2 1
+2 #5 18 boxed 3

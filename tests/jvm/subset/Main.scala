@@ -1,5 +1,7 @@
 package subset
 
+import scala.deriving.Mirror
+
 object Main:
   def name(s: Shape): String = s match
     case Circle(r) => s"circle $r"
@@ -32,6 +34,14 @@ object Main:
     given Point = Point(4, 5)
     println(s"${Registry.Entry("k").describe} ${Registry.sum(1, 2, 3)} ${Registry.lazily(4)}")
     println(Point(1, 2) == Point(1, 2))
+    val arity = summon[Arity[Pair]]
+    println(s"${arity.arity} ${arity.names}")
+    val sum = implicitly[Mirror.SumOf[Shape]]
+    println(s"${sum.ordinal(Dot)} ${sum.ordinal(Rect(1.0))}")
+    println(s"${pick(true) + 1} ${display(5)} ${Peeker().look} ${Exports.get} ${legacy.bump(1)}")
+
+class Peeker extends Box[Int](9):
+  def look: Int = peek + content
 
 class Item(id: Int) extends Base(id, "a", "b") with Named:
   def name: String = s"item$id"
