@@ -71,6 +71,9 @@ fn erasure_of_unions_and_intersections() {
     let dotty = [
         ("java.lang.String | scala.Null", class("java.lang.String")),
         ("scala.Nothing | scala.Int", Erased::Prim('i')),
+        ("scala.Unit | scala.Null", class("scala.runtime.BoxedUnit")),
+        ("scala.Unit | scala.Null | scala.Unit", class("scala.runtime.BoxedUnit")),
+        ("scala.Unit | scala.Null | java.lang.String", class("java.lang.Object")),
         ("scala.Int | java.lang.String", class("java.lang.Object")),
         ("scala.Int | scala.Long", class("java.lang.Object")),
         ("1 | 2", Erased::Prim('i')),
@@ -323,4 +326,19 @@ fn long_nested_names_are_compactified() {
         format!("Outer${}$$$$872eb7f121463feb73835a2654de0b8$$$${}", "x".repeat(52), "x".repeat(58));
     assert_eq!(u.binary_name(inner), format!("p.{compact}"));
     assert_eq!(u.expanded_binary_name(inner), format!("p.Outer${long}x"));
+}
+
+#[test]
+fn substitution_collapses_union_parts_in_linear_time() {
+    let mut u = Universe::empty();
+    let (binder, other) = (Binder(FileId(u32::MAX), 1), Binder(FileId(u32::MAX), 2));
+    let parts: Vec<_> = (0..64).map(|i| u.intern_type(Type::Param(other, i))).collect();
+    let union = |u: &mut Universe, first: TypeId| {
+        parts[1..].iter().fold(first, |t, &p| u.intern_type(Type::Or(t, p, false)))
+    };
+    let t = u.intern_type(Type::Param(binder, 0));
+    let t_or_first = u.intern_type(Type::Or(t, parts[0], false));
+    let with_t = union(&mut u, t_or_first);
+    let expected = union(&mut u, parts[0]);
+    assert_eq!(u.subst(with_t, binder, &[], &[parts[0]]), expected);
 }

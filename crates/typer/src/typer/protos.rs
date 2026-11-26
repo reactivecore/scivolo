@@ -23,6 +23,7 @@ pub enum Pt {
 
 /// The arguments of an application, typed once when overloading needs their types, but for
 /// functions left for the chosen alternative (dotty's `FunProto`).
+#[derive(Clone)]
 pub struct FunProto {
     pub args: Vec<NodeId>,
     pub ctx: Ctx,

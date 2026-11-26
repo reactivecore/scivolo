@@ -4,7 +4,8 @@
 //! The expected result type of an application: the result approximated and constrained by it
 //! (dotty's `resultTypeApprox`, `constrainResult`), normalized for comparing with it (`normalize`).
 
-use super::dependent_params::{clause_param, mentions_clause_params, substituted};
+use super::dependent_params::{clause_param, mentions_clause_params};
+use super::param_substitution::substituted;
 use super::{Pt, Typer};
 use tasty::{Binder, NameId, SymbolId, Type, TypeId, TypeVars};
 

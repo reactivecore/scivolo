@@ -10,7 +10,7 @@ use super::case_members::existing_def;
 use super::enum_values::is_enum_value;
 use super::from_product::from_product;
 use super::sum_mirrors::{ChildRefs, enum_ordinal, is_generic_sum};
-use super::walk::subtrees;
+use super::unit_index::UnitIndex;
 use crate::definitions::{symbol, type_ref};
 use crate::symbols::has;
 use crate::{Lower, Result};
@@ -22,7 +22,7 @@ use typer::tpd::{TNodeId, Tree};
 /// The parent object class `class` gets and its members, at `span`'s point.
 pub fn mirror_support(
     l: &mut Lower,
-    root: TNodeId,
+    unit: &UnitIndex,
     class: SymbolId,
     span: Span,
 ) -> Result<Option<(SymbolId, Vec<TNodeId>)>> {
@@ -33,7 +33,7 @@ pub fn mirror_support(
         return Ok(None);
     }
     if let Some(kind) = l.tpd.anon_mirror(class) {
-        return anon_mirror_support(l, root, class, kind, span).map(Some);
+        return anon_mirror_support(l, unit, class, kind, span).map(Some);
     }
     if is_enum_value(l, class) {
         return Ok(Some((l.case_classes()?.mirror_singleton, Vec::new())));
@@ -44,11 +44,11 @@ pub fn mirror_support(
     if has(l.u, class, CASE) {
         return Ok(Some((l.case_classes()?.mirror_singleton, Vec::new())));
     }
-    let Some(linked) = linked_class(l, root, class) else { return Ok(None) };
+    let Some(linked) = linked_class(l, unit, class) else { return Ok(None) };
     let focus = Span::at(span.point());
     let is_enum = has(l.u, linked, SEALED) && has(l.u, linked, ENUM);
     let product = !is_enum && is_generic_product(l, linked);
-    if !is_enum && !product && !(has(l.u, linked, SEALED) && is_generic_sum(l, root, linked)) {
+    if !is_enum && !product && !(has(l.u, linked, SEALED) && is_generic_sum(l, unit, linked)) {
         return Ok(None);
     }
     let (mono, mono_ref) = mono_type(l, class, linked, focus);
@@ -59,7 +59,7 @@ pub fn mirror_support(
         (cc.mirror_product, from_product(l, class, linked, (mono_ref, false), focus)?)
     } else {
         let refs = (mono_ref, ChildRefs::Reachable);
-        (cc.mirror_sum, super::sum_mirrors::ordinal(l, root, (class, linked), refs, focus)?)
+        (cc.mirror_sum, super::sum_mirrors::ordinal(l, unit, (class, linked), refs, focus)?)
     };
     Ok(Some((parent, mono.into_iter().chain(method).collect())))
 }
@@ -149,19 +149,14 @@ fn reachable_prefix(l: &mut Lower, owner: Option<SymbolId>) -> Option<TypeId> {
     Some(l.u.intern_type(Type::This(class)))
 }
 
-/// The companion class of object class `class` of unit `root`; of a local one, the class of its
-/// name among the statements that define it (dotty's `companionNamed`).
-fn linked_class(l: &mut Lower, root: TNodeId, class: SymbolId) -> Option<SymbolId> {
+/// The companion class of object class `class` of the unit `unit` indexes; of a local one, the
+/// class of its name among the statements that define it (dotty's `companionNamed`).
+fn linked_class(l: &mut Lower, unit: &UnitIndex, class: SymbolId) -> Option<SymbolId> {
     let owner = l.u.symbol(class).owner?;
     if !l.u.symbol(owner).kind.is_term() {
         return l.u.companion_class(class);
     }
-    let name = tasty::module_name(&l.u.symbol(class).name)?.to_owned();
-    let defined_in = |l: &Lower, stats| l.tpd.items(stats).iter().any(|&s| l.tpd.sym(s) == Some(class));
-    let stats = subtrees(l.tpd, root).into_iter().find_map(|t| match *l.tpd.tree(t) {
-        Tree::Block { stats, .. } if defined_in(l, stats) => Some(l.tpd.items(stats).to_vec()),
-        _ => None,
-    })?;
+    let name = tasty::module_name(&l.u.symbol(class).name)?;
     let linked = |s: SymbolId| l.u.symbol(s).name == name && l.u.is_class(s) && !l.u.is_module_class(s);
-    stats.into_iter().filter_map(|s| l.tpd.sym(s)).find(|&s| linked(s))
+    l.tpd.items(unit.block_of(class)?).iter().filter_map(|&s| l.tpd.sym(s)).find(|&s| linked(s))
 }

@@ -6,6 +6,7 @@ use super::super::Typer;
 use super::super::did_you_mean::is_jdk;
 use super::super::paths::MAX_PATH_DEPTH;
 use crate::ctx::Ctx;
+use crate::symbols::Completion;
 use crate::tpd::TNodeId;
 use names::nme;
 use syntax::ast::Span;
@@ -82,8 +83,11 @@ fn overridden_in(t: &mut Typer<'_>, site: TypeId, bases: &[SymbolId], d: SymbolI
 
 /// The implicits import `i` makes visible, with the names they are visible under: implicit
 /// members by a wildcard, both by `given`, either by name; a wildcard import drops the names
-/// it renames.
+/// it renames. Recorded in `Typer::imported_implicits` once no imported class is completing.
 pub fn imported_implicits(t: &mut Typer<'_>, i: usize) -> Result<Vec<(Candidate, String)>, &'static str> {
+    if let Some(cands) = t.imported_implicits.get(&i) {
+        return Ok(cands.clone());
+    }
     let Some(info) = t.import_info(i) else { return Ok(Vec::new()) };
     let qual = info.qual;
     let names: Vec<(String, String)> =
@@ -111,7 +115,7 @@ pub fn imported_implicits(t: &mut Typer<'_>, i: usize) -> Result<Vec<(Candidate,
     for &class in &classes {
         for (name, _) in names.iter().filter(|(n, _)| !n.is_empty() && n != nme::WILDCARD) {
             for m in t.class_members(class, name) {
-                if matches!(t.syms.completions.get(&m), Some(crate::symbols::Completion::Completing(_))) {
+                if matches!(t.syms.completions.get(&m), Some(Completion::Completing(_))) {
                     return Err("implicit search through a definition being completed");
                 }
             }
@@ -119,6 +123,8 @@ pub fn imported_implicits(t: &mut Typer<'_>, i: usize) -> Result<Vec<(Candidate,
     }
     let wildcard = names.iter().any(|(n, _)| n == nme::WILDCARD);
     let givens = names.iter().any(|(n, _)| n.is_empty());
+    let completing = |t: &Typer<'_>, c| matches!(t.syms.completions.get(c), Some(Completion::Completing(_)));
+    let settled = !classes.iter().any(|c| completing(t, c));
     let mut out = Vec::new();
     let members: Vec<_> = classes.into_iter().flat_map(|c| implicit_members(t, c, true)).collect();
     for sym in members {
@@ -130,6 +136,9 @@ pub fn imported_implicits(t: &mut Typer<'_>, i: usize) -> Result<Vec<(Candidate,
         if !excluded && (named.is_some() || wild) {
             out.push((Candidate { sym, prefix: Some(qual) }, named.unwrap_or(name)));
         }
+    }
+    if settled {
+        t.imported_implicits.insert(i, out.clone());
     }
     Ok(out)
 }

@@ -8,8 +8,9 @@
 use super::Typer;
 use super::dependent_params::{
     applied_result, clause_param, has_false_dependency, mentions_clause_params, mentions_params,
-    mentions_params_except, singleton_args, substituted,
+    mentions_params_except, singleton_args,
 };
+use super::param_substitution::substituted;
 use crate::tpd::{TNodeId, Tree as T};
 use tasty::{Binder, Kind, NameId, SymbolId, Type, TypeId, TypeVars};
 

@@ -286,6 +286,7 @@ impl Universe {
                 let (lower, upper) = (Vec::new(), Vec::new());
                 let e = Entry { lo, hi, instance: None, lower, upper, level: 0, narrowed: true };
                 self.gadt_mut().set_entry(sym, e);
+                self.gadt_mut().set_narrowing();
             }
             None => self.gadt_mut().remove(sym),
         }

@@ -9,6 +9,14 @@ impl Typer<'_> {
     /// entered, as `val y` in `(x: Int) => { val y = x; y }`, so that typing them again defines
     /// them anew.
     pub fn forgetting_definitions<T>(&mut self, args: &[NodeId], f: impl FnOnce(&mut Self) -> T) -> T {
+        let fresh = self.undefined_trees(args);
+        let result = f(self);
+        self.forget_definitions(fresh);
+        result
+    }
+
+    /// Finds the trees under `args` that define no symbol yet.
+    pub fn undefined_trees(&self, args: &[NodeId]) -> Vec<NodeId> {
         let mut fresh = Vec::new();
         for &a in args {
             self.ast.for_each_tree(a, &mut |n| {
@@ -18,17 +26,18 @@ impl Typer<'_> {
                 true
             });
         }
+        fresh
+    }
 
-        let result = f(self);
-
-        for n in fresh {
+    /// Forgets the definitions entered for `trees`, so that typing them again defines them anew.
+    pub fn forget_definitions(&mut self, trees: Vec<NodeId>) {
+        for n in trees {
             if let Some(s) = self.syms.by_tree.remove(&n) {
                 self.syms.def_trees.remove(&s);
                 self.syms.param_trees.remove(&s);
                 self.syms.completions.remove(&s);
             }
         }
-        result
     }
 }
 

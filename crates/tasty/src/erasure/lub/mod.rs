@@ -6,6 +6,7 @@ use super::{Erased, object};
 use crate::tags::TRAIT;
 use crate::types::{Type, TypeId};
 use crate::{SymbolId, Universe};
+use rustc_hash::FxHashMap;
 
 impl Universe {
     /// The erasure of `a | b`: the other side for `Nothing`; `Object` beside a value class; the
@@ -13,29 +14,97 @@ impl Universe {
     /// alike; an array of the joined elements; the closest common base class of the erased sides;
     /// else `Object`.
     pub fn erase_or(&mut self, a: TypeId, b: TypeId) -> Erased {
-        let (ea, eb) = (self.erase(a), self.erase(b));
+        UnionErasure::default().erase_or(self, a, b)
+    }
+}
+
+/// The erasure of one union, each of its nested unions and their classes computed once.
+#[derive(Default)]
+struct UnionErasure {
+    erased: FxHashMap<TypeId, Erased>,
+    classes: FxHashMap<(TypeId, String), Option<SymbolId>>,
+}
+
+impl UnionErasure {
+    fn erase_or(&mut self, u: &mut Universe, a: TypeId, b: TypeId) -> Erased {
+        let (ea, eb) = (self.erase(u, a), self.erase(u, b));
         let null_stripped = |e: &Erased, null: &Erased| {
             *null == Erased::Null && matches!(e, Erased::Class(_) | Erased::Array(_))
         };
-        if self.pseudo_unions() && !null_stripped(&ea, &eb) && !null_stripped(&eb, &ea) {
+        if u.pseudo_unions() && !null_stripped(&ea, &eb) && !null_stripped(&eb, &ea) {
             return Erased::Class(crate::defn::PSEUDO_UNION_CLASS.into());
         }
-        if matches!((&ea, &eb), (Erased::Unit, Erased::Null) | (Erased::Null, Erased::Unit)) {
-            return Erased::boxed_unit();
+        let boxed_unit = Erased::boxed_unit();
+        let unit_or = |x: &Erased, y: &Erased| *x == Erased::Unit && (*y == Erased::Null || *y == boxed_unit);
+        if unit_or(&ea, &eb) || unit_or(&eb, &ea) {
+            return boxed_unit;
         }
         let nothing = ea == Erased::Nothing || eb == Erased::Nothing;
-        if !nothing && (self.is_value_class(a) || self.is_value_class(b)) {
+        if !nothing && (u.is_value_class(a) || u.is_value_class(b)) {
             return object();
         }
         if let (Erased::Class(na), Erased::Class(nb)) = (&ea, &eb)
             && ea != eb
         {
-            let (ca, cb) = (self.lub_class(a, na), self.lub_class(b, nb));
-            return self.erased_common_base(ca, cb);
+            let (ca, cb) = (self.lub_class(u, a, na), self.lub_class(u, b, nb));
+            return u.erased_common_base(ca, cb);
         }
-        self.erased_lub(ea, eb)
+        u.erased_lub(ea, eb)
     }
 
+    /// Erases `t` as `Universe::erase` does, a union once.
+    fn erase(&mut self, u: &mut Universe, t: TypeId) -> Erased {
+        let Type::Or(a, b, _) = *u.ty(t) else { return u.erase(t) };
+        if let Some(e) = self.erased.get(&t) {
+            return e.clone();
+        }
+        let e = self.erase_or(u, a, b);
+        self.erased.insert(t, e.clone());
+        e
+    }
+
+    /// The class of side `t` of a union, erased to class `name`: of the side `glb_side` picks of an
+    /// intersection, the common base of the sides of a union without a class, else the class
+    /// named `name`.
+    fn lub_class(&mut self, u: &mut Universe, t: TypeId, name: &str) -> Option<SymbolId> {
+        let key = (t, name.to_owned());
+        if let Some(&c) = self.classes.get(&key) {
+            return c;
+        }
+        let c = self.lub_class_once(u, t, name);
+        self.classes.insert(key, c);
+        c
+    }
+
+    fn lub_class_once(&mut self, u: &mut Universe, t: TypeId, name: &str) -> Option<SymbolId> {
+        let mut widened = u.widen(t);
+        while let Type::And(x, y) = *u.ty(widened) {
+            widened = u.glb_side(x, y);
+        }
+        let erases_to = |u: &mut Universe, c: SymbolId, name: &str| {
+            let t = u.intern_type(Type::Sym(None, c));
+            matches!(u.erase(t), Erased::Class(n) if n == name)
+        };
+        let mut side = |u: &mut Universe, s: TypeId| match self.erase(u, s) {
+            Erased::Class(n) => self.lub_class(u, s, &n).filter(|&c| erases_to(u, c, &n)),
+            _ => None,
+        };
+        let found = match (u.erased_class(widened), *u.ty(widened)) {
+            (None, Type::Or(x, y, _)) => match (side(u, x), side(u, y)) {
+                (Some(cx), Some(cy)) => u.common_base(cx, cy),
+                (cx, cy) => cx.or(cy),
+            }
+            .filter(|&c| erases_to(u, c, name)),
+            (found, _) => found,
+        };
+        found.or_else(|| {
+            let r = u.class_ref(name);
+            u.class_symbol(r)
+        })
+    }
+}
+
+impl Universe {
     /// The erasure of the `common_base` of `a` and `b`, else `Object`.
     fn erased_common_base(&mut self, a: Option<SymbolId>, b: Option<SymbolId>) -> Erased {
         match a.zip(b).and_then(|(a, b)| self.common_base(a, b)) {
@@ -63,37 +132,6 @@ impl Universe {
             }
             _ => object(),
         }
-    }
-
-    /// The class of side `t` of a union, erased to class `name`: of the side `glb_side` picks of an
-    /// intersection, the common base of the sides of a union without a class, else the class
-    /// named `name`.
-    fn lub_class(&mut self, t: TypeId, name: &str) -> Option<SymbolId> {
-        let mut widened = self.widen(t);
-        while let Type::And(x, y) = *self.ty(widened) {
-            widened = self.glb_side(x, y);
-        }
-        let erases_to = |u: &mut Self, c: SymbolId, name: &str| {
-            let t = u.intern_type(Type::Sym(None, c));
-            matches!(u.erase(t), Erased::Class(n) if n == name)
-        };
-        let side = |u: &mut Self, s: TypeId| match u.erase(s) {
-            Erased::Class(n) => u.lub_class(s, &n).filter(|&c| erases_to(u, c, &n)),
-            _ => None,
-        };
-        let named = |u: &mut Self, c: SymbolId| erases_to(u, c, name);
-        let found = match (self.erased_class(widened), *self.ty(widened)) {
-            (None, Type::Or(x, y, _)) => match (side(self, x), side(self, y)) {
-                (Some(cx), Some(cy)) => self.common_base(cx, cy),
-                (cx, cy) => cx.or(cy),
-            }
-            .filter(|&c| named(self, c)),
-            (found, _) => found,
-        };
-        found.or_else(|| {
-            let r = self.class_ref(name);
-            self.class_symbol(r)
-        })
     }
 
     /// The common base of `a` and `b` in dotty's `erasedLub`: of the bases of `a` but `Pure` that

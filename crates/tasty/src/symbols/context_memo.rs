@@ -1,5 +1,6 @@
 //! Results about types remembered while the universe and the context of comparisons stay the
-//! same: base types (dotty's `baseTypeCache`) and member types as seen from a prefix.
+//! same: base types (dotty's `baseTypeCache`) and member types as seen from a prefix (dotty's
+//! `PreDenotation.asSeenFrom` cache).
 
 use super::{SymbolId, Universe};
 use crate::{MatchTypeRules, NullMode};
@@ -47,9 +48,10 @@ struct MemoEffects {
 
 /// Runs `compute` for `key`, or gets what it gave for `key` in the same context, kept in the
 /// memo `memo` selects. A result is kept when computing it left the context as it was, made no
-/// binder, skolem or opaque lift, took no match type reduction and cut no base type short, and no
-/// refused reduction is recorded (`reductions_exhausted`); none is kept or used while a GADT
-/// constraint, a resolution or a reduction is in progress.
+/// binder, skolem or opaque lift, took no match type reduction and cut no base type short, no
+/// refused reduction is recorded (`reductions_exhausted`) and no GADT bound is narrowed (dotty's
+/// `baseTypeOf` skipping `record` while `gadt.isNarrowing`); none is kept or used while a
+/// resolution or a reduction is in progress.
 pub fn remembered<K: Hash + Eq, V: Copy>(
     u: &mut Universe,
     memo: fn(&mut Universe) -> &mut ContextMemo<K, V>,
@@ -66,7 +68,7 @@ pub fn remembered<K: Hash + Eq, V: Copy>(
 
     let before = effects(u);
     let found = compute(u);
-    if effects(u) == before && !u.reductions_exhausted {
+    if effects(u) == before && !u.reductions_exhausted && !u.gadt.is_narrowing() {
         let m = memo(u);
         if m.context != Some(context) {
             m.found.clear();
@@ -78,7 +80,7 @@ pub fn remembered<K: Hash + Eq, V: Copy>(
 }
 
 fn context(u: &Universe) -> Option<MemoContext> {
-    let free = u.gadt.is_empty() && u.resolving == 0 && u.reducing == 0;
+    let free = u.resolving == 0 && u.reducing == 0;
     free.then_some(MemoContext {
         generation: u.generation,
         owner: u.comparison_owner,

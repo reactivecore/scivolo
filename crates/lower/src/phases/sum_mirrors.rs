@@ -7,7 +7,7 @@
 use super::casts::class_named;
 use super::mirror_prefixes::{child_prefix, class_prefix};
 use super::mirrors::{has_mirror_method, is_generic_product, reachable_child_ref};
-use super::walk::class_defs;
+use super::unit_index::UnitIndex;
 use crate::definitions::{Known, type_ref};
 use crate::symbols::has;
 use crate::{Lower, Result};
@@ -18,11 +18,11 @@ use tasty::tags::{ABSTRACT, ENUM, SEALED, SYNTHETIC};
 use tasty::{Flags, SymbolId, Type, TypeId};
 use typer::tpd::{TNodeId, Tree};
 
-/// The children of sealed class `sealed` in unit `root` in the order of their definitions:
-/// classes, and objects by their values; of an enum, its cases; of the library, those its TASTy
-/// names; of `*:`, `Tuple1` to `Tuple22` (dotty's `adjustForTuple` makes them its children) by
-/// the start of their definitions in their own files (`Namer.addChild`).
-fn children(l: &mut Lower, root: TNodeId, sealed: SymbolId) -> Vec<SymbolId> {
+/// The children of sealed class `sealed` in the unit `unit` indexes in the order of their
+/// definitions: classes, and objects by their values; of an enum, its cases; of the library,
+/// those its TASTy names; of `*:`, `Tuple1` to `Tuple22` (dotty's `adjustForTuple` makes them its
+/// children) by the start of their definitions in their own files (`Namer.addChild`).
+fn children(l: &mut Lower, unit: &UnitIndex, sealed: SymbolId) -> Vec<SymbolId> {
     if has(l.u, sealed, ENUM) {
         return typer::sealed::enum_cases(l.u, sealed);
     }
@@ -30,10 +30,7 @@ fn children(l: &mut Lower, root: TNodeId, sealed: SymbolId) -> Vec<SymbolId> {
         let referenced = |l: &mut Lower, t: TypeId| l.u.sym_of(t).or_else(|| l.u.resolve_ref(t));
         return types.into_iter().filter_map(|t| referenced(l, t)).collect();
     }
-    let classes: Vec<(u32, SymbolId)> = class_defs(l.tpd, root)
-        .into_iter()
-        .filter_map(|td| Some((l.tpd.span(td).start(), l.tpd.sym(td)?)))
-        .collect();
+    let classes = unit.classes();
     if l.is_known(sealed, Known::Pair) {
         let mut tuples: Vec<SymbolId> =
             (1..=22).filter_map(|n| class_named(l, &format!("scala.Tuple{n}"))).collect();
@@ -44,22 +41,22 @@ fn children(l: &mut Lower, root: TNodeId, sealed: SymbolId) -> Vec<SymbolId> {
         tuples.sort_by_cached_key(|&c| start_in_file(l, c));
         return tuples;
     }
-    typer::sealed::direct_children(l.u, sealed, &classes)
+    typer::sealed::direct_children(l.u, sealed, classes)
 }
 
-/// Whether sealed class `s` of unit `root` is a sum dotty gives a mirror (`isGenericSum`):
-/// abstract, with children, none anonymous, each visible from `s`, an object, a generic product
-/// or such a sum.
-pub fn is_generic_sum(l: &mut Lower, root: TNodeId, s: SymbolId) -> bool {
+/// Whether sealed class `s` of the unit `unit` indexes is a sum dotty gives a mirror
+/// (`isGenericSum`): abstract, with children, none anonymous, each visible from `s`, an object, a
+/// generic product or such a sum.
+pub fn is_generic_sum(l: &mut Lower, unit: &UnitIndex, s: SymbolId) -> bool {
     if !has(l.u, s, SEALED) || !(has(l.u, s, ABSTRACT) || l.u.is_trait(s)) {
         return false;
     }
-    let children = children(l, root, s);
+    let children = children(l, unit, s);
     !children.is_empty()
         && children.into_iter().all(|c| {
             let anonymous = l.u.symbol(c).name.starts_with(nme::ANON_CLASS);
             let visible = l.u.symbol(c).owner.is_some_and(|o| typer::sealed::visible_to_parent(l.u, s, o));
-            let fits = !l.u.is_class(c) || is_generic_product(l, c) || is_generic_sum(l, root, c);
+            let fits = !l.u.is_class(c) || is_generic_product(l, c) || is_generic_sum(l, unit, c);
             !anonymous && visible && fits
         })
 }
@@ -102,17 +99,18 @@ pub enum ChildRefs {
     ThroughPrefix,
 }
 
-/// `def ordinal(x$0: P): Int` of class `class` for sealed class `sealed` of unit `root`, `P` the
-/// type `param`, its cases referring to the children by `refs`; none if `class` has one.
+/// `def ordinal(x$0: P): Int` of class `class` for sealed class `sealed` of the unit `unit`
+/// indexes, `P` the type `param`, its cases referring to the children by `refs`; none if `class`
+/// has one.
 pub fn ordinal(
     l: &mut Lower,
-    root: TNodeId,
+    unit: &UnitIndex,
     (class, sealed): (SymbolId, SymbolId),
     (param, refs): (TypeId, ChildRefs),
     focus: Span,
 ) -> Result<Option<TNodeId>> {
     let cc = l.case_classes()?;
-    let children = children(l, root, sealed);
+    let children = children(l, unit, sealed);
     let int = l.u.class_ref(tasty::defn::INT);
     let binder = l.u.fresh_binder();
     let params = [(l.u.intern_name(&name_kinds::synthetic_param(0)), param)];

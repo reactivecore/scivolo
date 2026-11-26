@@ -12,6 +12,7 @@ use super::{Goal, ViewSearch, Viewed};
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use names::nme;
+use syntax::ast::NodeId;
 use syntax::config::Features;
 use tasty::{SymbolId, Type, TypeId};
 
@@ -37,15 +38,8 @@ impl Typer<'_> {
         ctx: Ctx,
     ) -> Option<QualifierView> {
         let Pt::Fun(proto) = pt else { return None };
-        let args = self.untupled_args(proto, syms).unwrap_or_else(|| self.protos[proto].args.clone());
+        let args = self.viewed_args((prefix, syms), name, proto, ctx)?;
         let arg_ctx = self.protos[proto].ctx;
-        if name == nme::CONSTRUCTOR
-            || self.protos[proto].typed.is_some()
-            || !args.iter().all(|&a| is_plain_arg(self.ast, a) && !self.is_sequence_arg(a))
-            || auto_tupled(self, (prefix, syms), args.len(), ctx)
-        {
-            return None;
-        }
         let (reported, uniques, counters) =
             (self.diags.items.len(), self.syms.uniques.clone(), self.fresh.counters());
         let ((fits, types), _, _) = self.forgetting_definitions(&args, |t| {
@@ -120,6 +114,27 @@ impl Typer<'_> {
             constrain_by_member(self, q, name, &types, ctx);
         }
         converted.map(QualifierView::Converted)
+    }
+
+    /// Finds the arguments of `proto` that `qualifier_view` checks `syms`, members `name` of
+    /// `prefix`, against: `None` if it tries no view for them, as for a constructor, arguments
+    /// typed before or not all literals or paths, or arguments auto-tupled.
+    pub fn viewed_args(
+        &mut self,
+        (prefix, syms): (TypeId, &[SymbolId]),
+        name: &str,
+        proto: usize,
+        ctx: Ctx,
+    ) -> Option<Vec<NodeId>> {
+        let args = self.untupled_args(proto, syms).unwrap_or_else(|| self.protos[proto].args.clone());
+        if name == nme::CONSTRUCTOR
+            || self.protos[proto].typed.is_some()
+            || !args.iter().all(|&a| is_plain_arg(self.ast, a) && !self.is_sequence_arg(a))
+            || auto_tupled(self, (prefix, syms), args.len(), ctx)
+        {
+            return None;
+        }
+        Some(args)
     }
 }
 

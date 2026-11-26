@@ -31,3 +31,28 @@ fn large_map_of_sets_of_constants() {
     let Some(steps) = steps(&text) else { return };
     assert!(steps < 20_000_000, "took {steps} steps");
 }
+
+/// Nested operators on `Int`s whose innermost argument is a `BigInt`, as `2 * (1 + (3 * big))`:
+/// each call fails before its qualifier is converted.
+#[test]
+fn nested_calls_failing_before_a_qualifier_view() {
+    let mut e = "big".to_owned();
+    for i in 0..8 {
+        e = format!("{} {} ({e})", i % 5 + 1, if i % 2 == 0 { "*" } else { "+" });
+    }
+    let text = format!("object Nested {{\n  val big = BigInt(5)\n  val n = {e}\n}}\n");
+    let Some(steps) = steps(&text) else { return };
+    assert!(steps < 400_000, "took {steps} steps");
+}
+
+/// A parameter typed by a union of a type parameter and 24 case classes and objects, erased
+/// within a time budget.
+#[test]
+fn wide_union_with_type_parameter() {
+    let classes: String = (0..12).map(|i| format!("case class C{i}(i: Int)\ncase object D{i}\n")).collect();
+    let parts: Vec<String> = (0..12).flat_map(|i| [format!("C{i}"), format!("D{i}.type")]).collect();
+    let text = format!("{classes}def f[T](x: T | {}): Int = 1\n", parts.join(" | "));
+    let start = std::time::Instant::now();
+    let Some(_) = steps(&text) else { return };
+    assert!(start.elapsed().as_secs() < 10, "took {:?}", start.elapsed());
+}

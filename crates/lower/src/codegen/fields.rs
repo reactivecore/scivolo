@@ -67,7 +67,7 @@ impl Gen<'_, '_> {
         let pos = if pos == self.no_pos { class_pos } else { pos };
         let mutable = has(self.l.u, f, MUTABLE);
         let attrs = match () {
-            _ if self.l.lazy_fields.iter().any(|lazy| lazy.field == f) => vec![Attr::Volatile],
+            _ if self.l.is_thread_safe_lazy_field(f) => vec![Attr::Volatile],
             _ if mutable => Vec::new(),
             _ => vec![Attr::Final],
         };
@@ -198,7 +198,7 @@ impl Gen<'_, '_> {
     /// `isStaticModuleField`).
     fn is_static_module_field(&self, f: SymbolId) -> bool {
         let owner = self.l.u.symbol(f).owner.expect("a field's class");
-        self.l.u.is_static_module(owner) && !self.l.lazy_fields.iter().any(|lazy| lazy.field == f)
+        self.l.u.is_static_module(owner) && !self.l.is_thread_safe_lazy_field(f)
     }
 
     /// `lhs = rhs` for a field `lhs`.

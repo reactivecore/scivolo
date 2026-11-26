@@ -17,7 +17,8 @@ impl Typer<'_> {
     /// parameter, else `t` (dotty's `TermLambda.resultType` for `FalseDeps`). An alias selected
     /// from a parameter of the clause is seen from the parameter's type in the method type, as
     /// `y.TT` of `def foo[U](y: C[U])(z: y.TT)` with `class C[T] { type TT = T }` gives the type
-    /// variable for `U`.
+    /// variable for `U`, and `x.A` of `def co(x: Co[?]) = x.a` with `class Co[+A](val a: A)`
+    /// gives `Any`.
     pub fn without_false_deps(
         &mut self,
         t: TypeId,
@@ -34,7 +35,8 @@ impl Typer<'_> {
             self.complete_type_members(current);
             let next = self.u.map_type(current, &mut |u, part| {
                 let Some((Some(pre), s)) = u.sym_ref(part) else { return None };
-                if u.symbol(s).kind != Kind::Type || !mentions_clause_params(u, pre, clause, method) {
+                let member = matches!(u.symbol(s).kind, Kind::Type | Kind::TypeParam);
+                if !member || !mentions_clause_params(u, pre, clause, method) {
                     return None;
                 }
                 let seen = match clause_param(u, pre, (binder, &names), method) {

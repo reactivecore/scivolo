@@ -123,6 +123,7 @@ mod java_members;
 mod java_objects;
 mod jdk_members;
 mod kept_trees;
+mod late_views;
 mod lift;
 mod linter;
 mod literals;
@@ -159,6 +160,7 @@ mod overloads;
 mod overrides;
 mod package_members;
 mod param_bounds;
+mod param_substitution;
 mod param_vars;
 mod parent_refinements;
 mod parent_trees;
@@ -354,6 +356,8 @@ pub struct Typer<'a> {
     /// The term member each qualifier being typed is selected for, and what is expected of the
     /// member (dotty's `SelectionProto`).
     pub selected_members: FxHashMap<NodeId, (syntax::names::Name, Pt)>,
+    /// The selections whose qualifier view is tried after their call fails.
+    pub late_views: late_views::LateViews,
     /// The qualifiers being typed for a call of their member, innermost last.
     pub selection_protos: Vec<implicits::SelectionProto>,
     /// The `new`s of parent calls (dotty's `noCheckNews`).
@@ -424,6 +428,9 @@ pub struct Typer<'a> {
     pub accessors: inline_accessors::Accessors,
     /// The implicit members of the unit's package objects in each package, once asked for.
     pub package_implicits: FxHashMap<SymbolId, Vec<(SymbolId, SymbolId)>>,
+    /// The implicits each import makes visible, by import index, once seen from classes whose
+    /// completion has ended (dotty's `ImportInfo.importedImplicits`).
+    pub imported_implicits: FxHashMap<usize, Vec<(implicits::candidates::Candidate, String)>>,
     /// The forwarders of each export clause in a class body.
     pub exports: FxHashMap<NodeId, crate::namer::exports::Exported>,
     pub derivations: deriving::Derivations,
@@ -540,6 +547,7 @@ impl<'a> Typer<'a> {
             extension_receivers: Default::default(),
             preset_refs: FxHashMap::default(),
             selected_members: FxHashMap::default(),
+            late_views: Default::default(),
             selection_protos: Vec::new(),
             parent_news: Default::default(),
             annotation_news: Default::default(),
@@ -572,6 +580,7 @@ impl<'a> Typer<'a> {
             alias_variances: FxHashMap::default(),
             accessors: Default::default(),
             package_implicits: FxHashMap::default(),
+            imported_implicits: FxHashMap::default(),
             exports: FxHashMap::default(),
             derivations: Default::default(),
             known_pattern_types: FxHashSet::default(),

@@ -111,6 +111,7 @@ impl Typer<'_> {
                 info.qual = qual;
             }
         }
+        self.imported_implicits.clear();
     }
 
     /// The term symbol an import's path of type `qual` refers to.

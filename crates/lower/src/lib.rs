@@ -101,6 +101,8 @@ pub struct Lower<'a> {
     before_inlining: bool,
     /// The fields `Memoize` made, each with its getter.
     fields: FxHashMap<SymbolId, SymbolId>,
+    /// The field `Memoize` made for each getter.
+    getter_fields: FxHashMap<SymbolId, SymbolId>,
     /// The bridges `Bridges` made and the `$adapted` methods of lambdas.
     bridges: FxHashSet<SymbolId>,
     /// The varargs forwarders `ElimRepeated` made.
@@ -112,8 +114,12 @@ pub struct Lower<'a> {
     extensions: FxHashMap<SymbolId, SymbolId>,
     /// The fields `LazyVals` made for lazy values, in order.
     lazy_fields: Vec<phases::lazy_vals::LazyField>,
+    /// The symbols of `lazy_fields`.
+    thread_safe_lazy_fields: FxHashSet<SymbolId>,
     /// The `$lzyINIT` method and field of each class lazy value's accessor.
     lazy_members: FxHashMap<SymbolId, phases::lazy_vals::LazyMembers>,
+    /// The accessor of each field of `lazy_members`.
+    lazy_field_accessors: FxHashMap<SymbolId, SymbolId>,
     /// The accessors of local lazy values, before and after `LambdaLift`.
     local_lazy_accessors: FxHashSet<SymbolId>,
     /// The holders of local lazy values, variables in dotty's trees (`containerFlags`), each with
@@ -380,12 +386,15 @@ impl<'a> Lower<'a> {
             defs,
             before_inlining: false,
             fields: FxHashMap::default(),
+            getter_fields: FxHashMap::default(),
             bridges: FxHashSet::default(),
             varargs_forwarders: FxHashSet::default(),
             library_bridges: FxHashMap::default(),
             extensions: FxHashMap::default(),
             lazy_fields: Vec::new(),
+            thread_safe_lazy_fields: FxHashSet::default(),
             lazy_members: FxHashMap::default(),
+            lazy_field_accessors: FxHashMap::default(),
             local_objects: FxHashMap::default(),
             local_lazies: FxHashMap::default(),
             local_lazy_accessors: FxHashSet::default(),
@@ -627,13 +636,13 @@ impl<'a> Lower<'a> {
 
     /// Whether `field` holds a thread-safe lazy value of a class.
     pub fn is_thread_safe_lazy_field(&self, field: SymbolId) -> bool {
-        self.lazy_fields.iter().any(|lazy| lazy.field == field)
+        self.thread_safe_lazy_fields.contains(&field)
     }
 
     /// The getter `Memoize` made field `field` for, or the accessor of the lazy value it holds.
     pub fn field_getter(&self, field: SymbolId) -> Option<SymbolId> {
         let getter = self.fields.get(&field).copied().filter(|&g| g != field);
-        getter.or_else(|| self.lazy_members.iter().find(|(_, m)| m.field == field).map(|(&a, _)| a))
+        getter.or_else(|| self.lazy_field_accessors.get(&field).copied())
     }
 
     /// The field holding the lazy value of accessor `accessor`.
@@ -643,7 +652,7 @@ impl<'a> Lower<'a> {
 
     /// Whether `Memoize` made a field for getter `getter`.
     pub fn has_field(&self, getter: SymbolId) -> bool {
-        self.fields.iter().any(|(&f, &g)| g == getter && f != getter)
+        self.getter_fields.get(&getter).is_some_and(|f| *f != getter && self.fields.get(f) == Some(&getter))
     }
 
     /// Whether `Getters` left value `s` a field without a getter.
@@ -658,7 +667,7 @@ impl<'a> Lower<'a> {
         let flag = sym.flags.has(tasty::tags::SYNTHETIC)
             && base.len() < sym.name.len()
             && base.ends_with(names::name_kinds::BITMAP_PREFIX);
-        flag || self.lazy_members.values().any(|m| m.field == s)
+        flag || self.lazy_field_accessors.contains_key(&s)
     }
 
     /// Whether erasure typed the branches of conditional or `try` `t` against a reference, its
