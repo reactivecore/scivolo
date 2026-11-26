@@ -73,7 +73,7 @@ pub fn transform(
             continue;
         }
         let field_span = match l.mixed_in.contains(&accessor) {
-            true => l.tpd.span(td),
+            true => Span::at(l.tpd.span(td).point()),
             false => span,
         };
         if thread_unsafe::is_thread_unsafe(l, accessor) {
