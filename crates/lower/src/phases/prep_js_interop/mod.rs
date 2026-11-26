@@ -89,7 +89,7 @@ pub fn check(l: &mut Lower, root: TNodeId) -> Result<()> {
             let message = "Native JS traits, classes and objects cannot contain inner Scala traits, classes or objects (i.e., not extending js.Any)";
             l.report_error(at, message);
         }
-        if l.u.is_class(s) && l.u.is_annotated(s, JS_NATIVE) {
+        if l.u.is_class(s) && l.u.is_annotated(s, JS_NATIVE) && is_js_type(l, s) {
             members::check_members(l, t);
         }
     }

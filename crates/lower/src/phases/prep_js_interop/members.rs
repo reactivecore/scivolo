@@ -6,25 +6,87 @@
 use super::load_spec_args::annotation_span;
 use super::{JS_NATIVE, check_load_spec, is_js_type};
 use crate::Lower;
+use crate::phases::getters::is_param_accessor;
 use names::name_kinds::{DEFAULT_GETTER, SETTER_SUFFIX};
-use tasty::tags::{FIELDaccessor, LAZY, MUTABLE, PARAM, SYNTHETIC};
+use tasty::tags::{FIELDaccessor, LAZY, LOCAL, MUTABLE, PARAM, PRIVATE, PROTECTED, SYNTHETIC};
 use tasty::{Kind, SymbolId};
 use typer::tpd::{TNodeId, Tree};
 
-/// Checks that the concrete members of native JS type definition `td` are `= js.native` with an
-/// explicit type; the constructors, parameters, setters, default getters and synthetic members are
-/// not checked.
+const JS_BRACKET_ACCESS: &str = "scala.scalajs.js.annotation.JSBracketAccess";
+const JS_BRACKET_CALL: &str = "scala.scalajs.js.annotation.JSBracketCall";
+
+/// Checks the members of native JS type definition `td`: none private but a `private[this]`
+/// constructor and the parameters; the concrete ones `= js.native` with an explicit type, a
+/// secondary constructor calling the primary one; the parameters, setters, default getters and
+/// synthetic members not checked for their right-hand side.
 pub fn check_members(l: &mut Lower, td: TNodeId) {
     let Some(template) = l.tpd.class_template(td) else { return };
-    for stat in l.tpd.items(template.body).to_vec() {
+    let stats = std::iter::once(template.constr).chain(l.tpd.items(template.body).iter().copied());
+    for stat in stats.collect::<Vec<_>>() {
         let Some(m) = l.tpd.sym(stat) else { continue };
-        let sym = l.u.symbol(m);
-        let skipped = sym.flags.has(SYNTHETIC) || sym.flags.has(PARAM) || sym.name.contains(DEFAULT_GETTER);
-        if skipped || sym.name.ends_with(SETTER_SUFFIX) || l.u.is_constructor(m) || l.u.is_module(m) {
+        if !matches!(l.tpd.tree(stat), Tree::DefDef { .. } | Tree::ValDef { .. }) {
             continue;
         }
-        check_rhs(l, stat, "Concrete members of JS native types");
+        check_private(l, stat, m);
+        let sym = l.u.symbol(m);
+        let skipped = sym.flags.has(SYNTHETIC) || sym.flags.has(PARAM) || sym.name.contains(DEFAULT_GETTER);
+        if skipped || sym.name.ends_with(SETTER_SUFFIX) || l.u.is_module(m) || is_param_accessor(l, m) {
+            continue;
+        }
+        match l.u.is_constructor(m) {
+            true if stat != template.constr => check_secondary_constructor(l, stat, m),
+            true => {}
+            false => check_rhs(l, stat, "Concrete members of JS native types"),
+        }
     }
+}
+
+/// Reports member `m` of a native JS type defined by `stat` if private, but a `private[this]`
+/// constructor and a parameter.
+fn check_private(l: &mut Lower, stat: TNodeId, m: SymbolId) {
+    let flags = l.u.symbol(m).flags;
+    let private = flags.has(PRIVATE) || l.u.access_qualifier(m).is_some() && !flags.has(PROTECTED);
+    if !private || is_param_accessor(l, m) || flags.has(PARAM) {
+        return;
+    }
+    let at = l.tpd.span(stat);
+    match l.u.is_constructor(m) {
+        true if flags.has(PRIVATE) && flags.has(LOCAL) => {}
+        true => l.report_error(at, "Native JS classes may not have private constructors. Use `private[this]` to declare an internal constructor."),
+        false => l.report_error(at, "Native JS classes may not have private members. Use a public member in a private facade instead."),
+    }
+}
+
+/// Reports secondary constructor `m` of a native JS class defined by `stat` unless its body is a
+/// call of the primary constructor.
+fn check_secondary_constructor(l: &mut Lower, stat: TNodeId, m: SymbolId) {
+    let Tree::DefDef { rhs: Some(rhs), .. } = *l.tpd.tree(stat) else { return };
+    let owner = l.u.symbol(m).owner;
+    let calls_primary = match *l.tpd.tree(rhs) {
+        Tree::Block { stats, .. } => match l.tpd.items(stats) {
+            [call] => {
+                matches!(l.tpd.tree(*call), Tree::Apply { .. })
+                    && l.tpd.sym(l.tpd.meth_part(*call)).is_some_and(|c| {
+                        l.u.is_constructor(c) && l.u.symbol(c).owner == owner && is_primary(l, c)
+                    })
+            }
+            _ => false,
+        },
+        _ => false,
+    };
+    if !calls_primary {
+        let at = l.tpd.span(rhs);
+        l.report_error(
+            at,
+            "A secondary constructor of a native JS class may only call the primary constructor",
+        );
+    }
+}
+
+/// Tells whether constructor `c` is its class's primary constructor, the first one declared.
+fn is_primary(l: &mut Lower, c: SymbolId) -> bool {
+    let owner = l.u.symbol(c).owner.expect("a constructor's class");
+    l.u.decls(owner).unwrap_or_default().into_iter().find(|&d| l.u.is_constructor(d)) == Some(c)
 }
 
 /// Checks native JS val or def `m` defined by `stat`: in a static Scala object, not a variable,
@@ -46,6 +108,12 @@ pub fn check_native_member(l: &mut Lower, stat: TNodeId, m: SymbolId) {
     let setter = sym.kind == Kind::Def && sym.name.ends_with(SETTER_SUFFIX);
     if sym.flags.has(LAZY) || sym.flags.has(MUTABLE) || setter {
         l.report_error(native_at, "@js.native is not allowed on vars, lazy vals and setter defs");
+    } else if l.u.is_annotated(m, JS_BRACKET_ACCESS) {
+        let span = annotation_span(l, m, JS_BRACKET_ACCESS, at);
+        l.report_error(span, "@JSBracketAccess is not allowed on @js.native vals and defs");
+    } else if l.u.is_annotated(m, JS_BRACKET_CALL) {
+        let span = annotation_span(l, m, JS_BRACKET_CALL, at);
+        l.report_error(span, "@JSBracketCall is not allowed on @js.native vals and defs");
     }
     check_rhs(l, stat, "@js.native members");
     check_load_spec(l, m, at);
