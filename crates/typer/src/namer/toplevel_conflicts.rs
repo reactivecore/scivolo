@@ -4,10 +4,9 @@
 //! Definitions of a package that conflict with one in another group of its top-level
 //! definitions (dotty's `Namer.checkNoConflict` for packages and package objects).
 
-use crate::ctx::Ctx;
 use crate::typer::Typer;
 use names::nme;
-use syntax::ast::NodeId;
+use syntax::ast::Span;
 use syntax::ast::flags as f;
 use syntax::diag::{Message, MessageId};
 use tasty::{Kind, SymbolId};
@@ -16,14 +15,25 @@ use tasty::{Kind, SymbolId};
 const ALREADY_DEFINED: u16 = 161;
 
 impl Typer<'_> {
-    /// Reports dotty's `AlreadyDefined` for definition `tree` of `name` and `kind` in `ctx` if a
-    /// definition of this run with that name is in another group of top-level definitions of the
-    /// package: in the package itself or in another package object for a member of a package
-    /// object, in a package object for a member of a package. A class without a companion counts
-    /// as a term too, as dotty's constructor companion. `private` members of a named package
-    /// object do not conflict. Returns whether it reported.
-    pub fn check_toplevel_conflict(&mut self, tree: NodeId, name: &str, kind: Kind, ctx: Ctx) -> bool {
-        let owner = ctx.owner;
+    /// Determines the name a definition or export forwarder at `span` of `name` and `kind` in
+    /// `owner` is entered with: `name`, or a fresh one after an `AlreadyDefined` error if it
+    /// conflicts with a definition in another group of top-level definitions of the package
+    /// (dotty's `checkNoConflict` and `freshened`).
+    pub fn checked_toplevel_name(&mut self, span: Span, name: String, kind: Kind, owner: SymbolId) -> String {
+        if !self.check_toplevel_conflict(span, &name, kind, owner) {
+            return name;
+        }
+        let fresh = self.fresh_name(span, &format!("{name}$"));
+        self.text(fresh).to_owned()
+    }
+
+    /// Reports dotty's `AlreadyDefined` at `span` for `name` of `kind` in `owner` if a
+    /// definition of this run with that name, or a package, is in another group of top-level
+    /// definitions of the package: in the package itself or in another package object for a
+    /// member of a package object, in a package object for a member of a package. A class without
+    /// a companion counts as a term too, as dotty's constructor companion. `private` members of a
+    /// named package object do not conflict. Returns whether it reported.
+    fn check_toplevel_conflict(&mut self, span: Span, name: &str, kind: Kind, owner: SymbolId) -> bool {
         if name == nme::CONSTRUCTOR {
             return false;
         }
@@ -40,7 +50,6 @@ impl Typer<'_> {
         let Some(other) = groups.into_iter().find_map(|g| self.conflicting_in(g, name, is_type)) else {
             return false;
         };
-        let span = self.ast.span(tree);
         let text = self.already_defined(name, is_type, other);
         let id = MessageId { code: ALREADY_DEFINED, kind: "Naming", explained: false };
         self.error_at(span, Message { text, id: Some(id) });
@@ -55,12 +64,13 @@ impl Typer<'_> {
         objects.filter(|&d| Some(d) != except).collect()
     }
 
-    /// A definition of this run named `name` in `group`, a type if `is_type`, else a term or a
-    /// class without a companion in a package.
+    /// A definition of this run named `name` in `group`, a type if `is_type`, else a term, a
+    /// package or a class without a companion in a package.
     fn conflicting_in(&self, group: SymbolId, name: &str, is_type: bool) -> Option<SymbolId> {
         let in_package = self.u.symbol(group).kind == Kind::Package;
+        let package = |d: SymbolId| in_package && self.u.symbol(d).kind == Kind::Package;
         let named: Vec<SymbolId> = (self.u.symbol(group).decls.iter().copied())
-            .filter(|&d| self.syms.is_script(d) && self.u.symbol(d).name == name)
+            .filter(|&d| (self.syms.is_script(d) || package(d)) && self.u.symbol(d).name == name)
             .filter(|&d| in_package || !self.syms.flags_of(d).is(f::PRIVATE))
             .collect();
         let same = named.iter().copied().find(|&d| self.u.is_type_symbol(d) == is_type);
@@ -75,6 +85,10 @@ impl Typer<'_> {
     /// `conflicting` is defined in, if known.
     fn already_defined(&self, name: &str, is_type: bool, conflicting: SymbolId) -> String {
         let s = self.u.symbol(conflicting);
+        if s.kind == Kind::Package {
+            let owner = s.owner.map_or(String::new(), |o| format!(" in package {}", self.u.full_name(o)));
+            return format!("{name} is already defined as package {}{owner}", self.u.full_name(conflicting));
+        }
         let described = match self.u.is_module(conflicting) {
             true => format!("object {}", s.name),
             false => self.syms.described(self.u, conflicting),

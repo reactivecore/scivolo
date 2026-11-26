@@ -28,11 +28,7 @@ impl Typer<'_> {
         if let Some(what) = self.definition_problem(tree, &name, kind, ctx, flags) {
             self.unsupported(tree, what);
         }
-        if !self.check_toplevel_conflict(tree, &name, kind, ctx) {
-            return name;
-        }
-        let fresh = self.fresh_name(self.ast.span(tree), &format!("{name}$"));
-        self.text(fresh).to_owned()
+        self.checked_toplevel_name(self.ast.span(tree), name, kind, ctx.owner)
     }
 
     fn definition_problem(

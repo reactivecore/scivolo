@@ -75,6 +75,12 @@ fn top_level_definitions_of_a_package_in_two_files_conflict() {
             "package q {\n  def k = 2\n}",
             "b.scala:3:6: k is already defined as method k in a.scala",
         ),
+        (
+            "object O { def f = 1 }\nexport O.f",
+            "def f = 2",
+            "a.scala:3:9: f is already defined as method f in b.scala",
+        ),
+        ("package q\nclass D", "def q = 1", "b.scala:2:4: q is already defined as package p.q in package p"),
     ];
     for (a, b, error) in rejected {
         let (a, b) = (format!("package p\n{a}"), format!("package p\n{b}"));

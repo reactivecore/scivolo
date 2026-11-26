@@ -165,6 +165,7 @@ impl Typer<'_> {
         if e.path_method.is_some() {
             fl = fl.or(f::EXTENSION_METHOD);
         }
+        let alias = &self.checked_toplevel_name(span, alias.to_owned(), Kind::Def, e.cls);
         let sym = self.syms.define(self.u, alias, Kind::Def, e.cls, fl);
         if let Some(name) = self.u.symbol(m).target.clone() {
             self.u.set_target(sym, &name);
