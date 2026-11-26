@@ -186,6 +186,7 @@ impl Syms {
         }
         let kind = match s.kind {
             _ if s.kind.is_term() && flags.is(f::GIVEN) => "given instance",
+            Kind::Val if s.flags.has(t::OBJECT) => "object",
             Kind::Class if flags.is(f::TRAIT) => "trait",
             Kind::Class => "class",
             Kind::Type | Kind::TypeParam => "type",

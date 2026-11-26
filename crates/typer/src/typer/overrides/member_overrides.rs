@@ -3,7 +3,7 @@
 //! dotty's `checkOverride` for each member of a class and each base member it overrides.
 
 use super::super::Typer;
-use super::override_kinds::kind_refusal;
+use super::override_kinds::{is_final_for_override, kind_refusal, report_final_override};
 use super::result_conformance::result_conforms;
 use super::{OverrideChecks, UNCHECKED_OVERRIDE, overridable};
 use names::{name_kinds, nme};
@@ -35,18 +35,6 @@ impl OverrideChecks {
             let flags = flags.unwrap_or_default();
             for &b in &self.bases {
                 for m in overridable(t.u, b, &name) {
-                    let inline = |t: &Typer<'_>, s: SymbolId| t.u.symbol(s).flags.has(INLINE);
-                    let inline_value = inline(t, d) && kind != Kind::Def && inline(t, m);
-                    let changed = inline(t, d) && t.inline_params(d) != t.inline_params(m);
-                    let final_inline = inline(t, m) && t.is_concrete(m);
-                    if (inline(t, m) && !inline(t, d) || inline_value || changed || final_inline)
-                        && t.matches_loosely(site, d, m)
-                    {
-                        return Some(
-                            "override of a concrete inline method, by an inline value or a non-inline \
-                             member, or changing inline parameters",
-                        );
-                    }
                     t.complete(m);
                     if !t.matches_loosely(site, d, m) {
                         continue;
@@ -56,6 +44,19 @@ impl OverrideChecks {
                             continue;
                         }
                         return Some("override with another @targetName");
+                    }
+                    if is_final_for_override(t, m) {
+                        report_final_override(t, site, (d, m), self.span);
+                        continue;
+                    }
+                    let inline = |t: &Typer<'_>, s: SymbolId| t.u.symbol(s).flags.has(INLINE);
+                    let inline_value = inline(t, d) && kind != Kind::Def && inline(t, m);
+                    let changed = inline(t, d) && t.inline_params(d) != t.inline_params(m);
+                    if inline(t, m) && !inline(t, d) || inline_value || changed {
+                        return Some(
+                            "override of an inline method by an inline value or a non-inline member, \
+                             or changing inline parameters",
+                        );
                     }
                     if let Some(what) = kind_refusal(t, d, m) {
                         return Some(what);
