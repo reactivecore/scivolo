@@ -50,10 +50,66 @@ object Legacy:
   inline def optional[A]: String = ${ optionalImpl[A] }
   def optionalImpl[A: Type](using q: Quotes): Expr[String] = Optionals(q).describe[A]
 
+  inline def spliced: String = ${ splicedImpl }
+  def splicedImpl(using Quotes): Expr[String] =
+    val word = "spliced"
+    '{ ${ Expr(word) } + "!" }
+
+  inline def fromScalaFile: Boolean = ${ fromScalaFileImpl }
+  def fromScalaFileImpl(using q: Quotes): Expr[Boolean] =
+    Expr(q.reflect.Position.ofMacroExpansion.sourceFile.toString.endsWith(".scala"))
+
+  inline def bundled: String = ${ bundledImpl }
+  def bundledImpl(using Quotes): Expr[String] =
+    Expr(java.util.ResourceBundle.getBundle("legacy.Messages").getString("greeting"))
+
+  inline def marked: Boolean = ${ markedImpl }
+  def markedImpl(using Quotes): Expr[Boolean] =
+    val none: Option[Marker] = None
+    Expr(none.isEmpty)
+
+  inline def counted: Int = ${ countedImpl }
+  def countedImpl(using Quotes): Expr[Int] =
+    val once = new Iterator[Int]:
+      private var spent = false
+      def hasNext: Boolean = !spent
+      def next(): Int = { spent = true; 7 }
+    Expr(once.sum)
+
+  inline def greeted: String = ${ greetedImpl }
+  def greetedImpl(using Quotes): Expr[String] =
+    val greeter: Greeter = name => "hi " + name
+    Expr(greeter.greet("java"))
+
+  inline def defaulted: String = ${ defaultedImpl }
+  def defaultedImpl(using Quotes): Expr[String] =
+    val d: Defaulted = new Defaulted {}
+    Expr(d.name())
+
+  inline def counted3: Int = ${ counted3Impl }
+  def counted3Impl(using Quotes): Expr[Int] = Expr(new Counted().count())
+
+  inline def mapped: Int = ${ mappedImpl }
+  def mappedImpl(using Quotes): Expr[Int] =
+    val twice: Mapper[Integer] = x => x * 2
+    Expr(twice.map(4).intValue)
+
+  inline def spanned: String = ${ spannedImpl }
+  def spannedImpl(using Quotes): Expr[String] = Expr(new Spanned(5).text)
+
+  def lined: Int = Here.line
+
+  inline def reached: Int = ${ reachedImpl }
+  def reachedImpl(using Quotes): Expr[Int] = Expr(lined)
+
   inline def joint: Int = ${ jointImpl }
   def jointImpl(using Quotes): Expr[Int] =
     val p: Named & Shown = new Named with Shown { def name: String = "abc" }
     Expr(p.name.length)
+
+final class Spanned private (n: Long, unit: String):
+  def this(n: Long) = this(n, " ms")
+  def text: String = s"$n$unit"
 
 final class Located(val line: Int)
 

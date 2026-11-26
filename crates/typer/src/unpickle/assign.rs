@@ -111,7 +111,8 @@ impl Unpickler<'_> {
     }
 
     /// The type of `fun(args)`: the result of `fun`'s method type, its parameters replaced by the
-    /// arguments' types.
+    /// arguments' types; the class constructed for a constructor call `new C(..)` or a
+    /// self-constructor call `this(..)`.
     pub fn apply_type(&mut self, fun: TNodeId, args: &[TNodeId]) -> Result<TypeId, Refusal> {
         let (info, meth) = self.method_type(fun);
         let Some((binder, params, result)) =
@@ -127,8 +128,14 @@ impl Unpickler<'_> {
         let mut result = result;
         if self.tpd.sym(part).is_some_and(|s| self.u.symbol(s).name == nme::CONSTRUCTOR) {
             match *self.tpd.tree(part) {
-                T::Select { qualifier, .. } if matches!(self.tpd.tree(qualifier), T::New { .. }) => {
+                T::Select { qualifier, .. }
+                    if matches!(self.tpd.tree(qualifier), T::New { .. } | T::This { .. }) =>
+                {
                     let class = self.tpd.tpe(qualifier);
+                    let class = match self.tpd.tree(qualifier) {
+                        T::This { .. } => self.u.widen(class),
+                        _ => class,
+                    };
                     if !curried {
                         return Ok(class);
                     }
