@@ -746,8 +746,11 @@ fn conversions_of_a_qualifier_do_not_convert_the_arguments() {
     );
 }
 
+/// An argument that mismatches the failed member inside it, as `Some("x")` for an
+/// `Option[Int]`, gets the view, unlike in dotty (docs/conformance.md, upstream bug 37); one
+/// erroneous by itself fails again with the view's member.
 #[test]
-fn arguments_erroneous_by_themselves_try_no_view_on_the_qualifier() {
+fn arguments_erroneous_against_the_member_try_a_view_on_the_qualifier() {
     let classes = "import scala.language.implicitConversions\n\
                    class A { def q(x: Option[Int], y: Int) = 0; def m(x: A, y: Int) = 0 }\n\
                    class B { def q(x: Option[String], y: String) = 1; def m(x: B, y: String) = 1 }\n\
@@ -756,7 +759,18 @@ fn arguments_erroneous_by_themselves_try_no_view_on_the_qualifier() {
     let in_block = format!("{classes}def side() = 1\nval r = A().q({{ side(); Some(\"x\") }}, \"s\")\n");
     let branch = format!("{classes}val b = B()\nval r = A().m(if b.m(b, \"\") > 0 then b else b, \"s\")\n");
     let outside = format!("{classes}def side() = 1\nval r = A().q({{ side(); None }}, \"s\")\n");
-    check(&[(inner.as_str(), ""), (&in_block, "")], &[branch.as_str(), &outside]);
+    let by_itself = format!("{classes}val r = A().q(Some(nope), \"s\")\n");
+    check(&[(by_itself.as_str(), "nope")], &[inner.as_str(), &in_block, &branch, &outside]);
+}
+
+#[test]
+fn a_view_on_the_qualifier_takes_arguments_with_their_using_clauses_applied() {
+    let text = "class Name(val s: String)\nclass Ctx\n\
+                object Decorators { extension (s: String) def concat(name: Name)(using Ctx): String = s + name.s }\n\
+                import Decorators.*\n\
+                class Sym(n: Name) { def name(using Ctx): Name = n }\n\
+                def conv(sym: Sym)(using Ctx): String = \"to\".concat(sym.name)\n";
+    check(&[], &[text]);
 }
 
 /// `{ val v = 5; v }` typed against `Long` is a `Long`, which dotty keeps for the view's `Any`;
