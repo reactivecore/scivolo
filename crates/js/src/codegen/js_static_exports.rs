@@ -110,13 +110,17 @@ impl Gen<'_, '_> {
         Ok(out)
     }
 
-    /// Reports each of `alts`, exported under one static name by annotations at `spans`, of
-    /// another kind than the first (field, property or method), or a second of a field (dotty's
-    /// `checkSameKind`, `checkSingleField`); whether the first are all of one kind.
-    fn check_same_kind(&mut self, spans: &[Span], alts: &Members) -> bool {
+    /// Reports each of `alts`, exported under one static or top-level name by annotations at
+    /// `spans`, of another kind than the first (an object, a JS class, a constructor, a field, a
+    /// property or a method), or a second of a field (dotty's `checkSameKind`,
+    /// `checkSingleField`); whether the first are all of one kind.
+    pub fn check_same_kind(&mut self, spans: &[Span], alts: &Members) -> bool {
         let kind = |g: &mut Self, m: SymbolId| {
             let def = g.l.u.symbol(m).kind == Kind::Def;
             match def {
+                _ if g.l.u.is_static_module(m) => "Module",
+                _ if g.l.u.is_class(m) => "JSClass",
+                true if g.l.u.is_constructor(m) => "Constructor",
                 true if g.is_js_property(m) => "Property",
                 true => "Method",
                 false => "Field",
