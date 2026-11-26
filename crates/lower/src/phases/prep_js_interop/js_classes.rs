@@ -3,6 +3,7 @@
 //! The checks of `PrepJSInterop` on the classes and objects extending `js.Any` and on the members
 //! of the non-native ones (`transformJSClassDef`, `transformValOrDefDefInJSType`).
 
+use super::calling_conventions::calling_convention_error;
 use super::{JS_NAME, JS_NATIVE, js_trait_members};
 use crate::{Known, Lower};
 use names::nme;
@@ -12,8 +13,6 @@ use typer::tpd::{TNodeId, Tree};
 
 /// The trait of `selectDynamic` and its kin, which JS types may extend.
 const SCALA_DYNAMIC: &str = "scala.Dynamic";
-const JS_BRACKET_ACCESS: &str = "scala.scalajs.js.annotation.JSBracketAccess";
-const JS_BRACKET_CALL: &str = "scala.scalajs.js.annotation.JSBracketCall";
 
 /// Checks class or object `c` extending `js.Any` of definition `td` (dotty's
 /// `transformJSClassDef`): no `case`, parents extending `js.Any`, `AnyRef` only for a native one,
@@ -134,27 +133,8 @@ fn check_members(l: &mut Lower, td: TNodeId, c: SymbolId, native: bool) {
     }
 }
 
-/// Determines dotty's error on how JS calls method `m` of definition `stat` of a non-native JS
-/// class, where it needs no JS name: a bracket access or call, a concrete `apply` with
-/// parameters (dotty's `JSCallingConvention` cases of `transformValOrDefDefInJSType`); the
-/// backend reports the operators and an abstract `apply`.
-fn calling_convention_error(l: &mut Lower, m: SymbolId, stat: TNodeId) -> Option<&'static str> {
-    if l.u.is_annotated(m, JS_BRACKET_ACCESS) {
-        return Some("@JSBracketAccess is not allowed in non-native JS classes");
-    }
-    if l.u.is_annotated(m, JS_BRACKET_CALL) {
-        return Some("@JSBracketCall is not allowed in non-native JS classes");
-    }
-    let apply = l.u.symbol(m).name == nme::APPLY && l.u.symbol(m).kind == tasty::Kind::Def;
-    let concrete = matches!(l.tpd.tree(stat), Tree::DefDef { rhs: Some(_), .. });
-    let call =
-        apply && !l.u.is_annotated(m, JS_NAME) && has_param_list(l, m) && !l.u.erased_method(m).0.is_empty();
-    (call && concrete)
-        .then_some("A non-native JS class cannot declare a concrete method named `apply` without `@JSName`")
-}
-
 /// Tells whether method `m` has a parameter list, even an empty one.
-fn has_param_list(l: &mut Lower, m: SymbolId) -> bool {
+pub fn has_param_list(l: &mut Lower, m: SymbolId) -> bool {
     let mut info = l.u.info(m);
     if let Some(p) = l.u.poly(info) {
         info = p.result;

@@ -3,6 +3,7 @@
 //! The checks of `PrepJSInterop` on native JS classes, objects, traits, vals and defs and their
 //! members, reported as dotty reports them.
 
+mod calling_conventions;
 mod constructor_of;
 mod dynamic_literals;
 mod explicit_classes;
