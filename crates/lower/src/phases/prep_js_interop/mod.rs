@@ -9,6 +9,7 @@ mod explicit_locals;
 mod explicit_news;
 mod explicit_supers;
 mod explicit_type_tests;
+mod export_clashes;
 mod export_destinations;
 mod export_infos;
 mod export_nested;

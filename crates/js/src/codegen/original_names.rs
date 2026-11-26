@@ -67,8 +67,11 @@ fn unexpanded<'n>(name: &'n str, owner: &str) -> &'n str {
         Some((&name[..p_end], &name[i + sep.len()..]))
     };
     let other = || {
-        let module = owner.ends_with('$').then(|| split(&format!("${}", name_kinds::EXPAND_SEPARATOR))).flatten();
-        let (p, n) = module.filter(|(p, _)| p.contains(local.as_str())).or_else(|| split(name_kinds::EXPAND_SEPARATOR))?;
+        let module =
+            owner.ends_with('$').then(|| split(&format!("${}", name_kinds::EXPAND_SEPARATOR))).flatten();
+        let (p, n) = module
+            .filter(|(p, _)| p.contains(local.as_str()))
+            .or_else(|| split(name_kinds::EXPAND_SEPARATOR))?;
         (p.contains(local.as_str()) || n.starts_with(name_kinds::SUPER_PREFIX)).then_some(n)
     };
     name.strip_prefix(prefix.as_str()).or_else(other).unwrap_or(name)

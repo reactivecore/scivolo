@@ -4,6 +4,7 @@
 //! The exporters of the members of Scala classes and objects that JS sees under their exported
 //! names (dotty's `genExport`, `genExportDefs`, `genExportDefaultGetter`).
 
+use super::export_clashes::{Exporter, report_clash};
 use super::export_destinations::check_static_fields_first;
 use super::export_infos::{Destination, ExportInfo, exports_of, is_js_property};
 use super::export_nested::nested_exporters;
@@ -11,7 +12,7 @@ use super::export_overrides::{NewExporter, check_overrides};
 use super::export_proxies::{ProxyTarget, default_params, proxy_def, result_to_any};
 use super::is_js_type;
 use crate::definitions::{symbol, type_ref};
-use crate::{Lower, Result, unsupported};
+use crate::{Lower, Result};
 use names::name_kinds::DEFAULT_GETTER;
 use tasty::tags::{FINAL, PROTECTED, SYNTHETIC};
 use tasty::{Erased, Flags, Kind, SymbolId};
@@ -68,7 +69,7 @@ fn add_to_class(l: &mut Lower, td: TNodeId) -> Result<()> {
         check_static_fields_first(l, &stats);
     }
     let mut exporters = Vec::new();
-    let mut signatures: Vec<(String, Vec<Erased>)> = Vec::new();
+    let mut signatures: Vec<((String, Vec<Erased>), Exporter)> = Vec::new();
     for stat in std::iter::once(constr).chain(stats.iter().copied()) {
         if matches!(l.tpd.tree(stat), Tree::TypeDef { .. }) && l.tpd.class_template(stat).is_some() {
             match nested_exporters(l, class, stat) {
@@ -92,10 +93,11 @@ fn add_to_class(l: &mut Lower, td: TNodeId) -> Result<()> {
                 let defs = export_defs(l, class, sym, &info)?;
                 let exporter = l.tpd.sym(defs[0]).expect("an exporter's symbol");
                 let signature = (l.u.symbol(exporter).name.clone(), erased_params(l, sym));
-                if signatures.contains(&signature) {
-                    refused = refused.and(unsupported(info.span, "double definition of exporters"));
+                let this = Exporter { sym: exporter, span: info.span };
+                match signatures.iter().find(|(s, _)| *s == signature) {
+                    Some((_, earlier)) => report_clash(l, earlier, &this),
+                    None => signatures.push((signature, this)),
                 }
-                signatures.push(signature);
                 exporters.extend(defs);
             }
         }
