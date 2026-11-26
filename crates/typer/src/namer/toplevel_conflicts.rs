@@ -11,6 +11,10 @@ use syntax::ast::flags as f;
 use syntax::diag::{Message, MessageId};
 use tasty::{Kind, SymbolId};
 
+/// dotty's `NoConstructorProxyNeededFlags`.
+const NO_CONSTRUCTOR_PROXY: f::FlagSet =
+    f::ABSTRACT.or(f::TRAIT).or(f::CASE).or(f::SYNTHETIC).or(f::INVISIBLE);
+
 /// dotty's `AlreadyDefinedID`.
 const ALREADY_DEFINED: u16 = 161;
 
@@ -30,8 +34,8 @@ impl Typer<'_> {
     /// Reports dotty's `AlreadyDefined` at `span` for `name` of `kind` in `owner` if a
     /// definition of this run with that name, or a package, is in another group of top-level
     /// definitions of the package: in the package itself or in another package object for a
-    /// member of a package object, in a package object for a member of a package. A class without
-    /// a companion counts as a term too, as dotty's constructor companion. `private` members of a
+    /// member of a package object, in a package object for a member of a package. A concrete class
+    /// without a companion counts as a term too, as dotty's constructor companion. `private` members of a
     /// named package object do not conflict. Returns whether it reported.
     fn check_toplevel_conflict(&mut self, span: Span, name: &str, kind: Kind, owner: SymbolId) -> bool {
         if name == nme::CONSTRUCTOR {
@@ -75,10 +79,18 @@ impl Typer<'_> {
             .collect();
         let same = named.iter().copied().find(|&d| self.u.is_type_symbol(d) == is_type);
         let companionless = || {
-            let class = named.iter().copied().find(|&d| self.u.is_class(d) && !self.u.is_module_class(d));
+            let class = named.iter().copied().find(|&d| self.has_constructor_companion(d));
             class.filter(|_| in_package && !is_type && same.is_none())
         };
         same.or_else(companionless)
+    }
+
+    /// Determines whether `class` gets dotty's constructor companion when it has no companion:
+    /// a concrete class that is neither a trait, a case class nor synthetic
+    /// (dotty's `needsConstructorProxies`).
+    fn has_constructor_companion(&self, class: SymbolId) -> bool {
+        let flags = self.syms.flags_of(class);
+        self.u.is_class(class) && !self.u.is_module_class(class) && !flags.is_one_of(NO_CONSTRUCTOR_PROXY)
     }
 
     /// dotty's `AlreadyDefined` text for `name` and `conflicting`, with the path of the file
