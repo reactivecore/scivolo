@@ -135,6 +135,7 @@ impl Typer<'_> {
             Some(_) => vec![result],
             None => vec![result, self.tpd.tpe(body)],
         };
+        let sam = sam.filter(|(parent, (_, _, method))| !self.is_java_varargs_sam(*parent, *method));
         let binder = self.syms.fresh_binder();
         let dependent_tpe = match sam.is_none() && poly.is_none() {
             true => match self.closure_dependent_type((class, contextual), &params_syms, binder, &checked) {
