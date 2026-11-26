@@ -11,13 +11,10 @@ use tasty::SymbolId;
 use tasty::tags::{ENUM, STATIC};
 use typer::tpd::{TNodeId, Tree};
 
-/// The annotations of JS interop on Scala classes and members that are refused.
-const JS_ANNOTATIONS: [&str; 1] = ["scala.scalajs.reflect.annotation.EnableReflectiveInstantiation"];
-
 impl Gen<'_, '_> {
     /// Generates class definition `td`, a native JS type's without members, and the class of the
     /// static forwarders of a top-level object without companion; nothing for the primitives and
-    /// `Array`. Refuses reflective instantiation and `@static` fields.
+    /// `Array`. Refuses `@static` fields.
     pub fn gen_class(&mut self, td: TNodeId) -> Result<(Option<ClassDef>, Option<ClassDef>)> {
         let sym = self.l.tpd.sym(td).expect("a class definition's symbol");
         let primitive = sym == self.l.u.defn().unit || self.l.primitive_of_class(sym).is_some();
@@ -25,7 +22,6 @@ impl Gen<'_, '_> {
             return Ok((None, None));
         }
         let (span, js) = (self.l.tpd.span(td), self.is_js_type(sym));
-        self.check_js_annotations(sym, td)?;
         self.file = self.l.sources.index(span.point());
         self.class = Some(sym);
         self.delambdafy = HashMap::new();
@@ -100,7 +96,7 @@ impl Gen<'_, '_> {
         let original_name = self.original_class_name(sym);
         let (fields, static_getters) = self.gen_fields(td)?;
         let exports = self.gen_exports((sym, td))?;
-        let initializer = self.static_initializer((sym, self.l.tpd.span(td)), &exports.1, pos)?;
+        let initializer = self.static_initializer(sym, &exports.1, pos)?;
         methods.extend(static_getters.into_iter().chain(initializer));
         let module = self.l.u.is_static_module(sym);
         let mut forwarder_class = None;
@@ -180,21 +176,5 @@ impl Gen<'_, '_> {
             optimizer_hints: OptimizerHints::default(),
             pos: pos.clone(),
         })
-    }
-
-    /// Refuses `@EnableReflectiveInstantiation` on class `sym` of definition
-    /// `td` and on its members.
-    fn check_js_annotations(&mut self, sym: SymbolId, td: TNodeId) -> Result<()> {
-        let template = self.l.tpd.class_template(td).expect("a class template");
-        let members =
-            self.l.tpd.items(template.body).iter().filter_map(|&s| self.l.tpd.sym(s).map(|m| (s, m)));
-        let members: Vec<(TNodeId, SymbolId)> =
-            std::iter::once((td, sym)).chain(members.collect::<Vec<_>>()).collect();
-        for (t, s) in members {
-            if let Some(a) = JS_ANNOTATIONS.into_iter().find(|a| self.l.u.is_annotated(s, a)) {
-                return unsupported(self.l.tpd.span(t), format!("JS interop annotation @{a}"));
-            }
-        }
-        Ok(())
     }
 }

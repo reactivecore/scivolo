@@ -70,16 +70,16 @@ impl Gen<'_, '_> {
         self.js_unbox(field, &erased, pos)
     }
 
-    /// Generates the static initializer of class `class` defined at `span`: its registration
-    /// for reflective instantiation, then, for an object if `exports` export a field, loading it
-    /// (dotty's `genStaticConstructorWithStats` of `genScalaClass`).
+    /// Generates the static initializer of class `class`: its registration for reflective
+    /// instantiation, then, for an object if `exports` export a field, loading it (dotty's
+    /// `genStaticConstructorWithStats` of `genScalaClass`).
     pub fn static_initializer(
         &mut self,
-        (class, span): (SymbolId, Span),
+        class: SymbolId,
         exports: &[TopLevelExportDef],
         pos: &Position,
     ) -> Result<Option<MethodDef>> {
-        let mut stats: Vec<Tree> = self.reflective_registration(class, span, pos)?.into_iter().collect();
+        let mut stats: Vec<Tree> = self.reflective_registration(class, pos)?.into_iter().collect();
         if exports.iter().any(|e| matches!(e.kind, TopLevelExportKind::Field { .. })) {
             stats.push(Tree::new(TreeKind::LoadModule(self.class_name(class)?), pos.clone()));
         }
