@@ -8,6 +8,7 @@ mod conversions;
 mod extension_containers;
 mod extension_views;
 mod fallback;
+mod goal;
 mod may_view;
 mod member_fits;
 mod open_views;
@@ -19,56 +20,19 @@ mod view_kinds;
 mod view_scope;
 mod widened;
 
+pub use goal::Goal;
 pub use open_views::ViewProto;
 pub use plain_args::is_plain_arg;
 pub use qualifier::QualifierView;
 
-use super::super::{Pt, Typer};
+use super::super::Typer;
 use super::candidates::Candidate;
 use super::rank::fitting;
 use super::ranking::{compare, most_specific};
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
-use tasty::TypeId;
 use view_kinds::{ViewKind, offers_extension, view_kind};
 use widened::{beats_widened, best_widened};
-
-/// What a conversion's result must offer.
-#[derive(Clone, Copy)]
-pub enum Goal<'a> {
-    /// A type to conform to, as `BigInt` for `val n: BigInt = 1`.
-    Conform(TypeId),
-    /// A member to have, as `twice` for `"ab".twice`.
-    Member(&'a str),
-    /// A member applied to the arguments of a `FunProto`, by its index in `Typer::protos`.
-    Call(&'a str, usize),
-    /// A member whose value is expected to conform to a type.
-    Typed(&'a str, TypeId),
-    /// A member applied to arguments the divergence check counts, by their prototype.
-    Applied(&'a str, &'a ViewProto),
-}
-
-impl<'a> Goal<'a> {
-    /// Gives the goal of a conversion of the qualifier of a selection of `name` with expected
-    /// type `pt`.
-    pub fn of_select(name: &'a str, pt: Pt) -> Goal<'a> {
-        match pt {
-            Pt::Fun(proto) => Goal::Call(name, proto),
-            Pt::Type(t) => Goal::Typed(name, t),
-            _ => Goal::Member(name),
-        }
-    }
-
-    /// The member the converted tree must have.
-    pub fn member(self) -> Option<&'a str> {
-        match self {
-            Goal::Member(name) | Goal::Call(name, _) | Goal::Typed(name, _) | Goal::Applied(name, _) => {
-                Some(name)
-            }
-            Goal::Conform(_) => None,
-        }
-    }
-}
 
 /// What a view search found: a converted tree, or an implicit value with the extension method a
 /// selection names.

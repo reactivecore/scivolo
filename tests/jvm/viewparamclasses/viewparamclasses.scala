@@ -20,6 +20,16 @@ object Views:
   implicit def intShown(i: Int): Shown = Shown("int" + i)
   implicit def pairShown(p: (Int, Int)): Shown = Shown("pair" + (p._1 + p._2))
 
+object JavaViews:
+  implicit def charsShown(c: CharSequence): Shown = Shown("chars " + c.length)
+  implicit def cloneableShown(c: Cloneable): Shown = Shown("cloneable")
+
+trait Member:
+  type P
+  implicit def memberShown(p: => P): Shown = Shown("member")
+object Members extends Member:
+  type P = Base
+
 import Views.given
 import Views.*
 
@@ -41,3 +51,11 @@ def keyed[T](k: Key[T], t: T): Shown = k match
   val p: Shown = t
   println(p.s)
   println((6: Shown).s)
+  locally:
+    import JavaViews.*
+    val sb: Shown = new java.lang.StringBuilder("ab")
+    val arr: Shown = Array(1)
+    println(sb.s + " " + arr.s)
+  locally:
+    import Members.memberShown
+    println((Impl(7): Shown).s)
