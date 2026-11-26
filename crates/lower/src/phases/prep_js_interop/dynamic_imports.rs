@@ -57,6 +57,15 @@ fn dynamic_import(l: &mut Lower, t: TNodeId) -> Option<(List, TNodeId)> {
 /// anonymous `DynamicImportThunk` whose `apply` is `body`, and returns that `apply`.
 fn thunk(l: &mut Lower, t: TNodeId, targs: List, body: TNodeId, owner: SymbolId) -> SymbolId {
     let span = l.tpd.span(t);
+    let (new, apply) = thunk_instance(l, span, body, owner);
+    runtime_call(l, t, targs, new);
+    apply
+}
+
+/// The block defining and instantiating the anonymous `DynamicImportThunk` of owner `owner` whose
+/// `apply` is `body`, of call `js.dynamicImport(body)` at `span`, at the positions dotty gives
+/// them, and that `apply`.
+fn thunk_instance(l: &mut Lower, span: Span, body: TNodeId, owner: SymbolId) -> (TNodeId, SymbolId) {
     let thunk = l.u.class_of_binary_name(THUNK).expect("the Scala.js runtime's DynamicImportThunk");
     let parent = type_ref(l.u, thunk);
     let cls = class_symbol(l, owner, vec![parent]);
@@ -82,7 +91,12 @@ fn thunk(l: &mut Lower, t: TNodeId, targs: List, body: TNodeId, owner: SymbolId)
     {
         l.tpd.get_mut(td).span = Span::new(span.point(), body_span.end(), span.point());
     }
+    (new, apply)
+}
 
+/// Makes call `t` of `js.dynamicImport[targs]` the call `runtime.dynamicImport[targs](new)`.
+fn runtime_call(l: &mut Lower, t: TNodeId, targs: List, new: TNodeId) {
+    let span = l.tpd.span(t);
     let runtime = runtime_method(l, DYNAMIC_IMPORT);
     let span = Span::synthetic(span.start(), span.end());
     let fun = l.ident(runtime, Span::NONE);
@@ -97,7 +111,6 @@ fn thunk(l: &mut Lower, t: TNodeId, targs: List, body: TNodeId, owner: SymbolId)
     let args = l.tpd.list(&[new]);
     let node = l.tpd.get_mut(t);
     (node.tree, node.sym, node.span) = (Tree::Apply { fun: type_apply, args }, Some(runtime), span);
-    apply
 }
 
 /// Tells whether `t` defines a symbol.
