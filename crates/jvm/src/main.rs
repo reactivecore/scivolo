@@ -94,10 +94,13 @@ fn main() {
     let whole = compiled.is_err();
     let Isolated { out: classes, refused, typings, diags, mut timings } =
         compiled.unwrap_or_else(refused_whole);
-    let warnings = match nowarn {
+    let mut warnings = match nowarn {
         true => Diagnostics::default(),
         false => lower::with_wconf_warning(diags, wconf_warning),
     };
+    if !nowarn {
+        output::warn_case_collisions(&classes, &sources, &mut warnings);
+    }
     let fatal = (fatal && !warnings.items.is_empty()).then_some(lower::UNSUPPORTED_FATAL_WARNINGS);
     let accepted = refused.is_empty() && fatal.is_none();
     let written = if accepted || leave_out_refused { &classes[..] } else { &[] };

@@ -35,5 +35,11 @@ fn measure() -> Result<(), String> {
 #[test]
 #[ignore = "a measurement"]
 fn cost_of_a_wrapper_per_completion() {
-    std::thread::Builder::new().stack_size(1 << 30).spawn(measure).unwrap().join().unwrap().unwrap();
+    std::thread::Builder::new()
+        .stack_size(typer::workers::WORKER_STACK)
+        .spawn(measure)
+        .unwrap()
+        .join()
+        .unwrap()
+        .unwrap();
 }

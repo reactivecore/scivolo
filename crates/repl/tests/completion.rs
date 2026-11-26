@@ -255,7 +255,12 @@ fn unchanged_by_looks(session: &mut Session, failed: &mut Vec<String>) {
 
 /// Runs `f` on a thread with a large stack, a missing library cache skipping it outside CI.
 fn on_big_stack(f: fn() -> Result<(), String>) {
-    let run = std::thread::Builder::new().stack_size(1 << 30).spawn(f).unwrap().join().unwrap();
+    let run = std::thread::Builder::new()
+        .stack_size(typer::workers::WORKER_STACK)
+        .spawn(f)
+        .unwrap()
+        .join()
+        .unwrap();
     match run {
         Err(e) if e.contains("or the Coursier cache") && std::env::var_os("CI").is_none() => {
             eprintln!("skipped: Scala Native libraries are not in the Coursier cache");

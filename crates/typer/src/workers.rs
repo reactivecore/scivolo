@@ -4,7 +4,8 @@ use std::any::Any;
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-/// The stack of a worker thread; only the pages deep recursion touches are committed.
+/// The stack of a worker thread, and of the thread the repl types and runs a line on; only the
+/// pages deep recursion touches are committed.
 pub const WORKER_STACK: usize = 1 << 30;
 
 /// The number of threads a run uses where no option gives one, as dotty's
