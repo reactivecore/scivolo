@@ -4,6 +4,7 @@
 //! members, reported as dotty reports them.
 
 mod constructor_of;
+mod dynamic_literals;
 mod explicit_classes;
 mod explicit_locals;
 mod explicit_news;
@@ -72,6 +73,7 @@ pub fn check(l: &mut Lower, root: TNodeId) -> Result<()> {
     });
     for (t, s) in defs.into_iter().rev() {
         let at = l.tpd.span(t);
+        js_names::check_internal(l, s);
         if l.u.is_class(s) && is_js_type(l, s) {
             js_classes::check_class(l, t, s);
         }
@@ -82,6 +84,7 @@ pub fn check(l: &mut Lower, root: TNodeId) -> Result<()> {
         }
         js_names::check(l, s);
     }
+    dynamic_literals::check(l, root);
     constructor_of::rewrite(l, root);
     exporters::add(l, root)?;
     match l.warnings.has_errors() {

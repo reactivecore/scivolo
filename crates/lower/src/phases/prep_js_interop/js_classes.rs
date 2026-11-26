@@ -21,6 +21,10 @@ const SCALA_DYNAMIC: &str = "scala.Dynamic";
 pub fn check_class(l: &mut Lower, td: TNodeId, c: SymbolId) {
     let native = l.u.is_annotated(c, JS_NATIVE);
     let trait_ = l.u.is_trait(c);
+    if l.u.is_package_object(c) {
+        let at = l.tpd.span(td);
+        l.report_error(at, "Package objects may not extend js.Any.");
+    }
     let error =
         class_error(l, c, native || trait_).or_else(|| (!native).then(|| place_error(l, c)).flatten());
     if let Some(message) = error {
