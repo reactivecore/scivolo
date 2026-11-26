@@ -317,22 +317,6 @@ impl Universe {
         self.packages.get(name).copied()
     }
 
-    /// The qualified name of `id`, e.g. `scala.collection.immutable.List`.
-    pub fn full_name(&self, id: SymbolId) -> String {
-        let mut path = vec![id];
-        while let Some(o) = self.symbol(path[path.len() - 1]).owner.filter(|&o| o != self.root()) {
-            path.push(o);
-        }
-        let mut name = String::with_capacity(path.iter().map(|&s| self.symbol(s).name.len() + 1).sum());
-        for (i, &s) in path.iter().rev().enumerate() {
-            if i > 0 {
-                name.push('.');
-            }
-            name.push_str(&self.symbol(s).name);
-        }
-        name
-    }
-
     /// The names of `s` and its owners up to its package, joined by `$`, an object's without its
     /// `$` and a `_$` for each term between it and its enclosing class (dotty's
     /// `fullNameSeparated(ExpandPrefixName)`).

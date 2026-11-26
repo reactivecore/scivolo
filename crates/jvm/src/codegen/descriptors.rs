@@ -13,9 +13,16 @@ pub const NULL: &str = "Lscala/runtime/Null$;";
 
 /// Builds the internal name of the class of binary name `binary`, as the JDK names it.
 pub fn internal(binary: &str) -> String {
+    let mut out = String::with_capacity(binary.len());
+    push_internal(binary, &mut out);
+    out
+}
+
+/// Appends the internal name of the class of binary name `binary` to `out`.
+fn push_internal(binary: &str, out: &mut String) {
     match binary {
-        "scala.Any" | "scala.AnyRef" => "java/lang/Object".into(),
-        _ => jdk_class_name(binary).replace('.', "/"),
+        "scala.Any" | "scala.AnyRef" => out.push_str("java/lang/Object"),
+        _ => out.extend(jdk_class_name(binary).chars().map(|c| if c == '.' { '/' } else { c })),
     }
 }
 
@@ -26,23 +33,36 @@ pub fn class_descriptor(internal: &str) -> String {
 
 /// Builds the field descriptor of erased type `e`.
 pub fn descriptor(e: &Erased) -> String {
+    let mut out = String::new();
+    push_descriptor(e, &mut out);
+    out
+}
+
+/// Appends the field descriptor of erased type `e` to `out`.
+fn push_descriptor(e: &Erased, out: &mut String) {
     match e {
-        Erased::Prim(c) => match c {
-            'z' => "Z",
-            'c' => "C",
-            'b' => "B",
-            's' => "S",
-            'i' => "I",
-            'j' => "J",
-            'f' => "F",
-            _ => "D",
+        Erased::Prim(c) => out.push(match c {
+            'z' => 'Z',
+            'c' => 'C',
+            'b' => 'B',
+            's' => 'S',
+            'i' => 'I',
+            'j' => 'J',
+            'f' => 'F',
+            _ => 'D',
+        }),
+        Erased::Unit => out.push('V'),
+        Erased::Nothing => out.push_str(NOTHING),
+        Erased::Null => out.push_str(NULL),
+        Erased::Class(name) | Erased::Value(name, _) => {
+            out.push('L');
+            push_internal(name, out);
+            out.push(';');
         }
-        .into(),
-        Erased::Unit => "V".into(),
-        Erased::Nothing => NOTHING.into(),
-        Erased::Null => NULL.into(),
-        Erased::Class(name) | Erased::Value(name, _) => class_descriptor(&internal(name)),
-        Erased::Array(elem) => format!("[{}", descriptor(elem)),
+        Erased::Array(elem) => {
+            out.push('[');
+            push_descriptor(elem, out);
+        }
     }
 }
 
@@ -88,8 +108,11 @@ pub fn with_receiver(owner: &str, desc: &str) -> String {
 pub fn method_descriptor(u: &mut Universe, m: SymbolId) -> String {
     let (params, result) = u.erased_method(m);
     let result = if u.is_constructor(m) { Erased::Unit } else { result };
-    let params: String = params.iter().map(descriptor).collect();
-    method_type(&params, &descriptor(&result))
+    let mut desc = String::from("(");
+    params.iter().for_each(|p| push_descriptor(p, &mut desc));
+    desc.push(')');
+    push_descriptor(&result, &mut desc);
+    desc
 }
 
 /// Determines the `LocalVariableTable` descriptor of method parameter `p` bound to a slot of

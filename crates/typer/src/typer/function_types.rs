@@ -5,7 +5,7 @@
 //! types.
 
 use super::dependent_params::mentions_params;
-use super::type_ops::TypeOps;
+use super::type_ops::{CONTEXT_FUNCTION, FUNCTION, TypeOps};
 use super::{Pt, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
@@ -146,7 +146,7 @@ impl TypeOps<'_> {
     /// Splits `t` into its parameter and result types if it is a `FunctionN` of `n` parameters,
     /// zonked and dealiased.
     pub fn function_parts(&mut self, t: TypeId, n: usize) -> Option<Parts> {
-        self.applied_function(t, "scala.Function").filter(|(params, _)| params.len() == n)
+        self.applied_function(t, FUNCTION).filter(|(params, _)| params.len() == n)
     }
 
     /// Splits `t` into its parameter and result types if it is a `ContextFunctionN`, possibly
@@ -160,9 +160,9 @@ impl TypeOps<'_> {
             && let Type::Method { binder, result, .. } = *self.u.ty(info)
             && !mentions_params(self.u, result, binder, None)
         {
-            return self.applied_function(parent, "scala.ContextFunction");
+            return self.applied_function(parent, CONTEXT_FUNCTION);
         }
-        self.applied_function(t, "scala.ContextFunction")
+        self.applied_function(t, CONTEXT_FUNCTION)
     }
 
     /// Checks whether `t` has a part left open by an expected type (dotty's `WildcardType`).
@@ -180,7 +180,7 @@ impl TypeOps<'_> {
         let t = self.zonk(t);
         let (parts, arrow) = match self.context_function_parts(t) {
             Some(parts) => (Some(parts), "?=>"),
-            None => (self.applied_function(t, "scala.Function"), "=>"),
+            None => (self.applied_function(t, FUNCTION), "=>"),
         };
         if let Some((params, result)) = parts {
             let params: Vec<String> = params.iter().map(|&p| self.show_type(p)).collect();

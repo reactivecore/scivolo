@@ -36,6 +36,26 @@ impl NameTable {
             return NameId(id);
         }
         buf.push_str(text);
+        self.enter_last(h)
+    }
+
+    /// Interns the text of `head` followed by `tail` without building it apart.
+    pub fn intern_joined(&mut self, head: &str, tail: &str) -> NameId {
+        let NameTable { buf, bounds, ids } = self;
+        let start = buf.len();
+        buf.push_str(head);
+        buf.push_str(tail);
+        let h = hash(&buf[start..]);
+        if let Some(&id) = ids.find(h, |&id| text_of(buf, bounds, id) == &buf[start..]) {
+            buf.truncate(start);
+            return NameId(id);
+        }
+        self.enter_last(h)
+    }
+
+    /// Enters the text after the last name in `buf`, of hash `h`, as a new name.
+    fn enter_last(&mut self, h: u64) -> NameId {
+        let NameTable { buf, bounds, ids } = self;
         let id = u32::try_from(bounds.len() - 1).expect("fewer than 2^32 names");
         bounds.push(u32::try_from(buf.len()).expect("names of fewer than 4 GiB"));
         ids.insert_unique(h, id, |&id| hash(text_of(buf, bounds, id)));
@@ -58,5 +78,15 @@ mod tests {
         assert_eq!((names.intern("a"), names.intern("b"), names.intern("")), (a, b, e));
         assert_ne!(a, b);
         assert_eq!((names.get(a), names.get(b), names.get(e)), ("a", "b", ""));
+    }
+
+    #[test]
+    fn joined_names_are_those_of_their_text() {
+        let mut names = NameTable::default();
+        let c = names.intern("C$");
+        assert_eq!(names.intern_joined("C", "$"), c);
+        let d = names.intern_joined("D", "$");
+        assert_eq!((names.intern("D$"), names.get(d), names.get(c)), (d, "D$", "C$"));
+        assert_eq!(names.intern_joined("C", "$"), c);
     }
 }

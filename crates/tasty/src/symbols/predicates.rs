@@ -56,7 +56,7 @@ impl Universe {
 
     /// Whether the class of `t` has full name `full`.
     pub fn is_class_named(&mut self, t: TypeId, full: &str) -> bool {
-        self.class_symbol(t).is_some_and(|c| self.full_name(c) == full)
+        self.class_symbol(t).is_some_and(|c| self.has_full_name(c, full))
     }
 
     /// Whether `s` is an object's class reached through static paths only.
