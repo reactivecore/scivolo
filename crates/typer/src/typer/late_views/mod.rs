@@ -14,10 +14,11 @@ use crate::tpd::TNodeId;
 use rustc_hash::{FxHashMap, FxHashSet};
 use syntax::ast::NodeId;
 use tasty::{SymbolId, TypeId};
-use trial::CallTrial;
+use trial::{CallTrial, TrialArgs};
 
 /// The selections whose qualifier view waits for their call to fail, those retyped with one, and
-/// those whose call failed while the outermost application open was typed.
+/// those whose call failed while the outermost application open was typed; the prototypes of the
+/// calls tried that keep their typed arguments, and of those failed that kept them.
 #[derive(Default)]
 pub struct LateViews {
     calls: FxHashSet<NodeId>,
@@ -25,6 +26,8 @@ pub struct LateViews {
     forced: FxHashMap<NodeId, (TNodeId, QualifierView)>,
     failed: FxHashSet<NodeId>,
     open: usize,
+    trials: FxHashMap<usize, Option<TrialArgs>>,
+    kept: FxHashSet<usize>,
 }
 
 /// A selection `qual.name` of members `syms` as seen from `prefix`, called with arguments.
@@ -59,6 +62,11 @@ impl LateViews {
     /// Takes the view selection `id` is to be retyped with, and its typed qualifier.
     pub fn take_forced(&mut self, id: NodeId) -> Option<(TNodeId, QualifierView)> {
         self.forced.remove(&id)
+    }
+
+    /// Tells whether the typed arguments of `proto` are those a failed call to them kept.
+    pub fn kept_args(&self, proto: usize) -> bool {
+        self.kept.contains(&proto)
     }
 }
 
@@ -113,8 +121,9 @@ impl Typer<'_> {
                 .map_or_else(Chosen::Unchosen, Chosen::Sym);
         };
         if !self.late_views.failed.contains(&id) {
-            let trial = CallTrial::start(self, proto);
+            let trial = CallTrial::start_keeping_args(self, proto);
             if let Ok(sym) = self.choose_reference(id, (syms, Some(prefix)), pt, ctx) {
+                trial.succeed(self, proto);
                 self.late_views.deferred.insert(id, d);
                 return Chosen::Sym(sym);
             }

@@ -32,17 +32,21 @@ fn large_map_of_sets_of_constants() {
     assert!(steps < 20_000_000, "took {steps} steps");
 }
 
-/// Nested operators on `Int`s whose innermost argument is a `BigInt`, as `2 * (1 + (3 * big))`:
-/// each call fails before its qualifier is converted.
-#[test]
-fn nested_calls_failing_before_a_qualifier_view() {
+/// The subtype steps of typing `depth` nested operators on `Int`s whose innermost argument is a
+/// `BigInt`, as `2 * (1 + (3 * big))`: each call fails before its qualifier is converted.
+fn nested_view_steps(depth: usize) -> Option<u64> {
     let mut e = "big".to_owned();
-    for i in 0..8 {
+    for i in 0..depth {
         e = format!("{} {} ({e})", i % 5 + 1, if i % 2 == 0 { "*" } else { "+" });
     }
-    let text = format!("object Nested {{\n  val big = BigInt(5)\n  val n = {e}\n}}\n");
-    let Some(steps) = steps(&text) else { return };
-    assert!(steps < 400_000, "took {steps} steps");
+    steps(&format!("object Nested {{\n  val big = BigInt(5)\n  val n = {e}\n}}\n"))
+}
+
+/// Nested calls failing before a qualifier view, typed in steps linear in their depth.
+#[test]
+fn nested_calls_failing_before_a_qualifier_view() {
+    let (Some(eight), Some(sixteen)) = (nested_view_steps(8), nested_view_steps(16)) else { return };
+    assert!(sixteen < 3 * eight, "took {eight} steps at depth 8, {sixteen} at depth 16");
 }
 
 /// A parameter typed by a union of a type parameter and 24 case classes and objects, erased

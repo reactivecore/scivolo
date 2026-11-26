@@ -19,6 +19,7 @@ pub struct UniqueOrder {
 }
 
 /// The lengths of a `UniqueOrder` at one point.
+#[derive(Clone, Copy, PartialEq)]
 pub struct UniqueMark {
     met: usize,
     syms: usize,

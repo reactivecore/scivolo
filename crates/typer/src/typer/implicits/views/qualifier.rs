@@ -40,13 +40,17 @@ impl Typer<'_> {
         let Pt::Fun(proto) = pt else { return None };
         let args = self.viewed_args((prefix, syms), name, proto, ctx)?;
         let arg_ctx = self.protos[proto].ctx;
+        let kept = self.kept_typed_args(proto, &args);
         let (reported, uniques, counters) =
             (self.diags.items.len(), self.syms.uniques.clone(), self.fresh.counters());
         let ((fits, types), _, _) = self.forgetting_definitions(&args, |t| {
             t.speculatively(|t| {
                 let (mut types, mut typed_args) = (Vec::new(), Vec::new());
-                for &a in &args {
-                    let typed = t.typed(a, Pt::Any, arg_ctx);
+                for (i, &a) in args.iter().enumerate() {
+                    let typed = match &kept {
+                        Some(kept) => kept[i],
+                        None => t.typed(a, Pt::Any, arg_ctx),
+                    };
                     let tpe = t.zonk(t.tpd.tpe(typed));
                     let info = t.method_info(tpe).unwrap_or(tpe);
                     if matches!(t.u.ty(info), Type::Method { .. } | Type::Poly { .. }) {
@@ -128,7 +132,7 @@ impl Typer<'_> {
     ) -> Option<Vec<NodeId>> {
         let args = self.untupled_args(proto, syms).unwrap_or_else(|| self.protos[proto].args.clone());
         if name == nme::CONSTRUCTOR
-            || self.protos[proto].typed.is_some()
+            || (self.protos[proto].typed.is_some() && !self.late_views.kept_args(proto))
             || !args.iter().all(|&a| is_plain_arg(self.ast, a) && !self.is_sequence_arg(a))
             || auto_tupled(self, (prefix, syms), args.len(), ctx)
         {

@@ -7,7 +7,7 @@ use super::Constraint;
 use tasty::{Mark, TypeVars, VarId};
 
 /// The state of a constraint before an attempt.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct Attempt {
     mark: Mark,
     vars: usize,

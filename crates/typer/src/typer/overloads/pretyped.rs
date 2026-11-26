@@ -40,7 +40,8 @@ impl Resolution {
 
     /// Types the arguments of `proto` once: a function without parameter types against the
     /// function type of the parameter types all of `alts` agree on at its position, else left
-    /// for the chosen alternative (`None`); the others without an expected type.
+    /// for the chosen alternative (`None`); the others without an expected type. Arguments that
+    /// are no function literals, typed while a call to them is tried, stay typed if it fails.
     pub fn pretyped_args(
         self,
         t: &mut Typer,
@@ -50,6 +51,22 @@ impl Resolution {
         if let Some(typed) = &t.protos[proto].typed {
             return Ok(typed.clone());
         }
+        let args = t.protos[proto].args.clone();
+        let typed = match args.iter().any(|&a| is_function_literal(t, a)) {
+            true => self.typed_args(t, proto, alts)?,
+            false => t.trial_typed_args(proto, |t| self.typed_args(t, proto, alts))?,
+        };
+        t.protos[proto].typed = Some(typed.clone());
+        Ok(typed)
+    }
+
+    /// Types the arguments of `proto` for `pretyped_args`.
+    fn typed_args(
+        self,
+        t: &mut Typer,
+        proto: usize,
+        alts: &[SymbolId],
+    ) -> Result<Vec<Option<TNodeId>>, &'static str> {
         let (args, ctx) = (t.protos[proto].args.clone(), t.protos[proto].ctx);
         let mut typed = Vec::new();
         for (i, &a) in args.iter().enumerate() {
@@ -72,7 +89,6 @@ impl Resolution {
                 }
             });
         }
-        t.protos[proto].typed = Some(typed.clone());
         Ok(typed)
     }
 
@@ -147,6 +163,17 @@ fn untyped_arg_type(t: &mut Typer, arg: NodeId, ctx: Ctx) -> Result<TypeId, &'st
         }
         _ => Ok(t.u.intern_type(Type::Wildcard(None))),
     }
+}
+
+/// Tells whether argument `a`, named or in braces, is a function or case lambda, which
+/// `pretyped_args` may type against a type the alternatives give.
+fn is_function_literal(t: &Typer, a: NodeId) -> bool {
+    let a = match *t.ast.tree(a) {
+        Tree::NamedArg { arg, .. } => arg,
+        _ => a,
+    };
+    unknown_param_function(t, a).is_some()
+        || matches!(t.ast.tree(unblocked_all(t.ast, a)), Tree::Function { .. })
 }
 
 /// Finds the argument type `A` of `tpe` if it is a `PartialFunction[A, B]`.
