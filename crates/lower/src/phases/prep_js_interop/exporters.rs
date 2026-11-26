@@ -70,6 +70,7 @@ fn add_to_class(l: &mut Lower, td: TNodeId) -> Result<()> {
     }
     let mut exporters = Vec::new();
     let mut signatures: Vec<((String, Vec<Erased>), Exporter)> = Vec::new();
+    let mut clashes = Vec::new();
     for stat in std::iter::once(constr).chain(stats.iter().copied()) {
         if matches!(l.tpd.tree(stat), Tree::TypeDef { .. }) && l.tpd.class_template(stat).is_some() {
             match nested_exporters(l, class, stat) {
@@ -94,10 +95,13 @@ fn add_to_class(l: &mut Lower, td: TNodeId) -> Result<()> {
                 let exporter = l.tpd.sym(defs[0]).expect("an exporter's symbol");
                 let signature = (l.u.symbol(exporter).name.clone(), erased_params(l, sym));
                 let this = Exporter { sym: exporter, span: info.span };
-                match signatures.iter().find(|(s, _)| *s == signature) {
-                    Some((_, earlier)) => report_clash(l, earlier, &this),
-                    None => signatures.push((signature, this)),
+                for (_, earlier) in signatures.iter().rev().filter(|(s, _)| *s == signature) {
+                    if !clashes.contains(&earlier.span) {
+                        clashes.push(earlier.span);
+                        report_clash(l, earlier, &this);
+                    }
                 }
+                signatures.push((signature, this));
                 exporters.extend(defs);
             }
         }

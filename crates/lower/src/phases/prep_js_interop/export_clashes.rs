@@ -19,7 +19,8 @@ pub struct Exporter {
 }
 
 /// Reports dotty's E120 at `earlier`, an exporter that synthetic exporter `later` of the same
-/// class repeats in name and erased signature: `@JSExport("x") def a` and `@JSExport("x") def b`.
+/// class repeats in name and erased signature: `@JSExport("x") def a` and `@JSExport("x") def b`;
+/// the caller reports one error per position, as dotty's `UniqueMessagePositions`.
 pub fn report_clash(l: &mut Lower, earlier: &Exporter, later: &Exporter) {
     let class = l.u.symbol(earlier.sym).owner.expect("an exporter's class");
     let kind = if l.u.is_module_class(class) { "object" } else { "class" };
@@ -47,14 +48,17 @@ fn declaration(l: &mut Lower, m: SymbolId) -> String {
     let shown = l.u.show_user(info);
     match shown.strip_prefix("=> ") {
         Some(result) => format!("def {name}: {result}"),
-        None if shown.starts_with('(') => format!("def {name}{shown}"),
+        None if shown.starts_with(['(', '[']) => format!("def {name}{shown}"),
         None => format!("def {name}: {shown}"),
     }
 }
 
 /// Shows the erased info of exporter `m`: `(x: Int): Object`.
 fn erased_info(l: &mut Lower, m: SymbolId) -> String {
-    let info = l.u.info(m);
+    let mut info = l.u.info(m);
+    if let Type::Poly { result, .. } = *l.u.ty(info) {
+        info = result;
+    }
     let names: Vec<String> = match *l.u.ty(info) {
         Type::Method { params, .. } => {
             l.u.params_of(params).iter().map(|&(n, _)| l.u.name(n).to_owned()).collect()
