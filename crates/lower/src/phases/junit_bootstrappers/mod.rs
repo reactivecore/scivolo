@@ -1,11 +1,14 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/transform/sjs/JUnitBootstrappers.scala
-//! dotty's `JUnitBootstrappers`: on Scala.js, each top-level class with `@Test` methods gets an
+//! dotty's `JUnitBootstrappers`: on Scala.js, each class with `@Test` methods gets an
 //! object `<Class>$scalajs$junit$bootstrapper`, the `org.scalajs.junit.Bootstrapper` the Scala.js
 //! JUnit runtime loads to list and run its tests.
 
 mod lifecycle;
+mod test_classes;
 mod tests;
+
+use test_classes::{flat_name, package_of};
 
 use super::casts::class_named;
 use crate::definitions::{symbol, type_ref};
@@ -13,7 +16,7 @@ use crate::symbols::has;
 use crate::{Lower, Result, unsupported};
 use names::nme;
 use syntax::ast::{Span, TName};
-use tasty::tags::{ABSTRACT, FINAL, LAZY, OBJECT, PRIVATE, SYNTHETIC};
+use tasty::tags::{FINAL, LAZY, OBJECT, PRIVATE, SYNTHETIC};
 use tasty::{Flags, Kind, SymbolId, TypeId};
 use typer::tpd::{TNodeId, Tree};
 
@@ -30,8 +33,9 @@ const INSTANCE: &str = "instance";
 /// Adds the bootstrapper objects of the test classes of each package of unit `root` after its
 /// statements, positioned at their end (dotty's `transformPackageDef`). A test class is a
 /// class, not an object, abstract class or trait, that or whose superclasses declare a `@Test`
-/// method; each test is a `@Test` method of it or of a base class. Refuses a nested test class,
-/// `@Test` arguments other than `expected = classOf[E]` and `timeout = <literal>` (as dotty
+/// method; each test is a `@Test` method of it or of a base class. A test class nested in
+/// objects gets its bootstrapper in the package, named by its flat name. Refuses a test class
+/// nested in a class, `@Test` arguments other than `expected = classOf[E]` and `timeout = <literal>` (as dotty
 /// does), and a test of another result than `Unit` or `Future[Try[Unit]]` (as dotty does).
 pub fn transform(l: &mut Lower, root: TNodeId) -> Result<()> {
     let Tree::PackageDef { pid, stats } = *l.tpd.tree(root) else { return Ok(()) };
@@ -42,10 +46,13 @@ pub fn transform(l: &mut Lower, root: TNodeId) -> Result<()> {
             transform(l, stat)?;
             continue;
         }
-        let Some(class) = l.tpd.sym(stat).filter(|_| l.tpd.class_template(stat).is_some()) else { continue };
-        refuse_nested(l, stat)?;
-        if is_test_class(l, class) {
-            let span = l.tpd.span(stat);
+        if l.tpd.sym(stat).is_none() || l.tpd.class_template(stat).is_none() {
+            continue;
+        }
+        let mut tests = Vec::new();
+        test_classes::test_classes(l, stat, &mut tests)?;
+        for td in tests {
+            let (class, span) = (l.tpd.sym(td).expect("a class's symbol"), l.tpd.span(td));
             bootstrappers.push((bootstrapper(l, class, span)?, span));
         }
     }
@@ -79,58 +86,30 @@ fn position_as_symbols(l: &mut Lower, td: TNodeId, span: Span) {
     }
 }
 
-/// Refuses the test classes nested in class definition `td`.
-fn refuse_nested(l: &mut Lower, td: TNodeId) -> Result<()> {
-    let template = l.tpd.class_template(td).expect("a class template");
-    for stat in l.tpd.items(template.body).to_vec() {
-        let Some(class) = l.tpd.sym(stat).filter(|_| l.tpd.class_template(stat).is_some()) else { continue };
-        if is_test_class(l, class) {
-            return unsupported(l.tpd.span(stat), "a nested JUnit test class on Scala.js");
-        }
-        refuse_nested(l, stat)?;
-    }
-    Ok(())
-}
-
-fn is_test_class(l: &mut Lower, class: SymbolId) -> bool {
-    !l.u.is_module_class(class) && !l.u.is_trait(class) && !has(l.u, class, ABSTRACT) && has_tests(l, class)
-}
-
-/// Whether `class` or a superclass of it declares a `@Test` method.
-fn has_tests(l: &mut Lower, class: SymbolId) -> bool {
-    let decls = l.u.decls(class).unwrap_or_default();
-    if decls.into_iter().any(|m| l.u.symbol(m).kind == Kind::Def && l.u.is_annotated(m, TEST)) {
-        return true;
-    }
-    let first = l.u.parents(class).first().copied();
-    let superclass = first.and_then(|p| l.u.class_symbol(p)).filter(|&s| !l.u.is_trait(s));
-    superclass.is_some_and(|s| has_tests(l, s))
-}
-
-/// The methods of `class` and the non-private ones of its base classes annotated `annot`, those
-/// of `class` first and each name once. dotty takes them from a hash set of member names.
+/// The methods annotated `annot` among the members of `class`: its methods and the non-private
+/// ones of its base classes not overridden, of `class` first. dotty takes them from a hash set of
+/// member names.
 fn annotated_methods(l: &mut Lower, class: SymbolId, annot: &str) -> Vec<SymbolId> {
-    let mut out: Vec<SymbolId> = Vec::new();
+    let mut members: Vec<(String, Vec<tasty::Erased>, SymbolId)> = Vec::new();
     for base in l.u.linearization(class) {
         for m in l.u.decls(base).unwrap_or_default() {
-            let name = &l.u.symbol(m).name;
-            if l.u.symbol(m).kind == Kind::Def
-                && (base == class || !has(l.u, m, PRIVATE))
-                && !out.iter().any(|&o| l.u.symbol(o).name == *name)
-                && l.u.is_annotated(m, annot)
-            {
-                out.push(m);
+            if l.u.symbol(m).kind != Kind::Def || base != class && has(l.u, m, PRIVATE) {
+                continue;
+            }
+            let (name, (params, _)) = (l.u.symbol(m).name.clone(), l.u.erased_method(m));
+            if !members.iter().any(|(n, ps, _)| *n == name && *ps == params) {
+                members.push((name, params, m));
             }
         }
     }
-    out
+    members.into_iter().map(|(_, _, m)| m).filter(|&m| l.u.is_annotated(m, annot)).collect()
 }
 
 /// The bootstrapper object of test class `test`, defined at `span` (dotty's `genBootstrapper`):
 /// its module value entered beside `test`, and the definition of its class.
 fn bootstrapper(l: &mut Lower, test: SymbolId, span: Span) -> Result<TNodeId> {
-    let owner = l.u.symbol(test).owner.expect("a class's owner");
-    let name = format!("{}{BOOTSTRAPPER_SUFFIX}", l.u.symbol(test).name);
+    let owner = package_of(l, test);
+    let name = format!("{}{BOOTSTRAPPER_SUFFIX}", flat_name(l, test));
     let class_name = format!("{name}$");
     let class_flags = Flags::default().with(OBJECT).with(SYNTHETIC).with(FINAL);
     let class = l.u.define(symbol(&class_name, Kind::Class, owner, class_flags));
