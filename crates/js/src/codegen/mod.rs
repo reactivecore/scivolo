@@ -43,6 +43,7 @@ mod js_members;
 mod js_new;
 mod js_overloads;
 mod js_primitives;
+mod js_special;
 mod js_static_exports;
 mod js_super_dispatch;
 mod js_top_level_exports;
@@ -51,6 +52,7 @@ mod js_types;
 mod js_value_boxes;
 mod lambda_kinds;
 mod lambdas;
+mod link_time;
 mod locals;
 mod method;
 mod method_calls;
@@ -93,6 +95,9 @@ pub struct Gen<'l, 'a> {
     delambdafy: HashMap<SymbolId, TNodeId>,
     /// The lambda bodies anonymous classes call, which stay methods.
     anon_class_targets: HashSet<SymbolId>,
+    /// The bodies of `js.async` lambdas, where `js.await` may be used (dotty's
+    /// `methodsAllowingJSAwait`).
+    await_methods: HashSet<SymbolId>,
     /// Whether each class asked about is a JS type.
     js_types: HashMap<SymbolId, bool>,
     /// The native JS defs of the class being generated.
@@ -127,6 +132,7 @@ pub fn unit(l: &mut Lower, root: TNodeId) -> Result<Vec<Output>> {
         locals: LocalNames::default(),
         delambdafy: HashMap::new(),
         anon_class_targets: HashSet::new(),
+        await_methods: HashSet::new(),
         js_types: HashMap::new(),
         native_members: Vec::new(),
         contextual_js_class: None,

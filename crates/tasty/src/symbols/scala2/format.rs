@@ -51,6 +51,8 @@ pub const DEBRUIJNINDEXtpe: u8 = 47;
 pub const EXISTENTIALtpe: u8 = 48;
 pub const TREE: u8 = 49;
 pub const MODIFIERS: u8 = 50;
+/// The tag of a literal in a `TREE` entry.
+pub const LITERALtree: u8 = 37;
 
 /// The name of refinement classes (dotty's `tpnme.REFINE_CLASS`).
 pub const REFINE_CLASS: &str = "<refinement>";

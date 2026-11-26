@@ -23,7 +23,12 @@ enum JsPrimitive {
     In,
     InstanceOf,
     Delete,
+    ForIn,
+    TryCatch,
     Debugger,
+    LinkTimeIf,
+    Async,
+    Await,
     Throw,
     WrapAsThrowable,
     UnwrapFromThrowable,
@@ -48,8 +53,8 @@ const PRIMITIVES: [(&str, &str, JsPrimitive); 29] = [
     ("scala.scalajs.js.package$", "native", JsPrimitive::Native),
     ("scala.scalajs.js.package$", "constructorOf", JsPrimitive::Refused),
     ("scala.scalajs.js.ConstructorTag$", "materialize", JsPrimitive::Refused),
-    ("scala.scalajs.js.package$", "async", JsPrimitive::Refused),
-    ("scala.scalajs.js.package$", "await", JsPrimitive::Refused),
+    ("scala.scalajs.js.package$", "async", JsPrimitive::Async),
+    ("scala.scalajs.js.package$", "await", JsPrimitive::Await),
     ("scala.scalajs.js.new$", "target", JsPrimitive::Refused),
     ("scala.scalajs.js.import$", "apply", JsPrimitive::Refused),
     ("scala.scalajs.js.import$", "meta", JsPrimitive::Refused),
@@ -62,15 +67,15 @@ const PRIMITIVES: [(&str, &str, JsPrimitive); 29] = [
     ("scala.scalajs.js.special.package$", "in", JsPrimitive::In),
     ("scala.scalajs.js.special.package$", "instanceof", JsPrimitive::InstanceOf),
     ("scala.scalajs.js.special.package$", "delete", JsPrimitive::Delete),
-    ("scala.scalajs.js.special.package$", "forin", JsPrimitive::Refused),
+    ("scala.scalajs.js.special.package$", "forin", JsPrimitive::ForIn),
     ("scala.scalajs.js.special.package$", "throw", JsPrimitive::Throw),
-    ("scala.scalajs.js.special.package$", "tryCatch", JsPrimitive::Refused),
+    ("scala.scalajs.js.special.package$", "tryCatch", JsPrimitive::TryCatch),
     ("scala.scalajs.js.special.package$", "wrapAsThrowable", JsPrimitive::WrapAsThrowable),
     ("scala.scalajs.js.special.package$", "unwrapFromThrowable", JsPrimitive::UnwrapFromThrowable),
     ("scala.scalajs.js.special.package$", "debugger", JsPrimitive::Debugger),
     ("scala.scalajs.js.|$", "from", JsPrimitive::UnionFrom),
     ("scala.scalajs.js.|$", "fromTypeConstructor", JsPrimitive::UnionFrom),
-    ("scala.scalajs.LinkingInfo$", "linkTimeIf", JsPrimitive::Refused),
+    ("scala.scalajs.LinkingInfo$", "linkTimeIf", JsPrimitive::LinkTimeIf),
 ];
 
 /// The class `typeof` gives an instance of.
@@ -80,9 +85,9 @@ const NATIVE_OUTSIDE_FACADE: &str = "js.native may only be used as stub implemen
 
 impl Gen<'_, '_> {
     /// Generates call `t` if it calls a Scala.js primitive (dotty's `genJSPrimitive`); `None`
-    /// for another call. `js.native` outside a facade is dotty's error. Refuses the primitives
-    /// of JS classes, `async`, imports, `forin`, `tryCatch` and `linkTimeIf`.
-    pub fn gen_js_primitive(&mut self, t: TNodeId) -> Result<Option<Tree>> {
+    /// for another call, `stat` if it is a statement. `js.native` outside a facade is dotty's
+    /// error. Refuses `js.new.target` and imports.
+    pub fn gen_js_primitive(&mut self, t: TNodeId, stat: bool) -> Result<Option<Tree>> {
         let T::Apply { fun, args } = *self.l.tpd.tree(t) else { return Ok(None) };
         let fun = self.called_fun(fun);
         let Some(m) = self.l.tpd.sym(fun) else { return Ok(None) };
@@ -119,7 +124,12 @@ impl Gen<'_, '_> {
                     (Box::new(self.gen_expr(args[0])?), Box::new(self.gen_expr(args[1])?));
                 tree(TreeKind::JsDelete { qualifier, item })
             }
+            JsPrimitive::ForIn => self.gen_for_in(&args, &pos)?,
+            JsPrimitive::TryCatch => self.gen_js_try_catch(&args, &pos)?,
             JsPrimitive::Debugger => tree(TreeKind::Debugger),
+            JsPrimitive::LinkTimeIf => self.gen_link_time_if(t, &args, stat)?,
+            JsPrimitive::Async => self.gen_async(args[0], at, &pos)?,
+            JsPrimitive::Await => self.gen_await(&args, at, &pos)?,
             JsPrimitive::Throw => unary(UnaryOp::Throw, self.gen_expr(args[0])?, &pos),
             JsPrimitive::WrapAsThrowable => unary(UnaryOp::WrapAsThrowable, self.gen_expr(args[0])?, &pos),
             JsPrimitive::UnwrapFromThrowable => {
