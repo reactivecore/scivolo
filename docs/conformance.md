@@ -1543,7 +1543,7 @@ arm64) as scala-cli does, with Scala.js's libraries and the IR checker on;
 `--module-kind` (`NoModule`, `CommonJSModule`, `ESModule`, scala-js-ld's `--moduleKind`) links a
 module, which needs no `main` method, as a script with top-level exports does; an ES module goes
 to `main.mjs` so that node loads it as one, and the module of each other `moduleID` of
-`@JSExportTopLevel` and of each `js.dynamicImport` (ES modules only, as the linker requires) goes
+`@JSExportTopLevel` and of each `js.dynamicImport` (in a module only, as the linker requires) goes
 beside it. A link removes the files of the last link into its directory, listed in
 `.scala-js-ld.files` there, and refuses to overwrite any other file.
 `crates/js/tests/link.rs` runs `moderate` in both modes, has node `require` and `import`
