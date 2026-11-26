@@ -327,6 +327,10 @@ fn self_references_in_super_constructor_arguments_are_refused_where_dotty_reject
              object S extends Base(summon[Show[String]].show(\"x\")) { given Show[String] = a => a }",
             "4:42",
         ),
+        (
+            "class Two(val a: String, val b: String)\nobject N extends Two(b = N.v, a = \"a\") { def v = \"v\" }",
+            "3:27",
+        ),
     ];
     for (source, at) in rejected {
         let got = lower(&format!("{base}{source}")).expect_err(source);

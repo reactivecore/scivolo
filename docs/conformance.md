@@ -1035,6 +1035,28 @@ the release binaries, run from the repository root:
     - **Expected**: `true`.
     - **Observed**: `TypeError: Class extends value undefined is not a constructor or null` at
       `class $b_LBox$In extends $superClass`.
+36. **A self reference in a named super constructor argument out of order is not reported**
+    (dotty 3.9.0, `CheckNoSuperThis`).
+    - Named arguments out of order lift into a block before the call, whose `Apply` pattern
+      `CheckNoSuperThis` does not match; in order, `bug.v` is an error.
+    - Scala Native prints `av`. The VM refuses the program
+      (`self_references_in_super_constructor_arguments_are_refused_where_dotty_rejects_them`).
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      class Base(val a: String, val b: String)
+
+      object bug extends Base(b = bug.v, a = "a") {
+        def v: String = "v"
+        def main(args: Array[String]): Unit = println(a + b)
+      }
+      ```
+
+    - **Expected**: error `super constructor cannot be passed a self reference bug.v unless
+      parameter is declared by-name`, as for `Base(bug.v, "a")`.
+    - **Observed**: compiles; `java.lang.VerifyError: Bad type on operand stack` in
+      `bug$.<init>()V`: `Type uninitializedThis (current frame, stack[0]) is not assignable to
+      'bug$'`.
 
 ## Own frontend: parser, symbols, typer
 

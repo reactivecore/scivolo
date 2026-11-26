@@ -40,7 +40,8 @@ pub fn check(l: &mut Lower, td: TNodeId) -> Result<()> {
     Ok(())
 }
 
-/// The arguments of all clauses of constructor call `call`.
+/// The arguments of all clauses of constructor call `call`, also the definitions of arguments
+/// lifted out of it, as named ones out of order.
 fn call_args(l: &Lower, mut call: TNodeId) -> Vec<TNodeId> {
     let mut args = Vec::new();
     loop {
@@ -50,7 +51,10 @@ fn call_args(l: &Lower, mut call: TNodeId) -> Vec<TNodeId> {
                 call = fun;
             }
             Tree::TypeApply { fun, .. } => call = fun,
-            Tree::Block { expr, .. } => call = expr,
+            Tree::Block { stats, expr } => {
+                args.extend_from_slice(l.tpd.items(stats));
+                call = expr;
+            }
             _ => return args,
         }
     }
