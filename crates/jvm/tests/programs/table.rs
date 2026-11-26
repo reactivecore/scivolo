@@ -456,6 +456,16 @@ pub const PROGRAMS: &[Program] = &[
         "a view on the qualifier is tried only after the call fails",
     ),
     program(
+        "blockargviews",
+        "blockargviews",
+        "a view on the qualifier of an overloaded call reuses its block arguments typed once",
+    ),
+    program(
+        "lambdaargviews",
+        "lambdaargviews",
+        "a view on the qualifier of an overloaded call whose arguments hold lambdas",
+    ),
+    program(
         "invariantintersection",
         "invariantintersection",
         "members of intersections and unions of one invariant class take merged arguments",
