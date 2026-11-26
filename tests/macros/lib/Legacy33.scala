@@ -86,6 +86,9 @@ object Legacy:
     val d: Defaulted = new Defaulted {}
     Expr(d.name())
 
+  inline def spanned: String = ${ spannedImpl }
+  def spannedImpl(using Quotes): Expr[String] = Expr(new Spanned(5).text)
+
   def lined: Int = Here.line
 
   inline def reached: Int = ${ reachedImpl }
@@ -95,6 +98,10 @@ object Legacy:
   def jointImpl(using Quotes): Expr[Int] =
     val p: Named & Shown = new Named with Shown { def name: String = "abc" }
     Expr(p.name.length)
+
+final class Spanned private (n: Long, unit: String):
+  def this(n: Long) = this(n, " ms")
+  def text: String = s"$n$unit"
 
 final class Located(val line: Int)
 
