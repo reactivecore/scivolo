@@ -35,12 +35,12 @@ enum FitArg {
 /// Tells whether the value of implicit `sym` cannot conform to `pt` (`cannot_fit`), remembered
 /// unless the type constructor of `pt` is a type variable.
 pub fn cannot_fit_memoized(t: &mut Typer<'_>, sym: SymbolId, pt: TypeId) -> bool {
-    let Some(key) = fit_key(t, pt) else { return cannot_fit(t, sym, pt) };
-    if let Some(&misfit) = t.fit_memos.misfits.get(&(sym, key.clone())) {
+    let Some(key) = fit_key(t, pt).map(|k| (sym, k)) else { return cannot_fit(t, sym, pt) };
+    if let Some(&misfit) = t.fit_memos.misfits.get(&key) {
         return misfit;
     }
     let misfit = cannot_fit(t, sym, pt);
-    t.fit_memos.misfits.insert((sym, key), misfit);
+    t.fit_memos.misfits.insert(key, misfit);
     misfit
 }
 
