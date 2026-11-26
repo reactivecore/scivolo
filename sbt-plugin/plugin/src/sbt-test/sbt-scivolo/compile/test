@@ -7,6 +7,10 @@ $ exists target/scala-3.9.0/classes/hello/Greeting.class
 $ exists target/scala-3.9.0/test-classes/hello/MainSuite.tasty
 > testOnly hello.MainSuite
 $ exists target/tested.txt
+> testOnly hello.MainSpec
+$ exists target/scalatest.txt
+> testOnly hello.MainTest
+$ exists target/junit.txt
 > run
 $ exists target/greeting.txt
 
