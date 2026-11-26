@@ -6,6 +6,7 @@
 mod call_views;
 mod conversions;
 mod extension_containers;
+mod extension_or_view;
 mod extension_views;
 mod fallback;
 mod may_view;

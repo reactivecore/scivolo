@@ -99,11 +99,15 @@ impl Unpickler<'_> {
         Ok(self.bare(T::SplicePattern { body, typeargs, args }, Some(tpe), None))
     }
 
-    /// The splice `splice[T](content)` of a nested splice of TASTy before 3.5,
-    /// `nestedSplice[T](quotes)(content)`, if `fun` applied to `args` is one (dotty's
-    /// `nestedSpliceExpr`).
+    /// Decodes a nested splice of TASTy before 3.5, `nestedSplice[T](quotes)(content)`, into
+    /// `splice[T](content)` if `fun` applied to `args` is one (dotty's `nestedSpliceExpr`).
     pub fn nested_splice(&mut self, fun: TNodeId, args: &[TNodeId]) -> Result<Option<TNodeId>, Refusal> {
-        let (&[content], &T::Apply { fun: inner, .. }) = (args, self.tpd.tree(fun)) else { return Ok(None) };
+        let (&[content], &T::Apply { fun: inner, args: quotes }) = (args, self.tpd.tree(fun)) else {
+            return Ok(None);
+        };
+        if self.tpd.items(quotes).len() != 1 {
+            return Ok(None);
+        }
         let &T::TypeApply { fun: method, args: targs } = self.tpd.tree(inner) else { return Ok(None) };
         let (Some(method), &[tpt]) = (self.tpd.sym(method), self.tpd.items(targs)) else { return Ok(None) };
         if self.u.symbol(method).name != NESTED_SPLICE || self.runtime_sym(NESTED_SPLICE)? != method {

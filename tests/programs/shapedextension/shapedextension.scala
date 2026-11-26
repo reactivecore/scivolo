@@ -19,5 +19,6 @@ object shapedextension {
     println(two.map(x => 1))
     println(two.map((a, b) => 2))
     println(three.map((a, b, c) => 3))
+    println(two.map { (a, b) => 4 })
   }
 }

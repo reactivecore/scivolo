@@ -25,8 +25,9 @@ compiled before (ADR 0112). TASTy holds the bodies after `PostTyper`, before `In
   only an expansion reaching it is refused, as `Position.here` in ScalaTest's `Assertions`.
 - **Java interfaces** of the `--cp` entries without TASTy (`org.scalatest.compatible.Assertion`)
   are lowered from their class files as a Scala trait of their abstract methods, the NIR its
-  Scala Native build has; one with a default or static method, a field or a generic method, and
-  a Java class, are refused whole. Other names without TASTy keep the missing-class error.
+  Scala Native build has; a generic one, one with a default or static method, a field or a
+  generic method, and a Java class, are refused whole, as a file refused. Other names without
+  TASTy (a Scala 2 class) keep the missing-class error.
 - **TASTy of older compilers** is read as dotty 3.9's `TreeUnpickler` reads it: the source path
   from the Positions section when there is no `SOURCEFILE` attribute (before 3.4), quote
   patterns encoded as `QuoteMatching` extractors (before 3.5) decoded into quote patterns
@@ -58,11 +59,11 @@ compiled before (ADR 0112). TASTy holds the bodies after `PostTyper`, before `In
   library; Java code (class bodies, default methods) stays out of reach either way.
 
 ## Consequences
-- A macro sees Scala Native's library, as with `--macro-cp` (ADR 0112); Java classes with code
-  and Scala 2 callees have no TASTy and stay missing classes.
+- A macro sees Scala Native's library, as with `--macro-cp` (ADR 0112); a macro reaching a Java
+  class with code is refused, a Scala 2 callee stays a missing class.
 - A macro defined in a `--cp` class directory pays its lowering on every compile.
-- play-json 3.0.6 (TASTy of Scala 3.3.3) `Json.format` and usql 0.6.0 `derives SqlTabular`
-  expand from their jars alone (`just from-tasty-libs`).
+- play-json 3.0.6 (TASTy of Scala 3.3.3) `Json.format` expands from its jars alone
+  (`just from-tasty-libs`); ScalaTest 3.2.20's assertions too (`docs/tested.md`).
 - The first use of a class pays its lowering (the `twice` macro of the test library: about
   0.1 s cold, a cache read warm).
 - The key includes the classpath: a class's NIR depends on other jars (inlined bodies, erasure),

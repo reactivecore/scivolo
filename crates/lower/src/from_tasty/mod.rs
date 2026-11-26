@@ -49,8 +49,10 @@ impl<'a> FromTasty<'a> {
     }
 
     /// Compiles the Java interface of top-level name `top` read from a class file into its NIR
-    /// file, as a Scala trait of its abstract methods (`java_types::interface_tree`). Refused,
-    /// with the name: a class, a member with code, or what the lowering does not support.
+    /// file, as a Scala trait of its abstract methods (`java_types::interface_tree`); no files
+    /// for a name not defined by Java, which stays a missing class. Refused, with the name: a
+    /// Java class, a generic interface, a member with code, or what the lowering does not
+    /// support.
     pub fn compile_java(&mut self, top: &str) -> Result<Vec<NirFile>, Refusal> {
         let mut u = (self.open)();
         let run = catch_unwind(AssertUnwindSafe(|| java_lowered(&mut u, top)));
@@ -62,7 +64,7 @@ impl<'a> FromTasty<'a> {
 /// The NIR file of the Java interface of top-level name `top` in `u`, or why not.
 fn java_lowered(u: &mut Universe, top: &str) -> Result<Vec<NirFile>, String> {
     let (mut tpd, mut names, mut fresh) = (Tpd::default(), Names::default(), FreshNames::default());
-    let root = java_types::interface_tree(u, &mut tpd, &mut names, top)?;
+    let Some(root) = java_types::interface_tree(u, &mut tpd, &mut names, top)? else { return Ok(Vec::new()) };
     let src = syntax::source::SourceFile::new(format!("{}.class", top.replace('.', "/")), String::new());
     let cfgs = [Config::from_options(&[])];
     let mut diags = Diagnostics::default();

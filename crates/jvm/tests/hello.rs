@@ -373,7 +373,9 @@ fn compile_over_legacy(name: &str, code: &str) -> (PathBuf, PathBuf, Output) {
     std::fs::write(&source, code).expect("writing");
     let jar = root().join("tests/macros/lib/legacy33.jar");
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
-    cmd.env("SCIVOLO_CACHE", dir.join("cache")).arg("--cp").arg(&jar).arg("-d").arg(&out).arg(&source);
+    let never_built = dir.join("never-built-classes");
+    cmd.env("SCIVOLO_CACHE", dir.join("cache")).args(["--cp".as_ref(), jar.as_os_str()]);
+    cmd.args(["--cp".as_ref(), never_built.as_os_str()]).arg("-d").arg(&out).arg(&source);
     (dir, out, cmd.output().expect("running scivolo-jvm"))
 }
 
@@ -442,6 +444,16 @@ fn a_macro_implementation_read_from_tasty_is_refused_by_name() {
     refused("ReachedNested", "reached", nested);
     let defaulted = "a Java member with code (legacy.Defaulted.name) (legacy.Defaulted)";
     refused("JavaDefault", "defaulted", defaulted);
+    refused(
+        "JavaClass",
+        "counted3",
+        "a macro implementation read from TASTy: a Java class with code (legacy.Counted)",
+    );
+    refused(
+        "JavaGeneric",
+        "mapped",
+        "a macro implementation read from TASTy: a generic Java interface (legacy.Mapper)",
+    );
 }
 
 #[test]

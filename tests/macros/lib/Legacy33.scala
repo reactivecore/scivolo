@@ -86,6 +86,14 @@ object Legacy:
     val d: Defaulted = new Defaulted {}
     Expr(d.name())
 
+  inline def counted3: Int = ${ counted3Impl }
+  def counted3Impl(using Quotes): Expr[Int] = Expr(new Counted().count())
+
+  inline def mapped: Int = ${ mappedImpl }
+  def mappedImpl(using Quotes): Expr[Int] =
+    val twice: Mapper[Integer] = x => x * 2
+    Expr(twice.map(4).intValue)
+
   inline def spanned: String = ${ spannedImpl }
   def spannedImpl(using Quotes): Expr[String] = Expr(new Spanned(5).text)
 

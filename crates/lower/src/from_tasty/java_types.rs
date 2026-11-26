@@ -11,18 +11,21 @@ use typer::tpd::{Build, TNodeId, Tpd, Tree as T};
 /// Builds `package p { trait I { def <init>(): Unit; def m(x: A): B; .. } }` for the Java
 /// interface `top` of the class files the universe reads: its trait constructor, as a Scala
 /// trait has, and its abstract methods; the interface without the class file's `ABSTRACT`, which
-/// a Scala trait lacks. Refused: a class, a default or static method, a field, a generic method.
+/// a Scala trait lacks. `None` for a name not defined by Java, as a Scala 2 class. Refused: a
+/// Java class, a generic interface, a default or static method, a field, a generic method.
 pub fn interface_tree(
     u: &mut Universe,
     tpd: &mut Tpd,
     names: &mut Names,
     top: &str,
-) -> Result<TNodeId, String> {
+) -> Result<Option<TNodeId>, String> {
     let class_ref = u.class_ref(top);
-    let class =
-        u.class_symbol(class_ref).filter(|&c| u.is_java_defined(c)).ok_or("a name without a class file")?;
+    let Some(class) = u.class_symbol(class_ref).filter(|&c| u.is_java_defined(c)) else { return Ok(None) };
     if !u.is_trait(class) {
-        return Err("a Java class from a class file".into());
+        return Err("a Java class with code".into());
+    }
+    if !u.type_params(class).is_empty() {
+        return Err("a generic Java interface".into());
     }
     let flags = u.symbol(class).flags.without(tasty::tags::ABSTRACT);
     u.set_flags(class, flags);
@@ -49,7 +52,7 @@ pub fn interface_tree(
     let unit = u.defn().unit;
     let pid = Build::new(tpd, u, names, unit).static_ident(package, Span::NONE);
     let stats = tpd.list(&[def]);
-    Ok(tpd.node(T::PackageDef { pid, stats }, Span::NONE, None, Some(package)))
+    Ok(Some(tpd.node(T::PackageDef { pid, stats }, Span::NONE, None, Some(package))))
 }
 
 /// The constructor `<init>(): Unit` a Scala trait has, entered into `class`.
