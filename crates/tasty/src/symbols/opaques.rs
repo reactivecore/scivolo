@@ -19,6 +19,13 @@ impl Universe {
         self.comparison_owner
     }
 
+    /// Returns the symbol whose definition comparisons are made in, for a result that depends
+    /// on it: remembered results computed with it hold only for that owner.
+    pub fn read_comparison_owner(&mut self) -> Option<SymbolId> {
+        self.owner_reads += 1;
+        self.comparison_owner
+    }
+
     /// Sets how comparisons treat `Null`; the previous mode.
     pub fn set_null_mode(&mut self, mode: crate::NullMode) -> crate::NullMode {
         std::mem::replace(&mut self.null_mode, mode)
@@ -52,11 +59,11 @@ impl Universe {
     /// The object class with opaque types that encloses the comparisons and whose object
     /// `module` is (dotty's `findEnclosingThis`).
     pub fn enclosing_opaque_module(&mut self, module: SymbolId) -> Option<SymbolId> {
-        if !self.is_module(module) || self.comparison_owner.is_none() {
+        if !self.is_module(module) {
             return None;
         }
+        let mut from = Some(self.read_comparison_owner()?);
         let class = self.module_class(module)?;
-        let mut from = self.comparison_owner;
         while let Some(s) = from.filter(|&s| self.symbol(s).kind != Kind::Package) {
             if s == class {
                 return self.has_opaques(s).then_some(s);
@@ -132,8 +139,11 @@ impl Universe {
         }
         let c = self.this_of(prefix?)?;
         let owner = self.symbol(s).owner;
-        let inside = self.comparison_owner.is_none_or(|o| self.encloses(owner, o));
-        (self.class_symbol(c) == owner && inside).then_some(alias)
+        if self.class_symbol(c) != owner {
+            return None;
+        }
+        let inside = self.read_comparison_owner().is_none_or(|o| self.encloses(owner, o));
+        inside.then_some(alias)
     }
 
     /// Whether the owner of `s` declares opaque types, or is an object whose owner does so,

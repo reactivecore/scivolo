@@ -1074,3 +1074,60 @@ object L:
   def make(x: Long): L = new L(x)\n"],
     );
 }
+
+#[test]
+fn opaque_aliases_and_type_members_after_the_same_reference_was_compared() {
+    let opaque = "object M:
+  opaque type T = Int
+  val t: T = 1
+  def inside(x: T): Int = x
+  def same(x: T): T = x
+";
+    let members = "trait A:
+  type T
+  def get: T
+class B extends A:
+  type T = Int
+  def get: T = 1
+class C extends A:
+  type T = String
+  def get: T = \"c\"
+object Main:
+  def b(x: B): Int = x.get
+";
+    let gadt = "enum Expr[A]:
+  case IntE(i: Int) extends Expr[Int]
+trait Box { type T; def t: T }
+object Main:
+  def boxed[A](e: Expr[A], b: Box { type T = A }): A = e match
+    case Expr.IntE(_) => val x: Int = b.t; x
+";
+    check(
+        &[
+            (&format!("{opaque}def outside: Int = M.same(M.t)\n"), "unsupported adaptation"),
+            (&format!("{members}  def c(x: C): Int = x.get\n"), "unsupported adaptation"),
+            (
+                &format!("{gadt}  def after[A](b: Box {{ type T = A }}): Int = b.t\n"),
+                "unsupported adaptation",
+            ),
+        ],
+        &[
+            &format!("{opaque}def outside: M.T = M.same(M.t)\n"),
+            &format!("{members}  def c(x: C): String = x.get\n"),
+            &format!("{gadt}  def after[A](b: Box {{ type T = A }}): A = b.t\n"),
+            "def outside(t: M.T): Int = M.toInt(t)
+object M:
+  opaque type T = Int
+  inline def toInt(x: T): Int = x
+  def inside(x: T): Int = x
+",
+            "def outside(t: M.T): Int = M.toInt(t) + M.inside(t)
+object M:
+  opaque type T = Int
+  inline def toInt(x: T): Int = x + 1
+  def inside(x: T): Int = x
+  def lub(b: Boolean, x: T): Int = if b then x else 1
+",
+        ],
+    );
+}
