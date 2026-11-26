@@ -145,6 +145,7 @@ mod static_members;
 mod static_values;
 mod sum_mirrors;
 mod super_accessors;
+mod super_self_refs;
 pub(crate) mod synthetic;
 mod tail_calls;
 mod tailrec;

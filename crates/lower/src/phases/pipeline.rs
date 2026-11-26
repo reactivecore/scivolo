@@ -58,6 +58,7 @@ pub fn run(l: &mut Lower, root: TNodeId) -> Result<()> {
     for &td in &classes {
         by_name::transform(l, td);
         hoist_super_args::transform(l, root, td)?;
+        super_self_refs::check(l, td)?;
     }
     patmat::transform(l, root, unit_owner, &moved)?;
     for &td in &classes {

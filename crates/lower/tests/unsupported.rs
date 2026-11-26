@@ -304,3 +304,45 @@ fn constructs_not_lowered_yet_are_refused() {
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
+
+#[test]
+fn self_references_in_super_constructor_arguments_are_refused_where_dotty_rejects_them() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let jars = typer::dump::library_jars(&root.join("ref/libs"));
+    if !jars[0].exists() && std::env::var_os("CI").is_none() {
+        eprintln!("skipped: the library jars are not in ref/libs");
+        return;
+    }
+    let lower = |source: &str| {
+        let mut u = Universe::open(&jars).unwrap();
+        lower::compile(&mut u, &SourceFile::new("case.scala", source), &[]).map(|_| ()).map_err(|r| r.what)
+    };
+    let base = "class Base(val s: String)\n";
+    let rejected = [
+        ("object S extends Base(S.toString)", "2:24"),
+        ("object S extends Base(S.v) { val v = \"x\" }", "2:24"),
+        ("object S extends Base(S.Inner.w) { object Inner { val w = \"w\" } }", "2:24"),
+        (
+            "import S.given\ntrait Show[A] { def show(a: A): String }\n\
+             object S extends Base(summon[Show[String]].show(\"x\")) { given Show[String] = a => a }",
+            "4:42",
+        ),
+    ];
+    for (source, at) in rejected {
+        let got = lower(&format!("{base}{source}")).expect_err(source);
+        let expected =
+            format!("a self reference in a super constructor argument not declared by-name at {at}");
+        assert!(got.contains(&expected), "{source}: {got}");
+    }
+    let accepted = [
+        "class Lazy(s: => String)\nobject A extends Lazy(A.toString)",
+        "class Fun(f: () => String)\nobject B extends Fun(() => B.name) { def name = \"b\" }",
+        "class C(x: String) extends Base(x)",
+        "object D extends Base(D2.k)\nobject D2 { val k = \"k\" }",
+        "object E extends Base({ def f = \"e\"; f })",
+        "class F(n: Int) extends Base(n.toString) { def this() = this(F.zero) }\nobject F { def zero = 0 }",
+    ];
+    for source in accepted {
+        assert_eq!(lower(&format!("{base}{source}")), Ok(()), "{source}");
+    }
+}
