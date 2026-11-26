@@ -1161,6 +1161,34 @@ the release binaries, run from the repository root:
 
     - **Expected**: `B.p 1 s` twice (ours).
     - **Observed**: `[E007] Found: ("s" : String) Required: Int` at 15:19 and at 16:36.
+46. **A default argument of a JS class in a local class crashes the backend** (dotty 3.9.0,
+    Scala.js 1.22.0, `JSExportsGen.genCallDefaultGetter`).
+    - The default getter lives in the companion of `In`, an object of the local class `Out`;
+      the backend reaches it through exactly one capture of `In`'s JS constructor, which a JS
+      class of a local class does not have, and asserts.
+    - `scivolo-js` refuses it (`tests/js/refused/jsclasslocalinnerdefaults.scala`).
+    - **Reproduce**: `scala-cli compile --server=false --scala 3.9.0 --js --js-version 1.22.0 bug.scala`
+
+      ```scala
+      import scala.scalajs.js
+
+      object Main {
+        def nested(): Any = {
+          class Out {
+            class In(val x: Int = 5) extends js.Object
+          }
+          val o = new Out
+          new o.In()
+        }
+
+        def main(args: Array[String]): Unit =
+          println(nested().asInstanceOf[js.Dynamic].x)
+      }
+      ```
+
+    - **Expected**: `5`.
+    - **Observed**: `java.lang.AssertionError: assertion failed: expected exactly one capture` at
+      `JSExportsGen.genCallDefaultGetter(JSExportsGen.scala:743)`.
 
 ## Own frontend: parser, symbols, typer
 
