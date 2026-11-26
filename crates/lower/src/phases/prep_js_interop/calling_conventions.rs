@@ -4,6 +4,7 @@
 //! The errors on how JS would call a member of a non-native JS class.
 
 use super::JS_NAME;
+use super::export_targets::param_flags;
 use super::js_classes::has_param_list;
 use super::load_spec_args::annotations_of;
 use crate::Lower;
@@ -38,6 +39,48 @@ const BINARY_OPERATORS: [(&str, bool); 18] = [
     ("||", true),
     ("**", false),
 ];
+
+/// Checks the signature of member `m` at `at` of a native JS type for how JS calls it (the
+/// native case of dotty's `transformValOrDefDefInJSType`): a bracket access of one or two
+/// parameters, with two returning `Unit`; a bracket call with a first non-repeated parameter; a
+/// bracket access or binary operator without repeated or default parameters.
+pub fn check_native_signature(l: &mut Lower, m: SymbolId, at: syntax::ast::Span) {
+    if l.u.symbol(m).kind != tasty::Kind::Def {
+        return;
+    }
+    let flags = param_flags(l, m);
+    let no_default_or_repeated = |l: &mut Lower, subject: &str| {
+        if flags.iter().any(|&(r, _)| r) {
+            l.report_error(at, format!("{subject} may not have repeated parameters"));
+        }
+        if flags.iter().any(|&(_, d)| d) {
+            l.report_error(at, format!("{subject} may not have default parameters"));
+        }
+    };
+    match convention_name(l, m).as_deref() {
+        Some("bracket access") => {
+            let info = l.u.info(m);
+            let unit = l.u.result_type(info);
+            let unit = l.u.is_class_named(unit, tasty::defn::UNIT);
+            if flags.len() != 1 && flags.len() != 2 {
+                l.report_error(at, "@JSBracketAccess methods must have one or two parameters");
+            } else if flags.len() == 2 && !unit {
+                l.report_error(at, "@JSBracketAccess methods with two parameters must return Unit");
+            }
+            no_default_or_repeated(l, "@JSBracketAccess methods");
+        }
+        Some("bracket call") => {
+            let info = l.u.info(m);
+            let first = l.u.param_clauses(info).into_iter().next().map(|(_, ps)| ps.first().copied());
+            let first_repeated = first.flatten().map(|t| l.u.is_class_named(t, tasty::defn::REPEATED));
+            if first_repeated != Some(false) {
+                l.report_error(at, "@JSBracketCall methods must have at least one non-repeated parameter");
+            }
+        }
+        Some("binary operator") => no_default_or_repeated(l, "methods representing binary operations"),
+        _ => {}
+    }
+}
 
 /// Names how JS calls term member `m` of a JS type as dotty's messages do (dotty's
 /// `JSCallingConvention.of` and `displayName`): `method 'foo'`, `property 'foo'`, `function

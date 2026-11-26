@@ -3,8 +3,10 @@
 //! The checks of `PrepJSInterop` on the classes and objects extending `js.Any` and on the members
 //! of the non-native ones (`transformJSClassDef`, `transformValOrDefDefInJSType`).
 
-use super::calling_conventions::calling_convention_error;
+use super::calling_conventions::{calling_convention_error, check_native_signature};
+use super::export_targets::check_setter_signature;
 use super::{JS_NAME, JS_NATIVE, js_trait_members};
+use crate::phases::getters::is_setter;
 use crate::{Known, Lower};
 use names::nme;
 use tasty::SymbolId;
@@ -112,7 +114,11 @@ fn check_members(l: &mut Lower, td: TNodeId, c: SymbolId, native: bool) {
         if name == "hashCode" && params.as_ref().is_some_and(|p| p.is_empty()) && has_param_list(l, m) {
             l.report_error(at, "error overriding method hashCode(): Int in a JS class;\n  method hashCode(): Int is considered final in trait js.Any;\n  if you want to define a method named \"hashCode\" in JavaScript, use a different name and add @JSName(\"hashCode\").");
         }
+        if method && name.ends_with(names::name_kinds::SETTER_SUFFIX) && !is_setter(l, m) {
+            check_setter_signature(l, m, at, false);
+        }
         if native {
+            check_native_signature(l, m, at);
             continue;
         }
         let qualified = l.u.access_qualifier(m).is_some();
