@@ -17,8 +17,8 @@ final class Report {
   private Report() {}
 
   /**
-   * Reports the classes and main classes of the sources Zinc passed in `report` to `callback`
-   * and adds all problems to `problems`; `out` is the output directory.
+   * Reports the classes, their APIs and main classes of the sources Zinc passed in `report` to
+   * `callback` and adds all problems to `problems`; `out` is the output directory.
    */
   static void read(
       Path report, Invocation invocation, Path out, AnalysisCallback callback, List<Problem> problems) {
@@ -28,17 +28,29 @@ final class Report {
     } catch (IOException e) {
       throw new IllegalStateException("reading Scivolo's report " + report, e);
     }
+    ClassApi api = null;
     for (String line : lines) {
       if (line.isEmpty()) {
         continue;
       }
       List<String> f = fields(line);
+      if (f.get(0).equals("def") && api != null) {
+        api.addDef(f);
+        continue;
+      }
+      reportApi(api, invocation, callback);
+      api = null;
       VirtualFile source = f.size() > 2 ? invocation.sources.get(f.get(2)) : null;
       switch (f.get(0)) {
         case "class":
-          if (source != null) {
+          if (source != null && f.size() > 4) {
+            callback.generatedNonLocalClass(source, out.resolve(f.get(1)), f.get(3), f.get(4));
+          } else if (source != null) {
             callback.generatedLocalClass(source, out.resolve(f.get(1)));
           }
+          break;
+        case "api":
+          api = new ClassApi(f);
           break;
         case "main":
           if (source != null) {
@@ -51,6 +63,15 @@ final class Report {
         default:
           throw new IllegalStateException("unknown record in Scivolo's report: " + line);
       }
+    }
+    reportApi(api, invocation, callback);
+  }
+
+  /** Reports class API `api`, if any, of a source Zinc passed to `callback`. */
+  private static void reportApi(ClassApi api, Invocation invocation, AnalysisCallback callback) {
+    VirtualFile source = api == null ? null : invocation.sources.get(api.source());
+    if (source != null) {
+      callback.api(source, api.build());
     }
   }
 
