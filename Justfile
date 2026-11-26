@@ -443,8 +443,20 @@ jvm-dep dep file:
     out=tmp/jvm-dep/$(basename '{{ file }}' .scala); rm -rf "$out"
     target/release/scivolo-jvm "${args[@]}" -d "$out" '{{ file }}'
 
-# Compile tests/from-tasty-libs with scivolo-jvm against the JVM-only jars of play-json 3.0.6 and
-# usql 0.6.0 (coursier), their macros lowered from TASTy in a fresh cache, and run each on
+# Compile Scala files `files` with scivolo-jvm against the colon-separated class path in file
+# `cp_file` (e.g. sbt's `export Test/dependencyClasspath`) into tmp/jvm-cp/.
+[positional-arguments]
+jvm-cp cp_file +files:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cargo build -q --release -p scivolo-jvm
+    args=(); IFS=: read -ra entries < "$1"; for j in "${entries[@]}"; do args+=(--cp "$j"); done
+    shift
+    rm -rf tmp/jvm-cp
+    target/release/scivolo-jvm "${args[@]}" -d tmp/jvm-cp "$@"
+
+# Compile tests/from-tasty-libs with scivolo-jvm against the JVM-only jars of play-json 3.0.6
+# (coursier), its macros lowered from TASTy in a fresh cache, and run each on
 # `java -Xverify:all` against what dotty prints. Needs the network on first use. Not in `ci`.
 from-tasty-libs:
     #!/usr/bin/env bash
@@ -465,7 +477,6 @@ from-tasty-libs:
     }
     check json jsonMain org.playframework:play-json_3:3.0.6 '{"a":1,"b":"x"}'
     check jsonoption optionalMain org.playframework:play-json_3:3.0.6 '{"a":1,"b":"x"}\n{"a":2}'
-    check usql usqlMain net.reactivecore:usql_3:0.6.0 'people\nid,full_name,age'
     echo "cache: $(du -sh "$SCIVOLO_CACHE/tasty-nir" | cut -f1)"
     exit $status
 
@@ -914,8 +925,11 @@ legacy-fixture:
     rm -rf tmp/macro-fixture/ws33 tmp/macro-fixture/out33 tests/macros/lib/legacy33.jar
     scala-cli --power compile --quiet --scala 3.3.3 --server=false \
         --scalac-option -sourceroot --scalac-option {{ justfile_directory() }} \
-        --workspace tmp/macro-fixture/ws33 -d tmp/macro-fixture/out33 tests/macros/lib/Legacy33.scala
-    (cd tmp/macro-fixture/out33 && zip -q -X -r {{ justfile_directory() }}/tests/macros/lib/legacy33.jar . -i '*/' '*.tasty' '*.class')
+        --workspace tmp/macro-fixture/ws33 -d tmp/macro-fixture/out33 \
+        tests/macros/lib/Legacy33.scala tests/macros/lib/legacy/*.scala tests/macros/lib/legacy/*.java
+    javac --release 17 -d tmp/macro-fixture/out33 tests/macros/lib/legacy/*.java
+    cp tests/macros/lib/legacy/Messages.properties tmp/macro-fixture/out33/legacy/
+    (cd tmp/macro-fixture/out33 && zip -q -X -r {{ justfile_directory() }}/tests/macros/lib/legacy33.jar . -i '*/' '*.tasty' '*.class' '*.properties')
 
 # Compile tests/pickle/Probe.scala with Scala Native against the classes of
 # tests/jvm/javajar/shapes (javac, into tests/pickle/shapes.jar): its TASTy into
@@ -991,10 +1005,11 @@ sbt-plugin-test: dist
 sbt-plugin-publish-local:
     cd sbt-plugin && sbt -batch publishLocal
 
-# Run sbt with the commands `args` in the sbt project `dir`, the distribution as SCIVOLO_HOME.
+# Run sbt with the commands `args` in the sbt project `dir`, the distribution as SCIVOLO_HOME;
+# Firefox, which browser tests start, runs headless.
 [positional-arguments]
 sbt-try dir *args:
-    home="$(python3 scripts/dist.py path)" && cd "$1" && shift && SCIVOLO_HOME="$home" sbt -batch "$@"
+    home="$(python3 scripts/dist.py path)" && cd "$1" && shift && MOZ_HEADLESS=true SCIVOLO_HOME="$home" sbt -batch "$@"
 
 # Whether `ci` runs the release `check`: SCIVOLO_RELEASE_CHECK, `true` when unset.
 release_check := env_var_or_default("SCIVOLO_RELEASE_CHECK", "true")

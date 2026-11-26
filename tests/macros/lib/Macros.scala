@@ -606,3 +606,11 @@ object Searches:
     Expr(s"${first.map(_.name).mkString(",")} same=${first == again} declared=$decls")
 @JavaAnnot(c = 1, a = 2) class Retired
 @JavaAnnot(a = 2) class Retiring
+
+class Tally:
+  var shown = 0
+  private var hidden = 0
+  def bump(): Int =
+    shown = shown + 1
+    hidden = hidden + 2
+    shown + hidden
