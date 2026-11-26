@@ -44,6 +44,7 @@ mod js_members;
 mod js_new;
 mod js_overloads;
 mod js_primitives;
+mod js_special;
 mod js_static_exports;
 mod js_super_dispatch;
 mod js_top_level_exports;
@@ -52,6 +53,7 @@ mod js_types;
 mod js_value_boxes;
 mod lambda_kinds;
 mod lambdas;
+mod link_time;
 mod locals;
 mod method;
 mod method_calls;
@@ -89,11 +91,14 @@ pub struct Gen<'l, 'a> {
     module_initialized: bool,
     /// The names of the current local name scope.
     locals: LocalNames,
-    /// The bodies of the lambdas of the class being generated, by method (dotty's
-    /// `delambdafyTargetDefDefs`).
+    /// The lambda bodies of the class being generated (dotty's `delambdafyTargetDefDefs`).
     delambdafy: HashMap<SymbolId, TNodeId>,
     /// The lambda bodies anonymous classes call, which stay methods.
     anon_class_targets: HashSet<SymbolId>,
+    /// The `js.async` lambda bodies allowing `js.await` (dotty's `methodsAllowingJSAwait`).
+    await_methods: HashSet<SymbolId>,
+    /// The locals of lifted JS default arguments (dotty's `undefinedDefaultParams`).
+    undefined_default_params: HashSet<SymbolId>,
     /// Whether each class asked about is a JS type.
     js_types: HashMap<SymbolId, bool>,
     /// The native JS defs of the class being generated.
@@ -128,6 +133,8 @@ pub fn unit(l: &mut Lower, root: TNodeId) -> Result<Vec<Output>> {
         locals: LocalNames::default(),
         delambdafy: HashMap::new(),
         anon_class_targets: HashSet::new(),
+        await_methods: HashSet::new(),
+        undefined_default_params: HashSet::new(),
         js_types: HashMap::new(),
         native_members: Vec::new(),
         contextual_js_class: None,
@@ -168,9 +175,7 @@ pub fn unit(l: &mut Lower, root: TNodeId) -> Result<Vec<Output>> {
 /// Collects the class definitions of `t` and of their bodies, outer ones first.
 fn collect_classes(l: &Lower, t: TNodeId, out: &mut Vec<TNodeId>) {
     match *l.tpd.tree(t) {
-        Tree::PackageDef { stats, .. } => {
-            l.tpd.items(stats).iter().for_each(|&s| collect_classes(l, s, out));
-        }
+        Tree::PackageDef { stats, .. } => l.tpd.items(stats).iter().for_each(|&s| collect_classes(l, s, out)),
         Tree::TypeDef { .. } if let Some(template) = l.tpd.class_template(t) => {
             out.push(t);
             l.tpd.items(template.body).iter().for_each(|&s| collect_classes(l, s, out));

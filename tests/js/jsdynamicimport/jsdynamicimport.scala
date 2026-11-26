@@ -8,6 +8,11 @@ class Holder(val base: Int) {
   def load(extra: Int): js.Promise[Int] = js.dynamicImport {
     Lazy.twice(base + extra)
   }
+
+  def later(extra: Int): js.Promise[Int] = js.dynamicImport {
+    val local = extra * 2
+    base + local + Lazy.twice(1)
+  }
 }
 
 object Jsdynamicimport {
@@ -19,7 +24,13 @@ object Jsdynamicimport {
       new Holder(1).load(2).`then`[Unit] { (m: Int) =>
         println(m)
         val unit: js.Promise[String] = js.dynamicImport("done")
-        unit.`then`[Unit]((s: String) => println(s))
+        unit.`then`[Unit] { (s: String) =>
+          println(s)
+          new Holder(100).later(5).`then`[Unit] { (v: Int) =>
+            println(v)
+            js.dynamicImport(s.length).`then`[Unit]((n: Int) => println(n))
+          }
+        }
       }
     }
   }

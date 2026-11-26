@@ -2,6 +2,8 @@
 //   ir/shared/src/main/scala/org/scalajs/ir/Trees.scala
 //! The names a JS global reference may have (Scala.js's `JSGlobalRef`).
 
+use syntax::scan::chars;
+
 /// The identifiers no reference of the global scope may name, but `this` (Scala.js's
 /// `JSGlobalRef.ReservedJSIdentifierNames`).
 #[rustfmt::skip]
@@ -13,19 +15,18 @@ pub const RESERVED_JS_IDENTIFIERS: [&str; 46] = [
     "with", "yield",
 ];
 
-/// Tells whether `name` is a JS identifier name (Scala.js's `isJSIdentifierName`): a letter, `$`
-/// or `_`, then letters, digits, `$`, `_` and the zero-width joiners.
+/// Tells whether `name` is a JS identifier name (Scala.js's `isJSIdentifierName`): of UTF-16 code
+/// units, a Unicode identifier start, `$` or `_`, then Unicode identifier parts and `$`, as Java's
+/// `Character` tells them of a `char`.
 pub fn is_js_identifier_name(name: &str) -> bool {
-    let start = |c: char| c.is_alphabetic() || c == '$' || c == '_';
-    let part = |c: char| start(c) || c.is_alphanumeric() || c == '\u{200C}' || c == '\u{200D}';
-    name.chars().next().is_some_and(start) && name.chars().all(part)
+    let unit = |u: u16| char::from_u32(u32::from(u));
+    let mut units = name.encode_utf16();
+    let start = units.next().and_then(unit).is_some_and(chars::is_identifier_start);
+    start && units.all(|u| unit(u).is_some_and(chars::is_identifier_part))
 }
 
 /// Tells whether a JS global reference may name `name` (Scala.js's `isValidJSGlobalRefName`):
-/// `this`, or an identifier of ASCII letters, digits, `$` and `_` not reserved.
+/// `this`, or a JS identifier name not reserved.
 pub fn is_valid_js_global_ref_name(name: &str) -> bool {
-    let start = |c: char| c.is_ascii_alphabetic() || c == '$' || c == '_';
-    let part = |c: char| start(c) || c.is_ascii_digit();
-    let identifier = name.chars().next().is_some_and(start) && name.chars().all(part);
-    name == "this" || identifier && !RESERVED_JS_IDENTIFIERS.contains(&name)
+    name == "this" || is_js_identifier_name(name) && !RESERVED_JS_IDENTIFIERS.contains(&name)
 }

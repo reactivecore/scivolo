@@ -4,8 +4,9 @@
 //! and of the exported JS members of Scala classes, which dotty takes from hash sets of member
 //! names. Runs each under node against its `.check`:
 //! together with the others (`together`), or, when it lists module kinds in `.modules` or is one of
-//! `ALONE`, linked alone with scala-js-ld to each module kind, beside its JavaScript files, which
-//! may load it as a module instead of its `main` method. Requires the programs of
+//! `ALONE`, linked alone with scala-js-ld to each module kind, for the ECMAScript version its
+//! `.esversion` names if it has one, beside its JavaScript files, which may load it as a module
+//! instead of its `main` method. Requires the programs of
 //! `tests/js/refused` refused as their first line says.
 
 mod together;
@@ -255,9 +256,20 @@ fn in_parallel<T: Sync, R: Send>(items: &[T], check: impl Fn(&T) -> R + Sync) ->
     results.into_iter().map(|(_, r)| r).collect()
 }
 
-/// Tells whether program `name` is linked and run alone: it lists module kinds or is one of `ALONE`.
+/// Tells whether program `name` is linked and run alone: it lists module kinds, names an
+/// ECMAScript version or is one of `ALONE`.
 fn runs_alone(name: &str) -> bool {
-    ALONE.contains(&name) || root().join("tests/js").join(name).join(format!("{name}.modules")).exists()
+    let dir = root().join("tests/js").join(name);
+    ALONE.contains(&name)
+        || dir.join(format!("{name}.modules")).exists()
+        || dir.join(format!("{name}.esversion")).exists()
+}
+
+/// Reads the ECMAScript version program `name` is linked for, the line of
+/// `tests/js/<name>/<name>.esversion`, if there is one.
+fn es_version(name: &str) -> Option<String> {
+    let file = root().join("tests/js").join(name).join(format!("{name}.esversion"));
+    std::fs::read_to_string(file).ok().map(|v| v.trim().to_owned())
 }
 
 /// How program `name` differs from dotty's, and the class of its `main` when it is to run
@@ -418,6 +430,9 @@ fn run_difference(ld: &Path, libs: &[PathBuf], name: &str, out: &Path, kind: &st
     ]);
     if let Some(main) = main {
         link.args(["-mm", &format!("{main}.main")]);
+    }
+    if let Some(version) = es_version(name) {
+        link.args(["--esVersion", &version]);
     }
     link.arg(out);
     match output(link.args(libs), "scala-js-ld") {

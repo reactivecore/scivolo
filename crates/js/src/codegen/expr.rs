@@ -30,6 +30,10 @@ impl Gen<'_, '_> {
         let kind = match self.l.tpd.tree(t).clone() {
             T::ValDef { rhs, .. } => {
                 let s = sym.expect("a value's symbol");
+                if rhs.is_some_and(|r| self.is_js_default_param_call(r)) {
+                    self.undefined_default_params.insert(s);
+                    return Ok(Tree::new(TreeKind::Skip, pos));
+                }
                 let rhs = match rhs {
                     Some(rhs) => self.gen_expr(rhs)?,
                     None => return unsupported(self.l.tpd.span(t), "a local value without initializer"),
