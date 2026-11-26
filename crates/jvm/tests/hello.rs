@@ -1009,8 +1009,13 @@ fn private_static_members_are_named_by_their_object() {
 /// The `InnerClasses` entries of class file `class` of the program `code` compiles to, as
 /// (inner class, outer class, flags).
 fn inner_classes(name: &str, code: &str, class: &str) -> Vec<(String, Option<String>, u16)> {
-    let sources = written(&format!("{name}-src"), &[(&format!("{name}.scala"), code)]);
-    let (out, compiled) = compile(name, &sources[0]);
+    inner_classes_of(name, &[(&format!("{name}.scala"), code)], class)
+}
+
+/// The `InnerClasses` entries of class file `class` of the sources `files` compile to.
+fn inner_classes_of(name: &str, files: &[(&str, &str)], class: &str) -> Vec<(String, Option<String>, u16)> {
+    let sources = written(&format!("{name}-src"), files);
+    let (out, compiled) = compile_all(name, &sources);
     assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
     let class = classfile::read(&std::fs::read(out.join(class)).expect("the class file")).unwrap();
     class.inner_classes.into_iter().map(|c| (c.inner, c.outer, c.flags)).collect()
@@ -1050,6 +1055,20 @@ fn a_doubly_nested_java_class_lists_its_java_outer_class_with_its_own_flags() {
     let sealed =
         inner_classes("redirectpipe", &redirect("ProcessBuilder.Redirect.Type.PIPE"), "RedirectType$.class");
     assert_eq!(sealed, expected(enum_flags & !ACC_FINAL | ACC_ABSTRACT));
+}
+
+#[test]
+fn a_java_enum_is_abstract_once_matched_or_of_a_java_source() {
+    use classfile::{ACC_ABSTRACT, ACC_ENUM, ACC_PUBLIC, ACC_STATIC};
+    let sealed = ACC_PUBLIC | ACC_STATIC | ACC_ABSTRACT | ACC_ENUM;
+    let matched = "object MatchState:\n  def f(t: Thread.State): Int = t match { case _ => 1 }\n";
+    let state = ("java/lang/Thread$State".to_owned(), Some("java/lang/Thread".to_owned()), sealed);
+    assert_eq!(inner_classes("matchstate", matched, "MatchState$.class"), [state]);
+    let java = "public class Palette {\n  public enum Color { RED, GREEN }\n}\n";
+    let scala = "object UseColor:\n  def f(c: Palette.Color): Int = c.ordinal\n";
+    let files = [("Palette.java", java), ("UseColor.scala", scala)];
+    let color = ("Palette$Color".to_owned(), Some("Palette".to_owned()), sealed);
+    assert_eq!(inner_classes_of("usecolor", &files, "UseColor$.class"), [color]);
 }
 
 #[test]
