@@ -55,14 +55,19 @@ fn constructor_lambda(name: &str) -> String {
 }
 
 /// Strips from `name` the prefix of its expansion by the class of binary name `owner`, its
-/// flat name followed by `$$`, else up to the first `$$` that of a local class (with `$_$`) or
-/// of the trait of a super accessor (dotty's `unexpandedName`).
+/// flat name followed by `$$`, else that of a local class (`$_$` and the class's name, `$anon`
+/// of an anonymous one, up to the next `$$`) or up to the first `$$` that of the trait of a super
+/// accessor (dotty's `unexpandedName`).
 fn unexpanded<'n>(name: &'n str, owner: &str) -> &'n str {
     let prefix = format!("{}{}", owner.replace('.', "$"), name_kinds::EXPAND_SEPARATOR);
     let local = format!("${}", name_kinds::TERM_FILLER);
     let other = || {
-        let (p, n) = name.split_once(name_kinds::EXPAND_SEPARATOR)?;
-        (p.contains(local.as_str()) || n.starts_with(name_kinds::SUPER_PREFIX)).then_some(n)
+        if let Some(i) = name.find(local.as_str()) {
+            let class_and_member = name.get(i + local.len() + 1..)?;
+            return Some(class_and_member.split_once(name_kinds::EXPAND_SEPARATOR)?.1);
+        }
+        let (_, n) = name.split_once(name_kinds::EXPAND_SEPARATOR)?;
+        n.starts_with(name_kinds::SUPER_PREFIX).then_some(n)
     };
     name.strip_prefix(prefix.as_str()).or_else(other).unwrap_or(name)
 }
