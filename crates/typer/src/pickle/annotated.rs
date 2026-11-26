@@ -160,9 +160,17 @@ impl TreePickler<'_> {
     }
 
     /// `new C()` of class type `class`, an annotation without arguments, through its constructor
-    /// of no parameters, at `span` or else at the type tree pickled. Refuses a generic class, e.g.
-    /// capture checking's `retains[T]`, whose type arguments the annotated type does not keep.
+    /// of no parameters, at `span` or else at the type tree pickled; told by that position when
+    /// keyed. Refuses a generic class, e.g. capture checking's `retains[T]`, whose type arguments
+    /// the annotated type does not keep.
     pub fn new_annotation(&mut self, class: TypeId, span: Option<Span>) -> Result<(), Refusal> {
+        if let Some(tpt) = self.type_tree.filter(|_| self.keying) {
+            let at = span.unwrap_or_else(|| self.tpd.span(tpt));
+            self.keyed_by_place = true;
+            for offset in [at.start(), at.end(), at.point()] {
+                self.buf.buf.write_bytes(&offset.to_le_bytes());
+            }
+        }
         let c = self.u.class_symbol(class).ok_or("an annotation of no class")?;
         if !self.u.type_params(c).is_empty() {
             return Err("an annotated type of a generic annotation class without its annotation tree");

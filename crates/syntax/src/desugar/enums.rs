@@ -33,8 +33,14 @@ impl Desugar<'_> {
         }
         if defines_lookups {
             let this = self.ast.node(Tree::This { qual: None });
-            let values: Vec<(u32, NodeId)> =
-                count.cases.iter().rev().map(|&(i, name)| (i, self.select(this, name))).collect();
+            self.ast.add_attrs(this, Attrs::TYPED_IN_PLACE);
+            let values: Vec<(u32, NodeId)> = (count.cases.iter().rev())
+                .map(|&(i, name)| {
+                    let value = self.select(this, name);
+                    self.ast.add_attrs(value, Attrs::TYPED_IN_PLACE);
+                    (i, value)
+                })
+                .collect();
             let lookups = self.enum_lookup_methods(count.min, count.max, &values);
             return (count.ordinal, lookups);
         }
