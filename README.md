@@ -216,6 +216,8 @@ scivolo-js -d out hello.scala                   # Scala.js IR, class and TASTy f
 scivolo-js --link fast -d out hello.scala       # also links them into out/main.js
 scivolo-js --link full -d out hello.scala       # optimized by the Closure Compiler
 node out/main.js
+scivolo-js --link fast --module-kind CommonJSModule -d out lib.scala   # a module for require()
+scivolo-js --link fast --module-kind ESModule -d out lib.scala         # an ES module, out/main.mjs
 ```
 
 - Plain Scala only: no JavaScript interop (`scala.scalajs.js`) yet.

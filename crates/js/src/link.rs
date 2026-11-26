@@ -14,8 +14,8 @@ const MAIN_METHOD: &str = "main;[Ljava.lang.String;V";
 /// The directory in the output directory the linker writes to.
 const LINK_DIR: &str = ".scala-js-ld";
 
-/// The file the linked program is written to.
-const MAIN_JS: &str = "main.js";
+/// The name of the module the linker writes, without its extension.
+const MAIN: &str = "main";
 
 /// How the linker optimizes the program.
 #[derive(Clone, Copy, clap::ValueEnum)]
@@ -26,34 +26,74 @@ pub enum Mode {
     Full,
 }
 
-/// Links the IR in directory `out` with the Scala.js libraries into `out/main.js`, which runs
-/// the `main` method of class `main` (scala-cli's `ScalaJsLinker` with `--noStdlib`, `-mm` and
-/// `--fastOpt` or `--fullOpt`). The linker checks the IR first. Refuses when the linker or a
-/// library is missing (there is no `scala-js-ld` for Linux arm64) or the linker fails.
-pub fn link(out: &Path, main: &str, mode: Mode) -> Result<(), String> {
+/// The kind of JavaScript module the linker writes (Scala.js's `ModuleKind`).
+#[derive(Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum ModuleKind {
+    /// A script: top-level exports become global variables, `@JSImport` takes its global fallback.
+    #[value(name = "NoModule", alias = "nomodule")]
+    NoModule,
+    /// A CommonJS module, `require`d from node.
+    #[value(name = "CommonJSModule", alias = "commonjs")]
+    CommonJs,
+    /// An ECMAScript module, written to `main.mjs`, which node runs as such.
+    #[value(name = "ESModule", alias = "esmodule")]
+    EsModule,
+}
+
+impl ModuleKind {
+    /// Names the kind as `scala-js-ld`'s `--moduleKind` takes it.
+    fn linker_name(self) -> &'static str {
+        match self {
+            ModuleKind::NoModule => "NoModule",
+            ModuleKind::CommonJs => "CommonJSModule",
+            ModuleKind::EsModule => "ESModule",
+        }
+    }
+
+    /// Names the extension of the file of the linked module.
+    fn extension(self) -> &'static str {
+        match self {
+            ModuleKind::EsModule => "mjs",
+            ModuleKind::NoModule | ModuleKind::CommonJs => "js",
+        }
+    }
+}
+
+/// Links the IR in directory `out` with the Scala.js libraries into `out/main.js` (`main.mjs` for
+/// an ES module) of module kind `kind`, which runs the `main` method of class `main` on loading,
+/// if given (scala-cli's `ScalaJsLinker` with `--noStdlib`, `--moduleKind`, `-mm` and `--fastOpt`
+/// or `--fullOpt`). The linker checks the IR first. Refuses when the linker or a library is missing
+/// (there is no `scala-js-ld` for Linux arm64) or the linker fails.
+pub fn link(out: &Path, main: Option<&str>, mode: Mode, kind: ModuleKind) -> Result<(), String> {
     let ld = linker()?;
     let jars = libs::scala_js_jars()?;
     let opt = match mode {
         Mode::Fast => "--fastOpt",
         Mode::Full => "--fullOpt",
     };
+    let file = format!("{MAIN}.{}", kind.extension());
     let dir = out.join(LINK_DIR);
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir(&dir).map_err(|e| format!("creating {}: {e}", dir.display()))?;
 
-    let status = Command::new(&ld)
-        .args(["-q", "--checkIR", "--noStdlib", opt, "-z"])
-        .arg(&dir)
-        .args(["-mm", &format!("{main}.main")])
-        .arg(out)
-        .args(&jars)
-        .status()
-        .map_err(|e| format!("running {}: {e}", ld.display()))?;
+    let mut command = Command::new(&ld);
+    command.args(["-q", "--checkIR", "--noStdlib", opt, "-z"]).arg(&dir);
+    command.args([
+        "--moduleKind",
+        kind.linker_name(),
+        "--jsFilePattern",
+        &format!("%s.{}", kind.extension()),
+    ]);
+    if let Some(main) = main {
+        command.args(["-mm", &format!("{main}.main")]);
+    }
+    let status =
+        command.arg(out).args(&jars).status().map_err(|e| format!("running {}: {e}", ld.display()))?;
     if !status.success() {
         return Err(format!("{LINKER} failed ({status})"));
     }
 
-    std::fs::rename(dir.join(MAIN_JS), out.join(MAIN_JS)).map_err(|e| format!("moving {MAIN_JS}: {e}"))?;
+    std::fs::rename(dir.join(&file), out.join(&file)).map_err(|e| format!("moving {file}: {e}"))?;
     std::fs::remove_dir_all(&dir).map_err(|e| format!("removing {}: {e}", dir.display()))
 }
 
@@ -71,10 +111,15 @@ pub fn linker() -> Result<PathBuf, String> {
 }
 
 /// Determines the class whose `main` method a program of `files` starts with: `chosen` if given,
-/// else the one class with a static `main(Array[String])`; refuses none or several.
-pub fn main_class(files: &[Output], chosen: Option<&str>) -> Result<String, String> {
+/// else the one class with a static `main(Array[String])`, else none for a module (`kind` other
+/// than `NoModule`); refuses several, and none for a script.
+pub fn main_class(
+    files: &[Output],
+    chosen: Option<&str>,
+    kind: ModuleKind,
+) -> Result<Option<String>, String> {
     if let Some(c) = chosen {
-        return Ok(c.to_owned());
+        return Ok(Some(c.to_owned()));
     }
     let mut mains = Vec::new();
     for f in files.iter().filter(|f| f.path.ends_with(".sjsir")) {
@@ -87,8 +132,11 @@ pub fn main_class(files: &[Output], chosen: Option<&str>) -> Result<String, Stri
         }
     }
     match <[String; 1]>::try_from(mains) {
-        Ok([main]) => Ok(main),
-        Err(mains) if mains.is_empty() => Err("no main method to link (`--main-class`)".to_owned()),
+        Ok([main]) => Ok(Some(main)),
+        Err(mains) if mains.is_empty() && kind != ModuleKind::NoModule => Ok(None),
+        Err(mains) if mains.is_empty() => {
+            Err("no main method to link (`--main-class`, or `--module-kind` for a module)".to_owned())
+        }
         Err(mains) => {
             Err(format!("several main classes: {}; choose one with `--main-class`", mains.join(", ")))
         }
