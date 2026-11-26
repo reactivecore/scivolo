@@ -14,6 +14,27 @@ use rustc_hash::FxHashMap;
 use tasty::SymbolId;
 use typer::tpd::{TNodeId, Template, Tree};
 
+/// A read of a field of local class `class`, redirected from a local function in class `inner`
+/// (defined by `td`) through `this` of `class`.
+#[derive(Clone, Copy)]
+pub struct NarrowedRead {
+    pub read: TNodeId,
+    pub td: TNodeId,
+    pub inner: SymbolId,
+    pub class: SymbolId,
+    pub field: SymbolId,
+}
+
+/// Makes `read`, a read of a narrowed function that stays in its class `inner`, read the field
+/// through the enclosing instances of `inner` (dotty's `proxyRef` through `outer.path`).
+pub fn through_outer(l: &mut Lower, r: NarrowedRead) -> Result<()> {
+    let span = l.tpd.span(r.read);
+    let outer = outer_path(l, (r.td, r.inner), r.class, true, span)?;
+    let read = l.select(outer, r.field, span);
+    l.copy_node(r.read, read);
+    Ok(())
+}
+
 /// The values each lifted local class captures, in its constructor and in fields, and the local
 /// classes named in another one.
 pub struct Nested {
@@ -61,11 +82,15 @@ pub fn redirect(
                     true => outer_path(l, (td, inner), class, true, span)?,
                     false => l.this(class, span),
                 };
-                if l.backend != crate::Backend::Js {
-                    l.narrowed.extend(functions.into_iter().map(|f| (f, class)));
-                }
                 let read = l.select(outer, fields[i], span);
                 l.copy_node(t, read);
+                if l.backend != crate::Backend::Js {
+                    let narrowed = NarrowedRead { read: t, td, inner, class, field: fields[i] };
+                    for f in functions {
+                        l.narrowed.insert(f, class);
+                        l.narrowed_reads.entry(f).or_default().push(narrowed);
+                    }
+                }
                 if is_local(l, inner) {
                     named_in.insert(inner, class);
                 }

@@ -6,6 +6,7 @@
 
 use super::lambda_lift::Function;
 use super::local_free::{enclosing_class, is_term, original_owner, top_level, within};
+use super::nested_reads::through_outer;
 use super::walk::subtrees;
 use crate::{Lower, Result, unsupported};
 use rustc_hash::FxHashMap;
@@ -94,13 +95,18 @@ fn enclosing_traits(l: &Lower, class: SymbolId) -> Vec<SymbolId> {
 }
 
 /// Keeps in `class` the functions narrowed into an enclosing class only through calls that need
-/// `this`; fails where a function narrowed itself needs `this`, or a lambda is narrowed into a
-/// local class other than the function it is created in.
-pub fn check(l: &Lower, class: SymbolId, functions: &mut [Function]) -> Result<()> {
+/// `this`, and those narrowed for reading the fields of an enclosing local class that need
+/// `this` of `class` too, as a lambda in a method of `class` reading `name` captured by
+/// `class` and `v` captured by an enclosing local class: their reads of those fields go through
+/// the enclosing instances of `class` (dotty's `this.$outer.v$1`). Fails where a lambda is
+/// narrowed into a local class other than the function it is created in.
+pub fn check(l: &mut Lower, class: SymbolId, functions: &mut [Function]) -> Result<()> {
     let outside = |f: &Function| f.into.is_some_and(|c| c != class);
     for f in functions.iter_mut().filter(|f| f.this && outside(f)) {
-        if l.narrowed.contains_key(&f.sym) {
-            return unsupported(l.tpd.span(f.def), "local functions using two enclosing instances");
+        if l.narrowed.remove(&f.sym).is_some() {
+            for read in l.narrowed_reads.remove(&f.sym).unwrap_or_default() {
+                through_outer(l, read)?;
+            }
         }
         f.into = None;
     }
