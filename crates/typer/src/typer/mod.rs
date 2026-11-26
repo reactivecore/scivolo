@@ -461,6 +461,8 @@ pub struct Typer<'a> {
     pub macro_annotated: Vec<overrides::OverrideChecks>,
     /// The quote pattern being typed.
     pub quote_pattern: Option<quote_patterns::QuotePatternScope>,
+    /// The mirrors of classes synthesized, which sbt's Zinc learns as dependencies.
+    pub mirrors: Vec<crate::sbt::MirrorUse>,
     /// How many `typed` calls are in progress, one inside another.
     depth: u32,
     /// The offset each source file of the unit starts at, after the first, which starts at 0.
@@ -602,6 +604,7 @@ impl<'a> Typer<'a> {
             hidden_params: FxHashSet::default(),
             macro_annotated: Vec::new(),
             quote_pattern: None,
+            mirrors: Vec::new(),
             depth: 0,
             file_starts: Vec::new(),
             replaced_well_known: Vec::new(),

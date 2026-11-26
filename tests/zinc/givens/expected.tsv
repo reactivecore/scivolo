@@ -1,0 +1,100 @@
+binary	tests/zinc/givens/Givens.scala	giv.Givens$package	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/givens/Givens.scala	giv.Givens$package	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/givens/Givens.scala	giv.Givens$package	DependencyByMemberRef	java.lang.String	jdk
+binary	tests/zinc/givens/Givens.scala	giv.Givens$package	DependencyByMemberRef	scala.Predef$	scala-library-3.9.0.jar
+binary	tests/zinc/givens/Givens.scala	giv.Givens$package	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/givens/Givens.scala	giv.Point	DependencyByInheritance	java.io.Serializable	jdk
+binary	tests/zinc/givens/Givens.scala	giv.Point	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/givens/Givens.scala	giv.Point	DependencyByInheritance	scala.Product	scala-library-3.9.0.jar
+binary	tests/zinc/givens/Givens.scala	giv.Point	DependencyByMemberRef	java.io.Serializable	jdk
+binary	tests/zinc/givens/Givens.scala	giv.Point	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/givens/Givens.scala	giv.Point	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/givens/Givens.scala	giv.Point	DependencyByMemberRef	scala.Product	scala-library-3.9.0.jar
+binary	tests/zinc/givens/Givens.scala	giv.Point	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/givens/Givens.scala	giv.Point	DependencyByMemberRef	scala.package$	scala-library-3.9.0.jar
+binary	tests/zinc/givens/Givens.scala	giv.Point$.given_Show_Point	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/givens/Givens.scala	giv.Point$.given_Show_Point	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/givens/Givens.scala	giv.Point$.given_Show_Point	DependencyByMemberRef	java.lang.String	jdk
+binary	tests/zinc/givens/Givens.scala	giv.Point$.given_Show_Point	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/givens/Givens.scala	giv.Point$.given_Show_Point	DependencyByMemberRef	scala.Predef$	scala-library-3.9.0.jar
+binary	tests/zinc/givens/Givens.scala	giv.Point$.given_Show_Point	DependencyByMemberRef	scala.StringContext	scala-library-3.9.0.jar
+binary	tests/zinc/givens/Givens.scala	giv.Point$.given_Show_Point	DependencyByMemberRef	scala.StringContext$	scala-library-3.9.0.jar
+binary	tests/zinc/givens/Givens.scala	giv.Point$.given_Show_Point	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/givens/Givens.scala	giv.Show	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/givens/Givens.scala	giv.Show	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/givens/Givens.scala	giv.Show	DependencyByMemberRef	java.lang.String	jdk
+binary	tests/zinc/givens/Givens.scala	giv.Show	DependencyByMemberRef	scala.Predef$	scala-library-3.9.0.jar
+binary	tests/zinc/givens/Givens.scala	giv.Show	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/givens/Givens.scala	giv.Uses	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/givens/Givens.scala	giv.Uses	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/givens/Givens.scala	giv.Uses	DependencyByMemberRef	java.lang.String	jdk
+binary	tests/zinc/givens/Givens.scala	giv.Uses	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/givens/Givens.scala	giv.Uses	DependencyByMemberRef	scala.Predef$	scala-library-3.9.0.jar
+binary	tests/zinc/givens/Givens.scala	giv.Uses	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+dep	giv.Point$.given_Show_Point	DependencyByInheritance	giv.Show
+use	giv.Givens$package	A	Default
+use	giv.Givens$package	Any	Default
+use	giv.Givens$package	Nothing	Default
+use	giv.Givens$package	Object	Default
+use	giv.Givens$package	Predef	Default
+use	giv.Givens$package	Show	Default
+use	giv.Givens$package	String	Default
+use	giv.Givens$package	Unit	Default
+use	giv.Givens$package	a	Default
+use	giv.Givens$package	giv	Default
+use	giv.Givens$package	java;lang;Object;init;	Default
+use	giv.Givens$package	s	Default
+use	giv.Givens$package	show	Default
+use	giv.Point	Int	Default
+use	giv.Point	Object	Default
+use	giv.Point	Point	Default
+use	giv.Point	Product	Default
+use	giv.Point	Serializable	Default
+use	giv.Point	Unit	Default
+use	giv.Point	giv;Point;init;	Default
+use	giv.Point	java;lang;Object;init;	Default
+use	giv.Point	package	Default
+use	giv.Point	scala	Default
+use	giv.Point	x	Default
+use	giv.Point	x$1	Default
+use	giv.Point	y	Default
+use	giv.Point$.given_Show_Point	<repeated>	Default
+use	giv.Point$.given_Show_Point	Any	Default
+use	giv.Point$.given_Show_Point	Int	Default
+use	giv.Point$.given_Show_Point	Object	Default
+use	giv.Point$.given_Show_Point	Point	Default
+use	giv.Point$.given_Show_Point	Predef	Default
+use	giv.Point$.given_Show_Point	Show	Default
+use	giv.Point$.given_Show_Point	String	Default
+use	giv.Point$.given_Show_Point	StringContext	Default
+use	giv.Point$.given_Show_Point	Unit	Default
+use	giv.Point$.given_Show_Point	apply	Default
+use	giv.Point$.given_Show_Point	java;lang;Object;init;	Default
+use	giv.Point$.given_Show_Point	p	Default
+use	giv.Point$.given_Show_Point	s	Default
+use	giv.Point$.given_Show_Point	scala	Default
+use	giv.Point$.given_Show_Point	x	Default
+use	giv.Point$.given_Show_Point	y	Default
+use	giv.Show	A	Default
+use	giv.Show	Any	Default
+use	giv.Show	Nothing	Default
+use	giv.Show	Object	Default
+use	giv.Show	Predef	Default
+use	giv.Show	Show	Default
+use	giv.Show	String	Default
+use	giv.Show	Unit	Default
+use	giv.Uses	Any	Default
+use	giv.Uses	Givens$package	Default
+use	giv.Uses	Int	Default
+use	giv.Uses	Nothing	Default
+use	giv.Uses	Object	Default
+use	giv.Uses	Point	Default
+use	giv.Uses	Predef	Default
+use	giv.Uses	Show	Default
+use	giv.Uses	String	Default
+use	giv.Uses	Unit	Default
+use	giv.Uses	apply	Default
+use	giv.Uses	given_Show_Point	Default
+use	giv.Uses	java;lang;Object;init;	Default
+use	giv.Uses	render	Default
+use	giv.Uses	summon	Default

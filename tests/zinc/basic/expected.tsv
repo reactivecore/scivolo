@@ -1,0 +1,130 @@
+binary	tests/zinc/basic/A.scala	sub.A	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/basic/A.scala	sub.A	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/basic/A.scala	sub.A	DependencyByMemberRef	scala.Function1	scala-library-3.9.0.jar
+binary	tests/zinc/basic/A.scala	sub.A	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/basic/A.scala	sub.A	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/basic/A.scala	sub.A	DependencyByMemberRef	scala.math.Ordering	scala-library-3.9.0.jar
+binary	tests/zinc/basic/A.scala	sub.A	DependencyByMemberRef	scala.math.Ordering$	scala-library-3.9.0.jar
+binary	tests/zinc/basic/A.scala	sub.A	DependencyByMemberRef	scala.math.Ordering$Int$	scala-library-3.9.0.jar
+binary	tests/zinc/basic/A.scala	sub.A	DependencyByMemberRef	scala.package$	scala-library-3.9.0.jar
+binary	tests/zinc/basic/A.scala	sub.Circle	DependencyByInheritance	java.io.Serializable	jdk
+binary	tests/zinc/basic/A.scala	sub.Circle	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/basic/A.scala	sub.Circle	DependencyByInheritance	scala.Product	scala-library-3.9.0.jar
+binary	tests/zinc/basic/A.scala	sub.Circle	DependencyByMemberRef	java.io.Serializable	jdk
+binary	tests/zinc/basic/A.scala	sub.Circle	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/basic/A.scala	sub.Circle	DependencyByMemberRef	java.lang.String	jdk
+binary	tests/zinc/basic/A.scala	sub.Circle	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/basic/A.scala	sub.Circle	DependencyByMemberRef	scala.Product	scala-library-3.9.0.jar
+binary	tests/zinc/basic/A.scala	sub.Circle	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/basic/A.scala	sub.Circle	DependencyByMemberRef	scala.package$	scala-library-3.9.0.jar
+binary	tests/zinc/basic/A.scala	sub.Shape	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/basic/A.scala	sub.Shape	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/basic/A.scala	sub.Shape	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/basic/B.scala	sub.B	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/basic/B.scala	sub.B	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/basic/B.scala	sub.Main	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/basic/B.scala	sub.Main	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/basic/B.scala	sub.Main	DependencyByMemberRef	java.lang.String	jdk
+binary	tests/zinc/basic/B.scala	sub.Main	DependencyByMemberRef	scala.Array	scala-library-3.9.0.jar
+binary	tests/zinc/basic/B.scala	sub.Main	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/basic/B.scala	sub.Main	DependencyByMemberRef	scala.Predef$	scala-library-3.9.0.jar
+binary	tests/zinc/basic/B.scala	sub.Main	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/basic/B.scala	sub.Main	DependencyByMemberRef	scala.collection.IterableFactory	scala-library-3.9.0.jar
+binary	tests/zinc/basic/B.scala	sub.Main	DependencyByMemberRef	scala.collection.IterableOnceOps	scala-library-3.9.0.jar
+binary	tests/zinc/basic/B.scala	sub.Main	DependencyByMemberRef	scala.collection.immutable.List	scala-library-3.9.0.jar
+binary	tests/zinc/basic/B.scala	sub.Main	DependencyByMemberRef	scala.collection.immutable.List$	scala-library-3.9.0.jar
+binary	tests/zinc/basic/B.scala	sub.Main	DependencyByMemberRef	scala.math.Ordering	scala-library-3.9.0.jar
+binary	tests/zinc/basic/B.scala	sub.Main	DependencyByMemberRef	scala.package$	scala-library-3.9.0.jar
+binary	tests/zinc/basic/C.scala	sub.C	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/basic/C.scala	sub.C	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/basic/C.scala	sub.C	DependencyByMemberRef	java.lang.String	jdk
+binary	tests/zinc/basic/C.scala	sub.C	DependencyByMemberRef	scala.Predef$	scala-library-3.9.0.jar
+binary	tests/zinc/basic/C.scala	sub.C	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+dep	sub.B	DependencyByInheritance	sub.A
+dep	sub.B	DependencyByMemberRef	sub.A
+dep	sub.B	DependencyByMemberRef	sub.Circle
+dep	sub.B	DependencyByMemberRef	sub.Shape
+dep	sub.Circle	DependencyByInheritance	sub.Shape
+dep	sub.Main	DependencyByMemberRef	sub.A
+dep	sub.Main	DependencyByMemberRef	sub.Circle
+dep	sub.Main	DependencyByMemberRef	sub.Shape
+use	sub.A	*	Default
+use	sub.A	+	Default
+use	sub.A	A	Default
+use	sub.A	Any	Default
+use	sub.A	Function1	Default
+use	sub.A	Int	Default
+use	sub.A	Nothing	Default
+use	sub.A	Object	Default
+use	sub.A	Ordering	Default
+use	sub.A	Unit	Default
+use	sub.A	_$1	Default
+use	sub.A	by	Default
+use	sub.A	f	Default
+use	sub.A	java;lang;Object;init;	Default
+use	sub.A	package	Default
+use	sub.A	sub	Default
+use	sub.A	x	Default
+use	sub.B	*	Default
+use	sub.B	A	Default
+use	sub.B	B	Default
+use	sub.B	Circle	Default
+use	sub.B	Int	Default
+use	sub.B	Shape	Default\nPatMatTarget
+use	sub.B	Unit	Default
+use	sub.B	f	Default
+use	sub.B	g	Default
+use	sub.B	r	Default
+use	sub.B	s	Default
+use	sub.B	sub;A;init;	Default
+use	sub.B	unapply	Default
+use	sub.B	x$proxy1	Default
+use	sub.C	Object	Default
+use	sub.C	Predef	Default
+use	sub.C	String	Default
+use	sub.C	Unit	Default
+use	sub.C	java;lang;Object;init;	Default
+use	sub.C	sub	Default
+use	sub.Circle	AnyRef	Default
+use	sub.Circle	Circle	Default
+use	sub.Circle	Int	Default
+use	sub.Circle	Object	Default
+use	sub.Circle	Product	Default
+use	sub.Circle	Serializable	Default
+use	sub.Circle	Shape	Default
+use	sub.Circle	String	Default
+use	sub.Circle	Unit	Default
+use	sub.Circle	java;lang;Object;init;	Default
+use	sub.Circle	package	Default
+use	sub.Circle	r	Default
+use	sub.Circle	scala	Default
+use	sub.Circle	sub;Circle;init;	Default
+use	sub.Circle	x$1	Default
+use	sub.Main	<repeated>	Default
+use	sub.Main	A	Default
+use	sub.Main	Any	Default
+use	sub.Main	Array	Default
+use	sub.Main	B	Default
+use	sub.Main	Circle	Default
+use	sub.Main	Int	Default
+use	sub.Main	List	Default
+use	sub.Main	Nothing	Default
+use	sub.Main	Object	Default
+use	sub.Main	Ordering	Default
+use	sub.Main	Predef	Default
+use	sub.Main	Shape	Default
+use	sub.Main	String	Default
+use	sub.Main	Unit	Default
+use	sub.Main	apply	Default
+use	sub.Main	f	Default
+use	sub.Main	h	Default
+use	sub.Main	java;lang;Object;init;	Default
+use	sub.Main	min	Default
+use	sub.Main	ord	Default
+use	sub.Main	package	Default
+use	sub.Main	println	Default
+use	sub.Main	sub	Default
+use	sub.Main	sub;A;init;	Default
+use	sub.Main	sub;B;init;	Default
+use	sub.Shape	Object	Default
+use	sub.Shape	Unit	Default

@@ -16,13 +16,13 @@ use macro_vm::LazyVm;
 use problems::fail;
 use std::path::PathBuf;
 use syntax::diag::Diagnostics;
+use syntax::source::SourceFile;
+use tasty::Universe;
 use typer::timings::{Stage, Started, Timings};
 
 /// The JVM backend's generation of a lowered unit's class files.
 type Generate =
     fn(&mut lower::Lower, typer::tpd::TNodeId, lower::output::Pickles) -> lower::Result<Vec<ClassBytes>>;
-use syntax::source::SourceFile;
-use tasty::Universe;
 
 fn main() {
     let Cli {
@@ -79,7 +79,7 @@ fn main() {
         })
         .collect();
     let options: Vec<&str> = options.iter().map(String::as_str).collect();
-    let Options { config, macros: settings, fatal, wconf_warning, backend_parallelism } =
+    let Options { mut config, macros: settings, fatal, wconf_warning, backend_parallelism } =
         Options::checked(&options)
             .unwrap_or_else(|o| fail(&format!("the typer does not support option `{o}`")));
     let threads = threads.map(usize::from).or(backend_parallelism).unwrap_or(typer::workers::DEFAULT_THREADS);
@@ -87,11 +87,18 @@ fn main() {
     let copies = sources.iter().map(|s| SourceFile::new(s.name.clone(), s.text.clone())).collect();
     let mut runner =
         LazyVm { vm: None, macro_cp, library: library.clone(), cp: cp.clone(), sources: copies, settings };
-    let backend =
-        (lower::Backend::Jvm, if zinc_api { jvmgen::unit_for_zinc as Generate } else { jvmgen::unit });
+    let generate = if zinc_api { jvmgen::unit_for_zinc as Generate } else { jvmgen::unit };
+    let mut dependencies = typer::sbt::Dependencies::default();
+    let mut generate = |l: &mut lower::Lower, root, mut pickles: lower::output::Pickles| {
+        dependencies = std::mem::take(&mut pickles.dependencies);
+        generate(l, root, pickles)
+    };
+    config.zinc = zinc_api;
     let earlier = out.with_extension(suspended::EARLIER_DIR);
+    let backend = (lower::Backend::Jvm, &mut generate as &mut suspended::Backend<'_>);
     let compiled =
         suspended::compile(&mut open, &sources, (config, backend), &mut runner, (&earlier, threads));
+    let jars = [&library[..], &cp].concat();
     let whole = compiled.is_err();
     let Isolated { out: classes, refused, typings, diags, mut timings } =
         compiled.unwrap_or_else(refused_whole);
@@ -107,7 +114,9 @@ fn main() {
     let written = if accepted || leave_out_refused { &classes[..] } else { &[] };
     if let Some(path) = &report {
         let warnings = &warnings.items;
-        let run = report::Run { given: &files, sources: &sources, written, refused: &refused, warnings };
+        let deps = (&dependencies, &jars[..]);
+        let run =
+            report::Run { given: &files, sources: &sources, written, refused: &refused, warnings, deps };
         report::write(path, &run, fatal).unwrap_or_else(|e| fail(&e));
     }
     if whole {

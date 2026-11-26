@@ -43,8 +43,8 @@ pub struct Cli {
     /// (`report.rs` describes its records).
     #[arg(long)]
     pub report: Option<PathBuf>,
-    /// Writes into the report what sbt's Zinc knows of each class that is not local: its names and
-    /// the API test discovery reads.
+    /// Writes into the report what sbt's Zinc knows of each class that is not local: its names,
+    /// the API test discovery reads, its dependencies and the names it uses.
     #[arg(long)]
     pub zinc_api: bool,
     /// Writes the classes of the files the frontend accepts, leaving out the refused ones and the

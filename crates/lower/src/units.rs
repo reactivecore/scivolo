@@ -102,6 +102,7 @@ pub fn compile_attributed<R>(
         typer.tasty_sources = Some(copies.collect());
     }
     typer.unpickled = (backend == crate::Backend::NativeWithTasty).then(Vec::new);
+    typer.zinc_dependencies = cfg.zinc;
     let typed = typer.type_units(u, &mut ast, (&mut names, &mut fresh), &units, macros);
     timings.include(&typer.timings);
     drop(ast);
@@ -130,7 +131,8 @@ pub fn compile_attributed<R>(
     let sources = (sources, cfgs.as_slice());
     let unpickled = typer.unpickled.take().unwrap_or_default().into_iter();
     let unpickled = unpickled.map(|(at, what)| format!("{what}{}", at_point(&located, at))).collect();
-    let pickles = Pickles { classes: std::mem::take(&mut typed.pickles), refused: unpickled };
+    let dependencies = std::mem::take(&mut typed.dependencies);
+    let pickles = Pickles { classes: std::mem::take(&mut typed.pickles), refused: unpickled, dependencies };
     drop(typer);
     typed.tpd.shrink();
     let (mut in_backend, mut codegen, start) = (false, Duration::ZERO, Started::now());

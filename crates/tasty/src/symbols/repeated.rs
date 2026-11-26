@@ -25,6 +25,11 @@ impl Universe {
         }
     }
 
+    /// Determines the type of class `<repeated>`.
+    pub fn repeated_class(&mut self) -> TypeId {
+        self.class_ref(REPEATED_CLASS)
+    }
+
     /// Translates repeated parameter type `t` as `ElimRepeated` does: `<repeated>[T]` to `Seq[T]`,
     /// `Seq[T] @Repeated` or Java's `Array[T] @Repeated` to its annotated type; another `t` stays
     /// (dotty's `translateFromRepeated`).

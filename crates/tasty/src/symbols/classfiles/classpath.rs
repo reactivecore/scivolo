@@ -56,6 +56,16 @@ impl JavaClasses {
         self.jars.get(internal).copied()
     }
 
+    /// Determines whether the class files of jar `jar` are read, it being no JDK stand-in.
+    pub fn reads_jar(&self, jar: usize) -> bool {
+        self.read_jars.contains(&jar)
+    }
+
+    /// Determines whether a Java source of the run declares class `internal`.
+    pub fn in_sources(&self, internal: &str) -> bool {
+        self.sources.declares(internal)
+    }
+
     /// Determines whether a jar's class file or a Java source declares class `internal`.
     pub fn declares(&self, internal: &str) -> bool {
         self.in_jars(internal) || self.sources.declares(internal)

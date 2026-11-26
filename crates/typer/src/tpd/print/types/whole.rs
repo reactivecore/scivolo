@@ -1,0 +1,57 @@
+//! Types printed whole, dealiased and in one form for sources and TASTy, for sbt's API hashes.
+
+use super::{MAX_DEPTH, Printer};
+use tasty::{Binder, NameId, Type, TypeId, Universe};
+
+/// The deepest type nesting printed whole, beyond any type a program writes or infers.
+const MAX_WHOLE_DEPTH: u32 = 512;
+
+/// Prints type `t` as `tpe` does, but also its parts nested deeper than `tpe` shows, dealiased
+/// but for annotated types (dotty's `dealiasKeepAnnots`), and the variances a type lambda
+/// declares.
+pub fn whole(u: &mut Universe, t: TypeId) -> String {
+    Printer { u, binders: Vec::new(), whole: true }.tpe(t, 0)
+}
+
+impl Printer<'_> {
+    /// The deepest type nesting this printer prints.
+    pub fn max_depth(&self) -> u32 {
+        if self.whole { MAX_WHOLE_DEPTH } else { MAX_DEPTH }
+    }
+
+    /// Dealiases `t` if this printer prints types whole and `t` is not annotated.
+    pub fn dealiased(&mut self, t: TypeId) -> TypeId {
+        match *self.u.ty(t) {
+            Type::Annotated(..) => t,
+            _ if self.whole => self.u.dealias(t),
+            _ => t,
+        }
+    }
+
+    /// Prints a type lambda with its declared variances, a lambda over bounds as the bounds
+    /// over lambdas sources give, a lower bound `Nothing` without its lambda.
+    pub fn whole_lambda(
+        &mut self,
+        binder: Binder,
+        ps: &[(NameId, TypeId)],
+        result: TypeId,
+        n: u32,
+    ) -> String {
+        let variances = self.u.declared_variances(binder).map_or_else(String::new, |v| format!("{v:?}"));
+        let Type::Bounds(lo, hi) = *self.u.ty(result) else {
+            let (ps, result) = self.bound(binder, ps, result, false, n);
+            return format!("[{ps}] {variances}=>> {result}");
+        };
+        let (shown, hi) = self.bound(binder, ps, hi, false, n);
+        let lo_sym = match *self.u.ty(lo) {
+            Type::Sym(_, s) => Some(s),
+            Type::TypeRef(..) => self.u.resolve_ref(lo),
+            _ => None,
+        };
+        let lo = match lo_sym == Some(self.u.defn().nothing) {
+            true => self.tpe(lo, n),
+            false => format!("[{shown}] {variances}=>> {}", self.bound(binder, ps, lo, false, n).1),
+        };
+        format!(">: {lo} <: [{shown}] {variances}=>> {hi}")
+    }
+}

@@ -5,6 +5,10 @@ use syntax::ast::constant::Constant;
 use syntax::ast::print::quote;
 use tasty::{Binder, Kind, NameId, SymbolId, Type, TypeId, Universe};
 
+mod whole;
+
+pub use whole::whole;
+
 /// The deepest type nesting printed.
 const MAX_DEPTH: u32 = 14;
 
@@ -35,14 +39,15 @@ fn is_static_prefix(u: &mut Universe, p: Option<TypeId>) -> bool {
 }
 
 pub fn tpe(u: &mut Universe, t: TypeId) -> String {
-    Printer { u, binders: Vec::new() }.tpe(t, 0)
+    Printer { u, binders: Vec::new(), whole: false }.tpe(t, 0)
 }
 
-/// A type printer and the parameter names of the binders it is inside, whether of term
-/// parameters.
+/// A type printer, the parameter names of the binders it is inside, whether of term
+/// parameters, and whether it prints a type whole.
 struct Printer<'a> {
     u: &'a mut Universe,
     binders: Vec<(Binder, Vec<String>, bool)>,
+    whole: bool,
 }
 
 impl Printer<'_> {
@@ -95,9 +100,10 @@ impl Printer<'_> {
     }
 
     fn tpe(&mut self, t: TypeId, d: u32) -> String {
-        if d > MAX_DEPTH {
+        if d > self.max_depth() {
             return "…".into();
         }
+        let t = self.dealiased(t);
         let n = d + 1;
         let ty = *self.u.ty(t);
         match ty {
@@ -176,6 +182,10 @@ impl Printer<'_> {
                 let ps = self.u.params_of(ps).to_vec();
                 let (ps, result) = self.bound(binder, &ps, result, false, n);
                 format!("[{ps}]{result}")
+            }
+            Type::Lambda { binder, params: ps, result } if self.whole => {
+                let ps = self.u.params_of(ps).to_vec();
+                self.whole_lambda(binder, &ps, result, n)
             }
             Type::Lambda { binder, params: ps, result } => {
                 let ps = self.u.params_of(ps).to_vec();

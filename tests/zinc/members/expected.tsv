@@ -1,0 +1,315 @@
+binary	tests/zinc/members/Defs.scala	p.Bound	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/members/Defs.scala	p.Bound	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/members/Defs.scala	p.Bound	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/members/Defs.scala	p.Color	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/members/Defs.scala	p.Color	DependencyByInheritance	scala.reflect.Enum	scala-library-3.9.0.jar
+binary	tests/zinc/members/Defs.scala	p.Color	DependencyByMemberRef	java.lang.Class	jdk
+binary	tests/zinc/members/Defs.scala	p.Color	DependencyByMemberRef	java.lang.IllegalArgumentException	jdk
+binary	tests/zinc/members/Defs.scala	p.Color	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/members/Defs.scala	p.Color	DependencyByMemberRef	java.lang.String	jdk
+binary	tests/zinc/members/Defs.scala	p.Color	DependencyByMemberRef	java.lang.Throwable	jdk
+binary	tests/zinc/members/Defs.scala	p.Color	DependencyByMemberRef	java.util.NoSuchElementException	jdk
+binary	tests/zinc/members/Defs.scala	p.Color	DependencyByMemberRef	scala.Array	scala-library-3.9.0.jar
+binary	tests/zinc/members/Defs.scala	p.Color	DependencyByMemberRef	scala.Array$	scala-library-3.9.0.jar
+binary	tests/zinc/members/Defs.scala	p.Color	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/members/Defs.scala	p.Color	DependencyByMemberRef	scala.Predef$	scala-library-3.9.0.jar
+binary	tests/zinc/members/Defs.scala	p.Color	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/members/Defs.scala	p.Color	DependencyByMemberRef	scala.reflect.ClassTag	scala-library-3.9.0.jar
+binary	tests/zinc/members/Defs.scala	p.Color	DependencyByMemberRef	scala.reflect.ClassTag$	scala-library-3.9.0.jar
+binary	tests/zinc/members/Defs.scala	p.Color	DependencyByMemberRef	scala.reflect.Enum	scala-library-3.9.0.jar
+binary	tests/zinc/members/Defs.scala	p.Color	DependencyByMemberRef	scala.runtime.EnumValue	scala-library-3.9.0.jar
+binary	tests/zinc/members/Defs.scala	p.Color	LocalDependencyByInheritance	scala.runtime.EnumValue	scala-library-3.9.0.jar
+binary	tests/zinc/members/Defs.scala	p.Consts	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/members/Defs.scala	p.Consts	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/members/Defs.scala	p.Consts	DependencyByMemberRef	java.lang.String	jdk
+binary	tests/zinc/members/Defs.scala	p.Consts	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/members/Defs.scala	p.Consts	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/members/Defs.scala	p.Defaults	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/members/Defs.scala	p.Defaults	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/members/Defs.scala	p.Defaults	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/members/Defs.scala	p.Defaults	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/members/Defs.scala	p.Elem	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/members/Defs.scala	p.Elem	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/members/Defs.scala	p.Elem	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/members/Defs.scala	p.Factory	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/members/Defs.scala	p.Factory	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/members/Defs.scala	p.Factory	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/members/Defs.scala	p.Greeter	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/members/Defs.scala	p.Greeter	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/members/Defs.scala	p.Greeter	DependencyByMemberRef	java.lang.String	jdk
+binary	tests/zinc/members/Defs.scala	p.Greeter	DependencyByMemberRef	scala.Predef$	scala-library-3.9.0.jar
+binary	tests/zinc/members/Defs.scala	p.Greeter	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/members/Defs.scala	p.Hidden	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/members/Defs.scala	p.Hidden	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/members/Defs.scala	p.Hidden	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/members/Defs.scala	p.Holder	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/members/Defs.scala	p.Holder	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/members/Defs.scala	p.Holder	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/members/Defs.scala	p.Implicits	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/members/Defs.scala	p.Implicits	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/members/Defs.scala	p.Implicits	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/members/Defs.scala	p.Implicits	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/members/Defs.scala	p.Implicits$.RichInt	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/members/Defs.scala	p.Implicits$.RichInt	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/members/Defs.scala	p.Implicits$.RichInt	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/members/Defs.scala	p.Implicits$.RichInt	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/members/Defs.scala	p.Interp	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/members/Defs.scala	p.Interp	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/members/Defs.scala	p.Interp	DependencyByMemberRef	java.lang.String	jdk
+binary	tests/zinc/members/Defs.scala	p.Interp	DependencyByMemberRef	scala.Predef$	scala-library-3.9.0.jar
+binary	tests/zinc/members/Defs.scala	p.Interp	DependencyByMemberRef	scala.StringContext	scala-library-3.9.0.jar
+binary	tests/zinc/members/Defs.scala	p.Interp	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/members/Defs.scala	p.Interp	DependencyByMemberRef	scala.annotation.internal.Repeated	scala-library-3.9.0.jar
+binary	tests/zinc/members/Defs.scala	p.Interp	DependencyByMemberRef	scala.collection.IterableOnceOps	scala-library-3.9.0.jar
+binary	tests/zinc/members/Defs.scala	p.Interp	DependencyByMemberRef	scala.collection.immutable.Seq	scala-library-3.9.0.jar
+binary	tests/zinc/members/Defs.scala	p.Item	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/members/Defs.scala	p.Item	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/members/Defs.scala	p.Item	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/members/Defs.scala	p.Ops	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/members/Defs.scala	p.Ops	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/members/Defs.scala	p.Ops	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/members/Defs.scala	p.Ops$.ItemOps	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/members/Defs.scala	p.Ops$.ItemOps	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/members/Defs.scala	p.Ops$.ItemOps	DependencyByMemberRef	java.lang.String	jdk
+binary	tests/zinc/members/Defs.scala	p.Ops$.ItemOps	DependencyByMemberRef	scala.Predef$	scala-library-3.9.0.jar
+binary	tests/zinc/members/Defs.scala	p.Ops$.ItemOps	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/members/Defs.scala	p.Seqs	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/members/Defs.scala	p.Seqs	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/members/Defs.scala	p.Seqs	DependencyByMemberRef	java.lang.String	jdk
+binary	tests/zinc/members/Defs.scala	p.Seqs	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/members/Defs.scala	p.Seqs	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/members/Defs.scala	p.Seqs	DependencyByMemberRef	scala.collection.immutable.List	scala-library-3.9.0.jar
+binary	tests/zinc/members/Defs.scala	p.Seqs	DependencyByMemberRef	scala.collection.immutable.Nil$	scala-library-3.9.0.jar
+binary	tests/zinc/members/Defs.scala	p.Seqs	DependencyByMemberRef	scala.package$	scala-library-3.9.0.jar
+binary	tests/zinc/members/Defs.scala	p.WithDefault	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/members/Defs.scala	p.WithDefault	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/members/Defs.scala	p.WithDefault	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/members/Defs.scala	p.WithDefault	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/members/Uses.scala	q.U	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/members/Uses.scala	q.U	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/members/Uses.scala	q.U	DependencyByMemberRef	java.lang.String	jdk
+binary	tests/zinc/members/Uses.scala	q.U	DependencyByMemberRef	scala.Boolean	scala-library-3.9.0.jar
+binary	tests/zinc/members/Uses.scala	q.U	DependencyByMemberRef	scala.Function1	scala-library-3.9.0.jar
+binary	tests/zinc/members/Uses.scala	q.U	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/members/Uses.scala	q.U	DependencyByMemberRef	scala.Predef$	scala-library-3.9.0.jar
+binary	tests/zinc/members/Uses.scala	q.U	DependencyByMemberRef	scala.StringContext	scala-library-3.9.0.jar
+binary	tests/zinc/members/Uses.scala	q.U	DependencyByMemberRef	scala.StringContext$	scala-library-3.9.0.jar
+binary	tests/zinc/members/Uses.scala	q.U	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/members/Uses.scala	q.U	DependencyByMemberRef	scala.collection.IterableOnceOps	scala-library-3.9.0.jar
+binary	tests/zinc/members/Uses.scala	q.U	DependencyByMemberRef	scala.collection.immutable.List	scala-library-3.9.0.jar
+binary	tests/zinc/members/Uses.scala	q.U	DependencyByMemberRef	scala.math.Numeric	scala-library-3.9.0.jar
+binary	tests/zinc/members/Uses.scala	q.U	DependencyByMemberRef	scala.math.Numeric$	scala-library-3.9.0.jar
+binary	tests/zinc/members/Uses.scala	q.U	DependencyByMemberRef	scala.math.Numeric$IntIsIntegral$	scala-library-3.9.0.jar
+dep	p.Color	LocalDependencyByInheritance	p.Color
+dep	q.U	DependencyByInheritance	p.Greeter
+dep	q.U	DependencyByMemberRef	p.Bound
+dep	q.U	DependencyByMemberRef	p.Color
+dep	q.U	DependencyByMemberRef	p.Consts
+dep	q.U	DependencyByMemberRef	p.Elem
+dep	q.U	DependencyByMemberRef	p.Factory
+dep	q.U	DependencyByMemberRef	p.Greeter
+dep	q.U	DependencyByMemberRef	p.Hidden
+dep	q.U	DependencyByMemberRef	p.Holder
+dep	q.U	DependencyByMemberRef	p.Implicits
+dep	q.U	DependencyByMemberRef	p.Implicits$.RichInt
+dep	q.U	DependencyByMemberRef	p.Interp
+dep	q.U	DependencyByMemberRef	p.Item
+dep	q.U	DependencyByMemberRef	p.Ops
+dep	q.U	DependencyByMemberRef	p.Ops$.ItemOps
+dep	q.U	DependencyByMemberRef	p.Seqs
+dep	q.U	DependencyByMemberRef	p.WithDefault
+use	p.Bound	Object	Default
+use	p.Bound	Unit	Default
+use	p.Bound	java;lang;Object;init;	Default
+use	p.Color	$name	Default
+use	p.Color	$values	Default
+use	p.Color	+	Default
+use	p.Color	<repeated>	Default
+use	p.Color	Any	Default
+use	p.Color	AnyRef	Default
+use	p.Color	Array	Default
+use	p.Color	Class	Default
+use	p.Color	ClassTag	Default
+use	p.Color	Color	Default
+use	p.Color	Enum	Default
+use	p.Color	EnumValue	Default
+use	p.Color	Green	Default
+use	p.Color	IllegalArgumentException	Default
+use	p.Color	Int	Default
+use	p.Color	NoSuchElementException	Default
+use	p.Color	Nothing	Default
+use	p.Color	Object	Default
+use	p.Color	Predef	Default
+use	p.Color	Red	Default
+use	p.Color	String	Default
+use	p.Color	Throwable	Default
+use	p.Color	Unit	Default
+use	p.Color	apply	Default
+use	p.Color	classOf	Default
+use	p.Color	clone	Default
+use	p.Color	java;lang;IllegalArgumentException;init;	Default
+use	p.Color	java;lang;Object;init;	Default
+use	p.Color	java;util;NoSuchElementException;init;	Default
+use	p.Color	ordinal	Default
+use	p.Color	p;Color$;_$$anon;init;	Default
+use	p.Color	p;Color;init;	Default
+use	p.Color	runtime	Default
+use	p.Color	scala	Default
+use	p.Color	throw	Default
+use	p.Color	toString	Default
+use	p.Consts	Int	Default
+use	p.Consts	Object	Default
+use	p.Consts	String	Default
+use	p.Consts	Unit	Default
+use	p.Consts	java;lang;Object;init;	Default
+use	p.Defaults	Int	Default
+use	p.Defaults	Object	Default
+use	p.Defaults	Unit	Default
+use	p.Defaults	java;lang;Object;init;	Default
+use	p.Elem	Object	Default
+use	p.Elem	Unit	Default
+use	p.Elem	java;lang;Object;init;	Default
+use	p.Factory	Any	Default
+use	p.Factory	Hidden	Default
+use	p.Factory	Object	Default
+use	p.Factory	Unit	Default
+use	p.Factory	java;lang;Object;init;	Default
+use	p.Factory	p;Hidden;init;	Default
+use	p.Greeter	Object	Default
+use	p.Greeter	Predef	Default
+use	p.Greeter	String	Default
+use	p.Greeter	Unit	Default
+use	p.Hidden	Object	Default
+use	p.Hidden	Unit	Default
+use	p.Hidden	java;lang;Object;init;	Default
+use	p.Holder	Bound	Default
+use	p.Holder	Object	Default
+use	p.Holder	Unit	Default
+use	p.Holder	java;lang;Object;init;	Default
+use	p.Implicits	Implicits	Default
+use	p.Implicits	Int	Default
+use	p.Implicits	Object	Default
+use	p.Implicits	RichInt	Default
+use	p.Implicits	Unit	Default
+use	p.Implicits	i	Default
+use	p.Implicits	java;lang;Object;init;	Default
+use	p.Implicits	p;Implicits$;RichInt;init;	Default
+use	p.Implicits$.RichInt	*	Default
+use	p.Implicits$.RichInt	Implicits	Default
+use	p.Implicits$.RichInt	Int	Default
+use	p.Implicits$.RichInt	Object	Default
+use	p.Implicits$.RichInt	RichInt	Default
+use	p.Implicits$.RichInt	Unit	Default
+use	p.Implicits$.RichInt	i	Default
+use	p.Implicits$.RichInt	java;lang;Object;init;	Default
+use	p.Interp	Any	Default
+use	p.Interp	Object	Default
+use	p.Interp	Predef	Default
+use	p.Interp	Repeated	Default
+use	p.Interp	Seq	Default
+use	p.Interp	String	Default
+use	p.Interp	StringContext	Default
+use	p.Interp	Unit	Default
+use	p.Interp	java;lang;Object;init;	Default
+use	p.Interp	mkString	Default
+use	p.Interp	parts	Default
+use	p.Interp	sc	Default
+use	p.Interp	scala;annotation;internal;Repeated;init;	Default
+use	p.Item	Object	Default
+use	p.Item	Unit	Default
+use	p.Item	java;lang;Object;init;	Default
+use	p.Ops	Object	Default
+use	p.Ops	Unit	Default
+use	p.Ops	java;lang;Object;init;	Default
+use	p.Ops$.ItemOps	AnyRef	Default
+use	p.Ops$.ItemOps	Item	Default
+use	p.Ops$.ItemOps	Object	Default
+use	p.Ops$.ItemOps	Predef	Default
+use	p.Ops$.ItemOps	String	Default
+use	p.Ops$.ItemOps	Unit	Default
+use	p.Ops$.ItemOps	java;lang;Object;init;	Default
+use	p.Seqs	$new	Default
+use	p.Seqs	Any	Default
+use	p.Seqs	Color	Default
+use	p.Seqs	Elem	Default
+use	p.Seqs	Int	Default
+use	p.Seqs	List	Default
+use	p.Seqs	Nil	Default
+use	p.Seqs	Nothing	Default
+use	p.Seqs	Object	Default
+use	p.Seqs	String	Default
+use	p.Seqs	Unit	Default
+use	p.Seqs	java;lang;Object;init;	Default
+use	p.Seqs	p	Default
+use	p.Seqs	package	Default
+use	p.WithDefault	Defaults	Default
+use	p.WithDefault	Int	Default
+use	p.WithDefault	Object	Default
+use	p.WithDefault	Unit	Default
+use	p.WithDefault	java;lang;Object;init;	Default
+use	p.WithDefault	v	Default
+use	p.WithDefault	x	Default
+use	q.U	$1$	Default
+use	q.U	<repeated>	Default
+use	q.U	Any	Default
+use	q.U	Boolean	Default
+use	q.U	Bound	Default
+use	q.U	Color	Default
+use	q.U	Color	Default\nPatMatTarget
+use	q.U	Consts	Default
+use	q.U	Elem	Default
+use	q.U	Factory	Default
+use	q.U	Function1	Default
+use	q.U	Greeter	Default
+use	q.U	Hidden	Default
+use	q.U	Holder	Default
+use	q.U	Implicits	Default
+use	q.U	ImpureFunction1	Default
+use	q.U	Inner	Default
+use	q.U	Int	Default
+use	q.U	IntIsIntegral	Default
+use	q.U	Interp	Default
+use	q.U	Item	Default
+use	q.U	ItemOps	Default
+use	q.U	K	Default
+use	q.U	L	Default
+use	q.U	List	Default
+use	q.U	Nothing	Default
+use	q.U	Numeric	Default
+use	q.U	Object	Default
+use	q.U	Ops	Default
+use	q.U	Predef	Default
+use	q.U	Red	Default
+use	q.U	RichInt	Default
+use	q.U	S	Default
+use	q.U	Seqs	Default
+use	q.U	String	Default
+use	q.U	StringContext	Default
+use	q.U	T	Default
+use	q.U	U	Default
+use	q.U	Unit	Default
+use	q.U	WithDefault	Default
+use	q.U	a	Default
+use	q.U	apply	Default
+use	q.U	c	Default
+use	q.U	described	Default
+use	q.U	elems	Default
+use	q.U	f	Default
+use	q.U	f$default$1	Default
+use	q.U	greet	Default
+use	q.U	h	Default
+use	q.U	java;lang;Object;init;	Default
+use	q.U	make	Default
+use	q.U	map	Default
+use	q.U	my	Default
+use	q.U	p	Default
+use	q.U	p;Hidden;init;	Default
+use	q.U	p;Item;init;	Default
+use	q.U	p;WithDefault;init;	Default
+use	q.U	pick	Default
+use	q.U	q	Default
+use	q.U	scala	Default
+use	q.U	sum	Default
+use	q.U	t	Default
+use	q.U	twice	Default
+use	q.U	x	Default

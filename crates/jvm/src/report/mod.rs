@@ -5,12 +5,24 @@
 //! - `class PATH SOURCE [BINARY NAME]`: a class file written, its path from the output root;
 //!   under `--zinc-api`, for a class that is not local, its binary name and its name in Scala
 //!   (`p.O$.C` for `p/O$C`);
-//! - `api SOURCE NAME KIND TOP_LEVEL PUBLIC ABSTRACT BASES ANNOTATIONS`: under `--zinc-api`, the
-//!   part of a class's API that sbt's test discovery reads, the kind `class`, `trait` or
-//!   `object`, the base classes in linearization order as paths (`p.O.C`) and the annotation
-//!   classes by full name, each list's names separated by line feeds;
+//! - `api SOURCE NAME KIND TOP_LEVEL PUBLIC ABSTRACT BASES ANNOTATIONS SHELL PRIVATE MACRO`:
+//!   under `--zinc-api`, the part of a class's API that sbt's test discovery reads, the kind
+//!   `class`, `trait` or `object`, the base classes in linearization order as paths (`p.O.C`)
+//!   and the annotation classes by full name, each list's names separated by line feeds; then
+//!   the hashes of its shell and of a trait's private fields (`0` for a class) as 16 hexadecimal
+//!   digits, and whether it declares a macro (`typer::sbt::ExtractApi` says what they cover);
 //! - `def NAME PUBLIC MAIN ANNOTATIONS`: a method of the `api` record before it that carries
 //!   annotations or is a `main`;
+//! - `name NAME SCOPE HASH`: under `--zinc-api`, the hash of the signatures of the members named
+//!   `NAME` of the `api` record's class before it, in Zinc's `UseScope` `Default` or `Implicit`;
+//! - `dep FROM CONTEXT ON`: under `--zinc-api`, class `FROM` depends on class `ON` of the run's
+//!   sources, both by their names in Scala, the context Zinc's `DependencyContext`
+//!   (`DependencyByMemberRef`);
+//! - `binary SOURCE FROM CONTEXT BINARY ENTRY`: under `--zinc-api`, class `FROM` of `SOURCE`
+//!   depends on a class of the class path of binary name `BINARY`, read from `ENTRY`: a jar, a
+//!   class file of a directory (beside its TASTy file), empty for the JDK's;
+//! - `use CLASS NAME SCOPES`: under `--zinc-api`, class `CLASS` uses name `NAME` in Zinc's
+//!   `UseScope`s `SCOPES`, a list;
 //! - `main CLASS SOURCE`: a class with a `public static void main(String[])`, its binary name;
 //! - `problem SEVERITY SOURCE LINE COLUMN OFFSET LINE_TEXT CODE MESSAGE`: an `error` or `warning`,
 //!   the line 1-based, the column and the offset in the file 0-based, both in UTF-16 units, all
@@ -20,9 +32,12 @@
 
 use jvmgen::{ApiKind, ClassApi, ClassBytes, MAIN_DESCRIPTOR};
 use lower::FileRefusal;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use syntax::diag::{Diagnostic, Level};
 use syntax::source::{SourceFile, Sources};
+use typer::sbt::Dependencies;
+
+mod zinc;
 
 /// The tag of a problem record.
 const PROBLEM: &str = "problem";
@@ -39,14 +54,15 @@ const NAMES: &str = "\n";
 /// The severity of an error.
 const ERROR: &str = "error";
 
-/// The outcome of a run: the files as given and as read, the classes written, the files refused
-/// and the warnings.
+/// The outcome of a run: the files as given and as read, the classes written, the files refused,
+/// the warnings, and the dependencies with the class path entries they index.
 pub struct Run<'a> {
     pub given: &'a [&'a String],
     pub sources: &'a [SourceFile],
     pub written: &'a [ClassBytes],
     pub refused: &'a [FileRefusal],
     pub warnings: &'a [Diagnostic],
+    pub deps: (&'a Dependencies, &'a [PathBuf]),
 }
 
 /// Writes the report of `run` to `path`, with error `failed` that refuses the run as a whole.
@@ -60,7 +76,9 @@ pub fn write(path: &Path, run: &Run, failed: Option<&str>) -> Result<(), String>
             Some(n) => {
                 record(&mut out, &[CLASS, &path, source, &c.name.replace('/', "."), &n.name]);
                 if let Some(api) = &n.api {
-                    class_api(&mut out, source, &n.name, api);
+                    let hashes = zinc::hashes(run, &n.name, api.kind);
+                    class_api(&mut out, (source, &n.name), api, &zinc::api_fields(hashes));
+                    zinc::names(&mut out, hashes);
                 }
             }
             None => record(&mut out, &[CLASS, &path, source]),
@@ -69,6 +87,7 @@ pub fn write(path: &Path, run: &Run, failed: Option<&str>) -> Result<(), String>
             record(&mut out, &[MAIN, &c.name.replace('/', "."), source]);
         }
     }
+    zinc::dependencies(&mut out, run);
     for d in run.warnings {
         problem(&mut out, run, &sources, d);
     }
@@ -81,8 +100,9 @@ pub fn write(path: &Path, run: &Run, failed: Option<&str>) -> Result<(), String>
     std::fs::write(path, out).map_err(|e| format!("writing {path:?}: {e}"))
 }
 
-/// Writes the `api` and `def` records of class `name` of `source`.
-fn class_api(out: &mut String, source: &str, name: &str, api: &ClassApi) {
+/// Writes the `api` and `def` records of class `name` of `source`, the `api` record ending in
+/// `hashes`.
+fn class_api(out: &mut String, (source, name): (&str, &str), api: &ClassApi, hashes: &[String; 3]) {
     let kind = match api.kind {
         ApiKind::Class => CLASS,
         ApiKind::Trait => "trait",
@@ -90,7 +110,9 @@ fn class_api(out: &mut String, source: &str, name: &str, api: &ClassApi) {
     };
     let flags = [api.top_level, api.public, api.is_abstract].map(|f| f.to_string());
     let (bases, annotations) = (api.bases.join(NAMES), api.annotations.join(NAMES));
-    record(out, &["api", source, name, kind, &flags[0], &flags[1], &flags[2], &bases, &annotations]);
+    let mut fields = vec!["api", source, name, kind, &flags[0], &flags[1], &flags[2], &bases, &annotations];
+    fields.extend(hashes.iter().map(String::as_str));
+    record(out, &fields);
     for d in &api.defs {
         let (public, main) = (d.public.to_string(), d.main.to_string());
         record(out, &["def", &d.name, &public, &main, &d.annotations.join(NAMES)]);

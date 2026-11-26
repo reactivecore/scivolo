@@ -46,6 +46,12 @@ impl Units {
         if typer.diags.has_errors() {
             return Err(Fallback::Errors(typer.diags));
         }
-        Ok(Typed { tpd: typer.tpd, root, diags: typer.diags, pickles: Vec::new() })
+        Ok(Typed {
+            tpd: typer.tpd,
+            root,
+            diags: typer.diags,
+            pickles: Vec::new(),
+            dependencies: Default::default(),
+        })
     }
 }

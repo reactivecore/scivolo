@@ -78,7 +78,10 @@ fn reports_the_api_test_discovery_reads() {
         |fields: &[&str]| records.iter().any(|r| r.iter().map(String::as_str).eq(fields.iter().copied()));
     assert!(has(&["class", "specs/MySpec.class", &file, "specs.MySpec", "specs.MySpec"]), "{records:?}");
     let bases = r"specs.Base\nspecs.Suite\njava.lang.Object\nscala.Matchable\nscala.Any";
-    assert!(has(&["api", &file, "specs.MySpec", "class", "true", "true", "false", bases, ""]), "{records:?}");
+    let api = ["api", &file, "specs.MySpec", "class", "true", "true", "false", bases, ""];
+    let my_spec =
+        records.iter().find(|r| r.len() == 12 && r[..9] == api).unwrap_or_else(|| panic!("{records:?}"));
+    assert!(my_spec[9].len() == 16 && my_spec[10] == "0000000000000000" && my_spec[11] == "false");
     assert!(has(&["class", "specs/Outer$Nested.class", &file, "specs.Outer$Nested", "specs.Outer$.Nested"]));
     let after = |name: &str| {
         let at =

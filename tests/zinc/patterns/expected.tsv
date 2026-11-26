@@ -1,0 +1,186 @@
+binary	tests/zinc/patterns/Defs.scala	p.Ann	DependencyByInheritance	scala.annotation.Annotation	scala-library-3.9.0.jar
+binary	tests/zinc/patterns/Defs.scala	p.Ann	DependencyByInheritance	scala.annotation.StaticAnnotation	scala-library-3.9.0.jar
+binary	tests/zinc/patterns/Defs.scala	p.Ann	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/patterns/Defs.scala	p.Ann	DependencyByMemberRef	scala.annotation.Annotation	scala-library-3.9.0.jar
+binary	tests/zinc/patterns/Defs.scala	p.Ann	DependencyByMemberRef	scala.annotation.StaticAnnotation	scala-library-3.9.0.jar
+binary	tests/zinc/patterns/Defs.scala	p.Base	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/patterns/Defs.scala	p.Base	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/patterns/Defs.scala	p.Base	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/patterns/Defs.scala	p.CC	DependencyByInheritance	java.io.Serializable	jdk
+binary	tests/zinc/patterns/Defs.scala	p.CC	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/patterns/Defs.scala	p.CC	DependencyByInheritance	scala.Product	scala-library-3.9.0.jar
+binary	tests/zinc/patterns/Defs.scala	p.CC	DependencyByMemberRef	java.io.Serializable	jdk
+binary	tests/zinc/patterns/Defs.scala	p.CC	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/patterns/Defs.scala	p.CC	DependencyByMemberRef	java.lang.String	jdk
+binary	tests/zinc/patterns/Defs.scala	p.CC	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/patterns/Defs.scala	p.CC	DependencyByMemberRef	scala.Product	scala-library-3.9.0.jar
+binary	tests/zinc/patterns/Defs.scala	p.CC	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/patterns/Defs.scala	p.CC	DependencyByMemberRef	scala.package$	scala-library-3.9.0.jar
+binary	tests/zinc/patterns/Defs.scala	p.Classy	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/patterns/Defs.scala	p.Classy	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/patterns/Defs.scala	p.Classy	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/patterns/Defs.scala	p.Ext	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/patterns/Defs.scala	p.Ext	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/patterns/Defs.scala	p.Ext	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/patterns/Defs.scala	p.Ext	DependencyByMemberRef	scala.Option	scala-library-3.9.0.jar
+binary	tests/zinc/patterns/Defs.scala	p.Ext	DependencyByMemberRef	scala.Some	scala-library-3.9.0.jar
+binary	tests/zinc/patterns/Defs.scala	p.Ext	DependencyByMemberRef	scala.Some$	scala-library-3.9.0.jar
+binary	tests/zinc/patterns/Defs.scala	p.Ext	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/patterns/Defs.scala	p.S	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/patterns/Defs.scala	p.S	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/patterns/Defs.scala	p.S	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/patterns/Defs.scala	p.S1	DependencyByInheritance	java.io.Serializable	jdk
+binary	tests/zinc/patterns/Defs.scala	p.S1	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/patterns/Defs.scala	p.S1	DependencyByInheritance	scala.Product	scala-library-3.9.0.jar
+binary	tests/zinc/patterns/Defs.scala	p.S1	DependencyByMemberRef	java.io.Serializable	jdk
+binary	tests/zinc/patterns/Defs.scala	p.S1	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/patterns/Defs.scala	p.S1	DependencyByMemberRef	java.lang.String	jdk
+binary	tests/zinc/patterns/Defs.scala	p.S1	DependencyByMemberRef	scala.Product	scala-library-3.9.0.jar
+binary	tests/zinc/patterns/Defs.scala	p.S1	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/patterns/Defs.scala	p.S1	DependencyByMemberRef	scala.package$	scala-library-3.9.0.jar
+binary	tests/zinc/patterns/Defs.scala	p.S2	DependencyByInheritance	java.io.Serializable	jdk
+binary	tests/zinc/patterns/Defs.scala	p.S2	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/patterns/Defs.scala	p.S2	DependencyByInheritance	scala.Product	scala-library-3.9.0.jar
+binary	tests/zinc/patterns/Defs.scala	p.S2	DependencyByMemberRef	java.io.Serializable	jdk
+binary	tests/zinc/patterns/Defs.scala	p.S2	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/patterns/Defs.scala	p.S2	DependencyByMemberRef	java.lang.String	jdk
+binary	tests/zinc/patterns/Defs.scala	p.S2	DependencyByMemberRef	scala.Product	scala-library-3.9.0.jar
+binary	tests/zinc/patterns/Defs.scala	p.S2	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/patterns/Defs.scala	p.S2	DependencyByMemberRef	scala.package$	scala-library-3.9.0.jar
+binary	tests/zinc/patterns/Defs.scala	p.Selfie	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/patterns/Defs.scala	p.Selfie	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/patterns/Defs.scala	p.Selfie	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/patterns/Defs.scala	p.Thrown	DependencyByInheritance	java.lang.Exception	jdk
+binary	tests/zinc/patterns/Defs.scala	p.Thrown	DependencyByMemberRef	java.lang.Exception	jdk
+binary	tests/zinc/patterns/Defs.scala	p.Thrown	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/patterns/Defs.scala	p.Thrown	DependencyByMemberRef	scala.package$	scala-library-3.9.0.jar
+binary	tests/zinc/patterns/Defs.scala	p.TypeAnn	DependencyByInheritance	scala.annotation.Annotation	scala-library-3.9.0.jar
+binary	tests/zinc/patterns/Defs.scala	p.TypeAnn	DependencyByInheritance	scala.annotation.StaticAnnotation	scala-library-3.9.0.jar
+binary	tests/zinc/patterns/Defs.scala	p.TypeAnn	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/patterns/Defs.scala	p.TypeAnn	DependencyByMemberRef	scala.annotation.Annotation	scala-library-3.9.0.jar
+binary	tests/zinc/patterns/Defs.scala	p.TypeAnn	DependencyByMemberRef	scala.annotation.StaticAnnotation	scala-library-3.9.0.jar
+binary	tests/zinc/patterns/Uses.scala	q.U	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/patterns/Uses.scala	q.U	DependencyByMemberRef	java.lang.Class	jdk
+binary	tests/zinc/patterns/Uses.scala	q.U	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/patterns/Uses.scala	q.U	DependencyByMemberRef	scala.Boolean	scala-library-3.9.0.jar
+binary	tests/zinc/patterns/Uses.scala	q.U	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/patterns/Uses.scala	q.U	DependencyByMemberRef	scala.Option	scala-library-3.9.0.jar
+binary	tests/zinc/patterns/Uses.scala	q.U	DependencyByMemberRef	scala.Predef$	scala-library-3.9.0.jar
+binary	tests/zinc/patterns/Uses.scala	q.U	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/patterns/Uses.scala	q.U	LocalDependencyByInheritance	java.lang.Object	jdk
+dep	p.S1	DependencyByInheritance	p.S
+dep	p.S2	DependencyByInheritance	p.S
+dep	q.U	DependencyByMemberRef	p.Base
+dep	q.U	DependencyByMemberRef	p.CC
+dep	q.U	DependencyByMemberRef	p.Classy
+dep	q.U	DependencyByMemberRef	p.Ext
+dep	q.U	DependencyByMemberRef	p.S
+dep	q.U	DependencyByMemberRef	p.S1
+dep	q.U	DependencyByMemberRef	p.Selfie
+dep	q.U	DependencyByMemberRef	p.Thrown
+dep	q.U	DependencyByMemberRef	p.TypeAnn
+dep	q.U	LocalDependencyByInheritance	p.Base
+use	p.Ann	Annotation	Default
+use	p.Ann	StaticAnnotation	Default
+use	p.Ann	Unit	Default
+use	p.Ann	annotation	Default
+use	p.Ann	scala	Default
+use	p.Ann	scala;annotation;Annotation;init;	Default
+use	p.Base	Object	Default
+use	p.Base	Unit	Default
+use	p.CC	AnyRef	Default
+use	p.CC	CC	Default
+use	p.CC	Int	Default
+use	p.CC	Object	Default
+use	p.CC	Product	Default
+use	p.CC	Serializable	Default
+use	p.CC	String	Default
+use	p.CC	Unit	Default
+use	p.CC	i	Default
+use	p.CC	java;lang;Object;init;	Default
+use	p.CC	p;CC;init;	Default
+use	p.CC	package	Default
+use	p.CC	scala	Default
+use	p.CC	x$1	Default
+use	p.Classy	Object	Default
+use	p.Classy	Unit	Default
+use	p.Classy	java;lang;Object;init;	Default
+use	p.Ext	Any	Default
+use	p.Ext	Int	Default
+use	p.Ext	Nothing	Default
+use	p.Ext	Object	Default
+use	p.Ext	Option	Default
+use	p.Ext	Some	Default
+use	p.Ext	Unit	Default
+use	p.Ext	apply	Default
+use	p.Ext	i	Default
+use	p.Ext	java;lang;Object;init;	Default
+use	p.S	Object	Default
+use	p.S	Unit	Default
+use	p.S1	AnyRef	Default
+use	p.S1	Object	Default
+use	p.S1	Product	Default
+use	p.S1	S	Default
+use	p.S1	S1	Default
+use	p.S1	Serializable	Default
+use	p.S1	String	Default
+use	p.S1	Unit	Default
+use	p.S1	java;lang;Object;init;	Default
+use	p.S1	p;S1;init;	Default
+use	p.S1	package	Default
+use	p.S1	scala	Default
+use	p.S2	AnyRef	Default
+use	p.S2	Object	Default
+use	p.S2	Product	Default
+use	p.S2	S	Default
+use	p.S2	S2	Default
+use	p.S2	Serializable	Default
+use	p.S2	String	Default
+use	p.S2	Unit	Default
+use	p.S2	java;lang;Object;init;	Default
+use	p.S2	p;S2;init;	Default
+use	p.S2	package	Default
+use	p.S2	scala	Default
+use	p.Selfie	Object	Default
+use	p.Selfie	Unit	Default
+use	p.Thrown	Exception	Default
+use	p.Thrown	Unit	Default
+use	p.Thrown	java;lang;Exception;init;	Default
+use	p.Thrown	p	Default
+use	p.Thrown	package	Default
+use	p.TypeAnn	Annotation	Default
+use	p.TypeAnn	StaticAnnotation	Default
+use	p.TypeAnn	Unit	Default
+use	p.TypeAnn	annotation	Default
+use	p.TypeAnn	scala	Default
+use	p.TypeAnn	scala;annotation;Annotation;init;	Default
+use	q.U	Any	Default
+use	q.U	Base	Default
+use	q.U	Boolean	Default
+use	q.U	CC	Default
+use	q.U	Class	Default
+use	q.U	Classy	Default
+use	q.U	Ext	Default
+use	q.U	Int	Default
+use	q.U	L	Default
+use	q.U	Nothing	Default
+use	q.U	Object	Default
+use	q.U	Option	Default
+use	q.U	Predef	Default
+use	q.U	S	Default\nPatMatTarget
+use	q.U	S1	Default
+use	q.U	Selfie	Default
+use	q.U	Thrown	Default
+use	q.U	TypeAnn	Default
+use	q.U	Unit	Default
+use	q.U	c	Default
+use	q.U	classOf	Default
+use	q.U	i	Default
+use	q.U	j	Default
+use	q.U	java;lang;Object;init;	Default
+use	q.U	p	Default
+use	q.U	p;TypeAnn;init;	Default
+use	q.U	q	Default
+use	q.U	q;U;_$L;init;	Default
+use	q.U	unapply	Default
+use	q.U	x	Default
