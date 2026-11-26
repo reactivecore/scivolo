@@ -75,6 +75,8 @@ pub struct Gen<'l, 'a> {
     jdk: classfile::Jdk,
     /// Whether each class not local gets what Zinc knows of it (`ClassBytes::non_local`).
     zinc: bool,
+    /// What the run's trees use that seals a Java enum; made on first use.
+    enum_uses: Option<classfile_class_flags::EnumUses>,
 }
 
 /// The class files of lowered unit `root`, `pickles` the TASTy of its top-level classes.
@@ -92,7 +94,7 @@ fn unit_with(l: &mut Lower, root: TNodeId, pickles: Pickles, zinc: bool) -> Resu
     class_bytes::check_super_accessors(l, &pickles.classes)?;
     let tasty = pickles.classes.into_iter().map(|p| (p.class, p.tasty)).collect();
     let (out, lambdas, classes, jdk) = (Vec::new(), Vec::new(), HashMap::new(), classfile::Jdk::default());
-    let mut g = Gen { l, out, lambdas, classes, tasty, jdk, zinc };
+    let mut g = Gen { l, out, lambdas, classes, tasty, jdk, zinc, enum_uses: None };
     g.collect_classes(root);
     let mut todo = vec![root];
     while let Some(t) = todo.pop() {
@@ -115,7 +117,8 @@ fn unit_with(l: &mut Lower, root: TNodeId, pickles: Pickles, zinc: bool) -> Resu
 /// themselves (dotty's `addForwarders` as Scala.js's `genStaticForwardersFromModuleClass`).
 pub fn forwarded_methods(l: &mut Lower, module: SymbolId) -> Vec<SymbolId> {
     let (out, lambdas, classes, tasty) = (Vec::new(), Vec::new(), HashMap::new(), HashMap::new());
-    let mut g = Gen { l, out, lambdas, classes, tasty, jdk: classfile::Jdk::default(), zinc: false };
+    let jdk = classfile::Jdk::default();
+    let mut g = Gen { l, out, lambdas, classes, tasty, jdk, zinc: false, enum_uses: None };
     g.forwarded_as(module, None, true).into_iter().map(|f| f.method).collect()
 }
 

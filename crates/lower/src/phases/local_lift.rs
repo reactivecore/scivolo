@@ -88,6 +88,7 @@ pub fn pass_values(
 pub fn name_class(l: &mut Lower, class: SymbolId, outer: SymbolId) {
     let class_name = l.u.symbol(class).name.clone();
     l.local_names.insert(class, class_name.clone());
+    l.lifted_owners.insert(class, outer);
     let object = l.u.is_module_class(class);
     let (base, module) = match tasty::module_name(&class_name) {
         Some(m) if object => (m, "$"),

@@ -58,7 +58,8 @@ impl Gen<'_, '_> {
         }
     }
 
-    /// The `InnerClasses` entry of class `d` and its enclosing class; none for a top-level class.
+    /// The `InnerClasses` entry of class `d` and the class it is in after `LambdaLift`, whose
+    /// entry the attribute lists next; none for a top-level class.
     fn inner_entry(&mut self, d: SymbolId) -> Option<(InnerClass, SymbolId)> {
         let enclosing = self.enclosing_class_of(d);
         if self.l.u.symbol(enclosing).kind == Kind::Package {
@@ -83,7 +84,18 @@ impl Gen<'_, '_> {
             }),
             flags: flags & INNER_CLASSES_FLAGS,
         };
-        Some((inner, enclosing))
+        let next = self.l.lifted_owner(d).unwrap_or(enclosing);
+        Some((inner, self.java_class_of(next)))
+    }
+
+    /// The Java class that object class `c` holds the static members of, else `c` (dotty's
+    /// `classBTypeFromSymbol`).
+    fn java_class_of(&mut self, c: SymbolId) -> SymbolId {
+        let java = lower::is_jdk_object(self.l.u, c) || self.l.u.is_from_classfile(c);
+        if !java || !self.l.u.is_module_class(c) {
+            return c;
+        }
+        self.l.u.companion_class(c).unwrap_or(c)
     }
 
     /// The member classes of class `c`, not those lifted into it (dotty's `memberClasses`).
