@@ -100,7 +100,8 @@ impl Gen<'_, '_> {
         let original_name = self.original_class_name(sym);
         let (fields, static_getters) = self.gen_fields(td)?;
         let exports = self.gen_exports((sym, td))?;
-        methods.extend(static_getters.into_iter().chain(self.export_initializer(sym, &exports.1, pos)?));
+        let initializer = self.static_initializer((sym, self.l.tpd.span(td)), &exports.1, pos)?;
+        methods.extend(static_getters.into_iter().chain(initializer));
         let module = self.l.u.is_static_module(sym);
         let mut forwarder_class = None;
         if self.is_forwarder_candidate(sym) {

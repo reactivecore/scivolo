@@ -136,5 +136,8 @@ pub fn run(l: &mut Lower, root: TNodeId) -> Result<()> {
     }
     expand_private::transform(l, &classes);
     drop_parent_refinements::transform(l, &classes);
+    if l.backend == crate::Backend::Js {
+        junit_bootstrappers::transform(l, root)?;
+    }
     Ok(())
 }

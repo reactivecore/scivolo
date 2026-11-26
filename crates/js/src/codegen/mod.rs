@@ -58,6 +58,7 @@ mod ops;
 mod original_names;
 mod positions;
 mod reflective;
+mod reflective_instantiation;
 mod refs;
 mod tries;
 
