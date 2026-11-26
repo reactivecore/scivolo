@@ -45,6 +45,9 @@ impl Inlining<'_> {
             Err(MacroError::Search(_)) => {
                 return Err((span, "a macro searching implicit arguments repeatedly"));
             }
+            Err(MacroError::Unsupported(what)) if what == super::SUSPENDED => {
+                return Err((self.outermost_span, super::SUSPENDED));
+            }
             Err(MacroError::Unsupported(_)) => return Err((span, "a macro expansion the frontend refuses")),
             Err(MacroError::Failed(warnings, msg)) => {
                 self.report(warnings);

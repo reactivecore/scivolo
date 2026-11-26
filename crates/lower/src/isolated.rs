@@ -99,6 +99,11 @@ pub fn compile_isolated<R>(
     }
 }
 
+/// Copies file `f`; its text blanked if `blanked`, so that the other files keep their offsets.
+pub fn copied(f: &SourceFile, blanked: bool) -> SourceFile {
+    with_text(f, if blanked { blank(&f.text) } else { f.text.clone() })
+}
+
 fn with_text(f: &SourceFile, text: String) -> SourceFile {
     let mut copy = SourceFile::new(f.name.clone(), text);
     copy.tasty_path.clone_from(&f.tasty_path);
