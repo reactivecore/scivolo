@@ -30,7 +30,7 @@ pub fn join(prefix: &str, name: &str) -> String {
 }
 
 /// Whether `name` is a package object's class or value.
-fn is_package_object(name: &str) -> bool {
+pub fn is_package_object(name: &str) -> bool {
     is_package_object_name(name) || is_package_object_name(&module_class_name(name))
 }
 
@@ -103,25 +103,6 @@ impl Printer<'_> {
             (None, None) => String::new(),
         };
         format!("{prefix}{}", simple(name))
-    }
-
-    /// The full name of class or type `s` if a Scala 2 library defines it in a package not
-    /// omitted or its package object.
-    fn scala2_full_name(&mut self, s: SymbolId) -> Option<String> {
-        let sym = self.u.symbol(s);
-        let owner = sym.owner?;
-        let o = self.u.symbol(owner);
-        let class = match (sym.kind, o.kind) {
-            (Kind::Class, Kind::Package) => s,
-            (Kind::Class | Kind::Type, Kind::Class) if is_package_object(&o.name) => owner,
-            _ => return None,
-        };
-        if !self.u.is_scala2(class) {
-            return None;
-        }
-        let name = sym.name.clone();
-        let owner = self.owner_path(s).full;
-        (!is_omitted(&owner)).then(|| join(&owner, &name))
     }
 
     /// The text of prefix `p`, `.` included.

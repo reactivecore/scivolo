@@ -13,7 +13,7 @@ mod named_tuple;
 mod prefix;
 
 use super::{Binder, NameId, Type, TypeId};
-use crate::{SymbolId, Universe};
+use crate::{Kind, SymbolId, Universe};
 use rustc_hash::FxHashSet;
 
 /// Precedences of dotty's printer: `GlobalPrec`, `InfixPrec` and `DotPrec`.
@@ -177,5 +177,24 @@ impl<'u> Printer<'u> {
             Type::TypeRef(p, n) => Some(prefix::join(&self.path(p).full, self.u.name(n))),
             _ => None,
         }
+    }
+
+    /// The full name of class or type `s` if a Scala 2 library defines it in a package not
+    /// omitted or its package object.
+    pub fn scala2_full_name(&mut self, s: SymbolId) -> Option<String> {
+        let sym = self.u.symbol(s);
+        let owner = sym.owner?;
+        let o = self.u.symbol(owner);
+        let class = match (sym.kind, o.kind) {
+            (Kind::Class, Kind::Package) => s,
+            (Kind::Class | Kind::Type, Kind::Class) if prefix::is_package_object(&o.name) => owner,
+            _ => return None,
+        };
+        if !self.u.is_scala2(class) {
+            return None;
+        }
+        let name = sym.name.clone();
+        let owner = self.owner_path(s).full;
+        (!prefix::is_omitted(&owner)).then(|| prefix::join(&owner, &name))
     }
 }
