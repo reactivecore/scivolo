@@ -31,15 +31,21 @@ pub fn interface_tree(
     u.set_flags(class, flags);
 
     let mut body = Vec::new();
+    let mut constructor = None;
     for member in u.decls(class).map_err(|e| format!("{e:?}"))? {
         let sym = u.symbol(member);
+        if sym.name == nme::CONSTRUCTOR {
+            constructor = Some(member);
+            continue;
+        }
         if sym.kind != Kind::Def || sym.flags.has(tasty::tags::STATIC) || !u.is_deferred(member) {
             return Err(format!("a Java member with code ({})", u.full_name(member)));
         }
         body.push(abstract_def(u, tpd, names, member)?);
     }
 
-    let constr = trait_constructor(u, class);
+    let constr = constructor.unwrap_or_else(|| trait_constructor(u, class));
+    u.set_deferred(constr, true);
     let constr = abstract_def(u, tpd, names, constr)?;
     let parents: Vec<TNodeId> = u.parents(class).into_iter().map(|p| type_tree(tpd, p)).collect();
     let (parents, body) = (tpd.list(&parents), tpd.list(&body));

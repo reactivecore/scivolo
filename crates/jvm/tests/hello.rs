@@ -92,6 +92,11 @@ fn runs_compiled_by(name: &str, main: &str, command: Command) {
 }
 
 #[test]
+fn java_interfaces_read_from_class_files_are_parents_called_with_no_arguments() {
+    runs_on_the_jvm("javainterfaceparents", "javainterfaceparents");
+}
+
+#[test]
 fn structural_members_of_a_type_parameter_s_bound_are_called() {
     runs_on_the_jvm("structuralbounds", "structuralbounds");
 }
