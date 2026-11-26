@@ -672,12 +672,13 @@ js-expect name:
     rsync -a -m --include='*/' --include='*.sjsir' --exclude='*' tmp/js/{{ name }}/ref/ tests/js/{{ name }}/sjsir/
 
 # Compile a Scala file, or the Scala files of a directory, with scivolo-js into
-# tmp/js/<file or directory name>/out.
+# tmp/js/<file or directory name>/out, against the jars of ref/libs its `<name>.cp` lists.
 js-build file:
     cargo build -q --release -p scivolo-js
     n=$(basename {{ file }} .scala); rm -rf tmp/js/$n/out; \
-    if [ -d {{ file }} ]; then fs=$(ls {{ file }}/*.scala); else fs={{ file }}; fi; \
-    target/release/scivolo-js -d tmp/js/$n/out $fs
+    if [ -d {{ file }} ]; then fs=$(ls {{ file }}/*.scala); cp={{ file }}/$n.cp; else fs={{ file }}; cp=$(dirname {{ file }})/$n.cp; fi; \
+    jars=$([ -f $cp ] && sed 's|^|--cp ref/libs/|' $cp || true); \
+    target/release/scivolo-js $jars -d tmp/js/$n/out $fs
 
 # Compare the Scala.js IR of js-build with js-fixture's, byte for byte, and print the printed
 # IR's differences; fails on a difference.
