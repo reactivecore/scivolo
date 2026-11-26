@@ -24,6 +24,7 @@ pub mod tpd;
 mod typer;
 pub mod unpickle;
 mod unpickled_units;
+pub mod workers;
 
 use crate::ctx::Ctx;
 use crate::inlining::Macros;
