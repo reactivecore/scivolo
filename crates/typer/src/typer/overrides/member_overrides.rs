@@ -3,7 +3,7 @@
 //! dotty's `checkOverride` for each member of a class and each base member it overrides.
 
 use super::super::Typer;
-use super::override_kinds::kind_refusal;
+use super::override_kinds::{kind_refusal, report_final_override};
 use super::result_conformance::result_conforms;
 use super::{OverrideChecks, UNCHECKED_OVERRIDE, overridable};
 use names::{name_kinds, nme};
@@ -56,6 +56,10 @@ impl OverrideChecks {
                             continue;
                         }
                         return Some("override with another @targetName");
+                    }
+                    if t.u.is_final_as_in_jdk(m) {
+                        report_final_override(t, site, (d, m), self.span);
+                        continue;
                     }
                     if let Some(what) = kind_refusal(t, d, m) {
                         return Some(what);

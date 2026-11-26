@@ -24,7 +24,18 @@ fn universe() -> Option<Universe> {
 
 /// The outcome of typing `text` alone with errors taking precedence over unsupported constructs.
 fn outcome(text: &str) -> Result<(), String> {
-    let Some(mut u) = universe() else { return Ok(()) };
+    match typed(text) {
+        None | Some(Ok(())) => Ok(()),
+        Some(Err(Fallback::Unsupported { what, .. })) => Err(format!("unsupported {what}")),
+        Some(Err(Fallback::Errors(d))) => {
+            Err(d.unique().iter().map(|d| d.message.as_str()).collect::<Vec<_>>().join("\n"))
+        }
+    }
+}
+
+/// Types `text` alone as `outcome` does; none without the library.
+fn typed(text: &str) -> Option<Result<(), Fallback>> {
+    let mut u = universe()?;
     let u = &mut u;
     let source = SourceFile::new("main.scala", text);
     let mut names = Names::default();
@@ -34,13 +45,7 @@ fn outcome(text: &str) -> Result<(), String> {
     let root = Desugar::new(&mut p.ast, p.s.names, &mut p.s.diags, &mut p.fresh, &source, cfg).unit(root);
     assert!(!p.s.diags.has_errors(), "syntax errors in {text}");
     let typed = Units::errors_first().type_unit(u, &mut p.ast, (p.s.names, &mut p.fresh), (root, cfg), None);
-    match typed {
-        Ok(_) => Ok(()),
-        Err(Fallback::Unsupported { what, .. }) => Err(format!("unsupported {what}")),
-        Err(Fallback::Errors(d)) => {
-            Err(d.unique().iter().map(|d| d.message.as_str()).collect::<Vec<_>>().join("\n"))
-        }
-    }
+    Some(typed.map(|_| ()))
 }
 
 /// Checks that each of `rejected`, a program and a part of its error, fails with that error and
@@ -1072,5 +1077,31 @@ object L:
         &["final class L private (val x: Long) extends AnyVal
 object L:
   def make(x: Long): L = new L(x)\n"],
+    );
+}
+
+#[test]
+fn overrides_of_final_members_are_e164_errors_at_the_member() {
+    let wait = "class A:\n  override def wait(): Unit = ()\n";
+    let Some(Err(Fallback::Errors(d))) = typed(wait) else {
+        assert!(universe().is_none(), "no errors for {wait}");
+        return;
+    };
+    let first = d.unique()[0];
+    assert_eq!(first.id.map(|id| id.code), Some(164));
+    assert_eq!(first.offset, Some(wait.find("wait").expect("the name") as u32));
+    let base = "class B:\n  final def f: Int = 1\n  def g: Int = 2\n";
+    check(
+        &[
+            (
+                wait,
+                "error overriding method wait in class Object of type (): Unit;\n  method wait of type (): Unit cannot override final member method wait in class Object",
+            ),
+            (
+                &format!("{base}class C extends B:\n  override def f: Int = 3\n"),
+                "error overriding method f in class B of type => Int;\n  method f of type => Int cannot override final member method f in class B",
+            ),
+        ],
+        &[&format!("{base}class C extends B:\n  override def g: Int = 3\n")],
     );
 }

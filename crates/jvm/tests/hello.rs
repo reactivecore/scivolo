@@ -104,7 +104,8 @@ fn objects_monitor_methods_are_final() {
         let sources = written(&format!("{name}-src"), &[("lock.scala", &code)]);
         let (_, run) = compile(name, &sources[0]);
         let stderr = String::from_utf8_lossy(&run.stderr);
-        assert!(!run.status.success() && stderr.contains("override of a final member"), "{stderr}");
+        let error = format!("cannot override final member method {member} in class Object");
+        assert!(!run.status.success() && stderr.contains(&error), "{stderr}");
     }
 }
 

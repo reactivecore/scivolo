@@ -569,10 +569,6 @@ fn no_false_errors_behind_unsupported_constructs() {
             "unstable member overriding a stable value",
         ),
         (
-            "class A { final def x = 1 }\nclass B extends A { override def x = 2 }\n",
-            "override of a final member",
-        ),
-        (
             "class A { var x = 1 }\nclass B extends A { override def x = 2 }\n",
             "override of a mutable variable",
         ),
