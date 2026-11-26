@@ -109,6 +109,13 @@ const CASES: &[(&str, &str)] = &[
         "classes in local classes capturing values",
     ),
     (
+        "trait M { def m: Int }\n\
+         object O { def f(v: Int): M = new M { def m = {\n\
+         class Inner { def x = 1; def both = { def g() = { def h() = v; h() + x }; g() } }\n\
+         new Inner().both } } }",
+        "local functions using two enclosing instances",
+    ),
+    (
         "class A { val x: Int = scala.compiletime.uninitialized }",
         "`uninitialized` other than as a variable field's value",
     ),

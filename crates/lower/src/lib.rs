@@ -202,8 +202,8 @@ pub struct Lower<'a> {
     /// The local functions of classes in local classes that read values captured by an enclosing
     /// local class, each with that class, which they are lifted into (dotty's `narrowLogicOwner`).
     narrowed: FxHashMap<SymbolId, SymbolId>,
-    /// The reads of each narrowed function redirected through `this` of the class it is lifted
-    /// into.
+    /// The reads redirected through `this` of the class a narrowed function is lifted into, by
+    /// the innermost function they are in; taken by `narrowed::check`.
     narrowed_reads: FxHashMap<SymbolId, Vec<phases::nested_reads::NarrowedRead>>,
     /// The file of the unit each top-level class is defined in.
     class_files: FxHashMap<SymbolId, usize>,

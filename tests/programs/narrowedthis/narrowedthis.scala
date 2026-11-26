@@ -16,6 +16,16 @@ object narrowedthis {
     }
   }
 
+  def calling(v: Int): Meta = new Meta {
+    def value(name: String): String = {
+      class Inner {
+        def x = name.length
+        def both = { def g() = v + x; def h() = v + g(); h() }
+      }
+      new Inner().both.toString
+    }
+  }
+
   def lookup(v: Map[String, Int]): Meta = new Meta {
     def value(name: String): String =
       Try(v(name))
@@ -29,6 +39,7 @@ object narrowedthis {
 
   def main(args: Array[String]): Unit = {
     println(meta("abc").value("length"))
+    println(calling(10).value("abc"))
     val table = Map("a" -> 1, "bAlt" -> 2)
     println(lookup(table).value("a"))
     println(lookup(table).value("b"))
