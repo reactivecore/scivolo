@@ -259,3 +259,5 @@ shapedextension
 classliteralcases
 gadtviewmember
 valueornothing
+narrowedthis
+selfsuper

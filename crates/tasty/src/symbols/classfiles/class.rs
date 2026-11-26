@@ -12,10 +12,7 @@ use super::signatures::{Sig, Var, bounded_by_object, bounds, cooked};
 use super::{annotation, inner, nullness, visibility};
 use crate::tags::{ABSTRACT, FINAL, LOCAL, MUTABLE, OBJECT, PRIVATE, SEALED, STATIC, TRAIT};
 use crate::types::Type;
-use classfile::{
-    ACC_ABSTRACT, ACC_BRIDGE, ACC_ENUM, ACC_FINAL, ACC_INTERFACE, ACC_NATIVE, ACC_PRIVATE, ACC_STATIC,
-    ACC_SYNTHETIC, ACC_VARARGS, ClassInfo, MemberInfo,
-};
+use classfile::*;
 use names::nme;
 
 /// The class being entered: it, its object's class, its type parameters with their bounds' text,
@@ -64,11 +61,31 @@ pub fn enter(
     entered.into_iter().for_each(|s| visibility::qualify(u, s, access));
     u.java_stubs.extend(entered);
     u.classfile_classes.extend(entered);
-    let members = info.fields.iter().map(|f| (f, false)).chain(info.methods.iter().map(|m| (m, true)));
+    let default = interface_constructor(info, access);
+    let members =
+        info.fields.iter().map(|f| (f, false)).chain(info.methods.iter().chain(&default).map(|m| (m, true)));
     let members: Vec<SymbolId> =
         members.filter_map(|(m, method)| member(u, &owners, m, method).ok()?).collect();
     annotation::enter(u, class, info, &members);
     Some(entered.to_vec())
+}
+
+/// The public constructor `<init>()` of an interface but an annotation whose class file declares
+/// none, as `new java.util.EventListener() {}` calls (dotty's `doEnsureConstructor` of a Java
+/// trait; an annotation gets its own, `addAnnotationConstructor`).
+fn interface_constructor(info: &ClassInfo, access: u16) -> Option<MemberInfo> {
+    let declared = info.methods.iter().any(|m| m.name == nme::CONSTRUCTOR);
+    let interface = access & ACC_INTERFACE != 0 && access & ACC_ANNOTATION == 0;
+    (interface && !declared).then(|| MemberInfo {
+        access: ACC_PUBLIC,
+        name: nme::CONSTRUCTOR.to_owned(),
+        descriptor: "()V".to_owned(),
+        signature: None,
+        constant: None,
+        annotation_default: false,
+        param_names: Vec::new(),
+        annotations: Vec::new(),
+    })
 }
 
 /// The class's type parameters entered and its parents set, from its signature or else its

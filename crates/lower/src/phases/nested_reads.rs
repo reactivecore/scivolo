@@ -2,8 +2,9 @@
 //   compiler/src/dotty/tools/dotc/transform/Dependencies.scala
 //   compiler/src/dotty/tools/dotc/transform/LambdaLift.scala
 //! The classes nested in a lifted local class (dotty's intermediate classes of `markFree`): their
-//! methods read the values the local class captures from its fields, through their enclosing
-//! instances (dotty's `proxyRef` through `outer.path`).
+//! methods, and the local functions in them that stay there, read the values the local class
+//! captures from its fields through their enclosing instances (dotty's `proxyRef` through
+//! `outer.path`).
 
 use super::explicit_outer::outer_chain;
 use super::local_free::{is_local, is_method, is_term};
@@ -14,6 +15,32 @@ use rustc_hash::FxHashMap;
 use tasty::SymbolId;
 use typer::tpd::{TNodeId, Template, Tree};
 
+/// A read of a field of a local class, redirected from a local function through `this` of that
+/// class, kept for `narrowed::check` to redirect through the enclosing instances instead.
+#[derive(Clone, Copy)]
+pub struct NarrowedRead {
+    /// The tree of the read, `class.this.field`.
+    pub read: TNodeId,
+    /// The definition of the class the function is defined in.
+    pub td: TNodeId,
+    /// The class the function is defined in.
+    pub inner: SymbolId,
+    /// The local class whose field is read.
+    pub class: SymbolId,
+    /// The field read.
+    pub field: SymbolId,
+}
+
+/// Makes `read`, a read of a narrowed function that stays in its class `inner`, read the field
+/// through the enclosing instances of `inner` (dotty's `proxyRef` through `outer.path`).
+pub fn through_outer(l: &mut Lower, r: NarrowedRead) -> Result<()> {
+    let span = l.tpd.span(r.read);
+    let outer = outer_path(l, (r.td, r.inner), r.class, true, span)?;
+    let read = l.select(outer, r.field, span);
+    l.copy_node(r.read, read);
+    Ok(())
+}
+
 /// The values each lifted local class captures, in its constructor and in fields, and the local
 /// classes named in another one.
 pub struct Nested {
@@ -23,10 +50,12 @@ pub struct Nested {
 
 /// Makes the references to `values` in the classes defined in `stat` of local class `class`
 /// read its `fields` through their enclosing instances, in local functions through `this` of
-/// `class`, which they are then lifted into (on Scala.js also through their enclosing instances,
-/// staying in their class); but not those to the values `own` lists for a nested
-/// local class, which captures them itself; fails where not in methods. The local classes that
-/// read fields are named in `class` (dotty's `narrowLogicOwner`), put in `named_in`.
+/// `class`, which they are lifted into unless they need `this` of their own class
+/// (`narrowed::check`, which then redirects them as `NarrowedRead`s; on Scala.js through their
+/// enclosing instances, staying in their class); but not those to the values `own` lists for a
+/// nested local class, which captures them itself; fails where not in methods. The local
+/// classes that read fields are named in `class` (dotty's `narrowLogicOwner`), put in
+/// `named_in`.
 pub fn redirect(
     l: &mut Lower,
     stat: TNodeId,
@@ -61,11 +90,15 @@ pub fn redirect(
                     true => outer_path(l, (td, inner), class, true, span)?,
                     false => l.this(class, span),
                 };
-                if l.backend != crate::Backend::Js {
-                    l.narrowed.extend(functions.into_iter().map(|f| (f, class)));
-                }
                 let read = l.select(outer, fields[i], span);
                 l.copy_node(t, read);
+                if l.backend != crate::Backend::Js
+                    && let Some(&innermost) = functions.last()
+                {
+                    let narrowed = NarrowedRead { read: t, td, inner, class, field: fields[i] };
+                    l.narrowed_reads.entry(innermost).or_default().push(narrowed);
+                    l.narrowed.extend(functions.into_iter().map(|f| (f, class)));
+                }
                 if is_local(l, inner) {
                     named_in.insert(inner, class);
                 }

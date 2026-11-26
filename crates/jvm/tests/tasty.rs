@@ -92,6 +92,7 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
         &["scala/probe/Cell", "scala/probe/Concat", "scala/probe/Ops", "scala/probe/Patterns"],
     ),
     ("superaccessorannotations", &["scala/probe/Lengths", "scala/probe/Sizes"]),
+    ("uncheckedtypeargs", &["scala/probe/Converter", "scala/probe/Entries"]),
     ("patterndefs", &["scala/probe/Chains"]),
     ("captureproxy", &["scala/probe/Proxy"]),
     ("capturesuper", &["scala/probe/SeqViews"]),
@@ -220,8 +221,9 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
 /// the variable's selector (patternannotations.scala), and an inline accessor's repeated
 /// parameter has type `<repeated>[T]` and is passed on as it is (inlinevarargs.scala), and a
 /// captured wildcard's bounds keep the narrower of its own and its parameter's
-/// (capturedbounds.scala). Needs a
-/// JDK (java on the PATH), as dotty's did.
+/// (capturedbounds.scala), and a type argument inferred from an argument and an expected type
+/// with their own `@uncheckedVariance` trees drops the annotation (uncheckedtypeargs.scala).
+/// Needs a JDK (java on the PATH), as dotty's did.
 #[test]
 fn probes_pickle_as_dotty_s() {
     if Command::new("java").arg("-version").output().is_err() {
