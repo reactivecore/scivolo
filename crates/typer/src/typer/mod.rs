@@ -434,6 +434,8 @@ pub struct Typer<'a> {
     /// Whether conversion method `.0` cannot take an argument of type `.1` by their classes, once
     /// asked for (dotty's `eligibleCache` of a view).
     pub view_params: FxHashMap<(SymbolId, tasty::TypeId), bool>,
+    /// Which implicits cannot fit expected types without type variables, once asked for.
+    pub fit_memos: implicits::FitMemos,
     /// The forwarders of each export clause in a class body.
     pub exports: FxHashMap<NodeId, crate::namer::exports::Exported>,
     pub derivations: deriving::Derivations,
@@ -585,6 +587,7 @@ impl<'a> Typer<'a> {
             package_implicits: FxHashMap::default(),
             imported_implicits: FxHashMap::default(),
             view_params: FxHashMap::default(),
+            fit_memos: Default::default(),
             exports: FxHashMap::default(),
             derivations: Default::default(),
             known_pattern_types: FxHashSet::default(),
