@@ -124,10 +124,9 @@ fn check_subset(source: &str, sub: &BTreeMap<String, Vec<u8>>, full: &BTreeMap<S
             (true, false) => {
                 let (old, new) = (uuid(&full[&tasty_name]), uuid(&sub[&tasty_name]));
                 let at = full_bytes.windows(16).position(|w| w == old);
+                let at = at.unwrap_or_else(|| panic!("{source}: {name} differs from the full compile"));
                 let mut expected = full_bytes.clone();
-                if let Some(at) = at {
-                    expected[at..at + 16].copy_from_slice(&new);
-                }
+                expected[at..at + 16].copy_from_slice(&new);
                 assert!(bytes == &expected, "{source}: {name} differs from the full compile");
             }
         }
