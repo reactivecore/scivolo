@@ -62,9 +62,9 @@ impl Unadapted {
 
 impl Typer<'_> {
     /// Types `a`, positional argument `i` of `proto`, against its parameter type `formal` as
-    /// `arg_against` does with `pre`, `a` typed before if any, and records how `a` fared; if `a` is not typed yet, is taken by value, and
-    /// `start_keeping_unadapted` keeps the arguments of `proto`, records `a` typed before its
-    /// adaptation.
+    /// `arg_against` does with `pre`, `a` typed before if any, and records how `a` fared; if `a`
+    /// is not typed yet, is taken by value, and `start_keeping_unadapted` keeps the arguments of
+    /// `proto`, records `a` typed before its adaptation unless that has a method type.
     pub fn trial_arg_against(
         &mut self,
         (proto, i): (usize, usize),
@@ -104,6 +104,7 @@ impl Typer<'_> {
         let arg = self.typed(a, Pt::Type(formal), ctx);
         self.late_views.capture = None;
         let captured = self.late_views.captured.take();
+        let captured = captured.filter(|c| !self.is_method_typed(c.tree));
 
         let Some(u) = self.late_views.unadapted.get_mut(&proto) else { return arg };
         let follows = u.last.as_ref().is_none_or(|last| before.is_same_but_constraint(last));
@@ -156,7 +157,8 @@ impl Typer<'_> {
         found
     }
 
-    /// Tells whether `tree` is a method or polymorphic method not applied yet.
+    /// Tells whether `tree` is a method or polymorphic method not applied yet, as `sym.name` of a
+    /// `def name(using Context): Name` before its adaptation applies it.
     pub fn is_method_typed(&mut self, tree: TNodeId) -> bool {
         let tpe = self.zonk(self.tpd.tpe(tree));
         let info = self.method_info(tpe).unwrap_or(tpe);
