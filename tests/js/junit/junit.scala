@@ -55,6 +55,17 @@ abstract class BaseTests {
 
 class InheritedTests extends BaseTests
 
+class OverridingTests extends BaseTests {
+  override def inherited(): Unit = fail("ran")
+  @Test def own(): Unit = ()
+}
+
+object Suites {
+  class NestedTests {
+    @Test def nested(): Unit = ()
+  }
+}
+
 class NoTests {
   def helper(): Int = 1
 }
@@ -83,7 +94,7 @@ object Runner {
     val fingerprint = framework.fingerprints()(0)
     val runner = framework.runner(Array("-n"), Array(), null)
     val classes = List("PassingTests", "FailingTests", "ThrowingTests", "ExpectingTests", "MissingTests", "TimedTests", "AsyncTests",
-      "IgnoredTests", "InheritedTests")
+      "IgnoredTests", "InheritedTests", "OverridingTests", "Suites$NestedTests")
     val defs = classes.map(c => new TaskDef(s"junittests.$c", fingerprint, false, Array(new SuiteSelector)))
     run(runner.tasks(defs.toArray).toList)
   }

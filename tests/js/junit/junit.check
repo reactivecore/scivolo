@@ -10,4 +10,6 @@ junittests.TimedTests TestSelector(junittests.TimedTests.quick) Success
 junittests.AsyncTests TestSelector(junittests.AsyncTests.later) Failure: later
 junittests.IgnoredTests TestSelector(junittests.IgnoredTests.ignored) Skipped
 junittests.InheritedTests TestSelector(junittests.InheritedTests.inherited) Success
+junittests.OverridingTests TestSelector(junittests.OverridingTests.own) Success
+junittests.Suites$NestedTests TestSelector(junittests.Suites$NestedTests.nested) Success
 done

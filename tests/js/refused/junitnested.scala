@@ -1,8 +1,8 @@
-// refused: a nested JUnit test class on Scala.js
+// refused: a JUnit test class nested in a class or trait
 //> using dep org.scala-js:scalajs-junit-test-runtime_2.13:1.22.0
 import org.junit.Test
 
-object Suites {
+class Suites {
   class NestedTests {
     @Test def nested(): Unit = ()
   }

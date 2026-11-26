@@ -11,6 +11,7 @@ use sjsir::{
 };
 use syntax::ast::Span;
 use tasty::SymbolId;
+use tasty::tags::ABSTRACT;
 
 /// The annotation of the classes whose subclasses and objects are registered.
 pub const ENABLE_REFLECTIVE_INSTANTIATION: &str =
@@ -26,8 +27,9 @@ const REGISTER_MODULE_PARAMS: [&str; 3] =
 impl Gen<'_, '_> {
     /// Generates the registration of class `sym` with `Reflect` when a base class of it is
     /// `@EnableReflectiveInstantiation` (dotty's `genRegisterReflectiveInstantiation`): a static
-    /// object registers its name, class and a function loading it; another object and a local
-    /// class are not registered. Refuses a class, whose constructors would be registered.
+    /// object registers its name, class and a function loading it; another object, an abstract
+    /// class and a trait are not registered. Refuses a concrete class, whose constructors would
+    /// be registered.
     pub fn reflective_registration(
         &mut self,
         sym: SymbolId,
@@ -40,7 +42,8 @@ impl Gen<'_, '_> {
             .linearization(sym)
             .into_iter()
             .any(|b| self.l.u.is_annotated(b, ENABLE_REFLECTIVE_INSTANTIATION));
-        if !enabled {
+        let abstract_ = self.l.u.is_trait(sym) || self.l.u.symbol(sym).flags.has(ABSTRACT);
+        if !enabled || abstract_ {
             return Ok(None);
         }
         if !self.l.u.is_module_class(sym) {
