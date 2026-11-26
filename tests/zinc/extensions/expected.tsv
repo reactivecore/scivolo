@@ -1,0 +1,139 @@
+binary	tests/zinc/extensions/Defs.scala	p.Box	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/extensions/Defs.scala	p.Box	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/extensions/Defs.scala	p.Box	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/extensions/Defs.scala	p.Box	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/extensions/Defs.scala	p.Conv	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/extensions/Defs.scala	p.Conv	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/extensions/Defs.scala	p.Conv	DependencyByMemberRef	scala.Conversion	scala-library-3.9.0.jar
+binary	tests/zinc/extensions/Defs.scala	p.Conv	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/extensions/Defs.scala	p.Conv	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/extensions/Defs.scala	p.Conv	LocalDependencyByInheritance	scala.Conversion	scala-library-3.9.0.jar
+binary	tests/zinc/extensions/Defs.scala	p.Converted	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/extensions/Defs.scala	p.Converted	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/extensions/Defs.scala	p.Converted	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/extensions/Defs.scala	p.Converted	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/extensions/Defs.scala	p.Ctx	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/extensions/Defs.scala	p.Ctx	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/extensions/Defs.scala	p.Ctx	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/extensions/Defs.scala	p.Ctxs	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/extensions/Defs.scala	p.Ctxs	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/extensions/Defs.scala	p.Ctxs	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/extensions/Defs.scala	p.Defs$package	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/extensions/Defs.scala	p.Defs$package	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/extensions/Defs.scala	p.Defs$package	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/extensions/Defs.scala	p.Defs$package	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/extensions/Defs.scala	p.Defs$package	DependencyByMemberRef	scala.language$	scala-library-3.9.0.jar
+binary	tests/zinc/extensions/Defs.scala	p.Show	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/extensions/Defs.scala	p.Show	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/extensions/Defs.scala	p.Show	DependencyByMemberRef	java.lang.String	jdk
+binary	tests/zinc/extensions/Defs.scala	p.Show	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/extensions/Defs.scala	p.Show	DependencyByMemberRef	scala.Predef$	scala-library-3.9.0.jar
+binary	tests/zinc/extensions/Defs.scala	p.Show	DependencyByMemberRef	scala.StringContext	scala-library-3.9.0.jar
+binary	tests/zinc/extensions/Defs.scala	p.Show	DependencyByMemberRef	scala.StringContext$	scala-library-3.9.0.jar
+binary	tests/zinc/extensions/Defs.scala	p.Show	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/extensions/Uses.scala	q.U	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/extensions/Uses.scala	q.U	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/extensions/Uses.scala	q.U	DependencyByMemberRef	java.lang.String	jdk
+binary	tests/zinc/extensions/Uses.scala	q.U	DependencyByMemberRef	scala.Conversion	scala-library-3.9.0.jar
+binary	tests/zinc/extensions/Uses.scala	q.U	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/extensions/Uses.scala	q.U	DependencyByMemberRef	scala.Predef$	scala-library-3.9.0.jar
+binary	tests/zinc/extensions/Uses.scala	q.U	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/extensions/Uses.scala	q.U	DependencyByMemberRef	scala.language$	scala-library-3.9.0.jar
+dep	p.Show	LocalDependencyByInheritance	p.Show
+dep	q.U	DependencyByMacroExpansion	p.Box
+dep	q.U	DependencyByMacroExpansion	p.Show
+dep	q.U	DependencyByMemberRef	p.Box
+dep	q.U	DependencyByMemberRef	p.Conv
+dep	q.U	DependencyByMemberRef	p.Converted
+dep	q.U	DependencyByMemberRef	p.Ctx
+dep	q.U	DependencyByMemberRef	p.Ctxs
+dep	q.U	DependencyByMemberRef	p.Defs$package
+dep	q.U	DependencyByMemberRef	p.Show
+use	p.Box	Int	Default
+use	p.Box	Object	Default
+use	p.Box	Unit	Default
+use	p.Box	java;lang;Object;init;	Default
+use	p.Conv	Conversion	Default
+use	p.Conv	Converted	Default
+use	p.Conv	Int	Default
+use	p.Conv	Object	Default
+use	p.Conv	Unit	Default
+use	p.Conv	_$1	Default
+use	p.Conv	java;lang;Object;init;	Default
+use	p.Conv	p;Converted;init;	Default
+use	p.Converted	Int	Default
+use	p.Converted	Object	Default
+use	p.Converted	Unit	Default
+use	p.Converted	java;lang;Object;init;	Default
+use	p.Ctx	Object	Default
+use	p.Ctx	Unit	Default
+use	p.Ctx	java;lang;Object;init;	Default
+use	p.Ctxs	Ctx	Default
+use	p.Ctxs	Object	Default
+use	p.Ctxs	Unit	Default
+use	p.Ctxs	java;lang;Object;init;	Default
+use	p.Ctxs	p;Ctx;init;	Default
+use	p.Defs$package	*	Default
+use	p.Defs$package	Box	Default
+use	p.Defs$package	Int	Default
+use	p.Defs$package	Object	Default
+use	p.Defs$package	Unit	Default
+use	p.Defs$package	b	Default
+use	p.Defs$package	i	Default
+use	p.Defs$package	implicitConversions	Default
+use	p.Defs$package	java;lang;Object;init;	Default
+use	p.Defs$package	language	Default
+use	p.Defs$package	p	Default
+use	p.Defs$package	p;Box;init;	Default
+use	p.Defs$package	scala	Default
+use	p.Show	<repeated>	Default
+use	p.Show	Any	Default
+use	p.Show	Box	Default
+use	p.Show	Int	Default
+use	p.Show	Nothing	Default
+use	p.Show	Object	Default
+use	p.Show	Predef	Default
+use	p.Show	Show	Default
+use	p.Show	String	Default
+use	p.Show	StringContext	Default
+use	p.Show	T	Default
+use	p.Show	Unit	Default
+use	p.Show	apply	Default
+use	p.Show	b	Default
+use	p.Show	i	Default
+use	p.Show	java;lang;Object;init;	Default
+use	p.Show	s	Default
+use	p.Show	scala	Default
+use	q.U	Any	Default
+use	q.U	Box	Default
+use	q.U	Conv	Default
+use	q.U	Conversion	Default
+use	q.U	Converted	Default
+use	q.U	Ctx	Default
+use	q.U	Ctxs	Default
+use	q.U	Defs$package	Default
+use	q.U	Int	Default
+use	q.U	Nothing	Default
+use	q.U	Object	Default
+use	q.U	Predef	Default
+use	q.U	Show	Default
+use	q.U	String	Default
+use	q.U	U	Default
+use	q.U	Unit	Default
+use	q.U	apply	Default
+use	q.U	ctx	Default
+use	q.U	doubled	Default
+use	q.U	e	Default
+use	q.U	given_Conversion_Int_Converted	Default
+use	q.U	given_Show_Box	Default
+use	q.U	implicitConversions	Default
+use	q.U	java;lang;Object;init;	Default
+use	q.U	language	Default
+use	q.U	p	Default
+use	q.U	p;Box;init;	Default
+use	q.U	q	Default
+use	q.U	scala	Default
+use	q.U	show	Default
+use	q.U	summon	Default
+use	q.U	topLevel	Default
+use	q.U	topVal	Default

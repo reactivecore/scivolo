@@ -55,15 +55,14 @@ const NAMES: &str = "\n";
 const ERROR: &str = "error";
 
 /// The outcome of a run: the files as given and as read, the classes written, the files refused,
-/// the warnings, and the dependencies with the class path entries they index, `None` for the
-/// JDK's.
+/// the warnings, and the dependencies with the class path entries they index.
 pub struct Run<'a> {
     pub given: &'a [&'a String],
     pub sources: &'a [SourceFile],
     pub written: &'a [ClassBytes],
     pub refused: &'a [FileRefusal],
     pub warnings: &'a [Diagnostic],
-    pub deps: (&'a Dependencies, &'a [Option<&'a PathBuf>]),
+    pub deps: (&'a Dependencies, &'a [PathBuf]),
 }
 
 /// Writes the report of `run` to `path`, with error `failed` that refuses the run as a whole.

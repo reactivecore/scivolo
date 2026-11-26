@@ -1,3 +1,4 @@
+mod cli;
 mod inputs;
 mod javac;
 mod macro_vm;
@@ -5,6 +6,7 @@ mod output;
 mod report;
 
 use clap::Parser;
+use cli::Cli;
 use inputs::{library_jars, relative_path};
 use jvmgen::ClassBytes;
 use lower::{FileRefusal, Isolated, Options, Refusal};
@@ -12,69 +14,12 @@ use macro_vm::LazyVm;
 use macros::Macros;
 use std::path::PathBuf;
 use syntax::diag::Diagnostics;
+use syntax::source::{SourceFile, Sources};
+use tasty::Universe;
 
 /// The JVM backend's generation of a lowered unit's class files.
 type Generate =
     fn(&mut lower::Lower, typer::tpd::TNodeId, lower::output::Pickles) -> lower::Result<Vec<ClassBytes>>;
-use syntax::source::{SourceFile, Sources};
-use tasty::Universe;
-
-/// Compiles Scala files through the Rust frontend into JVM class files and TASTy files; the
-/// files are typed as one unit, with the options of their `//> using options` directives. Java
-/// files among them are parsed for their declarations, which the Scala files see, and compiled by
-/// javac after them, if there is one, into the output directory or jar. When the frontend refuses
-/// a file, the refused files are reported, nothing is written and the run fails.
-///
-/// Environment: SCIVOLO_LIBS holds the library jars (default: the distribution's, else the
-/// Coursier cache).
-#[derive(Parser)]
-#[command(name = "scivolo-jvm", version = version::VERSION)]
-struct Cli {
-    /// A jar or directory of TASTy and Java class files the sources see; left out if it does not
-    /// exist, as dotty leaves out a missing class path entry.
-    #[arg(long)]
-    cp: Vec<PathBuf>,
-    /// A jar or directory of NIR files compiled before; macro calls run in a VM over the library's NIR,
-    /// these, and the NIR lowered from the TASTy of the `--cp` jars for classes these lack.
-    #[arg(long)]
-    macro_cp: Vec<PathBuf>,
-    /// The directory to write the class files to, or a jar if it ends in `.jar`.
-    #[arg(short)]
-    d: PathBuf,
-    /// The jar manifest's `Main-Class` (dotty's `-Xmain-class`).
-    #[arg(long)]
-    main_class: Option<String>,
-    /// The sources are Scala's library's, typed without its jar; or part of it, the rest in the
-    /// first `--cp` jar, compiled in the same run. Against the JDK 17 API as its build's
-    /// `-java-output-version 17`.
-    #[arg(long)]
-    scalalib: bool,
-    /// A compiler option of all sources, checked as the options of their directives.
-    #[arg(long = "scalac-option", allow_hyphen_values = true)]
-    scalac_options: Vec<String>,
-    /// Leaves the Java files to javac run afterwards by the caller, as sbt's Zinc does.
-    #[arg(long)]
-    no_javac: bool,
-    /// Writes the classes, main classes and problems of the run to this file for a build tool
-    /// (`report.rs` describes its records).
-    #[arg(long)]
-    report: Option<PathBuf>,
-    /// Writes into the report what sbt's Zinc knows of each class that is not local: its names and
-    /// the API test discovery reads.
-    #[arg(long)]
-    zinc_api: bool,
-    /// Writes the classes of the files the frontend accepts, leaving out the refused ones and the
-    /// files that need them, then fails; for measurements only.
-    #[arg(long)]
-    leave_out_refused: bool,
-    /// Prints what the Scala 2 pickles of the `--cp` jars enter and refuse instead of compiling;
-    /// for measurements only.
-    #[arg(long)]
-    scala2_report: bool,
-    /// The Scala and Java files.
-    #[arg(required_unless_present = "scala2_report")]
-    files: Vec<String>,
-}
 
 fn main() {
     let Cli {
@@ -155,9 +100,7 @@ fn main() {
     let written = if accepted || leave_out_refused { &classes[..] } else { &[] };
     if let Some(path) = &report {
         let warnings = &warnings.items;
-        let on_jvm = |(i, jar)| on_the_jvm.contains(&i).then_some(jar);
-        let entries: Vec<Option<&PathBuf>> = jars.iter().enumerate().map(on_jvm).collect();
-        let deps = (&dependencies, &entries[..]);
+        let deps = (&dependencies, &jars[..]);
         let run =
             report::Run { given: &files, sources: &sources, written, refused: &refused, warnings, deps };
         report::write(path, &run, fatal).unwrap_or_else(|e| fail(&e));

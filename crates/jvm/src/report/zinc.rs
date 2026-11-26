@@ -11,8 +11,8 @@ pub fn dependencies(out: &mut String, run: &Run) {
         record(out, &["dep", &d.from, d.context.zinc_name(), &d.on]);
     }
     for d in &deps.binaries {
-        let on_jvm = d.origin.as_ref().and_then(|(entry, file)| Some((entries[*entry]?, file)));
-        let entry = on_jvm.map_or_else(String::new, |(path, file)| {
+        let entry = d.origin.as_ref().map_or_else(String::new, |(entry, file)| {
+            let path = &entries[*entry];
             match path.is_dir() {
                 true => path
                     .join(file.strip_suffix(".tasty").map_or_else(|| file.clone(), |f| format!("{f}.class"))),

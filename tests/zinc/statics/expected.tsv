@@ -1,0 +1,79 @@
+binary	tests/zinc/statics/Defs.scala	p.Dep	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/statics/Defs.scala	p.Dep	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/statics/Defs.scala	p.Dep	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/statics/Defs.scala	p.Given	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/statics/Defs.scala	p.Given	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/statics/Defs.scala	p.Given	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/statics/Defs.scala	p.Inl	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/statics/Defs.scala	p.Inl	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/statics/Defs.scala	p.Inl	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/statics/Defs.scala	p.Made	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/statics/Defs.scala	p.Made	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/statics/Defs.scala	p.Made	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/statics/Uses.scala	q.U	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/statics/Uses.scala	q.U	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/statics/Uses.scala	q.U	DependencyByMemberRef	java.lang.String	jdk
+binary	tests/zinc/statics/Uses.scala	q.U	DependencyByMemberRef	java.util.Collections	jdk
+binary	tests/zinc/statics/Uses.scala	q.U	DependencyByMemberRef	java.util.List	jdk
+binary	tests/zinc/statics/Uses.scala	q.U	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/statics/Uses.scala	q.U	DependencyByMemberRef	scala.Predef$	scala-library-3.9.0.jar
+binary	tests/zinc/statics/Uses.scala	q.U	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+dep	q.U	DependencyByMacroExpansion	p.Given
+dep	q.U	DependencyByMemberRef	p.Dep
+dep	q.U	DependencyByMemberRef	p.Given
+dep	q.U	DependencyByMemberRef	p.Inl
+dep	q.U	DependencyByMemberRef	p.J
+dep	q.U	DependencyByMemberRef	p.J.Nested
+dep	q.U	DependencyByMemberRef	p.Made
+use	p.Dep	Object	Default
+use	p.Dep	Unit	Default
+use	p.Dep	java;lang;Object;init;	Default
+use	p.Given	Object	Default
+use	p.Given	Unit	Default
+use	p.Given	java;lang;Object;init;	Default
+use	p.Inl	Dep	Default
+use	p.Inl	Given	Default
+use	p.Inl	Made	Default
+use	p.Inl	Object	Default
+use	p.Inl	Unit	Default
+use	p.Inl	java;lang;Object;init;	Default
+use	p.Inl	p	Default
+use	p.Inl	p;Dep;init;	Default
+use	p.Inl	p;Given;init;	Default
+use	p.Inl	p;Made;init;	Default
+use	p.Made	Object	Default
+use	p.Made	Unit	Default
+use	p.Made	java;lang;Object;init;	Default
+use	q.U	$asInstanceOf	Default
+use	q.U	<FromJavaObject>	Default
+use	q.U	Any	Default
+use	q.U	Collections	Default
+use	q.U	Dep	Default
+use	q.U	Given	Default
+use	q.U	Inl	Default
+use	q.U	Int	Default
+use	q.U	J	Default
+use	q.U	K	Default
+use	q.U	List	Default
+use	q.U	Made	Default
+use	q.U	Nested	Default
+use	q.U	Nothing	Default
+use	q.U	Object	Default
+use	q.U	Predef	Default
+use	q.U	String	Default
+use	q.U	Unit	Default
+use	q.U	emptyList	Default
+use	q.U	given_Given	Default
+use	q.U	java	Default
+use	q.U	java;lang;Object;init;	Default
+use	q.U	make	Default
+use	q.U	old	Default
+use	q.U	p	Default
+use	q.U	p;Given;init;	Default
+use	q.U	p;J$;Nested;init;	Default
+use	q.U	p;Made;init;	Default
+use	q.U	q	Default
+use	q.U	summon	Default
+use	q.U	twice	Default
+use	q.U	util	Default
+use	q.U	x$proxy1	Default
