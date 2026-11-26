@@ -6,11 +6,11 @@
 use super::constructor_of::runtime_method;
 use crate::definitions::{symbol, type_ref};
 use crate::phases::anon_class::{class_symbol, def, instance};
-use crate::phases::walk::{children, subtrees};
+use crate::phases::walk::subtrees;
 use crate::{Lower, Result, unsupported};
 use names::nme;
 use syntax::ast::Span;
-use tasty::{Flags, Kind, SymbolId};
+use tasty::{Flags, Kind, SymbolId, Type, TypeId};
 use typer::tpd::{List, TNodeId, Tree};
 
 /// The object class of `js.dynamicImport`.
@@ -21,25 +21,74 @@ const DYNAMIC_IMPORT: &str = "dynamicImport";
 const THUNK: &str = "scala.scalajs.runtime.DynamicImportThunk";
 
 /// Rewrites each `js.dynamicImport` in `t`, owned by `owner`, those in the bodies of others too
-/// (dotty's `PrepJSInterop.transform` case of `JSPackage_dynamicImport`). Refuses one in a
-/// statement of a class body.
+/// (dotty's `PrepJSInterop.transform` case of `JSPackage_dynamicImport`); one in a statement of a
+/// class body is owned by the class's local dummy. Refuses one owned by a class.
 pub fn rewrite(l: &mut Lower, t: TNodeId, owner: SymbolId) -> Result<()> {
+    walk(l, t, owner, &mut Vec::new())
+}
+
+/// Rewrites the dynamic imports in `t`, owned by `owner`, within the bodies of dynamic imports in
+/// classes `enclosing`, whose `this` an identifier in them refers to explicitly then (dotty's
+/// `hasImplicitThisPrefixToDynamicImportEnclosingClass` case, scala/scala3#17344).
+fn walk(l: &mut Lower, t: TNodeId, owner: SymbolId, enclosing: &mut Vec<SymbolId>) -> Result<()> {
     if let Some((targs, body)) = dynamic_import(l, t) {
         if l.u.is_class(owner) {
             return unsupported(l.tpd.span(t), "js.dynamicImport in a statement of a class body");
         }
+        let class = enclosing_class(l, owner);
         let apply = thunk(l, t, targs, body, owner);
-        return rewrite(l, body, apply);
+        enclosing.push(class);
+        let walked = walk(l, body, apply, enclosing);
+        enclosing.pop();
+        return walked;
+    }
+    if !enclosing.is_empty() && matches!(l.tpd.tree(t), Tree::Ident { .. }) {
+        explicit_this(l, t, enclosing);
+        return Ok(());
     }
 
-    let owner = match l.tpd.tree(t) {
-        Tree::DefDef { .. } | Tree::ValDef { .. } | Tree::TypeDef { .. } => l.tpd.sym(t).unwrap_or(owner),
-        _ => owner,
-    };
-    for c in children(l.tpd, t) {
-        rewrite(l, c, owner)?;
+    let owned: Vec<(TNodeId, SymbolId)> = l.tpd.owned_children(t, owner).collect();
+    for (c, owner) in owned {
+        walk(l, c, owner, enclosing)?;
     }
     Ok(())
+}
+
+/// The class `s` is in, or `s` if it is one.
+fn enclosing_class(l: &Lower, s: SymbolId) -> SymbolId {
+    let mut c = s;
+    while !l.u.is_class(c) {
+        let Some(o) = l.u.symbol(c).owner else { break };
+        c = o;
+    }
+    c
+}
+
+/// Makes identifier `ident`, of a member of the `this` of one of classes `enclosing` through
+/// members, that path: `C.this.m`.
+fn explicit_this(l: &mut Lower, ident: TNodeId, enclosing: &[SymbolId]) {
+    let span = l.tpd.span(ident);
+    let Some(tpe) = l.tpd.get(ident).tpe else { return };
+    let Some(path) = this_path(l, tpe, enclosing, span) else { return };
+    let (tree, sym) = (l.tpd.tree(path).clone(), l.tpd.sym(path));
+    let node = l.tpd.get_mut(ident);
+    (node.tree, node.sym) = (tree, sym);
+}
+
+/// The tree of path type `tpe` if it is the `this` of one of classes `enclosing` or a member of
+/// such a path, at `span`.
+fn this_path(l: &mut Lower, tpe: TypeId, enclosing: &[SymbolId], span: Span) -> Option<TNodeId> {
+    match *l.u.ty(tpe) {
+        Type::This(c) => {
+            let c = l.u.sym_of(c).filter(|c| enclosing.contains(c))?;
+            Some(l.this(c, span))
+        }
+        Type::Sym(Some(prefix), s) if l.u.symbol(s).kind.is_term() => {
+            let qual = this_path(l, prefix, enclosing, span)?;
+            Some(l.select(qual, s, span))
+        }
+        _ => None,
+    }
 }
 
 /// The type arguments and the body of `t` if it is `js.dynamicImport[T](body)`.
