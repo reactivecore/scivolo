@@ -40,7 +40,11 @@ impl Desugar<'_> {
     /// `$values`, `values` and `valueOf` over the value cases `values`.
     fn enum_scaffolding(&mut self, values: &[NodeId]) -> Vec<NodeId> {
         let raw = self.raw_enum_ref();
-        self.ast.add_attrs(raw, Attrs::TYPED_IN_PLACE);
+        let tycon = match *self.ast.tree(raw) {
+            Tree::AppliedTypeTree { tpt, .. } => tpt,
+            _ => raw,
+        };
+        self.ast.add_attrs(tycon, Attrs::TYPED_IN_PLACE);
         let array = self.array_literal(values, raw);
         let values_name = self.term(nme::DOLLAR_VALUES);
         let tpt = self.type_tree();

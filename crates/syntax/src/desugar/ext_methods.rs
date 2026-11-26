@@ -5,13 +5,20 @@
 
 use super::Desugar;
 use crate::ast::flags;
-use crate::ast::{List, NodeId, Tree};
+use crate::ast::{Attrs, List, NodeId, Tree};
 
 impl Desugar<'_> {
     /// The methods of extension `ext`, exports kept with a reference to `ext`.
     pub fn ext_methods(&mut self, ext: NodeId) -> NodeId {
         let Tree::ExtMethods { paramss, methods } = *self.ast.tree(ext) else { return ext };
         let ext_paramss = self.ast.clause_items(paramss).to_vec();
+        for &clause in &ext_paramss {
+            for p in self.ast.items(clause).to_vec() {
+                if let Tree::ValDef { tpt, .. } = *self.ast.tree(p) {
+                    self.ast.add_attrs(tpt, Attrs::TYPED_IN_PLACE);
+                }
+            }
+        }
         let methods = self.ast.items(methods).to_vec();
         let expanded: Vec<NodeId> = methods
             .into_iter()

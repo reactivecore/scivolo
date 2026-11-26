@@ -155,6 +155,7 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
     ("patternannotations", &["PatternAnnotations", "SwitchCases"]),
     ("inlinevarargs", &["InlineVarargs"]),
     ("capturedbounds", &["Captures"]),
+    ("sharedtrees", &["R", "C", "K", "G", "Exports", "Meters"]),
 ];
 
 /// The trees, positions and flag attributes of the classes of `DOTTY_TASTY` are dotty's: the
@@ -222,7 +223,11 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
 /// parameter has type `<repeated>[T]` and is passed on as it is (inlinevarargs.scala), and a
 /// captured wildcard's bounds keep the narrower of its own and its parameter's
 /// (capturedbounds.scala), and a type argument inferred from an argument and an expected type
-/// with their own `@uncheckedVariance` trees drops the annotation (uncheckedtypeargs.scala).
+/// with their own `@uncheckedVariance` trees drops the annotation (uncheckedtypeargs.scala), and
+/// each default getter of a case class's `copy` has its own `@uncheckedVariance` type, an enum's
+/// lookup methods share its `this`, case values, class reference and `ordinal`, export
+/// forwarders the export's path, and an extension's methods its parameters' type trees
+/// (sharedtrees.scala).
 /// Needs a JDK (java on the PATH), as dotty's did.
 #[test]
 fn probes_pickle_as_dotty_s() {
