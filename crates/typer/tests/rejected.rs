@@ -1105,3 +1105,20 @@ fn overrides_of_final_members_are_e164_errors_at_the_member() {
         &[&format!("{base}class C extends B:\n  override def g: Int = 3\n")],
     );
 }
+
+#[test]
+fn overrides_of_objects_and_concrete_inline_methods_are_e164_errors() {
+    check(
+        &[
+            (
+                "class A:\n  object X\nclass B extends A:\n  override def X: Nothing = ???\n",
+                "error overriding object X in class A;\n  method X of type => Nothing cannot override final member object X in class A",
+            ),
+            (
+                "class A:\n  inline def f: Int = 1\nclass B extends A:\n  override def f: Int = 2\n",
+                "error overriding method f in class A of type => Int;\n  method f of type => Int cannot override final member method f in class A",
+            ),
+        ],
+        &[],
+    );
+}
