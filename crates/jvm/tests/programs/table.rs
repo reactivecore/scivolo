@@ -476,6 +476,11 @@ pub const PROGRAMS: &[Program] = &[
         "a view on the qualifier of a call of one method reuses its arguments typed once",
     ),
     program(
+        "keptliteralviews",
+        "keptliteralviews",
+        "a view on the qualifier keeps arguments typed after the call's constraints changed",
+    ),
+    program(
         "invariantintersection",
         "invariantintersection",
         "members of intersections and unions of one invariant class take merged arguments",

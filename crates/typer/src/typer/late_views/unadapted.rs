@@ -5,6 +5,7 @@
 
 use super::super::{Pt, Typer};
 use super::trial::{CallTrial, TrialArgs, TyperMark};
+use crate::constraint::attempt::Attempt;
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use syntax::ast::{NodeId, Tree};
@@ -126,5 +127,21 @@ impl Typer<'_> {
     pub fn capture_unadapted(&mut self, (arg, tree): (NodeId, TNodeId), proto: usize) {
         let fresh = self.undefined_trees(&self.protos[proto].args);
         self.late_views.captured = Some(Captured { arg, tree, mark: TyperMark::take(self), fresh });
+    }
+
+    /// Tells whether the type of `tree` or of a tree under it mentions a variable made since `a`.
+    pub fn mentions_vars_since(&mut self, a: Attempt, tree: TNodeId) -> bool {
+        let types = self.tpd.fold(Vec::new(), tree, &mut |mut v, n| {
+            v.push(self.tpd.tpe(n));
+            v
+        });
+        let mut found = false;
+        for tpe in types {
+            self.u.map_type(tpe, &mut |u, part| {
+                found |= u.var(part).is_some_and(|v| self.constraint.made_since(a, v));
+                None
+            });
+        }
+        found
     }
 }

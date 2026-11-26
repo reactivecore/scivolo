@@ -43,6 +43,18 @@ impl Constraint {
         self.log.extend(older);
     }
 
+    /// Tells whether the changes from `a` to `b`, a later state, concern only variables made since
+    /// `trial` and let no local symbol escape.
+    pub fn changes_only_new_vars(&self, trial: Attempt, (a, b): (Attempt, Attempt)) -> bool {
+        let changed = self.log.get(a.mark.0..b.mark.0);
+        a.escaped == b.escaped && changed.is_some_and(|c| c.iter().all(|&(i, _)| i >= trial.vars))
+    }
+
+    /// Tells whether `v` was made since `a`.
+    pub fn made_since(&self, a: Attempt, v: VarId) -> bool {
+        v.0 as usize >= a.vars
+    }
+
     fn settle_from(&mut self, from: usize, fate: Fate) {
         for (i, f) in self.fates.iter_mut().enumerate().skip(from).filter(|(_, f)| **f == Fate::Open) {
             *f = fate;
