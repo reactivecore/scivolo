@@ -9,7 +9,7 @@ use super::super::candidates::{Candidate, INHERITED_THROUGH_PACKAGE, candidate_r
 use super::view_kinds::{ViewKind, view_kind};
 use super::{Goal, ViewSearch};
 use crate::ctx::Ctx;
-use crate::protected_access::in_jdk_package;
+use crate::protected_access::javalib_only;
 use crate::tpd::TNodeId;
 use tasty::tags::{PROTECTED, PROTECTEDqualified};
 use tasty::{Binding, SymbolId, Type, TypeId};
@@ -168,12 +168,14 @@ impl ViewSearch<'_> {
 
 /// Whether member `m` of a conversion's `result` lets the conversion serve its selection: not
 /// private, and accessible or protected (dotty's `isAccessibleFrom` with `superAccess`), a
-/// protected member of a JDK class only where it is accessible.
+/// protected member that javalib adds to a JDK class only where it is accessible.
 fn selectable_after_view(t: &mut Typer<'_>, m: SymbolId, result: TypeId, ctx: Ctx) -> bool {
     let s = t.u.symbol(m);
+    if s.is_private() {
+        return false;
+    }
     let protected = s.flags.has(PROTECTED) || s.flags.has(PROTECTEDqualified);
-    let jdk = s.owner.is_some_and(|o| in_jdk_package(t.u, o));
-    !s.is_private() && (protected && !jdk || t.is_accessible_from(m, Some(result), ctx))
+    protected && !javalib_only(t.u, m) || t.is_accessible_from(m, Some(result), ctx)
 }
 
 /// Whether conversion method `c` cannot convert a tree of type `arg` to fit `goal`: its result

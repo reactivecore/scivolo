@@ -127,6 +127,37 @@ fn conversions_to_protected_and_public_members_are_ambiguous() {
     assert!(!run.status.success() && stderr.contains("ambiguous"), "{stderr}");
 }
 
+/// Conversions to a JDK class with a protected member, `ArrayList.removeRange` or
+/// `Thread.clone`, and to one with a public member of the selected name are ambiguous, as in
+/// dotty (E007).
+#[test]
+fn conversions_to_protected_jdk_and_public_members_are_ambiguous() {
+    let cases = [
+        (
+            "protectedjdkrange",
+            "class P:\n  def removeRange(from: Int, to: Int): String = s\"P.removeRange $from $to\"\n\
+             implicit def toList(x: X): java.util.ArrayList[String] = java.util.ArrayList[String]()\n",
+            "X().removeRange(0, 0)",
+        ),
+        (
+            "protectedjdkclone",
+            "class P:\n  override def clone(): String = \"P.clone\"\n\
+             implicit def toThread(x: X): Thread = Thread()\n",
+            "X().clone()",
+        ),
+    ];
+    for (name, defs, call) in cases {
+        let code = format!(
+            "import scala.language.implicitConversions\nclass X\n{defs}\
+             implicit def toP(x: X): P = P()\n@main def {name}(): Unit = println({call})\n"
+        );
+        let sources = written(&format!("{name}-src"), &[(&format!("{name}.scala"), &code)]);
+        let (_, run) = compile(name, &sources[0]);
+        let stderr = String::from_utf8_lossy(&run.stderr);
+        assert!(!run.status.success() && stderr.contains("ambiguous"), "{name}: {stderr}");
+    }
+}
+
 /// A match type on a type parameter stays stuck, as in dotty, when the case gives it a GADT lower
 /// bound only, an upper bound no case is disjoint from, or no GADT bound.
 #[test]

@@ -4,6 +4,7 @@
 //   compiler/src/dotty/tools/dotc/transform/AccessProxies.scala
 //! Which references to protected members need accessors, for the TASTy pickler and the lowering.
 
+use syntax::scan::chars::is_java_identifier_part;
 use tasty::tags::{PROTECTED, PROTECTEDqualified, STATIC};
 use tasty::{Kind, SymbolId, Universe};
 
@@ -92,6 +93,16 @@ pub fn is_jdk(u: &Universe, c: SymbolId) -> bool {
 /// Whether the full name of `s` starts with `java.` or `javax.`.
 pub fn in_jdk_package(u: &Universe, s: SymbolId) -> bool {
     u.full_name_starts_with(s, "java.") || u.full_name_starts_with(s, "javax.")
+}
+
+/// Determines whether member `m` of a `java.`/`javax.` class is javalib's alone: missing from
+/// the JDK's class file, or, without a JDK, named by no Java identifier, as `Integer`'s `+`.
+pub fn javalib_only(u: &mut Universe, m: SymbolId) -> bool {
+    let s = u.symbol(m);
+    if !s.owner.is_some_and(|o| in_jdk_package(u, o)) {
+        return false;
+    }
+    !s.name.chars().all(is_java_identifier_part) || u.jdk_lacks(m)
 }
 
 /// Whether `s` is `c` or defined in it.
