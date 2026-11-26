@@ -56,6 +56,7 @@ pub fn typed_apply(l: &mut Lower, t: TNodeId, mut fun: TNodeId, args: List) -> R
     if let Tree::Select { qualifier, name } = *l.tpd.tree(sel) {
         let qualifier = typed_qualifier(l, sel, qualifier)?;
         l.tpd.get_mut(sel).tree = Tree::Select { qualifier, name };
+        l.recopy_class_literals(sel);
     }
     let any_val_init = l.tpd.sym(sel).filter(|&m| l.u.is_constructor(m)).and_then(|m| l.u.symbol(m).owner);
     if any_val_init.is_some() && any_val_init == l.u.defn().any_val {
