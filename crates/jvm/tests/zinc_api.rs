@@ -106,6 +106,17 @@ fn changes_the_hash_of_an_inline_method_with_its_body() {
 }
 
 #[test]
+fn changes_the_hash_of_a_member_with_its_annotation_arguments() {
+    let before = "package h\nclass A:\n  @deprecated(\"old\") def f: Int = 1\n  def g: Int = 1\n";
+    let after = "package h\nclass A:\n  @deprecated(\"older\") def f: Int = 1\n  def g: Int = 1\n";
+    let a = hashes("annotation", "before", &[], &[("A.scala", before)]);
+    let b = hashes("annotation", "after", &[], &[("A.scala", after)]);
+    let (a, b) = (class(&a, "h.A", "class"), class(&b, "h.A", "class"));
+    assert_ne!(member(a, "f"), member(b, "f"));
+    assert_eq!(member(a, "g"), member(b, "g"));
+}
+
+#[test]
 fn changes_the_shell_of_a_sealed_class_with_its_children() {
     let before = "package h\nsealed trait S\nclass C1 extends S\n";
     let after = "package h\nsealed trait S\nclass C1 extends S\nclass C2 extends S\n";

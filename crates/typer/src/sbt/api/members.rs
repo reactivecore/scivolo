@@ -31,8 +31,11 @@ impl ExtractApi {
             }
             let key = (sym.name.clone(), sym.is_implicit());
             let mut text = signature(typer.u, m);
-            if let Some(&rhs) = self.inline_bodies.get(&m).filter(|_| declared.contains(&m)) {
-                text.push_str(&body(&typer.tpd, typer.names, typer.u, rhs));
+            if declared.contains(&m) {
+                text.push_str(&annotations(typer, m));
+                if let Some(&rhs) = self.inline_bodies.get(&m) {
+                    text.push_str(&body(&typer.tpd, typer.names, typer.u, rhs));
+                }
             }
             by_name.entry(key).or_default().push(text);
         }
@@ -59,7 +62,7 @@ impl ExtractApi {
     /// The shell of class `c` as text: its modifiers, type parameters, self type, parents and
     /// sealed children.
     fn shell(&self, typer: &mut Typer, c: SymbolId) -> String {
-        let mut out = vec![modifiers(typer.u, c)];
+        let mut out = vec![modifiers(typer.u, c), annotations(typer, c)];
         for p in typer.u.type_params(c) {
             out.push(signature(typer.u, p));
         }
@@ -75,6 +78,12 @@ impl ExtractApi {
         }
         out.join("\n")
     }
+}
+
+/// The annotations the typed trees give definition `s`, with their arguments, as text.
+fn annotations(typer: &mut Typer, s: SymbolId) -> String {
+    let trees = typer.tpd.annotations(s).to_vec();
+    trees.into_iter().map(|a| format!(" @{}", body(&typer.tpd, typer.names, typer.u, a))).collect()
 }
 
 /// The signatures of the private fields, objects and super accessors among `declared`, sorted.

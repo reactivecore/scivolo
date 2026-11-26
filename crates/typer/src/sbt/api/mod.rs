@@ -5,12 +5,15 @@
 //! name, and for a trait one of its private fields (dotty's `ExtractAPI`, as Zinc's `HashAPI`
 //! and `NameHashing` reduce it). Taken where the TASTy is pickled, before inline calls expand.
 //!
-//! - Shell: the kind, modifiers, access, type parameters, self type, parents and sealed children.
+//! - Shell: the kind, modifiers, access, annotations, type parameters, self type, parents and
+//!   sealed children.
 //! - Member: declared and inherited from bases not of Scala 2, but the private ones; its kind,
-//!   modifiers, access and info, an inline method's body without positions.
+//!   modifiers, access and info; a declared one's annotations with their arguments and, for an
+//!   inline method, its body, both without positions. An inherited member's annotations and body
+//!   are left out, so that a class has the same hashes whether its bases are compiled with it or
+//!   read from TASTy; a change there changes the base's hashes, and Zinc invalidates the
+//!   subclasses through their inheritance dependency.
 //! - Trait private fields: its private `val`s, `var`s and objects, and its super accessors.
-//!
-//! Not hashed yet: annotations and their arguments.
 
 mod members;
 mod text;
