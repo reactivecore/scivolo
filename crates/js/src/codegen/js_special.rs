@@ -10,11 +10,6 @@ use typer::tpd::{TNodeId, Tree as T};
 
 /// The class of the import that allows `js.await` outside `js.async` on WebAssembly.
 const ALLOW_ORPHAN_AWAIT: &str = "scala.scalajs.js.wasm.JSPI.allowOrphanJSAwait$";
-/// dotty's error on `` js.`new`.target `` outside a JS class constructor.
-const ILLEGAL_NEW_TARGET: &str = "Illegal use of js.`new`.target.\n\
-    It can only be used in the constructor of a JS class, \
-    as a statement or in the rhs of a val or var.\n\
-    It cannot be used inside a lambda or by-name parameter, nor in any other location.";
 /// dotty's error on `js.await` outside a `js.async` block.
 const ORPHAN_AWAIT: &str = "Illegal use of js.await().\n\
     It can only be used inside a js.async {...} block, without any lambda,\n\
@@ -97,16 +92,6 @@ impl Gen<'_, '_> {
             self.l.report_error(at, ORPHAN_AWAIT);
         }
         Ok(Tree::new(TreeKind::JsAwait(Box::new(promise)), pos.clone()))
-    }
-
-    /// Generates `` js.`new`.target ``; outside the constructor of a non-native JS class it is
-    /// dotty's error.
-    pub fn gen_new_target(&mut self, at: syntax::ast::Span, pos: &Position) -> Tree {
-        let in_constructor = self.method.is_some_and(|m| self.l.u.is_constructor(m));
-        if !(in_constructor && self.class.is_some_and(|c| self.is_non_native_js_class(c))) {
-            self.l.report_error(at, ILLEGAL_NEW_TARGET);
-        }
-        Tree::new(TreeKind::JsNewTarget, pos.clone())
     }
 
     /// Defines fresh local `name` of type `any` holding `value`, and returns the definition and a

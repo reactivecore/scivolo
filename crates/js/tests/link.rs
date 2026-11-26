@@ -1,4 +1,5 @@
-//! `scivolo-js --link` linking tests/programs/moderate in both modes, and scala-cli `--js`
+//! `scivolo-js --link` linking tests/programs/moderate in both modes and tests/js/jsmodule as
+//! CommonJS and ES modules, and scala-cli `--js`
 //! compiling tests/jvm/tastylib/user.scala against scivolo-js's output of its library.
 
 use std::path::{Path, PathBuf};
@@ -6,6 +7,10 @@ use std::process::Command;
 
 /// The program linked in both modes.
 const PROGRAM: &str = "tests/programs/moderate/moderate.scala";
+/// The program linked as a module.
+const MODULE: &str = "tests/js/jsmodule/jsmodule.scala";
+/// The program linked as a script without `main`, beside the JavaScript file loading it.
+const GLOBALS: &str = "tests/js/users/globals.scala";
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -21,45 +26,105 @@ fn runs(tool: &str) -> bool {
 fn compile(args: &[&str], sources: &[&str], out: &str) -> PathBuf {
     let out = root().join("tmp/js-test").join(out);
     let _ = std::fs::remove_dir_all(&out);
-    let run = Command::new(env!("CARGO_BIN_EXE_scivolo-js"))
-        .current_dir(root())
-        .args(args)
-        .arg("-d")
-        .arg(&out)
-        .args(sources)
-        .output()
-        .expect("running scivolo-js");
+    let run = scivolo(args, sources, &out);
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
     out
 }
 
-/// Runs `out/main.js` under node and requires it to print `check`, a file of the repository.
-fn assert_prints(out: &Path, check: &str) {
-    let run = Command::new("node").arg(out.join("main.js")).output().expect("running node");
+/// Runs scivolo-js from the repository root on `sources` into directory `out`, with `args` before
+/// them.
+fn scivolo(args: &[&str], sources: &[&str], out: &Path) -> std::process::Output {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-js"));
+    command.current_dir(root()).args(args).arg("-d").arg(out).args(sources);
+    command.output().expect("running scivolo-js")
+}
+
+/// Runs `out/<file>` under node and requires it to print `check`, a file of the repository.
+fn assert_prints(out: &Path, file: &str, check: &str) {
+    let run = Command::new("node").arg(out.join(file)).output().expect("running node");
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
     let expected = std::fs::read_to_string(root().join(check)).expect("a check file");
     assert_eq!(String::from_utf8_lossy(&run.stdout), expected);
 }
 
-#[test]
-fn linked_programs_run_in_fast_and_full_mode() {
+/// Tells whether the linker, the Scala.js libraries and node are present; fails in CI if not.
+fn can_link() -> bool {
     let missing = match (jsgen::link::linker(), libs::scala_js_jars(), runs("node")) {
         (Err(e), _, _) | (_, Err(e), _) => Some(e),
         (_, _, false) => Some("no node".to_owned()),
         _ => None,
     };
-    if let Some(e) = missing {
+    if let Some(e) = &missing {
         assert!(std::env::var_os("CI").is_none(), "{e}");
         eprintln!("{e} (`just fetch-scala-js-ld fetch-libs`): skipped");
+    }
+    missing.is_none()
+}
+
+#[test]
+fn linked_programs_run_in_fast_and_full_mode() {
+    if !can_link() {
         return;
     }
     for mode in ["fast", "full"] {
         let out = compile(&["--link", mode], &[PROGRAM], &format!("link-{mode}"));
-        assert_prints(&out, "tests/programs/moderate/moderate.check");
+        assert_prints(&out, "main.js", "tests/programs/moderate/moderate.check");
         for kept in ["moderate.sjsir", "moderate.class", "moderate.tasty"] {
             assert!(out.join(kept).exists(), "{mode}: {kept} removed by linking");
         }
     }
+}
+
+/// `scivolo-js --link fast --module-kind` links tests/js/jsmodule, a program without `main` that
+/// exports to the top level and imports a JavaScript file beside it, into a module that node
+/// `require`s (CommonJS) and `import`s (ES module) from the program's JavaScript files.
+#[test]
+fn linked_modules_are_loaded_from_node() {
+    if !can_link() {
+        return;
+    }
+    for (kind, driver) in [("CommonJSModule", "jsmodule.js"), ("ESModule", "jsmodule.mjs")] {
+        let out = compile(&["--link", "fast", "--module-kind", kind], &[MODULE], &format!("module-{kind}"));
+        for file in ["greeting.cjs", driver] {
+            std::fs::copy(root().join(MODULE).with_file_name(file), out.join(file))
+                .expect("copying a JS file");
+        }
+        assert_prints(&out, driver, "tests/js/jsmodule/jsmodule.check");
+    }
+}
+
+/// `scivolo-js --link fast` links tests/js/users/globals.scala, without `main`, into a script
+/// whose top-level exports are global variables of node's `vm` context.
+#[test]
+fn scripts_without_main_export_globals() {
+    if !can_link() {
+        return;
+    }
+    let out = compile(&["--link", "fast"], &[GLOBALS], "globals");
+    std::fs::copy(root().join(GLOBALS).with_extension("js"), out.join("globals.js"))
+        .expect("copying a JS file");
+    assert_prints(&out, "globals.js", "tests/js/users/globals.check");
+}
+
+/// A link into a directory removes the files of an earlier link of another module kind, and
+/// refuses to overwrite a file it did not write.
+#[test]
+fn links_replace_their_own_files_only() {
+    if !can_link() {
+        return;
+    }
+    let out = compile(&["--link", "fast", "--module-kind", "CommonJSModule"], &[GLOBALS], "relink");
+    assert!(out.join("main.js").exists(), "no main.js");
+    let es = scivolo(&["--link", "fast", "--module-kind", "ESModule"], &[GLOBALS], &out);
+    assert!(es.status.success(), "{}", String::from_utf8_lossy(&es.stderr));
+    assert!(out.join("main.mjs").exists() && !out.join("main.js").exists(), "main.js of the first link left");
+
+    std::fs::write(out.join("main.js"), "// mine\n").expect("writing main.js");
+    let clash = scivolo(&["--link", "fast"], &[GLOBALS], &out);
+    assert!(!clash.status.success(), "main.js overwritten");
+    assert!(String::from_utf8_lossy(&clash.stderr).contains("would overwrite main.js"));
+    assert_eq!(std::fs::read_to_string(out.join("main.js")).expect("main.js"), "// mine\n");
+    assert!(out.join("main.mjs").exists(), "the earlier link's main.mjs removed by a refused link");
 }
 
 /// scala-cli 3.9.0 `--js` compiles and runs tests/jvm/tastylib/user.scala against the

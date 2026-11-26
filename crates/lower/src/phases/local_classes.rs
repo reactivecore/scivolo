@@ -56,7 +56,8 @@ pub fn transform(l: &mut Lower, root: TNodeId, classes: &[TNodeId]) -> Result<Pe
             continue;
         }
         let in_trait = l.u.is_trait(outer) && is_local(l, outer) && uses_outside(l, &deps, class, outer);
-        let named_in = if in_trait { outer } else { lifted_into(l, outer) };
+        let js = l.backend == crate::Backend::Js;
+        let named_in = if in_trait || js { outer } else { lifted_into(l, outer) };
         locals.push(Local { td, class, named_in, free });
     }
     let order = definition_order(l, &locals);

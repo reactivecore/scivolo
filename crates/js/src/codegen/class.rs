@@ -101,7 +101,7 @@ impl Gen<'_, '_> {
         let (fields, static_getters) = self.gen_fields(td)?;
         let exports = self.gen_exports((sym, td))?;
         methods.extend(static_getters.into_iter().chain(self.export_initializer(sym, &exports.1, pos)?));
-        methods.extend(self.dynamic_import_forwarder(sym, pos)?);
+        methods.extend(self.dynamic_import_forwarder(sym, td, pos)?);
         let module = self.l.u.is_static_module(sym);
         let mut forwarder_class = None;
         if self.is_forwarder_candidate(sym) {

@@ -46,6 +46,7 @@ enum JsPrimitive {
     CreateJsClass,
     /// `runtime.withContextualJSClassValue(jsclass, inner)`.
     WithContextualJsClassValue,
+    /// `runtime.dynamicImport(thunk)`.
     DynamicImport,
     /// A primitive this backend does not generate yet.
     Refused,
@@ -89,11 +90,14 @@ const PRIMITIVES: [(&str, &str, JsPrimitive); 30] = [
 const STRING_CLASS: &str = "java.lang.String";
 /// dotty's error on `js.native` outside a facade type.
 const NATIVE_OUTSIDE_FACADE: &str = "js.native may only be used as stub implementation in facade types";
+/// dotty's error on `js.new.target` outside the constructor of a JS class.
+const ILLEGAL_NEW_TARGET: &str = "Illegal use of js.`new`.target.\nIt can only be used in the constructor of a JS class, as a statement or in the rhs of a val or var.\nIt cannot be used inside a lambda or by-name parameter, nor in any other location.";
 
 impl Gen<'_, '_> {
     /// Generates call `t` if it calls a Scala.js primitive (dotty's `genJSPrimitive`); `None`
-    /// for another call, `stat` if it is a statement. `js.native` outside a facade is dotty's
-    /// error. Refuses `js.dynamicImport`.
+    /// for another call, `stat` if it is a statement. `js.native` outside a facade and
+    /// `js.new.target` outside the constructor of a JS class are dotty's errors. Refuses the
+    /// calls `PrepJSInterop` rewrites, left unrewritten.
     pub fn gen_js_primitive(&mut self, t: TNodeId, stat: bool) -> Result<Option<Tree>> {
         let T::Apply { fun, args } = *self.l.tpd.tree(t) else { return Ok(None) };
         let fun = self.called_fun(fun);
@@ -137,10 +141,6 @@ impl Gen<'_, '_> {
             JsPrimitive::LinkTimeIf => self.gen_link_time_if(t, &args, stat)?,
             JsPrimitive::Async => self.gen_async(args[0], at, &pos)?,
             JsPrimitive::Await => self.gen_await(&args, at, &pos)?,
-            JsPrimitive::DynamicImport => self.gen_dynamic_import(args[0], at, &pos)?,
-            JsPrimitive::NewTarget => self.gen_new_target(at, &pos),
-            JsPrimitive::Import => tree(TreeKind::JsImportCall(Box::new(self.gen_expr(args[0])?))),
-            JsPrimitive::ImportMeta => tree(TreeKind::JsImportMeta),
             JsPrimitive::Throw => unary(UnaryOp::Throw, self.gen_expr(args[0])?, &pos),
             JsPrimitive::WrapAsThrowable => unary(UnaryOp::WrapAsThrowable, self.gen_expr(args[0])?, &pos),
             JsPrimitive::UnwrapFromThrowable => {
@@ -157,6 +157,17 @@ impl Gen<'_, '_> {
                 self.contextual_js_class = outer;
                 inner?
             }
+            JsPrimitive::Import => tree(TreeKind::JsImportCall(Box::new(self.gen_expr(args[0])?))),
+            JsPrimitive::ImportMeta => tree(TreeKind::JsImportMeta),
+            JsPrimitive::NewTarget => {
+                let in_js_ctor = self.method.is_some_and(|m| self.is_class_constructor(m))
+                    && self.class.is_some_and(|c| self.is_non_native_js_class(c));
+                if !in_js_ctor {
+                    self.l.report_error(at, ILLEGAL_NEW_TARGET);
+                }
+                tree(TreeKind::JsNewTarget)
+            }
+            JsPrimitive::DynamicImport => self.gen_dynamic_import(args[0], &pos)?,
             JsPrimitive::Refused => {
                 let name = self.l.u.symbol(m).name.clone();
                 return unsupported(at, format!("the Scala.js primitive `{name}`"));

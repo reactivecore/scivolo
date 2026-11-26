@@ -5,7 +5,8 @@
 //! names. Runs each under node against its `.check`:
 //! together with the others (`together`), or, when it lists module kinds in `.modules` or is one of
 //! `ALONE`, linked alone with scala-js-ld to each module kind, for the ECMAScript version its
-//! `.esversion` names if it has one. Requires the programs of
+//! `.esversion` names if it has one, beside its JavaScript files, which may load it as a module
+//! instead of its `main` method. Requires the programs of
 //! `tests/js/refused` refused as their first line says.
 
 mod together;
@@ -50,6 +51,8 @@ const LINKER: &str = "scala-js-ld";
 const NO_MODULE: &str = "NoModule";
 /// The module kind whose output node runs as an ES module, from a `.mjs` file.
 const ES_MODULE: &str = "ESModule";
+/// The extensions of the JavaScript files of a program's directory, copied beside its linked module.
+const JS_EXTENSIONS: &[&str] = &["js", "cjs", "mjs"];
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -387,26 +390,51 @@ fn module_kinds(name: &str) -> Vec<String> {
     }
 }
 
+/// Copies the JavaScript files of `tests/js/<name>` (`.js`, `.cjs`, `.mjs`) into directory `js`.
+fn copy_js_files(name: &str, js: &Path) {
+    let dir = root().join("tests/js").join(name);
+    for entry in std::fs::read_dir(&dir).expect("the program's directory") {
+        let path = entry.expect("a directory entry").path();
+        if path.extension().is_some_and(|e| JS_EXTENSIONS.iter().any(|x| e == *x)) {
+            std::fs::copy(&path, js.join(path.file_name().expect("a name"))).expect("copying a JS file");
+        }
+    }
+}
+
 /// Links program `name`'s IR in `out` with scala-js-ld `ld` and `libs` to module kind `kind`, runs
 /// it under node and describes how it fails or how its output differs from its `.check`, if it does.
+/// A program with a JavaScript file of its name for the kind's extension (`.js`, `.mjs` for an ES
+/// module) runs as that file, which loads the linked module from `./main.js` (`./main.mjs`); it needs
+/// no `main` method.
 fn run_difference(ld: &Path, libs: &[PathBuf], name: &str, out: &Path, kind: &str) -> Option<String> {
-    let Some(main) = main_class(out) else { return Some(format!("{name}: no main method")) };
     let js = root().join("tmp/js-test/run").join(name).join(kind);
     let _ = std::fs::remove_dir_all(&js);
     std::fs::create_dir_all(&js).expect("the output directory");
-    let file = match kind {
-        ES_MODULE => "main.mjs",
-        _ => "main.js",
+    let extension = match kind {
+        ES_MODULE => "mjs",
+        _ => "js",
     };
+    let (file, driver) = (format!("main.{extension}"), format!("{name}.{extension}"));
+    let has_driver = root().join("tests/js").join(name).join(&driver).exists();
+    let run_file = if has_driver { driver } else { file.clone() };
+    let main = main_class(out);
+    if main.is_none() && run_file == file {
+        return Some(format!("{name}: no main method"));
+    }
     let mut link = Command::new(ld);
-    link.args(["-q", "-c", "--noStdlib", "-n", "-z"])
-        .arg(&js)
-        .args(["-k", kind, "--jsFilePattern", &file.replace("main", "%s")])
-        .args(["-mm", &format!("{main}.main")])
-        .arg(out);
+    link.args(["-q", "-c", "--noStdlib", "-n", "-z"]).arg(&js).args([
+        "-k",
+        kind,
+        "--jsFilePattern",
+        &format!("%s.{extension}"),
+    ]);
+    if let Some(main) = main {
+        link.args(["-mm", &format!("{main}.main")]);
+    }
     if let Some(version) = es_version(name) {
         link.args(["--esVersion", &version]);
     }
+    link.arg(out);
     match output(link.args(libs), "scala-js-ld") {
         Ok(link) if link.status.success() => {}
         Ok(link) => {
@@ -414,7 +442,8 @@ fn run_difference(ld: &Path, libs: &[PathBuf], name: &str, out: &Path, kind: &st
         }
         Err(e) => return Some(format!("{name}: {e}")),
     }
-    let run = match output(Command::new("node").arg(js.join(file)), "node") {
+    copy_js_files(name, &js);
+    let run = match output(Command::new("node").arg(js.join(run_file)), "node") {
         Ok(run) => run,
         Err(e) => return Some(format!("{name}: {e}")),
     };

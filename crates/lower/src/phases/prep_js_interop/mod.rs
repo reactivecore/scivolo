@@ -56,7 +56,8 @@ const LOAD_SPECS: [(&str, &str); 3] =
 /// and defs (`checkJSNativeDefinition`, `checkJSNativeLoadSpecOf`) and on other definitions
 /// (`checkJSNativeSpecificAnnotsOnNonJSNative`), native vals and defs outside static Scala
 /// objects, the members of native JS types not calling `js.native`, and exports; rewrites
-/// `js.constructorOf` and `js.ConstructorTag.materialize` and adds the exporters of members.
+/// `js.constructorOf`, `js.ConstructorTag.materialize` and `js.dynamicImport` and adds the
+/// exporters of members.
 /// Refuses what `exporters::add` refuses, and a unit with errors, which end it as in dotty.
 pub fn check(l: &mut Lower, root: TNodeId) -> Result<()> {
     let defs = l.tpd.fold(Vec::new(), root, &mut |mut out, t| {
@@ -80,7 +81,8 @@ pub fn check(l: &mut Lower, root: TNodeId) -> Result<()> {
         }
     }
     constructor_of::rewrite(l, root);
-    dynamic_imports::rewrite(l, root);
+    let unit_owner = l.tpd.sym(root).or_else(|| l.u.package("")).expect("the unit's package");
+    dynamic_imports::rewrite(l, root, unit_owner)?;
     exporters::add(l, root)?;
     match l.warnings.has_errors() {
         true => crate::unsupported(Span::NONE, "a unit with errors of PrepJSInterop"),

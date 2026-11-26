@@ -60,7 +60,7 @@ impl Gen<'_, '_> {
         let full = self.l.u.full_name(c);
         let tuple = full.starts_with(TUPLE_PREFIX) && !full.ends_with('$');
         let mut hints = OptimizerHints::default();
-        if tuple || self.is_dynamic_import_thunk(c) || self.l.u.is_annotated(c, INLINE_ANNOTATION) {
+        if tuple || self.l.u.is_annotated(c, INLINE_ANNOTATION) || self.is_dynamic_import_thunk(c) {
             hints = hints.with_inline();
         }
         if self.l.u.is_annotated(c, NOINLINE_ANNOTATION) {
