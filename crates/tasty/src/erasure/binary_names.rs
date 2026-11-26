@@ -102,7 +102,8 @@ impl Universe {
                 outer
             }
             Some(o) if o != self.root() => {
-                let mut full = self.full_name(o);
+                let mut full = String::with_capacity(self.full_name_len(o) + 1 + name.len());
+                self.push_full_name(o, &mut full);
                 full.push('.');
                 full.push_str(&name);
                 full

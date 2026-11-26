@@ -162,6 +162,11 @@ impl Types {
         self.names.intern(text)
     }
 
+    /// Interns the name `head` followed by `tail`.
+    pub fn intern_joined_name(&mut self, head: &str, tail: &str) -> NameId {
+        self.names.intern_joined(head, tail)
+    }
+
     pub fn name(&self, id: NameId) -> &str {
         self.names.get(id)
     }

@@ -8,6 +8,11 @@ use super::Typer;
 use crate::constraint::Constraint;
 use tasty::{ANY, Kind, SymbolId, Type, TypeId, Universe, VarId};
 
+/// The name of the `FunctionN` classes without their arity.
+pub const FUNCTION: &str = "Function";
+/// The name of the `ContextFunctionN` classes without their arity.
+pub const CONTEXT_FUNCTION: &str = "ContextFunction";
+
 pub struct TypeOps<'a> {
     pub u: &'a mut Universe,
     pub constraint: &'a mut Constraint,
@@ -132,18 +137,26 @@ impl TypeOps<'_> {
 
     /// Whether `t` is a `FunctionN` type.
     pub fn is_function_type(&mut self, t: TypeId) -> bool {
-        self.applied_function(t, "scala.Function").is_some()
+        self.applied_function(t, FUNCTION).is_some()
     }
 
-    /// The parameter and result types of `t` if it is an application of class `{base}N`.
+    /// The parameter and result types of `t` if it is an application of class `scala.{base}N`.
     pub fn applied_function(&mut self, t: TypeId, base: &str) -> Option<(Vec<TypeId>, TypeId)> {
         let t = self.zonk(t);
         let t = self.u.dealias(t);
         let (tycon, args) = self.u.applied(t).map(|(tycon, args)| (tycon, args.to_vec()))?;
         let class = self.u.class_symbol(tycon)?;
         let (&result, params) = args.split_last()?;
-        (self.u.full_name(class) == format!("{base}{}", params.len())).then(|| (params.to_vec(), result))
+        is_numbered_scala_class(self.u, class, base, params.len()).then(|| (params.to_vec(), result))
     }
+}
+
+/// Tells whether `class` is class `scala.{base}{n}`.
+fn is_numbered_scala_class(u: &Universe, class: SymbolId, base: &str, n: usize) -> bool {
+    let s = u.symbol(class);
+    let canonical = |d: &str| d.bytes().all(|b| b.is_ascii_digit()) && (d == "0" || !d.starts_with('0'));
+    s.owner == Some(u.defn().scala)
+        && s.name.strip_prefix(base).is_some_and(|d| canonical(d) && d.parse() == Ok(n))
 }
 
 impl Typer<'_> {
