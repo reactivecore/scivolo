@@ -106,7 +106,8 @@ impl Gen<'_, '_> {
             let Some(name) = self.dispatch_name.clone() else {
                 return unsupported(first.at, "overloads of a non-native JS class that JS cannot tell apart");
             };
-            self.report_cannot_disambiguate(&name, alts, group);
+            let group: Vec<_> = group.iter().map(|&i| (alts[i].exported.sym, alts[i].at)).collect();
+            self.report_cannot_disambiguate(&name, &group);
             return Ok(throw_type_error(&first.pos));
         }
         let tpe = Overload::result_type(alts);

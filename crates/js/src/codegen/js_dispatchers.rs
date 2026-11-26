@@ -107,11 +107,11 @@ impl Gen<'_, '_> {
     /// Reports that JS cannot tell apart the overloads at `group` of `alts` of JS method `name`
     /// (dotty's `reportCannotDisambiguateError`), at the last of them the current class defines,
     /// else at the class.
-    pub fn report_cannot_disambiguate(&mut self, name: &str, alts: &[Overload], group: &[usize]) {
+    pub fn report_cannot_disambiguate(&mut self, name: &str, alts: &[(SymbolId, Span)]) {
         let class = self.class.expect("a class");
-        let syms: Vec<SymbolId> = group.iter().map(|&i| alts[i].exported.sym).collect();
-        let own = group.iter().filter(|&&i| self.l.u.symbol(alts[i].exported.sym).owner == Some(class));
-        let at = own.map(|&i| alts[i].at).max_by_key(|s| s.point());
+        let syms: Vec<SymbolId> = alts.iter().map(|&(s, _)| s).collect();
+        let own = alts.iter().filter(|&&(s, _)| self.l.u.symbol(s).owner == Some(class));
+        let at = own.map(|&(_, at)| at).max_by_key(|s| s.point());
         let at =
             at.or_else(|| self.unit_classes.get(&class).map(|&td| self.l.tpd.span(td))).unwrap_or(Span::NONE);
         let first = self.l.u.symbol(syms[0]).name.clone();
@@ -144,9 +144,16 @@ impl Gen<'_, '_> {
         let name_pos = self.pos_of(alts[0].1);
         let (getters, setters): (Vec<_>, Vec<_>) =
             alts.iter().partition(|&&(m, _)| self.l.u.erased_method(m).0.is_empty());
-        if getters.len() > 1 || setters.len() > 1 {
-            let at = self.l.tpd.span(alts[0].1);
-            return unsupported(at, "overloaded JS properties on Scala.js");
+        let spanned = |g: &Self, alts: &[&(SymbolId, TNodeId)]| -> Vec<(SymbolId, Span)> {
+            alts.iter().map(|&&(m, t)| (m, g.l.tpd.span(t))).collect()
+        };
+        if getters.len() > 1 {
+            let all: Vec<&(SymbolId, TNodeId)> = alts.iter().collect();
+            let all = spanned(self, &all);
+            self.report_cannot_disambiguate(name, &all);
+        } else if setters.len() > 1 {
+            let setters = spanned(self, &setters);
+            self.report_cannot_disambiguate(name, &setters);
         }
         let getter_body = match getters.first() {
             Some(&&(m, dd)) => {
