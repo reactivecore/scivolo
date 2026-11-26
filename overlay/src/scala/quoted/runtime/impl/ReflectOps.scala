@@ -161,7 +161,7 @@ final class PositionImpl(val file: Int, val start: Int, val end: Int) {
 }
 
 final class SourceFileImpl(val file: Int) {
-  override def toString: String = throw new Unsupported("SourceFile.toString")
+  override def toString: String = ReflectOps.text("sourcePath", file)
 }
 
 /** A constant: its kind, the two words of its value, and its text if it is a string. */
