@@ -29,7 +29,9 @@ impl Typer<'_> {
     /// Decides how selection `qual.name` is retried when none of `syms`, its members as seen
     /// from `prefix`, applies to the literal or path arguments of `pt`, as `1.max("a")`: as an
     /// extension call if one in scope takes `qual`, else on `qual` converted to have a member
-    /// `name`; `None` otherwise.
+    /// `name` that takes the arguments, or, if the only one of `syms` takes them as a tuple, that
+    /// takes their tuple, as `Box(1).pair(3, 4)` for `def pair(x: Int)` beside a view's
+    /// `def pair(x: Int, y: Int)`; `None` otherwise.
     pub fn qualifier_view(
         &mut self,
         qual: TNodeId,
@@ -91,8 +93,27 @@ impl Typer<'_> {
             return Some(QualifierView::Extension);
         }
         let all_args = args == self.protos[proto].args;
-        let arity = types.len();
-        let types = tupled_dual(self, syms, types, ctx);
+        let dual = tupled_dual(self, syms, types.clone(), ctx);
+        let tupled = dual.len() != types.len();
+        if tupled && let Some(q) = self.converted_for(qual, name, (proto, all_args), (&types, false), ctx) {
+            return Some(QualifierView::Converted(q));
+        }
+        let converted = self.converted_for(qual, name, (proto, all_args), (&dual, tupled), ctx);
+        converted.map(QualifierView::Converted)
+    }
+
+    /// Finds `qual` converted to have a member `name` that applies to arguments of `types`, those
+    /// of `proto` if `all_args`, else of some of them, as one tuple if `tupled`; a member that
+    /// takes them untupled constrains their types.
+    fn converted_for(
+        &mut self,
+        qual: TNodeId,
+        name: &str,
+        (proto, all_args): (usize, bool),
+        (types, tupled): (&[TypeId], bool),
+        ctx: Ctx,
+    ) -> Option<TNodeId> {
+        let types = types.to_vec();
         let view_proto = self.applied_view_proto(proto, types.clone(), all_args);
         let goal = Goal::Applied(name, &view_proto);
         let reported = self.diags.items.len();
@@ -117,11 +138,11 @@ impl Typer<'_> {
             Ok(None) => None,
         };
         if let Some(q) = converted
-            && types.len() == arity
+            && !tupled
         {
             constrain_by_member(self, q, name, &types, ctx);
         }
-        converted.map(QualifierView::Converted)
+        converted
     }
 }
 

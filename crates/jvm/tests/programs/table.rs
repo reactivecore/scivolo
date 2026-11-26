@@ -466,6 +466,11 @@ pub const PROGRAMS: &[Program] = &[
         "a view on the qualifier of an overloaded call whose arguments hold lambdas",
     ),
     program(
+        "arityviews",
+        "arityviews",
+        "a member of another arity retried on the qualifier converted, arguments untupled first",
+    ),
+    program(
         "invariantintersection",
         "invariantintersection",
         "members of intersections and unions of one invariant class take merged arguments",
