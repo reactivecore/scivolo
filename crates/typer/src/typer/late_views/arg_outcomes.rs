@@ -59,6 +59,13 @@ impl Typer<'_> {
         })
     }
 
+    /// Forgets the arguments of `proto` a failed call kept typed, so a call through a view types
+    /// them again.
+    pub fn drop_kept_args(&mut self, proto: usize) {
+        self.late_views.kept.remove(&proto);
+        self.protos[proto].typed = None;
+    }
+
     /// Forgets how the arguments of `proto` fared.
     pub fn forget_typed_args(&mut self, proto: usize) {
         for a in &self.protos[proto].args {

@@ -511,4 +511,9 @@ pub const PROGRAMS: &[Program] = &[
         "extensions are tried after a mismatch inside an argument",
     ),
     program("unionargresults", "Unionargresults", "dependent results of union arguments are value types"),
+    program(
+        "viewargretyped",
+        "viewargretyped",
+        "views on the qualifier are searched with arguments typed anew",
+    ),
 ];

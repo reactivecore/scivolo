@@ -16,6 +16,7 @@ mod open_views;
 mod param_classes;
 mod plain_args;
 mod qualifier;
+mod retyped_args;
 mod root_members;
 mod shaped_args;
 mod view_kinds;
