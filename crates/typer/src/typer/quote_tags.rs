@@ -6,15 +6,15 @@
 use super::Typer;
 use crate::ctx::Ctx;
 use crate::defn::type_ref;
-use crate::tpd::{TNodeId, Tree as T};
+use crate::tpd::{TNodeId, TaggedType, Tree as T, tagged_type};
 use rustc_hash::FxHashSet;
 use syntax::ast::flags::{CASE, GIVEN};
-use tasty::{Kind, SymbolId, Type, TypeId, Universe};
+use tasty::{Kind, SymbolId, Type};
 
 impl Typer<'_> {
     /// Records the tags of quote `quote` of body `body`, typed at level 0 in `ctx`: for each abstract
-    /// type not static and defined outside the quote that a type in the body outside its splices
-    /// refers to, the stable path a search for its `Type[T]` finds.
+    /// type `T` or `p.T` (`tagged_type`) not static and defined outside the quote that a type in
+    /// the body outside its splices refers to, the stable path a search for its `Type[T]` finds.
     pub fn record_quote_tags(&mut self, quote: TNodeId, body: TNodeId, ctx: Ctx) {
         let (mut todo, mut defined, mut used) = (vec![body], FxHashSet::default(), Vec::new());
         while let Some(t) = todo.pop() {
@@ -25,10 +25,10 @@ impl Typer<'_> {
             if let Some(tpe) = node.tpe {
                 let tpe = self.zonk(tpe);
                 self.u.map_type(tpe, &mut |u, x| {
-                    if let Some(s) = this_or_local(u, x)
-                        && !used.iter().any(|&(u, _)| u == s)
+                    if let Some(tagged) = tagged_type(u, x)
+                        && !used.iter().any(|(t, _): &(TaggedType, _)| t.tpe == tagged.tpe)
                     {
-                        used.push((s, x));
+                        used.push((tagged, x));
                     }
                     None
                 });
@@ -39,19 +39,19 @@ impl Typer<'_> {
         }
         let Some(class) = self.resolve_full_name("scala.quoted.Type", true) else { return };
         let mut tags = Vec::new();
-        for (s, arg) in used {
-            let mut owners = std::iter::successors(Some(s), |&o| self.u.symbol(o).owner);
-            if owners.any(|o| defined.contains(&o)) || !self.is_level_zero_type(s) {
+        for (tagged, arg) in used {
+            let mut owners = std::iter::successors(Some(tagged.root), |&o| self.u.symbol(o).owner);
+            if owners.any(|o| defined.contains(&o)) || !self.is_level_zero_type(tagged.sym) {
                 continue;
             }
             let tycon = type_ref(self.u, class);
             let pt = self.u.intern_applied(tycon, &[arg]);
             let found = self.implicit_arg(pt, self.tpd.span(body), ctx, 0).map(|tag| self.tpd.tpe(tag));
-            match (found, self.tpd.pattern_given(s)) {
+            match (found, self.tpd.pattern_given(tagged.sym)) {
                 (Ok(path), _) if self.u.sym_of(path).is_some_and(|t| self.u.symbol(t).kind.is_term()) => {
-                    tags.push((s, path))
+                    tags.push((tagged.tpe, path))
                 }
-                (_, Some(given)) => tags.push((s, self.u.intern_type(Type::Sym(None, given)))),
+                (_, Some(given)) => tags.push((tagged.tpe, self.u.intern_type(Type::Sym(None, given)))),
                 _ => {}
             }
         }
@@ -122,14 +122,5 @@ impl Typer<'_> {
         matches!(self.u.symbol(s).kind, Kind::Type | Kind::TypeParam)
             && !self.u.is_static_symbol(s)
             && self.u.alias_of(s).is_none()
-    }
-}
-
-/// The symbol `t` refers to without a prefix or through its owner's `this`.
-pub fn this_or_local(u: &Universe, t: TypeId) -> Option<SymbolId> {
-    match u.sym_ref(t) {
-        Some((None, s)) => Some(s),
-        Some((Some(p), s)) if u.this_of(p).is_some() => Some(s),
-        _ => None,
     }
 }
