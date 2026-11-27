@@ -480,34 +480,51 @@ fn summon_from_bodies_read_from_tasty() {
     }
 }
 
-/// The `Fields` of the `Selectable` classes of tests/jvm/tastylib/selectablelib.jar, dotty's
-/// classes of selectablelib/, give tests/jvm/tastylib/selectablefields.scala typed field
-/// selections: `NamedTuple.From` of a case class, also under `NamedTuple.Map` with match types.
-#[test]
-fn selectable_fields_read_from_tasty() {
-    let out = root().join("tmp/jvm-test/selectablefields");
+/// Compiles tests/jvm/tastylib/`name`.scala against dotty's jar tests/jvm/tastylib/`jar`.jar
+/// into tmp/jvm-test/`name`; the output of `main` on `java -Xverify:all`, `None` without java.
+fn jar_user_output(jar: &str, name: &str, main: &str) -> Option<String> {
+    let out = root().join("tmp/jvm-test").join(name);
     let _ = std::fs::remove_dir_all(&out);
-    let lib = root().join("tests/jvm/tastylib/selectablelib.jar");
+    let lib = root().join(format!("tests/jvm/tastylib/{jar}.jar"));
     let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
         .current_dir(root())
         .arg("--cp")
         .arg(&lib)
         .arg("-d")
         .arg(&out)
-        .arg("tests/jvm/tastylib/selectablefields.scala")
+        .arg(format!("tests/jvm/tastylib/{name}.scala"))
         .output()
         .expect("running scivolo-jvm");
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
     if Command::new("java").arg("-version").output().is_err() {
         eprintln!("no java on the PATH: not run");
-        return;
+        return None;
     }
     let library = root().join("ref/libs/scala-library-3.9.0.jar");
     let classpath = format!("{}:{}:{}", out.display(), lib.display(), library.display());
-    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "SelectableFields"]).output();
-    let run = run.expect("java");
+    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, main]).output().expect("java");
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
-    assert_eq!(String::from_utf8_lossy(&run.stdout), "a\nrow.id row.label\n");
+    Some(String::from_utf8_lossy(&run.stdout).into_owned())
+}
+
+/// The `Fields` of the `Selectable` classes of tests/jvm/tastylib/selectablelib.jar, dotty's
+/// classes of selectablelib/, give tests/jvm/tastylib/selectablefields.scala typed field
+/// selections: `NamedTuple.From` of a case class, also under `NamedTuple.Map` with match types.
+#[test]
+fn selectable_fields_read_from_tasty() {
+    if let Some(out) = jar_user_output("selectablelib", "selectablefields", "SelectableFields") {
+        assert_eq!(out, "a\nrow.id row.label\n");
+    }
+}
+
+/// The implicits of tests/jvm/tastylib/paramconcat.jar, dotty's classes of paramconcat/, results
+/// of an alias of a refinement in layers of low-priority traits, rank as when compiled from
+/// source: tests/jvm/tastylib/paramconcats.scala summons the most specific, as dotty does.
+#[test]
+fn implicits_ranked_through_aliases_read_from_tasty() {
+    if let Some(out) = jar_user_output("paramconcat", "paramconcats", "ParamConcats") {
+        assert_eq!(out, "unitUnit\n");
+    }
 }
 
 /// scala-cli 3.9.0 compiles tests/jvm/tastylib/user.scala against the jar, and the result runs
