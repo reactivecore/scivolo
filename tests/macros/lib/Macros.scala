@@ -615,6 +615,31 @@ object TypeHoles:
     given Type[X] = Type.of[A].asInstanceOf[Type[X]]
     val x = a.asExprOf[X]
     '{ $x.toString }
+
+  class Field(using Quotes)(val tpe: Type[?]):
+    type FieldType
+    def typed: Type[FieldType] = tpe.asInstanceOf[Type[FieldType]]
+
+  inline def pathType[A](a: A): String = ${ pathTypeImpl[A]('a) }
+  def pathTypeImpl[A](a: Expr[A])(using Quotes, Type[A]): Expr[String] =
+    val shown = Option(Field(Type.of[A])).map { field =>
+      given Type[field.FieldType] = field.typed
+      val x = a.asExprOf[field.FieldType]
+      '{ $x.toString }
+    }
+    shown.get
+
+  class Aliased[F](val tpe: Type[F]):
+    type FieldType = F
+
+  inline def aliasedPathType[A](a: A): String = ${ aliasedPathTypeImpl[A]('a) }
+  def aliasedPathTypeImpl[A](a: Expr[A])(using Quotes, Type[A]): Expr[String] =
+    val shown = Option[Aliased[?]](new Aliased(Type.of[A])).map { field =>
+      given Type[field.FieldType] = field.tpe
+      val x = a.asExprOf[field.FieldType]
+      '{ $x.toString }
+    }
+    shown.get
 @JavaAnnot(c = 1, a = 2) class Retired
 @JavaAnnot(a = 2) class Retiring
 

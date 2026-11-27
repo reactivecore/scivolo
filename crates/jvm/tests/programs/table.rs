@@ -512,6 +512,11 @@ pub const PROGRAMS: &[Program] = &[
     ),
     program("unionargresults", "Unionargresults", "dependent results of union arguments are value types"),
     program(
+        "quotepathtags",
+        "quotepathtags",
+        "quotes heal a path dependent type of a lambda parameter by its given Type",
+    ),
+    program(
         "viewargretyped",
         "viewargretyped",
         "views on the qualifier are searched with arguments typed anew",

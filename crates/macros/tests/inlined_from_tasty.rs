@@ -8,7 +8,7 @@ mod expansions;
 /// (`inlined.rs`), a selection on a filled term hole keeps the type pickled in the quote.
 const OPEN: &[(&str, &str)] = &[
     ("quote_givens", "(Block 520..520 :T:scala.Int [ (ValDef"),
-    ("type_holes", ":T:scala.Any.t:toString (Inlined 198..198 :#Int:\"42\""),
+    ("type_holes", ":T:scala.Any.t:toString (Inlined 292..292 :#Int:\"42\""),
 ];
 
 #[test]

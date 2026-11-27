@@ -22,7 +22,7 @@ use typer::unpickle::QuoteHole;
 pub fn encode(
     l: &mut Lower,
     body: TNodeId,
-    (tags, used): (&[(SymbolId, TypeId)], &[TypeId]),
+    (tags, used): (&[(TypeId, TypeId)], &[TypeId]),
     owner: SymbolId,
 ) -> Result<(TNodeId, Vec<QuoteHole>, Vec<TNodeId>)> {
     if used.is_empty() {
@@ -35,15 +35,14 @@ pub fn encode(
     for (index, &tag) in used.iter().enumerate() {
         let Some(evidence) = l.u.sym_of(tag) else { unreachable!("a tag") };
         refs.push(tag_ref(l, tag, at).or_else(|()| unsupported(span, TAG_PATH))?);
-        let tpe = tags.iter().find(|(_, t)| *t == tag).map(|&(s, _)| s).expect("a tag's type");
+        let tpe = tags.iter().find(|(_, t)| *t == tag).map(|&(tpe, _)| tpe).expect("a tag's type");
         let name = fresh(l, owner, &l.u.symbol(evidence).name.clone());
         let local = l.u.define(symbol(&name, Kind::Type, owner, Flags::default().with(SYNTHETIC)));
         let underlying = l.u.intern_name(UNDERLYING);
         let underlying = l.u.intern_type(Type::TypeRef(tag, underlying));
         let alias = l.u.intern_type(Type::Alias(underlying));
         l.u.set_info(local, alias);
-        let bound = l.u.intern_type(Type::Sym(None, tpe));
-        let bound = avoided(l.u, bound);
+        let bound = avoided(l.u, tpe);
         let hole = l.tpd.node(Tree::TypeTree { inferred: false }, at, Some(bound), None);
         holes.push(QuoteHole { node: hole, index: index as u32, args: Vec::new() });
         let name = TName { name: l.names.intern(&name), is_type: true };
