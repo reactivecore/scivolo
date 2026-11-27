@@ -14,8 +14,9 @@ const WERROR: &str = "No warnings can be incurred under -Werror";
 /// JVM class file and the TASTy of each class, as dotty `-scalajs` does. The files are typed as one
 /// unit, with the options of their `//> using options` directives. When the frontend refuses a
 /// file, the refused files are reported, nothing is written (but with `--leave-out-refused`) and
-/// the run fails. Warnings are printed; under `-Werror` they fail the run as well. With `--link`, the
-/// files are then linked with the bundled `scala-js-ld` into `main.js` beside them.
+/// the run fails. Warnings are printed after the refusals; under `-Werror` or a `-Wconf` rule
+/// making them errors they fail the run as well, refused where `-Wconf` rules are given. With
+/// `--link`, the files are then linked with the bundled `scala-js-ld` into `main.js` beside them.
 ///
 /// Environment: SCIVOLO_LIBS holds the library jars (default: the distribution's, else the
 /// Coursier cache).
@@ -85,6 +86,7 @@ fn main() {
         })
         .collect();
     let options: Vec<&str> = options.iter().map(String::as_str).collect();
+    let wconf = options.iter().any(|o| o.starts_with(lower::WCONF));
     let Options { config, fatal, wconf_warning, .. } = Options::checked(&options)
         .unwrap_or_else(|o| fail(&format!("the typer does not support option `{o}`")));
     let nowarn = config.warnings.nowarn;
@@ -93,14 +95,15 @@ fn main() {
     let Isolated { out: files, refused, diags, .. } =
         lower::compile_isolated(&mut open, &sources, config, None, backend)
             .unwrap_or_else(|e| fail(&message(&e)));
-    let warned = !nowarn && warn(&sources, lower::with_wconf_warning(diags, wconf_warning));
     for r in &refused {
         eprintln!("{}: {}", r.file, message(&r.refusal));
     }
-    let failed = !refused.is_empty() || fatal && warned;
-    if fatal && warned {
-        eprintln!("{WERROR}");
+    let warned = !nowarn && warn(&sources, lower::with_wconf_warning(diags, wconf_warning));
+    let fatal = (fatal && warned).then_some(if wconf { lower::UNSUPPORTED_FATAL_WARNINGS } else { WERROR });
+    if let Some(message) = fatal {
+        eprintln!("{message}");
     }
+    let failed = !refused.is_empty() || fatal.is_some();
     if !failed || leave_out_refused {
         write(&out, &files);
     }
