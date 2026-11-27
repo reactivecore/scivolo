@@ -6,8 +6,9 @@ use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
     /// Completes the unit's type members not yet completed that `a` or `b`, also widened, refer to
-    /// by name, as library types do, or select from a prefix whose class overrides them, as `p.T`
-    /// for `p: C` and `C`'s `type T = D`; whether there were any.
+    /// by name, as library types do, or by symbol on a prefix, as `C.this.T` for `C`'s
+    /// `type T = D` declared after the reference, or select from a prefix whose class overrides
+    /// them, as `p.T` for `p: C` and `C`'s `type T = D`; whether there were any.
     pub fn complete_named_type_members(&mut self, a: TypeId, b: TypeId) -> bool {
         let mut named = Vec::new();
         let (wa, wb) = (self.u.widen(a), self.u.widen(b));
@@ -22,7 +23,7 @@ impl Typer<'_> {
         let mut any = false;
         for part in named {
             let s = match *self.u.ty(part) {
-                Type::Sym(Some(prefix), s) => self.overriding_type_member(prefix, s),
+                Type::Sym(Some(prefix), s) => self.overriding_type_member(prefix, s).or(Some(s)),
                 _ => self.u.resolve_ref(part),
             };
             let Some(s) = s else { continue };
