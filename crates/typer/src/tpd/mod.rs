@@ -41,6 +41,7 @@ pub struct Tpd {
     trailing_maps: FxHashSet<TNodeId>,
     backquoted: FxHashSet<TNodeId>,
     synthetic_units: FxHashSet<TNodeId>,
+    spliced_in_call: FxHashSet<TNodeId>,
     anon_mirrors: FxHashMap<SymbolId, AnonMirror>,
     quote_tags: FxHashMap<TNodeId, Vec<(SymbolId, TypeId)>>,
     format_views: FxHashMap<TNodeId, Vec<(Target, FormatView)>>,
@@ -172,13 +173,31 @@ impl Tpd {
         self.synthetic_units.contains(&id)
     }
 
-    /// Gives `copy` the marks of tree `t`: back-quoted, synthetic unit.
+    /// Marks `id`, a macro's result made in the call's source (by reflection, or an argument of
+    /// the call), with the span of the splice in the macro's source: dotty's tree of the call's
+    /// source at the splice's offsets.
+    pub fn mark_spliced_in_call(&mut self, id: TNodeId) {
+        self.spliced_in_call.insert(id);
+    }
+
+    /// Gives macro result `id` the span `splice` of its splice; tells whether it was made in the
+    /// call's source and the splice is in another, so that `mark_spliced_in_call` applies.
+    pub fn respan_macro_result(&mut self, id: TNodeId, splice: Span) -> bool {
+        let made_in_call = !self.span(id).is_in_other_source() && splice.is_in_other_source();
+        self.get_mut(id).span = splice;
+        made_in_call
+    }
+
+    pub fn is_spliced_in_call(&self, id: TNodeId) -> bool {
+        self.spliced_in_call.contains(&id)
+    }
+
+    /// Gives `copy` the marks of tree `t`: back-quoted, synthetic unit, spliced in the call.
     pub fn copy_marks(&mut self, t: TNodeId, copy: TNodeId) {
-        if self.backquoted.contains(&t) {
-            self.backquoted.insert(copy);
-        }
-        if self.synthetic_units.contains(&t) {
-            self.synthetic_units.insert(copy);
+        for marked in [&mut self.backquoted, &mut self.synthetic_units, &mut self.spliced_in_call] {
+            if marked.contains(&t) {
+                marked.insert(copy);
+            }
         }
     }
 

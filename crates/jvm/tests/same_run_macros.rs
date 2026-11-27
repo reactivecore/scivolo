@@ -1,6 +1,7 @@
 //! Macros defined and called in one run: the calling files compiled after the others, as dotty
-//! suspends them. dotty's TASTy beside the sources comes from one dotty run from the repository
-//! root: `scala-cli --power compile -S 3.9.0 -O -sourceroot -O $PWD -d out tests/jvm/samerunmacro/*.scala`.
+//! suspends them. dotty's TASTy and module class files beside the sources come from one dotty run
+//! from the repository root:
+//! `scala-cli --power compile -S 3.9.0 -O -sourceroot -O $PWD -d out tests/jvm/samerunmacro/*.scala`.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -46,8 +47,10 @@ fn macros_called_in_their_run_are_refused_under_zinc_api() {
 }
 
 /// A macro of Mac.scala called from Use.scala and from Later.scala, which Use.scala also calls:
-/// both callers compile after Mac.scala, write dotty's TASTy and run. The stale directory of an
-/// interrupted earlier run beside the output is not read and is removed.
+/// both callers compile after Mac.scala, write dotty's TASTy and module classes, whose line
+/// numbers give the expansion the line of the call's file at the splice's offset in Mac.scala
+/// (#382), and run. The stale directory of an interrupted earlier run beside the output is not
+/// read and is removed.
 #[test]
 fn macros_called_in_their_run_expand_after_their_file_compiles() {
     let out = root().join("tmp/jvm-test/samerunmacro");
@@ -62,6 +65,9 @@ fn macros_called_in_their_run_expand_after_their_file_compiles() {
         let ours = std::fs::read(out.join(format!("mr/{class}.tasty"))).expect("our TASTy");
         let dotty = root().join(format!("tests/jvm/samerunmacro/dotty-{class}.tasty"));
         assert!(ours == std::fs::read(dotty).expect("dotty's TASTy"), "{class}.tasty differs from dotty's");
+        let ours = std::fs::read(out.join(format!("mr/{class}$.class"))).expect("our module class");
+        let dotty = root().join(format!("tests/jvm/samerunmacro/dotty-{class}-module.class"));
+        assert!(ours == std::fs::read(dotty).expect("dotty's class"), "{class}$.class differs from dotty's");
     }
     if Command::new("java").arg("-version").output().is_err() {
         eprintln!("no java on the PATH: not run");
