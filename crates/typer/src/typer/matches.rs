@@ -86,7 +86,10 @@ impl Typer<'_> {
         let span = self.ast.span(id);
         let m = self.tpd.node(T::Match { selector: Some(sel), cases, kind }, span, Some(tpe), None);
         match (dependent, pt) {
-            (Some(_), Pt::Type(pt)) => self.type_cast(m, pt),
+            (Some(_), Pt::Type(pt)) => {
+                let to = self.u.underlying_match(pt).unwrap_or(pt);
+                self.type_cast(m, to)
+            }
             _ => m,
         }
     }

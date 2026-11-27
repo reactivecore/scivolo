@@ -114,9 +114,9 @@ impl Typer<'_> {
         self.u.lambda(hi).is_some().then_some(bounds)
     }
 
-    /// The bounds of the `i`th parameter of the type lambda abstract type `c` stands for, if they
-    /// refer to no parameter.
-    fn lambda_param_bounds(&mut self, c: SymbolId, i: usize) -> Option<TypeId> {
+    /// Determines the bounds of the `i`th parameter of the type lambda abstract type `c` stands
+    /// for, if they refer to no parameter.
+    pub fn lambda_param_bounds(&mut self, c: SymbolId, i: usize) -> Option<TypeId> {
         let info = self.u.info(c);
         let lambda = self.u.bounds(info).map_or(info, |(_, hi)| hi);
         let bounds = self.u.lambda(lambda)?.params.get(i)?.1;

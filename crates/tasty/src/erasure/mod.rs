@@ -165,8 +165,10 @@ impl Universe {
     /// The qualified name of a path the universe cannot resolve, and whether it ends in a class
     /// or object (a capitalized term) rather than a package.
     fn path_name(&self, t: TypeId) -> Option<(String, bool)> {
+        if let Some(pkg) = self.package_of(t) {
+            return Some((self.full_name(pkg), false));
+        }
         match *self.ty(t) {
-            Type::Package(pkg) => Some((self.full_name(pkg), false)),
             Type::PackageName(pkg) => Some((self.name(pkg).to_owned(), false)),
             Type::This(c) if matches!(self.ty(c), Type::Package(_)) => self.path_name(c),
             Type::TermRef(p, n) => {

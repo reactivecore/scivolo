@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use syntax::config::Config;
 use syntax::source::SourceFile;
 use tasty::Universe;
+use typer::sbt::Dependencies;
 use typer::tpd::TNodeId;
 
 /// The extension of the directory beside the output that holds the classes of the earlier runs.
@@ -24,15 +25,14 @@ pub type Backend<'a> =
 /// suspended and refused files are compiled again in a new run, the classes of the earlier runs
 /// in directory `classes`, emptied first and written on `threads` threads, on the class path of
 /// the universe and of the macro VM `runner`; that directory is removed afterwards. The timings
-/// of the runs add up. Under `--zinc-api` (`config.zinc`) there is one run: the suspended files
-/// stay refused.
+/// of the runs add up, and so does what Zinc learns of them, as dotty's runs tell one callback.
 pub fn compile(
     open: &mut dyn FnMut(&[PathBuf]) -> Universe,
     sources: &[SourceFile],
     (config, (backend, generate)): (Config, (lower::Backend, &mut Backend<'_>)),
     runner: &mut LazyVm,
     (classes, threads): (&Path, usize),
-) -> Result<Isolated<Vec<ClassBytes>>, Refusal> {
+) -> Result<(Isolated<Vec<ClassBytes>>, Dependencies), Refusal> {
     let cp = runner.cp.clone();
     let mut kept: Vec<SourceFile> = sources.iter().map(|s| lower::copied(s, false)).collect();
     let mut done: Isolated<Vec<ClassBytes>> = Isolated {
@@ -42,15 +42,22 @@ pub fn compile(
         typings: 0,
         timings: Default::default(),
     };
+    let mut dependencies = Dependencies::default();
     let mut extra = Vec::new();
     let outcome = loop {
         let mut open_run = || open(&extra);
         let macros = Some(runner as &mut dyn Macros);
-        let run = lower::compile_isolated(&mut open_run, &kept, config, macros, (backend, &mut *generate));
+        let mut found = Dependencies::default();
+        let mut generate_run = |l: &mut lower::Lower, root, mut pickles: lower::output::Pickles| {
+            found = std::mem::take(&mut pickles.dependencies);
+            generate(l, root, pickles)
+        };
+        let run = lower::compile_isolated(&mut open_run, &kept, config, macros, (backend, &mut generate_run));
         let run = match run {
             Ok(run) => run,
             Err(refusal) => break Err(refusal),
         };
+        dependencies.merge(found);
         done.typings += run.typings;
         done.timings.include(&run.timings);
         done.diags.items.extend(run.diags.items);
@@ -58,7 +65,7 @@ pub fn compile(
         done.out.extend(run.out);
         done.refused = run.refused;
         let suspended = done.refused.iter().any(|r| r.refusal.what.contains(typer::inlining::SUSPENDED));
-        if !suspended || !progress || config.zinc {
+        if !suspended || !progress {
             break Ok(());
         }
         let refused: Vec<&str> = done.refused.iter().flat_map(|r| r.file.split(", ")).collect();
@@ -78,5 +85,5 @@ pub fn compile(
     if !extra.is_empty() {
         let _ = std::fs::remove_dir_all(classes);
     }
-    outcome.map(|()| done)
+    outcome.map(|()| (done, dependencies))
 }

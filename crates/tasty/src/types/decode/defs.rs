@@ -109,8 +109,11 @@ impl Decoder<'_> {
         for &m in members {
             if matches!(self.ast.tag(m), VALDEF | DEFDEF | TYPEDEF) {
                 let outer = self.captures.len();
+                let mut parameterless = false;
                 if let View::DefDef { parts, .. } = view(self.ast, m) {
-                    for clause in param_tree_clauses(self.ast, parts.params) {
+                    let clauses = param_tree_clauses(self.ast, parts.params);
+                    parameterless = clauses.is_empty();
+                    for clause in clauses {
                         let binder = Binder(self.file, self.ast.node(clause[0]).addr);
                         let params =
                             clause.into_iter().filter(|&p| matches!(self.ast.tag(p), PARAM | TYPEPARAM));
@@ -123,6 +126,9 @@ impl Decoder<'_> {
                 self.captures.truncate(outer);
                 if self.ast.tag(m) == TYPEDEF && !self.is_bounds_or_alias(info) {
                     info = self.intern(Type::Alias(info));
+                }
+                if parameterless {
+                    info = self.intern(Type::ByName(info));
                 }
                 let name = self.name(m);
                 t = self.intern(Type::Refined(t, name, info));

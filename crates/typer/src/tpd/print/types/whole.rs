@@ -37,7 +37,8 @@ impl Printer<'_> {
         result: TypeId,
         n: u32,
     ) -> String {
-        let variances = self.u.declared_variances(binder).map_or_else(String::new, |v| format!("{v:?}"));
+        let declared = self.u.declared_variances(binder).filter(|v| v.iter().any(|&v| v != 0));
+        let variances = declared.map_or_else(String::new, |v| format!("{v:?}"));
         let Type::Bounds(lo, hi) = *self.u.ty(result) else {
             let (ps, result) = self.bound(binder, ps, result, false, n);
             return format!("[{ps}] {variances}=>> {result}");
@@ -53,5 +54,17 @@ impl Printer<'_> {
             false => format!("[{shown}] {variances}=>> {}", self.bound(binder, ps, lo, false, n).1),
         };
         format!(">: {lo} <: [{shown}] {variances}=>> {hi}")
+    }
+
+    /// Whether `t` is a type lambda over bounds, which `whole_lambda` prints as bounds.
+    pub fn is_lambda_over_bounds(&self, t: TypeId) -> bool {
+        self.u.lambda(t).is_some_and(|l| self.u.bounds(l.result).is_some())
+    }
+
+    /// Prints repeated parameter type `t`, `<repeated>[T]` as sources give it or `Seq[T] @Repeated`
+    /// as TASTy does, as `T*`.
+    pub fn whole_repeated(&mut self, t: TypeId, n: u32) -> String {
+        let elem = self.u.repeated_elem(t).expect("a repeated parameter type");
+        format!("{}*", self.tpe(elem, n))
     }
 }

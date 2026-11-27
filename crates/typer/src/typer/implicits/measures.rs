@@ -69,6 +69,9 @@ impl Walk {
 /// type lambda and its result, a match type's bound, scrutinee and cases, a skolem's type, a
 /// flexible `T?` as `T | Null`.
 pub fn parts(u: &mut Universe, t: TypeId) -> Result<Vec<TypeId>, &'static str> {
+    if u.package_of(t).is_some() {
+        return Ok(Vec::new());
+    }
     Ok(match *u.ty(t) {
         Type::Sym(p, _) => p.into_iter().collect(),
         Type::TypeRef(p, _) | Type::TermRef(p, _) | Type::This(p) => vec![p],

@@ -112,7 +112,7 @@ impl Typer<'_> {
         let constr = self.typed(t.constr, Pt::Any, cctx);
         let name_span = Span::at(self.ast.span(id).point());
         let parents = self.parent_trees(cls, &t, ctx, name_span);
-        if let Some(what) = self.java_enum_problem(cls, &parents) {
+        if let Some(what) = self.java_enum_problem(cls, &parents, self.ast.span(id)) {
             return self.unsupported(id, what);
         }
         self.check_trait_inits(cls, &parents, name_span);

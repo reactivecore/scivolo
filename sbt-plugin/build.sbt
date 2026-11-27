@@ -37,6 +37,7 @@ lazy val plugin = project
       Seq(file)
     },
     scriptedLaunchOpts ++= Seq("-Xmx1024M", s"-Dplugin.version=${version.value}"),
+    scriptedLaunchOpts ++= Seq("sbt.boot.directory", "sbt.ivy.home").flatMap(k => sys.props.get(k).map(v => s"-D$k=$v")),
     scriptedBufferLog := false,
     scripted          := scripted.dependsOn(bridge / publishLocal).evaluated
   )

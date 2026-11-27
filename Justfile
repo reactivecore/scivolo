@@ -1035,8 +1035,9 @@ dist:
 dist-check:
     python3 scripts/dist.py check
 
-# sbt's global base for building the sbt plugin: without the user's global plugins.
-sbt_plugin_global := justfile_directory() / "tmp/sbt-plugin-global"
+# sbt's global base for building the sbt plugin: without the user's global sbt settings and
+# plugins (tmp/sbt-global instead of ~/.sbt/1.0).
+sbt_plugin_global := justfile_directory() / "tmp/sbt-global"
 
 # Run the sbt plugin's scripted tests (sbt-plugin/plugin/src/sbt-test) with the distribution.
 sbt-plugin-test: dist

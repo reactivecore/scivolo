@@ -313,6 +313,18 @@ fn binary_names_of_nested_classes_and_target_names() {
 }
 
 #[test]
+fn unresolved_classes_of_capitalized_packages_read_from_tasty_are_package_members() {
+    let mut u = Universe::empty();
+    let a = u.enter_package("a");
+    u.enter_package("a.B");
+    let a = u.intern_type(Type::Package(a));
+    let this = u.intern_type(Type::This(a));
+    let b = u.intern_name("B");
+    let prefix = u.intern_type(Type::TermRef(this, b));
+    assert_eq!(u.unresolved_class(prefix, "Missing").as_deref(), Some("a.B.Missing"));
+}
+
+#[test]
 fn long_nested_names_are_compactified() {
     let mut u = Universe::empty();
     let root = u.root();

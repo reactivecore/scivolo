@@ -73,8 +73,7 @@ impl Decoder<'_> {
             _ => annot,
         };
         let Type::TypeRef(prefix, name) = *self.types.get(class) else { return false };
-        let package = self.packages.get(ANNOTATION_PACKAGE);
-        matches!(self.types.get(prefix), Type::Package(p) if Some(p) == package)
+        self.is_package(prefix, ANNOTATION_PACKAGE)
             && matches!(self.types.name(name), nme::RETAINS | nme::RETAINS_BY_NAME | nme::RETAINS_CAP)
     }
 }

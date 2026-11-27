@@ -36,14 +36,38 @@ pub fn refined_meaning(u: &mut Universe, prefix: TypeId, name: NameId) -> Option
 }
 
 /// What class type parameter `p` stands for through value `prefix`: the argument its type's base
-/// type gives it, a wildcard the alias it gives a variant `p` or else its bounds (dotty's
-/// `argDenot`); `None` for a `this` prefix.
+/// type gives it, a wildcard the alias it gives a variant `p` or else its bounds, intersected
+/// with those of `p` as seen from `prefix` unless dotty would alias them, as `<: Ord[Ord[?]#T]`
+/// for `T <: Ord[T]` of `Ord[?]` (dotty's `argDenot`); `None` for a `this` prefix.
 fn class_param_arg(u: &mut Universe, p: SymbolId, prefix: TypeId) -> Option<Meaning> {
     let arg = u.arg_for_param(prefix, p)?;
     if let Some(alias) = u.wildcard_param_alias(prefix, p) {
         return Some(Meaning::Alias(alias));
     }
-    Some(u.bounds(arg).map_or(Meaning::Alias(arg), |(lo, hi)| Meaning::Abstract(lo, hi)))
+    let Some((lo, hi)) = u.bounds(arg) else { return Some(Meaning::Alias(arg)) };
+    let info = u.info(p);
+    let (Some((plo, phi)), Some(class)) = (u.bounds(info), u.symbol(p).owner) else {
+        return Some(Meaning::Abstract(lo, hi));
+    };
+    let b = u.defn();
+    let (nothing, any) = (b.nothing, b.any);
+    let is = |u: &mut Universe, t, c| u.class_symbol(t) == Some(c);
+    let variance = u.symbol(p).variance();
+    if variance > 0 && is(u, plo, nothing) || variance < 0 && is(u, phi, any) {
+        return Some(Meaning::Abstract(lo, hi));
+    }
+    let (plo, phi) = (u.as_seen_from(plo, prefix, class), u.as_seen_from(phi, prefix, class));
+    let lo = match (is(u, lo, nothing), is(u, plo, nothing)) {
+        (_, true) => lo,
+        (true, false) => plo,
+        _ => u.intern_type(Type::Or(lo, plo, false)),
+    };
+    let hi = match (is(u, hi, any), is(u, phi, any)) {
+        (_, true) => hi,
+        (true, false) => phi,
+        _ => u.intern_type(Type::And(hi, phi)),
+    };
+    Some(Meaning::Abstract(lo, hi))
 }
 
 /// What symbol `s` stands for when referred to through `prefix`; for a type, remembered while the

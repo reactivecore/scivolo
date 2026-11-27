@@ -56,6 +56,6 @@ fn is_stable_type(ops: &mut TypeOps, tpe: TypeId) -> bool {
                     && ops.is_stable_member(s)
                     && prefix.is_none_or(|p| is_stable_type(ops, p))
         }
-        _ => false,
+        _ => ops.u.package_of(tpe).is_some(),
     }
 }

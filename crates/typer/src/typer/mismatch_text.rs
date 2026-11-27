@@ -32,16 +32,31 @@ impl Typer<'_> {
 
     /// `t` as dotty's message shows it, if `show_user` shows it so and it is not a singleton.
     pub fn plain_text(&mut self, t: TypeId) -> Option<String> {
+        self.plain_text_with(t, false)
+    }
+
+    /// `t` as `plain_text` shows it, a type parameter of a method by its name if `method_params`.
+    pub fn plain_text_with(&mut self, t: TypeId, method_params: bool) -> Option<String> {
         if matches!(self.u.ty(t), Type::This(_) | Type::TermRef(..)) || self.term_symbol(t).is_some() {
             return None;
         }
         for part in self.type_parts(t) {
+            if method_params && self.is_method_type_param(part) {
+                continue;
+            }
             let singleton = matches!(self.u.ty(part), Type::Constant(..) | Type::Str(_));
             if singleton || !is_concrete_part(self.u, part) || !self.shown_as_dotty(part) {
                 return None;
             }
         }
         Some(self.u.show_user(t)).filter(|text| !text.contains(['<', '?']))
+    }
+
+    /// Whether `part` refers to a type parameter of a method.
+    fn is_method_type_param(&mut self, part: TypeId) -> bool {
+        let Type::Sym(_, s) = *self.u.ty(part) else { return false };
+        let owner = self.u.symbol(s).owner;
+        self.u.symbol(s).kind == Kind::TypeParam && owner.is_some_and(|o| self.u.symbol(o).kind == Kind::Def)
     }
 
     /// `t` as dotty's message shows it, as `plain_text` does, or a reference to a class of a

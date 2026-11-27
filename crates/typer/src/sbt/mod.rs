@@ -7,6 +7,7 @@
 
 mod api;
 mod collect;
+mod needs_inlining;
 mod recorder;
 mod type_deps;
 mod zinc_names;
@@ -82,6 +83,22 @@ pub struct Dependencies {
     pub apis: Vec<ClassHashes>,
 }
 
+impl Dependencies {
+    /// Adds what Zinc learns of another run over other files, as dotty's runs tell one callback.
+    pub fn merge(&mut self, other: Dependencies) {
+        self.classes.extend(other.classes);
+        self.binaries.extend(other.binaries);
+        self.used.extend(other.used);
+        self.apis.extend(other.apis);
+        self.classes.sort();
+        self.classes.dedup();
+        self.binaries.sort();
+        self.binaries.dedup();
+        self.used.sort();
+        self.used.dedup();
+    }
+}
+
 /// A mirror the typer synthesized for class `class`, the sum mirror if `sum`, owned by `owner` at
 /// `at`.
 #[derive(Clone, Copy, Debug)]
@@ -113,6 +130,8 @@ pub struct ExtractDependencies {
     run_classes: FxHashMap<SymbolId, usize>,
     /// The class the dependencies outside any class of each file belong to.
     responsible: FxHashMap<usize, SymbolId>,
+    /// The files whose inline expansions dotty's `Inlining` phase records.
+    inlining: FxHashSet<usize>,
 }
 
 impl ExtractDependencies {
@@ -122,6 +141,9 @@ impl ExtractDependencies {
             let file = typer.file_of(typer.tpd.span(f));
             self.enter_classes(typer, f, file);
             self.collect(typer, f, file, collect::Pass::Typed);
+            if needs_inlining::needs_inlining(typer, f) {
+                self.inlining.insert(file);
+            }
         }
         for m in std::mem::take(&mut typer.mirrors) {
             let file = typer.file_of(m.at);
@@ -129,12 +151,15 @@ impl ExtractDependencies {
         }
     }
 
-    /// Records the dependencies of the inline expansions in files `files` (dotty's
-    /// `ExtractInlineDependenciesCollector`).
+    /// Records the dependencies of the inline expansions in files `files` that refer to an inline
+    /// definition outside the expansions typing made (dotty's `ExtractInlineDependenciesCollector`,
+    /// which runs where `PostTyper` finds such a reference).
     pub fn inlined(&mut self, typer: &mut Typer, files: &[TNodeId]) {
         for &f in files {
             let file = typer.file_of(typer.tpd.span(f));
-            self.collect(typer, f, file, collect::Pass::Inlined);
+            if self.inlining.contains(&file) {
+                self.collect(typer, f, file, collect::Pass::Inlined);
+            }
         }
     }
 

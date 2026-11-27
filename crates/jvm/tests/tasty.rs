@@ -156,6 +156,10 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
     ("inlinevarargs", &["InlineVarargs"]),
     ("capturedbounds", &["Captures"]),
     ("sharedtrees", &["R", "C", "K", "G", "Exports", "Meters", "Parts"]),
+    ("javaenums", &["Col"]),
+    ("summonedmirrors", &["S", "Summoned"]),
+    ("skolems", &["Skolems"]),
+    ("patternbounds", &["Arity", "Kinds", "Nested"]),
 ];
 
 /// The trees, positions and flag attributes of the classes of `DOTTY_TASTY` are dotty's: the
@@ -227,7 +231,13 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
 /// each default getter of a case class's `copy` has its own `@uncheckedVariance` type, an enum's
 /// lookup methods share its `this`, case values, class reference and `ordinal`, export
 /// forwarders the export's path, and an extension's methods its parameters' type trees, or of
-/// a `List[T]`, `Int => Int` or `Int*` only the parts typed alike in place (sharedtrees.scala).
+/// a `List[T]`, `Int => Int` or `Int*` only the parts typed alike in place (sharedtrees.scala),
+/// and an enum extending `java.lang.Enum` calls its constructor signed without the name and
+/// ordinal (javaenums.scala), and a skolem is shared by itself while pickled as its info, and the
+/// `@unchecked` of a sum mirror's `ordinal` has no position (summonedmirrors.scala), and types
+/// over two skolems with the same info are not shared (skolems.scala), and a type pattern's
+/// variable has its class's or alias's parameter bounds as they are, seen from the pattern type's
+/// prefix (patternbounds.scala).
 /// Needs a JDK (java on the PATH), as dotty's did.
 #[test]
 fn probes_pickle_as_dotty_s() {
@@ -453,6 +463,27 @@ fn lib_and_use_output(dir: &str) -> Option<String> {
     Some(String::from_utf8_lossy(&run.stdout).into_owned())
 }
 
+/// The macros of tests/jvm/tastylib/macrodefs/lib.scala pickle their splices and quotes as
+/// `SPLICE` and `QUOTE` trees, as does the inline method of `Quoting`, and the types of `Impl`
+/// share `scala.quoted` as dotty does: `Mac.tasty`, `Quoting.tasty` and `Impl.tasty` are dotty's,
+/// the `dotty-` files from `scala-cli --power compile -S 3.9.0 -O -sourceroot -O $PWD` of
+/// lib.scala at the repository's root (#381). use.scala expands them read back from that TASTy,
+/// and inlines the quote of the inline method `Quoting.one`.
+#[test]
+fn macro_splices_and_quotes_pickle_as_dotty_s() {
+    let output = lib_and_use_output("macrodefs");
+    let dir = root().join("tests/jvm/tastylib/macrodefs");
+    for class in ["Mac", "Quoting", "Impl"] {
+        let ours =
+            std::fs::read(root().join(format!("tmp/jvm-test/macrodefs/lib/{class}.tasty"))).expect("ours");
+        let theirs = std::fs::read(dir.join(format!("dotty-{class}.tasty"))).expect("dotty's");
+        assert!(ours == theirs, "{class}.tasty differs from dotty's");
+    }
+    if let Some(out) = output {
+        assert_eq!(out, "HI\nhey!\n");
+    }
+}
+
 /// A named tuple type of tests/jvm/tastylib/exportedaliases/lib.scala, read from its TASTy, reduces
 /// through the export forwarders of match type aliases: use.scala selects a field of it.
 #[test]
@@ -477,6 +508,16 @@ fn overriding_higher_kinded_bounds_meet_from_tasty() {
 fn summon_from_bodies_read_from_tasty() {
     if let Some(out) = lib_and_use_output("summonfrom") {
         assert_eq!(out, "Int(1)\ns\n");
+    }
+}
+
+/// An enum extending `java.lang.Enum` of tests/jvm/tastylib/javaenum/lib.scala, read from its
+/// TASTy, has its values, `valueOf` and `compareTo`: use.scala prints what dotty prints (use.check).
+#[test]
+fn java_enums_read_from_tasty() {
+    if let Some(out) = lib_and_use_output("javaenum") {
+        let check = std::fs::read_to_string(root().join("tests/jvm/tastylib/javaenum/use.check"));
+        assert_eq!(out, check.expect("use.check"));
     }
 }
 
@@ -535,6 +576,26 @@ fn package_typed_accessors_match_dotty_s_signature() {
     if let Some(out) = jar_user_output("pkgaccessorlib", "pkgaccessors", "PkgAccessors") {
         assert_eq!(out, "1\n");
     }
+}
+
+/// The call of a transparent inline macro of tests/jvm/tastylib/macrolib.jar, dotty's classes of
+/// macrolib/, pickles as dotty's in tests/jvm/tastylib/macrocalls.scala: its trace selects the
+/// macro's class from its package, and the trees the macro makes lie in the caller's source.
+#[test]
+fn library_macro_calls_pickle_as_dotty_s() {
+    let out = root().join("tmp/jvm-test/macrocalls");
+    let _ = std::fs::remove_dir_all(&out);
+    let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
+        .current_dir(root())
+        .args(["--cp", "tests/jvm/tastylib/macrolib.jar", "-d"])
+        .arg(&out)
+        .arg("tests/jvm/tastylib/macrocalls.scala")
+        .output()
+        .expect("running scivolo-jvm");
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let ours = std::fs::read(out.join("th/Use.tasty")).expect("our TASTy");
+    let theirs = std::fs::read(root().join("tests/jvm/tastylib/macrocalls-Use.tasty")).expect("dotty's");
+    assert!(trees_and_flags(&ours) == trees_and_flags(&theirs), "Use.tasty differs from dotty's");
 }
 
 /// scala-cli 3.9.0 compiles tests/jvm/tastylib/user.scala against the jar, and the result runs

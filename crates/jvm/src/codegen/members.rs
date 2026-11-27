@@ -149,13 +149,15 @@ impl Gen<'_, '_> {
     }
 
     /// The source line of `t`, if it has a position: of a value definition inlined from another
-    /// file, the line of the call's file at its offset there, or 0 if unknown.
+    /// file and of a macro's result made in the call's source, the line of the call's file at
+    /// its offset in the other file, or 0 if unknown.
     pub fn line_of(&self, t: TNodeId) -> Option<u16> {
         let span = self.l.tpd.span(t);
         if !span.exists() {
             return None;
         }
-        let foreign = self.l.foreign_span(t).filter(|_| matches!(self.l.tpd.tree(t), Tree::ValDef { .. }));
+        let kept = matches!(self.l.tpd.tree(t), Tree::ValDef { .. }) || self.l.tpd.is_spliced_in_call(t);
+        let foreign = self.l.foreign_span(t).filter(|_| kept);
         let Some(own) = foreign else {
             return Some(self.line_at(span.point()));
         };

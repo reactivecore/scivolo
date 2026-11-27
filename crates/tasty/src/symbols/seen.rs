@@ -122,7 +122,7 @@ impl Universe {
             let object = self.intern_type(Type::Sym(Some(pre), module));
             return self.this_seen_from(object, cls, this_cls, depth);
         }
-        if matches!(pre_kind, Type::Package(_) | Type::PackageName(_)) {
+        if matches!(pre_kind, Type::PackageName(_)) || self.package_of(pre).is_some() {
             return None;
         }
         let base = self.base_type(widened, cls)?;

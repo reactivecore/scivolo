@@ -10,7 +10,7 @@ use crate::Typer;
 use crate::tpd::{List, TNodeId, Tree};
 use names::nme;
 use tasty::tags::{INLINE, SEALED};
-use tasty::{Kind, SymbolId, TypeId, Universe};
+use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 
 /// The name of a `given` import selector.
 const GIVEN_SELECTOR: &str = "given";
@@ -123,7 +123,7 @@ impl ExtractDependencies {
         for &sel in &typer.tpd.items(selectors).to_vec() {
             let Tree::ImportSelector { imported, renamed, .. } = *typer.tpd.tree(sel) else { continue };
             let Some(name) = selector_name(typer, imported).filter(|n| !is_wildcard(n)) else { continue };
-            for s in typer.u.member_of_type(prefix, &name) {
+            for s in members(typer.u, prefix, &name) {
                 self.add_member_ref(typer.u, at, s);
             }
             if let Some(rename) = renamed.and_then(|r| selector_name(typer, r)).filter(|r| *r != name) {
@@ -202,6 +202,9 @@ fn push_children(
     pass: Pass,
     todo: &mut Vec<Step>,
 ) {
+    if let Some(arg) = staged_arg(typer, t) {
+        return todo.push((arg, owner, inlined));
+    }
     let (tpd, u) = (&typer.tpd, &*typer.u);
     let but = |left_out: Option<TNodeId>, inlined: bool, todo: &mut Vec<Step>| {
         let children = tpd.owned_children(t, owner).filter(|&(c, _)| Some(c) != left_out);
@@ -214,6 +217,19 @@ fn push_children(
         Tree::Template { self_, .. } if !inlined && u.is_module_class(owner) => but(self_, inlined, todo),
         Tree::Import { expr, .. } => todo.push((expr, owner, inlined)),
         _ => but(None, inlined, todo),
+    }
+}
+
+/// The argument of call `t` of `scala.quoted.runtime.Expr.quote` or `splice`, which dotty's typed
+/// tree holds as a `Quote` or `Splice` of it alone.
+fn staged_arg(typer: &Typer, t: TNodeId) -> Option<TNodeId> {
+    let Tree::Apply { fun, args } = *typer.tpd.tree(t) else { return None };
+    let m = typer.tpd.sym(typer.tpd.meth_part(fun))?;
+    let staged =
+        typer.is_staging_method(m) && matches!(typer.u.symbol(m).name.as_str(), nme::QUOTE | nme::SPLICE);
+    match typer.tpd.items(args) {
+        &[arg] if staged => Some(arg),
+        _ => None,
     }
 }
 
@@ -248,6 +264,15 @@ fn inheritance_context(u: &Universe, class: SymbolId) -> Context {
     match is_local(u, class) {
         true => Context::LocalInheritance,
         false => Context::Inheritance,
+    }
+}
+
+/// The members named `name` of import path type `prefix`: a package's declarations, those of its
+/// package objects among them, else the type's members.
+fn members(u: &mut Universe, prefix: TypeId, name: &str) -> Vec<SymbolId> {
+    match *u.ty(prefix) {
+        Type::Package(p) => u.decls_named(p, name),
+        _ => u.member_of_type(prefix, name),
     }
 }
 

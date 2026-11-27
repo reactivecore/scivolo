@@ -72,10 +72,8 @@ impl TypeOps<'_> {
         }
         let tycon = self.u.applied(param).map_or(param, |(tycon, _)| tycon);
         if let Some((p, n)) = self.u.type_ref(tycon)
-            && matches!(
-                self.u.ty(crate::defn::package_ref(self.u, p)),
-                Type::Package(_) | Type::PackageName(_)
-            )
+            && let package = crate::defn::package_ref(self.u, p)
+            && matches!(self.u.ty(package), Type::Package(_) | Type::PackageName(_))
             && self.u.resolve(p, n, true).is_none()
         {
             return false;
@@ -96,15 +94,22 @@ impl TypeOps<'_> {
         self.view_result_names(c).is_none_or(|names| names.iter().any(|n| n == name))
     }
 
-    /// Whether result type `result` of a view of parameter type `param` may conform to `to`.
+    /// Whether result type `result` of a view of parameter type `param` may conform to `to`; a
+    /// class type conforms to a match alias application that does not reduce only if `Nothing`
+    /// or `Null`.
     fn may_conform(&mut self, result: TypeId, param: TypeId, to: TypeId) -> bool {
         let result = self.u.dealias(result);
         if result == param && self.u.param_ref(result).is_some() {
             return false;
         }
+        let b = self.u.defn();
+        if let Some(r) = self.direct_class(result)
+            && self.u.stuck_case(to).is_some()
+        {
+            return r == b.nothing || r == b.null;
+        }
         let to = self.u.dealias(to);
         let (Some(r), Some(t)) = (self.direct_class(result), self.direct_class(to)) else { return true };
-        let b = self.u.defn();
         r == b.nothing || r == b.null || self.u.derives_from(r, t)
     }
 
@@ -140,8 +145,9 @@ impl TypeOps<'_> {
     fn class_ref_name(&mut self, t: TypeId) -> Option<String> {
         let tycon = self.u.applied(t).map_or(t, |(tycon, _)| tycon);
         let (prefix, name) = self.u.type_ref(tycon)?;
+        let prefix = crate::defn::package_ref(self.u, prefix);
         let name = self.u.name(name);
-        match *self.u.ty(crate::defn::package_ref(self.u, prefix)) {
+        match *self.u.ty(prefix) {
             Type::Package(p) => Some(format!("{}.{name}", self.u.full_name(p))),
             Type::PackageName(p) => Some(format!("{}.{name}", self.u.name(p))),
             _ => None,

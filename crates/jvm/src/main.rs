@@ -55,6 +55,9 @@ fn main() {
         u.use_java_classfiles(&on_the_jvm)
             .unwrap_or_else(|e| fail(&format!("reading the class files of {jars:?}: {e}")));
         u.use_java_sources(java_sources.clone());
+        if !earlier.is_empty() {
+            u.set_earlier_run_entry(library.len());
+        }
         if scalalib {
             u.set_compiles_scala_library();
             u.set_jdk_17_view();
@@ -87,12 +90,7 @@ fn main() {
     let copies = sources.iter().map(|s| SourceFile::new(s.name.clone(), s.text.clone())).collect();
     let mut runner =
         LazyVm { vm: None, macro_cp, library: library.clone(), cp: cp.clone(), sources: copies, settings };
-    let generate = if zinc_api { jvmgen::unit_for_zinc as Generate } else { jvmgen::unit };
-    let mut dependencies = typer::sbt::Dependencies::default();
-    let mut generate = |l: &mut lower::Lower, root, mut pickles: lower::output::Pickles| {
-        dependencies = std::mem::take(&mut pickles.dependencies);
-        generate(l, root, pickles)
-    };
+    let mut generate = if zinc_api { jvmgen::unit_for_zinc as Generate } else { jvmgen::unit };
     config.zinc = zinc_api;
     let earlier = out.with_extension(suspended::EARLIER_DIR);
     let backend = (lower::Backend::Jvm, &mut generate as &mut suspended::Backend<'_>);
@@ -100,8 +98,8 @@ fn main() {
         suspended::compile(&mut open, &sources, (config, backend), &mut runner, (&earlier, threads));
     let jars = [&library[..], &cp].concat();
     let whole = compiled.is_err();
-    let Isolated { out: classes, refused, typings, diags, mut timings } =
-        compiled.unwrap_or_else(refused_whole);
+    let (Isolated { out: classes, refused, typings, diags, mut timings }, dependencies) =
+        compiled.unwrap_or_else(|r| (refused_whole(r), Default::default()));
     let mut warnings = match nowarn {
         true => Diagnostics::default(),
         false => lower::with_wconf_warning(diags, wconf_warning),

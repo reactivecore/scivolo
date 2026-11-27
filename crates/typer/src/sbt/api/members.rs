@@ -6,6 +6,7 @@ use super::{ClassHashes, ExtractApi, NameHash, hash};
 use crate::Typer;
 use crate::sbt::zinc_names::{class_name, zinc_name};
 use crate::tpd::print::types;
+use crate::tpd::{TNodeId, Tree};
 use std::collections::BTreeMap;
 use tasty::tags::{MACRO, PRIVATE, SEALED, TRAIT};
 use tasty::{Kind, SymbolId};
@@ -40,6 +41,9 @@ impl ExtractApi {
             let mut text = signature(typer.u, m);
             if declared.contains(&m) {
                 text.push_str(&annotations(typer, m));
+                if let Some(&d) = self.defs.get(&m) {
+                    text.push_str(&type_annotations(typer, d));
+                }
                 if let Some(&rhs) = self.inline_bodies.get(&m) {
                     text.push_str(&self.inline_text(typer, m, rhs));
                 }
@@ -91,6 +95,30 @@ impl ExtractApi {
 fn annotations(typer: &mut Typer, s: SymbolId) -> String {
     let trees = typer.tpd.annotations(s).to_vec();
     trees.into_iter().map(|a| format!(" @{}", body(&typer.tpd, typer.names, typer.u, a))).collect()
+}
+
+/// The annotations with their arguments in the types definition `d` writes, those of its
+/// parameters and result or right-hand side type, as text.
+fn type_annotations(typer: &mut Typer, d: TNodeId) -> String {
+    let tpd = &typer.tpd;
+    let signature = |t: TNodeId| match *tpd.tree(t) {
+        Tree::ValDef { tpt, .. } => Some(tpt),
+        Tree::TypeDef { rhs, .. } => Some(rhs),
+        _ => None,
+    };
+    let mut todo: Vec<TNodeId> = signature(d).into_iter().collect();
+    if let Tree::DefDef { paramss, tpt, .. } = *tpd.tree(d) {
+        let params = tpd.clause_items(paramss).iter().flat_map(|&c| tpd.items(c));
+        todo.extend(params.filter_map(|&p| signature(p)).chain([tpt]));
+    }
+    let mut annots = Vec::new();
+    while let Some(t) = todo.pop() {
+        if let Tree::Annotated { annot, .. } = *tpd.tree(t) {
+            annots.push(annot);
+        }
+        todo.extend(tpd.children(t).iter());
+    }
+    annots.into_iter().map(|a| format!(" @{}", body(&typer.tpd, typer.names, typer.u, a))).collect()
 }
 
 /// The signatures of the private fields, objects and super accessors among `declared`, sorted.

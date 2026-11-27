@@ -14,7 +14,7 @@ use rustc_hash::FxHashMap;
 use std::cell::Cell;
 use syntax::ast::Span;
 use syntax::names::Names;
-use tasty::tags::{IDENTtpt, INLINED};
+use tasty::tags::{IDENTtpt, INLINED, MACRO, SELECTtpt};
 use tasty::{Kind, SymbolId, Universe};
 
 const SCALA2STANDARDLIBRARY: u8 = 1;
@@ -166,7 +166,8 @@ impl TreePickler<'_> {
     }
 
     /// Inline expansion `expansion` of `call` after `bindings`, in a file the call as a reference
-    /// to the top-level class of the method inlined (dotty's `inlineCallTrace` in PostTyper).
+    /// to the top-level class of the method inlined, of a macro selected from its package
+    /// (dotty's `inlineCallTrace` in PostTyper).
     pub fn inlined(
         &mut self,
         call: Option<TNodeId>,
@@ -187,13 +188,21 @@ impl TreePickler<'_> {
         let bindings = self.tpd.items(bindings).to_vec();
         self.pre_register(&bindings);
         self.call_traces.insert(call);
+        let package = self.u.symbol(class).owner.filter(|_| self.u.symbol(method).flags.has(MACRO));
         self.with_length(INLINED, &mut |p| {
             p.tree(expansion)?;
             p.buf.register_tree(p.tpd.copy_of(call).unwrap_or(call).index() as u32);
-            p.byte(IDENTtpt);
-            p.name(&sym_name(p.u, class));
-            let tpe = type_ref(p.u, class);
-            p.ty(tpe, false)?;
+            if let Some(package) = package {
+                p.byte(SELECTtpt);
+                p.name(&sym_name(p.u, class));
+                p.synthetic_here(p.tpd.span(call).start_pos(), Some(call));
+                p.package_type_ref(package);
+            } else {
+                p.byte(IDENTtpt);
+                p.name(&sym_name(p.u, class));
+                let tpe = type_ref(p.u, class);
+                p.ty(tpe, false)?;
+            }
             bindings.iter().try_for_each(|&b| p.tree(b))
         })
     }

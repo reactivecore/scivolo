@@ -108,6 +108,6 @@ fn is_plain_prefix(u: &mut Universe, p: TypeId) -> bool {
     match *u.ty(p) {
         Type::Package(_) | Type::PackageName(_) | Type::This(_) | Type::NoPrefix => true,
         Type::Sym(p, s) => u.is_module(s) && p.is_none_or(|p| is_plain_prefix(u, p)),
-        _ => false,
+        _ => u.package_of(p).is_some(),
     }
 }

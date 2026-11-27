@@ -100,8 +100,8 @@ impl Unpickler<'_> {
             }
             SUPER => self.super_(id)?,
             SELECTouter => return Err("outer selection read from TASTy"),
-            SPLICE if self.reads_quotes() => self.splice(id)?,
-            QUOTE if self.reads_quotes() => self.quote(id)?,
+            SPLICE if self.reads_staged() => self.splice(id)?,
+            QUOTE if self.reads_staged() => self.quote(id)?,
             HOLE if self.holes.is_some() => self.hole(id)?,
             QUOTEPATTERN if self.reads_quotes() => self.quote_pattern(id)?,
             SPLICEPATTERN if self.reads_quotes() => self.splice_pattern(id)?,
