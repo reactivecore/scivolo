@@ -184,7 +184,7 @@ impl Tpd {
         if self.synthetic_units.contains(&t) {
             self.synthetic_units.insert(copy);
         }
-        if let Some(path) = self.path_type(t).filter(|_| self.get(t).tpe == self.get(copy).tpe) {
+        if let Some(&path) = self.path_types.get(&t).filter(|_| self.get(t).tpe == self.get(copy).tpe) {
             self.path_types.insert(copy, path);
         }
     }
@@ -306,9 +306,17 @@ impl Tpd {
         self.path_types.insert(t, path);
     }
 
-    /// The type of `t` with the packages of its path as references through it, if recorded.
+    /// The type of `t` with the packages of its path as references through it, if recorded for
+    /// `t` or for the argument inlined from outside it wraps.
     pub fn path_type(&self, t: TNodeId) -> Option<TypeId> {
-        self.path_types.get(&t).copied()
+        match *self.tree(t) {
+            Tree::Inlined { call: None, bindings, expansion }
+                if bindings.is_empty() && self.get(expansion).tpe == self.get(t).tpe =>
+            {
+                self.path_type(expansion)
+            }
+            _ => self.path_types.get(&t).copied(),
+        }
     }
 
     /// Records which patterns of extractor pattern `unapply` had their type trees typed again for

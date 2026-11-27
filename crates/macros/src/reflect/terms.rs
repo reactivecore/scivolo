@@ -26,25 +26,13 @@ impl Host {
             t = *arg;
         }
         match (self.tpd.get(t).tpe, self.tpd.tree(t)) {
-            (Some(tpe), _) => Ok(self.path_type(t, tpe).unwrap_or(tpe)),
+            (Some(tpe), _) => Ok(self.tpd.path_type(t).unwrap_or(tpe)),
             (None, &T::SeqLiteral { elemtpt, .. }) => {
                 let seq = self.u.class_ref("scala.collection.immutable.Seq");
                 let elem = self.tpd.tpe(elemtpt);
                 Ok(self.u.intern_applied(seq, &[elem]))
             }
             _ => Err("the type of a tree without one"),
-        }
-    }
-
-    /// The path type of `t` of type `tpe`, or of the argument inlined from outside it wraps.
-    fn path_type(&self, t: TNodeId, tpe: TypeId) -> Option<TypeId> {
-        match *self.tpd.tree(t) {
-            T::Inlined { call: None, bindings, expansion }
-                if bindings.is_empty() && self.tpd.get(expansion).tpe == Some(tpe) =>
-            {
-                self.path_type(expansion, tpe)
-            }
-            _ => self.tpd.path_type(t),
         }
     }
 
