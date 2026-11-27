@@ -31,7 +31,7 @@ impl Unpickler<'_> {
         let meth = self.tpd.sym(self.tpd.meth_part(fun));
         match *self.u.ty(tpe) {
             Type::Sym(p, s) if self.u.symbol(s).kind == Kind::Def => {
-                let info = match p.filter(|&p| !matches!(self.u.ty(p), Type::Package(_))) {
+                let info = match p.filter(|&p| self.u.package_of(p).is_none()) {
                     Some(p) => {
                         let p = self.aliased_object(p);
                         self.u.member_info(p, s)

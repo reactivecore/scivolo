@@ -67,11 +67,7 @@ impl ImplicitScope {
             };
             let term_path = prefix.filter(|&p| match *t.u.ty(p) {
                 Type::Sym(_, s) => t.u.symbol(s).is_term(),
-                Type::Package(_) => true,
-                Type::TermRef(pre, name) => {
-                    t.u.resolve(pre, name, false).is_some_and(|s| t.u.symbol(s).kind == tasty::Kind::Package)
-                }
-                _ => false,
+                _ => t.u.package_of(p).is_some(),
             });
             let (module, module_ref) = match companion_module(t.u, base) {
                 Some(module) => match term_path.filter(|_| base == c) {

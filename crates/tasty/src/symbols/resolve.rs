@@ -51,13 +51,21 @@ impl Universe {
         }
     }
 
-    /// Determines the package `t` refers to: `p` as a package or a path selecting it, as
-    /// `scala.math` from an import or TASTy.
-    pub fn package_of(&mut self, t: TypeId) -> Option<SymbolId> {
+    /// Determines the package `t` refers to: a package, or a path selecting an entered package
+    /// from its owner or the owner's `this`, as TASTy refers to `scala.collection`.
+    pub fn package_of(&self, t: TypeId) -> Option<SymbolId> {
         match *self.types.get(t) {
             Type::Package(p) => Some(p),
             Type::TermRef(prefix, name) => {
-                self.resolve(prefix, name, false).filter(|&s| self.symbol(s).kind == Kind::Package)
+                let owner = match *self.types.get(prefix) {
+                    Type::This(o) => self.package_of(o)?,
+                    _ => self.package_of(prefix)?,
+                };
+                let name = self.name(name);
+                match owner == self.root() {
+                    true => self.package(name),
+                    false => self.package(&format!("{}.{name}", self.full_name(owner))),
+                }
             }
             _ => None,
         }

@@ -31,7 +31,7 @@ impl Typer<'_> {
         }
         let (prefix, s) = self.u.sym_ref(fun_tpe)?;
         self.complete(s);
-        let seen_from_prefix = prefix.filter(|&p| !matches!(self.u.ty(p), Type::Package(_)));
+        let seen_from_prefix = prefix.filter(|&p| self.u.package_of(p).is_none());
         let seen_from_prefix = seen_from_prefix.map(|p| self.aliased_object(p));
         let seen_from_prefix = seen_from_prefix.map(|p| self.qual_skolem(p, s));
         let info = match seen_from_prefix {

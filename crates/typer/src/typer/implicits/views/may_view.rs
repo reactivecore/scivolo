@@ -72,10 +72,8 @@ impl TypeOps<'_> {
         }
         let tycon = self.u.applied(param).map_or(param, |(tycon, _)| tycon);
         if let Some((p, n)) = self.u.type_ref(tycon)
-            && matches!(
-                self.u.ty(crate::defn::package_ref(self.u, p)),
-                Type::Package(_) | Type::PackageName(_)
-            )
+            && let package = crate::defn::package_ref(self.u, p)
+            && matches!(self.u.ty(package), Type::Package(_) | Type::PackageName(_))
             && self.u.resolve(p, n, true).is_none()
         {
             return false;
@@ -140,8 +138,9 @@ impl TypeOps<'_> {
     fn class_ref_name(&mut self, t: TypeId) -> Option<String> {
         let tycon = self.u.applied(t).map_or(t, |(tycon, _)| tycon);
         let (prefix, name) = self.u.type_ref(tycon)?;
+        let prefix = crate::defn::package_ref(self.u, prefix);
         let name = self.u.name(name);
-        match *self.u.ty(crate::defn::package_ref(self.u, prefix)) {
+        match *self.u.ty(prefix) {
             Type::Package(p) => Some(format!("{}.{name}", self.u.full_name(p))),
             Type::PackageName(p) => Some(format!("{}.{name}", self.u.name(p))),
             _ => None,
