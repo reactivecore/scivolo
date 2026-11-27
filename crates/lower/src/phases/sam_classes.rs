@@ -76,9 +76,9 @@ pub fn to_anon_class(
     Ok(())
 }
 
-/// Where a parameter of abstract method type `sam_info` erases to an array but closure method
-/// `anon`'s does not, a method of `sam_info` beside `anon` calling it with its arguments cast,
-/// and its definition at `span` (dotty's `ExpandSAMs.transformBlock`, `needsArrayAdaptation`).
+/// Makes, where a parameter of abstract method type `sam_info` erases to an array but closure
+/// method `anon`'s does not, a method of `sam_info` beside `anon` calling it with its arguments
+/// cast, and its definition at `span` (dotty's `ExpandSAMs.transformBlock`, `needsArrayAdaptation`).
 fn array_wrapper(l: &mut Lower, anon: SymbolId, sam_info: TypeId, span: Span) -> Option<(SymbolId, TNodeId)> {
     let anon_info = l.u.info(anon);
     let (sam_params, result) = l.u.method(sam_info).map(|m| (m.params.to_vec(), m.result))?;
