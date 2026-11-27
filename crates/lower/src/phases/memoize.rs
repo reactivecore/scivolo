@@ -8,6 +8,7 @@
 use super::accessor_names::setter_getter_name;
 use super::getters::{is_const_final, is_param_accessor, is_setter};
 use super::literals::is_wildcard;
+use super::trait_fields::implemented_by;
 use crate::definitions::symbol;
 use crate::symbols::has;
 use crate::{Lower, Result};
@@ -51,7 +52,10 @@ pub fn transform(l: &mut Lower, td: TNodeId) -> Result<()> {
         stats.extend(fields.get(&stat).copied());
         stats.push(stat);
     }
-    if fence || super::js_traits::mixes_in_js_trait_val(l, class) {
+    for getter in super::js_traits::mixed_in_js_trait_vals(l, class) {
+        fence |= js_trait_val_field(l, class, getter);
+    }
+    if fence {
         let spans = super::walk::children(l.tpd, template).into_iter().map(|c| l.tpd.span(c));
         let end = spans.filter(|s| s.exists()).reduce(Span::union).unwrap_or(l.tpd.span(template));
         let release_fence = l.equality()?.release_fence;
@@ -115,6 +119,22 @@ fn getter(l: &mut Lower, class: SymbolId, stat: TNodeId, getter: SymbolId) -> Op
     };
     l.tpd.get_mut(stat).tree = Tree::DefDef { name, paramss, tpt, rhs: Some(read) };
     field.map(|(_, def)| def)
+}
+
+/// Makes the field of class `class` that the trait setter of JS trait getter `getter` stores in
+/// mutable; whether the class has one, the back end leaving out that of a mixed-in getter.
+fn js_trait_val_field(l: &mut Lower, class: SymbolId, getter: SymbolId) -> bool {
+    if implemented_by(l, class, getter) {
+        return true;
+    }
+    let name = l.u.symbol(getter).name.clone();
+    let own =
+        l.u.decls_named(class, &name).into_iter().find(|&g| !is_setter(l, g) && !l.bridges.contains(&g));
+    let Some(own) = own.filter(|&g| !is_param_accessor(l, g)) else { return false };
+    let Some(&field) = l.getter_fields.get(&own) else { return false };
+    let flags = l.u.symbol(field).flags.with(MUTABLE);
+    l.u.set_flags(field, flags);
+    true
 }
 
 /// The erased class of getter `getter`'s value if it is `Unit`, `Null` or `Nothing`, which need

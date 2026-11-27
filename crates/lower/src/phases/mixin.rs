@@ -100,9 +100,16 @@ pub fn transform(l: &mut Lower, td: TNodeId) -> Result<()> {
     Ok(())
 }
 
-/// The traits `class` mixes in, those before its superclass in its linearization, from the last
-/// one linearized to the first (dotty's `directlyInheritedTraits`).
+/// The traits `class` mixes in but JS traits, from the last one linearized to the first.
 pub fn mixins(l: &mut Lower, class: SymbolId) -> Vec<SymbolId> {
+    let mut out = directly_inherited_traits(l, class);
+    out.retain(|&b| !super::js_traits::is_js_trait(l, b));
+    out
+}
+
+/// Lists the traits `class` mixes in, those before its superclass in its linearization, from the
+/// last one linearized to the first (dotty's `directlyInheritedTraits`).
+pub fn directly_inherited_traits(l: &mut Lower, class: SymbolId) -> Vec<SymbolId> {
     let linearization = erased_linearization(l, class);
     let first_parent = l.u.parents(class).first().and_then(|&p| l.u.class_symbol(p));
     let superclass = first_parent.filter(|&c| !l.u.is_trait(c));
@@ -112,7 +119,6 @@ pub fn mixins(l: &mut Lower, class: SymbolId) -> Vec<SymbolId> {
         .take_while(|&b| Some(b) != superclass && (superclass.is_some() || l.u.is_trait(b)))
         .filter(|&b| l.u.is_trait(b))
         .collect();
-    out.retain(|&b| !super::js_traits::is_js_trait(l, b));
     out.reverse();
     out
 }
