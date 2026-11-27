@@ -25,7 +25,7 @@ mod specific;
 mod tupled_args;
 mod values;
 
-pub use shapes::unknown_param_function;
+pub use shapes::{formal_at, unblocked_all, unknown_param_function};
 
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};

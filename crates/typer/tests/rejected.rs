@@ -1275,6 +1275,18 @@ fn conversions_to_a_match_alias_that_does_not_reduce_apply_with_nothing_or_the_a
 }
 
 #[test]
+fn function_arguments_of_another_arity_using_their_parameters_are_not_retried_on_a_view() {
+    let zip3 = "val xs: List[Int] = List(1)\ndef f = xs.lazyZip(xs).lazyZip(xs)";
+    check(
+        &[(
+            &format!("{zip3}.map(x => x match {{ case (x, y, z) => x + y + z }})\n"),
+            "unsupported function parameter without a type",
+        )],
+        &[&format!("{zip3}.map(x => 1)\n"), &format!("{zip3}.map((x: (Int, Int, Int)) => x._1)\n")],
+    );
+}
+
+#[test]
 fn overrides_of_objects_and_concrete_inline_methods_are_e164_errors() {
     check(
         &[
