@@ -5,7 +5,7 @@
 
 use super::base_types::MAX_DEPTH;
 use super::{Kind, SymbolId, Universe};
-use crate::tags::{INLINE, MUTABLE};
+use crate::tags::{INLINE, MUTABLE, OPAQUE};
 use crate::types::{Type, TypeId};
 
 impl Universe {
@@ -14,8 +14,13 @@ impl Universe {
     /// or the prefix `prefix` gives them, the type parameters of `owner` by the arguments
     /// `prefix` gives them, one a wildcard by the parameter selected on `prefix` (dotty's
     /// `argForParam`), a type member a refinement of `prefix` aliases the alias; in capture sets
-    /// too.
+    /// too; `t` itself in a package or static object that sees no opaque types (dotty's
+    /// `membersNeedAsSeenFrom`).
     pub fn as_seen_from(&mut self, t: TypeId, prefix: TypeId, owner: SymbolId) -> TypeId {
+        let opaques = self.symbol(owner).flags.has(OPAQUE) || self.sees_opaques(owner);
+        if self.is_static_owner(owner) && !opaques {
+            return t;
+        }
         let prefix = match *self.ty(prefix) {
             Type::Super(this, _) => this,
             _ => prefix,
