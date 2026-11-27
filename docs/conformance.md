@@ -1532,10 +1532,10 @@ Results:
 
 | Outcome | Programs |
 |---|---:|
-| passed | 319 |
-| jvm refused | 17 |
-| typer refused | 1 |
-| **total** | **337** |
+| passed | 334 |
+| type errors (Scala Native APIs) | 16 |
+| typer refused | 3 |
+| **total** | **353** |
 
 - **Dotty's JVM output (`.jvm.check`):** `bottomarrays`, `universaljoins`, `exprforms` (array
   class names), `classtags` (`ClassTag` of a nested array), `staticinit` (object initialization
@@ -1544,10 +1544,11 @@ Results:
   `closuretypes` throws `SecurityException` (a package named `java.*`), `matchtypearrays`
   `ClassCastException` (`Array[Any](a, a).asInstanceOf[Array[A]]`), `protectedaccess`
   `NoSuchMethodError` (Upstream bugs to report, 31).
-- **Scala Native APIs:** refused unless Scala Native's jars are on the class path; dotty refuses
-  all 17 and `overflow` on the JVM (`E008 Not Found Error`: `scala.scalanative`); `overflow` is
-  refused by our typer (a `scalanative.unsafe` macro call). `nativeannotations`, which only imports annotations no class file keeps, compiles
-  and runs, while dotty refuses its imports.
+- **Scala Native APIs:** 16 programs import `scala.scalanative`, which the JVM build has not; they
+  get dotty's error (`value scalanative is not a member of scala`), as dotty does on the JVM; the
+  report lists them as `frontend crashed`. The typer refuses `Ni26stackalloc` and `ptrassign`
+  (assignment through a Scala Native pointer, `assignment to a non-variable`) and `lastrefusals`
+  (`ambiguous implicit conversions`).
 
 `just jvm-check-report` compiles each program of `tests/programs` and `tests/jvm` with scala-cli
 3.9.0 (`-sourceroot` the repository, as `scivolo-jvm` names sources in pickled quotes) and with
