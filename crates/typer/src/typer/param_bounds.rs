@@ -6,6 +6,36 @@ use super::Typer;
 use tasty::{SymbolId, Type, TypeId};
 
 impl Typer<'_> {
+    /// Intersects the bounds `bounds` of the `i`th type argument of a pattern's type constructor
+    /// with those of its type parameter: of the class with type parameters `params`, else of the
+    /// type lambda that `alias` stands for. Bounds of the parameter contained in `bounds` and
+    /// referring to no parameter are kept whole but a Java class's, whose `Nothing` is the one of
+    /// the typer (dotty's `TypeBounds.&` of `mapPatternBounds`).
+    pub fn with_pattern_param_bounds(
+        &mut self,
+        bounds: TypeId,
+        (alias, i): (Option<SymbolId>, usize),
+        params: &[SymbolId],
+    ) -> TypeId {
+        let param = params.get(i).copied();
+        let declared = match (alias, param) {
+            (Some(c), _) => self.lambda_param_bounds(c, i),
+            (None, Some(p)) if !self.is_java_member(p) => {
+                self.complete(p);
+                Some(self.u.info(p)).filter(|&info| !self.refers_to(info, params))
+            }
+            (None, _) => None,
+        };
+        if let (Some(declared), Some((lo, hi))) = (declared, self.u.bounds(bounds))
+            && let Some((plo, phi)) = self.u.bounds(declared)
+            && self.types().frozen_conforms(lo, plo)
+            && self.types().frozen_conforms(phi, hi)
+        {
+            return declared;
+        }
+        self.with_param_bounds(bounds, param, params)
+    }
+
     /// Intersects bounds `bounds` with those of type parameter `param` that refer to none of
     /// `params`, a bound conforming to the other kept alone (dotty's `glb` and `lub` of
     /// `captureWildcards` and `mapPatternBounds`).
