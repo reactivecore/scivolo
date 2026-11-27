@@ -170,7 +170,7 @@ bootstrap-report:linux:
       paths: *libs_cache_paths
       policy: pull
   script:
-    - java -version && python3 --version && nproc && free -g
+    - java -version && python3 --version && nproc && grep MemTotal /proc/meminfo
     - just bootstrap-report '' "$DIR" 2
   artifacts:
     when: always
@@ -301,7 +301,7 @@ lib:linux:
     expire_in: 4 weeks
   script:
     - java -version && sbt --script-version && scala-cli version --cli-version && coursier --version
-    - nproc && free -g && ulimit -s
+    - nproc && grep MemTotal /proc/meminfo && ulimit -s
     - |
       if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then
         git fetch --quiet origin "$CI_MERGE_REQUEST_DIFF_BASE_SHA" || true
