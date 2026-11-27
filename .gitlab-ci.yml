@@ -324,6 +324,54 @@ dist:macos:
       paths: *libs_cache_paths
       policy: pull
 
+# The sbt plugin's scripted tests against the distribution built in the job: on main, in pipelines
+# run by hand, and in a merge request that touches the plugin or what scivolo-jvm reports to it.
+# sbt's launcher, Ivy and Coursier caches are pushed on main only.
+sbt-plugin:linux:
+  stage: test
+  interruptible: true
+  image: ${SUITE_IMAGE}
+  needs:
+    - job: build-image
+      artifacts: true
+  rules:
+    - *not_scheduled
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      variables:
+        CACHE_POLICY: pull-push
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes:
+        - sbt-plugin/**/*
+        - crates/jvm/src/main.rs
+        - crates/jvm/src/suspended.rs
+        - crates/jvm/src/report/**/*
+        - crates/typer/src/sbt/**/*
+        - scripts/dist.py
+        - ci/Dockerfile
+        - .gitlab-ci.yml
+        - Justfile
+      variables:
+        CACHE_POLICY: pull
+    - if: $CI_PIPELINE_SOURCE =~ /^(web|api|trigger)$/
+      variables:
+        CACHE_POLICY: pull
+  variables:
+    XDG_CACHE_HOME: ${CI_PROJECT_DIR}/.cache
+    SBT_OPTS: -Dsbt.boot.directory=${CI_PROJECT_DIR}/.cache/sbt-boot -Dsbt.ivy.home=${CI_PROJECT_DIR}/.cache/ivy2
+  cache:
+    - key: scivolo-cargo-linux
+      paths: *cargo_cache_paths
+      policy: pull
+    - key: scivolo-libs-linux
+      paths: *libs_cache_paths
+      policy: pull
+    - key: scivolo-sbt-linux
+      paths: [.cache/coursier, .cache/sbt-boot, .cache/ivy2/cache]
+      policy: $CACHE_POLICY
+  script:
+    - java -version && sbt --script-version
+    - just sbt-plugin-test
+
 # Native shell runner: `image:` is ignored, the runner provides rustup and `just`. scala-cli and
 # cargo-nextest come from scripts/fetch-scala-cli.sh and scripts/fetch-nextest.sh.
 test:macos:
