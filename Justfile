@@ -834,6 +834,13 @@ bootstrap *args: fetch-libs
 dotty-compiler-report filter="":
     python3 scripts/dotty_compiler.py '{{ filter }}'
 
+# Compile dotty's tests/`dir` (run or run-macros; those whose names contain `filter`) with the
+# published compiler jar and with bootstrap's jars on its library of `stage` (1 or 2), run them on
+# the JVM and compare; dotty-run.md under tmp/bootstrap/report/DIR-STAGE (#368).
+bootstrap-report filter="" dir="run" stage="1": dotty-macros
+    python3 scripts/dotty_compiler.py --jars tmp/bootstrap/jars --dir {{ dir }} --work tmp/bootstrap/report/{{ dir }}-{{ stage }} \
+        {{ if stage == "2" { "--library tmp/bootstrap/jars/scala-library-stage2-3.9.0.jar" } else { "" } }} '{{ filter }}'
+
 # Compile dotty's tests/run and tests/programs with scala-cli 3.9.0 against jvm-lib-jar's jar as
 # their Scala library, and tests/jvm/tastylib's users against scivolo-jvm's output, and run them
 # (the cases whose names contain `filter`); users-report.md under tmp/lib-jvm/scalalib.

@@ -113,12 +113,14 @@ test:linux:
     - cargo nextest --version && nproc
     - just ci
 
-# Scala 3's library and compiler built from source by scivolo-jvm (`just bootstrap`): in the
+# Scala 3's library and compiler built from source by scivolo-jvm (`just bootstrap`), and dotty's
+# tests/run and tests/run-macros with them on the stage-2 library (`just bootstrap-report`): in the
 # release check only, so not in a merge request without the label `release-check`.
 bootstrap:linux:
   image: ${CI_IMAGE}
   stage: test
   interruptible: true
+  timeout: 3h
   rules:
     - *not_scheduled
     - if: $SCIVOLO_RELEASE_CHECK == "false"
@@ -141,6 +143,12 @@ bootstrap:linux:
   script:
     - java -version && python3 --version
     - just bootstrap --stage2
+    - just bootstrap-report '' run 2
+    - just bootstrap-report '' run-macros 2
+  artifacts:
+    when: always
+    paths: [tmp/bootstrap/report/*/dotty-run.md, tmp/bootstrap/report/*/dotty-run.tsv]
+    expire_in: 4 weeks
 
 # Scala Native's unit tests: on main, and on demand in a merge request.
 .suite:

@@ -5,7 +5,8 @@ runs hello world with the new compiler. Needs scivolo-jvm, a JDK 17+ and Python 
 Usage: bootstrap.py [--scivolo-jvm PATH] [--work DIR] [--stage2]
 
 PATH defaults to $SCIVOLO_JVM, else `scivolo-jvm` on the PATH; DIR to ./scala3-bootstrap. With
---stage2, the new compiler also compiles the library's sources again.
+--stage2, the new compiler also compiles the library's sources again into
+scala-library-stage2-3.9.0.jar.
 """
 import argparse
 import hashlib
@@ -121,6 +122,12 @@ def pack(jar, classes, resources=None, attributes=None):
     return jar
 
 
+def pack_library(jar, scala3, classes):
+    """Packs the library's `classes` into `jar` with its resources and library.properties."""
+    texts = {p.name: p.read_text() for p in (scala3 / "library/resources").iterdir()}
+    return pack(jar, classes, {"library.properties": LIBRARY_PROPERTIES, **texts}, {"Automatic-Module-Name": "scala.library"})
+
+
 class Bootstrap:
     def __init__(self, scivolo_jvm, work):
         self.jvm, self.work, self.times = scivolo_jvm, work, []
@@ -146,11 +153,9 @@ class Bootstrap:
     def library(self, scala3):
         """Builds the library and makes it the one of `libs`, beside the other jars of the
         caller's $SCIVOLO_LIBS."""
-        texts = {p.name: p.read_text() for p in (scala3 / "library/resources").iterdir()}
         files = sources(scala3 / "library/src", scala3)
-        jar = pack(self.jars / f"scala-library-{VERSION}.jar",
-                   self.scivolo("library", scala3, files, LIBRARY_OPTIONS, scalalib=True),
-                   {"library.properties": LIBRARY_PROPERTIES, **texts}, {"Automatic-Module-Name": "scala.library"})
+        jar = pack_library(self.jars / f"scala-library-{VERSION}.jar", scala3,
+                           self.scivolo("library", scala3, files, LIBRARY_OPTIONS, scalalib=True))
         shutil.copy(jar, fresh(self.libs))
         theirs = Path(os.environ["SCIVOLO_LIBS"]).glob("*.jar") if "SCIVOLO_LIBS" in os.environ else []
         for j in theirs:
@@ -168,6 +173,15 @@ class Bootstrap:
         return pack(self.jars / f"scala3-compiler_3-{VERSION}.jar", self.scivolo("compiler", scala3, files, OPTIONS, cp),
                     {"compiler.properties": COMPILER_PROPERTIES},
                     {"Main-Class": "dotty.tools.dotc.Main", "Git-Hash": GIT_HASH})
+
+    def library_stage2(self, scalac, scala3):
+        """Compiles the library's sources with the new compiler, their Java files with javac."""
+        out, src = fresh(self.work / "classes/library-stage2"), scala3 / "library/src"
+        files = sources(src)
+        run([*scalac, "-d", out, "-classpath", "", "-sourcepath", ".", *LIBRARY_OPTIONS, "-java-output-version", "17",
+             *files], src)
+        run(["javac", "--release", "17", "-nowarn", "-cp", out, "-d", out, *(f for f in files if f.endswith(".java"))], src)
+        return pack_library(self.jars / f"scala-library-stage2-{VERSION}.jar", scala3, out)
 
     def hello(self, scalac, library):
         source = self.work / "hello/hello.scala"
@@ -193,13 +207,12 @@ class Bootstrap:
         jars = [compiler, tasty, interfaces, library, *deps]
         scalac = ["java", "-Xss8m", "-cp", os.pathsep.join(map(str, jars)), "dotty.tools.dotc.Main"]
         self.stage("hello world", self.hello, scalac, library)
+        built = [library, tasty, interfaces, compiler]
         if stage2:
-            out, src = fresh(self.work / "classes/library-stage2"), scala3 / "library/src"
-            self.stage("stage 2: library", run, [*scalac, "-d", out, "-classpath", "", "-sourcepath", ".",
-                                                 *LIBRARY_OPTIONS, "-java-output-version", "17", *sources(src)], src)
+            built.append(self.stage("stage 2: library", self.library_stage2, scalac, scala3))
 
         print("\n".join(f"{name:>20}: {seconds:6.1f} s" for name, seconds in self.times))
-        print("\n".join(f"{j.name:>30}: {j.stat().st_size / 1e6:5.1f} MB" for j in [library, tasty, interfaces, compiler]))
+        print("\n".join(f"{j.name:>36}: {j.stat().st_size / 1e6:5.1f} MB" for j in built))
 
 
 if __name__ == "__main__":
