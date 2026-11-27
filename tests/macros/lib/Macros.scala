@@ -649,3 +649,10 @@ object Supers:
         super.traverseTree(t)(owner)
     counter.traverseTree(e.asTerm)(Symbol.spliceOwner)
     n
+
+object TypeTrees:
+  def element(using Quotes): String = Type.show[List[Int] match { case List[t] => t }]
+
+  def sized(xs: Seq[Int]): Int =
+    val s: Seq[Int] { def size: Int } = xs
+    s.size

@@ -515,10 +515,10 @@ fn a_macro_implementation_read_from_tasty_is_refused_by_name() {
         assert!(stderr.contains(message), "{stderr}");
         let _ = std::fs::remove_dir_all(&dir);
     };
-    let file = "a macro implementation read from TASTy: reading TASTy does not support type tree of \
-                another kind read from TASTy (legacy.Refused)";
+    let file = "a macro implementation read from TASTy: reading TASTy does not support selection of \
+                an unknown member read from TASTy (legacy.Refused)";
     refused("RefusedFile", "refusedFile", file);
-    let caught = "a macro implementation the VM cannot run: type tree of another kind read from TASTy \
+    let caught = "a macro implementation the VM cannot run: unresolved reference read from TASTy \
                   (legacy.Unread$.size)";
     refused("CaughtStub", "caught", caught);
     let nested = "a macro implementation the VM cannot run: a macro call in a macro implementation read \
