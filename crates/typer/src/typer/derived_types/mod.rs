@@ -69,15 +69,15 @@ impl DerivedTypeTree {
     }
 
     /// A reference to the class named `name` (dotty's watched definition): the innermost class
-    /// around the tree if it has that name, else the companion class of the innermost object
-    /// around the tree if it has that name, as in `case class C[T]()` beside `object C { class C }`,
+    /// around the tree if it has that name, else the companion class of the innermost member
+    /// object around the tree if it has that name, as in `case class C[T]()` beside `object C { class C }`,
     /// unless the tree is in the class's implicit or given wrapper method, else the class the name
     /// finds; a given class in an inline method completed.
     fn class_type(&self, t: &mut Typer<'_>, name: &str) -> Option<TypeId> {
         let enclosing = innermost_class(t.u, self.ctx.owner);
         let own = enclosing.filter(|&c| !t.u.is_module_class(c) && t.u.symbol(c).name == name);
         let wrapper = innermost_method(t.u, self.ctx.owner).is_some_and(|m| t.u.symbol(m).name == name);
-        let module = enclosing.filter(|&c| !wrapper && t.u.is_module_class(c));
+        let module = enclosing.filter(|&c| !wrapper && t.u.is_module_class(c) && !t.u.is_local(c));
         let companion = module.and_then(|m| t.u.companion_class(m)).filter(|&c| t.u.symbol(c).name == name);
         let c = match own.or(companion) {
             Some(c) => c,
