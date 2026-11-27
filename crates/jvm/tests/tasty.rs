@@ -454,16 +454,16 @@ fn lib_and_use_output(dir: &str) -> Option<String> {
 }
 
 /// The macros of tests/jvm/tastylib/macrodefs/lib.scala pickle their splices and quotes as
-/// `SPLICE` and `QUOTE` trees, as does the inline method of `Quoting`: `Mac.tasty` and
-/// `Quoting.tasty` are dotty's, `dotty-Mac.tasty` and `dotty-Quoting.tasty` from
-/// `scala-cli --power compile -S 3.9.0 -O -sourceroot -O $PWD` of lib.scala at the repository's
-/// root (#381). use.scala expands them read back from that TASTy, and inlines the quote of the
-/// inline method `Quoting.one`.
+/// `SPLICE` and `QUOTE` trees, as does the inline method of `Quoting`, and the types of `Impl`
+/// share `scala.quoted` as dotty does: `Mac.tasty`, `Quoting.tasty` and `Impl.tasty` are dotty's,
+/// the `dotty-` files from `scala-cli --power compile -S 3.9.0 -O -sourceroot -O $PWD` of
+/// lib.scala at the repository's root (#381). use.scala expands them read back from that TASTy,
+/// and inlines the quote of the inline method `Quoting.one`.
 #[test]
 fn macro_splices_and_quotes_pickle_as_dotty_s() {
     let output = lib_and_use_output("macrodefs");
     let dir = root().join("tests/jvm/tastylib/macrodefs");
-    for class in ["Mac", "Quoting"] {
+    for class in ["Mac", "Quoting", "Impl"] {
         let ours =
             std::fs::read(root().join(format!("tmp/jvm-test/macrodefs/lib/{class}.tasty"))).expect("ours");
         let theirs = std::fs::read(dir.join(format!("dotty-{class}.tasty"))).expect("dotty's");
