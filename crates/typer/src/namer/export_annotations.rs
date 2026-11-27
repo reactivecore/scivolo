@@ -5,11 +5,11 @@
 
 use crate::typer::Typer;
 use tasty::SymbolId;
-use tasty::defn::{MACRO_ANNOTATION, TAILREC};
+use tasty::defn::{JS_ANNOTATION_PACKAGE, JS_NATIVE, MACRO_ANNOTATION, TAILREC};
 
 impl Typer<'_> {
-    /// Gives export forwarder `fwd` the annotations of `target`, but `@tailrec`, `@main` and
-    /// macro annotations: those of a definition of the unit last written first, those read from
+    /// Gives export forwarder `fwd` the annotations of `target`, but `@tailrec`, `@main`, macro
+    /// annotations and on Scala.js the JS annotations: those of a definition of the unit last written first, those read from
     /// the TASTy of a member of the library in order, none where that read is refused.
     pub fn forward_annotations(&mut self, fwd: SymbolId, target: SymbolId) {
         if self.u.symbol(target).tree.is_some() {
@@ -97,10 +97,20 @@ impl Typer<'_> {
         }
     }
 
-    /// Whether an export forwarder takes an annotation of class `class` from its target.
+    /// Whether an export forwarder takes an annotation of class `class` from its target; on
+    /// Scala.js not `@js.native` and those of `scala.scalajs.js.annotation`, which dotty's
+    /// `PrepJSInterop.stripJSAnnotsOnExported` removes before the TASTy is pickled.
     fn is_forwarded_annotation(&mut self, class: SymbolId) -> bool {
         let macro_base = self.u.class_ref(MACRO_ANNOTATION);
         let is_macro = self.u.sym_of(macro_base).is_some_and(|b| self.u.derives_from(class, b));
-        self.u.full_name(class) != TAILREC && self.defn.main_annot(self.u) != Ok(class) && !is_macro
+        let kept =
+            self.u.full_name(class) != TAILREC && self.defn.main_annot(self.u) != Ok(class) && !is_macro;
+        kept && !(self.u.scala_js && self.is_js_annotation(class))
+    }
+
+    /// Whether annotation class `class` is `@js.native` or of `scala.scalajs.js.annotation`.
+    fn is_js_annotation(&mut self, class: SymbolId) -> bool {
+        let package = self.u.package(JS_ANNOTATION_PACKAGE);
+        self.u.full_name(class) == JS_NATIVE || package.is_some() && self.u.symbol(class).owner == package
     }
 }

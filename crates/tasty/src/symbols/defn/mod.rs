@@ -67,6 +67,19 @@ pub const IMMUTABLE_SEQ: &str = "scala.collection.immutable.Seq";
 pub const PSEUDO_UNION: &str = "scala.scalajs.js.|";
 /// The binary name of `PSEUDO_UNION`.
 pub const PSEUDO_UNION_CLASS: &str = "scala.scalajs.js.$bar";
+/// The annotation of native JS types, `@js.native`, a class of the package object
+/// (dotty's `JSNativeAnnot`).
+pub const JS_NATIVE: &str = "scala.scalajs.js.package$.native";
+/// The package of the Scala.js annotations (dotty's `JSAnnotPackage`).
+pub const JS_ANNOTATION_PACKAGE: &str = "scala.scalajs.js.annotation";
+/// The root of the JS types, `js.Any`.
+pub const JS_ANY: &str = "scala.scalajs.js.Any";
+/// The annotation Scala.js puts on the classes and traits extending `js.Any`.
+pub const JS_TYPE: &str = "scala.scalajs.js.annotation.internal.JSType";
+/// The annotation Scala.js puts on the members of non-native JS types seen from JS.
+pub const EXPOSED_JS_MEMBER: &str = "scala.scalajs.js.annotation.internal.ExposedJSMember";
+/// The annotation Scala.js puts on the concrete members of non-native JS traits.
+pub const JS_OPTIONAL: &str = "scala.scalajs.js.annotation.internal.JSOptional";
 /// The class of case classes and tuples, whose selectors `_1`, ..., `_n` patterns match.
 pub const PRODUCT: &str = "scala.Product";
 pub const EQUALS: &str = "scala.Equals";

@@ -9,7 +9,7 @@ use super::{JS_NATIVE, check_load_spec, is_js_type};
 use crate::Lower;
 use crate::phases::getters::is_param_accessor;
 use names::name_kinds::{DEFAULT_GETTER, SETTER_SUFFIX};
-use tasty::tags::{FIELDaccessor, LAZY, LOCAL, MUTABLE, PARAM, PRIVATE, PROTECTED, SYNTHETIC};
+use tasty::tags::{EXPORTED, FIELDaccessor, LAZY, LOCAL, MUTABLE, PARAM, PRIVATE, PROTECTED, SYNTHETIC};
 use tasty::{Kind, SymbolId};
 use typer::tpd::{TNodeId, Tree};
 
@@ -150,12 +150,16 @@ fn in_static_scala_objects(l: &mut Lower, m: SymbolId) -> bool {
 }
 
 /// Checks that val or def `stat` with a right-hand side is `= js.native` with an explicit type
-/// (dotty's `checkRHSCallsJSNative`), the errors starting with `kind`.
+/// (dotty's `checkRHSCallsJSNative`), the errors starting with `kind`; an export forwarder is not
+/// checked.
 fn check_rhs(l: &mut Lower, stat: TNodeId, kind: &str) {
     let (tpt, rhs) = match *l.tpd.tree(stat) {
         Tree::DefDef { tpt, rhs: Some(rhs), .. } | Tree::ValDef { tpt, rhs: Some(rhs), .. } => (tpt, rhs),
         _ => return,
     };
+    if l.tpd.sym(stat).is_some_and(|m| l.u.symbol(m).flags.has(EXPORTED)) {
+        return;
+    }
     let stub = matches!(l.tpd.tree(rhs), Tree::Select { .. } | Tree::Ident { .. })
         && l.tpd.sym(rhs).is_some_and(|s| !l.u.is_class(s) && l.u.full_name(s) == JS_NATIVE);
     if !stub {

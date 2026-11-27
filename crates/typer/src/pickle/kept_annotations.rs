@@ -37,7 +37,7 @@ impl TreePickler<'_> {
     /// (`PostTyper`'s `transform` of a parameter), and of a parameter, setter or non-synthetic
     /// `val` only those meant for it (`keepAnnotationsCarrying`): of a `val` or `var` those for
     /// getters or fields, of a class parameter's `val` also `@publicInBinary`, `@use` and
-    /// `@consume`, else also those without a target.
+    /// `@consume`, else also those without a target; and those the compiler added after.
     pub fn annotation_trees(&mut self, s: SymbolId) -> Vec<TNodeId> {
         let own = self.tpd.annotations(s).to_vec();
         let Some(file) = self.file else { return own };
@@ -66,6 +66,7 @@ impl TreePickler<'_> {
                 (None, Some(_)) => false,
             };
             carried
+                || self.tpd.is_internal_annotation(a)
                 || param && self.u.is_class_named(t, UNUSED)
                 || accessor && !param && PARAM_ACCESSOR_ALSO.iter().any(|&n| self.u.is_class_named(t, n))
         });

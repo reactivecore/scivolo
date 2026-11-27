@@ -47,6 +47,8 @@ pub struct Tpd {
     format_views: FxHashMap<TNodeId, Vec<(Target, FormatView)>>,
     pattern_givens: FxHashMap<SymbolId, SymbolId>,
     annotations: FxHashMap<SymbolId, Vec<TNodeId>>,
+    /// The annotation trees the compiler adds, which no source writes.
+    internal_annotations: FxHashSet<TNodeId>,
     copies: FxHashMap<TNodeId, TNodeId>,
     read_from: FxHashMap<TNodeId, SymbolId>,
     /// The annotation tree of each annotated type an annotated expression `e: @a(args)` gave;
@@ -246,6 +248,17 @@ impl Tpd {
     /// Records annotation tree `annot` of definition `sym`, which a phase made.
     pub fn annotate(&mut self, sym: SymbolId, annot: TNodeId) {
         self.annotations.entry(sym).or_default().push(annot);
+    }
+
+    /// Records annotation tree `annot` of definition `sym`, which the compiler adds.
+    pub fn annotate_internal(&mut self, sym: SymbolId, annot: TNodeId) {
+        self.annotate(sym, annot);
+        self.internal_annotations.insert(annot);
+    }
+
+    /// Tells whether the compiler added annotation tree `annot`.
+    pub fn is_internal_annotation(&self, annot: TNodeId) -> bool {
+        self.internal_annotations.contains(&annot)
     }
 
     /// Records `t` as a tree read from the TASTy of library definition `sym`.

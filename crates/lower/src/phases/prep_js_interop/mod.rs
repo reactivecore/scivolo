@@ -47,9 +47,9 @@ use syntax::ast::Span;
 use tasty::SymbolId;
 use typer::tpd::{TNodeId, Tree};
 
-/// The annotation of native JS types, `@js.native`, a class of the package object, and the stub
-/// of native JS members, `js.native`, a method of the same name.
-const JS_NATIVE: &str = "scala.scalajs.js.package$.native";
+/// The annotation of native JS types, `@js.native`, and the stub of native JS members,
+/// `js.native`, a method of the same name.
+const JS_NATIVE: &str = tasty::defn::JS_NATIVE;
 const JS_GLOBAL: &str = "scala.scalajs.js.annotation.JSGlobal";
 const JS_IMPORT: &str = "scala.scalajs.js.annotation.JSImport";
 const JS_GLOBAL_SCOPE: &str = "scala.scalajs.js.annotation.JSGlobalScope";

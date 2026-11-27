@@ -34,10 +34,28 @@ pub fn check_class(l: &mut Lower, td: TNodeId, c: SymbolId) {
         let at = l.tpd.span(td);
         l.report_error(at, message);
     }
+    check_exports(l, td, native, trait_);
     super::js_overrides::check(l, td, c);
     check_members(l, td, c, native);
     if !native && trait_ {
         js_trait_members::check(l, td);
+    }
+}
+
+/// Reports the export clauses of JS class, trait or object definition `td` if `native` or a
+/// non-native `trait_`; the errors on their forwarders are hidden as at the same position.
+fn check_exports(l: &mut Lower, td: TNodeId, native: bool, trait_: bool) {
+    let message = match (native, trait_) {
+        (true, _) => "Native JS traits, classes and objects cannot contain exported definitions.",
+        (false, true) => "Non-native JS traits cannot contain exported definitions.",
+        (false, false) => return,
+    };
+    let Some(template) = l.tpd.class_template(td) else { return };
+    for stat in l.tpd.items(template.body).to_vec() {
+        if matches!(l.tpd.tree(stat), Tree::Import { export: true, .. }) {
+            let at = l.tpd.span(stat);
+            l.report_error(at, message);
+        }
     }
 }
 
