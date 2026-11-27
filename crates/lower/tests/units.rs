@@ -600,6 +600,22 @@ fn discarded_values_leave_the_other_files_definitions_uncompleted() {
 }
 
 #[test]
+fn selectable_fields_complete_the_case_class_of_a_later_file() {
+    let Some(jars) = jars() else { return };
+    let use_ = "type UnOption[T] = T match {\n  case Option[x] => x\n  case _ => T\n}\n\
+                trait Rep[T] { def ===(rep: Rep[T]): Boolean = true }\n\
+                object Rep { given lift[T]: Conversion[T, Rep[T]] = _ => new Rep[T] {} }\n\
+                class Path[T] extends Selectable with Rep[T] {\n  \
+                type Fields = NamedTuple.Map[NamedTuple.From[UnOption[T]], Path]\n  \
+                def selectDynamic(name: String): Path[?] = new Path[Any]\n}\n\
+                object U { def current(p: Path[Grant], userId: String): Boolean = p.userId === userId }\n";
+    let tables = "case class Grant(grantId: Int, userId: String)\n";
+    let sources = [SourceFile::new("use.scala", use_), SourceFile::new("tables.scala", tables)];
+    let u = dump(&jars, &sources, "U$");
+    assert!(u.contains("selectDynamic"), "{u}");
+}
+
+#[test]
 fn overloads_see_the_type_members_their_prefix_overrides() {
     let Some(jars) = jars() else { return };
     let a = "package p\nabstract class BB extends Buf {\n  \
