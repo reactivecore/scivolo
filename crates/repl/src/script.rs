@@ -41,9 +41,5 @@ pub fn wrap(text: &str) -> String {
 /// into the script; those in the wrapper go to its nearest end.
 pub fn unwrap(diags: &mut Diagnostics, len: usize) {
     let at = |o: u32| (o as usize).saturating_sub(HEADER.len()).min(len) as u32;
-    for d in &mut diags.items {
-        d.start = at(d.start);
-        d.end = at(d.end);
-        d.offset = d.offset.map(at);
-    }
+    diags.items.iter_mut().for_each(|d| d.moved(at));
 }

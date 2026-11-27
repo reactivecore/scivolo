@@ -45,6 +45,10 @@ fn run() -> Result<(), String> {
     assert_eq!(ran.error_lines, [3], "{:?}", ran.lines);
     assert!(ran.lines.iter().any(|l| l.contains("3 |val b: Int = \"x\"")), "{:?}", ran.lines);
 
+    let unclosed = "println(1)\nval s = \"\"\"abc\n";
+    let ran = failed(compile_program((FILE, unclosed), image, 80, vm));
+    assert_eq!(ran.lines.last().map(String::as_str), Some("1 error found"), "{:?}", ran.lines);
+
     let throws = "@main def hello(): Unit =\n  throw RuntimeException(\"boom\")\n";
     let program = compile_program((FILE, throws), image, 80, vm).map_err(|r| r.lines.join("\n"))?;
     assert_eq!((program.main.as_str(), vm.macro_expansions()), ("hello", 0));

@@ -88,11 +88,10 @@ impl Diagnostic {
         self.offset.map_or("-".into(), |o| o.to_string())
     }
 
-    /// Moves the diagnostic by `base`, from a file's offsets to those of a unit it starts in at `base`.
-    pub fn shift(&mut self, base: Offset) {
-        (self.start, self.end, self.offset) =
-            (self.start + base, self.end + base, self.offset.map(|o| o + base));
-        self.logged = (self.logged.0 + base, self.logged.1 + base);
+    /// Moves each position of the diagnostic, its logged range too, to where `to` maps it.
+    pub fn moved(&mut self, to: impl Fn(Offset) -> Offset) {
+        (self.start, self.end, self.offset) = (to(self.start), to(self.end), self.offset.map(&to));
+        self.logged = (to(self.logged.0), to(self.logged.1));
     }
 }
 
