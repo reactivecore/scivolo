@@ -31,7 +31,7 @@ impl Typer<'_> {
         self.error_at(span, Message { text, id: Some(id) });
     }
 
-    /// Reports at the name of type definition `tree` of `sym` that its bound or alias `part`, as
+    /// Reports at the point of type definition `tree` of `sym` that its bound or alias `part`, as
     /// `place` names it (`upper bound`), leads back to `sym` (dotty's `IllegalCyclicTypeReference`).
     pub fn report_illegal_cycle(&mut self, tree: NodeId, sym: SymbolId, place: &str, part: TypeId) {
         let (part, name) = (self.u.show_user(part), &self.u.symbol(sym).name);
@@ -39,10 +39,8 @@ impl Typer<'_> {
             "illegal cyclic type reference: {place} {part} of type {name} refers back to the type itself\
              {EXPLAIN_CYCLIC}"
         );
-        let point = self.ast.span(tree).point();
-        let span = Span::new(point, point + name.len() as u32, point);
         let id = MessageId { code: ILLEGAL_CYCLIC_TYPE_REFERENCE, kind: "Cyclic", explained: false };
-        self.error_at(span, Message { text, id: Some(id) });
+        self.error_at(point_of(self.ast.span(tree)), Message { text, id: Some(id) });
     }
 
     /// Checks that no type argument of applied type tree `id` is an abstract type or alias whose
@@ -58,8 +56,7 @@ impl Typer<'_> {
         });
         let Some(s) = checked else { return false };
         let denot = format!("type {}", self.u.symbol(s).name);
-        let span = self.ast.span(id);
-        self.report_cyclic_reference(span, &denot);
+        self.report_cyclic_reference(point_of(self.ast.span(id)), &denot);
         true
     }
 
@@ -79,4 +76,9 @@ impl Typer<'_> {
             lo = alias;
         }
     }
+}
+
+/// Reduces `span` to its point.
+fn point_of(span: Span) -> Span {
+    Span::new(span.point(), span.point(), span.point())
 }

@@ -783,6 +783,25 @@ type FP6 = Fixed[Node6]\n";
 }
 
 #[test]
+fn cyclic_errors_are_at_a_point() {
+    let cases = [
+        ("trait N { type +++ }\ndef k(x: N { type +++ <: +++ }) = 1\n", "+++ <:", 140),
+        ("type L = [ +++ <: +++ ] =>> Int\n", "+++ <:", 140),
+        ("class S[A <: B, B <: List[A]]\n", "List", 46),
+    ];
+    for (text, at, code) in cases {
+        let Some(Err(Fallback::Errors(d))) = typed(text) else {
+            assert!(universe().is_none(), "no errors for {text}");
+            return;
+        };
+        let first = d.unique()[0];
+        let point = text.find(at).expect("the point") as u32;
+        assert_eq!(first.id.map(|id| id.code), Some(code), "{text}");
+        assert_eq!((first.start, first.end, first.offset), (point, point, Some(point)), "{text}");
+    }
+}
+
+#[test]
 fn types_bounded_by_arrays_of_themselves() {
     check(
         &[
