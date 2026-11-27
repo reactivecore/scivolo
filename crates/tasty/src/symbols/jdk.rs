@@ -117,9 +117,9 @@ impl super::Universe {
     pub fn adjust_for_native_runtime(&mut self, parents: &mut [TypeId]) {
         for p in parents.iter_mut() {
             let Type::TypeRef(prefix, name) = *self.ty(*p) else { continue };
-            let pkg = match *self.ty(prefix) {
-                Type::Package(pkg) => self.full_name(pkg),
-                Type::PackageName(pkg) => self.name(pkg).to_owned(),
+            let pkg = match (self.package_of(prefix), *self.ty(prefix)) {
+                (Some(pkg), _) => self.full_name(pkg),
+                (None, Type::PackageName(pkg)) => self.name(pkg).to_owned(),
                 _ => continue,
             };
             let full = format!("{pkg}.{}", self.name(name));
