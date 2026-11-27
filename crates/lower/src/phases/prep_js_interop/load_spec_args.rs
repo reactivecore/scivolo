@@ -55,11 +55,14 @@ pub fn load_spec_annotation(l: &mut Lower, sym: SymbolId, full: &str) -> Option<
     annotations_of(l, sym, &[full]).into_iter().next().map(|(_, a)| a)
 }
 
-/// Reads the annotations of the classes with full names `fulls` on `sym` as this run typed them,
-/// in their order, each with the index of its class in `fulls`.
+/// Reads the annotations of the classes with full names `fulls` its source writes on `sym` as
+/// this run typed them, in their order, each with the index of its class in `fulls`.
 pub fn annotations_of(l: &mut Lower, sym: SymbolId, fulls: &[&str]) -> Vec<(usize, LoadSpecAnnotation)> {
     let mut out = Vec::new();
     for annot in l.tpd.annotations(sym).to_vec() {
+        if l.tpd.is_internal_annotation(annot) {
+            continue;
+        }
         let Some(class) = l.u.class_symbol(l.tpd.tpe(annot)) else { continue };
         let full = l.u.full_name(class);
         let Some(i) = fulls.iter().position(|f| *f == full) else { continue };

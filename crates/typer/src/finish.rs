@@ -40,6 +40,7 @@ impl Units {
         typer.typed_annotations();
         if !self.typer_only {
             typer.top_level_annotations(files, &self.source_names);
+            typer.js_internal_annotations(files);
         }
         typer.check_dynamic_calls();
         if let Err(what) = typer.zonk_trees() {

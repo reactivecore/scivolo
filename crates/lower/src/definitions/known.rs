@@ -2,7 +2,7 @@
 
 use crate::Lower;
 use tasty::defn::{
-    ARRAY, EMPTY_TUPLE, JAVA_ENUM, NAMED_TUPLE, PAIR, PREDEF_CLASS, REFLECTIVE_SELECTABLE, REPEATED,
+    ARRAY, EMPTY_TUPLE, JAVA_ENUM, JS_ANY, NAMED_TUPLE, PAIR, PREDEF_CLASS, REFLECTIVE_SELECTABLE, REPEATED,
     TUPLES_CLASS,
 };
 use tasty::{Kind, SymbolId, Universe};
@@ -75,7 +75,7 @@ impl Known {
             Known::Tuple2 => ("scala.Tuple2", Kind::Class),
             Known::JavaEnum => (JAVA_ENUM, Kind::Class),
             Known::ReflectiveSelectable => (REFLECTIVE_SELECTABLE, Kind::Class),
-            Known::JsAny => ("scala.scalajs.js.Any", Kind::Class),
+            Known::JsAny => (JS_ANY, Kind::Class),
             Known::JsObject => ("scala.scalajs.js.Object", Kind::Class),
             Known::JsArray => ("scala.scalajs.js.Array", Kind::Class),
             Known::JsThisFunction => ("scala.scalajs.js.ThisFunction", Kind::Class),

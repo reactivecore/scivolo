@@ -8,14 +8,11 @@ use super::{JS_NAME, is_js_type};
 use crate::Lower;
 use crate::symbols::has;
 use tasty::SymbolId;
+use tasty::defn::{EXPOSED_JS_MEMBER, JS_OPTIONAL, JS_TYPE};
 use tasty::tags::{PRIVATE, PROTECTED};
 
 /// The annotations the compiler adds, which user code may not write.
-const INTERNAL_ANNOTATIONS: [&str; 3] = [
-    "scala.scalajs.js.annotation.internal.ExposedJSMember",
-    "scala.scalajs.js.annotation.internal.JSType",
-    "scala.scalajs.js.annotation.internal.JSOptional",
-];
+const INTERNAL_ANNOTATIONS: [&str; 3] = [EXPOSED_JS_MEMBER, JS_TYPE, JS_OPTIONAL];
 
 /// Reports each compiler internal annotation written on definition `s`, at it (dotty's
 /// `checkInternalAnnotations`).
