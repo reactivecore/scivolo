@@ -97,8 +97,9 @@ impl Typer<'_> {
     }
 
     /// `MissingIdent` for identifier `id` named `name` of the code of `typeChecks`, outside a
-    /// pattern, if no binding of all levels of `ctx` has its name or one close to it, which dotty's
-    /// hint may suggest; `None` otherwise.
+    /// pattern, if no binding of all levels of `ctx` has its name; `None` otherwise. Where one has a
+    /// name close to it, which dotty's hint may suggest, the error is not listed for
+    /// `typeCheckErrors`.
     pub fn unbound_in_checked_code(&mut self, id: NodeId, name: TName, ctx: Ctx) -> Option<TNodeId> {
         let (root, _) = self.checked_code?;
         if ctx.mode.is(Mode::PATTERN) || !self.ast.exists_subtree(root, &|_, n| n == id) {
@@ -106,10 +107,25 @@ impl Typer<'_> {
         }
         let text = self.text(name.name).to_owned();
         let b = self.bindings(ctx)?;
+        let names: Vec<&str> = b
+            .found
+            .iter()
+            .map(|(n, ..)| n)
+            .chain(&b.left_out)
+            .chain(&b.unknown)
+            .map(String::as_str)
+            .collect();
+        if names.iter().any(|&n| n == text || n.trim_end_matches('$') == text) {
+            return None;
+        }
         let units: Vec<u16> = text.encode_utf16().collect();
-        let near = |n: &String| *n == text || close(&units, n) || close(&units, n.trim_end_matches('$'));
-        let named = b.found.iter().map(|(n, ..)| n).chain(&b.left_out).chain(&b.unknown).any(near);
-        (!named).then(|| self.error(id, super::errors::not_found(&text, name.is_type, "")))
+        let hinted = names.iter().any(|&n| close(&units, n) || close(&units, n.trim_end_matches('$')));
+        let error = self.error(id, super::errors::not_found(&text, name.is_type, ""));
+        if hinted && let Some((_, first)) = &mut self.checked_code {
+            let unlisted = self.diags.items.len();
+            *first = Some(first.map_or(unlisted, |f| f.min(unlisted)));
+        }
+        Some(error)
     }
 
     /// Whether no implicit can have type `formal`, searched in the code of `typeChecks` in `ctx`
