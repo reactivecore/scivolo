@@ -19,6 +19,9 @@ impl TreePickler<'_> {
             None => t,
         };
         if let Type::Skolem(_, info) = *self.u.ty(t) {
+            if !self.keying && self.is_shared(skolem_key(t)) {
+                return Ok(());
+            }
             return self.ty(info, rich);
         }
         let at = self.buf.buf.current_addr();
@@ -115,6 +118,12 @@ impl TreePickler<'_> {
             }
         }
     }
+}
+
+/// What identifies skolem `t`, pickled as its info but shared by identity (dotty's
+/// `SkolemType` case).
+fn skolem_key(t: TypeId) -> Vec<u8> {
+    [&[SHAREDtype][..], &t.0.to_le_bytes()].concat()
 }
 
 /// What identifies the `this` of package `p`, told from the package's reference.
