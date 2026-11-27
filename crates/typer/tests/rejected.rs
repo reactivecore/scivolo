@@ -107,6 +107,18 @@ def g(): Boolean =
 }
 
 #[test]
+fn require_const_of_one_inlined_argument_reports_once() {
+    if universe().is_none() {
+        return;
+    }
+    let text = "inline def tr(inline key: String): String =
+  scala.compiletime.requireConst(key)
+  key
+def f(k: String) = tr(k) + tr(k + \"y\")\n";
+    assert_eq!(outcome(text), Err("expected a constant value but found: k".into()));
+}
+
+#[test]
 fn structural_members_of_local_values_aliasing_paths_in_the_type_of_a_block() {
     check(
         &[],

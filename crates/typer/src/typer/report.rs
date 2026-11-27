@@ -68,6 +68,16 @@ impl Typer<'_> {
         }
     }
 
+    /// Reports an error at `span` as `error_at` does, hiding later ones at `inner`, the position
+    /// inside inlined code it stands for (dotty's `UniqueMessagePositions` of an inlined position).
+    pub fn inlined_error_at(&mut self, span: Span, inner: Span, msg: impl Into<Message>) {
+        let at = self.diags.items.len();
+        self.error_at(span, msg);
+        if let Some(d) = self.diags.items.get_mut(at).filter(|d| d.offset.is_some() && inner.exists()) {
+            d.logged = (inner.start(), inner.end());
+        }
+    }
+
     pub fn warning_at(&mut self, span: Span, msg: impl Into<Message>) {
         match span.exists() && !span.is_in_other_source() {
             true => self.diags.warning_at(span.start(), span.end(), span.point(), msg),

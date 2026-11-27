@@ -526,4 +526,9 @@ pub const PROGRAMS: &[Program] = &[
         "notgivenfunctions",
         "NotGiven of a function type searches conversions and function values",
     ),
+    program(
+        "requireconsterrors",
+        "requireconsterrors",
+        "requireConst of a value that is not constant is an error typeChecks returns",
+    ),
 ];

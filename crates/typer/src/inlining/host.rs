@@ -54,6 +54,8 @@ pub trait Host {
     fn this_call_hides_implicits(&mut self, lent: Lent<'_>, ctx: Ctx) -> Result<bool, &'static str>;
     /// Reports error `msg` at `at`.
     fn error(&mut self, at: Span, msg: String);
+    /// Reports error `msg` at `at` about inlined code at `inner`, which hides later ones there.
+    fn inlined_error(&mut self, at: Span, inner: Span, msg: String);
     /// Reports warning `msg` at `at`.
     fn warning(&mut self, at: Span, msg: String);
     /// Whether an error has been reported.
