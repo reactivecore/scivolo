@@ -30,7 +30,7 @@ impl Universe {
     /// Gives `sym` kind `kind` and flags `flags` while lowering; typing keeps its own.
     pub fn set_lowered_kind(&mut self, sym: SymbolId, kind: Kind, flags: Flags) {
         assert_ne!(self.view, SymbolView::Typer, "a lowered kind set outside lowering");
-        let s = &mut self.symbols[sym.0 as usize];
+        let s = self.symbols.get_mut(sym);
         let current = (std::mem::replace(&mut s.kind, kind), std::mem::replace(&mut s.flags, flags));
         self.other_phase_kinds.entry(sym).or_insert(current);
         match self.symbol(sym).owner {
@@ -59,7 +59,7 @@ impl Universe {
     fn swap_kinds(&mut self) {
         let swapped: Vec<SymbolId> = self.other_phase_kinds.keys().copied().collect();
         for sym in swapped {
-            let s = &mut self.symbols[sym.0 as usize];
+            let s = self.symbols.get_mut(sym);
             let other = self.other_phase_kinds[&sym];
             let current = (std::mem::replace(&mut s.kind, other.0), std::mem::replace(&mut s.flags, other.1));
             self.other_phase_kinds.insert(sym, current);
@@ -81,7 +81,7 @@ impl Universe {
             if typed.len() == all.len() {
                 continue;
             }
-            self.symbols[owner.0 as usize].decls = typed;
+            self.symbols.get_mut(owner).decls = typed;
             self.typer_hidden.insert(owner, all);
             self.decls_changed(owner);
         }
@@ -95,7 +95,7 @@ impl Universe {
             all.retain(|d| self.transformed.contains(d) || typed.contains(d));
             let known: FxHashSet<SymbolId> = all.iter().copied().collect();
             all.extend(self.symbol(owner).decls.iter().copied().filter(|d| !known.contains(d)));
-            self.symbols[owner.0 as usize].decls = all;
+            self.symbols.get_mut(owner).decls = all;
             self.decls_changed(owner);
         }
     }

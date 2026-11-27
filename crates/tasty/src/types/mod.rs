@@ -15,11 +15,12 @@ mod refinements;
 mod show;
 mod show_source;
 mod show_user;
+mod type_arena;
 mod type_lists;
 mod widen;
 
+use crate::shared::Shared;
 use crate::{FileId, SymbolId};
-use rustc_hash::FxHashMap;
 
 pub use annotation_trees::AnnotationTree;
 pub use decode::{Decoder, param_tree_clauses};
@@ -133,31 +134,14 @@ const _: () = assert!(size_of::<Type>() <= 24);
 /// never changes.
 #[derive(Default)]
 pub struct Types {
-    all: Vec<Type>,
-    ids: FxHashMap<Type, TypeId>,
+    arena: Shared<type_arena::TypeLayer>,
     names: NameTable,
     lists: ListTable<TypeId>,
     params: ListTable<(NameId, TypeId)>,
-    annotation_trees: annotation_trees::AnnotationTrees,
+    annotation_trees: Shared<annotation_trees::AnnotationTrees>,
 }
 
 impl Types {
-    /// Returns the id of type `t`, adding it when it is new: equal types share one id.
-    pub fn intern(&mut self, t: Type) -> TypeId {
-        if let Some(&id) = self.ids.get(&t) {
-            return id;
-        }
-        let id = TypeId(self.all.len() as u32);
-        self.all.push(t);
-        self.ids.insert(t, id);
-        id
-    }
-
-    /// The type with id `id`.
-    pub fn get(&self, id: TypeId) -> &Type {
-        &self.all[id.0 as usize]
-    }
-
     pub fn intern_name(&mut self, text: &str) -> NameId {
         self.names.intern(text)
     }
@@ -167,6 +151,7 @@ impl Types {
         self.names.intern_joined(head, tail)
     }
 
+    #[inline]
     pub fn name(&self, id: NameId) -> &str {
         self.names.get(id)
     }

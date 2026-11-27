@@ -12,6 +12,7 @@ mod library;
 mod names;
 mod positions;
 mod print;
+mod shared;
 mod subtype;
 mod symbols;
 pub mod tags;

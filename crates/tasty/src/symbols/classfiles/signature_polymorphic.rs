@@ -54,8 +54,7 @@ impl Universe {
             decls: Vec::new(),
             tree: None,
         };
-        let id = SymbolId(self.symbols.len() as u32);
-        self.symbols.push(instance);
+        let id = self.symbols.push(instance);
         self.infos.insert(id, info);
         self.signature_polymorphic.instances.insert(id, m);
         id

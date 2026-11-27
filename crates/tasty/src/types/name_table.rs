@@ -1,5 +1,6 @@
 //! The names that types refer to and declarations are looked up by, interned: texts one after another in one buffer.
 
+use crate::shared::{Layer, Shared};
 use hashbrown::HashTable;
 use rustc_hash::FxBuildHasher;
 use std::hash::BuildHasher;
@@ -7,16 +8,43 @@ use std::hash::BuildHasher;
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct NameId(u32);
 
+/// The interned names, shared with forks (ADR 0147).
+#[derive(Default)]
 pub struct NameTable {
+    table: Shared<NameLayer>,
+}
+
+/// The names of the base or those added on top of it, by their index there.
+#[derive(Clone)]
+struct NameLayer {
     buf: String,
     /// Where each name's text starts in `buf`, then where the last one ends.
     bounds: Vec<u32>,
     ids: HashTable<u32>,
 }
 
-impl Default for NameTable {
+impl Default for NameLayer {
     fn default() -> Self {
-        NameTable { buf: String::new(), bounds: vec![0], ids: HashTable::new() }
+        NameLayer { buf: String::new(), bounds: vec![0], ids: HashTable::new() }
+    }
+}
+
+impl Layer for NameLayer {
+    fn count(&self) -> u32 {
+        self.bounds.len() as u32 - 1
+    }
+
+    #[inline]
+    fn holds(&self, index: u32) -> bool {
+        (index as usize) + 1 < self.bounds.len()
+    }
+
+    fn absorb(&mut self, above: Self) {
+        for i in 0..above.count() {
+            let text = text_of(&above.buf, &above.bounds, i);
+            self.buf.push_str(text);
+            self.enter_last(hash(text));
+        }
     }
 }
 
@@ -24,46 +52,66 @@ fn hash(text: &str) -> u64 {
     FxBuildHasher.hash_one(text)
 }
 
-fn text_of<'a>(buf: &'a str, bounds: &[u32], id: u32) -> &'a str {
-    &buf[bounds[id as usize] as usize..bounds[id as usize + 1] as usize]
+fn text_of<'a>(buf: &'a str, bounds: &[u32], index: u32) -> &'a str {
+    &buf[bounds[index as usize] as usize..bounds[index as usize + 1] as usize]
+}
+
+impl NameLayer {
+    /// The index of the name of `text`, of hash `h`, if this layer has it.
+    #[inline]
+    fn find(&self, h: u64, text: &str) -> Option<u32> {
+        self.ids.find(h, |&i| text_of(&self.buf, &self.bounds, i) == text).copied()
+    }
+
+    /// Enters the text after the last name in `buf`, of hash `h`, as a new name.
+    fn enter_last(&mut self, h: u64) {
+        let NameLayer { buf, bounds, ids } = self;
+        let index = u32::try_from(bounds.len() - 1).expect("fewer than 2^32 names");
+        bounds.push(u32::try_from(buf.len()).expect("names of fewer than 4 GiB"));
+        ids.insert_unique(h, index, |&i| hash(text_of(buf, bounds, i)));
+    }
 }
 
 impl NameTable {
     pub fn intern(&mut self, text: &str) -> NameId {
         let h = hash(text);
-        let NameTable { buf, bounds, ids } = self;
-        if let Some(&id) = ids.find(h, |&id| text_of(buf, bounds, id) == text) {
-            return NameId(id);
+        if let Some(id) = self.table.find(|layer, first| Some(NameId(first + layer.find(h, text)?))) {
+            return id;
         }
-        buf.push_str(text);
-        self.enter_last(h)
+        let id = NameId(self.table.next_id());
+        let top = self.table.top();
+        top.buf.push_str(text);
+        top.enter_last(h);
+        id
     }
 
-    /// Interns the text of `head` followed by `tail` without building it apart.
+    /// Interns the text of `head` followed by `tail` without building it apart while no fork
+    /// shares the names.
     pub fn intern_joined(&mut self, head: &str, tail: &str) -> NameId {
-        let NameTable { buf, bounds, ids } = self;
-        let start = buf.len();
-        buf.push_str(head);
-        buf.push_str(tail);
-        let h = hash(&buf[start..]);
-        if let Some(&id) = ids.find(h, |&id| text_of(buf, bounds, id) == &buf[start..]) {
-            buf.truncate(start);
-            return NameId(id);
+        let Some(base) = self.table.unique_base() else {
+            return self.intern(&[head, tail].concat());
+        };
+        let start = base.buf.len();
+        base.buf.push_str(head);
+        base.buf.push_str(tail);
+        let h = hash(&base.buf[start..]);
+        if let Some(index) = base.find(h, &base.buf[start..]) {
+            base.buf.truncate(start);
+            return NameId(index);
         }
-        self.enter_last(h)
+        let id = NameId(base.count());
+        base.enter_last(h);
+        id
     }
 
-    /// Enters the text after the last name in `buf`, of hash `h`, as a new name.
-    fn enter_last(&mut self, h: u64) -> NameId {
-        let NameTable { buf, bounds, ids } = self;
-        let id = u32::try_from(bounds.len() - 1).expect("fewer than 2^32 names");
-        bounds.push(u32::try_from(buf.len()).expect("names of fewer than 4 GiB"));
-        ids.insert_unique(h, id, |&id| hash(text_of(buf, bounds, id)));
-        NameId(id)
-    }
-
+    #[inline]
     pub fn get(&self, name: NameId) -> &str {
-        text_of(&self.buf, &self.bounds, name.0)
+        self.table.get(name.0, |layer, index| text_of(&layer.buf, &layer.bounds, index))
+    }
+
+    /// Returns a fork that sees the names so far and keeps its own.
+    pub fn fork(&self) -> NameTable {
+        NameTable { table: self.table.fork() }
     }
 }
 
@@ -88,5 +136,19 @@ mod tests {
         let d = names.intern_joined("D", "$");
         assert_eq!((names.intern("D$"), names.get(d), names.get(c)), (d, "D$", "C$"));
         assert_eq!(names.intern_joined("C", "$"), c);
+    }
+
+    #[test]
+    fn a_fork_sees_the_base_and_keeps_its_names() {
+        let mut base = NameTable::default();
+        let a = base.intern("a");
+        let mut fork = base.fork();
+        assert_eq!((fork.intern("a"), fork.intern_joined("", "a")), (a, a));
+        let b = fork.intern_joined("b", "$");
+        assert_eq!(fork.intern("b$"), b);
+        assert_eq!((fork.get(a), fork.get(b)), ("a", "b$"));
+        drop(fork);
+        let c = base.intern("c");
+        assert_eq!((c, base.get(c), base.get(a)), (b, "c", "a"));
     }
 }

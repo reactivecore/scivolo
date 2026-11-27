@@ -28,7 +28,7 @@ impl Universe {
     fn of(library: Library) -> Self {
         let mut u = Self {
             library,
-            symbols: Vec::new(),
+            symbols: super::arena::Symbols::default(),
             packages: FxHashMap::default(),
             pending: FxHashMap::default(),
             pending_stems: Default::default(),
