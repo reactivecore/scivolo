@@ -145,6 +145,8 @@ pub struct Inlining<'a> {
     pub in_macro_result: bool,
     /// The refusals of the definitions in package clauses whose inline calls did not expand.
     pub refusals: Vec<Unsupported>,
+    /// The reason of each macro expansion refused, by the span of its splice.
+    pub macro_refusals: Vec<(Span, String)>,
 }
 
 impl AsMut<Tpd> for Inlining<'_> {
@@ -191,6 +193,7 @@ impl<'a> Inlining<'a> {
             scopes: Vec::new(),
             in_macro_result: false,
             refusals: Vec::new(),
+            macro_refusals: Vec::new(),
         }
     }
 }

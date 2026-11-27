@@ -604,6 +604,17 @@ object Searches:
     val (first, again) = (m.paramSymss.flatten, m.paramSymss.flatten)
     val decls = TypeRepr.of[T].typeSymbol.declarations.count(d => first.contains(d))
     Expr(s"${first.map(_.name).mkString(",")} same=${first == again} declared=$decls")
+
+object TypeHoles:
+  inline def applied[F[_]]: String = ${ appliedImpl[F] }
+  def appliedImpl[F[_]](using Quotes, Type[F]): Expr[String] = Expr(Type.show[F[Int]])
+
+  inline def localType[A](a: A): String = ${ localTypeImpl[A]('a) }
+  def localTypeImpl[A](a: Expr[A])(using Quotes, Type[A]): Expr[String] =
+    type X
+    given Type[X] = Type.of[A].asInstanceOf[Type[X]]
+    val x = a.asExprOf[X]
+    '{ $x.toString }
 @JavaAnnot(c = 1, a = 2) class Retired
 @JavaAnnot(a = 2) class Retiring
 
