@@ -23,8 +23,23 @@ impl ViewSearch<'_> {
     /// numeric upper bound of a type parameter, first if `widen`, the wildcards of its type captured where that fits, before trying it uncaptured;
     /// never captured for a by-name parameter (dotty's `captureWildcardsCompat` before the view
     /// search in `adapt`, which a by-name parameter fails by `checkNoWildcardCaptureForCBN`); the result
-    /// constrained by the goal first (dotty's `constrainResult`).
+    /// constrained by the goal first (dotty's `constrainResult`). A rejected candidate leaves no
+    /// diagnostics, as a lossy widening of the constant.
     pub fn try_conversion(
+        &self,
+        t: &mut Typer<'_>,
+        c: Candidate,
+        widen: bool,
+    ) -> Result<TNodeId, &'static str> {
+        let reported = t.diags.items.len();
+        let tried = self.applied_conversion(t, c, widen);
+        if tried.is_err() {
+            t.diags.items.truncate(reported);
+        }
+        tried
+    }
+
+    fn applied_conversion(
         &self,
         t: &mut Typer<'_>,
         c: Candidate,
