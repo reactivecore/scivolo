@@ -19,6 +19,7 @@ mod export_nested;
 mod export_overrides;
 mod export_proxies;
 mod export_targets;
+mod exported_annotations;
 mod exporters;
 mod global_names;
 mod globals;
@@ -58,7 +59,8 @@ const JS_NAME: &str = "scala.scalajs.js.annotation.JSName";
 const LOAD_SPECS: [(&str, &str); 3] =
     [(JS_GLOBAL, "JSGlobal"), (JS_IMPORT, "JSImport"), (JS_GLOBAL_SCOPE, "JSGlobalScope")];
 
-/// Reports the errors of `PrepJSInterop` on the definitions of unit `root`: `@js.native` on a
+/// Reports the errors of `PrepJSInterop` on the definitions of unit `root`, after removing the JS
+/// annotations of its export forwarders: `@js.native` on a
 /// local class or one not extending `js.Any`, the load spec annotations of native JS types, vals
 /// and defs (`checkJSNativeDefinition`, `checkJSNativeLoadSpecOf`) and on other definitions
 /// (`checkJSNativeSpecificAnnotsOnNonJSNative`), native vals and defs outside static Scala
@@ -71,13 +73,18 @@ pub fn check(l: &mut Lower, root: TNodeId) -> Result<()> {
         if let Tree::TypeDef { .. } | Tree::ValDef { .. } | Tree::DefDef { .. } = l.tpd.tree(t)
             && let Some(s) = l.tpd.sym(t)
             && (l.u.is_class(s) || !matches!(l.tpd.tree(t), Tree::TypeDef { .. }) && !l.u.is_module(s))
-            && !crate::phases::getters::is_setter(l, s)
         {
             out.push((t, s));
         }
         out
     });
+    for &(_, s) in &defs {
+        exported_annotations::strip(l, s);
+    }
     for (t, s) in defs {
+        if crate::phases::getters::is_setter(l, s) {
+            continue;
+        }
         let at = l.tpd.span(t);
         js_names::check_internal(l, s);
         match (l.u.is_annotated(s, JS_NATIVE), l.u.is_class(s)) {

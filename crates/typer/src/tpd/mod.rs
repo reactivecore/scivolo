@@ -241,6 +241,13 @@ impl Tpd {
         self.annotations.entry(sym).or_default().push(annot);
     }
 
+    /// Removes annotation tree `annot` from those recorded for definition `sym`.
+    pub fn remove_annotation(&mut self, sym: SymbolId, annot: TNodeId) {
+        if let Some(annots) = self.annotations.get_mut(&sym) {
+            annots.retain(|&a| a != annot);
+        }
+    }
+
     /// Records `t` as a tree read from the TASTy of library definition `sym`.
     pub fn mark_read_from(&mut self, t: TNodeId, sym: SymbolId) {
         self.read_from.insert(t, sym);

@@ -32,6 +32,16 @@ impl Universe {
         self.annotations(sym).iter().any(|&c| self.full_name(c) == full)
     }
 
+    /// Removes the annotations of class `class` recorded for `sym`, with their string arguments
+    /// and meta-annotations.
+    pub fn remove_annotation(&mut self, sym: SymbolId, class: SymbolId) {
+        if let Some(classes) = self.annotations.get_mut(&sym) {
+            classes.retain(|&c| c != class);
+        }
+        self.annotation_strings.remove(&(sym, class));
+        self.annotation_metas.remove(&(sym, class));
+    }
+
     /// Records one more annotation with arguments of class `class` on `sym`, a symbol defined
     /// outside TASTy, with `arg` if a string literal is its only argument.
     pub fn annotate_string(&mut self, sym: SymbolId, class: SymbolId, arg: Option<String>) {
