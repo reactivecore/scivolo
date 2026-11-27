@@ -793,3 +793,11 @@ trait Reprs:
 object ReprQuotes:
   def lifted[R[_]: Type](sym: Expr[Reprs { type Repr[X] = R[X] }], x: Expr[Int])(using Quotes): Expr[R[Int]] =
     '{ $sym.int($x).asInstanceOf[R[Int]] }
+
+@scala.annotation.experimental
+object PolyHoles:
+  import scala.language.experimental.quotedPatternsWithPolymorphicFunctions
+  inline def firstOf(inline f: Any): String = ${ firstOfImpl('f) }
+  def firstOfImpl(f: Expr[Any])(using Quotes): Expr[String] = f match
+    case '{ [A] => (x: A, y: A) => $b[A](x, y): A } => '{ $b[String]("first", "second") }
+    case _ => Expr("not matched")

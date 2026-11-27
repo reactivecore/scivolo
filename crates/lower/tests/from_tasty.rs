@@ -43,6 +43,7 @@ const ACCEPTED: &[(&str, &[Mask])] = &[
     ("macrolib.Members", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.MemberTypeTags", &[Mask::FreshNumbers]),
     ("macrolib.Parameterless", &[Mask::Columns]),
+    ("macrolib.PolyHoles", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.Returns", &[Mask::Columns]),
     ("macrolib.Rpc", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.Searches", &[Mask::FreshNumbers, Mask::Columns, Mask::QuoteEncoding]),

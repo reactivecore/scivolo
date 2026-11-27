@@ -13,8 +13,9 @@ use tasty::defn::PATTERNS;
 use tasty::{Flags, Kind, SymbolId, Type};
 use typer::tpd::{TNodeId, Tree};
 
-/// Makes each splice pattern of quote pattern body `body` a hole, `patternHole[T]`, or
-/// `higherOrderHole[T](args)` with arguments; the patterns of the splices in tree order (dotty's
+/// Makes each splice pattern of quote pattern body `body` a hole, `patternHole[T]`,
+/// `higherOrderHole[T](args)` with arguments, or `higherOrderHoleWithTypes[T, KCons[A, ...]](args)`
+/// with type arguments too; the patterns of the splices in tree order (dotty's
 /// `splitQuotePattern`).
 pub fn split(l: &mut Lower, body: TNodeId) -> Result<Vec<TNodeId>> {
     let (mut patterns, mut todo) = (Vec::new(), vec![body]);
@@ -53,10 +54,12 @@ pub fn split(l: &mut Lower, body: TNodeId) -> Result<Vec<TNodeId>> {
                 applied_to_seq(l, hole, &args)
             }
             (false, _) => {
-                let typeargs: Vec<_> = typeargs.iter().map(|&a| l.tpd.tpe(a)).collect();
-                let pairs = super::nested_pairs(l, &typeargs);
+                let pairs = nested_pairs_tree(l, &typeargs);
                 let hole = runtime(l, PATTERNS, "higherOrderHoleWithTypes", none);
-                let hole = poly_call(l, hole, &[tpe, pairs], none);
+                let hole = poly_call(l, hole, &[tpe, l.tpd.tpe(pairs)], none);
+                let Tree::TypeApply { fun, args: targs } = *l.tpd.tree(hole) else { unreachable!() };
+                let targs = l.tpd.list(&[l.tpd.items(targs)[0], pairs]);
+                l.tpd.get_mut(hole).tree = Tree::TypeApply { fun, args: targs };
                 applied_to_seq(l, hole, &args)
             }
         };
@@ -108,6 +111,19 @@ pub fn with_bindings(l: &mut Lower, body: TNodeId, bindings: &[TNodeId], owner: 
     let block = l.block(&defs, body, Span::NONE);
     l.tpd.get_mut(block).tpe = Some(tpe);
     l.positioned(block)
+}
+
+/// The type tree `KCons[T1, KCons[..., KNil]]` of type trees `trees` (dotty's
+/// `hkNestedPairsTypeTree`), which the matcher unrolls into the type variables a hole captures.
+fn nested_pairs_tree(l: &mut Lower, trees: &[TNodeId]) -> TNodeId {
+    let types: Vec<_> = trees.iter().map(|&t| l.tpd.tpe(t)).collect();
+    let tpe = super::nested_pairs(l, &types);
+    let Some((&head, rest)) = trees.split_first() else { return l.type_tree(tpe, Span::NONE) };
+    let cons = l.u.applied(tpe).map(|(c, _)| c).expect("KCons");
+    let tpt = l.type_tree(cons, Span::NONE);
+    let tail = nested_pairs_tree(l, rest);
+    let args = l.tpd.list(&[head, tail]);
+    l.tpd.node(Tree::AppliedTypeTree { tpt, args }, Span::NONE, Some(tpe), None)
 }
 
 /// Annotation class `name` of object `scala.quoted.runtime.Patterns`.
