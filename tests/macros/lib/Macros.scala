@@ -624,3 +624,9 @@ object CapturedRefs:
     case '{ type t; def r(a: `t`): String = $x(a): String; $y(r): String } => '{ ${ Expr(x.show) } }
     case '{ type t; type u; ($ls: List[`t`]).map[`u`]($f) } => '{ ${ Expr(ls.show + f.show) } }
     case _ => e
+
+@scala.annotation.experimental
+object ErasedQuotes:
+  import scala.language.experimental.erasedDefinitions
+  inline def zero(i: Int): Int = ${ zeroImpl('{ i }) }
+  def zeroImpl(erased i: Expr[Int])(using Quotes): Expr[Int] = '{ 0 }
