@@ -202,6 +202,9 @@ fn push_children(
     pass: Pass,
     todo: &mut Vec<Step>,
 ) {
+    if let Some(arg) = staged_arg(typer, t) {
+        return todo.push((arg, owner, inlined));
+    }
     let (tpd, u) = (&typer.tpd, &*typer.u);
     let but = |left_out: Option<TNodeId>, inlined: bool, todo: &mut Vec<Step>| {
         let children = tpd.owned_children(t, owner).filter(|&(c, _)| Some(c) != left_out);
@@ -214,6 +217,19 @@ fn push_children(
         Tree::Template { self_, .. } if !inlined && u.is_module_class(owner) => but(self_, inlined, todo),
         Tree::Import { expr, .. } => todo.push((expr, owner, inlined)),
         _ => but(None, inlined, todo),
+    }
+}
+
+/// The argument of call `t` of `scala.quoted.runtime.Expr.quote` or `splice`, which dotty's typed
+/// tree holds as a `Quote` or `Splice` of it alone.
+fn staged_arg(typer: &Typer, t: TNodeId) -> Option<TNodeId> {
+    let Tree::Apply { fun, args } = *typer.tpd.tree(t) else { return None };
+    let m = typer.tpd.sym(typer.tpd.meth_part(fun))?;
+    let staged =
+        typer.is_staging_method(m) && matches!(typer.u.symbol(m).name.as_str(), nme::QUOTE | nme::SPLICE);
+    match typer.tpd.items(args) {
+        &[arg] if staged => Some(arg),
+        _ => None,
     }
 }
 
