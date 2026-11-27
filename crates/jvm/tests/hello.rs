@@ -101,6 +101,11 @@ fn structural_members_of_a_type_parameter_s_bound_are_called() {
 }
 
 #[test]
+fn implicit_candidates_complete_the_members_their_refinements_name() {
+    runs_on_the_jvm("givenclassmembers", "givenclassmembers");
+}
+
+#[test]
 fn several_can_equal_givens_of_the_library_take_one() {
     runs_on_the_jvm("canequalgivens", "canequalgivens");
 }
