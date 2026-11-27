@@ -1,7 +1,7 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/core/Denotations.scala
 //   compiler/src/dotty/tools/dotc/core/Types.scala
-//! Abstract type members as a subclass of their owner overrides them.
+//! Members as a subclass of their owner overrides them.
 
 use super::{Type, TypeId};
 use crate::tags::PRIVATE;
@@ -21,6 +21,25 @@ impl Universe {
             }
         }
         None
+    }
+
+    /// Determines the value or abstract type a reference to `s` means on its new prefix `q`
+    /// (dotty's `NamedType.withPrefix`): the member of that name of `q`, as the `val a` of an
+    /// object overriding `a` of its parent, or `type Seq = String` of `class Join` on `Join.this`
+    /// overriding `type Seq` of its parent, also by an opaque type; a private one, an opaque
+    /// type, a type on another prefix than a `this`, or one without such a member stays `s`.
+    pub fn member_on_prefix(&mut self, q: TypeId, s: SymbolId) -> SymbolId {
+        let kind = self.symbol(s).kind;
+        let abstract_type = kind == Kind::Type
+            && matches!(self.ty(q), Type::This(_))
+            && !self.symbol(s).is_opaque()
+            && self.alias_of(s).is_none();
+        if !(kind == Kind::Val || abstract_type) || self.symbol(s).flags.has(PRIVATE) {
+            return s;
+        }
+        let name = self.interned_name(s);
+        let found = self.resolve(q, name, kind == Kind::Type);
+        found.filter(|&m| self.symbol(m).kind == kind).unwrap_or(s)
     }
 
     /// Intersects the bounds of abstract type member `s` and of the abstract types overriding
