@@ -20,10 +20,9 @@ use crate::tpd::TNodeId;
 use syntax::ast::Span;
 use tasty::{SymbolId, TypeId};
 
-/// How deep implicit arguments of implicit arguments may nest.
-const MAX_DEPTH: u32 = 16;
-/// How many candidates one search may try, nested searches included.
-pub const MAX_TRIES: u32 = 4000;
+/// How deep implicit arguments of implicit arguments may nest. Temporary: dotty has no such
+/// limit; it stands in for the divergence cases the check misses until #147 ports them.
+const MAX_DEPTH: u32 = 64;
 /// The failure of a search that finds several candidates, none ranking above the others.
 pub const AMBIGUOUS: &str = "ambiguous implicit arguments";
 /// The refusal of a sole success beside a candidate lacking a nested argument, with type variables.
@@ -125,9 +124,6 @@ impl ImplicitSearch {
         let (pt, ctx) = (self.pt, self.ctx);
         if self.depth > MAX_DEPTH {
             return Err("implicit search too deep");
-        }
-        if self.depth == 0 && t.history.open.is_empty() {
-            t.history.budget = MAX_TRIES;
         }
         if let Some(found) = self.recursive_ref(t)? {
             return Ok(found);

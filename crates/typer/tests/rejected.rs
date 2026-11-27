@@ -1268,3 +1268,21 @@ fn overrides_of_objects_and_concrete_inline_methods_are_e164_errors() {
         &[],
     );
 }
+
+#[test]
+fn diverging_implicits_the_divergence_check_misses_stop_at_a_depth() {
+    check(
+        &[(
+            "trait Monad[F[_]] { def foo[A](fa: F[A]): Unit = {} }
+class Bla[F[_], A]
+object Test {
+  type Id[A] = A
+  val bla: Bla[Id, Unit] = ???
+  implicit def blaMonad[F[_]: Monad, S]: Monad[({type L[X] = Bla[F, X]})#L] = ???
+  blaMonad.foo(bla)
+}\n",
+            "unsupported implicit search too deep",
+        )],
+        &[],
+    );
+}
