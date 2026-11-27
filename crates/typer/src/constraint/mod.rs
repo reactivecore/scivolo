@@ -52,6 +52,8 @@ pub struct Constraint {
     declared: Vec<(TypeId, TypeId)>,
     /// The variables with declared bounds.
     declared_vars: rustc_hash::FxHashSet<u32>,
+    /// The pairs `(v, w)` of a variable `v` and an older one `w` that is its declared lower bound.
+    declared_lower_vars: rustc_hash::FxHashSet<(u32, u32)>,
     /// The variables whose lower bound `Nothing` counts as a lower bound (dotty's
     /// `notExactlyNothing` of `IsFullyDefinedAccumulator.improve`).
     bottom_bounded: rustc_hash::FxHashSet<u32>,
@@ -223,6 +225,7 @@ impl TypeVars for Constraint {
         if u.var(lo) == Some(v) {
             return true;
         }
+        let lo = self.without_self(u, lo, v, true);
         let lo = lambda_params::avoid_lambda_params(u, lo, true).filter(|&t| self.kind_compatible(u, v, t));
         let Some(lo) = lo else { return false };
         let lo = self.without_wildcards(u, lo, e.at);
@@ -236,9 +239,9 @@ impl TypeVars for Constraint {
         let incoming_union = matches!(u.ty(lo), Type::Or(_, _, false));
         let (lo, unchecked) = if let Some(joined) = u.atoms_lub(e.lo, lo) {
             (joined, lo)
-        } else if u.is_subtype(lo, e.lo) {
+        } else if self.is_below_lower(u, lo, e.lo) {
             (e.lo, e.lo)
-        } else if u.is_subtype(e.lo, lo) {
+        } else if self.is_below_lower(u, e.lo, lo) {
             (lo, lo)
         } else {
             let lub = u.lub(e.lo, lo);

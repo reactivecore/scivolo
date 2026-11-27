@@ -262,3 +262,4 @@ valueornothing
 narrowedthis
 selfsuper
 mixinlazyfence
+getclasstypevar

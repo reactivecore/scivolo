@@ -162,8 +162,11 @@ impl Typer<'_> {
                 }
                 _ => within(self, arg, hi),
             };
-            let lower = |t: &mut Self, lo: TypeId| match var {
-                Some(v) if t.u.dealias(lo) != lo && t.open_vars(lo).is_empty() => {
+            let lower = |t: &mut Self, lo: TypeId| match (var, t.u.var(lo)) {
+                (Some(v), Some(w)) if !args.contains(&lo) && t.constraint.is_pending(w) => {
+                    t.constraint.add_declared_lower_var(t.u, v, w)
+                }
+                (Some(v), _) if t.u.dealias(lo) != lo && t.open_vars(lo).is_empty() => {
                     t.constraint.add_lower(t.u, v, lo)
                 }
                 _ => within(t, lo, arg),
