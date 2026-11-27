@@ -114,7 +114,7 @@ impl Typer<'_> {
                 self.levels.enter(ctx.level, &text, sym);
             }
             let bounds = self.tpd.tpe(*a);
-            let info = self.with_pattern_param_bounds(bounds, (alias, i), &params);
+            let info = self.with_pattern_param_bounds((bounds, tycon), (alias, i), &params);
             self.u.set_info(sym, info);
             let tpe = self.u.intern_type(Type::Sym(None, sym));
             let span = self.tpd.span(*a);

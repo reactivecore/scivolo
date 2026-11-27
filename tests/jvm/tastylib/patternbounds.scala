@@ -16,3 +16,14 @@ object Kinds:
   type F[X] = X match
     case Box[t, u] => t
     case Option[a] => a
+
+class Outer[X]:
+  class Inner[T <: X](val t: T)
+  type Seq[T <: X] = List[T]
+
+object Nested:
+  val o = new Outer[String]
+  def f(a: Any): Int = a match
+    case i: o.Inner[t] => i.t.length
+    case s: o.Seq[t] @unchecked => s.headOption.fold(0)(_.length)
+    case _ => 0

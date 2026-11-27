@@ -3,37 +3,59 @@
 //   compiler/src/dotty/tools/dotc/core/TypeComparer.scala
 
 use super::Typer;
-use tasty::{SymbolId, Type, TypeId};
+use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
-    /// Intersects the bounds `bounds` of the `i`th type argument of a pattern's type constructor
-    /// with those of its type parameter: of the class with type parameters `params`, else of the
-    /// type lambda that `alias` stands for. Bounds of the parameter contained in `bounds` and
-    /// referring to no parameter are kept whole but a Java class's, whose `Nothing` is the one of
-    /// the typer (dotty's `TypeBounds.&` of `mapPatternBounds`).
+    /// Intersects the bounds `bounds` of the `i`th type argument of the pattern's type
+    /// constructor `tycon` with those of its type parameter as seen from `tycon`'s prefix: of the
+    /// class with type parameters `params`, else of the type lambda that `alias` stands for.
+    /// Bounds of the parameter contained in `bounds` and referring to no parameter are kept whole
+    /// but a Java class's, whose `Nothing` is the one of the typer (dotty's `tparamBounds` and
+    /// `TypeBounds.&` of `mapPatternBounds`).
     pub fn with_pattern_param_bounds(
         &mut self,
-        bounds: TypeId,
+        (bounds, tycon): (TypeId, TypeId),
         (alias, i): (Option<SymbolId>, usize),
         params: &[SymbolId],
     ) -> TypeId {
         let param = params.get(i).copied();
         let declared = match (alias, param) {
-            (Some(c), _) => self.lambda_param_bounds(c, i),
-            (None, Some(p)) if !self.is_java_member(p) => {
+            (Some(c), _) => self.lambda_param_bounds(c, i).map(|d| self.seen_from_prefix(d, tycon, c)),
+            (None, Some(p)) => {
                 self.complete(p);
-                Some(self.u.info(p)).filter(|&info| !self.refers_to(info, params))
+                let info = self.u.info(p);
+                let owner = self.u.symbol(p).owner.unwrap_or(p);
+                Some(self.seen_from_prefix(info, tycon, owner))
             }
-            (None, _) => None,
+            (None, None) => None,
         };
-        if let (Some(declared), Some((lo, hi))) = (declared, self.u.bounds(bounds))
-            && let Some((plo, phi)) = self.u.bounds(declared)
+        let Some(declared) = declared else { return bounds };
+        let whole = alias.is_some() || param.is_some_and(|p| !self.is_java_member(p));
+        if whole
+            && !self.refers_to(declared, params)
+            && let (Some((lo, hi)), Some((plo, phi))) = (self.u.bounds(bounds), self.u.bounds(declared))
             && self.types().frozen_conforms(lo, plo)
             && self.types().frozen_conforms(phi, hi)
         {
             return declared;
         }
-        self.with_param_bounds(bounds, param, params)
+        match alias {
+            Some(_) => bounds,
+            None => self.intersect_bounds(bounds, declared, params),
+        }
+    }
+
+    /// Determines type `t` of a member of `c` as seen from the prefix of type constructor `tycon`,
+    /// `c` a member of a class.
+    fn seen_from_prefix(&mut self, t: TypeId, tycon: TypeId, c: SymbolId) -> TypeId {
+        let prefix = match *self.u.ty(tycon) {
+            Type::Sym(Some(p), _) | Type::TypeRef(p, _) => p,
+            _ => return t,
+        };
+        match self.u.symbol(c).owner {
+            Some(owner) if self.u.symbol(owner).kind == Kind::Class => self.u.as_seen_from(t, prefix, owner),
+            _ => t,
+        }
     }
 
     /// Intersects bounds `bounds` with those of type parameter `param` that refer to none of
@@ -45,11 +67,16 @@ impl Typer<'_> {
         param: Option<SymbolId>,
         params: &[SymbolId],
     ) -> TypeId {
-        let (Some(param), Some((lo, hi))) = (param, self.u.bounds(bounds)) else {
-            return bounds;
-        };
+        let Some(param) = param else { return bounds };
         self.complete(param);
         let info = self.u.info(param);
+        self.intersect_bounds(bounds, info, params)
+    }
+
+    /// Intersects bounds `bounds` with the parts of parameter bounds `info` that refer to none of
+    /// `params`.
+    fn intersect_bounds(&mut self, bounds: TypeId, info: TypeId, params: &[SymbolId]) -> TypeId {
+        let Some((lo, hi)) = self.u.bounds(bounds) else { return bounds };
         let Some((plo, phi)) = self.u.bounds(info) else { return bounds };
         let b = self.u.defn();
         let (any, nothing) = (b.any, b.nothing);
