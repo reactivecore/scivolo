@@ -31,6 +31,7 @@ impl Typer<'_> {
         let sel = self.typed(selector, Pt::Any, ctx);
         let repeated = self.tpd.sym(sel).and_then(|s| self.syms.repeated_params.get(&s).copied());
         let sel_tpe = self.tpd.tpe(sel);
+        self.complete_named_type_members(sel_tpe, sel_tpe);
         let sel_tpe = match self.fully_defined_as(sel_tpe, true) {
             Ok(t) => t,
             Err(what) => return self.unsupported(id, what),
