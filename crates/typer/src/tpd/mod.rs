@@ -188,6 +188,7 @@ impl Tpd {
         made_in_call
     }
 
+    /// Tells whether `id` is a macro's result marked by `mark_spliced_in_call`.
     pub fn is_spliced_in_call(&self, id: TNodeId) -> bool {
         self.spliced_in_call.contains(&id)
     }
