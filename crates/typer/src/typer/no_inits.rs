@@ -13,8 +13,12 @@ use tasty::SymbolId;
 impl Typer<'_> {
     /// Whether statement `s` of a class body initializes nothing (dotty's `defKind` has `NoInits`):
     /// a synthetic companion object counts as part of its class, an extension method does not;
-    /// in a unit behaving as the Scala 2 library, neither do a class and a concrete method.
+    /// in a unit behaving as the Scala 2 library, neither do a class and a concrete method; nor
+    /// does a pattern definition, as `val a, b: T`.
     fn is_no_init_member(&self, s: NodeId) -> bool {
+        if self.ast.get(s).attrs.contains(syntax::ast::Attrs::PATTERN_VAR) {
+            return false;
+        }
         match *self.ast.tree(s) {
             Tree::Empty | Tree::Import { .. } => true,
             Tree::TypeDef { rhs, .. } => !self.scala2 || !matches!(self.ast.tree(rhs), Tree::Template { .. }),

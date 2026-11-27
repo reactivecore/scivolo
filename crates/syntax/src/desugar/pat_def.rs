@@ -76,7 +76,6 @@ impl Desugar<'_> {
             },
         };
         let span = self.ast.span(original);
-        let rhs = rhs.unwrap_or_else(|| self.ast.node(Tree::Empty));
         if let Some((id, tpt)) = self.id_pattern(pat) {
             let id = if self.is_wildcard_ident(id) {
                 let name = TName { name: self.fresh.next(self.names, "_$"), is_type: false };
@@ -84,8 +83,9 @@ impl Desugar<'_> {
             } else {
                 id
             };
-            return self.derived_val_def(span, id, tpt, Some(rhs), mods);
+            return self.derived_val_def(span, id, tpt, rhs, mods);
         }
+        let rhs = rhs.unwrap_or_else(|| self.ast.node(Tree::Empty));
         let (lowering, variables) = self.lowering(pat, rhs, given_allowed);
         let lowered = match lowering {
             Lowering::SimpleTuple => rhs,
