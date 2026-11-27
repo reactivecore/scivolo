@@ -8,6 +8,7 @@ use super::{QuoteSource, Refusal, TreePickler};
 use crate::tpd::{TNodeId, Tree as T};
 use rustc_hash::{FxHashMap, FxHashSet};
 use syntax::ast::Span;
+use tasty::tags::MACRO;
 use tasty::write::{Addr, PositionsBuffer};
 
 /// The first id of the trees registered that have no node.
@@ -68,7 +69,7 @@ impl TreePickler<'_> {
                     None => Some(0),
                 },
             };
-            let in_library = own.is_some_and(|i| i > 0);
+            let in_library = own.is_some_and(|i| i > 0) || (other && self.file.is_some() && own.is_some());
             let key = self.tpd.copy_of(t).unwrap_or(t).index() as u32;
             let at = self.buf.addr_of_tree(key).map(|a| a.0);
             while let Some(&(_, addr, span)) = synthetic.last().filter(|&&(next, _, _)| Some(next) == at) {
@@ -96,7 +97,7 @@ impl TreePickler<'_> {
                 out.span(addr, source.tasty_span(span, false)?);
             }
             let current = if span.exists() { own } else { current };
-            let library = match self.inline_source(t) {
+            let library = match self.inline_source(t, &source.path) {
                 Some(path) => Some(path_index(&mut paths, path)),
                 None => library,
             };
@@ -142,13 +143,16 @@ impl TreePickler<'_> {
         }
     }
 
-    /// The source path of the library inline method whose expansion `t` is, if it is one.
-    fn inline_source(&self, t: TNodeId) -> Option<String> {
+    /// The source path of the library inline method whose expansion `t` is, if it is one; `own`
+    /// for a macro's, whose trees dotty makes in the source of the call.
+    fn inline_source(&self, t: TNodeId, own: &str) -> Option<String> {
         let T::Inlined { call: Some(mut call), .. } = *self.tpd.tree(t) else { return None };
         while let T::Apply { fun, .. } | T::TypeApply { fun, .. } = *self.tpd.tree(call) {
             call = fun;
         }
-        self.u.source_path(self.tpd.sym(call)?)
+        let method = self.tpd.sym(call)?;
+        let path = self.u.source_path(method)?;
+        Some(if self.u.symbol(method).flags.has(MACRO) { own.to_owned() } else { path })
     }
 
     /// The addresses of the trees of the annotations pickled in types that lie outside `root`

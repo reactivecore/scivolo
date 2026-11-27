@@ -510,6 +510,26 @@ fn selectable_fields_read_from_tasty() {
     assert_eq!(String::from_utf8_lossy(&run.stdout), "a\nrow.id row.label\n");
 }
 
+/// The call of a transparent inline macro of tests/jvm/tastylib/macrolib.jar, dotty's classes of
+/// macrolib/, pickles as dotty's in tests/jvm/tastylib/macrocalls.scala: its trace selects the
+/// macro's class from its package, and the trees the macro makes lie in the caller's source.
+#[test]
+fn library_macro_calls_pickle_as_dotty_s() {
+    let out = root().join("tmp/jvm-test/macrocalls");
+    let _ = std::fs::remove_dir_all(&out);
+    let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
+        .current_dir(root())
+        .args(["--cp", "tests/jvm/tastylib/macrolib.jar", "-d"])
+        .arg(&out)
+        .arg("tests/jvm/tastylib/macrocalls.scala")
+        .output()
+        .expect("running scivolo-jvm");
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let ours = std::fs::read(out.join("th/Use.tasty")).expect("our TASTy");
+    let theirs = std::fs::read(root().join("tests/jvm/tastylib/macrocalls-Use.tasty")).expect("dotty's");
+    assert!(trees_and_flags(&ours) == trees_and_flags(&theirs), "Use.tasty differs from dotty's");
+}
+
 /// scala-cli 3.9.0 compiles tests/jvm/tastylib/user.scala against the jar, and the result runs
 /// on `java -Xverify:all`, when both are on the PATH.
 #[test]
