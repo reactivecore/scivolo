@@ -55,9 +55,8 @@ projects built with the sbt plugin in [docs/tested.md](docs/tested.md).
 - **VM:** Scala Native's unit tests pass, but for three behind known gaps.
 - **Own frontend:** dotty's `tests/run` and `tests/run-macros` pass through parser, typer,
   lowering and VM wherever Scala Native runs them, but for a few the typer refuses.
-- **JVM backend:** dotty's `tests/run` pass on `java -Xverify:all`, but for two the typer
-  refuses; of `tests/run-macros` most pass, the rest refused where a macro implementation read
-  from TASTy uses a construct the macro VM cannot lower yet (#406).
+- **JVM backend:** dotty's `tests/run` and `tests/run-macros` pass on `java -Xverify:all`, but
+  for a few the typer refuses: run-macros that need a macro run inside a macro run (#421).
 - **Scala 3 from source:** `scivolo-jvm` builds Scala 3's standard library and compiler from
   their sources without any Scala tool or jar
   ([examples/bootstrap-scala-compiler](examples/bootstrap-scala-compiler/README.md)); that

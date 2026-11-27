@@ -1461,24 +1461,25 @@ Results:
 
 | Outcome | tests/run | tests/run-macros |
 |---|---:|---:|
-| passed | 1695 | 278 |
+| passed | 1695 | 315 |
 | wrong output | 0 | 0 |
 | verify error | 0 | 0 |
 | linkage error | 0 | 0 |
-| crashed | 0 | 1 |
+| crashed | 0 | 0 |
 | timeout | 0 | 0 |
 | frontend crashed | 0 | 0 |
 | jvm refused | 0 | 0 |
-| lowering refused | 0 | 12 |
-| typer refused | 2 | 29 |
+| lowering refused | 0 | 0 |
+| typer refused | 2 | 5 |
 | skipped | 14 | 1 |
 | **total** | **1711** | **321** |
 
 - **Typer refused (run):** `i13332shapeless`, as in the VM's report.
-- **run-macros:** a macro implementation of an earlier group is lowered from its
-  TASTy for the VM (ADR 0130); the refusals are constructs that lowering does not support yet
-  (`return`, `super`, type trees, unknown members, references captured by quotes), listed in
-  #406. The 320 recorded before came from a retry on a Scala Native build, since removed.
+- **Typer refused (run-macros):** a macro implementation of an earlier group is lowered from
+  its TASTy for the VM (ADR 0130). `quoted-liftable-derivation-macro`, `-2` and
+  `quoted-ToExpr-derivation-macro` call a macro inside such an implementation, and `annot-gen2`
+  expands a macro annotation there; both need a macro run during a macro run (#421).
+  `annot-java-tree` needs `java.lang.SuppressWarnings`, which Scala Native's javalib lacks.
 - **Tests with Java sources:** all pass.
 - **Difference from dotty (open, not accepted):** a macro runs in the VM over Scala Native's
   library, so a macro implementation that reads the platform (`System.getProperty`,
