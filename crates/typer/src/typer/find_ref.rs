@@ -133,17 +133,10 @@ impl Typer<'_> {
                                 (true, false) => return Err("constructor proxy and an imported term"),
                                 _ => {}
                             }
-                            let Some(outer) = self.levels.outer(l) else { return Err("constructor proxy") };
-                            return match self.find_ref(name.text, false, Ctx { level: outer, ..ctx }) {
-                                Ok(Some(f)) if self.shadows_proxy(&f, ctx) => {
-                                    Err("constructor proxy shadowing a term")
-                                }
-                                Ok(_)
-                                | Err("constructor proxy" | "constructor proxy of an exported class") => {
-                                    Err("constructor proxy")
-                                }
-                                Err(what) => Err(what),
-                            };
+                            let outer = self.levels.outer(l);
+                            let found =
+                                outer.map(|o| self.find_ref(name.text, false, Ctx { level: o, ..ctx }));
+                            return self.proxy_or_shadowed(found, ctx);
                         }
                         level = self.levels.outer(l);
                         continue;
@@ -213,8 +206,10 @@ impl Typer<'_> {
                         if classes.iter().any(|&s| self.is_exported_class(s)) {
                             return Err("constructor proxy of an exported class");
                         }
-                        if prev.is_none() {
-                            self.imported_proxy(l, &classes, name, prec, ctx)?;
+                        if prev.is_none()
+                            && let Some(shadowed) = self.imported_proxy(l, &classes, name, prec, ctx)?
+                        {
+                            return Ok(Some(shadowed));
                         }
                         unimported.extend(self.unimported(i));
                     }
