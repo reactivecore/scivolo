@@ -126,15 +126,14 @@ impl<'a> Inlining<'a> {
                 c
             }
         });
-        if let Some(e) = failed {
-            return Err(e);
-        }
+        failed.map_or(Ok(()), Err)?;
         if let T::Inlined { call: c, .. } = &mut self.tpd.get_mut(copy).tree {
             *c = call;
         }
         if is_class_def {
             self.note_inits(copy);
         }
+        self.retype_copy(t, copy);
         self.fold_constants(copy);
         self.tpd.mark_if_unchanged(t, copy);
         Ok(copy)

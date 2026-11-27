@@ -66,6 +66,7 @@ mod transparent;
 mod tuple_intrinsics;
 mod type_checks;
 mod type_eval;
+mod typed_copier;
 mod unapply_fun;
 mod unused;
 
