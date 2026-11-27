@@ -37,6 +37,7 @@ impl Typer<'_> {
                 flags.or(f::TYPE_PARAM).to_type_flags(),
             );
             self.syms.by_tree.insert(p, s);
+            self.syms.param_trees.insert(s, p);
             self.kind_projector_qmark(p);
             self.levels.enter(level, &text, s);
             self.syms.pending_types.insert(s, PendingType::LambdaParam(p, lctx));
