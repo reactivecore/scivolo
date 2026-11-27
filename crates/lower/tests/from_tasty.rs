@@ -41,6 +41,7 @@ const ACCEPTED: &[(&str, &[Mask])] = &[
     ("macrolib.LhReflect", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.Macros", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.Members", &[Mask::FreshNumbers, Mask::Columns]),
+    ("macrolib.MemberTypeTags", &[Mask::FreshNumbers]),
     ("macrolib.Parameterless", &[Mask::Columns]),
     ("macrolib.Returns", &[Mask::Columns]),
     ("macrolib.Rpc", &[Mask::FreshNumbers, Mask::Columns]),

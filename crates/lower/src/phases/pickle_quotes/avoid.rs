@@ -136,11 +136,10 @@ fn avoided_ref(u: &mut Universe, t: TypeId, v: i8) -> Approx {
     if static_path {
         return Approx::Exact(t);
     }
-    if prefix.is_some()
-        && let Some(alias) = u.referenced_alias(t)
-    {
+    if let Some(alias) = prefix.and_then(|_| u.referenced_alias(t)) {
         return avoided_at(u, alias, v);
     }
+    let s = s.or_else(|| u.resolve_ref(t));
     let Some(s) = s.filter(|&s| matches!(u.symbol(s).kind, Kind::Type | Kind::TypeParam)) else {
         return Approx::Exact(children_avoided(u, t, v));
     };

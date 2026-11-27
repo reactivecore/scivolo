@@ -759,3 +759,16 @@ trait ContextLift[T]:
 
 class IntContextLift extends ContextLift[Int]:
   def lifted(x: Int): Int ?=> Int = x + summon[Int]
+
+trait Lifts[T]:
+  type Underlying
+  def toExpr(x: T): Expr[Underlying]
+
+object MemberTypeTags:
+  given [U]: Lifts[Expr[U]] = new Lifts[Expr[U]]:
+    type Underlying = U
+    def toExpr(x: Expr[U]): Expr[U] = x
+  def shown(x: Any): String = x.toString
+  def lifted[T](x: T)(using e: Lifts[T])(using underlyingTag: Type[e.Underlying])(using Quotes): Expr[String] =
+    val underlying: Expr[e.Underlying] = e.toExpr(x)
+    '{ shown($underlying) }
