@@ -2,7 +2,9 @@
 //! or abstract type defines.
 
 use super::{Flags, Kind, SymbolId, Universe};
-use crate::tags::{CONTRAVARIANT, COVARIANT, LAMBDAtpt, STABLE, TYPEBOUNDStpt, TYPELAMBDAtype, TYPEPARAM};
+use crate::tags::{
+    CONTRAVARIANT, COVARIANT, LAMBDAtpt, STABLE, TYPEBOUNDS, TYPEBOUNDStpt, TYPELAMBDAtype, TYPEPARAM,
+};
 use crate::{Ast, Binder, NodeId, Type, TypeId};
 
 /// How deep below its definition a type's lambda is looked for.
@@ -70,9 +72,24 @@ impl Universe {
         self.structural_lambdas.insert(binder);
     }
 
-    /// Whether type lambda `binder` was recorded by `declare_structural_lambda`.
+    /// Whether type lambda `binder` was recorded by `declare_structural_lambda`, or is a
+    /// `TYPELAMBDAtype` that is the alias or upper bound of bounds without variances after it.
     pub fn is_structural_lambda(&self, binder: Binder) -> bool {
-        self.structural_lambdas.contains(&binder)
+        if self.structural_lambdas.contains(&binder) {
+            return true;
+        }
+        let Some((ast, id)) = self.file_lambda(binder) else { return false };
+        bounds_variances(ast, id).is_some_and(|v| v.is_empty())
+    }
+
+    /// The tree of `TYPELAMBDAtype` `binder` in its TASTy file, if it is one.
+    fn file_lambda(&self, binder: Binder) -> Option<(&Ast, NodeId)> {
+        if !self.is_file_binder(binder) {
+            return None;
+        }
+        let (ast, _) = self.file(binder.0);
+        let id = ast.at(binder.1)?;
+        (ast.tag(id) == TYPELAMBDAtype).then_some((ast, id))
     }
 
     /// Whether type parameter `s` is declared covariant or contravariant.
@@ -81,7 +98,8 @@ impl Universe {
     }
 
     /// The variances type lambda `binder` declares: those recorded, those of a `TYPELAMBDAtype`'s
-    /// modifiers, or those of the parameters of a `LAMBDAtpt` over bounds (dotty's
+    /// modifiers or after the bounds it is the alias or upper bound of (dotty's `readVariances`),
+    /// or those of the parameters of a `LAMBDAtpt` over bounds (dotty's
     /// `isDeclaredVarianceLambda`); `None` where they are structural.
     pub fn declared_variances(&self, binder: Binder) -> Option<Vec<i8>> {
         if let Some(v) = self.lambda_variances.get(&binder) {
@@ -95,9 +113,10 @@ impl Universe {
         let id = ast.at(addr)?;
         let kids = ast.kids(id);
         let declared: Vec<i8> = match ast.tag(id) {
-            TYPELAMBDAtype => {
-                kids.iter().map(|&k| ast.tag(k)).filter(|&t| is_variance(t)).map(tag_variance).collect()
-            }
+            TYPELAMBDAtype => match variances_among(ast, kids) {
+                own if own.is_empty() => bounds_variances(ast, id).unwrap_or_default(),
+                own => own,
+            },
             LAMBDAtpt if kids.last().is_some_and(|&b| ast.tag(ast.deref(b)) == TYPEBOUNDStpt) => {
                 let params = kids.iter().filter(|&&k| ast.tag(k) == TYPEPARAM);
                 let flags = |p: NodeId| ast.kids(p).iter().fold(Flags::default(), |f, &m| f.with(ast.tag(m)));
@@ -116,6 +135,20 @@ impl Universe {
 
 fn is_variance(tag: u8) -> bool {
     matches!(tag, STABLE | COVARIANT | CONTRAVARIANT)
+}
+
+/// The variances among trees `kids`, in order.
+fn variances_among(ast: &Ast, kids: &[NodeId]) -> Vec<i8> {
+    kids.iter().map(|&k| ast.tag(k)).filter(|&t| is_variance(t)).map(tag_variance).collect()
+}
+
+/// The variances after the `TYPEBOUNDS` whose alias or upper bound is tree `id`; `None` if `id`
+/// is not one.
+fn bounds_variances(ast: &Ast, id: NodeId) -> Option<Vec<i8>> {
+    let parent = (0..id.0).rev().map(NodeId).find(|&p| ast.kids(p).contains(&id))?;
+    let kids = ast.kids(parent);
+    let last_type = kids.iter().rev().find(|&&k| !is_variance(ast.tag(k)));
+    (ast.tag(parent) == TYPEBOUNDS && last_type == Some(&id)).then(|| variances_among(ast, kids))
 }
 
 fn tag_variance(tag: u8) -> i8 {

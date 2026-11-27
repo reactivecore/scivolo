@@ -753,3 +753,51 @@ object ErasedQuotes:
   import scala.language.experimental.erasedDefinitions
   inline def zero(i: Int): Int = ${ zeroImpl('{ i }) }
   def zeroImpl(erased i: Expr[Int])(using Quotes): Expr[Int] = '{ 0 }
+
+trait ContextLift[T]:
+  def lifted(x: T): Int ?=> T
+
+class IntContextLift extends ContextLift[Int]:
+  def lifted(x: Int): Int ?=> Int = x + summon[Int]
+
+trait Lifts[T]:
+  type Underlying
+  def toExpr(x: T): Expr[Underlying]
+
+object MemberTypeTags:
+  given [U]: Lifts[Expr[U]] = new Lifts[Expr[U]]:
+    type Underlying = U
+    def toExpr(x: Expr[U]): Expr[U] = x
+  def shown(x: Any): String = x.toString
+  def lifted[T](x: T)(using e: Lifts[T])(using underlyingTag: Type[e.Underlying])(using Quotes): Expr[String] =
+    val underlying: Expr[e.Underlying] = e.toExpr(x)
+    '{ shown($underlying) }
+
+object WideTuples:
+  inline def ends(inline x: Any): Any = ${ endsImpl('x) }
+  def endsImpl(x: Expr[Any])(using Quotes): Expr[Any] = x match
+    case '{
+          (
+              $a1: Int, $a2: Int, $a3: Int, $a4: Int, $a5: Int, $a6: Int, $a7: Int, $a8: Int, $a9: Int,
+              $a10: Int, $a11: Int, $a12: Int, $a13: Int, $a14: Int, $a15: Int, $a16: Int, $a17: Int,
+              $a18: Int, $a19: Int, $a20: Int, $a21: Int, $a22: Int, $a23: Int
+          )
+        } =>
+      '{ ($a1, $a23) }
+    case _ => x
+
+trait Reprs:
+  type Repr[X]
+  def int(x: Int): Repr[Int]
+
+object ReprQuotes:
+  def lifted[R[_]: Type](sym: Expr[Reprs { type Repr[X] = R[X] }], x: Expr[Int])(using Quotes): Expr[R[Int]] =
+    '{ $sym.int($x).asInstanceOf[R[Int]] }
+
+@scala.annotation.experimental
+object PolyHoles:
+  import scala.language.experimental.quotedPatternsWithPolymorphicFunctions
+  inline def firstOf(inline f: Any): String = ${ firstOfImpl('f) }
+  def firstOfImpl(f: Expr[Any])(using Quotes): Expr[String] = f match
+    case '{ [A] => (x: A, y: A) => $b[A](x, y): A } => '{ $b[String]("first", "second") }
+    case _ => Expr("not matched")

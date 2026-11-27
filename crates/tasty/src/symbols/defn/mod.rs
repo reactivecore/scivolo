@@ -36,6 +36,8 @@ pub const STRING_CONTEXT: &str = "scala.StringContext";
 pub const FUNCTION0: &str = "scala.Function0";
 /// The class of functions above the library's arities, applied to an array of their arguments.
 pub const FUNCTION_XXL: &str = "scala.runtime.FunctionXXL";
+/// The class of tuples above the library's arities, holding an array of their elements.
+pub const TUPLE_XXL: &str = "scala.runtime.TupleXXL";
 pub const PARTIAL_FUNCTION: &str = "scala.PartialFunction";
 pub const POLY_FUNCTION: &str = "scala.PolyFunction";
 pub const CONTEXT_FUNCTION1: &str = "scala.ContextFunction1";

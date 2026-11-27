@@ -36,11 +36,14 @@ const ACCEPTED: &[(&str, &[Mask])] = &[
     ("macrolib.CapturedRefs", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.Checks", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.FieldCounter", &[Mask::FreshNumbers, Mask::Columns]),
+    ("macrolib.IntContextLift", &[Mask::FreshNumbers]),
     ("macrolib.Chunk", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.LhReflect", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.Macros", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.Members", &[Mask::FreshNumbers, Mask::Columns]),
+    ("macrolib.MemberTypeTags", &[Mask::FreshNumbers]),
     ("macrolib.Parameterless", &[Mask::Columns]),
+    ("macrolib.PolyHoles", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.Returns", &[Mask::Columns]),
     ("macrolib.Rpc", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.Searches", &[Mask::FreshNumbers, Mask::Columns, Mask::QuoteEncoding]),
@@ -64,6 +67,11 @@ const ACCEPTED: &[(&str, &[Mask])] = &[
 /// macro call, is not read and throws; a macro annotation on a local definition is refused. And
 /// a quote with an annotated definition, its annotation left out of the quote's TASTy.
 const NESTED: [&str; 3] = ["macrolib.Retained", "macrolib.Annotated", "macrolib.QuotedAnnotated"];
+
+/// The TASTy files lowered but not compared, as their quotes share a type where dotty's write it
+/// again, or the reverse, which `QuoteEncoding` does not mask (`SHARING`): a quote of a tuple
+/// above 22, a quote of a refinement by a type lambda.
+const LOWERED_ONLY: [&str; 2] = ["macrolib.WideTuples", "macrolib.ReprQuotes"];
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -118,6 +126,7 @@ fn macro_library_lowers_from_tasty_as_scala_native_compiles_it() {
             continue;
         }
         match FromTasty::new(&mut open).compile(&top) {
+            Ok(_) if LOWERED_ONLY.contains(&top.as_str()) => {}
             Ok(files) => failures.extend(differences(&top, &files, &theirs)),
             Err(refusal) => failures.push(format!("{top}: refused: {}", refusal.what)),
         }
