@@ -1461,20 +1461,24 @@ Results:
 
 | Outcome | tests/run | tests/run-macros |
 |---|---:|---:|
-| passed | 1695 | 320 |
+| passed | 1695 | 278 |
 | wrong output | 0 | 0 |
 | verify error | 0 | 0 |
 | linkage error | 0 | 0 |
-| crashed | 0 | 0 |
+| crashed | 0 | 1 |
 | timeout | 0 | 0 |
 | frontend crashed | 0 | 0 |
 | jvm refused | 0 | 0 |
-| lowering refused | 0 | 0 |
-| typer refused | 2 | 0 |
+| lowering refused | 0 | 12 |
+| typer refused | 2 | 29 |
 | skipped | 14 | 1 |
 | **total** | **1711** | **321** |
 
 - **Typer refused (run):** `i13332shapeless`, as in the VM's report.
+- **run-macros (2026-11-27):** a macro implementation of an earlier group is lowered from its
+  TASTy for the VM (ADR 0130); the refusals are constructs that lowering does not support yet
+  (`return`, `super`, type trees, unknown members, references captured by quotes), listed in
+  #406. The 320 recorded before came from a retry on a Scala Native build, since removed.
 - **Tests with Java sources:** all pass.
 - **Difference from dotty (open, not accepted):** a macro runs in the VM over Scala Native's
   library, so a macro implementation that reads the platform (`System.getProperty`,
