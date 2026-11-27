@@ -196,6 +196,42 @@ fn changes_the_hash_of_a_member_with_its_annotation_arguments() {
 }
 
 #[test]
+fn changes_the_hash_of_a_member_with_an_annotation_argument_in_its_type() {
+    let source = |arg: &str| {
+        format!(
+            "package h\nclass Ann(x: Int) extends scala.annotation.StaticAnnotation\nclass A:\n  \
+             def f: Int @Ann({arg}) = 1\n  def p(x: Int @Ann({arg})): Int = x\n  def g: Int = 1\n"
+        )
+    };
+    let a = hashes("type-annotation", "before", &[], &[("A.scala", &source("1"))]);
+    let b = hashes("type-annotation", "after", &[], &[("A.scala", &source("2"))]);
+    let (a, b) = (class(&a, "h.A", "class"), class(&b, "h.A", "class"));
+    assert_ne!(member(a, "f"), member(b, "f"));
+    assert_ne!(member(a, "p"), member(b, "p"));
+    assert_eq!(member(a, "g"), member(b, "g"));
+}
+
+#[test]
+fn gives_inherited_members_the_same_hashes_with_the_base_compiled_alongside_or_read_from_tasty() {
+    let base = "package h\nclass Base(val v: Int, var w: Int, p: Int):\n  \
+                protected[h] def prot: Int = p\n  private[h] def pq: Int = 3\n  \
+                opaque type O = Int\n  opaque type OB <: AnyVal = Int\n  \
+                opaque type OF[X] <: AnyRef = List[X]\n  \
+                def refined: { def foo: Int } = ???\n  \
+                type M[X] = X match\n    case Int => String\n    case _ => Int\n  \
+                type HK[F[_ <: AnyRef]] = Int\n  def hk[F[_ <: AnyRef]]: Int = 1\n  \
+                def va(xs: Int*): Int = xs.length\n";
+    let sub = "package h\nclass S extends Base(1, 2, 3)\n";
+    let full = hashes("inherited", "full", &[], &[("L.scala", base), ("S.scala", sub)]);
+    hashes("inherited", "base", &[], &[("L.scala", base)]);
+    let subset = hashes("inherited", "subset", &["base"], &[("S.scala", sub)]);
+    let (full, subset) = (class(&full, "h.S", "class"), class(&subset, "h.S", "class"));
+    let differ: Vec<_> = full.names.iter().filter(|(k, v)| subset.names.get(*k) != Some(*v)).collect();
+    assert!(differ.is_empty(), "differ: {differ:?}");
+    assert_eq!(full, subset);
+}
+
+#[test]
 fn changes_the_shell_of_a_sealed_class_with_its_children() {
     let before = "package h\nsealed trait S\nclass C1 extends S\n";
     let after = "package h\nsealed trait S\nclass C1 extends S\nclass C2 extends S\n";
