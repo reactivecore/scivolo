@@ -68,8 +68,9 @@ const ACCEPTED: &[(&str, &[Mask])] = &[
 const NESTED: [&str; 3] = ["macrolib.Retained", "macrolib.Annotated", "macrolib.QuotedAnnotated"];
 
 /// The TASTy files lowered but not compared, as their quotes share a type where dotty's write it
-/// again, which `QuoteEncoding` does not mask (`SHARING`): a quote of a tuple above 22.
-const LOWERED_ONLY: [&str; 1] = ["macrolib.WideTuples"];
+/// again, or the reverse, which `QuoteEncoding` does not mask (`SHARING`): a quote of a tuple
+/// above 22, a quote of a refinement by a type lambda.
+const LOWERED_ONLY: [&str; 2] = ["macrolib.WideTuples", "macrolib.ReprQuotes"];
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")

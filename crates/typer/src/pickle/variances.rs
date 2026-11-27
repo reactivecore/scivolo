@@ -8,12 +8,12 @@ use tasty::tags::{CONTRAVARIANT, COVARIANT, STABLE};
 
 impl TreePickler<'_> {
     /// The variances type lambda `hi`, the upper bound of bounds if `bounds` else an alias,
-    /// declares; none for another type or a lambda the typer made whose variances are
-    /// structural.
+    /// declares; none for another type or a lambda whose variances are structural.
     pub fn variances(&self, hi: TypeId, bounds: bool) -> Result<Vec<i8>, Refusal> {
         let Some(binder) = self.u.lambda(hi).map(|l| l.binder) else { return Ok(Vec::new()) };
         match self.u.declared_variances(binder) {
             Some(v) => Ok(v),
+            None if self.u.is_structural_lambda(binder) => Ok(Vec::new()),
             None if bounds || self.u.is_file_binder(binder) => {
                 Err("bounds of a type lambda, whose variances are not known")
             }

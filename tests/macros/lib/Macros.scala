@@ -785,3 +785,11 @@ object WideTuples:
         } =>
       '{ ($a1, $a23) }
     case _ => x
+
+trait Reprs:
+  type Repr[X]
+  def int(x: Int): Repr[Int]
+
+object ReprQuotes:
+  def lifted[R[_]: Type](sym: Expr[Reprs { type Repr[X] = R[X] }], x: Expr[Int])(using Quotes): Expr[R[Int]] =
+    '{ $sym.int($x).asInstanceOf[R[Int]] }
