@@ -2,7 +2,8 @@
 //   compiler/src/dotty/tools/dotc/ast/tpd.scala
 //   compiler/src/dotty/tools/dotc/transform/ExpandSAMs.scala
 //! Closures of single abstract method types that are not functional interfaces as anonymous
-//! classes whose method calls the closure's (dotty's `ExpandSAMs.transformBlock`, `tpd.AnonClass`).
+//! classes whose method calls the closure's, or a wrapper casting its array arguments (dotty's
+//! `ExpandSAMs.transformBlock`, `tpd.AnonClass`).
 
 use super::anon_class::{class_symbol, def, instance, param};
 use super::sam::abstract_methods;
@@ -11,7 +12,7 @@ use crate::{Lower, Result, unsupported};
 use names::nme;
 use syntax::ast::Span;
 use tasty::tags::{FINAL, SYNTHETIC};
-use tasty::{Flags, Kind, NameId, SymbolId, Type, TypeId};
+use tasty::{Erased, Flags, Kind, NameId, SymbolId, Type, TypeId};
 use typer::tpd::{TNodeId, Tree};
 
 /// Makes lambda block `block`, of method definition `fn_def` of `anon`, implementing class type
@@ -54,7 +55,16 @@ pub fn to_anon_class(
         let member = l.u.define(symbol(&name, Kind::Type, cls, Flags::default().with(SYNTHETIC)));
         l.u.set_info(member, info);
     }
-    let forwarder = forwarder(l, cls, method, anon, span)?;
+    let Tree::Block { stats, .. } = *l.tpd.tree(block) else { unreachable!("a lambda's block") };
+    let sam_info = l.u.member_info(sam, method);
+    let (stats, target) = match array_wrapper(l, anon, sam_info, span) {
+        Some((wrapper, def)) => {
+            let items = [l.tpd.items(stats), &[def]].concat();
+            (l.tpd.list(&items), wrapper)
+        }
+        None => (stats, anon),
+    };
+    let forwarder = forwarder(l, cls, method, target, span)?;
     let new = instance(l, cls, ctor, &[forwarder], span);
     if l.backend == crate::Backend::Js
         && let Tree::Block { stats, .. } = *l.tpd.tree(new)
@@ -62,9 +72,56 @@ pub fn to_anon_class(
     {
         l.tpd.get_mut(td).span = l.tpd.span(fn_def);
     }
-    let Tree::Block { stats, .. } = *l.tpd.tree(block) else { unreachable!("a lambda's block") };
     l.tpd.get_mut(block).tree = Tree::Block { stats, expr: new };
     Ok(())
+}
+
+/// Where a parameter of abstract method type `sam_info` erases to an array but closure method
+/// `anon`'s does not, a method of `sam_info` beside `anon` calling it with its arguments cast,
+/// and its definition at `span` (dotty's `ExpandSAMs.transformBlock`, `needsArrayAdaptation`).
+fn array_wrapper(l: &mut Lower, anon: SymbolId, sam_info: TypeId, span: Span) -> Option<(SymbolId, TNodeId)> {
+    let anon_info = l.u.info(anon);
+    let (sam_params, result) = l.u.method(sam_info).map(|m| (m.params.to_vec(), m.result))?;
+    let impl_params = l.u.method(anon_info)?.params.to_vec();
+    let mut adapted = sam_params.iter().zip(&impl_params);
+    let array = |l: &mut Lower, t| matches!(l.u.erase_value(t), Erased::Array(_));
+    if !adapted.any(|(&(_, s), &(_, i))| array(l, s) && !array(l, i)) {
+        return None;
+    }
+    let name = l.u.symbol(anon).name.clone();
+    let owner = l.u.symbol(anon).owner.expect("a closure's owner");
+    let wrapper = l.u.define(symbol(&name, Kind::Def, owner, Flags::default().with(SYNTHETIC)));
+    l.u.set_info(wrapper, sam_info);
+    let params: Vec<SymbolId> = sam_params
+        .iter()
+        .map(|&(n, t)| {
+            let n = l.u.name(n).to_owned();
+            param(l, wrapper, &n, t)
+        })
+        .collect();
+    let args: Vec<TNodeId> = params
+        .iter()
+        .zip(&impl_params)
+        .map(|(&p, &(_, to))| {
+            let arg = l.ident(p, span);
+            if l.u.info(p) == to { arg } else { cast(l, arg, to) }
+        })
+        .collect();
+    let fun = l.ident(anon, span);
+    let anon_result = l.u.method(anon_info).expect("a closure's method type").result;
+    let call = l.apply(fun, &args, anon_result, span);
+    let d = def(l, wrapper, (&[], &params), (result, call), span);
+    Some((wrapper, l.with_span(d, span)))
+}
+
+/// `t.asInstanceOf[tpe]`.
+fn cast(l: &mut Lower, t: TNodeId, tpe: TypeId) -> TNodeId {
+    let fun = l.select(t, l.defs.as_instance_of, Span::NONE);
+    let fun = l.positioned(fun);
+    let tpt = l.type_tree(tpe, Span::NONE);
+    let args = l.tpd.list(&[tpt]);
+    let cast = l.tpd.node(Tree::TypeApply { fun, args }, Span::NONE, Some(tpe), Some(l.defs.as_instance_of));
+    l.positioned(cast)
 }
 
 /// `t` without its outer type alias refinements, and these by name, innermost first (dotty's
