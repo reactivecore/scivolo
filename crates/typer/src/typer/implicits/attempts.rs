@@ -8,7 +8,7 @@ use super::ranking::most_specific;
 use super::search::{ImplicitSearch, is_misfit};
 use super::unsettled::has_unbounded_var;
 use crate::ctx::Ctx;
-use crate::defn::CAN_EQUAL;
+use crate::defn::{CAN_EQUAL, TUPLE};
 use crate::symbols::Completion;
 use crate::tpd::TNodeId;
 use syntax::ast::Span;
@@ -178,11 +178,15 @@ impl ImplicitSearch {
     }
 }
 
-/// Tells whether the candidates `found` are all givens of object `CanEqual`, as
-/// `canEqualOption` and `canEqualOptions` for `CanEqual[Option[Int], None.type]`; all of them
+/// Tells whether the candidates `found` are all givens of object `CanEqual` or `Tuple`, as
+/// `canEqualOption` and `canEqualOptions` for `CanEqual[Option[Int], None.type]`, or
+/// `canEqualTuple` for `CanEqual[(String, Option[String]), (String, Some[String])]`; all of them
 /// are `CanEqual.derived`.
 pub fn library_can_equals(t: &mut Typer<'_>, found: &[Candidate]) -> bool {
-    let Some(class) = t.resolve_full_name(CAN_EQUAL, true) else { return false };
-    let Some(object) = t.u.companion_module(class).and_then(|m| t.u.module_class(m)) else { return false };
-    found.iter().all(|c| t.u.symbol(c.sym).owner == Some(object))
+    let mut objects = Vec::new();
+    for name in [CAN_EQUAL, TUPLE] {
+        let Some(class) = t.resolve_full_name(name, true) else { continue };
+        objects.extend(t.u.companion_module(class).and_then(|m| t.u.module_class(m)));
+    }
+    found.iter().all(|c| t.u.symbol(c.sym).owner.is_some_and(|o| objects.contains(&o)))
 }

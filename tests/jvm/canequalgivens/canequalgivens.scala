@@ -7,7 +7,11 @@ final class Wrapper[T](left: T) {
 object canequalgivens {
   extension [T, R](left: T) infix def same(right: R)(implicit eq: CanEqual[T, R]): Boolean = left == right
 
+  def sameAs[A, B](a: A, b: B)(using CanEqual[A, B]): Boolean = a == b
+
   def owner: Option[Option[UUID]] = Some(None)
+
+  def pairs: Seq[(String, Option[String])] = Seq(("a", Some("b")))
 
   def main(args: Array[String]): Unit = {
     println(Option((1, "a")) same Some(1 -> "a"))
@@ -18,5 +22,6 @@ object canequalgivens {
     Wrapper(listeners).shouldBe(Some(Seq("e:5:click")))
     val after: Option[List[String]] = Some(Nil)
     Wrapper(after).shouldBe(Some(Nil))
+    println(sameAs(pairs, Seq(("a", Some("b")))))
   }
 }
