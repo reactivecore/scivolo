@@ -11,7 +11,7 @@ use super::{Gen, unsupported};
 use lower::Result;
 use sjsir::{LocalName, Position, Tree, TreeKind, TreeOrJsSpread, Type};
 use syntax::ast::Span;
-use tasty::{Erased, Kind, SymbolId};
+use tasty::{Kind, SymbolId, TypeId};
 use typer::tpd::{TNodeId, Tree as T};
 
 impl Gen<'_, '_> {
@@ -28,9 +28,9 @@ impl Gen<'_, '_> {
         prop: bool,
     ) -> Result<Vec<(SymbolId, TNodeId)>> {
         let class = self.class.expect("a class");
+        let site = self.l.u.this_type(class);
         let at = self.l.tpd.span(alts[0].1);
-        let mut seen: Vec<(String, (Vec<Erased>, Erased))> =
-            alts.iter().map(|&(a, _)| (self.l.u.symbol(a).name.clone(), self.l.u.erased_method(a))).collect();
+        let mut seen: Vec<SymbolId> = alts.iter().map(|&(a, _)| a).collect();
         let mut out = Vec::new();
         for base in self.l.u.linearization(class).into_iter().skip(1) {
             if !self.is_js_type(base) {
@@ -49,8 +49,7 @@ impl Gen<'_, '_> {
                     Convention::Method(n) if n == name => false,
                     _ => continue,
                 };
-                let key = (self.l.u.symbol(d).name.clone(), self.l.u.erased_method(d));
-                if seen.contains(&key) {
+                if seen.iter().any(|&s| self.overrides(site, s, d)) {
                     continue;
                 }
                 if inherited_prop != prop {
@@ -61,12 +60,18 @@ impl Gen<'_, '_> {
                 if prop {
                     return unsupported(at, "a JS property also of a JS super class on Scala.js");
                 }
-                seen.push(key);
+                seen.push(d);
                 let def = self.definition_of(base, d);
                 out.push((d, def));
             }
         }
         Ok(out)
+    }
+
+    /// Tells whether member `m` of `site` overrides inherited member `other` of the same name,
+    /// also with another erased result (dotty's `matches`, the bridge left out of the members).
+    fn overrides(&mut self, site: TypeId, m: SymbolId, other: SymbolId) -> bool {
+        self.l.u.symbol(m).name == self.l.u.symbol(other).name && self.l.u.matches(site, m, other)
     }
 
     /// Finds the definition of member `m` of class `class` in this unit, else a node without span.
