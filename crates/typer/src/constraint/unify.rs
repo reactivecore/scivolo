@@ -38,6 +38,19 @@ impl Constraint {
         ok
     }
 
+    /// Instantiates `v` to `t`; a variable `t` without instance gets itself, also as `v`, dropped
+    /// from its bounds, as `?0 <: ?1` for `?1 := ?0` (dotty's `replace`, which keeps each bound
+    /// valid by `validBoundsFor`).
+    pub fn replace(&mut self, u: &mut Universe, v: VarId, t: TypeId) {
+        self.instantiate(v, t);
+        let Some(w) = u.var(t).filter(|&w| w != v && self.instance(w).is_none()) else { return };
+        let (lo, hi) = self.bounds(w);
+        let (lo_w, hi_w) = (self.without_self(u, lo, w, true), self.without_self(u, hi, w, false));
+        if (lo_w, hi_w) != (lo, hi) {
+            self.set(w, lo_w, hi_w);
+        }
+    }
+
     /// `t`, a lower bound of `v` if `lower` else an upper one, without `v`, also as the instance
     /// of another variable, among the parts of its unions and intersections, as `?5 | Int` for
     /// `?5` (dotty's `validBoundFor`).
