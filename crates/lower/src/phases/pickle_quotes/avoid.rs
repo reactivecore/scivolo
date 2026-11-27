@@ -143,7 +143,10 @@ fn avoided_ref(u: &mut Universe, t: TypeId, v: i8) -> Approx {
     let Some(s) = s.filter(|&s| matches!(u.symbol(s).kind, Kind::Type | Kind::TypeParam)) else {
         return Approx::Exact(children_avoided(u, t, v));
     };
-    let info = u.info(s);
+    let info = match prefix {
+        Some(p) => u.member_info(p, s),
+        None => u.info(s),
+    };
     match declared_bounds(u, info) {
         Some((lo, hi)) => {
             let (l, h) = (avoided_at(u, lo, -v), avoided_at(u, hi, v));

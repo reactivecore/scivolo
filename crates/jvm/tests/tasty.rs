@@ -433,6 +433,29 @@ fn library_annotations_pickle_as_dotty_s() {
     }
 }
 
+/// The splices of tests/jvm/tastylib/pathquotes.scala, of types `b.T` through a parameter `b`,
+/// pickle as holes of their bounds as seen from `b`, `Int` and `String`, as dotty's quotes in
+/// pathquotes.quotes, from the class file of `just jvm-fixture tests/jvm/tastylib/pathquotes.scala`.
+#[test]
+fn path_typed_splices_pickle_as_dotty_s() {
+    let out = root().join("tmp/jvm-test/pathquotes");
+    let _ = std::fs::remove_dir_all(&out);
+    let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
+        .current_dir(root())
+        .arg("-d")
+        .arg(&out)
+        .arg("tests/jvm/tastylib/pathquotes.scala")
+        .output()
+        .expect("running scivolo-jvm");
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let ours = std::fs::read(out.join("pathquotes$package$.class")).expect("our class");
+    let theirs =
+        std::fs::read_to_string(root().join("tests/jvm/tastylib/pathquotes.quotes")).expect("dotty's quotes");
+    for quote in theirs.lines().map(str::as_bytes) {
+        assert!(ours.windows(quote.len()).any(|w| w == quote), "a quote differs from dotty's");
+    }
+}
+
 /// Compiles tests/jvm/tastylib/`dir`/lib.scala, then use.scala against its TASTy, into
 /// tmp/jvm-test/`dir`; the output of `Use` on `java -Xverify:all`, `None` without java.
 fn lib_and_use_output(dir: &str) -> Option<String> {
