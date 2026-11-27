@@ -76,7 +76,7 @@ fn encode(l: &mut Lower, t: TNodeId, owner: SymbolId) -> Result<()> {
     }
     patterns.extend(splices);
     let types: Vec<TypeId> = patterns.iter().map(|&p| l.u.widen(l.tpd.tpe(p))).collect();
-    let tuple = tuple_pattern(l, &patterns, &types, span)?;
+    let tuple = tuple_pattern(l, &patterns, &types);
     let (matcher, unapply) =
         if is_term { ("ExprMatch", "ExprMatchModule") } else { ("TypeMatch", "TypeMatchModule") };
     let matching = l.u.class_ref("scala.quoted.runtime.QuoteMatching");
@@ -135,30 +135,43 @@ fn quoted_type(l: &mut Lower, shape: TNodeId, quotes: TNodeId) -> TNodeId {
     l.positioned(call)
 }
 
-/// The pattern of a tuple of `patterns` of types `types`: `EmptyTuple` or `TupleN.unapply`.
-fn tuple_pattern(l: &mut Lower, patterns: &[TNodeId], types: &[TypeId], span: Span) -> Result<TNodeId> {
+/// The pattern of a tuple of `patterns` of types `types`: `EmptyTuple`, `TupleN.unapply`, or
+/// `TupleXXL.unapplySeq` typed as a `TupleXXL` above 22.
+fn tuple_pattern(l: &mut Lower, patterns: &[TNodeId], types: &[TypeId]) -> TNodeId {
     if patterns.is_empty() {
         let module = empty_tuple(l);
-        return Ok(l.ident(module, Span::NONE));
+        return l.ident(module, Span::NONE);
     }
-    if patterns.len() > tasty::defn::MAX_TUPLE_ARITY {
-        return unsupported(span, "quote patterns of more than 22 splices and type variables");
-    }
-    let tuple = tasty::module_class_name(&format!("{}{}", tasty::defn::TUPLE, patterns.len()));
-    let unapply = runtime(l, &tuple, nme::UNAPPLY, Span::NONE);
-    let fun = poly_call(l, unapply, types, Span::NONE);
+    let xxl = patterns.len() > tasty::defn::MAX_TUPLE_ARITY;
+    let fun = match xxl {
+        true => runtime(l, &tasty::module_class_name(tasty::defn::TUPLE_XXL), nme::UNAPPLY_SEQ, Span::NONE),
+        false => {
+            let tuple = tasty::module_class_name(&format!("{}{}", tasty::defn::TUPLE, patterns.len()));
+            let unapply = runtime(l, &tuple, nme::UNAPPLY, Span::NONE);
+            poly_call(l, unapply, types, Span::NONE)
+        }
+    };
     let fun = l.positioned(fun);
     let tpe = tuple_type(l, types);
     let (implicits, patterns) = (l.tpd.list(&[]), l.tpd.list(patterns));
     let unapply = l.tpd.node(Tree::UnApply { fun, implicits, patterns }, Span::NONE, Some(tpe), None);
-    Ok(l.positioned(unapply))
+    let unapply = l.positioned(unapply);
+    if !xxl {
+        return unapply;
+    }
+    let class = l.u.class_ref(tasty::defn::TUPLE_XXL);
+    let tpt = l.type_tree(class, Span::NONE);
+    let typed = l.tpd.node(Tree::Typed { expr: unapply, tpt }, Span::NONE, Some(class), None);
+    l.positioned(typed)
 }
 
-/// `(T1, ..., Tn)`, `EmptyTuple` for no types.
+/// `(T1, ..., Tn)`, `EmptyTuple` for no types, `T1 *: ... *: EmptyTuple` above 22.
 fn tuple_type(l: &mut Lower, types: &[TypeId]) -> TypeId {
-    if types.is_empty() {
+    if types.is_empty() || types.len() > tasty::defn::MAX_TUPLE_ARITY {
         let module = empty_tuple(l);
-        return type_ref(l.u, module);
+        let empty = type_ref(l.u, module);
+        let pair = l.u.class_ref(tasty::defn::PAIR);
+        return types.iter().rev().fold(empty, |rest, &t| l.u.intern_applied(pair, &[t, rest]));
     }
     let class = l.u.class_ref(&format!("scala.Tuple{}", types.len()));
     l.u.intern_applied(class, types)
