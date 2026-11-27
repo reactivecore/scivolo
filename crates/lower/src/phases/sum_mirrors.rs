@@ -124,6 +124,8 @@ pub fn ordinal(
     let local = l.u.symbol(sealed).owner.is_some_and(|o| l.u.symbol(o).kind.is_term());
     let no_prefix = local.then(|| l.u.intern_type(Type::NoPrefix));
     let pre = class_prefix(l, param, sealed).or(no_prefix);
+    let unchecked = l.u.class_ref(tasty::defn::UNCHECKED);
+    let annot = unpositioned_new(l, unchecked);
     let (_, def) = l.method_like(class, like, flags, info, focus, |l, args, _| {
         let mut cases = Vec::new();
         for (i, &c) in children.iter().enumerate() {
@@ -142,9 +144,9 @@ pub fn ordinal(
             cases.push(l.positioned(case));
         }
         let param = l.copy_ident(args[0]);
-        let unchecked = l.u.class_ref(tasty::defn::UNCHECKED);
         let annotated = l.u.intern_type(Type::Annotated(l.tpd.tpe(param), unchecked));
         let tpt = l.type_tree(annotated, Span::NONE);
+        l.tpd.set_type_annotation(annotated, annot, tpt);
         let selector = l.tpd.node(Tree::Typed { expr: param, tpt }, Span::NONE, Some(annotated), None);
         let cases = l.tpd.list(&cases);
         let m = Tree::Match { selector: Some(selector), cases, kind: MatchKind::Plain };
@@ -153,4 +155,14 @@ pub fn ordinal(
     })?;
     l.tpd.get_mut(def).span = Span::NONE;
     Ok(Some(l.with_span(def, focus)))
+}
+
+/// `new C()` of annotation class type `class` without a position, as dotty's `New(tp, Nil)` in
+/// a type has none.
+fn unpositioned_new(l: &mut Lower, class: TypeId) -> TNodeId {
+    let c = l.u.class_symbol(class).expect("an annotation class");
+    let ctors = l.u.decls_named(c, nme::CONSTRUCTOR);
+    let ctor = ctors.into_iter().next().expect("an annotation's constructor");
+    let new = l.new_(c, Span::NONE);
+    l.call(new, ctor, &[])
 }
