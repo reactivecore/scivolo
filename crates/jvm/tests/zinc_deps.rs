@@ -126,16 +126,9 @@ fn reports_java_sources_and_jdk_classes() {
     check("java");
 }
 
-/// Synthesized mirrors give other trees than dotty's (an anonymous sum mirror class, the proxies
-/// of `summon`'s expansion), so only the records of the mirrored classes are compared.
 #[test]
 fn reports_the_classes_of_synthesized_mirrors_and_their_constructors_and_children() {
-    let expected = std::fs::read_to_string(root().join("tests/zinc/mirrors/expected.tsv")).expect("records");
-    let actual = records("mirrors");
-    let mirrored = ["Dog", "Animal", "Cat"];
-    let wanted = expected.lines().filter(|l| mirrored.iter().any(|c| l.contains(c)));
-    let missing: Vec<&str> = wanted.filter(|l| !actual.contains(*l)).collect();
-    assert!(missing.is_empty(), "missing: {missing:#?}");
+    check("mirrors");
 }
 
 #[test]

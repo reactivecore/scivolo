@@ -7,6 +7,7 @@
 
 mod api;
 mod collect;
+mod needs_inlining;
 mod recorder;
 mod type_deps;
 mod zinc_names;
@@ -113,6 +114,8 @@ pub struct ExtractDependencies {
     run_classes: FxHashMap<SymbolId, usize>,
     /// The class the dependencies outside any class of each file belong to.
     responsible: FxHashMap<usize, SymbolId>,
+    /// The files whose inline expansions dotty's `Inlining` phase records.
+    inlining: FxHashSet<usize>,
 }
 
 impl ExtractDependencies {
@@ -122,6 +125,9 @@ impl ExtractDependencies {
             let file = typer.file_of(typer.tpd.span(f));
             self.enter_classes(typer, f, file);
             self.collect(typer, f, file, collect::Pass::Typed);
+            if needs_inlining::needs_inlining(typer, f) {
+                self.inlining.insert(file);
+            }
         }
         for m in std::mem::take(&mut typer.mirrors) {
             let file = typer.file_of(m.at);
@@ -129,12 +135,15 @@ impl ExtractDependencies {
         }
     }
 
-    /// Records the dependencies of the inline expansions in files `files` (dotty's
-    /// `ExtractInlineDependenciesCollector`).
+    /// Records the dependencies of the inline expansions in files `files` that refer to an inline
+    /// definition outside the expansions typing made (dotty's `ExtractInlineDependenciesCollector`,
+    /// which runs where `PostTyper` finds such a reference).
     pub fn inlined(&mut self, typer: &mut Typer, files: &[TNodeId]) {
         for &f in files {
             let file = typer.file_of(typer.tpd.span(f));
-            self.collect(typer, f, file, collect::Pass::Inlined);
+            if self.inlining.contains(&file) {
+                self.collect(typer, f, file, collect::Pass::Inlined);
+            }
         }
     }
 
