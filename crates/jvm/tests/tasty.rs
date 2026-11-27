@@ -159,6 +159,7 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
     ("javaenums", &["Col"]),
     ("summonedmirrors", &["S", "Summoned"]),
     ("skolems", &["Skolems"]),
+    ("patternbounds", &["Arity", "Kinds", "Nested"]),
 ];
 
 /// The trees, positions and flag attributes of the classes of `DOTTY_TASTY` are dotty's: the
@@ -234,7 +235,9 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
 /// and an enum extending `java.lang.Enum` calls its constructor signed without the name and
 /// ordinal (javaenums.scala), and a skolem is shared by itself while pickled as its info, and the
 /// `@unchecked` of a sum mirror's `ordinal` has no position (summonedmirrors.scala), and types
-/// over two skolems with the same info are not shared (skolems.scala).
+/// over two skolems with the same info are not shared (skolems.scala), and a type pattern's
+/// variable has its class's or alias's parameter bounds as they are, seen from the pattern type's
+/// prefix (patternbounds.scala).
 /// Needs a JDK (java on the PATH), as dotty's did.
 #[test]
 fn probes_pickle_as_dotty_s() {

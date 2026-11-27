@@ -97,9 +97,10 @@ impl Typer<'_> {
             Type::TypeRef(p, name) => self.u.resolve(p, name, true),
             _ => None,
         };
-        let params = match class {
-            Some(c) if self.u.symbol(c).kind == Kind::Class => self.u.type_params(c),
-            _ => Vec::new(),
+        let (params, alias) = match class.map(|c| (c, self.u.symbol(c).kind)) {
+            Some((c, Kind::Class)) => (self.u.type_params(c), None),
+            Some((c, Kind::Type)) => (Vec::new(), Some(c)),
+            _ => (Vec::new(), None),
         };
         for (i, a) in args.iter_mut().enumerate() {
             let var = vars.get(i).copied().flatten();
@@ -113,7 +114,11 @@ impl Typer<'_> {
                 self.levels.enter(ctx.level, &text, sym);
             }
             let bounds = self.tpd.tpe(*a);
-            let info = self.with_param_bounds(bounds, params.get(i).copied(), &params);
+            let info = self.with_pattern_param_bounds((bounds, tycon), (alias, i), &params);
+            let info = info.unwrap_or_else(|| {
+                self.unsupported_at(self.tpd.span(*a), "a pattern bound approximated by a range");
+                bounds
+            });
             self.u.set_info(sym, info);
             let tpe = self.u.intern_type(Type::Sym(None, sym));
             let span = self.tpd.span(*a);

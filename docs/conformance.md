@@ -1215,6 +1215,37 @@ the release binaries, run from the repository root:
     - **Observed**: `java.lang.AssertionError: assertion failed: expected exactly one capture` at
       `JSExportsGen.genCallDefaultGetter(JSExportsGen.scala:743)`.
 
+47. **Two type pattern variables share the projection of their F-bound** (dotty 3.9.0,
+    `Typer.typedAppliedTypeTree`'s `tparamBounds`).
+    - `case x: Ord[t]` bounds `t <: Ord[Ord[?]#T]`; `Ord[?]#T` is one type for every scrutinee,
+      so a value of one `Ord` class passes as the argument of another's.
+    - The own frontend types it as dotty does and fails the same way.
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      trait Ord[T <: Ord[T]]:
+        def self: T
+        def less(o: T): Boolean
+
+      class I3(val v: Int) extends Ord[I3]:
+        def self: I3 = this
+        def less(o: I3): Boolean = v < o.v
+
+      class J(val s: String) extends Ord[J]:
+        def self: J = this
+        def less(o: J): Boolean = s < o.s
+
+      def n(a: Any, b: Any): Boolean = (a, b) match
+        case (x: Ord[t], y: Ord[u]) => x.self.less(y.self.self)
+        case _ => false
+
+      @main def bug(): Unit = println(n(I3(4), J("a")))
+      ```
+
+    - **Expected**: a type error: `y.self.self` is no `t`.
+    - **Observed**: compiles; `java.lang.ClassCastException: class J cannot be cast to class I3`
+      at `I3.less`.
+
 ## Own frontend: parser, symbols, typer
 
 - **Parser** (`just syntax-report`): tokens match dotty on all 5,893 files, trees and

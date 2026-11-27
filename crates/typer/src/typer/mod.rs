@@ -272,6 +272,7 @@ mod widening;
 mod wild_approx;
 mod wildcard_aliases;
 mod wildcard_members;
+mod wildcard_param_bounds;
 mod wildcard_result;
 mod zonk;
 mod zonk_trees;
