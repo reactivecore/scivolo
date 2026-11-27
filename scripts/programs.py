@@ -6,8 +6,6 @@ Usage: scripts/programs.py update NAME     write tests/programs/NAME's NIR and .
        scripts/programs.py stale-since REF  the same for the programs changed since commit REF, all
                                             if their build changed or git cannot tell
 
-In a GitLab `parallel:` job, `stale` and `stale-since` check only its share of the programs
-(ci_shard.py).
 NIR files whose bytes differ are compared by their decoded definitions, as Scala Native orders
 forwarders and local variables differently on other machines: definitions and their lines in
 any order, value numbers erased. A program
@@ -22,8 +20,6 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-
-import ci_shard
 
 SCALA = "3.9.0"
 NATIVE = "0.5.12"
@@ -142,10 +138,7 @@ def changed(ref):
 
 
 def stale(names):
-    names = ci_shard.mine(names or sorted(p.name for p in PROGRAMS.iterdir() if p.is_dir()))
-    if not names:
-        print("no test program in this share")
-        return
+    names = names or sorted(p.name for p in PROGRAMS.iterdir() if p.is_dir())
     with concurrent.futures.ThreadPoolExecutor(JOBS) as pool:
         lines = list(pool.map(differences, names))
     print("\n".join(lines))

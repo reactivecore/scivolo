@@ -380,9 +380,10 @@ dotty-native filter="":
 
 # Link tests/programs (names containing `filter`) with Scala Native 0.5.12's toolchain against
 # `lib-jar`'s jars (`ours`) or the published ones (`published`), run them and compare with their
-# `.check`; results under tmp/lib-link/<mode>.
-lib-link mode="ours" filter="": fetch-libs
-    python3 scripts/lib-link.py '{{ mode }}' '{{ filter }}'
+# `.check`; results under tmp/lib-link/<mode>. With commit `since`, `published` links only the
+# programs changed since and those checked by hand, all if the link's inputs changed.
+lib-link mode="ours" filter="" since="": fetch-libs
+    python3 scripts/lib-link.py '{{ mode }}' '{{ filter }}' '{{ since }}'
 
 # Check out scala/scala's test/junit and testkit at the standard library Scala 3.9 builds on (M5).
 m5-fetch:
@@ -1097,10 +1098,11 @@ cache-prune:
 # Scala Native's whole unit-test suite, as the pipeline's suite job runs it.
 ci-suite: fetch-libs fetch-scala-native (sn-build "all") (sn-report "1800")
 
-# The library checks of the scheduled pipeline but the links (`ci-lib-link`), all run, then failing
-# if one failed: `lib-oracle` unless tmp/lib/sn is complete, `lib-compile all` against the baselines
-# of tests/lib, `lib-jar-report` against `ci-suite`'s report and `lib-jar windowslib`.
-ci-lib: fetch-libs fetch-scala-native
+# The library checks of the scheduled pipeline, all run, then failing if one failed: `lib-oracle`
+# unless tmp/lib/sn is complete, `lib-compile all` against the baselines of tests/lib,
+# `lib-jar-report` against `ci-suite`'s report and `lib-link` of the published jars (with commit
+# `since`, of the programs changed since), then ours.
+ci-lib since="": fetch-libs fetch-scala-native
     #!/usr/bin/env bash
     set -uo pipefail
     test -f tmp/lib/sn/.complete || just lib-oracle || exit 1
@@ -1111,23 +1113,9 @@ ci-lib: fetch-libs fetch-scala-native
     just lib-jar-report || failed+=(lib-jar-report)
     python3 scripts/sn-report-compare.py tmp/sn-report tmp/sn-report-ours || failed+=(sn-report-compare)
     just lib-jar windowslib || failed+=(lib-jar)
-    [ ${#failed[@]} -eq 0 ] || { echo "failed: ${failed[*]}" >&2; exit 1; }
-
-# `lib-link` of the published jars, then of `ci-lib`'s, both run, then failing if one failed; in a
-# GitLab `parallel:` job, of its share of the programs.
-ci-lib-link:
-    #!/usr/bin/env bash
-    set -uo pipefail
-    failed=()
-    just lib-link published || failed+=("lib-link published")
+    just lib-link published '' '{{ since }}' || failed+=("lib-link published")
     just lib-link ours || failed+=("lib-link ours")
     [ ${#failed[@]} -eq 0 ] || { echo "failed: ${failed[*]}" >&2; exit 1; }
-
-# The committed NIR of the test programs changed since commit `ref` (all on a schedule, without
-# `ref`) and, in the first job of a GitLab `parallel:` job, of the library overlay against a rebuild.
-ci-nir-stale ref="":
-    if [ -n '{{ ref }}' ]; then "{{ just_executable() }}" programs-stale-since '{{ ref }}'; else "{{ just_executable() }}" programs-stale; fi
-    if [ "${CI_NODE_INDEX:-1}" = 1 ]; then "{{ just_executable() }}" overlay-stale; fi
 
 # The three gates that must pass before every commit.
 gates: fmt-check lint test

@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 """The test programs linked by Scala Native's toolchain against lib-jar's jars (#168).
 
-Usage: scripts/lib-link.py ours|published [FILTER]
+Usage: scripts/lib-link.py ours|published [FILTER] [SINCE]
 
-Links each test program whose name contains FILTER (default: all) with Scala Native 0.5.12's
+Links each test program whose name contains FILTER (default: all; in `published` with commit
+SINCE, only those changed since and those with a `.check-by-hand`, all if a file of LINK_INPUTS
+changed) with Scala Native 0.5.12's
 scala-native-ld and clang: its committed NIR and, as the whole class path, the jars of LINKED that
 `just lib-jar` wrote into tmp/lib/MODULE (`ours`) or the published ones (`published`). Runs the
-binary and compares its output with the `.check` file; that of a program with a `.check-by-hand`
+binary with a stack of STACK_LIMIT and compares its output with the `.check` file; that of a program with a `.check-by-hand`
 (written for the VM) and its exit code with the binary's linked against the published jars by an
 earlier `published` run ("by hand" there, "unchecked" without that run). Erases the signal address
-in the output of SIGNALLED and runs them again while they hang. In a GitLab `parallel:` job, links
-only its share of the programs (ci_shard.py). Fails before linking when the class path holds a link or, in
+in the output of ADDRESS_ERASED. Fails before linking when the class path holds a link or, in
 `ours`, a published jar, or the linker's own class path holds a library jar. Retries a link at
 most LINK_ATTEMPTS times while it fails with one of SPURIOUS and reports the retries. Writes
 tmp/lib-link/MODE/results.tsv, prints the programs neither passed nor by hand and one summary
@@ -21,10 +22,10 @@ import concurrent.futures
 import os
 import queue
 import re
+import resource
 import subprocess
 import sys
 
-import ci_shard
 import native_modules as lib
 
 CLI = "org.scala-native:scala-native-cli_2.13:" + lib.VERSION
@@ -40,15 +41,14 @@ TIMEOUT = 60
 SPURIOUS = ["ClosedFileSystemException", '"this.inodes" is null']
 # Times a link is tried while the linker fails with one of SPURIOUS.
 LINK_ATTEMPTS = 5
-# The programs whose binary dies by a signal: their output shows its address, which differs
-# between links, and a run may hang in Scala Native's signal handler.
-SIGNALLED = {"overflow"}
-# Seconds a run of SIGNALLED may take before it counts as hung.
-HANG_TIMEOUT = 10
-# Times a program of SIGNALLED is run while its run hangs.
-RUN_ATTEMPTS = 3
+# The programs whose output shows the address of a signal, which differs between links.
+ADDRESS_ERASED = {"overflow"}
 # The line of a run log giving the exit code.
 EXIT = "--- exit "
+# Bytes of stack a linked program runs with, Linux's default, whatever the runner's limit.
+STACK_LIMIT = 8 << 20
+# The files whose change can change the outcome of a `published` link of any program.
+LINK_INPUTS = {"scripts/lib-link.py", "scripts/native_modules.py", "ci/Dockerfile"}
 
 
 def class_path(mode):
@@ -81,11 +81,14 @@ def link_run(name, jars, workdirs, out):
     failed, retries = link(name, jars, workdirs, out)
     if failed is not None:
         return "link failed", failed, retries
-    r = run(name, out)
-    if r is None:
+    try:
+        r = subprocess.run([str(out / "bin" / name)], cwd=PROGRAMS / name, stdout=subprocess.PIPE,
+                           stderr=subprocess.STDOUT, text=True, errors="replace", timeout=TIMEOUT,
+                           preexec_fn=limit_stack)
+    except subprocess.TimeoutExpired:
         return "timeout", "", retries
     stdout = r.stdout.rstrip()
-    if name in SIGNALLED:
+    if name in ADDRESS_ERASED:
         stdout = re.sub(r"si_addr=0x[0-9a-f]+", "si_addr=ADDRESS", stdout)
     got = f"{stdout}\n{EXIT}{r.returncode}\n"
     (out / "logs" / f"{name}.out").write_text(got)
@@ -104,19 +107,23 @@ def link_run(name, jars, workdirs, out):
     return "passed", "", retries
 
 
-def run(name, out):
-    """The completed run of NAME's binary, None on a timeout; a program of SIGNALLED is run again
-    while it hangs, at most RUN_ATTEMPTS times, and its hangs are printed."""
-    signalled = name in SIGNALLED
-    for attempt in range(RUN_ATTEMPTS if signalled else 1):
-        try:
-            return subprocess.run([str(out / "bin" / name)], cwd=PROGRAMS / name, stdout=subprocess.PIPE,
-                                  stderr=subprocess.STDOUT, text=True, errors="replace",
-                                  timeout=HANG_TIMEOUT if signalled else TIMEOUT)
-        except subprocess.TimeoutExpired:
-            if signalled:
-                print(f"{'hung':13} {name} run {attempt + 1}, killed after {HANG_TIMEOUT} s", flush=True)
-    return None
+def limit_stack():
+    """Sets this process's stack limit to STACK_LIMIT, below a lower hard limit."""
+    _, hard = resource.getrlimit(resource.RLIMIT_STACK)
+    limit = STACK_LIMIT if hard == resource.RLIM_INFINITY else min(STACK_LIMIT, hard)
+    resource.setrlimit(resource.RLIMIT_STACK, (limit, hard))
+
+
+def changed(since):
+    """The programs whose files changed since commit `since`; None (all) if LINK_INPUTS changed or
+    git fails."""
+    r = subprocess.run(["git", "diff", "--name-only", since, "HEAD"], capture_output=True, text=True, cwd=lib.ROOT)
+    if r.returncode != 0:
+        return None
+    files = r.stdout.split()
+    if any(f in LINK_INPUTS for f in files):
+        return None
+    return {f.split("/")[2] for f in files if f.startswith("tests/programs/") and f.count("/") >= 3}
 
 
 def link(name, jars, workdirs, out):
@@ -141,7 +148,7 @@ def link(name, jars, workdirs, out):
         workdirs.put(workdir)
 
 
-def main(mode, filter_):
+def main(mode, filter_, since):
     jars = class_path(mode)
     check_linker()
     out = WORK / mode
@@ -150,7 +157,9 @@ def main(mode, filter_):
     workdirs = queue.Queue()
     for i in range(JOBS):
         workdirs.put(WORK / "work" / mode / str(i))
-    names = ci_shard.mine(sorted(p.name for p in PROGRAMS.iterdir() if p.is_dir() and filter_ in p.name))
+    names = sorted(p.name for p in PROGRAMS.iterdir() if p.is_dir() and filter_ in p.name)
+    if mode == "published" and since and (programs := changed(since)) is not None:
+        names = [n for n in names if n in programs or (PROGRAMS / n / ".check-by-hand").exists()]
     with concurrent.futures.ThreadPoolExecutor(JOBS) as pool:
         rows = list(pool.map(lambda n: link_run(n, jars, workdirs, out), names))
     (out / "results.tsv").write_text("".join(f"{n}\t{o}\t{d}\t{t}\n" for n, (o, d, t) in zip(names, rows)))
@@ -168,6 +177,6 @@ def main(mode, filter_):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) not in (2, 3) or sys.argv[1] not in ("ours", "published"):
+    if len(sys.argv) not in (2, 3, 4) or sys.argv[1] not in ("ours", "published"):
         sys.exit(__doc__)
-    main(sys.argv[1], sys.argv[2] if len(sys.argv) == 3 else "")
+    main(sys.argv[1], *sys.argv[2:], *[""] * (4 - len(sys.argv)))

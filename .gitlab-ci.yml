@@ -170,7 +170,7 @@ bootstrap-report:linux:
       paths: *libs_cache_paths
       policy: pull
   script:
-    - java -version && python3 --version
+    - java -version && python3 --version && nproc && free -g
     - just bootstrap-report '' "$DIR" 2
   artifacts:
     when: always
@@ -213,12 +213,11 @@ suite:linux:
 
 # The committed NIR of the test programs (and their .check files) and of the library overlay
 # against a rebuild: in a merge request that touches them (only the programs it changes), and
-# in scheduled pipelines (all); the programs shared among four jobs.
+# in scheduled pipelines (all).
 nir-stale:
   stage: test
   interruptible: true
   image: ${SUITE_IMAGE}
-  parallel: 4
   needs:
     - job: build-image
       artifacts: true
@@ -237,23 +236,25 @@ nir-stale:
     expire_in: 1 week
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      changes: [tests/programs/**/*, overlay/**/*, scripts/programs.py, scripts/overlay.py, scripts/ci_shard.py, ci/Dockerfile, Justfile]
+      changes: [tests/programs/**/*, overlay/**/*, scripts/programs.py, scripts/overlay.py, ci/Dockerfile, Justfile]
     - if: $CI_PIPELINE_SOURCE == "schedule"
   script:
     - scala-cli version --cli-version
     - |
       if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then
         git fetch --quiet origin "$CI_MERGE_REQUEST_DIFF_BASE_SHA" || true
-        just ci-nir-stale "$CI_MERGE_REQUEST_DIFF_BASE_SHA"
+        just programs-stale-since "$CI_MERGE_REQUEST_DIFF_BASE_SHA"
       else
-        just ci-nir-stale
+        just programs-stale
       fi
+    - just overlay-stale
 
-# The library compiled by the own frontend against Scala Native's build with Scala 3.9.0 and the
-# unit tests on its jars (`just ci-lib`), whose jars lib-link:linux links against: on every push
-# to main (cancelled by the next push), in a merge request with the label `release-check`, on
-# demand in one that touches the library scripts and in pipelines run by hand. The oracle is
-# cached per version of lib-oracle.sh and of the Scala Native checkout.
+# The library compiled by the own frontend against Scala Native's build with Scala 3.9.0, the
+# unit tests on its jars and the test programs linked against them (`just ci-lib`; in a merge
+# request against the published jars only the programs it changes): on every push to main
+# (cancelled by the next push), in a merge request with the label `release-check`, on demand in
+# one that touches the library scripts and in pipelines run by hand. The oracle is cached per
+# version of lib-oracle.sh and of the Scala Native checkout.
 lib:linux:
   stage: test
   interruptible: true
@@ -268,7 +269,7 @@ lib:linux:
     - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
     - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $SCIVOLO_RELEASE_CHECK != "false"
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      changes: &lib_changes [scripts/lib-*, scripts/native_modules.py, scripts/sn-report-compare.py, scripts/ci_shard.py, tests/lib/**/*, ci/Dockerfile, Justfile]
+      changes: [scripts/lib-*, scripts/native_modules.py, scripts/sn-report-compare.py, tests/lib/**/*, ci/Dockerfile, Justfile]
       when: manual
       allow_failure: true
     - if: $CI_PIPELINE_SOURCE =~ /^(web|api)$/
@@ -293,54 +294,21 @@ lib:linux:
       - tmp/lib/*/refusals.txt
       - tmp/lib/*/oracle-only.txt
       - tmp/lib/*/diffs/
-      - tmp/lib/*/*.jar
       - tmp/sn-report/
       - tmp/sn-report-ours/
-    expire_in: 4 weeks
-  script:
-    - java -version && sbt --script-version && scala-cli version --cli-version && coursier --version
-    - just ci-lib
-
-# The test programs linked against the published library jars and lib:linux's (`just ci-lib-link`),
-# shared among three jobs: where lib:linux runs, also after it failed.
-lib-link:linux:
-  stage: test
-  interruptible: true
-  timeout: 1h
-  image: ${SUITE_IMAGE}
-  needs:
-    - job: build-image
-      artifacts: true
-    - job: lib:linux
-      artifacts: true
-  parallel: 3
-  variables:
-    XDG_CACHE_HOME: ${CI_PROJECT_DIR}/.cache
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      when: always
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $SCIVOLO_RELEASE_CHECK != "false"
-      when: always
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      changes: *lib_changes
-      when: manual
-      allow_failure: true
-    - if: $CI_PIPELINE_SOURCE =~ /^(web|api)$/
-      when: manual
-      allow_failure: true
-  cache:
-    - key: scivolo-suite-linux
-      paths: [.cache/coursier, ref/libs]
-      policy: pull
-  artifacts:
-    when: always
-    paths:
       - tmp/lib-link/*/results.tsv
       - tmp/lib-link/*/logs/
     expire_in: 4 weeks
   script:
-    - java -version && coursier --version
-    - just ci-lib-link
+    - java -version && sbt --script-version && scala-cli version --cli-version && coursier --version
+    - nproc && free -g && ulimit -s
+    - |
+      if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then
+        git fetch --quiet origin "$CI_MERGE_REQUEST_DIFF_BASE_SHA" || true
+        just ci-lib "$CI_MERGE_REQUEST_DIFF_BASE_SHA"
+      else
+        just ci-lib
+      fi
 
 # The runner provides a JDK; scala-cli comes from scripts/fetch-scala-cli.sh.
 suite:macos:
