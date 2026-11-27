@@ -90,7 +90,7 @@ impl Gen<'_, '_> {
         let mut info = self.l.u.info(m);
         let mut out = Vec::new();
         loop {
-            if let Some(p) = self.l.u.poly(info) {
+            while let Some(p) = self.l.u.poly(info) {
                 info = p.result;
             }
             let Some(method) = self.l.u.method(info) else { break };
