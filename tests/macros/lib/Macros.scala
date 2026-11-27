@@ -657,5 +657,12 @@ object TypeTrees:
     val s: Seq[Int] { def size: Int } = xs
     s.size
 
+object LocalAliases:
+  def distinct(xs: List[Int]): Int =
+    type Counts = Map[Int, Int]
+    object Counter:
+      def add(counts: Counts, x: Int): Counts = counts.updated(x, counts.getOrElse(x, 0) + 1)
+    xs.foldLeft(Map.empty: Counts)(Counter.add).size
+
 object Parameterless:
   def described(e: Throwable): String = e.getClass.toString() + ": " + e.getMessage

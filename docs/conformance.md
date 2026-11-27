@@ -1480,6 +1480,12 @@ Results:
   library, so a macro implementation that reads the platform (`System.getProperty`,
   `scala.util.Properties`, runtime class names) sees Scala Native's; what it reflects on
   (`Symbol`s, types) is the JVM build's TASTy, as for dotty.
+- **Platform limit:** `annot-java-tree` reflects on `java.lang.SuppressWarnings`, which Scala
+  Native's javalib lacks; refused as `unresolved reference read from TASTy`.
+- **Nested expansion (ADR 0130):** `quoted-liftable-derivation-macro`, `-2` and
+  `quoted-ToExpr-derivation-macro` run a macro implementation whose TASTy holds an unexpanded
+  macro call (`derives` with an inline `derived`); refused as `a macro call in a macro
+  implementation read from TASTy`.
 
 `just programs-jvm` compiles each of `tests/programs` with `scivolo-jvm`, runs it on
 `java -Xverify:all` with the program's directory as resource root, as Scala Native embeds it, and
