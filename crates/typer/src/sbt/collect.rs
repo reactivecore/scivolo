@@ -10,7 +10,7 @@ use crate::Typer;
 use crate::tpd::{List, TNodeId, Tree};
 use names::nme;
 use tasty::tags::{INLINE, SEALED};
-use tasty::{Kind, SymbolId, TypeId, Universe};
+use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 
 /// The name of a `given` import selector.
 const GIVEN_SELECTOR: &str = "given";
@@ -123,7 +123,7 @@ impl ExtractDependencies {
         for &sel in &typer.tpd.items(selectors).to_vec() {
             let Tree::ImportSelector { imported, renamed, .. } = *typer.tpd.tree(sel) else { continue };
             let Some(name) = selector_name(typer, imported).filter(|n| !is_wildcard(n)) else { continue };
-            for s in typer.u.member_of_type(prefix, &name) {
+            for s in members(typer.u, prefix, &name) {
                 self.add_member_ref(typer.u, at, s);
             }
             if let Some(rename) = renamed.and_then(|r| selector_name(typer, r)).filter(|r| *r != name) {
@@ -248,6 +248,15 @@ fn inheritance_context(u: &Universe, class: SymbolId) -> Context {
     match is_local(u, class) {
         true => Context::LocalInheritance,
         false => Context::Inheritance,
+    }
+}
+
+/// The members named `name` of import path type `prefix`: a package's declarations, those of its
+/// package objects among them, else the type's members.
+fn members(u: &mut Universe, prefix: TypeId, name: &str) -> Vec<SymbolId> {
+    match *u.ty(prefix) {
+        Type::Package(p) => u.decls_named(p, name),
+        _ => u.member_of_type(prefix, name),
     }
 }
 

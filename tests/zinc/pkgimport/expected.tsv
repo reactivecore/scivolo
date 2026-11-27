@@ -1,0 +1,42 @@
+binary	tests/zinc/pkgimport/Defs.scala	pi.defs.Both	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/pkgimport/Defs.scala	pi.defs.Both	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/pkgimport/Defs.scala	pi.defs.Both	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/pkgimport/Defs.scala	pi.defs.Both	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/pkgimport/Defs.scala	pi.defs.Defs$package	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/pkgimport/Defs.scala	pi.defs.Defs$package	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/pkgimport/Defs.scala	pi.defs.Defs$package	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/pkgimport/Defs.scala	pi.defs.Defs$package	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/pkgimport/Uses.scala	pi.Uses	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/pkgimport/Uses.scala	pi.Uses	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/pkgimport/Uses.scala	pi.Uses	DependencyByMemberRef	pi.lib.LibBoth	out
+binary	tests/zinc/pkgimport/Uses.scala	pi.Uses	DependencyByMemberRef	pi.lib.LibBoth$	out
+binary	tests/zinc/pkgimport/Uses.scala	pi.Uses	DependencyByMemberRef	pi.lib.LibDefs$package$	out
+binary	tests/zinc/pkgimport/Uses.scala	pi.Uses	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/pkgimport/Uses.scala	pi.Uses	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+dep	pi.Uses	DependencyByMemberRef	pi.defs.Both
+dep	pi.Uses	DependencyByMemberRef	pi.defs.Defs$package
+use	pi.Uses	Alias	Default
+use	pi.Uses	Both	Default
+use	pi.Uses	Int	Default
+use	pi.Uses	LibAlias	Default
+use	pi.Uses	LibBoth	Default
+use	pi.Uses	Object	Default
+use	pi.Uses	Unit	Default
+use	pi.Uses	defs	Default
+use	pi.Uses	java;lang;Object;init;	Default
+use	pi.Uses	lib	Default
+use	pi.Uses	libDef	Default
+use	pi.Uses	pi	Default
+use	pi.Uses	topDef	Default
+use	pi.Uses	topVal	Default
+use	pi.Uses	v	Default
+use	pi.defs.Both	Int	Default
+use	pi.defs.Both	Object	Default
+use	pi.defs.Both	Unit	Default
+use	pi.defs.Both	java;lang;Object;init;	Default
+use	pi.defs.Defs$package	Int	Default
+use	pi.defs.Defs$package	Object	Default
+use	pi.defs.Defs$package	Unit	Default
+use	pi.defs.Defs$package	defs	Default
+use	pi.defs.Defs$package	java;lang;Object;init;	Default
+use	pi.defs.Defs$package	pi	Default
