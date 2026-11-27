@@ -1246,6 +1246,29 @@ the release binaries, run from the repository root:
     - **Observed**: compiles; `java.lang.ClassCastException: class J cannot be cast to class I3`
       at `I3.less`.
 
+48. **A SAM lambda with an array and a by-name parameter crashes `ExpandSAMs`** (dotty 3.9.0,
+    `ExpandSAMs.transformBlock`).
+    - The wrapper that `needsArrayAdaptation` adds casts each argument whose type is not `=:=` the
+      lambda's parameter type; a by-name parameter's reference is not `=:=` its `=> Int`, and the
+      cast to `=> Int` asserts.
+    - Ours casts only arguments of another parameter type and runs it (JVM, VM, Scala.js).
+    - **Reproduce**: `scala-cli compile --server=false --scala 3.9.0 bug.scala` (also with
+      `--js --js-version 1.22.0`)
+
+      ```scala
+      abstract class ByName { def f(a: Array[AnyRef], b: => Int): Any }
+
+      object Test:
+        def byName(b: ByName) = b.f(Array[AnyRef]("n"), { println("forced"); 7 })
+
+        def main(args: Array[String]): Unit =
+          println(byName((x: Array[? >: AnyRef], b) => (x.length, b, b)))
+      ```
+
+    - **Expected**: `forced`, `forced`, `(1,7,7)`.
+    - **Observed**: `java.lang.AssertionError: assertion failed: bad cast: b.asInstanceOf[=> Int]`
+      at `ExpandSAMs.transformBlock(ExpandSAMs.scala:96)`.
+
 ## Own frontend: parser, symbols, typer
 
 - **Parser** (`just syntax-report`): tokens match dotty on all 5,893 files, trees and
