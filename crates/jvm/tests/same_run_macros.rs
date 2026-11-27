@@ -29,21 +29,46 @@ fn compile_with(args: &[&str], out: &Path, files: &[&str]) -> Output {
     run.output().expect("running scivolo-jvm")
 }
 
-/// Under `--zinc-api` the files calling a macro of the run are refused, not compiled in a later
-/// run (#390); the file defining the macro is not.
-#[test]
-fn macros_called_in_their_run_are_refused_under_zinc_api() {
-    let out = root().join("tmp/jvm-test/samerunmacro-zinc");
-    let _ = std::fs::remove_dir_all(&out);
-    let run = compile_with(&["--zinc-api"], &out, &FILES);
-    assert!(!run.status.success(), "compiled under --zinc-api");
-    let stderr = String::from_utf8_lossy(&run.stderr);
-    for file in &FILES[1..] {
-        assert!(stderr.contains(&format!("{file}: ")), "{file} not refused: {stderr}");
+/// The `api` and `name` records of classes `Use` and `Later` in the `--zinc-api` report of
+/// compiling `files` into `dir`/out with options `args`, and the report's text.
+fn api_records(dir: &Path, args: &[&str], files: &[&str]) -> (Vec<String>, String) {
+    std::fs::create_dir_all(dir).expect("a test directory");
+    let report = dir.join("report.tsv");
+    let mut options = vec!["--no-javac", "--zinc-api", "--report", report.to_str().expect("a path")];
+    options.extend(args);
+    let run = compile_with(&options, &dir.join("out"), files);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let text = std::fs::read_to_string(&report).expect("a report");
+    let mut records = Vec::new();
+    let mut of_caller = false;
+    for l in text.lines() {
+        if l.starts_with("api\t") {
+            of_caller = ["mr.Use", "mr.Later"].iter().any(|c| l.split('\t').nth(2) == Some(c));
+        }
+        if of_caller && (l.starts_with("api\t") || l.starts_with("name\t")) {
+            records.push(l.to_owned());
+        }
     }
-    assert!(!stderr.contains(&format!("{}: ", FILES[0])), "Mac.scala refused: {stderr}");
-    assert!(stderr.contains("a macro implementation defined in the same run"), "{stderr}");
-    assert!(!out.with_extension("earlier").exists(), "a later run started");
+    (records, text)
+}
+
+/// Under `--zinc-api` the callers compile after Mac.scala as without it, with the API records of
+/// a compilation against Mac.scala's classes on the class path, and no record names the classes
+/// of the earlier run.
+#[test]
+fn macros_called_in_their_run_expand_under_zinc_api_with_one_report() {
+    let dir = root().join("tmp/jvm-test/samerunmacro-zinc");
+    let _ = std::fs::remove_dir_all(&dir);
+    let (same_run, text) = api_records(&dir.join("same-run"), &[], &FILES);
+    assert!(!text.contains(".earlier"), "{text}");
+    assert!(!dir.join("same-run/out.earlier").exists(), "the earlier run's classes left behind");
+    let lib = dir.join("lib");
+    let run = compile_with(&["--no-javac"], &lib, &FILES[..1]);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let (separate, _) =
+        api_records(&dir.join("separate"), &["--cp", lib.to_str().expect("a path")], &FILES[1..]);
+    assert!(same_run.len() > 2, "{same_run:?}");
+    assert_eq!(same_run, separate);
 }
 
 /// A macro of Mac.scala called from Use.scala and from Later.scala, which Use.scala also calls:

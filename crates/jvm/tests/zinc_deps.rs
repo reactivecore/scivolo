@@ -173,6 +173,18 @@ fn reports_the_type_arguments_of_a_macro_of_the_class_path() {
 }
 
 #[test]
+fn reports_quotes_splices_and_quote_patterns_by_their_contents() {
+    check("quotes");
+}
+
+/// Dotty's second run leaves out the package clause's name of the files it compiles again.
+#[test]
+fn reports_the_files_compiled_again_after_macros_of_the_same_run_as_one_run() {
+    let extra = ["use\tmr.Later\tmr\tDefault", "use\tmr.Use\tmr\tDefault"];
+    check_with_extra("samerun", &extra);
+}
+
+#[test]
 fn reports_constants_enum_cases_implicit_classes_default_arguments_and_super_calls() {
     check_with_extra("members", &["use\tp.Interp\t<repeated>\tDefault"]);
 }

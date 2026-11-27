@@ -224,6 +224,8 @@ pub struct Universe {
     jdk_jars: std::ops::Range<usize>,
     /// The jar whose classes are compiled in the same run as the sources, if one is.
     same_run_jar: Option<usize>,
+    /// The class path entry holding the classes an earlier run compiled from the sources.
+    earlier_run_entry: Option<usize>,
     /// Whether the sources are Scala's library.
     compiles_scala_library: bool,
     /// The well-known library symbols entered before the sources that define them (ADR 0145).

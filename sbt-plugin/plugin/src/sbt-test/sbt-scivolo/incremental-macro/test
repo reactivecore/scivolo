@@ -1,0 +1,11 @@
+# A project calling its own macro compiles; a changed macro body recompiles the caller.
+> compile
+> run
+> checkShout HI
+$ sleep 1100
+$ touch target/marker
+$ copy-file changes/Mac.scala src/main/scala/inc/Mac.scala
+> compile
+$ newer target/scala-3.9.0/classes/inc/Use$.class target/marker
+> run
+> checkShout hi!

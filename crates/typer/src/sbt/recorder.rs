@@ -69,8 +69,9 @@ impl ExtractDependencies {
 
     /// Turns what was recorded into what Zinc is told (dotty's `sendToZinc`): a class of the
     /// run's sources as a class dependency, unless it is in the source of the dependent class
-    /// and the dependency is not by inheritance; a class of the class path as a binary
-    /// dependency; nothing for a class without a file.
+    /// and the dependency is not by inheritance; a class of a Java source or one an earlier run
+    /// compiled from the sources also as a class dependency; a class of the class path as a
+    /// binary dependency; nothing for a class without a file.
     pub fn dependencies(self, u: &mut Universe) -> Dependencies {
         let mut out = Dependencies::default();
         let (mut classes, mut binaries, mut used) =
@@ -95,12 +96,12 @@ impl ExtractDependencies {
                 }
                 let origin = match u.class_origin(on) {
                     None => continue,
-                    Some(ClassOrigin::JavaSource) => {
-                        classes.insert(ClassDependency {
-                            from: from_name.clone(),
-                            context,
-                            on: java_class_name(u, on),
-                        });
+                    Some(o @ (ClassOrigin::JavaSource | ClassOrigin::EarlierRun)) => {
+                        let on = match o {
+                            ClassOrigin::JavaSource => java_class_name(u, on),
+                            _ => class_name(u, on),
+                        };
+                        classes.insert(ClassDependency { from: from_name.clone(), context, on });
                         continue;
                     }
                     Some(ClassOrigin::Jdk) => None,

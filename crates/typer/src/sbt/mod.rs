@@ -83,6 +83,22 @@ pub struct Dependencies {
     pub apis: Vec<ClassHashes>,
 }
 
+impl Dependencies {
+    /// Adds what Zinc learns of another run over other files, as dotty's runs tell one callback.
+    pub fn merge(&mut self, other: Dependencies) {
+        self.classes.extend(other.classes);
+        self.binaries.extend(other.binaries);
+        self.used.extend(other.used);
+        self.apis.extend(other.apis);
+        self.classes.sort();
+        self.classes.dedup();
+        self.binaries.sort();
+        self.binaries.dedup();
+        self.used.sort();
+        self.used.dedup();
+    }
+}
+
 /// A mirror the typer synthesized for class `class`, the sum mirror if `sum`, owned by `owner` at
 /// `at`.
 #[derive(Clone, Copy, Debug)]
