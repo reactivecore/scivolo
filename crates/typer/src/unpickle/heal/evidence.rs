@@ -19,6 +19,16 @@ impl Healer<'_> {
         }
     }
 
+    /// Adds block statement `stat`, if it is an implicit or given value `Type[T]` of a type `T` of
+    /// level 0, as the evidence of `T` in the statements after it.
+    pub fn local_evidence(&mut self, stat: TNodeId) {
+        let (T::ValDef { .. }, Some(s)) = (self.tpd.tree(stat), self.tpd.sym(stat)) else { return };
+        if !self.u.symbol(s).flags.has(IMPLICIT) && !self.u.symbol(s).flags.has(GIVEN) {
+            return;
+        }
+        self.parameter_evidence(stat);
+    }
+
     /// Adds the implicit and given values `Type[T]` of class `c`, its inherited ones as seen
     /// from it unless overridden, as the evidence of their types `T`; a member of a subclass
     /// before one of its base classes (dotty's `compareOwner`).

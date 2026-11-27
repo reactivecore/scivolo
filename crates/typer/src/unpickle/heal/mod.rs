@@ -14,8 +14,9 @@ use tasty::{Kind, SymbolId, TypeId, Universe};
 
 /// Records the tags of the quotes at level 0 of unit `root` read from TASTy (`Tpd::quote_tags`):
 /// for each abstract type of level 0 a quote's body refers to outside its splices, aliases
-/// dealiased, the `Type` parameter of an enclosing method, the implicit or given member of an
-/// enclosing class or the given of an enclosing quote pattern standing for it.
+/// dealiased, the `Type` parameter of an enclosing method, the implicit or given value of an
+/// enclosing block before the quote, the implicit or given member of an enclosing class or the
+/// given of an enclosing quote pattern standing for it.
 /// A type without one gets no tag, which the lowering refuses.
 pub fn quote_tags(u: &mut Universe, tpd: &mut Tpd, root: TNodeId) {
     let Some(quotes) = Quotes::of(u) else { return };
@@ -79,8 +80,12 @@ impl Healer<'_> {
             let roots = [&[body][..], self.tpd.items(bindings)].concat();
             self.record_all(t, roots);
         }
+        let block = matches!(self.tpd.tree(t), T::Block { .. });
         for c in self.tpd.children(t) {
             self.walk(c);
+            if block {
+                self.local_evidence(c);
+            }
         }
         self.level = outer;
         self.evidence.truncate(scope);

@@ -145,13 +145,23 @@ fn avoided_ref(u: &mut Universe, t: TypeId, v: i8) -> Approx {
         return Approx::Exact(children_avoided(u, t, v));
     };
     let info = u.info(s);
-    match u.bounds(info) {
+    match declared_bounds(u, info) {
         Some((lo, hi)) => {
             let (l, h) = (avoided_at(u, lo, -v), avoided_at(u, hi, v));
             approx::range(u, l, h, v)
         }
         None => Approx::Exact(children_avoided(u, t, v)),
     }
+}
+
+/// The bounds of type info `info`; of a type lambda over bounds, as read from TASTy for `F[_]`,
+/// the lambda over each bound, but a lower bound `Nothing` (dotty's `HKTypeLambda.boundsFromParams`).
+fn declared_bounds(u: &mut Universe, info: TypeId) -> Option<(TypeId, TypeId)> {
+    let Type::Lambda { binder, params, result } = *u.ty(info) else { return u.bounds(info) };
+    let (lo, hi) = u.bounds(result)?;
+    let params = u.params_of(params).to_vec();
+    let lo = if lo == NOTHING { lo } else { u.intern_lambda(binder, &params, lo) };
+    Some((lo, u.intern_lambda(binder, &params, hi)))
 }
 
 /// The class `t` refers to if it is a member of a class and not static, or reached through a
