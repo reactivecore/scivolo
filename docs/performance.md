@@ -80,7 +80,7 @@ on a shared machine; CPU is user + sys, so scalac's includes its JIT and GC thre
   typings in all (#249). scalac compiles its Scala and Java sources as one unit: its rows are
   not comparable.
 - The Scala 3 compiler: `scivolo-jvm` types its 587 files once, single-threaded, 1.35× faster
-  in wall time than cold scalac and 4.9× less CPU (best of 5 on a quiet machine, 2026-11-26;
+  in wall time than cold scalac and 4.9× less CPU (best of 5 on a quiet machine;
   peak RSS from the earlier run); warm scalac is 1.9× faster in wall time (#343).
 - javalib's two refused files are left out after one typing of the unit (127.6 s CPU on a
   loaded machine), and scalac compiles it to class files without Scala Native's plugin: its

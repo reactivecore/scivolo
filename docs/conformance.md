@@ -1475,7 +1475,7 @@ Results:
 | **total** | **1711** | **321** |
 
 - **Typer refused (run):** `i13332shapeless`, as in the VM's report.
-- **run-macros (2026-11-27):** a macro implementation of an earlier group is lowered from its
+- **run-macros:** a macro implementation of an earlier group is lowered from its
   TASTy for the VM (ADR 0130); the refusals are constructs that lowering does not support yet
   (`return`, `super`, type trees, unknown members, references captured by quotes), listed in
   #406. The 320 recorded before came from a retry on a Scala Native build, since removed.
@@ -1588,7 +1588,7 @@ just dotty-compiler-report     # tests/run with the published compiler and with 
 
 With the compiler `just bootstrap` builds (copied to `tmp/compiler-jar`), dotty's `tests/run`
 compile and run as with the published `scala3-compiler` 3.9.0: 1,618 passed, 93 skipped of
-1,711, the same rows for both (2026-11-27; tests compiled against the published library).
+1,711, the same rows for both (tests compiled against the published library).
 
 ### On Scala.js
 
