@@ -66,8 +66,8 @@ impl Typer<'_> {
                 return self.unsupported(r, "higher-kinded refinement");
             }
             let text = self.text(name.name).to_owned();
-            if self.refines_class(tpe, &text) {
-                return self.unsupported(r, "refinement of a class member");
+            if !matches!(self.ast.tree(rhs), Tree::TypeBoundsTree { .. }) && self.refines_class(tpe, &text) {
+                return self.unsupported(r, "refinement of a class member other than by bounds");
             }
             if self.type_members(tpe, &text).is_empty()
                 && self.has_variant_params(rhs)
