@@ -6,7 +6,7 @@
 //! any other failure of a candidate fails the search.
 
 use super::super::Typer;
-use super::attempts::{BestFirst, library_can_equals};
+use super::attempts::BestFirst;
 use super::candidates::Candidate;
 use super::history::emitted;
 use super::not_given::not_given_arg;
@@ -181,11 +181,7 @@ impl ImplicitSearch {
             if found.len() == 1 && nested_failure && has_unbounded_var(&mut t.types(), pt) {
                 return Err(REJECTED_WITH_VARS);
             }
-            if found.len() > 1
-                && !existence
-                && (!t.types().is_fully_defined(pt)
-                    || !(library_can_equals(t, &found) || self.found_one_type(t, &found)?))
-            {
+            if found.len() > 1 && !existence && !self.first_gives_any(t, &found)? {
                 return Err("several CanEqual instances, tried in an order of a hash table");
             }
             return self.tried(t, first, false).map(Some);

@@ -162,6 +162,20 @@ impl ImplicitSearch {
         }
         Ok(types.windows(2).all(|w| w[0] == w[1]))
     }
+
+    /// Whether the first of the `CanEqual` candidates `found`, in declaration order, gives the
+    /// program any of them gives: for a fully defined type, all are givens of object `CanEqual`
+    /// or give one type; else they and the candidates of the enclosing searches are all such
+    /// givens below an outermost search for a fully defined type, as `canEqualSeqs` and
+    /// `canEqualSeq` for `CanEqual[T, U]` within `canEqualOptions[T, U]`.
+    pub fn first_gives_any(&self, t: &mut Typer<'_>, found: &[Candidate]) -> Result<bool, &'static str> {
+        if t.types().is_fully_defined(self.pt) {
+            return Ok(library_can_equals(t, found) || self.found_one_type(t, found)?);
+        }
+        let Some(outermost) = t.history.open.first().map(|o| o.pt) else { return Ok(false) };
+        let enclosing: Vec<Candidate> = t.history.open.iter().map(|o| o.cand).collect();
+        Ok(t.types().is_fully_defined(outermost) && library_can_equals(t, &[found, &enclosing].concat()))
+    }
 }
 
 /// Tells whether the candidates `found` are all givens of object `CanEqual`, as
