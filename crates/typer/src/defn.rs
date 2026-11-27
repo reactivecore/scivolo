@@ -103,6 +103,18 @@ pub fn selected_package_object(u: &mut Universe, prefix: TypeId, sym: SymbolId) 
     }
 }
 
+/// Determines the class that `t` refers to through aliases and annotations, not through the
+/// bounds of an abstract type or type parameter (the class for which dotty's `isRef` holds).
+pub fn referenced_class(u: &mut Universe, t: TypeId) -> Option<SymbolId> {
+    let t = u.dealias(t);
+    let s = match *u.ty(t) {
+        Type::Sym(_, s) => s,
+        Type::TypeRef(..) => u.resolve_ref(t)?,
+        _ => return None,
+    };
+    (u.symbol(s).kind == Kind::Class).then_some(s)
+}
+
 /// `class[args]`.
 pub fn applied(u: &mut Universe, class: SymbolId, args: Vec<TypeId>) -> TypeId {
     let tycon = type_ref(u, class);

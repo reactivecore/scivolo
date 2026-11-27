@@ -60,7 +60,7 @@ impl Typer<'_> {
         let stripped = self.strip_implicit(result);
         let stripped = self.zonk(stripped);
         self.refinement_result(result, pt)?;
-        if defined && self.u.class_symbol(p) == Some(self.defn.unit) {
+        if defined && crate::defn::referenced_class(self.u, p) == Some(self.defn.unit) {
             return Ok(());
         }
         let follow = !self.is_context_function_type(p);

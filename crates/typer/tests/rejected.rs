@@ -1433,3 +1433,14 @@ fn overrides_of_objects_and_concrete_inline_methods_are_e164_errors() {
         &[],
     );
 }
+
+#[test]
+fn values_are_not_discarded_for_an_abstract_type_bounded_by_unit() {
+    check(
+        &[
+            ("trait A:\n  type U <: Unit\n  def b: U = 1\n", "adaptation"),
+            ("class P[V <: Unit]:\n  def b: V = 1\n", "adaptation"),
+        ],
+        &["type U = Unit\ndef b: U = 1\n", "trait A:\n  type U = Unit\n  def b: U = 1\n"],
+    );
+}

@@ -56,10 +56,13 @@ impl Resolution {
         Ok(found)
     }
 
-    /// Compares alternatives `a` and `b` by their owners and types with leading implicit clauses
-    /// dropped, else by those clauses, fewer winning (dotty's `compare` without `preferGeneral`).
+    /// Compares alternatives `a` and `b` by their owners and widened types with leading implicit
+    /// clauses dropped, else by those clauses, fewer winning (dotty's `compare` without
+    /// `preferGeneral`): `valueOf[3]` takes `valueOf[T](implicit vt: ValueOf[T]): T`, of type `3`,
+    /// over `valueOf[T]: T`, widened to `Int`.
     fn compare(self, t: &mut Typer, a: SymbolId, b: SymbolId, views: bool) -> Result<Ordering, &'static str> {
         let (tp_a, tp_b) = (self.alt_type(t, a), self.alt_type(t, b));
+        let (tp_a, tp_b) = (t.u.widen(tp_a), t.u.widen(tp_b));
         let (full_a, full_b) = (widen_given(t.u, tp_a, a), widen_given(t.u, tp_b, b));
         let (stripped_a, clauses_a) = strip_implicit_clauses(t.u, full_a, a);
         let (stripped_b, clauses_b) = strip_implicit_clauses(t.u, full_b, b);
