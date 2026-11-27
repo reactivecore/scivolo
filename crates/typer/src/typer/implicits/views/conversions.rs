@@ -39,10 +39,7 @@ impl ViewSearch<'_> {
         if kind == ViewKind::None {
             return Err("not a conversion");
         }
-        if t.history.budget == 0 {
-            return Err("implicit search too costly");
-        }
-        t.history.budget -= 1;
+        t.history.count_try()?;
         let span = t.tpd.span(tree);
         let fun = match candidate_ref(t, c, span.start_pos(), ctx) {
             Err(INHERITED_THROUGH_PACKAGE) if never_applies(t, c, t.tpd.tpe(tree), goal) => {

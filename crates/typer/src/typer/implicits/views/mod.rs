@@ -49,7 +49,7 @@ pub enum Viewed {
 /// One search for the implicit conversion of a tree, or for the implicit value whose extension
 /// method a selection calls, as `1` becomes `BigInt(1)` or `"ab".twice` calls `ops.twice("ab")`
 /// (dotty's `inferView`, `tryInsertImplicitOnQualifier`): the contextual implicits by nesting
-/// level, then the implicit scope of the tree's type; the budget of tries stays in
+/// level, then the implicit scope of the tree's type; the count of tries stays in
 /// `Typer::history`, which nested searches share.
 #[derive(Clone, Copy)]
 pub struct ViewSearch<'a> {
@@ -97,9 +97,6 @@ impl<'a> ViewSearch<'a> {
             && (t.types().is_top_like(pt) || t.types().is_underspecified_arg(from))
         {
             return Ok(None);
-        }
-        if t.history.open.is_empty() {
-            t.history.budget = super::search::MAX_TRIES;
         }
         let contextual = t.contextual_implicits(ctx, &mut |t, c| {
             view_kind(t, c) != ViewKind::None
