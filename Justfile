@@ -949,7 +949,7 @@ macro-fixture: && legacy-fixture
     scala-cli --power compile --quiet --native --native-version 0.5.12 --scala 3.9.0 --server=false \
         --scalac-option -sourceroot --scalac-option {{ justfile_directory() }} \
         --workspace tmp/macro-fixture/ws -d tmp/macro-fixture/out tests/macros/lib/Macros.scala \
-        tests/macros/lib/*.java
+        tests/macros/lib/EmptyPackage.scala tests/macros/lib/*.java
     javac --release 17 -d tmp/macro-fixture/out tests/macros/lib/*.java
     rm -f tests/macros/lib/macros.jar tests/macros/lib/macros-jvm.jar
     (cd tmp/macro-fixture/out && zip -q -X -r {{ justfile_directory() }}/tests/macros/lib/macros.jar . -i '*/' '*.nir' '*.tasty' '*.class')
