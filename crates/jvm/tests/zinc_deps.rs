@@ -117,6 +117,16 @@ fn reports_inline_calls_and_what_their_expansions_use() {
 }
 
 #[test]
+fn reports_what_expansions_use_only_where_dotty_s_inlining_runs() {
+    check("inlinegate");
+}
+
+#[test]
+fn reports_the_members_package_imports_name() {
+    check("pkgimport");
+}
+
+#[test]
 fn reports_givens_and_using_clauses() {
     check("givens");
 }
