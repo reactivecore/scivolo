@@ -1079,21 +1079,6 @@ class SubFlow[+Out, +Mat, +F[+_]] extends FlowOps[Out, Mat]:
     check(&[(flow, "unsupported member of an annotated type constructor applied")], &[]);
 }
 
-#[test]
-fn members_of_unreduced_alias_members_of_class_types_are_refused() {
-    let ops = "abstract class Z[R, O] extends Ops[O]:
-  override type EndpointType[_O] = Z[R, _O]
-trait Ops[O]:
-  type EndpointType[_O]
-  def out[T]: EndpointType[T]
-object Test:
-  def basic: Z[Int, Unit] = ???
-  val case1 = basic.out[Any].out[Any]
-";
-    let refusal = "unsupported member of a type applying an alias member of a skolem or class type";
-    check(&[(ops, refusal)], &[]);
-}
-
 /// The constructor proxy of a class imported by name or by a wildcard, here without a JDK: an
 /// outer definition of its name, or an outer import of it by name beside a wildcard import,
 /// makes it ambiguous (E049), a term with an `apply` an outer

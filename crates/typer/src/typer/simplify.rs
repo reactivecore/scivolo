@@ -9,8 +9,8 @@ use tasty::{Type, TypeId};
 
 impl TypeOps<'_> {
     /// Simplifies `t`: drops `@uncheckedVariance` annotations, makes its unions and intersections
-    /// the lubs and glbs of their parts, dealiases type projections on classes (dotty's
-    /// `TypeOps.simplify` of a term's type).
+    /// the lubs and glbs of their parts, dealiases type projections on classes, an applied one
+    /// beta-reduced, as `C[Int]#F[String]` (dotty's `TypeOps.simplify` of a term's type).
     pub fn simplified(&mut self, t: TypeId) -> TypeId {
         simplified(self.u, t)
     }
@@ -70,11 +70,7 @@ fn simplify(u: &mut tasty::Universe, t: TypeId, keep: bool) -> TypeId {
             Type::Super(..) | Type::Skolem(..) => Some(part),
             Type::Sym(Some(p), s) if u.symbol(s).kind == tasty::Kind::Type && is_class_type(u, p) => {
                 let alias = u.referenced_alias(part)?;
-                let lambda = u.lambda(alias).is_some();
-                (!lambda).then(|| {
-                    let dealiased = u.dealias(alias);
-                    simplify(u, dealiased, keep)
-                })
+                Some(u.dealias(alias))
             }
             _ => None,
         }
