@@ -9,6 +9,7 @@ mod shape;
 
 use crate::definitions::type_ref;
 use crate::phases::tree_copy::{Copier, copy};
+use crate::phases::walk::subtrees;
 use crate::symbols::has;
 use crate::{Lower, Result, unsupported};
 use names::nme;
@@ -38,7 +39,8 @@ pub fn transform(l: &mut Lower, root: TNodeId, owner: SymbolId) -> Result<()> {
     result
 }
 
-/// Makes quote pattern `t` in `owner` its extractor pattern.
+/// Makes quote pattern `t` in `owner` its extractor pattern; `owner` owns the variables of its
+/// splice patterns (dotty's `quotePatternSpliceContext`).
 fn encode(l: &mut Lower, t: TNodeId, owner: SymbolId) -> Result<()> {
     let Tree::QuotePattern { bindings, body, quotes } = *l.tpd.tree(t) else { unreachable!() };
     let span = l.tpd.span(t);
@@ -46,6 +48,11 @@ fn encode(l: &mut Lower, t: TNodeId, owner: SymbolId) -> Result<()> {
     let is_term = l.u.is_class_named(l.tpd.tpe(t), tasty::defn::QUOTED_EXPR);
     let tags = l.tpd.quote_tags(t).to_vec();
     let splices = shape::split(l, body)?;
+    for b in splices.iter().flat_map(|&p| subtrees(l.tpd, p)) {
+        if let (Tree::Bind { .. }, Some(s)) = (l.tpd.tree(b), l.tpd.sym(b)) {
+            l.u.set_owner(s, owner);
+        }
+    }
     let shape = shape::with_bindings(l, body, &bindings, owner);
     let quotes_copy = copied(l, quotes, owner)?;
     let quoted =

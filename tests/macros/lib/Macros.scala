@@ -614,3 +614,13 @@ class Tally:
     shown = shown + 1
     hidden = hidden + 2
     shown + hidden
+
+object CapturedRefs:
+  inline def matched[A](a: A): Unit = ${ matchedImpl('a) }
+  def matchedImpl[A: Type](a: Expr[A])(using Quotes): Expr[Unit] = '{ $a match { case _ => () } }
+
+  inline def refined(inline e: Any): Any = ${ refinedImpl('e) }
+  def refinedImpl(e: Expr[Any])(using Quotes): Expr[Any] = e match
+    case '{ type t; def r(a: `t`): String = $x(a): String; $y(r): String } => '{ ${ Expr(x.show) } }
+    case '{ type t; type u; ($ls: List[`t`]).map[`u`]($f) } => '{ ${ Expr(ls.show + f.show) } }
+    case _ => e
