@@ -27,12 +27,12 @@ impl Unpickler<'_> {
 
     /// `SPLICE`.
     pub fn splice(&mut self, id: NodeId) -> Result<TNodeId, Refusal> {
-        self.runtime_call(id, SPLICE)
+        self.runtime_call(id, SPLICE, -1)
     }
 
     /// `QUOTE`.
     pub fn quote(&mut self, id: NodeId) -> Result<TNodeId, Refusal> {
-        self.runtime_call(id, "quote")
+        self.runtime_call(id, "quote", 1)
     }
 
     /// `QUOTEPATTERN`: `'{ body }` or `'[ body ]` matched with `quotes`, with its type bindings,
@@ -116,10 +116,14 @@ impl Unpickler<'_> {
         self.runtime_applied(SPLICE, content, tpt).map(Some)
     }
 
-    /// `scala.quoted.runtime.Expr.<name>[T](e)` of the expression and type tree at `id`.
-    fn runtime_call(&mut self, id: NodeId, name: &str) -> Result<TNodeId, Refusal> {
+    /// `scala.quoted.runtime.Expr.<name>[T](e)` of the expression and type tree at `id`, the
+    /// expression read at the staging level `step` changes.
+    fn runtime_call(&mut self, id: NodeId, name: &str, step: i32) -> Result<TNodeId, Refusal> {
         let k = self.kids(id);
-        let (arg, tpt) = (self.term(k[0])?, self.tpt(k[1])?);
+        self.level += step;
+        let arg = self.term(k[0]);
+        self.level -= step;
+        let (arg, tpt) = (arg?, self.tpt(k[1])?);
         self.runtime_applied(name, arg, tpt)
     }
 

@@ -737,3 +737,19 @@ object LocalAliases:
 
 object Parameterless:
   def described(e: Throwable): String = e.getClass.toString() + ": " + e.getMessage
+
+object CapturedRefs:
+  inline def matched[A](a: A): Unit = ${ matchedImpl('a) }
+  def matchedImpl[A: Type](a: Expr[A])(using Quotes): Expr[Unit] = '{ $a match { case _ => () } }
+
+  inline def refined(inline e: Any): Any = ${ refinedImpl('e) }
+  def refinedImpl(e: Expr[Any])(using Quotes): Expr[Any] = e match
+    case '{ type t; def r(a: `t`): String = $x(a): String; $y(r): String } => '{ ${ Expr(x.show) } }
+    case '{ type t; type u; ($ls: List[`t`]).map[`u`]($f) } => '{ ${ Expr(ls.show + f.show) } }
+    case _ => e
+
+@scala.annotation.experimental
+object ErasedQuotes:
+  import scala.language.experimental.erasedDefinitions
+  inline def zero(i: Int): Int = ${ zeroImpl('{ i }) }
+  def zeroImpl(erased i: Expr[Int])(using Quotes): Expr[Int] = '{ 0 }

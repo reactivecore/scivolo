@@ -6,8 +6,7 @@
 
 use super::{QUOTE, SPLICE, bound, splicing, staged};
 use crate::definitions::symbol;
-use crate::phases::lift_names::fresh;
-use crate::phases::walk::{children, subtrees};
+use crate::phases::{lift_names::fresh, literals::is_wildcard, walk::children, walk::subtrees};
 use crate::{Lower, Result, unsupported};
 use names::nme;
 use rustc_hash::FxHashSet;
@@ -42,6 +41,7 @@ pub fn extract(l: &mut Lower, body: TNodeId, owner: SymbolId) -> Result<Holes> {
             Tree::ValDef { .. } | Tree::DefDef { .. } | Tree::TypeDef { .. } | Tree::Bind { .. } => {
                 defined.extend(l.tpd.sym(t));
             }
+            Tree::Ident { .. } if is_wildcard(l, t) => {}
             Tree::Ident { .. } | Tree::This { .. } => refs.extend(l.tpd.sym(t).map(|s| (t, s))),
             _ => {}
         }

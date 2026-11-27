@@ -8,7 +8,7 @@
 use super::super::casts::is_cast;
 use super::super::elideable::is_elideable;
 use super::super::walk::subtrees;
-use crate::symbols::has;
+use crate::symbols::{has, is_erased as is_erased_symbol};
 use crate::{Lower, Result, unsupported};
 use rustc_hash::FxHashSet;
 use tasty::tags::{ERASED, INLINE, PRIVATE};
@@ -17,10 +17,13 @@ use typer::tpd::{TNodeId, Tree};
 
 /// Drops the inline and erased definitions of the class bodies and blocks in unit `root`, the
 /// erased parameters of its methods and the arguments of erased parameters, `inits` the unit's
-/// objects with initialization code; the definitions dropped.
+/// objects with initialization code; the definitions dropped, whose trees are not checked.
 pub fn drop(l: &mut Lower, root: TNodeId, inits: &FxHashSet<SymbolId>) -> Result<Vec<TNodeId>> {
-    let mut dropped = Vec::new();
+    let (mut dropped, mut skipped) = (Vec::new(), FxHashSet::default());
     for t in subtrees(l.tpd, root) {
+        if skipped.contains(&t) {
+            continue;
+        }
         match *l.tpd.tree(t) {
             Tree::Block { stats: list, .. } | Tree::Template { body: list, .. } => {
                 let (erased, kept): (Vec<TNodeId>, Vec<TNodeId>) =
@@ -31,12 +34,11 @@ pub fn drop(l: &mut Lower, root: TNodeId, inits: &FxHashSet<SymbolId>) -> Result
                 for &s in &erased {
                     let Tree::ValDef { rhs: Some(rhs), .. } = *l.tpd.tree(s) else { continue };
                     if is_erased(l, s) && !is_pure_arg(l, rhs, inits) {
-                        return unsupported(
-                            l.tpd.span(rhs),
-                            "right-hand side of an erased value that is not pure",
-                        );
+                        let why = "right-hand side of an erased value that is not pure";
+                        return unsupported(l.tpd.span(rhs), why);
                     }
                 }
+                skipped.extend(erased.iter().flat_map(|&s| subtrees(l.tpd, s)));
                 dropped.extend(erased);
                 let kept = l.tpd.list(&kept);
                 match &mut l.tpd.get_mut(t).tree {
@@ -130,7 +132,7 @@ fn is_pure_type_apply(l: &mut Lower, t: TNodeId, fun: TNodeId) -> bool {
     if matches!(l.u.ty(wide), Type::Method { .. } | Type::Poly { .. }) || is_cast(l, t) {
         return true;
     }
-    let Some(s) = l.tpd.sym(fun).filter(|&s| is_erased_sym(l, s) && !has(l.u, s, ERASED)) else {
+    let Some(s) = l.tpd.sym(fun).filter(|&s| is_erased_symbol(l.u, s) && !has(l.u, s, ERASED)) else {
         return false;
     };
     let tpe = l.u.dealias(tpe);
@@ -138,7 +140,7 @@ fn is_pure_type_apply(l: &mut Lower, t: TNodeId, fun: TNodeId) -> bool {
 }
 
 fn is_caps_erased_value(l: &Lower, s: SymbolId) -> bool {
-    is_erased_sym(l, s) && !has(l.u, s, ERASED) && l.u.full_name(s).starts_with("scala.caps.")
+    is_erased_symbol(l.u, s) && !has(l.u, s, ERASED) && l.u.full_name(s).starts_with("scala.caps.")
 }
 
 /// Refuses references to erased values left in unit `root`, and to `@compileTimeOnly` definitions
@@ -151,7 +153,7 @@ fn refuse_erased_refs(l: &mut Lower, root: TNodeId) -> Result<()> {
         }
         let (Tree::Ident { name } | Tree::Select { name, .. }) = *l.tpd.tree(t) else { continue };
         let Some(s) = l.tpd.sym(t) else { continue };
-        if is_erased_sym(l, s) {
+        if is_erased_symbol(l.u, s) {
             return unsupported(l.tpd.span(t), "reference to an erased value");
         }
         let in_type = name.is_type || in_types.contains(&t);
@@ -162,16 +164,12 @@ fn refuse_erased_refs(l: &mut Lower, root: TNodeId) -> Result<()> {
     Ok(())
 }
 
-fn is_erased_sym(l: &Lower, s: SymbolId) -> bool {
-    crate::symbols::is_erased(l.u, s)
-}
-
 /// Whether `stat` defines an inline or erased method or value (an erased value's getter too).
 fn is_effectively_erased(l: &mut Lower, stat: TNodeId) -> bool {
     matches!(l.tpd.tree(stat), Tree::DefDef { .. } | Tree::ValDef { .. })
         && l.tpd
             .sym(stat)
-            .is_some_and(|s| has(l.u, s, INLINE) && !is_retained_value(l, s) || is_erased_sym(l, s))
+            .is_some_and(|s| has(l.u, s, INLINE) && !is_retained_value(l, s) || is_erased_symbol(l.u, s))
 }
 
 /// Whether `s` is an inline value overriding a member that is not inline (dotty's

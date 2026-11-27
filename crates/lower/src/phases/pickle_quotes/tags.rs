@@ -90,15 +90,19 @@ pub fn annotate_new(l: &mut Lower, local: SymbolId, class: SymbolId, at: Span) {
 }
 
 /// Replaces the types `locals` maps by theirs in the types of the trees under `body` and the
-/// infos of their definitions.
+/// infos of their definitions; a reference whose type is one of them refers to its symbol.
 pub fn substitute(l: &mut Lower, body: TNodeId, locals: &FxHashMap<TypeId, TypeId>) {
     let map = |l: &mut Lower, t: TypeId| l.u.map_type(t, &mut |_, x| locals.get(&x).copied());
     for t in subtrees(l.tpd, body) {
+        let defines = matches!(l.tpd.tree(t), Tree::ValDef { .. } | Tree::DefDef { .. } | Tree::Bind { .. });
         if let Some(tpe) = l.tpd.get(t).tpe {
             let mapped = map(l, tpe);
-            l.tpd.get_mut(t).tpe = Some(mapped);
+            let node = l.tpd.get_mut(t);
+            node.tpe = Some(mapped);
+            if let Some(&local) = locals.get(&tpe).filter(|_| !defines && node.sym.is_some()) {
+                node.sym = l.u.sym_of(local);
+            }
         }
-        let defines = matches!(l.tpd.tree(t), Tree::ValDef { .. } | Tree::DefDef { .. } | Tree::Bind { .. });
         if let Some(s) = l.tpd.sym(t).filter(|_| defines) {
             let info = l.u.info(s);
             let mapped = map(l, info);
