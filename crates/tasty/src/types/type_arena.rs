@@ -12,13 +12,9 @@ pub struct TypeLayer {
 }
 
 impl Layer for TypeLayer {
+    #[inline]
     fn count(&self) -> u32 {
         self.all.count()
-    }
-
-    #[inline]
-    fn holds(&self, index: u32) -> bool {
-        self.all.holds(index)
     }
 
     fn absorb(&mut self, above: Self) {

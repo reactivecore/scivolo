@@ -30,13 +30,9 @@ impl Default for NameLayer {
 }
 
 impl Layer for NameLayer {
+    #[inline]
     fn count(&self) -> u32 {
         self.bounds.len() as u32 - 1
-    }
-
-    #[inline]
-    fn holds(&self, index: u32) -> bool {
-        (index as usize) + 1 < self.bounds.len()
     }
 
     fn absorb(&mut self, above: Self) {
@@ -73,6 +69,7 @@ impl NameLayer {
 }
 
 impl NameTable {
+    /// Returns the id of the name of `text`, adding it when it is new.
     pub fn intern(&mut self, text: &str) -> NameId {
         let h = hash(text);
         if let Some(id) = self.table.find(|layer, first| Some(NameId(first + layer.find(h, text)?))) {
@@ -104,6 +101,7 @@ impl NameTable {
         id
     }
 
+    /// The text of name `name`.
     #[inline]
     pub fn get(&self, name: NameId) -> &str {
         self.table.get(name.0, |layer, index| text_of(&layer.buf, &layer.bounds, index))

@@ -6,11 +6,9 @@ use std::sync::Arc;
 
 /// The entries of a `Shared` table's base, or those added on top of it.
 pub trait Layer: Clone + Default {
-    /// The number of entries this layer holds.
+    /// The number of entries this layer numbers, at indices from 0; a layer of entries found by
+    /// key numbers none.
     fn count(&self) -> u32;
-
-    /// Whether this layer holds an entry at `index`.
-    fn holds(&self, index: u32) -> bool;
 
     /// Whether this layer holds nothing.
     fn is_empty(&self) -> bool {
@@ -22,13 +20,9 @@ pub trait Layer: Clone + Default {
 }
 
 impl<T: Clone> Layer for Vec<T> {
+    #[inline]
     fn count(&self) -> u32 {
         self.len() as u32
-    }
-
-    #[inline]
-    fn holds(&self, index: u32) -> bool {
-        (index as usize) < self.len()
     }
 
     fn absorb(&mut self, above: Self) {
@@ -54,15 +48,15 @@ impl<L: Layer> Shared<L> {
     /// Reads entry `id` with `read`, which takes a layer and an index it holds.
     #[inline]
     pub fn get<'a, T: ?Sized>(&'a self, id: u32, read: impl Fn(&'a L, u32) -> &'a T) -> &'a T {
-        if self.base.holds(id) {
+        let below = self.base.count();
+        if id < below {
             return read(&self.base, id);
         }
         std::hint::cold_path();
-        let index = id.wrapping_sub(self.base.count());
-        if !self.added.holds(index) {
+        if id - below >= self.added.count() {
             missing(id);
         }
-        read(&self.added, index)
+        read(&self.added, id - below)
     }
 
     /// Finds an entry with `find`, which takes a layer and the id of its first entry; the base
@@ -80,11 +74,7 @@ impl<L: Layer> Shared<L> {
     /// meanwhile.
     #[inline]
     pub fn unique_base(&mut self) -> Option<&mut L> {
-        let base = Arc::get_mut(&mut self.base)?;
-        if !self.added.is_empty() {
-            base.absorb(std::mem::take(&mut self.added));
-        }
-        Some(base)
+        Some(take_in(Arc::get_mut(&mut self.base)?, &mut self.added))
     }
 
     /// Returns the layer that takes new entries: the base while no fork shares it, else the
@@ -92,12 +82,7 @@ impl<L: Layer> Shared<L> {
     #[inline]
     pub fn top(&mut self) -> &mut L {
         match Arc::get_mut(&mut self.base) {
-            Some(base) => {
-                if !self.added.is_empty() {
-                    base.absorb(std::mem::take(&mut self.added));
-                }
-                base
-            }
+            Some(base) => take_in(base, &mut self.added),
             None => &mut self.added,
         }
     }
@@ -110,11 +95,7 @@ impl<L: Layer> Shared<L> {
         if id >= below && Arc::get_mut(&mut self.base).is_none() {
             return write(&mut self.added, id - below);
         }
-        let base = Arc::make_mut(&mut self.base);
-        if !self.added.is_empty() {
-            base.absorb(std::mem::take(&mut self.added));
-        }
-        write(base, id)
+        write(take_in(Arc::make_mut(&mut self.base), &mut self.added), id)
     }
 
     /// Returns a fork: a table on the same base that sees all entries so far and keeps the ones
@@ -123,6 +104,15 @@ impl<L: Layer> Shared<L> {
     pub fn fork(&self) -> Self {
         self.clone()
     }
+}
+
+/// Moves the `added` entries into `base`, the table's base held by no fork, and returns it.
+#[inline]
+fn take_in<'a, L: Layer>(base: &'a mut L, added: &mut L) -> &'a mut L {
+    if !added.is_empty() {
+        base.absorb(std::mem::take(added));
+    }
+    base
 }
 
 /// Panics on the id `id` that a table lacks.

@@ -25,6 +25,9 @@ several threads.
   change to a shared entry copies that table. The base, too, adds beside its live forks and
   copies on a change; once they are dropped it writes in place again. A read without forks
   pays one `Arc` deref and a test for the added entries.
+- **Cost accepted**: on one thread with no fork the Scala 3 compiler compiles 2.7 % slower
+  (2.4 % more instructions) than with plain tables. The simplest algorithm is kept for that
+  cost (decision of 2026-11-27); the variants below that cost less are more code.
 - **A task is one source file**, run on its own fork. Its output depends on the base and the
   file only, so it is the same for any thread count and schedule, without auditing the iteration
   orders of hash maps.
@@ -46,6 +49,10 @@ several threads.
     finds its layer first, and the Scala 3 compiler compiled 3.8 % slower (5.3 % more
     instructions) on one thread with no fork;
   - a full copy of the tables per fork: about one universe of memory and 0.1–1 s per fork;
+  - the base inline rather than behind an `Arc`, with its own copy for forks: 0.6 G fewer
+    instructions than the accepted tables (371.8 G against 372.4 G), for a second copy path;
+  - the symbols as a plain `Vec`, not shared: about 5 G fewer instructions, but each fork
+    needs a copy of all symbols;
   - locks around a shared universe: ids would depend on the schedule;
   - `fork(2)` per task: unsafe in a threaded process, and neither on Windows nor in the browser;
   - a fork per worker rather than per task: memos are reused, but identical output is only
@@ -56,8 +63,8 @@ several threads.
 ## Consequences
 - A stage on forks recomputes per file the memos the base lacks; the stages before it must
   leave the base complete enough that a fork's additions stay small.
-- The tables cost on one thread with no fork: the Scala 3 compiler compiles 2.7 % slower
-  (2.4 % more instructions), about half for the `Arc` deref, half for the test.
+- Of the accepted cost, about 5 G instructions go to the `Arc` deref and 4–7 G to the test for
+  the added entries, at about 1.8 G reads each of a symbol or type per run.
 - A fork that changes a symbol of the base copies the whole symbol table; a stage whose forks do
   so needs a finer copy (by chunk or by symbol) if the copy shows in its measurement.
 - Output identity holds by construction only for stages on forks; `just par-check` guards each.

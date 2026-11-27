@@ -42,13 +42,9 @@ impl<T> Default for ListLayer<T> {
 }
 
 impl<T: Copy + Eq + Hash> Layer for ListLayer<T> {
+    #[inline]
     fn count(&self) -> u32 {
         self.bounds.len() as u32 - 1
-    }
-
-    #[inline]
-    fn holds(&self, index: u32) -> bool {
-        (index as usize) + 1 < self.bounds.len()
     }
 
     fn absorb(&mut self, above: Self) {

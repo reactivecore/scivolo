@@ -26,10 +26,6 @@ impl Layer for AnnotationTrees {
         0
     }
 
-    fn holds(&self, _: u32) -> bool {
-        false
-    }
-
     fn is_empty(&self) -> bool {
         self.ids.is_empty()
     }
