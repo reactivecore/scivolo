@@ -124,7 +124,8 @@ impl Typer<'_> {
         let (pat, pat_tree) = match *self.ast.tree(pat) {
             Tree::Ident { name } if self.text(name.name) == nme::WILDCARD => {
                 let wildcard = TName { name: self.name(nme::WILDCARD), is_type: true };
-                let tree = self.tpd.node(T::Ident { name: wildcard }, self.ast.span(pat), Some(ANY), None);
+                let any = self.u.sym_of(ANY);
+                let tree = self.tpd.node(T::Ident { name: wildcard }, self.ast.span(pat), Some(ANY), any);
                 (ANY, Some(tree))
             }
             _ => {
