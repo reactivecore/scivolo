@@ -8,15 +8,15 @@ use tasty::{StuckCase, Type, TypeId};
 
 impl Typer<'_> {
     /// Determines the note dotty's `matchReductionAddendum` adds to a type mismatch of `found`
-    /// with `expected`: none where neither involves a match type, the trace of `M[X]` where one of
-    /// them is a match alias application stopped at a case without captures. `None` where a match
-    /// type is involved otherwise, or a type the note shows is not shown as dotty shows it.
+    /// with `expected`: the trace of `M[X]` where the first of them that involves a match type is
+    /// a match alias application stopped at a case without captures, else none. `None` where a type
+    /// the note shows is not shown as dotty shows it.
     pub fn match_reduction_note(&mut self, found: TypeId, expected: TypeId) -> Option<String> {
         for t in [found, expected] {
             if !self.u.involves_match(t) {
                 continue;
             }
-            let stuck = self.u.stuck_case(t)?;
+            let Some(stuck) = self.u.stuck_case(t) else { return Some(String::new()) };
             return self.stuck_note(t, &stuck);
         }
         Some(String::new())

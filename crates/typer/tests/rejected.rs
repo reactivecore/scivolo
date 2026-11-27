@@ -1263,6 +1263,18 @@ fn classes_extending_java_enum_by_hand_are_e157_errors_at_the_name() {
 }
 
 #[test]
+fn conversions_to_a_match_alias_that_does_not_reduce_apply_with_nothing_or_the_alias() {
+    let m = "import scala.language.implicitConversions\ntype M[X] = X match\n  case Int => String\n";
+    check(
+        &[(&format!("{m}def k[X](x: X): M[X] = 1\n"), "Required: M[X]\n\nNote: a match type")],
+        &[
+            &format!("{m}given Conversion[Int, Nothing] = _ => ???\ndef k[X](x: X): M[X] = 1\n"),
+            &format!("{m}given [X]: Conversion[Int, M[X]] = _ => ???\ndef k[X](x: X): M[X] = 1\n"),
+        ],
+    );
+}
+
+#[test]
 fn overrides_of_objects_and_concrete_inline_methods_are_e164_errors() {
     check(
         &[
