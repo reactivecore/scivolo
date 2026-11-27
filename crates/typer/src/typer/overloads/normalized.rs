@@ -24,9 +24,9 @@ pub fn normalized_compatible(
     let before = t.constraint.attempt();
     let fits = normalized(t, tp, alt, pt).and_then(|norm| match pt {
         Pt::Type(p) => {
-            let unit = t.unit_type();
             let p_norm = t.zonk(p);
-            let to_unit = t.u.dealias(p_norm) == unit && t.u.method(norm).is_none();
+            let p_norm = t.u.dealias(p_norm);
+            let to_unit = t.u.class_symbol(p_norm) == Some(t.defn.unit) && t.u.method(norm).is_none();
             Ok(to_unit || is_compatible(t, norm, p, views, ctx).ok_or(UNDECIDED)?)
         }
         _ => Ok(true),
