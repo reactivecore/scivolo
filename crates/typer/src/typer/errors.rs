@@ -41,6 +41,16 @@ pub fn type_mismatch(found: &str, required: &str) -> Message {
     message(7, "Type Mismatch", true, format!("Found:    {found}\nRequired: {required}"))
 }
 
+/// `CannotExtendJavaEnum` for a class shown with its kind as `class`, e.g. `class E`.
+pub fn cannot_extend_java_enum(class: &str) -> Message {
+    message(
+        157,
+        "Syntax",
+        false,
+        format!("{class} cannot extend java.lang.Enum: only enums defined with the enum syntax can"),
+    )
+}
+
 /// `MissingImplicitArgument` for `CanEqual` of the types shown as `l` and `r`, worded by its
 /// `implicitNotFound` annotation.
 pub fn cannot_compare(l: &str, r: &str) -> Message {

@@ -7,14 +7,23 @@ use crate::tpd::{TNodeId, Tpd, Tree};
 use std::fmt::Write;
 use syntax::ast::constant::Constant;
 use syntax::names::Names;
-use tasty::tags::HASDEFAULT;
-use tasty::{Kind, SymbolId, Type, Universe};
+use tasty::tags::{HASDEFAULT, PARAMsetter, PROTECTED, PROTECTEDqualified};
+use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 
-/// The modifiers, access and kind of `s` as text, the same in every run.
+/// The modifiers, access and kind of `s` as text, the same in every run and whether `s` is
+/// typed from source or read from TASTy: `protected[q]` as `PROTECTED within q`, a class
+/// parameter that is a field as a `PARAMsetter` `Val`.
 pub fn modifiers(u: &mut Universe, s: SymbolId) -> String {
     let flags = u.symbol(s).flags;
-    let tags = (0..64u8).filter(|&t| tasty::tags::is_modifier(t) && flags.has(t));
-    let mut out = format!("{:?}", u.symbol(s).kind);
+    let kind = u.symbol(s).kind;
+    let field = kind == Kind::Param && u.symbol(s).owner.is_some_and(|o| u.is_class(o));
+    let has = |t: u8| match t {
+        PROTECTED => flags.has(t) || flags.has(PROTECTEDqualified),
+        PARAMsetter => flags.has(t) || field,
+        _ => flags.has(t),
+    };
+    let tags = (0..64u8).filter(|&t| tasty::tags::is_modifier(t) && has(t));
+    let mut out = format!("{:?}", if field { Kind::Val } else { kind });
     for t in tags {
         write!(out, " {}", tasty::tags::name(t)).unwrap();
     }
@@ -42,6 +51,7 @@ pub fn signature(u: &mut Universe, m: SymbolId) -> String {
         && let Some(rhs) = u.opaque_rhs(m)
     {
         write!(out, " = {}", types::whole(u, rhs)).unwrap();
+        info = opaque_bounds(u, m, info);
     }
     if let Some(alias) = u.alias_of(m) {
         return format!("{out} = {}", types::whole(u, alias));
@@ -59,6 +69,23 @@ pub fn signature(u: &mut Universe, m: SymbolId) -> String {
         info = result;
     }
     out
+}
+
+/// The bounds of opaque type `m` of info `info`: the info of a source's, the stated bounds of one
+/// from TASTy, whose info is its right-hand side, else `>: Nothing <: Any`; a lower bound
+/// `[X] =>> Nothing` as `Nothing`, as sources give it.
+fn opaque_bounds(u: &mut Universe, m: SymbolId, info: TypeId) -> TypeId {
+    if u.bounds(info).is_some() || u.lambda(info).is_some_and(|l| u.bounds(l.result).is_some()) {
+        return info;
+    }
+    let (lo, hi) = u.opaque_bounds(m).unwrap_or((tasty::NOTHING, tasty::ANY));
+    let lo_result = u.lambda(lo).map(|l| l.result);
+    let nothing = Some(u.defn().nothing);
+    let lo = match lo_result {
+        Some(r) if u.resolve_ref(r).or_else(|| u.sym_of(r)) == nothing => tasty::NOTHING,
+        _ => lo,
+    };
+    u.intern_type(Type::Bounds(lo, hi))
 }
 
 /// Tree `t` and the trees under it as text without positions: each tree's class, symbol, type,

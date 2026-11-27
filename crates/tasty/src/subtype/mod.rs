@@ -37,7 +37,7 @@ mod third;
 mod unions;
 mod walk;
 
-pub use match_types::MatchTypeRules;
+pub use match_types::{MatchTypeRules, StuckCase};
 pub use no_vars::NoVars;
 pub use null::NullMode;
 pub use refs::Meaning;
