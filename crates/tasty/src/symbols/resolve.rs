@@ -51,6 +51,18 @@ impl Universe {
         }
     }
 
+    /// Determines the package `t` refers to: `p` as a package or a path selecting it, as
+    /// `scala.math` from an import or TASTy.
+    pub fn package_of(&mut self, t: TypeId) -> Option<SymbolId> {
+        match *self.types.get(t) {
+            Type::Package(p) => Some(p),
+            Type::TermRef(prefix, name) => {
+                self.resolve(prefix, name, false).filter(|&s| self.symbol(s).kind == Kind::Package)
+            }
+            _ => None,
+        }
+    }
+
     /// The package or class whose members a prefix selects; a package read by name before it
     /// was entered (a JDK package entered on demand) as the package entered since.
     fn prefix_owner(&mut self, prefix: TypeId) -> Option<SymbolId> {
