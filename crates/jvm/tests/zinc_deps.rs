@@ -169,6 +169,11 @@ fn reports_the_type_arguments_of_a_macro_of_the_class_path() {
     check("macros");
 }
 
+#[test]
+fn reports_quotes_splices_and_quote_patterns_by_their_contents() {
+    check("quotes");
+}
+
 /// Dotty's second run leaves out the package clause's name of the files it compiles again.
 #[test]
 fn reports_the_files_compiled_again_after_macros_of_the_same_run_as_one_run() {
