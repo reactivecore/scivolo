@@ -275,6 +275,11 @@ pub struct Lower<'a> {
     warnings: Diagnostics,
 }
 
+const _: () = {
+    const fn send_sync<T: Send + Sync>() {}
+    send_sync::<Lower<'static>>();
+};
+
 /// The NIR files of typed unit `root`, one per top-level name, whose spans are offsets into
 /// `sources`, compiled under the settings `cfg`; the phases' warnings go to `warnings`.
 pub fn lower_sources(

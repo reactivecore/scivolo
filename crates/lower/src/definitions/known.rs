@@ -87,10 +87,10 @@ impl Lower<'_> {
     /// Determines whether `s` is the library symbol `k`, kept once entered; loads nothing.
     pub fn is_known(&self, s: SymbolId, k: Known) -> bool {
         let slot = &self.defs.known[k as usize];
-        if slot.get().is_none() {
-            slot.set(entered(self.u, k.path()));
+        match slot.get() {
+            Some(&known) => known == s,
+            None => entered(self.u, k.path()).is_some_and(|known| *slot.get_or_init(|| known) == s),
         }
-        slot.get() == Some(s)
     }
 }
 

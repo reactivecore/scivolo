@@ -26,21 +26,21 @@ pub use member_annotations::{SourceAnnotation, SourceArg};
 use super::super::Universe;
 use classfile::ClassInfo;
 use rustc_hash::FxHashMap;
-use std::rc::Rc;
+use std::sync::Arc;
 use syntax::{Class, Unit};
 
 /// The Java sources of a run: their units, and where each class is by internal name.
 #[derive(Clone, Default)]
 pub struct JavaSources {
-    units: Vec<Rc<Unit>>,
-    classes: Rc<FxHashMap<String, (usize, Vec<usize>)>>,
+    units: Vec<Arc<Unit>>,
+    classes: Arc<FxHashMap<String, (usize, Vec<usize>)>>,
 }
 
 /// A class of a Java source: its unit, the indices of it and its outer classes from the top
 /// level, its internal name.
 #[derive(Clone)]
 pub struct Located {
-    pub unit: Rc<Unit>,
+    pub unit: Arc<Unit>,
     path: Vec<usize>,
     pub internal: String,
 }
@@ -86,9 +86,9 @@ impl JavaSources {
                 }
                 enter(&mut classes, units.len(), vec![i], internal, c);
             }
-            units.push(Rc::new(unit));
+            units.push(Arc::new(unit));
         }
-        Ok(JavaSources { units, classes: Rc::new(classes) })
+        Ok(JavaSources { units, classes: Arc::new(classes) })
     }
 
     /// The dotted names of the sources' packages.
@@ -116,8 +116,8 @@ impl JavaSources {
     }
 
     /// The classes of unit `unit`, nested ones included, by internal name.
-    pub fn unit_classes(&self, unit: &Rc<Unit>) -> Vec<Located> {
-        self.classes().into_iter().filter(|l| Rc::ptr_eq(&l.unit, unit)).collect()
+    pub fn unit_classes(&self, unit: &Arc<Unit>) -> Vec<Located> {
+        self.classes().into_iter().filter(|l| Arc::ptr_eq(&l.unit, unit)).collect()
     }
 
     /// Builds the class file of class `internal` of the sources; the refusal of a name not found.

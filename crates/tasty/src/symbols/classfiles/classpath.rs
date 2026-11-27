@@ -11,7 +11,7 @@ use crate::types::NameId;
 use classfile::{ACC_MODULE, ACC_PRIVATE, ACC_PROTECTED, ACC_PUBLIC, ACC_STATIC, ClassInfo, Jdk, Scala};
 use pickles::{Completed, scala2_class};
 use rustc_hash::{FxHashMap, FxHashSet};
-use std::rc::Rc;
+use std::sync::Arc;
 
 /// The Java class files of the jars and the Java sources: the jar of each class by internal
 /// name, each class read once, the refusals of the classes read but refused (Scala 2 class files
@@ -23,7 +23,7 @@ pub struct JavaClasses {
     /// The indices of the jars read.
     read_jars: Vec<usize>,
     sources: JavaSources,
-    read: FxHashMap<String, Option<Rc<ClassInfo>>>,
+    read: FxHashMap<String, Option<Arc<ClassInfo>>>,
     refused: FxHashMap<String, String>,
     refused_lookups: RefusedLookups,
     /// The Scala 2 pickles read and not entered yet, by internal name.
@@ -153,7 +153,7 @@ impl Universe {
 
     /// Reads the class of internal name `internal` from the Java sources, the jars' class files,
     /// else the JDK.
-    pub fn java_class_info(&mut self, internal: &str) -> Option<Rc<ClassInfo>> {
+    pub fn java_class_info(&mut self, internal: &str) -> Option<Arc<ClassInfo>> {
         java_class(self, internal).or_else(|| self.jdk.as_mut()?.class(internal).cloned())
     }
 
@@ -217,7 +217,7 @@ pub fn enter(u: &mut Universe, owner: SymbolId, name: &str, info: &ClassInfo, ac
 /// Reads the class of internal name `internal` from the Java sources, else the jars' class files;
 /// none if they lack it, it is no class file, or it is refused, which counts as a refused lookup:
 /// a class file compiled from Scala, or a Java source's class of a name not found.
-pub fn java_class(u: &mut Universe, internal: &str) -> Option<Rc<ClassInfo>> {
+pub fn java_class(u: &mut Universe, internal: &str) -> Option<Arc<ClassInfo>> {
     let classes = u.java_classes.as_mut()?;
     if !classes.read.contains_key(internal) {
         let info = if classes.sources.declares(internal) {
@@ -245,7 +245,7 @@ pub fn java_class(u: &mut Universe, internal: &str) -> Option<Rc<ClassInfo>> {
             classes.refused.insert(internal.to_owned(), e);
             None
         });
-        classes.read.insert(internal.to_owned(), info.map(Rc::new));
+        classes.read.insert(internal.to_owned(), info.map(Arc::new));
     }
     let classes = u.java_classes.as_mut()?;
     if let Some(refusal) = classes.refused.get(internal) {

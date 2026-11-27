@@ -9,7 +9,7 @@ use std::fs::File;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::rc::Rc;
+use std::sync::Arc;
 use zip::ZipArchive;
 
 enum Source {
@@ -26,20 +26,20 @@ enum Source {
 #[derive(Default)]
 pub struct Jdk {
     source: Option<Option<Source>>,
-    classes: HashMap<String, Option<Rc<ClassInfo>>>,
+    classes: HashMap<String, Option<Arc<ClassInfo>>>,
     packages: Option<HashSet<String>>,
 }
 
 impl Jdk {
     /// Finds the JDK's class of internal name `name`, none if the JDK lacks it. Without a readable
     /// JDK, only the classes lazy values call are known, with those members.
-    pub fn class(&mut self, name: &str) -> Option<&Rc<ClassInfo>> {
+    pub fn class(&mut self, name: &str) -> Option<&Arc<ClassInfo>> {
         if !self.classes.contains_key(name) {
             let info = match self.source() {
                 Some(s) => s.bytes(name).and_then(|b| super::read(&b).ok()),
                 None => var_handle_api::class(name),
             };
-            self.classes.insert(name.to_owned(), info.map(Rc::new));
+            self.classes.insert(name.to_owned(), info.map(Arc::new));
         }
         self.classes[name].as_ref()
     }

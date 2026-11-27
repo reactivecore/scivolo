@@ -159,7 +159,7 @@ pub struct Universe {
     /// The JDK whose class files give the JDK classes the library lacks, if one is used.
     jdk: Option<classfile::Jdk>,
     /// The JDK class file of each library class `jdk_class_of` was asked for, if it has one.
-    jdk_classes: FxHashMap<SymbolId, Option<std::rc::Rc<classfile::ClassInfo>>>,
+    jdk_classes: FxHashMap<SymbolId, Option<std::sync::Arc<classfile::ClassInfo>>>,
     /// The packages and names no class file of the JDK or the jars gives a declaration for.
     class_file_misses: FxHashSet<(SymbolId, crate::NameId)>,
     /// The Java classes of the jars' class files, by internal name, if they are used.
@@ -272,6 +272,11 @@ pub struct Universe {
     /// Whether the sources are compiled for Scala.js (dotty's `-scalajs`).
     pub scala_js: bool,
 }
+
+const _: () = {
+    const fn send_sync<T: Send + Sync>() {}
+    send_sync::<Universe>();
+};
 
 #[derive(Debug)]
 pub enum Error {
