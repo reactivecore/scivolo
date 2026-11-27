@@ -69,20 +69,17 @@ impl DerivedTypeTree {
     }
 
     /// A reference to the class named `name` (dotty's watched definition): the innermost class
-    /// around the tree if it has that name, else the class the name finds, else the companion
-    /// class of the innermost object around the tree; a given class in an inline method completed.
+    /// around the tree if it has that name, else the companion class of the innermost object
+    /// around the tree if it has that name, as in `case class C[T]()` beside `object C { class C }`,
+    /// else the class the name finds; a given class in an inline method completed.
     fn class_type(&self, t: &mut Typer<'_>, name: &str) -> Option<TypeId> {
         let enclosing = innermost_class(t.u, self.ctx.owner);
         let own = enclosing.filter(|&c| !t.u.is_module_class(c) && t.u.symbol(c).name == name);
-        let c = match own {
+        let module = enclosing.filter(|&c| t.u.is_module_class(c));
+        let companion = module.and_then(|m| t.u.companion_class(m)).filter(|&c| t.u.symbol(c).name == name);
+        let c = match own.or(companion) {
             Some(c) => c,
-            None => match t.class_named(name, self.ctx) {
-                Some(c) => c,
-                None => {
-                    let module = enclosing.filter(|&c| t.u.is_module_class(c))?;
-                    t.u.companion_class(module).filter(|&c| t.u.symbol(c).name == name)?
-                }
-            },
+            None => t.class_named(name, self.ctx)?,
         };
         let inline_owner = t.u.symbol(self.ctx.owner).flags.has(tasty::tags::INLINE);
         if inline_owner && t.u.symbol(c).flags.has(tasty::tags::GIVEN) {
