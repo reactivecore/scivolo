@@ -2,6 +2,7 @@
 //   compiler/src/dotty/tools/dotc/typer/Typer.scala
 
 use super::find_ref::{AMBIGUOUS_REFERENCE, Name, Prec};
+use super::idents::Found;
 use super::{Pt, Typer};
 use crate::ctx::{Ctx, Level, LevelId, Mode};
 use tasty::{Kind, SymbolId};
@@ -9,14 +10,12 @@ use tasty::{Kind, SymbolId};
 impl Typer<'_> {
     /// Checks term `name` against the constructor proxies of `classes`, which import level `l`
     /// supplies for it with precedence `prec` before any other binding (dotty's `findRef` and
-    /// `checkNotShadowed`): without a class taking proxies, `Ok`; else `Err` names what the name
-    /// refers to:
+    /// `checkNotShadowed`): without a class taking proxies, `Ok(None)`; `Ok(Some)` is the term
+    /// outside `l` the unapplied name refers to; else `Err` names what the name refers to:
     /// - a definition of `name` outside `l` in this unit makes it ambiguous (E049), as
     ///   `object K` in `object Outer` beside `import p.K` in `object Outer.Inner`; so does an
     ///   outer import of `name` by name beside a wildcard `import p.*`;
-    /// - a method, or a term with an `apply`, that an outer import supplies is shadowed by the
-    ///   proxy (E177): refused;
-    /// - otherwise the proxy, `new K(...)`: "constructor proxy".
+    /// - see `proxy_or_shadowed` for the others.
     pub fn imported_proxy(
         &mut self,
         l: LevelId,
@@ -24,9 +23,9 @@ impl Typer<'_> {
         name: Name,
         prec: Prec,
         ctx: Ctx,
-    ) -> Result<(), &'static str> {
+    ) -> Result<Option<Found>, &'static str> {
         if !classes.iter().any(|&c| self.needs_constructor_proxies(c)) {
-            return Ok(());
+            return Ok(None);
         }
         let outer = self.levels.outer(l);
         let named_outside =
@@ -35,13 +34,40 @@ impl Typer<'_> {
             return Err(AMBIGUOUS_REFERENCE);
         }
         let found = outer.map(|o| self.find_ref(name.text, false, Ctx { level: o, ..ctx }));
-        match found {
+        self.proxy_or_shadowed(found, ctx)
+    }
+
+    /// Resolves a term name bound to a constructor proxy, given `outer`, what the name refers to
+    /// outside the proxy (dotty's `checkNotShadowed`):
+    /// - unapplied, as `val y = Seq` beside `class Seq(n: Int)`, it is the term outside, unless
+    ///   that is a member of the empty package;
+    /// - applied, a method, or a term with an `apply`, outside is shadowed by the proxy (E177):
+    ///   refused;
+    /// - otherwise the proxy, `new K(...)`: "constructor proxy".
+    pub fn proxy_or_shadowed(
+        &mut self,
+        outer: Option<Result<Option<Found>, &'static str>>,
+        ctx: Ctx,
+    ) -> Result<Option<Found>, &'static str> {
+        match outer {
+            Some(Ok(Some(f))) if !ctx.mode.is(Mode::APPLIED_NAME) && !self.in_empty_package(&f) => {
+                Ok(Some(f))
+            }
             Some(Ok(Some(f))) if self.shadows_proxy(&f, ctx) => Err("constructor proxy shadowing a term"),
             Some(Ok(_) | Err("constructor proxy" | "constructor proxy of an exported class")) | None => {
                 Err("constructor proxy")
             }
             Some(Err(what)) => Err(what),
         }
+    }
+
+    /// Whether `found` refers only to members of the empty package.
+    pub fn in_empty_package(&self, found: &Found) -> bool {
+        let root = self.u.root();
+        found.syms.iter().all(|&s| {
+            let sym = self.u.symbol(s);
+            sym.owner == Some(root) && sym.kind != Kind::Package
+        })
     }
 
     /// Whether a scope or class at `level` or outward, or a package in this unit, defines `name`.
