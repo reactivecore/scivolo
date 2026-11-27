@@ -54,9 +54,11 @@ const ACCEPTED: &[(&str, &[Mask])] = &[
     ("macrolib.traced", &[Mask::FreshNumbers, Mask::Columns]),
 ];
 
-/// The TASTy file whose NIR is not compared: the body of its retained macro method, an inlined
-/// macro call, is not read and throws (ADR 0130), where Scala Native expands it.
-const NESTED: &str = "macrolib.Retained";
+/// The TASTy files whose NIR is not compared, as they hold a macro call Scala Native expands and
+/// a file read from TASTy does not (ADR 0130): the body of a retained macro method, an inlined
+/// macro call, is not read and throws; a macro annotation on a local definition is refused. And
+/// a quote with an annotated definition, its annotation left out of the quote's TASTy.
+const NESTED: [&str; 3] = ["macrolib.Retained", "macrolib.Annotated", "macrolib.QuotedAnnotated"];
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -107,7 +109,7 @@ fn macro_library_lowers_from_tasty_as_scala_native_compiles_it() {
     let mut failures = Vec::new();
     for path in paths {
         let top = path.strip_suffix(".tasty").unwrap().replace('/', ".");
-        if top == NESTED {
+        if NESTED.contains(&top.as_str()) {
             continue;
         }
         match FromTasty::new(&mut open).compile(&top) {
@@ -136,6 +138,18 @@ fn a_retained_macro_method_throws_why_its_body_is_not_read() {
     let greet = defns.iter().find(|d| d.starts_with(signature)).expect("greet");
     let why = "an inlined call of another kind than a call trace (macrolib.Retained.greet$retainedBody)";
     assert!(greet.contains("classalloc @java.lang.InternalError") && greet.contains(why), "{greet}");
+}
+
+#[test]
+fn a_macro_annotation_on_a_local_definition_is_refused() {
+    let Some(jars) = library_and(&root().join("tests/macros/lib/macros.jar")) else { return };
+    let mut open = || Universe::open(&jars).unwrap();
+    let Err(refusal) = FromTasty::new(&mut open).compile("macrolib.Annotated") else {
+        panic!("macrolib.Annotated lowered with its local macro annotation unexpanded")
+    };
+    assert!(refusal.what.contains("does not support a macro annotation"), "{}", refusal.what);
+    let quoted = FromTasty::new(&mut open).compile("macrolib.QuotedAnnotated");
+    assert!(quoted.is_ok(), "{}", quoted.err().map(|r| r.what).unwrap_or_default());
 }
 
 #[test]

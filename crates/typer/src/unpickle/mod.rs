@@ -56,6 +56,8 @@ pub struct Unpickler<'a> {
     holes: Option<Vec<quotes::QuoteHole>>,
     /// The members whose bodies are replaced by throws, if a whole file is read.
     stubs: Option<Vec<Stubbed>>,
+    /// The staging level of the tree read: its quotes around it less its splices.
+    level: i32,
 }
 
 /// The definition of inline method `meth` of the library, with its body read from its TASTy.
@@ -70,7 +72,8 @@ pub fn inline_def(
         return Err("inline method of an unreadable TASTy file");
     }
     define_specials(u)?;
-    let mut unpickler = Unpickler { u, tpd, names, file, meth, owner: meth, holes: None, stubs: None };
+    let mut unpickler =
+        Unpickler { u, tpd, names, file, meth, owner: meth, holes: None, stubs: None, level: 0 };
     unpickler.inline_def(id)
 }
 
@@ -83,7 +86,8 @@ pub fn member_def(
     sym: SymbolId,
 ) -> Result<TNodeId, Refusal> {
     let (file, id) = definition_tree(u, sym)?;
-    let mut unpickler = Unpickler { u, tpd, names, file, meth: sym, owner: sym, holes: None, stubs: None };
+    let mut unpickler =
+        Unpickler { u, tpd, names, file, meth: sym, owner: sym, holes: None, stubs: None, level: 0 };
     unpickler.member_def(id)
 }
 
@@ -105,7 +109,8 @@ pub fn annotations(
     sym: SymbolId,
 ) -> Result<Vec<TNodeId>, Refusal> {
     let (file, id) = definition_tree(u, sym)?;
-    let mut unpickler = Unpickler { u, tpd, names, file, meth: sym, owner: sym, holes: None, stubs: None };
+    let mut unpickler =
+        Unpickler { u, tpd, names, file, meth: sym, owner: sym, holes: None, stubs: None, level: 0 };
     unpickler.annotations(id)
 }
 
