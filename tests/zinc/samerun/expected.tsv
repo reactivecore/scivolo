@@ -1,0 +1,77 @@
+binary	tests/zinc/samerun/Later.scala	mr.Later	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/samerun/Later.scala	mr.Later	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/samerun/Later.scala	mr.Later	DependencyByMemberRef	java.lang.String	jdk
+binary	tests/zinc/samerun/Later.scala	mr.Later	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/samerun/Later.scala	mr.Later	DependencyByMemberRef	scala.Predef$	scala-library-3.9.0.jar
+binary	tests/zinc/samerun/Later.scala	mr.Later	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/samerun/Later.scala	mr.Later	DependencyByMemberRef	scala.collection.StringOps	scala-library-3.9.0.jar
+binary	tests/zinc/samerun/Mac.scala	mr.Mac	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/samerun/Mac.scala	mr.Mac	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/samerun/Mac.scala	mr.Mac	DependencyByMemberRef	java.lang.String	jdk
+binary	tests/zinc/samerun/Mac.scala	mr.Mac	DependencyByMemberRef	scala.Predef$	scala-library-3.9.0.jar
+binary	tests/zinc/samerun/Mac.scala	mr.Mac	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/samerun/Mac.scala	mr.Mac	DependencyByMemberRef	scala.quoted.Expr	scala-library-3.9.0.jar
+binary	tests/zinc/samerun/Mac.scala	mr.Mac	DependencyByMemberRef	scala.quoted.Expr$	scala-library-3.9.0.jar
+binary	tests/zinc/samerun/Mac.scala	mr.Mac	DependencyByMemberRef	scala.quoted.FromExpr	scala-library-3.9.0.jar
+binary	tests/zinc/samerun/Mac.scala	mr.Mac	DependencyByMemberRef	scala.quoted.FromExpr$	scala-library-3.9.0.jar
+binary	tests/zinc/samerun/Mac.scala	mr.Mac	DependencyByMemberRef	scala.quoted.Quotes	scala-library-3.9.0.jar
+binary	tests/zinc/samerun/Mac.scala	mr.Mac	DependencyByMemberRef	scala.quoted.ToExpr	scala-library-3.9.0.jar
+binary	tests/zinc/samerun/Mac.scala	mr.Mac	DependencyByMemberRef	scala.quoted.ToExpr$	scala-library-3.9.0.jar
+binary	tests/zinc/samerun/Mac.scala	mr.Mac	DependencyByMemberRef	scala.quoted.ToExpr$StringToExpr	scala-library-3.9.0.jar
+binary	tests/zinc/samerun/Use.scala	mr.Use	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/samerun/Use.scala	mr.Use	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/samerun/Use.scala	mr.Use	DependencyByMemberRef	java.lang.String	jdk
+binary	tests/zinc/samerun/Use.scala	mr.Use	DependencyByMemberRef	scala.Array	scala-library-3.9.0.jar
+binary	tests/zinc/samerun/Use.scala	mr.Use	DependencyByMemberRef	scala.Predef$	scala-library-3.9.0.jar
+binary	tests/zinc/samerun/Use.scala	mr.Use	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+dep	mr.Later	DependencyByMemberRef	mr.Mac
+dep	mr.Use	DependencyByMemberRef	mr.Later
+dep	mr.Use	DependencyByMemberRef	mr.Mac
+use	mr.Later	*	Default
+use	mr.Later	Int	Default
+use	mr.Later	Mac	Default
+use	mr.Later	Object	Default
+use	mr.Later	Predef	Default
+use	mr.Later	String	Default
+use	mr.Later	StringOps	Default
+use	mr.Later	Unit	Default
+use	mr.Later	augmentString	Default
+use	mr.Later	java;lang;Object;init;	Default
+use	mr.Later	shout	Default
+use	mr.Mac	Any	Default
+use	mr.Mac	ContextFunction1	Default
+use	mr.Mac	Expr	Default
+use	mr.Mac	FromExpr	Default
+use	mr.Mac	Mac	Default
+use	mr.Mac	Nothing	Default
+use	mr.Mac	Object	Default
+use	mr.Mac	Predef	Default
+use	mr.Mac	Quotes	Default
+use	mr.Mac	String	Default
+use	mr.Mac	StringFromExpr	Default
+use	mr.Mac	StringToExpr	Default
+use	mr.Mac	ToExpr	Default
+use	mr.Mac	Unit	Default
+use	mr.Mac	apply	Default
+use	mr.Mac	contextual$1	Default
+use	mr.Mac	java;lang;Object;init;	Default
+use	mr.Mac	mr	Default
+use	mr.Mac	quoted	Default
+use	mr.Mac	s	Default
+use	mr.Mac	scala	Default
+use	mr.Mac	shoutImpl	Default
+use	mr.Mac	toUpperCase	Default
+use	mr.Mac	valueOrAbort	Default
+use	mr.Mac	x$2	Default
+use	mr.Use	Any	Default
+use	mr.Use	Array	Default
+use	mr.Use	Later	Default
+use	mr.Use	Mac	Default
+use	mr.Use	Object	Default
+use	mr.Use	Predef	Default
+use	mr.Use	String	Default
+use	mr.Use	Unit	Default
+use	mr.Use	java;lang;Object;init;	Default
+use	mr.Use	println	Default
+use	mr.Use	shout	Default
+use	mr.Use	twice	Default

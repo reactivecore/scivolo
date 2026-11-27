@@ -169,6 +169,21 @@ fn reports_the_type_arguments_of_a_macro_of_the_class_path() {
     check("macros");
 }
 
+/// Dotty's second run leaves out the package clause's name of the files it compiles again; the
+/// macro's quote and splice are calls of `scala.quoted.runtime.Expr` here.
+#[test]
+fn reports_the_files_compiled_again_after_macros_of_the_same_run_as_one_run() {
+    let extra = [
+        "use\tmr.Later\tmr\tDefault",
+        "use\tmr.Use\tmr\tDefault",
+        "use\tmr.Mac\tImpureContextFunction1\tDefault",
+        "use\tmr.Mac\tquote\tDefault",
+        "use\tmr.Mac\tsplice\tDefault",
+        "binary\ttests/zinc/samerun/Mac.scala\tmr.Mac\tDependencyByMemberRef\tscala.quoted.runtime.Expr$\tscala-library-3.9.0.jar",
+    ];
+    check_with_extra("samerun", &extra);
+}
+
 #[test]
 fn reports_constants_enum_cases_implicit_classes_default_arguments_and_super_calls() {
     check_with_extra("members", &["use\tp.Interp\t<repeated>\tDefault"]);
