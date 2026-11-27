@@ -14,3 +14,4 @@ object TypeChecksMissing:
   val d = show(typeChecks("5 === 5"))
   val e = show(typeChecks("5.6 === 7.7"))
   val g = show(typeChecks("f(3)"))
+  val h = show(typeChecks("Rigth(3)"))
