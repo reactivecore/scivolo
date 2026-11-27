@@ -568,7 +568,8 @@ new-release version:
     perl -pi -e '$s = /^\[workspace\.package\]/ ? 1 : /^\[/ ? 0 : $s;
         s/^version = "[^"]*"/version = "'"$v"'"/ if $s' Cargo.toml
     grep -q "^version = \"$v\"$" Cargo.toml || { echo "no workspace version in Cargo.toml"; false; }
-    perl -pi -e 's/^Welcome to Scivolo \S+/Welcome to Scivolo '"$v"'/' README.md
+    perl -pi -e 's/^Welcome to Scivolo \S+/Welcome to Scivolo '"$v"'/;
+        s/"sbt-scivolo" % "[^"]*"/"sbt-scivolo" % "'"$v"'"/; s/scivolo-[0-9]\S*?-(macos|linux)/scivolo-'"$v"'-$1/' README.md
     cargo update -q --workspace
     git commit -q -am "Release $v"
     trap - ERR
@@ -1033,14 +1034,17 @@ dist:
 dist-check:
     python3 scripts/dist.py check
 
+# sbt's global base for building the sbt plugin: without the user's global plugins.
+sbt_plugin_global := justfile_directory() / "tmp/sbt-plugin-global"
+
 # Run the sbt plugin's scripted tests (sbt-plugin/plugin/src/sbt-test) with the distribution.
 sbt-plugin-test: dist
-    cd sbt-plugin && SCIVOLO_HOME="$(python3 ../scripts/dist.py path)" sbt -batch scripted
+    cd sbt-plugin && SCIVOLO_HOME="$(python3 ../scripts/dist.py path)" sbt -batch -Dsbt.global.base={{ sbt_plugin_global }} scripted
 
-# Publish the sbt plugin and its compiler bridge to the local Ivy repository, as version
-# 0.0.0-SNAPSHOT.
+# Publish the sbt plugin and its compiler bridge to the local Ivy repository, as the workspace
+# version, with `-SNAPSHOT` outside its release tag.
 sbt-plugin-publish-local:
-    cd sbt-plugin && sbt -batch publishLocal
+    cd sbt-plugin && sbt -batch -Dsbt.global.base={{ sbt_plugin_global }} publishLocal
 
 # Run sbt with the commands `args` in the sbt project `dir`, the distribution as SCIVOLO_HOME;
 # Firefox, which browser tests start, runs headless.
