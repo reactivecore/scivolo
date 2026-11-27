@@ -1574,6 +1574,18 @@ tmp/lib-jvm/scalalib/libs` types and runs tests/run against it, `just dotty-jvm-
 tmp/lib-jvm/scalalib/libs/scala-library-3.9.0.jar` types them against the published jar and runs
 them on ours. The jar is not ours alone: each report's first line counts its entries by origin.
 
+### The Scala 3 compiler built by scivolo-jvm
+
+```sh
+just compiler-jar              # the compiler's 587 Scala files in one run, against the published jars
+just bootstrap [--stage2]      # library and compiler from source, no Scala jar (examples/bootstrap-scala-compiler)
+just dotty-compiler-report     # tests/run with the published compiler and with tmp/compiler-jar's
+```
+
+With the compiler `just bootstrap` builds (copied to `tmp/compiler-jar`), dotty's `tests/run`
+compile and run as with the published `scala3-compiler` 3.9.0: 1,618 passed, 93 skipped of
+1,711, the same rows for both (2026-11-27; tests compiled against the published library).
+
 ### On Scala.js
 
 ```sh

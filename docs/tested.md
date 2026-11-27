@@ -6,4 +6,4 @@ hand in a clone (`just sbt-try DIR clean test`).
 
 | Project | Version | Compile | Test | Last tried |
 |---|---|---|---|---|
-| [usql](https://github.com/nob13/usql) | 0.6.0 (`v0.6.0`) | yes | 119 of 119 pass (ScalaTest 3.2.20); the PostgreSQL suite needs a server | 2026-11-26 |
+| [usql](https://github.com/nob13/usql) | 0.6.0 (`v0.6.0`) | yes | 149 of 149 pass (ScalaTest 3.2.20), the PostgreSQL suite against PostgreSQL 15 included | 2026-11-27 |

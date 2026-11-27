@@ -48,27 +48,22 @@ Simplified from [ROADMAP.md](ROADMAP.md), which holds the targets and their stat
 
 ## Progress
 
-Headline numbers (macOS arm64, M4 Pro); every suite and gap is in
-[docs/conformance.md](docs/conformance.md), speed in [docs/performance.md](docs/performance.md).
+Each suite with its numbers and the gaps behind them is in
+[docs/conformance.md](docs/conformance.md), speed in [docs/performance.md](docs/performance.md),
+projects built with the sbt plugin in [docs/tested.md](docs/tested.md).
 
-- **VM:** 11,336 of Scala Native's 11,360 unit tests pass (NIR compiled by Scala Native).
-- **Own frontend:** 1,504 of dotty's 1,711 `tests/run` pass through parser, typer, lowering
-  and VM.
-- **Macros:** 311 of dotty's 321 `tests/run-macros` pass.
-- **Scala Native's library through the own frontend:** javalib 601 of 601 files, auxlib 15 of
-  15, nativelib 103 of 103, clib, posixlib, windowslib and the test modules complete; scalalib
-  649 of 649.
-- **com-lihaoyi libraries from source:** fastparse, mainargs, upickle, ujson, pprint, os-lib,
-  geny, fansi and sourcecode compile through the own frontend, every file, macros included;
-  1,777 of their 1,786 NIR files are the same as scala-cli's.
-- **Native executables:** 308 of 318 test programs, built from source.
-- **JVM backend:** 1,690 of dotty's 1,711 `tests/run` and 320 of 321 `tests/run-macros` pass on
-  `java -Xverify:all`.
-- **The Scala 3 compiler through the own frontend:** all 609 files compile in one run
-  (`just compiler-jar`); the jar passes 1,618 of dotty's 1,618 `tests/run`, as the published
-  compiler does. Single-threaded, `scivolo-jvm` compiles it in 24.8 s, cold scalac in 30.5 s.
-- **Startup:** hello 7.5 ms from the heap snapshot; `moderate.scala` 48 ms edit-then-run
-  (scala-cli: 360–520 ms, python3 startup: 18 ms).
+- **VM:** Scala Native's unit tests pass, but for three behind known gaps.
+- **Own frontend:** dotty's `tests/run` and `tests/run-macros` pass through parser, typer,
+  lowering and VM wherever Scala Native runs them, but for a few the typer refuses.
+- **JVM backend:** dotty's `tests/run` and `tests/run-macros` pass on `java -Xverify:all`, but
+  for two the typer refuses.
+- **Scala 3 from source:** `scivolo-jvm` builds Scala 3's standard library and compiler from
+  their sources without any Scala tool or jar
+  ([examples/bootstrap-scala-compiler](examples/bootstrap-scala-compiler/README.md)); that
+  compiler passes dotty's `tests/run` as the published one does.
+- **Libraries from source:** Scala Native's libraries and the com-lihaoyi toolkit compile
+  through the own frontend, every file, macros included.
+- **Native executables and Scala.js:** most test programs and of dotty's `tests/run`.
 
 Features:
 
@@ -259,56 +254,6 @@ flowchart LR
 
 Decisions are in [docs/adr/](docs/adr/), research in [docs/research/](docs/research/).
 
-## Crates
-
-The package in `crates/<dir>` is `scivolo-<dir>` (`crates/scivolo` is `scivolo`).
-
-| Dir | Purpose |
-|---|---|
-| `scivolo` | The CLI: runs scripts, starts the REPL. |
-| `aot` | `scivolo-aot`: builds native executables. |
-| `syntax` | Parser. |
-| `typer` | Typer. |
-| `tasty` | Reads the libraries' TASTy. |
-| `lower` | Lowering to NIR. |
-| `macros` | Runs macros in the VM. |
-| `repl` | The REPL. |
-| `web` | The REPL as a WebAssembly module for the page in `web/`. |
-| `vm` | The NIR interpreter. |
-| `nir` | Reads and writes NIR. |
-| `jvm` | `scivolo-jvm`: the JVM backend. |
-| `classfile` | Reads and writes class files. |
-| `js` | `scivolo-js`: the Scala.js backend. |
-| `sjsir` | Reads and writes Scala.js IR. |
-| `libs` | Finds the library jars and fetches dependencies. |
-| `dist` | Finds the files of an installed distribution. |
-| `libimage` | The cached image of the libraries. |
-| `snrt` | Builds Scala Native's C runtime. |
-| `nir-dump` | Prints NIR files; a development tool. |
-| `version` | The version the programs report, with the commit outside a release tag. |
-| `testprograms` | Compiles a backend's test programs as units and reads their runs from one process; tests only. |
-
-Outside the crates:
-
-- `overlay/src`: Scala sources that fix or add library members.
-- `native/`: Scala Native's C runtime sources.
-- `tests/`: test programs, REPL transcripts, AOT programs; `spikes/`: throwaway experiments.
-
-## Checked-in upstream artifacts
-
-| Path | What | Rebuilt by |
-|---|---|---|
-| `native/` | Scala Native 0.5.12's C runtime (nativelib, javalib, posixlib, clib), copied; patched files marked | by hand, checked by `just native-stale` |
-| `libs/javalib-tasty-0.5.12.jar` | TASTy of Scala Native's javalib, which the published jar lacks, as we pickle it | `just javalib-tasty` |
-| `libs/jdk-stubs.jar`, `libs/jdk-declarations.jar` | TASTy of the JDK declarations the libraries use | `just jdk-stubs` |
-| `libs/jdk-stubs/JdkConstants.scala`, `JdkClassConstants.scala` | The JDK's constants | `python3 scripts/jdk_constants.py` |
-| `tests/programs/*/` | NIR and expected output of each test program, compiled by Scala Native | `just program-update NAME` |
-| `overlay/nir` | NIR of `overlay/src`, compiled by Scala Native | `just overlay` |
-| `tests/macros/lib/macros.jar`, `crates/*/tests/**` jars, `.nir`, `.tasty` | Test fixtures compiled by dotty or Scala Native | `just macro-fixture`, `just inline-fixture` |
-
-The library jars themselves are not checked in: `just fetch-libs` downloads them from Maven
-Central and checks their SHA-256.
-
 ## Development
 
 ```sh
@@ -317,8 +262,9 @@ just check                      # every test program against its .check file, wi
 just --list                     # all recipes: oracles, reports, benchmarks
 ```
 
-Rules for contributors (human or agent): [CLAUDE.md](CLAUDE.md). Work is tracked in GitLab
-issues.
+Rules for contributors (human or agent): [CLAUDE.md](CLAUDE.md); the crates and the upstream
+artifacts the repository checks in: [docs/development.md](docs/development.md). Work is tracked in
+GitLab issues.
 
 - Issues and pull requests on the GitHub mirror are welcome; pull requests run GitHub Actions.
 - Internal work is ahead of the GitHub mirror: before a large pull request, please open an issue.
