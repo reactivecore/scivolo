@@ -7,25 +7,37 @@ use tasty::{Kind, SymbolId, Type, TypeId};
 impl Typer<'_> {
     /// Completes the unit's type members not yet completed that `a` or `b`, also widened, refer to
     /// by name, as library types do, or select from a prefix whose class overrides them, as `p.T`
-    /// for `p: C` and `C`'s `type T = D`; whether there were any.
+    /// for `p: C` and `C`'s `type T = D`, or that a refinement of `b` names in the class of `a`, as
+    /// `type E = Int` of `C` against `Self { type E = Int }`; whether there were any.
     pub fn complete_named_type_members(&mut self, a: TypeId, b: TypeId) -> bool {
-        let mut named = Vec::new();
+        let (mut named, mut refined) = (Vec::new(), Vec::new());
         let (wa, wb) = (self.u.widen(a), self.u.widen(b));
         for t in [a, b, wa, wb] {
             self.u.map_type(t, &mut |u, part| {
-                if matches!(u.ty(part), Type::TypeRef(..) | Type::Sym(Some(_), _)) {
-                    named.push(part);
+                match *u.ty(part) {
+                    Type::TypeRef(..) | Type::Sym(Some(_), _) => named.push(part),
+                    Type::Refined(_, name, _) if t == b || t == wb => refined.push(name),
+                    _ => {}
                 }
                 None
             });
         }
-        let mut any = false;
+        let mut members = Vec::new();
         for part in named {
             let s = match *self.u.ty(part) {
                 Type::Sym(Some(prefix), s) => self.overriding_type_member(prefix, s),
                 _ => self.u.resolve_ref(part),
             };
-            let Some(s) = s else { continue };
+            members.extend(s);
+        }
+        if let Some(class) = self.u.class_symbol(wa) {
+            for name in refined {
+                members.extend(self.u.member_where(class, name, |u, m| u.symbol(m).kind == Kind::Type));
+            }
+        }
+
+        let mut any = false;
+        for s in members {
             if self.u.symbol(s).kind == Kind::Type
                 && matches!(self.syms.completions.get(&s), Some(Completion::Pending { .. }))
             {
