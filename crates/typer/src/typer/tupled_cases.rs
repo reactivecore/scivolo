@@ -10,6 +10,16 @@ use syntax::ast::flags as f;
 use syntax::ast::modifiers::Modifiers;
 use syntax::ast::tree::MatchKind;
 use syntax::ast::{Attrs, List, NodeId, Span, TName, Tree};
+use tasty::TypeId;
+
+/// A lambda `x$1 => x$1 match { case (a1, …, aN) => e }` of a synthetic parameter `x$1`.
+struct TupleCase {
+    param: NodeId,
+    selector: NodeId,
+    cases: List,
+    rhs: NodeId,
+    elems: Vec<NodeId>,
+}
 
 impl Typer<'_> {
     /// `x$1 => x$1 match { case (a1, …, aN) => e }` of a synthetic parameter `x$1` as
@@ -17,16 +27,43 @@ impl Typer<'_> {
     /// parameters and each `ai` a name, possibly typed, else as a case lambda of N parameters;
     /// its parameters and body.
     pub fn untupled_case(&mut self, params: &[NodeId], body: NodeId, pt: Pt) -> Option<(List, NodeId)> {
-        let (&[param], Pt::Type(p)) = (params, pt) else { return None };
+        let Pt::Type(p) = pt else { return None };
+        let case = self.tuple_case(params, body)?;
+        if !self.takes_function_of(p, case.elems.len()) {
+            return None;
+        }
+        let params: Option<Vec<NodeId>> =
+            case.elems.iter().map(|&e| self.pattern_param(e, None, self.ast.span(e))).collect();
+        let Some(params) = params else {
+            return Some(self.case_lambda_of((case.param, case.selector), case.cases, case.elems.len()));
+        };
+        Some((self.ast.list(&params), case.rhs))
+    }
+
+    /// Checks whether function `f` is `x$1 => x$1 match { case (a1, …, aN) => e }`
+    /// and `p` a function or single abstract method type of N parameters, as which
+    /// `untupled_case` types it.
+    pub fn untuples_to(&mut self, f: NodeId, p: TypeId) -> bool {
+        let Tree::Function { args, body, .. } = *self.ast.tree(f) else { return false };
+        let params = self.ast.items(args).to_vec();
+        self.tuple_case(&params, body).is_some_and(|case| self.takes_function_of(p, case.elems.len()))
+    }
+
+    /// Finds the parts of the lambda of `params` and `body` if it is a `TupleCase` of N > 1
+    /// elements.
+    fn tuple_case(&self, params: &[NodeId], body: NodeId) -> Option<TupleCase> {
+        let &[param] = params else { return None };
         let Tree::ValDef { name, mods, .. } = *self.ast.tree(param) else { return None };
         if !self.ast.modifiers(mods).flags.is(f::SYNTHETIC) {
             return None;
         }
-        let Tree::Match { selector: Some(mut sel), cases, .. } = *self.ast.tree(body) else { return None };
-        while let Tree::Annotated { arg, .. } = *self.ast.tree(sel) {
-            sel = arg;
+        let Tree::Match { selector: Some(mut selector), cases, .. } = *self.ast.tree(body) else {
+            return None;
+        };
+        while let Tree::Annotated { arg, .. } = *self.ast.tree(selector) {
+            selector = arg;
         }
-        let (&Tree::Ident { name: n }, &[case]) = (self.ast.tree(sel), self.ast.items(cases)) else {
+        let (&Tree::Ident { name: n }, &[case]) = (self.ast.tree(selector), self.ast.items(cases)) else {
             return None;
         };
         let Tree::CaseDef { pat, guard: None, body: rhs } = *self.ast.tree(case) else { return None };
@@ -34,22 +71,14 @@ impl Typer<'_> {
         let elems = self.ast.items(args).to_vec();
         let tuple = matches!(*self.ast.tree(fun), Tree::TypedSplice { sym }
             if !sym.is_type && self.text(sym.name) == format!("scala.Tuple{}", elems.len()));
-        if !tuple || n != name || elems.len() < 2 {
-            return None;
-        }
+        (tuple && n == name && elems.len() >= 2).then_some(TupleCase { param, selector, cases, rhs, elems })
+    }
+
+    /// Checks whether `p` is a function or single abstract method type of `n` parameters.
+    fn takes_function_of(&mut self, p: TypeId, n: usize) -> bool {
         let z = self.zonk(p);
         let p = self.function_type_in(z).unwrap_or(z);
-        if self.function_parts(p, elems.len()).is_none()
-            && !matches!(self.sam_parts(p, elems.len(), true), Ok(Some(_)))
-        {
-            return None;
-        }
-        let params: Option<Vec<NodeId>> =
-            elems.iter().map(|&e| self.pattern_param(e, None, self.ast.span(e))).collect();
-        let Some(params) = params else {
-            return Some(self.case_lambda_of((param, sel), cases, elems.len()));
-        };
-        Some((self.ast.list(&params), rhs))
+        self.function_parts(p, n).is_some() || matches!(self.sam_parts(p, n, true), Ok(Some(_)))
     }
 
     /// `(x$1, …, x$N) => (x$1, …, x$N) match { cases }` at the spans of the parameter and the
