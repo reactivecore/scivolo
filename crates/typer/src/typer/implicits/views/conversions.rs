@@ -19,8 +19,8 @@ const CONVERSION: &str = "scala.Conversion";
 
 impl ViewSearch<'_> {
     /// Applies conversion `c` to the tree with `c`'s implicit arguments if the result fits the
-    /// goal, as `1` becomes `intToBig(1)`: a constant tree widened to the parameter type first if
-    /// `widen`, the wildcards of its type captured where that fits, before trying it uncaptured;
+    /// goal, as `1` becomes `intToBig(1)`: a constant tree widened to the parameter type, or to the
+    /// numeric upper bound of a type parameter, first if `widen`, the wildcards of its type captured where that fits, before trying it uncaptured;
     /// never captured for a by-name parameter (dotty's `captureWildcardsCompat` before the view
     /// search in `adapt`, which a by-name parameter fails by `checkNoWildcardCaptureForCBN`); the result
     /// constrained by the goal first (dotty's `constrainResult`).
@@ -65,8 +65,12 @@ impl ViewSearch<'_> {
             t.cast_to_captured(tree, c)?
         } else if t.conforms(arg_tpe, param) {
             t.gadt_adapted(tree, param)
-        } else if widen && t.types().widens_to(arg_tpe, param) {
-            t.converted_constant(tree, param).ok_or("conversion of another type")?
+        } else if widen && let Some(widened) = t.converted_constant(tree, param) {
+            let tpe = t.tpd.tpe(widened);
+            if !t.types().widens_to(arg_tpe, tpe) || !t.conforms(tpe, param) {
+                return Err("conversion of another type");
+            }
+            widened
         } else {
             return Err("conversion of another type");
         };
