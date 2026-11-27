@@ -195,7 +195,7 @@ project needs `scalaVersion` 3.9.x.
 
 ```scala
 // project/plugins.sbt, after `just sbt-plugin-publish-local`
-addSbtPlugin("net.reactivecore" % "sbt-scivolo" % "0.0.0-SNAPSHOT")
+addSbtPlugin("net.reactivecore" % "sbt-scivolo" % "0.2.4-SNAPSHOT")
 
 // build.sbt: a distribution's directory, or the environment's SCIVOLO_HOME
 enablePlugins(ScivoloPlugin)
@@ -206,8 +206,9 @@ scivoloHome := Some(file("/opt/scivolo-0.2.4-macos-arm64"))
   affects; a program Scivolo refuses fails the compile
   ([ADR 0132](docs/adr/0132-sbt-through-a-zinc-bridge-without-api.md),
   [ADR 0148](docs/adr/0148-zinc-api-as-hashes-in-a-synthetic-classlike.md)).
-- `just sbt-plugin-publish-local` publishes it to the local Ivy repository, `just sbt-plugin-test`
-  runs its scripted tests.
+- `just sbt-plugin-publish-local` publishes it to the local Ivy repository as the release's
+  version, outside a release tag as `<version>-SNAPSHOT`; `just sbt-plugin-test` runs its
+  scripted tests.
 
 ### JavaScript
 

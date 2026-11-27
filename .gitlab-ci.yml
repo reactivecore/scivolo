@@ -266,6 +266,38 @@ lib:linux:
     - java -version && sbt --script-version && scala-cli version --cli-version && coursier --version
     - just ci-lib
 
+# The sbt plugin's scripted tests against the distribution (`just sbt-plugin-test`): on main, on
+# release tags, in pipelines run by hand, and in a merge request that touches the plugin or what
+# it reads from scivolo-jvm.
+sbt-plugin:linux:
+  stage: test
+  interruptible: true
+  image: ${SUITE_IMAGE}
+  needs:
+    - job: build-image
+      artifacts: true
+  variables:
+    XDG_CACHE_HOME: ${CI_PROJECT_DIR}/.cache
+  rules:
+    - *not_scheduled
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: [sbt-plugin/**/*, crates/jvm/src/report/**/*, crates/typer/src/sbt/**/*, scripts/dist.py, ci/Dockerfile, Justfile]
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: never
+    - when: on_success
+  cache:
+    - key: scivolo-cargo-linux
+      paths: *cargo_cache_paths
+      policy: pull
+    - key: scivolo-libs-linux
+      paths: *libs_cache_paths
+      policy: pull
+    - key: scivolo-sbt-plugin-linux
+      paths: [.cache/coursier, tmp/sbt-plugin-global]
+  script:
+    - java -version && sbt --script-version
+    - just sbt-plugin-test
+
 # The runner provides a JDK; scala-cli comes from scripts/fetch-scala-cli.sh.
 suite:macos:
   extends: .suite

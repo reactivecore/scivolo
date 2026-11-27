@@ -1,4 +1,4 @@
-ThisBuild / version      := "0.0.0-SNAPSHOT"
+ThisBuild / version      := ScivoloVersion((ThisBuild / baseDirectory).value / ".." / "Cargo.toml")
 ThisBuild / organization := "net.reactivecore"
 
 val compilerInterfaceVersion = "1.10.1"
