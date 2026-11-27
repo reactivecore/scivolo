@@ -171,14 +171,17 @@ impl TreePickler<'_> {
         addrs
     }
 
-    /// The span enclosing `t`'s children, synthetic, else an inlined tree's call's (dotty's
-    /// `Positioned.envelope`).
+    /// The span enclosing `t`'s children, synthetic, else an inlined tree's call's, a quote's or
+    /// splice's body's (dotty's `Positioned.envelope`).
     fn envelope(&self, t: TNodeId) -> Span {
         if let T::Inlined { call, .. } = *self.tpd.tree(t) {
             return call.map_or(Span::NONE, |c| self.tpd.span(c));
         }
         if self.call_traces.contains(&t) {
             return Span::NONE;
+        }
+        if let Some(staged) = self.staged(t) {
+            return self.tpd.span(staged.body).to_synthetic();
         }
         let spans = self.tpd.children(t).iter().map(|&c| self.tpd.span(c)).collect::<Vec<_>>();
         spans.into_iter().fold(Span::NONE, Span::union).to_synthetic()

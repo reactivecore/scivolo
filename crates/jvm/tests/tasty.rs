@@ -453,6 +453,22 @@ fn lib_and_use_output(dir: &str) -> Option<String> {
     Some(String::from_utf8_lossy(&run.stdout).into_owned())
 }
 
+/// The macros of tests/jvm/tastylib/macrodefs/lib.scala pickle their splices and quotes as
+/// `SPLICE` and `QUOTE` trees: `Mac.tasty` is dotty's, `dotty-Mac.tasty` from
+/// `scala-cli --power compile -S 3.9.0 -O -sourceroot -O $PWD` of lib.scala at the repository's
+/// root (#381). use.scala expands them read back from that TASTy.
+#[test]
+fn macro_splices_and_quotes_pickle_as_dotty_s() {
+    let output = lib_and_use_output("macrodefs");
+    let dir = root().join("tests/jvm/tastylib/macrodefs");
+    let ours = std::fs::read(root().join("tmp/jvm-test/macrodefs/lib/Mac.tasty")).expect("our Mac.tasty");
+    let theirs = std::fs::read(dir.join("dotty-Mac.tasty")).expect("dotty's Mac.tasty");
+    assert!(ours == theirs, "Mac.tasty differs from dotty's");
+    if let Some(out) = output {
+        assert_eq!(out, "HI\nhey!\n");
+    }
+}
+
 /// A named tuple type of tests/jvm/tastylib/exportedaliases/lib.scala, read from its TASTy, reduces
 /// through the export forwarders of match type aliases: use.scala selects a field of it.
 #[test]

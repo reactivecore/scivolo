@@ -46,6 +46,9 @@ impl TreePickler<'_> {
         if let Some((index, args)) = self.holes.get(&id).cloned() {
             return self.hole(id, index, &args);
         }
+        if let Some(staged) = self.staged(id) {
+            return self.staged_tree(staged);
+        }
         let node = self.tpd.get(id);
         let (tpe, sym) = (node.tpe, node.sym);
         let typed = || tpe.ok_or("a tree without a type");

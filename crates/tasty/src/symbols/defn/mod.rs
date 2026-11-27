@@ -89,6 +89,10 @@ pub const QUOTES: &str = "scala.quoted.Quotes";
 pub const TYPE_OF: &str = "scala.quoted.Type$.of";
 /// The class of the `scala.quoted.runtime.Expr` object.
 pub const RUNTIME_EXPR: &str = "scala.quoted.runtime.Expr$";
+/// The method a quote `'{ e }` calls as dotty types it.
+pub const RUNTIME_QUOTE: &str = "scala.quoted.runtime.Expr$.quote";
+/// The method a splice `${ e }` calls as dotty types it.
+pub const RUNTIME_SPLICE: &str = "scala.quoted.runtime.Expr$.splice";
 /// The class of the `scala.quoted.runtime.Patterns` object.
 pub const PATTERNS: &str = "scala.quoted.runtime.Patterns$";
 
