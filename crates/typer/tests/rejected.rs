@@ -877,23 +877,13 @@ fn exports_of_a_java_class_skip_its_statics() {
     );
 }
 
-/// A value selected through an inline proxy is widened to its type only covariantly: dotty types
-/// the invariant `Set[c.v.type]` as `Set[? <: Int]`, which `Set[Int]` would not stand for.
+/// A value selected through an inline proxy of a skolem's type is selected on the skolem: the
+/// invariant `Set[c.v.type]` is `Set[?1.v.type]`, as in dotty (`tests/inlined/skolem_select`).
 #[test]
-fn values_selected_through_proxies_widen_covariantly() {
+fn values_selected_through_proxies_of_skolems() {
     let cell = "class Cell(val v: Int)\n";
     check(
-        &[(
-            &format!(
-                "{cell}transparent inline def boxed(c: Cell) =
-  val a: Set[c.v.type] = Set(c.v)
-  a
-def f(s: Set[Int]): String = \"Set[Int]\"
-def f(s: Any): String = \"Any\"
-def g = f(boxed(new Cell(4)))\n"
-            ),
-            "unsupported inline expansion of a type referring to a binding",
-        )],
+        &[],
         &[&format!(
             "{cell}transparent inline def wrap(c: Cell) =
   val r: Option[c.v.type] = Some(c.v)
