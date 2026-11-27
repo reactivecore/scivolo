@@ -63,6 +63,10 @@ object Legacy:
   def bundledImpl(using Quotes): Expr[String] =
     Expr(java.util.ResourceBundle.getBundle("legacy.Messages").getString("greeting"))
 
+  inline def canonical: String = ${ canonicalImpl }
+  def canonicalImpl(using Quotes): Expr[String] =
+    Expr(Some(1).getClass.getCanonicalName + " " + None.getClass.getCanonicalName)
+
   inline def marked: Boolean = ${ markedImpl }
   def markedImpl(using Quotes): Expr[Boolean] =
     val none: Option[Marker] = None
@@ -212,11 +216,13 @@ trait Helper[A] extends Tagged[A]:
 
 object Unread:
   def size: Int =
-    val r: Object { type T } = null
-    if r == null then 1 else 2
+    val h: java.lang.invoke.MethodHandle = null
+    if h == null then 1 else (h.invokeExact(): Int)
 
 object Refused:
-  val r: Object { type T } = null
+  val r: Object = null
+  val h: java.lang.invoke.MethodHandle = null
+  if h != null then (h.invokeExact(): Unit)
 
 object Owners:
   def siblings(rs: List[Type[?]])(using Quotes): Int =

@@ -24,6 +24,7 @@ pub(super) mod ranking;
 mod scope;
 mod scope_paths;
 mod search;
+mod search_limit;
 mod synthesis;
 mod too_late;
 mod unsettled;

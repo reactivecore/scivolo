@@ -14,6 +14,13 @@ impl Reflect<'_> {
     /// arguments' types.
     pub fn apply(&mut self, fun: TNodeId, args: &[TNodeId]) -> Result<TNodeId, &'static str> {
         let span = self.span;
+        let tpe = self.apply_type(fun, args)?;
+        Ok(self.build()?.apply(fun, args, tpe, span))
+    }
+
+    /// Determines the type of `Apply(fun, args)`: the result of `fun`'s method type for the
+    /// arguments' types.
+    pub fn apply_type(&mut self, fun: TNodeId, args: &[TNodeId]) -> Result<TypeId, &'static str> {
         let info = self.u.widen(self.tpd.tpe(fun));
         let Some(Binding { binder, params, result, .. }) = self.u.method(info) else {
             return Err("Apply of a term that takes no arguments");
@@ -24,9 +31,7 @@ impl Reflect<'_> {
         let names: Vec<NameId> = params.iter().map(|&(n, _)| n).collect();
         let tpes: Vec<TypeId> = args.iter().map(|&a| self.tpd.tpe(a)).collect();
         let meth = self.tpd.sym(self.tpd.meth_part(fun));
-        let tpe =
-            crate::typer::dependent_params::applied_result(self.u, result, (binder, &names), meth, &tpes);
-        Ok(self.build()?.apply(fun, args, tpe, span))
+        Ok(crate::typer::dependent_params::applied_result(self.u, result, (binder, &names), meth, &tpes))
     }
 
     /// `Term.appliedToTypes(args)`.
@@ -48,6 +53,14 @@ impl Reflect<'_> {
 
     /// `TypeApply(fun, tpts)`, of `fun`'s polymorphic type instantiated with the trees' types.
     pub fn type_apply(&mut self, fun: TNodeId, tpts: &[TNodeId]) -> Result<TNodeId, &'static str> {
+        let tpe = self.type_apply_type(fun, tpts)?;
+        let span = self.span;
+        Ok(self.build()?.type_apply(fun, tpts, tpe, span))
+    }
+
+    /// Determines the type of `TypeApply(fun, tpts)`: `fun`'s polymorphic type instantiated with
+    /// the trees' types.
+    pub fn type_apply_type(&mut self, fun: TNodeId, tpts: &[TNodeId]) -> Result<TypeId, &'static str> {
         let refused = "TypeApply of a term that takes no such type arguments";
         let info = self.u.widen(self.tpd.tpe(fun));
         let Some(Binding { binder, params, result, .. }) = self.u.poly(info) else {
@@ -58,8 +71,6 @@ impl Reflect<'_> {
         }
         let names: Vec<NameId> = params.iter().map(|&(n, _)| n).collect();
         let args: Vec<TypeId> = tpts.iter().map(|&t| self.tpd.tpe(t)).collect();
-        let tpe = instantiate_poly(self.u, result, (binder, &names), &args, self.tpd.sym(fun));
-        let span = self.span;
-        Ok(self.build()?.type_apply(fun, tpts, tpe, span))
+        Ok(instantiate_poly(self.u, result, (binder, &names), &args, self.tpd.sym(fun)))
     }
 }

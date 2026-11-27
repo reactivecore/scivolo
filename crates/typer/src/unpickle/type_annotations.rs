@@ -30,7 +30,7 @@ pub fn type_annotation(
     define_specials(u)?;
     let owner = u.package("scala").ok_or("a library without package scala")?;
     let mut unpickler =
-        Unpickler { u, tpd, names, file: tree.file, meth: owner, owner, holes: None, stubs: None };
+        Unpickler { u, tpd, names, file: tree.file, meth: owner, owner, holes: None, stubs: None, level: 0 };
     let read = unpickler.term(tree.node)?;
     let mut todo = vec![read];
     while let Some(t) = todo.pop() {

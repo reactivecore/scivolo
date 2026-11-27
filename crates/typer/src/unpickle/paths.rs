@@ -125,6 +125,7 @@ impl Unpickler<'_> {
         self.u.symbol(s).flags.has(STATIC)
             || match *self.u.ty(prefix) {
                 Type::NoPrefix | Type::Package(_) => true,
+                Type::This(c) if matches!(self.u.ty(c), Type::Package(_)) => true,
                 Type::This(c) => self.u.class_symbol(c).is_some_and(|c| {
                     let accessor =
                         self.u.symbol(s).flags.has(PARAMsetter) && !self.u.symbol(c).flags.has(TRAIT);

@@ -20,12 +20,15 @@ use tasty::{SymbolId, Type};
 
 impl Inlining<'_> {
     /// Expands the macro annotations on the definitions among the statements of `t`, a template,
-    /// block or package.
+    /// block or package, outside quotes.
     pub fn expand_macro_annotations(&mut self, t: TNodeId) -> Result<(), Unsupported> {
         let stats = match *self.tpd.tree(t) {
             T::Template { body: stats, .. } | T::Block { stats, .. } | T::PackageDef { stats, .. } => stats,
             _ => return Ok(()),
         };
+        if self.staging > 0 {
+            return Ok(());
+        }
         let mut stats = self.tpd.items(stats).to_vec();
         let (mut i, mut changed) = (0, false);
         while let Some(&stat) = stats.get(i) {

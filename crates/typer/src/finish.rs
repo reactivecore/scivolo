@@ -122,7 +122,7 @@ impl Units {
         if let Some(root) = self.kept_root(typer, typed, files) {
             let refusals = typer.with_inlining(false, |i| i.run_all(root));
             self.note(typer);
-            self.refused.extend(refusals.into_iter().map(|(at, what)| (at, what.to_owned())));
+            self.refused.extend(refusals);
         }
         if let (Some(deps), Some(kept)) = (&mut deps, self.kept_files(typer, files)) {
             deps.inlined(typer, &kept);

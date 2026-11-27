@@ -5,8 +5,12 @@
 
 use super::{Inlining, Unsupported};
 use crate::tpd::{TNodeId, Tree as T, map_children};
+use syntax::ast::Span;
 use tasty::tags::{INLINE, TRANSPARENT};
 use tasty::{Kind, SymbolId, Type};
+
+/// The refusal of a macro expansion, which `run_all` replaces by its reason.
+const REFUSED_EXPANSION: &str = "a macro expansion the frontend refuses";
 
 impl Inlining<'_> {
     /// Expands the inline calls of unit `root` in place.
@@ -19,14 +23,25 @@ impl Inlining<'_> {
     }
 
     /// Expands the inline calls of unit `root` in place; gives the refusal of each definition in
-    /// its package clauses whose calls do not expand, the first refusal first.
-    pub fn run_all(&mut self, root: TNodeId) -> Vec<Unsupported> {
+    /// its package clauses whose calls do not expand, the first refusal first, a refused macro
+    /// expansion's with the macro's reason.
+    pub fn run_all(&mut self, root: TNodeId) -> Vec<(Span, String)> {
         let first = self.run(root).err();
         let mut all = std::mem::take(&mut self.refusals);
         if let Some(e) = first.filter(|e| !all.contains(e)) {
             all.insert(0, e);
         }
-        all
+        let reason = |(at, what): Unsupported| {
+            let refused = self.macro_refusals.iter().rfind(|r| what == REFUSED_EXPANSION && r.0 == at);
+            (at, refused.map_or_else(|| what.to_owned(), |r| r.1.clone()))
+        };
+        all.into_iter().map(reason).collect()
+    }
+
+    /// The refusal of the expansion of the splice at `span`, recording its reason `why`.
+    pub fn refused_expansion(&mut self, span: Span, why: String) -> Unsupported {
+        self.macro_refusals.push((span, why));
+        (span, REFUSED_EXPANSION)
     }
 
     /// `t`, owned by `owner`, with the inline calls in it expanded; inline definitions stay.

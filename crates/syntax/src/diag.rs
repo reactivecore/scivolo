@@ -77,6 +77,9 @@ pub struct Diagnostic {
     pub id: Option<MessageId>,
     /// Whether the error is about input ending where more was expected.
     pub incomplete: bool,
+    /// The range whose offsets hide later diagnostics: `start..end`, or for one about inlined
+    /// code the position inside it.
+    pub logged: (Offset, Offset),
 }
 
 impl Diagnostic {
@@ -85,10 +88,10 @@ impl Diagnostic {
         self.offset.map_or("-".into(), |o| o.to_string())
     }
 
-    /// Moves the diagnostic by `base`, from a file's offsets to those of a unit it starts in at `base`.
-    pub fn shift(&mut self, base: Offset) {
-        (self.start, self.end, self.offset) =
-            (self.start + base, self.end + base, self.offset.map(|o| o + base));
+    /// Moves each position of the diagnostic, its logged range too, to where `to` maps it.
+    pub fn moved(&mut self, to: impl Fn(Offset) -> Offset) {
+        (self.start, self.end, self.offset) = (to(self.start), to(self.end), self.offset.map(&to));
+        self.logged = (to(self.logged.0), to(self.logged.1));
     }
 }
 
@@ -137,7 +140,8 @@ impl Diagnostics {
         incomplete: bool,
     ) {
         let Message { text: message, id } = m;
-        self.items.push(Diagnostic { level, start, end, offset, message, id, incomplete });
+        let logged = (start, end);
+        self.items.push(Diagnostic { level, start, end, offset, message, id, incomplete, logged });
     }
 
     pub fn has_errors(&self) -> bool {
@@ -156,17 +160,18 @@ impl Diagnostics {
         errors().any(|d| d.incomplete) && errors().all(|d| d.incomplete)
     }
 
-    /// The diagnostics dotty's reporter shows: one per position unless of higher severity
+    /// The diagnostics dotty's reporter shows: one per logged position unless of higher severity
     /// (`UniqueMessagePositions`); all unpositioned ones.
     pub fn unique(&self) -> Vec<&Diagnostic> {
         let mut shown: Vec<&Diagnostic> = Vec::new();
         let mut at: rustc_hash::FxHashMap<Offset, Level> = Default::default();
         for d in &self.items {
             if d.offset.is_some() {
-                if (d.start..=d.end).any(|o| at.get(&o).is_some_and(|&l| l >= d.level)) {
+                let (start, end) = d.logged;
+                if (start..=end).any(|o| at.get(&o).is_some_and(|&l| l >= d.level)) {
                     continue;
                 }
-                for o in d.start..=d.end {
+                for o in start..=end {
                     at.insert(o, d.level);
                 }
             }

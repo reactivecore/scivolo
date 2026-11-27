@@ -36,6 +36,8 @@ pub const STRING_CONTEXT: &str = "scala.StringContext";
 pub const FUNCTION0: &str = "scala.Function0";
 /// The class of functions above the library's arities, applied to an array of their arguments.
 pub const FUNCTION_XXL: &str = "scala.runtime.FunctionXXL";
+/// The class of tuples above the library's arities, holding an array of their elements.
+pub const TUPLE_XXL: &str = "scala.runtime.TupleXXL";
 pub const PARTIAL_FUNCTION: &str = "scala.PartialFunction";
 pub const POLY_FUNCTION: &str = "scala.PolyFunction";
 pub const CONTEXT_FUNCTION1: &str = "scala.ContextFunction1";
@@ -62,6 +64,8 @@ pub const TUPLES_CLASS: &str = "scala.runtime.Tuples$";
 pub const NAMED_TUPLE_CLASS: &str = "scala.NamedTuple$";
 pub const NAMED_TUPLE: &str = "scala.NamedTuple$.NamedTuple";
 pub const IMMUTABLE_SEQ: &str = "scala.collection.immutable.Seq";
+/// The class of a match type's cases.
+pub const MATCH_CASE: &str = "scala.runtime.MatchCase";
 /// Scala.js's pseudo-union `js.|`, read from Scala 2 pickles as a union and erased to itself in
 /// their signatures (dotty's `PseudoUnionClass`).
 pub const PSEUDO_UNION: &str = "scala.scalajs.js.|";

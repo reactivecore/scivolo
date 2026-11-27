@@ -101,6 +101,11 @@ fn structural_members_of_a_type_parameter_s_bound_are_called() {
 }
 
 #[test]
+fn implicit_candidates_complete_the_members_their_refinements_name() {
+    runs_on_the_jvm("givenclassmembers", "givenclassmembers");
+}
+
+#[test]
 fn several_can_equal_givens_of_the_library_take_one() {
     runs_on_the_jvm("canequalgivens", "canequalgivens");
 }
@@ -376,6 +381,32 @@ fn a_macro_call_runs_over_the_macro_classpath() {
     assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), "6\n");
 }
 
+/// `macrolib.Rpc` of tests/macros/lib/macros.jar lets a value in a method of a class
+/// `Symbol.newClass` made and selects on a spliced `Expr[Box[T]]`: both print 42, as dotty's.
+#[test]
+fn reflect_lets_and_spliced_selections_run() {
+    if Command::new("java").arg("-version").output().is_err() {
+        eprintln!("no java on the PATH: skipped");
+        return;
+    }
+    let jar = root().join("tests/macros/lib/macros.jar");
+    let source = root().join("tmp/jvm-test/RpcCall.scala");
+    std::fs::create_dir_all(source.parent().expect("a directory")).expect("tmp/jvm-test");
+    let code = "@scala.annotation.experimental object RpcCall:\n  def main(args: Array[String]) =\n    \
+                println(macrolib.Rpc.make().run())\n    \
+                println(macrolib.Rpc.unbox(new macrolib.Box[String] { def get = \"42\" }))\n";
+    std::fs::write(&source, code).expect("writing");
+    let out = root().join("tmp/jvm-test/rpccall");
+    let _ = std::fs::remove_dir_all(&out);
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+    let compiled = cmd.arg("--cp").arg(&jar).arg("-d").arg(&out).arg(&source).output().expect("scivolo-jvm");
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let library = root().join("ref/libs/scala-library-3.9.0.jar");
+    let classpath = format!("{}:{}:{}", out.display(), jar.display(), library.display());
+    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "RpcCall"]).output();
+    assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), "42\n42\n");
+}
+
 #[test]
 fn a_macro_call_runs_from_tasty() {
     if Command::new("java").arg("-version").output().is_err() {
@@ -488,7 +519,8 @@ fn macros_built_by_scala_3_3_run_from_tasty() {
                 \x20   println(legacy.Legacy.marked)\n\
                 \x20   println(legacy.Legacy.counted)\n\
                 \x20   println(legacy.Legacy.greeted)\n\
-                \x20   println(legacy.Legacy.spanned)\n";
+                \x20   println(legacy.Legacy.spanned)\n\
+                \x20   println(legacy.Legacy.canonical)\n";
     let (dir, out, compiled) = compile_over_legacy("Legacy33", code);
     assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
     let (jar, library) =
@@ -498,7 +530,7 @@ fn macros_built_by_scala_3_3_run_from_tasty() {
     let expected = "list of scala.Int\nother java.lang.String\n2\nP P 1\nto Q\n\
                     scala.collection.immutable.List[scala.Predef.String]\n\
                     0:scala.Predef.String,1:scala.Int\noption of scala.Int\nplain\n3\n42\n\
-                    spliced!\ntrue\nhello from a bundle\ntrue\n7\nhi java\n5 ms\n";
+                    spliced!\ntrue\nhello from a bundle\ntrue\n7\nhi java\n5 ms\nscala.Some scala.None$\n";
     assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), expected);
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -515,10 +547,10 @@ fn a_macro_implementation_read_from_tasty_is_refused_by_name() {
         assert!(stderr.contains(message), "{stderr}");
         let _ = std::fs::remove_dir_all(&dir);
     };
-    let file = "a macro implementation read from TASTy: reading TASTy does not support type tree of \
-                another kind read from TASTy (legacy.Refused)";
+    let file = "a macro implementation read from TASTy: reading TASTy does not support selection of \
+                an unknown member read from TASTy (legacy.Refused)";
     refused("RefusedFile", "refusedFile", file);
-    let caught = "a macro implementation the VM cannot run: type tree of another kind read from TASTy \
+    let caught = "a macro implementation the VM cannot run: unresolved reference read from TASTy \
                   (legacy.Unread$.size)";
     refused("CaughtStub", "caught", caught);
     let nested = "a macro implementation the VM cannot run: a macro call in a macro implementation read \
@@ -544,16 +576,21 @@ fn a_refused_macro_expansion_names_its_reason_in_the_file_it_refuses() {
     let (dir, _, _) = compile_over_legacy("InFile", code);
     let other = dir.join("Other.scala");
     std::fs::write(&other, "object Other:\n  val x = 1\n").expect("writing");
+    let again = dir.join("Again.scala");
+    std::fs::write(&again, "object Again:\n  val y = legacy.Legacy.refusedFile\n").expect("writing");
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
     cmd.env("SCIVOLO_CACHE", dir.join("cache")).arg("--cp").arg(root().join("tests/macros/lib/legacy33.jar"));
-    cmd.arg("-d").arg(dir.join("out")).arg(dir.join("InFile.scala")).arg(&other);
+    cmd.arg("-d").arg(dir.join("out")).arg(dir.join("InFile.scala")).arg(&other).arg(&again);
     let compiled = cmd.output().expect("running scivolo-jvm");
 
     let stderr = String::from_utf8_lossy(&compiled.stderr);
     let _ = std::fs::remove_dir_all(&dir);
     assert!(!compiled.status.success());
-    let reason = "InFile.scala: the typer does not support a macro implementation read from TASTy";
-    assert!(stderr.contains(reason), "{stderr}");
+    for file in ["InFile", "Again"] {
+        let reason =
+            format!("{file}.scala: the typer does not support a macro implementation read from TASTy");
+        assert!(stderr.contains(&reason), "{stderr}");
+    }
 }
 
 /// Compiles `code` as tmp/jvm-test/`name`.scala and expects a refusal containing `message`.

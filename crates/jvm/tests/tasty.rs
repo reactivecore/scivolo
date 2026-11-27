@@ -433,25 +433,57 @@ fn library_annotations_pickle_as_dotty_s() {
     }
 }
 
+/// The splices of tests/jvm/tastylib/pathquotes.scala, of types `b.T` through a parameter `b`,
+/// pickle as holes of their bounds as seen from `b`, `Int` and `String`, as dotty's quotes in
+/// pathquotes.quotes, from the class file of `just jvm-fixture tests/jvm/tastylib/pathquotes.scala`.
+#[test]
+fn path_typed_splices_pickle_as_dotty_s() {
+    let out = root().join("tmp/jvm-test/pathquotes");
+    let _ = std::fs::remove_dir_all(&out);
+    let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
+        .current_dir(root())
+        .arg("-d")
+        .arg(&out)
+        .arg("tests/jvm/tastylib/pathquotes.scala")
+        .output()
+        .expect("running scivolo-jvm");
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let ours = std::fs::read(out.join("pathquotes$package$.class")).expect("our class");
+    let theirs =
+        std::fs::read_to_string(root().join("tests/jvm/tastylib/pathquotes.quotes")).expect("dotty's quotes");
+    for quote in theirs.lines().map(str::as_bytes) {
+        assert!(ours.windows(quote.len()).any(|w| w == quote), "a quote differs from dotty's");
+    }
+}
+
 /// Compiles tests/jvm/tastylib/`dir`/lib.scala, then use.scala against its TASTy, into
 /// tmp/jvm-test/`dir`; the output of `Use` on `java -Xverify:all`, `None` without java.
 fn lib_and_use_output(dir: &str) -> Option<String> {
     let out = root().join("tmp/jvm-test").join(dir);
     let _ = std::fs::remove_dir_all(&out);
-    let (lib, user) = (out.join("lib"), out.join("use"));
-    let compile = |dest: &Path, flags: &[&str], source: &str| {
-        let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
-            .current_dir(root())
-            .args(flags)
-            .arg("-d")
-            .arg(dest)
-            .arg(format!("tests/jvm/tastylib/{dir}/{source}.scala"))
-            .output()
-            .expect("running scivolo-jvm");
-        assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
-    };
-    compile(&lib, &[], "lib");
-    compile(&user, &["--cp", lib.to_str().expect("a path")], "use");
+    let lib = out.join("lib");
+    compile_fixture(dir, &lib, &[], "lib");
+    use_output(dir, &out, &lib)
+}
+
+/// Compiles tests/jvm/tastylib/`dir`/`source`.scala with `flags` into `dest`.
+fn compile_fixture(dir: &str, dest: &Path, flags: &[&str], source: &str) {
+    let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
+        .current_dir(root())
+        .args(flags)
+        .arg("-d")
+        .arg(dest)
+        .arg(format!("tests/jvm/tastylib/{dir}/{source}.scala"))
+        .output()
+        .expect("running scivolo-jvm");
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+}
+
+/// Compiles tests/jvm/tastylib/`dir`/use.scala against library `lib` into `out`/use; the output
+/// of `Use` on `java -Xverify:all`, `None` without java.
+fn use_output(dir: &str, out: &Path, lib: &Path) -> Option<String> {
+    let user = out.join("use");
+    compile_fixture(dir, &user, &["--cp", lib.to_str().expect("a path")], "use");
     if Command::new("java").arg("-version").output().is_err() {
         eprintln!("no java on the PATH: not run");
         return None;
@@ -502,6 +534,32 @@ fn overriding_higher_kinded_bounds_meet_from_tasty() {
     }
 }
 
+/// Assignments to abstract `var`s of tests/jvm/tastylib/abstractvars/lib.scala, read from its
+/// TASTy, call their setters: dotty prints the same (#426).
+#[test]
+fn abstract_vars_read_from_tasty_assign_through_setters() {
+    if let Some(out) = lib_and_use_output("abstractvars") {
+        assert_eq!(out, "direct\nlambda\n2\nL t!\n");
+    }
+}
+
+/// A call of the export forwarder of tests/jvm/tastylib/exportforwarders/lib.scala, read from its
+/// TASTy, names the forwarder's own erased result type, the alias the exporting object fixes,
+/// against our library and against dotty's (`dotty-lib.jar`, from `scala-cli --power package
+/// --library -S 3.9.0` of lib.scala): dotty prints the same (#429).
+#[test]
+fn export_forwarders_read_from_tasty_erase_their_own_type() {
+    if let Some(out) = lib_and_use_output("exportforwarders") {
+        assert_eq!(out, "TextTag\n");
+    }
+    let out = root().join("tmp/jvm-test/exportforwarders-dotty");
+    let _ = std::fs::remove_dir_all(&out);
+    let lib = root().join("tests/jvm/tastylib/exportforwarders/dotty-lib.jar");
+    if let Some(output) = use_output("exportforwarders", &out, &lib) {
+        assert_eq!(output, "TextTag\n");
+    }
+}
+
 /// A `summonFrom` with a wildcard case in an inline method of tests/jvm/tastylib/summonfrom/lib.scala,
 /// read from its TASTy, refers to `scala.implicit` and expands to either case: dotty prints the same.
 #[test]
@@ -521,34 +579,61 @@ fn java_enums_read_from_tasty() {
     }
 }
 
-/// The `Fields` of the `Selectable` classes of tests/jvm/tastylib/selectablelib.jar, dotty's
-/// classes of selectablelib/, give tests/jvm/tastylib/selectablefields.scala typed field
-/// selections: `NamedTuple.From` of a case class, also under `NamedTuple.Map` with match types.
-#[test]
-fn selectable_fields_read_from_tasty() {
-    let out = root().join("tmp/jvm-test/selectablefields");
+/// Compiles tests/jvm/tastylib/`user`.scala against tests/jvm/tastylib/`jar`.jar into
+/// tmp/jvm-test/`user`; the output of `main` on `java -Xverify:all`, `None` without java.
+fn jar_user_output(jar: &str, user: &str, main: &str) -> Option<String> {
+    let out = root().join("tmp/jvm-test").join(user);
     let _ = std::fs::remove_dir_all(&out);
-    let lib = root().join("tests/jvm/tastylib/selectablelib.jar");
+    let lib = root().join(format!("tests/jvm/tastylib/{jar}.jar"));
     let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
         .current_dir(root())
         .arg("--cp")
         .arg(&lib)
         .arg("-d")
         .arg(&out)
-        .arg("tests/jvm/tastylib/selectablefields.scala")
+        .arg(format!("tests/jvm/tastylib/{user}.scala"))
         .output()
         .expect("running scivolo-jvm");
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
     if Command::new("java").arg("-version").output().is_err() {
         eprintln!("no java on the PATH: not run");
-        return;
+        return None;
     }
     let library = root().join("ref/libs/scala-library-3.9.0.jar");
     let classpath = format!("{}:{}:{}", out.display(), lib.display(), library.display());
-    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "SelectableFields"]).output();
-    let run = run.expect("java");
+    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, main]).output().expect("java");
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
-    assert_eq!(String::from_utf8_lossy(&run.stdout), "a\nrow.id row.label\n");
+    Some(String::from_utf8_lossy(&run.stdout).into_owned())
+}
+
+/// The `Fields` of the `Selectable` classes of tests/jvm/tastylib/selectablelib.jar, dotty's
+/// classes of selectablelib/, give tests/jvm/tastylib/selectablefields.scala typed field
+/// selections: `NamedTuple.From` of a case class, also under `NamedTuple.Map` with match types.
+#[test]
+fn selectable_fields_read_from_tasty() {
+    if let Some(out) = jar_user_output("selectablelib", "selectablefields", "SelectableFields") {
+        assert_eq!(out, "a\nrow.id row.label\n");
+    }
+}
+
+/// The implicits of tests/jvm/tastylib/paramconcat.jar, dotty's classes of paramconcat/, results
+/// of an alias of a refinement in layers of low-priority traits, rank as when compiled from
+/// source: tests/jvm/tastylib/paramconcats.scala summons the most specific, as dotty does.
+#[test]
+fn implicits_ranked_through_aliases_read_from_tasty() {
+    if let Some(out) = jar_user_output("paramconcat", "paramconcats", "ParamConcats") {
+        assert_eq!(out, "unitUnit\n");
+    }
+}
+
+/// An inline method of tests/jvm/tastylib/pkgaccessorlib.jar, dotty's classes of pkgaccessorlib/,
+/// reaches a package-private object through dotty's accessor `inline$Hidden$i1(x: inner.type)`,
+/// whose signature erases the package type to the package class: pkgaccessors.scala inlines it.
+#[test]
+fn package_typed_accessors_match_dotty_s_signature() {
+    if let Some(out) = jar_user_output("pkgaccessorlib", "pkgaccessors", "PkgAccessors") {
+        assert_eq!(out, "1\n");
+    }
 }
 
 /// The call of a transparent inline macro of tests/jvm/tastylib/macrolib.jar, dotty's classes of

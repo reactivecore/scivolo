@@ -568,7 +568,11 @@ new-release version:
     perl -pi -e '$s = /^\[workspace\.package\]/ ? 1 : /^\[/ ? 0 : $s;
         s/^version = "[^"]*"/version = "'"$v"'"/ if $s' Cargo.toml
     grep -q "^version = \"$v\"$" Cargo.toml || { echo "no workspace version in Cargo.toml"; false; }
-    perl -pi -e 's/^Welcome to Scivolo \S+/Welcome to Scivolo '"$v"'/' README.md
+    perl -pi -e 's/^Welcome to Scivolo \S+/Welcome to Scivolo '"$v"'/;
+        s/"sbt-scivolo" % "[^"]*"/"sbt-scivolo" % "'"$v"'"/; s/scivolo-[0-9]\S*?-(macos|linux)/scivolo-'"$v"'-$1/' README.md
+    for s in "Welcome to Scivolo $v " "\"sbt-scivolo\" % \"$v\"" "scivolo-$v-macos"; do
+        grep -qF "$s" README.md || { echo "README.md lacks: $s"; false; }
+    done
     cargo update -q --workspace
     git commit -q -am "Release $v"
     trap - ERR
@@ -833,6 +837,13 @@ bootstrap *args: fetch-libs
 dotty-compiler-report filter="":
     python3 scripts/dotty_compiler.py '{{ filter }}'
 
+# Compile dotty's tests/`dir` (run or run-macros; those whose names contain `filter`) with the
+# published compiler jar and with bootstrap's jars on its library of `stage` (1 or 2), run them on
+# the JVM and compare; dotty-run.md under tmp/bootstrap/report/DIR-STAGE (#368).
+bootstrap-report filter="" dir="run" stage="1": dotty-macros
+    python3 scripts/dotty_compiler.py --jars tmp/bootstrap/jars --dir {{ dir }} --work tmp/bootstrap/report/{{ dir }}-{{ stage }} \
+        {{ if stage == "2" { "--library tmp/bootstrap/jars/scala-library-stage2-3.9.0.jar" } else { "" } }} '{{ filter }}'
+
 # Compile dotty's tests/run and tests/programs with scala-cli 3.9.0 against jvm-lib-jar's jar as
 # their Scala library, and tests/jvm/tastylib's users against scivolo-jvm's output, and run them
 # (the cases whose names contain `filter`); users-report.md under tmp/lib-jvm/scalalib.
@@ -948,7 +959,8 @@ macro-fixture: && legacy-fixture
     scala-cli --power compile --quiet --native --native-version 0.5.12 --scala 3.9.0 --server=false \
         --scalac-option -sourceroot --scalac-option {{ justfile_directory() }} \
         --workspace tmp/macro-fixture/ws -d tmp/macro-fixture/out tests/macros/lib/Macros.scala \
-        tests/macros/lib/*.java
+        tests/macros/lib/EmptyPackage.scala tests/macros/lib/Retained.scala \
+        tests/macros/lib/Annotated.scala tests/macros/lib/*.java
     javac --release 17 -d tmp/macro-fixture/out tests/macros/lib/*.java
     rm -f tests/macros/lib/macros.jar tests/macros/lib/macros-jvm.jar
     (cd tmp/macro-fixture/out && zip -q -X -r {{ justfile_directory() }}/tests/macros/lib/macros.jar . -i '*/' '*.nir' '*.tasty' '*.class')
@@ -1033,15 +1045,18 @@ dist:
 dist-check:
     python3 scripts/dist.py check
 
-# Run the sbt plugin's scripted tests (sbt-plugin/plugin/src/sbt-test) with the distribution,
-# without the user's global sbt settings and plugins (tmp/sbt-global instead of ~/.sbt/1.0).
-sbt-plugin-test: dist
-    cd sbt-plugin && SCIVOLO_HOME="$(python3 ../scripts/dist.py path)" sbt -batch -Dsbt.global.base=../tmp/sbt-global scripted
+# sbt's global base for building the sbt plugin: without the user's global sbt settings and
+# plugins (tmp/sbt-global instead of ~/.sbt/1.0).
+sbt_plugin_global := justfile_directory() / "tmp/sbt-global"
 
-# Publish the sbt plugin and its compiler bridge to the local Ivy repository, as version
-# 0.0.0-SNAPSHOT.
+# Run the sbt plugin's scripted tests (sbt-plugin/plugin/src/sbt-test) with the distribution.
+sbt-plugin-test: dist
+    cd sbt-plugin && SCIVOLO_HOME="$(python3 ../scripts/dist.py path)" sbt -batch -Dsbt.global.base={{ sbt_plugin_global }} scripted
+
+# Publish the sbt plugin and its compiler bridge to the local Ivy repository, as the workspace
+# version, with `-SNAPSHOT` outside its release tag.
 sbt-plugin-publish-local:
-    cd sbt-plugin && sbt -batch publishLocal
+    cd sbt-plugin && sbt -batch -Dsbt.global.base={{ sbt_plugin_global }} publishLocal
 
 # Run sbt with the commands `args` in the sbt project `dir`, the distribution as SCIVOLO_HOME;
 # Firefox, which browser tests start, runs headless.

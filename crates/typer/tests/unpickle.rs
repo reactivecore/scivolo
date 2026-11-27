@@ -101,7 +101,8 @@ fn read_file(u: &mut Universe, path: &str) -> Result<(String, Vec<String>), &'st
 }
 
 /// The members of the fixture whose bodies are not read, with the reason.
-const STUBBED: &[&str] = &[];
+const STUBBED: &[&str] =
+    &["macrolib.Retained.greet$retainedBody: an inlined call of another kind than a call trace"];
 
 #[test]
 fn every_tasty_file_of_the_macro_fixture_is_read() {
@@ -150,7 +151,7 @@ fn a_static_object_referred_to_in_its_own_body_is_an_identifier() {
 fn a_captured_type_argument_is_read() {
     let Some((mut u, _)) = with_macros() else { return };
     let (tree, stubs) = read_file(&mut u, "macrolib/Terms.tasty").unwrap();
-    assert_eq!(stubs, STUBBED);
+    assert!(stubs.is_empty(), "{stubs:?}");
     assert!(tree.contains("sym=\"macrolib.Terms$.exprMatchImpl"), "{tree}");
     assert!(!tree.contains("java.lang.InternalError"), "{tree}");
 }

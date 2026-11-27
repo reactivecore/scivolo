@@ -21,14 +21,22 @@ impl Inlining<'_> {
         let span = self.tpd.span(call);
         let mut lifted = Vec::new();
         self.lift_bindings(call, &mut lifted, None);
-        let expanded = self
-            .expand_call(call, def, owner)
-            .map_err(|(at, what)| (if at.is_in_other_source() { span } else { at }, what))?;
+        let expanded = self.expand_call(call, def, owner).map_err(|e| self.at_call(e, span))?;
         if lifted.is_empty() {
             return Ok(expanded);
         }
         let (stats, tpe) = (self.tpd.list(&lifted), self.tpd.get(expanded).tpe);
         Ok(self.tpd.node(T::Block { stats, expr: expanded }, span, tpe, None))
+    }
+
+    /// Refusal `(at, what)` of a call at `span`: at the call if `at` is in another source, the
+    /// reason of a macro expansion refused at `at` moved along.
+    fn at_call(&mut self, (at, what): Unsupported, span: Span) -> Unsupported {
+        if !at.is_in_other_source() {
+            return (at, what);
+        }
+        self.macro_refusals.iter_mut().filter(|r| r.0 == at).for_each(|r| r.0 = span);
+        (span, what)
     }
 
     /// Moves the statements of the blocks and the bindings of the inlined trees in the function

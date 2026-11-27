@@ -164,7 +164,7 @@ pub fn result_applies(t: &mut Typer, info: TypeId, n: usize) -> Vec<ApplyMember>
 
 /// Checks whether method `s` of first-clause parameter types `ps` may take `n` arguments,
 /// missing ones by default or as an empty vararg (dotty's `sizeFits`).
-fn size_fits(t: &mut Typer, s: SymbolId, ps: &[TypeId], n: usize) -> bool {
+pub fn size_fits(t: &mut Typer, s: SymbolId, ps: &[TypeId], n: usize) -> bool {
     let varargs = ps.last().is_some_and(|&p| t.repeated_elem(p).is_some());
     if ps.len() <= n {
         return ps.len() == n || varargs;

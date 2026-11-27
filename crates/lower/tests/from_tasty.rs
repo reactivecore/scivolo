@@ -33,25 +33,47 @@ const REASONS: [(Mask, &str); 4] = [
 /// The TASTy files whose NIR differs from Scala Native's in the parts named (`REASONS`); the
 /// columns also in the positions of pickled quotes, which are compared as bytes.
 const ACCEPTED: &[(&str, &[Mask])] = &[
+    ("macrolib.CapturedRefs", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.Checks", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.FieldCounter", &[Mask::FreshNumbers, Mask::Columns]),
+    ("macrolib.IntContextLift", &[Mask::FreshNumbers]),
     ("macrolib.Chunk", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.LhReflect", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.Macros", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.Members", &[Mask::FreshNumbers, Mask::Columns]),
+    ("macrolib.MemberTypeTags", &[Mask::FreshNumbers]),
+    ("macrolib.Parameterless", &[Mask::Columns]),
+    ("macrolib.PolyHoles", &[Mask::FreshNumbers, Mask::Columns]),
+    ("macrolib.Returns", &[Mask::Columns]),
+    ("macrolib.Rpc", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.Searches", &[Mask::FreshNumbers, Mask::Columns, Mask::QuoteEncoding]),
     ("macrolib.Shown", &[Mask::FreshNumbers]),
     ("macrolib.Slices", &[Mask::FreshNumbers, Mask::Columns, Mask::QuoteEncoding]),
     ("macrolib.Source", &[Mask::FreshNumbers, Mask::Columns]),
+    ("macrolib.Supers", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.Symbols", &[Mask::FreshNumbers, Mask::Columns, Mask::Lines]),
     ("macrolib.Tally", &[Mask::Columns]),
     ("macrolib.Terms", &[Mask::FreshNumbers, Mask::Columns]),
+    ("macrolib.TypeHoles", &[Mask::FreshNumbers, Mask::Columns, Mask::QuoteEncoding]),
     ("macrolib.TypePatterns", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.TypeShapes", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.Warnings", &[Mask::Columns]),
     ("macrolib.labelled", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.traced", &[Mask::FreshNumbers, Mask::Columns]),
 ];
+
+/// The TASTy files whose NIR is not compared, as they hold a macro call Scala Native expands and
+/// a file read from TASTy does not (ADR 0130): the body of a retained macro method, an inlined
+/// macro call, is not read and throws; a macro annotation on a local definition is refused. And
+/// a quote or quote pattern with an annotated definition, its annotation left out of the quote's
+/// TASTy.
+const NESTED: [&str; 4] =
+    ["macrolib.Retained", "macrolib.Annotated", "macrolib.QuotedAnnotated", "macrolib.PatternAnnotated"];
+
+/// The TASTy files lowered but not compared, as their quotes share a type where dotty's write it
+/// again, or the reverse, which `QuoteEncoding` does not mask (`SHARING`): a quote of a tuple
+/// above 22, a quote of a refinement by a type lambda.
+const LOWERED_ONLY: [&str; 2] = ["macrolib.WideTuples", "macrolib.ReprQuotes"];
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -102,7 +124,11 @@ fn macro_library_lowers_from_tasty_as_scala_native_compiles_it() {
     let mut failures = Vec::new();
     for path in paths {
         let top = path.strip_suffix(".tasty").unwrap().replace('/', ".");
+        if NESTED.contains(&top.as_str()) {
+            continue;
+        }
         match FromTasty::new(&mut open).compile(&top) {
+            Ok(_) if LOWERED_ONLY.contains(&top.as_str()) => {}
             Ok(files) => failures.extend(differences(&top, &files, &theirs)),
             Err(refusal) => failures.push(format!("{top}: refused: {}", refusal.what)),
         }
@@ -117,6 +143,30 @@ fn quote_pattern_givens_are_numbered_per_file() {
     let text = defns.join("\n");
     for given in ["<t$given1>", "<t$given2>", "<t$given3>", "<k$given1>", "<v$given1>"] {
         assert!(text.contains(given), "{given} in {text}");
+    }
+}
+
+#[test]
+fn a_retained_macro_method_throws_why_its_body_is_not_read() {
+    let jar = "tests/macros/lib/macros.jar";
+    let Some(defns) = lowered(jar, "macrolib.Retained", "macrolib.Retained") else { return };
+    let signature = "def @macrolib.Retained::greet(java.lang.String): java.lang.String ";
+    let greet = defns.iter().find(|d| d.starts_with(signature)).expect("greet");
+    let why = "an inlined call of another kind than a call trace (macrolib.Retained.greet$retainedBody)";
+    assert!(greet.contains("classalloc @java.lang.InternalError") && greet.contains(why), "{greet}");
+}
+
+#[test]
+fn a_macro_annotation_on_a_local_definition_is_refused() {
+    let Some(jars) = library_and(&root().join("tests/macros/lib/macros.jar")) else { return };
+    let mut open = || Universe::open(&jars).unwrap();
+    let Err(refusal) = FromTasty::new(&mut open).compile("macrolib.Annotated") else {
+        panic!("macrolib.Annotated lowered with its local macro annotation unexpanded")
+    };
+    assert!(refusal.what.contains("does not support a macro annotation"), "{}", refusal.what);
+    for quoted in ["macrolib.QuotedAnnotated", "macrolib.PatternAnnotated"] {
+        let lowered = FromTasty::new(&mut open).compile(quoted);
+        assert!(lowered.is_ok(), "{}", lowered.err().map(|r| r.what).unwrap_or_default());
     }
 }
 

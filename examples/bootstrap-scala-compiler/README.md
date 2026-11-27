@@ -36,11 +36,30 @@ Stages, each timed:
 5. **compiler**: `compiler/src` and the Scala.js IR in one run, its Java files with `javac`.
 6. **hello world**: `java -cp … dotty.tools.dotc.Main` compiles `hello.scala`, `java` runs it.
 
-With `--stage2`, the new compiler compiles the library's sources once more.
+With `--stage2`, the new compiler compiles the library's sources once more and javac its Java
+files, into `scala-library-stage2-3.9.0.jar`.
 
 The jars land in `WORK/jars`: `scala-library-3.9.0.jar`, `tasty-core_3-3.9.0.jar`,
 `scala3-interfaces-3.9.0.jar` and `scala3-compiler_3-3.9.0.jar`, with the `library.properties`
 and `compiler.properties` that scala3's build generates and the library's `rootdoc.txt`.
+
+## Tests
+
+In a checkout of this repository, `just bootstrap-report [FILTER] [DIR] [STAGE]` compiles dotty's
+`tests/run` (DIR `run-macros`: `tests/run-macros`) with the published compiler and with the new
+jars, on the library of stage 1 or 2, runs them on `java -Xverify:all` and compares the outcomes;
+the report is `tmp/bootstrap/report/DIR-STAGE/dotty-run.md`. On 2026-11-27 (macOS, JDK 21):
+
+| DIR | Stage | Tests | Published compiler | New jars | Differ |
+|---|---|---:|---|---|---:|
+| `run` | 1 | 1711 | 1618 passed, 93 skipped | 1617 passed, 1 wrong output, 93 skipped | 1 |
+| `run` | 2 | 1711 | 1618 passed, 93 skipped | 1617 passed, 1 wrong output, 93 skipped | 1 |
+| `run-macros` | 1 | 321 | 313 passed, 1 wrong output, 7 skipped | the same | 0 |
+| `run-macros` | 2 | 321 | 313 passed, 1 wrong output, 7 skipped | the same | 0 |
+
+The difference is `i11114`: the library built here lacks Scala 2.13's specialized classes
+(`Tuple2$mcII$sp` …), which scala3's build copies into the published library, so `(1, 1)` is a
+`scala.Tuple2`. `term-show` fails with both compilers.
 
 ## The Scala jars scivolo-jvm reads
 

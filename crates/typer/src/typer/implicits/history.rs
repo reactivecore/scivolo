@@ -9,6 +9,7 @@ use super::dictionary::Dictionary;
 use super::fit_memos::cannot_fit_memoized;
 use super::measures::Measure;
 use super::search::ImplicitSearch;
+use super::search_limit::Tries;
 use super::views::ViewProto;
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
@@ -43,8 +44,7 @@ pub struct History {
     pub lazies: Vec<Lazy>,
     /// The last `$_lazy_implicit_$N` the unit used.
     pub names: u32,
-    /// How many more candidates the outermost search in progress may try.
-    pub budget: u32,
+    tries: Tries,
     /// The two candidates the last outermost search found ambiguous, if it failed so.
     pub ambiguity: Option<(Candidate, Candidate)>,
 }
@@ -56,6 +56,11 @@ pub type Snapshot = (Vec<Lazy>, u32);
 pub const STALE: &str = "by-name implicit of a discarded candidate";
 
 impl History {
+    /// Counts a candidate about to be tried (dotty's `searchTooLarge`).
+    pub fn count_try(&mut self) -> Result<(), &'static str> {
+        self.tries.count(self.open.is_empty())
+    }
+
     pub fn snapshot(&self) -> Snapshot {
         (self.lazies.clone(), self.names)
     }
@@ -105,11 +110,15 @@ impl ImplicitSearch {
         if let Some(k) = t.u.class_symbol(result) {
             t.complete(k);
         }
+        t.complete_refined_members(result, pt);
         if cannot_fit_memoized(t, c.sym, pt) || t.types().is_function_type(pt) && !self.is_eligible(t, c) {
             return Err("implicit of another type");
         }
         if self.diverges(t, c)? {
             return Err("diverging implicit");
+        }
+        if !shallow {
+            t.history.count_try()?;
         }
         t.history.open.push(Open { cand: c, pt, by_name, view: false, proto: None, measure: None });
         let tried = self.try_implicit(t, c, shallow);

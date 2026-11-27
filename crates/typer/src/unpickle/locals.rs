@@ -29,14 +29,31 @@ impl Unpickler<'_> {
         Ok(self.bare(T::Block { stats, expr }, Some(tpe), None))
     }
 
-    /// Defines the symbols of the local values and methods among statements `stats`, the classes
-    /// first.
+    /// Defines the symbols of the local definitions among statements `stats`: those of the others
+    /// entered first, then the classes defined, then the others' infos checked (dotty's
+    /// `indexStats`).
     fn define_locals(&mut self, stats: &[NodeId]) -> Result<Vec<SymbolId>, Refusal> {
+        let is_class = |p: &Self, s: NodeId| matches!(view(p.ast(), s), View::TypeDef { is_class: true, .. });
+        let others: Vec<NodeId> = stats
+            .iter()
+            .copied()
+            .filter(|&s| matches!(self.tag(s), VALDEF | DEFDEF | TYPEDEF) && !is_class(self, s))
+            .collect();
+        let mut entered = Vec::new();
+        for &s in &others {
+            if self.u.defined_at(self.file, s).is_none() {
+                entered.push(self.enter_definition(s, self.owner, false)?);
+            }
+        }
         for &s in stats {
-            if matches!(view(self.ast(), s), View::TypeDef { is_class: true, .. }) {
+            if is_class(self, s) {
                 self.define_local(s)?;
             }
         }
+        for s in entered {
+            self.complete_definition(s)?;
+        }
+
         let mut locals = Vec::new();
         for &s in stats {
             match self.tag(s) {

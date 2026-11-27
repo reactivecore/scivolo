@@ -74,10 +74,6 @@ impl ImplicitSearch {
         if shallow {
             return Ok(tree);
         }
-        if t.history.budget == 0 {
-            return Err("implicit search too costly");
-        }
-        t.history.budget -= 1;
         if contextual {
             return self.contextual_implicit(t, tree);
         }

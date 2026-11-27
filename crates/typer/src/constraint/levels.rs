@@ -113,31 +113,38 @@ impl Constraint {
         Some(kept)
     }
 
-    /// Avoids, in the bounds of each variable without instance in `t`, the local symbols
-    /// defined after the variable, which they came to refer to through variables made later;
-    /// false if a bound cannot do without them.
+    /// Avoids, in the bounds of each variable without instance in `t` or in the bounds of such
+    /// variables, the local symbols defined after the variable, which they came to refer to
+    /// through variables made later; false if a bound cannot do without them.
     pub fn avoid_in_bounds(&mut self, u: &mut Universe, t: TypeId) -> bool {
-        let mut vars = Vec::new();
-        u.map_type(t, &mut |u, part| {
-            if let Some(x) = u.var(part) {
-                vars.push(x);
-            }
-            None
-        });
-        for x in vars {
-            let e = self.vars[x.0 as usize];
-            if let Some(i) = e.instance {
-                if !self.avoid_in_bounds(u, i) {
-                    return false;
+        let mut seen = Vec::new();
+        let mut todo = vec![t];
+        while let Some(t) = todo.pop() {
+            let mut vars = Vec::new();
+            u.map_type(t, &mut |u, part| {
+                if let Some(x) = u.var(part) {
+                    vars.push(x);
                 }
-                continue;
-            }
-            let (Some(lo), Some(hi)) = (self.avoided(u, e.lo, e.at, 1), self.avoided(u, e.hi, e.at, -1))
-            else {
-                return false;
-            };
-            if (lo, hi) != (e.lo, e.hi) {
-                self.set(x, lo, hi);
+                None
+            });
+            for x in vars {
+                if seen.contains(&x) {
+                    continue;
+                }
+                seen.push(x);
+                let e = self.vars[x.0 as usize];
+                if let Some(i) = e.instance {
+                    todo.push(i);
+                    continue;
+                }
+                let (Some(lo), Some(hi)) = (self.avoided(u, e.lo, e.at, 1), self.avoided(u, e.hi, e.at, -1))
+                else {
+                    return false;
+                };
+                if (lo, hi) != (e.lo, e.hi) {
+                    self.set(x, lo, hi);
+                }
+                todo.extend([lo, hi]);
             }
         }
         true

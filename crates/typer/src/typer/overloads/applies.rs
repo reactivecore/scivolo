@@ -4,6 +4,7 @@
 //! `resolveOverloaded` with `applyMembers`, `compare`).
 
 use super::Resolution;
+use super::alternatives::size_fits;
 use super::applicability::rigid_param_types;
 use super::named::applicable_to_proto;
 use crate::typer::Typer;
@@ -23,9 +24,10 @@ pub struct ApplyMember {
 
 impl Resolution {
     /// Checks whether method `m` applies to the arguments of `proto` and is better than the
-    /// `apply` members `applies`, as `def f(x: Int)` against `def f: Int => Int`: by its owner,
-    /// a module whose companion class derives from theirs (dotty's `compareOwner`), and as
-    /// specific as each of them.
+    /// `apply` members `applies`, as `def f(x: Int)` against `def f: Int => Int`: as specific as
+    /// each of them, and by its owner, a module whose companion class derives from theirs, or
+    /// with owners unrelated, as `info(name: String)` of a class beside an inherited
+    /// `info: Informer` whose `apply` takes more arguments (dotty's `compareOwner`, `compare`).
     pub fn wins_over_applies(
         self,
         t: &mut Typer,
@@ -42,10 +44,10 @@ impl Resolution {
             let Some(a_owner) = t.u.symbol(member.apply).owner else { return false };
             let derives = |t: &mut Typer, c: SymbolId| c != a_owner && t.u.derives_from(c, a_owner);
             let better = derives(t, owner) || class.is_some_and(|c| derives(t, c));
-            if !better
-                || t.u.derives_from(a_owner, owner)
+            if t.u.derives_from(a_owner, owner)
                 || t.u.is_module_class(a_owner)
                 || !self.apply_takes_params_of(t, m, member)
+                || !better && takes_params_of_apply(t, m, member)
             {
                 return false;
             }
@@ -73,16 +75,17 @@ impl Resolution {
         })
     }
 
-    /// Checks whether the `apply` of `member` takes the parameter types of method `m` (dotty's
-    /// `isAsSpecific(m, apply)`); a type parameter of the alternative bounded by `Any` takes any
-    /// type, any other part of its parameters none.
+    /// Checks whether the `apply` of `member` takes the parameter types of method `m`, its further
+    /// parameters by default (dotty's `isAsSpecific(m, apply)`); a type parameter of the
+    /// alternative bounded by `Any` takes any type, any other part of its parameters none.
     fn apply_takes_params_of(self, t: &mut Typer, m: SymbolId, member: ApplyMember) -> bool {
         let ApplyMember { apply, value, info } = member;
         let Some((pm, false)) = rigid_param_types(t, m, self.prefix) else { return false };
         let seen = t.u.member_info(value, apply);
         let seen = t.resolve_class_params(seen);
         let Some((_, pa)) = t.u.param_clauses(seen).into_iter().next() else { return false };
-        if pa.len() != pm.len() {
+        let defaults = t.default_params(apply);
+        if pa.len() < pm.len() || (pm.len()..pa.len()).any(|i| !defaults.get(i).copied().unwrap_or(false)) {
             return false;
         }
 
@@ -118,4 +121,15 @@ impl Resolution {
         }
         true
     }
+}
+
+/// Checks whether method `m` may be as specific as the `apply` of `member` (dotty's
+/// `isAsSpecific(apply, m)`): false only if `m` cannot take as many arguments as the first
+/// clause of the `apply`.
+fn takes_params_of_apply(t: &mut Typer, m: SymbolId, member: ApplyMember) -> bool {
+    let seen = t.u.member_info(member.value, member.apply);
+    let Some((_, pa)) = t.u.param_clauses(seen).into_iter().next() else { return true };
+    let info = t.u.info(m);
+    let Some((_, pm)) = t.u.param_clauses(info).into_iter().next() else { return true };
+    size_fits(t, m, &pm, pa.len())
 }

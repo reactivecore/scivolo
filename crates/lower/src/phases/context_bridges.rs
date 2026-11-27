@@ -8,7 +8,7 @@ use super::adapted::erased_adapted_def;
 use super::context_closures::{closure, function_type, plan, unbunched};
 use super::lift_names::fresh_name;
 use crate::{Lower, Result, unsupported};
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 use syntax::ast::Span;
 use tasty::tags::{CASEaccessor, FIELDaccessor, LAZY, OBJECT, PARAMsetter};
 use tasty::{Kind, NameId, SymbolId, Type, TypeId};
@@ -99,9 +99,9 @@ pub fn bridge(
 
 /// Whether every member of the name of method `m` that `m` may override, or that may override
 /// `m`, is a method of the unit flattened by as many closures, one of the unit flattened by fewer
-/// that the more flattened one overrides, or an abstract one of the unit's a base class declares,
-/// bridged: those of the base classes of its class and of the unit's classes deriving from it,
-/// and of `Object` and `Any`; `counts` holds the flattened methods of the unit, `defs` all.
+/// that the more flattened one overrides, or an abstract one a base class declares, bridged:
+/// those of the base classes of its class and of the unit's classes deriving from it, and of
+/// `Object` and `Any`; `counts` holds the flattened methods of the unit, `defs` all.
 pub fn overrides_alike(
     l: &mut Lower,
     m: SymbolId,
@@ -149,9 +149,10 @@ fn root_declares(l: &mut Lower, package: &str, class: &str, name: &str) -> bool 
 }
 
 /// Whether a method of class `owner` flattened by `ContextFunctionResults` gets a bridge
-/// overriding `d` (were it not flattened): an abstract method of the unit `owner` inherits.
-pub fn bridged(l: &mut Lower, owner: SymbolId, d: SymbolId) -> bool {
-    let deferred = l.u.is_deferred(d) && l.u.symbol(d).tree.is_none();
+/// overriding `d` (were it not flattened): an abstract method `owner` inherits, of the unit or
+/// of another one read from TASTy.
+fn bridged(l: &mut Lower, owner: SymbolId, d: SymbolId) -> bool {
+    let deferred = super::bridges::is_deferred(l, &FxHashSet::default(), d);
     deferred && l.u.symbol(d).owner.is_some_and(|o| o != owner && l.u.derives_from(owner, o))
 }
 

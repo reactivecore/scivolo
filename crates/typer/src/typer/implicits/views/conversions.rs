@@ -3,9 +3,8 @@
 //! Applying one conversion candidate to the tree of a view search (dotty's `typedImplicit` of a
 //! view).
 
-use super::super::super::widening::widens;
 use super::super::super::{Pt, Typer};
-use super::super::candidates::{Candidate, INHERITED_THROUGH_PACKAGE, candidate_ref};
+use super::super::candidates::{Candidate, candidate_ref};
 use super::param_classes::takes_other_class;
 use super::view_kinds::{ViewKind, view_kind};
 use super::{Goal, ViewSearch};
@@ -20,12 +19,27 @@ const CONVERSION: &str = "scala.Conversion";
 
 impl ViewSearch<'_> {
     /// Applies conversion `c` to the tree with `c`'s implicit arguments if the result fits the
-    /// goal, as `1` becomes `intToBig(1)`: a constant tree widened to the parameter type first if
-    /// `widen`, the wildcards of its type captured where that fits, before trying it uncaptured;
+    /// goal, as `1` becomes `intToBig(1)`: a constant tree widened to the parameter type, or to the
+    /// numeric upper bound of a type parameter, first if `widen`, the wildcards of its type captured where that fits, before trying it uncaptured;
     /// never captured for a by-name parameter (dotty's `captureWildcardsCompat` before the view
     /// search in `adapt`, which a by-name parameter fails by `checkNoWildcardCaptureForCBN`); the result
-    /// constrained by the goal first (dotty's `constrainResult`).
+    /// constrained by the goal first (dotty's `constrainResult`). A rejected candidate leaves no
+    /// diagnostics, as a lossy widening of the constant.
     pub fn try_conversion(
+        &self,
+        t: &mut Typer<'_>,
+        c: Candidate,
+        widen: bool,
+    ) -> Result<TNodeId, &'static str> {
+        let reported = t.diags.items.len();
+        let tried = self.applied_conversion(t, c, widen);
+        if tried.is_err() {
+            t.diags.items.truncate(reported);
+        }
+        tried
+    }
+
+    fn applied_conversion(
         &self,
         t: &mut Typer<'_>,
         c: Candidate,
@@ -39,17 +53,9 @@ impl ViewSearch<'_> {
         if kind == ViewKind::None {
             return Err("not a conversion");
         }
-        if t.history.budget == 0 {
-            return Err("implicit search too costly");
-        }
-        t.history.budget -= 1;
+        t.history.count_try()?;
         let span = t.tpd.span(tree);
-        let fun = match candidate_ref(t, c, span.start_pos(), ctx) {
-            Err(INHERITED_THROUGH_PACKAGE) if never_applies(t, c, t.tpd.tpe(tree), goal) => {
-                return Err("conversion of another type");
-            }
-            fun => fun?,
-        };
+        let fun = candidate_ref(t, c, span.start_pos(), ctx)?;
         let from = t.constraint.count();
         let mut fun = t.with_type_vars(fun)?;
         if kind == ViewKind::Value {
@@ -74,8 +80,12 @@ impl ViewSearch<'_> {
             t.cast_to_captured(tree, c)?
         } else if t.conforms(arg_tpe, param) {
             t.gadt_adapted(tree, param)
-        } else if widen && t.types().widens_to(arg_tpe, param) {
-            t.converted_constant(tree, param).ok_or("conversion of another type")?
+        } else if widen && let Some(widened) = t.converted_constant(tree, param) {
+            let tpe = t.tpd.tpe(widened);
+            if !t.types().widens_to(arg_tpe, tpe) || !t.conforms(tpe, param) {
+                return Err("conversion of another type");
+            }
+            widened
         } else {
             return Err("conversion of another type");
         };
@@ -180,21 +190,4 @@ fn selectable_after_view(t: &mut Typer<'_>, m: SymbolId, result: TypeId, ctx: Ct
     }
     let protected = s.flags.has(PROTECTED) || s.flags.has(PROTECTEDqualified);
     protected && !javalib_only(t.u, m) || t.is_accessible_from(m, Some(result), ctx)
-}
-
-/// Whether conversion method `c` cannot convert a tree of type `arg` to fit `goal`: its result
-/// cannot (`may_view`), or its parameter is of a class that the class of `arg`, neither `Null`
-/// nor `Nothing`, does not derive from nor widen to, as `Seq[T]` and `Array[String]`.
-fn never_applies(t: &mut Typer<'_>, c: Candidate, arg: TypeId, goal: Goal) -> bool {
-    let info = t.u.info(c.sym);
-    let info = t.u.poly(info).map_or(info, |p| p.result);
-    let Some(Binding { params, .. }) = t.u.method(info) else { return false };
-    let [(_, param)] = params[..] else { return false };
-    let param = t.u.by_name(param).unwrap_or(param);
-    let arg = t.u.widen(arg);
-    let (Some(p), Some(a)) = (t.u.class_symbol(param), t.u.class_symbol(arg)) else { return false };
-    let builtins = t.u.defn();
-    let bottom = a == builtins.nothing || a == builtins.null;
-    let widened = widens(&t.u.full_name(a), &t.u.full_name(p));
-    !t.may_view(c.sym, a, goal) || !bottom && !widened && !t.u.derives_from(a, p)
 }

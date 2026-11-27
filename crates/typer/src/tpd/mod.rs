@@ -7,6 +7,7 @@ mod format_views;
 mod info;
 pub mod print;
 mod slots;
+mod tagged;
 mod tree;
 mod walk;
 
@@ -15,6 +16,7 @@ pub use children::{Children, MapChild, map_children};
 pub use format_views::{FormatView, Target};
 pub use info::{Template, lub_of};
 pub use slots::Slot;
+pub use tagged::{TaggedType, tagged_type};
 pub use tree::{Clauses, Field, List, MatchKind, TNodeId, Tree};
 pub use walk::{Leave, Visit, Walk, traverse, traverse_up};
 
@@ -43,7 +45,7 @@ pub struct Tpd {
     synthetic_units: FxHashSet<TNodeId>,
     spliced_in_call: FxHashSet<TNodeId>,
     anon_mirrors: FxHashMap<SymbolId, AnonMirror>,
-    quote_tags: FxHashMap<TNodeId, Vec<(SymbolId, TypeId)>>,
+    quote_tags: FxHashMap<TNodeId, Vec<(TypeId, TypeId)>>,
     format_views: FxHashMap<TNodeId, Vec<(Target, FormatView)>>,
     pattern_givens: FxHashMap<SymbolId, SymbolId>,
     annotations: FxHashMap<SymbolId, Vec<TNodeId>>,
@@ -211,13 +213,14 @@ impl Tpd {
         self.anon_mirrors.get(&class).copied()
     }
 
-    /// Records for quote `quote` the given `Type[T]` of each type `T` of an outer level it refers to.
-    pub fn set_quote_tags(&mut self, quote: TNodeId, tags: Vec<(SymbolId, TypeId)>) {
+    /// Records for quote `quote` the given `Type[T]` of each type `T` of an outer level it refers
+    /// to, `T` as `TaggedType::tpe`.
+    pub fn set_quote_tags(&mut self, quote: TNodeId, tags: Vec<(TypeId, TypeId)>) {
         self.quote_tags.insert(quote, tags);
     }
 
     /// The types of an outer level quote `quote` refers to, each with the path of its `Type[T]`.
-    pub fn quote_tags(&self, quote: TNodeId) -> &[(SymbolId, TypeId)] {
+    pub fn quote_tags(&self, quote: TNodeId) -> &[(TypeId, TypeId)] {
         self.quote_tags.get(&quote).map_or(&[], Vec::as_slice)
     }
 

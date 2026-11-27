@@ -6,7 +6,7 @@
 //! any other failure of a candidate fails the search.
 
 use super::super::Typer;
-use super::attempts::{BestFirst, library_can_equals};
+use super::attempts::BestFirst;
 use super::candidates::Candidate;
 use super::history::emitted;
 use super::not_given::not_given_arg;
@@ -20,10 +20,9 @@ use crate::tpd::TNodeId;
 use syntax::ast::Span;
 use tasty::{SymbolId, TypeId};
 
-/// How deep implicit arguments of implicit arguments may nest.
-const MAX_DEPTH: u32 = 16;
-/// How many candidates one search may try, nested searches included.
-pub const MAX_TRIES: u32 = 4000;
+/// How deep implicit arguments of implicit arguments may nest. Temporary: dotty has no such
+/// limit; it stands in for the divergence cases the check misses until #147 ports them.
+const MAX_DEPTH: u32 = 64;
 /// The failure of a search that finds several candidates, none ranking above the others.
 pub const AMBIGUOUS: &str = "ambiguous implicit arguments";
 /// The refusal of a sole success beside a candidate lacking a nested argument, with type variables.
@@ -126,9 +125,6 @@ impl ImplicitSearch {
         if self.depth > MAX_DEPTH {
             return Err("implicit search too deep");
         }
-        if self.depth == 0 && t.history.open.is_empty() {
-            t.history.budget = MAX_TRIES;
-        }
         if let Some(found) = self.recursive_ref(t)? {
             return Ok(found);
         }
@@ -185,11 +181,7 @@ impl ImplicitSearch {
             if found.len() == 1 && nested_failure && has_unbounded_var(&mut t.types(), pt) {
                 return Err(REJECTED_WITH_VARS);
             }
-            if found.len() > 1
-                && !existence
-                && (!t.types().is_fully_defined(pt)
-                    || !(library_can_equals(t, &found) || self.found_one_type(t, &found)?))
-            {
+            if found.len() > 1 && !existence && !self.first_gives_any(t, &found)? {
                 return Err("several CanEqual instances, tried in an order of a hash table");
             }
             return self.tried(t, first, false).map(Some);

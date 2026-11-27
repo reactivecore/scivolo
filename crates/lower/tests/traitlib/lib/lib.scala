@@ -34,3 +34,6 @@ object tpd extends Instance[Int]
 
 trait Collector(rec: String) extends tpd.TreeTraverser:
   def name: String = rec
+
+trait Input:
+  var value: String
