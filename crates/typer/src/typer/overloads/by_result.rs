@@ -5,6 +5,7 @@
 
 use super::{AMBIGUOUS, NO_APPLICABLE, Resolution, UNDECIDED_RESULT, Unchosen};
 use crate::ctx::Ctx;
+use crate::defn::referenced_class;
 use crate::typer::dependent_params::applied_result;
 use crate::typer::{Pt, Typer};
 use tasty::{NameId, SymbolId, Type, TypeId};
@@ -39,7 +40,7 @@ impl Resolution {
         (views, ctx): (bool, Ctx),
         refs: ParamRefs,
     ) -> Option<bool> {
-        if t.u.class_symbol(pt) == Some(t.defn.unit) {
+        if referenced_class(t.u, pt) == Some(t.defn.unit) {
             return Some(true);
         }
         let follow = !t.is_context_function_type(pt);
