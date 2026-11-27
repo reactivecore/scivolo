@@ -70,7 +70,7 @@ impl Universe {
                     _ => self.erase(info),
                 }
             }
-            _ => object(),
+            Kind::Package => Erased::Class(self.full_name(s)),
         }
     }
 

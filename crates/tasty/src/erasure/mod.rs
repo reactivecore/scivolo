@@ -129,6 +129,8 @@ impl Universe {
             Type::Or(a, b, _) => self.erase_or(a, b),
             Type::Constant(tag, _) => special::constant(tag),
             Type::Str(_) => Erased::string(),
+            Type::Package(pkg) => self.erase_symbol(pkg),
+            Type::PackageName(pkg) => Erased::Class(self.name(pkg).to_owned()),
             _ => object(),
         }
     }
