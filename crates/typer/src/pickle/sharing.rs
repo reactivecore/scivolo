@@ -19,7 +19,11 @@ impl TreePickler<'_> {
             None => t,
         };
         if let Type::Skolem(_, info) = *self.u.ty(t) {
-            if !self.keying && self.is_shared(skolem_key(t)) {
+            if self.keying {
+                self.buf.buf.write_bytes(&skolem_key(t));
+                return Ok(());
+            }
+            if self.is_shared(skolem_key(t)) {
                 return Ok(());
             }
             return self.ty(info, rich);
