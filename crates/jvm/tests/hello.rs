@@ -519,7 +519,8 @@ fn macros_built_by_scala_3_3_run_from_tasty() {
                 \x20   println(legacy.Legacy.marked)\n\
                 \x20   println(legacy.Legacy.counted)\n\
                 \x20   println(legacy.Legacy.greeted)\n\
-                \x20   println(legacy.Legacy.spanned)\n";
+                \x20   println(legacy.Legacy.spanned)\n\
+                \x20   println(legacy.Legacy.canonical)\n";
     let (dir, out, compiled) = compile_over_legacy("Legacy33", code);
     assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
     let (jar, library) =
@@ -529,7 +530,7 @@ fn macros_built_by_scala_3_3_run_from_tasty() {
     let expected = "list of scala.Int\nother java.lang.String\n2\nP P 1\nto Q\n\
                     scala.collection.immutable.List[scala.Predef.String]\n\
                     0:scala.Predef.String,1:scala.Int\noption of scala.Int\nplain\n3\n42\n\
-                    spliced!\ntrue\nhello from a bundle\ntrue\n7\nhi java\n5 ms\n";
+                    spliced!\ntrue\nhello from a bundle\ntrue\n7\nhi java\n5 ms\nscala.Some scala.None$\n";
     assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), expected);
     let _ = std::fs::remove_dir_all(&dir);
 }

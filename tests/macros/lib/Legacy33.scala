@@ -63,6 +63,10 @@ object Legacy:
   def bundledImpl(using Quotes): Expr[String] =
     Expr(java.util.ResourceBundle.getBundle("legacy.Messages").getString("greeting"))
 
+  inline def canonical: String = ${ canonicalImpl }
+  def canonicalImpl(using Quotes): Expr[String] =
+    Expr(Some(1).getClass.getCanonicalName + " " + None.getClass.getCanonicalName)
+
   inline def marked: Boolean = ${ markedImpl }
   def markedImpl(using Quotes): Expr[Boolean] =
     val none: Option[Marker] = None
