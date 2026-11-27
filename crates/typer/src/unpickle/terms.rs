@@ -5,7 +5,9 @@
 //! it; the others refused.
 
 use super::{Refusal, Unpickler};
-use crate::tpd::{TNodeId, Tree as T};
+use crate::tpd::{Build, TNodeId, Tree as T};
+use syntax::ast::Span;
+use syntax::ast::constant::Constant;
 use tasty::NodeId;
 use tasty::tags::*;
 
@@ -83,7 +85,7 @@ impl Unpickler<'_> {
             BIND => self.bind(id)?,
             ALTERNATIVE => self.alternative(id)?,
             UNAPPLY => self.unapply(id)?,
-            RETURN => return Err("return read from TASTy"),
+            RETURN => self.return_(id)?,
             REPEATED => {
                 let elemtpt = self.tpt(k[0])?;
                 let elems = k[1..].iter().map(|&e| self.term(e)).collect::<Result<Vec<_>, _>>()?;
@@ -106,5 +108,19 @@ impl Unpickler<'_> {
         };
         self.check_type(t)?;
         Ok(self.positioned(id, t))
+    }
+
+    /// `return expr` at `id` from the method whose definition it refers to, `()` for no `expr`.
+    fn return_(&mut self, id: NodeId) -> Result<TNodeId, Refusal> {
+        const UNKNOWN: Refusal = "return from an unknown method read from TASTy";
+        let def = self.ast().at(self.ast().node(id).a as u32).ok_or(UNKNOWN)?;
+        let method = self.u.defined_at(self.file, def).ok_or(UNKNOWN)?;
+        let unit = self.class_symbol(crate::defn::UNIT)?;
+
+        let expr = match self.kids(id).first() {
+            Some(&e) => self.term(e)?,
+            None => Build::new(self.tpd, self.u, self.names, unit).literal(Constant::Unit, Span::NONE),
+        };
+        Ok(Build::new(self.tpd, self.u, self.names, unit).return_(expr, method, Span::NONE))
     }
 }
