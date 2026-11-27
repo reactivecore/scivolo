@@ -36,6 +36,7 @@ const ACCEPTED: &[(&str, &[Mask])] = &[
     ("macrolib.CapturedRefs", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.Checks", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.FieldCounter", &[Mask::FreshNumbers, Mask::Columns]),
+    ("macrolib.IntContextLift", &[Mask::FreshNumbers]),
     ("macrolib.Chunk", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.LhReflect", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.Macros", &[Mask::FreshNumbers, Mask::Columns]),

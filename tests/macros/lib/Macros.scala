@@ -753,3 +753,9 @@ object ErasedQuotes:
   import scala.language.experimental.erasedDefinitions
   inline def zero(i: Int): Int = ${ zeroImpl('{ i }) }
   def zeroImpl(erased i: Expr[Int])(using Quotes): Expr[Int] = '{ 0 }
+
+trait ContextLift[T]:
+  def lifted(x: T): Int ?=> T
+
+class IntContextLift extends ContextLift[Int]:
+  def lifted(x: Int): Int ?=> Int = x + summon[Int]
