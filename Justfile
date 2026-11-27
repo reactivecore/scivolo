@@ -1033,9 +1033,10 @@ dist:
 dist-check:
     python3 scripts/dist.py check
 
-# Run the sbt plugin's scripted tests (sbt-plugin/plugin/src/sbt-test) with the distribution.
+# Run the sbt plugin's scripted tests (sbt-plugin/plugin/src/sbt-test) with the distribution,
+# without the user's global sbt settings and plugins (tmp/sbt-global instead of ~/.sbt/1.0).
 sbt-plugin-test: dist
-    cd sbt-plugin && SCIVOLO_HOME="$(python3 ../scripts/dist.py path)" sbt -batch scripted
+    cd sbt-plugin && SCIVOLO_HOME="$(python3 ../scripts/dist.py path)" sbt -batch -Dsbt.global.base=../tmp/sbt-global scripted
 
 # Publish the sbt plugin and its compiler bridge to the local Ivy repository, as version
 # 0.0.0-SNAPSHOT.
