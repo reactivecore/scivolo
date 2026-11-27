@@ -25,9 +25,13 @@ impl Gen<'_, '_> {
     /// Generates the dispatchers of the exposed methods `exposed` of the current non-native JS
     /// class, one per JS name in their order (dotty's `genJSClassDispatchers`): a JS property of
     /// a getter and a setter, else a JS method, also over the methods of its JS super classes of
-    /// the name; none for an operator, which is an error. Refuses a property and a method of one
-    /// name.
-    pub fn gen_js_class_dispatchers(&mut self, exposed: Alternatives) -> Result<Vec<JsMethodPropDef>> {
+    /// the name; none for an operator, which is an error; the getters of exposed fields `fields`
+    /// of a name counted among its alternatives. Refuses a property and a method of one name.
+    pub fn gen_js_class_dispatchers(
+        &mut self,
+        exposed: Alternatives,
+        fields: &[(SymbolId, TNodeId)],
+    ) -> Result<Vec<JsMethodPropDef>> {
         let mut names: Vec<(String, bool, Alternatives)> = Vec::new();
         for (m, dd) in exposed {
             let at = self.l.tpd.span(dd);
@@ -53,6 +57,7 @@ impl Gen<'_, '_> {
 
         let mut out = Vec::new();
         for (name, prop, alts) in names {
+            self.check_field_getters((&name, prop), &alts, fields)?;
             let inherited = self.inherited_alternatives(&name, &alts, prop)?;
             let outer = std::mem::take(&mut self.locals);
             let alts: Vec<_> = alts.into_iter().rev().chain(inherited).collect();
