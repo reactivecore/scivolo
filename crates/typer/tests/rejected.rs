@@ -710,14 +710,21 @@ fn bounds_through_arguments_referring_to_each_other() {
             ("class S[A <: B, B <: List[A]]\n", error),
             ("class S[A <: B, B <: Comparable[A]]\n", error),
             ("object O { def f[A <: B, B <: Option[A]]: Unit = () }\n", error),
-            ("trait T { type A <: B; type B <: List[A] }\n", error),
+            ("class S[A <: B, B <: List[List[A]]]\n", error),
+            ("class S[A >: Nothing <: B, B <: List[A]]\n", error),
+            ("class S[A <: B, B <: (A, Int) | Null]\n", error),
             ("class S[A <: B, B <: A]\n", "upper bound B of type A refers back to the type itself"),
+            ("class S[A >: B, B <: A]\n", "lower bound B of type A refers back to the type itself"),
         ],
         &[
             "class S[B <: List[A], A <: B]\n",
             "class S[A <: B, B]\n",
             "class S[A <: B, B <: Comparable[B]]\n",
+            "class S[A <: Comparable[B], B <: Comparable[A]]\n",
+            "class S[A >: B, B <: List[A]]\n",
+            "class S[A <: Map[B, Int], B <: Option[A]]\n",
             "trait T { type B <: List[A]; type A <: B }\n",
+            "trait N { type F }\ntrait X[+M <: N]\nclass S[A <: N { type F <: B }, B <: X[A]]\n",
         ],
     );
 }

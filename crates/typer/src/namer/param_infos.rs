@@ -36,6 +36,9 @@ impl Typer<'_> {
             Tree::TypeDef { rhs, .. } => self.type_def_info(rhs, ctx.with_owner(s)),
             _ => self.u.intern_type(Type::Error),
         };
+        if self.u.is_type_symbol(s) {
+            self.complete_lower_bound(info);
+        }
         self.u.set_info(s, info);
         if self.u.is_type_symbol(s) {
             self.kind_projector_qmark(p);

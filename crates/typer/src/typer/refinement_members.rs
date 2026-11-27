@@ -44,6 +44,7 @@ impl Typer<'_> {
             return Err(self.unsupported(r, "refinement with conflicting bounds"));
         }
         self.u.set_info(sym, info);
+        self.check_non_cyclic(sym, info, r);
         self.syms.by_tree.insert(r, sym);
         let tree = self.typed_type_def(r, mctx);
         Ok((text, info, tree))
