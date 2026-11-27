@@ -110,13 +110,18 @@ impl Gen<'_, '_> {
 
     /// Builds the JS name of exposed field `f`, its getter's.
     pub fn field_js_name(&mut self, f: SymbolId, pos: &Position) -> Result<Tree> {
+        let name = self.field_js_name_text(f)?;
+        Ok(Tree::new(TreeKind::StringLiteral(Utf16String::from(name.as_str())), pos.clone()))
+    }
+
+    /// Determines the JS name of exposed field `f`, its getter's.
+    pub fn field_js_name_text(&mut self, f: SymbolId) -> Result<String> {
         let getter = self.l.field_getter(f).unwrap_or(f);
-        let name = match self.l.u.is_annotated(getter, JS_NAME_ANNOT) {
+        Ok(match self.l.u.is_annotated(getter, JS_NAME_ANNOT) {
             _ if self.l.js_class_fields.contains_key(&getter) => self.js_name(getter, Span::NONE)?,
             true => self.js_name(getter, Span::NONE)?,
             false => self.l.u.symbol(getter).name.clone(),
-        };
-        Ok(Tree::new(TreeKind::StringLiteral(Utf16String::from(name.as_str())), pos.clone()))
+        })
     }
 
     /// Generates non-native JS class or object `sym` of definition `td` (dotty's
@@ -148,7 +153,7 @@ impl Gen<'_, '_> {
         fields.extend(statics.fields);
         let mut methods = members.methods;
         methods.extend(statics.initializer);
-        let mut js_method_props = self.gen_js_class_dispatchers(members.exposed)?;
+        let mut js_method_props = self.gen_js_class_dispatchers(members.exposed, &members.exposed_fields)?;
         js_method_props.extend(statics.method_props);
         let mut interfaces = self.interfaces(sym, pos)?;
         interfaces.retain(|i| i.name.as_str() != SCALA_DYNAMIC);

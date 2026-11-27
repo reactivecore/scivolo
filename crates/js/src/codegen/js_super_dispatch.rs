@@ -11,14 +11,16 @@ use super::{Gen, unsupported};
 use lower::Result;
 use sjsir::{LocalName, Position, Tree, TreeKind, TreeOrJsSpread, Type};
 use syntax::ast::Span;
-use tasty::{Erased, SymbolId};
+use tasty::{Kind, SymbolId, TypeId};
 use typer::tpd::{TNodeId, Tree as T};
 
 impl Gen<'_, '_> {
     /// Lists the methods of JS name `name` the current class inherits from its JS super classes
-    /// that its own alternatives `alts` do not override, most derived first, each with its
-    /// definition in this unit or a node without span (dotty's members of `genJSClassDispatcher`).
-    /// Refuses inherited alternatives of a property.
+    /// that its own alternatives `alts`, a property if `prop`, do not override, most derived
+    /// first, each with its definition in this unit or a node without span (dotty's members of
+    /// `genJSClassDispatcher`). Reports an inherited property beside own methods, or an inherited
+    /// method beside an own property, a `val` or `lazy val` among the properties, at the last own
+    /// alternative, and then lists none. Refuses inherited alternatives of a property.
     pub fn inherited_alternatives(
         &mut self,
         name: &str,
@@ -26,9 +28,9 @@ impl Gen<'_, '_> {
         prop: bool,
     ) -> Result<Vec<(SymbolId, TNodeId)>> {
         let class = self.class.expect("a class");
+        let site = self.l.u.this_type(class);
         let at = self.l.tpd.span(alts[0].1);
-        let mut seen: Vec<(String, (Vec<Erased>, Erased))> =
-            alts.iter().map(|&(a, _)| (self.l.u.symbol(a).name.clone(), self.l.u.erased_method(a))).collect();
+        let mut seen: Vec<SymbolId> = alts.iter().map(|&(a, _)| a).collect();
         let mut out = Vec::new();
         for base in self.l.u.linearization(class).into_iter().skip(1) {
             if !self.is_js_type(base) {
@@ -37,28 +39,39 @@ impl Gen<'_, '_> {
             let non_native = self.is_non_native_js_class(base);
             for d in self.l.u.symbol(base).decls.clone() {
                 let sym = self.l.u.symbol(d);
-                let member = sym.kind == tasty::Kind::Def && !self.l.u.is_constructor(d);
+                let member = matches!(sym.kind, Kind::Def | Kind::Val) && !self.l.u.is_constructor(d);
                 let visible = if non_native { self.is_js_exposed(d) } else { !sym.is_private() };
                 if !member || self.l.field_getter(d).is_some() || !visible {
                     continue;
                 }
-                let same_name = match self.convention(d, at)? {
-                    Convention::Property(n) | Convention::Method(n) => n == name,
-                    _ => false,
+                let inherited_prop = match self.convention(d, at)? {
+                    Convention::Property(n) if n == name => true,
+                    Convention::Method(n) if n == name => false,
+                    _ => continue,
                 };
-                let key = (self.l.u.symbol(d).name.clone(), self.l.u.erased_method(d));
-                if !same_name || seen.contains(&key) {
+                if seen.iter().any(|&s| self.overrides(site, s, d)) {
                     continue;
+                }
+                if inherited_prop != prop {
+                    let last = alts.last().map_or(at, |&(_, t)| self.l.tpd.span(t));
+                    self.report_conflicting_properties(name, last);
+                    return Ok(Vec::new());
                 }
                 if prop {
                     return unsupported(at, "a JS property also of a JS super class on Scala.js");
                 }
-                seen.push(key);
+                seen.push(d);
                 let def = self.definition_of(base, d);
                 out.push((d, def));
             }
         }
         Ok(out)
+    }
+
+    /// Tells whether member `m` of `site` overrides inherited member `other` of the same name,
+    /// also with another erased result (dotty's `matches`, the bridge left out of the members).
+    fn overrides(&mut self, site: TypeId, m: SymbolId, other: SymbolId) -> bool {
+        self.l.u.symbol(m).name == self.l.u.symbol(other).name && self.l.u.matches(site, m, other)
     }
 
     /// Finds the definition of member `m` of class `class` in this unit, else a node without span.
