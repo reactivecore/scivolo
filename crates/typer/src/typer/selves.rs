@@ -16,14 +16,17 @@ use syntax::ast::{NodeId, Span, Tree};
 use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
+    /// Determines the context the self definition of class `cls` is typed in: of an object, the
+    /// context `ctx` around it, where its type `O.type` refers to the object from outside (dotty's
+    /// `ctx.outer` in `typedClassDef`); else the class's context `cctx`.
+    pub fn self_def_ctx(&self, cls: SymbolId, ctx: Ctx, cctx: Ctx) -> Ctx {
+        if self.u.is_module_class(cls) { ctx } else { cctx }
+    }
+
     /// Defines the self symbol of class `cls` from self definition `s`, its type left to
-    /// `ensure_self` in the class's context `cctx`.
+    /// `ensure_self` in context `cctx`.
     pub fn complete_self(&mut self, cls: SymbolId, s: NodeId, cctx: Ctx) {
         let Tree::ValDef { name, .. } = *self.ast.tree(s) else { return };
-        if self.u.is_module_class(cls) && !self.u.is_static_symbol(cls) {
-            self.unsupported(s, "named self of an object not static");
-            return;
-        }
         let text = self.text(name.name).to_owned();
         let sym = self.syms.define(self.u, &text, Kind::Val, cls, f::PRIVATE.or(f::LOCAL));
         self.u.unenter(sym);
@@ -70,10 +73,14 @@ impl Typer<'_> {
         self.tpd.node(T::ValDef { name, tpt, rhs: None }, self.ast.span(s), None, sym)
     }
 
-    /// The context of self definition `s`'s type: the class's context `cctx` owned by the self.
+    /// The context of self definition `s`'s type: `cctx`, owned by the self if it is the class's
+    /// context.
     fn self_ctx(&self, s: NodeId, cctx: Ctx) -> Ctx {
-        let owner = self.syms.by_tree.get(&s).copied().unwrap_or(cctx.owner);
-        Ctx { owner, ..cctx }
+        let Some(&owner) = self.syms.by_tree.get(&s) else { return cctx };
+        match self.u.symbol(owner).owner == Some(cctx.owner) {
+            true => Ctx { owner, ..cctx },
+            false => cctx,
+        }
     }
 
     /// Reports an error at `at` if the self type of class `cls` does not conform to a parent's
