@@ -205,6 +205,7 @@ mod scope_bindings;
 pub(crate) mod seen_from;
 mod select;
 mod selectable_fields;
+mod selected_vars;
 mod selves;
 mod sequence_args;
 mod settle;

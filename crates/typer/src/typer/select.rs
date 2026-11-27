@@ -63,12 +63,10 @@ impl Typer<'_> {
         }
         let (mut converted, mut widened, mut tupled, mut defined, mut healed, mut lifted) =
             (false, false, false, false, false, false);
-        let (mut completed, mut deferred) = (false, None);
+        let (mut completed, mut deferred, mut instantiated) = (false, None, false);
         let before = self.u.refused_lookups();
         let (qual_tpe, syms) = loop {
-            let qual_tpe = self.tpd.tpe(qual);
-            let qual_tpe = self.instantiated_selected(qual_tpe);
-            let qual_tpe = self.widen_if_unstable(qual_tpe);
+            let qual_tpe = self.selected_qualifier_type(qual, instantiated);
             let syms: Vec<SymbolId> = self
                 .type_members_in(qual_tpe, &text, ctx)
                 .into_iter()
@@ -76,6 +74,12 @@ impl Typer<'_> {
                 .collect();
             if let Some(refused) = self.lookup_refusal(id, before) {
                 return refused;
+            }
+            if syms.is_empty() && !instantiated {
+                instantiated = true;
+                if self.instantiates_selected(qual) {
+                    continue;
+                }
             }
             if syms.is_empty() && !completed {
                 completed = true;
