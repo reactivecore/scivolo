@@ -167,11 +167,11 @@ impl Typer<'_> {
         Ok((text, info, tree))
     }
 
-    /// Completes the members of `t`'s class that the refinements of `pt` name, and for `t` or
-    /// `pt` a type member `p.T`, the members `T` of the class of `p`.
+    /// Completes the members of `t`'s class that the refinements of `pt`, dealiased, name, and for
+    /// `t` or `pt` a type member `p.T`, the members `T` of the class of `p`.
     pub fn complete_refined_members(&mut self, t: TypeId, pt: TypeId) {
         let mut names = Vec::new();
-        let mut r = pt;
+        let mut r = self.u.dealias(pt);
         while let Type::Refined(parent, name, _) = *self.u.ty(r) {
             names.push(name);
             r = parent;

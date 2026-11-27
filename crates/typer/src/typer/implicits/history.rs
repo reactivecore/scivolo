@@ -110,6 +110,7 @@ impl ImplicitSearch {
         if let Some(k) = t.u.class_symbol(result) {
             t.complete(k);
         }
+        t.complete_refined_members(result, pt);
         if cannot_fit_memoized(t, c.sym, pt) || t.types().is_function_type(pt) && !self.is_eligible(t, c) {
             return Err("implicit of another type");
         }
