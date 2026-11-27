@@ -128,9 +128,11 @@ pub fn deskolemized(u: &mut Universe, t: TypeId, v: i8) -> Option<TypeId> {
 }
 
 /// The lower and upper approximations of `t` without skolems at an invariant position, equal where
-/// it needs none: a type constructor other than a class applied to an argument that needs one is
-/// approximated by `Nothing` and `Any` (dotty's `derivedAppliedType` for `isLambdaSub`); `None`
-/// where that needs more than the subset.
+/// it needs none: a type constructor other than a class applied to arguments that need one is
+/// approximated by its applications to their lower and to their upper approximations, swapped
+/// for a contravariant parameter, where each such argument's parameter is variant, else by
+/// `Nothing` and `Any` (dotty's `derivedAppliedType` with `distributeArgs`, for `isLambdaSub`);
+/// `None` where that needs more than the subset.
 fn invariant_range(u: &mut Universe, t: TypeId) -> Option<(TypeId, TypeId)> {
     if !has_skolem(u, t) {
         return Some((t, t));
@@ -139,16 +141,21 @@ fn invariant_range(u: &mut Universe, t: TypeId) -> Option<(TypeId, TypeId)> {
         if has_skolem(u, tycon) || u.class_symbol(tycon).is_some_and(|c| u.is_class(c)) {
             return None;
         }
-        let mut mapped = Vec::new();
-        for i in 0..u.types_of(args).len() {
+        let n = u.types_of(args).len();
+        let variances = u.tycon_variances(tycon, n);
+        let (mut los, mut his) = (Vec::new(), Vec::new());
+        for (i, &variance) in variances.iter().enumerate() {
             let (lo, hi) = invariant_range(u, u.types_of(args)[i])?;
-            if lo != hi {
-                return Some((NOTHING, tasty::ANY));
-            }
-            mapped.push(lo);
+            let (lo, hi) = match variance {
+                _ if lo == hi => (lo, hi),
+                1 => (lo, hi),
+                -1 => (hi, lo),
+                _ => return Some((NOTHING, tasty::ANY)),
+            };
+            los.push(lo);
+            his.push(hi);
         }
-        let exact = u.intern_applied(tycon, &mapped);
-        return Some((exact, exact));
+        return Some((u.intern_applied(tycon, &los), u.intern_applied(tycon, &his)));
     }
     if matches!(u.ty(t), Type::Bounds(..)) {
         return None;

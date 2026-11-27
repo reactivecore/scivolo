@@ -893,6 +893,23 @@ def g: Option[Int] = wrap(new Cell(3))\n"
     );
 }
 
+/// A skolem in a refinement of an inferred type, the argument of a lambda's variant parameter, is
+/// approximated by the lambda applied to its bounds: dotty infers `Box{type R >: F[Nothing] <:
+/// F[Cell]}`, which `Box{type R <: Cell}` stands for.
+#[test]
+fn skolems_in_refined_aliases_distribute_over_variant_parameters() {
+    check(
+        &[],
+        &["class Cell(val v: Int)
+type F[X] = X
+trait Box { type R }
+def mk(c: Cell): Box { type R = F[c.type] } = new Box { type R = F[c.type] }
+def g = mk(new Cell(1))
+def use(b: Box { type R <: Cell }) = 1
+def u = use(g)\n"],
+    );
+}
+
 #[test]
 fn outer_type_parameters_of_a_method_with_an_inferred_result_stay_outer_in_compared_binders() {
     check(
