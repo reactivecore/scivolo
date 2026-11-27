@@ -1523,6 +1523,28 @@ under tmp/jvm-check. Results:
 - **Upstream bug (case 3):** `inlinemirrors`, the anonymous mirror lacking `fromProduct` (Upstream
   bugs to report, 9); `namedarrayspread`, the lifted array spread that dotty casts to `Seq`
   (Upstream bugs to report, 25).
+- **Export forwarder order (case 1):** the forwarders of a wildcard `export` come in declaration
+  order; dotty's `Namer.exportForwarders` iterates `membersBasedOnFlags`, an immutable `HashSet`
+  of names hashed by their offset in the name table, so its order depends on the names entered
+  before, also by earlier runs of the same compile server. For the file below,
+  `scala-cli --power compile --server=false -S 3.9.0 -d out Ord.scala` and
+  `javap -p 'out/Ord$.class'` list `qxf qxe qxa qxb qxc qxd`; with
+  `object Pre { def qxf = 6; def qxc = 3; def qxe = 5; def qxa = 1; def qxd = 4; def qxb = 2 }`
+  before `Box2`, `qxa qxc qxd qxe qxf qxb`; we write `qxa qxb qxc qxd qxe qxf`.
+
+  ```scala
+  class Box2:
+    def qxa: Int = 1
+    def qxb: Int = 2
+    def qxc: Int = 3
+    def qxd: Int = 4
+    def qxe: Int = 5
+    def qxf: Int = 6
+
+  object Ord:
+    private val impl = Box2()
+    export impl.*
+  ```
 - **Ours failed:** `tests/jvm/refused`, a refusal test: a super accessor's capture set naming
   `Outer.this`, which dotty pickles as `{other}`.
 - **Scalac failed:** Scala Native APIs, and tests that compile against fixtures or class files of
