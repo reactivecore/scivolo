@@ -32,13 +32,18 @@ impl Unpickler<'_> {
             }
             APPLY => {
                 let fun = self.term(k[0])?;
-                let args = k[1..].iter().map(|&a| self.term(a)).collect::<Result<Vec<_>, _>>()?;
+                let nested = self.nested_splice_type(fun)?.filter(|_| k.len() == 2);
+                let step = if nested.is_some() { -1 } else { 0 };
+                self.level += step;
+                let args = k[1..].iter().map(|&a| self.term(a)).collect::<Result<Vec<_>, _>>();
+                self.level -= step;
+                let args = args?;
                 if args.is_empty() && self.is_parameterless_call(fun) {
                     return Ok(self.positioned(id, fun));
                 }
-                match self.nested_splice(fun, &args)? {
-                    Some(splice) => splice,
-                    None => {
+                match (nested, &args[..]) {
+                    (Some(tpt), &[content]) => self.nested_splice(tpt, content)?,
+                    _ => {
                         let args = self.java_annotation_args(fun, args);
                         let tpe = self.apply_type(fun, &args)?;
                         let args = self.tpd.list(&args);

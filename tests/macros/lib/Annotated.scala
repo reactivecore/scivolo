@@ -13,3 +13,10 @@ object QuotedAnnotated:
     @labelled def inner(x: Int): Int = x + 1
     inner(1)
   }
+
+@scala.annotation.experimental
+object PatternAnnotated:
+  import scala.quoted.*
+  def matches(e: Expr[Int])(using Quotes): Boolean = e match
+    case '{ @macrolib.labelled def inner(x: Int): Int = x + 1; inner(1) } => true
+    case _ => false

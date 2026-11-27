@@ -65,8 +65,10 @@ const ACCEPTED: &[(&str, &[Mask])] = &[
 /// The TASTy files whose NIR is not compared, as they hold a macro call Scala Native expands and
 /// a file read from TASTy does not (ADR 0130): the body of a retained macro method, an inlined
 /// macro call, is not read and throws; a macro annotation on a local definition is refused. And
-/// a quote with an annotated definition, its annotation left out of the quote's TASTy.
-const NESTED: [&str; 3] = ["macrolib.Retained", "macrolib.Annotated", "macrolib.QuotedAnnotated"];
+/// a quote or quote pattern with an annotated definition, its annotation left out of the quote's
+/// TASTy.
+const NESTED: [&str; 4] =
+    ["macrolib.Retained", "macrolib.Annotated", "macrolib.QuotedAnnotated", "macrolib.PatternAnnotated"];
 
 /// The TASTy files lowered but not compared, as their quotes share a type where dotty's write it
 /// again, or the reverse, which `QuoteEncoding` does not mask (`SHARING`): a quote of a tuple
@@ -162,8 +164,10 @@ fn a_macro_annotation_on_a_local_definition_is_refused() {
         panic!("macrolib.Annotated lowered with its local macro annotation unexpanded")
     };
     assert!(refusal.what.contains("does not support a macro annotation"), "{}", refusal.what);
-    let quoted = FromTasty::new(&mut open).compile("macrolib.QuotedAnnotated");
-    assert!(quoted.is_ok(), "{}", quoted.err().map(|r| r.what).unwrap_or_default());
+    for quoted in ["macrolib.QuotedAnnotated", "macrolib.PatternAnnotated"] {
+        let lowered = FromTasty::new(&mut open).compile(quoted);
+        assert!(lowered.is_ok(), "{}", lowered.err().map(|r| r.what).unwrap_or_default());
+    }
 }
 
 #[test]
