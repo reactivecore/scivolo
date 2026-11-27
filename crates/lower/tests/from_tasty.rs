@@ -54,6 +54,10 @@ const ACCEPTED: &[(&str, &[Mask])] = &[
     ("macrolib.traced", &[Mask::FreshNumbers, Mask::Columns]),
 ];
 
+/// The TASTy file whose NIR is not compared: the body of its retained macro method, an inlined
+/// macro call, is not read and throws (ADR 0130), where Scala Native expands it.
+const NESTED: &str = "macrolib.Retained";
+
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
@@ -103,6 +107,9 @@ fn macro_library_lowers_from_tasty_as_scala_native_compiles_it() {
     let mut failures = Vec::new();
     for path in paths {
         let top = path.strip_suffix(".tasty").unwrap().replace('/', ".");
+        if top == NESTED {
+            continue;
+        }
         match FromTasty::new(&mut open).compile(&top) {
             Ok(files) => failures.extend(differences(&top, &files, &theirs)),
             Err(refusal) => failures.push(format!("{top}: refused: {}", refusal.what)),
@@ -119,6 +126,16 @@ fn quote_pattern_givens_are_numbered_per_file() {
     for given in ["<t$given1>", "<t$given2>", "<t$given3>", "<k$given1>", "<v$given1>"] {
         assert!(text.contains(given), "{given} in {text}");
     }
+}
+
+#[test]
+fn a_retained_macro_method_throws_why_its_body_is_not_read() {
+    let jar = "tests/macros/lib/macros.jar";
+    let Some(defns) = lowered(jar, "macrolib.Retained", "macrolib.Retained") else { return };
+    let signature = "def @macrolib.Retained::greet(java.lang.String): java.lang.String ";
+    let greet = defns.iter().find(|d| d.starts_with(signature)).expect("greet");
+    let why = "an inlined call of another kind than a call trace (macrolib.Retained.greet$retainedBody)";
+    assert!(greet.contains("classalloc @java.lang.InternalError") && greet.contains(why), "{greet}");
 }
 
 #[test]
