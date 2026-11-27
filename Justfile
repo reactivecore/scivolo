@@ -570,6 +570,9 @@ new-release version:
     grep -q "^version = \"$v\"$" Cargo.toml || { echo "no workspace version in Cargo.toml"; false; }
     perl -pi -e 's/^Welcome to Scivolo \S+/Welcome to Scivolo '"$v"'/;
         s/"sbt-scivolo" % "[^"]*"/"sbt-scivolo" % "'"$v"'"/; s/scivolo-[0-9]\S*?-(macos|linux)/scivolo-'"$v"'-$1/' README.md
+    for s in "Welcome to Scivolo $v " "\"sbt-scivolo\" % \"$v\"" "scivolo-$v-macos"; do
+        grep -qF "$s" README.md || { echo "README.md lacks: $s"; false; }
+    done
     cargo update -q --workspace
     git commit -q -am "Release $v"
     trap - ERR
