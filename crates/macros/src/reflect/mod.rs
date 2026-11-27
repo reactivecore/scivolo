@@ -12,6 +12,7 @@ mod default_args;
 mod definitions;
 mod encode;
 mod eta;
+mod filled_holes;
 mod from_symbol;
 mod implicits;
 mod imports;

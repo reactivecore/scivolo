@@ -607,6 +607,41 @@ object Searches:
 @JavaAnnot(c = 1, a = 2) class Retired
 @JavaAnnot(a = 2) class Retiring
 
+trait Svc:
+  def run(): Int
+
+trait Box[T]:
+  def get: T
+
+/** Values let in methods `Symbol.newMethod` made, local and of a new class; a selection on a
+ *  spliced `Expr[Box[T]]`. */
+@scala.annotation.experimental
+object Rpc:
+  inline def letIn(): Int = ${ letInImpl }
+  def letInImpl(using Quotes): Expr[Int] =
+    import quotes.reflect.*
+    val run = Symbol.newMethod(Symbol.spliceOwner, "run", MethodType(Nil)(_ => Nil, _ => TypeRepr.of[Int]))
+    val body = ValDef.let(run, "x", '{ 41 }.asTerm) { v => '{ ${ v.asExprOf[Int] } + 1 }.asTerm }
+    Block(List(DefDef(run, _ => Some(body))), Apply(Ref(run), Nil)).asExprOf[Int]
+
+  inline def make(): Svc = ${ makeImpl }
+  def makeImpl(using Quotes): Expr[Svc] =
+    import quotes.reflect.*
+    val parents = List(TypeTree.of[Object], TypeTree.of[Svc])
+    def decls(cls: Symbol): List[Symbol] =
+      List(Symbol.newMethod(cls, "run", MethodType(Nil)(_ => Nil, _ => TypeRepr.of[Int])))
+    val cls = Symbol.newClass(Symbol.spliceOwner, "Impl", parents.map(_.tpe), decls, selfType = None)
+    val run = cls.declaredMethod("run").head
+    val body = ValDef.let(run, "x", '{ 41 }.asTerm) { v => '{ ${ v.asExprOf[Int] } + 1 }.asTerm }
+    val clsDef = ClassDef(cls, parents, List(DefDef(run, _ => Some(body))))
+    val made = Typed(Apply(Select(New(TypeIdent(cls)), cls.primaryConstructor), Nil), TypeTree.of[Svc])
+    Block(List(clsDef), made).asExprOf[Svc]
+
+  inline def unbox(b: Box[String]): String = ${ unboxImpl[String]('b) }
+  def unboxImpl[T](b: Expr[Box[T]])(using Quotes, Type[T]): Expr[T] =
+    import quotes.reflect.*
+    '{ $b.get }.asTerm.asExprOf[T]
+
 class Tally:
   var shown = 0
   private var hidden = 0

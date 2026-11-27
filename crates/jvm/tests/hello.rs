@@ -376,6 +376,32 @@ fn a_macro_call_runs_over_the_macro_classpath() {
     assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), "6\n");
 }
 
+/// `macrolib.Rpc` of tests/macros/lib/macros.jar lets a value in a method of a class
+/// `Symbol.newClass` made and selects on a spliced `Expr[Box[T]]`: both print 42, as dotty's.
+#[test]
+fn reflect_lets_and_spliced_selections_run() {
+    if Command::new("java").arg("-version").output().is_err() {
+        eprintln!("no java on the PATH: skipped");
+        return;
+    }
+    let jar = root().join("tests/macros/lib/macros.jar");
+    let source = root().join("tmp/jvm-test/RpcCall.scala");
+    std::fs::create_dir_all(source.parent().expect("a directory")).expect("tmp/jvm-test");
+    let code = "@scala.annotation.experimental object RpcCall:\n  def main(args: Array[String]) =\n    \
+                println(macrolib.Rpc.make().run())\n    \
+                println(macrolib.Rpc.unbox(new macrolib.Box[String] { def get = \"42\" }))\n";
+    std::fs::write(&source, code).expect("writing");
+    let out = root().join("tmp/jvm-test/rpccall");
+    let _ = std::fs::remove_dir_all(&out);
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+    let compiled = cmd.arg("--cp").arg(&jar).arg("-d").arg(&out).arg(&source).output().expect("scivolo-jvm");
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let library = root().join("ref/libs/scala-library-3.9.0.jar");
+    let classpath = format!("{}:{}:{}", out.display(), jar.display(), library.display());
+    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "RpcCall"]).output();
+    assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), "42\n42\n");
+}
+
 #[test]
 fn a_macro_call_runs_from_tasty() {
     if Command::new("java").arg("-version").output().is_err() {
