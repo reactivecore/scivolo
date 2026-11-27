@@ -1328,7 +1328,8 @@ Refusals and differences of the frontend and the lowering:
 
   - `tests/pos/gadt-TypeSafeLambda`: `c.first` without dotty's cast (Upstream bugs to report, 22).
 - **`typeChecks`.** Code the parser or typer reports an error for is `false`. A construct the typer
-  refuses, with no error reported before it, refuses the program, where dotty may answer.
+  refuses, with no error reported before it, refuses the program, where dotty may answer; so
+  does an error after a refusal the typer undid by trying another way (`z.n(x = y)`).
   `typeCheckErrors` lists the errors of the parser or of the typer and its inline expansions as
   dotty does (count, columns, kinds, the last reported first), and is refused for errors after
   a construct the typer refuses, of desugaring, outside the code, or of a missing name whose "did

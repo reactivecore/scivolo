@@ -17,6 +17,9 @@ use syntax::source::SourceFile;
 use tasty::tags::{EXTENSION, GIVEN, IMPLICIT, SYNTHETIC};
 use tasty::{Flags, Kind, Symbol, SymbolId, Type, TypeId};
 
+/// The refusal of code of `typeChecks` with errors after a refusal an attempt in it undid.
+const UNDONE_REFUSAL: &str = "errors of typeChecks code after an undone refusal";
+
 impl Typer<'_> {
     /// Statements `code` as a block typed in `ctx`, owned by a synthetic value of the context's
     /// owner, its spans in another source at the offsets of `code`; the errors if parsing or
@@ -73,8 +76,10 @@ impl Typer<'_> {
             Some(_) => None,
         };
         self.expansion_errors.truncate(expansion_mark);
+        let undone = refused.is_none() && self.diags.items[end..].iter().any(|d| d.level == Level::Error);
         if errors == 0 && self.unsupported.is_none() {
-            self.unsupported = refused;
+            let span = self.ast.span(block);
+            self.unsupported = refused.or_else(|| undone.then(|| (span, UNDONE_REFUSAL.to_owned())));
         }
         if let (Some((_, first)), Some(f)) = (&mut self.checked_code, first_refusal) {
             *first = Some(first.unwrap_or(mark).min(f).min(mark));
