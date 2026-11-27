@@ -94,7 +94,7 @@ impl Universe {
                 },
             },
             Type::TermRef(p, n) => match self.resolve_ref(t) {
-                Some(s) => self.erase_symbol(s),
+                Some(s) => self.erase_member(p, s),
                 None => match self.term_refinement_named(p, n) {
                     Some(info) => match *self.ty(info) {
                         Type::ByName(r) => self.erase(r),

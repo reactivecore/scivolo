@@ -11,10 +11,19 @@ impl Universe {
     /// The erasure of member `s` of `prefix`: of alias `s` seen from the prefix, of the info a
     /// refinement of the prefix's type gives abstract type `s`, of the alias by which the prefix's
     /// class overrides it, of abstract type `s`'s bounds seen from the prefix, of the argument the
-    /// prefix's type gives class type parameter `s`, else of `s`.
+    /// prefix's type gives class type parameter `s`, of value `s`'s type seen from the prefix,
+    /// else of `s`.
     pub fn erase_member(&mut self, prefix: TypeId, s: SymbolId) -> Erased {
         if let Some(arg) = self.arg_for_param(prefix, s) {
             return self.erase(arg);
+        }
+        let (kind, flags) = (self.symbol(s).kind, self.symbol(s).flags);
+        if matches!(kind, Kind::Val | Kind::Def) && !flags.has(MODULE) {
+            let info = self.member_info(prefix, s);
+            return match kind {
+                Kind::Def => self.erase_widened(info),
+                _ => self.erase(info),
+            };
         }
         if let Some(alias) = self.alias_of(s)
             && let Some(owner) = self.symbol(s).owner.filter(|&o| self.symbol(o).kind == Kind::Class)
@@ -64,13 +73,19 @@ impl Universe {
             }
             Kind::Def => {
                 let info = self.info(s);
-                match *self.ty(info) {
-                    Type::ByName(result) => self.erase(result),
-                    Type::Method { .. } | Type::Poly { .. } => object(),
-                    _ => self.erase(info),
-                }
+                self.erase_widened(info)
             }
             Kind::Package => Erased::Class(self.full_name(s)),
+        }
+    }
+
+    /// The erasure of a singleton type of a term of type `info`: of its result for a
+    /// parameterless method.
+    fn erase_widened(&mut self, info: TypeId) -> Erased {
+        match *self.ty(info) {
+            Type::ByName(result) => self.erase(result),
+            Type::Method { .. } | Type::Poly { .. } => object(),
+            _ => self.erase(info),
         }
     }
 
