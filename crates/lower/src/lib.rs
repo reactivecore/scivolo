@@ -1,6 +1,7 @@
 //! Lowering typed trees to NIR: ports of dotty's post-typer phases and of Scala Native's NIR
 //! generation (docs/research/10-lowering.md, ADRs 0010 and 0011).
 
+mod attributed;
 mod codegen;
 mod compile;
 mod definitions;
@@ -17,12 +18,13 @@ mod tasty_nir;
 mod unit_files;
 mod units;
 
+pub use attributed::position;
 pub use codegen::names::{mapped as jdk_class_name, unmapped as jdk_class_source_name};
 pub use compile::{Refusal, compile, compile_with, lower};
 use definitions::Definitions;
 pub use definitions::{Known, boxed_class};
 pub use from_tasty::FromTasty;
-pub use isolated::{FileRefusal, Isolated, compile_isolated, compile_sources_isolated};
+pub use isolated::{FileRefusal, Isolated, compile_isolated, compile_sources_isolated, copied};
 pub use options::{Options, UNSUPPORTED_FATAL_WARNINGS};
 pub use output::NirFile;
 pub use phases::adapt::erased_type;
@@ -48,7 +50,7 @@ use tasty::{SymbolId, Universe};
 pub use tasty_nir::{CACHE_SOURCE, TastyNir};
 use typer::inlining::Lent;
 use typer::tpd::{TNodeId, Tpd};
-pub use units::{compile_sources, compile_units, position};
+pub use units::{compile_sources, compile_units};
 
 /// A construct the lowering does not support yet.
 #[derive(Debug)]
@@ -126,6 +128,9 @@ pub struct Lower<'a> {
     /// The holders of local lazy values, variables in dotty's trees (`containerFlags`), each with
     /// its coordinate, the span of the value's definition.
     local_lazy_holders: FxHashMap<SymbolId, Span>,
+    /// The coordinate of the local of each local JS class's value, the span of the class's
+    /// definition (Scala.js).
+    js_class_local_coords: FxHashMap<SymbolId, Span>,
     /// The accessor of each local object, by its value.
     local_objects: FxHashMap<SymbolId, SymbolId>,
     /// The accessor of each local lazy value or object, by its value and by its `$lzyINIT` method.
@@ -213,6 +218,9 @@ pub struct Lower<'a> {
     file_starts: Vec<syntax::source::Offset>,
     /// The term each method `LambdaLift` lifted was defined in.
     lifted_from: FxHashMap<SymbolId, SymbolId>,
+    /// The part after the `$$` of the name of each private member made public and of each outer
+    /// accessor.
+    unexpanded: FxHashMap<SymbolId, String>,
     /// The object class each static member `MoveStatics` moved was defined in.
     moved_from: FxHashMap<SymbolId, SymbolId>,
     /// The method each function `LambdaLift` lifted became.
@@ -405,6 +413,7 @@ impl<'a> Lower<'a> {
             local_lazies: FxHashMap::default(),
             local_lazy_accessors: FxHashSet::default(),
             local_lazy_holders: FxHashMap::default(),
+            js_class_local_coords: FxHashMap::default(),
             endless_loops: FxHashSet::default(),
             spliced_type_quotes: FxHashSet::default(),
             proxies: Vec::new(),
@@ -441,6 +450,7 @@ impl<'a> Lower<'a> {
             class_files: FxHashMap::default(),
             file_starts: Vec::new(),
             lifted_from: FxHashMap::default(),
+            unexpanded: FxHashMap::default(),
             moved_from: FxHashMap::default(),
             lifted_to: FxHashMap::default(),
             super_accessors: FxHashMap::default(),
@@ -473,12 +483,21 @@ impl<'a> Lower<'a> {
     }
 
     /// Reports compile error `message` at `at`, as dotty's `report.error` in a phase or backend
-    /// does; the unit is then refused with its errors.
+    /// does; the unit is then refused with its errors. An error whose span overlaps that of an
+    /// error reported before is dropped (dotty's `UniqueMessagePositions`).
     pub fn report_error(&mut self, at: Span, message: impl Into<syntax::diag::Message>) {
         let message = message.into();
-        match at.exists() {
-            true => self.warnings.error_at(at.start(), at.end(), at.point(), message),
-            false => self.warnings.error_unpositioned(message),
+        if !at.exists() {
+            return self.warnings.error_unpositioned(message);
+        }
+        let overlaps = |d: &&syntax::diag::Diagnostic| {
+            d.level == syntax::diag::Level::Error
+                && d.offset.is_some()
+                && d.start <= at.end()
+                && at.start() <= d.end
+        };
+        if !self.warnings.items.iter().any(|d| overlaps(&d)) {
+            self.warnings.error_at(at.start(), at.end(), at.point(), message);
         }
     }
 
@@ -601,6 +620,12 @@ impl<'a> Lower<'a> {
     /// The method local function `f` became when `LambdaLift` lifted it, else `f`.
     pub fn lifted_method(&self, f: SymbolId) -> SymbolId {
         self.lifted_to.get(&f).copied().unwrap_or(f)
+    }
+
+    /// Determines the part after the `$$` of the expanded name of member `s`, a private member
+    /// made public or an outer accessor: `$outer` of `p$O$$$$outer` (dotty's `unexpandedName`).
+    pub fn unexpanded_name(&self, s: SymbolId) -> Option<&str> {
+        self.unexpanded.get(&s).map(String::as_str)
     }
 
     /// The trait member that mixin accessor or forwarder `m` copies or calls.

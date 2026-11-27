@@ -12,8 +12,8 @@ use tasty::{Type, TypeId, TypeVars};
 impl Typer<'_> {
     /// The type tree of parameter `p` declared with `tpt`, or `callee`, its type from the callee,
     /// or from `formal`, its type in the expected function type `pt`, its variables instantiated,
-    /// those invariant in `pt` improved (`improve_invariant_vars`); `Ok(None)` if `p` has none,
-    /// `Err` the refusal.
+    /// those invariant in `pt` improved (`improve_invariant_vars`), a repeated `T*` as `Seq[T]`;
+    /// `Ok(None)` if `p` has none, `Err` the refusal.
     pub fn closure_param_tpt(
         &mut self,
         (p, tpt): (NodeId, NodeId),
@@ -25,6 +25,7 @@ impl Typer<'_> {
             return Ok(Some(self.typed_type(tpt, ctx)));
         }
         if let Some(t) = callee {
+            let t = self.seq_of_repeated(t);
             return Ok(Some(self.type_tree(t, self.ast.span(p).end_pos(), formal.is_some())));
         }
         let Some(formal) = formal else { return Ok(None) };
@@ -40,7 +41,14 @@ impl Typer<'_> {
             Ok(_) => return Err(self.unsupported(p, "parameter type left open by the expected type")),
             Err(what) => return Err(self.unsupported(p, what)),
         };
+        let formal = self.seq_of_repeated(formal);
         Ok(Some(self.type_tree(formal, self.ast.span(p).end_pos(), true)))
+    }
+
+    /// Translates repeated parameter type `T*` to `Seq[T]`, other types unchanged (dotty's
+    /// `translateFromRepeated` to a `Seq`).
+    fn seq_of_repeated(&mut self, t: TypeId) -> TypeId {
+        self.repeated_elem(t).and_then(|e| self.seq_of(e)).unwrap_or(t)
     }
 
     /// The function or single abstract method type in union or intersection

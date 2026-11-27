@@ -133,7 +133,12 @@ mod tests {
 
     #[test]
     fn sigint_before_the_run_stops_it() {
-        let run = std::thread::Builder::new().stack_size(1 << 30).spawn(run).unwrap().join().unwrap();
+        let run = std::thread::Builder::new()
+            .stack_size(typer::workers::WORKER_STACK)
+            .spawn(run)
+            .unwrap()
+            .join()
+            .unwrap();
         match run {
             Err(e) if e.contains("or the Coursier cache") && std::env::var_os("CI").is_none() => {
                 eprintln!("skipped: Scala Native libraries are not in the Coursier cache");

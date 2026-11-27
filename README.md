@@ -202,8 +202,10 @@ enablePlugins(ScivoloPlugin)
 scivoloHome := Some(file("/opt/scivolo-0.2.4-macos-arm64"))
 ```
 
-- Every change compiles all main sources anew; a program Scivolo refuses fails the compile
-  ([ADR 0132](docs/adr/0132-sbt-through-a-zinc-bridge-without-api.md)).
+- Zinc compiles incrementally: a change recompiles its file and the files its API change
+  affects; a program Scivolo refuses fails the compile
+  ([ADR 0132](docs/adr/0132-sbt-through-a-zinc-bridge-without-api.md),
+  [ADR 0148](docs/adr/0148-zinc-api-as-hashes-in-a-synthetic-classlike.md)).
 - `just sbt-plugin-publish-local` publishes it to the local Ivy repository, `just sbt-plugin-test`
   runs its scripted tests.
 
@@ -216,9 +218,11 @@ scivolo-js -d out hello.scala                   # Scala.js IR, class and TASTy f
 scivolo-js --link fast -d out hello.scala       # also links them into out/main.js
 scivolo-js --link full -d out hello.scala       # optimized by the Closure Compiler
 node out/main.js
+scivolo-js --link fast --module-kind CommonJSModule -d out lib.scala   # a module for require()
+scivolo-js --link fast --module-kind ESModule -d out lib.scala         # an ES module, out/main.mjs
 ```
 
-- Plain Scala only: no JavaScript interop (`scala.scalajs.js`) yet.
+- JavaScript interop (`scala.scalajs.js`) except the constructs refused by name (`tests/js/refused`).
 - Scala.js 1.22.0; scala-cli `--js` compiles and links against the output directory
   (`--jar out`).
 - Conformance and checks on Scala.js: [docs/conformance.md](docs/conformance.md).

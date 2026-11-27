@@ -54,13 +54,13 @@ impl Gen<'_, '_> {
         Ok(out)
     }
 
-    /// Determines the optimizer hints of class `c`: inline if annotated so or a tuple class,
-    /// noinline if annotated so.
+    /// Determines the optimizer hints of class `c`: inline if annotated so, a tuple class or a
+    /// thunk of dynamic imports, noinline if annotated so.
     pub fn class_hints(&mut self, c: SymbolId) -> OptimizerHints {
         let full = self.l.u.full_name(c);
         let tuple = full.starts_with(TUPLE_PREFIX) && !full.ends_with('$');
         let mut hints = OptimizerHints::default();
-        if tuple || self.l.u.is_annotated(c, INLINE_ANNOTATION) {
+        if tuple || self.l.u.is_annotated(c, INLINE_ANNOTATION) || self.is_dynamic_import_thunk(c) {
             hints = hints.with_inline();
         }
         if self.l.u.is_annotated(c, NOINLINE_ANNOTATION) {

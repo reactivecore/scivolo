@@ -13,16 +13,20 @@ pub mod inlining;
 mod main_proxies;
 mod namer;
 pub mod pickle;
+mod pickle_files;
 pub mod protected_access;
+pub mod sbt;
 pub mod sealed;
 mod signatures;
 mod source_units;
 mod special;
 mod symbols;
+pub mod timings;
 pub mod tpd;
 mod typer;
 pub mod unpickle;
 mod unpickled_units;
+pub mod workers;
 
 use crate::ctx::Ctx;
 use crate::inlining::Macros;
@@ -47,12 +51,14 @@ pub enum Fallback {
     Errors(Diagnostics),
 }
 
-/// A typed unit: its trees, warnings and the TASTy of its top-level classes if asked for.
+/// A typed unit: its trees, warnings, and the TASTy of its top-level classes and their
+/// dependencies for sbt if asked for.
 pub struct Typed {
     pub tpd: Tpd,
     pub root: TNodeId,
     pub diags: Diagnostics,
     pub pickles: Vec<pickle::Pickled>,
+    pub dependencies: sbt::Dependencies,
 }
 
 /// Types the desugared unit `root` of `ast`, parsed with options `cfg`, defining its symbols in
@@ -85,11 +91,15 @@ pub struct Units {
     /// If set, where and why pickling a file's classes was refused: such a file keeps its other
     /// output, without its TASTy.
     pub unpickled: Option<Vec<(Span, String)>>,
+    /// Whether the dependencies sbt's Zinc reads of the next unit's classes are extracted.
+    pub zinc_dependencies: bool,
     /// Where and why the last unit was refused, the first refusal first: at most one per file and
     /// stage, and per definition the inline calls of which do not expand.
     pub refused: Vec<(Span, String)>,
     /// The type errors of the last unit if it was refused for a construct it does not support.
     pub errors: Diagnostics,
+    /// The time spent indexing, typing bodies, pickling and finishing the units so far.
+    pub timings: timings::Timings,
 }
 
 impl Units {

@@ -1,0 +1,154 @@
+binary	tests/zinc/toplevel/Defs.scala	p.Base	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/toplevel/Defs.scala	p.Base	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/toplevel/Defs.scala	p.Base	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/toplevel/Defs.scala	p.Dep	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/toplevel/Defs.scala	p.Dep	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/toplevel/Defs.scala	p.Dep	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/toplevel/Defs.scala	p.Mixin	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/toplevel/Defs.scala	p.Mixin	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/toplevel/Defs.scala	p.Mixin	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/toplevel/Defs.scala	p.Outer	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/toplevel/Defs.scala	p.Outer	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/toplevel/Defs.scala	p.Outer	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/toplevel/Defs.scala	p.Outer$.Deep	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/toplevel/Defs.scala	p.Outer$.Deep	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/toplevel/Defs.scala	p.Outer$.Deep	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/toplevel/Defs.scala	p.Outer$.Deep$.Deeper	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/toplevel/Defs.scala	p.Outer$.Deep$.Deeper	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/toplevel/Defs.scala	p.Outer$.Deep$.Deeper	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/toplevel/Defs.scala	p.Outer$.Nested	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/toplevel/Defs.scala	p.po.package	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/toplevel/Defs.scala	p.po.package	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/toplevel/Defs.scala	p.po.package	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/toplevel/TopLevel.scala	q.TopLevel$package	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/toplevel/TopLevel.scala	q.TopLevel$package	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/toplevel/TopLevel.scala	q.TopLevel$package	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/toplevel/TopLevel.scala	q.TopLevel$package	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/toplevel/Uses.scala	q.CopyUse	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/toplevel/Uses.scala	q.CopyUse	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/toplevel/Uses.scala	q.CopyUse	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/toplevel/Uses.scala	q.CopyUse	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/toplevel/Uses.scala	q.Data	DependencyByInheritance	java.io.Serializable	jdk
+binary	tests/zinc/toplevel/Uses.scala	q.Data	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/toplevel/Uses.scala	q.Data	DependencyByInheritance	scala.Product	scala-library-3.9.0.jar
+binary	tests/zinc/toplevel/Uses.scala	q.Data	DependencyByMemberRef	java.io.Serializable	jdk
+binary	tests/zinc/toplevel/Uses.scala	q.Data	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/toplevel/Uses.scala	q.Data	DependencyByMemberRef	java.lang.String	jdk
+binary	tests/zinc/toplevel/Uses.scala	q.Data	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/toplevel/Uses.scala	q.Data	DependencyByMemberRef	scala.Product	scala-library-3.9.0.jar
+binary	tests/zinc/toplevel/Uses.scala	q.Data	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/toplevel/Uses.scala	q.Data	DependencyByMemberRef	scala.package$	scala-library-3.9.0.jar
+binary	tests/zinc/toplevel/Uses.scala	q.Holder	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/toplevel/Uses.scala	q.Holder	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/toplevel/Uses.scala	q.Holder	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/toplevel/Uses.scala	q.Holder	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/toplevel/Uses.scala	q.Same	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/toplevel/Uses.scala	q.Sibling	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/toplevel/Uses.scala	q.Sibling	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/toplevel/Uses.scala	q.Sibling	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+dep	p.Outer$.Nested	DependencyByInheritance	p.Base
+dep	q.Holder	DependencyByMemberRef	p.Base
+dep	q.Holder	DependencyByMemberRef	p.Dep
+dep	q.Holder	DependencyByMemberRef	p.Mixin
+dep	q.Holder	DependencyByMemberRef	p.Outer
+dep	q.Holder	DependencyByMemberRef	p.Outer$.Nested
+dep	q.Holder	DependencyByMemberRef	p.po.package
+dep	q.Holder	DependencyByMemberRef	q.TopLevel$package
+dep	q.Holder	LocalDependencyByInheritance	p.Base
+dep	q.Holder	LocalDependencyByInheritance	p.Mixin
+dep	q.Holder	LocalDependencyByInheritance	p.Outer$.Nested
+dep	q.Same	DependencyByInheritance	q.Sibling
+dep	q.TopLevel$package	DependencyByMemberRef	p.Dep
+dep	q.TopLevel$package	DependencyByMemberRef	p.Outer
+dep	q.TopLevel$package	DependencyByMemberRef	p.Outer$.Deep
+dep	q.TopLevel$package	DependencyByMemberRef	p.Outer$.Deep$.Deeper
+use	p.Base	Object	Default
+use	p.Base	Unit	Default
+use	p.Base	java;lang;Object;init;	Default
+use	p.Dep	Object	Default
+use	p.Dep	Unit	Default
+use	p.Dep	java;lang;Object;init;	Default
+use	p.Mixin	Object	Default
+use	p.Mixin	Unit	Default
+use	p.Outer	Object	Default
+use	p.Outer	Unit	Default
+use	p.Outer	java;lang;Object;init;	Default
+use	p.Outer	p	Default
+use	p.Outer	po	Default
+use	p.Outer$.Deep	Object	Default
+use	p.Outer$.Deep	Unit	Default
+use	p.Outer$.Deep	java;lang;Object;init;	Default
+use	p.Outer$.Deep$.Deeper	Object	Default
+use	p.Outer$.Deep$.Deeper	Unit	Default
+use	p.Outer$.Deep$.Deeper	java;lang;Object;init;	Default
+use	p.Outer$.Nested	Base	Default
+use	p.Outer$.Nested	Unit	Default
+use	p.Outer$.Nested	p;Base;init;	Default
+use	p.po.package	Dep	Default
+use	p.po.package	Object	Default
+use	p.po.package	Unit	Default
+use	p.po.package	java;lang;Object;init;	Default
+use	p.po.package	p;Dep;init;	Default
+use	q.CopyUse	Data	Default
+use	q.CopyUse	Int	Default
+use	q.CopyUse	Object	Default
+use	q.CopyUse	Unit	Default
+use	q.CopyUse	copy	Default
+use	q.CopyUse	d	Default
+use	q.CopyUse	java;lang;Object;init;	Default
+use	q.CopyUse	p	Default
+use	q.CopyUse	po	Default
+use	q.CopyUse	q	Default
+use	q.Data	AnyRef	Default
+use	q.Data	Data	Default
+use	q.Data	Int	Default
+use	q.Data	Object	Default
+use	q.Data	Product	Default
+use	q.Data	Serializable	Default
+use	q.Data	String	Default
+use	q.Data	Unit	Default
+use	q.Data	i	Default
+use	q.Data	java;lang;Object;init;	Default
+use	q.Data	package	Default
+use	q.Data	q;Data;init;	Default
+use	q.Data	scala	Default
+use	q.Data	x$1	Default
+use	q.Holder	Base	Default
+use	q.Holder	Dep	Default
+use	q.Holder	InVal	Default
+use	q.Holder	Int	Default
+use	q.Holder	Mixin	Default
+use	q.Holder	Nested	Default
+use	q.Holder	Object	Default
+use	q.Holder	Outer	Default
+use	q.Holder	PoAlias	Default
+use	q.Holder	TopLevel$package	Default
+use	q.Holder	Unit	Default
+use	q.Holder	ext	Default
+use	q.Holder	fromPackageObject	Default
+use	q.Holder	java;lang;Object;init;	Default
+use	q.Holder	p	Default
+use	q.Holder	p;Base;init;	Default
+use	q.Holder	p;Outer$;Nested;init;	Default
+use	q.Holder	package	Default
+use	q.Holder	q;Holder$;_$$anon;init;	Default
+use	q.Holder	q;Holder$;_$InVal;init;	Default
+use	q.Holder	top	Default
+use	q.Same	Sibling	Default
+use	q.Same	Unit	Default
+use	q.Same	q;Sibling;init;	Default
+use	q.Sibling	Object	Default
+use	q.Sibling	Unit	Default
+use	q.Sibling	java;lang;Object;init;	Default
+use	q.TopLevel$package	Deep	Default
+use	q.TopLevel$package	Deeper	Default
+use	q.TopLevel$package	Dep	Default
+use	q.TopLevel$package	Int	Default
+use	q.TopLevel$package	Object	Default
+use	q.TopLevel$package	Outer	Default
+use	q.TopLevel$package	Unit	Default
+use	q.TopLevel$package	java;lang;Object;init;	Default
+use	q.TopLevel$package	p	Default
+use	q.TopLevel$package	p;Dep;init;	Default
+use	q.TopLevel$package	p;Outer$;Deep$;Deeper;init;	Default
+use	q.TopLevel$package	q	Default

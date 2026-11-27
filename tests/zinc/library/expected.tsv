@@ -1,0 +1,47 @@
+binary	tests/zinc/library/Use.scala	q.U	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/library/Use.scala	q.U	DependencyByMacroExpansion	lib.Codec	out
+binary	tests/zinc/library/Use.scala	q.U	DependencyByMacroExpansion	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/library/Use.scala	q.U	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/library/Use.scala	q.U	DependencyByMemberRef	lib.Codec	out
+binary	tests/zinc/library/Use.scala	q.U	DependencyByMemberRef	lib.Codec$	out
+binary	tests/zinc/library/Use.scala	q.U	DependencyByMemberRef	lib.Codec$given_Codec_Int$	out
+binary	tests/zinc/library/Use.scala	q.U	DependencyByMemberRef	lib.Helper	out
+binary	tests/zinc/library/Use.scala	q.U	DependencyByMemberRef	lib.Inl$	out
+binary	tests/zinc/library/Use.scala	q.U	DependencyByMemberRef	lib.Lib$package$	out
+binary	tests/zinc/library/Use.scala	q.U	DependencyByMemberRef	lib.Target	out
+binary	tests/zinc/library/Use.scala	q.U	DependencyByMemberRef	lib.Wrapped	out
+binary	tests/zinc/library/Use.scala	q.U	DependencyByMemberRef	lib.Wrapped$	out
+binary	tests/zinc/library/Use.scala	q.U	DependencyByMemberRef	scala.Conversion	scala-library-3.9.0.jar
+binary	tests/zinc/library/Use.scala	q.U	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/library/Use.scala	q.U	DependencyByMemberRef	scala.Predef$	scala-library-3.9.0.jar
+binary	tests/zinc/library/Use.scala	q.U	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/library/Use.scala	q.U	DependencyByMemberRef	scala.language$	scala-library-3.9.0.jar
+use	q.U	Alias	Default
+use	q.U	Any	Default
+use	q.U	Codec	Default
+use	q.U	Conversion	Default
+use	q.U	Helper	Default
+use	q.U	Inl	Default
+use	q.U	Int	Default
+use	q.U	Lib$package	Default
+use	q.U	Nothing	Default
+use	q.U	Object	Default
+use	q.U	Predef	Default
+use	q.U	Target	Default
+use	q.U	Unit	Default
+use	q.U	Wrapped	Default
+use	q.U	apply	Default
+use	q.U	call	Default
+use	q.U	code	Default
+use	q.U	given_Codec_Int	Default
+use	q.U	given_Conversion_Int_Wrapped	Default
+use	q.U	help	Default
+use	q.U	implicitConversions	Default
+use	q.U	java;lang;Object;init;	Default
+use	q.U	language	Default
+use	q.U	lib	Default
+use	q.U	lib;Helper;init;	Default
+use	q.U	q	Default
+use	q.U	scala	Default
+use	q.U	summon	Default
+use	q.U	summoned	Default

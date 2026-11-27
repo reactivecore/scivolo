@@ -1,0 +1,10 @@
+# A new private field of a trait recompiles the classes that extend it; the program sees it.
+> compile
+$ exists target/scala-3.9.0/classes/inc/C.class
+$ sleep 1100
+$ touch target/marker
+$ copy-file changes/T.scala src/main/scala/inc/T.scala
+> compile
+$ newer target/scala-3.9.0/classes/inc/C.class target/marker
+> run
+> checkSum

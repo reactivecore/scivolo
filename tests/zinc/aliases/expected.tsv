@@ -1,0 +1,113 @@
+binary	tests/zinc/aliases/Defs.scala	p.Bound	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/aliases/Defs.scala	p.Bound	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/aliases/Defs.scala	p.Bound	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/aliases/Defs.scala	p.Defs$package	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/aliases/Defs.scala	p.Defs$package	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/aliases/Defs.scala	p.Defs$package	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/aliases/Defs.scala	p.Exports	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/aliases/Defs.scala	p.Exports	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/aliases/Defs.scala	p.Exports	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/aliases/Defs.scala	p.Exports	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/aliases/Defs.scala	p.Exports$.ExportedClass	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/aliases/Defs.scala	p.Exports$.ExportedClass	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/aliases/Defs.scala	p.Exports$.ExportedClass	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/aliases/Defs.scala	p.Holder	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/aliases/Defs.scala	p.Holder	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/aliases/Defs.scala	p.Holder	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/aliases/Defs.scala	p.Opaques	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/aliases/Defs.scala	p.Opaques	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/aliases/Defs.scala	p.Opaques	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/aliases/Defs.scala	p.Opaques$.Op	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/aliases/Defs.scala	p.Opaques$.Op	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/aliases/Defs.scala	p.Opaques$.Op	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/aliases/Defs.scala	p.Target	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/aliases/Defs.scala	p.Target	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/aliases/Defs.scala	p.Target	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/aliases/Uses.scala	q.Exporter	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/aliases/Uses.scala	q.Exporter	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/aliases/Uses.scala	q.Exporter	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/aliases/Uses.scala	q.Exporter	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/aliases/Uses.scala	q.UseAlias	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/aliases/Uses.scala	q.UseAlias	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/aliases/Uses.scala	q.UseAlias	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/aliases/Uses.scala	q.UseAlias	DependencyByMemberRef	scala.Predef$	scala-library-3.9.0.jar
+binary	tests/zinc/aliases/Uses.scala	q.UseAlias	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+dep	q.Exporter	DependencyByMemberRef	p.Exports
+dep	q.Exporter	DependencyByMemberRef	p.Exports$.ExportedClass
+dep	q.UseAlias	DependencyByMemberRef	p.Bound
+dep	q.UseAlias	DependencyByMemberRef	p.Defs$package
+dep	q.UseAlias	DependencyByMemberRef	p.Exports
+dep	q.UseAlias	DependencyByMemberRef	p.Exports$.ExportedClass
+dep	q.UseAlias	DependencyByMemberRef	p.Holder
+dep	q.UseAlias	DependencyByMemberRef	p.Opaques
+dep	q.UseAlias	DependencyByMemberRef	p.Opaques$.Op
+dep	q.UseAlias	DependencyByMemberRef	p.Target
+use	p.Bound	Object	Default
+use	p.Bound	Unit	Default
+use	p.Bound	java;lang;Object;init;	Default
+use	p.Defs$package	Bound	Default
+use	p.Defs$package	Nothing	Default
+use	p.Defs$package	Object	Default
+use	p.Defs$package	Target	Default
+use	p.Defs$package	Unit	Default
+use	p.Defs$package	java;lang;Object;init;	Default
+use	p.Defs$package	p	Default
+use	p.Exports	Int	Default
+use	p.Exports	Object	Default
+use	p.Exports	Unit	Default
+use	p.Exports	java;lang;Object;init;	Default
+use	p.Exports$.ExportedClass	Object	Default
+use	p.Exports$.ExportedClass	Unit	Default
+use	p.Exports$.ExportedClass	java;lang;Object;init;	Default
+use	p.Holder	Object	Default
+use	p.Holder	Target	Default
+use	p.Holder	Unit	Default
+use	p.Holder	java;lang;Object;init;	Default
+use	p.Opaques	Object	Default
+use	p.Opaques	Target	Default
+use	p.Opaques	Unit	Default
+use	p.Opaques	java;lang;Object;init;	Default
+use	p.Opaques$.Op	Object	Default
+use	p.Opaques$.Op	Op	Default
+use	p.Opaques$.Op	Opaques	Default
+use	p.Opaques$.Op	Target	Default
+use	p.Opaques$.Op	Unit	Default
+use	p.Opaques$.Op	java;lang;Object;init;	Default
+use	p.Opaques$.Op	t	Default
+use	p.Target	Object	Default
+use	p.Target	Unit	Default
+use	p.Target	java;lang;Object;init;	Default
+use	q.Exporter	ExportedClass	Default
+use	q.Exporter	Exports	Default
+use	q.Exporter	Int	Default
+use	q.Exporter	Object	Default
+use	q.Exporter	Unit	Default
+use	q.Exporter	exported	Default
+use	q.Exporter	java;lang;Object;init;	Default
+use	q.Exporter	p	Default
+use	q.UseAlias	???	Default
+use	q.UseAlias	Alias	Default
+use	q.UseAlias	Any	Default
+use	q.UseAlias	Bound	Default
+use	q.UseAlias	Bounded	Default
+use	q.UseAlias	Defs$package	Default
+use	q.UseAlias	ExportedClass	Default
+use	q.UseAlias	Exporter	Default
+use	q.UseAlias	Exports	Default
+use	q.UseAlias	Holder	Default
+use	q.UseAlias	Inner	Default
+use	q.UseAlias	Int	Default
+use	q.UseAlias	Nothing	Default
+use	q.UseAlias	Object	Default
+use	q.UseAlias	Op	Default
+use	q.UseAlias	Opaques	Default
+use	q.UseAlias	Predef	Default
+use	q.UseAlias	Target	Default
+use	q.UseAlias	Unit	Default
+use	q.UseAlias	apply	Default
+use	q.UseAlias	exported	Default
+use	q.UseAlias	h	Default
+use	q.UseAlias	java;lang;Object;init;	Default
+use	q.UseAlias	p	Default
+use	q.UseAlias	p;Target;init;	Default
+use	q.UseAlias	q	Default

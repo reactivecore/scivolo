@@ -1161,6 +1161,59 @@ the release binaries, run from the repository root:
 
     - **Expected**: `B.p 1 s` twice (ours).
     - **Observed**: `[E007] Found: ("s" : String) Required: Int` at 15:19 and at 16:36.
+45. **A JUnit test class nested in a class fails `-scalajs` with an internal error** (dotty
+    3.9.0).
+    - `JUnitBootstrappers.genNewInstance` calls `New(testClass.typeRef, Nil)`, but after
+      `ExplicitOuter` the inner class's constructor takes the outer instance; `TypeAssigner`
+      reports the arity mismatch of that `Apply` as the compile error.
+    - Ours refuses the class: `a JUnit test class nested in a class or trait`
+      (`tests/js/refused/junitnested.scala`).
+    - **Reproduce**: `scala-cli compile --server=false -S 3.9.0 --js --js-version 1.22.0 bug.scala`
+
+      ```scala
+      //> using dep org.scala-js:scalajs-junit-test-runtime_2.13:1.22.0
+      import org.junit.Test
+
+      class Holder {
+        class InnerTests {
+          @Test def inner(): Unit = ()
+        }
+      }
+      ```
+
+    - **Expected**: a user-facing error that a test class cannot be an inner class, or none.
+    - **Observed**: `wrong number of arguments at repeatableAnnotations for ($outer: Holder):
+      Holder.this.InnerTests: (InnerTests#<init> : ($outer: Holder): Holder.this.InnerTests),
+      expected: 1, found: 0`.
+
+46. **A default argument of a JS class in a local class crashes the backend** (dotty 3.9.0,
+    Scala.js 1.22.0, `JSExportsGen.genCallDefaultGetter`).
+    - The default getter lives in the companion of `In`, an object of the local class `Out`;
+      the backend reaches it through exactly one capture of `In`'s JS constructor, which a JS
+      class of a local class does not have, and asserts.
+    - `scivolo-js` refuses it (`tests/js/refused/jsclasslocalinnerdefaults.scala`).
+    - **Reproduce**: `scala-cli compile --server=false --scala 3.9.0 --js --js-version 1.22.0 bug.scala`
+
+      ```scala
+      import scala.scalajs.js
+
+      object Main {
+        def nested(): Any = {
+          class Out {
+            class In(val x: Int = 5) extends js.Object
+          }
+          val o = new Out
+          new o.In()
+        }
+
+        def main(args: Array[String]): Unit =
+          println(nested().asInstanceOf[js.Dynamic].x)
+      }
+      ```
+
+    - **Expected**: `5`.
+    - **Observed**: `java.lang.AssertionError: assertion failed: expected exactly one capture` at
+      `JSExportsGen.genCallDefaultGetter(JSExportsGen.scala:743)`.
 
 ## Own frontend: parser, symbols, typer
 
@@ -1540,7 +1593,14 @@ A program prints what its `.check` says, except where Scala.js prints otherwise 
 
 `scivolo-js --link fast|full` links with the `scala-js-ld` of the distribution (none on Linux
 arm64) as scala-cli does, with Scala.js's libraries and the IR checker on;
-`crates/js/tests/link.rs` runs `moderate` in both modes and has scala-cli `--js` compile and run
+`--module-kind` (`NoModule`, `CommonJSModule`, `ESModule`, scala-js-ld's `--moduleKind`) links a
+module, which needs no `main` method, as a script with top-level exports does; an ES module goes
+to `main.mjs` so that node loads it as one, and the module of each other `moduleID` of
+`@JSExportTopLevel` and of each `js.dynamicImport` (in a module only, as the linker requires) goes
+beside it. A link removes the files of the last link into its directory, listed in
+`.scala-js-ld.files` there, and refuses to overwrite any other file.
+`crates/js/tests/link.rs` runs `moderate` in both modes, has node `require` and `import`
+`tests/js/jsmodule` (top-level exports, `@JSImport` of a file beside it) and has scala-cli `--js` compile and run
 `tests/jvm/tastylib/user.scala` against the output directory of its library (in CI on macOS,
 where scala-cli is fetched). A construct the
 generator does not support is refused by name (`tests/js/refused`).

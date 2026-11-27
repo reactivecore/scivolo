@@ -22,6 +22,9 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use syntax::ast::Span;
 use tasty::{SymbolId, TypeId};
 
+/// The spare room `Tpd::shrink` keeps: one part in this many of the length.
+const SPARE_PART: usize = 16;
+
 pub struct Node {
     pub tree: Tree,
     pub span: Span,
@@ -82,6 +85,14 @@ impl Tpd {
 
     pub fn is_empty(&self) -> bool {
         self.nodes.is_empty()
+    }
+
+    /// Shrinks the capacity of the trees, lists and clauses to their length and a `SPARE_PART`
+    /// of it, for the trees a later phase adds.
+    pub fn shrink(&mut self) {
+        self.nodes.shrink_to(self.nodes.len() + self.nodes.len() / SPARE_PART);
+        self.lists.shrink_to(self.lists.len() + self.lists.len() / SPARE_PART);
+        self.clauses.shrink_to(self.clauses.len() + self.clauses.len() / SPARE_PART);
     }
 
     pub fn get(&self, id: TNodeId) -> &Node {

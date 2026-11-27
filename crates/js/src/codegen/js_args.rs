@@ -130,8 +130,12 @@ impl Gen<'_, '_> {
         }
     }
 
-    /// Tells whether `a` calls the getter of a default argument of a JS member.
+    /// Tells whether `a` calls the getter of a default argument of a JS member, or refers to a
+    /// local such a call was lifted to.
     pub fn is_js_default_param_call(&mut self, a: TNodeId) -> bool {
+        if let T::Ident { .. } = self.l.tpd.tree(a) {
+            return self.l.tpd.sym(a).is_some_and(|s| self.undefined_default_params.contains(&s));
+        }
         let T::Apply { fun, .. } = *self.l.tpd.tree(a) else { return false };
         let fun = self.called_fun(fun);
         self.l.tpd.sym(fun).is_some_and(|m| self.is_js_default_param(m))

@@ -31,7 +31,6 @@ impl Gen<'_, '_> {
         let target = self.l.tpd.sym(meth).expect("a closure's method");
         let env = self.l.tpd.items(env).to_vec();
         let kind = self.lambda_kind(t, tpt)?;
-        let xxl = kind == LambdaKind::Xxl;
         let static_ = self.l.u.symbol(target).flags.has(STATIC);
         let mut captures = Vec::new();
         if !static_ {
@@ -49,19 +48,20 @@ impl Gen<'_, '_> {
             captures.push(self.gen_expr(e)?);
         }
         let outer = std::mem::take(&mut self.locals);
-        let closure = self.gen_typed_closure(t, (target, static_, env.len()), captures, (xxl, &pos));
+        let closure = self.gen_typed_closure(t, (target, static_, env.len()), captures, (kind, &pos));
         self.locals = outer;
         let mut closure = closure?;
-        if kind == LambdaKind::ThisFunction && !closure.params.is_empty() {
-            let closure = this_function(closure, &pos);
+        let this_function = matches!(kind, LambdaKind::ThisFunction { .. });
+        if this_function && !closure.params.is_empty() {
+            let closure = this_function_of(closure, &pos);
             return Ok(Tree::new(TreeKind::Closure(Box::new(closure)), pos));
         }
-        if kind == LambdaKind::ThisFunction {
+        if this_function {
             let message =
                 "The SAM or apply method for a js.ThisFunction must have a leading non-varargs parameter";
             self.l.report_error(self.l.tpd.span(t), message);
         }
-        if matches!(kind, LambdaKind::Js | LambdaKind::ThisFunction) {
+        if matches!(kind, LambdaKind::Js { .. } | LambdaKind::ThisFunction { .. }) {
             closure.flags = ClosureFlags::ARROW;
             return Ok(Tree::new(TreeKind::Closure(Box::new(closure)), pos));
         }
@@ -69,7 +69,7 @@ impl Gen<'_, '_> {
         let fun = Tree::new(TreeKind::Closure(Box::new(closure)), pos.clone());
         let object = || ir(ClassName::new(sjsir::OBJECT_CLASS));
         let apply = ir(SimpleMethodName::new(names::nme::APPLY))?;
-        let (descriptor, name) = match xxl {
+        let (descriptor, name) = match kind == LambdaKind::Xxl {
             true => {
                 let descriptor = NewLambdaDescriptor {
                     super_class: object()?,
@@ -101,14 +101,16 @@ impl Gen<'_, '_> {
     }
 
     /// Generates the typed closure of lambda body `target` capturing `captures`, its receiver
-    /// first unless `static_`, then `env` values; its parameters are arrays for `FunctionXXL`.
+    /// first unless `static_`, then `env` values; its parameters are arrays for `FunctionXXL`, its
+    /// last parameter the rest parameter of a JS function with a repeated one.
     fn gen_typed_closure(
         &mut self,
         t: TNodeId,
         (target, static_, env): (SymbolId, bool, usize),
         capture_values: Vec<Tree>,
-        (xxl, pos): (bool, &Position),
+        (kind, pos): (LambdaKind, &Position),
     ) -> Result<Closure> {
+        let xxl = kind == LambdaKind::Xxl;
         let this_local = (!static_).then(|| self.locals.fresh(Some(THIS)));
         let def = self.gen_delambdafy_target(target, this_local.clone(), t)?;
         let mut params = self.with_receiver(def.args, this_local, target, pos)?;
@@ -127,17 +129,24 @@ impl Gen<'_, '_> {
                 mutable: false,
                 pos: pos.clone(),
             };
-            let value = self.unboxed(super::forwarders::param_ref(&p), tpe, pos)?;
+            let value = match kind.repeated() && formal.len() + 1 == types.len() {
+                true => self.gen_js_array_to_var_args(super::forwarders::param_ref(&p), pos)?,
+                false => self.unboxed(super::forwarders::param_ref(&p), tpe, pos)?,
+            };
             formal.push(p);
             stats.push(var_def(param, value, pos));
         }
+        let rest_param = match kind.repeated() {
+            true => formal.pop(),
+            false => None,
+        };
         let result = self.l.u.erased_method(target).1;
         stats.push(boxed(def.body.expect("a lambda's body"), &result, pos));
         Ok(Closure {
             flags: ClosureFlags::TYPED,
             capture_params: params,
             params: formal,
-            rest_param: None,
+            rest_param,
             result_type: Type::Any,
             body: Tree::block(stats, pos.clone()),
             capture_values,
@@ -147,7 +156,7 @@ impl Gen<'_, '_> {
 
 /// Turns typed `closure` of a `js.ThisFunction` at `pos` into a JS function whose `this` its first
 /// parameter stands for.
-fn this_function(mut closure: Closure, pos: &Position) -> Closure {
+fn this_function_of(mut closure: Closure, pos: &Position) -> Closure {
     let this_param = closure.params.remove(0);
     let at = this_param.pos.clone();
     let this =

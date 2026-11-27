@@ -3,13 +3,12 @@
 
 use crate::Typer;
 use crate::inlining::Lent;
-use crate::pickle::{ERROR_TYPE, FileAttributes, FileFacts, Pickled, QuoteSource, Refusal, pickle_file};
+use crate::pickle::Pickled;
+use crate::sbt::{Dependencies, ExtractApi, ExtractDependencies};
 use crate::tpd::TNodeId;
 use crate::{Fallback, Typed, Units};
-use rustc_hash::FxHashMap;
 use syntax::ast::Span;
 use syntax::diag::{Diagnostic, Level};
-use tasty::SymbolId;
 
 /// Adds the synthetic members of the classes of typed unit `root`, its files starting at the
 /// offsets given but the first and typed under the settings given (dotty's `SyntheticMembers` as
@@ -52,9 +51,7 @@ impl Units {
             typer.check_variances(root);
             self.note(&mut typer);
         }
-        if !self.typer_only {
-            self.expand(&mut typer, typed, files, &mut pickles);
-        }
+        let expanded = (!self.typer_only).then(|| self.expand(&mut typer, (typed, files), &mut pickles));
         if let Some(root) = self.kept_root(&mut typer, typed, files) {
             typer.check_macro_annotated();
             typer.check_forward_refs(root);
@@ -84,16 +81,26 @@ impl Units {
         if !self.typer_only {
             diags.items.append(&mut typer.erasure_diags.items);
         }
-        Ok(Typed { tpd: typer.tpd, root: typed, diags, pickles })
+        Ok(Typed { tpd: typer.tpd, root: typed, diags, pickles, dependencies: expanded.unwrap_or_default() })
     }
 
-    /// Flattens the spreads of the files of `files` not refused, adds their synthetic members,
-    /// pickles them into `pickles` and expands their inline calls.
-    fn expand(&mut self, typer: &mut Typer, typed: TNodeId, files: &[TNodeId], pickles: &mut Vec<Pickled>) {
+    /// Flattens the spreads of the files `at.1` of unit `at.0` not refused, adds their synthetic
+    /// members, pickles them into `out` and expands their inline calls; their dependencies if asked.
+    fn expand(
+        &mut self,
+        typer: &mut Typer,
+        at: (TNodeId, &[TNodeId]),
+        out: &mut Vec<Pickled>,
+    ) -> Dependencies {
+        let (typed, files) = at;
         if let Some(root) = self.kept_root(typer, typed, files)
             && !typer.spread_ctxs.is_empty()
         {
             typer.flatten_spreads(root);
+        }
+        let mut deps = self.zinc_dependencies.then(ExtractDependencies::default);
+        if let (Some(deps), Some(kept)) = (&mut deps, self.kept_files(typer, files)) {
+            deps.typed(typer, &kept);
         }
         if let Some(root) = self.kept_root(typer, typed, files) {
             let lent = (&mut *typer.u, &mut typer.tpd, &mut *typer.names, &mut *typer.fresh);
@@ -103,14 +110,24 @@ impl Units {
                 self.note(typer);
             }
         }
+        let mut apis = Vec::new();
         if let Some(kept) = self.kept_files(typer, files) {
-            self.pickle_files(typer, &kept, pickles);
+            let start = crate::timings::Started::now();
+            self.pickle_files(typer, &kept, out);
+            self.timings.add(crate::timings::Stage::Pickling, start);
+            if deps.is_some() {
+                apis = ExtractApi::default().run(typer, &kept);
+            }
         }
         if let Some(root) = self.kept_root(typer, typed, files) {
             let refusals = typer.with_inlining(false, |i| i.run_all(root));
             self.note(typer);
             self.refused.extend(refusals.into_iter().map(|(at, what)| (at, what.to_owned())));
         }
+        if let (Some(deps), Some(kept)) = (&mut deps, self.kept_files(typer, files)) {
+            deps.inlined(typer, &kept);
+        }
+        deps.map(|d| Dependencies { apis, ..d.finish(typer) }).unwrap_or_default()
     }
 
     /// Moves the typer's refusals into `refused`.
@@ -140,56 +157,4 @@ impl Units {
             false => root_package(typer, &kept),
         })
     }
-
-    /// Pickles the top-level classes of typed source files `files` into `out` if `tasty_sources`
-    /// is set; a refusal at each file refused, or in `unpickled` if set, none for an error type
-    /// while another file is refused or has type errors.
-    fn pickle_files(&mut self, typer: &mut Typer, files: &[TNodeId], out: &mut Vec<Pickled>) {
-        let Some(sources) = &self.tasty_sources else { return };
-        let others_fail = typer.diags.has_errors() || !self.refused.is_empty();
-        let documented =
-            typer.ast.doc_comments().filter_map(|(md, c)| Some((*typer.syms.by_tree.get(&md)?, c)));
-        let doc_comments: FxHashMap<SymbolId, Span> = documented.collect();
-        for &f in files {
-            let Err((at, what)) = pickle_one(typer, sources, f, (&doc_comments, out)) else { continue };
-            if what == ERROR_TYPE && others_fail {
-                continue;
-            }
-            let refusal = (at, format!("pickling {what} into TASTy"));
-            match &mut self.unpickled {
-                Some(unpickled) => unpickled.push(refusal),
-                None => self.refused.push(refusal),
-            }
-        }
-    }
-}
-
-/// Pickles the top-level classes of typed source file `f` of `sources` into `out`, with the doc
-/// comments of the definitions `doc_comments` has.
-fn pickle_one(
-    typer: &mut Typer,
-    sources: &[(syntax::source::SourceFile, syntax::source::Offset)],
-    f: TNodeId,
-    (doc_comments, out): (&FxHashMap<SymbolId, Span>, &mut Vec<Pickled>),
-) -> Result<(), (Span, Refusal)> {
-    let at = typer.tpd.span(f);
-    let index = typer.file_of(at);
-    typer.enter_file(index);
-    let Some((file, base)) = sources.get(index) else {
-        return Err((at, "a file without its source"));
-    };
-    let cfg = typer.file_cfgs.get(index);
-    let scala2 = cfg.map_or(typer.scala2, |c| c.source_version.is_scala2());
-    let compact_annotations = cfg.map_or(!scala2, |c| c.source_version.enables_compact_annotation());
-    let features = cfg.map_or(typer.features, |c| c.features);
-    let attributes =
-        FileAttributes { scala2, explicit_nulls: typer.explicit_nulls, features, compact_annotations };
-    let mut source = QuoteSource::of(file.tasty_path().to_owned(), file, *base);
-    source.others = sources.iter().filter(|(_, b)| b != base).map(|(f, b)| (f, *b)).collect();
-    let annotations = typer.with_child_annotations(f).map_err(|r| (at, r))?;
-    let cx = (&mut *typer.u, &mut typer.tpd, &mut *typer.names);
-    let facts = FileFacts { attributes, annotations: &annotations, doc_comments };
-    let pickled = pickle_file(cx, f, &source, facts);
-    out.extend(pickled.map_err(|(span, r)| (if typer.file_of(span) == index { span } else { at }, r))?);
-    Ok(())
 }

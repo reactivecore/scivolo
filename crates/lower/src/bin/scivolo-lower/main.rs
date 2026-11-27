@@ -139,7 +139,7 @@ fn main() {
             (nir.map(|(nir, diags)| (lowered(nir), diags)), Vec::new())
         }
         many => match lower::compile_isolated(&mut open, many, cfg, macros, (backend, nir_with_tasty)) {
-            Ok(Isolated { out, diags, refused, typings }) => {
+            Ok(Isolated { out, diags, refused, typings, .. }) => {
                 if leave_out_refused {
                     eprintln!("typings: {typings}");
                 }

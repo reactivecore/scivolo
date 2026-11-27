@@ -8,7 +8,7 @@
 
 use super::captures::dependencies;
 use super::lift_names::{Named, Pending, name_all};
-use super::lift_order::{append_in_order, class_path, class_stats};
+use super::lift_order::{append_in_order, class_path, class_stats, in_constructor, stat_key};
 use super::lifted::{Method, lift, methods};
 use super::proxy_names::name_late;
 use super::walk::children;
@@ -16,7 +16,7 @@ use crate::symbols::{has, is_static};
 use crate::{Lower, Result, unsupported};
 use names::nme;
 use rustc_hash::FxHashMap;
-use tasty::tags::{FIELDaccessor, LAZY, STATIC};
+use tasty::tags::STATIC;
 use tasty::{Kind, SymbolId};
 use typer::tpd::{TNodeId, Tree};
 
@@ -93,7 +93,7 @@ pub fn transform(l: &mut Lower, classes: &[TNodeId], mut pending: Pending) -> Re
         let (lifted, adapted) = lift(l, (c.td, c.class), &c.functions, &c.methods)?;
         deferred.extend(adapted);
         let path = class_path(l, c.td, classes);
-        let mut stat = 0;
+        let (mut stat, mut in_ctor) = (0, false);
         for def in lifted {
             let sym = l.tpd.sym(def);
             let owner = sym.and_then(|s| l.u.symbol(s).owner);
@@ -101,9 +101,9 @@ pub fn transform(l: &mut Lower, classes: &[TNodeId], mut pending: Pending) -> Re
                 return unsupported(l.tpd.span(def), "lifting into a class of another unit");
             };
             if let Some(i) = c.methods.iter().position(|m| Some(m.sym) == sym) {
-                stat = c.stat_of[i];
+                (stat, in_ctor) = (c.stat_of[i], c.functions[i].ctor);
             }
-            placed.push((td, [&path[..], &[stat]].concat(), def));
+            placed.push((td, [&path[..], &stat_key(in_ctor, stat)].concat(), def));
         }
     }
     append_in_order(l, placed);
@@ -132,8 +132,7 @@ fn prepare(
     let (mut functions, mut roots, mut in_static) = (Vec::new(), Vec::new(), Vec::new());
     let mut stat_of = Vec::new();
     for (i, &stat) in stats.iter().enumerate() {
-        let method = matches!((l.tpd.tree(stat), l.tpd.sym(stat)),
-            (Tree::DefDef { .. }, Some(s)) if !has(l.u, s, FIELDaccessor) || has(l.u, s, LAZY));
+        let in_ctor = in_constructor(l, stat);
         let first = functions.len();
         if l.tpd.sym(stat).is_some_and(|s| has(l.u, s, STATIC)) {
             in_static.push(first);
@@ -149,7 +148,7 @@ fn prepare(
         if in_static.last() == Some(&first) {
             in_static.extend(first + 1..functions.len());
         }
-        if !method {
+        if in_ctor {
             for f in &mut functions[first..] {
                 f.ctor = true;
             }

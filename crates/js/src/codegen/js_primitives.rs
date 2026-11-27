@@ -23,7 +23,17 @@ enum JsPrimitive {
     In,
     InstanceOf,
     Delete,
+    ForIn,
+    TryCatch,
     Debugger,
+    LinkTimeIf,
+    Async,
+    Await,
+    /// `` js.`new`.target ``.
+    NewTarget,
+    /// `` js.`import`(specifier) ``.
+    Import,
+    ImportMeta,
     Throw,
     WrapAsThrowable,
     UnwrapFromThrowable,
@@ -36,53 +46,59 @@ enum JsPrimitive {
     CreateJsClass,
     /// `runtime.withContextualJSClassValue(jsclass, inner)`.
     WithContextualJsClassValue,
+    /// `runtime.dynamicImport(thunk)`.
+    DynamicImport,
     /// A primitive this backend does not generate yet.
     Refused,
 }
 
 /// The Scala.js primitives: the object class and name of each method, and what it does.
-const PRIMITIVES: [(&str, &str, JsPrimitive); 29] = [
+const PRIMITIVES: [(&str, &str, JsPrimitive); 30] = [
     ("scala.scalajs.js.Dynamic$", "newInstance", JsPrimitive::DynNew),
     ("scala.scalajs.js.Array$", "apply", JsPrimitive::ArrCreate),
     ("scala.scalajs.js.package$", "typeOf", JsPrimitive::TypeOf),
     ("scala.scalajs.js.package$", "native", JsPrimitive::Native),
     ("scala.scalajs.js.package$", "constructorOf", JsPrimitive::Refused),
     ("scala.scalajs.js.ConstructorTag$", "materialize", JsPrimitive::Refused),
-    ("scala.scalajs.js.package$", "async", JsPrimitive::Refused),
-    ("scala.scalajs.js.package$", "await", JsPrimitive::Refused),
-    ("scala.scalajs.js.new$", "target", JsPrimitive::Refused),
-    ("scala.scalajs.js.import$", "apply", JsPrimitive::Refused),
-    ("scala.scalajs.js.import$", "meta", JsPrimitive::Refused),
+    ("scala.scalajs.js.package$", "async", JsPrimitive::Async),
+    ("scala.scalajs.js.package$", "await", JsPrimitive::Await),
+    ("scala.scalajs.js.package$", "dynamicImport", JsPrimitive::Refused),
+    ("scala.scalajs.js.new$", "target", JsPrimitive::NewTarget),
+    ("scala.scalajs.js.import$", "apply", JsPrimitive::Import),
+    ("scala.scalajs.js.import$", "meta", JsPrimitive::ImportMeta),
     ("scala.scalajs.runtime.package$", "constructorOf", JsPrimitive::ConstructorOf),
     ("scala.scalajs.runtime.package$", "createInnerJSClass", JsPrimitive::CreateJsClass),
     ("scala.scalajs.runtime.package$", "createLocalJSClass", JsPrimitive::CreateJsClass),
     ("scala.scalajs.runtime.package$", "withContextualJSClassValue", JsPrimitive::WithContextualJsClassValue),
-    ("scala.scalajs.runtime.package$", "dynamicImport", JsPrimitive::Refused),
+    ("scala.scalajs.runtime.package$", "dynamicImport", JsPrimitive::DynamicImport),
     ("scala.scalajs.js.special.package$", "strictEquals", JsPrimitive::StrictEq),
     ("scala.scalajs.js.special.package$", "in", JsPrimitive::In),
     ("scala.scalajs.js.special.package$", "instanceof", JsPrimitive::InstanceOf),
     ("scala.scalajs.js.special.package$", "delete", JsPrimitive::Delete),
-    ("scala.scalajs.js.special.package$", "forin", JsPrimitive::Refused),
+    ("scala.scalajs.js.special.package$", "forin", JsPrimitive::ForIn),
     ("scala.scalajs.js.special.package$", "throw", JsPrimitive::Throw),
-    ("scala.scalajs.js.special.package$", "tryCatch", JsPrimitive::Refused),
+    ("scala.scalajs.js.special.package$", "tryCatch", JsPrimitive::TryCatch),
     ("scala.scalajs.js.special.package$", "wrapAsThrowable", JsPrimitive::WrapAsThrowable),
     ("scala.scalajs.js.special.package$", "unwrapFromThrowable", JsPrimitive::UnwrapFromThrowable),
     ("scala.scalajs.js.special.package$", "debugger", JsPrimitive::Debugger),
     ("scala.scalajs.js.|$", "from", JsPrimitive::UnionFrom),
     ("scala.scalajs.js.|$", "fromTypeConstructor", JsPrimitive::UnionFrom),
-    ("scala.scalajs.LinkingInfo$", "linkTimeIf", JsPrimitive::Refused),
+    ("scala.scalajs.LinkingInfo$", "linkTimeIf", JsPrimitive::LinkTimeIf),
 ];
 
 /// The class `typeof` gives an instance of.
 const STRING_CLASS: &str = "java.lang.String";
 /// dotty's error on `js.native` outside a facade type.
 const NATIVE_OUTSIDE_FACADE: &str = "js.native may only be used as stub implementation in facade types";
+/// dotty's error on `js.new.target` outside the constructor of a JS class.
+const ILLEGAL_NEW_TARGET: &str = "Illegal use of js.`new`.target.\nIt can only be used in the constructor of a JS class, as a statement or in the rhs of a val or var.\nIt cannot be used inside a lambda or by-name parameter, nor in any other location.";
 
 impl Gen<'_, '_> {
     /// Generates call `t` if it calls a Scala.js primitive (dotty's `genJSPrimitive`); `None`
-    /// for another call. `js.native` outside a facade is dotty's error. Refuses the primitives
-    /// of JS classes, `async`, imports, `forin`, `tryCatch` and `linkTimeIf`.
-    pub fn gen_js_primitive(&mut self, t: TNodeId) -> Result<Option<Tree>> {
+    /// for another call, `stat` if it is a statement. `js.native` outside a facade and
+    /// `js.new.target` outside the constructor of a JS class are dotty's errors. Refuses the
+    /// calls `PrepJSInterop` rewrites, left unrewritten.
+    pub fn gen_js_primitive(&mut self, t: TNodeId, stat: bool) -> Result<Option<Tree>> {
         let T::Apply { fun, args } = *self.l.tpd.tree(t) else { return Ok(None) };
         let fun = self.called_fun(fun);
         let Some(m) = self.l.tpd.sym(fun) else { return Ok(None) };
@@ -119,7 +135,12 @@ impl Gen<'_, '_> {
                     (Box::new(self.gen_expr(args[0])?), Box::new(self.gen_expr(args[1])?));
                 tree(TreeKind::JsDelete { qualifier, item })
             }
+            JsPrimitive::ForIn => self.gen_for_in(&args, &pos)?,
+            JsPrimitive::TryCatch => self.gen_js_try_catch(&args, &pos)?,
             JsPrimitive::Debugger => tree(TreeKind::Debugger),
+            JsPrimitive::LinkTimeIf => self.gen_link_time_if(t, &args, stat)?,
+            JsPrimitive::Async => self.gen_async(args[0], at, &pos)?,
+            JsPrimitive::Await => self.gen_await(&args, at, &pos)?,
             JsPrimitive::Throw => unary(UnaryOp::Throw, self.gen_expr(args[0])?, &pos),
             JsPrimitive::WrapAsThrowable => unary(UnaryOp::WrapAsThrowable, self.gen_expr(args[0])?, &pos),
             JsPrimitive::UnwrapFromThrowable => {
@@ -136,6 +157,17 @@ impl Gen<'_, '_> {
                 self.contextual_js_class = outer;
                 inner?
             }
+            JsPrimitive::Import => tree(TreeKind::JsImportCall(Box::new(self.gen_expr(args[0])?))),
+            JsPrimitive::ImportMeta => tree(TreeKind::JsImportMeta),
+            JsPrimitive::NewTarget => {
+                let in_js_ctor = self.method.is_some_and(|m| self.is_class_constructor(m))
+                    && self.class.is_some_and(|c| self.is_non_native_js_class(c));
+                if !in_js_ctor {
+                    self.l.report_error(at, ILLEGAL_NEW_TARGET);
+                }
+                tree(TreeKind::JsNewTarget)
+            }
+            JsPrimitive::DynamicImport => self.gen_dynamic_import(args[0], &pos)?,
             JsPrimitive::Refused => {
                 let name = self.l.u.symbol(m).name.clone();
                 return unsupported(at, format!("the Scala.js primitive `{name}`"));

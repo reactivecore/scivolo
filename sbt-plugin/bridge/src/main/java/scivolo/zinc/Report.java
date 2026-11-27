@@ -1,16 +1,22 @@
 package scivolo.zinc;
 
 import java.io.IOException;
+import java.net.URISyntaxException;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import xsbti.AnalysisCallback;
 import xsbti.PathBasedFile;
 import xsbti.Problem;
 import xsbti.Severity;
+import xsbti.UseScope;
 import xsbti.VirtualFile;
+import xsbti.api.DependencyContext;
 
 /** Reads the report scivolo-jvm writes with `--report` (described in its `report.rs`). */
 final class Report {
@@ -38,10 +44,23 @@ final class Report {
         api.addDef(f);
         continue;
       }
+      if (f.get(0).equals("name") && api != null) {
+        api.addName(f);
+        continue;
+      }
       reportApi(api, invocation, callback);
       api = null;
       VirtualFile source = f.size() > 2 ? invocation.sources.get(f.get(2)) : null;
       switch (f.get(0)) {
+        case "dep":
+          callback.classDependency(f.get(3), f.get(1), DependencyContext.valueOf(f.get(2)));
+          break;
+        case "binary":
+          binary(f, invocation, callback);
+          break;
+        case "use":
+          callback.usedName(f.get(1), f.get(2), scopes(f.get(3)));
+          break;
         case "class":
           if (source != null && f.size() > 4) {
             callback.generatedNonLocalClass(source, out.resolve(f.get(1)), f.get(3), f.get(4));
@@ -65,6 +84,38 @@ final class Report {
       }
     }
     reportApi(api, invocation, callback);
+  }
+
+  /**
+   * Reports the dependency of `binary` record `f` (source, from, context, binary name, entry) on a
+   * class of the class path to `callback`; a JDK class's entry, empty in the record, as the class
+   * file in the JDK's `jrt:` file system, as dotty gives it.
+   */
+  private static void binary(List<String> f, Invocation invocation, AnalysisCallback callback) {
+    VirtualFile source = invocation.sources.get(f.get(1));
+    Path entry = f.get(5).isEmpty() ? jdkClassFile(f.get(4)) : Paths.get(f.get(5));
+    if (source != null && entry != null) {
+      callback.binaryDependency(entry, f.get(4), f.get(2), source, DependencyContext.valueOf(f.get(3)));
+    }
+  }
+
+  /** The class file of JDK class `binaryName` in the `jrt:` file system, if this JDK has it. */
+  private static Path jdkClassFile(String binaryName) {
+    URL url = ClassLoader.getSystemResource(binaryName.replace('.', '/') + ".class");
+    try {
+      return url == null || !url.getProtocol().equals("jrt") ? null : Paths.get(url.toURI());
+    } catch (URISyntaxException | RuntimeException e) {
+      return null;
+    }
+  }
+
+  /** The use scopes of list field `field`. */
+  private static EnumSet<UseScope> scopes(String field) {
+    EnumSet<UseScope> out = EnumSet.noneOf(UseScope.class);
+    for (String s : field.split("\n")) {
+      out.add(UseScope.valueOf(s));
+    }
+    return out;
   }
 
   /** Reports class API `api`, if any, of a source Zinc passed to `callback`. */

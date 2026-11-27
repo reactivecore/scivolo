@@ -121,7 +121,7 @@ pub fn check_duplicates(l: &mut Lower, (sym, at): (SymbolId, Span), infos: &[Exp
     if l.u.symbol(sym).kind == Kind::Def {
         return;
     }
-    let Some(first) = infos.iter().position(|i| i.destination == Destination::Static) else { return };
+    let Some(first) = infos.iter().rposition(|i| i.destination == Destination::Static) else { return };
     for (k, i) in infos.iter().enumerate() {
         match i.destination {
             Destination::Static if k != first => report(l, i.span, STATIC_TWICE),
@@ -143,7 +143,7 @@ pub fn check_static_fields_first(l: &mut Lower, stats: &[TNodeId]) {
                     if seen {
                         report(l, l.tpd.span(stat), STATIC_ORDER);
                     }
-                } else if !l.u.symbol(f).flags.has(LAZY) {
+                } else if !l.u.symbol(f).flags.has(LAZY) && !l.u.is_module(f) {
                     seen = true;
                 }
             }

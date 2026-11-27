@@ -83,7 +83,12 @@ pub fn run_all(mut session: Session) -> Result<(), String> {
 
 /// Runs `run` on a thread with a large stack; skipped outside CI if its libraries are missing.
 pub fn check(run: fn() -> Result<(), String>) {
-    let run = std::thread::Builder::new().stack_size(1 << 30).spawn(run).unwrap().join().unwrap();
+    let run = std::thread::Builder::new()
+        .stack_size(typer::workers::WORKER_STACK)
+        .spawn(run)
+        .unwrap()
+        .join()
+        .unwrap();
     match run {
         Err(e) if missing(&e) && std::env::var_os("CI").is_none() => eprintln!("skipped: {e}"),
         run => run.unwrap(),

@@ -25,9 +25,9 @@ pub const JS_CLASS_FIELD_SUFFIX: &str = "$jsname";
 /// `ExplicitJSClasses`): before each JS class `C` of a Scala class, a field `C$jsname` of
 /// `runtime.createInnerJSClass(classOf[C], js.constructorOf[Parent])` at the end of the member
 /// before; after each local one a local of its value (`add_locals`); each `new` of one wrapped
-/// in `runtime.withContextualJSClassValue(value, …)`. Refuses a JS class in a trait, a JS class
-/// or a JS object, a generic local JS class, and a `new` of an inner JS class of a prefix that is
-/// no path or of a local one in itself.
+/// in `runtime.withContextualJSClassValue(value, …)`; a trait with one gets initialization.
+/// Refuses a JS class in a JS class or a JS object, a generic local JS class, and a `new` of an
+/// inner JS class of a prefix that is no path or of a local one in itself.
 pub fn transform(l: &mut Lower, root: TNodeId) -> Result<()> {
     let templates = l.tpd.fold(Vec::new(), root, &mut |mut out, t| {
         if let Some(c) = l.tpd.sym(t).filter(|_| matches!(l.tpd.tree(t), Tree::TypeDef { .. }))
@@ -72,7 +72,7 @@ fn add_fields(l: &mut Lower, td: TNodeId, class: SymbolId) -> Result<()> {
         match inner {
             Some(c) if is_inner_js_class(l, c) || static_js && js_class_of(l, c) => {
                 if l.u.is_trait(class) {
-                    return unsupported(l.tpd.span(stat), "a JS class in a trait on Scala.js");
+                    l.u.set_inits(class);
                 }
                 let accessor = |l: &Lower, p: TNodeId| l.tpd.sym(p).is_some_and(|s| is_param_accessor(l, s));
                 let previous = out.iter().rev().find(|&&p| !accessor(l, p)).map(|&p| l.tpd.span(p));

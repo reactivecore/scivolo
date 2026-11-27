@@ -63,9 +63,6 @@ pub fn wrap_news(l: &mut Lower, root: TNodeId, locals: &LocalClassValues) -> Res
             None if is_nested_js_object(l, class) => {
                 let parent_tpe = l.u.parents(class).first().copied().expect("a parent");
                 let parent = l.class_of(parent_tpe).expect("a parent class");
-                if l.u.symbol(class).owner.is_some_and(|o| is_js_type(l, o)) {
-                    return unsupported(at, "a nested JS object in a JS type on Scala.js");
-                }
                 match nested_class_value(l, parent_tpe, locals, start) {
                     Some(value) => value,
                     None if is_inner_js_class(l, parent) || l.u.is_local(parent) => {
@@ -154,7 +151,7 @@ fn path_tree(l: &mut Lower, t: TypeId, span: Span) -> Option<TNodeId> {
             Some(l.this(class, span))
         }
         Type::Sym(prefix, s) if l.u.symbol(s).kind.is_term() => {
-            let qual = prefix.filter(|&p| !matches!(l.u.ty(p), Type::NoPrefix | Type::Package(_)));
+            let qual = prefix.filter(|&p| !is_package_prefix(l, p));
             match qual {
                 Some(p) if !l.u.is_local(s) => {
                     let qual = path_tree(l, p, span)?;
@@ -164,6 +161,15 @@ fn path_tree(l: &mut Lower, t: TypeId, span: Span) -> Option<TNodeId> {
             }
         }
         _ => None,
+    }
+}
+
+/// Tells whether prefix `t` is none or a package, also as `p.this`.
+fn is_package_prefix(l: &Lower, t: TypeId) -> bool {
+    match *l.u.ty(t) {
+        Type::NoPrefix | Type::Package(_) => true,
+        Type::This(c) => matches!(l.u.ty(c), Type::Package(_)),
+        _ => false,
     }
 }
 

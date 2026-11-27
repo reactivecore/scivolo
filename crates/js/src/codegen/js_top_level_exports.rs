@@ -3,9 +3,9 @@
 //! The top-level exports of classes and objects (dotty's `genTopLevelExports`,
 //! `topLevelExportsOf`).
 
+use super::Gen;
 use super::hash_order::{case_class_hash, hash_map_order, string_hash};
 use super::js_exports::Members;
-use super::{Gen, unsupported};
 use lower::{DEFAULT_MODULE_ID, JS_EXPORT_TOP_LEVEL, Result, annotations_of};
 use names::name_kinds::SETTER_SUFFIX;
 use sjsir::{TopLevelExportDef, TopLevelExportKind};
@@ -27,12 +27,15 @@ impl Gen<'_, '_> {
         (class, td): (SymbolId, TNodeId),
         members: &Members,
     ) -> Result<Vec<TopLevelExportDef>> {
-        let mut groups: Vec<((String, String), Span, Members)> = Vec::new();
+        let mut groups: Vec<((String, String), Vec<Span>, Members)> = Vec::new();
         for (sym, def) in std::iter::once((class, td)).chain(members.iter().copied()) {
             for (key, at) in self.top_level_exports_of(class, sym) {
                 match groups.iter_mut().find(|(k, ..)| *k == key) {
-                    Some((.., alts)) => alts.push((sym, def)),
-                    None => groups.push((key, at, vec![(sym, def)])),
+                    Some((_, spans, alts)) => {
+                        spans.push(at);
+                        alts.push((sym, def));
+                    }
+                    None => groups.push((key, vec![at], vec![(sym, def)])),
                 }
             }
         }
@@ -42,8 +45,11 @@ impl Gen<'_, '_> {
         });
 
         let mut out = Vec::new();
-        for ((module_id, js_name), at, alts) in hash_map_order(keyed.collect()) {
-            let first = alts[0].0;
+        for ((module_id, js_name), spans, alts) in hash_map_order(keyed.collect()) {
+            if !self.check_same_kind(&spans, &alts) {
+                continue;
+            }
+            let (at, first) = (spans[0], alts[0].0);
             let export_name = js_name.as_str().into();
             let kind = if self.l.u.is_static_module(first) {
                 TopLevelExportKind::Module { export_name }
@@ -54,10 +60,6 @@ impl Gen<'_, '_> {
                 let field = self.backing_field(first).unwrap_or(first);
                 TopLevelExportKind::Field { export_name, field: self.field_ident(field, &pos)? }
             } else {
-                if alts.iter().any(|&(s, _)| self.l.u.symbol(s).kind != Kind::Def) {
-                    let message = "a @JSExportTopLevel of a field and a method of one name on Scala.js";
-                    return unsupported(at, message);
-                }
                 let outer = std::mem::take(&mut self.locals);
                 let method = self.gen_export_method(&js_name, &alts, true);
                 self.locals = outer;

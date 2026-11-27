@@ -245,6 +245,13 @@ bench-compile codebase="all" runs="3": fetch-libs fetch-scala-native
     cargo build -q --release -p scivolo-jvm -p scivolo-lower
     python3 scripts/bench_compile.py '{{ codebase }}' '{{ runs }}'
 
+# Compile each program of tests/jvm with scivolo-jvm on 1, 2 and 8 threads and require the same
+# exit status, stderr and output bytes (ADR 0147); `compiler` also Scala 3's compiler as
+# bench-compile compiles it. Work files under tmp/par-check.
+par-check *args: fetch-libs
+    cargo build -q --release -p scivolo-jvm
+    python3 scripts/par_check.py {{ args }}
+
 # Run test program `name` with call and instruction counts on stderr (`SCIVOLO_PROFILE`).
 vm-profile name *args: release
     SCIVOLO_PROFILE=1 target/release/scivolo --cp tests/programs/{{ name }} {{ name }} {{ args }}
@@ -633,6 +640,24 @@ jvm-fixture file:
     scala-cli --power compile -S 3.9.0 --server=false --quiet --workspace tmp/jvm/$n/ws \
         -O -sourceroot -O {{ justfile_directory() }} -d tmp/jvm/$n/ref {{ file }}
 
+# Record the dependencies and used names dotty 3.9.0 reports to sbt's Zinc for the sources of
+# each directory of tests/zinc (default: all) into its expected.tsv, as scivolo-jvm's
+# `--zinc-api` records; the sources of its `lib` directory compiled before, on the class path.
+zinc-deps-record *cases:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cases="{{ cases }}"; [ -z "$cases" ] && cases=$(ls tests/zinc)
+    for c in $cases; do
+        files=$(find tests/zinc/$c -maxdepth 1 \( -name '*.scala' -o -name '*.java' \) | sort)
+        rm -rf tmp/zinc-deps/$c; mkdir -p tmp/zinc-deps/$c/out tmp/zinc-deps/$c/lib
+        if [ -d tests/zinc/$c/lib ]; then
+            scala-cli --power compile -S 3.9.0 --server=false --quiet --workspace tmp/zinc-deps/ws \
+                -d tmp/zinc-deps/$c/lib tests/zinc/$c/lib
+        fi
+        scala-cli --power run --server=false --quiet --workspace tmp/zinc-deps/ws scripts/zinc-deps/Record.scala \
+            -- tests/zinc/$c/expected.tsv -usejavacp -cp tmp/zinc-deps/$c/lib -d tmp/zinc-deps/$c/out $files
+    done
+
 # Compile a Scala file with scivolo-jvm into tmp/jvm/<file name>/out.
 jvm-build file:
     cargo build -q --release -p scivolo-jvm
@@ -672,12 +697,13 @@ js-expect name:
     rsync -a -m --include='*/' --include='*.sjsir' --exclude='*' tmp/js/{{ name }}/ref/ tests/js/{{ name }}/sjsir/
 
 # Compile a Scala file, or the Scala files of a directory, with scivolo-js into
-# tmp/js/<file or directory name>/out.
+# tmp/js/<file or directory name>/out, against the jars of ref/libs its `<name>.cp` lists.
 js-build file:
     cargo build -q --release -p scivolo-js
     n=$(basename {{ file }} .scala); rm -rf tmp/js/$n/out; \
-    if [ -d {{ file }} ]; then fs=$(ls {{ file }}/*.scala); else fs={{ file }}; fi; \
-    target/release/scivolo-js -d tmp/js/$n/out $fs
+    if [ -d {{ file }} ]; then fs=$(ls {{ file }}/*.scala); cp={{ file }}/$n.cp; else fs={{ file }}; cp=$(dirname {{ file }})/$n.cp; fi; \
+    jars=$([ -f $cp ] && sed 's|^|--cp ref/libs/|' $cp || true); \
+    target/release/scivolo-js $jars -d tmp/js/$n/out $fs
 
 # Compare the Scala.js IR of js-build with js-fixture's, byte for byte, and print the printed
 # IR's differences; fails on a difference.
@@ -721,6 +747,13 @@ js-run file main mode="fast": (js-link file main mode)
         if [ -d "$f" ]; then check="$f/$(basename "$f").check"; else check="${f%.scala}.check"; fi
     fi
     node tmp/js/$n/js/main.js | diff - "$check"
+
+# Compile dotty's tests/neg-scalajs (names containing `filter`; fetched into
+# ref/scala3-tests/neg-scalajs) with scivolo-js and compare its errors with their `// error`
+# markers and `.check` files; results in tmp/js/neg-scalajs/results.tsv.
+neg-scalajs-report filter="": fetch-libs
+    cargo build -q --release -p scivolo-js
+    python3 scripts/neg_scalajs.py ref/scala3-tests/neg-scalajs target/release/scivolo-js '{{ filter }}'
 
 # Compile dotty's tests/run (names containing `filter`) with scivolo-js, honouring their
 # `// scalajs:` markers, link them in `mode` (fast or full), run them under node and compare with

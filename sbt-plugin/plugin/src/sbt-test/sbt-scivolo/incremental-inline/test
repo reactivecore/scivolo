@@ -1,0 +1,10 @@
+# A changed inline body recompiles the files that inline it; the program sees the new body.
+> compile
+$ exists target/scala-3.9.0/classes/inc/B.class
+$ sleep 1100
+$ touch target/marker
+$ copy-file changes/A.scala src/main/scala/inc/A.scala
+> compile
+$ newer target/scala-3.9.0/classes/inc/B$.class target/marker
+> run
+> checkTwice

@@ -4,9 +4,12 @@
 //! and of the exported JS members of Scala classes, which dotty takes from hash sets of member
 //! names. Runs each under node against its `.check`:
 //! together with the others (`together`), or, when it lists module kinds in `.modules` or is one of
-//! `ALONE`, linked alone with scala-js-ld to each module kind. Requires the programs of
+//! `ALONE`, linked alone with scala-js-ld to each module kind, for the ECMAScript version its
+//! `.esversion` names if it has one, beside its JavaScript files, which may load it as a module
+//! instead of its `main` method. Requires the programs of
 //! `tests/js/refused` refused as their first line says.
 
+mod neg;
 mod together;
 
 use std::collections::BTreeMap;
@@ -25,8 +28,17 @@ const MAIN_METHOD: &str = "main;[Ljava.lang.String;V";
 /// The longest a compile, link or run of a test program may take.
 const TIMEOUT: Duration = Duration::from_secs(30);
 /// The programs linked and run alone, though they list no module kinds: those whose output names
-/// their classes, and `jsfunctions`, which prints after its `main` returned.
-const ALONE: &[&str] = &["javaenums", "jsfunctions", "jsvalueboundary", "valueclass"];
+/// their classes, `jsfunctions` and `junit`, which print after their `main` returned, and
+/// `reflectivebootstrapper`, which looks its classes up by name.
+const ALONE: &[&str] = &[
+    "classofpos",
+    "javaenums",
+    "jsfunctions",
+    "jsvalueboundary",
+    "junit",
+    "reflectivebootstrapper",
+    "valueclass",
+];
 /// The interval at which a running subprocess is polled.
 const POLL: Duration = Duration::from_millis(20);
 /// The start of the first line of a refused program, followed by the refusal it expects.
@@ -49,6 +61,8 @@ const LINKER: &str = "scala-js-ld";
 const NO_MODULE: &str = "NoModule";
 /// The module kind whose output node runs as an ES module, from a `.mjs` file.
 const ES_MODULE: &str = "ESModule";
+/// The extensions of the JavaScript files of a program's directory, copied beside its linked module.
+const JS_EXTENSIONS: &[&str] = &["js", "cjs", "mjs"];
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -125,13 +139,29 @@ fn sources(name: &str) -> Vec<PathBuf> {
     if own.is_empty() { scala_files(&Path::new("tests/jvm").join(name)) } else { own }
 }
 
+/// Lists the jars of `ref/libs` program `name` is compiled against beyond the standard ones: the
+/// lines of `tests/js/<name>/<name>.cp`, as its `//> using dep` directives name them for dotty.
+fn classpath(name: &str) -> Vec<PathBuf> {
+    listed_jars(&root().join("tests/js").join(name).join(format!("{name}.cp")))
+}
+
+/// Lists the jars of `ref/libs` named by the lines of `file`, if it exists.
+fn listed_jars(file: &Path) -> Vec<PathBuf> {
+    let jars = std::fs::read_to_string(file).unwrap_or_default();
+    jars.lines().map(|jar| root().join("ref/libs").join(jar)).collect()
+}
+
 /// Compiles `sources` with scivolo-js from the repository root, as dotty compiled them, into
-/// `tmp/js-test/<out>`; a refusal gives its error output.
-fn compile(sources: &[PathBuf], out: &str) -> Result<PathBuf, String> {
+/// `tmp/js-test/<out>`, against the jars `cp`; a refusal gives its error output.
+fn compile(sources: &[PathBuf], out: &str, cp: &[PathBuf]) -> Result<PathBuf, String> {
     let out = Path::new("tmp/js-test").join(out);
     let _ = std::fs::remove_dir_all(root().join(&out));
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_scivolo-js"));
-    cmd.current_dir(root()).arg("-d").arg(&out).args(sources);
+    cmd.current_dir(root());
+    for jar in cp {
+        cmd.arg("--cp").arg(jar);
+    }
+    cmd.arg("-d").arg(&out).args(sources);
     let run = output(&mut cmd, "scivolo-js")?;
     match run.status.success() {
         true => Ok(root().join(out)),
@@ -210,13 +240,17 @@ fn ir_difference(name: &str, out: &Path) -> Option<String> {
     None
 }
 
-/// Lists the directories of `tests/js` but `refused` and `users`, each with whether it holds
-/// dotty's IR.
+/// Lists the directories of `tests/js` but `refused`, `neg` and `users`, each with whether it
+/// holds dotty's IR.
 fn program_dirs() -> Vec<(String, bool)> {
     let entries = std::fs::read_dir(root().join("tests/js")).expect("tests/js");
     let mut out: Vec<(String, bool)> = entries
         .map(|e| e.expect("a directory entry").path())
-        .filter(|p| p.is_dir() && p.file_name().is_some_and(|n| n != REFUSED && n != USERS))
+        .filter(|p| {
+            p.is_dir()
+                && p.file_name()
+                    .is_some_and(|n| ![REFUSED, neg::NEG, USERS].contains(&n.to_str().unwrap_or_default()))
+        })
         .map(|p| (p.file_name().expect("a name").to_string_lossy().into_owned(), p.join("sjsir").is_dir()))
         .collect();
     out.sort();
@@ -252,9 +286,20 @@ fn in_parallel<T: Sync, R: Send>(items: &[T], check: impl Fn(&T) -> R + Sync) ->
     results.into_iter().map(|(_, r)| r).collect()
 }
 
-/// Tells whether program `name` is linked and run alone: it lists module kinds or is one of `ALONE`.
+/// Tells whether program `name` is linked and run alone: it lists module kinds, names an
+/// ECMAScript version or is one of `ALONE`.
 fn runs_alone(name: &str) -> bool {
-    ALONE.contains(&name) || root().join("tests/js").join(name).join(format!("{name}.modules")).exists()
+    let dir = root().join("tests/js").join(name);
+    ALONE.contains(&name)
+        || dir.join(format!("{name}.modules")).exists()
+        || dir.join(format!("{name}.esversion")).exists()
+}
+
+/// Reads the ECMAScript version program `name` is linked for, the line of
+/// `tests/js/<name>/<name>.esversion`, if there is one.
+fn es_version(name: &str) -> Option<String> {
+    let file = root().join("tests/js").join(name).join(format!("{name}.esversion"));
+    std::fs::read_to_string(file).ok().map(|v| v.trim().to_owned())
 }
 
 /// How program `name` differs from dotty's, and the class of its `main` when it is to run
@@ -267,7 +312,7 @@ struct Compiled {
 /// Describes how program `name` differs from dotty's: its IR, and, with `linker`, how it runs
 /// under node when it runs alone.
 fn program_differences(name: &str, linker: Option<&Linker>) -> Compiled {
-    let out = match compile(&sources(name), name) {
+    let out = match compile(&sources(name), name, &classpath(name)) {
         Ok(out) => out,
         Err(e) => return Compiled { differences: vec![format!("{name}: refused: {e}")], together: None },
     };
@@ -319,7 +364,8 @@ fn programs_beyond_scala_js_support_are_refused() {
             failures.push(format!("{name}: no `{REFUSAL_COMMENT}` first line"));
             continue;
         };
-        match compile(std::slice::from_ref(&source), &format!("{REFUSED}/{name}")) {
+        let cp = listed_jars(&root().join(source.with_extension("cp")));
+        match compile(std::slice::from_ref(&source), &format!("{REFUSED}/{name}"), &cp) {
             Ok(_) => failures.push(format!("{name}: compiled")),
             Err(e) if e.contains(refusal) && !e.contains("panicked") => {}
             Err(e) => failures.push(format!("{name}: expected `{refusal}`, got: {e}")),
@@ -375,23 +421,51 @@ fn module_kinds(name: &str) -> Vec<String> {
     }
 }
 
+/// Copies the JavaScript files of `tests/js/<name>` (`.js`, `.cjs`, `.mjs`) into directory `js`.
+fn copy_js_files(name: &str, js: &Path) {
+    let dir = root().join("tests/js").join(name);
+    for entry in std::fs::read_dir(&dir).expect("the program's directory") {
+        let path = entry.expect("a directory entry").path();
+        if path.extension().is_some_and(|e| JS_EXTENSIONS.iter().any(|x| e == *x)) {
+            std::fs::copy(&path, js.join(path.file_name().expect("a name"))).expect("copying a JS file");
+        }
+    }
+}
+
 /// Links program `name`'s IR in `out` with scala-js-ld `ld` and `libs` to module kind `kind`, runs
 /// it under node and describes how it fails or how its output differs from its `.check`, if it does.
+/// A program with a JavaScript file of its name for the kind's extension (`.js`, `.mjs` for an ES
+/// module) runs as that file, which loads the linked module from `./main.js` (`./main.mjs`); it needs
+/// no `main` method.
 fn run_difference(ld: &Path, libs: &[PathBuf], name: &str, out: &Path, kind: &str) -> Option<String> {
-    let Some(main) = main_class(out) else { return Some(format!("{name}: no main method")) };
     let js = root().join("tmp/js-test/run").join(name).join(kind);
     let _ = std::fs::remove_dir_all(&js);
     std::fs::create_dir_all(&js).expect("the output directory");
-    let file = match kind {
-        ES_MODULE => "main.mjs",
-        _ => "main.js",
+    let extension = match kind {
+        ES_MODULE => "mjs",
+        _ => "js",
     };
+    let (file, driver) = (format!("main.{extension}"), format!("{name}.{extension}"));
+    let has_driver = root().join("tests/js").join(name).join(&driver).exists();
+    let run_file = if has_driver { driver } else { file.clone() };
+    let main = main_class(out);
+    if main.is_none() && run_file == file {
+        return Some(format!("{name}: no main method"));
+    }
     let mut link = Command::new(ld);
-    link.args(["-q", "-c", "--noStdlib", "-n", "-z"])
-        .arg(&js)
-        .args(["-k", kind, "--jsFilePattern", &file.replace("main", "%s")])
-        .args(["-mm", &format!("{main}.main")])
-        .arg(out);
+    link.args(["-q", "-c", "--noStdlib", "-n", "-z"]).arg(&js).args([
+        "-k",
+        kind,
+        "--jsFilePattern",
+        &format!("%s.{extension}"),
+    ]);
+    if let Some(main) = main {
+        link.args(["-mm", &format!("{main}.main")]);
+    }
+    if let Some(version) = es_version(name) {
+        link.args(["--esVersion", &version]);
+    }
+    link.arg(out);
     match output(link.args(libs), "scala-js-ld") {
         Ok(link) if link.status.success() => {}
         Ok(link) => {
@@ -399,7 +473,8 @@ fn run_difference(ld: &Path, libs: &[PathBuf], name: &str, out: &Path, kind: &st
         }
         Err(e) => return Some(format!("{name}: {e}")),
     }
-    let run = match output(Command::new("node").arg(js.join(file)), "node") {
+    copy_js_files(name, &js);
+    let run = match output(Command::new("node").arg(js.join(run_file)), "node") {
         Ok(run) => run,
         Err(e) => return Some(format!("{name}: {e}")),
     };

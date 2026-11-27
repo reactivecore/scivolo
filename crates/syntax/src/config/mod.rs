@@ -123,6 +123,8 @@ pub struct Config {
     pub force_forwarders: bool,
     /// `-rewrite`.
     pub rewrite: bool,
+    /// The dependencies sbt's Zinc reads are extracted (dotty's `runZincPhases`).
+    pub zinc: bool,
 }
 
 impl Default for Config {
@@ -142,6 +144,7 @@ impl Default for Config {
             interactive: false,
             force_forwarders: true,
             rewrite: false,
+            zinc: false,
         }
     }
 }

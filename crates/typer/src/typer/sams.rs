@@ -78,6 +78,14 @@ impl Typer<'_> {
         Ok(Some(Sam { params, result, parent, clause: (binder, names, method) }))
     }
 
+    /// Tells whether single abstract method type `parent`, a `Sam`'s, is a Java class, from a
+    /// class file or Java source, whose method `method` has a repeated parameter; its function
+    /// type takes an `Array` (dotty's `toFunctionType(isJava = samParent.classSymbol.is(JavaDefined))`).
+    pub fn is_java_varargs_sam(&mut self, parent: TypeId, method: SymbolId) -> bool {
+        let Some(c) = self.u.class_symbol(parent) else { return false };
+        self.u.is_java_defined(c) && self.u.has_repeated_param(method)
+    }
+
     /// The single abstract method of class `c`, a trait or abstract class neither final nor
     /// sealed; `apply` of `PartialFunction`.
     pub fn sam_method(&mut self, c: SymbolId) -> Option<SymbolId> {

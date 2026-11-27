@@ -1,0 +1,101 @@
+binary	tests/zinc/mirrors/Data.scala	mir.Animal	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/mirrors/Data.scala	mir.Animal	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/mirrors/Data.scala	mir.Animal	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/mirrors/Data.scala	mir.Cat	DependencyByInheritance	java.io.Serializable	jdk
+binary	tests/zinc/mirrors/Data.scala	mir.Cat	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/mirrors/Data.scala	mir.Cat	DependencyByInheritance	scala.Product	scala-library-3.9.0.jar
+binary	tests/zinc/mirrors/Data.scala	mir.Cat	DependencyByMemberRef	java.io.Serializable	jdk
+binary	tests/zinc/mirrors/Data.scala	mir.Cat	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/mirrors/Data.scala	mir.Cat	DependencyByMemberRef	scala.Product	scala-library-3.9.0.jar
+binary	tests/zinc/mirrors/Data.scala	mir.Cat	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/mirrors/Data.scala	mir.Cat	DependencyByMemberRef	scala.package$	scala-library-3.9.0.jar
+binary	tests/zinc/mirrors/Data.scala	mir.Dog	DependencyByInheritance	java.io.Serializable	jdk
+binary	tests/zinc/mirrors/Data.scala	mir.Dog	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/mirrors/Data.scala	mir.Dog	DependencyByInheritance	scala.Product	scala-library-3.9.0.jar
+binary	tests/zinc/mirrors/Data.scala	mir.Dog	DependencyByMemberRef	java.io.Serializable	jdk
+binary	tests/zinc/mirrors/Data.scala	mir.Dog	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/mirrors/Data.scala	mir.Dog	DependencyByMemberRef	java.lang.String	jdk
+binary	tests/zinc/mirrors/Data.scala	mir.Dog	DependencyByMemberRef	scala.Predef$	scala-library-3.9.0.jar
+binary	tests/zinc/mirrors/Data.scala	mir.Dog	DependencyByMemberRef	scala.Product	scala-library-3.9.0.jar
+binary	tests/zinc/mirrors/Data.scala	mir.Dog	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/mirrors/Data.scala	mir.Dog	DependencyByMemberRef	scala.package$	scala-library-3.9.0.jar
+binary	tests/zinc/mirrors/Uses.scala	mir.Uses	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/mirrors/Uses.scala	mir.Uses	DependencyByMacroExpansion	scala.Tuple	scala-library-3.9.0.jar
+binary	tests/zinc/mirrors/Uses.scala	mir.Uses	DependencyByMacroExpansion	scala.deriving.Mirror$	scala-library-3.9.0.jar
+binary	tests/zinc/mirrors/Uses.scala	mir.Uses	DependencyByMacroExpansion	scala.deriving.Mirror$Product	scala-library-3.9.0.jar
+binary	tests/zinc/mirrors/Uses.scala	mir.Uses	DependencyByMacroExpansion	scala.deriving.Mirror$Sum	scala-library-3.9.0.jar
+binary	tests/zinc/mirrors/Uses.scala	mir.Uses	DependencyByMemberRef	java.io.Serializable	jdk
+binary	tests/zinc/mirrors/Uses.scala	mir.Uses	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/mirrors/Uses.scala	mir.Uses	DependencyByMemberRef	java.lang.String	jdk
+binary	tests/zinc/mirrors/Uses.scala	mir.Uses	DependencyByMemberRef	scala.$times$colon	scala-library-3.9.0.jar
+binary	tests/zinc/mirrors/Uses.scala	mir.Uses	DependencyByMemberRef	scala.Predef$	scala-library-3.9.0.jar
+binary	tests/zinc/mirrors/Uses.scala	mir.Uses	DependencyByMemberRef	scala.Tuple	scala-library-3.9.0.jar
+binary	tests/zinc/mirrors/Uses.scala	mir.Uses	DependencyByMemberRef	scala.Tuple$package$	scala-library-3.9.0.jar
+binary	tests/zinc/mirrors/Uses.scala	mir.Uses	DependencyByMemberRef	scala.Tuple$package$EmptyTuple$	scala-library-3.9.0.jar
+binary	tests/zinc/mirrors/Uses.scala	mir.Uses	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/mirrors/Uses.scala	mir.Uses	DependencyByMemberRef	scala.deriving.Mirror	scala-library-3.9.0.jar
+binary	tests/zinc/mirrors/Uses.scala	mir.Uses	DependencyByMemberRef	scala.deriving.Mirror$	scala-library-3.9.0.jar
+binary	tests/zinc/mirrors/Uses.scala	mir.Uses	DependencyByMemberRef	scala.deriving.Mirror$Product	scala-library-3.9.0.jar
+binary	tests/zinc/mirrors/Uses.scala	mir.Uses	DependencyByMemberRef	scala.deriving.Mirror$Sum	scala-library-3.9.0.jar
+binary	tests/zinc/mirrors/Uses.scala	mir.Uses	LocalDependencyByInheritance	java.io.Serializable	jdk
+binary	tests/zinc/mirrors/Uses.scala	mir.Uses	LocalDependencyByInheritance	java.lang.Object	jdk
+dep	mir.Cat	DependencyByInheritance	mir.Animal
+dep	mir.Dog	DependencyByInheritance	mir.Animal
+dep	mir.Uses	DependencyByMacroExpansion	mir.Animal
+dep	mir.Uses	DependencyByMacroExpansion	mir.Dog
+dep	mir.Uses	DependencyByMemberRef	mir.Animal
+dep	mir.Uses	DependencyByMemberRef	mir.Cat
+dep	mir.Uses	DependencyByMemberRef	mir.Dog
+use	mir.Animal	Object	Default
+use	mir.Animal	Unit	Default
+use	mir.Cat	Animal	Default
+use	mir.Cat	Object	Default
+use	mir.Cat	Product	Default
+use	mir.Cat	Serializable	Default
+use	mir.Cat	Unit	Default
+use	mir.Cat	java;lang;Object;init;	Default
+use	mir.Cat	mir	Default
+use	mir.Cat	package	Default
+use	mir.Cat	scala	Default
+use	mir.Dog	Animal	Default
+use	mir.Dog	AnyRef	Default
+use	mir.Dog	Dog	Default
+use	mir.Dog	Object	Default
+use	mir.Dog	Predef	Default
+use	mir.Dog	Product	Default
+use	mir.Dog	Serializable	Default
+use	mir.Dog	String	Default
+use	mir.Dog	Unit	Default
+use	mir.Dog	java;lang;Object;init;	Default
+use	mir.Dog	mir;Dog;init;	Default
+use	mir.Dog	name	Default
+use	mir.Dog	package	Default
+use	mir.Dog	scala	Default
+use	mir.Dog	x$1	Default
+use	mir.Uses	$asInstanceOf	Default
+use	mir.Uses	*:	Default
+use	mir.Uses	Animal	Default\nPatMatTarget
+use	mir.Uses	Any	Default
+use	mir.Uses	Cat	Default
+use	mir.Uses	Dog	Default
+use	mir.Uses	EmptyTuple	Default
+use	mir.Uses	Mirror	Default
+use	mir.Uses	Nothing	Default
+use	mir.Uses	Object	Default
+use	mir.Uses	Predef	Default
+use	mir.Uses	Product	Default
+use	mir.Uses	ProductOf	Default
+use	mir.Uses	Serializable	Default
+use	mir.Uses	String	Default
+use	mir.Uses	Sum	Default
+use	mir.Uses	SumOf	Default
+use	mir.Uses	Tuple	Default
+use	mir.Uses	Tuple$package	Default
+use	mir.Uses	Unit	Default
+use	mir.Uses	deriving	Default
+use	mir.Uses	java;lang;Object;init;	Default
+use	mir.Uses	mir	Default
+use	mir.Uses	mir;Dog;init;	Default
+use	mir.Uses	mir;Uses;_$$anon;init;	Default
+use	mir.Uses	scala	Default
+use	mir.Uses	summon	Default

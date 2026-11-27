@@ -1,0 +1,83 @@
+binary	tests/zinc/inheritance/Shapes.scala	inh.Named	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/inheritance/Shapes.scala	inh.Named	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/inheritance/Shapes.scala	inh.Named	DependencyByMemberRef	java.lang.String	jdk
+binary	tests/zinc/inheritance/Shapes.scala	inh.Named	DependencyByMemberRef	scala.Predef$	scala-library-3.9.0.jar
+binary	tests/zinc/inheritance/Shapes.scala	inh.Named	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/inheritance/Shapes.scala	inh.Shape	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/inheritance/Shapes.scala	inh.Shape	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/inheritance/Shapes.scala	inh.Shape	DependencyByMemberRef	scala.Double	scala-library-3.9.0.jar
+binary	tests/zinc/inheritance/Shapes.scala	inh.Shape	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/inheritance/Shapes.scala	inh.Square	DependencyByMemberRef	java.lang.String	jdk
+binary	tests/zinc/inheritance/Shapes.scala	inh.Square	DependencyByMemberRef	scala.Double	scala-library-3.9.0.jar
+binary	tests/zinc/inheritance/Shapes.scala	inh.Square	DependencyByMemberRef	scala.Predef$	scala-library-3.9.0.jar
+binary	tests/zinc/inheritance/Shapes.scala	inh.Square	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/inheritance/Shapes.scala	inh.Unit	DependencyByMemberRef	scala.Double	scala-library-3.9.0.jar
+binary	tests/zinc/inheritance/Shapes.scala	inh.Unit	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/inheritance/Uses.scala	inh.Box	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/inheritance/Uses.scala	inh.Box	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/inheritance/Uses.scala	inh.Box	DependencyByMemberRef	java.lang.Runnable	jdk
+binary	tests/zinc/inheritance/Uses.scala	inh.Box	DependencyByMemberRef	java.lang.String	jdk
+binary	tests/zinc/inheritance/Uses.scala	inh.Box	DependencyByMemberRef	scala.Double	scala-library-3.9.0.jar
+binary	tests/zinc/inheritance/Uses.scala	inh.Box	DependencyByMemberRef	scala.Predef$	scala-library-3.9.0.jar
+binary	tests/zinc/inheritance/Uses.scala	inh.Box	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/inheritance/Uses.scala	inh.Box	LocalDependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/inheritance/Uses.scala	inh.Box	LocalDependencyByInheritance	java.lang.Runnable	jdk
+binary	tests/zinc/inheritance/Uses.scala	inh.Mixed	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+dep	inh.Box	DependencyByMemberRef	inh.Named
+dep	inh.Box	DependencyByMemberRef	inh.Shape
+dep	inh.Box	DependencyByMemberRef	inh.Square
+dep	inh.Box	DependencyByMemberRef	inh.Unit
+dep	inh.Box	LocalDependencyByInheritance	inh.Named
+dep	inh.Box	LocalDependencyByInheritance	inh.Shape
+dep	inh.Mixed	DependencyByInheritance	inh.Named
+dep	inh.Mixed	DependencyByInheritance	inh.Square
+dep	inh.Mixed	DependencyByMemberRef	inh.Named
+dep	inh.Mixed	DependencyByMemberRef	inh.Square
+dep	inh.Shape	DependencyByInheritance	inh.Named
+dep	inh.Square	DependencyByInheritance	inh.Shape
+dep	inh.Unit	DependencyByInheritance	inh.Square
+use	inh.Box	*	Default
+use	inh.Box	Any	Default
+use	inh.Box	Circle	Default
+use	inh.Box	Double	Default
+use	inh.Box	Named	Default
+use	inh.Box	Object	Default
+use	inh.Box	Predef	Default
+use	inh.Box	Runnable	Default
+use	inh.Box	Shape	Default
+use	inh.Box	String	Default
+use	inh.Box	Unit	Default
+use	inh.Box	area	Default
+use	inh.Box	inh;Box;_$$anon;init;	Default
+use	inh.Box	inh;Box;_$Circle;init;	Default
+use	inh.Box	inh;Shape;init;	Default
+use	inh.Box	java;lang;Object;init;	Default
+use	inh.Box	println	Default
+use	inh.Box	r	Default
+use	inh.Mixed	Named	Default
+use	inh.Mixed	Square	Default
+use	inh.Mixed	Unit	Default
+use	inh.Mixed	inh	Default
+use	inh.Named	Object	Default
+use	inh.Named	Predef	Default
+use	inh.Named	String	Default
+use	inh.Named	Unit	Default
+use	inh.Shape	Double	Default
+use	inh.Shape	Named	Default
+use	inh.Shape	Object	Default
+use	inh.Shape	Unit	Default
+use	inh.Shape	java;lang;Object;init;	Default
+use	inh.Square	*	Default
+use	inh.Square	Double	Default
+use	inh.Square	Predef	Default
+use	inh.Square	Shape	Default
+use	inh.Square	Square	Default
+use	inh.Square	String	Default
+use	inh.Square	Unit	Default
+use	inh.Square	inh;Shape;init;	Default
+use	inh.Square	side	Default
+use	inh.Unit	Double	Default
+use	inh.Unit	Square	Default
+use	inh.Unit	Unit	Default
+use	inh.Unit	inh	Default
+use	inh.Unit	inh;Square;init;	Default

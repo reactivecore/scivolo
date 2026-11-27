@@ -6,10 +6,10 @@ import sbt.internal.inc.ZincUtil
 
 /**
  * Compiles a project's main and test Scala sources with Scivolo's scivolo-jvm instead of dotty.
- * Zinc runs Scivolo through its own compiler bridge, which reports the API test discovery reads
- * for the test sources but no dependencies and compiles all sources of the configuration listed
- * in `--scivolo-sources`; the option `--scivolo-stamp` changes with any of those sources, the
- * class path or the distribution, and a changed option makes Zinc compile them all anew.
+ * Zinc runs Scivolo through its own compiler bridge on the sources it invalidates, which reports
+ * the classes' API hashes, dependencies and used names for Zinc's incremental compilation; the
+ * option `--scivolo-stamp` changes with the distribution, and a changed option makes Zinc compile
+ * all sources anew.
  */
 object ScivoloPlugin extends AutoPlugin {
   override def requires = plugins.JvmPlugin
@@ -32,28 +32,21 @@ object ScivoloPlugin extends AutoPlugin {
 
   override def projectSettings: Seq[Setting[_]] =
     (scivoloBridge := Bridge.retrieve(dependencyResolution.value, target.value, streams.value.log)) +:
-      (compiledByScivolo(Compile, api = false) ++ compiledByScivolo(Test, api = true))
+      (compiledByScivolo(Compile) ++ compiledByScivolo(Test))
 
-  /**
-   * Makes Scivolo compile the Scala sources of `config`; with `api`, its classes that are not
-   * local go to Zinc with the API test discovery reads, else all as local classes.
-   */
-  private def compiledByScivolo(config: Configuration, api: Boolean): Seq[Setting[_]] = Seq(
+  /** Makes Scivolo compile the Scala sources of `config`, its classes going to Zinc with their API. */
+  private def compiledByScivolo(config: Configuration): Seq[Setting[_]] = Seq(
     config / compile / compilers := {
       val scalac = ZincUtil.scalaCompiler(scalaInstance.value, scivoloBridge.value, classpathOptions.value)
       (config / compile / compilers).value.withScalac(scalac)
     },
     config / compile / scalacOptions ++= {
-      val jvm    = scivoloJvm(scivoloHome.value, scalaVersion.value)
-      val all    = (config / sources).value
-      val listed = target.value / "scivolo" / s"${config.name}-sources.txt"
-      IO.writeLines(listed, all.map(_.getAbsolutePath))
-      val stamp = Stamp.of(jvm +: (config / dependencyClasspath).value.files, all)
+      val home = scivoloJvm(scivoloHome.value, scalaVersion.value).getParentFile.getParentFile
       Seq(
-        s"--scivolo-home=${jvm.getParentFile.getParentFile}",
-        s"--scivolo-sources=$listed",
-        s"--scivolo-stamp=$stamp"
-      ) ++ (if (api) Seq("--scivolo-api") else Nil)
+        s"--scivolo-home=$home",
+        s"--scivolo-stamp=${Stamp.of(home)}",
+        "--scivolo-api"
+      )
     }
   )
 

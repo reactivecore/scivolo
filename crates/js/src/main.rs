@@ -1,6 +1,6 @@
 use clap::Parser;
 use jsgen::Output;
-use jsgen::link::{self, Mode};
+use jsgen::link::{self, Mode, ModuleKind};
 use lower::{Isolated, Options};
 use std::path::{Path, PathBuf};
 use syntax::source::SourceFile;
@@ -18,7 +18,8 @@ use tasty::Universe;
 #[derive(Parser)]
 #[command(name = "scivolo-js", version = version::VERSION)]
 struct Cli {
-    /// A jar or directory of TASTy and Java class files the sources see.
+    /// A jar or directory of TASTy and Java class files the sources see; `--link` links its
+    /// Scala.js IR with them.
     #[arg(long)]
     cp: Vec<PathBuf>,
     /// The directory to write the files to.
@@ -27,7 +28,11 @@ struct Cli {
     /// Links the program into `<d>/main.js`, optimized (`fast`) or also minified (`full`).
     #[arg(long)]
     link: Option<Mode>,
-    /// The class whose `main` method the linked program runs (default: the one there is).
+    /// The kind of module `--link` writes (an ES module to `<d>/main.mjs`).
+    #[arg(long, alias = "moduleKind", default_value = "NoModule")]
+    module_kind: ModuleKind,
+    /// The class whose `main` method the linked program runs (default: the one there is; a module
+    /// needs none).
     #[arg(long)]
     main_class: Option<String>,
     /// A compiler option of all sources, checked as the options of their directives.
@@ -43,8 +48,16 @@ struct Cli {
 }
 
 fn main() {
-    let Cli { cp, d: out, link, main_class, scalac_options: mut options, leave_out_refused, files } =
-        Cli::parse();
+    let Cli {
+        cp,
+        d: out,
+        link,
+        module_kind,
+        main_class,
+        scalac_options: mut options,
+        leave_out_refused,
+        files,
+    } = Cli::parse();
     let library = library_jars().unwrap_or_else(|e| fail(&e));
     let jars = [&library[..], &cp].concat();
     let on_the_jvm: Vec<usize> =
@@ -86,8 +99,8 @@ fn main() {
     }
 
     if let Some(mode) = link {
-        let main = link::main_class(&files, main_class.as_deref()).unwrap_or_else(|e| fail(&e));
-        link::link(&out, &main, mode).unwrap_or_else(|e| fail(&e));
+        let main = link::main_class(&files, main_class.as_deref(), module_kind).unwrap_or_else(|e| fail(&e));
+        link::link(&out, &cp, main.as_deref(), mode, module_kind).unwrap_or_else(|e| fail(&e));
     }
 }
 

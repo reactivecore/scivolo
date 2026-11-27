@@ -1,0 +1,66 @@
+binary	tests/zinc/inline/Calls.scala	inl.Calls	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/inline/Calls.scala	inl.Calls	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/inline/Calls.scala	inl.Calls	DependencyByMemberRef	java.lang.String	jdk
+binary	tests/zinc/inline/Calls.scala	inl.Calls	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/inline/Calls.scala	inl.Calls	DependencyByMemberRef	scala.Predef$	scala-library-3.9.0.jar
+binary	tests/zinc/inline/Calls.scala	inl.Calls	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/inline/Calls.scala	inl.Payload	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/inline/Calls.scala	inl.Payload	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/inline/Calls.scala	inl.Payload	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/inline/Macros.scala	inl.Helper	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/inline/Macros.scala	inl.Helper	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/inline/Macros.scala	inl.Helper	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/inline/Macros.scala	inl.Helper	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/inline/Macros.scala	inl.Macros	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/inline/Macros.scala	inl.Macros	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/inline/Macros.scala	inl.Macros	DependencyByMemberRef	java.lang.String	jdk
+binary	tests/zinc/inline/Macros.scala	inl.Macros	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/inline/Macros.scala	inl.Macros	DependencyByMemberRef	scala.Predef$	scala-library-3.9.0.jar
+binary	tests/zinc/inline/Macros.scala	inl.Macros	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+dep	inl.Calls	DependencyByMemberRef	inl.Helper
+dep	inl.Calls	DependencyByMemberRef	inl.Macros
+use	inl.Calls	*	Default
+use	inl.Calls	Any	Default
+use	inl.Calls	Helper	Default
+use	inl.Calls	Int	Default
+use	inl.Calls	Macros	Default
+use	inl.Calls	Nothing	Default
+use	inl.Calls	Object	Default
+use	inl.Calls	Payload	Default
+use	inl.Calls	Predef	Default
+use	inl.Calls	String	Default
+use	inl.Calls	Unit	Default
+use	inl.Calls	help	Default
+use	inl.Calls	inl	Default
+use	inl.Calls	inl;Helper;init;	Default
+use	inl.Calls	inl;Payload;init;	Default
+use	inl.Calls	java;lang;Object;init;	Default
+use	inl.Calls	named	Default
+use	inl.Calls	toString	Default
+use	inl.Calls	twice	Default
+use	inl.Calls	x$proxy1	Default
+use	inl.Helper	+	Default
+use	inl.Helper	Int	Default
+use	inl.Helper	Object	Default
+use	inl.Helper	Unit	Default
+use	inl.Helper	java;lang;Object;init;	Default
+use	inl.Helper	x	Default
+use	inl.Macros	*	Default
+use	inl.Macros	Any	Default
+use	inl.Macros	Helper	Default
+use	inl.Macros	Int	Default
+use	inl.Macros	Nothing	Default
+use	inl.Macros	Object	Default
+use	inl.Macros	Predef	Default
+use	inl.Macros	String	Default
+use	inl.Macros	T	Default
+use	inl.Macros	Unit	Default
+use	inl.Macros	help	Default
+use	inl.Macros	inl	Default
+use	inl.Macros	inl;Helper;init;	Default
+use	inl.Macros	java;lang;Object;init;	Default
+use	inl.Macros	toString	Default
+use	inl.Macros	x	Default
+use	inl.Payload	Object	Default
+use	inl.Payload	Unit	Default
+use	inl.Payload	java;lang;Object;init;	Default

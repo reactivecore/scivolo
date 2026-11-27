@@ -13,7 +13,6 @@ mod named_tuple;
 mod prefix;
 
 use super::{Binder, NameId, Type, TypeId};
-use crate::tags::OBJECT;
 use crate::{Kind, SymbolId, Universe};
 use rustc_hash::FxHashSet;
 
@@ -26,6 +25,14 @@ impl Universe {
     /// Type `t` as the REPL shows it.
     pub fn show_user(&mut self, t: TypeId) -> String {
         Printer::new(self).text(t, GLOBAL)
+    }
+
+    /// Shows type `t` as dotty's Scala.js messages do: as `show_user`, the classes and types of
+    /// Scala 2 libraries by their full names (`scala.scalajs.js.UndefOr[scalajs.user.Box]`).
+    pub fn show_scala2_full(&mut self, t: TypeId) -> String {
+        let mut printer = Printer::new(self);
+        printer.scala2_full = true;
+        printer.text(t, GLOBAL)
     }
 
     /// The definition of `s` as the REPL shows it: `def f(x: Int): Int`, `val x: Int`,
@@ -65,6 +72,8 @@ pub struct Printer<'u> {
     pub bare: FxHashSet<SymbolId>,
     /// The parameter names of the enclosing binding types.
     pub binders: Vec<(Binder, Vec<NameId>)>,
+    /// Whether the classes and types of Scala 2 libraries show by their full names.
+    pub scala2_full: bool,
 }
 
 /// `text` in parentheses if its precedence `own` is below the context's `prec`.
@@ -83,7 +92,7 @@ pub fn simple(name: &str) -> &str {
 impl<'u> Printer<'u> {
     fn new(u: &'u mut Universe) -> Self {
         let bare = prefix::bare_classes(u);
-        Printer { u, bare, binders: Vec::new() }
+        Printer { u, bare, binders: Vec::new(), scala2_full: false }
     }
 
     /// Type `t` in a context of precedence `prec`.
@@ -143,28 +152,6 @@ impl<'u> Printer<'u> {
         }
     }
 
-    /// A reference to type `name`, symbol `s` if resolved, through `prefix` or else its owners.
-    fn named(&mut self, prefix: Option<TypeId>, s: Option<SymbolId>, name: &str) -> String {
-        if let Some(s) = s {
-            let sym = self.u.symbol(s);
-            if sym.kind == Kind::TypeParam || self.bare.contains(&s) {
-                return simple(&sym.name).to_owned();
-            }
-            if sym.kind == Kind::Class && sym.flags.has(OBJECT) {
-                return format!("{}.type", self.symbol_path(prefix, s).shown);
-            }
-        }
-        let prefix = match (prefix, s) {
-            (Some(p), _) => self.prefix(p),
-            (None, Some(s)) => {
-                let path = self.owner_path(s);
-                prefix::prefix_text(path)
-            }
-            (None, None) => String::new(),
-        };
-        format!("{prefix}{}", simple(name))
-    }
-
     /// Parameter `i` of binding type `b`, by name.
     fn param(&self, b: Binder, i: u32) -> String {
         let names = self.binders.iter().rev().find(|(binder, _)| *binder == b);
@@ -190,5 +177,24 @@ impl<'u> Printer<'u> {
             Type::TypeRef(p, n) => Some(prefix::join(&self.path(p).full, self.u.name(n))),
             _ => None,
         }
+    }
+
+    /// The full name of class or type `s` if a Scala 2 library defines it in a package not
+    /// omitted or its package object.
+    pub fn scala2_full_name(&mut self, s: SymbolId) -> Option<String> {
+        let sym = self.u.symbol(s);
+        let owner = sym.owner?;
+        let o = self.u.symbol(owner);
+        let class = match (sym.kind, o.kind) {
+            (Kind::Class, Kind::Package) => s,
+            (Kind::Class | Kind::Type, Kind::Class) if prefix::is_package_object(&o.name) => owner,
+            _ => return None,
+        };
+        if !self.u.is_scala2(class) {
+            return None;
+        }
+        let name = sym.name.clone();
+        let owner = self.owner_path(s).full;
+        (!prefix::is_omitted(&owner)).then(|| prefix::join(&owner, &name))
     }
 }

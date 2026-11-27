@@ -15,16 +15,26 @@ pub enum LambdaKind {
     /// `scala.FunctionN`.
     Function,
     Xxl,
-    /// A JS function type, an arrow function.
-    Js,
+    /// A JS function type, an arrow function; `repeated` if its method's last parameter is.
+    Js {
+        repeated: bool,
+    },
     /// A `js.ThisFunction`, a function whose first parameter is its `this`.
-    ThisFunction,
+    ThisFunction {
+        repeated: bool,
+    },
+}
+
+impl LambdaKind {
+    /// Tells whether the lambda's last parameter is the rest parameter of a JS function.
+    pub fn repeated(self) -> bool {
+        matches!(self, Self::Js { repeated: true } | Self::ThisFunction { repeated: true })
+    }
 }
 
 impl Gen<'_, '_> {
     /// Classifies closure `t` of type tree `tpt` by the class it implements; a closure without
-    /// type tree implements the `FunctionN` of its arity. Refuses other Scala classes and a JS
-    /// function type whose method has a repeated parameter.
+    /// type tree implements the `FunctionN` of its arity. Refuses other Scala classes.
     pub fn lambda_kind(&mut self, t: TNodeId, tpt: Option<TNodeId>) -> Result<LambdaKind> {
         let Some(tpt) = tpt else { return Ok(LambdaKind::Function) };
         let tpe = self.l.tpd.tpe(tpt);
@@ -32,12 +42,13 @@ impl Gen<'_, '_> {
         let at = self.l.tpd.span(t);
         if let Some(c) = class.filter(|&c| self.is_js_type(c)) {
             let sam = lower::abstract_methods(self.l, c);
-            if sam.into_iter().any(|m| self.repeated_params(m).contains(&true)) {
-                return unsupported(at, "a JS function lambda with a repeated parameter on Scala.js");
-            }
+            let repeated = sam.into_iter().any(|m| self.repeated_params(m).contains(&true));
             let this_function =
                 self.l.u.linearization(c).iter().any(|&b| self.l.is_known(b, Known::JsThisFunction));
-            return Ok(if this_function { LambdaKind::ThisFunction } else { LambdaKind::Js });
+            return Ok(match this_function {
+                true => LambdaKind::ThisFunction { repeated },
+                false => LambdaKind::Js { repeated },
+            });
         }
         match class.map(|c| self.l.u.full_name(c)).as_deref() {
             Some(tasty::defn::FUNCTION_XXL) => Ok(LambdaKind::Xxl),

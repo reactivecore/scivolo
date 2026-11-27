@@ -344,6 +344,8 @@ pub struct Typer<'a> {
     /// The first typed right-hand side of each value definition of inferred type by its source
     /// range, which the other variables of `val x, y = e` share.
     pub val_rhss: FxHashMap<(u32, u32), TNodeId>,
+    /// The first typed tree of each untyped tree marked `TYPED_IN_PLACE`.
+    pub typed_in_place: FxHashMap<NodeId, TNodeId>,
     /// Untyped trees that stand for typed ones (dotty's `TypedSplice`).
     pub splices: FxHashMap<NodeId, TNodeId>,
     /// The owners of spliced trees, which their definitions leave when spliced (`TypedSplice.owner`).
@@ -461,6 +463,8 @@ pub struct Typer<'a> {
     pub macro_annotated: Vec<overrides::OverrideChecks>,
     /// The quote pattern being typed.
     pub quote_pattern: Option<quote_patterns::QuotePatternScope>,
+    /// The mirrors of classes synthesized, which sbt's Zinc learns as dependencies.
+    pub mirrors: Vec<crate::sbt::MirrorUse>,
     /// How many `typed` calls are in progress, one inside another.
     depth: u32,
     /// The offset each source file of the unit starts at, after the first, which starts at 0.
@@ -549,6 +553,7 @@ impl<'a> Typer<'a> {
             pattern_tpts: FxHashMap::default(),
             val_tpts: FxHashMap::default(),
             val_rhss: FxHashMap::default(),
+            typed_in_place: FxHashMap::default(),
             splices: FxHashMap::default(),
             splice_owners: FxHashMap::default(),
             extension_receivers: Default::default(),
@@ -602,6 +607,7 @@ impl<'a> Typer<'a> {
             hidden_params: FxHashSet::default(),
             macro_annotated: Vec::new(),
             quote_pattern: None,
+            mirrors: Vec::new(),
             depth: 0,
             file_starts: Vec::new(),
             replaced_well_known: Vec::new(),
@@ -667,6 +673,7 @@ impl<'a> Typer<'a> {
             self.settle_type(tree, inner);
         }
         let tree = self.structural_call(tree, inner);
+        self.share_typed_in_place(id, tree);
         if let Some(proto) = capture {
             self.capture_unadapted((id, tree), proto);
         }

@@ -11,12 +11,13 @@ use super::function_classes::function_class_arity;
 use super::getters::{is_abstract_var_setter, is_const_final, is_param_accessor, is_setter};
 use super::library_traits::define_setter;
 use super::mixin::has_body;
-use super::trait_lazies::{lazy_forwarder, module_forwarder};
+use super::trait_lazies::{is_js_object, lazy_forwarder, module_forwarder};
 use super::trait_params::TraitCall;
 use crate::definitions::symbol;
 use crate::symbols::has;
 use crate::{Lower, Result};
 use names::{name_kinds, nme};
+use rustc_hash::FxHashMap;
 use syntax::ast::Span;
 use tasty::tags::{FIELDaccessor, LAZY, MUTABLE, PARAMsetter, PRIVATE, SYNTHETIC};
 use tasty::{Kind, SymbolId};
@@ -35,12 +36,38 @@ fn is_trait_getter(l: &mut Lower, s: SymbolId) -> bool {
     l.u.decl(trait_, &setter).is_ok_and(|d| !d.is_empty())
 }
 
-/// Makes the getters and setters of trait definition `td` deferred, adding a trait setter for
-/// each `val` (dotty's `traitDefs`).
+/// Makes the getters and setters of trait definition `td` deferred, adding after each `val` its
+/// trait setter, defined in the order of the trait's declarations (dotty's `traitDefs` and
+/// `transformInfo`).
 pub fn trait_defs(l: &mut Lower, td: TNodeId) -> Vec<TNodeId> {
     let trait_ = l.tpd.sym(td).expect("a trait definition's symbol");
-    let Template { body, .. } = l.tpd.class_template(td).expect("a trait definition");
     let mut out = Vec::new();
+    let vals = vals_without_setters(l, td, trait_, &mut out);
+
+    let decls = l.u.decls(trait_).unwrap_or_default();
+    let mut in_decls = vals.clone();
+    in_decls.sort_by_key(|&(_, g)| decls.iter().position(|&d| d == g).unwrap_or(usize::MAX));
+    let mut setters = FxHashMap::default();
+    for (_, getter) in in_decls {
+        setters.insert(getter, trait_setter(l, trait_, getter, l.tpd.span(td)));
+    }
+
+    for &(at, getter) in vals.iter().rev() {
+        out.insert(at, setters[&getter]);
+    }
+    out
+}
+
+/// Pushes the statements of trait definition `td` of trait `trait_` to `out`, its getters and
+/// setters deferred, and lists each `val` without a setter with the index after it in `out`.
+fn vals_without_setters(
+    l: &mut Lower,
+    td: TNodeId,
+    trait_: SymbolId,
+    out: &mut Vec<TNodeId>,
+) -> Vec<(usize, SymbolId)> {
+    let Template { body, .. } = l.tpd.class_template(td).expect("a trait definition");
+    let mut vals = Vec::new();
     for stat in l.tpd.items(body).to_vec() {
         out.push(stat);
         let (Tree::DefDef { name, paramss, tpt, rhs }, Some(s)) = (l.tpd.tree(stat).clone(), l.tpd.sym(stat))
@@ -64,10 +91,10 @@ pub fn trait_defs(l: &mut Lower, td: TNodeId) -> Vec<TNodeId> {
         let getter_name = l.u.symbol(s).name.clone();
         let has_setter = l.u.decl(trait_, &format!("{getter_name}_=")).is_ok_and(|d| !d.is_empty());
         if !has_setter {
-            out.push(trait_setter(l, trait_, s, l.tpd.span(td)));
+            vals.push((out.len(), s));
         }
     }
-    out
+    vals
 }
 
 /// The deferred trait setter `T$_setter_$x_=(x$0: X): Unit` of getter `getter` of trait `trait_`.
@@ -110,6 +137,9 @@ pub fn mixed_in(
     for &getter in &decls {
         if is_param_accessor(l, getter) && !is_setter(l, getter) {
             out.push(super::trait_params::param_init(l, class, getter, args.next(), span)?);
+        } else if l.u.is_module(getter) && is_js_object(l, getter) {
+            let at = if span.exists() { Span::at(span.point()) } else { span };
+            out.push(lazy_forwarder(l, class, mixin, getter, at));
         } else if l.u.is_module(getter) {
             out.push(module_forwarder(l, class, getter, span)?);
         } else if has(l.u, getter, LAZY) && has_body(l, getter) && implemented_by(l, class, getter) {

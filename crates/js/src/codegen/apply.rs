@@ -50,7 +50,7 @@ impl Gen<'_, '_> {
                 _ => {}
             }
         }
-        if let Some(tree) = self.gen_js_primitive(t)? {
+        if let Some(tree) = self.gen_js_primitive(t, stat)? {
             return Ok(tree);
         }
         if let Some(tree) = self.gen_primitive(t, stat)? {

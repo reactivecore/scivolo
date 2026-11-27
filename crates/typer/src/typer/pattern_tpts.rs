@@ -80,7 +80,7 @@ impl Typer<'_> {
 
 /// The pairs of typed tree `copy` and its descendants with `of`'s, if they have the same kinds,
 /// types and spans.
-fn same_trees(tpd: &Tpd, copy: TNodeId, of: TNodeId) -> Option<Vec<(TNodeId, TNodeId)>> {
+pub fn same_trees(tpd: &Tpd, copy: TNodeId, of: TNodeId) -> Option<Vec<(TNodeId, TNodeId)>> {
     let (a, b) = (tpd.get(copy), tpd.get(of));
     let same = std::mem::discriminant(&a.tree) == std::mem::discriminant(&b.tree)
         && (a.tpe, a.sym, a.span) == (b.tpe, b.sym, b.span);

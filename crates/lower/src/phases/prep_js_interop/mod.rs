@@ -3,12 +3,16 @@
 //! The checks of `PrepJSInterop` on native JS classes, objects, traits, vals and defs and their
 //! members, reported as dotty reports them.
 
+mod calling_conventions;
 mod constructor_of;
+mod dynamic_imports;
+mod dynamic_literals;
 mod explicit_classes;
 mod explicit_locals;
 mod explicit_news;
 mod explicit_supers;
 mod explicit_type_tests;
+mod export_clashes;
 mod export_destinations;
 mod export_infos;
 mod export_nested;
@@ -20,11 +24,14 @@ mod global_names;
 mod globals;
 mod imports;
 mod js_classes;
+mod js_names;
+mod js_overrides;
 mod js_trait_members;
 mod load_spec_args;
+mod load_specs;
 mod members;
 
-pub use explicit_classes::transform as explicit_js_classes;
+pub use explicit_classes::{class_literal, transform as explicit_js_classes};
 pub use export_infos::{DEFAULT_MODULE_ID, JS_EXPORT_STATIC, JS_EXPORT_TOP_LEVEL};
 pub use exporters::{METHOD_EXPORT_PREFIX, PROP_EXPORT_PREFIX};
 pub use global_names::{RESERVED_JS_IDENTIFIERS, is_valid_js_global_ref_name};
@@ -33,6 +40,7 @@ pub use load_spec_args::{
 };
 
 use load_spec_args::annotation_span;
+use load_specs::check_load_spec;
 
 use crate::{Known, Lower, Result};
 use syntax::ast::Span;
@@ -55,30 +63,43 @@ const LOAD_SPECS: [(&str, &str); 3] =
 /// and defs (`checkJSNativeDefinition`, `checkJSNativeLoadSpecOf`) and on other definitions
 /// (`checkJSNativeSpecificAnnotsOnNonJSNative`), native vals and defs outside static Scala
 /// objects, the members of native JS types not calling `js.native`, and exports; rewrites
-/// `js.constructorOf` and `js.ConstructorTag.materialize` and adds the exporters of members.
+/// `js.constructorOf`, `js.ConstructorTag.materialize` and `js.dynamicImport` and adds the
+/// exporters of members.
 /// Refuses what `exporters::add` refuses, and a unit with errors, which end it as in dotty.
 pub fn check(l: &mut Lower, root: TNodeId) -> Result<()> {
     let defs = l.tpd.fold(Vec::new(), root, &mut |mut out, t| {
         if let Tree::TypeDef { .. } | Tree::ValDef { .. } | Tree::DefDef { .. } = l.tpd.tree(t)
             && let Some(s) = l.tpd.sym(t)
             && (l.u.is_class(s) || !matches!(l.tpd.tree(t), Tree::TypeDef { .. }) && !l.u.is_module(s))
+            && !crate::phases::getters::is_setter(l, s)
         {
             out.push((t, s));
         }
         out
     });
-    for (t, s) in defs.into_iter().rev() {
+    for (t, s) in defs {
         let at = l.tpd.span(t);
-        if l.u.is_class(s) && is_js_type(l, s) {
-            js_classes::check_class(l, t, s);
-        }
+        js_names::check_internal(l, s);
         match (l.u.is_annotated(s, JS_NATIVE), l.u.is_class(s)) {
             (false, _) => check_non_native(l, s, at),
             (true, false) => members::check_native_member(l, t, s),
             (true, true) => check_native_class(l, t, s),
         }
+        js_names::check(l, s);
+        if l.u.is_class(s) && is_js_type(l, s) {
+            js_classes::check_class(l, t, s);
+        } else if l.u.is_class(s) && in_native_js_type(l, s) && !l.u.symbol(s).is_synthetic() {
+            let message = "Native JS traits, classes and objects cannot contain inner Scala traits, classes or objects (i.e., not extending js.Any)";
+            l.report_error(at, message);
+        }
+        if l.u.is_class(s) && l.u.is_annotated(s, JS_NATIVE) && is_js_type(l, s) {
+            members::check_members(l, t);
+        }
     }
+    dynamic_literals::check(l, root);
     constructor_of::rewrite(l, root);
+    let unit_owner = l.tpd.sym(root).or_else(|| l.u.package("")).expect("the unit's package");
+    dynamic_imports::rewrite(l, root, unit_owner)?;
     exporters::add(l, root)?;
     match l.warnings.has_errors() {
         true => crate::unsupported(Span::NONE, "a unit with errors of PrepJSInterop"),
@@ -101,8 +122,8 @@ fn check_non_native(l: &mut Lower, s: SymbolId, at: Span) {
     }
 }
 
-/// Checks native class, object or trait `c` defined by `td` and its members, the errors on
-/// `@js.native` and the load spec annotations reported at the annotation.
+/// Checks native class, object or trait `c` defined by `td`, the errors on `@js.native` and
+/// the load spec annotations reported at the annotation.
 fn check_native_class(l: &mut Lower, td: TNodeId, c: SymbolId) {
     let at = l.tpd.span(td);
     let native_at = annotation_span(l, c, JS_NATIVE, at);
@@ -112,6 +133,15 @@ fn check_native_class(l: &mut Lower, td: TNodeId, c: SymbolId) {
         let message =
             "Classes, traits and objects not extending js.Any may not have an @js.native annotation";
         l.report_error(native_at, message);
+    } else if in_scala_class(l, c) {
+        l.report_error(native_at, "Scala traits and classes may not have native JS members");
+    } else if l
+        .u
+        .symbol(c)
+        .owner
+        .is_some_and(|o| l.u.is_class(o) && is_js_type(l, o) && !l.u.is_annotated(o, JS_NATIVE))
+    {
+        l.report_error(native_at, "non-native JS classes, traits and objects may not have native JS members");
     } else if l.u.is_trait(c) {
         for (annot, name) in LOAD_SPECS {
             if l.u.is_annotated(c, annot) {
@@ -122,7 +152,25 @@ fn check_native_class(l: &mut Lower, td: TNodeId, c: SymbolId) {
     } else {
         check_load_spec(l, c, at);
     }
-    members::check_members(l, td);
+}
+
+/// Tells whether `s` is a member of a native JS type.
+fn in_native_js_type(l: &mut Lower, s: SymbolId) -> bool {
+    let owner = l.u.symbol(s).owner.filter(|&o| l.u.is_class(o));
+    owner.is_some_and(|o| l.u.is_annotated(o, JS_NATIVE) && is_js_type(l, o))
+}
+
+/// Tells whether a Scala class or trait encloses `c` (dotty's `anyEnclosingOwner is
+/// OwnerKind.ScalaClass`).
+fn in_scala_class(l: &mut Lower, c: SymbolId) -> bool {
+    let mut owner = l.u.symbol(c).owner;
+    while let Some(o) = owner.filter(|&o| l.u.is_class(o)) {
+        if !l.u.is_module_class(o) && !is_js_type(l, o) {
+            return true;
+        }
+        owner = l.u.symbol(o).owner;
+    }
+    false
 }
 
 /// Tells whether class `c` extends `js.Any`.
@@ -138,46 +186,4 @@ pub fn sjs_needs_field(l: &mut Lower, s: SymbolId) -> bool {
         && (owner.is_some_and(|o| is_js_type(l, o))
             || l.u.is_annotated(s, JS_EXPORT_TOP_LEVEL)
             || l.u.is_annotated(s, JS_EXPORT_STATIC))
-}
-
-/// Checks where JS has native class, object, val or def `s` defined at `at` (dotty's
-/// `checkJSNativeLoadSpecOf`, `checkAndGetJSNativeLoadingSpecAnnotOf`).
-fn check_load_spec(l: &mut Lower, s: SymbolId, at: Span) {
-    let owner = l.u.symbol(s).owner.expect("a definition's owner");
-    if l.u.is_class(owner) && l.u.is_annotated(owner, JS_NATIVE) {
-        for (annot, name) in LOAD_SPECS {
-            if l.u.is_annotated(s, annot) {
-                l.report_error(
-                    at,
-                    format!("Nested JS classes and objects cannot have an @{name} annotation."),
-                );
-            }
-        }
-        return;
-    }
-    if l.u.is_annotated(s, JS_NAME) {
-        l.report_error(at, "@JSName can only be used on members of JS types.");
-    }
-    let module = l.u.is_module_class(s);
-    let annots: Vec<&str> =
-        LOAD_SPECS.iter().filter(|(a, _)| l.u.is_annotated(s, a)).map(|(a, _)| *a).collect();
-    if annots.len() != 1 {
-        let message = match module {
-            true => {
-                "Native JS objects must have exactly one annotation among @JSGlobal, @JSImport and @JSGlobalScope."
-            }
-            false => {
-                "Native JS classes, vals and defs must have exactly one annotation among @JSGlobal and @JSImport."
-            }
-        };
-        l.report_error(at, message);
-    }
-    match annots.first().copied() {
-        Some(JS_GLOBAL_SCOPE) if !module => {
-            l.report_error(at, "@JSGlobalScope can only be used on native JS objects (with @js.native).");
-        }
-        Some(JS_GLOBAL) => globals::check_global(l, s, at),
-        Some(JS_IMPORT) => imports::check_import(l, s, at),
-        _ => {}
-    }
 }

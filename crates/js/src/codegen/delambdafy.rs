@@ -66,10 +66,14 @@ impl Gen<'_, '_> {
     }
 
     /// Generates call `t` of lambda body `fun` with `args` as its body after definitions of its
-    /// receiver and parameters (dotty's `genApplyInline`).
+    /// receiver and parameters (dotty's `genApplyInline`); the body may use `js.await` where the
+    /// call may.
     pub fn gen_apply_inline(&mut self, t: TNodeId, fun: TNodeId, args: &[TNodeId]) -> Result<Tree> {
         let pos = self.pos_of(t);
         let m = self.l.tpd.sym(fun).expect("a called method");
+        if self.method.is_some_and(|c| self.await_methods.contains(&c)) {
+            self.await_methods.insert(m);
+        }
         let static_ = self.l.u.symbol(m).flags.has(STATIC);
         let mut actual = Vec::new();
         if !static_ {

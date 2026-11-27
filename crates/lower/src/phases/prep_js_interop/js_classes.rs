@@ -3,7 +3,10 @@
 //! The checks of `PrepJSInterop` on the classes and objects extending `js.Any` and on the members
 //! of the non-native ones (`transformJSClassDef`, `transformValOrDefDefInJSType`).
 
+use super::calling_conventions::{calling_convention_error, check_native_signature};
+use super::export_targets::check_setter_signature;
 use super::{JS_NAME, JS_NATIVE, js_trait_members};
+use crate::phases::getters::is_setter;
 use crate::{Known, Lower};
 use names::nme;
 use tasty::SymbolId;
@@ -21,15 +24,18 @@ const SCALA_DYNAMIC: &str = "scala.Dynamic";
 pub fn check_class(l: &mut Lower, td: TNodeId, c: SymbolId) {
     let native = l.u.is_annotated(c, JS_NATIVE);
     let trait_ = l.u.is_trait(c);
+    if l.u.is_package_object(c) {
+        let at = l.tpd.span(td);
+        l.report_error(at, "Package objects may not extend js.Any.");
+    }
     let error =
         class_error(l, c, native || trait_).or_else(|| (!native).then(|| place_error(l, c)).flatten());
     if let Some(message) = error {
         let at = l.tpd.span(td);
         l.report_error(at, message);
     }
-    if !native {
-        check_members(l, td, c);
-    }
+    super::js_overrides::check(l, td, c);
+    check_members(l, td, c, native);
     if !native && trait_ {
         js_trait_members::check(l, td);
     }
@@ -79,11 +85,11 @@ fn class_error(l: &mut Lower, c: SymbolId, native_or_trait: bool) -> Option<Stri
     None
 }
 
-/// Checks the members of non-native JS class or object `c` of definition `td` (dotty's
-/// `transformValOrDefDefInJSType`): `equals` and `hashCode` of `Any` not overridden, a
-/// parameterless `apply` named with `@JSName`, private methods not overloaded, qualified private
-/// members final.
-fn check_members(l: &mut Lower, td: TNodeId, c: SymbolId) {
+/// Checks the members of JS class, trait or object `c` of definition `td`, `native` or not
+/// (dotty's `transformValOrDefDefInJSType`): `equals` and `hashCode` of `Any` not overridden, a
+/// parameterless `apply` named with `@JSName`; of a non-native one also how JS calls them,
+/// private methods not overloaded, qualified private members final.
+fn check_members(l: &mut Lower, td: TNodeId, c: SymbolId, native: bool) {
     let Some(template) = l.tpd.class_template(td) else { return };
     for stat in l.tpd.items(template.body).to_vec() {
         if !matches!(l.tpd.tree(stat), Tree::DefDef { .. } | Tree::ValDef { .. }) {
@@ -99,11 +105,21 @@ fn check_members(l: &mut Lower, td: TNodeId, c: SymbolId) {
             let message = "A member named apply represents function application in JavaScript. A parameterless member should be exported as a property. You must add @JSName(\"apply\")";
             l.report_error(at, message);
         }
+        if let Some(message) = calling_convention_error(l, m, stat).filter(|_| !native) {
+            l.report_error(at, message);
+        }
         if name == "equals" && params.as_ref().is_some_and(|p| p.len() == 1 && is_object(&p[0])) {
             l.report_error(at, "error overriding method equals(that: Any): Boolean in a JS class;\n  method equals(that: Any): Boolean is considered final in trait js.Any;\n  if you want to define a method named \"equals\" in JavaScript, use a different name and add @JSName(\"equals\").");
         }
         if name == "hashCode" && params.as_ref().is_some_and(|p| p.is_empty()) && has_param_list(l, m) {
             l.report_error(at, "error overriding method hashCode(): Int in a JS class;\n  method hashCode(): Int is considered final in trait js.Any;\n  if you want to define a method named \"hashCode\" in JavaScript, use a different name and add @JSName(\"hashCode\").");
+        }
+        if method && name.ends_with(names::name_kinds::SETTER_SUFFIX) && !is_setter(l, m) {
+            check_setter_signature(l, m, at, false);
+        }
+        if native {
+            check_native_signature(l, m, at);
+            continue;
         }
         let qualified = l.u.access_qualifier(m).is_some();
         let flags = l.u.symbol(m).flags;
@@ -125,7 +141,7 @@ fn check_members(l: &mut Lower, td: TNodeId, c: SymbolId) {
 }
 
 /// Tells whether method `m` has a parameter list, even an empty one.
-fn has_param_list(l: &mut Lower, m: SymbolId) -> bool {
+pub fn has_param_list(l: &mut Lower, m: SymbolId) -> bool {
     let mut info = l.u.info(m);
     if let Some(p) = l.u.poly(info) {
         info = p.result;

@@ -27,6 +27,10 @@ pub enum LoadSpecValue {
 pub struct LoadSpecArg {
     pub value: LoadSpecValue,
     pub span: Span,
+    /// Whether its type derives from `String`.
+    pub is_string: bool,
+    /// Whether it refers to a static, stable member: a `val` or object of static objects.
+    pub static_stable: bool,
 }
 
 /// A load spec annotation of a definition at its span.
@@ -64,8 +68,7 @@ pub fn annotations_of(l: &mut Lower, sym: SymbolId, fulls: &[&str]) -> Vec<(usiz
             Tree::Apply { args, .. } => l.tpd.items(args).to_vec(),
             _ => Vec::new(),
         };
-        let args =
-            args.into_iter().map(|a| LoadSpecArg { value: value(l, a), span: l.tpd.span(a) }).collect();
+        let args = args.into_iter().map(|a| argument(l, a)).collect();
         out.push((i, LoadSpecAnnotation { span, args }));
     }
     out
@@ -75,6 +78,19 @@ pub fn annotations_of(l: &mut Lower, sym: SymbolId, fulls: &[&str]) -> Vec<(usiz
 /// typed it, else `at`.
 pub fn annotation_span(l: &mut Lower, sym: SymbolId, full: &str, at: Span) -> Span {
     load_spec_annotation(l, sym, full).map_or(at, |a| a.span)
+}
+
+/// Reads annotation argument `a`.
+fn argument(l: &mut Lower, a: typer::tpd::TNodeId) -> LoadSpecArg {
+    let string = l.u.class_ref(tasty::defn::STRING);
+    let is_string = l.u.is_subtype(l.tpd.tpe(a), string);
+    let static_stable = l.tpd.sym(a).is_some_and(|s| {
+        let sym = l.u.symbol(s);
+        let stable = sym.kind == tasty::Kind::Val && !sym.flags.has(tasty::tags::MUTABLE);
+        let owner = sym.owner;
+        stable && (owner.is_some_and(|o| l.u.is_static_owner(o)) || l.u.is_static_module(s))
+    });
+    LoadSpecArg { value: value(l, a), span: l.tpd.span(a), is_string, static_stable }
 }
 
 /// Determines what annotation argument `arg` is.

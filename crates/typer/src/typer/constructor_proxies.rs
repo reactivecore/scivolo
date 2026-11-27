@@ -53,7 +53,11 @@ impl Typer<'_> {
         let text = self.text(name.name).to_owned();
         let found = match self.find_ref(&text, true, ctx) {
             Ok(Some(found)) => found.syms.first().map(|&c| (found.prefix, c)),
-            _ => None,
+            Ok(None) => match self.not_found_called(id, name, matches!(pt, Pt::Fun(_)), ctx) {
+                Some(error) => return error,
+                None => None,
+            },
+            Err(_) => None,
         };
         let found = found.and_then(|(prefix, s)| match self.u.symbol(s).kind == Kind::Type {
             true if !self.is_exported_class(s) => {
@@ -62,13 +66,7 @@ impl Typer<'_> {
             _ => Some((prefix, s)),
         });
         let found = found.filter(|&(_, c)| self.needs_constructor_proxies(c) || self.is_exported_class(c));
-        let Some((prefix, class)) = found else {
-            return match found {
-                None => self.unbound_in_checked_code(id, name, ctx),
-                Some(_) => None,
-            }
-            .unwrap_or_else(|| self.unsupported(id, "constructor proxy"));
-        };
+        let Some((prefix, class)) = found else { return self.no_proxy(id, name, ctx) };
         if let Err(what) = self.check_reference(class, prefix, ctx) {
             return self.unsupported(id, what);
         }

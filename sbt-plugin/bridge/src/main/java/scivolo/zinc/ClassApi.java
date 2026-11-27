@@ -29,18 +29,48 @@ import xsbti.api.This;
 import xsbti.api.Type;
 import xsbti.api.TypeParameter;
 import xsbti.api.Unqualified;
+import xsbti.api.Val;
 
 /**
- * The API of a class from an `api` record of scivolo-jvm's report and its `def` records: the part
- * sbt's test discovery reads (`xsbt.api.Discovery`), as dotty's `ExtractAPI` builds it.
+ * The API of a class from an `api` record of scivolo-jvm's report and its `def` and `name`
+ * records: the part sbt's test discovery reads (`xsbt.api.Discovery`), as dotty's `ExtractAPI`
+ * builds it, and the hashes Scivolo computes of the rest. Zinc only compares hashes of a
+ * `ClassLike`, so each hash goes in where Zinc's `HashAPI` and `NameHashing` read it: the shell's
+ * as an annotation of the class, each name's as the annotation of one definition of that name, implicit for
+ * scope `Implicit`, a trait's private fields' as the annotation of one private value, a macro as
+ * one definition marked macro.
  */
 final class ClassApi {
-  private final List<String> fields;
-  private final List<Def> defs = new ArrayList<>();
+  /** The annotation class whose argument carries a hash. */
+  private static final String HASH = "scivolo.Hash";
 
-  /** The API of `api` record `fields`: source, name, kind, top-level, public, abstract, bases, annotations. */
+  /** The name of the definitions that carry a class's private hash and macro mark. */
+  private static final String SYNTHETIC = "scivolo$api";
+
+  private final List<String> fields;
+  private final List<ClassDefinition> defs = new ArrayList<>();
+
+  /**
+   * The API of `api` record `fields`: source, name, kind, top-level, public, abstract, bases,
+   * annotations, shell hash, private hash, macro.
+   */
   ClassApi(List<String> fields) {
     this.fields = fields;
+  }
+
+  /** Adds the members of `name` record `f` (name, scope, hash) as one definition carrying the hash. */
+  void addName(List<String> f) {
+    boolean implicit = f.get(2).equals("Implicit");
+    Modifiers modifiers = new Modifiers(false, false, false, false, implicit, false, false, false);
+    defs.add(
+        Def.of(
+            f.get(1),
+            Public.of(),
+            modifiers,
+            hashed(f.get(3)),
+            new TypeParameter[0],
+            new ParameterList[0],
+            EmptyType.of()));
   }
 
   String source() {
@@ -78,15 +108,34 @@ final class ClassApi {
     Access access = access(Boolean.parseBoolean(fields.get(5)));
     Modifiers modifiers = modifiers(Boolean.parseBoolean(fields.get(6)));
     Type[] bases = words(fields.get(7)).stream().map(ClassApi::named).toArray(Type[]::new);
-    ClassDefinition[] declared = defs.toArray(new ClassDefinition[0]);
+    List<ClassDefinition> all = new ArrayList<>(defs);
+    if (kind == DefinitionType.Trait) {
+      Modifiers plain = modifiers(false);
+      all.add(Val.of(SYNTHETIC, Private.of(Unqualified.of()), plain, hashed(fields.get(10)), EmptyType.of()));
+    }
+    if (Boolean.parseBoolean(fields.get(11))) {
+      Modifiers macro = new Modifiers(false, false, false, false, false, false, true, false);
+      all.add(
+          Def.of(
+              SYNTHETIC,
+              Public.of(),
+              macro,
+              new Annotation[0],
+              new TypeParameter[0],
+              new ParameterList[0],
+              EmptyType.of()));
+    }
+    ClassDefinition[] declared = all.toArray(new ClassDefinition[0]);
     Structure structure =
         Structure.of(
             SafeLazy.strict(bases), SafeLazy.strict(declared), SafeLazy.strict(new ClassDefinition[0]));
+    List<Annotation> annotations = new ArrayList<>(Arrays.asList(annotations(fields.get(8))));
+    annotations.addAll(Arrays.asList(hashed(fields.get(9))));
     return ClassLike.of(
         name,
         access,
         modifiers,
-        annotations(fields.get(8)),
+        annotations.toArray(new Annotation[0]),
         kind,
         SafeLazy.strict(EmptyType.of()),
         SafeLazy.strict(structure),
@@ -113,6 +162,12 @@ final class ClassApi {
 
   private static Modifiers modifiers(boolean isAbstract) {
     return new Modifiers(isAbstract, false, false, false, false, false, false, false);
+  }
+
+  /** The annotation carrying hash `hash`. */
+  private static Annotation[] hashed(String hash) {
+    AnnotationArgument[] args = {AnnotationArgument.of("value", hash)};
+    return new Annotation[] {Annotation.of(named(HASH), args)};
   }
 
   private static Annotation[] annotations(String names) {

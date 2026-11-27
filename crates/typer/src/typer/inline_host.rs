@@ -179,6 +179,14 @@ impl Host for Typer<'_> {
     }
 
     fn expand_macro(&mut self, lent: Lent<'_>, call: &MacroCall) -> Result<Expanded, MacroError> {
+        let module = lent.0.module_class(call.receiver);
+        let defined_here =
+            [Some(call.receiver), module].into_iter().flatten().any(|s| self.syms.def_trees.contains_key(&s));
+        if defined_here && !lent.0.compiles_scala_library() {
+            let at = if call.expansion.exists() { call.expansion } else { call.span };
+            self.unsupported_at(at, crate::inlining::SUSPENDED);
+            return Err(MacroError::Unsupported(crate::inlining::SUSPENDED.into()));
+        }
         let at = match call.span.is_in_other_source() && call.expansion.exists() {
             true => call.expansion,
             false => call.span,

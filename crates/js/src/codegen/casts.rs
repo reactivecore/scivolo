@@ -101,7 +101,11 @@ impl Gen<'_, '_> {
         match self.l.u.symbol(m).name.as_str() {
             nme::AS_INSTANCE_OF => {
                 let to = self.ir_type(&to)?;
-                self.as_instance_of(value, &to, pos)
+                let mut value = value;
+                match self.retype_link_time_if(qualifier, (&mut value, target), &to) {
+                    true => Ok(value),
+                    false => self.as_instance_of(value, &to, pos),
+                }
             }
             nme::IS_INSTANCE_OF => Ok(self.is_instance_of(value, &to, (self.l.tpd.span(t), pos))?),
             _ => unsupported(self.l.tpd.span(t), "a type application on Scala.js"),

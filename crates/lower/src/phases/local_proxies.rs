@@ -57,13 +57,14 @@ pub fn proxy(l: &mut Lower, v: SymbolId, owner: SymbolId, kind: Kind, flags: Fla
 }
 
 /// Finds the span of each value definition of unit `root`, of its first one in `subtrees` order;
-/// on Scala.js the coordinate of a local lazy value's holder.
+/// on Scala.js the coordinate of a local lazy value's holder and of a local JS class's value.
 pub fn val_def_spans(l: &Lower, root: TNodeId) -> FxHashMap<SymbolId, Span> {
     let mut spans = FxHashMap::default();
     for t in super::walk::subtrees(l.tpd, root) {
         if let (Tree::ValDef { .. }, Some(v)) = (l.tpd.tree(t), l.tpd.sym(t)) {
             let js = l.backend == crate::Backend::Js;
-            let coord = l.local_lazy_holders.get(&v).copied().filter(|_| js);
+            let coord = l.local_lazy_holders.get(&v).or_else(|| l.js_class_local_coords.get(&v));
+            let coord = coord.copied().filter(|_| js);
             spans.entry(v).or_insert_with(|| coord.unwrap_or_else(|| l.tpd.span(t)));
         }
     }

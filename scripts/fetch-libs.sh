@@ -34,4 +34,6 @@ b844bf6fb3080c73df6b9c523b7a69b9ef4a980bb15e5c37c35443d1d0b0e0cd org/scala-lang/
 aedc43bf2c51e66bc6c6ff2bd5ab0a7829788b6b601ca7271b0cf79cf5fb9caf org/scala-js/scalajs-javalib/1.22.0/scalajs-javalib-1.22.0.jar
 1a455701f5683d3bf7c509ebd80bc8f08f882fe478a9be1a87d6b65dea0642c2 org/scala-js/scalajs-scalalib_2.13/3.9.0/scalajs-scalalib_2.13-3.9.0.jar
 b2d2299545962a3b8ae9e9e04dcc2a158a6ee3fbae9117ef3348a118a5192ede org/scala-js/scalajs-library_2.13/1.22.0/scalajs-library_2.13-1.22.0.jar
+4823055406f73c3789dfa4e4c8b47d7567049d6c517aa827a7a917a1197cd26b org/scala-js/scalajs-junit-test-runtime_2.13/1.22.0/scalajs-junit-test-runtime_2.13-1.22.0.jar
+869d35c00df9e342d8305d9a9c41bc0ac19c405f8f50ed3213c3a76c952c07dc org/scala-js/scalajs-test-interface_2.13/1.22.0/scalajs-test-interface_2.13-1.22.0.jar
 EOF

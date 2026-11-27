@@ -144,10 +144,10 @@ pub fn not_a_path(tpe: &str, usage: &str, inline_param: Option<&str>) -> Message
     message(83, "Type", true, text)
 }
 
-/// The hint of dotty's `didYouMean` for the best name `first` and the other names at its
-/// distance, `alts`, sorted.
+/// The hint of dotty's `didYouMean` for the best name `first` and the names of the other bindings
+/// at its distance, `alts`, sorted; a type and a term of one name are two bindings.
 pub fn did_you_mean(first: &str, alts: &[String]) -> String {
-    let mut shown: Vec<&str> = alts.iter().map(String::as_str).filter(|&a| a != first).take(3).collect();
+    let mut shown: Vec<&str> = alts.iter().map(String::as_str).take(3).collect();
     shown.dedup();
     match shown.is_empty() {
         true => format!(" - did you mean {first}?"),

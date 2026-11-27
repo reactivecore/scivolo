@@ -204,6 +204,17 @@ fn a_scala_repeated_parameter_does_not_implement_a_java_array_parameter() {
     assert!(!refused.status.success() && stderr.contains("unimplemented member"), "{stderr}");
 }
 
+/// A lambda is not converted to a Java SAM type whose method has a repeated parameter, neither
+/// as the expected type nor as an overload's (dotty: E007, found `(Int, Seq[String]) => String`).
+#[test]
+fn a_lambda_does_not_implement_a_java_varargs_method() {
+    let Some((mut scivolo, _)) = scivolo("varargssam") else { return };
+    let refused = output(&mut scivolo);
+    let stderr = String::from_utf8_lossy(&refused.stderr);
+    let at = |place: &str| stderr.contains(&format!("varargssam/{place}"));
+    assert!(!refused.status.success() && at("varargssam.scala:4:") && at("overloaded.scala:7:"), "{stderr}");
+}
+
 /// A Java abstract class whose only constructor is private is no SAM type: a lambda is not
 /// converted to it.
 #[test]

@@ -4,6 +4,7 @@
 //! The typed trees of export clauses and of their forwarders (dotty's `typedExport` and the
 //! definitions `exportForwarders` builds).
 
+use super::pattern_tpts::same_trees;
 use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::namer::exports::Forwarder;
@@ -26,7 +27,7 @@ impl Typer<'_> {
         let mut out =
             vec![self.tpd.node(T::Import { expr: path, selectors, export: true }, span, None, None)];
         for f in exported.forwarders {
-            out.push(self.forwarder_def(f, expr, exported.path_method, ctx));
+            out.push(self.forwarder_def(f, (expr, path), exported.path_method, ctx));
         }
         out
     }
@@ -40,11 +41,12 @@ impl Typer<'_> {
     }
 
     /// The definition of forwarder `f` whose body selects from path `expr`, applied to the
-    /// forwarder's leading parameters if it refers to `path_method`.
+    /// forwarder's leading parameters if it refers to `path_method`; the path shares the trees of
+    /// the export's typed path `path` (dotty's one `typedAhead` path).
     fn forwarder_def(
         &mut self,
         f: Forwarder,
-        expr: NodeId,
+        (expr, path): (NodeId, TNodeId),
         path_method: Option<SymbolId>,
         ctx: Ctx,
     ) -> TNodeId {
@@ -57,6 +59,9 @@ impl Typer<'_> {
             return self.tpd.node(T::TypeDef { name, rhs }, f.span, None, Some(f.sym));
         }
         let mut fun = self.export_path(expr, path_method, ctx.with_owner(f.sym));
+        for (copy, of) in same_trees(&self.tpd, fun, path).unwrap_or_default() {
+            self.tpd.mark_copy(copy, of);
+        }
         let path_def = path_method.and_then(|m| self.syms.def_trees.get(&m).copied());
         let mut path_clauses = path_def.map_or(0, |d| self.def_clauses(d).len());
         let path_span = self.ast.span(expr);
