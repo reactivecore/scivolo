@@ -201,7 +201,7 @@ fn path(l: &mut Lower, class: SymbolId, p: TypeId, span: Span) -> Result<TNodeId
             if let Some(call) = super::local_lazy::object_call(l, s, span) {
                 return Ok(call);
             }
-            let Some(q) = q.filter(|&q| !static_module && !matches!(l.u.ty(q), Type::Package(_))) else {
+            let Some(q) = q.filter(|&q| !static_module && l.u.package_of(q).is_none()) else {
                 return Ok(l.ident(s, span));
             };
             let qualifier = path(l, class, q, span)?;
