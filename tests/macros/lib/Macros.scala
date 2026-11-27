@@ -625,3 +625,15 @@ class Tally:
     shown = shown + 1
     hidden = hidden + 2
     shown + hidden
+
+object Returns:
+  def firstEven(xs: List[Int]): Int =
+    var rest = xs
+    while rest.nonEmpty do
+      if rest.head % 2 == 0 then return rest.head
+      rest = rest.tail
+    -1
+
+  def skipped(n: Int): Unit =
+    if n > 0 then return
+    println(n)
