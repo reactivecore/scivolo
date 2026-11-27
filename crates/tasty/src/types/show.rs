@@ -12,6 +12,9 @@ impl Universe {
                 .collect::<Vec<_>>()
                 .join(", ")
         };
+        if let Some(p) = self.package_of(t) {
+            return self.full_name(p);
+        }
         match *self.ty(t) {
             Type::NoPrefix => String::new(),
             Type::TypeRef(p, n) | Type::TermRef(p, n) => match self.show(p) {
