@@ -502,6 +502,15 @@ fn overriding_higher_kinded_bounds_meet_from_tasty() {
     }
 }
 
+/// Assignments to abstract `var`s of tests/jvm/tastylib/abstractvars/lib.scala, read from its
+/// TASTy, call their setters: dotty prints the same (#426).
+#[test]
+fn abstract_vars_read_from_tasty_assign_through_setters() {
+    if let Some(out) = lib_and_use_output("abstractvars") {
+        assert_eq!(out, "direct\nlambda\n2\nL t!\n");
+    }
+}
+
 /// A `summonFrom` with a wildcard case in an inline method of tests/jvm/tastylib/summonfrom/lib.scala,
 /// read from its TASTy, refers to `scala.implicit` and expands to either case: dotty prints the same.
 #[test]
