@@ -3,7 +3,7 @@
 //   compiler/src/dotty/tools/dotc/core/TypeComparer.scala
 
 use super::Typer;
-use tasty::{Kind, SymbolId, Type, TypeId};
+use tasty::{ANY, Kind, NOTHING, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
     /// Intersects the bounds `bounds` of the `i`th type argument of the pattern's type
@@ -21,16 +21,12 @@ impl Typer<'_> {
         let param = params.get(i).copied();
         let declared = match (alias, param) {
             (Some(c), _) => self.lambda_param_bounds(c, i).map(|d| self.seen_from_prefix(d, tycon, c)),
-            (None, Some(p)) => {
-                self.complete(p);
-                let info = self.u.info(p);
-                let owner = self.u.symbol(p).owner.unwrap_or(p);
-                Some(self.seen_from_prefix(info, tycon, owner))
-            }
+            (None, Some(p)) => Some(self.param_info_seen_from_wildcards(p, tycon, params.len())),
             (None, None) => None,
         };
         let Some(declared) = declared else { return bounds };
         let whole = alias.is_some() || param.is_some_and(|p| !self.is_java_member(p));
+        let params = if alias.is_some() { params } else { &[] };
         if whole
             && !self.refers_to(declared, params)
             && let (Some((lo, hi)), Some((plo, phi))) = (self.u.bounds(bounds), self.u.bounds(declared))
@@ -43,6 +39,19 @@ impl Typer<'_> {
             Some(_) => bounds,
             None => self.intersect_bounds(bounds, declared, params),
         }
+    }
+
+    /// Determines the bounds of class type parameter `p` as seen from class type `tycon` applied
+    /// to `arity` wildcards, a reference to a parameter of the class as its selection on that
+    /// type (dotty's `paramInfoAsSeenFrom` of `tparamBounds`).
+    fn param_info_seen_from_wildcards(&mut self, p: SymbolId, tycon: TypeId, arity: usize) -> TypeId {
+        self.complete(p);
+        let info = self.u.info(p);
+        let Some(class) = self.u.symbol(p).owner else { return info };
+        let empty = self.u.intern_type(Type::Bounds(NOTHING, ANY));
+        let args = self.u.intern_types(&vec![empty; arity]);
+        let applied = self.u.intern_type(Type::Applied(tycon, args));
+        self.u.as_seen_from(info, applied, class)
     }
 
     /// Determines type `t` of a member of `c` as seen from the prefix of type constructor `tycon`,
