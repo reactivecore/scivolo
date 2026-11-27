@@ -5,7 +5,7 @@
 //! Methods' parameters: their symbols, entered clause by clause before their types are typed.
 
 use crate::ctx::{Ctx, Level};
-use crate::symbols::Completion;
+use crate::symbols::{Completion, PendingType};
 use crate::typer::Typer;
 use syntax::ast::flags as f;
 use syntax::ast::{NodeId, Tree};
@@ -118,11 +118,11 @@ impl Typer<'_> {
         }
         let entered = !fresh.is_empty();
         for &(s, p) in fresh.iter().filter(|&&(s, _)| self.u.is_type_symbol(s)) {
-            self.syms.pending_params.insert(s, (p, ctx));
+            self.syms.pending_types.insert(s, PendingType::Param(p, ctx));
         }
         for (s, p) in fresh {
             if self.u.is_type_symbol(s) {
-                self.complete_type_param(s);
+                self.complete_pending_type(s);
             } else {
                 self.param_info(s, p, ctx);
             }

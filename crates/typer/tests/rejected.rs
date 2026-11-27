@@ -733,6 +733,56 @@ fn bounds_through_arguments_referring_to_each_other() {
 }
 
 #[test]
+fn refinement_and_type_lambda_bounds_referring_to_each_other() {
+    let i22257 = "trait NodeK { type FBound }
+trait Fixed[+N <: NodeK]
+type Bound1 <: FP1
+type FP1 = Fixed[Node1]
+type Node1 = NodeK { type FBound <: Bound1 }
+type FP2 = Fixed[Node2]
+type Bound2 <: FP2
+type Node2 = NodeK { type FBound <: Bound2 }
+type Node3 = NodeK { type FBound <: Bound3 }
+type FP3 = Fixed[Node3]
+type Bound3 <: FP3
+type Bound4 <: FP4
+type Node4 = NodeK { type FBound <: Bound4 }
+type FP4 = Fixed[Node4]
+type FP5 = Fixed[Node5]
+type Node5 = NodeK { type FBound <: Bound5 }
+type Bound5 <: FP5
+type Node6 = NodeK { type FBound <: Bound6 }
+type Bound6 <: FP6
+type FP6 = Fixed[Node6]\n";
+    check(
+        &[
+            (
+                "trait N { type F }\ndef g(x: N { type F <: G; type G <: List[F] }) = 1\n",
+                "Cyclic reference involving type F",
+            ),
+            (
+                "trait N { type F; type G }\ndef k(x: N { type F <: G; type G <: F }) = 1\n",
+                "upper bound <refinement>.this.G of type F refers back to the type itself",
+            ),
+            ("type L1 = [A <: A] =>> Int\n", "upper bound A of type A refers back to the type itself"),
+            ("type L2 = [A <: B, B <: List[A]] =>> Int\n", "Cyclic reference involving type A"),
+            (
+                "type L3 = [A >: B, B <: A] =>> Int\n",
+                "lower bound B of type A refers back to the type itself",
+            ),
+        ],
+        &[
+            i22257,
+            "trait N { type F; type G }\ndef k(x: N { type F <: G; type G <: List[Int] }) = 1\n",
+            "trait N { type F; type G }\ndef k(x: N { type G <: List[F]; type F <: Int }) = 1\n",
+            "type L = [A <: B, B] =>> Int\n",
+            "type L = [A <: Comparable[A]] =>> Int\n",
+            "type L = [B <: List[A], A <: B] =>> Int\n",
+        ],
+    );
+}
+
+#[test]
 fn types_bounded_by_arrays_of_themselves() {
     check(
         &[

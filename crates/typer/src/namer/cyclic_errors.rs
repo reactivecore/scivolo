@@ -31,16 +31,18 @@ impl Typer<'_> {
         self.error_at(span, Message { text, id: Some(id) });
     }
 
-    /// Reports at type definition `tree` of `sym` that its bound or alias `part`, as `place`
-    /// names it (`upper bound`), leads back to `sym` (dotty's `IllegalCyclicTypeReference`).
+    /// Reports at the name of type definition `tree` of `sym` that its bound or alias `part`, as
+    /// `place` names it (`upper bound`), leads back to `sym` (dotty's `IllegalCyclicTypeReference`).
     pub fn report_illegal_cycle(&mut self, tree: NodeId, sym: SymbolId, place: &str, part: TypeId) {
         let (part, name) = (self.u.show_user(part), &self.u.symbol(sym).name);
         let text = format!(
             "illegal cyclic type reference: {place} {part} of type {name} refers back to the type itself\
              {EXPLAIN_CYCLIC}"
         );
+        let point = self.ast.span(tree).point();
+        let span = Span::new(point, point + name.len() as u32, point);
         let id = MessageId { code: ILLEGAL_CYCLIC_TYPE_REFERENCE, kind: "Cyclic", explained: false };
-        self.error(tree, Message { text, id: Some(id) });
+        self.error_at(span, Message { text, id: Some(id) });
     }
 
     /// Checks that no type argument of applied type tree `id` is an abstract type or alias whose

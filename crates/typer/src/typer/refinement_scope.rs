@@ -7,6 +7,7 @@
 
 use super::Typer;
 use crate::ctx::{Ctx, Level};
+use crate::symbols::PendingType;
 use crate::tpd::{TNodeId, Tpd, Tree as T, Walk, traverse_up};
 use std::ops::ControlFlow;
 use syntax::ast::{NodeId, Tree};
@@ -32,6 +33,8 @@ impl Typer<'_> {
             class_parent = p;
         }
         self.u.set_parents(class, vec![class_parent]);
+        let level = self.levels.push(Some(ctx.level), Level::Members(class));
+        let ctx = Ctx { level, ..ctx };
         for &r in items {
             let Tree::TypeDef { name, mods, .. } = *self.ast.tree(r) else { continue };
             let text = self.text(name.name).to_owned();
@@ -40,9 +43,9 @@ impl Typer<'_> {
             let bounds = self.u.intern_type(Type::Bounds(tasty::NOTHING, tasty::ANY));
             self.u.set_info(sym, bounds);
             self.syms.by_tree.insert(r, sym);
+            self.syms.pending_types.insert(sym, PendingType::Refinement(r, ctx));
         }
-        let level = self.levels.push(Some(ctx.level), Level::Members(class));
-        (parent, Ctx { level, ..ctx })
+        (parent, ctx)
     }
 
     /// Whether `info` of refinement member `sym` is an alias referring to `sym`.

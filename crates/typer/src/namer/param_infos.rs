@@ -1,20 +1,34 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/typer/Namer.scala
-//! The infos of methods' parameters, of a type parameter typed when it is first needed.
+//! The infos of methods' parameters, of a type definition typed when it is first needed.
 
 use crate::ctx::Ctx;
+use crate::symbols::PendingType;
 use crate::typer::Typer;
 use syntax::ast::{NodeId, Tree};
 use tasty::{SymbolId, Type};
 
 impl Typer<'_> {
-    /// Types the bounds of type parameter `s` if it is entered but not typed yet, as a later
-    /// parameter of its clause is when an earlier one refers to it (dotty's `TypeDefCompleter` of
-    /// a parameter); returns whether it did.
-    pub fn complete_type_param(&mut self, s: SymbolId) -> bool {
-        let Some((p, ctx)) = self.syms.pending_params.remove(&s) else { return false };
-        self.param_info(s, p, ctx);
+    /// Types the info of type parameter, type lambda parameter or refinement member `s` if it is
+    /// entered but not typed yet, as a later one is when an earlier one refers to it (dotty's
+    /// `TypeDefCompleter`); returns whether it did.
+    pub fn complete_pending_type(&mut self, s: SymbolId) -> bool {
+        let Some(pending) = self.syms.pending_types.remove(&s) else { return false };
+        match pending {
+            PendingType::Param(p, ctx) => self.param_info(s, p, ctx),
+            PendingType::LambdaParam(p, ctx) => self.lambda_param_info(s, p, ctx),
+            PendingType::Refinement(r, ctx) => self.complete_refinement(s, r, ctx),
+        }
         true
+    }
+
+    /// Sets the info of type lambda parameter `s` from its bounds in `p`, typed in `ctx`.
+    fn lambda_param_info(&mut self, s: SymbolId, p: NodeId, ctx: Ctx) {
+        let Tree::TypeDef { rhs, .. } = *self.ast.tree(p) else { return };
+        let info = self.type_def_info(rhs, ctx);
+        self.complete_lower_bound(info);
+        self.u.set_info(s, info);
+        self.check_non_cyclic(s, info, p);
     }
 
     /// Sets the info of parameter `s` from its type or bounds in `p`, typed in `ctx`.

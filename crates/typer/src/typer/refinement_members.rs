@@ -22,34 +22,6 @@ impl Typer<'_> {
         class
     }
 
-    /// Type refinement `r` of right-hand side `rhs`, its symbol entered by `refinement_scope`, its
-    /// info from `type_def_info`; `Err` with the tree of a refusal.
-    pub fn type_refinement(&mut self, r: NodeId, ctx: Ctx) -> Result<Refinement, TNodeId> {
-        let Tree::TypeDef { name, rhs, .. } = *self.ast.tree(r) else { unreachable!("a type refinement") };
-        let text = self.text(name.name).to_owned();
-        let sym = self.syms.by_tree[&r];
-        let mctx = Ctx { owner: sym, ..ctx };
-        let info = self.type_def_info(rhs, mctx);
-        let info = match *self.u.ty(info) {
-            Type::Error => return Err(self.unsupported(r, "refinement of an unsupported type")),
-            Type::Lambda { .. } => self.u.intern_type(Type::Alias(info)),
-            _ => info,
-        };
-        if self.aliases_itself(sym, info) {
-            return Err(self.unsupported(r, "refinement alias referring to itself"));
-        }
-        if let Some((lo, hi)) = self.u.bounds(info)
-            && !self.u.is_subtype(lo, hi)
-        {
-            return Err(self.unsupported(r, "refinement with conflicting bounds"));
-        }
-        self.u.set_info(sym, info);
-        self.check_non_cyclic(sym, info, r);
-        self.syms.by_tree.insert(r, sym);
-        let tree = self.typed_type_def(r, mctx);
-        Ok((text, info, tree))
-    }
-
     /// Term refinement `r`, a member of `class`: a value's type, a parameterless method's
     /// by-name result, a method type as its info; `Err` for one that is not a plain value or
     /// method.

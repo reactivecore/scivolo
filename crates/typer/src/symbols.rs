@@ -27,6 +27,18 @@ pub enum Completion {
     Done,
 }
 
+/// A type definition entered but not typed yet, typed when first needed (dotty's
+/// `TypeDefCompleter`): its tree and the context to type it in.
+#[derive(Clone, Copy)]
+pub enum PendingType {
+    /// A type parameter of a class or method: `A` in `class S[A <: B, B]`.
+    Param(NodeId, Ctx),
+    /// A parameter of a type lambda: `A` in `[A <: B, B] =>> Int`.
+    LambdaParam(NodeId, Ctx),
+    /// A type member of a refinement: `F` in `N { type F <: G; type G }`.
+    Refinement(NodeId, Ctx),
+}
+
 /// An export forwarder made while the type member it forwards to was being completed, whose info
 /// is made again from `target`, the member seen from `path`, once that is done.
 #[derive(Clone, Copy)]
@@ -46,8 +58,8 @@ pub struct Syms {
     pub package_object_defs: FxHashMap<SymbolId, Vec<SymbolId>>,
     /// The type definitions whose infos are being checked for cycles (dotty's `NoCompleter`).
     pub checking: Vec<SymbolId>,
-    /// The type parameters entered but not typed yet, each with its tree and context.
-    pub pending_params: FxHashMap<SymbolId, (NodeId, Ctx)>,
+    /// The type definitions entered but not typed yet.
+    pub pending_types: FxHashMap<SymbolId, PendingType>,
     /// The span of the `@main` annotation of each method that has one; the universe keeps the
     /// classes of all annotations.
     pub main_annotations: FxHashMap<SymbolId, Span>,
@@ -157,6 +169,7 @@ impl Syms {
         self.by_tree.clear();
         self.param_trees.clear();
         self.pending_selves.clear();
+        self.pending_types.clear();
         self.def_trees.clear();
         self.closure_syms.clear();
         self.annotation_trees.clear();
