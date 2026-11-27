@@ -19,19 +19,32 @@ impl Host {
         self.reflect().underlying_argument(t)
     }
 
-    /// The type of `t`, of its argument for a named argument without one.
+    /// The type of `t`, of its argument for a named argument without one; of an inline argument
+    /// written as a path through packages, with them as references through the path.
     pub fn tpe(&mut self, mut t: TNodeId) -> Fallible<TypeId> {
         while let (None, T::NamedArg { arg, .. }) = (self.tpd.get(t).tpe, self.tpd.tree(t)) {
             t = *arg;
         }
         match (self.tpd.get(t).tpe, self.tpd.tree(t)) {
-            (Some(tpe), _) => Ok(tpe),
+            (Some(tpe), _) => Ok(self.path_type(t, tpe).unwrap_or(tpe)),
             (None, &T::SeqLiteral { elemtpt, .. }) => {
                 let seq = self.u.class_ref("scala.collection.immutable.Seq");
                 let elem = self.tpd.tpe(elemtpt);
                 Ok(self.u.intern_applied(seq, &[elem]))
             }
             _ => Err("the type of a tree without one"),
+        }
+    }
+
+    /// The path type of `t` of type `tpe`, or of the argument inlined from outside it wraps.
+    fn path_type(&self, t: TNodeId, tpe: TypeId) -> Option<TypeId> {
+        match *self.tpd.tree(t) {
+            T::Inlined { call: None, bindings, expansion }
+                if bindings.is_empty() && self.tpd.get(expansion).tpe == Some(tpe) =>
+            {
+                self.path_type(expansion, tpe)
+            }
+            _ => self.tpd.path_type(t),
         }
     }
 

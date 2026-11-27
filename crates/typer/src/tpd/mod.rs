@@ -57,6 +57,9 @@ pub struct Tpd {
     fresh_types: FxHashSet<TNodeId>,
     /// The type with capture-set annotations of each inferred type tree whose type lost them.
     captured_types: FxHashMap<TNodeId, TypeId>,
+    /// The type with its packages as references through the path before them, as dotty's
+    /// quotes see it, of each reference to an inline argument written as such a path.
+    path_types: FxHashMap<TNodeId, TypeId>,
     /// For each extractor pattern against a tuple, which of its patterns' type trees gave the
     /// tuple's element types.
     selector_patterns: FxHashMap<TNodeId, Vec<bool>>,
@@ -172,13 +175,17 @@ impl Tpd {
         self.synthetic_units.contains(&id)
     }
 
-    /// Gives `copy` the marks of tree `t`: back-quoted, synthetic unit.
+    /// Gives `copy` the marks of tree `t`: back-quoted, synthetic unit, and its path type if
+    /// `copy` has `t`'s type.
     pub fn copy_marks(&mut self, t: TNodeId, copy: TNodeId) {
         if self.backquoted.contains(&t) {
             self.backquoted.insert(copy);
         }
         if self.synthetic_units.contains(&t) {
             self.synthetic_units.insert(copy);
+        }
+        if let Some(path) = self.path_type(t).filter(|_| self.get(t).tpe == self.get(copy).tpe) {
+            self.path_types.insert(copy, path);
         }
     }
 
@@ -292,6 +299,16 @@ impl Tpd {
     /// The type with capture-set annotations inferred type tree `tpt` has, if recorded.
     pub fn captured_type(&self, tpt: TNodeId) -> Option<TypeId> {
         self.captured_types.get(&tpt).copied()
+    }
+
+    /// Records `path`, the type of `t` with the packages of its path as references through it.
+    pub fn set_path_type(&mut self, t: TNodeId, path: TypeId) {
+        self.path_types.insert(t, path);
+    }
+
+    /// The type of `t` with the packages of its path as references through it, if recorded.
+    pub fn path_type(&self, t: TNodeId) -> Option<TypeId> {
+        self.path_types.get(&t).copied()
     }
 
     /// Records which patterns of extractor pattern `unapply` had their type trees typed again for
