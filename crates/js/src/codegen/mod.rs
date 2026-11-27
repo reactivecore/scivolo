@@ -21,6 +21,7 @@ mod fields;
 mod forwarders;
 mod hash_order;
 mod hashes;
+mod ident_prefix;
 mod js_anon_classes;
 mod js_anon_parts;
 mod js_args;

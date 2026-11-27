@@ -59,28 +59,6 @@ impl Gen<'_, '_> {
         Ok(Tree::new(TreeKind::VarRef { name, tpe }, pos))
     }
 
-    /// Determines the prefix identifier `id` of a member stands for (dotty's
-    /// `desugarIdentPrefix`): `this` of a class, or an object, the package object of a member
-    /// selected through its package.
-    pub fn ident_prefix(&mut self, id: TNodeId) -> Option<Qualifier> {
-        let s = self.l.tpd.sym(id)?;
-        if !self.l.u.symbol(s).owner.is_some_and(|o| self.l.u.is_class(o)) {
-            return None;
-        }
-        let p = match *self.l.u.ty(self.l.tpd.tpe(id)) {
-            Ty::Sym(Some(p), _) | Ty::TermRef(p, _) => p,
-            _ => return None,
-        };
-        if let Some(o) = typer::selected_package_object(self.l.u, p, s) {
-            return Some(Qualifier::This(o));
-        }
-        match *self.l.u.ty(p) {
-            Ty::This(c) => self.l.u.class_symbol(c).map(Qualifier::This),
-            Ty::Sym(_, m) if self.l.u.is_module(m) => Some(Qualifier::Module(m)),
-            _ => None,
-        }
-    }
-
     /// Generates qualifier `q`.
     pub fn gen_qualifier(&mut self, q: Qualifier) -> Result<Tree> {
         match q {
