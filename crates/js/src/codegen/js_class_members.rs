@@ -97,17 +97,22 @@ impl Gen<'_, '_> {
         }
 
         if !prop {
-            let class = self.class.expect("a class");
-            let full = self.l.u.full_name(class);
-            let message = format!("Conflicting properties and methods for {full}::Literal({name}).");
             let first = self.l.tpd.span(alts[0].1);
-            self.l.report_error(first, message);
+            self.report_conflicting_properties(name, first);
         } else if alts.iter().any(|&(m, _)| self.l.u.erased_method(m).0.is_empty()) {
             let mut all: Vec<(SymbolId, Span)> = alts.iter().map(|&(m, t)| (m, self.l.tpd.span(t))).collect();
             all.extend(named);
             self.report_cannot_disambiguate(name, &all);
         }
         Ok(())
+    }
+
+    /// Reports at `at` that the current class has both properties and methods of JS name `name`
+    /// (dotty's error of `genJSClassDispatcher`).
+    pub fn report_conflicting_properties(&mut self, name: &str, at: Span) {
+        let class = self.class.expect("a class");
+        let full = self.l.u.full_name(class);
+        self.l.report_error(at, format!("Conflicting properties and methods for {full}::Literal({name})."));
     }
 
     /// Reports dotty's error on how JS calls member `m` defined by `stat`, `concrete` or not, of a

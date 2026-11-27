@@ -42,13 +42,8 @@ impl Gen<'_, '_> {
             };
             match names.iter_mut().find(|(n, ..)| *n == name) {
                 Some((_, p, alts)) if *p != prop => {
-                    let class = self.class.expect("a class");
                     let first = self.l.tpd.span(alts[0].1);
-                    let message = format!(
-                        "Conflicting properties and methods for {}::Literal({name}).",
-                        self.l.u.full_name(class)
-                    );
-                    self.l.report_error(first, message);
+                    self.report_conflicting_properties(&name, first);
                 }
                 Some((.., alts)) => alts.push((m, dd)),
                 None => names.push((name, prop, vec![(m, dd)])),
