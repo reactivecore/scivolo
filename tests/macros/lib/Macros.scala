@@ -656,3 +656,6 @@ object TypeTrees:
   def sized(xs: Seq[Int]): Int =
     val s: Seq[Int] { def size: Int } = xs
     s.size
+
+object Parameterless:
+  def described(e: Throwable): String = e.getClass.toString() + ": " + e.getMessage

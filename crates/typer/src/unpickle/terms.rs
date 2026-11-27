@@ -33,6 +33,9 @@ impl Unpickler<'_> {
             APPLY => {
                 let fun = self.term(k[0])?;
                 let args = k[1..].iter().map(|&a| self.term(a)).collect::<Result<Vec<_>, _>>()?;
+                if args.is_empty() && self.is_parameterless_call(fun) {
+                    return Ok(self.positioned(id, fun));
+                }
                 match self.nested_splice(fun, &args)? {
                     Some(splice) => splice,
                     None => {
