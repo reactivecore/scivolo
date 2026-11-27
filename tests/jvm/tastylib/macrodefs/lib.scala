@@ -7,3 +7,6 @@ object Impl:
 object Mac:
   inline def shout(inline s: String): String = ${ Impl.shoutImpl('s) }
   inline def bang(inline s: String): String = ${ Impl.bangImpl('{ s.trim }) }
+
+object Quoting:
+  inline def one(using Quotes): Expr[Int] = '{ 1 }
