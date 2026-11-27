@@ -19,13 +19,14 @@ impl Host {
         self.reflect().underlying_argument(t)
     }
 
-    /// The type of `t`, of its argument for a named argument without one.
+    /// The type of `t`, of its argument for a named argument without one; of an inline argument
+    /// written as a path through packages, with them as references through the path.
     pub fn tpe(&mut self, mut t: TNodeId) -> Fallible<TypeId> {
         while let (None, T::NamedArg { arg, .. }) = (self.tpd.get(t).tpe, self.tpd.tree(t)) {
             t = *arg;
         }
         match (self.tpd.get(t).tpe, self.tpd.tree(t)) {
-            (Some(tpe), _) => Ok(tpe),
+            (Some(tpe), _) => Ok(self.tpd.path_type(t).unwrap_or(tpe)),
             (None, &T::SeqLiteral { elemtpt, .. }) => {
                 let seq = self.u.class_ref("scala.collection.immutable.Seq");
                 let elem = self.tpd.tpe(elemtpt);

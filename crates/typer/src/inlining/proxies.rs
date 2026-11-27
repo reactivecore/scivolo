@@ -106,10 +106,12 @@ impl Expansion<'_, '_> {
 }
 
 /// The tree replacing `t` in the copied body, if `t` refers to a bound parameter: the binding's
-/// singleton as an argument inlined from outside, or the type argument.
+/// singleton as an argument inlined from outside, recorded with its type in `path_types` if it
+/// has one, or the type argument.
 pub fn replace_param(
     i: &mut Inlining<'_>,
     binding: &FxHashMap<SymbolId, TypeId>,
+    path_types: &FxHashMap<SymbolId, TypeId>,
     arg_span: &FxHashMap<SymbolId, Span>,
     t: TNodeId,
 ) -> Option<TNodeId> {
@@ -126,6 +128,9 @@ pub fn replace_param(
     }
     let inner = i.singleton(bound, span)?;
     let empty = i.tpd.list(&[]);
+    if let Some(&path) = path_types.get(&s) {
+        i.tpd.set_path_type(inner, path);
+    }
     let tpe = i.tpd.tpe(inner);
     Some(i.tpd.node(
         T::Inlined { call: None, bindings: empty, expansion: inner },
