@@ -191,7 +191,8 @@ const CASES: &[(&str, &str)] = &[
     ),
     ("import scala.scalanative.unsafe.*\nobject O { def f(x: CInt): CInt = extern }", "`extern` outside"),
     (
-        "import scala.scalanative.unsafe.*\nobject O { val n = \"p\"; @resolvedAtLinktime(n) def p: Int = resolved }",
+        "package scala.scalanative.probe\nimport scala.scalanative.unsafe.*\n\
+         object O { val n = \"p\"; @resolvedAtLinktime(n) def p: Int = resolved }",
         "annotation @scala.scalanative.unsafe.resolvedAtLinktime without a string literal",
     ),
     (
