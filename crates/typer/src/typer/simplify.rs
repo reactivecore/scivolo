@@ -77,9 +77,10 @@ fn simplify(u: &mut tasty::Universe, t: TypeId, keep: bool) -> TypeId {
     })
 }
 
-/// Whether `t` is a class type and not a path: a projection `t#X` of an alias `X` is its alias
-/// (dotty's `reduceProjection`).
+/// Whether `t` is a class type, or an alias of one, and not a path: a projection `t#X` of an
+/// alias `X` is its alias (dotty's `reduceProjection`).
 fn is_class_type(u: &mut tasty::Universe, t: TypeId) -> bool {
+    let t = u.dealias(t);
     match *u.ty(t) {
         Type::Sym(_, c) => u.symbol(c).kind == tasty::Kind::Class,
         Type::Applied(tycon, _) => {
