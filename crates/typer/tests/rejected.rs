@@ -1241,6 +1241,28 @@ fn overrides_of_final_members_are_e164_errors_at_the_member() {
 }
 
 #[test]
+fn classes_extending_java_enum_by_hand_are_e157_errors_at_the_name() {
+    let class = "class E extends java.lang.Enum[E](\"x\", 0)\n";
+    let Some(Err(Fallback::Errors(d))) = typed(class) else {
+        assert!(universe().is_none(), "no errors for {class}");
+        return;
+    };
+    let first = d.unique()[0];
+    assert_eq!(first.id.map(|id| id.code), Some(157));
+    assert_eq!(first.offset, Some(class.find('E').expect("the name") as u32));
+    check(
+        &[
+            (class, "class E cannot extend java.lang.Enum: only enums defined with the enum syntax can"),
+            (
+                "object O extends java.lang.Enum[O.type](\"y\", 1)\n",
+                "object O cannot extend java.lang.Enum: only enums defined with the enum syntax can",
+            ),
+        ],
+        &["enum F extends java.lang.Enum[F]:\n  case A, B\n"],
+    );
+}
+
+#[test]
 fn overrides_of_objects_and_concrete_inline_methods_are_e164_errors() {
     check(
         &[

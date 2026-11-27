@@ -14,12 +14,14 @@ mod reduce;
 mod rules;
 mod spec;
 mod stuck;
+mod trace;
 mod type_members;
 mod widening;
 
 pub use case_vars::CASE_VARS;
 pub use legacy::CaseLambda;
 pub use rules::MatchTypeRules;
+pub use trace::StuckCase;
 
 use super::refs::Meaning;
 use super::{Cmp, NoVars};

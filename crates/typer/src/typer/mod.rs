@@ -127,6 +127,7 @@ mod late_views;
 mod lift;
 mod linter;
 mod literals;
+mod match_trace;
 mod match_type_captures;
 mod match_type_trees;
 mod matchable_cast;
