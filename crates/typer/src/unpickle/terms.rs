@@ -33,6 +33,9 @@ impl Unpickler<'_> {
             APPLY => {
                 let fun = self.term(k[0])?;
                 let args = k[1..].iter().map(|&a| self.term(a)).collect::<Result<Vec<_>, _>>()?;
+                if args.is_empty() && self.is_parameterless_call(fun) {
+                    return Ok(self.positioned(id, fun));
+                }
                 match self.nested_splice(fun, &args)? {
                     Some(splice) => splice,
                     None => {
@@ -95,7 +98,7 @@ impl Unpickler<'_> {
                 let elems = self.tpd.list(&elems);
                 self.bare(T::SeqLiteral { elems, elemtpt }, Some(tpe), None)
             }
-            SUPER => return Err("super read from TASTy"),
+            SUPER => self.super_(id)?,
             SELECTouter => return Err("outer selection read from TASTy"),
             SPLICE if self.reads_quotes() => self.splice(id)?,
             QUOTE if self.reads_quotes() => self.quote(id)?,

@@ -23,6 +23,8 @@ mod quotes;
 mod selections;
 mod splices;
 mod stubs;
+mod supers;
+mod symbols;
 mod terms;
 mod top_level;
 mod tpts;

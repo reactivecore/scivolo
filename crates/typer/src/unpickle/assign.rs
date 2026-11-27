@@ -149,7 +149,16 @@ impl Unpickler<'_> {
         Ok(applied_result(self.u, result, (binder, &names), meth, &args))
     }
 
-    /// The type of `fun[args]`: the result of `fun`'s polymorphic type instantiated.
+    /// Whether `fun` selects a method without parameter clauses, which `fun()` calls in TASTy
+    /// compiled against a library that declares it with an empty clause (`toString()` of the
+    /// JDK's `java.lang.Class`, `toString` of Scala Native's).
+    pub fn is_parameterless_call(&mut self, fun: TNodeId) -> bool {
+        let Some(s) = self.tpd.sym(fun) else { return false };
+        let (info, _) = self.method_type(fun);
+        self.u.symbol(s).kind == Kind::Def && self.u.method(info).is_none() && self.u.poly(info).is_none()
+    }
+
+    /// The type of `fun[args]`:the result of `fun`'s polymorphic type instantiated.
     pub fn type_apply_type(&mut self, fun: TNodeId, args: &[TNodeId]) -> Result<TypeId, Refusal> {
         let (info, meth) = self.method_type(fun);
         let Some((binder, params, result)) =

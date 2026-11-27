@@ -15,9 +15,10 @@ impl Unpickler<'_> {
     /// - type names, selections, applications, singleton, by-name, bounds, annotated types and
     ///   type lambdas keep their shape; an applied type with bound pattern variables (`List[t]`)
     ///   takes its type from the typed arguments;
-    /// - any other type becomes a plain type tree of its type.
+    /// - refinements (`A { def f: Int }`) and match types in a whole file, and any other type,
+    ///   become a plain type tree of their type.
     ///
-    /// Refuses refinements (`A { def f: Int }`), match types and blocks in type position.
+    /// Refuses refinements and match types in an inline body, and blocks in type position.
     pub fn tpt(&mut self, id: NodeId) -> Result<TNodeId, Refusal> {
         let k = self.kids(id);
         let t = match self.tag(id) {
@@ -91,6 +92,10 @@ impl Unpickler<'_> {
                 self.bare(T::LambdaTypeTree { tparams, body }, Some(tpe), None)
             }
             BLOCK => self.type_block(id)?,
+            REFINEDtpt | MATCHtpt if self.stubs.is_some() => {
+                let tpe = self.ty(id);
+                self.bare(T::TypeTree { inferred: false }, Some(tpe), None)
+            }
             REFINEDtpt | MATCHtpt | HOLE => {
                 return Err("type tree of another kind read from TASTy");
             }

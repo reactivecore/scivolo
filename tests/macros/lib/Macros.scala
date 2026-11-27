@@ -662,3 +662,43 @@ object Returns:
   def skipped(n: Int): Unit =
     if n > 0 then return
     println(n)
+
+class Greeter:
+  def greet(n: Int): String = s"hello $n"
+
+trait Loud extends Greeter:
+  override def greet(n: Int): String = super.greet(n).toUpperCase
+
+object Supers:
+  def excited: Greeter = new Greeter:
+    override def greet(n: Int): String = super.greet(n) + "!"
+
+  def loud: Greeter = new Greeter with Loud:
+    override def greet(n: Int): String = super[Loud].greet(n) + "?"
+
+  def leaves(e: Expr[Int])(using Quotes): Int =
+    import quotes.reflect.*
+    var n = 0
+    val counter = new TreeTraverser:
+      override def traverseTree(t: Tree)(owner: Symbol): Unit =
+        n += 1
+        super.traverseTree(t)(owner)
+    counter.traverseTree(e.asTerm)(Symbol.spliceOwner)
+    n
+
+object TypeTrees:
+  def element(using Quotes): String = Type.show[List[Int] match { case List[t] => t }]
+
+  def sized(xs: Seq[Int]): Int =
+    val s: Seq[Int] { def size: Int } = xs
+    s.size
+
+object LocalAliases:
+  def distinct(xs: List[Int]): Int =
+    type Counts = Map[Int, Int]
+    object Counter:
+      def add(counts: Counts, x: Int): Counts = counts.updated(x, counts.getOrElse(x, 0) + 1)
+    xs.foldLeft(Map.empty: Counts)(Counter.add).size
+
+object Parameterless:
+  def described(e: Throwable): String = e.getClass.toString() + ": " + e.getMessage
