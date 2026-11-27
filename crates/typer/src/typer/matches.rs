@@ -6,7 +6,7 @@ use super::{Pt, Typer};
 use crate::ctx::{Ctx, Level, Mode};
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::tree::MatchKind;
-use syntax::ast::{Attrs, List, NodeId, TName, Tree};
+use syntax::ast::{Attrs, List, NodeId, Tree};
 use tasty::{NOTHING, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
@@ -180,20 +180,5 @@ impl Typer<'_> {
         }
         let span = self.ast.span(id);
         self.tpd.node(T::CaseDef { pat, guard, body }, span, None, None)
-    }
-
-    /// Reports each bind in pattern `t`, children first, of a name in `seen`, and adds the others'
-    /// names to `seen` (the check of dotty's `indexPattern`).
-    fn check_duplicate_binds(&mut self, t: TNodeId, seen: &mut Vec<TName>) {
-        for c in self.tpd.children(t) {
-            self.check_duplicate_binds(c, seen);
-        }
-        let T::Bind { name, .. } = *self.tpd.tree(t) else { return };
-        if seen.contains(&name) {
-            let msg = super::errors::duplicate_bind(self.text(name.name));
-            self.error_at(self.tpd.span(t), msg);
-        } else {
-            seen.push(name);
-        }
     }
 }

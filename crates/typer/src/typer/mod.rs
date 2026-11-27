@@ -68,6 +68,7 @@ mod deriving;
 pub(crate) mod deskolemize;
 pub(crate) mod did_you_mean;
 mod dispatch;
+mod duplicate_binds;
 mod dynamic;
 mod enclosing;
 mod enum_case_refs;
