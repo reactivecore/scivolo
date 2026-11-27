@@ -10,6 +10,10 @@ use tasty::Universe;
 use typer::dump::{dump_with, library_jars};
 use vm::{Classpath, Vm};
 
+/// The difference of `let_owners`: the type trees of the definitions `DefDef.apply` and
+/// `ValDef.let` make have no span, dotty's the start of the expansion's.
+pub const LET_OWNERS: (&str, &str) = ("let_owners", "(TypeTree - :T:scala.Int) (Block");
+
 /// Expands the inputs with the macro library `jar` of `tests/macros/lib`, its NIR lowered from
 /// its TASTy if `from_tasty`; the inputs of `open` differ from dotty's as they say.
 fn run(jar: &str, from_tasty: bool, open: &[(&str, &str)]) -> Result<(), String> {

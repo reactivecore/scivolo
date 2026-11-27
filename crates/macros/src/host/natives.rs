@@ -45,12 +45,16 @@ impl vm::QuoteHost for Host {
     }
 
     fn fill_hole(&mut self, quote: u32, hole: u32, expr: u32) -> Result<(), &'static str> {
-        let known = (expr as usize) < self.exprs.len();
+        let fill = self.tree(expr).ok().map(|t| self.tpd.get(t).tpe);
         if let Some(Expr::Quote(q)) = self.exprs.get_mut(quote as usize)
             && let Some(h) = q.holes.get_mut(hole as usize)
-            && known
+            && let Some(fill_tpe) = fill
         {
             h.filled = Some(expr);
+            let (root, placeholder) = (q.root, h.placeholder);
+            if let Some(tpe) = fill_tpe {
+                self.retype_around(root, placeholder, tpe);
+            }
             return Ok(());
         }
         Err("a quote hole filled with an unknown expression")

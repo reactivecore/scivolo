@@ -129,7 +129,8 @@ impl Host {
         self.tpd.node(T::NamedArg { name, arg }, self.expansion, tpe, None)
     }
 
-    /// The definition of a value named `name` of `rhs` with `flags` and a reference to it.
+    /// The definition of a value named `name` of `rhs` with `flags`, owned by `owner` (the
+    /// splice's for the macro's own), and a reference to it; refused for an owner not a term.
     pub fn let_(
         &mut self,
         owner: SymbolId,
@@ -137,10 +138,10 @@ impl Host {
         flags: u64,
         name: String,
     ) -> Fallible<[TNodeId; 2]> {
-        if owner != self.owner && owner != self.macro_owner() {
-            return Err("ValDef.let of an owner other than the splice's");
+        let owner = if owner == self.macro_owner() { self.owner } else { owner };
+        if owner != self.owner && !self.u.symbol(owner).kind.is_term() {
+            return Err("ValDef.let of an owner not a term");
         }
-        let owner = self.owner;
         let (vdef, r) = self.reflect().let_(owner, &name, rhs, flags)?;
         Ok([vdef, r])
     }
