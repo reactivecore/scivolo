@@ -16,9 +16,15 @@ default 1) and waits for the results in submission order; neither scalac nor dot
 several threads.
 
 ## Decision
-- **`Universe::fork`**: the universe after a sequential stage is frozen as a base behind an
-  `Arc`; a fork owns what it adds (symbols, types and files with ids above the base's, shadowed
+- **`Universe::fork`**: the universe after a sequential stage is the base its forks share; a
+  fork owns what it adds (symbols, types and files with ids above the base's, shadowed
   infos, its memos) and is dropped after its task.
+- **Tables copied on write**: the universe's tables (symbols, types, names, lists) are plain
+  tables behind an `Arc`, ids from 0, written in place while no fork holds them. A fork shares
+  them; what it adds goes to a table of its own with ids from the shared count on, and its first
+  change to a shared entry copies that table. The base, too, adds beside its live forks and
+  copies on a change; once they are dropped it writes in place again. A read without forks
+  pays one `Arc` deref and a test for the added entries.
 - **A task is one source file**, run on its own fork. Its output depends on the base and the
   file only, so it is the same for any thread count and schedule, without auditing the iteration
   orders of hash maps.
@@ -36,6 +42,10 @@ several threads.
   - a clone of the universe per worker: memory times the workers, and the output depends on how
     the files are partitioned;
   - persistent maps in the universe: slower on one thread, where most runs stay;
+  - tables in layers everywhere, a fork's layer on frozen ones, also in the base: every read
+    finds its layer first, and the Scala 3 compiler compiled 3.8 % slower (5.3 % more
+    instructions) on one thread with no fork;
+  - a full copy of the tables per fork: about one universe of memory and 0.1–1 s per fork;
   - locks around a shared universe: ids would depend on the schedule;
   - `fork(2)` per task: unsafe in a threaded process, and neither on Windows nor in the browser;
   - a fork per worker rather than per task: memos are reused, but identical output is only
@@ -46,6 +56,10 @@ several threads.
 ## Consequences
 - A stage on forks recomputes per file the memos the base lacks; the stages before it must
   leave the base complete enough that a fork's additions stay small.
+- The tables cost on one thread with no fork: the Scala 3 compiler compiles 2.7 % slower
+  (2.4 % more instructions), about half for the `Arc` deref, half for the test.
+- A fork that changes a symbol of the base copies the whole symbol table; a stage whose forks do
+  so needs a finer copy (by chunk or by symbol) if the copy shows in its measurement.
 - Output identity holds by construction only for stages on forks; `just par-check` guards each.
 - A task runs on a worker's stack with more threads and on the caller's with one, so a stage
   moved onto forks needs the same stack depth on both.
