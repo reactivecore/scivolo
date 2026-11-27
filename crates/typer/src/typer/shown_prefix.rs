@@ -36,12 +36,11 @@ impl Typer<'_> {
     /// `prefix` shown with its separator, `""` if the printer omits it.
     pub fn shown_prefix(&mut self, prefix: TypeId) -> String {
         let cls = match *self.u.ty(prefix) {
-            Type::Package(p) => Some(p),
             Type::This(c) => match *self.u.ty(c) {
                 Type::Package(p) => Some(p),
                 _ => self.u.class_symbol(c),
             },
-            _ => None,
+            _ => self.u.package_of(prefix),
         };
         match cls {
             Some(cls) => self.shown_this_prefix(cls),

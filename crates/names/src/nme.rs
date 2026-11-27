@@ -112,6 +112,10 @@ pub const CAPTURE_CHECKING: &str = "captureChecking";
 
 /// The name `apply`.
 pub const APPLY: &str = "apply";
+/// The name of `scala.quoted.runtime.Expr.quote`.
+pub const QUOTE: &str = "quote";
+/// The name of `scala.quoted.runtime.Expr.splice`.
+pub const SPLICE: &str = "splice";
 /// The name `unapply`.
 pub const UNAPPLY: &str = "unapply";
 /// The name `unapplySeq`.

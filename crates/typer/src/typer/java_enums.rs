@@ -56,15 +56,36 @@ impl Typer<'_> {
 
     /// What dotty rejects in class `cls` deriving from `java.lang.Enum`, or the subset leaves out:
     /// a class case, an enum outside a static scope, an explicit call of its constructor;
-    /// nothing in javalib's sources, whose classes extend their `_Enum`.
-    pub fn java_enum_problem(&mut self, cls: SymbolId, parents: &[TNodeId]) -> Option<&'static str> {
+    /// nothing in javalib's sources, whose classes extend their `_Enum`. A class or object with
+    /// `java.lang.Enum` as a parent, `class E extends java.lang.Enum[E]("x", 0)`, is reported at
+    /// `span` (dotty's `CannotExtendJavaEnum` in `RefChecks.checkParents`).
+    pub fn java_enum_problem(
+        &mut self,
+        cls: SymbolId,
+        parents: &[TNodeId],
+        span: Span,
+    ) -> Option<&'static str> {
         use tasty::tags::{CASE, ENUM, TRAIT};
         if !self.derives_from_java_enum(cls) || self.u.javalib_sources() {
             return None;
         }
         let flags = self.u.symbol(cls).flags;
-        if !flags.has(ENUM) && !flags.has(TRAIT) && !self.u.symbol(cls).name.starts_with(nme::ANON_CLASS) {
-            return Some("class extending java.lang.Enum");
+        if !flags.has(ENUM) && !flags.has(TRAIT) {
+            let anonymous = self.u.symbol(cls).name.starts_with(nme::ANON_CLASS);
+            let parents = self.u.parents(cls);
+            let direct = parents
+                .into_iter()
+                .any(|p| self.u.class_symbol(p).is_some_and(|c| self.is_java_enum_class(c)));
+            match (direct, anonymous) {
+                (true, true) => return Some("anonymous class extending java.lang.Enum"),
+                (true, false) => {
+                    let class = self.syms.described(self.u, cls);
+                    self.error_at(span, super::errors::cannot_extend_java_enum(&class));
+                    return None;
+                }
+                (false, false) => return Some("class extending java.lang.Enum"),
+                (false, true) => {}
+            }
         }
         if flags.has(ENUM) && flags.has(CASE) {
             return Some("parameterized case of an enum extending java.lang.Enum");

@@ -54,6 +54,9 @@ pub fn cover(
 /// `Any` and `Nothing`.
 fn folded(u: &mut Universe, t: TypeId) -> Result<Option<Fold>, &'static str> {
     let b = u.defn();
+    if let Some(p) = u.package_of(t) {
+        return Ok(Some((Vec::new(), Some(p))));
+    }
     Ok(Some(match *u.ty(t) {
         Type::Applied(c, args) => ([&[c][..], u.types_of(args)].concat(), type_symbol(u, c)),
         Type::Refined(p, _, i) => (vec![p, i], type_symbol(u, p)),
@@ -70,7 +73,6 @@ fn folded(u: &mut Universe, t: TypeId) -> Result<Option<Fold>, &'static str> {
             (p.filter(|_| !u.is_static_symbol(s)).into_iter().collect(), own)
         }
         Type::This(c) => (Vec::new(), type_symbol(u, c)),
-        Type::Package(p) => (Vec::new(), Some(p)),
         _ => (parts(u, t)?, None),
     }))
 }

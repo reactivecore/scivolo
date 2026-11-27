@@ -53,6 +53,8 @@ pub struct ClassHashes {
 pub struct ExtractApi {
     /// The right-hand side of each inline method the files define.
     inline_bodies: FxHashMap<SymbolId, TNodeId>,
+    /// The definition of each member the files define but a class's.
+    defs: FxHashMap<SymbolId, TNodeId>,
     /// The classes not local the files define, in the order of their definitions.
     classes: Vec<SymbolId>,
 }
@@ -84,6 +86,14 @@ impl ExtractApi {
                     self.inline_bodies.insert(s, *rhs);
                 }
                 _ => {}
+            }
+            let member = match tpd.tree(t) {
+                Tree::ValDef { .. } | Tree::DefDef { .. } => true,
+                Tree::TypeDef { rhs, .. } => !matches!(tpd.tree(*rhs), Tree::Template { .. }),
+                _ => false,
+            };
+            if let (true, Some(s)) = (member, tpd.sym(t)) {
+                self.defs.insert(s, t);
             }
             todo.extend(tpd.children(t).iter().rev());
         }

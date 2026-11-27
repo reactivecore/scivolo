@@ -2,7 +2,8 @@
 //   compiler/src/dotty/tools/dotc/reporting/messages.scala
 //   compiler/src/dotty/tools/dotc/typer/Implicits.scala
 //! Trees whose type conforms neither to the expected type nor converts to it (dotty's
-//! `TypeMismatch`), reported where dotty adapts no further and adds neither a note nor an addendum.
+//! `TypeMismatch`), reported where dotty adapts no further and adds no addendum, a note only on a
+//! match type that does not reduce.
 
 use super::Typer;
 use super::constants::{is_numeric, of_type};
@@ -27,27 +28,40 @@ impl Typer<'_> {
             return None;
         }
         let widened = self.u.widen(found);
-        if self.has_vars(found) || self.has_vars(pt) || self.unspecific(widened, pt) {
+        if self.has_vars(found) || self.has_vars(pt) {
             return None;
         }
-        let text = self.mismatch_text(found, widened, pt);
+        let note = self.match_reduction_note(found, pt)?;
+        let stuck_pt = self.u.stuck_case(pt).is_some();
+        if self.unspecific(widened, pt, stuck_pt) {
+            return None;
+        }
+        let text = self.mismatch_text(found, widened, pt, stuck_pt);
         if text.is_none() && self.checked_code.is_none()
-            || self.inherits_twice(widened, pt)
-            || self.constant_converts(tree, found, pt)
+            || !stuck_pt && self.inherits_twice(widened, pt)
+            || !stuck_pt && self.constant_converts(tree, found, pt)
             || self.view_may_apply(widened, pt, ctx)
             || !self.certain_context(span, ctx)
         {
             return None;
         }
         let (found_text, required) = text.unwrap_or_else(|| (self.u.show_user(found), self.u.show_user(pt)));
-        let msg = super::errors::type_mismatch(&found_text, &required);
+        let mut msg = super::errors::type_mismatch(&found_text, &required);
+        msg.text += &note;
         self.diags.error_at(span.start(), span.end(), span.point(), msg);
         Some(self.error_tree(span))
     }
 
-    /// The found and required types as dotty's message shows them, if it shows them so.
-    fn mismatch_text(&mut self, found: TypeId, widened: TypeId, pt: TypeId) -> Option<(String, String)> {
-        let text = (self.found_text(found)?, self.plain_text(pt)?);
+    /// The found and required types as dotty's message shows them, if it shows them so; a type
+    /// parameter of a method in `pt` by its name if `method_params`.
+    fn mismatch_text(
+        &mut self,
+        found: TypeId,
+        widened: TypeId,
+        pt: TypeId,
+        method_params: bool,
+    ) -> Option<(String, String)> {
+        let text = (self.found_text(found)?, self.plain_text_with(pt, method_params)?);
         self.distinct_names(&[found, widened, pt]).then_some(text)
     }
 
@@ -95,12 +109,16 @@ impl Typer<'_> {
     }
 
     /// Whether dotty searches no conversion from `widened` to `pt` (dotty's `isUnderspecified`,
-    /// `TooUnspecific`), or the expected type has a special adaptation.
-    fn unspecific(&mut self, widened: TypeId, pt: TypeId) -> bool {
+    /// `TooUnspecific`), or the expected type has a special adaptation; a match alias application
+    /// that does not reduce, if `stuck_pt`, is specific.
+    fn unspecific(&mut self, widened: TypeId, pt: TypeId, stuck_pt: bool) -> bool {
         let b = self.u.defn();
         let from = self.u.class_symbol(widened);
         if from.is_none_or(|c| c == b.null || c == b.nothing) {
             return true;
+        }
+        if stuck_pt {
+            return false;
         }
         let pt = self.u.dealias(pt);
         let Some(to) = self.types().direct_class(pt) else { return true };

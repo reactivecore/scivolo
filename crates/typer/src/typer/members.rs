@@ -35,8 +35,10 @@ impl Typer<'_> {
         if let Type::Applied(tycon, _) = node {
             self.complete_overriders(tycon);
         }
+        if let Some(p) = self.u.package_of(t) {
+            return self.package_members(p, name);
+        }
         match node {
-            Type::Package(p) => self.package_members(p, name),
             Type::This(c) => {
                 let class = self.u.class_symbol(c);
                 if let Some(k) = class {

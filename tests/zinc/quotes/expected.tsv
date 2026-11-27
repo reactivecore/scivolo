@@ -1,0 +1,79 @@
+binary	tests/zinc/quotes/Q.scala	qt.Box	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/quotes/Q.scala	qt.Box	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/quotes/Q.scala	qt.Box	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/quotes/Q.scala	qt.Help	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/quotes/Q.scala	qt.Help	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/quotes/Q.scala	qt.Help	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/quotes/Q.scala	qt.Help	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/quotes/Q.scala	qt.Only	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/quotes/Q.scala	qt.Only	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/quotes/Q.scala	qt.Only	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/quotes/Q.scala	qt.Q	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/quotes/Q.scala	qt.Q	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/quotes/Q.scala	qt.Q	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/quotes/Q.scala	qt.Q	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/quotes/Q.scala	qt.Q	DependencyByMemberRef	scala.collection.IterableFactory	scala-library-3.9.0.jar
+binary	tests/zinc/quotes/Q.scala	qt.Q	DependencyByMemberRef	scala.collection.immutable.List	scala-library-3.9.0.jar
+binary	tests/zinc/quotes/Q.scala	qt.Q	DependencyByMemberRef	scala.collection.immutable.List$	scala-library-3.9.0.jar
+binary	tests/zinc/quotes/Q.scala	qt.Q	DependencyByMemberRef	scala.package$	scala-library-3.9.0.jar
+binary	tests/zinc/quotes/Q.scala	qt.Q	DependencyByMemberRef	scala.quoted.Expr	scala-library-3.9.0.jar
+binary	tests/zinc/quotes/Q.scala	qt.Q	DependencyByMemberRef	scala.quoted.Quotes	scala-library-3.9.0.jar
+binary	tests/zinc/quotes/Q.scala	qt.Q	DependencyByMemberRef	scala.quoted.Type	scala-library-3.9.0.jar
+binary	tests/zinc/quotes/Q.scala	qt.Tag	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/quotes/Q.scala	qt.Tag	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/quotes/Q.scala	qt.Tag	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+use	qt.Box	Any	Default
+use	qt.Box	Box	Default
+use	qt.Box	Nothing	Default
+use	qt.Box	Object	Default
+use	qt.Box	T	Default
+use	qt.Box	Unit	Default
+use	qt.Box	java;lang;Object;init;	Default
+use	qt.Help	Int	Default
+use	qt.Help	Object	Default
+use	qt.Help	Unit	Default
+use	qt.Help	java;lang;Object;init;	Default
+use	qt.Only	Object	Default
+use	qt.Only	Unit	Default
+use	qt.Only	java;lang;Object;init;	Default
+use	qt.Q	&	Default
+use	qt.Q	+	Default
+use	qt.Q	<repeated>	Default
+use	qt.Q	Any	Default
+use	qt.Q	Box	Default
+use	qt.Q	ContextFunction1	Default
+use	qt.Q	Expr	Default
+use	qt.Q	Help	Default
+use	qt.Q	Int	Default
+use	qt.Q	List	Default
+use	qt.Q	Nothing	Default
+use	qt.Q	Null	Default
+use	qt.Q	Object	Default
+use	qt.Q	Only	Default
+use	qt.Q	Q	Default
+use	qt.Q	Quotes	Default
+use	qt.Q	T	Default
+use	qt.Q	Tag	Default
+use	qt.Q	Type	Default
+use	qt.Q	Unit	Default
+use	qt.Q	apply	Default
+use	qt.Q	asInstanceOf	Default
+use	qt.Q	contextual$1	Default
+use	qt.Q	e	Default
+use	qt.Q	java;lang;Object;init;	Default
+use	qt.Q	makeImpl	Default
+use	qt.Q	one	Default
+use	qt.Q	package	Default
+use	qt.Q	plain	Default
+use	qt.Q	qt	Default
+use	qt.Q	qt;Box;init;	Default
+use	qt.Q	qt;Tag;init;	Default
+use	qt.Q	quoted	Default
+use	qt.Q	scala	Default
+use	qt.Q	v	Default
+use	qt.Q	x	Default
+use	qt.Q	x$1	Default
+use	qt.Q	x$2	Default
+use	qt.Tag	Object	Default
+use	qt.Tag	Unit	Default
+use	qt.Tag	java;lang;Object;init;	Default

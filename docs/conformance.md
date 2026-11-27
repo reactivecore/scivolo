@@ -1215,6 +1215,37 @@ the release binaries, run from the repository root:
     - **Observed**: `java.lang.AssertionError: assertion failed: expected exactly one capture` at
       `JSExportsGen.genCallDefaultGetter(JSExportsGen.scala:743)`.
 
+47. **Two type pattern variables share the projection of their F-bound** (dotty 3.9.0,
+    `Typer.typedAppliedTypeTree`'s `tparamBounds`).
+    - `case x: Ord[t]` bounds `t <: Ord[Ord[?]#T]`; `Ord[?]#T` is one type for every scrutinee,
+      so a value of one `Ord` class passes as the argument of another's.
+    - The own frontend types it as dotty does and fails the same way.
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      trait Ord[T <: Ord[T]]:
+        def self: T
+        def less(o: T): Boolean
+
+      class I3(val v: Int) extends Ord[I3]:
+        def self: I3 = this
+        def less(o: I3): Boolean = v < o.v
+
+      class J(val s: String) extends Ord[J]:
+        def self: J = this
+        def less(o: J): Boolean = s < o.s
+
+      def n(a: Any, b: Any): Boolean = (a, b) match
+        case (x: Ord[t], y: Ord[u]) => x.self.less(y.self.self)
+        case _ => false
+
+      @main def bug(): Unit = println(n(I3(4), J("a")))
+      ```
+
+    - **Expected**: a type error: `y.self.self` is no `t`.
+    - **Observed**: compiles; `java.lang.ClassCastException: class J cannot be cast to class I3`
+      at `I3.less`.
+
 ## Own frontend: parser, symbols, typer
 
 - **Parser** (`just syntax-report`): tokens match dotty on all 5,893 files, trees and
@@ -1523,6 +1554,28 @@ under tmp/jvm-check. Results:
 - **Upstream bug (case 3):** `inlinemirrors`, the anonymous mirror lacking `fromProduct` (Upstream
   bugs to report, 9); `namedarrayspread`, the lifted array spread that dotty casts to `Seq`
   (Upstream bugs to report, 25).
+- **Export forwarder order (case 1):** the forwarders of a wildcard `export` come in declaration
+  order; dotty's `Namer.exportForwarders` iterates `membersBasedOnFlags`, an immutable `HashSet`
+  of names hashed by their offset in the name table, so its order depends on the names entered
+  before, also by earlier runs of the same compile server. For the file below,
+  `scala-cli --power compile --server=false -S 3.9.0 -d out Ord.scala` and
+  `javap -p 'out/Ord$.class'` list `qxf qxe qxa qxb qxc qxd`; with
+  `object Pre { def qxf = 6; def qxc = 3; def qxe = 5; def qxa = 1; def qxd = 4; def qxb = 2 }`
+  before `Box2`, `qxa qxc qxd qxe qxf qxb`; we write `qxa qxb qxc qxd qxe qxf`.
+
+  ```scala
+  class Box2:
+    def qxa: Int = 1
+    def qxb: Int = 2
+    def qxc: Int = 3
+    def qxd: Int = 4
+    def qxe: Int = 5
+    def qxf: Int = 6
+
+  object Ord:
+    private val impl = Box2()
+    export impl.*
+  ```
 - **Ours failed:** `tests/jvm/refused`, a refusal test: a super accessor's capture set naming
   `Outer.this`, which dotty pickles as `{other}`.
 - **Scalac failed:** Scala Native APIs, and tests that compile against fixtures or class files of

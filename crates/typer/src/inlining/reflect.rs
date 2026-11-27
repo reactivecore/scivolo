@@ -133,7 +133,8 @@ impl Reflect<'_> {
 
     /// `TermRef(qual, name)`: the reference to the only term member `name` of `qual`.
     pub fn term_ref(&mut self, qual: TypeId, name: &str) -> Result<TypeId, &'static str> {
-        let found = match *self.u.ty(crate::defn::package_ref(self.u, qual)) {
+        let package = crate::defn::package_ref(self.u, qual);
+        let found = match *self.u.ty(package) {
             Type::Package(p) => self.u.decls_named(p, name),
             _ => self.u.member_of_type(qual, name),
         };

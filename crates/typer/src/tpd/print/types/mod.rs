@@ -56,7 +56,7 @@ impl Printer<'_> {
             .iter()
             .map(|&(name, p)| {
                 let name = self.u.name(name).to_owned();
-                let bounds = self.u.bounds(p).is_some();
+                let bounds = self.u.bounds(p).is_some() || self.whole && self.is_lambda_over_bounds(p);
                 format!("{name}{}{}", if bounds { " " } else { ": " }, self.tpe(p, n))
             })
             .collect();
@@ -147,6 +147,9 @@ impl Printer<'_> {
             Type::PackageName(p) => format!("t:{}", self.u.name(p)),
             Type::This(c) => format!("{}.this", self.tpe(c, n)),
             Type::Super(t, p) => format!("{}.super[{}]", self.tpe(t, n), self.tpe(p, n)),
+            Type::Annotated(..) | Type::Applied(..) if self.whole && self.u.repeated_elem(t).is_some() => {
+                self.whole_repeated(t, n)
+            }
             Type::Applied(c, args) => {
                 let args: Vec<String> =
                     (0..self.u.types_of(args).len()).map(|i| self.tpe(self.u.types_of(args)[i], n)).collect();

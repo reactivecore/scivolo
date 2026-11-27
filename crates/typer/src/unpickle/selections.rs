@@ -36,9 +36,9 @@ impl Unpickler<'_> {
         let tpe = self.tpd.tpe(qual);
         let prefix = self.widen_if_unstable(tpe);
         let name = self.name(id);
-        let found = match *self.u.ty(prefix) {
-            Type::Package(p) => self.u.decls_named(p, &name),
-            _ => self.u.member_of_type(prefix, &name),
+        let found = match self.u.package_of(prefix) {
+            Some(p) => self.u.decls_named(p, &name),
+            None => self.u.member_of_type(prefix, &name),
         };
         let refined = is_type && !found.iter().any(|&s| self.u.is_type_symbol(s));
         let n = self.u.intern_name(&name);
@@ -164,7 +164,7 @@ impl Unpickler<'_> {
         }
         match self.u.sym_ref(t) {
             Some((p, s)) if self.u.symbol(s).kind.is_term() && !self.is_stable(s) => {
-                let info = match p.filter(|&p| !matches!(self.u.ty(p), Type::Package(_))) {
+                let info = match p.filter(|&p| self.u.package_of(p).is_none()) {
                     Some(p) => self.u.member_info(p, s),
                     None => self.u.info(s),
                 };

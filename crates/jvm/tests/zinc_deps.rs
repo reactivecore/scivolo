@@ -117,6 +117,16 @@ fn reports_inline_calls_and_what_their_expansions_use() {
 }
 
 #[test]
+fn reports_what_expansions_use_only_where_dotty_s_inlining_runs() {
+    check("inlinegate");
+}
+
+#[test]
+fn reports_the_members_package_imports_name() {
+    check("pkgimport");
+}
+
+#[test]
 fn reports_givens_and_using_clauses() {
     check("givens");
 }
@@ -126,16 +136,9 @@ fn reports_java_sources_and_jdk_classes() {
     check("java");
 }
 
-/// Synthesized mirrors give other trees than dotty's (an anonymous sum mirror class, the proxies
-/// of `summon`'s expansion), so only the records of the mirrored classes are compared.
 #[test]
 fn reports_the_classes_of_synthesized_mirrors_and_their_constructors_and_children() {
-    let expected = std::fs::read_to_string(root().join("tests/zinc/mirrors/expected.tsv")).expect("records");
-    let actual = records("mirrors");
-    let mirrored = ["Dog", "Animal", "Cat"];
-    let wanted = expected.lines().filter(|l| mirrored.iter().any(|c| l.contains(c)));
-    let missing: Vec<&str> = wanted.filter(|l| !actual.contains(*l)).collect();
-    assert!(missing.is_empty(), "missing: {missing:#?}");
+    check("mirrors");
 }
 
 #[test]
@@ -167,6 +170,18 @@ fn reports_java_statics_inline_givens_and_jdk_objects_by_the_java_class() {
 #[test]
 fn reports_the_type_arguments_of_a_macro_of_the_class_path() {
     check("macros");
+}
+
+#[test]
+fn reports_quotes_splices_and_quote_patterns_by_their_contents() {
+    check("quotes");
+}
+
+/// Dotty's second run leaves out the package clause's name of the files it compiles again.
+#[test]
+fn reports_the_files_compiled_again_after_macros_of_the_same_run_as_one_run() {
+    let extra = ["use\tmr.Later\tmr\tDefault", "use\tmr.Use\tmr\tDefault"];
+    check_with_extra("samerun", &extra);
 }
 
 #[test]

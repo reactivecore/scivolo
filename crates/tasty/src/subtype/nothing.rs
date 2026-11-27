@@ -34,6 +34,9 @@ impl Cmp<'_> {
 
     fn own_nothing(&mut self, t: TypeId, depth: u32) -> Option<bool> {
         let d = depth + 1;
+        if self.u.package_of(t).is_some() {
+            return Some(false);
+        }
         match *self.u.ty(t) {
             Type::Constant(..) | Type::Str(_) | Type::This(_) | Type::Package(_) | Type::NoPrefix => {
                 Some(false)

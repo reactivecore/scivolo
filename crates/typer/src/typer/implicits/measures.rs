@@ -64,6 +64,9 @@ impl Walk {
 /// The parts of `t` a size or covering set folds over: its prefix, arguments and operands, the
 /// bounds of a type lambda's parameters and its result.
 pub fn parts(u: &mut Universe, t: TypeId) -> Result<Vec<TypeId>, &'static str> {
+    if u.package_of(t).is_some() {
+        return Ok(Vec::new());
+    }
     Ok(match *u.ty(t) {
         Type::Sym(p, _) => p.into_iter().collect(),
         Type::TypeRef(p, _) | Type::TermRef(p, _) | Type::This(p) => vec![p],

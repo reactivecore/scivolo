@@ -5,10 +5,14 @@
 use super::{Refusal, TreePickler};
 use tasty::tags::*;
 use tasty::write::Addr;
-use tasty::{SymbolId, Type, TypeId};
+use tasty::{Kind, NameId, SymbolId, Type, TypeId};
 
 /// The key byte of a reference by name, told from a reference to a symbol (dotty's designators).
 pub const BY_NAME: u8 = 0;
+
+/// The key byte of a package as TASTy refers to it, told from the package of a path in source
+/// (dotty's `TermRef` of a package symbol from its owner's `this`).
+pub const LIBRARY_PACKAGE: u8 = 1;
 
 impl TreePickler<'_> {
     /// Type `t`, a `SHAREDtype` if pickled before; `rich` admits method types. Inside an
@@ -19,6 +23,13 @@ impl TreePickler<'_> {
             None => t,
         };
         if let Type::Skolem(_, info) = *self.u.ty(t) {
+            if self.keying {
+                self.buf.buf.write_bytes(&skolem_key(t));
+                return Ok(());
+            }
+            if self.is_shared(skolem_key(t)) {
+                return Ok(());
+            }
             return self.ty(info, rich);
         }
         let at = self.buf.buf.current_addr();
@@ -101,6 +112,20 @@ impl TreePickler<'_> {
         }
     }
 
+    /// Whether `prefix.name` is a package, a term `TASTy` or a source path selects.
+    pub fn is_package_path(&mut self, prefix: TypeId, name: NameId) -> bool {
+        (self.u.resolve(prefix, name, false)).is_some_and(|s| self.u.symbol(s).kind == Kind::Package)
+    }
+
+    /// Whether `t` is a path selecting a package, a prefix whose members dotty refers to by name
+    /// as through the package.
+    pub fn is_package_ref(&mut self, t: TypeId) -> bool {
+        match *self.u.ty(t) {
+            Type::TermRef(prefix, name) => self.is_package_path(prefix, name),
+            _ => false,
+        }
+    }
+
     /// Writes a `SHAREDtype` if `key` was pickled before, else records it at the current address.
     fn is_shared(&mut self, key: Vec<u8>) -> bool {
         match self.types.get(&key) {
@@ -115,6 +140,12 @@ impl TreePickler<'_> {
             }
         }
     }
+}
+
+/// What identifies skolem `t`, pickled as its info but shared by identity (dotty's
+/// `SkolemType` case).
+fn skolem_key(t: TypeId) -> Vec<u8> {
+    [&[SHAREDtype][..], &t.0.to_le_bytes()].concat()
 }
 
 /// What identifies the `this` of package `p`, told from the package's reference.

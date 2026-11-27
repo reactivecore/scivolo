@@ -1,0 +1,187 @@
+binary	tests/zinc/inlinegate/InsideInline.scala	ig.U4	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/inlinegate/InsideInline.scala	ig.U4	DependencyByMemberRef	ig.DepD	out
+binary	tests/zinc/inlinegate/InsideInline.scala	ig.U4	DependencyByMemberRef	ig.T$	out
+binary	tests/zinc/inlinegate/InsideInline.scala	ig.U4	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/inlinegate/InsideInline.scala	ig.U4	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/inlinegate/InsideInline.scala	ig.U4	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/inlinegate/OnlyTransparent.scala	ig.U1	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/inlinegate/OnlyTransparent.scala	ig.U1	DependencyByMemberRef	ig.T$	out
+binary	tests/zinc/inlinegate/OnlyTransparent.scala	ig.U1	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/inlinegate/OnlyTransparent.scala	ig.U1	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/inlinegate/OnlyTransparent.scala	ig.U1	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/inlinegate/WithAnnotation.scala	ig.U3	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/inlinegate/WithAnnotation.scala	ig.U3	DependencyByMemberRef	ig.DepC	out
+binary	tests/zinc/inlinegate/WithAnnotation.scala	ig.U3	DependencyByMemberRef	ig.T$	out
+binary	tests/zinc/inlinegate/WithAnnotation.scala	ig.U3	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/inlinegate/WithAnnotation.scala	ig.U3	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/inlinegate/WithAnnotation.scala	ig.U3	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/inlinegate/WithAnnotation.scala	ig.U3	DependencyByMemberRef	scala.annotation.experimental	scala-library-3.9.0.jar
+binary	tests/zinc/inlinegate/WithInlineVal.scala	ig.U2	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/inlinegate/WithInlineVal.scala	ig.U2	DependencyByMemberRef	ig.DepB	out
+binary	tests/zinc/inlinegate/WithInlineVal.scala	ig.U2	DependencyByMemberRef	ig.T$	out
+binary	tests/zinc/inlinegate/WithInlineVal.scala	ig.U2	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/inlinegate/WithInlineVal.scala	ig.U2	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/inlinegate/WithInlineVal.scala	ig.U2	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/inlinegate/WithSynthetic.scala	ig.U5	DependencyByInheritance	java.io.Serializable	jdk
+binary	tests/zinc/inlinegate/WithSynthetic.scala	ig.U5	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/inlinegate/WithSynthetic.scala	ig.U5	DependencyByInheritance	scala.Product	scala-library-3.9.0.jar
+binary	tests/zinc/inlinegate/WithSynthetic.scala	ig.U5	DependencyByMemberRef	ig.T$	out
+binary	tests/zinc/inlinegate/WithSynthetic.scala	ig.U5	DependencyByMemberRef	java.io.Serializable	jdk
+binary	tests/zinc/inlinegate/WithSynthetic.scala	ig.U5	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/inlinegate/WithSynthetic.scala	ig.U5	DependencyByMemberRef	java.lang.String	jdk
+binary	tests/zinc/inlinegate/WithSynthetic.scala	ig.U5	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/inlinegate/WithSynthetic.scala	ig.U5	DependencyByMemberRef	scala.Predef$	scala-library-3.9.0.jar
+binary	tests/zinc/inlinegate/WithSynthetic.scala	ig.U5	DependencyByMemberRef	scala.Product	scala-library-3.9.0.jar
+binary	tests/zinc/inlinegate/WithSynthetic.scala	ig.U5	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/inlinegate/WithSynthetic.scala	ig.U5	DependencyByMemberRef	scala.package$	scala-library-3.9.0.jar
+binary	tests/zinc/inlinegate/WithSynthetic.scala	ig.U6	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/inlinegate/WithSynthetic.scala	ig.U6	DependencyByInheritance	scala.reflect.Enum	scala-library-3.9.0.jar
+binary	tests/zinc/inlinegate/WithSynthetic.scala	ig.U6	DependencyByMemberRef	ig.T$	out
+binary	tests/zinc/inlinegate/WithSynthetic.scala	ig.U6	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/inlinegate/WithSynthetic.scala	ig.U6	DependencyByMemberRef	java.lang.String	jdk
+binary	tests/zinc/inlinegate/WithSynthetic.scala	ig.U6	DependencyByMemberRef	java.lang.Throwable	jdk
+binary	tests/zinc/inlinegate/WithSynthetic.scala	ig.U6	DependencyByMemberRef	java.util.NoSuchElementException	jdk
+binary	tests/zinc/inlinegate/WithSynthetic.scala	ig.U6	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/inlinegate/WithSynthetic.scala	ig.U6	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/inlinegate/WithSynthetic.scala	ig.U6	DependencyByMemberRef	scala.reflect.Enum	scala-library-3.9.0.jar
+binary	tests/zinc/inlinegate/WithSynthetic.scala	ig.U6	DependencyByMemberRef	scala.runtime.EnumValue	scala-library-3.9.0.jar
+binary	tests/zinc/inlinegate/WithSynthetic.scala	ig.U6	LocalDependencyByInheritance	scala.runtime.EnumValue	scala-library-3.9.0.jar
+binary	tests/zinc/inlinegate/WithSynthetic.scala	ig.U6$.Q	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/inlinegate/WithSynthetic.scala	ig.U6$.Q	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/inlinegate/WithSynthetic.scala	ig.U6$.Q	DependencyByMemberRef	java.lang.String	jdk
+binary	tests/zinc/inlinegate/WithSynthetic.scala	ig.U6$.Q	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/inlinegate/WithSynthetic.scala	ig.U6$.Q	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/inlinegate/WithSynthetic.scala	ig.U7	DependencyByInheritance	java.io.Serializable	jdk
+binary	tests/zinc/inlinegate/WithSynthetic.scala	ig.U7	DependencyByInheritance	java.lang.Object	jdk
+binary	tests/zinc/inlinegate/WithSynthetic.scala	ig.U7	DependencyByInheritance	scala.AnyVal	scala-library-3.9.0.jar
+binary	tests/zinc/inlinegate/WithSynthetic.scala	ig.U7	DependencyByInheritance	scala.Product	scala-library-3.9.0.jar
+binary	tests/zinc/inlinegate/WithSynthetic.scala	ig.U7	DependencyByMemberRef	ig.T$	out
+binary	tests/zinc/inlinegate/WithSynthetic.scala	ig.U7	DependencyByMemberRef	java.io.Serializable	jdk
+binary	tests/zinc/inlinegate/WithSynthetic.scala	ig.U7	DependencyByMemberRef	java.lang.Object	jdk
+binary	tests/zinc/inlinegate/WithSynthetic.scala	ig.U7	DependencyByMemberRef	java.lang.String	jdk
+binary	tests/zinc/inlinegate/WithSynthetic.scala	ig.U7	DependencyByMemberRef	scala.AnyVal	scala-library-3.9.0.jar
+binary	tests/zinc/inlinegate/WithSynthetic.scala	ig.U7	DependencyByMemberRef	scala.Int	scala-library-3.9.0.jar
+binary	tests/zinc/inlinegate/WithSynthetic.scala	ig.U7	DependencyByMemberRef	scala.Product	scala-library-3.9.0.jar
+binary	tests/zinc/inlinegate/WithSynthetic.scala	ig.U7	DependencyByMemberRef	scala.Unit	scala-library-3.9.0.jar
+binary	tests/zinc/inlinegate/WithSynthetic.scala	ig.U7	DependencyByMemberRef	scala.package$	scala-library-3.9.0.jar
+dep	ig.U6	LocalDependencyByInheritance	ig.U6
+dep	ig.U6$.Q	DependencyByInheritance	ig.U6
+use	ig.U1	Int	Default
+use	ig.U1	Object	Default
+use	ig.U1	T	Default
+use	ig.U1	Unit	Default
+use	ig.U1	a	Default
+use	ig.U1	ig	Default
+use	ig.U1	java;lang;Object;init;	Default
+use	ig.U2	DepB	Default
+use	ig.U2	Int	Default
+use	ig.U2	Object	Default
+use	ig.U2	T	Default
+use	ig.U2	Unit	Default
+use	ig.U2	b	Default
+use	ig.U2	hashCode	Default
+use	ig.U2	ig	Default
+use	ig.U2	ig;DepB;init;	Default
+use	ig.U2	java;lang;Object;init;	Default
+use	ig.U2	k	Default
+use	ig.U3	DepC	Default
+use	ig.U3	Int	Default
+use	ig.U3	Object	Default
+use	ig.U3	T	Default
+use	ig.U3	Unit	Default
+use	ig.U3	annotation	Default
+use	ig.U3	c	Default
+use	ig.U3	experimental	Default
+use	ig.U3	hashCode	Default
+use	ig.U3	ig	Default
+use	ig.U3	ig;DepC;init;	Default
+use	ig.U3	java;lang;Object;init;	Default
+use	ig.U3	scala	Default
+use	ig.U4	DepD	Default
+use	ig.U4	Int	Default
+use	ig.U4	Object	Default
+use	ig.U4	T	Default
+use	ig.U4	Unit	Default
+use	ig.U4	d	Default
+use	ig.U4	hashCode	Default
+use	ig.U4	ig	Default
+use	ig.U4	ig;DepD;init;	Default
+use	ig.U4	java;lang;Object;init;	Default
+use	ig.U4	plain	Default
+use	ig.U5	AnyRef	Default
+use	ig.U5	Int	Default
+use	ig.U5	Object	Default
+use	ig.U5	Predef	Default
+use	ig.U5	Product	Default
+use	ig.U5	Serializable	Default
+use	ig.U5	String	Default
+use	ig.U5	T	Default
+use	ig.U5	U5	Default
+use	ig.U5	Unit	Default
+use	ig.U5	a	Default
+use	ig.U5	ig;U5;init;	Default
+use	ig.U5	java;lang;Object;init;	Default
+use	ig.U5	n	Default
+use	ig.U5	package	Default
+use	ig.U5	s	Default
+use	ig.U5	scala	Default
+use	ig.U5	x$1	Default
+use	ig.U6	+	Default
+use	ig.U6	Any	Default
+use	ig.U6	AnyRef	Default
+use	ig.U6	Enum	Default
+use	ig.U6	EnumValue	Default
+use	ig.U6	Int	Default
+use	ig.U6	NoSuchElementException	Default
+use	ig.U6	Nothing	Default
+use	ig.U6	Object	Default
+use	ig.U6	P	Default
+use	ig.U6	Q	Default
+use	ig.U6	String	Default
+use	ig.U6	T	Default
+use	ig.U6	Throwable	Default
+use	ig.U6	U6	Default
+use	ig.U6	Unit	Default
+use	ig.U6	a	Default
+use	ig.U6	ig;U6$;_$$anon;init;	Default
+use	ig.U6	ig;U6;init;	Default
+use	ig.U6	java;lang;Object;init;	Default
+use	ig.U6	java;util;NoSuchElementException;init;	Default
+use	ig.U6	ordinal	Default
+use	ig.U6	runtime	Default
+use	ig.U6	scala	Default
+use	ig.U6	throw	Default
+use	ig.U6	toString	Default
+use	ig.U6$.Q	AnyRef	Default
+use	ig.U6$.Q	Int	Default
+use	ig.U6$.Q	Object	Default
+use	ig.U6$.Q	Q	Default
+use	ig.U6$.Q	String	Default
+use	ig.U6$.Q	U6	Default
+use	ig.U6$.Q	Unit	Default
+use	ig.U6$.Q	i	Default
+use	ig.U6$.Q	ig;U6$;Q;init;	Default
+use	ig.U6$.Q	ig;U6;init;	Default
+use	ig.U6$.Q	java;lang;Object;init;	Default
+use	ig.U6$.Q	x$1	Default
+use	ig.U7	$new	Default
+use	ig.U7	AnyRef	Default
+use	ig.U7	AnyVal	Default
+use	ig.U7	Int	Default
+use	ig.U7	Object	Default
+use	ig.U7	Product	Default
+use	ig.U7	Serializable	Default
+use	ig.U7	String	Default
+use	ig.U7	T	Default
+use	ig.U7	U6	Default
+use	ig.U7	U7	Default
+use	ig.U7	Unit	Default
+use	ig.U7	a	Default
+use	ig.U7	ig	Default
+use	ig.U7	ig;U7;init;	Default
+use	ig.U7	java;lang;Object;init;	Default
+use	ig.U7	n	Default
+use	ig.U7	package	Default
+use	ig.U7	scala	Default
+use	ig.U7	scala;AnyVal;init;	Default
+use	ig.U7	x$1	Default

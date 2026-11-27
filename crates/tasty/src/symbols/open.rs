@@ -97,6 +97,7 @@ impl Universe {
             jdk_17_view: false,
             jdk_jars: 0..0,
             same_run_jar: None,
+            earlier_run_entry: None,
             compiles_scala_library: false,
             stand_ins: Default::default(),
             resolving: 0,

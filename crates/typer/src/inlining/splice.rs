@@ -63,15 +63,17 @@ impl Inlining<'_> {
                 return Ok(Some(t));
             }
         };
-        let args = MacroArg::exprs(&call.args);
-        let [tree] = self.quoted_trees(&expanded, &args)?[..] else {
+        let [tree] = self.quoted_trees(&expanded, &MacroArg::exprs(&call.args))?[..] else {
             return Err((span, "a splice returning other than one expression"));
         };
         self.check_macro_tree(tree, owner, None)?;
-        self.tpd.get_mut(tree).span = span;
+        let made_in_call = self.tpd.respan_macro_result(tree, span);
         let outer = std::mem::replace(&mut self.in_macro_result, true);
         let retyped = self.retype(tree, &FxHashMap::default(), owner);
         self.in_macro_result = outer;
+        if made_in_call && let Ok(r) = retyped {
+            self.tpd.mark_spliced_in_call(r);
+        }
         retyped.map(Some)
     }
 

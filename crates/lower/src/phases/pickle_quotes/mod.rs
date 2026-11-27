@@ -32,8 +32,7 @@ use typer::pickle::{QuoteSource, pickle_positioned_quote};
 use typer::tpd::{TNodeId, Tree, Walk, traverse};
 use typer::unpickle::QuoteHole;
 
-const QUOTE: &str = "scala.quoted.runtime.Expr$.quote";
-const SPLICE: &str = "scala.quoted.runtime.Expr$.splice";
+use tasty::defn::{RUNTIME_QUOTE as QUOTE, RUNTIME_SPLICE as SPLICE};
 
 /// A term quote applied to its `Quotes`: the quote, its body, its type argument and `quotes`.
 struct Quoted {
