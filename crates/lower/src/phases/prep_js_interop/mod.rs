@@ -19,7 +19,6 @@ mod export_nested;
 mod export_overrides;
 mod export_proxies;
 mod export_targets;
-mod exported_annotations;
 mod exporters;
 mod global_names;
 mod globals;
@@ -48,9 +47,9 @@ use syntax::ast::Span;
 use tasty::SymbolId;
 use typer::tpd::{TNodeId, Tree};
 
-/// The annotation of native JS types, `@js.native`, a class of the package object, and the stub
-/// of native JS members, `js.native`, a method of the same name.
-const JS_NATIVE: &str = "scala.scalajs.js.package$.native";
+/// The annotation of native JS types, `@js.native`, and the stub of native JS members,
+/// `js.native`, a method of the same name.
+const JS_NATIVE: &str = tasty::defn::JS_NATIVE;
 const JS_GLOBAL: &str = "scala.scalajs.js.annotation.JSGlobal";
 const JS_IMPORT: &str = "scala.scalajs.js.annotation.JSImport";
 const JS_GLOBAL_SCOPE: &str = "scala.scalajs.js.annotation.JSGlobalScope";
@@ -59,8 +58,7 @@ const JS_NAME: &str = "scala.scalajs.js.annotation.JSName";
 const LOAD_SPECS: [(&str, &str); 3] =
     [(JS_GLOBAL, "JSGlobal"), (JS_IMPORT, "JSImport"), (JS_GLOBAL_SCOPE, "JSGlobalScope")];
 
-/// Reports the errors of `PrepJSInterop` on the definitions of unit `root`, after removing the JS
-/// annotations of its export forwarders: `@js.native` on a
+/// Reports the errors of `PrepJSInterop` on the definitions of unit `root`: `@js.native` on a
 /// local class or one not extending `js.Any`, the load spec annotations of native JS types, vals
 /// and defs (`checkJSNativeDefinition`, `checkJSNativeLoadSpecOf`) and on other definitions
 /// (`checkJSNativeSpecificAnnotsOnNonJSNative`), native vals and defs outside static Scala
@@ -73,18 +71,13 @@ pub fn check(l: &mut Lower, root: TNodeId) -> Result<()> {
         if let Tree::TypeDef { .. } | Tree::ValDef { .. } | Tree::DefDef { .. } = l.tpd.tree(t)
             && let Some(s) = l.tpd.sym(t)
             && (l.u.is_class(s) || !matches!(l.tpd.tree(t), Tree::TypeDef { .. }) && !l.u.is_module(s))
+            && !crate::phases::getters::is_setter(l, s)
         {
             out.push((t, s));
         }
         out
     });
-    for &(_, s) in &defs {
-        exported_annotations::strip(l, s);
-    }
     for (t, s) in defs {
-        if crate::phases::getters::is_setter(l, s) {
-            continue;
-        }
         let at = l.tpd.span(t);
         js_names::check_internal(l, s);
         match (l.u.is_annotated(s, JS_NATIVE), l.u.is_class(s)) {

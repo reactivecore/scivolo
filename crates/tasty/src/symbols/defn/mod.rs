@@ -67,6 +67,11 @@ pub const IMMUTABLE_SEQ: &str = "scala.collection.immutable.Seq";
 pub const PSEUDO_UNION: &str = "scala.scalajs.js.|";
 /// The binary name of `PSEUDO_UNION`.
 pub const PSEUDO_UNION_CLASS: &str = "scala.scalajs.js.$bar";
+/// The annotation of native JS types, `@js.native`, a class of the package object
+/// (dotty's `JSNativeAnnot`).
+pub const JS_NATIVE: &str = "scala.scalajs.js.package$.native";
+/// The package of the Scala.js annotations (dotty's `JSAnnotPackage`).
+pub const JS_ANNOTATION_PACKAGE: &str = "scala.scalajs.js.annotation";
 /// The class of case classes and tuples, whose selectors `_1`, ..., `_n` patterns match.
 pub const PRODUCT: &str = "scala.Product";
 pub const EQUALS: &str = "scala.Equals";
