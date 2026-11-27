@@ -2,7 +2,7 @@
 //   compiler/src/dotty/tools/dotc/transform/Getters.scala
 //   compiler/src/dotty/tools/dotc/transform/Mixin.scala
 //! The accessors dotty's `Getters` and `Mixin` give the values of a library trait beyond its
-//! TASTy: each concrete value a getter, a `var` a setter, a `val` a trait setter.
+//! TASTy: each value a getter, a concrete `var` a setter, a concrete `val` a trait setter.
 
 use super::accessor_names::{accessor_name, trait_setter_name};
 use super::getters::is_const_final;
@@ -13,7 +13,7 @@ use names::name_kinds;
 use tasty::tags::{FIELDaccessor, LAZY, MUTABLE, PARAMsetter, PRIVATE};
 use tasty::{Flags, Kind, SymbolId, TypeId};
 
-/// Gives the concrete values of library trait `trait_` their getters and setters, its
+/// Gives the values of library trait `trait_` their getters, the concrete ones their setters, its
 /// parameters their accessors and its constructor no parameters, once.
 pub fn prepare(l: &mut Lower, trait_: SymbolId) {
     for value in l.u.decls(trait_).unwrap_or_default() {
@@ -25,11 +25,12 @@ pub fn prepare(l: &mut Lower, trait_: SymbolId) {
             strip_params(l, value);
             continue;
         }
-        if l.u.symbol(value).kind != Kind::Val
-            || has(l.u, value, FIELDaccessor)
-            || l.u.is_module(value)
-            || l.u.body(value).is_none()
-        {
+        if l.u.symbol(value).kind != Kind::Val || has(l.u, value, FIELDaccessor) || l.u.is_module(value) {
+            continue;
+        }
+        if l.u.body(value).is_none() {
+            let flags = l.u.symbol(value).flags.with(FIELDaccessor);
+            l.u.set_lowered_kind(value, Kind::Val, flags);
             continue;
         }
         if is_const_final(l, value) {
