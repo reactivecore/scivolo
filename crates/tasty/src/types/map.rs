@@ -1,8 +1,7 @@
 //! Rebuilding a type with parts replaced.
 
 use super::{ParamList, Type, TypeId};
-use crate::tags::PRIVATE;
-use crate::{Kind, SymbolId, Universe};
+use crate::Universe;
 
 /// The full-name prefix of capture checking's annotation classes (`retains`, `retainsByName`,
 /// `retainsCap`).
@@ -50,17 +49,6 @@ impl Universe {
             true => self.map_with_capture_sets(t, f),
             false => self.map_type(t, f),
         }
-    }
-
-    /// Determines the value a reference to `s` means on its new prefix `q` (dotty's
-    /// `NamedType.withPrefix`): the member of that name of `q`, as the `val a` of an object
-    /// overriding `a` of its parent; a private value or one without such a member stays `s`.
-    pub fn val_on_prefix(&mut self, q: TypeId, s: SymbolId) -> SymbolId {
-        if self.symbol(s).kind != Kind::Val || self.symbol(s).flags.has(PRIVATE) {
-            return s;
-        }
-        let name = self.interned_name(s);
-        self.resolve(q, name, false).filter(|&m| self.symbol(m).kind == Kind::Val).unwrap_or(s)
     }
 
     /// Determines the eta-expansion `[X, Y] =>> C[X, Y]` type constructor alias `tycon` stands
@@ -137,7 +125,7 @@ impl Universe {
             Type::TermRef(p, n) => Type::TermRef(m(self, p), n),
             Type::Sym(Some(p), s) => {
                 let q = m(self, p);
-                Type::Sym(Some(q), if q == p { s } else { self.val_on_prefix(q, s) })
+                Type::Sym(Some(q), if q == p { s } else { self.member_on_prefix(q, s) })
             }
             Type::This(c) => Type::This(m(self, c)),
             Type::Super(t, p) => {
