@@ -95,7 +95,7 @@ impl Unpickler<'_> {
                 let elems = self.tpd.list(&elems);
                 self.bare(T::SeqLiteral { elems, elemtpt }, Some(tpe), None)
             }
-            SUPER => return Err("super read from TASTy"),
+            SUPER => self.super_(id)?,
             SELECTouter => return Err("outer selection read from TASTy"),
             SPLICE if self.reads_quotes() => self.splice(id)?,
             QUOTE if self.reads_quotes() => self.quote(id)?,

@@ -626,3 +626,26 @@ object Returns:
   def skipped(n: Int): Unit =
     if n > 0 then return
     println(n)
+
+class Greeter:
+  def greet(n: Int): String = s"hello $n"
+
+trait Loud extends Greeter:
+  override def greet(n: Int): String = super.greet(n).toUpperCase
+
+object Supers:
+  def excited: Greeter = new Greeter:
+    override def greet(n: Int): String = super.greet(n) + "!"
+
+  def loud: Greeter = new Greeter with Loud:
+    override def greet(n: Int): String = super[Loud].greet(n) + "?"
+
+  def leaves(e: Expr[Int])(using Quotes): Int =
+    import quotes.reflect.*
+    var n = 0
+    val counter = new TreeTraverser:
+      override def traverseTree(t: Tree)(owner: Symbol): Unit =
+        n += 1
+        super.traverseTree(t)(owner)
+    counter.traverseTree(e.asTerm)(Symbol.spliceOwner)
+    n

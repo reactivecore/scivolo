@@ -44,6 +44,7 @@ const ACCEPTED: &[(&str, &[Mask])] = &[
     ("macrolib.Shown", &[Mask::FreshNumbers]),
     ("macrolib.Slices", &[Mask::FreshNumbers, Mask::Columns, Mask::QuoteEncoding]),
     ("macrolib.Source", &[Mask::FreshNumbers, Mask::Columns]),
+    ("macrolib.Supers", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.Symbols", &[Mask::FreshNumbers, Mask::Columns, Mask::Lines]),
     ("macrolib.Tally", &[Mask::Columns]),
     ("macrolib.Terms", &[Mask::FreshNumbers, Mask::Columns]),
