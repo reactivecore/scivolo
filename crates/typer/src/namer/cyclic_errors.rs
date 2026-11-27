@@ -3,7 +3,7 @@
 //   compiler/src/dotty/tools/dotc/typer/Checking.scala
 //   compiler/src/dotty/tools/dotc/core/Types.scala
 //! Cyclic reference errors (dotty's `CyclicReferenceInvolving`, `IllegalCyclicTypeReference`)
-//! and the completions of type parameters that decide whether one occurs.
+//! and the completions of abstract types that decide whether one occurs.
 
 use crate::typer::Typer;
 use syntax::ast::{NodeId, Span};
@@ -43,15 +43,16 @@ impl Typer<'_> {
         self.error(tree, Message { text, id: Some(id) });
     }
 
-    /// Checks that no type argument of applied type tree `id` is a type parameter whose bounds
-    /// are being checked for cycles, as forcing its info to compare the argument's kind with its
+    /// Checks that no type argument of applied type tree `id` is an abstract type or alias whose
+    /// info is being checked for cycles, as forcing its info to compare the argument's kind with its
     /// parameter's would be: `class S[A <: B, B <: List[A]]`, where checking `A` types `B`
     /// (the cycle part of dotty's `preCheckKinds`). Returns whether one is.
     pub fn check_args_not_cyclic(&mut self, id: NodeId, args: &[TypeId]) -> bool {
         let checked = args.iter().find_map(|&a| {
             let widened = self.u.widen(a);
             let s = self.u.sym_of(widened)?;
-            (self.u.symbol(s).kind == Kind::TypeParam && self.syms.checking.contains(&s)).then_some(s)
+            let abstract_type = matches!(self.u.symbol(s).kind, Kind::Type | Kind::TypeParam);
+            (abstract_type && self.syms.checking.contains(&s)).then_some(s)
         });
         let Some(s) = checked else { return false };
         let denot = format!("type {}", self.u.symbol(s).name);
@@ -60,7 +61,7 @@ impl Typer<'_> {
         true
     }
 
-    /// Completes the type definition that the lower bound of type parameter info `info` refers
+    /// Completes the type definition that the lower bound of abstract type info `info` refers
     /// to, through aliases, as dotty's `boundsFromParams` does asking whether it is `Nothing`:
     /// `class S[A >: B, B <: List[A]]` completes `B` before `A`'s bounds are checked.
     pub fn complete_lower_bound(&mut self, info: TypeId) {

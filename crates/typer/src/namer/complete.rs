@@ -77,6 +77,7 @@ impl Typer<'_> {
             Tree::TypeDef { rhs, .. } => {
                 let mctx = if self.u.symbol(sym).kind == Kind::Type { ctx.with_owner(sym) } else { ctx };
                 let info = self.type_member_info(sym, rhs, mctx);
+                self.complete_lower_bound(info);
                 self.u.set_info(sym, info);
                 self.check_non_cyclic(sym, info, tree);
                 self.check_array_self_bound(sym, info, tree);
