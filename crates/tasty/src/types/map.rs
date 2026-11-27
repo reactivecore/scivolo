@@ -52,15 +52,23 @@ impl Universe {
         }
     }
 
-    /// Determines the value a reference to `s` means on its new prefix `q` (dotty's
-    /// `NamedType.withPrefix`): the member of that name of `q`, as the `val a` of an object
-    /// overriding `a` of its parent; a private value or one without such a member stays `s`.
-    pub fn val_on_prefix(&mut self, q: TypeId, s: SymbolId) -> SymbolId {
-        if self.symbol(s).kind != Kind::Val || self.symbol(s).flags.has(PRIVATE) {
+    /// Determines the value or abstract type a reference to `s` means on its new prefix `q`
+    /// (dotty's `NamedType.withPrefix`): the member of that name of `q`, as the `val a` of an
+    /// object overriding `a` of its parent, or `type Seq = String` of `class Join` on `Join.this`
+    /// overriding `type Seq` of its parent; a private one, an opaque type, a type on another
+    /// prefix than a `this`, or one without such a member stays `s`.
+    pub fn member_on_prefix(&mut self, q: TypeId, s: SymbolId) -> SymbolId {
+        let kind = self.symbol(s).kind;
+        let abstract_type = kind == Kind::Type
+            && matches!(self.ty(q), Type::This(_))
+            && !self.symbol(s).is_opaque()
+            && self.alias_of(s).is_none();
+        if !(kind == Kind::Val || abstract_type) || self.symbol(s).flags.has(PRIVATE) {
             return s;
         }
         let name = self.interned_name(s);
-        self.resolve(q, name, false).filter(|&m| self.symbol(m).kind == Kind::Val).unwrap_or(s)
+        let found = self.resolve(q, name, kind == Kind::Type);
+        found.filter(|&m| self.symbol(m).kind == kind && !self.symbol(m).is_opaque()).unwrap_or(s)
     }
 
     /// Determines the eta-expansion `[X, Y] =>> C[X, Y]` type constructor alias `tycon` stands
@@ -137,7 +145,7 @@ impl Universe {
             Type::TermRef(p, n) => Type::TermRef(m(self, p), n),
             Type::Sym(Some(p), s) => {
                 let q = m(self, p);
-                Type::Sym(Some(q), if q == p { s } else { self.val_on_prefix(q, s) })
+                Type::Sym(Some(q), if q == p { s } else { self.member_on_prefix(q, s) })
             }
             Type::This(c) => Type::This(m(self, c)),
             Type::Super(t, p) => {

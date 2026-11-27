@@ -64,7 +64,7 @@ pub fn deskolemized(u: &mut Universe, t: TypeId, v: i8) -> Option<TypeId> {
             match u.refinement_info(p, s).and_then(|i| u.type_alias(i)) {
                 Some(a) => a,
                 None => {
-                    let s = u.val_on_prefix(p, s);
+                    let s = u.member_on_prefix(p, s);
                     u.intern_type(Type::Sym(Some(p), s))
                 }
             }
