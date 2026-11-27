@@ -6,7 +6,7 @@ use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::Tree;
 use tasty::tags::{ABSTRACT, INLINE, TRAIT};
-use tasty::{Kind, SymbolId, Type};
+use tasty::{Kind, SymbolId};
 
 impl Typer<'_> {
     /// Whether dotty types `tree` the same whatever the expected type: a literal, `this`, a
@@ -50,7 +50,7 @@ impl Typer<'_> {
             return true;
         }
         let prefix = match self.u.sym_ref(self.tpd.tpe(tree)) {
-            Some((Some(p), _)) if !matches!(self.u.ty(p), Type::Package(_)) => Some(p),
+            Some((Some(p), _)) if self.u.package_of(p).is_none() => Some(p),
             _ => None,
         };
         let class = match prefix {

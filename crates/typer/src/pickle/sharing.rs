@@ -5,10 +5,14 @@
 use super::{Refusal, TreePickler};
 use tasty::tags::*;
 use tasty::write::Addr;
-use tasty::{SymbolId, Type, TypeId};
+use tasty::{Kind, NameId, SymbolId, Type, TypeId};
 
 /// The key byte of a reference by name, told from a reference to a symbol (dotty's designators).
 pub const BY_NAME: u8 = 0;
+
+/// The key byte of a package as TASTy refers to it, told from the package of a path in source
+/// (dotty's `TermRef` of a package symbol from its owner's `this`).
+pub const LIBRARY_PACKAGE: u8 = 1;
 
 impl TreePickler<'_> {
     /// Type `t`, a `SHAREDtype` if pickled before; `rich` admits method types. Inside an
@@ -105,6 +109,20 @@ impl TreePickler<'_> {
         if !self.is_shared(key) {
             self.byte(TYPEREFpkg);
             self.package_name(p);
+        }
+    }
+
+    /// Whether `prefix.name` is a package, a term `TASTy` or a source path selects.
+    pub fn is_package_path(&mut self, prefix: TypeId, name: NameId) -> bool {
+        (self.u.resolve(prefix, name, false)).is_some_and(|s| self.u.symbol(s).kind == Kind::Package)
+    }
+
+    /// Whether `t` is a path selecting a package, a prefix whose members dotty refers to by name
+    /// as through the package.
+    pub fn is_package_ref(&mut self, t: TypeId) -> bool {
+        match *self.u.ty(t) {
+            Type::TermRef(prefix, name) => self.is_package_path(prefix, name),
+            _ => false,
         }
     }
 

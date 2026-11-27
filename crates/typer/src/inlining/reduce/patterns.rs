@@ -228,7 +228,7 @@ impl Reducer<'_, '_> {
         match *self.i.u.ty(t) {
             Type::Sym(_, s) => self.i.u.symbol(s).kind.is_term(),
             Type::This(_) | Type::Constant(..) | Type::Str(_) | Type::Package(_) | Type::Skolem(..) => true,
-            _ => false,
+            _ => self.i.u.package_of(t).is_some(),
         }
     }
 

@@ -2,7 +2,7 @@
 //   compiler/src/dotty/tools/dotc/core/tasty/TreePickler.scala
 //! References to symbols and named members (dotty's `NamedType` case of `pickleNewType`).
 
-use super::sharing::BY_NAME;
+use super::sharing::{BY_NAME, LIBRARY_PACKAGE};
 use super::{Refusal, TreePickler};
 use crate::defn::type_ref;
 use crate::tpd::TNodeId;
@@ -181,8 +181,13 @@ impl TreePickler<'_> {
     /// shared as the reference to its symbol (dotty's `typeRef` of a class file's class).
     pub fn named_type(&mut self, prefix: TypeId, name: NameId, is_type: bool) -> Result<(), Refusal> {
         let package_this = self.u.this_of(prefix).is_some_and(|c| matches!(self.u.ty(c), Type::Package(_)));
-        if self.keying && !package_this {
-            self.byte(BY_NAME);
+        if self.keying {
+            let package = !is_type && self.is_package_path(prefix, name);
+            match (package, package_this) {
+                (true, true) => self.byte(LIBRARY_PACKAGE),
+                (false, false) if !self.is_package_ref(prefix) => self.byte(BY_NAME),
+                _ => {}
+            }
         }
         self.named_ref(prefix, name, is_type)
     }

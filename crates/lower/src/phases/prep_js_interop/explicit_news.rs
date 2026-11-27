@@ -167,9 +167,9 @@ fn path_tree(l: &mut Lower, t: TypeId, span: Span) -> Option<TNodeId> {
 /// Tells whether prefix `t` is none or a package, also as `p.this`.
 fn is_package_prefix(l: &Lower, t: TypeId) -> bool {
     match *l.u.ty(t) {
-        Type::NoPrefix | Type::Package(_) => true,
+        Type::NoPrefix => true,
         Type::This(c) => matches!(l.u.ty(c), Type::Package(_)),
-        _ => false,
+        _ => l.u.package_of(t).is_some(),
     }
 }
 

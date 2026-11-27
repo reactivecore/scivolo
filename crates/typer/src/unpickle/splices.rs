@@ -7,7 +7,7 @@ use super::{Refusal, Unpickler};
 use crate::defn::ref_type;
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::TName;
-use tasty::tags::{CASE, EXPLICITtpt, GIVEN, MACRO, OBJECT};
+use tasty::tags::{CASE, EXPLICITtpt, GIVEN, INLINE, MACRO, OBJECT};
 use tasty::{Flags, Kind, NodeId, Symbol, SymbolId, Type};
 
 const NO_RUNTIME: Refusal = "a library without scala.quoted.runtime.Expr";
@@ -23,6 +23,11 @@ impl Unpickler<'_> {
     /// Whether quotes and splices are read: in a macro's body, or in a whole file.
     pub fn reads_quotes(&self) -> bool {
         self.stubs.is_some() || self.u.symbol(self.meth).flags.has(MACRO)
+    }
+
+    /// Whether quotes and splices outside quote patterns are read: also in an inline method's body.
+    pub fn reads_staged(&self) -> bool {
+        self.reads_quotes() || self.u.symbol(self.meth).flags.has(INLINE)
     }
 
     /// `SPLICE`.

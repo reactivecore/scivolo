@@ -18,9 +18,13 @@ pub fn owner_prefix(u: &mut Universe, owner: SymbolId) -> TypeId {
     }
 }
 
-/// Prefix `t`, the package's reference for the `this` of a package.
-pub fn package_ref(u: &Universe, t: TypeId) -> TypeId {
-    u.this_of(t).filter(|&c| matches!(u.ty(c), Type::Package(_))).unwrap_or(t)
+/// Prefix `t`, the package's reference for the `this` of a package and for a path to a package.
+pub fn package_ref(u: &mut Universe, t: TypeId) -> TypeId {
+    let t = u.this_of(t).filter(|&c| matches!(u.ty(c), Type::Package(_))).unwrap_or(t);
+    match u.package_of(t) {
+        Some(p) => u.intern_type(Type::Package(p)),
+        None => t,
+    }
 }
 
 /// The type of a reference to `s` from where its owner's members are visible (dotty's
@@ -53,7 +57,7 @@ pub fn ref_type(u: &mut Universe, prefix: Option<TypeId>, sym: SymbolId) -> Type
             |u: &Universe, c: SymbolId| !type_name || !u.symbol(c).flags.has(tasty::tags::OPAQUE);
         !opaque && u.class_symbol(c).is_some_and(|c| is_named_package_object(u, c) && transparent(u, c))
     };
-    let prefix = match prefix.map(|p| *u.ty(package_ref(u, p))) {
+    let prefix = match prefix.map(|p| package_ref(u, p)).map(|p| *u.ty(p)) {
         Some(Type::Package(p)) => package_object_prefix(u, Some(p), sym).or(prefix),
         Some(Type::This(c)) if in_package_object(u, c) => package_object_prefix(u, None, sym).or(prefix),
         _ => prefix,
@@ -90,7 +94,8 @@ pub fn inheriting_package_object(u: &mut Universe, pkg: SymbolId, owner: SymbolI
 /// Finds the class of the package object that member `sym` of package `prefix` (the package or
 /// its `this`) is selected from: the one declaring it, else the object `package` inheriting it.
 pub fn selected_package_object(u: &mut Universe, prefix: TypeId, sym: SymbolId) -> Option<SymbolId> {
-    let Type::Package(pkg) = *u.ty(package_ref(u, prefix)) else { return None };
+    let prefix = package_ref(u, prefix);
+    let Type::Package(pkg) = *u.ty(prefix) else { return None };
     let owner = u.symbol(sym).owner.filter(|&o| u.symbol(o).kind == Kind::Class)?;
     match is_named_package_object(u, owner) {
         true => Some(owner),

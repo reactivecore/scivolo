@@ -115,7 +115,7 @@ impl Universe {
         if self.derives_from(this_cls, cls) && self.base_type(widened, this_cls).is_some() {
             return Some(pre);
         }
-        if matches!(pre_kind, Type::Package(_) | Type::PackageName(_)) {
+        if matches!(pre_kind, Type::PackageName(_)) || self.package_of(pre).is_some() {
             return None;
         }
         let base = self.base_type(widened, cls)?;

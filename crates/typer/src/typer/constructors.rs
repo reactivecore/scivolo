@@ -92,8 +92,7 @@ impl Typer<'_> {
     /// `[Ps] =>> C[Ps]` for the type parameters `Ps` of class `c`, referenced by `class`.
     pub fn eta_expanded(&mut self, c: SymbolId, class: TypeId) -> Result<TypeId, &'static str> {
         let tparams = self.u.type_params(c);
-        let prefix =
-            self.u.sym_ref(class).and_then(|(p, _)| p).filter(|&p| !matches!(self.u.ty(p), Type::Package(_)));
+        let prefix = self.u.sym_ref(class).and_then(|(p, _)| p).filter(|&p| self.u.package_of(p).is_none());
         let binder = self.u.fresh_binder();
         let mut params = Vec::new();
         for &p in &tparams {
@@ -151,7 +150,7 @@ impl Typer<'_> {
         };
         let tycon = prefix.map(|p| self.u.applied(p).map_or(p, |(tc, _)| tc));
         let package = |u: &tasty::Universe, p: Option<TypeId>| {
-            p.is_some_and(|p| matches!(u.ty(p), Type::Package(_) | Type::PackageName(_)))
+            p.is_some_and(|p| matches!(u.ty(p), Type::PackageName(_)) || u.package_of(p).is_some())
         };
         let fixed = self.u.is_static_symbol(owner) && !self.u.sees_opaques(owner);
         let class = match tycon {

@@ -125,10 +125,7 @@ impl Universe {
         let m = *mods.iter().find(|&&m| matches!(ast.tag(m), PRIVATEqualified | PROTECTEDqualified))?;
         let q = *ast.kids(m).first()?;
         let t = self.type_at(file, q);
-        match *self.types.get(t) {
-            Type::Package(p) => Some(p),
-            _ => self.class_symbol(t),
-        }
+        self.package_of(t).or_else(|| self.class_symbol(t))
     }
 
     /// Gives `sym`, defined outside TASTy, the access qualifier `q`, if any.

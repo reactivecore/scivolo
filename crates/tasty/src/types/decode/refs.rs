@@ -87,9 +87,29 @@ impl Decoder<'_> {
         let name = self.text(id);
         let name = name.strip_prefix(nme::ROOT_PKG).map_or(name, |n| n.trim_start_matches('.'));
         let key = if name == nme::EMPTY_PACKAGE { "" } else { name };
-        match self.packages.get(key) {
-            Some(&p) => Type::Package(p),
-            None => Type::PackageName(self.types.intern_name(name)),
+        let Some(&p) = self.packages.get(key) else {
+            return Type::PackageName(self.types.intern_name(name));
+        };
+        let owner = key.rsplit_once('.').and_then(|(o, simple)| Some((*self.packages.get(o)?, simple)));
+        match owner {
+            Some((o, simple)) if !self.package_this => {
+                let o = self.types.intern(Type::Package(o));
+                let this = self.types.intern(Type::This(o));
+                Type::TermRef(this, self.types.intern_name(simple))
+            }
+            _ => Type::Package(p),
+        }
+    }
+
+    /// Whether `t`, a decoded package reference, refers to package `full`.
+    pub fn is_package(&self, t: TypeId, full: &str) -> bool {
+        match *self.types.get(t) {
+            Type::Package(p) => self.packages.get(full) == Some(&p),
+            Type::TermRef(this, name) => full.rsplit_once('.').is_some_and(|(owner, simple)| {
+                self.types.name(name) == simple
+                    && matches!(*self.types.get(this), Type::This(o) if self.is_package(o, owner))
+            }),
+            _ => false,
         }
     }
 
