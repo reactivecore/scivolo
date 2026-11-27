@@ -46,6 +46,8 @@ pub struct Syms {
     pub package_object_defs: FxHashMap<SymbolId, Vec<SymbolId>>,
     /// The type definitions whose infos are being checked for cycles (dotty's `NoCompleter`).
     pub checking: Vec<SymbolId>,
+    /// The type parameters entered but not typed yet, each with its tree and context.
+    pub pending_params: FxHashMap<SymbolId, (NodeId, Ctx)>,
     /// The span of the `@main` annotation of each method that has one; the universe keeps the
     /// classes of all annotations.
     pub main_annotations: FxHashMap<SymbolId, Span>,

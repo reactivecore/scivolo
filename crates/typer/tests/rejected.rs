@@ -703,6 +703,26 @@ fn overrides_with_higher_kinded_or_refined_types() {
 }
 
 #[test]
+fn bounds_through_arguments_referring_to_each_other() {
+    let error = "Cyclic reference involving type A";
+    check(
+        &[
+            ("class S[A <: B, B <: List[A]]\n", error),
+            ("class S[A <: B, B <: Comparable[A]]\n", error),
+            ("object O { def f[A <: B, B <: Option[A]]: Unit = () }\n", error),
+            ("trait T { type A <: B; type B <: List[A] }\n", error),
+            ("class S[A <: B, B <: A]\n", "upper bound B of type A refers back to the type itself"),
+        ],
+        &[
+            "class S[B <: List[A], A <: B]\n",
+            "class S[A <: B, B]\n",
+            "class S[A <: B, B <: Comparable[B]]\n",
+            "trait T { type B <: List[A]; type A <: B }\n",
+        ],
+    );
+}
+
+#[test]
 fn types_bounded_by_arrays_of_themselves() {
     check(
         &[

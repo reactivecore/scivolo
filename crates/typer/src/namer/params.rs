@@ -117,8 +117,15 @@ impl Typer<'_> {
             syms.push(param);
         }
         let entered = !fresh.is_empty();
+        for &(s, p) in fresh.iter().filter(|&&(s, _)| self.u.is_type_symbol(s)) {
+            self.syms.pending_params.insert(s, (p, ctx));
+        }
         for (s, p) in fresh {
-            self.param_info(s, p, ctx);
+            if self.u.is_type_symbol(s) {
+                self.complete_type_param(s);
+            } else {
+                self.param_info(s, p, ctx);
+            }
         }
         if entered {
             self.check_deprecated_names(&syms);
@@ -164,34 +171,5 @@ impl Typer<'_> {
             self.unsupported(p, "definition tree shared by two definitions");
         }
         s
-    }
-
-    /// Sets the info of parameter `s` from its type or bounds in `p`, typed in `ctx`.
-    fn param_info(&mut self, s: SymbolId, p: NodeId, ctx: Ctx) {
-        self.add_annotations(s, p, ctx);
-        let info = match *self.ast.tree(p) {
-            Tree::ValDef { tpt, .. } => {
-                let info = self.value_type_ahead(tpt, ctx.with_owner(s));
-                let info = self.suppress_into(info);
-                let repeated = self.repeated_elem(info).is_some();
-                match self.u.annotated(info) {
-                    Some((seq, _)) if repeated => {
-                        self.syms.repeated_params.insert(s, info);
-                        seq
-                    }
-                    _ => info,
-                }
-            }
-            Tree::TypeDef { rhs, .. } => self.type_def_info(rhs, ctx.with_owner(s)),
-            _ => self.u.intern_type(Type::Error),
-        };
-        self.u.set_info(s, info);
-        if self.u.is_type_symbol(s) {
-            self.kind_projector_qmark(p);
-            self.check_non_cyclic(s, info, p);
-            self.check_array_self_bound(s, info, p);
-        } else {
-            self.mark_erased_by_type(s, p, info);
-        }
     }
 }
