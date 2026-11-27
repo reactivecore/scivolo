@@ -67,22 +67,33 @@ impl Typer<'_> {
         let args = self.u.intern_types(&vec![empty; params.len()]);
         let applied = self.u.intern_type(Type::Applied(tycon, args));
         let seen = self.u.as_seen_from(info, applied, class);
-        self.selects_kept(seen, (p, params), 1).then_some(seen)
+        self.selects_kept(seen, params, (p, applied), 1).then_some(seen)
     }
 
     /// Whether each reference in `t`, at variance `variance`, to one of the parameters `params`
-    /// is one dotty keeps as a selection: in a covariant position, or to `p` in an invariant one.
-    fn selects_kept(&mut self, t: TypeId, (p, params): (SymbolId, &[SymbolId]), variance: i32) -> bool {
+    /// is a selection on `applied` that dotty keeps: in a covariant position, or of `p` in an
+    /// invariant one.
+    fn selects_kept(
+        &mut self,
+        t: TypeId,
+        params: &[SymbolId],
+        (p, applied): (SymbolId, TypeId),
+        variance: i32,
+    ) -> bool {
         if !self.refers_to(t, params) {
             return true;
         }
+        let kept = (p, applied);
         match *self.u.ty(t) {
-            Type::Sym(Some(_), q) if params.contains(&q) => variance > 0 || (variance == 0 && q == p),
+            Type::Sym(Some(pre), q) if params.contains(&q) => {
+                pre == applied && (variance > 0 || (variance == 0 && q == p))
+            }
             Type::Bounds(lo, hi) => {
-                self.selects_kept(lo, (p, params), -variance) && self.selects_kept(hi, (p, params), variance)
+                self.selects_kept(lo, params, kept, -variance)
+                    && self.selects_kept(hi, params, kept, variance)
             }
             Type::And(a, b) | Type::Or(a, b, _) => {
-                self.selects_kept(a, (p, params), variance) && self.selects_kept(b, (p, params), variance)
+                self.selects_kept(a, params, kept, variance) && self.selects_kept(b, params, kept, variance)
             }
             Type::Applied(tycon, args) => {
                 let Some(c) = self.u.class_symbol(tycon) else { return false };
@@ -90,7 +101,7 @@ impl Typer<'_> {
                 let args = self.u.types_of(args).to_vec();
                 args.into_iter().enumerate().all(|(i, a)| {
                     let v = tparams.get(i).map_or(0, |&q| self.u.symbol(q).variance());
-                    self.selects_kept(a, (p, params), variance * v)
+                    self.selects_kept(a, params, kept, variance * v)
                 })
             }
             _ => false,
