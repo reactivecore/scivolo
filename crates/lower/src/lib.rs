@@ -10,7 +10,7 @@ mod from_tasty;
 mod isolated;
 mod options;
 mod wconf;
-pub use wconf::with_wconf_warning;
+pub use wconf::{WCONF, with_wconf_warning};
 pub mod output;
 mod phases;
 mod symbols;

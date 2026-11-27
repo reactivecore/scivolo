@@ -3,15 +3,20 @@ use jsgen::Output;
 use jsgen::link::{self, Mode, ModuleKind};
 use lower::{Isolated, Options};
 use std::path::{Path, PathBuf};
-use syntax::source::SourceFile;
+use syntax::diag::{Diagnostics, Level};
+use syntax::source::{SourceFile, Sources};
 use tasty::Universe;
+
+/// dotty's error ending a run with warnings under `-Werror` (`Reporter.printSummary`).
+const WERROR: &str = "No warnings can be incurred under -Werror";
 
 /// Compiles Scala files through the Rust frontend for Scala.js: a Scala.js IR file (`.sjsir`), a
 /// JVM class file and the TASTy of each class, as dotty `-scalajs` does. The files are typed as one
 /// unit, with the options of their `//> using options` directives. When the frontend refuses a
 /// file, the refused files are reported, nothing is written (but with `--leave-out-refused`) and
-/// the run fails. With `--link`, the
-/// files are then linked with the bundled `scala-js-ld` into `main.js` beside them.
+/// the run fails. Warnings are printed after the refusals; under `-Werror` or a `-Wconf` rule
+/// making them errors they fail the run as well, refused where `-Wconf` rules are given. With
+/// `--link`, the files are then linked with the bundled `scala-js-ld` into `main.js` beside them.
 ///
 /// Environment: SCIVOLO_LIBS holds the library jars (default: the distribution's, else the
 /// Coursier cache).
@@ -81,20 +86,28 @@ fn main() {
         })
         .collect();
     let options: Vec<&str> = options.iter().map(String::as_str).collect();
-    let Options { config, .. } = Options::checked(&options)
+    let wconf = options.iter().any(|o| o.starts_with(lower::WCONF));
+    let Options { config, fatal, wconf_warning, .. } = Options::checked(&options)
         .unwrap_or_else(|o| fail(&format!("the typer does not support option `{o}`")));
+    let nowarn = config.warnings.nowarn;
     let backend = (lower::Backend::Js, jsgen::unit);
     let message = |e: &lower::Refusal| e.what.replace("\n  ", " ");
-    let Isolated { out: files, refused, .. } =
+    let Isolated { out: files, refused, diags, .. } =
         lower::compile_isolated(&mut open, &sources, config, None, backend)
             .unwrap_or_else(|e| fail(&message(&e)));
     for r in &refused {
         eprintln!("{}: {}", r.file, message(&r.refusal));
     }
-    if refused.is_empty() || leave_out_refused {
+    let warned = !nowarn && warn(&sources, lower::with_wconf_warning(diags, wconf_warning));
+    let fatal = (fatal && warned).then_some(if wconf { lower::UNSUPPORTED_FATAL_WARNINGS } else { WERROR });
+    if let Some(message) = fatal {
+        eprintln!("{message}");
+    }
+    let failed = !refused.is_empty() || fatal.is_some();
+    if !failed || leave_out_refused {
         write(&out, &files);
     }
-    if !refused.is_empty() {
+    if failed {
         std::process::exit(1);
     }
 
@@ -116,6 +129,18 @@ fn library_jars() -> Result<Vec<PathBuf>, String> {
     out.extend([libs::JAVALIB_TASTY_JAR, libs::JDK_DECLARATIONS_JAR].map(libs::checked_in));
     out.extend(libs::scala_js_jars()?.into_iter().skip(1));
     Ok(out)
+}
+
+/// Prints the warnings of `diags` on `sources`, each `warning: FILE:LINE:COLUMN: message`, and
+/// tells whether there is one.
+fn warn(sources: &[SourceFile], diags: Diagnostics) -> bool {
+    let sources = Sources::new(sources).unwrap_or_else(|e| fail(&e));
+    let warnings: Vec<_> = diags.items.iter().filter(|d| d.level == Level::Warning).collect();
+    for d in &warnings {
+        let at = d.offset.map_or_else(String::new, |o| format!("{}: ", lower::position(&sources, o)));
+        eprintln!("warning: {at}{}", d.message);
+    }
+    !warnings.is_empty()
 }
 
 /// Writes each of `files` under directory `out`.

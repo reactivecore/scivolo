@@ -5,7 +5,7 @@
 use syntax::diag::Diagnostics;
 
 /// The option prefix of `-Wconf` rules.
-const WCONF: &str = "-Wconf:";
+pub const WCONF: &str = "-Wconf:";
 
 /// The categories a `cat=` filter names.
 const CATEGORIES: [&str; 4] = ["configuration", "deprecation", "feature", "unchecked"];

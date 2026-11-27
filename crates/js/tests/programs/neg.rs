@@ -1,5 +1,6 @@
 //! Requires each program of `tests/js/neg`, from dotty's `tests/neg-scalajs`, to fail with errors
-//! on exactly the lines its `// error` markers name, as often as they name them.
+//! on exactly the lines its `// error` markers, and under `-Werror` its `// warn` markers, name,
+//! as often as they name them.
 
 use crate::{compile, root, scala_files};
 use std::collections::BTreeMap;
@@ -9,10 +10,17 @@ use std::path::Path;
 pub const NEG: &str = "neg";
 /// The marker of a line dotty reports an error on.
 const ERROR_MARKER: &str = "// error";
+/// The marker of a line dotty reports a warning on.
+const WARN_MARKER: &str = "// warn";
+/// The option making warnings fail a run.
+const WERROR: &str = "-Werror";
 
 /// Counts the errors each line of `text` expects, by its number.
 fn expected(text: &str) -> BTreeMap<usize, usize> {
-    let lines = text.lines().enumerate().map(|(i, l)| (i + 1, l.matches(ERROR_MARKER).count()));
+    let fatal = text.lines().any(|l| l.starts_with("//> using options") && l.contains(WERROR));
+    let count =
+        |l: &str| l.matches(ERROR_MARKER).count() + if fatal { l.matches(WARN_MARKER).count() } else { 0 };
+    let lines = text.lines().enumerate().map(|(i, l)| (i + 1, count(l)));
     lines.filter(|&(_, n)| n > 0).collect()
 }
 
