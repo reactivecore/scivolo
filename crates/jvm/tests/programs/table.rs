@@ -516,4 +516,9 @@ pub const PROGRAMS: &[Program] = &[
         "viewargretyped",
         "views on the qualifier are searched with arguments typed anew",
     ),
+    program(
+        "packageobjectviews",
+        "packageobjectviews.Main",
+        "conversions a package object inherits apply, also to arguments of overloaded methods",
+    ),
 ];
