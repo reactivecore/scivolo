@@ -37,6 +37,7 @@ mod joined_bases;
 mod joint;
 mod loaded;
 mod lookup;
+mod member_info;
 mod members;
 mod method_clauses;
 mod normal_form;
