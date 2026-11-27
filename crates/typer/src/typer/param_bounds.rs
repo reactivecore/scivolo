@@ -9,9 +9,9 @@ impl Typer<'_> {
     /// Intersects the bounds `bounds` of the `i`th type argument of the pattern's type
     /// constructor `tycon` with those of its type parameter as seen from `tycon`'s prefix: of the
     /// class with type parameters `params`, else of the type lambda that `alias` stands for.
-    /// Bounds of the parameter contained in `bounds` and referring to no parameter are kept whole
-    /// but a Java class's, whose `Nothing` is the one of the typer (dotty's `tparamBounds` and
-    /// `TypeBounds.&` of `mapPatternBounds`).
+    /// Bounds of the parameter contained in `bounds` are kept whole but a Java class's, whose
+    /// `Nothing` is the one of the typer (dotty's `tparamBounds` and `TypeBounds.&` of
+    /// `mapPatternBounds`).
     pub fn with_pattern_param_bounds(
         &mut self,
         (bounds, tycon): (TypeId, TypeId),
@@ -19,16 +19,24 @@ impl Typer<'_> {
         params: &[SymbolId],
     ) -> TypeId {
         let param = params.get(i).copied();
-        let declared = match (alias, param) {
-            (Some(c), _) => self.lambda_param_bounds(c, i).map(|d| self.seen_from_prefix(d, tycon, c)),
-            (None, Some(p)) => Some(self.param_info_seen_from_wildcards(p, tycon, params.len())),
-            (None, None) => None,
+        let (declared, dependent) = match (alias, param) {
+            (Some(c), _) => {
+                (self.lambda_param_bounds(c, i).map(|d| self.seen_from_prefix(d, tycon, c)), params)
+            }
+            (None, Some(p)) => match self.param_info_seen_from_wildcards(p, tycon, params) {
+                Some(seen) => (Some(seen), &[][..]),
+                None => {
+                    let info = self.u.info(p);
+                    let owner = self.u.symbol(p).owner.unwrap_or(p);
+                    (Some(self.seen_from_prefix(info, tycon, owner)), params)
+                }
+            },
+            (None, None) => (None, params),
         };
         let Some(declared) = declared else { return bounds };
         let whole = alias.is_some() || param.is_some_and(|p| !self.is_java_member(p));
-        let params = if alias.is_some() { params } else { &[] };
         if whole
-            && !self.refers_to(declared, params)
+            && !self.refers_to(declared, dependent)
             && let (Some((lo, hi)), Some((plo, phi))) = (self.u.bounds(bounds), self.u.bounds(declared))
             && self.types().frozen_conforms(lo, plo)
             && self.types().frozen_conforms(phi, hi)
@@ -37,21 +45,56 @@ impl Typer<'_> {
         }
         match alias {
             Some(_) => bounds,
-            None => self.intersect_bounds(bounds, declared, params),
+            None => self.intersect_bounds(bounds, declared, dependent),
         }
     }
 
-    /// Determines the bounds of class type parameter `p` as seen from class type `tycon` applied
-    /// to `arity` wildcards, a reference to a parameter of the class as its selection on that
-    /// type (dotty's `paramInfoAsSeenFrom` of `tparamBounds`).
-    fn param_info_seen_from_wildcards(&mut self, p: SymbolId, tycon: TypeId, arity: usize) -> TypeId {
+    /// Determines the bounds of class type parameter `p`, one of `params`, as seen from class
+    /// type `tycon` applied to wildcards, a reference to a parameter of the class as its
+    /// selection on that type (dotty's `paramInfoAsSeenFrom` of `tparamBounds`); `None` where
+    /// dotty would approximate such a selection by its bounds: one of another parameter in an
+    /// invariant position, as `B` in `A <: Box[B]`, or of any in a contravariant one.
+    fn param_info_seen_from_wildcards(
+        &mut self,
+        p: SymbolId,
+        tycon: TypeId,
+        params: &[SymbolId],
+    ) -> Option<TypeId> {
         self.complete(p);
         let info = self.u.info(p);
-        let Some(class) = self.u.symbol(p).owner else { return info };
+        let class = self.u.symbol(p).owner?;
         let empty = self.u.intern_type(Type::Bounds(NOTHING, ANY));
-        let args = self.u.intern_types(&vec![empty; arity]);
+        let args = self.u.intern_types(&vec![empty; params.len()]);
         let applied = self.u.intern_type(Type::Applied(tycon, args));
-        self.u.as_seen_from(info, applied, class)
+        let seen = self.u.as_seen_from(info, applied, class);
+        self.selects_kept(seen, (p, params), 1).then_some(seen)
+    }
+
+    /// Whether each reference in `t`, at variance `variance`, to one of the parameters `params`
+    /// is one dotty keeps as a selection: in a covariant position, or to `p` in an invariant one.
+    fn selects_kept(&mut self, t: TypeId, (p, params): (SymbolId, &[SymbolId]), variance: i32) -> bool {
+        if !self.refers_to(t, params) {
+            return true;
+        }
+        match *self.u.ty(t) {
+            Type::Sym(Some(_), q) if params.contains(&q) => variance > 0 || (variance == 0 && q == p),
+            Type::Bounds(lo, hi) => {
+                self.selects_kept(lo, (p, params), -variance) && self.selects_kept(hi, (p, params), variance)
+            }
+            Type::And(a, b) | Type::Or(a, b, _) => {
+                self.selects_kept(a, (p, params), variance) && self.selects_kept(b, (p, params), variance)
+            }
+            Type::Applied(tycon, args) => {
+                let Some(c) = self.u.class_symbol(tycon) else { return false };
+                let tparams = self.u.type_params(c);
+                let args = self.u.types_of(args).to_vec();
+                args.into_iter().enumerate().all(|(i, a)| {
+                    let v = tparams.get(i).map_or(0, |&q| self.u.symbol(q).variance());
+                    self.selects_kept(a, (p, params), variance * v)
+                })
+            }
+            _ => false,
+        }
     }
 
     /// Determines type `t` of a member of `c` as seen from the prefix of type constructor `tycon`,
