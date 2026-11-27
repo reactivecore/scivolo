@@ -8,10 +8,17 @@ use crate::defn::type_ref;
 use crate::tpd::print::symbols::full_name;
 use tasty::{Binder, Erased, SymbolId, Type, TypeId, Universe};
 
-/// The parameter part of the signature of method `s`, e.g. `["1", "java.lang.Object"]`.
+/// The parameter part of the signature of method `s`, e.g. `["1", "java.lang.Object"]`; for the
+/// constructor of `java.lang.Enum` without its value parameters, as dotty's `JavaEnumClass`
+/// removes them.
 pub fn params_sig(u: &mut Universe, s: SymbolId) -> Vec<String> {
     let info = u.info(s);
-    info_params_sig(u, info)
+    let mut parts = info_params_sig(u, info);
+    let owner = u.symbol(s).owner;
+    if u.is_constructor(s) && owner.is_some_and(|c| full_name(u, c) == crate::defn::JAVA_ENUM) {
+        parts.truncate(u.poly(info).map_or(0, |_| 1));
+    }
+    parts
 }
 
 /// The parameter part of the signature of method type `t`.

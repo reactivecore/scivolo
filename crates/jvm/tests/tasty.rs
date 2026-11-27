@@ -156,6 +156,7 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
     ("inlinevarargs", &["InlineVarargs"]),
     ("capturedbounds", &["Captures"]),
     ("sharedtrees", &["R", "C", "K", "G", "Exports", "Meters", "Parts"]),
+    ("javaenums", &["Col"]),
 ];
 
 /// The trees, positions and flag attributes of the classes of `DOTTY_TASTY` are dotty's: the
@@ -227,7 +228,9 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
 /// each default getter of a case class's `copy` has its own `@uncheckedVariance` type, an enum's
 /// lookup methods share its `this`, case values, class reference and `ordinal`, export
 /// forwarders the export's path, and an extension's methods its parameters' type trees, or of
-/// a `List[T]`, `Int => Int` or `Int*` only the parts typed alike in place (sharedtrees.scala).
+/// a `List[T]`, `Int => Int` or `Int*` only the parts typed alike in place (sharedtrees.scala),
+/// and an enum extending `java.lang.Enum` calls its constructor signed without the name and
+/// ordinal (javaenums.scala).
 /// Needs a JDK (java on the PATH), as dotty's did.
 #[test]
 fn probes_pickle_as_dotty_s() {
@@ -477,6 +480,16 @@ fn overriding_higher_kinded_bounds_meet_from_tasty() {
 fn summon_from_bodies_read_from_tasty() {
     if let Some(out) = lib_and_use_output("summonfrom") {
         assert_eq!(out, "Int(1)\ns\n");
+    }
+}
+
+/// An enum extending `java.lang.Enum` of tests/jvm/tastylib/javaenum/lib.scala, read from its
+/// TASTy, has its values, `valueOf` and `compareTo`: use.scala prints what dotty prints (use.check).
+#[test]
+fn java_enums_read_from_tasty() {
+    if let Some(out) = lib_and_use_output("javaenum") {
+        let check = std::fs::read_to_string(root().join("tests/jvm/tastylib/javaenum/use.check"));
+        assert_eq!(out, check.expect("use.check"));
     }
 }
 
