@@ -1287,6 +1287,31 @@ fn function_arguments_of_another_arity_using_their_parameters_are_not_retried_on
 }
 
 #[test]
+fn function_arguments_of_another_arity_with_errors_only_at_the_top_are_retried_on_a_view() {
+    let query = "class Box[T] { def name: String = \"box\" }
+trait Query[T] { def map[P](f: Box[T] => P): String = \"member\" }
+object Query {
+  extension [A, B](q: Query[(A, B)]) def map[P](f: (Box[A], Box[B]) => P): String = \"two\"
+}
+val two = new Query[(Int, String)] {}
+def f: String = two.map";
+    let refused = "unsupported function parameter without a type";
+    check(
+        &[
+            (&format!("{query}((a, b) => {{ val c = a; c.name }})\n"), refused),
+            (&format!("{query}((a, b) => a match {{ case _ => 1 }})\n"), refused),
+            (&format!("{query}((a, b) => Some(a).map(x => x.name))\n"), refused),
+        ],
+        &[
+            &format!("{query}((a, b) => a.name + b.name)\n"),
+            &format!("{query}((a, b) => {{ println(a); 1 }})\n"),
+            &format!("{query}((a, b) => a match {{ case c: Box[?] => 1 }})\n"),
+            &format!("{query}((a, b) => Some(a).map(x => 1))\n"),
+        ],
+    );
+}
+
+#[test]
 fn overrides_of_objects_and_concrete_inline_methods_are_e164_errors() {
     check(
         &[
