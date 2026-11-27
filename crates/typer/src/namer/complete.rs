@@ -13,20 +13,21 @@ use tasty::{Kind, NameId, SymbolId, Type, TypeId};
 impl Typer<'_> {
     /// Completes the info of `sym` if it is a script symbol not completed yet.
     pub fn complete(&mut self, sym: SymbolId) {
-        let (tree, ctx) = match self.syms.completions.get(&sym) {
-            Some(&Completion::Pending { tree, ctx }) => (tree, ctx),
-            Some(&Completion::Completing(tree)) if !matches!(self.ast.tree(tree), Tree::TypeDef { .. }) => {
+        let (tree, ctx) = match self.syms.completions.get(&sym).copied() {
+            Some(Completion::Pending { tree, ctx }) => (tree, ctx),
+            Some(Completion::Completing(tree)) if !matches!(self.ast.tree(tree), Tree::TypeDef { .. }) => {
                 self.unsupported(tree, "cyclic reference");
                 let error = self.u.intern_type(Type::Error);
                 return self.u.set_info(sym, error);
             }
-            Some(&Completion::Completing(tree)) if self.syms.checking.contains(&sym) => {
+            Some(Completion::Completing(tree)) if self.syms.checking.contains(&sym) => {
                 self.unsupported(tree, "cyclic reference");
                 return;
             }
             _ if self.syms.incomplete.contains(&sym) => {
                 return self.unsupported_at(Span::NONE, "definition left incomplete by a failed unit");
             }
+            _ if self.complete_pending_type(sym) => return,
             _ => return self.complete_forwarded(sym),
         };
         self.outside_gadt_cases(ctx.level, |t| t.complete_pending(sym, tree, ctx));
@@ -76,6 +77,7 @@ impl Typer<'_> {
             Tree::TypeDef { rhs, .. } => {
                 let mctx = if self.u.symbol(sym).kind == Kind::Type { ctx.with_owner(sym) } else { ctx };
                 let info = self.type_member_info(sym, rhs, mctx);
+                self.complete_lower_bound(info);
                 self.u.set_info(sym, info);
                 self.check_non_cyclic(sym, info, tree);
                 self.check_array_self_bound(sym, info, tree);

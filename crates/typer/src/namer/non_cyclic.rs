@@ -11,8 +11,11 @@ use tasty::{Kind, SymbolId, Type, TypeId};
 /// How deep the check goes before it reports a cycle.
 const MAX_DEPTH: u32 = 64;
 
-/// A cycle found.
-struct Cycle;
+/// A cycle found, or a check deeper than `MAX_DEPTH`.
+enum Cycle {
+    Found,
+    TooDeep,
+}
 
 /// The state of a check of `sym`'s info.
 struct NonCyclic {
@@ -22,14 +25,23 @@ struct NonCyclic {
     cycle_ok: bool,
     variance: i8,
     depth: u32,
+    /// The part of `sym`'s info checked last, with its name (dotty's `where`, `lastChecked`).
+    last: Option<(&'static str, TypeId)>,
 }
 
 impl Typer<'_> {
     /// Checks that the bounds or alias `info` of type `sym` do not lead back to `sym` other than
-    /// through a legal F-bound; else refuses it and gives `sym` an error info.
+    /// through a legal F-bound; else reports it at `tree` and gives `sym` an error info.
     pub fn check_non_cyclic(&mut self, sym: SymbolId, info: TypeId, tree: NodeId) {
-        let mut c =
-            NonCyclic { sym, locked: Vec::new(), nested_ok: false, cycle_ok: false, variance: 1, depth: 0 };
+        let mut c = NonCyclic {
+            sym,
+            locked: Vec::new(),
+            nested_ok: false,
+            cycle_ok: false,
+            variance: 1,
+            depth: 0,
+            last: None,
+        };
         let info = match self.u.opaque_alias(sym) {
             Some(alias) => self.u.intern_type(Type::Alias(alias)),
             None => info,
@@ -37,11 +49,13 @@ impl Typer<'_> {
         self.syms.checking.push(sym);
         let r = self.check_info(&mut c, info);
         self.syms.checking.pop();
-        if r.is_err() {
-            self.unsupported(tree, "cyclic type reference");
-            let error = self.u.intern_type(Type::Error);
-            self.u.set_info(sym, error);
+        let Err(cycle) = r else { return };
+        match (cycle, c.last) {
+            (Cycle::Found, Some((place, part))) => self.report_illegal_cycle(tree, sym, place, part),
+            _ => _ = self.unsupported(tree, "cyclic type reference"),
         }
+        let error = self.u.intern_type(Type::Error);
+        self.u.set_info(sym, error);
     }
 
     fn check_info(&mut self, c: &mut NonCyclic, info: TypeId) -> Result<(), Cycle> {
@@ -53,17 +67,35 @@ impl Typer<'_> {
                 let alias = self.u.intern_type(Type::Alias(result));
                 self.check_info(c, alias)
             }
-            Type::Alias(a) if self.u.is_match(a) => self.at_variance(c, 0, |t, c| t.check_upper(c, a)),
+            Type::Alias(a) if self.u.is_match(a) => {
+                self.info_part(c, ("match", a), |t, c| t.at_variance(c, 0, |t, c| t.check_upper(c, a)))
+            }
             Type::Bounds(lo, hi) => {
-                self.at_variance(c, -1, |t, c| t.check_part(c, lo))?;
-                self.check_upper(c, hi)
+                self.info_part(c, ("lower bound", lo), |t, c| {
+                    t.at_variance(c, -1, |t, c| t.check_part(c, lo))
+                })?;
+                self.info_part(c, ("upper bound", hi), |t, c| t.check_upper(c, hi))
             }
             Type::Alias(a) => {
-                self.at_variance(c, -1, |t, c| t.check_part(c, a))?;
-                self.check_upper(c, a)
+                self.info_part(c, ("alias", a), |t, c| t.at_variance(c, -1, |t, c| t.check_part(c, a)))?;
+                self.info_part(c, ("alias", a), |t, c| t.check_upper(c, a))
             }
             _ => Ok(()),
         }
+    }
+
+    /// Runs `f` checking `part` of an info, and records `part` if it is one of `sym`'s info.
+    fn info_part(
+        &mut self,
+        c: &mut NonCyclic,
+        part: (&'static str, TypeId),
+        f: impl FnOnce(&mut Self, &mut NonCyclic) -> Result<(), Cycle>,
+    ) -> Result<(), Cycle> {
+        let r = f(self, c);
+        if c.depth == 0 {
+            c.last = Some(part);
+        }
+        r
     }
 
     fn at_variance(
@@ -101,7 +133,7 @@ impl Typer<'_> {
 
     fn check_part(&mut self, c: &mut NonCyclic, t: TypeId) -> Result<(), Cycle> {
         if c.depth > MAX_DEPTH {
-            return Err(Cycle);
+            return Err(Cycle::TooDeep);
         }
         c.depth += 1;
         let r = self.check_type(c, t);
@@ -196,7 +228,7 @@ impl Typer<'_> {
             self.at_variance(c, variance, |t, c| t.check_with(c, p, false, false))?;
         }
         if c.locked.contains(&t) || s == c.sym {
-            return Err(Cycle);
+            return Err(Cycle::Found);
         }
         if self.u.symbol(s).kind == Kind::Class || self.syms.checking.contains(&s) {
             return Ok(());

@@ -250,6 +250,7 @@ mod type_mismatch;
 mod type_ops;
 mod type_prefix;
 mod type_reductions;
+mod type_refinements;
 mod type_tests;
 mod type_trees;
 mod unapply;
