@@ -9,7 +9,7 @@ use super::alt_types::prepared;
 use super::candidates::Candidate;
 use super::ranking::Scheme;
 use crate::ctx::Ctx;
-use tasty::{Kind, Type, TypeId};
+use tasty::{Kind, SymbolId, Type, TypeId};
 
 /// Whether `a` of type `t1` is as good as `b` of type `t2` in `ctx` under `scheme`, the
 /// constraint unchanged; `None` if undecided.
@@ -108,15 +108,12 @@ fn flipped(t: &mut Typer<'_>, tpe: TypeId, v: i32) -> Option<TypeId> {
                 let open = matches!(t.u.ty(tycon), Type::Var(_) | Type::Param(..));
                 return open.then_some(tpe);
             };
-            t.complete(class);
-            let params = t.u.type_params(class);
-            if params.len() != t.u.types_of(args).len() {
+            let Some(signs) = param_variances(t, tycon, class, t.u.types_of(args).len()) else {
                 return (t.u.symbol(class).kind == Kind::TypeParam).then_some(tpe);
-            }
+            };
             let mut out = Vec::new();
-            for (i, &p) in params.iter().enumerate() {
+            for (i, pv) in signs.into_iter().enumerate() {
                 let arg = t.u.types_of(args)[i];
-                let pv = t.u.symbol(p).variance();
                 out.push(if v > 0 && pv < 0 {
                     let arg = flipped(t, arg, 1)?;
                     let unit = crate::defn::type_ref(t.u, t.defn.unit);
@@ -158,4 +155,17 @@ fn flipped(t: &mut Typer<'_>, tpe: TypeId, v: i32) -> Option<TypeId> {
             (!applied).then_some(tpe)
         }
     }
+}
+
+/// The variance signs of the `n` type parameters of `tycon`, which names `class`: those of the
+/// type lambda it is an alias of, structural without variance annotations, else its declared
+/// ones; `None` if unknown (dotty's `tycon.typeParams` with `paramVarianceSign`).
+fn param_variances(t: &mut Typer<'_>, tycon: TypeId, class: SymbolId, n: usize) -> Option<Vec<i32>> {
+    t.complete(class);
+    let alias = t.u.referenced_alias(tycon);
+    if alias.and_then(|a| t.u.lambda(a)).is_some_and(|l| l.params.len() == n) {
+        return Some(t.u.tycon_variances(tycon, n).into_iter().map(i32::from).collect());
+    }
+    let params = t.u.type_params(class);
+    (params.len() == n).then(|| params.iter().map(|&p| t.u.symbol(p).variance()).collect())
 }

@@ -102,8 +102,8 @@ impl Universe {
     }
 
     /// What `this_cls.this` in class `cls` is as seen from `pre`: `pre` if it is an instance of
-    /// `this_cls`, else what it is as seen from the prefix of `pre`'s base type `cls`, in the
-    /// class enclosing `cls`; `None` to keep it.
+    /// `this_cls`, what it is as seen from `pre.package` for a package `pre`, else as seen from
+    /// the prefix of `pre`'s base type `cls`, in the class enclosing `cls`; `None` to keep it.
     fn this_seen_from(
         &mut self,
         pre: TypeId,
@@ -119,6 +119,13 @@ impl Universe {
         let widened = self.widen(pre);
         if self.derives_from(this_cls, cls) && self.base_type(widened, this_cls).is_some() {
             return Some(pre);
+        }
+        if let Type::Package(pkg) = pre_kind
+            && self.symbol(this_cls).kind != Kind::Package
+        {
+            let module = self.package_module(pkg)?;
+            let object = self.intern_type(Type::Sym(Some(pre), module));
+            return self.this_seen_from(object, cls, this_cls, depth);
         }
         if matches!(pre_kind, Type::PackageName(_)) || self.package_of(pre).is_some() {
             return None;
@@ -178,36 +185,5 @@ impl Universe {
             return (self.as_seen_from(lo, prefix, class) == lo).then(|| self.lub(arg_lo, lo));
         }
         None
-    }
-
-    /// The type of member `m` of `prefix`; a joint member of an intersection, its joint type.
-    pub fn member_info(&mut self, prefix: TypeId, m: SymbolId) -> TypeId {
-        self.joint_info(prefix, m).unwrap_or_else(|| self.own_member_info(prefix, m))
-    }
-
-    /// The type of member `m` of `prefix` that `m` declares; the `apply` of a dependent function
-    /// type, or a term member a refinement narrows, the one its refinement gives.
-    pub fn own_member_info(&mut self, prefix: TypeId, m: SymbolId) -> TypeId {
-        let compute = |u: &mut Self| u.seen_member_info(prefix, m);
-        super::context_memo::remembered(self, |u| &mut u.member_infos, (prefix, m), compute)
-    }
-
-    fn seen_member_info(&mut self, prefix: TypeId, m: SymbolId) -> TypeId {
-        let info = self.info(m);
-        match self.symbol(m).owner {
-            Some(owner) if self.symbol(owner).kind == Kind::Class => {
-                if let Some(refined) = self.dependent_refinement(prefix, m) {
-                    return refined;
-                }
-                let seen = self.as_seen_from(info, prefix, owner);
-                if self.symbol(m).kind.is_term()
-                    && let Some(refined) = self.narrowing_refinement(prefix, m, seen)
-                {
-                    return refined;
-                }
-                seen
-            }
-            _ => info,
-        }
     }
 }

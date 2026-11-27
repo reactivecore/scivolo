@@ -12,9 +12,6 @@ use names::nme;
 use syntax::ast::Span;
 use tasty::{SymbolId, Type, TypeId};
 
-/// The refusal of a reference to an implicit a package object inherits, through its package.
-pub const INHERITED_THROUGH_PACKAGE: &str = "implicit a package object inherits, through its package";
-
 /// An implicit value or method and the prefix it is referenced through.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Candidate {
@@ -155,13 +152,7 @@ pub fn candidate_ref(t: &mut Typer<'_>, c: Candidate, span: Span, ctx: Ctx) -> R
     if !accessible && t.needs_inline_accessor(c.sym, ctx) {
         return Err("inaccessible implicit");
     }
-    let package = c.prefix.and_then(|p| t.u.package_of(p));
     let owner = t.u.symbol(c.sym).owner.filter(|&o| t.u.is_class(o));
-    if let (Some(p), Some(owner)) = (package, owner)
-        && crate::defn::inheriting_package_object(t.u, p, owner).is_some()
-    {
-        return Err(INHERITED_THROUGH_PACKAGE);
-    }
     let owner_object = owner.filter(|&o| crate::defn::is_named_package_object(t.u, o));
     let package = c.prefix.map(|p| crate::defn::package_ref(t.u, p));
     let direct = c.prefix.zip(package).is_some_and(|(p, package)| match *t.u.ty(package) {

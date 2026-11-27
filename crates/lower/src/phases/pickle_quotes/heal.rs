@@ -12,14 +12,14 @@ use crate::phases::walk::children;
 use crate::{Lower, Result, unsupported};
 use rustc_hash::FxHashSet;
 use tasty::{Kind, SymbolId, Type, TypeId, Universe};
-use typer::tpd::{TNodeId, Tree};
+use typer::tpd::{TNodeId, Tree, tagged_type};
 
 /// The name of the type member of `scala.quoted.Type` a tag's type is.
 pub const UNDERLYING: &str = "Underlying";
 
 /// The tags of a quote's types of level 0 and those the healed body uses.
 struct Healer<'t> {
-    tags: &'t [(SymbolId, TypeId)],
+    tags: &'t [(TypeId, TypeId)],
     /// The tags used, each with the tree order of its first use and the order of the uses there.
     used: Vec<(TypeId, (usize, usize))>,
     at: (usize, usize),
@@ -35,7 +35,7 @@ struct Healer<'t> {
 /// pattern and a splice their type, a splice's without the types of level 0; the other trees
 /// keep theirs. Returns the tags `tags` of the types of level 0 the body uses, in the order
 /// dotty records them; refuses a healed type referring to a definition of level 0 without one.
-pub fn heal(l: &mut Lower, body: TNodeId, tags: &[(SymbolId, TypeId)]) -> Result<Vec<TypeId>> {
+pub fn heal(l: &mut Lower, body: TNodeId, tags: &[(TypeId, TypeId)]) -> Result<Vec<TypeId>> {
     let (mut order, mut todo, mut defined) = (Vec::new(), vec![body], FxHashSet::default());
     while let Some(t) = todo.pop() {
         order.push(t);
@@ -118,30 +118,32 @@ impl Healer<'_> {
     /// `t` with the aliases among its parts dealiased and each type of level 0 with a tag `t`
     /// made `t.Underlying` (dotty's `HealType`).
     fn healed(&mut self, u: &mut Universe, t: TypeId) -> TypeId {
-        u.map_type(t, &mut |u, x| match *u.ty(x) {
-            Type::Sym(p, s)
-                if p.is_none_or(|p| u.this_of(p).is_some())
-                    && let Some(&(_, tag)) = self.tags.iter().find(|(t, _)| *t == s) =>
-            {
-                match self.used.iter_mut().find(|(t, _)| *t == tag) {
-                    Some((_, first)) => *first = (*first).min(self.at),
-                    None => self.used.push((tag, self.at)),
+        u.map_type(t, &mut |u, x| {
+            let tagged = tagged_type(u, x).map(|tagged| tagged.tpe);
+            let tag = self.tags.iter().find(|&&(t, _)| Some(t) == tagged).map(|&(_, tag)| tag);
+            match *u.ty(x) {
+                _ if let Some(tag) = tag => {
+                    match self.used.iter_mut().find(|(t, _)| *t == tag) {
+                        Some((_, first)) => *first = (*first).min(self.at),
+                        None => self.used.push((tag, self.at)),
+                    }
+                    self.at.1 += 1;
+                    let underlying = u.intern_name(UNDERLYING);
+                    Some(u.intern_type(Type::TypeRef(tag, underlying)))
                 }
-                self.at.1 += 1;
-                let underlying = u.intern_name(UNDERLYING);
-                Some(u.intern_type(Type::TypeRef(tag, underlying)))
-            }
-            Type::Sym(..) | Type::TypeRef(..) => {
-                let aliased = u.referenced_alias(x).filter(|&a| !u.is_match(a)).map(|a| self.healed(u, a));
-                if aliased.is_none()
-                    && self.missing.is_none()
-                    && let Some(defined) = self.defined
-                {
-                    self.missing = inconsistent_root(u, defined, x);
+                Type::Sym(..) | Type::TypeRef(..) => {
+                    let aliased =
+                        u.referenced_alias(x).filter(|&a| !u.is_match(a)).map(|a| self.healed(u, a));
+                    if aliased.is_none()
+                        && self.missing.is_none()
+                        && let Some(defined) = self.defined
+                    {
+                        self.missing = inconsistent_root(u, defined, x);
+                    }
+                    aliased
                 }
-                aliased
+                _ => None,
             }
-            _ => None,
         })
     }
 }

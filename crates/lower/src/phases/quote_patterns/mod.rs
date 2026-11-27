@@ -6,15 +6,18 @@
 //! Results](using '{ shape }.apply(quotes))(Tuple(t$given1, ..., x1, ...))`.
 
 mod shape;
+mod tuples;
 
 use crate::definitions::type_ref;
 use crate::phases::tree_copy::{Copier, copy};
+use crate::phases::walk::subtrees;
 use crate::symbols::has;
 use crate::{Lower, Result, unsupported};
 use names::nme;
 use syntax::ast::{Span, TName};
 use tasty::tags::INLINE;
 use tasty::{SymbolId, Type, TypeId};
+use tuples::{tuple_pattern, tuple_type};
 use typer::tpd::{TNodeId, Tree, Walk, traverse};
 
 /// Encodes the quote patterns of unit `root`, owned by `owner`, outside its inline methods.
@@ -38,7 +41,8 @@ pub fn transform(l: &mut Lower, root: TNodeId, owner: SymbolId) -> Result<()> {
     result
 }
 
-/// Makes quote pattern `t` in `owner` its extractor pattern.
+/// Makes quote pattern `t` in `owner` its extractor pattern; `owner` owns the variables of its
+/// splice patterns (dotty's `quotePatternSpliceContext`).
 fn encode(l: &mut Lower, t: TNodeId, owner: SymbolId) -> Result<()> {
     let Tree::QuotePattern { bindings, body, quotes } = *l.tpd.tree(t) else { unreachable!() };
     let span = l.tpd.span(t);
@@ -46,6 +50,11 @@ fn encode(l: &mut Lower, t: TNodeId, owner: SymbolId) -> Result<()> {
     let is_term = l.u.is_class_named(l.tpd.tpe(t), tasty::defn::QUOTED_EXPR);
     let tags = l.tpd.quote_tags(t).to_vec();
     let splices = shape::split(l, body)?;
+    for b in splices.iter().flat_map(|&p| subtrees(l.tpd, p)) {
+        if let (Tree::Bind { .. }, Some(s)) = (l.tpd.tree(b), l.tpd.sym(b)) {
+            l.u.set_owner(s, owner);
+        }
+    }
     let shape = shape::with_bindings(l, body, &bindings, owner);
     let quotes_copy = copied(l, quotes, owner)?;
     let quoted =
@@ -69,7 +78,7 @@ fn encode(l: &mut Lower, t: TNodeId, owner: SymbolId) -> Result<()> {
     }
     patterns.extend(splices);
     let types: Vec<TypeId> = patterns.iter().map(|&p| l.u.widen(l.tpd.tpe(p))).collect();
-    let tuple = tuple_pattern(l, &patterns, &types, span)?;
+    let tuple = tuple_pattern(l, &patterns, &types);
     let (matcher, unapply) =
         if is_term { ("ExprMatch", "ExprMatchModule") } else { ("TypeMatch", "TypeMatchModule") };
     let matching = l.u.class_ref("scala.quoted.runtime.QuoteMatching");
@@ -126,41 +135,6 @@ fn quoted_type(l: &mut Lower, shape: TNodeId, quotes: TNodeId) -> TNodeId {
     let Some(result) = l.u.method(instance).map(|m| m.result) else { panic!("Type.of") };
     let call = l.apply(fun, &[quotes], result, Span::NONE);
     l.positioned(call)
-}
-
-/// The pattern of a tuple of `patterns` of types `types`: `EmptyTuple` or `TupleN.unapply`.
-fn tuple_pattern(l: &mut Lower, patterns: &[TNodeId], types: &[TypeId], span: Span) -> Result<TNodeId> {
-    if patterns.is_empty() {
-        let module = empty_tuple(l);
-        return Ok(l.ident(module, Span::NONE));
-    }
-    if patterns.len() > tasty::defn::MAX_TUPLE_ARITY {
-        return unsupported(span, "quote patterns of more than 22 splices and type variables");
-    }
-    let tuple = tasty::module_class_name(&format!("{}{}", tasty::defn::TUPLE, patterns.len()));
-    let unapply = runtime(l, &tuple, nme::UNAPPLY, Span::NONE);
-    let fun = poly_call(l, unapply, types, Span::NONE);
-    let fun = l.positioned(fun);
-    let tpe = tuple_type(l, types);
-    let (implicits, patterns) = (l.tpd.list(&[]), l.tpd.list(patterns));
-    let unapply = l.tpd.node(Tree::UnApply { fun, implicits, patterns }, Span::NONE, Some(tpe), None);
-    Ok(l.positioned(unapply))
-}
-
-/// `(T1, ..., Tn)`, `EmptyTuple` for no types.
-fn tuple_type(l: &mut Lower, types: &[TypeId]) -> TypeId {
-    if types.is_empty() {
-        let module = empty_tuple(l);
-        return type_ref(l.u, module);
-    }
-    let class = l.u.class_ref(&format!("scala.Tuple{}", types.len()));
-    l.u.intern_applied(class, types)
-}
-
-/// Object `scala.EmptyTuple`.
-fn empty_tuple(l: &mut Lower) -> SymbolId {
-    let class = l.u.class_ref("scala.EmptyTuple$");
-    l.u.class_symbol(class).and_then(|c| l.u.source_module(c)).expect("EmptyTuple")
 }
 
 /// `KCons[T1, KCons[..., KNil]]` of `types` (dotty's `hkNestedPairsTypeTree`).

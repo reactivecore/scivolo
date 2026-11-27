@@ -9,6 +9,7 @@ use super::{Refusal, Unpickler};
 use crate::tpd::{TNodeId, Tpd, Tree as T};
 use syntax::ast::TName;
 use syntax::names::Names;
+use tasty::defn::MACRO_ANNOTATION;
 use tasty::tags::{ANNOTATION, BLOCK, HOLE, TYPEDEF};
 use tasty::{Flags, Kind, NodeId, Symbol, SymbolId, Type, TypeId, Universe, View, view};
 
@@ -88,7 +89,8 @@ fn unpickler<'a>(
     let file = u.load_quote(bytes).map_err(|_| "a quote of unreadable TASTy")?;
     let root = *u.file(file).0.roots().first().ok_or("an empty quote")?;
     super::define_specials(u)?;
-    let p = Unpickler { u, tpd, names, file, meth: owner, owner, holes: Some(Vec::new()), stubs: None };
+    let p =
+        Unpickler { u, tpd, names, file, meth: owner, owner, holes: Some(Vec::new()), stubs: None, level: 0 };
     Ok((p, root))
 }
 
@@ -131,15 +133,20 @@ impl Unpickler<'_> {
         Ok((k[0], spliced))
     }
 
-    /// Records the annotation classes of modifiers `mods` on `s`, a definition in a quote.
+    /// Records the annotation classes of modifiers `mods` on `s`: all on a definition in a quote,
+    /// the macro annotations on a local definition outside quotes, which the inlining expands.
     pub fn annotate_quoted(&mut self, s: SymbolId, mods: &[NodeId]) {
-        if self.holes.is_none() {
+        let local = self.level == 0 && self.u.symbol(s).owner.is_some_and(|o| !self.u.is_class(o));
+        if self.holes.is_none() && !local {
             return;
         }
+        let base = self.u.class_ref(MACRO_ANNOTATION);
+        let base = self.u.class_symbol(base);
         let annotations: Vec<NodeId> = mods.iter().copied().filter(|&m| self.tag(m) == ANNOTATION).collect();
         for m in annotations {
             let tpe = self.ty(self.kids(m)[0]);
-            if let Some(c) = self.u.class_symbol(tpe) {
+            let Some(c) = self.u.class_symbol(tpe) else { continue };
+            if self.holes.is_some() || base.is_some_and(|b| self.u.derives_from(c, b)) {
                 self.u.annotate(s, c);
             }
         }

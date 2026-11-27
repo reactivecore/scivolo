@@ -82,7 +82,7 @@ pub fn compile_attributed<R>(
         if p.s.diags.has_errors() {
             let what = format!("syntax errors in {}", source.name);
             let mut refusal = refusal(&what, &p.s.diags, &Sources::one(source));
-            refusal.diags.items.iter_mut().for_each(|d| d.shift(base));
+            refusal.diags.items.iter_mut().for_each(|d| d.moved(|o| o + base));
             syntax_errors.push(Attributed { refusal, files: vec![i] });
         }
         p.fresh.uniques.shift(base);

@@ -76,7 +76,7 @@ impl Universe {
     fn prefix_owner(&mut self, prefix: TypeId) -> Option<SymbolId> {
         match *self.types.get(prefix) {
             Type::Package(p) => Some(p),
-            Type::PackageName(n) => self.package(self.name(n)),
+            Type::PackageName(n) => self.package_or_jdk(n),
             Type::This(c)
             | Type::Super(_, c)
             | Type::Refined(c, ..)
@@ -100,6 +100,22 @@ impl Universe {
             },
             _ => self.class_symbol(prefix),
         }
+    }
+
+    /// The package of qualified name `name`, a JDK package not entered yet entered with its
+    /// enclosing packages, as `java.time` read by name from TASTy.
+    fn package_or_jdk(&mut self, name: NameId) -> Option<SymbolId> {
+        let full = self.name(name).to_owned();
+        if let Some(p) = self.package(&full) {
+            return Some(p);
+        }
+        let mut owner = self.package("")?;
+        for part in full.split('.') {
+            let part = self.intern_name(part);
+            let entered = self.jdk_decl(owner, part);
+            owner = entered.into_iter().find(|&s| self.symbol(s).kind == Kind::Package)?;
+        }
+        Some(owner)
     }
 
     /// The class of the argument `prefix` gives the class type parameter that value `term` has as

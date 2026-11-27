@@ -21,8 +21,11 @@ mod paths;
 mod quote_patterns;
 mod quotes;
 mod selections;
+mod spans;
 mod splices;
 mod stubs;
+mod supers;
+mod symbols;
 mod terms;
 mod top_level;
 mod tpts;
@@ -56,6 +59,8 @@ pub struct Unpickler<'a> {
     holes: Option<Vec<quotes::QuoteHole>>,
     /// The members whose bodies are replaced by throws, if a whole file is read.
     stubs: Option<Vec<Stubbed>>,
+    /// The staging level of the tree read: its quotes around it less its splices.
+    level: i32,
 }
 
 /// The definition of inline method `meth` of the library, with its body read from its TASTy.
@@ -70,7 +75,8 @@ pub fn inline_def(
         return Err("inline method of an unreadable TASTy file");
     }
     define_specials(u)?;
-    let mut unpickler = Unpickler { u, tpd, names, file, meth, owner: meth, holes: None, stubs: None };
+    let mut unpickler =
+        Unpickler { u, tpd, names, file, meth, owner: meth, holes: None, stubs: None, level: 0 };
     unpickler.inline_def(id)
 }
 
@@ -83,7 +89,8 @@ pub fn member_def(
     sym: SymbolId,
 ) -> Result<TNodeId, Refusal> {
     let (file, id) = definition_tree(u, sym)?;
-    let mut unpickler = Unpickler { u, tpd, names, file, meth: sym, owner: sym, holes: None, stubs: None };
+    let mut unpickler =
+        Unpickler { u, tpd, names, file, meth: sym, owner: sym, holes: None, stubs: None, level: 0 };
     unpickler.member_def(id)
 }
 
@@ -105,7 +112,8 @@ pub fn annotations(
     sym: SymbolId,
 ) -> Result<Vec<TNodeId>, Refusal> {
     let (file, id) = definition_tree(u, sym)?;
-    let mut unpickler = Unpickler { u, tpd, names, file, meth: sym, owner: sym, holes: None, stubs: None };
+    let mut unpickler =
+        Unpickler { u, tpd, names, file, meth: sym, owner: sym, holes: None, stubs: None, level: 0 };
     unpickler.annotations(id)
 }
 
@@ -162,57 +170,5 @@ impl Unpickler<'_> {
     /// A tree without a span yet.
     fn bare(&mut self, tree: T, tpe: Option<TypeId>, sym: Option<SymbolId>) -> TNodeId {
         self.tpd.node(tree, Span::NONE, tpe, sym)
-    }
-
-    /// Gives `t`, read from `id`, the span pickled for `id`, else the one it has, else the
-    /// envelope of its children's (dotty's `setSpan` over `Positioned.envelope`); a span in
-    /// another source unless a whole file is read.
-    fn positioned(&mut self, id: NodeId, t: TNodeId) -> TNodeId {
-        let addr = self.ast().node(id).addr;
-        let whole_file = self.stubs.is_some();
-        let pickled = self.u.body_info(self.file).ok().and_then(|i| i.span(addr)).map(|s| {
-            let span = match s.point {
-                Some(p) => Span::new(s.start, s.end, p),
-                None => Span::synthetic(s.start, s.end),
-            };
-            if whole_file { span } else { span.in_other_source() }
-        });
-        let envelope = self.envelope(t, Span::NONE);
-        let span = match pickled {
-            Some(s) => s,
-            None if self.tpd.span(t).exists() => return t,
-            None => envelope,
-        };
-        self.tpd.get_mut(t).span = span;
-        t
-    }
-
-    /// The span enclosing `t`'s children from `start` on, a child without a span given the end
-    /// of the spans before it (dotty's `Positioned.envelope`).
-    fn envelope(&mut self, t: TNodeId, start: Span) -> Span {
-        if let T::Inlined { call, .. } = self.tpd.tree(t) {
-            return call.map_or(Span::NONE, |c| self.tpd.span(c));
-        }
-        let children = self.tpd.children(t);
-        let mut span = start;
-        let mut left = false;
-        for pass in 0..2 {
-            for c in children.clone() {
-                let s = self.tpd.span(c);
-                if s.exists() {
-                    span = span.union(s);
-                } else if span.exists() {
-                    let placed = self.envelope(c, span.end_pos());
-                    self.tpd.get_mut(c).span = placed;
-                } else {
-                    left = true;
-                }
-            }
-            if pass > 0 || !left || !span.exists() {
-                break;
-            }
-            span = span.start_pos();
-        }
-        span.to_synthetic()
     }
 }

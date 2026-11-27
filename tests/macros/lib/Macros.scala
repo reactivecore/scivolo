@@ -604,8 +604,79 @@ object Searches:
     val (first, again) = (m.paramSymss.flatten, m.paramSymss.flatten)
     val decls = TypeRepr.of[T].typeSymbol.declarations.count(d => first.contains(d))
     Expr(s"${first.map(_.name).mkString(",")} same=${first == again} declared=$decls")
+
+object TypeHoles:
+  inline def applied[F[_]]: String = ${ appliedImpl[F] }
+  def appliedImpl[F[_]](using Quotes, Type[F]): Expr[String] = Expr(Type.show[F[Int]])
+
+  inline def localType[A](a: A): String = ${ localTypeImpl[A]('a) }
+  def localTypeImpl[A](a: Expr[A])(using Quotes, Type[A]): Expr[String] =
+    type X
+    given Type[X] = Type.of[A].asInstanceOf[Type[X]]
+    val x = a.asExprOf[X]
+    '{ $x.toString }
+
+  class Field(using Quotes)(val tpe: Type[?]):
+    type FieldType
+    def typed: Type[FieldType] = tpe.asInstanceOf[Type[FieldType]]
+
+  inline def pathType[A](a: A): String = ${ pathTypeImpl[A]('a) }
+  def pathTypeImpl[A](a: Expr[A])(using Quotes, Type[A]): Expr[String] =
+    val shown = Option(Field(Type.of[A])).map { field =>
+      given Type[field.FieldType] = field.typed
+      val x = a.asExprOf[field.FieldType]
+      '{ $x.toString }
+    }
+    shown.get
+
+  class Aliased[F](val tpe: Type[F]):
+    type FieldType = F
+
+  inline def aliasedPathType[A](a: A): String = ${ aliasedPathTypeImpl[A]('a) }
+  def aliasedPathTypeImpl[A](a: Expr[A])(using Quotes, Type[A]): Expr[String] =
+    val shown = Option[Aliased[?]](new Aliased(Type.of[A])).map { field =>
+      given Type[field.FieldType] = field.tpe
+      val x = a.asExprOf[field.FieldType]
+      '{ $x.toString }
+    }
+    shown.get
 @JavaAnnot(c = 1, a = 2) class Retired
 @JavaAnnot(a = 2) class Retiring
+
+trait Svc:
+  def run(): Int
+
+trait Box[T]:
+  def get: T
+
+/** Values let in methods `Symbol.newMethod` made, local and of a new class; a selection on a
+ *  spliced `Expr[Box[T]]`. */
+@scala.annotation.experimental
+object Rpc:
+  inline def letIn(): Int = ${ letInImpl }
+  def letInImpl(using Quotes): Expr[Int] =
+    import quotes.reflect.*
+    val run = Symbol.newMethod(Symbol.spliceOwner, "run", MethodType(Nil)(_ => Nil, _ => TypeRepr.of[Int]))
+    val body = ValDef.let(run, "x", '{ 41 }.asTerm) { v => '{ ${ v.asExprOf[Int] } + 1 }.asTerm }
+    Block(List(DefDef(run, _ => Some(body))), Apply(Ref(run), Nil)).asExprOf[Int]
+
+  inline def make(): Svc = ${ makeImpl }
+  def makeImpl(using Quotes): Expr[Svc] =
+    import quotes.reflect.*
+    val parents = List(TypeTree.of[Object], TypeTree.of[Svc])
+    def decls(cls: Symbol): List[Symbol] =
+      List(Symbol.newMethod(cls, "run", MethodType(Nil)(_ => Nil, _ => TypeRepr.of[Int])))
+    val cls = Symbol.newClass(Symbol.spliceOwner, "Impl", parents.map(_.tpe), decls, selfType = None)
+    val run = cls.declaredMethod("run").head
+    val body = ValDef.let(run, "x", '{ 41 }.asTerm) { v => '{ ${ v.asExprOf[Int] } + 1 }.asTerm }
+    val clsDef = ClassDef(cls, parents, List(DefDef(run, _ => Some(body))))
+    val made = Typed(Apply(Select(New(TypeIdent(cls)), cls.primaryConstructor), Nil), TypeTree.of[Svc])
+    Block(List(clsDef), made).asExprOf[Svc]
+
+  inline def unbox(b: Box[String]): String = ${ unboxImpl[String]('b) }
+  def unboxImpl[T](b: Expr[Box[T]])(using Quotes, Type[T]): Expr[T] =
+    import quotes.reflect.*
+    '{ $b.get }.asTerm.asExprOf[T]
 
 class Tally:
   var shown = 0
@@ -614,3 +685,119 @@ class Tally:
     shown = shown + 1
     hidden = hidden + 2
     shown + hidden
+
+object Returns:
+  def firstEven(xs: List[Int]): Int =
+    var rest = xs
+    while rest.nonEmpty do
+      if rest.head % 2 == 0 then return rest.head
+      rest = rest.tail
+    -1
+
+  def skipped(n: Int): Unit =
+    if n > 0 then return
+    println(n)
+
+class Greeter:
+  def greet(n: Int): String = s"hello $n"
+
+trait Loud extends Greeter:
+  override def greet(n: Int): String = super.greet(n).toUpperCase
+
+object Supers:
+  def excited: Greeter = new Greeter:
+    override def greet(n: Int): String = super.greet(n) + "!"
+
+  def loud: Greeter = new Greeter with Loud:
+    override def greet(n: Int): String = super[Loud].greet(n) + "?"
+
+  def leaves(e: Expr[Int])(using Quotes): Int =
+    import quotes.reflect.*
+    var n = 0
+    val counter = new TreeTraverser:
+      override def traverseTree(t: Tree)(owner: Symbol): Unit =
+        n += 1
+        super.traverseTree(t)(owner)
+    counter.traverseTree(e.asTerm)(Symbol.spliceOwner)
+    n
+
+object TypeTrees:
+  def element(using Quotes): String = Type.show[List[Int] match { case List[t] => t }]
+
+  def sized(xs: Seq[Int]): Int =
+    val s: Seq[Int] { def size: Int } = xs
+    s.size
+
+object LocalAliases:
+  def distinct(xs: List[Int]): Int =
+    type Counts = Map[Int, Int]
+    object Counter:
+      def add(counts: Counts, x: Int): Counts = counts.updated(x, counts.getOrElse(x, 0) + 1)
+    xs.foldLeft(Map.empty: Counts)(Counter.add).size
+
+object Parameterless:
+  def described(e: Throwable): String = e.getClass.toString() + ": " + e.getMessage
+
+object CapturedRefs:
+  inline def matched[A](a: A): Unit = ${ matchedImpl('a) }
+  def matchedImpl[A: Type](a: Expr[A])(using Quotes): Expr[Unit] = '{ $a match { case _ => () } }
+
+  inline def refined(inline e: Any): Any = ${ refinedImpl('e) }
+  def refinedImpl(e: Expr[Any])(using Quotes): Expr[Any] = e match
+    case '{ type t; def r(a: `t`): String = $x(a): String; $y(r): String } => '{ ${ Expr(x.show) } }
+    case '{ type t; type u; ($ls: List[`t`]).map[`u`]($f) } => '{ ${ Expr(ls.show + f.show) } }
+    case _ => e
+
+@scala.annotation.experimental
+object ErasedQuotes:
+  import scala.language.experimental.erasedDefinitions
+  inline def zero(i: Int): Int = ${ zeroImpl('{ i }) }
+  def zeroImpl(erased i: Expr[Int])(using Quotes): Expr[Int] = '{ 0 }
+
+trait ContextLift[T]:
+  def lifted(x: T): Int ?=> T
+
+class IntContextLift extends ContextLift[Int]:
+  def lifted(x: Int): Int ?=> Int = x + summon[Int]
+
+trait Lifts[T]:
+  type Underlying
+  def toExpr(x: T): Expr[Underlying]
+
+object MemberTypeTags:
+  given [U]: Lifts[Expr[U]] = new Lifts[Expr[U]]:
+    type Underlying = U
+    def toExpr(x: Expr[U]): Expr[U] = x
+  def shown(x: Any): String = x.toString
+  def lifted[T](x: T)(using e: Lifts[T])(using underlyingTag: Type[e.Underlying])(using Quotes): Expr[String] =
+    val underlying: Expr[e.Underlying] = e.toExpr(x)
+    '{ shown($underlying) }
+
+object WideTuples:
+  inline def ends(inline x: Any): Any = ${ endsImpl('x) }
+  def endsImpl(x: Expr[Any])(using Quotes): Expr[Any] = x match
+    case '{
+          (
+              $a1: Int, $a2: Int, $a3: Int, $a4: Int, $a5: Int, $a6: Int, $a7: Int, $a8: Int, $a9: Int,
+              $a10: Int, $a11: Int, $a12: Int, $a13: Int, $a14: Int, $a15: Int, $a16: Int, $a17: Int,
+              $a18: Int, $a19: Int, $a20: Int, $a21: Int, $a22: Int, $a23: Int
+          )
+        } =>
+      '{ ($a1, $a23) }
+    case _ => x
+
+trait Reprs:
+  type Repr[X]
+  def int(x: Int): Repr[Int]
+
+object ReprQuotes:
+  def lifted[R[_]: Type](sym: Expr[Reprs { type Repr[X] = R[X] }], x: Expr[Int])(using Quotes): Expr[R[Int]] =
+    '{ $sym.int($x).asInstanceOf[R[Int]] }
+
+@scala.annotation.experimental
+object PolyHoles:
+  import scala.language.experimental.quotedPatternsWithPolymorphicFunctions
+  inline def firstOf(inline f: Any): String = ${ firstOfImpl('f) }
+  def firstOfImpl(f: Expr[Any])(using Quotes): Expr[String] = f match
+    case '{ [A] => (x: A, y: A) => $b[A](x, y): A } => '{ $b[String]("first", "second") }
+    case _ => Expr("not matched")

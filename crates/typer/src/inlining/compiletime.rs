@@ -11,6 +11,9 @@ use syntax::ast::constant::Constant as C;
 use syntax::ast::{Span, TName};
 use tasty::{Kind, SymbolId, Type};
 
+/// The error of `requireConst` of a value that is not constant, before the value shown.
+const NOT_CONSTANT: &str = "expected a constant value but found: ";
+
 impl Inlining<'_> {
     /// The name of the `scala.compiletime` operation `call` calls, if it calls one.
     pub fn compiletime_op(&self, call: TNodeId) -> Option<String> {
@@ -46,7 +49,7 @@ impl Inlining<'_> {
         Ok(Some(match (op, arg, targ) {
             ("requireConst", Some(arg), _) => {
                 if !self.is_constant_value(arg) {
-                    return Err((self.tpd.span(arg), "requireConst of a value that is not constant"));
+                    self.not_constant(arg)?;
                 }
                 let tpe = self.u.class_ref(crate::defn::UNIT);
                 self.tpd.node(T::Literal { value: C::Unit }, span, Some(tpe), None)
@@ -112,6 +115,16 @@ impl Inlining<'_> {
         [t, inner]
             .iter()
             .any(|&x| self.tpd.get(x).tpe.is_some_and(|tpe| self.constant_of_type(tpe).is_some()))
+    }
+
+    /// Reports that argument `arg` of `requireConst` is not constant, at the outermost call if the
+    /// call was inlined; refused for an argument it does not show.
+    fn not_constant(&mut self, arg: TNodeId) -> Result<(), Unsupported> {
+        let span = self.tpd.span(arg);
+        let shown = self.code(arg, false).ok_or((span, "requireConst of a value it does not show"))?;
+        let at = if self.depth == 0 { span } else { self.outermost_span };
+        self.host.inlined_error(at, span, format!("{NOT_CONSTANT}{shown}"));
+        Ok(())
     }
 
     pub fn literal(&mut self, value: C, span: Span) -> TNodeId {

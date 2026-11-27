@@ -136,22 +136,34 @@ fn avoided_ref(u: &mut Universe, t: TypeId, v: i8) -> Approx {
     if static_path {
         return Approx::Exact(t);
     }
-    if prefix.is_some()
-        && let Some(alias) = u.referenced_alias(t)
-    {
+    if let Some(alias) = prefix.and_then(|_| u.referenced_alias(t)) {
         return avoided_at(u, alias, v);
     }
+    let s = s.or_else(|| u.resolve_ref(t));
     let Some(s) = s.filter(|&s| matches!(u.symbol(s).kind, Kind::Type | Kind::TypeParam)) else {
         return Approx::Exact(children_avoided(u, t, v));
     };
-    let info = u.info(s);
-    match u.bounds(info) {
+    let info = match prefix {
+        Some(p) => u.member_info(p, s),
+        None => u.info(s),
+    };
+    match declared_bounds(u, info) {
         Some((lo, hi)) => {
             let (l, h) = (avoided_at(u, lo, -v), avoided_at(u, hi, v));
             approx::range(u, l, h, v)
         }
         None => Approx::Exact(children_avoided(u, t, v)),
     }
+}
+
+/// The bounds of type info `info`; of a type lambda over bounds, as read from TASTy for `F[_]`,
+/// the lambda over each bound, but a lower bound `Nothing` (dotty's `HKTypeLambda.boundsFromParams`).
+fn declared_bounds(u: &mut Universe, info: TypeId) -> Option<(TypeId, TypeId)> {
+    let Type::Lambda { binder, params, result } = *u.ty(info) else { return u.bounds(info) };
+    let (lo, hi) = u.bounds(result)?;
+    let params = u.params_of(params).to_vec();
+    let lo = if lo == NOTHING { lo } else { u.intern_lambda(binder, &params, lo) };
+    Some((lo, u.intern_lambda(binder, &params, hi)))
 }
 
 /// The class `t` refers to if it is a member of a class and not static, or reached through a

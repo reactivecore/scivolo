@@ -107,6 +107,18 @@ def g(): Boolean =
 }
 
 #[test]
+fn require_const_of_one_inlined_argument_reports_once() {
+    if universe().is_none() {
+        return;
+    }
+    let text = "inline def tr(inline key: String): String =
+  scala.compiletime.requireConst(key)
+  key
+def f(k: String) = tr(k) + tr(k + \"y\")\n";
+    assert_eq!(outcome(text), Err("expected a constant value but found: k".into()));
+}
+
+#[test]
 fn structural_members_of_local_values_aliasing_paths_in_the_type_of_a_block() {
     check(
         &[],
@@ -1173,21 +1185,6 @@ class SubFlow[+Out, +Mat, +F[+_]] extends FlowOps[Out, Mat]:
     check(&[(flow, "unsupported member of an annotated type constructor applied")], &[]);
 }
 
-#[test]
-fn members_of_unreduced_alias_members_of_class_types_are_refused() {
-    let ops = "abstract class Z[R, O] extends Ops[O]:
-  override type EndpointType[_O] = Z[R, _O]
-trait Ops[O]:
-  type EndpointType[_O]
-  def out[T]: EndpointType[T]
-object Test:
-  def basic: Z[Int, Unit] = ???
-  val case1 = basic.out[Any].out[Any]
-";
-    let refusal = "unsupported member of a type applying an alias member of a skolem or class type";
-    check(&[(ops, refusal)], &[]);
-}
-
 /// The constructor proxy of a class imported by name or by a wildcard, here without a JDK: an
 /// outer definition of its name, or an outer import of it by name beside a wildcard import,
 /// makes it ambiguous (E049), a term with an `apply` an outer
@@ -1442,5 +1439,23 @@ fn values_are_not_discarded_for_an_abstract_type_bounded_by_unit() {
             ("class P[V <: Unit]:\n  def b: V = 1\n", "adaptation"),
         ],
         &["type U = Unit\ndef b: U = 1\n", "trait A:\n  type U = Unit\n  def b: U = 1\n"],
+    );
+}
+
+#[test]
+fn diverging_implicits_the_divergence_check_misses_stop_at_a_depth() {
+    check(
+        &[(
+            "trait Monad[F[_]] { def foo[A](fa: F[A]): Unit = {} }
+class Bla[F[_], A]
+object Test {
+  type Id[A] = A
+  val bla: Bla[Id, Unit] = ???
+  implicit def blaMonad[F[_]: Monad, S]: Monad[({type L[X] = Bla[F, X]})#L] = ???
+  blaMonad.foo(bla)
+}\n",
+            "unsupported implicit search too deep",
+        )],
+        &[],
     );
 }

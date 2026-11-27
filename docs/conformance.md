@@ -1517,7 +1517,7 @@ Results:
 
 | Outcome | tests/run | tests/run-macros |
 |---|---:|---:|
-| passed | 1695 | 320 |
+| passed | 1695 | 315 |
 | wrong output | 0 | 0 |
 | verify error | 0 | 0 |
 | linkage error | 0 | 0 |
@@ -1526,16 +1526,27 @@ Results:
 | frontend crashed | 0 | 0 |
 | jvm refused | 0 | 0 |
 | lowering refused | 0 | 0 |
-| typer refused | 2 | 0 |
+| typer refused | 2 | 5 |
 | skipped | 14 | 1 |
 | **total** | **1711** | **321** |
 
 - **Typer refused (run):** `i13332shapeless`, as in the VM's report.
+- **Typer refused (run-macros):** a macro implementation of an earlier group is lowered from
+  its TASTy for the VM (ADR 0130). `quoted-liftable-derivation-macro`, `-2` and
+  `quoted-ToExpr-derivation-macro` call a macro inside such an implementation, and `annot-gen2`
+  expands a macro annotation there; both need a macro run during a macro run (#421).
+  `annot-java-tree` needs `java.lang.SuppressWarnings`, which Scala Native's javalib lacks.
 - **Tests with Java sources:** all pass.
 - **Difference from dotty (open, not accepted):** a macro runs in the VM over Scala Native's
   library, so a macro implementation that reads the platform (`System.getProperty`,
   `scala.util.Properties`, runtime class names) sees Scala Native's; what it reflects on
   (`Symbol`s, types) is the JVM build's TASTy, as for dotty.
+- **Platform limit:** `annot-java-tree` reflects on `java.lang.SuppressWarnings`, which Scala
+  Native's javalib lacks; refused as `unresolved reference read from TASTy`.
+- **Nested expansion (ADR 0130):** `quoted-liftable-derivation-macro`, `-2` and
+  `quoted-ToExpr-derivation-macro` run a macro implementation whose TASTy holds an unexpanded
+  macro call (`derives` with an inline `derived`); refused as `a macro call in a macro
+  implementation read from TASTy`.
 
 `just programs-jvm` compiles each of `tests/programs` with `scivolo-jvm`, runs it on
 `java -Xverify:all` with the program's directory as resource root, as Scala Native embeds it, and
@@ -1546,10 +1557,10 @@ Results:
 
 | Outcome | Programs |
 |---|---:|
-| passed | 319 |
-| jvm refused | 17 |
-| typer refused | 1 |
-| **total** | **337** |
+| passed | 334 |
+| type errors (Scala Native APIs) | 16 |
+| typer refused | 3 |
+| **total** | **353** |
 
 - **Dotty's JVM output (`.jvm.check`):** `bottomarrays`, `universaljoins`, `exprforms` (array
   class names), `classtags` (`ClassTag` of a nested array), `staticinit` (object initialization
@@ -1558,10 +1569,11 @@ Results:
   `closuretypes` throws `SecurityException` (a package named `java.*`), `matchtypearrays`
   `ClassCastException` (`Array[Any](a, a).asInstanceOf[Array[A]]`), `protectedaccess`
   `NoSuchMethodError` (Upstream bugs to report, 31).
-- **Scala Native APIs:** refused unless Scala Native's jars are on the class path; dotty refuses
-  all 17 and `overflow` on the JVM (`E008 Not Found Error`: `scala.scalanative`); `overflow` is
-  refused by our typer (a `scalanative.unsafe` macro call). `nativeannotations`, which only imports annotations no class file keeps, compiles
-  and runs, while dotty refuses its imports.
+- **Scala Native APIs:** 16 programs import `scala.scalanative`, which the JVM build has not; they
+  get dotty's error (`value scalanative is not a member of scala`), as dotty does on the JVM; the
+  report lists them as `frontend crashed`. The typer refuses `Ni26stackalloc` and `ptrassign`
+  (assignment through a Scala Native pointer, `assignment to a non-variable`) and `lastrefusals`
+  (`ambiguous implicit conversions`).
 
 `just jvm-check-report` compiles each program of `tests/programs` and `tests/jvm` with scala-cli
 3.9.0 (`-sourceroot` the repository, as `scivolo-jvm` names sources in pickled quotes) and with
@@ -1651,6 +1663,18 @@ the published jar, a refused file's from dotty's run; `just dotty-jvm-report "" 
 tmp/lib-jvm/scalalib/libs` types and runs tests/run against it, `just dotty-jvm-report "" run
 tmp/lib-jvm/scalalib/libs/scala-library-3.9.0.jar` types them against the published jar and runs
 them on ours. The jar is not ours alone: each report's first line counts its entries by origin.
+
+### The Scala 3 compiler built by scivolo-jvm
+
+```sh
+just compiler-jar              # the compiler's 587 Scala files in one run, against the published jars
+just bootstrap [--stage2]      # library and compiler from source, no Scala jar (examples/bootstrap-scala-compiler)
+just dotty-compiler-report     # tests/run with the published compiler and with tmp/compiler-jar's
+```
+
+With the compiler `just bootstrap` builds (copied to `tmp/compiler-jar`), dotty's `tests/run`
+compile and run as with the published `scala3-compiler` 3.9.0: 1,618 passed, 93 skipped of
+1,711, the same rows for both (tests compiled against the published library).
 
 ### On Scala.js
 

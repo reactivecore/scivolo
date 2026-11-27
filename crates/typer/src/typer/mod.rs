@@ -68,6 +68,7 @@ mod deriving;
 pub(crate) mod deskolemize;
 pub(crate) mod did_you_mean;
 mod dispatch;
+mod duplicate_binds;
 mod dynamic;
 mod enclosing;
 mod enum_case_refs;
@@ -393,7 +394,7 @@ pub struct Typer<'a> {
     /// Type variables numbered below this are not instantiated before implicit searches (dotty's
     /// `locked`).
     pub locked_vars: usize,
-    /// The implicit searches in progress, their by-name implicits and budget.
+    /// The implicit searches in progress, their by-name implicits and tries.
     pub history: implicits::History,
     /// The argument lists of the applications being typed.
     pub protos: Vec<protos::FunProto>,

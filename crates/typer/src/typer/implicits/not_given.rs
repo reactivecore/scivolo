@@ -10,10 +10,9 @@ use crate::defn::{MANIFEST, MIRROR, OPT_MANIFEST, TUPLED_FUNCTION, TYPE_TEST, VA
 use crate::tpd::TNodeId;
 use tasty::{Kind, Type, TypeId};
 
-/// The classes of which dotty finds more instances than this search: those it synthesizes, and
-/// functions, which every implicit method may be eta-expanded to.
-const UNSEARCHED: [&str; 10] = [
-    "scala.Function",
+/// The classes whose instances this search does not find as dotty does: context functions and
+/// those dotty synthesizes.
+const UNSEARCHED: [&str; 9] = [
     "scala.ContextFunction",
     MIRROR,
     TYPE_TEST,

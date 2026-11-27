@@ -48,8 +48,17 @@ pub fn top_level(
     let scala = u.package("scala").ok_or("a library without package scala")?;
     crate::special::define_and_or(u, scala);
     let root = u.root();
-    let mut p =
-        Unpickler { u, tpd, names, file, meth: root, owner: root, holes: None, stubs: Some(Vec::new()) };
+    let mut p = Unpickler {
+        u,
+        tpd,
+        names,
+        file,
+        meth: root,
+        owner: root,
+        holes: None,
+        stubs: Some(Vec::new()),
+        level: 0,
+    };
     let roots = p.ast().roots().to_vec();
     let stats = p.top_level_stats(roots)?;
     let pid = p.package_ident(root, names::nme::ROOT_PKG);

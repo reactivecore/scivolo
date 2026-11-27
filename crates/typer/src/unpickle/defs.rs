@@ -7,7 +7,7 @@ use super::{Refusal, Unpickler};
 use crate::tpd::{Build, TNodeId, Tree as T};
 use syntax::ast::Span;
 use tasty::tags::*;
-use tasty::{Flags, Kind, NodeId, Symbol, SymbolId, View, view};
+use tasty::{Kind, NodeId, SymbolId, View, view};
 
 impl Unpickler<'_> {
     /// The definition of the inline method at `id`.
@@ -112,70 +112,5 @@ impl Unpickler<'_> {
         let unit = self.class_symbol(crate::defn::UNIT)?;
         let def = Build::new(self.tpd, self.u, self.names, unit).val_def(sym, tpt, rhs?, Span::NONE);
         Ok(self.positioned(id, def))
-    }
-
-    /// Defines the symbol of the local value or method at `id`, owned by the current owner but
-    /// not among its declarations, and those of its parameters; the one defined before if it was
-    /// read already.
-    pub fn define_local(&mut self, id: NodeId) -> Result<SymbolId, Refusal> {
-        self.define_definition(id, self.owner, false)
-    }
-
-    /// Defines the symbol of the definition at `id`, owned by `owner` and among its declarations
-    /// if `member`: a class with its members, a parameter of a class as its value.
-    pub fn define_definition(
-        &mut self,
-        id: NodeId,
-        owner: SymbolId,
-        member: bool,
-    ) -> Result<SymbolId, Refusal> {
-        if let Some(s) = self.u.defined_at(self.file, id) {
-            return Ok(s);
-        }
-        let in_class = self.u.symbol(owner).kind == Kind::Class;
-        let (kind, mods, params) = match view(self.ast(), id) {
-            View::TypeDef { is_class: true, .. } => return self.define_class(id, owner, member),
-            View::TypeDef { mods, .. } => (Kind::Type, mods.to_vec(), Vec::new()),
-            View::DefDef { parts, .. } => (Kind::Def, parts.mods.to_vec(), parts.params.to_vec()),
-            View::ValDef { mods, .. } => (Kind::Val, mods.to_vec(), Vec::new()),
-            View::Param { mods, .. } if self.tag(id) == TYPEPARAM => {
-                (Kind::TypeParam, mods.to_vec(), Vec::new())
-            }
-            View::Param { mods, .. } if in_class => (Kind::Val, mods.to_vec(), Vec::new()),
-            View::Param { mods, .. } => (Kind::Param, mods.to_vec(), Vec::new()),
-            _ => return Err("local definition of another kind read from TASTy"),
-        };
-        let flags = mods.iter().fold(Flags::default(), |f, &m| f.with(self.tag(m)));
-        let flags = match in_class && self.tag(id) == PARAM {
-            true => flags.with(PARAMsetter),
-            false => flags,
-        };
-        let s = self.u.define(Symbol {
-            name: self.name(id),
-            kind,
-            owner: Some(owner),
-            flags,
-            target: None,
-            is_extern: false,
-            derived: self.is_derived_name(id),
-            decls: Vec::new(),
-            tree: Some((self.file, id)),
-        });
-        if !member {
-            self.u.unenter(s);
-        }
-        self.annotate_quoted(s, &mods);
-        for p in params {
-            if matches!(self.tag(p), PARAM | TYPEPARAM) {
-                self.define_definition(p, s, true)?;
-            }
-        }
-        let info = self.u.info(s);
-        self.check(info)?;
-        let normalized = crate::typer::seen_from::normalized(self.u, info);
-        if normalized != info {
-            self.u.set_info(s, normalized);
-        }
-        Ok(s)
     }
 }

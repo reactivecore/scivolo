@@ -512,8 +512,28 @@ pub const PROGRAMS: &[Program] = &[
     ),
     program("unionargresults", "Unionargresults", "dependent results of union arguments are value types"),
     program(
+        "quotepathtags",
+        "quotepathtags",
+        "quotes heal a path dependent type of a lambda parameter by its given Type",
+    ),
+    program(
         "viewargretyped",
         "viewargretyped",
         "views on the qualifier are searched with arguments typed anew",
+    ),
+    program(
+        "packageobjectviews",
+        "packageobjectviews.Main",
+        "conversions a package object inherits apply, also to arguments of overloaded methods",
+    ),
+    program(
+        "notgivenfunctions",
+        "notgivenfunctions",
+        "NotGiven of a function type searches conversions and function values",
+    ),
+    program(
+        "requireconsterrors",
+        "requireconsterrors",
+        "requireConst of a value that is not constant is an error typeChecks returns",
     ),
 ];

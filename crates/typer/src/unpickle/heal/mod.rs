@@ -7,15 +7,17 @@
 mod evidence;
 mod quotes;
 
-use crate::tpd::{TNodeId, Tpd, Tree as T};
+use crate::tpd::{TNodeId, TaggedType, Tpd, Tree as T, tagged_type};
 use quotes::Quotes;
 use rustc_hash::FxHashSet;
 use tasty::{Kind, SymbolId, TypeId, Universe};
 
 /// Records the tags of the quotes at level 0 of unit `root` read from TASTy (`Tpd::quote_tags`):
-/// for each abstract type of level 0 a quote's body refers to outside its splices, aliases
-/// dealiased, the `Type` parameter of an enclosing method, the implicit or given member of an
-/// enclosing class or the given of an enclosing quote pattern standing for it.
+/// for each abstract type `T` or `p.T` (`tagged_type`) of level 0 a quote's body refers to
+/// outside its splices, aliases dealiased, the `Type` parameter of an enclosing method, the
+/// implicit or given value of an enclosing block before the quote, the implicit or given member
+/// of an enclosing class or the given of an enclosing quote pattern standing for it, its type
+/// dealiased.
 /// A type without one gets no tag, which the lowering refuses.
 pub fn quote_tags(u: &mut Universe, tpd: &mut Tpd, root: TNodeId) {
     let Some(quotes) = Quotes::of(u) else { return };
@@ -23,21 +25,12 @@ pub fn quote_tags(u: &mut Universe, tpd: &mut Tpd, root: TNodeId) {
     healer.walk(root);
 }
 
-/// The symbol `t` refers to without a prefix or through its owner's `this`.
-fn this_or_local(u: &Universe, t: TypeId) -> Option<SymbolId> {
-    match u.sym_ref(t) {
-        Some((None, s)) => Some(s),
-        Some((Some(p), s)) if u.this_of(p).is_some() => Some(s),
-        _ => None,
-    }
-}
-
 struct Healer<'a> {
     u: &'a mut Universe,
     tpd: &'a mut Tpd,
     quotes: Quotes,
-    /// The `Type` of each type in scope that has one, innermost last.
-    evidence: Vec<(SymbolId, TypeId)>,
+    /// The `Type` of each type (`TaggedType::tpe`) in scope that has one, innermost last.
+    evidence: Vec<(TypeId, TypeId)>,
     /// The quote level: quotes add one, splices take one.
     level: i32,
 }
@@ -79,8 +72,12 @@ impl Healer<'_> {
             let roots = [&[body][..], self.tpd.items(bindings)].concat();
             self.record_all(t, roots);
         }
+        let block = matches!(self.tpd.tree(t), T::Block { .. });
         for c in self.tpd.children(t) {
             self.walk(c);
+            if block {
+                self.local_evidence(c);
+            }
         }
         self.level = outer;
         self.evidence.truncate(scope);
@@ -143,10 +140,10 @@ impl Healer<'_> {
             while let Some(tpe) = types.pop() {
                 let mut aliased = Vec::new();
                 self.u.map_type(tpe, &mut |u, x| {
-                    if let Some(s) = this_or_local(u, x)
-                        && !used.contains(&s)
+                    if let Some(tagged) = tagged_type(u, x)
+                        && !used.iter().any(|t: &TaggedType| t.tpe == tagged.tpe)
                     {
-                        used.push(s);
+                        used.push(tagged);
                     }
                     aliased.extend(u.referenced_alias(x));
                     None
@@ -157,12 +154,13 @@ impl Healer<'_> {
                 todo.extend(self.tpd.children(t).iter().rev());
             }
         }
-        let used: Vec<SymbolId> = used
+        let used: Vec<TypeId> = used
             .into_iter()
-            .filter(|&s| self.is_level_zero_type(s) && !self.defined_within(s, &defined))
+            .filter(|t| self.is_level_zero_type(t.sym) && !self.defined_within(t.root, &defined))
+            .map(|t| t.tpe)
             .collect();
-        let found = |s| self.evidence.iter().rev().find(|&&(t, _)| t == s).copied();
-        let tags: Vec<(SymbolId, TypeId)> = used.into_iter().filter_map(found).collect();
+        let found = |tpe| self.evidence.iter().rev().find(|&&(t, _)| t == tpe).copied();
+        let tags: Vec<(TypeId, TypeId)> = used.into_iter().filter_map(found).collect();
         if !tags.is_empty() {
             self.tpd.set_quote_tags(quote, tags);
         }

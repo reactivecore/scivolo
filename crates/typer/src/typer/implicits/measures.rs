@@ -46,9 +46,12 @@ impl Walk {
         u.params_of(params).get(i as usize).map(|&(_, b)| b)
     }
 
-    /// Enters the type lambda `t`, if it is one; `leave` with the result leaves it.
+    /// Enters the type lambda or polymorphic type `t`, if it is one; `leave` with the result
+    /// leaves it.
     pub fn enter(&mut self, u: &Universe, t: TypeId) -> bool {
-        let Type::Lambda { binder, params, .. } = *u.ty(t) else { return false };
+        let (Type::Lambda { binder, params, .. } | Type::Poly { binder, params, .. }) = *u.ty(t) else {
+            return false;
+        };
         self.lambdas.push((binder, params));
         true
     }
@@ -61,8 +64,10 @@ impl Walk {
     }
 }
 
-/// The parts of `t` a size or covering set folds over: its prefix, arguments and operands, the
-/// bounds of a type lambda's parameters and its result.
+/// The parts of `t` a size or covering set folds over (dotty's `TypeAccumulator.foldOver`): its
+/// prefix, arguments and operands, the parameter types or bounds of a method, polymorphic type or
+/// type lambda and its result, a match type's bound, scrutinee and cases, a skolem's type, a
+/// flexible `T?` as `T | Null`.
 pub fn parts(u: &mut Universe, t: TypeId) -> Result<Vec<TypeId>, &'static str> {
     if u.package_of(t).is_some() {
         return Ok(Vec::new());
@@ -71,19 +76,36 @@ pub fn parts(u: &mut Universe, t: TypeId) -> Result<Vec<TypeId>, &'static str> {
         Type::Sym(p, _) => p.into_iter().collect(),
         Type::TypeRef(p, _) | Type::TermRef(p, _) | Type::This(p) => vec![p],
         Type::Applied(c, args) => [&[c][..], u.types_of(args)].concat(),
-        Type::Refined(p, _, i) | Type::Bounds(p, i) | Type::And(p, i) | Type::Or(p, i, _) => vec![p, i],
-        Type::ByName(r) | Type::Annotated(r, _) | Type::Alias(r) => vec![r],
-        Type::Lambda { params, result, .. } => {
+        Type::Refined(p, _, i)
+        | Type::Bounds(p, i)
+        | Type::And(p, i)
+        | Type::Or(p, i, _)
+        | Type::Super(p, i)
+        | Type::MatchCase(p, i) => vec![p, i],
+        Type::ByName(r)
+        | Type::Annotated(r, _)
+        | Type::Alias(r)
+        | Type::Rec(_, r)
+        | Type::Skolem(_, r)
+        | Type::Wildcard(Some(r)) => vec![r],
+        Type::Flexible(r) => vec![u.or_null(r)],
+        Type::Lambda { params, result, .. }
+        | Type::Poly { params, result, .. }
+        | Type::Method { params, result, .. } => {
             u.params_of(params).iter().map(|&(_, b)| b).chain([result]).collect()
         }
+        Type::Match { bound, scrutinee, cases } => [&[bound, scrutinee][..], u.types_of(cases)].concat(),
         Type::Param(..)
         | Type::Local(..)
+        | Type::RecThis(_)
+        | Type::Wildcard(None)
         | Type::NoPrefix
         | Type::Package(_)
         | Type::PackageName(_)
         | Type::Str(_)
-        | Type::Constant(..) => Vec::new(),
-        _ => return Err(OUTSIDE),
+        | Type::Constant(..)
+        | Type::Error => Vec::new(),
+        Type::Var(_) | Type::Other(_) => return Err(OUTSIDE),
     })
 }
 
@@ -139,7 +161,8 @@ fn type_size(ty: &mut TypeOps<'_>, n: u32, tpe: TypeId, walk: &mut Walk) -> Resu
             Ok(n)
         }
         other => {
-            let mut n = n + matches!(other, Type::Applied(..) | Type::Refined(..)) as u32;
+            let mut n =
+                n + matches!(other, Type::Applied(..) | Type::Refined(..) | Type::MatchCase(..)) as u32;
             let entered = walk.enter(ty.u, tpe);
             for p in parts(ty.u, tpe)? {
                 n = type_size(ty, n, p, walk)?;

@@ -32,12 +32,12 @@ impl Unpickler<'_> {
 
     /// `SPLICE`.
     pub fn splice(&mut self, id: NodeId) -> Result<TNodeId, Refusal> {
-        self.runtime_call(id, SPLICE)
+        self.runtime_call(id, SPLICE, -1)
     }
 
     /// `QUOTE`.
     pub fn quote(&mut self, id: NodeId) -> Result<TNodeId, Refusal> {
-        self.runtime_call(id, "quote")
+        self.runtime_call(id, "quote", 1)
     }
 
     /// `QUOTEPATTERN`: `'{ body }` or `'[ body ]` matched with `quotes`, with its type bindings,
@@ -50,10 +50,13 @@ impl Unpickler<'_> {
             self.pattern_given(b)?;
         }
         let quotes = self.term(*quotes)?;
+        self.level += 1;
         let body = match self.tag(*body) {
-            EXPLICITtpt => self.tpt(*body)?,
-            _ => self.term(*body)?,
+            EXPLICITtpt => self.tpt(*body),
+            _ => self.term(*body),
         };
+        self.level -= 1;
+        let body = body?;
         let (tpe, bindings) = (self.ty(*tpe), self.tpd.list(&bindings));
         Ok(self.bare(T::QuotePattern { bindings, body, quotes }, Some(tpe), None))
     }
@@ -91,7 +94,10 @@ impl Unpickler<'_> {
     pub fn splice_pattern(&mut self, id: NodeId) -> Result<TNodeId, Refusal> {
         let k = self.kids(id);
         let [body, tpe, rest @ ..] = &k[..] else { return Err(PATTERN_SHAPE) };
-        let body = self.term(*body)?;
+        self.level -= 1;
+        let body = self.term(*body);
+        self.level += 1;
+        let body = body?;
         let (mut typeargs, mut args) = (Vec::new(), Vec::new());
         for &a in rest {
             match self.tag(a) {
@@ -104,12 +110,10 @@ impl Unpickler<'_> {
         Ok(self.bare(T::SplicePattern { body, typeargs, args }, Some(tpe), None))
     }
 
-    /// Decodes a nested splice of TASTy before 3.5, `nestedSplice[T](quotes)(content)`, into
-    /// `splice[T](content)` if `fun` applied to `args` is one (dotty's `nestedSpliceExpr`).
-    pub fn nested_splice(&mut self, fun: TNodeId, args: &[TNodeId]) -> Result<Option<TNodeId>, Refusal> {
-        let (&[content], &T::Apply { fun: inner, args: quotes }) = (args, self.tpd.tree(fun)) else {
-            return Ok(None);
-        };
+    /// The type tree `T` if `fun` is `nestedSplice[T](quotes)`, the call a nested splice of TASTy
+    /// before 3.5, `nestedSplice[T](quotes)(content)`, applies to its content.
+    pub fn nested_splice_type(&mut self, fun: TNodeId) -> Result<Option<TNodeId>, Refusal> {
+        let &T::Apply { fun: inner, args: quotes } = self.tpd.tree(fun) else { return Ok(None) };
         if self.tpd.items(quotes).len() != 1 {
             return Ok(None);
         }
@@ -118,13 +122,22 @@ impl Unpickler<'_> {
         if self.u.symbol(method).name != NESTED_SPLICE || self.runtime_sym(NESTED_SPLICE)? != method {
             return Ok(None);
         }
-        self.runtime_applied(SPLICE, content, tpt).map(Some)
+        Ok(Some(tpt))
     }
 
-    /// `scala.quoted.runtime.Expr.<name>[T](e)` of the expression and type tree at `id`.
-    fn runtime_call(&mut self, id: NodeId, name: &str) -> Result<TNodeId, Refusal> {
+    /// `splice[T](content)` of a nested splice of type tree `tpt` (dotty's `nestedSpliceExpr`).
+    pub fn nested_splice(&mut self, tpt: TNodeId, content: TNodeId) -> Result<TNodeId, Refusal> {
+        self.runtime_applied(SPLICE, content, tpt)
+    }
+
+    /// `scala.quoted.runtime.Expr.<name>[T](e)` of the expression and type tree at `id`, the
+    /// expression read at the staging level `step` changes.
+    fn runtime_call(&mut self, id: NodeId, name: &str, step: i32) -> Result<TNodeId, Refusal> {
         let k = self.kids(id);
-        let (arg, tpt) = (self.term(k[0])?, self.tpt(k[1])?);
+        self.level += step;
+        let arg = self.term(k[0]);
+        self.level -= step;
+        let (arg, tpt) = (arg?, self.tpt(k[1])?);
         self.runtime_applied(name, arg, tpt)
     }
 

@@ -1,5 +1,5 @@
 //! Programs compiled against the TASTy of a library compiled before: tests/jvm/`name`/lib, its
-//! user tests/jvm/`name`/`name`.scala.
+//! user the `.scala` files of tests/jvm/`name`.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -8,17 +8,27 @@ fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-fn scivolo(classpath: Option<&Path>, out: &Path, source: &Path) {
+fn scivolo(classpath: Option<&Path>, out: &Path, sources: &[PathBuf]) {
     let mut run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
     if let Some(classpath) = classpath {
         run.arg("--cp").arg(classpath);
     }
-    let run = run.arg("-d").arg(out).arg(source).output().expect("running scivolo-jvm");
+    let run = run.arg("-d").arg(out).args(sources).output().expect("running scivolo-jvm");
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
 }
 
-/// Compiles tests/jvm/`name`/lib/lib.scala, then `name`.scala against its TASTy, runs `main` on
-/// `java -Xverify:all` and compares its output with `name`.check.
+/// The `.scala` files of directory `dir`, in name order.
+fn sources(dir: &Path) -> Vec<PathBuf> {
+    let entries = std::fs::read_dir(dir).expect("a test directory");
+    let mut files: Vec<PathBuf> = entries.map(|e| e.expect("an entry").path()).collect();
+    files.retain(|f| f.extension().is_some_and(|e| e == "scala"));
+    files.sort();
+    files
+}
+
+/// Compiles tests/jvm/`name`/lib/lib.scala, then the `.scala` files of tests/jvm/`name` in one
+/// run in name order against its TASTy, runs `main` on `java -Xverify:all` and compares its
+/// output with `name`.check.
 fn runs_against_tasty(name: &str, main: &str) {
     if Command::new("java").arg("-version").output().is_err() {
         eprintln!("no java on the PATH: skipped");
@@ -28,8 +38,8 @@ fn runs_against_tasty(name: &str, main: &str) {
     let out = root().join("tmp/jvm-test").join(name);
     let _ = std::fs::remove_dir_all(&out);
     let (lib, user) = (out.join("lib"), out.join("user"));
-    scivolo(None, &lib, &dir.join("lib/lib.scala"));
-    scivolo(Some(&lib), &user, &dir.join(format!("{name}.scala")));
+    scivolo(None, &lib, &[dir.join("lib/lib.scala")]);
+    scivolo(Some(&lib), &user, &sources(&dir));
 
     let library = root().join("ref/libs/scala-library-3.9.0.jar");
     let classpath = format!("{}:{}:{}", user.display(), lib.display(), library.display());
@@ -63,6 +73,16 @@ fn classes_implement_the_parameters_of_traits_read_from_tasty() {
 #[test]
 fn members_of_unit_aliases_named_by_tasty_types_are_found_before_their_definition() {
     runs_against_tasty("unitaliases", "unitaliases");
+}
+
+#[test]
+fn jdk_packages_named_only_by_tasty_types_are_entered_for_a_divergence_check() {
+    runs_against_tasty("jdkpackages", "jdkpackages");
+}
+
+#[test]
+fn a_match_on_a_tasty_type_member_completes_its_override_in_a_later_file() {
+    runs_against_tasty("latertypemembers", "latertypemembers");
 }
 
 #[test]

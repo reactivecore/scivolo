@@ -102,8 +102,8 @@ impl Splicer<'_> {
         let param = self.bind(l, arg, s, ("Type", "scala.quoted.Type", tpe));
         let tag: TypeId = l.u.intern_type(Type::Sym(None, param));
         let mut tags = l.tpd.quote_tags(quote).to_vec();
-        if !tags.iter().any(|&(t, _)| t == s) {
-            tags.push((s, tag));
+        if !tags.iter().any(|&(t, _)| t == tpe) {
+            tags.push((tpe, tag));
             l.tpd.set_quote_tags(quote, tags);
         }
     }

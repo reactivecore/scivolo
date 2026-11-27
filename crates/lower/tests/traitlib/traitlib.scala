@@ -22,6 +22,13 @@ object Inlining:
     def traverse(t: Int): Unit = println(name + t)
   def run(): Unit = Inline("r").traverse(1)
 
+class MockInput extends Input:
+  private var stored = "initial"
+  def value: String = stored
+  def value_=(v: String): Unit = stored = v
+
+def assignValue(e: Input, v: String): Unit = e.value = v
+
 @main def traitlib =
   println(Gen(3).run())
   val box = Box()
@@ -37,3 +44,6 @@ object Inlining:
   println(counter.bump())
   val d = Diamond()
   println(s"${d.w} ${d.lz} ${d.lz} ${d.tag}")
+  val input = MockInput()
+  assignValue(input, "direct")
+  println(input.value)

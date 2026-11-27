@@ -202,6 +202,7 @@ package java.util.concurrent {
 
 package scala.scalanative.runtime {
   final class _Class[T] {
+    def getCanonicalName(): String = null
     def getField(name: String): java.lang.reflect.Field = null
     def getMethod(name: String, parameterTypes: Class[?]*): java.lang.reflect.Method = null
   }

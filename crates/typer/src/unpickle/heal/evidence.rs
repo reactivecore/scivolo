@@ -1,9 +1,9 @@
 //! The `Type` values in scope that stand for types of level 0: parameters, implicit and given
 //! members of an enclosing class, and the givens of quote pattern type variables.
 
-use super::{Healer, this_or_local};
+use super::Healer;
 use crate::defn::ref_type;
-use crate::tpd::{TNodeId, Tree as T};
+use crate::tpd::{TNodeId, Tree as T, tagged_type};
 use rustc_hash::FxHashSet;
 use tasty::tags::{GIVEN, IMPLICIT};
 use tasty::{Kind, SymbolId, Type, TypeId};
@@ -17,6 +17,16 @@ impl Healer<'_> {
             let path = ref_type(self.u, None, s);
             self.evidence.push((t, path));
         }
+    }
+
+    /// Adds block statement `stat`, if it is an implicit or given value `Type[T]` of a type `T` of
+    /// level 0, as the evidence of `T` in the statements after it.
+    pub fn local_evidence(&mut self, stat: TNodeId) {
+        let (T::ValDef { .. }, Some(s)) = (self.tpd.tree(stat), self.tpd.sym(stat)) else { return };
+        if !self.u.symbol(s).flags.has(IMPLICIT) && !self.u.symbol(s).flags.has(GIVEN) {
+            return;
+        }
+        self.parameter_evidence(stat);
     }
 
     /// Adds the implicit and given values `Type[T]` of class `c`, its inherited ones as seen
@@ -46,14 +56,15 @@ impl Healer<'_> {
         self.evidence.extend(found.into_iter().rev());
     }
 
-    /// The type of level 0 `info` is the `Type` of, if it is one.
-    fn tagged(&mut self, info: TypeId) -> Option<SymbolId> {
+    /// The type of level 0 `info` is the `Type` of, if it is one, dealiased, as `TaggedType::tpe`.
+    fn tagged(&mut self, info: TypeId) -> Option<TypeId> {
         let Type::Applied(tycon, args) = *self.u.ty(info) else { return None };
         if self.u.class_symbol(tycon) != Some(self.quotes.type_class) {
             return None;
         }
         let &arg = self.u.types_of(args).first()?;
-        this_or_local(self.u, arg)
+        let arg = self.u.dealias(arg);
+        tagged_type(self.u, arg).map(|t| t.tpe)
     }
 
     /// Adds the givens of the type variables of the quote patterns in `pat` as their evidence.
@@ -65,7 +76,8 @@ impl Healer<'_> {
                     let Some(v) = self.tpd.sym(b) else { continue };
                     if let Some(given) = self.tpd.pattern_given(v) {
                         let path = self.u.intern_type(Type::Sym(None, given));
-                        self.evidence.push((v, path));
+                        let tpe = self.u.intern_type(Type::Sym(None, v));
+                        self.evidence.push((tpe, path));
                     }
                 }
             }

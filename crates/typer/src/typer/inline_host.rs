@@ -124,6 +124,11 @@ impl Host for Typer<'_> {
         self.error_at(at, msg);
     }
 
+    fn inlined_error(&mut self, at: Span, inner: Span, msg: String) {
+        self.expansion_errors.push((at, msg.clone()));
+        self.inlined_error_at(at, inner, msg);
+    }
+
     fn warning(&mut self, at: Span, msg: String) {
         self.warning_at(at, msg);
     }

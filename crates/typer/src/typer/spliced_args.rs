@@ -28,12 +28,15 @@ impl Typer<'_> {
         Ok(out)
     }
 
-    /// Whether `t` is a path, a literal or a call of paths, which `copied_path` copies whole.
+    /// Whether `t` is a path, a literal or a call of paths, possibly a named argument, which
+    /// `copied_path` copies whole.
     fn is_copyable(&self, t: TNodeId) -> bool {
         match *self.tpd.tree(t) {
             T::Ident { .. } | T::Literal { .. } | T::This { .. } => true,
             T::Select { qualifier, .. } => self.is_copyable(qualifier),
-            T::TypeApply { fun, .. } | T::Typed { expr: fun, .. } => self.is_copyable(fun),
+            T::TypeApply { fun, .. } | T::Typed { expr: fun, .. } | T::NamedArg { arg: fun, .. } => {
+                self.is_copyable(fun)
+            }
             T::Apply { fun, args } => {
                 self.is_copyable(fun) && self.tpd.items(args).iter().all(|&a| self.is_copyable(a))
             }
@@ -48,6 +51,7 @@ impl Typer<'_> {
         let tree = match self.tpd.tree(t).clone() {
             T::Select { qualifier, name } => T::Select { qualifier: self.copied_path(qualifier), name },
             T::This { qual } => T::This { qual: self.copied_path(qual) },
+            T::NamedArg { name, arg } => T::NamedArg { name, arg: self.copied_path(arg) },
             T::Typed { expr, tpt } => T::Typed { expr: self.copied_path(expr), tpt: self.copied_path(tpt) },
             T::SeqLiteral { elems, elemtpt } => {
                 let items: Vec<TNodeId> =

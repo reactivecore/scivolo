@@ -5,7 +5,9 @@
 //! it; the others refused.
 
 use super::{Refusal, Unpickler};
-use crate::tpd::{TNodeId, Tree as T};
+use crate::tpd::{Build, TNodeId, Tree as T};
+use syntax::ast::Span;
+use syntax::ast::constant::Constant;
 use tasty::NodeId;
 use tasty::tags::*;
 
@@ -30,10 +32,18 @@ impl Unpickler<'_> {
             }
             APPLY => {
                 let fun = self.term(k[0])?;
-                let args = k[1..].iter().map(|&a| self.term(a)).collect::<Result<Vec<_>, _>>()?;
-                match self.nested_splice(fun, &args)? {
-                    Some(splice) => splice,
-                    None => {
+                let nested = self.nested_splice_type(fun)?.filter(|_| k.len() == 2);
+                let step = if nested.is_some() { -1 } else { 0 };
+                self.level += step;
+                let args = k[1..].iter().map(|&a| self.term(a)).collect::<Result<Vec<_>, _>>();
+                self.level -= step;
+                let args = args?;
+                if args.is_empty() && self.is_parameterless_call(fun) {
+                    return Ok(self.positioned(id, fun));
+                }
+                match (nested, &args[..]) {
+                    (Some(tpt), &[content]) => self.nested_splice(tpt, content)?,
+                    _ => {
                         let args = self.java_annotation_args(fun, args);
                         let tpe = self.apply_type(fun, &args)?;
                         let args = self.tpd.list(&args);
@@ -83,7 +93,7 @@ impl Unpickler<'_> {
             BIND => self.bind(id)?,
             ALTERNATIVE => self.alternative(id)?,
             UNAPPLY => self.unapply(id)?,
-            RETURN => return Err("return read from TASTy"),
+            RETURN => self.return_(id)?,
             REPEATED => {
                 let elemtpt = self.tpt(k[0])?;
                 let elems = k[1..].iter().map(|&e| self.term(e)).collect::<Result<Vec<_>, _>>()?;
@@ -93,7 +103,7 @@ impl Unpickler<'_> {
                 let elems = self.tpd.list(&elems);
                 self.bare(T::SeqLiteral { elems, elemtpt }, Some(tpe), None)
             }
-            SUPER => return Err("super read from TASTy"),
+            SUPER => self.super_(id)?,
             SELECTouter => return Err("outer selection read from TASTy"),
             SPLICE if self.reads_staged() => self.splice(id)?,
             QUOTE if self.reads_staged() => self.quote(id)?,
@@ -106,5 +116,19 @@ impl Unpickler<'_> {
         };
         self.check_type(t)?;
         Ok(self.positioned(id, t))
+    }
+
+    /// `return expr` at `id` from the method whose definition it refers to, `()` for no `expr`.
+    fn return_(&mut self, id: NodeId) -> Result<TNodeId, Refusal> {
+        const UNKNOWN: Refusal = "return from an unknown method read from TASTy";
+        let def = self.ast().at(self.ast().node(id).a as u32).ok_or(UNKNOWN)?;
+        let method = self.u.defined_at(self.file, def).ok_or(UNKNOWN)?;
+        let unit = self.class_symbol(crate::defn::UNIT)?;
+
+        let expr = match self.kids(id).first() {
+            Some(&e) => self.term(e)?,
+            None => Build::new(self.tpd, self.u, self.names, unit).literal(Constant::Unit, Span::NONE),
+        };
+        Ok(Build::new(self.tpd, self.u, self.names, unit).return_(expr, method, Span::NONE))
     }
 }

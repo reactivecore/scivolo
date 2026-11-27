@@ -8,7 +8,7 @@ use super::lifted::substitute;
 use super::walk::subtrees;
 use crate::{Lower, Result, unsupported};
 use rustc_hash::FxHashMap;
-use tasty::tags::{INLINE, TRANSPARENT};
+use tasty::tags::{INLINE, MACRO, TRANSPARENT};
 use typer::RETAINED_BODY;
 use typer::tpd::{TNodeId, Tree};
 
@@ -75,7 +75,7 @@ fn retained(l: &mut Lower, stats: &[TNodeId], stat: TNodeId) -> Option<Option<TN
 }
 
 /// Gives method definition `method` the body of retainer `retainer`, its parameters and owner
-/// replaced by the method's, and makes the method no longer inline.
+/// replaced by the method's, and makes the method no longer inline or a macro.
 fn move_body(l: &mut Lower, retainer: TNodeId, method: TNodeId) -> Result<()> {
     let (Some(from), Some(to)) = (l.tpd.sym(retainer), l.tpd.sym(method)) else { unreachable!("symbols") };
     let (from_params, to_params) = (params(l, retainer), params(l, method));
@@ -97,7 +97,7 @@ fn move_body(l: &mut Lower, retainer: TNodeId, method: TNodeId) -> Result<()> {
     if let Tree::DefDef { rhs, .. } = &mut l.tpd.get_mut(method).tree {
         *rhs = Some(body);
     }
-    let flags = l.u.symbol(to).flags.without(INLINE).without(TRANSPARENT);
+    let flags = l.u.symbol(to).flags.without(INLINE).without(TRANSPARENT).without(MACRO);
     l.u.set_flags(to, flags);
     l.u.unenter(from);
     Ok(())

@@ -695,12 +695,6 @@ fn constructs_diverging_from_dotty_are_refused() {
              def subSequence(a: Int, b: Int): CharSequence = this; def s = toString }",
             "Object member a JDK interface redeclares",
         ),
-        (
-            "package lx { class X { class Foo; implicit val foo: Foo = new Foo } }
-             package ly { package object y extends lx.X }
-             object Ko { import ly.y.{Foo, foo}; implicitly[Foo] }",
-            "implicit a package object inherits, through its package",
-        ),
         ("object Vg { def g[L <: 1](implicit v: ValueOf[L]) = v.value; val a = g }", "no implicit argument"),
         (
             "object Sg { val a = 1 }

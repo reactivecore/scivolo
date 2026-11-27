@@ -5,6 +5,7 @@
 
 use super::super::type_ops::TypeOps;
 use super::measures::{OUTSIDE, Walk, alias_of, parts, reduced_bounds};
+use crate::defn::MATCH_CASE;
 use tasty::{SymbolId, Type, TypeId, Universe};
 
 /// The parts a covering set folds over, and the symbol it adds.
@@ -60,6 +61,10 @@ fn folded(u: &mut Universe, t: TypeId) -> Result<Option<Fold>, &'static str> {
     Ok(Some(match *u.ty(t) {
         Type::Applied(c, args) => ([&[c][..], u.types_of(args)].concat(), type_symbol(u, c)),
         Type::Refined(p, _, i) => (vec![p, i], type_symbol(u, p)),
+        Type::MatchCase(p, b) => {
+            let class = u.class_ref(MATCH_CASE);
+            (vec![p, b], u.class_symbol(class))
+        }
         Type::Sym(..) | Type::TypeRef(..) | Type::TermRef(..) => {
             let (p, s) = match *u.ty(t) {
                 Type::Sym(p, s) => (p, s),
