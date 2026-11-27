@@ -1,0 +1,8 @@
+<div>[a][b]</div>
+<div>(ab)</div>
+List(false, true, true)
+List(true, false, false)
+List(false, false, false, false)
+<div>(s)</div>
+List(true, true, true, true)
+List(true, false)

@@ -516,4 +516,9 @@ pub const PROGRAMS: &[Program] = &[
         "viewargretyped",
         "views on the qualifier are searched with arguments typed anew",
     ),
+    program(
+        "notgivenfunctions",
+        "notgivenfunctions",
+        "NotGiven of a function type searches conversions and function values",
+    ),
 ];
