@@ -113,15 +113,15 @@ test:linux:
     - cargo nextest --version && nproc
     - just ci
 
-# Scala 3's library and compiler built from source by scivolo-jvm (`just bootstrap`), and dotty's
-# tests/run and tests/run-macros with them on the stage-2 library (`just bootstrap-report`): in the
-# release check only, so not in a merge request without the label `release-check`.
+# Scala 3's library and compiler built from source by scivolo-jvm (`just bootstrap`), passed on to
+# bootstrap-report:linux: in the release check only, so not in a merge request without the label
+# `release-check`.
 bootstrap:linux:
   image: ${CI_IMAGE}
   stage: test
   interruptible: true
-  timeout: 3h
-  rules:
+  timeout: 1h
+  rules: &bootstrap_rules
     - *not_scheduled
     - if: $SCIVOLO_RELEASE_CHECK == "false"
       when: never
@@ -143,8 +143,35 @@ bootstrap:linux:
   script:
     - java -version && python3 --version
     - just bootstrap --stage2
-    - just bootstrap-report '' run 2
-    - just bootstrap-report '' run-macros 2
+  artifacts:
+    paths: [tmp/bootstrap/jars/]
+    expire_in: 1 day
+
+# dotty's tests/run and tests/run-macros, one job each, compiled with bootstrap:linux's jars on its
+# stage-2 library and run (`just bootstrap-report`).
+bootstrap-report:linux:
+  image: ${CI_IMAGE}
+  stage: test
+  interruptible: true
+  timeout: 2h
+  rules: *bootstrap_rules
+  needs:
+    - job: build-image
+      artifacts: true
+    - job: bootstrap:linux
+      artifacts: true
+  parallel:
+    matrix:
+      - DIR: [run, run-macros]
+  variables:
+    XDG_CACHE_HOME: ${CI_PROJECT_DIR}/.cache
+  cache:
+    - key: scivolo-libs-linux
+      paths: *libs_cache_paths
+      policy: pull
+  script:
+    - java -version && python3 --version
+    - just bootstrap-report '' "$DIR" 2
   artifacts:
     when: always
     paths: [tmp/bootstrap/report/*/dotty-run.md, tmp/bootstrap/report/*/dotty-run.tsv]
@@ -186,11 +213,12 @@ suite:linux:
 
 # The committed NIR of the test programs (and their .check files) and of the library overlay
 # against a rebuild: in a merge request that touches them (only the programs it changes), and
-# in scheduled pipelines (all).
+# in scheduled pipelines (all); the programs shared among four jobs.
 nir-stale:
   stage: test
   interruptible: true
   image: ${SUITE_IMAGE}
+  parallel: 4
   needs:
     - job: build-image
       artifacts: true
@@ -209,28 +237,27 @@ nir-stale:
     expire_in: 1 week
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      changes: [tests/programs/**/*, overlay/**/*, scripts/programs.py, scripts/overlay.py, ci/Dockerfile, Justfile]
+      changes: [tests/programs/**/*, overlay/**/*, scripts/programs.py, scripts/overlay.py, scripts/ci_shard.py, ci/Dockerfile, Justfile]
     - if: $CI_PIPELINE_SOURCE == "schedule"
   script:
     - scala-cli version --cli-version
     - |
       if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then
         git fetch --quiet origin "$CI_MERGE_REQUEST_DIFF_BASE_SHA" || true
-        just programs-stale-since "$CI_MERGE_REQUEST_DIFF_BASE_SHA"
+        just ci-nir-stale "$CI_MERGE_REQUEST_DIFF_BASE_SHA"
       else
-        just programs-stale
+        just ci-nir-stale
       fi
-    - just overlay-stale
 
-# The library compiled by the own frontend against Scala Native's build with Scala 3.9.0, the
-# unit tests on its jars and the test programs linked against them (`just ci-lib`): on every push
-# to main (cancelled by the next push), and on demand in a merge request that touches the library
-# scripts and in pipelines run by hand. The oracle is cached per version of lib-oracle.sh and of
-# the Scala Native checkout.
+# The library compiled by the own frontend against Scala Native's build with Scala 3.9.0 and the
+# unit tests on its jars (`just ci-lib`), whose jars lib-link:linux links against: on every push
+# to main (cancelled by the next push), in a merge request with the label `release-check`, on
+# demand in one that touches the library scripts and in pipelines run by hand. The oracle is
+# cached per version of lib-oracle.sh and of the Scala Native checkout.
 lib:linux:
   stage: test
   interruptible: true
-  timeout: 4h
+  timeout: 2h
   image: ${SUITE_IMAGE}
   needs:
     - job: build-image
@@ -239,8 +266,9 @@ lib:linux:
     XDG_CACHE_HOME: ${CI_PROJECT_DIR}/.cache
   rules:
     - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $SCIVOLO_RELEASE_CHECK != "false"
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      changes: [scripts/lib-*, scripts/native_modules.py, scripts/sn-report-compare.py, tests/lib/**/*, ci/Dockerfile, Justfile]
+      changes: &lib_changes [scripts/lib-*, scripts/native_modules.py, scripts/sn-report-compare.py, scripts/ci_shard.py, tests/lib/**/*, ci/Dockerfile, Justfile]
       when: manual
       allow_failure: true
     - if: $CI_PIPELINE_SOURCE =~ /^(web|api)$/
@@ -265,14 +293,54 @@ lib:linux:
       - tmp/lib/*/refusals.txt
       - tmp/lib/*/oracle-only.txt
       - tmp/lib/*/diffs/
+      - tmp/lib/*/*.jar
       - tmp/sn-report/
       - tmp/sn-report-ours/
-      - tmp/lib-link/*/results.tsv
-      - tmp/lib-link/*/logs/
     expire_in: 4 weeks
   script:
     - java -version && sbt --script-version && scala-cli version --cli-version && coursier --version
     - just ci-lib
+
+# The test programs linked against the published library jars and lib:linux's (`just ci-lib-link`),
+# shared among three jobs: where lib:linux runs, also after it failed.
+lib-link:linux:
+  stage: test
+  interruptible: true
+  timeout: 1h
+  image: ${SUITE_IMAGE}
+  needs:
+    - job: build-image
+      artifacts: true
+    - job: lib:linux
+      artifacts: true
+  parallel: 3
+  variables:
+    XDG_CACHE_HOME: ${CI_PROJECT_DIR}/.cache
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: always
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $SCIVOLO_RELEASE_CHECK != "false"
+      when: always
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: *lib_changes
+      when: manual
+      allow_failure: true
+    - if: $CI_PIPELINE_SOURCE =~ /^(web|api)$/
+      when: manual
+      allow_failure: true
+  cache:
+    - key: scivolo-suite-linux
+      paths: [.cache/coursier, ref/libs]
+      policy: pull
+  artifacts:
+    when: always
+    paths:
+      - tmp/lib-link/*/results.tsv
+      - tmp/lib-link/*/logs/
+    expire_in: 4 weeks
+  script:
+    - java -version && coursier --version
+    - just ci-lib-link
 
 # The runner provides a JDK; scala-cli comes from scripts/fetch-scala-cli.sh.
 suite:macos:

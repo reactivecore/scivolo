@@ -9,7 +9,8 @@ scala-native-ld and clang: its committed NIR and, as the whole class path, the j
 binary and compares its output with the `.check` file; that of a program with a `.check-by-hand`
 (written for the VM) and its exit code with the binary's linked against the published jars by an
 earlier `published` run ("by hand" there, "unchecked" without that run). Erases the signal address
-in the output of ADDRESS_ERASED. Fails before linking when the class path holds a link or, in
+in the output of SIGNALLED and runs them again while they hang. In a GitLab `parallel:` job, links
+only its share of the programs (ci_shard.py). Fails before linking when the class path holds a link or, in
 `ours`, a published jar, or the linker's own class path holds a library jar. Retries a link at
 most LINK_ATTEMPTS times while it fails with one of SPURIOUS and reports the retries. Writes
 tmp/lib-link/MODE/results.tsv, prints the programs neither passed nor by hand and one summary
@@ -23,6 +24,7 @@ import re
 import subprocess
 import sys
 
+import ci_shard
 import native_modules as lib
 
 CLI = "org.scala-native:scala-native-cli_2.13:" + lib.VERSION
@@ -38,8 +40,13 @@ TIMEOUT = 60
 SPURIOUS = ["ClosedFileSystemException", '"this.inodes" is null']
 # Times a link is tried while the linker fails with one of SPURIOUS.
 LINK_ATTEMPTS = 5
-# The programs whose output shows the address of a signal, which differs between links.
-ADDRESS_ERASED = {"overflow"}
+# The programs whose binary dies by a signal: their output shows its address, which differs
+# between links, and a run may hang in Scala Native's signal handler.
+SIGNALLED = {"overflow"}
+# Seconds a run of SIGNALLED may take before it counts as hung.
+HANG_TIMEOUT = 10
+# Times a program of SIGNALLED is run while its run hangs.
+RUN_ATTEMPTS = 3
 # The line of a run log giving the exit code.
 EXIT = "--- exit "
 
@@ -74,13 +81,11 @@ def link_run(name, jars, workdirs, out):
     failed, retries = link(name, jars, workdirs, out)
     if failed is not None:
         return "link failed", failed, retries
-    try:
-        r = subprocess.run([str(out / "bin" / name)], cwd=PROGRAMS / name, stdout=subprocess.PIPE,
-                           stderr=subprocess.STDOUT, text=True, errors="replace", timeout=TIMEOUT)
-    except subprocess.TimeoutExpired:
+    r = run(name, out)
+    if r is None:
         return "timeout", "", retries
     stdout = r.stdout.rstrip()
-    if name in ADDRESS_ERASED:
+    if name in SIGNALLED:
         stdout = re.sub(r"si_addr=0x[0-9a-f]+", "si_addr=ADDRESS", stdout)
     got = f"{stdout}\n{EXIT}{r.returncode}\n"
     (out / "logs" / f"{name}.out").write_text(got)
@@ -97,6 +102,21 @@ def link_run(name, jars, workdirs, out):
     if r.stdout.rstrip("\n") != check.read_text(errors="replace").rstrip("\n"):
         return "wrong output", "", retries
     return "passed", "", retries
+
+
+def run(name, out):
+    """The completed run of NAME's binary, None on a timeout; a program of SIGNALLED is run again
+    while it hangs, at most RUN_ATTEMPTS times, and its hangs are printed."""
+    signalled = name in SIGNALLED
+    for attempt in range(RUN_ATTEMPTS if signalled else 1):
+        try:
+            return subprocess.run([str(out / "bin" / name)], cwd=PROGRAMS / name, stdout=subprocess.PIPE,
+                                  stderr=subprocess.STDOUT, text=True, errors="replace",
+                                  timeout=HANG_TIMEOUT if signalled else TIMEOUT)
+        except subprocess.TimeoutExpired:
+            if signalled:
+                print(f"{'hung':13} {name} run {attempt + 1}, killed after {HANG_TIMEOUT} s", flush=True)
+    return None
 
 
 def link(name, jars, workdirs, out):
@@ -130,7 +150,7 @@ def main(mode, filter_):
     workdirs = queue.Queue()
     for i in range(JOBS):
         workdirs.put(WORK / "work" / mode / str(i))
-    names = sorted(p.name for p in PROGRAMS.iterdir() if p.is_dir() and filter_ in p.name)
+    names = ci_shard.mine(sorted(p.name for p in PROGRAMS.iterdir() if p.is_dir() and filter_ in p.name))
     with concurrent.futures.ThreadPoolExecutor(JOBS) as pool:
         rows = list(pool.map(lambda n: link_run(n, jars, workdirs, out), names))
     (out / "results.tsv").write_text("".join(f"{n}\t{o}\t{d}\t{t}\n" for n, (o, d, t) in zip(names, rows)))
