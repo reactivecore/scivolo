@@ -516,4 +516,9 @@ pub const PROGRAMS: &[Program] = &[
         "viewargretyped",
         "views on the qualifier are searched with arguments typed anew",
     ),
+    program(
+        "requireconsterrors",
+        "requireconsterrors",
+        "requireConst of a value that is not constant is an error typeChecks returns",
+    ),
 ];
