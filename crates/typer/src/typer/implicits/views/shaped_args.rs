@@ -4,8 +4,9 @@
 //! qualifier (dotty's `tryWithImplicitOnQualifier` after the member's application fails with
 //! `WrongNumberOfParameters`).
 
-use super::super::super::overloads::unknown_param_function;
+use super::super::super::overloads::{formal_at, unblocked_all, unknown_param_function};
 use super::super::super::{Pt, Typer};
+use super::inner_errors::errs_inside;
 use super::qualifier::QualifierView;
 use super::{Goal, Viewed};
 use crate::ctx::Ctx;
@@ -22,8 +23,9 @@ impl Typer<'_> {
     /// in scope that takes `qual`, else through an implicit value's or companion's extension
     /// method, else on `qual` converted; `None` for a constructor, arguments typed before, no
     /// function literal argument with parameters of unknown types (a case lambda takes the
-    /// arity of the expected function, dotty's `makeCaseLambda`), shapes that leave a member, or
-    /// no view.
+    /// arity of the expected function, dotty's `makeCaseLambda`), shapes that leave a member, a
+    /// lone member that untuples the argument, an argument with an error inside when its
+    /// parameters take an error type (`errs_inside`), or no view.
     pub fn shaped_args_view(
         &mut self,
         qual: TNodeId,
@@ -42,7 +44,11 @@ impl Typer<'_> {
         {
             return None;
         }
-        if !self.shapes_exclude(syms, prefix, proto, ctx).unwrap_or(false) {
+        if !self.shapes_exclude(syms, prefix, proto, ctx).unwrap_or(false)
+            || self.untupled_case_fits(syms, prefix, proto)
+            || (self.protos[proto].args.iter())
+                .any(|&a| unknown_param_function(self, a).is_some_and(|f| errs_inside(self, f)))
+        {
             return None;
         }
 
@@ -54,5 +60,18 @@ impl Typer<'_> {
             Ok(Some(Viewed::Converted(q))) => Some(QualifierView::Converted(q)),
             _ => None,
         }
+    }
+
+    /// Checks whether `syms` is one member that takes, where `proto` passes a lambda
+    /// `x$1 => x$1 match { case (a1, …, aN) => e }`, a function of N parameters, as
+    /// `for (a, b) <- xs.lazyZip(ys) do f(a, b)` calls `LazyZip2.foreach(f: (A, B) => U)` (dotty's
+    /// `typedFunctionValue` types the lambda as `(a1, …, aN) => e` instead of failing).
+    fn untupled_case_fits(&mut self, syms: &[SymbolId], prefix: TypeId, proto: usize) -> bool {
+        let &[sym] = syms else { return false };
+        let args = self.protos[proto].args.clone();
+        args.iter().enumerate().any(|(i, &a)| {
+            let f = unblocked_all(self.ast, a);
+            formal_at(self, sym, i, Some(prefix)).is_some_and(|p| self.untuples_to(f, p))
+        })
     }
 }

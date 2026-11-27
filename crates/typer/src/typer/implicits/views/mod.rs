@@ -10,6 +10,7 @@ mod extension_or_view;
 mod extension_views;
 mod fallback;
 mod goal;
+mod inner_errors;
 mod may_view;
 mod member_fits;
 mod open_views;
