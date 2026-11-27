@@ -325,7 +325,8 @@ dist:macos:
       policy: pull
 
 # The sbt plugin's scripted tests against the distribution built in the job: on main, in pipelines
-# run by hand, and in a merge request that touches the plugin or what scivolo-jvm reports to it.
+# run by hand, in a merge request with the label `release-check`, and in one that touches the
+# plugin, the JVM backend, the API extraction or the distribution.
 # sbt's launcher, Ivy and Coursier caches are pushed on main only.
 sbt-plugin:linux:
   stage: test
@@ -339,13 +340,21 @@ sbt-plugin:linux:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       variables:
         CACHE_POLICY: pull-push
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $SCIVOLO_RELEASE_CHECK != "false"
+      variables:
+        CACHE_POLICY: pull
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       changes:
         - sbt-plugin/**/*
-        - crates/jvm/src/main.rs
-        - crates/jvm/src/suspended.rs
-        - crates/jvm/src/report/**/*
+        - crates/jvm/**/*
+        - crates/classfile/src/**/*
         - crates/typer/src/sbt/**/*
+        - crates/tasty/src/symbols/origins.rs
+        - crates/tasty/src/symbols/same_run.rs
+        - crates/tasty/src/library.rs
+        - crates/dist/**/*
+        - crates/libs/**/*
+        - Cargo.lock
         - scripts/dist.py
         - ci/Dockerfile
         - .gitlab-ci.yml
