@@ -65,7 +65,7 @@ impl Typer<'_> {
         }
 
         let inst = if forced { self.u.replacement(inst) } else { inst };
-        self.constraint.instantiate(v, inst);
+        self.constraint.replace(self.u, v, inst);
         Ok(())
     }
 

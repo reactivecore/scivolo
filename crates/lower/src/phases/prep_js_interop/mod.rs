@@ -1,12 +1,13 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/transform/sjs/PrepJSInterop.scala
 //! The checks of `PrepJSInterop` on native JS classes, objects, traits, vals and defs and their
-//! members, reported as dotty reports them.
+//! members, reported as dotty reports them, and its warnings on `Enumeration` values.
 
 mod calling_conventions;
 mod constructor_of;
 mod dynamic_imports;
 mod dynamic_literals;
+mod enumeration_warnings;
 mod explicit_classes;
 mod explicit_locals;
 mod explicit_news;
@@ -47,9 +48,9 @@ use syntax::ast::Span;
 use tasty::SymbolId;
 use typer::tpd::{TNodeId, Tree};
 
-/// The annotation of native JS types, `@js.native`, a class of the package object, and the stub
-/// of native JS members, `js.native`, a method of the same name.
-const JS_NATIVE: &str = "scala.scalajs.js.package$.native";
+/// The annotation of native JS types, `@js.native`, and the stub of native JS members,
+/// `js.native`, a method of the same name.
+const JS_NATIVE: &str = tasty::defn::JS_NATIVE;
 const JS_GLOBAL: &str = "scala.scalajs.js.annotation.JSGlobal";
 const JS_IMPORT: &str = "scala.scalajs.js.annotation.JSImport";
 const JS_GLOBAL_SCOPE: &str = "scala.scalajs.js.annotation.JSGlobalScope";
@@ -62,7 +63,8 @@ const LOAD_SPECS: [(&str, &str); 3] =
 /// local class or one not extending `js.Any`, the load spec annotations of native JS types, vals
 /// and defs (`checkJSNativeDefinition`, `checkJSNativeLoadSpecOf`) and on other definitions
 /// (`checkJSNativeSpecificAnnotsOnNonJSNative`), native vals and defs outside static Scala
-/// objects, the members of native JS types not calling `js.native`, and exports; rewrites
+/// objects, the members of native JS types not calling `js.native`, and exports; warns of the
+/// `Enumeration` values that need reflection; rewrites
 /// `js.constructorOf`, `js.ConstructorTag.materialize` and `js.dynamicImport` and adds the
 /// exporters of members.
 /// Refuses what `exporters::add` refuses, and a unit with errors, which end it as in dotty.
@@ -97,6 +99,7 @@ pub fn check(l: &mut Lower, root: TNodeId) -> Result<()> {
         }
     }
     dynamic_literals::check(l, root);
+    enumeration_warnings::check(l, root);
     constructor_of::rewrite(l, root);
     let unit_owner = l.tpd.sym(root).or_else(|| l.u.package("")).expect("the unit's package");
     dynamic_imports::rewrite(l, root, unit_owner)?;

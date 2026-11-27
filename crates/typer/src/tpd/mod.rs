@@ -49,6 +49,8 @@ pub struct Tpd {
     format_views: FxHashMap<TNodeId, Vec<(Target, FormatView)>>,
     pattern_givens: FxHashMap<SymbolId, SymbolId>,
     annotations: FxHashMap<SymbolId, Vec<TNodeId>>,
+    /// The annotation trees the compiler adds, which no source writes.
+    internal_annotations: FxHashSet<TNodeId>,
     copies: FxHashMap<TNodeId, TNodeId>,
     read_from: FxHashMap<TNodeId, SymbolId>,
     /// The annotation tree of each annotated type an annotated expression `e: @a(args)` gave;
@@ -60,6 +62,9 @@ pub struct Tpd {
     fresh_types: FxHashSet<TNodeId>,
     /// The type with capture-set annotations of each inferred type tree whose type lost them.
     captured_types: FxHashMap<TNodeId, TypeId>,
+    /// The type with its packages as references through the path before them, as dotty's
+    /// quotes see it, of each reference to an inline argument written as such a path.
+    path_types: FxHashMap<TNodeId, TypeId>,
     /// For each extractor pattern against a tuple, which of its patterns' type trees gave the
     /// tuple's element types.
     selector_patterns: FxHashMap<TNodeId, Vec<bool>>,
@@ -195,12 +200,16 @@ impl Tpd {
         self.spliced_in_call.contains(&id)
     }
 
-    /// Gives `copy` the marks of tree `t`: back-quoted, synthetic unit, spliced in the call.
+    /// Gives `copy` the marks of tree `t`: back-quoted, synthetic unit, spliced in the call, and
+    /// its path type if `copy` has `t`'s type.
     pub fn copy_marks(&mut self, t: TNodeId, copy: TNodeId) {
         for marked in [&mut self.backquoted, &mut self.synthetic_units, &mut self.spliced_in_call] {
             if marked.contains(&t) {
                 marked.insert(copy);
             }
+        }
+        if let Some(&path) = self.path_types.get(&t).filter(|_| self.get(t).tpe == self.get(copy).tpe) {
+            self.path_types.insert(copy, path);
         }
     }
 
@@ -242,6 +251,17 @@ impl Tpd {
     /// Records annotation tree `annot` of definition `sym`, which a phase made.
     pub fn annotate(&mut self, sym: SymbolId, annot: TNodeId) {
         self.annotations.entry(sym).or_default().push(annot);
+    }
+
+    /// Records annotation tree `annot` of definition `sym`, which the compiler adds.
+    pub fn annotate_internal(&mut self, sym: SymbolId, annot: TNodeId) {
+        self.annotate(sym, annot);
+        self.internal_annotations.insert(annot);
+    }
+
+    /// Tells whether the compiler added annotation tree `annot`.
+    pub fn is_internal_annotation(&self, annot: TNodeId) -> bool {
+        self.internal_annotations.contains(&annot)
     }
 
     /// Records `t` as a tree read from the TASTy of library definition `sym`.
@@ -315,6 +335,24 @@ impl Tpd {
     /// The type with capture-set annotations inferred type tree `tpt` has, if recorded.
     pub fn captured_type(&self, tpt: TNodeId) -> Option<TypeId> {
         self.captured_types.get(&tpt).copied()
+    }
+
+    /// Records `path`, the type of `t` with the packages of its path as references through it.
+    pub fn set_path_type(&mut self, t: TNodeId, path: TypeId) {
+        self.path_types.insert(t, path);
+    }
+
+    /// The type of `t` with the packages of its path as references through it, if recorded for
+    /// `t` or for the argument inlined from outside it wraps.
+    pub fn path_type(&self, t: TNodeId) -> Option<TypeId> {
+        match *self.tree(t) {
+            Tree::Inlined { call: None, bindings, expansion }
+                if bindings.is_empty() && self.get(expansion).tpe == self.get(t).tpe =>
+            {
+                self.path_type(expansion)
+            }
+            _ => self.path_types.get(&t).copied(),
+        }
     }
 
     /// Records which patterns of extractor pattern `unapply` had their type trees typed again for

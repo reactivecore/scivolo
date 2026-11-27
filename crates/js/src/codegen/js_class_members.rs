@@ -8,15 +8,17 @@ use super::Gen;
 use super::js_types::Convention;
 use lower::Result;
 use sjsir::MethodDef;
+use syntax::ast::Span;
 use tasty::SymbolId;
 use tasty::tags::{FIELDaccessor, LAZY};
 use typer::tpd::{TNodeId, Tree as T};
 
-/// The methods of a non-native JS class, its exposed methods, each with the definition giving
-/// its position, and its secondary constructors.
+/// The methods of a non-native JS class, its exposed methods and fields, each with the definition
+/// giving its position, and its secondary constructors.
 pub struct JsClassMembers {
     pub methods: Vec<MethodDef>,
     pub exposed: Vec<(SymbolId, TNodeId)>,
+    pub exposed_fields: Vec<(SymbolId, TNodeId)>,
     pub constructors: Vec<TNodeId>,
 }
 
@@ -29,7 +31,15 @@ impl Gen<'_, '_> {
         let template = self.l.tpd.class_template(td).expect("a class template");
         let items = self.l.tpd.items(template.body).to_vec();
         let mut defs = Vec::new();
+        let mut exposed_fields = Vec::new();
         for &stat in &items {
+            if let T::ValDef { .. } = self.l.tpd.tree(stat)
+                && let Some(f) = self.l.tpd.sym(stat)
+                && !self.l.u.symbol(f).flags.has(LAZY)
+                && self.is_js_exposed(f)
+            {
+                exposed_fields.push((f, stat));
+            }
             let T::DefDef { rhs, .. } = *self.l.tpd.tree(stat) else { continue };
             let m = self.l.tpd.sym(stat).expect("a method's symbol");
             match self.is_delambdafy_target(m) {
@@ -38,7 +48,12 @@ impl Gen<'_, '_> {
             }
         }
 
-        let mut out = JsClassMembers { methods: Vec::new(), exposed: Vec::new(), constructors: Vec::new() };
+        let mut out = JsClassMembers {
+            methods: Vec::new(),
+            exposed: Vec::new(),
+            exposed_fields,
+            constructors: Vec::new(),
+        };
         for (stat, m, rhs) in defs {
             if self.l.u.is_constructor(m) {
                 out.constructors.push(stat);
@@ -60,6 +75,44 @@ impl Gen<'_, '_> {
             }
         }
         Ok(out)
+    }
+
+    /// Reports the getters of exposed fields `fields` named `name` beside the methods `alts` of
+    /// the name, a property if `prop` (dotty's alternatives of `genJSClassDispatcher`): as
+    /// properties and methods of one name, or as getters JS cannot tell apart.
+    pub fn check_field_getters(
+        &mut self,
+        (name, prop): (&str, bool),
+        alts: &[(SymbolId, TNodeId)],
+        fields: &[(SymbolId, TNodeId)],
+    ) -> Result<()> {
+        let mut named = Vec::new();
+        for &(f, vd) in fields {
+            if self.field_js_name_text(f)? == name {
+                named.push((self.l.field_getter(f).unwrap_or(f), self.l.tpd.span(vd)));
+            }
+        }
+        if named.is_empty() {
+            return Ok(());
+        }
+
+        if !prop {
+            let first = self.l.tpd.span(alts[0].1);
+            self.report_conflicting_properties(name, first);
+        } else if alts.iter().any(|&(m, _)| self.l.u.erased_method(m).0.is_empty()) {
+            let mut all: Vec<(SymbolId, Span)> = alts.iter().map(|&(m, t)| (m, self.l.tpd.span(t))).collect();
+            all.extend(named);
+            self.report_cannot_disambiguate(name, &all);
+        }
+        Ok(())
+    }
+
+    /// Reports at `at` that the current class has both properties and methods of JS name `name`
+    /// (dotty's error of `genJSClassDispatcher`).
+    pub fn report_conflicting_properties(&mut self, name: &str, at: Span) {
+        let class = self.class.expect("a class");
+        let full = self.l.u.full_name(class);
+        self.l.report_error(at, format!("Conflicting properties and methods for {full}::Literal({name})."));
     }
 
     /// Reports dotty's error on how JS calls member `m` defined by `stat`, `concrete` or not, of a

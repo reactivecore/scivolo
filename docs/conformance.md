@@ -1246,6 +1246,29 @@ the release binaries, run from the repository root:
     - **Observed**: compiles; `java.lang.ClassCastException: class J cannot be cast to class I3`
       at `I3.less`.
 
+48. **A SAM lambda with an array and a by-name parameter crashes `ExpandSAMs`** (dotty 3.9.0,
+    `ExpandSAMs.transformBlock`).
+    - The wrapper that `needsArrayAdaptation` adds casts each argument whose type is not `=:=` the
+      lambda's parameter type; a by-name parameter's reference is not `=:=` its `=> Int`, and the
+      cast to `=> Int` asserts.
+    - Ours casts only arguments of another parameter type and runs it (JVM, VM, Scala.js).
+    - **Reproduce**: `scala-cli compile --server=false --scala 3.9.0 bug.scala` (also with
+      `--js --js-version 1.22.0`)
+
+      ```scala
+      abstract class ByName { def f(a: Array[AnyRef], b: => Int): Any }
+
+      object Test:
+        def byName(b: ByName) = b.f(Array[AnyRef]("n"), { println("forced"); 7 })
+
+        def main(args: Array[String]): Unit =
+          println(byName((x: Array[? >: AnyRef], b) => (x.length, b, b)))
+      ```
+
+    - **Expected**: `forced`, `forced`, `(1,7,7)`.
+    - **Observed**: `java.lang.AssertionError: assertion failed: bad cast: b.asInstanceOf[=> Int]`
+      at `ExpandSAMs.transformBlock(ExpandSAMs.scala:96)`.
+
 ## Own frontend: parser, symbols, typer
 
 - **Parser** (`just syntax-report`): tokens match dotty on all 5,893 files, trees and
@@ -1328,10 +1351,12 @@ Refusals and differences of the frontend and the lowering:
 
   - `tests/pos/gadt-TypeSafeLambda`: `c.first` without dotty's cast (Upstream bugs to report, 22).
 - **`typeChecks`.** Code the parser or typer reports an error for is `false`. A construct the typer
-  refuses, with no error reported before it, refuses the program, where dotty may answer.
+  refuses, with no error reported before it, refuses the program, where dotty may answer; so
+  does an error after a refusal the typer undid by trying another way (`z.n(x = y)`).
   `typeCheckErrors` lists the errors of the parser or of the typer and its inline expansions as
   dotty does (count, columns, kinds, the last reported first), and is refused for errors after
-  a construct the typer refuses, of desugaring, or outside the code. Their messages are ours (a
+  a construct the typer refuses, of desugaring, outside the code, or of a missing name whose "did
+  you mean" hint is not known. Their messages are ours (a
   compile error may have another message). Code that is not a constant string is an error
   whose `but was:` shows the argument as `codeOf` does, and is left out for an argument
   `codeOf` refuses. Open, not accepted: dotty lists an error of an inline expansion in an

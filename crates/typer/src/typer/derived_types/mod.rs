@@ -69,20 +69,19 @@ impl DerivedTypeTree {
     }
 
     /// A reference to the class named `name` (dotty's watched definition): the innermost class
-    /// around the tree if it has that name, else the class the name finds, else the companion
-    /// class of the innermost object around the tree; a given class in an inline method completed.
+    /// around the tree if it has that name, else the companion class of the innermost member
+    /// object around the tree if it has that name, as in `case class C[T]()` beside `object C { class C }`,
+    /// unless the tree is in the class's implicit or given wrapper method, else the class the name
+    /// finds; a given class in an inline method completed.
     fn class_type(&self, t: &mut Typer<'_>, name: &str) -> Option<TypeId> {
         let enclosing = innermost_class(t.u, self.ctx.owner);
         let own = enclosing.filter(|&c| !t.u.is_module_class(c) && t.u.symbol(c).name == name);
-        let c = match own {
+        let wrapper = innermost_method(t.u, self.ctx.owner).is_some_and(|m| t.u.symbol(m).name == name);
+        let module = enclosing.filter(|&c| !wrapper && t.u.is_module_class(c) && !t.u.is_local(c));
+        let companion = module.and_then(|m| t.u.companion_class(m)).filter(|&c| t.u.symbol(c).name == name);
+        let c = match own.or(companion) {
             Some(c) => c,
-            None => match t.class_named(name, self.ctx) {
-                Some(c) => c,
-                None => {
-                    let module = enclosing.filter(|&c| t.u.is_module_class(c))?;
-                    t.u.companion_class(module).filter(|&c| t.u.symbol(c).name == name)?
-                }
-            },
+            None => t.class_named(name, self.ctx)?,
         };
         let inline_owner = t.u.symbol(self.ctx.owner).flags.has(tasty::tags::INLINE);
         if inline_owner && t.u.symbol(c).flags.has(tasty::tags::GIVEN) {
@@ -97,6 +96,18 @@ fn innermost_class(u: &Universe, owner: SymbolId) -> Option<SymbolId> {
     let mut at = Some(owner);
     while let Some(o) = at {
         if u.is_class(o) {
+            return Some(o);
+        }
+        at = u.symbol(o).owner;
+    }
+    None
+}
+
+/// The innermost method among `owner` and its owners inside the innermost class.
+fn innermost_method(u: &Universe, owner: SymbolId) -> Option<SymbolId> {
+    let mut at = Some(owner);
+    while let Some(o) = at.filter(|&o| !u.is_class(o)) {
+        if u.symbol(o).kind == Kind::Def {
             return Some(o);
         }
         at = u.symbol(o).owner;

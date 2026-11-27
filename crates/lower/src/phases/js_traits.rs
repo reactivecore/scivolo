@@ -1,7 +1,8 @@
 //! The traits extending `js.Any` that a class mixes in on Scala.js.
 
-use super::function_classes::erased_linearization;
+use super::accessor_names::setter_getter_name;
 use super::getters::is_setter;
+use super::mixin::directly_inherited_traits;
 use crate::{Backend, Known, Lower};
 use names::name_kinds::TRAIT_SETTER_SEPARATOR;
 use tasty::SymbolId;
@@ -15,16 +16,25 @@ pub fn is_js_trait(l: &mut Lower, t: SymbolId) -> bool {
         && l.u.linearization(t).iter().any(|&b| l.is_known(b, Known::JsAny))
 }
 
-/// Whether class `class` mixes in a `val` with a body of a JS trait, whose mixed-in trait setter
-/// makes dotty's `Memoize` add `releaseFence()` to the constructor.
-pub fn mixes_in_js_trait_val(l: &mut Lower, class: SymbolId) -> bool {
+/// Lists the getters of the `val`s with a body of the JS traits class `class` mixes in, not
+/// those of its superclass: dotty's `Mixin` adds their trait setters to the class, and `Memoize`
+/// makes each store in the class's field of its name, mutable then, and add `releaseFence()`.
+pub fn mixed_in_js_trait_vals(l: &mut Lower, class: SymbolId) -> Vec<SymbolId> {
     if l.backend != Backend::Js || l.u.is_trait(class) {
-        return false;
+        return Vec::new();
     }
-    let mut traits: Vec<SymbolId> = erased_linearization(l, class)[1..].to_vec();
+    let mut traits = directly_inherited_traits(l, class);
     traits.retain(|&t| is_js_trait(l, t));
-    traits.into_iter().any(|t| {
-        let decls = l.u.decls(t).unwrap_or_default();
-        decls.into_iter().any(|s| is_setter(l, s) && l.u.symbol(s).name.contains(TRAIT_SETTER_SEPARATOR))
-    })
+    let mut getters = Vec::new();
+    for t in traits {
+        for s in l.u.decls(t).unwrap_or_default() {
+            let name = l.u.symbol(s).name.clone();
+            if !is_setter(l, s) || !name.contains(TRAIT_SETTER_SEPARATOR) {
+                continue;
+            }
+            let named = l.u.decls_named(t, setter_getter_name(&name));
+            getters.extend(named.into_iter().find(|&g| !is_setter(l, g)));
+        }
+    }
+    getters
 }

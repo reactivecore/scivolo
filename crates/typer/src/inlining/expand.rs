@@ -34,6 +34,8 @@ pub struct Expansion<'i, 'a> {
     pub binding: FxHashMap<SymbolId, TypeId>,
     /// The span of the argument of each parameter.
     pub arg_span: FxHashMap<SymbolId, Span>,
+    /// The type of each argument written as a path through packages, as dotty's quotes see it.
+    pub path_types: FxHashMap<SymbolId, TypeId>,
     /// The definitions of the proxies, in order.
     pub bindings: Vec<TNodeId>,
     /// The paths to objects with opaque types read from TASTy and their `$proxyN`, bound first.
@@ -50,6 +52,7 @@ impl<'i, 'a> Expansion<'i, 'a> {
             owner,
             binding: FxHashMap::default(),
             arg_span: FxHashMap::default(),
+            path_types: FxHashMap::default(),
             bindings: Vec::new(),
             opaque_refs: Vec::new(),
             opaque_args: Vec::new(),
@@ -106,9 +109,10 @@ impl<'i, 'a> Expansion<'i, 'a> {
             self.i.type_this_qualifiers(rhs);
         }
         let (binding, arg_span) = (self.binding.clone(), self.arg_span.clone());
+        let path_types = std::mem::take(&mut self.path_types);
         let call_span = self.i.tpd.span(self.call);
         let expansion = self.i.copy(&mut m, rhs, &mut |i, m, t| {
-            replace_param(i, &binding, &arg_span, t)
+            replace_param(i, &binding, &path_types, &arg_span, t)
                 .or_else(|| {
                     this.iter().find_map(|&(cls, proxy)| replace_this(i, m, (cls, proxy), call_span, t))
                 })
@@ -205,6 +209,9 @@ impl<'i, 'a> Expansion<'i, 'a> {
             let skolem = self.i.arg_skolem(arg, skolem, retyped)?;
             let tpe = self.i.tpd.tpe(arg);
             let bound = if self.i.is_singleton_path(tpe) && self.i.pure().is_idempotent_path(arg) {
+                if let Some(path) = self.i.package_path_type(arg).or_else(|| self.i.tpd.path_type(arg)) {
+                    self.path_types.insert(p, path);
+                }
                 tpe
             } else {
                 self.proxy(p, formal, arg, skolem)?

@@ -66,7 +66,7 @@ impl Typer<'_> {
         if let Some(s) = t.self_
             && !self.is_module_self(cls, s)
         {
-            self.complete_self(cls, s, cctx);
+            self.complete_self(cls, s, self.self_def_ctx(cls, ctx, cctx));
         }
         self.finalize_value_class(cls);
         self.check_member_classes(cls, rhs);
@@ -119,7 +119,7 @@ impl Typer<'_> {
         self.check_parent_prefixes(cls, &parents);
         let self_ = t.self_.map(|s| match self.is_module_self(cls, s) {
             true => self.typed(s, Pt::Any, ctx),
-            false => self.typed_self(s, cctx),
+            false => self.typed_self(s, self.self_def_ctx(cls, ctx, cctx)),
         });
         self.complete_classes_on_self(cls);
         let (body, dummy) = self.typed_template_stats(cls, &t.body, cctx);

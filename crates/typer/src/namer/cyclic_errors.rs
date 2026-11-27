@@ -1,0 +1,84 @@
+// Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
+//   compiler/src/dotty/tools/dotc/reporting/messages.scala
+//   compiler/src/dotty/tools/dotc/typer/Checking.scala
+//   compiler/src/dotty/tools/dotc/core/Types.scala
+//! Cyclic reference errors (dotty's `CyclicReferenceInvolving`, `IllegalCyclicTypeReference`)
+//! and the completions of abstract types that decide whether one occurs.
+
+use crate::typer::Typer;
+use syntax::ast::{NodeId, Span};
+use syntax::diag::{Message, MessageId};
+use tasty::{Kind, SymbolId, Type, TypeId};
+
+/// How many aliases `complete_lower_bound` follows.
+const MAX_ALIASES: usize = 32;
+
+/// Dotty's `CyclicReferenceInvolvingID`.
+const CYCLIC_REFERENCE_INVOLVING: u16 = 46;
+
+/// Dotty's `IllegalCyclicTypeReferenceID`.
+const ILLEGAL_CYCLIC_TYPE_REFERENCE: u16 = 140;
+
+/// The end of a cyclic reference error without `-explain-cyclic` (dotty's `CyclicMsg.context`).
+const EXPLAIN_CYCLIC: &str = "\n\n Run with -explain-cyclic for more details.";
+
+impl Typer<'_> {
+    /// Reports at `span` that the info of `denot`, `class C` or `type T`, is needed while it is
+    /// being computed (dotty's `CyclicReferenceInvolving`).
+    pub fn report_cyclic_reference(&mut self, span: Span, denot: &str) {
+        let text = format!("Cyclic reference involving {denot}{EXPLAIN_CYCLIC}");
+        let id = MessageId { code: CYCLIC_REFERENCE_INVOLVING, kind: "Cyclic", explained: true };
+        self.error_at(span, Message { text, id: Some(id) });
+    }
+
+    /// Reports at the point of type definition `tree` of `sym` that its bound or alias `part`, as
+    /// `place` names it (`upper bound`), leads back to `sym` (dotty's `IllegalCyclicTypeReference`).
+    pub fn report_illegal_cycle(&mut self, tree: NodeId, sym: SymbolId, place: &str, part: TypeId) {
+        let (part, name) = (self.u.show_user(part), &self.u.symbol(sym).name);
+        let text = format!(
+            "illegal cyclic type reference: {place} {part} of type {name} refers back to the type itself\
+             {EXPLAIN_CYCLIC}"
+        );
+        let id = MessageId { code: ILLEGAL_CYCLIC_TYPE_REFERENCE, kind: "Cyclic", explained: false };
+        self.error_at(point_of(self.ast.span(tree)), Message { text, id: Some(id) });
+    }
+
+    /// Checks that no type argument of applied type tree `id` is an abstract type or alias whose
+    /// info is being checked for cycles, as forcing its info to compare the argument's kind with its
+    /// parameter's would be: `class S[A <: B, B <: List[A]]`, where checking `A` types `B`
+    /// (the cycle part of dotty's `preCheckKinds`). Returns whether one is.
+    pub fn check_args_not_cyclic(&mut self, id: NodeId, args: &[TypeId]) -> bool {
+        let checked = args.iter().find_map(|&a| {
+            let widened = self.u.widen(a);
+            let s = self.u.sym_of(widened)?;
+            let abstract_type = matches!(self.u.symbol(s).kind, Kind::Type | Kind::TypeParam);
+            (abstract_type && self.syms.checking.contains(&s)).then_some(s)
+        });
+        let Some(s) = checked else { return false };
+        let denot = format!("type {}", self.u.symbol(s).name);
+        self.report_cyclic_reference(point_of(self.ast.span(id)), &denot);
+        true
+    }
+
+    /// Completes the type definition that the lower bound of abstract type info `info` refers
+    /// to, through aliases, as dotty's `boundsFromParams` does asking whether it is `Nothing`:
+    /// `class S[A >: B, B <: List[A]]` completes `B` before `A`'s bounds are checked.
+    pub fn complete_lower_bound(&mut self, info: TypeId) {
+        let Some((mut lo, _)) = self.u.bounds(info) else { return };
+        for _ in 0..MAX_ALIASES {
+            let Some(s) = self.u.sym_of(lo) else { return };
+            if !self.u.is_type_symbol(s) || self.u.symbol(s).kind == Kind::Class {
+                return;
+            }
+            self.complete(s);
+            let info = self.u.info(s);
+            let Type::Alias(alias) = *self.u.ty(info) else { return };
+            lo = alias;
+        }
+    }
+}
+
+/// Reduces `span` to its point.
+fn point_of(span: Span) -> Span {
+    Span::new(span.point(), span.point(), span.point())
+}

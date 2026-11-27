@@ -36,8 +36,9 @@ impl Typer<'_> {
                 {
                     let mut members = Bindings::default();
                     self.member_bindings(p, None, &mut members)?;
-                    b.unknown.extend(members.found.into_iter().map(|(n, ..)| n).chain(members.left_out));
+                    b.unknown.extend(members.found.into_iter().map(|(n, ..)| n));
                     b.unknown.append(&mut members.unknown);
+                    b.left_out.append(&mut members.left_out);
                 }
                 Level::Scope(entries) => {
                     for (n, s) in entries.clone() {
@@ -93,7 +94,8 @@ impl Typer<'_> {
     }
 
     /// Adds the members of package or class `site` that dotty's hint considers to `b`, with
-    /// prefix `prefix` (dotty's `memberCandidates`).
+    /// prefix `prefix` (dotty's `memberCandidates`); those of a package's package objects are
+    /// left out, as they are no declarations of the package.
     fn member_bindings(&mut self, site: SymbolId, prefix: Option<TypeId>, b: &mut Bindings) -> Option<()> {
         let package = self.u.symbol(site).kind == Kind::Package;
         let owners = match package {
@@ -108,7 +110,7 @@ impl Typer<'_> {
             for d in self.u.decls(owner).ok()? {
                 if package && self.is_named_package_object(d) {
                     let inner = self.u.decls(d).ok()?;
-                    b.unknown.extend(inner.iter().map(|&m| self.u.symbol(m).name.clone()));
+                    b.left_out.extend(inner.iter().map(|&m| self.u.symbol(m).name.clone()));
                 }
                 let s = self.u.symbol(d);
                 match s.name == nme::CONSTRUCTOR || s.flags.has(SYNTHETIC) || s.flags.has(PRIVATE) {

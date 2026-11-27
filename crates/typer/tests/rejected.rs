@@ -715,6 +715,105 @@ fn overrides_with_higher_kinded_or_refined_types() {
 }
 
 #[test]
+fn bounds_through_arguments_referring_to_each_other() {
+    let error = "Cyclic reference involving type A";
+    check(
+        &[
+            ("class S[A <: B, B <: List[A]]\n", error),
+            ("class S[A <: B, B <: Comparable[A]]\n", error),
+            ("object O { def f[A <: B, B <: Option[A]]: Unit = () }\n", error),
+            ("class S[A <: B, B <: List[List[A]]]\n", error),
+            ("class S[A >: Nothing <: B, B <: List[A]]\n", error),
+            ("class S[A <: B, B <: (A, Int) | Null]\n", error),
+            ("class S[A <: B, B <: A => Int]\n", error),
+            ("trait T { type A <: B; type B <: List[A] }\n", error),
+            ("class S[A <: B, B <: A]\n", "upper bound B of type A refers back to the type itself"),
+            ("class S[A >: B, B <: A]\n", "lower bound B of type A refers back to the type itself"),
+        ],
+        &[
+            "class S[B <: List[A], A <: B]\n",
+            "class S[A <: B, B]\n",
+            "class S[A <: B, B <: Comparable[B]]\n",
+            "class S[A <: Comparable[B], B <: Comparable[A]]\n",
+            "class S[A >: B, B <: List[A]]\n",
+            "class S[A <: Map[B, Int], B <: Option[A]]\n",
+            "trait T { type B <: List[A]; type A <: B }\n",
+            "trait T { type A >: B; type B <: List[A] }\n",
+            "trait N { type F }\ntrait X[+M <: N]\nclass S[A <: N { type F <: B }, B <: X[A]]\n",
+        ],
+    );
+}
+
+#[test]
+fn refinement_and_type_lambda_bounds_referring_to_each_other() {
+    let i22257 = "trait NodeK { type FBound }
+trait Fixed[+N <: NodeK]
+type Bound1 <: FP1
+type FP1 = Fixed[Node1]
+type Node1 = NodeK { type FBound <: Bound1 }
+type FP2 = Fixed[Node2]
+type Bound2 <: FP2
+type Node2 = NodeK { type FBound <: Bound2 }
+type Node3 = NodeK { type FBound <: Bound3 }
+type FP3 = Fixed[Node3]
+type Bound3 <: FP3
+type Bound4 <: FP4
+type Node4 = NodeK { type FBound <: Bound4 }
+type FP4 = Fixed[Node4]
+type FP5 = Fixed[Node5]
+type Node5 = NodeK { type FBound <: Bound5 }
+type Bound5 <: FP5
+type Node6 = NodeK { type FBound <: Bound6 }
+type Bound6 <: FP6
+type FP6 = Fixed[Node6]\n";
+    check(
+        &[
+            (
+                "trait N { type F }\ndef g(x: N { type F <: G; type G <: List[F] }) = 1\n",
+                "Cyclic reference involving type F",
+            ),
+            (
+                "trait N { type F; type G }\ndef k(x: N { type F <: G; type G <: F }) = 1\n",
+                "upper bound <refinement>.this.G of type F refers back to the type itself",
+            ),
+            ("type L1 = [A <: A] =>> Int\n", "upper bound A of type A refers back to the type itself"),
+            ("type L2 = [A <: B, B <: List[A]] =>> Int\n", "Cyclic reference involving type A"),
+            (
+                "type L3 = [A >: B, B <: A] =>> Int\n",
+                "lower bound B of type A refers back to the type itself",
+            ),
+        ],
+        &[
+            i22257,
+            "trait N { type F; type G }\ndef k(x: N { type F <: G; type G <: List[Int] }) = 1\n",
+            "trait N { type F; type G }\ndef k(x: N { type G <: List[F]; type F <: Int }) = 1\n",
+            "type L = [A <: B, B] =>> Int\n",
+            "type L = [A <: Comparable[A]] =>> Int\n",
+            "type L = [B <: List[A], A <: B] =>> Int\n",
+        ],
+    );
+}
+
+#[test]
+fn cyclic_errors_are_at_a_point() {
+    let cases = [
+        ("trait N { type +++ }\ndef k(x: N { type +++ <: +++ }) = 1\n", "+++ <:", 140),
+        ("type L = [ +++ <: +++ ] =>> Int\n", "+++ <:", 140),
+        ("class S[A <: B, B <: List[A]]\n", "List", 46),
+    ];
+    for (text, at, code) in cases {
+        let Some(Err(Fallback::Errors(d))) = typed(text) else {
+            assert!(universe().is_none(), "no errors for {text}");
+            return;
+        };
+        let first = d.unique()[0];
+        let point = text.find(at).expect("the point") as u32;
+        assert_eq!(first.id.map(|id| id.code), Some(code), "{text}");
+        assert_eq!((first.start, first.end, first.offset), (point, point, Some(point)), "{text}");
+    }
+}
+
+#[test]
 fn types_bounded_by_arrays_of_themselves() {
     check(
         &[
@@ -889,29 +988,36 @@ fn exports_of_a_java_class_skip_its_statics() {
     );
 }
 
-/// A value selected through an inline proxy is widened to its type only covariantly: dotty types
-/// the invariant `Set[c.v.type]` as `Set[? <: Int]`, which `Set[Int]` would not stand for.
+/// A value selected through an inline proxy of a skolem's type is selected on the skolem: the
+/// invariant `Set[c.v.type]` is `Set[?1.v.type]`, as in dotty (`tests/inlined/skolem_select`).
 #[test]
-fn values_selected_through_proxies_widen_covariantly() {
+fn values_selected_through_proxies_of_skolems() {
     let cell = "class Cell(val v: Int)\n";
     check(
-        &[(
-            &format!(
-                "{cell}transparent inline def boxed(c: Cell) =
-  val a: Set[c.v.type] = Set(c.v)
-  a
-def f(s: Set[Int]): String = \"Set[Int]\"
-def f(s: Any): String = \"Any\"
-def g = f(boxed(new Cell(4)))\n"
-            ),
-            "unsupported inline expansion of a type referring to a binding",
-        )],
+        &[],
         &[&format!(
             "{cell}transparent inline def wrap(c: Cell) =
   val r: Option[c.v.type] = Some(c.v)
   r
 def g: Option[Int] = wrap(new Cell(3))\n"
         )],
+    );
+}
+
+/// A skolem in a refinement of an inferred type, the argument of a lambda's variant parameter, is
+/// approximated by the lambda applied to its bounds: dotty infers `Box{type R >: F[Nothing] <:
+/// F[Cell]}`, which `Box{type R <: Cell}` stands for.
+#[test]
+fn skolems_in_refined_aliases_distribute_over_variant_parameters() {
+    check(
+        &[],
+        &["class Cell(val v: Int)
+type F[X] = X
+trait Box { type R }
+def mk(c: Cell): Box { type R = F[c.type] } = new Box { type R = F[c.type] }
+def g = mk(new Cell(1))
+def use(b: Box { type R <: Cell }) = 1
+def u = use(g)\n"],
     );
 }
 
@@ -1322,6 +1428,17 @@ fn overrides_of_objects_and_concrete_inline_methods_are_e164_errors() {
             ),
         ],
         &[],
+    );
+}
+
+#[test]
+fn values_are_not_discarded_for_an_abstract_type_bounded_by_unit() {
+    check(
+        &[
+            ("trait A:\n  type U <: Unit\n  def b: U = 1\n", "adaptation"),
+            ("class P[V <: Unit]:\n  def b: V = 1\n", "adaptation"),
+        ],
+        &["type U = Unit\ndef b: U = 1\n", "trait A:\n  type U = Unit\n  def b: U = 1\n"],
     );
 }
 

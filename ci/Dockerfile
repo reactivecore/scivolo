@@ -32,7 +32,8 @@ RUN curl --proto '=https' --tlsv1.2 -sSfL \
     tar -xzf /tmp/nextest.tar.gz -C /usr/local/bin cargo-nextest && \
     rm /tmp/nextest.tar.gz
 
-# Coursier fetches the Maven dependencies of `--dep` and the REPL dependency tests.
+# Coursier fetches the Maven dependencies of `--dep`, the REPL dependency tests and the compiler
+# jars of `just bootstrap-report`, which call it `coursier`.
 ARG COURSIER_VERSION=2.1.26
 ARG COURSIER_SHA256=348e37bc2a8c706640e6b032c4551a0e055a7f1537485b4a91540e9d3598ec6d
 RUN curl --proto '=https' --tlsv1.2 -sSfL \
@@ -41,6 +42,7 @@ RUN curl --proto '=https' --tlsv1.2 -sSfL \
     echo "${COURSIER_SHA256}  /tmp/cs.gz" | sha256sum -c - && \
     gunzip -c /tmp/cs.gz > /usr/local/bin/cs && \
     chmod +x /usr/local/bin/cs && \
+    ln -s /usr/local/bin/cs /usr/local/bin/coursier && \
     rm /tmp/cs.gz
 
 ARG RUST_VERSION=1.99.1
@@ -60,8 +62,7 @@ FROM builder AS suite
 RUN apt-get update -yqq && apt-get install -yqq --no-install-recommends \
         cpio iputils-ping locales rsync zip unzip \
     && localedef -i en_US -f UTF-8 en_US.UTF-8 \
-    && apt-get clean && rm -rf /var/lib/apt/lists/* \
-    && ln -s /usr/local/bin/cs /usr/local/bin/coursier
+    && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 # Scala Native's build compiles its libraries against JDK 17 (ADR 0095), which trixie lacks.
 ARG JDK17_VERSION=17.0.21.1_2

@@ -39,6 +39,9 @@ impl Typer<'_> {
             let added_later = annots
                 .iter()
                 .take_while(|&&a| {
+                    if self.tpd.is_internal_annotation(a) {
+                        return true;
+                    }
                     let class = self.u.class_symbol(self.tpd.tpe(a)).map(|c| self.u.full_name(c));
                     class.as_deref() == Some(SOURCE_FILE)
                         || class.as_deref() == Some(EXPERIMENTAL) && !self.tpd.span(a).exists()

@@ -537,10 +537,6 @@ fn no_false_errors_behind_unsupported_constructs() {
             "constructor proxy shadowing a term",
         ),
         (
-            "trait T\nclass O:\n  object S extends T { self =>\n    def f() = self.hashCode\n  }\n",
-            "named self of an object not static",
-        ),
-        (
             "trait B\ntrait A { self: B => }\nobject M:\n  val a = new A {}\n",
             "anonymous class or object not conforming to a parent's self type",
         ),

@@ -7,10 +7,9 @@ use lower::{Known, Result};
 use names::name_kinds;
 use sjsir::{JsBinaryOp, JsUnaryOp};
 use syntax::ast::Span;
+use tasty::defn::JS_TYPE;
 use tasty::{Kind, SymbolId};
 
-/// The annotation Scala.js puts on the classes and traits extending `js.Any`.
-const JS_TYPE_ANNOT: &str = "scala.scalajs.js.annotation.internal.JSType";
 /// The annotation of native JS types and members, `@js.native`, a class of the package object.
 const JS_NATIVE_ANNOT: &str = "scala.scalajs.js.package$.native";
 const JS_GLOBAL_SCOPE_ANNOT: &str = "scala.scalajs.js.annotation.JSGlobalScope";
@@ -75,7 +74,7 @@ impl Gen<'_, '_> {
             return known;
         }
         let is = self.l.u.is_class(c)
-            && (self.l.u.is_annotated(c, JS_TYPE_ANNOT)
+            && (self.l.u.is_annotated(c, JS_TYPE)
                 || self.l.u.linearization(c).iter().any(|&b| self.l.is_known(b, Known::JsAny)));
         self.js_types.insert(c, is);
         is

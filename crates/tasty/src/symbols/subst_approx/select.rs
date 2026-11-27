@@ -56,7 +56,7 @@ impl Universe {
             }
         }
         let selected = match node {
-            Type::Sym(_, s) => Type::Sym(Some(q), self.val_on_prefix(q, s)),
+            Type::Sym(_, s) => Type::Sym(Some(q), self.member_on_prefix(q, s)),
             Type::TypeRef(_, n) => Type::TypeRef(q, n),
             Type::TermRef(_, n) => Type::TermRef(q, n),
             other => other,

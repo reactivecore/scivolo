@@ -172,22 +172,4 @@ impl Typer<'_> {
         let applied = self.u.intern_applied(hi, &args);
         Some(self.u.beta_reduced(applied))
     }
-
-    /// `t`, a type variable without instance but with a lower bound, or a flexible one,
-    /// instantiated from below, so that members can be selected on it (dotty's `isFullyDefined`
-    /// with `ForceDegree.failBottom` in `typedSelect`).
-    pub fn instantiated_selected(&mut self, t: TypeId) -> TypeId {
-        let t = self.zonk(t);
-        let var = match *self.u.ty(t) {
-            Type::Flexible(inner) => inner,
-            _ => t,
-        };
-        if let Some(v) = self.u.var(var)
-            && self.constraint.bounds(v).0 != tasty::NOTHING
-            && self.instantiate_var(v, true).is_ok()
-        {
-            return self.zonk(t);
-        }
-        t
-    }
 }

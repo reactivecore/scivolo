@@ -6,6 +6,7 @@
 
 use super::Typer;
 use crate::ctx::{Ctx, Level};
+use crate::symbols::PendingType;
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::flags as f;
 use syntax::ast::{List, NodeId, Tree};
@@ -36,14 +37,15 @@ impl Typer<'_> {
                 flags.or(f::TYPE_PARAM).to_type_flags(),
             );
             self.syms.by_tree.insert(p, s);
+            self.syms.param_trees.insert(s, p);
             self.kind_projector_qmark(p);
             self.levels.enter(level, &text, s);
+            self.syms.pending_types.insert(s, PendingType::LambdaParam(p, lctx));
             syms.push(s);
         }
         for (&p, &s) in params.iter().zip(&syms) {
-            let Tree::TypeDef { rhs, .. } = *self.ast.tree(p) else { continue };
-            let info = self.type_def_info(rhs, lctx);
-            self.u.set_info(s, info);
+            self.complete(s);
+            let info = self.u.info(s);
             let Some((lo, hi)) = self.u.bounds(info) else { continue };
             if self.refers_to(lo, &[s]) {
                 return self.unsupported(p, "lower bound referring to its type parameter");

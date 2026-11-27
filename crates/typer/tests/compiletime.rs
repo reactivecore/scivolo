@@ -37,6 +37,11 @@ const CASES: &[(&str, &str)] = &[
          object S { val h = { def q: Any = M.R; Z } }",
         "cyclic reference",
     ),
+    (
+        "class Baz { def n(x: Int, y: Int): Int = x + y }; \
+         object O { val z = Baz(); def g = testing.typeChecks(\"z.n(x = zzzzq, y = 1)\") }",
+        "errors of typeChecks code after an undone refusal",
+    ),
 ];
 
 #[test]

@@ -59,7 +59,9 @@ impl Inlining<'_> {
     /// member, else the member on the new prefix; `None` for another type or the same prefix.
     fn derived_select(&mut self, tpe: TypeId, prefix: TypeId) -> Option<TypeId> {
         let (p, member, selected) = match *self.u.ty(tpe) {
-            Type::Sym(Some(p), s) => (p, Some(s), Type::Sym(Some(prefix), self.u.val_on_prefix(prefix, s))),
+            Type::Sym(Some(p), s) => {
+                (p, Some(s), Type::Sym(Some(prefix), self.u.member_on_prefix(prefix, s)))
+            }
             Type::TermRef(p, n) => (p, None, Type::TermRef(prefix, n)),
             Type::TypeRef(p, n) => (p, self.u.resolve_ref(tpe), Type::TypeRef(prefix, n)),
             _ => return None,

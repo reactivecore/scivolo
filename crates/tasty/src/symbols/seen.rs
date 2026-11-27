@@ -5,7 +5,7 @@
 
 use super::base_types::MAX_DEPTH;
 use super::{Kind, SymbolId, Universe};
-use crate::tags::{INLINE, MUTABLE};
+use crate::tags::{INLINE, MUTABLE, OPAQUE};
 use crate::types::{Type, TypeId};
 
 impl Universe {
@@ -14,8 +14,13 @@ impl Universe {
     /// or the prefix `prefix` gives them, the type parameters of `owner` by the arguments
     /// `prefix` gives them, one a wildcard by the parameter selected on `prefix` (dotty's
     /// `argForParam`), a type member a refinement of `prefix` aliases the alias; in capture sets
-    /// too.
+    /// too; `t` itself in a package or static object that sees no opaque types (dotty's
+    /// `membersNeedAsSeenFrom`).
     pub fn as_seen_from(&mut self, t: TypeId, prefix: TypeId, owner: SymbolId) -> TypeId {
+        let opaques = self.symbol(owner).flags.has(OPAQUE) || self.sees_opaques(owner);
+        if self.is_static_owner(owner) && !opaques {
+            return t;
+        }
         let prefix = match *self.ty(prefix) {
             Type::Super(this, _) => this,
             _ => prefix,
@@ -97,8 +102,9 @@ impl Universe {
     }
 
     /// What `this_cls.this` in class `cls` is as seen from `pre`: `pre` if it is an instance of
-    /// `this_cls`, what it is as seen from `pre.package` for a package `pre`, else as seen from
-    /// the prefix of `pre`'s base type `cls`, in the class enclosing `cls`; `None` to keep it.
+    /// `this_cls` or a type variable without instance of class `cls`, as `X0 >: T` of `getClass`
+    /// on `x: T`, what it is as seen from `pre.package` for a package `pre`, else as seen from the
+    /// prefix of `pre`'s base type `cls`, in the class enclosing `cls`; `None` to keep it.
     fn this_seen_from(
         &mut self,
         pre: TypeId,
@@ -112,7 +118,8 @@ impl Universe {
             return None;
         }
         let widened = self.widen(pre);
-        if self.derives_from(this_cls, cls) && self.base_type(widened, this_cls).is_some() {
+        let open_var = this_cls == cls && self.var(pre).is_some();
+        if self.derives_from(this_cls, cls) && (open_var || self.base_type(widened, this_cls).is_some()) {
             return Some(pre);
         }
         if let Type::Package(pkg) = pre_kind

@@ -17,6 +17,33 @@ impl Constraint {
         }
     }
 
+    /// Adds variable `w`, made before the type parameters `v` belongs to, as the lower bound of `v`
+    /// that is a type, not an ordering between the two: `w` keeps its upper bound, and a bound
+    /// `w` gets later is not propagated to `v` (dotty's `stripParams`, which keeps a `TypeVar` in
+    /// a declared bound as `X0 >: T` of `getClass` on `x: T`); false if unsatisfiable.
+    pub fn add_declared_lower_var(&mut self, u: &mut Universe, v: VarId, w: VarId) -> bool {
+        let lo = u.intern_type(Type::Var(w));
+        let added = self.add_lower(u, v, lo);
+        if added {
+            self.declared_lower_vars.insert((v.0, w.0));
+        }
+        added
+    }
+
+    /// Whether `w` bounds `v` from below as `add_declared_lower_var` added it, not by an ordering.
+    pub fn is_declared_lower_var(&self, v: VarId, w: VarId) -> bool {
+        self.declared_lower_vars.contains(&(v.0, w.0))
+    }
+
+    /// Whether `a <: b` holds for two lower bounds joined, frozen in this constraint if either is a
+    /// variable, as `T <: (String, Int)` for `T` bounded by it (dotty's `lub` in `addOneBound`).
+    pub fn is_below_lower(&mut self, u: &mut Universe, a: TypeId, b: TypeId) -> bool {
+        match u.var(a).is_some() || u.var(b).is_some() {
+            true => u.is_subtype_frozen_in(a, b, self),
+            false => u.is_subtype(a, b),
+        }
+    }
+
     /// Creates a fresh variable whose lower bound `Nothing` counts as one, so that it is
     /// instantiated from below.
     pub fn fresh_bottom_bounded(&mut self, u: &mut Universe) -> TypeId {

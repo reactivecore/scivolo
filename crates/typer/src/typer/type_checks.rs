@@ -17,6 +17,9 @@ use syntax::source::SourceFile;
 use tasty::tags::{EXTENSION, GIVEN, IMPLICIT, SYNTHETIC};
 use tasty::{Flags, Kind, Symbol, SymbolId, Type, TypeId};
 
+/// The refusal of code of `typeChecks` with errors after a refusal an attempt in it undid.
+const UNDONE_REFUSAL: &str = "errors of typeChecks code after an undone refusal";
+
 impl Typer<'_> {
     /// Statements `code` as a block typed in `ctx`, owned by a synthetic value of the context's
     /// owner, its spans in another source at the offsets of `code`; the errors if parsing or
@@ -73,8 +76,10 @@ impl Typer<'_> {
             Some(_) => None,
         };
         self.expansion_errors.truncate(expansion_mark);
+        let undone = refused.is_none() && self.diags.items[end..].iter().any(|d| d.level == Level::Error);
         if errors == 0 && self.unsupported.is_none() {
-            self.unsupported = refused;
+            let span = self.ast.span(block);
+            self.unsupported = refused.or_else(|| undone.then(|| (span, UNDONE_REFUSAL.to_owned())));
         }
         if let (Some((_, first)), Some(f)) = (&mut self.checked_code, first_refusal) {
             *first = Some(first.unwrap_or(mark).min(f).min(mark));
@@ -107,12 +112,19 @@ impl Typer<'_> {
         }
         let text = self.text(name.name).to_owned();
         let b = self.bindings(ctx)?;
-        let mut names = b.found.iter().map(|(n, ..)| n).chain(&b.left_out).chain(&b.unknown);
-        if names.clone().any(|n| *n == text) {
+        let names: Vec<&str> = b
+            .found
+            .iter()
+            .map(|(n, ..)| n)
+            .chain(&b.left_out)
+            .chain(&b.unknown)
+            .map(String::as_str)
+            .collect();
+        if names.iter().any(|&n| n == text || n.trim_end_matches('$') == text) {
             return None;
         }
         let units: Vec<u16> = text.encode_utf16().collect();
-        let hinted = names.any(|n| close(&units, n) || close(&units, n.trim_end_matches('$')));
+        let hinted = names.iter().any(|&n| close(&units, n) || close(&units, n.trim_end_matches('$')));
         let error = self.error(id, super::errors::not_found(&text, name.is_type, ""));
         if hinted {
             self.unlisted_messages();

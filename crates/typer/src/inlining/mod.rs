@@ -36,6 +36,7 @@ mod no_inits;
 mod opaque_proxies;
 mod opaque_results;
 pub mod outer_this;
+mod package_paths;
 mod phase;
 mod prefix_seen;
 mod proxies;
