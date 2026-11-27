@@ -20,8 +20,11 @@ impl Typer<'_> {
     /// and each concrete one of a non-native JS trait then `@JSOptional`
     /// (`transformValOrDefDefInJSType`). Each comes first among the definition's annotations.
     pub fn js_internal_annotations(&mut self, files: &[TNodeId]) {
+        if !self.u.scala_js {
+            return;
+        }
         let js_any = self.u.class_ref(JS_ANY);
-        let Some(js_any) = self.u.scala_js.then(|| self.u.sym_of(js_any)).flatten() else { return };
+        let Some(js_any) = self.u.sym_of(js_any) else { return };
         for &f in files {
             self.annotate_js(f, None, js_any);
         }
