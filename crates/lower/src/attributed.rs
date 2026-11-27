@@ -32,10 +32,11 @@ pub fn file_at(sources: &Sources, at: syntax::ast::Span) -> Vec<usize> {
     }
 }
 
-/// Makes a refusal `what` listing and holding the errors among `diags`, each with its position
-/// in `sources`.
+/// Makes a refusal `what` listing and holding the errors among `diags` dotty's reporter shows, each
+/// with its position in `sources`.
 pub fn refusal(what: &str, diags: &Diagnostics, sources: &Sources) -> Refusal {
-    let items: Vec<Diagnostic> = diags.items.iter().filter(|d| d.level == Level::Error).cloned().collect();
+    let shown = diags.unique().into_iter().filter(|d| d.level == Level::Error);
+    let items: Vec<Diagnostic> = shown.cloned().collect();
     let listed = items.iter().map(|d| {
         let at = d.offset.map_or_else(String::new, |o| format!("{}: ", position(sources, o)));
         format!("\n  {at}{}", d.message)
