@@ -976,29 +976,36 @@ fn exports_of_a_java_class_skip_its_statics() {
     );
 }
 
-/// A value selected through an inline proxy is widened to its type only covariantly: dotty types
-/// the invariant `Set[c.v.type]` as `Set[? <: Int]`, which `Set[Int]` would not stand for.
+/// A value selected through an inline proxy of a skolem's type is selected on the skolem: the
+/// invariant `Set[c.v.type]` is `Set[?1.v.type]`, as in dotty (`tests/inlined/skolem_select`).
 #[test]
-fn values_selected_through_proxies_widen_covariantly() {
+fn values_selected_through_proxies_of_skolems() {
     let cell = "class Cell(val v: Int)\n";
     check(
-        &[(
-            &format!(
-                "{cell}transparent inline def boxed(c: Cell) =
-  val a: Set[c.v.type] = Set(c.v)
-  a
-def f(s: Set[Int]): String = \"Set[Int]\"
-def f(s: Any): String = \"Any\"
-def g = f(boxed(new Cell(4)))\n"
-            ),
-            "unsupported inline expansion of a type referring to a binding",
-        )],
+        &[],
         &[&format!(
             "{cell}transparent inline def wrap(c: Cell) =
   val r: Option[c.v.type] = Some(c.v)
   r
 def g: Option[Int] = wrap(new Cell(3))\n"
         )],
+    );
+}
+
+/// A skolem in a refinement of an inferred type, the argument of a lambda's variant parameter, is
+/// approximated by the lambda applied to its bounds: dotty infers `Box{type R >: F[Nothing] <:
+/// F[Cell]}`, which `Box{type R <: Cell}` stands for.
+#[test]
+fn skolems_in_refined_aliases_distribute_over_variant_parameters() {
+    check(
+        &[],
+        &["class Cell(val v: Int)
+type F[X] = X
+trait Box { type R }
+def mk(c: Cell): Box { type R = F[c.type] } = new Box { type R = F[c.type] }
+def g = mk(new Cell(1))
+def use(b: Box { type R <: Cell }) = 1
+def u = use(g)\n"],
     );
 }
 

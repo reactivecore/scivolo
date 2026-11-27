@@ -21,12 +21,32 @@ impl Inlining<'_> {
             let widened = self.u.dealias(widened);
             let widened = crate::typer::simplify::normalize_all(self.u, widened);
             let widened = if widened == tpe { self.avoid_parts(tpe, locals) } else { widened };
+            let widened = if widened == tpe { self.singletons_of(tpe, locals) } else { widened };
             if widened == tpe {
                 return None;
             }
             tpe = widened;
         }
         Some(tpe)
+    }
+
+    /// `tpe` with each local value of `locals` whose type is a singleton replaced by that type,
+    /// which stands for it at any variance, and the type members selected on it by the aliases its
+    /// refinements give them.
+    fn singletons_of(&mut self, tpe: TypeId, locals: &[SymbolId]) -> TypeId {
+        self.u.map_type(tpe, &mut |u, part| {
+            let member = match *u.ty(part) {
+                Type::Sym(Some(p), s) if u.is_type_symbol(s) => Some((p, u.symbol(s).name.clone())),
+                Type::TypeRef(p, n) => Some((p, u.name(n).to_owned())),
+                _ => None,
+            };
+            if let Some((p, name)) = member
+                && let Some(singleton) = singleton_local(u, p, locals)
+            {
+                return u.lookup_refined(singleton, &name);
+            }
+            singleton_local(u, part, locals)
+        })
     }
 
     /// The alias of type member `s` that prefix `pre`, a chain of `locals` ending in a refined
@@ -140,6 +160,18 @@ impl Inlining<'_> {
 fn widened_value(u: &mut tasty::Universe, t: TypeId) -> Option<TypeId> {
     let w = u.widen_once(t).filter(|&w| w != t)?;
     Some(u.by_name(w).unwrap_or(w))
+}
+
+/// The type of `t` if it refers to a local value of `locals` whose type is a singleton.
+fn singleton_local(u: &mut tasty::Universe, t: TypeId, locals: &[SymbolId]) -> Option<TypeId> {
+    let (None, x) = u.sym_ref(t)? else { return None };
+    if !locals.contains(&x) || u.is_type_symbol(x) {
+        return None;
+    }
+    let info = u.info(x);
+    let info = u.by_name(info).unwrap_or(info);
+    let info = u.dealias(info);
+    is_singleton(u, info).then_some(info)
 }
 
 /// Whether `t` is a path, a `this` or a constant.

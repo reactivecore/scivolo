@@ -98,6 +98,23 @@ pub fn deskolemized(u: &mut Universe, t: TypeId, v: i8) -> Option<TypeId> {
             }
             u.intern_applied(tycon, &mapped)
         }
+        Type::Refined(parent, name, info) if v == 1 => {
+            let parent = deskolemized(u, parent, 1)?;
+            let kind = *u.ty(info);
+            let info = match kind {
+                _ if !has_skolem(u, info) => info,
+                Type::Alias(a) => match invariant_range(u, a)? {
+                    (lo, hi) if lo == hi => u.intern_type(Type::Alias(lo)),
+                    (lo, hi) => u.intern_type(Type::Bounds(lo, hi)),
+                },
+                Type::Bounds(lo, hi) => {
+                    let (lo, hi) = (deskolemized(u, lo, -1)?, deskolemized(u, hi, 1)?);
+                    u.intern_type(Type::Bounds(lo, hi))
+                }
+                _ => return None,
+            };
+            u.intern_type(Type::Refined(parent, name, info))
+        }
         Type::And(a, b) => {
             let (a, b) = (deskolemized(u, a, v)?, deskolemized(u, b, v)?);
             u.intern_type(Type::And(a, b))
@@ -108,6 +125,46 @@ pub fn deskolemized(u: &mut Universe, t: TypeId, v: i8) -> Option<TypeId> {
         }
         _ => return None,
     })
+}
+
+/// The lower and upper approximations of `t` without skolems at an invariant position, equal where
+/// it needs none: a type constructor other than a class applied to arguments that need one is
+/// approximated by its applications to their lower and to their upper approximations, swapped
+/// for a contravariant parameter, where each such argument's parameter is variant, else by
+/// `Nothing` and `Any` (dotty's `derivedAppliedType` with `distributeArgs`, for `isLambdaSub`);
+/// `None` where that needs more than the subset.
+fn invariant_range(u: &mut Universe, t: TypeId) -> Option<(TypeId, TypeId)> {
+    if !has_skolem(u, t) {
+        return Some((t, t));
+    }
+    if let Type::Applied(tycon, args) = *u.ty(t) {
+        if has_skolem(u, tycon) || u.class_symbol(tycon).is_some_and(|c| u.is_class(c)) {
+            return None;
+        }
+        let n = u.types_of(args).len();
+        let variances = u.tycon_variances(tycon, n);
+        let (mut los, mut his) = (Vec::new(), Vec::new());
+        for (i, &variance) in variances.iter().enumerate() {
+            let (lo, hi) = invariant_range(u, u.types_of(args)[i])?;
+            let (lo, hi) = match variance {
+                _ if lo == hi => (lo, hi),
+                1 => (lo, hi),
+                -1 => (hi, lo),
+                _ => return Some((NOTHING, tasty::ANY)),
+            };
+            los.push(lo);
+            his.push(hi);
+        }
+        return Some((u.intern_applied(tycon, &los), u.intern_applied(tycon, &his)));
+    }
+    if matches!(u.ty(t), Type::Bounds(..)) {
+        return None;
+    }
+    let mapped = deskolemized(u, t, 0)?;
+    match *u.ty(mapped) {
+        Type::Bounds(lo, hi) => Some((lo, hi)),
+        _ => Some((mapped, mapped)),
+    }
 }
 
 /// `t` with each skolem replaced by its type (as dotty's `TreePickler` writes it); `None` unless
