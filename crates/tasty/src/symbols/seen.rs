@@ -97,8 +97,8 @@ impl Universe {
     }
 
     /// What `this_cls.this` in class `cls` is as seen from `pre`: `pre` if it is an instance of
-    /// `this_cls`, else what it is as seen from the prefix of `pre`'s base type `cls`, in the
-    /// class enclosing `cls`; `None` to keep it.
+    /// `this_cls`, what it is as seen from `pre.package` for a package `pre`, else as seen from
+    /// the prefix of `pre`'s base type `cls`, in the class enclosing `cls`; `None` to keep it.
     fn this_seen_from(
         &mut self,
         pre: TypeId,
@@ -114,6 +114,13 @@ impl Universe {
         let widened = self.widen(pre);
         if self.derives_from(this_cls, cls) && self.base_type(widened, this_cls).is_some() {
             return Some(pre);
+        }
+        if let Type::Package(pkg) = pre_kind
+            && self.symbol(this_cls).kind != Kind::Package
+        {
+            let module = self.package_module(pkg)?;
+            let object = self.intern_type(Type::Sym(Some(pre), module));
+            return self.this_seen_from(object, cls, this_cls, depth);
         }
         if matches!(pre_kind, Type::Package(_) | Type::PackageName(_)) {
             return None;

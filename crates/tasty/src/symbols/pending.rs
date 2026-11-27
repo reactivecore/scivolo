@@ -91,6 +91,12 @@ impl Universe {
         Ok(objects)
     }
 
+    /// Finds the object `package` of package `pkg`, loading only the package objects' files.
+    pub fn package_module(&mut self, pkg: SymbolId) -> Option<SymbolId> {
+        self.package_objects(pkg).ok()?;
+        self.decls_named(pkg, nme::PACKAGE).into_iter().find(|&s| self.is_module(s))
+    }
+
     /// All declarations of `owner`, loading every file of a package.
     pub fn decls(&mut self, owner: SymbolId) -> Result<Vec<SymbolId>, Error> {
         self.load_pending(owner, |_| true)?;
