@@ -11,7 +11,7 @@ use tasty::{Type, TypeId};
 
 impl Typer<'_> {
     /// `tpt { type X = … }`: the parent, `Object` if none, refined by each member in turn; a
-    /// refinement of a member class refused.
+    /// refinement of a member class other than by bounds refused.
     pub fn typed_refined_type(
         &mut self,
         id: NodeId,
