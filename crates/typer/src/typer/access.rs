@@ -36,7 +36,7 @@ impl Typer<'_> {
     ) -> Result<(), &'static str> {
         self.check_inline_reference(sym, ctx)?;
         self.check_self_members(sym, prefix)?;
-        self.unset_local(sym, prefix)
+        self.unset_local(sym, prefix, ctx)
     }
 
     /// Checks that term `name` for `sym`, neither a qualifier nor applied to (type) arguments by
@@ -79,7 +79,7 @@ impl Typer<'_> {
     /// (dotty's `isAccessibleFrom`).
     pub fn is_selectable(&mut self, sym: SymbolId, prefix: TypeId, ctx: Ctx) -> bool {
         self.is_accessible_from(sym, Some(prefix), ctx)
-            && !(self.is_foreign_local(sym, prefix) && self.keeps_local(sym))
+            && !(self.is_foreign_local(sym, prefix, ctx) && self.keeps_local(sym))
     }
 
     /// Whether one of `syms`, members `name` of `qual_tpe`, or one of the non-private members
@@ -121,10 +121,10 @@ impl Typer<'_> {
             .collect()
     }
 
-    /// Drops `Local` from member `sym` accessed through `prefix`, not its owner's `this`, if it
-    /// may lose it.
-    fn unset_local(&mut self, sym: SymbolId, prefix: Option<TypeId>) -> Result<(), &'static str> {
-        if !prefix.is_some_and(|p| self.is_foreign_local(sym, p)) {
+    /// Drops `Local` from member `sym` accessed through `prefix`, not its owner's `this`, from
+    /// inside its access boundary, if it may lose it.
+    fn unset_local(&mut self, sym: SymbolId, prefix: Option<TypeId>, ctx: Ctx) -> Result<(), &'static str> {
+        if !prefix.is_some_and(|p| self.is_foreign_local(sym, p, ctx)) {
             return Ok(());
         }
         if self.keeps_local(sym) {
@@ -135,10 +135,15 @@ impl Typer<'_> {
         Ok(())
     }
 
-    /// Whether `Local` member `sym` is selected through `prefix`, not its owner's `this`.
-    fn is_foreign_local(&mut self, sym: SymbolId, prefix: TypeId) -> bool {
+    /// Whether `Local` member `sym` is selected through `prefix`, not its owner's `this`, from
+    /// inside its access boundary, a class: a protected one selected from a subclass is not.
+    fn is_foreign_local(&mut self, sym: SymbolId, prefix: TypeId, ctx: Ctx) -> bool {
         let Some(owner) = self.u.symbol(sym).owner else { return false };
-        self.u.symbol(sym).flags.has(tasty::tags::LOCAL) && !self.is_privileged_prefix(prefix, owner)
+        if !self.u.symbol(sym).flags.has(tasty::tags::LOCAL) || self.is_privileged_prefix(prefix, owner) {
+            return false;
+        }
+        let class_boundary = self.access_boundary(sym).is_some_and(|b| !self.u.symbol(b).kind.is_term());
+        class_boundary && self.is_within_boundary(sym, ctx)
     }
 
     /// Whether `sym` may not lose `Local` (dotty's `canBeLocal`): not a script member, a
