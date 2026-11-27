@@ -186,10 +186,11 @@ impl Typer<'_> {
         self.build().block(stats, literal, span.to_synthetic())
     }
 
-    /// The constant of `tree` converted to `pt` (dotty's `adaptToSubType` with `convertTo` and
-    /// `adaptConstant`).
+    /// The constant of the type of `tree` converted to `pt` (dotty's `adaptToSubType` with
+    /// `convertTo` and `adaptConstant`); `(1: Byte)` has none.
     pub fn converted_constant(&mut self, tree: TNodeId, pt: TypeId) -> Option<TNodeId> {
-        let value = self.constant_of(tree)?;
+        let tpe = self.tpd.get(tree).tpe?;
+        let value = self.constant_of_type(tpe)?;
         let converted = self.convert_constant(&value, pt).filter(|c| c.tag() != value.tag())?;
         let lossy = match (&value, &converted) {
             (Constant::Int(i), Constant::Float(f)) => *f as i32 != *i,
