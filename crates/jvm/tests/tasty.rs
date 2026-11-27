@@ -483,6 +483,16 @@ fn summon_from_bodies_read_from_tasty() {
     }
 }
 
+/// An enum extending `java.lang.Enum` of tests/jvm/tastylib/javaenum/lib.scala, read from its
+/// TASTy, has its values, `valueOf` and `compareTo`: use.scala prints what dotty prints (use.check).
+#[test]
+fn java_enums_read_from_tasty() {
+    if let Some(out) = lib_and_use_output("javaenum") {
+        let check = std::fs::read_to_string(root().join("tests/jvm/tastylib/javaenum/use.check"));
+        assert_eq!(out, check.expect("use.check"));
+    }
+}
+
 /// The `Fields` of the `Selectable` classes of tests/jvm/tastylib/selectablelib.jar, dotty's
 /// classes of selectablelib/, give tests/jvm/tastylib/selectablefields.scala typed field
 /// selections: `NamedTuple.From` of a case class, also under `NamedTuple.Map` with match types.
