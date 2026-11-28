@@ -50,6 +50,7 @@ impl Vm {
         self.modules.insert(name, obj);
         let me = self.threads.sched.current;
         self.threads.initializing.insert(name, (me, Vec::new()));
+        let noted = self.quotes.unsupported.is_some();
         let result = self.construct_module(name, obj);
         if let Some((_, waiters)) = self.threads.initializing.remove(&name) {
             for id in waiters {
@@ -57,7 +58,7 @@ impl Vm {
             }
         }
         match result {
-            Err(u) if self.quotes.running.is_some() => Err(self.module_failed(name, u)),
+            Err(u) if self.quotes.running.is_some() => Err(self.module_failed(name, u, noted)),
             result => result.map(|()| obj),
         }
     }

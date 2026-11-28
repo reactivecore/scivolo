@@ -612,6 +612,17 @@ fn a_module_whose_initializer_threw_in_a_macro_fails_as_a_jvm_class() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// `legacy.Legacy.stubbed` reaches a deferred file whose inner macro call fails module
+/// `legacy.Stubbed` on a stub, then catches its own access of that module: refused.
+#[test]
+fn a_module_whose_initializer_was_refused_in_a_macro_refuses_each_access() {
+    let code = "object Stubbed:\n  def main(args: Array[String]): Unit = println(legacy.Legacy.stubbed)\n";
+    let (dir, _, compiled) = compile_over_legacy("Stubbed", code);
+    let stderr = String::from_utf8_lossy(&compiled.stderr);
+    assert!(!compiled.status.success() && stderr.contains("(legacy.Sized$.size)"), "{stderr}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn a_refused_macro_expansion_names_its_reason_in_the_file_it_refuses() {
     let code = "object InFile:\n  def main(args: Array[String]): Unit = println(legacy.Legacy.refusedFile)\n";

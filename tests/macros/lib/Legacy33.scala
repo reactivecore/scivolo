@@ -116,6 +116,14 @@ object Legacy:
       catch case e: Throwable => e.getClass.getName
     Expr(List(access(Boom.x), access(Boom.x), access(Asserted.x), access(Asserted.x)).mkString(" "))
 
+  inline def stubbed: String = ${ stubbedImpl }
+  def stubbedImpl(using Quotes): Expr[String] =
+    val plain = Stubbing.plain
+    val x =
+      try Stubbed.x.toString
+      catch case e: Throwable => e.getClass.getName
+    Expr(s"$plain $x")
+
   inline def measured: Int = ${ measuredImpl }
   def measuredImpl(using Quotes): Expr[Int] =
     Expr(new Measured(new Shapes.Sized { type T = Int; def size = 3 }).n)

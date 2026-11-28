@@ -152,13 +152,18 @@ impl Vm {
     }
 
     /// Records module `name`, whose construction in a macro expansion unwound with `u`, as a JVM
-    /// a class whose static initializer threw: an `Error` is thrown unchanged, another exception
+    /// class whose static initializer threw: an `Error` is thrown unchanged, another exception
     /// as the cause of an `ExceptionInInitializerError`; later accesses throw
-    /// `NoClassDefFoundError` until `forget_modules`. A fatal VM error stays as it is.
-    pub fn module_failed(&mut self, name: GlobalId, u: Unwind) -> Unwind {
+    /// `NoClassDefFoundError` until `forget_modules`. A fatal VM error, or an unsupported feature
+    /// met in the construction (none `noted` before it), unwinds unchanged and the module is
+    /// constructed again on its next access.
+    pub fn module_failed(&mut self, name: GlobalId, u: Unwind, noted: bool) -> Unwind {
+        let Some(exc) = u.thrown().filter(|_| noted || self.quotes.unsupported.is_none()) else {
+            self.modules.remove(&name);
+            return u;
+        };
         self.quotes.failed_modules.push(name);
         self.quotes.uninitialized.insert(name);
-        let Some(exc) = u.thrown() else { return u };
         let error = match self.link_top(ERROR) {
             Ok(error) => error,
             Err(e) => return e.into(),
