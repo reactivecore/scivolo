@@ -24,6 +24,19 @@ runs:
         version: 2.1.26
         apps: ""
 
+    - uses: actions/setup-java@v5
+      if: runner.os == 'macOS'
+      with:
+        distribution: temurin
+        java-version: "21"
+
+    - name: Install scala-cli
+      if: runner.os == 'macOS'
+      shell: bash
+      run: |
+        scripts/fetch-scala-cli.sh
+        echo "$GITHUB_WORKSPACE/tmp/tools/scala-cli-1.14.0" >> "$GITHUB_PATH"
+
     - uses: Swatinem/rust-cache@v2
 
     - name: Cache library jars
