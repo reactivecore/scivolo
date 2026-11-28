@@ -36,8 +36,10 @@ impl Inlining<'_> {
         if matches!(self.tpd.tree(t), T::Import { export: false, .. }) {
             return self.enter_import(t, args, owner);
         }
-        let t = self.retype_node(t, args, owner)?;
-        if let Some(expanded) = self.expand_splice(t, owner)? {
+        let t = self.within_level(t, |i| i.retype_node(t, args, owner))?;
+        if self.staging == 0
+            && let Some(expanded) = self.expand_splice(t, owner)?
+        {
             return Ok(expanded);
         }
         let adaptable = matches!(
@@ -175,15 +177,6 @@ impl Inlining<'_> {
             }
             _ => Err((span, "inline body with a label")),
         }
-    }
-
-    /// Whether `t` refers to an inline value local to a method.
-    pub fn is_local_inline_val(&self, t: TNodeId) -> bool {
-        self.tpd.sym(t).is_some_and(|s| {
-            let sym = self.u.symbol(s);
-            let local = sym.owner.is_some_and(|o| self.u.symbol(o).kind.is_term());
-            sym.kind == tasty::Kind::Val && sym.flags.has(tasty::tags::INLINE) && local
-        })
     }
 
     /// `t` retyped, with every inline call in it expanded if `force`.
