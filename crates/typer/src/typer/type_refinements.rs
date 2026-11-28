@@ -36,9 +36,18 @@ impl Typer<'_> {
         }
     }
 
+    /// Finds the first of type refinements `items`, all typed, whose lower bound does not conform
+    /// to its upper bound, as `type F >: String <: Int`.
+    pub fn conflicting_refinement(&mut self, items: &[NodeId]) -> Option<NodeId> {
+        items.iter().copied().find(|r| {
+            let Some(&sym) = self.syms.by_tree.get(r) else { return false };
+            let info = self.u.info(sym);
+            self.u.bounds(info).is_some_and(|(lo, hi)| !self.u.is_subtype(lo, hi))
+        })
+    }
+
     /// Sets the info of refinement member `sym` from its right-hand side in `r` and checks it
-    /// for cycles; `Err` for an unsupported type, an alias referring to itself or conflicting
-    /// bounds.
+    /// for cycles; `Err` for an unsupported type or an alias referring to itself.
     fn refinement_info(&mut self, sym: SymbolId, r: NodeId, ctx: Ctx) -> Result<(), &'static str> {
         let Tree::TypeDef { rhs, .. } = *self.ast.tree(r) else { unreachable!("a type refinement") };
         let info = self.type_def_info(rhs, Ctx { owner: sym, ..ctx });
@@ -49,11 +58,6 @@ impl Typer<'_> {
         };
         if self.aliases_itself(sym, info) {
             return Err("refinement alias referring to itself");
-        }
-        if let Some((lo, hi)) = self.u.bounds(info)
-            && !self.u.is_subtype(lo, hi)
-        {
-            return Err("refinement with conflicting bounds");
         }
         self.u.set_info(sym, info);
         self.check_non_cyclic(sym, info, r);

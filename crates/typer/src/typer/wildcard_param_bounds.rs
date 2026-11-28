@@ -12,6 +12,22 @@ enum Approx {
     Range(TypeId, TypeId),
 }
 
+impl Approx {
+    /// Gives the lower limit of the range, or the type.
+    fn lower(&self) -> TypeId {
+        match *self {
+            Approx::Type(t) | Approx::Range(t, _) => t,
+        }
+    }
+
+    /// Gives the upper limit of the range, or the type.
+    fn upper(&self) -> TypeId {
+        match *self {
+            Approx::Type(t) | Approx::Range(_, t) => t,
+        }
+    }
+}
+
 /// The class type `applied` to wildcards, its parameters `params`, and the parameter `p` whose
 /// bounds are mapped.
 #[derive(Clone, Copy)]
@@ -28,8 +44,10 @@ impl Typer<'_> {
     /// covariant position, as `B` in `A <: List[B]`, is its selection on that type, `C[?]#B`;
     /// another in a contravariant position becomes its lower bound, as `B` in `A <: B => Int`
     /// does, `Nothing & Any`; in an invariant one a wildcard of its bounds, as `Box[?]` for
-    /// `A <: Box[B]`. Refuses (`None`) other invariant ones, as `B` in `A <: Box[Box[B]]`, and
-    /// references in types other than applied types, intersections, unions and bounds.
+    /// `A <: Box[B]`, and a type around such a wildcard in an invariant position a wildcard up to
+    /// it, as `Box[? <: Box[?]]` for `A <: Box[Box[B]]`. Refuses (`None`) such ranges in wildcards
+    /// of contra- or invariant positions, intersections and unions, and references in types other than
+    /// applied class types, intersections, unions and bounds.
     pub fn param_info_seen_from_wildcards(
         &mut self,
         p: SymbolId,
@@ -66,26 +84,63 @@ impl Typer<'_> {
                 }
                 return self.expand_param(q, seen.applied, variance);
             }
-            Type::Bounds(lo, hi) => Type::Bounds(ty(self, lo, -variance)?, ty(self, hi, variance)?),
+            Type::Bounds(lo, hi) => {
+                let (lo, hi) =
+                    (self.approximate(lo, seen, -variance)?, self.approximate(hi, seen, variance)?);
+                match (lo, hi) {
+                    (Approx::Type(lo), Approx::Type(hi)) => Type::Bounds(lo, hi),
+                    (lo, hi) if variance > 0 => Type::Bounds(lo.lower(), hi.upper()),
+                    _ => return None,
+                }
+            }
             Type::And(a, b) => Type::And(ty(self, a, variance)?, ty(self, b, variance)?),
             Type::Or(a, b, soft) => Type::Or(ty(self, a, variance)?, ty(self, b, variance)?, soft),
-            Type::Applied(tycon, args) => {
-                let c = self.u.class_symbol(tycon)?;
-                let tparams = self.u.type_params(c);
-                let mut mapped = Vec::new();
-                for (i, a) in self.u.types_of(args).to_vec().into_iter().enumerate() {
-                    let v = tparams.get(i).map_or(0, |&q| self.u.symbol(q).variance());
-                    mapped.push(match self.approximate(a, seen, variance * v)? {
-                        Approx::Type(a) => a,
-                        Approx::Range(lo, hi) if variance > 0 => self.u.intern_type(Type::Bounds(lo, hi)),
-                        Approx::Range(..) => return None,
-                    });
-                }
-                Type::Applied(tycon, self.u.intern_types(&mapped))
-            }
+            Type::Applied(tycon, args) => return self.approximate_applied(tycon, args, seen, variance),
             _ => return None,
         };
         Some(Approx::Type(self.u.intern_type(mapped)))
+    }
+
+    /// Maps the arguments `args` of class type constructor `tycon` at variance `variance`, a
+    /// wildcard at `variance` itself and another at its parameter's variance times it; with
+    /// ranges among them, as covariant a wildcard for each, else the range their co- and
+    /// contravariant limits span, else up to the type with wildcards (dotty's
+    /// `ApproximatingTypeMap.derivedAppliedType`).
+    fn approximate_applied(
+        &mut self,
+        tycon: TypeId,
+        args: tasty::TypeList,
+        seen: Seen<'_>,
+        variance: i32,
+    ) -> Option<Approx> {
+        let c = self.u.class_symbol(tycon)?;
+        let tparams = self.u.type_params(c);
+        let mut mapped = Vec::new();
+        for (i, a) in self.u.types_of(args).to_vec().into_iter().enumerate() {
+            let v = tparams.get(i).map_or(0, |&q| self.u.symbol(q).variance());
+            let at = if matches!(*self.u.ty(a), Type::Bounds(..)) { variance } else { variance * v };
+            mapped.push((self.approximate(a, seen, at)?, v));
+        }
+
+        let applied = |t: &mut Self, f: &dyn Fn(&mut Self, &Approx, i32) -> TypeId| {
+            let args: Vec<TypeId> = mapped.iter().map(|(a, v)| f(t, a, *v)).collect();
+            let args = t.u.intern_types(&args);
+            t.u.intern_type(Type::Applied(tycon, args))
+        };
+        let wildcards = |t: &mut Self, a: &Approx, _| match *a {
+            Approx::Type(a) => a,
+            Approx::Range(lo, hi) => t.u.intern_type(Type::Bounds(lo, hi)),
+        };
+        if mapped.iter().all(|(a, _)| matches!(a, Approx::Type(_))) || variance > 0 {
+            return Some(Approx::Type(applied(self, &wildcards)));
+        }
+        if mapped.iter().all(|(a, v)| matches!(a, Approx::Type(_)) || *v != 0) {
+            let lo = applied(self, &|_, a, v| if v > 0 { a.lower() } else { a.upper() });
+            let hi = applied(self, &|_, a, v| if v > 0 { a.upper() } else { a.lower() });
+            return Some(self.range(lo, hi, variance));
+        }
+        let hi = applied(self, &wildcards);
+        Some(self.range(NOTHING, hi, variance))
     }
 
     /// Approximates the reference `applied#q` at variance `variance` (≤ 0) by the bounds of `q`
@@ -110,11 +165,19 @@ impl Typer<'_> {
         if matches!(*self.u.ty(hi), Type::Lambda { .. }) {
             return None;
         }
-        Some(match variance {
+        Some(self.range(lo, hi, variance))
+    }
+
+    /// Approximates the types from `lo` to `hi` at variance `variance`: `hi` if covariant, `lo`
+    /// if contravariant, `Nothing & hi` for the `Nothing` of empty bounds (not an alias or a
+    /// written `Nothing`), else the range (dotty's `ApproximatingTypeMap.range`).
+    fn range(&mut self, lo: TypeId, hi: TypeId, variance: i32) -> Approx {
+        match variance {
+            v if v > 0 => Approx::Type(hi),
             0 if lo == hi => Approx::Type(lo),
             0 => Approx::Range(lo, hi),
-            _ if is(self, lo, b.nothing) => Approx::Type(self.u.intern_type(Type::And(lo, hi))),
+            _ if lo == NOTHING => Approx::Type(self.u.intern_type(Type::And(lo, hi))),
             _ => Approx::Type(lo),
-        })
+        }
     }
 }
