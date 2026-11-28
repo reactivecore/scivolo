@@ -41,6 +41,23 @@ pub fn type_mismatch(found: &str, required: &str) -> Message {
     message(7, "Type Mismatch", true, format!("Found:    {found}\nRequired: {required}"))
 }
 
+/// `DoesNotConformToBound` for a type argument shown as `arg` outside its `which` bound, `upper`
+/// or `lower`, shown as `bound`.
+pub fn does_not_conform_to_bound(arg: &str, which: &str, bound: &str) -> Message {
+    message(
+        57,
+        "Type Mismatch",
+        true,
+        format!("Type argument {arg} does not conform to {which} bound {bound}"),
+    )
+}
+
+/// `UnreducibleApplication` for the higher-kinded type shown as `tycon` applied to wildcards.
+pub fn unreducible_application(tycon: &str) -> Message {
+    let text = format!("unreducible application of higher-kinded type {tycon} to wildcard arguments");
+    message(43, "Type", true, text)
+}
+
 /// `CannotExtendJavaEnum` for a class shown with its kind as `class`, e.g. `class E`.
 pub fn cannot_extend_java_enum(class: &str) -> Message {
     message(

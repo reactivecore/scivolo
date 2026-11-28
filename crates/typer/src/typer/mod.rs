@@ -12,6 +12,7 @@ mod and_members;
 mod and_or_types;
 mod annotated;
 mod anon_classes;
+mod applied_type_checks;
 mod apply;
 mod apply_insertion;
 pub use tasty::approx;

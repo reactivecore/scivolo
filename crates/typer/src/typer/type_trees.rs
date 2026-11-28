@@ -16,6 +16,7 @@ impl Typer<'_> {
     pub fn typed_type(&mut self, id: NodeId, ctx: Ctx) -> TNodeId {
         let typed = self.typed_type_tree(id, ctx);
         self.share_typed_in_place(id, typed);
+        self.check_params_not_completing(id, typed);
         typed
     }
 
@@ -78,7 +79,7 @@ impl Typer<'_> {
                     && self
                         .tpd
                         .sym(tpt)
-                        .is_some_and(|s| self.u.full_name(s).starts_with("scala.compiletime.ops."))
+                        .is_some_and(|s| self.u.full_name(s).starts_with(crate::defn::COMPILETIME_OPS))
                     && !self.folds(tycon, &arg_types)
                 {
                     return self.unsupported(id, "compile-time operation type");
@@ -107,6 +108,7 @@ impl Typer<'_> {
                     && let Some(s) = self.u.sym_of(tycon)
                     && self.u.symbol(s).kind == Kind::Type
                     && self.syms.flags.contains_key(&s)
+                    && !self.is_unreducible_wild(tycon, &arg_types)
                 {
                     if !self.reduces_with_wildcards(s) {
                         return self.unsupported(id, "parameterized type alias applied to a wildcard");

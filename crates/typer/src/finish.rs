@@ -50,6 +50,7 @@ impl Units {
         self.note(&mut typer);
         if let Some(root) = self.kept_root(&mut typer, typed, files) {
             typer.check_variances(root);
+            typer.check_applied_types(root);
             self.note(&mut typer);
         }
         let expanded = (!self.typer_only).then(|| self.expand(&mut typer, (typed, files), &mut pickles));

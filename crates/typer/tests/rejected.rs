@@ -1459,3 +1459,77 @@ object Test {
         &[],
     );
 }
+
+#[test]
+fn type_arguments_outside_the_bounds_of_their_parameters() {
+    let upper = "Type argument Int does not conform to upper bound AnyRef";
+    check(
+        &[
+            ("type V[A <: AnyRef] = List[A]\nval v: V[Int] = List(1)\n", upper),
+            (
+                "type H[F[X] <: Seq[X]] = F[Int]\nval h: H[Option] = Some(1)\n",
+                "Type argument Option does not conform to upper bound Seq",
+            ),
+            ("class B[A <: AnyRef](a: A)\nval b: B[Int] = null\n", upper),
+            (
+                "class L[A >: Int]\nval l: L[String] = null\n",
+                "Type argument String does not conform to lower bound Int",
+            ),
+        ],
+        &[
+            "class C[A <: C[A]]\nclass D extends C[D]\nval c: C[D] = new D\n",
+            "type V[A <: AnyRef] = List[A]\nval v: V[String] = Nil\n",
+            "class B[A <: AnyRef]\nval b: B[?] = null\nval n: B[Nothing] = null\n",
+            "type H[F[X] <: Seq[X]] = F[Int]\nval h: H[List] = Nil\n",
+            "class L[A >: Int]\nval l: L[Any] = null\n",
+            "class B[A <: AnyRef]\ndef f(x: Any) = x match\n  case _: B[Int] @unchecked => 1\n  case _ => 2\n",
+            "class O { type T; class I[A <: T] }\ndef g(o: O { type T = String }): o.I[String] = null\n",
+        ],
+    );
+}
+
+#[test]
+fn higher_kinded_abstract_types_applied_to_wildcards() {
+    let error = "unreducible application of higher-kinded type";
+    check(
+        &[
+            ("type W[G[_], F[_] <: G[?], X] = F[X]\n", error),
+            ("def f[F[_]](x: F[?]) = x\n", error),
+            ("trait X { type G[A]; val g: G[?] }\n", error),
+        ],
+        &["type W[G[_], F[_] <: G[Int], X] = F[X]\n", "def f[F[_]](x: F[Int]) = x\n"],
+    );
+}
+
+#[test]
+fn type_definitions_referring_to_themselves_in_their_parameter_bounds() {
+    check(
+        &[
+            ("type T = [A <: T] =>> Int\n", "Cyclic reference involving type T"),
+            ("type U[A <: U[Int]] = Int\n", "Cyclic reference involving type U"),
+            ("type U[A >: U[Int]] = Int\n", "Cyclic reference involving type U"),
+            ("type U[A <: Option[U[Int]]] = Int\n", "Cyclic reference involving type U"),
+            ("trait X { type U[A <: U[Int]] }\n", "Cyclic reference involving type U"),
+        ],
+        &["type U[A <: Comparable[A]] = Int\n", "class C[A <: C[A]]\n"],
+    );
+}
+
+#[test]
+fn bounds_and_wildcard_errors_are_at_dottys_positions() {
+    let cases = [
+        ("type U[A <: U[Int]] = Int\n", "U[Int]", 46),
+        ("type T = [A <: T] =>> Int\n", "T] =>>", 46),
+        ("class B[A <: AnyRef]\nval b: B[Int] = null\n", "Int]", 57),
+    ];
+    for (text, at, code) in cases {
+        let Some(Err(Fallback::Errors(d))) = typed(text) else {
+            assert!(universe().is_none(), "no errors for {text}");
+            return;
+        };
+        let first = d.unique()[0];
+        let point = text.find(at).expect("the point") as u32;
+        assert_eq!(first.id.map(|id| id.code), Some(code), "{text}");
+        assert_eq!((first.start, first.end, first.offset), (point, point, Some(point)), "{text}");
+    }
+}
