@@ -155,7 +155,8 @@ fn cleared_weak_references_are_enqueued() {
     std::fs::create_dir_all(&dir).unwrap();
     let source = dir.join("weakqueue.scala");
     std::fs::write(&source, WEAK_QUEUE).unwrap();
-    let out = Command::new(env!("CARGO_BIN_EXE_scivolo")).arg(&source).env("SCIVOLO_NO_SNAPSHOT", "1").output();
+    let out =
+        Command::new(env!("CARGO_BIN_EXE_scivolo")).arg(&source).env("SCIVOLO_NO_SNAPSHOT", "1").output();
     let out = out.unwrap();
     let (stderr, stdout) = (String::from_utf8_lossy(&out.stderr), String::from_utf8_lossy(&out.stdout));
     if stderr.contains(MISSING_LIBRARIES) {

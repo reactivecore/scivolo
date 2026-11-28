@@ -127,3 +127,35 @@ impl Vm {
         ITable { mask: placed.mask, shift: placed.shift, slots: addr }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The slot `_Class.classIs` finds trait `i` in, probing from the start slot of its flags' key.
+    fn lookup(p: &Placement, keys: &[i32], i: usize) -> Option<usize> {
+        let mut pos = ((keys[i] & 0xff_ffff) >> p.shift) & p.mask;
+        for _ in 0..=p.mask {
+            match p.slots[pos as usize] {
+                Some(t) if t == i => return Some(pos as usize),
+                None => return None,
+                _ => pos = (pos + 1) & p.mask,
+            }
+        }
+        None
+    }
+
+    #[test]
+    fn traits_whose_keys_agree_in_24_bits_are_found() {
+        let names = ["T7K143183", "T7K235055", "T7K614609", "T7K791564"];
+        let keys: Vec<i32> = names.iter().map(|n| trait_key(n)).collect();
+        assert!(keys.iter().all(|k| k & 0xff_ffff == keys[0] & 0xff_ffff));
+        let placed = placement(&keys);
+        assert_eq!((placed.mask, placed.shift), (7, 0));
+        for i in 0..keys.len() {
+            assert!(lookup(&placed, &keys, i).is_some(), "trait {i}");
+        }
+        let three = placement(&keys[..3]);
+        assert_eq!(three.slots.iter().flatten().count(), 3);
+    }
+}
