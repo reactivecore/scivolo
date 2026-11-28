@@ -490,9 +490,19 @@ fn javalib_classes_extending_jdk_stub_classes_have_unstable_constructors() {
     assert!(!stable, "Site's constructor is not stable");
 }
 
-/// Whether class `class` of package `package`, compiled from `source` in javalib's build, has a
-/// stable constructor; none without the library.
-fn javalib_constructor_is_stable(source: &str, package: &str, class: &str) -> Option<bool> {
+/// javalib 0.5.13's sources call `Duration.toNanos` and scala-library's `BoxesRunTime`, which the
+/// JDK stubs declare.
+#[test]
+fn javalib_sources_see_duration_to_nanos_and_boxes_run_time() {
+    let source = "package java.lang\nobject Uses {\n  \
+                  def nanos(d: java.time.Duration): scala.Long = d.toNanos()\n  \
+                  def boxed(b: scala.Boolean): AnyRef = scala.runtime.BoxesRunTime.boxToBoolean(b)\n}";
+    javalib_compiled(source);
+}
+
+/// The universe that compiled `source` in javalib's build, panicking on a refusal; none without
+/// the library.
+fn javalib_compiled(source: &str) -> Option<Universe> {
     let mut jars = jars()?;
     let jdk = jars.len()..jars.len() + 1;
     jars.push(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../libs/jdk-stubs.jar"));
@@ -501,6 +511,13 @@ fn javalib_constructor_is_stable(source: &str, package: &str, class: &str) -> Op
     u.set_jdk_jars(jdk);
     u.set_javalib_sources();
     lower::compile(&mut u, &source, &[]).map_err(|r| r.what).unwrap();
+    Some(u)
+}
+
+/// Whether class `class` of package `package`, compiled from `source` in javalib's build, has a
+/// stable constructor; none without the library.
+fn javalib_constructor_is_stable(source: &str, package: &str, class: &str) -> Option<bool> {
+    let mut u = javalib_compiled(source)?;
     let class = u.package(package).and_then(|p| u.decl(p, class).ok()).unwrap()[0];
     let constructor = u.decl(class, "<init>").unwrap()[0];
     Some(u.symbol(constructor).flags.has(tasty::tags::STABLE))

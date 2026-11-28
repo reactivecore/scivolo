@@ -94,6 +94,17 @@ package scala.runtime {
   object MethodHandleConstants {
     @static val LAMBDA_DESERIALIZE_DESERIALIZE_LAMBDA: java.lang.invoke.MethodHandle = null
   }
+  final class BoxesRunTime
+  object BoxesRunTime {
+    @static def boxToBoolean(b: Boolean): java.lang.Boolean = null
+    @static def boxToByte(b: Byte): java.lang.Byte = null
+    @static def boxToCharacter(c: Char): java.lang.Character = null
+    @static def boxToDouble(d: Double): java.lang.Double = null
+    @static def boxToFloat(f: Float): java.lang.Float = null
+    @static def boxToInteger(i: Int): java.lang.Integer = null
+    @static def boxToLong(l: Long): java.lang.Long = null
+    @static def boxToShort(s: Short): java.lang.Short = null
+  }
 }
 
 package scala.collection.concurrent {
@@ -147,6 +158,7 @@ package java.time {
   final class Duration private () {
     def getSeconds(): Long = 0L
     def getNano(): Int = 0
+    def toNanos(): Long = 0L
   }
 
   object Duration {
