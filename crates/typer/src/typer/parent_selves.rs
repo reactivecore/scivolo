@@ -59,4 +59,16 @@ impl Typer<'_> {
             self.error_at(at, msg);
         }
     }
+
+    /// Takes the errors `check_parent_selves` noted from the `noted`-th on, and reports them if no
+    /// error was reported from diagnostic `reported` on, as after typing the code of `typeChecks`.
+    pub fn report_parent_self_errors_since(&mut self, noted: usize, reported: usize) {
+        let noted: Vec<_> = self.parent_self_errors.drain(noted..).collect();
+        if self.diags.items[reported..].iter().any(|d| d.level == syntax::diag::Level::Error) {
+            return;
+        }
+        for (at, msg) in noted {
+            self.error_at(at, msg);
+        }
+    }
 }
