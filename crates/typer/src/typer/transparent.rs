@@ -101,7 +101,7 @@ impl Typer<'_> {
         let mut found = false;
         self.u.map_type(t, &mut |u, part| {
             if let Some(s) = u.sym_of(part) {
-                found |= u.full_name(s).starts_with("scala.compiletime.ops.");
+                found |= u.full_name(s).starts_with(crate::defn::COMPILETIME_OPS);
             }
             None
         });

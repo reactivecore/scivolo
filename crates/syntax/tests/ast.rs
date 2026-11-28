@@ -6,6 +6,7 @@ use syntax::ast::modifiers::{Mod, ModKind, Modifiers};
 use syntax::ast::print::Printer;
 use syntax::ast::{Ast, Span, TName, Tree};
 use syntax::names::Names;
+use syntax::source::SourceFile;
 
 fn show(ast: &Ast, names: &Names, id: syntax::ast::NodeId) -> String {
     let mut p = Printer { ast, names, out: String::new() };
@@ -57,4 +58,16 @@ fn definitions_print_their_modifiers() {
         show(&ast, &names, val),
         "(ValDef 0..10@9 (Mods [private[this] lazy] [] [ (Lazy 0..4@0)]) t:x (TypeTree 0..0) _)"
     );
+}
+
+#[test]
+fn lines_count_from_the_start_of_each_source() {
+    let mut ast = Ast::default();
+    ast.add_lines(&SourceFile::new("a.scala", "a\nb\n"));
+    let mark = ast.mark();
+    ast.add_lines(&SourceFile::new("b.scala", "c\nd\ne"));
+    ast.shift_spans(mark, 10);
+    assert_eq!(ast.line(2, 0), Some(2));
+    assert_eq!(ast.line(10, 10), Some(1));
+    assert_eq!(ast.line(14, 10), Some(3));
 }
