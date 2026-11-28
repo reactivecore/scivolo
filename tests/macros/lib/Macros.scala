@@ -812,3 +812,20 @@ object Inherited:
     def show(a: A): String
   given Shows[Pair] with
     def show(a: Pair): String = a.x.toString
+
+trait HasInner:
+  object Inner:
+    def v: Int = 1
+  val plain: Int = 2
+trait AbstractFirst:
+  def first: Int
+  def first(i: Int): Int
+trait ConcreteFirst:
+  def first: Int = 1
+  def first(i: Int): Int = i
+
+object InheritsInner extends HasInner, ConcreteFirst, AbstractFirst:
+  object Own
+  def viaObject: Int = InheritsInner.first + InheritsInner.first(2) + Inner.v
+  def viaBound[T <: Seq[Int]](t: T): Int = t.head
+  def viaBoth(x: ConcreteFirst & AbstractFirst): Int = x.first + x.first(3)
