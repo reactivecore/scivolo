@@ -15,6 +15,10 @@ def kill(p):
         except OSError:
             pass
     p.wait()
+    try:
+        p.stdin.close()
+    except OSError:
+        pass
 
 
 class Server:
@@ -28,7 +32,17 @@ class Server:
     def compile(self, args, timeout):
         """The exit code (None on timeout), output and error output `java dotty.tools.dotc.Main
         ARGS` would have, all the JVM's output as error output; starts the JVM on first use and
-        again after a crash or timeout."""
+        again after a crash or timeout, and compiles once more in a fresh JVM when one that
+        compiled before crashed or exited."""
+        reused = self.p is not None
+        code, out = self.once(args, timeout)
+        if reused and self.p is None and code is not None:
+            code, out = self.once(args, timeout)
+        return code, "", out
+
+    def once(self, args, timeout):
+        """The exit code (None on timeout) and output of compiling `args` in this JVM, started if
+        not running; drops the JVM after a crash, an exit or a timeout."""
         if self.p is None:
             self.p = subprocess.Popen(self.cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                       text=True, errors="replace", start_new_session=True)
@@ -40,20 +54,21 @@ class Server:
             p.stdin.write("\t".join(map(str, args)) + "\n")
             p.stdin.flush()
             for line in p.stdout:
-                if line.startswith(END):
-                    reply = line[len(END):].split()
+                head, end, tail = line.partition(END)
+                out.append(head)
+                if end:
+                    reply = tail.split()
                     break
-                out.append(line)
         except BrokenPipeError:
             pass
         finally:
             timer.cancel()
-        if reply is None or len(reply) > 1:
+        if reply is None or len(reply) > 1 or expired.is_set():
             self.p = None
-            kill(p) if reply is None else p.wait()
+            kill(p)
         if reply is None:
-            return None if expired.is_set() else p.returncode, "", "".join(out)
-        return int(reply[0]), "", "".join(out)
+            return None if expired.is_set() else p.returncode, "".join(out)
+        return int(reply[0]), "".join(out)
 
     def stop(self):
         """Stops the JVM, if running."""

@@ -8,8 +8,9 @@ SINCE, only those changed since and those with a `.check-by-hand`, all if a file
 changed) with Scala Native 0.5.12's scala-native-ld and clang: its committed NIR and, as the whole
 class path, the jars of LINKED that `just lib-jar` wrote into tmp/lib/MODULE (`ours`) or the
 published ones (`published`). Runs the binary and compares its output with the `.check` file;
-that of a program with a `.check-by-hand` (written for the VM) and its exit code with the binary's linked against the published jars by an
-earlier `published` run ("by hand" there, "unchecked" without that run). Erases the signal address
+that of a program with a `.check-by-hand` (written for the VM) and its exit code with the
+binary's linked against the published jars by an earlier `published` run ("by hand" there,
+"unchecked" without that run). Erases the signal address
 in the output of ADDRESS_ERASED. Fails before linking when the class path holds a link or, in
 `ours`, a published jar, or the linker's own class path holds a library jar. Retries a link at
 most LINK_ATTEMPTS times while it fails with one of SPURIOUS and reports the retries. Writes
@@ -42,7 +43,7 @@ ADDRESS_ERASED = {"overflow"}
 # The line of a run log giving the exit code.
 EXIT = "--- exit "
 # The files whose change can change the outcome of a `published` link of any program.
-LINK_INPUTS = {"scripts/lib-link.py", "scripts/native_modules.py", "ci/Dockerfile"}
+LINK_INPUTS = {"scripts/lib-link.py", "scripts/native_modules.py", "scripts/fetch-libs.sh", "ci/Dockerfile"}
 
 
 def class_path(mode):
