@@ -15,10 +15,15 @@ use tasty::{Type, TypeId, Universe};
 /// - a package object selected on that path, as `scala.math.package` in `scala.math.package.Pi`,
 ///   and a member of a package or package object through it;
 /// - an identifier through the path recorded for it, as `duration` imported from
-///   `scala.concurrent`.
+///   `scala.concurrent`;
+/// - an applied type tree with its type constructor and arguments so, as
+///   `Option[scala.concurrent.duration.Duration]`.
 ///
 /// `None` for a tree whose type has no such package.
 pub fn package_path_type(u: &mut Universe, tpd: &Tpd, t: TNodeId) -> Option<TypeId> {
+    if let T::AppliedTypeTree { tpt, args } = *tpd.tree(t) {
+        return applied_path_type(u, tpd, t, (tpt, tpd.items(args)));
+    }
     let &T::Select { qualifier, .. } = tpd.tree(t) else { return tpd.path_type(t) };
     let (tpe, qual_tpe) = (tpd.get(t).tpe?, tpd.get(qualifier).tpe?);
     let path = package_path_type(u, tpd, qualifier);
@@ -40,4 +45,33 @@ pub fn package_path_type(u: &mut Universe, tpd: &Tpd, t: TNodeId) -> Option<Type
         }
         _ => None,
     }
+}
+
+/// The path type of applied type tree `t` of type constructor `parts.0` and arguments `parts.1`
+/// whose type is `tycon[args]` of their types; `None` if no part has a path type.
+fn applied_path_type(
+    u: &mut Universe,
+    tpd: &Tpd,
+    t: TNodeId,
+    parts: (TNodeId, &[TNodeId]),
+) -> Option<TypeId> {
+    let Type::Applied(tycon, args) = *u.ty(tpd.get(t).tpe?) else { return None };
+    let (tpt, arg_trees) = parts;
+    let args = u.types_of(args).to_vec();
+    let typed_as = |tree: TNodeId, tpe: TypeId| tpd.get(tree).tpe == Some(tpe);
+    if !typed_as(tpt, tycon)
+        || arg_trees.len() != args.len()
+        || !arg_trees.iter().zip(&args).all(|(&a, &t)| typed_as(a, t))
+    {
+        return None;
+    }
+
+    let tycon_path = package_path_type(u, tpd, tpt);
+    let arg_paths: Vec<Option<TypeId>> = arg_trees.iter().map(|&a| package_path_type(u, tpd, a)).collect();
+    if tycon_path.is_none() && arg_paths.iter().all(Option::is_none) {
+        return None;
+    }
+    let args: Vec<TypeId> = arg_paths.iter().zip(&args).map(|(p, &a)| p.unwrap_or(a)).collect();
+    let args = u.intern_types(&args);
+    Some(u.intern_type(Type::Applied(tycon_path.unwrap_or(tycon), args)))
 }

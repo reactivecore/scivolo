@@ -19,3 +19,7 @@ object PackagePaths:
   val j = termTypeStructure(_root_.scala.concurrent.duration.Duration)
   val k = termTypeStructure(Nil)
   val l = forwarded(duration.Duration.Zero)
+  val m = typeStructure[scala.concurrent.duration.Duration]
+  val n = typeStructure[duration.Duration]
+  val o = typeStructure[_root_.scala.collection.immutable.List[Int]]
+  val p = typeStructure[Option[scala.concurrent.duration.Duration]]

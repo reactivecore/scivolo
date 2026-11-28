@@ -115,6 +115,14 @@ pub fn replace_param(
     arg_span: &FxHashMap<SymbolId, Span>,
     t: TNodeId,
 ) -> Option<TNodeId> {
+    if let T::TypeTree { inferred } = *i.tpd.tree(t) {
+        let tpe = i.tpd.get(t).tpe?;
+        let Type::Sym(None, s) = *i.u.ty(tpe) else { return None };
+        let (&bound, &path) = (binding.get(&s)?, path_types.get(&s)?);
+        let tree = i.tpd.node(T::TypeTree { inferred }, i.tpd.span(t), Some(bound), None);
+        i.tpd.set_path_type(tree, path);
+        return Some(tree);
+    }
     let T::Ident { name } = *i.tpd.tree(t) else { return None };
     let s = i.tpd.sym(t)?;
     let &bound = binding.get(&s)?;
@@ -123,14 +131,17 @@ pub fn replace_param(
         return Some(i.tpd.node(T::Ident { name }, i.tpd.span(t), Some(bound), sym));
     }
     let span = *arg_span.get(&s)?;
-    if name.is_type {
-        return Some(i.tpd.node(T::TypeTree { inferred: true }, span, Some(bound), None));
-    }
-    let inner = i.singleton(bound, span)?;
-    let empty = i.tpd.list(&[]);
+    let inner = match name.is_type {
+        true => i.tpd.node(T::TypeTree { inferred: true }, span, Some(bound), None),
+        false => i.singleton(bound, span)?,
+    };
     if let Some(&path) = path_types.get(&s) {
         i.tpd.set_path_type(inner, path);
     }
+    if name.is_type {
+        return Some(inner);
+    }
+    let empty = i.tpd.list(&[]);
     let tpe = i.tpd.tpe(inner);
     Some(i.tpd.node(
         T::Inlined { call: None, bindings: empty, expansion: inner },
