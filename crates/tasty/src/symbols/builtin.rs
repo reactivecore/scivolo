@@ -56,7 +56,7 @@ pub fn enter(u: &mut Universe) -> Defn {
         false => None,
     };
     let object = object.unwrap_or_else(|| synthetic(u, java_lang, "Object", Kind::Class, &[]));
-    let flags = &mut u.symbols[object.0 as usize].flags;
+    let flags = &mut u.symbols.get_mut(object).flags;
     *flags = flags.without(PRIVATE).without(PRIVATEqualified);
     let matchable_ref = u.types.intern(Type::Sym(None, matchable));
     u.parents.insert(object, vec![ANY, matchable_ref]);

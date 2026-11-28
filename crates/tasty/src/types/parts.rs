@@ -28,21 +28,25 @@ impl Binding<'_> {
 
 impl Universe {
     /// The type `t` stands for.
+    #[inline]
     pub fn ty(&self, t: TypeId) -> &Type {
         self.types().get(t)
     }
 
     /// The text of name `id`.
+    #[inline]
     pub fn name(&self, id: NameId) -> &str {
         self.types().name(id)
     }
 
     /// The types of list `list`.
+    #[inline]
     pub fn types_of(&self, list: TypeList) -> &[TypeId] {
         self.types().types_of(list)
     }
 
     /// The parameters of list `list`.
+    #[inline]
     pub fn params_of(&self, list: ParamList) -> &[(NameId, TypeId)] {
         self.types().params_of(list)
     }

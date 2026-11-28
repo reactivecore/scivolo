@@ -24,7 +24,7 @@ impl Universe {
     pub fn module_class(&mut self, module: SymbolId) -> Option<SymbolId> {
         let owner = self.symbol(module).owner?;
         let Universe { symbols, types, .. } = self;
-        let name = types.intern_joined_name(&symbols[module.0 as usize].name, MODULE_CLASS_SUFFIX);
+        let name = types.intern_joined_name(&symbols.get(module).name, MODULE_CLASS_SUFFIX);
         let beside: Vec<SymbolId> =
             self.decls_named(owner, name).into_iter().filter(|&c| self.is_class(c)).collect();
         if let [c] = beside[..] {

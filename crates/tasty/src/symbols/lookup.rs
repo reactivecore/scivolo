@@ -138,8 +138,8 @@ impl Universe {
         let Universe { by_name, symbols, types, .. } = self;
         let index = by_name.entry(owner).or_insert_with(|| {
             let mut index: FxHashMap<NameId, Vec<SymbolId>> = FxHashMap::default();
-            for &d in &symbols[owner.0 as usize].decls {
-                index.entry(types.intern_name(&symbols[d.0 as usize].name)).or_default().push(d);
+            for &d in &symbols.get(owner).decls {
+                index.entry(types.intern_name(&symbols.get(d).name)).or_default().push(d);
             }
             index
         });

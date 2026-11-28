@@ -4,6 +4,7 @@
 mod aligned;
 mod annotations;
 mod any_members;
+mod arena;
 mod base_types;
 mod bodies;
 mod builtin;
@@ -89,7 +90,7 @@ pub use table::{SYMBOL_TABLE_VERSION, symbol_table};
 
 pub struct Universe {
     library: Library,
-    symbols: Vec<Symbol>,
+    symbols: arena::Symbols,
     packages: FxHashMap<String, SymbolId>,
     /// Per package, the files not loaded yet: the file name without `.tasty`, and its path.
     pending: FxHashMap<SymbolId, Vec<(String, String)>>,
@@ -313,13 +314,15 @@ impl Universe {
         &mut self.gadt
     }
 
+    #[inline]
     pub fn symbol(&self, id: SymbolId) -> &Symbol {
-        &self.symbols[id.0 as usize]
+        self.symbols.get(id)
     }
 
     /// The id of the next symbol defined.
+    #[inline]
     pub fn next_symbol(&self) -> SymbolId {
-        SymbolId(self.symbols.len() as u32)
+        self.symbols.next_id()
     }
 
     /// The package of qualified name `name`, e.g. `scala.collection`, if the library has it.
@@ -416,6 +419,7 @@ impl Universe {
     }
 
     /// The arena of the types decoded so far.
+    #[inline]
     pub fn types(&self) -> &Types {
         &self.types
     }
@@ -488,7 +492,7 @@ impl Universe {
 
     /// The name of symbol `s`, interned.
     pub fn interned_name(&mut self, s: SymbolId) -> crate::NameId {
-        self.types.intern_name(&self.symbols[s.0 as usize].name)
+        self.types.intern_name(&self.symbols.get(s).name)
     }
 
     /// The constant type of string `text`.

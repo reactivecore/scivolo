@@ -65,7 +65,7 @@ impl Universe {
                         let mut params = params.filter(|&d| self.symbol(d).kind == Kind::TypeParam);
                         let param = params.nth(n);
                         if let Some(p) = param {
-                            self.symbols[p.0 as usize].tree = Some((file, e.tree));
+                            self.symbols.get_mut(p).tree = Some((file, e.tree));
                         }
                         param.map_or(Entered::Skipped, Entered::Merged)
                     }
@@ -94,7 +94,7 @@ impl Universe {
         let decls = self.symbol(owner).decls.iter().copied();
         let mut named = decls.filter(|&d| self.symbol(d).name == name && self.symbol(d).kind == kind);
         let Some(d) = named.next() else { return Entered::Skipped };
-        let flags = &mut self.symbols[d.0 as usize].flags;
+        let flags = &mut self.symbols.get_mut(d).flags;
         *flags = flags.without(PRIVATE).without(PRIVATEqualified);
         Entered::Merged(d)
     }

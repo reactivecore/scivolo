@@ -68,6 +68,7 @@ impl Flags {
     }
 }
 
+#[derive(Clone)]
 pub struct Symbol {
     pub name: String,
     pub kind: Kind,
