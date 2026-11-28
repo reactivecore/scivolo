@@ -7,7 +7,7 @@ Links each test program whose name contains FILTER (default: all; in `published`
 SINCE, only those changed since and those with a `.check-by-hand`, all if a file of LINK_INPUTS
 changed) with Scala Native 0.5.12's scala-native-ld and clang: its committed NIR and, as the whole
 class path, the jars of LINKED that `just lib-jar` wrote into tmp/lib/MODULE (`ours`) or the
-published ones (`published`). Runs the binary and compares its output with the `.check` file;
+published ones (`published`). Runs the binary without a core dump and compares its output with the `.check` file;
 that of a program with a `.check-by-hand` (written for the VM) and its exit code with the
 binary's linked against the published jars by an earlier `published` run ("by hand" there,
 "unchecked" without that run). Erases the signal address
@@ -22,6 +22,7 @@ import concurrent.futures
 import os
 import queue
 import re
+import resource
 import subprocess
 import sys
 
@@ -42,6 +43,8 @@ SPURIOUS, LINK_ATTEMPTS = lib.SPURIOUS, lib.LINK_ATTEMPTS
 ADDRESS_ERASED = {"overflow"}
 # The line of a run log giving the exit code.
 EXIT = "--- exit "
+# Bytes of core file a linked program may write: Linux writes none, also not to a `core_pattern` pipe.
+CORE_LIMIT = 1
 # The files whose change can change the outcome of a `published` link of any program.
 LINK_INPUTS = {"scripts/lib-link.py", "scripts/native_modules.py", "scripts/fetch-libs.sh", "ci/Dockerfile"}
 
@@ -78,7 +81,8 @@ def link_run(name, jars, workdirs, out):
         return "link failed", failed, retries
     try:
         r = subprocess.run([str(out / "bin" / name)], cwd=PROGRAMS / name, stdout=subprocess.PIPE,
-                           stderr=subprocess.STDOUT, text=True, errors="replace", timeout=TIMEOUT)
+                           stderr=subprocess.STDOUT, text=True, errors="replace", timeout=TIMEOUT,
+                           preexec_fn=no_core_dump)
     except subprocess.TimeoutExpired:
         return "timeout", "", retries
     stdout = r.stdout.rstrip()
@@ -99,6 +103,11 @@ def link_run(name, jars, workdirs, out):
     if r.stdout.rstrip("\n") != check.read_text(errors="replace").rstrip("\n"):
         return "wrong output", "", retries
     return "passed", "", retries
+
+
+def no_core_dump():
+    """Sets this process's core file size limit to CORE_LIMIT."""
+    resource.setrlimit(resource.RLIMIT_CORE, (CORE_LIMIT, CORE_LIMIT))
 
 
 def changed(since):
