@@ -9,7 +9,7 @@ use syntax::ast::{NodeId, TName};
 use tasty::{Kind, SymbolId};
 
 impl Typer<'_> {
-    /// A reference desugaring made to the library symbol of full name `sym`: a type tree for a
+    /// Types a reference desugaring made to the library symbol of full name `sym`: a type tree for a
     /// type (dotty's `TypeTree(sym.typeRef)`), else an identifier of its simple name (`ref(sym)`).
     pub fn typed_full_ref(&mut self, id: NodeId, sym: TName, ctx: Ctx) -> TNodeId {
         let full = self.text(sym.name).to_owned();

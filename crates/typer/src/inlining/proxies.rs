@@ -116,8 +116,7 @@ pub fn replace_param(
     t: TNodeId,
 ) -> Option<TNodeId> {
     if let T::TypeTree { inferred } = *i.tpd.tree(t) {
-        let tpe = i.tpd.get(t).tpe?;
-        let Type::Sym(None, s) = *i.u.ty(tpe) else { return None };
+        let Type::Sym(None, s) = *i.u.ty(i.tpd.get(t).tpe?) else { return None };
         let (&bound, &path) = (binding.get(&s)?, path_types.get(&s)?);
         let tree = i.tpd.node(T::TypeTree { inferred }, i.tpd.span(t), Some(bound), None);
         i.tpd.set_path_type(tree, path);
@@ -141,14 +140,9 @@ pub fn replace_param(
     if name.is_type {
         return Some(inner);
     }
-    let empty = i.tpd.list(&[]);
-    let tpe = i.tpd.tpe(inner);
-    Some(i.tpd.node(
-        T::Inlined { call: None, bindings: empty, expansion: inner },
-        i.tpd.span(t),
-        Some(tpe),
-        None,
-    ))
+    let (empty, tpe) = (i.tpd.list(&[]), i.tpd.tpe(inner));
+    let inlined = T::Inlined { call: None, bindings: empty, expansion: inner };
+    Some(i.tpd.node(inlined, i.tpd.span(t), Some(tpe), None))
 }
 
 impl Inlining<'_> {

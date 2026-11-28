@@ -48,7 +48,8 @@ pub fn package_path_type(u: &mut Universe, tpd: &Tpd, t: TNodeId) -> Option<Type
 }
 
 /// The path type of applied type tree `t` of type constructor `parts.0` and arguments `parts.1`
-/// whose type is `tycon[args]` of their types; `None` if no part has a path type.
+/// whose type is `tycon[args]` of the arguments' types, the constructor's path only where its
+/// tree has type `tycon` (not for an alias as `List`); `None` if no part has a path type.
 fn applied_path_type(
     u: &mut Universe,
     tpd: &Tpd,
@@ -59,14 +60,11 @@ fn applied_path_type(
     let (tpt, arg_trees) = parts;
     let args = u.types_of(args).to_vec();
     let typed_as = |tree: TNodeId, tpe: TypeId| tpd.get(tree).tpe == Some(tpe);
-    if !typed_as(tpt, tycon)
-        || arg_trees.len() != args.len()
-        || !arg_trees.iter().zip(&args).all(|(&a, &t)| typed_as(a, t))
-    {
+    if arg_trees.len() != args.len() || !arg_trees.iter().zip(&args).all(|(&a, &t)| typed_as(a, t)) {
         return None;
     }
 
-    let tycon_path = package_path_type(u, tpd, tpt);
+    let tycon_path = typed_as(tpt, tycon).then(|| package_path_type(u, tpd, tpt)).flatten();
     let arg_paths: Vec<Option<TypeId>> = arg_trees.iter().map(|&a| package_path_type(u, tpd, a)).collect();
     if tycon_path.is_none() && arg_paths.iter().all(Option::is_none) {
         return None;
