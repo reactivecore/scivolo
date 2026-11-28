@@ -5,11 +5,10 @@ Usage: scripts/lib-link.py ours|published [FILTER] [SINCE]
 
 Links each test program whose name contains FILTER (default: all; in `published` with commit
 SINCE, only those changed since and those with a `.check-by-hand`, all if a file of LINK_INPUTS
-changed) with Scala Native 0.5.12's
-scala-native-ld and clang: its committed NIR and, as the whole class path, the jars of LINKED that
-`just lib-jar` wrote into tmp/lib/MODULE (`ours`) or the published ones (`published`). Runs the
-binary with a stack of STACK_LIMIT and compares its output with the `.check` file; that of a program with a `.check-by-hand`
-(written for the VM) and its exit code with the binary's linked against the published jars by an
+changed) with Scala Native 0.5.12's scala-native-ld and clang: its committed NIR and, as the whole
+class path, the jars of LINKED that `just lib-jar` wrote into tmp/lib/MODULE (`ours`) or the
+published ones (`published`). Runs the binary and compares its output with the `.check` file;
+that of a program with a `.check-by-hand` (written for the VM) and its exit code with the binary's linked against the published jars by an
 earlier `published` run ("by hand" there, "unchecked" without that run). Erases the signal address
 in the output of ADDRESS_ERASED. Fails before linking when the class path holds a link or, in
 `ours`, a published jar, or the linker's own class path holds a library jar. Retries a link at
@@ -22,7 +21,6 @@ import concurrent.futures
 import os
 import queue
 import re
-import resource
 import subprocess
 import sys
 
@@ -46,8 +44,6 @@ LINK_ATTEMPTS = 5
 ADDRESS_ERASED = {"overflow"}
 # The line of a run log giving the exit code.
 EXIT = "--- exit "
-# Bytes of stack a linked program runs with, Linux's default, whatever the runner's limit.
-STACK_LIMIT = 8 << 20
 # The files whose change can change the outcome of a `published` link of any program.
 LINK_INPUTS = {"scripts/lib-link.py", "scripts/native_modules.py", "ci/Dockerfile"}
 
@@ -84,8 +80,7 @@ def link_run(name, jars, workdirs, out):
         return "link failed", failed, retries
     try:
         r = subprocess.run([str(out / "bin" / name)], cwd=PROGRAMS / name, stdout=subprocess.PIPE,
-                           stderr=subprocess.STDOUT, text=True, errors="replace", timeout=TIMEOUT,
-                           preexec_fn=limit_stack)
+                           stderr=subprocess.STDOUT, text=True, errors="replace", timeout=TIMEOUT)
     except subprocess.TimeoutExpired:
         return "timeout", "", retries
     stdout = r.stdout.rstrip()
@@ -106,13 +101,6 @@ def link_run(name, jars, workdirs, out):
     if r.stdout.rstrip("\n") != check.read_text(errors="replace").rstrip("\n"):
         return "wrong output", "", retries
     return "passed", "", retries
-
-
-def limit_stack():
-    """Sets this process's stack limit to STACK_LIMIT, below a lower hard limit."""
-    _, hard = resource.getrlimit(resource.RLIMIT_STACK)
-    limit = STACK_LIMIT if hard == resource.RLIM_INFINITY else min(STACK_LIMIT, hard)
-    resource.setrlimit(resource.RLIMIT_STACK, (limit, hard))
 
 
 def changed(since):
