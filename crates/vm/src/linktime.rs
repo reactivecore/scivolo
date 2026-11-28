@@ -5,6 +5,9 @@ use crate::{Vm, VmError};
 use nir::{Bin, Comp, Cond, GlobalId, StrId, Val};
 use rustc_hash::FxHashMap;
 
+/// The Scala Native version whose libraries the VM runs (`LinktimeInfo.runtimeVersion`).
+pub const RUNTIME_VERSION: &str = "0.5.12";
+
 const PREFIX: &str = "scala.scalanative.meta.linktimeinfo.";
 const MULTITHREADING: &str = "scala.scalanative.meta.linktimeinfo.isMultithreadingEnabled";
 
@@ -36,7 +39,7 @@ pub fn property(name: &str) -> Option<Prop> {
         | "debugMetadata.generateFunctionSourcePositions" => Prop::Bool(false),
         "releaseMode" | "isWeakReferenceSupported" | "isMultithreadingEnabled" => Prop::Bool(true),
         "contendedPaddingWidth" => Prop::Int(64),
-        "runtimeVersion" => Prop::Str("0.5.12"),
+        "runtimeVersion" => Prop::Str(RUNTIME_VERSION),
         "garbageCollector" => Prop::Str("immix"),
         "enabledSanitizer" => Prop::Str(""),
         "target.env" => Prop::Str(if DARWIN { "unknown" } else { "gnu" }),

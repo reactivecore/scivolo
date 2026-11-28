@@ -495,6 +495,37 @@ fn use_output(dir: &str, out: &Path, lib: &Path) -> Option<String> {
     Some(String::from_utf8_lossy(&run.stdout).into_owned())
 }
 
+/// The quotes of the inline methods of tests/jvm/tastylib/libquotes/lib.scala, read from its
+/// TASTy, inline into use.scala with their splices and inline calls kept, and pickle with
+/// lib.scala as their source: the quote of `plusOne` in `IncImpl$.class` is use.quotes, dotty's,
+/// from `scala-cli --power compile -S 3.9.0 --workspace . -O -sourceroot -O $PWD` of lib.scala,
+/// then use.scala against it, at the repository's root. run.scala expands the macros of
+/// use.scala read back from our TASTy (#381).
+#[test]
+fn library_quotes_with_splices_inline_and_pickle_as_dotty_s() {
+    let (dir, out) = ("libquotes", root().join("tmp/jvm-test/libquotes"));
+    let _ = std::fs::remove_dir_all(&out);
+    let (lib, user, main) = (out.join("lib"), out.join("use"), out.join("run"));
+    compile_fixture(dir, &lib, &[], "lib");
+    let lib_cp = lib.to_str().expect("a path");
+    compile_fixture(dir, &user, &["--cp", lib_cp], "use");
+    let ours = std::fs::read(user.join("IncImpl$.class")).expect("our class");
+    let theirs =
+        std::fs::read_to_string(root().join("tests/jvm/tastylib/libquotes/use.quotes")).expect("dotty's");
+    for quote in theirs.lines().map(str::as_bytes) {
+        assert!(ours.windows(quote.len()).any(|w| w == quote), "a quote differs from dotty's");
+    }
+    compile_fixture(dir, &main, &["--cp", lib_cp, "--cp", user.to_str().expect("a path")], "run");
+    if Command::new("java").arg("-version").output().is_err() {
+        return;
+    }
+    let library = root().join("ref/libs/scala-library-3.9.0.jar");
+    let classpath = format!("{}:{}:{}:{}", main.display(), user.display(), lib.display(), library.display());
+    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "Run"]).output().expect("java");
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    assert_eq!(String::from_utf8_lossy(&run.stdout), "52\n");
+}
+
 /// The macros of tests/jvm/tastylib/macrodefs/lib.scala pickle their splices and quotes as
 /// `SPLICE` and `QUOTE` trees, as does the inline method of `Quoting`, and the types of `Impl`
 /// share `scala.quoted` as dotty does: `Mac.tasty`, `Quoting.tasty` and `Impl.tasty` are dotty's,

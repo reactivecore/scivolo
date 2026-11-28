@@ -210,6 +210,29 @@ def test = eat(food.self)\n",
 }
 
 #[test]
+fn pattern_bounds_map_wildcard_arguments_at_the_outer_variance() {
+    check(
+        &[(
+            "trait Con[-X]:
+  def take(x: X): String
+trait T3[A <: Con[? >: B], B]:
+  def a: A
+  def b: B
+def f(x: Any, y: T3[?, ?]): String = x match
+  case x: T3[a, b] => x.a.take(y.b)
+  case _ => \"none\"\n",
+            "adaptation",
+        )],
+        &["class Box[X](val x: X)
+trait W[A <: Box[? <: B], B <: Box[Int]]:
+  def a: A
+def f(x: Any): Int = x match
+  case x: W[a, b] => x.a.x.x
+  case _ => 0\n"],
+    );
+}
+
+#[test]
 fn typed_patterns_bound_by_upper_bounded_wildcards_but_at_contravariant_parameters() {
     check(
         &[
