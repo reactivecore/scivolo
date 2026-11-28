@@ -47,7 +47,7 @@ fn overloads_are_selected_by_signature() {
 #[test]
 fn local_methods_and_closures_are_read_with_their_symbols() {
     let Some(mut u) = universe() else { return };
-    let defs = inline_defs(&mut u, "scala.scalanative.runtime", "Continuations$", "break");
+    let defs = inline_defs(&mut u, "scala.scalanative.runtime", "Continuations$", "boundary");
     assert!(!defs.is_empty());
     for d in defs {
         let body = read(&mut u, d).unwrap();

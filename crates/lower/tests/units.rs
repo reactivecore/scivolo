@@ -484,10 +484,10 @@ fn javalib_classes_extending_javalib_classes_without_inits_have_stable_construct
 /// for the JDK's class file, has no stable constructor, as a class file's class is not `NoInits`.
 #[test]
 fn javalib_classes_extending_jdk_stub_classes_have_unstable_constructors() {
-    let source = "package java.lang\nclass Values extends ClassValue[Int] {\n  \
-                  def computeValue(c: Class[?]): Int = 1\n}";
-    let Some(stable) = javalib_constructor_is_stable(source, "java.lang", "Values") else { return };
-    assert!(!stable, "Values's constructor is not stable");
+    let source = "package java.lang.invoke\nclass Site extends CallSite {\n  \
+                  def getTarget(): MethodHandle = null\n}";
+    let Some(stable) = javalib_constructor_is_stable(source, "java.lang.invoke", "Site") else { return };
+    assert!(!stable, "Site's constructor is not stable");
 }
 
 /// Whether class `class` of package `package`, compiled from `source` in javalib's build, has a
