@@ -23,6 +23,17 @@ impl Universe {
         let widened = self.widen(prefix);
         self.class_symbol(widened).is_some_and(|c| c != owner && self.derives_from(c, owner))
     }
+
+    /// Determines the info of class type parameter `p` selected on `prefix`, as `Ord[?]#T`: an
+    /// alias of the argument `prefix`'s base type gives it, or a wildcard's bounds met with those
+    /// of `p` as seen from `prefix` (dotty's `argDenot`); `None` for a `this` prefix.
+    pub fn class_param_info(&mut self, prefix: TypeId, p: SymbolId) -> Option<TypeId> {
+        Some(match class_param_arg(self, p, prefix)? {
+            Meaning::Alias(a) => self.intern_type(Type::Alias(a)),
+            Meaning::Abstract(lo, hi) => self.intern_type(Type::Bounds(lo, hi)),
+            _ => return None,
+        })
+    }
 }
 
 /// What type member `name` stands for by a refinement of `prefix`'s type.

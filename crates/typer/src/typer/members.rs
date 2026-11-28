@@ -86,7 +86,7 @@ impl Typer<'_> {
                         }
                         _ => prefix
                             .and_then(|p| self.u.refinement_info(p, s))
-                            .or_else(|| super::seen_from::class_param_arg(self.u, t))
+                            .or_else(|| prefix.and_then(|p| self.u.class_param_info(p, s)))
                             .or_else(|| self.u.opaque_underlying(s, prefix))
                             .or_else(|| prefix.and_then(|p| self.u.overriding_alias(p, s)))
                             .or_else(|| prefix.and_then(|p| self.u.overriding_bounds(p, s)))
