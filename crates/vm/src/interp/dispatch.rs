@@ -33,11 +33,15 @@ fn push_traits<'a>(id: u32, traits: &impl Fn(u32) -> &'a [u32], order: &mut Vec<
 
 impl Vm {
     /// The instance of module `name`, constructed on first access; other threads wait until the
-    /// constructing thread is done.
+    /// constructing thread is done. A module whose construction fails keeps its instance, as in
+    /// Scala Native; in a macro expansion it fails as a JVM class (`module_failed`).
     pub fn module(&mut self, name: GlobalId) -> Flow<usize> {
         if let Some(&obj) = self.modules.get(&name) {
             if !self.threads.initializing.is_empty() {
                 self.await_module(name);
+            }
+            if !self.quotes.uninitialized.is_empty() && self.quotes.uninitialized.contains(&name) {
+                return self.uninitialized_module(name);
             }
             return Ok(obj);
         }
@@ -46,13 +50,17 @@ impl Vm {
         self.modules.insert(name, obj);
         let me = self.threads.sched.current;
         self.threads.initializing.insert(name, (me, Vec::new()));
+        let noted = self.quotes.unsupported.is_some();
         let result = self.construct_module(name, obj);
         if let Some((_, waiters)) = self.threads.initializing.remove(&name) {
             for id in waiters {
                 self.threads.sched.wake_if(id, crate::threads::Wait::Monitor);
             }
         }
-        result.map(|()| obj)
+        match result {
+            Err(u) if self.quotes.running.is_some() => Err(self.module_failed(name, u, noted)),
+            result => result.map(|()| obj),
+        }
     }
 
     /// Module `name`, remembered in `cell` unless a module is being constructed.

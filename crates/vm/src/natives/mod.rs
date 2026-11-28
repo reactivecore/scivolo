@@ -19,7 +19,7 @@ mod threads;
 mod unwind;
 
 pub use callback::Callbacks;
-pub use expansions::UNSUPPORTED;
+pub use expansions::{FailedModules, UNSUPPORTED};
 pub use ffi::clock;
 pub use ffi::{
     Foreign, call as call_c_function, errno, exit_immediately, load_runtime, set_errno, symbol, symbol_at,

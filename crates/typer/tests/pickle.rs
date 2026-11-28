@@ -167,8 +167,9 @@ fn secondary_constructors_refer_to_their_own_type_parameters() {
     assert_eq!(u.sym_of(info), Some(secondary));
 }
 
-/// The right-hand side of `val a` in unit `text`, quoted, pickled with positions and read back.
-fn positioned_read_back(text: &str) -> Result<Span, String> {
+/// The right-hand side of `val a` in unit `text`, quoted, pickled with positions and read back:
+/// the span of its expansion and the quote's TASTy.
+fn positioned_read_back(text: &str) -> Result<(Span, Vec<u8>), String> {
     let mut u = universe(&[]).ok_or("no library")?;
     let (mut tpd, mut names, rhss) = typed_rhss(&mut u, text, &["a"]);
     let source = SourceFile::new("t.scala", text);
@@ -179,28 +180,32 @@ fn positioned_read_back(text: &str) -> Result<Span, String> {
     let uuid_high = &Tasty::parse(&bytes).unwrap().header.uuid[8..];
     assert!(uuid_high.iter().any(|&b| b != 0), "UUID without the hash of the Positions section");
     let unit = u.root();
-    let Ok(Unpickled::Quote(q)) = quote((&mut u, &mut tpd, &mut names), bytes, unit, &[]) else {
+    let Ok(Unpickled::Quote(q)) = quote((&mut u, &mut tpd, &mut names), bytes.clone(), unit, &[]) else {
         panic!("unread")
     };
     let Tree::Inlined { expansion, .. } = *tpd.tree(q.root) else { panic!("not inlined") };
-    Ok(tpd.span(expansion).in_own_source())
+    Ok((tpd.span(expansion), bytes))
 }
 
 #[test]
 fn spans_of_typed_trees_read_back_in_utf16_units() {
     let text = "object T { val é = \"ü\"; val a = é.length + 1 }";
-    let Ok(read) = positioned_read_back(text) else { return };
+    let Ok((read, _)) = positioned_read_back(text) else { return };
+    let read = read.in_own_source();
     let start = text.find("é.length").unwrap() as u32 - 2;
     assert_eq!((read.start(), read.end()), (start, start + 12));
 }
 
+/// A quote with a library's inlined code pickles that code's spans with the library's source.
 #[test]
-fn quotes_with_a_library_s_inlined_code_refused() {
+fn quotes_with_a_library_s_inlined_code_keep_its_source() {
     if universe(&[]).is_none() {
         return;
     }
-    let read = positioned_read_back("object T { val a = assert(1 == 1) }");
-    assert_eq!(read, Err("a quote with a span in a library's source".into()));
+    let (read, bytes) = positioned_read_back("object T { val a = assert(1 == 1) }").expect("pickled");
+    assert!(read.exists() && read.without_inlined_call().is_in_other_source(), "{read:?}");
+    let source = b"Predef.scala";
+    assert!(bytes.windows(source.len()).any(|w| w == source), "no source path of Predef");
 }
 
 /// The module class `name` of package `pkg`.

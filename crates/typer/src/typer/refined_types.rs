@@ -83,6 +83,10 @@ impl Typer<'_> {
             tpe = self.u.intern_type(Type::Refined(tpe, text, info));
             members.push(tree);
         }
+        if let Some(r) = self.conflicting_refinement(&items) {
+            return self.unsupported(r, "refinement with conflicting bounds");
+        }
+
         let mut seen = Vec::new();
         for &m in &members {
             self.check_refinement_refs(m, class, &mut seen);

@@ -7,7 +7,8 @@
 use super::Typer;
 use super::type_ops::TypeOps;
 use crate::ctx::{LevelId, Levels};
-use rustc_hash::FxHashSet;
+use crate::tpd::TNodeId;
+use rustc_hash::{FxHashMap, FxHashSet};
 use tasty::{GadtChanges, Mark, SymbolId, Type, TypeId, Universe};
 
 /// Holds what the cases being typed know of the type parameters their patterns narrow: in
@@ -27,6 +28,9 @@ pub struct Gadt {
     /// The owners given to the functions of polymorphic function values, whose type parameters
     /// a case inside them may narrow.
     pub poly_owners: FxHashSet<SymbolId>,
+    /// The GADT constraint each typed case's body ends under, by the case's pattern; none if it
+    /// narrows nothing (dotty's `InferredGadtConstraints`).
+    pub typed_cases: FxHashMap<TNodeId, Option<GadtChanges>>,
 }
 
 /// The state of `Gadt` before a case, restored after it.
@@ -129,6 +133,14 @@ impl Gadt {
             let info = u.intern_type(info);
             u.set_info(s, info);
         }
+    }
+
+    /// Records the GADT constraint at the end of the body of the case with pattern `pat`, if it
+    /// narrows a bound.
+    pub fn record_case(&mut self, u: &Universe, pat: TNodeId) {
+        let gadt = u.gadt();
+        let state = gadt.changes_since(Mark(0)).filter(|_| gadt.is_narrowing());
+        self.typed_cases.insert(pat, state);
     }
 
     /// Narrows `s` to `bounds` while the case is typed.

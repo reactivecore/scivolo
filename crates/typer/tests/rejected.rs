@@ -210,6 +210,29 @@ def test = eat(food.self)\n",
 }
 
 #[test]
+fn pattern_bounds_map_wildcard_arguments_at_the_outer_variance() {
+    check(
+        &[(
+            "trait Con[-X]:
+  def take(x: X): String
+trait T3[A <: Con[? >: B], B]:
+  def a: A
+  def b: B
+def f(x: Any, y: T3[?, ?]): String = x match
+  case x: T3[a, b] => x.a.take(y.b)
+  case _ => \"none\"\n",
+            "adaptation",
+        )],
+        &["class Box[X](val x: X)
+trait W[A <: Box[? <: B], B <: Box[Int]]:
+  def a: A
+def f(x: Any): Int = x match
+  case x: W[a, b] => x.a.x.x
+  case _ => 0\n"],
+    );
+}
+
+#[test]
 fn typed_patterns_bound_by_upper_bounded_wildcards_but_at_contravariant_parameters() {
     check(
         &[
@@ -1458,4 +1481,169 @@ object Test {
         )],
         &[],
     );
+}
+
+#[test]
+fn type_arguments_outside_the_bounds_of_their_parameters() {
+    let upper = "Type argument Int does not conform to upper bound AnyRef";
+    check(
+        &[
+            ("type V[A <: AnyRef] = List[A]\nval v: V[Int] = List(1)\n", upper),
+            (
+                "type H[F[X] <: Seq[X]] = F[Int]\nval h: H[Option] = Some(1)\n",
+                "Type argument Option does not conform to upper bound Seq",
+            ),
+            ("class B[A <: AnyRef](a: A)\nval b: B[Int] = null\n", upper),
+            (
+                "class L[A >: Int]\nval l: L[String] = null\n",
+                "Type argument String does not conform to lower bound Int",
+            ),
+            (
+                "class B[A <: AnyRef, C <: A]\nval w: B[?, Int] = null\n",
+                "Type argument Int does not conform to upper bound B[?, Int]#A",
+            ),
+            (
+                "class G[A, C <: List[A]]\nval i: G[? <: Int, List[Int]] = null\n",
+                "Type argument List[Int] does not conform to upper bound List[G[? <: Int, List[Int]]#A]",
+            ),
+            (
+                "class K[A, C >: A]\nval b: K[?, String] = null\n",
+                "Type argument String does not conform to lower bound K[?, String]#A",
+            ),
+            (
+                "class B[A <: AnyRef]\ndef f[T](x: Any) = x match\n  case _ => val b: B[T] = null; b\n",
+                "Type argument T does not conform to upper bound AnyRef",
+            ),
+            ("def g[A <: AnyRef](a: A) = a\ndef m = g[Int](1)\n", upper),
+            ("class B[A <: AnyRef]\ndef k = new B[Int]\n", upper),
+            ("import caps.Pure\nclass E[A <: Pure & AnyRef]\nval e: E[Int] = null\n", upper),
+            (
+                "def g[A >: Int](a: A) = a\ndef m = g[String](\"\")\n",
+                "Type argument String does not conform to lower bound Int",
+            ),
+        ],
+        &[
+            "class B[A <: AnyRef, C <: A]\nval b: B[? >: String, String] = null\nval d: B[? <: Int, ?] = null\nval j: B[?, ? <: Int] = null\n",
+            "class H[A <: String, C >: A]\nval a: H[?, String] = null\n",
+            "class F[A <: F[A, C], C]\nval f: F[?, Int] = null\n",
+            "trait BS[T, S <: BS[T, S]]\nclass O { def f[S <: BS[?, S]](s: S): S = s }\n",
+            "def g[A <: AnyRef](a: A) = a\ndef g(a: Int) = a\ndef m = g(1)\n",
+            "import caps.Pure\ndef foo[C <: Pure]() = ()\ndef bar[T, C <: Iterable[T] & Pure]() = ()\ndef test =\n  foo[Int]()\n  bar[Int, List[Int]]()\n",
+            "import caps.Pure\nclass C[A <: Pure]\nval c: C[Int] = null\nclass D[A <: Pure & AnyVal](a: A)\nval d = new D[Int](1)\n",
+            "class C[A <: C[A]]\nclass D extends C[D]\nval c: C[D] = new D\n",
+            "type V[A <: AnyRef] = List[A]\nval v: V[String] = Nil\n",
+            "class B[A <: AnyRef]\nval b: B[?] = null\nval n: B[Nothing] = null\n",
+            "type H[F[X] <: Seq[X]] = F[Int]\nval h: H[List] = Nil\n",
+            "class L[A >: Int]\nval l: L[Any] = null\n",
+            "class B[A <: AnyRef]\ndef f(x: Any) = x match\n  case _: B[Int] @unchecked => 1\n  case _ => 2\n",
+            "class O { type T; class I[A <: T] }\ndef g(o: O { type T = String }): o.I[String] = null\n",
+            "val q: java.util.concurrent.LinkedBlockingQueue[Int] = null\n",
+            "sealed trait P[T]\ncase class C1[T <: String](c1: T) extends P[T]
+def test[T](p: P[T], t: T): Unit = p match
+  case C1(_) => new C1[T](t)
+  case _ => ()\n",
+        ],
+    );
+}
+
+#[test]
+fn higher_kinded_abstract_types_applied_to_wildcards() {
+    let error = "unreducible application of higher-kinded type";
+    check(
+        &[
+            ("type W[G[_], F[_] <: G[?], X] = F[X]\n", error),
+            ("def f[F[_]](x: F[?]) = x\n", error),
+            ("trait X { type G[A]; val g: G[?] }\n", error),
+            ("import scala.compiletime.ops.int.+\nval p: +[?, 1] = ???\n", error),
+        ],
+        &[
+            "type W[G[_], F[_] <: G[Int], X] = F[X]\n",
+            "def f[F[_]](x: F[Int]) = x\n",
+            "import scala.compiletime.ops.int.S\nval s: S[?] = ???\n",
+        ],
+    );
+}
+
+#[test]
+fn type_definitions_referring_to_themselves_in_their_parameter_bounds() {
+    check(
+        &[
+            ("type T = [A <: T] =>> Int\n", "Cyclic reference involving type T"),
+            ("type U[A <: U[Int]] = Int\n", "Cyclic reference involving type U"),
+            ("type U[A >: U[Int]] = Int\n", "Cyclic reference involving type U"),
+            ("type U[A <: Option[U[Int]]] = Int\n", "Cyclic reference involving type U"),
+            ("trait X { type U[A <: U[Int]] }\n", "Cyclic reference involving type U"),
+        ],
+        &["type U[A <: Comparable[A]] = Int\n", "class C[A <: C[A]]\n"],
+    );
+}
+
+#[test]
+fn bounds_and_wildcard_errors_are_at_dottys_positions() {
+    let cases = [
+        ("type U[A <: U[Int]] = Int\n", "U[Int]", 46),
+        ("type T = [A <: T] =>> Int\n", "T] =>>", 46),
+        ("class B[A <: AnyRef]\nval b: B[Int] = null\n", "Int]", 57),
+        ("class B[A <: AnyRef, C <: A]\nval w: B[?, Int] = null\n", "Int]", 57),
+        ("def g[A <: AnyRef](a: A) = a\ndef m = g[Int](1)\n", "Int](1)", 57),
+        ("class B[A <: AnyRef]\ndef k = new B[Int] // end\n", " // end", 57),
+        ("class B[A <: AnyRef]\ndef f[T](x: Any) = x match\n  case _ => val b: B[T] = null; b\n", "T] =", 57),
+    ];
+    for (text, at, code) in cases {
+        let Some(Err(Fallback::Errors(d))) = typed(text) else {
+            assert!(universe().is_none(), "no errors for {text}");
+            return;
+        };
+        let first = d.unique()[0];
+        let point = text.find(at).expect("the point") as u32;
+        assert_eq!(first.id.map(|id| id.code), Some(code), "{text}");
+        assert_eq!((first.start, first.end, first.offset), (point, point, Some(point)), "{text}");
+    }
+}
+
+#[test]
+fn classes_not_conforming_to_a_parent_self_type_are_e058_errors_at_the_name() {
+    let text = "trait Ov { type T; def t: T }\ntrait UOv { self: Ov { type T = Seq[Int] } =>\n  def adapt: Iterable[Int] = t\n}\nclass COv extends Ov with UOv { type T = Lst; def t = List(5) }\ntype Lst = List[Int]\n";
+    let Some(Err(Fallback::Errors(d))) = typed(text) else {
+        assert!(universe().is_none(), "no errors for {text}");
+        return;
+    };
+    let first = d.unique()[0];
+    assert_eq!(first.id.map(|id| id.code), Some(58));
+    assert_eq!(first.offset, Some(text.find("COv").expect("the name") as u32));
+    let error = "illegal inheritance: self type COv of class COv does not conform to self type Ov{type T = Seq[Int]}\nof parent trait UOv";
+    check(&[(text, error)], &[&text.replace("Seq[Int] }", "Lst }")]);
+    let mismatch = "Found:    (1 : Int)\nRequired: String";
+    assert_eq!(outcome(&format!("{text}val s: String = 1\n")), Err(mismatch.to_owned()));
+    let forward = format!("{text}def g = {{ def f = x; val y = f; val x = 1; y }}\n");
+    assert_eq!(outcome(&forward), Err(error.to_owned()));
+}
+
+#[test]
+fn forward_references_over_a_value_are_e039_errors_naming_the_lines() {
+    let text = "@main def Test(): Unit =\n  def f = x\n  val y = f\n  val x = 1\n  println(y)\n";
+    let Some(Err(Fallback::Errors(d))) = typed(text) else {
+        assert!(universe().is_none(), "no errors for {text}");
+        return;
+    };
+    let first = d.unique()[0];
+    assert_eq!(first.id.map(|id| id.code), Some(39));
+    assert_eq!(first.offset, Some(text.find("x\n").expect("the reference") as u32));
+    let error = "forward reference to x (defined on line 4) extends over the definition of y (on line 3)";
+    assert_eq!(outcome(text), Err(error.to_owned()));
+    let own = "object A:\n\n  def g: Int =\n    def f: Int = x\n    val x: Int = f\n    x\n";
+    let error = "forward reference to x extends over the definition of x (on line 5)";
+    assert_eq!(outcome(own), Err(error.to_owned()));
+}
+
+#[test]
+fn classes_inheriting_aliases_cyclic_through_paths_are_not_typed() {
+    let text = "object Test6 {
+  trait W { type T <: W; val t: T }
+  trait X { type A = b.T; val a : A = b.t; type B <: W; val b : B }
+  trait Y { type A <: W; val a : A; type B = a.T; val b = a.t }
+  trait Z extends X with Y
+}
+";
+    assert_eq!(outcome(text), Err("unsupported type member aliases cyclic through paths".to_owned()));
 }

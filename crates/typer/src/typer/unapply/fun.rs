@@ -30,21 +30,21 @@ impl UnapplyPattern {
     /// `type Block = Trees.Block[Int]`; the errors of the first try if both fail. Each failed try
     /// followed by another has its changes to the constraint and the implicit dictionary undone.
     pub fn unapply_fun(&self, t: &mut Typer<'_>, qual: NodeId) -> Result<(TNodeId, bool), &'static str> {
-        let (reported, unsupported) = (t.diags.items.len(), t.unsupported.clone());
+        let (reported, unsupported) = (t.diags.items.len(), t.refusal_mark());
         let (before, dictionary) = (t.constraint.attempt(), t.history.snapshot());
         let first = self.select_unapply(t, qual, true);
-        let first_refusal = t.unsupported.clone();
-        let missing =
-            unsupported.is_none() && first_refusal.as_ref().is_some_and(|(_, w)| w == MEMBER_NOT_FOUND);
+        let first_refusal = t.refusal_mark();
+        let missing = unsupported.recorded.is_none()
+            && first_refusal.recorded.as_ref().is_some_and(|(_, w)| w == MEMBER_NOT_FOUND);
         let failed = missing
             || match first {
                 Ok(_) => has_errors_since(t, reported),
                 Err(what) => what == NOT_AN_EXTRACTOR || what == NO_EXTRACTOR_METHOD,
             };
-        if !failed || t.unsupported != unsupported && !missing {
+        if !failed || t.unsupported != unsupported.recorded && !missing {
             return first;
         }
-        t.unsupported = unsupported.clone();
+        t.restore_refusals(unsupported.clone());
 
         let first_diags = t.diags.items[reported..].to_vec();
         t.retract_diags(reported);
@@ -54,18 +54,18 @@ impl UnapplyPattern {
             t.constraint.abandon(before);
             t.history.restore(dictionary.clone());
             let second = self.select_unapply(t, companion, false);
-            if second.is_ok() && !has_errors_since(t, kept) && t.unsupported == unsupported {
+            if second.is_ok() && !has_errors_since(t, kept) && t.unsupported == unsupported.recorded {
                 return second;
             }
             t.retract_diags(kept);
-            t.unsupported = unsupported;
+            t.restore_refusals(unsupported);
             t.constraint.abandon(before);
             t.history.restore(dictionary);
         }
         if first == Err(NO_EXTRACTOR_METHOD) {
             return self.select_unapply(t, qual, false);
         }
-        t.unsupported = first_refusal;
+        t.restore_refusals(first_refusal);
         alias?;
 
         let completed = t.diags.items.split_off(kept);

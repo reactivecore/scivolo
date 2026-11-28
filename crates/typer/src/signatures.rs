@@ -116,6 +116,10 @@ fn sig_name(u: &mut Universe, t: TypeId, e: &Erased) -> String {
         Erased::Array(elem) => format!("{}[]", sig_name(u, t, elem)),
         Erased::Value(_, underlying) => sig_name(u, t, underlying),
         Erased::Class(binary) => {
+            let mut t = t;
+            while let Type::Refined(parent, ..) = *u.ty(t) {
+                t = parent;
+            }
             let found = u.erased_class(t).or_else(|| {
                 let widened = u.widen(t);
                 u.erased_class(widened).or_else(|| alias_class(u, widened)).or_else(|| {

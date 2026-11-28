@@ -108,6 +108,15 @@ pub struct Ast {
     parens: rustc_hash::FxHashMap<NodeId, Span>,
     dollar_idents: rustc_hash::FxHashMap<crate::source::Offset, crate::names::Name>,
     doc_comments: rustc_hash::FxHashMap<NodeId, Span>,
+    /// The offsets the lines of the parsed sources start at, in increasing order.
+    line_starts: Vec<crate::source::Offset>,
+}
+
+/// How much of an `Ast` there is, for `shift_spans`.
+pub struct Mark {
+    nodes: usize,
+    mods: usize,
+    lines: usize,
 }
 
 impl Ast {
@@ -200,13 +209,29 @@ impl Ast {
         &mut self.mods[id.index()]
     }
 
-    /// How many trees and modifiers there are, for `shift_spans`.
-    pub fn mark(&self) -> (usize, usize) {
-        (self.nodes.len(), self.mods.len())
+    /// Records the lines of parsed source `source`.
+    pub fn add_lines(&mut self, source: &crate::source::SourceFile) {
+        self.line_starts.extend_from_slice(source.line_starts());
     }
 
-    /// Moves the spans of the trees and modifiers made since `mark` `by` bytes later.
-    pub fn shift_spans(&mut self, (nodes, mods): (usize, usize), by: crate::source::Offset) {
+    /// Determines the 1-based line of `offset` in its source, the one starting at `source_start`;
+    /// none if no lines of it are recorded.
+    pub fn line(&self, offset: crate::source::Offset, source_start: crate::source::Offset) -> Option<usize> {
+        let before = self.line_starts.partition_point(|&l| l < source_start);
+        let line = self.line_starts.partition_point(|&l| l <= offset) - before;
+        (line > 0).then_some(line)
+    }
+
+    /// Counts the trees, modifiers and line starts there are, for `shift_spans`.
+    pub fn mark(&self) -> Mark {
+        Mark { nodes: self.nodes.len(), mods: self.mods.len(), lines: self.line_starts.len() }
+    }
+
+    /// Moves the spans of the trees and modifiers and the line starts added since `mark` `by`
+    /// bytes later.
+    pub fn shift_spans(&mut self, mark: Mark, by: crate::source::Offset) {
+        let Mark { nodes, mods, lines } = mark;
+        self.line_starts[lines..].iter_mut().for_each(|l| *l += by);
         self.nodes[nodes..].iter_mut().for_each(|n| n.span = n.span.shifted(by));
         let written = self.mods[mods..].iter_mut().flat_map(|m| m.mods.iter_mut());
         written.for_each(|m| m.span = m.span.shifted(by));

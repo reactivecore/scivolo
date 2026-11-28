@@ -80,6 +80,9 @@ impl Printer<'_> {
     /// owners; under `scala2_full`, a class of a Scala 2 library in a package not omitted by its
     /// full name, as dotty shows the package's `this` a Scala 2 signature refers through.
     pub fn named(&mut self, prefix: Option<TypeId>, s: Option<SymbolId>, name: &str) -> String {
+        if let Some(p) = prefix.filter(|&p| matches!(self.u.ty(p), Type::Applied(..))) {
+            return format!("{}#{}", self.text(p, super::DOT), simple(name));
+        }
         if let Some(s) = s {
             let sym = self.u.symbol(s);
             if sym.kind == Kind::TypeParam || self.bare.contains(&s) {

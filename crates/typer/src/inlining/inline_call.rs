@@ -126,7 +126,7 @@ impl Inlining<'_> {
         if op.as_deref() == Some(names::nme::ERROR_METHOD) {
             self.issue_error(call)?;
         }
-        if let Some(inner) = self.inline_ref_in(expansion) {
+        if let Some(inner) = self.inline_ref_in(expansion, 0) {
             return Err((self.tpd.span(inner), "inline call in an inline expansion"));
         }
         let locals: Vec<SymbolId> = bindings.iter().filter_map(|&b| self.tpd.sym(b)).collect();
@@ -147,15 +147,17 @@ impl Inlining<'_> {
         self.sealed_opaques(inlined, call, &locals, expanded)
     }
 
-    /// A reference to an inline method in `t`, outside the arguments inlined from outside.
-    fn inline_ref_in(&self, t: TNodeId) -> Option<TNodeId> {
+    /// A reference to an inline method in `t` at staging level `level` of the expansion, outside
+    /// the arguments inlined from outside and outside quotes.
+    fn inline_ref_in(&self, t: TNodeId, level: i32) -> Option<TNodeId> {
+        let level = level + self.staging_level(t);
         match *self.tpd.tree(t) {
             T::Inlined { call: None, .. } => return None,
             T::Inlined { bindings, expansion, .. } => {
                 let parts = [self.tpd.items(bindings), &[expansion]].concat();
-                return parts.into_iter().find_map(|c| self.inline_ref_in(c));
+                return parts.into_iter().find_map(|c| self.inline_ref_in(c, level));
             }
-            T::Ident { .. } | T::Select { .. } => {
+            T::Ident { .. } | T::Select { .. } if level == 0 => {
                 let inline = self.tpd.sym(t).is_some_and(|s| {
                     let s = self.u.symbol(s);
                     s.kind == Kind::Def
@@ -168,7 +170,7 @@ impl Inlining<'_> {
             }
             _ => {}
         }
-        self.tpd.children(t).into_iter().find_map(|c| self.inline_ref_in(c))
+        self.tpd.children(t).into_iter().find_map(|c| self.inline_ref_in(c, level))
     }
 
     /// Gives the qualifier of each `this` in `t` its class's symbol and type, as dotty's copy of

@@ -6,15 +6,16 @@
 
 use super::Reflect;
 use crate::tpd::TNodeId;
+use syntax::ast::Span;
 use tasty::tags::{ERASED, GIVEN, IMPLICIT};
 use tasty::{Flags, Kind, NameId, Symbol, SymbolId, Type, TypeId};
 
 impl Reflect<'_> {
     /// New parameter definitions of method `s` by clause, from its type (the parameter symbols
     /// of dotty's `polyDefDef`): type parameters as `TypeDef`s, their bounds and later clauses
-    /// referring to them.
+    /// referring to them; without spans until a tree around them is positioned.
     pub fn method_params(&mut self, s: SymbolId) -> Result<Vec<Vec<TNodeId>>, &'static str> {
-        let (span, mut t) = (self.span, self.u.info(s));
+        let mut t = self.u.info(s);
         let mut clauses = Vec::new();
         loop {
             match *self.u.ty(t) {
@@ -35,7 +36,7 @@ impl Reflect<'_> {
                             _ => {}
                         }
                         let tpt = self.type_tree(info);
-                        clause.push(self.build()?.val_def(p, tpt, None, span));
+                        clause.push(self.build()?.val_def(p, tpt, None, Span::NONE));
                     }
                     clauses.push(clause);
                     t = result;
@@ -78,8 +79,19 @@ impl Reflect<'_> {
     }
 
     /// `DefDef(s, rhsFn)` of method `s` with parameter definitions `params` and the right-hand
-    /// side `rhsFn` made.
+    /// side `rhsFn` made, positioned as by `with_default_pos`.
     pub fn def_def(
+        &mut self,
+        s: SymbolId,
+        params: &[Vec<TNodeId>],
+        rhs: Option<TNodeId>,
+    ) -> Result<TNodeId, &'static str> {
+        let def = self.unpositioned_def_def(s, params, rhs)?;
+        Ok(self.with_default_pos(def))
+    }
+
+    /// `def_def` without a span (dotty's `tpd.DefDef(sym, rhsFn)`).
+    pub fn unpositioned_def_def(
         &mut self,
         s: SymbolId,
         params: &[Vec<TNodeId>],
@@ -103,8 +115,8 @@ impl Reflect<'_> {
                 _ => break,
             }
         }
-        let (span, tpt) = (self.span, self.type_tree(result));
+        let tpt = self.type_tree(result);
         let clauses: Vec<&[TNodeId]> = params.iter().map(Vec::as_slice).collect();
-        Ok(self.build()?.def_def(s, &clauses, tpt, rhs, span))
+        Ok(self.build()?.def_def(s, &clauses, tpt, rhs, Span::NONE))
     }
 }

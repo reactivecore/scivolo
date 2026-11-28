@@ -14,6 +14,7 @@ use names::nme;
 impl Parser<'_> {
     /// Parse the whole source.
     pub fn parse(&mut self) -> NodeId {
+        self.ast.add_lines(self.s.source);
         let t = self.compilation_unit();
         self.accept(Token::Eof);
         t
@@ -22,7 +23,7 @@ impl Parser<'_> {
     /// Parse the whole source as block statements, as dotty's REPL does (`ParseResult.parseStats`).
     /// On a `SourceFile::maybe_incomplete` source, `s.diags.is_incomplete()` then tells whether the
     /// input ended where more was expected (`ParseResult.isIncomplete`); the trees and errors to
-    /// report come from a parse of a `SourceFile::new` source.
+    /// report come from a parse of a `SourceFile::new` source. Records no lines of the source.
     pub fn parse_stats(&mut self) -> Vec<NodeId> {
         let stats = self.block_stat_seq();
         self.accept(Token::Eof);

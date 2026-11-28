@@ -89,10 +89,12 @@ impl Vm {
         self.call(funcs::func_of_ref(target), args)
     }
 
-    /// `defn` lowered, with modules constructed by now as constants.
+    /// `defn` lowered, with modules constructed by now, and not failed in a macro expansion, as
+    /// constants.
     pub fn lower_code(&mut self, defn: Rc<nir::Defn>) -> code::Code {
         let (modules, initializing) = (&self.modules, &self.threads.initializing);
-        let constructed = |g: GlobalId| match initializing.contains_key(&g) {
+        let failed = &self.quotes.uninitialized;
+        let constructed = |g: GlobalId| match initializing.contains_key(&g) || failed.contains(&g) {
             true => None,
             false => modules.get(&g).map(|&obj| obj as u64),
         };

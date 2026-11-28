@@ -88,8 +88,7 @@ fn main() {
     let threads = threads.map(usize::from).or(backend_parallelism).unwrap_or(typer::workers::DEFAULT_THREADS);
     let nowarn = config.warnings.nowarn;
     let copies = sources.iter().map(|s| SourceFile::new(s.name.clone(), s.text.clone())).collect();
-    let mut runner =
-        LazyVm { vm: None, macro_cp, library: library.clone(), cp: cp.clone(), sources: copies, settings };
+    let mut runner = LazyVm::new((macro_cp, library.clone(), cp.clone()), copies, settings);
     let mut generate = if zinc_api { jvmgen::unit_for_zinc as Generate } else { jvmgen::unit };
     config.zinc = zinc_api;
     let earlier = out.with_extension(suspended::EARLIER_DIR);

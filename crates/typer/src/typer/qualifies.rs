@@ -167,7 +167,7 @@ impl Typer<'_> {
                     .copied()
                     .filter(|&s| cls.is_none_or(|c| self.u.symbol(s).owner == Some(c)))
                     .collect();
-                let outer = Found { prefix: outer.prefix, syms: competing };
+                let outer = Found { prefix: outer.prefix, syms: competing, import: outer.import };
                 if !outer.syms.is_empty() && !self.same_term_or_type(&outer, found) {
                     return Err("ambiguous reference: inherited and defined outside");
                 }

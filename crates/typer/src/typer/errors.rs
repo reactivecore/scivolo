@@ -41,6 +41,51 @@ pub fn type_mismatch(found: &str, required: &str) -> Message {
     message(7, "Type Mismatch", true, format!("Found:    {found}\nRequired: {required}"))
 }
 
+/// `DoesNotConformToBound` for a type argument shown as `arg` outside its `which` bound, `upper`
+/// or `lower`, shown as `bound`.
+pub fn does_not_conform_to_bound(arg: &str, which: &str, bound: &str) -> Message {
+    message(
+        57,
+        "Type Mismatch",
+        true,
+        format!("Type argument {arg} does not conform to {which} bound {bound}"),
+    )
+}
+
+/// `UnreducibleApplication` for the higher-kinded type shown as `tycon` applied to wildcards.
+pub fn unreducible_application(tycon: &str) -> Message {
+    let text = format!("unreducible application of higher-kinded type {tycon} to wildcard arguments");
+    message(43, "Type", true, text)
+}
+
+/// `DoesNotConformToSelfType` of "illegal inheritance" for class `class` of self type `own` and
+/// parent `parent` of self type `other`, all shown with their kinds where a symbol.
+pub fn illegal_self_inheritance(own: &str, class: &str, other: &str, parent: &str) -> Message {
+    let text = format!(
+        "illegal inheritance: self type {own} of {class} does not conform to self type {other}\nof parent {parent}"
+    );
+    message(58, "Type Mismatch", true, text)
+}
+
+/// `ForwardReferenceExtendsOverDefinition` for a reference to `referred` defined on line
+/// `referred_line` that extends over the definition of `value` on line `value_line`; no
+/// `referred_line` if `value` refers to itself.
+pub fn forward_reference(
+    referred: &str,
+    referred_line: Option<usize>,
+    value: &str,
+    value_line: usize,
+) -> Message {
+    let referred = match referred_line {
+        Some(line) => format!("{referred} (defined on line {line})"),
+        None => referred.to_owned(),
+    };
+    let text = format!(
+        "forward reference to {referred} extends over the definition of {value} (on line {value_line})"
+    );
+    message(39, "Reference", true, text)
+}
+
 /// `CannotExtendJavaEnum` for a class shown with its kind as `class`, e.g. `class E`.
 pub fn cannot_extend_java_enum(class: &str) -> Message {
     message(

@@ -1269,6 +1269,52 @@ the release binaries, run from the repository root:
     - **Observed**: `java.lang.AssertionError: assertion failed: bad cast: b.asInstanceOf[=> Int]`
       at `ExpandSAMs.transformBlock(ExpandSAMs.scala:96)`.
 
+49. **`+=` on a `var` of a package object binds the package object to a value of a class that
+    does not exist** (dotty 3.9.0, `Applications.typedApply`'s op-assignment, through
+    `LiftComplex.liftAssigned`).
+    - `pa.po.counter += 1` becomes `val $1$: pa.po.type = pa.po; $1$.counter = $1$.counter + 1`
+      (`-Xprint:typer`); the backend erases `pa.po.type` to a class `pa/po`, and the module class
+      is `pa/po/package$`.
+    - Ours refuses (scivolo-jvm: `the JVM backend does not support Ident on the JVM` at 9:4).
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 VarPlus.scala`
+
+      ```scala
+      package pa {
+        package object po {
+          var counter: Int = 0
+        }
+      }
+
+      object VarPlus {
+        def main(args: Array[String]): Unit = {
+          pa.po.counter += 1
+          println(pa.po.counter)
+        }
+      }
+      ```
+
+    - **Expected**: `1`.
+    - **Observed**: the backend warns `mocking up superclass for module class po`; at runtime
+      `java.lang.NoClassDefFoundError: pa/po` at `VarPlus$.main(VarPlus.scala:9)`.
+
+50. **A refinement with conflicting bounds is accepted, which casts any type to any other**
+    (dotty 3.9.0).
+    - `x: N { type F >: String <: Int }` makes `String <: x.F <: Int`; `c(null)` passes the check.
+    - Ours refuses (`the typer does not support type member with conflicting bounds` at 3:18).
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 Conflict2.scala`
+
+      ```scala
+      trait N { type F }
+
+      def c(x: N { type F >: String <: Int }): Int = (("s": x.F): Int)
+
+      @main def Conflict2(): Unit = println(c(null))
+      ```
+
+    - **Expected**: a type error: the bounds of `F` conflict (`String` does not conform to `Int`).
+    - **Observed**: compiles; `java.lang.ClassCastException: class java.lang.String cannot be cast
+      to class java.lang.Integer` at `BoxesRunTime.unboxToInt`, from `Conflict2$package$.c`.
+
 ## Own frontend: parser, symbols, typer
 
 - **Parser** (`just syntax-report`): tokens match dotty on all 5,893 files, trees and
@@ -1351,8 +1397,8 @@ Refusals and differences of the frontend and the lowering:
 
   - `tests/pos/gadt-TypeSafeLambda`: `c.first` without dotty's cast (Upstream bugs to report, 22).
 - **`typeChecks`.** Code the parser or typer reports an error for is `false`. A construct the typer
-  refuses, with no error reported before it, refuses the program, where dotty may answer; so
-  does an error after a refusal the typer undid by trying another way (`z.n(x = y)`).
+  refuses, with no error reported before it, refuses the program, where dotty may answer; a
+  refusal the typer undid by trying another way does not count (`z.n(x = y)`).
   `typeCheckErrors` lists the errors of the parser or of the typer and its inline expansions as
   dotty does (count, columns, kinds, the last reported first), and is refused for errors after
   a construct the typer refuses, of desugaring, outside the code, or of a missing name whose "did
@@ -1517,7 +1563,7 @@ Results:
 
 | Outcome | tests/run | tests/run-macros |
 |---|---:|---:|
-| passed | 1695 | 315 |
+| passed | 1696 | 319 |
 | wrong output | 0 | 0 |
 | verify error | 0 | 0 |
 | linkage error | 0 | 0 |
@@ -1526,16 +1572,13 @@ Results:
 | frontend crashed | 0 | 0 |
 | jvm refused | 0 | 0 |
 | lowering refused | 0 | 0 |
-| typer refused | 2 | 5 |
+| typer refused | 1 | 1 |
 | skipped | 14 | 1 |
 | **total** | **1711** | **321** |
 
 - **Typer refused (run):** `i13332shapeless`, as in the VM's report.
-- **Typer refused (run-macros):** a macro implementation of an earlier group is lowered from
-  its TASTy for the VM (ADR 0130). `quoted-liftable-derivation-macro`, `-2` and
-  `quoted-ToExpr-derivation-macro` call a macro inside such an implementation, and `annot-gen2`
-  expands a macro annotation there; both need a macro run during a macro run (#421).
-  `annot-java-tree` needs `java.lang.SuppressWarnings`, which Scala Native's javalib lacks.
+- **Typer refused (run-macros):** `annot-java-tree` needs `java.lang.SuppressWarnings`, which
+  Scala Native's javalib lacks.
 - **Tests with Java sources:** all pass.
 - **Difference from dotty (open, not accepted):** a macro runs in the VM over Scala Native's
   library, so a macro implementation that reads the platform (`System.getProperty`,
@@ -1543,10 +1586,10 @@ Results:
   (`Symbol`s, types) is the JVM build's TASTy, as for dotty.
 - **Platform limit:** `annot-java-tree` reflects on `java.lang.SuppressWarnings`, which Scala
   Native's javalib lacks; refused as `unresolved reference read from TASTy`.
-- **Nested expansion (ADR 0130):** `quoted-liftable-derivation-macro`, `-2` and
-  `quoted-ToExpr-derivation-macro` run a macro implementation whose TASTy holds an unexpanded
-  macro call (`derives` with an inline `derived`); refused as `a macro call in a macro
-  implementation read from TASTy`.
+- **Nested expansion (ADR 0149):** a macro implementation of an earlier group, lowered from its
+  TASTy for the VM (ADR 0130), may call a macro (`quoted-liftable-derivation-macro`, `-2`,
+  `quoted-ToExpr-derivation-macro`: `derives` with an inline `derived`) or expand a macro
+  annotation (`annot-gen2`); that macro runs while the VM is idle; all four pass.
 
 `just programs-jvm` compiles each of `tests/programs` with `scivolo-jvm`, runs it on
 `java -Xverify:all` with the program's directory as resource root, as Scala Native embeds it, and
@@ -1557,10 +1600,10 @@ Results:
 
 | Outcome | Programs |
 |---|---:|
-| passed | 334 |
+| passed | 335 |
 | type errors (Scala Native APIs) | 16 |
 | typer refused | 3 |
-| **total** | **353** |
+| **total** | **354** |
 
 - **Dotty's JVM output (`.jvm.check`):** `bottomarrays`, `universaljoins`, `exprforms` (array
   class names), `classtags` (`ClassTag` of a nested array), `staticinit` (object initialization

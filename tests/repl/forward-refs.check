@@ -1,0 +1,11 @@
+scala> def g = { def f = x
+     |   val y = f
+     |   val x = 1
+     |   y }
+-- [E039] Reference Error: -----------------------------------------------------
+1 |def g = { def f = x
+  |                  ^
+  |forward reference to x (defined on line 3) extends over the definition of y (on line 2)
+  |
+  | longer explanation available when compiling with `-explain`
+1 error found

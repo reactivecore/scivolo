@@ -7,7 +7,7 @@
 use super::quote_patterns::QuotePattern;
 use super::{Refusal, Unpickler};
 use crate::tpd::{TNodeId, Tpd, Tree as T};
-use syntax::ast::TName;
+use syntax::ast::{Span, TName};
 use syntax::names::Names;
 use tasty::defn::MACRO_ANNOTATION;
 use tasty::tags::{ANNOTATION, BLOCK, HOLE, TYPEDEF};
@@ -66,19 +66,26 @@ pub fn quoted_type(
     bytes: Vec<u8>,
     owner: SymbolId,
     types: &[TypeId],
-) -> Result<Result<TypeId, QuotePattern>, Refusal> {
+) -> Result<Result<QuotedType, QuotePattern>, Refusal> {
     let (mut p, root) = unpickler((u, tpd, names), bytes, owner)?;
     let (body, spliced) = p.spliced_types(root, types)?;
     if let Some(pattern) = p.type_pattern(body, &spliced)? {
         return Ok(Err(pattern));
     }
     let tpt = p.tpt(body)?;
-    let tpe = p.tpd.tpe(tpt);
+    let (tpe, span) = (p.tpd.tpe(tpt), p.tpd.span(tpt));
     p.check(tpe)?;
-    Ok(Ok(p.u.map_type(tpe, &mut |u, part| match u.sym_ref(part) {
+    let tpe = p.u.map_type(tpe, &mut |u, part| match u.sym_ref(part) {
         Some((None, s)) => spliced.iter().find(|&&(x, _)| x == s).map(|&(_, t)| t),
         _ => None,
-    })))
+    });
+    Ok(Ok(QuotedType { tpe, span }))
+}
+
+/// A type quote: its type and the span of its type tree.
+pub struct QuotedType {
+    pub tpe: TypeId,
+    pub span: Span,
 }
 
 fn unpickler<'a>(
@@ -133,11 +140,13 @@ impl Unpickler<'_> {
         Ok((k[0], spliced))
     }
 
-    /// Records the annotation classes of modifiers `mods` on `s`: all on a definition in a quote,
-    /// the macro annotations on a local definition outside quotes, which the inlining expands.
+    /// Records the annotation classes of modifiers `mods` on `s`: all on a definition in a pickled
+    /// quote; the macro annotations on a local definition and on one in a quote of a file, which
+    /// the inlining expands, the latter with its tree, which the quote's pickle holds.
     pub fn annotate_quoted(&mut self, s: SymbolId, mods: &[NodeId]) {
-        let local = self.level == 0 && self.u.symbol(s).owner.is_some_and(|o| !self.u.is_class(o));
-        if self.holes.is_none() && !local {
+        let local = self.u.symbol(s).owner.is_some_and(|o| !self.u.is_class(o));
+        let in_quote = self.holes.is_none() && self.level > 0;
+        if self.holes.is_none() && !local && !in_quote {
             return;
         }
         let base = self.u.class_ref(MACRO_ANNOTATION);
@@ -148,6 +157,12 @@ impl Unpickler<'_> {
             let Some(c) = self.u.class_symbol(tpe) else { continue };
             if self.holes.is_some() || base.is_some_and(|b| self.u.derives_from(c, b)) {
                 self.u.annotate(s, c);
+            }
+            if in_quote
+                && base.is_some_and(|b| self.u.derives_from(c, b))
+                && let Ok(tree) = self.term(self.kids(m)[1])
+            {
+                self.tpd.annotate(s, tree);
             }
         }
     }

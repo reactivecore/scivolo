@@ -1,17 +1,16 @@
-//! The macro VM's provider of the NIR files a library ships only as TASTy (ADR 0130).
+//! The macro VM's provider of the NIR files a library ships only as TASTy (ADR 0130, ADR 0149).
 
 mod cache;
+mod files;
 
 pub use cache::SOURCE as CACHE_SOURCE;
+pub use files::TastyFiles;
 
-use crate::FromTasty;
+use crate::{Compiled, MacroCalls, NirFile};
 use cache::{Cache, Cached};
 use rustc_hash::{FxHashMap, FxHashSet};
 use std::fs::File;
-use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
-use tasty::Universe;
-use tasty::defn::SCALA_NATIVE_DIR;
 use zip::ZipArchive;
 
 /// A jar or class directory whose TASTy files are lowered; a jar has a cache entry.
@@ -48,22 +47,21 @@ impl Source {
 }
 
 /// Lowers the TASTy files of jars and class directories to the NIR files a VM misses, a jar's
-/// through the cache, each file once per process.
+/// through the cache, each file once per process. A file with a macro call or macro annotation
+/// is deferred until the driver supplies it (ADR 0149).
 pub struct TastyNir {
-    /// The jars of the universes the files are read in: the library's, then the sources.
-    jars: Vec<PathBuf>,
-    /// The entries of `jars` whose TASTy files are lowered, opened on the first miss.
+    /// The lowering of the files.
+    files: TastyFiles,
+    /// The entries of the jars whose TASTy files are lowered, opened on the first miss.
     sources: Option<Vec<Source>>,
-    /// The paths of the sources among `jars`.
+    /// The paths of the sources among the jars.
     source_paths: Vec<PathBuf>,
-    /// The number of library jars, before the sources in `jars`.
-    library_jars: usize,
-    /// The jars whose Java class files the universes read, found in the first universe.
-    java_jars: Option<Vec<usize>>,
     /// NIR files lowered and not yet asked for, by top-level name.
     lowered: FxHashMap<String, Vec<u8>>,
-    /// The TASTy files lowered or refused, by top-level name.
+    /// The TASTy files lowered, refused or deferred, by top-level name.
     done: FxHashSet<String>,
+    /// The deferred TASTy files not supplied yet, by top-level name, with their sources.
+    deferred: Vec<(String, usize)>,
     /// Why TASTy files were refused, by top-level name.
     refused: FxHashMap<String, String>,
     /// The refusals not yet taken.
@@ -75,56 +73,54 @@ impl TastyNir {
     /// over `library` (Scala Native's view of the libraries) and `sources`.
     pub fn new(library: &[PathBuf], sources: &[PathBuf]) -> TastyNir {
         TastyNir {
-            jars: [library, sources].concat(),
+            files: TastyFiles::new(library, sources),
             sources: None,
             source_paths: sources.iter().filter(|p| p.exists()).cloned().collect(),
-            library_jars: library.len(),
-            java_jars: None,
             lowered: FxHashMap::default(),
             done: FxHashSet::default(),
+            deferred: Vec::new(),
             refused: FxHashMap::default(),
             refusals: Vec::new(),
         }
     }
 
     /// Lowers or reads from the cache the TASTy file `tasty` of the source `at`, or its Java class
-    /// file if `java`; records why not.
+    /// file if `java`; records why not, or the file as deferred if it has a macro call.
     fn lower(&mut self, at: usize, tasty: &str, java: bool) {
         let Some(source) = self.sources.as_ref().and_then(|s| s.get(at)) else { return };
-        let why = match source.cache().map_or(Cached::Absent, |c| c.state(tasty)) {
-            Cached::Lowered => return,
-            Cached::Refused(why) => why,
-            Cached::Absent => {
-                let (jars, library_jars, java_jars) = (&self.jars, self.library_jars, &mut self.java_jars);
-                let mut open = || {
-                    let mut u = Universe::open(jars).unwrap_or_else(|e| panic!("{e:?}"));
-                    let counts = (library_jars, jars.len());
-                    let read = java_jars.get_or_insert_with(|| java_jars_of(&u, counts)).clone();
-                    u.use_java_classfiles(&read).unwrap_or_else(|e| panic!("{e:?}"));
-                    u
-                };
-                let compiled = catch_unwind(AssertUnwindSafe(|| {
-                    let mut from = FromTasty::new(&mut open);
-                    if java { from.compile_java(tasty) } else { from.compile(tasty) }
-                }));
-                let why = match compiled {
-                    Ok(Ok(files)) => {
-                        let files: Vec<(String, Vec<u8>)> =
-                            files.into_iter().map(|f| (f.name, f.bytes)).collect();
-                        if let Some(cache) = source.cache() {
-                            cache.lowered(tasty, &files);
-                        }
-                        return self.lowered.extend(files);
-                    }
-                    Ok(Err(refusal)) => refusal.what,
-                    Err(_) => format!("an unreadable library ({tasty})"),
-                };
-                if let Some(cache) = source.cache() {
+        match source.cache().map_or(Cached::Absent, |c| c.state(tasty)) {
+            Cached::Lowered => {}
+            Cached::Refused(why) => self.refuse(tasty, why),
+            Cached::Absent => match self.files.compile(tasty, java, MacroCalls::Defer) {
+                Ok(Compiled::Deferred) => self.deferred.push((tasty.to_owned(), at)),
+                Ok(Compiled::Files(files)) => self.supplied(at, tasty, Ok(named(files))),
+                Err(why) => self.supplied(at, tasty, Err(why)),
+            },
+        }
+    }
+
+    /// Records the NIR files `lowered` of the TASTy file `tasty` of the source `at`, or why not,
+    /// in the cache.
+    fn supplied(&mut self, at: usize, tasty: &str, lowered: Result<Vec<(String, Vec<u8>)>, String>) {
+        let cache = self.sources.as_ref().and_then(|s| s.get(at)).and_then(Source::cache);
+        match lowered {
+            Ok(files) => {
+                if let Some(cache) = cache {
+                    cache.lowered(tasty, &files);
+                }
+                self.lowered.extend(files);
+            }
+            Err(why) => {
+                if let Some(cache) = cache {
                     cache.refused(tasty, &why);
                 }
-                why
+                self.refuse(tasty, why);
             }
-        };
+        }
+    }
+
+    /// Records why the TASTy file `tasty` was refused.
+    fn refuse(&mut self, tasty: &str, why: String) {
         self.refusals.push(why.clone());
         self.refused.insert(tasty.to_owned(), why);
     }
@@ -132,7 +128,7 @@ impl TastyNir {
     /// The source and top-level name of the TASTy file that defines NIR top-level name `top`, and
     /// whether it is a Java class file instead: that of `top`, a top-level class without TASTy.
     fn tasty_of(&mut self, top: &str) -> Option<(usize, String, bool)> {
-        let (paths, jars) = (&self.source_paths, &self.jars);
+        let (paths, jars) = (&self.source_paths, self.files.jars());
         let sources =
             self.sources.get_or_insert_with(|| paths.iter().filter_map(|p| Source::open(p, jars)).collect());
         let tasty = tasty_names(top).into_iter().find_map(|name| {
@@ -175,14 +171,21 @@ impl vm::MissingClasses for TastyNir {
     fn refusal(&self, name: &str) -> Option<String> {
         tasty_names(name).into_iter().find_map(|tasty| self.refused.get(tasty).cloned())
     }
+
+    fn deferred(&self) -> Vec<String> {
+        self.deferred.iter().map(|(tasty, _)| tasty.clone()).collect()
+    }
+
+    fn supply(&mut self, tasty: &str, lowered: Result<Vec<(String, Vec<u8>)>, String>) {
+        let Some(i) = self.deferred.iter().position(|(t, _)| t == tasty) else { return };
+        let (tasty, at) = self.deferred.remove(i);
+        self.supplied(at, &tasty, lowered);
+    }
 }
 
-/// The jars of universe `u` over `jars` jars whose Java class files a universe of Scala Native's
-/// view reads: those of the library, its first `library_jars` jars, with Scala Native's API, and
-/// the sources.
-fn java_jars_of(u: &Universe, (library_jars, jars): (usize, usize)) -> Vec<usize> {
-    let native = |i: usize| u.tasty_paths(i).iter().any(|p| p.starts_with(SCALA_NATIVE_DIR));
-    (0..library_jars).filter(|&i| native(i)).chain(library_jars..jars).collect()
+/// The names and bytes of NIR files `files`.
+fn named(files: Vec<NirFile>) -> Vec<(String, Vec<u8>)> {
+    files.into_iter().map(|f| (f.name, f.bytes)).collect()
 }
 
 /// The top-level names of the TASTy files that may define NIR top-level name `top`, longest

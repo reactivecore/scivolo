@@ -155,6 +155,24 @@ impl Inlining<'_> {
         Ok(Some(def))
     }
 
+    /// Whether `t` refers to an inline value local to a method.
+    pub fn is_local_inline_val(&self, t: TNodeId) -> bool {
+        self.tpd.sym(t).is_some_and(|s| {
+            let sym = self.u.symbol(s);
+            let local = sym.owner.is_some_and(|o| self.u.symbol(o).kind.is_term());
+            sym.kind == Kind::Val && sym.flags.has(INLINE) && local
+        })
+    }
+
+    /// Runs `f` at the staging level inside `t`: one above for a quote, one below for a splice.
+    pub fn within_level<R>(&mut self, t: TNodeId, f: impl FnOnce(&mut Self) -> R) -> R {
+        let level = self.staging_level(t);
+        self.staging += level;
+        let r = f(self);
+        self.staging -= level;
+        r
+    }
+
     /// The reference `t` applies, through its applications and type applications.
     pub fn method_part(&self, t: TNodeId) -> Option<TNodeId> {
         match *self.tpd.tree(t) {

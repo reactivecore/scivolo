@@ -35,7 +35,8 @@ impl TreePickler<'_> {
         // the inline expansion it is in, if any, and the definition whose annotation pickled
         // anew it is in, if any.
         let mut todo: Vec<_> = self.type_annots.iter().rev().map(|&a| (a, None, None, None)).collect();
-        todo.push((root, None, None, None));
+        let library = source.library.clone().map(|p| path_index(&mut paths, p));
+        todo.push((root, None, library, None));
         let in_type_annots = self.type_annot_addrs(root);
         let mut nodes: Vec<usize> = (self.buf.trees().filter(|&(id, _)| id < SYNTHETIC))
             .map(|(_, a)| a.0)
@@ -62,7 +63,7 @@ impl TreePickler<'_> {
         while let Some((t, current, library, copy_owner)) = todo.pop() {
             let span = self.tpt_spans.get(&t).copied().unwrap_or_else(|| self.tpd.span(t));
             let other = span.exists() && span.without_inlined_call().is_in_other_source();
-            let own = match other && self.file.is_some() {
+            let own = match other && (self.file.is_some() || library.is_some()) {
                 true => library,
                 false => match source.unit_file(span) {
                     Some(path) => Some(path_index(&mut paths, path)),
@@ -97,7 +98,7 @@ impl TreePickler<'_> {
                 out.span(addr, source.tasty_span(span, false)?);
             }
             let current = if span.exists() { own } else { current };
-            let library = match self.inline_source(t, &source.path) {
+            let library = match self.inline_source(t, &source.path).filter(|_| t != root) {
                 Some(path) => Some(path_index(&mut paths, path)),
                 None => library,
             };

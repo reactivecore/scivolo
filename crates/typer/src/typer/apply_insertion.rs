@@ -111,12 +111,12 @@ impl Typer<'_> {
         if self.extension_visible(nme::APPLY, ctx) {
             return Some(self.extension_select(id, f, name, pt, ctx));
         }
-        let unsupported = self.unsupported.clone();
+        let unsupported = self.refusal_mark();
         match self.viewed(f, Goal::Member(nme::APPLY), ctx) {
             Ok(Some(Viewed::Extension(c))) => Some(self.implicit_extension_select(id, f, c, name, pt, ctx)),
             Ok(Some(Viewed::Converted(converted))) => self.with_apply(converted, pt, ctx).ok(),
             _ => {
-                self.unsupported = unsupported;
+                self.restore_refusals(unsupported);
                 None
             }
         }

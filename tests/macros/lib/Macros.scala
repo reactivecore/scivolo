@@ -673,6 +673,14 @@ object Rpc:
     val made = Typed(Apply(Select(New(TypeIdent(cls)), cls.primaryConstructor), Nil), TypeTree.of[Svc])
     Block(List(clsDef), made).asExprOf[Svc]
 
+  inline def lambdas(): Int = ${ lambdasImpl }
+  def lambdasImpl(using Quotes): Expr[Int] =
+    import quotes.reflect.*
+    val tpe = MethodType(List("x"))(_ => List(TypeRepr.of[Int]), _ => TypeRepr.of[Int])
+    val lam = Lambda(Symbol.spliceOwner, tpe, (_, ps) => ps.head.asInstanceOf[Term])
+    val eta = Select.unique(Literal(StringConstant("abc")), "charAt").etaExpand(Symbol.spliceOwner)
+    '{ ${ lam.asExprOf[Int => Int] }(1) + ${ eta.asExprOf[Int => Char] }(0).toInt }
+
   inline def unbox(b: Box[String]): String = ${ unboxImpl[String]('b) }
   def unboxImpl[T](b: Expr[Box[T]])(using Quotes, Type[T]): Expr[T] =
     import quotes.reflect.*
@@ -801,3 +809,31 @@ object PolyHoles:
   def firstOfImpl(f: Expr[Any])(using Quotes): Expr[String] = f match
     case '{ [A] => (x: A, y: A) => $b[A](x, y): A } => '{ $b[String]("first", "second") }
     case _ => Expr("not matched")
+
+object Inherited:
+  def firstPlusOne: Int = List(1, 2).map(_ + 1).head
+  def firstOf(using Quotes)(owner: quotes.reflect.Symbol): quotes.reflect.Term =
+    import quotes.reflect.*
+    ValDef.let(owner, List('{ 1 }.asTerm, '{ 2 }.asTerm)) { vs => vs.head }
+  case class Pair(x: Int)
+  trait Shows[A]:
+    def show(a: A): String
+  given Shows[Pair] with
+    def show(a: Pair): String = a.x.toString
+
+trait HasInner:
+  object Inner:
+    def v: Int = 1
+  val plain: Int = 2
+trait AbstractFirst:
+  def first: Int
+  def first(i: Int): Int
+trait ConcreteFirst:
+  def first: Int = 1
+  def first(i: Int): Int = i
+
+object InheritsInner extends HasInner, ConcreteFirst, AbstractFirst:
+  object Own
+  def viaObject: Int = InheritsInner.first + InheritsInner.first(2) + Inner.v
+  def viaBound[T <: Seq[Int]](t: T): Int = t.head
+  def viaBoth(x: ConcreteFirst & AbstractFirst): Int = x.first + x.first(3)

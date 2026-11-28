@@ -25,24 +25,24 @@ impl Typer<'_> {
         pt: Pt,
         ctx: Ctx,
     ) -> TNodeId {
-        let before = self.unsupported.clone();
+        let before = self.refusal_mark();
         let (attempt, dictionary, diags) =
             (self.constraint.attempt(), self.history.snapshot(), self.diags.items.len());
         let call = self.extension_select(id, qual, name, pt, ctx);
         let unapplicable = self.unsupported.as_ref().is_some_and(|(_, what)| what == NO_APPLICABLE);
-        if self.unsupported == before || !unapplicable || !matches!(pt, Pt::Fun(_)) {
+        if self.unsupported == before.recorded || !unapplicable || !matches!(pt, Pt::Fun(_)) {
             return call;
         }
 
-        self.unsupported = before.clone();
+        self.restore_refusals(before.clone());
         self.constraint.abandon(attempt);
         self.history.restore(dictionary.clone());
         self.diags.items.truncate(diags);
         let (attempt, viewing) = (self.constraint.attempt(), self.history.snapshot());
         match self.view_select(id, qual, name, pt, ctx) {
-            Ok(Some(viewed)) if self.unsupported == before => viewed,
+            Ok(Some(viewed)) if self.unsupported == before.recorded => viewed,
             _ => {
-                self.unsupported = before;
+                self.restore_refusals(before);
                 self.constraint.abandon(attempt);
                 self.history.restore(viewing);
                 self.diags.items.truncate(diags);
