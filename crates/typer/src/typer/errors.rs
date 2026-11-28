@@ -58,6 +58,15 @@ pub fn unreducible_application(tycon: &str) -> Message {
     message(43, "Type", true, text)
 }
 
+/// `DoesNotConformToSelfType` of "illegal inheritance" for class `class` of self type `own` and
+/// parent `parent` of self type `other`, all shown with their kinds where a symbol.
+pub fn illegal_self_inheritance(own: &str, class: &str, other: &str, parent: &str) -> Message {
+    let text = format!(
+        "illegal inheritance: self type {own} of {class} does not conform to self type {other}\nof parent {parent}"
+    );
+    message(58, "Type Mismatch", true, text)
+}
+
 /// `CannotExtendJavaEnum` for a class shown with its kind as `class`, e.g. `class E`.
 pub fn cannot_extend_java_enum(class: &str) -> Message {
     message(

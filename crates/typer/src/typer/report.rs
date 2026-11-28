@@ -8,7 +8,31 @@ use syntax::config::{Migration, Severity};
 use syntax::diag::{Message, rewrite_notice};
 use tasty::Type;
 
+/// The refusal recorded at a point and the first refusal of the code of `typeChecks` then.
+#[derive(Clone, PartialEq)]
+pub struct RefusalMark {
+    pub recorded: Option<(Span, String)>,
+    checked_first: Option<usize>,
+}
+
 impl Typer<'_> {
+    /// Records the refusal so far and the first refusal of the code of `typeChecks`.
+    pub fn refusal_mark(&self) -> RefusalMark {
+        RefusalMark {
+            recorded: self.unsupported.clone(),
+            checked_first: self.checked_code.and_then(|(_, f)| f),
+        }
+    }
+
+    /// Restores the refusal recorded at `mark` and the first refusal of the code of `typeChecks`
+    /// then.
+    pub fn restore_refusals(&mut self, mark: RefusalMark) {
+        self.unsupported = mark.recorded;
+        if let Some((_, first)) = &mut self.checked_code {
+            *first = mark.checked_first;
+        }
+    }
+
     /// Records that `id` is outside the subset; an error tree in its place.
     pub fn unsupported(&mut self, id: NodeId, what: &str) -> TNodeId {
         let span = self.ast.span(id);
