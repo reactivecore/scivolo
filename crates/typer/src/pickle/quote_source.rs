@@ -16,6 +16,9 @@ pub struct QuoteSource<'a> {
     pub others: Vec<(&'a SourceFile, Offset)>,
     /// Whether the source version of the quote's file keeps capture-set annotations as types.
     pub compact_annotations: bool,
+    /// The source path of the library inline method whose expansion the quote is in, if any:
+    /// the source of its spans in another source outside an inline expansion of the quote.
+    pub library: Option<String>,
     /// The offset after each non-ASCII character of `file`, with the bytes its text up to there
     /// has beyond its UTF-16 units.
     non_ascii: Vec<(Offset, u32)>,
@@ -39,6 +42,7 @@ impl<'a> QuoteSource<'a> {
             file: Some((file, base)),
             others,
             compact_annotations: true,
+            library: None,
             non_ascii,
         }
     }
@@ -46,7 +50,8 @@ impl<'a> QuoteSource<'a> {
     /// The source of a quote read from TASTy, its path `path` and the sizes of its lines.
     pub fn of_tasty(path: String, line_sizes: Vec<u32>) -> QuoteSource<'a> {
         let (others, non_ascii) = (Vec::new(), Vec::new());
-        QuoteSource { path, line_sizes, file: None, others, compact_annotations: true, non_ascii }
+        let (compact_annotations, library) = (true, None);
+        QuoteSource { path, line_sizes, file: None, others, compact_annotations, library, non_ascii }
     }
 
     /// The path of the file of the unit that `span` starts in, if it starts in one.

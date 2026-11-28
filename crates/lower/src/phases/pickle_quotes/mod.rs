@@ -13,6 +13,7 @@ mod captured_types;
 mod class_bound;
 mod heal;
 mod holes;
+mod places;
 mod reflect;
 mod splicing;
 mod staged_trees;
@@ -25,6 +26,7 @@ pub use tags::{annotate_new, substitute};
 
 use crate::symbols::has;
 use crate::{Lower, Result, unsupported};
+use places::Place;
 use syntax::ast::{Span, TName};
 use tasty::tags::INLINE;
 use tasty::{Kind, SymbolId, Type, TypeId};
@@ -52,21 +54,24 @@ pub fn transform(l: &mut Lower, root: TNodeId, owner: SymbolId) -> Result<()> {
     stats.into_iter().try_for_each(|(t, owner)| {
         let span = l.tpd.span(t);
         let file = span.exists().then(|| l.sources.index(span.in_own_source().start()));
-        pickle_all(l, t, owner, file)
+        pickle_all(l, t, owner, &Place { file, library: None })
     })
 }
 
-/// Lowers the quotes under `root` in `owner`, outside its inline methods; `file`, the index of
-/// the source file `root` is in, if known.
-fn pickle_all(l: &mut Lower, root: TNodeId, owner: SymbolId, file: Option<usize>) -> Result<()> {
+/// Lowers the quotes under `root` in `owner` at `at`, outside its inline methods.
+fn pickle_all(l: &mut Lower, root: TNodeId, owner: SymbolId, at: &Place) -> Result<()> {
     let mut result = Ok(());
     traverse(l, root, owner, &mut |l, t, owner| {
         if matches!(l.tpd.tree(t), Tree::DefDef { .. }) && l.tpd.sym(t).is_some_and(|s| has(l.u, s, INLINE)) {
             return Walk::Skip;
         }
+        if let Some((inner, parts)) = at.of_expansion(l, t) {
+            result = parts.into_iter().try_for_each(|p| pickle_all(l, p, owner, &inner));
+            return if result.is_ok() { Walk::Skip } else { Walk::Stop };
+        }
         let done = match (quoted(l, t), type_quotes::quoted(l, t)) {
-            (Some(q), _) => pickle(l, t, q, owner, file),
-            (None, Some(q)) => type_quotes::pickle(l, t, q, owner, file),
+            (Some(q), _) => pickle(l, t, q, owner, at),
+            (None, Some(q)) => type_quotes::pickle(l, t, q, owner, at),
             (None, None) => return Walk::Children,
         };
         match done {
@@ -103,9 +108,9 @@ fn staged(l: &Lower, t: TNodeId, method: &str) -> Option<(TNodeId, TypeId)> {
     }
 }
 
-/// Makes quote application `t` in `owner` of source file `file` the call unpickling the quote
-/// (dotty's `pickleAsTasty`).
-fn pickle(l: &mut Lower, t: TNodeId, q: Quoted, owner: SymbolId, file: Option<usize>) -> Result<()> {
+/// Makes quote application `t` in `owner` at `at` the call unpickling the quote (dotty's
+/// `pickleAsTasty`).
+fn pickle(l: &mut Lower, t: TNodeId, q: Quoted, owner: SymbolId, at: &Place) -> Result<()> {
     let span = l.tpd.span(q.quote);
     if let Some(lit) = literal(l, q.body) {
         return values::lifted(l, t, &q, lit, owner);
@@ -115,7 +120,7 @@ fn pickle(l: &mut Lower, t: TNodeId, q: Quoted, owner: SymbolId, file: Option<us
     let mut holes = holes::extract(l, q.body, owner)?;
     let (body, type_holes, tag_refs) = tags::encode(l, q.body, (&tags, &used), owner)?;
     holes.holes.extend(type_holes);
-    holes.contents.iter().try_for_each(|&(c, _)| pickle_all(l, c, owner, file))?;
+    holes.contents.iter().try_for_each(|&(c, _)| pickle_all(l, c, owner, at))?;
     let call = inline_call_trace(l, owner, span.to_synthetic());
     let bindings = l.tpd.list(&[]);
     let body_tpe = l.tpd.tpe(q.body);
@@ -125,7 +130,7 @@ fn pickle(l: &mut Lower, t: TNodeId, q: Quoted, owner: SymbolId, file: Option<us
         Some(body_tpe),
         None,
     );
-    let pickled = pickled(l, root, &holes.holes, span, file)?;
+    let pickled = pickled(l, root, &holes.holes, span, at)?;
     let types = types(l, &tag_refs);
     let term_holes = holes::lambda(l, &holes.contents, owner);
     let call =
@@ -135,21 +140,20 @@ fn pickle(l: &mut Lower, t: TNodeId, q: Quoted, owner: SymbolId, file: Option<us
     Ok(())
 }
 
-/// The string literal of the TASTy of quote `root` at `span` with holes `holes`, in source file
-/// `file` if known, else in the one `span` is in.
-fn pickled(
-    l: &mut Lower,
-    root: TNodeId,
-    holes: &[QuoteHole],
-    span: Span,
-    file: Option<usize>,
-) -> Result<TNodeId> {
+/// The string literal of the TASTy of quote `root` at `span` with holes `holes`, at `at`: in its
+/// source file if known, else in the one `span` is in.
+fn pickled(l: &mut Lower, root: TNodeId, holes: &[QuoteHole], span: Span, at: &Place) -> Result<TNodeId> {
     let files = l.sources.files();
-    let own = l.sources.index(span.in_own_source().start());
-    let (base, unit) = files[file.unwrap_or(own)];
+    let own = match (span.without_inlined_call().is_in_other_source(), at.file) {
+        (true, Some(file)) => file,
+        _ => l.sources.index(span.in_own_source().start()),
+    };
+    let file = at.file.unwrap_or(own);
+    let (base, unit) = files[file];
     let mut source = QuoteSource::of(files[own].1.tasty_path().to_owned(), unit, base);
     source.others = files.iter().filter(|&&(b, _)| b != base).map(|&(b, f)| (f, b)).collect();
-    source.compact_annotations = l.compact_annotations.get(file.unwrap_or(own)).is_none_or(|&c| c);
+    source.compact_annotations = l.compact_annotations.get(file).is_none_or(|&c| c);
+    source.library = at.library.clone();
     let bytes = pickle_positioned_quote((&mut *l.u, &mut *l.tpd, &mut *l.names), root, holes, &source)
         .or_else(|r| unsupported(span, format!("quotes with {r}")))?;
     strings::pickled(l, &bytes).or_else(|()| unsupported(span, "quotes whose TASTy takes several strings"))
