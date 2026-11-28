@@ -106,6 +106,13 @@ object Legacy:
   inline def reached: Int = ${ reachedImpl }
   def reachedImpl(using Quotes): Expr[Int] = Expr(lined)
 
+  inline def held: Int = ${ heldImpl }
+  def heldImpl(using Quotes): Expr[Int] = Expr(Holder.n)
+
+  inline def measured: Int = ${ measuredImpl }
+  def measuredImpl(using Quotes): Expr[Int] =
+    Expr(new Measured(new Shapes.Sized { type T = Int; def size = 3 }).n)
+
   inline def joint: Int = ${ jointImpl }
   def jointImpl(using Quotes): Expr[Int] =
     val p: Named & Shown = new Named with Shown { def name: String = "abc" }

@@ -23,7 +23,7 @@ pub use codegen::names::{mapped as jdk_class_name, unmapped as jdk_class_source_
 pub use compile::{Refusal, compile, compile_with, lower};
 use definitions::Definitions;
 pub use definitions::{Known, boxed_class};
-pub use from_tasty::FromTasty;
+pub use from_tasty::{Compiled, FromTasty, MacroCalls, SourcedMacros};
 pub use isolated::{FileRefusal, Isolated, compile_isolated, compile_sources_isolated, copied};
 pub use options::{Options, UNSUPPORTED_FATAL_WARNINGS};
 pub use output::NirFile;
@@ -47,7 +47,7 @@ use syntax::diag::Diagnostics;
 use syntax::names::{FreshNames, Names};
 use syntax::source::Sources;
 use tasty::{SymbolId, Universe};
-pub use tasty_nir::{CACHE_SOURCE, TastyNir};
+pub use tasty_nir::{CACHE_SOURCE, TastyFiles, TastyNir};
 use typer::inlining::Lent;
 use typer::tpd::{TNodeId, Tpd};
 pub use units::{compile_sources, compile_units};
