@@ -7,8 +7,8 @@ native="$root/ref/scala-native"
 [ -d "$native" ] || { echo "ref/scala-native missing: run \`just fetch-scala-native\`" >&2; exit 1; }
 version=$(git -C "$native" describe --tags --exact-match | sed 's/^v//')
 out="$root/libs/javalib-tasty-$version.jar"
-(cd "$native" && sbt -batch javalib3/clean javalib3/compile)
-dirs=$(find "$native/javalib/.3/target" -type d -name classes -path '*scala-3*')
+(cd "$native" && sbt -batch "++3.9.0; javalib3/clean; javalib3/compile")
+dirs=$(find "$native/target/out" -type d -name classes -path '*/scala-3.9.0/javalib/*')
 [ "$(echo "$dirs" | grep -c .)" -eq 1 ] || { echo "expected one javalib classes directory, found: $dirs" >&2; exit 1; }
 mkdir -p "$root/libs"
 rm -f "$out"

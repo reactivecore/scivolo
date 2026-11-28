@@ -1,4 +1,4 @@
-// Derived from Scala Native 0.5.12 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
+// Derived from Scala Native 0.5.13 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
 //   nscplugin/src/main/scala-3/scala/scalanative/nscplugin/NirGenExpr.scala
 //! `try`/`catch`: a handler block reached by unwinding, type tests in the order of the cases
 //! (nscplugin's `genTry` and `genTryCatch`).
@@ -19,6 +19,9 @@ struct Case {
 }
 
 impl<'l, 'a> Gen<'l, 'a> {
+    /// Lowers `try expr catch cases finally finalizer`: with both cases and a finalizer, an
+    /// exception a case throws unwinds to a handler of its own that rethrows it through the
+    /// finalizer.
     pub fn gen_try(
         &mut self,
         t: TNodeId,
@@ -45,13 +48,23 @@ impl<'l, 'a> Gen<'l, 'a> {
             let v = g.gen_expr(expr)?;
             g.jump_exclude_unit(retty, merge, v)?;
             g.m.scope = scope;
-            g.m.unwind_handler = outer;
+
+            let catches_handler = (!cases.is_empty() && finalizer.is_some()).then(|| g.fresh());
+            g.m.unwind_handler = catches_handler.or(outer);
             let scope = g.enter_scope(pos);
             g.label(handler, vec![Param { id: exc, ty: throwable }]);
             let exc = g.val(Val::Local(exc, throwable));
             let v = g.catches(retty, exc, merge, &cases, pos)?;
             g.jump_exclude_unit(retty, merge, v)?;
             g.m.scope = scope;
+            g.m.unwind_handler = outer;
+
+            if let Some(rethrow) = catches_handler {
+                let exc = g.fresh();
+                g.label(rethrow, vec![Param { id: exc, ty: throwable }]);
+                let exc = g.val(Val::Local(exc, throwable));
+                g.raise(exc);
+            }
             Ok(())
         });
         result?;

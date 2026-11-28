@@ -102,7 +102,9 @@ test:linux:
     - key: scivolo-cargo-linux
       paths: *cargo_cache_paths
       policy: $CACHE_POLICY
-    - key: scivolo-libs-linux
+    - key:
+        prefix: scivolo-libs-linux
+        files: [scripts/fetch-libs.sh]
       paths: *libs_cache_paths
       policy: $CACHE_POLICY
     - key: scivolo-coursier-linux
@@ -135,7 +137,9 @@ bootstrap:linux:
     - key: scivolo-cargo-linux
       paths: *cargo_cache_paths
       policy: pull
-    - key: scivolo-libs-linux
+    - key:
+        prefix: scivolo-libs-linux
+        files: [scripts/fetch-libs.sh]
       paths: *libs_cache_paths
       policy: pull
     - key: scivolo-bootstrap-downloads
@@ -166,7 +170,9 @@ bootstrap-report:linux:
   variables:
     XDG_CACHE_HOME: ${CI_PROJECT_DIR}/.cache
   cache:
-    - key: scivolo-libs-linux
+    - key:
+        prefix: scivolo-libs-linux
+        files: [scripts/fetch-libs.sh]
       paths: *libs_cache_paths
       policy: pull
   script:
@@ -205,7 +211,9 @@ suite:linux:
     - key: scivolo-cargo-linux
       paths: *cargo_cache_paths
       policy: pull
-    - key: scivolo-suite-linux
+    - key:
+        prefix: scivolo-suite-linux
+        files: [scripts/fetch-libs.sh]
       paths: [.cache/coursier, ref/libs]
   script:
     - rustc --version && clang --version && java -version && scala-cli version --cli-version
@@ -228,7 +236,9 @@ nir-stale:
       paths: *cargo_cache_paths
       policy: pull
     # The cache of suite:linux, pulled and pushed.
-    - key: scivolo-suite-linux
+    - key:
+        prefix: scivolo-suite-linux
+        files: [scripts/fetch-libs.sh]
       paths: [.cache/coursier, ref/libs]
   artifacts:
     when: on_failure
@@ -279,7 +289,9 @@ lib:linux:
     - key: scivolo-cargo-linux
       paths: *cargo_cache_paths
       policy: pull
-    - key: scivolo-suite-linux
+    - key:
+        prefix: scivolo-suite-linux
+        files: [scripts/fetch-libs.sh]
       paths: [.cache/coursier, ref/libs]
       policy: pull
     - key:
@@ -316,7 +328,9 @@ suite:macos:
   tags: [ "macos" ]
   needs: []
   cache:
-    - key: scivolo-suite-macos
+    - key:
+        prefix: scivolo-suite-macos
+        files: [scripts/fetch-libs.sh]
       paths: [ref/libs, tmp/tools]
   script:
     - scripts/fetch-scala-cli.sh
@@ -352,7 +366,9 @@ dist:linux:
     - key: scivolo-cargo-linux
       paths: *cargo_cache_paths
       policy: pull
-    - key: scivolo-libs-linux
+    - key:
+        prefix: scivolo-libs-linux
+        files: [scripts/fetch-libs.sh]
       paths: *libs_cache_paths
       policy: pull
 
@@ -364,7 +380,9 @@ dist:macos:
     - key: scivolo-cargo-macos
       paths: *cargo_cache_paths
       policy: pull
-    - key: scivolo-libs-macos
+    - key:
+        prefix: scivolo-libs-macos
+        files: [scripts/fetch-libs.sh]
       paths: *libs_cache_paths
       policy: pull
 
@@ -415,7 +433,9 @@ sbt-plugin:linux:
     - key: scivolo-cargo-linux
       paths: *cargo_cache_paths
       policy: pull
-    - key: scivolo-libs-linux
+    - key:
+        prefix: scivolo-libs-linux
+        files: [scripts/fetch-libs.sh]
       paths: *libs_cache_paths
       policy: pull
     - key: scivolo-sbt-linux
@@ -438,7 +458,9 @@ test:macos:
   cache:
     - key: scivolo-cargo-macos
       paths: *cargo_cache_paths
-    - key: scivolo-libs-macos
+    - key:
+        prefix: scivolo-libs-macos
+        files: [scripts/fetch-libs.sh]
       paths: *libs_cache_paths
   script:
     - scripts/fetch-scala-cli.sh

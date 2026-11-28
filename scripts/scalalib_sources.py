@@ -1,7 +1,7 @@
 """Scala Native's scalalib for Scala 3.9.0 as its build assembles it (research 36,
 ref/scala-native/project/Settings.scala `commonScalalibSettings`): the `.scala` files of
 scala-library's sources jar, patched with `git apply` and overridden by the files of
-ref/scala-native/scalalib/overrides-3, in tmp/lib/scalalib/src; beside it, the TASTy of
+ref/scala-native/scalalib/overrides-3.9 and overrides-3, in tmp/lib/scalalib/src; beside it, the TASTy of
 the JDK classes they use that javalib does not define, and the library jars they are lowered against."""
 import shutil
 import subprocess
@@ -10,7 +10,10 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-OVERRIDES = ROOT / "ref/scala-native/scalalib/overrides-3"
+# The override directories for Scala 3.9.0, most specific first (`scalaVersionDirectories`): the
+# first `.scala` file or patch for a path wins, a patch applies to the pristine source, one for a
+# file 3.9.0's library lacks is skipped.
+OVERRIDES = [ROOT / f"ref/scala-native/scalalib/overrides-{v}" for v in ["3.9", "3"]]
 SRC = ROOT / "tmp/lib/scalalib/src"
 JDK_ONLY = ROOT / "tmp/lib/scalalib/jdk-only.jar"
 LIBS = ROOT / "tmp/lib/scalalib/libs"
@@ -63,13 +66,20 @@ def sources(libs):
     SRC.mkdir(parents=True)
     with zipfile.ZipFile(libs / "scala-library-3.9.0-sources.jar") as jar:
         jar.extractall(SRC, [n for n in jar.namelist() if n.endswith(".scala") and n not in IGNORED])
-    for f in sorted(OVERRIDES.rglob("*.scala")):
-        shutil.copy(f, SRC / f.relative_to(OVERRIDES))
-    for patch in sorted(OVERRIDES.rglob("*.scala.patch")):
-        cmd = ["git", "apply", "--whitespace=fix", "--recount", str(patch)]
-        r = subprocess.run(cmd, cwd=SRC, capture_output=True, text=True)
-        if r.returncode != 0:
-            sys.exit(f"{patch.relative_to(ROOT)} does not apply: {r.stderr.strip()}")
+    claimed = set()
+    for overrides in OVERRIDES:
+        for f in sorted(overrides.rglob("*.scala")):
+            if (rel := f.relative_to(overrides)) not in claimed:
+                claimed.add(rel)
+                shutil.copy(f, SRC / rel)
+        for patch in sorted(overrides.rglob("*.scala.patch")):
+            if (rel := patch.relative_to(overrides).with_suffix("")) in claimed or not (SRC / rel).exists():
+                continue
+            claimed.add(rel)
+            cmd = ["git", "apply", "--whitespace=fix", "--recount", str(patch)]
+            r = subprocess.run(cmd, cwd=SRC, capture_output=True, text=True)
+            if r.returncode != 0:
+                sys.exit(f"{patch.relative_to(ROOT)} does not apply: {r.stderr.strip()}")
     (SRC / ".done").touch()
     return SRC
 

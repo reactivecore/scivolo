@@ -263,3 +263,5 @@ narrowedthis
 selfsuper
 mixinlazyfence
 getclasstypevar
+negzeroarrays
+catchfinally

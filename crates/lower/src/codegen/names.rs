@@ -1,4 +1,4 @@
-// Derived from Scala Native 0.5.12 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
+// Derived from Scala Native 0.5.13 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
 //   nscplugin/src/main/scala-3/scala/scalanative/nscplugin/NirGenName.scala
 //! NIR names of classes, modules and methods (nscplugin's `NirGenName`).
 
@@ -11,7 +11,9 @@ use tasty::tags::{ENUM, MACRO, PRIVATE, PROTECTED, STATIC};
 use tasty::{SymbolId, encode, module_class_name, module_name};
 
 /// Classes Scala Native defines under another name, and `Nothing` and `Null`.
-const MAPPED: [(&str, &str); 11] = [
+const MAPPED: [(&str, &str); 13] = [
+    ("java.lang.invoke._VarHandle", "java.lang.invoke.VarHandle"),
+    ("java.lang.invoke._VarHandle$AccessMode", "java.lang.invoke.VarHandle$AccessMode"),
     ("scala.scalanative.runtime._Class", "java.lang.Class"),
     ("scala.scalanative.runtime._Object", "java.lang.Object"),
     ("java.lang._Cloneable", "java.lang.Cloneable"),

@@ -165,6 +165,9 @@ impl Gen<'_, '_> {
         if !has(self.l.u, f, MUTABLE) {
             return unsupported(span, format!("the address of immutable field {name}"));
         }
+        if has(self.l.u, f, STATIC) {
+            return unsupported(span, format!("`classFieldRawPtr` of static field {name}"));
+        }
         let obj = self.gen_expr(target)?;
         let name = self.field_name(f);
         Ok(self.emit(Op::Field { obj, name }))

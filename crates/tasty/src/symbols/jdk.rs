@@ -1,4 +1,4 @@
-// Derived from Scala Native 0.5.12 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
+// Derived from Scala Native 0.5.13 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
 //   nscplugin/src/main/scala-3/scala/scalanative/nscplugin/NirGenName.scala
 //! The JDK classes Scala Native defines under other names (nscplugin's `NirGenName`), entered
 //! under their JDK names.
@@ -6,7 +6,8 @@
 use crate::types::{Type, TypeId};
 
 /// Each class's qualified name where Scala Native defines it, and its JDK name.
-pub const RENAMED: [(&str, &str); 9] = [
+pub const RENAMED: [(&str, &str); 10] = [
+    ("java.lang.invoke._VarHandle", "java.lang.invoke.VarHandle"),
     ("scala.scalanative.runtime._Class", "java.lang.Class"),
     ("scala.scalanative.runtime._Object", "java.lang.Object"),
     ("java.lang._Cloneable", "java.lang.Cloneable"),

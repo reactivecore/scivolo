@@ -1,4 +1,4 @@
-// Derived from Scala Native 0.5.12 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
+// Derived from Scala Native 0.5.13 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
 //   nscplugin/src/main/scala-3/scala/scalanative/nscplugin/NirGenStat.scala
 //! Methods: their names, signatures and bodies (nscplugin's `genMethod` and
 //! `genMethodBody`).
@@ -33,7 +33,10 @@ impl Gen<'_, '_> {
         let inline = has(self.l.u, sym, FIELDaccessor)
             || self.l.bridges.contains(&sym)
             || self.l.local_lazy_accessors.contains(&sym);
-        let attrs = if inline { vec![Attr::AlwaysInline] } else { Vec::new() };
+        let mut attrs = if inline { vec![Attr::AlwaysInline] } else { Vec::new() };
+        if self.is_final_method(sym) {
+            attrs.push(Attr::Final);
+        }
         let mut attrs = self.method_attrs(self.l.forwarded.get(&sym).copied().unwrap_or(sym), attrs);
         let Some(rhs) = rhs else {
             return Ok(Defn { name, attrs, pos, kind: DefnKind::Declare { ty } });

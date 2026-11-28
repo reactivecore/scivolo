@@ -1,4 +1,4 @@
-// Derived from Scala Native 0.5.12 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
+// Derived from Scala Native 0.5.13 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
 //   nscplugin/src/main/scala-3/scala/scalanative/nscplugin/NirGenExpr.scala
 //! Numeric types: their widths, the type both operands of an operation take (nscplugin's
 //! `binaryOperationType`), conversions between them (`genCoercion`).
@@ -34,7 +34,6 @@ impl Gen<'_, '_> {
         let (l, r) = (self.pool.ty(lty).clone(), self.pool.ty(rty).clone());
         let wider = |lw: u32, rw: u32| if lw >= rw { lty } else { rty };
         match (&l, &r) {
-            (Type::Long, Type::Float) => self.ty(Type::Double),
             (Type::Bool, Type::Bool) => lty,
             _ => match (int(&l), int(&r), float(&l), float(&r)) {
                 (Some((lw, _)), Some((rw, _)), _, _) if lw < 32 && rw < 32 => self.ty(Type::Int),

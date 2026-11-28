@@ -1,4 +1,4 @@
-// Derived from Scala Native 0.5.12 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
+// Derived from Scala Native 0.5.13 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
 //   nscplugin/src/main/scala-3/scala/scalanative/nscplugin/NirGenStat.scala
 //   nscplugin/src/main/scala-3/scala/scalanative/nscplugin/NirGenType.scala
 //   nscplugin/src/main/scala-3/scala/scalanative/nscplugin/NirGenName.scala
@@ -47,7 +47,8 @@ impl Gen<'_, '_> {
     pub fn gen_extern_class(&mut self, td: TNodeId, sym: SymbolId, pos: PosId) -> Result<()> {
         let span = self.l.tpd.span(td);
         let blocking = self.is_blocking(sym);
-        let attrs = self.class_attrs(sym, Vec::new());
+        let attrs =
+            self.class_attrs(sym, if self.is_final_class(sym) { vec![Attr::Final] } else { Vec::new() });
         let attrs = attrs.into_iter().map(|a| if a.is_extern() { Attr::Extern { blocking } } else { a });
         let attrs = attrs.collect();
         let name = self.type_name(sym);
