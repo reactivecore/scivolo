@@ -26,6 +26,7 @@ impl Units {
         let mut typer = typer.map_err(|what| Fallback::Unsupported { at: Span::NONE, what })?;
         typer.tpd = tpd;
         typer.macros = macros.map(|m| m as &mut dyn Macros);
+        typer.record_tasty_call_ctxs(root);
 
         let refusals = typer.with_inlining(false, |i| i.run_all(root));
         self.refused.extend(refusals);
