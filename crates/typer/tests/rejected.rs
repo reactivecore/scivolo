@@ -1504,6 +1504,7 @@ fn type_arguments_outside_the_bounds_of_their_parameters() {
             "class F[A <: F[A, C], C]\nval f: F[?, Int] = null\n",
             "trait BS[T, S <: BS[T, S]]\nclass O { def f[S <: BS[?, S]](s: S): S = s }\n",
             "def g[A <: AnyRef](a: A) = a\ndef g(a: Int) = a\ndef m = g(1)\n",
+            "import caps.Pure\ndef foo[C <: Pure]() = ()\ndef bar[T, C <: Iterable[T] & Pure]() = ()\ndef test =\n  foo[Int]()\n  bar[Int, List[Int]]()\n",
             "class C[A <: C[A]]\nclass D extends C[D]\nval c: C[D] = new D\n",
             "type V[A <: AnyRef] = List[A]\nval v: V[String] = Nil\n",
             "class B[A <: AnyRef]\nval b: B[?] = null\nval n: B[Nothing] = null\n",

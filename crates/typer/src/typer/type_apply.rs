@@ -145,6 +145,8 @@ impl Typer<'_> {
                 }
                 _ => within(self, arg, hi),
             };
+            let pure_free = if outside.is_some() { self.without_pure(hi) } else { Some(hi) };
+            let upper = upper || pure_free.is_none_or(|h| h != hi && within(self, arg, h));
             let lower = |t: &mut Self, lo: TypeId| match (var, t.u.var(lo)) {
                 (Some(v), Some(w)) if !args.contains(&lo) && t.constraint.is_pending(w) => {
                     t.constraint.add_declared_lower_var(t.u, v, w)
@@ -161,7 +163,7 @@ impl Typer<'_> {
                 };
                 outside.push(Violation {
                     index: i,
-                    upper: (!upper).then_some(hi),
+                    upper: (!upper).then(|| pure_free.unwrap_or(hi)),
                     lower: lo.filter(|_| below),
                 });
             }

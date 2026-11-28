@@ -9,7 +9,7 @@ use crate::tpd::TNodeId;
 use rustc_hash::FxHashMap;
 use syntax::ast::Span;
 use syntax::diag::Message;
-use tasty::TypeId;
+use tasty::{Type, TypeId};
 
 /// A type argument outside the bounds of its parameter.
 pub struct Violation {
@@ -51,6 +51,31 @@ impl Typer<'_> {
             }
         }
         self.out_of_bounds.pending.insert(applied, errors);
+    }
+
+    /// Drops `caps.Pure` from upper bound `t` at its top, in an intersection and under a type
+    /// lambda; none if nothing is left, as for `C <: Pure` (dotty's `dropPure` in
+    /// `boundsViolations`, without capture checking).
+    pub fn without_pure(&mut self, t: TypeId) -> Option<TypeId> {
+        match *self.u.ty(t) {
+            Type::And(a, b) => match (self.without_pure(a), self.without_pure(b)) {
+                (Some(a1), Some(b1)) if (a1, b1) == (a, b) => Some(t),
+                (Some(a1), Some(b1)) => Some(self.u.intern_type(Type::And(a1, b1))),
+                (one, other) => one.or(other),
+            },
+            Type::Lambda { binder, params, result } => {
+                let r = self.without_pure(result)?;
+                Some(if r == result {
+                    t
+                } else {
+                    self.u.intern_type(Type::Lambda { binder, params, result: r })
+                })
+            }
+            _ => {
+                let d = self.u.dealias(t);
+                (!self.u.is_class_named(d, tasty::defn::PURE)).then_some(t)
+            }
+        }
     }
 
     /// Reports the errors recorded for type application `t`.
