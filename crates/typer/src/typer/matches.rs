@@ -181,6 +181,7 @@ impl Typer<'_> {
                 return self.unsupported(id, "case type inferred from a type its pattern binds");
             }
         }
+        self.gadt.record_case(self.u, pat);
         let span = self.ast.span(id);
         self.tpd.node(T::CaseDef { pat, guard, body }, span, None, None)
     }

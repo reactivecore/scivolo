@@ -12,6 +12,7 @@ mod and_members;
 mod and_or_types;
 mod annotated;
 mod anon_classes;
+mod applied_type_bounds;
 mod applied_type_checks;
 mod apply;
 mod apply_insertion;
@@ -247,6 +248,7 @@ mod tuple_xxl;
 mod tupled_cases;
 mod type_applications;
 pub(crate) mod type_apply;
+mod type_arg_bounds;
 mod type_args;
 mod type_arity;
 mod type_checks;
@@ -260,6 +262,7 @@ mod type_reductions;
 mod type_refinements;
 mod type_tests;
 mod type_trees;
+mod type_var_apply;
 mod unapply;
 mod unapply_args;
 mod unchecked_tests;
@@ -455,6 +458,9 @@ pub struct Typer<'a> {
     pub known_pattern_types: FxHashSet<SymbolId>,
     /// The type parameters the cases being typed narrow.
     pub gadt: gadt_cases::Gadt,
+    /// The errors of the type arguments outside their bounds of type applications, reported
+    /// after typing.
+    pub out_of_bounds: type_arg_bounds::OutOfBounds,
     /// The pending dynamic calls, by their placeholder trees.
     pub dynamic_calls: FxHashMap<TNodeId, dynamic::DynamicCall>,
     /// The selections of structural methods not rewritten to `applyDynamic` calls yet.
@@ -611,6 +617,7 @@ impl<'a> Typer<'a> {
             derivations: Default::default(),
             known_pattern_types: FxHashSet::default(),
             gadt: Default::default(),
+            out_of_bounds: Default::default(),
             dynamic_calls: FxHashMap::default(),
             structural_selects: FxHashSet::default(),
             opaque_ascriptions: FxHashSet::default(),
