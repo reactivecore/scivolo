@@ -28,6 +28,7 @@ pub use decode::{Decoder, param_tree_clauses};
 pub use name_table::NameId;
 use name_table::NameTable;
 pub use parts::Binding;
+pub use referenced_aliases::ALIASES_TOO_DEEP;
 pub use show_source::{Highlight, escape};
 use type_lists::ListTable;
 pub use type_lists::{ParamList, TypeList};

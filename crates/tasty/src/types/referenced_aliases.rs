@@ -10,6 +10,9 @@ use crate::{Kind, Universe};
 /// they follow, as `B = a.T` with `a: A` and `A = b.T` with `b: B`.
 const MAX_NESTED_ALIASES: u32 = 64;
 
+/// The refusal of a unit in which `referenced_alias` refused to follow an alias.
+pub const ALIASES_TOO_DEEP: &str = "type member aliases cyclic through paths";
+
 impl Universe {
     /// Determines the right-hand side of the type alias that reference `t` names, seen from its
     /// prefix: an alias in a refinement of the prefix (`C { type T = Int }`), an opaque type seen

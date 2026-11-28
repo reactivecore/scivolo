@@ -536,6 +536,8 @@ impl<'a> Typer<'a> {
         let defn = u.enter_library_defn()?;
         u.reductions_exhausted = false;
         u.erasure_exhausted = false;
+        u.alias_depth = 0;
+        u.aliases_exhausted = false;
         u.match_type_rules = match_type_rules(v);
         u.distributes_and = v.enables_distribute_and();
         u.keeps_captures = cfg.features.capture_checking();

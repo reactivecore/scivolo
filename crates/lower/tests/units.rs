@@ -554,6 +554,17 @@ fn match_types_reduce_by_the_rules_of_the_code_at_hand() {
 }
 
 #[test]
+fn an_alias_refused_in_an_earlier_unit_does_not_refuse_the_next() {
+    let Some(jars) = jars() else { return };
+    let mut u = Universe::open(&jars).unwrap();
+    u.aliases_exhausted = true;
+    u.alias_depth = 3;
+    let sources = [SourceFile::new("a.scala", "object A { type T = Int; val x: T = 1 }\n")];
+    lower::compile_sources(&mut u, &sources, Config::from_options(&[]), None).map_err(|r| r.what).unwrap();
+    assert!(!u.aliases_exhausted);
+}
+
+#[test]
 fn overloads_of_the_library_see_aliases_of_the_unit_not_yet_completed() {
     let Some(jars) = jars() else { return };
     let aliases = "package scala.scalanative\npackage object unsafe {\n  type CInt = Int\n  \

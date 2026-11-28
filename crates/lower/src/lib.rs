@@ -356,6 +356,9 @@ fn lower_with_rules<R>(
     if std::mem::take(&mut l.u.erasure_exhausted) {
         return unsupported(Span::NONE, tasty::ARRAY_OF_ITSELF);
     }
+    if std::mem::take(&mut l.u.aliases_exhausted) {
+        return unsupported(Span::NONE, tasty::ALIASES_TOO_DEEP);
+    }
     match std::mem::take(&mut l.u.reductions_exhausted) {
         true => unsupported(Span::NONE, "match type reduction over the reduction budget"),
         false => out,
