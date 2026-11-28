@@ -134,6 +134,36 @@ fn restored_snapshot_reads_the_environment_anew() {
     assert!(trace.contains("snapshot restored") && out == "/second\n", "{trace}{out}");
 }
 
+/// A program that collects until a cleared weak reference reaches its queue.
+const WEAK_QUEUE: &str = "import java.lang.ref.{ReferenceQueue, WeakReference}
+def weak(q: ReferenceQueue[AnyRef]): WeakReference[AnyRef] = new WeakReference(new Array[Int](10), q)
+@main def weakqueue(): Unit =
+  val q = new ReferenceQueue[AnyRef]
+  val refs = List.fill(100)(weak(q))
+  var junk: List[Array[Int]] = Nil
+  var rounds = 0
+  while rounds < 50 && q.poll() == null do
+    junk = List.fill(1000)(new Array[Int](1000))
+    System.gc()
+    rounds += 1
+  println(s\"enqueued ${rounds < 50} ${refs.size}\")
+";
+
+#[test]
+fn cleared_weak_references_are_enqueued() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("weak-queue");
+    std::fs::create_dir_all(&dir).unwrap();
+    let source = dir.join("weakqueue.scala");
+    std::fs::write(&source, WEAK_QUEUE).unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_scivolo")).arg(&source).env("SCIVOLO_NO_SNAPSHOT", "1").output();
+    let out = out.unwrap();
+    let (stderr, stdout) = (String::from_utf8_lossy(&out.stderr), String::from_utf8_lossy(&out.stdout));
+    if stderr.contains(MISSING_LIBRARIES) {
+        return;
+    }
+    assert_eq!(stdout, "enqueued true 100\n", "{stderr}");
+}
+
 #[test]
 fn corrupt_cache_snapshot_is_replaced() {
     let cache = Path::new(env!("CARGO_TARGET_TMPDIR")).join("corrupt-cache");

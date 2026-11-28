@@ -58,10 +58,12 @@ void scivolo_GC_switch_stack(void *low, void *high) {
     currentMutatorThread->stackBottom = (word_t **)high;
 }
 
-// Starts the collector on the calling thread, whose stack spans [low, high).
+// Starts the collector on the calling thread, whose stack spans [low, high), marked
+// initialized for the collector to report cleared weak references.
 void scivolo_GC_init(void *low, void *high) {
     scivolo_set_stack(low, high);
     currentThreadInfo.isMainThread = true;
+    currentThreadInfo.isInitialized = true;
     scalanative_GC_init();
     if (!scalanative_GC_add_root_provider(scivolo_scan_threads, NULL)) {
         abort();
