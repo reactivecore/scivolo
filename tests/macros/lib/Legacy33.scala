@@ -109,6 +109,13 @@ object Legacy:
   inline def held: Int = ${ heldImpl }
   def heldImpl(using Quotes): Expr[Int] = Expr(Holder.n)
 
+  inline def failed: String = ${ failedImpl }
+  def failedImpl(using Quotes): Expr[String] =
+    def access(x: => Int): String =
+      try x.toString
+      catch case e: Throwable => e.getClass.getName
+    Expr(List(access(Boom.x), access(Boom.x), access(Asserted.x), access(Asserted.x)).mkString(" "))
+
   inline def measured: Int = ${ measuredImpl }
   def measuredImpl(using Quotes): Expr[Int] =
     Expr(new Measured(new Shapes.Sized { type T = Int; def size = 3 }).n)
@@ -225,6 +232,12 @@ object Unread:
   def size: Int =
     val h: java.lang.invoke.MethodHandle = null
     if h == null then 1 else (h.invokeExact(): Int)
+
+object Boom:
+  val x: Int = throw new RuntimeException("boom")
+
+object Asserted:
+  val x: Int = throw new AssertionError("asserted")
 
 object Refused:
   val r: Object = null
