@@ -36,10 +36,7 @@ WORK = lib.ROOT / "tmp/lib-link"
 JOBS = max(2, (os.cpu_count() or 4) // 2)
 # Seconds a linked program may run.
 TIMEOUT = 60
-# The errors of the linker's jar file systems closed while in use, which a retry links past.
-SPURIOUS = ["ClosedFileSystemException", '"this.inodes" is null']
-# Times a link is tried while the linker fails with one of SPURIOUS.
-LINK_ATTEMPTS = 5
+SPURIOUS, LINK_ATTEMPTS = lib.SPURIOUS, lib.LINK_ATTEMPTS
 # The programs whose output shows the address of a signal, which differs between links.
 ADDRESS_ERASED = {"overflow"}
 # The line of a run log giving the exit code.

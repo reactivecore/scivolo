@@ -20,6 +20,11 @@ MODULES = ["nativelib", "clib", "posixlib", "windowslib", "javalib", "auxlib", "
 PART_OF = {"test-interface-common": ("test-interface", "scala/scalanative/testinterface/common/")}
 SOURCE_DIRS = ["scala", "scala-3", "scala-2.13+"]
 VERSION = "0.5.12"
+# The errors of Scala Native's linker whose jar file systems were closed while in use, which a
+# retry links past.
+SPURIOUS = ["ClosedFileSystemException", '"this.inodes" is null']
+# Times a link is tried while the linker fails with one of SPURIOUS.
+LINK_ATTEMPTS = 5
 WINDOWSLIB = LIBS / f"windowslib_native0.5_3-{VERSION}.jar"
 JDK_STUBS = ROOT / "libs/jdk-stubs.jar"
 
