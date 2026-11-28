@@ -269,7 +269,7 @@ lib:linux:
     - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
     - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $SCIVOLO_RELEASE_CHECK != "false"
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      changes: [scripts/lib-*, scripts/native_modules.py, scripts/sn-report-compare.py, tests/lib/**/*, ci/Dockerfile, Justfile]
+      changes: [scripts/lib-*, scripts/native_modules.py, scripts/sn-report-compare.py, scripts/fetch-libs.sh, tests/lib/**/*, ci/Dockerfile, Justfile]
       when: manual
       allow_failure: true
     - if: $CI_PIPELINE_SOURCE =~ /^(web|api)$/
@@ -298,6 +298,7 @@ lib:linux:
       - tmp/sn-report-ours/
       - tmp/lib-link/*/results.tsv
       - tmp/lib-link/*/logs/
+      - tmp/lib-link/ci.log
     expire_in: 4 weeks
   script:
     - java -version && sbt --script-version && scala-cli version --cli-version && coursier --version
