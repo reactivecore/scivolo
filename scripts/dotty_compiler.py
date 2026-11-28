@@ -123,6 +123,17 @@ def ours(published, jars, library):
     return Setup([*map(str, paths[:-1]), str(library), *java], library)
 
 
+def unique(todo):
+    """The tests of `todo`, a file test named like a directory test before it (tests/run/i3339/
+    and i3339.scala) renamed to its file name."""
+    seen, out = set(), []
+    for name, *rest in todo:
+        name = f"{name}.scala" if name in seen else name
+        seen.add(name)
+        out.append((name, *rest))
+    return out
+
+
 def main(a):
     work = a.work.resolve()
     for c in COMPILERS:
@@ -134,7 +145,7 @@ def main(a):
 
     published = compiler_jar.classpath()
     setups = {"published": Setup(published, LIBRARY), "ours": ours(published, a.jars, a.library)}
-    todo = list(tests(a.filter, a.dir))
+    todo = unique(tests(a.filter, a.dir))
     done = {}
     with concurrent.futures.ThreadPoolExecutor(JOBS) as pool:
         for c in COMPILERS:
