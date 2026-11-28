@@ -83,6 +83,9 @@ impl<'i, 'a> Expansion<'i, 'a> {
             let s = self.i.tpd.sym(p).ok_or(self.err("type parameter"))?;
             self.binding.insert(s, self.i.tpd.tpe(a));
             self.arg_span.insert(s, self.i.tpd.span(a));
+            if let Some(path) = crate::package_paths::package_path_type(self.i.u, self.i.tpd, a) {
+                self.path_types.insert(s, path);
+            }
         }
         self.bind_arg_opaques(meth);
         for (params, &apply) in vclauses.iter().zip(&applies) {
@@ -209,7 +212,8 @@ impl<'i, 'a> Expansion<'i, 'a> {
             let skolem = self.i.arg_skolem(arg, skolem, retyped)?;
             let tpe = self.i.tpd.tpe(arg);
             let bound = if self.i.is_singleton_path(tpe) && self.i.pure().is_idempotent_path(arg) {
-                if let Some(path) = self.i.package_path_type(arg).or_else(|| self.i.tpd.path_type(arg)) {
+                let path = crate::package_paths::package_path_type(self.i.u, self.i.tpd, arg);
+                if let Some(path) = path.or_else(|| self.i.tpd.path_type(arg)) {
                     self.path_types.insert(p, path);
                 }
                 tpe

@@ -9,7 +9,7 @@ use crate::ctx::{Ctx, Mode};
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::{NodeId, TName};
-use tasty::{Kind, SymbolId, Type, TypeId};
+use tasty::{SymbolId, Type, TypeId};
 
 /// What a name refers to: its prefix (`None` for a local) and the symbols it denotes, several
 /// for an overloaded method.
@@ -17,6 +17,8 @@ use tasty::{Kind, SymbolId, Type, TypeId};
 pub struct Found {
     pub prefix: Option<TypeId>,
     pub syms: Vec<SymbolId>,
+    /// The import that supplies the symbols, by its index in the typer's imports.
+    pub import: Option<usize>,
 }
 
 impl Typer<'_> {
@@ -35,7 +37,7 @@ impl Typer<'_> {
     fn found_of(&self, prefix: TypeId, members: Vec<SymbolId>, is_type: bool) -> Option<Found> {
         let syms: Vec<SymbolId> =
             members.into_iter().filter(|&s| self.u.is_type_symbol(s) == is_type).collect();
-        (!syms.is_empty()).then_some(Found { prefix: Some(prefix), syms })
+        (!syms.is_empty()).then_some(Found { prefix: Some(prefix), syms, import: None })
     }
 
     pub fn typed_ident(&mut self, id: NodeId, name: TName, pt: Pt, ctx: Ctx) -> TNodeId {
@@ -52,7 +54,13 @@ impl Typer<'_> {
         if (text == nme::ROOT_PKG || text == nme::EMPTY_PACKAGE) && !name.is_type {
             let root = self.u.root();
             let tpe = self.u.intern_type(Type::Package(root));
-            return self.tpd.node(T::Ident { name }, self.ast.span(id), Some(tpe), Some(root));
+            let ident = self.tpd.node(T::Ident { name }, self.ast.span(id), Some(tpe), Some(root));
+            if text == nme::ROOT_PKG {
+                let (no_prefix, name) = (self.u.intern_type(Type::NoPrefix), self.u.intern_name(&text));
+                let path = self.u.intern_type(Type::TermRef(no_prefix, name));
+                self.tpd.set_path_type(ident, path);
+            }
+            return ident;
         }
         let before = self.u.refused_lookups();
         let found = match self.preset_refs.remove(&id) {
@@ -148,42 +156,11 @@ impl Typer<'_> {
             }
             return self.this_select(span, name, tpe, sym, ctx);
         }
-        self.tpd.node(T::Ident { name }, span, Some(tpe), Some(sym))
-    }
-
-    /// A reference desugaring made to the library symbol of full name `sym`: a type tree for a
-    /// type (dotty's `TypeTree(sym.typeRef)`), else an identifier of its simple name (`ref(sym)`).
-    pub fn typed_full_ref(&mut self, id: NodeId, sym: TName, ctx: Ctx) -> TNodeId {
-        let full = self.text(sym.name).to_owned();
-        let span = self.ast.span(id);
-        if sym.is_type {
-            let Some(tpe) = self.full_type(&full, ctx) else {
-                return self.unsupported(id, &format!("reference to {full}"));
-            };
-            return self.type_tree(tpe, span, false);
+        let ident = self.tpd.node(T::Ident { name }, span, Some(tpe), Some(sym));
+        if let Some(path) = found.import.and_then(|i| self.imported_path_type(i, tpe)) {
+            self.tpd.set_path_type(ident, path);
         }
-        let Some(s) = self.resolve_full_name(&full, false) else {
-            return self.unsupported(id, &format!("reference to {full}"));
-        };
-        self.build().static_ident(s, span)
-    }
-
-    /// The symbol of full name `full`, e.g. `scala.Predef$.classOf`, a type if `is_type`.
-    pub fn resolve_full_name(&mut self, full: &str, is_type: bool) -> Option<SymbolId> {
-        let (outer, last) = full.rsplit_once('.').unwrap_or(("", full));
-        let mut owner = self.u.root();
-        for seg in outer.split('.').filter(|s| !s.is_empty()) {
-            let decls = self.u.decl(owner, seg).ok()?;
-            owner =
-                decls.into_iter().find(|&d| matches!(self.u.symbol(d).kind, Kind::Package | Kind::Class))?;
-        }
-        let decls = match self.u.symbol(owner).kind {
-            Kind::Class => self.class_members(owner, last),
-            _ => self.u.decl(owner, last).ok()?,
-        };
-        let mut found = decls.into_iter().filter(|&d| self.u.is_type_symbol(d) == is_type);
-        let s = found.next()?;
-        found.next().is_none().then_some(s)
+        ident
     }
 
     pub fn is_named_package_object(&self, c: SymbolId) -> bool {
