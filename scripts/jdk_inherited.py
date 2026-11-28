@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-JAVALIB = ROOT / "ref/libs/javalib_native0.5_3-0.5.12.jar"
+JAVALIB = ROOT / "ref/libs/javalib_native0.5_3-0.5.13.jar"
 OUT = ROOT / "crates/lower/src/symbols/jdk_inherited.rs"
 DUMP = ROOT / "target/release/scivolo-nir-dump"
 METHODS = ROOT / "tmp/jdk-inherited/methods.tsv"

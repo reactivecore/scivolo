@@ -1,4 +1,4 @@
-// Derived from Scala Native 0.5.12 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
+// Derived from Scala Native 0.5.13 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
 //   tools/src/main/scala/scala/scalanative/linker/LinktimeValueResolver.scala
 //! `linktime if` conditions and `@resolvedAtLinktime` methods, evaluated while compiling with
 //! the VM's property values except multithreading, which executables run without (ADR 0028).

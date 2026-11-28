@@ -36,7 +36,7 @@ pub fn property(name: &str) -> Option<Prop> {
         | "debugMetadata.generateFunctionSourcePositions" => Prop::Bool(false),
         "releaseMode" | "isWeakReferenceSupported" | "isMultithreadingEnabled" => Prop::Bool(true),
         "contendedPaddingWidth" => Prop::Int(64),
-        "runtimeVersion" => Prop::Str("0.5.12"),
+        "runtimeVersion" => Prop::Str("0.5.13"),
         "garbageCollector" => Prop::Str("immix"),
         "enabledSanitizer" => Prop::Str(""),
         "target.env" => Prop::Str(if DARWIN { "unknown" } else { "gnu" }),

@@ -8,7 +8,7 @@ fn root() -> PathBuf {
 }
 
 /// Scala Native's library, whose classes the JVM has only when it is on the class path.
-const NATIVELIB: &str = "ref/libs/nativelib_native0.5_3-0.5.12.jar";
+const NATIVELIB: &str = "ref/libs/nativelib_native0.5_3-0.5.13.jar";
 
 /// Runs scivolo-jvm on tests/jvm/linkage/`name`.scala with `args` into a directory of its own for
 /// each number of `args`; the output directory and run.

@@ -22,14 +22,14 @@ ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "tmp/dist"
 CHECK = ROOT / "tmp/dist-check"
 PROGRAMS = ["scivolo", "scivolo-aot", "scivolo-jvm", "scivolo-js"]
-CHECKED_IN = ["javalib-tasty-0.5.12.jar", "jdk-declarations.jar"]
+CHECKED_IN = ["javalib-tasty-0.5.13.jar", "jdk-declarations.jar"]
 DOCS = ["LICENSE", "NOTICE", "README.md"]
 SCALA_LIBRARY = "scala-library-3.9.0.jar"
 # The jars crates/libs loads (its LIBS, the standard library and the Scala.js libraries), as
 # fetch-libs.sh names them.
 LIBRARY = [
-    *(f"{lib}_native0.5_3-0.5.12.jar" for lib in ["auxlib", "javalib", "nativelib", "clib", "posixlib"]),
-    "scalalib_native0.5_3-3.9.0%2B0.5.12.jar",
+    *(f"{lib}_native0.5_3-0.5.13.jar" for lib in ["auxlib", "javalib", "nativelib", "clib", "posixlib"]),
+    "scalalib_native0.5_3-3.9.0%2B0.5.13.jar",
     SCALA_LIBRARY,
     "scalajs-javalib-1.22.0.jar",
     "scalajs-library_2.13-1.22.0.jar",

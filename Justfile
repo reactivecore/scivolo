@@ -15,10 +15,13 @@ NATIVE_JARS := "nativelib clib posixlib javalib auxlib scalalib test-interface-s
 # The modules of `lib-compile all`.
 LIB_MODULES := "nativelib clib posixlib windowslib javalib auxlib scalalib test-interface-sbt-defs test-interface-common test-interface junit-runtime"
 
+# The Scala Native version whose library, plugin and toolchain the recipes use.
+NATIVE := "0.5.13"
+
 default: gates
 
 # Compile Scala Native's shared unit tests (default: the language tests in `scala`) and run
-# them in the VM. Needs `ref/scala-native` (v0.5.12) and scala-cli.
+# them in the VM. Needs `ref/scala-native` (`just fetch-scala-native`) and scala-cli.
 sn-tests *dirs:
     scripts/sn-tests.sh {{ dirs }}
     cargo build -q --release -p scivolo
@@ -171,7 +174,7 @@ nir-cmp file class:
         sn="tmp/sn/3.9.0/$base"
         if [ ! -d "$sn" ] || [ '{{ file }}' -nt "$sn" ]; then
             rm -rf "$sn"
-            scala-cli --power compile --native --native-version 0.5.12 -S 3.9.0 --server=false -d "$sn" '{{ file }}' > /dev/null
+            scala-cli --power compile --native --native-version {{ NATIVE }} -S 3.9.0 --server=false -d "$sn" '{{ file }}' > /dev/null
         fi
     fi
     target/release/scivolo-lower '{{ file }}' "tmp/lowered/$base" > /dev/null
@@ -385,7 +388,7 @@ programs-jvm-record +names:
 dotty-native filter="":
     python3 scripts/dotty-tests.py native {{ filter }}
 
-# Link tests/programs (names containing `filter`) with Scala Native 0.5.12's toolchain against
+# Link tests/programs (names containing `filter`) with Scala Native's toolchain against
 # `lib-jar`'s jars (`ours`) or the published ones (`published`), run them and compare with their
 # `.check`; results under tmp/lib-link/<mode>. With commit `since`, `published` links only the
 # programs changed since and those checked by hand, all if the link's inputs changed.
@@ -547,7 +550,7 @@ worktree-setup:
     main=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
     if [ "$main" = "$PWD" ]; then echo "the main checkout needs no setup"; exit 0; fi
     [ -e ref ] || ln -s "$main/ref" ref
-    for f in tmp/typer/3.9.0/expected.txt tmp/dotty/3.9.0-0.5.12/results.tsv; do
+    for f in tmp/typer/3.9.0/expected.txt tmp/dotty/3.9.0-{{ NATIVE }}/results.tsv; do
         if [ -f "$main/$f" ]; then mkdir -p "$(dirname "$f")"; cp "$main/$f" "$f"
         else echo "not in the main checkout: $f"; fi
     done
@@ -897,8 +900,8 @@ release:
 libs:
     mkdir -p ref/libs
     for j in $(find ~/Library/Caches/Coursier/v1 ~/.cache/coursier/v1 \
-        \( -path '*org/scala-native/*' \( -name '*_native0.5_3-0.5.12.jar' \
-        -o -name 'scalalib_native0.5_3-3.9.0%2B0.5.12.jar' \) -o -name 'scala-library-3.9.0.jar' \) \
+        \( -path '*org/scala-native/*' \( -name '*_native0.5_3-{{ NATIVE }}.jar' \
+        -o -name 'scalalib_native0.5_3-3.9.0%2B{{ NATIVE }}.jar' \) -o -name 'scala-library-3.9.0.jar' \) \
         ! -name '*-sources.jar' 2>/dev/null); do cp "$j" ref/libs/; done
 
 # Download the library jars (Scala Native's, the Scala standard library) from Maven Central
@@ -949,7 +952,7 @@ split-fixture name:
     dir={{ justfile_directory() }}/crates/lower/tests/{{ name }}
     tmp=tmp/split-fixture/{{ name }}
     rm -rf "$tmp" "$dir"/*.nir "$dir/lib/lib.jar"
-    sn() { scala-cli --power compile --quiet --native --native-version 0.5.12 --scala 3.9.0 --server=false "$@"; }
+    sn() { scala-cli --power compile --quiet --native --native-version {{ NATIVE }} --scala 3.9.0 --server=false "$@"; }
     sn --workspace "$tmp/ws-lib" -d "$tmp/lib" "$dir"/lib/*.scala
     sn --scalac-option -sourceroot --scalac-option "$dir" --extra-jars "$tmp/lib" \
         --workspace "$tmp/ws" -d "$tmp/out" "$dir/{{ name }}.scala"
@@ -964,7 +967,7 @@ macro-fixture: && legacy-fixture
     #!/usr/bin/env bash
     set -euo pipefail
     rm -rf tmp/macro-fixture
-    scala-cli --power compile --quiet --native --native-version 0.5.12 --scala 3.9.0 --server=false \
+    scala-cli --power compile --quiet --native --native-version {{ NATIVE }} --scala 3.9.0 --server=false \
         --scalac-option -sourceroot --scalac-option {{ justfile_directory() }} \
         --workspace tmp/macro-fixture/ws -d tmp/macro-fixture/out tests/macros/lib/Macros.scala \
         tests/macros/lib/EmptyPackage.scala tests/macros/lib/Retained.scala \
@@ -998,7 +1001,7 @@ pickle-fixture:
     javac --release 17 -d tmp/pickle-fixture/java tests/jvm/javajar/shapes/Box.java
     rm -f tests/pickle/shapes.jar
     (cd tmp/pickle-fixture/java && zip -q -X -r {{ justfile_directory() }}/tests/pickle/shapes.jar .)
-    scala-cli --power compile --quiet --native --native-version 0.5.12 --scala 3.9.0 --server=false \
+    scala-cli --power compile --quiet --native --native-version {{ NATIVE }} --scala 3.9.0 --server=false \
         --scalac-option -sourceroot --scalac-option {{ justfile_directory() }} --jar tests/pickle/shapes.jar \
         --workspace tmp/pickle-fixture/ws -d tmp/pickle-fixture/out tests/pickle/Probe.scala
     rm -f tests/pickle/probe.jar tests/pickle/probe-*.tasty
@@ -1007,10 +1010,10 @@ pickle-fixture:
     target/release/scivolo-nir-dump 'tmp/pickle-fixture/out/probe/Probe$.nir' > tmp/pickle-fixture/probe.dump
     python3 -I tests/pickle/quotes.py tmp/pickle-fixture/probe.dump tests/pickle
 
-# Rebuild the checked-in libs/javalib-tasty-0.5.12.jar with `lib-jar javalib`, the TASTy we
+# Rebuild the checked-in libs/javalib-tasty-NATIVE.jar with `lib-jar javalib`, the TASTy we
 # pickle from javalib's sources.
 javalib-tasty: (lib-jar "javalib")
-    cp tmp/lib/javalib/javalib-tasty-0.5.12.jar libs/
+    cp tmp/lib/javalib/javalib-tasty-{{ NATIVE }}.jar libs/
 
 # Build Scala Native's javalib TASTy (sbt, JDK) from ref/scala-native into the checked-in jar.
 javalib-tasty-sbt:
@@ -1039,7 +1042,7 @@ jdk-stubs:
     rm -f libs/jdk-declarations.jar
     (cd tmp/jdk-stubs/decl && find . -name '*.tasty' | sed 's|^\./||' | sort | zip -q -X {{ justfile_directory() }}/libs/jdk-declarations.jar -@)
 
-# Check out Scala Native v0.5.12 into ref/scala-native.
+# Check out Scala Native's tagged sources into ref/scala-native.
 fetch-scala-native:
     scripts/fetch-scala-native.sh
 

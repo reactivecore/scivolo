@@ -10,7 +10,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 pub use libimage::SCALA;
-pub const NATIVE: &str = "0.5.12";
+pub const NATIVE: &str = "0.5.13";
 
 /// The Scala.js version whose IR scivolo-js writes and whose libraries and linker it uses.
 pub const SCALA_JS: &str = "1.22.0";
@@ -21,14 +21,14 @@ pub const BUILD: &str = env!("SCIVOLO_BUILD");
 const LIBS: [&str; 6] = ["auxlib", "javalib", "nativelib", "clib", "posixlib", "scalalib"];
 
 /// The file name of the TASTy of Scala Native's javalib (research 08 §3).
-pub const JAVALIB_TASTY_JAR: &str = "javalib-tasty-0.5.12.jar";
+pub const JAVALIB_TASTY_JAR: &str = "javalib-tasty-0.5.13.jar";
 
 /// The file name of the TASTy of the JDK's declarations javalib's classes are typed from
 /// (`just jdk-stubs`).
 pub const JDK_DECLARATIONS_JAR: &str = "jdk-declarations.jar";
 
 /// The jar named by `JAVALIB_TASTY_JAR`.
-const JAVALIB_TASTY: &[u8] = include_bytes!("../../../libs/javalib-tasty-0.5.12.jar");
+const JAVALIB_TASTY: &[u8] = include_bytes!("../../../libs/javalib-tasty-0.5.13.jar");
 
 /// The jar named by `JDK_DECLARATIONS_JAR`.
 const JDK_DECLARATIONS: &[u8] = include_bytes!("../../../libs/jdk-declarations.jar");

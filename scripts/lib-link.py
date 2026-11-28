@@ -5,7 +5,7 @@ Usage: scripts/lib-link.py ours|published [FILTER] [SINCE]
 
 Links each test program whose name contains FILTER (default: all; in `published` with commit
 SINCE, only those changed since and those with a `.check-by-hand`, all if a file of LINK_INPUTS
-changed) with Scala Native 0.5.12's scala-native-ld and clang: its committed NIR and, as the whole
+changed) with Scala Native 0.5.13's scala-native-ld and clang: its committed NIR and, as the whole
 class path, the jars of LINKED that `just lib-jar` wrote into tmp/lib/MODULE (`ours`) or the
 published ones (`published`). Runs the binary without a core dump and compares its output with the `.check` file;
 that of a program with a `.check-by-hand` (written for the VM) and its exit code with the

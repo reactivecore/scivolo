@@ -13,7 +13,7 @@ fn universe() -> Option<Universe> {
         assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", stdlib.display());
         return None;
     }
-    Some(Universe::open(&[stdlib, root.join("libs/javalib-tasty-0.5.12.jar")]).unwrap())
+    Some(Universe::open(&[stdlib, root.join("libs/javalib-tasty-0.5.13.jar")]).unwrap())
 }
 
 fn class(u: &mut Universe, owner: &str, name: &str) -> SymbolId {

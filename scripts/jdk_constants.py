@@ -11,7 +11,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-JAVALIB = ROOT / "libs/javalib-tasty-0.5.12.jar"
+JAVALIB = ROOT / "libs/javalib-tasty-0.5.13.jar"
 STUBS = ROOT / "libs/jdk-stubs"
 OUT = STUBS / "JdkConstants.scala"
 OUT_CLASSES = STUBS / "JdkClassConstants.scala"

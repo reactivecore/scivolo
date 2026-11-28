@@ -15,16 +15,16 @@ use syntax::source::SourceFile;
 use tasty::Universe;
 
 /// The file name of javalib's TASTy jar, checked in.
-pub const JAVALIB_TASTY_JAR: &str = "javalib-tasty-0.5.12.jar";
+pub const JAVALIB_TASTY_JAR: &str = "javalib-tasty-0.5.13.jar";
 
 /// The library jars in `libs`, and javalib's TASTy and the JDK's declarations checked in beside
 /// the crate.
 pub fn library_jars(libs: &std::path::Path) -> Vec<PathBuf> {
     let jars = [
         "scala-library-3.9.0.jar",
-        "nativelib_native0.5_3-0.5.12.jar",
-        "clib_native0.5_3-0.5.12.jar",
-        "posixlib_native0.5_3-0.5.12.jar",
+        "nativelib_native0.5_3-0.5.13.jar",
+        "clib_native0.5_3-0.5.13.jar",
+        "posixlib_native0.5_3-0.5.13.jar",
     ];
     let mut out: Vec<PathBuf> = jars.iter().map(|j| libs.join(j)).collect();
     let checked_in = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../libs");

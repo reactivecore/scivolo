@@ -383,7 +383,7 @@ fn extern_vararg_declarations() {
 fn replacing_a_class_of_package_scala_keeps_the_library_traits_uninitialized() {
     let Some(mut jars) = jars() else { return };
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    jars.push(root.join("ref/libs/test-interface_native0.5_3-0.5.12.jar"));
+    jars.push(root.join("ref/libs/test-interface_native0.5_3-0.5.13.jar"));
     let replacements = [
         "package scala.scalajs.reflect\npackage object annotation { type T = Int }",
         "package scala.util.hashing\nclass ByteswapHashing[T]",

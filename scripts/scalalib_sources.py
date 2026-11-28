@@ -1,7 +1,7 @@
 """Scala Native's scalalib for Scala 3.9.0 as its build assembles it (research 36,
 ref/scala-native/project/Settings.scala `commonScalalibSettings`): the `.scala` files of
 scala-library's sources jar, patched with `git apply` and overridden by the files of
-ref/scala-native-scalalib/scalalib/overrides-3, in tmp/lib/scalalib/src; beside it, the TASTy of
+ref/scala-native/scalalib/overrides-3, in tmp/lib/scalalib/src; beside it, the TASTy of
 the JDK classes they use that javalib does not define, and the library jars they are lowered against."""
 import shutil
 import subprocess
@@ -10,13 +10,13 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-OVERRIDES = ROOT / "ref/scala-native-scalalib/scalalib/overrides-3"
+OVERRIDES = ROOT / "ref/scala-native/scalalib/overrides-3"
 SRC = ROOT / "tmp/lib/scalalib/src"
 JDK_ONLY = ROOT / "tmp/lib/scalalib/jdk-only.jar"
 LIBS = ROOT / "tmp/lib/scalalib/libs"
 LIBRARY = "scala-library-3.9.0.jar"
 # auxlib's TASTy (the classes Scala's library defines in Java), which `just lib-oracle` builds.
-AUXLIB = ROOT / "tmp/lib/sn/jars/auxlib_native0.5_3-0.5.12.jar"
+AUXLIB = ROOT / "tmp/lib/sn/jars/auxlib_native0.5_3-0.5.13.jar"
 OPTIONS = ["--scalalib", "--jdk-tasty", str(JDK_ONLY), "--jdk-tasty", str(AUXLIB),
            *(f"--scalac-option={o}" for o in ["-Yexplicit-nulls", "-language:implicitConversions", "-Wconf:any:silent"])]
 # The files of scala-library's `library-aux` the build leaves out.
@@ -51,7 +51,7 @@ def sources(libs):
     """SRC, assembled once from the sources jar in `libs`, and JDK_ONLY, each time."""
     if not AUXLIB.exists():
         sys.exit(f"{AUXLIB.relative_to(ROOT)} missing (the published auxlib has no TASTy): run `just lib-oracle`")
-    javalib = set(zipfile.ZipFile(ROOT / "libs/javalib-tasty-0.5.12.jar").namelist())
+    javalib = set(zipfile.ZipFile(ROOT / "libs/javalib-tasty-0.5.13.jar").namelist())
     JDK_ONLY.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(ROOT / "libs/jdk-stubs.jar") as stubs, zipfile.ZipFile(JDK_ONLY, "w") as out:
         for n in stubs.namelist():
@@ -82,7 +82,7 @@ def libs(jars):
     LIBS.mkdir(parents=True, exist_ok=True)
     if not lazyvals.exists():
         cmd = ["scala-cli", "--power", "compile", "--server=false", "--offline", "-S", "3.9.0", "-O", "-experimental",
-               "--jar", str(jars / "nativelib_native0.5_3-0.5.12.jar"), "--compile-output", str(LIBS / "lazyvals"),
+               "--jar", str(jars / "nativelib_native0.5_3-0.5.13.jar"), "--compile-output", str(LIBS / "lazyvals"),
                str(SRC / "scala/runtime/LazyVals.scala")]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode != 0 or not lazyvals.exists():

@@ -20,7 +20,7 @@ fn jars(names: &[&str]) -> Option<Vec<PathBuf>> {
     jars
 }
 
-const JAVALIB_TASTY: &str = "javalib-tasty-0.5.12.jar";
+const JAVALIB_TASTY: &str = "javalib-tasty-0.5.13.jar";
 
 fn open_zip(path: &Path) -> Zip {
     zip::ZipArchive::new(std::fs::File::open(path).unwrap()).unwrap()
@@ -134,7 +134,7 @@ impl Stats {
 
 #[test]
 fn signatures_match_scalalib_nir() {
-    let Some(jars) = jars(&["scala-library-3.9.0.jar", "scalalib_native0.5_3-3.9.0%2B0.5.12.jar"]) else {
+    let Some(jars) = jars(&["scala-library-3.9.0.jar", "scalalib_native0.5_3-3.9.0%2B0.5.13.jar"]) else {
         return;
     };
     let mut u = Universe::open(&jars[..1]).unwrap();
@@ -148,12 +148,12 @@ fn signatures_match_scalalib_nir() {
 #[test]
 fn signatures_match_javalib_nir() {
     let names = [
-        "javalib_native0.5_3-0.5.12.jar",
+        "javalib_native0.5_3-0.5.13.jar",
         "scala-library-3.9.0.jar",
         JAVALIB_TASTY,
-        "nativelib_native0.5_3-0.5.12.jar",
-        "clib_native0.5_3-0.5.12.jar",
-        "posixlib_native0.5_3-0.5.12.jar",
+        "nativelib_native0.5_3-0.5.13.jar",
+        "clib_native0.5_3-0.5.13.jar",
+        "posixlib_native0.5_3-0.5.13.jar",
     ];
     let Some(jars) = jars(&names) else { return };
     let mut u = Universe::open(&jars[1..]).unwrap();
