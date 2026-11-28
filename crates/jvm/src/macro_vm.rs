@@ -11,10 +11,6 @@ use vm::{Classpath, Vm};
 /// the depth of nested macro runs, as dotty's `-Xmax-inlines` bounds nested inline calls.
 const MAX_NESTED_MACRO_FILES: usize = 32;
 
-/// The most runs of one macro expansion, each after the files the run before deferred were
-/// lowered; each run supplies a file, so the sources' files bound them too.
-const MAX_DEFERRED_RUNS: usize = 256;
-
 /// Runs macro calls in a VM over the library's NIR, the `--macro-cp` entries' and the NIR
 /// lowered from the TASTy of the `--cp` entries, started when the first call expands.
 pub struct LazyVm {
@@ -44,7 +40,9 @@ impl LazyVm {
     }
 
     /// Runs `expand` with the macro runner, starting the VM first if needed; runs it again after
-    /// each round of lowering the TASTy files the run before deferred (ADR 0149).
+    /// each round of lowering the TASTy files the run before deferred (ADR 0149), the modules
+    /// whose construction failed in that run constructed again. A supplied file is not deferred
+    /// again, so it runs at most once more per deferred file.
     fn with<T>(
         &mut self,
         mut expand: impl FnMut(&mut VmMacros<'_>) -> Result<T, MacroError>,
@@ -53,17 +51,17 @@ impl LazyVm {
             let (vm, files) = self.start().map_err(MacroError::Unsupported)?;
             (self.vm, self.files) = (Some(vm), Some(files));
         }
-        let mut runs = 1;
         loop {
             let vm = self.vm.as_mut().expect("the macro VM");
             let sources = std::mem::take(&mut self.sources);
             let mut runner = VmMacros { vm, sources, settings: self.settings.clone() };
             let out = expand(&mut runner);
             self.sources = runner.sources;
-            if runs == MAX_DEFERRED_RUNS || !self.lower_deferred() {
+            let failed = self.vm.as_mut().expect("the macro VM").take_failed_modules();
+            if !self.lower_deferred() {
                 return out;
             }
-            runs += 1;
+            self.vm.as_mut().expect("the macro VM").forget_modules(failed);
         }
     }
 

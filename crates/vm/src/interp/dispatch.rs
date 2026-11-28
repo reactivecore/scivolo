@@ -34,7 +34,7 @@ fn push_traits<'a>(id: u32, traits: &impl Fn(u32) -> &'a [u32], order: &mut Vec<
 impl Vm {
     /// The instance of module `name`, constructed on first access; other threads wait until the
     /// constructing thread is done. A module whose construction fails in a macro expansion is
-    /// constructed again on its next access, as the expansion may run again (ADR 0149).
+    /// recorded for `forget_failed_modules`.
     pub fn module(&mut self, name: GlobalId) -> Flow<usize> {
         if let Some(&obj) = self.modules.get(&name) {
             if !self.threads.initializing.is_empty() {
@@ -54,7 +54,7 @@ impl Vm {
             }
         }
         if result.is_err() && self.quotes.running.is_some() {
-            self.modules.remove(&name);
+            self.quotes.failed_modules.push(name);
         }
         result.map(|()| obj)
     }

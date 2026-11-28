@@ -23,7 +23,8 @@ pub trait MissingClasses {
     /// missing until then (ADR 0149).
     fn deferred(&self) -> Vec<String>;
 
-    /// Supplies the NIR files of deferred file `file`, by top-level name, or why it has none.
+    /// Supplies the NIR files of deferred file `file`, by top-level name, or why it has none; the
+    /// file is no longer deferred, and not deferred again.
     fn supply(&mut self, file: &str, lowered: Result<Vec<(String, Vec<u8>)>, String>);
 }
 

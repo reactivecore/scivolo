@@ -14,7 +14,8 @@ running macro: the VM cannot be re-entered there, and a process has one VM (ADR 
 - **Idle**: when the run that missed it ends, the driver lowers each deferred file with the VM
   as its macro runner, supplies the NIR (or the refusal) to the provider and its cache, forgets
   the VM's missed names, and runs the outer macro again. A module whose construction failed in
-  a macro run is constructed again on its next access.
+  the run before is constructed again on its next access. A supplied file is never deferred
+  again, so the outer macro runs at most once more per deferred file.
 - **Nesting**: an inner macro's deferred files are handled the same way, inside the lowering of
   the outer file. The files being lowered form a stack; a file already on it, or beyond
   `MAX_NESTED_MACRO_FILES` (32), is left deferred, so the run that missed it fails as a missing
