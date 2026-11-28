@@ -1477,3 +1477,20 @@ fn classes_not_conforming_to_a_parent_self_type_are_e058_errors_at_the_name() {
     let forward = format!("{text}def g = {{ def f = x; val y = f; val x = 1; y }}\n");
     assert_eq!(outcome(&forward), Err(error.to_owned()));
 }
+
+#[test]
+fn forward_references_over_a_value_are_e039_errors_naming_the_lines() {
+    let text = "@main def Test(): Unit =\n  def f = x\n  val y = f\n  val x = 1\n  println(y)\n";
+    let Some(Err(Fallback::Errors(d))) = typed(text) else {
+        assert!(universe().is_none(), "no errors for {text}");
+        return;
+    };
+    let first = d.unique()[0];
+    assert_eq!(first.id.map(|id| id.code), Some(39));
+    assert_eq!(first.offset, Some(text.find("x\n").expect("the reference") as u32));
+    let error = "forward reference to x (defined on line 4) extends over the definition of y (on line 3)";
+    assert_eq!(outcome(text), Err(error.to_owned()));
+    let own = "object A:\n\n  def g: Int =\n    def f: Int = x\n    val x: Int = f\n    x\n";
+    let error = "forward reference to x extends over the definition of x (on line 5)";
+    assert_eq!(outcome(own), Err(error.to_owned()));
+}

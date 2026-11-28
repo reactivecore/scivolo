@@ -50,6 +50,25 @@ pub fn illegal_self_inheritance(own: &str, class: &str, other: &str, parent: &st
     message(58, "Type Mismatch", true, text)
 }
 
+/// `ForwardReferenceExtendsOverDefinition` for a reference to `referred` defined on line
+/// `referred_line` that extends over the definition of `value` on line `value_line`; no
+/// `referred_line` if `value` refers to itself.
+pub fn forward_reference(
+    referred: &str,
+    referred_line: Option<usize>,
+    value: &str,
+    value_line: usize,
+) -> Message {
+    let referred = match referred_line {
+        Some(line) => format!("{referred} (defined on line {line})"),
+        None => referred.to_owned(),
+    };
+    let text = format!(
+        "forward reference to {referred} extends over the definition of {value} (on line {value_line})"
+    );
+    message(39, "Reference", true, text)
+}
+
 /// `CannotExtendJavaEnum` for a class shown with its kind as `class`, e.g. `class E`.
 pub fn cannot_extend_java_enum(class: &str) -> Message {
     message(
