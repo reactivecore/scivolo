@@ -64,16 +64,13 @@ const ACCEPTED: &[(&str, &[Mask])] = &[
 
 /// The TASTy files whose NIR is not compared, as they hold a macro call Scala Native expands and
 /// a file read from TASTy does not (ADR 0130): the body of a retained macro method, an inlined
-/// macro call, is not read and throws; a macro annotation on a local definition is refused. And
-/// a quote or quote pattern with an annotated definition, its annotation left out of the quote's
-/// TASTy.
-const NESTED: [&str; 4] =
-    ["macrolib.Retained", "macrolib.Annotated", "macrolib.QuotedAnnotated", "macrolib.PatternAnnotated"];
+/// macro call, is not read and throws; a macro annotation on a local definition is refused.
+const NESTED: [&str; 2] = ["macrolib.Retained", "macrolib.Annotated"];
 
 /// The TASTy files lowered but not compared, as their quotes share a type where dotty's write it
 /// again, or the reverse, which `QuoteEncoding` does not mask (`SHARING`): a quote of a tuple
-/// above 22, a quote of a refinement by a type lambda.
-const LOWERED_ONLY: [&str; 2] = ["macrolib.WideTuples", "macrolib.ReprQuotes"];
+/// above 22, a quote of a refinement by a type lambda, a quote with an annotated definition.
+const LOWERED_ONLY: [&str; 3] = ["macrolib.WideTuples", "macrolib.ReprQuotes", "macrolib.QuotedAnnotated"];
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
