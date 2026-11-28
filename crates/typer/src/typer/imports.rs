@@ -153,7 +153,11 @@ impl Typer<'_> {
         let info = self.import_info(i)?;
         let (qual, plain_wild) = (info.qual, info.has(nme::WILDCARD));
         if *self.u.ty(qual) == tasty::Type::Error {
-            return (!wildcard || plain_wild).then_some(Found { prefix: Some(qual), syms: Vec::new() });
+            return (!wildcard || plain_wild).then_some(Found {
+                prefix: Some(qual),
+                syms: Vec::new(),
+                import: Some(i),
+            });
         }
         let mut syms: Vec<SymbolId> = self.type_members(qual, member);
         syms.retain(|&s| self.u.is_type_symbol(s) == is_type);
@@ -167,7 +171,7 @@ impl Typer<'_> {
             }
             syms = kept;
         }
-        (!syms.is_empty()).then_some(Found { prefix: Some(qual), syms })
+        (!syms.is_empty()).then_some(Found { prefix: Some(qual), syms, import: Some(i) })
     }
 
     /// What import `i` names `name` explicitly, if anything (dotty's `namedImportRef`).

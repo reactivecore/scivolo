@@ -209,7 +209,8 @@ impl<'i, 'a> Expansion<'i, 'a> {
             let skolem = self.i.arg_skolem(arg, skolem, retyped)?;
             let tpe = self.i.tpd.tpe(arg);
             let bound = if self.i.is_singleton_path(tpe) && self.i.pure().is_idempotent_path(arg) {
-                if let Some(path) = self.i.package_path_type(arg).or_else(|| self.i.tpd.path_type(arg)) {
+                let path = crate::package_paths::package_path_type(self.i.u, self.i.tpd, arg);
+                if let Some(path) = path.or_else(|| self.i.tpd.path_type(arg)) {
                     self.path_types.insert(p, path);
                 }
                 tpe

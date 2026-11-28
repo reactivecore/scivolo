@@ -91,6 +91,7 @@ mod features;
 mod find_ref;
 mod format_views;
 mod forward_refs;
+mod full_refs;
 mod function_parts;
 mod function_types;
 mod gadt;

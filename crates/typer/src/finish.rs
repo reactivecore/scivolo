@@ -86,7 +86,8 @@ impl Units {
     }
 
     /// Flattens the spreads of the files `at.1` of unit `at.0` not refused, adds their synthetic
-    /// members, pickles them into `out` and expands their inline calls; their dependencies if asked.
+    /// members, pickles them into `out`, selects package objects on packages and expands their
+    /// inline calls; their dependencies if asked.
     fn expand(
         &mut self,
         typer: &mut Typer,
@@ -121,6 +122,7 @@ impl Units {
             }
         }
         if let Some(root) = self.kept_root(typer, typed, files) {
+            typer.select_package_objects(root);
             let refusals = typer.with_inlining(false, |i| i.run_all(root));
             self.note(typer);
             self.refused.extend(refusals);

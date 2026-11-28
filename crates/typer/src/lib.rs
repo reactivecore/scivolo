@@ -12,6 +12,8 @@ mod finish;
 pub mod inlining;
 mod main_proxies;
 mod namer;
+mod package_object_selects;
+mod package_paths;
 pub mod pickle;
 mod pickle_files;
 pub mod protected_access;
