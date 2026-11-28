@@ -8,23 +8,35 @@
 use super::{Typer, errors};
 use crate::tpd::{self, TNodeId, Tpd, Tree as T, Walk};
 use rustc_hash::FxHashSet;
-use std::cell::Cell;
+use std::cell::RefCell;
 use std::ops::ControlFlow;
-use tasty::{Kind, SymbolId, Type, TypeId, Universe};
+use tasty::{Kind, Mark, SymbolId, Type, TypeId};
 
 /// The full name of the module of the compile-time operations on `Int`.
 const COMPILETIME_INT: &str = "scala.compiletime.ops.int$";
+
+/// A step of the walk over the applied type trees of a unit.
+enum Step {
+    /// Entering the case with this pattern.
+    Case(TNodeId),
+    /// Leaving the case entered last.
+    End,
+    Applied(TNodeId),
+    TypeApply(TNodeId),
+}
 
 impl Typer<'_> {
     /// Reports each applied type tree outside patterns in unit `root` with an argument outside the
     /// bounds of its parameter, as `V[Int]` for `type V[A <: AnyRef]` (E057), and each applying
     /// an abstract higher-kinded type to a wildcard, as `G[?]` for a type parameter `G[_]` (E043)
-    /// (dotty's `checkAppliedType`). Applications with a wildcard argument are not bounds-checked,
-    /// nor arguments or bounds with abstract types inside a `case`, where GADT bounds may hold.
+    /// (dotty's `checkAppliedType`). Inside a `case`, the check holds the GADT bounds its body was
+    /// typed with; inside a case this typer did not type, arguments or bounds with abstract
+    /// types are not checked, nor an application with a wildcard that is the F-bound of one of
+    /// its arguments, as `BS[?, S]` in `S <: BS[?, S]`. Reports the type applications recorded
+    /// with arguments outside their bounds in tree order, refusing those not reached.
     pub fn check_applied_types(&mut self, root: TNodeId) {
-        let mut applied = Vec::new();
+        let steps = RefCell::new(Vec::new());
         let mut patterns = FxHashSet::default();
-        let cases = Cell::new(0u32);
         let owner = self.u.root();
         let mut enter = |tpd: &mut Tpd, t: TNodeId, _| {
             if patterns.contains(&t) {
@@ -33,27 +45,55 @@ impl Typer<'_> {
             match *tpd.tree(t) {
                 T::CaseDef { pat, .. } => {
                     patterns.insert(pat);
-                    cases.set(cases.get() + 1);
+                    steps.borrow_mut().push(Step::Case(pat));
                 }
-                T::AppliedTypeTree { .. } => applied.push((t, cases.get() > 0)),
+                T::AppliedTypeTree { .. } => steps.borrow_mut().push(Step::Applied(t)),
+                T::TypeApply { .. } => steps.borrow_mut().push(Step::TypeApply(t)),
                 _ => {}
             }
             Walk::Children
         };
         let mut leave = |tpd: &mut Tpd, t: TNodeId, _| {
             if matches!(tpd.tree(t), T::CaseDef { .. }) {
-                cases.set(cases.get() - 1);
+                steps.borrow_mut().push(Step::End);
             }
             ControlFlow::Continue(())
         };
         tpd::traverse_up(&mut self.tpd, root, owner, &mut enter, &mut leave);
-        for (t, in_case) in applied {
-            self.check_applied_type(t, in_case);
-        }
+        self.check_steps(&steps.into_inner());
     }
 
-    /// Checks applied type tree `t`, inside a `case` if `in_case`.
-    fn check_applied_type(&mut self, t: TNodeId, in_case: bool) {
+    /// Checks the applied type trees of `steps`, each under the GADT bounds of its cases (dotty's
+    /// `InferredGadtConstraints` in `PostTyper`).
+    fn check_steps(&mut self, steps: &[Step]) {
+        let mut open: Vec<(Mark, bool)> = Vec::new();
+        let mut untyped = 0u32;
+        for step in steps {
+            match *step {
+                Step::Case(pat) => {
+                    let mark = self.u.gadt().mark();
+                    let state = self.gadt.typed_cases.get(&pat).cloned();
+                    let unknown = state.is_none();
+                    if let Some(Some(state)) = state {
+                        self.u.gadt_mut().redo(state);
+                    }
+                    untyped += u32::from(unknown);
+                    open.push((mark, unknown));
+                }
+                Step::End => {
+                    let Some((mark, unknown)) = open.pop() else { continue };
+                    self.u.gadt_mut().rollback(mark);
+                    untyped -= u32::from(unknown);
+                }
+                Step::Applied(t) => self.check_applied_type(t, untyped > 0),
+                Step::TypeApply(t) => self.report_out_of_bounds(t),
+            }
+        }
+        self.refuse_unreached_out_of_bounds();
+    }
+
+    /// Checks applied type tree `t`, inside a case this typer did not type if `untyped`.
+    fn check_applied_type(&mut self, t: TNodeId, untyped: bool) {
         let T::AppliedTypeTree { tpt, args } = *self.tpd.tree(t) else { return };
         let tycon = self.tpd.tpe(tpt);
         let args = self.tpd.items(args).to_vec();
@@ -69,15 +109,20 @@ impl Typer<'_> {
             self.error_at(self.tpd.span(t), msg);
             return;
         }
-        let Some(bounds) = self.param_bounds(tycon, &arg_types) else { return };
+        let Some(bounds) = self.param_bounds(tpe, tycon, &arg_types) else { return };
+        if arg_types.iter().any(|&a| self.u.bounds(a).is_some()) && self.is_wildcard_f_bound(tpe, &arg_types)
+        {
+            return;
+        }
         for ((&a, &arg), bounds) in args.iter().zip(&arg_types).zip(bounds) {
             let Some((lo, hi)) = self.u.bounds(bounds) else { continue };
-            if in_case && (self.has_abstract_part(arg) || self.has_abstract_part(bounds)) {
+            if untyped && (self.has_abstract_part(arg) || self.has_abstract_part(bounds)) {
                 continue;
             }
+            let (arg_lo, arg_hi) = self.u.bounds(arg).unwrap_or((arg, arg));
             let outer = self.u.set_checks_bounds_or_self_type(true);
-            let upper = self.is_nothing_arg(arg) || self.types().frozen_conforms(arg, hi);
-            let lower = self.types().frozen_conforms(lo, arg);
+            let upper = self.is_nothing_arg(arg_lo) || self.types().frozen_conforms(arg_lo, hi);
+            let lower = self.types().frozen_conforms(lo, arg_hi);
             self.u.set_checks_bounds_or_self_type(outer);
             let at = self.tpd.span(a).focus();
             let shown = self.u.show_user(arg);
@@ -112,53 +157,6 @@ impl Typer<'_> {
         }
     }
 
-    /// The bounds of the type parameters of `tycon`, instantiated with `args`, as seen from the
-    /// prefix of `tycon` (dotty's `paramInfoAsSeenFrom`), the upper bound `Object` of a Java
-    /// class's parameter as `Any` (dotty's `FromJavaObject`); none if an argument is a wildcard or
-    /// `tycon` is not a class, alias or abstract type taking parameters.
-    fn param_bounds(&mut self, tycon: TypeId, args: &[TypeId]) -> Option<Vec<TypeId>> {
-        if args.iter().any(|&a| self.u.bounds(a).is_some()) {
-            return None;
-        }
-        let Some((prefix, s)) = self.tycon_symbol(tycon) else {
-            return instantiated_params(self.u, tycon, args);
-        };
-        self.complete(s);
-        let seen = |t: &mut Self, info: TypeId| match (prefix, t.u.symbol(s).owner) {
-            (Some(p), Some(o)) if t.u.is_class(o) => t.u.as_seen_from(info, p, o),
-            _ => info,
-        };
-        if self.u.symbol(s).kind == Kind::Class {
-            let params = self.u.type_params(s);
-            if params.len() != args.len() {
-                return None;
-            }
-            let infos = params.into_iter().map(|p| {
-                self.complete(p);
-                let info = self.u.info(p);
-                let info = seen(self, info);
-                let info = self.u.subst_approx(info, s, args);
-                match self.u.bounds(info) {
-                    Some((lo, hi))
-                        if self.is_java_member(p)
-                            && self.u.class_symbol(hi) == Some(self.u.defn().object) =>
-                    {
-                        self.u.intern_type(Type::Bounds(lo, tasty::ANY))
-                    }
-                    _ => info,
-                }
-            });
-            return Some(infos.collect());
-        }
-        let info = self.u.info(s);
-        let info = seen(self, info);
-        let lambda = match self.u.lambda(info) {
-            Some(_) => info,
-            None => self.u.type_alias(info).or_else(|| self.u.bounds(info).map(|(_, hi)| hi))?,
-        };
-        instantiated_params(self.u, lambda, args)
-    }
-
     /// Whether `s` is `scala.compiletime.ops.int.S`.
     fn is_compiletime_succ(&mut self, s: SymbolId) -> bool {
         let Some(owner) = self.u.symbol(s).owner else { return false };
@@ -180,22 +178,4 @@ impl Typer<'_> {
         });
         found
     }
-
-    /// The prefix and symbol of type constructor `tycon`, a reference to a type symbol.
-    fn tycon_symbol(&mut self, tycon: TypeId) -> Option<(Option<TypeId>, SymbolId)> {
-        match *self.u.ty(tycon) {
-            Type::Sym(p, s) if self.u.is_type_symbol(s) => Some((p, s)),
-            Type::TypeRef(p, _) => self.u.resolve_ref(tycon).map(|s| (Some(p), s)),
-            _ => None,
-        }
-    }
-}
-
-/// The bounds of the parameters of type lambda `lambda`, instantiated with `args`.
-fn instantiated_params(u: &mut Universe, lambda: TypeId, args: &[TypeId]) -> Option<Vec<TypeId>> {
-    let (binder, names, params) = u.lambda(lambda).map(|l| (l.binder, l.names(), l.params.to_vec()))?;
-    if params.len() != args.len() {
-        return None;
-    }
-    Some(params.into_iter().map(|(_, b)| u.subst(b, binder, &names, args)).collect())
 }

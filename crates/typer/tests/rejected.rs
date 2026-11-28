@@ -1475,8 +1475,35 @@ fn type_arguments_outside_the_bounds_of_their_parameters() {
                 "class L[A >: Int]\nval l: L[String] = null\n",
                 "Type argument String does not conform to lower bound Int",
             ),
+            (
+                "class B[A <: AnyRef, C <: A]\nval w: B[?, Int] = null\n",
+                "Type argument Int does not conform to upper bound B[?, Int]#A",
+            ),
+            (
+                "class G[A, C <: List[A]]\nval i: G[? <: Int, List[Int]] = null\n",
+                "Type argument List[Int] does not conform to upper bound List[G[? <: Int, List[Int]]#A]",
+            ),
+            (
+                "class K[A, C >: A]\nval b: K[?, String] = null\n",
+                "Type argument String does not conform to lower bound K[?, String]#A",
+            ),
+            (
+                "class B[A <: AnyRef]\ndef f[T](x: Any) = x match\n  case _ => val b: B[T] = null; b\n",
+                "Type argument T does not conform to upper bound AnyRef",
+            ),
+            ("def g[A <: AnyRef](a: A) = a\ndef m = g[Int](1)\n", upper),
+            ("class B[A <: AnyRef]\ndef k = new B[Int]\n", upper),
+            (
+                "def g[A >: Int](a: A) = a\ndef m = g[String](\"\")\n",
+                "Type argument String does not conform to lower bound Int",
+            ),
         ],
         &[
+            "class B[A <: AnyRef, C <: A]\nval b: B[? >: String, String] = null\nval d: B[? <: Int, ?] = null\nval j: B[?, ? <: Int] = null\n",
+            "class H[A <: String, C >: A]\nval a: H[?, String] = null\n",
+            "class F[A <: F[A, C], C]\nval f: F[?, Int] = null\n",
+            "trait BS[T, S <: BS[T, S]]\nclass O { def f[S <: BS[?, S]](s: S): S = s }\n",
+            "def g[A <: AnyRef](a: A) = a\ndef g(a: Int) = a\ndef m = g(1)\n",
             "class C[A <: C[A]]\nclass D extends C[D]\nval c: C[D] = new D\n",
             "type V[A <: AnyRef] = List[A]\nval v: V[String] = Nil\n",
             "class B[A <: AnyRef]\nval b: B[?] = null\nval n: B[Nothing] = null\n",
@@ -1531,6 +1558,10 @@ fn bounds_and_wildcard_errors_are_at_dottys_positions() {
         ("type U[A <: U[Int]] = Int\n", "U[Int]", 46),
         ("type T = [A <: T] =>> Int\n", "T] =>>", 46),
         ("class B[A <: AnyRef]\nval b: B[Int] = null\n", "Int]", 57),
+        ("class B[A <: AnyRef, C <: A]\nval w: B[?, Int] = null\n", "Int]", 57),
+        ("def g[A <: AnyRef](a: A) = a\ndef m = g[Int](1)\n", "Int](1)", 57),
+        ("class B[A <: AnyRef]\ndef k = new B[Int] // end\n", " // end", 57),
+        ("class B[A <: AnyRef]\ndef f[T](x: Any) = x match\n  case _ => val b: B[T] = null; b\n", "T] =", 57),
     ];
     for (text, at, code) in cases {
         let Some(Err(Fallback::Errors(d))) = typed(text) else {
