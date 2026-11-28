@@ -146,7 +146,7 @@ scivolo --dep io.circe::circe-generic::0.14.10
 ```
 
 ```
-Welcome to Scivolo 0.2.4 (target Scala 3.9.0). Type in expressions for evaluation. Or try :help.
+Welcome to Scivolo 0.3.0 (target Scala 3.9.0). Type in expressions for evaluation. Or try :help.
 > case class P(x: Int)
 // defined case class P
 > P(1)
@@ -190,11 +190,11 @@ project needs `scalaVersion` 3.9.x.
 
 ```scala
 // project/plugins.sbt, after `just sbt-plugin-publish-local`
-addSbtPlugin("net.reactivecore" % "sbt-scivolo" % "0.2.4-SNAPSHOT")
+addSbtPlugin("net.reactivecore" % "sbt-scivolo" % "0.3.0")
 
 // build.sbt: a distribution's directory, or the environment's SCIVOLO_HOME
 enablePlugins(ScivoloPlugin)
-scivoloHome := Some(file("/opt/scivolo-0.2.4-macos-arm64"))
+scivoloHome := Some(file("/opt/scivolo-0.3.0-macos-arm64"))
 ```
 
 - Zinc compiles incrementally: a change recompiles its file and the files its API change
