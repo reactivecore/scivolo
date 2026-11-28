@@ -281,11 +281,18 @@ lib-jar module: fetch-libs fetch-scala-native
 # `sn-report 1800` with lib-jar's jars of `modules` (default: all but windowslib) in place of the
 # published ones (tests built by `sn-build all`), their library image in tmp/cache-ours, the report
 # in tmp/sn-report-ours; compare with a plain `sn-report 1800`'s in tmp/sn-report.
-lib-jar-report *modules: fetch-libs fetch-scala-native release
+lib-jar-report *modules: (lib-jars modules) lib-jars-report
+
+# `lib-jar` of `modules` (default: all but windowslib), their jars beside the other published ones
+# in tmp/libs-ours.
+lib-jars *modules: fetch-libs fetch-scala-native
     cargo build -q --release -p scivolo-lower -p scivolo-nir-dump
     rm -rf tmp/libs-ours && mkdir -p tmp/libs-ours
     ln -s '{{ SCIVOLO_LIBS }}'/*.jar tmp/libs-ours/
     for m in {{ if modules == "" { NATIVE_JARS } else { modules } }}; do python3 scripts/lib-jar.py $m || exit 1; ln -sf '{{ justfile_directory() }}'/tmp/lib/$m/${m}_native0.5_3-*.jar tmp/libs-ours/; done
+
+# `sn-report 1800` on the jars of tmp/libs-ours (`lib-jars`), as `lib-jar-report` runs it.
+lib-jars-report: release
     SCIVOLO_LIBS='{{ justfile_directory() }}/tmp/libs-ours' SCIVOLO_CACHE='{{ justfile_directory() }}/tmp/cache-ours' \
         SCIVOLO_REPORT='{{ justfile_directory() }}/tmp/sn-report-ours' SCIVOLO_TIMEOUT=1800 scripts/sn-report.sh
 
@@ -1100,8 +1107,8 @@ ci-suite: fetch-libs fetch-scala-native (sn-build "all") (sn-report "1800")
 
 # The library checks of the scheduled pipeline, all run, then failing if one failed: `lib-oracle`
 # unless tmp/lib/sn is complete, `lib-compile all` against the baselines of tests/lib,
-# `lib-jar-report` against `ci-suite`'s report and `lib-link` of the published jars (with commit
-# `since`, of the programs changed since), then ours.
+# `lib-jar-report` against `ci-suite`'s report and, beside `ci-suite` and the report, `lib-link`
+# of the published jars (with commit `since`, of the programs changed since), then ours.
 ci-lib since="": fetch-libs fetch-scala-native
     #!/usr/bin/env bash
     set -uo pipefail
@@ -1109,12 +1116,17 @@ ci-lib since="": fetch-libs fetch-scala-native
     failed=()
     for m in {{ LIB_MODULES }}; do mkdir -p tmp/lib/$m && cp tests/lib/$m.tsv tmp/lib/$m/baseline.tsv; done
     just lib-compile all || failed+=(lib-compile)
-    just ci-suite || failed+=(ci-suite)
-    just lib-jar-report || failed+=(lib-jar-report)
-    python3 scripts/sn-report-compare.py tmp/sn-report tmp/sn-report-ours || failed+=(sn-report-compare)
+    just lib-jars || failed+=(lib-jars)
     just lib-jar windowslib || failed+=(lib-jar)
-    just lib-link published '' '{{ since }}' || failed+=("lib-link published")
-    just lib-link ours || failed+=("lib-link ours")
+    mkdir -p tmp/lib-link && rm -f tmp/lib-link/failed
+    (just lib-link published '' '{{ since }}' || echo "lib-link published" >> tmp/lib-link/failed
+        just lib-link ours || echo "lib-link ours" >> tmp/lib-link/failed) > tmp/lib-link/ci.log 2>&1 &
+    just ci-suite || failed+=(ci-suite)
+    just lib-jars-report || failed+=(lib-jar-report)
+    python3 scripts/sn-report-compare.py tmp/sn-report tmp/sn-report-ours || failed+=(sn-report-compare)
+    wait
+    cat tmp/lib-link/ci.log
+    while read -r f; do failed+=("$f"); done < <(cat tmp/lib-link/failed 2>/dev/null)
     [ ${#failed[@]} -eq 0 ] || { echo "failed: ${failed[*]}" >&2; exit 1; }
 
 # The three gates that must pass before every commit.
