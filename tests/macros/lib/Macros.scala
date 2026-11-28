@@ -801,3 +801,14 @@ object PolyHoles:
   def firstOfImpl(f: Expr[Any])(using Quotes): Expr[String] = f match
     case '{ [A] => (x: A, y: A) => $b[A](x, y): A } => '{ $b[String]("first", "second") }
     case _ => Expr("not matched")
+
+object Inherited:
+  def firstPlusOne: Int = List(1, 2).map(_ + 1).head
+  def firstOf(using Quotes)(owner: quotes.reflect.Symbol): quotes.reflect.Term =
+    import quotes.reflect.*
+    ValDef.let(owner, List('{ 1 }.asTerm, '{ 2 }.asTerm)) { vs => vs.head }
+  case class Pair(x: Int)
+  trait Shows[A]:
+    def show(a: A): String
+  given Shows[Pair] with
+    def show(a: Pair): String = a.x.toString
