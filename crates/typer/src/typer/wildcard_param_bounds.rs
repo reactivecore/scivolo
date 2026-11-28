@@ -101,7 +101,8 @@ impl Typer<'_> {
         Some(Approx::Type(self.u.intern_type(mapped)))
     }
 
-    /// Maps the arguments `args` of class type constructor `tycon` at variance `variance`; with
+    /// Maps the arguments `args` of class type constructor `tycon` at variance `variance`, a
+    /// wildcard at `variance` itself and another at its parameter's variance times it; with
     /// ranges among them, as covariant a wildcard for each, else the range their co- and
     /// contravariant limits span, else up to the type with wildcards (dotty's
     /// `ApproximatingTypeMap.derivedAppliedType`).
@@ -117,7 +118,8 @@ impl Typer<'_> {
         let mut mapped = Vec::new();
         for (i, a) in self.u.types_of(args).to_vec().into_iter().enumerate() {
             let v = tparams.get(i).map_or(0, |&q| self.u.symbol(q).variance());
-            mapped.push((self.approximate(a, seen, variance * v)?, v));
+            let at = if matches!(*self.u.ty(a), Type::Bounds(..)) { variance } else { variance * v };
+            mapped.push((self.approximate(a, seen, at)?, v));
         }
 
         let applied = |t: &mut Self, f: &dyn Fn(&mut Self, &Approx, i32) -> TypeId| {
@@ -167,16 +169,14 @@ impl Typer<'_> {
     }
 
     /// Approximates the types from `lo` to `hi` at variance `variance`: `hi` if covariant, `lo`
-    /// or `Nothing & hi` if contravariant, else the range (dotty's `ApproximatingTypeMap.range`).
+    /// if contravariant, `Nothing & hi` for the `Nothing` of empty bounds (not an alias or a
+    /// written `Nothing`), else the range (dotty's `ApproximatingTypeMap.range`).
     fn range(&mut self, lo: TypeId, hi: TypeId, variance: i32) -> Approx {
-        let nothing = self.u.defn().nothing;
         match variance {
             v if v > 0 => Approx::Type(hi),
             0 if lo == hi => Approx::Type(lo),
             0 => Approx::Range(lo, hi),
-            _ if self.u.class_symbol(lo) == Some(nothing) => {
-                Approx::Type(self.u.intern_type(Type::And(lo, hi)))
-            }
+            _ if lo == NOTHING => Approx::Type(self.u.intern_type(Type::And(lo, hi))),
             _ => Approx::Type(lo),
         }
     }
