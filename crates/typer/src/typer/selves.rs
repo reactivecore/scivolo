@@ -119,10 +119,7 @@ impl Typer<'_> {
                 }
                 let (own_s, s) = (self.u.show_user(own), self.u.show_user(s));
                 let (c, p) = (self.syms.described(self.u, cls), self.syms.described(self.u, pc));
-                let msg = format!(
-                    "illegal inheritance: self type {own_s} of {c} does not conform to self type {s}\nof parent {p}"
-                );
-                crate::inlining::Host::error(self, at, msg);
+                self.error_at(at, super::errors::illegal_self_inheritance(&own_s, &c, &s, &p));
             }
         }
         Ok(())

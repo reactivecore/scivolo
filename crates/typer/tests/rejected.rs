@@ -1459,3 +1459,17 @@ object Test {
         &[],
     );
 }
+
+#[test]
+fn classes_not_conforming_to_a_parent_self_type_are_e058_errors_at_the_name() {
+    let text = "trait Ov { type T; def t: T }\ntrait UOv { self: Ov { type T = Seq[Int] } =>\n  def adapt: Iterable[Int] = t\n}\nclass COv extends Ov with UOv { type T = Lst; def t = List(5) }\ntype Lst = List[Int]\n";
+    let Some(Err(Fallback::Errors(d))) = typed(text) else {
+        assert!(universe().is_none(), "no errors for {text}");
+        return;
+    };
+    let first = d.unique()[0];
+    assert_eq!(first.id.map(|id| id.code), Some(58));
+    assert_eq!(first.offset, Some(text.find("COv").expect("the name") as u32));
+    let error = "illegal inheritance: self type COv of class COv does not conform to self type Ov{type T = Seq[Int]}\nof parent trait UOv";
+    check(&[(text, error)], &[&text.replace("Seq[Int] }", "Lst }")]);
+}
