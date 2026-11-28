@@ -1501,8 +1501,13 @@ fn higher_kinded_abstract_types_applied_to_wildcards() {
             ("type W[G[_], F[_] <: G[?], X] = F[X]\n", error),
             ("def f[F[_]](x: F[?]) = x\n", error),
             ("trait X { type G[A]; val g: G[?] }\n", error),
+            ("import scala.compiletime.ops.int.+\nval p: +[?, 1] = ???\n", error),
         ],
-        &["type W[G[_], F[_] <: G[Int], X] = F[X]\n", "def f[F[_]](x: F[Int]) = x\n"],
+        &[
+            "type W[G[_], F[_] <: G[Int], X] = F[X]\n",
+            "def f[F[_]](x: F[Int]) = x\n",
+            "import scala.compiletime.ops.int.S\nval s: S[?] = ???\n",
+        ],
     );
 }
 

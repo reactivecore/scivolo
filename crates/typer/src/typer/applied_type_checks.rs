@@ -12,6 +12,9 @@ use std::cell::Cell;
 use std::ops::ControlFlow;
 use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 
+/// The full name of the module of the compile-time operations on `Int`.
+const COMPILETIME_INT: &str = "scala.compiletime.ops.int$";
+
 impl Typer<'_> {
     /// Reports each applied type tree outside patterns in unit `root` with an argument outside the
     /// bounds of its parameter, as `V[Int]` for `type V[A <: AnyRef]` (E057), and each applying
@@ -90,12 +93,13 @@ impl Typer<'_> {
     }
 
     /// Whether `tycon` applied to `args` is an abstract higher-kinded type applied to a wildcard
-    /// (dotty's `isUnreducibleWild`); opaque types and the compile-time operations are left out.
+    /// (dotty's `isUnreducibleWild`); opaque types and `scala.compiletime.ops.int.S` of one
+    /// argument are left out.
     pub fn is_unreducible_wild(&mut self, tycon: TypeId, args: &[TypeId]) -> bool {
         let Some((_, s)) = self.tycon_symbol(tycon) else { return false };
         if !matches!(self.u.symbol(s).kind, Kind::Type | Kind::TypeParam)
             || self.u.symbol(s).flags.has(tasty::tags::OPAQUE)
-            || self.u.full_name(s).starts_with(crate::defn::COMPILETIME_OPS)
+            || args.len() == 1 && self.is_compiletime_succ(s)
             || !args.iter().any(|&a| self.u.bounds(a).is_some())
         {
             return false;
@@ -153,6 +157,12 @@ impl Typer<'_> {
             None => self.u.type_alias(info).or_else(|| self.u.bounds(info).map(|(_, hi)| hi))?,
         };
         instantiated_params(self.u, lambda, args)
+    }
+
+    /// Whether `s` is `scala.compiletime.ops.int.S`.
+    fn is_compiletime_succ(&mut self, s: SymbolId) -> bool {
+        let Some(owner) = self.u.symbol(s).owner else { return false };
+        self.u.symbol(s).name == "S" && self.u.full_name(owner) == COMPILETIME_INT
     }
 
     /// Whether `t` refers to a type parameter or an abstract type member.
