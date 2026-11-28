@@ -6,8 +6,8 @@ use super::Typer;
 use crate::ctx::Ctx;
 use tasty::{Kind, SymbolId, Type, TypeId, TypeVars};
 
-/// How many steps through bounds, aliases and parts finding a member may take.
-const MAX_MEMBER_DEPTH: u32 = 32;
+/// How many steps through references, bounds and parts finding a member may take.
+const MAX_MEMBER_DEPTH: u32 = 64;
 
 impl Typer<'_> {
     /// The members named `name` of type `t`.
@@ -24,7 +24,7 @@ impl Typer<'_> {
     }
 
     /// The members named `name` of type `t`, none if finding them takes more than `depth` steps
-    /// through bounds, aliases and parts.
+    /// through references, bounds and parts.
     fn members_within(&mut self, t: TypeId, name: &str, (depth, ctx): (u32, Option<Ctx>)) -> Vec<SymbolId> {
         let Some(depth) = depth.checked_sub(1) else { return Vec::new() };
         let within = (depth, ctx);
@@ -99,8 +99,8 @@ impl Typer<'_> {
                     self.members_within(info, name, within)
                 }
             },
-            Type::Alias(a)
-            | Type::Bounds(_, a)
+            Type::Alias(a) => self.members_within(a, name, (depth + 1, ctx)),
+            Type::Bounds(_, a)
             | Type::Refined(a, ..)
             | Type::Rec(_, a)
             | Type::Flexible(a)

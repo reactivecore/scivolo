@@ -7,6 +7,7 @@ mod annotation_trees;
 mod annotations;
 mod base_types;
 mod check_static;
+mod checked_refs;
 mod checks;
 mod complete;
 mod cyclic_errors;
