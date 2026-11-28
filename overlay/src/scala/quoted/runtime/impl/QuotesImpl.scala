@@ -35,7 +35,7 @@ final class QuotesImpl extends Quotes, QuoteUnpickler, QuoteMatching, ReflectSup
       pickled: String | List[String],
       typeHole: (Int, Seq[Any]) => Type[?],
       termHole: (Int, Seq[Any], Quotes) => Expr[?]
-  ): Expr[T] = throw new Unsupported("a quote of Scala 3.0 or 3.1")
+  ): Expr[T] = unpickleExprV2[T](pickled, null, if (termHole == null) null else (i, args, q) => termHole(i, args, q))
 
   def unpickleExprV2[T](
       pickled: String | List[String],
