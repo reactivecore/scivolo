@@ -1,4 +1,4 @@
-#if defined(SCALANATIVE_GC_IMMIX)
+#if defined(SCALANATIVE_GC_IMMIX) || defined(SCALANATIVE_GC_COMMIX)
 
 #include <stdlib.h>
 #include <stdio.h>

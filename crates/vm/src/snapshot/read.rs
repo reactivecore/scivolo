@@ -71,16 +71,9 @@ impl Vm {
         self.linktime.props = input.list(|i| Ok((i.str()?.to_owned(), i.u64()?)))?.into_iter().collect();
         self.rtti.meta = input.opt()?;
         self.rtti.meta_size = input.u64()? as usize;
-        self.rtti.next_class = input.u32()? as i32;
-        self.rtti.next_trait = input.u32()? as i32;
+        self.rtti.empty_itable = input.u64()? as usize;
         self.rtti.strings_ready = true;
-        let gc = &mut self.gc_classes;
-        gc.boxed_ptr = input.u32()? as i32;
-        gc.weak = input.opt()?;
-        gc.next_weak = input.u32()? as i32;
-        gc.weak_referent = input.u32()? as i32;
         let handler = (input.u8()? == 1).then(|| get_target(input)).transpose()?;
-        self.update_gc_ids();
         if let Some(handler) = handler {
             let f = self.resolve_target(&handler).map_err(|e| e.to_string())?;
             self.set_weak_handler(f);

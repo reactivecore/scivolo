@@ -24,11 +24,22 @@ typedef struct ThreadInfo {
     void *stackBottom; // lowest stack address
     void *stackGuardPage;
     bool isMainThread;
-#ifndef _WIN32
+    /* Is thread fully initialized and can start executing tasks */
+    bool isInitialized;
+    /* Set by the SO handler; thrown later from StackOverflowGuards_check so
+     * exception unwind runs outside the signal/VEH context. */
     bool pendingStackOverflowException;
+#ifndef _WIN32
     void *signalHandlerStack;
     size_t signalHandlerStackSize;
 #endif
+    /* Lowest address that is inaccessible together with stackGuardPage and
+     * made accessible with it on a stack overflow; NULL when only that page
+     * is. Set for the stacks of continuations. */
+    void *stackGuardLow;
+    /* The guard was made accessible by a stack overflow and not yet
+     * protected again. Outlives pendingStackOverflowException. */
+    bool stackGuardOpen;
 } ThreadInfo;
 
 extern SN_ThreadLocal ThreadInfo currentThreadInfo;
@@ -40,6 +51,10 @@ NativeThread scalanative_currentNativeThread();
 ThreadInfo *scalanative_currentThreadInfo();
 void scalanative_setupCurrentThreadInfo(void *stackBottom, int32_t stackSize,
                                         bool isMainThread);
+/* Discover actual OS-thread bounds without modifying currentThreadInfo or
+ * approximating unknown stacks. The caller may publish the result after
+ * acquiring runtime ownership. Does not install guards or signal stacks. */
+bool scalanative_detectExternalThreadStack(ThreadInfo *info);
 
 size_t scalanative_mainThreadMaxStackSize();
 

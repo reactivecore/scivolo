@@ -1,0 +1,105 @@
+// Derived from Scala Native 0.5.13 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
+//   tools/src/main/scala/scala/scalanative/codegen/ITable.scala
+//   tools/src/main/scala/scala/scalanative/codegen/OpenAddressing.scala
+//   tools/src/main/scala/scala/scalanative/codegen/StableHash.scala
+//! Itables: open-addressing tables of a class's traits, keyed by a hash of their names, which
+//! `Class.isInstance` and `isAssignableFrom` probe.
+
+use crate::Vm;
+use crate::class::ClassId;
+use crate::heap::{self, Blob};
+
+/// The bits of trait keys `java.lang.Class` reads from flags (`ITable.KeyBits`).
+const KEY_BITS: u32 = 24;
+/// How far an itable grows past the smallest to find every trait on the first probe.
+const MAX_GROWTH: usize = 4;
+/// How far it grows to keep every trait in its start slot or the next one.
+const MAX_BOUNDED_GROWTH: usize = 64;
+/// The bytes of an itable slot: `{trait metadata, methods}`.
+const SLOT: usize = 16;
+
+/// An itable: its slots and how lookups index them.
+pub struct ITable {
+    pub mask: i32,
+    pub shift: i32,
+    pub slots: usize,
+}
+
+/// The 32-bit FNV-1a hash of `value`'s UTF-8 bytes (`StableHash.fnv1a32`).
+fn fnv1a32(value: &str) -> i32 {
+    value.bytes().fold(0x811c_9dc5_u32, |h, b| (h ^ b as u32).wrapping_mul(0x0100_0193)) as i32
+}
+
+/// The key of trait `mangled` in itables (`StableHash.traitKey`).
+pub fn trait_key(mangled: &str) -> i32 {
+    fnv1a32(mangled)
+}
+
+/// The low 16 bits of the hash of class `mangled` (`StableHash.classKey`).
+pub fn class_key(mangled: &str) -> i32 {
+    fnv1a32(mangled) & 0xffff
+}
+
+/// Places each `(start, value)` in its start slot or the first free one after it, wrapping
+/// (`OpenAddressing.place`); returns the slots and each entry's distance from its start.
+fn place(size: usize, entries: &[(usize, usize)]) -> (Vec<usize>, Vec<usize>) {
+    let mut slots = vec![0; size];
+    let distances = entries
+        .iter()
+        .map(|&(start, value)| {
+            let mut pos = start;
+            while slots[pos] != 0 {
+                pos = (pos + 1) & (size - 1);
+            }
+            slots[pos] = value;
+            (pos + size - start) & (size - 1)
+        })
+        .collect();
+    (slots, distances)
+}
+
+/// The slot where the lookup of `key` starts in a table of `size` slots with `shift`.
+fn start(key: i32, size: usize, shift: u32) -> usize {
+    ((key as u32) >> shift) as usize & (size - 1)
+}
+
+/// The size and shift of the itable of traits with `keys` (`ITable.build`): the smallest in
+/// which each trait is in its start slot, else in it or the next, else the smallest unshifted.
+fn shape(keys: &[i32]) -> (usize, u32) {
+    let min = (keys.len() * 2).next_power_of_two();
+    let shapes = |growth: usize| {
+        std::iter::successors(Some(min), |s| Some(s * 2))
+            .take_while(move |&s| s <= min * growth)
+            .flat_map(|size| (0..=KEY_BITS - size.trailing_zeros()).map(move |shift| (size, shift)))
+    };
+    let spread = |size: usize, shift: u32| {
+        let entries: Vec<(usize, usize)> = keys.iter().map(|&k| (start(k, size, shift), 1)).collect();
+        place(size, &entries).1.into_iter().max().unwrap_or(0)
+    };
+    shapes(MAX_GROWTH)
+        .find(|&(size, shift)| spread(size, shift) == 0)
+        .or_else(|| shapes(MAX_BOUNDED_GROWTH).find(|&(size, shift)| spread(size, shift) <= 1))
+        .unwrap_or((min, 0))
+}
+
+impl Vm {
+    /// The itable of class `id` (`ITable.build`); method slots stay null, the VM dispatches
+    /// itself.
+    pub fn itable(&mut self, id: ClassId) -> ITable {
+        let traits = self.all_traits(id);
+        if traits.is_empty() {
+            return ITable { mask: 0, shift: 0, slots: self.rtti.empty_itable };
+        }
+        let keys: Vec<i32> =
+            traits.iter().map(|&t| trait_key(&self.world.pool.mangle(self.class(t).name))).collect();
+        let (size, shift) = shape(&keys);
+        let entries: Vec<(usize, usize)> =
+            keys.iter().zip(&traits).map(|(&k, &t)| (start(k, size, shift), self.class(t).rtti)).collect();
+        let (slots, _) = place(size, &entries);
+        let addr = self.heap.permanent(SLOT * size, Blob::Words);
+        for (i, rtti) in slots.into_iter().enumerate() {
+            heap::write(addr + SLOT * i, rtti);
+        }
+        ITable { mask: size as i32 - 1, shift: shift as i32, slots: addr }
+    }
+}

@@ -1,5 +1,6 @@
 #if defined(SCALANATIVE_GC_IMMIX)
 
+#include "shared/GCHooks.h"
 #include <stdlib.h>
 #include <stdio.h>
 #include "Heap.h"
@@ -9,56 +10,24 @@
 #include "Marker.h"
 #include "State.h"
 #include "StackTrace.h"
-#include "Settings.h"
+#include "immix_commix/Settings.h"
 #include "shared/MemoryInfo.h"
 #include "shared/MemoryMap.h"
 #include "shared/Time.h"
 #include "shared/jmx.h"
 #include <time.h>
 #include "WeakReferences.h"
+#include "immix_commix/References.h"
 #include "immix_commix/Synchronizer.h"
-
-void Heap_exitWithOutOfMemory(const char *details) {
-    GC_LOG_ERROR("Out of heap space %s", details);
-    StackTrace_PrintStackTrace();
-    exit(1);
-}
-
-bool Heap_isGrowingPossible(Heap *heap, uint32_t incrementInBlocks) {
-    return heap->blockCount + incrementInBlocks <= heap->maxBlockCount;
-}
-
-size_t Heap_getMemoryLimit() {
-    size_t memorySize = getMemorySize();
-    if ((uint64_t)memorySize > MAX_HEAP_SIZE) {
-        return (size_t)MAX_HEAP_SIZE;
-    } else {
-        return memorySize;
-    }
-}
-
-size_t Heap_getMemoryUsed(Heap *heap) { return heap->heapSize; }
-
-/**
- * Maps `MAX_SIZE` of memory and returns the first address aligned on
- * `alignement` mask
- */
-word_t *Heap_mapAndAlign(size_t memoryLimit, size_t alignmentSize) {
-    assert(alignmentSize % WORD_SIZE == 0);
-    word_t *heapStart = memoryMap(memoryLimit);
-    size_t alignmentMask = ~(alignmentSize - 1);
-    // Heap start not aligned on
-    if (((word_t)heapStart & alignmentMask) != (word_t)heapStart) {
-        word_t *previousBlock = (word_t *)((word_t)heapStart & alignmentMask);
-        heapStart = previousBlock + alignmentSize / WORD_SIZE;
-    }
-    return heapStart;
-}
 
 /**
  * Allocates the heap struct and initializes it
  */
 void Heap_Init(Heap *heap, size_t minHeapSize, size_t maxHeapSize) {
+    heap->maxGcTimeRatio =
+        Settings_Ratio("GC_TIME_RATIO", SCALANATIVE_GC_CONFIG_TIME_RATIO);
+    heap->maxFreeRatio = Settings_Ratio("GC_MAX_FREE_RATIO",
+                                        SCALANATIVE_GC_CONFIG_MAX_FREE_RATIO);
     size_t memoryLimit = Heap_getMemoryLimit();
 
     if (maxHeapSize < MIN_HEAP_SIZE) {
@@ -90,10 +59,15 @@ void Heap_Init(Heap *heap, size_t minHeapSize, size_t maxHeapSize) {
     }
 
     uint32_t maxNumberOfBlocks = maxHeapSize / SPACE_USED_PER_BLOCK;
+    assert(maxNumberOfBlocks > 1);
     uint32_t initialBlockCount = minHeapSize / SPACE_USED_PER_BLOCK;
+    atomic_init(&heap->collectionGeneration, 0);
     heap->maxHeapSize = maxHeapSize;
     heap->blockCount = initialBlockCount;
     heap->maxBlockCount = maxNumberOfBlocks;
+    heap->emergencyBlockStart = NULL;
+    heap->emergencyBlockMeta = NULL;
+    atomic_init(&heap->emergencyBlockClaimed, false);
 
     // reserve space for block headers
     size_t blockMetaSpaceSize = maxNumberOfBlocks * sizeof(BlockMeta);
@@ -130,9 +104,9 @@ void Heap_Init(Heap *heap, size_t minHeapSize, size_t maxHeapSize) {
                      getFreeMemorySize() / (1024.0 * 1024.0));
         exit(1);
     }
-    heap->heapSize = minHeapSize;
+    heap->heapSize = initialBlockCount * SPACE_USED_PER_BLOCK;
     heap->heapStart = heapStart;
-    heap->heapEnd = heapStart + minHeapSize / WORD_SIZE;
+    heap->heapEnd = heapStart + initialBlockCount * WORDS_IN_BLOCK;
 
 #ifdef _WIN32
     // Commit memory chunks reserved using mapMemory
@@ -152,19 +126,121 @@ void Heap_Init(Heap *heap, size_t minHeapSize, size_t maxHeapSize) {
 
     BlockAllocator_Init(&blockAllocator, blockMetaStart, initialBlockCount);
     Bytemap_Init(bytemap, heapStart, maxHeapSize);
+    Heap_RefillEmergencyBlock(heap);
     char *statsFile = Settings_StatsFileName();
     if (statsFile != NULL) {
         heap->stats = malloc(sizeof(Stats));
-        Stats_Init(heap->stats, statsFile);
+        if (!Stats_Init(heap->stats, statsFile)) {
+            free(heap->stats);
+            heap->stats = NULL;
+        }
     }
     mutex_init(&heap->lock);
 }
 
-void Heap_Collect(Heap *heap, Stack *stack) {
-    MutatorThread *mutatorThread = currentMutatorThread;
+bool Heap_BeginEmergencyAllocation(Heap *heap) {
+    bool expected = false;
+    if (heap->emergencyBlockStart == NULL ||
+        !atomic_compare_exchange_strong(&heap->emergencyBlockClaimed, &expected,
+                                        true)) {
+        return false;
+    }
+
+    BlockMeta *blockMeta = (BlockMeta *)heap->emergencyBlockMeta;
+    word_t *blockStart = heap->emergencyBlockStart;
+    heap->emergencyBlockStart = NULL;
+    heap->emergencyBlockMeta = NULL;
+    BlockMeta_SetFlag(blockMeta, block_simple);
+    BlockMeta_SetFirstFreeLine(blockMeta, LAST_HOLE);
+    ObjectMeta_ClearBlockAt(Bytemap_Get(heap->bytemap, blockStart));
+
+    Allocator *allocator = &currentMutatorThread->allocator;
+    allocator->block = blockMeta;
+    allocator->blockStart = blockStart;
+    allocator->cursor = blockStart;
+    allocator->limit = Block_GetBlockEnd(blockStart);
+    atomic_thread_fence(memory_order_release);
+    return true;
+}
+
+static bool Heap_reserveAllocation(size_t size) {
+    if (size >= MIN_BLOCK_SIZE) {
+        LargeAllocator *allocator = &currentMutatorThread->largeAllocator;
+        return LargeAllocator_ReserveRecycled(allocator, size) ||
+               LargeAllocator_Reserve(allocator, size);
+    }
+    Allocator *allocator = &currentMutatorThread->allocator;
+    if (Allocator_Reserve(allocator, size) ||
+        Allocator_ReserveRecycled(allocator, size))
+        return true;
+    // Consume protected whole blocks only after searching recycled runs.
+    allocator->canUseReserve = true;
+    bool available = Allocator_Reserve(allocator, size);
+    allocator->canUseReserve = false;
+    return available;
+}
+
+/**
+ * The GC overhead limit, after the JVM's (UseGCOverheadLimit): an allocation
+ * fails when HEAP_OVERHEAD_COLLECTIONS recovery collections in a row each
+ * leave less than HEAP_OVERHEAD_FREE_PERCENT of the heap free at its size limit
+ * and take more than HEAP_OVERHEAD_GC_PERCENT of the time since the previous
+ * collection ended. Low yield alone is not enough: a program can run stably
+ * with a nearly full heap, collecting often. Without the limit, the recovery
+ * retry succeeds whenever one object fits, and a heap that really is full
+ * collects every few allocations without reaching the out-of-memory path.
+ */
+#define HEAP_OVERHEAD_FREE_PERCENT 2
+#define HEAP_OVERHEAD_GC_PERCENT 98
+#define HEAP_OVERHEAD_COLLECTIONS 5
+
+/** At the size limit with under HEAP_OVERHEAD_FREE_PERCENT free, counting
+ * free blocks, free lines in recycled blocks and the large allocators' free
+ * chunks. */
+static bool Heap_lowYield(Heap *heap) {
+    if (heap->blockCount < heap->maxBlockCount)
+        return false;
+    uint64_t freeLines =
+        (uint64_t)atomic_load(&blockAllocator.freeBlockCount) * LINE_COUNT +
+        Block_recycledFreeLines + LargeAllocator_sweptFreeBytes / LINE_SIZE;
+    uint64_t totalLines = (uint64_t)heap->blockCount * LINE_COUNT;
+    return freeLines * 100 < totalLines * HEAP_OVERHEAD_FREE_PERCENT;
+}
+
+static bool Heap_overheadLimitReached(Heap *heap, uint64_t start_ns,
+                                      bool lowYield) {
+    uint64_t now = Time_current_nanos();
+    uint64_t gcNs = now - start_ns;
+    uint64_t sinceLast =
+        heap->lastCollectionEndNs == 0 ? gcNs : now - heap->lastCollectionEndNs;
+    bool gcBound = gcNs * 100 >= sinceLast * HEAP_OVERHEAD_GC_PERCENT;
+    if (gcBound && lowYield)
+        heap->overheadStreak++;
+    else
+        heap->overheadStreak = 0;
+    if (lowYield)
+        GC_LOG_DEBUG("Overhead limit: low-yield recovery collection, "
+                     "gc-bound: %s, streak: %" PRIu32,
+                     gcBound ? "yes" : "no", heap->overheadStreak);
+    if (heap->overheadStreak < HEAP_OVERHEAD_COLLECTIONS)
+        return false;
+    // The error is about to be thrown; a program that catches it starts afresh.
+    heap->overheadStreak = 0;
+    return true;
+}
+
+static bool Heap_collect(Heap *heap, Stack *stack, size_t allocationSize,
+                         uint64_t generation, bool clearSoftReferences) {
+    SpillCalleeSavedRegisters();
+    // Stopping the other mutators is part of the pause.
+    uint64_t request_ns = Time_current_nanos();
 #ifdef SCALANATIVE_MULTITHREADING_ENABLED
-    if (!Synchronizer_acquire())
-        return;
+    if (!(allocationSize == 0 ? Synchronizer_acquire()
+                              : Synchronizer_acquireForAllocation(
+                                    &heap->collectionGeneration, generation)))
+        // Another collector may not have started stopping threads yet. Retry
+        // allocation; this is not evidence of exhausted post-collection space.
+        return true;
 #else
     MutatorThread_switchState(currentMutatorThread,
                               GC_MutatorThreadState_Unmanaged);
@@ -173,7 +249,10 @@ void Heap_Collect(Heap *heap, Stack *stack) {
     Stats *stats = heap->stats;
     GC_LOG_INFO("GC collection started");
     start_ns = Time_current_nanos();
+    References_StartCollection(clearSoftReferences);
+    GCHooks_markStarted();
     Marker_MarkRoots(heap, stack);
+    GCHooks_markCompleted();
     if (stats != NULL) {
         nullify_start_ns = Time_current_nanos();
     }
@@ -181,11 +260,48 @@ void Heap_Collect(Heap *heap, Stack *stack) {
     if (stats != NULL) {
         sweep_start_ns = Time_current_nanos();
     }
+    heap->collectionRequestNs = request_ns;
+    heap->explicitCollection = allocationSize == 0;
     Heap_Recycle(heap);
+    bool available = true;
+    // An explicit collection is not an allocation that could not proceed: it
+    // ends any run of qualifying recovery collections, so that space it frees
+    // is never followed by an error counted partly before it.
+    if (allocationSize == 0)
+        heap->overheadStreak = 0;
+    if (allocationSize != 0) {
+        // Yield is judged on the heap as the collection left it: reserving
+        // below takes a whole superblock out of the free count for a large
+        // object, and counting that would make a productive collection look
+        // low-yield.
+        bool lowYield = Heap_lowYield(heap);
+        available = Heap_reserveAllocation(allocationSize);
+        if (!available) {
+            uint32_t blocks =
+                (allocationSize + BLOCK_TOTAL_SIZE - 1ULL) / BLOCK_TOTAL_SIZE;
+            GC_LOG_DEBUG(
+                "Allocation recovery: size=%zu, generation=%" PRIuFAST64,
+                allocationSize, atomic_load(&heap->collectionGeneration));
+            if (Heap_TryGrow(heap, blocks)) {
+                lowYield = Heap_lowYield(heap);
+                available = Heap_reserveAllocation(allocationSize);
+            }
+        }
+        // Judged after reservation and growth, so that the time counted as
+        // collecting covers the whole recovery. The limit fails the
+        // allocation even when one object would fit: near the cap a
+        // reservation almost always succeeds, and failing only when it does
+        // not would collect every few allocations without end.
+        if (Heap_overheadLimitReached(heap, start_ns, lowYield))
+            available = false;
+    }
+    atomic_fetch_add_explicit(&heap->collectionGeneration, 1,
+                              memory_order_release);
     end_ns = Time_current_nanos();
+    heap->lastCollectionEndNs = end_ns;
     jmx_stats_record_collection(start_ns, end_ns);
     if (stats != NULL) {
-        Stats_RecordCollection(stats, start_ns, nullify_start_ns,
+        Stats_RecordCollection(stats, request_ns, start_ns, nullify_start_ns,
                                sweep_start_ns, end_ns);
     }
 #ifdef SCALANATIVE_MULTITHREADING_ENABLED
@@ -197,6 +313,25 @@ void Heap_Collect(Heap *heap, Stack *stack) {
     WeakReferences_InvokeGCFinishedCallback();
     GC_LOG_INFO("GC collection finished in %" PRIu64 "ms",
                 (end_ns - start_ns) / 1000000);
+    return available;
+}
+
+void Heap_Collect(Heap *heap, Stack *stack, bool clearSoftReferences) {
+    Heap_collect(heap, stack, 0, 0, clearSoftReferences);
+}
+
+bool Heap_RecoverAllocation(Heap *heap, size_t size, uint64_t generation) {
+    if (atomic_load_explicit(&heap->collectionGeneration,
+                             memory_order_acquire) != generation)
+        return true;
+    if (Heap_collect(heap, &stack, size, generation, false))
+        return true;
+    if (!References_SoftFound())
+        return false;
+    // Before an OutOfMemoryError, collect once more with soft referents cleared
+    uint64_t next =
+        atomic_load_explicit(&heap->collectionGeneration, memory_order_acquire);
+    return Heap_collect(heap, &stack, size, next, true);
 }
 
 bool Heap_shouldGrow(Heap *heap) {
@@ -212,12 +347,80 @@ bool Heap_shouldGrow(Heap *heap) {
     GC_LOG_DEBUG("Block count: %u, Unavailable: %u, Free: %u, Recycled: %u",
                  blockCount, unavailableBlockCount, freeBlockCount,
                  recycledBlockCount);
+    uint64_t usedLines = (uint64_t)(blockCount - freeBlockCount) * LINE_COUNT -
+                         Block_recycledFreeLines;
+    GC_LOG_DEBUG("Used lines: %" PRIu64 " of %" PRIu64 " (%" PRIu64 " MB)",
+                 usedLines, (uint64_t)blockCount * LINE_COUNT,
+                 (usedLines * LINE_SIZE) >> 20);
 
-    return freeBlockCount * 2 < blockCount ||
-           4 * unavailableBlockCount > blockCount;
+    // Collections took too much of the time since the previous one ended:
+    // growing makes them rarer. A heap that stays mostly free grows for this
+    // only while small, or a program keeping many small objects alive would
+    // grow it without bound (#2436). System.gc() does not count (#5052).
+    uint64_t now = Time_current_nanos();
+    bool gcTooFrequent =
+        !heap->explicitCollection && heap->lastCollectionEndNs != 0 &&
+        now - heap->collectionRequestNs >=
+            heap->maxGcTimeRatio * (now - heap->lastCollectionEndNs) &&
+        (heap->heapSize < EARLY_GROWTH_THRESHOLD ||
+         freeBlockCount < heap->maxFreeRatio * blockCount);
+
+    return gcTooFrequent || freeBlockCount * 2 < blockCount ||
+           (4 * unavailableBlockCount > blockCount &&
+            20 * freeBlockCount < 13 * blockCount);
 }
 
+#ifdef SCALANATIVE_MULTITHREADING_ENABLED
+/** Whether `thread` took any space since the last collection. */
+static bool Heap_allocatedSinceCollection(MutatorThread *thread) {
+    return thread->allocator.blocksTaken != 0 ||
+           thread->largeAllocator.blocksTaken != 0;
+}
+
+/**
+ * The threads that receive partly free blocks in this collection: the
+ * collecting thread, then every thread that took or asked for space since the
+ * last one. A thread that did neither (parked, sleeping, waiting for work)
+ * would hold its share until the next collection, out of reach of the threads
+ * that allocate, so it is left out. Thread state cannot tell the two apart:
+ * every stopped thread is Unmanaged by now. Built once per collection, so
+ * handing out a block stays O(1) however many threads are idle. Kept between
+ * collections and grown as needed; if it cannot grow, every block goes to the
+ * collecting thread.
+ */
+static MutatorThread **recycleTargets = NULL;
+static size_t recycleTargetsCapacity = 0;
+
+static size_t Heap_collectRecycleTargets(void) {
+    size_t threads = 0;
+    MutatorThreads_foreach(mutatorThreads, node) { threads++; }
+    if (threads + 1 > recycleTargetsCapacity) {
+        MutatorThread **grown =
+            realloc(recycleTargets, (threads + 1) * sizeof(MutatorThread *));
+        if (grown == NULL) {
+            if (recycleTargets == NULL)
+                return 0;
+            recycleTargets[0] = currentMutatorThread;
+            return 1;
+        }
+        recycleTargets = grown;
+        recycleTargetsCapacity = threads + 1;
+    }
+    size_t count = 0;
+    recycleTargets[count++] = currentMutatorThread;
+    MutatorThreads_foreach(mutatorThreads, node) {
+        MutatorThread *thread = node->value;
+        if (thread != currentMutatorThread &&
+            Heap_allocatedSinceCollection(thread))
+            recycleTargets[count++] = thread;
+    }
+    return count;
+}
+#endif
+
 void Heap_Recycle(Heap *heap) {
+    Block_recycledFreeLines = 0;
+    LargeAllocator_sweptFreeBytes = 0;
     MutatorThreads_foreach(mutatorThreads, node) {
         MutatorThread *thread = node->value;
         Allocator_Clear(&thread->allocator);
@@ -231,15 +434,11 @@ void Heap_Recycle(Heap *heap) {
     word_t *end = heap->blockMetaEnd;
 
 #ifdef SCALANATIVE_MULTITHREADING_ENABLED
-    MutatorThreads threadsCursor = mutatorThreads;
-    // NextMutatorThread is always going to be assigned with it's first
-    // expression
+    size_t targetCount = Heap_collectRecycleTargets();
+    size_t targetIndex = 0;
 #define NextMutatorThread()                                                    \
-    threadsCursor->value;                                                      \
-    threadsCursor = threadsCursor->next;                                       \
-    if (threadsCursor == NULL) {                                               \
-        threadsCursor = mutatorThreads;                                        \
-    }
+    (targetCount == 0 ? currentMutatorThread                                   \
+                      : recycleTargets[targetIndex++ % targetCount])
 #else
     MutatorThread *mainThread = currentMutatorThread;
 #define NextMutatorThread() mainThread
@@ -249,7 +448,10 @@ void Heap_Recycle(Heap *heap) {
         int size = 1;
 
         assert(!BlockMeta_IsSuperblockMiddle(current));
-        if (BlockMeta_IsSimpleBlock(current)) {
+        if (BlockMeta_IsReserved(current)) {
+            // Keep the empty reserve out of the allocator while it is held.
+            BlockAllocator_SweepDone(&blockAllocator);
+        } else if (BlockMeta_IsSimpleBlock(current)) {
             MutatorThread *recycleBlocksTo = NextMutatorThread();
             Block_Recycle(&recycleBlocksTo->allocator, current,
                           currentBlockStart, lineMetas);
@@ -266,6 +468,12 @@ void Heap_Recycle(Heap *heap) {
         current += size;
         currentBlockStart += WORDS_IN_BLOCK * size;
         lineMetas += LINE_COUNT * size;
+    }
+
+    // A new cycle: who allocates in it decides the next distribution.
+    MutatorThreads_foreach(mutatorThreads, node) {
+        node->value->allocator.blocksTaken = 0;
+        node->value->largeAllocator.blocksTaken = 0;
     }
 
 #ifdef SCALANATIVE_MULTITHREADING_ENABLED
@@ -289,25 +497,20 @@ void Heap_Recycle(Heap *heap) {
         }
     }
     BlockAllocator_SweepDone(&blockAllocator);
-    MutatorThreads_foreach(mutatorThreads, node) {
-        MutatorThread *thread = node->value;
-        if (!Allocator_CanInitCursors(&thread->allocator)) {
-            Heap_exitWithOutOfMemory("growIfNeeded:re-init cursors");
-        }
-        Allocator_InitCursors(&thread->allocator, false);
-    }
+    Heap_RefillEmergencyBlock(heap);
 #ifdef SCALANATIVE_MULTITHREADING_ENABLED
     atomic_thread_fence(memory_order_seq_cst);
 #endif
 }
 
-void Heap_Grow(Heap *heap, uint32_t incrementInBlocks) {
+bool Heap_TryGrow(Heap *heap, uint32_t incrementInBlocks) {
     BlockAllocator_Acquire(&blockAllocator);
 #ifdef SCALANATIVE_MULTITHREADING_ENABLED
     atomic_thread_fence(memory_order_seq_cst);
 #endif
     if (!Heap_isGrowingPossible(heap, incrementInBlocks)) {
-        Heap_exitWithOutOfMemory("grow heap");
+        BlockAllocator_Release(&blockAllocator);
+        return false;
     }
     size_t incrementInBytes = incrementInBlocks * SPACE_USED_PER_BLOCK;
 
@@ -342,6 +545,7 @@ void Heap_Grow(Heap *heap, uint32_t incrementInBlocks) {
     // immediately add the block to freelists
     BlockAllocator_SweepDone(&blockAllocator);
     BlockAllocator_Release(&blockAllocator);
+    return true;
 }
 
 #endif

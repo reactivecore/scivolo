@@ -21,37 +21,11 @@ void Allocator_Init(Allocator *allocator, BlockAllocator *blockAllocator,
 
     BlockList_Init(&allocator->recycledBlocks, blockMetaStart);
     allocator->recycledBlockCount = 0;
-}
-
-/**
- * The Allocator needs one free block for overflow allocation and a free or
- * recyclable block for normal allocation.
- *
- * @param allocator
- * @return `true` if there are enough block to initialise the cursors, `false`
- * otherwise.
- */
-bool Allocator_CanInitCursors(Allocator *allocator) {
-    uint32_t freeBlockCount =
-        (uint32_t)allocator->blockAllocator->freeBlockCount;
-    return freeBlockCount >= 2 ||
-           (freeBlockCount == 1 && allocator->recycledBlockCount > 0);
-}
-
-void Allocator_InitCursors(Allocator *allocator, bool canCollect) {
-    while (!(Allocator_newBlock(allocator) &&
-             Allocator_newOverflowBlock(allocator))) {
-        if (Heap_isGrowingPossible(&heap, 2))
-            Heap_Grow(&heap, 2);
-        else if (canCollect)
-            Heap_Collect(&heap, &stack);
-        else
-            Heap_exitWithOutOfMemory(
-                "Not enough memory to allocate GC mutator thread allocator");
-    }
+    allocator->canUseReserve = false;
 }
 
 void Allocator_Clear(Allocator *allocator) {
+    allocator->canUseReserve = false;
     BlockList_Clear(&allocator->recycledBlocks);
     allocator->recycledBlockCount = 0;
     allocator->block = NULL;
@@ -63,11 +37,12 @@ void Allocator_Clear(Allocator *allocator) {
 }
 
 bool Allocator_newOverflowBlock(Allocator *allocator) {
-    BlockMeta *largeBlock =
-        BlockAllocator_GetFreeBlock(allocator->blockAllocator);
+    BlockMeta *largeBlock = BlockAllocator_GetFreeBlockForSmallAllocation(
+        allocator->blockAllocator, allocator->canUseReserve);
     if (largeBlock == NULL) {
         return false;
     }
+    allocator->blocksTaken++;
     allocator->largeBlock = largeBlock;
     word_t *largeBlockStart = BlockMeta_GetBlockStart(
         allocator->blockMetaStart, allocator->heapStart, largeBlock);
@@ -84,17 +59,16 @@ bool Allocator_newOverflowBlock(Allocator *allocator) {
  */
 word_t *Allocator_overflowAllocation(Allocator *allocator, size_t size) {
     word_t *start = allocator->largeCursor;
-    assert(start != NULL);
-    word_t *end = (word_t *)((uint8_t *)start + size);
 
-    if (end > allocator->largeLimit) {
+    if (start == NULL ||
+        (word_t *)((uint8_t *)start + size) > allocator->largeLimit) {
         if (!Allocator_newOverflowBlock(allocator)) {
             return NULL;
         }
         return Allocator_overflowAllocation(allocator, size);
     }
 
-    allocator->largeCursor = end;
+    allocator->largeCursor = (word_t *)((uint8_t *)start + size);
 
     return start;
 }
@@ -102,28 +76,115 @@ word_t *Allocator_overflowAllocation(Allocator *allocator, size_t size) {
 /**
  * Allocation fast path, uses the cursor and limit.
  */
-INLINE word_t *Allocator_tryAlloc(Allocator *allocator, size_t size) {
+bool Allocator_Reserve(Allocator *allocator, size_t size) {
     word_t *start = allocator->cursor;
-    assert(start != NULL);
+    // Recovery can provide an overflow run without a primary block. Retrying
+    // that medium request must consume its reservation before seeking a block.
+    if (start == NULL && size > LINE_SIZE && allocator->largeCursor != NULL &&
+        (uint8_t *)allocator->largeCursor + size <=
+            (uint8_t *)allocator->largeLimit)
+        return true;
+    if (start == NULL && !Allocator_newBlock(allocator))
+        return false;
+
+    start = allocator->cursor;
     word_t *end = (word_t *)((uint8_t *)start + size);
     // Checks if the end of the block overlaps with the limit
     if (end > allocator->limit) {
         // If it overlaps but the block to allocate is a `medium` sized
         // block, use overflow allocation
         if (size > LINE_SIZE) {
-            return Allocator_overflowAllocation(allocator, size);
+            return (allocator->largeCursor != NULL &&
+                    (uint8_t *)allocator->largeCursor + size <=
+                        (uint8_t *)allocator->largeLimit) ||
+                   Allocator_newOverflowBlock(allocator);
         } else {
             // Otherwise try to get a new line.
             if (Allocator_getNextLine(allocator)) {
-                return Allocator_tryAlloc(allocator, size);
+                return Allocator_Reserve(allocator, size);
             }
-            return NULL;
+            return false;
         }
     }
 
-    allocator->cursor = end;
+    return true;
+}
 
-    return start;
+INLINE word_t *Allocator_tryAlloc(Allocator *allocator, size_t size) {
+    if (!Allocator_Reserve(allocator, size))
+        return NULL;
+    if (allocator->cursor == NULL ||
+        (uint8_t *)allocator->cursor + size > (uint8_t *)allocator->limit)
+        return Allocator_overflowAllocation(allocator, size);
+    word_t *object = allocator->cursor;
+    allocator->cursor = (word_t *)((uint8_t *)object + size);
+    return object;
+}
+
+static bool Allocator_reserveHole(Allocator *allocator, BlockMeta *block,
+                                  word_t *start, size_t size) {
+    FreeLineMeta *previous = NULL;
+    for (int line = BlockMeta_FirstFreeLine(block); line != LAST_HOLE;) {
+        FreeLineMeta *hole = (FreeLineMeta *)Block_GetLineAddress(start, line);
+        if ((size_t)hole->size * LINE_SIZE >= size) {
+            if (previous != NULL)
+                previous->next = hole->next;
+            else
+                BlockMeta_SetFirstFreeLine(block, hole->next);
+            word_t *cursor = (word_t *)hole;
+            word_t *limit = cursor + hole->size * WORDS_IN_LINE;
+            if (size > LINE_SIZE) {
+                allocator->largeCursor = cursor;
+                allocator->largeLimit = limit;
+            } else {
+                allocator->block = NULL;
+                allocator->cursor = cursor;
+                allocator->limit = limit;
+            }
+            return true;
+        }
+        previous = hole;
+        line = hole->next;
+    }
+    return false;
+}
+
+// Sweep retains per-mutator allocation lists. Before growing or reporting OOM,
+// recover a suitable run even if sweep assigned it to an idle mutator. The
+// collection owner holds the stopped-world mutator-list lock throughout.
+bool Allocator_ReserveRecycled(Allocator *allocator, size_t size) {
+    if (size > LINE_SIZE && allocator->block != NULL &&
+        Allocator_reserveHole(allocator, allocator->block,
+                              allocator->blockStart, size))
+        return true;
+    MutatorThreads_foreach(mutatorThreads, node) {
+        Allocator *source = &node->value->allocator;
+        BlockList *list = &source->recycledBlocks;
+        BlockMeta *previous = NULL;
+        for (BlockMeta *block = list->first; block != NULL;) {
+            BlockMeta *next =
+                BlockList_getNextBlock(list->blockMetaStart, block);
+            word_t *start = BlockMeta_GetBlockStart(
+                allocator->blockMetaStart, allocator->heapStart, block);
+            if (Allocator_reserveHole(allocator, block, start, size)) {
+                if (BlockMeta_FirstFreeLine(block) == LAST_HOLE) {
+                    if (previous == NULL)
+                        list->first = next;
+                    else
+                        BlockList_SetNext(list, previous, next);
+                    if (list->last == block)
+                        list->last = previous;
+                    block->nextBlock = LAST_BLOCK;
+                    atomic_fetch_sub_explicit(&source->recycledBlockCount, 1,
+                                              memory_order_relaxed);
+                }
+                return true;
+            }
+            previous = block;
+            block = next;
+        }
+    }
+    return false;
 }
 
 /**
@@ -167,6 +228,9 @@ bool Allocator_newBlock(Allocator *allocator) {
     word_t *blockStart;
 
     if (block != NULL) {
+        allocator->blocksTaken++;
+        atomic_fetch_sub_explicit(&allocator->recycledBlockCount, 1,
+                                  memory_order_relaxed);
 #ifdef SCALANATIVE_MULTITHREADING_ENABLED
         atomic_thread_fence(memory_order_acquire);
 #endif
@@ -187,10 +251,12 @@ bool Allocator_newBlock(Allocator *allocator) {
         allocator->limit = line + (size * WORDS_IN_LINE);
         assert(allocator->limit <= Block_GetBlockEnd(blockStart));
     } else {
-        block = BlockAllocator_GetFreeBlock(allocator->blockAllocator);
+        block = BlockAllocator_GetFreeBlockForSmallAllocation(
+            allocator->blockAllocator, allocator->canUseReserve);
         if (block == NULL) {
             return false;
         }
+        allocator->blocksTaken++;
         blockStart = BlockMeta_GetBlockStart(allocator->blockMetaStart,
                                              allocator->heapStart, block);
 
@@ -208,10 +274,11 @@ bool Allocator_newBlock(Allocator *allocator) {
 NOINLINE word_t *Allocator_allocSlow(Allocator *allocator, Heap *heap,
                                      uint32_t size) {
     do {
+        uint64_t generation = atomic_load_explicit(&heap->collectionGeneration,
+                                                   memory_order_acquire);
         word_t *object = Allocator_tryAlloc(allocator, size);
 
         if (object != NULL) {
-        done:
             assert(Heap_IsWordInHeap(heap, object));
             assert(object != NULL);
             memset(object, 0, size);
@@ -222,54 +289,17 @@ NOINLINE word_t *Allocator_allocSlow(Allocator *allocator, Heap *heap,
             ObjectMeta_SetAllocated(objectMeta);
             return object;
         }
-        Heap_Collect(heap, &stack);
-        object = Allocator_tryAlloc(allocator, size);
-
-        if (object != NULL)
-            goto done;
-
-        // A small object can always fit in a single free block
-        // because it is no larger than 8K while the block is 32K.
-        if (Heap_isGrowingPossible(heap, 1))
-            Heap_Grow(heap, 1);
-        else
-            Heap_exitWithOutOfMemory("cannot allocate more objects");
+        // Asking counts as allocating: a thread waiting on another thread's
+        // recovery collection must still receive recycled blocks.
+        allocator->blocksTaken++;
+        if (!Heap_RecoverAllocation(heap, size, generation))
+            Heap_ThrowOutOfMemory(heap);
     } while (true);
     return NULL; // unreachable
 }
 
 INLINE word_t *Allocator_Alloc(Heap *heap, uint32_t size) {
-    assert(size % ALLOCATION_ALIGNMENT == 0);
-    assert(size < MIN_BLOCK_SIZE);
-
-    Allocator *allocator = &currentMutatorThread->allocator;
-    word_t *start = allocator->cursor;
-    word_t *end = (word_t *)((uint8_t *)start + size);
-
-    // Checks if the end of the block overlaps with the limit
-    if (start == NULL || end > allocator->limit) {
-        return Allocator_allocSlow(allocator, heap, size);
-    }
-
-    allocator->cursor = end;
-
-    memset(start, 0, size);
-
-    word_t *object = start;
-    ObjectMeta *objectMeta = Bytemap_Get(heap->bytemap, object);
-#ifdef GC_ASSERTIONS
-    ObjectMeta_AssertIsValidAllocation(objectMeta, size);
-#endif
-    ObjectMeta_SetAllocated(objectMeta);
-
-    // prefetch starting from 36 words away from the object start
-    // rw = 0 => prefetch for reading
-    // locality = 3 => data has high locality, leave the values in as many
-    // caches as possible
-    __builtin_prefetch(object + 36, 0, 3);
-
-    assert(Heap_IsWordInHeap(heap, object));
-    return object;
+    return Allocator_AllocInline(&currentMutatorThread->allocator, heap, size);
 }
 
 #endif

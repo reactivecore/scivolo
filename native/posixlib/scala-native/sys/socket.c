@@ -4,6 +4,10 @@
 #include <stddef.h>
 #include <stdlib.h>
 #include <errno.h>
+#ifdef __ANDROID__
+#include <sys/ioctl.h>
+#include <linux/sockios.h>
+#endif
 
 #if defined(__MINGW64__)
 #include <mswsock.h>
@@ -415,9 +419,19 @@ int scalanative_sockatmark(int socket) {
 #if defined(_WIN32)
     errno = ENOTSUP;
     return -1;
+#elif defined(__ANDROID__)
+    int atmark;
+    if (ioctl(socket, SIOCATMARK, &atmark) == -1)
+        return -1;
+    return atmark;
 #else
     return sockatmark(socket);
 #endif
+}
+
+int scalanative_socket(int domain, int type, int protocol) {
+    // NetBSD's header selects __socket30 rather than compatibility socket().
+    return (int)socket(domain, type, protocol);
 }
 
 int scalanative_socketpair(int domain, int type, int protocol, int *sv) {

@@ -1,5 +1,5 @@
-#ifndef IMMIX_STACK_H
-#define IMMIX_STACK_H
+#ifndef IMMIX_COMMIX_STACK_H
+#define IMMIX_COMMIX_STACK_H
 
 #include "shared/GCTypes.h"
 #include "immix_commix/headers/ObjectHeader.h"
@@ -22,4 +22,4 @@ Stack_Type Stack_Pop(Stack *stack);
 
 bool Stack_IsEmpty(Stack *stack);
 
-#endif // IMMIX_STACK_H
+#endif // IMMIX_COMMIX_STACK_H

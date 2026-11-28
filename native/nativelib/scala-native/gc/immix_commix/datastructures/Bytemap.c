@@ -1,9 +1,9 @@
-#if defined(SCALANATIVE_GC_IMMIX)
+#if defined(SCALANATIVE_GC_IMMIX) || defined(SCALANATIVE_GC_COMMIX)
 
 #include "Bytemap.h"
-#include <stdio.h>
+#include "immix_commix/Constants.h"
 #include "immix_commix/utils/MathUtils.h"
-#include <assert.h>
+#include <stdio.h>
 
 void Bytemap_Init(Bytemap *bytemap, word_t *firstAddress, size_t size) {
     bytemap->firstAddress = firstAddress;

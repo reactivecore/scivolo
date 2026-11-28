@@ -1,21 +1,25 @@
-#ifndef IMMIX_BLOCKHEADER_H
-#define IMMIX_BLOCKHEADER_H
+#ifndef IMMIX_COMMIX_BLOCKMETA_H
+#define IMMIX_COMMIX_BLOCKMETA_H
 
 #define LAST_HOLE -1
 
-#include <stdint.h>
-#include "LineMeta.h"
-#include "shared/GCTypes.h"
-#include "immix/Constants.h"
-#include "immix_commix/UInt24.h"
 #include <assert.h>
+#include <stdint.h>
+#include <string.h>
+#include "immix_commix/metadata/LineMeta.h"
+#include "shared/GCTypes.h"
+#include "immix_commix/CommonConstants.h"
+#include "immix_commix/UInt24.h"
 
 typedef enum {
     block_free = 0x0,
     block_simple = 0x1,
     block_superblock_start = 0x2,
     block_superblock_middle = 0x3,
-    block_marked = 0x5
+    block_reserved = 0x4,
+    block_marked = 0x5,              // 0x4 | block_simple
+    block_superblock_start_me = 0xb, // block_superblock_middle | 0x8
+    block_coalesce_me = 0x13         // block_superblock_middle | 0x10
 } BlockFlag;
 
 typedef struct {
@@ -31,24 +35,53 @@ typedef struct {
             UInt24 size;
         } superblock;
     } block;
+#if defined(SCALANATIVE_GC_COMMIX) && defined(GC_ASSERTIONS)
+    int32_t nextBlock : BLOCK_COUNT_BITS;
+    uint8_t debugFlag; // only for debugging
+#else
     int32_t nextBlock;
+#endif
 } BlockMeta;
 
 #define sizeof_field(s, m) (sizeof((((s *)0)->m)))
 static_assert(sizeof_field(BlockMeta, block) == sizeof(uint32_t),
               "BlockMeta block should have size of uint32");
 
+#ifdef GC_ASSERTIONS
+typedef enum {
+    dbg_must_sweep = 0x0,
+
+    dbg_free = 0x1,
+    dbg_partial_free = 0x2,
+    dbg_not_free = 0x3,
+
+    dbg_free_in_collection = 0x4,
+
+    dbg_in_use = 0x5
+} DebugFlag;
+#endif
+
 static inline bool BlockMeta_IsFree(BlockMeta *blockMeta) {
     return blockMeta->block.simple.flags == block_free;
 }
 static inline bool BlockMeta_IsSimpleBlock(BlockMeta *blockMeta) {
-    return (blockMeta->block.simple.flags & block_simple) != 0;
+    uint8_t flags = blockMeta->block.simple.flags;
+    return flags == block_simple || flags == block_marked;
+}
+static inline bool BlockMeta_IsReserved(BlockMeta *blockMeta) {
+    return blockMeta->block.simple.flags == block_reserved;
 }
 static inline bool BlockMeta_IsSuperblockStart(BlockMeta *blockMeta) {
     return blockMeta->block.simple.flags == block_superblock_start;
 }
 static inline bool BlockMeta_IsSuperblockMiddle(BlockMeta *blockMeta) {
     return blockMeta->block.simple.flags == block_superblock_middle;
+}
+static inline bool BlockMeta_IsCoalesceMe(BlockMeta *blockMeta) {
+    return blockMeta->block.simple.flags == block_coalesce_me;
+}
+static inline bool BlockMeta_IsSuperblockStartMe(BlockMeta *blockMeta) {
+    return blockMeta->block.simple.flags == block_superblock_start_me;
 }
 
 static inline uint32_t BlockMeta_SuperblockSize(BlockMeta *blockMeta) {
@@ -68,6 +101,22 @@ static inline void BlockMeta_SetSuperblockSize(BlockMeta *blockMeta,
     blockMeta->block.superblock.size = UInt24_fromUInt32(superblockSize);
 }
 
+static inline void BlockMeta_SetFlagAndSuperblockSize(BlockMeta *blockMeta,
+                                                      BlockFlag blockFlag,
+                                                      int32_t superblockSize) {
+    assert(blockFlag != block_superblock_start || superblockSize > 0);
+    assert(blockFlag != block_coalesce_me || superblockSize > 0);
+    assert(blockFlag != block_simple);
+    struct {
+        uint8_t flags;
+        UInt24 size;
+    } combined;
+    combined.flags = blockFlag;
+    combined.size = UInt24_fromUInt32(superblockSize);
+
+    *((int32_t *)&blockMeta->block.superblock) = *((int32_t *)&combined);
+}
+
 static inline void BlockMeta_SetFirstFreeLine(BlockMeta *blockMeta,
                                               int8_t freeLine) {
     assert(BlockMeta_IsSimpleBlock(blockMeta));
@@ -84,6 +133,10 @@ static inline int8_t BlockMeta_FirstFreeLine(BlockMeta *blockMeta) {
 static inline void BlockMeta_SetFlag(BlockMeta *blockMeta,
                                      BlockFlag blockFlag) {
     blockMeta->block.simple.flags = blockFlag;
+}
+
+static inline void BlockMeta_Clear(BlockMeta *blockMeta) {
+    memset(blockMeta, 0, sizeof(BlockMeta));
 }
 
 static inline bool BlockMeta_IsMarked(BlockMeta *blockMeta) {
@@ -148,11 +201,16 @@ static inline uint32_t Block_GetBlockIndexForWord(word_t *heapStart,
     return (uint32_t)((blockStart - heapStart) / WORDS_IN_BLOCK);
 }
 
+static inline word_t *Block_GetStartFromIndex(word_t *heapStart,
+                                              uint32_t index) {
+    return heapStart + (WORDS_IN_BLOCK * index);
+}
+
 static inline word_t *BlockMeta_GetBlockStart(word_t *blockMetaStart,
                                               word_t *heapStart,
                                               BlockMeta *blockMeta) {
     uint32_t index = BlockMeta_GetBlockIndex(blockMetaStart, blockMeta);
-    return heapStart + (WORDS_IN_BLOCK * index);
+    return Block_GetStartFromIndex(heapStart, index);
 }
 
 static inline BlockMeta *BlockMeta_GetFromIndex(word_t *blockMetaStart,
@@ -166,4 +224,4 @@ static inline BlockMeta *Block_GetBlockMeta(word_t *blockMetaStart,
     return BlockMeta_GetFromIndex(blockMetaStart, index);
 }
 
-#endif // IMMIX_BLOCKHEADER_H
+#endif // IMMIX_COMMIX_BLOCKMETA_H

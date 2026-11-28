@@ -4,11 +4,35 @@ use super::NativeFn;
 use crate::interp::Flow;
 use crate::{Vm, heap};
 
+/// The C name of the Scala function a new thread runs, `NativeThread.threadEntryPoint`.
+const THREAD_ENTRY: &str = "scalanative_NativeThread_start";
+
+/// The bytes of the part of C's `ThreadInfo` Scala code reads (`NativeThread.ThreadInfo`).
+const THREAD_INFO_SIZE: usize = 48;
+
+/// Where `ThreadInfo.isInitialized` is.
+pub const THREAD_INFO_INITIALIZED: usize = 41;
+
+/// The VM's one `ThreadInfo`, which all its threads share: the VM keeps stack bounds itself,
+/// Scala code only marks it initialized.
+pub fn thread_info(vm: &mut Vm) -> usize {
+    if vm.thread_info == 0 {
+        vm.thread_info = vm.heap.permanent(THREAD_INFO_SIZE, heap::Blob::Data);
+    }
+    vm.thread_info
+}
+
 pub fn extern_fn(name: &str) -> Option<NativeFn> {
     let f: NativeFn = match name {
         "scalanative_currentThread" => |vm, _| Ok(heap::read(vm.thread)),
         "scalanative_currentNativeThread" => |vm, _| Ok(heap::read(vm.thread + 8)),
         "scalanative_assignCurrentThread" => assign_thread,
+        "scalanative_currentThreadInfo" => |vm, _| Ok(thread_info(vm) as u64),
+        "scalanative_NativeThread_start_fn" => |vm, _| {
+            let owner = vm.world.top("scala.scalanative.runtime.NativeThread$");
+            let entry = vm.world.member(owner, &format!("C{}{THREAD_ENTRY}", THREAD_ENTRY.len()));
+            vm.global_value(entry)
+        },
         "scalanative_setupCurrentThreadInfo"
         | "scalanative_StackOverflowGuards_setup"
         | "scalanative_StackOverflowGuards_reset"
@@ -37,7 +61,6 @@ fn assign_thread(vm: &mut Vm, args: &[u64]) -> Flow {
 
 pub fn method(owner: &str, sig: &str) -> Option<NativeFn> {
     let f: NativeFn = match (owner, sig) {
-        ("java.lang.Class", "D2isL15java.lang.ClassL15java.lang.ClasszEPT15java.lang.Class") => class_is,
         ("java.lang.Class$", "D7forNameL16java.lang.StringL15java.lang.ClassEO") => class_for_name,
         ("scala.scalanative.runtime.Intrinsics$", "D12multiplyHighjjjEO") => {
             |_, args| Ok((((args[1] as i64 as i128) * (args[2] as i64 as i128)) >> 64) as u64)
@@ -79,10 +102,4 @@ fn class_for_name(vm: &mut Vm, args: &[u64]) -> Flow {
     }
     let cls = vm.link(g)?;
     Ok(vm.class(cls).rtti as u64)
-}
-
-/// `java.lang.Class.is(left, right)`: whether `left` is `right` or a subtype of it.
-fn class_is(vm: &mut Vm, args: &[u64]) -> Flow {
-    let (left, right) = (vm.class_of_rtti(args[1] as usize), vm.class_of_rtti(args[2] as usize));
-    Ok(vm.is_subclass(left, right) as u64)
 }

@@ -1,10 +1,11 @@
-#ifndef IMMIX_SETTINGS_H
-#define IMMIX_SETTINGS_H
+#ifndef IMMIX_COMMIX_SETTINGS_H
+#define IMMIX_COMMIX_SETTINGS_H
 
 #include <stddef.h>
 #include <stdint.h>
 #include <stdbool.h>
 
+#include "shared/GCConfig.h"
 #include "shared/Settings.h"
 
 // =============================================================================
@@ -17,7 +18,13 @@
 // =============================================================================
 size_t Settings_MinHeapSize(void);
 size_t Settings_MaxHeapSize(void);
+// The name of the file in GC_STATS_FILE, else the one set in the build, else
+// NULL. An empty GC_STATS_FILE yields NULL, and so does a build without the
+// statistics enabled.
 char *Settings_StatsFileName(void);
+// The ratio in environment variable `name`, or `defaultRatio`, the one built
+// into the program, when it is not set or not a number.
+double Settings_Ratio(const char *name, double defaultRatio);
 
 // =============================================================================
 // Settings Initialization
@@ -46,4 +53,4 @@ static inline bool Settings_SyncTimeoutEnabled(void) {
     return SharedSettings_TimeoutEnabled();
 }
 
-#endif // IMMIX_SETTINGS_H
+#endif // IMMIX_COMMIX_SETTINGS_H

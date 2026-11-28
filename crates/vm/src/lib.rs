@@ -68,6 +68,8 @@ pub struct Vm {
     /// A permanent cell holding the `java.lang.Thread` and native thread objects of the running
     /// thread.
     thread: usize,
+    /// The C `ThreadInfo` `scalanative_currentThreadInfo` returns, 0 until first asked for.
+    thread_info: usize,
     callbacks: natives::Callbacks,
     stack_walk: natives::StackWalk,
     resources: natives::Resources,
@@ -132,6 +134,7 @@ impl Vm {
             modules: FxHashMap::default(),
             strings: FxHashMap::default(),
             thread,
+            thread_info: 0,
             callbacks: natives::Callbacks::default(),
             stack_walk: natives::StackWalk::default(),
             resources: natives::Resources::default(),

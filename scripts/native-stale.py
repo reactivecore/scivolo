@@ -4,7 +4,7 @@
 Usage: scripts/native-stale.py
 
 Each native/MODULE/scala-native/PATH is compared with entry scala-native/PATH of MODULE's jar
-in SCIVOLO_LIBS (default ref/libs); the patched files and native/scivolo are left out. Prints
+in SCIVOLO_LIBS (default ref/libs); native/scivolo is left out. Prints
 `differs PATH` or `not in the jar PATH` for each, and fails if any.
 """
 import os
@@ -15,7 +15,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 NATIVE = ROOT / "native"
 LIBS = Path(os.environ.get("SCIVOLO_LIBS", ROOT / "ref/libs"))
-PATCHED = {"nativelib/scala-native/gc/immix/Marker.c", "nativelib/scala-native/gc/immix_commix/headers/ObjectHeader.h"}
 
 
 def stale():
@@ -26,8 +25,6 @@ def stale():
             for f in sorted(p for p in (module / "scala-native").rglob("*") if p.is_file()):
                 rel = str(f.relative_to(NATIVE))
                 entry = str(f.relative_to(module))
-                if rel in PATCHED:
-                    continue
                 checked += 1
                 if entry not in entries:
                     found.append(f"not in the jar {rel}")

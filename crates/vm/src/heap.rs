@@ -22,7 +22,7 @@ use portable::Collector;
 #[cfg(portable)]
 pub use portable::HEAP_CAP;
 pub use region::{Blob, Trained};
-pub use roots::{GcIds, ThreadRoots};
+pub use roots::ThreadRoots;
 
 use crate::layout::{ARRAY_HEADER, ARRAY_LENGTH, ARRAY_STRIDE};
 use region::Region;

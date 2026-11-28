@@ -320,8 +320,8 @@ lib-baseline module:
 lib-baseline-ci:
     for m in {{ LIB_MODULES }}; do cp tmp/lib/$m/results.tsv tests/lib/$m.tsv; done
 
-# List the files of native/ that differ from the C resources of Scala Native's jars, the patched
-# ones and native/scivolo left out.
+# List the files of native/ that differ from the C resources of Scala Native's jars,
+# native/scivolo left out.
 native-stale:
     python3 scripts/native-stale.py
 
