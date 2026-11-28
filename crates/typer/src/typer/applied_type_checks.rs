@@ -6,36 +6,51 @@
 //! `checkAppliedType` as `PostTyper` runs it).
 
 use super::{Typer, errors};
-use crate::tpd::{self, TNodeId, Tree as T, Walk};
+use crate::tpd::{self, TNodeId, Tpd, Tree as T, Walk};
 use rustc_hash::FxHashSet;
+use std::cell::Cell;
+use std::ops::ControlFlow;
 use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 
 impl Typer<'_> {
     /// Reports each applied type tree outside patterns in unit `root` with an argument outside the
     /// bounds of its parameter, as `V[Int]` for `type V[A <: AnyRef]` (E057), and each applying
     /// an abstract higher-kinded type to a wildcard, as `G[?]` for a type parameter `G[_]` (E043)
-    /// (dotty's `checkAppliedType`). Applications with a wildcard argument are not bounds-checked.
+    /// (dotty's `checkAppliedType`). Applications with a wildcard argument are not bounds-checked,
+    /// nor arguments or bounds with abstract types inside a `case`, where GADT bounds may hold.
     pub fn check_applied_types(&mut self, root: TNodeId) {
         let mut applied = Vec::new();
         let mut patterns = FxHashSet::default();
+        let cases = Cell::new(0u32);
         let owner = self.u.root();
-        tpd::traverse(&mut self.tpd, root, owner, &mut |tpd, t, _| {
+        let mut enter = |tpd: &mut Tpd, t: TNodeId, _| {
             if patterns.contains(&t) {
                 return Walk::Skip;
             }
             match *tpd.tree(t) {
-                T::CaseDef { pat, .. } => _ = patterns.insert(pat),
-                T::AppliedTypeTree { .. } => applied.push(t),
+                T::CaseDef { pat, .. } => {
+                    patterns.insert(pat);
+                    cases.set(cases.get() + 1);
+                }
+                T::AppliedTypeTree { .. } => applied.push((t, cases.get() > 0)),
                 _ => {}
             }
             Walk::Children
-        });
-        for t in applied {
-            self.check_applied_type(t);
+        };
+        let mut leave = |tpd: &mut Tpd, t: TNodeId, _| {
+            if matches!(tpd.tree(t), T::CaseDef { .. }) {
+                cases.set(cases.get() - 1);
+            }
+            ControlFlow::Continue(())
+        };
+        tpd::traverse_up(&mut self.tpd, root, owner, &mut enter, &mut leave);
+        for (t, in_case) in applied {
+            self.check_applied_type(t, in_case);
         }
     }
 
-    fn check_applied_type(&mut self, t: TNodeId) {
+    /// Checks applied type tree `t`, inside a `case` if `in_case`.
+    fn check_applied_type(&mut self, t: TNodeId, in_case: bool) {
         let T::AppliedTypeTree { tpt, args } = *self.tpd.tree(t) else { return };
         let tycon = self.tpd.tpe(tpt);
         let args = self.tpd.items(args).to_vec();
@@ -54,6 +69,9 @@ impl Typer<'_> {
         let Some(bounds) = self.param_bounds(tycon, &arg_types) else { return };
         for ((&a, &arg), bounds) in args.iter().zip(&arg_types).zip(bounds) {
             let Some((lo, hi)) = self.u.bounds(bounds) else { continue };
+            if in_case && (self.has_abstract_part(arg) || self.has_abstract_part(bounds)) {
+                continue;
+            }
             let outer = self.u.set_checks_bounds_or_self_type(true);
             let upper = self.is_nothing_arg(arg) || self.types().frozen_conforms(arg, hi);
             let lower = self.types().frozen_conforms(lo, arg);
@@ -91,7 +109,8 @@ impl Typer<'_> {
     }
 
     /// The bounds of the type parameters of `tycon`, instantiated with `args`, as seen from the
-    /// prefix of `tycon` (dotty's `paramInfoAsSeenFrom`); none if an argument is a wildcard or
+    /// prefix of `tycon` (dotty's `paramInfoAsSeenFrom`), the upper bound `Object` of a Java
+    /// class's parameter as `Any` (dotty's `FromJavaObject`); none if an argument is a wildcard or
     /// `tycon` is not a class, alias or abstract type taking parameters.
     fn param_bounds(&mut self, tycon: TypeId, args: &[TypeId]) -> Option<Vec<TypeId>> {
         if args.iter().any(|&a| self.u.bounds(a).is_some()) {
@@ -114,7 +133,16 @@ impl Typer<'_> {
                 self.complete(p);
                 let info = self.u.info(p);
                 let info = seen(self, info);
-                self.u.subst_approx(info, s, args)
+                let info = self.u.subst_approx(info, s, args);
+                match self.u.bounds(info) {
+                    Some((lo, hi))
+                        if self.is_java_member(p)
+                            && self.u.class_symbol(hi) == Some(self.u.defn().object) =>
+                    {
+                        self.u.intern_type(Type::Bounds(lo, tasty::ANY))
+                    }
+                    _ => info,
+                }
             });
             return Some(infos.collect());
         }
@@ -125,6 +153,22 @@ impl Typer<'_> {
             None => self.u.type_alias(info).or_else(|| self.u.bounds(info).map(|(_, hi)| hi))?,
         };
         instantiated_params(self.u, lambda, args)
+    }
+
+    /// Whether `t` refers to a type parameter or an abstract type member.
+    fn has_abstract_part(&mut self, t: TypeId) -> bool {
+        let mut found = false;
+        self.u.map_type(t, &mut |u, part| {
+            if let Some(s) = u.sym_of(part) {
+                found |= match u.symbol(s).kind {
+                    Kind::TypeParam => true,
+                    Kind::Type => u.alias_of(s).is_none(),
+                    _ => false,
+                };
+            }
+            None
+        });
+        found
     }
 
     /// The prefix and symbol of type constructor `tycon`, a reference to a type symbol.

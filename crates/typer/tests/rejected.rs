@@ -1484,6 +1484,11 @@ fn type_arguments_outside_the_bounds_of_their_parameters() {
             "class L[A >: Int]\nval l: L[Any] = null\n",
             "class B[A <: AnyRef]\ndef f(x: Any) = x match\n  case _: B[Int] @unchecked => 1\n  case _ => 2\n",
             "class O { type T; class I[A <: T] }\ndef g(o: O { type T = String }): o.I[String] = null\n",
+            "val q: java.util.concurrent.LinkedBlockingQueue[Int] = null\n",
+            "sealed trait P[T]\ncase class C1[T <: String](c1: T) extends P[T]
+def test[T](p: P[T], t: T): Unit = p match
+  case C1(_) => new C1[T](t)
+  case _ => ()\n",
         ],
     );
 }
