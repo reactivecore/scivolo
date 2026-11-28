@@ -1,33 +1,51 @@
+// Derived from Scala Native 0.5.13 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
+//   tools/src/main/scala/scala/scalanative/codegen/RuntimeTypeInformation.scala
+//   tools/src/main/scala/scala/scalanative/codegen/FieldLayout.scala
 //! One class's metadata: a `java.lang.Class` instance laid out as Scala Native's runtime reads
-//! it, followed by its itable (pointer, length), all its traits (pointer, length) and, for a
-//! class, its vtable.
+//! it, followed by its class id range and, for a class, the tables of its calls (`dispatch`).
 
+use super::dispatch;
 use crate::R;
 use crate::blob::Blob;
-use crate::classes::{ClassId, Kind, method_key};
+use crate::classes::{ClassId, Kind};
 use crate::codegen::Decls;
 use crate::reach::Reach;
-use cranelift_module::{DataId, FuncId, Linkage, Module};
+use cranelift_module::{DataId, Linkage, Module};
 use cranelift_object::ObjectModule;
-use nir::{StrId, Type};
+use nir::Type;
+
+const REFERENT: &str = "F21_gc_modified_referentO";
 
 /// A local data object named after `cls` and `suffix`, holding `blob`.
-fn side_table(module: &mut ObjectModule, reach: &Reach, cls: ClassId, suffix: &str, blob: Blob) -> R<DataId> {
+pub fn side_table(
+    module: &mut ObjectModule,
+    reach: &Reach,
+    cls: ClassId,
+    suffix: &str,
+    blob: Blob,
+) -> R<DataId> {
     let name = format!("_S{}.{suffix}", reach.world.pool.mangle(reach.classes.get(cls).name));
     let id = module.declare_data(&name, Linkage::Local, false, false).map_err(|e| e.to_string())?;
     blob.define(module, id)?;
     Ok(id)
 }
 
-/// The interfaces `Class.getInterfaces` reports, as the VM links them.
-fn direct_traits(reach: &Reach, cls: ClassId) -> Vec<ClassId> {
-    let classes = &reach.classes;
-    let c = classes.get(cls);
-    let array = c
-        .parent
-        .filter(|&p| reach.world.pool.top_name(classes.get(p).name) == "scala.scalanative.runtime.Array");
-    let array_traits = array.map(|p| &classes.get(p).traits[..]);
-    vm::interfaces(c.parent, &c.traits, array_traits, |a, b| classes.get(a).ancestors.contains(&b))
+/// Every trait `cls` implements but itself, ordered by mangled name (`Metadata.interfaces`).
+fn all_traits(reach: &Reach, cls: ClassId) -> Vec<ClassId> {
+    let (classes, pool) = (&reach.classes, &reach.world.pool);
+    let mut traits: Vec<(Vec<u16>, ClassId)> = (classes.get(cls).ancestors.iter())
+        .filter(|&&a| a != cls && classes.get(a).kind == Kind::Trait)
+        .map(|&a| (pool.mangle(classes.get(a).name).encode_utf16().collect(), a))
+        .collect();
+    traits.sort();
+    traits.into_iter().map(|(_, t)| t).collect()
+}
+
+/// The superclasses of `cls` from the root, then `cls` itself.
+fn lineage(reach: &Reach, cls: ClassId) -> Vec<ClassId> {
+    let mut out: Vec<ClassId> = std::iter::successors(Some(cls), |&c| reach.classes.get(c).parent).collect();
+    out.reverse();
+    out
 }
 
 /// A table of the metadata addresses of `classes`.
@@ -47,123 +65,131 @@ pub fn define(
     meta: ClassId,
     cls: ClassId,
 ) -> R<()> {
-    let l = &decls.rtti;
-    let (id, interfaces, count, name_at) = (l.id, l.interfaces, l.interfaces_count, l.name as usize);
+    let l = decls.rtti;
+    let (interfaces, count, name_at) = (l.interfaces, l.interfaces_count, l.name as usize);
     let c = reach.classes.get(cls);
     let is_trait = c.kind == Kind::Trait;
     let size = if is_trait { l.vtable } else { l.vtable + 8 * c.slots.len() as i32 };
     let mut blob = Blob { bytes: vec![0; size as usize], ..Blob::default() };
     blob.data.push((0, decls.rtti(module, reach, meta)?));
-    blob.i32_at(id, ids[cls as usize].0);
+    let mangled = reach.world.pool.mangle(c.name);
+    let flags = match is_trait {
+        true => vm::trait_flags(&mangled),
+        false => {
+            let names: Vec<&str> = lineage(reach, cls)
+                .into_iter()
+                .map(|a| reach.world.pool.top_name(reach.classes.get(a).name))
+                .collect();
+            vm::class_flags(&mangled, &names)
+        }
+    };
+    blob.i32_at(l.flags, flags);
+    blob.i32_at(l.id, ids[cls as usize].0);
+    blob.i32_at(l.range, ids[cls as usize].1);
     let name: Vec<u16> = vm::java_name(reach.world.pool.top_name(c.name)).encode_utf16().collect();
     blob.data.push((name_at, decls.string(module, reach, &name)?));
-    let c = reach.classes.get(cls);
-    let mut all: Vec<ClassId> = c
-        .ancestors
-        .iter()
-        .copied()
-        .filter(|&a| a != cls && reach.classes.get(a).kind == Kind::Trait)
-        .collect();
-    all.sort_by_key(|&t| ids[t as usize].0);
-    let direct = direct_traits(reach, cls);
-    blob.i32_at(count, direct.len() as i32);
-    let list = rtti_list(module, reach, decls, &direct)?;
+    let traits = all_traits(reach, cls);
+    blob.i32_at(count, traits.len() as i32);
+    let list = rtti_list(module, reach, decls, &traits)?;
     blob.data.push((interfaces as usize, side_table(module, reach, cls, "interfaces", list)?));
-    let (at, len_at) = (decls.rtti.traits as usize, decls.rtti.traits_len as usize);
-    let list = rtti_list(module, reach, decls, &all)?;
-    blob.data.push((at, side_table(module, reach, cls, "traits", list)?));
-    blob.bytes[len_at..len_at + 8].copy_from_slice(&(all.len() as u64).to_le_bytes());
     if !is_trait {
-        class_part(module, reach, decls, ids, cls, &mut blob)?;
+        class_part(module, reach, decls, cls, &traits, &mut blob)?;
+        dispatch::define(module, reach, decls, cls, &mut blob)?;
     }
     let data = decls.rtti(module, reach, cls)?;
     blob.define(module, data)
 }
 
-/// Size, id range, reference fields, superclass, itable and vtable of class `cls`.
+/// Size, superclasses, reference map and itable of class `cls`, which implements `traits`.
 fn class_part(
     module: &mut ObjectModule,
     reach: &mut Reach,
     decls: &mut Decls,
-    ids: &[(i32, i32)],
     cls: ClassId,
+    traits: &[ClassId],
     blob: &mut Blob,
 ) -> R<()> {
-    let l = &decls.rtti;
-    let (size, range, refs, sup, itable, itable_len, vtable) =
-        (l.size, l.range, l.ref_offsets, l.super_class, l.itable, l.itable_len, l.vtable);
-    let c = reach.classes.get(cls);
-    blob.i32_at(size, c.size as i32);
-    blob.i32_at(range, ids[cls as usize].1);
-    blob.i32_at(l.itables_count, -1);
-    let pool = &reach.world.pool;
-    let mut offsets: Vec<i32> = c
-        .fields
-        .values()
-        .filter(|f| matches!(pool.ty(f.ty), Type::Ref { .. } | Type::Array { .. } | Type::Null | Type::Unit))
-        .map(|f| f.offset as i32)
+    let l = decls.rtti;
+    let (size, refs, at) = (l.size, l.ref_offsets, l.lineage as usize);
+    blob.i32_at(size, reach.classes.get(cls).size as i32);
+    let lineage = lineage(reach, cls);
+    blob.i32_at(l.superclass_count, lineage.len() as i32 - 1);
+    let map = reference_map_or_component(module, reach, decls, cls)?;
+    if let Some(map) = map {
+        blob.data.push((refs as usize, map));
+    }
+    let keys: Vec<i32> = (traits.iter())
+        .map(|&t| vm::trait_key(&reach.world.pool.mangle(reach.classes.get(t).name)))
         .collect();
-    offsets.sort_unstable();
-    offsets.push(-1);
-    let (parent, slots) = (c.parent, c.slots.clone());
-    let offsets = Blob { bytes: offsets.iter().flat_map(|o| o.to_le_bytes()).collect(), ..Blob::default() };
-    blob.data.push((refs as usize, side_table(module, reach, cls, "refs", offsets)?));
-    if let Some(p) = parent {
-        blob.data.push((sup as usize, decls.rtti(module, reach, p)?));
-    }
-    if !reach.is_allocated(cls) {
-        return Ok(());
-    }
-    for (i, sig) in slots.into_iter().enumerate() {
-        let called = reach.vcalls.contains(&sig);
-        match target(module, reach, decls, cls, sig, true)? {
-            Some(f) => blob.funcs.push((vtable as usize + 8 * i, f)),
-            None if called => {
-                let (class, method) =
-                    (reach.world.name(reach.classes.get(cls).name), reach.world.pool.str(sig));
-                return Err(format!("{class} has no implementation of {method}"));
-            }
-            None => {}
+    let placed = vm::placement(&keys);
+    let mut table = Blob::zeroed(16 * placed.slots.len());
+    for (i, slot) in placed.slots.iter().enumerate() {
+        if let Some(t) = slot {
+            table.data.push((16 * i, decls.rtti(module, reach, traits[*t])?));
         }
     }
-    let mut entries = Vec::new();
-    for sig in reach.icalls.iter().copied().collect::<Vec<StrId>>() {
-        if let Some(f) = target(module, reach, decls, cls, sig, false)? {
-            entries.push((method_key(reach.world.pool.str(sig)), sig, f));
+    blob.i32_at(l.itables_mask, placed.mask);
+    blob.i32_at(l.itables_shift, placed.shift);
+    blob.data.push((l.itables as usize, side_table(module, reach, cls, "itables", table)?));
+    let size = vm::LINEAGE_SIZE;
+    let chunks: Vec<&[ClassId]> = lineage.chunks(size).collect();
+    let mut next = None;
+    for (n, chunk) in chunks.iter().enumerate().rev() {
+        let (mut table, base) = match n {
+            0 => (std::mem::take(blob), at),
+            _ => (Blob::zeroed(8 * (size + 1)), 0),
+        };
+        for (i, &c) in chunk.iter().enumerate() {
+            table.data.push((base + 8 * i, decls.rtti(module, reach, c)?));
+        }
+        table.data.extend(next.map(|d| (base + 8 * size, d)));
+        match n {
+            0 => *blob = table,
+            _ => next = Some(side_table(module, reach, cls, &format!("lineage{n}"), table)?),
         }
     }
-    entries.sort_by_key(|e| e.0);
-    if let Some(w) = entries.windows(2).find(|w| w[0].0 == w[1].0) {
-        let pool = &reach.world.pool;
-        return Err(format!("itable keys of {} and {} collide", pool.str(w[0].1), pool.str(w[1].1)));
-    }
-    let mut table = Blob { bytes: vec![0; 16 * entries.len().max(1)], ..Blob::default() };
-    for (i, (key, _, f)) in entries.iter().enumerate() {
-        table.bytes[16 * i..16 * i + 8].copy_from_slice(&key.to_le_bytes());
-        table.funcs.push((16 * i + 8, *f));
-    }
-    let at = itable_len as usize;
-    blob.bytes[at..at + 8].copy_from_slice(&(entries.len() as u64).to_le_bytes());
-    blob.data.push((itable as usize, side_table(module, reach, cls, "itable", table)?));
     Ok(())
 }
 
-/// The implementation of `sig` in `cls`, if it is called through a vtable (`virtual`) or an
-/// itable and `cls` has one.
-fn target(
+/// The reference map of `cls`'s instances: reference field offsets but the referent of a
+/// `java.lang.ref.Reference`, -1, `unsafe.Ptr`'s raw pointer offsets, -1; for an array class
+/// the metadata of its element class; for `runtime.Array` none.
+fn reference_map_or_component(
     module: &mut ObjectModule,
     reach: &mut Reach,
     decls: &mut Decls,
     cls: ClassId,
-    sig: StrId,
-    virtual_: bool,
-) -> R<Option<FuncId>> {
-    let called = if virtual_ { reach.vcalls.contains(&sig) } else { reach.icalls.contains(&sig) };
-    if !called {
+) -> R<Option<DataId>> {
+    let name = reach.world.pool.top_name(reach.classes.get(cls).name).to_owned();
+    if name == "scala.scalanative.runtime.Array" {
         return Ok(None);
     }
-    match reach.classes.resolve(reach.world, cls, sig)? {
-        Some(g) => decls.func(module, reach, g).map(Some),
-        None => Ok(None),
+    if let Some(elem) = vm::component_class(&name) {
+        let g = reach.world.top(&elem);
+        let elem = reach.classes.find(g).ok_or_else(|| format!("{elem} is not linked"))?;
+        return decls.rtti(module, reach, elem).map(Some);
     }
+    let reference = reach.world.top("java.lang.ref.Reference");
+    let referent = reach.world.member(reference, REFERENT);
+    let boxed_ptr = name == "scala.scalanative.unsafe.Ptr";
+    let pool = &reach.world.pool;
+    let (mut strong, mut raw) = (Vec::new(), Vec::new());
+    for (&f, field) in &reach.classes.get(cls).fields {
+        match pool.ty(field.ty) {
+            _ if f == referent && field.offset != vm::OBJECT_HEADER => {
+                return Err(format!("the referent of {name} does not follow the header"));
+            }
+            _ if f == referent => {}
+            Type::Ref { .. } | Type::Array { .. } | Type::Null | Type::Unit => {
+                strong.push(field.offset as i32)
+            }
+            Type::Ptr if boxed_ptr => raw.push(field.offset as i32),
+            _ => {}
+        }
+    }
+    strong.sort_unstable();
+    raw.sort_unstable();
+    let offsets: Vec<i32> = strong.into_iter().chain([-1]).chain(raw).chain([-1]).collect();
+    let offsets = Blob { bytes: offsets.iter().flat_map(|o| o.to_le_bytes()).collect(), ..Blob::default() };
+    side_table(module, reach, cls, "refs", offsets).map(Some)
 }

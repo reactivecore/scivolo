@@ -10,7 +10,8 @@ use crate::class::{ClassId, Kind};
 use crate::heap;
 use crate::{Vm, VmError};
 
-pub use tables::{interfaces, java_name};
+pub use itable::{Placement, placement, trait_key};
+pub use tables::{class_flags, component_class, java_name, trait_flags};
 
 /// The primitive classes in id order, with the name `Class.getName` reports for each.
 pub const PRIMITIVES: [(&str, &str); 11] = [
@@ -111,7 +112,7 @@ impl Vm {
     /// traits by name, and for a class its size, superclasses, reference map and itable.
     fn link_rtti(&mut self, id: ClassId) -> Result<(), VmError> {
         let rtti = self.class(id).rtti;
-        let flags = self.rtti_flags(id)?;
+        let flags = self.rtti_flags(id);
         heap::write(rtti + self.meta_field("F5flagsO")?, flags);
 
         let traits: Vec<usize> = self.all_traits(id).into_iter().map(|t| self.class(t).rtti).collect();

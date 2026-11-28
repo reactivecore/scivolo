@@ -112,6 +112,29 @@ fn programs_from_a_snapshot() {
 }
 
 #[test]
+fn restored_snapshot_reads_the_environment_anew() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("environment-snapshot");
+    std::fs::create_dir_all(&dir).unwrap();
+    let (source, file) = (dir.join("tmpdir.scala"), dir.join("snapshot.bin"));
+    std::fs::write(&source, "@main def tmpdir(): Unit = println(System.getProperty(\"java.io.tmpdir\"))\n")
+        .unwrap();
+    let _ = std::fs::remove_file(&file);
+    let run = |tmp: &str| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo"));
+        command.arg(&source).env("SCIVOLO_SNAPSHOT", &file).env("SCIVOLO_TRACE", "1").env("TMPDIR", tmp);
+        let out = command.output().unwrap();
+        (String::from_utf8_lossy(&out.stderr).into_owned(), String::from_utf8_lossy(&out.stdout).into_owned())
+    };
+    let (trace, out) = run("/first");
+    if trace.contains(MISSING_LIBRARIES) {
+        return;
+    }
+    assert_eq!(out, "/first\n", "{trace}");
+    let (trace, out) = run("/second");
+    assert!(trace.contains("snapshot restored") && out == "/second\n", "{trace}{out}");
+}
+
+#[test]
 fn corrupt_cache_snapshot_is_replaced() {
     let cache = Path::new(env!("CARGO_TARGET_TMPDIR")).join("corrupt-cache");
     let _ = std::fs::remove_dir_all(&cache);

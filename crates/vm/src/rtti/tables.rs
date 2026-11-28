@@ -26,6 +26,9 @@ const TRAIT_KEY_SHIFT: i32 = 8;
 const TRAIT_KEY_MASK: i32 = 0xff_ffff;
 const ARRAY_DIMENSIONS_SHIFT: i32 = 8;
 const CLASS_KEY_SHIFT: i32 = 16;
+/// The subclasses of `java.lang.ref.Reference` in the order of their kinds' numbers.
+const REFERENCE_KINDS: [&str; 3] =
+    ["java.lang.ref.WeakReference", "java.lang.ref.SoftReference", "java.lang.ref.PhantomReference"];
 /// The element class of each array class (`Type.arrayToType`), `BlobArray`'s included.
 const COMPONENTS: [(&str, &str); 10] = [
     ("BooleanArray", "PrimitiveBoolean"),
@@ -50,61 +53,58 @@ pub fn java_name(name: &str) -> &str {
     }
 }
 
-/// The interfaces Scala Native 0.5.12 reported for a class with `parent` and direct `traits`:
-/// the traits neither the parent nor another direct trait extends; for an array class, the
-/// traits of `runtime.Array` (`array_traits`) in reverse. `extends(a, b)`: whether `a` is or
-/// extends `b`.
-pub fn interfaces(
-    parent: Option<u32>,
-    traits: &[u32],
-    array_traits: Option<&[u32]>,
-    extends: impl Fn(u32, u32) -> bool,
-) -> Vec<u32> {
-    if let Some(array_traits) = array_traits {
-        return array_traits.iter().rev().copied().collect();
+/// The flags of trait `mangled` (`RuntimeTypeInformation.Flags`): interface, and the low bits
+/// of its itable key.
+pub fn trait_flags(mangled: &str) -> i32 {
+    IS_INTERFACE | (trait_key(mangled) & TRAIT_KEY_MASK) << TRAIT_KEY_SHIFT
+}
+
+/// The flags of class `lineage[last]` (`RuntimeTypeInformation.Flags`), from its mangled name
+/// and the names of its superclasses from the root, then its own: primitive, array with its
+/// scan kind and one dimension, the kind of a `java.lang.ref.Reference`, an object tracer for
+/// `SuspendedStacks`, and the hash of its name.
+pub fn class_flags(mangled: &str, lineage: &[&str]) -> i32 {
+    let name = lineage.last().copied().unwrap_or("");
+    let short = name.strip_prefix(RUNTIME).unwrap_or("");
+    let at = |depth: usize| lineage.get(depth).copied();
+    let mut flags = class_key(mangled) << CLASS_KEY_SHIFT;
+    if PRIMITIVES.iter().any(|(p, _)| *p == short) {
+        flags |= IS_PRIMITIVE;
     }
-    let implied =
-        |t: u32| parent.is_some_and(|p| extends(p, t)) || traits.iter().any(|&u| u != t && extends(u, t));
-    traits.iter().copied().filter(|&t| !implied(t)).collect()
+    if at(1) == Some("scala.scalanative.runtime.Array") {
+        flags |= IS_ARRAY | 1 << ARRAY_DIMENSIONS_SHIFT;
+        flags |= match short {
+            "ObjectArray" => ARRAY_SCAN_REFERENCES,
+            "BlobArray" => ARRAY_SCAN_CONSERVATIVE,
+            _ => 0,
+        };
+    }
+    if at(1) == Some(REFERENCE) {
+        let kind = REFERENCE_KINDS.iter().position(|&k| at(2) == Some(k));
+        flags |= kind.map_or(0, |k| (k as i32 + 1) << REFERENCE_KIND_SHIFT);
+    }
+    if short == "SuspendedStacks" {
+        flags |= HAS_OBJECT_TRACER;
+    }
+    flags
+}
+
+/// The class of the elements of array class `name`, `None` for other classes.
+pub fn component_class(name: &str) -> Option<String> {
+    let short = name.strip_prefix(RUNTIME)?;
+    let (_, elem) = COMPONENTS.iter().find(|(a, _)| *a == short)?;
+    Some(if elem.contains('.') { elem.to_string() } else { format!("{RUNTIME}{elem}") })
 }
 
 impl Vm {
     /// The flags of `id` (`RuntimeTypeInformation.Flags`).
-    pub fn rtti_flags(&mut self, id: ClassId) -> Result<i32, VmError> {
+    pub fn rtti_flags(&self, id: ClassId) -> i32 {
         let mangled = self.world.pool.mangle(self.class(id).name);
         if self.class(id).kind == Kind::Trait {
-            return Ok(IS_INTERFACE | (trait_key(&mangled) & TRAIT_KEY_MASK) << TRAIT_KEY_SHIFT);
+            return trait_flags(&mangled);
         }
-        let lineage = self.lineage(id);
-        let at = |vm: &Self, depth: usize| lineage.get(depth).map(|&c| vm.class_name(c).to_owned());
-        let name = self.class_name(id).to_owned();
-        let short = name.strip_prefix(RUNTIME).unwrap_or("");
-        let mut flags = class_key(&mangled) << CLASS_KEY_SHIFT;
-        if PRIMITIVES.iter().any(|(p, _)| *p == short) {
-            flags |= IS_PRIMITIVE;
-        }
-        if at(self, 1).as_deref() == Some("scala.scalanative.runtime.Array") {
-            flags |= IS_ARRAY | 1 << ARRAY_DIMENSIONS_SHIFT;
-            flags |= match short {
-                "ObjectArray" => ARRAY_SCAN_REFERENCES,
-                "BlobArray" => ARRAY_SCAN_CONSERVATIVE,
-                _ => 0,
-            };
-        }
-        if at(self, 1).as_deref() == Some(REFERENCE) {
-            let kind = [
-                "java.lang.ref.WeakReference",
-                "java.lang.ref.SoftReference",
-                "java.lang.ref.PhantomReference",
-            ]
-            .iter()
-            .position(|k| at(self, 2).as_deref() == Some(*k));
-            flags |= kind.map_or(0, |k| (k as i32 + 1) << REFERENCE_KIND_SHIFT);
-        }
-        if short == "SuspendedStacks" {
-            flags |= HAS_OBJECT_TRACER;
-        }
-        Ok(flags)
+        let lineage: Vec<&str> = self.lineage(id).into_iter().map(|c| self.class_name(c)).collect();
+        class_flags(&mangled, &lineage)
     }
 
     /// The superclasses of `id` from the root, then `id` itself.
@@ -134,8 +134,7 @@ impl Vm {
         if short == "Array" {
             return Ok(0);
         }
-        if let Some((_, elem)) = COMPONENTS.iter().find(|(a, _)| *a == short) {
-            let elem = if elem.contains('.') { elem.to_string() } else { format!("{RUNTIME}{elem}") };
+        if let Some(elem) = component_class(&name) {
             let elem = self.link_top(&elem)?;
             return Ok(self.class(elem).rtti);
         }

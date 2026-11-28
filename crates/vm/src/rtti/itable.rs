@@ -82,6 +82,31 @@ fn shape(keys: &[i32]) -> (usize, u32) {
         .unwrap_or((min, 0))
 }
 
+/// Where the traits of an itable go: its mask and shift, and for each slot the index of the
+/// trait in it, if any.
+pub struct Placement {
+    pub mask: i32,
+    pub shift: i32,
+    pub slots: Vec<Option<usize>>,
+}
+
+/// The placement of traits with itable `keys`, in order, in their class's itable
+/// (`ITable.build`); a class without traits gets one empty slot.
+pub fn placement(keys: &[i32]) -> Placement {
+    if keys.is_empty() {
+        return Placement { mask: 0, shift: 0, slots: vec![None] };
+    }
+    let (size, shift) = shape(keys);
+    let entries: Vec<(usize, usize)> =
+        keys.iter().enumerate().map(|(i, &k)| (start(k, size, shift), i + 1)).collect();
+    let (slots, _) = place(size, &entries);
+    Placement {
+        mask: size as i32 - 1,
+        shift: shift as i32,
+        slots: slots.into_iter().map(|s| s.checked_sub(1)).collect(),
+    }
+}
+
 impl Vm {
     /// The itable of class `id` (`ITable.build`); method slots stay null, the VM dispatches
     /// itself.
@@ -92,14 +117,13 @@ impl Vm {
         }
         let keys: Vec<i32> =
             traits.iter().map(|&t| trait_key(&self.world.pool.mangle(self.class(t).name))).collect();
-        let (size, shift) = shape(&keys);
-        let entries: Vec<(usize, usize)> =
-            keys.iter().zip(&traits).map(|(&k, &t)| (start(k, size, shift), self.class(t).rtti)).collect();
-        let (slots, _) = place(size, &entries);
-        let addr = self.heap.permanent(SLOT * size, Blob::Words);
-        for (i, rtti) in slots.into_iter().enumerate() {
-            heap::write(addr + SLOT * i, rtti);
+        let placed = placement(&keys);
+        let addr = self.heap.permanent(SLOT * placed.slots.len(), Blob::Words);
+        for (i, slot) in placed.slots.iter().enumerate() {
+            if let Some(t) = slot {
+                heap::write(addr + SLOT * i, self.class(traits[*t]).rtti);
+            }
         }
-        ITable { mask: size as i32 - 1, shift: shift as i32, slots: addr }
+        ITable { mask: placed.mask, shift: placed.shift, slots: addr }
     }
 }

@@ -45,10 +45,11 @@ impl Vm {
                 put_type(&mut out, pool, c.fields[f].ty);
             }
         }
-        let addressed = [&self.modules, &self.funcs.globals];
-        for table in addressed {
+        let modules: Vec<(nir::GlobalId, usize)> = self.snapshot_modules().collect();
+        let globals: Vec<(nir::GlobalId, usize)> = self.snapshot_globals().collect();
+        for table in [modules, globals] {
             out.u32(table.len() as u32);
-            for (&g, &addr) in table {
+            for (g, addr) in table {
                 put_global(&mut out, pool, g);
                 out.u64(addr as u64);
             }

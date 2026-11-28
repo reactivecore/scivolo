@@ -13,6 +13,9 @@ void Heap_exitWithOutOfMemory(const char *details);
 
 SN_ThreadLocal ThreadInfo currentThreadInfo;
 
+// Weak: the VM answers this call itself.
+__attribute__((weak)) ThreadInfo *scalanative_currentThreadInfo(void) { return &currentThreadInfo; }
+
 // Roots of each green thread: `frames` points to its frame stack's [low end, top]; [low, high)
 // is its native stack while suspended, empty while running.
 typedef struct {
@@ -67,15 +70,18 @@ void scivolo_GC_init(void *low, void *high) {
 
 void StackTrace_PrintStackTrace(void) {}
 
-// The VM installs no stack overflow guards, so a thread ending has none to remove.
-void scalanative_StackOverflowGuards_close(void) {}
+// The VM installs no stack overflow guards, so a thread ending has none to remove. Weak, as
+// the definitions below: a native executable links its own.
+__attribute__((weak)) void scalanative_StackOverflowGuards_close(void) {}
 
 // The VM cannot throw from inside an allocation: an exhausted heap ends the program.
-void *scalanative_createOutOfMemoryError(void) { return NULL; }
+__attribute__((weak)) void *scalanative_createOutOfMemoryError(void) { return NULL; }
 
-void scalanative_throw(void *obj) { Heap_exitWithOutOfMemory("allocation"); }
+__attribute__((weak)) void scalanative_throw(void *obj) { Heap_exitWithOutOfMemory("allocation"); }
 
-void scalanative_throwOutOfMemoryErrorFallback(void) { Heap_exitWithOutOfMemory("allocation"); }
+__attribute__((weak)) void scalanative_throwOutOfMemoryErrorFallback(void) {
+    Heap_exitWithOutOfMemory("allocation");
+}
 
 void scalanative_GC_set_weak_references_collected_callback(void (*callback)(void));
 
