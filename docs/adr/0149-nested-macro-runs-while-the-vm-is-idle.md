@@ -22,6 +22,11 @@ running macro: the VM cannot be re-entered there, and a process has one VM (ADR 
 - **Failures**: an inner macro call that fails or is refused becomes a throw of "a macro call
   in a macro implementation read from TASTy: <why>" (ADR 0130's rule), so only an expansion
   reaching it is refused; a failing inner macro annotation refuses the file.
+- **Implicit searches** of an inner expansion run in the context of its call rebuilt from the
+  TASTy trees around it as the typer of its source had it: package clauses, class bodies,
+  imports, block definitions, method parameters, case bindings, and for a call in an `Inlined`
+  tree the context of that tree's call. Calls in a class's parents or constructors have none:
+  a search there is refused.
 - **Positions** of an inner expansion are in the file's stand-in source (path and lines).
 
 ## Alternatives

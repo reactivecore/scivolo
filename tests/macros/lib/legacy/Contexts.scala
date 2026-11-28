@@ -1,5 +1,7 @@
 package legacy
 
+import scala.quoted.*
+
 object Holder7:
   given Foo with
     def n = 7
@@ -25,6 +27,7 @@ object Contexts:
     import Holder7.given
     Pick.m
   def param(using f: Foo) = Pick.m
+  def listed[T: Type](using Quotes): String = Type.show[List[T]](using Types.listOf[T])
   def none = Pick.m
   def matched(x: Option[Foo]) = x match
     case Some(given Foo) => Pick.m

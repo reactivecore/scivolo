@@ -600,7 +600,10 @@ fn a_macro_call_read_from_tasty_searches_implicits_in_its_source_context() {
         (root().join("tests/macros/lib/legacy33.jar"), root().join("ref/libs/scala-library-3.9.0.jar"));
     let classpath = format!("{}:{}:{}", out.display(), jar.display(), library.display());
     let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "Searched"]).output();
-    assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), "5,7,7,-1,3,10,7\n");
+    assert_eq!(
+        String::from_utf8_lossy(&run.expect("running java").stdout),
+        "5,7,7,-1,3,10,7 scala.collection.immutable.List[scala.Int]\n"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 

@@ -11,7 +11,7 @@ use tasty::SymbolId;
 
 impl Typer<'_> {
     /// Records the context of each inline call of unit `root` read from TASTy, as the typer of its
-    /// source had it (ADR 0150): the root imports, then around the call each package clause and
+    /// source had it (ADR 0149): the root imports, then around the call each package clause and
     /// class body (their members), the imports before it in a statement list, the definitions of
     /// an enclosing block, the parameters of an enclosing method and the bindings of an enclosing
     /// case, the owner its innermost definition. Not recorded, so a search there stays refused:

@@ -110,7 +110,7 @@ object Legacy:
   def heldImpl(using Quotes): Expr[Int] = Expr(Holder.n)
 
   inline def contexts: String = ${ contextsImpl }
-  def contextsImpl(using Quotes): Expr[String] = Expr(Contexts.all)
+  def contextsImpl(using Quotes): Expr[String] = Expr(Contexts.all + " " + Contexts.listed[Int])
 
   inline def measured: Int = ${ measuredImpl }
   def measuredImpl(using Quotes): Expr[Int] =

@@ -16,6 +16,7 @@ mod code_of_refs;
 mod compiletime;
 mod const_fold;
 mod constants;
+mod copied_quote_tags;
 mod copy;
 mod copy_classes;
 mod erased;
