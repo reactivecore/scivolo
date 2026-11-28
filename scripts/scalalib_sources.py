@@ -2,7 +2,7 @@
 ref/scala-native/project/Settings.scala `commonScalalibSettings`): the `.scala` files of
 scala-library's sources jar, patched with `git apply` and overridden by the files of
 ref/scala-native/scalalib/overrides-3.9 and overrides-3, in tmp/lib/scalalib/src; beside it, the TASTy of
-the JDK classes they use that javalib does not define, and the library jars they are lowered against."""
+the JDK classes they use that javalib and auxlib do not define, and the library jars they are lowered against."""
 import shutil
 import subprocess
 import sys
@@ -54,11 +54,12 @@ def sources(libs):
     """SRC, assembled once from the sources jar in `libs`, and JDK_ONLY, each time."""
     if not AUXLIB.exists():
         sys.exit(f"{AUXLIB.relative_to(ROOT)} missing (the published auxlib has no TASTy): run `just lib-oracle`")
-    javalib = set(zipfile.ZipFile(ROOT / "libs/javalib-tasty-0.5.13.jar").namelist())
+    defined = set(zipfile.ZipFile(ROOT / "libs/javalib-tasty-0.5.13.jar").namelist())
+    defined |= set(zipfile.ZipFile(AUXLIB).namelist())
     JDK_ONLY.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(ROOT / "libs/jdk-stubs.jar") as stubs, zipfile.ZipFile(JDK_ONLY, "w") as out:
         for n in stubs.namelist():
-            if n.endswith(".tasty") and n not in javalib:
+            if n.endswith(".tasty") and n not in defined:
                 out.writestr(n, stubs.read(n))
     if (SRC / ".done").exists():
         return SRC
