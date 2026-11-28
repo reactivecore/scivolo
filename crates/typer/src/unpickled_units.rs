@@ -34,6 +34,9 @@ impl Units {
         if std::mem::take(&mut typer.u.reductions_exhausted) {
             self.refused.push((Span::NONE, "match type reduction over the reduction budget".into()));
         }
+        if std::mem::take(&mut typer.u.aliases_exhausted) {
+            self.refused.push((Span::NONE, tasty::ALIASES_TOO_DEEP.into()));
+        }
         if std::mem::take(&mut typer.u.erasure_exhausted) {
             self.refused.push((Span::NONE, tasty::ARRAY_OF_ITSELF.into()));
         }

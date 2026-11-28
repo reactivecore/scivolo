@@ -81,41 +81,6 @@ impl Universe {
         }
     }
 
-    /// Determines the right-hand side of the type alias that reference `t` names, seen from its
-    /// prefix: an alias in a refinement of the prefix (`C { type T = Int }`), an opaque type seen
-    /// from inside its scope, a plain alias, or the alias by which the prefix's class overrides an
-    /// abstract type member. `None` for classes and abstract types.
-    pub fn referenced_alias(&mut self, t: TypeId) -> Option<TypeId> {
-        let (prefix, s) = match *self.ty(t) {
-            Type::Sym(p, s) => (p, s),
-            Type::TypeRef(p, n) => match self.resolve_ref(t) {
-                Some(s) => (Some(p), s),
-                None => return self.refinement_named(p, n).and_then(|i| self.type_alias(i)),
-            },
-            _ => return None,
-        };
-        if let Some(info) = prefix.and_then(|p| self.refinement_info(p, s))
-            && let Some(a) = self.type_alias(info)
-        {
-            return Some(a);
-        }
-        if prefix.is_some_and(|p| self.is_hidden_private(s, p)) {
-            return None;
-        }
-        let alias = match self.visible_opaque_alias(s, prefix) {
-            Some(a) => a,
-            None => match self.alias_of(s) {
-                Some(a) => a,
-                None => return self.alias_through_prefix(prefix?, s),
-            },
-        };
-        let owner = self.symbol(s).owner?;
-        Some(match prefix {
-            Some(p) if self.symbol(owner).kind == Kind::Class => self.as_seen_from(alias, p, owner),
-            _ => alias,
-        })
-    }
-
     /// The right-hand side of type alias `s`; `None` for classes, abstract types (higher-kinded
     /// ones included) and opaque types.
     pub fn alias_of(&mut self, s: SymbolId) -> Option<TypeId> {

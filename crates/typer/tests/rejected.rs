@@ -1635,3 +1635,15 @@ fn forward_references_over_a_value_are_e039_errors_naming_the_lines() {
     let error = "forward reference to x extends over the definition of x (on line 5)";
     assert_eq!(outcome(own), Err(error.to_owned()));
 }
+
+#[test]
+fn classes_inheriting_aliases_cyclic_through_paths_are_not_typed() {
+    let text = "object Test6 {
+  trait W { type T <: W; val t: T }
+  trait X { type A = b.T; val a : A = b.t; type B <: W; val b : B }
+  trait Y { type A <: W; val a : A; type B = a.T; val b = a.t }
+  trait Z extends X with Y
+}
+";
+    assert_eq!(outcome(text), Err("unsupported type member aliases cyclic through paths".to_owned()));
+}
