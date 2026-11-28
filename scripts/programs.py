@@ -21,6 +21,8 @@ import sys
 import time
 from pathlib import Path
 
+import native_modules as lib
+
 SCALA = "3.9.0"
 NATIVE = "0.5.12"
 ROOT = Path(__file__).resolve().parent.parent
@@ -28,6 +30,8 @@ PROGRAMS = ROOT / "tests/programs"
 WORK = ROOT / "tmp/programs"
 NIR_DUMP = ROOT / "target/release/scivolo-nir-dump"
 JOBS = max(2, (os.cpu_count() or 4) // 2)
+# The environment of scala-cli, whose JVMs JIT-compile with C1 only.
+SCALA_CLI_ENV = {**os.environ, "JAVA_TOOL_OPTIONS": "-XX:TieredStopAtLevel=1"}
 # Changing these changes every program's Scala Native build.
 BUILD_FILES = {"scripts/programs.py", "ci/Dockerfile"}
 
@@ -46,6 +50,20 @@ class Failed(Exception):
     pass
 
 
+def scala_cli_run(name, cmd):
+    """Runs scala-cli command `cmd` of program NAME, again while Scala Native's linker fails with
+    one of its SPURIOUS errors (at most LINK_ATTEMPTS times, each retry printed); raises Failed if
+    it fails."""
+    for attempt in range(lib.LINK_ATTEMPTS):
+        r = subprocess.run(cmd, capture_output=True, text=True, env=SCALA_CLI_ENV)
+        if r.returncode == 0:
+            return
+        if not any(s in r.stdout + r.stderr for s in lib.SPURIOUS):
+            break
+        print(f"retried {name}: scala-cli {cmd[2]} failed with one of {' or '.join(lib.SPURIOUS)}", flush=True)
+    raise Failed(f"scala-cli failed\n{r.stdout}{r.stderr}")
+
+
 def build(name):
     """Compiles NAME's NIR into tmp/programs/NAME/out; the native binary's output unless checked by hand."""
     source, work = PROGRAMS / name / f"{name}.scala", WORK / name
@@ -62,9 +80,7 @@ def build(name):
     if not by_hand(name):
         cmds.append(scala_cli("package", name, "-f", "-o", str(work / "bin")))
     for cmd in cmds:
-        r = subprocess.run(cmd, capture_output=True, text=True)
-        if r.returncode != 0:
-            raise Failed(f"scala-cli failed\n{r.stdout}{r.stderr}")
+        scala_cli_run(name, cmd)
     if by_hand(name):
         return None
     try:

@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """The test programs linked by Scala Native's toolchain against lib-jar's jars (#168).
 
-Usage: scripts/lib-link.py ours|published [FILTER]
+Usage: scripts/lib-link.py ours|published [FILTER] [SINCE]
 
-Links each test program whose name contains FILTER (default: all) with Scala Native 0.5.12's
-scala-native-ld and clang: its committed NIR and, as the whole class path, the jars of LINKED that
-`just lib-jar` wrote into tmp/lib/MODULE (`ours`) or the published ones (`published`). Runs the
-binary and compares its output with the `.check` file; that of a program with a `.check-by-hand`
-(written for the VM) and its exit code with the binary's linked against the published jars by an
-earlier `published` run ("by hand" there, "unchecked" without that run). Erases the signal address
+Links each test program whose name contains FILTER (default: all; in `published` with commit
+SINCE, only those changed since and those with a `.check-by-hand`, all if a file of LINK_INPUTS
+changed) with Scala Native 0.5.12's scala-native-ld and clang: its committed NIR and, as the whole
+class path, the jars of LINKED that `just lib-jar` wrote into tmp/lib/MODULE (`ours`) or the
+published ones (`published`). Runs the binary without a core dump and compares its output with the `.check` file;
+that of a program with a `.check-by-hand` (written for the VM) and its exit code with the
+binary's linked against the published jars by an earlier `published` run ("by hand" there,
+"unchecked" without that run). Erases the signal address
 in the output of ADDRESS_ERASED. Fails before linking when the class path holds a link or, in
 `ours`, a published jar, or the linker's own class path holds a library jar. Retries a link at
 most LINK_ATTEMPTS times while it fails with one of SPURIOUS and reports the retries. Writes
@@ -20,13 +22,15 @@ import concurrent.futures
 import os
 import queue
 import re
+import resource
 import subprocess
 import sys
 
 import native_modules as lib
 
 CLI = "org.scala-native:scala-native-cli_2.13:" + lib.VERSION
-LD = ["coursier", "launch", CLI, "-M", "scala.scalanative.cli.ScalaNativeLd", "--"]
+# The linker, on a JVM that JIT-compiles with C1 only.
+LD = ["coursier", "launch", "--java-opt", "-XX:TieredStopAtLevel=1", CLI, "-M", "scala.scalanative.cli.ScalaNativeLd", "--"]
 # The modules on an application's class path in Scala Native's build, those of scalalib's POM.
 LINKED = ["nativelib", "clib", "posixlib", "windowslib", "javalib", "auxlib", "scalalib"]
 PROGRAMS = lib.ROOT / "tests/programs"
@@ -34,14 +38,15 @@ WORK = lib.ROOT / "tmp/lib-link"
 JOBS = max(2, (os.cpu_count() or 4) // 2)
 # Seconds a linked program may run.
 TIMEOUT = 60
-# The errors of the linker's jar file systems closed while in use, which a retry links past.
-SPURIOUS = ["ClosedFileSystemException", '"this.inodes" is null']
-# Times a link is tried while the linker fails with one of SPURIOUS.
-LINK_ATTEMPTS = 5
+SPURIOUS, LINK_ATTEMPTS = lib.SPURIOUS, lib.LINK_ATTEMPTS
 # The programs whose output shows the address of a signal, which differs between links.
 ADDRESS_ERASED = {"overflow"}
 # The line of a run log giving the exit code.
 EXIT = "--- exit "
+# Bytes of core file a linked program may write: Linux writes none, also not to a `core_pattern` pipe.
+CORE_LIMIT = 1
+# The files whose change can change the outcome of a `published` link of any program.
+LINK_INPUTS = {"scripts/lib-link.py", "scripts/native_modules.py", "scripts/fetch-libs.sh", "ci/Dockerfile"}
 
 
 def class_path(mode):
@@ -76,7 +81,8 @@ def link_run(name, jars, workdirs, out):
         return "link failed", failed, retries
     try:
         r = subprocess.run([str(out / "bin" / name)], cwd=PROGRAMS / name, stdout=subprocess.PIPE,
-                           stderr=subprocess.STDOUT, text=True, errors="replace", timeout=TIMEOUT)
+                           stderr=subprocess.STDOUT, text=True, errors="replace", timeout=TIMEOUT,
+                           preexec_fn=no_core_dump)
     except subprocess.TimeoutExpired:
         return "timeout", "", retries
     stdout = r.stdout.rstrip()
@@ -97,6 +103,23 @@ def link_run(name, jars, workdirs, out):
     if r.stdout.rstrip("\n") != check.read_text(errors="replace").rstrip("\n"):
         return "wrong output", "", retries
     return "passed", "", retries
+
+
+def no_core_dump():
+    """Sets this process's core file size limit to CORE_LIMIT."""
+    resource.setrlimit(resource.RLIMIT_CORE, (CORE_LIMIT, CORE_LIMIT))
+
+
+def changed(since):
+    """The programs whose files changed since commit `since`; None (all) if LINK_INPUTS changed or
+    git fails."""
+    r = subprocess.run(["git", "diff", "--name-only", since, "HEAD"], capture_output=True, text=True, cwd=lib.ROOT)
+    if r.returncode != 0:
+        return None
+    files = r.stdout.split()
+    if any(f in LINK_INPUTS for f in files):
+        return None
+    return {f.split("/")[2] for f in files if f.startswith("tests/programs/") and f.count("/") >= 3}
 
 
 def link(name, jars, workdirs, out):
@@ -121,7 +144,7 @@ def link(name, jars, workdirs, out):
         workdirs.put(workdir)
 
 
-def main(mode, filter_):
+def main(mode, filter_, since):
     jars = class_path(mode)
     check_linker()
     out = WORK / mode
@@ -131,6 +154,8 @@ def main(mode, filter_):
     for i in range(JOBS):
         workdirs.put(WORK / "work" / mode / str(i))
     names = sorted(p.name for p in PROGRAMS.iterdir() if p.is_dir() and filter_ in p.name)
+    if mode == "published" and since and (programs := changed(since)) is not None:
+        names = [n for n in names if n in programs or (PROGRAMS / n / ".check-by-hand").exists()]
     with concurrent.futures.ThreadPoolExecutor(JOBS) as pool:
         rows = list(pool.map(lambda n: link_run(n, jars, workdirs, out), names))
     (out / "results.tsv").write_text("".join(f"{n}\t{o}\t{d}\t{t}\n" for n, (o, d, t) in zip(names, rows)))
@@ -148,6 +173,6 @@ def main(mode, filter_):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) not in (2, 3) or sys.argv[1] not in ("ours", "published"):
+    if len(sys.argv) not in (2, 3, 4) or sys.argv[1] not in ("ours", "published"):
         sys.exit(__doc__)
-    main(sys.argv[1], sys.argv[2] if len(sys.argv) == 3 else "")
+    main(sys.argv[1], *sys.argv[2:], *[""] * (4 - len(sys.argv)))

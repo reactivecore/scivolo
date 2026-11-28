@@ -5,7 +5,8 @@ the published jar and once with ours (#223, #368).
 Usage: scripts/dotty_compiler.py [--jars DIR] [--library JAR] [--dir DIR] [--work WORK] [FILTER]
 
 Each test of tests/DIR (default `run`) whose name contains FILTER is compiled group by group with
-`dotty.tools.dotc.Main`, each group seeing the output before it, and run as dotty_jvm.py runs it.
+`dotty.tools.dotc.Main`, each group seeing the output before it, in a compiler JVM each thread
+keeps running (dotc_server.py), and run as dotty_jvm.py runs it.
 Tests with Java sources are skipped. Ours is compiler_jar.py's jar on the published compiler's
 class path; with --jars, the compiler, tasty-core, interfaces and library jars of bootstrap.py's
 jar directory on the published compiler's Java dependencies. Ours compiles and runs the tests
@@ -26,6 +27,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 import compiler_jar
+from dotc_server import Servers
 from dotty_jvm import LAUNCHER, LIBRARY, LINKAGE, first_line, group, java_error, ran
 from dotty_sources import ROOT, SCALA, run, tests, using_options
 
@@ -60,8 +62,9 @@ def compiler_failure(code, err):
     return "compile error", first_line("\n".join(l for l in err.splitlines() if "Error" in l or "error" in l) or err)
 
 
-def one(compiler, setup, work, name, groups, check, reason):
-    """The outcome and detail of test `name` with `compiler`'s `setup`, its files under `work`."""
+def one(compiler, setup, servers, work, name, groups, check, reason):
+    """The outcome and detail of test `name` with `compiler`'s `setup`, compiled by a server of
+    `servers`, its files under `work`."""
     if reason and reason != "jvm-only api":
         return "skipped", reason
     out = work / "tests" / compiler / name
@@ -71,10 +74,8 @@ def one(compiler, setup, work, name, groups, check, reason):
     log = ""
     options = using_options([s for g in groups for s in g])
     for sources in groups:
-        cmd = ["java", "-Xverify:all", "-Xss8m", "-Duser.language=en", "-cp", os.pathsep.join(setup.cp),
-               "dotty.tools.dotc.Main", "-classpath", os.pathsep.join(map(str, [setup.library, out])), "-d", str(out),
-               *options, *map(str, sources)]
-        code, stdout, err = run(cmd, TIMEOUT)
+        args = ["-classpath", os.pathsep.join(map(str, [setup.library, out])), "-d", str(out), *options, *sources]
+        code, stdout, err = servers.get(setup.cp).compile(args, TIMEOUT)
         log += stdout + err
         if code != 0:
             (logs / name).write_text(log)
@@ -122,19 +123,37 @@ def ours(published, jars, library):
     return Setup([*map(str, paths[:-1]), str(library), *java], library)
 
 
+def unique(todo):
+    """The tests of `todo`, a file test named like a directory test before it (tests/run/i3339/
+    and i3339.scala) renamed to its file name."""
+    seen, out = set(), []
+    for name, *rest in todo:
+        name = f"{name}.scala" if name in seen else name
+        seen.add(name)
+        out.append((name, *rest))
+    return out
+
+
 def main(a):
     work = a.work.resolve()
     for c in COMPILERS:
         (work / "logs" / c).mkdir(parents=True, exist_ok=True)
-    code, _, err = run(["javac", "-d", str(LAUNCHER), str(ROOT / "scripts/DottyRun.java")], TIMEOUT)
+    sources = [str(ROOT / "scripts" / f) for f in ("DottyRun.java", "DottyCompile.java")]
+    code, _, err = run(["javac", "-d", str(LAUNCHER), *sources], TIMEOUT)
     if code != 0:
-        sys.exit(f"compiling DottyRun.java: {err}")
+        sys.exit(f"compiling {' '.join(sources)}: {err}")
 
     published = compiler_jar.classpath()
     setups = {"published": Setup(published, LIBRARY), "ours": ours(published, a.jars, a.library)}
-    todo = list(tests(a.filter, a.dir))
+    todo = unique(tests(a.filter, a.dir))
+    done = {}
     with concurrent.futures.ThreadPoolExecutor(JOBS) as pool:
-        done = {c: list(pool.map(lambda t: one(c, setups[c], work, *t), todo)) for c in COMPILERS}
+        for c in COMPILERS:
+            servers = Servers(LAUNCHER)
+            try:
+                done[c] = list(pool.map(lambda t: one(c, setups[c], servers, work, *t), todo))
+            finally:
+                servers.stop()
 
     results = work / "dotty-run.tsv"
     rows = (load(results) if a.filter else {}) | {t[0]: (*done["published"][i], *done["ours"][i]) for i, t in enumerate(todo)}
