@@ -977,6 +977,18 @@ macro-fixture: && legacy-fixture
     (cd tmp/macro-fixture/out && zip -q -X -r {{ justfile_directory() }}/tests/macros/lib/macros.jar . -i '*/' '*.nir' '*.tasty' '*.class')
     (cd tmp/macro-fixture/out && zip -q -X -r {{ justfile_directory() }}/tests/macros/lib/macros-jvm.jar . -i '*/' '*.tasty' '*.class')
 
+# Compile tests/macros/lib/Scala31.scala with Scala Native and Scala 3.1.3, whose quotes go
+# through `unpickleExpr`, into tests/macros/lib/scala31.jar (NIR and TASTy); Scala 3.1 reads only
+# JDK 17's class files.
+scala31-fixture:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    rm -rf tmp/macro-fixture/ws31 tmp/macro-fixture/out31 tests/macros/lib/scala31.jar
+    scala-cli --power compile --quiet --native --native-version {{ NATIVE }} --scala 3.1.3 --jvm 17 \
+        --server=false --scalac-option -sourceroot --scalac-option {{ justfile_directory() }} \
+        --workspace tmp/macro-fixture/ws31 -d tmp/macro-fixture/out31 tests/macros/lib/Scala31.scala
+    (cd tmp/macro-fixture/out31 && zip -q -X -r {{ justfile_directory() }}/tests/macros/lib/scala31.jar . -i '*/' '*.nir' '*.tasty')
+
 # Compile tests/macros/lib/Legacy33.scala for the JVM with Scala 3.3.3, whose TASTy has the
 # encodings before 3.5 (as play-json 3.0.6's), into tests/macros/lib/legacy33.jar.
 legacy-fixture:

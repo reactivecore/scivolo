@@ -35,7 +35,16 @@ final class QuotesImpl extends Quotes, QuoteUnpickler, QuoteMatching, ReflectSup
       pickled: String | List[String],
       typeHole: (Int, Seq[Any]) => Type[?],
       termHole: (Int, Seq[Any], Quotes) => Expr[?]
-  ): Expr[T] = unpickleExprV2[T](pickled, null, if (termHole == null) null else (i, args, q) => termHole(i, args, q))
+  ): Expr[T] =
+    unpickleExprV2[T](pickled, null, if (termHole == null) null else (i, args, q) => termHole(i, args.map(argV1), q))
+
+  /** Term hole argument `arg` as a Scala 3.0 or 3.1 hole takes it: a term as a function of the
+   *  `Quotes` (dotty's `reifyExprHoleV1Args`).
+   */
+  private def argV1(arg: Type[?] | Expr[Any]): Any = arg match {
+    case e: Expr[?] => (_: Quotes) => e
+    case t          => t
+  }
 
   def unpickleExprV2[T](
       pickled: String | List[String],
