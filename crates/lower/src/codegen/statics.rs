@@ -89,7 +89,8 @@ impl Gen<'_, '_> {
             let library = self.l.u.symbol(m).tree.is_some();
             let jdk = self.l.u.symbol(m).owner.is_some_and(|o| is_jdk(self.l, o));
             let param = self.l.u.symbol(m).kind == Kind::Param;
-            let value = self.l.u.symbol(m).kind == Kind::Val || param;
+            let static_module = self.l.u.is_module(m) && self.l.u.is_static_symbol(m);
+            let value = self.l.u.symbol(m).kind == Kind::Val && !static_module || param;
             let method = self.l.u.symbol(m).kind == Kind::Def || has(self.l.u, m, FIELDaccessor);
             if !(method || library && value)
                 || self.l.u.is_constructor(m)
