@@ -1,0 +1,61 @@
+// Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
+//   compiler/src/dotty/tools/dotc/core/Types.scala
+//! The aliases type references name, seen from their prefixes (dotty's `TypeRef.info` of an
+//! alias as `dealias` follows it).
+
+use super::{Type, TypeId};
+use crate::{Kind, Universe};
+
+/// How many `referenced_alias` calls may be in progress, one inside another through the aliases
+/// they follow, as `B = a.T` with `a: A` and `A = b.T` with `b: B`.
+const MAX_NESTED_ALIASES: u32 = 64;
+
+impl Universe {
+    /// Determines the right-hand side of the type alias that reference `t` names, seen from its
+    /// prefix: an alias in a refinement of the prefix (`C { type T = Int }`), an opaque type seen
+    /// from inside its scope, a plain alias, or the alias by which the prefix's class overrides an
+    /// abstract type member. `None` for classes and abstract types, and, with
+    /// `aliases_exhausted` set, inside `MAX_NESTED_ALIASES` calls; once set, `None` inside any.
+    pub fn referenced_alias(&mut self, t: TypeId) -> Option<TypeId> {
+        if self.alias_depth >= MAX_NESTED_ALIASES || (self.aliases_exhausted && self.alias_depth > 0) {
+            self.aliases_exhausted = true;
+            return None;
+        }
+        self.alias_depth += 1;
+        let alias = self.referenced_alias_within(t);
+        self.alias_depth -= 1;
+        alias
+    }
+
+    /// Follows the alias `referenced_alias` determines.
+    fn referenced_alias_within(&mut self, t: TypeId) -> Option<TypeId> {
+        let (prefix, s) = match *self.ty(t) {
+            Type::Sym(p, s) => (p, s),
+            Type::TypeRef(p, n) => match self.resolve_ref(t) {
+                Some(s) => (Some(p), s),
+                None => return self.refinement_named(p, n).and_then(|i| self.type_alias(i)),
+            },
+            _ => return None,
+        };
+        if let Some(info) = prefix.and_then(|p| self.refinement_info(p, s))
+            && let Some(a) = self.type_alias(info)
+        {
+            return Some(a);
+        }
+        if prefix.is_some_and(|p| self.is_hidden_private(s, p)) {
+            return None;
+        }
+        let alias = match self.visible_opaque_alias(s, prefix) {
+            Some(a) => a,
+            None => match self.alias_of(s) {
+                Some(a) => a,
+                None => return self.alias_through_prefix(prefix?, s),
+            },
+        };
+        let owner = self.symbol(s).owner?;
+        Some(match prefix {
+            Some(p) if self.symbol(owner).kind == Kind::Class => self.as_seen_from(alias, p, owner),
+            _ => alias,
+        })
+    }
+}

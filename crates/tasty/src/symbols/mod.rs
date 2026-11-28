@@ -258,6 +258,10 @@ pub struct Universe {
     pub reductions_left: u32,
     /// Whether a reduction was refused: over a budget, or reaching its own match type again.
     pub reductions_exhausted: bool,
+    /// How many `referenced_alias` calls are in progress.
+    pub alias_depth: u32,
+    /// Whether `referenced_alias` refused to follow an alias, too deep inside others.
+    pub aliases_exhausted: bool,
     /// How the cases of match types are matched, by the source version of the code at hand.
     pub match_type_rules: crate::MatchTypeRules,
     /// Whether an intersection of two applications of one constructor merges their arguments, by

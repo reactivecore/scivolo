@@ -114,6 +114,8 @@ impl Universe {
             reducing: 0,
             reductions_left: 0,
             reductions_exhausted: false,
+            alias_depth: 0,
+            aliases_exhausted: false,
             match_type_rules: crate::MatchTypeRules::Spec,
             distributes_and: true,
             keeps_captures: false,

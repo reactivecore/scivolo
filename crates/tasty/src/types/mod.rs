@@ -10,6 +10,7 @@ mod narrowing;
 mod overriders;
 mod parts;
 mod rec_equality;
+mod referenced_aliases;
 mod refined_aliases;
 mod refinements;
 mod show;
