@@ -5,7 +5,7 @@
 
 use super::Reflect;
 use crate::tpd::{TNodeId, Tree as T};
-use syntax::ast::TName;
+use syntax::ast::{Span, TName};
 use tasty::tags::{
     FINAL, GIVEN, IMPLICIT, INFIX, LAZY, LOCAL, MUTABLE, OVERRIDE, PRIVATE, PROTECTED, STATIC, SYNTHETIC,
 };
@@ -89,17 +89,28 @@ impl Reflect<'_> {
         };
         let rhs = self.type_tree(alias);
         let name = TName { name: self.names.intern(&self.u.symbol(s).name.clone()), is_type: true };
-        Ok(self.tpd.node(T::TypeDef { name, rhs }, self.span, None, Some(s)))
+        let def = self.tpd.node(T::TypeDef { name, rhs }, Span::NONE, None, Some(s));
+        Ok(self.with_default_pos(def))
     }
 
-    /// `ValDef(s, rhs)`.
+    /// `ValDef(s, rhs)`, positioned as by `with_default_pos`.
     pub fn val_def(&mut self, s: SymbolId, rhs: Option<TNodeId>) -> Result<TNodeId, &'static str> {
+        let def = self.unpositioned_val_def(s, rhs)?;
+        Ok(self.with_default_pos(def))
+    }
+
+    /// `ValDef(s, rhs)` without a span (dotty's `tpd.ValDef(sym, rhs)`).
+    pub fn unpositioned_val_def(
+        &mut self,
+        s: SymbolId,
+        rhs: Option<TNodeId>,
+    ) -> Result<TNodeId, &'static str> {
         if self.u.symbol(s).kind != Kind::Val {
             return Err("ValDef.apply of a symbol other than a value");
         }
-        let (span, info) = (self.span, self.u.info(s));
+        let info = self.u.info(s);
         let tpt = self.type_tree(info);
-        Ok(self.build()?.val_def(s, tpt, rhs, span))
+        Ok(self.build()?.val_def(s, tpt, rhs, Span::NONE))
     }
 
     /// `ValDef.copy(original)(name, tpt, rhs)` and `DefDef.copy(original)(name, paramss, tpt, rhs)`

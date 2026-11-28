@@ -52,6 +52,7 @@ mod reflect_constructors;
 mod reflect_defs;
 mod reflect_lambdas;
 mod reflect_methods;
+mod reflect_positions;
 mod reflect_trees;
 mod reflect_vals;
 mod reselect;

@@ -18,10 +18,10 @@ impl Host {
     }
 
     /// `TypeTree.of[T]` of `Type` number `n`: a type tree of its type, at the span of its type
-    /// tree if the macro got it as an argument.
+    /// tree if the macro got it as an argument or a type quote.
     pub fn type_tree_of(&mut self, n: i32) -> Fallible<TNodeId> {
         let t = self.type_of(n as u32)?;
-        let span = self.type_arg_spans.get(&(n as u32)).copied().unwrap_or(Span::NONE);
+        let span = self.type_spans.get(&(n as u32)).copied().unwrap_or(Span::NONE);
         Ok(self.tpd.node(T::TypeTree { inferred: false }, span, Some(t), None))
     }
 
