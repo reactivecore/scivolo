@@ -119,9 +119,12 @@ impl Typer<'_> {
             if untyped && (self.has_abstract_part(arg) || self.has_abstract_part(bounds)) {
                 continue;
             }
+            let pure_free = self.without_pure(hi);
             let (arg_lo, arg_hi) = self.u.bounds(arg).unwrap_or((arg, arg));
             let outer = self.u.set_checks_bounds_or_self_type(true);
-            let upper = self.is_nothing_arg(arg_lo) || self.types().frozen_conforms(arg_lo, hi);
+            let upper = self.is_nothing_arg(arg_lo)
+                || pure_free.is_none_or(|hi| self.types().frozen_conforms(arg_lo, hi));
+            let hi = pure_free.unwrap_or(hi);
             let lower = self.types().frozen_conforms(lo, arg_hi);
             self.u.set_checks_bounds_or_self_type(outer);
             let at = self.tpd.span(a).focus();

@@ -1493,6 +1493,7 @@ fn type_arguments_outside_the_bounds_of_their_parameters() {
             ),
             ("def g[A <: AnyRef](a: A) = a\ndef m = g[Int](1)\n", upper),
             ("class B[A <: AnyRef]\ndef k = new B[Int]\n", upper),
+            ("import caps.Pure\nclass E[A <: Pure & AnyRef]\nval e: E[Int] = null\n", upper),
             (
                 "def g[A >: Int](a: A) = a\ndef m = g[String](\"\")\n",
                 "Type argument String does not conform to lower bound Int",
@@ -1505,6 +1506,7 @@ fn type_arguments_outside_the_bounds_of_their_parameters() {
             "trait BS[T, S <: BS[T, S]]\nclass O { def f[S <: BS[?, S]](s: S): S = s }\n",
             "def g[A <: AnyRef](a: A) = a\ndef g(a: Int) = a\ndef m = g(1)\n",
             "import caps.Pure\ndef foo[C <: Pure]() = ()\ndef bar[T, C <: Iterable[T] & Pure]() = ()\ndef test =\n  foo[Int]()\n  bar[Int, List[Int]]()\n",
+            "import caps.Pure\nclass C[A <: Pure]\nval c: C[Int] = null\nclass D[A <: Pure & AnyVal](a: A)\nval d = new D[Int](1)\n",
             "class C[A <: C[A]]\nclass D extends C[D]\nval c: C[D] = new D\n",
             "type V[A <: AnyRef] = List[A]\nval v: V[String] = Nil\n",
             "class B[A <: AnyRef]\nval b: B[?] = null\nval n: B[Nothing] = null\n",
