@@ -39,6 +39,15 @@ pub fn jdk_name(pkg: &str, name: &str) -> Option<(&'static str, String)> {
     Some((jdk_pkg, jdk_name))
 }
 
+/// Each nested class's binary name where Scala Native defines it, and its JDK binary name.
+const RENAMED_NESTED: [(&str, &str); 1] =
+    [("java.lang.invoke._VarHandle$AccessMode", "java.lang.invoke.VarHandle$AccessMode")];
+
+/// The JDK binary name of nested class `binary`, if Scala Native defines it under another.
+pub fn jdk_nested_name(binary: &str) -> Option<&'static str> {
+    RENAMED_NESTED.iter().find(|(defined, _)| *defined == binary).map(|(_, jdk)| *jdk)
+}
+
 /// The qualified name Scala Native defines JDK class `jdk` under, if it is renamed.
 pub fn defined_name(jdk: &str) -> Option<&'static str> {
     RENAMED.iter().find(|(_, j)| *j == jdk).map(|(defined, _)| *defined)

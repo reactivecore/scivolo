@@ -11,9 +11,8 @@ use tasty::tags::{ENUM, MACRO, PRIVATE, PROTECTED, STATIC};
 use tasty::{SymbolId, encode, module_class_name, module_name};
 
 /// Classes Scala Native defines under another name, and `Nothing` and `Null`.
-const MAPPED: [(&str, &str); 13] = [
+const MAPPED: [(&str, &str); 12] = [
     ("java.lang.invoke._VarHandle", "java.lang.invoke.VarHandle"),
-    ("java.lang.invoke._VarHandle$AccessMode", "java.lang.invoke.VarHandle$AccessMode"),
     ("scala.scalanative.runtime._Class", "java.lang.Class"),
     ("scala.scalanative.runtime._Object", "java.lang.Object"),
     ("java.lang._Cloneable", "java.lang.Cloneable"),
