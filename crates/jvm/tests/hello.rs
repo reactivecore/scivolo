@@ -587,6 +587,42 @@ fn a_macro_call_in_a_macro_implementation_read_from_tasty_runs_before_it() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// `legacy.Legacy.failed` accesses two modules whose initializer throws, a `RuntimeException`
+/// and an `AssertionError`, each twice: as dotty's JVM, once and in a later expansion.
+#[test]
+fn a_module_whose_initializer_threw_in_a_macro_fails_as_a_jvm_class() {
+    if Command::new("java").arg("-version").output().is_err() {
+        eprintln!("no java on the PATH: skipped");
+        return;
+    }
+    let code = "object Failed:\n  def main(args: Array[String]): Unit =\n\
+                \x20   println(legacy.Legacy.failed)\n\
+                \x20   println(legacy.Legacy.failed)\n";
+    let (dir, out, compiled) = compile_over_legacy("Failed", code);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let (jar, library) =
+        (root().join("tests/macros/lib/legacy33.jar"), root().join("ref/libs/scala-library-3.9.0.jar"));
+    let classpath = format!("{}:{}:{}", out.display(), jar.display(), library.display());
+    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "Failed"]).output();
+    let expected = "java.lang.ExceptionInInitializerError java.lang.NoClassDefFoundError \
+                    java.lang.AssertionError java.lang.NoClassDefFoundError\n\
+                    java.lang.NoClassDefFoundError java.lang.NoClassDefFoundError \
+                    java.lang.NoClassDefFoundError java.lang.NoClassDefFoundError\n";
+    assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), expected);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// `legacy.Legacy.stubbed` reaches a deferred file whose inner macro call fails module
+/// `legacy.Stubbed` on a stub, then catches its own access of that module: refused.
+#[test]
+fn a_module_whose_initializer_was_refused_in_a_macro_refuses_each_access() {
+    let code = "object Stubbed:\n  def main(args: Array[String]): Unit = println(legacy.Legacy.stubbed)\n";
+    let (dir, _, compiled) = compile_over_legacy("Stubbed", code);
+    let stderr = String::from_utf8_lossy(&compiled.stderr);
+    assert!(!compiled.status.success() && stderr.contains("(legacy.Sized$.size)"), "{stderr}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn a_macro_call_read_from_tasty_searches_implicits_in_its_source_context() {
     if Command::new("java").arg("-version").output().is_err() {

@@ -1,7 +1,7 @@
 //! Runs of macro implementations and macro annotations, `host` serving their quotes.
 
 use super::quotes::{HOST, MacroArg, QuoteHost, after};
-use crate::interp::Flow;
+use crate::interp::{Flow, Unwind};
 use crate::layout::{ARRAY_HEADER, ARRAY_LENGTH};
 use crate::{Vm, VmError, heap};
 use nir::{GlobalId, StrId};
@@ -11,6 +11,10 @@ use std::rc::Rc;
 const ANNOTATE: &str = "D8annotateL16java.lang.ObjectiiiEO";
 
 const INTERNAL_ERROR: &str = "java.lang.InternalError";
+
+const ERROR: &str = "java.lang.Error";
+
+const NO_CLASS_DEF: &str = "java.lang.NoClassDefFoundError";
 
 /// The prefix of the message of the `InternalError` reporting a feature the VM, or the lowering
 /// of a member from TASTy, does not support.
@@ -143,7 +147,39 @@ impl Vm {
     pub fn forget_modules(&mut self, failed: FailedModules) {
         for name in failed.0 {
             self.modules.remove(&name);
+            self.quotes.uninitialized.remove(&name);
         }
+    }
+
+    /// Records module `name`, whose construction in a macro expansion unwound with `u`, as a JVM
+    /// class whose static initializer threw: an `Error` is thrown unchanged, another exception
+    /// as the cause of an `ExceptionInInitializerError`; later accesses throw
+    /// `NoClassDefFoundError` until `forget_modules`. A fatal VM error, or an unsupported feature
+    /// met in the construction (none `noted` before it), unwinds unchanged and the module is
+    /// constructed again on its next access.
+    pub fn module_failed(&mut self, name: GlobalId, u: Unwind, noted: bool) -> Unwind {
+        let Some(exc) = u.thrown().filter(|_| noted || self.quotes.unsupported.is_none()) else {
+            self.modules.remove(&name);
+            return u;
+        };
+        self.quotes.failed_modules.push(name);
+        self.quotes.uninitialized.insert(name);
+        let error = match self.link_top(ERROR) {
+            Ok(error) => error,
+            Err(e) => return e.into(),
+        };
+        if self.is_subclass(self.class_of(exc), error) {
+            return u;
+        }
+        self.throw_initializer_error(exc).err().unwrap_or(u)
+    }
+
+    /// Throws the `NoClassDefFoundError` a JVM throws on accessing module `name`, whose
+    /// construction failed in a macro expansion.
+    pub fn uninitialized_module(&mut self, name: GlobalId) -> Flow<usize> {
+        let message = format!("Could not initialize class {}", self.world.pool.top_name(name));
+        self.throw_new_with(NO_CLASS_DEF, &message)?;
+        Err(VmError::Unsupported("throwing NoClassDefFoundError returned".into()).into())
     }
 }
 
