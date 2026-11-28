@@ -45,12 +45,23 @@ impl Host {
         let mut refs = Vec::new();
         for p in params.iter().flatten() {
             let s = self.tpd.sym(*p).ok_or("a parameter without a symbol")?;
-            refs.push(self.reflect().ref_(s)?);
+            let r = self.reflect().ref_(s)?;
+            refs.push(self.unpositioned(r));
         }
         let applied = self.reflect().apply(t, &refs)?;
+        let applied = self.unpositioned(applied);
+        let applied = self.reflect().positioned(applied);
         let body = self.eta(applied, meth)?.unwrap_or(applied);
-        let def = self.reflect().def_def(meth, &params, Some(body))?;
-        Ok(Some(self.reflect().closure(def)?))
+        let def = self.reflect().unpositioned_def_def(meth, &params, Some(body))?;
+        let def = self.reflect().positioned(def);
+        let block = self.reflect().unpositioned_closure(def)?;
+        Ok(Some(self.reflect().positioned(block)))
+    }
+
+    /// `t` without its span, as dotty's `tpd` makes it.
+    fn unpositioned(&mut self, t: TNodeId) -> TNodeId {
+        self.tpd.get_mut(t).span = syntax::ast::Span::NONE;
+        t
     }
 
     /// The function type of method type `m`, curried for its later clauses (dotty's

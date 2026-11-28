@@ -26,7 +26,8 @@ impl Reflect<'_> {
         let info = self.tpd.get(rhs).tpe.ok_or("ValDef.let of a term without a type")?;
         let info = self.u.widen(info);
         let s = self.new_term((owner, name, Kind::Val), info, flags | 1u64 << SYNTHETIC)?;
-        let vdef = self.val_def(s, Some(rhs))?;
+        let vdef = self.unpositioned_val_def(s, Some(rhs))?;
+        let vdef = self.positioned(vdef);
         let span = self.span;
         Ok((vdef, self.build()?.static_ident(s, span)))
     }

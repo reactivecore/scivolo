@@ -7,7 +7,7 @@
 use super::quote_patterns::QuotePattern;
 use super::{Refusal, Unpickler};
 use crate::tpd::{TNodeId, Tpd, Tree as T};
-use syntax::ast::TName;
+use syntax::ast::{Span, TName};
 use syntax::names::Names;
 use tasty::defn::MACRO_ANNOTATION;
 use tasty::tags::{ANNOTATION, BLOCK, HOLE, TYPEDEF};
@@ -66,19 +66,26 @@ pub fn quoted_type(
     bytes: Vec<u8>,
     owner: SymbolId,
     types: &[TypeId],
-) -> Result<Result<TypeId, QuotePattern>, Refusal> {
+) -> Result<Result<QuotedType, QuotePattern>, Refusal> {
     let (mut p, root) = unpickler((u, tpd, names), bytes, owner)?;
     let (body, spliced) = p.spliced_types(root, types)?;
     if let Some(pattern) = p.type_pattern(body, &spliced)? {
         return Ok(Err(pattern));
     }
     let tpt = p.tpt(body)?;
-    let tpe = p.tpd.tpe(tpt);
+    let (tpe, span) = (p.tpd.tpe(tpt), p.tpd.span(tpt));
     p.check(tpe)?;
-    Ok(Ok(p.u.map_type(tpe, &mut |u, part| match u.sym_ref(part) {
+    let tpe = p.u.map_type(tpe, &mut |u, part| match u.sym_ref(part) {
         Some((None, s)) => spliced.iter().find(|&&(x, _)| x == s).map(|&(_, t)| t),
         _ => None,
-    })))
+    });
+    Ok(Ok(QuotedType { tpe, span }))
+}
+
+/// A type quote: its type and the span of its type tree.
+pub struct QuotedType {
+    pub tpe: TypeId,
+    pub span: Span,
 }
 
 fn unpickler<'a>(

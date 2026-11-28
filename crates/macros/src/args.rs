@@ -44,7 +44,7 @@ pub fn numbered(flat: Vec<Flat<'_>>, host: &mut Host) -> Vec<vm::MacroArg> {
         Flat::Quoted(&MacroArg::Expr(t)) => vm::MacroArg::Expr(host.add_arg(t)),
         Flat::Quoted(&MacroArg::Type(t, span)) => {
             let n = host.add_type(t);
-            host.type_arg_spans.insert(n, span);
+            host.type_spans.insert(n, span);
             vm::MacroArg::Type(n)
         }
         Flat::Quoted(_) => unreachable!("a quoted expression or type"),
