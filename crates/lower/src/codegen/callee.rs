@@ -18,8 +18,8 @@ const VAR_HANDLE: &str = "java.lang.invoke.VarHandle";
 
 /// The lookups nscplugin's `VarHandleInterop` rewrites to bindings of a field.
 const VAR_HANDLE_LOOKUPS: [&str; 2] = [
-    "java.lang.invoke.MethodHandles$Lookup.findVarHandle",
-    "java.lang.invoke.MethodHandles$Lookup.findStaticVarHandle",
+    "java.lang.invoke.MethodHandles$.Lookup.findVarHandle",
+    "java.lang.invoke.MethodHandles$.Lookup.findStaticVarHandle",
 ];
 
 /// Whether binary class name `name` is a primitive value class.

@@ -305,6 +305,23 @@ const CASES: &[(&str, &str)] = &[
          object O { implicit def v(b: => B): Int = b.n; def h = f\"${B(3)}%d\" }",
         "f interpolation arguments of an unknown implicit view",
     ),
+    (
+        "import java.lang.invoke.MethodHandles\nclass C { @volatile var v = 1 }\n\
+         object O { def h = MethodHandles.lookup().findVarHandle(classOf[C], \"v\", classOf[Int]) }",
+        "`VarHandle` lookups and accesses",
+    ),
+    (
+        "import java.lang.invoke.MethodHandles\nclass C { @volatile var v = 1 }\n\
+         object O { def h = MethodHandles.lookup().findStaticVarHandle(classOf[C], \"v\", classOf[Int]) }",
+        "`VarHandle` lookups and accesses",
+    ),
+    ("object O { def h(v: java.lang.invoke.VarHandle) = v.varType() }", "`VarHandle` lookups and accesses"),
+    ("object O { def f(x: Int): Int = scala.scalanative.unsafe.externRedirect(x * 2) }", "`externRedirect`"),
+    (
+        "import scala.scalanative.runtime.Intrinsics.classFieldRawPtr\nclass H\n\
+         object H { @annotation.static var n: Int = 7; def p = classFieldRawPtr(H, \"n\") }",
+        "`classFieldRawPtr` of static field",
+    ),
 ];
 
 #[test]
