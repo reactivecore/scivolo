@@ -29,7 +29,8 @@ import sys
 import native_modules as lib
 
 CLI = "org.scala-native:scala-native-cli_2.13:" + lib.VERSION
-LD = ["coursier", "launch", CLI, "-M", "scala.scalanative.cli.ScalaNativeLd", "--"]
+# The linker, on a JVM that JIT-compiles with C1 only.
+LD = ["coursier", "launch", "--java-opt", "-XX:TieredStopAtLevel=1", CLI, "-M", "scala.scalanative.cli.ScalaNativeLd", "--"]
 # The modules on an application's class path in Scala Native's build, those of scalalib's POM.
 LINKED = ["nativelib", "clib", "posixlib", "windowslib", "javalib", "auxlib", "scalalib"]
 PROGRAMS = lib.ROOT / "tests/programs"
