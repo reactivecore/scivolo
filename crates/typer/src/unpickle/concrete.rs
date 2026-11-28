@@ -9,12 +9,14 @@ use tasty::{Kind, SymbolId, TypeId, Universe};
 
 /// Determines the member of `prefix` that a selection of method `sym`, found first in its
 /// linearization, denotes: a concrete method of the same name and signature of a later base
-/// class if `sym` has no body and does not hide it (dotty's `preferSym`), else `sym`.
+/// class if `sym` has no body and does not hide it (dotty's `preferSym`), else `sym`. A path
+/// prefix, as `xs` in `xs.head`, selects in the class of its widened type.
 pub fn preferred(u: &mut Universe, prefix: TypeId, sym: SymbolId) -> SymbolId {
     if u.symbol(sym).kind != Kind::Def || is_concrete(u, sym) {
         return sym;
     }
-    let Some(c) = u.class_symbol(prefix) else { return sym };
+    let widened = u.widen(prefix);
+    let Some(c) = u.class_symbol(prefix).or_else(|| u.class_symbol(widened)) else { return sym };
     let (name, sig) = (u.symbol(sym).name.clone(), params_sig(u, sym));
     let bases = u.linearization(c);
     let after = bases.iter().position(|&b| Some(b) == u.symbol(sym).owner).map_or(bases.len(), |i| i + 1);
