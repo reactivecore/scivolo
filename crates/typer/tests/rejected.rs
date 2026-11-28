@@ -1472,4 +1472,8 @@ fn classes_not_conforming_to_a_parent_self_type_are_e058_errors_at_the_name() {
     assert_eq!(first.offset, Some(text.find("COv").expect("the name") as u32));
     let error = "illegal inheritance: self type COv of class COv does not conform to self type Ov{type T = Seq[Int]}\nof parent trait UOv";
     check(&[(text, error)], &[&text.replace("Seq[Int] }", "Lst }")]);
+    let mismatch = "Found:    (1 : Int)\nRequired: String";
+    assert_eq!(outcome(&format!("{text}val s: String = 1\n")), Err(mismatch.to_owned()));
+    let forward = format!("{text}def g = {{ def f = x; val y = f; val x = 1; y }}\n");
+    assert_eq!(outcome(&forward), Err(error.to_owned()));
 }
