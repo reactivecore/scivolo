@@ -2,6 +2,7 @@
 //! and the dictionary of by-name implicits restored afterwards.
 
 use super::super::Typer;
+use super::super::report::RefusalMark;
 use super::candidates::Candidate;
 use super::history::STALE;
 use super::ranking::most_specific;
@@ -50,10 +51,10 @@ impl Typer<'_> {
     /// The result of `f` run with the constraint, the recorded fallback and the dictionary
     /// restored afterwards; whether it recorded no fallback, and whether it changed the dictionary.
     pub fn speculatively<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> (T, bool, bool) {
-        let (before, unsupported) = (self.constraint.attempt(), self.unsupported.clone());
+        let (before, unsupported) = (self.constraint.attempt(), self.refusal_mark());
         let dictionary = self.history.snapshot();
         let result = f(self);
-        let clean = self.unsupported == unsupported;
+        let clean = self.unsupported == unsupported.recorded;
         let linked = self.history.changed(&dictionary);
         self.constraint.abandon(before);
         self.restore_unsupported(unsupported);
@@ -62,12 +63,13 @@ impl Typer<'_> {
     }
 
     /// Restores the recorded fallback to `before`, keeping one recorded since as the undone one.
-    pub fn restore_unsupported(&mut self, before: Option<(Span, String)>) {
-        if self.unsupported != before
-            && let Some((_, what)) = std::mem::replace(&mut self.unsupported, before)
+    pub fn restore_unsupported(&mut self, before: RefusalMark) {
+        if self.unsupported != before.recorded
+            && let Some((_, what)) = self.unsupported.take()
         {
             self.undone_unsupported = Some(what);
         }
+        self.restore_refusals(before);
     }
 }
 
@@ -94,10 +96,10 @@ impl ImplicitSearch {
             return Ok(BestFirst::Skipped);
         };
         complete_candidate(t, best)?;
-        let (before, unsupported) = (t.constraint.attempt(), t.unsupported.clone());
+        let (before, unsupported) = (t.constraint.attempt(), t.refusal_mark());
         let dictionary = t.history.snapshot();
         let result = self.tried(t, best, false);
-        let clean = t.unsupported == unsupported;
+        let clean = t.unsupported == unsupported.recorded;
         let linked = t.history.changed(&dictionary);
         let outcome = match result {
             _ if !clean => Err(CANDIDATE_OUTSIDE),
@@ -123,10 +125,10 @@ impl ImplicitSearch {
         let mut nested_failure = false;
         for &c in group {
             complete_candidate(t, c)?;
-            let (before, unsupported) = (t.constraint.attempt(), t.unsupported.clone());
+            let (before, unsupported) = (t.constraint.attempt(), t.refusal_mark());
             let dictionary = t.history.snapshot();
             let result = self.tried(t, c, false);
-            let clean = t.unsupported == unsupported;
+            let clean = t.unsupported == unsupported.recorded;
             let linked = t.history.changed(&dictionary);
             let outcome = match result {
                 _ if !clean => Err(CANDIDATE_OUTSIDE),

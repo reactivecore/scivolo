@@ -89,7 +89,8 @@ impl Typer<'_> {
         let cls = self.syms.by_tree[&id];
         self.complete(cls);
         self.ensure_self(cls);
-        if let Err(what) = self.check_parent_selves(cls, self.ast.span(id)) {
+        let name_span = Span::at(self.ast.span(id).point());
+        if let Err(what) = self.check_parent_selves(cls, name_span) {
             return self.unsupported(id, what);
         }
         if self.defines_enum_ordinal(cls) {
@@ -110,7 +111,6 @@ impl Typer<'_> {
         let t = self.template(rhs);
         let cctx = self.class_ctx(cls, ctx);
         let constr = self.typed(t.constr, Pt::Any, cctx);
-        let name_span = Span::at(self.ast.span(id).point());
         let parents = self.parent_trees(cls, &t, ctx, name_span);
         if let Some(what) = self.java_enum_problem(cls, &parents, self.ast.span(id)) {
             return self.unsupported(id, what);
@@ -139,8 +139,7 @@ impl Typer<'_> {
         let body = self.tpd.list(&body);
         let template = T::Template { constr, parents, self_, body };
         let template = self.tpd.node(template, self.ast.span(rhs), None, Some(dummy.unwrap_or(cls)));
-        let span = self.ast.span(id);
-        self.tpd.node(T::TypeDef { name, rhs: template }, span, None, Some(cls))
+        self.tpd.node(T::TypeDef { name, rhs: template }, self.ast.span(id), None, Some(cls))
     }
 
     /// The statements of class `cls`'s body and the class's local dummy, which owns the

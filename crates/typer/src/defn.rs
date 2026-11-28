@@ -7,6 +7,9 @@ use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 
 pub use tasty::defn::*;
 
+/// The prefix of the full names of the compile-time type operations, `scala.compiletime.ops.int.+`.
+pub const COMPILETIME_OPS: &str = "scala.compiletime.ops.";
+
 /// The prefix of references to members of `owner`: a package, or the `this` of a class.
 pub fn owner_prefix(u: &mut Universe, owner: SymbolId) -> TypeId {
     match u.symbol(owner).kind {

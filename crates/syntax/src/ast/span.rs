@@ -65,6 +65,12 @@ impl Span {
         if self.is_synthetic() { self.start } else { self.start + self.point_delta as u32 }
     }
 
+    /// Reduces the span to its point (dotty's `focus`).
+    pub fn focus(self) -> Span {
+        let point = self.point();
+        Span::new(point, point, point)
+    }
+
     pub fn is_synthetic(self) -> bool {
         self.point_delta == SYNTHETIC
     }

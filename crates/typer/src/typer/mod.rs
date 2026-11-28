@@ -12,6 +12,7 @@ mod and_members;
 mod and_or_types;
 mod annotated;
 mod anon_classes;
+mod applied_type_checks;
 mod apply;
 mod apply_insertion;
 pub use tasty::approx;
@@ -91,6 +92,7 @@ mod features;
 mod find_ref;
 mod format_views;
 mod forward_refs;
+mod full_refs;
 mod function_parts;
 mod function_types;
 mod gadt;
@@ -166,6 +168,7 @@ mod param_bounds;
 mod param_substitution;
 mod param_vars;
 mod parent_refinements;
+mod parent_selves;
 mod parent_trees;
 mod parents;
 mod paths;
@@ -467,6 +470,8 @@ pub struct Typer<'a> {
     /// The override checks of the classes with macro annotations, which check for unimplemented
     /// members once the annotations expanded.
     pub macro_annotated: Vec<overrides::OverrideChecks>,
+    /// The errors of classes not conforming to a parent's self type, reported after typing.
+    pub parent_self_errors: Vec<(Span, syntax::diag::Message)>,
     /// The quote pattern being typed.
     pub quote_pattern: Option<quote_patterns::QuotePatternScope>,
     /// The mirrors of classes synthesized, which sbt's Zinc learns as dependencies.
@@ -612,6 +617,7 @@ impl<'a> Typer<'a> {
             poly_closures: FxHashMap::default(),
             hidden_params: FxHashSet::default(),
             macro_annotated: Vec::new(),
+            parent_self_errors: Vec::new(),
             quote_pattern: None,
             mirrors: Vec::new(),
             depth: 0,

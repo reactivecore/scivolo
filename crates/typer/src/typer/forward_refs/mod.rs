@@ -10,10 +10,22 @@ use syntax::ast::Span;
 use tasty::tags::LAZY;
 use tasty::{SymbolId, Universe};
 
-/// The definitions of one block by index, and its greatest index referred to so far.
+/// The definitions of one block by index, its statements, and its greatest index referred to so
+/// far.
 struct Level {
     index: FxHashMap<SymbolId, usize>,
+    stats: Vec<TNodeId>,
     max: Option<(usize, Span, SymbolId)>,
+}
+
+/// A reference at `at` to `referred`, defined by tree `referred_def`, that extends over value
+/// definition `value_def` of `value`.
+struct ForwardRef {
+    at: Span,
+    referred: SymbolId,
+    referred_def: TNodeId,
+    value: SymbolId,
+    value_def: TNodeId,
 }
 
 /// One check of a typed unit for references in a block that reach over a value definition to a
@@ -22,8 +34,8 @@ pub struct ForwardRefs<'a> {
     tpd: &'a Tpd,
     /// The blocks around the tree being checked, innermost last.
     levels: Vec<Level>,
-    /// The errors found, with dotty's messages.
-    errors: Vec<(Span, String)>,
+    /// The forward references found.
+    errors: Vec<ForwardRef>,
 }
 
 impl Typer<'_> {
@@ -31,9 +43,20 @@ impl Typer<'_> {
     pub fn check_forward_refs(&mut self, root: TNodeId) {
         let mut check = ForwardRefs::new(&self.tpd);
         check.refs_in(self.u, root);
-        for (span, msg) in check.errors {
-            self.error_at(span, msg);
+        for e in check.errors {
+            let referred_line = (e.referred != e.value).then(|| self.line_of(e.referred_def));
+            let (referred, value) = (&self.u.symbol(e.referred).name, &self.u.symbol(e.value).name);
+            let msg =
+                super::errors::forward_reference(referred, referred_line, value, self.line_of(e.value_def));
+            self.error_at(e.at, msg);
         }
+    }
+
+    /// Determines the 1-based line of the point of typed tree `t` in its source file, 0 if unknown.
+    fn line_of(&self, t: TNodeId) -> usize {
+        let at = self.tpd.span(t).in_own_source().without_inlined_call();
+        let start = self.file_of(at).checked_sub(1).map_or(0, |f| self.file_starts[f]);
+        self.ast.line(at.point(), start).unwrap_or(0)
     }
 }
 
@@ -51,7 +74,7 @@ impl<'a> ForwardRefs<'a> {
             T::Block { stats, expr } => {
                 let stats = tpd.items(stats);
                 let defs = stats.iter().enumerate().filter_map(|(i, &s)| self.member_def(s).map(|d| (d, i)));
-                self.levels.push(Level { index: defs.collect(), max: None });
+                self.levels.push(Level { index: defs.collect(), stats: stats.to_vec(), max: None });
                 for &s in stats.iter().chain([&expr]) {
                     self.refs_in(u, s);
                 }
@@ -94,11 +117,8 @@ impl<'a> ForwardRefs<'a> {
             && let Some((max, span, referred)) = level.max
             && level.index[&s] <= max
         {
-            let (referred, value) = (&u.symbol(referred).name, &u.symbol(s).name);
-            self.errors.push((
-                span,
-                format!("forward reference to {referred} extends over the definition of {value}"),
-            ));
+            let referred_def = level.stats[max];
+            self.errors.push(ForwardRef { at: span, referred, referred_def, value: s, value_def: t });
         }
     }
 

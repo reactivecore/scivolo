@@ -76,6 +76,7 @@ pub fn classify(name: &str, text: &str, names: &mut Names, fresh: &mut FreshName
 pub fn parse(source: SourceFile, names: &mut Names, fresh: &mut FreshNames) -> Parsed {
     let mut p = Parser::new(&source, names, Config { interactive: true, ..Config::default() });
     p.fresh = std::mem::take(fresh);
+    p.ast.add_lines(&source);
     let stats = p.parse_stats();
     *fresh = std::mem::take(&mut p.fresh);
     let (ast, cfg, diags) = (std::mem::take(&mut p.ast), p.s.cfg, std::mem::take(&mut p.s.diags));

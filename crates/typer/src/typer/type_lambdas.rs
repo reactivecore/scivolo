@@ -43,8 +43,15 @@ impl Typer<'_> {
             self.syms.pending_types.insert(s, PendingType::LambdaParam(p, lctx));
             syms.push(s);
         }
-        for (&p, &s) in params.iter().zip(&syms) {
+        let own_params = type_def.filter(|&d| self.u.symbol(d).kind == Kind::Type && derived.is_none());
+        self.syms.params_completing.extend(own_params);
+        for &s in &syms {
             self.complete(s);
+        }
+        if own_params.is_some() {
+            self.syms.params_completing.pop();
+        }
+        for (&p, &s) in params.iter().zip(&syms) {
             let info = self.u.info(s);
             let Some((lo, hi)) = self.u.bounds(info) else { continue };
             if self.refers_to(lo, &[s]) {
