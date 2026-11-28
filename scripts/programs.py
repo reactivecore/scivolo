@@ -28,6 +28,8 @@ PROGRAMS = ROOT / "tests/programs"
 WORK = ROOT / "tmp/programs"
 NIR_DUMP = ROOT / "target/release/scivolo-nir-dump"
 JOBS = max(2, (os.cpu_count() or 4) // 2)
+# The environment of scala-cli, whose JVMs JIT-compile with C1 only.
+SCALA_CLI_ENV = {**os.environ, "JAVA_TOOL_OPTIONS": "-XX:TieredStopAtLevel=1"}
 # Changing these changes every program's Scala Native build.
 BUILD_FILES = {"scripts/programs.py", "ci/Dockerfile"}
 
@@ -62,7 +64,7 @@ def build(name):
     if not by_hand(name):
         cmds.append(scala_cli("package", name, "-f", "-o", str(work / "bin")))
     for cmd in cmds:
-        r = subprocess.run(cmd, capture_output=True, text=True)
+        r = subprocess.run(cmd, capture_output=True, text=True, env=SCALA_CLI_ENV)
         if r.returncode != 0:
             raise Failed(f"scala-cli failed\n{r.stdout}{r.stderr}")
     if by_hand(name):
