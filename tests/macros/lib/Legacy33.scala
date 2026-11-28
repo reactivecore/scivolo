@@ -109,6 +109,9 @@ object Legacy:
   inline def held: Int = ${ heldImpl }
   def heldImpl(using Quotes): Expr[Int] = Expr(Holder.n)
 
+  inline def contexts: String = ${ contextsImpl }
+  def contextsImpl(using Quotes): Expr[String] = Expr(Contexts.all)
+
   inline def measured: Int = ${ measuredImpl }
   def measuredImpl(using Quotes): Expr[Int] =
     Expr(new Measured(new Shapes.Sized { type T = Int; def size = 3 }).n)

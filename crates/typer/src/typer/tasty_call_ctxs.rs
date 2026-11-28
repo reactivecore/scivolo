@@ -1,0 +1,122 @@
+// Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
+//   compiler/src/dotty/tools/dotc/typer/Typer.scala
+//   compiler/src/dotty/tools/dotc/ast/tpd.scala
+//! The contexts of the inline calls of a unit read from TASTy, rebuilt from the trees around them.
+
+use super::Typer;
+use crate::ctx::{Ctx, Level};
+use crate::inlining::import_selectors;
+use crate::tpd::{List, TNodeId, Tree as T};
+use tasty::SymbolId;
+
+impl Typer<'_> {
+    /// Records the context of each inline call of unit `root` read from TASTy, as the typer of its
+    /// source had it (ADR 0150): the root imports, then around the call each package clause and
+    /// class body (their members), the imports before it in a statement list, the definitions of
+    /// an enclosing block, the parameters of an enclosing method and the bindings of an enclosing
+    /// case, the owner its innermost definition. Not recorded, so a search there stays refused:
+    /// calls in a class's parents or constructor, in a secondary constructor, and in a quote
+    /// pattern. An `Inlined` tree, a transparent inline call the typer expanded, gets the context
+    /// of its call, which the calls in it without one of their own expand in.
+    pub fn record_tasty_call_ctxs(&mut self, root: TNodeId) {
+        let ctx = Ctx::root(self);
+        self.call_ctxs_in(root, ctx);
+    }
+
+    /// Records the contexts of the inline calls in `t`, which is in `ctx`.
+    fn call_ctxs_in(&mut self, t: TNodeId, ctx: Ctx) {
+        match *self.tpd.tree(t) {
+            T::PackageDef { pid, stats } => {
+                let Some(pkg) = self.tpd.sym(pid) else { return };
+                let level = self.levels.push(Some(ctx.level), Level::Members(pkg));
+                self.stats_ctxs(stats, Ctx { owner: pkg, level, ..ctx });
+            }
+            T::TypeDef { rhs, .. } => {
+                let T::Template { body, .. } = *self.tpd.tree(rhs) else { return };
+                let Some(cls) = self.tpd.sym(t) else { return };
+                let cctx = self.class_ctx(cls, ctx);
+                self.stats_ctxs(body, cctx);
+            }
+            T::DefDef { paramss, rhs, .. } => {
+                let Some(meth) = self.tpd.sym(t).filter(|&m| !self.u.is_constructor(m)) else { return };
+                let clauses = self.tpd.clause_items(paramss).to_vec();
+                let params: Vec<TNodeId> = clauses.iter().flat_map(|&c| self.tpd.items(c).to_vec()).collect();
+                let mctx = self.within_defs(Ctx { owner: meth, ..ctx }, &params);
+                if let Some(rhs) = rhs {
+                    self.call_ctxs_in(rhs, mctx);
+                }
+            }
+            T::ValDef { rhs, .. } => {
+                let (Some(v), Some(rhs)) = (self.tpd.sym(t), rhs) else { return };
+                self.call_ctxs_in(rhs, Ctx { owner: v, ..ctx });
+            }
+            T::Block { stats, expr } => {
+                let defs = self.tpd.items(stats).to_vec();
+                let bctx = self.within_defs(ctx, &defs);
+                let after = self.stats_ctxs(stats, bctx);
+                self.call_ctxs_in(expr, after);
+            }
+            T::CaseDef { pat, guard, body } => {
+                let mut binds = Vec::new();
+                self.binds_in(pat, &mut binds);
+                let level = self.levels.push(Some(ctx.level), Level::Scope(binds));
+                let cctx = Ctx { level, ..ctx };
+                self.call_ctxs_in(pat, ctx);
+                for c in guard.into_iter().chain([body]) {
+                    self.call_ctxs_in(c, cctx);
+                }
+            }
+            T::Inlined { call, .. } => {
+                if let Some(call) = call.filter(|_| self.enclosing_inline(ctx.owner).is_none()) {
+                    self.inline_ctxs.insert(call, ctx);
+                }
+            }
+            T::QuotePattern { .. } | T::SplicePattern { .. } => {}
+            _ => {
+                self.record_inline_call(t, ctx);
+                for c in self.tpd.children(t) {
+                    self.call_ctxs_in(c, ctx);
+                }
+            }
+        }
+    }
+
+    /// Records the contexts of the inline calls of statements `stats` in `ctx`, each import in
+    /// the context of the statements after it (dotty's `mapStatements`); the context after them.
+    fn stats_ctxs(&mut self, stats: List, mut ctx: Ctx) -> Ctx {
+        for s in self.tpd.items(stats).to_vec() {
+            match *self.tpd.tree(s) {
+                T::Import { expr, selectors, export: false } => {
+                    let selectors = import_selectors(&self.tpd, self.names, selectors);
+                    let qual = self.tpd.tpe(expr);
+                    ctx = self.typed_import_ctx(ctx, (qual, expr), selectors);
+                }
+                T::Import { .. } => {}
+                _ => self.call_ctxs_in(s, ctx),
+            }
+        }
+        ctx
+    }
+
+    /// `ctx` inside a scope of the terms and types definitions `defs` define, by name.
+    fn within_defs(&mut self, ctx: Ctx, defs: &[TNodeId]) -> Ctx {
+        let is_def = |t: &T| matches!(t, T::ValDef { .. } | T::DefDef { .. } | T::TypeDef { .. });
+        let entries: Vec<(String, SymbolId)> = (defs.iter())
+            .filter(|&&d| is_def(self.tpd.tree(d)))
+            .filter_map(|&d| self.tpd.sym(d))
+            .map(|s| (self.u.symbol(s).name.clone(), s))
+            .collect();
+        let level = self.levels.push(Some(ctx.level), Level::Scope(entries));
+        Ctx { level, ..ctx }
+    }
+
+    /// Adds the names and symbols pattern `t` binds to `found`.
+    fn binds_in(&self, t: TNodeId, found: &mut Vec<(String, SymbolId)>) {
+        if let (T::Bind { .. }, Some(s)) = (self.tpd.tree(t), self.tpd.sym(t)) {
+            found.push((self.u.symbol(s).name.clone(), s));
+        }
+        for c in self.tpd.children(t) {
+            self.binds_in(c, found);
+        }
+    }
+}
