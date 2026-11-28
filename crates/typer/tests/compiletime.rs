@@ -37,12 +37,36 @@ const CASES: &[(&str, &str)] = &[
          object S { val h = { def q: Any = M.R; Z } }",
         "cyclic reference",
     ),
-    (
-        "class Baz { def n(x: Int, y: Int): Int = x + y }; \
-         object O { val z = Baz(); def g = testing.typeChecks(\"z.n(x = zzzzq, y = 1)\") }",
-        "errors of typeChecks code after an undone refusal",
-    ),
 ];
+
+/// Calls of `typeChecks` whose code an attempt undone in it refused, with their answers.
+const UNDONE_ATTEMPTS: &[(&str, &str)] = &[
+    ("z.n(x = zzzzq, y = 1)", "#Boolean:\"false\""),
+    ("z.n(y = zzzzq, x = 1)", "#Boolean:\"false\""),
+    ("z.n(x = 1, y = 1)", "#Boolean:\"true\""),
+];
+
+#[test]
+fn type_checks_after_undone_refusals() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if jars.iter().any(|j| !j.exists()) {
+        return;
+    }
+    let mut failures = Vec::new();
+    for &(code, answer) in UNDONE_ATTEMPTS {
+        let mut u = Universe::open(&jars).expect("the library");
+        let text = format!(
+            "{PRELUDE}class Baz {{ def n(x: Int, y: Int): Int = x + y }}\n\
+             object O {{ val z = Baz(); def g = testing.typeChecks(\"{code}\") }}\n"
+        );
+        let actual = dump(&mut u, &SourceFile::new("case.scala", text.as_str()), &[], false, false);
+        if actual.starts_with("== unsupported") || !actual.contains(answer) {
+            failures.push(format!("{code}: {}", actual.lines().next().unwrap_or_default()));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
 
 #[test]
 fn compiletime_refusals() {

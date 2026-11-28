@@ -5,6 +5,7 @@
 //! Cyclic reference errors (dotty's `CyclicReferenceInvolving`, `IllegalCyclicTypeReference`)
 //! and the completions of abstract types that decide whether one occurs.
 
+use crate::tpd::TNodeId;
 use crate::typer::Typer;
 use syntax::ast::{NodeId, Span};
 use syntax::diag::{Message, MessageId};
@@ -40,7 +41,7 @@ impl Typer<'_> {
              {EXPLAIN_CYCLIC}"
         );
         let id = MessageId { code: ILLEGAL_CYCLIC_TYPE_REFERENCE, kind: "Cyclic", explained: false };
-        self.error_at(point_of(self.ast.span(tree)), Message { text, id: Some(id) });
+        self.error_at(self.ast.span(tree).focus(), Message { text, id: Some(id) });
     }
 
     /// Checks that no type argument of applied type tree `id` is an abstract type or alias whose
@@ -56,7 +57,7 @@ impl Typer<'_> {
         });
         let Some(s) = checked else { return false };
         let denot = format!("type {}", self.u.symbol(s).name);
-        self.report_cyclic_reference(point_of(self.ast.span(id)), &denot);
+        self.report_cyclic_reference(self.ast.span(id).focus(), &denot);
         true
     }
 
@@ -76,9 +77,17 @@ impl Typer<'_> {
             lo = alias;
         }
     }
-}
 
-/// Reduces `span` to its point.
-fn point_of(span: Span) -> Span {
-    Span::new(span.point(), span.point(), span.point())
+    /// Reports type tree `id`, typed as `typed`, if it refers to a type definition whose type
+    /// parameters are being completed, as `U` in `type U[A <: U[Int]] = Int`, and gives `typed`
+    /// an error type (dotty's `CyclicReference` on the info of a type definition its
+    /// `completerTypeParams` need).
+    pub fn check_params_not_completing(&mut self, id: NodeId, typed: TNodeId) {
+        let Some(s) = self.tpd.sym(typed) else { return };
+        if self.syms.params_completing.contains(&s) {
+            let denot = format!("type {}", self.u.symbol(s).name);
+            self.report_cyclic_reference(self.ast.span(id).focus(), &denot);
+            self.tpd.get_mut(typed).tpe = Some(self.u.intern_type(Type::Error));
+        }
+    }
 }
