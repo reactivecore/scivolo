@@ -673,6 +673,14 @@ object Rpc:
     val made = Typed(Apply(Select(New(TypeIdent(cls)), cls.primaryConstructor), Nil), TypeTree.of[Svc])
     Block(List(clsDef), made).asExprOf[Svc]
 
+  inline def lambdas(): Int = ${ lambdasImpl }
+  def lambdasImpl(using Quotes): Expr[Int] =
+    import quotes.reflect.*
+    val tpe = MethodType(List("x"))(_ => List(TypeRepr.of[Int]), _ => TypeRepr.of[Int])
+    val lam = Lambda(Symbol.spliceOwner, tpe, (_, ps) => ps.head.asInstanceOf[Term])
+    val eta = Select.unique(Literal(StringConstant("abc")), "charAt").etaExpand(Symbol.spliceOwner)
+    '{ ${ lam.asExprOf[Int => Int] }(1) + ${ eta.asExprOf[Int => Char] }(0).toInt }
+
   inline def unbox(b: Box[String]): String = ${ unboxImpl[String]('b) }
   def unboxImpl[T](b: Expr[Box[T]])(using Quotes, Type[T]): Expr[T] =
     import quotes.reflect.*

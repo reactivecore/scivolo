@@ -86,6 +86,17 @@ impl Reflect<'_> {
         params: &[Vec<TNodeId>],
         rhs: Option<TNodeId>,
     ) -> Result<TNodeId, &'static str> {
+        let def = self.unpositioned_def_def(s, params, rhs)?;
+        Ok(self.with_default_pos(def))
+    }
+
+    /// `def_def` without a span (dotty's `tpd.DefDef(sym, rhsFn)`).
+    pub fn unpositioned_def_def(
+        &mut self,
+        s: SymbolId,
+        params: &[Vec<TNodeId>],
+        rhs: Option<TNodeId>,
+    ) -> Result<TNodeId, &'static str> {
         if self.u.symbol(s).kind != Kind::Def {
             return Err("DefDef.apply of a symbol other than a method");
         }
@@ -106,7 +117,6 @@ impl Reflect<'_> {
         }
         let tpt = self.type_tree(result);
         let clauses: Vec<&[TNodeId]> = params.iter().map(Vec::as_slice).collect();
-        let def = self.build()?.def_def(s, &clauses, tpt, rhs, Span::NONE);
-        Ok(self.with_default_pos(def))
+        Ok(self.build()?.def_def(s, &clauses, tpt, rhs, Span::NONE))
     }
 }
