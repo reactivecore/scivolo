@@ -19,7 +19,9 @@ to `close()` that Scala Native's build lacks (`ExecutionContextImpl$$anon$4`, #2
   an interface method name that JDK has.
 - User programs on the NIR path see the JDK 21 API, as Scala Native's compile on JDK 21 does:
   javalib 0.5.13 defines JDK 26 members (`Comparator.max`), for which a class mixing in
-  `Comparator` would otherwise get forwarders.
+  `Comparator` would otherwise get forwarders. Scala Native's compile sees the API of the JDK
+  scala-cli runs: on JDK 17 a class mixing in `java.util.List` gets no `getFirst` forwarder.
+  The forwarders call the same default methods either way.
 - **Not taken:** reading JDK 17's class files during the compile, as the JVM backend reads the
   JDK's (ADR 0118); the NIR path has no JDK (ADR 0107).
 
