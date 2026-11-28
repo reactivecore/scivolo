@@ -4,7 +4,7 @@ use super::quotes::{HOST, MacroArg, QuoteHost, after};
 use crate::interp::Flow;
 use crate::layout::{ARRAY_HEADER, ARRAY_LENGTH};
 use crate::{Vm, VmError, heap};
-use nir::StrId;
+use nir::{GlobalId, StrId};
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -80,6 +80,7 @@ impl Vm {
         self.quotes.running = Some((host, args.to_vec()));
         self.quotes.count += 1;
         self.quotes.unsupported = None;
+        self.quotes.failed_modules.clear();
         let quote_host = self.world.top(HOST);
         let made_args = self.world.member(quote_host, "D4argsLAL16java.lang.Object_EO");
         let out = Rc::new(Cell::new(0));
@@ -131,4 +132,20 @@ impl Vm {
     pub fn take_unsupported(&mut self) -> Option<String> {
         self.quotes.unsupported.take()
     }
+
+    /// Takes the modules whose construction failed in the last macro expansion.
+    pub fn take_failed_modules(&mut self) -> FailedModules {
+        FailedModules(std::mem::take(&mut self.quotes.failed_modules))
+    }
+
+    /// Forgets the instances of modules `failed`: each is constructed again on its next access,
+    /// as when the expansion that failed them runs again (ADR 0149).
+    pub fn forget_modules(&mut self, failed: FailedModules) {
+        for name in failed.0 {
+            self.modules.remove(&name);
+        }
+    }
 }
+
+/// Modules whose construction failed in a macro expansion.
+pub struct FailedModules(Vec<GlobalId>);

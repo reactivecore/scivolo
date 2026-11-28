@@ -117,6 +117,7 @@ impl<'a> Inlining<'a> {
             matches!(tree, T::TypeDef { rhs, .. } if matches!(self.tpd.tree(rhs), T::Template { .. }));
         let copy = self.tpd.node(tree, span, tpe, sym);
         self.tpd.copy_marks(t, copy);
+        self.copy_quote_tags(m, t, copy);
         self.host.copied_call(t, copy);
         let mut failed = None;
         map_children(self, copy, &mut |i, c| match i.copy(m, c, hook) {

@@ -1,10 +1,15 @@
 //! The macro VM, started on the first macro call.
 
+use lower::{Compiled, MacroCalls, SourcedMacros, TastyFiles};
 use macros::{Macros, Settings, VmMacros};
 use std::path::PathBuf;
 use syntax::source::SourceFile;
 use typer::inlining::{AnnotationCall, Annotations, Expanded, Lent, MacroCall, MacroError};
 use vm::{Classpath, Vm};
+
+/// The most files lowered at once that run macros, each inside the lowering of the one before:
+/// the depth of nested macro runs, as dotty's `-Xmax-inlines` bounds nested inline calls.
+const MAX_NESTED_MACRO_FILES: usize = 32;
 
 /// Runs macro calls in a VM over the library's NIR, the `--macro-cp` entries' and the NIR
 /// lowered from the TASTy of the `--cp` entries, started when the first call expands.
@@ -18,29 +23,76 @@ pub struct LazyVm {
     pub cp: Vec<PathBuf>,
     pub sources: Vec<SourceFile>,
     pub settings: Settings,
+    /// The lowering of the deferred TASTy files of the `--cp` entries, made with the VM.
+    files: Option<TastyFiles>,
+    /// The deferred files being lowered, outermost first.
+    lowering: Vec<String>,
 }
 
 impl LazyVm {
-    /// Runs `expand` with the macro runner, starting the VM first if needed.
+    /// Creates the runner of macro calls, its VM not started.
+    pub fn new(
+        (macro_cp, library, cp): (Vec<PathBuf>, Vec<PathBuf>, Vec<PathBuf>),
+        sources: Vec<SourceFile>,
+        settings: Settings,
+    ) -> LazyVm {
+        LazyVm { vm: None, macro_cp, library, cp, sources, settings, files: None, lowering: Vec::new() }
+    }
+
+    /// Runs `expand` with the macro runner, starting the VM first if needed; runs it again after
+    /// each round of lowering the TASTy files the run before deferred (ADR 0149), the modules
+    /// whose construction failed in that run constructed again. A supplied file is not deferred
+    /// again, so it runs at most once more per deferred file.
     fn with<T>(
         &mut self,
-        expand: impl FnOnce(&mut VmMacros<'_>) -> Result<T, MacroError>,
+        mut expand: impl FnMut(&mut VmMacros<'_>) -> Result<T, MacroError>,
     ) -> Result<T, MacroError> {
         if self.vm.is_none() {
-            self.vm = Some(self.start().map_err(MacroError::Unsupported)?);
+            let (vm, files) = self.start().map_err(MacroError::Unsupported)?;
+            (self.vm, self.files) = (Some(vm), Some(files));
         }
-        let vm = self.vm.as_mut().expect("the macro VM");
-        let sources = std::mem::take(&mut self.sources);
-        let mut runner = VmMacros { vm, sources, settings: self.settings.clone() };
-        let out = expand(&mut runner);
-        self.sources = runner.sources;
-        out
+        loop {
+            let vm = self.vm.as_mut().expect("the macro VM");
+            let sources = std::mem::take(&mut self.sources);
+            let mut runner = VmMacros { vm, sources, settings: self.settings.clone() };
+            let out = expand(&mut runner);
+            self.sources = runner.sources;
+            let failed = self.vm.as_mut().expect("the macro VM").take_failed_modules();
+            if !self.lower_deferred() {
+                return out;
+            }
+            self.vm.as_mut().expect("the macro VM").forget_modules(failed);
+        }
+    }
+
+    /// Lowers the TASTy files the VM's provider defers, their macro calls run by this runner,
+    /// and supplies their NIR; skips a file being lowered and those beyond
+    /// `MAX_NESTED_MACRO_FILES`. Whether it supplied one.
+    fn lower_deferred(&mut self) -> bool {
+        let mut supplied = false;
+        for file in self.vm.as_ref().expect("the macro VM").world.deferred_missing() {
+            if self.lowering.contains(&file) || self.lowering.len() >= MAX_NESTED_MACRO_FILES {
+                continue;
+            }
+            let Some(mut files) = self.files.take() else { break };
+            self.lowering.push(file.clone());
+            let compiled = files.compile(&file, false, MacroCalls::Run(self));
+            self.lowering.pop();
+            self.files = Some(files);
+            let lowered = compiled.map(|c| match c {
+                Compiled::Files(files) => files.into_iter().map(|f| (f.name, f.bytes)).collect(),
+                Compiled::Deferred => unreachable!("a file deferred while its macros run"),
+            });
+            self.vm.as_mut().expect("the macro VM").world.supply_missing(&file, lowered);
+            supplied = true;
+        }
+        supplied
     }
 
     /// The VM over the `--macro-cp` entries, then the `--cp` entries for their resources, its
     /// missing classes lowered from the TASTy of the `--cp` entries against the library with
-    /// Scala Native's nativelib, which the lowering to NIR refers to.
-    fn start(&self) -> Result<Vm, String> {
+    /// Scala Native's nativelib, which the lowering to NIR refers to; and that lowering.
+    fn start(&self) -> Result<(Vm, TastyFiles), String> {
         let nir = libs::jars()?;
         let own = [&self.macro_cp[..], &self.cp[..]].concat();
         let classpath = Classpath::with_jars(&own, &nir).map_err(|e| format!("{own:?}: {e}"))?;
@@ -50,7 +102,7 @@ impl LazyVm {
             library.iter().position(|j| j.ends_with(libs::JAVALIB_TASTY_JAR)).unwrap_or(library.len());
         library.insert(javalib, libs::jar("nativelib")?);
         vm.world.set_missing(Box::new(lower::TastyNir::new(&library, &self.cp)));
-        Ok(vm)
+        Ok((vm, TastyFiles::new(&library, &self.cp)))
     }
 }
 
@@ -61,7 +113,8 @@ impl Macros for LazyVm {
         call: &MacroCall,
         annotations: &Annotations,
     ) -> Result<Expanded, MacroError> {
-        self.with(|runner| runner.expand(lent, call, annotations))
+        let (u, tpd, names, fresh) = lent;
+        self.with(|runner| runner.expand((&mut *u, &mut *tpd, &mut *names, &mut *fresh), call, annotations))
     }
 
     fn expand_annotation(
@@ -70,6 +123,15 @@ impl Macros for LazyVm {
         call: &AnnotationCall,
         annotations: &Annotations,
     ) -> Result<Expanded, MacroError> {
-        self.with(|runner| runner.expand_annotation(lent, call, annotations))
+        let (u, tpd, names, fresh) = lent;
+        self.with(|runner| {
+            runner.expand_annotation((&mut *u, &mut *tpd, &mut *names, &mut *fresh), call, annotations)
+        })
+    }
+}
+
+impl SourcedMacros for LazyVm {
+    fn swap_sources(&mut self, sources: Vec<SourceFile>) -> Vec<SourceFile> {
+        std::mem::replace(&mut self.sources, sources)
     }
 }

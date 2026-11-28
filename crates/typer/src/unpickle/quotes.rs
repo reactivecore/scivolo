@@ -140,11 +140,13 @@ impl Unpickler<'_> {
         Ok((k[0], spliced))
     }
 
-    /// Records the annotation classes of modifiers `mods` on `s`: all on a definition in a quote,
-    /// the macro annotations on a local definition outside quotes, which the inlining expands.
+    /// Records the annotation classes of modifiers `mods` on `s`: all on a definition in a pickled
+    /// quote; the macro annotations on a local definition and on one in a quote of a file, which
+    /// the inlining expands, the latter with its tree, which the quote's pickle holds.
     pub fn annotate_quoted(&mut self, s: SymbolId, mods: &[NodeId]) {
-        let local = self.level == 0 && self.u.symbol(s).owner.is_some_and(|o| !self.u.is_class(o));
-        if self.holes.is_none() && !local {
+        let local = self.u.symbol(s).owner.is_some_and(|o| !self.u.is_class(o));
+        let in_quote = self.holes.is_none() && self.level > 0;
+        if self.holes.is_none() && !local && !in_quote {
             return;
         }
         let base = self.u.class_ref(MACRO_ANNOTATION);
@@ -155,6 +157,12 @@ impl Unpickler<'_> {
             let Some(c) = self.u.class_symbol(tpe) else { continue };
             if self.holes.is_some() || base.is_some_and(|b| self.u.derives_from(c, b)) {
                 self.u.annotate(s, c);
+            }
+            if in_quote
+                && base.is_some_and(|b| self.u.derives_from(c, b))
+                && let Ok(tree) = self.term(self.kids(m)[1])
+            {
+                self.tpd.annotate(s, tree);
             }
         }
     }

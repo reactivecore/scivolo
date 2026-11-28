@@ -74,6 +74,8 @@ pub struct Expansions {
     pub reflected: Reflected,
     /// The first unsupported feature the running expansion met, caught or not.
     pub unsupported: Option<String>,
+    /// The modules whose construction failed in the last expansion.
+    pub failed_modules: Vec<nir::GlobalId>,
 }
 
 pub fn method(owner: &str, sig: &str) -> Option<NativeFn> {

@@ -553,9 +553,6 @@ fn a_macro_implementation_read_from_tasty_is_refused_by_name() {
     let caught = "a macro implementation the VM cannot run: unresolved reference read from TASTy \
                   (legacy.Unread$.size)";
     refused("CaughtStub", "caught", caught);
-    let nested = "a macro implementation the VM cannot run: a macro call in a macro implementation read \
-                  from TASTy (legacy.Here$.lineImpl)";
-    refused("ReachedNested", "reached", nested);
     let defaulted = "a Java member with code (legacy.Defaulted.name) (legacy.Defaulted)";
     refused("JavaDefault", "defaulted", defaulted);
     refused(
@@ -568,6 +565,46 @@ fn a_macro_implementation_read_from_tasty_is_refused_by_name() {
         "mapped",
         "a macro implementation read from TASTy: a generic Java interface (legacy.Mapper)",
     );
+}
+
+#[test]
+fn a_macro_call_in_a_macro_implementation_read_from_tasty_runs_before_it() {
+    if Command::new("java").arg("-version").output().is_err() {
+        eprintln!("no java on the PATH: skipped");
+        return;
+    }
+    let code = "object Nested:\n  def main(args: Array[String]): Unit =\n\
+                \x20   println(legacy.Legacy.reached)\n\
+                \x20   println(legacy.Legacy.held)\n\
+                \x20   println(legacy.Legacy.measured)\n";
+    let (dir, out, compiled) = compile_over_legacy("Nested", code);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let (jar, library) =
+        (root().join("tests/macros/lib/legacy33.jar"), root().join("ref/libs/scala-library-3.9.0.jar"));
+    let classpath = format!("{}:{}:{}", out.display(), jar.display(), library.display());
+    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "Nested"]).output();
+    assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), "104\n40\n3\n");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_macro_call_read_from_tasty_searches_implicits_in_its_source_context() {
+    if Command::new("java").arg("-version").output().is_err() {
+        eprintln!("no java on the PATH: skipped");
+        return;
+    }
+    let code = "object Searched:\n  def main(args: Array[String]): Unit = println(legacy.Legacy.contexts)\n";
+    let (dir, out, compiled) = compile_over_legacy("Searched", code);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let (jar, library) =
+        (root().join("tests/macros/lib/legacy33.jar"), root().join("ref/libs/scala-library-3.9.0.jar"));
+    let classpath = format!("{}:{}:{}", out.display(), jar.display(), library.display());
+    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "Searched"]).output();
+    assert_eq!(
+        String::from_utf8_lossy(&run.expect("running java").stdout),
+        "5,7,7,-1,3,10,7 scala.collection.immutable.List[scala.Int]\n"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]

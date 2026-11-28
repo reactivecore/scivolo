@@ -4,10 +4,14 @@
 //! The NIR of a library's TASTy files, as dotty's `-from-tasty` run compiles them.
 
 mod java_types;
+mod nested;
 mod source;
+
+pub use nested::{MacroCalls, SourcedMacros};
 
 use crate::attributed::at_point;
 use crate::{Backend, NirFile, Refusal};
+use nested::Nested;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use syntax::config::Config;
 use syntax::diag::{Diagnostics, Level};
@@ -15,11 +19,15 @@ use syntax::names::{FreshNames, Names};
 use syntax::source::Sources;
 use tasty::Universe;
 use typer::Fallback;
-use typer::inlining::{AnnotationCall, Annotations, Expanded, Lent, MacroCall, MacroError, Macros, Quoted};
 use typer::tpd::Tpd;
 
-/// The refusal of a macro call in a file read from TASTy.
-const NESTED_MACRO: &str = "a macro call in a macro implementation read from TASTy";
+/// The outcome of lowering a TASTy file.
+pub enum Compiled {
+    /// The NIR files of its top-level classes and objects.
+    Files(Vec<NirFile>),
+    /// Not lowered: it has a macro call or macro annotation, deferred by `MacroCalls::Defer`.
+    Deferred,
+}
 
 /// Lowers TASTy files of a library to NIR, each in a universe of its own.
 pub struct FromTasty<'a> {
@@ -39,11 +47,22 @@ impl<'a> FromTasty<'a> {
     /// (`unpickle::top_level`), expands its inline calls (`Units::finish_unpickled`), then runs
     /// the lowering. A member whose body is not read, and a macro call, throw
     /// `java.lang.InternalError` with why. Refused, with the name: no such file, a file without
-    /// positions, a refused read, or an inline call or tree the inlining or lowering does not
-    /// support.
+    /// positions, a refused read, a macro annotation, or an inline call or tree the inlining or
+    /// lowering does not support.
     pub fn compile(&mut self, top: &str) -> Result<Vec<NirFile>, Refusal> {
+        match self.compile_calling(top, MacroCalls::Throw)? {
+            Compiled::Files(files) => Ok(files),
+            Compiled::Deferred => unreachable!("a file deferred without `MacroCalls::Defer`"),
+        }
+    }
+
+    /// Compiles the TASTy file of top-level name `top` as `compile` does, its macro calls and
+    /// macro annotations handled as `calls` says (ADR 0149): thrown, deferring the file, or run.
+    /// Under `MacroCalls::Run`, a macro call whose expansion fails throws
+    /// `java.lang.InternalError` with why, a failing macro annotation refuses the file.
+    pub fn compile_calling(&mut self, top: &str, calls: MacroCalls<'_>) -> Result<Compiled, Refusal> {
         let mut u = (self.open)();
-        let run = catch_unwind(AssertUnwindSafe(|| lowered(&mut u, top)));
+        let run = catch_unwind(AssertUnwindSafe(|| lowered(&mut u, top, calls)));
         let lowered = run.unwrap_or_else(|panic| Err(crate::output::panicked(&*panic)));
         lowered.map_err(|what| Refusal { what: format!("{what} ({top})"), diags: Diagnostics::default() })
     }
@@ -80,8 +99,9 @@ fn java_lowered(u: &mut Universe, top: &str) -> Result<Vec<NirFile>, String> {
     .map_err(|e| format!("the lowering does not support {}", e.what))
 }
 
-/// The NIR files of the TASTy file of top-level name `top` in `u`, or why not.
-fn lowered(u: &mut Universe, top: &str) -> Result<Vec<NirFile>, String> {
+/// The NIR files of the TASTy file of top-level name `top` in `u`, its macro calls handled as
+/// `calls` says, or why not.
+fn lowered(u: &mut Universe, top: &str, calls: MacroCalls<'_>) -> Result<Compiled, String> {
     let path = format!("{}.tasty", top.replace('.', "/"));
     let file = u.load_file(&path).map_err(|e| format!("an unreadable TASTy file: {e:?}"))?;
     let file = file.ok_or("a top-level name without a TASTy file")?;
@@ -91,12 +111,17 @@ fn lowered(u: &mut Universe, top: &str) -> Result<Vec<NirFile>, String> {
     let (mut tpd, mut names, mut fresh) = (Tpd::default(), Names::default(), FreshNames::default());
     let read = typer::unpickle::top_level(u, &mut tpd, &mut names, file)
         .map_err(|what| format!("reading TASTy does not support {what}"))?;
+    let source = syntax::source::SourceFile::new(src.name.clone(), src.text.clone());
+    let mut nested = Nested { calls, source, deferred: false };
     let finished = typer::Units::default().finish_unpickled(
         u,
         (tpd, read.tree),
         (&mut names, &mut fresh),
-        Some(&mut Nested),
+        Some(&mut nested),
     );
+    if nested.deferred {
+        return Ok(Compiled::Deferred);
+    }
     let mut typed = finished.map_err(|fallback| match fallback {
         Fallback::Unsupported { at, what } => {
             format!("the inlining does not support {what}{}", at_point(&located, at))
@@ -111,40 +136,6 @@ fn lowered(u: &mut Universe, top: &str) -> Result<Vec<NirFile>, String> {
     let trees = (&mut typed.tpd, &mut typed.diags);
     let generate = (Backend::Native, crate::codegen::unit);
     crate::lower_trees(u, trees, typed.root, (&mut names, &mut fresh), (Sources::one(&src), &cfgs), generate)
+        .map(Compiled::Files)
         .map_err(|e| format!("the lowering does not support {}{}", e.what, at_point(&located, e.at)))
-}
-
-/// The macros of a file read from TASTy: each call expands to a throw of its refusal, which
-/// refuses the macro running the file's code only where it reaches the call, as the call of
-/// `Position.here` in a method of ScalaTest's `Assertions` that its `fail` macro does not call.
-struct Nested;
-
-impl Macros for Nested {
-    fn expand(
-        &mut self,
-        (u, tpd, names, _): Lent<'_>,
-        call: &MacroCall,
-        _: &Annotations,
-    ) -> Result<Expanded, MacroError> {
-        let reason = format!("{NESTED_MACRO} ({})", u.full_name(call.method));
-        let throw = typer::unpickle::throw_unsupported(u, tpd, names, &reason)
-            .map_err(|what| MacroError::Unsupported(what.into()))?;
-        let exprs = vec![Quoted::Tree(throw)];
-        Ok(Expanded {
-            exprs,
-            results: vec![0],
-            warnings: Vec::new(),
-            found: Vec::new(),
-            annotations: Default::default(),
-        })
-    }
-
-    fn expand_annotation(
-        &mut self,
-        _: Lent<'_>,
-        _: &AnnotationCall,
-        _: &Annotations,
-    ) -> Result<Expanded, MacroError> {
-        Err(MacroError::Unsupported(NESTED_MACRO.into()))
-    }
 }
