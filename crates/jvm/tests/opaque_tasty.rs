@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-/// Programs dotty rejects, each with the refusal that names why.
+/// Programs dotty rejects, each with the error or refusal that names why.
 const REFUSED: [(&str, &str); 19] = [
     ("val x = O.mkF != null", "compar"),
     ("val x = VF.op != null", "compar"),
@@ -18,8 +18,14 @@ const REFUSED: [(&str, &str); 19] = [
     ("val x = new TI { def f(x: PF.FB[Int]) = 1 }", "unimplemented member"),
     ("class C extends O.F[Int]", "parent that is not a class type"),
     ("class C extends Prim.M", "parent that is not a class type"),
-    ("def g[C[+_]] = 1; val x = g[V.Op]", "bounds"),
-    ("def g[C[-_]] = 1; val x = g[V.OI]", "bounds"),
+    (
+        "def g[C[+_]] = 1; val x = g[V.Op]",
+        "Type argument lib.V.Op does not conform to upper bound [_] =>> Any",
+    ),
+    (
+        "def g[C[-_]] = 1; val x = g[V.OI]",
+        "Type argument lib.V.OI does not conform to upper bound [_] =>> Any",
+    ),
     ("class C extends TB { def f[A <: String](x: A): A = x }", "unimplemented member"),
     ("class C extends TV { val w = 1 }", "unimplemented member"),
     ("class I { def f(x: List[Int]) = 1 }; val x = new I with TF {}", "unimplemented member"),
