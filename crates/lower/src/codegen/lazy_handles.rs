@@ -33,7 +33,7 @@ impl Gen<'_, '_> {
     /// objects', first in their companions' files.
     pub fn gen_companion_handle_fields(&mut self, type_defs: &[TNodeId]) -> Result<()> {
         for &td in type_defs {
-            let Some(c) = self.l.tpd.sym(td).filter(|&c| !self.l.u.is_module_class(c)) else { continue };
+            let Some(c) = self.l.tpd.sym(td).filter(|&c| !self.is_object_class(c)) else { continue };
             let pos = self.pos_or(self.l.tpd.span(td), self.no_pos);
             self.gen_lazy_handle_fields(c, pos)?;
         }
@@ -47,7 +47,7 @@ impl Gen<'_, '_> {
         for f in fields {
             let (field, holder) = self.handle(c, f);
             let ty = self.handle_type()?;
-            let class = self.type_name(c);
+            let class = self.handle_accessor_owner(c);
             let id = name_kinds::lazy_var_handle(&self.local_name(f));
             let name = self.pool.member(class, &Sig::Method(id, vec![ty], Scope::PrivateStatic(class)));
             self.m = Method::new(None, 0, pos);
@@ -71,6 +71,22 @@ impl Gen<'_, '_> {
         Ok(())
     }
 
+    /// Tells whether `c` is the class of an object, also of a local one lifted out of a block.
+    pub fn is_object_class(&self, c: SymbolId) -> bool {
+        self.l.u.is_module_class(c) || self.l.lifted_objects.contains(&c)
+    }
+
+    /// The class whose static methods read the `VarHandle`s of class `c`: `c`, or for a local
+    /// object lifted out of a block the class named as it without the trailing `$`.
+    fn handle_accessor_owner(&mut self, c: SymbolId) -> GlobalId {
+        let name = self.type_name(c);
+        if !self.l.lifted_objects.contains(&c) {
+            return name;
+        }
+        let id = self.pool.top_name(name).to_owned();
+        self.pool.top(tasty::module_name(&id).unwrap_or(&id))
+    }
+
     /// The `VarHandle` field of lazy field `f` of class `class`, and the object holding it.
     fn handle(&mut self, class: SymbolId, f: SymbolId) -> (GlobalId, GlobalId) {
         let holder = match self.handle_holder_class(class) {
@@ -88,7 +104,7 @@ impl Gen<'_, '_> {
     /// The object class holding the `VarHandle`s of class `c`'s lazy values: `c` itself, or its
     /// companion's class if the unit defines one.
     fn handle_holder_class(&mut self, c: SymbolId) -> Option<SymbolId> {
-        if self.l.u.is_module_class(c) {
+        if self.is_object_class(c) {
             return Some(c);
         }
         let owner = self.l.u.symbol(c).owner?;

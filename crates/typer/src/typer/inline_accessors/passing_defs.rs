@@ -6,7 +6,7 @@
 
 use super::super::Typer;
 use super::Access;
-use super::accessor_defs::accessor_span;
+use super::accessor_spans::accessor_span;
 use super::accessor_types::passing_tpt;
 use super::passing::Receiver;
 use crate::tpd::{TNodeId, Tree as T};
