@@ -2,7 +2,7 @@
 ref/scala-native/project/Settings.scala `commonScalalibSettings`): the `.scala` files of
 scala-library's sources jar, patched with `git apply` and overridden by the files of
 ref/scala-native/scalalib/overrides-3.9 and overrides-3, in tmp/lib/scalalib/src; beside it, the TASTy of
-the JDK classes they use that javalib and auxlib do not define, and the library jars they are lowered against."""
+the JDK classes they use that javalib does not define, and the library jars they are lowered against."""
 import shutil
 import subprocess
 import sys
@@ -20,6 +20,12 @@ LIBS = ROOT / "tmp/lib/scalalib/libs"
 LIBRARY = "scala-library-3.9.0.jar"
 # auxlib's TASTy (the classes Scala's library defines in Java), which `just lib-oracle` builds.
 AUXLIB = ROOT / "tmp/lib/sn/jars/auxlib_native0.5_3-0.5.13.jar"
+# The JDK stubs javalib also defines that scalalib sees, as its build sees the JDK's class before
+# javalib's: javalib 0.5.13's `MethodHandles` has the VarHandle lookups only.
+JDK_OVER_JAVALIB = {"java/lang/invoke/MethodHandles.tasty"}
+# The JDK stubs of Scala library classes left out for auxlib's: the stub `BoxesRunTime` has the
+# members javalib uses only.
+AUXLIB_OVER_JDK = {"scala/runtime/BoxesRunTime.tasty"}
 OPTIONS = ["--scalalib", "--jdk-tasty", str(JDK_ONLY), "--jdk-tasty", str(AUXLIB),
            *(f"--scalac-option={o}" for o in ["-Yexplicit-nulls", "-language:implicitConversions", "-Wconf:any:silent"])]
 # The files of scala-library's `library-aux` the build leaves out.
@@ -54,8 +60,8 @@ def sources(libs):
     """SRC, assembled once from the sources jar in `libs`, and JDK_ONLY, each time."""
     if not AUXLIB.exists():
         sys.exit(f"{AUXLIB.relative_to(ROOT)} missing (the published auxlib has no TASTy): run `just lib-oracle`")
-    defined = set(zipfile.ZipFile(ROOT / "libs/javalib-tasty-0.5.13.jar").namelist())
-    defined |= set(zipfile.ZipFile(AUXLIB).namelist())
+    defined = set(zipfile.ZipFile(ROOT / "libs/javalib-tasty-0.5.13.jar").namelist()) - JDK_OVER_JAVALIB
+    defined |= AUXLIB_OVER_JDK
     JDK_ONLY.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(ROOT / "libs/jdk-stubs.jar") as stubs, zipfile.ZipFile(JDK_ONLY, "w") as out:
         for n in stubs.namelist():
