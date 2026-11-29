@@ -19,7 +19,7 @@ use std::collections::BinaryHeap;
 use syntax::source::Offset;
 use tasty::tags::LAZY;
 use tasty::{Kind, NameId, SymbolId};
-use typer::tpd::{TNodeId, Tree};
+use typer::tpd::TNodeId;
 
 /// The proxy `sym` of a function, local class or constructor `owner` for value `value`.
 #[derive(Clone, Copy)]
@@ -41,22 +41,6 @@ pub struct LocalClass {
 /// The naming order of a function: that of its definition, the class's for one of a
 /// constructor, then for one of a constructor its index in the order of the trees.
 pub type FunctionOrder = ((Offset, Offset), Option<u32>);
-
-/// Numbers the method and class definitions of unit `root` in the order of the trees, each
-/// before the definitions in it.
-pub fn tree_order(l: &Lower, root: TNodeId) -> FxHashMap<TNodeId, u32> {
-    let (mut order, mut todo, mut kids) = (FxHashMap::default(), vec![root], Vec::new());
-    while let Some(t) = todo.pop() {
-        if matches!(l.tpd.tree(t), Tree::DefDef { .. } | Tree::TypeDef { .. }) {
-            let next = order.len() as u32;
-            order.insert(t, next);
-        }
-        kids.clear();
-        l.tpd.extend_traversed(t, &mut kids);
-        todo.extend(kids.iter().rev());
-    }
-    order
-}
 
 /// A lifted local class calling local methods: its definition, and its fields and constructor
 /// parameters standing for the values it uses, each with the value.

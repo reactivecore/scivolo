@@ -62,7 +62,7 @@ pub fn transform(l: &mut Lower, root: TNodeId, classes: &[TNodeId]) -> Result<Pe
     }
     let order = definition_order(l, &locals);
     let mut pending = Pending::default();
-    pending.tree_order = super::lift_names::tree_order(l, root);
+    pending.tree_order = super::tree_order::tree_order(l, root);
     let proxies = make_proxies(l, &locals, &mut pending);
     let calls = if locals.is_empty() { FxHashMap::default() } else { constructor_calls(l, root) };
     for (c, (fields, _)) in locals.iter().zip(&proxies) {

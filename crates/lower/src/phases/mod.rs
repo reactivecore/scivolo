@@ -158,6 +158,7 @@ mod trait_init;
 mod trait_lazies;
 mod trait_params;
 mod tree_copy;
+mod tree_order;
 mod tuple_optimizations;
 mod type_tests;
 mod uncache_given_aliases;
