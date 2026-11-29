@@ -18,7 +18,8 @@ MODULES = ["nativelib", "clib", "posixlib", "windowslib", "javalib", "auxlib", "
 # The modules without a jar of their own: the module whose jar holds their classes, as Scala
 # Native's build adds their sources to it, and the directory of those classes in that jar.
 PART_OF = {"test-interface-common": ("test-interface", "scala/scalanative/testinterface/common/")}
-SOURCE_DIRS = ["scala", "scala-3", "scala-2.13+"]
+# The source directories Scala Native's build compiles for Scala 3.9+ (MultiScalaProject).
+SOURCE_DIRS = ["scala", "scala-3", "scala-2.13+", "scala-3.9+"]
 VERSION = "0.5.13"
 # The errors of Scala Native's linker whose jar file systems were closed while in use, which a
 # retry links past.
