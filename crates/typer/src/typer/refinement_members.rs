@@ -79,7 +79,7 @@ impl Typer<'_> {
                 }
                 let typed = self.typed_type(tpt, mctx);
                 let tpe = self.tpd.tpe(typed);
-                if matches!(self.u.ty(tpe), Type::Error) {
+                if matches!(self.u.ty(tpe), Type::Error) && !self.diags.has_errors() {
                     return Err("structural refinement of an unsupported type");
                 }
                 let ptext = self.text(name.name).to_owned();
@@ -102,7 +102,7 @@ impl Typer<'_> {
         }
         let result = self.typed_type(tpt, mctx);
         let mut info = self.tpd.tpe(result);
-        if matches!(self.u.ty(info), Type::Error) {
+        if matches!(self.u.ty(info), Type::Error) && !self.diags.has_errors() {
             return Err("structural refinement of an unsupported type");
         }
         match clauses {

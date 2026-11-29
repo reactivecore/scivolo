@@ -69,8 +69,9 @@ impl Universe {
             return self.decl(p, &jdk);
         }
         self.load_defining(owner, name)?;
-        let found = self.named(owner, name).to_vec();
+        let mut found = self.named(owner, name).to_vec();
         if !found.is_empty() {
+            found.extend(self.jdk_companion(owner, &found));
             return Ok(found);
         }
         if let Some((n, contextual)) = super::function_classes::synthetic_arity(self.name(name))

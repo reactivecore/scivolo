@@ -48,23 +48,14 @@ impl Typer<'_> {
         for &s in &syms {
             self.complete(s);
         }
+        let typed_params = self.typed_lambda_params(&params, &syms, lctx);
         if own_params.is_some() {
             self.syms.params_completing.pop();
         }
-        for (&p, &s) in params.iter().zip(&syms) {
-            let info = self.u.info(s);
-            let Some((lo, hi)) = self.u.bounds(info) else { continue };
-            if self.refers_to(lo, &[s]) {
-                return self.unsupported(p, "lower bound referring to its type parameter");
-            }
-            if let Some((tycon, _)) = self.u.applied(hi)
-                && self.refers_to(tycon, &syms)
-                && self.refers_to(hi, &[s])
-            {
-                return self.unsupported(p, "bound applying a type lambda parameter to its type parameter");
-            }
-        }
-        let typed_params: Vec<TNodeId> = params.iter().map(|&p| self.typed_type_def(p, lctx)).collect();
+        let typed_params = match typed_params {
+            Ok(typed) => typed,
+            Err((p, what)) => return self.unsupported(p, what),
+        };
         let body = self.typed_type(body, lctx);
         let binder = self.syms.fresh_binder();
         let refs = |u: &mut tasty::Universe, t: TypeId| over_params(u, &syms, binder, t);
@@ -103,6 +94,30 @@ impl Typer<'_> {
         };
         let tparams = self.tpd.list(&typed_params);
         self.tpd.node(T::LambdaTypeTree { tparams, body }, self.ast.span(id), Some(tpe), None)
+    }
+
+    /// Types the trees `params` of lambda parameters `syms`, completed; refuses a lower bound
+    /// referring to its parameter and a bound applying a parameter to its own parameter.
+    fn typed_lambda_params(
+        &mut self,
+        params: &[NodeId],
+        syms: &[SymbolId],
+        lctx: Ctx,
+    ) -> Result<Vec<TNodeId>, (NodeId, &'static str)> {
+        for (&p, &s) in params.iter().zip(syms) {
+            let info = self.u.info(s);
+            let Some((lo, hi)) = self.u.bounds(info) else { continue };
+            if self.refers_to(lo, &[s]) {
+                return Err((p, "lower bound referring to its type parameter"));
+            }
+            if let Some((tycon, _)) = self.u.applied(hi)
+                && self.refers_to(tycon, syms)
+                && self.refers_to(hi, &[s])
+            {
+                return Err((p, "bound applying a type lambda parameter to its type parameter"));
+            }
+        }
+        Ok(params.iter().map(|&p| self.typed_type_def(p, lctx)).collect())
     }
 
     /// Whether `bounds` or the bounds of `params` of non-private `owner` refer to a private type.
