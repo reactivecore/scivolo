@@ -86,9 +86,7 @@ impl Resolution {
         }
         Some(texts.join(", "))
     }
-}
 
-impl Resolution {
     /// Reports `NoMatchingOverload` for reference `id` in the code of `typeChecks` to methods
     /// `alts`, none of which the expected value type takes, as `f` among `def f(b: Boolean)` and
     /// `def f(s: String)` where an `Int => Int` is expected, and returns an error tree; `None`
