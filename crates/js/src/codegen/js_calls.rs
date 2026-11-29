@@ -114,7 +114,8 @@ impl Gen<'_, '_> {
                 }
             }
             Convention::Property(name) => {
-                let lhs = self.select_or_global_ref(receiver, string(&name, &pos), at, &pos)?;
+                let name = self.js_name_tree(&name, &pos)?;
+                let lhs = self.select_or_global_ref(receiver, name, at, &pos)?;
                 get_or_assign(lhs, args, at, &pos)?
             }
             Convention::BracketAccess => {
@@ -127,7 +128,8 @@ impl Gen<'_, '_> {
                 self.method_apply_or_global_ref_apply(receiver, method, args, (at, &pos))?
             }
             Convention::Method(name) => {
-                self.method_apply_or_global_ref_apply(receiver, string(&name, &pos), args, (at, &pos))?
+                let name = self.js_name_tree(&name, &pos)?;
+                self.method_apply_or_global_ref_apply(receiver, name, args, (at, &pos))?
             }
         };
         if stat {

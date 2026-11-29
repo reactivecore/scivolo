@@ -20,15 +20,25 @@ OUT = "tmp/js/neg-scalajs"
 LISTING = "https://api.github.com/repos/scala/scala3/contents/tests/neg-scalajs?ref=3.9.0"
 TIMEOUT = 60
 CHECK_HEADER = re.compile(r"^-- (?:\[(E\d+)\] )?[\w ]*Error: \S+?:(\d+):(\d+)")
+CHECK_WARNING = re.compile(r"^-- (?:\[E\d+\] )?[\w ]*Warning: \S+?:(\d+):\d+")
 
 
 def expected_lines(path):
+    """Counts the diagnostics by line that markers name, and the warnings of the `.check` file on
+    lines no marker names."""
     lines = collections.Counter()
     with open(path, encoding="utf-8") as f:
         for i, line in enumerate(f, 1):
             n = len(re.findall(r"//\s*(?:error|warn)\b", line))
             if n:
                 lines[i] += n
+    check = path[: -len(".scala")] + ".check"
+    if os.path.exists(check):
+        with open(check, encoding="utf-8") as f:
+            for row in f:
+                m = CHECK_WARNING.match(row)
+                if m and not lines[int(m.group(1))]:
+                    lines[int(m.group(1))] += 1
     return lines
 
 

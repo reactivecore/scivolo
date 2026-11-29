@@ -6,6 +6,7 @@
 use super::Gen;
 use super::hash_order::{case_class_hash, hash_map_order, string_hash};
 use super::js_exports::Members;
+use super::js_names::JsName;
 use lower::{DEFAULT_MODULE_ID, JS_EXPORT_TOP_LEVEL, Result, annotations_of};
 use names::name_kinds::SETTER_SUFFIX;
 use sjsir::{TopLevelExportDef, TopLevelExportKind};
@@ -61,7 +62,7 @@ impl Gen<'_, '_> {
                 TopLevelExportKind::Field { export_name, field: self.field_ident(field, &pos)? }
             } else {
                 let outer = std::mem::take(&mut self.locals);
-                let method = self.gen_export_method(&js_name, &alts, true);
+                let method = self.gen_export_method(&JsName::Literal(js_name.clone()), &alts, true);
                 self.locals = outer;
                 TopLevelExportKind::Method(Box::new(method?))
             };

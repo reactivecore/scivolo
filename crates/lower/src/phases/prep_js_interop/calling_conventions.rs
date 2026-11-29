@@ -6,7 +6,7 @@
 use super::JS_NAME;
 use super::export_targets::param_flags;
 use super::js_classes::has_param_list;
-use super::load_spec_args::annotations_of;
+use super::load_spec_args::{LoadSpecAnnotation, annotations_of};
 use crate::Lower;
 use names::nme;
 use tasty::SymbolId;
@@ -96,8 +96,7 @@ pub fn convention_name(l: &mut Lower, m: SymbolId) -> Option<String> {
     let (name, def) = (sym.name.clone(), sym.kind == tasty::Kind::Def);
     let params = if def { l.u.erased_method(m).0.len() } else { 0 };
     let annotated = l.u.is_annotated(m, JS_NAME);
-    let written =
-        annotations_of(l, m, &[JS_NAME]).into_iter().next().map(|(_, a)| a.string(0).map(str::to_owned));
+    let written = annotations_of(l, m, &[JS_NAME]).into_iter().next().map(|(_, a)| written_name(l, &a));
     let js_name = match written.or_else(|| annotated.then(|| l.u.annotation_literal(m, JS_NAME))) {
         Some(literal) => literal?,
         None if name == nme::APPLY => return Some("function application".into()),
@@ -123,6 +122,16 @@ pub fn convention_name(l: &mut Lower, m: SymbolId) -> Option<String> {
         true => format!("property '{js_name}'"),
         false => format!("method '{js_name}'"),
     })
+}
+
+/// Names the JS name a `@JSName` of this run gives as dotty's `displayName` does: its string, or
+/// the full name of its `js.Symbol`.
+fn written_name(l: &mut Lower, annot: &LoadSpecAnnotation) -> Option<String> {
+    if let Some(literal) = annot.string(0) {
+        return Some(literal.to_owned());
+    }
+    let arg = annot.args.first().filter(|a| !a.is_string)?;
+    arg.sym.map(|s| l.u.full_name(s))
 }
 
 /// Determines dotty's error on how JS calls member `m` of definition `stat` of a non-native JS

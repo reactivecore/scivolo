@@ -110,11 +110,12 @@ fn main() {
     }
 }
 
-/// The outcome of a unit refused as a whole for `refusal`.
-fn refused_whole(refusal: Refusal) -> Isolated<Unit> {
+/// The outcome of a unit refused as a whole for `refusal`, with its warnings.
+fn refused_whole(mut refusal: Refusal) -> Isolated<Unit> {
+    let diags = std::mem::take(&mut refusal.warnings);
     let refused = vec![FileRefusal { file: String::new(), refusal, typing: 1 }];
     let timings = Default::default();
-    Isolated { out: Unit::default(), diags: Diagnostics::default(), refused, typings: 1, timings }
+    Isolated { out: Unit::default(), diags, refused, typings: 1, timings }
 }
 
 /// Prints the warnings of `diags` on `sources`, each `warning: FILE:LINE:COLUMN: message`, and

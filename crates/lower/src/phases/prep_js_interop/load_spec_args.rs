@@ -31,6 +31,8 @@ pub struct LoadSpecArg {
     pub is_string: bool,
     /// Whether it refers to a static, stable member: a `val` or object of static objects.
     pub static_stable: bool,
+    /// The symbol it refers to, if any.
+    pub sym: Option<SymbolId>,
 }
 
 /// A load spec annotation of a definition at its span.
@@ -87,13 +89,14 @@ pub fn annotation_span(l: &mut Lower, sym: SymbolId, full: &str, at: Span) -> Sp
 fn argument(l: &mut Lower, a: typer::tpd::TNodeId) -> LoadSpecArg {
     let string = l.u.class_ref(tasty::defn::STRING);
     let is_string = l.u.is_subtype(l.tpd.tpe(a), string);
-    let static_stable = l.tpd.sym(a).is_some_and(|s| {
+    let sym = l.tpd.sym(a);
+    let static_stable = sym.is_some_and(|s| {
         let sym = l.u.symbol(s);
         let stable = sym.kind == tasty::Kind::Val && !sym.flags.has(tasty::tags::MUTABLE);
         let owner = sym.owner;
         stable && (owner.is_some_and(|o| l.u.is_static_owner(o)) || l.u.is_static_module(s))
     });
-    LoadSpecArg { value: value(l, a), span: l.tpd.span(a), is_string, static_stable }
+    LoadSpecArg { value: value(l, a), span: l.tpd.span(a), is_string, static_stable, sym }
 }
 
 /// Determines what annotation argument `arg` is.
