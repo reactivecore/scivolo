@@ -120,11 +120,11 @@ pub fn duplicate_bind(name: &str) -> Message {
 }
 
 /// `NoMatchingOverload` for the alternatives of `method`, shown with location, of types `types`,
-/// none of which matches `args`.
-pub fn no_matching_overload(method: &str, types: &[String], args: &str) -> Message {
+/// none of which matches `unmatched`: `arguments (1)` or `expected type Int => Int`.
+pub fn no_matching_overload(method: &str, types: &[String], unmatched: &str) -> Message {
     let types: String = types.iter().map(|t| format!("\n {t}")).collect();
     let text =
-        format!("None of the overloaded alternatives of {method} with types{types}\nmatch arguments {args}");
+        format!("None of the overloaded alternatives of {method} with types{types}\nmatch {unmatched}");
     message(134, "Type", false, text)
 }
 
@@ -137,6 +137,18 @@ pub fn ambiguous_overload(method: &str, types: &[String], args: &str) -> Message
         "Ambiguous overload. The overloaded alternatives of {method} with types{types}\n{all} match arguments {args}"
     );
     message(51, "Reference", true, text)
+}
+
+/// `CannotHaveSameNameAs` for type member `sym` named as class `cls` of the self type, both shown
+/// by kind and name, `cls` with location, and `self_name` the name of the self.
+pub fn cannot_have_same_name_in_self(sym: &str, cls: &str, self_name: &str) -> Message {
+    let kind = |shown: &str| shown.split(' ').next().unwrap_or_default().to_owned();
+    let (sym_kind, cls_kind) = (kind(sym), kind(cls));
+    let text = format!(
+        "{sym} cannot have the same name as {cls} -- cannot define {sym_kind} member with the same name as a \
+         {cls_kind} member in self reference {self_name}.\n(Note: this can be resolved by using another name)\n"
+    );
+    message(69, "Naming", false, text)
 }
 
 /// `WrongNumberOfTypeArgs` for type constructor `tycon` of type parameters `expected` applied to

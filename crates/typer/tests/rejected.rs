@@ -35,6 +35,11 @@ fn outcome(text: &str) -> Result<(), String> {
 
 /// Types `text` alone as `outcome` does; none without the library.
 fn typed(text: &str) -> Option<Result<(), Fallback>> {
+    typed_by(text, Units::errors_first())
+}
+
+/// Types `text` alone with `units`; none without the library.
+fn typed_by(text: &str, mut units: Units) -> Option<Result<(), Fallback>> {
     let mut u = universe()?;
     let u = &mut u;
     let source = SourceFile::new("main.scala", text);
@@ -44,7 +49,7 @@ fn typed(text: &str) -> Option<Result<(), Fallback>> {
     let cfg = p.s.cfg;
     let root = Desugar::new(&mut p.ast, p.s.names, &mut p.s.diags, &mut p.fresh, &source, cfg).unit(root);
     assert!(!p.s.diags.has_errors(), "syntax errors in {text}");
-    let typed = Units::errors_first().type_unit(u, &mut p.ast, (p.s.names, &mut p.fresh), (root, cfg), None);
+    let typed = units.type_unit(u, &mut p.ast, (p.s.names, &mut p.fresh), (root, cfg), None);
     Some(typed.map(|_| ()))
 }
 
@@ -1555,11 +1560,16 @@ fn higher_kinded_abstract_types_applied_to_wildcards() {
             ("def f[F[_]](x: F[?]) = x\n", error),
             ("trait X { type G[A]; val g: G[?] }\n", error),
             ("import scala.compiletime.ops.int.+\nval p: +[?, 1] = ???\n", error),
+            ("object A:\n  opaque type O[X] = List[X]\n  val o: O[?] = List(1)\n", error),
+            ("object A:\n  opaque type O[X] = List[X]\ndef f(o: A.O[?]) = o\n", error),
+            ("object A:\n  opaque type P[+X] <: Seq[X] = List[X]\ndef f(p: A.P[?]) = p\n", error),
+            ("def f(x: IArray[?]) = x\n", error),
         ],
         &[
             "type W[G[_], F[_] <: G[Int], X] = F[X]\n",
             "def f[F[_]](x: F[Int]) = x\n",
             "import scala.compiletime.ops.int.S\nval s: S[?] = ???\n",
+            "object A:\n  opaque type O[X] = List[X]\ndef g(x: Any) = x match\n  case _: A.O[?] => 1\n  case _ => 2\n",
         ],
     );
 }
@@ -1573,9 +1583,34 @@ fn type_definitions_referring_to_themselves_in_their_parameter_bounds() {
             ("type U[A >: U[Int]] = Int\n", "Cyclic reference involving type U"),
             ("type U[A <: Option[U[Int]]] = Int\n", "Cyclic reference involving type U"),
             ("trait X { type U[A <: U[Int]] }\n", "Cyclic reference involving type U"),
+            ("type T = [A <: List[T]] =>> Int\n", "Cyclic reference involving type T"),
+            ("trait X { type U[A <: { def f: U[Int] }] }\n", "Cyclic reference involving type U"),
+            ("trait X { type U[F[B <: U[Int]]] }\n", "Cyclic reference involving type U"),
+            ("trait X { type U[A <: X.this.U[Int]] }\n", "Cyclic reference involving type U"),
+            ("object O { type U[A <: O.U[Int]] = Int }\n", "Cyclic reference involving type U"),
+            ("class K { type U[A <: K#U[Int]] = Int }\n", "Found:    K\nRequired: ?{ U: ? }"),
+            ("class K { type U = [A <: K#U[Int]] =>> Int }\n", "Found:    K\nRequired: ?{ U: ? }"),
         ],
         &["type U[A <: Comparable[A]] = Int\n", "class C[A <: C[A]]\n"],
     );
+}
+
+#[test]
+fn cyclic_references_in_parameter_bounds_are_reported_once_without_a_refusal() {
+    let texts = [
+        "type T = [A <: List[T]] =>> Int\n",
+        "trait X { type U[A <: { def f: U[Int] }] }\n",
+        "trait X { type U[F[B <: U[Int]]] }\n",
+        "class K { type U[A <: K#U[Int]] = Int }\n",
+        "class K2 { type U = [A <: K2#U[Int]] =>> Int }\n",
+    ];
+    for text in texts {
+        let Some(Err(Fallback::Errors(d))) = typed_by(text, Units::default()) else {
+            assert!(universe().is_none(), "no errors for {text}");
+            return;
+        };
+        assert_eq!(d.items.len(), 1, "{text}");
+    }
 }
 
 #[test]
@@ -1583,6 +1618,9 @@ fn bounds_and_wildcard_errors_are_at_dottys_positions() {
     let cases = [
         ("type U[A <: U[Int]] = Int\n", "U[Int]", 46),
         ("type T = [A <: T] =>> Int\n", "T] =>>", 46),
+        ("type T = [A <: List[T]] =>> Int\n", "T]] =>>", 46),
+        ("trait X { type U[A <: { def f: U[Int] }] }\n", "U[Int] }", 46),
+        ("trait X { type U[F[B <: U[Int]]] }\n", "U[Int]]]", 46),
         ("class B[A <: AnyRef]\nval b: B[Int] = null\n", "Int]", 57),
         ("class B[A <: AnyRef, C <: A]\nval w: B[?, Int] = null\n", "Int]", 57),
         ("def g[A <: AnyRef](a: A) = a\ndef m = g[Int](1)\n", "Int](1)", 57),
@@ -1598,6 +1636,20 @@ fn bounds_and_wildcard_errors_are_at_dottys_positions() {
         let point = text.find(at).expect("the point") as u32;
         assert_eq!(first.id.map(|id| id.code), Some(code), "{text}");
         assert_eq!((first.start, first.end, first.offset), (point, point, Some(point)), "{text}");
+    }
+    let spans = [
+        ("object A:\n  opaque type O[X] = List[X]\n  val o: O[?] = List(1)\n", "O[?]", 43),
+        ("class K2 { type U = [A <: K2#U[Int]] =>> Int }\n", "K2", 7),
+    ];
+    for (text, at, code) in spans {
+        let Some(Err(Fallback::Errors(d))) = typed(text) else {
+            assert!(universe().is_none(), "no errors for {text}");
+            return;
+        };
+        let first = d.unique()[0];
+        let start = text.rfind(at).expect("the tree") as u32;
+        assert_eq!(first.id.map(|id| id.code), Some(code), "{text}");
+        assert_eq!((first.start, first.end), (start, start + at.len() as u32), "{text}");
     }
 }
 
@@ -1634,6 +1686,104 @@ fn forward_references_over_a_value_are_e039_errors_naming_the_lines() {
     let own = "object A:\n\n  def g: Int =\n    def f: Int = x\n    val x: Int = f\n    x\n";
     let error = "forward reference to x extends over the definition of x (on line 5)";
     assert_eq!(outcome(own), Err(error.to_owned()));
+}
+
+#[test]
+fn type_members_named_as_classes_of_the_self_type_are_e069_errors() {
+    let lib = "trait A { class C; trait T; type U; object O }\n";
+    check(
+        &[
+            (
+                "trait A { class C; trait T; type U; object O }\ntrait B { self: A => class C }\n",
+                "class C cannot have the same name as class C in trait A -- cannot define class member with \
+                 the same name as a class member in self reference self.",
+            ),
+            (
+                "trait A { class C; trait T; type U; object O }\ntrait B { this: A => type T = Int }\n",
+                "type T cannot have the same name as trait T in trait A -- cannot define type member with the \
+                 same name as a trait member in self reference _.",
+            ),
+            (
+                "trait A { class C; trait T; type U; object O }\ntrait B { s: A => object O }\n",
+                "object O cannot have the same name as object O in trait A",
+            ),
+            (
+                "trait A { class C }\ntrait A2 { class C }\ntrait B { self: A & A2 => type C = Int }\n",
+                "type C cannot have the same name as class C in trait A2",
+            ),
+        ],
+        &[
+            &format!("{lib}trait B {{ s: A => trait U; def C = 1 }}\n"),
+            &format!("{lib}trait B extends A {{ s: A => }}\n"),
+        ],
+    );
+}
+
+#[test]
+fn overloaded_refinements_not_taking_the_arguments_are_not_typed() {
+    let lib = "import language.reflectiveCalls\nobject Foo {\n  val m: ({ def foo(s: String, i: Int): Int }){ def foo(a: Int): Int } = null\n";
+    let refused = "unsupported overloaded structural refinement";
+    check(
+        &[
+            (&format!("{lib}  def n = m.foo(\"a\", 1)\n}}\n"), refused),
+            (
+                &format!(
+                    "extension (x: Any) def foo(s: String, i: Int): Int = i\n{lib}  def n = m.foo(\"a\", 1)\n}}\n"
+                ),
+                refused,
+            ),
+        ],
+        &[],
+    );
+}
+
+#[test]
+fn givens_of_the_block_of_an_import_are_not_searched_for_its_path() {
+    let lib = "trait M:\n  type X\n  object X:\n    def foo(): X = ???\n\ntransparent inline def m(using m: M): m.type = m\n";
+    check(
+        &[(
+            &format!("{lib}def t =\n  given M = new M{{}}\n  import m.*\n  val x: X = X.foo()\n"),
+            "unsupported ",
+        )],
+        &[
+            &format!("{lib}def t(using M) =\n  import m.*\n  val x: X = X.foo()\n"),
+            &format!(
+                "{lib}def t =\n  given M = new M{{}}\n  locally {{\n    import m.*\n    val x: X = X.foo()\n  }}\n"
+            ),
+        ],
+    );
+}
+
+#[test]
+fn aliases_cyclic_through_objects_are_e140_errors_at_the_name() {
+    let text = "object A { type T = B.T }\nobject B { type T = A.T }\nobject Test {\n  def f(x: A.T) = x.toString\n}\n";
+    let Some(Err(Fallback::Errors(d))) = typed_by(text, Units::default()) else {
+        assert!(universe().is_none(), "no errors for {text}");
+        return;
+    };
+    let first = d.unique()[0];
+    assert_eq!(first.id.map(|id| id.code), Some(140));
+    assert_eq!(first.offset, Some(text.find("T =").expect("the name") as u32));
+}
+
+#[test]
+fn aliases_cyclic_through_objects_or_members_over_several_paths_are_not_typed() {
+    let objects = "object A { type T = (B.T, C.T) }\nobject B { type T = D.T }\nobject C { type T = D.T }\nobject D { type T = Option[A.T] }\nobject Test { def f(x: A.T) = x._1.isEmpty }\n";
+    let members = "trait Ord[T]\nclass K {\n  type A <: Ord[A]\n  type B = (A, A, Inv[A])\n  type C = (B, B, E)\n  type E = Option[F]\n  type F = List[C]\n}\nclass Inv[T]\n";
+    for text in [objects, members] {
+        assert_eq!(
+            outcome(text),
+            Err("unsupported variance check of an alias expanding to itself".to_owned())
+        );
+    }
+}
+
+#[test]
+fn alias_chains_deeper_than_the_cycle_check_are_not_typed_without_retrying_each_path() {
+    let mut text = String::from("class C[X] {\n  type A0 = List[X]\n");
+    text.extend((1..=130).map(|i| format!("  type A{i} = Option[A{}]\n", i - 1)));
+    text.push_str("  def get: A130 = ???\n}\n");
+    assert_eq!(outcome(&text), Err("unsupported cyclic type reference".to_owned()));
 }
 
 #[test]

@@ -93,7 +93,7 @@ abstract class ReflectImpl
   }
 
   /** Searches the typer answers between runs of the expansion; a failure is one without a
-   *  matching candidate.
+   *  matching candidate or one with several, none ranking above the others.
    */
   object Implicits extends ImplicitsModule {
     def search(tpe: TypeRepr): ImplicitSearchResult = searchIgnoring(tpe)()
@@ -105,13 +105,15 @@ abstract class ReflectImpl
     }
     private def found(results: List[Int]): ImplicitSearchResult = results match {
       case List(1, tree) => new SearchImpl(tree).asInstanceOf[ImplicitSearchResult]
+      case List(2)       => new SearchImpl(-2).asInstanceOf[ImplicitSearchResult]
       case _             => new SearchImpl(-1).asInstanceOf[ImplicitSearchResult]
     }
   }
 
-  given ImplicitSearchSuccessTypeTest: TypeTest[ImplicitSearchResult, ImplicitSearchSuccess] = searched(true)
-  given ImplicitSearchFailureTypeTest: TypeTest[ImplicitSearchResult, ImplicitSearchFailure] = searched(false)
-  given NoMatchingImplicitsTypeTest: TypeTest[ImplicitSearchResult, NoMatchingImplicits] = searched(false)
+  given ImplicitSearchSuccessTypeTest: TypeTest[ImplicitSearchResult, ImplicitSearchSuccess] = searched(0, Int.MaxValue)
+  given ImplicitSearchFailureTypeTest: TypeTest[ImplicitSearchResult, ImplicitSearchFailure] = searched(-2, -1)
+  given NoMatchingImplicitsTypeTest: TypeTest[ImplicitSearchResult, NoMatchingImplicits] = searched(-1, -1)
+  given AmbiguousImplicitsTypeTest: TypeTest[ImplicitSearchResult, AmbiguousImplicits] = searched(-2, -2)
   given ImplicitSearchSuccessMethods: ImplicitSearchSuccessMethods =
     QuoteHost.allocate("scala.quoted.runtime.impl.ReflectSupport$ReflectImpl$SuccessMethods").asInstanceOf[ImplicitSearchSuccessMethods]
   given ImplicitSearchFailureMethods: ImplicitSearchFailureMethods =
@@ -126,14 +128,17 @@ abstract class ReflectImpl
     extension (self: ImplicitSearchFailure) def explanation: String = "no implicit argument of the type was found"
   }
 
-  private def searched[T](success: Boolean): T = new SearchTest(success).asInstanceOf[T]
+  private def searched[T](low: Int, high: Int): T = new SearchTest(low, high).asInstanceOf[T]
 }
 }
 
-/** The result of an implicit search: the expression found, `-1` for none. */
+/** The result of an implicit search: the expression found, `-1` for none, `-2` for several. */
 final class SearchImpl(val tree: Int)
 
-/** The type test of successful searches if `success`, else of failed ones. */
-final class SearchTest(success: Boolean) extends TypeTest[Any, Any] {
-  def unapply(x: Any): Option[x.type & Any] = if ((x.asInstanceOf[SearchImpl].tree >= 0) == success) Some(x) else None
+/** The type test of the searches whose result is from `low` to `high`. */
+final class SearchTest(low: Int, high: Int) extends TypeTest[Any, Any] {
+  def unapply(x: Any): Option[x.type & Any] = {
+    val tree = x.asInstanceOf[SearchImpl].tree
+    if (tree >= low && tree <= high) Some(x) else None
+  }
 }

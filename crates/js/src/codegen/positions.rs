@@ -8,19 +8,6 @@ use std::sync::Arc;
 use syntax::ast::Span;
 use typer::tpd::TNodeId;
 
-/// Quotes the characters a URI path may not hold, as `java.net.URI` does.
-fn uri_path(path: &str) -> String {
-    let mut out = String::with_capacity(path.len());
-    for c in path.chars() {
-        let quoted = c.is_ascii() && (c.is_ascii_control() || " \"#%<>?[\\]^`{|}".contains(c));
-        match quoted {
-            true => out.push_str(&format!("%{:02X}", c as u32)),
-            false => out.push(c),
-        }
-    }
-    out
-}
-
 impl Gen<'_, '_> {
     /// Converts `span` to an IR position at its point: absent for no span, read against the
     /// file of the current class for a span in another source (dotty's `span2irPos`).
@@ -37,11 +24,9 @@ impl Gen<'_, '_> {
             }
         };
         let file = self.l.sources.files()[index].1;
-        let source = self.sources[index].get_or_insert_with(|| {
-            let name = &file.name;
-            Arc::from(if name.starts_with('/') { format!("file:{}", uri_path(name)) } else { uri_path(name) })
-        });
-        Position::new(source.clone(), file.offset_to_line(at) as i32, file.column(at) as i32)
+        let source = self.settings.sources.get(index).cloned();
+        let source = source.unwrap_or_else(|| Arc::from(self.settings.source_uri(&file.name)));
+        Position::new(source, file.offset_to_line(at) as i32, file.column(at) as i32)
     }
 
     /// Converts the span of tree `t` to an IR position at its offset in its file but read

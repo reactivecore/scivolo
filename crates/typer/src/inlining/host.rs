@@ -2,9 +2,12 @@
 //! errors (dotty's `Inliner` working in the context of the call).
 
 use super::local_implicits::Scope;
-use super::{AnnotationCall, Expanded, Inlining, MacroCall, MacroError, Reports, Unsupported};
+use super::{
+    AnnotationCall, Answer, Expanded, Inlining, MacroCall, MacroError, Reports, Search, Unsupported,
+};
 use crate::ctx::{self, Ctx};
 use crate::tpd::{TNodeId, Tpd, Tree as T};
+use crate::typer::AMBIGUOUS;
 use syntax::ast::Span;
 use syntax::diag::Level;
 use syntax::names::{FreshNames, Names};
@@ -114,6 +117,21 @@ impl Inlining<'_> {
     /// if there is none. Refused where implicits the expansion defines may take part.
     pub fn summon(&mut self, pt: TypeId, at: Span) -> Result<Option<TNodeId>, Unsupported> {
         self.summon_ignoring(pt, at, (&[], &[]))
+    }
+
+    /// Answers implicit search `search` of a macro, an argument found placed at the start of the
+    /// outermost call (dotty's `Implicits.search` in `QuotesImpl`).
+    pub fn answer(&mut self, search: &Search) -> Result<Answer, Unsupported> {
+        let at = self.outermost_span;
+        match self.summon_ignoring(search.pt, at, (&search.ignored, &search.locals)) {
+            Ok(Some(f)) => {
+                self.tpd.get_mut(f).span = Span::at(at.start());
+                Ok(Answer::Found(f))
+            }
+            Ok(None) => Ok(Answer::Missing),
+            Err((_, AMBIGUOUS)) => Ok(Answer::Ambiguous),
+            Err(refused) => Err(refused),
+        }
     }
 
     /// `summon` with the candidates `ignored` left out, in the nested scopes, outermost first, of
