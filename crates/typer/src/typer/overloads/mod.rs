@@ -50,6 +50,8 @@ pub const NO_APPLICABLE: &str = "no applicable alternative";
 pub const NO_SIZE: &str = "no alternative with that many arguments";
 /// The error of arguments several alternatives apply to equally well.
 pub const AMBIGUOUS: &str = "ambiguous overload";
+/// Why no alternative or several are chosen for a reference that is not applied.
+pub const OVERLOADED_REFERENCE: &str = "overloaded reference";
 
 /// Chooses the alternative an overloaded name denotes by what the context expects of it (dotty's
 /// `resolveOverloaded`). Applied to arguments, as `f(1)` with `def f(x: Int)` and
@@ -220,6 +222,18 @@ impl Typer<'_> {
         ambiguous: Option<Vec<SymbolId>>,
     ) -> Option<TNodeId> {
         Resolution { prefix, pt, ctx, member: None }.overload_error(self, id, alts, ambiguous)
+    }
+
+    /// Reports that no alternative of `alts`, members of `prefix`, has the value type `pt`
+    /// expects of reference `id` in the code of `typeChecks` in `ctx`; `None` where dotty may
+    /// recover.
+    pub fn unmatched_in_checked_code(
+        &mut self,
+        id: NodeId,
+        (alts, prefix): (&[SymbolId], Option<TypeId>),
+        (pt, ctx): (Pt, Ctx),
+    ) -> Option<TNodeId> {
+        Resolution { prefix, pt, ctx, member: None }.unmatched_in_checked_code(self, id, alts)
     }
 
     /// Gives the tree for reference `id` when no alternative is chosen for `what`: an error tree

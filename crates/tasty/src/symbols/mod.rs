@@ -381,11 +381,15 @@ impl Universe {
         }
     }
 
+    /// Reads the minor TASTy version of file `file`, that of the Scala 3 compiler that wrote it.
+    pub fn tasty_minor(&self, file: FileId) -> Option<u64> {
+        crate::Header::parse(&self.files[file.0 as usize].bytes).ok().map(|h| h.minor)
+    }
+
     /// Whether `s` comes from TASTy written before Scala 3.4 (dotty's
     /// `methCompiledBeforeDeprecation`).
     pub fn compiled_before_3_4(&self, s: SymbolId) -> bool {
-        let Some((file, _)) = self.symbol(s).tree else { return false };
-        crate::Header::parse(&self.files[file.0 as usize].bytes).is_ok_and(|h| h.minor < 4)
+        self.symbol(s).tree.and_then(|(file, _)| self.tasty_minor(file)).is_some_and(|m| m < 4)
     }
 
     /// Records that class `c`, defined outside TASTy, behaves as the Scala 2 library's.

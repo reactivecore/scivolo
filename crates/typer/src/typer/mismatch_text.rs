@@ -2,7 +2,7 @@
 //! `(x : Int)`, `List[Int]`, where `show_user` shows them so and no `where` clause would follow.
 
 use super::Typer;
-use super::not_a_member::is_concrete_part;
+use super::shown_types::is_concrete_part;
 use rustc_hash::FxHashMap;
 use syntax::ast::flags as f;
 use tasty::tags::OBJECT;

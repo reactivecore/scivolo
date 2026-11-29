@@ -22,7 +22,9 @@ impl ImplicitClause {
         if let Some(error) = self.missing_given(t, param, formal) {
             return Some(error);
         }
-        if !t.history.open.is_empty() || !t.unsupplied_in_checked_code(formal, self.meth, self.ctx) {
+        if !t.history.open.is_empty()
+            || !t.unsupplied_in_checked_code(formal, (self.meth, self.tree), self.ctx)
+        {
             return None;
         }
         let shown = t.plain_text(formal).unwrap_or_default();

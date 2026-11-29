@@ -72,6 +72,13 @@ impl Universe {
     }
 
     fn decode_self_type(&mut self, c: SymbolId) -> Option<TypeId> {
+        let t = self.written_self_type(c)?;
+        let own = self.symbol(c).flags.has(OBJECT) || self.class_symbol(t) == Some(c);
+        (!own).then_some(t)
+    }
+
+    /// Reads the self type TASTy writes in class `c`'s template, `given_Foo.type` for an object.
+    pub fn written_self_type(&mut self, c: SymbolId) -> Option<TypeId> {
         let (file, typedef) = self.symbol(c).tree.filter(|_| self.symbol(c).kind == Kind::Class)?;
         let (ast, _) = self.file(file);
         let template = *ast.kids(typedef).first()?;
@@ -82,8 +89,6 @@ impl Universe {
             .take_while(|&k| !matches!(ast.tag(k), DEFDEF | VALDEF | TYPEDEF))
             .find(|&k| ast.tag(k) == SELFDEF)?;
         let tpt = *ast.kids(selfdef).first()?;
-        let t = self.type_at(file, tpt);
-        let own = self.symbol(c).flags.has(OBJECT) || self.class_symbol(t) == Some(c);
-        (!own).then_some(t)
+        Some(self.type_at(file, tpt))
     }
 }
