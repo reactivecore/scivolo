@@ -174,6 +174,9 @@ impl Typer<'_> {
             Tree::MatchTypeTree { bound, selector, cases } => {
                 self.typed_match_type_tree(id, (bound, selector, cases), None, ctx)
             }
+            Tree::Apply { .. } if self.is_applied_constructor_type(id) => {
+                self.typed_applied_constructor_type(id, ctx)
+            }
             t => {
                 let what = format!("type tree {t:?}");
                 self.unsupported(id, what.split([' ', '{']).take(3).collect::<Vec<_>>().join(" ").trim())

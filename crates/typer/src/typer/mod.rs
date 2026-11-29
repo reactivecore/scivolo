@@ -12,6 +12,7 @@ mod and_members;
 mod and_or_types;
 mod annotated;
 mod anon_classes;
+mod applied_constructor_types;
 mod applied_type_bounds;
 mod applied_type_checks;
 mod apply;
@@ -37,6 +38,7 @@ mod cb_companions;
 mod child_annotations;
 mod clashing_synthetics;
 mod class_members;
+mod class_parent;
 mod class_seen_types;
 mod classes;
 mod closure_params;
@@ -196,6 +198,7 @@ mod refined_lookups;
 mod refined_method_params;
 mod refined_projections;
 mod refined_types;
+mod refined_vars;
 mod refinement_members;
 mod refinement_scope;
 mod reordered_args;
@@ -375,8 +378,9 @@ pub struct Typer<'a> {
     pub late_views: late_views::LateViews,
     /// The qualifiers being typed for a call of their member, innermost last.
     pub selection_protos: Vec<implicits::SelectionProto>,
-    /// The `new`s of parent calls (dotty's `noCheckNews`).
-    pub parent_news: rustc_hash::FxHashSet<NodeId>,
+    /// The `new`s not checked as instantiations: those of parent calls and of applied constructor
+    /// types (dotty's `noCheckNews`).
+    pub unchecked_news: rustc_hash::FxHashSet<NodeId>,
     /// The `new`s of annotations, which may create a Java annotation, each with its annotation.
     pub annotation_news: FxHashMap<NodeId, NodeId>,
     /// The `new`s within Java annotations, which are not checked (dotty's
@@ -581,7 +585,7 @@ impl<'a> Typer<'a> {
             selected_members: FxHashMap::default(),
             late_views: Default::default(),
             selection_protos: Vec::new(),
-            parent_news: Default::default(),
+            unchecked_news: Default::default(),
             annotation_news: Default::default(),
             java_annotation_news: Default::default(),
             object_parents_assumed: Vec::new(),

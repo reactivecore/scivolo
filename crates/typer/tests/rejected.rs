@@ -1731,3 +1731,14 @@ fn classes_inheriting_aliases_cyclic_through_paths_are_not_typed() {
 ";
     assert_eq!(outcome(text), Err("unsupported type member aliases cyclic through paths".to_owned()));
 }
+
+#[test]
+fn variable_refinements_beside_their_accessors_are_refused() {
+    check(
+        &[(
+            "type A = Any {\n  var x : Int\n  def x_=(x: Int): Unit\n}\n",
+            "unsupported refinement beside a variable it defines",
+        )],
+        &["type A = Any {\n  var x : Int\n  def y_=(x: Int): Unit\n}\n"],
+    );
+}
