@@ -178,6 +178,11 @@ pub fn cannot_instantiate(name: &str, is_trait: bool) -> Message {
     message(42, "Type", true, format!("{name} is {what}; it cannot be instantiated"))
 }
 
+/// `NotClassType` for the type shown as `tpe`.
+pub fn not_class_type(tpe: &str) -> Message {
+    message(170, "Type", true, format!("{tpe} is not a class type"))
+}
+
 /// `OverloadInRefinement` for a refinement whose method overloads a member of its parent.
 pub fn overload_in_refinement() -> Message {
     message(133, "Declaration", true, "Refinements cannot introduce overloaded definitions".into())

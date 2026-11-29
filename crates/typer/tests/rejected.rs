@@ -1122,7 +1122,7 @@ fn extension_methods_beside_an_import_of_an_erroneous_path_are_ambiguous() {
 }
 
 #[test]
-fn parent_aliases_of_types_a_subclass_overrides_with_a_class_are_refused() {
+fn parent_aliases_of_types_a_subclass_overrides_with_a_class_are_typed() {
     let alias = "trait One:
   type Op[A]
   type Alias = Op[Int]
@@ -1139,8 +1139,29 @@ trait Two extends One:
   trait Op[A] extends (A => A)
   class View2 extends Alias[Int] { def apply(xs: Int) = xs }
 ";
-    let refusal = "unsupported parent alias of a type a subclass overrides with a class";
-    check(&[(alias, refusal), (applied, refusal)], &[]);
+    check(&[], &[alias, applied]);
+}
+
+#[test]
+fn parents_that_are_abstract_types_are_not_class_types() {
+    check(
+        &[
+            (
+                "trait B[A] { def v: A }\ntrait One:\n  type Op[A] <: B[A]\n  class C extends Op[Int] { def v = 1 }\n",
+                "One.this.Op[Int] is not a class type",
+            ),
+            (
+                "trait B[A] { def v: A }\ntrait One:\n  type Op[A] <: B[A]\n  type Alias = Op[Int]\n  class C extends Alias { def v = 1 }\n",
+                "One.this.Op[Int] is not a class type",
+            ),
+            (
+                "trait B\ntrait One:\n  type Op <: B\n  class C extends Op\n",
+                "One.this.Op is not a class type",
+            ),
+            ("trait B\nclass C[T <: B] extends T\n", "T is not a class type"),
+        ],
+        &[],
+    );
 }
 
 #[test]
@@ -1211,6 +1232,33 @@ class SubFlow[+Out, +Mat, +F[+_]] extends FlowOps[Out, Mat]:
   def merge: F[Out] = ???
 ";
     check(&[(flow, "unsupported member of an annotated type constructor applied")], &[]);
+}
+
+/// dotty approximates `tail.Append` seen from the unstable prefix
+/// `Cons[Long, Empty.Append[Single[String]]]` by a range over `Single[String]#Append`; `tail` of
+/// a singleton type (`one(1L) ++ one("a")`) types (`alias_member_through_singleton_field_type`).
+#[test]
+fn members_of_alias_members_selecting_a_term_of_a_class_type_are_refused() {
+    let columns = "sealed trait ColumnSet:
+  type Append[That <: ColumnSet] <: ColumnSet
+  def ++[That <: ColumnSet](that: That): Append[That]
+case object Empty extends ColumnSet:
+  type Append[That <: ColumnSet] = That
+  def ++[That <: ColumnSet](that: That): Append[That] = that
+case class Cons[A, B <: ColumnSet](head: A, tail: B) extends ColumnSet:
+  type Append[That <: ColumnSet] = Cons[A, tail.Append[That]]
+  def ++[That <: ColumnSet](that: That): Append[That] = Cons(head, tail ++ that)
+type E = Empty.type
+type Single[A] = Cons[A, E]
+object Test:
+  def one[A](a: A): Single[A] = Cons(a, Empty)
+  def kind(x: ColumnSet): String = \"ColumnSet\"
+  def kind(x: Cons[?, ?]): String = \"Cons\"
+  val schema = one(1L) ++ one(\"a\") ++ one(2)
+  val k = kind(schema.tail)
+";
+    let refusal = "unsupported member of a type applying an alias member of a skolem or class type";
+    check(&[(columns, refusal)], &[]);
 }
 
 /// The constructor proxy of a class imported by name or by a wildcard, here without a JDK: an
@@ -1740,11 +1788,16 @@ fn overloaded_refinements_not_taking_the_arguments_are_not_typed() {
 #[test]
 fn givens_of_the_block_of_an_import_are_not_searched_for_its_path() {
     let lib = "trait M:\n  type X\n  object X:\n    def foo(): X = ???\n\ntransparent inline def m(using m: M): m.type = m\n";
+    let text = format!("{lib}def t =\n  given M = new M{{}}\n  import m.*\n  val x: X = X.foo()\n");
+    let Some(Err(Fallback::Errors(d))) = typed_by(&text, Units::default()) else {
+        assert!(universe().is_none(), "no errors for {text}");
+        return;
+    };
+    let first = d.unique()[0];
+    assert_eq!(first.id.map(|id| id.code), Some(172));
+    assert_eq!(first.offset, Some(text.find(".*").expect("the path's end") as u32));
     check(
-        &[(
-            &format!("{lib}def t =\n  given M = new M{{}}\n  import m.*\n  val x: X = X.foo()\n"),
-            "unsupported ",
-        )],
+        &[],
         &[
             &format!("{lib}def t(using M) =\n  import m.*\n  val x: X = X.foo()\n"),
             &format!(
@@ -1796,4 +1849,15 @@ fn classes_inheriting_aliases_cyclic_through_paths_are_not_typed() {
 }
 ";
     assert_eq!(outcome(text), Err("unsupported type member aliases cyclic through paths".to_owned()));
+}
+
+#[test]
+fn variable_refinements_beside_their_accessors_are_refused() {
+    check(
+        &[(
+            "type A = Any {\n  var x : Int\n  def x_=(x: Int): Unit\n}\n",
+            "unsupported refinement beside a variable it defines",
+        )],
+        &["type A = Any {\n  var x : Int\n  def y_=(x: Int): Unit\n}\n"],
+    );
 }

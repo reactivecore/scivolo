@@ -20,6 +20,10 @@ impl Typer<'_> {
         ctx: Ctx,
     ) -> TNodeId {
         let items = self.ast.items(refinements).to_vec();
+        let items = match self.expand_var_refinements(&items) {
+            Ok(items) => items,
+            Err(clash) => return self.unsupported(clash, "refinement beside a variable it defines"),
+        };
         let span = self.ast.span(id);
         let parent = match tpt {
             Some(tpt) => {

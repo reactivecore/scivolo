@@ -5,14 +5,14 @@
 
 use super::js_dispatch::{ARG, Exported, Registry, any_param};
 use super::js_export_calls::namespace;
+use super::js_names::JsName;
 use super::js_overloads::Overload;
 use super::js_types::Convention;
 use super::{Gen, ir};
 use lower::Result;
 use names::nme;
 use sjsir::{
-    JsMethodDef, JsMethodPropDef, JsPropertyDef, LocalName, MemberFlags, OptimizerHints, Position, Tree,
-    TreeKind, Utf16String, Version,
+    JsMethodDef, JsMethodPropDef, JsPropertyDef, LocalName, MemberFlags, OptimizerHints, Position, Version,
 };
 use syntax::ast::Span;
 use tasty::SymbolId;
@@ -32,7 +32,7 @@ impl Gen<'_, '_> {
         exposed: Alternatives,
         fields: &[(SymbolId, TNodeId)],
     ) -> Result<Vec<JsMethodPropDef>> {
-        let mut names: Vec<(String, bool, Alternatives)> = Vec::new();
+        let mut names: Vec<(JsName, bool, Alternatives)> = Vec::new();
         for (m, dd) in exposed {
             let at = self.l.tpd.span(dd);
             let (name, prop) = match self.convention(m, at)? {
@@ -71,7 +71,7 @@ impl Gen<'_, '_> {
     /// alternatives named `toString` that all take parameters.
     pub fn gen_export_method(
         &mut self,
-        name: &str,
+        name: &JsName,
         alts: &[(SymbolId, TNodeId)],
         static_: bool,
     ) -> Result<JsMethodDef> {
@@ -82,7 +82,9 @@ impl Gen<'_, '_> {
             overloads.push(Overload { exported, pos: self.pos_of(dd), at: self.l.tpd.span(dd), ctor: None });
         }
         let pos = overloads[0].pos.clone();
-        if name == nme::TO_STRING && overloads.iter().all(|o| !o.exported.params.is_empty()) {
+        if *name == JsName::Literal(nme::TO_STRING.to_owned())
+            && overloads.iter().all(|o| !o.exported.params.is_empty())
+        {
             let any = self.l.u.defn().any;
             let to_string = self.l.u.decls_named(any, nme::TO_STRING)[0];
             let mut exported = Exported::of(self, to_string)?;
@@ -91,7 +93,8 @@ impl Gen<'_, '_> {
         }
         let refs: Vec<&Exported> = overloads.iter().map(|o| &o.exported).collect();
         let (args, rest_param, registry) = self.formal_args(&refs, &pos)?;
-        let outer = self.dispatch_name.replace(name.to_owned());
+        let display = self.display_js_name(name);
+        let outer = self.dispatch_name.replace(display);
         let body = match overloads.as_slice() {
             [only] => self.gen_apply_for_exported(&only.exported, &registry, &only.pos.clone()),
             _ => self.gen_overloads(&overloads, &registry, &pos),
@@ -100,7 +103,7 @@ impl Gen<'_, '_> {
         let body = body?;
         Ok(JsMethodDef {
             flags: MemberFlags::default().with_namespace(namespace(static_)),
-            name: Tree::new(TreeKind::StringLiteral(Utf16String::from(name)), pos.clone()),
+            name: self.js_name_tree(name, &pos)?,
             args,
             rest_param,
             body,
@@ -142,7 +145,7 @@ impl Gen<'_, '_> {
     /// bare span of the first, its name at its position.
     pub fn gen_export_property(
         &mut self,
-        name: &str,
+        name: &JsName,
         alts: &[(SymbolId, TNodeId)],
         static_: bool,
     ) -> Result<JsPropertyDef> {
@@ -153,13 +156,14 @@ impl Gen<'_, '_> {
         let spanned = |g: &Self, alts: &[&(SymbolId, TNodeId)]| -> Vec<(SymbolId, Span)> {
             alts.iter().map(|&&(m, t)| (m, g.l.tpd.span(t))).collect()
         };
+        let display = self.display_js_name(name);
         if getters.len() > 1 {
             let all: Vec<&(SymbolId, TNodeId)> = alts.iter().collect();
             let all = spanned(self, &all);
-            self.report_cannot_disambiguate(name, &all);
+            self.report_cannot_disambiguate(&display, &all);
         } else if setters.len() > 1 {
             let setters = spanned(self, &setters);
-            self.report_cannot_disambiguate(name, &setters);
+            self.report_cannot_disambiguate(&display, &setters);
         }
         let getter_body = match getters.first() {
             Some(&&(m, dd)) => {
@@ -185,7 +189,7 @@ impl Gen<'_, '_> {
         };
         Ok(JsPropertyDef {
             flags: MemberFlags::default().with_namespace(namespace(static_)),
-            name: Tree::new(TreeKind::StringLiteral(Utf16String::from(name)), name_pos),
+            name: self.js_name_tree(name, &name_pos)?,
             getter_body,
             setter_arg_and_body,
             version: Version::Unversioned,

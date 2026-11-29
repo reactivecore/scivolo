@@ -6,6 +6,7 @@
 
 use super::js_class_def::SUPER_CLASS_PARAM;
 use super::js_dispatch::{Exported, Registry, js_this};
+use super::js_names::JsName;
 use super::js_types::Convention;
 use super::{Gen, unsupported};
 use lower::Result;
@@ -23,7 +24,7 @@ impl Gen<'_, '_> {
     /// alternative, and then lists none. Refuses inherited alternatives of a property.
     pub fn inherited_alternatives(
         &mut self,
-        name: &str,
+        name: &JsName,
         alts: &[(SymbolId, TNodeId)],
         prop: bool,
     ) -> Result<Vec<(SymbolId, TNodeId)>> {
@@ -45,8 +46,8 @@ impl Gen<'_, '_> {
                     continue;
                 }
                 let inherited_prop = match self.convention(d, at)? {
-                    Convention::Property(n) if n == name => true,
-                    Convention::Method(n) if n == name => false,
+                    Convention::Property(n) if n == *name => true,
+                    Convention::Method(n) if n == *name => false,
                     _ => continue,
                 };
                 if seen.iter().any(|&s| self.overrides(site, s, d)) {
@@ -114,7 +115,7 @@ impl Gen<'_, '_> {
             Convention::Method(n) => n,
             _ => return unsupported(Span::NONE, "a JS super call of other than a method on Scala.js"),
         };
-        let method = Box::new(tree(TreeKind::StringLiteral(method.as_str().into())));
+        let method = Box::new(self.js_name_tree(&method, pos)?);
         let receiver = Box::new(js_this(pos));
         Ok(tree(TreeKind::JsSuperMethodCall { super_class: Box::new(super_class), receiver, method, args }))
     }

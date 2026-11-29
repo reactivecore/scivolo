@@ -1337,6 +1337,39 @@ the release binaries, run from the repository root:
 
     - **Expected**: a compile error (an illegal cyclic type reference, or the recursion limit).
     - **Observed**: `Exception in thread "main" java.lang.StackOverflowError`, "Compilation failed".
+52. **A field of a JS class named by a `js.Symbol` fails at runtime** (Scala.js linker 1.22.0,
+    `linker/shared/src/main/scala/org/scalajs/linker/analyzer/Infos.scala`,
+    `InfoGenerator.genReferencedFieldClasses`: `case _: JSFieldDef => // Nothing to do.`).
+    - dotty's IR is right: `val [mod:Names$.prop()]: int`, set as `this[mod:Names$.prop()] = 1`
+      in the constructor. The analyzer does not traverse the name tree of a `JSFieldDef`, so it
+      never reaches the getter `Names$.prop()`, which the emitter still calls in `defineProperty`.
+      Methods named by a `js.Symbol` work. Ours writes the same IR (`tests/js/jsnamesymbols`
+      covers methods only).
+    - **Reproduce**: `scala-cli --power run --server=false -S 3.9.0 --js --js-version 1.22.0 bug.scala`
+
+      ```scala
+      import scala.scalajs.js
+      import scala.scalajs.js.annotation.*
+
+      object Names {
+        val prop = js.Symbol("prop")
+      }
+
+      class K extends js.Object {
+        @JSName(Names.prop) val x: Int = 1
+      }
+
+      object Main {
+        def main(args: Array[String]): Unit = {
+          println(new K().x)
+        }
+      }
+      ```
+
+    - **Expected**: `1`.
+    - **Observed**: node fails in `new $b_LK` with `TypeError: $n(...).prop__sjs_js_Symbol is not
+      a function`: the linked `main.js` has no method `prop__sjs_js_Symbol`. The same with `object
+      K extends js.Object`, with a `var`, and with `Names.prop` also used in `main`.
 
 ## Own frontend: parser, symbols, typer
 

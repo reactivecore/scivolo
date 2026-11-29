@@ -4,6 +4,7 @@
 //! `genMemberExports`, `genMemberExport`).
 
 use super::Gen;
+use super::js_names::JsName;
 use lower::{METHOD_EXPORT_PREFIX, PROP_EXPORT_PREFIX, Result};
 use sjsir::{JsMethodPropDef, TopLevelExportDef};
 use syntax::ast::Span;
@@ -53,6 +54,7 @@ impl Gen<'_, '_> {
             };
             self.check_export_kind_conflict(class, (&js_name, prop), &alts);
             let outer = std::mem::take(&mut self.locals);
+            let js_name = JsName::Literal(js_name);
             let def = match prop {
                 true => self.gen_export_property(&js_name, &alts, false).map(JsMethodPropDef::Property),
                 false => self.gen_export_method(&js_name, &alts, false).map(JsMethodPropDef::Method),

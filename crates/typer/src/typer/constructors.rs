@@ -37,7 +37,7 @@ impl Typer<'_> {
             self.complete(s);
         }
         if let Some(c) = self.u.class_symbol(tpe)
-            && !self.parent_news.contains(&id)
+            && !self.unchecked_news.contains(&id)
         {
             let flags = self.u.symbol(c).flags;
             if let Some(&annot) = self.annotation_news.get(&id)
@@ -58,7 +58,7 @@ impl Typer<'_> {
                 }
             }
         }
-        if let Some(c) = self.u.sym_of(tpe)
+        if let Some(c) = self.u.sym_of(tpe).filter(|&c| self.u.is_class(c))
             && !self.u.type_params(c).is_empty()
         {
             match self.eta_expanded(c, tpe) {

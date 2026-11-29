@@ -111,7 +111,7 @@ impl Typer<'_> {
 }
 
 /// `t` with its skolems replaced by their types (dotty's `widenSkolems`).
-fn widen_skolems(u: &mut Universe, t: TypeId) -> TypeId {
+pub fn widen_skolems(u: &mut Universe, t: TypeId) -> TypeId {
     u.map_type(t, &mut |u, part| match *u.ty(part) {
         Type::Skolem(_, info) => Some(widen_skolems(u, info)),
         _ => None,

@@ -1,6 +1,6 @@
 //! Several source files through the whole frontend as one unit, each referring to the others.
 
-use crate::attributed::{Attributed, at_point, file_at, refusal, type_errors};
+use crate::attributed::{Attributed, at_point, file_at, refusal, type_errors, warnings_of};
 use crate::output::Pickles;
 use crate::{NirFile, Refusal};
 use std::time::Duration;
@@ -82,7 +82,8 @@ pub fn compile_attributed<R>(
         if p.s.diags.has_errors() {
             let what = format!("syntax errors in {}", source.name);
             let mut refusal = refusal(&what, &p.s.diags, &Sources::one(source));
-            refusal.diags.items.iter_mut().for_each(|d| d.moved(|o| o + base));
+            let moved = refusal.diags.items.iter_mut().chain(&mut refusal.warnings.items);
+            moved.for_each(|d| d.moved(|o| o + base));
             syntax_errors.push(Attributed { refusal, files: vec![i] });
         }
         p.fresh.uniques.shift(base);
@@ -158,7 +159,8 @@ pub fn compile_attributed<R>(
             _ => "the lowering",
         };
         let what = format!("{stage} does not support {}{}", e.what, at_point(&located, e.at));
-        vec![Attributed { refusal: refused(what), files: file_at(&located, e.at) }]
+        let refusal = Refusal { warnings: warnings_of(&typed.diags), ..refused(what) };
+        vec![Attributed { refusal, files: file_at(&located, e.at) }]
     })?;
     Ok((out, typed.diags))
 }
@@ -170,5 +172,5 @@ fn copy(f: &SourceFile) -> SourceFile {
 }
 
 fn refused(what: String) -> Refusal {
-    Refusal { what, diags: Diagnostics::default() }
+    Refusal::new(what)
 }

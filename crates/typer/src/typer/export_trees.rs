@@ -54,7 +54,7 @@ impl Typer<'_> {
         let name = TName { name: self.name(&self.u.symbol(f.sym).name.clone()), is_type: false };
         let info = self.u.info(f.sym);
         if self.u.is_type_symbol(f.sym) {
-            let rhs = self.type_tree(info, at, false);
+            let rhs = self.type_tree(info, Span::at(f.span.start()), false);
             let name = TName { is_type: true, ..name };
             return self.tpd.node(T::TypeDef { name, rhs }, f.span, None, Some(f.sym));
         }

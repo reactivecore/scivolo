@@ -3,6 +3,7 @@
 
 mod build;
 mod children;
+mod envelope;
 mod format_views;
 mod info;
 pub mod print;
@@ -70,6 +71,8 @@ pub struct Tpd {
     selector_patterns: FxHashMap<TNodeId, Vec<bool>>,
     /// Each annotation tree of a library's annotated type read, or why it was not.
     library_annotations: FxHashMap<tasty::AnnotationTree, Result<TNodeId, &'static str>>,
+    /// How many trees of `spanless_type_tree` wait for a span.
+    spanless: usize,
 }
 
 /// What an anonymous class the typer made for a mirror becomes (dotty's
@@ -81,11 +84,6 @@ pub enum AnonMirror {
 }
 
 impl Tpd {
-    pub fn node(&mut self, tree: Tree, span: Span, tpe: Option<TypeId>, sym: Option<SymbolId>) -> TNodeId {
-        self.nodes.push(Node { tree, span, tpe, sym });
-        TNodeId::new(self.nodes.len() - 1)
-    }
-
     /// How many trees the arena holds.
     pub fn len(&self) -> usize {
         self.nodes.len()

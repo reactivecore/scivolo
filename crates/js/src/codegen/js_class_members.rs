@@ -5,6 +5,7 @@
 //! of `genNonNativeJSClass`, the JS class cases of `transformValOrDefDefInJSType`).
 
 use super::Gen;
+use super::js_names::JsName;
 use super::js_types::Convention;
 use lower::Result;
 use sjsir::MethodDef;
@@ -82,13 +83,13 @@ impl Gen<'_, '_> {
     /// properties and methods of one name, or as getters JS cannot tell apart.
     pub fn check_field_getters(
         &mut self,
-        (name, prop): (&str, bool),
+        (name, prop): (&JsName, bool),
         alts: &[(SymbolId, TNodeId)],
         fields: &[(SymbolId, TNodeId)],
     ) -> Result<()> {
         let mut named = Vec::new();
         for &(f, vd) in fields {
-            if self.field_js_name_text(f)? == name {
+            if self.field_js_name_of(f)? == *name {
                 named.push((self.l.field_getter(f).unwrap_or(f), self.l.tpd.span(vd)));
             }
         }
@@ -102,17 +103,19 @@ impl Gen<'_, '_> {
         } else if alts.iter().any(|&(m, _)| self.l.u.erased_method(m).0.is_empty()) {
             let mut all: Vec<(SymbolId, Span)> = alts.iter().map(|&(m, t)| (m, self.l.tpd.span(t))).collect();
             all.extend(named);
-            self.report_cannot_disambiguate(name, &all);
+            let display = self.display_js_name(name);
+            self.report_cannot_disambiguate(&display, &all);
         }
         Ok(())
     }
 
     /// Reports at `at` that the current class has both properties and methods of JS name `name`
     /// (dotty's error of `genJSClassDispatcher`).
-    pub fn report_conflicting_properties(&mut self, name: &str, at: Span) {
+    pub fn report_conflicting_properties(&mut self, name: &JsName, at: Span) {
         let class = self.class.expect("a class");
         let full = self.l.u.full_name(class);
-        self.l.report_error(at, format!("Conflicting properties and methods for {full}::Literal({name})."));
+        let shown = self.shown_js_name(name);
+        self.l.report_error(at, format!("Conflicting properties and methods for {full}::{shown}."));
     }
 
     /// Reports dotty's error on how JS calls member `m` defined by `stat`, `concrete` or not, of a
