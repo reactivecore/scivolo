@@ -10,6 +10,7 @@ mod select;
 
 use crate::tpd::{TNodeId, Tree as T};
 use crate::typer::{Pt, Typer};
+use tasty::approx::Approx;
 use tasty::{SymbolId, Type, TypeId, Universe};
 
 /// One approximation of a type by a type that no longer mentions definitions going out of scope
@@ -77,7 +78,8 @@ impl Typer<'_> {
     /// Block result `expr`, ascribed a type without references to `locals` if its own has some
     /// (dotty's `ensureNoLocalRefs`): the upper approximation of `TypeOps.avoid`, or `pt` if that
     /// does not conform to `pt`; `None` if a reference remains, the approximation is out of the
-    /// subset, or a type of `opaque`, whose bounds are unknown, is reached.
+    /// subset, a type of `opaque`, whose bounds are unknown, is reached, or the approximation is an
+    /// intersection that does not conform to `pt` although the type of `expr` does.
     pub fn no_local_refs(
         &mut self,
         expr: TNodeId,
@@ -97,6 +99,9 @@ impl Typer<'_> {
             && self.is_fully_defined(p)
             && !self.u.is_subtype(avoided, p)
         {
+            if matches!(self.u.ty(avoided), Type::And(..)) && self.u.is_subtype(tpe, p) {
+                return None;
+            }
             avoided = p;
         }
         let checked = self.without_rec_refinements(avoided);
@@ -108,6 +113,19 @@ impl Typer<'_> {
             return None;
         }
         Some(self.ascribed(expr, avoided))
+    }
+}
+
+/// Reduces both ends of `a` where it applies a type lambda or `Nothing` (dotty's `appliedTo` of
+/// an `HKTypeLambda` and of `Nothing`).
+fn reduced(u: &mut Universe, a: Approx) -> Approx {
+    let reduce = |u: &mut Universe, t: TypeId| match u.applied(t) {
+        Some((tasty::NOTHING, _)) => tasty::NOTHING,
+        _ => u.beta_reduced(t),
+    };
+    match a {
+        Approx::Exact(t) => Approx::Exact(reduce(u, t)),
+        Approx::Range(lo, hi) => Approx::Range(reduce(u, lo), reduce(u, hi)),
     }
 }
 

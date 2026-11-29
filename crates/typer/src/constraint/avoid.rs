@@ -7,7 +7,7 @@ use super::unify::meet;
 use super::{At, Constraint};
 use names::nme;
 use tasty::tags::PRIVATE;
-use tasty::{ANY, Kind, SymbolId, Type, TypeId, TypeVars, Universe};
+use tasty::{ANY, Kind, NOTHING, SymbolId, Type, TypeId, TypeVars, Universe, VarId};
 
 impl Constraint {
     /// Whether a local symbol escaped into the bound of a variable made before it.
@@ -19,13 +19,15 @@ impl Constraint {
     /// local class without members of its own replaced by its parents, a local value or method by
     /// its type, a class member of a local value selected on the value's type, a variable nested
     /// more deeply than `at` whose bounds refer to one by a new variable above it made `at` (dotty's
-    /// `legalVar`); a type member of a local value by its alias, or by its bound where not
+    /// `legalVar`); where contravariant, such a variable by one below it, a local value or method by
+    /// `Nothing`; a type member of a local value by its alias, or by its bound where not
     /// invariant, an application of one by its alias, or by its upper bound applied where
     /// covariant; an invariant argument by the wildcard of its avoided bounds where covariant; a
     /// flexible type `T?` by `T` avoided, flexible; a type member of a variable, also applied, by the
     /// member of the variable avoided at a nonnegative variance (dotty's prefix of `mapOver`).
-    /// `None` if another such symbol remains, also in the arguments of an applied type member of a
-    /// path (`p.M[x.type]`).
+    /// The arguments of an applied abstract or match type member of a path (`p.M[?X]`) at
+    /// variance 0. `None` if another such symbol remains, also in those arguments (`p.M[x.type]`),
+    /// or in the arguments of another applied alias of a path.
     pub fn avoided(&mut self, u: &mut Universe, t: TypeId, at: At, v: i32) -> Option<TypeId> {
         if !self.refers_to_local(u, t, at, LOCAL_REF_DEPTH) {
             return Some(t);
@@ -39,7 +41,7 @@ impl Constraint {
                     self.add_upper(u, x, above).then_some(above)
                 }
                 None if v == 0 => self.unified_at(u, x, at),
-                None => None,
+                None => self.below_at(u, x, at),
             },
             Type::Applied(tycon, args) if self.selects_on_open_var(u, tycon) => {
                 let args = u.types_of(args).to_vec();
@@ -53,11 +55,20 @@ impl Constraint {
                 let pre = self.avoided(u, pre, at, v.max(0))?;
                 Some(u.intern_type(Type::Sym(Some(pre), s)))
             }
-            Type::Applied(tycon, _)
+            Type::Applied(tycon, args)
                 if matches!(*u.ty(tycon), Type::Sym(Some(_), s) if u.symbol(s).kind == Kind::Type)
                     && !self.refers_to_local(u, tycon, at, LOCAL_REF_DEPTH) =>
             {
-                None
+                let dealiased = u.dealias(t);
+                if dealiased != t && !matches!(u.ty(dealiased), Type::Match { .. }) {
+                    return None;
+                }
+                let args = u.types_of(args).to_vec();
+                let mut out = Vec::with_capacity(args.len());
+                for a in args {
+                    out.push(self.avoided(u, a, at, 0)?);
+                }
+                Some(u.intern_applied(tycon, &out))
             }
             Type::Applied(tycon, _) if u.class_symbol(tycon).is_none() || u.dealias(t) != t => {
                 let dealiased = u.dealias(t);
@@ -117,6 +128,9 @@ impl Constraint {
                 Kind::Val | Kind::Param | Kind::Def => self.widened(u, t, at, v),
                 _ => None,
             },
+            Type::Sym(_, s) if v < 0 && matches!(u.symbol(s).kind, Kind::Val | Kind::Param | Kind::Def) => {
+                Some(NOTHING)
+            }
             Type::Applied(tycon, args) => {
                 let class = u.class_symbol(tycon)?;
                 let variances = u.variances(class);
@@ -178,6 +192,20 @@ impl Constraint {
             }
             _ => None,
         }
+    }
+
+    /// A variable made `at` below `x`, nested more deeply: the one an earlier call gave if it is
+    /// `x`'s lower bound, else a fresh one (dotty's `legalVar` at a negative variance).
+    fn below_at(&mut self, u: &mut Universe, x: VarId, at: At) -> Option<TypeId> {
+        let lo = self.vars[x.0 as usize].lo;
+        if let Some(w) = u.var(lo)
+            && self.vars[w.0 as usize].instance.is_none()
+            && self.vars[w.0 as usize].at.nesting <= at.nesting
+        {
+            return Some(lo);
+        }
+        let below = self.fresh_at(u, at);
+        self.add_lower(u, x, below).then_some(below)
     }
 
     /// Whether `t` is a type member selected on a variable without instance.
