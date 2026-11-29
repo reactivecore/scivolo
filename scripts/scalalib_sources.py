@@ -1,7 +1,7 @@
 """Scala Native's scalalib for Scala 3.9.0 as its build assembles it (research 36,
 ref/scala-native/project/Settings.scala `commonScalalibSettings`): the `.scala` files of
 scala-library's sources jar, patched with `git apply` and overridden by the files of
-ref/scala-native-scalalib/scalalib/overrides-3, in tmp/lib/scalalib/src; beside it, the TASTy of
+ref/scala-native/scalalib/overrides-3.9 and overrides-3, in tmp/lib/scalalib/src; beside it, the TASTy of
 the JDK classes they use that javalib does not define, and the library jars they are lowered against."""
 import shutil
 import subprocess
@@ -10,13 +10,22 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-OVERRIDES = ROOT / "ref/scala-native-scalalib/scalalib/overrides-3"
+# The override directories for Scala 3.9.0, most specific first (`scalaVersionDirectories`): the
+# first `.scala` file or patch for a path wins, a patch applies to the pristine source, one for a
+# file 3.9.0's library lacks is skipped.
+OVERRIDES = [ROOT / f"ref/scala-native/scalalib/overrides-{v}" for v in ["3.9", "3"]]
 SRC = ROOT / "tmp/lib/scalalib/src"
 JDK_ONLY = ROOT / "tmp/lib/scalalib/jdk-only.jar"
 LIBS = ROOT / "tmp/lib/scalalib/libs"
 LIBRARY = "scala-library-3.9.0.jar"
 # auxlib's TASTy (the classes Scala's library defines in Java), which `just lib-oracle` builds.
-AUXLIB = ROOT / "tmp/lib/sn/jars/auxlib_native0.5_3-0.5.12.jar"
+AUXLIB = ROOT / "tmp/lib/sn/jars/auxlib_native0.5_3-0.5.13.jar"
+# The JDK stubs javalib also defines that scalalib sees, as its build sees the JDK's class before
+# javalib's: javalib 0.5.13's `MethodHandles` has the VarHandle lookups only.
+JDK_OVER_JAVALIB = {"java/lang/invoke/MethodHandles.tasty"}
+# The JDK stubs of Scala library classes left out for auxlib's: the stub `BoxesRunTime` has the
+# members javalib uses only.
+AUXLIB_OVER_JDK = {"scala/runtime/BoxesRunTime.tasty"}
 OPTIONS = ["--scalalib", "--jdk-tasty", str(JDK_ONLY), "--jdk-tasty", str(AUXLIB),
            *(f"--scalac-option={o}" for o in ["-Yexplicit-nulls", "-language:implicitConversions", "-Wconf:any:silent"])]
 # The files of scala-library's `library-aux` the build leaves out.
@@ -51,11 +60,12 @@ def sources(libs):
     """SRC, assembled once from the sources jar in `libs`, and JDK_ONLY, each time."""
     if not AUXLIB.exists():
         sys.exit(f"{AUXLIB.relative_to(ROOT)} missing (the published auxlib has no TASTy): run `just lib-oracle`")
-    javalib = set(zipfile.ZipFile(ROOT / "libs/javalib-tasty-0.5.12.jar").namelist())
+    defined = set(zipfile.ZipFile(ROOT / "libs/javalib-tasty-0.5.13.jar").namelist()) - JDK_OVER_JAVALIB
+    defined |= AUXLIB_OVER_JDK
     JDK_ONLY.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(ROOT / "libs/jdk-stubs.jar") as stubs, zipfile.ZipFile(JDK_ONLY, "w") as out:
         for n in stubs.namelist():
-            if n.endswith(".tasty") and n not in javalib:
+            if n.endswith(".tasty") and n not in defined:
                 out.writestr(n, stubs.read(n))
     if (SRC / ".done").exists():
         return SRC
@@ -63,13 +73,20 @@ def sources(libs):
     SRC.mkdir(parents=True)
     with zipfile.ZipFile(libs / "scala-library-3.9.0-sources.jar") as jar:
         jar.extractall(SRC, [n for n in jar.namelist() if n.endswith(".scala") and n not in IGNORED])
-    for f in sorted(OVERRIDES.rglob("*.scala")):
-        shutil.copy(f, SRC / f.relative_to(OVERRIDES))
-    for patch in sorted(OVERRIDES.rglob("*.scala.patch")):
-        cmd = ["git", "apply", "--whitespace=fix", "--recount", str(patch)]
-        r = subprocess.run(cmd, cwd=SRC, capture_output=True, text=True)
-        if r.returncode != 0:
-            sys.exit(f"{patch.relative_to(ROOT)} does not apply: {r.stderr.strip()}")
+    claimed = set()
+    for overrides in OVERRIDES:
+        for f in sorted(overrides.rglob("*.scala")):
+            if (rel := f.relative_to(overrides)) not in claimed:
+                claimed.add(rel)
+                shutil.copy(f, SRC / rel)
+        for patch in sorted(overrides.rglob("*.scala.patch")):
+            if (rel := patch.relative_to(overrides).with_suffix("")) in claimed or not (SRC / rel).exists():
+                continue
+            claimed.add(rel)
+            cmd = ["git", "apply", "--whitespace=fix", "--recount", str(patch)]
+            r = subprocess.run(cmd, cwd=SRC, capture_output=True, text=True)
+            if r.returncode != 0:
+                sys.exit(f"{patch.relative_to(ROOT)} does not apply: {r.stderr.strip()}")
     (SRC / ".done").touch()
     return SRC
 
@@ -82,7 +99,7 @@ def libs(jars):
     LIBS.mkdir(parents=True, exist_ok=True)
     if not lazyvals.exists():
         cmd = ["scala-cli", "--power", "compile", "--server=false", "--offline", "-S", "3.9.0", "-O", "-experimental",
-               "--jar", str(jars / "nativelib_native0.5_3-0.5.12.jar"), "--compile-output", str(LIBS / "lazyvals"),
+               "--jar", str(jars / "nativelib_native0.5_3-0.5.13.jar"), "--compile-output", str(LIBS / "lazyvals"),
                str(SRC / "scala/runtime/LazyVals.scala")]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode != 0 or not lazyvals.exists():

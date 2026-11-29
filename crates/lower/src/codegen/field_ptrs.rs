@@ -1,4 +1,4 @@
-// Derived from Scala Native 0.5.12 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
+// Derived from Scala Native 0.5.13 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
 //   nscplugin/src/main/scala-3/scala/scalanative/nscplugin/NirGenExpr.scala
 //! Addresses of fields (nscplugin's `classFieldRawPtr` and `genClassFieldRawPtr`).
 
@@ -9,7 +9,7 @@ use nir::{Op, ValId};
 use syntax::ast::Span;
 use syntax::ast::constant::Constant;
 use tasty::SymbolId;
-use tasty::tags::{ABSTRACT, FIELDaccessor, LAZY, MUTABLE};
+use tasty::tags::{ABSTRACT, FIELDaccessor, LAZY, MUTABLE, STATIC};
 use typer::tpd::{TNodeId, Tree};
 
 impl Gen<'_, '_> {
@@ -58,6 +58,9 @@ impl Gen<'_, '_> {
         };
         if !has(self.l.u, f, MUTABLE) {
             return unsupported(span, format!("the address of immutable field {name}"));
+        }
+        if has(self.l.u, f, STATIC) {
+            return unsupported(span, format!("`classFieldRawPtr` of static field {name}"));
         }
         let obj = self.gen_expr(target)?;
         let name = self.field_name(f);

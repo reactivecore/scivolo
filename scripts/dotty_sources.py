@@ -7,7 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-SCALA, NATIVE = "3.9.0", "0.5.12"
+SCALA, NATIVE = "3.9.0", "0.5.13"
 ROOT = Path(__file__).resolve().parent.parent
 # The main checkout, whose ref/ and tmp/dotty a worktree without its own uses.
 MAIN = (ROOT / subprocess.run(["git", "rev-parse", "--git-common-dir"], cwd=ROOT, capture_output=True,

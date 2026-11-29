@@ -59,6 +59,9 @@ package java.lang {
     @static final val MIN_SUPPLEMENTARY_CODE_POINT = 0x10000
     @static final val MIN_CODE_POINT = 0
     @static final val MAX_CODE_POINT = 0x10ffff
+    @static def isHighSurrogate(ch: Char): scala.Boolean = false
+    @static def isLowSurrogate(ch: Char): scala.Boolean = false
+    @static def toCodePoint(high: Char, low: Char): Int = 0
     @static final val SIZE = 16
     @static final val BYTES = 2
     @static final val UNASSIGNED: scala.Byte = 0
@@ -286,6 +289,7 @@ package java.lang {
     def run(): Unit = ()
     def start(): Unit = ()
     def isInterrupted(): scala.Boolean = false
+    def interrupt(): Unit = ()
     final def isAlive(): scala.Boolean = false
     final def isDaemon(): scala.Boolean = false
     final def setDaemon(on: scala.Boolean): Unit = ()

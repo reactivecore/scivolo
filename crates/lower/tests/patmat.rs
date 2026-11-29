@@ -23,7 +23,7 @@ fn type_patterns_and_their_alternatives() {
         &dump,
         &[
             r"
-def @T$::typeTest(java.lang.Object): int : (@T$, @java.lang.Object) => int {
+final def @T$::typeTest(java.lang.Object): int : (@T$, @java.lang.Object) => int {
 %3(%2 <this> : @T$, %1 <x> : @java.lang.Object):
   jump %4
 %4:
@@ -50,7 +50,7 @@ def @T$::typeTest(java.lang.Object): int : (@T$, @java.lang.Object) => int {
   ret %6 : int
 }",
             r"
-def @T$::alternatives(java.lang.Object): int : (@T$, @java.lang.Object) => int {
+final def @T$::alternatives(java.lang.Object): int : (@T$, @java.lang.Object) => int {
 %3(%2 <this> : @T$, %1 <x> : @java.lang.Object):
   jump %4
 %4:
@@ -112,7 +112,7 @@ object X {
         &dump,
         &[
             r"
-def @X$::caseClass(java.lang.Object): int : (@X$, @java.lang.Object) => int {
+final def @X$::caseClass(java.lang.Object): int : (@X$, @java.lang.Object) => int {
 %3(%2 <this> : @X$, %1 <p> : @java.lang.Object):
   jump %4
 %4:
@@ -137,7 +137,7 @@ def @X$::caseClass(java.lang.Object): int : (@X$, @java.lang.Object) => int {
   ret %6 : int
 }",
             r#"
-def @X$::boolean(int): java.lang.String : (@X$, int) => @java.lang.String {
+final def @X$::boolean(int): java.lang.String : (@X$, int) => @java.lang.String {
 %3(%2 <this> : @X$, %1 <i> : int):
   jump %4
 %4:
@@ -155,7 +155,7 @@ def @X$::boolean(int): java.lang.String : (@X$, int) => @java.lang.String {
   ret %6 : @java.lang.String
 }"#,
             r"
-def @X$::option(int): int : (@X$, int) => int {
+final def @X$::option(int): int : (@X$, int) => int {
 %3(%2 <this> : @X$, %1 <i> : int):
   jump %4
 %4:
@@ -179,7 +179,7 @@ def @X$::option(int): int : (@X$, int) => int {
   ret %6 : int
 }",
             r"
-def @X$::binder(java.lang.Object): java.lang.Object : (@X$, @java.lang.Object) => @java.lang.Object {
+final def @X$::binder(java.lang.Object): java.lang.Object : (@X$, @java.lang.Object) => @java.lang.Object {
 %3(%2 <this> : @X$, %1 <x> : @java.lang.Object):
   jump %4
 %4:
@@ -232,7 +232,7 @@ fn guards_long_and_char_literals_and_match_errors() {
         &dump,
         &[
             r"
-def @L$::guard(int): int : (@L$, int) => int {
+final def @L$::guard(int): int : (@L$, int) => int {
 %3(%2 <this> : @L$, %1 <i> : int):
   jump %4
 %4:
@@ -248,7 +248,7 @@ def @L$::guard(int): int : (@L$, int) => int {
   ret %6 : int
 }",
             r"
-def @L$::long(long): int : (@L$, long) => int {
+final def @L$::long(long): int : (@L$, long) => int {
 %3(%2 <this> : @L$, %1 <l> : long):
   jump %4
 %4:
@@ -264,7 +264,7 @@ def @L$::long(long): int : (@L$, long) => int {
   ret %6 : int
 }",
             r"
-def @L$::char(char): int : (@L$, char) => int {
+final def @L$::char(char): int : (@L$, char) => int {
 %3(%2 <this> : @L$, %1 <c> : char):
   jump %4
 %4:
@@ -291,7 +291,7 @@ def @L$::char(char): int : (@L$, char) => int {
   ret %6 : int
 }",
             r"
-def @L$::partial(int): int : (@L$, int) => int {
+final def @L$::partial(int): int : (@L$, int) => int {
 %3(%2 <this> : @L$, %1 <i> : int):
   jump %4
 %4:
@@ -335,7 +335,7 @@ fn tuple_sequence_and_cons_patterns() {
         &dump,
         &[
             r#"
-def @Q$::tuple(scala.Tuple2): java.lang.String : (@Q$, @scala.Tuple2) => @java.lang.String {
+final def @Q$::tuple(scala.Tuple2): java.lang.String : (@Q$, @scala.Tuple2) => @java.lang.String {
 %3(%2 <this> : @Q$, %1 <t> : @scala.Tuple2):
   jump %4
 %4:
@@ -364,7 +364,7 @@ def @Q$::tuple(scala.Tuple2): java.lang.String : (@Q$, @scala.Tuple2) => @java.l
   ret %6 : @java.lang.String
 }"#,
             r"
-def @Q$::seq(scala.collection.immutable.Seq): int : (@Q$, @scala.collection.immutable.Seq) => int {
+final def @Q$::seq(scala.collection.immutable.Seq): int : (@Q$, @scala.collection.immutable.Seq) => int {
 %3(%2 <this> : @Q$, %1 <xs> : @scala.collection.immutable.Seq):
   jump %4
 %4:
@@ -421,7 +421,7 @@ def @Q$::seq(scala.collection.immutable.Seq): int : (@Q$, @scala.collection.immu
   ret %6 : int
 }",
             r"
-def @Q$::list(scala.collection.immutable.List): int : (@Q$, @scala.collection.immutable.List) => int {
+final def @Q$::list(scala.collection.immutable.List): int : (@Q$, @scala.collection.immutable.List) => int {
 %3(%2 <this> : @Q$, %1 <xs> : @scala.collection.immutable.List):
   jump %4
 %4:
@@ -480,7 +480,7 @@ fn catch_cases_with_a_type_test_and_a_guard() {
     assert_defs(
         &dump,
         &[r"
-def @K$::caught(scala.Function0): int : (@K$, @scala.Function0) => int {
+final def @K$::caught(scala.Function0): int : (@K$, @scala.Function0) => int {
 %3(%2 <this> : @K$, %1 <f> : @scala.Function0):
   jump %5
 %5:

@@ -9,9 +9,9 @@ fn jars() -> Option<Vec<PathBuf>> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let fetched = [
         "scala-library-3.9.0.jar",
-        "nativelib_native0.5_3-0.5.12.jar",
-        "clib_native0.5_3-0.5.12.jar",
-        "posixlib_native0.5_3-0.5.12.jar",
+        "nativelib_native0.5_3-0.5.13.jar",
+        "clib_native0.5_3-0.5.13.jar",
+        "posixlib_native0.5_3-0.5.13.jar",
     ]
     .map(|j| root.join("ref/libs").join(j));
     if let Some(missing) = fetched.iter().find(|j| !j.exists()) {
@@ -19,7 +19,7 @@ fn jars() -> Option<Vec<PathBuf>> {
         return None;
     }
     let mut jars = fetched.to_vec();
-    jars.push(root.join("libs/javalib-tasty-0.5.12.jar"));
+    jars.push(root.join("libs/javalib-tasty-0.5.13.jar"));
     Some(jars)
 }
 

@@ -63,6 +63,7 @@ impl Universe {
         }
         if self.name(name).starts_with('_')
             && self.named(owner, name).is_empty()
+            && !self.keeps_defined_name(&self.full_name(owner), self.name(name))
             && let Some((pkg, jdk)) = super::jdk::jdk_name(&self.full_name(owner), self.name(name))
             && let Some(p) = self.package(pkg)
         {

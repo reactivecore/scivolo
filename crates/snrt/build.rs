@@ -53,10 +53,21 @@ fn object_name(obj_dir: &Path, native: &Path, index: usize, file: &Path) -> Path
     obj_dir.join(format!("{index}_{}", rel.to_string_lossy().replace('/', "_"))).with_extension("o")
 }
 
+/// The collector settings Scala Native's `GarbageCollectorConfig` passes by default.
+const GC_CONFIG: [&str; 6] = [
+    "-DSCALANATIVE_GC_CONFIG_TIME_RATIO=0.05",
+    "-DSCALANATIVE_GC_CONFIG_MAX_FREE_RATIO=0.8",
+    "-DSCALANATIVE_GC_CONFIG_SYNC_TIMEOUT_MS=60000ULL",
+    "-DSCALANATIVE_GC_CONFIG_SYNC_WARNING_INTERVAL_MS=10000ULL",
+    "-DSCALANATIVE_GC_CONFIG_LOG_LEVEL=GC_LOG_LEVEL_WARN",
+    "-DSCALANATIVE_GC_CONFIG_STATS_ENABLED=0",
+];
+
 fn compile(cc: &str, native: &Path, file: &Path, obj: &Path) -> std::process::Child {
     Command::new(cc)
         .args(["-std=gnu11", "-O2", "-fPIC", "-w", "-c"])
         .args(["-DSCALANATIVE_COMPILE_ALWAYS", "-D__SCALANATIVE_JAVALIB_Z", "-DSCALANATIVE_GC_IMMIX"])
+        .args(GC_CONFIG)
         .arg("-I")
         .arg(native.join("nativelib/scala-native"))
         .arg("-I")

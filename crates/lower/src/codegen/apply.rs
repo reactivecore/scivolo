@@ -1,4 +1,4 @@
-// Derived from Scala Native 0.5.12 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
+// Derived from Scala Native 0.5.13 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
 //   nscplugin/src/main/scala-3/scala/scalanative/nscplugin/NirGenExpr.scala
 //! Calls: of methods, constructors and static methods (nscplugin's `genApply`).
 
@@ -111,7 +111,7 @@ impl Gen<'_, '_> {
         if self.is_extern_field(sym) {
             return self.load_extern_field(sym, args, span);
         }
-        if is_java_static(self.l.u, sym) {
+        if is_java_static(self.l.u, sym) || self.is_stub_static(sym) {
             let owner = match recv {
                 Receiver::Tree(t) => self.l.tpd.sym(t),
                 Receiver::Prefix(p, _) => self.l.u.class_symbol(p),

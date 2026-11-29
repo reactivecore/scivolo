@@ -1,4 +1,4 @@
-// Derived from Scala Native 0.5.12 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
+// Derived from Scala Native 0.5.13 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
 //   nscplugin/src/main/scala-3/scala/scalanative/nscplugin/NirGenName.scala
 //! The JDK classes Scala Native defines under other names (nscplugin's `NirGenName`), entered
 //! under their JDK names.
@@ -6,7 +6,8 @@
 use crate::types::{Type, TypeId};
 
 /// Each class's qualified name where Scala Native defines it, and its JDK name.
-pub const RENAMED: [(&str, &str); 9] = [
+pub const RENAMED: [(&str, &str); 10] = [
+    ("java.lang.invoke._VarHandle", "java.lang.invoke.VarHandle"),
     ("scala.scalanative.runtime._Class", "java.lang.Class"),
     ("scala.scalanative.runtime._Object", "java.lang.Object"),
     ("java.lang._Cloneable", "java.lang.Cloneable"),
@@ -17,6 +18,11 @@ pub const RENAMED: [(&str, &str); 9] = [
     ("java.lang.annotation._Retention", "java.lang.annotation.Retention"),
     ("java.io._Serializable", "java.io.Serializable"),
 ];
+
+/// The classes of `RENAMED` that javalib's sources see under their own names, beside the JDK's
+/// class of the JDK name: nscplugin keeps the JDK's `VarHandle`, whose access methods are
+/// signature polymorphic, for the typer, and renames `_VarHandle` in the NIR only.
+const KEPT_IN_JAVALIB: [&str; 1] = ["java.lang.invoke._VarHandle"];
 
 /// The classes of Scala Native's nativelib that javalib's JDK classes extend, and the JDK classes
 /// they stand for where nativelib is not loaded: the parents of the JDK's class files. javalib's
@@ -36,6 +42,20 @@ pub fn jdk_name(pkg: &str, name: &str) -> Option<(&'static str, String)> {
     let jdk_name =
         if module.is_some() { super::module_class_name(jdk_simple) } else { jdk_simple.to_owned() };
     Some((jdk_pkg, jdk_name))
+}
+
+/// Each nested class's binary name where Scala Native defines it, and its JDK binary name.
+const RENAMED_NESTED: [(&str, &str); 1] =
+    [("java.lang.invoke._VarHandle$AccessMode", "java.lang.invoke.VarHandle$AccessMode")];
+
+/// The JDK binary name of nested class `binary`, if Scala Native defines it under another.
+pub fn jdk_nested_name(binary: &str) -> Option<&'static str> {
+    RENAMED_NESTED.iter().find(|(defined, _)| *defined == binary).map(|(_, jdk)| *jdk)
+}
+
+/// The binary name Scala Native defines nested JDK class `jdk` (binary name) under, if renamed.
+pub fn defined_nested_name(jdk: &str) -> Option<&'static str> {
+    RENAMED_NESTED.iter().find(|(_, j)| *j == jdk).map(|(defined, _)| *defined)
 }
 
 /// The qualified name Scala Native defines JDK class `jdk` under, if it is renamed.
@@ -76,6 +96,25 @@ impl super::Universe {
     /// javalib's sources.
     pub fn set_javalib_sources(&mut self) {
         self.javalib_sources = true;
+        for kept in KEPT_IN_JAVALIB {
+            let Some((pkg, name)) = kept.rsplit_once('.') else { continue };
+            let Some(p) = self.package(pkg) else { continue };
+            let file = format!("{}/{name}.tasty", pkg.replace('.', "/"));
+            for (stem, path) in self.pending.get_mut(&p).into_iter().flatten() {
+                if path.ends_with(&file) {
+                    name.clone_into(stem);
+                }
+            }
+            self.pending_stems.forget(p);
+        }
+    }
+
+    /// Whether top-level `name` of package `pkg` keeps its name though Scala Native defines a JDK
+    /// class under it: javalib's sources are compiled and it is one of `KEPT_IN_JAVALIB`.
+    pub fn keeps_defined_name(&self, pkg: &str, name: &str) -> bool {
+        let class = super::module_name(name).unwrap_or(name);
+        let kept = |k: &&str| k.strip_prefix(pkg).and_then(|n| n.strip_prefix('.')) == Some(class);
+        self.javalib_sources && KEPT_IN_JAVALIB.iter().any(kept)
     }
 
     /// Makes the compile see the JDK 17 API: javalib's members that JDK 17 lacks are left out

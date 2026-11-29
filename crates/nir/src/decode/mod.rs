@@ -1,4 +1,4 @@
-// Derived from Scala Native 0.5.12 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
+// Derived from Scala Native 0.5.13 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
 //   nir/src/main/scala/scala/scalanative/nir/serialization/BinaryDeserializer.scala
 //! Decodes one NIR file into a shared `Pool`; definitions load lazily by offset.
 

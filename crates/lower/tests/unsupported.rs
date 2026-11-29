@@ -305,6 +305,29 @@ const CASES: &[(&str, &str)] = &[
          object O { implicit def v(b: => B): Int = b.n; def h = f\"${B(3)}%d\" }",
         "f interpolation arguments of an unknown implicit view",
     ),
+    (
+        "import java.lang.invoke.MethodHandles\nclass C { @volatile var v = 1 }\n\
+         object O { def h = MethodHandles.lookup().findStaticVarHandle(classOf[C], \"v\", classOf[Int]) }",
+        "static `VarHandle` lookups",
+    ),
+    ("object O { def f(x: Int): Int = scala.scalanative.unsafe.externRedirect(x * 2) }", "`externRedirect`"),
+    (
+        "import scala.scalanative.runtime.Intrinsics.classFieldRawPtr\nclass H\n\
+         object H { @annotation.static var n: Int = 7; def p = classFieldRawPtr(H, \"n\") }",
+        "`classFieldRawPtr` of static field",
+    ),
+    (
+        "import scala.scalanative.unsafe.*\nobject O { def f[T](using Tag[T]): Int = sizeOf[T] }",
+        "`sizeOf` of a type whose layout is given by a `Tag`",
+    ),
+    (
+        "import scala.scalanative.unsafe.*\nobject O { def f[T](using Tag[T]): Int = alignmentOf[CStruct2[Int, T]] }",
+        "`alignmentOf` of a type whose layout is given by a `Tag`",
+    ),
+    (
+        "import scala.scalanative.unsafe.*\nobject O { def f[T](using Tag[T]): Unit = stackalloc[T]() }",
+        "`stackalloc` of a type whose layout is given by a `Tag`",
+    ),
 ];
 
 #[test]

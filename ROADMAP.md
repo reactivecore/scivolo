@@ -133,12 +133,12 @@ slower meanwhile:
    it (`just lib-oracle`), reporting files that differ only in the order of var slots (Scala
    Native takes them from a hash set) as `var-order`; results in docs/conformance.md. The TASTy
    of javalib and clib equals dotty's up to shared trees (`just lib-tasty MODULE`), and
-   `libs/javalib-tasty-0.5.12.jar` is our own pickling. Windows
+   `libs/javalib-tasty-0.5.13.jar` is sbt's (`just javalib-tasty` refuses `VarHandle` accesses, #461). Windows
    is out of scope. Open: the rest of scalalib.
 6. **Startup** (#9): decoded definitions and lowered code in the heap snapshot.
 
 Process notes: each batch is reviewed by a subagent before its MR; `just snapshot-diff programs
-lower` shows worsened tests, which needs `tmp/dotty/3.9.0-0.5.12/results.tsv` from `just
+lower` shows worsened tests, which needs `tmp/dotty/3.9.0-0.5.13/results.tsv` from `just
 dotty-build` and `just dotty-report` in every checkout that runs it; its `lib` oracle compares
 `just lib-compile all`.
 

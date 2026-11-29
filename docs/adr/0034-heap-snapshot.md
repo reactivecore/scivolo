@@ -20,8 +20,11 @@ snapshot whose objects move corrupts every identity-keyed table built during `in
    training the permanent heap keeps filling the region, then falls back to chunks.
 3. **Training set.** What `init` constructs. On restore `init` is not run again: its effects
    that depend on the process (the arguments array, `ExecInfo.filename` and `startTime`) are
-   ported to Rust (`snapshot/start.rs`, for Scala Native 0.5.12; a test fails on another
-   release), and a snapshot without `ExecInfo` is refused. A deny list of environment-reading modules and a classification of every pointer-typed word
+   ported to Rust (`snapshot/start.rs`, for the Scala Native release `INIT_PORTED_FROM`
+   names; a test fails on another release), and a snapshot without `ExecInfo` is refused.
+   Environment-reading modules that `init` constructs only for environment-independent reads,
+   checked per release, are left out and constructed again after the restore; a snapshotted
+   object that refers to one is refused. A deny list of the other environment-reading modules and a classification of every pointer-typed word
    (inside the region, C trampoline or runtime symbol by name, function reference by name,
    small integer) refuse any other snapshot. The walk follows what the VM's tables reach;
    training garbage, such as boxed pointers into ended frame stacks, is copied but not walked.

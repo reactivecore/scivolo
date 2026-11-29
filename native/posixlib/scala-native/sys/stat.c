@@ -1,6 +1,8 @@
 #if defined(SCALANATIVE_COMPILE_ALWAYS) || defined(__SCALANATIVE_POSIX_SYS_STAT)
 #if defined(__unix__) || defined(__unix) || defined(unix) ||                   \
     (defined(__APPLE__) && defined(__MACH__))
+// 64-bit inodes and offsets on 32-bit targets, avoids EOVERFLOW
+#define _FILE_OFFSET_BITS 64
 #include "../types.h"
 #include <sys/stat.h>
 
@@ -44,7 +46,7 @@ void scalanative_stat_init(struct stat *stat,
     my_stat->st_gid = stat->st_gid;
     my_stat->st_size = stat->st_size;
 // see https://linux.die.net/man/2/stat
-#if defined(_BSD_SOURCE) || defined(_SVID_SOURCE) ||                           \
+#if defined(__ANDROID__) || defined(_BSD_SOURCE) || defined(_SVID_SOURCE) ||   \
     defined(_POSIX_C_SOURCE) && _POSIX_C_SOURCE >= 200809L ||                  \
     defined(_XOPEN_SOURCE) && _XOPEN_SOURCE >= 700
     my_stat->st_atim = stat->st_atim;

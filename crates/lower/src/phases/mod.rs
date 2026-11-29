@@ -168,6 +168,7 @@ mod uninitialized_defs;
 mod unit_index;
 mod value_classes;
 mod value_members;
+mod var_handle_interop;
 mod varargs_forwarders;
 mod vc_elide;
 pub(crate) mod walk;

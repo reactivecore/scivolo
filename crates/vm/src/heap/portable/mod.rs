@@ -6,7 +6,7 @@
 mod chunks;
 mod mark;
 
-use super::{GcIds, Heap, ThreadRoots, write};
+use super::{Heap, ThreadRoots, write};
 use crate::layout::{ARRAY_HEADER, ARRAY_LENGTH, ARRAY_STRIDE};
 use chunks::{CHUNK, Chunks, GRANULE, Span};
 use std::collections::BTreeMap;
@@ -133,9 +133,6 @@ impl Collector {
 }
 
 impl Heap {
-    /// Ignores `ids`: the collector tells objects apart by its own records.
-    pub fn set_ids(&self, _ids: &GcIds) {}
-
     /// Makes collections scan the frame stacks of `threads`, whose bounds stay in place until
     /// the next call.
     pub fn set_threads(&mut self, threads: &[ThreadRoots]) {

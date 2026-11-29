@@ -26,6 +26,13 @@ struct PendingStems {
     package_objects: u32,
 }
 
+impl Stems {
+    /// Drops the stems of package `pkg`'s pending files, built again on its next lookup.
+    pub fn forget(&mut self, pkg: SymbolId) {
+        self.packages.remove(&pkg);
+    }
+}
+
 impl PendingStems {
     fn add(&mut self, (id, stem): (NameId, &str), n: i32) {
         let count = self.counts.entry(id).or_default();

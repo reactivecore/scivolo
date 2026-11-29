@@ -1,27 +1,20 @@
-// What Scala Native's linker emits for Immix, provided by scivolo at run time instead.
+// What Scala Native's linker and runtime provide for Immix, provided by scivolo at run time instead.
 
 #include <stddef.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include "nativeThreadTLS.h"
 #include "immix/MutatorThread.h"
 #include "immix/State.h"
+#include "shared/GCHooks.h"
 
 void scalanative_GC_init(void);
+void Heap_exitWithOutOfMemory(const char *details);
 
 SN_ThreadLocal ThreadInfo currentThreadInfo;
 
-int __object_array_id = -1;
-int __blob_array_id = -1;
-int __array_ids_min = 1;
-int __array_ids_max = 0;
-int __boxed_ptr_id = -1;
-int __weak_ref_ids_min = 1;
-int __weak_ref_ids_max = 0;
-int __weak_ref_field_offset = -1;
-
-// The VM keeps modules in its permanent heap, a GC root range, so this table stays empty.
-void *__modules = NULL;
-int __modules_size = 0;
+// Weak: the VM answers this call itself.
+__attribute__((weak)) ThreadInfo *scalanative_currentThreadInfo(void) { return &currentThreadInfo; }
 
 // Roots of each green thread: `frames` points to its frame stack's [low end, top]; [low, high)
 // is its native stack while suspended, empty while running.
@@ -33,43 +26,64 @@ typedef struct {
 ScivoloThreadRoots *scivolo_threads = NULL;
 int scivolo_threads_count = 0;
 
-typedef struct {
-    int object_array, blob_array, arrays_min, arrays_max, boxed_ptr;
-    int weak_refs_min, weak_refs_max, weak_referent_offset;
-} GcIds;
-
-void scivolo_GC_set_ids(const GcIds *ids) {
-    __object_array_id = ids->object_array;
-    __blob_array_id = ids->blob_array;
-    __array_ids_min = ids->arrays_min;
-    __array_ids_max = ids->arrays_max;
-    __boxed_ptr_id = ids->boxed_ptr;
-    __weak_ref_ids_min = ids->weak_refs_min;
-    __weak_ref_ids_max = ids->weak_refs_max;
-    __weak_ref_field_offset = ids->weak_referent_offset;
-}
-
 void scivolo_GC_set_threads(ScivoloThreadRoots *threads, int count) {
     scivolo_threads = threads;
     scivolo_threads_count = count;
 }
 
-// Makes the collector scan the calling code's native stack up to `high`, within [low, high).
-void scivolo_GC_switch_stack(void *low, void *high) {
+// Scans each green thread's frame stack and, while it is suspended, its native stack.
+static void scivolo_scan_threads(void *data, GC_ScanRangeFn *scan, void *ctx) {
+    for (int i = 0; i < scivolo_threads_count; i++) {
+        ScivoloThreadRoots *t = &scivolo_threads[i];
+        if (t->frames != NULL) {
+            scan(ctx, (void *)t->frames[0], (void *)t->frames[1]);
+        }
+        if (t->high > t->low) {
+            scan(ctx, (void *)t->low, (void *)t->high);
+        }
+    }
+}
+
+// Makes the thread's stack [low, high).
+static void scivolo_set_stack(void *low, void *high) {
     currentThreadInfo.stackTop = low;
     currentThreadInfo.stackBottom = high;
+    currentThreadInfo.stackSize = (char *)high - (char *)low;
+    currentThreadInfo.maxStackSize = currentThreadInfo.stackSize;
+}
+
+// Makes the collector scan the calling code's native stack up to `high`, within [low, high).
+void scivolo_GC_switch_stack(void *low, void *high) {
+    scivolo_set_stack(low, high);
     currentMutatorThread->stackBottom = (word_t **)high;
 }
 
-// Starts the collector on the calling thread, whose stack spans [low, high).
+// Starts the collector on the calling thread, whose stack spans [low, high), marked
+// initialized for the collector to report cleared weak references.
 void scivolo_GC_init(void *low, void *high) {
-    currentThreadInfo.stackTop = low;
-    currentThreadInfo.stackBottom = high;
+    scivolo_set_stack(low, high);
     currentThreadInfo.isMainThread = true;
+    currentThreadInfo.isInitialized = true;
     scalanative_GC_init();
+    if (!scalanative_GC_add_root_provider(scivolo_scan_threads, NULL)) {
+        abort();
+    }
 }
 
 void StackTrace_PrintStackTrace(void) {}
+
+// The VM installs no stack overflow guards, so a thread ending has none to remove. Weak, as
+// the definitions below: a native executable links its own.
+__attribute__((weak)) void scalanative_StackOverflowGuards_close(void) {}
+
+// The VM cannot throw from inside an allocation: an exhausted heap ends the program.
+__attribute__((weak)) void *scalanative_createOutOfMemoryError(void) { return NULL; }
+
+__attribute__((weak)) void scalanative_throw(void *obj) { Heap_exitWithOutOfMemory("allocation"); }
+
+__attribute__((weak)) void scalanative_throwOutOfMemoryErrorFallback(void) {
+    Heap_exitWithOutOfMemory("allocation");
+}
 
 void scalanative_GC_set_weak_references_collected_callback(void (*callback)(void));
 

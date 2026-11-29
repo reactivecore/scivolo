@@ -12,9 +12,9 @@ fn run() -> Result<(), String> {
     let walk = vm.snapshot_walk()?;
     assert!(walk.objects > 400 && walk.bytes > 60_000, "{walk:?}");
     assert!(vm.snapshot_file()?.len() > walk.bytes);
-    vm.eval_module("java.lang.SystemProperties$").map_err(|e| e.to_string())?;
+    vm.eval_module("java.lang.Runtime$").map_err(|e| e.to_string())?;
     let denied = vm.snapshot_walk().unwrap_err();
-    assert_eq!(denied, "module java.lang.SystemProperties$ depends on the environment");
+    assert_eq!(denied, "module java.lang.Runtime$ depends on the environment");
     Ok(())
 }
 

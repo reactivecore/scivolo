@@ -5,9 +5,10 @@
 #include <string.h>
 #include "LargeAllocator.h"
 #include "immix_commix/utils/MathUtils.h"
-#include "Object.h"
+#include "immix_commix/Object.h"
 #include "immix/State.h"
 #include "immix_commix/headers/ObjectHeader.h"
+#include "immix_commix/References.h"
 
 inline static int LargeAllocator_sizeToLinkedListIndex(size_t size) {
     assert(size >= MIN_BLOCK_SIZE);
@@ -24,6 +25,8 @@ Chunk *LargeAllocator_chunkAddOffset(Chunk *chunk, size_t words) {
 void LargeAllocator_freeListAddBlockLast(FreeList *freeList, Chunk *chunk) {
     if (freeList->first == NULL) {
         freeList->first = chunk;
+    } else {
+        freeList->last->next = chunk;
     }
     freeList->last = chunk;
     chunk->next = NULL;
@@ -50,6 +53,7 @@ void LargeAllocator_freeListInit(FreeList *freeList) {
 void LargeAllocator_Init(LargeAllocator *allocator,
                          BlockAllocator *blockAllocator, Bytemap *bytemap,
                          word_t *blockMetaStart, word_t *heapStart) {
+    allocator->reservedChunk = NULL;
     allocator->heapStart = heapStart;
     allocator->blockMetaStart = blockMetaStart;
     allocator->bytemap = bytemap;
@@ -59,6 +63,8 @@ void LargeAllocator_Init(LargeAllocator *allocator,
         LargeAllocator_freeListInit(&allocator->freeLists[i]);
     }
 }
+
+uint64_t LargeAllocator_sweptFreeBytes = 0;
 
 void LargeAllocator_AddChunk(LargeAllocator *allocator, Chunk *chunk,
                              size_t total_block_size) {
@@ -91,8 +97,8 @@ static inline Chunk *LargeAllocator_getChunkForSize(LargeAllocator *allocator,
     return NULL;
 }
 
-word_t *LargeAllocator_tryAlloc(LargeAllocator *allocator,
-                                size_t requestedBlockSize) {
+static Chunk *LargeAllocator_getChunk(LargeAllocator *allocator,
+                                      size_t requestedBlockSize) {
     size_t actualBlockSize =
         MathUtils_RoundToNextMultiple(requestedBlockSize, MIN_BLOCK_SIZE);
 
@@ -115,9 +121,54 @@ word_t *LargeAllocator_tryAlloc(LargeAllocator *allocator,
         }
     }
 
-    if (chunk == NULL) {
-        return NULL;
+    return chunk;
+}
+
+bool LargeAllocator_ReserveRecycled(LargeAllocator *allocator, size_t size) {
+    size_t actualSize = MathUtils_RoundToNextMultiple(size, MIN_BLOCK_SIZE);
+    if (actualSize >= BLOCK_TOTAL_SIZE)
+        return false;
+    MutatorThreads_foreach(mutatorThreads, node) {
+        Chunk *chunk = LargeAllocator_getChunkForSize(
+            &node->value->largeAllocator, actualSize);
+        if (chunk != NULL) {
+            ObjectMeta_SetPlaceholder(
+                Bytemap_Get(allocator->bytemap, (word_t *)chunk));
+            allocator->reservedChunk = chunk;
+            return true;
+        }
     }
+    return false;
+}
+
+bool LargeAllocator_Reserve(LargeAllocator *allocator, size_t size) {
+    if (allocator->reservedChunk != NULL)
+        return allocator->reservedChunk->size >=
+               MathUtils_RoundToNextMultiple(size, MIN_BLOCK_SIZE);
+    Chunk *chunk = LargeAllocator_getChunk(allocator, size);
+    if (chunk == NULL)
+        return false;
+    // A weak-reference callback can collect again before the caller consumes
+    // this reservation. Keep it recognizable as free storage during sweep.
+    ObjectMeta_SetPlaceholder(Bytemap_Get(allocator->bytemap, (word_t *)chunk));
+    allocator->reservedChunk = chunk;
+    return true;
+}
+
+word_t *LargeAllocator_tryAlloc(LargeAllocator *allocator, size_t size) {
+    size_t actualBlockSize =
+        MathUtils_RoundToNextMultiple(size, MIN_BLOCK_SIZE);
+    Chunk *chunk = allocator->reservedChunk;
+    // A GC callback may allocate before the failed request retries. Reusing
+    // its reservation must still leave a sub-block tail; larger remainders
+    // cannot be stored in the chunk free lists or described by this extent.
+    if (chunk != NULL && chunk->size >= actualBlockSize &&
+        chunk->size - actualBlockSize < BLOCK_TOTAL_SIZE)
+        allocator->reservedChunk = NULL;
+    else
+        chunk = LargeAllocator_getChunk(allocator, size);
+    if (chunk == NULL)
+        return NULL;
 
     size_t chunkSize = chunk->size;
     assert(chunkSize >= MIN_BLOCK_SIZE);
@@ -141,6 +192,7 @@ word_t *LargeAllocator_tryAlloc(LargeAllocator *allocator,
 }
 
 void LargeAllocator_Clear(LargeAllocator *allocator) {
+    allocator->reservedChunk = NULL;
     for (int i = 0; i < FREE_LIST_COUNT; i++) {
         LargeAllocator_freeListInit(&allocator->freeLists[i]);
     }
@@ -192,6 +244,7 @@ void LargeAllocator_Sweep(LargeAllocator *allocator, BlockMeta *blockMeta,
                 size_t currentSize = (current - chunkStart) * WORD_SIZE;
                 LargeAllocator_AddChunk(allocator, (Chunk *)chunkStart,
                                         currentSize);
+                LargeAllocator_sweptFreeBytes += currentSize;
                 chunkStart = NULL;
             }
         }
@@ -207,34 +260,43 @@ void LargeAllocator_Sweep(LargeAllocator *allocator, BlockMeta *blockMeta,
     } else if (chunkStart != NULL) {
         size_t currentSize = (current - chunkStart) * WORD_SIZE;
         LargeAllocator_AddChunk(allocator, (Chunk *)chunkStart, currentSize);
+        LargeAllocator_sweptFreeBytes += currentSize;
     }
 }
 
-word_t *LargeAllocator_Alloc(Heap *heap, uint32_t size) {
+word_t *LargeAllocator_Alloc(Heap *heap, size_t size) {
     assert(size % ALLOCATION_ALIGNMENT == 0);
     assert(size >= MIN_BLOCK_SIZE);
-    LargeAllocator *largeAllocator = &currentMutatorThread->largeAllocator;
-    word_t *object = LargeAllocator_tryAlloc(largeAllocator, size);
-    if (object != NULL) {
-    done:
-        assert(object != NULL);
-        assert(Heap_IsWordInHeap(heap, (word_t *)object));
-        return object;
+    // Larger than the heap can grow, and its block count may not even fit in
+    // 32 bits: only an OutOfMemoryError remains, allocated in the emergency
+    // block. Soft referents are cleared before it, as before any such error;
+    // the collection also refills the emergency block after an earlier error
+    // took it, otherwise the error would be the preallocated fallback, without
+    // a stack trace of its own.
+    if (size > heap->maxHeapSize) {
+        // Retried: a call that loses the race to an ordinary collection by
+        // another thread only waits for it
+        uint64_t clearings = References_SoftClearings();
+        while (References_SoftClearings() == clearings)
+            Heap_Collect(heap, &stack, true);
+        Heap_ThrowOutOfMemory(heap);
     }
-
-    Heap_Collect(heap, &stack);
-
-    object = LargeAllocator_tryAlloc(largeAllocator, size);
-    if (object != NULL)
-        goto done;
-
-    size_t increment = MathUtils_DivAndRoundUp(size, BLOCK_TOTAL_SIZE);
-    uint32_t pow2increment = 1U << MathUtils_Log2Ceil(increment);
-    Heap_Grow(heap, pow2increment);
-
-    object = LargeAllocator_tryAlloc(largeAllocator, size);
-
-    goto done;
+    LargeAllocator *largeAllocator = &currentMutatorThread->largeAllocator;
+    do {
+        uint64_t generation = atomic_load_explicit(&heap->collectionGeneration,
+                                                   memory_order_acquire);
+        word_t *object = LargeAllocator_tryAlloc(largeAllocator, size);
+        if (object != NULL) {
+            assert(Heap_IsWordInHeap(heap, object));
+            largeAllocator->blocksTaken++;
+            return object;
+        }
+        // Asking counts as allocating, as in Allocator_allocSlow.
+        largeAllocator->blocksTaken++;
+        if (!Heap_RecoverAllocation(heap, size, generation))
+            Heap_ThrowOutOfMemory(heap);
+    } while (true);
+    return NULL; // unreachable
 }
 
 #endif

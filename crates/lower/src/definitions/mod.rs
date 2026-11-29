@@ -4,10 +4,12 @@
 mod case_classes;
 mod defined;
 mod equality;
+mod field_updaters;
 mod interfaces;
 mod known;
 mod lazy_vals;
 mod monitors;
+mod native_var_handles;
 mod partial_functions;
 mod patmat;
 mod primitives;
@@ -21,14 +23,16 @@ pub use case_classes::CaseClasses;
 pub use defined::symbol;
 use defined::{java_class, java_static};
 pub use equality::Equality;
+pub use field_updaters::{FieldPtr, FieldUpdaters};
 pub use interfaces::{procedure, specialized, specialized_applies, specialized_apply};
 pub use known::Known;
 pub use lazy_vals::{LazyVals, NativeCas, VarHandles};
 pub use monitors::Monitors;
 use names::nme;
+pub use native_var_handles::NativeVarHandles;
 pub use partial_functions::PartialFunctions;
 pub use patmat::Patmat;
-pub use primitives::{Primitive, boxed_class, primitive_class_name};
+pub use primitives::{PRIMITIVES, Primitive, boxed_class, primitive_class_name};
 pub use refs::{Ref, ref_class};
 pub use resolved::Serialization;
 pub use sequences::Sequences;
@@ -71,6 +75,8 @@ pub struct Definitions {
     lazy_vals: Option<LazyVals>,
     native_cas: Option<NativeCas>,
     var_handles: Option<VarHandles>,
+    native_var_handles: Option<NativeVarHandles>,
+    field_updaters: Option<FieldUpdaters>,
     monitors: Option<Monitors>,
     sequences: Option<Sequences>,
     serialization: Option<Serialization>,
@@ -114,6 +120,8 @@ impl Definitions {
             lazy_vals: None,
             native_cas: None,
             var_handles: None,
+            native_var_handles: None,
+            field_updaters: None,
             monitors: None,
             sequences: None,
             serialization: None,

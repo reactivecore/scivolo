@@ -268,3 +268,6 @@ localobjectlazy
 shapelessgeneric
 localclassnames
 localcompanionlazy
+negzeroarrays
+catchfinally
+fieldvarhandles

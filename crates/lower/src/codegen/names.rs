@@ -1,4 +1,4 @@
-// Derived from Scala Native 0.5.12 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
+// Derived from Scala Native 0.5.13 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
 //   nscplugin/src/main/scala-3/scala/scalanative/nscplugin/NirGenName.scala
 //! NIR names of classes, modules and methods (nscplugin's `NirGenName`).
 
@@ -11,7 +11,8 @@ use tasty::tags::{ENUM, MACRO, PRIVATE, PROTECTED, STATIC};
 use tasty::{SymbolId, encode, module_class_name, module_name};
 
 /// Classes Scala Native defines under another name, and `Nothing` and `Null`.
-const MAPPED: [(&str, &str); 11] = [
+const MAPPED: [(&str, &str); 12] = [
+    ("java.lang.invoke._VarHandle", "java.lang.invoke.VarHandle"),
     ("scala.scalanative.runtime._Class", "java.lang.Class"),
     ("scala.scalanative.runtime._Object", "java.lang.Object"),
     ("java.lang._Cloneable", "java.lang.Cloneable"),
@@ -24,6 +25,11 @@ const MAPPED: [(&str, &str); 11] = [
     ("scala.Nothing", "scala.runtime.Nothing$"),
     ("scala.Null", "scala.runtime.Null$"),
 ];
+
+/// Objects javalib defines whose class nativelib also has as a Java class of static methods,
+/// which dotty sees outside javalib's build: their methods are called as static forwarders.
+const STUB_OBJECTS: [&str; 2] =
+    ["scala.scalanative.runtime.AtomicFieldUpdater$", "scala.scalanative.runtime.VarHandle$"];
 
 /// Binary class name `name` as Scala Native defines it.
 pub fn mapped(name: &str) -> String {
@@ -84,6 +90,13 @@ impl Gen<'_, '_> {
             }
         };
         self.pool.member(owner, &sig)
+    }
+
+    /// Whether `sym` is a method of an object of `STUB_OBJECTS`, outside javalib's build.
+    pub fn is_stub_static(&self, sym: SymbolId) -> bool {
+        let owner = self.l.u.symbol(sym).owner;
+        !self.l.u.javalib_sources()
+            && owner.is_some_and(|o| STUB_OBJECTS.contains(&self.l.u.full_name(o).as_str()))
     }
 
     /// The name of the static forwarder or static method `m`, in `explicit_owner` if that

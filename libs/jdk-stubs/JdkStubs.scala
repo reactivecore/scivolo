@@ -86,13 +86,64 @@ package java.lang.invoke {
     def getCapturedArgCount(): Int = 0
     def getCapturedArg(i: Int): Object = null
   }
-  abstract class VarHandle
+  abstract class VarHandle {
+    @native def get(args: Object*): Object
+    @native def set(args: Object*): Unit
+    @native def getVolatile(args: Object*): Object
+    @native def setVolatile(args: Object*): Unit
+    @native def getAcquire(args: Object*): Object
+    @native def setRelease(args: Object*): Unit
+    @native def getOpaque(args: Object*): Object
+    @native def setOpaque(args: Object*): Unit
+    @native def compareAndSet(args: Object*): Boolean
+    @native def compareAndExchange(args: Object*): Object
+    @native def compareAndExchangeAcquire(args: Object*): Object
+    @native def compareAndExchangeRelease(args: Object*): Object
+    @native def weakCompareAndSetPlain(args: Object*): Boolean
+    @native def weakCompareAndSet(args: Object*): Boolean
+    @native def weakCompareAndSetAcquire(args: Object*): Boolean
+    @native def weakCompareAndSetRelease(args: Object*): Boolean
+    @native def getAndSet(args: Object*): Object
+    @native def getAndSetAcquire(args: Object*): Object
+    @native def getAndSetRelease(args: Object*): Object
+    @native def getAndAdd(args: Object*): Object
+    @native def getAndAddAcquire(args: Object*): Object
+    @native def getAndAddRelease(args: Object*): Object
+    @native def getAndBitwiseOr(args: Object*): Object
+    @native def getAndBitwiseOrRelease(args: Object*): Object
+    @native def getAndBitwiseOrAcquire(args: Object*): Object
+    @native def getAndBitwiseAnd(args: Object*): Object
+    @native def getAndBitwiseAndRelease(args: Object*): Object
+    @native def getAndBitwiseAndAcquire(args: Object*): Object
+    @native def getAndBitwiseXor(args: Object*): Object
+    @native def getAndBitwiseXorRelease(args: Object*): Object
+    @native def getAndBitwiseXorAcquire(args: Object*): Object
+  }
+  object VarHandle {
+    final class VarHandleDesc
+    @static def fullFence(): Unit = ()
+    @static def acquireFence(): Unit = ()
+    @static def releaseFence(): Unit = ()
+    @static def loadLoadFence(): Unit = ()
+    @static def storeStoreFence(): Unit = ()
+  }
 }
 
 package scala.runtime {
   final class MethodHandleConstants
   object MethodHandleConstants {
     @static val LAMBDA_DESERIALIZE_DESERIALIZE_LAMBDA: java.lang.invoke.MethodHandle = null
+  }
+  final class BoxesRunTime
+  object BoxesRunTime {
+    @static def boxToBoolean(b: Boolean): java.lang.Boolean = null
+    @static def boxToByte(b: Byte): java.lang.Byte = null
+    @static def boxToCharacter(c: Char): java.lang.Character = null
+    @static def boxToDouble(d: Double): java.lang.Double = null
+    @static def boxToFloat(f: Float): java.lang.Float = null
+    @static def boxToInteger(i: Int): java.lang.Integer = null
+    @static def boxToLong(l: Long): java.lang.Long = null
+    @static def boxToShort(s: Short): java.lang.Short = null
   }
 }
 
@@ -147,6 +198,7 @@ package java.time {
   final class Duration private () {
     def getSeconds(): Long = 0L
     def getNano(): Int = 0
+    def toNanos(): Long = 0L
   }
 
   object Duration {

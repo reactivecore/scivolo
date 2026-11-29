@@ -8,7 +8,7 @@ MODULE, Coursier fetches its published jar, `-sources.jar` and the jars it depen
 org.scala-lang and org.scala-native); each `.scala` file of the sources is compiled on its own by
 `scivolo-aot -d` against the TASTy of those jars into tmp/srclib/LIBRARY/MODULE/out/FILE/. Each
 NIR file written is compared, as lib-compile.py compares them, with two oracles: the published
-jar's (`published`) and the sources compiled by scala-cli with Scala 3.9.0 and Scala Native 0.5.12
+jar's (`published`) and the sources compiled by scala-cli with Scala 3.9.0 and Scala Native 0.5.13
 against the published jar, for the sources it lacks (`scala-cli`). A NIR file that differs from
 `scala-cli` is compared again with its source compiled alone by scala-cli (`scala-cli-file`).
 MODULE/MODULE.jar is the
@@ -44,7 +44,7 @@ LIBRARIES = {
     "fastparse": (["com.lihaoyi:fastparse_native0.5_3:3.1.1"], ["fastparse", "fastparsews"]),
     "os-lib": (["com.lihaoyi:os-lib_native0.5_3:0.11.9-M8"], ["oslib", "Lh24oslib"]),
 }
-SCALA, NATIVE = "3.9.0", "0.5.12"
+SCALA, NATIVE = "3.9.0", "0.5.13"
 TIMEOUT = 120
 
 

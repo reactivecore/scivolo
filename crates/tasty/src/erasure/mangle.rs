@@ -1,6 +1,6 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/core/TypeErasure.scala
-// Derived from Scala Native 0.5.12 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
+// Derived from Scala Native 0.5.13 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
 //   nir/src/main/scala/scala/scalanative/nir/Mangle.scala
 //   nscplugin/src/main/scala-3/scala/scalanative/nscplugin/NirGenName.scala
 //! Scala Native's mangled member names (`nir/Mangle.scala`, nscplugin's `NirGenName`) of

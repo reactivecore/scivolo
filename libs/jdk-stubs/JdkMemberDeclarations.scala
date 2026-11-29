@@ -200,6 +200,42 @@ package java.util.concurrent {
   }
 }
 
+package java.lang.invoke {
+  abstract class _VarHandle {
+    @native def get(args: Object*): Object
+    @native def set(args: Object*): Unit
+    @native def getVolatile(args: Object*): Object
+    @native def setVolatile(args: Object*): Unit
+    @native def getAcquire(args: Object*): Object
+    @native def setRelease(args: Object*): Unit
+    @native def getOpaque(args: Object*): Object
+    @native def setOpaque(args: Object*): Unit
+    @native def compareAndSet(args: Object*): scala.Boolean
+    @native def compareAndExchange(args: Object*): Object
+    @native def compareAndExchangeAcquire(args: Object*): Object
+    @native def compareAndExchangeRelease(args: Object*): Object
+    @native def weakCompareAndSetPlain(args: Object*): scala.Boolean
+    @native def weakCompareAndSet(args: Object*): scala.Boolean
+    @native def weakCompareAndSetAcquire(args: Object*): scala.Boolean
+    @native def weakCompareAndSetRelease(args: Object*): scala.Boolean
+    @native def getAndSet(args: Object*): Object
+    @native def getAndSetAcquire(args: Object*): Object
+    @native def getAndSetRelease(args: Object*): Object
+    @native def getAndAdd(args: Object*): Object
+    @native def getAndAddAcquire(args: Object*): Object
+    @native def getAndAddRelease(args: Object*): Object
+    @native def getAndBitwiseOr(args: Object*): Object
+    @native def getAndBitwiseOrRelease(args: Object*): Object
+    @native def getAndBitwiseOrAcquire(args: Object*): Object
+    @native def getAndBitwiseAnd(args: Object*): Object
+    @native def getAndBitwiseAndRelease(args: Object*): Object
+    @native def getAndBitwiseAndAcquire(args: Object*): Object
+    @native def getAndBitwiseXor(args: Object*): Object
+    @native def getAndBitwiseXorRelease(args: Object*): Object
+    @native def getAndBitwiseXorAcquire(args: Object*): Object
+  }
+}
+
 package scala.scalanative.runtime {
   final class _Class[T] {
     def getCanonicalName(): String = null
