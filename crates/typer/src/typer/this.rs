@@ -27,14 +27,15 @@ impl Typer<'_> {
     }
 
     /// The class `this` refers to in `owner`: the enclosing class, or the class enclosing that
-    /// one in its parent calls, which the primary constructor owns (dotty's `superCallContext`).
-    fn this_class(&self, owner: SymbolId) -> Option<SymbolId> {
+    /// one in its parent calls, which the primary constructor owns (dotty's `superCallContext`),
+    /// never the refinement of a polymorphic function type (dotty's `qualifyingClass`).
+    fn this_class(&mut self, owner: SymbolId) -> Option<SymbolId> {
         let mut o = Some(owner);
         while let Some(s) = o {
-            let sym = self.u.symbol(s);
-            if sym.kind == Kind::Class {
+            if self.u.symbol(s).kind == Kind::Class && !self.is_poly_function_refinement(s) {
                 return Some(s);
             }
+            let sym = self.u.symbol(s);
             if let Some(c) = sym.owner
                 && self.syms.primary_ctors.get(&c) == Some(&s)
             {

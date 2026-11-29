@@ -246,7 +246,8 @@ impl<'a> Cmp<'a> {
         self.frozen || self.vars.frozen()
     }
 
-    /// `a <: b` (dotty's `recur`).
+    /// `a <: b` (dotty's `recur`); a comparison that fails leaves the constraint and the GADT
+    /// constraint as they were.
     pub fn recur(&mut self, a: TypeId, b: TypeId) -> bool {
         if a == b {
             return true;
@@ -259,10 +260,21 @@ impl<'a> Cmp<'a> {
             return false;
         }
         self.depth += 1;
-        let result = self.first_try(a, b);
+        let result = self.restored_unless(|c| c.first_try(a, b));
         self.depth -= 1;
         if watched {
             self.pending.remove(&(a, b));
+        }
+        result
+    }
+
+    /// Runs `op`; if it fails, restores the constraint and the GADT constraint it changed.
+    pub fn restored_unless(&mut self, op: impl FnOnce(&mut Self) -> bool) -> bool {
+        let (mark, gadt_mark) = (self.vars.mark(), self.u.gadt().mark());
+        let result = op(self);
+        if !result {
+            self.vars.rollback(mark);
+            self.u.gadt_mut().rollback(gadt_mark);
         }
         result
     }
