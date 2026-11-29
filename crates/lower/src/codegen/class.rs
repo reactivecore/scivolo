@@ -49,14 +49,11 @@ impl Gen<'_, '_> {
             DefnKind::Class { parent: self.class_parent(sym), traits }
         };
         self.defns.push(Defn { name, attrs, pos, kind });
-        if self.is_object_class(sym) {
-            self.gen_lazy_handle_fields(sym, pos)?;
-        }
-        self.gen_lazy_handle_accessors(sym, pos)?;
         let Tree::TypeDef { rhs: template, .. } = *self.l.tpd.tree(td) else {
             unreachable!("a class definition")
         };
-        self.gen_class_fields(sym, template, pos);
+        self.gen_lazy_handle_accessors(sym, pos)?;
+        self.gen_class_fields(sym, template, pos)?;
         self.gen_companion_static_fields(sym, pos);
         self.lambdas = 0;
         self.gen_methods(td)?;

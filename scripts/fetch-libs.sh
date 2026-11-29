@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Downloads the library jars the VM loads (Scala Native's) and the frontend reads (the Scala
 # standard library's TASTy), the standard library's sources (`just lib-compile scalalib`) and the
-# Scala.js libraries scivolo-js links against, from Maven Central into ref/libs and checks their
-# sha256.
+# Scala.js libraries scivolo-js links against (and the 1.22.0 ones crates/sjsir's round trip
+# reads), from Maven Central into ref/libs and checks their sha256.
 set -euo pipefail
 dir=$(cd "$(dirname "$0")/.." && pwd)/ref/libs
 mkdir -p "$dir"
@@ -31,9 +31,11 @@ b05fe9855ca50ac60854de6700f518e031df76c85021727505dab660d8757886 org/scala-nativ
 93d310e6cfa45f65e4f099c5d3369879f6b83ad12db2c8bd219df5b961aefb1d org/scala-native/test-interface-sbt-defs_native0.5_3/0.5.12/test-interface-sbt-defs_native0.5_3-0.5.12.jar
 b844bf6fb3080c73df6b9c523b7a69b9ef4a980bb15e5c37c35443d1d0b0e0cd org/scala-lang/scala-library/3.9.0/scala-library-3.9.0.jar
 6a1405c0b617e51f02a22ff63d6df1e572ab49c158e2aa9bccd0327d1a4ec1cc org/scala-lang/scala-library/3.9.0/scala-library-3.9.0-sources.jar
-aedc43bf2c51e66bc6c6ff2bd5ab0a7829788b6b601ca7271b0cf79cf5fb9caf org/scala-js/scalajs-javalib/1.22.0/scalajs-javalib-1.22.0.jar
+c79eb3cecabac4b6a04ea38c97049f655ab717ee6a8a0dfdae93e52203b95756 org/scala-js/scalajs-javalib/1.23.0/scalajs-javalib-1.23.0.jar
 1a455701f5683d3bf7c509ebd80bc8f08f882fe478a9be1a87d6b65dea0642c2 org/scala-js/scalajs-scalalib_2.13/3.9.0/scalajs-scalalib_2.13-3.9.0.jar
+1af50dc3a89e8b6d564a0bf87f65bcecbb6547a64bf2df4eb6713d43bef38482 org/scala-js/scalajs-library_2.13/1.23.0/scalajs-library_2.13-1.23.0.jar
+04a107dae523ef0d8924c6769bd34b6a0f97433c7b586925b7475c60b104d720 org/scala-js/scalajs-junit-test-runtime_2.13/1.23.0/scalajs-junit-test-runtime_2.13-1.23.0.jar
+47734f950e92ccfb51ec6383ff7e86e8b24a0be290d1e7c244ea0ef1693c2b36 org/scala-js/scalajs-test-interface_2.13/1.23.0/scalajs-test-interface_2.13-1.23.0.jar
+aedc43bf2c51e66bc6c6ff2bd5ab0a7829788b6b601ca7271b0cf79cf5fb9caf org/scala-js/scalajs-javalib/1.22.0/scalajs-javalib-1.22.0.jar
 b2d2299545962a3b8ae9e9e04dcc2a158a6ee3fbae9117ef3348a118a5192ede org/scala-js/scalajs-library_2.13/1.22.0/scalajs-library_2.13-1.22.0.jar
-4823055406f73c3789dfa4e4c8b47d7567049d6c517aa827a7a917a1197cd26b org/scala-js/scalajs-junit-test-runtime_2.13/1.22.0/scalajs-junit-test-runtime_2.13-1.22.0.jar
-869d35c00df9e342d8305d9a9c41bc0ac19c405f8f50ed3213c3a76c952c07dc org/scala-js/scalajs-test-interface_2.13/1.22.0/scalajs-test-interface_2.13-1.22.0.jar
 EOF

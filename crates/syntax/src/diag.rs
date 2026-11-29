@@ -144,6 +144,11 @@ impl Diagnostics {
         self.items.push(Diagnostic { level, start, end, offset, message, id, incomplete, logged });
     }
 
+    /// Puts copies of `earlier` before these diagnostics.
+    pub fn preceded_by(&mut self, earlier: &Diagnostics) {
+        self.items.splice(0..0, earlier.items.iter().cloned());
+    }
+
     pub fn has_errors(&self) -> bool {
         self.items.iter().any(|d| d.level == Level::Error)
     }

@@ -266,6 +266,8 @@ pub struct Lower<'a> {
     /// The object classes `FirstTransform` moved after their companion classes, with their spans
     /// and the end of that class.
     moved_classes: Vec<(SymbolId, Span, syntax::source::Offset)>,
+    /// The packages whose top-level definitions dotty's `Desugar` moves into a package object.
+    package_layouts: Vec<phases::package_order::PackageLayout>,
     /// `-Yexplicit-nulls`.
     explicit_nulls: bool,
     /// Not `-Xmixin-force-forwarders:false`.
@@ -482,6 +484,7 @@ impl<'a> Lower<'a> {
             tail_vars: FxHashMap::default(),
             tail_locals: FxHashSet::default(),
             moved_classes: Vec::new(),
+            package_layouts: Vec::new(),
             explicit_nulls: false,
             force_forwarders: true,
             compact_annotations: Vec::new(),

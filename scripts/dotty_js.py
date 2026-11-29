@@ -22,7 +22,9 @@ from dotty_sources import OTHER_COMPILER, ROOT, SCALA, lines, run, shared, tests
 
 WORK = ROOT / "tmp/js/dotty"
 SCIVOLO_JS = ROOT / "target/release/scivolo-js"
-SCALAJS = "1.22.0"
+SCALAJS = "1.23.0"
+# The scala-js-cli scala-cli 1.14.0 loads for `--js`: it finds none of 1.23.0.
+SCALAJS_CLI = "1.22.0"
 JOBS = max(2, (os.cpu_count() or 4) // 2)
 TIMEOUT = int(os.environ.get("SCIVOLO_TIMEOUT", "60"))
 # vulpix's `testPlatform` of Scala.js: a test's `NAME.scala-js.check` comes before its `NAME.check`.
@@ -64,6 +66,7 @@ def earlier(name, groups, out):
     for i, sources in enumerate(groups[:-1]):
         cp = ["--extra-jars", str(out)] if i else []
         cmd = ["scala-cli", "--power", "compile", "--quiet", "--server=false", "--js", "--js-version", SCALAJS,
+               "--js-cli-version", SCALAJS_CLI,
                "--scala", SCALA, "--workspace", str(WORK / "ws" / name), *cp, "-d", str(out), *map(str, sources)]
         code, stdout, stderr = run(cmd, TIMEOUT * 3)
         if code != 0:

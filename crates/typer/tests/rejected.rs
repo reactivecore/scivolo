@@ -1861,3 +1861,15 @@ fn variable_refinements_beside_their_accessors_are_refused() {
         &["type A = Any {\n  var x : Int\n  def y_=(x: Int): Unit\n}\n"],
     );
 }
+
+#[test]
+fn type_members_aliased_differently_in_the_parts_of_an_intersection_are_met() {
+    let parts = "trait A:\n  type T\n  type Q = T\ntrait B extends A:\n  type T = Int\n\
+                 trait C extends A:\n  type T = String\n";
+    let overloaded = format!(
+        "{parts}def f(i: Int): String = \"int\"\ndef f(s: String): String = \"string\"\n\
+         def g(x: B & C)(v: x.Q): String = f(v)\n"
+    );
+    let both = format!("{parts}def g(x: B & C): (x.Q, x.Q) = (1, \"s\")\n");
+    check(&[(&overloaded, "mbiguous overload")], &[&both]);
+}

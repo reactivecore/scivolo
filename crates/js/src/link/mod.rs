@@ -10,6 +10,9 @@ use std::process::Command;
 /// The file name of the linker, in the distribution's `lib/` and in its fetched directory.
 pub const LINKER: &str = "scala-js-ld";
 
+/// The directory of the fetched tools, from this crate's directory.
+const FETCHED_DIR: &str = "../../tmp/tools";
+
 /// The IR name of the method a program starts with.
 const MAIN_METHOD: &str = "main;[Ljava.lang.String;V";
 
@@ -107,15 +110,19 @@ pub fn link(
 
 /// Locates the linker: in the distribution's `lib/`, else where `just fetch-scala-js-ld` puts it.
 pub fn linker() -> Result<PathBuf, String> {
-    let fetched = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tmp/tools")
-        .join(format!("{LINKER}-{}", libs::SCALA_JS))
-        .join(LINKER);
-    let ld = dist::file(LINKER, fetched);
+    let ld = dist::file(LINKER, fetched_linker());
     match ld.exists() {
         true => Ok(ld),
         false => Err(format!("no {LINKER} at {} (none exists for Linux arm64)", ld.display())),
     }
+}
+
+/// Determines the path `just fetch-scala-js-ld` puts the linker at.
+fn fetched_linker() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join(FETCHED_DIR)
+        .join(format!("{LINKER}-{}", libs::SCALA_JS))
+        .join(LINKER)
 }
 
 /// Determines the class whose `main` method a program of `files` starts with: `chosen` if given,
@@ -150,5 +157,31 @@ pub fn main_class(
         Err(mains) => {
             Err(format!("several main classes: {}; choose one with `--main-class`", mains.join(", ")))
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn linker_is_looked_up_where_the_fetch_script_puts_it() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let script =
+            std::fs::read_to_string(root.join("scripts/fetch-scala-js-ld.sh")).expect("the fetch script");
+        let ld = fetched_linker();
+        let dir = ld.parent().and_then(Path::file_name).and_then(|d| d.to_str()).expect("a directory name");
+        assert!(
+            script.contains(&format!("/tmp/tools/{dir}\n")),
+            "fetch-scala-js-ld.sh puts no linker in {dir}"
+        );
+        assert!(
+            script.contains(&format!("/download/v{}/", libs::SCALA_JS)),
+            "fetch-scala-js-ld.sh fetches another version"
+        );
+        assert!(
+            script.contains(&format!("bin=$dir/{LINKER}\n")),
+            "fetch-scala-js-ld.sh names the linker otherwise"
+        );
     }
 }
