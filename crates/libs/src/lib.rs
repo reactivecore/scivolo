@@ -12,8 +12,9 @@ use std::path::{Path, PathBuf};
 pub use libimage::SCALA;
 pub const NATIVE: &str = "0.5.12";
 
-/// The Scala.js version whose IR scivolo-js writes and whose libraries and linker it uses.
-pub const SCALA_JS: &str = "1.22.0";
+/// The Scala.js version whose libraries and linker scivolo-js uses; it writes the IR dotty 3.9.0
+/// writes with them, `sjsir::IR_VERSION`.
+pub const SCALA_JS: &str = "1.23.0";
 
 /// A hash of the workspace's sources, which keys what the build derives from them.
 pub const BUILD: &str = env!("SCIVOLO_BUILD");

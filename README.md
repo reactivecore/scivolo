@@ -220,7 +220,8 @@ scivolo-js --link fast --module-kind ESModule -d out lib.scala         # an ES m
 ```
 
 - JavaScript interop (`scala.scalajs.js`) except the constructs refused by name (`tests/js/refused`).
-- Scala.js 1.22.0; scala-cli `--js` compiles and links against the output directory
+- Scala.js 1.23.0's libraries and linker, IR 1.22 as dotty 3.9.0 writes it; scala-cli `--js`
+  compiles and links against the output directory
   (`--jar out`).
 - Conformance and checks on Scala.js: [docs/conformance.md](docs/conformance.md).
 

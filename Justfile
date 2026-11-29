@@ -685,15 +685,19 @@ jvm-check-report filter="":
     cargo build -q --release -p scivolo-jvm
     python3 scripts/jvm_check_report.py '{{ filter }}'
 
-# The Scala.js version whose IR scivolo-js writes and whose linker links it.
-scalajs_version := "1.22.0"
+# The Scala.js version of the libraries scivolo-js compiles against and of the linker.
+scalajs_version := "1.23.0"
+
+# The scala-js-cli scala-cli 1.14.0 loads for `--js`: it finds none of 1.23.0.
+scalajs_cli_version := "1.22.0"
 
 # Compile a Scala file, or the Scala files of a directory, with dotty for Scala.js into
 # tmp/js/<file or directory name>/ref, its source URIs relative to the repository, as scivolo-js
 # writes them.
 js-fixture file:
     n=$(basename {{ file }} .scala); rm -rf tmp/js/$n/ref; \
-    scala-cli --power compile -S 3.9.0 --js --js-version {{ scalajs_version }} --server=false --quiet \
+    scala-cli --power compile -S 3.9.0 --js --js-version {{ scalajs_version }} \
+        --js-cli-version {{ scalajs_cli_version }} --server=false --quiet \
         --workspace tmp/js/$n/ws -O -scalajs-mapSourceURI:file://{{ justfile_directory() }}/ \
         -d tmp/js/$n/ref {{ file }}
 

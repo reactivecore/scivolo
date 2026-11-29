@@ -1,5 +1,5 @@
 // refused: a local JUnit test class on Scala.js
-//> using dep org.scala-js:scalajs-junit-test-runtime_2.13:1.22.0
+//> using dep org.scala-js:scalajs-junit-test-runtime_2.13:1.23.0
 import org.junit.Test
 
 object Suites {

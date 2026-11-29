@@ -49,14 +49,6 @@ const REFUSED: &str = "refused";
 const USERS: &str = "users";
 /// The path prefix of the Scala.js jars in `scripts/fetch-libs.sh`'s list.
 const SCALA_JS_JARS: &str = "org/scala-js/";
-/// The script fetching scala-js-ld, whose `dir=` line names the directory it puts it in.
-const FETCH_LINKER: &str = "scripts/fetch-scala-js-ld.sh";
-/// The start of the line of `FETCH_LINKER` naming the linker's directory.
-const LINKER_DIR_LINE: &str = "dir=";
-/// The directory of the fetched tools, from the repository root.
-const TOOLS_DIR: &str = "tmp/tools/";
-/// The file name of the linker in its directory.
-const LINKER: &str = "scala-js-ld";
 /// The module kind of the programs that list none.
 const NO_MODULE: &str = "NoModule";
 /// The module kind whose output node runs as an ES module, from a `.mjs` file.
@@ -396,21 +388,13 @@ fn check_file(name: &str) -> PathBuf {
 }
 
 /// Lists the Scala.js libraries programs link with, in `ref/libs`, as `scripts/fetch-libs.sh`
-/// fetches them.
+/// fetches them: those of `libs::SCALA_JS` and Scala's library built for Scala.js.
 fn scala_js_libraries() -> Vec<PathBuf> {
     let list = std::fs::read_to_string(root().join("scripts/fetch-libs.sh")).expect("scripts/fetch-libs.sh");
-    let jars = list.lines().filter(|l| l.contains(SCALA_JS_JARS));
+    let versions = [format!("/{}/", libs::SCALA_JS), format!("/{}/", libs::SCALA)];
+    let pinned = |l: &&str| versions.iter().any(|v| l.contains(v.as_str()));
+    let jars = list.lines().filter(|l| l.contains(SCALA_JS_JARS)).filter(pinned);
     jars.filter_map(|l| l.rsplit('/').next()).map(|jar| root().join("ref/libs").join(jar.trim())).collect()
-}
-
-/// Determines the path of scala-js-ld in the directory `scripts/fetch-scala-js-ld.sh` downloads it
-/// to, if it is there.
-fn linker() -> Option<PathBuf> {
-    let script = std::fs::read_to_string(root().join(FETCH_LINKER)).expect(FETCH_LINKER);
-    let dir = script.lines().find_map(|l| l.strip_prefix(LINKER_DIR_LINE))?;
-    let dir = dir.rsplit_once(TOOLS_DIR)?.1.trim();
-    let path = root().join(TOOLS_DIR).join(dir).join(LINKER);
-    path.exists().then_some(path)
 }
 
 /// Lists the module kinds program `name` is linked to: the lines of `tests/js/<name>/<name>.modules`,
@@ -501,7 +485,7 @@ fn linker_and_libraries() -> Option<Linker> {
     let libs = scala_js_libraries();
     let present = !libs.is_empty() && libs.iter().all(|l| l.exists());
     let node = output(Command::new("node").arg("--version"), "node").is_ok_and(|o| o.status.success());
-    let Some(ld) = linker().filter(|_| present && node) else {
+    let Some(ld) = jsgen::link::linker().ok().filter(|_| present && node) else {
         assert!(
             std::env::var_os("CI").is_none(),
             "scala-js-ld, node or the Scala.js libraries {libs:?} missing"
