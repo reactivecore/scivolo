@@ -51,12 +51,34 @@ impl Typer<'_> {
     }
 
     /// Why selecting a member of `qual` is outside the subset: its type applies an annotated type
-    /// constructor, as `(F @uncheckedVariance)[Int]`.
+    /// constructor, as `(F @uncheckedVariance)[Int]`, or an alias member of a class type whose
+    /// right-hand side selects a term of that class type, as `Cons[Long, Empty]#Append[X]` with
+    /// `type Append[X] = Cons[A, tail.Append[X]]`.
     pub fn unreduced_qualifier(&mut self, qual: TNodeId) -> Option<&'static str> {
         let tpe = self.u.widen(self.tpd.tpe(qual));
         let tycon = self.u.applied(tpe).map(|(c, _)| c);
-        let annotated = tycon.is_some_and(|c| matches!(self.u.ty(c), Type::Annotated(..)));
-        annotated.then_some("member of an annotated type constructor applied")
+        if tycon.is_some_and(|c| matches!(self.u.ty(c), Type::Annotated(..))) {
+            return Some("member of an annotated type constructor applied");
+        }
+        let unreduced = self.applies_alias_selecting_term(tpe);
+        unreduced.then_some("member of a type applying an alias member of a skolem or class type")
+    }
+
+    /// Whether `t` applies an alias member of a class type that `simplify` leaves unreduced
+    /// (`selects_term_of_class_type`).
+    fn applies_alias_selecting_term(&mut self, t: TypeId) -> bool {
+        let mut found = false;
+        self.u.map_type(t, &mut |u, part| {
+            let (tycon, _) = u.applied(part)?;
+            let Type::Sym(Some(_), s) = *u.ty(tycon) else { return None };
+            if u.symbol(s).kind != tasty::Kind::Type {
+                return None;
+            }
+            let alias = u.referenced_alias(tycon)?;
+            found |= super::simplify::selects_term_of_class_type(u, alias);
+            None
+        });
+        found
     }
 
     /// Whether `t` refers to the `this` of a class other than to select a type parameter.

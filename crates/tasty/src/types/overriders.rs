@@ -3,6 +3,7 @@
 //   compiler/src/dotty/tools/dotc/core/Types.scala
 //! Members as a subclass of their owner overrides them.
 
+use super::widen::MAX_STEPS;
 use super::{Type, TypeId};
 use crate::tags::PRIVATE;
 use crate::{ANY, Kind, NOTHING, SymbolId, Universe};
@@ -126,8 +127,8 @@ impl Universe {
     }
 
     /// The class of term `prefix`'s type, of `prefix` a `this`, or of type `prefix` (the prefix
-    /// of a projection `C#T` or of a member of an unstable receiver), through aliases and upper
-    /// bounds, if it is a proper subclass of type member `s`'s owner, and that owner.
+    /// of a projection `C#T` or of a member of an unstable receiver), through aliases, singleton
+    /// types (`l.tail` with `tail: E`, `type E = Empty.type`) and upper bounds, if it is a proper subclass of type member `s`'s owner, and that owner.
     fn overriding_class(&mut self, prefix: TypeId, s: SymbolId) -> Option<(SymbolId, SymbolId)> {
         if self.symbol(s).kind != Kind::Type {
             return None;
@@ -142,8 +143,15 @@ impl Universe {
             _ => prefix,
         };
         let base = self.symbol(s).owner?;
-        let widened = self.widen(declared);
-        let mut declared = self.dealias(widened);
+        let mut declared = declared;
+        for _ in 0..MAX_STEPS {
+            let widened = self.widen(declared);
+            let next = self.dealias(widened);
+            if next == declared {
+                break;
+            }
+            declared = next;
+        }
         while let Type::Refined(parent, ..) | Type::Rec(_, parent) = *self.ty(declared) {
             declared = self.dealias(parent);
         }
