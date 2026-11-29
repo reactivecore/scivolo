@@ -263,4 +263,4 @@ narrowedthis
 selfsuper
 mixinlazyfence
 getclasstypevar
-shapelessgeneric
+localobjectlazy
