@@ -226,7 +226,7 @@ src/scala/collection/StringParsers.scala	ok		21	0	0	0	0
 src/scala/collection/View.scala	ok		44	0	0	0	0
 src/scala/collection/WithFilter.scala	ok		1	0	0	0	0
 src/scala/collection/concurrent/Map.scala	ok		1	0	0	0	0
-src/scala/collection/concurrent/TrieMap.scala	refused	the lowering does not support atomic field updaters of a named field at 737:42	0	0	0	0	0
+src/scala/collection/concurrent/TrieMap.scala	ok		29	0	0	0	0
 src/scala/collection/convert/AsJavaConverters.scala	ok		1	0	0	0	0
 src/scala/collection/convert/AsJavaExtensions.scala	ok		11	0	0	0	0
 src/scala/collection/convert/AsScalaConverters.scala	ok		1	0	0	0	0

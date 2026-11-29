@@ -111,7 +111,7 @@ impl Gen<'_, '_> {
         if self.is_extern_field(sym) {
             return self.load_extern_field(sym, args, span);
         }
-        if is_java_static(self.l.u, sym) {
+        if is_java_static(self.l.u, sym) || self.is_stub_static(sym) {
             let owner = match recv {
                 Receiver::Tree(t) => self.l.tpd.sym(t),
                 Receiver::Prefix(p, _) => self.l.u.class_symbol(p),

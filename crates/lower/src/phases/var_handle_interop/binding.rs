@@ -5,7 +5,7 @@
 
 use super::trees::cast;
 use crate::Lower;
-use crate::definitions::{NativeVarHandles, symbol, type_ref};
+use crate::definitions::{FieldPtr, NativeVarHandles, symbol, type_ref};
 use crate::phases::lazy_trees;
 use names::nme;
 use syntax::ast::Span;
@@ -26,7 +26,7 @@ pub fn binding(
     name: &str,
 ) -> TNodeId {
     let object = lazy_trees::object(l);
-    let raw_ptr = type_ref(l.u, defs.raw_ptr);
+    let raw_ptr = type_ref(l.u, defs.field_ptr.raw_ptr);
     let anon = l.u.define(symbol(nme::ANON_FUN, Kind::Def, owner, Flags::default().with(SYNTHETIC)));
     let param = l.u.define(symbol(TARGET, Kind::Param, anon, Flags::default()));
     l.u.set_info(param, object);
@@ -38,7 +38,7 @@ pub fn binding(
     let target_ref = l.ident(param, Span::NONE);
     let target_ref = l.positioned(target_ref);
     let receiver = cast(l, target_ref, target);
-    let body = field_raw_ptr(l, defs, target, receiver, name);
+    let body = field_raw_ptr(l, &defs.field_ptr, target, receiver, name);
     let param_def = l.param_def(param, Span::NONE);
     let param_def = l.positioned(param_def);
     let tpt = l.type_tree(raw_ptr, Span::NONE);
@@ -56,9 +56,9 @@ pub fn binding(
 }
 
 /// `Intrinsics.classFieldRawPtr[C](receiver, name)`, `C` class `target`.
-fn field_raw_ptr(
+pub fn field_raw_ptr(
     l: &mut Lower,
-    defs: &NativeVarHandles,
+    defs: &FieldPtr,
     target: TypeId,
     receiver: TNodeId,
     name: &str,

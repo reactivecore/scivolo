@@ -83,8 +83,8 @@ scala/java/lang/StringBuffer.scala	ok		1	0	0	0	0
 scala/java/lang/StringBuilder.scala	ok		1	0	0	0	0
 scala/java/lang/StringSpecialCasing.scala	ok		2	0	0	0	0
 scala/java/lang/System.scala	ok		40	0	0	0	0
-scala/java/lang/Thread.scala	refused	the lowering does not support `VarHandle` lookups and accesses at 787:34	0	0	0	0	0
-scala/java/lang/ThreadBuilders.scala	refused	the lowering does not support `VarHandle` lookups and accesses at 15:18	0	0	0	0	0
+scala/java/lang/Thread.scala	ok		24	0	0	0	0
+scala/java/lang/ThreadBuilders.scala	ok		11	0	0	0	0
 scala/java/lang/ThreadGroup.scala	ok		11	0	0	0	0
 scala/java/lang/ThreadLocal.scala	ok		7	0	0	0	0
 scala/java/lang/Throwables.scala	ok		54	0	0	0	0
@@ -100,7 +100,7 @@ scala/java/lang/impl/SimpleLogger.scala	ok		2	0	0	0	0
 scala/java/lang/impl/UnparkGuard.scala	ok		2	0	0	0	0
 scala/java/lang/impl/WindowsThread.scala	ok		9	0	0	0	0
 scala/java/lang/invoke/MethodHandles.scala	ok		3	0	0	0	0
-scala/java/lang/invoke/VarHandle.scala	ok		7	1	0	0	0
+scala/java/lang/invoke/VarHandle.scala	ok		8	0	0	0	0
 scala/java/lang/invoke/WrongMethodTypeException.scala	ok		1	0	0	0	0
 scala/java/lang/management/GarbageCollectorMXBean.scala	ok		3	0	0	0	0
 scala/java/lang/management/ManagementFactory.scala	ok		2	0	0	0	0
@@ -584,7 +584,7 @@ scala/niocharset/UTF_16_Common.scala	ok		4	0	0	0	0
 scala/niocharset/UTF_8.scala	ok		6	0	0	0	0
 scala/scala/scalanative/ffi/package.scala	ok		2	0	0	0	0
 scala/scala/scalanative/ffi/time.scala	ok		2	0	0	0	0
-scala/scala/scalanative/ffi/zlib.scala	ok		12	1	0	0	0
+scala/scala/scalanative/ffi/zlib.scala	ok		13	0	0	0	0
 scala/scala/scalanative/javalib/io/AtomicObjectHandle.scala	ok		2	0	0	0	0
 scala/scala/scalanative/javalib/io/ObjectHandle.scala	ok		2	0	0	0	0
 scala/scala/scalanative/javalibintf/PointerBuffer.scala	ok		2	0	0	0	0

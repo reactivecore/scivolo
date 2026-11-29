@@ -30,6 +30,7 @@ mod expr;
 mod extern_calls;
 mod extern_fields;
 mod extern_members;
+mod extern_redirect;
 mod extern_varargs;
 mod externs;
 mod fields;

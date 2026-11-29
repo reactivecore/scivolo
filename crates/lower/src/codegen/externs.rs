@@ -69,7 +69,7 @@ impl Gen<'_, '_> {
             let name = self.pool.member(name, &Sig::Extern(names::nme::TRAIT_CONSTRUCTOR.into()));
             let unit = self.ty(Type::Unit);
             let ty = self.ty(Type::Function(Vec::new(), unit));
-            let attrs = vec![Attr::Extern { blocking: false }];
+            let attrs = vec![Attr::Extern { blocking: false }, Attr::Final];
             self.defns.push(Defn { name, attrs, pos, kind: DefnKind::Declare { ty } });
         } else {
             self.check_extern_ctor(constr)?;

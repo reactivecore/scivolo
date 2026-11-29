@@ -395,6 +395,32 @@ abstract class C2[E] extends java.util.Collection[E] {
 }
 
 #[test]
+fn opaque_types_implementing_abstract_types_of_overridden_methods_do_not_clash() {
+    check(
+        &[],
+        &[
+            "trait Api {
+  type Label[T]
+  protected def enter[T](body: Label[T] => T): T
+  def run[T](body: Label[T] => T): T = enter(body)
+}
+object single extends Api {
+  opaque type Label[T] = Long
+  def enter[T](body: this.Label[T] => T): T = body(7L)
+}\n",
+            "trait Api {
+  type Label
+  protected def enter(body: Label => Int): Int
+}
+object single extends Api {
+  opaque type Label = Long
+  def enter(body: Label => Int): Int = body(7L)
+}\n",
+        ],
+    );
+}
+
+#[test]
 fn classes_with_self_types_implemented_and_instantiated() {
     check(
         &[("trait T\nclass C { self: T => }\ndef f = new C\n", "not conforming to its self type")],

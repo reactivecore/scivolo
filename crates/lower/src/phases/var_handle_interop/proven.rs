@@ -6,6 +6,7 @@
 use super::trees::widened;
 use crate::Lower;
 use crate::definitions::{NativeVarHandles, PRIMITIVES, boxed_class};
+use names::nme;
 use tasty::{SymbolId, TypeId};
 use typer::tpd::{TNodeId, Tree};
 
@@ -78,6 +79,24 @@ pub fn class_literal(l: &mut Lower, t: TNodeId) -> Option<TypeId> {
             (l.u.symbol(s).name == PRIMITIVE_CLASS).then(|| l.u.class_ref(&format!("scala.{name}")))
         }
         _ => None,
+    }
+}
+
+/// Whether `t` is `receiver.getClass`, cast or ascribed, the class nscplugin's `classLiteral` also
+/// takes for an atomic field updater.
+pub fn is_get_class(l: &Lower, mut t: TNodeId) -> bool {
+    loop {
+        t = l.tpd.strip_typed(t);
+        let name = l.tpd.sym(t).map(|s| l.u.symbol(s).name.as_str());
+        match *l.tpd.tree(t) {
+            Tree::TypeApply { fun, .. } | Tree::Apply { fun, .. } => t = fun,
+            Tree::Select { qualifier, .. }
+                if name.is_some_and(|n| n == nme::AS_INSTANCE_OF || n == nme::AS_INSTANCE_OF_PM) =>
+            {
+                t = qualifier
+            }
+            _ => return name == Some(nme::GET_CLASS),
+        }
     }
 }
 

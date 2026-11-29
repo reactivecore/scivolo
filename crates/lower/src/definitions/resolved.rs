@@ -1,8 +1,8 @@
 //! The definitions resolved on first use, each kept once resolved.
 
 use super::{
-    CaseClasses, Equality, LazyVals, Monitors, NativeCas, NativeVarHandles, PartialFunctions, Patmat,
-    Sequences, Strings, VarHandles, member, package,
+    CaseClasses, Equality, FieldUpdaters, LazyVals, Monitors, NativeCas, NativeVarHandles, PartialFunctions,
+    Patmat, Sequences, Strings, VarHandles, member, package,
 };
 use crate::{Lower, Result, Unsupported};
 use names::nme;
@@ -50,6 +50,10 @@ impl Lower<'_> {
 
     pub fn native_var_handles(&mut self) -> Result<NativeVarHandles> {
         resolved(&mut self.defs.native_var_handles, self.u, NativeVarHandles::new)
+    }
+
+    pub fn field_updaters(&mut self) -> Result<FieldUpdaters> {
+        resolved(&mut self.defs.field_updaters, self.u, FieldUpdaters::new)
     }
 
     pub fn monitors(&mut self) -> Result<Monitors> {

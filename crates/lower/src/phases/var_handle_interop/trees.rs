@@ -1,6 +1,6 @@
 //! The trees the `VarHandle` rewrites make, each positioned when made, and the kinds of their types.
 
-use crate::definitions::{Primitive, applied, type_ref};
+use crate::definitions::{FieldUpdaters, Primitive, applied, type_ref};
 use crate::phases::lazy_trees;
 use crate::{Lower, Result, unsupported};
 use syntax::ast::Span;
@@ -127,4 +127,26 @@ pub fn protocol_value(l: &mut Lower, class: SymbolId, name: &str) -> Result<TNod
             unsupported(Span::NONE, format!("VarHandle protocol constant {name} without a constant type"))
         }
     }
+}
+
+/// `scala.scalanative.runtime.fromRawPtr[V](raw)`.
+pub fn from_raw_ptr(l: &mut Lower, defs: &FieldUpdaters, value: TypeId, raw: TNodeId) -> Result<TNodeId> {
+    let (module, class) = defs.runtime_package;
+    let m = lazy_trees::method(l, class, "fromRawPtr", Span::NONE)?;
+    let qual = l.ident(module, Span::NONE);
+    let qual = l.positioned(qual);
+    let fun = l.select(qual, m, Span::NONE);
+    let fun = l.positioned(fun);
+    let ptr = l.u.class_ref("scala.scalanative.unsafe.Ptr");
+    let ptr = l.u.class_symbol(ptr).expect("scala.scalanative.unsafe.Ptr");
+    let ptr = applied(l.u, ptr, vec![value]);
+    let raw_ptr = type_ref(l.u, defs.field_ptr.raw_ptr);
+    let binder = l.u.fresh_binder();
+    let param = l.u.intern_name("rawptr");
+    let instance = l.u.intern_method(binder, &[(param, raw_ptr)], ptr, false, false);
+    let targ = l.type_tree(value, Span::NONE);
+    let fun = l.build().type_apply(fun, &[targ], instance, Span::NONE);
+    let fun = l.positioned(fun);
+    let call = l.apply(fun, &[raw], ptr, Span::NONE);
+    Ok(l.positioned(call))
 }

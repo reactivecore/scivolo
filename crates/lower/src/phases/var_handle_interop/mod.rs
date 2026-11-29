@@ -7,6 +7,7 @@
 mod access;
 mod adapted;
 mod binding;
+mod field_updaters;
 mod lookup;
 mod modes;
 mod proven;
@@ -14,7 +15,7 @@ mod trees;
 mod typed;
 
 use super::walk::children;
-use crate::definitions::NativeVarHandles;
+use crate::definitions::{FieldUpdaters, NativeVarHandles};
 use crate::{Backend, Lower, Result};
 use rustc_hash::{FxHashMap, FxHashSet};
 use std::ops::ControlFlow;
@@ -39,21 +40,31 @@ const VAR_HANDLE: &str = "VarHandle";
 /// A call statement's result is discarded (`prepareForBlock`'s `discardVarHandleResult`).
 /// Reports nscplugin's errors for lookups it cannot prove; refuses `findStaticVarHandle`.
 pub fn transform(l: &mut Lower, root: TNodeId, unit_owner: SymbolId) -> Result<()> {
-    if l.backend != Backend::Native || !mentions_var_handles(l, root) {
+    if l.backend != Backend::Native {
         return Ok(());
     }
-    let defs = l.native_var_handles()?;
+    let (handles, updaters) = mentioned(l, root);
+    let defs = Interop {
+        handles: if handles { Some(l.native_var_handles()?) } else { None },
+        updaters: if updaters { Some(l.field_updaters()?) } else { None },
+    };
+    if !handles && !updaters {
+        return Ok(());
+    }
     let discarded = l.tpd.fold(FxHashSet::default(), root, &mut |mut marked, t| {
-        if let Tree::Block { stats, .. } = *l.tpd.tree(t) {
-            for &s in l.tpd.items(stats) {
-                mark_discarded(l, &defs, s, &mut marked);
+        if let (Tree::Block { stats, .. }, Some(h)) = (l.tpd.tree(t), &defs.handles) {
+            for &s in l.tpd.items(*stats) {
+                mark_discarded(l, h, s, &mut marked);
             }
         }
         marked
     });
     let parents = l.tpd.fold(FxHashMap::default(), root, &mut |mut parents, p| {
         for c in children(l.tpd, p) {
-            if callee(l, c).is_some_and(|m| proven::same_method(l, m, defs.find_var_handle)) {
+            if callee(l, c).is_some_and(|m| {
+                defs.handles.is_some_and(|h| proven::same_method(l, m, h.find_var_handle))
+                    || field_updaters::factory(l, m).is_some()
+            }) {
                 parents.insert(c, p);
             }
         }
@@ -76,21 +87,30 @@ pub fn transform(l: &mut Lower, root: TNodeId, unit_owner: SymbolId) -> Result<(
     failed.map_or(Ok(()), Err)
 }
 
-/// Whether a call in `root` may be a lookup or access, by its method's name or class's name.
-fn mentions_var_handles(l: &Lower, root: TNodeId) -> bool {
-    l.tpd.fold(false, root, &mut |found, t| {
-        found
-            || callee(l, t).is_some_and(|m| {
-                let s = l.u.symbol(m);
-                LOOKUPS.contains(&s.name.as_str())
-                    || s.owner.is_some_and(|o| l.u.symbol(o).name == VAR_HANDLE)
-            })
+/// The definitions of what the unit calls: of `VarHandle`s, of atomic field updaters.
+struct Interop {
+    handles: Option<NativeVarHandles>,
+    updaters: Option<FieldUpdaters>,
+}
+
+/// Whether a call in `root` may be a lookup or access, by its method's name or class's name, and
+/// whether one is an updater factory.
+fn mentioned(l: &Lower, root: TNodeId) -> (bool, bool) {
+    l.tpd.fold((false, false), root, &mut |(handles, updaters), t| {
+        let Some(m) = callee(l, t) else { return (handles, updaters) };
+        let s = l.u.symbol(m);
+        let handle =
+            LOOKUPS.contains(&s.name.as_str()) || s.owner.is_some_and(|o| l.u.symbol(o).name == VAR_HANDLE);
+        (handles || handle, updaters || field_updaters::factory(l, m).is_some())
     })
 }
 
-/// The method call `t` applies, if a call.
+/// The method call `t` applies, if a call, under type arguments.
 fn callee(l: &Lower, t: TNodeId) -> Option<SymbolId> {
-    let Tree::Apply { fun, .. } = *l.tpd.tree(t) else { return None };
+    let Tree::Apply { mut fun, .. } = *l.tpd.tree(t) else { return None };
+    while let Tree::TypeApply { fun: f, .. } = *l.tpd.tree(fun) {
+        fun = f;
+    }
     l.tpd.sym(fun)
 }
 
@@ -135,7 +155,7 @@ fn mark_cases(l: &Lower, defs: &NativeVarHandles, cases: &[TNodeId], marked: &mu
 /// access; a lookup's handle positioned as the parent's copy positions a new child.
 fn rewrite(
     l: &mut Lower,
-    defs: &NativeVarHandles,
+    defs: &Interop,
     (t, parent): (TNodeId, Option<TNodeId>),
     owner: SymbolId,
     discarded: bool,
@@ -143,16 +163,23 @@ fn rewrite(
     let Tree::Apply { args, .. } = *l.tpd.tree(t) else { return Ok(()) };
     let Some(m) = callee(l, t) else { return Ok(()) };
     let args = l.tpd.items(args).to_vec();
-    let rewritten = if proven::same_method(l, m, defs.find_var_handle) {
-        let handle = lookup::rewrite(l, defs, (t, owner), &args)?;
-        let start = parent.map_or(l.tpd.span(t).start_pos(), |p| l.copied_child_start(p, t));
-        handle.map(|h| l.positioned_from(h, start))
-    } else if proven::same_method(l, m, defs.find_static_var_handle) {
-        return crate::unsupported(l.tpd.span(t), "static `VarHandle` lookups");
-    } else if is_access(l, defs, m) {
-        access::rewrite(l, defs, (t, owner), (m, &args), discarded)?
-    } else {
-        None
+    let start = |l: &mut Lower| parent.map_or(l.tpd.span(t).start_pos(), |p| l.copied_child_start(p, t));
+    let rewritten = match (&defs.handles, &defs.updaters, field_updaters::factory(l, m)) {
+        (_, Some(u), Some((_, primitive))) => {
+            let updater = field_updaters::rewrite(l, u, (t, owner), &args, primitive)?;
+            let start = start(l);
+            updater.map(|u| l.positioned_from(u, start))
+        }
+        (Some(h), ..) if proven::same_method(l, m, h.find_var_handle) => {
+            let handle = lookup::rewrite(l, h, (t, owner), &args)?;
+            let start = start(l);
+            handle.map(|h| l.positioned_from(h, start))
+        }
+        (Some(h), ..) if proven::same_method(l, m, h.find_static_var_handle) => {
+            return crate::unsupported(l.tpd.span(t), "static `VarHandle` lookups");
+        }
+        (Some(h), ..) if is_access(l, h, m) => access::rewrite(l, h, (t, owner), (m, &args), discarded)?,
+        _ => None,
     };
     if let Some(new) = rewritten {
         l.copy_node(t, new);

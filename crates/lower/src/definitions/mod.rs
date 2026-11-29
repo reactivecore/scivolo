@@ -4,6 +4,7 @@
 mod case_classes;
 mod defined;
 mod equality;
+mod field_updaters;
 mod interfaces;
 mod known;
 mod lazy_vals;
@@ -22,6 +23,7 @@ pub use case_classes::CaseClasses;
 pub use defined::symbol;
 use defined::{java_class, java_static};
 pub use equality::Equality;
+pub use field_updaters::{FieldPtr, FieldUpdaters};
 pub use interfaces::{procedure, specialized, specialized_applies, specialized_apply};
 pub use known::Known;
 pub use lazy_vals::{LazyVals, NativeCas, VarHandles};
@@ -74,6 +76,7 @@ pub struct Definitions {
     native_cas: Option<NativeCas>,
     var_handles: Option<VarHandles>,
     native_var_handles: Option<NativeVarHandles>,
+    field_updaters: Option<FieldUpdaters>,
     monitors: Option<Monitors>,
     sequences: Option<Sequences>,
     serialization: Option<Serialization>,
@@ -118,6 +121,7 @@ impl Definitions {
             native_cas: None,
             var_handles: None,
             native_var_handles: None,
+            field_updaters: None,
             monitors: None,
             sequences: None,
             serialization: None,

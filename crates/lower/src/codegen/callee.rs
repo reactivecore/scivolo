@@ -12,14 +12,6 @@ use tasty::tags::{INLINE, MACRO};
 /// Scala Native 0.5.13's `unsafe.externRedirect`, the body of an extern method defined in Scala.
 pub const EXTERN_REDIRECT: &str = "scala.scalanative.unsafe.package$.externRedirect";
 
-/// The factories nscplugin's `PostInlineNativeInterop` rewrites to updaters of a field; javalib's
-/// bodies are its `intrinsic` marker.
-const FIELD_UPDATER_FACTORIES: [&str; 3] = [
-    "java.util.concurrent.atomic.AtomicIntegerFieldUpdater$.newUpdater",
-    "java.util.concurrent.atomic.AtomicLongFieldUpdater$.newUpdater",
-    "java.util.concurrent.atomic.AtomicReferenceFieldUpdater$.newUpdater",
-];
-
 /// Whether binary class name `name` is a primitive value class.
 pub fn is_primitive(name: &str) -> bool {
     let prims = ["Boolean", "Char", "Byte", "Short", "Int", "Long", "Float", "Double", "Unit"];
@@ -82,10 +74,7 @@ impl Gen<'_, '_> {
         }
         let name = self.l.u.full_name(sym);
         if name == EXTERN_REDIRECT {
-            return unsupported(span, "`externRedirect`");
-        }
-        if FIELD_UPDATER_FACTORIES.contains(&name.as_str()) {
-            return unsupported(span, "atomic field updaters of a named field");
+            return unsupported(span, "`externRedirect` other than as the body of an extern method");
         }
         Ok(())
     }

@@ -1,4 +1,4 @@
-scala-3/scala/scalanative/runtime/Continuations.scala	refused	the typer does not support name clash between defined and inherited member at 110:9	0	0	0	0	0
+scala-3/scala/scalanative/runtime/Continuations.scala	ok		21	0	0	0	0
 scala-3/scala/scalanative/runtime/LazyVals.scala	ok		5	0	0	0	0
 scala-3/scala/scalanative/unsafe/UnsafePackageCompat.scala	ok		4	0	0	0	0
 scala-3/scala/scalanative/unsafe/ZoneScalaVersionSpecific.scala	ok		1	0	0	0	0

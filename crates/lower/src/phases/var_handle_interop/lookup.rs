@@ -113,13 +113,13 @@ pub fn rewrite(
 }
 
 /// Reports `message` at `span`, the lookup left as it is.
-fn fail(l: &mut Lower, span: Span, message: impl Into<String>) -> Result<Option<TNodeId>> {
+pub fn fail(l: &mut Lower, span: Span, message: impl Into<String>) -> Result<Option<TNodeId>> {
     l.report_error(span, message.into());
     Ok(None)
 }
 
 /// The first field named `name` of class `c` or its base classes.
-fn instance_field(l: &mut Lower, c: SymbolId, name: &str) -> Option<SymbolId> {
+pub fn instance_field(l: &mut Lower, c: SymbolId, name: &str) -> Option<SymbolId> {
     let mut bases = l.u.linearization(c);
     if bases.first() != Some(&c) {
         bases.insert(0, c);
@@ -128,7 +128,7 @@ fn instance_field(l: &mut Lower, c: SymbolId, name: &str) -> Option<SymbolId> {
 }
 
 /// The field named `name` of the companion object of class `c`.
-fn companion_field(l: &mut Lower, c: SymbolId, name: &str) -> Option<SymbolId> {
+pub fn companion_field(l: &mut Lower, c: SymbolId, name: &str) -> Option<SymbolId> {
     let module = l.u.companion_module(c)?;
     let class = l.u.module_class(module)?;
     named_field(l, class, name)
@@ -144,7 +144,7 @@ fn named_field(l: &mut Lower, class: SymbolId, name: &str) -> Option<SymbolId> {
 }
 
 /// The erasure of `t`, a value class's its class (dotty's `TypeErasure.erasure`).
-fn erased(l: &mut Lower, t: TypeId) -> Erased {
+pub fn erased(l: &mut Lower, t: TypeId) -> Erased {
     match l.u.erase_value(t) {
         Erased::Value(class, _) => Erased::Class(class),
         e => e,
@@ -152,7 +152,7 @@ fn erased(l: &mut Lower, t: TypeId) -> Erased {
 }
 
 /// Class `c` as dotty shows it: `class C`, `trait T`, `object O`.
-fn show(l: &Lower, c: SymbolId) -> String {
+pub fn show(l: &Lower, c: SymbolId) -> String {
     let name = l.u.symbol(c).name.clone();
     match () {
         _ if l.is_object_class(c) => format!("object {}", name.strip_suffix('$').unwrap_or(&name)),

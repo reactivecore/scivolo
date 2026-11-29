@@ -20,6 +20,11 @@ impl Gen<'_, '_> {
         let Tree::DefDef { rhs, .. } = *self.l.tpd.tree(dd) else { unreachable!("a method") };
         let span = self.l.tpd.span(dd);
         let Some(rhs) = rhs else { return unsupported(span, "abstract methods in extern objects") };
+        if !self.is_extern_body(rhs)
+            && let Some(defn) = self.gen_extern_redirect(dd, sym, rhs)?
+        {
+            return Ok(Some(defn));
+        }
         let called = match *self.l.tpd.tree(rhs) {
             Tree::Apply { fun, .. } => self.l.tpd.sym(fun).filter(|&t| is_extern(self.l.u, t)),
             _ => None,

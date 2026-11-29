@@ -26,6 +26,10 @@ const MAPPED: [(&str, &str); 12] = [
     ("scala.Null", "scala.runtime.Null$"),
 ];
 
+/// Objects javalib defines whose class nativelib also has as a Java class of static methods,
+/// which dotty sees outside javalib's build: their methods are called as static forwarders.
+const STUB_OBJECTS: [&str; 1] = ["scala.scalanative.runtime.AtomicFieldUpdater$"];
+
 /// Binary class name `name` as Scala Native defines it.
 pub fn mapped(name: &str) -> String {
     for (from, to) in MAPPED {
@@ -89,6 +93,13 @@ impl Gen<'_, '_> {
 
     /// The name of the static forwarder or static method `m`, in `explicit_owner` if that
     /// derives from the owner of `m`.
+    /// Whether `sym` is a method of an object of `STUB_OBJECTS`, outside javalib's build.
+    pub fn is_stub_static(&self, sym: SymbolId) -> bool {
+        let owner = self.l.u.symbol(sym).owner;
+        !self.l.u.javalib_sources()
+            && owner.is_some_and(|o| STUB_OBJECTS.contains(&self.l.u.full_name(o).as_str()))
+    }
+
     pub fn static_member_name(&mut self, m: SymbolId, explicit_owner: Option<SymbolId>) -> GlobalId {
         let owner = self.l.u.symbol(m).owner.expect("a method's owner");
         let owner =

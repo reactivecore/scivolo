@@ -12,7 +12,8 @@ impl Universe {
     /// `t` with references resolved to their symbols, prefixes of classes and type parameters
     /// dropped, aliases (an abstract type's in its prefix, but `<FromJavaObject>`) and applied type
     /// lambdas expanded and reduced, annotations removed and `ImpureX` read as `X`. An alias member,
-    /// also one overriding an abstract type in its prefix, is seen from the prefix.
+    /// also one overriding an abstract type in its prefix, is seen from the prefix; an abstract
+    /// type its prefix overrides by an opaque or abstract one refers to that member.
     pub fn normalize(&mut self, t: TypeId) -> TypeId {
         self.normalize_within(t, MAX_ALIASES)
     }
@@ -34,7 +35,7 @@ impl Universe {
                             let name = u.interned_name(s);
                             let member = u.resolve(prefix, name, true).filter(|&m| m != s)?;
                             let tycon = u.intern_type(Type::Sym(Some(prefix), member));
-                            u.expand(tycon, &args)?
+                            u.expand(tycon, &args).unwrap_or_else(|| u.intern_applied(tycon, &args))
                         }
                     },
                 };
@@ -72,7 +73,10 @@ impl Universe {
                                 if u.symbol(member).kind == Kind::Class {
                                     return Some(u.intern_type(Type::Sym(None, member)));
                                 }
-                                let alias = u.alias(member)?;
+                                let Some(alias) = u.alias(member) else {
+                                    let rebound = u.intern_type(Type::Sym(Some(prefix), member));
+                                    return Some(u.normalize_within(rebound, depth));
+                                };
                                 u.alias_seen_from(alias, Some(prefix), member)
                             }
                         };

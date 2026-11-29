@@ -3,6 +3,7 @@
 //! What Scala Native's rewrite of `VarHandle`s on fields refers to (nscplugin's `VarHandle*`,
 //! `RuntimeVarHandle*` and `NativeVarHandle*` definitions).
 
+use super::field_updaters::{FieldPtr, module_class};
 use super::{member, package};
 use tasty::{Kind, SymbolId, Universe};
 
@@ -19,11 +20,8 @@ pub struct NativeVarHandles {
     pub find_static_var_handle: SymbolId,
     /// The class `java.lang.invoke.VarHandle`.
     pub var_handle: SymbolId,
-    /// The object `Intrinsics` and its `classFieldRawPtr`.
-    pub intrinsics: SymbolId,
-    pub class_field_raw_ptr: SymbolId,
-    /// The class `RawPtr`.
-    pub raw_ptr: SymbolId,
+    /// `Intrinsics.classFieldRawPtr`, of the bindings.
+    pub field_ptr: FieldPtr,
     /// The trait `NativeVarHandle.FieldBinding`.
     pub field_binding: SymbolId,
     /// The object `scala.scalanative.runtime.VarHandle` and its class, of the handles' factories.
@@ -53,8 +51,6 @@ impl NativeVarHandles {
         let statics = u.module_class(method_handles).ok_or("MethodHandles's class missing")?;
         let lookup_class = member(u, statics, "Lookup", Kind::Class)?;
         let runtime = package(u, "scala.scalanative.runtime")?;
-        let intrinsics = member(u, runtime, "Intrinsics", Kind::Val)?;
-        let intrinsics_class = module_class(u, intrinsics)?;
         let factories = member(u, runtime, "VarHandle", Kind::Val)?;
         let native_module = member(u, runtime, "NativeVarHandle", Kind::Val)?;
         let native_module = module_class(u, native_module)?;
@@ -70,9 +66,7 @@ impl NativeVarHandles {
             find_var_handle: member(u, lookup_class, "findVarHandle", Kind::Def)?,
             find_static_var_handle: member(u, lookup_class, "findStaticVarHandle", Kind::Def)?,
             var_handle: member(u, invoke, "VarHandle", Kind::Class)?,
-            intrinsics,
-            class_field_raw_ptr: member(u, intrinsics_class, "classFieldRawPtr", Kind::Def)?,
-            raw_ptr: member(u, runtime, "RawPtr", Kind::Class)?,
+            field_ptr: FieldPtr::new(u)?,
             field_binding: member(u, native_module, "FieldBinding", Kind::Class)?,
             factories,
             factories_class: module_class(u, factories)?,
@@ -83,8 +77,4 @@ impl NativeVarHandles {
             boxes,
         })
     }
-}
-
-fn module_class(u: &mut Universe, module: SymbolId) -> Result<SymbolId, String> {
-    u.module_class(module).ok_or_else(|| format!("{}'s class missing", u.full_name(module)))
 }
