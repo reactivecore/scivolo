@@ -1,5 +1,5 @@
-//! Java classes of `scala.runtime` without TASTy: `Statics`, the `*Ref` and `Volatile*Ref`
-//! classes of the primitive types, and `BoxedUnit`. A Java class's static members are those of
+//! Java classes of `scala.runtime` without TASTy: `Statics`, `BoxesRunTime`'s boxing, the `*Ref`
+//! and `Volatile*Ref` classes of the primitive types, and `BoxedUnit`. A Java class's static members are those of
 //! its object, its fields values.
 
 use super::any_members::{class_type, method};
@@ -11,6 +11,18 @@ use names::nme;
 
 /// The primitive types with a `*Ref` class.
 const REFS: [&str; 8] = ["Boolean", "Byte", "Char", "Double", "Float", "Int", "Long", "Short"];
+
+/// The primitive types and their box classes, of `BoxesRunTime`'s `boxTo*` methods.
+const BOXES: [(&str, &str); 8] = [
+    ("Boolean", "Boolean"),
+    ("Char", "Character"),
+    ("Byte", "Byte"),
+    ("Short", "Short"),
+    ("Int", "Integer"),
+    ("Long", "Long"),
+    ("Float", "Float"),
+    ("Double", "Double"),
+];
 
 pub fn enter(u: &mut Universe, object: SymbolId) {
     let Some(runtime) = u.package("scala.runtime") else { return };
@@ -31,6 +43,12 @@ pub fn enter(u: &mut Universe, object: SymbolId) {
         method(u, statics, nme::FLOAT_HASH, &[(nme::X_0, float)], int, &[]);
         method(u, statics, nme::ANY_HASH, &[(nme::X_0, object)], int, &[]);
         method(u, statics, nme::RELEASE_FENCE, &[], unit, &[]);
+    }
+    if let Some((_, statics)) = java_class(u, runtime, "BoxesRunTime", object) {
+        for (primitive, boxed) in BOXES {
+            let (value, boxed_type) = (class_type(u, "scala", primitive), class_type(u, "java.lang", boxed));
+            method(u, statics, &format!("boxTo{boxed}"), &[(nme::X_0, value)], boxed_type, &[]);
+        }
     }
     if let Some((class, module)) = java_class(u, runtime, "BoxedUnit", object) {
         let unit = synthetic(u, module, "UNIT", Kind::Val, &[STATIC, FINAL]);

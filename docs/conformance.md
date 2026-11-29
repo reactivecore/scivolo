@@ -71,7 +71,10 @@ instead of the run.
   calls the C function `scalanative_arm64_unwind_pauth_lr_probe` of Scala Native's bundled
   libunwind, which the VM does not link.
 - **Reachability fence.** `ReachabilityFenceTestOnJDK9.keepsReferentReachableUntilTheFence`
-  sees its weak reference not enqueued after the fence and a collection (open).
+  sees its weak reference not enqueued after the fence and a collection (#479).
+- **Self-sent faults.** On Linux, `SelfSentSignalTest.survivesSelfSentSegv`'s `raise(SIGSEGV)`
+  ends the VM, which has no fault handler that returns on a self-sent signal; the rest of the
+  `scala.scalanative` group does not run (#481).
 - **Static initializers.** Before `main`, Scala Native runs every `<clinit>` (of `@static`
   values) in the order of its linker's `Reach.done` hash map, which depends on how many
   definitions the program reaches, before the runtime's `init`; the VM runs the `<clinit>`s of

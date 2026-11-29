@@ -130,6 +130,32 @@ fn lookups_nscplugin_cannot_prove_are_errors_with_its_messages() {
     }
 }
 
+/// A program sees the JDK's `VarHandle` with its signature polymorphic access methods over
+/// javalib's `_VarHandle` (`JdkMemberDeclarations.scala`); its accesses are rewritten as in javalib.
+#[test]
+fn programs_call_the_typed_accesses_of_field_handles() {
+    let Some(jars) = jars() else { return };
+    let mut u = Universe::open(&jars).unwrap();
+    let source = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../tests/programs/fieldvarhandles/fieldvarhandles.scala"),
+    )
+    .unwrap();
+    let files = lower::compile(&mut u, &SourceFile::new("fieldvarhandles.scala", source), &[])
+        .unwrap_or_else(|r| panic!("{}", r.what));
+    let file = files.iter().find(|f| f.name == "fieldvarhandles$").expect("fieldvarhandles$");
+    let (mut caches, mut pool) = (nir::Caches::default(), nir::Pool::default());
+    let defs = nir::Reader::new(&file.bytes, &mut caches, &mut pool).unwrap().all().unwrap();
+    let nir = defs.iter().map(|d| nir::show::defn(&pool, d, true)).collect::<Vec<_>>().join("\n");
+    for m in ["addLong", "compareLong", "exchangeReference"] {
+        assert!(
+            nir.contains(&format!("@scala.scalanative.runtime.NativeVarHandle, {m}(")),
+            "no {m} in\n{nir}"
+        );
+    }
+    assert!(nir.contains("@scala.runtime.BoxesRunTime::static boxToLong(long)"), "{nir}");
+}
+
 /// In javalib's build, `VarHandle$AccessMode` is javalib's `_VarHandle.AccessMode`, an `Enum`, not
 /// the JDK stub's: its `name()` is called without a cast, as Scala Native's VarHandle.scala:109.
 #[test]
