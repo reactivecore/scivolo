@@ -123,7 +123,11 @@ impl Universe {
                 .flatten();
             return (owner, renamed.unwrap_or(name));
         }
-        match super::jdk::jdk_name(&self.full_name(owner), &name) {
+        let pkg = self.full_name(owner);
+        if self.keeps_defined_name(&pkg, &name) {
+            return (owner, name);
+        }
+        match super::jdk::jdk_name(&pkg, &name) {
             Some((pkg, jdk)) => (self.enter_package(pkg), jdk),
             None => (owner, name),
         }

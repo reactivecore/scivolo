@@ -11,6 +11,11 @@ use typer::dump::library_jars;
 use typer::{Fallback, Units};
 
 fn universe() -> Option<Universe> {
+    Some(Universe::open(&jars()?).expect("the library"))
+}
+
+/// The library's jars, none if one is missing outside CI.
+fn jars() -> Option<Vec<PathBuf>> {
     let libs = std::env::var_os("SCIVOLO_LIBS")
         .map(PathBuf::from)
         .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ref/libs"));
@@ -19,7 +24,7 @@ fn universe() -> Option<Universe> {
         assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", missing.display());
         return None;
     }
-    Some(Universe::open(&jars).expect("the library"))
+    Some(jars)
 }
 
 fn type_unit(u: &mut Universe, units: &mut Units, name: &str, text: &str) -> Result<(), String> {
@@ -677,6 +682,27 @@ fn javalib_objects_are_values_when_compiling_javalib() {
     assert_eq!(type_unit(&mut u, &mut Units::default(), "U1.scala", &text("U1")), refused);
     u.set_javalib_sources();
     assert_eq!(type_unit(&mut u, &mut Units::default(), "U2.scala", &text("U2")), Ok(()));
+}
+
+/// javalib 0.5.13's sources see their `_VarHandle` beside the JDK's `VarHandle` (a JDK stub),
+/// whose `VarHandleDesc` and static fences they name and whose access methods are signature
+/// polymorphic.
+#[test]
+fn javalib_sources_see_the_jdk_var_handle_beside_their_own() {
+    let Some(mut jars) = jars() else { return };
+    jars.push(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../libs/jdk-stubs.jar"));
+    let mut u = Universe::open(&jars).unwrap();
+    u.set_jdk_jars(jars.len() - 1..jars.len());
+    u.set_javalib_sources();
+    let text = "package java.lang.invoke\n\
+                abstract class _VarHandle {\n  \
+                  def describeConstable(): java.util.Optional[VarHandle.VarHandleDesc] = null\n}\n\
+                class Counter { @volatile var n: scala.Long = 0L }\n\
+                object Counter {\n  \
+                  def next(h: VarHandle, c: Counter): scala.Long = h.getAndAdd(c, 1L).asInstanceOf[scala.Long]\n  \
+                  def own(h: _VarHandle): Any = h\n  \
+                  def fence(): Unit = VarHandle.acquireFence()\n}\n";
+    assert_eq!(type_unit(&mut u, &mut Units::default(), "VarHandle.scala", text), Ok(()));
 }
 
 #[test]

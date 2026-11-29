@@ -14,6 +14,9 @@ use rustc_hash::{FxHashMap, FxHashSet};
 const SIGNATURE_POLYMORPHIC_CLASSES: [&str; 2] =
     ["java.lang.invoke.MethodHandle", "java.lang.invoke.VarHandle"];
 
+/// The annotation a class file's native method has (dotty's `NativeAnnot`).
+const NATIVE_ANNOT: &str = "scala.native";
+
 /// Whether method `m` of the class file of class `class` is signature polymorphic: native
 /// varargs, of `MethodHandle` or `VarHandle`.
 pub fn is_signature_polymorphic(u: &Universe, class: SymbolId, m: &MemberInfo) -> bool {
@@ -34,9 +37,30 @@ impl Universe {
         self.signature_polymorphic.methods.insert(m);
     }
 
-    /// Whether `m` is a signature polymorphic method (dotty's `isSignaturePolymorphic`).
-    pub fn is_signature_polymorphic(&self, m: SymbolId) -> bool {
-        self.signature_polymorphic.methods.contains(&m)
+    /// Whether `m` is a signature polymorphic method (dotty's `isSignaturePolymorphic`): one a
+    /// class file declares so, or a `@native` method with one repeated parameter of the JDK jars'
+    /// `MethodHandle` or `VarHandle`, which stand for the JDK's Java classes.
+    pub fn is_signature_polymorphic(&mut self, m: SymbolId) -> bool {
+        if self.signature_polymorphic.methods.contains(&m) {
+            return true;
+        }
+        let Some(owner) = self.symbol(m).owner else { return false };
+        if !matches!(self.symbol(owner).name.as_str(), "MethodHandle" | "VarHandle")
+            || !SIGNATURE_POLYMORPHIC_CLASSES.contains(&self.full_name(owner).as_str())
+            || !self.is_from_jdk_jars(owner)
+        {
+            return false;
+        }
+        let info = self.info(m);
+        let param = match self.method(info).map(|b| b.params) {
+            Some(&[(_, p)]) => p,
+            _ => return false,
+        };
+        let polymorphic = self.repeated_elem(param).is_some() && self.is_annotated(m, NATIVE_ANNOT);
+        if polymorphic {
+            self.signature_polymorphic.methods.insert(m);
+        }
+        polymorphic
     }
 
     /// Creates an instance of signature polymorphic method `m` of type `info`, not entered into

@@ -19,6 +19,11 @@ pub const RENAMED: [(&str, &str); 10] = [
     ("java.io._Serializable", "java.io.Serializable"),
 ];
 
+/// The classes of `RENAMED` that javalib's sources see under their own names, beside the JDK's
+/// class of the JDK name: nscplugin keeps the JDK's `VarHandle`, whose access methods are
+/// signature polymorphic, for the typer, and renames `_VarHandle` in the NIR only.
+const KEPT_IN_JAVALIB: [&str; 1] = ["java.lang.invoke._VarHandle"];
+
 /// The classes of Scala Native's nativelib that javalib's JDK classes extend, and the JDK classes
 /// they stand for where nativelib is not loaded: the parents of the JDK's class files. javalib's
 /// other nativelib parents are those of its own thread classes, which the JDK lacks.
@@ -86,6 +91,25 @@ impl super::Universe {
     /// javalib's sources.
     pub fn set_javalib_sources(&mut self) {
         self.javalib_sources = true;
+        for kept in KEPT_IN_JAVALIB {
+            let Some((pkg, name)) = kept.rsplit_once('.') else { continue };
+            let Some(p) = self.package(pkg) else { continue };
+            let file = format!("{}/{name}.tasty", pkg.replace('.', "/"));
+            for (stem, path) in self.pending.get_mut(&p).into_iter().flatten() {
+                if path.ends_with(&file) {
+                    name.clone_into(stem);
+                }
+            }
+            self.pending_stems.forget(p);
+        }
+    }
+
+    /// Whether top-level `name` of package `pkg` keeps its name though Scala Native defines a JDK
+    /// class under it: javalib's sources are compiled and it is one of `KEPT_IN_JAVALIB`.
+    pub fn keeps_defined_name(&self, pkg: &str, name: &str) -> bool {
+        let class = super::module_name(name).unwrap_or(name);
+        let kept = |k: &&str| k.strip_prefix(pkg).and_then(|n| n.strip_prefix('.')) == Some(class);
+        self.javalib_sources && KEPT_IN_JAVALIB.iter().any(kept)
     }
 
     /// Makes the compile see the JDK 17 API: javalib's members that JDK 17 lacks are left out

@@ -81,7 +81,7 @@ impl Universe {
             Some(o) if self.symbol(o).kind == Kind::Class => {
                 let mut outer = self.class_name_with(o, compactify);
                 let module = module_name(&outer);
-                match defined_name(module.unwrap_or(&outer)) {
+                match defined_name(module.unwrap_or(&outer)).filter(|_| !self.is_from_jdk_jars(o)) {
                     Some(d) if module.is_some() => outer = module_class_name(d),
                     Some(d) => outer = d.to_owned(),
                     None => {}
