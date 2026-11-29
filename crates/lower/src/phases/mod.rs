@@ -114,6 +114,7 @@ mod outer_fields;
 mod outer_selects;
 mod outer_tests;
 mod outer_traits;
+mod overriding_pairs;
 mod package_objects;
 mod param_forwarding;
 mod parent_calls;

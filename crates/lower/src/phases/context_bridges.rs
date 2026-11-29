@@ -152,7 +152,7 @@ fn root_declares(l: &mut Lower, package: &str, class: &str, name: &str) -> bool 
 /// overriding `d` (were it not flattened): an abstract method `owner` inherits, of the unit or
 /// of another one read from TASTy.
 fn bridged(l: &mut Lower, owner: SymbolId, d: SymbolId) -> bool {
-    let deferred = super::bridges::is_deferred(l, &FxHashSet::default(), d);
+    let deferred = super::overriding_pairs::is_deferred(l, &FxHashSet::default(), d);
     deferred && l.u.symbol(d).owner.is_some_and(|o| o != owner && l.u.derives_from(owner, o))
 }
 
