@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import xsbti.api.Access;
+import xsbti.api.Annotated;
 import xsbti.api.Annotation;
 import xsbti.api.AnnotationArgument;
 import xsbti.api.ClassDefinition;
@@ -36,7 +37,7 @@ import xsbti.api.Val;
  * records: the part sbt's test discovery reads (`xsbt.api.Discovery`), as dotty's `ExtractAPI`
  * builds it, and the hashes Scivolo computes of the rest. Zinc only compares hashes of a
  * `ClassLike`, so each hash goes in where Zinc's `HashAPI` and `NameHashing` read it: the shell's
- * as an annotation of the class, each name's as the annotation of one definition of that name, implicit for
+ * as the annotation of the self type, each name's as the annotation of one definition of that name, implicit for
  * scope `Implicit`, a trait's private fields' as the annotation of one private value, a macro as
  * one definition marked macro.
  */
@@ -129,15 +130,14 @@ final class ClassApi {
     Structure structure =
         Structure.of(
             SafeLazy.strict(bases), SafeLazy.strict(declared), SafeLazy.strict(new ClassDefinition[0]));
-    List<Annotation> annotations = new ArrayList<>(Arrays.asList(annotations(fields.get(8))));
-    annotations.addAll(Arrays.asList(hashed(fields.get(9))));
+    Type shell = Annotated.of(EmptyType.of(), hashed(fields.get(9)));
     return ClassLike.of(
         name,
         access,
         modifiers,
-        annotations.toArray(new Annotation[0]),
+        annotations(fields.get(8)),
         kind,
-        SafeLazy.strict(EmptyType.of()),
+        SafeLazy.strict(shell),
         SafeLazy.strict(structure),
         new String[0],
         new Type[0],
