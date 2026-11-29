@@ -130,9 +130,8 @@ impl Translator<'_, '_> {
             Type::TermRef(p, name) => (Some(p), self.l.u.resolve(p, name, false)),
             _ => (None, None),
         };
-        let enclosing = prefix.is_none_or(|p| {
-            matches!(self.l.u.ty(p), Type::This(_) | Type::NoPrefix) || self.l.u.package_of(p).is_some()
-        });
+        let enclosing = prefix
+            .is_some_and(|p| matches!(self.l.u.ty(p), Type::This(_)) || self.l.u.package_of(p).is_some());
         let module = module.filter(|&m| enclosing && self.l.u.is_module(m));
         let class = module.and_then(|m| self.l.u.module_class(m));
         match class.filter(|&c| crate::phases::local_free::within(self.l, self.owner, c)) {

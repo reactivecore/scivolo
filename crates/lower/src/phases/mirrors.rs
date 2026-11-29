@@ -105,6 +105,34 @@ fn mono_type(l: &mut Lower, class: SymbolId, linked: SymbolId, focus: Span) -> (
 /// `reachableRawTypeRef`).
 fn raw_type_ref(l: &mut Lower, c: SymbolId) -> TypeId {
     let prefix = reachable_prefix(l, l.u.symbol(c).owner);
+    with_wildcards(l, prefix, c)
+}
+
+/// Refers to child `c` of a sealed class without a path where dotty's `reachableTermRef` and
+/// `reachableRawTypeRef` have none: a local object by its class; a member of a class whose `this`
+/// class `from` is not in by the raw type of that class (`reachablePrefix`), `Owner#C` with
+/// wildcard arguments, an object by its class.
+pub fn raw_child_ref(l: &mut Lower, c: SymbolId, from: SymbolId) -> Option<TypeId> {
+    let local_object = l.u.symbol(c).kind.is_term() && l.u.is_local(c);
+    if local_object && l.u.module_class(c).is_some() {
+        return Some(reachable_child_ref(l, c));
+    }
+    let owner =
+        l.u.symbol(c).owner.filter(|&o| {
+            l.u.is_class(o) && !l.u.is_module_class(o) && !super::local_free::within(l, from, o)
+        })?;
+    let prefix = raw_type_ref(l, owner);
+    match l.u.symbol(c).kind.is_term() {
+        true => {
+            let class = l.u.module_class(c)?;
+            Some(l.u.intern_type(Type::Sym(Some(prefix), class)))
+        }
+        false => Some(with_wildcards(l, Some(prefix), c)),
+    }
+}
+
+/// `pre.c[? >: Nothing <: AnyKind, ...]`, a wildcard for each type parameter of class `c`.
+fn with_wildcards(l: &mut Lower, prefix: Option<TypeId>, c: SymbolId) -> TypeId {
     let tycon = l.u.intern_type(Type::Sym(prefix, c));
     let params = l.u.type_params(c);
     if params.is_empty() {

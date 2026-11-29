@@ -29,12 +29,18 @@ pub struct Proxy {
     pub sym: SymbolId,
 }
 
-/// A lifted local class to name, at its definition's naming order, and the class it is in.
+/// A lifted local class to name, at its definition's naming order, then for one of a constructor
+/// its index in the order of the trees, and the class it is in.
 pub struct LocalClass {
     pub at: (Offset, Offset),
+    pub own: Option<u32>,
     pub class: SymbolId,
     pub outer: SymbolId,
 }
+
+/// The naming order of a function: that of its definition, the class's for one of a
+/// constructor, then for one of a constructor its index in the order of the trees.
+pub type FunctionOrder = ((Offset, Offset), Option<u32>);
 
 /// A lifted local class calling local methods: its definition, and its fields and constructor
 /// parameters standing for the values it uses, each with the value.
@@ -58,14 +64,18 @@ pub struct Pending {
     pub passed: FxHashSet<TNodeId>,
     pub callers: Vec<Caller>,
     pub late: Vec<((usize, usize), SymbolId)>,
+    pub tree_order: FxHashMap<TNodeId, u32>,
     next_class: usize,
 }
 
 impl Pending {
     /// Names the local classes defined before `at`, or at `at` unless objects, all left if `None`.
-    pub fn name_classes_before(&mut self, l: &mut Lower, at: Option<(Offset, Offset)>) {
+    pub fn name_classes_before(&mut self, l: &mut Lower, at: Option<FunctionOrder>) {
         let before = |l: &Lower, c: &LocalClass| {
-            at.is_none_or(|at| c.at < at || c.at == at && !l.u.is_module_class(c.class))
+            at.is_none_or(|(at, own)| match (c.own, own) {
+                (Some(c_own), Some(own)) if c.at == at => c_own < own,
+                _ => c.at < at || c.at == at && !l.u.is_module_class(c.class),
+            })
         };
         while let Some(c) = self.classes.get(self.next_class).filter(|c| before(l, c)) {
             super::local_lift::name_class(l, c.class, c.outer);
@@ -98,12 +108,14 @@ pub fn name_all(l: &mut Lower, named: &[Named], pending: &mut Pending) -> Result
         let at = naming_order(l, f.sym, l.tpd.span(f.def).start());
         (if f.ctor { naming_order(l, n.class, l.tpd.span(n.td).start()) } else { at }, at)
     };
+    let own = |f: &Function| pending.tree_order.get(&f.def).copied().filter(|_| f.ctor);
     let functions: Vec<Vec<_>> = named
         .iter()
         .enumerate()
         .map(|(c, n)| {
+            let order = |f| (key(n, f).0, own(f));
             let mut keyed: Vec<_> =
-                n.functions.iter().enumerate().map(|(i, f)| (key(n, f), (key(n, f).0, c, i))).collect();
+                n.functions.iter().enumerate().map(|(i, f)| (key(n, f), (order(f), c, i))).collect();
             keyed.sort_by_key(|&(_, (_, _, i))| !n.functions[i].ctor);
             keyed
         })
