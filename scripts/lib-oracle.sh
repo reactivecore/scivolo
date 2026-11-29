@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Compiles Scala Native's library modules with sbt (JDK) and the Scala 3 version the frontend
-# types (3.9.0, Scala Native's own build uses 3.8.3), zips their NIR and TASTy into tmp/lib/sn/jars
+# types (3.9.0, Scala Native's own build uses 3.10.1), zips their NIR and TASTy into tmp/lib/sn/jars
 # beside copies of the other jars of ref/libs (scalalib's jar stays the published one), and copies
 # their NIR into tmp/lib/sn/<module>: the oracle of `just lib-compile` in place of the published
 # jars (Scala 3.1.3). The build runs in a copy of ref/scala-native, tmp/lib/build, patched to use
@@ -18,12 +18,13 @@ build="$root/tmp/lib/build/scala-native"
 [ -d "$native" ] || { echo "ref/scala-native missing: run \`just fetch-scala-native\`" >&2; exit 1; }
 mkdir -p "$build"
 rsync -a --delete --exclude target --exclude .bsp "$native/" "$build/"
-perl -0pi -e 's/if \(isGeneratingForIDE\) project\s*else project\.dependsOn\(nscPlugin % "plugin"\)/project.settings(libraryDependencies += compilerPlugin("org.scala-native" % "nscplugin_'$scala'" % "'$sn'"))/' \
+perl -0pi -e 's/if \(isGeneratingForIDE\) project\s*else project\.dependsOn\(\(?nscPlugin % "plugin"\)?\)/project.settings(libraryDependencies += compilerPlugin("org.scala-native" % "nscplugin_'$scala'" % "'$sn'"))/' \
   "$build/project/Build.scala"
 perl -pi -e 's/_\.dependsOn\(scala3lib\.forBinaryVersion\(v\)\)/_.dependsOn(auxlib.forBinaryVersion(v))/' "$build/project/Build.scala"
-perl -pi -e 's/Seq\("-Werror", "-encoding:utf8"\)/Seq("-encoding:utf8")/' "$build/project/Settings.scala"
+werror='Seq\(\s*"-Werror",\s*"-encoding:utf8"'
+perl -0pi -e "s/$werror/Seq(\"-encoding:utf8\"/" "$build/project/Settings.scala"
 grep -q "nscplugin_$scala" "$build/project/Build.scala" && ! grep -q 'dependsOn(scala3lib.forBinaryVersion' "$build/project/Build.scala" &&
-  ! grep -q '"-Werror", "-encoding:utf8"' "$build/project/Settings.scala" ||
+  perl -0ne "exit 1 if /$werror/" "$build/project/Settings.scala" ||
   { echo "patching the build in $build failed" >&2; exit 1; }
 jars="$root/tmp/lib/sn/jars"
 rm -f "$root/tmp/lib/sn/.complete"
@@ -39,12 +40,12 @@ project() {
     *) echo "$1" ;;
   esac
 }
-tasks=("++$scala!")
-for m in "${modules[@]}"; do tasks+=("$(project "$m")3/compile"); done
-(cd "$build" && sbt -batch "${tasks[@]}")
+tasks="++$scala!"
+for m in "${modules[@]}"; do tasks+="; $(project "$m")3/compile"; done
+(cd "$build" && sbt -batch "$tasks")
 for m in "${modules[@]}"; do
-  dirs=$(find "$build/$m/.3/target" -type d -name classes -path "*scala-$scala*")
-  [ "$(echo "$dirs" | grep -c .)" -eq 1 ] || { echo "expected one $m classes directory, found: $dirs" >&2; exit 1; }
+  dirs="$build/target/out/native0.5/scala-$scala/$m/classes"
+  [ -d "$dirs" ] || { echo "$m's classes directory $dirs missing" >&2; exit 1; }
   out="$root/tmp/lib/sn/$m"
   rm -rf "$out"
   mkdir -p "$out"
