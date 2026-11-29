@@ -3,7 +3,8 @@
 Usage: neg_scalajs.py DIR SCIVOLO_JS FILTER
 
 A file matches when scivolo-js reports errors and warnings on exactly the lines its `// error` and
-`// warn` markers, or the warnings of its `.check` file, name, as often as they name them, and,
+`// warn` markers, or the warnings of its `.check` file, name, as often as they name them (a warning
+on another line is not counted, as dotty's neg runner ignores it), and,
 where a `.check` file records dotty's errors, each of them at dotty's line and column with dotty's
 first message line. Writes tmp/js/neg-scalajs/results.tsv
 (file, status, detail) and prints the counts.
@@ -26,7 +27,7 @@ CHECK_WARNING = re.compile(r"^-- (?:\[E\d+\] )?[\w ]*Warning: \S+?:(\d+):\d+")
 
 def expected_lines(path):
     """Counts the diagnostics by line: the `// error` markers, and the `// warn` markers or the
-    warnings of the `.check` file on that line, whichever are more."""
+    warnings of the `.check` file on that line, whichever are more; and the lines expecting warnings."""
     errors, warns, checked = collections.Counter(), collections.Counter(), collections.Counter()
     with open(path, encoding="utf-8") as f:
         for i, line in enumerate(f, 1):
@@ -44,7 +45,7 @@ def expected_lines(path):
         n = errors[i] + max(warns[i], checked[i])
         if n:
             lines[i] = n
-    return lines
+    return lines, {i for i in set(warns) | set(checked) if max(warns[i], checked[i])}
 
 
 def check_errors(path):
@@ -82,11 +83,12 @@ def ours(scivolo, path):
         return None, "timeout"
     text = p.stdout + p.stderr
     name = re.escape(os.path.basename(path))
-    found = [(int(m.group(1)), int(m.group(2)), m.end()) for m in re.finditer(name + r":(\d+):(\d+): ", text)]
+    found = [(int(m.group(2)), int(m.group(3)), m.end(), m.group(1) is not None)
+             for m in re.finditer(r"(?:^(warning: )\S*)?" + name + r":(\d+):(\d+): ", text, re.M)]
     errors = []
-    for k, (line, col, start) in enumerate(found):
+    for k, (line, col, start, warning) in enumerate(found):
         end = len(text) if k + 1 == len(found) else text.rfind(" ", start, text.find(os.path.basename(path), start))
-        errors.append((line, col, text[start:end]))
+        errors.append((line, col, text[start:end], warning))
     if not errors and p.returncode != 0:
         return [], "refused: " + text.strip().splitlines()[0][:200] if text.strip() else "failed"
     return errors, ""
@@ -115,12 +117,12 @@ def main():
         if not name.endswith(".scala") or flt not in name:
             continue
         path = os.path.join(directory, name)
-        expected = expected_lines(path)
+        expected, warned = expected_lines(path)
         errors, note = ours(scivolo, path)
         if errors is None:
             results.append((name, "timeout", ""))
             continue
-        got = collections.Counter(line for line, _, _ in errors)
+        got = collections.Counter(line for line, _, _, warning in errors if not warning or line in warned)
         if got != expected:
             missing = sorted((expected - got).elements())
             extra = sorted((got - expected).elements())
@@ -129,7 +131,7 @@ def main():
         dotty = check_errors(path[: -len(".scala")] + ".check")
         wrong = []
         for line, col, first in dotty or []:
-            if not any(l == line and c == col and first in msg for l, c, msg in errors):
+            if not any(l == line and c == col and first in msg for l, c, msg, _ in errors):
                 wrong.append(f"{line}:{col} {first}")
         if wrong:
             results.append((name, "message", "; ".join(wrong)))
