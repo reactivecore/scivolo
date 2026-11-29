@@ -44,6 +44,24 @@ impl Typer<'_> {
         Some((substituted(self.u, result, &param, &vars), vars))
     }
 
+    /// Constrains the result of the clause after the leading `using` clauses of `f`, applied in a
+    /// context expecting `pt`, before their arguments are searched, unless the arguments are given
+    /// (`using`): `new C()` of `class C[T](using T)` (dotty's `constrainResult` in
+    /// `adaptNoArgsImplicitMethod`).
+    pub fn constrain_result_past_using(&mut self, f: crate::tpd::TNodeId, using: bool, pt: Pt) {
+        if using || !self.takes_using(f) {
+            return;
+        }
+        let tpe = self.tpd.tpe(f);
+        let mut info = self.method_info(tpe).unwrap_or(tpe);
+        while let Some(m) = self.u.method(info).filter(|m| m.contextual) {
+            info = m.result;
+        }
+        let Some(result) = self.u.method(info).map(|m| m.result) else { return };
+        let meth = self.tpd.sym(self.tpd.meth_part(f));
+        let _ = self.constrain_applied_result(meth, result, pt);
+    }
+
     /// Constrains the result type `result` of an application of `meth` to conform to `pt`
     /// (dotty's `constrainResult`), only necessary constraints kept: normalized against a fully
     /// defined `pt`, not at all against `Unit`, else a value result after the implicit clauses,
