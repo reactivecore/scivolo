@@ -75,6 +75,9 @@ import macrolib.Tuples.*
 inline def thrice(inline x: Int): Int = ${ twiceImpl('{ x + x / 2 }) }
 type Fst[X] = X match { case (a, b) => a }
 def fstShown[A]: String = macrolib.TypeShapes.dealiasedAndSimplified[Fst[A]]
+@scala.annotation.experimental class Outer(val tag: String):
+  class Inner { def who: String = \"inner of \" + tag }
+  def make(): macrolib.Svc = macrolib.Extending.make[Inner]()
 @main @scala.annotation.experimental def run(): Unit =
   println(thrice(4))
   println(size[(Int, String) & Tuple])
@@ -93,6 +96,9 @@ def fstShown[A]: String = macrolib.TypeShapes.dealiasedAndSimplified[Fst[A]]
   println(loneSurrogates)
   println(fstShown[Int])
   println(macrolib.Rpc.make().run())
+  val o = Outer(\"o\")
+  println(o.make().asInstanceOf[o.Inner].who)
+  println(macrolib.Extending.make[macrolib.Cell[Int]]().asInstanceOf[macrolib.Cell[Int]].size)
 ";
 
 fn root() -> PathBuf {
@@ -151,6 +157,6 @@ fn macros_expand_in_a_script() {
     let expected = "12\n2\nList(id, name)\n2\n3\n3\n42\nHello, Bob!\n(1.5,1.5)\nList(a, b)\n2\n10\nList(w)\nscala.collection.immutable.List[T]1\n\
         \"a<d800>\\n\" \u{1b}[32m'<dc00>'\u{1b}[0m Literal(StringConstant(\"a<d800>\n\")) \
         Literal(CharConstant('<dc00>')) ConstantType(CharConstant('<dc00>'))\n\
-        run$package.Fst[A]; run$package.Fst[A]\n42\n";
+        run$package.Fst[A]; run$package.Fst[A]\n42\ninner of o\n3\n";
     assert_eq!(stdout, expected, "{}", String::from_utf8_lossy(&out.stderr));
 }

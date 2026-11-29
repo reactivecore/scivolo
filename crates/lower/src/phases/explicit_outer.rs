@@ -20,6 +20,7 @@ use typer::tpd::{TNodeId, Tree};
 pub fn transform(l: &mut Lower, classes: &[TNodeId]) -> Result<()> {
     let mut mixes_inner = Vec::new();
     for &td in classes {
+        super::parent_calls::transform(l, td)?;
         let class = l.tpd.sym(td).expect("a class definition's symbol");
         mixes_inner.push(super::outer_traits::implement(l, td, class, classes)?);
     }
@@ -53,7 +54,6 @@ pub fn transform(l: &mut Lower, classes: &[TNodeId]) -> Result<()> {
     }
     let unit: Vec<SymbolId> = classes.iter().filter_map(|&td| l.tpd.sym(td)).collect();
     for &td in classes {
-        super::parent_calls::transform(l, td)?;
         super::outer_args::pass_outer(l, td, &unit)?;
     }
     super::outer_selects::transform(l, classes);
