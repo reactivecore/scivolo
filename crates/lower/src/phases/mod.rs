@@ -115,6 +115,7 @@ mod outer_selects;
 mod outer_tests;
 mod outer_traits;
 mod package_objects;
+pub(crate) mod package_order;
 mod param_forwarding;
 mod parent_calls;
 mod patmat;

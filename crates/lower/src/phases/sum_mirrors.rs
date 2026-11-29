@@ -6,7 +6,7 @@
 
 use super::casts::class_named;
 use super::mirror_prefixes::{child_prefix, class_prefix};
-use super::mirrors::{has_mirror_method, is_generic_product, reachable_child_ref};
+use super::mirrors::{has_mirror_method, is_generic_product, raw_child_ref, reachable_child_ref};
 use super::unit_index::UnitIndex;
 use crate::definitions::{Known, type_ref};
 use crate::symbols::has;
@@ -130,10 +130,14 @@ pub fn ordinal(
         let mut cases = Vec::new();
         for (i, &c) in children.iter().enumerate() {
             let through = pre.filter(|_| refs == ChildRefs::ThroughPrefix);
-            let tpe = match through.and_then(|pre| child_prefix(l, pre, (sealed, c), class)) {
-                Some(pre) => l.u.intern_type(Type::Sym(Some(pre), c)),
-                None if refs == ChildRefs::Reachable => reachable_child_ref(l, c),
-                None => type_ref(l.u, c),
+            let raw = through.and_then(|_| raw_child_ref(l, c, class));
+            let tpe = match raw {
+                Some(raw) => raw,
+                None => match through.and_then(|pre| child_prefix(l, pre, (sealed, c), class)) {
+                    Some(pre) => l.u.intern_type(Type::Sym(Some(pre), c)),
+                    None if refs == ChildRefs::Reachable => reachable_child_ref(l, c),
+                    None => type_ref(l.u, c),
+                },
             };
             let name = l.term_name(nme::WILDCARD);
             let wildcard = l.tpd.node(Tree::Ident { name }, Span::NONE, Some(tpe), None);

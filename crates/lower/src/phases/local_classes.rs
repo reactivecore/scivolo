@@ -62,6 +62,7 @@ pub fn transform(l: &mut Lower, root: TNodeId, classes: &[TNodeId]) -> Result<Pe
     }
     let order = definition_order(l, &locals);
     let mut pending = Pending::default();
+    pending.tree_order = super::lift_names::tree_order(l, root);
     let proxies = make_proxies(l, &locals, &mut pending);
     let calls = if locals.is_empty() { FxHashMap::default() } else { constructor_calls(l, root) };
     for (c, (fields, _)) in locals.iter().zip(&proxies) {
@@ -102,13 +103,15 @@ pub fn transform(l: &mut Lower, root: TNodeId, classes: &[TNodeId]) -> Result<Pe
             classes.push(None);
             continue;
         }
-        let (at, sequence) = naming_key(l, (all, &named), td, class);
-        named.insert(class, (at, sequence));
+        let own = pending.tree_order.get(&td).copied();
+        let key = naming_key(l, (all, &named), (td, class), own);
+        named.insert(class, key);
         let placement = placement.get_or_insert_with(|| Placement::of(l, root));
         if let Some((block, index)) = lift(l, placement, td, class) {
             pending.definitions.entry(block).or_default().push((index, free.values.clone()));
         }
-        classes.push(Some((LocalClass { at, class, outer: named_in }, sequence)));
+        let c = LocalClass { at: key.at, own: key.own, class, outer: named_in };
+        classes.push(Some((c, key.sequence)));
     }
     let mut sequences = [Vec::new(), Vec::new(), Vec::new()];
     for (s, sequence) in sequences.iter_mut().enumerate() {
@@ -120,13 +123,14 @@ pub fn transform(l: &mut Lower, root: TNodeId, classes: &[TNodeId]) -> Result<Pe
                 _ => c.at,
             };
             last = Some(at);
-            sequence.push((at, (i, at)));
+            let own = c.own.filter(|_| s == 1);
+            sequence.push(((at, own), (i, at, own)));
         }
         sequence.sort_by_key(|&(at, _)| at);
     }
-    for (i, at) in merged(&sequences) {
+    for (i, at, own) in merged(&sequences) {
         let (c, _) = classes[i].as_ref().expect("a lifted class");
-        pending.classes.push(LocalClass { at, class: c.class, outer: c.outer });
+        pending.classes.push(LocalClass { at, own, class: c.class, outer: c.outer });
     }
     Ok(pending)
 }

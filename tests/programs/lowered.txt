@@ -264,3 +264,4 @@ selfsuper
 mixinlazyfence
 getclasstypevar
 localobjectlazy
+shapelessgeneric
