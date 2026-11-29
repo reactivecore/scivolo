@@ -1,12 +1,32 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/typer/Typer.scala
-//! The member classes of a class looked up in its given self type (dotty's `classExistsOnSelf`).
+//! The members of a class seen through its given self type (dotty's `classExistsOnSelf`).
 
 use super::Typer;
-use syntax::ast::Span;
+use names::nme;
+use syntax::ast::{NodeId, Span, Tree};
 use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
+    /// Whether script class `c` may have members its declarations lack: one its self type
+    /// declares, or one an export clause in it defines, or would if it were not refused.
+    pub fn has_undeclared_members(&self, c: SymbolId) -> bool {
+        let tree = self.syms.def_trees.get(&c).filter(|&t| self.syms.by_tree.get(t) == Some(&c));
+        let Some(&tree) = tree else { return false };
+        let Tree::TypeDef { rhs, .. } = *self.ast.tree(tree) else { return false };
+        let Tree::Template { self_, .. } = *self.ast.tree(rhs) else { return false };
+        self_.is_some_and(|s| !self.is_module_self(c, s))
+            || self.ast.exists_subtree(rhs, &|ast, n| matches!(ast.tree(n), Tree::Export { .. }))
+    }
+
+    /// Whether self definition `s` of class `cls` is the `_: O.type` desugaring gives an object's
+    /// class.
+    pub fn is_module_self(&self, cls: SymbolId, s: NodeId) -> bool {
+        self.u.is_module_class(cls)
+            && matches!(*self.ast.tree(s), Tree::ValDef { name, tpt, .. }
+                if self.text(name.name) == nme::WILDCARD && matches!(self.ast.tree(tpt), Tree::SingletonTypeTree { .. }))
+    }
+
     /// Checks the type members of class `cls` against its given self type, as dotty's
     /// `classExistsOnSelf`: completes its member classes in order if the self type has them as
     /// members, and reports each class, object or type alias of `cls` named as a class of the self

@@ -14,7 +14,7 @@ impl Typer<'_> {
     /// Determines the level an implicit search in `ctx` starts at: for the path of an import in a
     /// block, as `import n.*` in `{ given M = m; import n.* }` with `def n(using M)`, the level
     /// outside the block, its givens and earlier imports left out (dotty's `inferImplicit` for an
-    /// import owner, i12802).
+    /// import owner).
     pub fn implicit_search_start(&self, ctx: Ctx) -> Option<LevelId> {
         if self.import_path_level != Some(ctx.level) {
             return Some(ctx.level);
