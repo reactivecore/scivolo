@@ -64,7 +64,7 @@ impl<'a> FromTasty<'a> {
         let mut u = (self.open)();
         let run = catch_unwind(AssertUnwindSafe(|| lowered(&mut u, top, calls)));
         let lowered = run.unwrap_or_else(|panic| Err(crate::output::panicked(&*panic)));
-        lowered.map_err(|what| Refusal { what: format!("{what} ({top})"), diags: Diagnostics::default() })
+        lowered.map_err(|what| Refusal::new(format!("{what} ({top})")))
     }
 
     /// Compiles the Java interface of top-level name `top` read from a class file into its NIR
@@ -76,7 +76,7 @@ impl<'a> FromTasty<'a> {
         let mut u = (self.open)();
         let run = catch_unwind(AssertUnwindSafe(|| java_lowered(&mut u, top)));
         let lowered = run.unwrap_or_else(|panic| Err(crate::output::panicked(&*panic)));
-        lowered.map_err(|what| Refusal { what: format!("{what} ({top})"), diags: Diagnostics::default() })
+        lowered.map_err(|what| Refusal::new(format!("{what} ({top})")))
     }
 }
 

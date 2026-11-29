@@ -43,6 +43,7 @@ mod js_exports;
 mod js_globals;
 mod js_inherited_exports;
 mod js_members;
+mod js_names;
 mod js_new;
 mod js_overloads;
 mod js_primitives;

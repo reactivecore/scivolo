@@ -17,11 +17,15 @@ use typer::tpd::{TNodeId, Tpd};
 pub struct Refusal {
     pub what: String,
     pub diags: Diagnostics,
+    /// The warnings of the refused unit that `diags` does not hold, which dotty prints beside
+    /// its errors.
+    pub warnings: Diagnostics,
 }
 
 impl Refusal {
-    fn new(what: String) -> Self {
-        Refusal { what, diags: Diagnostics::default() }
+    /// Makes refusal `what` without diagnostics.
+    pub fn new(what: String) -> Self {
+        Refusal { what, diags: Diagnostics::default(), warnings: Diagnostics::default() }
     }
 }
 
@@ -56,7 +60,8 @@ pub fn compile_with(
     let cfg = p.s.cfg;
     let root = Desugar::new(&mut p.ast, p.s.names, &mut p.s.diags, &mut p.fresh, source, cfg).unit(root);
     if p.s.diags.has_errors() {
-        return Err(Refusal { what: "syntax errors".into(), diags: std::mem::take(&mut p.s.diags) });
+        let diags = std::mem::take(&mut p.s.diags);
+        return Err(Refusal { diags, ..Refusal::new("syntax errors".into()) });
     }
     if is_empty_unit(&p.ast, root) {
         return Ok((Vec::new(), std::mem::take(&mut p.s.diags)));
@@ -68,7 +73,7 @@ pub fn compile_with(
         Err(Fallback::Unsupported { what, at }) => {
             return Err(Refusal::new(format!("the typer does not support {what}{}", at_point(source, at))));
         }
-        Err(Fallback::Errors(diags)) => return Err(Refusal { what: "type errors".into(), diags }),
+        Err(Fallback::Errors(diags)) => return Err(Refusal { diags, ..Refusal::new("type errors".into()) }),
     };
     let sources = (Sources::one(source), cfg);
     let trees = (&mut typed.tpd, &mut typed.diags);
