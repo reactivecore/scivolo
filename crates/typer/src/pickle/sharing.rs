@@ -87,7 +87,7 @@ impl TreePickler<'_> {
         }
     }
 
-    /// The `this` of package `p` in a type; in a quote's path read from TASTy, the empty
+    /// The `this` of package `p` in a type; in a path read from TASTy, the empty
     /// package's keyed apart from its class's own `this` (dotty's `ThisType` of the
     /// `TYPEREFpkg` read, not its package class's `thisType`).
     pub fn tasty_package_this(&mut self, p: SymbolId) {
@@ -97,10 +97,10 @@ impl TreePickler<'_> {
         self.new_package_this(p);
     }
 
-    /// Pickles path `tpe` of tree `id`, a quote's tree read from TASTy if its span is in a library.
+    /// Pickles path `tpe` of tree `id`, a tree read from TASTy if its span is in a library.
     pub fn path_type(&mut self, id: TNodeId, tpe: TypeId) -> Result<(), Refusal> {
         let span = self.tpd.span(id).without_inlined_call();
-        self.tasty_this = self.file.is_none() && span.is_in_other_source();
+        self.tasty_this = span.is_in_other_source();
         let pickled = self.ty(tpe, false);
         self.tasty_this = false;
         pickled

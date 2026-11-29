@@ -10,7 +10,7 @@ use super::poly_instances::typed_unmapped;
 use super::shapes::{unblocked_all, unknown_param_function};
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
-use crate::typer::errors::{ambiguous_overload, no_matching_overload};
+use crate::typer::errors::ambiguous_overload;
 use crate::typer::{Pt, Typer};
 use syntax::ast::{NodeId, Tree};
 use tasty::{NameId, Type, TypeId};
@@ -26,9 +26,10 @@ impl Typer<'_> {
     /// `m: { def foo(s: String, i: Int): Int } { def foo(a: Int): Int }` (dotty's
     /// `resolveOverloaded` and `adaptOverloaded` on alternatives without symbols). Dotty's
     /// alternatives all denote the outermost refinement: applied to arguments it takes, the
-    /// member is an `AmbiguousOverload` with dotty's note, else a `NoMatchingOverload`, each
-    /// listing every refinement. Refused unapplied, with named, repeated or function arguments,
-    /// and for polymorphic, parameterless or equally typed refinements. `None` if at most one
+    /// member is an `AmbiguousOverload` with dotty's note, listing every refinement. Refused for
+    /// arguments the outermost refinement does not take, as `m.foo("a", 1)`, unapplied, with
+    /// named, repeated or function arguments, and for polymorphic, parameterless or equally typed
+    /// refinements. `None` if at most one
     /// refinement declares the member, or all with the same parameters.
     pub fn refinement_overload(&mut self, id: NodeId, pre: TypeId, name: NameId, pt: Pt) -> Option<TNodeId> {
         let alts = self.refinement_alternatives(pre, name);
@@ -102,7 +103,9 @@ impl Typer<'_> {
         }
 
         let outer = clauses.last().expect("two alternatives").clone();
-        let applies = self.all_compatible(&arg_types, &outer, ctx)?;
+        if !self.all_compatible(&arg_types, &outer, ctx)? {
+            return Err(UNRESOLVED);
+        }
         let mut types = Vec::new();
         for &alt in alts {
             types.push(method_text(self, alt).ok_or(UNRESOLVED)?);
@@ -112,14 +115,8 @@ impl Typer<'_> {
             shown.push(self.found_text(a).ok_or(UNRESOLVED)?);
         }
         let (located, args) = (format!("method {}", types[0]), format!("({})", shown.join(", ")));
-        let msg = match applies {
-            true => {
-                let mut msg = ambiguous_overload(&located, &types, &args);
-                msg.text.push_str(REFINEMENT_NOTE);
-                msg
-            }
-            false => no_matching_overload(&located, &types, &args),
-        };
+        let mut msg = ambiguous_overload(&located, &types, &args);
+        msg.text.push_str(REFINEMENT_NOTE);
         Ok(self.error(id, msg))
     }
 

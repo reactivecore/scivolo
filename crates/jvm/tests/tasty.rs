@@ -527,6 +527,21 @@ fn library_quotes_with_splices_inline_and_pickle_as_dotty_s() {
     assert_eq!(String::from_utf8_lossy(&run.stdout), "58\n");
 }
 
+/// The expansion in tests/jvm/tastylib/libinlines/use.scala of a transparent inline method read
+/// from lib.scala's TASTy keeps the `this` of the empty package of each `Thrice` apart, as dotty
+/// does: dotty-Use.tasty from `scala-cli --power compile -S 3.9.0 -O -sourceroot -O $PWD` of
+/// lib.scala, then use.scala against it, at the repository's root (#454).
+#[test]
+fn library_inline_bodies_pickle_as_dotty_s() {
+    let output = lib_and_use_output("libinlines");
+    let out = root().join("tmp/jvm-test/libinlines/use");
+    let ours = std::fs::read(out.join("Use.tasty")).expect("our TASTy");
+    let theirs =
+        std::fs::read(root().join("tests/jvm/tastylib/libinlines/dotty-Use.tasty")).expect("dotty's");
+    assert!(trees_and_flags(&ours) == trees_and_flags(&theirs), "Use.tasty differs from dotty's");
+    assert!(output.as_deref().is_none_or(|o| o == "9\n"), "{output:?}");
+}
+
 /// The macros of tests/jvm/tastylib/macrodefs/lib.scala pickle their splices and quotes as
 /// `SPLICE` and `QUOTE` trees, as does the inline method of `Quoting`, and the types of `Impl`
 /// share `scala.quoted` as dotty does: `Mac.tasty`, `Quoting.tasty` and `Impl.tasty` are dotty's,

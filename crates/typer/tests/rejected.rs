@@ -1707,11 +1707,33 @@ fn type_members_named_as_classes_of_the_self_type_are_e069_errors() {
                 "trait A { class C; trait T; type U; object O }\ntrait B { s: A => object O }\n",
                 "object O cannot have the same name as object O in trait A",
             ),
+            (
+                "trait A { class C }\ntrait A2 { class C }\ntrait B { self: A & A2 => type C = Int }\n",
+                "type C cannot have the same name as class C in trait A2",
+            ),
         ],
         &[
             &format!("{lib}trait B {{ s: A => trait U; def C = 1 }}\n"),
             &format!("{lib}trait B extends A {{ s: A => }}\n"),
         ],
+    );
+}
+
+#[test]
+fn overloaded_refinements_not_taking_the_arguments_are_not_typed() {
+    let lib = "import language.reflectiveCalls\nobject Foo {\n  val m: ({ def foo(s: String, i: Int): Int }){ def foo(a: Int): Int } = null\n";
+    let refused = "unsupported overloaded structural refinement";
+    check(
+        &[
+            (&format!("{lib}  def n = m.foo(\"a\", 1)\n}}\n"), refused),
+            (
+                &format!(
+                    "extension (x: Any) def foo(s: String, i: Int): Int = i\n{lib}  def n = m.foo(\"a\", 1)\n}}\n"
+                ),
+                refused,
+            ),
+        ],
+        &[],
     );
 }
 

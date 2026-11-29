@@ -176,7 +176,7 @@ pub struct TreePickler<'a> {
     origins: Option<annotation_origins::AnnotationOrigins>,
     /// Whether the type keyed has an annotation tree told by the type tree pickled.
     keyed_by_place: bool,
-    /// Whether the type pickled is a quote's path read from TASTy (`sharing::tasty_package_this`).
+    /// Whether the type pickled is a path read from TASTy (`sharing::tasty_package_this`).
     tasty_this: bool,
     /// The library annotation tree a refusal needs read first.
     unread: Option<tasty::AnnotationTree>,

@@ -46,13 +46,15 @@ impl Typer<'_> {
             }
         }
         let types: Vec<SymbolId> = decls.into_iter().filter(|&d| self.u.is_type_symbol(d)).collect();
+        let mut parts = Vec::new();
+        self.and_parts(self_type, &mut parts);
         let mut found = false;
         for d in types {
             let name = self.u.symbol(d).name.clone();
-            let members = self.type_members(self_type, &name);
+            let members: Vec<SymbolId> = parts.iter().flat_map(|&p| self.type_members(p, &name)).collect();
             let class_of =
                 |o: &SymbolId| self.u.symbol(*o).kind == Kind::Class && self.u.symbol(*o).owner != Some(cls);
-            let Some(other) = members.into_iter().find(class_of) else { continue };
+            let Some(other) = members.into_iter().rev().find(class_of) else { continue };
             self.report_class_on_self(cls, d, other);
             found = true;
         }
@@ -74,6 +76,19 @@ impl Typer<'_> {
         );
         let span = self.syms.def_trees.get(&decl).map_or(Span::NONE, |&t| Span::at(self.ast.span(t).point()));
         self.error_at(span, msg);
+    }
+
+    /// Collects the parts of intersection `t`, dealiased, into `parts`, left to right.
+    fn and_parts(&mut self, t: TypeId, parts: &mut Vec<TypeId>) {
+        let widened = self.u.widen(t);
+        let t = self.u.dealias(widened);
+        match *self.u.ty(t) {
+            Type::And(a, b) => {
+                self.and_parts(a, parts);
+                self.and_parts(b, parts);
+            }
+            _ => parts.push(t),
+        }
     }
 
     /// Whether type `t` derives from class `cls`, or one part of it if an intersection.
