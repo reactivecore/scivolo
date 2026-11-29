@@ -18,6 +18,21 @@ object Shadowed:
     val g = 1
     Pick.m + g
 
+case class SubFoo(n: Int) extends Foo
+
+object Contested:
+  def ambiguous =
+    given a: Foo with
+      def n = 1
+    given b: Foo with
+      def n = 2
+    Pick.m
+  def prioritized =
+    given Foo with
+      def n = 91
+    given SubFoo = SubFoo(92)
+    Pick.m
+
 object Contexts:
   def local =
     given Foo with
@@ -34,4 +49,4 @@ object Contexts:
     case None => 0
   def all: String =
     val found = List(local, imported, param(using Holder7.given_Foo), none, InClass.f, Shadowed.f)
-    (found :+ matched(Some(Holder7.given_Foo))).mkString(",")
+    (found :+ matched(Some(Holder7.given_Foo)) :+ Contested.ambiguous :+ Contested.prioritized).mkString(",")

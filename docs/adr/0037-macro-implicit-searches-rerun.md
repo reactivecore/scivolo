@@ -13,7 +13,8 @@ out without unsafe code.
 - A search the expansion's earlier runs did not answer records its type on the host and
   refuses the run (`MacroError::Search`). The splice searches the type in the call's context
   (`Inlining::summon`) and runs the macro again with the answer in `MacroCall::searched`; a
-  found argument is a tree the macro gets as an `Expr`, none a `NoMatchingImplicits` failure.
+  found argument is a tree the macro gets as an `Expr`, none a `NoMatchingImplicits` failure,
+  several none ranks above an `AmbiguousImplicits` failure.
 - A macro implementation is deterministic in its inputs, so each run asks the same searches in
   the same order; the types are interned, so the answers match by `TypeId`. An expansion runs at
   most 64 times; after that it is refused.
