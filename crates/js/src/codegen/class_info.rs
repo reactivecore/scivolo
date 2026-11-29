@@ -77,11 +77,21 @@ impl Gen<'_, '_> {
         (!encoded).then(|| full.into())
     }
 
-    /// Tells whether static forwarders go to class or trait `c`: a top-level one (dotty's
-    /// `isCandidateForForwarders`).
+    /// Tells whether static forwarders go to class or trait `c`: a top-level one, or under
+    /// `-scalajs-genStaticForwardersForNonTopLevelObjects` one nested in static objects only
+    /// (dotty's `isCandidateForForwarders`).
     pub fn is_forwarder_candidate(&mut self, c: SymbolId) -> bool {
-        let owner = self.l.original_owner(c);
-        owner.is_some_and(|o| self.l.u.symbol(o).kind == Kind::Package)
+        let Some(owner) = self.l.original_owner(c) else { return false };
+        let nested = self.settings.forwarders_for_nested_objects;
+        self.l.u.symbol(owner).kind == Kind::Package || nested && self.is_static_owner(owner)
+    }
+
+    /// Tells whether `o` is an object reached from a package through objects only, by the
+    /// owners before `LambdaLift`.
+    fn is_static_owner(&self, o: SymbolId) -> bool {
+        let owner = self.l.original_owner(o);
+        self.l.u.is_module_class(o)
+            && owner.is_some_and(|p| self.l.u.symbol(p).kind == Kind::Package || self.is_static_owner(p))
     }
 
     /// Determines the erased type of value `s` as erasure declares it: `BoxedUnit` for a

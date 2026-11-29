@@ -44,7 +44,11 @@ def classify(expected, actual):
 def classify_neg(actual):
     if actual.startswith("== crash"):
         return "crashed", actual.splitlines()[0]
-    if actual.startswith(("== syntax errors", "== unsupported")) or has_errors(actual):
+    if actual.startswith("== syntax errors"):
+        return "syntax errors", ""
+    if actual.startswith("== unsupported"):
+        return "unsupported", actual.splitlines()[0][len("== unsupported "):]
+    if has_errors(actual):
         return "passed", ""
     return "accepted", ""
 

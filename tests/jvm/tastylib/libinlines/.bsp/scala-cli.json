@@ -1,0 +1,21 @@
+{
+  "name": "scala-cli",
+  "argv": [
+    "/opt/homebrew/bin/scala-cli",
+    "--power",
+    "bsp",
+    "--json-options",
+    "/Users/nos/working/rc/scala-interpreter/.claude/worktrees/agent-a479a1ac241f26254/tests/jvm/tastylib/libinlines/.scala-build/ide-options-v2.json",
+    "--json-launcher-options",
+    "/Users/nos/working/rc/scala-interpreter/.claude/worktrees/agent-a479a1ac241f26254/tests/jvm/tastylib/libinlines/.scala-build/ide-launcher-options.json",
+    "--envs-file",
+    "/Users/nos/working/rc/scala-interpreter/.claude/worktrees/agent-a479a1ac241f26254/tests/jvm/tastylib/libinlines/.scala-build/ide-envs.json",
+    "/Users/nos/working/rc/scala-interpreter/.claude/worktrees/agent-a479a1ac241f26254/tests/jvm/tastylib/libinlines/lib.scala"
+  ],
+  "version": "1.14.0",
+  "bspVersion": "2.1.1",
+  "languages": [
+    "scala",
+    "java"
+  ]
+}
