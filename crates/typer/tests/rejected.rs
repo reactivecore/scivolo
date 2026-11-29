@@ -1122,7 +1122,7 @@ fn extension_methods_beside_an_import_of_an_erroneous_path_are_ambiguous() {
 }
 
 #[test]
-fn parent_aliases_of_types_a_subclass_overrides_with_a_class_are_refused() {
+fn parent_aliases_of_types_a_subclass_overrides_with_a_class_are_typed() {
     let alias = "trait One:
   type Op[A]
   type Alias = Op[Int]
@@ -1139,8 +1139,7 @@ trait Two extends One:
   trait Op[A] extends (A => A)
   class View2 extends Alias[Int] { def apply(xs: Int) = xs }
 ";
-    let refusal = "unsupported parent alias of a type a subclass overrides with a class";
-    check(&[(alias, refusal), (applied, refusal)], &[]);
+    check(&[], &[alias, applied]);
 }
 
 #[test]
