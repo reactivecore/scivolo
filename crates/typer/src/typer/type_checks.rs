@@ -8,14 +8,14 @@ use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::inlining::{CheckedErrors, ErrorKind, code_errors};
 use crate::tpd::TNodeId;
-use syntax::ast::{Ast, NodeId, TName, Tree};
+use syntax::ast::{NodeId, TName, Tree};
 use syntax::config::Config;
 use syntax::desugar::Desugar;
 use syntax::diag::Level;
 use syntax::parse::Parser;
 use syntax::source::SourceFile;
-use tasty::tags::{EXTENSION, GIVEN, IMPLICIT, SYNTHETIC};
-use tasty::{Flags, Kind, Symbol, SymbolId, Type, TypeId};
+use tasty::tags::SYNTHETIC;
+use tasty::{Flags, Kind, Symbol};
 
 /// The refusal of code of `typeChecks` with errors after a refusal an attempt in it undid.
 const UNDONE_REFUSAL: &str = "errors of typeChecks code after an undone refusal";
@@ -107,8 +107,7 @@ impl Typer<'_> {
     /// of a name close to it, which dotty's hint may suggest, the messages of the code are not
     /// listed.
     pub fn unbound_in_checked_code(&mut self, id: NodeId, name: TName, ctx: Ctx) -> Option<TNodeId> {
-        let (root, _) = self.checked_code?;
-        if ctx.mode.is(Mode::PATTERN) || !self.ast.exists_subtree(root, &|_, n| n == id) {
+        if ctx.mode.is(Mode::PATTERN) || !self.in_checked_code(id) {
             return None;
         }
         let text = self.text(name.name).to_owned();
@@ -133,76 +132,17 @@ impl Typer<'_> {
         Some(error)
     }
 
+    /// Whether tree `id` is in the code of `typeChecks` being typed.
+    pub fn in_checked_code(&self, id: NodeId) -> bool {
+        self.checked_code.is_some_and(|(root, _)| self.ast.exists_subtree(root, &|_, n| n == id))
+    }
+
     /// Marks the messages of the code of `typeChecks` reported so far as not certain, as a
     /// refusal does, so that `typeCheckErrors` does not list them.
-    fn unlisted_messages(&mut self) {
+    pub fn unlisted_messages(&mut self) {
         let reported = self.diags.items.len();
         if let Some((_, first)) = &mut self.checked_code {
             *first = Some(first.map_or(reported, |f| f.min(reported)));
         }
-    }
-
-    /// Whether no implicit can have type `formal`, searched in the code of `typeChecks` in `ctx`
-    /// for method `meth`, neither an extension nor an implicit: a fully defined class type of the
-    /// unit, not a function, in a unit that derives no instance, where each implicit of the unit
-    /// but its parameters, of `ctx` and of the implicit scope of `formal` is of a class not
-    /// deriving from it or of another monomorphic type.
-    pub fn unsupplied_in_checked_code(&mut self, formal: TypeId, meth: Option<SymbolId>, ctx: Ctx) -> bool {
-        let Some((root, _)) = self.checked_code else { return false };
-        let Some(flags) = meth.map(|m| self.u.symbol(m).flags) else { return false };
-        if [GIVEN, IMPLICIT, EXTENSION].into_iter().any(|f| flags.has(f))
-            || self.u.by_name(formal).is_some()
-            || !self.is_fully_defined(formal)
-        {
-            return false;
-        }
-        let Some(c) = self.types().direct_class(formal) else { return false };
-        if !self.syms.flags.contains_key(&c) || self.u.is_module_class(c) {
-            return false;
-        }
-        let function = self.u.linearization(c).into_iter().any(|b| {
-            let name = self.u.full_name(b);
-            name.starts_with("scala.Function") || name.starts_with("scala.ContextFunction")
-        });
-        let derives = |ast: &Ast, n: NodeId| matches!(ast.tree(n), Tree::Template { derived: Some(_), .. });
-        if function || self.ast.exists_subtree(self.unit, &derives) || self.ast.exists_subtree(root, &derives)
-        {
-            return false;
-        }
-        let mut implicits: Vec<SymbolId> = (self.syms.flags.keys().copied())
-            .filter(|&s| {
-                let sym = self.u.symbol(s);
-                sym.kind.is_term()
-                    && sym.kind != Kind::Param
-                    && (sym.flags.has(IMPLICIT) || sym.flags.has(GIVEN))
-            })
-            .collect();
-        let (Ok(visible), Ok(scope)) =
-            (self.contextual_implicits(ctx, &mut |_, _| true), self.implicit_scope(formal))
-        else {
-            return false;
-        };
-        implicits.extend(visible.into_iter().flatten().chain(scope).map(|c| c.sym));
-        implicits.into_iter().all(|s| self.cannot_supply(s, c, formal))
-    }
-
-    /// Whether implicit `s` is of a class not deriving from `c`, or of a monomorphic type other
-    /// than `formal`.
-    fn cannot_supply(&mut self, s: SymbolId, c: SymbolId, formal: TypeId) -> bool {
-        let (mut t, mut poly) = (self.u.info(s), false);
-        loop {
-            t = match *self.u.ty(t) {
-                Type::Poly { result, .. } => {
-                    poly = true;
-                    result
-                }
-                Type::Method { result, .. } => result,
-                _ => break,
-            };
-        }
-        let t = self.u.widen(t);
-        let t = self.u.dealias(t);
-        let Some(class) = self.types().direct_class(t) else { return false };
-        !self.u.derives_from(class, c) || !poly && self.is_fully_defined(t) && !self.u.is_subtype(t, formal)
     }
 }

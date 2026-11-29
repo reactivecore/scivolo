@@ -8,7 +8,6 @@ mod constructors;
 mod relative;
 
 use super::Typer;
-use crate::sealed::is_contained_in;
 use crate::symbols::Syms;
 use rustc_hash::FxHashMap;
 use tasty::tags::{CONTRAVARIANT as CONTRA_TAG, COVARIANT as CO_TAG};
@@ -19,7 +18,8 @@ pub const COVARIANT: u8 = 1;
 pub const CONTRAVARIANT: u8 = 2;
 pub const BIVARIANT: u8 = 3;
 
-const MAX_DEPTH: u32 = 64;
+/// How deep `misplaced` goes into a type and the aliases it refers to.
+const MAX_DEPTH: u32 = 256;
 
 /// Swaps covariant and contravariant, as a method parameter's position does.
 pub fn flip(v: u8) -> u8 {
@@ -65,10 +65,15 @@ pub enum Checked<'a> {
 }
 
 /// A type parameter where its variance does not allow it and the variance required there: an
-/// enclosing class's, or a lambda's by index.
+/// enclosing class's, or a lambda's by index; or a check that does not end.
 pub enum Misplaced {
     Class(SymbolId, u8),
     Lambda(usize, u8),
+    /// An alias reached again inside its own expansion, as `A.T` in
+    /// `object A { type T = (B.T, Int) }; object B { type T = Option[A.T] }`.
+    Cyclic,
+    /// A type nested deeper than `MAX_DEPTH`.
+    TooDeep,
 }
 
 /// Finds the type parameters that occur in a type where their declared variance does not allow
@@ -82,12 +87,14 @@ pub struct VarianceOps<'a> {
     /// The variances of the parameters of each alias's type lambda, once asked for; all +1 while
     /// they are computed.
     pub aliases: &'a mut FxHashMap<Binder, Vec<i8>>,
+    /// The aliases whose expansions `misplaced` is checking.
+    pub followed: Vec<SymbolId>,
 }
 
 impl Typer<'_> {
     /// Starts variance queries over the universe and the variances of aliases inferred so far.
     pub fn variance_ops(&mut self) -> VarianceOps<'_> {
-        VarianceOps { u: self.u, syms: &self.syms, aliases: &mut self.alias_variances }
+        VarianceOps { u: self.u, syms: &self.syms, aliases: &mut self.alias_variances, followed: Vec::new() }
     }
 }
 
@@ -95,10 +102,11 @@ impl VarianceOps<'_> {
     /// Finds the first type parameter that `checked` restricts occurring in `t` at variance `v`
     /// (+1, -1 or 0) where its own does not allow it (dotty's `Validator.apply`, `checkLambda`'s
     /// `checkOK`): `A` in the parameter type of `def f(a: A)` in `class C[+A]`. Parts annotated
-    /// `@uncheckedVariance` are skipped.
+    /// `@uncheckedVariance` are skipped. An alias reached inside its own expansion, where dotty's
+    /// check recurses without end, gives `Cyclic`; a type deeper than `MAX_DEPTH`, `TooDeep`.
     pub fn misplaced(&mut self, checked: Checked, t: TypeId, v: i8, depth: u32) -> Option<Misplaced> {
         if depth > MAX_DEPTH {
-            return None;
+            return Some(Misplaced::TooDeep);
         }
         let go = |s: &mut Self, t, v| s.misplaced(checked, t, v, depth + 1);
         match (*self.u.ty(t), checked) {
@@ -160,29 +168,5 @@ impl VarianceOps<'_> {
             ) => go(self, x, v),
             _ => None,
         }
-    }
-
-    /// `misplaced` for reference `t` with prefix `prefix` in the type of definition `base`.
-    fn misplaced_ref(
-        &mut self,
-        base: SymbolId,
-        t: TypeId,
-        prefix: Option<TypeId>,
-        v: i8,
-        depth: u32,
-    ) -> Option<Misplaced> {
-        let checked = Checked::Definition(base);
-        if let Some(s) = self.u.referenced(t) {
-            let owner = self.u.symbol(s).owner;
-            if declared(self.u, s) != INVARIANT && owner.is_some_and(|o| is_contained_in(self.u, base, o)) {
-                return self.misplaced_symbol(s, base, v);
-            }
-            if let Some(alias) = self.u.alias_of(s)
-                && !matches!(self.u.ty(alias), Type::Match { .. })
-            {
-                return self.misplaced(checked, alias, v, depth + 1);
-            }
-        }
-        prefix.and_then(|p| self.misplaced(checked, p, v.max(0), depth + 1))
     }
 }

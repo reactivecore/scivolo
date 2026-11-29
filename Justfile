@@ -709,13 +709,15 @@ js-expect name:
     rsync -a -m --include='*/' --include='*.sjsir' --exclude='*' tmp/js/{{ name }}/ref/ tests/js/{{ name }}/sjsir/
 
 # Compile a Scala file, or the Scala files of a directory, with scivolo-js into
-# tmp/js/<file or directory name>/out, against the jars of ref/libs its `<name>.cp` lists.
+# tmp/js/<file or directory name>/out, against the jars of ref/libs its `<name>.cp` lists, its
+# source URIs relative to the repository as js-fixture's.
 js-build file:
     cargo build -q --release -p scivolo-js
     n=$(basename {{ file }} .scala); rm -rf tmp/js/$n/out; \
     if [ -d {{ file }} ]; then fs=$(ls {{ file }}/*.scala); cp={{ file }}/$n.cp; else fs={{ file }}; cp=$(dirname {{ file }})/$n.cp; fi; \
     jars=$([ -f $cp ] && sed 's|^|--cp ref/libs/|' $cp || true); \
-    target/release/scivolo-js $jars -d tmp/js/$n/out $fs
+    target/release/scivolo-js $jars --scalac-option=-scalajs-mapSourceURI:file://{{ justfile_directory() }}/ \
+        -d tmp/js/$n/out $fs
 
 # Compare the Scala.js IR of js-build with js-fixture's, byte for byte, and print the printed
 # IR's differences; fails on a difference.
@@ -968,7 +970,7 @@ macro-fixture: && legacy-fixture
         --scalac-option -sourceroot --scalac-option {{ justfile_directory() }} \
         --workspace tmp/macro-fixture/ws -d tmp/macro-fixture/out tests/macros/lib/Macros.scala \
         tests/macros/lib/EmptyPackage.scala tests/macros/lib/Retained.scala \
-        tests/macros/lib/Annotated.scala tests/macros/lib/*.java
+        tests/macros/lib/Annotated.scala tests/macros/lib/Extending.scala tests/macros/lib/*.java
     javac --release 17 -d tmp/macro-fixture/out tests/macros/lib/*.java
     rm -f tests/macros/lib/macros.jar tests/macros/lib/macros-jvm.jar
     (cd tmp/macro-fixture/out && zip -q -X -r {{ justfile_directory() }}/tests/macros/lib/macros.jar . -i '*/' '*.nir' '*.tasty' '*.class')

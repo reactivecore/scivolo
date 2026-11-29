@@ -9,8 +9,8 @@ use crate::typer::Typer;
 use syntax::ast::NodeId;
 use tasty::{Kind, SymbolId, Type, TypeId};
 
-/// How deep the check goes before it reports a cycle.
-const MAX_DEPTH: u32 = 64;
+/// How deep the check goes before it reports a cycle; `type R1 = B { type U = R0#U }` takes 4.
+const MAX_DEPTH: u32 = 256;
 
 /// A cycle found, or a check deeper than `MAX_DEPTH`.
 enum Cycle {
@@ -215,8 +215,10 @@ impl Typer<'_> {
         pre: Option<TypeId>,
         s: SymbolId,
     ) -> Result<(), Cycle> {
-        let r = self.check_interesting_ref(c, t, pre, s);
-        if r.is_err() && c.cycle_ok { Ok(()) } else { r }
+        match self.check_interesting_ref(c, t, pre, s) {
+            Err(Cycle::Found) if c.cycle_ok => Ok(()),
+            r => r,
+        }
     }
 
     fn check_interesting_ref(

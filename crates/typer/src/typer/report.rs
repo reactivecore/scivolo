@@ -135,4 +135,17 @@ impl Typer<'_> {
         let tpe = self.u.widen(self.tpd.tpe(t));
         *self.u.ty(tpe) == Type::Error
     }
+
+    /// Determines whether a member of tree `t` has the error type: the type of `t`, widened, is
+    /// the error type or refers to a type with that info, as an alias found cyclic (dotty's
+    /// `findMember` on an `ErrorType`).
+    pub fn selects_from_error(&mut self, t: TNodeId) -> bool {
+        if self.is_error(t) {
+            return true;
+        }
+        let tpe = self.u.widen(self.tpd.tpe(t));
+        let Some(s) = self.u.sym_of(tpe) else { return false };
+        let info = self.u.info(s);
+        self.u.is_type_symbol(s) && *self.u.ty(info) == Type::Error
+    }
 }

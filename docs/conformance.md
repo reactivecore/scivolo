@@ -1315,6 +1315,29 @@ the release binaries, run from the repository root:
     - **Observed**: compiles; `java.lang.ClassCastException: class java.lang.String cannot be cast
       to class java.lang.Integer` at `BoxesRunTime.unboxToInt`, from `Conflict2$package$.c`.
 
+51. **Aliases cyclic through type arguments crash the compiler** (dotty 3.9.0,
+    `VarianceChecker.Validator.apply`, which follows `TypeAlias` without a cycle guard).
+    - `checkNonCyclic` lets `D.T = Option[A.T]` through as an F-bounded cycle, because it is
+      nested in an argument; the variance check then expands `A.T` without end.
+    - Without `object Test` dotty reports "Recursion limit exceeded" at each alias (1:16, …).
+    - Ours refuses (`the typer does not support variance check of an alias expanding to itself`
+      at 1:16).
+    - **Reproduce**: `scala-cli compile --server=false --scala 3.9.0 Cyc.scala`
+
+      ```scala
+      object A { type T = (B.T, C.T) }
+      object B { type T = D.T }
+      object C { type T = D.T }
+      object D { type T = Option[A.T] }
+      object Test {
+        def f(x: A.T) = x._1.isEmpty
+        def main(args: Array[String]): Unit = println(2)
+      }
+      ```
+
+    - **Expected**: a compile error (an illegal cyclic type reference, or the recursion limit).
+    - **Observed**: `Exception in thread "main" java.lang.StackOverflowError`, "Compilation failed".
+
 ## Own frontend: parser, symbols, typer
 
 - **Parser** (`just syntax-report`): tokens match dotty on all 5,893 files, trees and
@@ -1661,19 +1684,16 @@ under tmp/jvm-check. Results:
 - **Scalac failed:** Scala Native APIs, and tests that compile against fixtures or class files of
   their own.
 - **Differences open, not accepted:**
-  - dead code after `Nothing` and `Null` values: `boxedunitlubs`, `deadoperands`, `bottomarrays`,
-    `casts`, `locallazy`, `tryfinally`, `typetests`, `typetests4`;
-  - casts: `memberarrays`, `hkmemberarrays` (a `checkcast` of an array erased to `Object`),
-    `nullcasts` (`Null` to `String`), `nullobjectunbox` (`null` to a value class);
   - line numbers: `inlinevarargaccessors`, `functionsxxl`, `TBouterthis`, `superargs2`, and the
     constructor of an enum's companion object (`Lw24mirrors`, `Mm24typelevel`);
   - optimizations dotty makes: `IArray` and array literals (`iarrays`, `Lw26arrayvarargs`,
-    `ty24dependent`), `multianewarray` of `Array.ofDim` (`ofdims`), specialized tuple accessors
+    `ty24dependent`, `boxedunitlubs`), `multianewarray` of `Array.ofDim` (`ofdims`), specialized tuple accessors
     (`units`);
   - members and signatures: `$superArg$` methods (`localclasses2`, `polyctors`), an `$adapted`
     closure (`calleeclosures`), the closure parameters of `primitivecasts`, generic signatures of
     synthetic fields (`namedtuples`) and of an override with union bounds (`nothingunionbounds`),
-    a `FunctionXXL` lambda's `$deserializeLambda$` (`contextxxl`);
+    a `FunctionXXL` lambda's `$deserializeLambda$` (`contextxxl`), the `aload_0; pop` of a bridge
+    to an object member (`typetests4`);
   - locals of quoted code's splices (`quotecaptures`, `quotecaptures2`, `quotelambdas`,
     `quoteshapes`);
   - trait methods of classes in a package `java.*`, which the JVM does not load (`closuretypes`).

@@ -55,7 +55,8 @@ def compile_(name, out):
     """None once scivolo-js compiled program `name` into `out`, else its outcome and detail."""
     shutil.rmtree(out, ignore_errors=True)
     files = sorted(str(f.relative_to(ROOT)) for f in (PROGRAMS / name).glob("*.scala"))
-    code, _, err = run([str(SCIVOLO_JS), "-d", str(out), *files])
+    map_uris = f"--scalac-option=-scalajs-mapSourceURI:file://{ROOT}/"
+    code, _, err = run([str(SCIVOLO_JS), map_uris, "-d", str(out), *files])
     if code is None:
         return "frontend crashed", "timeout"
     if code == 0:

@@ -50,7 +50,7 @@ impl<'a> Typer<'a> {
         eligible: &mut Eligible<'_, 'a>,
     ) -> Result<Vec<Vec<Candidate>>, &'static str> {
         let mut chain = Vec::new();
-        let mut level = Some(ctx.level);
+        let mut level = self.implicit_search_start(ctx);
         while let Some(l) = level {
             chain.extend(level_refs(self, l, ctx.owner)?);
             level = self.levels.outer(l);

@@ -46,6 +46,21 @@ fn alias_chains_through_objects_40_deep_type() {
     assert!(!typed.contains("== "), "{typed}");
 }
 
+#[test]
+fn refinement_chains_40_deep_type() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if jars.iter().any(|j| !j.exists()) {
+        return;
+    }
+    let mut text = String::from("trait B { type U }\ntype R0 = B { type U = Int }\n");
+    text.extend((1..=40).map(|i| format!("type R{i} = B {{ type U = R{}#U }}\n", i - 1)));
+    text.push_str("object Test { val x: R40#U = 1; val y = x + 1 }\n");
+    let mut u = Universe::open(&jars).expect("the library");
+    let typed = dump(&mut u, &SourceFile::new("Deep.scala", text.as_str()), &[], false, false);
+    assert!(!typed.contains("== "), "{typed}");
+}
+
 /// Checks each input of `dir` against its `.check` file; with `jvm`, typed against the JDK as the
 /// JVM backend types.
 fn check_all(dir: &str, jvm: bool) {

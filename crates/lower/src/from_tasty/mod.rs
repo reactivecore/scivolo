@@ -116,6 +116,7 @@ fn lowered(u: &mut Universe, top: &str, calls: MacroCalls<'_>) -> Result<Compile
     let finished = typer::Units::default().finish_unpickled(
         u,
         (tpd, read.tree),
+        file,
         (&mut names, &mut fresh),
         Some(&mut nested),
     );

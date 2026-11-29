@@ -9,11 +9,41 @@ use super::super::super::did_you_mean::{KNOWN_JAVA, OBJECT_MEMBERS, is_jdk};
 use super::super::super::java_members::java_members;
 use super::super::super::type_ops::TypeOps;
 use super::super::super::widening::{is_numeric, widens};
+use super::super::scope::ImplicitScope;
 use super::Goal;
+use super::root_members::finds_completing;
 use super::view_kinds::is_view_type;
+use crate::ctx::Ctx;
 use tasty::{Binding, Kind, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
+    /// Tells whether an extension method or implicit view may give class `q` of type `site`
+    /// member `name` in `ctx`, as dotty's `tryExtensionOrConversion` tries: an extension method
+    /// visible by its name, else `may_view_member`; import suggestions left out.
+    pub fn may_extend_or_view(&mut self, (q, site): (SymbolId, TypeId), name: &str, ctx: Ctx) -> bool {
+        self.extension_visible(name, ctx)
+            || finds_completing(self, name, ctx)
+            || self.may_view_member(q, site, name, ctx)
+    }
+
+    /// Tells whether an implicit of `ctx` or of the implicit scope of `site`, or an extension
+    /// method of an object of that scope, may give class `q` of type `site` member `name` (dotty's
+    /// `tryExtensionOrConversion` once the extension methods visible by name failed).
+    pub fn may_view_member(&mut self, q: SymbolId, site: TypeId, name: &str, ctx: Ctx) -> bool {
+        let (Ok(visible), Ok(scope)) =
+            (self.contextual_implicits(ctx, &mut |_, _| true), ImplicitScope::of(self, site))
+        else {
+            return true;
+        };
+        let named = scope.containers.iter().any(|c| {
+            let class = self.u.module_class(c.sym).unwrap_or(c.sym);
+            !self.class_members(class, name).is_empty()
+        });
+        let candidates: Vec<SymbolId> =
+            visible.into_iter().flatten().chain(scope.implicits).map(|c| c.sym).collect();
+        named || candidates.into_iter().any(|c| self.may_view(c, q, Goal::Member(name)))
+    }
+
     /// Tells whether member `m` of an object is an extension method named as `goal`'s member, or
     /// an implicit that may convert class `q` to fit `goal` or offer such an extension method, as
     /// `implicit def toRich(i: Int): RichInt` for `1.max` on `Int`.
