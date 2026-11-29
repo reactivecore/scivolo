@@ -5,8 +5,8 @@ use super::Typer;
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::Tree;
-use tasty::tags::{ABSTRACT, INLINE, TRAIT};
-use tasty::{Kind, SymbolId};
+use tasty::tags::{ABSTRACT, INLINE, OBJECT, TRAIT};
+use tasty::{Kind, SymbolId, TypeId};
 
 impl Typer<'_> {
     /// Whether dotty types `tree` the same whatever the expected type: a literal, `this`, a
@@ -83,6 +83,25 @@ impl Typer<'_> {
         let literal =
             rhs.is_some_and(|r| matches!(self.ast.tree(r), Tree::Literal { .. } | Tree::Number { .. }));
         literal || !self.is_inferred_tpt(tpt)
+    }
+
+    /// Determines the class whose members a selection from term `s` finds, with its type: an
+    /// object's class, or the class of the unit, without type parameters, of a value or
+    /// parameter whose type is settled.
+    pub fn callee_site(&mut self, s: SymbolId) -> Option<(SymbolId, TypeId)> {
+        if self.u.symbol(s).flags.has(OBJECT) {
+            let class = self.u.module_class(s)?;
+            return Some((class, crate::defn::type_ref(self.u, s)));
+        }
+        if !matches!(self.u.symbol(s).kind, Kind::Val | Kind::Param) || !self.type_is_settled(s) {
+            return None;
+        }
+        self.complete(s);
+        let site = self.u.info(s);
+        let site = self.u.widen(site);
+        let class = self.types().direct_class(site)?;
+        let unit_class = self.syms.flags.contains_key(&class) && !self.u.is_module_class(class);
+        (unit_class && self.u.type_params(class).is_empty()).then_some((class, site))
     }
 
     /// Whether `new` may instantiate class `c`: neither abstract nor a trait.

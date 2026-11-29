@@ -40,18 +40,24 @@ impl Universe {
         self.decl(owner, name).ok()?.into_iter().find(|&c| self.is_class(c))
     }
 
-    /// The object of module class `c`: among several of its name, the one typed `c`, else none.
+    /// The object of module class `c`: among several of its name, the one typed `c`, else none;
+    /// for an object its owner does not declare, a local one read from TASTy, the object of its
+    /// self type.
     pub fn source_module(&mut self, c: SymbolId) -> Option<SymbolId> {
         let owner = self.symbol(c).owner?;
         let name = module_name(&self.symbol(c).name)?.to_owned();
-        let found: Vec<SymbolId> =
-            self.decl(owner, &name).ok()?.into_iter().filter(|&s| self.is_module(s)).collect();
+        let declared = self.decl(owner, &name).unwrap_or_default();
+        let found: Vec<SymbolId> = declared.into_iter().filter(|&s| self.is_module(s)).collect();
         let typed_c = |u: &mut Self, s: SymbolId| {
             let info = u.info(s);
             u.sym_of(info) == Some(c)
         };
         match found[..] {
             [s] => Some(s),
+            [] => {
+                let s = self.written_self_type(c).and_then(|t| self.sym_of(t))?;
+                (self.is_module(s) && typed_c(self, s)).then_some(s)
+            }
             _ => found.into_iter().find(|&s| typed_c(self, s)),
         }
     }
