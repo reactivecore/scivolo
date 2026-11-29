@@ -13,10 +13,10 @@ const STRING_CONTEXT: &str = "scala.StringContext";
 #[derive(Clone, Copy)]
 pub enum Known {
     Array,
-    /// The `Array` object, its value.
-    ArrayModule,
     /// The class of the `Array` object.
     ArrayModuleClass,
+    /// The class of the `IArray` object.
+    IArrayModuleClass,
     /// The class of the `ClassTag` object.
     ClassTagModuleClass,
     /// The class of the `scala.runtime.ScalaRunTime` object.
@@ -57,8 +57,8 @@ impl Known {
     fn path(self) -> (&'static str, Kind) {
         match self {
             Known::Array => (ARRAY, Kind::Class),
-            Known::ArrayModule => (ARRAY, Kind::Val),
             Known::ArrayModuleClass => ("scala.Array$", Kind::Class),
+            Known::IArrayModuleClass => ("scala.IArray$package$.IArray$", Kind::Class),
             Known::ClassTagModuleClass => ("scala.reflect.ClassTag$", Kind::Class),
             Known::ScalaRunTimeClass => ("scala.runtime.ScalaRunTime$", Kind::Class),
             Known::Enumeration => ("scala.Enumeration", Kind::Class),

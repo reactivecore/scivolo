@@ -16,7 +16,7 @@ use names::name_kinds;
 use rustc_hash::FxHashMap;
 use syntax::ast::Span;
 use tasty::tags::{PRIVATE, STATIC, SYNTHETIC};
-use tasty::{Flags, Kind, SymbolId, Type, TypeId};
+use tasty::{Flags, Kind, NameId, SymbolId, Type, TypeId};
 use typer::tpd::{TNodeId, Tree};
 
 /// The class whose superclass call is hoisted from, its constructor definition, whether it is
@@ -168,12 +168,22 @@ fn needs_hoist(l: &mut Lower, arg: TNodeId) -> bool {
     })
 }
 
-/// Method type `info` abstracted over the type parameters of `class`, as a hoisted method takes
-/// those of the constructor (dotty's `replaceResult` of `constr.info`).
-fn polymorphic_in_class_params(l: &mut Lower, class: SymbolId, info: TypeId) -> TypeId {
+/// The method type of value parameters `typed` and `result`, its parameters abstracted over the
+/// type parameters of `class` and its result not, as a hoisted method takes those of the
+/// constructor (dotty's `replaceResult` of `constr.info`).
+fn polymorphic_in_class_params(
+    l: &mut Lower,
+    class: SymbolId,
+    typed: &[(NameId, TypeId)],
+    result: TypeId,
+) -> TypeId {
     let tparams = l.u.type_params(class);
+    let method = |l: &mut Lower, typed: &[(NameId, TypeId)]| {
+        let binder = l.u.fresh_binder();
+        l.u.intern_method(binder, typed, result, false, false)
+    };
     if tparams.is_empty() {
-        return info;
+        return method(l, typed);
     }
     let binder = l.u.fresh_binder();
     let refs: Vec<TypeId> =
@@ -195,8 +205,9 @@ fn polymorphic_in_class_params(l: &mut Lower, class: SymbolId, info: TypeId) -> 
             (l.u.interned_name(p), abstracted(l, bounds))
         })
         .collect();
-    let result = abstracted(l, info);
-    l.u.intern_poly(binder, &params, result)
+    let typed: Vec<_> = typed.iter().map(|&(name, t)| (name, abstracted(l, t))).collect();
+    let info = method(l, &typed);
+    l.u.intern_poly(binder, &params, info)
 }
 
 /// Hoists argument `arg` of the superclass constructor call of `h` into a method taking the
@@ -226,9 +237,7 @@ fn hoist(l: &mut Lower, h: &mut Hoister, arg: TNodeId, lifted: &[SymbolId], span
     }
     let result = l.u.widen(l.tpd.tpe(arg));
     let typed: Vec<_> = params.iter().map(|&p| (l.u.interned_name(p), l.u.info(p))).collect();
-    let binder = l.u.fresh_binder();
-    let info = l.u.intern_method(binder, &typed, result, false, false);
-    let info = polymorphic_in_class_params(l, class, info);
+    let info = polymorphic_in_class_params(l, class, &typed, result);
     l.u.set_info(m, info);
     let at = l.tpd.span(arg);
     let args: Vec<TNodeId> = originals.iter().map(|&p| l.ident(p, span)).collect();

@@ -47,7 +47,11 @@ pub fn transform(l: &mut Lower, td: TNodeId, deferred: &FxHashSet<SymbolId>) -> 
             removed.push(other);
         }
         let positioned = |l: &Lower, s| l.tpd.span(s).exists() && !l.varargs_forwarders.contains(&member);
-        let own = stats.iter().copied().find(|&s| l.tpd.sym(s) == Some(member) && positioned(l, s));
+        let module_class = l.u.is_module(member).then(|| l.u.module_class(member)).flatten();
+        let defines = |l: &Lower, s| {
+            l.tpd.sym(s) == Some(member) || module_class.is_some() && l.tpd.sym(s) == module_class
+        };
+        let own = stats.iter().copied().find(|&s| defines(l, s) && positioned(l, s));
         let coord = l.coords.get(&member).copied().filter(|c| c.exists());
         let at = coord.unwrap_or_else(|| Span::at(l.tpd.span(own.unwrap_or(td)).point()));
         let depth = |l: &Lower, s| l.context_results.get(&s).map_or(0, |&(_, d)| d);
@@ -192,12 +196,11 @@ fn bridge(l: &mut Lower, class: SymbolId, m: SymbolId, other: SymbolId, span: Sp
             .zip(params.iter().zip(&other_params).zip(&value_params))
             .map(|(&a, ((p, o), v))| if p == o { a } else { adapt(l, a, v) })
             .collect();
-        let call = if l.u.is_module(m) && l.u.is_static_module(class) {
-            l.ident(m, span)
-        } else {
-            let this = l.this(class, span);
-            let fun = l.select(this, m, span);
-            l.apply(fun, &args, m_result, span)
+        let this = l.this(class, span);
+        let fun = l.select(this, m, span);
+        let call = match l.u.is_module(m) && l.u.is_static_module(class) {
+            true => fun,
+            false => l.apply(fun, &args, m_result, span),
         };
         adapt(l, call, &other_result)
     });

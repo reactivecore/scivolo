@@ -83,6 +83,14 @@ class IntBound[T <: Int](val t: T) {
   def get: T = t
 }
 
+class UnionBound[T <: Nothing | Int] {
+  def m(t: T): T = t
+}
+
+class Mapper[A](f: A => A) {
+  def this() = this(a => a)
+}
+
 class Wrap[T](val t: List[T]) extends AnyVal {
   def pick[U](u: U): T = t.head
 }
@@ -300,6 +308,8 @@ const METHODS: &[(&str, &str, Option<&str>)] = &[
     ("Meter", "v", None),
     ("IntBound", "<init>", None),
     ("IntBound", "get", None),
+    ("UnionBound", "m", None),
+    ("Mapper", "Mapper$superArg$1", Some("<A1:Ljava/lang/Object;>()Lscala/Function1<TA;TA;>;")),
     ("Tr", "get", Some("(TX;)Lscala/collection/immutable/List<TX;>;")),
     ("Tr", "get$", None),
     ("Impl", "get", None),
