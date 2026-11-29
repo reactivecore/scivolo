@@ -1,6 +1,5 @@
 mod cli;
 mod inputs;
-mod macro_vm;
 mod output;
 mod problems;
 mod suspended;
@@ -8,9 +7,9 @@ mod suspended;
 use clap::Parser;
 use cli::Cli;
 use inputs::{library_jars, relative_path};
+use jvmgen::macro_vm::LazyVm;
 use jvmgen::{ClassBytes, javac, report};
 use lower::{FileRefusal, Isolated, Options, Refusal};
-use macro_vm::LazyVm;
 use problems::fail;
 use std::path::PathBuf;
 use syntax::diag::Diagnostics;

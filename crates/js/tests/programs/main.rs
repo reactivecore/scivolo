@@ -28,14 +28,16 @@ const MAIN_METHOD: &str = "main;[Ljava.lang.String;V";
 /// The longest a compile, link or run of a test program may take.
 const TIMEOUT: Duration = Duration::from_secs(30);
 /// The programs linked and run alone, though they list no module kinds: those whose output names
-/// their classes, `jsfunctions` and `junit`, which print after their `main` returned, and
-/// `reflectivebootstrapper`, which looks its classes up by name.
+/// their classes, `jsfunctions` and `junit`, which print after their `main` returned,
+/// `reflectivebootstrapper`, which looks its classes up by name, and `librarymacro`, compiled
+/// against a jar outside `ref/libs`.
 const ALONE: &[&str] = &[
     "classofpos",
     "javaenums",
     "jsfunctions",
     "jsvalueboundary",
     "junit",
+    "librarymacro",
     "reflectivebootstrapper",
     "valueclass",
 ];
@@ -139,16 +141,23 @@ fn sources(name: &str) -> Vec<PathBuf> {
     if own.is_empty() { scala_files(&Path::new("tests/jvm").join(name)) } else { own }
 }
 
-/// Lists the jars of `ref/libs` program `name` is compiled against beyond the standard ones: the
-/// lines of `tests/js/<name>/<name>.cp`, as its `//> using dep` directives name them for dotty.
+/// Lists the jars program `name` is compiled against beyond the standard ones: the lines of
+/// `tests/js/<name>/<name>.cp`, as its `//> using dep` directives (or scala-cli's `--jar`) name
+/// them for dotty.
 fn classpath(name: &str) -> Vec<PathBuf> {
     listed_jars(&root().join("tests/js").join(name).join(format!("{name}.cp")))
 }
 
-/// Lists the jars of `ref/libs` named by the lines of `file`, if it exists.
+/// Lists the jars named by the lines of `file`, if it exists: a jar of `ref/libs` by its name,
+/// another by its path from the repository root.
 fn listed_jars(file: &Path) -> Vec<PathBuf> {
     let jars = std::fs::read_to_string(file).unwrap_or_default();
-    jars.lines().map(|jar| root().join("ref/libs").join(jar)).collect()
+    jars.lines()
+        .map(|jar| match jar.contains('/') {
+            true => root().join(jar),
+            false => root().join("ref/libs").join(jar),
+        })
+        .collect()
 }
 
 /// Compiles `sources` with scivolo-js from the repository root, as dotty compiled them (source

@@ -3,6 +3,7 @@
 mod codegen;
 pub mod jar;
 pub mod javac;
+pub mod macro_vm;
 pub mod report;
 
 pub use codegen::{
