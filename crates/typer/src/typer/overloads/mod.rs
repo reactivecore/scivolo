@@ -17,6 +17,7 @@ mod parameterless;
 mod poly;
 mod poly_instances;
 mod pretyped;
+mod refinements;
 mod resolve;
 mod result_applies;
 mod selection;
