@@ -15,11 +15,10 @@ import xsbti.VirtualFile;
 
 /**
  * The scivolo-jvm command line of a Zinc compile of the sources Zinc passes, or the scivolo-js one
- * under dotty's `-scalajs`: Zinc's options, of which the plugin's own name the distribution and
- * the linker's Scala.js version, and the class path (with the output directory, whose classes the
- * sources not recompiled left) and source root become arguments, the SemanticDB ones are dropped,
- * the rest compiler options. For the JVM, Java sources are parsed for their declarations and left
- * to Zinc's javac; a Scala.js project's Java sources are refused.
+ * under dotty's `-scalajs`: Zinc's options, of which the plugin's own name the distribution, and
+ * the class path (with the output directory, whose classes the sources not recompiled left) and
+ * source root become arguments, the SemanticDB ones are dropped, the rest compiler options; Java
+ * sources are parsed for their declarations and left to Zinc's javac.
  */
 final class Invocation {
   /** The option naming the Scivolo distribution, set by the plugin. */
@@ -30,9 +29,6 @@ final class Invocation {
 
   /** The option that changes with the distribution, set by the plugin. */
   static final String STAMP = "--scivolo-stamp=";
-
-  /** The option naming the Scala.js version of the project's linker, set by the plugin. */
-  static final String SCALA_JS_VERSION = "--scivolo-scalajs=";
 
   /** dotty's option compiling for Scala.js, set by sbt-scalajs. */
   static final String SCALA_JS = "-scalajs";
@@ -66,7 +62,6 @@ final class Invocation {
     boolean semanticdb = false;
     boolean api = false;
     boolean scalaJs = false;
-    String scalaJsVersion = null;
     Path sourceRoot = Paths.get("").toAbsolutePath();
     List<String> classpath = new ArrayList<>();
     List<String> compilerOptions = new ArrayList<>();
@@ -80,8 +75,6 @@ final class Invocation {
         api = true;
       } else if (o.equals(SCALA_JS)) {
         scalaJs = true;
-      } else if (o.startsWith(SCALA_JS_VERSION)) {
-        scalaJsVersion = o.substring(SCALA_JS_VERSION.length());
       } else if ((o.equals("-classpath") || o.equals("-cp")) && i + 1 < options.length) {
         classpath.add(options[++i]);
       } else if (o.equals("-sourceroot") && i + 1 < options.length) {
@@ -111,10 +104,6 @@ final class Invocation {
     command.add(home.resolve("bin").resolve(scalaJs ? "scivolo-js" : "scivolo-jvm").toString());
     if (scalaJs) {
       command.add("--dependency-classpath");
-      if (scalaJsVersion != null) {
-        command.add("--scalajs-version");
-        command.add(scalaJsVersion);
-      }
     } else {
       command.add("--no-javac");
     }
@@ -144,9 +133,6 @@ final class Invocation {
         throw new IllegalArgumentException("Scivolo compiles files only, not " + source.id());
       }
       String path = ((PathBasedFile) source).toPath().toAbsolutePath().toString();
-      if (scalaJs && path.endsWith(".java")) {
-        throw new IllegalArgumentException("Scivolo compiles no Java sources of a Scala.js project: " + path);
-      }
       byPath.put(path, source);
       command.add(path);
     }

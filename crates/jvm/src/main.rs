@@ -1,6 +1,5 @@
 mod cli;
 mod inputs;
-mod javac;
 mod macro_vm;
 mod output;
 mod problems;
@@ -9,7 +8,7 @@ mod suspended;
 use clap::Parser;
 use cli::Cli;
 use inputs::{library_jars, relative_path};
-use jvmgen::{ClassBytes, report};
+use jvmgen::{ClassBytes, javac, report};
 use lower::{FileRefusal, Isolated, Options, Refusal};
 use macro_vm::LazyVm;
 use problems::fail;

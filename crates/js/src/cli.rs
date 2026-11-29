@@ -39,10 +39,6 @@ pub struct Cli {
     /// needs none).
     #[arg(long)]
     pub main_class: Option<String>,
-    /// The Scala.js version of the linker the files go to, such as sbt-scalajs's; a linker older
-    /// than the Scala.js IR the files hold is refused.
-    #[arg(long)]
-    pub scalajs_version: Option<String>,
     /// A compiler option of all sources, checked as the options of their directives.
     #[arg(long = "scalac-option", allow_hyphen_values = true)]
     pub scalac_options: Vec<String>,
@@ -58,7 +54,8 @@ pub struct Cli {
     /// files that need them, then fails; for tests and measurements only.
     #[arg(long)]
     pub leave_out_refused: bool,
-    /// The Scala files.
+    /// The Scala files, and Java files whose declarations the Scala files see; as dotty, nothing
+    /// is written for a Java file.
     #[arg(required = true)]
     pub files: Vec<String>,
 }

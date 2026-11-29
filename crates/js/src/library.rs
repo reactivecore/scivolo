@@ -1,5 +1,3 @@
-//! The class path the sources are typed against and the Scala.js linker the output goes to.
-
 use std::path::PathBuf;
 
 /// The class path of a run: its entries in order, and those read from their Java class files.
@@ -26,41 +24,4 @@ pub fn class_path(cp: &[PathBuf], dependency_classpath: bool) -> Result<ClassPat
     };
     let on_the_jvm = on_the_jvm.into_iter().chain(library.len()..library.len() + cp.len()).collect();
     Ok(ClassPath { jars: [&library[..], cp].concat(), on_the_jvm })
-}
-
-/// Refuses a Scala.js linker of version `version` (`1.20.1`) older than the Scala.js IR written,
-/// which it cannot read.
-pub fn check_linker(version: &str) -> Result<(), String> {
-    let major_minor = |v: &str| {
-        let mut parts = v.split(['.', '-']).map(str::parse::<u32>);
-        Some((parts.next()?.ok()?, parts.next()?.ok()?))
-    };
-    let ir = major_minor(sjsir::IR_VERSION).ok_or("no Scala.js IR version")?;
-    let refused = || {
-        format!(
-            "Scala.js {version} cannot link the Scala.js IR {} that Scivolo writes: use Scala.js (sbt-scalajs) {} or later",
-            sjsir::IR_VERSION,
-            sjsir::IR_VERSION
-        )
-    };
-    match major_minor(version) {
-        Some(linker) if linker >= ir => Ok(()),
-        _ => Err(refused()),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::check_linker;
-
-    #[test]
-    fn linkers_older_than_the_ir_are_refused() {
-        assert!(check_linker("1.22.0").is_ok());
-        assert!(check_linker("1.23.1").is_ok());
-        assert!(check_linker("2.0.0").is_ok());
-        let refused = check_linker("1.20.1").unwrap_err();
-        assert!(refused.contains("Scala.js 1.20.1 cannot link the Scala.js IR 1.22"), "{refused}");
-        assert!(check_linker("1.9.0").is_err());
-        assert!(check_linker("snapshot").is_err());
-    }
 }

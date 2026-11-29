@@ -5,7 +5,7 @@ use clap::Parser;
 use cli::Cli;
 use jsgen::Unit;
 use jsgen::link;
-use jvmgen::report;
+use jvmgen::{javac, report};
 use lower::{FileRefusal, Isolated, Options, Refusal};
 use std::path::{Path, PathBuf};
 use syntax::diag::{Diagnostics, Level};
@@ -24,25 +24,24 @@ fn main() {
         link,
         module_kind,
         main_class,
-        scalajs_version,
         scalac_options: mut options,
         report,
         zinc_api,
         leave_out_refused,
         files,
     } = Cli::parse();
-    if let Some(version) = &scalajs_version {
-        library::check_linker(version).unwrap_or_else(|e| fail(&e));
-    }
     let cp: Vec<PathBuf> = cp.into_iter().filter(|p| p.exists()).collect();
     let class_path = library::class_path(&cp, dependency_classpath).unwrap_or_else(|e| fail(&e));
     let jars = &class_path.jars;
+    let (java, files): (Vec<&String>, Vec<&String>) = files.iter().partition(|f| javac::is_java(f));
+    let java_sources = javac::parse(&java).unwrap_or_else(|e| fail(&e));
     let mut open = || {
         let mut u = Universe::open(jars).unwrap_or_else(|e| fail(&format!("opening the library: {e:?}")));
         u.set_jdk(classfile::Jdk::default());
         u.scala_js = true;
         u.use_java_classfiles(&class_path.on_the_jvm)
             .unwrap_or_else(|e| fail(&format!("reading the class files of {jars:?}: {e}")));
+        u.use_java_sources(java_sources.clone());
         u
     };
     let sources: Vec<SourceFile> = files
@@ -83,16 +82,17 @@ fn main() {
     let failed = !refused.is_empty() || fatal.is_some();
     let written = if !failed || leave_out_refused { &unit.classes[..] } else { &[] };
     if let Some(path) = &report {
-        let given: Vec<&String> = files.iter().collect();
         let deps = (&dependencies, &jars[..]);
         let warnings = &warnings.items;
         let run =
-            report::Run { given: &given, sources: &sources, written, refused: &refused, warnings, deps };
+            report::Run { given: &files, sources: &sources, written, refused: &refused, warnings, deps };
         report::write(path, &run, fatal).unwrap_or_else(|e| fail(&e));
     }
     if whole {
         fail(&message(&refused[0].refusal));
     }
+    let classes = unit.classes.iter().map(|c| c.name.as_str());
+    javac::check_clashes(&java_sources, classes).unwrap_or_else(|e| fail(&e));
     if !failed || leave_out_refused {
         write(&out, &unit);
     }

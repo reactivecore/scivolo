@@ -186,8 +186,8 @@ java -cp out:ref/libs/scala-library-3.9.0.jar Hello
 ### sbt
 
 The sbt 1.x plugin compiles a project's main and test Scala sources with `scivolo-jvm`, or with
-`scivolo-js` where sbt-scalajs (1.22 or later) is enabled, whose `fastLinkJS` / `fullLinkJS` then
-link them. The project needs `scalaVersion` 3.9.x.
+`scivolo-js` where sbt-scalajs is enabled, whose `fastLinkJS` / `fullLinkJS` (1.22 or later, as
+for dotty 3.9) then link them. The project needs `scalaVersion` 3.9.x.
 
 ```scala
 // project/plugins.sbt, after `just sbt-plugin-publish-local`

@@ -1,4 +1,4 @@
-//! What scivolo-js gives a build tool: the report of a run, the refusal of an older linker, and the
+//! What scivolo-js gives a build tool: the report of a run, the Java sources' declarations, and the
 //! class path of Scala.js, without Scala Native's libraries.
 
 use std::path::{Path, PathBuf};
@@ -12,27 +12,39 @@ const HELLO: &str =
 /// its class path.
 const NATIVE: &str = "import scala.scalanative.unsafe.CInt\n\nobject N {\n  val i: CInt = 1\n}\n";
 
+/// A Java source declaring `hello.J`.
+const JAVA: &str = "package hello;\n\npublic class J {\n  public static int answer() { return 42; }\n}\n";
+
+/// A program calling the Java source's method.
+const USES_JAVA: &str =
+    "package hello\n\nobject Main {\n  def main(args: Array[String]): Unit = println(J.answer())\n}\n";
+
+/// A program declaring `hello.J` too.
+const CLASHES_WITH_JAVA: &str = "package hello\n\nclass J\n";
+
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-/// Compiles `source` as `Main.scala` in `tmp/js-test/build-tool/<name>` with scivolo-js and
+/// Compiles `sources` (file name, text) in `tmp/js-test/build-tool/<name>` with scivolo-js and
 /// `args`, writing the report; gives the run and the report.
-fn compile(name: &str, source: &str, args: &[&str]) -> (Output, String) {
+fn compile(name: &str, sources: &[(&str, &str)], args: &[&str]) -> (Output, String) {
     let dir = root().join("tmp/js-test/build-tool").join(name);
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("a test directory");
-    std::fs::write(dir.join("Main.scala"), source).expect("a source file");
+    for (file, text) in sources {
+        std::fs::write(dir.join(file), text).expect("a source file");
+    }
     let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_scivolo-js"));
-    command.current_dir(&dir).args(args).args(["--report", "report.tsv", "-d", "out", "Main.scala"]);
-    let run = command.output().expect("running scivolo-js");
+    command.current_dir(&dir).args(args).args(["--report", "report.tsv", "-d", "out"]);
+    let run = command.args(sources.iter().map(|(file, _)| file)).output().expect("running scivolo-js");
     let report = std::fs::read_to_string(dir.join("report.tsv")).unwrap_or_default();
     (run, report)
 }
 
 #[test]
 fn the_report_names_the_classes_their_api_and_the_main_class() {
-    let (run, report) = compile("report", HELLO, &["--zinc-api"]);
+    let (run, report) = compile("report", &[("Main.scala", HELLO)], &["--zinc-api"]);
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
     let lines: Vec<&str> = report.lines().collect();
     assert!(lines.contains(&"class\thello/Main.class\tMain.scala\thello.Main\thello.Main"), "{report}");
@@ -42,18 +54,22 @@ fn the_report_names_the_classes_their_api_and_the_main_class() {
 }
 
 #[test]
-fn a_linker_older_than_the_ir_is_refused() {
-    let (run, _) = compile("old-linker", HELLO, &["--scalajs-version", "1.21.0"]);
+fn java_sources_are_read_for_their_declarations_only() {
+    let (run, _) = compile("java", &[("J.java", JAVA), ("Main.scala", USES_JAVA)], &[]);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let out = root().join("tmp/js-test/build-tool/java/out/hello");
+    assert!(out.join("Main.sjsir").exists());
+    assert!(!out.join("J.sjsir").exists() && !out.join("J.class").exists());
+
+    let (run, _) = compile("java-clash", &[("J.java", JAVA), ("Main.scala", CLASHES_WITH_JAVA)], &[]);
     let stderr = String::from_utf8_lossy(&run.stderr);
     assert!(!run.status.success(), "{stderr}");
-    assert!(stderr.contains("Scala.js 1.21.0 cannot link the Scala.js IR 1.22"), "{stderr}");
-    let (run, _) = compile("new-linker", HELLO, &["--scalajs-version", "1.22.0"]);
-    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    assert!(stderr.contains("hello.J is already defined as a class of the Java sources"), "{stderr}");
 }
 
 #[test]
 fn scala_native_is_not_on_the_class_path() {
-    let (run, report) = compile("native", NATIVE, &[]);
+    let (run, report) = compile("native", &[("Main.scala", NATIVE)], &[]);
     assert!(!run.status.success());
     let problem = "problem\terror\tMain.scala\t1\t13\t13\timport scala.scalanative.unsafe.CInt\tE008\t\
                    value scalanative is not a member of scala";

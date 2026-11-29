@@ -2,6 +2,7 @@
 
 mod codegen;
 pub mod jar;
+pub mod javac;
 pub mod report;
 
 pub use codegen::{

@@ -1,9 +1,11 @@
-# Scivolo's scivolo-js compiles the main and test sources; sbt-scalajs links and tests them.
+# Scivolo's scivolo-js compiles the main and test sources, javac the Java source; sbt-scalajs links and tests them.
 > checkCompiledByScivolo
 > compile
 $ exists target/scala-3.9.0/classes/hello/Main.sjsir
 $ exists target/scala-3.9.0/classes/hello/Main.class
 $ exists target/scala-3.9.0/classes/hello/Main.tasty
+$ exists target/scala-3.9.0/classes/hello/Util.class
+-$ exists target/scala-3.9.0/classes/hello/Util.sjsir
 > fastLinkJS
 $ exists target/scala-3.9.0/hello-fastopt/main.js
 > test

@@ -11,5 +11,5 @@ enablePlugins(ScalaJSPlugin, ScivoloPlugin)
 TaskKey[Unit]("checkCompiledByScivolo") := {
   val options = (Compile / compile / scalacOptions).value
   assert(options.exists(_.startsWith("--scivolo-home=")), options.mkString(" "))
-  assert(options.contains("--scivolo-scalajs=1.22.0"), options.mkString(" "))
+  assert(options.contains("-scalajs"), options.mkString(" "))
 }

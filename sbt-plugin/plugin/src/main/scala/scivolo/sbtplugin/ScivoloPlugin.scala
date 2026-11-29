@@ -45,23 +45,16 @@ object ScivoloPlugin extends AutoPlugin {
       val scalaJs = (config / scalacOptions).value.contains(ScalaJsOption)
       val program = if (scalaJs) "scivolo-js" else "scivolo-jvm"
       val home = scivoloProgram(scivoloHome.value, scalaVersion.value, program).getParentFile.getParentFile
-      val linker = scalaJsVersion(libraryDependencies.value).filter(_ => scalaJs)
       Seq(
         s"--scivolo-home=$home",
         s"--scivolo-stamp=${Stamp.of(home)}",
         "--scivolo-api"
-      ) ++ linker.map(v => s"--scivolo-scalajs=$v")
+      )
     }
   )
 
   /** dotty's option compiling for Scala.js, which sbt-scalajs sets. */
   private val ScalaJsOption = "-scalajs"
-
-  /** Determines the Scala.js version of the linker, the one of the `scalajs-library` sbt-scalajs adds. */
-  private def scalaJsVersion(dependencies: Seq[ModuleID]): Option[String] =
-    dependencies.collectFirst {
-      case m if m.organization == "org.scala-js" && m.name.startsWith("scalajs-library") => m.revision
-    }
 
   /**
    * Determines `program` of distribution `home`, refusing Scala versions Scivolo does not compile.
