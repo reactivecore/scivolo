@@ -4,7 +4,7 @@
 
 use super::body::{Body, Dest};
 use super::callee::adapt_phantom;
-use super::descriptors::NULL;
+use super::descriptors::{NOTHING, NULL};
 use super::{Gen, unsupported};
 use lower::Result;
 use typer::tpd::TNodeId;
@@ -20,9 +20,15 @@ impl Gen<'_, '_> {
         if desc == NULL {
             b.null_labels.push(label);
         }
+        if desc == NOTHING {
+            b.nothing_ends.push(end);
+        }
         b.labels.push((label, Dest::Jump(end), slots));
         self.expr_expect(b, expr, &desc)?;
         b.labels.pop();
+        if desc == NOTHING {
+            b.nothing_ends.pop();
+        }
         if desc == NULL {
             b.null_labels.pop();
         }

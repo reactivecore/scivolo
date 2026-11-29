@@ -54,47 +54,6 @@ impl Gen<'_, '_> {
         Ok(if value.is_some() { 0 } else { classfile::value_slots(&desc) })
     }
 
-    /// Loads the receiver of instance member `m` selected from `qualifier`, or of an identifier
-    /// without one whose prefix is `this` of or object class `prefix`; returns whether `m` is an
-    /// instance member. The qualifier of a static member must be idempotent (dotty's
-    /// `isIdempotentExpr`: a stable path such as an object, `this` or a local value), whose load
-    /// is elided, as that of a member of an object standing for a JDK class's static members.
-    /// A value `m` that is `called` is its getter's call.
-    pub fn receiver(
-        &mut self,
-        b: &mut Body,
-        (m, called): (SymbolId, bool),
-        qualifier: Option<TNodeId>,
-        prefix: Option<SymbolId>,
-    ) -> Result<bool> {
-        let owner = self.l.u.symbol(m).owner.expect("a member's owner");
-        let jdk = lower::is_jdk_object(self.l.u, owner);
-        let static_ = self.is_static_access(m, called);
-        let span = qualifier.map_or(Span::NONE, |q| self.l.tpd.span(q));
-        if jdk && !called && !self.jdk_static_field(m, span)? {
-            return unsupported(span, "a JDK static method as a field");
-        }
-        match qualifier {
-            Some(q) if static_ => {
-                let object = self.l.tpd.sym(q).is_some_and(|s| self.l.u.is_module(s) || self.l.u.is_class(s));
-                if !object && !lower::is_idempotent(self.l, q) {
-                    return unsupported(self.l.tpd.span(q), "a static member of a qualifier with effects");
-                }
-            }
-            Some(q) => _ = self.qualifier(b, q)?,
-            None if static_ => {}
-            None => match prefix {
-                Some(c) if self.l.u.is_module_class(c) => _ = self.load_module(b, c, span)?,
-                Some(c) if b.this_class.as_deref() == Some(&self.class_name(c)) => _ = self.load_this(b),
-                Some(c) if (b.this_class.is_some() || b.module.is_some()) && self.in_subclass_of(b, c) => {
-                    _ = self.load_this(b)
-                }
-                _ => return unsupported(span, "a member of an enclosing instance on the JVM"),
-            },
-        }
-        Ok(!static_)
-    }
-
     /// Calls `fun` with `args`: a constructor of a new instance, a superclass method or a method
     /// of a receiver; returns the slots of the result.
     pub fn apply(&mut self, b: &mut Body, mut fun: TNodeId, args: List) -> Result<i32> {

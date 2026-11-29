@@ -11,6 +11,9 @@ pub const NOTHING: &str = "Lscala/runtime/Nothing$;";
 /// The descriptor of `Null`'s values.
 pub const NULL: &str = "Lscala/runtime/Null$;";
 
+/// The descriptor of `Object`.
+pub const OBJECT: &str = "Ljava/lang/Object;";
+
 /// Builds the internal name of the class of binary name `binary`, as the JDK names it.
 pub fn internal(binary: &str) -> String {
     let mut out = String::with_capacity(binary.len());
