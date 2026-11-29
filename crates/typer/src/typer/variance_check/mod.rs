@@ -25,17 +25,34 @@ pub struct VarianceCheck<'a> {
     assigned_non_locally: &'a FxHashSet<SymbolId>,
     /// The errors found, with dotty's messages.
     errors: Vec<(Span, String)>,
+    /// The definitions whose check does not end, with what is not supported.
+    refused: Vec<(Span, &'static str)>,
+}
+
+/// Names what is not supported where a check found `m`, a check that does not end.
+fn refusal(m: &Misplaced) -> Option<&'static str> {
+    match m {
+        Misplaced::Cyclic => Some("variance check of an alias expanding to itself"),
+        Misplaced::TooDeep => Some("variance check of a type nested too deep"),
+        Misplaced::Class(..) | Misplaced::Lambda(..) => None,
+    }
 }
 
 impl Typer<'_> {
     /// Reports each definition of a class in unit `root` whose type has a type parameter where
-    /// its variance does not allow it, and each type lambda with variances its body breaks.
+    /// its variance does not allow it, and each type lambda with variances its body breaks;
+    /// refuses a definition whose check does not end, as dotty's recurses without end.
     pub fn check_variances(&mut self, root: TNodeId) {
-        let mut ops = VarianceOps { u: self.u, syms: &self.syms, aliases: &mut self.alias_variances };
+        let aliases = &mut self.alias_variances;
+        let mut ops = VarianceOps { u: self.u, syms: &self.syms, aliases, followed: Vec::new() };
         let mut check = VarianceCheck::new(&self.tpd, &self.assigned_non_locally);
         check.variances_in(&mut ops, root);
-        for (span, msg) in check.errors {
+        let (errors, refused) = (check.errors, check.refused);
+        for (span, msg) in errors {
             self.error_at(span, msg);
+        }
+        for (span, what) in refused {
+            self.unsupported_at(span, what);
         }
     }
 
@@ -59,7 +76,7 @@ impl<'a> VarianceCheck<'a> {
     /// Starts a check of the trees of `tpd`, in which the variables `assigned_non_locally` are
     /// assigned other than through their owner's `this`.
     fn new(tpd: &'a Tpd, assigned_non_locally: &'a FxHashSet<SymbolId>) -> Self {
-        VarianceCheck { tpd, assigned_non_locally, errors: Vec::new() }
+        VarianceCheck { tpd, assigned_non_locally, errors: Vec::new(), refused: Vec::new() }
     }
 
     /// Checks the class and type definitions in tree `t` and its subtrees.
@@ -136,6 +153,9 @@ impl<'a> VarianceCheck<'a> {
                 ops.misplaced(checked, info, variance, 0)
             }
         };
+        if let Some(what) = found.as_ref().and_then(refusal) {
+            return self.refused.push((self.tpd.span(t), what));
+        }
         let Some(Misplaced::Class(tvar, required)) = found else { return };
         let msg = messages::variance_message(ops, sym, tvar, required, &unchecked);
         self.errors.push((self.tpd.span(t), msg));

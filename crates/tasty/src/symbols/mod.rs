@@ -185,6 +185,8 @@ pub struct Universe {
     annotation_defaults: FxHashSet<SymbolId>,
     /// The library's classes the JDK's class files were asked for the members they lack.
     jdk_member_classes: FxHashSet<SymbolId>,
+    /// The library's classes without an object that the JDK's class files were asked for one.
+    jdk_companion_classes: FxHashSet<SymbolId>,
     /// The library's members of JDK classes checked against the JDK's class files.
     jdk_checked: FxHashSet<SymbolId>,
     /// The given self type of each class whose self type was asked for or set.

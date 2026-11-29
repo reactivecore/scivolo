@@ -3,7 +3,7 @@
 //   compiler/src/dotty/tools/dotc/typer/VarianceChecker.scala
 //! The variances of the parameters of type constructors.
 
-use super::{Checked, VarianceOps};
+use super::{Checked, Misplaced, VarianceOps};
 use tasty::{Binder, SymbolId, Type, TypeId};
 
 impl VarianceOps<'_> {
@@ -30,7 +30,8 @@ impl VarianceOps<'_> {
         for i in 0..params.len() {
             let sign = [1, -1].into_iter().find(|&v| {
                 probe[i] = v;
-                let found = self.misplaced(Checked::Lambda(binder, &probe), result, 1, 0).is_some();
+                let found = self.misplaced(Checked::Lambda(binder, &probe), result, 1, 0);
+                let found = matches!(found, Some(Misplaced::Lambda(..)));
                 probe[i] = 0;
                 !found
             });

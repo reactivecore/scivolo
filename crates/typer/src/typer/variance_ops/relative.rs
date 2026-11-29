@@ -1,10 +1,11 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/typer/VarianceChecker.scala
 
-use super::{BIVARIANT, COVARIANT, INVARIANT, Misplaced, VarianceOps, declared, flip};
+use super::{BIVARIANT, COVARIANT, Checked, INVARIANT, Misplaced, VarianceOps, declared, flip};
+use crate::sealed::is_contained_in;
 use names::nme;
 use syntax::ast::flags as f;
-use tasty::{Kind, SymbolId};
+use tasty::{Kind, SymbolId, TypeId};
 
 impl VarianceOps<'_> {
     /// Determines the variance of an occurrence of type parameter `tvar` in the type of `base`,
@@ -54,5 +55,35 @@ impl VarianceOps<'_> {
             _ => INVARIANT,
         };
         (declared(self.u, tvar) & required == 0).then_some(Misplaced::Class(tvar, required))
+    }
+
+    /// `misplaced` for reference `t` with prefix `prefix` in the type of definition `base`.
+    pub fn misplaced_ref(
+        &mut self,
+        base: SymbolId,
+        t: TypeId,
+        prefix: Option<TypeId>,
+        v: i8,
+        depth: u32,
+    ) -> Option<Misplaced> {
+        let checked = Checked::Definition(base);
+        if let Some(s) = self.u.referenced(t) {
+            let owner = self.u.symbol(s).owner;
+            if declared(self.u, s) != INVARIANT && owner.is_some_and(|o| is_contained_in(self.u, base, o)) {
+                return self.misplaced_symbol(s, base, v);
+            }
+            if let Some(alias) = self.u.alias_of(s)
+                && !self.u.is_match(alias)
+            {
+                if self.followed.contains(&s) {
+                    return Some(Misplaced::Cyclic);
+                }
+                self.followed.push(s);
+                let found = self.misplaced(checked, alias, v, depth + 1);
+                self.followed.pop();
+                return found;
+            }
+        }
+        prefix.and_then(|p| self.misplaced(checked, p, v.max(0), depth + 1))
     }
 }

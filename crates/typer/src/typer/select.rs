@@ -41,7 +41,7 @@ impl Typer<'_> {
         if self.is_probe_target(id) {
             return self.probe_selection(id, qual, ctx);
         }
-        if self.is_error(qual) {
+        if self.selects_from_error(qual) {
             return self.error_tree(self.ast.span(id));
         }
         if redundant && self.is_unapplied_method(qual) {
