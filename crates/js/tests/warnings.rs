@@ -56,6 +56,26 @@ fn warnings_of_files_with_errors_are_printed_beside_the_errors() {
     assert!(stderr.contains("warning: Other.scala:2:23: Could not transform"), "{stderr}");
 }
 
+/// A class dotty's parser warns of on lines 4 and 5.
+const PARSER_WARNED: &str = "trait A\ntrait B\nclass C {\n  private[this] val a: Int = 1\n  \
+                             def f(x: A with B): Int = a\n}\n";
+
+#[test]
+fn parser_warnings_are_printed_also_beside_type_errors() {
+    let first = "warning: P.scala:4:9: Ignoring [this] qualifier.";
+    let second = "warning: P.scala:5:13: with as a type operator has been deprecated; use & instead";
+    let (run, _) = compile_files("parser", &[], &[("P.scala", PARSER_WARNED)]);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(run.status.success() && stderr.starts_with(first), "{stderr}");
+    assert!(stderr.find(first) < stderr.find(second), "{stderr}");
+
+    let broken = format!("{PARSER_WARNED}object D {{ val b: String = 1 }}\n");
+    let (run, _) = compile_files("parser-with-errors", &[], &[("P.scala", &broken)]);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(!run.status.success() && stderr.starts_with(first) && stderr.contains(second), "{stderr}");
+    assert!(stderr.contains("P.scala:7:27: Found:    (1 : Int)"), "{stderr}");
+}
+
 #[test]
 fn warnings_fail_a_run_only_under_werror_and_wconf_rules_are_refused() {
     let cases: [(&str, &[&str], bool, &str); 4] = [
