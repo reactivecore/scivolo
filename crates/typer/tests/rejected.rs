@@ -1555,8 +1555,14 @@ fn higher_kinded_abstract_types_applied_to_wildcards() {
             ("def f[F[_]](x: F[?]) = x\n", error),
             ("trait X { type G[A]; val g: G[?] }\n", error),
             ("import scala.compiletime.ops.int.+\nval p: +[?, 1] = ???\n", error),
+            ("object O:\n  opaque type T[A] = List[A]\n  def y: T[?] = List(1)\n", error),
+            (
+                "object O:\n  opaque type T[A] = List[A]\n  def make: T[Int] = List(1)\ndef y: O.T[?] = O.make\n",
+                error,
+            ),
         ],
         &[
+            "object O:\n  opaque type T[A] = List[A]\n  def y: T[Int] = List(1)\n",
             "type W[G[_], F[_] <: G[Int], X] = F[X]\n",
             "def f[F[_]](x: F[Int]) = x\n",
             "import scala.compiletime.ops.int.S\nval s: S[?] = ???\n",

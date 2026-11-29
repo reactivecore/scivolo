@@ -141,12 +141,11 @@ impl Typer<'_> {
     }
 
     /// Whether `tycon` applied to `args` is an abstract higher-kinded type applied to a wildcard
-    /// (dotty's `isUnreducibleWild`); opaque types and `scala.compiletime.ops.int.S` of one
-    /// argument are left out.
+    /// (dotty's `isUnreducibleWild`), a parameterized opaque type also where its alias is seen;
+    /// `scala.compiletime.ops.int.S` of one argument is left out.
     pub fn is_unreducible_wild(&mut self, tycon: TypeId, args: &[TypeId]) -> bool {
         let Some((_, s)) = self.tycon_symbol(tycon) else { return false };
         if !matches!(self.u.symbol(s).kind, Kind::Type | Kind::TypeParam)
-            || self.u.symbol(s).flags.has(tasty::tags::OPAQUE)
             || args.len() == 1 && self.is_compiletime_succ(s)
             || !args.iter().any(|&a| self.u.bounds(a).is_some())
         {
@@ -154,6 +153,10 @@ impl Typer<'_> {
         }
         self.complete(s);
         let info = self.u.info(s);
+        if self.u.symbol(s).flags.has(tasty::tags::OPAQUE) {
+            return self.u.lambda(info).is_some()
+                || self.u.bounds(info).is_some_and(|(_, hi)| self.u.lambda(hi).is_some());
+        }
         match self.u.lambda(info).map(|l| l.result) {
             Some(result) => self.u.bounds(result).is_some(),
             None => self.u.bounds(info).is_some_and(|(_, hi)| self.u.lambda(hi).is_some()),
