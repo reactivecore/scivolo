@@ -125,7 +125,7 @@ fn seq_elems(l: &Lower, t: TNodeId) -> Option<Vec<TNodeId>> {
 }
 
 /// The symbol receiver `qual` refers to, through a getter call.
-pub fn qualifier_symbol(l: &Lower, qual: TNodeId) -> Option<SymbolId> {
+fn qualifier_symbol(l: &Lower, qual: TNodeId) -> Option<SymbolId> {
     let qual = l.tpd.strip_typed(qual);
     match *l.tpd.tree(qual) {
         Tree::Apply { fun, args } if l.tpd.items(args).is_empty() => l.tpd.sym(fun),

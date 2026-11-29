@@ -111,6 +111,7 @@ bynameimplicits
 inlinemembers
 subcases
 typetests3
+typetests4
 localgenerics
 outerpatterns
 innerctors
