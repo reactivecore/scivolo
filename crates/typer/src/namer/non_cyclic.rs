@@ -9,8 +9,8 @@ use crate::typer::Typer;
 use syntax::ast::NodeId;
 use tasty::{Kind, SymbolId, Type, TypeId};
 
-/// How deep the check goes before it reports a cycle.
-const MAX_DEPTH: u32 = 64;
+/// How deep the check goes before it reports a cycle; `type R1 = B { type U = R0#U }` takes 4.
+const MAX_DEPTH: u32 = 256;
 
 /// A cycle found, or a check deeper than `MAX_DEPTH`.
 enum Cycle {

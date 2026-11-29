@@ -19,7 +19,8 @@ pub const COVARIANT: u8 = 1;
 pub const CONTRAVARIANT: u8 = 2;
 pub const BIVARIANT: u8 = 3;
 
-const MAX_DEPTH: u32 = 64;
+/// How deep `misplaced` goes into a type and the aliases it refers to.
+const MAX_DEPTH: u32 = 256;
 
 /// Swaps covariant and contravariant, as a method parameter's position does.
 pub fn flip(v: u8) -> u8 {
