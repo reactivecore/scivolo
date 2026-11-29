@@ -39,7 +39,7 @@ impl Gen<'_, '_> {
             return self.block_adapted(b, t, (stats, expr), slots, adapt);
         }
         let got = self.expr(b, t)?;
-        let nothing = got == 1 && self.desc_of(t) == NOTHING;
+        let nothing = got == 1 && self.erased_nothing(t);
         match got - slots {
             _ if !b.code.live() => b.code.set_stack(depth + slots),
             0 if adapt && nothing && self.is_join(t) => {

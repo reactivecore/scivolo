@@ -1,13 +1,14 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/backend/jvm/BCodeBodyBuilder.scala
-//! The class a virtual call or a field access names (dotty's `receiverClass` of `genApply` and
-//! `genCallMethod`).
+//! Receivers of member accesses and the class a virtual call or a field access names (dotty's
+//! `genLoadQualifier`, `receiverClass` of `genApply` and `genCallMethod`).
 
 use super::body::Body;
 use super::callee::Receiver;
 use super::descriptors::{NOTHING, NULL, descriptor, internal, method_descriptor};
-use super::{Gen, is_static_member};
+use super::{Gen, is_static_member, unsupported};
 use names::nme;
+use syntax::ast::Span;
 use tasty::{Erased, SymbolId};
 use typer::tpd::{TNodeId, Tree};
 
@@ -35,6 +36,47 @@ impl Gen<'_, '_> {
         let made =
             matches!(qualifier.map(|q| self.l.tpd.tree(q)), Some(Tree::New { .. } | Tree::Super { .. }));
         !made && !self.is_static_access(m, true)
+    }
+
+    /// Loads the receiver of instance member `m` selected from `qualifier`, or of an identifier
+    /// without one whose prefix is `this` of or object class `prefix`; returns whether `m` is an
+    /// instance member. The qualifier of a static member must be idempotent (dotty's
+    /// `isIdempotentExpr`: a stable path such as an object, `this` or a local value), whose load
+    /// is elided, as that of a member of an object standing for a JDK class's static members.
+    /// A value `m` that is `called` is its getter's call.
+    pub fn receiver(
+        &mut self,
+        b: &mut Body,
+        (m, called): (SymbolId, bool),
+        qualifier: Option<TNodeId>,
+        prefix: Option<SymbolId>,
+    ) -> lower::Result<bool> {
+        let owner = self.l.u.symbol(m).owner.expect("a member's owner");
+        let jdk = lower::is_jdk_object(self.l.u, owner);
+        let static_ = self.is_static_access(m, called);
+        let span = qualifier.map_or(Span::NONE, |q| self.l.tpd.span(q));
+        if jdk && !called && !self.jdk_static_field(m, span)? {
+            return unsupported(span, "a JDK static method as a field");
+        }
+        match qualifier {
+            Some(q) if static_ => {
+                let object = self.l.tpd.sym(q).is_some_and(|s| self.l.u.is_module(s) || self.l.u.is_class(s));
+                if !object && !lower::is_idempotent(self.l, q) {
+                    return unsupported(self.l.tpd.span(q), "a static member of a qualifier with effects");
+                }
+            }
+            Some(q) => _ = self.member_qualifier(b, q, owner)?,
+            None if static_ => {}
+            None => match prefix {
+                Some(c) if self.l.u.is_module_class(c) => _ = self.load_module(b, c, span)?,
+                Some(c) if b.this_class.as_deref() == Some(&self.class_name(c)) => _ = self.load_this(b),
+                Some(c) if (b.this_class.is_some() || b.module.is_some()) && self.in_subclass_of(b, c) => {
+                    _ = self.load_this(b)
+                }
+                _ => return unsupported(span, "a member of an enclosing instance on the JVM"),
+            },
+        }
+        Ok(!static_)
     }
 
     /// Loads receiver `q` at its own type, a `Null$` value as it is (dotty's `genLoadQualifier`);
