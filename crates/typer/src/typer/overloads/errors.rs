@@ -121,7 +121,7 @@ fn method_text(t: &mut Typer, info: TypeId) -> Option<String> {
         let known = match *t.u.ty(part) {
             Type::Method { .. } | Type::Poly { .. } | Type::Param(..) | Type::ByName(_) => true,
             Type::Constant(..) | Type::Str(_) => false,
-            _ => crate::typer::not_a_member::is_concrete_part(t.u, part) && t.shown_as_dotty(part),
+            _ => crate::typer::shown_types::is_concrete_part(t.u, part) && t.shown_as_dotty(part),
         };
         if !known {
             return None;
