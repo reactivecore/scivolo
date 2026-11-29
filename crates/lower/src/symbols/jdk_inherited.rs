@@ -2,10 +2,15 @@
 //! The public instance methods javalib's classes declare that the JDK's classes of the same name
 //! inherit: each class, method name and the JDK superclass declaring it, sorted.
 
-pub const INHERITED: [(&str, &str, &str); 25] = [
+pub const INHERITED: [(&str, &str, &str); 30] = [
     ("java.io.BufferedOutputStream", "close", "java.io.FilterOutputStream"),
     ("java.lang.ClassNotFoundException", "getCause", "java.lang.Throwable"),
     ("java.lang.ExceptionInInitializerError", "getCause", "java.lang.Throwable"),
+    ("java.lang.StringBuffer", "chars", "java.lang.AbstractStringBuilder"),
+    ("java.lang.StringBuffer", "codePoints", "java.lang.AbstractStringBuilder"),
+    ("java.lang.StringBuilder", "chars", "java.lang.AbstractStringBuilder"),
+    ("java.lang.StringBuilder", "codePoints", "java.lang.AbstractStringBuilder"),
+    ("java.lang.StringBuilder", "getChars", "java.lang.AbstractStringBuilder"),
     ("java.lang.reflect.InvocationTargetException", "initCause", "java.lang.Throwable"),
     ("java.lang.reflect.UndeclaredThrowableException", "initCause", "java.lang.Throwable"),
     ("java.nio.file.AccessMode", "toString", "java.lang.Enum"),

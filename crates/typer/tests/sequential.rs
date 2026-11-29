@@ -703,6 +703,8 @@ fn javalib_sources_see_the_jdk_var_handle_beside_their_own() {
                   def own(h: _VarHandle): Any = h\n  \
                   def fence(): Unit = VarHandle.acquireFence()\n}\n";
     assert_eq!(type_unit(&mut u, &mut Units::default(), "VarHandle.scala", text), Ok(()));
+    let same = "package java.lang.invoke\nobject Same { def same(h: VarHandle): _VarHandle = h }\n";
+    assert!(type_unit(&mut u, &mut Units::default(), "Same.scala", same).is_err());
 }
 
 #[test]

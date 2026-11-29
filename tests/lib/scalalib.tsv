@@ -327,7 +327,7 @@ src/scala/collection/mutable/Shrinkable.scala	ok		2	0	0	0	0
 src/scala/collection/mutable/SortedMap.scala	ok		6	0	0	0	0
 src/scala/collection/mutable/SortedSet.scala	ok		3	0	0	0	0
 src/scala/collection/mutable/Stack.scala	ok		2	0	0	0	0
-src/scala/collection/mutable/StringBuilder.scala	ok		1	1	0	0	0
+src/scala/collection/mutable/StringBuilder.scala	ok		2	0	0	0	0
 src/scala/collection/mutable/TreeMap.scala	ok		30	0	0	0	0
 src/scala/collection/mutable/TreeSet.scala	ok		16	0	0	0	0
 src/scala/collection/mutable/UnrolledBuffer.scala	ok		9	0	0	0	0

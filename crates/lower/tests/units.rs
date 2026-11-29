@@ -302,6 +302,19 @@ fn empty_package_givens_are_not_seen_from_a_named_package() {
     assert!(!p.contains("@a$package$") && p.contains("@scala.math.Ordering$String$"), "{p}");
 }
 
+/// javalib's `StringBuilder.getChars` is called as the JDK's, which `AbstractStringBuilder`
+/// declares and JDK 21's `StringBuilder` has only as a synthetic bridge.
+#[test]
+fn calls_of_members_the_jdk_inherits_skip_its_bridges() {
+    let Some(jars) = jars() else { return };
+    let text = "object G { def f(b: java.lang.StringBuilder, a: Array[Char]) = b.getChars(0, 1, a, 0) }";
+    let g = dump(&jars, &[SourceFile::new("g.scala", text)], "G$");
+    assert!(
+        g.contains("call[(@java.lang.AbstractStringBuilder, int, int, array[char], int) => unit]"),
+        "{g}"
+    );
+}
+
 #[test]
 fn array_branches_in_reference_contexts() {
     let Some(jars) = jars() else { return };

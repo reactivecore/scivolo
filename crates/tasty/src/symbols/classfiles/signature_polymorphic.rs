@@ -38,8 +38,9 @@ impl Universe {
     }
 
     /// Whether `m` is a signature polymorphic method (dotty's `isSignaturePolymorphic`): one a
-    /// class file declares so, or a `@native` method with one repeated parameter of the JDK jars'
-    /// `MethodHandle` or `VarHandle`, which stand for the JDK's Java classes.
+    /// class file declares so, or a `@native` method of the JDK jars' `MethodHandle` or
+    /// `VarHandle`, which stand for the JDK's Java classes, with no type parameters and one
+    /// parameter list of one repeated parameter.
     pub fn is_signature_polymorphic(&mut self, m: SymbolId) -> bool {
         if self.signature_polymorphic.methods.contains(&m) {
             return true;
@@ -52,8 +53,8 @@ impl Universe {
             return false;
         }
         let info = self.info(m);
-        let param = match self.method(info).map(|b| b.params) {
-            Some(&[(_, p)]) => p,
+        let param = match self.method(info) {
+            Some(b) if self.method(b.result).is_none() && b.params.len() == 1 => b.params[0].1,
             _ => return false,
         };
         let polymorphic = self.repeated_elem(param).is_some() && self.is_annotated(m, NATIVE_ANNOT);
