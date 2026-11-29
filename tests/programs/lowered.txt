@@ -263,3 +263,4 @@ narrowedthis
 selfsuper
 mixinlazyfence
 getclasstypevar
+shapelessgeneric
