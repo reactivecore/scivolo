@@ -35,6 +35,7 @@ const REASONS: [(Mask, &str); 4] = [
 const ACCEPTED: &[(&str, &[Mask])] = &[
     ("macrolib.CapturedRefs", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.Checks", &[Mask::FreshNumbers, Mask::Columns]),
+    ("macrolib.Extending", &[Mask::Columns]),
     ("macrolib.FieldCounter", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.Inherited", &[Mask::Columns]),
     ("macrolib.IntContextLift", &[Mask::FreshNumbers]),
