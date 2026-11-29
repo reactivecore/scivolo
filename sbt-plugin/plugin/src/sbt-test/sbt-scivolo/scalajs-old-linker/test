@@ -1,0 +1,2 @@
+# An sbt-scalajs whose linker cannot read the Scala.js IR scivolo-js writes is refused.
+> checkRefused
