@@ -11,17 +11,34 @@ use crate::{ANY, Kind, NOTHING, SymbolId, Universe};
 impl Universe {
     /// The alias or class by which the class of term `prefix`'s type as seen from its own prefix,
     /// or of `prefix` a `this`, overrides abstract type member `s`, seen from `prefix`: the first
-    /// of `overriders` that is one.
+    /// of `overriders` that is one; `None` where the parts of an intersection `B & C` override
+    /// `s` by different ones.
     pub fn overriding_alias(&mut self, prefix: TypeId, s: SymbolId) -> Option<TypeId> {
-        for (m, owner) in self.overriders(prefix, s) {
-            if self.symbol(m).kind == Kind::Class {
-                return Some(self.intern_type(Type::Sym(Some(prefix), m)));
-            }
-            if let Some(alias) = self.alias_of(m) {
-                return Some(self.as_seen_from(alias, prefix, owner));
+        match self.part_aliases(prefix, s)[..] {
+            [alias] => Some(alias),
+            _ => None,
+        }
+    }
+
+    /// Finds, for each class `overriding_classes` gives, the first alias or class among its
+    /// overriders of `s`, seen from `prefix`, without repeating one.
+    fn part_aliases(&mut self, prefix: TypeId, s: SymbolId) -> Vec<TypeId> {
+        let mut found = Vec::new();
+        for part in self.overriders_by_part(prefix, s) {
+            for (m, owner) in part {
+                let alias = match self.symbol(m).kind {
+                    Kind::Class => Some(self.intern_type(Type::Sym(Some(prefix), m))),
+                    _ => self.alias_of(m).map(|alias| self.as_seen_from(alias, prefix, owner)),
+                };
+                if let Some(alias) = alias {
+                    if !found.contains(&alias) {
+                        found.push(alias);
+                    }
+                    break;
+                }
             }
         }
-        None
+        found
     }
 
     /// Determines the value or abstract type a reference to `s` means on its new prefix `q`
@@ -48,19 +65,30 @@ impl Universe {
     /// members named alike): `Lambda` as the upper bound of `binder`'s type `BT` in
     /// `class ParamRef extends BoundType { type BT <: Lambda }`, `CharSequence & Comparable[String]`
     /// for `T` in `abstract class E extends B with C` of a `B` with `type T <: CharSequence` and
-    /// a `C` with `type T <: Comparable[String]`. `None` without an overrider, or if one is an
-    /// alias or a class.
+    /// a `C` with `type T <: Comparable[String]`; `Int | String .. Int & String` for `T` of
+    /// `B & C` with `type T = Int` in `B` and `type T = String` in `C`. `None` without an
+    /// overrider, or if one is an alias or a class and `overriding_alias` gives it.
     pub fn overriding_bounds(&mut self, prefix: TypeId, s: SymbolId) -> Option<TypeId> {
         let overriders = self.overriders(prefix, s);
-        if overriders.is_empty() {
+        let aliases = self.part_aliases(prefix, s);
+        if overriders.is_empty() || aliases.len() == 1 {
             return None;
         }
         let mut met = self.symbol(s).owner.and_then(|base| self.bounds_seen_from(s, base, prefix));
-        for (m, owner) in overriders {
-            if self.symbol(m).kind != Kind::Type {
-                return None;
-            }
-            let (lo, hi) = self.bounds_seen_from(m, owner, prefix)?;
+        let abstract_bounds = overriders.into_iter().map(|(m, owner)| match self.symbol(m).kind {
+            Kind::Type => self.bounds_seen_from(m, owner, prefix),
+            _ => None,
+        });
+        let abstract_bounds: Vec<Option<(TypeId, TypeId)>> = abstract_bounds.collect();
+        let points = aliases.iter().map(|&a| Some((a, a)));
+        let conflicting = !aliases.is_empty();
+        for bounds in abstract_bounds.into_iter().chain(points) {
+            let Some((lo, hi)) = bounds else {
+                match conflicting {
+                    true => continue,
+                    false => return None,
+                }
+            };
             met = Some(match met {
                 Some((lo2, hi2)) => {
                     (self.met_side(lo2, lo, NOTHING, false), self.met_side(hi2, hi, ANY, true))
@@ -110,24 +138,36 @@ impl Universe {
     /// base classes, with their owners, in linearization order; for an intersection
     /// `B[Int] & C`, those of `B` and then those of `C` (dotty's `AndType` member lookup).
     pub fn overriders(&mut self, prefix: TypeId, s: SymbolId) -> Vec<(SymbolId, SymbolId)> {
+        let mut found: Vec<(SymbolId, SymbolId)> = Vec::new();
+        for (m, c) in self.overriders_by_part(prefix, s).into_iter().flatten() {
+            if found.iter().all(|&(f, _)| f != m) {
+                found.push((m, c));
+            }
+        }
+        found
+    }
+
+    /// Finds `overriders` of `s` in each class `overriding_classes` gives, one list per class.
+    fn overriders_by_part(&mut self, prefix: TypeId, s: SymbolId) -> Vec<Vec<(SymbolId, SymbolId)>> {
         let Some(base) = self.symbol(s).owner else { return Vec::new() };
         let name = self.interned_name(s);
-        let mut found: Vec<(SymbolId, SymbolId)> = Vec::new();
+        let mut parts = Vec::new();
         for cls in self.overriding_classes(prefix, s) {
+            let mut found = Vec::new();
             for c in self.linearization(cls) {
                 if self.derives_from(base, c) {
                     continue;
                 }
                 for m in self.decl(c, name).unwrap_or_default() {
                     let private = c != cls && self.symbol(m).flags.has(PRIVATE);
-                    let member = matches!(self.symbol(m).kind, Kind::Type | Kind::Class);
-                    if !private && member && found.iter().all(|&(f, _)| f != m) {
+                    if !private && matches!(self.symbol(m).kind, Kind::Type | Kind::Class) {
                         found.push((m, c));
                     }
                 }
             }
+            parts.push(found);
         }
-        found
+        parts
     }
 
     /// The classes of term `prefix`'s type, of `prefix` a `this`, or of type `prefix` (the prefix
