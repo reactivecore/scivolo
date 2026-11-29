@@ -303,6 +303,9 @@ fn bottom_values_are_adapted_and_cast_as_dotty_does() {
         def nullLocal(a: Array[Null]): Null = { val n: Null = a(0); n }
         def objectArray: Any = new Array[Int](1)
         def objectReceiver: Int = new Array[Int](2).hashCode
+        def mk[T](x: Any): T = x.asInstanceOf[T]
+        def nullCall(x: Any): String = mk[Null & String](x)
+        @annotation.tailrec def loop(n: Int): Int = if n == 0 then 0 else loop(n - 1)
     }";
     let after = |code: &[u8], op: u8, n: usize| {
         let at = code.iter().position(|&o| o == op).expect("the instruction");
@@ -320,6 +323,8 @@ fn bottom_values_are_adapted_and_cast_as_dotty_does() {
         assert_eq!(code(g, root, "nullLocal"), [0x2b, 0x03, 0x32, 0x4d, 0x2c, 0xb0]);
         assert_eq!(code(g, root, "objectArray"), [0x04, 0xbc, 0x0a, 0xb0]);
         assert_eq!(code(g, root, "objectReceiver")[..4], [0x05, 0xbc, 0x0a, 0xb6]);
+        assert_eq!(code(g, root, "nullCall")[7], 0xc0);
+        assert_eq!(code(g, root, "loop").iter().rev().nth(2), Some(&0xa7));
     });
 }
 

@@ -155,7 +155,7 @@ impl Gen<'_, '_> {
         b.uncast_array = None;
         let null_dropped = matches!(tested, Class(_))
             && !self.l.u.is_module_erasure(self.l.tpd.tpe(targ))
-            && (from == NULL || super::equality::is_null(self, qualifier))
+            && (super::equality::is_null(self, qualifier) || self.is_null_value(qualifier, span))
             && self.is_written(qualifier, span);
         let nothing_dropped = from == NOTHING && !b.code.live();
         match self.l.u.symbol(m).name.as_str() {
@@ -170,6 +170,14 @@ impl Gen<'_, '_> {
             _ => return unsupported(span, "type applications without a call"),
         }
         Ok(1)
+    }
+
+    /// Whether `qualifier` of a cast written at `span` is a `Null$` value: of type `Null` and no
+    /// call of a method of another erased result.
+    fn is_null_value(&mut self, qualifier: TNodeId, span: Span) -> bool {
+        let other =
+            matches!(self.call_result(qualifier), Some(tasty::Erased::Class(_) | tasty::Erased::Array(_)));
+        span.start() < span.end() && self.desc_of(qualifier) == NULL && !other
     }
 
     /// Whether `qualifier` of a cast at `span` is cast in the source, which erasure drops the cast

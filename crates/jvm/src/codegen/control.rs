@@ -83,8 +83,13 @@ impl Gen<'_, '_> {
             }
             _ => self.expr_as(b, t, slots)?,
         }
-        let sent =
-            matches!(self.l.tpd.tree(t), Tree::Try { .. }) || !self.is_throw(t) && self.desc_of(t) == NOTHING;
+        let sent = match self.l.tpd.tree(t) {
+            Tree::Try { .. } => true,
+            Tree::Apply { .. } | Tree::TypeApply { .. } | Tree::Ident { .. } | Tree::Select { .. } => {
+                !self.is_throw(t) && self.desc_of(t) == NOTHING
+            }
+            _ => false,
+        };
         if b.code.live() || sent {
             match dest {
                 Dest::Jump(l) => b.code.jump(classfile::GOTO, l),
