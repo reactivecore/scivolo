@@ -55,14 +55,27 @@ impl Typer<'_> {
         let mut param_types = Vec::new();
         let (mut missing, mut any_erased) = (false, false);
         let formal = |i: usize| expected.as_ref().map(|(formals, _)| formals[i]);
-        let from_callee =
-            (0..params.len()).any(|i| self.is_untyped_param(params[i]) && self.wants_callee_type(formal(i)));
-        let callee = if from_callee { self.callee_param_types(&params, body, ctx) } else { None };
+        let wildcards: Vec<bool> = (0..params.len())
+            .map(|i| formal(i).is_some_and(|t| matches!(self.u.ty(t), Type::Wildcard(_))))
+            .collect();
+        let from_callee = (0..params.len())
+            .any(|i| self.is_untyped_param(params[i]) && (wildcards[i] || self.wants_callee_type(formal(i))));
+        let contextual_callee =
+            from_callee.then(|| self.contextual_callee_types(&params, body, ctx)).flatten();
+        let (callee, body) = match contextual_callee {
+            Some((types, spliced)) => (Some(types), spliced),
+            None if from_callee => (self.callee_param_types(&params, body, ctx), body),
+            None => (None, body),
+        };
         for (i, &p) in params.iter().enumerate() {
             let Tree::ValDef { name, tpt, mods, .. } = *self.ast.tree(p) else {
                 return self.unsupported(p, "function parameter");
             };
-            let callee_type = callee.as_ref().and_then(|types| self.callee_formal(formal(i), types[i]));
+            let callee_type = match &callee {
+                Some(types) if wildcards[i] => Some(types[i]),
+                Some(types) => self.callee_formal(formal(i), types[i]),
+                None => None,
+            };
             let tpt = match self.closure_param_tpt((p, tpt), (formal(i), pt), callee_type, ctx) {
                 Ok(Some(tpt)) => tpt,
                 Ok(None) => {
@@ -97,9 +110,12 @@ impl Typer<'_> {
         let params_syms: Vec<tasty::SymbolId> = entries.iter().map(|&(_, s)| s).collect();
         let level = self.levels.push(Some(ctx.level), Level::Scope(entries));
         let bctx = Ctx { owner: anonfun, level, ..ctx };
+        let plain = sam.is_none() && dependent_pt.is_none() && !self.poly_closures.contains_key(&id);
         let expected_result = expected.map(|(_, r)| r).and_then(|r| match *self.u.ty(r) {
             Type::Wildcard(_) => None,
+            Type::Bounds(_, hi) if plain => Some(self.wildcards_interpolated(hi)),
             Type::Bounds(_, hi) => Some(hi),
+            _ if plain => Some(self.wildcards_interpolated(r)),
             _ => Some(r),
         });
         let refs: Vec<TypeId> = params_syms.iter().map(|&p| self.u.intern_type(Type::Sym(None, p))).collect();

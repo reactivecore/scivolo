@@ -41,6 +41,7 @@ impl Typer<'_> {
                         && matches!(self.ast.tree(child), Tree::Match { selector: None, .. })
             }
             Tree::Function { body, .. } => body == child,
+            Tree::Import { expr, .. } => expr == child,
             Tree::Typed { expr, tpt } => {
                 let plain = match *self.ast.tree(tpt) {
                     Tree::Ident { name } => self.text(name.name) != nme::WILDCARD_STAR,

@@ -28,8 +28,9 @@ fn op_text(name: &str) -> &str {
 }
 
 impl Typer<'_> {
-    /// `lhs = lhs op args`, or `q.update(as, q.apply(as) op args)` for `lhs` `q.apply(as)`, for
-    /// application `id` of `lhs.op=`, the parts of `lhs` already lifted (dotty's `typedOpAssign`).
+    /// `lhs = lhs op args`, or `q.update[Ts](as, q.apply[Ts](as) op args)` for `lhs`
+    /// `q.apply[Ts](as)`, the type arguments if any, for application `id` of `lhs.op=`, the parts of
+    /// `lhs` already lifted (dotty's `typedOpAssign`, then `typedAssign`).
     fn lifted_op_assign(&mut self, id: NodeId, lhs: TNodeId, op: &str, args: List, ctx: Ctx) -> TNodeId {
         let span = self.ast.span(id);
         let lhs_span = self.tpd.span(lhs);
@@ -48,15 +49,28 @@ impl Typer<'_> {
             self.ast.with_span(assign, span);
             return self.typed_assign(assign, (target, rhs), Pt::Any, ctx);
         };
-        let receiver = match *self.tpd.tree(fun) {
+        let (apply, targs) = match *self.tpd.tree(fun) {
+            T::TypeApply { fun, args } => (fun, Some(args)),
+            _ => (fun, None),
+        };
+        let receiver = match *self.tpd.tree(apply) {
             T::Select { qualifier, name } if self.text(name.name) == nme::APPLY => qualifier,
             _ => return self.unsupported(id, "assignment operator on a call other than apply"),
         };
         let receiver = self.spliced(receiver);
         let name = TName { name: self.name(nme::UPDATE), is_type: false };
-        let update = self.ast.node(Tree::Select { qualifier: receiver, name });
+        let mut update = self.ast.node(Tree::Select { qualifier: receiver, name });
         let receiver_span = self.ast.span(receiver);
         self.ast.with_span(update, Span::synthetic(receiver_span.start(), receiver_span.end()));
+        if let Some(targs) = targs {
+            let targs: Vec<NodeId> =
+                self.tpd.items(targs).to_vec().into_iter().map(|a| self.spliced(a)).collect();
+            let envelope = targs.iter().fold(self.ast.span(update), |s, &a| s.union(self.ast.span(a)));
+            let args = self.ast.list(&targs);
+            let applied = self.ast.node(Tree::TypeApply { fun: update, args });
+            self.ast.with_span(applied, Span::synthetic(envelope.start(), envelope.end()));
+            update = applied;
+        }
         let mut items: Vec<NodeId> =
             self.tpd.items(lhs_args).to_vec().into_iter().map(|a| self.spliced(a)).collect();
         items.push(rhs);

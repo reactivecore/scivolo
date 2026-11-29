@@ -49,7 +49,7 @@ impl Gen<'_, '_> {
             DefnKind::Class { parent: self.class_parent(sym), traits }
         };
         self.defns.push(Defn { name, attrs, pos, kind });
-        if self.l.u.is_module_class(sym) {
+        if self.is_object_class(sym) {
             self.gen_lazy_handle_fields(sym, pos)?;
         }
         self.gen_lazy_handle_accessors(sym, pos)?;
