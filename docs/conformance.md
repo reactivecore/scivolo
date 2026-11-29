@@ -1377,18 +1377,21 @@ the release binaries, run from the repository root:
   desugaring on 5,891.
 - **Symbols from TASTy:** 99.8% of the library's signatures match Scala Native's mangled names.
 - **Typer** (`just typer-report`): each file typed by dotty's oracle and ours,
-  compared node by node, against the JDK; `neg` counts files whose errors match; tests/programs
-  also against Scala Native's javalib.
+  compared node by node, against the JDK; a `neg` file passes when the typer reports type errors,
+  a parser error counts as `syntax errors` and a refusal as `unsupported`; tests/programs also
+  against Scala Native's javalib.
 
 | Outcome | tests/programs | tests/pos | tests/neg | tests/programs (Native) |
 |---|---:|---:|---:|---:|
-| passed | 295 | 2777 | 1300 | 290 |
-| differ | 17 | 65 | 0 | 22 |
+| passed | 315 | 2846 | 105 | 310 |
+| differ | 20 | 55 | 0 | 25 |
 | warnings differ | 0 | 9 | 0 | 0 |
-| accepted (neg) | 0 | 0 | 2 | 0 |
-| unsupported | 0 | 187 | 0 | 0 |
+| rejected | 0 | 0 | 0 | 0 |
+| accepted (neg) | 0 | 0 | 0 | 0 |
+| syntax errors (neg) | 0 | 0 | 259 | 0 |
+| unsupported | 0 | 128 | 938 | 0 |
 | crashed | 0 | 0 | 0 | 0 |
-| skipped | 36 | 338 | 492 | 0 |
+| skipped | 34 | 338 | 492 | 0 |
 
 Refusals and differences of the frontend and the lowering:
 
@@ -1538,12 +1541,12 @@ Results:
 
 | Outcome | Tests |
 |---|---:|
-| passed | 1504 |
+| passed | 1506 |
 | wrong output | 0 |
 | crashed | 0 |
 | timeout | 0 |
 | lowering refused | 0 |
-| typer refused | 2 |
+| typer refused | 0 |
 | parser refused | 0 |
 | macro refused | 0 |
 | frontend crashed | 0 |
@@ -1551,7 +1554,6 @@ Results:
 | skipped | 173 |
 | **total** | **1711** |
 
-- **Typer refused:** an inline expansion of a type referring to a binding (`i13332shapeless`).
 - `Runtime.totalMemory`,
   `maxMemory` and `freeMemory`, which Scala Native's javalib lacks and the overlay adds (ADR
   0008), are typed through `libs/jdk-stubs/JdkMemberDeclarations.scala`.
@@ -1632,10 +1634,11 @@ Results:
 | skipped | 14 | 1 |
 | **total** | **1711** | **321** |
 
-- **Typer refused (run):** `i13332shapeless`, as in the VM's report.
+- **Typer refused (run):** `overload_repeated`, an overload of `Class[? <: T]` against
+  `Class[T], Int*` typed against the JDK (`ambiguous overload`, #482).
 - **Typer refused (run-macros):** `annot-java-tree` needs `java.lang.SuppressWarnings`, which
   Scala Native's javalib lacks.
-- **Tests with Java sources:** all pass.
+- **Tests with Java sources:** all pass but `overload_repeated`.
 - **Difference from dotty (open, not accepted):** a macro runs in the VM over Scala Native's
   library, so a macro implementation that reads the platform (`System.getProperty`,
   `scala.util.Properties`, runtime class names) sees Scala Native's; what it reflects on
@@ -1656,10 +1659,10 @@ Results:
 
 | Outcome | Programs |
 |---|---:|
-| passed | 335 |
+| passed | 337 |
 | type errors (Scala Native APIs) | 16 |
 | typer refused | 3 |
-| **total** | **354** |
+| **total** | **356** |
 
 - **Dotty's JVM output (`.jvm.check`):** `bottomarrays`, `universaljoins`, `exprforms` (array
   class names), `classtags` (`ClassTag` of a nested array), `staticinit` (object initialization
@@ -1681,11 +1684,11 @@ under tmp/jvm-check. Results:
 
 | Outcome | Programs |
 |---|---:|
-| same | 401 |
-| differ | 37 |
-| scalac failed | 28 |
+| same | 475 |
+| differ | 32 |
+| scalac failed | 35 |
 | ours failed | 1 |
-| skipped | 8 |
+| skipped | 10 |
 
 - **Upstream bug (case 3):** `inlinemirrors`, the anonymous mirror lacking `fromProduct` (Upstream
   bugs to report, 9); `namedarrayspread`, the lifted array spread that dotty casts to `Seq`
@@ -1728,7 +1731,11 @@ under tmp/jvm-check. Results:
     synthetic fields (`namedtuples`);
   - locals of quoted code's splices (`quotecaptures`, `quotecaptures2`, `quotelambdas`,
     `quoteshapes`);
-  - trait methods of classes in a package `java.*`, which the JVM does not load (`closuretypes`).
+  - trait methods of classes in a package `java.*`, which the JVM does not load (`closuretypes`);
+  - not yet sorted: `calledtypecheckerrors`, `canequalgivens`, `compilerconstructs`,
+    `ctorlambdacaptures`, `enumcompanionanon`, `extensiontupling`, `jdkonlymembers`,
+    `keptliteralviews`, `narrowedthis`, `packagedtypecheckerrors`, `requireconsterrors`,
+    `shapelessgeneric`, `typecheckerrors`, `valthistype`.
 
 Scala's library (#222, ADR 0110): each of the 649 `.scala` files of `scala-library-3.9.0`'s
 sources jar is compiled alone by `scivolo-jvm --scalalib` and its class files compared through
@@ -1802,11 +1809,12 @@ beside it. A link removes the files of the last link into its directory, listed 
 where scala-cli is fetched). A construct the
 generator does not support is refused by name (`tests/js/refused`).
 
-`just programs-js` (fast mode) passes 259 of the 335 test programs; 35 print otherwise, 6 crash
-and 12 do not link, each as dotty `-scalajs`'s own build prints, links or crashes; 21 are refused
-by the Scala.js backend, 1 by the lowering, 1 by the typer. `just dotty-js-report` (fast mode,
-honouring `// scalajs:` markers) passes 1,438 of the 1,462 of dotty's `tests/run` it runs (249
-skipped): 9 print otherwise, 4 crash, 1 does not link, 9 are refused, 1 has earlier groups
+`just programs-js` (fast mode) passes 280 of the 340 test programs that do not import
+`scala.scalanative`; 35 print otherwise, 6 crash and 12 do not link, each as dotty `-scalajs`'s
+own build prints, links or crashes; 4 are refused by the Scala.js backend (`@static` fields), 3 by
+the typer. `just dotty-js-report` (fast mode,
+honouring `// scalajs:` markers) passes 1,449 of the 1,462 of dotty's `tests/run` it runs (249
+skipped): 2 print otherwise, 4 crash, 6 are refused, 1 has earlier groups
 scala-cli does not compile (`transparent`); in full mode 1,437 pass, 12 print otherwise, 2 crash.
 
 ### com-lihaoyi libraries from source
@@ -1842,7 +1850,7 @@ a test program `just lib-link` does not link and run as expected.
 |---|---:|---:|---:|---:|
 | javalib | 601 of 601 | 3,414 | 82 | |
 | nativelib | 103 of 103 | 709 | 10 | |
-| auxlib | 15 of 15 | 85 | | |
+| auxlib | 15 of 15 | 86 | | |
 | clib | 21 of 21 | 115 | | |
 | posixlib | 67 of 67 | 270 | | |
 | windowslib | 34 | 130 | | |
