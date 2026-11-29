@@ -39,6 +39,7 @@ mod clashing_synthetics;
 mod class_members;
 mod class_seen_types;
 mod classes;
+mod classes_on_self;
 mod closure_params;
 mod closure_trees;
 mod closures;
@@ -388,6 +389,8 @@ pub struct Typer<'a> {
     pub imports: Vec<imports::ImportEntry>,
     /// While an import path is typed, the classes of the objects on it, completed after it.
     pub import_path_objects: Option<Vec<SymbolId>>,
+    /// While an import path is typed, the level of the context it is typed in.
+    pub import_path_level: Option<crate::ctx::LevelId>,
     /// How many classes of objects are being completed with the values of the objects.
     pub object_classes_completing: u32,
     /// The level of the constructor body each context of `this(...)` arguments was made from.
@@ -587,6 +590,7 @@ impl<'a> Typer<'a> {
             object_parents_assumed: Vec::new(),
             imports: Vec::new(),
             import_path_objects: None,
+            import_path_level: None,
             object_classes_completing: 0,
             this_call_bodies: FxHashMap::default(),
             import_levels: FxHashMap::default(),
