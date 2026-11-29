@@ -171,6 +171,8 @@ pub struct Lower<'a> {
     local_names: FxHashMap<SymbolId, String>,
     /// The local classes renamed when lifted, each with the class it was lifted into.
     lifted_owners: FxHashMap<SymbolId, SymbolId>,
+    /// The classes of local objects lifted out of blocks, no longer objects.
+    lifted_objects: FxHashSet<SymbolId>,
     /// The `while` loops without a condition (dotty's `WhileDo(EmptyTree, _)`) that phases made.
     endless_loops: FxHashSet<TNodeId>,
     /// The type quotes `Splicing` gave the tags of types of their quote, pickled even when
@@ -434,6 +436,7 @@ impl<'a> Lower<'a> {
             local_classes: FxHashMap::default(),
             local_names: FxHashMap::default(),
             lifted_owners: FxHashMap::default(),
+            lifted_objects: FxHashSet::default(),
             explicit_casts: FxHashSet::default(),
             null_casts: FxHashSet::default(),
             boxed_types: FxHashSet::default(),
