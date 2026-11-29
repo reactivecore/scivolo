@@ -101,8 +101,18 @@ fn erased_trait_derives(l: &mut Lower, f: SymbolId, t: SymbolId) -> bool {
     parents.into_iter().any(|p| l.u.is_trait(p) && erased_derives(l, p, t) && erased_trait_derives(l, p, t))
 }
 
-/// The class of binary name `name`, through the classes and objects it is nested in.
+/// The class of binary name `name`, through the classes and objects it is nested in; in javalib's
+/// build, javalib's class of a nested JDK name it defines under another (`_VarHandle$AccessMode`),
+/// not the JDK stub's.
 pub fn class_named(l: &mut Lower, name: &str) -> Option<SymbolId> {
+    if l.u.javalib_sources()
+        && let Some((pkg, rest)) = tasty::defined_nested_name(name).and_then(|d| d.rsplit_once('.'))
+        && let Some(pkg) = l.u.package(pkg)
+        && let Some(found) = member_named(l, pkg, rest)
+        && l.u.binary_name(found) == name
+    {
+        return Some(found);
+    }
     let (pkg, rest) = match name.rsplit_once('.') {
         Some((pkg, rest)) => (l.u.package(pkg)?, rest),
         None => (l.u.package("")?, name),

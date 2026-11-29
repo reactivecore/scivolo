@@ -53,6 +53,11 @@ pub fn jdk_nested_name(binary: &str) -> Option<&'static str> {
     RENAMED_NESTED.iter().find(|(defined, _)| *defined == binary).map(|(_, jdk)| *jdk)
 }
 
+/// The binary name Scala Native defines nested JDK class `jdk` (binary name) under, if renamed.
+pub fn defined_nested_name(jdk: &str) -> Option<&'static str> {
+    RENAMED_NESTED.iter().find(|(_, j)| *j == jdk).map(|(defined, _)| *defined)
+}
+
 /// The qualified name Scala Native defines JDK class `jdk` under, if it is renamed.
 pub fn defined_name(jdk: &str) -> Option<&'static str> {
     RENAMED.iter().find(|(_, j)| *j == jdk).map(|(defined, _)| *defined)

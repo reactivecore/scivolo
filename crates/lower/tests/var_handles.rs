@@ -129,3 +129,14 @@ fn lookups_nscplugin_cannot_prove_are_errors_with_its_messages() {
         assert!(error.contains(message), "{message}: {error}");
     }
 }
+
+/// In javalib's build, `VarHandle$AccessMode` is javalib's `_VarHandle.AccessMode`, an `Enum`, not
+/// the JDK stub's: its `name()` is called without a cast, as Scala Native's VarHandle.scala:109.
+#[test]
+fn access_modes_call_enum_methods_without_a_cast() {
+    let uses = "object Uses { def n(m: java.lang.invoke._VarHandle.AccessMode): String = m.name() }\n";
+    let Some(nir) = lowered(uses, "java.lang.Uses$") else { return };
+    let nir = nir.unwrap_or_else(|e| panic!("{e}"));
+    assert!(!nir.contains("as[@java.lang.Enum]"), "{nir}");
+    assert!(nir.contains("method %1 <m> : @java.lang.invoke.VarHandle$AccessMode, name()"), "{nir}");
+}
