@@ -1661,19 +1661,16 @@ under tmp/jvm-check. Results:
 - **Scalac failed:** Scala Native APIs, and tests that compile against fixtures or class files of
   their own.
 - **Differences open, not accepted:**
-  - dead code after `Nothing` and `Null` values: `boxedunitlubs`, `deadoperands`, `bottomarrays`,
-    `casts`, `locallazy`, `tryfinally`, `typetests`, `typetests4`;
-  - casts: `memberarrays`, `hkmemberarrays` (a `checkcast` of an array erased to `Object`),
-    `nullcasts` (`Null` to `String`), `nullobjectunbox` (`null` to a value class);
   - line numbers: `inlinevarargaccessors`, `functionsxxl`, `TBouterthis`, `superargs2`, and the
     constructor of an enum's companion object (`Lw24mirrors`, `Mm24typelevel`);
   - optimizations dotty makes: `IArray` and array literals (`iarrays`, `Lw26arrayvarargs`,
-    `ty24dependent`), `multianewarray` of `Array.ofDim` (`ofdims`), specialized tuple accessors
+    `ty24dependent`, `boxedunitlubs`), `multianewarray` of `Array.ofDim` (`ofdims`), specialized tuple accessors
     (`units`);
   - members and signatures: `$superArg$` methods (`localclasses2`, `polyctors`), an `$adapted`
     closure (`calleeclosures`), the closure parameters of `primitivecasts`, generic signatures of
     synthetic fields (`namedtuples`) and of an override with union bounds (`nothingunionbounds`),
-    a `FunctionXXL` lambda's `$deserializeLambda$` (`contextxxl`);
+    a `FunctionXXL` lambda's `$deserializeLambda$` (`contextxxl`), the `aload_0; pop` of a bridge
+    to an object member (`typetests4`);
   - locals of quoted code's splices (`quotecaptures`, `quotecaptures2`, `quotelambdas`,
     `quoteshapes`);
   - trait methods of classes in a package `java.*`, which the JVM does not load (`closuretypes`).
