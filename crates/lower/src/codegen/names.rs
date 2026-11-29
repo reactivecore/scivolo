@@ -28,7 +28,8 @@ const MAPPED: [(&str, &str); 12] = [
 
 /// Objects javalib defines whose class nativelib also has as a Java class of static methods,
 /// which dotty sees outside javalib's build: their methods are called as static forwarders.
-const STUB_OBJECTS: [&str; 1] = ["scala.scalanative.runtime.AtomicFieldUpdater$"];
+const STUB_OBJECTS: [&str; 2] =
+    ["scala.scalanative.runtime.AtomicFieldUpdater$", "scala.scalanative.runtime.VarHandle$"];
 
 /// Binary class name `name` as Scala Native defines it.
 pub fn mapped(name: &str) -> String {

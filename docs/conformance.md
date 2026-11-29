@@ -1265,20 +1265,26 @@ the release binaries, run from the repository root:
     tools `Metadata.interfaces`; dotty `tests/run/redundantParents.scala`).
     - The JDK lists the interfaces a class names directly, without those its superclass or
       another of them implements; Scala Native returns its `interfaces` table, which holds every
-      trait for `isAssignableFrom` (`checkHasTrait`), sorted by name (0.5.12: by type id).
+      trait for `isAssignableFrom` (`checkHasTrait`), also those of superclasses, sorted by
+      mangled name, so shorter names first (0.5.12: by type id).
     - The VM fills the table as Scala Native's code generator does, so it prints the same.
     - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 --native --native-version 0.5.13 bug.scala`
 
       ```scala
       trait T1
       trait T2 extends T1
+      trait Abc
       class C1 extends T2
+      class C2 extends C1 with Abc
 
-      @main def bug(): Unit = println(classOf[C1].getInterfaces.toList)
+      @main def bug(): Unit =
+        println(classOf[C1].getInterfaces.toList)
+        println(classOf[C2].getInterfaces.toList)
       ```
 
-    - **Expected**: `List(interface T2)`, as on the JVM.
-    - **Observed**: `List(interface T1, interface T2)`; the VM prints the same.
+    - **Expected**: `List(interface T2)`, `List(interface Abc)`, as on the JVM.
+    - **Observed**: `List(interface T1, interface T2)`,
+      `List(interface T1, interface T2, interface Abc)`; the VM prints the same.
 
 ## Own frontend: parser, symbols, typer
 
