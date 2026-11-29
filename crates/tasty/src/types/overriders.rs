@@ -106,48 +106,61 @@ impl Universe {
 
     /// Finds the type members and classes named as abstract type member `s` that the class of
     /// `prefix`'s type and its base classes declare, other than `s` and those of `s`'s owner's
-    /// base classes, with their owners, in linearization order.
+    /// base classes, with their owners, in linearization order; for an intersection
+    /// `B[Int] & C`, those of `B` and then those of `C` (dotty's `AndType` member lookup).
     pub fn overriders(&mut self, prefix: TypeId, s: SymbolId) -> Vec<(SymbolId, SymbolId)> {
-        let Some((cls, base)) = self.overriding_class(prefix, s) else { return Vec::new() };
+        let Some(base) = self.symbol(s).owner else { return Vec::new() };
         let name = self.interned_name(s);
-        let mut found = Vec::new();
-        for c in self.linearization(cls) {
-            if self.derives_from(base, c) {
-                continue;
-            }
-            for m in self.decl(c, name).unwrap_or_default() {
-                let private = c != cls && self.symbol(m).flags.has(PRIVATE);
-                if !private && matches!(self.symbol(m).kind, Kind::Type | Kind::Class) {
-                    found.push((m, c));
+        let mut found: Vec<(SymbolId, SymbolId)> = Vec::new();
+        for cls in self.overriding_classes(prefix, s) {
+            for c in self.linearization(cls) {
+                if self.derives_from(base, c) {
+                    continue;
+                }
+                for m in self.decl(c, name).unwrap_or_default() {
+                    let private = c != cls && self.symbol(m).flags.has(PRIVATE);
+                    let member = matches!(self.symbol(m).kind, Kind::Type | Kind::Class);
+                    if !private && member && found.iter().all(|&(f, _)| f != m) {
+                        found.push((m, c));
+                    }
                 }
             }
         }
         found
     }
 
-    /// The class of term `prefix`'s type, of `prefix` a `this`, or of type `prefix` (the prefix
-    /// of a projection `C#T` or of a member of an unstable receiver), through aliases and upper
-    /// bounds, if it is a proper subclass of type member `s`'s owner, and that owner.
-    fn overriding_class(&mut self, prefix: TypeId, s: SymbolId) -> Option<(SymbolId, SymbolId)> {
-        if self.symbol(s).kind != Kind::Type {
-            return None;
-        }
+    /// The classes of term `prefix`'s type, of `prefix` a `this`, or of type `prefix` (the prefix
+    /// of a projection `C#T` or of a member of an unstable receiver), through aliases, upper
+    /// bounds and the parts of intersections, that are proper subclasses of type member `s`'s
+    /// owner.
+    fn overriding_classes(&mut self, prefix: TypeId, s: SymbolId) -> Vec<SymbolId> {
+        let (Kind::Type, Some(base)) = (self.symbol(s).kind, self.symbol(s).owner) else { return Vec::new() };
         let declared = match *self.ty(prefix) {
             Type::Sym(p, term) if self.symbol(term).kind.is_term() => self.term_type(p, term),
             Type::TermRef(p, _) => {
-                let term = self.resolve_ref(prefix)?;
+                let Some(term) = self.resolve_ref(prefix) else { return Vec::new() };
                 self.term_type(Some(p), term)
             }
             Type::This(c) => c,
             _ => prefix,
         };
-        let base = self.symbol(s).owner?;
         let widened = self.widen(declared);
-        let mut declared = self.dealias(widened);
-        while let Type::Refined(parent, ..) | Type::Rec(_, parent) = *self.ty(declared) {
-            declared = self.dealias(parent);
+
+        let (mut parts, mut classes) = (vec![widened], Vec::new());
+        while let Some(part) = parts.pop() {
+            let mut part = self.dealias(part);
+            while let Type::Refined(parent, ..) | Type::Rec(_, parent) = *self.ty(part) {
+                part = self.dealias(parent);
+            }
+            if let Type::And(l, r) = *self.ty(part) {
+                parts.extend([r, l]);
+                continue;
+            }
+            let cls = self.class_symbol(part).filter(|&c| c != base && self.derives_from(c, base));
+            if let Some(cls) = cls.filter(|c| !classes.contains(c)) {
+                classes.push(cls);
+            }
         }
-        let cls = self.class_symbol(declared).filter(|&c| c != base && self.derives_from(c, base))?;
-        Some((cls, base))
+        classes
     }
 }
