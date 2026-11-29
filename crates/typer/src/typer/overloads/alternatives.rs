@@ -39,9 +39,9 @@ impl Resolution {
     }
 
     /// Chooses the alternative of `syms` that the arguments of `proto` select: a value whose
-    /// `apply` methods take them, the only method, the methods with or without leading implicit
-    /// clauses as the arguments are a `using` clause or not, then those that may take as many
-    /// arguments, resolved by their types.
+    /// `apply` methods take them, the only method; the arguments tupled if every method is
+    /// unary; the methods with or without leading implicit clauses as the arguments are a `using`
+    /// clause or not, then those that may take as many arguments, resolved by their types.
     fn choose_applied(self, t: &mut Typer, syms: &[SymbolId], proto: usize) -> Result<SymbolId, Unchosen> {
         let (mut methods, mut values) = (Vec::new(), Vec::new());
         for &s in syms {
@@ -66,6 +66,9 @@ impl Resolution {
         }
         if let [s] = methods[..] {
             return Ok(s);
+        }
+        if values.is_empty() {
+            t.tuple_args_of_unary_alternatives(proto, &methods, self.ctx)?;
         }
 
         if t.protos[proto].using {
