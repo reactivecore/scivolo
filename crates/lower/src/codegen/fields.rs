@@ -24,8 +24,9 @@ impl Gen<'_, '_> {
     }
 
     /// A `var` for each field of class `c` with template `template`, in the order of their
-    /// definitions there, then of declaration.
-    pub fn gen_class_fields(&mut self, c: SymbolId, template: TNodeId, class_pos: PosId) {
+    /// definitions there, then of declaration; of an object's class, the fields of the
+    /// `VarHandle`s of its lazy values after those `LambdaLift` made.
+    pub fn gen_class_fields(&mut self, c: SymbolId, template: TNodeId, class_pos: PosId) -> Result<()> {
         let decls = self.l.u.decls(c).unwrap_or_default();
         let mut fields: Vec<SymbolId> = decls.into_iter().filter(|&f| self.is_field(f)).collect();
         let stats = match *self.l.tpd.tree(template) {
@@ -35,9 +36,17 @@ impl Gen<'_, '_> {
         let defined: Vec<SymbolId> = stats.iter().filter_map(|&s| self.l.tpd.sym(s)).collect();
         fields.sort_by_key(|f| defined.iter().position(|d| d == f).unwrap_or(usize::MAX));
         fields.retain(|&f| !self.is_scala_static_field(f));
-        for f in fields {
+        let lifted = fields.iter().take_while(|&&f| self.l.proxies.iter().any(|&(p, _)| p == f)).count();
+        for &f in &fields[..lifted] {
             self.gen_field(f, c, class_pos);
         }
+        if self.is_object_class(c) {
+            self.gen_lazy_handle_fields(c, class_pos)?;
+        }
+        for &f in &fields[lifted..] {
+            self.gen_field(f, c, class_pos);
+        }
+        Ok(())
     }
 
     /// The fields of the `@static` values of the companion object of class `c`, as nscplugin
