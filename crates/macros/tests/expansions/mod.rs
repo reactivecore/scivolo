@@ -10,10 +10,6 @@ use tasty::Universe;
 use typer::dump::{dump_with, library_jars};
 use vm::{Classpath, Vm};
 
-/// The difference of `new_classes`: the class parents `ClassDef.apply` got as type trees are
-/// constructor calls already, dotty's after `inlining` (#451).
-pub const NEW_CLASSES: (&str, &str) = ("new_classes", "(Apply 140..146@144 :T:java.lang.Object (Select");
-
 /// Expands the inputs with the macro library `jar` of `tests/macros/lib`, its NIR lowered from
 /// its TASTy if `from_tasty`; the inputs of `open` differ from dotty's as they say.
 fn run(jar: &str, from_tasty: bool, open: &[(&str, &str)]) -> Result<(), String> {

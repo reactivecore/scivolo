@@ -1,9 +1,9 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/ast/tpd.scala
 //   compiler/src/dotty/tools/dotc/transform/ExplicitOuter.scala
-//! dotty's `ExplicitOuter`: which classes and traits hold their enclosing instance, the outer
-//! arguments of their constructor calls, then the paths to enclosing instances
-//! (`outer_fields.rs`, `outer_traits.rs`).
+//! dotty's `ExplicitOuter`: which classes and traits hold their enclosing instance, the calls of
+//! class parents given as types (`parent_calls.rs`), the outer arguments of constructor calls,
+//! then the paths to enclosing instances (`outer_fields.rs`, `outer_traits.rs`).
 
 use super::local_free::{is_local, is_term};
 use super::outer_traits::outer_class;
@@ -20,6 +20,7 @@ use typer::tpd::{TNodeId, Tree};
 pub fn transform(l: &mut Lower, classes: &[TNodeId]) -> Result<()> {
     let mut mixes_inner = Vec::new();
     for &td in classes {
+        super::parent_calls::transform(l, td)?;
         let class = l.tpd.sym(td).expect("a class definition's symbol");
         mixes_inner.push(super::outer_traits::implement(l, td, class, classes)?);
     }

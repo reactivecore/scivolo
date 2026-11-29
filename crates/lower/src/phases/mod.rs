@@ -116,6 +116,7 @@ mod outer_tests;
 mod outer_traits;
 mod package_objects;
 mod param_forwarding;
+mod parent_calls;
 mod patmat;
 mod pickle_quotes;
 mod pipeline;

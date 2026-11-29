@@ -4,6 +4,7 @@
 mod annotation;
 mod class;
 mod classpath;
+mod companion;
 mod constant;
 mod inner;
 mod java_sources;

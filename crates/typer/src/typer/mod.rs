@@ -79,7 +79,7 @@ mod enum_cases;
 mod enum_refs;
 mod equality;
 mod erased_function_types;
-mod errors;
+pub(crate) mod errors;
 mod escaping;
 mod eta;
 mod eta_qualifier;
