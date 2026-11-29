@@ -35,6 +35,11 @@ fn outcome(text: &str) -> Result<(), String> {
 
 /// Types `text` alone as `outcome` does; none without the library.
 fn typed(text: &str) -> Option<Result<(), Fallback>> {
+    typed_in(text, Units::errors_first())
+}
+
+/// Types `text` alone with `units`; none without the library.
+fn typed_in(text: &str, mut units: Units) -> Option<Result<(), Fallback>> {
     let mut u = universe()?;
     let u = &mut u;
     let source = SourceFile::new("main.scala", text);
@@ -44,7 +49,7 @@ fn typed(text: &str) -> Option<Result<(), Fallback>> {
     let cfg = p.s.cfg;
     let root = Desugar::new(&mut p.ast, p.s.names, &mut p.s.diags, &mut p.fresh, &source, cfg).unit(root);
     assert!(!p.s.diags.has_errors(), "syntax errors in {text}");
-    let typed = Units::errors_first().type_unit(u, &mut p.ast, (p.s.names, &mut p.fresh), (root, cfg), None);
+    let typed = units.type_unit(u, &mut p.ast, (p.s.names, &mut p.fresh), (root, cfg), None);
     Some(typed.map(|_| ()))
 }
 
@@ -1634,6 +1639,30 @@ fn forward_references_over_a_value_are_e039_errors_naming_the_lines() {
     let own = "object A:\n\n  def g: Int =\n    def f: Int = x\n    val x: Int = f\n    x\n";
     let error = "forward reference to x extends over the definition of x (on line 5)";
     assert_eq!(outcome(own), Err(error.to_owned()));
+}
+
+#[test]
+fn aliases_cyclic_through_objects_are_e140_errors_at_the_name() {
+    let text = "object A { type T = B.T }\nobject B { type T = A.T }\nobject Test {\n  def f(x: A.T) = x.toString\n}\n";
+    let Some(Err(Fallback::Errors(d))) = typed_in(text, Units::default()) else {
+        assert!(universe().is_none(), "no errors for {text}");
+        return;
+    };
+    let first = d.unique()[0];
+    assert_eq!(first.id.map(|id| id.code), Some(140));
+    assert_eq!(first.offset, Some(text.find("T =").expect("the name") as u32));
+}
+
+#[test]
+fn aliases_cyclic_through_objects_or_members_over_several_paths_are_not_typed() {
+    let objects = "object A { type T = (B.T, C.T) }\nobject B { type T = D.T }\nobject C { type T = D.T }\nobject D { type T = Option[A.T] }\nobject Test { def f(x: A.T) = x._1.isEmpty }\n";
+    let members = "trait Ord[T]\nclass K {\n  type A <: Ord[A]\n  type B = (A, A, Inv[A])\n  type C = (B, B, E)\n  type E = Option[F]\n  type F = List[C]\n}\nclass Inv[T]\n";
+    for text in [objects, members] {
+        assert_eq!(
+            outcome(text),
+            Err("unsupported variance check of an alias expanding to itself".to_owned())
+        );
+    }
 }
 
 #[test]
