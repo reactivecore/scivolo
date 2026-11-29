@@ -1684,7 +1684,7 @@ under tmp/jvm-check. Results:
 
 | Outcome | Programs |
 |---|---:|
-| same | 475 |
+| same | 477 |
 | differ | 32 |
 | scalac failed | 35 |
 | ours failed | 1 |
