@@ -210,6 +210,11 @@ pub const PROGRAMS: &[Program] = &[
     program("staticlocals", "Staticlocals", "lambdas of static methods run on the JVM"),
     program("javaenums", "Javaenums", "javaenums run on the JVM"),
     program("jdkstatics", "Jdkstatics", "jdkstatics run on the JVM"),
+    program(
+        "jdkenumstatics",
+        "Jdkenumstatics",
+        "JDK statics of a javalib class without an object run on the JVM",
+    ),
     program("jdkoverloads", "Jdkoverloads", "jdk nullary overloads against a type variable run on the JVM"),
     program("jdkmixins", "Jdkmixins", "jdk mixin forwarders run on the JVM"),
     program("attributes", "Attributes", "attributes run on the JVM"),

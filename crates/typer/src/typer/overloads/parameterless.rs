@@ -3,16 +3,13 @@
 //   compiler/src/dotty/tools/dotc/typer/Typer.scala
 //! Choosing among the alternatives a name denotes when it is not applied, by the expected type.
 
-use super::Resolution;
 use super::normalized::{is_method_ignoring_pt, normalized_compatible};
 use super::poly_instances::mapped_info;
 use super::resolve::result_is_method;
 use super::selection::takes_params;
+use super::{OVERLOADED_REFERENCE, Resolution};
 use crate::typer::{Pt, Typer};
 use tasty::{SymbolId, TypeId};
-
-/// Why no alternative or several are chosen for a reference that is not applied.
-const OVERLOADED_REFERENCE: &str = "overloaded reference";
 
 impl Resolution {
     /// Chooses the alternative of `syms` that the expected type selects when the name is not

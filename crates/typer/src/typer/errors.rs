@@ -120,11 +120,11 @@ pub fn duplicate_bind(name: &str) -> Message {
 }
 
 /// `NoMatchingOverload` for the alternatives of `method`, shown with location, of types `types`,
-/// none of which matches `args`.
-pub fn no_matching_overload(method: &str, types: &[String], args: &str) -> Message {
+/// none of which matches `unmatched`: `arguments (1)` or `expected type Int => Int`.
+pub fn no_matching_overload(method: &str, types: &[String], unmatched: &str) -> Message {
     let types: String = types.iter().map(|t| format!("\n {t}")).collect();
     let text =
-        format!("None of the overloaded alternatives of {method} with types{types}\nmatch arguments {args}");
+        format!("None of the overloaded alternatives of {method} with types{types}\nmatch {unmatched}");
     message(134, "Type", false, text)
 }
 

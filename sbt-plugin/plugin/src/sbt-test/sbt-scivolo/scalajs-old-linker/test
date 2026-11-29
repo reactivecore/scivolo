@@ -1,0 +1,4 @@
+# As with dotty 3.9, the sources compile and an sbt-scalajs older than their Scala.js IR cannot link them.
+> compile
+$ exists target/scala-3.9.0/classes/hello/Main.sjsir
+-> fastLinkJS

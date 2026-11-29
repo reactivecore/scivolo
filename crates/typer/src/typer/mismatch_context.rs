@@ -7,7 +7,7 @@ use super::Typer;
 use crate::ctx::Ctx;
 use names::nme;
 use syntax::ast::{Ast, List, NodeId, Span, Tree};
-use tasty::tags::{MUTABLE, OBJECT};
+use tasty::tags::MUTABLE;
 use tasty::{Binding, Kind, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
@@ -107,12 +107,11 @@ impl Typer<'_> {
             }
             _ => return false,
         };
-        if !self.u.symbol(owner).flags.has(OBJECT) {
-            return false;
-        }
-        let Some(class) = self.u.module_class(owner) else { return false };
-        let site = crate::defn::type_ref(self.u, owner);
+        let Some((class, site)) = self.callee_site(owner) else { return false };
         match self.class_members(class, &name)[..] {
+            [m] if self.in_checked_code(fun) => {
+                self.is_monomorphic(m, arity) && !self.may_extend_or_view((class, site), &name, ctx)
+            }
             [m] => self.is_monomorphic(m, arity) && !self.may_supply((class, site), &name, ctx),
             _ => false,
         }

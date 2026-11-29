@@ -638,7 +638,7 @@ fn a_macro_call_read_from_tasty_searches_implicits_in_its_source_context() {
     let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "Searched"]).output();
     assert_eq!(
         String::from_utf8_lossy(&run.expect("running java").stdout),
-        "5,7,7,-1,3,10,7 scala.collection.immutable.List[scala.Int]\n"
+        "5,7,7,-1,3,10,7,-1,92 scala.collection.immutable.List[scala.Int]\n"
     );
     let _ = std::fs::remove_dir_all(&dir);
 }

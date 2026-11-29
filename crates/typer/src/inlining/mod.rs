@@ -77,7 +77,7 @@ pub use host::{CheckedErrors, Host, ImportSelector, Lent};
 pub use implicit_scopes::implicit_scopes_at;
 pub use local_implicits::{import_selectors, is_implicit_def};
 pub use macros::{
-    AnnotationCall, Annotations, Expanded, MacroArg, MacroCall, MacroError, Macros, Quoted, Reports,
+    AnnotationCall, Annotations, Answer, Expanded, MacroArg, MacroCall, MacroError, Macros, Quoted, Reports,
     SUSPENDED, Search,
 };
 pub use purity::Purity;
