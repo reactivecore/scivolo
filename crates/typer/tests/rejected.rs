@@ -1747,7 +1747,7 @@ fn givens_of_the_block_of_an_import_are_not_searched_for_its_path() {
     };
     let first = d.unique()[0];
     assert_eq!(first.id.map(|id| id.code), Some(172));
-    assert_eq!(first.offset, Some(text.find("m.*").expect("the path") as u32));
+    assert_eq!(first.offset, Some(text.find(".*").expect("the path's end") as u32));
     check(
         &[],
         &[
