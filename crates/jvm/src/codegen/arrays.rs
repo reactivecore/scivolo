@@ -3,7 +3,7 @@
 //! Arrays and casts (dotty's `genArrayOp`, `genArrayValue`, `genTypeApply`).
 
 use super::body::Body;
-use super::descriptors::{class_internal, descriptor};
+use super::descriptors::{NOTHING, NULL, class_internal, descriptor};
 use super::{Gen, unsupported};
 use classfile::{ARRAYLENGTH, DUP, Kind};
 use lower::Result;
@@ -41,9 +41,10 @@ impl Gen<'_, '_> {
             let [length] = args[..] else {
                 return unsupported(self.l.tpd.span(t), "arrays of several dimensions");
             };
+            let uncast = b.uncast_array.take() == Some(t);
             self.operand(b, length, Kind::Int)?;
             b.code.new_array(b.pool, &elem);
-            if b.cast_operand != Some(t) {
+            if !uncast {
                 b.code.checkcast(b.pool, &desc);
             }
             return Ok(Some(1));
@@ -53,6 +54,9 @@ impl Gen<'_, '_> {
             (nme::APPLY, &[i]) => {
                 self.operand(b, i, Kind::Int)?;
                 b.code.element(&elem, false);
+                if elem == NULL {
+                    super::callee::adapt_value(b, fun, NULL);
+                }
                 classfile::value_slots(&elem)
             }
             (nme::UPDATE, &[i, value]) => {
@@ -140,19 +144,23 @@ impl Gen<'_, '_> {
             return unsupported(span, "type tests and casts to primitive types");
         }
         let cast = self.l.u.symbol(m).name == nme::AS_INSTANCE_OF && matches!(tested, Array(_));
-        b.cast_operand = cast.then_some(qualifier);
+        if cast {
+            b.uncast_array = Some(qualifier);
+        }
         match reference(&from) {
             true if cast => _ = self.qualifier(b, qualifier)?,
             true => _ = self.expr(b, qualifier)?,
             false => self.box_value(b, qualifier)?,
         }
-        b.cast_operand = None;
+        b.uncast_array = None;
         let null_dropped = matches!(tested, Class(_))
             && !self.l.u.is_module_erasure(self.l.tpd.tpe(targ))
-            && self.is_written_null(qualifier, span);
+            && (super::equality::is_null(self, qualifier) || self.is_null_value(qualifier, span))
+            && self.is_written(qualifier, span);
+        let nothing_dropped = from == NOTHING && !b.code.live();
         match self.l.u.symbol(m).name.as_str() {
             nme::IS_INSTANCE_OF => b.code.instance_of(b.pool, &class_internal(&tested)),
-            nme::AS_INSTANCE_OF if null_dropped => {}
+            nme::AS_INSTANCE_OF if null_dropped || nothing_dropped => {}
             nme::AS_INSTANCE_OF => {
                 b.code.checkcast(b.pool, &class_internal(&tested));
                 if !sent {
@@ -164,12 +172,19 @@ impl Gen<'_, '_> {
         Ok(1)
     }
 
-    /// Whether `qualifier` of a cast at `span` is a `null` the source casts, which erasure drops
-    /// the cast of; the casts phases add have no extent, a `null` inlined from another source has
-    /// the call's.
-    fn is_written_null(&self, qualifier: TNodeId, span: Span) -> bool {
+    /// Whether `qualifier` of a cast written at `span` is a `Null$` value: of type `Null` and no
+    /// call of a method of another erased result.
+    fn is_null_value(&mut self, qualifier: TNodeId, span: Span) -> bool {
+        let other =
+            matches!(self.call_result(qualifier), Some(tasty::Erased::Class(_) | tasty::Erased::Array(_)));
+        span.start() < span.end() && self.desc_of(qualifier) == NULL && !other
+    }
+
+    /// Whether `qualifier` of a cast at `span` is cast in the source, which erasure drops the cast
+    /// of where `qualifier` is of type `Null`; the casts phases add have no extent, a `null`
+    /// inlined from another source has the call's.
+    fn is_written(&self, qualifier: TNodeId, span: Span) -> bool {
         let at = self.l.tpd.span(qualifier);
-        let written = at.start() < at.end() && at != span || self.l.is_from_other_source(qualifier);
-        super::equality::is_null(self, qualifier) && written
+        at.start() < at.end() && at != span || self.l.is_from_other_source(qualifier)
     }
 }

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """dotty's tests/run through scivolo-js, linked by scala-js-ld, run under node and compared with
-the test's `.check`, as dotty's `ScalaJSCompilationTests.runScalaJS` does.
+the test's `.scala-js.check`, else its `.check`, as dotty's `ScalaJSCompilationTests.runScalaJS` does.
 
 Usage: scripts/dotty_js.py FILTER MODE LINKER JAR...
 
@@ -16,6 +16,7 @@ import os
 import re
 import shutil
 import sys
+from pathlib import Path
 
 from dotty_sources import OTHER_COMPILER, ROOT, SCALA, lines, run, shared, tests
 
@@ -24,6 +25,8 @@ SCIVOLO_JS = ROOT / "target/release/scivolo-js"
 SCALAJS = "1.22.0"
 JOBS = max(2, (os.cpu_count() or 4) // 2)
 TIMEOUT = int(os.environ.get("SCIVOLO_TIMEOUT", "60"))
+# vulpix's `testPlatform` of Scala.js: a test's `NAME.scala-js.check` comes before its `NAME.check`.
+PLATFORM = "scala-js"
 MARKER = re.compile(r"^\s*//\s*scalajs:(.*)$", re.M)
 OUTCOMES = ["passed", "wrong output", "crashed", "timeout", "link failed", "js refused", "lowering refused",
             "typer refused", "parser refused", "frontend crashed", "earlier groups failed", "skipped"]
@@ -161,9 +164,9 @@ def main(filter_, mode, linker, jars):
     todo, all_ = [], list(tests(filter_, "run"))
     files = {n for n, g, _, _ in all_ if g and g[0] and g[0][0].parent.name == "run"}
     for name, groups, _, _ in all_:
-        check = shared("ref/scala3/tests/run") / f"{name}.check"
+        checks = [shared("ref/scala3/tests/run") / f"{name}{s}.check" for s in (f".{PLATFORM}", "")]
         is_dir = groups and groups[0] and groups[0][0].parent.name != "run"
-        todo.append((name + "-dir" if is_dir and name in files else name, groups, check if check.exists() else None))
+        todo.append((name + "-dir" if is_dir and name in files else name, groups, next(filter(Path.exists, checks), None)))
     with concurrent.futures.ThreadPoolExecutor(JOBS) as pool:
         results = list(pool.map(lambda t: one(*t, mode, linker, jars), todo))
     write(filter_, mode, {t[0]: r for t, r in zip(todo, results)})

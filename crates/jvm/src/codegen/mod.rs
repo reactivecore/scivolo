@@ -17,6 +17,7 @@ mod closures;
 mod concat;
 mod cond;
 mod control;
+mod conversions;
 mod descriptors;
 mod deserialize;
 mod discovery;
