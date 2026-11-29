@@ -9,6 +9,7 @@ use crate::ctx::{Ctx, Level};
 use crate::tpd::TNodeId;
 use syntax::ast::flags::{self as f, GIVEN, IMPLICIT, MUTABLE};
 use syntax::ast::{NodeId, Tree};
+use syntax::diag::{Diagnostic, Level as DiagLevel};
 use tasty::{Kind, NameId, SymbolId, Type, TypeId};
 
 /// A refinement: its name, its info and its typed definition.
@@ -79,7 +80,7 @@ impl Typer<'_> {
                 }
                 let typed = self.typed_type(tpt, mctx);
                 let tpe = self.tpd.tpe(typed);
-                if matches!(self.u.ty(tpe), Type::Error) && !self.diags.has_errors() {
+                if matches!(self.u.ty(tpe), Type::Error) && !self.reported_within(tpt) {
                     return Err("structural refinement of an unsupported type");
                 }
                 let ptext = self.text(name.name).to_owned();
@@ -102,7 +103,7 @@ impl Typer<'_> {
         }
         let result = self.typed_type(tpt, mctx);
         let mut info = self.tpd.tpe(result);
-        if matches!(self.u.ty(info), Type::Error) && !self.diags.has_errors() {
+        if matches!(self.u.ty(info), Type::Error) && !self.reported_within(tpt) {
             return Err("structural refinement of an unsupported type");
         }
         match clauses {
@@ -138,6 +139,13 @@ impl Typer<'_> {
             None => self.build().val_def(sym, result, None, span),
         };
         Ok((text, info, tree))
+    }
+
+    /// Tells whether an error was reported within tree `id`.
+    fn reported_within(&self, id: NodeId) -> bool {
+        let span = self.ast.span(id);
+        let within = |d: &Diagnostic| (span.start()..=span.end()).contains(&d.start);
+        self.diags.items.iter().any(|d| d.level == DiagLevel::Error && within(d))
     }
 
     /// Completes the members of `t`'s class that the refinements of `pt`, dealiased, name, and for
