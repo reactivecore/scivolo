@@ -16,6 +16,7 @@ pub fn run(l: &mut Lower, root: TNodeId) -> Result<()> {
     drop_for_map::transform(l, root)?;
     drop_inlined::transform(l, root)?;
     native_interop::transform(l, root);
+    var_handle_interop::transform(l, root, unit_owner)?;
     context_results::transform(l, root)?;
     trait_init::find_inits(l, &class_defs(l.tpd, root));
     module_purity::record(l, root);

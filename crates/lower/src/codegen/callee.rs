@@ -12,16 +12,6 @@ use tasty::tags::{INLINE, MACRO};
 /// Scala Native 0.5.13's `unsafe.externRedirect`, the body of an extern method defined in Scala.
 pub const EXTERN_REDIRECT: &str = "scala.scalanative.unsafe.package$.externRedirect";
 
-/// The class whose instance methods Scala Native 0.5.13 rewrites to its own field accesses
-/// (nscplugin's `VarHandleInterop`).
-const VAR_HANDLE: &str = "java.lang.invoke.VarHandle";
-
-/// The lookups nscplugin's `VarHandleInterop` rewrites to bindings of a field.
-const VAR_HANDLE_LOOKUPS: [&str; 2] = [
-    "java.lang.invoke.MethodHandles$.Lookup.findVarHandle",
-    "java.lang.invoke.MethodHandles$.Lookup.findStaticVarHandle",
-];
-
 /// The factories nscplugin's `PostInlineNativeInterop` rewrites to updaters of a field; javalib's
 /// bodies are its `intrinsic` marker.
 const FIELD_UPDATER_FACTORIES: [&str; 3] = [
@@ -96,10 +86,6 @@ impl Gen<'_, '_> {
         }
         if FIELD_UPDATER_FACTORIES.contains(&name.as_str()) {
             return unsupported(span, "atomic field updaters of a named field");
-        }
-        let owner = self.l.u.symbol(sym).owner.map(|o| self.l.u.full_name(o));
-        if VAR_HANDLE_LOOKUPS.contains(&name.as_str()) || owner.as_deref() == Some(VAR_HANDLE) {
-            return unsupported(span, "`VarHandle` lookups and accesses");
         }
         Ok(())
     }

@@ -307,15 +307,9 @@ const CASES: &[(&str, &str)] = &[
     ),
     (
         "import java.lang.invoke.MethodHandles\nclass C { @volatile var v = 1 }\n\
-         object O { def h = MethodHandles.lookup().findVarHandle(classOf[C], \"v\", classOf[Int]) }",
-        "`VarHandle` lookups and accesses",
-    ),
-    (
-        "import java.lang.invoke.MethodHandles\nclass C { @volatile var v = 1 }\n\
          object O { def h = MethodHandles.lookup().findStaticVarHandle(classOf[C], \"v\", classOf[Int]) }",
-        "`VarHandle` lookups and accesses",
+        "static `VarHandle` lookups",
     ),
-    ("object O { def h(v: java.lang.invoke.VarHandle) = v.varType() }", "`VarHandle` lookups and accesses"),
     ("object O { def f(x: Int): Int = scala.scalanative.unsafe.externRedirect(x * 2) }", "`externRedirect`"),
     (
         "import java.util.concurrent.atomic.AtomicReferenceFieldUpdater\nclass C { @volatile var v: String = \"\" }\n\
