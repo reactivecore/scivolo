@@ -6,7 +6,7 @@
 use super::{Pt, Typer};
 use crate::ctx::Ctx;
 use tasty::SymbolId;
-use tasty::tags::{INLINE, MACRO, PRIVATE, PRIVATEqualified, PROTECTED, PROTECTEDqualified};
+use tasty::tags::{ERASED, INLINE, MACRO, PRIVATE, PRIVATEqualified, PROTECTED, PROTECTEDqualified};
 
 /// The inline operations of `scala.compiletime` that inlining expands.
 const EXPANDED: [&str; 10] = [
@@ -55,13 +55,13 @@ impl Typer<'_> {
     }
 
     /// Checks a reference to `sym` against `pt` from `ctx`: not to `erasedValue` outside an
-    /// inline method unless a value of an erased class is expected.
+    /// inline method or an erased definition unless a value of an erased class is expected.
     pub fn check_erased_reference(&mut self, sym: SymbolId, pt: Pt, ctx: Ctx) -> Result<(), &'static str> {
         if !crate::inlining::is_erased_value(self.u, sym) || self.enclosing_inline(ctx.owner).is_some() {
             return Ok(());
         }
         let mut owners = std::iter::successors(Some(ctx.owner), |&o| self.u.symbol(o).owner);
-        if owners.any(|o| crate::inlining::is_erased_value(self.u, o)) {
+        if owners.any(|o| self.u.symbol(o).flags.has(ERASED) || crate::inlining::is_erased_value(self.u, o)) {
             return Ok(());
         }
         match pt {

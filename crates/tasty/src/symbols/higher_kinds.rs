@@ -30,6 +30,9 @@ impl Universe {
                     return false;
                 }
                 let info = self.info(s);
+                if let Type::Lambda { result, .. } = *self.ty(info) {
+                    return matches!(self.ty(result), Type::Bounds(..));
+                }
                 self.bounds(info).is_some_and(|(_, hi)| hi != t && self.is_lambda_sub(hi))
             }
             _ => false,

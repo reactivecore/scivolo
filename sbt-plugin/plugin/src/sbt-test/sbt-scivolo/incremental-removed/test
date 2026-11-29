@@ -1,0 +1,14 @@
+# A removed source fails the files that use it; once they no longer do, its classes are gone
+# and an unrelated file is not recompiled.
+> compile
+$ exists target/scala-3.9.0/classes/inc/A$.class
+$ sleep 1100
+$ touch target/marker
+$ delete src/main/scala/inc/A.scala
+-> compile
+$ copy-file changes/B.scala src/main/scala/inc/B.scala
+> compile
+-$ exists target/scala-3.9.0/classes/inc/A$.class
+-$ exists target/scala-3.9.0/classes/inc/A.class
+$ newer target/scala-3.9.0/classes/inc/B$.class target/marker
+-$ newer target/scala-3.9.0/classes/inc/C$.class target/marker

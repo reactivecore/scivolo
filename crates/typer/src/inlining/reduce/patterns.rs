@@ -61,11 +61,16 @@ impl Reducer<'_, '_> {
                 let (&T::Typed { tpt, .. }, Some(s)) = (self.i.tpd.tree(body), self.i.tpd.sym(pat)) else {
                     return Err((span, "summonFrom pattern"));
                 };
-                if self.binds_type(body) {
+                let binds = self.type_binds(tpt);
+                if binds.is_empty() && self.binds_type(body) {
                     return Err((span, "type binding in a summonFrom pattern"));
                 }
                 let (tpe, at) = (self.i.tpd.tpe(tpt), self.i.tpd.span(tpt).start_pos());
-                let Some(evidence) = self.i.summon(tpe, at)? else { return Ok(false) };
+                let evidence = match binds.is_empty() {
+                    true => self.i.summon(tpe, at)?,
+                    false => self.summon_binding(tpe, &binds, at)?,
+                };
+                let Some(evidence) = evidence else { return Ok(false) };
                 self.new_term_binding(map, s, evidence, Span::at(span.point()));
                 true
             }

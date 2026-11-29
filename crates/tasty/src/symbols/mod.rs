@@ -62,6 +62,7 @@ mod table;
 mod type_params;
 mod varargs;
 mod variance;
+mod wildcard_apply;
 
 use crate::gadt::GadtConstraint;
 use crate::library::Library;
