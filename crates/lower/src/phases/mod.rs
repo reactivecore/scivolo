@@ -23,6 +23,7 @@ mod case_members;
 pub(crate) mod casts;
 mod class_calls;
 mod class_moves;
+mod class_proxies;
 mod closures;
 mod companion_order;
 mod conforming_casts;

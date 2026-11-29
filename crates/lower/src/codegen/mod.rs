@@ -32,6 +32,7 @@ mod extern_fields;
 mod extern_members;
 mod extern_varargs;
 mod externs;
+mod field_ptrs;
 mod fields;
 mod finally;
 pub(crate) mod forwarded_members;

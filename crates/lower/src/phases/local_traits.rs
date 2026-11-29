@@ -81,7 +81,7 @@ pub fn init_params(l: &mut Lower, td: TNodeId, values: &[SymbolId], params: &[Sy
             _ => false,
         };
         if !member {
-            super::local_classes::redirect(l, stat, values, params, None);
+            super::class_proxies::redirect(l, stat, values, params, None);
         }
     }
     l.trait_methods.insert(ctor, (info, values.iter().copied().zip(params.iter().copied()).collect()));
