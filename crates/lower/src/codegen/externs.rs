@@ -6,8 +6,10 @@
 //! `genExternMethod`, `genExternMethodSig`, `genExternType`).
 
 use super::Gen;
+use crate::phases::getters::is_setter;
 use crate::symbols::{EXTERN, is_extern};
 use crate::{Result, unsupported};
+use names::name_kinds::SETTER_SUFFIX;
 use nir::sig::Sig;
 use nir::{Attr, Defn, DefnKind, GlobalId, PosId, Type, TypeId};
 use tasty::{Erased, SymbolId};
@@ -64,7 +66,7 @@ impl Gen<'_, '_> {
         let Some(Template { constr, body, .. }) = self.l.tpd.class_template(td) else {
             return unsupported(span, "a type definition that is not a class");
         };
-        if self.l.u.is_trait(sym) {
+        if self.l.u.is_trait(sym) && self.l.u.no_inits(sym) {
             let pos = self.pos_or(self.l.tpd.span(constr), pos);
             let name = self.pool.member(name, &Sig::Extern(names::nme::TRAIT_CONSTRUCTOR.into()));
             let unit = self.ty(Type::Unit);
@@ -120,8 +122,9 @@ impl Gen<'_, '_> {
         Ok(self.pool.member(owner, &Sig::Extern(id)))
     }
 
-    /// The C name of extern method `m`: its `@name`, else its simple name.
+    /// The C name of extern method `m`, its getter's if a setter: its `@name`, else its simple name.
     pub fn extern_id(&mut self, m: SymbolId, span: syntax::ast::Span) -> Result<String> {
+        let m = self.setter_getter(m).unwrap_or(m);
         if !self.l.u.is_annotated(m, NAME) {
             return Ok(self.l.u.symbol(m).name.clone());
         }
@@ -132,6 +135,17 @@ impl Gen<'_, '_> {
             class.and_then(|c| self.l.u.annotation_strings(m, c).first().cloned().flatten())
         };
         given.map_or_else(|| unsupported(span, "@name without a string literal"), Ok)
+    }
+
+    /// The getter of setter `m`, none if `m` is no setter.
+    fn setter_getter(&mut self, m: SymbolId) -> Option<SymbolId> {
+        if !is_setter(self.l, m) {
+            return None;
+        }
+        let owner = self.l.u.symbol(m).owner?;
+        let name = self.l.u.symbol(m).name.clone();
+        let getters = self.l.u.decls_named(owner, name.strip_suffix(SETTER_SUFFIX).unwrap_or(&name));
+        getters.into_iter().find(|&g| !is_setter(self.l, g))
     }
 
     /// The C signature of extern method `m`: unboxed parameters and result, no receiver.

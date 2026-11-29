@@ -91,8 +91,6 @@ impl Gen<'_, '_> {
         self.pool.member(owner, &sig)
     }
 
-    /// The name of the static forwarder or static method `m`, in `explicit_owner` if that
-    /// derives from the owner of `m`.
     /// Whether `sym` is a method of an object of `STUB_OBJECTS`, outside javalib's build.
     pub fn is_stub_static(&self, sym: SymbolId) -> bool {
         let owner = self.l.u.symbol(sym).owner;
@@ -100,6 +98,8 @@ impl Gen<'_, '_> {
             && owner.is_some_and(|o| STUB_OBJECTS.contains(&self.l.u.full_name(o).as_str()))
     }
 
+    /// The name of the static forwarder or static method `m`, in `explicit_owner` if that
+    /// derives from the owner of `m`.
     pub fn static_member_name(&mut self, m: SymbolId, explicit_owner: Option<SymbolId>) -> GlobalId {
         let owner = self.l.u.symbol(m).owner.expect("a method's owner");
         let owner =

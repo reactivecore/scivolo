@@ -12,6 +12,18 @@ fn extern_trait_constructors_are_final_declarations() {
     assert!(nir.contains("extern final decl @m::extern $init$ : () => unit"), "{nir}");
 }
 
+/// An extern trait's `var` declares its getter and setter under the variable's C name, and the
+/// trait, which initializes it, no `$init$`.
+#[test]
+fn extern_trait_variables_declare_getter_and_setter() {
+    let source = "import scala.scalanative.unsafe.*\n@extern object e extends e\n\
+                  @extern trait e { var errno: CInt = extern }\n";
+    let Some(nir) = lowered(source, "e") else { return };
+    assert!(nir.contains("alwaysinline extern decl @e::extern errno : () => int"), "{nir}");
+    assert!(nir.contains("alwaysinline extern decl @e::extern errno : (int) => unit"), "{nir}");
+    assert!(!nir.contains("$init$"), "{nir}");
+}
+
 #[test]
 fn extern_redirects_define_an_inlined_function_of_the_extern_name() {
     let source = "import scala.scalanative.unsafe.*\n@extern object libc {\n  \
