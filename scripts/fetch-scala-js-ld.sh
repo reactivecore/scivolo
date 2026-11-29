@@ -3,8 +3,7 @@
 # this machine into tmp/tools/scala-js-ld-1.23.0, checks its sha256 and prints its path. There is
 # none for Linux arm64.
 set -euo pipefail
-version=1.23.0
-dir=$(cd "$(dirname "$0")/.." && pwd)/tmp/tools/scala-js-ld-$version
+dir=$(cd "$(dirname "$0")/.." && pwd)/tmp/tools/scala-js-ld-1.23.0
 bin=$dir/scala-js-ld
 case "$(uname -s)-$(uname -m)" in
   Darwin-arm64) asset=scala-js-ld-aarch64-apple-darwin.gz
@@ -18,7 +17,7 @@ esac
 if [ ! -x "$bin" ]; then
   mkdir -p "$dir"
   curl --proto '=https' -sSfL \
-    "https://github.com/VirtusLab/scala-js-cli/releases/download/v$version/$asset" -o "$bin.gz"
+    "https://github.com/VirtusLab/scala-js-cli/releases/download/v1.23.0/$asset" -o "$bin.gz"
   if command -v sha256sum >/dev/null; then
     echo "$sum  $bin.gz" | sha256sum -c --quiet -
   else

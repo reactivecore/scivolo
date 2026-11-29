@@ -396,10 +396,12 @@ fn check_file(name: &str) -> PathBuf {
 }
 
 /// Lists the Scala.js libraries programs link with, in `ref/libs`, as `scripts/fetch-libs.sh`
-/// fetches them.
+/// fetches them: those of `libs::SCALA_JS` and Scala's library built for Scala.js.
 fn scala_js_libraries() -> Vec<PathBuf> {
     let list = std::fs::read_to_string(root().join("scripts/fetch-libs.sh")).expect("scripts/fetch-libs.sh");
-    let jars = list.lines().filter(|l| l.contains(SCALA_JS_JARS));
+    let versions = [format!("/{}/", libs::SCALA_JS), format!("/{}/", libs::SCALA)];
+    let pinned = |l: &&str| versions.iter().any(|v| l.contains(v.as_str()));
+    let jars = list.lines().filter(|l| l.contains(SCALA_JS_JARS)).filter(pinned);
     jars.filter_map(|l| l.rsplit('/').next()).map(|jar| root().join("ref/libs").join(jar.trim())).collect()
 }
 
