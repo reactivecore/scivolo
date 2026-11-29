@@ -73,22 +73,43 @@ impl Typer<'_> {
             return None;
         }
         let (class, site) = self.member_site(qual_tpe)?;
-        if !name.is_type && self.may_supply((class, site), &text, ctx) {
+        let checked = self.in_checked_code(id);
+        let suggested = !name.is_type && self.may_supply((class, site), &text, ctx);
+        if suggested && (!checked || self.may_extend_or_view((class, site), &text, ctx)) {
             return None;
         }
         let path = self.zonk(qual_tpe);
-        let hint = self.member_hint(class, path, &text, name.is_type, ctx)?;
-        let shown = match self.u.symbol(class).flags.has(OBJECT) {
+        let (hint, shown) =
+            (self.member_hint(class, path, &text, name.is_type, ctx), self.site_shown(class, site));
+        if let (false, Some(hint), Some(shown)) = (suggested, &hint, &shown) {
+            return Some(self.error(id, super::errors::not_a_member(&text, name.is_type, shown, hint)));
+        }
+        if !checked {
+            return None;
+        }
+        let shown = self.u.show_user(site);
+        let error = self.error(id, super::errors::not_a_member(&text, name.is_type, &shown, ""));
+        self.unlisted_messages();
+        Some(error)
+    }
+
+    /// Shows the type of a qualifier of class `class`, `site`, as dotty's `NotAMember` does.
+    fn site_shown(&mut self, class: SymbolId, site: TypeId) -> Option<String> {
+        Some(match self.u.symbol(class).flags.has(OBJECT) {
             true => format!("object {}", self.u.show_user(site).strip_suffix(".type")?),
             false => self.u.show_user(site),
-        };
-        Some(self.error(id, super::errors::not_a_member(&text, name.is_type, &shown, &hint)))
+        })
     }
 
     /// Whether the trees from the outermost definition enclosing `id` down to it are typed as
-    /// dotty types them, function parts of applications to literals included.
+    /// dotty types them, function parts of applications to literals included; in the code of
+    /// `typeChecks`, from its root.
     fn certain_path(&mut self, id: NodeId, ctx: Ctx) -> bool {
-        let Some(root) = self.enclosing_definition(id, ctx) else { return false };
+        let root = match self.checked_code {
+            Some((root, _)) if self.in_checked_code(id) => Some(root),
+            _ => self.enclosing_definition(id, ctx),
+        };
+        let Some(root) = root else { return false };
         let mut path = Vec::new();
         if !path_to(self.ast, root, id, &mut path) {
             return false;

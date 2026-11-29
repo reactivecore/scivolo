@@ -58,7 +58,9 @@ impl Resolution {
         let args = format!("({args})");
         let msg = match ambiguous {
             Some(_) => crate::typer::errors::ambiguous_overload(&located, &types, &args),
-            None => crate::typer::errors::no_matching_overload(&located, &types, &args),
+            None => {
+                crate::typer::errors::no_matching_overload(&located, &types, &format!("arguments {args}"))
+            }
         };
         Some(t.error(id, msg))
     }
@@ -83,6 +85,35 @@ impl Resolution {
             texts.push(t.found_text(tpe)?);
         }
         Some(texts.join(", "))
+    }
+}
+
+impl Resolution {
+    /// Reports `NoMatchingOverload` for reference `id` in the code of `typeChecks` to methods
+    /// `alts`, none of which the expected value type takes, as `f` among `def f(b: Boolean)` and
+    /// `def f(s: String)` where an `Int => Int` is expected, and returns an error tree; `None`
+    /// where dotty may type the reference with another expected type, convert the qualifier of
+    /// the call around it or word the message otherwise.
+    pub fn unmatched_in_checked_code(self, t: &mut Typer, id: NodeId, alts: &[SymbolId]) -> Option<TNodeId> {
+        let Pt::Type(formal) = self.pt else { return None };
+        if !t.in_checked_code(id)
+            || !t.is_fully_defined(formal)
+            || alts.iter().any(|&s| t.u.symbol(s).kind != Kind::Def)
+            || !t.certain_context(t.ast.span(id), self.ctx)
+        {
+            return None;
+        }
+        let owner = t.u.symbol(alts[0]).owner?;
+        let mut types = Vec::new();
+        for &s in alts.iter().rev() {
+            let tpe = t.ref_type(self.prefix, s);
+            let info = t.method_info(tpe)?;
+            types.push(method_text(t, info)?);
+        }
+        let name = t.u.symbol(alts[0]).name.clone();
+        let located = format!("method {name}{}", t.location(owner)?);
+        let expected = format!("expected type {}", t.plain_text(formal)?);
+        Some(t.error(id, crate::typer::errors::no_matching_overload(&located, &types, &expected)))
     }
 }
 

@@ -3,7 +3,7 @@
 //! Identifiers (dotty's `typedIdent`) and the references they make.
 
 use super::imported_proxies::applied_name;
-use super::overloads::{AMBIGUOUS, NO_APPLICABLE, NO_SIZE, Unchosen};
+use super::overloads::{AMBIGUOUS, NO_APPLICABLE, NO_SIZE, OVERLOADED_REFERENCE, Unchosen};
 use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::tpd::{TNodeId, Tree as T};
@@ -112,6 +112,11 @@ impl Typer<'_> {
                     Some(error) => error,
                     None => self.unsupported(id, what),
                 };
+            }
+            Err(Unchosen { what: what @ OVERLOADED_REFERENCE, .. }) => {
+                let alts = (&found.syms[..], found.prefix);
+                return (self.unmatched_in_checked_code(id, alts, (pt, ctx)))
+                    .unwrap_or_else(|| self.unchosen(id, what, pt));
             }
             Err(e) => return self.unchosen(id, e.what, pt),
         };

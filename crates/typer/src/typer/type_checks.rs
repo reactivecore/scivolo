@@ -7,7 +7,7 @@ use super::did_you_mean::close;
 use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::inlining::{CheckedErrors, ErrorKind, code_errors};
-use crate::tpd::TNodeId;
+use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::{Ast, NodeId, TName, Tree};
 use syntax::config::Config;
 use syntax::desugar::Desugar;
@@ -107,8 +107,7 @@ impl Typer<'_> {
     /// of a name close to it, which dotty's hint may suggest, the messages of the code are not
     /// listed.
     pub fn unbound_in_checked_code(&mut self, id: NodeId, name: TName, ctx: Ctx) -> Option<TNodeId> {
-        let (root, _) = self.checked_code?;
-        if ctx.mode.is(Mode::PATTERN) || !self.ast.exists_subtree(root, &|_, n| n == id) {
+        if ctx.mode.is(Mode::PATTERN) || !self.in_checked_code(id) {
             return None;
         }
         let text = self.text(name.name).to_owned();
@@ -133,9 +132,14 @@ impl Typer<'_> {
         Some(error)
     }
 
+    /// Whether tree `id` is in the code of `typeChecks` being typed.
+    pub fn in_checked_code(&self, id: NodeId) -> bool {
+        self.checked_code.is_some_and(|(root, _)| self.ast.exists_subtree(root, &|_, n| n == id))
+    }
+
     /// Marks the messages of the code of `typeChecks` reported so far as not certain, as a
     /// refusal does, so that `typeCheckErrors` does not list them.
-    fn unlisted_messages(&mut self) {
+    pub fn unlisted_messages(&mut self) {
         let reported = self.diags.items.len();
         if let Some((_, first)) = &mut self.checked_code {
             *first = Some(first.map_or(reported, |f| f.min(reported)));
@@ -143,14 +147,22 @@ impl Typer<'_> {
     }
 
     /// Whether no implicit can have type `formal`, searched in the code of `typeChecks` in `ctx`
-    /// for method `meth`, neither an extension nor an implicit: a fully defined class type of the
-    /// unit, not a function, in a unit that derives no instance, where each implicit of the unit
-    /// but its parameters, of `ctx` and of the implicit scope of `formal` is of a class not
-    /// deriving from it or of another monomorphic type.
-    pub fn unsupplied_in_checked_code(&mut self, formal: TypeId, meth: Option<SymbolId>, ctx: Ctx) -> bool {
+    /// for method `meth` applied in `tree`, not an implicit, an extension method only where no
+    /// view may give its receiver its name: a fully defined class type of the unit, not a
+    /// function, in a unit that derives no instance, where each implicit of the unit but its
+    /// parameters, of `ctx` and of the implicit scope of `formal` is of a class not deriving from
+    /// it or of another monomorphic type.
+    pub fn unsupplied_in_checked_code(
+        &mut self,
+        formal: TypeId,
+        (meth, tree): (Option<SymbolId>, TNodeId),
+        ctx: Ctx,
+    ) -> bool {
         let Some((root, _)) = self.checked_code else { return false };
-        let Some(flags) = meth.map(|m| self.u.symbol(m).flags) else { return false };
-        if [GIVEN, IMPLICIT, EXTENSION].into_iter().any(|f| flags.has(f))
+        let Some(m) = meth else { return false };
+        let flags = self.u.symbol(m).flags;
+        if [GIVEN, IMPLICIT].into_iter().any(|f| flags.has(f))
+            || flags.has(EXTENSION) && !self.unviewed_receiver(tree, m, ctx)
             || self.u.by_name(formal).is_some()
             || !self.is_fully_defined(formal)
         {
@@ -184,6 +196,17 @@ impl Typer<'_> {
         };
         implicits.extend(visible.into_iter().flatten().chain(scope).map(|c| c.sym));
         implicits.into_iter().all(|s| self.cannot_supply(s, c, formal))
+    }
+
+    /// Whether extension method `m`, applied in `tree` to its receiver, is a call that no implicit
+    /// view or extension method of the implicit scope may replace for the receiver's type.
+    fn unviewed_receiver(&mut self, tree: TNodeId, m: SymbolId, ctx: Ctx) -> bool {
+        let T::Apply { args, .. } = *self.tpd.tree(tree) else { return false };
+        let [receiver] = self.tpd.items(args)[..] else { return false };
+        let tpe = self.tpd.tpe(receiver);
+        let Some((q, site)) = self.member_site(tpe) else { return false };
+        let name = self.u.symbol(m).name.clone();
+        !self.may_view_member(q, site, &name, ctx)
     }
 
     /// Whether implicit `s` is of a class not deriving from `c`, or of a monomorphic type other
