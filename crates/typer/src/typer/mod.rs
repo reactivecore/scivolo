@@ -20,7 +20,7 @@ pub use tasty::approx;
 mod ascriptions;
 mod assign;
 mod auto_apply;
-mod avoid;
+pub(crate) mod avoid;
 mod avoid_captures;
 mod avoid_wildcards;
 mod base_completion;

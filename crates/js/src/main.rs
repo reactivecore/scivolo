@@ -5,6 +5,7 @@ use clap::Parser;
 use cli::Cli;
 use jsgen::Unit;
 use jsgen::link;
+use jsgen::settings::Settings;
 use jvmgen::{javac, report};
 use lower::{FileRefusal, Isolated, Options, Refusal};
 use std::path::{Path, PathBuf};
@@ -55,6 +56,8 @@ fn main() {
         })
         .collect();
     let options: Vec<&str> = options.iter().map(String::as_str).collect();
+    let (mut js, options) = Settings::read(&options).unwrap_or_else(|e| fail(&e));
+    js.name_sources(&files);
     let wconf = options.iter().any(|o| o.starts_with(lower::WCONF));
     let Options { mut config, fatal, wconf_warning, .. } = Options::checked(&options)
         .unwrap_or_else(|o| fail(&format!("the typer does not support option `{o}`")));
@@ -63,7 +66,7 @@ fn main() {
     let mut dependencies = Dependencies::default();
     let generate = |l: &mut lower::Lower, root, mut pickles: lower::output::Pickles| {
         dependencies = std::mem::take(&mut pickles.dependencies);
-        jsgen::unit(l, root, pickles, zinc_api)
+        jsgen::unit(l, root, pickles, zinc_api, &js)
     };
     let message = |e: &lower::Refusal| e.what.replace("\n  ", " ");
     let compiled = lower::compile_isolated(&mut open, &sources, config, None, (lower::Backend::Js, generate));

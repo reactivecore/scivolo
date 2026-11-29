@@ -108,8 +108,8 @@ pub fn free_values(l: &mut Lower, td: TNodeId, class: SymbolId, outer: SymbolId)
                 if owner == Some(outer) && !static_outer && !l.u.symbol(s).kind.is_type() {
                     return unsupported(span, "local classes using the enclosing instance");
                 }
-                let outer_param =
-                    owner.is_some_and(|o| l.u.is_constructor(o) && l.u.symbol(o).owner == Some(outer));
+                let outer_param = l.u.symbol(s).kind != Kind::Def
+                    && owner.is_some_and(|o| l.u.is_constructor(o) && l.u.symbol(o).owner == Some(outer));
                 if outer_param && !static_outer {
                     return unsupported(span, "local classes using the enclosing instance");
                 }

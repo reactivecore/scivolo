@@ -3,10 +3,12 @@
 
 mod codegen;
 pub mod link;
+pub mod settings;
 
 use jvmgen::ClassBytes;
 use lower::output::Pickles;
 use lower::{Lower, Result};
+use settings::Settings;
 use typer::tpd::TNodeId;
 
 /// A file `scivolo-js` writes: its path from the output directory and its bytes.
@@ -38,8 +40,8 @@ impl Unit {
 /// Generates the files of lowered unit `root`, `pickles` the TASTy of its top-level classes: the
 /// Scala.js IR of each class, then the class files and TASTy of the JVM backend (dotty's
 /// `GenSJSIR`, then `GenBCode`), with what sbt's Zinc knows of each class under `zinc`.
-pub fn unit(l: &mut Lower, root: TNodeId, pickles: Pickles, zinc: bool) -> Result<Unit> {
-    let ir = codegen::unit(l, root)?;
+pub fn unit(l: &mut Lower, root: TNodeId, pickles: Pickles, zinc: bool, settings: &Settings) -> Result<Unit> {
+    let ir = codegen::unit(l, root, settings)?;
     let classes =
         if zinc { jvmgen::unit_for_zinc(l, root, pickles)? } else { jvmgen::unit(l, root, pickles)? };
     Ok(Unit { ir, classes })
