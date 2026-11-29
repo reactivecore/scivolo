@@ -35,6 +35,15 @@ fn run() -> Result<(), String> {
     let program = compile_program((FILE, script), image, 80, vm).map_err(|r| r.lines.join("\n"))?;
     assert_eq!((program.main.as_str(), program.warnings.as_slice()), ("main_sc", &[][..]));
 
+    let warned = "class C:\n  private[this] val a: Int = 1\n@main def w(): Unit = ()\n";
+    let program = compile_program((FILE, warned), image, 80, vm).map_err(|r| r.lines.join("\n"))?;
+    assert!(
+        program.warnings.iter().any(|l| l.contains("Ignoring [this] qualifier.")),
+        "{:?}",
+        program.warnings
+    );
+    assert_eq!(program.warnings.last().map(String::as_str), Some("1 warning found"));
+
     for empty in ["", "// only a comment\n  \n"] {
         let program = compile_program((FILE, empty), image, 80, vm).map_err(|r| r.lines.join("\n"))?;
         assert_eq!(program.main, "main_sc", "{empty:?}");
