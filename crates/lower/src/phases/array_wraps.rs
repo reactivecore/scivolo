@@ -117,8 +117,8 @@ fn wrapper(l: &mut Lower, elem: TypeId) -> String {
 }
 
 /// The class of element type `t` (dotty's `classSymbol`): its singleton types widened, of a match
-/// type its bound's, of a refinement its parent's, of a union with `Nothing` the other part's, of another union its join's, of
-/// an intersection the part's class that derives from the other's.
+/// type its bound's, of a refinement its parent's, of a union with `Nothing` the other part's, of
+/// another union its join's, of an intersection the part's class that derives from the other's.
 fn element_class(l: &mut Lower, t: TypeId) -> Option<SymbolId> {
     let t = l.u.widen(t);
     let t = l.u.dealias(t);
