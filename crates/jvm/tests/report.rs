@@ -126,6 +126,20 @@ fn reports_the_warnings_of_files_with_errors() {
 }
 
 #[test]
+fn reports_the_warnings_of_the_parser() {
+    let warned = "trait A\ntrait B\nclass C {\n  private[this] val a: Int = 1\n  \
+                  def f(x: A with B): Int = a\n}\n";
+    let (run, records, _, _) = report("parser-warnings", &[], &[("P.scala", warned)]);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let problems: Vec<[&str; 4]> = records
+        .iter()
+        .filter(|r| r[0] == "problem")
+        .map(|r| [r[1].as_str(), r[3].as_str(), r[4].as_str(), r[7].as_str()])
+        .collect();
+    assert_eq!(problems, [["warning", "4", "9", ""], ["warning", "5", "13", "E003"]], "{records:?}");
+}
+
+#[test]
 fn reports_syntax_errors_in_their_file_and_errors_of_later_typings() {
     let first = "object First:\n  val n: Int = 1\n";
     let broken = "object Broken:\n  val x =\n";
