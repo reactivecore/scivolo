@@ -288,6 +288,42 @@ fn enumeration_values_keep_their_call_without_a_name() {
 }
 
 #[test]
+fn bottom_values_are_adapted_and_cast_as_dotty_does() {
+    let source = "class Store { def get[X](k: String): X = null.asInstanceOf[X] }
+    object Bottoms {
+        def widened: Long = (??? : Int) + 1L
+        def thrown(): Unit = try throw new IllegalStateException(\"t\") finally println(\"f\")
+        def stored(f: () => Nothing): String = f() match { case _ => \"any\" }
+        def labeled(s: Store): Unit = \"k\" match { case k: String => s.get(k) }
+        def local(s: Store): Unit = { val x: Nothing = s.get[Nothing](\"k\"); x }
+        def lazyThrow(): String = { lazy val b: String = throw new IllegalStateException(\"b\"); \"u\" }
+        def n0: Null = null
+        def nullCast(): String = n0.asInstanceOf[String]
+        def nullElement(a: Array[Null]): Any = a(0)
+        def nullLocal(a: Array[Null]): Null = { val n: Null = a(0); n }
+        def objectArray: Any = new Array[Int](1)
+        def objectReceiver: Int = new Array[Int](2).hashCode
+    }";
+    let after = |code: &[u8], op: u8, n: usize| {
+        let at = code.iter().position(|&o| o == op).expect("the instruction");
+        code[at..at + n].to_vec()
+    };
+    with_gen(source, |g, root| {
+        assert_eq!(code(g, root, "widened")[6..], [0xbf, 0x0a, 0x61, 0xad]);
+        assert!(code(g, root, "thrown").ends_with(&[0xbf, 0xb1]));
+        assert_eq!(after(&code(g, root, "stored"), 0xc0, 4)[3], 0x4d);
+        assert_eq!(after(&code(g, root, "labeled"), 0xc0, 5)[3..], [0xbf, 0xb1]);
+        assert!(code(g, root, "local").ends_with(&[0x4d, 0x2c, 0xbf, 0xb1]));
+        assert_eq!(after(&code(g, root, "b$lzyINIT1$1"), 0xbf, 2), [0xbf, 0xb6]);
+        assert!(code(g, root, "nullCast").ends_with(&[0x57, 0x01, 0xb0]));
+        assert_eq!(code(g, root, "nullElement"), [0x2b, 0x03, 0x32, 0x57, 0x01, 0xb0]);
+        assert_eq!(code(g, root, "nullLocal"), [0x2b, 0x03, 0x32, 0x4d, 0x2c, 0xb0]);
+        assert_eq!(code(g, root, "objectArray"), [0x04, 0xbc, 0x0a, 0xb0]);
+        assert_eq!(code(g, root, "objectReceiver")[..4], [0x05, 0xbc, 0x0a, 0xb6]);
+    });
+}
+
+#[test]
 fn dead_code_after_a_nothing_call_keeps_its_stack() {
     let source = "object Nothings {
         def unimplemented: Int = ???

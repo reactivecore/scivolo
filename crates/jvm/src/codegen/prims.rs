@@ -58,7 +58,7 @@ impl Gen<'_, '_> {
         kind(&lower::erased_type(self.l, t))
     }
 
-    /// Loads `t` converted to kind `to`.
+    /// Loads `t` converted to kind `to`; a `t` of type `Nothing` is not converted.
     pub fn operand(&mut self, b: &mut Body, t: TNodeId, to: Kind) -> Result<()> {
         match (self.l.tpd.tree(t), to) {
             (&Tree::Literal { value: Constant::Int(v) }, Kind::Long) => b.code.long(b.pool, v.into()),
@@ -66,7 +66,10 @@ impl Gen<'_, '_> {
             _ => {
                 self.expr(b, t)?;
                 let from = Kind::of(&self.desc_of(t));
-                convert(b, from, to);
+                match b.code.live() {
+                    true => convert(b, from, to),
+                    false => b.code.set_stack(b.code.stack() - from.slots() + to.slots()),
+                }
             }
         }
         Ok(())

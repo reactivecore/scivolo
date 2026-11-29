@@ -46,6 +46,15 @@ impl Gen<'_, '_> {
         self.expr(b, q)
     }
 
+    /// Loads receiver `q` of a member of class `owner` as `qualifier` does, a new array not cast
+    /// for a member of `Any` or `Object` (dotty's erasure casts no `Object` receiver).
+    pub fn member_qualifier(&mut self, b: &mut Body, q: TNodeId, owner: SymbolId) -> lower::Result<i32> {
+        if matches!(self.l.u.binary_name(owner).as_str(), "scala.Any" | tasty::defn::OBJECT) {
+            b.uncast_array = Some(q);
+        }
+        self.qualifier(b, q)
+    }
+
     /// Makes `t` of descriptor `desc`, generated next, keep a `Null$` or `Nothing$` value as it
     /// is (dotty's `genLoad` at the tree's own type, which adapts nothing).
     pub fn own_type(&mut self, b: &mut Body, t: TNodeId, desc: &str) {
