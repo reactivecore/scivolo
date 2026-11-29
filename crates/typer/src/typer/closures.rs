@@ -110,9 +110,12 @@ impl Typer<'_> {
         let params_syms: Vec<tasty::SymbolId> = entries.iter().map(|&(_, s)| s).collect();
         let level = self.levels.push(Some(ctx.level), Level::Scope(entries));
         let bctx = Ctx { owner: anonfun, level, ..ctx };
+        let plain = sam.is_none() && dependent_pt.is_none() && !self.poly_closures.contains_key(&id);
         let expected_result = expected.map(|(_, r)| r).and_then(|r| match *self.u.ty(r) {
             Type::Wildcard(_) => None,
+            Type::Bounds(_, hi) if plain => Some(self.wildcards_interpolated(hi)),
             Type::Bounds(_, hi) => Some(hi),
+            _ if plain => Some(self.wildcards_interpolated(r)),
             _ => Some(r),
         });
         let refs: Vec<TypeId> = params_syms.iter().map(|&p| self.u.intern_type(Type::Sym(None, p))).collect();

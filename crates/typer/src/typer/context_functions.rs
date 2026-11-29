@@ -180,10 +180,15 @@ impl Typer<'_> {
         }
     }
 
-    /// Whether `id` is a context function value, possibly in a block (dotty's
-    /// `isContextualClosure`).
-    fn is_contextual_closure(&self, id: NodeId) -> bool {
+    /// Whether `id` is a context function value, possibly in a block or standing for a typed
+    /// closure of a context function type (dotty's `isContextualClosure`).
+    fn is_contextual_closure(&mut self, id: NodeId) -> bool {
         match *self.ast.tree(id) {
+            Tree::TypeTree => {
+                let Some(&t) = self.splices.get(&id) else { return false };
+                let tpe = self.tpd.tpe(t);
+                self.is_closure_tree(t) && self.context_function_parts(tpe).is_some()
+            }
             Tree::Function { args, .. } => {
                 self.ast.items(args).first().is_some_and(|&p| self.is_given_param(p))
             }

@@ -69,7 +69,7 @@ impl Typer<'_> {
 
     /// Whether typed tree `t` is a closure, possibly in blocks (dotty's `isContextualClosure` of a
     /// context function value).
-    fn is_closure_tree(&self, t: TNodeId) -> bool {
+    pub fn is_closure_tree(&self, t: TNodeId) -> bool {
         match *self.tpd.tree(t) {
             T::Closure { .. } => true,
             T::Block { stats, expr } => {

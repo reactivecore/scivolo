@@ -46,6 +46,26 @@ impl Typer<'_> {
         Ok(Some(self.type_tree(formal, self.ast.span(p).end_pos(), true)))
     }
 
+    /// Replaces the wildcards in result type `t` of an expected function type by fresh type
+    /// variables within their bounds (dotty's `interpolateWildcards` in `decomposeProtoFunction`).
+    pub fn wildcards_interpolated(&mut self, t: TypeId) -> TypeId {
+        let mut vars = Vec::new();
+        let constraint = &mut self.constraint;
+        let mapped = self.u.map_type(t, &mut |u, part| {
+            let Type::Wildcard(bounds) = *u.ty(part) else { return None };
+            let var = constraint.fresh(u);
+            vars.push((var, bounds));
+            Some(var)
+        });
+        for (var, bounds) in vars {
+            if let Some((lo, hi)) = bounds.and_then(|b| self.u.bounds(b)) {
+                self.conforms(lo, var);
+                self.conforms(var, hi);
+            }
+        }
+        mapped
+    }
+
     /// Translates repeated parameter type `T*` to `Seq[T]`, other types unchanged (dotty's
     /// `translateFromRepeated` to a `Seq`).
     fn seq_of_repeated(&mut self, t: TypeId) -> TypeId {

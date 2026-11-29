@@ -7,7 +7,9 @@
 
 use super::super::Typer;
 use super::Access;
+use super::accessor_spans::accessor_span;
 use super::accessor_types::{Clause, accessor_tpt};
+use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use names::{name_kinds, nme};
 use syntax::ast::flags as f;
@@ -17,8 +19,17 @@ use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 
 /// Makes `def inline$m(ps): T = C.this.m(ps)` in class `host` for `access`, or
 /// `def inline$m_=(x$0: T): Unit = C.this.m = x$0` for a setter; `None`, reported at `span`, if
-/// a type cannot be rebuilt around its parameters or the result is a context function.
-pub fn accessor_def(t: &mut Typer<'_>, host: SymbolId, access: Access, span: Span) -> Option<NodeId> {
+/// a type cannot be rebuilt around its parameters or a setter, a method with parameters or a
+/// nested or dependent context function type has a context function result. A parameterless
+/// member of a context function type is forwarded in a closure, `(x$0: A) ?=> C.this.m.apply(x$0)`
+/// (dotty's `etaExpandCFT`), typed in `ctx`.
+pub fn accessor_def(
+    t: &mut Typer<'_>,
+    host: SymbolId,
+    access: Access,
+    span: Span,
+    ctx: Ctx,
+) -> Option<NodeId> {
     let name = accessor_name(t.u, access, host);
     let accessed = access.member;
     t.complete(accessed);
@@ -29,7 +40,10 @@ pub fn accessor_def(t: &mut Typer<'_>, host: SymbolId, access: Access, span: Spa
         info = t.u.intern_type(Type::Sym(prefix, accessed));
     }
     let mut clauses = if access.setter { Vec::new() } else { method_clauses(t.u, &mut info) };
-    if t.is_context_function_type(info) {
+    let context_result = t.is_context_function_type(info);
+    let value = t.u.by_name(info).unwrap_or(info);
+    let plain = t.context_function_parts(value).is_some_and(|(_, r)| !t.is_context_function_type(r));
+    if context_result && (access.setter || !clauses.is_empty() || !plain) {
         t.unsupported_at(span, "inline accessor of a context function result");
         return None;
     }
@@ -42,8 +56,12 @@ pub fn accessor_def(t: &mut Typer<'_>, host: SymbolId, access: Access, span: Spa
     };
 
     let at = accessor_span(t, host, accessed, span);
-    let target = accessed_ref(t, host, accessed, at);
+    let mut target = accessed_ref(t, host, accessed, at);
     let mut rhs = t.ast.node(Tree::TypeTree);
+    if context_result {
+        target = t.eta_expand_cft(target, at, ctx);
+        t.splice_owners.insert(rhs, ctx.owner);
+    }
     t.splices.insert(rhs, target);
     let mut defs = Vec::new();
     for (i, clause) in clauses.iter().enumerate() {
@@ -162,33 +180,4 @@ fn accessor_name(u: &Universe, access: Access, host: SymbolId) -> String {
         !s.flags.has(tasty::tags::FINAL) && !u.is_module_class(host) && !s.name.starts_with(nme::ANON_CLASS);
     let name = if extensible { name_kinds::expanded(&prefix, &base) } else { base };
     if access.setter { format!("{name}_=") } else { name }
-}
-
-/// Determines where the accessors of `accessed` in class `host` are defined: at its definition's
-/// point, an offset in its source file taken in `host`'s (dotty's `accessed.span`); for a loaded
-/// member, which has no span, at the end of `host`'s template as its envelope places them
-/// (dotty's `Positioned.envelope`); else at the point of `span`, the reference that needs them.
-/// An offset past the end of `host`'s file, which dotty places on its last line, is its end.
-pub fn accessor_span(t: &Typer<'_>, host: SymbolId, accessed: SymbolId, span: Span) -> Span {
-    let Some(&d) = t.syms.def_trees.get(&accessed) else {
-        return template_end(t, host).unwrap_or(Span::at(span.point()));
-    };
-    let point = t.ast.span(d).point();
-    let Some(&host_def) = t.syms.def_trees.get(&host) else { return Span::at(point) };
-    let start = |file: usize| file.checked_sub(1).map_or(0, |i| t.file_starts[i]);
-    let (from, to) = (t.file_of(Span::at(point)), t.file_of(t.ast.span(host_def)));
-    let offset = point - start(from) + start(to);
-    Span::at(t.file_starts.get(to).map_or(offset, |&next| offset.min(next - 1)))
-}
-
-/// The end of the union of the spans of the parts of `host`'s template, if it has one.
-fn template_end(t: &Typer<'_>, host: SymbolId) -> Option<Span> {
-    let &def = t.syms.def_trees.get(&host)?;
-    let Tree::TypeDef { rhs, .. } = *t.ast.tree(def) else { return None };
-    let Tree::Template { constr, parents_or_derived, self_, body, .. } = *t.ast.tree(rhs) else {
-        return None;
-    };
-    let parts = t.ast.items(parents_or_derived).iter().chain(self_.as_ref()).chain(t.ast.items(body));
-    let span = parts.fold(t.ast.span(constr), |s, &n| s.union(t.ast.span(n)));
-    span.exists().then(|| span.end_pos())
 }
