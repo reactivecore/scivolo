@@ -1,15 +1,34 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
+//   compiler/src/dotty/tools/dotc/typer/Implicits.scala
 //   compiler/src/dotty/tools/dotc/typer/Typer.scala
 //! The paths of imports, typed when a lookup first needs them (dotty's `typedImport`).
 
 use super::imports::{ImportEntry, ImportInfo};
 use super::{Pt, Typer};
-use crate::ctx::Ctx;
+use crate::ctx::{Ctx, Level, LevelId};
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::{NodeId, Tree};
 use tasty::{SymbolId, Type, TypeId};
 
 impl Typer<'_> {
+    /// Determines the level an implicit search in `ctx` starts at: for the path of an import in a
+    /// block, as `import n.*` in `{ given M = m; import n.* }` with `def n(using M)`, the level
+    /// outside the block, its givens and earlier imports left out (dotty's `inferImplicit` for an
+    /// import owner, i12802).
+    pub fn implicit_search_start(&self, ctx: Ctx) -> Option<LevelId> {
+        if self.import_path_level != Some(ctx.level) {
+            return Some(ctx.level);
+        }
+        let mut l = ctx.level;
+        while let Level::Import(_) = self.levels.get(l) {
+            l = self.levels.outer(l)?;
+        }
+        match self.levels.get(l) {
+            Level::Scope(_) => self.levels.outer(l),
+            _ => Some(ctx.level),
+        }
+    }
+
     /// Determines the info of import `i`, its path typed if not yet. A lookup through `i` while
     /// its path is typed, unless `wild_import_ref` skips `i`, types the path again once; `None`
     /// for a lookup through `i` during that typing. Refuses that lookup when the path
@@ -81,12 +100,17 @@ impl Typer<'_> {
 
     fn typed_import_path(&mut self, tree: NodeId, ctx: Ctx) -> ImportInfo {
         let Tree::Import { expr, selectors } = *self.ast.tree(tree) else { unreachable!() };
+        let outer = self.import_path_level.replace(ctx.level);
+        let (errors, reports) = (self.diags.error_count(), self.reports);
         let typed = self.typed(expr, Pt::Any, ctx.with_mode(crate::ctx::Mode::QUALIFIER));
+        self.import_path_level = outer;
         let package = self.tpd.sym(typed).is_some_and(|s| self.u.symbol(s).kind == tasty::Kind::Package);
+        let refused = self.reports > reports && self.unsupported.is_some();
+        let checked = !package && self.diags.error_count() == errors && !refused;
         let tpe = self.tpd.tpe(typed);
-        if !package && !self.is_stable_path(typed) && !super::stability::is_stable_path(self.u, tpe) {
+        if checked && !self.is_stable_path(typed) && !super::stability::is_stable_path(self.u, tpe) {
             self.check_stable_prefix(typed, super::type_prefix::IMPORT_PREFIX, ctx);
-        } else if !package && !self.is_idempotent_expr(typed) && !matches!(self.u.ty(tpe), Type::Error) {
+        } else if checked && !self.is_idempotent_expr(typed) && !matches!(self.u.ty(tpe), Type::Error) {
             self.error(expr, "import prefix is not a pure expression");
         }
         let qual = self.import_qual(typed);

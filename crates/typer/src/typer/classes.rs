@@ -121,7 +121,9 @@ impl Typer<'_> {
             true => self.typed(s, Pt::Any, ctx),
             false => self.typed_self(s, self.self_def_ctx(cls, ctx, cctx)),
         });
-        self.complete_classes_on_self(cls);
+        if self.check_classes_on_self(cls) {
+            return self.error_tree(self.ast.span(id));
+        }
         let (body, dummy) = self.typed_template_stats(cls, &t.body, cctx);
         let body = [self.bean_accessors(&body, cctx), body].concat();
         let mut body = self.with_inline_members(cls, body, cctx);
