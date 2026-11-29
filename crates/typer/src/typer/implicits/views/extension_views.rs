@@ -173,8 +173,8 @@ impl ViewSearch<'_> {
 
     /// Checks that implicit arguments exist for the using clause `result` after the receiver
     /// clause of binder `binder` of extension method `method`, as `(using Has[F])` of `shown` in
-    /// `given Ops[List]`; a parameter whose type mentions a parameter of `method` or is not fully defined is
-    /// not checked.
+    /// `given Ops[List]`; a parameter whose type mentions a parameter of `method` or is not fully
+    /// defined is not checked.
     fn using_args_exist(
         &self,
         t: &mut Typer<'_>,
