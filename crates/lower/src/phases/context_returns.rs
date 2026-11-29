@@ -26,7 +26,7 @@ pub fn integrate_returns(l: &mut Lower, body: TNodeId, m: SymbolId, params: &[Ve
                 l.u.set_owner(s, m);
             }
         }
-        super::local_classes::redirect(l, inner, &own, &to, None);
+        super::class_proxies::redirect(l, inner, &own, &to, None);
         if let Tree::Return { expr, .. } = &mut l.tpd.get_mut(t).tree {
             *expr = inner;
         }

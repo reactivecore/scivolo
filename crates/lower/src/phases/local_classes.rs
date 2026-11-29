@@ -5,12 +5,10 @@
 //! parameters, kept in private fields where its methods read them.
 
 use super::class_moves::{Placement, lift};
+use super::class_proxies::add_proxies;
 use super::dependencies::{Dependencies, dependencies};
-use super::leading_params::add_params;
 use super::lift_names::{Caller, LocalClass, Pending, merged};
-use super::local_free::{
-    Free, Local, enclosing_class, free_values, is_local, is_method, is_term, lifted_into, within,
-};
+use super::local_free::{Local, enclosing_class, free_values, is_local, is_term, lifted_into, within};
 use super::local_lift::{constructor_calls, pass_values};
 use super::local_proxies::{
     constructor, definition_order, definition_span, make_proxies, naming_key, val_def_spans,
@@ -22,7 +20,7 @@ use rustc_hash::FxHashMap;
 use syntax::ast::Span;
 use tasty::tags::MUTABLE;
 use tasty::{Kind, SymbolId};
-use typer::tpd::{TNodeId, Tree};
+use typer::tpd::TNodeId;
 
 /// Lifts the local classes among `classes` out of the blocks of unit `root`; their names and
 /// those of their proxies are left to `lambda_lift`.
@@ -62,6 +60,7 @@ pub fn transform(l: &mut Lower, root: TNodeId, classes: &[TNodeId]) -> Result<Pe
     }
     let order = definition_order(l, &locals);
     let mut pending = Pending::default();
+    pending.tree_order = super::tree_order::tree_order(l, root);
     let proxies = make_proxies(l, &locals, &mut pending);
     let calls = if locals.is_empty() { FxHashMap::default() } else { constructor_calls(l, root) };
     for (c, (fields, _)) in locals.iter().zip(&proxies) {
@@ -102,13 +101,15 @@ pub fn transform(l: &mut Lower, root: TNodeId, classes: &[TNodeId]) -> Result<Pe
             classes.push(None);
             continue;
         }
-        let (at, sequence) = naming_key(l, (all, &named), td, class);
-        named.insert(class, (at, sequence));
+        let own = pending.tree_order.get(&td).copied();
+        let key = naming_key(l, (all, &named), (td, class), own);
+        named.insert(class, key);
         let placement = placement.get_or_insert_with(|| Placement::of(l, root));
         if let Some((block, index)) = lift(l, placement, td, class) {
             pending.definitions.entry(block).or_default().push((index, free.values.clone()));
         }
-        classes.push(Some((LocalClass { at, class, outer: named_in }, sequence)));
+        let c = LocalClass { at: key.at, own: key.own, class, outer: named_in };
+        classes.push(Some((c, key.sequence)));
     }
     let mut sequences = [Vec::new(), Vec::new(), Vec::new()];
     for (s, sequence) in sequences.iter_mut().enumerate() {
@@ -120,13 +121,14 @@ pub fn transform(l: &mut Lower, root: TNodeId, classes: &[TNodeId]) -> Result<Pe
                 _ => c.at,
             };
             last = Some(at);
-            sequence.push((at, (i, at)));
+            let own = c.own.filter(|_| s == 1);
+            sequence.push(((at, own), (i, at, own)));
         }
         sequence.sort_by_key(|&(at, _)| at);
     }
-    for (i, at) in merged(&sequences) {
+    for (i, at, own) in merged(&sequences) {
         let (c, _) = classes[i].as_ref().expect("a lifted class");
-        pending.classes.push(LocalClass { at, class: c.class, outer: c.outer });
+        pending.classes.push(LocalClass { at, own, class: c.class, outer: c.outer });
     }
     Ok(pending)
 }
@@ -136,72 +138,4 @@ pub fn transform(l: &mut Lower, root: TNodeId, classes: &[TNodeId]) -> Result<Pe
 fn uses_outside(l: &Lower, deps: &Dependencies, class: SymbolId, outer: SymbolId) -> bool {
     let inside = deps.free.iter().filter(|(o, _)| within(l, *o, class));
     inside.flat_map(|(_, vs)| vs).any(|&v| !within(l, v, outer))
-}
-
-/// Adds to class definition `td` a leading constructor parameter of `params` for each value of
-/// `free` and a private field of `fields`, at the value's definition span of `spans`, for each its
-/// methods use; makes the references to them in its methods and nested classes, but to those a
-/// nested local class captures itself by `nested`, read the fields and elsewhere the parameters.
-fn add_proxies(
-    l: &mut Lower,
-    td: TNodeId,
-    class: SymbolId,
-    free: &Free,
-    (fields, params): (&[SymbolId], &[SymbolId]),
-    (spans, nested): (&[Span], &mut Nested),
-) -> Result<()> {
-    let Tree::TypeDef { rhs: template, .. } = *l.tpd.tree(td) else { unreachable!("a class definition") };
-    let Tree::Template { constr, parents, self_, body } = *l.tpd.tree(template) else {
-        unreachable!("a template")
-    };
-    let ctor = l.tpd.sym(constr).expect("a constructor's symbol");
-    l.captured_params.extend(free.values.iter().zip(params).map(|(&v, &p)| ((class, v), p)));
-    let mut field_defs = Vec::new();
-    for ((&v, &field), &at) in free.in_methods.iter().zip(fields).zip(spans) {
-        l.fields.insert(field, field);
-        l.captured_fields.insert((class, v), field);
-        let info = l.u.info(v);
-        let tpt = l.type_tree(info, Span::NONE);
-        field_defs.push(l.build().val_def(field, tpt, None, at));
-        let i = free.values.iter().position(|&w| w == v).expect("a free value");
-        l.proxies.push((field, params[i]));
-    }
-    add_params(l, constr, ctor, params);
-    for parent in l.tpd.items(parents).to_vec() {
-        redirect(l, parent, &free.values, params, None);
-    }
-    for stat in l.tpd.items(body).to_vec() {
-        match l.tpd.tree(stat) {
-            Tree::DefDef { .. } if is_method(l, l.tpd.sym(stat)) => {
-                redirect(l, stat, &free.in_methods, fields, Some(class))
-            }
-            Tree::TypeDef { .. } => {}
-            _ => redirect(l, stat, &free.values, params, None),
-        }
-        super::nested_reads::redirect(l, stat, class, (&free.in_methods, fields), nested)?;
-    }
-    let stats: Vec<TNodeId> = field_defs.into_iter().chain(l.tpd.items(body).iter().copied()).collect();
-    let body = l.tpd.list(&stats);
-    l.tpd.get_mut(template).tree = Tree::Template { constr, parents, self_, body };
-    Ok(())
-}
-
-/// Makes the references in `t`, outside the classes defined in it, to values `free` refer to
-/// `to`, fields of `this` of `class` if given.
-pub fn redirect(l: &mut Lower, t: TNodeId, free: &[SymbolId], to: &[SymbolId], class: Option<SymbolId>) {
-    for s in super::explicit_outer::terms(l, t, false) {
-        if !matches!(l.tpd.tree(s), Tree::Ident { .. }) {
-            continue;
-        }
-        let Some(i) = l.tpd.sym(s).and_then(|v| free.iter().position(|&f| f == v)) else { continue };
-        let span = l.tpd.span(s);
-        let node = match class {
-            Some(c) => {
-                let this = l.this(c, span);
-                l.select(this, to[i], span)
-            }
-            None => l.ident(to[i], span),
-        };
-        l.copy_node(s, node);
-    }
 }
