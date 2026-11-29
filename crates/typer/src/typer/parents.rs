@@ -108,6 +108,10 @@ impl Typer<'_> {
             self.check_simple_kinded(tpe, tpt);
             if self.is_opaque_ref(tpe) {
                 self.unsupported(p, "parent that is not a class type");
+            } else if alias && self.is_abstract_type(tycon) {
+                let shown = self.u.show_user(tpe);
+                self.error_at(self.ast.span(tpt), super::errors::not_class_type(&shown));
+                continue;
             }
             if let Some(c) = self.u.class_symbol(tpe) {
                 self.complete(c);

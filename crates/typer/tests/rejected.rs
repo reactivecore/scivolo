@@ -1143,6 +1143,28 @@ trait Two extends One:
 }
 
 #[test]
+fn parents_that_are_abstract_types_are_not_class_types() {
+    check(
+        &[
+            (
+                "trait B[A] { def v: A }\ntrait One:\n  type Op[A] <: B[A]\n  class C extends Op[Int] { def v = 1 }\n",
+                "One.this.Op[Int] is not a class type",
+            ),
+            (
+                "trait B[A] { def v: A }\ntrait One:\n  type Op[A] <: B[A]\n  type Alias = Op[Int]\n  class C extends Alias { def v = 1 }\n",
+                "One.this.Op[Int] is not a class type",
+            ),
+            (
+                "trait B\ntrait One:\n  type Op <: B\n  class C extends Op\n",
+                "One.this.Op is not a class type",
+            ),
+            ("trait B\nclass C[T <: B] extends T\n", "T is not a class type"),
+        ],
+        &[],
+    );
+}
+
+#[test]
 fn ambiguous_givens_of_an_unconstrained_type_variable() {
     let max = "object B:\n  val x = Nil.max\n";
     let both = "class C\nobject O:\n  given a: C = C()\n  given b: C = C()\n  val c = summon[C]\n";
