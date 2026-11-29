@@ -3,6 +3,7 @@
 //   compiler/src/dotty/tools/dotc/transform/AccessProxies.scala
 
 mod accessor_defs;
+mod accessor_spans;
 mod accessor_types;
 mod passing;
 mod passing_defs;

@@ -38,6 +38,10 @@ impl Typer<'_> {
         }
 
         let selected = self.build().select(rhs, apply, at);
+        let prefix = self.tpd.tpe(rhs);
+        let prefix = self.widen_if_unstable(prefix);
+        let selected_type = self.ref_type(Some(prefix), apply);
+        self.tpd.get_mut(selected).tpe = Some(selected_type);
         let fun = self.ast.node(Tree::TypeTree);
         self.ast.with_span(fun, at);
         self.splices.insert(fun, selected);

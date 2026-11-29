@@ -3,9 +3,12 @@
 
 mod codegen;
 pub mod link;
+pub mod settings;
 
+use jvmgen::ClassBytes;
 use lower::output::Pickles;
 use lower::{Lower, Result};
+use settings::Settings;
 use typer::tpd::TNodeId;
 
 /// A file `scivolo-js` writes: its path from the output directory and its bytes.
@@ -14,16 +17,32 @@ pub struct Output {
     pub bytes: Vec<u8>,
 }
 
+/// The files of a lowered unit: the Scala.js IR of its classes, then the JVM backend's classes.
+#[derive(Default)]
+pub struct Unit {
+    pub ir: Vec<Output>,
+    pub classes: Vec<ClassBytes>,
+}
+
+impl Unit {
+    /// Lists the files to write, each by its path from the output directory: the Scala.js IR,
+    /// then each class's TASTy and class file.
+    pub fn files(&self) -> Vec<(String, &[u8])> {
+        let ir = self.ir.iter().map(|f| (f.path.clone(), &f.bytes[..]));
+        let classes = self.classes.iter().flat_map(|c| {
+            let tasty = c.tasty.as_ref().map(|t| (format!("{}.tasty", c.name), &t[..]));
+            tasty.into_iter().chain([(format!("{}.class", c.name), &c.bytes[..])])
+        });
+        ir.chain(classes).collect()
+    }
+}
+
 /// Generates the files of lowered unit `root`, `pickles` the TASTy of its top-level classes: the
 /// Scala.js IR of each class, then the class files and TASTy of the JVM backend (dotty's
-/// `GenSJSIR`, then `GenBCode`).
-pub fn unit(l: &mut Lower, root: TNodeId, pickles: Pickles) -> Result<Vec<Output>> {
-    let mut out = codegen::unit(l, root)?;
-    for c in jvmgen::unit(l, root, pickles)? {
-        if let Some(tasty) = c.tasty {
-            out.push(Output { path: format!("{}.tasty", c.name), bytes: tasty });
-        }
-        out.push(Output { path: format!("{}.class", c.name), bytes: c.bytes });
-    }
-    Ok(out)
+/// `GenSJSIR`, then `GenBCode`), with what sbt's Zinc knows of each class under `zinc`.
+pub fn unit(l: &mut Lower, root: TNodeId, pickles: Pickles, zinc: bool, settings: &Settings) -> Result<Unit> {
+    let ir = codegen::unit(l, root, settings)?;
+    let classes =
+        if zinc { jvmgen::unit_for_zinc(l, root, pickles)? } else { jvmgen::unit(l, root, pickles)? };
+    Ok(Unit { ir, classes })
 }

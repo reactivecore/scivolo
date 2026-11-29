@@ -1,16 +1,14 @@
 mod cli;
 mod inputs;
-mod javac;
 mod macro_vm;
 mod output;
 mod problems;
-mod report;
 mod suspended;
 
 use clap::Parser;
 use cli::Cli;
 use inputs::{library_jars, relative_path};
-use jvmgen::ClassBytes;
+use jvmgen::{ClassBytes, javac, report};
 use lower::{FileRefusal, Isolated, Options, Refusal};
 use macro_vm::LazyVm;
 use problems::fail;
@@ -145,9 +143,10 @@ fn main() {
     problems::report(&run, fatal, (&warnings, &sources));
 }
 
-/// The outcome of a unit refused as a whole for `refusal`.
-fn refused_whole(refusal: Refusal) -> Isolated<Vec<ClassBytes>> {
+/// The outcome of a unit refused as a whole for `refusal`, with its warnings.
+fn refused_whole(mut refusal: Refusal) -> Isolated<Vec<ClassBytes>> {
+    let diags = std::mem::take(&mut refusal.warnings);
     let refused = vec![FileRefusal { file: String::new(), refusal, typing: 1 }];
     let timings = Timings::default();
-    Isolated { out: Vec::new(), diags: Diagnostics::default(), refused, typings: 1, timings }
+    Isolated { out: Vec::new(), diags, refused, typings: 1, timings }
 }

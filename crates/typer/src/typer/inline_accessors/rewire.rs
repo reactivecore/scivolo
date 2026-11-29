@@ -77,8 +77,8 @@ impl MakeInlineable {
             return None;
         }
 
-        let def = accessor_def(t, host, access, span)?;
         let actx = Ctx { owner: host, ..self.ctx };
+        let def = accessor_def(t, host, access, span, actx)?;
         t.index(&[def], actx);
         let sym = t.syms.by_tree[&def];
         t.accessors.made.insert((host, access), sym);

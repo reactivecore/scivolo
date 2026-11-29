@@ -12,6 +12,7 @@ mod and_members;
 mod and_or_types;
 mod annotated;
 mod anon_classes;
+mod applied_constructor_types;
 mod applied_type_bounds;
 mod applied_type_checks;
 mod apply;
@@ -20,7 +21,7 @@ pub use tasty::approx;
 mod ascriptions;
 mod assign;
 mod auto_apply;
-mod avoid;
+pub(crate) mod avoid;
 mod avoid_captures;
 mod avoid_wildcards;
 mod base_completion;
@@ -37,8 +38,10 @@ mod cb_companions;
 mod child_annotations;
 mod clashing_synthetics;
 mod class_members;
+mod class_parent;
 mod class_seen_types;
 mod classes;
+mod classes_on_self;
 mod closure_params;
 mod closure_trees;
 mod closures;
@@ -78,7 +81,7 @@ mod enum_cases;
 mod enum_refs;
 mod equality;
 mod erased_function_types;
-mod errors;
+pub(crate) mod errors;
 mod escaping;
 mod eta;
 mod eta_qualifier;
@@ -196,6 +199,7 @@ mod refined_lookups;
 mod refined_method_params;
 mod refined_projections;
 mod refined_types;
+mod refined_vars;
 mod refinement_members;
 mod refinement_scope;
 mod reordered_args;
@@ -216,6 +220,7 @@ mod selves;
 mod sequence_args;
 mod settle;
 mod shown_prefix;
+mod shown_types;
 mod signature_polymorphic;
 pub(crate) mod simplify;
 mod small_tuples;
@@ -270,6 +275,7 @@ pub(crate) mod unique_names;
 mod unknown_params;
 mod unresolved_terms;
 mod unsafe_nulls;
+mod unsupplied_implicits;
 mod untupled;
 mod valid_infix;
 mod varargs;
@@ -303,6 +309,7 @@ use tasty::{Kind, SymbolId, Universe};
 
 pub use const_ops::{fold_binop, fold_unop};
 pub use features::source_versions;
+pub use implicits::AMBIGUOUS;
 pub use inline_accessors::RETAINED_BODY;
 pub use protos::Pt;
 pub use simplify::fully_simplified;
@@ -375,8 +382,9 @@ pub struct Typer<'a> {
     pub late_views: late_views::LateViews,
     /// The qualifiers being typed for a call of their member, innermost last.
     pub selection_protos: Vec<implicits::SelectionProto>,
-    /// The `new`s of parent calls (dotty's `noCheckNews`).
-    pub parent_news: rustc_hash::FxHashSet<NodeId>,
+    /// The `new`s not checked as instantiations: those of parent calls and of applied constructor
+    /// types (dotty's `noCheckNews`).
+    pub unchecked_news: rustc_hash::FxHashSet<NodeId>,
     /// The `new`s of annotations, which may create a Java annotation, each with its annotation.
     pub annotation_news: FxHashMap<NodeId, NodeId>,
     /// The `new`s within Java annotations, which are not checked (dotty's
@@ -388,6 +396,8 @@ pub struct Typer<'a> {
     pub imports: Vec<imports::ImportEntry>,
     /// While an import path is typed, the classes of the objects on it, completed after it.
     pub import_path_objects: Option<Vec<SymbolId>>,
+    /// While an import path is typed, the level of the context it is typed in.
+    pub import_path_level: Option<crate::ctx::LevelId>,
     /// How many classes of objects are being completed with the values of the objects.
     pub object_classes_completing: u32,
     /// The level of the constructor body each context of `this(...)` arguments was made from.
@@ -581,12 +591,13 @@ impl<'a> Typer<'a> {
             selected_members: FxHashMap::default(),
             late_views: Default::default(),
             selection_protos: Vec::new(),
-            parent_news: Default::default(),
+            unchecked_news: Default::default(),
             annotation_news: Default::default(),
             java_annotation_news: Default::default(),
             object_parents_assumed: Vec::new(),
             imports: Vec::new(),
             import_path_objects: None,
+            import_path_level: None,
             object_classes_completing: 0,
             this_call_bodies: FxHashMap::default(),
             import_levels: FxHashMap::default(),

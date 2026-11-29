@@ -16,8 +16,8 @@ reports through a file.
   signatures of the members of each name and scope, of a trait's private fields; with the bodies
   of inline methods and the arguments of annotations, without positions.
 - The bridge carries them to Zinc in a synthetic `ClassLike` that Zinc's own hashing reads: the
-  shell's where the class's own name hash reads it, one definition per name carrying its hash,
-  one private value per trait. Zinc's comparisons run unchanged.
+  shell's where both the class hash and the class's own name hash read it, one definition per
+  name carrying its hash, one private value per trait. Zinc's comparisons run unchanged.
 - Dependencies and used names follow dotty's `ExtractDependencies` (and the inline dependencies of
   `Inlining`), checked against dotty run with sbt's callback.
 - API and dependencies are extracted where the TASTy is pickled, before inline calls expand, as

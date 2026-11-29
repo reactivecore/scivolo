@@ -10,12 +10,8 @@ use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::tree::NumberKind;
 use syntax::ast::{Attrs, NodeId, TName, Tree};
-use tasty::tags::{OBJECT, OPAQUE};
-use tasty::{Kind, SymbolId, Type, TypeId, Universe};
-
-/// The classes whose members dotty's selection finds otherwise or tries further.
-const SPECIAL_SITES: [&str; 5] =
-    ["scala.Dynamic", "scala.Selectable", crate::defn::TUPLE, "scala.Nothing", "scala.Null"];
+use tasty::tags::OBJECT;
+use tasty::{SymbolId, Type, TypeId};
 
 /// Why a selection of a member that neither the type nor a conversion or extension gives is
 /// refused.
@@ -73,22 +69,43 @@ impl Typer<'_> {
             return None;
         }
         let (class, site) = self.member_site(qual_tpe)?;
-        if !name.is_type && self.may_supply((class, site), &text, ctx) {
+        let checked = self.in_checked_code(id);
+        let suggested = !name.is_type && self.may_supply((class, site), &text, ctx);
+        if suggested && (!checked || self.may_extend_or_view((class, site), &text, ctx)) {
             return None;
         }
         let path = self.zonk(qual_tpe);
-        let hint = self.member_hint(class, path, &text, name.is_type, ctx)?;
-        let shown = match self.u.symbol(class).flags.has(OBJECT) {
+        let (hint, shown) =
+            (self.member_hint(class, path, &text, name.is_type, ctx), self.site_shown(class, site));
+        if let (false, Some(hint), Some(shown)) = (suggested, &hint, &shown) {
+            return Some(self.error(id, super::errors::not_a_member(&text, name.is_type, shown, hint)));
+        }
+        if !checked {
+            return None;
+        }
+        let shown = self.u.show_user(site);
+        let error = self.error(id, super::errors::not_a_member(&text, name.is_type, &shown, ""));
+        self.unlisted_messages();
+        Some(error)
+    }
+
+    /// Shows the type of a qualifier of class `class`, `site`, as dotty's `NotAMember` does.
+    fn site_shown(&mut self, class: SymbolId, site: TypeId) -> Option<String> {
+        Some(match self.u.symbol(class).flags.has(OBJECT) {
             true => format!("object {}", self.u.show_user(site).strip_suffix(".type")?),
             false => self.u.show_user(site),
-        };
-        Some(self.error(id, super::errors::not_a_member(&text, name.is_type, &shown, &hint)))
+        })
     }
 
     /// Whether the trees from the outermost definition enclosing `id` down to it are typed as
-    /// dotty types them, function parts of applications to literals included.
+    /// dotty types them, function parts of applications to literals included; in the code of
+    /// `typeChecks`, from its root.
     fn certain_path(&mut self, id: NodeId, ctx: Ctx) -> bool {
-        let Some(root) = self.enclosing_definition(id, ctx) else { return false };
+        let root = match self.checked_code {
+            Some((root, _)) if self.in_checked_code(id) => Some(root),
+            _ => self.enclosing_definition(id, ctx),
+        };
+        let Some(root) = root else { return false };
         let mut path = Vec::new();
         if !path_to(self.ast, root, id, &mut path) {
             return false;
@@ -110,95 +127,5 @@ impl Typer<'_> {
             }
             _ => false,
         }
-    }
-
-    /// The class of the members of `qual_tpe` and its widened type, if a class type whose members
-    /// dotty finds as the universe does and whose type arguments are concrete.
-    pub fn member_site(&mut self, qual_tpe: TypeId) -> Option<(SymbolId, TypeId)> {
-        let t = self.zonk(qual_tpe);
-        let site = self.u.widen(t);
-        let dealiased = self.u.dealias(site);
-        let class = self.types().direct_class(dealiased)?;
-        if self.is_named_package_object(class) {
-            return None;
-        }
-        for special in SPECIAL_SITES {
-            if self.resolve_full_name(special, true).is_some_and(|s| self.u.derives_from(class, s)) {
-                return None;
-            }
-        }
-        let mut parts = Vec::new();
-        self.u.map_type(site, &mut |_, part| {
-            parts.push(part);
-            None
-        });
-        let shown = |t: &mut Self, part| is_concrete_part(t.u, part) && t.shown_as_dotty(part);
-        parts.into_iter().all(|part| shown(self, part)).then_some((class, site))
-    }
-
-    /// Whether `show_user` shows type reference `part` as dotty's error messages do: by its name
-    /// alone, through objects from the root package, or a `java` or `javax` class by its full
-    /// name (`java.util.Date`).
-    pub fn shown_as_dotty(&mut self, part: TypeId) -> bool {
-        let sym = match *self.u.ty(part) {
-            Type::Sym(_, s) => s,
-            Type::TypeRef(p, n) => match self.u.resolve(p, n, true) {
-                Some(s) => s,
-                None => return false,
-            },
-            _ => return true,
-        };
-        if !matches!(self.u.symbol(sym).kind, Kind::Class | Kind::Type) {
-            return true;
-        }
-        let text = self.u.show_user(part);
-        if !text.strip_suffix(".type").unwrap_or(&text).contains('.') {
-            return true;
-        }
-        let mut owner = self.u.symbol(sym).owner;
-        while let Some(o) = owner {
-            let s = self.u.symbol(o);
-            match s.kind {
-                Kind::Package => {
-                    return o == self.u.root() || is_jdk_full_name(&self.u.full_name(sym), &text);
-                }
-                Kind::Class if s.flags.has(OBJECT) => owner = s.owner,
-                _ => return false,
-            }
-        }
-        false
-    }
-}
-
-/// Whether `text` is `full`, the full name of a class of a `java` or `javax` package.
-fn is_jdk_full_name(full: &str, text: &str) -> bool {
-    text == full && (full.starts_with("java.") || full.starts_with("javax."))
-}
-
-/// Whether type `part` is a class, an alias, a package, an object, `this` or a constant, applied
-/// or not.
-pub fn is_concrete_part(u: &mut Universe, part: TypeId) -> bool {
-    let sym = match *u.ty(part) {
-        Type::Sym(_, s) => s,
-        Type::TypeRef(p, n) => match u.resolve(p, n, true) {
-            Some(s) => s,
-            None => return false,
-        },
-        Type::TermRef(p, n) => match u.resolve(p, n, false) {
-            Some(s) if matches!(u.symbol(s).kind, Kind::Package | Kind::Val) => s,
-            _ => return false,
-        },
-        Type::Applied(..) | Type::Package(_) | Type::This(_) | Type::NoPrefix => return true,
-        Type::Constant(..) | Type::Str(_) => return true,
-        _ => return false,
-    };
-    match u.symbol(sym).kind {
-        Kind::Class | Kind::Package => true,
-        Kind::Val => u.symbol(sym).flags.has(OBJECT),
-        Kind::Type => {
-            let info = u.info(sym);
-            !u.symbol(sym).flags.has(OPAQUE) && u.bounds(info).is_none()
-        }
-        _ => false,
     }
 }

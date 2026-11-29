@@ -5,7 +5,8 @@ import sbt.Keys._
 import sbt.internal.inc.ZincUtil
 
 /**
- * Compiles a project's main and test Scala sources with Scivolo's scivolo-jvm instead of dotty.
+ * Compiles a project's main and test Scala sources with Scivolo's scivolo-jvm instead of dotty, or
+ * with scivolo-js where sbt-scalajs compiles for Scala.js (dotty's `-scalajs`).
  * Zinc runs Scivolo through its own compiler bridge on the sources it invalidates, which reports
  * the classes' API hashes, dependencies and used names for Zinc's incremental compilation; the
  * option `--scivolo-stamp` changes with the distribution, and a changed option makes Zinc compile
@@ -41,7 +42,9 @@ object ScivoloPlugin extends AutoPlugin {
       (config / compile / compilers).value.withScalac(scalac)
     },
     config / compile / scalacOptions ++= {
-      val home = scivoloJvm(scivoloHome.value, scalaVersion.value).getParentFile.getParentFile
+      val scalaJs = (config / scalacOptions).value.contains(ScalaJsOption)
+      val program = if (scalaJs) "scivolo-js" else "scivolo-jvm"
+      val home = scivoloProgram(scivoloHome.value, scalaVersion.value, program).getParentFile.getParentFile
       Seq(
         s"--scivolo-home=$home",
         s"--scivolo-stamp=${Stamp.of(home)}",
@@ -50,18 +53,23 @@ object ScivoloPlugin extends AutoPlugin {
     }
   )
 
-  /** Determines scivolo-jvm of distribution `home`, refusing Scala versions Scivolo does not compile. */
-  private def scivoloJvm(home: Option[File], scalaVersion: String): File = {
+  /** dotty's option compiling for Scala.js, which sbt-scalajs sets. */
+  private val ScalaJsOption = "-scalajs"
+
+  /**
+   * Determines `program` of distribution `home`, refusing Scala versions Scivolo does not compile.
+   */
+  private def scivoloProgram(home: Option[File], scalaVersion: String, program: String): File = {
     if (!scalaVersion.startsWith(ScalaSeries)) {
       throw new MessageOnlyException(s"Scivolo compiles Scala ${ScalaSeries}x, not $scalaVersion")
     }
     val dir = home.getOrElse(
       throw new MessageOnlyException("No Scivolo distribution: set scivoloHome or SCIVOLO_HOME")
     )
-    val jvm = dir.getAbsoluteFile / "bin" / "scivolo-jvm"
-    if (!jvm.isFile) {
-      throw new MessageOnlyException(s"No Scivolo distribution at $dir: $jvm is missing")
+    val file = dir.getAbsoluteFile / "bin" / program
+    if (!file.isFile) {
+      throw new MessageOnlyException(s"No Scivolo distribution at $dir: $file is missing")
     }
-    jvm
+    file
   }
 }

@@ -1,7 +1,7 @@
 //! The records of what sbt's Zinc learns of a run's dependencies and API hashes.
 
 use super::{NAMES, Run, record};
-use jvmgen::ApiKind;
+use crate::ApiKind;
 use typer::sbt::ClassHashes;
 
 /// Writes the `dep`, `binary` and `use` records of the run.

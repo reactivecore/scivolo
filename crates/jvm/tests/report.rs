@@ -111,6 +111,21 @@ fn reports_type_errors_with_their_positions() {
 }
 
 #[test]
+fn reports_the_warnings_of_files_with_errors() {
+    let bad = "object Bad:\n  def f(): Int =\n    1\n    2\n  val n: Int = \"one\"\n";
+    let good = "object Good:\n  val m: Int = 1\n";
+    let alone: &[(&str, &str)] = &[("Bad.scala", bad)];
+    let beside: &[(&str, &str)] = &[("Bad.scala", bad), ("Good.scala", good)];
+    for (name, files) in [("warned-alone", alone), ("warned-beside", beside)] {
+        let (run, records, _, _) = report(name, &[], files);
+        assert!(!run.status.success());
+        let problems: Vec<(&str, &str)> =
+            records.iter().filter(|r| r[0] == "problem").map(|r| (r[1].as_str(), r[3].as_str())).collect();
+        assert_eq!(problems, [("warning", "3"), ("error", "5")], "{name}: {records:?}");
+    }
+}
+
+#[test]
 fn reports_syntax_errors_in_their_file_and_errors_of_later_typings() {
     let first = "object First:\n  val n: Int = 1\n";
     let broken = "object Broken:\n  val x =\n";

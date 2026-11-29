@@ -56,8 +56,11 @@ pub struct Body<'p> {
     pub null_values: HashSet<TNodeId>,
     /// The labeled blocks being generated whose `Null$` value is adapted after their end.
     pub null_labels: Vec<SymbolId>,
-    /// The operand being generated of a cast to an array type.
-    pub cast_operand: Option<TNodeId>,
+    /// The ends of the labeled blocks being generated of type `Nothing`.
+    pub nothing_ends: Vec<Label>,
+    /// The tree being generated that its context takes without a cast to its array type: the
+    /// operand of a cast to an array type, or a value taken as an `Object`.
+    pub uncast_array: Option<TNodeId>,
 }
 
 impl<'p> Body<'p> {
@@ -80,7 +83,8 @@ impl<'p> Body<'p> {
             sent_phantom: None,
             null_values: HashSet::new(),
             null_labels: Vec::new(),
-            cast_operand: None,
+            nothing_ends: Vec::new(),
+            uncast_array: None,
         }
     }
 

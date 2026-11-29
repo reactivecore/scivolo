@@ -26,7 +26,8 @@ impl Typer<'_> {
         }
         if let Some(t) = callee {
             let t = self.seq_of_repeated(t);
-            return Ok(Some(self.type_tree(t, self.ast.span(p).end_pos(), formal.is_some())));
+            let inferred = formal.is_some_and(|f| !matches!(self.u.ty(f), Type::Wildcard(_)));
+            return Ok(Some(self.type_tree(t, self.ast.span(p).end_pos(), inferred)));
         }
         let Some(formal) = formal else { return Ok(None) };
         let formal = self.zonk(formal);
@@ -43,6 +44,26 @@ impl Typer<'_> {
         };
         let formal = self.seq_of_repeated(formal);
         Ok(Some(self.type_tree(formal, self.ast.span(p).end_pos(), true)))
+    }
+
+    /// Replaces the wildcards in result type `t` of an expected function type by fresh type
+    /// variables within their bounds (dotty's `interpolateWildcards` in `decomposeProtoFunction`).
+    pub fn wildcards_interpolated(&mut self, t: TypeId) -> TypeId {
+        let mut vars = Vec::new();
+        let constraint = &mut self.constraint;
+        let mapped = self.u.map_type(t, &mut |u, part| {
+            let Type::Wildcard(bounds) = *u.ty(part) else { return None };
+            let var = constraint.fresh(u);
+            vars.push((var, bounds));
+            Some(var)
+        });
+        for (var, bounds) in vars {
+            if let Some((lo, hi)) = bounds.and_then(|b| self.u.bounds(b)) {
+                self.conforms(lo, var);
+                self.conforms(var, hi);
+            }
+        }
+        mapped
     }
 
     /// Translates repeated parameter type `T*` to `Seq[T]`, other types unchanged (dotty's

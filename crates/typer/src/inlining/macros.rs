@@ -46,8 +46,8 @@ pub struct MacroCall {
     pub span: Span,
     /// The span of the outermost inline call expanded (dotty's `Position.ofMacroExpansion`).
     pub expansion: Span,
-    /// The implicit searches of earlier runs of the expansion, with the arguments found.
-    pub searched: Vec<(Search, Option<TNodeId>)>,
+    /// The implicit searches of earlier runs of the expansion, with their answers.
+    pub searched: Vec<(Search, Answer)>,
     /// Whether it expands while the typer runs (dotty's `CompilationInfo.isWhileTyping`).
     pub while_typing: bool,
 }
@@ -60,6 +60,15 @@ pub struct Search {
     pub pt: TypeId,
     pub ignored: Vec<SymbolId>,
     pub locals: Vec<Vec<SymbolId>>,
+}
+
+/// The typer's answer to a macro's implicit search: the argument found, none fitting, or several
+/// fitting with none ranking above the others (dotty's `AmbiguousImplicits`).
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Answer {
+    Found(TNodeId),
+    Missing,
+    Ambiguous,
 }
 
 /// The call of `transform` of macro annotation `annotation`, a typed `new`, on `definition` and

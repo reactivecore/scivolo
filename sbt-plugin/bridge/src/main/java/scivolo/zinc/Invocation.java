@@ -14,11 +14,11 @@ import xsbti.PathBasedFile;
 import xsbti.VirtualFile;
 
 /**
- * The scivolo-jvm command line of a Zinc compile of the sources Zinc passes: Zinc's options, of
- * which the plugin's own name the distribution and the class path (with the output directory,
- * whose classes the sources not recompiled left) and source root become arguments, the SemanticDB
- * ones are dropped, the rest compiler options; Java sources are parsed for their declarations and
- * left to Zinc's javac.
+ * The scivolo-jvm command line of a Zinc compile of the sources Zinc passes, or the scivolo-js one
+ * under dotty's `-scalajs`: Zinc's options, of which the plugin's own name the distribution, and
+ * the class path (with the output directory, whose classes the sources not recompiled left) and
+ * source root become arguments, the SemanticDB ones are dropped, the rest compiler options; Java
+ * sources are parsed for their declarations and left to Zinc's javac.
  */
 final class Invocation {
   /** The option naming the Scivolo distribution, set by the plugin. */
@@ -30,9 +30,14 @@ final class Invocation {
   /** The option that changes with the distribution, set by the plugin. */
   static final String STAMP = "--scivolo-stamp=";
 
+  /** dotty's option compiling for Scala.js, set by sbt-scalajs. */
+  static final String SCALA_JS = "-scalajs";
+
   /** The names of the encoding Scivolo reads sources in. */
   private static final List<String> UTF_8 = Arrays.asList("utf-8", "utf8");
 
+  /** The name of the Scivolo program run, `scivolo-jvm` or `scivolo-js`. */
+  final String program;
   final List<String> command;
   final Path workingDirectory;
   /** The sources Zinc passed by their path as given to scivolo-jvm; the other listed ones lack. */
@@ -42,6 +47,7 @@ final class Invocation {
 
   private Invocation(
       List<String> command, Path workingDirectory, Map<String, VirtualFile> sources, boolean semanticdbDropped) {
+    this.program = Paths.get(command.get(0)).getFileName().toString();
     this.command = command;
     this.workingDirectory = workingDirectory;
     this.sources = sources;
@@ -55,6 +61,7 @@ final class Invocation {
     Path home = null;
     boolean semanticdb = false;
     boolean api = false;
+    boolean scalaJs = false;
     Path sourceRoot = Paths.get("").toAbsolutePath();
     List<String> classpath = new ArrayList<>();
     List<String> compilerOptions = new ArrayList<>();
@@ -66,6 +73,8 @@ final class Invocation {
         continue;
       } else if (o.equals(API)) {
         api = true;
+      } else if (o.equals(SCALA_JS)) {
+        scalaJs = true;
       } else if ((o.equals("-classpath") || o.equals("-cp")) && i + 1 < options.length) {
         classpath.add(options[++i]);
       } else if (o.equals("-sourceroot") && i + 1 < options.length) {
@@ -92,8 +101,12 @@ final class Invocation {
     }
 
     List<String> command = new ArrayList<>();
-    command.add(home.resolve("bin").resolve("scivolo-jvm").toString());
-    command.add("--no-javac");
+    command.add(home.resolve("bin").resolve(scalaJs ? "scivolo-js" : "scivolo-jvm").toString());
+    if (scalaJs) {
+      command.add("--dependency-classpath");
+    } else {
+      command.add("--no-javac");
+    }
     if (api) {
       command.add("--zinc-api");
     }
