@@ -376,6 +376,8 @@ fn literals_tuples_and_module_bridges_as_dotty_optimizes_them() {
         def boxed(n: Int): Box { type T = Int } = new Box { type T = Int }
         def refined = List(boxed(1), boxed(2))
         def first: Int = (8, 9)._1
+        inline def cat(xs: String*): String = xs.mkString(\"-\")
+        def spread(ss: Array[String]): String = cat(ss*)
     }";
     with_gen(source, |g, root| {
         assert_eq!(code(g, root, "iarray")[..3], [0x05, 0xbc, 0x0a]);
@@ -383,6 +385,8 @@ fn literals_tuples_and_module_bridges_as_dotty_optimizes_them() {
         assert_eq!(code(g, root, "refined")[0], 0xbb);
         let first = code(g, root, "first");
         assert_eq!((first.len(), first[11]), (15, 0xb6));
+        let spread = code(g, root, "spread");
+        assert!(spread.contains(&0xb6) && !spread.contains(&0xb9), "{spread:x?}");
         let Tree::DefDef { rhs: Some(bridge), .. } = *g.l.tpd.tree(definition(g, root, "Circle")) else {
             panic!("Circle has no body")
         };

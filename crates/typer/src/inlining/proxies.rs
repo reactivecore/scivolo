@@ -22,7 +22,7 @@ impl Expansion<'_, '_> {
         &mut self,
         p: SymbolId,
         formal: TypeId,
-        arg: TNodeId,
+        mut arg: TNodeId,
         skolem: Option<TypeId>,
     ) -> Result<TypeId, Unsupported> {
         let i = &mut *self.i;
@@ -37,7 +37,7 @@ impl Expansion<'_, '_> {
                 }
                 None => return Err(self.err("untyped repeated inline argument")),
             }
-            arg_tpe = seq;
+            (arg, arg_tpe) = i.spread_binding(arg, seq)?;
         }
         let by_name = i.u.by_name(formal).is_some();
         let inline = i.u.symbol(p).flags.has(INLINE) || i.is_inline_param_type(formal);
