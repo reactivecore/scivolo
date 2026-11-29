@@ -6,7 +6,6 @@
 use super::{Pt, Typer};
 use crate::ctx::{Ctx, Level};
 use crate::tpd::{TNodeId, Tree as T};
-use names::nme;
 use syntax::ast::flags::{PARAM_ACCESSOR, TYPE_PARAM};
 use syntax::ast::{NodeId, Span, Tree};
 use tasty::{Kind, SymbolId};
@@ -121,7 +120,9 @@ impl Typer<'_> {
             true => self.typed(s, Pt::Any, ctx),
             false => self.typed_self(s, self.self_def_ctx(cls, ctx, cctx)),
         });
-        self.complete_classes_on_self(cls);
+        if self.check_classes_on_self(cls) {
+            return self.error_tree(self.ast.span(id));
+        }
         let (body, dummy) = self.typed_template_stats(cls, &t.body, cctx);
         let body = [self.bean_accessors(&body, cctx), body].concat();
         let mut body = self.with_inline_members(cls, body, cctx);
@@ -180,24 +181,5 @@ impl Typer<'_> {
         let name = format!("<local {}>", self.u.symbol(owner).name);
         crate::special::entered(self.u, owner, &name, Kind::Val)
             .unwrap_or_else(|| self.syms.define(self.u, &name, Kind::Val, owner, syntax::ast::flags::EMPTY))
-    }
-
-    /// Whether script class `c` may have members its declarations lack: one its self type
-    /// declares, or one an export clause in it defines, or would if it were not refused.
-    pub fn has_undeclared_members(&self, c: SymbolId) -> bool {
-        let tree = self.syms.def_trees.get(&c).filter(|&t| self.syms.by_tree.get(t) == Some(&c));
-        let Some(&tree) = tree else { return false };
-        let Tree::TypeDef { rhs, .. } = *self.ast.tree(tree) else { return false };
-        let Tree::Template { self_, .. } = *self.ast.tree(rhs) else { return false };
-        self_.is_some_and(|s| !self.is_module_self(c, s))
-            || self.ast.exists_subtree(rhs, &|ast, n| matches!(ast.tree(n), Tree::Export { .. }))
-    }
-
-    /// Whether self definition `s` of class `cls` is the `_: O.type` desugaring gives an object's
-    /// class.
-    fn is_module_self(&self, cls: SymbolId, s: NodeId) -> bool {
-        self.u.is_module_class(cls)
-            && matches!(*self.ast.tree(s), Tree::ValDef { name, tpt, .. }
-                if self.text(name.name) == nme::WILDCARD && matches!(self.ast.tree(tpt), Tree::SingletonTypeTree { .. }))
     }
 }

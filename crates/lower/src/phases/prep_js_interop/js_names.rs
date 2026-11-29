@@ -3,8 +3,8 @@
 //! The checks of `@JSName` annotations (dotty's `checkJSNameAnnots`, `checkJSNameArgument`) and
 //! of the compiler's internal annotations.
 
-use super::load_spec_args::{LoadSpecValue, annotations_of};
-use super::{JS_NAME, is_js_type};
+use super::load_spec_args::{LoadSpecArg, LoadSpecValue, annotations_of};
+use super::{JS_NAME, JS_NATIVE, is_js_type};
 use crate::Lower;
 use crate::symbols::has;
 use tasty::SymbolId;
@@ -13,6 +13,8 @@ use tasty::tags::{PRIVATE, PROTECTED};
 
 /// The annotations the compiler adds, which user code may not write.
 const INTERNAL_ANNOTATIONS: [&str; 3] = [EXPOSED_JS_MEMBER, JS_TYPE, JS_OPTIONAL];
+/// dotty's warning on a `@JSName` naming a `js.Symbol` of the annotated member's own JS type.
+const SAME_OBJECT: &str = "This symbol is defined in the same object as the annotation's target. This will cause a stackoverflow at runtime";
 
 /// Reports each compiler internal annotation written on definition `s`, at it (dotty's
 /// `checkInternalAnnotations`).
@@ -28,7 +30,8 @@ pub fn check_internal(l: &mut Lower, s: SymbolId) {
 
 /// Checks the `@JSName` annotations of definition `s`, each error at its annotation: the first
 /// only on a public member of a JS type that is not a trait, with a literal string or a static
-/// stable `js.Symbol`; no second one.
+/// stable `js.Symbol`; no second one. Records the `js.Symbol` of the first for the backend, and
+/// warns of one defined in the same non-native JS type as `s` (dotty's `checkJSNameArgument`).
 pub fn check(l: &mut Lower, s: SymbolId) {
     let annots = annotations_of(l, s, &[JS_NAME]);
     let Some(((_, first), duplicates)) = annots.split_first() else { return };
@@ -54,10 +57,21 @@ pub fn check(l: &mut Lower, s: SymbolId) {
                     "A js.Symbol argument to JSName must be a static, stable identifier",
                 );
             }
-            _ => {}
+            _ => symbol_name(l, s, owner, arg),
         }
     }
     for (_, duplicate) in duplicates {
         l.report_error(duplicate.span, "Duplicate @JSName annotation.");
+    }
+}
+
+/// Records static stable `js.Symbol` `arg` as the JS name of member `s` of JS type `owner`; warns
+/// at it where it is a member of `owner` and `owner` is not native.
+fn symbol_name(l: &mut Lower, s: SymbolId, owner: SymbolId, arg: &LoadSpecArg) {
+    let Some(sym) = arg.sym else { return };
+    l.js_name_symbols.insert(s, sym);
+    if !l.u.is_annotated(owner, JS_NATIVE) && l.u.symbol(sym).owner == Some(owner) {
+        let at = arg.span;
+        l.warnings.warning_at(at.start(), at.end(), at.point(), SAME_OBJECT);
     }
 }

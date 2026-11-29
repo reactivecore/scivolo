@@ -1,6 +1,6 @@
 //! Several source files through the whole frontend as one unit, each referring to the others.
 
-use crate::attributed::{Attributed, at_point, file_at, refusal, type_errors};
+use crate::attributed::{Attributed, at_point, file_at, refusal, type_errors, warnings_of};
 use crate::output::Pickles;
 use crate::{NirFile, Refusal};
 use std::time::Duration;
@@ -71,6 +71,7 @@ pub fn compile_attributed<R>(
     let (mut names, mut ast) = (Names::default(), Ast::default());
     let mut fresh = FreshNames::default();
     let (mut units, mut syntax_errors) = (Vec::new(), Vec::new());
+    let mut parsed = Diagnostics::default();
     for (i, &(base, source)) in sources.files().iter().enumerate() {
         let mark = ast.mark();
         let mut p = Parser::new(source, &mut names, cfg);
@@ -82,8 +83,12 @@ pub fn compile_attributed<R>(
         if p.s.diags.has_errors() {
             let what = format!("syntax errors in {}", source.name);
             let mut refusal = refusal(&what, &p.s.diags, &Sources::one(source));
-            refusal.diags.items.iter_mut().for_each(|d| d.moved(|o| o + base));
+            let moved = refusal.diags.items.iter_mut().chain(&mut refusal.warnings.items);
+            moved.for_each(|d| d.moved(|o| o + base));
             syntax_errors.push(Attributed { refusal, files: vec![i] });
+        } else {
+            p.s.diags.items.iter_mut().for_each(|d| d.moved(|o| o + base));
+            parsed.items.append(&mut p.s.diags.items);
         }
         p.fresh.uniques.shift(base);
         fresh.include(i, &p.fresh);
@@ -115,14 +120,20 @@ pub fn compile_attributed<R>(
             };
             let attributed = all.into_iter().map(|(at, what)| {
                 let what = format!("the typer does not support {what}{}", at_point(&sources, at));
-                Attributed { refusal: refused(what), files: file_at(&sources, at) }
+                let refusal = Refusal { warnings: warnings_of(&parsed), ..refused(what) };
+                Attributed { refusal, files: file_at(&sources, at) }
             });
             let mut attributed: Vec<Attributed> = attributed.collect();
-            attributed.extend(type_errors(&std::mem::take(&mut typer.errors), &sources));
+            typer.errors.preceded_by(&parsed);
+            attributed.extend(type_errors(&typer.errors, &sources));
             return Err(attributed);
         }
-        Err(Fallback::Errors(diags)) => return Err(type_errors(&diags, &sources)),
+        Err(Fallback::Errors(mut diags)) => {
+            diags.preceded_by(&parsed);
+            return Err(type_errors(&diags, &sources));
+        }
     };
+    typed.diags.preceded_by(&parsed);
     let located = Sources::new(files).map_err(|e| whole(refused(e)))?;
     let cfgs: Vec<Config> = match units.is_empty() {
         true => vec![cfg],
@@ -158,7 +169,8 @@ pub fn compile_attributed<R>(
             _ => "the lowering",
         };
         let what = format!("{stage} does not support {}{}", e.what, at_point(&located, e.at));
-        vec![Attributed { refusal: refused(what), files: file_at(&located, e.at) }]
+        let refusal = Refusal { warnings: warnings_of(&typed.diags), ..refused(what) };
+        vec![Attributed { refusal, files: file_at(&located, e.at) }]
     })?;
     Ok((out, typed.diags))
 }
@@ -170,5 +182,5 @@ fn copy(f: &SourceFile) -> SourceFile {
 }
 
 fn refused(what: String) -> Refusal {
-    Refusal { what, diags: Diagnostics::default() }
+    Refusal::new(what)
 }

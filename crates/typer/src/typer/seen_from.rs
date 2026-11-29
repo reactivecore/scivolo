@@ -31,7 +31,9 @@ impl Typer<'_> {
         }
         let (prefix, s) = self.u.sym_ref(fun_tpe)?;
         self.complete(s);
-        let seen_from_prefix = prefix.filter(|&p| self.u.package_of(p).is_none());
+        let owner = self.u.symbol(s).owner.filter(|&o| self.u.is_class(o) && !self.u.is_module_class(o));
+        let inherited = owner.is_some_and(|o| self.u.symbol(o).kind != Kind::Package);
+        let seen_from_prefix = prefix.filter(|&p| inherited || self.u.package_of(p).is_none());
         let seen_from_prefix = seen_from_prefix.map(|p| self.aliased_object(p));
         let seen_from_prefix = seen_from_prefix.map(|p| self.qual_skolem(p, s));
         let info = match seen_from_prefix {

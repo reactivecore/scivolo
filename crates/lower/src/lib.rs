@@ -171,6 +171,8 @@ pub struct Lower<'a> {
     local_names: FxHashMap<SymbolId, String>,
     /// The local classes renamed when lifted, each with the class it was lifted into.
     lifted_owners: FxHashMap<SymbolId, SymbolId>,
+    /// The classes of local objects lifted out of blocks, no longer objects.
+    lifted_objects: FxHashSet<SymbolId>,
     /// The `while` loops without a condition (dotty's `WhileDo(EmptyTree, _)`) that phases made.
     endless_loops: FxHashSet<TNodeId>,
     /// The type quotes `Splicing` gave the tags of types of their quote, pickled even when
@@ -195,6 +197,8 @@ pub struct Lower<'a> {
     jdk_forwarded: FxHashMap<SymbolId, SymbolId>,
     /// The JS class whose value each field `ExplicitJSClasses` made in a JS type holds.
     pub js_class_fields: FxHashMap<SymbolId, SymbolId>,
+    /// The `js.Symbol` value each member's `@JSName` names, as `PrepJSInterop` read it.
+    pub js_name_symbols: FxHashMap<SymbolId, SymbolId>,
     /// The span of each getter's right-hand side as `Getters` made it, its point at its start.
     getter_rhs: FxHashMap<SymbolId, Span>,
     /// The given aliases `UncacheGivenAliases` made methods, lazy values again once lowered.
@@ -262,6 +266,8 @@ pub struct Lower<'a> {
     /// The object classes `FirstTransform` moved after their companion classes, with their spans
     /// and the end of that class.
     moved_classes: Vec<(SymbolId, Span, syntax::source::Offset)>,
+    /// The packages whose top-level definitions dotty's `Desugar` moves into a package object.
+    package_layouts: Vec<phases::package_order::PackageLayout>,
     /// `-Yexplicit-nulls`.
     explicit_nulls: bool,
     /// Not `-Xmixin-force-forwarders:false`.
@@ -434,6 +440,7 @@ impl<'a> Lower<'a> {
             local_classes: FxHashMap::default(),
             local_names: FxHashMap::default(),
             lifted_owners: FxHashMap::default(),
+            lifted_objects: FxHashSet::default(),
             explicit_casts: FxHashSet::default(),
             null_casts: FxHashSet::default(),
             boxed_types: FxHashSet::default(),
@@ -448,6 +455,7 @@ impl<'a> Lower<'a> {
             forwarded: FxHashMap::default(),
             jdk_forwarded: FxHashMap::default(),
             js_class_fields: FxHashMap::default(),
+            js_name_symbols: FxHashMap::default(),
             getter_rhs: FxHashMap::default(),
             uncached_givens: Vec::new(),
             outers: FxHashMap::default(),
@@ -476,6 +484,7 @@ impl<'a> Lower<'a> {
             tail_vars: FxHashMap::default(),
             tail_locals: FxHashSet::default(),
             moved_classes: Vec::new(),
+            package_layouts: Vec::new(),
             explicit_nulls: false,
             force_forwarders: true,
             compact_annotations: Vec::new(),

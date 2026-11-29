@@ -48,6 +48,12 @@ impl Typer<'_> {
         (parent, ctx)
     }
 
+    /// Whether `class` is the refinement class of a polymorphic function type.
+    pub fn is_poly_function_refinement(&mut self, class: SymbolId) -> bool {
+        self.u.symbol(class).name == names::nme::REFINE_CLASS
+            && self.u.parents(class).into_iter().any(|p| self.u.is_class_named(p, crate::defn::POLY_FUNCTION))
+    }
+
     /// Whether `info` of refinement member `sym` is an alias referring to `sym`.
     pub fn aliases_itself(&mut self, sym: SymbolId, info: TypeId) -> bool {
         let Some(a) = self.u.type_alias(info) else { return false };

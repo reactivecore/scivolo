@@ -12,7 +12,7 @@ use crate::definitions::{
 };
 use crate::{Lower, Result, unsupported};
 use names::{name_kinds, nme};
-use rustc_hash::FxHashSet;
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::ops::ControlFlow;
 use syntax::ast::Span;
 use tasty::{SymbolId, TypeId};
@@ -25,12 +25,12 @@ pub fn transform(l: &mut Lower, td: TNodeId, inits: &FxHashSet<SymbolId>) -> Res
     if l.tpd.sym(td).is_some_and(|c| behaves_as_scala2(l, c)) {
         return Ok(());
     }
-    let (mut result, mut specialized) = (Ok(()), FxHashSet::default());
+    let (mut result, mut specialized) = (Ok(()), FxHashMap::default());
     walk_class_up(l, td, &mut |_, _, _| Walk::Children, &mut |l, t, _| {
         let s = &mut specialized;
         let done = match *l.tpd.tree(t) {
             Tree::Apply { fun, .. } => creation(l, t, fun, inits, s),
-            Tree::Select { qualifier, .. } => selection(l, t, qualifier),
+            Tree::Select { qualifier, .. } => selection(l, t, qualifier, s),
             Tree::Block { expr, .. } => retype(l, t, &[expr], s),
             Tree::If { thenp, elsep, .. } => retype(l, t, &[thenp, elsep], s),
             _ => Ok(()),
@@ -73,13 +73,13 @@ fn tags(l: &mut Lower, elems: &[TypeId]) -> Option<String> {
 
 /// Makes `t`, `fun(args)`, create the specialized tuple class if `fun` is the `apply` or
 /// constructor of `Tuple1` or `Tuple2` applied to specialized element types and `t` is
-/// elideable.
+/// elideable; records its type before in `specialized`.
 fn creation(
     l: &mut Lower,
     t: TNodeId,
     fun: TNodeId,
     inits: &FxHashSet<SymbolId>,
-    specialized: &mut FxHashSet<TNodeId>,
+    specialized: &mut FxHashMap<TNodeId, TypeId>,
 ) -> Result<()> {
     let Tree::TypeApply { fun: name_tree, args: targs } = *l.tpd.tree(fun) else { return Ok(()) };
     if !matches!(l.tpd.tree(name_tree), Tree::Ident { .. } | Tree::Select { .. }) {
@@ -99,38 +99,45 @@ fn creation(
     let new = l.new_(class, Span::NONE);
     let select = l.select(new, ctor, Span::NONE);
     let Tree::Apply { args, .. } = *l.tpd.tree(t) else { unreachable!("an application") };
-    let tpe = l.tpd.tpe(new);
+    let (tpe, original) = (l.tpd.tpe(new), l.tpd.tpe(t));
     let node = l.tpd.get_mut(t);
     (node.tree, node.tpe) = (Tree::Apply { fun: select, args }, Some(tpe));
-    specialized.insert(t);
+    specialized.insert(t, original);
     Ok(())
 }
 
 /// Gives `t`, a block or `if` all of whose `results` create one specialized tuple class, that
-/// class's type.
+/// class's type; records its type before in `specialized`.
 fn retype(
     l: &mut Lower,
     t: TNodeId,
     results: &[TNodeId],
-    specialized: &mut FxHashSet<TNodeId>,
+    specialized: &mut FxHashMap<TNodeId, TypeId>,
 ) -> Result<()> {
     let tpes: Vec<TypeId> = results.iter().map(|&r| l.tpd.tpe(r)).collect();
-    if results.iter().all(|r| specialized.contains(r)) && tpes.windows(2).all(|w| w[0] == w[1]) {
+    if results.iter().all(|r| specialized.contains_key(r)) && tpes.windows(2).all(|w| w[0] == w[1]) {
+        let original = l.tpd.tpe(t);
         l.tpd.get_mut(t).tpe = Some(tpes[0]);
-        specialized.insert(t);
+        specialized.insert(t, original);
     }
     Ok(())
 }
 
 /// Makes `t`, `qual._1` or `qual._2` of a specialized tuple type, select the specialized
-/// accessor.
-fn selection(l: &mut Lower, t: TNodeId, qual: TNodeId) -> Result<()> {
+/// accessor; a `qual` in `specialized` by the tuple type it had (dotty keeps the creation's type).
+fn selection(
+    l: &mut Lower,
+    t: TNodeId,
+    qual: TNodeId,
+    specialized: &FxHashMap<TNodeId, TypeId>,
+) -> Result<()> {
     let Some(s) = l.tpd.sym(t) else { return Ok(()) };
     let field = l.u.symbol(s).name.clone();
     if field != nme::SELECTOR_1 && field != nme::SELECTOR_2 {
         return Ok(());
     }
-    let tpe = l.u.widen(l.tpd.tpe(qual));
+    let tpe = specialized.get(&qual).copied().unwrap_or_else(|| l.tpd.tpe(qual));
+    let tpe = l.u.widen(tpe);
     let tpe = l.u.dealias(tpe);
     let Some((tycon, elems)) = l.u.applied(tpe).map(|(c, a)| (c, a.to_vec())) else { return Ok(()) };
     let Some(class) = l.u.class_symbol(tycon) else { return Ok(()) };

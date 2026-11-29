@@ -6,6 +6,7 @@
 
 use super::hash_order::{case_class_hash, hash_map_order, string_hash};
 use super::js_exports::Members;
+use super::js_names::JsName;
 use super::{Gen, ir};
 use lower::{JS_EXPORT_STATIC, Result, annotations_of};
 use sjsir::{
@@ -100,8 +101,10 @@ impl Gen<'_, '_> {
                 out.fields.push(AnyFieldDef::JsField(JsFieldDef { flags, name, ftpe, pos }));
                 Ok(None)
             } else if self.is_js_property(first) {
+                let name = JsName::Literal(name);
                 self.gen_export_property(&name, &alts, true).map(|p| Some(JsMethodPropDef::Property(p)))
             } else {
+                let name = JsName::Literal(name);
                 self.gen_export_method(&name, &alts, true).map(|m| Some(JsMethodPropDef::Method(m)))
             };
             self.locals = outer;

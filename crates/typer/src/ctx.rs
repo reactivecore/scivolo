@@ -59,6 +59,9 @@ impl Mode {
     pub const PROXY_CLASS: Mode = Mode(262144);
     /// The lookup of a name applied to arguments, `C(...)` (dotty's `FunOrPolyProto`).
     pub const APPLIED_NAME: Mode = Mode(524288);
+    /// The constructor call of an applied constructor type `C(x)`, which only gives its type and
+    /// is gone before erasure checks its references.
+    pub const CONSTRUCTOR_TYPE: Mode = Mode(1048576);
 
     pub fn is(self, m: Mode) -> bool {
         self.0 & m.0 != 0

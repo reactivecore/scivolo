@@ -3,6 +3,7 @@
 //   compiler/src/dotty/tools/dotc/core/Types.scala
 //! Members as a subclass of their owner overrides them.
 
+use super::widen::MAX_STEPS;
 use super::{Type, TypeId};
 use crate::tags::PRIVATE;
 use crate::{ANY, Kind, NOTHING, SymbolId, Universe};
@@ -10,17 +11,34 @@ use crate::{ANY, Kind, NOTHING, SymbolId, Universe};
 impl Universe {
     /// The alias or class by which the class of term `prefix`'s type as seen from its own prefix,
     /// or of `prefix` a `this`, overrides abstract type member `s`, seen from `prefix`: the first
-    /// of `overriders` that is one.
+    /// of `overriders` that is one; `None` where the parts of an intersection `B & C` override
+    /// `s` by different ones.
     pub fn overriding_alias(&mut self, prefix: TypeId, s: SymbolId) -> Option<TypeId> {
-        for (m, owner) in self.overriders(prefix, s) {
-            if self.symbol(m).kind == Kind::Class {
-                return Some(self.intern_type(Type::Sym(Some(prefix), m)));
-            }
-            if let Some(alias) = self.alias_of(m) {
-                return Some(self.as_seen_from(alias, prefix, owner));
+        match self.part_aliases(prefix, s)[..] {
+            [alias] => Some(alias),
+            _ => None,
+        }
+    }
+
+    /// Finds, for each class `overriding_classes` gives, the first alias or class among its
+    /// overriders of `s`, seen from `prefix`, without repeating one.
+    fn part_aliases(&mut self, prefix: TypeId, s: SymbolId) -> Vec<TypeId> {
+        let mut found = Vec::new();
+        for part in self.overriders_by_part(prefix, s) {
+            for (m, owner) in part {
+                let alias = match self.symbol(m).kind {
+                    Kind::Class => Some(self.intern_type(Type::Sym(Some(prefix), m))),
+                    _ => self.alias_of(m).map(|alias| self.as_seen_from(alias, prefix, owner)),
+                };
+                if let Some(alias) = alias {
+                    if !found.contains(&alias) {
+                        found.push(alias);
+                    }
+                    break;
+                }
             }
         }
-        None
+        found
     }
 
     /// Determines the value or abstract type a reference to `s` means on its new prefix `q`
@@ -47,19 +65,30 @@ impl Universe {
     /// members named alike): `Lambda` as the upper bound of `binder`'s type `BT` in
     /// `class ParamRef extends BoundType { type BT <: Lambda }`, `CharSequence & Comparable[String]`
     /// for `T` in `abstract class E extends B with C` of a `B` with `type T <: CharSequence` and
-    /// a `C` with `type T <: Comparable[String]`. `None` without an overrider, or if one is an
-    /// alias or a class.
+    /// a `C` with `type T <: Comparable[String]`; `Int | String .. Int & String` for `T` of
+    /// `B & C` with `type T = Int` in `B` and `type T = String` in `C`. `None` without an
+    /// overrider, or if one is an alias or a class and `overriding_alias` gives it.
     pub fn overriding_bounds(&mut self, prefix: TypeId, s: SymbolId) -> Option<TypeId> {
         let overriders = self.overriders(prefix, s);
-        if overriders.is_empty() {
+        let aliases = self.part_aliases(prefix, s);
+        if overriders.is_empty() || aliases.len() == 1 {
             return None;
         }
         let mut met = self.symbol(s).owner.and_then(|base| self.bounds_seen_from(s, base, prefix));
-        for (m, owner) in overriders {
-            if self.symbol(m).kind != Kind::Type {
-                return None;
-            }
-            let (lo, hi) = self.bounds_seen_from(m, owner, prefix)?;
+        let abstract_bounds = overriders.into_iter().map(|(m, owner)| match self.symbol(m).kind {
+            Kind::Type => self.bounds_seen_from(m, owner, prefix),
+            _ => None,
+        });
+        let abstract_bounds: Vec<Option<(TypeId, TypeId)>> = abstract_bounds.collect();
+        let points = aliases.iter().map(|&a| Some((a, a)));
+        let conflicting = !aliases.is_empty();
+        for bounds in abstract_bounds.into_iter().chain(points) {
+            let Some((lo, hi)) = bounds else {
+                match conflicting {
+                    true => continue,
+                    false => return None,
+                }
+            };
             met = Some(match met {
                 Some((lo2, hi2)) => {
                     (self.met_side(lo2, lo, NOTHING, false), self.met_side(hi2, hi, ANY, true))
@@ -106,48 +135,85 @@ impl Universe {
 
     /// Finds the type members and classes named as abstract type member `s` that the class of
     /// `prefix`'s type and its base classes declare, other than `s` and those of `s`'s owner's
-    /// base classes, with their owners, in linearization order.
+    /// base classes, with their owners, in linearization order; for an intersection
+    /// `B[Int] & C`, those of `B` and then those of `C` (dotty's `AndType` member lookup).
     pub fn overriders(&mut self, prefix: TypeId, s: SymbolId) -> Vec<(SymbolId, SymbolId)> {
-        let Some((cls, base)) = self.overriding_class(prefix, s) else { return Vec::new() };
-        let name = self.interned_name(s);
-        let mut found = Vec::new();
-        for c in self.linearization(cls) {
-            if self.derives_from(base, c) {
-                continue;
-            }
-            for m in self.decl(c, name).unwrap_or_default() {
-                let private = c != cls && self.symbol(m).flags.has(PRIVATE);
-                if !private && matches!(self.symbol(m).kind, Kind::Type | Kind::Class) {
-                    found.push((m, c));
-                }
+        let mut found: Vec<(SymbolId, SymbolId)> = Vec::new();
+        for (m, c) in self.overriders_by_part(prefix, s).into_iter().flatten() {
+            if found.iter().all(|&(f, _)| f != m) {
+                found.push((m, c));
             }
         }
         found
     }
 
-    /// The class of term `prefix`'s type, of `prefix` a `this`, or of type `prefix` (the prefix
-    /// of a projection `C#T` or of a member of an unstable receiver), through aliases and upper
-    /// bounds, if it is a proper subclass of type member `s`'s owner, and that owner.
-    fn overriding_class(&mut self, prefix: TypeId, s: SymbolId) -> Option<(SymbolId, SymbolId)> {
-        if self.symbol(s).kind != Kind::Type {
-            return None;
+    /// Finds `overriders` of `s` in each class `overriding_classes` gives, one list per class.
+    fn overriders_by_part(&mut self, prefix: TypeId, s: SymbolId) -> Vec<Vec<(SymbolId, SymbolId)>> {
+        let Some(base) = self.symbol(s).owner else { return Vec::new() };
+        let name = self.interned_name(s);
+        let mut parts = Vec::new();
+        for cls in self.overriding_classes(prefix, s) {
+            let mut found = Vec::new();
+            for c in self.linearization(cls) {
+                if self.derives_from(base, c) {
+                    continue;
+                }
+                for m in self.decl(c, name).unwrap_or_default() {
+                    let private = c != cls && self.symbol(m).flags.has(PRIVATE);
+                    if !private && matches!(self.symbol(m).kind, Kind::Type | Kind::Class) {
+                        found.push((m, c));
+                    }
+                }
+            }
+            parts.push(found);
         }
+        parts
+    }
+
+    /// The classes of term `prefix`'s type, of `prefix` a `this`, or of type `prefix` (the prefix
+    /// of a projection `C#T` or of a member of an unstable receiver), through aliases, singleton
+    /// types (`l.tail` with `tail: E`, `type E = Empty.type`), upper bounds and the parts of
+    /// intersections, that are proper subclasses of type member `s`'s owner.
+    fn overriding_classes(&mut self, prefix: TypeId, s: SymbolId) -> Vec<SymbolId> {
+        let (Kind::Type, Some(base)) = (self.symbol(s).kind, self.symbol(s).owner) else { return Vec::new() };
         let declared = match *self.ty(prefix) {
             Type::Sym(p, term) if self.symbol(term).kind.is_term() => self.term_type(p, term),
             Type::TermRef(p, _) => {
-                let term = self.resolve_ref(prefix)?;
+                let Some(term) = self.resolve_ref(prefix) else { return Vec::new() };
                 self.term_type(Some(p), term)
             }
             Type::This(c) => c,
             _ => prefix,
         };
-        let base = self.symbol(s).owner?;
-        let widened = self.widen(declared);
-        let mut declared = self.dealias(widened);
-        while let Type::Refined(parent, ..) | Type::Rec(_, parent) = *self.ty(declared) {
-            declared = self.dealias(parent);
+
+        let (mut parts, mut classes) = (vec![declared], Vec::new());
+        while let Some(part) = parts.pop() {
+            let mut part = self.widened_dealiased(part);
+            while let Type::Refined(parent, ..) | Type::Rec(_, parent) = *self.ty(part) {
+                part = self.widened_dealiased(parent);
+            }
+            if let Type::And(l, r) = *self.ty(part) {
+                parts.extend([r, l]);
+                continue;
+            }
+            let cls = self.class_symbol(part).filter(|&c| c != base && self.derives_from(c, base));
+            if let Some(cls) = cls.filter(|c| !classes.contains(c)) {
+                classes.push(cls);
+            }
         }
-        let cls = self.class_symbol(declared).filter(|&c| c != base && self.derives_from(c, base))?;
-        Some((cls, base))
+        classes
+    }
+
+    /// Widens and dealiases `t` until neither changes it, at most `MAX_STEPS` times.
+    fn widened_dealiased(&mut self, mut t: TypeId) -> TypeId {
+        for _ in 0..MAX_STEPS {
+            let widened = self.widen(t);
+            let next = self.dealias(widened);
+            if next == t {
+                break;
+            }
+            t = next;
+        }
+        t
     }
 }

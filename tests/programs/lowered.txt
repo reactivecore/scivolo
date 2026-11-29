@@ -111,6 +111,7 @@ bynameimplicits
 inlinemembers
 subcases
 typetests3
+typetests4
 localgenerics
 outerpatterns
 innerctors
@@ -263,3 +264,7 @@ narrowedthis
 selfsuper
 mixinlazyfence
 getclasstypevar
+localobjectlazy
+shapelessgeneric
+localclassnames
+localcompanionlazy

@@ -9,7 +9,8 @@ use crate::tags::{INLINE, MUTABLE, OPAQUE};
 use crate::types::{Type, TypeId};
 
 impl Universe {
-    /// `t`, a type in class `owner`, as seen from `prefix`, from its `this` for a `super`: the
+    /// `t`, a type in class `owner`, as seen from `prefix`, from its `this` for a `super`, from its
+    /// package object for a package whose package object derives from `owner`: the
     /// `this` of `owner`, of its base classes and of its enclosing classes replaced by `prefix`
     /// or the prefix `prefix` gives them, the type parameters of `owner` by the arguments
     /// `prefix` gives them, one a wildcard by the parameter selected on `prefix` (dotty's
@@ -23,7 +24,13 @@ impl Universe {
         }
         let prefix = match *self.ty(prefix) {
             Type::Super(this, _) => this,
-            _ => prefix,
+            Type::This(p) if let Some(pkg) = self.package_of(p) => {
+                self.package_object_ref(p, pkg, owner).unwrap_or(prefix)
+            }
+            _ => match self.package_of(prefix) {
+                Some(pkg) => self.package_object_ref(prefix, pkg, owner).unwrap_or(prefix),
+                None => prefix,
+            },
         };
         let mut merged = Vec::new();
         let seen = self.map_type_and_kept_sets(t, &mut |u, x| match *u.ty(x) {
@@ -122,11 +129,8 @@ impl Universe {
         if self.derives_from(this_cls, cls) && (open_var || self.base_type(widened, this_cls).is_some()) {
             return Some(pre);
         }
-        if let Type::Package(pkg) = pre_kind
-            && self.symbol(this_cls).kind != Kind::Package
-        {
-            let module = self.package_module(pkg)?;
-            let object = self.intern_type(Type::Sym(Some(pre), module));
+        if let Type::Package(pkg) = pre_kind {
+            let object = self.package_object_ref(pre, pkg, this_cls)?;
             return self.this_seen_from(object, cls, this_cls, depth);
         }
         if matches!(pre_kind, Type::PackageName(_)) || self.package_of(pre).is_some() {
@@ -136,6 +140,14 @@ impl Universe {
         let outer = self.normalized_prefix(base)?;
         let owner = self.symbol(cls).owner?;
         self.this_seen_from(outer, owner, this_cls, depth)
+    }
+
+    /// Determines the reference to the package object of package `pre` (`pkg`) if its class
+    /// derives from `cls`.
+    fn package_object_ref(&mut self, pre: TypeId, pkg: SymbolId, cls: SymbolId) -> Option<TypeId> {
+        let module = self.package_module(pkg)?;
+        let class = self.module_class(module)?;
+        self.derives_from(class, cls).then(|| self.intern_type(Type::Sym(Some(pre), module)))
     }
 
     /// The prefix of class type `t`, through applications.

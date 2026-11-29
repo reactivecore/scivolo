@@ -36,6 +36,8 @@ COMPILED = {"passed", "wrong output", "crashed", "timeout", "link failed"}
 LINKED = {"passed", "wrong output", "crashed", "timeout"}
 GROUPED = ["link failed", "crashed", "js refused", "lowering refused", "typer refused", "frontend crashed"]
 TOP = 25
+# The scala-js-cli scala-cli 1.14.0 loads for `--js`: it finds none of 1.23.0.
+SCALAJS_CLI = "1.22.0"
 
 
 def run(cmd, cwd=ROOT, timeout=TIMEOUT):
@@ -55,7 +57,8 @@ def compile_(name, out):
     """None once scivolo-js compiled program `name` into `out`, else its outcome and detail."""
     shutil.rmtree(out, ignore_errors=True)
     files = sorted(str(f.relative_to(ROOT)) for f in (PROGRAMS / name).glob("*.scala"))
-    code, _, err = run([str(SCIVOLO_JS), "-d", str(out), *files])
+    map_uris = f"--scalac-option=-scalajs-mapSourceURI:file://{ROOT}/"
+    code, _, err = run([str(SCIVOLO_JS), map_uris, "-d", str(out), *files])
     if code is None:
         return "frontend crashed", "timeout"
     if code == 0:
@@ -121,7 +124,7 @@ def dotty_ir(name, jars):
     """The directory of dotty's Scala.js IR of program `name`, else why dotty did not compile it."""
     files = sorted(str(f.relative_to(ROOT)) for f in (PROGRAMS / name).glob("*.scala"))
     version = next(m[1] for j in jars if (m := re.search(r"javalib-([\d.]+)\.jar$", j)))
-    options = ["-S", "3.9.0", "--js", "--js-version", version, "-O", f"-scalajs-mapSourceURI:file://{ROOT}/"]
+    options = ["-S", "3.9.0", "--js", "--js-version", version, "--js-cli-version", SCALAJS_CLI, "-O", f"-scalajs-mapSourceURI:file://{ROOT}/"]
     digest = hashlib.sha256("\0".join(options + files).encode()
                             + b"".join((ROOT / f).read_bytes() for f in files)).hexdigest()
     base = WORK / "programs" / name

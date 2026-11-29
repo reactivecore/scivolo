@@ -33,10 +33,14 @@ pub fn not_given_arg(ty: &mut TypeOps<'_>, pt: TypeId) -> Option<TypeId> {
 }
 
 impl ImplicitSearch {
-    /// `NotGiven.value` if no implicit argument of type `negated` exists.
+    /// `NotGiven.value` if no implicit argument of type `negated` exists; for `negated` with type
+    /// variables, no `NotGiven` if one is found under the constraint, else refused.
     pub fn not_given(&self, t: &mut Typer<'_>, negated: TypeId) -> Result<TNodeId, &'static str> {
         if !t.types().is_fully_defined(negated) {
-            return Err("NotGiven of a type with type variables");
+            return match t.implicit_exists(negated, self.at, self.ctx, self.depth + 1)? {
+                true => Err("no implicit argument"),
+                false => Err("NotGiven of a type with type variables"),
+            };
         }
         for part in t.types().type_parts(negated) {
             let Some(class) = t.u.class_symbol(part) else { continue };

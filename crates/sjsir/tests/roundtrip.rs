@@ -10,7 +10,8 @@ use sjsir::{
     hash_js_method_def, hash_js_property_def, hash_method_def, serialize,
 };
 
-/// The Scala.js library jars `just fetch-libs` puts into `ref/libs`.
+/// The Scala.js library jars of IR 1.22, `IR_VERSION`, that `just fetch-libs` puts into
+/// `ref/libs`.
 const JARS: [&str; 3] =
     ["scalajs-javalib-1.22.0.jar", "scalajs-scalalib_2.13-3.9.0.jar", "scalajs-library_2.13-1.22.0.jar"];
 

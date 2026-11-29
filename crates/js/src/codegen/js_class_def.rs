@@ -5,13 +5,13 @@
 //! The definitions of non-native JS classes and objects (dotty's `genNonNativeJSClass`).
 
 use super::delambdafy::THIS;
+use super::js_names::JsName;
 use super::js_types::JS_NAME_ANNOT;
 use super::{Gen, ir};
 use lower::Result;
 use names::{name_kinds, nme};
 use sjsir::{
     ClassDef, ClassKind, LocalIdent, LocalName, OptimizerHints, ParamDef, Position, Tree, TreeKind, Type,
-    Utf16String,
 };
 use syntax::ast::Span;
 use tasty::SymbolId;
@@ -110,17 +110,17 @@ impl Gen<'_, '_> {
 
     /// Builds the JS name of exposed field `f`, its getter's.
     pub fn field_js_name(&mut self, f: SymbolId, pos: &Position) -> Result<Tree> {
-        let name = self.field_js_name_text(f)?;
-        Ok(Tree::new(TreeKind::StringLiteral(Utf16String::from(name.as_str())), pos.clone()))
+        let name = self.field_js_name_of(f)?;
+        self.js_name_tree(&name, pos)
     }
 
     /// Determines the JS name of exposed field `f`, its getter's.
-    pub fn field_js_name_text(&mut self, f: SymbolId) -> Result<String> {
+    pub fn field_js_name_of(&mut self, f: SymbolId) -> Result<JsName> {
         let getter = self.l.field_getter(f).unwrap_or(f);
         Ok(match self.l.u.is_annotated(getter, JS_NAME_ANNOT) {
             _ if self.l.js_class_fields.contains_key(&getter) => self.js_name(getter, Span::NONE)?,
             true => self.js_name(getter, Span::NONE)?,
-            false => self.l.u.symbol(getter).name.clone(),
+            false => JsName::Literal(self.l.u.symbol(getter).name.clone()),
         })
     }
 

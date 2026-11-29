@@ -22,9 +22,10 @@ import xsbti.compile.DependencyChanges;
 import xsbti.compile.Output;
 
 /**
- * Compiles the sources Zinc passes with Scivolo's scivolo-jvm and reports its classes, the API of
- * those that are not local as far as test discovery reads it, its main classes and problems to
- * Zinc; without dependencies, the plugin makes Zinc recompile all sources on any change.
+ * Compiles the sources Zinc passes with Scivolo's scivolo-jvm, or scivolo-js for Scala.js, and
+ * reports its classes, the API of those that are not local as far as test discovery reads it, its
+ * main classes and problems to Zinc; without dependencies, the plugin makes Zinc recompile all
+ * sources on any change.
  */
 public final class CompilerBridge implements CompilerInterface2 {
   /** Creates the bridge; Zinc loads it as a service. */
@@ -67,7 +68,7 @@ public final class CompilerBridge implements CompilerInterface2 {
       Report.read(report, invocation, out, callback, problems);
       boolean errors = problems.stream().anyMatch(p -> p.severity() == Severity.Error);
       if (ran.exit != 0 && !errors) {
-        problems.add(ScivoloProblem.unpositioned("scivolo-jvm failed: " + ran.output.trim()));
+        problems.add(ScivoloProblem.unpositioned(invocation.program + " failed: " + ran.output.trim()));
       }
       boolean failed = ran.exit != 0 || errors;
       for (Problem p : problems) {
@@ -96,7 +97,7 @@ public final class CompilerBridge implements CompilerInterface2 {
     }
   }
 
-  /** The exit code and the merged stdout and stderr of a finished scivolo-jvm run. */
+  /** The exit code and the merged stdout and stderr of a finished Scivolo run. */
   private static final class Ran {
     final int exit;
     final String output;
@@ -118,7 +119,7 @@ public final class CompilerBridge implements CompilerInterface2 {
       throw new IllegalStateException("running " + invocation.command.get(0), e);
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
-      throw new IllegalStateException("interrupted while running scivolo-jvm", e);
+      throw new IllegalStateException("interrupted while running " + invocation.program, e);
     }
   }
 

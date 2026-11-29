@@ -28,14 +28,16 @@ const MAIN_METHOD: &str = "main;[Ljava.lang.String;V";
 /// The longest a compile, link or run of a test program may take.
 const TIMEOUT: Duration = Duration::from_secs(30);
 /// The programs linked and run alone, though they list no module kinds: those whose output names
-/// their classes, `jsfunctions` and `junit`, which print after their `main` returned, and
-/// `reflectivebootstrapper`, which looks its classes up by name.
+/// their classes, `jsfunctions` and `junit`, which print after their `main` returned,
+/// `reflectivebootstrapper`, which looks its classes up by name, and `librarymacro`, compiled
+/// against a jar outside `ref/libs`.
 const ALONE: &[&str] = &[
     "classofpos",
     "javaenums",
     "jsfunctions",
     "jsvalueboundary",
     "junit",
+    "librarymacro",
     "reflectivebootstrapper",
     "valueclass",
 ];
@@ -49,14 +51,6 @@ const REFUSED: &str = "refused";
 const USERS: &str = "users";
 /// The path prefix of the Scala.js jars in `scripts/fetch-libs.sh`'s list.
 const SCALA_JS_JARS: &str = "org/scala-js/";
-/// The script fetching scala-js-ld, whose `dir=` line names the directory it puts it in.
-const FETCH_LINKER: &str = "scripts/fetch-scala-js-ld.sh";
-/// The start of the line of `FETCH_LINKER` naming the linker's directory.
-const LINKER_DIR_LINE: &str = "dir=";
-/// The directory of the fetched tools, from the repository root.
-const TOOLS_DIR: &str = "tmp/tools/";
-/// The file name of the linker in its directory.
-const LINKER: &str = "scala-js-ld";
 /// The module kind of the programs that list none.
 const NO_MODULE: &str = "NoModule";
 /// The module kind whose output node runs as an ES module, from a `.mjs` file.
@@ -139,25 +133,34 @@ fn sources(name: &str) -> Vec<PathBuf> {
     if own.is_empty() { scala_files(&Path::new("tests/jvm").join(name)) } else { own }
 }
 
-/// Lists the jars of `ref/libs` program `name` is compiled against beyond the standard ones: the
-/// lines of `tests/js/<name>/<name>.cp`, as its `//> using dep` directives name them for dotty.
+/// Lists the jars program `name` is compiled against beyond the standard ones: the lines of
+/// `tests/js/<name>/<name>.cp`, as its `//> using dep` directives (or scala-cli's `--jar`) name
+/// them for dotty.
 fn classpath(name: &str) -> Vec<PathBuf> {
     listed_jars(&root().join("tests/js").join(name).join(format!("{name}.cp")))
 }
 
-/// Lists the jars of `ref/libs` named by the lines of `file`, if it exists.
+/// Lists the jars named by the lines of `file`, if it exists: a jar of `ref/libs` by its name,
+/// another by its path from the repository root.
 fn listed_jars(file: &Path) -> Vec<PathBuf> {
     let jars = std::fs::read_to_string(file).unwrap_or_default();
-    jars.lines().map(|jar| root().join("ref/libs").join(jar)).collect()
+    jars.lines()
+        .map(|jar| match jar.contains('/') {
+            true => root().join(jar),
+            false => root().join("ref/libs").join(jar),
+        })
+        .collect()
 }
 
-/// Compiles `sources` with scivolo-js from the repository root, as dotty compiled them, into
-/// `tmp/js-test/<out>`, against the jars `cp`; a refusal gives its error output.
+/// Compiles `sources` with scivolo-js from the repository root, as dotty compiled them (source
+/// URIs relative to the root), into `tmp/js-test/<out>`, against the jars `cp`; a refusal gives
+/// its error output.
 fn compile(sources: &[PathBuf], out: &str, cp: &[PathBuf]) -> Result<PathBuf, String> {
     let out = Path::new("tmp/js-test").join(out);
     let _ = std::fs::remove_dir_all(root().join(&out));
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_scivolo-js"));
     cmd.current_dir(root());
+    cmd.arg(format!("--scalac-option=-scalajs-mapSourceURI:file://{}/", root().display()));
     for jar in cp {
         cmd.arg("--cp").arg(jar);
     }
@@ -394,21 +397,13 @@ fn check_file(name: &str) -> PathBuf {
 }
 
 /// Lists the Scala.js libraries programs link with, in `ref/libs`, as `scripts/fetch-libs.sh`
-/// fetches them.
+/// fetches them: those of `libs::SCALA_JS` and Scala's library built for Scala.js.
 fn scala_js_libraries() -> Vec<PathBuf> {
     let list = std::fs::read_to_string(root().join("scripts/fetch-libs.sh")).expect("scripts/fetch-libs.sh");
-    let jars = list.lines().filter(|l| l.contains(SCALA_JS_JARS));
+    let versions = [format!("/{}/", libs::SCALA_JS), format!("/{}/", libs::SCALA)];
+    let pinned = |l: &&str| versions.iter().any(|v| l.contains(v.as_str()));
+    let jars = list.lines().filter(|l| l.contains(SCALA_JS_JARS)).filter(pinned);
     jars.filter_map(|l| l.rsplit('/').next()).map(|jar| root().join("ref/libs").join(jar.trim())).collect()
-}
-
-/// Determines the path of scala-js-ld in the directory `scripts/fetch-scala-js-ld.sh` downloads it
-/// to, if it is there.
-fn linker() -> Option<PathBuf> {
-    let script = std::fs::read_to_string(root().join(FETCH_LINKER)).expect(FETCH_LINKER);
-    let dir = script.lines().find_map(|l| l.strip_prefix(LINKER_DIR_LINE))?;
-    let dir = dir.rsplit_once(TOOLS_DIR)?.1.trim();
-    let path = root().join(TOOLS_DIR).join(dir).join(LINKER);
-    path.exists().then_some(path)
 }
 
 /// Lists the module kinds program `name` is linked to: the lines of `tests/js/<name>/<name>.modules`,
@@ -499,7 +494,7 @@ fn linker_and_libraries() -> Option<Linker> {
     let libs = scala_js_libraries();
     let present = !libs.is_empty() && libs.iter().all(|l| l.exists());
     let node = output(Command::new("node").arg("--version"), "node").is_ok_and(|o| o.status.success());
-    let Some(ld) = linker().filter(|_| present && node) else {
+    let Some(ld) = jsgen::link::linker().ok().filter(|_| present && node) else {
         assert!(
             std::env::var_os("CI").is_none(),
             "scala-js-ld, node or the Scala.js libraries {libs:?} missing"

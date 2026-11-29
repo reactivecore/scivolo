@@ -1,0 +1,6 @@
+# As with dotty 3.9, the sources compile against Scala.js 1.22.0's library and sbt-scalajs 1.22.0 links and runs them.
+> compile
+$ exists target/scala-3.9.0/classes/hello/Main.sjsir
+> fastLinkJS
+$ exists target/scala-3.9.0/hello-fastopt/main.js
+> run

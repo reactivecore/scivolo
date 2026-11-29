@@ -31,6 +31,8 @@ impl Typer<'_> {
             return self.unsupported(id, "polymorphic function type with evidence among its parameters");
         }
         let class = self.refinement_class(ctx);
+        let parent = self.u.class_ref(crate::defn::POLY_FUNCTION);
+        self.u.set_parents(class, vec![parent]);
         let owner = self.syms.define(self.u, nme::APPLY, Kind::Def, class, f::METHOD.or(f::SYNTHETIC));
         let (tparams, lctx) = match self.poly_type_params(targs, owner, ctx) {
             Ok(entered) => entered,

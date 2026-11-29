@@ -43,6 +43,7 @@ mod js_exports;
 mod js_globals;
 mod js_inherited_exports;
 mod js_members;
+mod js_names;
 mod js_new;
 mod js_overloads;
 mod js_primitives;
@@ -68,11 +69,11 @@ mod refs;
 mod tries;
 
 use crate::Output;
+use crate::settings::Settings;
 use locals::LocalNames;
 use lower::{Lower, Result, Unsupported};
 use sjsir::ClassDef;
 use std::collections::{HashMap, HashSet};
-use std::sync::Arc;
 use syntax::ast::Span;
 use tasty::SymbolId;
 use typer::tpd::{TNodeId, Tree};
@@ -80,8 +81,8 @@ use typer::tpd::{TNodeId, Tree};
 /// The state of the generation of one unit's classes.
 pub struct Gen<'l, 'a> {
     l: &'l mut Lower<'a>,
-    /// The URI of each file of the unit, by index, once computed.
-    sources: Vec<Option<Arc<str>>>,
+    /// The Scala.js settings, with the URI of each file of the unit.
+    settings: &'l Settings,
     /// The index of the file of the class being generated.
     file: usize,
     /// The class being generated.
@@ -125,11 +126,10 @@ pub struct Gen<'l, 'a> {
 /// Generates the Scala.js IR files of lowered unit `root` (dotty's `genCompilationUnit`): a file
 /// per class, trait and object, then one per class of static forwarders of a top-level object
 /// without companion class.
-pub fn unit(l: &mut Lower, root: TNodeId) -> Result<Vec<Output>> {
-    let sources = vec![None; l.sources.files().len()];
+pub fn unit(l: &mut Lower, root: TNodeId, settings: &Settings) -> Result<Vec<Output>> {
     let mut g = Gen {
         l,
-        sources,
+        settings,
         file: 0,
         class: None,
         method: None,

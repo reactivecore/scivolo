@@ -2,9 +2,9 @@
 //   compiler/src/dotty/tools/backend/sjs/JSCodeGen.scala
 //   compiler/src/dotty/tools/dotc/transform/sjs/JSSymUtils.scala
 //! The definitions of native JS classes, objects and traits (dotty's `genRawJSClassData`,
-//! `computeJSNativeLoadSpecOfClass`, `defaultJSName`).
+//! `computeJSNativeLoadSpecOfClass`).
 
-use super::js_types::JS_NAME_ANNOT;
+use super::js_names::default_js_name;
 use super::{Gen, unsupported};
 use lower::{Result, load_spec_annotation};
 use sjsir::{
@@ -75,7 +75,7 @@ impl Gen<'_, '_> {
     pub fn native_load_spec(&mut self, sym: SymbolId, span: Span) -> Result<JsNativeLoadSpec> {
         let owner = self.l.u.symbol(sym).owner.expect("a definition's owner");
         if self.l.u.is_class(owner) && self.is_native_js(owner) {
-            let name = Utf16String::from(self.js_name(sym, span)?.as_str());
+            let name = Utf16String::from(self.literal_js_name(sym, span)?.as_str());
             if self.is_global_scope(owner) {
                 return Ok(JsNativeLoadSpec::Global(JsGlobalSpec { global_ref: name, path: Vec::new() }));
             }
@@ -128,27 +128,6 @@ impl Gen<'_, '_> {
             None => JsNativeLoadSpec::Import(import),
         })
     }
-
-    /// Determines the JS name of `sym` (dotty's `jsName`): its `@JSName`, else its name; of the
-    /// field of a JS class's value, the class's.
-    pub fn js_name(&mut self, sym: SymbolId, span: Span) -> Result<String> {
-        if let Some(&class) = self.l.js_class_fields.get(&sym) {
-            return self.js_name(class, span);
-        }
-        if !self.l.u.is_annotated(sym, JS_NAME_ANNOT) {
-            return Ok(default_js_name(&self.l.u.symbol(sym).name));
-        }
-        match self.l.u.annotation_literal(sym, JS_NAME_ANNOT) {
-            Some(name) => Ok(name),
-            None => unsupported(span, "a computed @JSName on Scala.js"),
-        }
-    }
-}
-
-/// The JS name of a class or object named `name` (dotty's `defaultJSName`): without the `$` of an
-/// object's class.
-fn default_js_name(name: &str) -> String {
-    name.strip_suffix('$').unwrap_or(name).to_owned()
 }
 
 /// Splits property path `path` at its dots (dotty's `parsePath`).

@@ -17,11 +17,15 @@ use typer::tpd::{TNodeId, Tpd};
 pub struct Refusal {
     pub what: String,
     pub diags: Diagnostics,
+    /// The warnings of the refused unit that `diags` does not hold, which dotty prints beside
+    /// its errors.
+    pub warnings: Diagnostics,
 }
 
 impl Refusal {
-    fn new(what: String) -> Self {
-        Refusal { what, diags: Diagnostics::default() }
+    /// Makes refusal `what` without diagnostics.
+    pub fn new(what: String) -> Self {
+        Refusal { what, diags: Diagnostics::default(), warnings: Diagnostics::default() }
     }
 }
 
@@ -56,24 +60,32 @@ pub fn compile_with(
     let cfg = p.s.cfg;
     let root = Desugar::new(&mut p.ast, p.s.names, &mut p.s.diags, &mut p.fresh, source, cfg).unit(root);
     if p.s.diags.has_errors() {
-        return Err(Refusal { what: "syntax errors".into(), diags: std::mem::take(&mut p.s.diags) });
+        let diags = std::mem::take(&mut p.s.diags);
+        return Err(Refusal { diags, ..Refusal::new("syntax errors".into()) });
     }
+    let parsed = std::mem::take(&mut p.s.diags);
     if is_empty_unit(&p.ast, root) {
-        return Ok((Vec::new(), std::mem::take(&mut p.s.diags)));
+        return Ok((Vec::new(), parsed));
     }
     let mut units = crate::typer_units();
     units.source_names = vec![source.name.clone()];
     let mut typed = match units.type_unit(u, &mut p.ast, (p.s.names, &mut p.fresh), (root, cfg), macros) {
         Ok(typed) => typed,
         Err(Fallback::Unsupported { what, at }) => {
-            return Err(Refusal::new(format!("the typer does not support {what}{}", at_point(source, at))));
+            let what = format!("the typer does not support {what}{}", at_point(source, at));
+            return Err(Refusal { warnings: parsed, ..Refusal::new(what) });
         }
-        Err(Fallback::Errors(diags)) => return Err(Refusal { what: "type errors".into(), diags }),
+        Err(Fallback::Errors(mut diags)) => {
+            diags.preceded_by(&parsed);
+            return Err(Refusal { diags, ..Refusal::new("type errors".into()) });
+        }
     };
+    typed.diags.preceded_by(&parsed);
     let sources = (Sources::one(source), cfg);
     let trees = (&mut typed.tpd, &mut typed.diags);
     let files = lower_sources(u, trees, typed.root, (p.s.names, &mut p.fresh), sources).map_err(|e| {
-        Refusal::new(format!("the lowering does not support {}{}", e.what, at_point(source, e.at)))
+        let what = format!("the lowering does not support {}{}", e.what, at_point(source, e.at));
+        Refusal { warnings: crate::attributed::warnings_of(&typed.diags), ..Refusal::new(what) }
     })?;
     Ok((files, typed.diags))
 }

@@ -27,4 +27,6 @@ native image without a JVM (`scala-js-ld`, scala-js-cli, BSD-3-Clause).
 
 ## Consequences
 - The distribution carries the 56 MB `scala-js-ld` until #307; there is none for Linux arm64.
-- IR is pinned to Scala.js 1.22.0, the version Scala 3.9.0's Scala.js library depends on.
+- IR is pinned to 1.22, which dotty 3.9.0's bundled IR writer emits also against the Scala.js
+  1.23.0 libraries; libraries and linker are 1.23.0 (#480), and a linker reads IR up to its own
+  version only.

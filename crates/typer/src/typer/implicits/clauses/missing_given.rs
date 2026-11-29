@@ -5,9 +5,10 @@
 
 use super::super::super::{Typer, errors};
 use super::ImplicitClause;
+use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::flags as f;
-use syntax::ast::{Ast, NodeId, Tree};
+use syntax::ast::{Ast, NodeId, Span, Tree};
 use syntax::diag::Message;
 use tasty::tags::{EXTENSION, GIVEN, HASDEFAULT, IMPLICIT};
 use tasty::{ANY, Kind, SymbolId, Type, TypeId, Universe};
@@ -22,7 +23,9 @@ impl ImplicitClause {
         if let Some(error) = self.missing_given(t, param, formal) {
             return Some(error);
         }
-        if !t.history.open.is_empty() || !t.unsupplied_in_checked_code(formal, self.meth, self.ctx) {
+        if !t.history.open.is_empty()
+            || !t.unsupplied_in_checked_code(formal, (self.meth, self.tree), self.ctx)
+        {
             return None;
         }
         let shown = t.plain_text(formal).unwrap_or_default();
@@ -36,7 +39,7 @@ impl ImplicitClause {
     /// anywhere, and returns an error tree; `None` where dotty may find a candidate, add an
     /// addendum or word the message otherwise.
     fn missing_given(&self, t: &mut Typer<'_>, param: &str, formal: TypeId) -> Option<TNodeId> {
-        if !surely_unsupplied(t, formal) {
+        if !surely_unsupplied(t, formal, self.ctx, self.at) {
             return None;
         }
         let place = self.place(t, param)?;
@@ -131,21 +134,33 @@ fn candidate_shown(t: &mut Typer<'_>, sym: SymbolId) -> Option<String> {
     Some(format!("{shown}{location}"))
 }
 
-/// Whether no implicit can have type `formal`: a fully defined class type of the unit, in a
-/// unit that defines and derives no implicit and annotates nothing with `implicitNotFound`.
-fn surely_unsupplied(t: &mut Typer<'_>, formal: TypeId) -> bool {
+/// Whether no implicit can have type `formal` for a search at `at` in `ctx`: a fully defined
+/// class type of the unit, in a unit that derives no implicit, annotates nothing with
+/// `implicitNotFound` and defines no implicit but local ones before `at` that the search does not
+/// see, as the given of `{ given M = m; import n.* }` for the path `n`.
+fn surely_unsupplied(t: &mut Typer<'_>, formal: TypeId, ctx: Ctx, at: Span) -> bool {
     if t.u.by_name(formal).is_some() || !t.types().is_fully_defined(formal) {
         return false;
     }
     let Some(c) = t.types().direct_class(formal) else { return false };
     let unit_class = t.syms.flags.contains_key(&c) && !t.u.is_module_class(c);
+    let Ok(visible) = t.contextual_implicits(ctx, &mut |_, _| true) else { return false };
+    let visible: Vec<SymbolId> = visible.into_iter().flatten().map(|c| c.sym).collect();
+    let unseen_local = |n: NodeId| {
+        let Some(&s) = t.syms.by_tree.get(&n) else { return false };
+        let owner =
+            t.u.symbol(s).owner.is_some_and(|o| !t.u.is_class(o) && t.u.symbol(o).kind != Kind::Package);
+        owner && !visible.contains(&s) && t.ast.span(n).end() <= at.start()
+    };
     let special = |ast: &Ast, n: NodeId| match *ast.tree(n) {
         Tree::Template { derived: Some(_), .. } => true,
         Tree::Ident { name } | Tree::Select { name, .. } => t.text(name.name) == "implicitNotFound",
-        _ => ast.mods_of(n).is_some_and(|m| {
-            let flags = ast.modifiers(m).flags;
-            flags.is(f::GIVEN_OR_IMPLICIT) && !flags.is(f::PARAM)
-        }),
+        _ => {
+            ast.mods_of(n).is_some_and(|m| {
+                let flags = ast.modifiers(m).flags;
+                flags.is(f::GIVEN_OR_IMPLICIT) && !flags.is(f::PARAM)
+            }) && !unseen_local(n)
+        }
     };
     unit_class && !t.ast.exists_subtree(t.unit, &special)
 }

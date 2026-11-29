@@ -2,7 +2,8 @@
 //   compiler/src/dotty/tools/dotc/transform/sjs/JSSymUtils.scala
 //! The JS types and how their members are called from Scala (dotty's `JSSymUtils`).
 
-use super::{Gen, unsupported};
+use super::Gen;
+use super::js_names::JsName;
 use lower::{Known, Result};
 use names::name_kinds;
 use sjsir::{JsBinaryOp, JsUnaryOp};
@@ -59,8 +60,8 @@ pub enum Convention {
     BracketAccess,
     /// `o[name](args)`.
     BracketCall,
-    Method(String),
-    Property(String),
+    Method(JsName),
+    Property(JsName),
     Unary(JsUnaryOp),
     Binary(JsBinaryOp),
 }
@@ -105,7 +106,7 @@ impl Gen<'_, '_> {
     /// `@JSBracketAccess`, `@JSBracketCall`, `apply` as a call, an operator by its name, a
     /// property (a value, a method without parameter lists, a setter) or a method, by its
     /// `@JSName` or its name; the field of a JS class's value a property of the class's JS name.
-    /// Refuses a `@JSName` this reader has no literal of (of a Scala 2 library, or computed).
+    /// Refuses what `js_name` refuses.
     pub fn convention(&mut self, m: SymbolId, at: Span) -> Result<Convention> {
         if self.l.u.is_annotated(m, JS_BRACKET_ACCESS_ANNOT) {
             return Ok(Convention::BracketAccess);
@@ -119,12 +120,7 @@ impl Gen<'_, '_> {
             return Ok(Convention::Property(js_name));
         }
         if self.l.u.is_annotated(m, JS_NAME_ANNOT) {
-            let Some(js_name) = self.l.u.annotation_literal(m, JS_NAME_ANNOT) else {
-                return unsupported(
-                    at,
-                    format!("a call of `{name}`, whose @JSName is not a literal of this run"),
-                );
-            };
+            let js_name = self.js_name(m, at)?;
             return Ok(self.property_or_method(m, js_name));
         }
         let params = self.param_count(m);
@@ -144,17 +140,17 @@ impl Gen<'_, '_> {
             return Ok(Convention::Binary(op));
         }
         let js_name = name.strip_suffix(name_kinds::SETTER_SUFFIX).unwrap_or(&name).to_owned();
-        Ok(self.property_or_method(m, js_name))
+        Ok(self.property_or_method(m, JsName::Literal(js_name)))
     }
 
     /// Tells whether `m` is a JS getter or setter (dotty's `isJSProperty`).
     pub fn is_js_property(&mut self, m: SymbolId) -> bool {
-        matches!(self.property_or_method(m, String::new()), Convention::Property(_))
+        matches!(self.property_or_method(m, JsName::Literal(String::new())), Convention::Property(_))
     }
 
     /// A property of `m` named `js_name` if `m` is a getter or setter (dotty's `isJSProperty`),
     /// else a method.
-    fn property_or_method(&mut self, m: SymbolId, js_name: String) -> Convention {
+    fn property_or_method(&mut self, m: SymbolId, js_name: JsName) -> Convention {
         let sym = self.l.u.symbol(m);
         let setter = sym.kind == Kind::Def && sym.name.ends_with(name_kinds::SETTER_SUFFIX);
         let getter = self.l.u.is_module(m) || sym.kind != Kind::Def || self.is_parameterless(m);

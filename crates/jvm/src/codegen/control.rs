@@ -8,7 +8,6 @@ use super::callee::adapt_phantom;
 use super::descriptors::{NOTHING, NULL, descriptor};
 use lower::Result;
 use syntax::ast::constant::Constant;
-use tasty::Erased;
 use typer::tpd::{TNodeId, Tree};
 
 impl Gen<'_, '_> {
@@ -85,8 +84,11 @@ impl Gen<'_, '_> {
             _ => self.expr_as(b, t, slots)?,
         }
         let sent = match self.l.tpd.tree(t) {
-            Tree::Apply { .. } => !self.is_throw(t) && self.desc_of(t) == NOTHING,
-            tree => matches!(tree, Tree::Try { .. }),
+            Tree::Try { .. } => true,
+            Tree::Apply { .. } | Tree::TypeApply { .. } | Tree::Ident { .. } | Tree::Select { .. } => {
+                !self.is_throw(t) && self.desc_of(t) == NOTHING
+            }
+            _ => false,
         };
         if b.code.live() || sent {
             match dest {
@@ -140,28 +142,6 @@ impl Gen<'_, '_> {
         Ok(slots)
     }
 
-    /// Marks the `Null$` values `t` ends in as expected as they are: dotty loads the branches of
-    /// an `if` of type `Null` at that type and adapts its value after the join.
-    pub fn expect_null(&mut self, b: &mut Body, t: TNodeId) {
-        match *self.l.tpd.tree(t) {
-            Tree::Typed { expr, .. } | Tree::Block { expr, .. } => self.expect_null(b, expr),
-            Tree::Labeled { .. } => _ = b.null_values.insert(t),
-            Tree::If { thenp, elsep, .. } => {
-                b.null_values.insert(t);
-                self.expect_null(b, thenp);
-                self.expect_null(b, elsep);
-            }
-            Tree::Apply { fun, .. } => {
-                let m = self.l.tpd.sym(fun);
-                if m.is_some_and(|m| self.l.u.erased_method_value(m).1 == Erased::Null) {
-                    b.null_values.insert(fun);
-                }
-            }
-            Tree::Ident { .. } | Tree::Select { .. } | Tree::TypeApply { .. } => _ = b.null_values.insert(t),
-            _ => {}
-        }
-    }
-
     /// `while cond do body` `t`; an endless loop's labeled body jumps to the loop's start.
     pub fn gen_while(&mut self, b: &mut Body, t: TNodeId, cond: TNodeId, body: TNodeId) -> Result<i32> {
         let top = b.code.new_label();
@@ -184,10 +164,15 @@ impl Gen<'_, '_> {
     }
 
     /// Whether call `t` sent to `dest` passes on its `Nothing$` value as it is (dotty's `genLoadTo`
-    /// not adapting a value of the expected type): thrown in a throw or returned from a method of
-    /// type `Nothing`.
+    /// not adapting a value of the expected type): thrown in a throw, returned from a method of
+    /// type `Nothing` or left by a labeled block of type `Nothing`.
     fn sends_phantom(&self, b: &Body, t: TNodeId, dest: Dest) -> bool {
-        let nothing = dest == Dest::Throw(true) || dest == Dest::Return && b.result == NOTHING;
+        let nothing = match dest {
+            Dest::Throw(nothing) => nothing,
+            Dest::Return => b.result == NOTHING,
+            Dest::Jump(end) => b.nothing_ends.contains(&end),
+            Dest::Fall => false,
+        };
         nothing && !self.is_throw(t)
     }
 

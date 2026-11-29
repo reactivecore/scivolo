@@ -1,8 +1,9 @@
 //! Files whose macro calls need an implementation of the same run, compiled after the other files
 //! against their classes (dotty's `Driver.finish` with `Run.compileSuspendedUnits`).
 
-use crate::{macro_vm::LazyVm, output};
+use crate::output;
 use jvmgen::ClassBytes;
+use jvmgen::macro_vm::LazyVm;
 use lower::{Isolated, Refusal};
 use macros::Macros;
 use std::path::{Path, PathBuf};
@@ -55,7 +56,10 @@ pub fn compile(
         let run = lower::compile_isolated(&mut open_run, &kept, config, macros, (backend, &mut generate_run));
         let run = match run {
             Ok(run) => run,
-            Err(refusal) => break Err(refusal),
+            Err(mut refusal) => {
+                refusal.warnings.items.splice(0..0, std::mem::take(&mut done.diags.items));
+                break Err(refusal);
+            }
         };
         dependencies.merge(found);
         done.typings += run.typings;
@@ -77,7 +81,7 @@ pub fn compile(
         extra = vec![classes.to_path_buf()];
         let _ = std::fs::remove_dir_all(classes);
         if let Err(e) = output::write(classes, &output::entries(&done.out), (None, threads)) {
-            break Err(Refusal { what: e, diags: Default::default() });
+            break Err(Refusal::new(e));
         }
         runner.cp = [&extra[..], &cp[..]].concat();
         runner.vm = None;

@@ -30,7 +30,7 @@
 //!
 //! A source is the file as given on the command line.
 
-use jvmgen::{ApiKind, ClassApi, ClassBytes, MAIN_DESCRIPTOR};
+use crate::{ApiKind, ClassApi, ClassBytes, MAIN_DESCRIPTOR};
 use lower::FileRefusal;
 use std::path::{Path, PathBuf};
 use syntax::diag::{Diagnostic, Level};

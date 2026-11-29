@@ -21,19 +21,19 @@ class A1(param: Int) extends js.Object {
 
 @js.native @JSGlobal
 class A2 extends js.Object {
-  private[this] def this(x: Int) = this() // ok
+  private[this] def this(x: Int) = this() // ok // warn
   private def this(x: String) = this() // error
   private[A2] def this(x: Boolean) = this() // error
 
-  private[this] val a: Int = js.native // error
+  private[this] val a: Int = js.native // error // warn
   private val b: Int = js.native // error
   private[A2] val c: Int = js.native // error
 
-  private[this] var d: Int = js.native // error
+  private[this] var d: Int = js.native // error // warn
   private var e: Int = js.native // error
   private[A2] var f: Int = js.native // error
 
-  private[this] def g(): Int = js.native // error
+  private[this] def g(): Int = js.native // error // warn
   private def h(): Int = js.native // error
   private[A2] def i(): Int = js.native // error
 }
@@ -46,7 +46,7 @@ object A3 {
   class X2 private[A3] () extends js.Object // error
 
   @js.native @JSGlobal("X")
-  class X3 private[this] () extends js.Object { // ok
+  class X3 private[this] () extends js.Object { // ok // warn
     def this(x: Int) = this()
   }
 }
@@ -55,7 +55,7 @@ object A3 {
 class A4 extends js.Object {
   def foo = js.native // error
   val bar = js.native // error
-  def assign[T, U](target: T, source: U): T with U = js.native // ok
+  def assign[T, U](target: T, source: U): T with U = js.native // ok // warn
 }
 
 // Members named `apply`

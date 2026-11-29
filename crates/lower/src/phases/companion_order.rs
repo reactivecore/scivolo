@@ -15,6 +15,7 @@ pub fn transform(l: &mut Lower, root: TNodeId) {
     for t in subtrees(l.tpd, root) {
         match *l.tpd.tree(t) {
             Tree::PackageDef { pid, stats } => {
+                super::package_order::record(l, stats);
                 if let Some(stats) = reorder(l, stats) {
                     l.tpd.get_mut(t).tree = Tree::PackageDef { pid, stats };
                 }
@@ -71,9 +72,16 @@ fn reorder(l: &mut Lower, stats: List) -> Option<List> {
 }
 
 /// Offset `at` of the unit's source, of what `sym` defines if any, moved with the classes
-/// `reorder` moved, so that offsets compare in the order of the reordered trees; at the start of
-/// a moved class, where its object's value stays, only what is defined in the class moves.
-pub fn tree_offset(l: &Lower, mut at: Offset, sym: Option<SymbolId>) -> Offset {
+/// `reorder` moved and the top-level definitions `package_order` moved, so that offsets compare
+/// in the order of the trees; at the start of a moved class, where its object's value stays,
+/// only what is defined in the class moves.
+pub fn tree_offset(l: &Lower, at: Offset, sym: Option<SymbolId>) -> Offset {
+    let moved = class_offset(l, at, sym);
+    super::package_order::tree_offset(l, moved, |at| class_offset(l, at, None))
+}
+
+/// Offset `at`, of what `sym` defines if any, moved with the classes `reorder` moved.
+fn class_offset(l: &Lower, mut at: Offset, sym: Option<SymbolId>) -> Offset {
     for &(class, m, end) in l.moved_classes.iter().rev() {
         let start = m.start() + u32::from(!sym.is_some_and(|s| within(l, s, class)));
         if (start..m.end()).contains(&at) {

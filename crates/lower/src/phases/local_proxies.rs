@@ -104,19 +104,20 @@ pub fn definition_order(l: &Lower, locals: &[Local]) -> Vec<usize> {
 /// the primary constructor of one of `classes` (a field's initializer or a statement of its
 /// body), seen before that class's methods; 2 in the arguments of the parent constructor call of
 /// one, seen after its body (`HoistSuperArgs`); else 0. In a local class of `named`, the key of that
-/// class where it is in the constructor, or the class is.
+/// class where it is in the constructor, or the class is. In the constructor, `own` orders it
+/// among the constructor's definitions.
 pub fn naming_key(
     l: &Lower,
     (classes, named): (&[TNodeId], &FxHashMap<SymbolId, NamingKey>),
-    td: TNodeId,
-    class: SymbolId,
+    (td, class): (TNodeId, SymbolId),
+    own: Option<u32>,
 ) -> NamingKey {
-    let in_method = (naming_order(l, class, l.tpd.span(td).start()), 0);
+    let in_method = NamingKey::new(naming_order(l, class, l.tpd.span(td).start()), 0);
     let mut s = class;
     let enclosing = loop {
         let Some(owner) = l.u.symbol(s).owner else { return in_method };
         if let Some((c, ctd)) = hoisted_from(l, classes, owner) {
-            return (naming_order(l, c, l.tpd.span(ctd).end()), 2);
+            return NamingKey::new(naming_order(l, c, l.tpd.span(ctd).end()), 2);
         }
         if !is_term(l, owner) {
             break owner;
@@ -131,9 +132,10 @@ pub fn naming_key(
     let method = l.u.symbol(s).kind == Kind::Def && !primary && !has(l.u, s, FIELDaccessor);
     let outer = named.get(&enclosing).copied();
     if method || has(l.u, s, LAZY) {
-        return outer.filter(|&(_, sequence)| sequence != 0).unwrap_or(in_method);
+        return outer.filter(|k| k.sequence != 0).unwrap_or(in_method);
     }
-    outer.unwrap_or((naming_order(l, enclosing, tree_start(l, ctd)), 1))
+    let at = naming_order(l, enclosing, tree_start(l, ctd));
+    outer.unwrap_or(NamingKey { at, own, sequence: 1 })
 }
 
 /// The first offset of class definition `td` or of a statement of its body, as an explicit
@@ -144,8 +146,20 @@ fn tree_start(l: &Lower, td: TNodeId) -> Offset {
     starts.fold(l.tpd.span(td).start(), Offset::min)
 }
 
-/// The naming key of a local class and its sequence.
-pub type NamingKey = ((Offset, Offset), usize);
+/// The naming key of a local class, its index in the order of the trees among the definitions of
+/// the same constructor, and its sequence.
+#[derive(Clone, Copy)]
+pub struct NamingKey {
+    pub at: (Offset, Offset),
+    pub own: Option<u32>,
+    pub sequence: usize,
+}
+
+impl NamingKey {
+    fn new(at: (Offset, Offset), sequence: usize) -> NamingKey {
+        NamingKey { at, own: None, sequence }
+    }
+}
 
 /// The class among the definitions `classes` that method `m` hoists a superclass constructor
 /// argument of, with its definition.

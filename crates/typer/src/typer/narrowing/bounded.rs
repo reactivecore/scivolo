@@ -45,6 +45,8 @@ impl Narrowing {
                 None => {
                     if t.bound_by_variant_args(tpe, sel, &syms) {
                         t.known_pattern_types.extend(syms);
+                    } else if t.gadt.cases > 0 && !nested_wildcards(t, sel) {
+                        self.by_bound_types(t, (tpe, sel), &syms);
                     }
                     return tpe;
                 }
@@ -112,6 +114,15 @@ impl Narrowing {
         let registered: Vec<SymbolId> = syms.iter().copied().filter(|&s| t.u.gadt().contains(s)).collect();
         t.known_pattern_types.extend(registered);
     }
+}
+
+/// Tells whether a wildcard argument of selector type `sel` has a bound with a wildcard argument,
+/// as in `Map[? <: List[? <: K], ?]`.
+fn nested_wildcards(t: &mut Typer, sel: TypeId) -> bool {
+    let widened = t.u.widen(sel);
+    let sel = t.dealiased(widened);
+    let Some(args) = t.u.applied(sel).map(|(_, args)| args.to_vec()) else { return false };
+    args.iter().any(|&a| t.u.bounds(a).is_some_and(|(lo, hi)| has_wildcard(t.u, lo) || has_wildcard(t.u, hi)))
 }
 
 /// The number of alternatives of union `sel` whose class is a base class or a subclass of the

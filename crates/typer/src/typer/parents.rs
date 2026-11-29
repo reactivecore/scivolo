@@ -2,11 +2,10 @@
 //   compiler/src/dotty/tools/dotc/core/Definitions.scala
 //   compiler/src/dotty/tools/dotc/typer/Namer.scala
 //! The parent types of a class when it is completed (dotty's `parentTypes`,
-//! `ensureFirstIsClass`, `adjustForBoxedUnit`).
+//! `adjustForBoxedUnit`).
 
 use super::Typer;
 use crate::ctx::{Ctx, Mode};
-use crate::defn::type_ref;
 use names::nme;
 use syntax::ast::{NodeId, Tree};
 use tasty::{SymbolId, TypeId};
@@ -21,7 +20,7 @@ impl Typer<'_> {
                 self.parent_tpt(qualifier)
             }
             Tree::New { tpt } => {
-                self.parent_news.insert(parent);
+                self.unchecked_news.insert(parent);
                 tpt
             }
             _ => parent,
@@ -63,9 +62,6 @@ impl Typer<'_> {
             self.typed_ahead(tpt, typed, ctx);
             let mut tpe = self.tpd.tpe(typed);
             let dealiased = self.u.dealias(tpe);
-            if self.overridden_in_subclass(tpe, dealiased) {
-                self.unsupported(p, "parent alias of a type a subclass overrides with a class");
-            }
             let dependent = self
                 .u
                 .class_symbol(dealiased)
@@ -85,7 +81,10 @@ impl Typer<'_> {
                 tpe = self.separate_parent_refinements(cls, p, tpe, ctx);
             }
             let direct = self.u.dealias(tpe) == tpe;
-            let class_ctor = self.u.class_symbol(tpe).is_some_and(|c| direct || self.u.is_trait(c));
+            let collapsed = self.eta_collapsed(tpe);
+            let collapsed = self.u.sym_of(collapsed).is_some_and(|s| self.u.is_class(s));
+            let class_ctor =
+                self.u.class_symbol(tpe).is_some_and(|c| direct || collapsed || self.u.is_trait(c));
             if !matches!(self.ast.tree(p), Tree::Apply { .. }) && class_ctor && self.type_arity(tpe) > 0 {
                 let call = self.parent_new_call(typed, ctx);
                 if !self.u.class_symbol(tpe).is_some_and(|c| self.u.is_trait(c)) {
@@ -109,6 +108,10 @@ impl Typer<'_> {
             self.check_simple_kinded(tpe, tpt);
             if self.is_opaque_ref(tpe) {
                 self.unsupported(p, "parent that is not a class type");
+            } else if alias && self.is_abstract_type(tycon) {
+                let shown = self.u.show_user(tpe);
+                self.error_at(self.ast.span(tpt), super::errors::not_class_type(&shown));
+                continue;
             }
             if let Some(c) = self.u.class_symbol(tpe) {
                 self.complete(c);
@@ -130,72 +133,5 @@ impl Typer<'_> {
         }
         let types = self.ensure_first_is_class(types);
         self.add_using_traits(cls, types)
-    }
-
-    /// `parents` with the class parent their class parents agree on first, if they do not start
-    /// with a class (dotty's `ensureFirstIsClass`).
-    fn ensure_first_is_class(&mut self, parents: Vec<TypeId>) -> Vec<TypeId> {
-        let first = parents.first().and_then(|&p| self.u.class_symbol(p));
-        if first.is_some_and(|c| !self.u.is_trait(c)) {
-            return parents;
-        }
-        let mut pcls = self.defn.object;
-        for &p in &parents {
-            let class = self.u.class_symbol(p);
-            let candidate = self.real_class_parent(class);
-            if self.u.derives_from(candidate, pcls) {
-                pcls = candidate;
-            }
-        }
-        let object = type_ref(self.u, self.defn.object);
-        let mut first = object;
-        let monomorphic = self.u.is_static_symbol(pcls) && self.u.type_params(pcls).is_empty();
-        for &p in &parents {
-            let Some(base) = self.u.base_type(p, pcls) else { continue };
-            let base = match monomorphic && self.u.class_symbol(p) != Some(pcls) {
-                true => type_ref(self.u, pcls),
-                false => base,
-            };
-            first = self.u.glb(first, base);
-        }
-        let mut out = vec![first];
-        out.extend(parents);
-        out
-    }
-
-    /// Reports trait `cls` of definition `tree`, whose parents are set now, if its class parent
-    /// was taken as `Object` while they were completed and is a subclass of `Object`.
-    pub fn check_object_parent_assumed(&mut self, cls: SymbolId, tree: NodeId) {
-        if !self.object_parents_assumed.contains(&cls) {
-            return;
-        }
-        self.object_parents_assumed.retain(|&c| c != cls);
-        let first = self.u.parents(cls).first().and_then(|&p| self.u.class_symbol(p));
-        let real = self.real_class_parent(first);
-        if real != self.defn.object && self.u.derives_from(real, self.defn.object) {
-            self.unsupported(tree, "class parent of a trait whose parents were being completed");
-        }
-    }
-
-    /// The class `sym` is or, for a trait, the class its first parent leads to.
-    fn real_class_parent(&mut self, sym: Option<SymbolId>) -> SymbolId {
-        let Some(sym) = sym.filter(|&s| self.u.is_class(s)) else {
-            return self.defn.object;
-        };
-        if !self.u.is_trait(sym) {
-            return sym;
-        }
-        self.complete(sym);
-        if let Some(crate::symbols::Completion::Completing(_)) = self.syms.completions.get(&sym)
-            && self.u.parents(sym).is_empty()
-        {
-            self.object_parents_assumed.push(sym);
-        }
-        let first = self.u.parents(sym).first().copied();
-        let parent = first.and_then(|p| self.u.class_symbol(p));
-        match parent {
-            Some(_) => self.real_class_parent(parent),
-            None => self.defn.object,
-        }
     }
 }

@@ -10,7 +10,7 @@ use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::{NodeId, Span, TName, Tree};
-use tasty::{SymbolId, TypeId};
+use tasty::SymbolId;
 
 impl Typer<'_> {
     /// The parent trees of class `cls`: those of `parents` typed in `ctx` without the duplicates
@@ -52,7 +52,8 @@ impl Typer<'_> {
             Some(ctor) if self.u.symbol(ctor).name == nme::CONSTRUCTOR => self.u.symbol(ctor).owner,
             _ => {
                 let tpe = self.tpd.tpe(tree);
-                self.u.class_symbol(tpe).or_else(|| self.refined_class(tpe))
+                let dealiased = self.u.dealias(tpe);
+                self.u.class_symbol(dealiased).or_else(|| self.refined_class(tpe))
             }
         }
     }
@@ -101,7 +102,8 @@ impl Typer<'_> {
     /// `cls` does not extend, but not a Java annotation (dotty's `ensureConstrCall`).
     fn ensure_constr_call(&mut self, cls: SymbolId, parent: TNodeId, ctx: Ctx) -> TNodeId {
         let tpe = self.tpd.tpe(parent);
-        let Some(psym) = self.u.class_symbol(tpe) else { return parent };
+        let dealiased = self.u.dealias(tpe);
+        let Some(psym) = self.u.class_symbol(dealiased) else { return parent };
         let called_trait = |t: &mut Self| t.trait_takes_params(psym) && !t.super_derives_from(cls, psym);
         if self.u.is_trait(cls)
             || self.u.classfile_retention(psym).is_some()
@@ -129,7 +131,7 @@ impl Typer<'_> {
         self.splices.insert(splice, parent);
         let new = self.ast.node(Tree::New { tpt: splice });
         self.ast.with_span(new, synthetic);
-        self.parent_news.insert(new);
+        self.unchecked_news.insert(new);
         let init = TName { name: self.name(nme::CONSTRUCTOR), is_type: false };
         let select = self.ast.node(Tree::Select { qualifier: new, name: init });
         self.ast.with_span(select, synthetic);
@@ -147,16 +149,5 @@ impl Typer<'_> {
         for a in self.tpd.items(args).to_vec() {
             self.tpd.get_mut(a).span = at;
         }
-    }
-
-    /// Whether parent type `tpe`, an alias of `dealiased`, names a class that a proper subclass of
-    /// the alias's class declares, as `Alias` of `trait One { type Op[A]; type Alias = Op[Int] }`
-    /// in `trait Two extends One { trait Op[A] }`, also applied, as `Alias[Int]` of `type Alias[A] = Op[A]`.
-    pub fn overridden_in_subclass(&mut self, tpe: TypeId, dealiased: TypeId) -> bool {
-        let tycon = self.u.applied(tpe).map_or(tpe, |(tycon, _)| tycon);
-        let alias_owner = self.u.sym_of(tycon).and_then(|s| self.u.symbol(s).owner);
-        let class_owner = self.u.class_symbol(dealiased).and_then(|c| self.u.symbol(c).owner);
-        let (Some(a), Some(c)) = (alias_owner, class_owner) else { return false };
-        tpe != dealiased && a != c && self.u.is_class(a) && self.u.derives_from(c, a)
     }
 }

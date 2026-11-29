@@ -4,7 +4,7 @@
 //! `OverridingPairs` check of dotty's `transformJSClassDef`).
 
 use super::JS_NATIVE;
-use super::calling_conventions::convention_name;
+use super::calling_conventions::{computed_name, convention_name};
 use crate::Lower;
 use syntax::ast::Span;
 use tasty::tags::{LAZY, MUTABLE, PRIVATE};
@@ -75,7 +75,7 @@ fn check_pair(
         let ours = shown(l, site, m, &mine, located);
         format!("error overriding {theirs};\n  {ours} {what}")
     };
-    if mine != other {
+    if mine != other || computed_name(l, m) != computed_name(l, overridden) {
         let text = message(l, "has a different JS calling convention");
         l.report_error(at, text);
     }

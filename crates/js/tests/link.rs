@@ -65,7 +65,7 @@ fn can_link(jars: &[PathBuf]) -> bool {
 /// A JUnit program, its Scala.js JUnit jars and its output.
 const JUNIT: &str = "tests/js/junit/junit.scala";
 const JUNIT_JARS: [&str; 2] =
-    ["scalajs-junit-test-runtime_2.13-1.22.0.jar", "scalajs-test-interface_2.13-1.22.0.jar"];
+    ["scalajs-junit-test-runtime_2.13-1.23.0.jar", "scalajs-test-interface_2.13-1.23.0.jar"];
 const JUNIT_CHECK: &str = "tests/js/junit/junit.check";
 
 #[test]
@@ -149,20 +149,29 @@ fn links_replace_their_own_files_only() {
     assert!(out.join("main.mjs").exists(), "the earlier link's main.mjs removed by a refused link");
 }
 
+/// The scala-js-cli scala-cli 1.14.0 loads for `--js`: it finds none of 1.23.0.
+const SCALA_JS_CLI: &str = "1.22.0";
+
 /// scala-cli 3.9.0 `--js` compiles and runs tests/jvm/tastylib/user.scala against the
-/// directory scivolo-js writes tests/jvm/tastylib/tastylib.scala to, when it and a JDK are on
-/// the PATH; they must be under CI on macOS.
+/// directory scivolo-js writes tests/jvm/tastylib/tastylib.scala to, linked by scala-js-ld, when
+/// it, the linker and a JDK are there; they must be under CI on macOS.
 #[test]
 fn scala_cli_compiles_a_user_of_the_output() {
-    if !runs("scala-cli") || !runs("java") {
-        assert!(!cfg!(target_os = "macos") || std::env::var_os("CI").is_none(), "no scala-cli or java");
-        eprintln!("no scala-cli or java on the PATH: skipped");
+    let linker = jsgen::link::linker();
+    if !runs("scala-cli") || !runs("java") || linker.is_err() {
+        assert!(
+            !cfg!(target_os = "macos") || std::env::var_os("CI").is_none(),
+            "no scala-cli, java or linker"
+        );
+        eprintln!("no scala-cli or java on the PATH, or no scala-js-ld: skipped");
         return;
     }
     let lib = compile(&[], &["tests/jvm/tastylib/tastylib.scala"], "users/lib");
     let dir = lib.parent().expect("a directory").to_owned();
     let run = Command::new("scala-cli")
         .args(["--power", "run", "-S", "3.9.0", "--js", "--js-version", libs::SCALA_JS, "--js-check-ir"])
+        .args(["--js-cli-version", SCALA_JS_CLI, "--js-linker-path"])
+        .arg(linker.expect("a linker"))
         .args(["--server=false", "--quiet", "--workspace"])
         .arg(dir.join("ws"))
         .arg("--jar")

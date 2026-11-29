@@ -86,7 +86,7 @@ impl Typer<'_> {
             || !param
                 && !parts
                     .iter()
-                    .all(|&p| super::not_a_member::is_concrete_part(self.u, p) && self.shown_as_dotty(p))
+                    .all(|&p| super::shown_types::is_concrete_part(self.u, p) && self.shown_as_dotty(p))
         {
             return None;
         }

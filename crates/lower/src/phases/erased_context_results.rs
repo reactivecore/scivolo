@@ -36,7 +36,9 @@ pub fn rename_direct(l: &mut Lower, m: SymbolId, info: TypeId) {
     let overrides = l.u.linearization(owner).into_iter().skip(1).any(|b| {
         let decls = l.u.decls_named(b, &name);
         decls.into_iter().any(|d| {
-            l.u.symbol(d).kind.is_term() && !has(l.u, d, PRIVATE) && super::bridges::matching(l, site, m, d)
+            l.u.symbol(d).kind.is_term()
+                && !has(l.u, d, PRIVATE)
+                && super::overriding_pairs::matching(l, site, m, d)
         })
     });
     if l.u.is_trait(owner) || overrides {

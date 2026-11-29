@@ -8,6 +8,11 @@ use std::process::{Command, Output};
 const WARNED: &str = "object Color extends Enumeration {\n  val c = { println(); Value }\n}\n";
 /// The beginning of the warning on `WARNED`.
 const WARNING: &str = "warning: W.scala:2:23: Could not transform call to scala.Enumeration.Value.";
+/// Lines after `WARNED` that dotty -scalajs reports an error of the warning's phase on, on line 5.
+const BROKEN: &str = "object Broken extends scala.scalajs.js.Object {\n  \
+                      @scala.scalajs.js.annotation.JSName(Color.toString) def f: Int = 1\n}\n";
+/// The error on `BROKEN`.
+const BROKEN_ERROR: &str = "W.scala:5:38: A String argument to JSName must be a literal string";
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -16,14 +21,59 @@ fn root() -> PathBuf {
 /// Compiles `WARNED` in `tmp/js-test/warnings/<name>` with scivolo-js under `options`; tells
 /// whether it wrote IR.
 fn compile(name: &str, options: &[&str]) -> (Output, bool) {
+    let (run, dir) = compile_files(name, options, &[("W.scala", WARNED)]);
+    (run, dir.join("out/Color$.sjsir").exists())
+}
+
+/// Compiles `files` (name, text) in `tmp/js-test/warnings/<name>` with scivolo-js under
+/// `options`; returns the run and the directory.
+fn compile_files(name: &str, options: &[&str], files: &[(&str, &str)]) -> (Output, PathBuf) {
     let dir = root().join("tmp/js-test/warnings").join(name);
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("a test directory");
-    std::fs::write(dir.join("W.scala"), WARNED).expect("a source file");
+    for (file, text) in files {
+        std::fs::write(dir.join(file), text).expect("a source file");
+    }
     let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-js"));
     command.current_dir(&dir).args(options.iter().map(|o| format!("--scalac-option={o}")));
-    let run = command.args(["-d", "out", "W.scala"]).output().expect("running scivolo-js");
-    (run, dir.join("out/Color$.sjsir").exists())
+    command.args(["-d", "out"]).args(files.iter().map(|(file, _)| file));
+    (command.output().expect("running scivolo-js"), dir)
+}
+
+#[test]
+fn warnings_of_files_with_errors_are_printed_beside_the_errors() {
+    let broken = format!("{WARNED}{BROKEN}");
+    let (run, _) = compile_files("with-errors", &[], &[("W.scala", &broken)]);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(!run.status.success() && stderr.starts_with(WARNING), "{stderr}");
+    assert!(stderr.contains(BROKEN_ERROR), "{stderr}");
+
+    let other = WARNED.replace("Color", "Other");
+    let files = [("W.scala", broken.as_str()), ("Other.scala", other.as_str())];
+    let (run, _) = compile_files("with-errors-and-others", &[], &files);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(stderr.contains(WARNING) && stderr.contains(BROKEN_ERROR), "{stderr}");
+    assert!(stderr.contains("warning: Other.scala:2:23: Could not transform"), "{stderr}");
+}
+
+/// A class dotty's parser warns of on lines 4 and 5.
+const PARSER_WARNED: &str = "trait A\ntrait B\nclass C {\n  private[this] val a: Int = 1\n  \
+                             def f(x: A with B): Int = a\n}\n";
+
+#[test]
+fn parser_warnings_are_printed_also_beside_type_errors() {
+    let first = "warning: P.scala:4:9: Ignoring [this] qualifier.";
+    let second = "warning: P.scala:5:13: with as a type operator has been deprecated; use & instead";
+    let (run, _) = compile_files("parser", &[], &[("P.scala", PARSER_WARNED)]);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(run.status.success() && stderr.starts_with(first), "{stderr}");
+    assert!(stderr.find(first) < stderr.find(second), "{stderr}");
+
+    let broken = format!("{PARSER_WARNED}object D {{ val b: String = 1 }}\n");
+    let (run, _) = compile_files("parser-with-errors", &[], &[("P.scala", &broken)]);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(!run.status.success() && stderr.starts_with(first) && stderr.contains(second), "{stderr}");
+    assert!(stderr.contains("P.scala:7:27: Found:    (1 : Int)"), "{stderr}");
 }
 
 #[test]

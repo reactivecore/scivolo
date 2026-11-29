@@ -54,12 +54,12 @@ fn with_gen_classfiles<R>(
     Some(generated.unwrap_or_else(|r| panic!("{}", r.what)).0)
 }
 
-/// Finds the definition named `name` in the tree of `root`.
+/// Finds the class or the method with a body named `name` in the tree of `root`.
 fn definition(g: &Gen, root: TNodeId, name: &str) -> TNodeId {
     let mut todo = vec![root];
     while let Some(t) = todo.pop() {
-        if let Some(s) =
-            g.l.tpd.sym(t).filter(|_| matches!(g.l.tpd.tree(t), Tree::DefDef { .. } | Tree::TypeDef { .. }))
+        let defines = matches!(g.l.tpd.tree(t), Tree::DefDef { rhs: Some(_), .. } | Tree::TypeDef { .. });
+        if let Some(s) = g.l.tpd.sym(t).filter(|_| defines)
             && g.l.u.symbol(s).name == name
         {
             return t;
@@ -288,6 +288,49 @@ fn enumeration_values_keep_their_call_without_a_name() {
 }
 
 #[test]
+fn bottom_values_are_adapted_and_cast_as_dotty_does() {
+    let source = "class Store { def get[X](k: String): X = null.asInstanceOf[X] }
+    object Bottoms {
+        def widened: Long = (??? : Int) + 1L
+        def thrown(): Unit = try throw new IllegalStateException(\"t\") finally println(\"f\")
+        def stored(f: () => Nothing): String = f() match { case _ => \"any\" }
+        def labeled(s: Store): Unit = \"k\" match { case k: String => s.get(k) }
+        def local(s: Store): Unit = { val x: Nothing = s.get[Nothing](\"k\"); x }
+        def lazyThrow(): String = { lazy val b: String = throw new IllegalStateException(\"b\"); \"u\" }
+        def n0: Null = null
+        def nullCast(): String = n0.asInstanceOf[String]
+        def nullElement(a: Array[Null]): Any = a(0)
+        def nullLocal(a: Array[Null]): Null = { val n: Null = a(0); n }
+        def objectArray: Any = new Array[Int](1)
+        def objectReceiver: Int = new Array[Int](2).hashCode
+        def mk[T](x: Any): T = x.asInstanceOf[T]
+        def nullCall(x: Any): String = mk[Null & String](x)
+        def genericNothing(s: Store): Unit = s.get[Nothing](\"k\")
+        @annotation.tailrec def loop(n: Int): Int = if n == 0 then 0 else loop(n - 1)
+    }";
+    let after = |code: &[u8], op: u8, n: usize| {
+        let at = code.iter().position(|&o| o == op).expect("the instruction");
+        code[at..at + n].to_vec()
+    };
+    with_gen(source, |g, root| {
+        assert_eq!(code(g, root, "widened")[6..], [0xbf, 0x0a, 0x61, 0xad]);
+        assert!(code(g, root, "thrown").ends_with(&[0xbf, 0xb1]));
+        assert_eq!(after(&code(g, root, "stored"), 0xc0, 4)[3], 0x4d);
+        assert_eq!(after(&code(g, root, "labeled"), 0xc0, 5)[3..], [0xbf, 0xb1]);
+        assert!(code(g, root, "local").ends_with(&[0x4d, 0x2c, 0xbf, 0xb1]));
+        assert_eq!(after(&code(g, root, "b$lzyINIT1$1"), 0xbf, 2), [0xbf, 0xb6]);
+        assert!(code(g, root, "nullCast").ends_with(&[0x57, 0x01, 0xb0]));
+        assert_eq!(code(g, root, "nullElement"), [0x2b, 0x03, 0x32, 0x57, 0x01, 0xb0]);
+        assert_eq!(code(g, root, "nullLocal"), [0x2b, 0x03, 0x32, 0x4d, 0x2c, 0xb0]);
+        assert_eq!(code(g, root, "objectArray"), [0x04, 0xbc, 0x0a, 0xb0]);
+        assert_eq!(code(g, root, "objectReceiver")[..4], [0x05, 0xbc, 0x0a, 0xb6]);
+        assert_eq!(code(g, root, "nullCall")[7], 0xc0);
+        assert!(code(g, root, "genericNothing").ends_with(&[0x57, 0xb1]));
+        assert_eq!(code(g, root, "loop").iter().rev().nth(2), Some(&0xa7));
+    });
+}
+
+#[test]
 fn dead_code_after_a_nothing_call_keeps_its_stack() {
     let source = "object Nothings {
         def unimplemented: Int = ???
@@ -317,5 +360,38 @@ fn dead_code_after_a_nothing_call_keeps_its_stack() {
             }
             assert_eq!(code, bytes, "{name}");
         }
+    });
+}
+
+#[test]
+fn literals_tuples_and_module_bridges_as_dotty_optimizes_them() {
+    let source = "import scala.runtime.BoxedUnit
+    class Box { type T; def value: T = ??? }
+    trait Shapes { val Circle: AnyRef }
+    object ClassShapes extends Shapes { object Circle }
+    object Literals {
+        def iarray: IArray[Int] = IArray(1, 2)
+        def either(c: Boolean): String | BoxedUnit = if c then BoxedUnit.UNIT else \"a\"
+        def unions: Array[String | BoxedUnit] = Array(either(true), either(false))
+        def boxed(n: Int): Box { type T = Int } = new Box { type T = Int }
+        def refined = List(boxed(1), boxed(2))
+        def first: Int = (8, 9)._1
+        inline def cat(xs: String*): String = xs.mkString(\"-\")
+        def spread(ss: Array[String]): String = cat(ss*)
+    }";
+    with_gen(source, |g, root| {
+        assert_eq!(code(g, root, "iarray")[..3], [0x05, 0xbc, 0x0a]);
+        assert_eq!(code(g, root, "unions")[..2], [0x05, 0xbd]);
+        assert_eq!(code(g, root, "refined")[0], 0xbb);
+        let first = code(g, root, "first");
+        assert_eq!((first.len(), first[11]), (15, 0xb6));
+        let spread = code(g, root, "spread");
+        assert!(spread.contains(&0xb6) && !spread.contains(&0xb9), "{spread:x?}");
+        let Tree::DefDef { rhs: Some(bridge), .. } = *g.l.tpd.tree(definition(g, root, "Circle")) else {
+            panic!("Circle has no body")
+        };
+        let Tree::Block { stats, .. } = *g.l.tpd.tree(bridge) else { panic!("Circle selects no object") };
+        let &[qualifier] = g.l.tpd.items(stats) else { panic!("Circle keeps no qualifier") };
+        assert!(matches!(g.l.tpd.tree(qualifier), Tree::This { .. }));
     });
 }

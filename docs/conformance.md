@@ -1315,22 +1315,81 @@ the release binaries, run from the repository root:
     - **Observed**: compiles; `java.lang.ClassCastException: class java.lang.String cannot be cast
       to class java.lang.Integer` at `BoxesRunTime.unboxToInt`, from `Conflict2$package$.c`.
 
+51. **Aliases cyclic through type arguments crash the compiler** (dotty 3.9.0,
+    `VarianceChecker.Validator.apply`, which follows `TypeAlias` without a cycle guard).
+    - `checkNonCyclic` lets `D.T = Option[A.T]` through as an F-bounded cycle, because it is
+      nested in an argument; the variance check then expands `A.T` without end.
+    - Without `object Test` dotty reports "Recursion limit exceeded" at each alias (1:16, …).
+    - Ours refuses (`the typer does not support variance check of an alias expanding to itself`
+      at 1:16).
+    - **Reproduce**: `scala-cli compile --server=false --scala 3.9.0 Cyc.scala`
+
+      ```scala
+      object A { type T = (B.T, C.T) }
+      object B { type T = D.T }
+      object C { type T = D.T }
+      object D { type T = Option[A.T] }
+      object Test {
+        def f(x: A.T) = x._1.isEmpty
+        def main(args: Array[String]): Unit = println(2)
+      }
+      ```
+
+    - **Expected**: a compile error (an illegal cyclic type reference, or the recursion limit).
+    - **Observed**: `Exception in thread "main" java.lang.StackOverflowError`, "Compilation failed".
+52. **A field of a JS class named by a `js.Symbol` fails at runtime** (Scala.js linker 1.22.0,
+    `linker/shared/src/main/scala/org/scalajs/linker/analyzer/Infos.scala`,
+    `InfoGenerator.genReferencedFieldClasses`: `case _: JSFieldDef => // Nothing to do.`).
+    - dotty's IR is right: `val [mod:Names$.prop()]: int`, set as `this[mod:Names$.prop()] = 1`
+      in the constructor. The analyzer does not traverse the name tree of a `JSFieldDef`, so it
+      never reaches the getter `Names$.prop()`, which the emitter still calls in `defineProperty`.
+      Methods named by a `js.Symbol` work. Ours writes the same IR (`tests/js/jsnamesymbols`
+      covers methods only).
+    - **Reproduce**: `scala-cli --power run --server=false -S 3.9.0 --js --js-version 1.22.0 bug.scala`
+
+      ```scala
+      import scala.scalajs.js
+      import scala.scalajs.js.annotation.*
+
+      object Names {
+        val prop = js.Symbol("prop")
+      }
+
+      class K extends js.Object {
+        @JSName(Names.prop) val x: Int = 1
+      }
+
+      object Main {
+        def main(args: Array[String]): Unit = {
+          println(new K().x)
+        }
+      }
+      ```
+
+    - **Expected**: `1`.
+    - **Observed**: node fails in `new $b_LK` with `TypeError: $n(...).prop__sjs_js_Symbol is not
+      a function`: the linked `main.js` has no method `prop__sjs_js_Symbol`. The same with `object
+      K extends js.Object`, with a `var`, and with `Names.prop` also used in `main`.
+
 ## Own frontend: parser, symbols, typer
 
 - **Parser** (`just syntax-report`): tokens match dotty on all 5,893 files, trees and
   desugaring on 5,891.
 - **Symbols from TASTy:** 99.8% of the library's signatures match Scala Native's mangled names.
 - **Typer** (`just typer-report`): each file typed by dotty's oracle and ours,
-  compared node by node, against the JDK; `neg` counts files whose errors match; tests/programs
-  also against Scala Native's javalib.
+  compared node by node, against the JDK; a `neg` file passes when the typer reports type errors,
+  a parser error counts as `syntax errors` and a refusal as `unsupported`; tests/programs also
+  against Scala Native's javalib.
 
 | Outcome | tests/programs | tests/pos | tests/neg | tests/programs (Native) |
 |---|---:|---:|---:|---:|
-| passed | 295 | 2777 | 1300 | 290 |
-| differ | 17 | 65 | 0 | 22 |
+| passed | 315 | 2846 | 105 | 310 |
+| differ | 20 | 55 | 0 | 25 |
 | warnings differ | 0 | 9 | 0 | 0 |
-| accepted (neg) | 0 | 0 | 2 | 0 |
-| unsupported | 0 | 187 | 0 | 0 |
+| rejected | 0 | 0 | 0 | 0 |
+| accepted (neg) | 0 | 0 | 0 | 0 |
+| syntax errors (neg) | 0 | 0 | 259 | 0 |
+| unsupported | 0 | 128 | 938 | 0 |
 | crashed | 0 | 0 | 0 | 0 |
 | skipped | 36 | 338 | 492 | 0 |
 
@@ -1482,12 +1541,12 @@ Results:
 
 | Outcome | Tests |
 |---|---:|
-| passed | 1504 |
+| passed | 1506 |
 | wrong output | 0 |
 | crashed | 0 |
 | timeout | 0 |
 | lowering refused | 0 |
-| typer refused | 2 |
+| typer refused | 0 |
 | parser refused | 0 |
 | macro refused | 0 |
 | frontend crashed | 0 |
@@ -1495,7 +1554,6 @@ Results:
 | skipped | 173 |
 | **total** | **1711** |
 
-- **Typer refused:** an inline expansion of a type referring to a binding (`i13332shapeless`).
 - `Runtime.totalMemory`,
   `maxMemory` and `freeMemory`, which Scala Native's javalib lacks and the overlay adds (ADR
   0008), are typed through `libs/jdk-stubs/JdkMemberDeclarations.scala`.
@@ -1576,10 +1634,11 @@ Results:
 | skipped | 14 | 1 |
 | **total** | **1711** | **321** |
 
-- **Typer refused (run):** `i13332shapeless`, as in the VM's report.
+- **Typer refused (run):** `overload_repeated`, an overload of `Class[? <: T]` against
+  `Class[T], Int*` typed against the JDK (`ambiguous overload`, #482).
 - **Typer refused (run-macros):** `annot-java-tree` needs `java.lang.SuppressWarnings`, which
   Scala Native's javalib lacks.
-- **Tests with Java sources:** all pass.
+- **Tests with Java sources:** all pass but `overload_repeated`.
 - **Difference from dotty (open, not accepted):** a macro runs in the VM over Scala Native's
   library, so a macro implementation that reads the platform (`System.getProperty`,
   `scala.util.Properties`, runtime class names) sees Scala Native's; what it reflects on
@@ -1600,10 +1659,10 @@ Results:
 
 | Outcome | Programs |
 |---|---:|
-| passed | 335 |
+| passed | 337 |
 | type errors (Scala Native APIs) | 16 |
 | typer refused | 3 |
-| **total** | **354** |
+| **total** | **356** |
 
 - **Dotty's JVM output (`.jvm.check`):** `bottomarrays`, `universaljoins`, `exprforms` (array
   class names), `classtags` (`ClassTag` of a nested array), `staticinit` (object initialization
@@ -1625,15 +1684,17 @@ under tmp/jvm-check. Results:
 
 | Outcome | Programs |
 |---|---:|
-| same | 401 |
-| differ | 37 |
-| scalac failed | 28 |
+| same | 477 |
+| differ | 32 |
+| scalac failed | 35 |
 | ours failed | 1 |
-| skipped | 8 |
+| skipped | 10 |
 
 - **Upstream bug (case 3):** `inlinemirrors`, the anonymous mirror lacking `fromProduct` (Upstream
   bugs to report, 9); `namedarrayspread`, the lifted array spread that dotty casts to `Seq`
-  (Upstream bugs to report, 25).
+  (Upstream bugs to report, 25); `contextxxl`, the bridge's `Function1` closure of more than 22
+  context parameters cast to `FunctionXXL`, and its `$deserializeLambda$` (Upstream bugs to
+  report, 18).
 - **Export forwarder order (case 1):** the forwarders of a wildcard `export` come in declaration
   order; dotty's `Namer.exportForwarders` iterates `membersBasedOnFlags`, an immutable `HashSet`
   of names hashed by their offset in the name table, so its order depends on the names entered
@@ -1661,22 +1722,20 @@ under tmp/jvm-check. Results:
 - **Scalac failed:** Scala Native APIs, and tests that compile against fixtures or class files of
   their own.
 - **Differences open, not accepted:**
-  - dead code after `Nothing` and `Null` values: `boxedunitlubs`, `deadoperands`, `bottomarrays`,
-    `casts`, `locallazy`, `tryfinally`, `typetests`, `typetests4`;
-  - casts: `memberarrays`, `hkmemberarrays` (a `checkcast` of an array erased to `Object`),
-    `nullcasts` (`Null` to `String`), `nullobjectunbox` (`null` to a value class);
-  - line numbers: `inlinevarargaccessors`, `functionsxxl`, `TBouterthis`, `superargs2`, and the
-    constructor of an enum's companion object (`Lw24mirrors`, `Mm24typelevel`);
-  - optimizations dotty makes: `IArray` and array literals (`iarrays`, `Lw26arrayvarargs`,
-    `ty24dependent`), `multianewarray` of `Array.ofDim` (`ofdims`), specialized tuple accessors
-    (`units`);
-  - members and signatures: `$superArg$` methods (`localclasses2`, `polyctors`), an `$adapted`
+  - line numbers: the captured `this` of a multi-line lambda of more than 22 parameters
+    (`functionsxxl`), `TBouterthis`, `superargs2`, and the constructor of an enum's companion
+    object (`Lw24mirrors`, `Mm24typelevel`);
+  - members and signatures: the by-name result in a `$superArg$` method's signature and the
+    `EnclosingMethod` of anonymous classes in super arguments (`localclasses2`), an `$adapted`
     closure (`calleeclosures`), the closure parameters of `primitivecasts`, generic signatures of
-    synthetic fields (`namedtuples`) and of an override with union bounds (`nothingunionbounds`),
-    a `FunctionXXL` lambda's `$deserializeLambda$` (`contextxxl`);
+    synthetic fields (`namedtuples`);
   - locals of quoted code's splices (`quotecaptures`, `quotecaptures2`, `quotelambdas`,
     `quoteshapes`);
-  - trait methods of classes in a package `java.*`, which the JVM does not load (`closuretypes`).
+  - trait methods of classes in a package `java.*`, which the JVM does not load (`closuretypes`);
+  - not yet sorted: `calledtypecheckerrors`, `canequalgivens`, `compilerconstructs`,
+    `ctorlambdacaptures`, `enumcompanionanon`, `extensiontupling`, `jdkonlymembers`,
+    `keptliteralviews`, `narrowedthis`, `packagedtypecheckerrors`, `requireconsterrors`,
+    `shapelessgeneric`, `typecheckerrors`, `valthistype`.
 
 Scala's library (#222, ADR 0110): each of the 649 `.scala` files of `scala-library-3.9.0`'s
 sources jar is compiled alone by `scivolo-jvm --scalalib` and its class files compared through
@@ -1722,7 +1781,7 @@ compile and run as with the published `scala3-compiler` 3.9.0: 1,618 passed, 93 
 ### On Scala.js
 
 ```sh
-just fetch-scala-js-ld         # once: the Scala.js linker scala-js-ld 1.22.0 into tmp/tools
+just fetch-scala-js-ld         # once: the Scala.js linker scala-js-ld 1.23.0 into tmp/tools
 just js-check FILE             # its Scala.js IR against dotty -scalajs's, printed
 just js-run FILE MAIN [full]   # linked by scala-js-ld (IR checked), run under node against its .check
 just programs-js [FILTER] [full]   # tests/programs: report and results under tmp/js
@@ -1750,11 +1809,12 @@ beside it. A link removes the files of the last link into its directory, listed 
 where scala-cli is fetched). A construct the
 generator does not support is refused by name (`tests/js/refused`).
 
-`just programs-js` (fast mode) passes 259 of the 335 test programs; 35 print otherwise, 6 crash
-and 12 do not link, each as dotty `-scalajs`'s own build prints, links or crashes; 21 are refused
-by the Scala.js backend, 1 by the lowering, 1 by the typer. `just dotty-js-report` (fast mode,
-honouring `// scalajs:` markers) passes 1,438 of the 1,462 of dotty's `tests/run` it runs (249
-skipped): 9 print otherwise, 4 crash, 1 does not link, 9 are refused, 1 has earlier groups
+`just programs-js` (fast mode) passes 282 of the 341 test programs that do not import
+`scala.scalanative`; 35 print otherwise, 6 crash and 12 do not link, each as dotty `-scalajs`'s
+own build prints, links or crashes; 4 are refused by the Scala.js backend (`@static` fields), 2 by
+the typer. `just dotty-js-report` (fast mode,
+honouring `// scalajs:` markers) passes 1,452 of the 1,462 of dotty's `tests/run` it runs (249
+skipped): 2 print otherwise, 4 crash, 3 are refused, 1 has earlier groups
 scala-cli does not compile (`transparent`); in full mode 1,437 pass, 12 print otherwise, 2 crash.
 
 ### com-lihaoyi libraries from source
@@ -1790,7 +1850,7 @@ a test program `just lib-link` does not link and run as expected.
 |---|---:|---:|---:|---:|
 | javalib | 601 of 601 | 3,414 | 82 | |
 | nativelib | 103 of 103 | 709 | 10 | |
-| auxlib | 15 of 15 | 85 | | |
+| auxlib | 15 of 15 | 86 | | |
 | clib | 21 of 21 | 115 | | |
 | posixlib | 67 of 67 | 270 | | |
 | windowslib | 34 | 130 | | |

@@ -1,4 +1,4 @@
-//> using dep org.scala-js:scalajs-junit-test-runtime_2.13:1.22.0
+//> using dep org.scala-js:scalajs-junit-test-runtime_2.13:1.23.0
 package junittests
 
 import org.junit.*
