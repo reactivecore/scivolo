@@ -45,6 +45,8 @@ impl Narrowing {
                 None => {
                     if t.bound_by_variant_args(tpe, sel, &syms) {
                         t.known_pattern_types.extend(syms);
+                    } else if t.gadt.cases > 0 {
+                        self.by_bound_types(t, (tpe, sel), &syms);
                     }
                     return tpe;
                 }

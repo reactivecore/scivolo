@@ -274,7 +274,7 @@ impl Universe {
 
     /// Whether `t` applies a type constructor that is neither a class nor a match alias to a
     /// wildcard (dotty's `isUnreducibleWild`).
-    fn is_unreducible_wild(&mut self, t: TypeId) -> bool {
+    pub fn is_unreducible_wild(&mut self, t: TypeId) -> bool {
         let Type::Applied(tycon, args) = *self.ty(t) else { return false };
         let args = self.types_of(args).to_vec();
         let not_class = self.referenced(tycon).is_some_and(|s| self.symbol(s).kind != Kind::Class);

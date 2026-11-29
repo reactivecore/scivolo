@@ -1,0 +1,10 @@
+# A new child of a sealed trait recompiles the files that use the trait, not an unrelated one.
+> compile
+$ exists target/scala-3.9.0/classes/inc/Plain$.class
+$ sleep 1100
+$ touch target/marker
+$ copy-file changes/Shape.scala src/main/scala/inc/Shape.scala
+> compile
+$ exists target/scala-3.9.0/classes/inc/Square.class
+$ newer target/scala-3.9.0/classes/inc/Area$.class target/marker
+-$ newer target/scala-3.9.0/classes/inc/Plain$.class target/marker

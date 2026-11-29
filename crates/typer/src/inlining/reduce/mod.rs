@@ -6,6 +6,7 @@
 
 mod bindings;
 mod cases;
+mod implicit_binds;
 mod patterns;
 mod projection;
 

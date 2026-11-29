@@ -1,0 +1,17 @@
+# A body edit in main sources recompiles no test source; a changed main signature recompiles
+# the test sources that use it, not an unrelated one.
+> Test/compile
+$ exists target/scala-3.9.0/test-classes/inc/UsesA$.class
+$ sleep 1100
+$ touch target/marker
+$ copy-file changes/A-body.scala src/main/scala/inc/A.scala
+> Test/compile
+$ newer target/scala-3.9.0/classes/inc/A$.class target/marker
+-$ newer target/scala-3.9.0/test-classes/inc/UsesA$.class target/marker
+-$ newer target/scala-3.9.0/test-classes/inc/Alone$.class target/marker
+$ sleep 1100
+$ touch target/marker
+$ copy-file changes/A-signature.scala src/main/scala/inc/A.scala
+> Test/compile
+$ newer target/scala-3.9.0/test-classes/inc/UsesA$.class target/marker
+-$ newer target/scala-3.9.0/test-classes/inc/Alone$.class target/marker

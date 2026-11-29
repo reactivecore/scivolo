@@ -151,13 +151,15 @@ fn listed_jars(file: &Path) -> Vec<PathBuf> {
     jars.lines().map(|jar| root().join("ref/libs").join(jar)).collect()
 }
 
-/// Compiles `sources` with scivolo-js from the repository root, as dotty compiled them, into
-/// `tmp/js-test/<out>`, against the jars `cp`; a refusal gives its error output.
+/// Compiles `sources` with scivolo-js from the repository root, as dotty compiled them (source
+/// URIs relative to the root), into `tmp/js-test/<out>`, against the jars `cp`; a refusal gives
+/// its error output.
 fn compile(sources: &[PathBuf], out: &str, cp: &[PathBuf]) -> Result<PathBuf, String> {
     let out = Path::new("tmp/js-test").join(out);
     let _ = std::fs::remove_dir_all(root().join(&out));
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_scivolo-js"));
     cmd.current_dir(root());
+    cmd.arg(format!("--scalac-option=-scalajs-mapSourceURI:file://{}/", root().display()));
     for jar in cp {
         cmd.arg("--cp").arg(jar);
     }

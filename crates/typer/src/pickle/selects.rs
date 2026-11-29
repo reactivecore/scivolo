@@ -40,7 +40,7 @@ impl TreePickler<'_> {
             return self.class_this(id, None, class);
         }
         if self.is_term_ref(tpe) && self.names.text(name.name) != nme::WILDCARD {
-            return self.ty(tpe, false);
+            return self.path_type(id, tpe);
         }
         self.byte(if name.is_type { IDENTtpt } else { IDENT });
         self.name(&self.tree_name(name, sym));

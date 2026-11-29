@@ -3,7 +3,7 @@
 //! A value fitted to the slots its context takes (dotty's `adapt`).
 
 use super::body::{Body, Operand};
-use super::descriptors::{NOTHING, NULL, class_descriptor};
+use super::descriptors::{NOTHING, OBJECT, class_descriptor};
 use super::{Gen, unsupported};
 use lower::Result;
 use tasty::{Erased, SymbolId};
@@ -17,10 +17,16 @@ impl Gen<'_, '_> {
     }
 
     /// Generates `t` as a value of descriptor `desc`: as `expr_as`, without the `athrow` after a
-    /// join of type `Nothing` where `desc` is `Nothing$`, a `Null$` kept where `desc` is `Null$`.
+    /// call, cast or join of type `Nothing` where `desc` is `Nothing$`, a `Null$` kept where `desc`
+    /// is `Null$`, a new array not cast where `desc` is `Object`.
     pub fn expr_expect(&mut self, b: &mut Body, t: TNodeId, desc: &str) -> Result<()> {
-        if desc == NULL {
-            self.expect_null(b, t);
+        self.own_type(b, t, desc);
+        if desc == OBJECT {
+            let mut value = t;
+            while let Tree::Block { expr, .. } | Tree::Typed { expr, .. } = *self.l.tpd.tree(value) {
+                value = expr;
+            }
+            b.uncast_array = Some(value);
         }
         self.expr_adapted(b, t, classfile::value_slots(desc), desc != NOTHING)
     }
@@ -33,7 +39,7 @@ impl Gen<'_, '_> {
             return self.block_adapted(b, t, (stats, expr), slots, adapt);
         }
         let got = self.expr(b, t)?;
-        let nothing = got == 1 && self.desc_of(t) == NOTHING;
+        let nothing = got == 1 && self.erased_nothing(t);
         match got - slots {
             _ if !b.code.live() => b.code.set_stack(depth + slots),
             0 if adapt && nothing && self.is_join(t) => {
@@ -41,16 +47,16 @@ impl Gen<'_, '_> {
                 b.code.set_stack(depth + slots);
             }
             0 => {}
+            _ if nothing => {
+                b.code.insn(classfile::ATHROW);
+                b.code.set_stack(depth + slots);
+            }
             1 if slots == 0 => b.code.insn(classfile::POP),
             2 if slots == 0 => b.code.insn(classfile::POP2),
             -1 if got == 0 => {
                 b.push("L");
                 let unit = "scala/runtime/BoxedUnit";
                 b.code.field(classfile::FieldOp::GetStatic, b.pool, unit, "UNIT", &class_descriptor(unit));
-            }
-            _ if nothing => {
-                b.code.insn(classfile::ATHROW);
-                b.code.set_stack(depth + slots);
             }
             _ => return unsupported(self.l.tpd.span(t), "a value of another size than its context's"),
         }
@@ -130,6 +136,37 @@ impl Gen<'_, '_> {
             _ => return self.desc_of(t) == NOTHING,
         };
         branches.into_iter().all(|b| self.erased_nothing(b))
+    }
+
+    /// Marks the `Null$` values `t` ends in as expected as they are: dotty loads the branches of
+    /// an `if` of type `Null` at that type and adapts its value after the join.
+    pub fn expect_null(&mut self, b: &mut Body, t: TNodeId) {
+        match *self.l.tpd.tree(t) {
+            Tree::Typed { expr, .. } | Tree::Block { expr, .. } => self.expect_null(b, expr),
+            Tree::Labeled { .. } => _ = b.null_values.insert(t),
+            Tree::If { thenp, elsep, .. } => {
+                b.null_values.insert(t);
+                self.expect_null(b, thenp);
+                self.expect_null(b, elsep);
+            }
+            Tree::Apply { fun, .. } => {
+                let m = self.l.tpd.sym(fun);
+                if self.is_array_op(t) || m.is_some_and(|m| self.l.u.erased_method_value(m).1 == Erased::Null)
+                {
+                    b.null_values.insert(fun);
+                }
+            }
+            Tree::Ident { .. } | Tree::Select { .. } | Tree::TypeApply { .. } => _ = b.null_values.insert(t),
+            _ => {}
+        }
+    }
+
+    /// Whether `t` calls a method of `Array`, an operation that loads an element at the array's
+    /// element type instead of calling a method of an erased result.
+    pub fn is_array_op(&self, t: TNodeId) -> bool {
+        let Tree::Apply { fun, .. } = *self.l.tpd.tree(t) else { return false };
+        let owner = self.l.tpd.sym(fun).and_then(|m| self.l.u.symbol(m).owner);
+        owner.is_some_and(|o| self.l.u.binary_name(o) == tasty::defn::ARRAY)
     }
 
     fn case_bodies(&self, cases: List) -> Vec<TNodeId> {

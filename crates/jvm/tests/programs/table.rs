@@ -541,4 +541,9 @@ pub const PROGRAMS: &[Program] = &[
         "requireconsterrors",
         "requireConst of a value that is not constant is an error typeChecks returns",
     ),
+    program(
+        "shapelessgeneric",
+        "shapelessgeneric",
+        "generic representations by mirrors and transparent inline matches (i13332shapeless)",
+    ),
 ];
