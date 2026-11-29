@@ -2,8 +2,8 @@
 //   compiler/src/dotty/tools/dotc/core/TypeApplications.scala
 //! Type lambdas applied to wildcards (dotty's `appliedTo` with its `Reducer`).
 
-use super::Universe;
-use crate::{Type, TypeId};
+use super::{Kind, Universe};
+use crate::{Binder, NameId, Type, TypeId};
 
 impl Universe {
     /// Tells whether type lambda `lambda` reduces when applied to wildcards: each of its
@@ -25,16 +25,111 @@ impl Universe {
         as_args(self, result, &is_param) == Some(total)
     }
 
-    /// Applies type lambda `tycon` to `args`, some of them wildcards, reduced (dotty's
-    /// `appliedTo`); `None` if it does not reduce or gives a type constructor other than a class
-    /// applied to a wildcard (dotty's `isUnreducibleWild`).
+    /// Applies type lambda `tycon` to `args`, some of them wildcards, reduced as dotty's
+    /// `appliedTo` does outside `AllowLambdaWildcardApply`: a parameter given a wildcard becomes
+    /// that wildcard as an argument of a class, as `X` in `[X] =>> List[X]`, and its upper bound
+    /// elsewhere, its lower bound at a negative variance, as `X` in `[X] =>> Cell[X] & X`.
+    /// `None` if `tycon` is not a lambda, a parameter occurs in a type other than an
+    /// application, intersection, union, annotation, refinement or bounds, or the result applies
+    /// a type constructor other than a class to a wildcard (dotty's `isUnreducibleWild`).
     pub fn wildcard_applied(&mut self, tycon: TypeId, args: &[TypeId]) -> Option<TypeId> {
-        if !self.reduces_with_wildcards(tycon) {
+        let l = self.lambda(tycon)?;
+        let (binder, result, names) = (l.binder, l.result, l.names());
+        if names.len() != args.len() {
             return None;
         }
-        let applied = self.intern_applied(tycon, args);
-        let reduced = self.beta_reduced(applied);
+        let inner = self.applied(result).map(|(inner, _)| inner);
+        let result = match inner.is_some_and(|i| self.referenced_alias(i).is_some()) {
+            true => self.dealias(result),
+            false => result,
+        };
+        let reducer = Reducer { binder, names, args };
+        let reduced = reducer.reduce(self, result, 1)?;
         (!self.is_unreducible_wild(reduced)).then_some(reduced)
+    }
+}
+
+/// The parameters of a type lambda and the arguments, some of them wildcards, it is applied to
+/// (dotty's `Reducer`).
+struct Reducer<'a> {
+    binder: Binder,
+    names: Vec<NameId>,
+    args: &'a [TypeId],
+}
+
+impl Reducer<'_> {
+    /// The index of the parameter `t` refers to, if it is one.
+    fn index(&self, u: &Universe, t: TypeId) -> Option<usize> {
+        match *u.ty(t) {
+            Type::Param(b, i) if b == self.binder => Some(i as usize),
+            Type::Local(b, n) if b.0 == self.binder.0 => self.names.iter().position(|&m| m == n),
+            _ => None,
+        }
+    }
+
+    /// Whether `t` refers to a parameter somewhere.
+    fn mentions(&self, u: &mut Universe, t: TypeId) -> bool {
+        let mut found = false;
+        u.map_type(t, &mut |u, part| {
+            found |= self.index(u, part).is_some();
+            None
+        });
+        found
+    }
+
+    /// Argument `t` of a class: the wildcard if it is a parameter given one, else reduced at
+    /// variance `v` (dotty's `applyArg`).
+    fn arg(&self, u: &mut Universe, t: TypeId, v: i8) -> Option<TypeId> {
+        match self.index(u, t).map(|i| self.args[i]) {
+            Some(a) if matches!(u.ty(a), Type::Bounds(..)) => Some(a),
+            _ => self.reduce(u, t, v),
+        }
+    }
+
+    /// `t` with the parameters replaced at variance `v` (dotty's `Reducer.apply`); `None` for a
+    /// parameter in a type the port does not cover.
+    fn reduce(&self, u: &mut Universe, t: TypeId, v: i8) -> Option<TypeId> {
+        if let Some(i) = self.index(u, t) {
+            let arg = self.args[i];
+            return Some(match *u.ty(arg) {
+                Type::Bounds(lo, hi) if v < 0 => lo,
+                Type::Bounds(_, hi) => hi,
+                _ => arg,
+            });
+        }
+        if !self.mentions(u, t) {
+            return Some(t);
+        }
+        let reduced = match *u.ty(t) {
+            Type::Applied(tycon, args) => {
+                let args = u.types_of(args).to_vec();
+                let class = u.referenced(tycon).is_some_and(|s| u.symbol(s).kind == Kind::Class);
+                let variances = u.tycon_variances(tycon, args.len());
+                let tycon = self.reduce(u, tycon, v)?;
+                let mut reduced = Vec::with_capacity(args.len());
+                for (&a, &av) in args.iter().zip(&variances) {
+                    reduced.push(if class { self.arg(u, a, v)? } else { self.reduce(u, a, v * av)? });
+                }
+                return Some(u.intern_applied(tycon, &reduced));
+            }
+            Type::And(a, b) => Type::And(self.reduce(u, a, v)?, self.reduce(u, b, v)?),
+            Type::Or(a, b, soft) => Type::Or(self.reduce(u, a, v)?, self.reduce(u, b, v)?, soft),
+            Type::Annotated(a, annot) => Type::Annotated(self.reduce(u, a, v)?, annot),
+            Type::Bounds(lo, hi) => Type::Bounds(self.reduce(u, lo, -v)?, self.reduce(u, hi, v)?),
+            Type::Refined(parent, name, info) => {
+                let parent = self.reduce(u, parent, v)?;
+                let info = match u.type_alias(info) {
+                    Some(alias) => match self.arg(u, alias, v)? {
+                        a if matches!(u.ty(a), Type::Bounds(..)) => a,
+                        a => u.intern_type(Type::Alias(a)),
+                    },
+                    None => self.reduce(u, info, v)?,
+                };
+                Type::Refined(parent, name, info)
+            }
+            _ => return None,
+        };
+        Some(u.intern_type(reduced))
     }
 }
 

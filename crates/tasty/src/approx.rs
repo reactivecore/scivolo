@@ -82,8 +82,8 @@ pub fn derived(
 }
 
 /// `tycon[args]` (dotty's `derivedAppliedType`): range arguments become wildcards at a
-/// positive variance unless `tycon` is higher-kinded and not a type lambda that reduces with
-/// them, are distributed over variant parameters otherwise, and give `Nothing ..
+/// positive variance unless `tycon` is higher-kinded and not a type lambda reduced with them
+/// (`Universe::wildcard_applied`), are distributed over variant parameters otherwise, and give `Nothing ..
 /// tycon[wildcards]` at an invariant one.
 pub fn applied(u: &mut Universe, tycon: Approx, args: &[Approx], variances: &[i8], v: i8) -> Approx {
     if let Approx::Range(lo, hi) = tycon {
