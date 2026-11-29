@@ -316,6 +316,18 @@ const CASES: &[(&str, &str)] = &[
          object H { @annotation.static var n: Int = 7; def p = classFieldRawPtr(H, \"n\") }",
         "`classFieldRawPtr` of static field",
     ),
+    (
+        "import scala.scalanative.unsafe.*\nobject O { def f[T](using Tag[T]): Int = sizeOf[T] }",
+        "`sizeOf` of a type whose layout is given by a `Tag`",
+    ),
+    (
+        "import scala.scalanative.unsafe.*\nobject O { def f[T](using Tag[T]): Int = alignmentOf[CStruct2[Int, T]] }",
+        "`alignmentOf` of a type whose layout is given by a `Tag`",
+    ),
+    (
+        "import scala.scalanative.unsafe.*\nobject O { def f[T](using Tag[T]): Unit = stackalloc[T]() }",
+        "`stackalloc` of a type whose layout is given by a `Tag`",
+    ),
 ];
 
 #[test]

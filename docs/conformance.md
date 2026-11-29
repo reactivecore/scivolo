@@ -58,12 +58,20 @@ instead of the run.
 ## Known gaps behind the failures
 
 - **Service providers.** `ServiceLoader` lists every provider `META-INF/services` names, so
-  `ServiceLoaderTest.loadService`'s provider that is not opted in is found too (ADR 0007).
+  `ServiceLoaderTest.loadService`'s and `ServiceLoaderProviderTestOnJDK9`'s providers that are
+  not opted in are found too (ADR 0007).
 - **Stack traces of threads.** `Thread.getStackTrace` of the current thread lists its frames as
   on the JDK; `ThreadTest.currentThreadGetStackTrace` expects Scala Native's empty array
   (ADR 0008).
 - **Object layout.** `IntrinsicsTest.sizeOfClassTest` expects the lock word multithreaded Scala
   Native adds to object headers; the VM keeps monitors outside objects (ADR 0003).
+  `MonitorStarvationTest`, `ClassMonitorRootTest` and `StringBackingArrayMonitorRootTest` read
+  that lock word (`MemoryLayout.Object.LockWordOffset`) and fail too.
+- **ARM64 pointer authentication probe.** `UnwindBacktraceTest.featureInstructionsDoNotRaiseSigill`
+  calls the C function `scalanative_arm64_unwind_pauth_lr_probe` of Scala Native's bundled
+  libunwind, which the VM does not link.
+- **Reachability fence.** `ReachabilityFenceTestOnJDK9.keepsReferentReachableUntilTheFence`
+  sees its weak reference not enqueued after the fence and a collection (open).
 - **Static initializers.** Before `main`, Scala Native runs every `<clinit>` (of `@static`
   values) in the order of its linker's `Reach.done` hash map, which depends on how many
   definitions the program reaches, before the runtime's `init`; the VM runs the `<clinit>`s of
@@ -96,7 +104,9 @@ the release binaries, run from the repository root:
    - For `trait ToInt[-T] extends (T => Int) { def apply(t: T): Int }`, the lambda class of
      `(s: String) => s.length` defines `apply(Object): Int` only; a call through `Function1`
      needs `apply(Object): Object`, which the JVM's lambda factory adds as a bridge.
-   - Scala Native 0.5.13 fails to link it; minimal reproduction: `tests/programs/bridges`.
+   - Scala Native 0.5.13 fails to link it; minimal reproduction: `tests/programs/bridges`. With
+     a generic result (`trait ConSR[+R] extends (String => R)`) 0.5.13 fails to link the lambda
+     also when no call goes through `Function1`: `tests/jvm/sambridgesgeneric`.
    - Fix: emit the bridges of the functional interface's erased signatures. VM: synthesizes the
      bridge on dispatch (ADR 0008).
    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 --native --native-version 0.5.13 bug.scala`
@@ -1248,6 +1258,24 @@ the release binaries, run from the repository root:
     - **Expected**: a type error: the bounds of `F` conflict (`String` does not conform to `Int`).
     - **Observed**: compiles; `java.lang.ClassCastException: class java.lang.String cannot be cast
       to class java.lang.Integer` at `BoxesRunTime.unboxToInt`, from `Conflict2$package$.c`.
+51. **`Class.getInterfaces` lists every trait of the linearization** (nativelib `Class.scala`,
+    tools `Metadata.interfaces`; dotty `tests/run/redundantParents.scala`).
+    - The JDK lists the interfaces a class names directly, without those its superclass or
+      another of them implements; Scala Native returns its `interfaces` table, which holds every
+      trait for `isAssignableFrom` (`checkHasTrait`), sorted by name (0.5.12: by type id).
+    - The VM fills the table as Scala Native's code generator does, so it prints the same.
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 --native --native-version 0.5.13 bug.scala`
+
+      ```scala
+      trait T1
+      trait T2 extends T1
+      class C1 extends T2
+
+      @main def bug(): Unit = println(classOf[C1].getInterfaces.toList)
+      ```
+
+    - **Expected**: `List(interface T2)`, as on the JVM.
+    - **Observed**: `List(interface T1, interface T2)`; the VM prints the same.
 
 ## Own frontend: parser, symbols, typer
 

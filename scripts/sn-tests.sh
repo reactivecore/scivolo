@@ -8,6 +8,8 @@ tests=$root/ref/scala-native/unit-tests
 work=$root/tmp/sn-tests
 dirs=("${@:-scala}")
 suffix=$([ "$(uname)" = Darwin ] && echo dylib || echo so)
+# The test natives call the runtime's (`scalanative_GC_collect`), bound when the VM loads them.
+undefined=$([ "$(uname)" = Darwin ] && echo "-undefined dynamic_lookup" || true)
 
 rm -rf "$work/src" "$work/nir"
 mkdir -p "$work/src" "$work/nir"
@@ -19,7 +21,8 @@ if [ "${dirs[0]}" = all ]; then
   done
   cp -R "$tests/native/src/test/scala/." "$work/src/"
   cp "$tests"/native/src/test/resources/scala-native/*.c "$work/src/"
-  cc -shared -fPIC -w -o "$work/libsntest.$suffix" "$tests"/native/src/test/resources/scala-native/*.c
+  # shellcheck disable=SC2086
+  cc -shared -fPIC -w $undefined -o "$work/libsntest.$suffix" "$tests"/native/src/test/resources/scala-native/*.c
   for t in $(find "$work/src" -name '*.scala.template'); do
     out=${t%.template}
     cp "$t" "$out"
@@ -28,6 +31,8 @@ if [ "${dirs[0]}" = all ]; then
     done
     rm -f "$out.bak" "$t"
   done
+  scala-cli run --quiet ${CI:+--server=false} "$root/scripts/varhandle-tests.scala" -- \
+    "$tests/shared/src/test/require-jdk9/org/scalanative/testsuite/javalib/invoke" "$work/src/varhandle"
 else
   for d in "${dirs[@]}"; do
     mkdir -p "$work/src/$d"
