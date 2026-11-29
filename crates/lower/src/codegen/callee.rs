@@ -22,6 +22,14 @@ const VAR_HANDLE_LOOKUPS: [&str; 2] = [
     "java.lang.invoke.MethodHandles$.Lookup.findStaticVarHandle",
 ];
 
+/// The factories nscplugin's `PostInlineNativeInterop` rewrites to updaters of a field; javalib's
+/// bodies are its `intrinsic` marker.
+const FIELD_UPDATER_FACTORIES: [&str; 3] = [
+    "java.util.concurrent.atomic.AtomicIntegerFieldUpdater$.newUpdater",
+    "java.util.concurrent.atomic.AtomicLongFieldUpdater$.newUpdater",
+    "java.util.concurrent.atomic.AtomicReferenceFieldUpdater$.newUpdater",
+];
+
 /// Whether binary class name `name` is a primitive value class.
 pub fn is_primitive(name: &str) -> bool {
     let prims = ["Boolean", "Char", "Byte", "Short", "Int", "Long", "Float", "Double", "Unit"];
@@ -85,6 +93,9 @@ impl Gen<'_, '_> {
         let name = self.l.u.full_name(sym);
         if name == EXTERN_REDIRECT {
             return unsupported(span, "`externRedirect`");
+        }
+        if FIELD_UPDATER_FACTORIES.contains(&name.as_str()) {
+            return unsupported(span, "atomic field updaters of a named field");
         }
         let owner = self.l.u.symbol(sym).owner.map(|o| self.l.u.full_name(o));
         if VAR_HANDLE_LOOKUPS.contains(&name.as_str()) || owner.as_deref() == Some(VAR_HANDLE) {

@@ -318,6 +318,11 @@ const CASES: &[(&str, &str)] = &[
     ("object O { def h(v: java.lang.invoke.VarHandle) = v.varType() }", "`VarHandle` lookups and accesses"),
     ("object O { def f(x: Int): Int = scala.scalanative.unsafe.externRedirect(x * 2) }", "`externRedirect`"),
     (
+        "import java.util.concurrent.atomic.AtomicReferenceFieldUpdater\nclass C { @volatile var v: String = \"\" }\n\
+         object O { def u = AtomicReferenceFieldUpdater.newUpdater(classOf[C], classOf[String], \"v\") }",
+        "atomic field updaters",
+    ),
+    (
         "import scala.scalanative.runtime.Intrinsics.classFieldRawPtr\nclass H\n\
          object H { @annotation.static var n: Int = 7; def p = classFieldRawPtr(H, \"n\") }",
         "`classFieldRawPtr` of static field",
