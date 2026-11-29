@@ -60,6 +60,8 @@ package java.lang {
     @static final val MIN_CODE_POINT = 0
     @static final val MAX_CODE_POINT = 0x10ffff
     @static def isHighSurrogate(ch: Char): scala.Boolean = false
+    @static def isLowSurrogate(ch: Char): scala.Boolean = false
+    @static def toCodePoint(high: Char, low: Char): Int = 0
     @static final val SIZE = 16
     @static final val BYTES = 2
     @static final val UNASSIGNED: scala.Byte = 0

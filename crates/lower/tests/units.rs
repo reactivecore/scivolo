@@ -500,10 +500,10 @@ fn javalib_sources_see_duration_to_nanos_and_boxes_run_time() {
     javalib_compiled(source);
 }
 
-/// nativelib 0.5.13's sources, which see the JDK stubs ahead of the library, call
-/// `Character.isHighSurrogate` and `Thread.interrupt`.
+/// nativelib 0.5.13's sources, which see the JDK stubs ahead of the library, call `Character`'s
+/// surrogate methods and `Thread.interrupt`.
 #[test]
-fn nativelib_sources_see_is_high_surrogate_and_interrupt() {
+fn nativelib_sources_see_surrogates_and_interrupt() {
     let Some(jars) = jars() else { return };
     let stubs = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../libs/jdk-stubs.jar");
     let jars = [&[stubs][..], &jars].concat();
@@ -511,6 +511,7 @@ fn nativelib_sources_see_is_high_surrogate_and_interrupt() {
         "nativelib.scala",
         "package scala.scalanative.runtime\nobject Uses {\n  \
          def high(c: Char): Boolean = Character.isHighSurrogate(c)\n  \
+         def point(h: Char, l: Char): Int = if Character.isLowSurrogate(l) then Character.toCodePoint(h, l) else 0\n  \
          def stop(): Unit = Thread.currentThread().interrupt()\n}",
     );
     let mut u = Universe::open(&jars).unwrap();
