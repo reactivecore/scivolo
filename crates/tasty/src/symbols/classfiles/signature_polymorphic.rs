@@ -39,15 +39,16 @@ impl Universe {
 
     /// Whether `m` is a signature polymorphic method (dotty's `isSignaturePolymorphic`): one a
     /// class file declares so, or a `@native` method of `MethodHandle` or `VarHandle` of the JDK
-    /// jars or of the JDK's declarations over javalib's (`JdkMemberDeclarations.scala`), which
-    /// stand for the JDK's Java classes, with no type parameters and one parameter list of one
-    /// repeated parameter.
+    /// jars or, without a JDK's class files, of the JDK's declarations over javalib's
+    /// (`JdkMemberDeclarations.scala`), which stand for the JDK's Java classes, with no type
+    /// parameters and one parameter list of one repeated parameter.
     pub fn is_signature_polymorphic(&mut self, m: SymbolId) -> bool {
         if self.signature_polymorphic.methods.contains(&m) {
             return true;
         }
         let Some(owner) = self.symbol(m).owner else { return false };
-        let declared = self.symbol(m).tree.is_some_and(|(f, _)| self.is_jdk_declaration_file(f));
+        let declared =
+            self.jdk.is_none() && self.symbol(m).tree.is_some_and(|(f, _)| self.is_jdk_declaration_file(f));
         if !matches!(self.symbol(owner).name.as_str(), "MethodHandle" | "VarHandle")
             || !SIGNATURE_POLYMORPHIC_CLASSES.contains(&self.full_name(owner).as_str())
             || !(self.is_from_jdk_jars(owner) || declared)
