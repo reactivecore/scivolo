@@ -20,7 +20,7 @@ pub use tasty::approx;
 mod ascriptions;
 mod assign;
 mod auto_apply;
-mod avoid;
+pub(crate) mod avoid;
 mod avoid_captures;
 mod avoid_wildcards;
 mod base_completion;
@@ -39,6 +39,7 @@ mod clashing_synthetics;
 mod class_members;
 mod class_seen_types;
 mod classes;
+mod classes_on_self;
 mod closure_params;
 mod closure_trees;
 mod closures;
@@ -216,6 +217,7 @@ mod selves;
 mod sequence_args;
 mod settle;
 mod shown_prefix;
+mod shown_types;
 mod signature_polymorphic;
 pub(crate) mod simplify;
 mod small_tuples;
@@ -270,6 +272,7 @@ pub(crate) mod unique_names;
 mod unknown_params;
 mod unresolved_terms;
 mod unsafe_nulls;
+mod unsupplied_implicits;
 mod untupled;
 mod valid_infix;
 mod varargs;
@@ -303,6 +306,7 @@ use tasty::{Kind, SymbolId, Universe};
 
 pub use const_ops::{fold_binop, fold_unop};
 pub use features::source_versions;
+pub use implicits::AMBIGUOUS;
 pub use inline_accessors::RETAINED_BODY;
 pub use protos::Pt;
 pub use simplify::fully_simplified;
@@ -388,6 +392,8 @@ pub struct Typer<'a> {
     pub imports: Vec<imports::ImportEntry>,
     /// While an import path is typed, the classes of the objects on it, completed after it.
     pub import_path_objects: Option<Vec<SymbolId>>,
+    /// While an import path is typed, the level of the context it is typed in.
+    pub import_path_level: Option<crate::ctx::LevelId>,
     /// How many classes of objects are being completed with the values of the objects.
     pub object_classes_completing: u32,
     /// The level of the constructor body each context of `this(...)` arguments was made from.
@@ -587,6 +593,7 @@ impl<'a> Typer<'a> {
             object_parents_assumed: Vec::new(),
             imports: Vec::new(),
             import_path_objects: None,
+            import_path_level: None,
             object_classes_completing: 0,
             this_call_bodies: FxHashMap::default(),
             import_levels: FxHashMap::default(),

@@ -12,12 +12,10 @@ impl Avoid<'_> {
     /// Determines the type that stands for local class `c` outside its block: for
     /// `class C extends A with B { def f: Int }` the type `A & B` refined by the members of `C`
     /// that narrow an inherited one, or by all of them if a parent is a `Selectable`, a member
-    /// mentioning `C` itself through a recursive `this`. Gives up on a generic local class and on
-    /// a class whose members mention a local definition already being expanded.
+    /// mentioning `C` itself through a recursive `this`; for a generic `class C[X]` the type
+    /// lambda `[X] =>> ...` over that type. Gives up on a class whose members mention a local
+    /// definition already being expanded.
     pub fn class_bound(self, t: &mut Typer, c: SymbolId) -> Option<TypeId> {
-        if !t.u.type_params(c).is_empty() {
-            return None;
-        }
         let parents = t.u.parents(c);
         let parent = parents.into_iter().fold(tasty::ANY, |acc, p| t.u.glb(acc, p));
         let selectable =
@@ -39,8 +37,33 @@ impl Avoid<'_> {
             let info = avoided.at(t, info, 1)?.hi();
             bound = t.u.intern_type(Type::Refined(bound, name, info));
         }
-        Some(closed_over(t, c, bound))
+        Some(over_type_params(t, c, bound))
     }
+}
+
+/// `tpe` closed over class `c`, abstracted over the type parameters of `c` into a type lambda
+/// if it has some (dotty's `HKTypeLambda.fromParams`).
+fn over_type_params(t: &mut Typer, c: SymbolId, tpe: TypeId) -> TypeId {
+    let params = t.u.type_params(c);
+    if params.is_empty() {
+        return closed_over(t, c, tpe);
+    }
+    let binder = t.syms.fresh_binder();
+    let refs: Vec<TypeId> =
+        (0..params.len() as u32).map(|i| t.u.intern_type(Type::Param(binder, i))).collect();
+    let mut to_ref = |u: &mut Universe, x| match u.class_param(x) {
+        Some((owner, i)) if owner == c => refs.get(i).copied(),
+        _ => None,
+    };
+    let mut lambda_params = Vec::with_capacity(params.len());
+    for &p in &params {
+        let info = t.u.info(p);
+        let bounds = t.u.map_type(info, &mut to_ref);
+        lambda_params.push((t.u.interned_name(p), bounds));
+    }
+    let result = t.u.map_type(tpe, &mut to_ref);
+    let result = closed_over(t, c, result);
+    t.u.intern_lambda(binder, &lambda_params, result)
 }
 
 /// Removes from `t` the refinements naming a `var` of a class among `locals`: `class_bound` refines

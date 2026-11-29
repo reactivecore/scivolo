@@ -40,6 +40,12 @@ impl SourceVersion {
         Some(SourceVersion { minor, migrating })
     }
 
+    /// Determines the default version of compiler `3.minor`, which writes TASTy of that minor
+    /// version; `None` past `3.10`.
+    pub fn of_compiler(minor: u64) -> Option<Self> {
+        u8::try_from(minor).ok().filter(|&m| m <= 10).map(SourceVersion::stable)
+    }
+
     /// The `-migration` variant of this version.
     pub fn migrating_variant(self) -> SourceVersion {
         SourceVersion { migrating: true, ..self }

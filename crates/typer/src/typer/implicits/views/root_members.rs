@@ -165,7 +165,7 @@ fn object_class(u: &mut Universe, d: SymbolId) -> Option<SymbolId> {
 
 /// Whether `name` in `ctx` refers to a definition whose completion is in progress, which dotty's
 /// search for an extension method may find cyclic.
-fn finds_completing(t: &mut Typer<'_>, name: &str, ctx: Ctx) -> bool {
+pub fn finds_completing(t: &mut Typer<'_>, name: &str, ctx: Ctx) -> bool {
     match t.find_ref(name, false, ctx) {
         Err(_) => true,
         Ok(None) => false,

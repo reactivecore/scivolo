@@ -14,12 +14,13 @@ use tasty::{Type, TypeId};
 impl Typer<'_> {
     /// Selection `id` of member `name` of `qual`, which only a term refinement of its type `pre`
     /// declares, `qual` made a `Selectable`: a method left for `structural_call`, a value
-    /// `qual.selectDynamic("name").$asInstanceOf$[T]`; `None` if no refinement declares it.
+    /// `qual.selectDynamic("name").$asInstanceOf$[T]`, as `pt` expects; an error if several
+    /// refinements declare it with different parameters; `None` if none does.
     pub fn structural_select(
         &mut self,
         id: NodeId,
         (qual, pre): (TNodeId, TypeId),
-        name: TName,
+        (name, pt): (TName, Pt),
         ctx: Ctx,
     ) -> Option<TNodeId> {
         let text = self.text(name.name).to_owned();
@@ -27,6 +28,9 @@ impl Typer<'_> {
             return None;
         }
         let n = self.u.intern_name(&text);
+        if let Some(error) = self.refinement_overload(id, pre, n, pt) {
+            return Some(error);
+        }
         let (info, in_bound) = match self.u.term_refinement_named(pre, n) {
             Some(info) => (info, false),
             None => {

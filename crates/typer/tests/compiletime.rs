@@ -68,6 +68,46 @@ fn type_checks_after_undone_refusals() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
+/// The definitions of the calls of `typeChecks` in `CHECKED`.
+const CHECKED_DEFS: &str = "extension [T](t: T)(using s: Show[T]) def shown: String = s.show(t)\n\
+    given Show[Option[Int]] = new Show[Option[Int]] { def show(t: Option[Int]) = \"o\" }\n\
+    case class X(i: Int)\n\
+    class A { def p(i: Int, g: Int => Int): Int = g(i) }\n\
+    object G { def f(b: Boolean): Int = 1; def f(s: String): Int = 2 }\n\
+    object H { def f(i: Int): Int = i; def f(s: String): String = s }\n";
+
+/// Calls of `typeChecks` in `object O { val a: A = A(); import G.f; ... }` whose code dotty
+/// rejects or accepts, with its answers.
+const CHECKED: &[(&str, &str)] = &[
+    ("X(1).shown", "#Boolean:\"false\""),
+    ("Option(1).shown", "#Boolean:\"true\""),
+    ("Option(1).zzzq", "#Boolean:\"false\""),
+    ("Option(1).shown.length", "#Boolean:\"true\""),
+    ("a.p(1, f)", "#Boolean:\"false\""),
+    ("a.p(1, H.f)", "#Boolean:\"true\""),
+];
+
+#[test]
+fn type_checks_of_code_dotty_rejects() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if jars.iter().any(|j| !j.exists()) {
+        return;
+    }
+    let mut failures = Vec::new();
+    for &(code, answer) in CHECKED {
+        let mut u = Universe::open(&jars).expect("the library");
+        let text = format!(
+            "{PRELUDE}{CHECKED_DEFS}object O {{ val a: A = A(); import G.f; def g = testing.typeChecks(\"{code}\") }}\n"
+        );
+        let actual = dump(&mut u, &SourceFile::new("case.scala", text.as_str()), &[], false, false);
+        if actual.starts_with("== unsupported") || !actual.contains(answer) {
+            failures.push(format!("{code}: {}", actual.lines().next().unwrap_or_default()));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
 #[test]
 fn compiletime_refusals() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));

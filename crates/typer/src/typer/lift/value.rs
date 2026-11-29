@@ -23,6 +23,7 @@ impl Lifter {
         };
         let text = t.text(name).to_owned();
         let tpe = t.tpd.tpe(expr);
+        let tpe = crate::typer::deskolemize::deskolemized(t.u, tpe, 1).unwrap_or(tpe);
         let tpe = if is_stable_type(&mut t.types(), tpe) { tpe } else { t.u.widen(tpe) };
         let owner = self.ctx.owner;
         let sym = t.syms.define(t.u, &text, Kind::Val, owner, f::SYNTHETIC);
