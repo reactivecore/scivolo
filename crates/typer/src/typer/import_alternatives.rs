@@ -96,7 +96,7 @@ impl Typer<'_> {
     /// `TypeComparer.isSameRef`).
     pub fn same_ref(&mut self, a: &Found, b: &Found) -> bool {
         if let ([s], [t]) = (&a.syms[..], &b.syms[..])
-            && s != t
+            && (s != t || a.prefix != b.prefix && self.u.symbol(*s).kind == tasty::Kind::Type)
         {
             self.complete(*s);
             self.complete(*t);

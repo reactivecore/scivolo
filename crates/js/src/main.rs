@@ -6,8 +6,10 @@ use cli::Cli;
 use jsgen::Unit;
 use jsgen::link;
 use jsgen::settings::Settings;
+use jvmgen::macro_vm::LazyVm;
 use jvmgen::{javac, report};
 use lower::{FileRefusal, Isolated, Options, Refusal};
+use macros::Macros;
 use std::path::{Path, PathBuf};
 use syntax::diag::{Diagnostics, Level};
 use syntax::source::{SourceFile, Sources};
@@ -59,9 +61,12 @@ fn main() {
     let (mut js, options) = Settings::read(&options).unwrap_or_else(|e| fail(&e));
     js.name_sources(&files);
     let wconf = options.iter().any(|o| o.starts_with(lower::WCONF));
-    let Options { mut config, fatal, wconf_warning, .. } = Options::checked(&options)
+    let Options { mut config, macros: settings, fatal, wconf_warning, .. } = Options::checked(&options)
         .unwrap_or_else(|o| fail(&format!("the typer does not support option `{o}`")));
     config.zinc = zinc_api;
+    let copies = sources.iter().map(|s| SourceFile::new(s.name.clone(), s.text.clone())).collect();
+    let library = jars[..jars.len() - cp.len()].to_vec();
+    let mut runner = LazyVm::new((Vec::new(), library, cp.clone()), copies, settings);
     let nowarn = config.warnings.nowarn;
     let mut dependencies = Dependencies::default();
     let generate = |l: &mut lower::Lower, root, mut pickles: lower::output::Pickles| {
@@ -69,7 +74,9 @@ fn main() {
         jsgen::unit(l, root, pickles, zinc_api, &js)
     };
     let message = |e: &lower::Refusal| e.what.replace("\n  ", " ");
-    let compiled = lower::compile_isolated(&mut open, &sources, config, None, (lower::Backend::Js, generate));
+    let macros = Some(&mut runner as &mut dyn Macros);
+    let compiled =
+        lower::compile_isolated(&mut open, &sources, config, macros, (lower::Backend::Js, generate));
     let whole = compiled.is_err();
     let Isolated { out: unit, refused, diags, .. } = compiled.unwrap_or_else(refused_whole);
     for r in refused.iter().filter(|_| !whole) {

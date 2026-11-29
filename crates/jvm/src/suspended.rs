@@ -1,8 +1,9 @@
 //! Files whose macro calls need an implementation of the same run, compiled after the other files
 //! against their classes (dotty's `Driver.finish` with `Run.compileSuspendedUnits`).
 
-use crate::{macro_vm::LazyVm, output};
+use crate::output;
 use jvmgen::ClassBytes;
+use jvmgen::macro_vm::LazyVm;
 use lower::{Isolated, Refusal};
 use macros::Macros;
 use std::path::{Path, PathBuf};

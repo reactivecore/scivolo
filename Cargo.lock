@@ -707,6 +707,7 @@ dependencies = [
  "scivolo-jvm",
  "scivolo-libs",
  "scivolo-lower",
+ "scivolo-macros",
  "scivolo-names",
  "scivolo-sjsir",
  "scivolo-syntax",

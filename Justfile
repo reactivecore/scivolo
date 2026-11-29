@@ -713,13 +713,13 @@ js-expect name:
     rsync -a -m --include='*/' --include='*.sjsir' --exclude='*' tmp/js/{{ name }}/ref/ tests/js/{{ name }}/sjsir/
 
 # Compile a Scala file, or the Scala files of a directory, with scivolo-js into
-# tmp/js/<file or directory name>/out, against the jars of ref/libs its `<name>.cp` lists, its
-# source URIs relative to the repository as js-fixture's.
+# tmp/js/<file or directory name>/out, against the jars its `<name>.cp` lists (of ref/libs, or a
+# path from the repository root), its source URIs relative to the repository as js-fixture's.
 js-build file:
     cargo build -q --release -p scivolo-js
     n=$(basename {{ file }} .scala); rm -rf tmp/js/$n/out; \
     if [ -d {{ file }} ]; then fs=$(ls {{ file }}/*.scala); cp={{ file }}/$n.cp; else fs={{ file }}; cp=$(dirname {{ file }})/$n.cp; fi; \
-    jars=$([ -f $cp ] && sed 's|^|--cp ref/libs/|' $cp || true); \
+    jars=$([ -f $cp ] && sed -e '/\//!s|^|ref/libs/|' -e 's|^|--cp |' $cp || true); \
     target/release/scivolo-js $jars --scalac-option=-scalajs-mapSourceURI:file://{{ justfile_directory() }}/ \
         -d tmp/js/$n/out $fs
 

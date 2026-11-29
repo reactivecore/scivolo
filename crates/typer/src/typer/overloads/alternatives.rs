@@ -39,9 +39,9 @@ impl Resolution {
     }
 
     /// Chooses the alternative of `syms` that the arguments of `proto` select: a value whose
-    /// `apply` methods take them, the only method, the methods with or without leading implicit
-    /// clauses as the arguments are a `using` clause or not, then those that may take as many
-    /// arguments, resolved by their types.
+    /// `apply` methods take them, the only method, else one of the methods (`choose_method`), the
+    /// arguments tupled if every method is unary, in a copy of `proto` kept only if that chooses
+    /// one (dotty's `tupledDual`).
     fn choose_applied(self, t: &mut Typer, syms: &[SymbolId], proto: usize) -> Result<SymbolId, Unchosen> {
         let (mut methods, mut values) = (Vec::new(), Vec::new());
         for &s in syms {
@@ -67,7 +67,32 @@ impl Resolution {
         if let [s] = methods[..] {
             return Ok(s);
         }
+        if !values.is_empty() || methods.iter().any(|&s| t.u.symbol(s).flags.has(EXTENSION)) {
+            return self.choose_method(t, methods, &values, proto);
+        }
 
+        let dual = t.protos.len();
+        t.protos.push(t.protos[proto].clone());
+        t.tuple_args_of_unary_alternatives(dual, &methods, self.ctx)?;
+        if t.protos[dual].args.len() == t.protos[proto].args.len() {
+            return self.choose_method(t, methods, &values, proto);
+        }
+        let chosen = Resolution { pt: Pt::Fun(dual), ..self }.choose_method(t, methods, &values, dual)?;
+        t.protos[proto] = t.protos[dual].clone();
+        Ok(chosen)
+    }
+
+    /// Chooses the method of `methods`, more than one, that the arguments of `proto` select,
+    /// `values` the values with `apply` methods beside them: those with or without leading
+    /// implicit clauses as the arguments are a `using` clause or not, then those that may take
+    /// as many arguments, resolved by their types.
+    fn choose_method(
+        self,
+        t: &mut Typer,
+        mut methods: Vec<SymbolId>,
+        values: &[SymbolId],
+        proto: usize,
+    ) -> Result<SymbolId, Unchosen> {
         if t.protos[proto].using {
             let implicit: Vec<SymbolId> =
                 methods.iter().copied().filter(|&s| leading_implicit(t.u, s).is_some()).collect();

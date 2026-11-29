@@ -20,8 +20,31 @@ impl Typer<'_> {
         params: &[(NameId, TypeId)],
         ctx: Ctx,
     ) -> Result<(), &'static str> {
-        let args = self.protos[proto].args.clone();
         let &[(_, p)] = params else { return Ok(()) };
+        self.tuple_args(proto, p, ctx)
+    }
+
+    /// Replaces the arguments of `proto`, more than one, by their tuple when every one of `alts`
+    /// is unary (dotty's `adapt` of an overloaded reference with `needsTupledDual`), unless
+    /// `noAutoTupling` is enabled.
+    pub fn tuple_args_of_unary_alternatives(
+        &mut self,
+        proto: usize,
+        alts: &[SymbolId],
+        ctx: Ctx,
+    ) -> Result<(), &'static str> {
+        if alts.is_empty() || !alts.iter().all(|&s| self.is_unary(s)) {
+            return Ok(());
+        }
+        let info = self.u.info(alts[0]);
+        let Some((_, params)) = self.u.param_clauses(info).into_iter().next() else { return Ok(()) };
+        self.tuple_args(proto, params[0], ctx)
+    }
+
+    /// Replaces the arguments of `proto`, more than one, by their tuple when parameter `p` of
+    /// the applied clause is not repeated, unless `noAutoTupling` is enabled.
+    fn tuple_args(&mut self, proto: usize, p: TypeId, ctx: Ctx) -> Result<(), &'static str> {
+        let args = self.protos[proto].args.clone();
         if args.len() < 2 || self.repeated_param_elem(p).is_some() {
             return Ok(());
         }
