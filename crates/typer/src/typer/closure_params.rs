@@ -26,7 +26,8 @@ impl Typer<'_> {
         }
         if let Some(t) = callee {
             let t = self.seq_of_repeated(t);
-            return Ok(Some(self.type_tree(t, self.ast.span(p).end_pos(), formal.is_some())));
+            let inferred = formal.is_some_and(|f| !matches!(self.u.ty(f), Type::Wildcard(_)));
+            return Ok(Some(self.type_tree(t, self.ast.span(p).end_pos(), inferred)));
         }
         let Some(formal) = formal else { return Ok(None) };
         let formal = self.zonk(formal);
