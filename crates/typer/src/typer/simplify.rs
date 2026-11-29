@@ -78,8 +78,8 @@ fn simplify(u: &mut tasty::Universe, t: TypeId, keep: bool) -> TypeId {
 }
 
 /// Whether type alias member `t` of a class type, as seen from that class type, still selects
-/// a term of it: `this.tail.T` of `C[A, B]#T` becomes `C[A, B].tail.T`, which dotty approximates
-/// by the term's type (`AsSeenFromMap` with an unstable prefix).
+/// a term of it whose type is not a singleton: `this.tail.T` of `C[A, B]#T` becomes
+/// `C[A, B].tail.T`, which dotty approximates by a range over the term's type.
 pub fn selects_term_of_class_type(u: &mut tasty::Universe, t: TypeId) -> bool {
     let mut found = false;
     u.map_type(t, &mut |u, part| {

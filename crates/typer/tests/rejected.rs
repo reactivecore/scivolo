@@ -1213,8 +1213,9 @@ class SubFlow[+Out, +Mat, +F[+_]] extends FlowOps[Out, Mat]:
     check(&[(flow, "unsupported member of an annotated type constructor applied")], &[]);
 }
 
-/// dotty's type of `schema.tail` is `Cons[String, E]`: `tail.Append` seen from the unstable
-/// prefix `Single[Long]` is approximated by `Empty.Append`.
+/// dotty approximates `tail.Append` seen from the unstable prefix
+/// `Cons[Long, Empty.Append[Single[String]]]` by a range over `Single[String]#Append`; `tail` of
+/// a singleton type (`one(1L) ++ one("a")`) types (`alias_member_through_singleton_field_type`).
 #[test]
 fn members_of_alias_members_selecting_a_term_of_a_class_type_are_refused() {
     let columns = "sealed trait ColumnSet:
@@ -1232,7 +1233,7 @@ object Test:
   def one[A](a: A): Single[A] = Cons(a, Empty)
   def kind(x: ColumnSet): String = \"ColumnSet\"
   def kind(x: Cons[?, ?]): String = \"Cons\"
-  val schema = one(1L) ++ one(\"a\")
+  val schema = one(1L) ++ one(\"a\") ++ one(2)
   val k = kind(schema.tail)
 ";
     let refusal = "unsupported member of a type applying an alias member of a skolem or class type";
