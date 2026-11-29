@@ -6,8 +6,8 @@
 use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
 use names::nme;
-use syntax::ast::{NodeId, Tree};
-use tasty::{Kind, NameId, SymbolId, Type, TypeId};
+use syntax::ast::{Ast, NodeId, Tree};
+use tasty::{Kind, NameId, SymbolId, Type, TypeId, TypeVars};
 
 impl Typer<'_> {
     /// Whether the callee's parameter type may give a parameter of expected type `formal` its
@@ -17,15 +17,31 @@ impl Typer<'_> {
     }
 
     /// The type of a parameter of expected type `formal` and callee parameter type `target`
-    /// (dotty's `inferredFromTarget`): `target`, or `formal` constrained by it and fully defined.
+    /// (dotty's `inferredFromTarget`): `target` fully defined, or `formal` constrained by it and fully
+    /// defined; `None` for a known `formal`, which the parameter takes.
     pub fn callee_formal(&mut self, formal: Option<TypeId>, target: TypeId) -> Option<TypeId> {
-        let Some(formal) = formal.filter(|&f| !self.is_bottom_wildcard(f)) else { return Some(target) };
-        if self.is_fully_defined(formal) {
+        let Some(formal) = formal.filter(|&f| !self.is_bottom_wildcard(f)) else {
+            return self.fully_defined(target).ok();
+        };
+        if self.is_known_formal(formal) {
             return None;
         }
         self.conforms(formal, target);
         let defined = self.fully_defined(formal).ok()?;
         (self.u.class_symbol(defined) != Some(self.u.defn().nothing)).then_some(defined)
+    }
+
+    /// Whether each open variable of `formal` has a direction, a lower bound or only contravariant
+    /// occurrences (dotty's `knownFormal`, `isFullyDefined` with `ForceDegree.failBottom`).
+    fn is_known_formal(&mut self, formal: TypeId) -> bool {
+        let formal = self.zonk(formal);
+        let variances = self.types().occurrence_variances(formal);
+        self.open_vars(formal).into_iter().all(|v| {
+            let (lo, _) = self.constraint.bounds(v);
+            self.constraint.direction(self.u, v) != 0
+                || self.constraint.has_lower_bound(v, lo)
+                || variances.get(&v.0).is_some_and(|&x| x < 0)
+        })
     }
 
     fn is_bottom_wildcard(&mut self, formal: TypeId) -> bool {
@@ -35,9 +51,9 @@ impl Typer<'_> {
     }
 
     /// The types of `params` from the method `body` applies, `f(… x1, …, xN …)` with each
-    /// parameter an argument once and `f` a path to a single method of fully defined parameter
-    /// types not referring to the parameters; `None` otherwise. A qualifier of `f` is typed in
-    /// `ctx` and spliced.
+    /// parameter an argument once and `f` a path to a single method of parameter types not
+    /// referring to the parameters, fully defined unless `f` is typed already (dotty's
+    /// `TypedSplice`); `None` otherwise. A qualifier of `f` is typed in `ctx` and spliced.
     pub fn callee_param_types(&mut self, params: &[NodeId], body: NodeId, ctx: Ctx) -> Option<Vec<TypeId>> {
         let mut b = body;
         while let Tree::Parens { t } = *self.ast.tree(b) {
@@ -54,14 +70,13 @@ impl Typer<'_> {
             };
             let positions: Vec<usize> = (0..args.len()).filter(|&i| is_param(self, args[i])).collect();
             let [i] = positions[..] else { return None };
-            if self
-                .ast
-                .exists_subtree(fun, &|ast, n| matches!(*ast.tree(n), Tree::Ident { name: m } if m == name))
-            {
+            let refers = |ast: &Ast, n: NodeId| matches!(*ast.tree(n), Tree::Ident { name: m } if m == name);
+            if self.ast.exists_subtree(fun, &refers) {
                 return None;
             }
             index.push(i);
         }
+        let typed = self.splices.contains_key(&fun);
         let (method, _) = self.callee_method(fun, ctx)?;
         let method = if self.u.method(method).is_some() { method } else { self.apply_info(method)? };
         let formals = self.u.method(method)?.param_types();
@@ -77,15 +92,9 @@ impl Typer<'_> {
                 });
                 found
             };
-            let p = match self.repeated_elem(p) {
-                Some(elem) => self.seq_of(elem)?,
-                None => p,
-            };
-            let value = match *self.u.ty(p) {
-                Type::ByName(t) => t,
-                _ => p,
-            };
-            if local(self, value) || !self.is_fully_defined(p) {
+            let p = if let Some(elem) = self.repeated_elem(p) { self.seq_of(elem)? } else { p };
+            let value = if let Type::ByName(t) = *self.u.ty(p) { t } else { p };
+            if local(self, value) || !typed && !self.is_fully_defined(p) {
                 return None;
             }
             types.push(p);
