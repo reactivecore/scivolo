@@ -3,6 +3,7 @@
 //   compiler/src/dotty/tools/dotc/core/Types.scala
 //! Members as a subclass of their owner overrides them.
 
+use super::widen::MAX_STEPS;
 use super::{Type, TypeId};
 use crate::tags::PRIVATE;
 use crate::{ANY, Kind, NOTHING, SymbolId, Universe};
@@ -130,9 +131,9 @@ impl Universe {
     }
 
     /// The classes of term `prefix`'s type, of `prefix` a `this`, or of type `prefix` (the prefix
-    /// of a projection `C#T` or of a member of an unstable receiver), through aliases, upper
-    /// bounds and the parts of intersections, that are proper subclasses of type member `s`'s
-    /// owner.
+    /// of a projection `C#T` or of a member of an unstable receiver), through aliases, singleton
+    /// types (`l.tail` with `tail: E`, `type E = Empty.type`), upper bounds and the parts of
+    /// intersections, that are proper subclasses of type member `s`'s owner.
     fn overriding_classes(&mut self, prefix: TypeId, s: SymbolId) -> Vec<SymbolId> {
         let (Kind::Type, Some(base)) = (self.symbol(s).kind, self.symbol(s).owner) else { return Vec::new() };
         let declared = match *self.ty(prefix) {
@@ -144,13 +145,12 @@ impl Universe {
             Type::This(c) => c,
             _ => prefix,
         };
-        let widened = self.widen(declared);
 
-        let (mut parts, mut classes) = (vec![widened], Vec::new());
+        let (mut parts, mut classes) = (vec![declared], Vec::new());
         while let Some(part) = parts.pop() {
-            let mut part = self.dealias(part);
+            let mut part = self.widened_dealiased(part);
             while let Type::Refined(parent, ..) | Type::Rec(_, parent) = *self.ty(part) {
-                part = self.dealias(parent);
+                part = self.widened_dealiased(parent);
             }
             if let Type::And(l, r) = *self.ty(part) {
                 parts.extend([r, l]);
@@ -162,5 +162,18 @@ impl Universe {
             }
         }
         classes
+    }
+
+    /// Widens and dealiases `t` until neither changes it, at most `MAX_STEPS` times.
+    fn widened_dealiased(&mut self, mut t: TypeId) -> TypeId {
+        for _ in 0..MAX_STEPS {
+            let widened = self.widen(t);
+            let next = self.dealias(widened);
+            if next == t {
+                break;
+            }
+            t = next;
+        }
+        t
     }
 }

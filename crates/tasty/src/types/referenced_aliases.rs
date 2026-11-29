@@ -57,8 +57,34 @@ impl Universe {
         };
         let owner = self.symbol(s).owner?;
         Some(match prefix {
-            Some(p) if self.symbol(owner).kind == Kind::Class => self.as_seen_from(alias, p, owner),
+            Some(p) if self.symbol(owner).kind == Kind::Class => {
+                let seen = self.as_seen_from(alias, p, owner);
+                self.singletons_for_terms_of(seen, p)
+            }
             _ => alias,
+        })
+    }
+
+    /// Replaces in `t` each term selected on `prefix`, a type that is not a path, by the
+    /// singleton type its type dealiases to: `C[A, E].tail` by `Empty.type` for `tail: B` and
+    /// `type E = Empty.type` (dotty's `tryWiden` in `AsSeenFromMap` with an unstable prefix).
+    /// Other such terms stay.
+    fn singletons_for_terms_of(&mut self, t: TypeId, prefix: TypeId) -> TypeId {
+        if self.widen_once(prefix).is_some() {
+            return t;
+        }
+        self.map_type(t, &mut |u, part| {
+            let on_prefix = match *u.ty(part) {
+                Type::Sym(Some(p), s) => p == prefix && u.symbol(s).kind.is_term(),
+                Type::TermRef(p, _) => p == prefix,
+                _ => false,
+            };
+            if !on_prefix {
+                return None;
+            }
+            let widened = u.widen_once(part)?;
+            let info = u.dealias(widened);
+            u.widen_once(info).is_some().then_some(info)
         })
     }
 }

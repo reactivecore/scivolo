@@ -70,11 +70,28 @@ fn simplify(u: &mut tasty::Universe, t: TypeId, keep: bool) -> TypeId {
             Type::Super(..) | Type::Skolem(..) => Some(part),
             Type::Sym(Some(p), s) if u.symbol(s).kind == tasty::Kind::Type && is_class_type(u, p) => {
                 let alias = u.referenced_alias(part)?;
-                Some(u.dealias(alias))
+                (!selects_term_of_class_type(u, alias)).then(|| u.dealias(alias))
             }
             _ => None,
         }
     })
+}
+
+/// Whether type alias member `t` of a class type, as seen from that class type, still selects
+/// a term of it whose type is not a singleton: `this.tail.T` of `C[A, B]#T` becomes
+/// `C[A, B].tail.T`, which dotty approximates by a range over the term's type.
+pub fn selects_term_of_class_type(u: &mut tasty::Universe, t: TypeId) -> bool {
+    let mut found = false;
+    u.map_type(t, &mut |u, part| {
+        let prefix = match *u.ty(part) {
+            Type::Sym(Some(p), s) if u.symbol(s).kind.is_term() => p,
+            Type::TermRef(p, _) => p,
+            _ => return None,
+        };
+        found |= is_class_type(u, prefix);
+        None
+    });
+    found
 }
 
 /// Whether `t` is a class type, or an alias of one, and not a path: a projection `t#X` of an

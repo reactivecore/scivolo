@@ -3,7 +3,7 @@
 //! The array part of dotty's `ArrayApply`: `Array(xs*)` with a class tag of a class literal, and
 //! `Array(x, xs*)`, become array literals.
 
-use super::array_apply::{applied, qualifier_symbol, wrapped_literal};
+use super::array_apply::{applied, wrapped_literal};
 use crate::Lower;
 use crate::definitions::Known;
 use names::nme;
@@ -11,12 +11,15 @@ use syntax::ast::Span;
 use tasty::{Kind, Type};
 use typer::tpd::{TNodeId, Tree};
 
-/// The array literal for `Array.apply` call `t`, if it applies one.
+/// The array literal for `Array.apply` or `IArray.apply` call `t`, if it applies one (dotty's
+/// `isArrayModuleApply`).
 pub fn array_literal(l: &mut Lower, t: TNodeId) -> Option<TNodeId> {
     let Tree::Apply { args, .. } = *l.tpd.tree(t) else { return None };
-    let (m, qual) = applied(l, t)?;
-    let module = qualifier_symbol(l, qual).filter(|&q| l.u.is_module(q))?;
-    if l.u.symbol(m).name != nme::APPLY || !l.is_known(module, Known::ArrayModule) {
+    let (m, _) = applied(l, t)?;
+    let owner = l.u.symbol(m).owner?;
+    let array = l.is_known(owner, Known::ArrayModuleClass)
+        || l.is_known(owner, Known::IArrayModuleClass) && !l.u.symbol(m).is_extension();
+    if l.u.symbol(m).name != nme::APPLY || !array {
         return None;
     }
     match *l.tpd.items(args) {
