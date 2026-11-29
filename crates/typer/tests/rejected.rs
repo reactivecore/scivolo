@@ -1666,6 +1666,14 @@ fn aliases_cyclic_through_objects_or_members_over_several_paths_are_not_typed() 
 }
 
 #[test]
+fn alias_chains_deeper_than_the_cycle_check_are_not_typed_without_retrying_each_path() {
+    let mut text = String::from("class C[X] {\n  type A0 = List[X]\n");
+    text.extend((1..=130).map(|i| format!("  type A{i} = Option[A{}]\n", i - 1)));
+    text.push_str("  def get: A130 = ???\n}\n");
+    assert_eq!(outcome(&text), Err("unsupported cyclic type reference".to_owned()));
+}
+
+#[test]
 fn classes_inheriting_aliases_cyclic_through_paths_are_not_typed() {
     let text = "object Test6 {
   trait W { type T <: W; val t: T }

@@ -215,8 +215,10 @@ impl Typer<'_> {
         pre: Option<TypeId>,
         s: SymbolId,
     ) -> Result<(), Cycle> {
-        let r = self.check_interesting_ref(c, t, pre, s);
-        if r.is_err() && c.cycle_ok { Ok(()) } else { r }
+        match self.check_interesting_ref(c, t, pre, s) {
+            Err(Cycle::Found) if c.cycle_ok => Ok(()),
+            r => r,
+        }
     }
 
     fn check_interesting_ref(

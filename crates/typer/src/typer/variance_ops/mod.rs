@@ -8,7 +8,6 @@ mod constructors;
 mod relative;
 
 use super::Typer;
-use crate::sealed::is_contained_in;
 use crate::symbols::Syms;
 use rustc_hash::FxHashMap;
 use tasty::tags::{CONTRAVARIANT as CONTRA_TAG, COVARIANT as CO_TAG};
@@ -169,35 +168,5 @@ impl VarianceOps<'_> {
             ) => go(self, x, v),
             _ => None,
         }
-    }
-
-    /// `misplaced` for reference `t` with prefix `prefix` in the type of definition `base`.
-    fn misplaced_ref(
-        &mut self,
-        base: SymbolId,
-        t: TypeId,
-        prefix: Option<TypeId>,
-        v: i8,
-        depth: u32,
-    ) -> Option<Misplaced> {
-        let checked = Checked::Definition(base);
-        if let Some(s) = self.u.referenced(t) {
-            let owner = self.u.symbol(s).owner;
-            if declared(self.u, s) != INVARIANT && owner.is_some_and(|o| is_contained_in(self.u, base, o)) {
-                return self.misplaced_symbol(s, base, v);
-            }
-            if let Some(alias) = self.u.alias_of(s)
-                && !self.u.is_match(alias)
-            {
-                if self.followed.contains(&s) {
-                    return Some(Misplaced::Cyclic);
-                }
-                self.followed.push(s);
-                let found = self.misplaced(checked, alias, v, depth + 1);
-                self.followed.pop();
-                return found;
-            }
-        }
-        prefix.and_then(|p| self.misplaced(checked, p, v.max(0), depth + 1))
     }
 }
