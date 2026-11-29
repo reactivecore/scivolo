@@ -10,8 +10,9 @@ use super::view_kinds::{extension_members, offers_extension};
 use super::{Goal, ViewSearch};
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
+use crate::typer::dependent_params::mentions_params;
 use syntax::ast::{NodeId, TName, Tree};
-use tasty::{Binding, SymbolId, Type};
+use tasty::{Binder, Binding, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
     /// Types selection `id` of `name` from `qual` as `c.name(qual)`, the extension method of
@@ -151,7 +152,7 @@ impl ViewSearch<'_> {
             select = t.with_type_vars(select)?;
             info = t.method_info(t.tpd.tpe(select)).unwrap_or(t.tpd.tpe(select));
         }
-        let Some(Binding { params, implicit: false, .. }) = t.u.method(info) else {
+        let Some(Binding { params, implicit: false, binder, result, .. }) = t.u.method(info) else {
             return Err("extension method with a using clause before its receiver");
         };
         let [(_, mut receiver)] = params[..] else { return Err("extension method of an implicit value") };
@@ -162,11 +163,35 @@ impl ViewSearch<'_> {
         let from = t.zonk(from);
         let from = t.u.normalized(from);
         if t.conforms(from, receiver) {
-            return Ok(());
+            return self.using_args_exist(t, (binder, result), method);
         }
         if t.constant_of(self.tree).is_some() && t.types().widens_to(from, receiver) {
             return Err("extension method of an implicit value on a widened constant");
         }
         Err("implicit of another type")
+    }
+
+    /// Checks that implicit arguments exist for the using clause `result` after the receiver
+    /// clause of binder `binder` of extension method `method`, as `(using Has[F])` of `shown` in
+    /// `given Ops[List]`; a parameter whose type mentions a parameter of `method` or is not fully defined is
+    /// not checked.
+    fn using_args_exist(
+        &self,
+        t: &mut Typer<'_>,
+        (binder, result): (Binder, TypeId),
+        method: SymbolId,
+    ) -> Result<(), &'static str> {
+        let Some(clause) = t.u.method(result).filter(|m| m.implicit) else { return Ok(()) };
+        let (inner, formals) = (clause.binder, clause.param_types());
+        let at = t.tpd.span(self.tree).start_pos();
+        for formal in formals {
+            let dependent =
+                [binder, inner].into_iter().any(|b| mentions_params(t.u, formal, b, Some(method)));
+            let checked = !dependent && t.types().is_fully_defined(formal);
+            if checked && !t.implicit_exists(formal, at, self.ctx, 1)? {
+                return Err("no implicit argument");
+            }
+        }
+        Ok(())
     }
 }

@@ -1740,11 +1740,16 @@ fn overloaded_refinements_not_taking_the_arguments_are_not_typed() {
 #[test]
 fn givens_of_the_block_of_an_import_are_not_searched_for_its_path() {
     let lib = "trait M:\n  type X\n  object X:\n    def foo(): X = ???\n\ntransparent inline def m(using m: M): m.type = m\n";
+    let text = format!("{lib}def t =\n  given M = new M{{}}\n  import m.*\n  val x: X = X.foo()\n");
+    let Some(Err(Fallback::Errors(d))) = typed_by(&text, Units::default()) else {
+        assert!(universe().is_none(), "no errors for {text}");
+        return;
+    };
+    let first = d.unique()[0];
+    assert_eq!(first.id.map(|id| id.code), Some(172));
+    assert_eq!(first.offset, Some(text.find("m.*").expect("the path") as u32));
     check(
-        &[(
-            &format!("{lib}def t =\n  given M = new M{{}}\n  import m.*\n  val x: X = X.foo()\n"),
-            "unsupported ",
-        )],
+        &[],
         &[
             &format!("{lib}def t(using M) =\n  import m.*\n  val x: X = X.foo()\n"),
             &format!(
