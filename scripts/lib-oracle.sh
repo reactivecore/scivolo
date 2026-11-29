@@ -42,7 +42,7 @@ project() {
 }
 tasks="++$scala!"
 for m in "${modules[@]}"; do tasks+="; $(project "$m")3/compile"; done
-(cd "$build" && sbt -batch "$tasks")
+(cd "$build" && sbt -batch "$tasks; shutdown")
 for m in "${modules[@]}"; do
   dirs="$build/target/out/native0.5/scala-$scala/$m/classes"
   [ -d "$dirs" ] || { echo "$m's classes directory $dirs missing" >&2; exit 1; }
