@@ -118,6 +118,12 @@ mod tests {
     use crate::classpath::Classpath;
     use std::path::Path;
 
+    /// Whether jar `path` is not a Scala Native library or one of the version the VM runs.
+    fn pinned(path: &str) -> bool {
+        !path.contains("_native0.5_3-")
+            || path.ends_with(&format!("{}.jar", crate::linktime::RUNTIME_VERSION))
+    }
+
     #[test]
     fn overlay_matches_library() {
         let libs = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ref/libs");
@@ -129,6 +135,7 @@ mod tests {
             .flatten()
             .map(|e| e.path())
             .filter(|p| p.extension().is_some_and(|e| e == "jar"))
+            .filter(|p| pinned(&p.to_string_lossy()))
             .collect();
         let mut library = Classpath::open(&jars).unwrap();
         let mut world = World::new(Classpath::open(&jars).unwrap());

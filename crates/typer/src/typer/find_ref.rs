@@ -278,11 +278,11 @@ impl Typer<'_> {
                 let sym = found?.1;
                 let owner = self.u.symbol(sym).owner.filter(|&o| self.u.symbol(o).kind == Kind::Class);
                 let prefix = owner.map(|o| crate::defn::owner_prefix(self.u, o));
-                Some(Found { prefix, syms: vec![sym] })
+                Some(Found { prefix, syms: vec![sym], import: None })
             }
             &Level::Members(owner) => {
                 if let Some(s) = self.self_named(owner, name.text).filter(|_| !name.is_type) {
-                    return Some(Found { prefix: None, syms: vec![s] });
+                    return Some(Found { prefix: None, syms: vec![s], import: None });
                 }
                 let prefix = crate::defn::owner_prefix(self.u, owner);
                 let mut found = self.members_found_in(prefix, name.text, name.is_type, ctx)?;

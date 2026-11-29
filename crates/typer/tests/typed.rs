@@ -32,6 +32,20 @@ fn typed_trees_against_the_jdk_match_dotty() {
     check_all("tests/typed/jvm", true);
 }
 
+#[test]
+fn alias_chains_through_objects_40_deep_type() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if jars.iter().any(|j| !j.exists()) {
+        return;
+    }
+    let mut text: String = (0..40).map(|i| format!("object O{i} {{ type T = O{}.T }}\n", i + 1)).collect();
+    text.push_str("object O40 { type T = Int }\nobject Test { val x: O0.T = 1; val y = x + 1 }\n");
+    let mut u = Universe::open(&jars).expect("the library");
+    let typed = dump(&mut u, &SourceFile::new("Deep.scala", text.as_str()), &[], false, false);
+    assert!(!typed.contains("== "), "{typed}");
+}
+
 /// Checks each input of `dir` against its `.check` file; with `jvm`, typed against the JDK as the
 /// JVM backend types.
 fn check_all(dir: &str, jvm: bool) {

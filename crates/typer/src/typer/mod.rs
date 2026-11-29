@@ -12,6 +12,8 @@ mod and_members;
 mod and_or_types;
 mod annotated;
 mod anon_classes;
+mod applied_type_bounds;
+mod applied_type_checks;
 mod apply;
 mod apply_insertion;
 pub use tasty::approx;
@@ -91,6 +93,7 @@ mod features;
 mod find_ref;
 mod format_views;
 mod forward_refs;
+mod full_refs;
 mod function_parts;
 mod function_types;
 mod gadt;
@@ -166,6 +169,7 @@ mod param_bounds;
 mod param_substitution;
 mod param_vars;
 mod parent_refinements;
+mod parent_selves;
 mod parent_trees;
 mod parents;
 mod paths;
@@ -226,6 +230,7 @@ mod structural_calls;
 mod summon_from;
 mod supers;
 mod synthetic_parents;
+mod tasty_call_ctxs;
 mod testable_types;
 mod this;
 mod this_calls;
@@ -243,6 +248,7 @@ mod tuple_xxl;
 mod tupled_cases;
 mod type_applications;
 pub(crate) mod type_apply;
+mod type_arg_bounds;
 mod type_args;
 mod type_arity;
 mod type_checks;
@@ -256,6 +262,7 @@ mod type_reductions;
 mod type_refinements;
 mod type_tests;
 mod type_trees;
+mod type_var_apply;
 mod unapply;
 mod unapply_args;
 mod unchecked_tests;
@@ -451,6 +458,9 @@ pub struct Typer<'a> {
     pub known_pattern_types: FxHashSet<SymbolId>,
     /// The type parameters the cases being typed narrow.
     pub gadt: gadt_cases::Gadt,
+    /// The errors of the type arguments outside their bounds of type applications, reported
+    /// after typing.
+    pub out_of_bounds: type_arg_bounds::OutOfBounds,
     /// The pending dynamic calls, by their placeholder trees.
     pub dynamic_calls: FxHashMap<TNodeId, dynamic::DynamicCall>,
     /// The selections of structural methods not rewritten to `applyDynamic` calls yet.
@@ -467,6 +477,8 @@ pub struct Typer<'a> {
     /// The override checks of the classes with macro annotations, which check for unimplemented
     /// members once the annotations expanded.
     pub macro_annotated: Vec<overrides::OverrideChecks>,
+    /// The errors of classes not conforming to a parent's self type, reported after typing.
+    pub parent_self_errors: Vec<(Span, syntax::diag::Message)>,
     /// The quote pattern being typed.
     pub quote_pattern: Option<quote_patterns::QuotePatternScope>,
     /// The mirrors of classes synthesized, which sbt's Zinc learns as dependencies.
@@ -524,6 +536,8 @@ impl<'a> Typer<'a> {
         let defn = u.enter_library_defn()?;
         u.reductions_exhausted = false;
         u.erasure_exhausted = false;
+        u.alias_depth = 0;
+        u.aliases_exhausted = false;
         u.match_type_rules = match_type_rules(v);
         u.distributes_and = v.enables_distribute_and();
         u.keeps_captures = cfg.features.capture_checking();
@@ -605,6 +619,7 @@ impl<'a> Typer<'a> {
             derivations: Default::default(),
             known_pattern_types: FxHashSet::default(),
             gadt: Default::default(),
+            out_of_bounds: Default::default(),
             dynamic_calls: FxHashMap::default(),
             structural_selects: FxHashSet::default(),
             opaque_ascriptions: FxHashSet::default(),
@@ -612,6 +627,7 @@ impl<'a> Typer<'a> {
             poly_closures: FxHashMap::default(),
             hidden_params: FxHashSet::default(),
             macro_annotated: Vec::new(),
+            parent_self_errors: Vec::new(),
             quote_pattern: None,
             mirrors: Vec::new(),
             depth: 0,

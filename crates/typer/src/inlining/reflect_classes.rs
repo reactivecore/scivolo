@@ -8,8 +8,8 @@ use super::Reflect;
 use crate::defn::type_ref;
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
-use syntax::ast::TName;
-use tasty::tags::{ABSTRACT, FINAL, LOCAL, OBJECT, PARAMsetter, PRIVATE, TRAIT};
+use syntax::ast::{Span, TName};
+use tasty::tags::{ABSTRACT, FINAL, LOCAL, OBJECT, PARAMsetter, PRIVATE, SYNTHETIC, TRAIT};
 use tasty::{Flags, Kind, Symbol, SymbolId, TypeId};
 
 impl Reflect<'_> {
@@ -35,7 +35,7 @@ impl Reflect<'_> {
 
     fn class_of(&mut self, owner: SymbolId, name: &str, flags: Flags) -> SymbolId {
         let class = self.define(name, Kind::Class, owner, flags);
-        let ctor = self.define(nme::CONSTRUCTOR, Kind::Def, class, Flags::default());
+        let ctor = self.define(nme::CONSTRUCTOR, Kind::Def, class, Flags::default().with(SYNTHETIC));
         self.u.enter(ctor);
         let dummy = self.define(&format!("<local {name}>"), Kind::Val, class, Flags::default());
         self.u.enter(dummy);
@@ -84,9 +84,13 @@ impl Reflect<'_> {
         let unit = self.u.class_ref(crate::defn::UNIT);
         let tpt = self.type_tree(unit);
         let clauses: Vec<&[TNodeId]> = params.iter().map(Vec::as_slice).collect();
-        let constr = self.build()?.def_def(ctor, &clauses, tpt, None, span);
-        let mut stats: Vec<TNodeId> =
-            self.u.type_params(cls).into_iter().map(|p| self.type_param_def(p)).collect();
+        let constr = self.build()?.def_def(ctor, &clauses, tpt, None, Span::NONE);
+        let constr = self.positioned(constr);
+        let mut stats: Vec<TNodeId> = Vec::new();
+        for p in self.u.type_params(cls) {
+            let def = self.type_param_def(p);
+            stats.push(self.with_default_pos(def));
+        }
         let mut fields: Vec<SymbolId> = self.u.symbol(cls).decls.clone();
         fields.retain(|&f| self.u.symbol(f).flags.has(PARAMsetter));
         for f in fields {
@@ -97,10 +101,12 @@ impl Reflect<'_> {
         stats.extend_from_slice(body);
         let (parents, body) = (self.tpd.list(parents), self.tpd.list(&stats));
         let self_ = self.self_def(cls)?;
-        let template = self.tpd.node(T::Template { constr, parents, self_, body }, span, None, dummy);
+        let template = T::Template { constr, parents, self_, body };
+        let template = self.tpd.node(template, Span::NONE, None, dummy);
+        let template = self.positioned(template);
         let name = TName { name: self.names.intern(&self.u.symbol(cls).name), is_type: true };
-        let tpe = type_ref(self.u, cls);
-        Ok(self.tpd.node(T::TypeDef { name, rhs: template }, span, Some(tpe), Some(cls)))
+        let class_def = self.tpd.node(T::TypeDef { name, rhs: template }, Span::NONE, None, Some(cls));
+        Ok(self.positioned(class_def))
     }
 
     /// The self definition `_: S & C` of class `C` with given self type `S`, none without one
@@ -114,18 +120,16 @@ impl Reflect<'_> {
         let sym = self.define(nme::WILDCARD, Kind::Val, cls, flags);
         self.u.set_info(sym, info);
         let tpt = self.type_tree(info);
-        let span = self.span;
-        Ok(Some(self.build()?.val_def(sym, tpt, None, span)))
+        Ok(Some(self.build()?.val_def(sym, tpt, None, Span::NONE)))
     }
 
-    /// `TypeIdent(sym)`.
+    /// `TypeIdent(sym)`: a type tree of the type of `sym` (dotty's `tpd.ref` of a type).
     pub fn type_ident(&mut self, s: SymbolId) -> Result<TNodeId, &'static str> {
         if !self.u.is_type_symbol(s) {
             return Err("TypeIdent of a term");
         }
-        let name = TName { name: self.names.intern(&self.u.symbol(s).name), is_type: true };
         let tpe = type_ref(self.u, s);
-        Ok(self.tpd.node(T::Ident { name }, self.span, Some(tpe), Some(s)))
+        Ok(self.tpd.node(T::TypeTree { inferred: false }, self.span, Some(tpe), None))
     }
 
     /// `New(tpt)`.
@@ -134,13 +138,14 @@ impl Reflect<'_> {
         self.tpd.node(T::New { tpt }, self.span, Some(tpe), None)
     }
 
-    /// The definition of type parameter `p`, of its bounds.
+    /// The definition of type parameter `p`, of its bounds, without a span (dotty's
+    /// `tpd.TypeDef(sym)`).
     pub fn type_param_def(&mut self, p: SymbolId) -> TNodeId {
         let name = TName { name: self.names.intern(&self.u.symbol(p).name), is_type: true };
         let info = self.u.info(p);
         let rhs = self.type_tree(info);
         let tpe = type_ref(self.u, p);
-        self.tpd.node(T::TypeDef { name, rhs }, self.span, Some(tpe), Some(p))
+        self.tpd.node(T::TypeDef { name, rhs }, Span::NONE, Some(tpe), Some(p))
     }
 
     pub fn define(&mut self, name: &str, kind: Kind, owner: SymbolId, flags: Flags) -> SymbolId {

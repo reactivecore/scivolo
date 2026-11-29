@@ -1,11 +1,12 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/typer/Applications.scala
 //   compiler/src/dotty/tools/dotc/typer/Typer.scala
-//! Type applications: explicit `f[T]` (dotty's `typedTypeApply`), and the type variables a
-//! polymorphic function gets when applied without them (`constrained` in `adaptNoArgs`), their
-//! bounds checked or added to the constraint.
+//! Type applications: explicit `f[T]` (dotty's `typedTypeApply`), the arguments outside their
+//! bounds recorded for the check after typing, and instantiation, bounds checked or added to the
+//! constraint.
 
 use super::protos::PolyProto;
+use super::type_arg_bounds::Violation;
 use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::tpd::{TNodeId, Tree as T};
@@ -51,7 +52,8 @@ impl Typer<'_> {
             Ok::<Vec<TypeId>, _>(types) => types,
             Err(what) => return self.unsupported(id, what),
         };
-        let mut tpe = match self.instantiated(f, &arg_types) {
+        let mut outside = Vec::new();
+        let mut tpe = match self.instantiation(f, &arg_types, false, Some(&mut outside)) {
             Ok(tpe) => tpe,
             Err(what) => return self.unsupported(id, what),
         };
@@ -65,42 +67,11 @@ impl Typer<'_> {
         }
         let args = self.tpd.list(&typed_args);
         let applied = self.tpd.node(T::TypeApply { fun: f, args }, self.ast.span(id), Some(tpe), None);
-        self.with_type_quote_tags(applied, fun_name.as_deref(), ctx)
-    }
-
-    /// `f` applied to type arguments if it is polymorphic, else `f`: a constructor of `new C[Ts]`
-    /// to `Ts`, any other method to fresh type variables.
-    pub fn with_type_vars(&mut self, f: TNodeId) -> Result<TNodeId, &'static str> {
-        let tpe = self.tpd.tpe(f);
-        let info = self.method_info(tpe).unwrap_or(tpe);
-        let Some(poly) = self.u.poly(info) else { return Ok(f) };
-        let n = poly.params.len();
-        let span = self.tpd.span(f);
-        let (args, trees, fresh) = match self.new_type_args(f) {
-            Some((args, at)) => {
-                let trees: Vec<TNodeId> = args.iter().map(|&a| self.type_tree(a, at, false)).collect();
-                (args, trees, false)
-            }
-            None => {
-                let vars: Vec<TypeId> = (0..n).map(|_| self.constraint.fresh(self.u)).collect();
-                let trees = vars.iter().map(|&v| self.type_tree(v, span, true)).collect();
-                (vars, trees, true)
-            }
-        };
-        let tpe = self.instantiated_with(f, &args, fresh)?;
-        let trees = self.tpd.list(&trees);
-        Ok(self.tpd.node(T::TypeApply { fun: f, args: trees }, span.to_synthetic(), Some(tpe), None))
-    }
-
-    /// `f` with each leading type parameter clause instantiated by [`Self::with_type_vars`].
-    pub fn with_all_type_vars(&mut self, mut f: TNodeId) -> Result<TNodeId, &'static str> {
-        loop {
-            let g = self.with_type_vars(f)?;
-            if g == f {
-                return Ok(f);
-            }
-            f = g;
+        if !outside.is_empty() {
+            let spans: Vec<_> = typed_args.iter().map(|&a| self.tpd.span(a)).collect();
+            self.record_out_of_bounds(applied, &arg_types, &spans, outside);
         }
+        self.with_type_quote_tags(applied, fun_name.as_deref(), ctx)
     }
 
     /// The type of polymorphic `f` applied to `args`, which must be within the bounds of its
@@ -116,6 +87,18 @@ impl Typer<'_> {
         f: TNodeId,
         args: &[TypeId],
         fresh: bool,
+    ) -> Result<TypeId, &'static str> {
+        self.instantiation(f, args, fresh, None)
+    }
+
+    /// `instantiated_with`, collecting the arguments outside their bounds into `outside` if
+    /// given instead of refusing.
+    pub fn instantiation(
+        &mut self,
+        f: TNodeId,
+        args: &[TypeId],
+        fresh: bool,
+        mut outside: Option<&mut Vec<Violation>>,
     ) -> Result<TypeId, &'static str> {
         let fun_tpe = self.tpd.tpe(f);
         let info = self.method_info(fun_tpe).unwrap_or(fun_tpe);
@@ -162,6 +145,8 @@ impl Typer<'_> {
                 }
                 _ => within(self, arg, hi),
             };
+            let pure_free = if outside.is_some() { self.without_pure(hi) } else { Some(hi) };
+            let upper = upper || pure_free.is_none_or(|h| h != hi && within(self, arg, h));
             let lower = |t: &mut Self, lo: TypeId| match (var, t.u.var(lo)) {
                 (Some(v), Some(w)) if !args.contains(&lo) && t.constraint.is_pending(w) => {
                     t.constraint.add_declared_lower_var(t.u, v, w)
@@ -171,8 +156,16 @@ impl Typer<'_> {
                 }
                 _ => within(t, lo, arg),
             };
-            if !upper || lo.is_some_and(|lo| !lower(self, lo)) {
-                return Err("type argument outside its bounds");
+            let below = (upper || outside.is_some()) && lo.is_some_and(|lo| !lower(self, lo));
+            if !upper || below {
+                let Some(outside) = outside.as_deref_mut() else {
+                    return Err("type argument outside its bounds");
+                };
+                outside.push(Violation {
+                    index: i,
+                    upper: (!upper).then(|| pure_free.unwrap_or(hi)),
+                    lower: lo.filter(|_| below),
+                });
             }
         }
         let instantiated = self.instantiate_poly(result, binder, &names, args, method);

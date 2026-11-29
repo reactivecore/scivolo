@@ -6,10 +6,11 @@
 use super::super::Typer;
 use super::super::implicits::Snapshot;
 use super::super::protos::FunProto;
+use super::super::report::RefusalMark;
 use super::super::unique_names::UniqueMark;
 use crate::constraint::attempt::Attempt;
 use crate::tpd::TNodeId;
-use syntax::ast::{NodeId, Span};
+use syntax::ast::NodeId;
 use syntax::diag::Level;
 use syntax::names::FreshCounters;
 
@@ -25,7 +26,7 @@ pub struct CallTrial {
 #[derive(Clone)]
 pub struct TyperMark {
     diags: usize,
-    unsupported: Option<(Span, String)>,
+    unsupported: RefusalMark,
     constraint: Attempt,
     dictionary: Snapshot,
     uniques: UniqueMark,
@@ -64,7 +65,7 @@ impl CallTrial {
     pub fn failed(&self, t: &mut Typer<'_>, call: TNodeId) -> bool {
         let diags = self.state.diags;
         t.diags.items[diags.min(t.diags.items.len())..].iter().any(|d| d.level == Level::Error)
-            || t.unsupported != self.state.unsupported
+            || t.unsupported != self.state.unsupported.recorded
             || t.is_error(call)
     }
 
@@ -158,7 +159,7 @@ impl TyperMark {
     pub fn take(t: &Typer<'_>) -> Self {
         TyperMark {
             diags: t.diags.items.len(),
-            unsupported: t.unsupported.clone(),
+            unsupported: t.refusal_mark(),
             constraint: t.constraint.attempt(),
             dictionary: t.history.snapshot(),
             uniques: t.syms.uniques.mark(),

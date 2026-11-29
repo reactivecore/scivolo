@@ -50,15 +50,22 @@ impl Units {
         self.note(&mut typer);
         if let Some(root) = self.kept_root(&mut typer, typed, files) {
             typer.check_variances(root);
+            typer.check_applied_types(root);
             self.note(&mut typer);
         }
         let expanded = (!self.typer_only).then(|| self.expand(&mut typer, (typed, files), &mut pickles));
+        if !typer.diags.has_errors() {
+            typer.report_parent_self_errors();
+        }
         if let Some(root) = self.kept_root(&mut typer, typed, files) {
             typer.check_macro_annotated();
             typer.check_forward_refs(root);
         }
         if std::mem::take(&mut typer.u.reductions_exhausted) {
             typer.unsupported_at(Span::NONE, "match type reduction over the reduction budget");
+        }
+        if std::mem::take(&mut typer.u.aliases_exhausted) {
+            typer.unsupported_at(Span::NONE, tasty::ALIASES_TOO_DEEP);
         }
         if std::mem::take(&mut typer.u.erasure_exhausted) {
             typer.unsupported_at(Span::NONE, tasty::ARRAY_OF_ITSELF);
@@ -86,7 +93,8 @@ impl Units {
     }
 
     /// Flattens the spreads of the files `at.1` of unit `at.0` not refused, adds their synthetic
-    /// members, pickles them into `out` and expands their inline calls; their dependencies if asked.
+    /// members, pickles them into `out`, selects package objects on packages and expands their
+    /// inline calls; their dependencies if asked.
     fn expand(
         &mut self,
         typer: &mut Typer,
@@ -121,6 +129,7 @@ impl Units {
             }
         }
         if let Some(root) = self.kept_root(typer, typed, files) {
+            typer.select_package_objects(root);
             let refusals = typer.with_inlining(false, |i| i.run_all(root));
             self.note(typer);
             self.refused.extend(refusals);

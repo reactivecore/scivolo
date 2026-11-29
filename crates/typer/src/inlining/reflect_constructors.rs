@@ -39,7 +39,8 @@ impl Reflect<'_> {
                 let q = self.define(&name, Kind::TypeParam, ctor, Flags::default());
                 self.u.set_info(q, bounds);
                 ctor_refs.push(self.u.intern_type(Type::Sym(None, q)));
-                defs.push(self.type_param_def(q));
+                let def = self.type_param_def(q);
+                defs.push(self.with_default_pos(def));
             }
             clauses.push(defs);
             (t, binder) = (result, Some(b));

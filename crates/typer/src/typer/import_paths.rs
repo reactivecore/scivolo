@@ -7,7 +7,7 @@ use super::{Pt, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::{NodeId, Tree};
-use tasty::{SymbolId, Type};
+use tasty::{SymbolId, Type, TypeId};
 
 impl Typer<'_> {
     /// Determines the info of import `i`, its path typed if not yet. A lookup through `i` while
@@ -34,6 +34,32 @@ impl Typer<'_> {
         }
         match &self.imports[i] {
             ImportEntry::Done(info) => Some(info),
+            _ => None,
+        }
+    }
+
+    /// Determines the type `tpe` of a name import `i` supplies as dotty's quotes see it, through
+    /// the import's path with its packages as references through it (`package_path_type`):
+    /// `duration` of `import scala.concurrent.duration` as
+    /// `TermRef(TermRef(TermRef(<root>.this, scala), concurrent), duration)`, and `math` of the
+    /// root import of `scala` as `TermRef(TermRef(<root>.this, scala), math)`. `None` for a
+    /// name whose type is that already.
+    pub fn imported_path_type(&mut self, i: usize, tpe: TypeId) -> Option<TypeId> {
+        let info = self.import_info(i)?;
+        let (qual, expr) = (info.qual, info.expr);
+        let path = expr.and_then(|e| crate::package_paths::package_path_type(self.u, &self.tpd, e));
+
+        let root = self.u.root();
+        match *self.u.ty(tpe) {
+            Type::Package(p) if matches!(*self.u.ty(qual), Type::Package(q) if q != root || path.is_some()) =>
+            {
+                let name = self.u.symbol(p).name.clone();
+                let name = self.u.intern_name(&name);
+                Some(self.u.intern_type(Type::TermRef(path.unwrap_or(qual), name)))
+            }
+            Type::Sym(Some(prefix), s) if prefix == qual => {
+                Some(self.u.intern_type(Type::Sym(Some(path?), s)))
+            }
             _ => None,
         }
     }

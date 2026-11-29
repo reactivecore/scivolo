@@ -89,6 +89,18 @@ impl World {
         self.classpath.missing_refusal(name)
     }
 
+    /// The files the provider of missing names defers.
+    pub fn deferred_missing(&self) -> Vec<String> {
+        self.classpath.deferred_missing()
+    }
+
+    /// Supplies the provider of missing names with the NIR files of its deferred file `file`, or
+    /// why it has none, and forgets the names looked up and not found, which it may now define.
+    pub fn supply_missing(&mut self, file: &str, lowered: Result<Vec<(String, Vec<u8>)>, String>) {
+        self.classpath.supply_missing(file, lowered);
+        self.loaded.retain(|_, f| f.is_some());
+    }
+
     /// Whether a directory or jar before the library has a NIR file in one of `packages`.
     pub fn shadows(&mut self, packages: &[&str]) -> bool {
         self.classpath.shadows(packages)

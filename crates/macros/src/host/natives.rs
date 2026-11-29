@@ -1,7 +1,7 @@
 //! The host as the VM's natives of `QuoteHost` reach it.
 
 use super::{Expr, Host, Unpickled};
-use typer::unpickle::{Quote, quote, quoted_type};
+use typer::unpickle::{Quote, QuotedType, quote, quoted_type};
 
 /// The refusals of the natives become `Unsupported` exceptions, which record them through
 /// `refuse`.
@@ -28,7 +28,11 @@ impl vm::QuoteHost for Host {
         let (bytes, types) = self.decoded(pickled, types)?;
         let lent = (&mut self.u, &mut self.tpd, &mut self.names);
         Ok(match quoted_type(lent, bytes, self.owner, &types)? {
-            Ok(t) => self.add_type(t),
+            Ok(QuotedType { tpe, span }) => {
+                let n = self.add_type(tpe);
+                self.type_spans.insert(n, span);
+                n
+            }
             Err(p) => self.add_pattern(p),
         })
     }

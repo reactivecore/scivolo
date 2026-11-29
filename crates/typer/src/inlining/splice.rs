@@ -175,7 +175,8 @@ impl Inlining<'_> {
             T::TypeApply { fun, args } => {
                 let of = self.tpd.sym(fun).is_some_and(|s| self.u.full_name(s) == TYPE_OF);
                 let [tpt] = self.tpd.items(args)[..] else { return None };
-                of.then(|| MacroArg::Type(self.tpd.tpe(tpt), self.tpd.span(tpt)))
+                let tpe = self.tpd.path_type(tpt).unwrap_or(self.tpd.tpe(tpt));
+                of.then(|| MacroArg::Type(tpe, self.tpd.span(tpt)))
             }
             _ => None,
         }

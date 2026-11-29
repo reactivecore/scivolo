@@ -18,6 +18,14 @@ pub trait MissingClasses {
 
     /// Returns the refusal recorded for the file of the missing class `name`, if any.
     fn refusal(&self, name: &str) -> Option<String>;
+
+    /// Lists the files whose NIR the provider defers to `supply`: their top-level classes stay
+    /// missing until then (ADR 0149).
+    fn deferred(&self) -> Vec<String>;
+
+    /// Supplies the NIR files of deferred file `file`, by top-level name, or why it has none; the
+    /// file is no longer deferred, and not deferred again.
+    fn supply(&mut self, file: &str, lowered: Result<Vec<(String, Vec<u8>)>, String>);
 }
 
 impl Classpath {
@@ -41,5 +49,18 @@ impl Classpath {
     /// The refusal the provider of missing names recorded for the file of class `name`.
     pub fn missing_refusal(&self, name: &str) -> Option<String> {
         self.missing.as_ref()?.refusal(name)
+    }
+
+    /// The files the provider of missing names defers.
+    pub fn deferred_missing(&self) -> Vec<String> {
+        self.missing.as_ref().map(|m| m.deferred()).unwrap_or_default()
+    }
+
+    /// Supplies the provider of missing names with the NIR files of its deferred file `file`, or
+    /// why it has none.
+    pub fn supply_missing(&mut self, file: &str, lowered: Result<Vec<(String, Vec<u8>)>, String>) {
+        if let Some(missing) = self.missing.as_mut() {
+            missing.supply(file, lowered);
+        }
     }
 }

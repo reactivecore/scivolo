@@ -135,18 +135,7 @@ impl TreePickler<'_> {
     /// Qualifier `qual` of term selection `id`, a package selected the package object `id` is a
     /// member of (dotty's `PostTyper.transformSelect`).
     fn qualifier(&mut self, id: TNodeId, qual: TNodeId) -> Result<(), Refusal> {
-        let types = self.u.types();
-        let object = match (
-            self.tpd.get(qual).tpe.map(|t| *types.get(t)),
-            self.tpd.get(id).tpe.map(|t| *types.get(t)),
-        ) {
-            (Some(Type::Package(_)), Some(Type::Sym(Some(pre), _))) => match *types.get(pre) {
-                Type::Sym(None, m) if self.u.is_module(m) => Some(m),
-                _ => None,
-            },
-            _ => None,
-        };
-        if let Some(m) = object {
+        if let Some(m) = crate::package_object_selects::package_object(self.u, self.tpd, id) {
             self.byte(SELECT);
             self.name(&sym_name(self.u, m));
         }

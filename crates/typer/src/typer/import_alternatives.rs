@@ -34,7 +34,7 @@ impl Typer<'_> {
         let f = self.wild_import_ref(i, name.text, name.is_type)?;
         let f = self.public_if_private(&f, ctx).unwrap_or_else(|| {
             let syms = f.syms.iter().copied().filter(|&s| self.is_accessible_from(s, f.prefix, ctx));
-            Found { prefix: f.prefix, syms: syms.collect() }
+            Found { prefix: f.prefix, syms: syms.collect(), import: f.import }
         });
         Some((self.extensions_only(f, ctx)?, Prec::WildImport))
     }
@@ -56,7 +56,7 @@ impl Typer<'_> {
                 && !self.u.symbol(s).flags.has(tasty::tags::GIVEN)
                 && self.is_accessible_from(s, f.prefix, ctx)
         });
-        Some(Found { prefix: f.prefix, syms })
+        Some(Found { prefix: f.prefix, syms, import: f.import })
     }
 
     /// The imports right outside import level `l`, which supplies `hit`, searched for other

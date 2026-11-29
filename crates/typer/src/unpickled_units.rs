@@ -26,12 +26,16 @@ impl Units {
         let mut typer = typer.map_err(|what| Fallback::Unsupported { at: Span::NONE, what })?;
         typer.tpd = tpd;
         typer.macros = macros.map(|m| m as &mut dyn Macros);
+        typer.record_tasty_call_ctxs(root);
 
         let refusals = typer.with_inlining(false, |i| i.run_all(root));
         self.refused.extend(refusals);
         self.refused.extend(typer.take_refusals());
         if std::mem::take(&mut typer.u.reductions_exhausted) {
             self.refused.push((Span::NONE, "match type reduction over the reduction budget".into()));
+        }
+        if std::mem::take(&mut typer.u.aliases_exhausted) {
+            self.refused.push((Span::NONE, tasty::ALIASES_TOO_DEEP.into()));
         }
         if std::mem::take(&mut typer.u.erasure_exhausted) {
             self.refused.push((Span::NONE, tasty::ARRAY_OF_ITSELF.into()));

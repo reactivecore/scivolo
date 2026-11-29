@@ -3,11 +3,12 @@
 //! The given and implicit terms the code being expanded defines and the imports it is in the
 //! scope of, in whose scope a search runs.
 
-use super::{Inlining, Unsupported};
+use super::{ImportSelector, Inlining, Unsupported};
 use crate::ctx::{Ctx, Level};
-use crate::tpd::{MatchKind, TNodeId, Tpd, Tree as T};
+use crate::tpd::{List, MatchKind, TNodeId, Tpd, Tree as T};
 use crate::typer::stability::is_stable_path;
 use rustc_hash::FxHashMap;
+use syntax::names::Names;
 use tasty::tags::{GIVEN, IMPLICIT, MACRO};
 use tasty::{SymbolId, Universe};
 
@@ -67,20 +68,7 @@ impl Inlining<'_> {
             }
         };
         let T::Import { expr, selectors, .. } = *self.tpd.tree(imp) else { return ctx };
-        let name = |i: &Self, t: TNodeId| match i.tpd.tree(t) {
-            T::Ident { name } => i.names.text(name.name).to_owned(),
-            _ => String::new(),
-        };
-        let selectors = (self.tpd.items(selectors).iter())
-            .filter_map(|&s| match *self.tpd.tree(s) {
-                T::ImportSelector { imported, renamed, bound } => {
-                    let imported = name(self, imported);
-                    let renamed = renamed.map_or_else(|| imported.clone(), |r| name(self, r));
-                    Some((imported, renamed, bound))
-                }
-                _ => None,
-            })
-            .collect();
+        let selectors = import_selectors(self.tpd, self.names, selectors);
         let qual = self.tpd.tpe(expr);
         self.host.within_import(ctx, (qual, expr), selectors)
     }
@@ -155,6 +143,24 @@ impl Inlining<'_> {
     pub fn implicit_defs(&self, t: TNodeId, found: &mut Vec<SymbolId>) {
         implicit_defs(self.tpd, self.u, t, found);
     }
+}
+
+/// Determines the selectors of an import whose selector trees are `selectors`.
+pub fn import_selectors(tpd: &Tpd, names: &Names, selectors: List) -> Vec<ImportSelector> {
+    let name = |t: TNodeId| match tpd.tree(t) {
+        T::Ident { name } => names.text(name.name).to_owned(),
+        _ => String::new(),
+    };
+    (tpd.items(selectors).iter())
+        .filter_map(|&s| match *tpd.tree(s) {
+            T::ImportSelector { imported, renamed, bound } => {
+                let imported = name(imported);
+                let renamed = renamed.map_or_else(|| imported.clone(), name);
+                Some((imported, renamed, bound))
+            }
+            _ => None,
+        })
+        .collect()
 }
 
 /// Adds the given and implicit terms `t` defines to `found`.

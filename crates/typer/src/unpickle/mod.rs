@@ -38,7 +38,7 @@ use syntax::names::Names;
 use tasty::{Ast, FileId, NameRef, NodeId, SymbolId, TypeId, Universe};
 
 pub use quote_patterns::{PatternBody, QuotePattern};
-pub use quotes::{Quote, QuoteHole, Unpickled, quote, quoted_type};
+pub use quotes::{Quote, QuoteHole, QuotedType, Unpickled, quote, quoted_type};
 pub use stubs::{Stubbed, UNSUPPORTED_PREFIX, throw_unsupported};
 pub use top_level::{TopLevel, top_level};
 pub use type_annotations::type_annotation;

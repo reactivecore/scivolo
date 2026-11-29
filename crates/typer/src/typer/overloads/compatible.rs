@@ -54,12 +54,12 @@ fn view_exists(t: &mut Typer, arg: TypeId, param: TypeId, ctx: Ctx) -> Option<bo
         return Some(true);
     }
 
-    let (before, unsupported) = (t.constraint.attempt(), t.unsupported.clone());
+    let (before, unsupported) = (t.constraint.attempt(), t.refusal_mark());
     let dummy = t.tpd.node(T::TypeTree { inferred: true }, syntax::ast::Span::NONE, Some(arg), None);
     let found = t.converted(dummy, Goal::Conform(param), ctx);
-    let clean = t.unsupported == unsupported;
+    let clean = t.unsupported == unsupported.recorded;
     t.constraint.abandon(before);
-    t.unsupported = unsupported;
+    t.restore_refusals(unsupported);
     match found {
         Ok(found) if clean => Some(found.is_some()),
         _ => None,

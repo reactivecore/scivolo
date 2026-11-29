@@ -71,8 +71,8 @@ pub struct Host {
     pub class_defs: Vec<TNodeId>,
     /// The `this` types of packages made as prefixes of their members, with the packages' paths.
     pub package_paths: std::collections::HashMap<TypeId, TypeId>,
-    /// The spans of the type trees of the type arguments, by number.
-    pub type_arg_spans: std::collections::HashMap<u32, Span>,
+    /// The spans of the type trees of the type arguments and type quotes, by number.
+    pub type_spans: std::collections::HashMap<u32, Span>,
 }
 
 impl Host {
@@ -104,7 +104,7 @@ impl Host {
             made_params: Default::default(),
             class_defs: Vec::new(),
             package_paths: Default::default(),
-            type_arg_spans: Default::default(),
+            type_spans: Default::default(),
         }
     }
 

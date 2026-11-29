@@ -3,6 +3,7 @@
 //! Whether the info of a type definition leads back to it other than through a legal F-bound
 //! (dotty's `checkNonCyclic`, `CheckNonCyclicMap`).
 
+use super::checked_refs::{CheckedRefs, RefState};
 use crate::symbols::Completion;
 use crate::typer::Typer;
 use syntax::ast::NodeId;
@@ -27,6 +28,7 @@ struct NonCyclic {
     depth: u32,
     /// The part of `sym`'s info checked last, with its name (dotty's `where`, `lastChecked`).
     last: Option<(&'static str, TypeId)>,
+    checked: CheckedRefs,
 }
 
 impl Typer<'_> {
@@ -41,6 +43,7 @@ impl Typer<'_> {
             variance: 1,
             depth: 0,
             last: None,
+            checked: CheckedRefs::default(),
         };
         let info = match self.u.opaque_alias(sym) {
             Some(alias) => self.u.intern_type(Type::Alias(alias)),
@@ -132,6 +135,7 @@ impl Typer<'_> {
     }
 
     fn check_part(&mut self, c: &mut NonCyclic, t: TypeId) -> Result<(), Cycle> {
+        c.checked.reached(c.depth);
         if c.depth > MAX_DEPTH {
             return Err(Cycle::TooDeep);
         }
@@ -152,6 +156,8 @@ impl Typer<'_> {
                 if matches!(self.syms.completions.get(&s), None | Some(Completion::Done)) {
                     let info = self.u.info(s);
                     self.check_part(c, info)?;
+                } else {
+                    c.checked.skipped();
                 }
                 pre.map_or(Ok(()), |p| self.check_part(c, p))
             }
@@ -227,6 +233,7 @@ impl Typer<'_> {
             let variance = c.variance.max(0);
             self.at_variance(c, variance, |t, c| t.check_with(c, p, false, false))?;
         }
+        c.checked.tested(t);
         if c.locked.contains(&t) || s == c.sym {
             return Err(Cycle::Found);
         }
@@ -234,13 +241,25 @@ impl Typer<'_> {
             return Ok(());
         }
         c.locked.push(t);
+        let r = self.check_ref_info(c, t, s);
+        c.locked.pop();
+        r
+    }
+
+    /// Checks the info of `s`, referenced by locked `t`, or reuses an earlier check of it.
+    fn check_ref_info(&mut self, c: &mut NonCyclic, t: TypeId, s: SymbolId) -> Result<(), Cycle> {
+        let state = RefState { t, variance: c.variance, nested_ok: c.nested_ok, cycle_ok: c.cycle_ok };
+        if c.checked.reuse(state, &c.locked, c.depth, MAX_DEPTH) {
+            return Ok(());
+        }
+        let start = c.checked.start(c.depth);
         self.complete(s);
         let info = match self.u.opaque_alias(s) {
             Some(alias) => self.u.intern_type(Type::Alias(alias)),
             None => self.u.info(s),
         };
         let r = self.check_info(c, info);
-        c.locked.pop();
+        c.checked.finish(state, start, &c.locked, r.is_ok());
         r
     }
 

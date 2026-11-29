@@ -74,6 +74,11 @@ pub struct Expansions {
     pub reflected: Reflected,
     /// The first unsupported feature the running expansion met, caught or not.
     pub unsupported: Option<String>,
+    /// The modules whose construction failed in the last expansion.
+    pub failed_modules: Vec<nir::GlobalId>,
+    /// The modules whose construction failed in a macro expansion, as a JVM's classes whose
+    /// static initializer threw: accessing one throws `NoClassDefFoundError`.
+    pub uninitialized: std::collections::HashSet<nir::GlobalId>,
 }
 
 pub fn method(owner: &str, sig: &str) -> Option<NativeFn> {

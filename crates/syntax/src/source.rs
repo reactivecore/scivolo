@@ -60,6 +60,11 @@ impl SourceFile {
         if offset >= self.len() { line.saturating_sub(1) } else { line }
     }
 
+    /// The offsets the lines start at, the first line's 0 first.
+    pub fn line_starts(&self) -> &[Offset] {
+        &self.line_starts[..self.line_starts.len() - 1]
+    }
+
     /// The offset of the first character of `line`.
     pub fn line_to_offset(&self, line: usize) -> Offset {
         self.line_starts[line]

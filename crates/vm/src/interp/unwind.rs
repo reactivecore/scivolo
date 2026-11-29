@@ -112,7 +112,7 @@ impl Vm {
     }
 
     /// Throws an `ExceptionInInitializerError` caused by `cause`.
-    fn throw_initializer_error(&mut self, cause: usize) -> Flow {
+    pub fn throw_initializer_error(&mut self, cause: usize) -> Flow {
         let cls = self.link_top("java.lang.ExceptionInInitializerError")?;
         let obj = self.alloc_object(cls);
         let init = self.world.member(self.class(cls).name, "RL19java.lang.ThrowableE");

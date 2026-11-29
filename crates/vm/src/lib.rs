@@ -31,9 +31,9 @@ pub use layout::{ARRAY_HEADER, ARRAY_LENGTH, ARRAY_STRIDE, OBJECT_HEADER, align_
 pub use linktime::{Prop, accessor_property, method_name, parse_member, property};
 pub use member_table::nir_table;
 pub use natives::{
-    Hole, MacroArg, QuoteHost, Reflected, Written, constructible, element_ip_index, element_names,
-    element_position, embedded_content, embedded_resources, exit_immediately, is_load, may_build_throwable,
-    provider_error, provider_names,
+    FailedModules, Hole, MacroArg, QuoteHost, Reflected, Written, constructible, element_ip_index,
+    element_names, element_position, embedded_content, embedded_resources, exit_immediately, is_load,
+    may_build_throwable, provider_error, provider_names,
 };
 pub use rtti::{
     GC_RTTI_FIELDS, LINEAGE_SIZE, PRIMITIVES, Placement, class_flags, component_class, java_name, placement,
