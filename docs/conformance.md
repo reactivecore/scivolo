@@ -8,7 +8,7 @@ frontend, the JVM and the Scala.js backends.
 ```sh
 just fetch-libs                # once: Scala Native jars into ref/libs
 scripts/sn-tests.sh all        # compile unit-tests (shared + native, JDK ≤ 17) with the JUnit
-                               # plugin into tmp/sn-tests/nir; needs ref/scala-native at v0.5.12
+                               # plugin into tmp/sn-tests/nir; needs ref/scala-native at v0.5.13
 scripts/sn-report.sh           # run them in the VM by group, print the table below
 scripts/sn-run.sh Name -Other  # run test classes whose name contains `Name`, except `Other`
 just ci-suite                  # all of it from scratch, as CI runs it on main (macOS arm64,
@@ -74,96 +74,32 @@ instead of the run.
 
 ## Upstream bugs to report
 
-Found through the VM, not yet reported. Locations are in Scala Native v0.5.12 (`ref/scala-native`).
+Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
 
 Each **Reproduce** runs in an empty directory holding the files shown. Results are from Scala
-3.9.0, Scala Native 0.5.12, scala-cli 1.14.0 and OpenJDK 21 on macOS arm64. Our results come from
+3.9.0, Scala Native 0.5.13, scala-cli 1.14.0 and OpenJDK 21 on macOS arm64. Our results come from
 the release binaries, run from the repository root:
 
 - JVM: `target/release/scivolo-jvm -d out bug.scala`, then
   `java -Xverify:all -cp out:ref/libs/scala-library-3.9.0.jar bug`.
 - VM: `target/release/scivolo bug.scala`.
 
-1. **`LinkedTransferQueue.remove` reads `null.next`** (javalib,
-   `java/util/concurrent/LinkedTransferQueue.scala:1214`).
-   - Port of the JDK loop `for (Node c = p;; q = p.next)`: the update `q = p.next` also runs
-     after the `break` that set `p = q = null`.
-   - Removing an element the queue does not hold throws `NullPointerException` unless the
-     optimizer drops the unused load; `LinkedTransferQueueTest$Generic.testRemoveElement`.
-   - Fix: update `q` only when the loop continues. VM: fixed in the overlay.
-   - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 --native --native-version 0.5.12 bug.scala`
-
-     ```scala
-     import java.util.concurrent.LinkedTransferQueue
-
-     @main def bug(): Unit =
-       val q = new LinkedTransferQueue[String]
-       q.add("a")
-       println(q.poll())
-       println(q.remove("b"))
-     ```
-
-   - **Expected**: `a`, then `false`: the queue does not hold `b`. The JVM prints this.
-   - **Observed**: Scala Native prints `a`, then fails with `java.lang.NullPointerException` at
-     `LinkedTransferQueue.remove`. With `--native-mode release-fast` it prints `a`, `false`. The VM
-     prints `a`, `false`.
-2. **`ForkJoinPool.helpAsyncBlocker` fails on other threads** (javalib,
-   `java/util/concurrent/ForkJoinPool.scala:2063`).
-   - `Thread.currentThread() match { case wt: ForkJoinWorkerThread => … }` has no default
-     case: `MatchError` where the JDK does nothing.
-   - Reached from `SubmissionPublisher` when a producer blocks outside the pool, which green
-     threads make likely; 5 `SubmissionPublisherTest` cases.
-   - Fix: `case _ => ()`. VM: fixed in the overlay.
-   - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 --native --native-version 0.5.12 bug.scala`
-
-     ```scala
-     import java.util.concurrent.{Flow, ForkJoinPool, SubmissionPublisher, TimeUnit}
-
-     @main def bug(): Unit =
-       val pub = new SubmissionPublisher[Integer](new ForkJoinPool(1), 1)
-       pub.subscribe(new Flow.Subscriber[Integer]:
-         def onSubscribe(s: Flow.Subscription): Unit = ()
-         def onNext(i: Integer): Unit = ()
-         def onError(t: Throwable): Unit = ()
-         def onComplete(): Unit = ())
-       for i <- 1 to 3 do
-         println(pub.offer(Integer.valueOf(i), 100, TimeUnit.MILLISECONDS, null))
-       pub.close()
-     ```
-
-   - **Expected**: `1`, `-1`, `-1`: the subscriber requests nothing, so later offers time out and
-     are dropped. The JVM prints this.
-   - **Observed**: Scala Native prints `1`, then fails with `scala.MatchError:
-     Thread[#0,main,5,main] (of class java.lang.Thread$MainThread$)` at
-     `ForkJoinPool$.helpAsyncBlocker`. The VM prints `1`, `-1`, `-1`.
-3. **`HashSet.containsAll`'s lambda throws** (javalib, `java/util/HashSet.scala:31`).
-   - `c.iterator().scalaOps.forall(contains)` on a `Collection[_]` eta-expands `contains` with a
-     `Nothing` parameter; the published javalib's lambda body is `throw o`.
-   - Fix: `forall(e => contains(e))`. VM: `containsAll` is replaced in the overlay.
-   - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 --native --native-version 0.5.12 bug.scala`
-
-     ```scala
-     import java.util.{Arrays, HashSet}
-
-     @main def bug(): Unit =
-       val s = new HashSet[String]
-       s.add("a")
-       println(s.containsAll(Arrays.asList("a")))
-     ```
-
-   - **Expected**: `true`, as on the JVM.
-   - **Observed**: Scala Native fails with `scala.scalanative.runtime.UndefinedBehaviorError` at
-     `java.util.HashSet.containsAll$$anonfun$1`. The VM prints `true`.
+1. **`LinkedTransferQueue.remove` reads `null.next`** (javalib): fixed in Scala Native 0.5.13,
+   whose `q.remove("b")` on a queue without `b` returns `false`.
+2. **`ForkJoinPool.helpAsyncBlocker` fails on other threads** (javalib): fixed in Scala Native
+   0.5.13, whose `SubmissionPublisher.offer` from the main thread returns `-1` on timeout.
+3. **`HashSet.containsAll`'s lambda throws** (javalib): fixed in Scala Native 0.5.13, whose
+   `containsAll(Arrays.asList("a"))` returns `true`.
 4. **A SAM lambda lacks its bridge** (nscplugin's lambda classes; dotty
    `tests/run/i24573.scala`).
    - For `trait ToInt[-T] extends (T => Int) { def apply(t: T): Int }`, the lambda class of
      `(s: String) => s.length` defines `apply(Object): Int` only; a call through `Function1`
      needs `apply(Object): Object`, which the JVM's lambda factory adds as a bridge.
-   - The Scala Native binary segfaults; minimal reproduction: `tests/programs/bridges`.
+   - Scala Native 0.5.13 fails to link it; minimal reproduction: `tests/programs/bridges`.
    - Fix: emit the bridges of the functional interface's erased signatures. VM: synthesizes the
      bridge on dispatch (ADR 0008).
-   - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 --native --native-version 0.5.12 bug.scala`
+   - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 --native --native-version 0.5.13 bug.scala`
 
      ```scala
      trait ToInt[-T] extends (T => Int):
@@ -177,11 +113,9 @@ the release binaries, run from the repository root:
      ```
 
    - **Expected**: `4`, as on the JVM.
-   - **Observed**: the Scala Native binary stops with `ScalaNative: Unhandled signal 11,
-     si_addr=0x0` in `viaFunction`. Replacing the last two lines of `bug` by
-     `val f: ToInt[String] = (s: String) => s.length`, `val g: String => Int = f` and
-     `println(g("abc"))` fails at link time instead: `Unknown method
-     bug$package$$$Lambda$1.apply(java.lang.Object): java.lang.Object`. The VM prints `4`.
+   - **Observed**: Scala Native fails at link time: `Found 1 unreachable symbols! Unknown method
+     scala.Function1.apply(java.lang.Object): java.lang.Object, referenced from: method
+     scala.Function1.apply$mcJJ$sp(long): long at Function1.scala:71`. The VM prints `4`.
 5. **No static forwarder beside a `@static` method of the same name** (nscplugin,
    `scala-3/scala/scalanative/nscplugin/NirGenStat.scala:835`).
    - An object with `@static def foo` and an instance method `foo` of the same signature (e.g.
@@ -191,7 +125,7 @@ the release binaries, run from the repository root:
      `tests/run/i19394.scala`).
    - Fix: skip the forwarder instead of reporting an error. VM and JVM: skip it, as dotty does
      (`tests/jvm/staticforwarders`).
-   - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 --native --native-version 0.5.12 bug.scala`
+   - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 --native --native-version 0.5.13 bug.scala`
 
      ```scala
      import scala.annotation.{static, targetName}
@@ -217,7 +151,7 @@ the release binaries, run from the repository root:
      past its end.
    - Fix: convert `sym.sourcePos`. Lowering: the same position as Scala Native.
    - **Reproduce**: with `A.scala` and `O.scala` below,
-     `scala-cli compile --server=false --scala 3.9.0 --native --native-version 0.5.12 -d out A.scala O.scala`,
+     `scala-cli compile --server=false --scala 3.9.0 --native --native-version 0.5.13 -d out A.scala O.scala`,
      then `target/release/scivolo-nir-dump --debug out/O.nir`.
 
      ```scala
@@ -234,7 +168,7 @@ the release binaries, run from the repository root:
    - **Expected**: the forwarder `O::static inherited` has a position inside a source file, that of
      `inherited` in `A.scala`.
    - **Observed**: `@ O.scala:2:76`, zero-based, while `O.scala` has two lines. In the published
-     `auxlib_native0.5_3-0.5.12.jar`, the forwarders of `scala/scalanative/runtime/BoxedUnit.nir`
+     `auxlib_native0.5_3-0.5.13.jar`, the forwarders of `scala/scalanative/runtime/BoxedUnit.nir`
      are at `BoxedUnit.scala:4:71` (`hashCode`), `3:42` (`equals`) and `4:106` (`toString`); that
      file has four lines. `target/release/scivolo-lower A.scala O.scala low` also gives
      `@ O.scala:2:76`.
@@ -290,7 +224,7 @@ the release binaries, run from the repository root:
    - Fix: give the inlined anonymous mirror classes their mirror members. VM and JVM: the copies
      keep the members our PostTyper step gave the inline body (`tests/jvm/inlinemirrors`).
    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`, and with
-     `--native --native-version 0.5.12` for Scala Native.
+     `--native --native-version 0.5.13` for Scala Native.
 
      ```scala
      import scala.deriving.Mirror
@@ -890,7 +824,7 @@ the release binaries, run from the repository root:
       element; print `2` (case 3). Refused without a `ClassTag[F[Int]]` in scope, whose synthesized
       tag would make an `Object[]`.
     - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`; also with
-      `--native --native-version 0.5.12`.
+      `--native --native-version 0.5.13`.
 
       ```scala
       import scala.reflect.ClassTag
@@ -912,7 +846,7 @@ the release binaries, run from the repository root:
       trait Copies accesses protected method clone inside a concrete trait method").
     - JVM: as dotty (`tests/programs/protectedaccess`, `.jvm.check`); VM: as Scala Native.
     - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`; also with
-      `--native --native-version 0.5.12`, and with `--scala 2.13.16`.
+      `--native --native-version 0.5.13`, and with `--scala 2.13.16`.
 
       ```scala
       trait Copies extends Cloneable { def copy(): Object = clone() }
@@ -935,7 +869,7 @@ the release binaries, run from the repository root:
     - Ours takes the class's `this` only for an object selected on a `this` or a package
       (`an_outer_test_against_another_instance_s_object_loads_that_object_in_the_object_s_class`).
     - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`; also with
-      `--native --native-version 0.5.12`.
+      `--native --native-version 0.5.13`.
 
       ```scala
       class C {
@@ -1825,7 +1759,8 @@ companion is reached through its class's prefix. Ours tells apart only the packa
 its reference and a reference by name from one by symbol. Both read back as the same types. Other
 differences left: an inline call's expansions share the parts of the inline body no parameter
 changes (`SHAREDterm` to the first expansion; ours copies them). javalib's and clib's files
-differ in sharing only; the checked-in `libs/javalib-tasty-0.5.12.jar` is ours (`just javalib-tasty`).
+differ in sharing only; the checked-in `libs/javalib-tasty-0.5.13.jar` is sbt's, as `just javalib-tasty`
+refuses javalib's `VarHandle` lookups and accesses (#461).
 
 `just lib-compile scalalib` lowers each file of Scala Native's scalalib alone against Scala's
 library, its `LazyVals` replaced by Scala Native's (`scripts/scalalib_sources.py`). As in Scala

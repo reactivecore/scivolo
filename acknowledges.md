@@ -20,7 +20,7 @@ Apache-2.0. The compiler, scala3-repl and tasty-core, translated to Rust in `cra
 Apache-2.0. The iteration order of the immutable `HashMap` and the hashes it orders by
 (`MurmurHash3`), translated to Rust in `crates/js`.
 
-### [Scala Native](https://github.com/scala-native/scala-native) 0.5.12
+### [Scala Native](https://github.com/scala-native/scala-native) 0.5.13
 
 Apache-2.0, `native/LICENSE-scala-native.md`; JSR-166 public domain.
 
