@@ -1391,7 +1391,7 @@ the release binaries, run from the repository root:
 | syntax errors (neg) | 0 | 0 | 259 | 0 |
 | unsupported | 0 | 128 | 938 | 0 |
 | crashed | 0 | 0 | 0 | 0 |
-| skipped | 34 | 338 | 492 | 0 |
+| skipped | 36 | 338 | 492 | 0 |
 
 Refusals and differences of the frontend and the lowering:
 
@@ -1809,12 +1809,12 @@ beside it. A link removes the files of the last link into its directory, listed 
 where scala-cli is fetched). A construct the
 generator does not support is refused by name (`tests/js/refused`).
 
-`just programs-js` (fast mode) passes 280 of the 340 test programs that do not import
+`just programs-js` (fast mode) passes 282 of the 341 test programs that do not import
 `scala.scalanative`; 35 print otherwise, 6 crash and 12 do not link, each as dotty `-scalajs`'s
-own build prints, links or crashes; 4 are refused by the Scala.js backend (`@static` fields), 3 by
+own build prints, links or crashes; 4 are refused by the Scala.js backend (`@static` fields), 2 by
 the typer. `just dotty-js-report` (fast mode,
-honouring `// scalajs:` markers) passes 1,449 of the 1,462 of dotty's `tests/run` it runs (249
-skipped): 2 print otherwise, 4 crash, 6 are refused, 1 has earlier groups
+honouring `// scalajs:` markers) passes 1,452 of the 1,462 of dotty's `tests/run` it runs (249
+skipped): 2 print otherwise, 4 crash, 3 are refused, 1 has earlier groups
 scala-cli does not compile (`transparent`); in full mode 1,437 pass, 12 print otherwise, 2 crash.
 
 ### com-lihaoyi libraries from source
