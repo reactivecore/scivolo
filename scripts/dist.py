@@ -31,8 +31,8 @@ LIBRARY = [
     *(f"{lib}_native0.5_3-0.5.12.jar" for lib in ["auxlib", "javalib", "nativelib", "clib", "posixlib"]),
     "scalalib_native0.5_3-3.9.0%2B0.5.12.jar",
     SCALA_LIBRARY,
-    "scalajs-javalib-1.22.0.jar",
-    "scalajs-library_2.13-1.22.0.jar",
+    "scalajs-javalib-1.23.0.jar",
+    "scalajs-library_2.13-1.23.0.jar",
     "scalajs-scalalib_2.13-3.9.0.jar",
 ]
 LINKER = "scala-js-ld"

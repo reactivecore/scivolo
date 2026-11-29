@@ -32,13 +32,13 @@ Apache-2.0, `native/LICENSE-scala-native.md`; JSR-166 public domain.
 - Precompiled libraries: scalalib, javalib, nativelib, auxlib, posixlib and clib as NIR,
   executed by the VM (fetched, not vendored).
 
-### [Scala.js](https://github.com/scala-js/scala-js) 1.22.0
+### [Scala.js](https://github.com/scala-js/scala-js) 1.22.0 and 1.23.0
 
-Apache-2.0. Its IR library (`org.scalajs.ir`: names, types, trees, serializer and hasher),
-translated to Rust in `crates/sjsir`. Its libraries, shipped unchanged in the distribution's
-`lib/scala`; its linker, which `scivolo-js --link` runs.
+Apache-2.0. Its IR library (`org.scalajs.ir`: names, types, trees, serializer and hasher) of
+1.22.0, translated to Rust in `crates/sjsir`. Its libraries of 1.23.0, shipped unchanged in the
+distribution's `lib/scala`; its linker, which `scivolo-js --link` runs.
 
-### [scala-js-cli](https://github.com/VirtusLab/scala-js-cli) 1.22.0 by VirtusLab
+### [scala-js-cli](https://github.com/VirtusLab/scala-js-cli) 1.23.0 by VirtusLab
 
 BSD-3-Clause, `licenses/scala-js-cli.txt`. `scala-js-ld`, the Scala.js linker as a native
 executable, shipped unchanged in the distribution's `lib/`; `scivolo-js --link` calls it as
