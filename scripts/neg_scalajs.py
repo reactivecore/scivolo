@@ -2,9 +2,10 @@
 
 Usage: neg_scalajs.py DIR SCIVOLO_JS FILTER
 
-A file matches when scivolo-js reports errors on exactly the lines its `// error` (and, under
-`-Werror`, `// warn`) markers name, as often as they name them, and, where a `.check` file records dotty's errors, each of them at
-dotty's line and column with dotty's first message line. Writes tmp/js/neg-scalajs/results.tsv
+A file matches when scivolo-js reports errors and warnings on exactly the lines its `// error` and
+`// warn` markers, or the warnings of its `.check` file, name, as often as they name them, and,
+where a `.check` file records dotty's errors, each of them at dotty's line and column with dotty's
+first message line. Writes tmp/js/neg-scalajs/results.tsv
 (file, status, detail) and prints the counts.
 """
 
@@ -24,21 +25,25 @@ CHECK_WARNING = re.compile(r"^-- (?:\[E\d+\] )?[\w ]*Warning: \S+?:(\d+):\d+")
 
 
 def expected_lines(path):
-    """Counts the diagnostics by line that markers name, and the warnings of the `.check` file on
-    lines no marker names."""
-    lines = collections.Counter()
+    """Counts the diagnostics by line: the `// error` markers, and the `// warn` markers or the
+    warnings of the `.check` file on that line, whichever are more."""
+    errors, warns, checked = collections.Counter(), collections.Counter(), collections.Counter()
     with open(path, encoding="utf-8") as f:
         for i, line in enumerate(f, 1):
-            n = len(re.findall(r"//\s*(?:error|warn)\b", line))
-            if n:
-                lines[i] += n
+            errors[i] += len(re.findall(r"//\s*error\b", line))
+            warns[i] += len(re.findall(r"//\s*warn\b", line))
     check = path[: -len(".scala")] + ".check"
     if os.path.exists(check):
         with open(check, encoding="utf-8") as f:
             for row in f:
                 m = CHECK_WARNING.match(row)
-                if m and not lines[int(m.group(1))]:
-                    lines[int(m.group(1))] += 1
+                if m:
+                    checked[int(m.group(1))] += 1
+    lines = collections.Counter()
+    for i in set(errors) | set(warns) | set(checked):
+        n = errors[i] + max(warns[i], checked[i])
+        if n:
+            lines[i] = n
     return lines
 
 

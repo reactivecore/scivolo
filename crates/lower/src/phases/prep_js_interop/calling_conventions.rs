@@ -127,11 +127,21 @@ pub fn convention_name(l: &mut Lower, m: SymbolId) -> Option<String> {
 /// Names the JS name a `@JSName` of this run gives as dotty's `displayName` does: its string, or
 /// the full name of its `js.Symbol`.
 fn written_name(l: &mut Lower, annot: &LoadSpecAnnotation) -> Option<String> {
-    if let Some(literal) = annot.string(0) {
-        return Some(literal.to_owned());
+    match annot.string(0) {
+        Some(literal) => Some(literal.to_owned()),
+        None => symbol_of(annot).map(|s| l.u.full_name(s)),
     }
-    let arg = annot.args.first().filter(|a| !a.is_string)?;
-    arg.sym.map(|s| l.u.full_name(s))
+}
+
+/// Determines the `js.Symbol` member a `@JSName` of this run on member `m` names, if any.
+pub fn computed_name(l: &mut Lower, m: SymbolId) -> Option<SymbolId> {
+    let (_, annot) = annotations_of(l, m, &[JS_NAME]).into_iter().next()?;
+    symbol_of(&annot)
+}
+
+/// Determines the `js.Symbol` member `annot` names, if its argument is no string.
+fn symbol_of(annot: &LoadSpecAnnotation) -> Option<SymbolId> {
+    annot.args.first().filter(|a| !a.is_string)?.sym
 }
 
 /// Determines dotty's error on how JS calls member `m` of definition `stat` of a non-native JS
