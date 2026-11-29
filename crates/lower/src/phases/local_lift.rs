@@ -96,6 +96,9 @@ pub fn name_class(l: &mut Lower, class: SymbolId, outer: SymbolId) {
     };
     let flags = l.u.symbol(class).flags.without(OBJECT);
     l.u.set_flags(class, if object { flags.with(FINAL) } else { flags });
+    if object {
+        l.lifted_objects.insert(class);
+    }
     let local = l.fresh_name(outer, &name_kinds::unique_prefix(base));
     let local = [local.as_str(), module].concat();
     let outer_name = l.u.binary_name(outer);

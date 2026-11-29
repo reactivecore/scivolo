@@ -1122,7 +1122,7 @@ fn extension_methods_beside_an_import_of_an_erroneous_path_are_ambiguous() {
 }
 
 #[test]
-fn parent_aliases_of_types_a_subclass_overrides_with_a_class_are_refused() {
+fn parent_aliases_of_types_a_subclass_overrides_with_a_class_are_typed() {
     let alias = "trait One:
   type Op[A]
   type Alias = Op[Int]
@@ -1139,8 +1139,29 @@ trait Two extends One:
   trait Op[A] extends (A => A)
   class View2 extends Alias[Int] { def apply(xs: Int) = xs }
 ";
-    let refusal = "unsupported parent alias of a type a subclass overrides with a class";
-    check(&[(alias, refusal), (applied, refusal)], &[]);
+    check(&[], &[alias, applied]);
+}
+
+#[test]
+fn parents_that_are_abstract_types_are_not_class_types() {
+    check(
+        &[
+            (
+                "trait B[A] { def v: A }\ntrait One:\n  type Op[A] <: B[A]\n  class C extends Op[Int] { def v = 1 }\n",
+                "One.this.Op[Int] is not a class type",
+            ),
+            (
+                "trait B[A] { def v: A }\ntrait One:\n  type Op[A] <: B[A]\n  type Alias = Op[Int]\n  class C extends Alias { def v = 1 }\n",
+                "One.this.Op[Int] is not a class type",
+            ),
+            (
+                "trait B\ntrait One:\n  type Op <: B\n  class C extends Op\n",
+                "One.this.Op is not a class type",
+            ),
+            ("trait B\nclass C[T <: B] extends T\n", "T is not a class type"),
+        ],
+        &[],
+    );
 }
 
 #[test]
@@ -1828,4 +1849,15 @@ fn classes_inheriting_aliases_cyclic_through_paths_are_not_typed() {
 }
 ";
     assert_eq!(outcome(text), Err("unsupported type member aliases cyclic through paths".to_owned()));
+}
+
+#[test]
+fn variable_refinements_beside_their_accessors_are_refused() {
+    check(
+        &[(
+            "type A = Any {\n  var x : Int\n  def x_=(x: Int): Unit\n}\n",
+            "unsupported refinement beside a variable it defines",
+        )],
+        &["type A = Any {\n  var x : Int\n  def y_=(x: Int): Unit\n}\n"],
+    );
 }

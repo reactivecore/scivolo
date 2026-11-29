@@ -55,9 +55,13 @@ impl Typer<'_> {
     }
 
     /// Checks a reference to `sym` against `pt` from `ctx`: not to `erasedValue` outside an
-    /// inline method or an erased definition unless a value of an erased class is expected.
+    /// inline method, applied constructor type or erased definition unless a value of an erased
+    /// class is expected.
     pub fn check_erased_reference(&mut self, sym: SymbolId, pt: Pt, ctx: Ctx) -> Result<(), &'static str> {
-        if !crate::inlining::is_erased_value(self.u, sym) || self.enclosing_inline(ctx.owner).is_some() {
+        if !crate::inlining::is_erased_value(self.u, sym)
+            || self.enclosing_inline(ctx.owner).is_some()
+            || ctx.mode.is(crate::ctx::Mode::CONSTRUCTOR_TYPE)
+        {
             return Ok(());
         }
         let mut owners = std::iter::successors(Some(ctx.owner), |&o| self.u.symbol(o).owner);

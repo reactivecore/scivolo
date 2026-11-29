@@ -20,6 +20,20 @@ impl Typer<'_> {
         self.u.intern_applied(tycon, &args)
     }
 
+    /// Collapses type constructor `tycon` through aliases that eta-expand another constructor,
+    /// `type F[X] = G[X]` to `G` (dotty's `etaCollapse`).
+    pub fn eta_collapsed(&mut self, tycon: TypeId) -> TypeId {
+        let arity = self.type_arity(tycon);
+        let mut t = tycon;
+        for _ in 0..tasty::MAX_STEPS {
+            match self.eta_reduced(t, arity) {
+                Some(inner) => t = inner,
+                None => break,
+            }
+        }
+        t
+    }
+
     /// `G` if `tycon` is an alias of type lambda `[X1, ..., Xn] =>> G[X1, ..., Xn]` with `arity`
     /// parameters.
     fn eta_reduced(&mut self, tycon: TypeId, arity: usize) -> Option<TypeId> {
