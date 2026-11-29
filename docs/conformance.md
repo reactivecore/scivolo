@@ -1689,7 +1689,9 @@ under tmp/jvm-check. Results:
 
 - **Upstream bug (case 3):** `inlinemirrors`, the anonymous mirror lacking `fromProduct` (Upstream
   bugs to report, 9); `namedarrayspread`, the lifted array spread that dotty casts to `Seq`
-  (Upstream bugs to report, 25).
+  (Upstream bugs to report, 25); `contextxxl`, the bridge's `Function1` closure of more than 22
+  context parameters cast to `FunctionXXL`, and its `$deserializeLambda$` (Upstream bugs to
+  report, 18).
 - **Export forwarder order (case 1):** the forwarders of a wildcard `export` come in declaration
   order; dotty's `Namer.exportForwarders` iterates `membersBasedOnFlags`, an immutable `HashSet`
   of names hashed by their offset in the name table, so its order depends on the names entered
@@ -1717,16 +1719,13 @@ under tmp/jvm-check. Results:
 - **Scalac failed:** Scala Native APIs, and tests that compile against fixtures or class files of
   their own.
 - **Differences open, not accepted:**
-  - line numbers: `inlinevarargaccessors`, `functionsxxl`, `TBouterthis`, `superargs2`, and the
-    constructor of an enum's companion object (`Lw24mirrors`, `Mm24typelevel`);
-  - optimizations dotty makes: `IArray` and array literals (`iarrays`, `Lw26arrayvarargs`,
-    `ty24dependent`, `boxedunitlubs`), `multianewarray` of `Array.ofDim` (`ofdims`), specialized tuple accessors
-    (`units`);
-  - members and signatures: `$superArg$` methods (`localclasses2`, `polyctors`), an `$adapted`
+  - line numbers: the captured `this` of a multi-line lambda of more than 22 parameters
+    (`functionsxxl`), `TBouterthis`, `superargs2`, and the constructor of an enum's companion
+    object (`Lw24mirrors`, `Mm24typelevel`);
+  - members and signatures: the by-name result in a `$superArg$` method's signature and the
+    `EnclosingMethod` of anonymous classes in super arguments (`localclasses2`), an `$adapted`
     closure (`calleeclosures`), the closure parameters of `primitivecasts`, generic signatures of
-    synthetic fields (`namedtuples`) and of an override with union bounds (`nothingunionbounds`),
-    a `FunctionXXL` lambda's `$deserializeLambda$` (`contextxxl`), the `aload_0; pop` of a bridge
-    to an object member (`typetests4`);
+    synthetic fields (`namedtuples`);
   - locals of quoted code's splices (`quotecaptures`, `quotecaptures2`, `quotelambdas`,
     `quoteshapes`);
   - trait methods of classes in a package `java.*`, which the JVM does not load (`closuretypes`).

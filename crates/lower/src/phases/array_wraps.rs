@@ -116,18 +116,36 @@ fn wrapper(l: &mut Lower, elem: TypeId) -> String {
     if generic { nme::GENERIC_WRAP_ARRAY } else { nme::WRAP_REF_ARRAY }.into()
 }
 
-/// The class of element type `t`, its singleton types widened, of a match type its bound's, of a union
-/// the class both its parts have (dotty's `classSymbol`, but for unions of different classes,
-/// whose join it takes).
+/// The class of element type `t` (dotty's `classSymbol`): its singleton types widened, of a match
+/// type its bound's, of a refinement its parent's, of a union with `Nothing` the other part's, of
+/// another union its join's, of an intersection the part's class that derives from the other's.
 fn element_class(l: &mut Lower, t: TypeId) -> Option<SymbolId> {
     let t = l.u.widen(t);
     let t = l.u.dealias(t);
     match *l.u.ty(t) {
         Type::Or(a, b, _) => {
-            let a = element_class(l, a)?;
-            return (element_class(l, b)? == a).then_some(a);
+            let nothing = l.u.defn().nothing;
+            let (ca, cb) = (element_class(l, a), element_class(l, b));
+            if ca == Some(nothing) || cb == Some(nothing) {
+                return if ca == Some(nothing) { cb } else { ca };
+            }
+            if ca.is_some() && ca == cb {
+                return ca;
+            }
+            let joined = l.u.join(t).filter(|&j| !matches!(l.u.ty(j), Type::Or(..)))?;
+            return element_class(l, joined);
         }
-        Type::Match { bound, .. } => return element_class(l, bound),
+        Type::And(a, b) => {
+            let (a, b) = (element_class(l, a)?, element_class(l, b)?);
+            return match () {
+                _ if l.u.derives_from(a, b) => Some(a),
+                _ if l.u.derives_from(b, a) => Some(b),
+                _ => None,
+            };
+        }
+        Type::Match { bound, .. } | Type::Refined(bound, ..) | Type::Rec(_, bound) => {
+            return element_class(l, bound);
+        }
         _ => {}
     }
     l.u.class_symbol(t).filter(|&c| l.u.symbol(c).kind == Kind::Class)

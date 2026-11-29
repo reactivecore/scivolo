@@ -5,9 +5,9 @@
 //! its bridges, mixin forwarders, hoisted superclass arguments and expanded private names.
 #![allow(non_upper_case_globals)]
 
-use super::bridges;
 use super::mixin::{function_arity, is_jdk, mixins, with_java_param_names};
 use super::mixin_forwarders::forwarded;
+use super::{bridges, overriding_pairs};
 use crate::Lower;
 use crate::definitions::{specialized_applies, symbol};
 use crate::symbols::has;
@@ -36,8 +36,8 @@ pub fn bridges(l: &mut Lower, class: SymbolId) -> Vec<(SymbolId, SymbolId)> {
     }
     let none = FxHashSet::default();
     let mut erasures = Vec::new();
-    for (member, other) in bridges::overriding_pairs(l, class, &none) {
-        if bridges::is_deferred(l, &none, member) || !bridges::differ(l, member, other) {
+    for (member, other) in overriding_pairs::overriding_pairs(l, class, &none) {
+        if overriding_pairs::is_deferred(l, &none, member) || !bridges::differ(l, member, other) {
             continue;
         }
         let key = (member, l.u.erased_method(other));

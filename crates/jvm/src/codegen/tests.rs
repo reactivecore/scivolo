@@ -54,12 +54,12 @@ fn with_gen_classfiles<R>(
     Some(generated.unwrap_or_else(|r| panic!("{}", r.what)).0)
 }
 
-/// Finds the definition named `name` in the tree of `root`.
+/// Finds the class or the method with a body named `name` in the tree of `root`.
 fn definition(g: &Gen, root: TNodeId, name: &str) -> TNodeId {
     let mut todo = vec![root];
     while let Some(t) = todo.pop() {
-        if let Some(s) =
-            g.l.tpd.sym(t).filter(|_| matches!(g.l.tpd.tree(t), Tree::DefDef { .. } | Tree::TypeDef { .. }))
+        let defines = matches!(g.l.tpd.tree(t), Tree::DefDef { rhs: Some(_), .. } | Tree::TypeDef { .. });
+        if let Some(s) = g.l.tpd.sym(t).filter(|_| defines)
             && g.l.u.symbol(s).name == name
         {
             return t;
@@ -360,5 +360,38 @@ fn dead_code_after_a_nothing_call_keeps_its_stack() {
             }
             assert_eq!(code, bytes, "{name}");
         }
+    });
+}
+
+#[test]
+fn literals_tuples_and_module_bridges_as_dotty_optimizes_them() {
+    let source = "import scala.runtime.BoxedUnit
+    class Box { type T; def value: T = ??? }
+    trait Shapes { val Circle: AnyRef }
+    object ClassShapes extends Shapes { object Circle }
+    object Literals {
+        def iarray: IArray[Int] = IArray(1, 2)
+        def either(c: Boolean): String | BoxedUnit = if c then BoxedUnit.UNIT else \"a\"
+        def unions: Array[String | BoxedUnit] = Array(either(true), either(false))
+        def boxed(n: Int): Box { type T = Int } = new Box { type T = Int }
+        def refined = List(boxed(1), boxed(2))
+        def first: Int = (8, 9)._1
+        inline def cat(xs: String*): String = xs.mkString(\"-\")
+        def spread(ss: Array[String]): String = cat(ss*)
+    }";
+    with_gen(source, |g, root| {
+        assert_eq!(code(g, root, "iarray")[..3], [0x05, 0xbc, 0x0a]);
+        assert_eq!(code(g, root, "unions")[..2], [0x05, 0xbd]);
+        assert_eq!(code(g, root, "refined")[0], 0xbb);
+        let first = code(g, root, "first");
+        assert_eq!((first.len(), first[11]), (15, 0xb6));
+        let spread = code(g, root, "spread");
+        assert!(spread.contains(&0xb6) && !spread.contains(&0xb9), "{spread:x?}");
+        let Tree::DefDef { rhs: Some(bridge), .. } = *g.l.tpd.tree(definition(g, root, "Circle")) else {
+            panic!("Circle has no body")
+        };
+        let Tree::Block { stats, .. } = *g.l.tpd.tree(bridge) else { panic!("Circle selects no object") };
+        let &[qualifier] = g.l.tpd.items(stats) else { panic!("Circle keeps no qualifier") };
+        assert!(matches!(g.l.tpd.tree(qualifier), Tree::This { .. }));
     });
 }

@@ -9,7 +9,7 @@ object Container {
   private class A1
 
   @JSExportTopLevel("A2") // error
-  protected[this] class A2
+  protected[this] class A2 // warn
 
   @JSExportTopLevel("A3") // error
   private[Container] class A3
@@ -18,7 +18,7 @@ object Container {
   private class A4 extends js.Object
 
   @JSExportTopLevel("A5") // error
-  protected[this] class A5 extends js.Object
+  protected[this] class A5 extends js.Object // warn
 
   @JSExportTopLevel("A6") // error
   private[Container] class A6 extends js.Object
@@ -29,7 +29,7 @@ object Container {
   private object B1
 
   @JSExportTopLevel("B2") // error
-  protected[this] object B2
+  protected[this] object B2 // warn
 
   @JSExportTopLevel("B3") // error
   private[Container] object B3
@@ -38,7 +38,7 @@ object Container {
   private object B4 extends js.Object
 
   @JSExportTopLevel("B5") // error
-  protected[this] object B5 extends js.Object
+  protected[this] object B5 extends js.Object // warn
 
   @JSExportTopLevel("B6") // error
   private[Container] object B6 extends js.Object
@@ -49,7 +49,7 @@ object Container {
   private val c1: Int = 5
 
   @JSExportTopLevel("c2") // error
-  protected[this] var c2: Int = 5
+  protected[this] var c2: Int = 5 // warn
 
   @JSExportTopLevel("c3") // error
   private[Container] def x(x: Int): Int = 5
