@@ -500,6 +500,24 @@ fn javalib_sources_see_duration_to_nanos_and_boxes_run_time() {
     javalib_compiled(source);
 }
 
+/// nativelib 0.5.13's sources, which see the JDK stubs ahead of the library, call
+/// `Character.isHighSurrogate` and `Thread.interrupt`.
+#[test]
+fn nativelib_sources_see_is_high_surrogate_and_interrupt() {
+    let Some(jars) = jars() else { return };
+    let stubs = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../libs/jdk-stubs.jar");
+    let jars = [&[stubs][..], &jars].concat();
+    let source = SourceFile::new(
+        "nativelib.scala",
+        "package scala.scalanative.runtime\nobject Uses {\n  \
+         def high(c: Char): Boolean = Character.isHighSurrogate(c)\n  \
+         def stop(): Unit = Thread.currentThread().interrupt()\n}",
+    );
+    let mut u = Universe::open(&jars).unwrap();
+    u.set_jdk_jars(0..1);
+    lower::compile(&mut u, &source, &[]).map_err(|r| r.what).unwrap();
+}
+
 /// The universe that compiled `source` in javalib's build, panicking on a refusal; none without
 /// the library.
 fn javalib_compiled(source: &str) -> Option<Universe> {
