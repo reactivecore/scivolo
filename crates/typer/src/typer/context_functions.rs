@@ -39,9 +39,6 @@ impl Typer<'_> {
             Ok(found) => found?,
             Err(what) => return Some(self.unsupported(id, what)),
         };
-        if self.u.symbol(ctx.owner).name.contains(names::name_kinds::DEFAULT_GETTER) {
-            return Some(self.unsupported(id, "default argument of a context function type"));
-        }
         let wildcard = formals.iter().any(|&t| self.has_proto_wildcard(t));
         let span = self.ast.span(id);
         let at = span.start_pos();
@@ -81,12 +78,37 @@ impl Typer<'_> {
         Some(self.typed_function(function, args, id, Pt::Type(ifpt), ctx))
     }
 
-    /// Refuses default argument `rhs` typed without its parameter's type `unexpected`, a context
-    /// function type, which dotty expects with wildcards.
-    pub fn check_context_default(&mut self, rhs: NodeId, unexpected: Option<TypeId>) {
-        if unexpected.is_some_and(|t| self.is_context_function_type(t)) {
-            self.unsupported(rhs, "default argument of a context function type");
+    /// The parameter types of contextual closure `(using x1, …, xN) => f` from `f`, an identifier
+    /// of a single term of a context function type of N parameters, and `f` typed and spliced;
+    /// `None` for another closure, `f` then left untyped (dotty's `calleeType` of a contextual
+    /// closure).
+    pub fn contextual_callee_types(
+        &mut self,
+        params: &[NodeId],
+        body: NodeId,
+        ctx: Ctx,
+    ) -> Option<(Vec<TypeId>, NodeId)> {
+        let contextual = params.first().is_some_and(|&p| self.is_given_param(p));
+        let Tree::Ident { name } = *self.ast.tree(body) else { return None };
+        if !contextual || name.is_type {
+            return None;
         }
+        let text = self.text(name.name).to_owned();
+        let found = self.find_ref(&text, false, ctx).ok()??;
+        let [s] = found.syms[..] else { return None };
+        self.complete(s);
+        let info = match found.prefix {
+            Some(prefix) => self.u.member_info(prefix, s),
+            None => self.u.info(s),
+        };
+        let info = self.u.by_name(info).unwrap_or(info);
+        self.context_function_parts(info).filter(|(f, _)| f.len() == params.len())?;
+
+        let typed = self.typed_unadapted(body, Pt::Any, ctx);
+        let tpe = self.zonk(self.tpd.tpe(typed));
+        let tpe = self.u.widen(tpe);
+        let (formals, _) = self.context_function_parts(tpe).filter(|(f, _)| f.len() == params.len())?;
+        Some((formals, self.spliced(typed)))
     }
 
     /// Whether `t` is a context function type (dotty's `isContextFunctionType`).
@@ -158,10 +180,15 @@ impl Typer<'_> {
         }
     }
 
-    /// Whether `id` is a context function value, possibly in a block (dotty's
-    /// `isContextualClosure`).
-    fn is_contextual_closure(&self, id: NodeId) -> bool {
+    /// Whether `id` is a context function value, possibly in a block or standing for a typed
+    /// closure of a context function type (dotty's `isContextualClosure`).
+    fn is_contextual_closure(&mut self, id: NodeId) -> bool {
         match *self.ast.tree(id) {
+            Tree::TypeTree => {
+                let Some(&t) = self.splices.get(&id) else { return false };
+                let tpe = self.tpd.tpe(t);
+                self.is_closure_tree(t) && self.context_function_parts(tpe).is_some()
+            }
             Tree::Function { args, .. } => {
                 self.ast.items(args).first().is_some_and(|&p| self.is_given_param(p))
             }
