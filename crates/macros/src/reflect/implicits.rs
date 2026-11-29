@@ -8,7 +8,7 @@ use super::decode::symbol;
 use crate::host::Host;
 use tasty::tags::{GIVEN, IMPLICIT};
 use tasty::{Kind, SymbolId, Type, TypeId};
-use typer::inlining::{Annotations, Search};
+use typer::inlining::{Annotations, Answer, Search};
 use typer::tpd::{TNodeId, Tree as T};
 
 /// What the typer gives an expansion: the unit's annotations, the implicit searches answered
@@ -16,7 +16,7 @@ use typer::tpd::{TNodeId, Tree as T};
 #[derive(Default)]
 pub struct FromTyper {
     pub annotations: Annotations,
-    pub searched: Vec<(Search, Option<TNodeId>)>,
+    pub searched: Vec<(Search, Answer)>,
     pub while_typing: bool,
     pub wanted: Option<Search>,
 }
@@ -33,7 +33,8 @@ impl Host {
         self.settings.macro_settings.join("\n")
     }
 
-    /// The implicit argument of type `pt` found as `[1, tree]`, `[0]` for none, searched by the
+    /// Answers a search of an implicit argument of type `pt`: `[1, tree]` for the one found, `[0]`
+    /// for none, `[2]` for several none ranks above; searched by the
     /// `asQuotes` of symbol `owner` or its holes' (`-1` for none). `rest` is `n`, then `n` pairs
     /// of a quote and its hole the searching `Quotes` fill, outermost first (`n` is `-1` for
     /// `Quotes` not known to fill any), then the candidates left out (`Implicits.searchIgnoring`).
@@ -182,17 +183,17 @@ impl Host {
     fn answered(&mut self, search: Search) -> Fallible<Vec<i32>> {
         let at = self.typer.searched.iter().position(|(s, _)| self.same_search(s, &search));
         let answered = match at.map(|k| self.typer.searched[k].clone()) {
-            Some((earlier, Some(t))) => {
+            Some((earlier, Answer::Found(t))) => {
                 let t = self.relocated(t, &earlier.locals.concat(), &search.locals.concat())?;
-                self.typer.searched[at.expect("found")].1 = Some(t);
-                Some(Some(t))
+                self.typer.searched[at.expect("found")].1 = Answer::Found(t);
+                Some(Answer::Found(t))
             }
-            Some((_, None)) => Some(None),
-            None => None,
+            answered => answered.map(|(_, a)| a),
         };
         match answered {
-            Some(Some(t)) => Ok(vec![1, self.add_tree(t) as i32]),
-            Some(None) => Ok(vec![0]),
+            Some(Answer::Found(t)) => Ok(vec![1, self.add_tree(t) as i32]),
+            Some(Answer::Missing) => Ok(vec![0]),
+            Some(Answer::Ambiguous) => Ok(vec![2]),
             None => {
                 self.typer.wanted.get_or_insert(search);
                 Err(SEARCH)

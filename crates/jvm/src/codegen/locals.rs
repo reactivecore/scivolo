@@ -128,7 +128,7 @@ impl Gen<'_, '_> {
     /// another erased reference result (dotty's `Erasure` cast to `Null`).
     pub fn cast_to_null(&mut self, b: &mut Body, t: TNodeId, desc: &str) {
         let reference = matches!(self.call_result(t), Some(Erased::Class(_) | Erased::Array(_)));
-        if desc == NULL && reference {
+        if desc == NULL && reference && !self.is_array_op(t) {
             b.code.checkcast(b.pool, "scala/runtime/Null$");
         }
     }

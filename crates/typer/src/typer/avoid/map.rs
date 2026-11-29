@@ -44,7 +44,8 @@ impl Avoid<'_> {
                     let wildcard = matches!(t.u.ty(arg), Type::Bounds(..) | Type::Wildcard(_));
                     mapped.push(m(t, arg, if wildcard { v } else { v * pv })?);
                 }
-                Some(approx::applied(t.u, c, &mapped, &variances, v))
+                let applied = approx::applied(t.u, c, &mapped, &variances, v);
+                Some(if c == Approx::Exact(tycon) { applied } else { super::reduced(t.u, applied) })
             }
             Type::Alias(x) => {
                 let x = m(t, x, 0)?;

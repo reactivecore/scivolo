@@ -1689,6 +1689,77 @@ fn forward_references_over_a_value_are_e039_errors_naming_the_lines() {
 }
 
 #[test]
+fn type_members_named_as_classes_of_the_self_type_are_e069_errors() {
+    let lib = "trait A { class C; trait T; type U; object O }\n";
+    check(
+        &[
+            (
+                "trait A { class C; trait T; type U; object O }\ntrait B { self: A => class C }\n",
+                "class C cannot have the same name as class C in trait A -- cannot define class member with \
+                 the same name as a class member in self reference self.",
+            ),
+            (
+                "trait A { class C; trait T; type U; object O }\ntrait B { this: A => type T = Int }\n",
+                "type T cannot have the same name as trait T in trait A -- cannot define type member with the \
+                 same name as a trait member in self reference _.",
+            ),
+            (
+                "trait A { class C; trait T; type U; object O }\ntrait B { s: A => object O }\n",
+                "object O cannot have the same name as object O in trait A",
+            ),
+            (
+                "trait A { class C }\ntrait A2 { class C }\ntrait B { self: A & A2 => type C = Int }\n",
+                "type C cannot have the same name as class C in trait A2",
+            ),
+        ],
+        &[
+            &format!("{lib}trait B {{ s: A => trait U; def C = 1 }}\n"),
+            &format!("{lib}trait B extends A {{ s: A => }}\n"),
+        ],
+    );
+}
+
+#[test]
+fn overloaded_refinements_not_taking_the_arguments_are_not_typed() {
+    let lib = "import language.reflectiveCalls\nobject Foo {\n  val m: ({ def foo(s: String, i: Int): Int }){ def foo(a: Int): Int } = null\n";
+    let refused = "unsupported overloaded structural refinement";
+    check(
+        &[
+            (&format!("{lib}  def n = m.foo(\"a\", 1)\n}}\n"), refused),
+            (
+                &format!(
+                    "extension (x: Any) def foo(s: String, i: Int): Int = i\n{lib}  def n = m.foo(\"a\", 1)\n}}\n"
+                ),
+                refused,
+            ),
+        ],
+        &[],
+    );
+}
+
+#[test]
+fn givens_of_the_block_of_an_import_are_not_searched_for_its_path() {
+    let lib = "trait M:\n  type X\n  object X:\n    def foo(): X = ???\n\ntransparent inline def m(using m: M): m.type = m\n";
+    let text = format!("{lib}def t =\n  given M = new M{{}}\n  import m.*\n  val x: X = X.foo()\n");
+    let Some(Err(Fallback::Errors(d))) = typed_by(&text, Units::default()) else {
+        assert!(universe().is_none(), "no errors for {text}");
+        return;
+    };
+    let first = d.unique()[0];
+    assert_eq!(first.id.map(|id| id.code), Some(172));
+    assert_eq!(first.offset, Some(text.find(".*").expect("the path's end") as u32));
+    check(
+        &[],
+        &[
+            &format!("{lib}def t(using M) =\n  import m.*\n  val x: X = X.foo()\n"),
+            &format!(
+                "{lib}def t =\n  given M = new M{{}}\n  locally {{\n    import m.*\n    val x: X = X.foo()\n  }}\n"
+            ),
+        ],
+    );
+}
+
+#[test]
 fn aliases_cyclic_through_objects_are_e140_errors_at_the_name() {
     let text = "object A { type T = B.T }\nobject B { type T = A.T }\nobject Test {\n  def f(x: A.T) = x.toString\n}\n";
     let Some(Err(Fallback::Errors(d))) = typed_by(text, Units::default()) else {
