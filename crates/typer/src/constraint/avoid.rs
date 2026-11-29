@@ -20,7 +20,7 @@ impl Constraint {
     /// its type, a class member of a local value selected on the value's type, a variable nested
     /// more deeply than `at` whose bounds refer to one by a new variable above it made `at` (dotty's
     /// `legalVar`); where contravariant, such a variable by one below it, a local value or method by
-    /// `Nothing`; a type member of a local value by its alias, or by its bound where not
+    /// the singleton type it has, avoided, else by `Nothing`; a type member of a local value by its alias, or by its bound where not
     /// invariant, an application of one by its alias, or by its upper bound applied where
     /// covariant; an invariant argument by the wildcard of its avoided bounds where covariant; a
     /// flexible type `T?` by `T` avoided, flexible; a type member of a variable, also applied, by the
@@ -129,7 +129,14 @@ impl Constraint {
                 _ => None,
             },
             Type::Sym(_, s) if v < 0 && matches!(u.symbol(s).kind, Kind::Val | Kind::Param | Kind::Def) => {
-                Some(NOTHING)
+                let info = u.widen_once(t)?;
+                let info = u.by_name(info).unwrap_or(info);
+                let info = u.dealias(info);
+                if crate::typer::avoid::is_path(u, info) {
+                    self.avoided(u, info, at, v)
+                } else {
+                    Some(NOTHING)
+                }
             }
             Type::Applied(tycon, args) => {
                 let class = u.class_symbol(tycon)?;
