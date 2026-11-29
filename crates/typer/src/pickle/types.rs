@@ -43,7 +43,7 @@ impl TreePickler<'_> {
             }
             Type::This(class) => match *self.u.ty(class) {
                 Type::Package(p) => {
-                    self.new_package_this(p);
+                    self.tasty_package_this(p);
                     Ok(())
                 }
                 Type::PackageName(_) => Err("the this of a package the universe does not have"),

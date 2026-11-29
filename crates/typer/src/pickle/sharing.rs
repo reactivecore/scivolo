@@ -3,6 +3,7 @@
 //! `SHAREDtype`: the types pickled before, keyed by what tells dotty's types apart.
 
 use super::{Refusal, TreePickler};
+use crate::tpd::TNodeId;
 use tasty::tags::*;
 use tasty::write::Addr;
 use tasty::{Kind, NameId, SymbolId, Type, TypeId};
@@ -46,7 +47,7 @@ impl TreePickler<'_> {
     /// package told from the package's reference, definitions and names by identity; inside a
     /// super accessor's parameter or result, its member's annotation trees too.
     fn key(&mut self, t: TypeId, rich: bool) -> Result<Vec<u8>, Refusal> {
-        let own_tree = self.tpt_annotation(t).is_some() || !self.member_tpts.is_empty();
+        let own_tree = self.tpt_annotation(t).is_some() || !self.member_tpts.is_empty() || self.tasty_this;
         if let Some(k) = self.keys.get(&t).filter(|_| !own_tree) {
             return Ok(k.clone());
         }
@@ -84,6 +85,25 @@ impl TreePickler<'_> {
         if self.keying || !self.is_shared(this_key(p)) {
             self.new_package_this(p);
         }
+    }
+
+    /// The `this` of package `p` in a type; in a quote's path read from TASTy, the empty
+    /// package's keyed apart from its class's own `this` (dotty's `ThisType` of the
+    /// `TYPEREFpkg` read, not its package class's `thisType`).
+    pub fn tasty_package_this(&mut self, p: SymbolId) {
+        if self.keying && self.tasty_this && p == self.u.root() {
+            self.buf.buf.write_bytes(&[TYPEREFpkg]);
+        }
+        self.new_package_this(p);
+    }
+
+    /// Pickles path `tpe` of tree `id`, a quote's tree read from TASTy if its span is in a library.
+    pub fn path_type(&mut self, id: TNodeId, tpe: TypeId) -> Result<(), Refusal> {
+        let span = self.tpd.span(id).without_inlined_call();
+        self.tasty_this = self.file.is_none() && span.is_in_other_source();
+        let pickled = self.ty(tpe, false);
+        self.tasty_this = false;
+        pickled
     }
 
     /// The `this` of package `p`, not shared.

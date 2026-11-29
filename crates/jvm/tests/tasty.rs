@@ -497,10 +497,11 @@ fn use_output(dir: &str, out: &Path, lib: &Path) -> Option<String> {
 
 /// The quotes of the inline methods of tests/jvm/tastylib/libquotes/lib.scala, read from its
 /// TASTy, inline into use.scala with their splices and inline calls kept, and pickle with
-/// lib.scala as their source: the quote of `plusOne` in `IncImpl$.class` is use.quotes, dotty's,
-/// from `scala-cli --power compile -S 3.9.0 --workspace . -O -sourceroot -O $PWD` of lib.scala,
-/// then use.scala against it, at the repository's root. run.scala expands the macros of
-/// use.scala read back from our TASTy (#381).
+/// lib.scala as their source: the quotes in `IncImpl$.class` are use.quotes, dotty's, from
+/// `scala-cli --power compile -S 3.9.0 --workspace . -O -sourceroot -O $PWD` of lib.scala, then
+/// use.scala against it, at the repository's root; `Thrice` of the empty package is not shared
+/// with its module class's prefix (#454). run.scala expands the macros of use.scala read back
+/// from our TASTy (#381).
 #[test]
 fn library_quotes_with_splices_inline_and_pickle_as_dotty_s() {
     let (dir, out) = ("libquotes", root().join("tmp/jvm-test/libquotes"));
@@ -523,7 +524,7 @@ fn library_quotes_with_splices_inline_and_pickle_as_dotty_s() {
     let classpath = format!("{}:{}:{}:{}", main.display(), user.display(), lib.display(), library.display());
     let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "Run"]).output().expect("java");
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
-    assert_eq!(String::from_utf8_lossy(&run.stdout), "52\n");
+    assert_eq!(String::from_utf8_lossy(&run.stdout), "58\n");
 }
 
 /// The macros of tests/jvm/tastylib/macrodefs/lib.scala pickle their splices and quotes as

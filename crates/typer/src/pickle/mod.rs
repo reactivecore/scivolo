@@ -176,6 +176,8 @@ pub struct TreePickler<'a> {
     origins: Option<annotation_origins::AnnotationOrigins>,
     /// Whether the type keyed has an annotation tree told by the type tree pickled.
     keyed_by_place: bool,
+    /// Whether the type pickled is a quote's path read from TASTy (`sharing::tasty_package_this`).
+    tasty_this: bool,
     /// The library annotation tree a refusal needs read first.
     unread: Option<tasty::AnnotationTree>,
     /// The repeated parameters of inline accessors and their type trees' `<repeated>[T]` types.
@@ -301,6 +303,7 @@ fn pickle_trees<'a>(
         root,
         origins: None,
         keyed_by_place: false,
+        tasty_this: false,
         refused_at: None,
         unread: None,
         repeated_params: Default::default(),
