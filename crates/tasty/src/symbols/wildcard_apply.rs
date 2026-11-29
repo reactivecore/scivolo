@@ -92,7 +92,7 @@ impl Reducer<'_> {
         if let Some(i) = self.index(u, t) {
             let arg = self.args[i];
             return Some(match *u.ty(arg) {
-                Type::Bounds(lo, hi) if v < 0 => lo,
+                Type::Bounds(lo, _) if v < 0 => lo,
                 Type::Bounds(_, hi) => hi,
                 _ => arg,
             });
