@@ -2,6 +2,7 @@
 //! if no error was reported before it.
 
 use super::Typer;
+use crate::tpd::TNodeId;
 use syntax::ast::Span;
 use syntax::diag::{Level, Message};
 
@@ -39,13 +40,20 @@ impl Typer<'_> {
         DeferredMarks { post_typer: self.post_typer_errors.len(), ref_checks: self.refchecks_errors.len() }
     }
 
-    /// Takes the `PostTyper` and `RefChecks` errors noted since `noted` and reports each phase's
-    /// if no error was reported from diagnostic `reported` on, as after typing the code of
-    /// `typeChecks`.
-    pub fn report_deferred_errors_since(&mut self, noted: DeferredMarks, reported: usize) {
+    /// Runs the `PostTyper` checks on `typed`, the code of `typeChecks`, if no error was reported
+    /// from diagnostic `reported` on: its variances and applied types, and the errors noted since
+    /// `noted`; then reports the `RefChecks` errors noted since `noted` if none was reported.
+    pub fn report_deferred_errors_since(&mut self, typed: TNodeId, noted: DeferredMarks, reported: usize) {
         let post_typer: Vec<_> = self.post_typer_errors.drain(noted.post_typer..).collect();
         let ref_checks: Vec<_> = self.refchecks_errors.drain(noted.ref_checks..).collect();
-        self.report_if_no_errors(post_typer, reported);
+        if self.diags.items[reported..].iter().any(|d| d.level == Level::Error) {
+            return;
+        }
+        self.check_variances(typed);
+        self.check_applied_types(typed);
+        for (at, msg) in post_typer {
+            self.error_at(at, msg);
+        }
         self.report_if_no_errors(ref_checks, reported);
     }
 

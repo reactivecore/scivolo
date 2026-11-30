@@ -67,7 +67,7 @@ impl Typer<'_> {
         let (expansion_mark, deferred_mark) = (self.expansion_errors.len(), self.deferred_marks());
         let outer = (self.unsupported.take(), self.checked_code.replace((block, None)));
         let typed = self.typed(block, Pt::Any, ctx.with_owner(dummy));
-        self.report_deferred_errors_since(deferred_mark, mark);
+        self.report_deferred_errors_since(typed, deferred_mark, mark);
         let first_refusal = std::mem::replace(&mut self.checked_code, outer.1).and_then(|(_, n)| n);
         let refused = std::mem::replace(&mut self.unsupported, outer.0);
         let end = first_refusal.unwrap_or(self.diags.items.len()).max(mark);
