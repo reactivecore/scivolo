@@ -92,10 +92,7 @@ impl Typer<'_> {
             return;
         }
         self.tpd.get_mut(typed).tpe = Some(self.u.intern_type(Type::Error));
-        let start = self.ast.span(id).start();
-        let codes = [TYPE_MISMATCH, CYCLIC_REFERENCE_INVOLVING];
-        if self.diags.items.iter().any(|d| d.start == start && d.id.is_some_and(|i| codes.contains(&i.code)))
-        {
+        if self.reported_cycle_at(id) {
             return;
         }
         if let T::Select { qualifier, name } = *self.tpd.tree(typed)
@@ -108,6 +105,31 @@ impl Typer<'_> {
         }
         let denot = format!("type {}", self.u.symbol(s).name);
         self.report_cyclic_reference(self.ast.span(id).focus(), &denot);
+    }
+
+    /// Reports applied type tree `id`, its arguments not typed, if its type constructor, typed as
+    /// `tpt`, is an abstract type or type parameter whose info is being checked for cycles, as
+    /// `X[Int]` in `trait T[X <: Z, Z >: X[Int]]` (dotty's `CyclicReference` from the type
+    /// parameters of a type whose info is `NoCompleter` during `checkNonCyclic`); returns whether
+    /// it is. A tree typed again reports once.
+    pub fn check_tycon_not_checked(&mut self, id: NodeId, tpt: TNodeId) -> bool {
+        let Some(s) = self.tpd.sym(tpt) else { return false };
+        if self.u.symbol(s).kind == Kind::Class || !self.syms.checking.contains(&s) {
+            return false;
+        }
+        if !self.reported_cycle_at(id) {
+            let denot = format!("type {}", self.u.symbol(s).name);
+            self.report_cyclic_reference(self.ast.span(id).focus(), &denot);
+        }
+        true
+    }
+
+    /// Whether a cyclic reference or a type mismatch standing for one was reported at the start
+    /// of tree `id`.
+    fn reported_cycle_at(&self, id: NodeId) -> bool {
+        let start = self.ast.span(id).start();
+        let codes = [TYPE_MISMATCH, CYCLIC_REFERENCE_INVOLVING];
+        self.diags.items.iter().any(|d| d.start == start && d.id.is_some_and(|i| codes.contains(&i.code)))
     }
 
     /// Whether type tree `id` is a projection `P#U`: a selection on a type, not on a path.

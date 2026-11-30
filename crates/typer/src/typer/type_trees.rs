@@ -35,6 +35,9 @@ impl Typer<'_> {
                     return self.typed_type(throws, ctx);
                 }
                 let tpt = self.typed_type(op, ctx);
+                if self.check_tycon_not_checked(id, tpt) {
+                    return self.error_tree(span);
+                }
                 if self.is_invalid_infix_op(id, op, self.tpd.sym(tpt)) {
                     return self.unsupported(id, "alphanumeric infix type under -source future");
                 }
@@ -128,10 +131,9 @@ impl Typer<'_> {
                     return self.unsupported(id, "match type that may reduce");
                 }
                 let tpe = match ctx.mode.is(Mode::PATTERN_TYPE) {
-                    false => match self.u.try_normalize(tpe) {
-                        Some(reduced) => super::simplify::normalize_all(self.u, reduced),
-                        None => tpe,
-                    },
+                    false => {
+                        self.u.try_normalize(tpe).map_or(tpe, |r| super::simplify::normalize_all(self.u, r))
+                    }
                     true => tpe,
                 };
                 let args = self.tpd.list(&typed_args);

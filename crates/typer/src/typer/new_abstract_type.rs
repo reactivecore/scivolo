@@ -29,7 +29,7 @@ impl Typer<'_> {
         }
         let shown = self.u.show_user(tpe);
         let span = self.constructor_call(id, ctx).map_or(self.ast.span(id), |call| self.ast.span(call));
-        self.error_at(span.start_pos(), super::errors::not_class_type(&shown));
+        self.post_typer_error(span.start_pos(), super::errors::not_class_type(&shown));
     }
 
     /// The outermost application of the constructor selected from `new` `id` in `ctx`: `new

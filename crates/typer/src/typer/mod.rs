@@ -59,6 +59,7 @@ mod control;
 mod default_args;
 mod default_getter_companions;
 mod default_params;
+mod deferred_errors;
 mod deferred_givens;
 mod define_further;
 mod defs;
@@ -495,6 +496,9 @@ pub struct Typer<'a> {
     /// The errors of dotty's `RefChecks`, a class not conforming to a parent's self type or a
     /// member overriding a final one, reported after typing if it reported none.
     pub refchecks_errors: Vec<(Span, syntax::diag::Message)>,
+    /// The errors of dotty's `PostTyper`, a `new` of an abstract class, a trait or an abstract
+    /// type, reported after typing if it reported none.
+    pub post_typer_errors: Vec<(Span, syntax::diag::Message)>,
     /// The quote pattern being typed.
     pub quote_pattern: Option<quote_patterns::QuotePatternScope>,
     /// The mirrors of classes synthesized, which sbt's Zinc learns as dependencies.
@@ -646,6 +650,7 @@ impl<'a> Typer<'a> {
             hidden_params: FxHashSet::default(),
             macro_annotated: Vec::new(),
             refchecks_errors: Vec::new(),
+            post_typer_errors: Vec::new(),
             quote_pattern: None,
             mirrors: Vec::new(),
             depth: 0,

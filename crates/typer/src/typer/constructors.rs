@@ -55,7 +55,7 @@ impl Typer<'_> {
             if (flags.has(TRAIT) || flags.has(ABSTRACT)) && !self.java_annotation_news.contains(&id) {
                 let name = self.u.symbol(c).name.clone();
                 let span = self.tpd.span(tpt);
-                self.error_at(span, super::errors::cannot_instantiate(&name, flags.has(TRAIT)));
+                self.post_typer_error(span, super::errors::cannot_instantiate(&name, flags.has(TRAIT)));
             }
             self.ensure_self(c);
             if let Some(given) = self.u.given_self_type(c) {
