@@ -22,6 +22,7 @@ pub struct Candidate {
 /// The implicit members of class `c` and its base classes, the private ones of `c` if
 /// `own_private`, those overridden in a class before them in the linearization left out.
 pub fn implicit_members(t: &mut Typer<'_>, c: SymbolId, own_private: bool) -> Vec<SymbolId> {
+    t.complete(c);
     let lin = t.u.linearization(c);
     implicit_members_of(t, c, lin, own_private)
 }

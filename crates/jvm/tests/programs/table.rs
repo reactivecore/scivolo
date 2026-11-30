@@ -597,4 +597,9 @@ pub const PROGRAMS: &[Program] = &[
         "selftypemembers",
         "type members declared both by a trait and by its self type",
     ),
+    program(
+        "latecompanionimplicits",
+        "latecompanionimplicits",
+        "implicits a companion inherits, searched before the companion is typed",
+    ),
 ];
