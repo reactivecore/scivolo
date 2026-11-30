@@ -176,7 +176,7 @@ impl Typer<'_> {
         self.u.set_info(anonfun, info);
         self.syms.closure_syms.push(anonfun);
         let sam = match sam.map(|(p, _)| self.closure_parent(p, &param_types, result)).transpose() {
-            Ok(sam) => sam,
+            Ok(sam) => sam.flatten(),
             Err(what) => return self.unsupported(id, what),
         };
         let mut fun_args = param_types;

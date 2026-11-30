@@ -1899,3 +1899,25 @@ fn type_members_aliased_differently_in_the_parts_of_an_intersection_are_met() {
     let both = format!("{parts}def g(x: B & C): (x.Q, x.Q) = (1, \"s\")\n");
     check(&[(&overloaded, "mbiguous overload")], &[&both]);
 }
+
+#[test]
+fn closures_whose_method_does_not_conform_to_a_single_abstract_method_are_not_typed_as_it() {
+    let classes = "import java.util.function.ToIntFunction\ncase class A(n: Int)\ncase class B(n: Int)\n";
+    check(
+        &[
+            (&format!("{classes}val f: ToIntFunction[B] = (_: A).n\n"), "unsupported adaptation"),
+            (
+                &format!(
+                    "{classes}val c: java.util.Comparator[B] = java.util.Comparator.comparingInt((_: A).n)\n"
+                ),
+                "unsupported adaptation",
+            ),
+        ],
+        &[
+            &format!("{classes}val f: ToIntFunction[A] = (_: A).n\n"),
+            &format!(
+                "{classes}val c: java.util.Comparator[A] = java.util.Comparator.comparingInt((_: A).n)\n"
+            ),
+        ],
+    );
+}
