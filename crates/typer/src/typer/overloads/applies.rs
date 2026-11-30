@@ -5,7 +5,7 @@
 
 use super::Resolution;
 use super::alternatives::size_fits;
-use super::applicability::rigid_param_types;
+use super::applicability::{ArgMatch, rigid_param_types};
 use super::named::applicable_to_proto;
 use crate::typer::Typer;
 use tasty::{Kind, SymbolId, Type, TypeId, Universe};
@@ -54,7 +54,8 @@ impl Resolution {
         }
         let Ok(arg_types) = self.proto_arg_types(t, proto, &[m]) else { return false };
         let ctx = t.protos[proto].ctx;
-        applicable_to_proto(t, m, self.prefix, (proto, &arg_types), false, ctx) == Some(true)
+        applicable_to_proto(t, m, self.prefix, (proto, &arg_types), false, ArgMatch::CompatibleCap, ctx)
+            == Some(true)
     }
 
     /// Checks whether method `m` applies to the arguments of `proto` without implicit conversions
@@ -67,11 +68,13 @@ impl Resolution {
         }
         let Ok(arg_types) = self.proto_arg_types(t, proto, &[m]) else { return false };
         let ctx = t.protos[proto].ctx;
-        if applicable_to_proto(t, m, self.prefix, (proto, &arg_types), false, ctx) != Some(true) {
+        let cap = ArgMatch::CompatibleCap;
+        if applicable_to_proto(t, m, self.prefix, (proto, &arg_types), false, cap, ctx) != Some(true) {
             return false;
         }
         applies.iter().all(|a| {
-            applicable_to_proto(t, a.apply, Some(a.value), (proto, &arg_types), false, ctx) == Some(false)
+            applicable_to_proto(t, a.apply, Some(a.value), (proto, &arg_types), false, cap, ctx)
+                == Some(false)
         })
     }
 

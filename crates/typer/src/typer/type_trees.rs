@@ -17,6 +17,7 @@ impl Typer<'_> {
         let typed = self.typed_type_tree(id, ctx);
         self.share_typed_in_place(id, typed);
         self.check_params_not_completing(id, typed);
+        self.check_opaque_not_completing(id, typed, ctx);
         typed
     }
 

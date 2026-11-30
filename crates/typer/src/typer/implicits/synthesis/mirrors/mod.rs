@@ -8,11 +8,13 @@
 mod anonymous;
 mod child_prefixes;
 mod children;
+mod failure;
 mod formal;
 mod product;
 mod sources;
 mod sum;
 mod tuple;
+mod why_not;
 
 use super::Synthesizer;
 use crate::ctx::Ctx;

@@ -3,26 +3,27 @@
 //! Whether an alternative applies to named arguments, reordered by its parameter names (dotty's
 //! `ApplicableToTypes` with `reorder`).
 
-use super::applicability::{applicable, applicable_slots};
+use super::applicability::{ArgMatch, applicable, applicable_slots};
 use crate::ctx::Ctx;
 use crate::typer::Typer;
 use tasty::{SymbolId, Type, TypeId};
 
 /// Checks whether `alt`, seen from `prefix`, applies to the arguments of `proto` of types
 /// `arg_types`, named ones at the parameters of their names, as `f(y = 1, x = "a")` to
-/// `def f(x: String, y: Int)`, the arguments past the parameters to a repeated one; `Some(false)`
-/// if the names do not fit, `None` if undecided.
+/// `def f(x: String, y: Int)`, the arguments past the parameters to a repeated one, as `arg_match`
+/// asks; `Some(false)` if the names do not fit, `None` if undecided.
 pub fn applicable_to_proto(
     t: &mut Typer,
     alt: SymbolId,
     prefix: Option<TypeId>,
     (proto, arg_types): (usize, &[TypeId]),
     views: bool,
+    arg_match: ArgMatch,
     ctx: Ctx,
 ) -> Option<bool> {
     let args = t.protos[proto].args.clone();
     if args.iter().all(|&a| t.arg_name(a).is_none()) {
-        return applicable(t, alt, prefix, arg_types, views, ctx);
+        return applicable(t, alt, prefix, arg_types, views, arg_match, ctx);
     }
 
     let tpe = t.u.intern_type(Type::Sym(prefix, alt));
@@ -36,5 +37,5 @@ pub fn applicable_to_proto(
         .iter()
         .map(|slot| slot.and_then(|a| args.iter().position(|&b| b == a)).map(|i| arg_types[i]))
         .collect();
-    applicable_slots(t, alt, prefix, &slots, views, ctx)
+    applicable_slots(t, alt, prefix, &slots, views, arg_match, ctx)
 }

@@ -127,10 +127,15 @@ impl Typer<'_> {
         let body = [self.bean_accessors(&body, cctx), body].concat();
         let mut body = self.with_inline_members(cls, body, cctx);
         body.extend(self.parent_refinement_defs(cls, self.ast.span(rhs)));
+        if self.report_cyclic_opaques(cls, name_span) {
+            return self.error_tree(self.ast.span(id));
+        }
         match self.deferred_given_impls(cls, ctx, cctx, self.ast.span(id)) {
             Ok(impls) => body.extend(impls),
             Err(what) => return self.unsupported(id, what),
         }
+        let has_body = t.body.iter().any(|&s| !matches!(self.ast.tree(s), Tree::Empty));
+        self.check_non_cyclic_inherited(cls, self.ast.span(id), has_body);
         self.check_derived_value_class(id, cls, &parents, &t.body);
         self.check_overrides(cls, self.ast.span(id));
         self.check_base_types(cls, name_span);

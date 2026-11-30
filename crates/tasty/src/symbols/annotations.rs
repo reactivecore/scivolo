@@ -8,7 +8,7 @@ use crate::{NodeId, View, view};
 impl Universe {
     /// Records that an annotation of class `class` annotates `sym`, a symbol defined outside TASTy.
     pub fn annotate(&mut self, sym: SymbolId, class: SymbolId) {
-        let classes = self.annotations.entry(sym).or_default();
+        let classes = self.annotations.get_or_insert_with(sym, Vec::new);
         if !classes.contains(&class) {
             classes.push(class);
         }
@@ -35,7 +35,7 @@ impl Universe {
     /// Records one more annotation with arguments of class `class` on `sym`, a symbol defined
     /// outside TASTy, with `arg` if a string literal is its only argument.
     pub fn annotate_string(&mut self, sym: SymbolId, class: SymbolId, arg: Option<String>) {
-        self.annotation_strings.entry((sym, class)).or_default().push(arg);
+        self.annotation_strings.get_or_insert_with((sym, class), Vec::new).push(arg);
     }
 
     /// The string literal arguments recorded for the annotations of class `class` on `sym`, one
@@ -46,7 +46,7 @@ impl Universe {
 
     /// Records meta-annotation class `meta` on an annotation of class `class` on `sym`.
     pub fn annotate_meta(&mut self, sym: SymbolId, class: SymbolId, meta: SymbolId) {
-        let metas = self.annotation_metas.entry((sym, class)).or_default();
+        let metas = self.annotation_metas.get_or_insert_with((sym, class), Vec::new);
         if !metas.contains(&meta) {
             metas.push(meta);
         }
@@ -155,7 +155,7 @@ impl Universe {
             self.annotate_string(to, class, arg);
         }
         if let Some(metas) = self.annotation_metas.get(&(from, class)).cloned() {
-            self.annotation_metas.entry((to, class)).or_default().extend(metas);
+            self.annotation_metas.get_or_insert_with((to, class), Vec::new).extend(metas);
         }
     }
 

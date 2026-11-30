@@ -118,7 +118,7 @@ impl Printer<'_> {
     pub fn path(&mut self, p: TypeId) -> Path {
         match *self.u.ty(p) {
             Type::Package(s) => self.symbol_path(None, s),
-            Type::PackageName(n) => package_path(self.u.name(n)),
+            Type::PackageName(n) => self.package(self.u.name(n)),
             Type::TermRef(pp, n) => {
                 let path = self.path(pp);
                 select(path, self.u.name(n))
@@ -139,7 +139,7 @@ impl Printer<'_> {
     /// The path of symbol `s` through `prefix`, or else its owners.
     pub fn symbol_path(&mut self, prefix: Option<TypeId>, s: SymbolId) -> Path {
         if self.u.symbol(s).kind == Kind::Package {
-            return package_path(&self.u.full_name(s));
+            return self.package(&self.u.full_name(s));
         }
         let prefix = match prefix {
             Some(p) => self.path(p),
@@ -174,7 +174,7 @@ impl Printer<'_> {
 }
 
 /// Package `full` through its owners: `java.util`, `collection.immutable`.
-fn package_path(full: &str) -> Path {
+pub fn package_path(full: &str) -> Path {
     match full.rsplit_once('.') {
         Some((owner, name)) => select(package_path(owner), name),
         None => select(Path::default(), full),

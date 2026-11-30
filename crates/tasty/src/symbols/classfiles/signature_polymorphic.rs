@@ -5,9 +5,9 @@
 //! instances at calls.
 
 use super::super::{Symbol, SymbolId, Universe};
+use crate::shared_map::{SharedMap, SharedSet};
 use crate::types::TypeId;
 use classfile::{ACC_NATIVE, ACC_VARARGS, MemberInfo};
-use rustc_hash::{FxHashMap, FxHashSet};
 
 /// The classes whose native varargs methods are signature polymorphic (dotty's
 /// `containsSignaturePolymorphic`).
@@ -25,10 +25,10 @@ pub fn is_signature_polymorphic(u: &Universe, class: SymbolId, m: &MemberInfo) -
 }
 
 /// The signature polymorphic methods of a universe and their instances.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct SignaturePolymorphic {
-    methods: FxHashSet<SymbolId>,
-    instances: FxHashMap<SymbolId, SymbolId>,
+    methods: SharedSet<SymbolId>,
+    instances: SharedMap<SymbolId, SymbolId>,
 }
 
 impl Universe {

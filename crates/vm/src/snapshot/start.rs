@@ -46,12 +46,14 @@ impl Vm {
 
     /// The program's arguments array, after doing what `init(argc, argv)` does for program
     /// `program` with arguments `args` once the snapshot's `init` has run: the main thread is
-    /// set up and its `ThreadInfo` marked initialized, `ExecInfo` records the program and the
-    /// start time. The out-of-memory fallback `init` allocates is in the snapshot.
+    /// set up and its `ThreadInfo` marked initialized, the fault handler installed, `ExecInfo`
+    /// records the program and the start time. The out-of-memory fallback `init` allocates is in
+    /// the snapshot.
     pub fn start_restored(&mut self, info: ExecInfo, program: &str, args: &[String]) -> Flow {
         if heap::read::<u64>(self.thread) == 0 {
             return Err(VmError::Unsupported("the snapshot has no main thread".into()).into());
         }
+        crate::natives::watch_faults().map_err(VmError::Unsupported)?;
         let thread_info = crate::natives::thread_info(self);
         heap::write(thread_info + crate::natives::THREAD_INFO_INITIALIZED, 1u8);
         let cls = self.link_top("scala.scalanative.runtime.ObjectArray")?;

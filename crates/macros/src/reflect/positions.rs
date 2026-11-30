@@ -5,7 +5,6 @@ use super::{Answer, Fallible};
 use crate::host::Host;
 use syntax::ast::Span;
 use syntax::source::{Offset, SourceFile, Sources};
-use tasty::TypeId;
 use typer::tpd::{TNodeId, Tree as T};
 
 impl Host {
@@ -27,8 +26,15 @@ impl Host {
 
     /// `TypeRepr.asType` of type number `n`: its type under a number of its own, without the span
     /// of a type tree.
-    pub fn as_type(&mut self, n: i32) -> Fallible<TypeId> {
-        self.type_shape_of(n as u32)
+    pub fn as_type(&mut self, n: i32) -> Fallible<i32> {
+        let t = self.type_shape_of(n as u32)?;
+        Ok(self.add_type_apart(t) as i32)
+    }
+
+    /// `TypeRepr.of` of type number `n`: the number its type has without the span of a type tree.
+    pub fn type_repr(&mut self, n: i32) -> Fallible<i32> {
+        let t = self.type_shape_of(n as u32)?;
+        Ok(self.add_type(t) as i32)
     }
 
     /// The lines and columns of offsets `start` and `end` of source file `file`, and the code

@@ -41,6 +41,14 @@ pub fn type_mismatch(found: &str, required: &str) -> Message {
     message(7, "Type Mismatch", true, format!("Found:    {found}\nRequired: {required}"))
 }
 
+/// Builds the note of a `TypeMismatch` that no implicit conversion was searched to the type shown
+/// as `target` (dotty's `TooUnspecific`), as for `val n: Int = null`.
+pub fn too_unspecific_note(target: &str) -> String {
+    format!(
+        "\nNote that implicit conversions were not tried because the result of an implicit conversion\nmust be more specific than {target}"
+    )
+}
+
 /// `DoesNotConformToBound` for a type argument shown as `arg` outside its `which` bound, `upper`
 /// or `lower`, shown as `bound`.
 pub fn does_not_conform_to_bound(arg: &str, which: &str, bound: &str) -> Message {
@@ -105,6 +113,11 @@ pub fn cannot_compare(l: &str, r: &str) -> Message {
 /// `MissingImplicitArgument` for the type shown as `tpe`, searched for `place`, with no addendum.
 pub fn missing_given(tpe: &str, place: &str) -> Message {
     message(172, "Type", false, format!("No given instance of type {tpe} was found for {place}"))
+}
+
+/// `MissingImplicitArgument` with the text `text`.
+pub fn missing_implicit(text: String) -> Message {
+    message(172, "Type", false, text)
 }
 
 /// `MissingImplicitArgument` for candidates `a` and `b`, shown with location, both of the type
@@ -202,6 +215,18 @@ pub fn private_constructor(class: &str, pre: &str, from: &str) -> Message {
         "constructor {class} cannot be accessed as a member of {pre} from {from}.\n  private constructor {class} can only be accessed from class {class}."
     );
     message(173, "Reference", false, text)
+}
+
+/// `CannotBeAccessed` for the member shown as `what`, selected from a path of the type shown as
+/// `pre` in the class shown as `from`, inaccessible for the reason `why`.
+pub fn cannot_be_accessed(what: &str, pre: &str, from: &str, why: &str) -> Message {
+    let text = format!("{what} cannot be accessed as a member of {pre} from {from}.{why}");
+    message(173, "Reference", false, text)
+}
+
+/// `DoubleDefinition` with its text, `text`.
+pub fn double_definition(text: String) -> Message {
+    message(120, "Naming", true, text)
 }
 
 /// `NotAPath` for the type shown as `tpe`, used as `usage`, e.g. "type prefix", a reference to

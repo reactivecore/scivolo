@@ -4,6 +4,7 @@
 //! A view on the qualifier of an application whose method does not apply to the arguments
 //! (dotty's `tryWithImplicitOnQualifier`, `tryInsertImplicitOnQualifier`).
 
+use super::super::super::overloads::ArgMatch;
 use super::super::super::{Pt, Typer};
 use super::super::divergence::THROUGH_CONVERSION;
 use super::member_fits::{constrain_by_member, member_applies};
@@ -71,14 +72,14 @@ impl Typer<'_> {
                     [s] => constants_adapted(t, *s, prefix, &typed_args, &types),
                     _ => types.clone(),
                 };
-                let direct = syms
-                    .iter()
-                    .any(|&s| t.applicable(s, Some(prefix), &adapted, false, arg_ctx) == Some(true));
+                let applies = |t: &mut Typer<'_>, s, views| {
+                    t.applicable(s, Some(prefix), &adapted, views, ArgMatch::CompatibleCap, arg_ctx)
+                };
+                let direct = syms.iter().any(|&s| applies(t, s, false) == Some(true));
                 let fits = direct
-                    || syms.iter().any(|&s| match t.applicable(s, Some(prefix), &adapted, true, arg_ctx) {
-                        Some(fits) => fits,
-                        None => !value_without_apply(t, s, prefix),
-                    });
+                    || syms
+                        .iter()
+                        .any(|&s| applies(t, s, true).unwrap_or_else(|| !value_without_apply(t, s, prefix)));
                 (fits, types)
             })
         });

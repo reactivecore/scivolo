@@ -8,6 +8,7 @@ use std::borrow::Cow;
 use std::fs::File;
 use std::io::{self, BufReader, Read};
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use zip::ZipArchive;
 
 /// A file's bytes, and its symbol table if an image keeps one.
@@ -23,9 +24,9 @@ pub enum Library {
     Image(&'static Image),
 }
 
-/// A jar, read into memory, or a directory of class files.
+/// A jar, read into memory, or a directory of class files; a universe shares it with its forks.
 pub enum Archive {
-    Zip(ZipArchive<BufReader<File>>),
+    Zip(Mutex<ZipArchive<BufReader<File>>>),
     Dir(PathBuf),
 }
 
@@ -48,7 +49,7 @@ impl Library {
                         files.entry(name.into_owned()).or_insert(i);
                     }
                 }
-                Archive::Zip(zip)
+                Archive::Zip(Mutex::new(zip))
             };
             archives.push(archive);
         }
@@ -76,7 +77,7 @@ impl Library {
     }
 
     /// The bytes of `path`, e.g. `scala/Option.tasty`, and the symbol table an image keeps of it.
-    pub fn read(&mut self, path: &str) -> io::Result<Contents> {
+    pub fn read(&self, path: &str) -> io::Result<Contents> {
         match self {
             Library::Jars { jars, files } => {
                 let Some(&jar) = files.get(path) else { return Err(io::ErrorKind::NotFound.into()) };
@@ -104,7 +105,7 @@ impl Library {
         let mut classes = FxHashMap::default();
         for (i, jar) in jars.iter().enumerate().filter(|(i, _)| read.contains(i)) {
             let names = match jar {
-                Archive::Zip(zip) => zip
+                Archive::Zip(zip) => locked(zip)
                     .file_names()
                     .map(|n| n.map(|n| n.into_owned()))
                     .collect::<Result<_, _>>()
@@ -144,22 +145,23 @@ impl Library {
         let Library::Jars { jars, .. } = self else { return false };
         let path = format!("{class}.class");
         match &jars[jar] {
-            Archive::Zip(zip) => zip.index_for_name(&path).is_some(),
+            Archive::Zip(zip) => locked(zip).index_for_name(&path).is_some(),
             Archive::Dir(dir) => dir.join(path).is_file(),
         }
     }
 
     /// Reads the class file of internal name `class` from jar `jar`.
-    pub fn read_class(&mut self, jar: usize, class: &str) -> io::Result<Vec<u8>> {
+    pub fn read_class(&self, jar: usize, class: &str) -> io::Result<Vec<u8>> {
         let Library::Jars { jars, .. } = self else { return Err(io::ErrorKind::NotFound.into()) };
         jars[jar].bytes(&format!("{class}.class"))
     }
 }
 
 impl Archive {
-    fn bytes(&mut self, path: &str) -> io::Result<Vec<u8>> {
+    fn bytes(&self, path: &str) -> io::Result<Vec<u8>> {
         match self {
             Archive::Zip(zip) => {
+                let mut zip = locked(zip);
                 let mut file = zip.by_name(path).map_err(io::Error::other)?;
                 let mut bytes = Vec::with_capacity(file.size() as usize);
                 file.read_to_end(&mut bytes)?;
@@ -168,6 +170,11 @@ impl Archive {
             Archive::Dir(dir) => std::fs::read(dir.join(path)),
         }
     }
+}
+
+/// Locks jar `zip` for this thread, also after a panic of another one that held it.
+fn locked(zip: &Mutex<ZipArchive<BufReader<File>>>) -> MutexGuard<'_, ZipArchive<BufReader<File>>> {
+    zip.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// Adds the paths ending in `suffix` under `dir`/`prefix` to `names`, relative to `dir`.

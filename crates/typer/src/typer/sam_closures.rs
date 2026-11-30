@@ -8,28 +8,51 @@ use tasty::{MAX_IMPLEMENTED_ARITY, TypeId};
 
 impl Typer<'_> {
     /// The type a closure of parameter types `params` and result `result` implementing single
-    /// abstract method type `parent`, of parameter types `formals`, gets: `parent` with its type
-    /// variables instantiated after each formal is constrained below its parameter type, a
+    /// abstract method type `parent` gets: `parent` with its type variables instantiated, a
     /// `PartialFunction` of `params` and `result` if `parent` is one left open by the expected
-    /// type (dotty's `typedClosure`).
+    /// type (dotty's `typedClosure`); `None` if the closure's method does not conform to the
+    /// single abstract method, as `(_: A).n` against `ToIntFunction[B]`.
     pub fn closure_parent(
         &mut self,
         parent: TypeId,
-        (formals, params): (&[TypeId], &[TypeId]),
+        params: &[TypeId],
         result: TypeId,
-    ) -> Result<TypeId, &'static str> {
-        if self.is_fully_defined(parent) && !self.has_proto_wildcard(parent) {
-            return Ok(parent);
+    ) -> Result<Option<TypeId>, &'static str> {
+        if self.has_proto_wildcard(parent) {
+            let [param] = params[..] else { return Err("underspecified single abstract method type") };
+            return self.partial_function_of(param, result).map(Some);
         }
-        if !self.has_proto_wildcard(parent) {
-            for (&formal, &param) in formals.iter().zip(params) {
-                let formal = self.u.bounds(formal).map_or(formal, |(lo, _)| lo);
-                self.conforms(formal, param);
-            }
-            return self.fully_defined_as(parent, true);
+
+        let defined = self.is_fully_defined(parent);
+        if !self.constrain_by_method(parent, params, (!defined).then_some(result))? {
+            return Ok(None);
         }
-        let [param] = params[..] else { return Err("underspecified single abstract method type") };
-        self.partial_function_of(param, result)
+        if defined {
+            return Ok(Some(parent));
+        }
+        self.fully_defined_as(parent, true).map(Some)
+    }
+
+    /// Checks whether a closure of parameter types `params` and result `result`, if given,
+    /// implements the single abstract method of `parent`, constraining its type variables, as
+    /// `T <: A` for `(_: A).n` against `ToIntFunction[T]` (dotty's `mt <:< samMeth` in
+    /// `typedClosure`); the constraint unchanged if not.
+    fn constrain_by_method(
+        &mut self,
+        parent: TypeId,
+        params: &[TypeId],
+        result: Option<TypeId>,
+    ) -> Result<bool, &'static str> {
+        let Some(sam) = self.sam_shape(parent, params.len())? else { return Ok(true) };
+        let before = self.constraint.attempt();
+        let fits = sam.params.iter().zip(params).all(|(&formal, &p)| {
+            let formal = self.u.from_repeated(formal);
+            self.conforms(formal, p)
+        }) && result.is_none_or(|r| self.conforms(r, sam.result));
+        if !fits {
+            self.constraint.abandon(before);
+        }
+        Ok(fits)
     }
 
     /// Function value `tree` typed as single abstract method type `pt` if it does not conform but

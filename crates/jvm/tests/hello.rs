@@ -1152,6 +1152,18 @@ fn a_javalib_member_the_jdk_lacks_is_not_found() {
     refuses("refusedjdkhelper", code, "member not found");
 }
 
+/// The JDK's concrete `FilterReader.close`, abstract in javalib's `Reader`, is a member of
+/// `FilterReader`: a `close` without `override` is refused, as dotty rejects it (E164).
+#[test]
+fn an_override_of_a_concrete_jdk_member_javalib_leaves_abstract_needs_the_modifier() {
+    if Command::new("java").arg("-version").output().is_err() {
+        eprintln!("no java on the PATH: skipped");
+        return;
+    }
+    let code = "object R { val r = new java.io.FilterReader(new java.io.StringReader(\"a\")) { def close(): Unit = () } }";
+    refuses("refusedjdkclose", code, "override without override modifier");
+}
+
 #[test]
 fn a_java_annotation_with_an_argument_that_is_no_constant_is_refused() {
     if Command::new("java").arg("-version").output().is_err() {

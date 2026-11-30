@@ -76,7 +76,7 @@ impl MirrorSynthesis {
 
 /// The companion of sealed class `c` if it is its sum mirror (dotty's `useCompanionAsSumMirror`):
 /// for a class of the library, one extending `Mirror.Sum`.
-fn sum_companion(t: &mut Typer<'_>, c: SymbolId) -> Option<SymbolId> {
+pub fn sum_companion(t: &mut Typer<'_>, c: SymbolId) -> Option<SymbolId> {
     let module = t.u.companion_module(c)?;
     let module_class = t.u.module_class(module)?;
     if t.u.symbol(module_class).flags.has(CASE) {

@@ -149,7 +149,6 @@ impl Universe {
         })
     }
 
-    /// Whether `t` is `Any`, `Object` or Java's `Object`.
     /// Counts the type parameters of method `m`, of declared symbols `declared`, else of its
     /// polymorphic type (a Scala 2 method's).
     fn type_param_count(&mut self, m: SymbolId, declared: &[SymbolId]) -> usize {
@@ -160,6 +159,7 @@ impl Universe {
         self.poly(info).map_or(0, |p| p.params.len())
     }
 
+    /// Whether `t` is `Any`, `Object` or Java's `Object`.
     fn is_top(&mut self, t: TypeId) -> bool {
         let d = self.defn();
         let s = match *self.ty(t) {

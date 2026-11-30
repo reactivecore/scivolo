@@ -4,20 +4,20 @@
 //! `JointRefDenotation`, `infoMeet`).
 
 use super::{SymbolId, Universe};
+use crate::shared_map::SharedMap;
 use crate::subtype::NoVars;
 use crate::types::{Binder, NameId, Type, TypeId};
-use rustc_hash::FxHashMap;
 
 /// How many steps finding the intersection a prefix selects a joint member on takes at most.
 const MAX_STEPS: u32 = 64;
 
 /// Per joint member of intersections, each intersection and the members of its two sides.
-pub type JointMembers = FxHashMap<SymbolId, Vec<(TypeId, (SymbolId, SymbolId))>>;
+pub type JointMembers = SharedMap<SymbolId, Vec<(TypeId, (SymbolId, SymbolId))>>;
 
 impl Universe {
     /// Records `m` as the joint member of intersection `site` whose sides have members `sides`.
     pub fn set_joint_member(&mut self, site: TypeId, m: SymbolId, sides: (SymbolId, SymbolId)) {
-        let entries = self.joint_members.entry(m).or_default();
+        let entries = self.joint_members.get_or_insert_with(m, Vec::new);
         if !entries.iter().any(|&(s, _)| s == site) {
             entries.push((site, sides));
         }

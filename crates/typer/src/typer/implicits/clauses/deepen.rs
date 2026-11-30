@@ -4,6 +4,7 @@
 //! Constraining the result of a method with implicit arguments by the call it is the qualifier
 //! of, before its arguments are searched again (dotty's `deepenProtoTrans` in `implicitArgs`).
 
+use super::super::super::overloads::ArgMatch;
 use super::super::super::{Pt, Typer};
 use super::super::views::is_plain_arg;
 use crate::tpd::TNodeId;
@@ -58,8 +59,8 @@ impl Typer<'_> {
             .type_members(tpe, &name)
             .into_iter()
             .filter(|&s| {
-                let (applies, clean, _) =
-                    self.speculatively(|t| t.applicable(s, Some(tpe), &types, false, ctx));
+                let (applies, clean, _) = self
+                    .speculatively(|t| t.applicable(s, Some(tpe), &types, false, ArgMatch::Compatible, ctx));
                 applies == Some(true) && clean
             })
             .collect();

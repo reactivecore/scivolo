@@ -1,16 +1,16 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/reporting/messages.scala
-//! Implicit arguments no candidate can supply (dotty's `MissingImplicitArgument` without an
-//! addendum), reported where neither the unit nor the library defines an implicit of the type.
+//! Implicit arguments dotty reports missing or ambiguous (its `MissingImplicitArgument`), where
+//! the search certainly fails as dotty's does and its message is known.
 
 use super::super::super::{Typer, errors};
+use super::super::unsettled::is_underspecified;
 use super::ImplicitClause;
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::flags as f;
 use syntax::ast::{Ast, NodeId, Span, Tree};
 use syntax::diag::Message;
-use tasty::tags::{EXTENSION, GIVEN, HASDEFAULT, IMPLICIT};
 use tasty::{ANY, Kind, SymbolId, Type, TypeId, Universe};
 
 const IMPLICIT_AMBIGUOUS: &str = "scala.annotation.implicitAmbiguous";
@@ -20,12 +20,33 @@ impl ImplicitClause {
     /// outermost search and returns an error tree, where dotty reports it with the same text;
     /// `None` leaves the failure to the caller.
     pub fn unsupplied(&self, t: &mut Typer<'_>, param: &str, formal: TypeId) -> Option<TNodeId> {
+        let formal = t.types().zonk(formal);
         if let Some(error) = self.missing_given(t, param, formal) {
             return Some(error);
         }
-        if !t.history.open.is_empty()
-            || !t.unsupplied_in_checked_code(formal, (self.meth, self.tree), self.ctx)
+        if !t.history.open.is_empty() {
+            return None;
+        }
+        if let Some(error) = self.too_unspecific(t, param, formal) {
+            return Some(error);
+        }
+        if let Some(error) = self.unsynthesized(t, param, formal) {
+            return Some(error);
+        }
+        if let Some(error) = self.negation_found(t, param, formal) {
+            return Some(error);
+        }
+        if let Some(error) = self.candidate_unsupplied(t, param, formal) {
+            return Some(error);
+        }
+        if t.unsuppliable(formal, (self.meth, self.tree), self.ctx)
+            && let Some(text) =
+                self.place(t, param).and_then(|place| self.not_found_text(t, param, formal, &place))
+            && let Some(error) = self.reported(t, errors::missing_implicit(text))
         {
+            return Some(error);
+        }
+        if !t.unsupplied_in_checked_code(formal, (self.meth, self.tree), self.ctx) {
             return None;
         }
         let shown = t.plain_text(formal).unwrap_or_default();
@@ -43,8 +64,22 @@ impl ImplicitClause {
             return None;
         }
         let place = self.place(t, param)?;
-        let shown = t.plain_text(formal)?;
-        self.reported(t, errors::missing_given(&shown, &place))
+        let text = self.not_found_text(t, param, formal, &place)?;
+        self.reported(t, errors::missing_implicit(text))
+    }
+
+    /// Reports that no search was attempted for parameter `param` of type `formal`, `Any` or
+    /// `AnyRef`, as for `implicitly[Any]` (dotty's `TooUnspecific`), and returns an error tree.
+    fn too_unspecific(&self, t: &mut Typer<'_>, param: &str, formal: TypeId) -> Option<TNodeId> {
+        let formal = t.types().zonk(formal);
+        if !t.is_fully_defined(formal) || !is_underspecified(&mut t.types(), formal) {
+            return None;
+        }
+        let (place, shown) = (self.place(t, param)?, t.message_text(formal)?);
+        let text = format!(
+            "No implicit search was attempted for {place}\nsince the expected type {shown} is not specific enough"
+        );
+        self.reported(t, errors::missing_implicit(text))
     }
 
     /// Reports the ambiguity of the two candidates the outermost search for parameter `param` of
@@ -88,33 +123,13 @@ impl ImplicitClause {
     }
 
     /// Reports `msg` and returns an error tree if dotty reports it in this context.
-    fn reported(&self, t: &mut Typer<'_>, msg: Message) -> Option<TNodeId> {
+    pub fn reported(&self, t: &mut Typer<'_>, msg: Message) -> Option<TNodeId> {
         let span = t.tpd.span(self.tree);
         if !t.certain_context(span, self.ctx) {
             return None;
         }
         t.error_at(self.at, msg);
         Some(t.error_tree(span))
-    }
-
-    /// Where dotty's message places parameter `param` of the outermost search:
-    /// `parameter ord of method max in trait IterableOnceOps`.
-    fn place(&self, t: &mut Typer<'_>, param: &str) -> Option<String> {
-        if !t.history.open.is_empty() || param.contains('$') {
-            return None;
-        }
-        let m = t.tpd.sym(t.tpd.meth_part(self.tree))?;
-        let sym = t.u.symbol(m);
-        let (name, owner, flags) = (sym.name.clone(), sym.owner?, sym.flags);
-        if sym.kind != Kind::Def
-            || name.contains(['$', '<'])
-            || [GIVEN, IMPLICIT, EXTENSION].into_iter().any(|f| flags.has(f))
-            || sym.decls.iter().any(|&p| t.u.symbol(p).flags.has(HASDEFAULT))
-        {
-            return None;
-        }
-        let location = t.location(owner)?;
-        Some(format!("parameter {param} of method {name}{location}"))
     }
 }
 

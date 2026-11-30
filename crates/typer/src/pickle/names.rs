@@ -52,8 +52,12 @@ pub fn inline_accessor_name(u: &Universe, s: SymbolId) -> Option<Name> {
 }
 
 /// The separators of dotty's unique name kinds, longest first.
-const UNIQUE_SEPARATORS: [&str; 8] =
-    ["evidence$", "contextual$", "$proxy", "$given", "ev$", "ex$", "_$", "$"];
+const UNIQUE_SEPARATORS: [&str; 7] = ["evidence$", "contextual$", "$proxy", "$given", "ev$", "_$", "$"];
+
+/// The separators of dotty's unique name kinds whose names it makes only without a prefix:
+/// `ContextBoundParamName`'s `evidence$1`, `TempResultName`'s `ev$1` and `WildcardParamName`'s
+/// `_$1`.
+const UNPREFIXED_SEPARATORS: [&str; 3] = ["evidence$", "ev$", "_$"];
 
 /// The name of definition `s` of a quote: a default getter's or a unique name if it ends in
 /// `$default$` or one of dotty's unique separators and a number, and if read from TASTy, its name
@@ -70,7 +74,8 @@ pub fn local_name(u: &Universe, s: SymbolId) -> Name {
 
 /// Name `name` as a default getter's or a unique name, the name it is derived from also one
 /// unless that is dotty's synthetic parameter `x$N`, a simple name; `$N$` the unique name of
-/// nothing (dotty's `UniqueName.mkString`).
+/// nothing (dotty's `UniqueName.mkString`); `evidence$N`, `ev$N` and `_$N` of their kinds only
+/// without a prefix.
 fn derived_name(name: &str) -> Option<Name> {
     if let Some(n) = name.strip_prefix('$').and_then(|n| n.strip_suffix('$'))
         && let Ok(num) = n.parse::<u32>()
@@ -85,7 +90,11 @@ fn derived_name(name: &str) -> Option<Name> {
     {
         return Some(Name::DefaultGetter(utf8(method), num - 1));
     }
-    let sep = UNIQUE_SEPARATORS.iter().find(|&&sep| digits.ends_with(sep))?;
+    let sep = UNIQUE_SEPARATORS.iter().find(|&&sep| {
+        digits
+            .strip_suffix(sep)
+            .is_some_and(|under| under.is_empty() || !UNPREFIXED_SEPARATORS.contains(&sep))
+    })?;
     let under = &digits[..digits.len() - sep.len()];
     let synthetic = under.strip_prefix("x$").is_some_and(|n| n.parse::<u32>().is_ok());
     let inner = derived_name(under).filter(|_| !synthetic);
@@ -235,6 +244,10 @@ mod tests {
             ("x$given1", Some(unique("x", "$given", 1))),
             ("ev$4", Some(unique("", "ev$", 4))),
             ("_$5", Some(unique("", "_$", 5))),
+            ("fileIndex$1", Some(unique("fileIndex", "$", 1))),
+            ("prev$2", Some(unique("prev", "$", 2))),
+            ("under_$3", Some(unique("under_", "$", 3))),
+            ("myevidence$1", Some(unique("myevidence", "$", 1))),
             ("$1$", Some(unique("", "$", 1))),
             ("x$1$2", Some(unique("x$1", "$", 2))),
             (

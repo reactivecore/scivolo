@@ -35,6 +35,11 @@ pub fn watch_sigint() -> Result<(), String> {
     Ok(())
 }
 
+/// Installs nothing: no fault signal arrives in portable mode.
+pub fn watch_faults() -> Result<(), String> {
+    Ok(())
+}
+
 /// Returns 0: no signal arrives in portable mode.
 pub fn take_sigint() -> u32 {
     0

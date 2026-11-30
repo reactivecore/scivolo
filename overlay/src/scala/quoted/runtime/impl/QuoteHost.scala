@@ -152,8 +152,15 @@ object QuoteHost {
 
   def quotedType(id: Int): Type[?] = new TypeImpl(id, expansion(), false)
 
-  /** Type `id` as a `TypeRepr`. */
-  def tpe(id: Int): Type[?] = new TypeImpl(id, expansion(), true)
+  /** Type `id` as a `TypeRepr`, the same object for the same number in an expansion. */
+  def tpe(id: Int): Type[?] = {
+    val running = expansion()
+    if (reprsOf != running) { reprs.clear(); reprsOf = running }
+    reprs.getOrElseUpdate(id, new TypeImpl(id, running, true))
+  }
+
+  private val reprs = scala.collection.mutable.HashMap.empty[Int, TypeImpl]
+  private var reprsOf = -1
 
   def exprId(e: Expr[?]): Int = e match {
     case e: ExprImpl if e.expansion == expansion() => e.id

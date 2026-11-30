@@ -101,7 +101,7 @@ impl Universe {
 
     /// Whether loaded file `file` holds JDK declarations.
     pub fn is_jdk_declaration_file(&self, file: FileId) -> bool {
-        self.files[file.0 as usize].path.starts_with(JDK_DECLARATIONS)
+        self.loaded(file).path.starts_with(JDK_DECLARATIONS)
     }
 
     /// Removes the terms and types `owner` declares named `name`.
@@ -118,7 +118,7 @@ impl Universe {
     /// Type `t` of a member of file `file` with its repeated parameters `Seq[T] @Repeated` made
     /// Java varargs, `Array[T] @Repeated`, if the file holds JDK declarations or is a JDK jar's.
     pub fn with_declared_varargs(&mut self, file: FileId, t: TypeId) -> TypeId {
-        let path = &self.files[file.0 as usize].path;
+        let path = &self.loaded(file).path;
         let jdk_jar = self.library.jar_of(path).is_some_and(|j| self.jdk_jars.contains(&j));
         if !path.starts_with(JDK_DECLARATIONS) && !jdk_jar {
             return t;
@@ -141,7 +141,7 @@ impl Universe {
     /// `static final` fields with a constant are.
     pub fn with_declared_constant(&mut self, sym: SymbolId, file: FileId, t: TypeId) -> TypeId {
         let s = self.symbol(sym);
-        let declared = self.files[file.0 as usize].path.starts_with(JDK_DECLARATIONS);
+        let declared = self.loaded(file).path.starts_with(JDK_DECLARATIONS);
         if !declared || s.kind != Kind::Val || !s.flags.has(FINAL) {
             return t;
         }

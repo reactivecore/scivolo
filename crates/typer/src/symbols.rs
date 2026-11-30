@@ -61,6 +61,12 @@ pub struct Syms {
     /// The type definitions whose type parameters are being completed, before they have an info
     /// (dotty's `completerTypeParams`).
     pub params_completing: Vec<SymbolId>,
+    /// The opaque types whose aliases were needed while their right-hand sides were typed
+    /// (dotty's opaque `LazyRef` of the class's self type forced early).
+    pub forced_opaques: Vec<SymbolId>,
+    /// The opaque types reported cyclic, each with the number of typed trees then: a reference
+    /// typed later is cyclic too.
+    pub cyclic_opaques: Vec<(SymbolId, usize)>,
     /// The type definitions entered but not typed yet.
     pub pending_types: FxHashMap<SymbolId, PendingType>,
     /// The span of the `@main` annotation of each method that has one; the universe keeps the

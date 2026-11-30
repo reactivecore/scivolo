@@ -79,7 +79,10 @@ impl Typer<'_> {
         let b = self.u.defn();
         let (any, nothing) = (b.any, b.nothing);
         let independent = |t: &mut Self, x| !t.refers_to(x, params);
-        let is = |t: &mut Self, x, c| t.u.class_symbol(x) == Some(c);
+        let is = |t: &mut Self, x, c| {
+            let d = t.u.dealias(x);
+            t.u.class_symbol(d) == Some(c) && t.u.sym_of(d).is_none_or(|s| t.u.is_class(s))
+        };
         let hi = match (is(self, hi, any), is(self, phi, any) || !independent(self, phi)) {
             (_, true) => hi,
             _ if hi == phi => hi,

@@ -32,7 +32,7 @@ impl Universe {
     pub fn class_origin(&self, c: SymbolId) -> Option<ClassOrigin> {
         let classes = self.java_classes.as_ref();
         if let Some((file, _)) = self.symbol(c).tree {
-            let path = &self.files[file.0 as usize].path;
+            let path = &self.loaded(file).path;
             let entry = self.library.jar_of(path)?;
             if classes.is_some_and(|j| !j.reads_jar(entry)) {
                 return Some(ClassOrigin::Jdk);

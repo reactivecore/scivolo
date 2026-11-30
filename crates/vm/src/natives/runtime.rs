@@ -33,8 +33,11 @@ pub fn extern_fn(name: &str) -> Option<NativeFn> {
             let entry = vm.world.member(owner, &format!("C{}{THREAD_ENTRY}", THREAD_ENTRY.len()));
             vm.global_value(entry)
         },
+        "scalanative_StackOverflowGuards_setup" => |_, _| {
+            super::ffi::watch_faults().map_err(crate::VmError::Unsupported)?;
+            Ok(0)
+        },
         "scalanative_setupCurrentThreadInfo"
-        | "scalanative_StackOverflowGuards_setup"
         | "scalanative_StackOverflowGuards_reset"
         | "scalanative_StackOverflowGuards_close"
         | "scalanative_StackOverflowGuards_size"

@@ -109,6 +109,7 @@ mod harden_unions;
 mod harmonize;
 mod ident_hint;
 mod idents;
+mod implicit_suppliers;
 mod implicits;
 mod import_alternatives;
 mod import_paths;
@@ -148,6 +149,7 @@ mod members;
 mod migrations;
 mod mismatch_context;
 mod mismatch_text;
+mod mismatch_views;
 mod named_args;
 mod named_tuple_from;
 mod named_tuple_patterns;
@@ -157,6 +159,7 @@ mod named_tuples;
 mod named_type_args;
 mod names;
 mod narrowing;
+mod new_abstract_type;
 mod new_type_args;
 mod no_inits;
 mod non_method_apply;
@@ -475,6 +478,9 @@ pub struct Typer<'a> {
     pub out_of_bounds: type_arg_bounds::OutOfBounds,
     /// The pending dynamic calls, by their placeholder trees.
     pub dynamic_calls: FxHashMap<TNodeId, dynamic::DynamicCall>,
+    /// The selections written in the source that the `qual.selectDynamic` and like selections of
+    /// dynamic calls stand for, by the latter.
+    pub dynamic_origins: FxHashMap<NodeId, NodeId>,
     /// The selections of structural methods not rewritten to `applyDynamic` calls yet.
     pub structural_selects: FxHashSet<TNodeId>,
     /// The ascriptions inserted for a conformance through opaque types lifted to `this`.
@@ -635,6 +641,7 @@ impl<'a> Typer<'a> {
             gadt: Default::default(),
             out_of_bounds: Default::default(),
             dynamic_calls: FxHashMap::default(),
+            dynamic_origins: FxHashMap::default(),
             structural_selects: FxHashSet::default(),
             opaque_ascriptions: FxHashSet::default(),
             dynamic_lhs: None,

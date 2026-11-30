@@ -36,6 +36,14 @@ impl Universe {
         printer.text(t, GLOBAL)
     }
 
+    /// Shows type `t` as dotty's error messages do: as `show_user`, packages by their full names
+    /// (`scala.util.boundary.Label[Int]`).
+    pub fn show_message(&mut self, t: TypeId) -> String {
+        let mut printer = Printer::new(self);
+        printer.full_packages = true;
+        printer.text(t, GLOBAL)
+    }
+
     /// The definition of `s` as the REPL shows it: `def f(x: Int): Int`, `val x: Int`,
     /// `type T = Int`, `class C`.
     pub fn show_def(&mut self, s: SymbolId) -> String {
@@ -75,6 +83,8 @@ pub struct Printer<'u> {
     pub binders: Vec<(Binder, Vec<NameId>)>,
     /// Whether the classes and types of Scala 2 libraries show by their full names.
     pub scala2_full: bool,
+    /// Whether packages show by their full names (`scala.util`), not through omitted owners.
+    pub full_packages: bool,
 }
 
 /// `text` in parentheses if its precedence `own` is below the context's `prec`.
@@ -93,7 +103,16 @@ pub fn simple(name: &str) -> &str {
 impl<'u> Printer<'u> {
     fn new(u: &'u mut Universe) -> Self {
         let bare = prefix::bare_classes(u);
-        Printer { u, bare, binders: Vec::new(), scala2_full: false }
+        Printer { u, bare, binders: Vec::new(), scala2_full: false, full_packages: false }
+    }
+
+    /// The path of package `full`: through its owners, by its full name under `full_packages`.
+    pub fn package(&self, full: &str) -> prefix::Path {
+        let path = prefix::package_path(full);
+        match self.full_packages {
+            true => prefix::Path { shown: path.full.clone(), full: path.full },
+            false => path,
+        }
     }
 
     /// Type `t` in a context of precedence `prec`.
