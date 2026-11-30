@@ -67,6 +67,7 @@ pub fn implement(l: &mut Lower, td: TNodeId, class: SymbolId, classes: &[TNodeId
         let result = result_type(l, class, outer, prefix);
         let name = outer_accessor_name(l, m);
         let sym = l.u.define(symbol(&name, Kind::Def, class, Flags::default().with(FINAL)));
+        l.unexpanded.insert(sym, names::nme::OUTER.to_owned());
         let info = method_type(l, result);
         l.u.set_info(sym, info);
         if let Some(&t) = classes.iter().find(|&&t| l.tpd.sym(t) == Some(m)) {

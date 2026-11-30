@@ -556,4 +556,9 @@ pub const PROGRAMS: &[Program] = &[
         "localctors",
         "secondary constructors of local classes capturing values, calling local methods, hoisted arguments",
     ),
+    program(
+        "outertypetests",
+        "outertypetests",
+        "type tests of paths through enclosing instances, from nested, local and anonymous classes, objects and traits",
+    ),
 ];
