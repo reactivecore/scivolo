@@ -88,13 +88,14 @@ impl Vm {
     fn await_module(&mut self, name: GlobalId) -> Flow<()> {
         let me = self.threads.sched.current;
         let mut before = None;
-        while let Some((owner, waiters)) = self.threads.initializing.get_mut(&name) {
-            if *owner == me {
-                break;
-            }
-            waiters.push(me);
-            if before.is_none() {
-                before = Some(self.set_thread_state("Waiting")?);
+        loop {
+            match self.threads.initializing.get_mut(&name) {
+                Some((owner, waiters)) if *owner != me && before.is_some() => waiters.push(me),
+                Some((owner, _)) if *owner != me => {
+                    before = Some(self.set_thread_state("Waiting")?);
+                    continue;
+                }
+                _ => break,
             }
             if !self.block(crate::threads::Wait::Monitor, None) {
                 break;

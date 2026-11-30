@@ -47,7 +47,9 @@ four more: the read-only-file cases, because the CI container runs as root.
 
 `scripts/sn-tests.sh` leaves out `native/src/test/scala-3.9+` (`SafeZoneTest`, 10 tests): it needs
 the `SafeZone` object of nativelib's `scala-3.9+` sources, which the published nativelib jar,
-built with Scala 3.3, lacks.
+built with Scala 3.3, lacks. With `just lib-jar nativelib`'s jar, which has it, the tests would
+still fail: the VM binds no `scalanative_zone_*` C functions and allocates `new (zone) T` on the
+heap.
 
 With the scalalib jar `just lib-jar scalalib` builds in place of the published one
 (`just lib-jar-report scalalib`), every test passes, fails and skips as above. That jar holds
