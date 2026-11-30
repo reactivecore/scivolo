@@ -612,4 +612,14 @@ pub const PROGRAMS: &[Program] = &[
         "patterntypecases",
         "case bodies typed by type variables bounded by the types their pattern binds",
     ),
+    program(
+        "aliasedtypequotes",
+        "aliasedtypequotes",
+        "type quotes of aliases of types of level 0 take the tags of the aliased types",
+    ),
+    program(
+        "longforcomprehensions",
+        "longforcomprehensions",
+        "for comprehensions of 17 generators",
+    ),
 ];

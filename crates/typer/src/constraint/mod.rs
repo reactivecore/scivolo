@@ -70,7 +70,7 @@ pub struct Constraint {
 }
 
 /// How many satisfiability checks may be in progress at once; deeper ones fail.
-const MAX_CHECKS: u32 = 8;
+const MAX_CHECKS: u32 = 32;
 
 /// The refusal of a unit in which a satisfiability check failed for being nested too deeply.
 pub const CHECKS_TOO_DEEP: &str = "type variable bounds propagated too deeply";
