@@ -61,26 +61,6 @@ impl Typer<'_> {
             }
         }
     }
-
-    /// Reports the errors of dotty's `RefChecks` noted while typing, which dotty reports only if
-    /// typing reported none.
-    pub fn report_refchecks_errors(&mut self) {
-        for (at, msg) in std::mem::take(&mut self.refchecks_errors) {
-            self.error_at(at, msg);
-        }
-    }
-
-    /// Takes the `RefChecks` errors noted from the `noted`-th on, and reports them if no error was
-    /// reported from diagnostic `reported` on, as after typing the code of `typeChecks`.
-    pub fn report_refchecks_errors_since(&mut self, noted: usize, reported: usize) {
-        let noted: Vec<_> = self.refchecks_errors.drain(noted..).collect();
-        if self.diags.items[reported..].iter().any(|d| d.level == syntax::diag::Level::Error) {
-            return;
-        }
-        for (at, msg) in noted {
-            self.error_at(at, msg);
-        }
-    }
 }
 
 impl OverrideChecks {

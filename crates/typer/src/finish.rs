@@ -48,15 +48,18 @@ impl Units {
         }
         typer.renumber_uniques();
         self.note(&mut typer);
-        if let Some(root) = self.kept_root(&mut typer, typed, files) {
+        let typed_diags = typer.diags.items.len();
+        if !typer.diags.has_errors()
+            && let Some(root) = self.kept_root(&mut typer, typed, files)
+        {
             typer.check_variances(root);
             typer.check_applied_types(root);
             self.note(&mut typer);
         }
+        typer.report_post_typer_errors(typed_diags);
         let expanded = (!self.typer_only).then(|| self.expand(&mut typer, (typed, files), &mut pickles));
-        if !typer.diags.has_errors() {
-            typer.report_refchecks_errors();
-        }
+        typer.report_post_typer_errors(typed_diags);
+        typer.report_refchecks_errors();
         if let Some(root) = self.kept_root(&mut typer, typed, files) {
             typer.check_macro_annotated();
             typer.check_forward_refs(root);
