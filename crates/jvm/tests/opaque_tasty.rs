@@ -13,7 +13,7 @@ const REFUSED: [(&str, &str); 19] = [
     ("val x = summon[O.F[Int] =:= List[Int]]", "no implicit argument"),
     ("val x: R[O.F[String]] = \"\"", "match type"),
     ("val x = O.mkF.head", "member"),
-    ("val x: List[Int] = O.mkB", "adaptation"),
+    ("val x: List[Int] = O.mkB", "Found:    lib.O.B[Int]\nRequired: List[Int]"),
     ("val x = new TF { def f(x: List[Int]) = 1 }", "unimplemented member"),
     ("val x = new TI { def f(x: PF.FB[Int]) = 1 }", "unimplemented member"),
     ("class C extends O.F[Int]", "parent that is not a class type"),

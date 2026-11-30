@@ -8,6 +8,9 @@ use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 /// The classes whose members dotty's selection finds otherwise or tries further.
 const SPECIAL_SITES: [&str; 5] =
     ["scala.Dynamic", "scala.Selectable", crate::defn::TUPLE, "scala.Nothing", "scala.Null"];
+/// The longest text of a type dotty's printer surely keeps on one line: its page width of 80
+/// less a margin.
+pub const MAX_ONE_LINE: usize = 70;
 
 impl Typer<'_> {
     /// The class of the members of `qual_tpe` and its widened type, if a class type whose members
@@ -60,6 +63,50 @@ impl Typer<'_> {
                 Kind::Package => {
                     return o == self.u.root() || is_jdk_full_name(&self.u.full_name(sym), &text);
                 }
+                Kind::Class if s.flags.has(OBJECT) => owner = s.owner,
+                _ => return false,
+            }
+        }
+        false
+    }
+
+    /// `t` as dotty's messages show it with `show_message`, if each part of it is concrete and
+    /// a class or type in a package or through objects from one, and it is not a singleton.
+    pub fn message_text(&mut self, t: TypeId) -> Option<String> {
+        if matches!(self.u.ty(t), Type::This(_) | Type::TermRef(..)) || self.term_symbol(t).is_some() {
+            return None;
+        }
+        for part in self.type_parts(t) {
+            let singleton = matches!(self.u.ty(part), Type::Constant(..) | Type::Str(_));
+            let combined = matches!(self.u.ty(part), Type::And(..) | Type::Or(..));
+            if singleton || !combined && !is_concrete_part(self.u, part) || !self.statically_named(part) {
+                return None;
+            }
+        }
+        let text = self.u.show_message(t);
+        let plain = !text.replace("?=>", "").contains(['<', '?']);
+        (plain && text.len() <= MAX_ONE_LINE).then_some(text)
+    }
+
+    /// Whether type reference `part` is to a class or type owned by a package or through objects
+    /// by one, or to another symbol.
+    fn statically_named(&mut self, part: TypeId) -> bool {
+        let sym = match *self.u.ty(part) {
+            Type::Sym(_, s) => s,
+            Type::TypeRef(p, n) => match self.u.resolve(p, n, true) {
+                Some(s) => s,
+                None => return false,
+            },
+            _ => return true,
+        };
+        if !matches!(self.u.symbol(sym).kind, Kind::Class | Kind::Type) {
+            return true;
+        }
+        let mut owner = self.u.symbol(sym).owner;
+        while let Some(o) = owner {
+            let s = self.u.symbol(o);
+            match s.kind {
+                Kind::Package => return true,
                 Kind::Class if s.flags.has(OBJECT) => owner = s.owner,
                 _ => return false,
             }

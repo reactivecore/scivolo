@@ -14,7 +14,10 @@ mod tupled_functions;
 mod type_tests;
 
 use crate::ctx::{Ctx, Mode};
-use crate::defn::{CAN_EQUAL, CLASS_TAG, MANIFEST, OPT_MANIFEST, TUPLED_FUNCTION, TYPE_TEST, VALUE_OF};
+use crate::defn::{
+    CAN_EQUAL, CLASS_TAG, MANIFEST, MIRROR, MIRROR_PRODUCT, MIRROR_SUM, OPT_MANIFEST, TUPLED_FUNCTION,
+    TYPE_TEST, VALUE_OF,
+};
 use crate::tpd::{TNodeId, Tree as T};
 use crate::typer::Typer;
 use crate::typer::constants::of_type;
@@ -24,6 +27,22 @@ use names::nme;
 use syntax::ast::constant::Constant as C;
 use syntax::ast::{NodeId, Span, Tree};
 use tasty::{SymbolId, Type, TypeId};
+
+/// The classes whose instances dotty's `Synthesizer` makes (its `specialHandlers`).
+pub const SYNTHESIZED: &[&str] = &[
+    CLASS_TAG,
+    TYPE_TEST,
+    CAN_EQUAL,
+    VALUE_OF,
+    TUPLED_FUNCTION,
+    MIRROR,
+    MIRROR_PRODUCT,
+    MIRROR_SUM,
+    MANIFEST,
+    OPT_MANIFEST,
+    "scala.Singleton",
+    "scala.Precise",
+];
 
 /// Makes one implicit argument the compiler synthesizes instead of finding it (dotty's
 /// `Synthesizer`).

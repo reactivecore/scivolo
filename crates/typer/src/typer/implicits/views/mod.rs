@@ -4,6 +4,7 @@
 //   compiler/src/dotty/tools/dotc/typer/ProtoTypes.scala
 
 mod call_views;
+mod closed_targets;
 mod conversions;
 mod extension_containers;
 mod extension_or_view;

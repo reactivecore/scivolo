@@ -1,7 +1,7 @@
 //! Whether dotty types a tree with the expected type the typer adapts it to and reports a mismatch
 //! with no retry: the trees from the unit's or `typeChecks` code's root down to it are definitions,
-//! right-hand sides, blocks, branches, closure bodies, local assignments, or arguments of a method
-//! neither overloaded nor polymorphic whose qualifier no view may convert.
+//! right-hand sides, blocks, branches, closure bodies, assignments to a variable by its name, or
+//! arguments of a method neither overloaded nor polymorphic whose qualifier no view may convert.
 
 use super::Typer;
 use crate::ctx::Ctx;
@@ -50,7 +50,7 @@ impl Typer<'_> {
                 };
                 expr == child && plain
             }
-            Tree::Assign { lhs, rhs } => rhs == child && self.is_local_var(lhs, ctx),
+            Tree::Assign { lhs, rhs } => rhs == child && self.is_var(lhs, ctx),
             Tree::Apply { fun, args } => {
                 let plain =
                     |a: &NodeId| !matches!(self.ast.tree(*a), Tree::NamedArg { .. } | Tree::Typed { .. });
@@ -62,14 +62,13 @@ impl Typer<'_> {
         }
     }
 
-    /// Whether `lhs` is a local variable.
-    fn is_local_var(&mut self, lhs: NodeId, ctx: Ctx) -> bool {
+    /// Whether `lhs` names a variable, local or the only member of its name.
+    fn is_var(&mut self, lhs: NodeId, ctx: Ctx) -> bool {
         let Tree::Ident { name } = *self.ast.tree(lhs) else { return false };
         let text = self.text(name.name).to_owned();
         let Some(s) = self.only_ref(&text, false, ctx) else { return false };
         let sym = self.u.symbol(s);
-        let local = sym.owner.is_some_and(|o| self.u.symbol(o).kind.is_term());
-        sym.kind == Kind::Val && sym.flags.has(MUTABLE) && local && self.type_is_settled(s)
+        sym.kind == Kind::Val && sym.flags.has(MUTABLE) && self.type_is_settled(s)
     }
 
     /// Whether `fun` applied to `args` calls a method of one parameter list that dotty finds as
