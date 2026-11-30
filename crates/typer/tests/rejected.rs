@@ -2423,3 +2423,22 @@ fn wildcards_in_opaque_types_being_defined_are_not_wildcard_errors() {
     let got = outcome("object O:\n  opaque type L[X] = List[L[?]]\n");
     assert!(got.as_ref().is_err_and(|e| !e.contains("no wildcard")), "{got:?}");
 }
+
+#[test]
+fn overloads_applied_to_type_arguments_are_chosen_by_untupled_arguments() {
+    check(
+        &[(
+            "object M:
+  def f[T](x: (Int, Int)): Int = x._1 + x._2
+  def f[T](x: String): Int = x.length
+def use = M.f[Int](1, 2)\n",
+            "unsupported no alternative with that many arguments",
+        )],
+        &["object M:
+  def create[T](using n: Int)(m: String, a: Int): Int =
+    create[T](m, a, List(m))
+  def create[T](using n: Int)(m: String, a: Int, ps: List[String]): Int =
+    m.length + a + ps.size + n
+def use(using Int) = M.create[String](\"ab\", 1)\n"],
+    );
+}

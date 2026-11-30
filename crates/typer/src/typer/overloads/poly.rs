@@ -47,7 +47,9 @@ impl Resolution {
 
         let saved = t.mapped_targs.replace((fitting.clone(), targs));
         let chosen = match t.poly_protos[poly].pt {
-            pt @ (Pt::Fun(_) | Pt::Any | Pt::Type(_)) => Resolution { pt, ..self }.choose(t, &fitting),
+            pt @ (Pt::Fun(_) | Pt::Any | Pt::Type(_)) => {
+                Resolution { pt, tupling: false, ..self }.choose(t, &fitting)
+            }
             Pt::PolyFun(outer) => self.poly_matched(t, &fitting, outer).map_err(Unchosen::from),
             Pt::AnyFunction => Err(MISS.into()),
         };
