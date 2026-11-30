@@ -587,4 +587,9 @@ pub const PROGRAMS: &[Program] = &[
         "superargclasses",
         "classes in super call arguments are enclosed by the constructor's class",
     ),
+    program(
+        "anykindclassargs",
+        "anykindclassargs",
+        "class type constructors as arguments of AnyKind-bounded type parameters",
+    ),
 ];

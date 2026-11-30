@@ -173,6 +173,7 @@ mod overloads;
 mod overrides;
 mod package_members;
 mod param_bounds;
+mod param_kinds;
 mod param_substitution;
 mod param_vars;
 mod parent_refinements;
