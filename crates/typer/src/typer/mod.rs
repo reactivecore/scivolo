@@ -434,6 +434,8 @@ pub struct Typer<'a> {
     pub expansion_errors: Vec<(Span, String)>,
     /// How many constructs outside the subset were reported.
     reports: u32,
+    /// If set, the refusals of checks dotty makes in `RefChecks`, which wait for `PrepJSInterop`.
+    pub late_refusals: Option<Vec<(Span, String)>>,
     /// `method_info`'s results in universe generation `.0`.
     method_infos: (u64, FxHashMap<tasty::TypeId, Option<tasty::TypeId>>),
     /// What a completion request records while typing.
@@ -614,6 +616,7 @@ impl<'a> Typer<'a> {
             checked_code: None,
             expansion_errors: Vec::new(),
             reports: 0,
+            late_refusals: None,
             method_infos: Default::default(),
             probe: None,
             inline_defs: FxHashMap::default(),

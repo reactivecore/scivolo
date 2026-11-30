@@ -62,6 +62,7 @@ impl Units {
             diags: typer.diags,
             pickles: Vec::new(),
             dependencies: Default::default(),
+            late_refusal: None,
         })
     }
 }

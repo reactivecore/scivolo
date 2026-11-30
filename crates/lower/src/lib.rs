@@ -315,11 +315,37 @@ pub fn lower_trees<R>(
     (sources, cfgs): (Sources, &[Config]),
     (backend, generate): (Backend, impl FnOnce(&mut Lower, TNodeId) -> Result<R>),
 ) -> Result<R> {
+    lower_trees_after_prep(
+        u,
+        (tpd, warnings),
+        (root, None),
+        (names, fresh),
+        (sources, cfgs),
+        (backend, generate),
+    )
+}
+
+/// Runs `lower_trees`, refused at `late`, a refusal the typer let wait, unless `PrepJSInterop`
+/// reports errors first.
+pub fn lower_trees_after_prep<R>(
+    u: &mut Universe,
+    (tpd, warnings): (&mut Tpd, &mut Diagnostics),
+    (root, late): (TNodeId, Option<(Span, String)>),
+    (names, fresh): (&mut Names, &mut FreshNames),
+    (sources, cfgs): (Sources, &[Config]),
+    (backend, generate): (Backend, impl FnOnce(&mut Lower, TNodeId) -> Result<R>),
+) -> Result<R> {
     let rules = file_match_type_rules(cfgs);
     let outer = std::mem::replace(&mut u.match_type_rules, rules);
     let outer_view = u.set_view(tasty::SymbolView::Lowering);
-    let lowered =
-        lower_with_rules(u, (tpd, warnings), root, (names, fresh), (sources, cfgs), (backend, generate));
+    let lowered = lower_with_rules(
+        u,
+        (tpd, warnings),
+        (root, late),
+        (names, fresh),
+        (sources, cfgs),
+        (backend, generate),
+    );
     u.set_view(outer_view);
     u.match_type_rules = outer;
     lowered
@@ -339,7 +365,7 @@ fn file_match_type_rules(cfgs: &[Config]) -> tasty::MatchTypeRules {
 fn lower_with_rules<R>(
     u: &mut Universe,
     (tpd, warnings): (&mut Tpd, &mut Diagnostics),
-    root: TNodeId,
+    (root, late): (TNodeId, Option<(Span, String)>),
     (names, fresh): (&mut Names, &mut FreshNames),
     (sources, cfgs): (Sources, &[Config]),
     (backend, generate): (Backend, impl FnOnce(&mut Lower, TNodeId) -> Result<R>),
@@ -357,7 +383,9 @@ fn lower_with_rules<R>(
         Backend::Js => phases::prep_js_interop::check(&mut l, root),
         _ => Ok(()),
     };
+    let late = late.map_or(Ok(()), |(at, what)| unsupported(at, what));
     let out = prep
+        .and(late)
         .and_then(|()| codegen::annotations::check_annotations(&mut l, root))
         .and_then(|()| phases::run(&mut l, root))
         .and_then(|()| generate(&mut l, root));

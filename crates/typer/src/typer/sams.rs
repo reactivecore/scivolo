@@ -4,7 +4,7 @@
 
 use super::Typer;
 use names::nme;
-use tasty::tags::{ABSTRACT, FINAL, PRIVATE, SEALED, TRAIT};
+use tasty::tags::{FINAL, PRIVATE, SEALED, TRAIT};
 use tasty::{Binding, Kind, SymbolId, Type, TypeId};
 
 /// A single abstract method type: the method's parameter and result types, the base type of its
@@ -86,11 +86,11 @@ impl Typer<'_> {
         self.u.is_java_defined(c) && self.u.has_repeated_param(method)
     }
 
-    /// The single abstract method of class `c`, a trait or abstract class neither final nor
-    /// sealed; `apply` of `PartialFunction`.
+    /// The single abstract method of class `c`, neither final nor sealed, also of a concrete class
+    /// that leaves it unimplemented (dotty's `samClass`); `apply` of `PartialFunction`.
     pub fn sam_method(&mut self, c: SymbolId) -> Option<SymbolId> {
         let flags = self.u.symbol(c).flags;
-        if !(flags.has(TRAIT) || flags.has(ABSTRACT)) || flags.has(FINAL) || flags.has(SEALED) {
+        if flags.has(FINAL) || flags.has(SEALED) {
             return None;
         }
         if self.is_partial_function_class(c) {

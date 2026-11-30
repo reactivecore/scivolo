@@ -73,6 +73,7 @@ impl Units {
         typer.file_cfgs = units.iter().map(|unit| unit.cfg).collect();
         typer.file_names = self.source_names.clone();
         typer.macros = macros.map(|m| m as &mut dyn Macros);
+        typer.late_refusals = self.late_refusals.then(Vec::new);
         let ctx = Ctx::root(&mut typer);
         for (file, roots) in file_roots.iter().enumerate() {
             typer.enter_file(file);

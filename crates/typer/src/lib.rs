@@ -61,6 +61,9 @@ pub struct Typed {
     pub diags: Diagnostics,
     pub pickles: Vec<pickle::Pickled>,
     pub dependencies: sbt::Dependencies,
+    /// The first refusal of a check dotty makes after `PrepJSInterop`, if `Units::late_refusals`
+    /// let it wait: the unit is refused unless `PrepJSInterop` reports errors.
+    pub late_refusal: Option<(Span, String)>,
 }
 
 /// Types the desugared unit `root` of `ast`, parsed with options `cfg`, defining its symbols in
@@ -95,6 +98,9 @@ pub struct Units {
     pub unpickled: Option<Vec<(Span, String)>>,
     /// Whether the dependencies sbt's Zinc reads of the next unit's classes are extracted.
     pub zinc_dependencies: bool,
+    /// Whether the refusals of checks dotty makes after `PrepJSInterop` wait in
+    /// `Typed::late_refusal` (Scala.js).
+    pub late_refusals: bool,
     /// Where and why the last unit was refused, the first refusal first: at most one per file and
     /// stage, and per definition the inline calls of which do not expand.
     pub refused: Vec<(Span, String)>,
@@ -145,6 +151,7 @@ impl Units {
         let mut typer = Typer::new(u, (ast, root), (names, fresh), cfg, &mut self.syms)
             .map_err(|what| Fallback::Unsupported { at: Span::NONE, what })?;
         typer.macros = macros.map(|m| m as &mut dyn Macros);
+        typer.late_refusals = self.late_refusals.then(Vec::new);
         let ctx = Ctx::root(&mut typer);
         let typed = typer.typed(root, typer::Pt::Any, ctx);
         self.finish(typer, typed, &[typed])
