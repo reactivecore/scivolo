@@ -112,6 +112,11 @@ pub const PROGRAMS: &[Program] = &[
         "jdk members, access and closure types where javalib's classes differ from the jdk's",
     ),
     program(
+        "ctorlocalclasses",
+        "ctorlocalclasses",
+        "classes in initializers of fields made constructor locals have no enclosing method",
+    ),
+    program(
         "inlineprivateparams",
         "inlineprivateparams",
         "inline expansions skip constructor parameters of subclasses",

@@ -188,6 +188,9 @@ pub struct Lower<'a> {
     super_args: FxHashMap<SymbolId, SymbolId>,
     /// The `apply` methods whose bodies `SpecializeFunctions` moved to specialized ones.
     moved_to_specialized: FxHashSet<SymbolId>,
+    /// The owner of each field made a local of its class's constructor, and of each symbol
+    /// declared in such a field, before.
+    owners_before_constructors: FxHashMap<SymbolId, SymbolId>,
     /// The names of the field and `$lzyINIT` method of each lazy value a class gets from a trait
     /// member, by class and member.
     mixed_in_lazy_names: FxHashMap<(SymbolId, SymbolId), (String, String)>,
@@ -450,6 +453,7 @@ impl<'a> Lower<'a> {
             mixed_from: FxHashMap::default(),
             specialized: FxHashSet::default(),
             moved_to_specialized: FxHashSet::default(),
+            owners_before_constructors: FxHashMap::default(),
             super_args: FxHashMap::default(),
             mixed_in_lazy_names: FxHashMap::default(),
             forwarded: FxHashMap::default(),
@@ -632,6 +636,12 @@ impl<'a> Lower<'a> {
     /// Whether `apply` method `m` had its body moved to a specialized `apply$mc…$sp`.
     pub fn is_moved_to_specialized(&self, m: SymbolId) -> bool {
         self.moved_to_specialized.contains(&m)
+    }
+
+    /// Gives the owner `s` had before it became a local of a constructor, as a `private val` only
+    /// its constructor reads and the classes its initializer defines (dotty's `originalOwner`).
+    pub fn owner_before_constructors(&self, s: SymbolId) -> Option<SymbolId> {
+        self.owners_before_constructors.get(&s).copied()
     }
 
     /// The method local function `f` became when `LambdaLift` lifted it, else `f`.

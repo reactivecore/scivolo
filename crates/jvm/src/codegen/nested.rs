@@ -122,9 +122,11 @@ impl Gen<'_, '_> {
 
     /// The method local class `c` is defined in, the getter of a field or the accessor of a local
     /// lazy value whose initializer defines it, the constructor of a super call argument defining
-    /// it, if any; none for an `apply` whose body moved to a specialized one.
+    /// it, if any; none for an `apply` whose body moved to a specialized one or a field made a
+    /// local of the constructor, seen at its owner before.
     fn enclosing_method(&self, c: SymbolId) -> Option<SymbolId> {
-        let mut s = self.l.original_owner(c)?;
+        let initial_owner = |s| self.l.owner_before_constructors(s).or_else(|| self.l.original_owner(s));
+        let mut s = initial_owner(c)?;
         loop {
             if let Some(accessor) = self.l.local_lazy_accessor(s) {
                 return Some(self.l.lifted_method(accessor));
@@ -148,7 +150,7 @@ impl Gen<'_, '_> {
                     return Some(s);
                 }
                 Kind::Def if let Some(accessor) = self.l.lazy_accessor_of(s) => return Some(accessor),
-                _ => s = self.l.original_owner(s)?,
+                _ => s = initial_owner(s)?,
             }
         }
     }
