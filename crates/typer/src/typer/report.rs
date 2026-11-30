@@ -2,7 +2,7 @@
 
 use super::Typer;
 use super::implicits::{CANDIDATE_OUTSIDE, NESTED_OUTSIDE};
-use super::overloads::{AMBIGUOUS, NO_APPLICABLE, NO_SIZE};
+use super::overloads::{NO_APPLICABLE, NO_SIZE};
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::{NodeId, Span, TName};
 use syntax::config::{Migration, Severity};
@@ -16,8 +16,7 @@ pub const MISSING_ARGUMENT: &str = "missing argument";
 /// The refusal of a call with more positional arguments than parameters.
 pub const WRONG_ARITY: &str = "wrong arity";
 /// The refusals that stand for an error dotty reports too, failing a call it tries.
-pub const TRIAL_FAILURES: [&str; 6] =
-    [NO_APPLICABLE, NO_SIZE, AMBIGUOUS, MISMATCH, MISSING_ARGUMENT, WRONG_ARITY];
+pub const TRIAL_FAILURES: [&str; 5] = [NO_APPLICABLE, NO_SIZE, MISMATCH, MISSING_ARGUMENT, WRONG_ARITY];
 
 /// The refusal recorded at a point and the first refusal of the code of `typeChecks` then.
 #[derive(Clone, PartialEq)]
