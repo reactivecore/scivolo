@@ -1,5 +1,6 @@
 //! The standard names of Scala members (dotty's `StdNames`) and the names the compiler builds
 //! from other names (dotty's `NameKinds`).
 
+pub mod java_chars;
 pub mod name_kinds;
 pub mod nme;

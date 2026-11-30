@@ -83,7 +83,11 @@ pub fn compile_with(
     typed.diags.preceded_by(&parsed);
     let sources = (Sources::one(source), cfg);
     let trees = (&mut typed.tpd, &mut typed.diags);
-    let files = lower_sources(u, trees, typed.root, (p.s.names, &mut p.fresh), sources).map_err(|e| {
+    let lowered = lower_sources(u, trees, typed.root, (p.s.names, &mut p.fresh), sources);
+    if typed.diags.has_errors() {
+        return Err(Refusal { diags: typed.diags, ..Refusal::new("type errors".into()) });
+    }
+    let files = lowered.map_err(|e| {
         let what = format!("the lowering does not support {}{}", e.what, at_point(source, e.at));
         Refusal { warnings: crate::attributed::warnings_of(&typed.diags), ..Refusal::new(what) }
     })?;

@@ -20,10 +20,10 @@ fn lowered(uses: &str, class: &str) -> Option<Result<String, String>> {
     let mut u = Universe::open(&jars).unwrap();
     let source = SourceFile::new("cell.scala", format!("{CELL}{uses}"));
     let files = match lower::compile_with(&mut u, &source, Config::from_options(&[]), None) {
-        Ok((_, diags)) if diags.has_errors() => {
-            return Some(Err(diags.items.iter().map(|d| d.message.clone()).collect::<Vec<_>>().join("\n")));
-        }
         Ok((files, _)) => files,
+        Err(r) if r.diags.has_errors() => {
+            return Some(Err(r.diags.items.iter().map(|d| d.message.clone()).collect::<Vec<_>>().join("\n")));
+        }
         Err(r) => return Some(Err(r.what)),
     };
     let file = files.iter().find(|f| f.name == class).unwrap_or_else(|| panic!("{class} missing"));

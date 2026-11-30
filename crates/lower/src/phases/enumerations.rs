@@ -34,7 +34,11 @@ pub fn transform(l: &mut Lower, td: TNodeId) -> Result<()> {
             return unsupported(l.tpd.span(rhs), "Enumeration values outside their Enumeration");
         }
         let tpe = l.tpd.tpe(rhs);
-        let default = l.u.symbol(field).name.clone();
+        let name_of_field = &l.u.symbol(field).name;
+        let default = match l.backend {
+            crate::Backend::Js => tasty::encode(name_of_field),
+            _ => name_of_field.clone(),
+        };
         let start = match l.tpd.span(tpt) {
             s if s.exists() => s.end_pos(),
             _ => l.tpd.span(rhs).start_pos(),
