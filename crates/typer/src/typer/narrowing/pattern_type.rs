@@ -71,10 +71,12 @@ fn dealias_drop_non_module_refs(t: &mut Typer, scrut: TypeId) -> TypeId {
     }
 }
 
-/// The class of `t` (dotty's `classSymbol`).
+/// The class of `t`, completed (dotty's `classSymbol`).
 pub fn class_of(t: &mut Typer, tpe: TypeId) -> Option<SymbolId> {
     let tpe = if t.is_singleton(tpe) { t.u.widen(tpe) } else { tpe };
-    t.u.class_symbol(tpe).filter(|&c| t.u.is_class(c))
+    let c = t.u.class_symbol(tpe).filter(|&c| t.u.is_class(c))?;
+    t.complete(c);
+    Some(c)
 }
 
 /// Whether the classes of `pat` and `scrut` may have a common instance (dotty's

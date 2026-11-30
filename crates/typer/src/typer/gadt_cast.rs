@@ -95,6 +95,21 @@ impl Typer<'_> {
         }
     }
 
+    /// Casts case body `body` to `pt` if it conforms to it only by the GADT bounds the case added
+    /// after `mark`, as `case f: AsFile => f.output` whose type avoiding `f` is `File` for a `T`
+    /// bounded below by `File` (dotty's `ensureConforms` in `typedCase`).
+    pub fn case_body_conforming(&mut self, body: TNodeId, pt: TypeId, mark: tasty::Mark) -> TNodeId {
+        let Some(changes) = self.u.gadt().changes_since(mark) else { return body };
+        let tpe = self.tpd.tpe(body);
+        self.u.gadt_mut().rollback(mark);
+        let conforms = self.conforms(tpe, pt);
+        self.u.gadt_mut().redo(changes);
+        match conforms {
+            true => body,
+            false => self.type_cast(body, pt),
+        }
+    }
+
     /// Applies `gadt_adapted` to a block's expression, as dotty adapts it while typing the
     /// block; to a closure as a whole.
     pub fn gadt_adapted_in(&mut self, tree: TNodeId, pt: TypeId) -> TNodeId {

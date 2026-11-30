@@ -129,6 +129,7 @@ impl Typer<'_> {
         self.gadt.case_level(self.u, level);
         let cctx = Ctx { level, mode: ctx.mode.without(Mode::INLINE_CASE), ..ctx };
         let first = self.gadt.bound.len();
+        let gadt_mark = self.u.gadt().mark();
         let pat = self.typed(pat, Pt::Type(selector), cctx.with_mode(ctx.mode.with(Mode::PATTERN)));
         if self.u.gadt().is_inexact() {
             return self
@@ -170,6 +171,12 @@ impl Typer<'_> {
         };
         let Some(body) = body else {
             return self.unsupported(id, "case type with pattern variables");
+        };
+        let body = match pt {
+            Pt::Type(p) if !matches!(self.u.ty(p), Type::Wildcard(_)) => {
+                self.case_body_conforming(body, p, gadt_mark)
+            }
+            _ => body,
         };
         let bound: Vec<SymbolId> = types.iter().map(|&(t, _)| t).collect();
         let body_type = self.tpd.tpe(body);
