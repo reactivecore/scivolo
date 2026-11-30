@@ -1,0 +1,15 @@
+package ctorlambdas
+
+class M:
+  var c = 0
+  def f(n: Int) =
+    def g(x: Int) = x + n
+    new AnyRef { List(1).foreach(x => c = g(x)) }
+
+class MatchType(val k: Int):
+  private var ctx: List[Int] = Nil
+
+  def reduced(scale: Int): List[Int] =
+    def info(x: Int): Int = x * scale + k
+    new AnyRef { List(1, 2).foreach(x => ctx = info(x) :: ctx) }
+    ctx

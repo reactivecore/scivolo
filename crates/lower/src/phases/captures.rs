@@ -27,19 +27,27 @@ enum Callee {
     Value(SymbolId),
 }
 
+/// A function of a class lifted before: the values it captures, the class it is an instance
+/// method of, if any.
+pub struct Lifted {
+    pub captured: Vec<SymbolId>,
+    pub home: Option<SymbolId>,
+}
+
 /// Sets the captured values and `this` of `functions` of `class`, whose methods have the bodies
 /// `roots`, local classes lifted into `class` if `in_class`, those of `pending` using values where
-/// they were defined and passed them where created. A function calling one of `capturing`, the
-/// local methods of enclosing classes with the values they capture, needs `this` (dotty's
-/// `narrowLogicOwner` of `markFree`) and takes the constructor parameters standing for them if it
-/// is in the constructor, else reads them from fields of `class`.
+/// they were defined and passed them where created. A function calling one of `lifted_before`,
+/// the local functions of enclosing classes, goes where that one goes if deeper (dotty's
+/// `computeLogicOwners`); it takes the constructor parameters standing for the values that one
+/// captures if it is in the constructor, else reads them from fields of `class` and needs `this`
+/// (dotty's `narrowLogicOwner` of `markFree`).
 pub fn dependencies(
     l: &mut Lower,
     functions: &mut [Function],
     class: SymbolId,
     roots: &[TNodeId],
     (in_class, pending): (bool, &Pending),
-    capturing: &FxHashMap<SymbolId, Vec<SymbolId>>,
+    lifted_before: &FxHashMap<SymbolId, Lifted>,
 ) -> Result<()> {
     let defs: FxHashMap<TNodeId, usize> = functions.iter().enumerate().map(|(i, f)| (f.def, i)).collect();
     let mut called = Vec::<(usize, Vec<Callee>)>::new();
@@ -91,11 +99,14 @@ pub fn dependencies(
                     add_call(&mut called, i, Callee::Function(j));
                     continue;
                 }
-                if let Some(values) = capturing.get(&s) {
-                    for p in ctor_params(l, &functions[i], class, values).unwrap_or_default() {
-                        mark_free(l, functions, p, i);
+                if let Some(callee) = lifted_before.get(&s) {
+                    match ctor_params(l, &functions[i], class, &callee.captured) {
+                        Some(params) => params.into_iter().for_each(|p| _ = mark_free(l, functions, p, i)),
+                        None => functions[i].this |= !callee.captured.is_empty(),
                     }
-                    functions[i].this = true;
+                    if let Some(home) = callee.home {
+                        _ = narrow_logic_owner(l, &mut functions[i], home);
+                    }
                     continue;
                 }
                 let owner = l.u.symbol(s).owner;

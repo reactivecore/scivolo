@@ -525,6 +525,28 @@ fn tuples_of_opaque_longs_are_specialized() {
     }
 }
 
+/// A lambda in the constructor of an anonymous class becomes a method of the top-level class:
+/// static, else an instance method where it calls a local method needing `this`.
+#[test]
+fn constructor_lambdas_of_anonymous_classes_lift_into_the_top_level_class() {
+    let out = compile("ctorlambdas");
+    let Some(m) = javap(&out, "ctorlambdas.M") else { return };
+    let expected = "public static final void \
+        ctorlambdas$M$$anon$1$$_$$lessinit$greater$$anonfun$1(ctorlambdas.M, int, int);";
+    assert!(m.contains(expected), "{expected} in\n{m}");
+    let Some(matches) = javap(&out, "ctorlambdas.MatchType") else { return };
+    for expected in [
+        "private scala.collection.immutable.List<java.lang.Object> ctx;",
+        "private final int info$1(int, int);",
+        "public final void \
+         ctorlambdas$MatchType$$anon$2$$_$$lessinit$greater$$anonfun$2(ctorlambdas.MatchType, int, int);",
+    ] {
+        assert!(matches.contains(expected), "{expected} in\n{matches}");
+    }
+    let Some(anon) = javap(&out, "ctorlambdas.MatchType$$anon$2") else { return };
+    assert!(!anon.contains("anonfun"), "{anon}");
+}
+
 #[test]
 fn raw_pointers_are_ordinary_classes() {
     let out = compile_with("rawtypes", &[&root().join(NATIVELIB)]);

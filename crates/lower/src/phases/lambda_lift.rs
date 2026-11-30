@@ -6,7 +6,7 @@
 //! narrowed into, of the class if it needs `this`, else static in the top-level class; closures
 //! and calls pass them.
 
-use super::captures::dependencies;
+use super::captures::{Lifted, dependencies};
 use super::lift_names::{Named, Pending, name_all};
 use super::lift_order::{append_in_order, class_path, class_stats, in_constructor, stat_key};
 use super::lifted::{Method, lift, methods};
@@ -71,11 +71,15 @@ struct Lifting {
 /// classes, naming them with the proxies and local classes of `pending`; the proxies are named
 /// first, those found by dotty's `computeFreeVars` and of `$adapted` methods last.
 pub fn transform(l: &mut Lower, classes: &[TNodeId], mut pending: Pending) -> Result<()> {
-    let (mut liftings, mut capturing) = (Vec::<Lifting>::new(), FxHashMap::default());
+    let (mut liftings, mut lifted_before) = (Vec::<Lifting>::new(), FxHashMap::default());
     for &td in classes {
-        let Some(c) = prepare(l, td, &pending, &capturing)? else { continue };
-        let captures = c.functions.iter().filter(|f| !f.captured.is_empty());
-        capturing.extend(captures.map(|f| (f.sym, f.captured.clone())));
+        let Some(c) = prepare(l, td, &pending, &lifted_before)? else { continue };
+        for f in &c.functions {
+            let home = f.instance(l).then(|| super::narrowed::home(l, c.class, f));
+            if !f.captured.is_empty() || home.is_some() {
+                lifted_before.insert(f.sym, Lifted { captured: f.captured.clone(), home });
+            }
+        }
         liftings.push(c);
     }
     let named: Vec<Named> = liftings
@@ -116,7 +120,7 @@ fn prepare(
     l: &mut Lower,
     td: TNodeId,
     pending: &Pending,
-    capturing: &FxHashMap<SymbolId, Vec<SymbolId>>,
+    lifted_before: &FxHashMap<SymbolId, Lifted>,
 ) -> Result<Option<Lifting>> {
     let class = l.tpd.sym(td).expect("a class definition's symbol");
     let Tree::TypeDef { rhs: template, .. } = *l.tpd.tree(td) else { unreachable!("a class definition") };
@@ -158,13 +162,14 @@ fn prepare(
         return Ok(None);
     }
     let owner = l.u.symbol(class).owner.expect("a class's owner");
-    let in_class =
-        is_static(l.u, class) && (l.u.is_module_class(class) || l.u.symbol(owner).kind != Kind::Package);
+    let in_class = is_static(l.u, class)
+        && super::narrowed::statically_nested(l, class)
+        && (l.u.is_module_class(class) || l.u.symbol(owner).kind != Kind::Package);
     for f in &mut functions {
         f.this = (!f.is_anonymous(l) || f.ctor) && in_class;
     }
     super::narrowed::narrow(l, class, &mut functions);
-    dependencies(l, &mut functions, class, &roots, (in_class, pending), capturing)?;
+    dependencies(l, &mut functions, class, &roots, (in_class, pending), lifted_before)?;
     for (i, f) in functions.iter_mut().enumerate() {
         f.this &= !in_static.contains(&i);
     }

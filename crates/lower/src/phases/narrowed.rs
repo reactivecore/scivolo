@@ -76,6 +76,13 @@ pub fn enclosing_instance(l: &Lower, class: SymbolId, o: SymbolId) -> bool {
     l.u.is_class(o) && !l.u.is_static_owner(o) && !l.local_classes.contains_key(&o) && encloses(l, o, class)
 }
 
+/// Whether `class` is in packages and objects only before lifting, not in a method, value or
+/// class (dotty's `isStatic` of a class).
+pub fn statically_nested(l: &Lower, class: SymbolId) -> bool {
+    let owners = std::iter::successors(original_owner(l, class), |&o| original_owner(l, o));
+    owners.take_while(|&o| l.u.symbol(o).kind != tasty::Kind::Package).all(|o| l.u.is_module_class(o))
+}
+
 /// Whether class `o` is `class` or encloses it before lifting.
 pub fn encloses(l: &Lower, o: SymbolId, class: SymbolId) -> bool {
     std::iter::successors(Some(class), |&s| original_owner(l, s)).any(|s| s == o)

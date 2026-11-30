@@ -272,3 +272,4 @@ negzeroarrays
 catchfinally
 fieldvarhandles
 outertypetests
+ctorlambdas
