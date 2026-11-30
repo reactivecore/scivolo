@@ -602,4 +602,9 @@ pub const PROGRAMS: &[Program] = &[
         "annotatedextractorargs",
         "annotations of an extractor's type arguments are typed as expressions",
     ),
+    program(
+        "topunionpatterns",
+        "topunionpatterns",
+        "type patterns against a union with an unbounded type parameter constrain no bound type",
+    ),
 ];

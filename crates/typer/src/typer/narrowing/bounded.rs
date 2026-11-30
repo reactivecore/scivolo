@@ -31,7 +31,7 @@ impl Narrowing {
             t.known_pattern_types.extend(syms);
             return tpe;
         }
-        if !pattern || syms.is_empty() || t.is_top(sel) {
+        if !pattern || syms.is_empty() || t.is_top(sel) || has_top_alternative(t, sel) {
             return tpe;
         }
         if related_alternatives(t, tpe, sel) > 1 {
@@ -123,6 +123,19 @@ fn nested_wildcards(t: &mut Typer, sel: TypeId) -> bool {
     let sel = t.dealiased(widened);
     let Some(args) = t.u.applied(sel).map(|(_, args)| args.to_vec()) else { return false };
     args.iter().any(|&a| t.u.bounds(a).is_some_and(|(lo, hi)| has_wildcard(t.u, lo) || has_wildcard(t.u, hi)))
+}
+
+/// Tells whether union `sel` has an alternative against which a pattern's type constrains none of
+/// its bound types (`is_top`), as `TV` in `TV | Box[T]`; dotty's `necessaryEither` then keeps no
+/// constraint of the other alternatives.
+fn has_top_alternative(t: &mut Typer, sel: TypeId) -> bool {
+    let sel = t.dealiased(sel);
+    match *t.u.ty(sel) {
+        Type::Or(a, b, _) => {
+            t.is_top(a) || t.is_top(b) || has_top_alternative(t, a) || has_top_alternative(t, b)
+        }
+        _ => false,
+    }
 }
 
 /// The number of alternatives of union `sel` whose class is a base class or a subclass of the
