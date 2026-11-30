@@ -114,7 +114,9 @@ impl<K: Hash + Eq + Clone, V: Clone> SharedMap<K, V> {
             Some(base) => base.clear(),
             None => self.base = Arc::default(),
         }
-        self.changed.clear();
+        if !self.changed.is_empty() {
+            self.changed = FxHashMap::default();
+        }
     }
 
     /// Keeps only the entries `keep` holds for.
@@ -169,11 +171,13 @@ impl<K: Hash + Eq + Clone, V: Clone> SharedMap<K, V> {
     #[inline]
     fn unique(&mut self) -> Option<&mut FxHashMap<K, V>> {
         let base = Arc::get_mut(&mut self.base)?;
-        for (k, v) in self.changed.drain() {
-            match v {
-                Some(v) => base.insert(k, v),
-                None => base.remove(&k),
-            };
+        if !self.changed.is_empty() {
+            for (k, v) in std::mem::take(&mut self.changed) {
+                match v {
+                    Some(v) => base.insert(k, v),
+                    None => base.remove(&k),
+                };
+            }
         }
         Some(base)
     }
