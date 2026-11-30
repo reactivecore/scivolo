@@ -157,6 +157,8 @@ pub struct Universe {
     scala2_classes: FxHashSet<SymbolId>,
     /// The methods lifted out of terms into classes.
     lifted: FxHashSet<SymbolId>,
+    /// The bridges to methods of Scala 2 classes, erased as those.
+    scala2_bridges: FxHashSet<SymbolId>,
     /// The Java classes of the Scala library entered without TASTy, their objects and objects'
     /// classes.
     java_stubs: FxHashSet<SymbolId>,
@@ -410,6 +412,17 @@ impl Universe {
     /// Whether method `m` was lifted out of a term into a class.
     pub fn is_lifted(&self, m: SymbolId) -> bool {
         self.lifted.contains(&m)
+    }
+
+    /// Records that bridge `b` bridges to a method erased as Scala 2 does, so is erased so too
+    /// (dotty's bridge of the erased type of the method it overrides).
+    pub fn set_scala2_bridge(&mut self, b: SymbolId) {
+        self.scala2_bridges.insert(b);
+    }
+
+    /// Whether `b` is a bridge `set_scala2_bridge` recorded.
+    pub fn is_scala2_bridge(&self, b: SymbolId) -> bool {
+        self.scala2_bridges.contains(&b)
     }
 
     /// Whether `erase` erases as Scala 2 does.

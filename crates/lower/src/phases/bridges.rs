@@ -117,6 +117,9 @@ fn bridge(l: &mut Lower, class: SymbolId, m: SymbolId, other: SymbolId, span: Sp
     });
     l.erasure_owner = previous;
     let (sym, def) = made?;
+    if l.u.erased_as_scala2(other) {
+        l.u.set_scala2_bridge(sym);
+    }
     for t in super::walk::subtrees(l.tpd, def) {
         let local = l
             .tpd

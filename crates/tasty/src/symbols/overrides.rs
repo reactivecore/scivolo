@@ -79,7 +79,7 @@ impl Universe {
 
     fn info_matches_in(&mut self, site: TypeId, (a, b): (SymbolId, SymbolId), relaxed: Relaxed) -> bool {
         let (ta, tb) = (self.type_params(a), self.type_params(b));
-        if ta.len() != tb.len() {
+        if self.type_param_count(a, &ta) != self.type_param_count(b, &tb) {
             return false;
         }
         if self.is_class_site(site) {
@@ -122,7 +122,11 @@ impl Universe {
                 |u: &mut Universe, t, own: &[SymbolId], binders: &[(Binder, usize)], methods: &Clauses| {
                     let t = methods.iter().fold(t, |t, (b, ps)| u.param_syms_as_refs(t, ps, *b));
                     u.map_type(t, &mut |u, t| match *u.ty(t) {
-                        Type::Sym(_, s) => own.iter().position(|&p| p == s).map(|i| renamed[i]),
+                        Type::Sym(_, s) => {
+                            let i = own.iter().position(|&p| p == s)?;
+                            let first = pa.first().map(|&(b, _)| u.intern_type(Type::Param(b, i as u32)));
+                            renamed.get(i).copied().or(first)
+                        }
                         Type::Param(b, i) => {
                             if let Some(k) = methods.iter().position(|(own, _)| *own == b) {
                                 return Some(u.intern_type(Type::Param(ma[k].0, i)));
@@ -146,6 +150,16 @@ impl Universe {
     }
 
     /// Whether `t` is `Any`, `Object` or Java's `Object`.
+    /// Counts the type parameters of method `m`, of declared symbols `declared`, else of its
+    /// polymorphic type (a Scala 2 method's).
+    fn type_param_count(&mut self, m: SymbolId, declared: &[SymbolId]) -> usize {
+        if !declared.is_empty() {
+            return declared.len();
+        }
+        let info = self.info(m);
+        self.poly(info).map_or(0, |p| p.params.len())
+    }
+
     fn is_top(&mut self, t: TypeId) -> bool {
         let d = self.defn();
         let s = match *self.ty(t) {
