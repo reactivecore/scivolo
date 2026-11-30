@@ -15,8 +15,11 @@ pub const MISMATCH: &str = "adaptation";
 pub const MISSING_ARGUMENT: &str = "missing argument";
 /// The refusal of a call with more positional arguments than parameters.
 pub const WRONG_ARITY: &str = "wrong arity";
+/// The refusal of arguments applied to a value that neither is a method nor has an `apply`.
+pub const NON_METHOD: &str = "application of a non-method";
 /// The refusals that stand for an error dotty reports too, failing a call it tries.
-pub const TRIAL_FAILURES: [&str; 5] = [NO_APPLICABLE, NO_SIZE, MISMATCH, MISSING_ARGUMENT, WRONG_ARITY];
+pub const TRIAL_FAILURES: [&str; 6] =
+    [NO_APPLICABLE, NO_SIZE, MISMATCH, MISSING_ARGUMENT, WRONG_ARITY, NON_METHOD];
 
 /// The refusal recorded at a point and the first refusal of the code of `typeChecks` then.
 #[derive(Clone, PartialEq)]

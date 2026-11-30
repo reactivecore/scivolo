@@ -61,7 +61,7 @@ impl Typer<'_> {
             } else {
                 None
             };
-            return dynamic.ok_or("application of a non-method");
+            return dynamic.ok_or(super::report::NON_METHOD);
         };
         if self.extension_visible(nme::APPLY, ctx)
             && let Some(QualifierView::Extension) =
