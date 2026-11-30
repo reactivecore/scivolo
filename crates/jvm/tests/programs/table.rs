@@ -607,4 +607,9 @@ pub const PROGRAMS: &[Program] = &[
         "refinedimplicitimports",
         "implicits imported from a value of an anonymous class",
     ),
+    program(
+        "patterntypecases",
+        "patterntypecases",
+        "case bodies typed by type variables bounded by the types their pattern binds",
+    ),
 ];
