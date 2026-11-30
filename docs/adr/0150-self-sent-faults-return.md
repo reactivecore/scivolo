@@ -1,6 +1,6 @@
 # ADR 0150 — Scala Native's fault handler, without stack guards
 
-Status: proposed · Date: 2026-11-30
+Status: accepted · Date: 2026-11-30
 
 ## Context
 Scala Native's runtime installs a SIGSEGV handler (on macOS also SIGBUS) at start. It returns on
