@@ -97,6 +97,24 @@ def f: Int =
 }
 
 #[test]
+fn local_class_through_a_higher_kinded_type_variable() {
+    check(
+        &[(
+            "def pipe[A, B](a: A)(f: A => B): B = f(a)
+def same[CC[X] <: Iterable[X], T](xs: CC[T]): CC[T] = xs
+def p2 =
+  val s = pipe(0) { _ =>
+    class L(val i: Int)
+    same(List(new L(1)))
+  }
+  s.head.i\n",
+            "value i is not a member of Object",
+        )],
+        &[],
+    );
+}
+
+#[test]
 fn type_checks_of_code_that_is_not_a_constant_string() {
     check(
         &[(
