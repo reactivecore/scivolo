@@ -102,6 +102,21 @@ pub const PROGRAMS: &[Program] = &[
         "methods whose type parameter bounds erase differently seen from the site overload",
     ),
     program(
+        "wildcardoverloads",
+        "wildcardoverloads",
+        "wildcard arguments fit an overload's type variables as dotty's wildcardArgOK",
+    ),
+    program(
+        "jdkjavalibgaps",
+        "jdkjavalibgaps",
+        "jdk members, access and closure types where javalib's classes differ from the jdk's",
+    ),
+    program(
+        "ctorlocalclasses",
+        "ctorlocalclasses",
+        "classes in initializers of fields made constructor locals have no enclosing method",
+    ),
+    program(
         "inlineprivateparams",
         "inlineprivateparams",
         "inline expansions skip constructor parameters of subclasses",

@@ -3,7 +3,7 @@
 //! Overloads among methods and a value with `apply` methods (dotty's `resolveOverloaded` with
 //! `applyMembers` and `retract`).
 
-use super::applicability::{applicable, param_types};
+use super::applicability::{ArgMatch, applicable, param_types};
 use super::by_result::ParamRefs;
 use super::mapped::leading_implicit;
 use super::named::applicable_to_proto;
@@ -49,7 +49,9 @@ impl Resolution {
             methods.iter().map(|&m| (m, self.prefix)).chain(applies.iter().map(|&a| (a, Some(vt)))).collect();
         let mut fitting = Vec::new();
         for &(alt, pre) in &alts {
-            if applicable_to_proto(t, alt, pre, (proto, &arg_types), false, ctx).ok_or(VALUE_APPLY)? {
+            let fits =
+                applicable_to_proto(t, alt, pre, (proto, &arg_types), false, ArgMatch::CompatibleCap, ctx);
+            if fits.ok_or(VALUE_APPLY)? {
                 fitting.push((alt, pre));
             }
         }
@@ -162,5 +164,5 @@ fn compare(t: &mut Typer, a: Member, b: Member, ctx: Ctx) -> Result<Ordering, &'
 /// parameter types of `a`.
 fn as_good(t: &mut Typer, (a, pa): Member, (b, pb): Member, ctx: Ctx) -> Result<bool, &'static str> {
     let Some((formals, false)) = param_types(t, a, pa, false) else { return Err(VALUE_APPLY) };
-    applicable(t, b, pb, &formals, false, ctx).ok_or(VALUE_APPLY)
+    applicable(t, b, pb, &formals, false, ArgMatch::Compatible, ctx).ok_or(VALUE_APPLY)
 }

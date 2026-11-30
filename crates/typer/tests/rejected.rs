@@ -1899,3 +1899,37 @@ fn type_members_aliased_differently_in_the_parts_of_an_intersection_are_met() {
     let both = format!("{parts}def g(x: B & C): (x.Q, x.Q) = (1, \"s\")\n");
     check(&[(&overloaded, "mbiguous overload")], &[&both]);
 }
+
+#[test]
+fn alternatives_are_compared_without_capturing_wildcards() {
+    let classes = "class Wrap[A]\nclass Box[A] extends Wrap[A]\nval b: Box[?] = new Box[Int]\n";
+    let compared =
+        format!("{classes}def f(x: Box[?]): Int = 1\ndef f[T](x: Wrap[T]): Int = 2\nval r = f(b)\n");
+    let captured =
+        format!("{classes}def g(x: String): Int = 3\ndef g[T](x: Wrap[T]): Int = 4\nval r = g(b)\n");
+    check(&[(&compared, "mbiguous overload")], &[&captured]);
+}
+
+#[test]
+fn closures_whose_method_does_not_conform_to_a_single_abstract_method_are_not_typed_as_it() {
+    let classes = "import java.util.function.ToIntFunction\ncase class A(n: Int)\ncase class B(n: Int)\n";
+    check(
+        &[
+            (&format!("{classes}val f: ToIntFunction[B] = (_: A).n\n"), "unsupported adaptation"),
+            (
+                &format!(
+                    "{classes}val c: java.util.Comparator[B] = java.util.Comparator.comparingInt((_: A).n)\n"
+                ),
+                "unsupported adaptation",
+            ),
+        ],
+        &[
+            &format!("{classes}val f: ToIntFunction[A] = (_: A).n\n"),
+            &format!(
+                "{classes}val c: java.util.Comparator[A] = java.util.Comparator.comparingInt((_: A).n)\n"
+            ),
+            "def test[S, T](using scala.reflect.TypeTest[S, T]): Unit = ()\ndef g = test[Any, Some[Int]]\n",
+            "trait RepeatedSink { def accept(a: Any*): Unit }\nval f: RepeatedSink = (a) => println(a)\n",
+        ],
+    );
+}

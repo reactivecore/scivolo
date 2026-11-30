@@ -149,8 +149,8 @@ impl Resolution {
     }
 
     /// Checks whether method `b` applies to arguments of the parameter types of method type
-    /// `ta`, a repeated one only if `b` takes a repeated parameter too (dotty's
-    /// `isApplicableMethodRef` in `isAsGood`).
+    /// `ta`, their wildcards not captured, a repeated one only if `b` takes a repeated parameter
+    /// too (dotty's `isApplicableMethodRef` in `isAsGood`).
     fn applies_to_params(
         self,
         t: &mut Typer,
@@ -171,7 +171,8 @@ impl Resolution {
         if t.u.method(t.u.strip_poly(info_b)).is_none() {
             return Ok(false);
         }
-        applicability::applicable(t, b, self.prefix, &args, views, self.ctx).ok_or(UNDECIDED)
+        let compatible = applicability::ArgMatch::Compatible;
+        applicability::applicable(t, b, self.prefix, &args, views, compatible, self.ctx).ok_or(UNDECIDED)
     }
 }
 

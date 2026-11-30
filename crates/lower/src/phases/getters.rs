@@ -72,8 +72,12 @@ pub fn transform(l: &mut Lower, td: TNodeId, retained: &FxHashSet<SymbolId>) -> 
             continue;
         }
         if private_local && !is_param_accessor(l, sym) && !retained.contains(&sym) {
+            if let Some(class) = l.u.symbol(sym).owner {
+                l.owners_before_constructors.insert(sym, class);
+            }
             l.u.set_owner(sym, constructor);
             for local in l.u.symbol(sym).decls.clone() {
+                l.owners_before_constructors.insert(local, sym);
                 l.u.set_owner(local, constructor);
             }
             continue;

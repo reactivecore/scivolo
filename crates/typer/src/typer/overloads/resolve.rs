@@ -6,7 +6,7 @@
 
 use super::by_result::ParamRefs;
 use super::named::applicable_to_proto;
-use super::{AMBIGUOUS, NO_APPLICABLE, Resolution, UNDECIDED, Unchosen, applicability};
+use super::{AMBIGUOUS, ArgMatch, NO_APPLICABLE, Resolution, UNDECIDED, Unchosen, applicability};
 use crate::ctx::Ctx;
 use crate::typer::type_ops::TypeOps;
 use crate::typer::{Pt, Typer};
@@ -76,7 +76,8 @@ impl Resolution {
                 if let Some(seen) = t.method_info(seen) {
                     t.complete_named_type_members(seen, seen);
                 }
-                let fits = applicable_to_proto(t, alt, self.prefix, (proto, &arg_types), views, ctx);
+                let cap = ArgMatch::CompatibleCap;
+                let fits = applicable_to_proto(t, alt, self.prefix, (proto, &arg_types), views, cap, ctx);
                 let fits = match (fits, t.protos[proto].pt) {
                     (Some(true), Pt::Type(pt)) if t.protos[proto].deep => {
                         let refs = ParamRefs::TypeVars;
@@ -159,10 +160,11 @@ impl Resolution {
         let (pb, vb) = applicability::rigid_param_types(t, b, self.prefix)?;
         let ext = |t: &Typer, s: SymbolId| t.u.symbol(s).flags.has(tasty::tags::EXTENSION);
         let (ea, eb) = (ext(t, a), ext(t, b));
-        let wins_a =
-            (!va || vb) && (!ea || eb) && applicability::applicable(t, b, self.prefix, &pa, views, ctx)?;
-        let wins_b =
-            (!vb || va) && (!eb || ea) && applicability::applicable(t, a, self.prefix, &pb, views, ctx)?;
+        let takes = |t: &mut Typer, alt, args: &[TypeId]| {
+            applicability::applicable(t, alt, self.prefix, args, views, ArgMatch::Compatible, ctx)
+        };
+        let wins_a = (!va || vb) && (!ea || eb) && takes(t, b, &pa)?;
+        let wins_b = (!vb || va) && (!eb || ea) && takes(t, a, &pb)?;
         Some(match owner_score {
             1 => i32::from(wins_a || !wins_b),
             -1 => -i32::from(wins_b || !wins_a),
