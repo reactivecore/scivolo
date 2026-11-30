@@ -653,4 +653,9 @@ pub const PROGRAMS: &[Program] = &[
         "type quotes of aliases of types of level 0 take the tags of the aliased types",
     ),
     program("longforcomprehensions", "longforcomprehensions", "for comprehensions of 17 generators"),
+    program(
+        "twoouters",
+        "twoouters",
+        "a lambda needing this beside one narrowed into the enclosing anonymous class",
+    ),
 ];
