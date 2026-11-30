@@ -2429,7 +2429,9 @@ fn type_members_of_a_class_and_its_self_type_merge_unless_ambiguous() {
     let same = "trait OS { type Q <: AnyRef }\ntrait MH { self: OS =>\n  type Q <: AnyRef\n  val q: Q\n}\n";
     let alias =
         "trait OS { type S = String }\ntrait MH { self: OS =>\n  type S <: AnyRef\n  def s(x: S): S = x\n}\n";
-    check(&[(alias, "unsupported ambiguous reference: inherited and defined outside")], &[same]);
+    let extension = "class Foo:\n  extension(x: String) def run: Unit = ???\n
+object Bar extends Foo:\n  def run(v: Int): Unit = ???\n  \"ABC\".run\n";
+    check(&[(alias, "unsupported ambiguous reference: inherited and defined outside")], &[same, extension]);
 }
 
 #[test]
