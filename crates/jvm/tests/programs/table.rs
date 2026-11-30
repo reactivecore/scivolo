@@ -576,4 +576,9 @@ pub const PROGRAMS: &[Program] = &[
         "outertypetests",
         "type tests of paths through enclosing instances, from nested, local and anonymous classes, objects and traits",
     ),
+    program(
+        "localclassnames",
+        "localclassnames",
+        "local classes in anonymous classes keep their simple names",
+    ),
 ];

@@ -66,7 +66,7 @@ impl Gen<'_, '_> {
             return None;
         }
         let static_ = self.l.u.is_module_class(d) || self.is_static_owner(enclosing);
-        let anonymous = self.l.u.symbol(d).name.contains(nme::ANON_CLASS);
+        let anonymous = self.l.original_name(d).starts_with(nme::ANON_CLASS);
         let outer = (!self.is_local_class(d)).then(|| {
             let name = self.class_name(enclosing);
             let top_module = self.l.u.is_module_class(enclosing)
