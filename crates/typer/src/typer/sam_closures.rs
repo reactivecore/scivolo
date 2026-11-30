@@ -21,10 +21,27 @@ impl Typer<'_> {
             return Ok(parent);
         }
         if !self.has_proto_wildcard(parent) {
+            self.constrain_by_method(parent, params, result)?;
             return self.fully_defined_as(parent, true);
         }
         let [param] = params[..] else { return Err("underspecified single abstract method type") };
         self.partial_function_of(param, result)
+    }
+
+    /// Constrains the type variables of single abstract method type `parent` by a closure of
+    /// parameter types `params` and result `result` implementing its method, as `T <: A` for
+    /// `(_: A).n` against `ToIntFunction[T]` (dotty's `mt <:< samMeth` in `typedClosure`).
+    /// Refuses a closure whose method does not conform, which dotty types as a function.
+    fn constrain_by_method(
+        &mut self,
+        parent: TypeId,
+        params: &[TypeId],
+        result: TypeId,
+    ) -> Result<(), &'static str> {
+        let Some(sam) = self.sam_shape(parent, params.len())? else { return Ok(()) };
+        let fits = sam.params.iter().zip(params).all(|(&formal, &p)| self.conforms(formal, p))
+            && self.conforms(result, sam.result);
+        fits.then_some(()).ok_or("closure whose method does not conform to its single abstract method")
     }
 
     /// Function value `tree` typed as single abstract method type `pt` if it does not conform but

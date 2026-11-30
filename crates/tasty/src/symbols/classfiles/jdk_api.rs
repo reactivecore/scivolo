@@ -8,7 +8,9 @@ use super::signature_polymorphic::is_signature_polymorphic;
 use super::signatures::Sig;
 use crate::tags::OBJECT;
 use crate::types::TypeId;
-use classfile::{ACC_BRIDGE, ACC_PROTECTED, ACC_PUBLIC, ACC_STATIC, ACC_SYNTHETIC, ClassInfo, MemberInfo};
+use classfile::{
+    ACC_ABSTRACT, ACC_BRIDGE, ACC_PROTECTED, ACC_PUBLIC, ACC_STATIC, ACC_SYNTHETIC, ClassInfo, MemberInfo,
+};
 use names::nme;
 
 impl Universe {
@@ -20,6 +22,25 @@ impl Universe {
         let Some(owner) = self.symbol(m).owner else { return false };
         let Some(info) = self.jdk_class_of(owner) else { return false };
         declaration(self, m, &info).is_none()
+    }
+
+    /// Determines whether the JDK class file of library class `c` declares a concrete method
+    /// standing for member `m` of a base class, as `FilterReader.close` implements
+    /// `Reader.close` where javalib's `FilterReader` inherits it abstract.
+    pub fn jdk_implements(&mut self, c: SymbolId, m: SymbolId) -> bool {
+        let Some(info) = self.jdk_class_of(c) else { return false };
+        declaration(self, m, &info).is_some_and(|d| d.access & ACC_ABSTRACT == 0)
+    }
+
+    /// Determines whether `sym`, an object of the library or its class, stands for the statics of
+    /// a public JDK class, as javalib's `private object BitSet` does for `java.util.BitSet`.
+    pub fn is_jdk_public_object(&mut self, sym: SymbolId) -> bool {
+        if !self.symbol(sym).flags.has(OBJECT) {
+            return false;
+        }
+        let class = if self.is_class(sym) { Some(sym) } else { self.module_class(sym) };
+        let info = class.and_then(|c| self.jdk_class_of(c));
+        info.is_some_and(|i| i.access & ACC_PUBLIC != 0)
     }
 
     /// Selects among members `found` of class `owner` those `jdk_lacks` finds, each member

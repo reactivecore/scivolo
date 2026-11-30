@@ -107,6 +107,11 @@ pub const PROGRAMS: &[Program] = &[
         "wildcard arguments fit an overload's type variables as dotty's wildcardArgOK",
     ),
     program(
+        "jdkjavalibgaps",
+        "jdkjavalibgaps",
+        "jdk members, access and closure types where javalib's classes differ from the jdk's",
+    ),
+    program(
         "inlineprivateparams",
         "inlineprivateparams",
         "inline expansions skip constructor parameters of subclasses",

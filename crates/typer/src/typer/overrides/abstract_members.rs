@@ -17,13 +17,14 @@ impl OverrideChecks {
     /// Why the class, which is concrete, may not be defined, if it may not: an abstract term
     /// member of it or of a base class has no concrete member of the class matching it, as `f` in
     /// `trait A { def f: Int }; class B extends A`; tracked members do not count. Once macro
-    /// annotations `expanded`, the members a macro made count as concrete.
+    /// annotations `expanded`, the members a macro made count as concrete; so do the concrete
+    /// methods of the JDK class files of javalib's classes that javalib leaves out.
     pub fn unimplemented(&self, t: &mut Typer<'_>, expanded: bool) -> Option<&'static str> {
         let bases = t.u.linearization(self.cls);
         let case = bases.iter().any(|&b| t.u.symbol(b).flags.has(CASE));
         let enum_ = bases.iter().any(|&b| t.u.symbol(b).flags.has(ENUM));
         let site = t.u.intern_type(Type::This(self.site));
-        for base in bases {
+        for (i, &base) in bases.iter().enumerate() {
             let synthesized = match t.u.full_name(base).as_str() {
                 PRODUCT | EQUALS => case,
                 "scala.reflect.Enum" => enum_,
@@ -63,7 +64,7 @@ impl OverrideChecks {
                         t.is_concrete(m) || is_class_param(t.u, m) || expanded && is_made(&t.syms, t.u, m);
                     concrete && t.implements(site, m, d)
                 });
-                if !implemented {
+                if !implemented && !bases[..i].iter().any(|&c| t.u.jdk_implements(c, d)) {
                     return Some("concrete class with an unimplemented member");
                 }
             }
