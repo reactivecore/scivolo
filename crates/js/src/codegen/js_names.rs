@@ -24,7 +24,7 @@ pub enum JsName {
 impl Gen<'_, '_> {
     /// Determines the JS name of `sym` (dotty's `jsName`): its `@JSName`, else its name; of the
     /// field of a JS class's value, the class's. Refuses a `@JSName` whose argument is neither a
-    /// string constant nor a path in TASTy or this run (of a Scala 2 library).
+    /// string constant nor a path to a `js.Symbol` in TASTy, a pickle or this run.
     pub fn js_name(&mut self, sym: SymbolId, span: Span) -> Result<JsName> {
         if let Some(&class) = self.l.js_class_fields.get(&sym) {
             return self.js_name(class, span);
@@ -41,10 +41,19 @@ impl Gen<'_, '_> {
         if let Some(name) = self.l.u.annotation_literal(sym, JS_NAME_ANNOT) {
             return Ok(JsName::Literal(name));
         }
-        match self.l.u.annotation_path_arg(sym, JS_NAME_ANNOT) {
+        let path = self.l.u.annotation_path_arg(sym, JS_NAME_ANNOT);
+        match path.filter(|&s| !self.is_string_valued(s)) {
             Some(symbol) => Ok(JsName::Computed(symbol)),
-            None => unsupported(span, "a @JSName that is neither a string constant nor a path"),
+            None => unsupported(span, "a @JSName that is neither a string constant nor a js.Symbol path"),
         }
+    }
+
+    /// Tells whether value or getter `s` gives a `String`.
+    fn is_string_valued(&mut self, s: SymbolId) -> bool {
+        let info = self.l.u.info(s);
+        let result = self.l.u.method(info).map_or(info, |m| m.result);
+        let string = self.l.u.class_ref(tasty::defn::STRING);
+        self.l.u.is_subtype(result, string)
     }
 
     /// Determines the JS name of `sym` as `js_name` does; refuses a `js.Symbol`.

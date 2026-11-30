@@ -546,4 +546,9 @@ pub const PROGRAMS: &[Program] = &[
         "shapelessgeneric",
         "generic representations by mirrors and transparent inline matches (i13332shapeless)",
     ),
+    program(
+        "nestedobjecttests",
+        "Nestedobjecttests",
+        "type tests and patterns of the singleton types of objects nested in classes",
+    ),
 ];
