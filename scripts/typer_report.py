@@ -1,6 +1,7 @@
 """The typer report: each file's outcome against dotty's typed trees, and their counts per corpus."""
 import collections
 import queue
+import re
 import subprocess
 import threading
 
@@ -8,8 +9,8 @@ from typer_corpus import (CORPORA, DUMP, DUMP_JVM, WORK, corpus, feature_stats, 
                           split, write_list)
 
 FILE_TIMEOUT = 120
-OUTCOMES = ["passed", "differ", "warnings differ", "rejected", "accepted", "syntax errors", "unsupported",
-            "crashed", "skipped"]
+OUTCOMES = ["passed", "differ", "warnings differ", "rejected", "errors differ", "missing errors", "extra errors",
+            "accepted", "syntax errors", "unsupported", "crashed", "skipped"]
 SUBSET_EXCLUDED = ("ty_match", "tt_match_type", "quotes", "macro_calls")
 
 
@@ -41,16 +42,40 @@ def classify(expected, actual):
     return "passed", ""
 
 
-def classify_neg(actual):
+def error_list(record):
+    """The (offset, message) of each error of a dump or oracle record, with paths into a checkout's
+    ref/dotty made relative."""
+    found = re.finditer(r"^== E (\d+) (.*)$", record, re.M)
+    return collections.Counter((int(m[1]), re.sub(r"/\S*?/ref/dotty/", "/ref/dotty/", m[2])) for m in found)
+
+
+def classify_neg(expected, actual):
+    """The outcome of a neg file: passed when our errors equal dotty's by offset and message;
+    `extra errors` with one at an offset where dotty reports none, else `errors differ` with another
+    message at an offset of dotty's, else `missing errors`."""
     if actual.startswith("== crash"):
         return "crashed", actual.splitlines()[0]
     if actual.startswith("== syntax errors"):
         return "syntax errors", ""
     if actual.startswith("== unsupported"):
         return "unsupported", actual.splitlines()[0][len("== unsupported "):]
-    if has_errors(actual):
-        return "passed", ""
-    return "accepted", ""
+    if not has_errors(actual):
+        return "accepted", ""
+
+    ours, theirs = error_list(actual), error_list(expected)
+    at_dotty = {at for at, _ in theirs}
+    extra = sorted(e for e in ours if e[0] not in at_dotty)
+    if extra:
+        return "extra errors", f"{extra[0][0]} {extra[0][1][:160]}"
+    wrong = sorted(ours - theirs)
+    if wrong:
+        at = wrong[0][0]
+        dotty = next(m for a, m in sorted(theirs) if a == at)
+        return "errors differ", f"{at} {wrong[0][1][:120]} | {dotty[:120]}"
+    missing = sorted(theirs - ours)
+    if missing:
+        return "missing errors", f"{missing[0][0]} {missing[0][1][:160]}"
+    return "passed", ""
 
 
 def runnable_rows(filter_, expected):
@@ -134,7 +159,7 @@ def outcomes(expected, runnable, rows, command):
     rows = dict(rows)
     for rel, _ in runnable:
         got = actual.get(rel, "== crash no output")
-        rows[rel] = classify_neg(got) if corpus(rel) == "neg" else classify(expected[rel], got)
+        rows[rel] = classify_neg(expected[rel], got) if corpus(rel) == "neg" else classify(expected[rel], got)
     return rows
 
 

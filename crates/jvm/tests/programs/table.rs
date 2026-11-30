@@ -24,6 +24,7 @@ pub const ALONE: &[&str] = &[
     "privateobjects",
     "singletonbounds",
     "superaccessors",
+    "superargclasses",
     // #331: `typeCheckErrors` of an unresolved name inside a package is refused.
     "typecheckerrors",
     // #332: refused in a unit with other files, `jdkonlymembers` beside `hkarraynew` (its
@@ -100,6 +101,21 @@ pub const PROGRAMS: &[Program] = &[
         "boundedoverloads",
         "boundedoverloads",
         "methods whose type parameter bounds erase differently seen from the site overload",
+    ),
+    program(
+        "wildcardoverloads",
+        "wildcardoverloads",
+        "wildcard arguments fit an overload's type variables as dotty's wildcardArgOK",
+    ),
+    program(
+        "jdkjavalibgaps",
+        "jdkjavalibgaps",
+        "jdk members, access and closure types where javalib's classes differ from the jdk's",
+    ),
+    program(
+        "ctorlocalclasses",
+        "ctorlocalclasses",
+        "classes in initializers of fields made constructor locals have no enclosing method",
     ),
     program(
         "inlineprivateparams",
@@ -545,5 +561,30 @@ pub const PROGRAMS: &[Program] = &[
         "shapelessgeneric",
         "shapelessgeneric",
         "generic representations by mirrors and transparent inline matches (i13332shapeless)",
+    ),
+    program(
+        "nestedobjecttests",
+        "Nestedobjecttests",
+        "type tests and patterns of the singleton types of objects nested in classes",
+    ),
+    program(
+        "localctors",
+        "localctors",
+        "secondary constructors of local classes capturing values, calling local methods, hoisted arguments",
+    ),
+    program(
+        "outertypetests",
+        "outertypetests",
+        "type tests of paths through enclosing instances, from nested, local and anonymous classes, objects and traits",
+    ),
+    program(
+        "localclassnames",
+        "localclassnames",
+        "local classes in anonymous classes keep their simple names",
+    ),
+    program(
+        "superargclasses",
+        "superargclasses",
+        "classes in super call arguments are enclosed by the constructor's class",
     ),
 ];

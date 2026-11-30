@@ -785,6 +785,16 @@ dotty-js-report filter="" mode="fast": fetch-libs
         ref/libs/scalajs-javalib-{{ scalajs_version }}.jar ref/libs/scalajs-library_2.13-{{ scalajs_version }}.jar \
         ref/libs/scalajs-scalalib_2.13-3.9.0.jar
 
+# Compile the Scala.js 1.23.0 test suite (fetched into tmp/scala-js-1.23.0) with scivolo-js and
+# with dotty 3.9.0 (`dotty=cached`: dotty's rows of the last run), link each with a JUnit runner,
+# run its test classes under node; files.tsv, classes.tsv and report.md under tmp/js/sjs-suite.
+sjs-suite-report dotty="fresh": fetch-libs
+    cargo build -q --release -p scivolo-js
+    nice python3 scripts/sjs_suite.py $(scripts/fetch-scala-js-suite.sh) $(scripts/fetch-scala-js-ld.sh) \
+        ref/libs/scalajs-javalib-{{ scalajs_version }}.jar ref/libs/scalajs-library_2.13-{{ scalajs_version }}.jar \
+        ref/libs/scalajs-scalalib_2.13-3.9.0.jar ref/libs/scalajs-junit-test-runtime_2.13-{{ scalajs_version }}.jar \
+        ref/libs/scalajs-test-interface_2.13-{{ scalajs_version }}.jar {{ if dotty == "cached" { "--dotty-cached" } else { "" } }}
+
 # Compile tests/programs (names containing `filter`) with scivolo-js, link them in `mode` (fast or
 # full), run them under node and compare with their `.check`, and each that does not pass with
 # dotty's Scala.js output of it; results under tmp/js.

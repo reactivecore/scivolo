@@ -40,7 +40,7 @@ impl Typer<'_> {
             return Ok(None);
         }
         if repeated.is_none() && !named && args.len() > params.len() {
-            return Err("wrong arity");
+            return Err(super::report::WRONG_ARITY);
         }
         let mut aligned = self.ordered_args(args, &names, repeated.is_some())?;
         if repeated.is_some() && aligned.len() == params.len() + 1 && aligned[params.len()].is_none() {

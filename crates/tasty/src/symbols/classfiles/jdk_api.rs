@@ -22,6 +22,17 @@ impl Universe {
         declaration(self, m, &info).is_none()
     }
 
+    /// Determines whether `sym`, an object of the library or its class, stands for the statics of
+    /// a public JDK class, as javalib's `private object BitSet` does for `java.util.BitSet`.
+    pub fn is_jdk_public_object(&mut self, sym: SymbolId) -> bool {
+        if !self.symbol(sym).flags.has(OBJECT) {
+            return false;
+        }
+        let class = if self.is_class(sym) { Some(sym) } else { self.module_class(sym) };
+        let info = class.and_then(|c| self.jdk_class_of(c));
+        info.is_some_and(|i| i.access & ACC_PUBLIC != 0)
+    }
+
     /// Selects among members `found` of class `owner` those `jdk_lacks` finds, each member
     /// checked once: methods, values and class parameters, not objects nor members entered from
     /// class files. The others take their types from the JDK (`take_jdk_type`), and are signature

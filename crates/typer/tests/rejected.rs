@@ -769,6 +769,54 @@ fn overrides_with_higher_kinded_or_refined_types() {
 }
 
 #[test]
+fn type_members_inherited_from_two_traits_with_disjoint_bounds() {
+    let error = "unsupported override with an incompatible type";
+    check(
+        &[
+            (
+                "trait Z { type R; type Env = R }\ntrait L { type R; type Env <: AnyRef }\n\
+                 trait Both extends Z with L\n",
+                error,
+            ),
+            (
+                "trait Z { type R; type Env = R }\ntrait L { type R; type Env <: AnyRef }\n\
+                 trait Both extends L with Z\n",
+                error,
+            ),
+            ("trait A { type T = Int }\ntrait B { type T = String }\ntrait C extends A with B\n", error),
+            ("trait A { type F[_] }\ntrait B { type F }\ntrait Z extends A with B\n", error),
+            ("trait A { type F[_, _] }\ntrait B { type F[_] }\ntrait Z extends A with B\n", error),
+        ],
+        &[
+            "trait A { type T <: Int }\ntrait B { type T <: String }\ntrait C extends A with B\n",
+            "trait A { type E = String }\ntrait B { type E <: AnyRef }\ntrait C extends A with B\n\
+             trait D extends B with A\n",
+            "trait A { type T >: Int }\ntrait B { type T = Int }\ntrait C extends A with B\n\
+             class G extends B with A\n",
+            "trait D { type R <: AnyRef; type T = R }\ntrait E { type T <: AnyRef }\ntrait F extends D with E\n",
+            "trait A { type F[X] <: Seq[X] }\ntrait B { type F = List }\ntrait Z extends A with B\n",
+            "trait A { type G[_]; type F <: G }\ntrait B { type F[X] }\ntrait Z extends A with B\n",
+            "trait A { type F[_] }\ntrait B { type F <: AnyKind }\ntrait Z extends A with B\n",
+        ],
+    );
+}
+
+#[test]
+fn opaque_aliases_referring_to_each_other() {
+    let error = "Cyclic reference involving type A";
+    check(
+        &[
+            ("object O { opaque type A = List[B]; opaque type B = List[A] }\n", error),
+            ("object O { opaque type A <: List[B] = List[B]; type B = Seq[A] }\n", error),
+        ],
+        &[
+            "object O { type A = List[B]; opaque type B = List[A] }\n",
+            "object O { type B = List[A]; opaque type A = List[B] }\n",
+        ],
+    );
+}
+
+#[test]
 fn bounds_through_arguments_referring_to_each_other() {
     let error = "Cyclic reference involving type A";
     check(
@@ -783,6 +831,14 @@ fn bounds_through_arguments_referring_to_each_other() {
             ("trait T { type A <: B; type B <: List[A] }\n", error),
             ("class S[A <: B, B <: A]\n", "upper bound B of type A refers back to the type itself"),
             ("class S[A >: B, B <: A]\n", "lower bound B of type A refers back to the type itself"),
+            (
+                "trait N { type A = B => Int; type B = A => Int }\n",
+                "alias N.this.B => Int of type A refers back to the type itself",
+            ),
+            (
+                "trait N { type K >: (L => Int); type L >: (K => Int) }\n",
+                "lower bound N.this.L => Int of type K refers back to the type itself",
+            ),
         ],
         &[
             "class S[B <: List[A], A <: B]\n",
@@ -794,6 +850,13 @@ fn bounds_through_arguments_referring_to_each_other() {
             "trait T { type B <: List[A]; type A <: B }\n",
             "trait T { type A >: B; type B <: List[A] }\n",
             "trait N { type F }\ntrait X[+M <: N]\nclass S[A <: N { type F <: B }, B <: X[A]]\n",
+            "trait F1 { type A <: (B => Int); type B <: (A => Int) }\n",
+            "trait T { type A <: List[B]; type B <: List[A] }\n",
+            "class C[T]\ntrait T { type A <: C[B]; type B <: C[A] }\n",
+            "trait T { type A <: { type U = B }; type B <: { type U = A } }\n",
+            "trait T { type A <: Option[B]; type B <: A }\n",
+            "trait T { type A <: (B, Int) => B; type B <: A => Int }\n",
+            "class S[A <: List[B], B <: List[A]]\n",
         ],
     );
 }
@@ -1391,8 +1454,8 @@ object Main:
 ";
     check(
         &[
-            (&format!("{opaque}def outside: Int = M.same(M.t)\n"), "unsupported adaptation"),
-            (&format!("{members}  def c(x: C): Int = x.get\n"), "unsupported adaptation"),
+            (&format!("{opaque}def outside: Int = M.same(M.t)\n"), "Found:    M.T\nRequired: Int"),
+            (&format!("{members}  def c(x: C): Int = x.get\n"), "Found:    x.T\nRequired: Int"),
             (
                 &format!("{gadt}  def after[A](b: Box {{ type T = A }}): Int = b.t\n"),
                 "unsupported adaptation",
@@ -1537,8 +1600,8 @@ fn overrides_of_objects_and_concrete_inline_methods_are_e164_errors() {
 fn values_are_not_discarded_for_an_abstract_type_bounded_by_unit() {
     check(
         &[
-            ("trait A:\n  type U <: Unit\n  def b: U = 1\n", "adaptation"),
-            ("class P[V <: Unit]:\n  def b: V = 1\n", "adaptation"),
+            ("trait A:\n  type U <: Unit\n  def b: U = 1\n", "Found:    (1 : Int)\nRequired: A.this.U"),
+            ("class P[V <: Unit]:\n  def b: V = 1\n", "unsupported adaptation"),
         ],
         &["type U = Unit\ndef b: U = 1\n", "trait A:\n  type U = Unit\n  def b: U = 1\n"],
     );
@@ -1866,15 +1929,40 @@ fn alias_chains_deeper_than_the_cycle_check_are_not_typed_without_retrying_each_
 }
 
 #[test]
-fn classes_inheriting_aliases_cyclic_through_paths_are_not_typed() {
-    let text = "object Test6 {
+fn classes_inheriting_type_members_defined_through_each_other() {
+    let through_paths = "object Test6 {
   trait W { type T <: W; val t: T }
   trait X { type A = b.T; val a : A = b.t; type B <: W; val b : B }
   trait Y { type A <: W; val a : A; type B = a.T; val b = a.t }
   trait Z extends X with Y
 }
 ";
-    assert_eq!(outcome(text), Err("unsupported type member aliases cyclic through paths".to_owned()));
+    let aliases =
+        "trait X { type A = B; type B }\ntrait Y { type A; type B = A }\ntrait Z extends X with Y\n";
+    let bounds =
+        "trait P { type A <: B; type B }\ntrait Q { type A; type B <: List[A] }\ntrait R extends P with Q\n";
+    let joint = "trait X { type A = Int; type B }\ntrait Y { type A; type B = String }\n\
+                 trait Z extends X with Y { def f(a: A): B = (a + 1).toString }\n";
+    let f_bound = "trait X { type A <: Ordered[A] }\ntrait Y { type A }\ntrait Z extends X with Y\n";
+    let type_param = "trait C[A] { type Repr <: C[A] }\ntrait O { type A <: Repr; type Repr }\n\
+                      trait Z extends C[Int] with O\n";
+    check(
+        &[
+            (through_paths, "cyclic reference involving type B"),
+            (aliases, "cyclic reference involving type B"),
+            (bounds, "cyclic reference involving type A"),
+        ],
+        &[joint, f_bound, type_param],
+    );
+    let with_body = "trait X { type A = B; type B }\ntrait Y { type A; type B = A }\n\
+                     trait Z extends X with Y { def f: A = ??? }\n";
+    let one_class =
+        "trait C { type A <: List[B]; type B <: Ordered[A] }\ntrait D\ntrait E extends C with D\n";
+    if universe().is_some() {
+        let refused = |what: &str| Err(format!("unsupported cyclic inherited members {what}"));
+        assert_eq!(outcome(with_body), refused("of a class with a body"));
+        assert_eq!(outcome(one_class), refused("within one class"));
+    }
 }
 
 #[test]
@@ -1898,4 +1986,440 @@ fn type_members_aliased_differently_in_the_parts_of_an_intersection_are_met() {
     );
     let both = format!("{parts}def g(x: B & C): (x.Q, x.Q) = (1, \"s\")\n");
     check(&[(&overloaded, "mbiguous overload")], &[&both]);
+}
+
+#[test]
+fn refutable_patterns_of_generators_without_case() {
+    let parts =
+        "sealed trait Part\ncase class Buf(n: Int) extends Part\ncase class Other(s: String) extends Part\n";
+    let refutable = format!("{parts}def run(parts: Seq[Part]): Unit = for (Buf(n) <- parts) println(n)\n");
+    let with_case =
+        format!("{parts}def run(parts: Seq[Part]): Unit = for (case Buf(n) <- parts) println(n)\n");
+    let error = "pattern's type Buf is more specialized than the right hand side expression's type Part\n\n\
+                 If the narrowing is intentional, this can be communicated by adding the `case` keyword before \
+                 the full pattern,\nwhich will result in a filtering for expression (using `withFilter`).";
+    check(&[(&refutable, error)], &[&with_case]);
+}
+
+/// The scrutinee of a generator's refutable pattern is shown as dotty's message shows it,
+/// `(x$1 : Option[?])`, each text from a single-file dotty 3.9.0 run; a type `show_user` may show
+/// otherwise is refused: a bounded wildcard, `scala.collection.mutable.Buffer` (shown without
+/// `scala.`), a class of an object in a package, `scala.collection.immutable.Nil.type`.
+#[test]
+fn refutable_generator_patterns_show_the_scrutinee_as_dotty() {
+    let program = |prefix: &str, elem: &str| {
+        format!(
+            "{prefix}object T:\n  type Opt = Option[Int]\n  val ys: List[{elem}] = ???\n  def run(): Unit = for none @ None <- ys do ()\n"
+        )
+    };
+    let error = |shown: &str| {
+        format!(
+            "pattern's type None.type does not match the right hand side expression's type (x$1 : {shown})\n\n\
+             If the narrowing is intentional, this can be communicated by adding the `case` keyword before \
+             the full pattern,\nwhich will result in a filtering for expression (using `withFilter`)."
+        )
+    };
+    let shown = [
+        (program("", "Option[?]"), error("Option[?]")),
+        (program("", "Option[java.util.List[?]]"), error("Option[java.util.List[?]]")),
+        (program("", "Opt"), error("T.Opt")),
+    ];
+    let refused = "unsupported refutable pattern of a type shown otherwise".to_owned();
+    let in_object = "package p\nobject O:\n  class K\n";
+    let refused = [
+        (program("", "Option[? <: AnyRef]"), refused.clone()),
+        (program("", "Option[scala.collection.mutable.Buffer[Int]]"), refused.clone()),
+        (program(in_object, "Option[O.K]"), refused.clone()),
+        (program("", "Option[collection.immutable.Nil.type]"), refused),
+    ];
+    let cases: Vec<(&str, &str)> =
+        shown.iter().chain(&refused).map(|(p, e)| (p.as_str(), e.as_str())).collect();
+    check(&cases, &[]);
+}
+
+#[test]
+fn alternatives_are_compared_without_capturing_wildcards() {
+    let classes = "class Wrap[A]\nclass Box[A] extends Wrap[A]\nval b: Box[?] = new Box[Int]\n";
+    let compared =
+        format!("{classes}def f(x: Box[?]): Int = 1\ndef f[T](x: Wrap[T]): Int = 2\nval r = f(b)\n");
+    let captured =
+        format!("{classes}def g(x: String): Int = 3\ndef g[T](x: Wrap[T]): Int = 4\nval r = g(b)\n");
+    check(&[(&compared, "mbiguous overload")], &[&captured]);
+}
+
+#[test]
+fn closures_whose_method_does_not_conform_to_a_single_abstract_method_are_not_typed_as_it() {
+    let classes = "import java.util.function.ToIntFunction\ncase class A(n: Int)\ncase class B(n: Int)\n";
+    check(
+        &[
+            (
+                &format!("{classes}val f: ToIntFunction[B] = (_: A).n\n"),
+                "Found:    A => Int\nRequired: java.util.function.ToIntFunction[B]",
+            ),
+            (
+                &format!(
+                    "{classes}val c: java.util.Comparator[B] = java.util.Comparator.comparingInt((_: A).n)\n"
+                ),
+                "unsupported adaptation",
+            ),
+        ],
+        &[
+            &format!("{classes}val f: ToIntFunction[A] = (_: A).n\n"),
+            &format!(
+                "{classes}val c: java.util.Comparator[A] = java.util.Comparator.comparingInt((_: A).n)\n"
+            ),
+            "def test[S, T](using scala.reflect.TypeTest[S, T]): Unit = ()\ndef g = test[Any, Some[Int]]\n",
+            "trait RepeatedSink { def accept(a: Any*): Unit }\nval f: RepeatedSink = (a) => println(a)\n",
+        ],
+    );
+}
+
+#[test]
+fn closures_of_written_parameter_types_that_do_not_conform_are_e007_errors() {
+    let sam = "object O:\n  trait A { def f(a: Array[? <: AnyRef]): Any }\n  def g(a: A) = a.f(Array.empty[AnyRef])\n";
+    check(
+        &[
+            (
+                &format!("{sam}  def t = g((x: Array[AnyRef]) => x.headOption)\n"),
+                "Found:    Array[AnyRef] => Any\nRequired: O.A",
+            ),
+            ("val s: String = (x: Int) => List(x)\n", "Found:    Int => List[Int]\nRequired: String"),
+            ("val s: String = (x: Int) ?=> x\n", "unsupported adaptation"),
+            (
+                &format!("{sam}  def h[T](a: A, t: T) = 1\n  def t = h((x: Array[AnyRef]) => x, 1)\n"),
+                "unsupported adaptation",
+            ),
+        ],
+        &[],
+    );
+}
+
+#[test]
+fn mismatches_showing_values_or_objects_dotty_prints_otherwise_are_refused() {
+    let refused = "unsupported adaptation";
+    check(
+        &[
+            ("object C10 { def n: Option[Nil.type] = ???; val h: String = n }\n", refused),
+            ("object C10 { val f: String = () => Nil }\n", refused),
+            ("object C10 { def q(x: Nil.type): String = x }\n", refused),
+            (
+                "class Foo\nobject T { val e1 = new Foo; def m(x: List[e1.type]): List[String] = x }\n",
+                refused,
+            ),
+            (
+                "object C10 { def w(k: (Int, None.type)): Int = k }\n",
+                "Found:    (k : (Int, None.type))\nRequired: Int",
+            ),
+            (
+                "object C10 { object In; def u(k: Option[In.type]): Int = k }\n",
+                "Found:    (k : Option[C10.In.type])\nRequired: Int",
+            ),
+        ],
+        &[],
+    );
+}
+
+#[test]
+fn mismatches_of_null_ascriptions_and_abstract_expected_types_are_e007_errors() {
+    let unspecific = "\nNote that implicit conversions were not tried because the result of an implicit conversion\n\
+                      must be more specific than";
+    check(
+        &[
+            ("val n: Int = null\n", &format!("Found:    Null\nRequired: Int{unspecific} Int")),
+            (
+                "object A:\n  opaque type O[T] = Int\nval n: A.O[Int] = null\n",
+                &format!("Found:    Null\nRequired: A.O[Int]{unspecific} A.O[Int]"),
+            ),
+            ("val t: String = (1: Int)\n", "Found:    Int\nRequired: String"),
+            ("val b: Byte = (1: Int)\n", "Found:    Int\nRequired: Byte"),
+            ("def f[T](x: Int): T = x\n", "Found:    (x : Int)\nRequired: T"),
+            ("def g(x: Int): Int & String = x\n", "Found:    (x : Int)\nRequired: Int & String"),
+            ("val pi: 3.14 = 3\n", "Found:    (3 : Int)\nRequired: (3.14d : Double)"),
+            ("def m(x: Int): x.type = 1\n", "Found:    (1 : Int)\nRequired: (x : Int)"),
+            ("def k[U <: Int](u: U): String = u\n", "unsupported adaptation"),
+        ],
+        &[
+            "val n: String = null\n",
+            "def h[T >: Int](x: Int): T = x\n",
+            "import scala.language.implicitConversions\nclass C:\n  type T >: String\n  \
+             given Conversion[Int, String] = _.toString\n  def ok(i: Int): T = i\n",
+        ],
+    );
+    for converted in
+        ["object A:\n  type T = 3f\n  val v: T = 3\n", "object A:\n  type T >: 3f\n  val v: T = 3\n"]
+    {
+        let got = outcome(converted);
+        assert!(!got.as_ref().is_err_and(|e| e.contains("Found:")), "{converted}: {got:?}");
+    }
+}
+
+#[test]
+fn mismatches_of_assignments_to_member_variables_and_of_unions_are_e007_errors() {
+    check(
+        &[
+            (
+                "class K:\n  var a: Int = 0\n  def f(): Unit = a = \"s\"\n",
+                "Found:    (\"s\" : String)\nRequired: Int",
+            ),
+            ("def c(v: String & Long): Int = v\n", "Found:    (v : String & Long)\nRequired: Int"),
+        ],
+        &["class K:\n  var a: Int = 0\n  def f(): Unit = a = 1\n"],
+    );
+}
+
+#[test]
+fn implicit_arguments_no_implicit_supplies_are_e172_errors() {
+    let summon = "parameter x of method summon in object Predef";
+    let not_base = "import scala.annotation.implicitNotFound\n\
+                    @implicitNotFound(\"There's no Foo1[${A}, ${B}]\")\ntrait Foo1[A, B]\n\
+                    trait Bar[C, D] extends Foo1[D, C]\nobject B { val b = implicitly[Bar[Int, String]] }\n";
+    let found = "trait F[A, B]\nobject Test {\n  given f[A, B](using A, B): F[A, B] = ???\n  \
+                 val x = summon[F[Int, Unit]]\n}\n";
+    let found_msg = format!(
+        "No given instance of type F[Int, Unit] was found for {summon}.\nI found:\n\n    \
+         Test.f[Int, Unit](/* missing */summon[Int], ???)\n\nBut no implicit values were found that match type Int."
+    );
+    check(
+        &[
+            (
+                "object A { val x = implicitly[List[Boolean]] }\n",
+                "No given instance of type List[Boolean] was found for parameter e of method implicitly in object Predef",
+            ),
+            (
+                "object A { val e = summon[0.0 =:= -0.0] }\n",
+                "Cannot prove that (0.0d : Double) =:= (-0.0d : Double).",
+            ),
+            (
+                "object A {\n  def f(using i: Int) = i\n  val y = f\n}\n",
+                "No given instance of type Int was found for parameter i of method f in object A",
+            ),
+            (
+                "object A {\n  ((x: Int) ?=> x): (Int ?=> Int)\n}\n",
+                "No given instance of type Int was found for parameter of (Int) ?=> Int",
+            ),
+            (not_base, "There's no Foo1[String, Int]"),
+            (
+                "package p\nclass C\nobject O { val c = summon[C] }\n",
+                &format!("No given instance of type p.C was found for {summon}"),
+            ),
+            (found, &found_msg),
+            (
+                "import scala.util.NotGiven\nobject N {\n  given Int = 1\n  val n = summon[NotGiven[Int]]\n}\n",
+                &format!("No given instance of type scala.util.NotGiven[Int] was found for {summon}"),
+            ),
+        ],
+        &[
+            "object A {\n  given Int = 1\n  def f(using i: Int) = i\n  val y = f\n}\n",
+            "object A { val e = summon[1 =:= 1] }\n",
+            "trait F[A, B]\nobject Ok {\n  given Int = 1\n  given Unit = ()\n  \
+             given g[A, B](using A, B): F[A, B] = ???\n  val x = summon[F[Int, Unit]]\n}\n",
+        ],
+    );
+    let dependent = "class I\nval c: (i: I) ?=> i.type = x ?=> x\nval i = c\n";
+    let got = outcome(dependent);
+    assert!(!got.as_ref().is_err_and(|e| e.contains("method apply")), "{dependent}: {got:?}");
+}
+
+#[test]
+fn mirrors_the_compiler_fails_to_synthesize_are_e172_errors() {
+    let failed = |tpe: &str| {
+        format!(
+            "No given instance of type {tpe} was found for parameter x of method summon in object Predef. \
+             Failed to synthesize an instance of type {tpe}:"
+        )
+    };
+    let of_t = failed("scala.deriving.Mirror.Of[T]");
+    let product = failed("scala.deriving.Mirror.ProductOf[P]");
+    let union = failed("scala.deriving.Mirror.Of[V[Int] | W[Int]]");
+    check(
+        &[
+            (
+                "trait T\nobject B { val m = summon[scala.deriving.Mirror.Of[T]] }\n",
+                &format!(
+                    "{of_t}\n\t* trait T is not a generic product because it is not a case class\n\t\
+                     * trait T is not a generic sum because it is not a sealed trait"
+                ),
+            ),
+            (
+                "case class P(i: Int)(j: Int)\nobject B { val p = summon[scala.deriving.Mirror.ProductOf[P]] }\n",
+                &format!(
+                    "{product} class P is not a generic product because it takes more than one parameter list"
+                ),
+            ),
+            (
+                "class U[+X]\nclass V[+X] extends U[X]\nclass W[+X] extends U[X]\n\
+                 object B { val u = summon[scala.deriving.Mirror.Of[V[Int] | W[Int]]] }\n",
+                &format!(
+                    "{union}\n\t* type `V[Int] | W[Int]` is not a generic product because its subpart `V[Int] | W[Int]` \
+                     is a top-level union type.\n\t* type `V[Int] | W[Int]` is not a generic sum because its subpart \
+                     `V[Int] | W[Int]` is a top-level union type."
+                ),
+            ),
+        ],
+        &["case class Q(i: Int)\nobject B { val m = summon[scala.deriving.Mirror.Of[Q]] }\n"],
+    );
+}
+
+#[test]
+fn implicit_arguments_a_library_object_may_supply_are_refused() {
+    let suggested = "object T {\n  def f(using ec: scala.concurrent.ExecutionContext) = ec\n  val a = f\n}\n";
+    check(&[(suggested, "unsupported no implicit argument")], &[]);
+}
+
+#[test]
+fn missing_dynamic_methods_are_e008_errors() {
+    let foo = "import scala.language.dynamics\nclass Foo extends scala.Dynamic\n";
+    let cause = "is not a member of Foo\npossible cause: maybe a wrong Dynamic method signature?";
+    check(
+        &[
+            (&format!("{foo}object T:\n  new Foo().baz\n"), &format!("value selectDynamic {cause}")),
+            (&format!("{foo}object T:\n  new Foo().baz(1)\n"), &format!("value applyDynamic {cause}")),
+            (
+                &format!("{foo}object T:\n  new Foo().baz(a = 1)\n"),
+                &format!("value applyDynamicNamed {cause}"),
+            ),
+            (&format!("{foo}object T:\n  new Foo().baz = 1\n"), &format!("value updateDynamic {cause}")),
+            (
+                &format!("{foo}object T:\n  new Foo().selectDynamic(\"baz\")\n"),
+                &format!("value selectDynamic {cause}"),
+            ),
+            (&format!("{foo}object T:\n  new Foo().baz(\"1\" -> 2)\n"), "unsupported member not found"),
+        ],
+        &[],
+    );
+}
+
+#[test]
+fn constructors_of_abstract_types_are_errors() {
+    let text = "class Test[T]:\n  type U <: T\n  new T\n  new U()\n";
+    check(&[(text, "T does not have a constructor\nTest.this.U does not have a constructor")], &[]);
+    let got = outcome(text);
+    assert!(!got.as_ref().is_err_and(|e| e.contains("abstract")), "{got:?}");
+}
+
+#[test]
+fn news_of_abstract_types_bounded_by_classes_are_e170_errors() {
+    check(
+        &[
+            ("abstract class B\nclass A:\n  type T <: B\n  def f = new T\n", "A.this.T is not a class type"),
+            ("class B\nobject M:\n  def f[T <: B] = new T\n", "T is not a class type"),
+            ("object M:\n  def f[T <: Matchable] = new T\n", "unsupported member not found"),
+        ],
+        &[],
+    );
+}
+
+#[test]
+fn erased_types_in_double_definitions_keep_using_clauses() {
+    check(
+        &[(
+            "class W:\n  def f(x: Int): Int = 1\n  def f(using x: Int): Int = 2\n",
+            "have the same type (using x: Int): Int after erasure.",
+        )],
+        &[],
+    );
+}
+
+#[test]
+fn inaccessible_members_are_e173_errors() {
+    check(
+        &[
+            (
+                "object B:\n  private val p = 1\n  protected[B] def q = 1\nobject M:\n  val x = B.p\n",
+                "value p cannot be accessed as a member of B.type from object M.\n  \
+                 private value p can only be accessed from object B.",
+            ),
+            (
+                "object B:\n  protected[B] def q = 1\nobject M:\n  val x = B.q\n",
+                "method q cannot be accessed as a member of B.type from object M.\n  \
+                 protected[B] method q can only be accessed from object B.",
+            ),
+            (
+                "class C:\n  protected def r = 1\nclass D:\n  def f(c: C) = c.r\n",
+                "method r cannot be accessed as a member of (c : C) from class D.\n  \
+                 protected method r can only be accessed from class C or one of its subclasses.",
+            ),
+            (
+                "class C:\n  private def r = 1\nobject M:\n  def f = (new C).r\n",
+                "method r cannot be accessed as a member of C from object M.\n  \
+                 private method r can only be accessed from class C.",
+            ),
+        ],
+        &[],
+    );
+}
+
+#[test]
+fn bounds_propagated_too_deeply_are_refused() {
+    let error = "unsupported type variable bounds propagated too deeply";
+    let chain = "[A <: Int, B >: A, C >: B, D >: C, E >: D, F >: E, G >: F, H >: G, I >: H, J >: I, K >: J]";
+    check(
+        &[
+            (
+                &format!(
+                    "object T:\n  def f{chain}(a: A, k: K) = \"chain\"\n  def f(a: Any, k: Any) = \"any\"\n  val r = f(1, 2)\n"
+                ),
+                error,
+            ),
+            (
+                &format!(
+                    "import scala.language.implicitConversions\nclass Foo:\n  def apply{chain}(a: A, k: K) = \"chain\"\n\
+                     class Bar:\n  def apply(a: Int, k: Int) = \"bar\"\nimplicit def toBar(f: Foo): Bar = new Bar\n\
+                     object T:\n  val foo = new Foo\n  val r = foo(1, 2)\n"
+                ),
+                error,
+            ),
+        ],
+        &[
+            "object T:\n  def f[A <: Int, B >: A, C >: B](a: A, k: C) = \"chain\"\n  def f(a: Any, k: Any) = \"any\"\n  val r = f(1, 2)\n",
+        ],
+    );
+}
+
+#[test]
+fn overloads_refused_while_tried_are_not_viewed() {
+    let error = "unsupported overload resolution with implicit conversions";
+    let d = "import scala.language.implicitConversions\nclass D\nobject D:\n  \
+             val x: Conversion[Int, D] = _ => D()\n  given a: x.type = x\n  given b: x.type = x\n";
+    let rich = |m: &str, call: &str| {
+        format!(
+            "{d}class A:\n  def {m}(d: D): String = \"d\"\n  def {m}(s: String): String = \"s\"\n\
+             class Rich:\n  def {m}(n: Int): String = \"rich\"\nimplicit def toRich(a: A): Rich = new Rich\n\
+             object T:\n  val q = new A\n  val r = {call}\n"
+        )
+    };
+    check(&[(&rich("apply", "q(1)"), error), (&rich("m", "q.m(1)"), error)], &[]);
+}
+
+#[test]
+fn double_definitions_are_e120_and_e161_errors() {
+    let hint = "\n\nConsider adding a @targetName annotation to one of the conflicting definitions\nfor disambiguation.";
+    check(
+        &[
+            (
+                "trait A\ntrait B\nclass O:\n  def m(ab: A & B) = ab\n  def m(ab: B & A) = ab\n",
+                &format!(
+                    "Conflicting definitions:\ndef m(ab: A & B): A & B in class O at line 4 and\n\
+                     def m(ab: B & A): B & A in class O at line 5\nhave the same type (ab: A): A after erasure.{hint}"
+                ),
+            ),
+            (
+                "object O:\n  def f(x: Int): Int = 1\n  def f(x: Int): String = \"\"\n",
+                "Conflicting definitions:\ndef f(x: Int): Int in object O at line 2 and\n\
+                 def f(x: Int): String in object O at line 3\nhave matching parameter types.",
+            ),
+            ("object A:\n  {\n    val a: Int = 1\n    object a\n  }\n", "a is already defined as value a"),
+            ("class G[B]:\n  class B\n", "B is already defined as type B"),
+        ],
+        &[],
+    );
+}
+
+#[test]
+fn wildcards_in_opaque_types_being_defined_are_not_wildcard_errors() {
+    if universe().is_none() {
+        return;
+    }
+    let got = outcome("object O:\n  opaque type L[X] = List[L[?]]\n");
+    assert!(got.as_ref().is_err_and(|e| !e.contains("no wildcard")), "{got:?}");
 }

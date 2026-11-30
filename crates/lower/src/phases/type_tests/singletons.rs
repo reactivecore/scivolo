@@ -6,8 +6,9 @@
 
 use crate::Lower;
 use crate::phases::first_transform::literal;
+use crate::phases::local_free::within;
 use syntax::ast::Span;
-use tasty::{Kind, Type, TypeId};
+use tasty::{Kind, SymbolId, Type, TypeId};
 use typer::tpd::TNodeId;
 
 /// `expr` tested for singleton type `tp`, already dealiased, whose value is `value` if given;
@@ -48,9 +49,14 @@ pub fn has_value_class_this(l: &mut Lower, tp: TypeId) -> bool {
     }
 }
 
-/// The value of singleton type `tp` without a span: a reference, `this` or a literal (dotty's
-/// `singleton`).
+/// The value of singleton type `tp` without a span in the method `Erasure` types, if any: a
+/// reference, `this` or a literal (dotty's `singleton`).
 pub fn singleton(l: &mut Lower, tp: TypeId) -> Option<TNodeId> {
+    singleton_in(l, tp, l.erasure_owner)
+}
+
+/// The value of singleton type `tp` without a span in `owner`, if known (dotty's `singleton`).
+pub fn singleton_in(l: &mut Lower, tp: TypeId, owner: Option<SymbolId>) -> Option<TNodeId> {
     if !is_singleton(l, tp) {
         return None;
     }
@@ -63,22 +69,32 @@ pub fn singleton(l: &mut Lower, tp: TypeId) -> Option<TNodeId> {
             let lit = literal(l.u, tp)?;
             Some(l.tpd.node(lit, Span::NONE, Some(tp), None))
         }
-        Type::Sym(prefix, s) => Some(reference(l, prefix, s)),
+        Type::Sym(prefix, s) => Some(reference(l, prefix, s, owner)),
         Type::TermRef(prefix, name) => {
             let s = l.u.resolve(prefix, name, false)?;
-            Some(reference(l, Some(prefix), s))
+            Some(reference(l, Some(prefix), s, owner))
         }
         _ => None,
     }
 }
 
-/// A reference to term `s` through `prefix` if that is a value (dotty's `ref`).
-fn reference(l: &mut Lower, prefix: Option<TypeId>, s: tasty::SymbolId) -> TNodeId {
+/// A reference in `owner` to term `s` through `prefix` if that is a value (dotty's `ref`): an
+/// object of a static owner without its `this`, `this` of an object selected on a `this` if
+/// `owner` is in it.
+fn reference(l: &mut Lower, prefix: Option<TypeId>, s: SymbolId, owner: Option<SymbolId>) -> TNodeId {
     let qualifier = match prefix.map(|p| (p, *l.u.ty(p))) {
-        Some((p, Type::Sym(..) | Type::TermRef(..))) => singleton(l, p),
+        Some((p, Type::Sym(..) | Type::TermRef(..))) => singleton_in(l, p, owner),
         Some((p, Type::This(c))) => {
-            let package = l.u.class_symbol(c).is_some_and(|c| l.u.symbol(c).kind == Kind::Package);
-            (!package && !l.u.is_module(s)).then(|| singleton(l, p)).flatten()
+            let class = l.u.class_symbol(c);
+            let package = class.is_some_and(|c| l.u.symbol(c).kind == Kind::Package);
+            let static_owner = class.is_some_and(|c| l.u.is_static_owner(c));
+            let elided = l.u.is_module(s) && static_owner;
+            let module = l.u.is_module(s).then(|| l.u.module_class(s)).flatten();
+            let inside = |l: &Lower, m| owner.is_some_and(|o| within(l, o, m));
+            if let Some(m) = module.filter(|&m| !package && !elided && inside(l, m)) {
+                return l.this(m, Span::NONE);
+            }
+            (!package && !elided).then(|| singleton_in(l, p, owner)).flatten()
         }
         _ => None,
     };

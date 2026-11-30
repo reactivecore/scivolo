@@ -1,10 +1,11 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/core/unpickleScala2/Scala2Unpickler.scala
 //! Annotations of a pickle (dotty's `readSymbolAnnotation`, `readAnnotation`, the `ANNOTATEDtpe`
-//! case of `readType`): their classes and, of symbol annotations, a string literal first argument.
+//! case of `readType`): their classes and, of symbol annotations, a string literal or path first
+//! argument.
 
-use super::super::Universe;
-use super::format::{ANNOTINFO, LITERALstring, LITERALtree, SYMANNOT, TREE};
+use super::super::{SymbolId, Universe};
+use super::format::{ANNOTINFO, IDENTtree, LITERALstring, LITERALtree, SELECTtree, SYMANNOT, TREE};
 use super::{Sym, Unpickler};
 use crate::types::{Type, TypeId};
 
@@ -29,11 +30,35 @@ impl Unpickler {
             let Some(c) = u.class_symbol(t) else { continue };
             u.annotate(s, c);
             if let Some(&arg) = args.first() {
-                let arg = self.string_arg(arg)?;
-                u.annotate_string(s, c, arg);
+                let string = self.string_arg(arg)?;
+                u.annotate_string(s, c, string);
+                if let Some(path) = self.path_arg(u, arg)? {
+                    u.annotate_path(s, c, path);
+                }
             }
         }
         Ok(())
+    }
+
+    /// Reads the symbol annotation argument entry `i` refers to if it is a selection or an
+    /// identifier tree, such as `js.Symbol.iterator`; `None` for another one or a symbol this
+    /// reader does not find.
+    fn path_arg(&mut self, u: &mut Universe, i: usize) -> Result<Option<SymbolId>, String> {
+        let saved = self.buf.at;
+        let (tag, _) = self.seek(i)?;
+        let sym = match tag == TREE && matches!(self.buf.byte()?, SELECTtree | IDENTtree) {
+            true => {
+                let _tpe = self.buf.nat()?;
+                Some(self.buf.nat()?)
+            }
+            false => None,
+        };
+        let path = match sym.map(|s| self.sym(u, s)) {
+            Some(Ok(Sym::Known(s))) => Some(s),
+            _ => None,
+        };
+        self.buf.at = saved;
+        Ok(path)
     }
 
     /// Reads annotation argument entry `i` if it is a string literal, as a constant or a literal

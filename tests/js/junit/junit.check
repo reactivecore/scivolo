@@ -1,3 +1,4 @@
+$div
 before class
 after, steps 1
 junittests.PassingTests TestSelector(junittests.PassingTests.adds) Success
@@ -14,4 +15,6 @@ junittests.OverridingTests TestSelector(junittests.OverridingTests.own) Success
 junittests.OverloadingTests TestSelector(junittests.OverloadingTests.kept) Success
 junittests.Suites$NestedTests TestSelector(junittests.Suites$NestedTests.nested) Success
 junittests.Suites$Deeper$DeepTests TestSelector(junittests.Suites$Deeper$DeepTests.deep) Failure: deep
+junittests.MixedTests TestSelector(junittests.MixedTests.fromTrait) Success
+junittests.NamedTests TestSelector(junittests.NamedTests.3€) Success
 done

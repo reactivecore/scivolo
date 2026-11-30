@@ -21,9 +21,12 @@ impl Typer<'_> {
         }
     }
 
-    pub fn typed_new(&mut self, id: NodeId, tpt: NodeId, ctx: Ctx) -> TNodeId {
-        let tpt = self.typed_type(tpt, ctx);
+    pub fn typed_new(&mut self, id: NodeId, tpt_id: NodeId, ctx: Ctx) -> TNodeId {
+        let tpt = self.typed_type(tpt_id, ctx);
         let tpe = self.tpd.tpe(tpt);
+        if self.u.lambda(tpe).is_some() {
+            return self.new_of_type_lambda(id, tpt_id, tpe);
+        }
         if let T::Select { qualifier, .. } = *self.tpd.tree(tpt)
             && !matches!(self.tpd.tree(qualifier), T::SingletonTypeTree { .. })
             && !self.is_stable_path(qualifier)
@@ -36,7 +39,11 @@ impl Typer<'_> {
         {
             self.complete(s);
         }
+        if self.is_abstract_new_type(tpe) {
+            self.check_new_of_abstract_type(id, tpe, ctx);
+        }
         if let Some(c) = self.u.class_symbol(tpe)
+            && !self.is_abstract_type(tpe)
             && !self.unchecked_news.contains(&id)
         {
             let flags = self.u.symbol(c).flags;
@@ -48,7 +55,7 @@ impl Typer<'_> {
             if (flags.has(TRAIT) || flags.has(ABSTRACT)) && !self.java_annotation_news.contains(&id) {
                 let name = self.u.symbol(c).name.clone();
                 let span = self.tpd.span(tpt);
-                self.error_at(span, super::errors::cannot_instantiate(&name, flags.has(TRAIT)));
+                self.post_typer_error(span, super::errors::cannot_instantiate(&name, flags.has(TRAIT)));
             }
             self.ensure_self(c);
             if let Some(given) = self.u.given_self_type(c) {

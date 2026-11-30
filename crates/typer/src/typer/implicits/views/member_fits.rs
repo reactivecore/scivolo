@@ -4,6 +4,7 @@
 //! `FunProto.isMatchedBy` within `SelectionProto.isMatchedBy`).
 
 use super::super::super::Typer;
+use super::super::super::overloads::ArgMatch;
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use tasty::{SymbolId, Type, TypeId};
@@ -14,7 +15,9 @@ pub fn member_applies(t: &mut Typer<'_>, q: TNodeId, name: &str, args: &[TypeId]
     let tpe = t.tpd.tpe(q);
     let members = t.type_members(tpe, name);
     let (applies, _, _) = t.speculatively(|t| {
-        members.iter().any(|&s| t.applicable(s, Some(tpe), args, false, ctx) != Some(false))
+        members
+            .iter()
+            .any(|&s| t.applicable(s, Some(tpe), args, false, ArgMatch::Compatible, ctx) != Some(false))
     });
     applies
 }
@@ -29,7 +32,8 @@ pub fn constrain_by_member(t: &mut Typer<'_>, q: TNodeId, name: &str, args: &[Ty
         .type_members(tpe, name)
         .into_iter()
         .filter(|&s| {
-            let (applies, clean, _) = t.speculatively(|t| t.applicable(s, Some(tpe), args, false, ctx));
+            let (applies, clean, _) =
+                t.speculatively(|t| t.applicable(s, Some(tpe), args, false, ArgMatch::Compatible, ctx));
             applies == Some(true) && clean
         })
         .collect();
@@ -54,7 +58,7 @@ pub fn member_fits(
         if takes_no_arguments(t, tpe, m) {
             continue;
         }
-        match t.applicable(m, Some(tpe), args, false, ctx) {
+        match t.applicable(m, Some(tpe), args, false, ArgMatch::Compatible, ctx) {
             Some(true) => {}
             Some(false) => continue,
             None => {

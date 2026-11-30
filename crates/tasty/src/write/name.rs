@@ -6,16 +6,28 @@ use crate::names::{NameRef, Names};
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Name {
     Utf8(String),
+    /// A string of UTF-16 code units with an unpaired surrogate, written as UTF-8 with `?` for
+    /// each unpaired surrogate, a name apart from the others of the same text.
+    Utf16(Box<[u16]>),
     Qualified(Box<Name>, Box<Name>),
     Expanded(Box<Name>, Box<Name>),
     ExpandPrefix(Box<Name>, Box<Name>),
-    Unique { under: Box<Name>, sep: String, num: u32 },
+    Unique {
+        under: Box<Name>,
+        sep: String,
+        num: u32,
+    },
     DefaultGetter(Box<Name>, u32),
     SuperAccessor(Box<Name>),
     InlineAccessor(Box<Name>),
     BodyRetainer(Box<Name>),
     ObjectClass(Box<Name>),
-    Signed { orig: Box<Name>, target: Box<Name>, result: Box<Name>, params: Vec<ParamSig> },
+    Signed {
+        orig: Box<Name>,
+        target: Box<Name>,
+        result: Box<Name>,
+        params: Vec<ParamSig>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -27,6 +39,15 @@ pub enum ParamSig {
 impl Name {
     pub fn utf8(s: &str) -> Name {
         Name::Utf8(s.to_owned())
+    }
+
+    /// Returns the name of the string of UTF-16 code units `units` (dotty's `termName` of a
+    /// Java string).
+    pub fn utf16(units: &[u16]) -> Name {
+        match String::from_utf16(units) {
+            Ok(s) => Name::Utf8(s),
+            Err(_) => Name::Utf16(units.into()),
+        }
     }
 
     /// Name `r` of a decoded name table.

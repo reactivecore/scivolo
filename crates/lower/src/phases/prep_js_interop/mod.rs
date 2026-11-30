@@ -11,6 +11,7 @@ mod enumeration_warnings;
 mod explicit_classes;
 mod explicit_locals;
 mod explicit_news;
+mod explicit_objects;
 mod explicit_supers;
 mod explicit_type_tests;
 mod export_clashes;
@@ -31,6 +32,7 @@ mod js_trait_members;
 mod load_spec_args;
 mod load_specs;
 mod members;
+mod sam_closures;
 
 pub use explicit_classes::{class_literal, transform as explicit_js_classes};
 pub use export_infos::{DEFAULT_MODULE_ID, JS_EXPORT_STATIC, JS_EXPORT_TOP_LEVEL};
@@ -99,6 +101,7 @@ pub fn check(l: &mut Lower, root: TNodeId) -> Result<()> {
         }
     }
     dynamic_literals::check(l, root);
+    sam_closures::check(l, root);
     enumeration_warnings::check(l, root);
     constructor_of::rewrite(l, root);
     let unit_owner = l.tpd.sym(root).or_else(|| l.u.package("")).expect("the unit's package");

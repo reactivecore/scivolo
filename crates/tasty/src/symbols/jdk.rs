@@ -142,7 +142,7 @@ impl super::Universe {
 
     /// Whether loaded file `file` is one of the JDK jars'.
     pub fn is_jdk_file(&self, file: super::FileId) -> bool {
-        let jar = self.library.jar_of(&self.files[file.0 as usize].path);
+        let jar = self.library.jar_of(&self.loaded(file).path);
         jar.is_some_and(|j| self.jdk_jars.contains(&j))
     }
 

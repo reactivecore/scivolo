@@ -1,0 +1,9 @@
+import scala.language.implicitConversions
+
+object Test {
+  trait T { type X; val x: X }
+  implicit def f(x: T): x.X = x.x
+  val t = new T { type X = String; val x = "" }
+  val s: String = t
+  val u: String = f(t)
+}

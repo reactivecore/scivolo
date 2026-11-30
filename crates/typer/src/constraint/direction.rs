@@ -60,6 +60,19 @@ impl Constraint {
         lo != NOTHING || self.bottom_bounded.contains(&v.0)
     }
 
+    /// Marks variable `t` as one of a Java type parameter bounded by `Object` only.
+    pub fn declare_java_object_bounded(&mut self, u: &Universe, t: TypeId) {
+        if let Some(v) = u.var(t) {
+            self.java_object_bounded.insert(v.0);
+        }
+    }
+
+    /// Tells whether `v`'s upper bound `Any` stands for `FromJavaObject`, which counts as an upper
+    /// bound (dotty's `hasUpperBound`).
+    pub fn is_java_object_bounded(&self, v: VarId) -> bool {
+        self.java_object_bounded.contains(&v.0)
+    }
+
     /// 1 (maximize) if `v`'s bounds are narrower than its declared ones only from above, -1
     /// (minimize) if only from below, else 0.
     pub fn direction(&mut self, u: &mut Universe, v: VarId) -> i8 {

@@ -16,6 +16,8 @@ use crate::symbols::{has, is_effectively_final, is_static};
 use names::{name_kinds, nme};
 use rustc_hash::{FxHashMap, FxHashSet};
 use syntax::ast::Span;
+use syntax::diag::Message;
+use tasty::defn::TAILREC;
 use tasty::tags::{FIELDaccessor, STATIC};
 use tasty::{Kind, SymbolId};
 use typer::tpd::{TNodeId, Template, Tree, Walk, traverse_up};
@@ -26,7 +28,7 @@ pub fn transform(l: &mut Lower, td: TNodeId) {
     let Some(Template { body, .. }) = l.tpd.class_template(td) else { return };
     for stat in l.tpd.items(body).to_vec() {
         if let Some(m) = l.tpd.sym(stat).filter(|&m| is_effectively_final(l.u, class, m)) {
-            rewrite(l, stat, class, m, false);
+            rewrite(l, stat, class, m, Mode { dry: false, mandatory: false });
         }
     }
 }
@@ -47,25 +49,57 @@ pub fn name_vars(l: &mut Lower, root: TNodeId, owner: SymbolId) {
         let Some(o) = l.u.symbol(m).owner else { continue };
         let local = is_term(l, o);
         let class = enclosing_class(l, o);
-        if local || is_effectively_final(l.u, class, m) {
-            let vars = rewrite(l, t, class, m, !local);
+        let mandatory = l.u.has_recorded_annotation(m, TAILREC);
+        let abstract_ = matches!(l.tpd.tree(t), Tree::DefDef { rhs: None, .. });
+        if mandatory && abstract_ {
+            not_applicable(l, t, m, "is abstract");
+        } else if local || is_effectively_final(l.u, class, m) {
+            let vars = rewrite(l, t, class, m, Mode { dry: !local, mandatory });
             if local {
                 l.tail_locals.extend(vars);
             }
+        } else if mandatory {
+            not_applicable(l, t, m, "is neither private nor final so can be overridden");
         }
     }
 }
 
+/// How `rewrite` walks a method.
+#[derive(Clone, Copy)]
+struct Mode {
+    /// Whether it only names the variables.
+    dry: bool,
+    /// Whether the method is `@tailrec` and its errors are reported.
+    mandatory: bool,
+}
+
+/// Reports `@tailrec` method `m` defined by `def` as not made a loop for `reason` (dotty's
+/// `TailrecNotApplicable`).
+fn not_applicable(l: &mut Lower, def: TNodeId, m: SymbolId, reason: &str) {
+    let text = format!("TailRec optimisation not applicable, method {} {reason}", l.u.symbol(m).name);
+    let at = Span::at(l.tpd.span(def).point());
+    l.report_error(at, Message::syntax(TAILREC_NOT_APPLICABLE, text).without_explanation());
+}
+
+/// dotty's `TailrecNotApplicableID`.
+const TAILREC_NOT_APPLICABLE: u16 = 97;
+const NO_RECURSIVE_CALLS: &str = "contains no recursive calls";
+
 /// Makes method `m` of `class` defined by `stat` a loop if it calls itself in tail position; if
-/// `dry`, only names the variables it would make, which `rewrite` takes later, and makes the
-/// methods nested in `m` read them; the variables made.
-fn rewrite(l: &mut Lower, stat: TNodeId, class: SymbolId, m: SymbolId, dry: bool) -> Vec<SymbolId> {
+/// `mode.dry`, only names the variables it would make, which `rewrite` takes later, and makes the
+/// methods nested in `m` read them; if `mode.mandatory`, reports why it cannot; the variables
+/// made.
+fn rewrite(l: &mut Lower, stat: TNodeId, class: SymbolId, m: SymbolId, mode: Mode) -> Vec<SymbolId> {
     let Tree::DefDef { name, paramss, tpt, rhs: Some(rhs) } = l.tpd.tree(stat).clone() else {
         return Vec::new();
     };
     if has(l.u, m, FIELDaccessor) || l.u.is_constructor(m) {
+        if mode.mandatory {
+            not_applicable(l, stat, m, NO_RECURSIVE_CALLS);
+        }
         return Vec::new();
     }
+    let dry = mode.dry;
     let params: Vec<_> = l.tpd.clause_items(paramss).iter().flat_map(|&c| l.tpd.items(c).to_vec()).collect();
     let params = params
         .into_iter()
@@ -74,7 +108,11 @@ fn rewrite(l: &mut Lower, stat: TNodeId, class: SymbolId, m: SymbolId, dry: bool
         .collect();
     let mut calls = TailCalls::new(m, class, params);
     calls.dry = dry;
+    calls.mandatory = mode.mandatory;
     calls.walk(l, rhs, true);
+    if mode.mandatory && !calls.found {
+        not_applicable(l, stat, m, NO_RECURSIVE_CALLS);
+    }
     if dry {
         l.tail_vars.extend(calls.vars.iter().copied());
         l.tail_vars.extend(calls.this_var.map(|v| (m, v)));

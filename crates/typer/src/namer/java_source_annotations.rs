@@ -33,7 +33,7 @@ impl Typer<'_> {
     }
 
     /// Annotation `a` typed in `ctx`; none, the constraint and the implicit dictionary restored,
-    /// if it reports an error or a refusal.
+    /// if it reports an error or a refusal, which stays recorded.
     fn typed_java_annotation(&mut self, a: &SourceAnnotation, ctx: Ctx) -> Option<TNodeId> {
         let (reported, unsupported) = (self.diags.items.len(), self.unsupported.clone());
         let (attempt, dictionary) = (self.constraint.attempt(), self.history.snapshot());
@@ -42,7 +42,6 @@ impl Typer<'_> {
         let errors = self.diags.items[reported..].iter().any(|d| d.level == syntax::diag::Level::Error);
         if errors || self.unsupported != unsupported || typed.is_none_or(|t| self.is_error(t)) {
             self.diags.items.truncate(reported);
-            self.unsupported = unsupported;
             self.constraint.abandon(attempt);
             self.history.restore(dictionary);
             return None;

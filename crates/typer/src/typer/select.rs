@@ -202,8 +202,8 @@ impl Typer<'_> {
         if let Some(d) = deferred {
             self.late_views.defer(id, d);
         }
-        if name.is_type {
-            self.check_stable_prefix(qual, super::type_prefix::TYPE_PREFIX, ctx);
+        if let Some(error) = self.unstable_type_prefix(id, (qual, qual_tpe), name, syms.is_empty(), ctx) {
+            return error;
         }
         if let Some(projection) = self.refined_projection(id, qual, qual_tpe, name) {
             return projection;
@@ -235,7 +235,7 @@ impl Typer<'_> {
             }
             match self.view_select(id, qual, name, pt, ctx) {
                 Ok(Some(viewed)) => return viewed,
-                Ok(None) => {}
+                Ok(None) => return self.inaccessible_select(id, (qual, qual_tpe), name, &syms, ctx),
                 Err(what) => return self.unsupported(id, what),
             }
         }

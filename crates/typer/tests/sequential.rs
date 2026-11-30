@@ -387,12 +387,14 @@ fn match_types_reduce_in_conformance() {
              def a[Y](f: F[Int, Y]): A = f; def bc[Y](f: F[Int, Y]): B | C = f }",
             "",
         ),
-        ("object R { val b: scala.compiletime.ops.any.==[1, 1L] = false }", "adaptation"),
     ];
     for (text, what) in cases {
         let expected = if what.is_empty() { Ok(()) } else { Err(format!("unsupported {what}")) };
         assert_eq!(type_unit(&mut u, &mut units, "t.scala", text), expected, "{text}");
     }
+    let text = "object R { val b: scala.compiletime.ops.any.==[1, 1L] = false }";
+    let mismatch = "type errors [\"Found:    (false : Boolean)\\nRequired: (true : Boolean)\"]";
+    assert_eq!(type_unit(&mut u, &mut units, "t.scala", text), Err(mismatch.into()));
     let text = "object T { type M[X] <: F = X match { case Int => String }; type F = Undefined }";
     let typed = type_unit(&mut u, &mut units, "t.scala", text);
     assert_eq!(typed, Err("type errors [\"Not found: type Undefined\"]".into()));

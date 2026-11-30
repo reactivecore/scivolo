@@ -26,7 +26,7 @@ impl Universe {
         if ast.tag(template) != TEMPLATE {
             return true;
         }
-        let scala2 = self.compiles_scala_library() && self.files[file.0 as usize].scala2;
+        let scala2 = self.compiles_scala_library() && self.loaded(file).scala2;
         let kids = ast.kids(template);
         let body =
             kids.iter().position(|&k| matches!(ast.tag(k), DEFDEF | SPLITCLAUSE)).unwrap_or(kids.len());

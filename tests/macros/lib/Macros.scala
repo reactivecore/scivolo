@@ -347,6 +347,16 @@ object TypeShapes:
     val t = TypeRepr.of[T]
     Expr(s"${t.dealias.show}; ${t.simplified.show}")
 
+  inline def dealiasSteps[T]: String = ${ dealiasStepsImpl[T] }
+  def dealiasStepsImpl[T: Type](using Quotes): Expr[String] =
+    import quotes.reflect.*
+    def same(a: TypeRepr, b: TypeRepr) = a.asInstanceOf[AnyRef] eq b.asInstanceOf[AnyRef]
+    def steps(r: TypeRepr, n: Int): Int =
+      val d = r.dealias
+      if same(d, r) || n == 10 then n else steps(d, n + 1)
+    val t = TypeRepr.of[T]
+    Expr(s"${steps(t, 0)} ${same(t.dealias.dealias, t.dealias)}")
+
 object Members:
   inline def structure[T]: String = ${ structureImpl[T] }
   def structureImpl[T: Type](using Quotes): Expr[String] =
@@ -837,3 +847,33 @@ object InheritsInner extends HasInner, ConcreteFirst, AbstractFirst:
   def viaObject: Int = InheritsInner.first + InheritsInner.first(2) + Inner.v
   def viaBound[T <: Seq[Int]](t: T): Int = t.head
   def viaBoth(x: ConcreteFirst & AbstractFirst): Int = x.first + x.first(3)
+
+sealed trait AnonymousChild
+object AnonymousChild:
+  val instance: AnonymousChild = new AnonymousChild {}
+  def create(s: String): String = s + "!"
+  inline def make: String = ${ makeImpl }
+  def makeImpl(using Quotes): Expr[String] = Expr(create("traced"))
+
+object TypeIdentity:
+  inline def probe[T]: String = ${ probeImpl[T] }
+  def probeImpl[T: Type](using Quotes): Expr[String] =
+    import quotes.reflect.*
+    def identical(a: TypeRepr, b: TypeRepr) = a.asInstanceOf[AnyRef] eq b.asInstanceOf[AnyRef]
+    val t = TypeRepr.of[T]
+    val i = TypeRepr.of[Int]
+    val l = TypeRepr.of[List[Int]]
+    val back = i.asType match { case '[x] => identical(TypeRepr.of[x], i) }
+    val ofInt = identical(i, TypeRepr.of[Int])
+    val ofList = identical(l, TypeRepr.of[List[Int]])
+    Expr(s"$ofInt ${identical(i.dealias, i)} $ofList $back ${identical(t, i)}")
+
+object TermRefs:
+  inline def ofType[T]: String = ${ ofTypeImpl[T] }
+  def ofTypeImpl[T: Type](using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val s = TypeRepr.of[T].typeSymbol
+    val r = s.termRef
+    val kind = r match { case _: TypeRef => "TypeRef"; case TermRef(q, n) => s"TermRef ${q.show} $n" }
+    Expr(s"${r.qualifier.show} ${r.termSymbol.name} ${r.termSymbol.isClassDef} $kind ${r.show} " +
+      s"${r.show(using Printer.TypeReprStructure)} $r ${r.typeSymbol == s} ${r.isSingleton} ${r == s.typeRef}")

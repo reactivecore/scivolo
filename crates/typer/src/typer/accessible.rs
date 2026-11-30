@@ -62,8 +62,8 @@ impl Typer<'_> {
     }
 
     /// The class, package or term up to which `sym` is accessible, `None` if it is public, a
-    /// protected static Java member or a JDK class Scala Native defines under another name
-    /// (dotty's `accessBoundary(owner)`).
+    /// protected static Java member, a JDK class Scala Native defines under another name or a
+    /// private javalib object of a public JDK class (dotty's `accessBoundary(owner)`).
     pub fn access_boundary(&mut self, sym: SymbolId) -> Option<SymbolId> {
         let (owner, flags) = (self.u.symbol(sym).owner?, self.u.symbol(sym).flags);
         if flags.has(PRIVATE) {
@@ -76,7 +76,9 @@ impl Typer<'_> {
             return Some(within);
         }
         if flags.has(PRIVATEqualified) || flags.has(PROTECTEDqualified) {
-            if self.u.is_class(sym) && tasty::defined_name(&self.u.full_name(sym)).is_some() {
+            if self.u.is_class(sym) && tasty::defined_name(&self.u.full_name(sym)).is_some()
+                || self.u.is_jdk_public_object(sym)
+            {
                 return None;
             }
             return Some(self.u.access_qualifier(sym).unwrap_or(owner));

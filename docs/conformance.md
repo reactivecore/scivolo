@@ -7,8 +7,8 @@ frontend, the JVM and the Scala.js backends.
 
 ```sh
 just fetch-libs                # once: Scala Native jars into ref/libs
-scripts/sn-tests.sh all        # compile unit-tests (shared + native, JDK ≤ 17) with the JUnit
-                               # plugin into tmp/sn-tests/nir; needs ref/scala-native at v0.5.13
+scripts/sn-tests.sh all        # compile unit-tests (shared + native, Scala 3.9, JDK 21) with the
+                               # JUnit plugin into tmp/sn-tests/nir; needs ref/scala-native at v0.5.13
 scripts/sn-report.sh           # run them in the VM by group, print the table below
 scripts/sn-run.sh Name -Other  # run test classes whose name contains `Name`, except `Other`
 just ci-suite                  # all of it from scratch, as CI runs it on main (macOS arm64,
@@ -24,22 +24,32 @@ where their resource files are.
 
 | Group | Passed | Failed | Skipped |
 |---|---:|---:|---:|
-| language (`scala.*`) | 237 | 0 | 1 |
-| scala.scalanative | 737 | 1 | 0 |
-| java.lang | 400 | 1 | 9 |
-| java.io | 247 | 0 | 0 |
-| java.net | 107 | 0 | 1 |
-| java.math | 780 | 0 | 0 |
-| java.nio | 2634 | 0 | 1 |
-| java.util | 2651 | 1 | 2 |
-| java.util.concurrent | 2934 | 0 | 6 |
+| language (`scala.*`) | 241 | 0 | 1 |
+| scala.scalanative | 818 | 10 | 18 |
+| java.lang | 586 | 2 | 3 |
+| java.io | 283 | 0 | 0 |
+| java.net | 122 | 0 | 4 |
+| java.math | 778 | 0 | 0 |
+| java.nio | 2747 | 0 | 4 |
+| java.util | 3295 | 2 | 12 |
+| java.util.concurrent | 3310 | 0 | 6 |
 | niobuffer | 546 | 0 | 0 |
-| posixlib | 61 | 0 | 1 |
-| runtime | 2 | 0 | 0 |
-| **total** | **11336** | **3** | **21** |
+| posixlib | 65 | 0 | 1 |
+| runtime | 29 | 0 | 0 |
+| java.lang.invoke | 10010 | 0 | 0 |
+| other | 54 | 0 | 0 |
+| SelfSentSignalTest (#481) | 0 | 0 | 1 |
+| **total** | **22884** | **14** | **50** |
 
-Counts are test methods, from macOS. Linux fails the same tests. It skips four more: the
-read-only-file cases, because the CI container runs as root.
+Counts are test methods of Scala Native 0.5.13's unit tests for Scala 3.9 and JDK 21, from macOS.
+`other` holds the test classes outside the named packages. Linux fails the same tests. It skips
+four more: the read-only-file cases, because the CI container runs as root.
+
+`scripts/sn-tests.sh` leaves out `native/src/test/scala-3.9+` (`SafeZoneTest`, 10 tests): it needs
+the `SafeZone` object of nativelib's `scala-3.9+` sources, which the published nativelib jar,
+built with Scala 3.3, lacks. With `just lib-jar nativelib`'s jar, which has it, the tests would
+still fail: the VM binds no `scalanative_zone_*` C functions and allocates `new (zone) T` on the
+heap.
 
 With the scalalib jar `just lib-jar scalalib` builds in place of the published one
 (`just lib-jar-report scalalib`), every test passes, fails and skips as above. That jar holds
@@ -72,10 +82,9 @@ instead of the run.
   libunwind, which the VM does not link.
 - **Reachability fence.** `ReachabilityFenceTestOnJDK9.keepsReferentReachableUntilTheFence`
   sees its weak reference not enqueued after the fence and a collection (#479).
-- **Self-sent faults.** On Linux, `SelfSentSignalTest.survivesSelfSentSegv`'s `raise(SIGSEGV)`
-  ends the VM, which has no fault handler that returns on a self-sent signal (#481). The test is
-  a known failure in `scripts/sn-report.sh`: it runs alone in its own row, outside the
-  `scala.scalanative` group, and does not fail the report.
+- **Continuations and virtual threads.** The VM has no continuations: `LinktimeInfo`'s
+  `isContinuationsSupported` and `isMultiShotContinuationsSupported` are false, so the
+  continuation tests take their unsupported path and the virtual-thread tests are skipped.
 - **Static initializers.** Before `main`, Scala Native runs every `<clinit>` (of `@static`
   values) in the order of its linker's `Reach.done` hash map, which depends on how many
   definitions the program reaches, before the runtime's `init`; the VM runs the `<clinit>`s of
@@ -1342,6 +1351,28 @@ the release binaries, run from the repository root:
     - **Observed**: node fails in `new $b_LK` with `TypeError: $n(...).prop__sjs_js_Symbol is not
       a function`: the linked `main.js` has no method `prop__sjs_js_Symbol`. The same with `object
       K extends js.Object`, with a `var`, and with `Names.prop` also used in `main`.
+53. **A type test of another instance's object inside that object tests `this`** (dotty 3.9.0,
+    `tpd.ref`: a module whose class contains `ctx.owner` becomes `This` of that class, whatever
+    its prefix).
+    - Inside `object P` of `class Inner`, `x.isInstanceOf[o.P.type]` erases to `x eq this`
+      instead of `x eq o.P()`. Ours tests `o.P()` (case 3); for `P.type` both test `this`.
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      class Inner {
+        object P {
+          def other(x: Any, o: Inner) = x.isInstanceOf[o.P.type]
+        }
+      }
+
+      @main def bug(): Unit =
+        val a = new Inner
+        val b = new Inner
+        println(s"${a.P.other(b.P, b)} ${a.P.other(a.P, b)}")
+      ```
+
+    - **Expected**: `true false`; the JVM backend and the VM print it.
+    - **Observed**: `false true`.
 
 ## Own frontend: parser, symbols, typer
 
@@ -1349,21 +1380,26 @@ the release binaries, run from the repository root:
   desugaring on 5,891.
 - **Symbols from TASTy:** 99.8% of the library's signatures match Scala Native's mangled names.
 - **Typer** (`just typer-report`): each file typed by dotty's oracle and ours,
-  compared node by node, against the JDK; a `neg` file passes when the typer reports type errors,
-  a parser error counts as `syntax errors` and a refusal as `unsupported`; tests/programs also
-  against Scala Native's javalib.
+  compared node by node, against the JDK; a parser error counts as `syntax errors` and a refusal
+  as `unsupported`; tests/programs also against Scala Native's javalib. A `neg` file passes when
+  its type errors equal those dotty's typer reports, by offset and message; otherwise it has
+  `extra errors` with one at an offset where dotty reports none, else `errors differ` with
+  another message at an offset of dotty's, else `missing errors` (ours a part of dotty's).
 
 | Outcome | tests/programs | tests/pos | tests/neg | tests/programs (Native) |
 |---|---:|---:|---:|---:|
-| passed | 315 | 2846 | 105 | 310 |
-| differ | 20 | 55 | 0 | 25 |
+| passed | 322 | 2858 | 161 | 317 |
+| differ | 21 | 53 | 0 | 26 |
 | warnings differ | 0 | 9 | 0 | 0 |
 | rejected | 0 | 0 | 0 | 0 |
+| errors differ (neg) | 0 | 0 | 13 | 0 |
+| missing errors (neg) | 0 | 0 | 7 | 0 |
+| extra errors (neg) | 0 | 0 | 0 | 0 |
 | accepted (neg) | 0 | 0 | 0 | 0 |
 | syntax errors (neg) | 0 | 0 | 259 | 0 |
-| unsupported | 0 | 128 | 938 | 0 |
+| unsupported | 0 | 118 | 862 | 0 |
 | crashed | 0 | 0 | 0 | 0 |
-| skipped | 36 | 338 | 492 | 0 |
+| skipped | 35 | 338 | 492 | 0 |
 
 Refusals and differences of the frontend and the lowering:
 
@@ -1440,6 +1476,27 @@ Refusals and differences of the frontend and the lowering:
   argument of an overloaded method twice, we once; with `inline def inner(): Int =
   compiletime.error("inner")` and `inline def outer(): Int = 1 + inner()`,
   `typeCheckErrors("outer()")` is two `Error(inner,outer(),…)` in dotty, one in ours.
+- **Ambiguous given order (case 1).** An `Ambiguous given instances` error names the first two
+  candidates `searchImplicit` finds ambiguous; we try the givens of a class in declaration order.
+  dotty tries them in the order of `memberNames`, an immutable `Set` of names: insertion order up
+  to four, else a `HashSet` of names hashed by their offset in the name table, which depends on the
+  names entered before (`SimpleName.hashCode` is its `start`). With four givens we name the pair
+  dotty names; with five, `scala-cli compile --server=false -S 3.9.0` of the file below names
+  `given_Co_Array` and `given_Co_T_Int`, also with each `???` replaced by `new Co[...] {}` of its
+  given's type, and `just typer-dump` names `given_Co_List` and `given_Co_T_Int`.
+
+  ```scala
+  trait Co[+A]
+  class Foo
+  class Sub extends Foo
+  object Test:
+    given [T]: Co[List[T]] = ???
+    given [T]: Co[Sub] = ???
+    given [A]: Co[Nothing] = ???
+    given [T]: Co[(T, Int)] = ???
+    given [T]: Co[Array[T]] = ???
+    val v = summon[Co[java.io.Serializable]]
+  ```
 - **Macro annotations.** Refused: arguments other than literals or in several lists; on a
   definition the typer did not type (in a quote or library inline body), arguments at all; a class
   with an outer instance or erased parameters; a result that drops the annotated definition, returns
@@ -1593,7 +1650,7 @@ Results:
 
 | Outcome | tests/run | tests/run-macros |
 |---|---:|---:|
-| passed | 1696 | 319 |
+| passed | 1697 | 319 |
 | wrong output | 0 | 0 |
 | verify error | 0 | 0 |
 | linkage error | 0 | 0 |
@@ -1602,15 +1659,13 @@ Results:
 | frontend crashed | 0 | 0 |
 | jvm refused | 0 | 0 |
 | lowering refused | 0 | 0 |
-| typer refused | 1 | 1 |
+| typer refused | 0 | 1 |
 | skipped | 14 | 1 |
 | **total** | **1711** | **321** |
 
-- **Typer refused (run):** `overload_repeated`, an overload of `Class[? <: T]` against
-  `Class[T], Int*` typed against the JDK (`ambiguous overload`, #482).
 - **Typer refused (run-macros):** `annot-java-tree` needs `java.lang.SuppressWarnings`, which
   Scala Native's javalib lacks.
-- **Tests with Java sources:** all pass but `overload_repeated`.
+- **Tests with Java sources:** all pass.
 - **Difference from dotty (open, not accepted):** a macro runs in the VM over Scala Native's
   library, so a macro implementation that reads the platform (`System.getProperty`,
   `scala.util.Properties`, runtime class names) sees Scala Native's; what it reflects on
@@ -1656,9 +1711,9 @@ under tmp/jvm-check. Results:
 
 | Outcome | Programs |
 |---|---:|
-| same | 477 |
-| differ | 32 |
-| scalac failed | 35 |
+| same | 507 |
+| differ | 18 |
+| scalac failed | 36 |
 | ours failed | 1 |
 | skipped | 10 |
 
@@ -1695,19 +1750,14 @@ under tmp/jvm-check. Results:
   their own.
 - **Differences open, not accepted:**
   - line numbers: the captured `this` of a multi-line lambda of more than 22 parameters
-    (`functionsxxl`), `TBouterthis`, `superargs2`, and the constructor of an enum's companion
-    object (`Lw24mirrors`, `Mm24typelevel`);
+    (`functionsxxl`), `TBouterthis`, `superargs2`;
   - members and signatures: the by-name result in a `$superArg$` method's signature and the
     `EnclosingMethod` of anonymous classes in super arguments (`localclasses2`), an `$adapted`
     closure (`calleeclosures`), the closure parameters of `primitivecasts`, generic signatures of
     synthetic fields (`namedtuples`);
-  - locals of quoted code's splices (`quotecaptures`, `quotecaptures2`, `quotelambdas`,
-    `quoteshapes`);
   - trait methods of classes in a package `java.*`, which the JVM does not load (`closuretypes`);
-  - not yet sorted: `calledtypecheckerrors`, `canequalgivens`, `compilerconstructs`,
-    `ctorlambdacaptures`, `enumcompanionanon`, `extensiontupling`, `jdkonlymembers`,
-    `keptliteralviews`, `narrowedthis`, `packagedtypecheckerrors`, `requireconsterrors`,
-    `shapelessgeneric`, `typecheckerrors`, `valthistype`.
+  - not yet sorted: `canequalgivens`, `extensiontupling`,
+    `keptliteralviews`, `requireconsterrors`, `shapelessgeneric`, `valthistype`.
 
 Scala's library (#222, ADR 0110): each of the 649 `.scala` files of `scala-library-3.9.0`'s
 sources jar is compiled alone by `scivolo-jvm --scalalib` and its class files compared through
@@ -1757,10 +1807,11 @@ just fetch-scala-js-ld         # once: the Scala.js linker scala-js-ld 1.23.0 in
 just js-check FILE             # its Scala.js IR against dotty -scalajs's, printed
 just js-run FILE MAIN [full]   # linked by scala-js-ld (IR checked), run under node against its .check
 just programs-js [FILTER] [full]   # tests/programs: report and results under tmp/js
+just sjs-suite-report [cached]     # Scala.js's test suite, against dotty's (cached: dotty's last rows)
 ```
 
-`scivolo-js` (ADR 0129) compiles plain Scala, without JavaScript interop, as dotty 3.9.0
-`-scalajs` does: Scala.js IR 1.22 per class, with the JVM backend's class files and TASTy beside
+`scivolo-js` (ADR 0129) compiles Scala and its JavaScript interop (JS types and classes,
+exports, `js.dynamicImport`, ADR 0131's checks) as dotty 3.9.0 `-scalajs` does: Scala.js IR 1.22 per class, with the JVM backend's class files and TASTy beside
 it. The oracle is dotty's IR: `crates/js/tests/programs.rs` requires the `.sjsir` files of each
 `tests/js` program byte for byte, but for the order of the static forwarders (dotty takes it from
 a hash set of member names; case 1), links each with the IR checker on and runs it under node.
@@ -1788,6 +1839,27 @@ the typer. `just dotty-js-report` (fast mode,
 honouring `// scalajs:` markers) passes 1,452 of the 1,462 of dotty's `tests/run` it runs (249
 skipped): 2 print otherwise, 4 crash, 3 are refused, 1 has earlier groups
 scala-cli does not compile (`transparent`); in full mode 1,437 pass, 12 print otherwise, 2 crash.
+
+`just sjs-suite-report` (not in CI) checks out Scala.js 1.23.0's `test-suite` and `junit-async`
+at their tag's commit, compiles the sources Scala.js's build compiles for its JS test suite
+(NoModule, ES2015, JDK 21; its `require-scala2` directories and its Scala 2 macros
+`Typechecking*.scala` left out, as dotty's `sjsJUnitTests` does) with a BuildInfo of that
+configuration as one unit with `--leave-out-refused`, links them (IR checker on) with a runner
+that calls the module initializers of Scala.js's `TestSuiteLinkerOptions` through their objects
+(scala-js-ld takes no arguments for an initializer, so the static forwarders they name are not
+called) and runs each JUnit test class under node, after `NonNativeJSTypeTestNatives.js`. A class
+that passes with another number of tests than with dotty is `other tests`. A class whose code does not link is left out of the
+link, a class that crashes node or runs over 120 s is reported so and the rest run on. dotty
+3.9.0 (scala-cli `--js`) gets the same steps, the files it rejects left out, so that
+`tmp/js/sjs-suite/report.md` lists the classes that pass with dotty only (the gap), those
+that pass with scivolo-js only and those passing with neither; `files.tsv` and `classes.tsv`
+hold the rows of both. Two classes fail with both for the setup: `ReflectionTest` (scala-js-ld
+takes no runtime class name mapper) and, on a case-insensitive file system (macOS),
+`ClassDiffersOnlyInCaseTest`. Results: 367 of the 371 files compile and 565 of the 567 test
+classes pass, as with dotty.
+
+`just neg-scalajs-report` compiles dotty's `tests/neg-scalajs` with `scivolo-js` and compares its
+errors with their `// error` markers and `.check` files: 81 of the 83 files match.
 
 ### com-lihaoyi libraries from source
 

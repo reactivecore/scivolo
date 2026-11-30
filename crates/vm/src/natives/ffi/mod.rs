@@ -7,6 +7,8 @@ mod atomics;
 pub mod clock;
 #[cfg(not(portable))]
 mod dl;
+#[cfg(not(portable))]
+mod faults;
 #[cfg(portable)]
 mod heap_externs;
 #[cfg(portable)]
@@ -20,10 +22,12 @@ pub mod variadic;
 
 #[cfg(not(portable))]
 pub use dl::{extern_fn, load_runtime, symbol, symbol_at};
+#[cfg(not(portable))]
+pub use faults::watch_faults;
 #[cfg(portable)]
 pub use portable::{
     errno, exit_immediately, extern_fn, load_runtime, set_errno, symbol, symbol_at, take_sigint, variable,
-    variadic, watch_sigint,
+    variadic, watch_faults, watch_sigint,
 };
 
 /// Returns the address of the C variable `name`.

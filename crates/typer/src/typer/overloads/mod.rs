@@ -26,6 +26,7 @@ mod specific;
 mod tupled_args;
 mod values;
 
+pub use applicability::ArgMatch;
 pub use shapes::{formal_at, unblocked_all, unknown_param_function};
 
 use crate::ctx::Ctx;
@@ -52,7 +53,6 @@ pub const NO_SIZE: &str = "no alternative with that many arguments";
 pub const AMBIGUOUS: &str = "ambiguous overload";
 /// Why no alternative or several are chosen for a reference that is not applied.
 pub const OVERLOADED_REFERENCE: &str = "overloaded reference";
-
 /// Chooses the alternative an overloaded name denotes by what the context expects of it (dotty's
 /// `resolveOverloaded`). Applied to arguments, as `f(1)` with `def f(x: Int)` and
 /// `def f(x: Any)`, it takes the most specific alternative they apply to, by implicit conversions
@@ -140,21 +140,22 @@ impl Typer<'_> {
     }
 
     /// Checks whether arguments of types `args` fit the first parameter clause of `alt` seen
-    /// from `prefix` in `ctx`, through implicit conversions if `views`, as `f(1, "a")` fits
-    /// `def f(x: Long, y: String)`; `None` if undecided.
+    /// from `prefix` in `ctx` as `arg_match` asks, through implicit conversions if `views`, as
+    /// `f(1, "a")` fits `def f(x: Long, y: String)`; `None` if undecided.
     pub fn applicable(
         &mut self,
         alt: SymbolId,
         prefix: Option<TypeId>,
         args: &[TypeId],
         views: bool,
+        arg_match: ArgMatch,
         ctx: Ctx,
     ) -> Option<bool> {
-        applicability::applicable(self, alt, prefix, args, views, ctx)
+        applicability::applicable(self, alt, prefix, args, views, arg_match, ctx)
     }
 
-    /// Checks `applicable` without conversions, keeping the constraint on type variables it
-    /// adds.
+    /// Checks `applicable` without conversions or capture, keeping the constraint on type
+    /// variables it adds.
     pub fn applicable_constraining(
         &mut self,
         alt: SymbolId,
@@ -163,7 +164,7 @@ impl Typer<'_> {
         ctx: Ctx,
     ) -> Option<bool> {
         let slots: Vec<Option<TypeId>> = args.iter().copied().map(Some).collect();
-        applicability::applicable_with_vars(self, alt, prefix, &slots, false, ctx)
+        applicability::applicable_with_vars(self, alt, prefix, &slots, false, ArgMatch::Compatible, ctx)
     }
 
     /// Finds the parameter types of the first clause of `alt` seen from `prefix`, a repeated one

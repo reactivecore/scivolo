@@ -59,6 +59,7 @@ mod control;
 mod default_args;
 mod default_getter_companions;
 mod default_params;
+mod deferred_errors;
 mod deferred_givens;
 mod define_further;
 mod defs;
@@ -109,6 +110,7 @@ mod harden_unions;
 mod harmonize;
 mod ident_hint;
 mod idents;
+mod implicit_suppliers;
 mod implicits;
 mod import_alternatives;
 mod import_paths;
@@ -148,6 +150,7 @@ mod members;
 mod migrations;
 mod mismatch_context;
 mod mismatch_text;
+mod mismatch_views;
 mod named_args;
 mod named_tuple_from;
 mod named_tuple_patterns;
@@ -157,6 +160,7 @@ mod named_tuples;
 mod named_type_args;
 mod names;
 mod narrowing;
+mod new_abstract_type;
 mod new_type_args;
 mod no_inits;
 mod non_method_apply;
@@ -434,6 +438,8 @@ pub struct Typer<'a> {
     pub expansion_errors: Vec<(Span, String)>,
     /// How many constructs outside the subset were reported.
     reports: u32,
+    /// If set, the refusals of checks dotty makes in `RefChecks`, which wait for `PrepJSInterop`.
+    pub late_refusals: Option<Vec<(Span, String)>>,
     /// `method_info`'s results in universe generation `.0`.
     method_infos: (u64, FxHashMap<tasty::TypeId, Option<tasty::TypeId>>),
     /// What a completion request records while typing.
@@ -473,6 +479,9 @@ pub struct Typer<'a> {
     pub out_of_bounds: type_arg_bounds::OutOfBounds,
     /// The pending dynamic calls, by their placeholder trees.
     pub dynamic_calls: FxHashMap<TNodeId, dynamic::DynamicCall>,
+    /// The selections written in the source that the `qual.selectDynamic` and like selections of
+    /// dynamic calls stand for, by the latter.
+    pub dynamic_origins: FxHashMap<NodeId, NodeId>,
     /// The selections of structural methods not rewritten to `applyDynamic` calls yet.
     pub structural_selects: FxHashSet<TNodeId>,
     /// The ascriptions inserted for a conformance through opaque types lifted to `this`.
@@ -487,8 +496,12 @@ pub struct Typer<'a> {
     /// The override checks of the classes with macro annotations, which check for unimplemented
     /// members once the annotations expanded.
     pub macro_annotated: Vec<overrides::OverrideChecks>,
-    /// The errors of classes not conforming to a parent's self type, reported after typing.
-    pub parent_self_errors: Vec<(Span, syntax::diag::Message)>,
+    /// The errors of dotty's `RefChecks`, a class not conforming to a parent's self type or a
+    /// member overriding a final one, reported after typing if it reported none.
+    pub refchecks_errors: Vec<(Span, syntax::diag::Message)>,
+    /// The errors of dotty's `PostTyper`, a `new` of an abstract class, a trait or an abstract
+    /// type, reported after typing if it reported none.
+    pub post_typer_errors: Vec<(Span, syntax::diag::Message)>,
     /// The quote pattern being typed.
     pub quote_pattern: Option<quote_patterns::QuotePatternScope>,
     /// The mirrors of classes synthesized, which sbt's Zinc learns as dependencies.
@@ -614,6 +627,7 @@ impl<'a> Typer<'a> {
             checked_code: None,
             expansion_errors: Vec::new(),
             reports: 0,
+            late_refusals: None,
             method_infos: Default::default(),
             probe: None,
             inline_defs: FxHashMap::default(),
@@ -632,13 +646,15 @@ impl<'a> Typer<'a> {
             gadt: Default::default(),
             out_of_bounds: Default::default(),
             dynamic_calls: FxHashMap::default(),
+            dynamic_origins: FxHashMap::default(),
             structural_selects: FxHashSet::default(),
             opaque_ascriptions: FxHashSet::default(),
             dynamic_lhs: None,
             poly_closures: FxHashMap::default(),
             hidden_params: FxHashSet::default(),
             macro_annotated: Vec::new(),
-            parent_self_errors: Vec::new(),
+            refchecks_errors: Vec::new(),
+            post_typer_errors: Vec::new(),
             quote_pattern: None,
             mirrors: Vec::new(),
             depth: 0,

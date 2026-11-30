@@ -91,7 +91,7 @@ fn compile(
     let sources = vec![SourceFile::new(source.to_string_lossy(), header_free)];
     let mut runner = VmMacros { vm, sources, settings: Default::default() };
     let macros = Some(&mut runner);
-    let built = build(file, (&source, &text, options), mode, (image, macros), &staging);
+    let built = build(file, (&source, &text, options), mode, (image, cp, macros), &staging);
     if built.is_ok() && std::fs::rename(&staging, &dir).is_ok() {
         return cached(&dir).ok_or_else(|| format!("{}: unreadable", dir.display()));
     }
@@ -113,13 +113,13 @@ fn build(
     file: &str,
     (source, text, options): (&Path, &[u8], &[String]),
     mode: Mode,
-    (image, macros): (Option<&'static Image>, Option<&mut VmMacros<'_>>),
+    (image, cp, macros): (Option<&'static Image>, &[PathBuf], Option<&mut VmMacros<'_>>),
     out: &Path,
 ) -> Result<(), String> {
     let classes = out.join("classes");
     let mut mains = Vec::new();
     match mode {
-        Mode::Jvm => scala_cli(source, options, out, &mut mains)?,
+        Mode::Jvm => scala_cli(source, (options, cp), out, &mut mains)?,
         _ => match frontend::compile((source, text), image, &classes, options, macros) {
             Ok(own) => mains = own,
             Err(Refused { why, errors, fatal: true }) => {
@@ -133,7 +133,7 @@ fn build(
             Err(Refused { why, .. }) => {
                 eprintln!("scivolo: {file}: falling back to scala-cli ({why})");
                 let _ = std::fs::remove_dir_all(&classes);
-                scala_cli(source, options, out, &mut mains)?;
+                scala_cli(source, (options, cp), out, &mut mains)?;
                 std::fs::write(out.join(FALLBACK), why).map_err(|e| format!("{}: {e}", out.display()))?;
             }
         },
@@ -145,15 +145,22 @@ fn build(
     std::fs::write(out.join("main"), mains.join("\n")).map_err(|e| format!("{}: {e}", out.display()))
 }
 
-/// Compiles `source` with compiler options `options` into `out`/`classes` through scala-cli and
-/// adds its main classes to `mains`; reported errors fail it also when scala-cli exits with 0.
-fn scala_cli(source: &Path, options: &[String], out: &Path, mains: &mut Vec<String>) -> Result<(), String> {
+/// Compiles `source` with compiler options `options` against classpath `cp` into
+/// `out`/`classes` through scala-cli and adds its main classes to `mains`; reported errors fail
+/// it also when scala-cli exits with 0.
+fn scala_cli(
+    source: &Path,
+    (options, cp): (&[String], &[PathBuf]),
+    out: &Path,
+    mains: &mut Vec<String>,
+) -> Result<(), String> {
     let cli = std::env::var_os("SCIVOLO_SCALA_CLI").unwrap_or_else(|| "scala-cli".into());
     let classes = out.join("classes");
     let run = Command::new(&cli)
         .args(["--power", "compile", "--quiet", "--native", "--native-version", NATIVE, "--scala", SCALA])
         .args(["--scalac-option", "-Wconf:msg=reserved for internal compiler use:s"])
         .args(options.iter().flat_map(|o| ["--scalac-option", o.as_str()]))
+        .args(cp.iter().flat_map(|entry| ["--jar".as_ref(), entry.as_os_str()]))
         .arg("--workspace")
         .arg(out.join("work"))
         .arg("-d")

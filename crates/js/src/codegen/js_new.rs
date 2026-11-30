@@ -60,14 +60,16 @@ impl Gen<'_, '_> {
     }
 
     /// Generates `runtime.constructorOf(classOf[C])` of argument `arg` (dotty's
-    /// `resolveReifiedJSClassSym` and `genLoadJSConstructor`): the constructor of class `C`.
-    /// Refuses a class an object or a trait, which dotty reported.
+    /// `resolveReifiedJSClassSym` and `genLoadJSConstructor`): the constructor of class `C`, also
+    /// of an applied `C[A]` or `C[?]`. Refuses a class an object or a trait, which dotty reported.
     pub fn gen_constructor_of(&mut self, arg: TNodeId, (at, pos): (Span, Position)) -> Result<Tree> {
         let T::ClassLiteral { tpe } = *self.l.tpd.tree(arg) else {
             return unsupported(at, "runtime.constructorOf of other than a class literal on Scala.js");
         };
         let dealiased = self.l.u.dealias(tpe);
-        let class = self.l.u.sym_of(dealiased).filter(|&c| self.l.u.is_class(c));
+        let tycon = self.l.u.applied(dealiased).map_or(dealiased, |(tycon, _)| tycon);
+        let tycon = self.l.u.dealias(tycon);
+        let class = self.l.u.sym_of(tycon).filter(|&c| self.l.u.is_class(c));
         let Some(class) = class.filter(|&c| !self.l.u.is_trait(c) && !self.l.u.is_module_class(c)) else {
             return unsupported(at, "js.constructorOf of a type other than a class on Scala.js");
         };

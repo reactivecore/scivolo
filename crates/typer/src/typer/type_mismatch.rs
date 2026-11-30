@@ -2,20 +2,16 @@
 //   compiler/src/dotty/tools/dotc/reporting/messages.scala
 //   compiler/src/dotty/tools/dotc/typer/Implicits.scala
 //! Trees whose type conforms neither to the expected type nor converts to it (dotty's
-//! `TypeMismatch`), reported where dotty adapts no further and adds no addendum, a note only on a
-//! match type that does not reduce.
+//! `TypeMismatch`), reported where dotty adapts no further, with the note of a `null` no view was
+//! searched for or of a match type that does not reduce.
 
 use super::Typer;
 use super::constants::{is_numeric, of_type};
-use super::implicits::Goal;
+use super::patterns::MAX_ALIAS_STEPS;
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::Span;
-use tasty::{Type, TypeId};
-
-/// The classes an expected type may not be for dotty to search a conversion.
-const UNSPECIFIC: [&str; 5] =
-    ["scala.Any", "scala.AnyVal", "scala.Matchable", "java.lang.Object", "scala.Unit"];
+use tasty::{Kind, Type, TypeId};
 
 impl Typer<'_> {
     /// `TypeMismatch` for `tree` in `ctx`, whose type does not conform to `pt`, an error tree;
@@ -24,7 +20,10 @@ impl Typer<'_> {
     pub fn type_mismatch(&mut self, tree: TNodeId, pt: TypeId, ctx: Ctx) -> Option<TNodeId> {
         let span = self.written_span(tree);
         let found = self.tpd.tpe(tree);
-        if span.is_synthetic() || !span.exists() || !self.is_plain_tree(tree) {
+        if span.is_synthetic()
+            || !span.exists()
+            || !self.is_plain_tree(tree) && !self.is_written_closure(tree)
+        {
             return None;
         }
         let widened = self.u.widen(found);
@@ -33,27 +32,34 @@ impl Typer<'_> {
         }
         let note = self.match_reduction_note(found, pt)?;
         let stuck_pt = self.u.stuck_case(pt).is_some();
-        if self.unspecific(widened, pt, stuck_pt) {
+        let null_found = self.u.class_symbol(widened) == Some(self.u.defn().null);
+        if null_found && !note.is_empty() || !null_found && self.unspecific(widened, pt, stuck_pt) {
             return None;
         }
         let text = self.mismatch_text(found, widened, pt, stuck_pt);
+        let viewable = !null_found && !stuck_pt;
         if text.is_none() && self.checked_code.is_none()
-            || !stuck_pt && self.inherits_twice(widened, pt)
-            || !stuck_pt && self.constant_converts(tree, found, pt)
-            || self.view_may_apply(widened, pt, ctx)
+            || viewable && self.inherits_twice(widened, pt)
+            || viewable && self.constant_converts(tree, found, pt)
+            || !null_found && self.view_may_apply(widened, pt, ctx)
             || !self.certain_context(span, ctx)
         {
             return None;
         }
         let (found_text, required) = text.unwrap_or_else(|| (self.u.show_user(found), self.u.show_user(pt)));
         let mut msg = super::errors::type_mismatch(&found_text, &required);
+        if null_found {
+            msg.text += &super::errors::too_unspecific_note(&required);
+        }
         msg.text += &note;
         self.diags.error_at(span.start(), span.end(), span.point(), msg);
         Some(self.error_tree(span))
     }
 
-    /// The found and required types as dotty's message shows them, if it shows them so; a type
-    /// parameter of a method in `pt` by its name if `method_params`.
+    /// The found and required types as dotty's message shows them, or as `show_user` shows them
+    /// where dotty's printer may show them otherwise; a type parameter of a method in `pt` by its
+    /// name if `method_params`. `None` where dotty's message would tell two types of one name
+    /// apart, or a type shows as no Scala type.
     fn mismatch_text(
         &mut self,
         found: TypeId,
@@ -61,13 +67,35 @@ impl Typer<'_> {
         pt: TypeId,
         method_params: bool,
     ) -> Option<(String, String)> {
-        let text = (self.found_text(found)?, self.plain_text_with(pt, method_params)?);
-        self.distinct_names(&[found, widened, pt]).then_some(text)
+        if !self.distinct_names(&[found, widened, pt])
+            || self.mentions_bounded_param(&[found, widened, pt])
+            || !self.singletons_shown_as_dotty(&[found, widened, pt])
+            || widened != found && !self.singleton_shown_as_dotty(widened)
+        {
+            return None;
+        }
+        let found_text = self.found_text(found).unwrap_or_else(|| self.shown_found(found, widened));
+        let required = match self.plain_text_with(pt, method_params).or_else(|| self.found_text(pt)) {
+            Some(text) => text,
+            None => {
+                let widened_pt = self.u.widen(pt);
+                self.shown_found(pt, widened_pt)
+            }
+        };
+        let unshown = |s: &str| s.contains("<notype") || s.contains("<error") || s.contains("<none");
+        (!unshown(&found_text) && !unshown(&required)).then_some((found_text, required))
     }
 
-    /// The span of `tree`, as written for the constructor call `new C` stands for.
+    /// The span of `tree`, as written for the constructor call `new C` stands for and, pointing
+    /// at its start, for the block of a closure.
     fn written_span(&self, tree: TNodeId) -> Span {
         let span = self.tpd.span(tree);
+        if let T::Block { expr, .. } = *self.tpd.tree(tree)
+            && matches!(self.tpd.tree(expr), T::Closure { .. })
+        {
+            let closure = self.tpd.span(expr);
+            return Span::new(closure.start(), closure.end(), closure.start());
+        }
         let T::Apply { fun, args } = *self.tpd.tree(tree) else { return span };
         match *self.tpd.tree(fun) {
             T::Select { qualifier, .. }
@@ -81,23 +109,24 @@ impl Typer<'_> {
         }
     }
 
-    /// Whether a script base class of `widened` has two parents deriving from the class of `pt`,
-    /// whose base type dotty may compute otherwise or reject.
+    /// Whether a script base class of a class of `widened` has two parents deriving from a class
+    /// of `pt`, whose base type dotty may compute otherwise or reject.
     fn inherits_twice(&mut self, widened: TypeId, pt: TypeId) -> bool {
-        let pt = self.u.dealias(pt);
-        let (Some(from), Some(to)) = (self.u.class_symbol(widened), self.types().direct_class(pt)) else {
+        let (Some(froms), Some(targets)) = (self.found_classes(widened), self.pt_classes(pt)) else {
             return true;
         };
-        for base in self.u.linearization(from) {
+        for base in froms.into_iter().flat_map(|from| self.u.linearization(from)).collect::<Vec<_>>() {
             if self.u.symbol(base).tree.is_some() {
                 continue;
             }
             let parents = self.u.parents(base);
-            let deriving = parents
-                .into_iter()
-                .filter(|&p| self.u.class_symbol(p).is_some_and(|c| self.u.derives_from(c, to)));
-            if deriving.count() > 1 {
-                return true;
+            for &to in &targets {
+                let deriving = parents
+                    .iter()
+                    .filter(|&&p| self.u.class_symbol(p).is_some_and(|c| self.u.derives_from(c, to)));
+                if deriving.count() > 1 {
+                    return true;
+                }
             }
         }
         false
@@ -108,46 +137,47 @@ impl Typer<'_> {
         parts.into_iter().any(|p| matches!(self.u.ty(p), Type::Var(_) | Type::Wildcard(_) | Type::Error))
     }
 
-    /// Whether dotty searches no conversion from `widened` to `pt` (dotty's `isUnderspecified`,
-    /// `TooUnspecific`), or the expected type has a special adaptation; a match alias application
-    /// that does not reduce, if `stuck_pt`, is specific.
-    fn unspecific(&mut self, widened: TypeId, pt: TypeId, stuck_pt: bool) -> bool {
-        let b = self.u.defn();
-        let from = self.u.class_symbol(widened);
-        if from.is_none_or(|c| c == b.null || c == b.nothing) {
-            return true;
-        }
-        if stuck_pt {
-            return false;
-        }
-        let pt = self.u.dealias(pt);
-        let Some(to) = self.types().direct_class(pt) else { return true };
-        let full = self.u.full_name(to);
-        UNSPECIFIC.contains(&&*full) || full.starts_with("scala.ContextFunction")
-    }
-
     /// Whether `found` is a numeric constant dotty converts to the primitive class of `pt` (dotty's
-    /// `Constant.convertTo`), or `tree`, of a type other than a constant, denotes a constant.
+    /// `Constant.convertTo`), which it does not to a singleton, an intersection or a type
+    /// `bounded_by_nothing`; or `tree`, of a type other than a constant and not an ascription,
+    /// denotes a constant.
     fn constant_converts(&mut self, tree: TNodeId, found: TypeId, pt: TypeId) -> bool {
         let Type::Constant(tag, bits) = *self.u.ty(found) else {
-            return !matches!(self.u.ty(found), Type::Str(_)) && self.constant_of(tree).is_some();
+            let typed = matches!(self.tpd.tree(tree), T::Typed { .. });
+            return !typed && !matches!(self.u.ty(found), Type::Str(_)) && self.constant_of(tree).is_some();
         };
         let Some(c) = of_type(tag, bits).filter(is_numeric) else { return false };
-        self.class_bound(pt).is_none() || self.convert_constant(&c, pt).is_some()
+        if self.types().is_singleton(pt) {
+            return false;
+        }
+        if self.class_bound(pt).is_none() {
+            let dealiased = self.u.dealias(pt);
+            return !matches!(self.u.ty(dealiased), Type::And(..)) && !self.bounded_by_nothing(pt);
+        }
+        self.convert_constant(&c, pt).is_some()
     }
 
-    /// Whether an implicit in the unit, the implicit scope of `from` or `to`, or an object dotty's
-    /// import suggestions search may convert `from` to `to`.
-    fn view_may_apply(&mut self, from: TypeId, to: TypeId, ctx: Ctx) -> bool {
-        let dealiased = self.u.dealias(from);
-        let Some(q) = self.types().direct_class(dealiased) else { return true };
-        let goal = Goal::Conform(to);
-        let (Ok(mut scope), Ok(to_scope)) = (self.implicit_scope(from), self.implicit_scope(to)) else {
-            return true;
-        };
-        scope.extend(to_scope);
-        self.script_may_supply(None)
-            || scope.into_iter().any(|c| self.may_view(c.sym, q, goal))
-            || self.any_root_member(ctx, |t, d| t.may_view(d, q, goal))
+    /// Whether `pt` is `Nothing` or an abstract type whose lower bounds lead to `Nothing` (dotty's
+    /// `classBound` in `Constant.convertTo`).
+    fn bounded_by_nothing(&mut self, pt: TypeId) -> bool {
+        let mut t = pt;
+        for _ in 0..MAX_ALIAS_STEPS {
+            let dealiased = self.u.dealias(t);
+            let s = match *self.u.ty(dealiased) {
+                Type::Sym(_, s) => s,
+                Type::TypeRef(p, n) => {
+                    let Some(s) = self.u.resolve(p, n, true) else { return false };
+                    s
+                }
+                _ => return false,
+            };
+            if !matches!(self.u.symbol(s).kind, Kind::TypeParam | Kind::Type) {
+                return s == self.u.defn().nothing;
+            }
+            let info = self.u.info(s);
+            let Type::Bounds(lo, _) = *self.u.ty(info) else { return false };
+            t = lo;
+        }
+        false
     }
 }

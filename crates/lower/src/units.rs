@@ -108,6 +108,7 @@ pub fn compile_attributed<R>(
     }
     typer.unpickled = (backend == crate::Backend::NativeWithTasty).then(Vec::new);
     typer.zinc_dependencies = cfg.zinc;
+    typer.late_refusals = backend == crate::Backend::Js;
     let typed = typer.type_units(u, &mut ast, (&mut names, &mut fresh), &units, macros);
     timings.include(&typer.timings);
     drop(ast);
@@ -155,15 +156,19 @@ pub fn compile_attributed<R>(
         out
     };
     let trees = (&mut typed.tpd, &mut typed.diags);
+    let late = typed.late_refusal.take();
+    let unit = (typed.root, late.clone());
     let lowered =
-        crate::lower_trees(u, trees, typed.root, (&mut names, &mut fresh), sources, (backend, generate));
+        crate::lower_trees_after_prep(u, trees, unit, (&mut names, &mut fresh), sources, (backend, generate));
     timings.add_duration(Stage::Codegen, codegen);
     timings.add_duration(Stage::Lowering, start.elapsed().saturating_sub(codegen));
     if typed.diags.has_errors() {
         return Err(type_errors(&typed.diags, &located));
     }
     let out = lowered.map_err(|e| {
+        let typer_refusal = late.as_ref().is_some_and(|(at, what)| e.at == *at && e.what == *what);
         let stage = match (in_backend, backend) {
+            _ if typer_refusal => "the typer",
             (true, crate::Backend::Jvm) => "the JVM backend",
             (true, crate::Backend::Js) => "the Scala.js backend",
             _ => "the lowering",

@@ -14,7 +14,8 @@ use std::sync::Arc;
 
 impl Universe {
     /// Enters into class `c`, a `java.*` or `javax.*` class of the library other than `Object`,
-    /// the members of its JDK class file named as no library member of `c` is, its base classes'
+    /// the members of its JDK class file named as no library member of `c` is, nor a concrete one
+    /// of its bases (`FilterReader.close`, abstract in javalib's `Reader`), its base classes'
     /// first, once per class: an object's class gets the static members, a class the instance
     /// ones; package-private ones are left out. A name of which a member is refused is not
     /// entered.
@@ -29,9 +30,10 @@ impl Universe {
         }
         let present: FxHashSet<String> = bases
             .iter()
-            .flat_map(|&b| self.symbol(b).decls.iter())
-            .filter(|d| !self.classfile_descriptors.contains_key(d))
-            .map(|&d| self.symbol(d).name.clone())
+            .flat_map(|&b| self.symbol(b).decls.iter().map(move |d| (b, d)))
+            .filter(|&(b, d)| b == c || self.body(*d).is_some())
+            .filter(|(_, d)| !self.classfile_descriptors.contains_key(d))
+            .map(|(_, &d)| self.symbol(d).name.clone())
             .collect();
         self.enter_jdk_where(c, &info, |m| !present.contains(&m.name));
     }
@@ -57,7 +59,7 @@ impl Universe {
                 && n.flags & (ACC_PUBLIC | ACC_PROTECTED) != 0
         });
         let Some(nested) = nested.cloned() else { return Vec::new() };
-        let Some(inner) = self.jdk.as_mut().and_then(|j| j.class(&nested.inner).cloned()) else {
+        let Some(inner) = self.jdk_class(&nested.inner) else {
             return Vec::new();
         };
         let access = inner.access & !(ACC_PUBLIC | ACC_PROTECTED | ACC_PRIVATE) | nested.flags;
@@ -155,7 +157,7 @@ impl Universe {
             return None;
         }
         let internal = full.replace("$.", "$").replace('.', "/");
-        self.jdk.as_mut()?.class(&internal).cloned()
+        self.jdk_class(&internal)
     }
 }
 

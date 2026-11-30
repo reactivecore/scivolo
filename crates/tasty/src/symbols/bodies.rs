@@ -32,13 +32,9 @@ impl BodyInfo {
 
 impl Universe {
     /// The spans and signatures of loaded file `file`.
-    pub fn body_info(&mut self, file: FileId) -> Result<&BodyInfo, Error> {
-        let loaded = &mut self.files[file.0 as usize];
-        if loaded.body_info.is_none() {
-            let info = BodyInfo::decode(&loaded.bytes).map_err(|e| Error::Corrupt(loaded.path.clone(), e))?;
-            loaded.body_info = Some(info);
-        }
-        Ok(loaded.body_info.as_ref().expect("decoded"))
+    pub fn body_info(&self, file: FileId) -> Result<&BodyInfo, Error> {
+        let loaded = self.loaded(file);
+        loaded.body_info().as_ref().map_err(|e| Error::Corrupt(loaded.path.clone(), e.clone()))
     }
 
     /// The point, else the start, of the span pickled for the tree defining loaded symbol `s`.
@@ -65,7 +61,7 @@ impl Universe {
 }
 
 impl BodyInfo {
-    fn decode(bytes: &[u8]) -> crate::Result<BodyInfo> {
+    pub fn decode(bytes: &[u8]) -> crate::Result<BodyInfo> {
         let tasty = Tasty::parse(bytes)?;
         let spans = match tasty.section("Positions") {
             Some(s) => decode_positions(s.bytes)?,

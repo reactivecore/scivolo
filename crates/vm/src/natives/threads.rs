@@ -63,6 +63,7 @@ pub fn method(owner: &str, sig: &str) -> Option<NativeFn> {
             |vm, args| vm.monitor_notify(args[0] as usize, true).map(|()| 0)
         }
         ("scala.scalanative.meta.LinktimeInfo$", "D24isContinuationsSupportedzEO") => |_, _| Ok(0),
+        ("scala.scalanative.meta.LinktimeInfo$", "D33isMultiShotContinuationsSupportedzEO") => |_, _| Ok(0),
         #[cfg(portable)]
         ("java.lang.Thread", "D5startuEO") => |vm, _| vm.start_thread(0, |_| Ok(())).map(|()| 0),
         _ => return None,

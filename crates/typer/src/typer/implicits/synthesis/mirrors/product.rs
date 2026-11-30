@@ -12,8 +12,7 @@ use crate::tpd::TNodeId;
 use crate::typer::Typer;
 use crate::typer::paths::MAX_PATH_DEPTH;
 use crate::typer::small_tuples::tuple_class_args;
-use names::nme;
-use tasty::tags::{CASE, CASEaccessor, PRIVATE, PROTECTED};
+use tasty::tags::{CASE, CASEaccessor};
 use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 
 impl MirrorSynthesis {
@@ -108,25 +107,7 @@ impl MirrorSynthesis {
     /// `isGenericProduct`): its companion serves as the mirror, or code here may call its
     /// constructor.
     pub fn is_generic_product(self, t: &mut Typer<'_>, c: SymbolId) -> bool {
-        t.complete(c);
-        if let Some(&ctor) = t.u.decls_named(c, nme::CONSTRUCTOR).first() {
-            t.complete(ctor);
-        }
-        let value_class = t.is_derived_value_class(c);
-        crate::sealed::is_product_shape(t.u, c, value_class)
-            && (product_companion(t.u, c).is_some() || self.can_access_constructor(t, c))
-    }
-
-    /// Whether the primary constructor of `c` is accessible here for an anonymous mirror (dotty's
-    /// `canAccessCtor`).
-    fn can_access_constructor(self, t: &mut Typer<'_>, c: SymbolId) -> bool {
-        let Some(&ctor) = t.u.decls_named(c, nme::CONSTRUCTOR).first() else { return true };
-        let flags = t.u.symbol(ctor).flags;
-        let owners: Vec<SymbolId> =
-            std::iter::successors(Some(self.ctx.owner), |&o| t.u.symbol(o).owner).collect();
-        let sub = owners.iter().any(|&o| t.u.is_class(o) && t.u.derives_from(o, c));
-        let within = t.syms.private_within.get(&ctor).is_none_or(|w| owners.contains(w));
-        (!(flags.has(PRIVATE) || flags.has(PROTECTED)) || sub) && within
+        self.why_not_product(t, c).is_generic()
     }
 }
 
@@ -143,7 +124,7 @@ fn case_accessors(t: &mut Typer<'_>, c: SymbolId) -> Vec<SymbolId> {
 }
 
 /// The companion of class `c` if it is its mirror (dotty's `useCompanionAsProductMirror`).
-fn product_companion(u: &mut Universe, c: SymbolId) -> Option<SymbolId> {
+pub fn product_companion(u: &mut Universe, c: SymbolId) -> Option<SymbolId> {
     if u.is_scala2(c) {
         return None;
     }

@@ -94,6 +94,7 @@ pub fn run(l: &mut Lower, root: TNodeId) -> Result<()> {
     let pending = local_classes::transform(l, root, &classes)?;
     lambda_lift::transform(l, &classes, pending)?;
     for &td in &classes {
+        local_ctors::own_params(l, td)?;
         value_classes::transform(l, td)?;
         specialize::transform(l, td)?;
         specialize_applies::transform(l, td)?;

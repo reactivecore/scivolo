@@ -4,6 +4,7 @@
 //! `SelectionProto.isMatchedBy`).
 
 use super::Resolution;
+use super::applicability::ArgMatch;
 use super::named::applicable_to_proto;
 use super::normalized::normalized;
 use crate::ctx::Ctx;
@@ -110,7 +111,7 @@ fn has_term_member(
         let applies = match applied {
             None => Some(!members.is_empty()),
             Some(args) => members.iter().try_fold(false, |any, &m| {
-                Some(any | applicable_to_proto(t, m, Some(norm), args, true, ctx)?)
+                Some(any | applicable_to_proto(t, m, Some(norm), args, true, ArgMatch::Compatible, ctx)?)
             }),
         };
         (unknown, applies)

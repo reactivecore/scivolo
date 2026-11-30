@@ -271,3 +271,5 @@ localcompanionlazy
 negzeroarrays
 catchfinally
 fieldvarhandles
+outertypetests
+ctorlambdas

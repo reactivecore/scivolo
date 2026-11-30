@@ -47,16 +47,15 @@ impl Typer<'_> {
         self.error_at(self.ast.span(tree).focus(), Message { text, id: Some(id) });
     }
 
-    /// Checks that no type argument of applied type tree `id` is an abstract type or alias whose
-    /// info is being checked for cycles, as forcing its info to compare the argument's kind with its
-    /// parameter's would be: `class S[A <: B, B <: List[A]]`, where checking `A` types `B`
-    /// (the cycle part of dotty's `preCheckKinds`). Returns whether one is.
+    /// Completes the type definitions that the type arguments `args` of applied type tree `id`
+    /// refer to, through aliases, as dotty's `preCheckKinds` does comparing their kinds with the
+    /// parameters': `type A <: (B => Int); type B <: (A => Int)` completes `B` while typing `A`.
+    /// Reports and returns whether one of them is being checked for cycles, as `A` in
+    /// `class S[A <: B, B <: List[A]]`, where checking `A` types `B`.
     pub fn check_args_not_cyclic(&mut self, id: NodeId, args: &[TypeId]) -> bool {
         let checked = args.iter().find_map(|&a| {
             let widened = self.u.widen(a);
-            let s = self.u.sym_of(widened)?;
-            let abstract_type = matches!(self.u.symbol(s).kind, Kind::Type | Kind::TypeParam);
-            (abstract_type && self.syms.checking.contains(&s)).then_some(s)
+            self.complete_aliased(widened)
         });
         let Some(s) = checked else { return false };
         let denot = format!("type {}", self.u.symbol(s).name);
@@ -66,19 +65,32 @@ impl Typer<'_> {
 
     /// Completes the type definition that the lower bound of abstract type info `info` refers
     /// to, through aliases, as dotty's `boundsFromParams` does asking whether it is `Nothing`:
-    /// `class S[A >: B, B <: List[A]]` completes `B` before `A`'s bounds are checked.
+    /// `class S[A >: B, B <: List[A]]` completes `B` before `A`'s bounds are checked. One being
+    /// checked for cycles is refused.
     pub fn complete_lower_bound(&mut self, info: TypeId) {
-        let Some((mut lo, _)) = self.u.bounds(info) else { return };
+        let Some((lo, _)) = self.u.bounds(info) else { return };
+        if let Some(checked) = self.complete_aliased(lo) {
+            self.complete(checked);
+        }
+    }
+
+    /// Completes the type definition that `t` refers to and those its aliases refer to, as
+    /// dotty's `isRef` does; stops at and returns the first one being checked for cycles.
+    fn complete_aliased(&mut self, mut t: TypeId) -> Option<SymbolId> {
         for _ in 0..MAX_ALIASES {
-            let Some(s) = self.u.sym_of(lo) else { return };
+            let s = self.u.sym_of(t)?;
             if !self.u.is_type_symbol(s) || self.u.symbol(s).kind == Kind::Class {
-                return;
+                return None;
+            }
+            if self.syms.checking.contains(&s) {
+                return Some(s);
             }
             self.complete(s);
             let info = self.u.info(s);
-            let Type::Alias(alias) = *self.u.ty(info) else { return };
-            lo = alias;
+            let Type::Alias(alias) = *self.u.ty(info) else { return None };
+            t = alias;
         }
+        None
     }
 
     /// Reports type tree `id`, typed as `typed`, if it refers to a type definition whose type
@@ -92,10 +104,7 @@ impl Typer<'_> {
             return;
         }
         self.tpd.get_mut(typed).tpe = Some(self.u.intern_type(Type::Error));
-        let start = self.ast.span(id).start();
-        let codes = [TYPE_MISMATCH, CYCLIC_REFERENCE_INVOLVING];
-        if self.diags.items.iter().any(|d| d.start == start && d.id.is_some_and(|i| codes.contains(&i.code)))
-        {
+        if self.reported_cycle_at(id) {
             return;
         }
         if let T::Select { qualifier, name } = *self.tpd.tree(typed)
@@ -108,6 +117,31 @@ impl Typer<'_> {
         }
         let denot = format!("type {}", self.u.symbol(s).name);
         self.report_cyclic_reference(self.ast.span(id).focus(), &denot);
+    }
+
+    /// Reports applied type tree `id`, its arguments not typed, if its type constructor, typed as
+    /// `tpt`, is an abstract type or type parameter whose info is being checked for cycles, as
+    /// `X[Int]` in `trait T[X <: Z, Z >: X[Int]]` (dotty's `CyclicReference` from the type
+    /// parameters of a type whose info is `NoCompleter` during `checkNonCyclic`); returns whether
+    /// it is. A tree typed again reports once.
+    pub fn check_tycon_not_checked(&mut self, id: NodeId, tpt: TNodeId) -> bool {
+        let Some(s) = self.tpd.sym(tpt) else { return false };
+        if self.u.symbol(s).kind == Kind::Class || !self.syms.checking.contains(&s) {
+            return false;
+        }
+        if !self.reported_cycle_at(id) {
+            let denot = format!("type {}", self.u.symbol(s).name);
+            self.report_cyclic_reference(self.ast.span(id).focus(), &denot);
+        }
+        true
+    }
+
+    /// Whether a cyclic reference or a type mismatch standing for one was reported at the start
+    /// of tree `id`.
+    fn reported_cycle_at(&self, id: NodeId) -> bool {
+        let start = self.ast.span(id).start();
+        let codes = [TYPE_MISMATCH, CYCLIC_REFERENCE_INVOLVING];
+        self.diags.items.iter().any(|d| d.start == start && d.id.is_some_and(|i| codes.contains(&i.code)))
     }
 
     /// Whether type tree `id` is a projection `P#U`: a selection on a type, not on a path.

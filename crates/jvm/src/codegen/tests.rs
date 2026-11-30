@@ -231,10 +231,49 @@ fn the_unit_of_an_erased_result_marks_no_line() {
     with_gen(source, |g, root| assert_eq!(lines(g, root, "call$$anonfun$1"), [5, 6, 8]));
 }
 
+#[test]
+fn the_bound_arguments_of_quote_holes_are_synthetic_locals() {
+    let source = "import scala.quoted.*
+    object Holes {
+        def g(e: Expr[Int])(using Quotes): Expr[Int] = e
+        def applied(using Quotes): Expr[Int] = '{ val k = 3; ${ g('{ k + 1 }) } }
+    }";
+    with_gen(source, |g, root| {
+        let mut todo = vec![root];
+        let mut bound = Vec::new();
+        while let Some(t) = todo.pop() {
+            if let (Tree::ValDef { .. }, Some(s)) = (g.l.tpd.tree(t), g.l.tpd.sym(t))
+                && g.l.u.symbol(s).name == "k$1"
+            {
+                bound.push(g.l.u.symbol(s).flags.has(tasty::tags::SYNTHETIC));
+            }
+            todo.extend(g.l.tpd.children(t));
+        }
+        assert_eq!(bound, [true]);
+    });
+}
+
+#[test]
+fn an_object_constructor_after_enum_cases_marks_only_its_line() {
+    let source = "enum E:\n  case A\n  case B\n\nobject E:\n  def f = 1\n";
+    with_gen(source, |g, root| {
+        let template = g.l.tpd.class_template(definition(g, root, "E$")).expect("the object's template");
+        let sym = g.l.tpd.sym(template.constr).expect("the constructor's symbol");
+        let code = g.module_constructor_code(&mut Pool::default(), template.constr, sym);
+        let (code, _) = code.unwrap_or_else(|e| panic!("{}", e.what));
+        assert_eq!(table_lines(&code.line_table().unwrap_or_default()), [5]);
+    });
+}
+
 /// The lines of the `LineNumberTable` of instance method `name` as `code` makes it.
 fn lines(g: &mut Gen, root: TNodeId, name: &str) -> Vec<u16> {
     let mut pool = Pool::default();
     let table = with_body(g, root, name, &mut pool, |b| b.code.line_table().unwrap_or_default());
+    table_lines(&table)
+}
+
+/// The lines of `LineNumberTable` attribute body `table`.
+fn table_lines(table: &[u8]) -> Vec<u16> {
     table[2..].chunks(4).map(|r| u16::from_be_bytes([r[2], r[3]])).collect()
 }
 
@@ -393,5 +432,20 @@ fn literals_tuples_and_module_bridges_as_dotty_optimizes_them() {
         let Tree::Block { stats, .. } = *g.l.tpd.tree(bridge) else { panic!("Circle selects no object") };
         let &[qualifier] = g.l.tpd.items(stats) else { panic!("Circle keeps no qualifier") };
         assert!(matches!(g.l.tpd.tree(qualifier), Tree::This { .. }));
+    });
+}
+
+#[test]
+fn type_check_errors_are_lists_cast_only_to_the_expected_type() {
+    let source = "import scala.compiletime.testing.typeCheckErrors
+    object Errors {
+        def some: Any = typeCheckErrors(\"zork\")
+        def none: Any = typeCheckErrors(\"1\")
+    }";
+    with_gen(source, |g, root| {
+        let some = code(g, root, "some");
+        assert_eq!([some[some.len() - 7], some[some.len() - 4]], [0xb7, 0xc0], "{some:x?}");
+        let none = code(g, root, "none");
+        assert_eq!([none.len(), none[0].into(), none[3].into()], [7, 0xb2, 0xc0], "{none:x?}");
     });
 }

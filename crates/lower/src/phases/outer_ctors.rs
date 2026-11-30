@@ -66,6 +66,6 @@ pub fn param(l: &Lower, def: TNodeId) -> Option<SymbolId> {
     let Tree::DefDef { paramss, .. } = *l.tpd.tree(def) else { return None };
     let ctor = l.tpd.sym(def).filter(|&s| l.u.is_constructor(s))?;
     let first = *l.tpd.clause_items(paramss).first()?;
-    let p = l.tpd.items(first).first().and_then(|&p| l.tpd.sym(p))?;
-    (l.u.symbol(p).name == nme::OUTER && l.u.symbol(p).owner == Some(ctor)).then_some(p)
+    let params = l.tpd.items(first).iter().filter_map(|&p| l.tpd.sym(p));
+    params.into_iter().find(|&p| l.u.symbol(p).name == nme::OUTER && l.u.symbol(p).owner == Some(ctor))
 }

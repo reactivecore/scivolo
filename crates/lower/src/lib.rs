@@ -146,6 +146,9 @@ pub struct Lower<'a> {
     /// The constructor parameter of each lifted local class standing for a value it captures,
     /// by class and value.
     captured_params: FxHashMap<(SymbolId, SymbolId), SymbolId>,
+    /// The parameter of each secondary constructor of a lifted local class standing for a value
+    /// it captures, by constructor and value.
+    secondary_params: FxHashMap<(SymbolId, SymbolId), SymbolId>,
     /// The methods of local traits taking the local values they use first: each one's type
     /// before, and the values with the parameters standing for them.
     trait_methods: FxHashMap<SymbolId, (tasty::TypeId, Vec<(SymbolId, SymbolId)>)>,
@@ -188,6 +191,9 @@ pub struct Lower<'a> {
     super_args: FxHashMap<SymbolId, SymbolId>,
     /// The `apply` methods whose bodies `SpecializeFunctions` moved to specialized ones.
     moved_to_specialized: FxHashSet<SymbolId>,
+    /// The owner of each field made a local of its class's constructor, and of each symbol
+    /// declared in such a field, before.
+    owners_before_constructors: FxHashMap<SymbolId, SymbolId>,
     /// The names of the field and `$lzyINIT` method of each lazy value a class gets from a trait
     /// member, by class and member.
     mixed_in_lazy_names: FxHashMap<(SymbolId, SymbolId), (String, String)>,
@@ -199,6 +205,8 @@ pub struct Lower<'a> {
     pub js_class_fields: FxHashMap<SymbolId, SymbolId>,
     /// The `js.Symbol` value each member's `@JSName` names, as `PrepJSInterop` read it.
     pub js_name_symbols: FxHashMap<SymbolId, SymbolId>,
+    /// The string constant each member's `@JSName` names, as `PrepJSInterop` read it.
+    pub js_name_strings: FxHashMap<SymbolId, String>,
     /// The span of each getter's right-hand side as `Getters` made it, its point at its start.
     getter_rhs: FxHashMap<SymbolId, Span>,
     /// The given aliases `UncacheGivenAliases` made methods, lazy values again once lowered.
@@ -310,11 +318,37 @@ pub fn lower_trees<R>(
     (sources, cfgs): (Sources, &[Config]),
     (backend, generate): (Backend, impl FnOnce(&mut Lower, TNodeId) -> Result<R>),
 ) -> Result<R> {
+    lower_trees_after_prep(
+        u,
+        (tpd, warnings),
+        (root, None),
+        (names, fresh),
+        (sources, cfgs),
+        (backend, generate),
+    )
+}
+
+/// Runs `lower_trees`, refused at `late`, a refusal the typer let wait, unless `PrepJSInterop`
+/// reports errors first.
+pub fn lower_trees_after_prep<R>(
+    u: &mut Universe,
+    (tpd, warnings): (&mut Tpd, &mut Diagnostics),
+    (root, late): (TNodeId, Option<(Span, String)>),
+    (names, fresh): (&mut Names, &mut FreshNames),
+    (sources, cfgs): (Sources, &[Config]),
+    (backend, generate): (Backend, impl FnOnce(&mut Lower, TNodeId) -> Result<R>),
+) -> Result<R> {
     let rules = file_match_type_rules(cfgs);
     let outer = std::mem::replace(&mut u.match_type_rules, rules);
     let outer_view = u.set_view(tasty::SymbolView::Lowering);
-    let lowered =
-        lower_with_rules(u, (tpd, warnings), root, (names, fresh), (sources, cfgs), (backend, generate));
+    let lowered = lower_with_rules(
+        u,
+        (tpd, warnings),
+        (root, late),
+        (names, fresh),
+        (sources, cfgs),
+        (backend, generate),
+    );
     u.set_view(outer_view);
     u.match_type_rules = outer;
     lowered
@@ -334,7 +368,7 @@ fn file_match_type_rules(cfgs: &[Config]) -> tasty::MatchTypeRules {
 fn lower_with_rules<R>(
     u: &mut Universe,
     (tpd, warnings): (&mut Tpd, &mut Diagnostics),
-    root: TNodeId,
+    (root, late): (TNodeId, Option<(Span, String)>),
     (names, fresh): (&mut Names, &mut FreshNames),
     (sources, cfgs): (Sources, &[Config]),
     (backend, generate): (Backend, impl FnOnce(&mut Lower, TNodeId) -> Result<R>),
@@ -352,7 +386,9 @@ fn lower_with_rules<R>(
         Backend::Js => phases::prep_js_interop::check(&mut l, root),
         _ => Ok(()),
     };
+    let late = late.map_or(Ok(()), |(at, what)| unsupported(at, what));
     let out = prep
+        .and(late)
         .and_then(|()| codegen::annotations::check_annotations(&mut l, root))
         .and_then(|()| phases::run(&mut l, root))
         .and_then(|()| generate(&mut l, root));
@@ -433,6 +469,7 @@ impl<'a> Lower<'a> {
             proxies: Vec::new(),
             captured_fields: FxHashMap::default(),
             captured_params: FxHashMap::default(),
+            secondary_params: FxHashMap::default(),
             context_results: FxHashMap::default(),
             trait_methods: FxHashMap::default(),
             trait_forwards: FxHashMap::default(),
@@ -450,12 +487,14 @@ impl<'a> Lower<'a> {
             mixed_from: FxHashMap::default(),
             specialized: FxHashSet::default(),
             moved_to_specialized: FxHashSet::default(),
+            owners_before_constructors: FxHashMap::default(),
             super_args: FxHashMap::default(),
             mixed_in_lazy_names: FxHashMap::default(),
             forwarded: FxHashMap::default(),
             jdk_forwarded: FxHashMap::default(),
             js_class_fields: FxHashMap::default(),
             js_name_symbols: FxHashMap::default(),
+            js_name_strings: FxHashMap::default(),
             getter_rhs: FxHashMap::default(),
             uncached_givens: Vec::new(),
             outers: FxHashMap::default(),
@@ -537,12 +576,13 @@ impl<'a> Lower<'a> {
 
     /// Whether `p` is a parameter of a lifted local class's constructor taking a captured value.
     pub fn is_captured_param(&self, p: SymbolId) -> bool {
-        self.captured_params.values().any(|&q| q == p)
+        self.captured_params.values().chain(self.secondary_params.values()).any(|&q| q == p)
     }
 
     /// Counts the parameters of constructor `ctor` of a lifted local class taking captured values.
     pub fn captured_param_count(&self, ctor: SymbolId) -> usize {
-        self.captured_params.values().filter(|&&p| self.u.symbol(p).owner == Some(ctor)).count()
+        let params = self.captured_params.values().chain(self.secondary_params.values());
+        params.filter(|&&p| self.u.symbol(p).owner == Some(ctor)).count()
     }
 
     /// Whether `m` is the accessor of the outer instance `ExplicitOuter` made.
@@ -632,6 +672,12 @@ impl<'a> Lower<'a> {
     /// Whether `apply` method `m` had its body moved to a specialized `apply$mc…$sp`.
     pub fn is_moved_to_specialized(&self, m: SymbolId) -> bool {
         self.moved_to_specialized.contains(&m)
+    }
+
+    /// Gives the owner `s` had before it became a local of a constructor, as a `private val` only
+    /// its constructor reads and the classes its initializer defines (dotty's `originalOwner`).
+    pub fn owner_before_constructors(&self, s: SymbolId) -> Option<SymbolId> {
+        self.owners_before_constructors.get(&s).copied()
     }
 
     /// The method local function `f` became when `LambdaLift` lifted it, else `f`.

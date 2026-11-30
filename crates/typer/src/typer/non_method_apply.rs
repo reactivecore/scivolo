@@ -33,7 +33,7 @@ impl Typer<'_> {
         let n = self.protos[proto].args.len();
         Err(match self.does_not_take_parameters(fun, f, n, ctx) {
             Some(error) => error,
-            None => self.unsupported(id, "application of a non-method"),
+            None => self.unsupported(id, super::report::NON_METHOD),
         })
     }
 

@@ -2,11 +2,24 @@
 
 use super::Typer;
 use super::implicits::{CANDIDATE_OUTSIDE, NESTED_OUTSIDE};
+use super::overloads::{NO_APPLICABLE, NO_SIZE};
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::{NodeId, Span, TName};
 use syntax::config::{Migration, Severity};
 use syntax::diag::{Message, rewrite_notice};
 use tasty::Type;
+
+/// The refusal of a value that does not conform to the expected type and has no conversion to it.
+pub const MISMATCH: &str = "adaptation";
+/// The refusal of a call without an argument for a parameter that has no default.
+pub const MISSING_ARGUMENT: &str = "missing argument";
+/// The refusal of a call with more positional arguments than parameters.
+pub const WRONG_ARITY: &str = "wrong arity";
+/// The refusal of arguments applied to a value that neither is a method nor has an `apply`.
+pub const NON_METHOD: &str = "application of a non-method";
+/// The refusals that stand for an error dotty reports too, failing a call it tries.
+pub const TRIAL_FAILURES: [&str; 6] =
+    [NO_APPLICABLE, NO_SIZE, MISMATCH, MISSING_ARGUMENT, WRONG_ARITY, NON_METHOD];
 
 /// The refusal recorded at a point and the first refusal of the code of `typeChecks` then.
 #[derive(Clone, PartialEq)]
@@ -33,6 +46,13 @@ impl Typer<'_> {
         }
     }
 
+    /// Tells whether a refusal was recorded since `mark` other than one of `TRIAL_FAILURES`: a
+    /// call tried and refused so is refused, not failed, as dotty's trial of it may succeed.
+    pub fn refused_since(&self, mark: &RefusalMark) -> bool {
+        self.unsupported != mark.recorded
+            && self.unsupported.as_ref().is_some_and(|(_, what)| !TRIAL_FAILURES.contains(&what.as_str()))
+    }
+
     /// Records that `id` is outside the subset; an error tree in its place.
     pub fn unsupported(&mut self, id: NodeId, what: &str) -> TNodeId {
         let span = self.ast.span(id);
@@ -55,6 +75,16 @@ impl Typer<'_> {
     pub fn unsupported_tree(&mut self, span: Span, what: &str) -> TNodeId {
         self.unsupported_at(span, what);
         self.error_tree(span)
+    }
+
+    /// Records as `unsupported_at` a refusal of a check dotty makes in `RefChecks`, after
+    /// `PrepJSInterop`, as for `class B extends A` leaving an abstract member of `A` unimplemented;
+    /// into `late_refusals` if they wait, outside `typeChecks` code.
+    pub fn unsupported_after_prep(&mut self, span: Span, what: &str) {
+        match &mut self.late_refusals {
+            Some(late) if self.checked_code.is_none() => late.push((span, what.to_owned())),
+            _ => self.unsupported_at(span, what),
+        }
     }
 
     /// Records that the construct at `span` is outside the subset, an implicit attempt's refusal

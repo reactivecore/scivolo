@@ -26,7 +26,8 @@ pub struct JsClassMembers {
 impl Gen<'_, '_> {
     /// Generates the methods of non-native JS class definition `td` but its constructors, its
     /// abstract methods and the accessors of its exposed fields, keeping the bodies of its lambdas
-    /// (dotty's member loop of `genNonNativeJSClass`); a lazy value's position is its field's.
+    /// (dotty's member loop of `genNonNativeJSClass`); a lazy value's position is its field's, an
+    /// object getter's (`$jsobject`) its object's.
     /// Refuses a value class JS gets from an exposed method.
     pub fn gen_js_class_members(&mut self, td: TNodeId) -> Result<JsClassMembers> {
         let template = self.l.tpd.class_template(td).expect("a class template");
@@ -72,7 +73,11 @@ impl Gen<'_, '_> {
                 let field = self.l.lazy_field(m);
                 let field_def =
                     items.iter().copied().find(|&s| field.is_some() && self.l.tpd.sym(s) == field);
-                out.exposed.push((m, field_def.unwrap_or(stat)));
+                let object = match *self.l.tpd.tree(stat) {
+                    T::DefDef { tpt, .. } if self.l.js_class_fields.contains_key(&m) => Some(tpt),
+                    _ => None,
+                };
+                out.exposed.push((m, field_def.or(object).unwrap_or(stat)));
             }
         }
         Ok(out)

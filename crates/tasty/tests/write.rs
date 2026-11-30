@@ -88,6 +88,22 @@ fn names_of_every_kind_round_trip() {
 }
 
 #[test]
+fn strings_with_unpaired_surrogates_are_names_apart_written_with_question_marks() {
+    let mut p = Pickler::default();
+    let ast = p.new_section("ASTs");
+    p.set_section(ast, vec![]);
+    let before = p.names.len();
+    let refs = [&[0xD800][..], &[0xDFFF], &[0x61, 0xDC00]].map(|units| p.names.index(&Name::utf16(units)));
+    let question = p.names.utf8("?");
+    let bytes = p.assemble();
+    let t = Tasty::parse(&bytes).unwrap();
+    assert_eq!(p.names.len(), before + 4);
+    let texts = refs.map(|r| Name::read(&t.names, r));
+    assert_eq!(texts, [Name::utf8("?"), Name::utf8("?"), Name::utf8("a?")].map(Some));
+    assert_eq!(Name::read(&t.names, question), Some(Name::utf8("?")));
+}
+
+#[test]
 fn numbers_round_trip() {
     let nats = [0, 1, 127, 128, 16383, 16384, u32::MAX as u64, u64::MAX >> 1];
     let ints = [0, 1, -1, 63, 64, -64, -65, i64::MAX, i64::MIN, 1 << 62];

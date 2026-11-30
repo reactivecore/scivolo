@@ -175,13 +175,13 @@ impl TreePickler<'_> {
     /// Constant type `t` (dotty's `pickleConstant`).
     pub fn constant(&mut self, t: TypeId) -> Result<(), Refusal> {
         let (tag, bits) = match *self.u.ty(t) {
-            Type::Constant(tag, bits) => (tag, bits),
-            Type::Str(s) => {
+            Type::Str(_) | Type::Constant(STRINGconst, _) => {
                 self.byte(STRINGconst);
-                let s = Name::utf8(self.u.name(s));
-                self.name(&s);
+                let units = self.u.str_constant(t).ok_or("a string constant of another type")?;
+                self.name(&Name::utf16(&units));
                 return Ok(());
             }
+            Type::Constant(tag, bits) => (tag, bits),
             _ => return Err("a constant of another type"),
         };
         self.byte(tag);

@@ -789,6 +789,9 @@ dependencies = [
 [[package]]
 name = "scivolo-names"
 version = "0.3.0"
+dependencies = [
+ "unicode-general-category",
+]
 
 [[package]]
 name = "scivolo-nir"

@@ -14,6 +14,16 @@ use tasty::SymbolId;
 use tasty::tags::PRIVATE;
 
 impl Gen<'_, '_> {
+    /// Generates the static forwarders of class or trait `sym` to the methods of its companion
+    /// object, none if that is a JS object (dotty's `genStaticForwardersForClassOrInterface`).
+    pub fn gen_companion_forwarders(&mut self, sym: SymbolId, pos: &Position) -> Result<Vec<MethodDef>> {
+        let companion = self.l.u.companion_module(sym).and_then(|m| self.l.u.module_class(m));
+        match companion {
+            Some(c) if !self.is_js_type(c) => self.gen_forwarders(c, pos),
+            _ => Ok(Vec::new()),
+        }
+    }
+
     /// Generates the static forwarders to the methods of object class `module`, at `pos`, but to
     /// its native JS defs and their default getters, and to
     /// those named, by their `@targetName` if they have one, as a Scala static member of its

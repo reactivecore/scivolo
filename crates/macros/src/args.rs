@@ -42,11 +42,7 @@ pub fn numbered(flat: Vec<Flat<'_>>, host: &mut Host) -> Vec<vm::MacroArg> {
     let one = |f| match f {
         Flat::Ready(a) => a,
         Flat::Quoted(&MacroArg::Expr(t)) => vm::MacroArg::Expr(host.add_arg(t)),
-        Flat::Quoted(&MacroArg::Type(t, span)) => {
-            let n = host.add_type(t);
-            host.type_spans.insert(n, span);
-            vm::MacroArg::Type(n)
-        }
+        Flat::Quoted(&MacroArg::Type(t, span)) => vm::MacroArg::Type(host.add_spanned_type(t, span)),
         Flat::Quoted(_) => unreachable!("a quoted expression or type"),
     };
     flat.into_iter().map(one).collect()

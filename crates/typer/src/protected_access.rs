@@ -4,7 +4,7 @@
 //   compiler/src/dotty/tools/dotc/transform/AccessProxies.scala
 //! Which references to protected members need accessors, for the TASTy pickler and the lowering.
 
-use syntax::scan::chars::is_java_identifier_part;
+use names::java_chars::is_java_identifier_part;
 use tasty::tags::{PROTECTED, PROTECTEDqualified, STATIC};
 use tasty::{Kind, SymbolId, Universe};
 

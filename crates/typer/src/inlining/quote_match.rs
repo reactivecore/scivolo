@@ -5,7 +5,7 @@
 //! scrutinee's type gives the type variables of a pattern type it conforms to (dotty's GADT
 //! approximation of quote pattern and inline match type binds).
 
-use crate::constraint::Constraint;
+use crate::constraint::{CHECKS_TOO_DEEP, Constraint};
 use crate::tpd::{TNodeId, Tpd, Tree as T};
 use rustc_hash::FxHashMap;
 use tasty::{ANY, NOTHING, SymbolId, Type, TypeId, TypeVars, Universe, VarId};
@@ -72,15 +72,17 @@ fn collect_variances(
 }
 
 /// The types bindings `binds` stand for if `scrutinee` conforms to `pattern`, which refers to
-/// them.
+/// them; `Err` if a check of the bounds nested too deeply (`CHECKS_TOO_DEEP`).
 pub fn bound_types(
     u: &mut Universe,
     scrutinee: TypeId,
     pattern: TypeId,
     binds: &[(SymbolId, bool)],
-) -> Option<Vec<TypeId>> {
-    let mut b = Bindings::new(u, binds, &[])?;
-    b.conforms(u, scrutinee, pattern).then(|| b.approximated())
+) -> Result<Option<Vec<TypeId>>, &'static str> {
+    let Some(mut b) = Bindings::new(u, binds, &[])? else { return Ok(None) };
+    let conforms = b.conforms(u, scrutinee, pattern);
+    b.exhausted()?;
+    Ok(conforms.then(|| b.approximated()))
 }
 
 /// Pattern `t` without the `@patternType` type definitions that start its block, and their
@@ -127,12 +129,12 @@ pub struct Bindings {
 
 impl Bindings {
     /// The variables of `binds` constrained by their bounds, `spliced` replaced; `None` if the
-    /// bounds contradict each other.
+    /// bounds contradict each other, `Err` if a check of them nested too deeply.
     pub fn new(
         u: &mut Universe,
         binds: &[(SymbolId, bool)],
         spliced: &[(SymbolId, TypeId)],
-    ) -> Option<Bindings> {
+    ) -> Result<Option<Bindings>, &'static str> {
         let mut c = Constraint::default();
         let mut b = Bindings { c: Constraint::default(), vars: Vec::new(), subst: spliced.to_vec() };
         for &(s, from_above) in binds {
@@ -146,13 +148,21 @@ impl Bindings {
             if let Type::Bounds(lo, hi) | Type::Alias(lo @ hi) = *u.ty(info) {
                 let (lo, hi) = (b.bound(u, lo), b.bound(u, hi));
                 let ok = (lo == NOTHING || c.add_lower(u, id, lo)) && (hi == ANY || c.add_upper(u, id, hi));
+                if c.take_exhausted() {
+                    return Err(CHECKS_TOO_DEEP);
+                }
                 if !ok {
-                    return None;
+                    return Ok(None);
                 }
             }
         }
         b.c = c;
-        Some(b)
+        Ok(Some(b))
+    }
+
+    /// `Err` if a check of the bindings' bounds nested too deeply since the last call.
+    pub fn exhausted(&mut self) -> Result<(), &'static str> {
+        if self.c.take_exhausted() { Err(CHECKS_TOO_DEEP) } else { Ok(()) }
     }
 
     /// Pattern type `t` with the bindings' variables and the spliced types.

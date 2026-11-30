@@ -45,8 +45,9 @@ fn children(l: &mut Lower, unit: &UnitIndex, sealed: SymbolId) -> Vec<SymbolId> 
 }
 
 /// Whether sealed class `s` of the unit `unit` indexes is a sum dotty gives a mirror
-/// (`isGenericSum`): abstract, with children, none anonymous, each visible from `s`, an object, a
-/// generic product or such a sum.
+/// (`isGenericSum`): abstract, with children, none anonymous or `s` itself (the child the library
+/// names for an anonymous or local subclass), each visible from `s`, an object, a generic product
+/// or such a sum.
 pub fn is_generic_sum(l: &mut Lower, unit: &UnitIndex, s: SymbolId) -> bool {
     if !has(l.u, s, SEALED) || !(has(l.u, s, ABSTRACT) || l.u.is_trait(s)) {
         return false;
@@ -54,10 +55,11 @@ pub fn is_generic_sum(l: &mut Lower, unit: &UnitIndex, s: SymbolId) -> bool {
     let children = children(l, unit, s);
     !children.is_empty()
         && children.into_iter().all(|c| {
-            let anonymous = l.u.symbol(c).name.starts_with(nme::ANON_CLASS);
+            let anonymous = c == s || l.u.symbol(c).name.starts_with(nme::ANON_CLASS);
             let visible = l.u.symbol(c).owner.is_some_and(|o| typer::sealed::visible_to_parent(l.u, s, o));
-            let fits = !l.u.is_class(c) || is_generic_product(l, c) || is_generic_sum(l, unit, c);
-            !anonymous && visible && fits
+            !anonymous
+                && visible
+                && (!l.u.is_class(c) || is_generic_product(l, c) || is_generic_sum(l, unit, c))
         })
 }
 

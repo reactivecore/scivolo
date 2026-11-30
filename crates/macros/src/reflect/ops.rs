@@ -17,6 +17,9 @@ macro_rules! ops {
         impl Host {
             /// Runs `quotes.reflect` operation `op` on `args` and `text`.
             pub fn run_reflect(&mut self, op: &str, args: &[i32], text: &[u16]) -> Answer {
+                if let Some(answer) = self.on_class_term_ref(op, args) {
+                    return answer;
+                }
                 let mut args = Args::new(args, text);
                 let mut out = (Vec::new(), None);
                 match op {
@@ -132,6 +135,7 @@ ops! {
     "annotation" => annotation(t: Ty) -> Fallible<TNodeId>;
     "annotatedType" => annotated_type(underlying: Ty, annot: Tree) -> TypeId;
     "symbolRef" => symbol_ref(s: Sym) -> TypeId;
+    "symbolTermRef" => symbol_term_ref(s: Sym) -> Fallible<i32>;
     // members
     "primaryConstructor" => primary_constructor(s: Sym) -> Option<SymbolId>;
     "paramSymss" => param_symss(s: Sym) -> Fallible<Vec<i32>>;
@@ -157,7 +161,8 @@ ops! {
     "isExprOf" => is_expr_of(t: Tree, of: Ty) -> Fallible<bool>;
     "typeTree" => type_tree(t: Ty) -> TNodeId;
     "typeTreeOf" => type_tree_of(n: Num) -> Fallible<TNodeId>;
-    "asType" => as_type(n: Num) -> Fallible<TypeId>;
+    "asType" => as_type(n: Num) -> Fallible<i32>;
+    "typeRepr" => type_repr(n: Num) -> Fallible<i32>;
     "repeated" => repeated(trees: Rest<Tree>) -> Fallible<TNodeId>;
     "ref" => ref_(s: Sym) -> Fallible<TNodeId>;
     "closureOf" => closure_of(meth: Tree) -> Fallible<TNodeId>;

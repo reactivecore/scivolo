@@ -151,16 +151,17 @@ impl ImplicitSearch {
         Ok(None)
     }
 
-    /// Whether the candidates `found` give arguments of one type.
+    /// Whether the candidates `found` give arguments of one type; `CANDIDATE_OUTSIDE` if trying
+    /// one is refused.
     pub fn found_one_type(&self, t: &mut Typer<'_>, found: &[Candidate]) -> Result<bool, &'static str> {
         let mut types = Vec::new();
         for &c in found {
-            let (tpe, _, _) = t.speculatively(|t| {
+            let (tpe, clean, _) = t.speculatively(|t| {
                 let tree = self.tried(t, c, false)?;
                 let tpe = t.tpd.tpe(tree);
                 Ok::<_, &'static str>(t.types().zonk(tpe))
             });
-            types.push(tpe?);
+            types.push(if clean { tpe? } else { return Err(CANDIDATE_OUTSIDE) });
         }
         Ok(types.windows(2).all(|w| w[0] == w[1]))
     }

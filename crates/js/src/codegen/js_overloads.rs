@@ -90,7 +90,7 @@ impl Gen<'_, '_> {
     /// `genOverloadDispatchSameArgcRec`): the tests of primitive types by their rank, of classes
     /// before their base classes, then the alternatives of no test; an argument with a default
     /// may be `undefined`. Refuses alternatives it cannot tell apart, which dotty reports.
-    fn dispatch_same_argc(
+    pub fn dispatch_same_argc(
         &mut self,
         alts: &[Overload],
         group: &[usize],

@@ -3,16 +3,12 @@
 //   compiler/src/dotty/tools/dotc/typer/ProtoTypes.scala
 //! The typer's state before a call is typed, restored if the call fails.
 
-use super::super::Typer;
-use super::super::implicits::Snapshot;
-use super::super::protos::FunProto;
-use super::super::report::RefusalMark;
-use super::super::unique_names::UniqueMark;
+use super::super::{
+    Typer, implicits::Snapshot, protos::FunProto, report::RefusalMark, unique_names::UniqueMark,
+};
 use crate::constraint::attempt::Attempt;
 use crate::tpd::TNodeId;
-use syntax::ast::NodeId;
-use syntax::diag::Level;
-use syntax::names::FreshCounters;
+use syntax::{ast::NodeId, diag::Level, names::FreshCounters};
 
 /// The state before a call to the arguments of a prototype is typed (dotty's `TyperState` of
 /// `tryEither`).
@@ -69,7 +65,12 @@ impl CallTrial {
             || t.is_error(call)
     }
 
-    /// Ends the trial of a call that did not fail.
+    /// Tells whether typing the call was refused (`Typer::refused_since`), so is kept.
+    pub fn refused(&self, t: &Typer<'_>) -> bool {
+        t.refused_since(&self.state.unsupported)
+    }
+
+    /// Ends the trial of a call that did not fail or was refused.
     pub fn succeed(self, t: &mut Typer<'_>, proto: usize) {
         t.late_views.trials.remove(&proto);
         t.late_views.unadapted.remove(&proto);

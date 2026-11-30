@@ -54,9 +54,8 @@ impl Typer<'_> {
         let Some(other) = groups.into_iter().find_map(|g| self.conflicting_in(g, name, is_type)) else {
             return false;
         };
-        let text = self.already_defined(name, is_type, other);
-        let id = MessageId { code: ALREADY_DEFINED, kind: "Naming", explained: false };
-        self.error_at(span, Message { text, id: Some(id) });
+        let text = self.already_defined(name, is_type, other, None);
+        self.error_at(span, already_defined_message(text));
         true
     }
 
@@ -94,8 +93,15 @@ impl Typer<'_> {
     }
 
     /// dotty's `AlreadyDefined` text for `name` and `conflicting`, with the path of the file
-    /// `conflicting` is defined in, if known.
-    fn already_defined(&self, name: &str, is_type: bool, conflicting: SymbolId) -> String {
+    /// `conflicting` is defined in, if known; without it for a conflict in a class or a local
+    /// scope of `local_owner`.
+    pub fn already_defined(
+        &self,
+        name: &str,
+        is_type: bool,
+        conflicting: SymbolId,
+        local_owner: Option<SymbolId>,
+    ) -> String {
         let s = self.u.symbol(conflicting);
         if s.kind == Kind::Package {
             let owner = s.owner.map_or(String::new(), |o| format!(" in package {}", self.u.full_name(o)));
@@ -107,12 +113,16 @@ impl Typer<'_> {
         };
         let tree = self.syms.def_trees.get(&conflicting).copied();
         let file = tree.and_then(|t| self.file_names.get(self.file_of(self.ast.span(t))));
-        let place = file.map_or(String::new(), |f| format!(" in {f}"));
+        let place = match local_owner {
+            Some(_) => String::new(),
+            None => file.map_or(String::new(), |f| format!(" in {f}")),
+        };
+        let method_owner = local_owner.is_some_and(|o| self.u.symbol(o).kind == Kind::Def);
         if is_type == self.u.is_type_symbol(conflicting) {
             let flags = self.syms.flags_of(conflicting);
             let note = match () {
                 _ if flags.is(f::GIVEN) && name.starts_with("given_") => GIVEN_NOTE,
-                _ if s.kind == Kind::Def => OVERLOAD_NOTE,
+                _ if s.kind == Kind::Def || method_owner => OVERLOAD_NOTE,
                 _ => "",
             };
             format!("{name} is already defined as {described}{place}{note}")
@@ -120,6 +130,11 @@ impl Typer<'_> {
             format!("{name} clashes with {described}{place}; the two must be defined together")
         }
     }
+}
+
+/// Dotty's `AlreadyDefined` with its text, `text`.
+pub fn already_defined_message(text: String) -> Message {
+    Message { text, id: Some(MessageId { code: ALREADY_DEFINED, kind: "Naming", explained: false }) }
 }
 
 /// dotty's note on a conflict with a method.

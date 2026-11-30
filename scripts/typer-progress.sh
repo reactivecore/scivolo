@@ -9,7 +9,7 @@ row() { while read -r f; do grep -F "$f	" "$results" | cut -c1-300 || echo "$f	m
 awk -F'\t' '{print $2}' "$results" | sort | uniq -c
 echo "== lost passes"
 comm -23 <(of "$baseline" passed) <(of "$results" passed) | row
-for o in accepted differ "warnings differ" crashed; do
+for o in accepted differ "warnings differ" "errors differ" "missing errors" "extra errors" crashed; do
     echo "== new $o"
     comm -13 <(of "$baseline" "$o") <(of "$results" "$o") | row
 done

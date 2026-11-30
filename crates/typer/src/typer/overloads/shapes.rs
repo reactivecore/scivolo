@@ -4,7 +4,7 @@
 //! Alternatives narrowed by the shapes of function arguments without parameter types (dotty's
 //! `typeShape`, `normArg`, `narrowByShapes`).
 
-use super::applicability::rigid_param_types;
+use super::applicability::{ArgMatch, rigid_param_types};
 use super::named::applicable_to_proto;
 use super::{MODIFIED_FUNCTION, Resolution, UNDECIDED};
 use crate::typer::Typer;
@@ -40,7 +40,15 @@ impl Resolution {
 
         let mut narrowed = Vec::new();
         for &alt in alts {
-            let fits = applicable_to_proto(t, alt, self.prefix, (proto, &shapes), views, ctx);
+            let fits = applicable_to_proto(
+                t,
+                alt,
+                self.prefix,
+                (proto, &shapes),
+                views,
+                ArgMatch::CompatibleCap,
+                ctx,
+            );
             if fits.ok_or(UNDECIDED)? {
                 narrowed.push(alt);
             }

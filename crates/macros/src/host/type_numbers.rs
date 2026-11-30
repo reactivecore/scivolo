@@ -1,0 +1,51 @@
+//! The numbers the macro holds its types by: one per type, so that a `quotes.reflect` operation
+//! that leaves a type as it is answers the `TypeRepr` it was given.
+
+use super::Host;
+use syntax::ast::Span;
+use tasty::TypeId;
+
+impl Host {
+    /// Numbers type `t`, with the number it already has if it has one.
+    pub fn add_type(&mut self, t: TypeId) -> u32 {
+        if let Some(&n) = self.numbers.get(&t) {
+            return n;
+        }
+        let n = self.push_type(t);
+        self.numbers.insert(t, n);
+        n
+    }
+
+    /// Numbers type `t` of a type tree at `span` under a number of its own, which `add_type`
+    /// answers for `t` if `t` had no number yet.
+    pub fn add_spanned_type(&mut self, t: TypeId, span: Span) -> u32 {
+        let n = self.push_type(t);
+        self.numbers.entry(t).or_insert(n);
+        self.type_spans.insert(n, span);
+        n
+    }
+
+    /// Numbers type `t` under a number of its own, without a span.
+    pub fn add_type_apart(&mut self, t: TypeId) -> u32 {
+        self.push_type(t)
+    }
+
+    /// Type `id`, the `this` of a package made for a member's prefix as the package's path.
+    pub fn type_of(&self, id: u32) -> Result<TypeId, &'static str> {
+        let t = self.type_shape_of(id)?;
+        Ok(self.package_paths.get(&t).copied().unwrap_or(t))
+    }
+
+    /// Type `id` as the type tests and extractors see it; refuses a term reference to a class.
+    pub fn type_shape_of(&self, id: u32) -> Result<TypeId, &'static str> {
+        if self.class_term_refs.contains_key(&id) {
+            return Err(crate::reflect::CLASS_TERM_REF);
+        }
+        self.types.get(id as usize).copied().ok_or("a Type the frontend did not make")
+    }
+
+    fn push_type(&mut self, t: TypeId) -> u32 {
+        self.types.push(t);
+        self.types.len() as u32 - 1
+    }
+}

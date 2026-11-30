@@ -33,6 +33,7 @@ const REASONS: [(Mask, &str); 4] = [
 /// The TASTy files whose NIR differs from Scala Native's in the parts named (`REASONS`); the
 /// columns also in the positions of pickled quotes, which are compared as bytes.
 const ACCEPTED: &[(&str, &[Mask])] = &[
+    ("macrolib.AnonymousChild", &[Mask::FreshNumbers]),
     ("macrolib.CapturedRefs", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.Checks", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.Extending", &[Mask::Columns]),
@@ -56,7 +57,9 @@ const ACCEPTED: &[(&str, &[Mask])] = &[
     ("macrolib.Symbols", &[Mask::FreshNumbers, Mask::Columns, Mask::Lines]),
     ("macrolib.Tally", &[Mask::Columns]),
     ("macrolib.Terms", &[Mask::FreshNumbers, Mask::Columns]),
+    ("macrolib.TermRefs", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.TypeHoles", &[Mask::FreshNumbers, Mask::Columns, Mask::QuoteEncoding]),
+    ("macrolib.TypeIdentity", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.TypePatterns", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.TypeShapes", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.Warnings", &[Mask::Columns]),

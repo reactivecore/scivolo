@@ -29,11 +29,13 @@ pub fn calls_from_class(
         let Tree::TypeDef { rhs: template, .. } = *l.tpd.tree(td) else { unreachable!("a class definition") };
         for stat in children(l.tpd, template) {
             let own = l.tpd.sym(stat).and_then(|m| l.trait_methods.get(&m)).map(|(_, pairs)| pairs.clone());
-            let mut todo = vec![(stat, false, false)];
-            while let Some((t, in_method, in_function)) = todo.pop() {
+            let ctor = l.tpd.sym(stat).filter(|&s| l.u.is_constructor(s) && class == caller.class);
+            let mut todo = vec![(stat, false, false, None)];
+            while let Some((t, in_method, in_function, into)) = todo.pop() {
                 let in_method = in_method || defines_method(l, t);
-                let in_function =
-                    in_function || class == caller.class && in_ctor.iter().any(|f| f.ctor && f.def == t);
+                let own_function = in_ctor.iter().find(|f| class == caller.class && f.def == t);
+                let in_function = in_function || own_function.is_some_and(|f| f.ctor);
+                let into = own_function.map_or(into, |f| f.into);
                 if matches!(l.tpd.tree(t), Tree::TypeDef { .. }) {
                     let nested = l.tpd.sym(t).filter(|c| is_class_def(l.tpd, t) && !callers.contains(c));
                     classes.extend(nested.map(|c| (t, c)));
@@ -46,12 +48,12 @@ pub fn calls_from_class(
                 let Some((home, f, method, reference, args)) = found else {
                     let mut terms = Vec::new();
                     push_terms_in(l, t, &mut terms);
-                    todo.extend(terms.into_iter().map(|c| (c, in_method, in_function)));
+                    todo.extend(terms.into_iter().map(|c| (c, in_method, in_function, into)));
                     continue;
                 };
                 let span = l.tpd.span(reference);
                 let home = l.u.symbol(method.sym).owner.unwrap_or(home);
-                let receiver = match f.instance(l) && !l.u.is_static_module(home) {
+                let receiver = match f.instance(l) && !l.u.is_static_module(home) && into != Some(home) {
                     true => super::outer_fields::outer_path(l, (td, class), home, in_method, span)?,
                     false => l.this(home, span),
                 };
@@ -62,6 +64,11 @@ pub fn calls_from_class(
                     let proxy = match &own {
                         Some(pairs) => pairs.iter().find(|&&(w, _)| w == v).map(|&(_, p)| l.ident(p, span)),
                         None if class != caller.class => None,
+                        None if let Some(&p) = ctor.and_then(|c| l.secondary_params.get(&(c, v)))
+                            && !in_method =>
+                        {
+                            Some(l.ident(p, span.end_pos()))
+                        }
                         None if in_function => own_proxy(l, caller, v, false, span),
                         None => own_proxy(l, caller, v, in_method, span),
                     };
@@ -72,7 +79,7 @@ pub fn calls_from_class(
                     captured.push(proxy);
                 }
                 redirect(l, t, (receiver, f, method), reference, captured, args);
-                todo.extend(children(l.tpd, t).into_iter().map(|c| (c, in_method, in_function)));
+                todo.extend(children(l.tpd, t).into_iter().map(|c| (c, in_method, in_function, into)));
             }
         }
     }

@@ -25,7 +25,7 @@ impl super::Universe {
         if self.javalib_sources {
             return true;
         }
-        let path = &self.files[file.0 as usize].path;
+        let path = &self.loaded(file).path;
         self.same_run_jar.is_some_and(|jar| self.library.jar_of(path) == Some(jar))
     }
 }

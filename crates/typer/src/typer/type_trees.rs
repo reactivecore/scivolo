@@ -17,6 +17,7 @@ impl Typer<'_> {
         let typed = self.typed_type_tree(id, ctx);
         self.share_typed_in_place(id, typed);
         self.check_params_not_completing(id, typed);
+        self.check_opaque_not_completing(id, typed, ctx);
         typed
     }
 
@@ -35,6 +36,9 @@ impl Typer<'_> {
                     return self.typed_type(throws, ctx);
                 }
                 let tpt = self.typed_type(op, ctx);
+                if self.check_tycon_not_checked(id, tpt) {
+                    return self.error_tree(span);
+                }
                 if self.is_invalid_infix_op(id, op, self.tpd.sym(tpt)) {
                     return self.unsupported(id, "alphanumeric infix type under -source future");
                 }
@@ -71,7 +75,7 @@ impl Typer<'_> {
                     })
                     .unzip();
                 let arg_types: Vec<TypeId> = typed_args.iter().map(|&a| self.tpd.tpe(a)).collect();
-                if self.check_args_not_cyclic(id, &arg_types) {
+                if self.check_type_args(id, tycon, (&typed_args, &arg_types)) {
                     let (args, error) = (self.tpd.list(&typed_args), self.u.intern_type(tasty::Type::Error));
                     return self.tpd.node(T::AppliedTypeTree { tpt, args }, span, Some(error), None);
                 }
@@ -128,10 +132,9 @@ impl Typer<'_> {
                     return self.unsupported(id, "match type that may reduce");
                 }
                 let tpe = match ctx.mode.is(Mode::PATTERN_TYPE) {
-                    false => match self.u.try_normalize(tpe) {
-                        Some(reduced) => super::simplify::normalize_all(self.u, reduced),
-                        None => tpe,
-                    },
+                    false => {
+                        self.u.try_normalize(tpe).map_or(tpe, |r| super::simplify::normalize_all(self.u, r))
+                    }
                     true => tpe,
                 };
                 let args = self.tpd.list(&typed_args);

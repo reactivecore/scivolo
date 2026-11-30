@@ -111,13 +111,12 @@ impl Inlining<'_> {
         }
     }
 
-    /// The list of errors `typeCheckErrors(code)` call `call` returns for the errors `errors` of
-    /// `code`: `Error(message, line, column, kind)` values, the last reported first as dotty's
-    /// `Reporter.allErrors` lists them, ascribed the call's type (dotty's `packErrors`); refused
-    /// for an error outside the code.
+    /// The list of errors `typeCheckErrors(code)` returns for the errors `errors` of `code`:
+    /// `List[Error](...)` of `Error(message, line, column, kind)` values, the last reported first
+    /// as dotty's `Reporter.allErrors` lists them, empty for no errors (dotty's `packErrors`);
+    /// refused for an error outside the code.
     pub fn error_values(
         &mut self,
-        call: TNodeId,
         code: &str,
         errors: &[super::CodeError],
         span: Span,
@@ -151,23 +150,8 @@ impl Inlining<'_> {
             self.tpd.get_mut(t).span = span.to_synthetic();
             todo.extend(self.tpd.children(t));
         }
-        let tpe = self.tpd.tpe(call);
-        let tpt = self.tpd.node(T::TypeTree { inferred: true }, span.to_synthetic(), Some(tpe), None);
-        Ok(self.tpd.node(T::Typed { expr: list, tpt }, span, Some(tpe), None))
-    }
-
-    /// The empty list of errors `typeCheckErrors(code)` call `call` returns for code without
-    /// errors: `Nil` ascribed the call's type.
-    pub fn no_errors(&mut self, call: TNodeId, span: Span) -> Result<TNodeId, Unsupported> {
-        let immutable =
-            self.u.package("scala.collection.immutable").ok_or((span, "scala.collection.immutable"))?;
-        let nil = self.u.decls_named(immutable, "Nil").into_iter().find(|&d| self.u.is_module(d));
-        let nil = nil.ok_or((span, "scala.collection.immutable.Nil"))?;
-        let mut r = super::Reflect { u: &mut *self.u, tpd: &mut *self.tpd, names: &mut *self.names, span };
-        let nil = r.local_ident(nil).map_err(|what| (span, what))?;
-        let tpe = self.tpd.tpe(call);
-        let tpt = self.tpd.node(T::TypeTree { inferred: true }, span.to_synthetic(), Some(tpe), None);
-        Ok(self.tpd.node(T::Typed { expr: nil, tpt }, span, Some(tpe), None))
+        self.tpd.get_mut(list).span = span;
+        Ok(list)
     }
 }
 

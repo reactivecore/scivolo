@@ -113,11 +113,12 @@ impl SourceFile {
         start
     }
 
-    /// The 0-based column of `offset` in its line, in characters.
+    /// The 0-based column of `offset` in its line, in UTF-16 units as dotty's.
     pub fn column(&self, offset: Offset) -> usize {
         let start = self.line_to_offset(self.offset_to_line(offset)) as usize;
         let end = (offset as usize).min(self.text.len());
-        self.text.get(start..end).map_or(0, |s| s.chars().count()) + (offset as usize).saturating_sub(end)
+        let units = self.text.get(start..end).map_or(0, |s| s.chars().map(char::len_utf16).sum());
+        units + (offset as usize).saturating_sub(end)
     }
 }
 
@@ -181,5 +182,11 @@ mod tests {
         let s = SourceFile::new("t", "a\r\nb\rc\nd");
         assert_eq!((0..=8).map(|o| s.offset_to_line(o)).collect::<Vec<_>>(), [0, 0, 0, 1, 1, 2, 2, 3, 3]);
         assert_eq!(s.column(3), 0);
+    }
+
+    #[test]
+    fn columns_count_utf16_units() {
+        let s = SourceFile::new("t", "a\u{E9}\u{1F600}b");
+        assert_eq!([1, 3, 7].map(|o| s.column(o)), [1, 2, 4]);
     }
 }

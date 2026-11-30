@@ -38,7 +38,7 @@ impl Vm {
     pub fn module(&mut self, name: GlobalId) -> Flow<usize> {
         if let Some(&obj) = self.modules.get(&name) {
             if !self.threads.initializing.is_empty() {
-                self.await_module(name);
+                self.await_module(name)?;
             }
             if !self.quotes.uninitialized.is_empty() && self.quotes.uninitialized.contains(&name) {
                 return self.uninitialized_module(name);
@@ -83,17 +83,27 @@ impl Vm {
         Ok(())
     }
 
-    /// Waits while another thread constructs module `name`.
-    fn await_module(&mut self, name: GlobalId) {
+    /// Waits in state `WAITING`, not interruptible, while another thread constructs module
+    /// `name`, as Scala Native's `waitForModuleInitialization` waits on the class monitor.
+    fn await_module(&mut self, name: GlobalId) -> Flow<()> {
         let me = self.threads.sched.current;
-        while let Some((owner, waiters)) = self.threads.initializing.get_mut(&name) {
-            if *owner == me {
-                return;
+        let mut before = None;
+        loop {
+            match self.threads.initializing.get_mut(&name) {
+                Some((owner, waiters)) if *owner != me && before.is_some() => waiters.push(me),
+                Some((owner, _)) if *owner != me => {
+                    before = Some(self.set_thread_state("Waiting")?);
+                    continue;
+                }
+                _ => break,
             }
-            waiters.push(me);
             if !self.block(crate::threads::Wait::Monitor, None) {
-                return;
+                break;
             }
+        }
+        match before {
+            Some(state) => self.put_thread_state(state).map(|_| ()),
+            None => Ok(()),
         }
     }
 

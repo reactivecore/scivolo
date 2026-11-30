@@ -11,7 +11,6 @@ use classfile::{ACC_FINAL, ACC_MODULE, ACC_PUBLIC, ACC_STATIC, ACC_SUPER, ClassF
 use names::nme;
 use std::collections::BTreeMap;
 use tasty::{Kind, SymbolId};
-use typer::tpd::{TNodeId, Tree};
 
 /// The flags an `InnerClasses` entry keeps: all but `ACC_SUPER` and `ACC_MODULE`.
 const INNER_CLASSES_FLAGS: u16 = !(ACC_SUPER | ACC_MODULE);
@@ -66,7 +65,7 @@ impl Gen<'_, '_> {
             return None;
         }
         let static_ = self.l.u.is_module_class(d) || self.is_static_owner(enclosing);
-        let anonymous = self.l.u.symbol(d).name.contains(nme::ANON_CLASS);
+        let anonymous = self.l.original_name(d).starts_with(nme::ANON_CLASS);
         let outer = (!self.is_local_class(d)).then(|| {
             let name = self.class_name(enclosing);
             let top_module = self.l.u.is_module_class(enclosing)
@@ -104,10 +103,14 @@ impl Gen<'_, '_> {
         decls.filter(|&d| self.l.u.symbol(d).kind == Kind::Class && !self.is_local_class(d)).collect()
     }
 
-    /// The class or package lexically enclosing class `c` before local classes were lifted.
+    /// The class or package lexically enclosing class `c` before local classes were lifted; for a
+    /// class in a super call argument, the class of that constructor.
     fn enclosing_class_of(&self, c: SymbolId) -> SymbolId {
         let mut s = self.l.original_owner(c).expect("a class's owner");
         while !matches!(self.l.u.symbol(s).kind, Kind::Class | Kind::Package) {
+            if let Some(ctor) = self.l.super_arg_constructor(s) {
+                return self.l.u.symbol(ctor).owner.expect("a constructor's class");
+            }
             s = self.l.original_owner(s).expect("a term's owner");
         }
         s
@@ -122,9 +125,11 @@ impl Gen<'_, '_> {
 
     /// The method local class `c` is defined in, the getter of a field or the accessor of a local
     /// lazy value whose initializer defines it, the constructor of a super call argument defining
-    /// it, if any; none for an `apply` whose body moved to a specialized one.
+    /// it, if any; none for an `apply` whose body moved to a specialized one or a field made a
+    /// local of the constructor, seen at its owner before.
     fn enclosing_method(&self, c: SymbolId) -> Option<SymbolId> {
-        let mut s = self.l.original_owner(c)?;
+        let initial_owner = |s| self.l.owner_before_constructors(s).or_else(|| self.l.original_owner(s));
+        let mut s = initial_owner(c)?;
         loop {
             if let Some(accessor) = self.l.local_lazy_accessor(s) {
                 return Some(self.l.lifted_method(accessor));
@@ -148,7 +153,7 @@ impl Gen<'_, '_> {
                     return Some(s);
                 }
                 Kind::Def if let Some(accessor) = self.l.lazy_accessor_of(s) => return Some(accessor),
-                _ => s = self.l.original_owner(s)?,
+                _ => s = initial_owner(s)?,
             }
         }
     }
@@ -167,59 +172,5 @@ impl Gen<'_, '_> {
             Kind::Class | Kind::Package => s,
             _ => self.enclosing_class_of(s),
         }
-    }
-
-    /// Records the classes unit `root` defines by internal name.
-    pub fn collect_classes(&mut self, root: TNodeId) {
-        let mut todo = vec![root];
-        while let Some(t) = todo.pop() {
-            match *self.l.tpd.tree(t) {
-                Tree::PackageDef { stats, .. } => todo.extend(self.l.tpd.items(stats)),
-                Tree::TypeDef { .. } if let Some(template) = self.l.tpd.class_template(t) => {
-                    let c = self.l.tpd.sym(t).expect("a class definition's symbol");
-                    self.classes.insert(self.class_name(c), Some(c));
-                    todo.extend(self.l.tpd.items(template.body));
-                }
-                _ => {}
-            }
-        }
-    }
-
-    /// The class of internal name `name`, if the unit defines it or the universe has it.
-    pub fn resolve_class(&mut self, name: &str) -> Option<SymbolId> {
-        if let Some(&c) = self.classes.get(name) {
-            return c;
-        }
-        let (pkg, rest) = name.rsplit_once('/').unwrap_or(("", name));
-        let mut todo = self
-            .l
-            .u
-            .package(&pkg.replace('/', "."))
-            .map(|p| (p, rest.to_owned()))
-            .into_iter()
-            .collect::<Vec<_>>();
-        let mut found = None;
-        while let Some((owner, rest)) = todo.pop() {
-            let cuts = rest.match_indices('$').map(|(i, _)| i).chain([rest.len()]);
-            for cut in cuts.collect::<Vec<_>>() {
-                let seg = &rest[..cut];
-                let decoded = tasty::decode(seg);
-                let mut cands = self.l.u.decls_named(owner, &decoded);
-                cands.extend(self.l.u.decls_named(owner, &tasty::module_class_name(&decoded)));
-                let decls = self.l.u.symbol(owner).decls.iter().copied();
-                let target = |t: String| t.strip_suffix('$').unwrap_or(&t) == seg;
-                cands.extend(decls.filter(|&d| self.l.u.class_target(d).is_some_and(target)));
-                for c in cands.into_iter().filter(|&c| self.l.u.symbol(c).kind == Kind::Class) {
-                    let own = self.class_name(c);
-                    if own == name {
-                        found = Some(c);
-                    } else if name.starts_with(&own) && cut < rest.len() {
-                        todo.push((c, rest[cut + 1..].to_owned()));
-                    }
-                }
-            }
-        }
-        self.classes.insert(name.to_owned(), found);
-        found
     }
 }

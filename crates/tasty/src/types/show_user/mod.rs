@@ -27,11 +27,20 @@ impl Universe {
         Printer::new(self).text(t, GLOBAL)
     }
 
-    /// Shows type `t` as dotty's Scala.js messages do: as `show_user`, the classes and types of
-    /// Scala 2 libraries by their full names (`scala.scalajs.js.UndefOr[scalajs.user.Box]`).
+    /// Shows type `t` as dotty's Scala.js and bound (E057) messages do: as `show_user`, the
+    /// classes and types of Scala 2 libraries by their full names
+    /// (`scala.scalajs.js.UndefOr[scalajs.user.Box]`).
     pub fn show_scala2_full(&mut self, t: TypeId) -> String {
         let mut printer = Printer::new(self);
         printer.scala2_full = true;
+        printer.text(t, GLOBAL)
+    }
+
+    /// Shows type `t` as dotty's error messages do: as `show_user`, packages by their full names
+    /// (`scala.util.boundary.Label[Int]`).
+    pub fn show_message(&mut self, t: TypeId) -> String {
+        let mut printer = Printer::new(self);
+        printer.full_packages = true;
         printer.text(t, GLOBAL)
     }
 
@@ -74,6 +83,8 @@ pub struct Printer<'u> {
     pub binders: Vec<(Binder, Vec<NameId>)>,
     /// Whether the classes and types of Scala 2 libraries show by their full names.
     pub scala2_full: bool,
+    /// Whether packages show by their full names (`scala.util`), not through omitted owners.
+    pub full_packages: bool,
 }
 
 /// `text` in parentheses if its precedence `own` is below the context's `prec`.
@@ -92,7 +103,16 @@ pub fn simple(name: &str) -> &str {
 impl<'u> Printer<'u> {
     fn new(u: &'u mut Universe) -> Self {
         let bare = prefix::bare_classes(u);
-        Printer { u, bare, binders: Vec::new(), scala2_full: false }
+        Printer { u, bare, binders: Vec::new(), scala2_full: false, full_packages: false }
+    }
+
+    /// The path of package `full`: through its owners, by its full name under `full_packages`.
+    pub fn package(&self, full: &str) -> prefix::Path {
+        let path = prefix::package_path(full);
+        match self.full_packages {
+            true => prefix::Path { shown: path.full.clone(), full: path.full },
+            false => path,
+        }
     }
 
     /// Type `t` in a context of precedence `prec`.
@@ -140,6 +160,9 @@ impl<'u> Printer<'u> {
             Type::MatchCase(p, b) => format!("case {} => {}", self.text(p, GLOBAL), self.text(b, GLOBAL)),
             Type::Constant(crate::tags::CLASSconst, bits) => {
                 format!("classOf[{}]", self.text(TypeId(bits as u32), GLOBAL))
+            }
+            Type::Constant(crate::tags::STRINGconst, _) => {
+                format!("\"{}\"", String::from_utf16_lossy(&self.u.str_constant(t).unwrap_or_default()))
             }
             Type::Constant(tag, bits) => constant::text(tag, bits),
             Type::Str(s) => format!("\"{}\"", self.u.name(s)),

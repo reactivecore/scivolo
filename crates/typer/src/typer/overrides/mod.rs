@@ -6,8 +6,10 @@
 mod abstract_members;
 mod access;
 mod clauses;
+mod double_definitions;
 mod inherited_conflicts;
 mod inherited_pairs;
+mod inherited_types;
 mod member_overrides;
 mod name_clashes;
 mod override_kinds;
@@ -17,21 +19,20 @@ mod result_conformance;
 mod result_types;
 
 use super::Typer;
-use crate::symbols::Syms;
 use syntax::ast::Span;
-use syntax::ast::flags as f;
 use tasty::tags::{ABSTRACT, TRAIT};
-use tasty::{Kind, SymbolId, TypeId, Universe};
+use tasty::{SymbolId, TypeId, Universe};
 
 /// The annotation that marks a member as overriding as `override` does.
 const UNCHECKED_OVERRIDE: &str = "scala.annotation.unchecked.uncheckedOverride";
 
 /// The override checks of one class (dotty's `RefChecks.checkAllOverrides` with
-/// `checkNoAbstractMembers` and `ElimErasedValueType.checkNoClashes`): refuses the class at its
-/// span when two of its methods clash, a member overrides another it may not or without
-/// `override` or with weaker access or an incompatible type, an `override` member overrides
-/// nothing, it inherits conflicting members, or it is
-/// concrete with an abstract member left unimplemented. A class with a macro annotation keeps its
+/// `checkNoAbstractMembers` and `ElimErasedValueType.checkNoClashes`, and
+/// `Checking.checkNoDoubleDeclaration`): reports two methods that match as dotty does and
+/// refuses the class at its span when two of its methods clash otherwise, a member overrides
+/// another it may not or without `override` or with weaker access or an incompatible type, an
+/// `override` member overrides nothing, it inherits conflicting members, or it is concrete with
+/// an abstract member left unimplemented. A class with a macro annotation keeps its
 /// last check until the annotations expanded.
 pub struct OverrideChecks {
     cls: SymbolId,
@@ -63,12 +64,17 @@ impl Typer<'_> {
 }
 
 impl OverrideChecks {
-    /// Runs the checks in dotty's order, refusing at the first failing one; a name clash and
-    /// inherited conflicts do not stop the later checks.
+    /// Runs the checks in dotty's order, refusing at the first failing one; methods that match
+    /// end the checks with their errors, as dotty's typer errors end before `RefChecks`; a name
+    /// clash and inherited conflicts do not stop the later checks.
     fn run(self, t: &mut Typer<'_>) {
         let own = t.u.symbol(self.cls).decls.clone();
-        if let Some(what) = self.double_definition(t, &own) {
-            return t.unsupported_at(self.span, what);
+        match self.double_definition(t, &own) {
+            Err(what) => return t.unsupported_at(self.span, what),
+            Ok(errors) if !errors.is_empty() => {
+                return errors.into_iter().for_each(|(span, message)| t.error_at(span, message));
+            }
+            Ok(_) => {}
         }
         if let Some(what) = self.name_clash(t) {
             let unimplemented = if self.is_concrete(t) { self.unimplemented(t, false) } else { None };
@@ -100,7 +106,7 @@ impl OverrideChecks {
             };
         }
         if let Some(what) = self.unimplemented(t, false) {
-            t.unsupported_at(self.span, what);
+            t.unsupported_after_prep(self.span, what);
         }
     }
 
@@ -118,44 +124,12 @@ impl OverrideChecks {
         let class = t.u.symbol(self.cls);
         !class.flags.has(ABSTRACT) && !class.flags.has(TRAIT) && !has_macro_annotation(t.u, self.cls)
     }
-
-    /// Why two methods of `own`, the class's declarations, may not be defined together, if they
-    /// may not: they match with the same erasure, or both have default arguments.
-    fn double_definition(&self, t: &mut Typer<'_>, own: &[SymbolId]) -> Option<&'static str> {
-        let defs: Vec<SymbolId> = own.iter().copied().filter(|&d| t.u.symbol(d).kind == Kind::Def).collect();
-        defs.iter().for_each(|&d| t.complete_erased_classes(d));
-        for (k, &a) in defs.iter().enumerate() {
-            for &b in &defs[..k] {
-                if t.u.symbol(a).name != t.u.symbol(b).name {
-                    continue;
-                }
-                if t.is_scala_static(a) == t.is_scala_static(b)
-                    && t.same_member(self.site, a, b)
-                    && t.u.erased_method(a).0 == t.u.erased_method(b).0
-                    && !is_erroneous(t, a)
-                    && !is_erroneous(t, b)
-                {
-                    return Some("double definition");
-                }
-                if has_default_args(&t.syms, a) && has_default_args(&t.syms, b) {
-                    return Some("overloads with default arguments");
-                }
-            }
-        }
-        None
-    }
 }
 
 /// Whether the type of `sym` has an error in it (dotty's `isErroneous`).
 pub fn is_erroneous(t: &mut Typer<'_>, sym: SymbolId) -> bool {
     let info = t.u.info(sym);
     t.type_parts(info).into_iter().any(|p| *t.u.ty(p) == tasty::Type::Error)
-}
-
-/// Whether method `def` of the unit has a parameter with a default argument.
-fn has_default_args(syms: &Syms, def: SymbolId) -> bool {
-    let clauses = syms.param_clauses.get(&def);
-    clauses.into_iter().flatten().flatten().any(|p| syms.flags.get(p).is_some_and(|fl| fl.is(f::HAS_DEFAULT)))
 }
 
 /// The term members of class `c` named `name` that a subclass can override, those of a JDK class

@@ -22,12 +22,13 @@ pub struct Free {
 }
 
 /// A local class to lift: its definition, its class, the class whose name prefixes its lifted
-/// name, the values it uses.
+/// name, the values it uses, its secondary constructors.
 pub struct Local {
     pub td: TNodeId,
     pub class: SymbolId,
     pub named_in: SymbolId,
     pub free: Free,
+    pub secondaries: Vec<super::local_ctors::Secondary>,
 }
 
 /// The class a local class in a block of class `outer` is lifted into (dotty's `logicOwner` of

@@ -42,12 +42,18 @@ impl Typer<'_> {
         let mut errors = Vec::new();
         for v in violations {
             let at = spans[v.index].focus();
-            let shown = self.u.show_user(args[v.index]);
+            let shown = self.u.show_scala2_full(args[v.index]);
             if let Some(hi) = v.upper {
-                errors.push((at, errors::does_not_conform_to_bound(&shown, "upper", &self.u.show_user(hi))));
+                errors.push((
+                    at,
+                    errors::does_not_conform_to_bound(&shown, "upper", &self.u.show_scala2_full(hi)),
+                ));
             }
             if let Some(lo) = v.lower {
-                errors.push((at, errors::does_not_conform_to_bound(&shown, "lower", &self.u.show_user(lo))));
+                errors.push((
+                    at,
+                    errors::does_not_conform_to_bound(&shown, "lower", &self.u.show_scala2_full(lo)),
+                ));
             }
         }
         self.out_of_bounds.pending.insert(applied, errors);
