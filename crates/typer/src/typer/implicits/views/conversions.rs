@@ -63,10 +63,10 @@ impl ViewSearch<'_> {
         }
         let fun_tpe = t.tpd.tpe(fun);
         let info = t.method_info(fun_tpe).unwrap_or(fun_tpe);
-        let Some(Binding { params, result, implicit: false, .. }) = t.u.method(info) else {
+        let Some(Binding { binder, params, result, implicit: false, .. }) = t.u.method(info) else {
             return Err("not a conversion");
         };
-        let [(_, param)] = params[..] else { return Err("not a conversion") };
+        let [(name, param)] = params[..] else { return Err("not a conversion") };
         let (param, by_name) = t.u.by_name(param).map_or((param, false), |p| (p, true));
         if let Goal::Conform(pt) = goal
             && t.u.method(result).is_none()
@@ -89,6 +89,8 @@ impl ViewSearch<'_> {
         } else {
             return Err("conversion of another type");
         };
+        let method = t.tpd.sym(t.tpd.meth_part(fun));
+        let result = t.applied_result(result, (binder, &[name]), method, &[t.tpd.tpe(arg)]);
         let converted = t.build().apply(fun, &[arg], result, span.to_synthetic());
         if let Some(params) = t.u.method(result).filter(|m| m.implicit).map(|m| m.params.to_vec()) {
             if let Goal::Conform(pt) = goal {
