@@ -14,7 +14,8 @@ use tasty::Type;
 impl Typer<'_> {
     /// Types `call` of `f`; if `f` is a value whose `apply` the call selects and the call fails,
     /// as `fn(1)` of `fn: (Int, String) => String`, the call is undone and typed again on `f`
-    /// converted by a view to a type whose `apply` takes the arguments, if one applies.
+    /// converted by a view to a type whose `apply` takes the arguments, if one applies; a call
+    /// refused is kept.
     pub fn call_of_value(&mut self, call: Call, f: TNodeId) -> TNodeId {
         let tpe = self.tpd.tpe(f);
         let info = self.method_info(tpe).unwrap_or(tpe);
@@ -29,7 +30,7 @@ impl Typer<'_> {
         };
         let trial = CallTrial::start_keeping_unadapted(self, call.proto);
         let tree = self.typed_call(call, f);
-        if !trial.failed(self, tree) {
+        if !trial.failed(self, tree) || trial.refused(self) {
             trial.succeed(self, call.proto);
             return tree;
         }

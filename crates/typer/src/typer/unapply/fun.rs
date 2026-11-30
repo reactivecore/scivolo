@@ -27,7 +27,8 @@ impl UnapplyPattern {
     /// errors or a missing member, as `untpd.GenericApply` for an alias `GenericApply` without a
     /// term, or `qual` has no `unapply` or `unapplySeq` and `qual` names a type alias of a
     /// class, that of the class's companion object, as `Block` for
-    /// `type Block = Trees.Block[Int]`; the errors of the first try if both fail. Each failed try
+    /// `type Block = Trees.Block[Int]`; the errors of the first try if both fail, the second if it
+    /// is refused (`Typer::refused_since`). Each failed try
     /// followed by another has its changes to the constraint and the implicit dictionary undone.
     pub fn unapply_fun(&self, t: &mut Typer<'_>, qual: NodeId) -> Result<(TNodeId, bool), &'static str> {
         let (reported, unsupported) = (t.diags.items.len(), t.refusal_mark());
@@ -54,7 +55,8 @@ impl UnapplyPattern {
             t.constraint.abandon(before);
             t.history.restore(dictionary.clone());
             let second = self.select_unapply(t, companion, false);
-            if second.is_ok() && !has_errors_since(t, kept) && t.unsupported == unsupported.recorded {
+            let clean = t.unsupported == unsupported.recorded;
+            if second.is_ok() && !has_errors_since(t, kept) && clean || t.refused_since(&unsupported) {
                 return second;
             }
             t.retract_diags(kept);

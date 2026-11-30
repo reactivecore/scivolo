@@ -53,7 +53,6 @@ pub const NO_SIZE: &str = "no alternative with that many arguments";
 pub const AMBIGUOUS: &str = "ambiguous overload";
 /// Why no alternative or several are chosen for a reference that is not applied.
 pub const OVERLOADED_REFERENCE: &str = "overloaded reference";
-
 /// Chooses the alternative an overloaded name denotes by what the context expects of it (dotty's
 /// `resolveOverloaded`). Applied to arguments, as `f(1)` with `def f(x: Int)` and
 /// `def f(x: Any)`, it takes the most specific alternative they apply to, by implicit conversions

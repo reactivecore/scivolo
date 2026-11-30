@@ -153,7 +153,7 @@ impl Typer<'_> {
                 self.adapt(tree, Pt::Type(defined), ctx)
             }
             Ok(None) => self.type_mismatch(tree, pt, ctx).unwrap_or_else(|| {
-                self.unsupported_at(span, "adaptation");
+                self.unsupported_at(span, super::report::MISMATCH);
                 tree
             }),
             Err(what) => {

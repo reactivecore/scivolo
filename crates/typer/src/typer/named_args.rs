@@ -4,6 +4,7 @@
 //! `matchArgs`), where neither the function nor the arguments need lifting.
 
 use super::reordered_args::Aligned;
+use super::report::MISSING_ARGUMENT;
 use super::varargs::Varargs;
 use super::{Pt, Typer};
 use crate::ctx::Ctx;
@@ -72,11 +73,13 @@ impl Typer<'_> {
                 },
                 None => {
                     let method = method.ok_or("default argument")?;
-                    if contextual && !self.may_default(f, method, i) {
+                    let defaulted = self.may_default(f, method, i);
+                    if contextual && !defaulted {
                         typed.push(self.implicit_arg(formal, at, ctx, 0)?);
                         continue;
                     }
-                    let getter = self.default_arg(f, (method, i), args_typed, ctx)?;
+                    let getter = (self.default_arg(f, (method, i), args_typed, ctx))
+                        .map_err(|what| if defaulted { what } else { MISSING_ARGUMENT })?;
                     typed.push(self.adapt(getter, Pt::Type(formal), ctx));
                     continue;
                 }

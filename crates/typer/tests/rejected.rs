@@ -2377,6 +2377,21 @@ fn bounds_propagated_too_deeply_are_refused() {
 }
 
 #[test]
+fn overloads_refused_while_tried_are_not_viewed() {
+    let error = "unsupported overload resolution with implicit conversions";
+    let d = "import scala.language.implicitConversions\nclass D\nobject D:\n  \
+             val x: Conversion[Int, D] = _ => D()\n  given a: x.type = x\n  given b: x.type = x\n";
+    let rich = |m: &str, call: &str| {
+        format!(
+            "{d}class A:\n  def {m}(d: D): String = \"d\"\n  def {m}(s: String): String = \"s\"\n\
+             class Rich:\n  def {m}(n: Int): String = \"rich\"\nimplicit def toRich(a: A): Rich = new Rich\n\
+             object T:\n  val q = new A\n  val r = {call}\n"
+        )
+    };
+    check(&[(&rich("apply", "q(1)"), error), (&rich("m", "q.m(1)"), error)], &[]);
+}
+
+#[test]
 fn double_definitions_are_e120_and_e161_errors() {
     let hint = "\n\nConsider adding a @targetName annotation to one of the conflicting definitions\nfor disambiguation.";
     check(

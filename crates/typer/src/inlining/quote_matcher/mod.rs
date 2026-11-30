@@ -34,9 +34,11 @@ pub fn quote_match(
         true => type_holes(u, tpd, tree),
         false => (tree, pattern.bindings.clone()),
     };
-    let Some(bindings) = Bindings::new(u, &binds, &pattern.spliced) else { return Ok(None) };
+    let Some(bindings) = Bindings::new(u, &binds, &pattern.spliced)? else { return Ok(None) };
     let mut m = Matcher { u, tpd, names, fills, bindings, env: Vec::new(), matched: Vec::new() };
-    if !m.matches(scrutinee, tree)? {
+    let matches = m.matches(scrutinee, tree)?;
+    m.bindings.exhausted()?;
+    if !matches {
         return Ok(None);
     }
     let (types, holes) = (m.bindings.approximated(), m.matched);
