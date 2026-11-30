@@ -85,10 +85,6 @@ instead of the run.
 - **Continuations and virtual threads.** The VM has no continuations: `LinktimeInfo`'s
   `isContinuationsSupported` and `isMultiShotContinuationsSupported` are false, so the
   continuation tests take their unsupported path and the virtual-thread tests are skipped.
-- **Self-sent faults.** On Linux, `SelfSentSignalTest.survivesSelfSentSegv`'s `raise(SIGSEGV)`
-  ends the VM, which has no fault handler that returns on a self-sent signal (#481). The test is
-  a known failure in `scripts/sn-report.sh`: it runs alone in its own row, outside the
-  `scala.scalanative` group, and does not fail the report.
 - **Static initializers.** Before `main`, Scala Native runs every `<clinit>` (of `@static`
   values) in the order of its linker's `Reach.done` hash map, which depends on how many
   definitions the program reaches, before the runtime's `init`; the VM runs the `<clinit>`s of

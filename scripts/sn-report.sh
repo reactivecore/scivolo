@@ -31,16 +31,14 @@ done
 groups+=("$other")
 # Known failures that end the VM: test class and issue. Each runs alone, in its own row, and
 # does not fail the report.
-known=(
-  "scala.scalanative.runtime.SelfSentSignalTest:#481"
-)
+known=()
 excludes=()
-for k in "${known[@]}"; do excludes+=("-${k%%:*}"); done
+for k in ${known[@]+"${known[@]}"}; do excludes+=("-${k%%:*}"); done
 report() {
   local incomplete=0 total_p=0 total_f=0 total_s=0
   echo "| Group | Passed | Failed | Skipped | Completed |"
   echo "|---|---:|---:|---:|---|"
-  for g in "${groups[@]}" "${known[@]}"; do
+  for g in "${groups[@]}" ${known[@]+"${known[@]}"}; do
     IFS=: read -r name filters <<<"$g"
     file=$name
     if [[ $filters == \#* ]]; then
