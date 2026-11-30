@@ -54,7 +54,7 @@ impl Reducer<'_, '_> {
         let Some(evidence) = self.i.summon(searched, at)? else { return Ok(None) };
         let found = self.i.tpd.tpe(evidence);
         let variances = bind_variances(self.i.u, tpe, binds);
-        let types = bound_types(self.i.u, found, tpe, &variances).ok_or(refused)?;
+        let types = bound_types(self.i.u, found, tpe, &variances).map_err(|w| (at, w))?.ok_or(refused)?;
         self.type_bindings.extend(binds.iter().copied().zip(types));
         if self.i.u.is_subtype(found, tpe) {
             return Ok(Some(evidence));

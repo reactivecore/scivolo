@@ -9,9 +9,7 @@ mod inserted_apply;
 mod trial;
 mod unadapted;
 
-use super::implicits::QualifierView;
-use super::overloads::Unchosen;
-use super::{Pt, Typer};
+use super::{Pt, Typer, implicits::QualifierView, overloads::Unchosen, report::TRIAL_FAILURES};
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use arg_outcomes::ArgOutcome;
@@ -116,7 +114,7 @@ impl Typer<'_> {
     /// `choose_reference` does; if none applies to the arguments of `pt` and the selection's
     /// qualifier view was deferred, as `1.max(big)` with `big: BigInt`, the choice is undone
     /// and the view tried, to be typed with if it applies (dotty's `adaptOverloaded` falling back
-    /// to `tryInsertImplicitOnQualifier`). A choice that failed before is not tried again.
+    /// to `tryInsertImplicitOnQualifier`). A choice refused, or failed before, is not tried again.
     pub fn chosen_or_viewed(
         &mut self,
         id: NodeId,
@@ -133,10 +131,11 @@ impl Typer<'_> {
         };
         if !self.late_views.failed.contains(&id) {
             let trial = CallTrial::start_keeping_args(self, proto);
-            if let Ok(sym) = self.choose_reference(id, (syms, Some(prefix)), pt, ctx) {
+            let chosen = self.choose_reference(id, (syms, Some(prefix)), pt, ctx);
+            if !chosen.as_ref().is_err_and(|e| TRIAL_FAILURES.contains(&e.what)) || trial.refused(self) {
                 trial.succeed(self, proto);
-                self.late_views.deferred.insert(id, d);
-                return Chosen::Sym(sym);
+                self.late_views.deferred.extend(chosen.is_ok().then_some((id, d)));
+                return chosen.map_or_else(Chosen::Unchosen, Chosen::Sym);
             }
             trial.undo(self, proto);
             self.late_views.failed.insert(id);
@@ -176,13 +175,13 @@ impl Typer<'_> {
     /// Types `call` of its function typed as `f`: if the function is a selection whose qualifier
     /// view was deferred and the call fails, as `n.max(big)` with `n: Int` and `big: BigInt`,
     /// the call is undone, and typed again on the qualifier converted or as an extension call if
-    /// a view applies (dotty's `tryWithImplicitOnQualifier`).
+    /// a view applies (dotty's `tryWithImplicitOnQualifier`); a call refused is kept.
     fn call_or_viewed(&mut self, call: Call, f: TNodeId) -> TNodeId {
         let Some(d) = self.late_views.deferred.remove(&call.fun) else { return self.call_of_value(call, f) };
         if !self.late_views.failed.contains(&call.fun) {
             let trial = CallTrial::start_keeping_unadapted(self, call.proto);
             let tree = self.typed_call(call, f);
-            if !trial.failed(self, tree) {
+            if !trial.failed(self, tree) || trial.refused(self) {
                 trial.succeed(self, call.proto);
                 return tree;
             }

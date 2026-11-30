@@ -44,7 +44,7 @@ impl Reducer<'_, '_> {
                 let binds = bind_variances(self.i.u, tpe, &binds);
                 let conforms = match binds.is_empty() {
                     true => self.i.u.is_subtype(scrut, tpe),
-                    false => match bound_types(self.i.u, scrut, tpe, &binds) {
+                    false => match bound_types(self.i.u, scrut, tpe, &binds).map_err(|w| (span, w))? {
                         Some(types) => {
                             self.type_bindings.extend(binds.iter().map(|&(s, _)| s).zip(types));
                             true
