@@ -152,14 +152,16 @@ impl Typer<'_> {
         name: Name,
         ctx: Ctx,
     ) -> Result<(), &'static str> {
-        let mut level = Some(l);
+        let (mut level, extension) = (Some(l), ctx.mode.is(Mode::EXTENSION_METHOD));
         while let Some(o) = level {
             let competing = match *self.levels.get(o) {
                 Level::Members(p) if self.u.symbol(p).kind == Kind::Package => return Ok(()),
                 Level::Members(c) if self.u.symbol(c).kind == Kind::Class => {
-                    let decls = self.u.decls_named(c, name.text);
-                    let syms: Vec<SymbolId> =
-                        decls.into_iter().filter(|&s| self.u.is_type_symbol(s) == name.is_type).collect();
+                    let decls = self.u.decls_named(c, name.text).into_iter();
+                    let syms: Vec<SymbolId> = decls
+                        .filter(|&s| self.u.is_type_symbol(s) == name.is_type)
+                        .filter(|&s| !extension || self.u.symbol(s).is_extension())
+                        .collect();
                     Some(Found { prefix: Some(crate::defn::owner_prefix(self.u, c)), syms, import: None })
                 }
                 _ => self.defined(o, name, ctx),
