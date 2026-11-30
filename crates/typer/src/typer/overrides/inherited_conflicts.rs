@@ -26,7 +26,7 @@ impl OverrideChecks {
             let checked = |n: &&String| {
                 !own_names.contains(n)
                     && n.as_str() != nme::CONSTRUCTOR
-                    && !n.starts_with("<local ")
+                    && !n.starts_with(nme::LOCAL_DUMMY_PREFIX)
                     && !n.contains(name_kinds::DEFAULT_GETTER)
             };
             for name in names.iter().filter(checked) {

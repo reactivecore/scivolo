@@ -117,7 +117,7 @@ impl Host {
             super::symbols::local(&mut self.u, nme::CONSTRUCTOR, Kind::Def, cls, Flags::default())
         });
         let constr = self.definition_from_symbol(constr)?;
-        decls.retain(|&d| Some(d) != ctor && !self.u.symbol(d).name.starts_with("<local "));
+        decls.retain(|&d| Some(d) != ctor && !self.u.symbol(d).name.starts_with(nme::LOCAL_DUMMY_PREFIX));
         let mut body = Vec::new();
         for d in decls {
             body.extend(self.definition_from_symbol(d)?);

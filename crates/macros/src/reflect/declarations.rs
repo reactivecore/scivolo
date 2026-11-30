@@ -100,7 +100,7 @@ impl Host {
     /// a type, or any of them; never a local dummy.
     fn is_declared(&self, d: SymbolId, what: &str) -> bool {
         let s = self.u.symbol(d);
-        if s.name.starts_with("<local ") {
+        if s.name.starts_with(nme::LOCAL_DUMMY_PREFIX) {
             return false;
         }
         match what {
