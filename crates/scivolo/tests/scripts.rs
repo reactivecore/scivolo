@@ -29,11 +29,16 @@ fn scivolo(dir: &Path, file: &str, mode: &str) -> Run {
 }
 
 fn scivolo_with(dir: &Path, options: &[&str], file: &str, mode: &str) -> Run {
+    let args: Vec<&str> = options.iter().flat_map(|&o| ["-O", o]).collect();
+    scivolo_args(dir, &args, file, mode)
+}
+
+fn scivolo_args(dir: &Path, args: &[&str], file: &str, mode: &str) -> Run {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let (images, cache) = (PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("images"), dir.join("cache"));
     libimage::cache::share_images(&images, &cache);
     let out = Command::new(env!("CARGO_BIN_EXE_scivolo"))
-        .args(options.iter().flat_map(|o| ["-O", o]))
+        .args(args)
         .env("SCIVOLO_LIBS", root.join("ref/libs"))
         .env("SCIVOLO_CACHE", &cache)
         .env("SCIVOLO_FRONTEND", mode)
@@ -144,6 +149,13 @@ fn the_frontend_mode_chooses_the_compiler() {
     assert!(!r.out.status.success());
     assert!(r.stderr.contains("1 error found\n"), "{}", r.stderr);
     assert_eq!((r.stdout.as_str(), cli_calls(&dir)), ("", 7));
+
+    let extra = dir.join("extra");
+    std::fs::create_dir_all(&extra).unwrap();
+    let r = scivolo_args(&dir, &["--cp", extra.to_str().unwrap()], "bad.scala", "");
+    assert_eq!((r.stdout.as_str(), cli_calls(&dir)), (HELLO, 8), "{}", r.stderr);
+    let log = std::fs::read_to_string(dir.join("log")).unwrap();
+    assert!(log.lines().last().unwrap().contains(&format!("--jar {}", extra.display())), "{log}");
 
     let r = scivolo(&dir, "good.scala", "fast");
     assert!(!r.out.status.success());

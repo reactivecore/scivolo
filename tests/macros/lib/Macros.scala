@@ -867,3 +867,13 @@ object TypeIdentity:
     val ofInt = identical(i, TypeRepr.of[Int])
     val ofList = identical(l, TypeRepr.of[List[Int]])
     Expr(s"$ofInt ${identical(i.dealias, i)} $ofList $back ${identical(t, i)}")
+
+object TermRefs:
+  inline def ofType[T]: String = ${ ofTypeImpl[T] }
+  def ofTypeImpl[T: Type](using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val s = TypeRepr.of[T].typeSymbol
+    val r = s.termRef
+    val kind = r match { case _: TypeRef => "TypeRef"; case TermRef(q, n) => s"TermRef ${q.show} $n" }
+    Expr(s"${r.qualifier.show} ${r.termSymbol.name} ${r.termSymbol.isClassDef} $kind ${r.show} " +
+      s"${r.show(using Printer.TypeReprStructure)} $r ${r.typeSymbol == s} ${r.isSingleton} ${r == s.typeRef}")

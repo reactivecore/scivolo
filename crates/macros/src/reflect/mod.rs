@@ -2,6 +2,7 @@
 //! numbers, types type numbers, symbols the frontend's symbol numbers (`-1` for none), constants
 //! a kind, two words and a text.
 
+mod class_term_refs;
 mod classes;
 mod compound_members;
 mod constants;
@@ -37,6 +38,7 @@ mod type_members;
 mod type_reprs;
 mod types;
 
+pub use class_term_refs::CLASS_TERM_REF;
 pub use implicits::{FromTyper, SEARCH};
 pub use symbols::Made;
 
