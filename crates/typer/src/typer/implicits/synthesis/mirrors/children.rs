@@ -13,9 +13,9 @@ use tasty::{SymbolId, Type, TypeId, TypeVars, Universe};
 
 impl MirrorSynthesis {
     /// Whether sealed class `s`, selected from prefix `pre`, gets a sum mirror here (dotty's
-    /// `isGenericSum`): it has children, none anonymous, each an object or a class with a mirror,
-    /// and each visible from here or through `pre` unless its companion serves as the mirror
-    /// (`companion`).
+    /// `isGenericSum`): it has children, none anonymous or `s` itself (the child the library names
+    /// for an anonymous or local subclass), each an object or a class with a mirror, and each
+    /// visible from here or through `pre` unless its companion serves as the mirror (`companion`).
     pub fn is_generic_sum(
         self,
         t: &mut Typer<'_>,
@@ -33,7 +33,7 @@ impl MirrorSynthesis {
         }
         let scope = owner_scope(t.u, pre);
         for c in children {
-            if t.u.symbol(c).name.starts_with(nme::ANON_CLASS) {
+            if c == s || t.u.symbol(c).name.starts_with(nme::ANON_CLASS) {
                 return Ok(false);
             }
             let owner = t.u.symbol(c).owner.ok_or("sealed child without owner")?;
