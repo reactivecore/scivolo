@@ -2480,3 +2480,17 @@ fn anonymous_classes_refining_type_members_their_parents_declare_apart_are_refus
 object M:\n  def f: Unit =\n    val x = new A1 with B1 { type U = String }\n    ()\n";
     check(&[(joint, "unsupported block type with local symbols")], &[]);
 }
+
+#[test]
+fn candidates_whose_nested_search_is_underspecified_are_no_misfits() {
+    let defs = "trait T1[A] { def name: String }
+object T1 extends LowT1 {
+  implicit def hi[A, B](implicit b: B): T1[A] = new T1[A] { def name = \"hi\" }
+}
+trait LowT1 { implicit def lo[A]: T1[A] = new T1[A] { def name = \"lo\" } }
+def g1[A](implicit s: T1[A]): String = s.name\n";
+    let open = format!("{defs}def f = g1\n");
+    let closed = format!("{defs}def f = g1[Int]\n");
+    let refused = "unsupported nested implicit search of an underspecified type";
+    check(&[(&open, refused), (&closed, refused)], &[]);
+}

@@ -25,6 +25,8 @@ use tasty::{SymbolId, TypeId};
 const MAX_DEPTH: u32 = 64;
 /// The failure of a search that finds several candidates, none ranking above the others.
 pub const AMBIGUOUS: &str = "ambiguous implicit arguments";
+/// The refusal of a nested search for an underspecified type (dotty's `TooUnspecific`).
+const NESTED_UNDERSPECIFIED: &str = "nested implicit search of an underspecified type";
 
 /// The failures that only mean a candidate does not fit.
 pub const MISFITS: [&str; 9] = [
@@ -130,7 +132,7 @@ impl ImplicitSearch {
             return self.not_given(t, negated);
         }
         if is_underspecified(&mut t.types(), pt) {
-            return Err("no implicit argument");
+            return Err(if self.depth == 0 { "no implicit argument" } else { NESTED_UNDERSPECIFIED });
         }
         self.coherent = t.types().class_args(pt, CAN_EQUAL).is_some();
         let contextual = t.contextual_implicits(ctx, &mut |t, c| self.is_eligible(t, c))?;
