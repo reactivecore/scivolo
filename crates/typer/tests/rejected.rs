@@ -2054,3 +2054,12 @@ fn double_definitions_are_e120_and_e161_errors() {
         &[],
     );
 }
+
+#[test]
+fn wildcards_in_opaque_types_being_defined_are_not_wildcard_errors() {
+    if universe().is_none() {
+        return;
+    }
+    let got = outcome("object O:\n  opaque type L[X] = List[L[?]]\n");
+    assert!(got.as_ref().is_err_and(|e| !e.contains("no wildcard")), "{got:?}");
+}
