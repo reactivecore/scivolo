@@ -98,6 +98,21 @@ fn nothing_arguments_of_any_kind_and_intersections_kept_apart_under_future() {
     assert!(typed(PULL, "future").is_err());
 }
 
+const CONTEXT_BOUND_ARGS: &str = "import scala.reflect.ClassTag
+object C { def f[A: ClassTag](a: A): String = summon[ClassTag[A]].toString; val s = f(1)(ClassTag(classOf[Int])) }";
+
+#[test]
+fn explicit_context_bound_arguments_are_errors_from_3_5() {
+    assert_eq!(typed(CONTEXT_BOUND_ARGS, "3.3"), Ok(()));
+    assert_eq!(typed(CONTEXT_BOUND_ARGS, "3.4"), Ok(()));
+    assert_eq!(typed(CONTEXT_BOUND_ARGS, "3.5-migration"), Ok(()));
+    let error = typed(CONTEXT_BOUND_ARGS, "3.5");
+    assert!(
+        error.as_ref().is_err_and(|e| e.contains("Context bounds will map to context parameters")),
+        "{error:?}"
+    );
+}
+
 #[test]
 fn source_versions_but_3_0_migration() {
     for v in ["3.0", "3.1", "3.2", "3.2-migration", "3.9-migration", "future-migration", "future"] {

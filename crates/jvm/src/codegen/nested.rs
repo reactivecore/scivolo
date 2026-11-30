@@ -15,10 +15,6 @@ use tasty::{Kind, SymbolId};
 /// The flags an `InnerClasses` entry keeps: all but `ACC_SUPER` and `ACC_MODULE`.
 const INNER_CLASSES_FLAGS: u16 = !(ACC_SUPER | ACC_MODULE);
 
-/// The start of the name of a class's local dummy, the owner of its statements (dotty's
-/// `LocalDummy`).
-const LOCAL_DUMMY: &str = "<local ";
-
 /// The class of the lookup argument of `invokedynamic` bootstrap methods.
 const LOOKUP: &str = "java/lang/invoke/MethodHandles$Lookup";
 
@@ -145,7 +141,7 @@ impl Gen<'_, '_> {
                 }
                 Kind::Val
                     if self.l.has_getter(s)
-                        && !self.l.u.symbol(s).name.starts_with(LOCAL_DUMMY)
+                        && !self.l.u.symbol(s).name.starts_with(nme::LOCAL_DUMMY_PREFIX)
                         && !self.l.is_getterless_field(s)
                         && !self.l.u.symbol(s).flags.has(tasty::tags::SYNTHETIC)
                         && !self.l.u.symbol(s).flags.has(tasty::tags::STATIC) =>

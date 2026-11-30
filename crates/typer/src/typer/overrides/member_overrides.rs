@@ -27,7 +27,7 @@ impl OverrideChecks {
                 || kind == Kind::Param
                 || name == nme::CONSTRUCTOR
                 || getter
-                || name.starts_with("<local ")
+                || name.starts_with(nme::LOCAL_DUMMY_PREFIX)
                 || flags.is_none_or(|fl| fl.is_one_of(exempt))
             {
                 continue;

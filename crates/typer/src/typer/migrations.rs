@@ -24,8 +24,8 @@ impl Typer<'_> {
     }
 
     /// Checks arguments `args` of application `id` to a clause of `params`, implicit if
-    /// `implicit`, `using` if `contextual`: context bound parameters outside the subset, other
-    /// implicit ones passed without `using` warned about.
+    /// `implicit`, `using` if `contextual`: implicit ones passed without `using`, to context
+    /// bound parameters or others, reported as migrations.
     pub fn check_clause_args(
         &mut self,
         (id, args): (NodeId, &[NodeId]),
@@ -41,7 +41,7 @@ impl Typer<'_> {
             return Ok(());
         }
         if params.first().is_some_and(|&(n, _)| self.u.name(n).starts_with("evidence$")) {
-            return Err("explicit arguments to context bound parameters");
+            self.context_bound_args(id, !args.is_empty());
         }
         let Some(span) = args.first().map(|&a| self.ast.span(a)).filter(|s| s.exists()) else {
             return Ok(());
@@ -55,5 +55,21 @@ impl Typer<'_> {
         );
         self.error_or_migration_warning(span, msg, Migration::ImplicitParamsWithoutUsing);
         Ok(())
+    }
+
+    /// Reports application `id` passing arguments, if `has_args`, to context bound parameters
+    /// without `using`, at its function (dotty's `contextBoundParams`).
+    fn context_bound_args(&mut self, id: NodeId, has_args: bool) {
+        let fun = match *self.ast.tree(id) {
+            Tree::Apply { fun, .. } => fun,
+            _ => id,
+        };
+        let rewrite =
+            if has_args { self.rewrite_notice("This code", "3.4-migration") } else { String::new() };
+        let msg = format!(
+            "Context bounds will map to context parameters.\nA `using` clause is needed to pass explicit \
+             arguments to them.{rewrite}"
+        );
+        self.error_or_migration_warning(self.ast.span(fun), msg, Migration::ExplicitContextBoundArgument);
     }
 }
