@@ -15,7 +15,7 @@ impl Typer<'_> {
     /// Types `call` of `f`; if `f` is a value whose `apply` the call selects and the call fails,
     /// as `fn(1)` of `fn: (Int, String) => String`, the call is undone and typed again on `f`
     /// converted by a view to a type whose `apply` takes the arguments, if one applies.
-    pub fn applied_or_viewed(&mut self, call: Call, f: TNodeId) -> TNodeId {
+    pub fn call_of_value(&mut self, call: Call, f: TNodeId) -> TNodeId {
         let tpe = self.tpd.tpe(f);
         let info = self.method_info(tpe).unwrap_or(tpe);
         if matches!(self.u.ty(info), Type::Method { .. } | Type::Poly { .. } | Type::Error)

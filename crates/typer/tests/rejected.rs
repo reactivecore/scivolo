@@ -2253,6 +2253,33 @@ fn inaccessible_members_are_e173_errors() {
 }
 
 #[test]
+fn bounds_propagated_too_deeply_are_refused() {
+    let error = "unsupported type variable bounds propagated too deeply";
+    let chain = "[A <: Int, B >: A, C >: B, D >: C, E >: D, F >: E, G >: F, H >: G, I >: H, J >: I, K >: J]";
+    check(
+        &[
+            (
+                &format!(
+                    "object T:\n  def f{chain}(a: A, k: K) = \"chain\"\n  def f(a: Any, k: Any) = \"any\"\n  val r = f(1, 2)\n"
+                ),
+                error,
+            ),
+            (
+                &format!(
+                    "import scala.language.implicitConversions\nclass Foo:\n  def apply{chain}(a: A, k: K) = \"chain\"\n\
+                     class Bar:\n  def apply(a: Int, k: Int) = \"bar\"\nimplicit def toBar(f: Foo): Bar = new Bar\n\
+                     object T:\n  val foo = new Foo\n  val r = foo(1, 2)\n"
+                ),
+                error,
+            ),
+        ],
+        &[
+            "object T:\n  def f[A <: Int, B >: A, C >: B](a: A, k: C) = \"chain\"\n  def f(a: Any, k: Any) = \"any\"\n  val r = f(1, 2)\n",
+        ],
+    );
+}
+
+#[test]
 fn double_definitions_are_e120_and_e161_errors() {
     let hint = "\n\nConsider adding a @targetName annotation to one of the conflicting definitions\nfor disambiguation.";
     check(
