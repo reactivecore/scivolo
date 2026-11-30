@@ -10,8 +10,8 @@ use tasty::{SymbolId, Type, TypeId};
 
 /// Checks whether `alt`, seen from `prefix`, applies to the arguments of `proto` of types
 /// `arg_types`, named ones at the parameters of their names, as `f(y = 1, x = "a")` to
-/// `def f(x: String, y: Int)`; `Some(false)` if the names do not fit, `None` for more arguments
-/// than parameters of a repeated one.
+/// `def f(x: String, y: Int)`, the arguments past the parameters to a repeated one; `Some(false)`
+/// if the names do not fit, `None` if undecided.
 pub fn applicable_to_proto(
     t: &mut Typer,
     alt: SymbolId,
@@ -30,12 +30,8 @@ pub fn applicable_to_proto(
     let info = t.u.strip_poly(info);
     let Some(params) = t.u.method(info).map(|m| m.params.to_vec()) else { return Some(false) };
     let repeated = params.last().is_some_and(|&(_, p)| t.repeated_param_elem(p).is_some());
-    if repeated && args.len() > params.len() {
-        return None;
-    }
-
     let names: Vec<String> = params.into_iter().map(|(n, _)| t.u.name(n).to_owned()).collect();
-    let Ok(aligned) = t.ordered_args(&args, &names, false) else { return Some(false) };
+    let Ok(aligned) = t.ordered_args(&args, &names, repeated) else { return Some(false) };
     let slots: Vec<Option<TypeId>> = aligned
         .iter()
         .map(|slot| slot.and_then(|a| args.iter().position(|&b| b == a)).map(|i| arg_types[i]))
