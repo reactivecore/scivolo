@@ -16,7 +16,25 @@ object JSSymbolVars {
     var internalVar: Double
   }
 
+  trait InnerObjectTrait extends js.Any {
+    @JSName(sym1)
+    val innerObject: AnyRef
+  }
+
+  class WithInnerObject extends js.Object with InnerObjectTrait {
+    @JSName(sym1)
+    object innerObject {
+      override def toString(): String = "WithInnerObject.innerObject"
+    }
+  }
+
   def main(args: Array[String]): Unit = {
+    val withInner = new WithInnerObject
+    println(js.typeOf(withInner.innerObject.asInstanceOf[js.Any]))
+    println(withInner.innerObject.toString())
+    val asTrait: InnerObjectTrait = withInner
+    println(asTrait.innerObject.toString())
+
     val obj = new PropVarClass
     obj.internalVar = 0.2
     println(obj.internalVar)

@@ -23,7 +23,8 @@ pub enum JsName {
 
 impl Gen<'_, '_> {
     /// Determines the JS name of `sym` (dotty's `jsName`): its `@JSName`, else its name; of the
-    /// field of a JS class's value, the class's. Refuses a `@JSName` whose argument is neither a
+    /// field of a JS class's value, the class's; of a setter, its getter's; of an object, its
+    /// class's. Refuses a `@JSName` whose argument is neither a
     /// string constant nor a path to a `js.Symbol` in TASTy, a pickle or this run.
     pub fn js_name(&mut self, sym: SymbolId, span: Span) -> Result<JsName> {
         if let Some(&class) = self.l.js_class_fields.get(&sym) {
@@ -33,7 +34,8 @@ impl Gen<'_, '_> {
             return Ok(JsName::Literal(default_js_name(&self.l.u.symbol(sym).name)));
         }
         let getter = self.getter_of_setter(sym);
-        for s in std::iter::once(sym).chain(getter) {
+        let module_class = self.l.u.is_module(sym).then(|| self.l.u.module_class(sym)).flatten();
+        for s in std::iter::once(sym).chain(getter).chain(module_class) {
             if let Some(&symbol) = self.l.js_name_symbols.get(&s) {
                 return Ok(JsName::Computed(symbol));
             }
