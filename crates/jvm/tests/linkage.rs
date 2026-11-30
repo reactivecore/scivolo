@@ -526,7 +526,8 @@ fn tuples_of_opaque_longs_are_specialized() {
 }
 
 /// A lambda in the constructor of an anonymous class becomes a method of the top-level class:
-/// static, else an instance method where it calls a local method needing `this`.
+/// static, else an instance method where it calls a local method needing `this`; it takes the
+/// values it uses before those of the local methods it calls.
 #[test]
 fn constructor_lambdas_of_anonymous_classes_lift_into_the_top_level_class() {
     let out = compile("ctorlambdas");
@@ -548,6 +549,10 @@ fn constructor_lambdas_of_anonymous_classes_lift_into_the_top_level_class() {
     let Some(object) = javap(&out, "ctorlambdas.O$") else { return };
     let expected = "public final void ctorlambdas$O$$anon$3$$_$$lessinit$greater$$anonfun$3(int, int);";
     assert!(object.contains(expected), "{expected} in\n{object}");
+    let Some(generic) = javap(&out, "ctorlambdas.Gen") else { return };
+    let expected = "public static void ctorlambdas$Gen$$anon$4$$_$$lessinit$greater$$anonfun$5(\
+        scala.Function1, scala.runtime.ObjectRef, ctorlambdas.Gen, int);";
+    assert!(generic.contains(expected), "{expected} in\n{generic}");
 }
 
 #[test]

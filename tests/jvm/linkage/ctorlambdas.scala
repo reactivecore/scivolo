@@ -20,3 +20,10 @@ object O:
     def info(x: Int): Int = x + n
     new AnyRef { List(1).foreach(x => s += info(x)) }
     s
+
+trait Gen[T](val init: T):
+  def collect(n: Int, f: T => T): List[T] =
+    var out = List.empty[T]
+    def push(x: T): Unit = out = x :: out
+    new AnyRef { List.fill(n)(0).foreach(_ => push(f(out.headOption.getOrElse(init)))) }
+    out

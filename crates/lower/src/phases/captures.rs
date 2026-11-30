@@ -101,7 +101,9 @@ pub fn dependencies(
                 }
                 if let Some(callee) = lifted_before.get(&s) {
                     match ctor_params(l, &functions[i], class, &callee.captured) {
-                        Some(params) => params.into_iter().for_each(|p| _ = mark_free(l, functions, p, i)),
+                        Some(params) => {
+                            params.into_iter().for_each(|p| add_call(&mut called, i, Callee::Value(p)))
+                        }
                         None => functions[i].this |= !callee.captured.is_empty(),
                     }
                     if let Some(home) = callee.home {
