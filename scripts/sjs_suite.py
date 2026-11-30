@@ -7,10 +7,10 @@ Usage: scripts/sjs_suite.py SUITE LINKER JAR... [--dotty-cached]
 
 SUITE is the checkout of scripts/fetch-scala-js-suite.sh; the JARs are the Scala.js libraries and
 the JUnit runtime. The sources are those Scala.js's build compiles for the JS test suite (NoModule,
-ES2015, fastLinkJS, JDK 21), its Scala 2 macros left out as dotty's `sjsJUnitTests` does, and a
-BuildInfo of that configuration. A file scivolo-js refuses is left out (`--leave-out-refused`), a
-file dotty rejects is left out and dotty run again. With `--dotty-cached`, dotty's rows of the
-last run are kept. Writes files.tsv, classes.tsv and report.md under tmp/js/sjs-suite.
+ES2015, fastLinkJS, JDK 21) but for its `require-scala2` directories, its Scala 2 macros left out
+as dotty's `sjsJUnitTests` does, and a BuildInfo of that configuration. A file scivolo-js refuses
+is left out (`--leave-out-refused`), a file dotty rejects is left out and dotty run again. With
+`--dotty-cached`, dotty's rows of the last run are kept. Writes files.tsv, classes.tsv and report.md under tmp/js/sjs-suite.
 """
 import re
 import shutil
@@ -18,7 +18,7 @@ import sys
 
 from dotty_sources import ROOT, SCALA, run
 from sjs_suite_report import write
-from sjs_suite_run import Tools, first_line, link_and_run
+from sjs_suite_run import DETAIL_LENGTH, Tools, first_line, link_and_run
 
 WORK = ROOT / "tmp/js/sjs-suite"
 SCIVOLO_JS = ROOT / "target/release/scivolo-js"
@@ -26,14 +26,19 @@ SCALAJS = "1.23.0"
 # The scala-js-cli scala-cli 1.14.0 loads for `--js`: it finds none of 1.23.0.
 SCALAJS_CLI = "1.22.0"
 JUNIT = f"org.scala-js:scalajs-junit-test-runtime_2.13:{SCALAJS}"
-# Scala.js's `testSuiteCommonSettings` and `testSuite` source directories for this configuration.
+# Scala.js's `testSuiteCommonSettings` and `testSuite` source directories for this configuration,
+# but for the `require-scala2` ones.
 SOURCE_DIRS = ["test-suite/shared/src/main/scala", "test-suite/js/src/main/scala", "junit-async/js/src/main/scala",
                "test-suite/shared/src/test/scala", "test-suite/shared/src/test/require-jdk21",
                "test-suite/js/src/test/scala", "test-suite/js/src/test/scala-new-collections",
                "test-suite/js/src/test/require-new-target", "test-suite/js-wasm/src/test/scala"]
 MACROS = re.compile(r"^Typechecking.*\.scala$")
 OPTIONS = ["-scalajs-genStaticForwardersForNonTopLevelObjects"]
+# Seconds a compilation of the suite may take.
 COMPILE_TIMEOUT = 3600
+# Seconds a compilation of the runner may take.
+RUNNER_TIMEOUT = 600
+# Compilations after which dotty's files still rejected are not left out but all reported rejected.
 DOTTY_ROUNDS = 10
 BUILD_INFO = """package org.scalajs.testsuite.utils
 
@@ -88,14 +93,15 @@ def ours(files, tools, base):
             break
         if m := re.match(r"^(\S+\.scala): (.*)$", line):
             m2 = re.match(r"the (typer|lowering|Scala\.js backend|parser) does not support (.*?)(?: at \S+:\d+:\d+)?$", m[2])
-            refused[m[1]] = (f"{m2[1]} refused", m2[2]) if m2 else ("rejected", m[2][:300])
+            refused[m[1]] = (f"{m2[1]} refused", m2[2]) if m2 else ("rejected", m[2][:DETAIL_LENGTH])
     return refused
 
 
 def ours_runner(tools, out):
+    """Compiles the runner with scivolo-js against `out`."""
     def compile_runner(src, dest):
         cp = [a for j in [*tools.junit, out] for a in ("--cp", str(j))]
-        code, _, err = run([str(SCIVOLO_JS), *cp, "-d", str(dest), str(src)], 600, cwd=ROOT)
+        code, _, err = run([str(SCIVOLO_JS), *cp, "-d", str(dest), str(src)], RUNNER_TIMEOUT, cwd=ROOT)
         return None if code == 0 else first_line(err) or "timeout"
     return compile_runner
 
@@ -114,7 +120,7 @@ def scala_cli(base, files, extra=()):
         if m := re.match(r"^-- (\[E\d+\] )?[\w ]*Error: (\S+\.scala):\d+:\d+", line):
             header = (ROOT / m[2]).resolve(), m[1] or ""
         elif header and (m := re.match(r"^\s+\|\s*([^\s^].*)$", line)):
-            errors.setdefault(header[0], (header[1] + m[1].strip())[:300])
+            errors.setdefault(header[0], (header[1] + m[1].strip())[:DETAIL_LENGTH])
             header = None
     return code, errors, first_line("\n".join(l for l in stderr.splitlines() if "rror" in l) or stderr)
 
@@ -134,6 +140,7 @@ def dotty(files, base):
 
 
 def dotty_runner(out):
+    """Compiles the runner with dotty against `out`."""
     def compile_runner(src, dest):
         code, errors, why = scala_cli(dest.parent, [src], ["--extra-jars", str(out)])
         return None if code == 0 else next(iter(errors.values()), why)

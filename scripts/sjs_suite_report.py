@@ -5,8 +5,9 @@ import re
 
 from dotty_sources import ROOT
 
-CLASS_OUTCOMES = ["passed", "failed", "no tests", "crashed", "timeout", "link failed", "runner refused", "no bootstrapper",
-                  "not compiled"]
+OTHER_TESTS = "other tests"
+CLASS_OUTCOMES = ["passed", OTHER_TESTS, "failed", "no tests", "crashed", "timeout", "link failed", "runner refused",
+                  "no bootstrapper", "not compiled"]
 NOT_COMPILED = ("not compiled", "")
 NO_BOOTSTRAPPER = ("no bootstrapper", "its file compiled without one")
 TOPLEVEL = re.compile(r"^(?:(?:final|abstract|sealed|private(?:\[\w+\])?|case|open)\s+)*(?:class|object|trait) (\w+)")
@@ -44,6 +45,14 @@ def load_dotty(path):
     return files, classes
 
 
+def compared(o, d):
+    """Our outcome of a class against dotty's `d`: a pass that ran another number of tests than
+    dotty's pass is `OTHER_TESTS`."""
+    if o[0] == d[0] == "passed" and o[1] != d[1]:
+        return OTHER_TESTS, f"{o[1]}, dotty {d[1]}"
+    return o
+
+
 def esc(s):
     return s.replace("|", "\\|")
 
@@ -66,7 +75,8 @@ def write(work, suite, ours, dotty):
     rows = {}
     for c in classes:
         f = file_of(c, found)
-        rows[c] = (f, oc.get(c) or missing(f, of), dc.get(c) or missing(f, df))
+        d = dc.get(c) or missing(f, df)
+        rows[c] = (f, compared(oc.get(c) or missing(f, of), d), d)
     (work / "classes.tsv").write_text("".join(
         f"{c}\t{f}\t{o[0]}\t{o[1]}\t{d[0]}\t{d[1]}\n" for c, (f, o, d) in rows.items()))
 

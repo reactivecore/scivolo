@@ -1792,11 +1792,13 @@ scala-cli does not compile (`transparent`); in full mode 1,437 pass, 12 print ot
 
 `just sjs-suite-report` (not in CI) checks out Scala.js 1.23.0's `test-suite` and `junit-async`
 at their tag's commit, compiles the sources Scala.js's build compiles for its JS test suite
-(NoModule, ES2015, JDK 21; its Scala 2 macros `Typechecking*.scala` left out, as dotty's
-`sjsJUnitTests` does) with a BuildInfo of that configuration as one unit with
-`--leave-out-refused`, links them (IR checker on) with a runner that calls the module
-initializers of Scala.js's `TestSuiteLinkerOptions` and runs each JUnit test class under node,
-after `NonNativeJSTypeTestNatives.js`. A class whose code does not link is left out of the
+(NoModule, ES2015, JDK 21; its `require-scala2` directories and its Scala 2 macros
+`Typechecking*.scala` left out, as dotty's `sjsJUnitTests` does) with a BuildInfo of that
+configuration as one unit with `--leave-out-refused`, links them (IR checker on) with a runner
+that calls the module initializers of Scala.js's `TestSuiteLinkerOptions` through their objects
+(scala-js-ld takes no arguments for an initializer, so the static forwarders they name are not
+called) and runs each JUnit test class under node, after `NonNativeJSTypeTestNatives.js`. A class
+that passes with another number of tests than with dotty is `other tests`. A class whose code does not link is left out of the
 link, a class that crashes node or runs over 120 s is reported so and the rest run on. dotty
 3.9.0 (scala-cli `--js`) gets the same steps, the files it rejects left out, so that
 `tmp/js/sjs-suite/report.md` lists the classes that pass with dotty only (the gap), those

@@ -36,20 +36,27 @@ INITIALIZERS = "org.scalajs.testsuite.compiler.ModuleInitializers"
 INITIALIZER_CALLS = [f"{INITIALIZERS}.mainNoArgs()", f"{INITIALIZERS}.mainWithArgs(Array())",
                      f'{INITIALIZERS}.mainWithArgs(Array("foo", "bar"))', f"{INITIALIZERS}.NoLinkedClass.main()",
                      f"{INITIALIZERS}.WithLinkedClass.main()"]
-# Sets `sjsSuiteClasses` from the file argv[2] and a global `require`, which the tests use for
-# node's `vm`, then runs the scripts argv[3..] as Scala.js's NodeJSEnv runs an `Input.Script`.
+# Sets `sjsSuiteClasses` from the file argv[2] and the globals node sets for code from stdin, which
+# NodeJSEnv feeds it, then runs the scripts argv[3..] as NodeJSEnv runs an `Input.Script`.
 LAUNCHER = """const vm = require("vm"), fs = require("fs");
-globalThis.require = require;
+Object.assign(globalThis, { require, module, exports, __dirname, __filename });
 globalThis.sjsSuiteClasses = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
 for (const f of process.argv.slice(3)) vm.runInThisContext(fs.readFileSync(f, "utf8"), { filename: f });
 """
+# Links after which the classes still blamed for link errors are not left out but the link fails.
 LINK_ROUNDS = 20
+# Seconds a link may take.
+LINK_TIMEOUT = 1800
+# Seconds a test class may run (`SCIVOLO_TIMEOUT` overrides).
 CLASS_TIMEOUT = int(os.environ.get("SCIVOLO_TIMEOUT", "120"))
+# Characters kept of an error in a row.
+DETAIL_LENGTH = 300
 FAILED = {"Error", "Failure"}
 
 
 def first_line(s):
-    return next((l.strip() for l in s.splitlines() if l.strip()), "").replace("\t", " ")[:300]
+    """The first non-blank line of `s`, cut to DETAIL_LENGTH, without tabs."""
+    return next((l.strip() for l in s.splitlines() if l.strip()), "").replace("\t", " ")[:DETAIL_LENGTH]
 
 
 def runner_source(work, out):
@@ -73,7 +80,7 @@ def link(linker, inputs, js, classes, out):
     left_out = {}
     for _ in range(LINK_ROUNDS):
         code, _, err = run([linker, "-q", "-c", "--noStdlib", "-f", "-z", str(js), "-mm", "sjssuite.Runner.main",
-                            *map(str, inputs)], 1800)
+                            *map(str, inputs)], LINK_TIMEOUT)
         if code == 0:
             return left_out, None
         if code is None:
@@ -166,7 +173,7 @@ def outcome(events):
     if not failed:
         return "passed", f"{len(events)} tests"
     test, _, error = failed[0]
-    return "failed", f"{len(failed)} of {len(events)} failed; {test}: {error}"[:300]
+    return "failed", f"{len(failed)} of {len(events)} failed; {test}: {error}"[:DETAIL_LENGTH]
 
 
 def link_and_run(tools, out, runner_out, work, compile_runner):
