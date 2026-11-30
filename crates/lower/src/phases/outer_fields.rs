@@ -9,6 +9,7 @@
 use super::explicit_outer::{outer_accessor, outer_prefix, outer_this, terms};
 use super::local_free::is_local;
 use super::local_outer::is_anonymous;
+use super::outer_traits::outer_class;
 use super::walk::children;
 use crate::definitions::{symbol, type_ref};
 use crate::symbols::has;
@@ -101,6 +102,9 @@ fn through(l: &mut Lower, start: TNodeId, chain: &[SymbolId], span: Span, define
         let defined = define || l.outer_accessors.contains_key(&pair[0]);
         if is_local(l, pair[0]) && is_anonymous(l, pair[0]) && !defined {
             return unsupported(span, "classes in anonymous classes using the enclosing instance");
+        }
+        if !defined && !is_local(l, pair[0]) && outer_class(l, pair[0]).is_none() {
+            return unsupported(span, "lifted classes using the enclosing instance they lost");
         }
         let accessor = outer_accessor(l, pair[0]);
         let fun = l.select(read, accessor, span);
