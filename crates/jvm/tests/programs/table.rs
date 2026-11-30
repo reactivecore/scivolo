@@ -587,4 +587,9 @@ pub const PROGRAMS: &[Program] = &[
         "superargclasses",
         "classes in super call arguments are enclosed by the constructor's class",
     ),
+    program(
+        "nextclauseoverloads",
+        "nextclauseoverloads",
+        "overloads whose first clause returns a type parameter are resolved by the next clause",
+    ),
 ];
