@@ -10,7 +10,7 @@ class path, the jars of LINKED that `just lib-jar` wrote into tmp/lib/MODULE (`o
 published ones (`published`). Runs the binary without a core dump and compares its output with the `.check` file;
 that of a program with a `.check-by-hand` (written for the VM) and its exit code with the
 binary's linked against the published jars by an earlier `published` run ("by hand" there,
-"unchecked" without that run). A program of UNLINKABLE is "unlinkable" if the linker refuses it
+"unchecked" without that run). A program of UNLINKABLE (in `ours` also UNLINKABLE_OURS) is "unlinkable" if the linker refuses it
 for unreachable symbols, else "not refused". Erases the signal address
 in the output of ADDRESS_ERASED. Fails before linking when the class path holds a link or, in
 `ours`, a published jar, or the linker's own class path holds a library jar. Retries a link at
@@ -53,6 +53,11 @@ UNLINKABLE = {
     "bridges": "a SAM lambda lacks its bridge (docs/conformance.md, upstream bug 4)",
     "jdk": "Runtime.totalMemory, maxMemory and freeMemory, which Scala Native's javalib lacks",
 }
+# The programs the linker refuses only in `ours`, with the reason.
+UNLINKABLE_OURS = {
+    "continuations": "inlines the published TASTy's Continuations.multi accessors (inline$enter, "
+    "inline$capture), which Scala 3.9 names Continuations$Api$$inline$enter and so on",
+}
 # The linker's error line of a refused link.
 UNREACHABLE = "unreachable symbols"
 # The outcomes of a program linked as expected.
@@ -87,9 +92,10 @@ def link_run(name, jars, workdirs, out):
         return "no .check", "", 0
     (out / "logs" / f"{name}.out").unlink(missing_ok=True)
     failed, retries = link(name, jars, workdirs, out)
-    if name in UNLINKABLE:
+    unlinkable = UNLINKABLE | (UNLINKABLE_OURS if out.name == "ours" else {})
+    if name in unlinkable:
         refused = failed is not None and UNREACHABLE in failed
-        return ("unlinkable", UNLINKABLE[name], retries) if refused else ("not refused", failed or "linked", retries)
+        return ("unlinkable", unlinkable[name], retries) if refused else ("not refused", failed or "linked", retries)
     if failed is not None:
         return "link failed", failed, retries
     try:
