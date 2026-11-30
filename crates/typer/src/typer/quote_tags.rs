@@ -14,7 +14,8 @@ use tasty::{Kind, SymbolId, Type};
 impl Typer<'_> {
     /// Records the tags of quote `quote` of body `body`, typed at level 0 in `ctx`: for each abstract
     /// type `T` or `p.T` (`tagged_type`) not static and defined outside the quote that a type in
-    /// the body outside its splices refers to, the stable path a search for its `Type[T]` finds.
+    /// the body outside its splices refers to, also through aliases, the stable path a search for
+    /// its `Type[T]` finds.
     pub fn record_quote_tags(&mut self, quote: TNodeId, body: TNodeId, ctx: Ctx) {
         let (mut todo, mut defined, mut used) = (vec![body], FxHashSet::default(), Vec::new());
         while let Some(t) = todo.pop() {
@@ -22,14 +23,15 @@ impl Typer<'_> {
             if matches!(node.tree, T::ValDef { .. } | T::DefDef { .. } | T::TypeDef { .. } | T::Bind { .. }) {
                 defined.extend(node.sym);
             }
-            if let Some(tpe) = node.tpe {
-                let tpe = self.zonk(tpe);
+            let mut types: Vec<_> = node.tpe.into_iter().map(|t| self.zonk(t)).collect();
+            while let Some(tpe) = types.pop() {
                 self.u.map_type(tpe, &mut |u, x| {
                     if let Some(tagged) = tagged_type(u, x)
                         && !used.iter().any(|(t, _): &(TaggedType, _)| t.tpe == tagged.tpe)
                     {
                         used.push((tagged, x));
                     }
+                    types.extend(u.referenced_alias(x).filter(|&a| !u.is_match(a)));
                     None
                 });
             }
