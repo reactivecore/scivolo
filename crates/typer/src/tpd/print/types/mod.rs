@@ -3,7 +3,7 @@
 use super::symbols::full_name;
 use syntax::ast::constant::Constant;
 use syntax::ast::print::quote;
-use tasty::{Binder, Kind, NameId, SymbolId, Type, TypeId, Universe};
+use tasty::{Binder, Kind, NameId, SymbolId, Type, TypeId, Universe, jdk_type_param};
 
 mod whole;
 
@@ -118,7 +118,14 @@ impl Printer<'_> {
                 if is_static_prefix(self.u, p) {
                     format!("{k}{}", full_name(self.u, s))
                 } else {
-                    let name = self.u.symbol(s).name.replace("<init>$default$", "$lessinit$greater$default$");
+                    let param_owner =
+                        self.u.symbol(s).owner.filter(|_| self.u.symbol(s).kind == Kind::TypeParam);
+                    let jdk = param_owner
+                        .and_then(|o| jdk_type_param(&self.u.full_name(o), &self.u.symbol(s).name));
+                    let name = jdk.map_or_else(
+                        || self.u.symbol(s).name.replace("<init>$default$", "$lessinit$greater$default$"),
+                        str::to_owned,
+                    );
                     format!("{}.{k}{name}", self.tpe(p.expect("a prefix"), n))
                 }
             }
