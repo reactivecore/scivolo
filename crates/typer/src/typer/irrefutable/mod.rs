@@ -9,7 +9,7 @@ mod warnings;
 
 use super::Typer;
 use crate::tpd::{TNodeId, Tree as T};
-use syntax::config::SourceVersion;
+use syntax::config::{Migration, Severity, SourceVersion};
 use tasty::{Type, TypeId, Universe};
 
 pub use crate::defn::UNCHECKED;
@@ -29,8 +29,9 @@ pub enum Refutable {
 impl Typer<'_> {
     /// Ascribes `@RuntimeChecked` to selector `sel` of a pattern definition (`pat_def`), as
     /// `val Some(x) = opt`, or of a generator whose pattern is `pat`, unless annotated so or
-    /// `@unchecked`; warns about a refutable `pat` in a definition from Scala 3.2. Refuses a
-    /// refutable pattern in a generator and an otherwise annotated selector.
+    /// `@unchecked`; warns about a refutable `pat` in a definition from Scala 3.2, reports one in
+    /// a generator as an error from Scala 3.4. Refuses a refutable pattern in a generator before
+    /// 3.4, which filters, and an otherwise annotated selector.
     pub fn runtime_checked(
         &mut self,
         sel: TNodeId,
@@ -47,14 +48,16 @@ impl Typer<'_> {
         }
         let checked = self.source_version.is_at_least(SourceVersion::V3_2);
         if checked && let Err(reason) = check::check_irrefutable(self, pat, sel_tpe) {
-            if !pat_def || matches!(reason, Refutable::Unknown) {
+            let severity = Migration::ForComprehensionPatternWithoutCase.severity(self.source_version);
+            let filtered = !pat_def && severity != Some(Severity::Error);
+            if filtered || matches!(reason, Refutable::Unknown) {
                 return Err(if pat_def {
                     "refutable pattern definition"
                 } else {
                     "refutable pattern in a generator"
                 });
             }
-            warnings::warn_refutable(self, reason, sel);
+            warnings::warn_refutable(self, reason, sel, pat_def);
         }
 
         let annot =
