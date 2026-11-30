@@ -471,6 +471,9 @@ trait Sub[T] extends Base[T] {
   @uncheckedOverride def min[U <: T](x: U, y: U): U = x
   @uncheckedOverride def mux(x: String = \"nox\") = x
 }\n",
+            "object a { trait T { println(\"a\") } }
+object b { trait T { println(\"b\") } }
+trait C extends a.T with b.T\n",
         ],
     );
 }
