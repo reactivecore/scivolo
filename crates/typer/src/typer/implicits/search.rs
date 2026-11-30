@@ -12,7 +12,7 @@ use super::history::emitted;
 use super::not_given::not_given_arg;
 use super::rank::fitting;
 use super::unsettled::{
-    any_open_constructor, constructor_vars, determined, has_unbounded_var, is_underspecified, var_upper_bound,
+    any_open_constructor, constructor_vars, determined, is_underspecified, var_upper_bound,
 };
 use crate::ctx::{Ctx, Mode};
 use crate::defn::CAN_EQUAL;
@@ -25,8 +25,6 @@ use tasty::{SymbolId, TypeId};
 const MAX_DEPTH: u32 = 64;
 /// The failure of a search that finds several candidates, none ranking above the others.
 pub const AMBIGUOUS: &str = "ambiguous implicit arguments";
-/// The refusal of a sole success beside a candidate lacking a nested argument, with type variables.
-const REJECTED_WITH_VARS: &str = "implicit candidate rejected by a search with type variables";
 
 /// The failures that only mean a candidate does not fit.
 pub const MISFITS: [&str; 9] = [
@@ -171,16 +169,8 @@ impl ImplicitSearch {
             _ => {}
         }
         if coherent {
-            let mut nested_failure = false;
-            let found = fitting(t, &group, |t, c| {
-                let tried = self.tried(t, c, false);
-                nested_failure |= tried == Err("no implicit argument");
-                tried
-            })?;
+            let found = fitting(t, &group, |t, c| self.tried(t, c, false))?;
             let Some(&first) = found.first() else { return Ok(None) };
-            if found.len() == 1 && nested_failure && has_unbounded_var(&mut t.types(), pt) {
-                return Err(REJECTED_WITH_VARS);
-            }
             if found.len() > 1 && !existence && !self.first_gives_any(t, &found)? {
                 return Err("several CanEqual instances, tried in an order of a hash table");
             }
@@ -188,9 +178,6 @@ impl ImplicitSearch {
         }
         let ranked = self.ranked(t, &group)?;
         let Some(winner) = ranked.winner else { return Ok(None) };
-        if ranked.successes == 1 && ranked.nested_failure && has_unbounded_var(&mut t.types(), pt) {
-            return Err(REJECTED_WITH_VARS);
-        }
         self.tried(t, winner, false).map(Some)
     }
 }

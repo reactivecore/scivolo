@@ -77,10 +77,6 @@ fn trial<'a>(
 pub struct Ranked {
     /// The success that ranks above the others tried, if any.
     pub winner: Option<Candidate>,
-    /// How many candidates succeeded.
-    pub successes: usize,
-    /// Whether a candidate failed for want of a nested implicit argument.
-    pub nested_failure: bool,
 }
 
 impl ImplicitSearch {
@@ -93,12 +89,8 @@ impl ImplicitSearch {
         let mut pending = in_eligible_order(t, group);
         let (mut winner, mut successes, mut linked_any) = (None, 0, false);
         let mut first_ambiguity: Option<Option<(Candidate, Candidate)>> = None;
-        let (mut nested_failure, mut doubtful) = (false, Vec::new());
-        let mut attempt = |t: &mut Typer<'_>, c| {
-            let tried = self.tried(t, c, false);
-            nested_failure |= tried == Err("no implicit argument");
-            tried
-        };
+        let mut doubtful = Vec::new();
+        let mut attempt = |t: &mut Typer<'_>, c| self.tried(t, c, false);
         while !pending.is_empty() {
             let c = pending.remove(0);
             let trial = trial(t, c, &mut attempt)?;
@@ -145,7 +137,7 @@ impl ImplicitSearch {
             }
             return Err(AMBIGUOUS);
         }
-        Ok(Ranked { winner, successes, nested_failure })
+        Ok(Ranked { winner })
     }
 }
 
