@@ -592,4 +592,9 @@ pub const PROGRAMS: &[Program] = &[
         "nextclauseoverloads",
         "overloads whose first clause returns a type parameter are resolved by the next clause",
     ),
+    program(
+        "lambdaresultoverrides",
+        "lambdaresultoverrides.Main",
+        "type lambdas in a method's types and body are no type parameters of the method",
+    ),
 ];
