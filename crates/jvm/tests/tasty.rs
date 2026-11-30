@@ -581,6 +581,16 @@ fn overriding_higher_kinded_bounds_meet_from_tasty() {
     }
 }
 
+/// The overloads of tests/jvm/tastylib/hkoverloads/lib.scala, read from its TASTy, keep the
+/// higher-kinded bound of a type parameter, so a `List` applies only to the one taking `C[E]`:
+/// dotty prints the same.
+#[test]
+fn higher_kinded_bounds_read_from_tasty_select_overloads() {
+    if let Some(out) = lib_and_use_output("hkoverloads") {
+        assert_eq!(out, "seq\nmap\nstring\n");
+    }
+}
+
 /// Assignments to abstract `var`s of tests/jvm/tastylib/abstractvars/lib.scala, read from its
 /// TASTy, call their setters: dotty prints the same (#426).
 #[test]

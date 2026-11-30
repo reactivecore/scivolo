@@ -6,6 +6,7 @@
 mod annotation_trees;
 mod annotations;
 mod base_types;
+mod block_companions;
 mod check_static;
 mod checked_refs;
 mod checks;
@@ -59,6 +60,7 @@ impl Typer<'_> {
     /// Enters the symbols `stats` define in `ctx`'s owner and, if it is a scope, in its level;
     /// each import opens a level the statements after it are completed in.
     pub fn index(&mut self, stats: &[NodeId], mut ctx: Ctx) {
+        let mut scoped = Vec::new();
         for &stat in stats {
             match *self.ast.tree(stat) {
                 Tree::Import { .. } => {
@@ -84,8 +86,10 @@ impl Typer<'_> {
             {
                 let name = self.u.symbol(sym).name.clone();
                 self.levels.enter(scope, &name, sym);
+                scoped.push(sym);
             }
         }
+        block_companions::pair(self.u, &scoped);
     }
 
     /// The context of the statements after `stat`: the level of an import, else `ctx`.

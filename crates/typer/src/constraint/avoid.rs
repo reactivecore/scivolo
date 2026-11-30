@@ -25,9 +25,10 @@ impl Constraint {
     /// covariant; an invariant argument by the wildcard of its avoided bounds where covariant; a
     /// flexible type `T?` by `T` avoided, flexible; a type member of a variable, also applied, by the
     /// member of the variable avoided at a nonnegative variance (dotty's prefix of `mapOver`).
-    /// The arguments of an applied abstract or match type member of a path (`p.M[?X]`) at
-    /// variance 0. `None` if another such symbol remains, also in those arguments (`p.M[x.type]`),
-    /// or in the arguments of another applied alias of a path.
+    /// The arguments of an applied abstract or match type member of a path (`p.M[?X]`), and an
+    /// applied variable with its variable arguments (`?CC[?A]`), at variance 0. `None` if another
+    /// such symbol remains, also in those arguments (`p.M[x.type]`), or in the arguments of
+    /// another applied alias of a path.
     pub fn avoided(&mut self, u: &mut Universe, t: TypeId, at: At, v: i32) -> Option<TypeId> {
         if !self.refers_to_local(u, t, at, LOCAL_REF_DEPTH) {
             return Some(t);
@@ -50,6 +51,16 @@ impl Constraint {
                 }
                 let tycon = self.avoided(u, tycon, at, v)?;
                 Some(u.intern_applied(tycon, &args))
+            }
+            Type::Applied(tycon, args) if self.is_open_var(u, tycon) => {
+                let mut out = vec![tycon];
+                out.extend_from_slice(u.types_of(args));
+                for a in &mut out {
+                    if self.refers_to_local(u, *a, at, LOCAL_REF_DEPTH) {
+                        *a = self.is_open_var(u, *a).then(|| self.avoided(u, *a, at, 0)).flatten()?;
+                    }
+                }
+                Some(u.intern_applied(out[0], &out[1..]))
             }
             Type::Sym(Some(pre), s) if self.is_open_var(u, pre) => {
                 let pre = self.avoided(u, pre, at, v.max(0))?;

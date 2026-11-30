@@ -1632,6 +1632,7 @@ just jvm-run FILE       # one file on java -Xverify:all against its .check
 just jvm-check FILE     # its class files against scala-cli's, through javap
 just jvm-lib-compile scalalib   # Scala's library file by file against dotty's; tmp/lib-jvm/scalalib
 just jvm-lib-jar scalalib       # its class files and TASTy as a library jar; tmp/lib-jvm/scalalib/libs
+just ox-tests           # Ox 1.1.1 and its ScalaTest suite against dotty's suite on the published jar; tmp/ox-tests
 ```
 
 `scivolo-jvm` writes class version 61 (Java 17) with stack map frames; its output is semantically
