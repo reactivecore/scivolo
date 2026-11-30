@@ -22,8 +22,8 @@ impl ImplicitClause {
         if !t.history.open.is_empty() {
             return None;
         }
-        if let Some(place) = self.function_place(t) {
-            return Some(place);
+        if self.is_function_apply(t) {
+            return self.function_place(t);
         }
         let shown_param = match param.strip_prefix(EVIDENCE) {
             Some(n) if n.parse::<u32>().is_ok() => "a context parameter".to_owned(),
@@ -44,18 +44,21 @@ impl ImplicitClause {
         Some(format!("{shown_param} of method {name}{location}"))
     }
 
-    /// Where dotty's message places the parameter of the tree `f.apply` of function type `F`:
-    /// `parameter of F`, with `Where F is an alias of: G` for an alias; `None` for another tree.
-    fn function_place(&self, t: &mut Typer<'_>) -> Option<String> {
-        let T::Select { qualifier, .. } = *t.tpd.tree(self.tree) else { return None };
-        let owner = t.u.symbol(self.meth?).owner?;
+    /// Whether the method is the `apply` of a function or context function class.
+    fn is_function_apply(&self, t: &mut Typer<'_>) -> bool {
+        let Some(m) = self.meth else { return false };
+        let Some(owner) = t.u.symbol(m).owner else { return false };
         let full = t.u.full_name(owner);
         let function = ["scala.Function", "scala.ContextFunction"]
             .iter()
             .any(|f| full.strip_prefix(f).is_some_and(|n| n.parse::<usize>().is_ok()));
-        if !function || t.u.symbol(self.meth?).name != nme::APPLY {
-            return None;
-        }
+        function && t.u.symbol(m).name == nme::APPLY
+    }
+
+    /// Where dotty's message places the parameter of the tree `f.apply` of function type `F`:
+    /// `parameter of F`, with `Where F is an alias of: G` for an alias; `None` for another tree.
+    fn function_place(&self, t: &mut Typer<'_>) -> Option<String> {
+        let T::Select { qualifier, .. } = *t.tpd.tree(self.tree) else { return None };
         let tpe = t.tpd.tpe(qualifier);
         let widened = t.u.widen(tpe);
         let shown = t.message_text(widened)?;

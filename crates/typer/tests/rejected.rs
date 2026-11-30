@@ -1996,6 +1996,9 @@ fn implicit_arguments_no_implicit_supplies_are_e172_errors() {
              given g[A, B](using A, B): F[A, B] = ???\n  val x = summon[F[Int, Unit]]\n}\n",
         ],
     );
+    let dependent = "class I\nval c: (i: I) ?=> i.type = x ?=> x\nval i = c\n";
+    let got = outcome(dependent);
+    assert!(!got.as_ref().is_err_and(|e| e.contains("method apply")), "{dependent}: {got:?}");
 }
 
 #[test]
