@@ -26,8 +26,9 @@ impl Constraint {
     /// flexible type `T?` by `T` avoided, flexible; a type member of a variable, also applied, by the
     /// member of the variable avoided at a nonnegative variance (dotty's prefix of `mapOver`).
     /// The arguments of an applied abstract or match type member of a path (`p.M[?X]`), and an
-    /// applied variable with its variable arguments (`?CC[?A]`), at variance 0. `None` if another such symbol remains, also in those arguments (`p.M[x.type]`),
-    /// or in the arguments of another applied alias of a path.
+    /// applied variable with its variable arguments (`?CC[?A]`), at variance 0. `None` if another
+    /// such symbol remains, also in those arguments (`p.M[x.type]`), or in the arguments of
+    /// another applied alias of a path.
     pub fn avoided(&mut self, u: &mut Universe, t: TypeId, at: At, v: i32) -> Option<TypeId> {
         if !self.refers_to_local(u, t, at, LOCAL_REF_DEPTH) {
             return Some(t);
