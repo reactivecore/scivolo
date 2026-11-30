@@ -90,7 +90,10 @@ impl Typer<'_> {
     ) -> Option<TNodeId> {
         let tpe = self.tpd.tpe(expr);
         let tpe = self.zonk(tpe);
-        if !self.types().escapes(tpe, locals) && !self.types().var_bounds_refer_to(tpe, locals) {
+        if !self.types().escapes(tpe, locals)
+            && !self.types().var_bounds_refer_to(tpe, locals)
+            && !self.types().var_bounds_refer_to_classes(tpe, locals)
+        {
             return Some(expr);
         }
         let avoided = Avoid::new(locals, opaque).at(self, tpe, 1)?.hi();
