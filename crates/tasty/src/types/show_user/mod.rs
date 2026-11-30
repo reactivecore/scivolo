@@ -161,6 +161,9 @@ impl<'u> Printer<'u> {
             Type::Constant(crate::tags::CLASSconst, bits) => {
                 format!("classOf[{}]", self.text(TypeId(bits as u32), GLOBAL))
             }
+            Type::Constant(crate::tags::STRINGconst, _) => {
+                format!("\"{}\"", String::from_utf16_lossy(&self.u.str_constant(t).unwrap_or_default()))
+            }
             Type::Constant(tag, bits) => constant::text(tag, bits),
             Type::Str(s) => format!("\"{}\"", self.u.name(s)),
             Type::Other(tag) => format!("<{}>", crate::tags::name(tag)),

@@ -59,13 +59,12 @@ impl Exported {
             true => vec![nme::CONSTRUCTOR.to_owned(), name_kinds::DEFAULT_GETTER_INIT.to_owned()],
             false => vec![g.l.u.symbol(m).name.clone()],
         };
-        let decls = g.l.u.decls(m).unwrap_or_default();
-        let has_defaults = decls.iter().any(|&p| g.l.u.symbol(p).flags.has(tasty::tags::HASDEFAULT));
+        let has_defaults = g.has_default_params(m);
         let mut defaults = Vec::new();
         for i in 0..params.len() {
             let getter = bases.iter().filter(|_| has_defaults).find_map(|base| {
                 let name = format!("{base}{}{}", name_kinds::DEFAULT_GETTER, i + 1);
-                g.l.u.decl(target?, name.as_str()).ok()?.first().copied()
+                g.default_getter_member(target?, &name)
             });
             defaults.push(getter);
         }

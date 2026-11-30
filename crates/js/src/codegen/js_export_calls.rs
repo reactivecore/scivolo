@@ -9,6 +9,7 @@ use lower::Result;
 use sjsir::{LocalIdent, LocalName, MemberNamespace, Position, Tree, TreeKind, Type};
 use syntax::ast::Span;
 use tasty::SymbolId;
+use tasty::defn::JS_OPTIONAL;
 
 /// The base of the locals of the Scala arguments of a dispatcher.
 const PREP: &str = "prep";
@@ -68,10 +69,11 @@ impl Gen<'_, '_> {
     }
 
     /// Calls default getter `getter` of `exported` with the first of arguments `prev` it takes
-    /// (dotty's `genCallDefaultGetter`): a constructor's or a top-level export's on its object,
-    /// `undefined` for a native JS one, a method's on `this`; a unit result followed by `undefined`.
-    /// The object of a nested class's constructor is reached through its outer instance at
-    /// `outer_at`.
+    /// (dotty's `genCallDefaultGetter`), on the target: a constructor's or a top-level export's
+    /// object, else `this`. On a JS target, a getter of a non-native JS type is called statically,
+    /// one of a native JS type or of a non-native JS trait (`@JSOptional`) is `undefined`. A unit
+    /// result is followed by `undefined`. The object of a nested class's constructor is reached
+    /// through its outer instance at `outer_at`.
     pub fn call_default_getter(
         &mut self,
         exported: &Exported,
@@ -81,25 +83,25 @@ impl Gen<'_, '_> {
     ) -> Result<Tree> {
         let taken = self.l.u.erased_method(getter).0.len();
         let args = prev[..taken].to_vec();
-        let module = self.l.u.symbol(getter).owner.expect("a default getter's object");
-        let class = self.class.expect("a class");
+        let owner = self.l.u.symbol(getter).owner.expect("a default getter's owner");
         let on_module = self.l.u.is_constructor(exported.sym) || exported.static_;
-        let call = match on_module {
-            true if self.is_js_type(module) => Tree::new(TreeKind::Undefined, pos.clone()),
-            true => {
-                let receiver = match self.l.u.is_static_module(module) {
-                    true => self.load_module(module, pos.clone())?,
-                    false => self.inner_module(module, (pos, outer_at))?,
-                };
-                self.apply_method(receiver, getter, args, pos)?
-            }
-            false if self.is_non_native_js_class(class) => {
-                self.apply_static(getter, std::iter::once(js_this(pos)).chain(args).collect(), pos)?
-            }
-            false => {
-                let this = self.gen_this(pos.clone());
-                self.apply_method(this, getter, args, pos)?
-            }
+        let target = if on_module { owner } else { self.class.expect("a class") };
+        let target_js = self.is_js_type(target);
+        let non_native = self.is_js_type(owner) && !self.is_native_js(owner);
+        if target_js
+            && (!non_native || self.l.u.is_trait(owner) || self.l.u.is_annotated(getter, JS_OPTIONAL))
+        {
+            return Ok(Tree::new(TreeKind::Undefined, pos.clone()));
+        }
+        let receiver = match on_module {
+            true if self.l.u.is_static_module(owner) => self.load_module(owner, pos.clone())?,
+            true => self.inner_module(owner, (pos, outer_at))?,
+            false if target_js => js_this(pos),
+            false => self.gen_this(pos.clone()),
+        };
+        let call = match target_js {
+            true => self.apply_static(getter, std::iter::once(receiver).chain(args).collect(), pos)?,
+            false => self.apply_method(receiver, getter, args, pos)?,
         };
         Ok(match call.tpe() {
             Type::Void => Tree::block(vec![call, Tree::new(TreeKind::Undefined, pos.clone())], pos.clone()),

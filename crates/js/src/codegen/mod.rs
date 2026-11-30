@@ -12,6 +12,7 @@ mod casts;
 mod class;
 mod class_info;
 mod control;
+mod default_getters;
 mod delambdafy;
 mod encode;
 mod equality;

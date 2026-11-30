@@ -119,10 +119,14 @@ impl Typer<'_> {
             let unbounded = class_params.get(i).is_some_and(|&p| self.is_unbounded(p));
             let lo = lo.filter(|_| !unbounded);
             let java_object = unbounded || of_java && self.u.class_symbol(hi) == Some(self.u.defn().object);
+            let object_bounded = java_object || of_java && self.is_exactly_any(hi);
             let hi = if java_object { ANY } else { hi };
             let var = self.u.var(arg).filter(|_| fresh);
             if var.is_some() {
                 self.constraint.declare(self.u, arg, lo.unwrap_or(tasty::NOTHING), hi);
+                if object_bounded {
+                    self.constraint.declare_java_object_bounded(self.u, arg);
+                }
             }
             let any_kind = self.u.class_symbol(hi) == Some(self.u.defn().any_kind);
             if var.is_none() && !any_kind && !self.is_nothing_arg(arg) && self.type_arity(arg) != arity {

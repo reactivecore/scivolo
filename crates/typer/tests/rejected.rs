@@ -1989,6 +1989,19 @@ fn type_members_aliased_differently_in_the_parts_of_an_intersection_are_met() {
 }
 
 #[test]
+fn refutable_patterns_of_generators_without_case() {
+    let parts =
+        "sealed trait Part\ncase class Buf(n: Int) extends Part\ncase class Other(s: String) extends Part\n";
+    let refutable = format!("{parts}def run(parts: Seq[Part]): Unit = for (Buf(n) <- parts) println(n)\n");
+    let with_case =
+        format!("{parts}def run(parts: Seq[Part]): Unit = for (case Buf(n) <- parts) println(n)\n");
+    let error = "pattern's type Buf is more specialized than the right hand side expression's type Part\n\n\
+                 If the narrowing is intentional, this can be communicated by adding the `case` keyword before \
+                 the full pattern,\nwhich will result in a filtering for expression (using `withFilter`).";
+    check(&[(&refutable, error)], &[&with_case]);
+}
+
+#[test]
 fn alternatives_are_compared_without_capturing_wildcards() {
     let classes = "class Wrap[A]\nclass Box[A] extends Wrap[A]\nval b: Box[?] = new Box[Int]\n";
     let compared =

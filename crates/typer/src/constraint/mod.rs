@@ -57,6 +57,9 @@ pub struct Constraint {
     /// The variables whose lower bound `Nothing` counts as a lower bound (dotty's
     /// `notExactlyNothing` of `IsFullyDefinedAccumulator.improve`).
     bottom_bounded: rustc_hash::FxHashSet<u32>,
+    /// The variables of type parameters of Java members bounded by `Object` only, whose declared
+    /// upper bound `Any` stands for `FromJavaObject`.
+    java_object_bounded: rustc_hash::FxHashSet<u32>,
     /// The nesting of the scope being typed.
     nesting: u32,
     /// The symbols that count as defined where another symbol was (dotty's `nestingLevel` of an

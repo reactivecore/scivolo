@@ -64,6 +64,7 @@ impl Universe {
             owners_before_lifting: Default::default(),
             scala2_classes: Default::default(),
             lifted: Default::default(),
+            scala2_bridges: Default::default(),
             java_stubs: Default::default(),
             jdk: None,
             jdk_classes: Default::default(),

@@ -45,6 +45,7 @@ impl Universe {
             owners_before_lifting: self.owners_before_lifting.clone(),
             scala2_classes: self.scala2_classes.clone(),
             lifted: self.lifted.clone(),
+            scala2_bridges: self.scala2_bridges.clone(),
             java_stubs: self.java_stubs.clone(),
             jdk: self.jdk.clone(),
             jdk_classes: self.jdk_classes.clone(),

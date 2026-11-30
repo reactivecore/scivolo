@@ -8,9 +8,7 @@ use super::signature_polymorphic::is_signature_polymorphic;
 use super::signatures::Sig;
 use crate::tags::OBJECT;
 use crate::types::TypeId;
-use classfile::{
-    ACC_ABSTRACT, ACC_BRIDGE, ACC_PROTECTED, ACC_PUBLIC, ACC_STATIC, ACC_SYNTHETIC, ClassInfo, MemberInfo,
-};
+use classfile::{ACC_BRIDGE, ACC_PROTECTED, ACC_PUBLIC, ACC_STATIC, ACC_SYNTHETIC, ClassInfo, MemberInfo};
 use names::nme;
 
 impl Universe {
@@ -22,15 +20,6 @@ impl Universe {
         let Some(owner) = self.symbol(m).owner else { return false };
         let Some(info) = self.jdk_class_of(owner) else { return false };
         declaration(self, m, &info).is_none()
-    }
-
-    /// Determines whether the JDK class file of library class `c` declares a method standing for
-    /// member `m` of a base class, and whether it is concrete, as `FilterReader.close`
-    /// implements `Reader.close` where javalib's `FilterReader` inherits it abstract; `None` if
-    /// it declares none or `c` has no class file.
-    pub fn jdk_declares_concrete(&mut self, c: SymbolId, m: SymbolId) -> Option<bool> {
-        let info = self.jdk_class_of(c)?;
-        declaration(self, m, &info).map(|d| d.access & ACC_ABSTRACT == 0)
     }
 
     /// Determines whether `sym`, an object of the library or its class, stands for the statics of

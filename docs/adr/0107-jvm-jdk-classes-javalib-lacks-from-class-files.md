@@ -18,8 +18,9 @@ dotty reads all of them from class files (`ClassfileParser`). ADR 0106 finds the
   entered, a public top-level class with its object and object's class.
 - **JDK members.** With a JDK, the first failed lookup of a name in a `java.*` or `javax.*` class
   of the library other than `Object` enters, once per class and base classes first, the public
-  and protected members of its class file named as no library member of the class or its bases
-  is: instance members into the class, static ones into its object's class. The JDK class's type
+  and protected members of its class file named as no library member of the class nor a concrete
+  one of its bases is (`FilterReader.close`, abstract in javalib's `Reader`): instance members into
+  the class, static ones into its object's class. The JDK class's type
   parameters stand for the library class's by position; a different count enters no instance
   member. A name of which one member is refused is not entered, so no overload set is partial.
   A public library class without an object whose class file has static members (`java.lang.Enum`

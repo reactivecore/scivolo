@@ -1,7 +1,7 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/typer/Checking.scala
-//! dotty's migration warnings about refutable patterns of definitions (the messages of
-//! `Checking.checkIrrefutable`).
+//! dotty's migration warnings and errors about refutable patterns of definitions and generators
+//! (the messages of `Checking.checkIrrefutable`).
 
 use super::super::Typer;
 use super::{RUNTIME_CHECKED, Refutable, UNCHECKED};
@@ -9,9 +9,10 @@ use crate::tpd::{TNodeId, Tree as T};
 use syntax::config::{Migration, SourceVersion};
 use tasty::TypeId;
 
-/// Reports `reason` as dotty's migration warning about a refutable pattern definition of
-/// selector `sel`, as `val Some(x) = opt`.
-pub fn warn_refutable(t: &mut Typer<'_>, reason: Refutable, sel: TNodeId) {
+/// Reports `reason` as dotty's migration warning or error about a refutable pattern of selector
+/// `sel`: of a definition if `pat_def`, as `val Some(x) = opt`, else of a generator, as
+/// `for (Some(x) <- opts)`, at the pattern.
+pub fn warn_refutable(t: &mut Typer<'_>, reason: Refutable, sel: TNodeId, pat_def: bool) {
     let (message, usage, span) = match reason {
         Refutable::NonConforming(p, pt) => {
             let p_tpe = t.tpd.tpe(p);
@@ -23,29 +24,38 @@ pub fn warn_refutable(t: &mut Typer<'_>, reason: Refutable, sel: TNodeId) {
             let (p_text, pt_text) = (message_type(t, p_tpe), message_type(t, pt));
             let message =
                 format!("pattern's type {p_text} {problem} the right hand side expression's type {pt_text}");
-            (message, "the narrowing", t.tpd.span(sel))
+            let span = if pat_def { t.tpd.span(sel) } else { t.tpd.span(p) };
+            (message, "the narrowing", span)
         }
         Refutable::Extractor(p) => {
             let message = match extractor_name(t, p) {
                 Some(name) => format!("pattern binding uses refutable extractor `{name}`"),
                 None => "pattern binding uses refutable extractor".to_owned(),
             };
-            let span = t.tpd.span(p).union(t.tpd.span(sel));
+            let span = if pat_def { t.tpd.span(p).union(t.tpd.span(sel)) } else { t.tpd.span(p) };
             (message, "this usage", span)
         }
         Refutable::Unknown => return,
     };
 
-    let (patch, version) = match t.source_version.is_at_least(SourceVersion::V3_8) {
-        true => (".runtimeChecked", "3.8-migration"),
-        false => (": @unchecked", "3.2-migration"),
+    let (fix, version) = match t.source_version.is_at_least(SourceVersion::V3_8) {
+        true if pat_def => ("adding `.runtimeChecked` after the expression", "3.8-migration"),
+        _ if pat_def => ("adding `: @unchecked` after the expression", "3.2-migration"),
+        _ => ("adding the `case` keyword before the full pattern", "3.2-migration"),
+    };
+    let addendum = match pat_def {
+        true => "may result in a MatchError at runtime",
+        false => "will result in a filtering for expression (using `withFilter`)",
     };
     let rewrite = t.rewrite_notice("This patch", version);
     let text = format!(
-        "{message}\n\nIf {usage} is intentional, this can be communicated by adding `{patch}` \
-         after the expression,\nwhich may result in a MatchError at runtime.{rewrite}"
+        "{message}\n\nIf {usage} is intentional, this can be communicated by {fix},\nwhich {addendum}.{rewrite}"
     );
-    t.error_or_migration_warning(span, text, Migration::ForComprehensionUncheckedPathDefs);
+    let migration = match pat_def {
+        true => Migration::ForComprehensionUncheckedPathDefs,
+        false => Migration::ForComprehensionPatternWithoutCase,
+    };
+    t.error_or_migration_warning(span, text, migration);
 }
 
 /// Type `tpe` as dotty's messages show it, a repeated type as `T*`.

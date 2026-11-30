@@ -11,6 +11,7 @@ mod enumeration_warnings;
 mod explicit_classes;
 mod explicit_locals;
 mod explicit_news;
+mod explicit_objects;
 mod explicit_supers;
 mod explicit_type_tests;
 mod export_clashes;

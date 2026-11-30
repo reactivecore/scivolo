@@ -23,7 +23,8 @@ pub enum JsName {
 
 impl Gen<'_, '_> {
     /// Determines the JS name of `sym` (dotty's `jsName`): its `@JSName`, else its name; of the
-    /// field of a JS class's value, the class's. Refuses a `@JSName` whose argument is neither a
+    /// field of a JS class's value, the class's; of a setter, its getter's; of an object, its
+    /// class's. Refuses a `@JSName` whose argument is neither a
     /// string constant nor a path to a `js.Symbol` in TASTy, a pickle or this run.
     pub fn js_name(&mut self, sym: SymbolId, span: Span) -> Result<JsName> {
         if let Some(&class) = self.l.js_class_fields.get(&sym) {
@@ -32,11 +33,15 @@ impl Gen<'_, '_> {
         if !self.l.u.is_annotated(sym, JS_NAME_ANNOT) {
             return Ok(JsName::Literal(default_js_name(&self.l.u.symbol(sym).name)));
         }
-        if let Some(&symbol) = self.l.js_name_symbols.get(&sym) {
-            return Ok(JsName::Computed(symbol));
-        }
-        if let Some(name) = self.l.js_name_strings.get(&sym) {
-            return Ok(JsName::Literal(name.clone()));
+        let getter = self.getter_of_setter(sym);
+        let module_class = self.l.u.is_module(sym).then(|| self.l.u.module_class(sym)).flatten();
+        for s in std::iter::once(sym).chain(getter).chain(module_class) {
+            if let Some(&symbol) = self.l.js_name_symbols.get(&s) {
+                return Ok(JsName::Computed(symbol));
+            }
+            if let Some(name) = self.l.js_name_strings.get(&s) {
+                return Ok(JsName::Literal(name.clone()));
+            }
         }
         if let Some(name) = self.l.u.annotation_literal(sym, JS_NAME_ANNOT) {
             return Ok(JsName::Literal(name));
@@ -46,6 +51,14 @@ impl Gen<'_, '_> {
             Some(symbol) => Ok(JsName::Computed(symbol)),
             None => unsupported(span, "a @JSName that is neither a string constant nor a js.Symbol path"),
         }
+    }
+
+    /// Finds the getter of setter `s`, `x` of `x_=`, which carries the `@JSName` of their `var`.
+    fn getter_of_setter(&mut self, s: SymbolId) -> Option<SymbolId> {
+        let name = self.l.u.symbol(s).name.strip_suffix(names::name_kinds::SETTER_SUFFIX)?.to_owned();
+        let owner = self.l.u.symbol(s).owner?;
+        let getters = self.l.u.decls_named(owner, name.as_str());
+        getters.into_iter().find(|&g| self.l.u.symbol(g).kind.is_term())
     }
 
     /// Tells whether value or getter `s` gives a `String`.
