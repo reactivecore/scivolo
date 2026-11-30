@@ -125,8 +125,8 @@ fn package_clauses_classes_objects_and_templates_are_read() {
     for part in ["(PackageDef", "sym=\"macrolib\"", "(Import", "sym=\"macrolib.Shown\"", "(Template"] {
         assert!(tree.contains(part), "{part} in {tree}");
     }
-    assert!(tree.contains("(DefDef 24369..24437@24382 sym=\"macrolib.Shown$.auto"), "{tree}");
-    assert!(tree.contains("(ValDef 24353..24353 sym=\"macrolib.Shown\" [OBJECT]"), "{tree}");
+    assert!(tree.contains("(DefDef 24832..24900@24845 sym=\"macrolib.Shown$.auto"), "{tree}");
+    assert!(tree.contains("(ValDef 24816..24816 sym=\"macrolib.Shown\" [OBJECT]"), "{tree}");
 }
 
 #[test]

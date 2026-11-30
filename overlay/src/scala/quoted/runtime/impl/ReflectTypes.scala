@@ -13,7 +13,8 @@ trait ReflectTypes extends reflectModule { self: reflect.type =>
   given TypeReprMethods: TypeReprMethods = methods("TypeReprMethodsImpl")
 
   object TypeRepr extends TypeReprModule {
-    def of[T <: AnyKind](using t: Type[T]): TypeRepr = QuoteHost.tpe(QuoteHost.typeId(t)).asInstanceOf[TypeRepr]
+    def of[T <: AnyKind](using t: Type[T]): TypeRepr =
+      QuoteHost.tpe(ReflectOps.one("typeRepr", QuoteHost.typeId(t))).asInstanceOf[TypeRepr]
     def typeConstructorOf(clazz: Class[?]): TypeRepr = {
       ReflectOps.run("typeConstructorOf", new Array[Int](0), clazz.getName)
       QuoteHost.tpe(QuoteHost.result(0)).asInstanceOf[TypeRepr]

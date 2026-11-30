@@ -157,7 +157,8 @@ ops! {
     "isExprOf" => is_expr_of(t: Tree, of: Ty) -> Fallible<bool>;
     "typeTree" => type_tree(t: Ty) -> TNodeId;
     "typeTreeOf" => type_tree_of(n: Num) -> Fallible<TNodeId>;
-    "asType" => as_type(n: Num) -> Fallible<TypeId>;
+    "asType" => as_type(n: Num) -> Fallible<i32>;
+    "typeRepr" => type_repr(n: Num) -> Fallible<i32>;
     "repeated" => repeated(trees: Rest<Tree>) -> Fallible<TNodeId>;
     "ref" => ref_(s: Sym) -> Fallible<TNodeId>;
     "closureOf" => closure_of(meth: Tree) -> Fallible<TNodeId>;

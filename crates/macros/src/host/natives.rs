@@ -28,11 +28,7 @@ impl vm::QuoteHost for Host {
         let (bytes, types) = self.decoded(pickled, types)?;
         let lent = (&mut self.u, &mut self.tpd, &mut self.names);
         Ok(match quoted_type(lent, bytes, self.owner, &types)? {
-            Ok(QuotedType { tpe, span }) => {
-                let n = self.add_type(tpe);
-                self.type_spans.insert(n, span);
-                n
-            }
+            Ok(QuotedType { tpe, span }) => self.add_spanned_type(tpe, span),
             Err(p) => self.add_pattern(p),
         })
     }
