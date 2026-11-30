@@ -216,6 +216,9 @@ pub struct Lower<'a> {
     outers: FxHashMap<SymbolId, (Option<SymbolId>, SymbolId)>,
     /// The accessor of the enclosing instance of each class needing one.
     outer_accessors: FxHashMap<SymbolId, SymbolId>,
+    /// The anonymous local classes holding their enclosing instance without an accessor, each
+    /// with its definition and the name an accessor gets should a lifted method need one.
+    accessorless_outers: FxHashMap<SymbolId, (TNodeId, String)>,
     /// The positions of the methods whose symbols dotty places elsewhere than their definitions.
     coords: FxHashMap<SymbolId, Span>,
     /// The local functions of classes in local classes that read values captured by an enclosing
@@ -499,6 +502,7 @@ impl<'a> Lower<'a> {
             uncached_givens: Vec::new(),
             outers: FxHashMap::default(),
             outer_accessors: FxHashMap::default(),
+            accessorless_outers: FxHashMap::default(),
             coords: FxHashMap::default(),
             narrowed: FxHashMap::default(),
             narrowed_reads: FxHashMap::default(),

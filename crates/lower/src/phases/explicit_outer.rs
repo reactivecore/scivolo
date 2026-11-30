@@ -194,17 +194,23 @@ fn instance_class(l: &mut Lower, c: SymbolId) -> Option<SymbolId> {
     if local && !l.outer_accessors.contains_key(&c) { None } else { outer_class(l, c) }
 }
 
-/// The accessor `C$$$outer()` of the enclosing instance of class `class`, defined once; `class`
-/// then gets its field (dotty's `outerAccName`, `ensureOuterAccessors`).
+/// The accessor `C$$$outer()` of the enclosing instance of class `class`, defined once, of the
+/// class its constructor's outer parameter takes if it has one; `class` then gets its field
+/// (dotty's `outerAccName`, `ensureOuterAccessors`).
 pub fn outer_accessor(l: &mut Lower, class: SymbolId) -> SymbolId {
     if let Some(&m) = l.outer_accessors.get(&class) {
         return m;
     }
     let owner = l.u.symbol(class).owner.expect("a class's owner");
-    let name = outer_accessor_name(l, class);
-    let outer = match is_term(l, owner) {
-        true => super::local_free::enclosing_class(l, owner),
-        false => outer_class(l, class).expect("a class with an enclosing instance"),
+    let late = l.accessorless_outers.get(&class).map(|(_, name)| name.clone());
+    let name = late.unwrap_or_else(|| outer_accessor_name(l, class));
+    let outer = match l.outers.get(&class) {
+        Some(&(_, param)) => {
+            let info = l.u.info(param);
+            l.u.class_symbol(info).expect("a class type")
+        }
+        None if is_term(l, owner) => super::local_free::enclosing_class(l, owner),
+        None => outer_class(l, class).expect("a class with an enclosing instance"),
     };
     let m = l.u.define(symbol(&name, Kind::Def, class, Flags::default().with(FINAL)));
     let result = type_ref(l.u, outer);

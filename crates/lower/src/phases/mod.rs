@@ -113,6 +113,7 @@ mod nullable_fields;
 mod outer_args;
 mod outer_ctors;
 mod outer_fields;
+mod outer_members;
 mod outer_selects;
 mod outer_tests;
 mod outer_traits;

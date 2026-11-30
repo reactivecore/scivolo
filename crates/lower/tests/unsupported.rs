@@ -328,16 +328,6 @@ const CASES: &[(&str, &str)] = &[
         "import scala.scalanative.unsafe.*\nobject O { def f[T](using Tag[T]): Unit = stackalloc[T]() }",
         "`stackalloc` of a type whose layout is given by a `Tag`",
     ),
-    (
-        "trait Emit { def apply(t: Int): Unit }
-         object E { inline def from(inline f: Int => Unit): Emit = new Emit { def apply(t: Int): Unit = f(t) } }
-         trait Stage { def run(e: Emit): Unit }
-         object F { inline def using(inline w: Emit => Unit): Stage = new Stage { def run(e: Emit): Unit = w(e) } }
-         trait T { def last: Stage; def decode: Stage = { enum State { case A, B }
-           def pull(t: Int, o: Emit): State = { o(t); State.B }
-           F.using(e => last.run(E.from(t => pull(t, e)))) } }",
-        "lifted classes using the enclosing instance they lost",
-    ),
 ];
 
 #[test]
