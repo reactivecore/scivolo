@@ -23,7 +23,7 @@ pub use expansions::{FailedModules, UNSUPPORTED};
 pub use ffi::clock;
 pub use ffi::{
     Foreign, call as call_c_function, errno, exit_immediately, load_runtime, set_errno, symbol, symbol_at,
-    take_sigint, watch_sigint,
+    take_sigint, watch_faults, watch_sigint,
 };
 pub use output::Written;
 pub use quotes::{Expansions, Hole, MacroArg, QuoteHost, Reflected};
