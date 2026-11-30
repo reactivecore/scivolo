@@ -25,6 +25,9 @@ impl Typer<'_> {
         let inst = self.with_match_alias_vars_defined(inst);
         let inst = self.simplified_inferred(inst);
         if !from_below {
+            if self.constraint.is_java_object_bounded(v) && self.is_exactly_any(inst) {
+                return Ok(self.u.intern_type(Type::Sym(None, self.u.defn().from_java_object)));
+            }
             return Ok(inst);
         }
         let widen = if self.constraint.is_hard(v) { Widen::Singletons } else { Widen::Unions };
@@ -117,10 +120,11 @@ impl Typer<'_> {
                 }
                 let (lo, hi) = self.constraint.bounds(v);
                 let variance = variances.get(&v.0).copied().unwrap_or(0);
+                let no_upper = self.is_exactly_any(hi) && !self.constraint.is_java_object_bounded(v);
                 let from_below =
                     match (self.constraint.direction(self.u, v), self.constraint.has_lower_bound(v, lo)) {
                         (0, true) => variance >= 0,
-                        (0, false) => bottom_ok && (variance > 0 || variance == 0 && self.is_exactly_any(hi)),
+                        (0, false) => bottom_ok && (variance > 0 || variance == 0 && no_upper),
                         (direction, _) => direction < 0,
                     };
                 self.instantiate_var_as(v, from_below, true)?;

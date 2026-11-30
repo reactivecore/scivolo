@@ -54,7 +54,8 @@ impl Typer<'_> {
         let mut param_trees = Vec::new();
         let mut param_types = Vec::new();
         let (mut missing, mut any_erased) = (false, false);
-        let formal = |i: usize| expected.as_ref().map(|(formals, _)| formals[i]);
+        let formals = expected.as_ref().map(|(formals, _)| formals.clone()).unwrap_or_default();
+        let formal = |i: usize| formals.get(i).copied();
         let wildcards: Vec<bool> = (0..params.len())
             .map(|i| formal(i).is_some_and(|t| matches!(self.u.ty(t), Type::Wildcard(_))))
             .collect();
@@ -175,7 +176,8 @@ impl Typer<'_> {
         let info = self.u.intern_method(binder, &method_params, info_result, contextual, contextual);
         self.u.set_info(anonfun, info);
         self.syms.closure_syms.push(anonfun);
-        let sam = match sam.map(|(p, _)| self.closure_parent(p, &param_types, result)).transpose() {
+        let sam = match sam.map(|(p, _)| self.closure_parent(p, (&formals, &param_types), result)).transpose()
+        {
             Ok(sam) => sam,
             Err(what) => return self.unsupported(id, what),
         };

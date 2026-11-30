@@ -8,19 +8,24 @@ use tasty::{MAX_IMPLEMENTED_ARITY, TypeId};
 
 impl Typer<'_> {
     /// The type a closure of parameter types `params` and result `result` implementing single
-    /// abstract method type `parent` gets: `parent` with its type variables instantiated, a
+    /// abstract method type `parent`, of parameter types `formals`, gets: `parent` with its type
+    /// variables instantiated after each formal is constrained below its parameter type, a
     /// `PartialFunction` of `params` and `result` if `parent` is one left open by the expected
     /// type (dotty's `typedClosure`).
     pub fn closure_parent(
         &mut self,
         parent: TypeId,
-        params: &[TypeId],
+        (formals, params): (&[TypeId], &[TypeId]),
         result: TypeId,
     ) -> Result<TypeId, &'static str> {
         if self.is_fully_defined(parent) && !self.has_proto_wildcard(parent) {
             return Ok(parent);
         }
         if !self.has_proto_wildcard(parent) {
+            for (&formal, &param) in formals.iter().zip(params) {
+                let formal = self.u.bounds(formal).map_or(formal, |(lo, _)| lo);
+                self.conforms(formal, param);
+            }
             return self.fully_defined_as(parent, true);
         }
         let [param] = params[..] else { return Err("underspecified single abstract method type") };
