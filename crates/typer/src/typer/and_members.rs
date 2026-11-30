@@ -29,7 +29,10 @@ impl Typer<'_> {
                 continue;
             }
             if self.u.is_type_symbol(m) || out.iter().any(|&o| self.u.is_type_symbol(o)) {
-                return Vec::new();
+                return match out[..] {
+                    [o] => self.merged_type_member(site, (o, m), ctx).map_or_else(Vec::new, |s| vec![s]),
+                    _ => Vec::new(),
+                };
             }
             for &s in out.iter().chain([&m]) {
                 self.complete(s);
@@ -131,7 +134,7 @@ impl Typer<'_> {
 
     /// Positive to pick `a`, negative to pick `b` (dotty's `symScore`): the concrete one, the one
     /// whose owner comes first in `site`'s base classes, the one more visible, the method.
-    fn sym_score(&mut self, site: TypeId, a: SymbolId, b: SymbolId) -> i32 {
+    pub fn sym_score(&mut self, site: TypeId, a: SymbolId, b: SymbolId) -> i32 {
         let (ca, cb) = (self.is_concrete(a), self.is_concrete(b));
         if ca != cb {
             return if ca { 1 } else { -1 };

@@ -177,7 +177,7 @@ impl Typer<'_> {
         if !pt_defined && self.types().any_var_bounds_refer_to(body_type, &bound) {
             let leveled = self.constraint.leveled(self.u, body_type, here);
             let body_type = self.zonk(body_type);
-            if !leveled || self.types().any_var_bounds_refer_to(body_type, &bound) {
+            if !leveled || self.types().var_bounds_refer_to(body_type, &bound) {
                 return self.unsupported(id, "case type inferred from a type its pattern binds");
             }
         }

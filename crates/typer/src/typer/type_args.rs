@@ -4,7 +4,7 @@
 //! constructors eta-expanded (dotty's `adaptType`).
 
 use super::Typer;
-use crate::symbols::Completion;
+use super::param_kinds::ParamKind;
 use crate::tpd::TNodeId;
 use syntax::ast::{NodeId, Tree};
 use tasty::{Kind, SymbolId, Type, TypeId};
@@ -13,7 +13,7 @@ impl Typer<'_> {
     /// What about type arguments `args` of type constructor `tycon` taking `arity` is outside
     /// the subset: their number, an annotated `tycon`, `AnyKind` for a type other than a class, a
     /// constructor where a parameter of another kind is, or a class constructor where the
-    /// parameters are unknown.
+    /// parameter's kind is unknown.
     pub fn type_args_problem(
         &mut self,
         tycon: TypeId,
@@ -35,17 +35,18 @@ impl Typer<'_> {
             let n = self.type_arity(hi.unwrap_or(a));
             let wildcard = hi.is_some() && n == 0;
             let class = self.u.sym_of(a).is_some_and(|s| self.u.symbol(s).kind == Kind::Class);
-            let param_arity = self.param_arity(tycon, i);
-            match param_arity {
+            let param = self.param_kind(tycon, i);
+            let arity_known = matches!(param, ParamKind::Arity(_));
+            match param {
                 _ if self.is_nothing_arg(a) => {}
-                Some(m) if m > 0 && wildcard => {
+                ParamKind::Arity(m) if m > 0 && wildcard => {
                     return Some("wildcard argument of a higher-kinded type parameter");
                 }
-                Some(m) if m != n => return Some("type argument of another kind"),
-                _ if n > 0 && (param_arity.is_none() || !class_tycon) && self.has_bounded_params(a) => {
+                ParamKind::Arity(m) if m != n => return Some("type argument of another kind"),
+                _ if n > 0 && (!arity_known || !class_tycon) && self.has_bounded_params(a) => {
                     return Some("type lambda argument with bounded parameters");
                 }
-                None if n > 0 && class => return Some("class type constructor argument"),
+                ParamKind::Unknown if n > 0 && class => return Some("class type constructor argument"),
                 _ => {}
             }
         }
@@ -134,36 +135,6 @@ impl Typer<'_> {
         Ok(lambda)
     }
 
-    /// How many type parameters the `i`th type parameter of `tycon` takes, `None` if `AnyKind`
-    /// bounds it; while a class's parameter is not completed, that of its tree in the primary
-    /// constructor if it has any, else `None`.
-    fn param_arity(&mut self, tycon: TypeId, i: usize) -> Option<usize> {
-        let c = self.u.sym_of(tycon)?;
-        if matches!(self.u.symbol(c).kind, Kind::Type | Kind::TypeParam) {
-            if let Some(&Completion::Completing(tree)) = self.syms.completions.get(&c) {
-                let Tree::TypeDef { rhs, .. } = *self.ast.tree(tree) else { return None };
-                let Tree::LambdaTypeTree { tparams, .. } = *self.ast.tree(rhs) else { return None };
-                return self.lambda_tree_arity(*self.ast.items(tparams).get(i)?);
-            }
-            self.complete(c);
-            let info = self.u.info(c);
-            let lambda = self.u.bounds(info).map_or(info, |(_, hi)| hi);
-            let bounds = self.u.lambda(lambda)?.params.get(i)?.1;
-            let (_, hi, arity) = self.bounds_of(bounds);
-            return (self.u.class_symbol(hi) != Some(self.u.defn().any_kind)).then_some(arity);
-        }
-        if self.u.symbol(c).kind != Kind::Class {
-            return None;
-        }
-        let p = *self.u.type_params(c).get(i)?;
-        if self.syms.completions.get(&p).is_some_and(|c| !matches!(c, Completion::Done)) {
-            return self.lambda_tree_arity(self.class_param_tree(c, i)?);
-        }
-        let info = self.u.info(p);
-        let (_, hi, arity) = self.bounds_of(info);
-        (self.u.class_symbol(hi) != Some(self.u.defn().any_kind)).then_some(arity)
-    }
-
     /// The `i`th type parameter tree of script class `c`'s primary constructor.
     pub fn class_param_tree(&self, c: SymbolId, i: usize) -> Option<NodeId> {
         let Tree::TypeDef { rhs, .. } = *self.ast.tree(*self.syms.def_trees.get(&c)?) else { return None };
@@ -173,13 +144,6 @@ impl Typer<'_> {
         let mut clauses = self.ast.clause_items(paramss).iter().map(|&l| self.ast.items(l));
         let clause = clauses.find(|ps| ps.first().is_some_and(is_type_def))?;
         clause.get(i).copied()
-    }
-
-    /// The number of type parameters of type parameter tree `p`; `None` if it has none.
-    fn lambda_tree_arity(&self, p: NodeId) -> Option<usize> {
-        let Tree::TypeDef { rhs, .. } = *self.ast.tree(p) else { return None };
-        let Tree::LambdaTypeTree { tparams, .. } = *self.ast.tree(rhs) else { return None };
-        Some(self.ast.items(tparams).len())
     }
 
     /// Whether type parameter tree `p` takes type parameters or has an upper bound that is a type

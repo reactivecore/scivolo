@@ -622,4 +622,39 @@ pub const PROGRAMS: &[Program] = &[
         "liftedanonouter",
         "anonymous classes whose lifted calls need an enclosing instance get its accessor late",
     ),
+    program(
+        "anykindclassargs",
+        "anykindclassargs",
+        "class type constructors as arguments of AnyKind-bounded type parameters",
+    ),
+    program(
+        "selftypemembers",
+        "selftypemembers",
+        "type members declared both by a trait and by its self type",
+    ),
+    program(
+        "latecompanionimplicits",
+        "latecompanionimplicits",
+        "implicits a companion inherits, searched before the companion is typed",
+    ),
+    program(
+        "refinedimplicitimports",
+        "refinedimplicitimports",
+        "implicits imported from a value of an anonymous class",
+    ),
+    program(
+        "patterntypecases",
+        "patterntypecases",
+        "case bodies typed by type variables bounded by the types their pattern binds",
+    ),
+    program(
+        "aliasedtypequotes",
+        "aliasedtypequotes",
+        "type quotes of aliases of types of level 0 take the tags of the aliased types",
+    ),
+    program(
+        "longforcomprehensions",
+        "longforcomprehensions",
+        "for comprehensions of 17 generators",
+    ),
 ];
