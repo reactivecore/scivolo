@@ -111,8 +111,9 @@ fn wrapper(l: &mut Lower, elem: TypeId) -> String {
     if let Some(p) = name.strip_prefix("scala.").filter(|p| PRIMITIVES.contains(p)) {
         return format!("wrap{p}Array");
     }
-    let value_class = l.u.defn().any_val.is_some_and(|v| l.u.derives_from(class, v));
-    let generic = value_class || NOT_RUNTIME.contains(&name.as_str());
+    let object = l.u.class_ref(tasty::defn::OBJECT);
+    let object = l.u.class_symbol(object).expect("class Object");
+    let generic = !l.u.derives_from(class, object) || NOT_RUNTIME.contains(&name.as_str());
     if generic { nme::GENERIC_WRAP_ARRAY } else { nme::WRAP_REF_ARRAY }.into()
 }
 
