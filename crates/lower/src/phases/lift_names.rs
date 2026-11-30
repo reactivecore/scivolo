@@ -151,7 +151,7 @@ pub fn prefix(
         Some(o) if l.u.symbol(o).kind == Kind::Def || has(l.u, o, LAZY) => {
             match functions.iter().position(|x| x.sym == o) {
                 Some(p) => name_kinds::unique_prefix(&l.u.symbol(methods[p].sym).name),
-                None => name_kinds::unique_prefix(&l.u.symbol(o).name),
+                None => name_kinds::unique_prefix(&name_kinds::spelled_default_getter(&l.u.symbol(o).name)),
             }
         }
         Some(o) if f.ctor && in_field(l, o, class) => name_kinds::unique_prefix(nme::TRAIT_CONSTRUCTOR),

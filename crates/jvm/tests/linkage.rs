@@ -555,6 +555,15 @@ fn constructor_lambdas_of_anonymous_classes_lift_into_the_top_level_class() {
     assert!(generic.contains(expected), "{expected} in\n{generic}");
 }
 
+/// A lambda in a constructor's default argument is named after the getter's dotty spelling.
+#[test]
+fn lifted_lambdas_have_dotty_names() {
+    let out = compile("liftnames");
+    let Some(getters) = javap(&out, "liftnames.LogVisitor$") else { return };
+    let expected = "private static final void $lessinit$greater$default$2$$anonfun$1(java.lang.String);";
+    assert!(getters.contains(expected), "{expected} in\n{getters}");
+}
+
 #[test]
 fn raw_pointers_are_ordinary_classes() {
     let out = compile_with("rawtypes", &[&root().join(NATIVELIB)]);

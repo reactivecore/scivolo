@@ -6,6 +6,7 @@
 //! and Scala Native spell them.
 
 use crate::nme;
+use std::borrow::Cow;
 
 /// The separator of an expanded name `p$C$$x` (dotty's `ExpandedName`).
 pub const EXPAND_SEPARATOR: &str = "$$";
@@ -118,6 +119,15 @@ pub fn inline_accessor(name: &str) -> String {
 /// (dotty's `DefaultGetterName`).
 pub fn default_getter(name: &str, n: usize) -> String {
     format!("{name}{DEFAULT_GETTER}{n}")
+}
+
+/// Spells the name of a constructor's default getter `<init>$default$N` as dotty does,
+/// `$lessinit$greater$default$N`; other names as they are.
+pub fn spelled_default_getter(name: &str) -> Cow<'_, str> {
+    match name.strip_prefix(nme::CONSTRUCTOR) {
+        Some(rest) if rest.starts_with(DEFAULT_GETTER) => Cow::Owned([DEFAULT_GETTER_INIT, rest].concat()),
+        _ => Cow::Borrowed(name),
+    }
 }
 
 /// Builds the name of the extension method of value class method `name` (dotty's `ExtMethName`).
@@ -233,6 +243,11 @@ mod tests {
             (super_accessor("m", "Q"), "m$super$Q"),
             (default_getter("f", 2), "f$default$2"),
             (default_getter(DEFAULT_GETTER_INIT, 1), "$lessinit$greater$default$1"),
+            (
+                spelled_default_getter(&default_getter(nme::CONSTRUCTOR, 2)).into_owned(),
+                "$lessinit$greater$default$2",
+            ),
+            (spelled_default_getter("f$default$2").into_owned(), "f$default$2"),
             (specialized("apply", "II"), "apply$mcII$sp"),
             (super_arg("C", 1), "C$superArg$1"),
             (super_arg_base("C"), "C$superArg"),
