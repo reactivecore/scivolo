@@ -108,18 +108,27 @@ impl Gen<'_, '_> {
     }
 
     /// Loads object class `module` of a class through its accessor on the outer instance the
-    /// constructor being generated captures (dotty's module accessor of `genCallDefaultGetter`).
-    /// Refuses an object of a constructor capturing no outer instance.
+    /// constructor being generated captures (dotty's module accessor of `genCallDefaultGetter`):
+    /// found by its unexpanded name, called statically in a JS class. Refuses an object of a
+    /// constructor capturing no outer instance.
     fn inner_module(&mut self, module: SymbolId, (pos, outer_at): (&Position, &Position)) -> Result<Tree> {
         let outer_class = self.l.u.symbol(module).owner.expect("an object's owner");
         let name = self.l.u.symbol(module).name.trim_end_matches('$').to_owned();
-        let accessor =
-            self.l.u.decls_named(outer_class, name.as_str()).into_iter().find(|&d| self.l.u.is_module(d));
+        let decls = self.l.u.symbol(outer_class).decls.clone();
+        let accessor = decls.into_iter().find(|&d| {
+            self.l.u.is_module(d) && self.l.unexpanded_name(d).unwrap_or(&self.l.u.symbol(d).name) == name
+        });
         let (Some(accessor), Some(&(outer, _))) = (accessor, self.js_class_captures.first()) else {
             return unsupported(Span::NONE, "a default argument of a nested class's constructor on Scala.js");
         };
         let receiver = self.var_ref(outer, outer_at.clone())?;
-        self.apply_method(receiver, accessor, Vec::new(), pos)
+        match self.is_js_type(outer_class) {
+            true => self.apply_static(accessor, vec![receiver], pos),
+            false if self.l.u.symbol(accessor).is_private() => {
+                self.apply_method_statically(receiver, accessor, Vec::new(), pos)
+            }
+            false => self.apply_method(receiver, accessor, Vec::new(), pos),
+        }
     }
 }
 

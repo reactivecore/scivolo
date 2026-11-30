@@ -6,18 +6,11 @@ use super::explicit_outer::enclosing_instance;
 use super::local_free::is_local;
 use super::outer_traits::outer_class;
 use crate::Lower;
-use crate::symbols::is_static;
 use tasty::TypeId;
 
-/// Why a type test against `target` cannot be lowered: an object of a class, or in a match a
-/// class that may test its enclosing instance.
+/// Why a type test against `target` cannot be lowered: in a match, a class that may test its
+/// enclosing instance.
 pub fn unsupported_test(l: &mut Lower, target: TypeId, in_match: bool) -> Option<&'static str> {
-    if let Some(s) = l.u.sym_of(target)
-        && l.u.is_module(s)
-        && !is_static(l.u, s)
-    {
-        return Some("type tests of objects nested in classes");
-    }
     let widened = l.u.widen(target);
     let dealiased = l.u.dealias(widened);
     let inner = l.u.class_symbol(dealiased).is_some_and(|c| outer_class(l, c).is_some() && !is_local(l, c));
