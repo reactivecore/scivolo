@@ -20,9 +20,8 @@ const WITH_CONTEXTUAL_JS_CLASS_VALUE: &str = "withContextualJSClassValue";
 /// Wraps each `new p.C(args)` of an inner JS class `C` of unit `root` in
 /// `withContextualJSClassValue(p.C$jsname, new p.C(args))`, and each of a local JS class of
 /// `locals`, each with the local holding its value, in that of its local (dotty's
-/// `transformApply`), the value at the start of the `new`; not a superclass's constructor call.
-/// Refuses a prefix that is no path and
-/// a `new` of a local JS class in its own definition or a fake `new` of it.
+/// `transformApply`), the value at the start of the `new`; not a superclass's constructor call
+/// or a fake `new`. Refuses a prefix that is no path.
 pub fn wrap_news(l: &mut Lower, root: TNodeId, locals: &LocalClassValues) -> Result<()> {
     let news = l.tpd.fold(Vec::new(), root, &mut |mut out, t| {
         if let Tree::Apply { fun, .. } = *l.tpd.tree(t)
@@ -47,13 +46,7 @@ pub fn wrap_news(l: &mut Lower, root: TNodeId, locals: &LocalClassValues) -> Res
         let at = l.tpd.span(t);
         let start = Span::new(at.start(), at.end(), at.start());
         let value = match locals.values.iter().find(|v| v.class == class) {
-            Some(v) => {
-                let (local, def) = (v.local, v.def);
-                if l.tpd.fold(false, def, &mut |found, n| found || n == t) {
-                    return unsupported(at, "a `new` of a local JS class in itself on Scala.js");
-                }
-                l.ident(local, start)
-            }
+            Some(v) => l.ident(v.local, start),
             None if is_inner_js_class(l, class) => match js_class_value(l, class_tpe, class, start) {
                 Some(value) => value,
                 None => {

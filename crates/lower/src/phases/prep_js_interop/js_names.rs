@@ -30,7 +30,7 @@ pub fn check_internal(l: &mut Lower, s: SymbolId) {
 
 /// Checks the `@JSName` annotations of definition `s`, each error at its annotation: the first
 /// only on a public member of a JS type that is not a trait, with a literal string or a static
-/// stable `js.Symbol`; no second one. Records the `js.Symbol` of the first for the backend, and
+/// stable `js.Symbol`; no second one. Records the string or `js.Symbol` of the first for the backend, and
 /// warns of one defined in the same non-native JS type as `s` (dotty's `checkJSNameArgument`).
 pub fn check(l: &mut Lower, s: SymbolId) {
     let annots = annotations_of(l, s, &[JS_NAME]);
@@ -47,7 +47,9 @@ pub fn check(l: &mut Lower, s: SymbolId) {
         l.report_error(first.span, "@JSName cannot be used on private members.");
     } else if let Some(arg) = first.args.first() {
         match &arg.value {
-            LoadSpecValue::String(_) => {}
+            LoadSpecValue::String(name) => {
+                l.js_name_strings.insert(s, name.clone());
+            }
             _ if arg.is_string => {
                 l.report_error(arg.span, "A String argument to JSName must be a literal string")
             }

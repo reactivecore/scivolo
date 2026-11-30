@@ -57,6 +57,16 @@ impl Typer<'_> {
         self.error_tree(span)
     }
 
+    /// Records as `unsupported_at` a refusal of a check dotty makes in `RefChecks`, after
+    /// `PrepJSInterop`, as for `class B extends A` leaving an abstract member of `A` unimplemented;
+    /// into `late_refusals` if they wait, outside `typeChecks` code.
+    pub fn unsupported_after_prep(&mut self, span: Span, what: &str) {
+        match &mut self.late_refusals {
+            Some(late) if self.checked_code.is_none() => late.push((span, what.to_owned())),
+            _ => self.unsupported_at(span, what),
+        }
+    }
+
     /// Records that the construct at `span` is outside the subset, an implicit attempt's refusal
     /// with the construct that attempt met.
     pub fn unsupported_at(&mut self, span: Span, what: &str) {

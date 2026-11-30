@@ -196,6 +196,9 @@ pub struct Universe {
     annotations: FxHashMap<SymbolId, Vec<SymbolId>>,
     /// The string literal that is the only argument of each such annotation, by symbol and class.
     annotation_strings: FxHashMap<(SymbolId, SymbolId), Vec<Option<String>>>,
+    /// The symbol the path that is the first argument of each such annotation of a pickle refers
+    /// to, by symbol and class.
+    annotation_paths: FxHashMap<(SymbolId, SymbolId), SymbolId>,
     /// The `scala.annotation.meta` classes meta-annotating each such annotation, by symbol and
     /// class.
     annotation_metas: FxHashMap<(SymbolId, SymbolId), Vec<SymbolId>>,

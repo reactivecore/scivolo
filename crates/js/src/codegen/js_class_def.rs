@@ -38,8 +38,8 @@ impl Gen<'_, '_> {
     }
 
     /// Tells whether term `s` is a member JS sees of a non-native JS class (dotty's
-    /// `isJSExposed` of `markExposedIfRequired`): neither private, synthetic, a constructor nor a
-    /// default getter; a field as its getter.
+    /// `isJSExposed` of `markExposedIfRequired`): neither private, also made public by
+    /// `ExpandPrivate`, synthetic, a constructor nor a default getter; a field as its getter.
     pub fn is_js_exposed(&mut self, s: SymbolId) -> bool {
         let sym = self.l.u.symbol(s);
         let Some(owner) = sym.owner.filter(|_| sym.kind.is_term()) else { return false };
@@ -50,7 +50,8 @@ impl Gen<'_, '_> {
         }
         let qualified = self.l.u.access_qualifier(s).is_some();
         let sym = self.l.u.symbol(s);
-        let private = sym.is_private() || (qualified && !sym.flags.has(PROTECTED));
+        let expanded = self.l.unexpanded_name(s).is_some();
+        let private = sym.is_private() || expanded || (qualified && !sym.flags.has(PROTECTED));
         let default_getter = sym.name.contains(name_kinds::DEFAULT_GETTER);
         let synthetic = sym.flags.has(SYNTHETIC);
         self.is_non_native_js_class(owner)

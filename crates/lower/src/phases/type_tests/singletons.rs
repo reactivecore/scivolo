@@ -72,13 +72,17 @@ pub fn singleton(l: &mut Lower, tp: TypeId) -> Option<TNodeId> {
     }
 }
 
-/// A reference to term `s` through `prefix` if that is a value (dotty's `ref`).
+/// A reference to term `s` through `prefix` if that is a value (dotty's `ref`): an object of a
+/// static owner without its `this`.
 fn reference(l: &mut Lower, prefix: Option<TypeId>, s: tasty::SymbolId) -> TNodeId {
     let qualifier = match prefix.map(|p| (p, *l.u.ty(p))) {
         Some((p, Type::Sym(..) | Type::TermRef(..))) => singleton(l, p),
         Some((p, Type::This(c))) => {
-            let package = l.u.class_symbol(c).is_some_and(|c| l.u.symbol(c).kind == Kind::Package);
-            (!package && !l.u.is_module(s)).then(|| singleton(l, p)).flatten()
+            let class = l.u.class_symbol(c);
+            let package = class.is_some_and(|c| l.u.symbol(c).kind == Kind::Package);
+            let static_owner = class.is_some_and(|c| l.u.is_static_owner(c));
+            let elided = l.u.is_module(s) && static_owner;
+            (!package && !elided).then(|| singleton(l, p)).flatten()
         }
         _ => None,
     };

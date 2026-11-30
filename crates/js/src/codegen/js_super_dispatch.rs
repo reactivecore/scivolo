@@ -21,7 +21,7 @@ impl Gen<'_, '_> {
     /// first, each with its definition in this unit or a node without span (dotty's members of
     /// `genJSClassDispatcher`). Reports an inherited property beside own methods, or an inherited
     /// method beside an own property, a `val` or `lazy val` among the properties, at the last own
-    /// alternative, and then lists none. Refuses inherited alternatives of a property.
+    /// alternative, and then lists none.
     pub fn inherited_alternatives(
         &mut self,
         name: &JsName,
@@ -58,9 +58,6 @@ impl Gen<'_, '_> {
                     self.report_conflicting_properties(name, last);
                     return Ok(Vec::new());
                 }
-                if prop {
-                    return unsupported(at, "a JS property also of a JS super class on Scala.js");
-                }
                 seen.push(d);
                 let def = self.definition_of(base, d);
                 out.push((d, def));
@@ -86,7 +83,8 @@ impl Gen<'_, '_> {
     }
 
     /// Calls inherited alternative `exported` as a JS super call with all JS arguments of
-    /// `registry`, the rest spread (dotty's `genApplyForSingleExportedJSSuperCall`).
+    /// `registry`, the rest spread, a getter as a super selection and a setter as an assignment
+    /// to it (dotty's `genApplyForSingleExportedJSSuperCall`).
     pub fn gen_js_super_forward(
         &mut self,
         exported: &Exported,
@@ -111,12 +109,24 @@ impl Gen<'_, '_> {
         if let Some(rest) = &registry.rest {
             args.push(TreeOrJsSpread::Spread { items: arg(rest), pos: pos.clone() });
         }
-        let method = match self.convention(exported.sym, Span::NONE)? {
-            Convention::Method(n) => n,
-            _ => return unsupported(Span::NONE, "a JS super call of other than a method on Scala.js"),
+        let (name, prop) = match self.convention(exported.sym, Span::NONE)? {
+            Convention::Method(n) => (n, false),
+            Convention::Property(n) => (n, true),
+            _ => return unsupported(Span::NONE, "a JS super call of an operator on Scala.js"),
         };
-        let method = Box::new(self.js_name_tree(&method, pos)?);
+        let (name, super_class) = (Box::new(self.js_name_tree(&name, pos)?), Box::new(super_class));
         let receiver = Box::new(js_this(pos));
-        Ok(tree(TreeKind::JsSuperMethodCall { super_class: Box::new(super_class), receiver, method, args }))
+        if !prop {
+            return Ok(tree(TreeKind::JsSuperMethodCall { super_class, receiver, method: name, args }));
+        }
+
+        let select = tree(TreeKind::JsSuperSelect { super_class, receiver, item: name });
+        match args.pop() {
+            Some(TreeOrJsSpread::Tree(value)) => {
+                Ok(tree(TreeKind::Assign { lhs: Box::new(select), rhs: Box::new(value) }))
+            }
+            Some(TreeOrJsSpread::Spread { .. }) => unsupported(Span::NONE, "a spread to a JS setter"),
+            None => Ok(select),
+        }
     }
 }

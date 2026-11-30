@@ -146,8 +146,9 @@ fn symbol_of(annot: &LoadSpecAnnotation) -> Option<SymbolId> {
 
 /// Determines dotty's error on how JS calls member `m` of definition `stat` of a non-native JS
 /// class (dotty's `JSCallingConvention` cases of `transformValOrDefDefInJSType`): a bracket
-/// access or call, a concrete `apply` with parameters, an operator without `@JSName`; the
-/// backend reports an abstract `apply`.
+/// access or call, a concrete `apply` with parameters, an abstract one but the single abstract
+/// method of a trait whose superclass is `js.Function`, not polymorphic, an operator without
+/// `@JSName`.
 pub fn calling_convention_error(l: &mut Lower, m: SymbolId, stat: TNodeId) -> Option<&'static str> {
     if l.u.is_annotated(m, JS_BRACKET_ACCESS) {
         return Some("@JSBracketAccess is not allowed in non-native JS classes");
@@ -163,9 +164,22 @@ pub fn calling_convention_error(l: &mut Lower, m: SymbolId, stat: TNodeId) -> Op
     let params = l.u.erased_method(m).0.len();
     let concrete = matches!(l.tpd.tree(stat), Tree::DefDef { rhs: Some(_), .. });
     if name == nme::APPLY {
-        let call = has_param_list(l, m) && params > 0;
-        return (call && concrete).then_some(
-            "A non-native JS class cannot declare a concrete method named `apply` without `@JSName`",
+        if !has_param_list(l, m) || params == 0 {
+            return None;
+        }
+        if concrete {
+            return Some(
+                "A non-native JS class cannot declare a concrete method named `apply` without `@JSName`",
+            );
+        }
+        let owner = l.u.symbol(m).owner?;
+        let info = l.u.info(m);
+        let plausible = l.u.is_trait(owner)
+            && crate::phases::sam::extends_js_function(l, owner)
+            && crate::phases::sam::abstract_methods(l, owner) == [m]
+            && l.u.poly(info).is_none();
+        return (!plausible).then_some(
+            "A non-native JS type can only declare an abstract method named `apply` without `@JSName` if it is the SAM of a trait that extends js.Function",
         );
     }
     if UNARY_OPERATORS.contains(&name.as_str()) && params == 0 {

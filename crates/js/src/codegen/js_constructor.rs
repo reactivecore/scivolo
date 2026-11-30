@@ -93,7 +93,7 @@ impl Gen<'_, '_> {
             let anonymous = self.l.is_anonymous_class(self.class.expect("a class"));
             let rhs = rhs.filter(|_| !anonymous);
             let start = |s: Span| Span::new(s.start(), s.end(), s.start());
-            let ctor_at = start(self.l.tpd.span(dd));
+            let ctor_at = if dd == primary { start(self.l.tpd.span(dd)) } else { self.l.tpd.span(dd) };
             let next = own.chain(rhs).map(|t| self.l.tpd.span(t)).find(|s| s.exists());
             let first_at = next.map(start).or(anonymous.then_some(ctor_at));
             for p in params {

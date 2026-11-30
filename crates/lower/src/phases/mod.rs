@@ -90,6 +90,7 @@ mod lifted;
 mod lifted_calls;
 pub(crate) mod literals;
 mod local_classes;
+mod local_ctors;
 mod local_free;
 mod local_lazy;
 mod local_lift;

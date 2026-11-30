@@ -17,12 +17,12 @@ use typer::tpd::{TNodeId, Tree as T};
 const THIS_FUNCTION_CALL: &str = "call";
 
 /// A call of a JS member: where it is, the member, its receiver and its arguments.
-struct JsCall {
-    at: Span,
-    pos: Position,
-    member: SymbolId,
-    receiver: JsReceiver,
-    args: Vec<TreeOrJsSpread>,
+pub struct JsCall {
+    pub at: Span,
+    pub pos: Position,
+    pub member: SymbolId,
+    pub receiver: JsReceiver,
+    pub args: Vec<TreeOrJsSpread>,
 }
 
 impl Gen<'_, '_> {
@@ -89,7 +89,7 @@ impl Gen<'_, '_> {
 
     /// Generates call `c` of a member of a JS type as its calling convention says (dotty's
     /// `genApplyJSMethodGeneric`), its result unboxed to the member's type in an expression.
-    fn gen_js_call(&mut self, c: JsCall, stat: bool) -> Result<Tree> {
+    pub fn gen_js_call(&mut self, c: JsCall, stat: bool) -> Result<Tree> {
         let JsCall { at, pos, member, receiver, mut args } = c;
         let tree = |kind| Tree::new(kind, pos.clone());
         let boxed = match self.convention(member, at)? {

@@ -27,8 +27,9 @@ impl Universe {
         Printer::new(self).text(t, GLOBAL)
     }
 
-    /// Shows type `t` as dotty's Scala.js messages do: as `show_user`, the classes and types of
-    /// Scala 2 libraries by their full names (`scala.scalajs.js.UndefOr[scalajs.user.Box]`).
+    /// Shows type `t` as dotty's Scala.js and bound (E057) messages do: as `show_user`, the
+    /// classes and types of Scala 2 libraries by their full names
+    /// (`scala.scalajs.js.UndefOr[scalajs.user.Box]`).
     pub fn show_scala2_full(&mut self, t: TypeId) -> String {
         let mut printer = Printer::new(self);
         printer.scala2_full = true;
