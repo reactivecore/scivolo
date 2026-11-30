@@ -109,6 +109,7 @@ mod harden_unions;
 mod harmonize;
 mod ident_hint;
 mod idents;
+mod implicit_suppliers;
 mod implicits;
 mod import_alternatives;
 mod import_paths;

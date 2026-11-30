@@ -1947,3 +1947,93 @@ fn mismatches_of_assignments_to_member_variables_and_of_unions_are_e007_errors()
         &["class K:\n  var a: Int = 0\n  def f(): Unit = a = 1\n"],
     );
 }
+
+#[test]
+fn implicit_arguments_no_implicit_supplies_are_e172_errors() {
+    let summon = "parameter x of method summon in object Predef";
+    let not_base = "import scala.annotation.implicitNotFound\n\
+                    @implicitNotFound(\"There's no Foo1[${A}, ${B}]\")\ntrait Foo1[A, B]\n\
+                    trait Bar[C, D] extends Foo1[D, C]\nobject B { val b = implicitly[Bar[Int, String]] }\n";
+    let found = "trait F[A, B]\nobject Test {\n  given f[A, B](using A, B): F[A, B] = ???\n  \
+                 val x = summon[F[Int, Unit]]\n}\n";
+    let found_msg = format!(
+        "No given instance of type F[Int, Unit] was found for {summon}.\nI found:\n\n    \
+         Test.f[Int, Unit](/* missing */summon[Int], ???)\n\nBut no implicit values were found that match type Int."
+    );
+    check(
+        &[
+            (
+                "object A { val x = implicitly[List[Boolean]] }\n",
+                "No given instance of type List[Boolean] was found for parameter e of method implicitly in object Predef",
+            ),
+            (
+                "object A { val e = summon[0.0 =:= -0.0] }\n",
+                "Cannot prove that (0.0d : Double) =:= (-0.0d : Double).",
+            ),
+            (
+                "object A {\n  def f(using i: Int) = i\n  val y = f\n}\n",
+                "No given instance of type Int was found for parameter i of method f in object A",
+            ),
+            (
+                "object A {\n  ((x: Int) ?=> x): (Int ?=> Int)\n}\n",
+                "No given instance of type Int was found for parameter of (Int) ?=> Int",
+            ),
+            (not_base, "There's no Foo1[String, Int]"),
+            (
+                "package p\nclass C\nobject O { val c = summon[C] }\n",
+                &format!("No given instance of type p.C was found for {summon}"),
+            ),
+            (found, &found_msg),
+            (
+                "import scala.util.NotGiven\nobject N {\n  given Int = 1\n  val n = summon[NotGiven[Int]]\n}\n",
+                &format!("No given instance of type scala.util.NotGiven[Int] was found for {summon}"),
+            ),
+        ],
+        &[
+            "object A {\n  given Int = 1\n  def f(using i: Int) = i\n  val y = f\n}\n",
+            "object A { val e = summon[1 =:= 1] }\n",
+            "trait F[A, B]\nobject Ok {\n  given Int = 1\n  given Unit = ()\n  \
+             given g[A, B](using A, B): F[A, B] = ???\n  val x = summon[F[Int, Unit]]\n}\n",
+        ],
+    );
+}
+
+#[test]
+fn mirrors_the_compiler_fails_to_synthesize_are_e172_errors() {
+    let failed = |tpe: &str| {
+        format!(
+            "No given instance of type {tpe} was found for parameter x of method summon in object Predef. \
+             Failed to synthesize an instance of type {tpe}:"
+        )
+    };
+    let of_t = failed("scala.deriving.Mirror.Of[T]");
+    let product = failed("scala.deriving.Mirror.ProductOf[P]");
+    let union = failed("scala.deriving.Mirror.Of[V[Int] | W[Int]]");
+    check(
+        &[
+            (
+                "trait T\nobject B { val m = summon[scala.deriving.Mirror.Of[T]] }\n",
+                &format!(
+                    "{of_t}\n\t* trait T is not a generic product because it is not a case class\n\t\
+                     * trait T is not a generic sum because it is not a sealed trait"
+                ),
+            ),
+            (
+                "case class P(i: Int)(j: Int)\nobject B { val p = summon[scala.deriving.Mirror.ProductOf[P]] }\n",
+                &format!(
+                    "{product} class P is not a generic product because it takes more than one parameter list"
+                ),
+            ),
+            (
+                "class U[+X]\nclass V[+X] extends U[X]\nclass W[+X] extends U[X]\n\
+                 object B { val u = summon[scala.deriving.Mirror.Of[V[Int] | W[Int]]] }\n",
+                &format!(
+                    "{union}\n\t* type `V[Int] | W[Int]` is not a generic product because its subpart `V[Int] | W[Int]` \
+                     is a top-level union type.\n\t* type `V[Int] | W[Int]` is not a generic sum because its subpart \
+                     `V[Int] | W[Int]` is a top-level union type."
+                ),
+            ),
+        ],
+        &["case class Q(i: Int)\nobject B { val m = summon[scala.deriving.Mirror.Of[Q]] }\n"],
+    );
+}

@@ -4,30 +4,11 @@
 //! `addImplicitArgs` in `adaptNoArgsImplicitMethod`).
 
 use super::super::super::{Pt, Typer};
+use super::super::synthesis::SYNTHESIZED;
 use super::ImplicitClause;
-use crate::defn::{
-    CAN_EQUAL, CLASS_TAG, MANIFEST, MIRROR, MIRROR_PRODUCT, MIRROR_SUM, OPT_MANIFEST, TUPLED_FUNCTION,
-    TYPE_TEST, VALUE_OF,
-};
 use crate::tpd::TNodeId;
 use syntax::ast::{Attrs, NodeId, TName, Tree};
 use tasty::TypeId;
-
-/// The classes whose instances dotty's `Synthesizer` makes.
-const SYNTHESIZED: &[&str] = &[
-    CLASS_TAG,
-    TYPE_TEST,
-    CAN_EQUAL,
-    VALUE_OF,
-    TUPLED_FUNCTION,
-    MIRROR,
-    MIRROR_PRODUCT,
-    MIRROR_SUM,
-    MANIFEST,
-    OPT_MANIFEST,
-    "scala.Singleton",
-    "scala.Precise",
-];
 
 impl ImplicitClause {
     /// Whether parameter `n` of type `formal` may take its default argument when no implicit is

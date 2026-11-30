@@ -4,11 +4,8 @@
 //! types as the elements of that mirror.
 
 use super::MirrorSynthesis;
-use super::child_prefixes::{is_visible_to_scope, owner_scope};
-use crate::sealed;
 use crate::typer::Typer;
-use names::nme;
-use tasty::tags::{ABSTRACT, CONTRAVARIANT, SEALED};
+use tasty::tags::CONTRAVARIANT;
 use tasty::{SymbolId, Type, TypeId, TypeVars, Universe};
 
 impl MirrorSynthesis {
@@ -23,35 +20,7 @@ impl MirrorSynthesis {
         companion: bool,
         pre: Option<TypeId>,
     ) -> Result<bool, &'static str> {
-        let flags = t.u.symbol(s).flags;
-        if !flags.has(SEALED) || !(flags.has(ABSTRACT) || t.u.is_trait(s)) {
-            return Ok(false);
-        }
-        let children = t.sealed_children(s)?;
-        if children.is_empty() {
-            return Ok(false);
-        }
-        let scope = owner_scope(t.u, pre);
-        for c in children {
-            if t.u.symbol(c).name.starts_with(nme::ANON_CLASS) {
-                return Ok(false);
-            }
-            let owner = t.u.symbol(c).owner.ok_or("sealed child without owner")?;
-            if !sealed::visible_to_parent(t.u, s, owner)
-                || !companion && !is_visible_to_scope(t.u, owner, self.ctx.owner, &scope)
-            {
-                return Ok(false);
-            }
-            if !t.u.is_class(c) {
-                continue;
-            }
-            let fits = self.is_generic_product(t, c)
-                || t.u.symbol(c).flags.has(SEALED) && self.is_generic_sum(t, c, companion, pre)?;
-            if !fits {
-                return Ok(false);
-            }
-        }
-        Ok(true)
+        Ok(self.why_not_sum(t, s, companion, pre)?.is_generic())
     }
 }
 

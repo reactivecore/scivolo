@@ -115,6 +115,11 @@ pub fn missing_given(tpe: &str, place: &str) -> Message {
     message(172, "Type", false, format!("No given instance of type {tpe} was found for {place}"))
 }
 
+/// `MissingImplicitArgument` with the text `text`.
+pub fn missing_implicit(text: String) -> Message {
+    message(172, "Type", false, text)
+}
+
 /// `MissingImplicitArgument` for candidates `a` and `b`, shown with location, both of the type
 /// shown as `tpe`, searched for `place`, with no `implicitAmbiguous` message.
 pub fn ambiguous_givens(a: &str, b: &str, tpe: &str, place: &str) -> Message {

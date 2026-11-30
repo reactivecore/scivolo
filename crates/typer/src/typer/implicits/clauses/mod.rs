@@ -4,7 +4,11 @@
 
 mod deepen;
 mod defaults;
+mod found_candidate;
 mod missing_given;
+mod not_found;
+mod places;
+mod unsynthesized;
 
 pub use deepen::SelectionProto;
 

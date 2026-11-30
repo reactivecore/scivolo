@@ -1,0 +1,69 @@
+// Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
+//   compiler/src/dotty/tools/dotc/typer/Implicits.scala
+//! Where dotty's `MissingImplicitArgument` places the parameter it found no argument for (its
+//! `implicitParamString`).
+
+use super::super::super::Typer;
+use super::ImplicitClause;
+use crate::tpd::Tree as T;
+use names::nme;
+use tasty::Kind;
+use tasty::tags::{EXTENSION, GIVEN, HASDEFAULT, IMPLICIT};
+
+/// The prefix of the names of the parameters of anonymous context bounds (dotty's
+/// `ContextBoundParamName`).
+const EVIDENCE: &str = "evidence$";
+
+impl ImplicitClause {
+    /// Where dotty's message places parameter `param` of the outermost search:
+    /// `parameter ord of method max in trait IterableOnceOps`, `a context parameter of method
+    /// sorted` for a context bound, `parameter of (Int) ?=> Int` for a context function.
+    pub fn place(&self, t: &mut Typer<'_>, param: &str) -> Option<String> {
+        if !t.history.open.is_empty() {
+            return None;
+        }
+        if let Some(place) = self.function_place(t) {
+            return Some(place);
+        }
+        let shown_param = match param.strip_prefix(EVIDENCE) {
+            Some(n) if n.parse::<u32>().is_ok() => "a context parameter".to_owned(),
+            _ if param.contains('$') => return None,
+            _ => format!("parameter {param}"),
+        };
+        let m = t.tpd.sym(t.tpd.meth_part(self.tree))?;
+        let sym = t.u.symbol(m);
+        let (name, owner, flags) = (sym.name.clone(), sym.owner?, sym.flags);
+        if sym.kind != Kind::Def
+            || name.contains(['$', '<'])
+            || [GIVEN, IMPLICIT, EXTENSION].into_iter().any(|f| flags.has(f))
+            || sym.decls.iter().any(|&p| t.u.symbol(p).flags.has(HASDEFAULT))
+        {
+            return None;
+        }
+        let location = t.location(owner)?;
+        Some(format!("{shown_param} of method {name}{location}"))
+    }
+
+    /// Where dotty's message places the parameter of the tree `f.apply` of function type `F`:
+    /// `parameter of F`, with `Where F is an alias of: G` for an alias; `None` for another tree.
+    fn function_place(&self, t: &mut Typer<'_>) -> Option<String> {
+        let T::Select { qualifier, .. } = *t.tpd.tree(self.tree) else { return None };
+        let owner = t.u.symbol(self.meth?).owner?;
+        let full = t.u.full_name(owner);
+        let function = ["scala.Function", "scala.ContextFunction"]
+            .iter()
+            .any(|f| full.strip_prefix(f).is_some_and(|n| n.parse::<usize>().is_ok()));
+        if !function || t.u.symbol(self.meth?).name != nme::APPLY {
+            return None;
+        }
+        let tpe = t.tpd.tpe(qualifier);
+        let widened = t.u.widen(tpe);
+        let shown = t.message_text(widened)?;
+        let dealiased = t.u.dealias(widened);
+        if dealiased == widened {
+            return Some(format!("parameter of {shown}"));
+        }
+        let alias = t.message_text(dealiased)?;
+        Some(format!("parameter of {shown}\nWhere {shown} is an alias of: {alias}"))
+    }
+}
