@@ -25,6 +25,11 @@ several threads.
   change to a shared entry copies that table. The base, too, adds beside its live forks and
   copies on a change; once they are dropped it writes in place again. A read without forks
   pays one `Arc` deref and a test for the added entries.
+- **Maps shadowed**: the universe's maps (by symbol, by tree, memos) share their base the same
+  way; a fork's sets and removals go to a map of its own that shadows the base's keys, and a
+  change of a base value copies that value only. A fork's library files get ids above the base's.
+- **Readers shared**: the jars and the JDK's class files are read through one reader each,
+  behind a lock; what they read gives no id, so the schedule cannot reach the output.
 - **Cost accepted**: on one thread with no fork the Scala 3 compiler compiles 2.7 % slower
   (2.4 % more instructions) than with plain tables. The simplest algorithm is kept for that
   cost (decision of 2026-11-27); the variants below that cost less are more code.

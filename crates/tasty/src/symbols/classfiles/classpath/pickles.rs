@@ -12,6 +12,7 @@ const PACKAGE_OBJECT: &str = "package";
 
 /// A Scala 2 pickle entered while another was: its internal name, the roots it entered and its
 /// footprint.
+#[derive(Clone)]
 pub struct Completed {
     internal: String,
     roots: Vec<SymbolId>,
@@ -39,7 +40,7 @@ impl Universe {
     /// Records that a lookup of `name` in class `owner` of a Scala 2 pickle is refused for `why`.
     pub fn refuse_member(&mut self, owner: SymbolId, name: NameId, why: String) {
         if let Some(classes) = self.java_classes.as_mut() {
-            classes.refused_members.entry((owner, name)).or_insert(why);
+            classes.refused_members.get_or_insert_with((owner, name), || why);
         }
     }
 

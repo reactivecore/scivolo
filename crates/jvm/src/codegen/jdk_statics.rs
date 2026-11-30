@@ -4,16 +4,17 @@ use super::descriptors::{descriptor, internal, method_descriptor};
 use super::{Gen, unsupported};
 use classfile::{ACC_INTERFACE, ACC_PROTECTED, ACC_PUBLIC, ACC_STATIC};
 use lower::Result;
+use std::sync::Arc;
 use syntax::ast::Span;
 use tasty::SymbolId;
 
 impl Gen<'_, '_> {
     /// Reads the JDK's class of internal name `name` through the universe's JDK, else through
     /// the generator's.
-    pub fn jdk_class(&mut self, name: &str) -> Option<&classfile::ClassInfo> {
-        match self.l.u.jdk_mut() {
-            Some(jdk) => jdk.class(name).map(|c| &**c),
-            None => self.jdk.class(name).map(|c| &**c),
+    pub fn jdk_class(&mut self, name: &str) -> Option<Arc<classfile::ClassInfo>> {
+        match self.l.u.has_jdk() {
+            true => self.l.u.jdk_class(name),
+            false => self.jdk.class(name).cloned(),
         }
     }
 

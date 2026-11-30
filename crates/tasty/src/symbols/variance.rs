@@ -129,7 +129,7 @@ impl Universe {
 
     /// Whether `binder` is that of a type in a TASTy file.
     pub fn is_file_binder(&self, binder: Binder) -> bool {
-        (binder.0.0 as usize) < self.files.len()
+        binder.0.0 < self.files.next_id()
     }
 }
 

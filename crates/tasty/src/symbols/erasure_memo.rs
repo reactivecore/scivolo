@@ -2,16 +2,16 @@
 
 use super::{SymbolId, Universe};
 use crate::Erased;
-use rustc_hash::FxHashMap;
+use crate::shared_map::SharedMap;
 
 /// Erased methods by method and whether value classes are semi-erased, erasures of references
 /// to classes, and binary names of classes.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct ErasureMemo {
-    methods: FxHashMap<(SymbolId, bool), (Vec<Erased>, Erased)>,
+    methods: SharedMap<(SymbolId, bool), (Vec<Erased>, Erased)>,
     /// The erasures of references to classes that are not value classes.
-    classes: FxHashMap<SymbolId, Erased>,
-    binary_names: FxHashMap<SymbolId, String>,
+    classes: SharedMap<SymbolId, Erased>,
+    binary_names: SharedMap<SymbolId, String>,
 }
 
 impl ErasureMemo {

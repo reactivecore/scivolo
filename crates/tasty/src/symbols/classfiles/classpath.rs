@@ -7,31 +7,33 @@ use super::super::{SymbolId, Universe, encode, module_class_name};
 use super::class;
 use super::java_sources::JavaSources;
 use crate::defn::{SCALA_NATIVE, SCALA_NATIVE_DIR};
+use crate::shared_map::{SharedMap, SharedSet};
 use crate::types::NameId;
 use classfile::{ACC_MODULE, ACC_PRIVATE, ACC_PROTECTED, ACC_PUBLIC, ACC_STATIC, ClassInfo, Jdk, Scala};
 use pickles::{Completed, scala2_class};
-use rustc_hash::{FxHashMap, FxHashSet};
-use std::sync::Arc;
+use rustc_hash::FxHashSet;
+use std::sync::{Arc, Mutex, PoisonError};
 
 /// The Java class files of the jars and the Java sources: the jar of each class by internal
 /// name, each class read once, the refusals of the classes read but refused (Scala 2 class files
 /// and members refused, Java sources' classes of a name not found), the lookups that found one,
-/// and the Scala 2 pickles (ADR 0128).
-#[derive(Default)]
+/// and the Scala 2 pickles (ADR 0128). A clone shares what is read so far with the original
+/// (ADR 0147).
+#[derive(Clone, Default)]
 pub struct JavaClasses {
-    jars: FxHashMap<String, usize>,
+    jars: SharedMap<String, usize>,
     /// The indices of the jars read.
     read_jars: Vec<usize>,
     sources: JavaSources,
-    read: FxHashMap<String, Option<Arc<ClassInfo>>>,
-    refused: FxHashMap<String, String>,
+    read: SharedMap<String, Option<Arc<ClassInfo>>>,
+    refused: SharedMap<String, String>,
     refused_lookups: RefusedLookups,
     /// The Scala 2 pickles read and not entered yet, by internal name.
-    pickles: FxHashMap<String, Vec<u8>>,
+    pickles: SharedMap<String, Vec<u8>>,
     /// The refusals of the members of Scala 2 classes not entered, by class and name.
-    refused_members: FxHashMap<(SymbolId, NameId), String>,
+    refused_members: SharedMap<(SymbolId, NameId), String>,
     /// The classes entered from Scala 2 pickles.
-    pickled: FxHashSet<SymbolId>,
+    pickled: SharedSet<SymbolId>,
     /// How many Scala 2 pickles are being entered, one entering the next.
     depth: usize,
     /// The Scala 2 pickles entered while another was.
@@ -39,7 +41,7 @@ pub struct JavaClasses {
 }
 
 /// The lookups that found a refused class: how many, and the last one's refusal.
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct RefusedLookups {
     count: usize,
     last: String,
@@ -85,8 +87,8 @@ impl Universe {
         if !native && let Some(p) = self.package(SCALA_NATIVE) {
             self.unenter(p);
         }
-        let jdk = &mut self.jdk;
-        jars.retain(|name, _| !jdk_provides(jdk, name));
+        let jdk = self.jdk.clone();
+        jars.retain(|name, _| !jdk_provides(jdk.as_deref(), name));
         let packages: FxHashSet<String> =
             jars.keys().filter_map(|n| n.rsplit_once('/')).map(|(p, _)| p.replace('/', ".")).collect();
         for p in packages {
@@ -100,6 +102,7 @@ impl Universe {
                 self.java_stubs.remove(&s);
             }
         }
+        let jars = SharedMap::from(jars);
         self.java_classes = Some(JavaClasses { jars, read_jars: read.to_vec(), ..JavaClasses::default() });
         self.class_file_misses.clear();
         Ok(())
@@ -154,7 +157,7 @@ impl Universe {
     /// Reads the class of internal name `internal` from the Java sources, the jars' class files,
     /// else the JDK.
     pub fn java_class_info(&mut self, internal: &str) -> Option<Arc<ClassInfo>> {
-        java_class(self, internal).or_else(|| self.jdk.as_mut()?.class(internal).cloned())
+        java_class(self, internal).or_else(|| self.jdk_class(internal))
     }
 
     /// Whether the universe uses the jars' Java class files, as a compile for the JVM does.
@@ -205,7 +208,7 @@ pub fn enter(u: &mut Universe, owner: SymbolId, name: &str, info: &ClassInfo, ac
         if *outer != info.name {
             continue;
         }
-        let inner = java_class(u, &nested.inner).or_else(|| u.jdk.as_mut()?.class(&nested.inner).cloned());
+        let inner = java_class(u, &nested.inner).or_else(|| u.jdk_class(&nested.inner));
         let Some(inner) = inner else { continue };
         let owner = if nested.flags & ACC_STATIC != 0 { entered[1] } else { entered[0] };
         let access = inner.access & !(ACC_PUBLIC | ACC_PROTECTED | ACC_PRIVATE) | nested.flags;
@@ -252,14 +255,14 @@ pub fn java_class(u: &mut Universe, internal: &str) -> Option<Arc<ClassInfo>> {
         classes.refused_lookups.count += 1;
         classes.refused_lookups.last.clone_from(refusal);
     }
-    classes.read[internal].clone()
+    classes.read.get(internal).cloned().flatten()
 }
 
 /// Tells whether the JDK view provides class `internal` in place of a jar's: a class `jdk` has,
 /// or without a JDK, any class of `java.*` and `javax.*`.
-fn jdk_provides(jdk: &mut Option<Jdk>, internal: &str) -> bool {
+fn jdk_provides(jdk: Option<&Mutex<Jdk>>, internal: &str) -> bool {
     let Some(jdk) = jdk else { return internal.starts_with("java/") || internal.starts_with("javax/") };
-    jdk.has_class(internal)
+    jdk.lock().unwrap_or_else(PoisonError::into_inner).has_class(internal)
 }
 
 /// Internal name `internal` with dots for its slashes.

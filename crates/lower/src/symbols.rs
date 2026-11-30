@@ -128,7 +128,7 @@ pub fn beyond_jdk_view(u: &mut Universe, m: SymbolId) -> bool {
     if u.jdk_lacks(m) {
         return true;
     }
-    let missing: &[(&str, &str)] = match (u.jdk_17_view(), u.jdk_mut().is_some()) {
+    let missing: &[(&str, &str)] = match (u.jdk_17_view(), u.has_jdk()) {
         (true, _) => &jdk_17_missing::JDK_17_MISSING,
         (false, false) => &jdk_17_missing::JDK_21_MISSING,
         (false, true) => return false,

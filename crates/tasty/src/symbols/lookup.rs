@@ -138,7 +138,7 @@ impl Universe {
     /// The declarations of `owner` named `name`, through its name index, built on first use.
     fn named(&mut self, owner: SymbolId, name: NameId) -> &[SymbolId] {
         let Universe { by_name, symbols, types, .. } = self;
-        let index = by_name.entry(owner).or_insert_with(|| {
+        let index = by_name.get_or_insert_with(owner, || {
             let mut index: FxHashMap<NameId, Vec<SymbolId>> = FxHashMap::default();
             for &d in &symbols.get(owner).decls {
                 index.entry(types.intern_name(&symbols.get(d).name)).or_default().push(d);

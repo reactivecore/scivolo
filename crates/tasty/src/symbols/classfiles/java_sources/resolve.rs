@@ -143,7 +143,7 @@ fn supertypes(u: &mut Universe, sources: &JavaSources, internal: &str) -> Vec<St
             })
             .collect();
     }
-    let info = java_class(u, internal).or_else(|| u.jdk.as_mut()?.class(internal).cloned());
+    let info = java_class(u, internal).or_else(|| u.jdk_class(internal));
     info.map(|i| i.superclass.iter().chain(&i.interfaces).cloned().collect()).unwrap_or_default()
 }
 
@@ -156,7 +156,7 @@ pub fn exists(u: &mut Universe, sources: &JavaSources, internal: &str) -> bool {
     if u.java_classes.as_ref().is_some_and(|c| c.in_jars(internal)) {
         return true;
     }
-    if u.jdk.as_mut().is_some_and(|jdk| jdk.class(internal).is_some()) {
+    if u.jdk_class(internal).is_some() {
         return true;
     }
     scala_class(u, internal).is_some()

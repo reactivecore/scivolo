@@ -14,7 +14,7 @@ pub fn scala_class(u: &mut Universe, internal: &str) -> Option<SymbolId> {
     let parts: Vec<&str> = simple.split('$').collect();
     let top = internal.split('$').next().unwrap_or(internal);
     let jars_or_sources = u.java_classes.as_ref().is_some_and(|c| c.declares(top));
-    if jars_or_sources || u.jdk.as_mut().is_some_and(|jdk| jdk.class(top).is_some()) {
+    if jars_or_sources || u.jdk_class(top).is_some() {
         return None;
     }
     let package = u.package(&package.replace('/', "."))?;

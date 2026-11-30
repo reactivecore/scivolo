@@ -79,7 +79,7 @@ pub struct Unpickler {
 
 /// The symbols a pickle entered, those of its members it unentered as refused, and the symbols
 /// of other classes it refers to.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Footprint {
     pub own: Vec<SymbolId>,
     pub refused: Vec<SymbolId>,

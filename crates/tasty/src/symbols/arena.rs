@@ -38,7 +38,6 @@ impl Symbols {
     }
 
     /// Returns a fork that sees the symbols so far and keeps its new and changed ones.
-    #[cfg_attr(not(test), expect(dead_code, reason = "no stage forks the universe yet"))]
     pub fn fork(&self) -> Symbols {
         Symbols { table: self.table.fork() }
     }

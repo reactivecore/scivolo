@@ -23,7 +23,7 @@ impl Universe {
             self.symbols.get_mut(o).decls.push(id);
             if s.kind == Kind::TypeParam {
                 self.this_types.remove(&o);
-                self.declared_type_params.entry(o).or_default().push(id);
+                self.declared_type_params.get_or_insert_with(o, Vec::new).push(id);
             }
             if targeted {
                 self.targeted.insert(o);
