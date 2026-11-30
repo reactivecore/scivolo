@@ -49,7 +49,7 @@ pub fn narrow_to(l: &Lower, class: SymbolId, f: &mut Function, c: Option<SymbolI
     if c.is_some() && c == f.into {
         return;
     }
-    match c.filter(|&c| c != class && l.u.is_static_module(c) && within(l, class, c)) {
+    match c.filter(|&c| c != class && l.u.is_static_module(c) && encloses(l, c, class)) {
         Some(c) => _ = narrow_logic_owner(l, f, c),
         None => f.this = true,
     }

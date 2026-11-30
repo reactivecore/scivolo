@@ -20,9 +20,17 @@ class MatchType(val k: Int):
     new AnyRef { List(1, 2).foreach(x => ctx = info(x) :: ctx) }
     ctx
 
+object O:
+  var s = 0
+  def e(n: Int): Int =
+    def info(x: Int): Int = x + n
+    new AnyRef { List(1).foreach(x => s += info(x)) }
+    s
+
 @main def ctorlambdas(): Unit =
   println(run(10, "v"))
   val m = M()
   m.f(41)
   println(m.c)
   println(MatchType(5).reduced(10))
+  println(O.e(5))

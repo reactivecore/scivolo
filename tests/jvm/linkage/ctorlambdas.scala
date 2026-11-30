@@ -13,3 +13,10 @@ class MatchType(val k: Int):
     def info(x: Int): Int = x * scale + k
     new AnyRef { List(1, 2).foreach(x => ctx = info(x) :: ctx) }
     ctx
+
+object O:
+  var s = 0
+  def e(n: Int): Int =
+    def info(x: Int): Int = x + n
+    new AnyRef { List(1).foreach(x => s += info(x)) }
+    s

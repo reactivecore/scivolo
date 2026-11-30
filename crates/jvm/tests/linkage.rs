@@ -545,6 +545,9 @@ fn constructor_lambdas_of_anonymous_classes_lift_into_the_top_level_class() {
     }
     let Some(anon) = javap(&out, "ctorlambdas.MatchType$$anon$2") else { return };
     assert!(!anon.contains("anonfun"), "{anon}");
+    let Some(object) = javap(&out, "ctorlambdas.O$") else { return };
+    let expected = "public final void ctorlambdas$O$$anon$3$$_$$lessinit$greater$$anonfun$3(int, int);";
+    assert!(object.contains(expected), "{expected} in\n{object}");
 }
 
 #[test]
