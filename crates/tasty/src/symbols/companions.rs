@@ -104,13 +104,17 @@ impl Universe {
     /// three defined in one block, where other blocks of the same owner may define their names
     /// too (dotty's `companionNamed` in the context's scope).
     pub fn pair_block_companions(&mut self, class: SymbolId, module: SymbolId, module_class: SymbolId) {
-        self.block_companions.insert(class, module);
-        self.block_companions.insert(module_class, class);
+        let Some(owner) = self.symbol(class).owner else { return };
+        self.block_companions.insert(class, (module, owner));
+        self.block_companions.insert(module_class, (class, owner));
     }
 
-    /// The companion `pair_block_companions` recorded for class `c` or object class `c`, if any.
+    /// The companion `pair_block_companions` recorded for class `c` or object class `c`, if any
+    /// and both are still declared in the block's owner, not lifted out of it.
     pub fn block_companion(&self, c: SymbolId) -> Option<SymbolId> {
-        self.block_companions.get(&c).copied()
+        let (found, owner) = self.block_companions.get(&c).copied()?;
+        let beside = |s: SymbolId| self.symbol(s).owner == Some(owner);
+        (beside(c) && beside(found)).then_some(found)
     }
 
     /// The constructor proxy object of class `c`, made by `make` on the first call.
