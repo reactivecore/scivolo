@@ -671,6 +671,20 @@ def use(x: P[L, Int] & P[R, Int]) = g((y: P[L, Int]) => (), (y: P[? <: R, Int]) 
 }
 
 #[test]
+fn alternatives_narrowing_a_method_type_parameter_unrelatedly_keep_no_gadt_bound() {
+    let program = "trait A
+trait B extends A
+enum Expr[T]:
+  case IsA() extends Expr[A]
+  case IsB() extends Expr[B]
+import Expr.*
+def f[T](e: Expr[T]): T = e match
+  case IsA() | IsB() => new B {}
+";
+    check(&[(program, "adaptation")], &[]);
+}
+
+#[test]
 fn comparisons_with_null_of_a_value_type_argument() {
     check(
         &[

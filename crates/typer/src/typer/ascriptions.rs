@@ -23,7 +23,7 @@ impl Typer<'_> {
         let tpt = self.type_tree(tpe, span.end_pos(), true);
         let actual = self.tpd.tpe(expr);
         let zonked = self.zonk(actual);
-        if self.u.is_subtype(zonked, tpe) {
+        if self.types().frozen_conforms(zonked, tpe) {
             return self.tpd.node(T::Typed { expr, tpt }, span.to_synthetic(), Some(tpe), None);
         }
         let any = self.u.defn().any;
