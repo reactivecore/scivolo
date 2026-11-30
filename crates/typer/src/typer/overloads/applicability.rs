@@ -4,14 +4,15 @@
 //! Whether an alternative applies to arguments of given types (dotty's `isApplicableMethodRef`),
 //! and the parameter types it is compared by.
 
-use super::compatible::compatible;
+use super::compatible::{compatible, wildcard_arg_ok};
 use super::poly_instances::poly_instance;
 use crate::ctx::Ctx;
 use crate::typer::Typer;
 use syntax::config::Features;
 use tasty::{SymbolId, Type, TypeId, Universe};
 
-/// Checks whether arguments of types `args`, their wildcards captured if need be, fit the first
+/// Checks whether arguments of types `args`, their wildcards within the parameter's or captured
+/// if need be, fit the first
 /// parameter clause of `alt` seen from `prefix` in `ctx`, through implicit conversions if
 /// `views`: `None` if undecided.
 pub fn applicable(
@@ -78,7 +79,7 @@ pub fn applicable_with_vars(
         let p = params.get(i).copied().or(elem)?;
         let p = t.from_java_object(Some(alt), p);
         let (a, p) = (by_name_result(t.u, a), by_name_result(t.u, p));
-        let fits = compatible(t, a, p, views, ctx)?;
+        let fits = compatible(t, a, p, views, ctx)? || wildcard_arg_ok(t, a, p);
         all &= fits || t.captured_args(a).is_some_and(|c| t.conforms(c, p));
     }
     Some(all)

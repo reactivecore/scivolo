@@ -28,18 +28,46 @@ pub fn compatible(t: &mut Typer, arg: TypeId, param: TypeId, views: bool, ctx: C
 /// Checks whether a value of type `arg` conforms or widens to `param` as a number, or converts to
 /// it if `views` (dotty's `isCompatible`): `None` if undecided.
 pub fn is_compatible(t: &mut Typer, arg: TypeId, param: TypeId, views: bool, ctx: Ctx) -> Option<bool> {
-    if t.conforms(arg, param) {
-        return Some(true);
-    }
-    if let (Some(a), Some(p)) = (t.value_class(arg), t.value_class(param))
-        && crate::typer::widening::widens(&a, &p)
-    {
+    if relaxed_conforms(t, arg, param) {
         return Some(true);
     }
     if !views {
         return Some(false);
     }
     view_exists(t, arg, param, ctx)
+}
+
+/// Checks whether `a` conforms or widens to `b` as a number (dotty's `relaxed_<:<`).
+fn relaxed_conforms(t: &mut Typer, a: TypeId, b: TypeId) -> bool {
+    if t.conforms(a, b) {
+        return true;
+    }
+    let (Some(a), Some(b)) = (t.value_class(a), t.value_class(b)) else { return false };
+    crate::typer::widening::widens(&a, &b)
+}
+
+/// Checks whether an argument of type `arg` with a wildcard argument could fit `param`, the
+/// same class applied: `Class[? <: Object]` fits `Class[T]` as `Object` conforms to `T`, each
+/// wildcard's bounds within the parameter's argument and other arguments the same (dotty's
+/// `wildcardArgOK`).
+pub fn wildcard_arg_ok(t: &mut Typer, arg: TypeId, param: TypeId) -> bool {
+    let arg = t.zonk(arg);
+    let param = t.zonk(param);
+    let Some((tycon_a, args_a)) = t.u.applied(arg).map(|(c, a)| (c, a.to_vec())) else { return false };
+    if !args_a.iter().any(|&a| t.u.bounds(a).is_some()) {
+        return false;
+    }
+    let Some((tycon_p, args_p)) = t.u.applied(param).map(|(c, a)| (c, a.to_vec())) else { return false };
+    if args_a.len() != args_p.len() || !(t.conforms(tycon_a, tycon_p) && t.conforms(tycon_p, tycon_a)) {
+        return false;
+    }
+
+    args_a.into_iter().zip(args_p).all(|(a, p)| match (t.u.bounds(a), t.u.bounds(p)) {
+        (Some((lo, hi)), Some((plo, phi))) => relaxed_conforms(t, plo, lo) && relaxed_conforms(t, hi, phi),
+        (Some((_, hi)), None) => relaxed_conforms(t, hi, p),
+        (None, Some((plo, phi))) => relaxed_conforms(t, plo, a) && relaxed_conforms(t, a, phi),
+        (None, None) => t.conforms(a, p) && t.conforms(p, a),
+    })
 }
 
 /// Checks whether an implicit conversion takes a value of type `arg` to `param`, or `arg` is a

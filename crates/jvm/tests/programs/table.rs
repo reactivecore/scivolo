@@ -102,6 +102,11 @@ pub const PROGRAMS: &[Program] = &[
         "methods whose type parameter bounds erase differently seen from the site overload",
     ),
     program(
+        "wildcardoverloads",
+        "wildcardoverloads",
+        "wildcard arguments fit an overload's type variables as dotty's wildcardArgOK",
+    ),
+    program(
         "inlineprivateparams",
         "inlineprivateparams",
         "inline expansions skip constructor parameters of subclasses",
