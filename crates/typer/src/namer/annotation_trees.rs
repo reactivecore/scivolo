@@ -4,7 +4,7 @@
 //! The annotations of definitions typed as `new` expressions once their package's statements
 //! are typed (dotty's `annotContext`, `typedAnnotation`, `Checking.checkAnnotClass`).
 
-use crate::ctx::{Ctx, Level};
+use crate::ctx::{Ctx, Level, Mode};
 use crate::defn::{STATIC_ANNOT, type_ref};
 use crate::tpd::{TNodeId, Tree as T};
 use crate::typer::{Pt, Typer};
@@ -110,11 +110,13 @@ impl Typer<'_> {
         self.tpd.get_mut(typed).tree = T::Apply { fun, args };
     }
 
-    /// Types annotation tree `annot`, the `new`s within a Java annotation unchecked.
+    /// Types annotation tree `annot` as an expression, also in a pattern, the `new`s within a
+    /// Java annotation unchecked.
     pub fn typed_annotation(&mut self, annot: NodeId, ctx: Ctx) -> TNodeId {
         let new = self.annotation_new(annot);
         self.annotation_news.insert(new, annot);
-        self.typed(annot, Pt::Any, ctx)
+        let mode = ctx.mode.without(Mode::PATTERN).without(Mode::PATTERN_TYPE);
+        self.typed(annot, Pt::Any, ctx.with_mode(mode))
     }
 
     /// Marks the `new`s in annotation tree `annot` of a Java annotation class unchecked

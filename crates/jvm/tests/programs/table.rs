@@ -597,4 +597,9 @@ pub const PROGRAMS: &[Program] = &[
         "lambdaresultoverrides.Main",
         "type lambdas in a method's types and body are no type parameters of the method",
     ),
+    program(
+        "annotatedextractorargs",
+        "annotatedextractorargs",
+        "annotations of an extractor's type arguments are typed as expressions",
+    ),
 ];
