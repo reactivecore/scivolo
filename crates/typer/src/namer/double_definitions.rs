@@ -9,16 +9,16 @@ use crate::typer::Typer;
 use names::{name_kinds, nme};
 use syntax::ast::NodeId;
 use syntax::ast::flags as f;
-use tasty::Kind;
+use tasty::{Kind, SymbolId};
 
 impl Typer<'_> {
-    /// Whether definition `tree` of `name` and `kind` in `ctx` conflicts with a definition this
-    /// unit entered already: in the owner if it is a class or package, else in the scope of
-    /// `ctx`. Two methods are left to `check_overrides`; in a class, a value and a method
+    /// The definition this unit entered already that definition `tree` of `name` and `kind` in
+    /// `ctx` conflicts with, if any: in the owner if it is a class or package, else in the scope
+    /// of `ctx`. Two methods are left to `check_overrides`; in a class, a value and a method
     /// conflict only when all clauses of the method are empty.
-    pub fn doubly_defined(&mut self, tree: NodeId, name: &str, kind: Kind, ctx: Ctx) -> bool {
+    pub fn doubly_defined(&mut self, tree: NodeId, name: &str, kind: Kind, ctx: Ctx) -> Option<SymbolId> {
         if name == nme::ANON_CLASS {
-            return false;
+            return None;
         }
         let owner = ctx.owner;
         let is_type = !kind.is_term();
@@ -54,9 +54,39 @@ impl Typer<'_> {
                 _ => true,
             };
             if conflicts {
-                return true;
+                return Some(d);
             }
         }
-        false
+        None
+    }
+
+    /// Reports dotty's `AlreadyDefined` for definition `tree` of `name` and `kind` in `ctx` that
+    /// conflicts with a definition of a local scope, or a type with one of a class, as `{ val a
+    /// = 1; object a }`, and returns the fresh name to enter it with (dotty's `checkNoConflict`
+    /// and `freshened`); `None` where it conflicts with nothing so, with an anonymous given or a
+    /// synthetic definition.
+    pub fn checked_local_name(&mut self, tree: NodeId, name: &str, kind: Kind, ctx: Ctx) -> Option<String> {
+        let owner = ctx.owner;
+        let is_type = !kind.is_term();
+        let owner_kind = self.u.symbol(owner).kind;
+        if owner_kind == Kind::Package
+            || self.u.is_package_object(owner)
+            || owner_kind == Kind::Class && !is_type
+        {
+            return None;
+        }
+        let other = self.doubly_defined(tree, name, kind, ctx)?;
+        let flags = self.syms.flags_of(other);
+        if self.u.symbol(other).owner != Some(owner)
+            || flags.is(f::SYNTHETIC)
+            || flags.is(f::GIVEN) && name.starts_with("given_")
+        {
+            return None;
+        }
+
+        let text = self.already_defined(name, is_type, other, Some(owner));
+        self.error_at(self.ast.span(tree), super::toplevel_conflicts::already_defined_message(text));
+        let fresh = self.fresh_name(self.ast.span(tree), &format!("{name}$"));
+        Some(self.text(fresh).to_owned())
     }
 }

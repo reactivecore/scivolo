@@ -37,6 +37,7 @@ impl Typer<'_> {
             self.complete(s);
         }
         if let Some(c) = self.u.class_symbol(tpe)
+            && !self.is_abstract_type(tpe)
             && !self.unchecked_news.contains(&id)
         {
             let flags = self.u.symbol(c).flags;

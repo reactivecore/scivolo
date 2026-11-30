@@ -474,6 +474,9 @@ pub struct Typer<'a> {
     pub out_of_bounds: type_arg_bounds::OutOfBounds,
     /// The pending dynamic calls, by their placeholder trees.
     pub dynamic_calls: FxHashMap<TNodeId, dynamic::DynamicCall>,
+    /// The selections written in the source that the `qual.selectDynamic` and like selections of
+    /// dynamic calls stand for, by the latter.
+    pub dynamic_origins: FxHashMap<NodeId, NodeId>,
     /// The selections of structural methods not rewritten to `applyDynamic` calls yet.
     pub structural_selects: FxHashSet<TNodeId>,
     /// The ascriptions inserted for a conformance through opaque types lifted to `this`.
@@ -633,6 +636,7 @@ impl<'a> Typer<'a> {
             gadt: Default::default(),
             out_of_bounds: Default::default(),
             dynamic_calls: FxHashMap::default(),
+            dynamic_origins: FxHashMap::default(),
             structural_selects: FxHashSet::default(),
             opaque_ascriptions: FxHashSet::default(),
             dynamic_lhs: None,

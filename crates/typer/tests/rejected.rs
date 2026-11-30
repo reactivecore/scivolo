@@ -1947,3 +1947,87 @@ fn mismatches_of_assignments_to_member_variables_and_of_unions_are_e007_errors()
         &["class K:\n  var a: Int = 0\n  def f(): Unit = a = 1\n"],
     );
 }
+
+#[test]
+fn missing_dynamic_methods_are_e008_errors() {
+    let foo = "import scala.language.dynamics\nclass Foo extends scala.Dynamic\n";
+    let cause = "is not a member of Foo\npossible cause: maybe a wrong Dynamic method signature?";
+    check(
+        &[
+            (&format!("{foo}object T:\n  new Foo().baz\n"), &format!("value selectDynamic {cause}")),
+            (&format!("{foo}object T:\n  new Foo().baz(1)\n"), &format!("value applyDynamic {cause}")),
+            (
+                &format!("{foo}object T:\n  new Foo().baz(a = 1)\n"),
+                &format!("value applyDynamicNamed {cause}"),
+            ),
+            (&format!("{foo}object T:\n  new Foo().baz = 1\n"), &format!("value updateDynamic {cause}")),
+            (
+                &format!("{foo}object T:\n  new Foo().selectDynamic(\"baz\")\n"),
+                &format!("value selectDynamic {cause}"),
+            ),
+            (&format!("{foo}object T:\n  new Foo().baz(\"1\" -> 2)\n"), "unsupported member not found"),
+        ],
+        &[],
+    );
+}
+
+#[test]
+fn constructors_of_abstract_types_are_errors() {
+    let text = "class Test[T]:\n  type U <: T\n  new T\n  new U()\n";
+    check(&[(text, "T does not have a constructor\nTest.this.U does not have a constructor")], &[]);
+    let got = outcome(text);
+    assert!(!got.as_ref().is_err_and(|e| e.contains("abstract")), "{got:?}");
+}
+
+#[test]
+fn inaccessible_members_are_e173_errors() {
+    check(
+        &[
+            (
+                "object B:\n  private val p = 1\n  protected[B] def q = 1\nobject M:\n  val x = B.p\n",
+                "value p cannot be accessed as a member of B.type from object M.\n  \
+                 private value p can only be accessed from object B.",
+            ),
+            (
+                "object B:\n  protected[B] def q = 1\nobject M:\n  val x = B.q\n",
+                "method q cannot be accessed as a member of B.type from object M.\n  \
+                 protected[B] method q can only be accessed from object B.",
+            ),
+            (
+                "class C:\n  protected def r = 1\nclass D:\n  def f(c: C) = c.r\n",
+                "method r cannot be accessed as a member of (c : C) from class D.\n  \
+                 protected method r can only be accessed from class C or one of its subclasses.",
+            ),
+            (
+                "class C:\n  private def r = 1\nobject M:\n  def f = (new C).r\n",
+                "method r cannot be accessed as a member of C from object M.\n  \
+                 private method r can only be accessed from class C.",
+            ),
+        ],
+        &[],
+    );
+}
+
+#[test]
+fn double_definitions_are_e120_and_e161_errors() {
+    let hint = "\n\nConsider adding a @targetName annotation to one of the conflicting definitions\nfor disambiguation.";
+    check(
+        &[
+            (
+                "trait A\ntrait B\nclass O:\n  def m(ab: A & B) = ab\n  def m(ab: B & A) = ab\n",
+                &format!(
+                    "Conflicting definitions:\ndef m(ab: A & B): A & B in class O at line 4 and\n\
+                     def m(ab: B & A): B & A in class O at line 5\nhave the same type (ab: A): A after erasure.{hint}"
+                ),
+            ),
+            (
+                "object O:\n  def f(x: Int): Int = 1\n  def f(x: Int): String = \"\"\n",
+                "Conflicting definitions:\ndef f(x: Int): Int in object O at line 2 and\n\
+                 def f(x: Int): String in object O at line 3\nhave matching parameter types.",
+            ),
+            ("object A:\n  {\n    val a: Int = 1\n    object a\n  }\n", "a is already defined as value a"),
+            ("class G[B]:\n  class B\n", "B is already defined as type B"),
+        ],
+        &[],
+    );
+}
