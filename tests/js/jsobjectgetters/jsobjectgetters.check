@@ -1,0 +1,8 @@
+object
+the InnerScalaObject
+object
+the InnerJSObject
+true
+543
+function
+InnerJSClass(5)

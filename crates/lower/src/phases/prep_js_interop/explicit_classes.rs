@@ -6,6 +6,7 @@
 use super::constructor_of::{constructor_of, runtime_method};
 use super::explicit_locals::{LocalClassValue, add_locals, declare_self_referring};
 use super::explicit_news::{js_class_value, wrap_news};
+use super::explicit_objects::{exposed_object, js_object_getter};
 use super::explicit_supers::wrap_super_calls;
 use super::is_js_type;
 use crate::definitions::{applied, symbol, type_ref};
@@ -75,13 +76,14 @@ fn add_fields(l: &mut Lower, td: TNodeId, class: SymbolId) -> Result<()> {
                 if l.u.is_trait(class) {
                     l.u.set_inits(class);
                 }
-                let accessor = |l: &Lower, p: TNodeId| l.tpd.sym(p).is_some_and(|s| is_param_accessor(l, s));
-                let previous = out.iter().rev().find(|&&p| !accessor(l, p)).map(|&p| l.tpd.span(p));
-                let previous = previous.filter(|s| s.exists());
-                let at = Span::at(previous.map_or_else(|| params_end(l, constr, parents), |p| p.end()));
+                let at = insertion_point(l, &out, (constr, parents));
                 out.push(js_class_field(l, (class, c), (stat, at))?);
             }
             _ => {}
+        }
+        if static_js && let Some(module) = exposed_object(l, stat) {
+            let at = insertion_point(l, &out, (constr, parents));
+            out.push(js_object_getter(l, class, (module, stat), at));
         }
         out.push(stat);
     }
@@ -90,6 +92,15 @@ fn add_fields(l: &mut Lower, td: TNodeId, class: SymbolId) -> Result<()> {
         l.tpd.get_mut(template).tree = Tree::Template { constr, parents, self_, body };
     }
     Ok(())
+}
+
+/// The position of a member added after the members `out` of a class of primary constructor
+/// `constr` and `parents`: the end of the last but its parameter accessors, else of its header.
+fn insertion_point(l: &Lower, out: &[TNodeId], (constr, parents): (TNodeId, typer::tpd::List)) -> Span {
+    let accessor = |p: TNodeId| l.tpd.sym(p).is_some_and(|s| is_param_accessor(l, s));
+    let previous = out.iter().rev().find(|&&p| !accessor(p)).map(|&p| l.tpd.span(p));
+    let previous = previous.filter(|s| s.exists());
+    Span::at(previous.map_or_else(|| params_end(l, constr, parents), |p| p.end()))
 }
 
 /// The end of the header of a class of primary constructor `constr` and `parents`: of its last
