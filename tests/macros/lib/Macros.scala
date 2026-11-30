@@ -347,6 +347,16 @@ object TypeShapes:
     val t = TypeRepr.of[T]
     Expr(s"${t.dealias.show}; ${t.simplified.show}")
 
+  inline def dealiasSteps[T]: String = ${ dealiasStepsImpl[T] }
+  def dealiasStepsImpl[T: Type](using Quotes): Expr[String] =
+    import quotes.reflect.*
+    def same(a: TypeRepr, b: TypeRepr) = a.asInstanceOf[AnyRef] eq b.asInstanceOf[AnyRef]
+    def steps(r: TypeRepr, n: Int): Int =
+      val d = r.dealias
+      if same(d, r) || n == 10 then n else steps(d, n + 1)
+    val t = TypeRepr.of[T]
+    Expr(s"${steps(t, 0)} ${same(t.dealias.dealias, t.dealias)}")
+
 object Members:
   inline def structure[T]: String = ${ structureImpl[T] }
   def structureImpl[T: Type](using Quotes): Expr[String] =

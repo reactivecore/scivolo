@@ -4,6 +4,7 @@
 mod holes;
 mod natives;
 mod settings;
+mod type_numbers;
 
 use crate::Tables;
 pub use settings::Settings;
@@ -52,6 +53,8 @@ pub struct Host {
     pub settings: Settings,
     exprs: Vec<Expr>,
     types: Vec<TypeId>,
+    /// The number `add_type` answers for each type.
+    numbers: std::collections::HashMap<TypeId, u32>,
     pub patterns: Vec<QuotePattern>,
     /// What the last quote pattern matched: expressions `Ok`, types `Err`.
     pub matched: Vec<Result<u32, u32>>,
@@ -91,6 +94,7 @@ impl Host {
             settings,
             exprs: Vec::new(),
             types: Vec::new(),
+            numbers: Default::default(),
             patterns: Vec::new(),
             matched: Vec::new(),
             refusal: None,
@@ -115,11 +119,6 @@ impl Host {
     pub fn add_tree(&mut self, t: TNodeId) -> u32 {
         self.exprs.push(Expr::Tree(t));
         self.exprs.len() as u32 - 1
-    }
-
-    pub fn add_type(&mut self, t: TypeId) -> u32 {
-        self.types.push(t);
-        self.types.len() as u32 - 1
     }
 
     /// Quote hole argument `a`: a type tree's type `Err`, else an expression `Ok`.
@@ -163,17 +162,6 @@ impl Host {
             Expr::Tree(_) => None,
         });
         quotes.flatten().copied().collect()
-    }
-
-    /// Type `id`, the `this` of a package made for a member's prefix as the package's path.
-    pub fn type_of(&self, id: u32) -> Result<TypeId, &'static str> {
-        let t = self.type_shape_of(id)?;
-        Ok(self.package_paths.get(&t).copied().unwrap_or(t))
-    }
-
-    /// Type `id` as the type tests and extractors see it.
-    pub fn type_shape_of(&self, id: u32) -> Result<TypeId, &'static str> {
-        self.types.get(id as usize).copied().ok_or("a Type the frontend did not make")
     }
 
     /// The expressions the macro made or was given, each quote's holes filled; a refusal if
