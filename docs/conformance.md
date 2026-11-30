@@ -1388,18 +1388,18 @@ the release binaries, run from the repository root:
 
 | Outcome | tests/programs | tests/pos | tests/neg | tests/programs (Native) |
 |---|---:|---:|---:|---:|
-| passed | 315 | 2846 | 130 | 310 |
-| differ | 20 | 55 | 0 | 25 |
+| passed | 322 | 2858 | 161 | 317 |
+| differ | 21 | 53 | 0 | 26 |
 | warnings differ | 0 | 9 | 0 | 0 |
 | rejected | 0 | 0 | 0 | 0 |
-| errors differ (neg) | 0 | 0 | 17 | 0 |
-| missing errors (neg) | 0 | 0 | 8 | 0 |
-| extra errors (neg) | 0 | 0 | 1 | 0 |
+| errors differ (neg) | 0 | 0 | 13 | 0 |
+| missing errors (neg) | 0 | 0 | 7 | 0 |
+| extra errors (neg) | 0 | 0 | 0 | 0 |
 | accepted (neg) | 0 | 0 | 0 | 0 |
 | syntax errors (neg) | 0 | 0 | 259 | 0 |
-| unsupported | 0 | 128 | 887 | 0 |
+| unsupported | 0 | 118 | 862 | 0 |
 | crashed | 0 | 0 | 0 | 0 |
-| skipped | 36 | 338 | 492 | 0 |
+| skipped | 35 | 338 | 492 | 0 |
 
 Refusals and differences of the frontend and the lowering:
 
@@ -1650,7 +1650,7 @@ Results:
 
 | Outcome | tests/run | tests/run-macros |
 |---|---:|---:|
-| passed | 1696 | 319 |
+| passed | 1697 | 319 |
 | wrong output | 0 | 0 |
 | verify error | 0 | 0 |
 | linkage error | 0 | 0 |
@@ -1659,15 +1659,13 @@ Results:
 | frontend crashed | 0 | 0 |
 | jvm refused | 0 | 0 |
 | lowering refused | 0 | 0 |
-| typer refused | 1 | 1 |
+| typer refused | 0 | 1 |
 | skipped | 14 | 1 |
 | **total** | **1711** | **321** |
 
-- **Typer refused (run):** `overload_repeated`, an overload of `Class[? <: T]` against
-  `Class[T], Int*` typed against the JDK (`ambiguous overload`, #482).
 - **Typer refused (run-macros):** `annot-java-tree` needs `java.lang.SuppressWarnings`, which
   Scala Native's javalib lacks.
-- **Tests with Java sources:** all pass but `overload_repeated`.
+- **Tests with Java sources:** all pass.
 - **Difference from dotty (open, not accepted):** a macro runs in the VM over Scala Native's
   library, so a macro implementation that reads the platform (`System.getProperty`,
   `scala.util.Properties`, runtime class names) sees Scala Native's; what it reflects on
@@ -1713,9 +1711,9 @@ under tmp/jvm-check. Results:
 
 | Outcome | Programs |
 |---|---:|
-| same | 477 |
-| differ | 32 |
-| scalac failed | 35 |
+| same | 505 |
+| differ | 19 |
+| scalac failed | 36 |
 | ours failed | 1 |
 | skipped | 10 |
 
@@ -1752,19 +1750,14 @@ under tmp/jvm-check. Results:
   their own.
 - **Differences open, not accepted:**
   - line numbers: the captured `this` of a multi-line lambda of more than 22 parameters
-    (`functionsxxl`), `TBouterthis`, `superargs2`, and the constructor of an enum's companion
-    object (`Lw24mirrors`, `Mm24typelevel`);
+    (`functionsxxl`), `TBouterthis`, `superargs2`;
   - members and signatures: the by-name result in a `$superArg$` method's signature and the
     `EnclosingMethod` of anonymous classes in super arguments (`localclasses2`), an `$adapted`
     closure (`calleeclosures`), the closure parameters of `primitivecasts`, generic signatures of
     synthetic fields (`namedtuples`);
-  - locals of quoted code's splices (`quotecaptures`, `quotecaptures2`, `quotelambdas`,
-    `quoteshapes`);
   - trait methods of classes in a package `java.*`, which the JVM does not load (`closuretypes`);
-  - not yet sorted: `calledtypecheckerrors`, `canequalgivens`, `compilerconstructs`,
-    `ctorlambdacaptures`, `enumcompanionanon`, `extensiontupling`, `jdkonlymembers`,
-    `keptliteralviews`, `narrowedthis`, `packagedtypecheckerrors`, `requireconsterrors`,
-    `shapelessgeneric`, `typecheckerrors`, `valthistype`.
+  - not yet sorted: `canequalgivens`, `ctorlambdacaptures`, `extensiontupling`,
+    `keptliteralviews`, `requireconsterrors`, `shapelessgeneric`, `valthistype`.
 
 Scala's library (#222, ADR 0110): each of the 649 `.scala` files of `scala-library-3.9.0`'s
 sources jar is compiled alone by `scivolo-jvm --scalalib` and its class files compared through
@@ -1862,7 +1855,11 @@ link, a class that crashes node or runs over 120 s is reported so and the rest r
 that pass with scivolo-js only and those passing with neither; `files.tsv` and `classes.tsv`
 hold the rows of both. Two classes fail with both for the setup: `ReflectionTest` (scala-js-ld
 takes no runtime class name mapper) and, on a case-insensitive file system (macOS),
-`ClassDiffersOnlyInCaseTest`.
+`ClassDiffersOnlyInCaseTest`. Results: 367 of the 371 files compile and 565 of the 567 test
+classes pass, as with dotty.
+
+`just neg-scalajs-report` compiles dotty's `tests/neg-scalajs` with `scivolo-js` and compares its
+errors with their `// error` markers and `.check` files: 81 of the 83 files match.
 
 ### com-lihaoyi libraries from source
 
