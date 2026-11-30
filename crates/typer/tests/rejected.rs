@@ -802,6 +802,21 @@ fn type_members_inherited_from_two_traits_with_disjoint_bounds() {
 }
 
 #[test]
+fn opaque_aliases_referring_to_each_other() {
+    let error = "Cyclic reference involving type A";
+    check(
+        &[
+            ("object O { opaque type A = List[B]; opaque type B = List[A] }\n", error),
+            ("object O { opaque type A <: List[B] = List[B]; type B = Seq[A] }\n", error),
+        ],
+        &[
+            "object O { type A = List[B]; opaque type B = List[A] }\n",
+            "object O { type B = List[A]; opaque type A = List[B] }\n",
+        ],
+    );
+}
+
+#[test]
 fn bounds_through_arguments_referring_to_each_other() {
     let error = "Cyclic reference involving type A";
     check(

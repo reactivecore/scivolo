@@ -52,13 +52,14 @@ impl Typer<'_> {
         self.syms.checking.push(sym);
         let r = self.check_info(&mut c, info);
         self.syms.checking.pop();
-        let Err(cycle) = r else { return };
+        let Err(cycle) = r else { return self.check_opaque_not_forced(sym, tree) };
         match (cycle, c.last) {
             (Cycle::Found, Some((place, part))) => self.report_illegal_cycle(tree, sym, place, part),
             _ => _ = self.unsupported(tree, "cyclic type reference"),
         }
         let error = self.u.intern_type(Type::Error);
         self.u.set_info(sym, error);
+        self.check_opaque_not_forced(sym, tree);
     }
 
     fn check_info(&mut self, c: &mut NonCyclic, info: TypeId) -> Result<(), Cycle> {
@@ -256,10 +257,7 @@ impl Typer<'_> {
         }
         let start = c.checked.start(c.depth);
         self.complete(s);
-        let info = match self.u.opaque_alias(s) {
-            Some(alias) => self.u.intern_type(Type::Alias(alias)),
-            None => self.u.info(s),
-        };
+        let info = self.checked_info(s);
         let r = self.check_info(c, info);
         c.checked.finish(state, start, &c.locked, r.is_ok());
         r
