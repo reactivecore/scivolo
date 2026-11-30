@@ -4,10 +4,11 @@
 //! (the messages of `Checking.checkIrrefutable`).
 
 use super::super::Typer;
+use super::super::shown_types::is_concrete_part;
 use super::{RUNTIME_CHECKED, Refutable, UNCHECKED};
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::config::{Migration, Severity, SourceVersion};
-use tasty::{Kind, TypeId};
+use tasty::{ANY, Kind, NOTHING, Type, TypeId};
 
 /// Reports `reason` as dotty's migration warning or error about a refutable pattern of selector
 /// `sel`: of a definition if `pat_def`, as `val Some(x) = opt`, else of a generator, as
@@ -77,23 +78,58 @@ fn message_type(t: &mut Typer<'_>, tpe: TypeId) -> Option<String> {
         return Some(format!("{}*", message_type(t, elem)?));
     }
     if !t.is_singleton(tpe) {
-        return t.plain_text(tpe);
+        return plain_text_with_wildcards(t, tpe);
     }
+    let widened = t.u.widen(tpe);
+    let widened_text = plain_text_with_wildcards(t, widened)?;
     if let Some(text) = t.found_text(tpe) {
         return Some(text);
     }
-    let value = t.term_symbol(tpe).is_some_and(|s| matches!(t.u.symbol(s).kind, Kind::Val | Kind::Param));
-    let path = t.u.show_user(tpe).strip_suffix(".type")?.to_owned();
-    let widened = t.u.widen(tpe);
-    let shown = t.u.show_user(widened);
-    (value && !path.contains('<') && is_plain_with_wildcards(&shown)).then(|| format!("({path} : {shown})"))
+    let s = t.term_symbol(tpe)?;
+    let owner = t.u.symbol(s).owner?;
+    let local = matches!(t.u.symbol(s).kind, Kind::Val | Kind::Param) && t.u.symbol(owner).kind.is_term();
+    let path = t.u.symbol(s).name.clone();
+    if !local || t.u.show_user(tpe) != format!("{path}.type") {
+        return None;
+    }
+    Some(format!("({path} : {widened_text})"))
 }
 
-/// Whether type text `shown` has no `<` and only unbounded wildcards `?`, as `Option[?]`.
-fn is_plain_with_wildcards(shown: &str) -> bool {
+/// `tpe` as `plain_text` shows it, also with unbounded wildcards `?`, as `Option[?]`.
+fn plain_text_with_wildcards(t: &mut Typer<'_>, tpe: TypeId) -> Option<String> {
+    if t.is_singleton(tpe) || !t.singletons_shown_as_dotty(&[tpe]) {
+        return None;
+    }
+    let parts = t.type_parts(tpe);
+    let prefixes: Vec<TypeId> = (parts.iter())
+        .filter_map(|&p| match *t.u.ty(p) {
+            Type::TypeRef(q, _) | Type::TermRef(q, _) | Type::Sym(Some(q), _) => Some(q),
+            _ => None,
+        })
+        .collect();
+    for part in parts {
+        let wildcard =
+            t.u.bounds(part).is_some_and(|(lo, hi)| is_class(t, lo, NOTHING) && is_class(t, hi, ANY));
+        let term = match *t.u.ty(part) {
+            Type::TermRef(..) => true,
+            Type::Sym(_, s) => t.u.symbol(s).kind.is_term() && t.u.symbol(s).kind != Kind::Package,
+            _ => false,
+        };
+        let singleton =
+            matches!(t.u.ty(part), Type::Constant(..) | Type::Str(_)) || term && !prefixes.contains(&part);
+        if !wildcard && (singleton || !is_concrete_part(t.u, part) || !t.shown_as_dotty(part)) {
+            return None;
+        }
+    }
+    let shown = t.u.show_user(tpe);
     let bounded =
         shown.match_indices('?').any(|(i, _)| !matches!(shown[i + 1..].chars().next(), Some(']' | ',')));
-    !shown.contains('<') && !bounded
+    (!shown.contains('<') && !bounded).then_some(shown)
+}
+
+/// Whether `tpe` is `which`, `Nothing` or `Any`.
+fn is_class(t: &mut Typer<'_>, tpe: TypeId, which: TypeId) -> bool {
+    t.u.dealias(tpe) == t.u.dealias(which)
 }
 
 /// The path of the object whose extractor pattern `pat` calls, as dotty shows it.
