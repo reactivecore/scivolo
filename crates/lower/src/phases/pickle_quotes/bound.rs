@@ -7,12 +7,13 @@ use crate::phases::lazy_trees::val_def;
 use names::nme;
 use syntax::ast::Span;
 use tasty::SymbolId;
+use tasty::tags::SYNTHETIC;
 use typer::tpd::TNodeId;
 
 /// `{ val p_j = contents.apply(j).asInstanceOf[C[T_j]]; content }` of the parameters `params`
-/// of `content`, owned by `anon`, `contents` the hole's arguments (dotty's `BetaReduce` of the
-/// content applied to them); the definitions at `at`, the end of the first content bound if
-/// unset, as dotty shares the reference to `contents`.
+/// of `content`, owned by `anon` and synthetic, `contents` the hole's arguments (dotty's
+/// `BetaReduce` of the content applied to them); the definitions at `at`, the end of the first
+/// content bound if unset, as dotty shares the reference to `contents`.
 pub fn bound(
     l: &mut Lower,
     (content, params): (TNodeId, &[SymbolId]),
@@ -34,6 +35,8 @@ pub fn bound(
         .enumerate()
         .map(|(j, &p)| {
             l.u.set_owner(p, anon);
+            let flags = l.u.symbol(p).flags.with(SYNTHETIC);
+            l.u.set_flags(p, flags);
             let qual = l.ident(contents, Span::NONE);
             let fun = l.select(qual, apply, Span::NONE);
             let fun = l.positioned(fun);

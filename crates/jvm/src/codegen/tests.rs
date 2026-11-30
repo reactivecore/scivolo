@@ -232,6 +232,28 @@ fn the_unit_of_an_erased_result_marks_no_line() {
 }
 
 #[test]
+fn the_bound_arguments_of_quote_holes_are_synthetic_locals() {
+    let source = "import scala.quoted.*
+    object Holes {
+        def g(e: Expr[Int])(using Quotes): Expr[Int] = e
+        def applied(using Quotes): Expr[Int] = '{ val k = 3; ${ g('{ k + 1 }) } }
+    }";
+    with_gen(source, |g, root| {
+        let mut todo = vec![root];
+        let mut bound = Vec::new();
+        while let Some(t) = todo.pop() {
+            if let (Tree::ValDef { .. }, Some(s)) = (g.l.tpd.tree(t), g.l.tpd.sym(t))
+                && g.l.u.symbol(s).name == "k$1"
+            {
+                bound.push(g.l.u.symbol(s).flags.has(tasty::tags::SYNTHETIC));
+            }
+            todo.extend(g.l.tpd.children(t));
+        }
+        assert_eq!(bound, [true]);
+    });
+}
+
+#[test]
 fn an_object_constructor_after_enum_cases_marks_only_its_line() {
     let source = "enum E:\n  case A\n  case B\n\nobject E:\n  def f = 1\n";
     with_gen(source, |g, root| {
