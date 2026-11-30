@@ -8,9 +8,11 @@ use super::constructor_of::runtime_method;
 use super::explicit_classes::{class_literal, js_class_of, parent_value};
 use crate::definitions::{symbol, type_ref};
 use crate::phases::array_wraps::array_of;
+use crate::phases::lazy_trees::unit;
 use crate::{Lower, Result};
 use names::nme;
 use syntax::ast::Span;
+use tasty::tags::MUTABLE;
 use tasty::{Flags, Kind, SymbolId, TypeId};
 use typer::tpd::{TNodeId, Tree};
 
@@ -28,6 +30,8 @@ pub struct LocalClassValue {
     pub local: SymbolId,
     /// The definition of the class.
     pub def: TNodeId,
+    /// The definition of the local.
+    pub value_def: TNodeId,
 }
 
 /// The locals of the JS class values of the local JS classes of a unit, and the fake `new`s of
@@ -59,7 +63,7 @@ pub fn add_locals(l: &mut Lower, root: TNodeId) -> Result<LocalClassValues> {
             let Some(c) = l.tpd.sym(stat).filter(|&c| is_local_js_class(l, c)) else { continue };
             if matches!(l.tpd.tree(stat), Tree::TypeDef { .. }) {
                 let (local, def) = class_value_def(l, c, stat, &mut locals)?;
-                locals.values.push(LocalClassValue { class: c, local, def: stat });
+                locals.values.push(LocalClassValue { class: c, local, def: stat, value_def: def });
                 out.push(def);
             }
         }
@@ -70,6 +74,51 @@ pub fn add_locals(l: &mut Lower, root: TNodeId) -> Result<LocalClassValues> {
         }
     }
     Ok(locals)
+}
+
+/// Declares each local of `locals` that its class refers to, by a `new`, a `js.constructorOf` or
+/// a type test in its body, as a `var`, `null` before the class and assigned after it (dotty's
+/// `transformTypeDef` of a class whose value is referenced in it).
+pub fn declare_self_referring(l: &mut Lower, root: TNodeId, locals: &LocalClassValues) {
+    for v in &locals.values {
+        let refers = |found: bool, t: TNodeId| {
+            found || matches!(l.tpd.tree(t), Tree::Ident { .. }) && l.tpd.sym(t) == Some(v.local)
+        };
+        if l.tpd.fold(false, v.def, &mut |found, t| refers(found, t)) {
+            declare_before_class(l, root, v);
+        }
+    }
+}
+
+/// Declares the local of JS class value `v` of unit `root` as a `var`, `null` before its class
+/// and assigned after it.
+fn declare_before_class(l: &mut Lower, root: TNodeId, v: &LocalClassValue) {
+    let Tree::ValDef { tpt, rhs: Some(rhs), .. } = *l.tpd.tree(v.value_def) else { unreachable!("a value") };
+    let block = l.tpd.fold(None, root, &mut |found, t| match *l.tpd.tree(t) {
+        Tree::Block { stats, expr } if l.tpd.items(stats).contains(&v.def) => Some((t, stats, expr)),
+        _ => found,
+    });
+    let Some((block, stats, expr)) = block else { unreachable!("a local class's block") };
+    let flags = l.u.symbol(v.local).flags.with(MUTABLE);
+    l.u.set_flags(v.local, flags);
+
+    let (class_span, span) = (l.tpd.span(v.def), l.tpd.span(v.value_def));
+    let class_span = Span::new(class_span.start(), class_span.end(), class_span.start());
+    let null = l.null_literal(class_span);
+    let var = l.build().val_def(v.local, tpt, Some(null), class_span);
+    let lhs = l.ident(v.local, span);
+    let unit = unit(l);
+    let assign = l.tpd.node(Tree::Assign { lhs, rhs }, span, Some(unit), None);
+    let mut out = Vec::new();
+    for &stat in l.tpd.items(stats) {
+        match stat {
+            s if s == v.def => out.extend([var, s, assign]),
+            s if s == v.value_def => {}
+            s => out.push(s),
+        }
+    }
+    let stats = l.tpd.list(&out);
+    l.tpd.get_mut(block).tree = Tree::Block { stats, expr };
 }
 
 /// Tells whether `c` is a local JS class: a JS class, not a trait or an object, of a method or a

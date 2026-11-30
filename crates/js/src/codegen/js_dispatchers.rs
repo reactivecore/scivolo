@@ -1,19 +1,17 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/backend/sjs/JSExportsGen.scala
 //! The JS methods and properties of a non-native JS class calling its exposed methods (dotty's
-//! `genJSClassDispatchers`, `genExportMethod`, `genExportProperty`).
+//! `genJSClassDispatchers`, `genExportMethod`).
 
-use super::js_dispatch::{ARG, Exported, Registry, any_param};
+use super::Gen;
+use super::js_dispatch::Exported;
 use super::js_export_calls::namespace;
 use super::js_names::JsName;
 use super::js_overloads::Overload;
 use super::js_types::Convention;
-use super::{Gen, ir};
 use lower::Result;
 use names::nme;
-use sjsir::{
-    JsMethodDef, JsMethodPropDef, JsPropertyDef, LocalName, MemberFlags, OptimizerHints, Position, Version,
-};
+use sjsir::{JsMethodDef, JsMethodPropDef, MemberFlags, OptimizerHints, Position, Version};
 use syntax::ast::Span;
 use tasty::SymbolId;
 use typer::tpd::TNodeId;
@@ -75,12 +73,7 @@ impl Gen<'_, '_> {
         alts: &[(SymbolId, TNodeId)],
         static_: bool,
     ) -> Result<JsMethodDef> {
-        let mut overloads = Vec::new();
-        for &(m, dd) in alts {
-            let mut exported = Exported::of(self, m)?;
-            exported.static_ = static_;
-            overloads.push(Overload { exported, pos: self.pos_of(dd), at: self.l.tpd.span(dd), ctor: None });
-        }
+        let mut overloads = self.overloads_of(alts, static_)?;
         let pos = overloads[0].pos.clone();
         if *name == JsName::Literal(nme::TO_STRING.to_owned())
             && overloads.iter().all(|o| !o.exported.params.is_empty())
@@ -113,6 +106,18 @@ impl Gen<'_, '_> {
         })
     }
 
+    /// Lists the overloads JS calls of the methods `alts` with their definitions, static ones
+    /// called on their object if `static_`.
+    pub fn overloads_of(&mut self, alts: &[(SymbolId, TNodeId)], static_: bool) -> Result<Vec<Overload>> {
+        let mut overloads = Vec::new();
+        for &(m, dd) in alts {
+            let mut exported = Exported::of(self, m)?;
+            exported.static_ = static_;
+            overloads.push(Overload { exported, pos: self.pos_of(dd), at: self.l.tpd.span(dd), ctor: None });
+        }
+        Ok(overloads)
+    }
+
     /// Reports that JS cannot tell apart the overloads at `group` of `alts` of JS method `name`
     /// (dotty's `reportCannotDisambiguateError`), at the last of them the current class defines,
     /// else at the class.
@@ -138,62 +143,5 @@ impl Gen<'_, '_> {
             infos.join("\n  ")
         );
         self.l.report_error(at, message);
-    }
-
-    /// Generates JS property `name` of the getter and the setter among `alts`, a static one if
-    /// `static_` (dotty's `genExportProperty`); the property and its setter's parameter at the
-    /// bare span of the first, its name at its position.
-    pub fn gen_export_property(
-        &mut self,
-        name: &JsName,
-        alts: &[(SymbolId, TNodeId)],
-        static_: bool,
-    ) -> Result<JsPropertyDef> {
-        let pos = self.bare_span_pos(alts[0].1);
-        let name_pos = self.pos_of(alts[0].1);
-        let (getters, setters): (Vec<_>, Vec<_>) =
-            alts.iter().partition(|&&(m, _)| self.l.u.erased_method(m).0.is_empty());
-        let spanned = |g: &Self, alts: &[&(SymbolId, TNodeId)]| -> Vec<(SymbolId, Span)> {
-            alts.iter().map(|&&(m, t)| (m, g.l.tpd.span(t))).collect()
-        };
-        let display = self.display_js_name(name);
-        if getters.len() > 1 {
-            let all: Vec<&(SymbolId, TNodeId)> = alts.iter().collect();
-            let all = spanned(self, &all);
-            self.report_cannot_disambiguate(&display, &all);
-        } else if setters.len() > 1 {
-            let setters = spanned(self, &setters);
-            self.report_cannot_disambiguate(&display, &setters);
-        }
-        let getter_body = match getters.first() {
-            Some(&&(m, dd)) => {
-                let mut exported = Exported::of(self, m)?;
-                exported.static_ = static_;
-                let registry = Registry { fixed: Vec::new(), rest: None };
-                let at = self.pos_of(dd);
-                Some(self.gen_apply_for_exported(&exported, &registry, &at)?)
-            }
-            None => None,
-        };
-        let setter_arg_and_body = match setters.first() {
-            Some(&&(m, dd)) => {
-                let mut exported = Exported::of(self, m)?;
-                exported.static_ = static_;
-                let arg = ir(LocalName::new(self.locals.fresh(Some(ARG))))?;
-                let param = any_param(&arg, &pos);
-                let registry = Registry { fixed: vec![arg], rest: None };
-                let at = self.pos_of(dd);
-                Some((param, self.gen_apply_for_exported(&exported, &registry, &at)?))
-            }
-            None => None,
-        };
-        Ok(JsPropertyDef {
-            flags: MemberFlags::default().with_namespace(namespace(static_)),
-            name: self.js_name_tree(name, &name_pos)?,
-            getter_body,
-            setter_arg_and_body,
-            version: Version::Unversioned,
-            pos,
-        })
     }
 }

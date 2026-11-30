@@ -156,11 +156,11 @@ fn is_instance_of(
     }
     if let (Erased::Prim(c), Some(f)) = (&test, found) {
         let name = |p: char| primitive_class_name(p).unwrap_or_default();
-        if *c == f || !super::sensical::might_be_subtype_at_runtime(l, &name(*c), &name(f)) {
+        if !super::sensical::might_be_subtype_at_runtime(l, &name(*c), &name(f)) {
             return Ok(constant(l, expr, *c == f));
         }
     }
-    if found.is_some() && !matches!(test, Erased::Class(_)) {
+    if found.is_some() && !matches!(test, Erased::Class(_) | Erased::Prim(_)) {
         return unsupported(span, "type tests of primitive values");
     }
     if let Erased::Prim(c) = test {

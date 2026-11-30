@@ -38,6 +38,7 @@ mod js_dispatch;
 mod js_dispatchers;
 mod js_dynamic_imports;
 mod js_export_calls;
+mod js_export_property;
 mod js_exported_fields;
 mod js_exports;
 mod js_globals;
