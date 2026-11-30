@@ -148,7 +148,8 @@ impl Typer<'_> {
     /// The members named `member` of import `i`'s path; for a wildcard, the givens only if a
     /// `given` selector imports them and the others only if it is a `_` wildcard (dotty's
     /// `selection`). Of an erroneous path, every name is an error without symbols, as dotty's
-    /// members of an error type, which are no givens.
+    /// members of an error type, which are no givens. On Scala.js, `js.|` is not imported, so that
+    /// `A | B` stays a union (`isScalaJsPseudoUnion`).
     fn selection(&mut self, i: usize, member: &str, is_type: bool, wildcard: bool) -> Option<Found> {
         let info = self.import_info(i)?;
         let (qual, plain_wild) = (info.qual, info.has(nme::WILDCARD));
@@ -157,7 +158,8 @@ impl Typer<'_> {
             return (!wildcard || plain_wild).then_some(error);
         }
         let mut syms: Vec<SymbolId> = self.type_members(qual, member);
-        syms.retain(|&s| self.u.is_type_symbol(s) == is_type);
+        let pseudo_union = |t: &mut Self, s| t.u.scala_js && t.u.full_name(s) == tasty::defn::PSEUDO_UNION;
+        syms.retain(|&s| self.u.is_type_symbol(s) == is_type && !pseudo_union(self, s));
         if wildcard {
             let mut kept = Vec::new();
             for s in syms {
