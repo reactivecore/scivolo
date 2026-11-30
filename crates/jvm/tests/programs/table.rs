@@ -290,6 +290,11 @@ pub const PROGRAMS: &[Program] = &[
         "value classes over value classes unbox their values",
     ),
     program(
+        "closurehkvars",
+        "closurehkvars",
+        "a closure's applied higher-kinded variable bounds the result type outside it",
+    ),
+    program(
         "blockcaseclasses",
         "blockcaseclasses",
         "case classes of one name in sibling blocks keep their own companions",
