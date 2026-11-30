@@ -12,6 +12,7 @@ import signal
 import subprocess
 import threading
 import time
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -35,9 +36,10 @@ INITIALIZERS = "org.scalajs.testsuite.compiler.ModuleInitializers"
 INITIALIZER_CALLS = [f"{INITIALIZERS}.mainNoArgs()", f"{INITIALIZERS}.mainWithArgs(Array())",
                      f'{INITIALIZERS}.mainWithArgs(Array("foo", "bar"))', f"{INITIALIZERS}.NoLinkedClass.main()",
                      f"{INITIALIZERS}.WithLinkedClass.main()"]
-# Runs `sjsSuiteClasses` from the file argv[2] and then the scripts argv[3..] as Scala.js's
-# NodeJSEnv runs an `Input.Script`.
+# Sets `sjsSuiteClasses` from the file argv[2] and a global `require`, which the tests use for
+# node's `vm`, then runs the scripts argv[3..] as Scala.js's NodeJSEnv runs an `Input.Script`.
 LAUNCHER = """const vm = require("vm"), fs = require("fs");
+globalThis.require = require;
 globalThis.sjsSuiteClasses = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
 for (const f of process.argv.slice(3)) vm.runInThisContext(fs.readFileSync(f, "utf8"), { filename: f });
 """
@@ -59,8 +61,9 @@ def runner_source(work, out):
 
 
 def bootstrapped(out):
-    """The test classes of the JUnit bootstrappers in `out`."""
-    return sorted(str(p.relative_to(out))[: -len(BOOTSTRAPPER + ".sjsir")].replace("/", ".")
+    """The test classes of the JUnit bootstrappers in `out`, in NFC (the JDK writes file names
+    in NFD on macOS)."""
+    return sorted(unicodedata.normalize("NFC", str(p.relative_to(out))[: -len(BOOTSTRAPPER + ".sjsir")]).replace("/", ".")
                   for p in out.rglob(f"*{BOOTSTRAPPER}.sjsir"))
 
 

@@ -81,6 +81,7 @@ def ours(files, tools, base):
     opts = [f"--scalac-option={o}" for o in OPTIONS]
     _, _, err = run([str(SCIVOLO_JS), "--leave-out-refused", *cp, *opts, "-d", str(base / "out"),
                      *map(name, files)], COMPILE_TIMEOUT, cwd=ROOT)
+    (base / "compile.log").write_text(err)
     refused = {}
     for line in err.splitlines():
         if line.startswith("warning:"):
@@ -107,6 +108,7 @@ def scala_cli(base, files, extra=()):
            SCALAJS_CLI, "-S", SCALA, "--workspace", str(base / "ws"), "--dep", JUNIT, *extra,
            *[a for o in [*OPTIONS, "-color:never"] for a in ("-O", o)], "-d", str(out), *map(str, files)]
     code, stdout, stderr = run(cmd, COMPILE_TIMEOUT, cwd=ROOT)
+    (base / "compile.log").write_text(stdout + stderr)
     errors, header = {}, None
     for line in (stdout + stderr).splitlines():
         if m := re.match(r"^-- (\[E\d+\] )?[\w ]*Error: (\S+\.scala):\d+:\d+", line):

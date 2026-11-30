@@ -1801,7 +1801,9 @@ link, a class that crashes node or runs over 120 s is reported so and the rest r
 3.9.0 (scala-cli `--js`) gets the same steps, the files it rejects left out, so that
 `tmp/js/sjs-suite/report.md` lists the classes that pass with dotty only (the gap), those
 that pass with scivolo-js only and those passing with neither; `files.tsv` and `classes.tsv`
-hold the rows of both.
+hold the rows of both. Two classes fail with both for the setup: `ReflectionTest` (scala-js-ld
+takes no runtime class name mapper) and, on a case-insensitive file system (macOS),
+`ClassDiffersOnlyInCaseTest`.
 
 ### com-lihaoyi libraries from source
 

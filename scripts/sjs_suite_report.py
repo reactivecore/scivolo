@@ -5,8 +5,10 @@ import re
 
 from dotty_sources import ROOT
 
-CLASS_OUTCOMES = ["passed", "failed", "no tests", "crashed", "timeout", "link failed", "runner refused", "not compiled"]
+CLASS_OUTCOMES = ["passed", "failed", "no tests", "crashed", "timeout", "link failed", "runner refused", "no bootstrapper",
+                  "not compiled"]
 NOT_COMPILED = ("not compiled", "")
+NO_BOOTSTRAPPER = ("no bootstrapper", "its file compiled without one")
 TOPLEVEL = re.compile(r"^(?:(?:final|abstract|sealed|private(?:\[\w+\])?|case|open)\s+)*(?:class|object|trait) (\w+)")
 
 
@@ -59,7 +61,12 @@ def write(work, suite, ours, dotty):
     classes = sorted(set(oc) | set(dc))
     (work / "files.tsv").write_text("".join(
         f"{f}\t{'\t'.join(of.get(f, ('', '')))}\t{'\t'.join(df.get(f, ('', '')))}\n" for f in files))
-    rows = {c: (file_of(c, found), oc.get(c, NOT_COMPILED), dc.get(c, NOT_COMPILED)) for c in classes}
+    def missing(f, part):
+        return NO_BOOTSTRAPPER if part.get(f, ("compiled",))[0] == "compiled" else NOT_COMPILED
+    rows = {}
+    for c in classes:
+        f = file_of(c, found)
+        rows[c] = (f, oc.get(c) or missing(f, of), dc.get(c) or missing(f, df))
     (work / "classes.tsv").write_text("".join(
         f"{c}\t{f}\t{o[0]}\t{o[1]}\t{d[0]}\t{d[1]}\n" for c, (f, o, d) in rows.items()))
 
