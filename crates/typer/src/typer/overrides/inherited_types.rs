@@ -43,6 +43,18 @@ fn arity(t: &mut Typer<'_>, hi: TypeId) -> Option<usize> {
     Some(0)
 }
 
+/// For each of `parents`, whether it derives from the owner of member `m`.
+fn inherited_via(t: &mut Typer<'_>, parents: &[SymbolId], m: SymbolId) -> Vec<bool> {
+    let Some(owner) = t.u.symbol(m).owner else { return vec![false; parents.len()] };
+    parents.iter().map(|&p| t.u.derives_from(p, owner)).collect()
+}
+
+/// Whether the owners of members `a` and `b` differ and neither derives from the other.
+fn independent(t: &mut Typer<'_>, a: SymbolId, b: SymbolId) -> bool {
+    let (Some(oa), Some(ob)) = (t.u.symbol(a).owner, t.u.symbol(b).owner) else { return false };
+    oa != ob && !t.u.derives_from(oa, ob) && !t.u.derives_from(ob, oa)
+}
+
 impl OverrideChecks {
     /// Whether the class inherits type members of the same name from two base classes, neither
     /// deriving from the other nor both from one parent, of different kinds or whose bounds have
@@ -59,10 +71,14 @@ impl OverrideChecks {
                 }
             }
         }
+        let parents: Vec<SymbolId> =
+            t.u.parents(self.cls).into_iter().filter_map(|p| t.u.class_symbol(p)).collect();
         for members in by_name.values().filter(|m| m.len() > 1) {
+            let via: Vec<Vec<bool>> = members.iter().map(|&m| inherited_via(t, &parents, m)).collect();
             for (k, &a) in members.iter().enumerate() {
-                for &b in &members[k + 1..] {
-                    if self.independent(t, a, b) {
+                for (l, &b) in members.iter().enumerate().skip(k + 1) {
+                    let one_parent = via[k].iter().zip(&via[l]).any(|(&x, &y)| x && y);
+                    if !one_parent && independent(t, a, b) {
                         t.complete(a);
                         t.complete(b);
                         if !self.bounds_intersect(t, a, b) {
@@ -73,18 +89,6 @@ impl OverrideChecks {
             }
         }
         false
-    }
-
-    /// Whether the owners of members `a` and `b` differ, neither derives from the other and no
-    /// parent of the class derives from both.
-    fn independent(&self, t: &mut Typer<'_>, a: SymbolId, b: SymbolId) -> bool {
-        let (Some(oa), Some(ob)) = (t.u.symbol(a).owner, t.u.symbol(b).owner) else { return false };
-        if oa == ob || t.u.derives_from(oa, ob) || t.u.derives_from(ob, oa) {
-            return false;
-        }
-        let parents: Vec<SymbolId> =
-            t.u.parents(self.cls).into_iter().filter_map(|p| t.u.class_symbol(p)).collect();
-        !parents.iter().any(|&p| t.u.derives_from(p, oa) && t.u.derives_from(p, ob))
     }
 
     /// Whether the bounds of type members `a` and `b`, seen from the class's `this` or else from
