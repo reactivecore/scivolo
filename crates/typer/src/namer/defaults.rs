@@ -12,7 +12,7 @@ impl Typer<'_> {
     /// The type of the parameter default getter `getter` supplies, if it is one, and that type
     /// with references to the method's value parameters approximated (dotty's
     /// `expectedDefaultArgType`); references to the method's type parameters become references
-    /// to the getter's same-named ones; none unless one method of the name has defaults, a
+    /// to the getter's same-named ones, those without one approximated too; none unless one method of the name has defaults, a
     /// retracted synthetic one counted for a getter of the user, which dotty completes first.
     pub fn default_param_type(&mut self, getter: SymbolId) -> Option<(TypeId, TypeId)> {
         let name = self.u.symbol(getter).name.clone();
@@ -93,12 +93,7 @@ impl Typer<'_> {
             if u.symbol(s).owner != Some(sym) || u.symbol(s).kind != Kind::TypeParam {
                 return None;
             }
-            let info = u.info(s);
-            let (nothing, any) = (u.defn().nothing, u.defn().any);
-            let trivial = u.bounds(info).is_some_and(|(lo, hi)| {
-                u.class_symbol(lo) == Some(nothing) && u.class_symbol(hi) == Some(any)
-            });
-            bounded |= !trivial;
+            bounded |= !unbounded(u, s);
             Some(u.intern_type(Type::Wildcard(None)))
         });
         (!bounded).then_some(approximated)
@@ -131,12 +126,24 @@ impl Typer<'_> {
     }
 }
 
+/// Whether type parameter `s` has the bounds `Nothing` and `Any`.
+fn unbounded(u: &mut tasty::Universe, s: SymbolId) -> bool {
+    let info = u.info(s);
+    let (nothing, any) = (u.defn().nothing, u.defn().any);
+    u.bounds(info)
+        .is_some_and(|(lo, hi)| u.class_symbol(lo) == Some(nothing) && u.class_symbol(hi) == Some(any))
+}
+
 /// `t` with references to the value parameters of `method` made wildcards bounded by their types,
-/// selections on such a wildcard made wildcards and annotations dropped (dotty's `wildApprox` of a
-/// `TermParamRef` and an `AnnotatedType`).
+/// references to its type parameters without bounds made wildcards, selections on such a wildcard
+/// made wildcards and annotations dropped (dotty's `wildApprox` of a `TermParamRef`, a
+/// `TypeParamRef` and an `AnnotatedType`).
 fn value_params_approximated(u: &mut tasty::Universe, t: TypeId, method: SymbolId) -> TypeId {
     u.map_type(t, &mut |u, x| match *u.ty(x) {
         Type::Annotated(t, _) => Some(value_params_approximated(u, t, method)),
+        Type::Sym(None, s) if u.symbol(s).owner == Some(method) && u.symbol(s).kind == Kind::TypeParam => {
+            unbounded(u, s).then(|| u.intern_type(Type::Wildcard(None)))
+        }
         Type::Sym(None, s) if u.symbol(s).owner == Some(method) && u.symbol(s).kind == Kind::Param => {
             let info = u.info(s);
             let hi = value_params_approximated(u, info, method);
