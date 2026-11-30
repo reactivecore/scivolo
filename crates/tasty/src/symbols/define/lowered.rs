@@ -32,7 +32,7 @@ impl Universe {
         assert_ne!(self.view, SymbolView::Typer, "a lowered kind set outside lowering");
         let s = self.symbols.get_mut(sym);
         let current = (std::mem::replace(&mut s.kind, kind), std::mem::replace(&mut s.flags, flags));
-        self.other_phase_kinds.entry(sym).or_insert(current);
+        self.other_phase_kinds.get_or_insert_with(sym, || current);
         match self.symbol(sym).owner {
             Some(owner) => self.decls_changed(owner),
             None => self.changed(),
@@ -90,7 +90,9 @@ impl Universe {
     /// Gives the owners `hide_transformed` changed their declarations back, in their order without
     /// those typing removed since, then those typing entered since.
     fn show_transformed(&mut self) {
-        for (owner, mut all) in std::mem::take(&mut self.typer_hidden) {
+        let hidden = std::mem::take(&mut self.typer_hidden);
+        for (&owner, all) in hidden.iter() {
+            let mut all = all.clone();
             let typed: FxHashSet<SymbolId> = self.symbol(owner).decls.iter().copied().collect();
             all.retain(|d| self.transformed.contains(d) || typed.contains(d));
             let known: FxHashSet<SymbolId> = all.iter().copied().collect();

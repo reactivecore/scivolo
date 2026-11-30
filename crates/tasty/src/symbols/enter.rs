@@ -30,18 +30,14 @@ impl Universe {
                 (Loaded::decoded_now(path, bytes, decoded), entries)
             }
         };
-        let file = FileId(self.files.len() as u32);
-        self.files.push(loaded);
-        Ok((file, entries))
+        Ok((self.push_loaded(loaded), entries))
     }
 
     /// Loads the TASTy of a pickled quote, which enters no symbols; its trees are the quote's.
     pub fn load_quote(&mut self, bytes: Vec<u8>) -> Result<FileId, Error> {
         let path = "<quote>";
         let decoded = Decoded::parse(&bytes).map_err(|e| Error::Corrupt(path.to_owned(), e))?;
-        let file = FileId(self.files.len() as u32);
-        self.files.push(Loaded::decoded_now(path, bytes.into(), decoded));
-        Ok(file)
+        Ok(self.push_loaded(Loaded::decoded_now(path, bytes.into(), decoded)))
     }
 
     /// Enters `entries` of loaded file `file`, each into the symbol of its owner entry; a Scala 2
@@ -84,7 +80,7 @@ impl Universe {
     /// Loads file `path` of the library, e.g. `a/B.tasty`, unless it is loaded, and gives its id;
     /// `None` if the library has no such file.
     pub fn load_file(&mut self, path: &str) -> Result<Option<FileId>, Error> {
-        let loaded = |u: &Self| u.files.iter().position(|f| f.path == path).map(|i| FileId(i as u32));
+        let loaded = |u: &Self| u.loaded_ids().find(|&f| u.loaded(f).path == path);
         if let Some(file) = loaded(self) {
             return Ok(Some(file));
         }
@@ -102,13 +98,13 @@ impl Universe {
 
     /// Whether loaded file `file` has attribute flag `tag` (`file::attribute_name`).
     pub fn has_attribute(&self, file: FileId, tag: u8) -> bool {
-        let attributes = crate::Tasty::parse(&self.files[file.0 as usize].bytes).and_then(|t| t.attributes());
+        let attributes = crate::Tasty::parse(&self.loaded(file).bytes).and_then(|t| t.attributes());
         attributes.is_ok_and(|a| a.iter().any(|a| matches!(a, crate::Attribute::Flag(f) if *f == tag)))
     }
 
     /// How many loaded files have had their trees decoded.
     pub fn decoded_files(&self) -> usize {
-        self.files.iter().filter(|f| f.is_decoded()).count()
+        self.loaded_ids().filter(|&f| self.loaded(f).is_decoded()).count()
     }
 
     /// The owner and name of a definition named `name` in `owner`: its JDK package and name if

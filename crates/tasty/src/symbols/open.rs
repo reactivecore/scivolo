@@ -7,6 +7,7 @@ use crate::types::Types;
 use libimage::Image;
 use rustc_hash::FxHashMap;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 impl Universe {
     /// The universe of the TASTy files in `jars`.
@@ -27,32 +28,32 @@ impl Universe {
 
     fn of(library: Library) -> Self {
         let mut u = Self {
-            library,
+            library: Arc::new(library),
             symbols: super::arena::Symbols::default(),
-            packages: FxHashMap::default(),
-            pending: FxHashMap::default(),
+            packages: Default::default(),
+            pending: Default::default(),
             pending_stems: Default::default(),
-            package_objects: FxHashMap::default(),
-            files: Vec::new(),
-            by_tree: FxHashMap::default(),
-            by_name: FxHashMap::default(),
-            resolved: FxHashMap::default(),
+            package_objects: Default::default(),
+            files: Default::default(),
+            by_tree: Default::default(),
+            by_name: Default::default(),
+            resolved: Default::default(),
             generation: 0,
             erasures: Default::default(),
             targeted: Default::default(),
             types: Types::default(),
-            infos: FxHashMap::default(),
-            nullified_infos: FxHashMap::default(),
-            lowered_infos: FxHashMap::default(),
-            other_phase_kinds: FxHashMap::default(),
+            infos: Default::default(),
+            nullified_infos: Default::default(),
+            lowered_infos: Default::default(),
+            other_phase_kinds: Default::default(),
             view: SymbolView::Typer,
             transformed: Default::default(),
-            typer_hidden: FxHashMap::default(),
+            typer_hidden: Default::default(),
             gadt: Default::default(),
-            parents: FxHashMap::default(),
-            linearizations: FxHashMap::default(),
-            this_types: FxHashMap::default(),
-            declared_type_params: FxHashMap::default(),
+            parents: Default::default(),
+            linearizations: Default::default(),
+            this_types: Default::default(),
+            declared_type_params: Default::default(),
             base_types: Default::default(),
             member_infos: Default::default(),
             meanings: Default::default(),
@@ -108,10 +109,10 @@ impl Universe {
             cyclic_base_class: None,
             defn: Defn::PENDING,
             binders: 0,
-            lambda_variances: FxHashMap::default(),
+            lambda_variances: Default::default(),
             structural_lambdas: Default::default(),
             unions: Default::default(),
-            joint_members: FxHashMap::default(),
+            joint_members: Default::default(),
             subtype_steps: 0,
             reducing: 0,
             reductions_left: 0,
@@ -145,7 +146,7 @@ impl Universe {
                 continue;
             };
             let pkg = u.enter_package(pkg);
-            u.pending.entry(pkg).or_default().push((stem.to_owned(), path.to_owned()));
+            u.pending.get_or_insert_with(pkg, Vec::new).push((stem.to_owned(), path.to_owned()));
         }
         u.defn = builtin::enter(&mut u);
         u

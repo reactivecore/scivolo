@@ -4,25 +4,27 @@
 //! `NamedType.lastDenotation`).
 
 use super::{SymbolId, Universe};
+use crate::shared_map::SharedMap;
 use crate::subtype::Meaning;
 use crate::types::TypeId;
 use crate::{MatchTypeRules, NullMode};
-use rustc_hash::FxHashMap;
 use std::hash::Hash;
 
 /// The results found in one context, by their arguments.
+#[derive(Clone)]
 pub struct ContextMemo<K, V> {
     context: Option<MemoContext>,
-    found: FxHashMap<K, Found<V>>,
+    found: SharedMap<K, Found<V>>,
 }
 
 impl<K, V> Default for ContextMemo<K, V> {
     fn default() -> Self {
-        ContextMemo { context: None, found: FxHashMap::default() }
+        ContextMemo { context: None, found: SharedMap::default() }
     }
 }
 
 /// A result and the comparison owner it holds for, `None` if it holds for every owner.
+#[derive(Clone)]
 struct Found<V> {
     value: V,
     owner: Option<Option<SymbolId>>,
@@ -61,7 +63,7 @@ struct MemoEffects {
 /// `baseTypeOf` skipping `record` while `gadt.isNarrowing`); none is kept or used while a
 /// resolution or a reduction is in progress. A result whose computation asked for the comparison
 /// owner (`read_comparison_owner`) is used only under the same owner, the others under any.
-pub fn remembered<K: Hash + Eq, V: Clone>(
+pub fn remembered<K: Hash + Eq + Clone, V: Clone>(
     u: &mut Universe,
     memo: fn(&mut Universe) -> &mut ContextMemo<K, V>,
     key: K,

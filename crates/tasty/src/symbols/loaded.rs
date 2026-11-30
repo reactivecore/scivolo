@@ -1,9 +1,10 @@
 //! A loaded top-level file: its bytes, and its trees and names decoded on first use.
 
 use super::bodies::BodyInfo;
+use crate::shared::Shared;
 use crate::{Ast, NodeId, Tasty};
 use std::borrow::Cow;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 /// A file's trees, and its name table shown as text.
 pub struct Decoded {
@@ -41,7 +42,7 @@ pub struct Loaded {
     /// The trees its symbol table entered and their tags, checked when it is decoded.
     entered: Vec<(NodeId, u8)>,
     /// Its spans and signatures, decoded when a body is first read.
-    pub body_info: Option<BodyInfo>,
+    body_info: OnceLock<crate::Result<BodyInfo>>,
 }
 
 impl Loaded {
@@ -52,7 +53,13 @@ impl Loaded {
         scala2: bool,
         entered: Vec<(NodeId, u8)>,
     ) -> Self {
-        Self { path: path.to_owned(), bytes, scala2, decoded: OnceLock::new(), entered, body_info: None }
+        let (decoded, body_info) = (OnceLock::new(), OnceLock::new());
+        Self { path: path.to_owned(), bytes, scala2, decoded, entered, body_info }
+    }
+
+    /// Its spans and signatures, decoded on first use.
+    pub fn body_info(&self) -> &crate::Result<BodyInfo> {
+        self.body_info.get_or_init(|| BodyInfo::decode(&self.bytes))
     }
 
     pub fn decoded_now(path: &str, bytes: Cow<'static, [u8]>, decoded: Decoded) -> Self {
@@ -100,17 +107,41 @@ impl Loaded {
     }
 }
 
+/// Returns file `file` of the loaded files `files`.
+#[inline]
+pub fn get(files: &Shared<Vec<Arc<Loaded>>>, file: crate::FileId) -> &Loaded {
+    files.get(file.0, |files, i| &*files[i as usize])
+}
+
 impl super::Universe {
+    /// Returns loaded file `file`.
+    #[inline]
+    pub fn loaded(&self, file: crate::FileId) -> &Loaded {
+        get(&self.files, file)
+    }
+
+    /// Returns the ids of the loaded files, in the order they were loaded.
+    pub fn loaded_ids(&self) -> impl Iterator<Item = crate::FileId> + use<> {
+        (0..self.files.next_id()).map(crate::FileId)
+    }
+
+    /// Adds `file` to the loaded files and returns its id.
+    pub fn push_loaded(&mut self, file: Loaded) -> crate::FileId {
+        let id = crate::FileId(self.files.next_id());
+        self.files.top().push(Arc::new(file));
+        id
+    }
+
     /// The source path the TASTy file that defines `s` records, if it is a library's.
     pub fn source_path(&self, s: super::SymbolId) -> Option<String> {
         let (file, _) = self.symbol(s).tree?;
-        self.files[file.0 as usize].source_path()
+        self.loaded(file).source_path()
     }
 
     /// Determines the source path and the sizes of the source's lines that loaded file `file`
     /// records, if it records both.
     pub fn file_source(&self, file: crate::FileId) -> Option<(String, Vec<u32>)> {
-        let loaded = &self.files[file.0 as usize];
+        let loaded = self.loaded(file);
         let tasty = Tasty::parse(&loaded.bytes).ok()?;
         let lines = crate::line_sizes(tasty.section("Positions")?.bytes).ok()?;
         Some((loaded.source_path()?, lines))

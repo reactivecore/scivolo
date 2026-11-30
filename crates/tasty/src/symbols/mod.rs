@@ -20,6 +20,7 @@ mod encoded_names;
 mod enter;
 mod entries;
 mod erasure_memo;
+mod fork;
 mod fresh_binders;
 mod full_names;
 mod function_classes;
@@ -66,12 +67,14 @@ mod wildcard_apply;
 
 use crate::gadt::GadtConstraint;
 use crate::library::Library;
+use crate::shared::Shared;
+use crate::shared_map::{SharedMap, SharedSet};
 use crate::subtype::Unions;
 use crate::types::{Binder, TypeId, Types};
 use crate::{Ast, NodeId};
 use names::nme;
-use rustc_hash::{FxHashMap, FxHashSet};
 use std::io;
+use std::sync::{Arc, Mutex};
 
 pub use bodies::BodyInfo;
 pub use builtin::{ANY, NOTHING};
@@ -90,50 +93,50 @@ pub use symbol::{FileId, Flags, Kind, Symbol, SymbolId};
 pub use table::{SYMBOL_TABLE_VERSION, symbol_table};
 
 pub struct Universe {
-    library: Library,
+    library: Arc<Library>,
     symbols: arena::Symbols,
-    packages: FxHashMap<String, SymbolId>,
+    packages: SharedMap<String, SymbolId>,
     /// Per package, the files not loaded yet: the file name without `.tasty`, and its path.
-    pending: FxHashMap<SymbolId, Vec<(String, String)>>,
+    pending: SharedMap<SymbolId, Vec<(String, String)>>,
     pending_stems: pending::Stems,
     /// Per package, its package objects' classes, with the generation and number of
     /// declarations they were found at.
-    package_objects: FxHashMap<SymbolId, ((u64, usize), Vec<SymbolId>)>,
-    files: Vec<loaded::Loaded>,
+    package_objects: SharedMap<SymbolId, ((u64, usize), Vec<SymbolId>)>,
+    files: Shared<Vec<Arc<loaded::Loaded>>>,
     /// The symbol each definition tree defines.
-    by_tree: FxHashMap<(FileId, NodeId), SymbolId>,
+    by_tree: SharedMap<(FileId, NodeId), SymbolId>,
     /// Per owner whose declarations were looked up by name, its declarations by name.
-    by_name: FxHashMap<SymbolId, FxHashMap<crate::NameId, Vec<SymbolId>>>,
+    by_name: SharedMap<SymbolId, rustc_hash::FxHashMap<crate::NameId, Vec<SymbolId>>>,
     /// The symbol each `TypeRef` or `TermRef` resolved to.
-    resolved: FxHashMap<TypeId, SymbolId>,
+    resolved: SharedMap<TypeId, SymbolId>,
     generation: u64,
     erasures: erasure_memo::ErasureMemo,
     /// The owners that are or were the owner of a declaration with a run-time name (`target`).
-    targeted: FxHashSet<SymbolId>,
+    targeted: SharedSet<SymbolId>,
     types: Types,
     /// The declared type of each symbol whose type was asked for.
-    infos: FxHashMap<SymbolId, TypeId>,
+    infos: SharedMap<SymbolId, TypeId>,
     /// The type under explicit nulls of each symbol whose type was asked for in that mode.
-    nullified_infos: FxHashMap<SymbolId, TypeId>,
+    nullified_infos: SharedMap<SymbolId, TypeId>,
     /// The type lowering gives each symbol whose type it changes, such as a trait constructor
     /// without parameters (dotty's denotation after `Mixin`); other views keep the declared one.
-    lowered_infos: FxHashMap<SymbolId, TypeId>,
+    lowered_infos: SharedMap<SymbolId, TypeId>,
     /// The kind and flags of each symbol whose kind or flags lowering changes, such as a library
     /// trait's parameter made its accessor, as typing has them while lowering and the reverse.
-    other_phase_kinds: FxHashMap<SymbolId, (Kind, Flags)>,
+    other_phase_kinds: SharedMap<SymbolId, (Kind, Flags)>,
     /// Which types, kinds, flags and members the symbols have.
     view: SymbolView,
     /// The class and package members entered in the `Transforms` view or later.
-    transformed: FxHashSet<SymbolId>,
+    transformed: SharedSet<SymbolId>,
     /// The declarations with the transforms' members of each owner they are hidden from while
     /// typing.
-    typer_hidden: FxHashMap<SymbolId, Vec<SymbolId>>,
+    typer_hidden: SharedMap<SymbolId, Vec<SymbolId>>,
     /// The GADT constraint of the cases being typed (ADR 0119).
     gadt: GadtConstraint,
-    parents: FxHashMap<SymbolId, Vec<TypeId>>,
-    linearizations: FxHashMap<SymbolId, Vec<SymbolId>>,
+    parents: SharedMap<SymbolId, Vec<TypeId>>,
+    linearizations: SharedMap<SymbolId, Vec<SymbolId>>,
     /// The type of `this` of each class `this_type` was asked for.
-    this_types: FxHashMap<SymbolId, TypeId>,
+    this_types: SharedMap<SymbolId, TypeId>,
     /// The base types found, by type and base class.
     base_types: context_memo::ContextMemo<(TypeId, SymbolId), Option<TypeId>>,
     /// The types of members as seen from prefixes, by prefix and member.
@@ -141,74 +144,74 @@ pub struct Universe {
     /// What type symbols stand for through prefixes, by symbol and prefix.
     meanings: context_memo::ContextMemo<(SymbolId, Option<TypeId>), crate::subtype::Meaning>,
     /// The type parameters of each class and method that declares some, in order.
-    declared_type_params: FxHashMap<SymbolId, Vec<SymbolId>>,
+    declared_type_params: SharedMap<SymbolId, Vec<SymbolId>>,
     /// The abstract methods and values among the symbols defined outside TASTy.
-    deferred: FxHashSet<SymbolId>,
+    deferred: SharedSet<SymbolId>,
     /// The classes defined outside TASTy that have initialization code.
-    with_inits: FxHashSet<SymbolId>,
+    with_inits: SharedSet<SymbolId>,
     /// Whether the compilation targets the JVM.
     jvm_target: bool,
     /// The parameter symbols of the methods of Java sources asked for.
-    java_source_params: FxHashMap<SymbolId, Vec<SymbolId>>,
+    java_source_params: SharedMap<SymbolId, Vec<SymbolId>>,
     /// The owners lifted local classes had before lifting.
-    owners_before_lifting: FxHashMap<SymbolId, SymbolId>,
+    owners_before_lifting: SharedMap<SymbolId, SymbolId>,
     /// The classes defined outside TASTy in a unit that behaves as the Scala 2 library.
-    scala2_classes: FxHashSet<SymbolId>,
+    scala2_classes: SharedSet<SymbolId>,
     /// The methods lifted out of terms into classes.
-    lifted: FxHashSet<SymbolId>,
+    lifted: SharedSet<SymbolId>,
     /// The Java classes of the Scala library entered without TASTy, their objects and objects'
     /// classes.
-    java_stubs: FxHashSet<SymbolId>,
+    java_stubs: SharedSet<SymbolId>,
     /// The JDK whose class files give the JDK classes the library lacks, if one is used.
-    jdk: Option<classfile::Jdk>,
+    jdk: Option<Arc<Mutex<classfile::Jdk>>>,
     /// The JDK class file of each library class `jdk_class_of` was asked for, if it has one.
-    jdk_classes: FxHashMap<SymbolId, Option<std::sync::Arc<classfile::ClassInfo>>>,
+    jdk_classes: SharedMap<SymbolId, Option<Arc<classfile::ClassInfo>>>,
     /// The packages and names no class file of the JDK or the jars gives a declaration for.
-    class_file_misses: FxHashSet<(SymbolId, crate::NameId)>,
+    class_file_misses: SharedSet<(SymbolId, crate::NameId)>,
     /// The Java classes of the jars' class files, by internal name, if they are used.
     java_classes: Option<classfiles::JavaClasses>,
     /// The classes, objects and objects' classes entered from class files.
-    classfile_classes: FxHashSet<SymbolId>,
+    classfile_classes: SharedSet<SymbolId>,
     /// The descriptor of each member entered from them.
-    classfile_descriptors: FxHashMap<SymbolId, String>,
+    classfile_descriptors: SharedMap<SymbolId, String>,
     /// The fields entered from them that are enum constants (`ACC_ENUM`).
-    classfile_enum_fields: FxHashSet<SymbolId>,
+    classfile_enum_fields: SharedSet<SymbolId>,
     /// The nullness that annotations give the members entered from them.
-    classfile_nullness: FxHashMap<SymbolId, classfiles::Nullness>,
+    classfile_nullness: SharedMap<SymbolId, classfiles::Nullness>,
     /// The retention of each annotation class entered from them.
-    classfile_annotations: FxHashMap<SymbolId, classfiles::Retention>,
+    classfile_annotations: SharedMap<SymbolId, classfiles::Retention>,
     /// The internal name of the container class of each `@Repeatable` annotation class of them.
-    repeatable_containers: FxHashMap<SymbolId, String>,
+    repeatable_containers: SharedMap<SymbolId, String>,
     /// The signature polymorphic methods entered from them, and each instance at a call of one
     /// with the method it instantiates.
     signature_polymorphic: classfiles::SignaturePolymorphic,
     /// Their elements that have a default value.
-    annotation_defaults: FxHashSet<SymbolId>,
+    annotation_defaults: SharedSet<SymbolId>,
     /// The library's classes the JDK's class files were asked for the members they lack.
-    jdk_member_classes: FxHashSet<SymbolId>,
+    jdk_member_classes: SharedSet<SymbolId>,
     /// The library's classes without an object that the JDK's class files were asked for one.
-    jdk_companion_classes: FxHashSet<SymbolId>,
+    jdk_companion_classes: SharedSet<SymbolId>,
     /// The library's members of JDK classes checked against the JDK's class files.
-    jdk_checked: FxHashSet<SymbolId>,
+    jdk_checked: SharedSet<SymbolId>,
     /// The given self type of each class whose self type was asked for or set.
-    self_types: FxHashMap<SymbolId, Option<TypeId>>,
+    self_types: SharedMap<SymbolId, Option<TypeId>>,
     /// The annotation classes of the symbols defined outside TASTy.
-    annotations: FxHashMap<SymbolId, Vec<SymbolId>>,
+    annotations: SharedMap<SymbolId, Vec<SymbolId>>,
     /// The string literal that is the only argument of each such annotation, by symbol and class.
-    annotation_strings: FxHashMap<(SymbolId, SymbolId), Vec<Option<String>>>,
+    annotation_strings: SharedMap<(SymbolId, SymbolId), Vec<Option<String>>>,
     /// The symbol the path that is the first argument of each such annotation of a pickle refers
     /// to, by symbol and class.
-    annotation_paths: FxHashMap<(SymbolId, SymbolId), SymbolId>,
+    annotation_paths: SharedMap<(SymbolId, SymbolId), SymbolId>,
     /// The `scala.annotation.meta` classes meta-annotating each such annotation, by symbol and
     /// class.
-    annotation_metas: FxHashMap<(SymbolId, SymbolId), Vec<SymbolId>>,
+    annotation_metas: SharedMap<(SymbolId, SymbolId), Vec<SymbolId>>,
     /// The class or package `q` of `private[q]` or `protected[q]` of the symbols defined outside
     /// TASTy.
-    access_qualifiers: FxHashMap<SymbolId, SymbolId>,
+    access_qualifiers: SharedMap<SymbolId, SymbolId>,
     /// The right-hand sides of the opaque types defined outside TASTy.
-    opaque_aliases: FxHashMap<SymbolId, TypeId>,
+    opaque_aliases: SharedMap<SymbolId, TypeId>,
     /// The constructor proxy object made for each class outside its owner's declarations.
-    constructor_proxies: FxHashMap<SymbolId, SymbolId>,
+    constructor_proxies: SharedMap<SymbolId, SymbolId>,
     /// Whether those aliases are seen through every prefix (after dotty's `ElimOpaque`).
     opaques_elided: bool,
     /// The symbol whose definition comparisons are made in (dotty's `ctx.owner`), if known.
@@ -237,11 +240,11 @@ pub struct Universe {
     /// Whether the sources are Scala's library.
     compiles_scala_library: bool,
     /// The well-known library symbols entered before the sources that define them (ADR 0145).
-    stand_ins: FxHashSet<SymbolId>,
+    stand_ins: SharedSet<SymbolId>,
     /// How many `resolve` calls are in progress.
     resolving: u32,
     /// The intersections and unions whose base types `base_type` is merging, with the base class.
-    merging_bases: FxHashSet<(TypeId, SymbolId)>,
+    merging_bases: SharedSet<(TypeId, SymbolId)>,
     /// How many base type computations were cut short: by the same merge in progress or by
     /// `base_types::MAX_DEPTH`.
     base_type_cuts: u64,
@@ -251,9 +254,9 @@ pub struct Universe {
     /// How many binders `fresh_binder` has made.
     binders: u32,
     /// The declared variances of the type lambdas made outside TASTy that declare them.
-    lambda_variances: FxHashMap<Binder, Vec<i8>>,
+    lambda_variances: SharedMap<Binder, Vec<i8>>,
     /// The type lambdas made outside TASTy whose variances are structural.
-    structural_lambdas: FxHashSet<Binder>,
+    structural_lambdas: SharedSet<Binder>,
     unions: Unions,
     joint_members: joint::JointMembers,
     /// How many steps comparisons have taken computing atoms and `Nothing`-ness.
@@ -363,31 +366,31 @@ impl Universe {
 
     /// How many files are loaded.
     pub fn loaded_files(&self) -> usize {
-        self.files.len()
+        self.files.next_id() as usize
     }
 
     /// The trees and the names, shown as text, of loaded file `file`, decoded on first use.
     pub fn file(&self, file: FileId) -> (&Ast, &[String]) {
-        let f = self.files[file.0 as usize].decoded();
+        let f = self.loaded(file).decoded();
         (&f.ast, &f.names)
     }
 
     /// Whether name `i` of loaded file `file` is of a kind other than `Utf8`.
     pub fn is_derived_name(&self, file: FileId, i: usize) -> bool {
-        self.files[file.0 as usize].decoded().derived.get(i).copied().unwrap_or_default()
+        self.loaded(file).decoded().derived.get(i).copied().unwrap_or_default()
     }
 
     /// Whether `s` comes from the Scala 2 standard library (dotty's `Scala2x` flag).
     pub fn is_scala2(&self, s: SymbolId) -> bool {
         match self.symbol(s).tree {
-            Some((file, _)) => self.files[file.0 as usize].scala2,
+            Some((file, _)) => self.loaded(file).scala2,
             None => self.scala2_classes.contains(&s),
         }
     }
 
     /// Reads the minor TASTy version of file `file`, that of the Scala 3 compiler that wrote it.
     pub fn tasty_minor(&self, file: FileId) -> Option<u64> {
-        crate::Header::parse(&self.files[file.0 as usize].bytes).ok().map(|h| h.minor)
+        crate::Header::parse(&self.loaded(file).bytes).ok().map(|h| h.minor)
     }
 
     /// Whether `s` comes from TASTy written before Scala 3.4 (dotty's

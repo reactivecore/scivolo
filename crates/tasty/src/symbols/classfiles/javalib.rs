@@ -57,7 +57,7 @@ impl Universe {
                 && n.flags & (ACC_PUBLIC | ACC_PROTECTED) != 0
         });
         let Some(nested) = nested.cloned() else { return Vec::new() };
-        let Some(inner) = self.jdk.as_mut().and_then(|j| j.class(&nested.inner).cloned()) else {
+        let Some(inner) = self.jdk_class(&nested.inner) else {
             return Vec::new();
         };
         let access = inner.access & !(ACC_PUBLIC | ACC_PROTECTED | ACC_PRIVATE) | nested.flags;
@@ -155,7 +155,7 @@ impl Universe {
             return None;
         }
         let internal = full.replace("$.", "$").replace('.', "/");
-        self.jdk.as_mut()?.class(&internal).cloned()
+        self.jdk_class(&internal)
     }
 }
 
