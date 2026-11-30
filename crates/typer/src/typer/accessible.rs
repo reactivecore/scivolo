@@ -16,9 +16,10 @@ impl Typer<'_> {
     }
 
     /// Whether `sym` may be referred to from `ctx` through `prefix`, a `this` prefix if `None`
-    /// (dotty's `isAccessibleFrom`, its `Local` rules in `unset_local`).
+    /// (dotty's `isAccessibleFrom`, its `Local` rules in `unset_local`); an object of the library
+    /// public in its JDK class file is.
     pub fn is_accessible_from(&mut self, sym: SymbolId, prefix: Option<TypeId>, ctx: Ctx) -> bool {
-        if self.is_within_boundary(sym, ctx) {
+        if self.is_within_boundary(sym, ctx) || self.u.is_jdk_public_object(sym) {
             return true;
         }
         let flags = self.u.symbol(sym).flags;

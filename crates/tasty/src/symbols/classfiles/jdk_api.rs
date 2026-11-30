@@ -97,6 +97,14 @@ impl Universe {
         self.symbol(c).decls.clone()
     }
 
+    /// Tells whether `s`, an object of the library or its class, stands for a public JDK class
+    /// file, which javalib may declare otherwise (`private object BitSet`).
+    pub fn is_jdk_public_object(&mut self, s: SymbolId) -> bool {
+        let class = if self.symbol(s).kind.is_term() { self.module_class(s) } else { Some(s) };
+        let Some(c) = class.filter(|&c| self.symbol(c).flags.has(OBJECT)) else { return false };
+        self.jdk_class_of(c).is_some_and(|info| info.access & ACC_PUBLIC != 0)
+    }
+
     /// Determines whether the declarations of library class `c` are those of its JDK class file,
     /// as dotty's `ClassfileParser` reads them: `c` has one with the parents of `c` but `Object`
     /// and `Any`, the library's members the JDK lacks hidden and all of the JDK's entered.

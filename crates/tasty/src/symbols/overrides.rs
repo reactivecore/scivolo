@@ -64,7 +64,9 @@ impl Universe {
     /// Determines whether the types of members `a` and `b` of `site` match as `info_matches`
     /// does, but as dotty compares them in `RefChecks`, after `ElimRepeated`: a repeated
     /// parameter `T*` matches `Seq[T]`, Java varargs `Array[T]`; a parameter a Java member
-    /// declares `Object` (`java`, whether `a` and `b` are Java members) matches `Any` and `Object`.
+    /// declares `Object` (`java`, whether `a` and `b` are Java members) matches `Any` and `Object`;
+    /// parameters of two Java members match by their erasures, as Java overrides (javalib's
+    /// `Map.putAll(Map[? <: K, ? <: V])` and the JDK's `Properties.putAll(Map<?, ?>)`).
     pub fn info_matches_in_refchecks(
         &mut self,
         site: TypeId,
@@ -110,6 +112,9 @@ impl Universe {
             if let Some(&(da, db)) = declared.get(k) {
                 let (ja, jb) = relaxed.java;
                 if ja && self.is_top(da) && self.is_top(y) || jb && self.is_top(db) && self.is_top(x) {
+                    return true;
+                }
+                if ja && jb && self.erase(x) == self.erase(y) {
                     return true;
                 }
             }

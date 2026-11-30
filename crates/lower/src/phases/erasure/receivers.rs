@@ -41,13 +41,14 @@ pub fn receiver_type(l: &mut Lower, sel: TNodeId, qualifier: TNodeId) -> Result<
 /// Whether the code being erased may name class `c` in a cast: a Scala class, a Java-defined
 /// `protected` class, or a Java class it may access (dotty's `isJvmAccessible`, through the
 /// prefix `c.owner.this`); a Scala-defined `java.*` class (Scala Native's javalib) counts as Java,
-/// one Scala Native defines under another name (`_Class`) is public as the JDK's.
+/// one Scala Native defines under another name (`_Class`) is public as the JDK's, an object of
+/// a public JDK class too.
 fn is_jvm_accessible(l: &mut Lower, c: SymbolId) -> bool {
     let name = l.u.full_name(c);
     let jdk = l.u.may_be_java(c) && (name.starts_with("java.") || name.starts_with("javax."));
     let java = l.u.is_java_defined(c);
     let renamed = !java && defined_name(&name).is_some();
-    if !jdk && !java || renamed || java && l.u.symbol(c).flags.has(PROTECTED) {
+    if !jdk && !java || renamed || java && l.u.symbol(c).flags.has(PROTECTED) || l.u.is_jdk_public_object(c) {
         return true;
     }
     let site = l.erasure_owner.unwrap_or(l.u.root());
