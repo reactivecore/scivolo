@@ -1,7 +1,7 @@
 //! Whether dotty types a tree with the expected type the typer adapts it to and reports a mismatch
 //! with no retry: the trees from the unit's or `typeChecks` code's root down to it are definitions,
-//! right-hand sides, blocks, branches, closure bodies, assignments to a variable by its name, or arguments of a method
-//! neither overloaded nor polymorphic whose qualifier no view may convert.
+//! right-hand sides, blocks, branches, closure bodies, assignments to a variable by its name, or
+//! arguments of a method neither overloaded nor polymorphic whose qualifier no view may convert.
 
 use super::Typer;
 use crate::ctx::Ctx;
