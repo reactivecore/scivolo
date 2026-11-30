@@ -14,7 +14,8 @@ use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
     /// Type lambda `id` of type parameters `tparams` and `body`, typed in `ctx`: its parameters
-    /// entered in a scope of their own, its type a lambda over them, bounds of lambdas for bounds.
+    /// entered in a scope of their own, not among the type parameters of the method or value
+    /// it occurs in, its type a lambda over them, bounds of lambdas for bounds.
     pub fn typed_lambda_type(&mut self, id: NodeId, tparams: List, body: NodeId, ctx: Ctx) -> TNodeId {
         let derived = self.derivations.lambda_owner(id).and_then(|d| self.syms.by_tree.get(&d)).copied();
         let type_def = self.type_def_with_rhs(id).or(derived);
@@ -36,6 +37,9 @@ impl Typer<'_> {
                 owner,
                 flags.or(f::TYPE_PARAM).to_type_flags(),
             );
+            if type_def.is_none() {
+                self.u.unenter(s);
+            }
             self.syms.by_tree.insert(p, s);
             self.syms.param_trees.insert(s, p);
             self.kind_projector_qmark(p);

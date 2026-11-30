@@ -587,4 +587,24 @@ pub const PROGRAMS: &[Program] = &[
         "superargclasses",
         "classes in super call arguments are enclosed by the constructor's class",
     ),
+    program(
+        "nextclauseoverloads",
+        "nextclauseoverloads",
+        "overloads whose first clause returns a type parameter are resolved by the next clause",
+    ),
+    program(
+        "lambdaresultoverrides",
+        "lambdaresultoverrides.Main",
+        "type lambdas in a method's types and body are no type parameters of the method",
+    ),
+    program(
+        "annotatedextractorargs",
+        "annotatedextractorargs",
+        "annotations of an extractor's type arguments are typed as expressions",
+    ),
+    program(
+        "topunionpatterns",
+        "topunionpatterns",
+        "type patterns against a union with an unbounded type parameter constrain no bound type",
+    ),
 ];
