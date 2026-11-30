@@ -56,6 +56,7 @@ mod same_run;
 mod scala2;
 mod seen;
 mod selves;
+mod string_constants;
 mod subst_approx;
 mod symbol;
 mod table;

@@ -23,6 +23,7 @@ use manifests::ManifestKind;
 use names::nme;
 use syntax::ast::constant::Constant as C;
 use syntax::ast::{NodeId, Span, Tree};
+use tasty::tags::STRINGconst;
 use tasty::{SymbolId, Type, TypeId};
 
 /// Makes one implicit argument the compiler synthesizes instead of finding it (dotty's
@@ -91,11 +92,11 @@ impl Synthesizer {
         let normalized = t.u.normalized(tpe);
         let dealiased = t.u.dealias(normalized);
         let value = match *t.u.ty(dealiased) {
-            Type::Constant(tag, bits) => of_type(tag, bits).map(|c| t.build().literal(c, at)),
-            Type::Str(s) => {
-                let s = C::String(t.u.name(s).encode_utf16().collect());
+            Type::Str(_) | Type::Constant(STRINGconst, _) => {
+                let s = C::String(t.u.str_constant(dealiased).expect("a string constant type"));
                 Some(t.build().literal(s, at))
             }
+            Type::Constant(tag, bits) => of_type(tag, bits).map(|c| t.build().literal(c, at)),
             Type::Sym(_, s) if s == t.defn.unit => Some(t.build().literal(C::Unit, at)),
             Type::Sym(_, s) if t.u.symbol(s).kind.is_term() => t.path_tree(dealiased, at, MAX_PATH_DEPTH),
             Type::This(_) => t.path_tree(dealiased, at, MAX_PATH_DEPTH),

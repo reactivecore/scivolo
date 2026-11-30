@@ -219,8 +219,10 @@ impl Printer<'_> {
             Type::Constant(tasty::tags::CLASSconst, bits) => {
                 format!("#Class:{}", self.tpe(TypeId(bits as u32), n))
             }
+            Type::Str(_) | Type::Constant(tasty::tags::STRINGconst, _) => {
+                format!("#String:{}", quote(&self.u.str_constant(t).unwrap_or_default()))
+            }
             Type::Constant(tag, bits) => constant(tag, bits),
-            Type::Str(s) => format!("#String:{}", quote(&self.u.name(s).encode_utf16().collect::<Vec<_>>())),
             Type::Var(v) => format!("?tv{}", v.0),
             Type::Skolem(_, info) => format!("?{}", self.tpe(info, n)),
             Type::Wildcard(None) => "?".into(),

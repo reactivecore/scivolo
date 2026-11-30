@@ -14,10 +14,9 @@ use crate::symbols::has;
 use rustc_hash::FxHashSet;
 use std::ops::ControlFlow;
 use syntax::ast::constant::Constant;
-use syntax::names::to_utf16;
 use tasty::tags::{
     BYTEconst, CHARconst, CLASSconst, DOUBLEconst, FALSEconst, FLOATconst, INLINE, INTconst, LAZY, LONGconst,
-    MUTABLE, SHORTconst, TRUEconst,
+    MUTABLE, SHORTconst, STRINGconst, TRUEconst,
 };
 use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 use typer::tpd::{TNodeId, Tree, Walk};
@@ -220,7 +219,7 @@ fn constant(u: &Universe, t: TypeId) -> Option<Constant> {
         Type::Constant(LONGconst, b) => Constant::Long(b),
         Type::Constant(FLOATconst, b) => Constant::Float(f32::from_bits(b as u32)),
         Type::Constant(DOUBLEconst, b) => Constant::Double(f64::from_bits(b as u64)),
-        Type::Str(s) => Constant::String(to_utf16(u.name(s)).into()),
+        Type::Str(_) | Type::Constant(STRINGconst, _) => Constant::String(u.str_constant(t)?),
         _ => return None,
     })
 }

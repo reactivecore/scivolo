@@ -48,7 +48,7 @@ impl NameTable {
             | Name::ObjectClass(u) => {
                 self.index(u);
             }
-            Name::Utf8(_) => {}
+            Name::Utf8(_) | Name::Utf16(_) => {}
         }
         let r = NameRef(self.names.len() as u32);
         self.names.push(name.clone());
@@ -91,6 +91,13 @@ impl NameTable {
             Name::Utf8(s) => {
                 buf.write_byte(tags::UTF8);
                 buf.write_utf8(s);
+                return;
+            }
+            Name::Utf16(units) => {
+                let text: String =
+                    char::decode_utf16(units.iter().copied()).map(|c| c.unwrap_or('?')).collect();
+                buf.write_byte(tags::UTF8);
+                buf.write_utf8(&text);
                 return;
             }
             Name::Signed { orig, target, params, .. } => {
@@ -149,7 +156,7 @@ impl NameTable {
                     }
                 }
             }
-            Name::Utf8(_) => {}
+            Name::Utf8(_) | Name::Utf16(_) => {}
         }
     }
 }

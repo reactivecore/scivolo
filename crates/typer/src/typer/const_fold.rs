@@ -8,7 +8,7 @@ use super::constants::of_type;
 use crate::tpd::{TNodeId, Tree as T, constant_type_of};
 use names::nme;
 use syntax::ast::constant::Constant as C;
-use tasty::tags::CLASSconst;
+use tasty::tags::{CLASSconst, STRINGconst};
 use tasty::{PRIMITIVE_VALUE_CLASSES, Type, TypeId};
 
 impl Typer<'_> {
@@ -32,7 +32,9 @@ impl Typer<'_> {
                     Some(info) if info != t => info,
                     _ => return None,
                 },
-                Type::Str(s) => return Some(C::String(self.u.name(s).encode_utf16().collect())),
+                Type::Str(_) | Type::Constant(STRINGconst, _) => {
+                    return self.u.str_constant(t).map(C::String);
+                }
                 Type::Constant(tag, bits) => return of_type(tag, bits),
                 _ => return None,
             }

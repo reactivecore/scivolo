@@ -8,6 +8,18 @@ use std::hash::BuildHasher;
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct NameId(u32);
 
+impl NameId {
+    /// Returns the index of this name, which `from_index` takes back.
+    pub fn index(self) -> u32 {
+        self.0
+    }
+
+    /// Returns the name of index `index`.
+    pub fn from_index(index: u32) -> NameId {
+        NameId(index)
+    }
+}
+
 /// The interned names, shared with forks (ADR 0147).
 #[derive(Default)]
 pub struct NameTable {
