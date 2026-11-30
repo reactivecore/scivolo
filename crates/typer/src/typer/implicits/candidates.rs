@@ -93,7 +93,7 @@ pub fn imported_implicits(t: &mut Typer<'_>, i: usize) -> Result<Vec<(Candidate,
     let Some(site) = t.import_site(qual) else { return Ok(Vec::new()) };
     let class_of_value = |t: &mut Typer<'_>| {
         let widened = t.u.widen(qual);
-        t.u.class_symbol(widened)
+        refined_class(t, widened)
     };
     let classes = match t
         .u
@@ -139,6 +139,25 @@ pub fn imported_implicits(t: &mut Typer<'_>, i: usize) -> Result<Vec<(Candidate,
         t.imported_implicits.insert(i, out.clone());
     }
     Ok(out)
+}
+
+/// The class of `tpe` under its refinements if they refine only members of it, as the type of a
+/// value of an anonymous class has them.
+fn refined_class(t: &mut Typer<'_>, mut tpe: TypeId) -> Option<SymbolId> {
+    let mut names = Vec::new();
+    loop {
+        match *t.u.ty(tpe) {
+            Type::Refined(parent, name, _) => {
+                names.push(name);
+                tpe = parent;
+            }
+            Type::Rec(_, inner) => tpe = inner,
+            _ => break,
+        }
+    }
+    let class = t.u.class_symbol(tpe)?;
+    let names: Vec<String> = names.into_iter().map(|n| t.u.name(n).to_owned()).collect();
+    names.iter().all(|n| !t.class_members(class, n).is_empty()).then_some(class)
 }
 
 /// A reference to candidate `c` at `span` from `ctx` (dotty's `tpd.ref`): an identifier, or a

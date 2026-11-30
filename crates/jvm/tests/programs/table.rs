@@ -602,4 +602,9 @@ pub const PROGRAMS: &[Program] = &[
         "latecompanionimplicits",
         "implicits a companion inherits, searched before the companion is typed",
     ),
+    program(
+        "refinedimplicitimports",
+        "refinedimplicitimports",
+        "implicits imported from a value of an anonymous class",
+    ),
 ];
