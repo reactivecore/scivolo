@@ -6,7 +6,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use syntax::source::SourceFile;
 use tasty::Universe;
-use typer::dump::{dump, library_jars};
+use typer::dump::{dump, jvm_jars, library_jars};
 
 fn typed(u: &mut Universe, path: &Path) -> String {
     let text = std::fs::read_to_string(path).expect("a test input");
@@ -61,11 +61,12 @@ fn refinement_chains_40_deep_type() {
     assert!(!typed.contains("== "), "{typed}");
 }
 
-/// Checks each input of `dir` against its `.check` file; with `jvm`, typed against the JDK as the
-/// JVM backend types.
+/// Checks each input of `dir` against its `.check` file; with `jvm`, typed against the jars and
+/// the JDK as the JVM backend types.
 fn check_all(dir: &str, jvm: bool) {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let jars = library_jars(&root.join("../../ref/libs"));
+    let libs = root.join("../../ref/libs");
+    let jars = if jvm { jvm_jars(&libs) } else { library_jars(&libs) };
     if let Some(missing) = jars.iter().find(|j| !j.exists()) {
         assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", missing.display());
         return;
