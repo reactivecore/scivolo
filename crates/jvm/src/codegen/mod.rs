@@ -11,6 +11,7 @@ mod body;
 mod callee;
 mod class;
 mod class_bytes;
+mod class_lookup;
 mod classfile_class_flags;
 mod clinit;
 mod closures;

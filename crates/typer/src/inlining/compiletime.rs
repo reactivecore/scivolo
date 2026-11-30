@@ -60,8 +60,7 @@ impl Inlining<'_> {
                 self.literal(C::Boolean(errors.is_some_and(|e| e.is_empty())), span)
             }
             ("typeCheckErrors", Some(arg), _) => match self.checked_errors(arg, owner, span)? {
-                (_, Some(errors)) if errors.is_empty() => self.no_errors(call, span)?,
-                (code, Some(errors)) => self.error_values(call, &code, &errors, span)?,
+                (code, Some(errors)) => self.error_values(&code, &errors, span)?,
                 (_, None) => return Err((span, "typeCheckErrors of code with errors it cannot list")),
             },
             ("constValue", _, Some(t)) => {
