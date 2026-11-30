@@ -592,4 +592,9 @@ pub const PROGRAMS: &[Program] = &[
         "anykindclassargs",
         "class type constructors as arguments of AnyKind-bounded type parameters",
     ),
+    program(
+        "selftypemembers",
+        "selftypemembers",
+        "type members declared both by a trait and by its self type",
+    ),
 ];

@@ -10,6 +10,7 @@ mod ahead;
 mod alias_projections;
 mod and_members;
 mod and_or_types;
+mod and_type_members;
 mod annotated;
 mod anon_classes;
 mod applied_constructor_types;

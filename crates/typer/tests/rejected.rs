@@ -2423,3 +2423,18 @@ fn wildcards_in_opaque_types_being_defined_are_not_wildcard_errors() {
     let got = outcome("object O:\n  opaque type L[X] = List[L[?]]\n");
     assert!(got.as_ref().is_err_and(|e| !e.contains("no wildcard")), "{got:?}");
 }
+
+#[test]
+fn type_members_of_a_class_and_its_self_type_merge_unless_ambiguous() {
+    let same = "trait OS { type Q <: AnyRef }\ntrait MH { self: OS =>\n  type Q <: AnyRef\n  val q: Q\n}\n";
+    let alias =
+        "trait OS { type S = String }\ntrait MH { self: OS =>\n  type S <: AnyRef\n  def s(x: S): S = x\n}\n";
+    check(&[(alias, "unsupported ambiguous reference: inherited and defined outside")], &[same]);
+}
+
+#[test]
+fn anonymous_classes_refining_type_members_their_parents_declare_apart_are_refused() {
+    let joint = "trait A1 { type U <: String }\ntrait B1 { type U <: CharSequence }
+object M:\n  def f: Unit =\n    val x = new A1 with B1 { type U = String }\n    ()\n";
+    check(&[(joint, "unsupported block type with local symbols")], &[]);
+}
