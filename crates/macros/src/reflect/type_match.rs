@@ -30,7 +30,7 @@ impl Host {
             }
             false => (self.type_of(pattern)?, Vec::new()),
         };
-        let Some(types) = bound_types(&mut self.u, scrutinee, hole, &binds) else {
+        let Some(types) = bound_types(&mut self.u, scrutinee, hole, &binds)? else {
             self.decided(false, [scrutinee, hole])?;
             return Ok(-1);
         };
