@@ -52,9 +52,10 @@ impl MirrorSynthesis {
     }
 
     /// Why sealed class `s`, selected from prefix `pre`, has no sum mirror here (dotty's
-    /// `whyNotGenericSum`): it has children, none anonymous, each an object or a class with a
-    /// mirror, and each visible from here or through `pre` unless its companion serves as the
-    /// mirror (`companion`).
+    /// `whyNotGenericSum`): it has children, none anonymous or `s` itself (the child the library
+    /// names for an anonymous or local subclass), each an object or a class with a mirror, and
+    /// each visible from here or through `pre` unless its companion serves as the mirror
+    /// (`companion`).
     pub fn why_not_sum(
         self,
         t: &mut Typer<'_>,

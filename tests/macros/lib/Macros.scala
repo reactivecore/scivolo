@@ -837,3 +837,10 @@ object InheritsInner extends HasInner, ConcreteFirst, AbstractFirst:
   def viaObject: Int = InheritsInner.first + InheritsInner.first(2) + Inner.v
   def viaBound[T <: Seq[Int]](t: T): Int = t.head
   def viaBoth(x: ConcreteFirst & AbstractFirst): Int = x.first + x.first(3)
+
+sealed trait AnonymousChild
+object AnonymousChild:
+  val instance: AnonymousChild = new AnonymousChild {}
+  def create(s: String): String = s + "!"
+  inline def make: String = ${ makeImpl }
+  def makeImpl(using Quotes): Expr[String] = Expr(create("traced"))
