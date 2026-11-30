@@ -210,7 +210,8 @@ const NOT_IN_TAIL_POSITION: &str = "it is not in tail position";
 const TARGETS_SUPERTYPE: &str = "it targets a supertype";
 
 /// Whether `fun`, with receiver `prefix`, calls a member the method overrides on a receiver of
-/// a class the method's class extends, as `super.f(x)` in `f` (dotty's `isRecursiveSuperCall`).
+/// a class the method's class extends, with the same erased signature, as `super.f(x)` in `f`
+/// (dotty's `isRecursiveSuperCall`, which runs after erasure).
 fn targets_supertype(l: &mut Lower, calls: &TailCalls, fun: TNodeId, prefix: Option<TNodeId>) -> bool {
     let (Some(called), Some(prefix)) = (l.tpd.sym(fun), prefix) else { return false };
     if called == calls.method || l.u.symbol(called).name != l.u.symbol(calls.method).name {
@@ -220,11 +221,11 @@ fn targets_supertype(l: &mut Lower, calls: &TailCalls, fun: TNodeId, prefix: Opt
         Tree::Super { .. } => true,
         _ => {
             let tpe = l.tpd.tpe(prefix);
+            let tpe = l.u.widen(tpe);
             l.u.class_symbol(tpe).is_some_and(|c| l.u.derives_from(calls.class, c))
         }
     };
-    let site = l.u.this_type(calls.class);
-    receiver && l.u.matches(site, calls.method, called)
+    receiver && l.u.erased_method(calls.method) == l.u.erased_method(called)
 }
 
 /// Whether `fun` is `Boolean`'s `||` or `&&`.

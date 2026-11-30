@@ -53,6 +53,38 @@ object O {
 }
 
 #[test]
+fn calls_in_closures_finalizers_and_lazy_vals_are_not_in_tail_position() {
+    let text = "import scala.annotation.tailrec
+object O {
+  @tailrec def byName(x: Int): Int = { def f(a: => Int) = a; f(byName(x)) }
+  @tailrec def inTry(x: Int): Int = try { if x == 0 then 0 else inTry(x - 1) } finally ()
+  @tailrec def inCatch(x: Int): Int = try { x } catch { case _: Exception => inCatch(x - 1) }
+  @tailrec def lazyV(x: Int): Int = { lazy val v = lazyV(x - 1); if x == 0 then 0 else v }
+  @tailrec def byNameArg(x: Int): Int = Option(x).getOrElse(byNameArg(x - 1))
+}";
+    let Some(errors) = errors(text) else { return };
+    assert_eq!(errors, ["Cannot rewrite recursive call: it is not in tail position"; 4]);
+}
+
+#[test]
+fn supertype_calls_compare_erased_signatures() {
+    let text = "import scala.annotation.tailrec
+class Base[T] { def g(x: T): Int = 0; def k(x: Int): Int = x }
+final class Sub extends Base[Int] {
+  @tailrec override def g(x: Int): Int = if x == 0 then 0 else super.g(x - 1)
+  @tailrec override def k(x: Int): Int = { val b = new Base[String]; if x == 0 then 0 else b.k(x - 1) }
+}";
+    let Some(errors) = errors(text) else { return };
+    assert_eq!(
+        errors,
+        [
+            "TailRec optimisation not applicable, method g contains no recursive calls",
+            "Cannot rewrite recursive call: it targets a supertype",
+        ]
+    );
+}
+
+#[test]
 fn tailrec_methods_with_tail_calls_compile() {
     let text = "import scala.annotation.tailrec
 final class C { @tailrec def count(x: Int, acc: Int): Int = if x == 0 then acc else count(x - 1, acc + 1) }
