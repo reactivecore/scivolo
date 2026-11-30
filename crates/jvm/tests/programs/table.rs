@@ -118,6 +118,11 @@ pub const PROGRAMS: &[Program] = &[
         "classes in initializers of fields made constructor locals have no enclosing method",
     ),
     program(
+        "polyusingoverloads",
+        "polyusingoverloads",
+        "overloads with a leading using clause applied to type arguments are chosen by argument count",
+    ),
+    program(
         "inlineprivateparams",
         "inlineprivateparams",
         "inline expansions skip constructor parameters of subclasses",
