@@ -1471,6 +1471,27 @@ Refusals and differences of the frontend and the lowering:
   argument of an overloaded method twice, we once; with `inline def inner(): Int =
   compiletime.error("inner")` and `inline def outer(): Int = 1 + inner()`,
   `typeCheckErrors("outer()")` is two `Error(inner,outer(),…)` in dotty, one in ours.
+- **Ambiguous given order (case 1).** An `Ambiguous given instances` error names the first two
+  candidates `searchImplicit` finds ambiguous; we try the givens of a class in declaration order.
+  dotty tries them in the order of `memberNames`, an immutable `Set` of names: insertion order up
+  to four, else a `HashSet` of names hashed by their offset in the name table, which depends on the
+  names entered before. With four givens we name the pair dotty names; with five, the file below
+  gives `given_Co_Array` and `given_Co_List` with scala-cli 3.9.0 and `given_Co_List` and
+  `given_Co_T_Int` with us, and with each `???` replaced by `new Co[...] {}` of its given's type,
+  dotty names `given_Co_List` and `given_Co_T_Int` as we do.
+
+  ```scala
+  trait Co[+A]
+  class Foo
+  class Sub extends Foo
+  object Test:
+    given [T]: Co[List[T]] = ???
+    given [T]: Co[Sub] = ???
+    given [A]: Co[Nothing] = ???
+    given [T]: Co[(T, Int)] = ???
+    given [T]: Co[Array[T]] = ???
+    val v = summon[Co[java.io.Serializable]]
+  ```
 - **Macro annotations.** Refused: arguments other than literals or in several lists; on a
   definition the typer did not type (in a quote or library inline body), arguments at all; a class
   with an outer instance or erased parameters; a result that drops the annotated definition, returns

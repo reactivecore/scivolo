@@ -42,6 +42,26 @@ impl Typer<'_> {
         }
     }
 
+    /// Whether `tree` is a closure `(x: T) => e` of a `FunctionN` type whose parameter types are
+    /// all written, which dotty types as the same function when its expected type is no function
+    /// or a single abstract method type the closure's method does not conform to.
+    pub fn is_written_closure(&mut self, tree: TNodeId) -> bool {
+        let T::Block { stats, expr } = *self.tpd.tree(tree) else { return false };
+        let (T::Closure { tpt: None, .. }, &[def]) = (self.tpd.tree(expr), self.tpd.items(stats)) else {
+            return false;
+        };
+        let T::DefDef { paramss, .. } = *self.tpd.tree(def) else { return false };
+        let params: Vec<TNodeId> =
+            self.tpd.clause_items(paramss).iter().flat_map(|&l| self.tpd.items(l)).copied().collect();
+        let written = params.iter().all(|&p| {
+            let T::ValDef { tpt, .. } = *self.tpd.tree(p) else { return false };
+            let span = self.tpd.span(tpt);
+            !span.is_synthetic() && span.start() < span.end()
+        });
+        let tpe = self.tpd.tpe(tree);
+        written && self.types().is_function_type(tpe)
+    }
+
     /// Whether reference `tree` to `s`, not an inline method and of a settled type, finds no other
     /// term or type member, as `s` is, of that name in its prefix's class or else its owner, or `s`
     /// is local or top-level.
