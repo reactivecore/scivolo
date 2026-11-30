@@ -104,10 +104,14 @@ impl Gen<'_, '_> {
         decls.filter(|&d| self.l.u.symbol(d).kind == Kind::Class && !self.is_local_class(d)).collect()
     }
 
-    /// The class or package lexically enclosing class `c` before local classes were lifted.
+    /// The class or package lexically enclosing class `c` before local classes were lifted; for a
+    /// class in a super call argument, the class of that constructor.
     fn enclosing_class_of(&self, c: SymbolId) -> SymbolId {
         let mut s = self.l.original_owner(c).expect("a class's owner");
         while !matches!(self.l.u.symbol(s).kind, Kind::Class | Kind::Package) {
+            if let Some(ctor) = self.l.super_arg_constructor(s) {
+                return self.l.u.symbol(ctor).owner.expect("a constructor's class");
+            }
             s = self.l.original_owner(s).expect("a term's owner");
         }
         s

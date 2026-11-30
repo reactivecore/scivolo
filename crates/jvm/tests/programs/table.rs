@@ -24,6 +24,7 @@ pub const ALONE: &[&str] = &[
     "privateobjects",
     "singletonbounds",
     "superaccessors",
+    "superargclasses",
     // #331: `typeCheckErrors` of an unresolved name inside a package is refused.
     "typecheckerrors",
     // #332: refused in a unit with other files, `jdkonlymembers` beside `hkarraynew` (its
@@ -580,5 +581,10 @@ pub const PROGRAMS: &[Program] = &[
         "localclassnames",
         "localclassnames",
         "local classes in anonymous classes keep their simple names",
+    ),
+    program(
+        "superargclasses",
+        "superargclasses",
+        "classes in super call arguments are enclosed by the constructor's class",
     ),
 ];
