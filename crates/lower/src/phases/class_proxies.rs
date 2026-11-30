@@ -49,6 +49,7 @@ pub fn add_proxies(
                 redirect(l, stat, &free.in_methods, fields, Some(class))
             }
             Tree::TypeDef { .. } => {}
+            Tree::DefDef { .. } if l.tpd.sym(stat).is_some_and(|s| l.u.is_constructor(s)) => {}
             _ => redirect(l, stat, &free.values, params, None),
         }
         super::nested_reads::redirect(l, stat, class, (&free.in_methods, fields), nested)?;

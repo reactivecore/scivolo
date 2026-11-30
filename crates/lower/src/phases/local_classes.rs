@@ -8,6 +8,7 @@ use super::class_moves::{Placement, lift};
 use super::class_proxies::add_proxies;
 use super::dependencies::{Dependencies, dependencies};
 use super::lift_names::{Caller, LocalClass, Pending, merged};
+use super::local_ctors::{make_params, secondaries};
 use super::local_free::{Local, enclosing_class, free_values, is_local, is_term, lifted_into, within};
 use super::local_lift::{constructor_calls, pass_values};
 use super::local_proxies::{
@@ -42,7 +43,9 @@ pub fn transform(l: &mut Lower, root: TNodeId, classes: &[TNodeId]) -> Result<Pe
         };
         let outer = enclosing_class(l, owner);
         let mut free = free_values(l, td, class, outer)?;
-        free.values = values.iter().copied().filter(|&v| !member || !within(l, v, class)).collect();
+        let keep = |v: SymbolId| !member || !within(l, v, class);
+        free.values = values.iter().copied().filter(|&v| keep(v)).collect();
+        let secondaries = secondaries(l, td, &deps, keep);
         free.in_methods = deps.of(class).to_vec();
         if free.values.iter().any(|&v| has(l.u, v, MUTABLE) && !l.tail_locals.contains(&v)) {
             return unsupported(l.tpd.span(td), "local classes capturing variables");
@@ -56,12 +59,15 @@ pub fn transform(l: &mut Lower, root: TNodeId, classes: &[TNodeId]) -> Result<Pe
         let in_trait = l.u.is_trait(outer) && is_local(l, outer) && uses_outside(l, &deps, class, outer);
         let js = l.backend == crate::Backend::Js;
         let named_in = if in_trait || js { outer } else { lifted_into(l, outer) };
-        locals.push(Local { td, class, named_in, free });
+        locals.push(Local { td, class, named_in, free, secondaries });
     }
     let order = definition_order(l, &locals);
     let mut pending = Pending::default();
     pending.tree_order = super::tree_order::tree_order(l, root);
     let proxies = make_proxies(l, &locals, &mut pending);
+    for c in &mut locals {
+        make_params(l, &mut c.secondaries, &mut pending);
+    }
     let calls = if locals.is_empty() { FxHashMap::default() } else { constructor_calls(l, root) };
     for (c, (fields, _)) in locals.iter().zip(&proxies) {
         let calls = calls.get(&c.class).map_or(&[][..], Vec::as_slice);
@@ -77,9 +83,14 @@ pub fn transform(l: &mut Lower, root: TNodeId, classes: &[TNodeId]) -> Result<Pe
     let js = l.backend == crate::Backend::Js;
     let val_defs = if in_methods || js { val_def_spans(l, root) } else { FxHashMap::default() };
     let mut placement = None;
-    for (Local { td, class, named_in, free, .. }, (fields, params)) in locals.into_iter().zip(proxies) {
+    for (Local { td, class, named_in, free, secondaries }, (fields, params)) in
+        locals.into_iter().zip(proxies)
+    {
         let spans: Vec<Span> = free.in_methods.iter().map(|&v| definition_span(l, &val_defs, v)).collect();
         if !l.u.is_trait(class) {
+            let primary = (constructor(l, td), &free.values[..]);
+            let at = |l: &mut Lower, v| definition_span(l, &val_defs, v);
+            super::local_ctors::add_params(l, class, &secondaries, primary, at)?;
             add_proxies(l, td, class, &free, (&fields, &params), (&spans, &mut nested))?;
             if js {
                 let param_spans: Vec<Span> =

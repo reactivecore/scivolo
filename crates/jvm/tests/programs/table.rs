@@ -551,4 +551,9 @@ pub const PROGRAMS: &[Program] = &[
         "Nestedobjecttests",
         "type tests and patterns of the singleton types of objects nested in classes",
     ),
+    program(
+        "localctors",
+        "localctors",
+        "secondary constructors of local classes capturing values, calling local methods, hoisted arguments",
+    ),
 ];

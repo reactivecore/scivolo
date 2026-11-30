@@ -146,6 +146,9 @@ pub struct Lower<'a> {
     /// The constructor parameter of each lifted local class standing for a value it captures,
     /// by class and value.
     captured_params: FxHashMap<(SymbolId, SymbolId), SymbolId>,
+    /// The parameter of each secondary constructor of a lifted local class standing for a value
+    /// it captures, by constructor and value.
+    secondary_params: FxHashMap<(SymbolId, SymbolId), SymbolId>,
     /// The methods of local traits taking the local values they use first: each one's type
     /// before, and the values with the parameters standing for them.
     trait_methods: FxHashMap<SymbolId, (tasty::TypeId, Vec<(SymbolId, SymbolId)>)>,
@@ -435,6 +438,7 @@ impl<'a> Lower<'a> {
             proxies: Vec::new(),
             captured_fields: FxHashMap::default(),
             captured_params: FxHashMap::default(),
+            secondary_params: FxHashMap::default(),
             context_results: FxHashMap::default(),
             trait_methods: FxHashMap::default(),
             trait_forwards: FxHashMap::default(),
@@ -540,12 +544,13 @@ impl<'a> Lower<'a> {
 
     /// Whether `p` is a parameter of a lifted local class's constructor taking a captured value.
     pub fn is_captured_param(&self, p: SymbolId) -> bool {
-        self.captured_params.values().any(|&q| q == p)
+        self.captured_params.values().chain(self.secondary_params.values()).any(|&q| q == p)
     }
 
     /// Counts the parameters of constructor `ctor` of a lifted local class taking captured values.
     pub fn captured_param_count(&self, ctor: SymbolId) -> usize {
-        self.captured_params.values().filter(|&&p| self.u.symbol(p).owner == Some(ctor)).count()
+        let params = self.captured_params.values().chain(self.secondary_params.values());
+        params.filter(|&&p| self.u.symbol(p).owner == Some(ctor)).count()
     }
 
     /// Whether `m` is the accessor of the outer instance `ExplicitOuter` made.
