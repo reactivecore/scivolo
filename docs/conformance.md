@@ -7,8 +7,8 @@ frontend, the JVM and the Scala.js backends.
 
 ```sh
 just fetch-libs                # once: Scala Native jars into ref/libs
-scripts/sn-tests.sh all        # compile unit-tests (shared + native, JDK ≤ 17) with the JUnit
-                               # plugin into tmp/sn-tests/nir; needs ref/scala-native at v0.5.13
+scripts/sn-tests.sh all        # compile unit-tests (shared + native, Scala 3.9, JDK 21) with the
+                               # JUnit plugin into tmp/sn-tests/nir; needs ref/scala-native at v0.5.13
 scripts/sn-report.sh           # run them in the VM by group, print the table below
 scripts/sn-run.sh Name -Other  # run test classes whose name contains `Name`, except `Other`
 just ci-suite                  # all of it from scratch, as CI runs it on main (macOS arm64,
@@ -24,22 +24,30 @@ where their resource files are.
 
 | Group | Passed | Failed | Skipped |
 |---|---:|---:|---:|
-| language (`scala.*`) | 237 | 0 | 1 |
-| scala.scalanative | 737 | 1 | 0 |
-| java.lang | 400 | 1 | 9 |
-| java.io | 247 | 0 | 0 |
-| java.net | 107 | 0 | 1 |
-| java.math | 780 | 0 | 0 |
-| java.nio | 2634 | 0 | 1 |
-| java.util | 2651 | 1 | 2 |
-| java.util.concurrent | 2934 | 0 | 6 |
+| language (`scala.*`) | 241 | 0 | 1 |
+| scala.scalanative | 818 | 10 | 18 |
+| java.lang | 586 | 2 | 3 |
+| java.io | 283 | 0 | 0 |
+| java.net | 122 | 0 | 4 |
+| java.math | 778 | 0 | 0 |
+| java.nio | 2747 | 0 | 4 |
+| java.util | 3295 | 2 | 12 |
+| java.util.concurrent | 3310 | 0 | 6 |
 | niobuffer | 546 | 0 | 0 |
-| posixlib | 61 | 0 | 1 |
-| runtime | 2 | 0 | 0 |
-| **total** | **11336** | **3** | **21** |
+| posixlib | 65 | 0 | 1 |
+| runtime | 29 | 0 | 0 |
+| java.lang.invoke | 10010 | 0 | 0 |
+| other | 54 | 0 | 0 |
+| SelfSentSignalTest (#481) | 0 | 0 | 1 |
+| **total** | **22884** | **14** | **50** |
 
-Counts are test methods, from macOS. Linux fails the same tests. It skips four more: the
-read-only-file cases, because the CI container runs as root.
+Counts are test methods of Scala Native 0.5.13's unit tests for Scala 3.9 and JDK 21, from macOS.
+`other` holds the test classes outside the named packages. Linux fails the same tests. It skips
+four more: the read-only-file cases, because the CI container runs as root.
+
+`scripts/sn-tests.sh` leaves out `native/src/test/scala-3.9+` (`SafeZoneTest`, 10 tests): it needs
+the `SafeZone` object of nativelib's `scala-3.9+` sources, which the published nativelib jar,
+built with Scala 3.3, lacks.
 
 With the scalalib jar `just lib-jar scalalib` builds in place of the published one
 (`just lib-jar-report scalalib`), every test passes, fails and skips as above. That jar holds
@@ -72,6 +80,9 @@ instead of the run.
   libunwind, which the VM does not link.
 - **Reachability fence.** `ReachabilityFenceTestOnJDK9.keepsReferentReachableUntilTheFence`
   sees its weak reference not enqueued after the fence and a collection (#479).
+- **Continuations and virtual threads.** The VM has no continuations: `LinktimeInfo`'s
+  `isContinuationsSupported` and `isMultiShotContinuationsSupported` are false, so the
+  continuation tests take their unsupported path and the virtual-thread tests are skipped.
 - **Self-sent faults.** On Linux, `SelfSentSignalTest.survivesSelfSentSegv`'s `raise(SIGSEGV)`
   ends the VM, which has no fault handler that returns on a self-sent signal (#481). The test is
   a known failure in `scripts/sn-report.sh`: it runs alone in its own row, outside the
