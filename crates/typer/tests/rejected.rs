@@ -2046,6 +2046,31 @@ fn closures_of_written_parameter_types_that_do_not_conform_are_e007_errors() {
 }
 
 #[test]
+fn mismatches_showing_values_or_objects_dotty_prints_otherwise_are_refused() {
+    let refused = "unsupported adaptation";
+    check(
+        &[
+            ("object C10 { def n: Option[Nil.type] = ???; val h: String = n }\n", refused),
+            ("object C10 { val f: String = () => Nil }\n", refused),
+            ("object C10 { def q(x: Nil.type): String = x }\n", refused),
+            (
+                "class Foo\nobject T { val e1 = new Foo; def m(x: List[e1.type]): List[String] = x }\n",
+                refused,
+            ),
+            (
+                "object C10 { def w(k: (Int, None.type)): Int = k }\n",
+                "Found:    (k : (Int, None.type))\nRequired: Int",
+            ),
+            (
+                "object C10 { object In; def u(k: Option[In.type]): Int = k }\n",
+                "Found:    (k : Option[C10.In.type])\nRequired: Int",
+            ),
+        ],
+        &[],
+    );
+}
+
+#[test]
 fn mismatches_of_null_ascriptions_and_abstract_expected_types_are_e007_errors() {
     let unspecific = "\nNote that implicit conversions were not tried because the result of an implicit conversion\n\
                       must be more specific than";

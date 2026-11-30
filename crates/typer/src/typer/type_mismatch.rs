@@ -67,7 +67,11 @@ impl Typer<'_> {
         pt: TypeId,
         method_params: bool,
     ) -> Option<(String, String)> {
-        if !self.distinct_names(&[found, widened, pt]) || self.mentions_bounded_param(&[found, widened, pt]) {
+        if !self.distinct_names(&[found, widened, pt])
+            || self.mentions_bounded_param(&[found, widened, pt])
+            || !self.singletons_shown_as_dotty(&[found, widened, pt])
+            || widened != found && !self.singleton_shown_as_dotty(widened)
+        {
             return None;
         }
         let found_text = self.found_text(found).unwrap_or_else(|| self.shown_found(found, widened));

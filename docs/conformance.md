@@ -1475,10 +1475,10 @@ Refusals and differences of the frontend and the lowering:
   candidates `searchImplicit` finds ambiguous; we try the givens of a class in declaration order.
   dotty tries them in the order of `memberNames`, an immutable `Set` of names: insertion order up
   to four, else a `HashSet` of names hashed by their offset in the name table, which depends on the
-  names entered before. With four givens we name the pair dotty names; with five, the file below
-  gives `given_Co_Array` and `given_Co_List` with scala-cli 3.9.0 and `given_Co_List` and
-  `given_Co_T_Int` with us, and with each `???` replaced by `new Co[...] {}` of its given's type,
-  dotty names `given_Co_List` and `given_Co_T_Int` as we do.
+  names entered before (`SimpleName.hashCode` is its `start`). With four givens we name the pair
+  dotty names; with five, `scala-cli compile --server=false -S 3.9.0` of the file below names
+  `given_Co_Array` and `given_Co_T_Int`, also with each `???` replaced by `new Co[...] {}` of its
+  given's type, and `just typer-dump` names `given_Co_List` and `given_Co_T_Int`.
 
   ```scala
   trait Co[+A]
