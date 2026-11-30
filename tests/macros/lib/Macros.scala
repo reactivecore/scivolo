@@ -854,3 +854,16 @@ object AnonymousChild:
   def create(s: String): String = s + "!"
   inline def make: String = ${ makeImpl }
   def makeImpl(using Quotes): Expr[String] = Expr(create("traced"))
+
+object TypeIdentity:
+  inline def probe[T]: String = ${ probeImpl[T] }
+  def probeImpl[T: Type](using Quotes): Expr[String] =
+    import quotes.reflect.*
+    def identical(a: TypeRepr, b: TypeRepr) = a.asInstanceOf[AnyRef] eq b.asInstanceOf[AnyRef]
+    val t = TypeRepr.of[T]
+    val i = TypeRepr.of[Int]
+    val l = TypeRepr.of[List[Int]]
+    val back = i.asType match { case '[x] => identical(TypeRepr.of[x], i) }
+    val ofInt = identical(i, TypeRepr.of[Int])
+    val ofList = identical(l, TypeRepr.of[List[Int]])
+    Expr(s"$ofInt ${identical(i.dealias, i)} $ofList $back ${identical(t, i)}")

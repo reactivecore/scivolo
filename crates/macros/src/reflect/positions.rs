@@ -31,6 +31,12 @@ impl Host {
         Ok(self.add_type_apart(t) as i32)
     }
 
+    /// `TypeRepr.of` of type number `n`: the number its type has without the span of a type tree.
+    pub fn type_repr(&mut self, n: i32) -> Fallible<i32> {
+        let t = self.type_shape_of(n as u32)?;
+        Ok(self.add_type(t) as i32)
+    }
+
     /// The lines and columns of offsets `start` and `end` of source file `file`, and the code
     /// between them.
     pub fn position(&self, file: i32, start: i32, end: i32) -> Answer {
