@@ -23,29 +23,30 @@ impl Typer<'_> {
             return self.partial_function_of(param, result).map(Some);
         }
 
-        if !self.constrain_by_method(parent, params, result)? {
+        let defined = self.is_fully_defined(parent);
+        if !self.constrain_by_method(parent, params, (!defined).then_some(result))? {
             return Ok(None);
         }
-        if self.is_fully_defined(parent) {
+        if defined {
             return Ok(Some(parent));
         }
         self.fully_defined_as(parent, true).map(Some)
     }
 
-    /// Checks whether a closure of parameter types `params` and result `result` implements the
-    /// single abstract method of `parent`, constraining its type variables, as `T <: A` for
-    /// `(_: A).n` against `ToIntFunction[T]` (dotty's `mt <:< samMeth` in `typedClosure`); the
-    /// constraint unchanged if not.
+    /// Checks whether a closure of parameter types `params` and result `result`, if given,
+    /// implements the single abstract method of `parent`, constraining its type variables, as
+    /// `T <: A` for `(_: A).n` against `ToIntFunction[T]` (dotty's `mt <:< samMeth` in
+    /// `typedClosure`); the constraint unchanged if not.
     fn constrain_by_method(
         &mut self,
         parent: TypeId,
         params: &[TypeId],
-        result: TypeId,
+        result: Option<TypeId>,
     ) -> Result<bool, &'static str> {
         let Some(sam) = self.sam_shape(parent, params.len())? else { return Ok(true) };
         let before = self.constraint.attempt();
         let fits = sam.params.iter().zip(params).all(|(&formal, &p)| self.conforms(formal, p))
-            && self.conforms(result, sam.result);
+            && result.is_none_or(|r| self.conforms(r, sam.result));
         if !fits {
             self.constraint.abandon(before);
         }

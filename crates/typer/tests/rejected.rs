@@ -1918,6 +1918,7 @@ fn closures_whose_method_does_not_conform_to_a_single_abstract_method_are_not_ty
             &format!(
                 "{classes}val c: java.util.Comparator[A] = java.util.Comparator.comparingInt((_: A).n)\n"
             ),
+            "def test[S, T](using scala.reflect.TypeTest[S, T]): Unit = ()\ndef g = test[Any, Some[Int]]\n",
         ],
     );
 }
