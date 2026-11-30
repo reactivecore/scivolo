@@ -111,12 +111,7 @@ impl Gen<'_, '_> {
                     forwarder_class = (!class.methods.is_empty()).then_some(class);
                 }
                 true => {}
-                false => {
-                    let companion = self.l.u.companion_module(sym).and_then(|m| self.l.u.module_class(m));
-                    if let Some(c) = companion {
-                        methods.extend(self.gen_forwarders(c, pos)?);
-                    }
-                }
+                false => methods.extend(self.gen_companion_forwarders(sym, pos)?),
             }
         }
         let superclass = self.superclass(sym);
@@ -138,10 +133,8 @@ impl Gen<'_, '_> {
     ) -> Result<ClassDef> {
         let name = self.class_ident(sym, pos)?;
         let original_name = self.original_class_name(sym);
-        if self.is_forwarder_candidate(sym)
-            && let Some(c) = self.l.u.companion_module(sym).and_then(|m| self.l.u.module_class(m))
-        {
-            methods.extend(self.gen_forwarders(c, pos)?);
+        if self.is_forwarder_candidate(sym) {
+            methods.extend(self.gen_companion_forwarders(sym, pos)?);
         }
         let mut class = self.plain_class(name, original_name, methods, pos)?;
         class.kind = ClassKind::Interface;
