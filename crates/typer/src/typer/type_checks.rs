@@ -64,10 +64,10 @@ impl Typer<'_> {
         self.u.set_owner(dummy, ctx.owner);
         self.u.set_info(dummy, tasty::ANY);
         let (mark, erasure_mark) = (self.diags.items.len(), self.erasure_diags.items.len());
-        let (expansion_mark, self_mark) = (self.expansion_errors.len(), self.parent_self_errors.len());
+        let (expansion_mark, self_mark) = (self.expansion_errors.len(), self.refchecks_errors.len());
         let outer = (self.unsupported.take(), self.checked_code.replace((block, None)));
         let typed = self.typed(block, Pt::Any, ctx.with_owner(dummy));
-        self.report_parent_self_errors_since(self_mark, mark);
+        self.report_refchecks_errors_since(self_mark, mark);
         let first_refusal = std::mem::replace(&mut self.checked_code, outer.1).and_then(|(_, n)| n);
         let refused = std::mem::replace(&mut self.unsupported, outer.0);
         let end = first_refusal.unwrap_or(self.diags.items.len()).max(mark);

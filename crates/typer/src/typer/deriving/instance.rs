@@ -37,7 +37,7 @@ impl Deriver {
             return None;
         }
         let Some(tc_type) = underlying_class_ref(t, original, CLASS_REF_DEPTH) else {
-            let shown = t.types().show_type(original);
+            let shown = t.u.show_user(original);
             t.error(d, format!("{shown} is not a class type"));
             return None;
         };

@@ -55,7 +55,7 @@ impl Units {
         }
         let expanded = (!self.typer_only).then(|| self.expand(&mut typer, (typed, files), &mut pickles));
         if !typer.diags.has_errors() {
-            typer.report_parent_self_errors();
+            typer.report_refchecks_errors();
         }
         if let Some(root) = self.kept_root(&mut typer, typed, files) {
             typer.check_macro_annotated();

@@ -22,7 +22,8 @@ pub fn is_final_for_override(t: &Typer<'_>, m: SymbolId) -> bool {
 
 /// Reports declaration `d` of a class, seen from `site`, overriding final member `m` (dotty's
 /// `checkOverride` case (1.2), `cannot override final member`), as for
-/// `class A { override def wait(): Unit = () }`; at the name of `d`'s definition, else at `span`.
+/// `class A { override def wait(): Unit = () }`; at the name of `d`'s definition, else at `span`;
+/// noted for `report_refchecks_errors`.
 pub fn report_final_override(t: &mut Typer<'_>, site: TypeId, (d, m): (SymbolId, SymbolId), span: Span) {
     let shown = |t: &mut Typer<'_>, s: SymbolId| {
         if t.u.symbol(s).flags.has(OBJECT) {
@@ -48,7 +49,7 @@ pub fn report_final_override(t: &mut Typer<'_>, site: TypeId, (d, m): (SymbolId,
         Span::new(point, point, point)
     });
     let id = MessageId { code: OVERRIDE_ERROR, kind: "Declaration", explained: false };
-    t.error_at(at, Message { text, id: Some(id) });
+    t.refchecks_errors.push((at, Message { text, id: Some(id) }));
 }
 
 /// Why member `d` may not override member `m` of a base class, if it may not: `m` is an

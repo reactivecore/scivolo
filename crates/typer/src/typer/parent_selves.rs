@@ -9,7 +9,7 @@ use tasty::{SymbolId, Type};
 
 impl Typer<'_> {
     /// Notes an error at `at` if the self type of class `cls` does not conform to a parent's
-    /// given self type seen from `cls`, reported by `report_parent_self_errors`; refuses the class
+    /// given self type seen from `cls`, reported by `report_refchecks_errors`; refuses the class
     /// if that type still mentions the parent's `this` or type members (dotty's
     /// `checkSelfAgainstParents`).
     pub fn check_parent_selves(&mut self, cls: SymbolId, at: Span) -> Result<(), &'static str> {
@@ -47,28 +47,9 @@ impl Typer<'_> {
                 let (own_s, s) = (self.u.show_user(own), self.u.show_user(s));
                 let (c, p) = (self.syms.described(self.u, cls), self.syms.described(self.u, pc));
                 let msg = super::errors::illegal_self_inheritance(&own_s, &c, &s, &p);
-                self.parent_self_errors.push((at, msg));
+                self.refchecks_errors.push((at, msg));
             }
         }
         Ok(())
-    }
-
-    /// Reports the errors `check_parent_selves` noted.
-    pub fn report_parent_self_errors(&mut self) {
-        for (at, msg) in std::mem::take(&mut self.parent_self_errors) {
-            self.error_at(at, msg);
-        }
-    }
-
-    /// Takes the errors `check_parent_selves` noted from the `noted`-th on, and reports them if no
-    /// error was reported from diagnostic `reported` on, as after typing the code of `typeChecks`.
-    pub fn report_parent_self_errors_since(&mut self, noted: usize, reported: usize) {
-        let noted: Vec<_> = self.parent_self_errors.drain(noted..).collect();
-        if self.diags.items[reported..].iter().any(|d| d.level == syntax::diag::Level::Error) {
-            return;
-        }
-        for (at, msg) in noted {
-            self.error_at(at, msg);
-        }
     }
 }
