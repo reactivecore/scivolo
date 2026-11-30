@@ -87,6 +87,14 @@ const CASES: &[(&str, &str)] = &[
          object O { def f(m: M) = m.asInstanceOf[N] }",
         "casts between value classes",
     ),
+    (
+        "class A { object B; class C { def f(x: Any) = x.isInstanceOf[B.type] } }",
+        "type tests of paths through an enclosing instance",
+    ),
+    (
+        "class A { val v: AnyRef = \"\"; class C { def f(x: Any) = x.isInstanceOf[v.type] } }",
+        "type tests of paths through an enclosing instance",
+    ),
     ("object O { def f: Tuple.Head[EmptyTuple] = ??? }", "ground match types in type trees"),
     (
         "object O { def f(k: Int) = { trait T { lazy val v = k }; new T {}.v } }",

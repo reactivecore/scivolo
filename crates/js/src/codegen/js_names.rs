@@ -66,6 +66,7 @@ impl Gen<'_, '_> {
 
     /// Builds the tree of JS name `name` (dotty's `genExpr(JSName)`, `genComputedJSName`): a
     /// string, or the call of the getter of a `js.Symbol` on its object, a JS call of a JS object's.
+    /// Refuses a `js.Symbol` that is no member of its object.
     pub fn js_name_tree(&mut self, name: &JsName, pos: &Position) -> Result<Tree> {
         let symbol = match name {
             JsName::Literal(name) => {
@@ -74,6 +75,9 @@ impl Gen<'_, '_> {
             JsName::Computed(symbol) => *symbol,
         };
         let owner = self.l.u.symbol(symbol).owner.expect("a js.Symbol's object");
+        if !self.l.u.is_module_class(owner) && !self.l.u.is_module(owner) {
+            return unsupported(Span::NONE, "a @JSName of a js.Symbol local to an object's constructor");
+        }
         if self.is_js_type(owner) {
             return self.gen_js_object_member(symbol, owner, pos);
         }
@@ -82,12 +86,11 @@ impl Gen<'_, '_> {
     }
 
     /// Calls `js.Symbol` getter `getter` of JS object class `owner` (dotty's JS cases of
-    /// `genComputedJSName`): on the object with it first where it is a private member of a
-    /// non-native object, else as its calling convention says.
+    /// `genComputedJSName`) as its calling convention says. Refuses a private member of a
+    /// non-native object.
     fn gen_js_object_member(&mut self, getter: SymbolId, owner: SymbolId, pos: &Position) -> Result<Tree> {
         if self.is_non_native_js_class(owner) && !self.is_js_exposed(getter) {
-            let module = self.load_module(owner, pos.clone())?;
-            return self.apply_static(getter, vec![module], pos);
+            return unsupported(Span::NONE, "a @JSName of a private js.Symbol of a JS object");
         }
 
         let receiver = match self.is_global_scope(owner) {
