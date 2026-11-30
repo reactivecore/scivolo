@@ -1,4 +1,4 @@
-//! The NIR of casts, equality, switches and other expressions, as Scala Native 0.5.12 generates
+//! The NIR of casts, equality, switches and other expressions, as Scala Native 0.5.13 generates
 //! it for the same snippets.
 
 mod snippet;

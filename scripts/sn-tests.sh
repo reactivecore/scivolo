@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Compiles Scala Native's shared unit tests (ref/scala-native) with its JUnit plugin plus
 # tests/junit/*.scala into NIR under tmp/sn-tests/nir, and copies the JUnit runtime jars
-# into ref/libs. Usage: scripts/sn-tests.sh [test dirs relative to unit-tests/shared/src/test/scala]
+# into ref/libs. Usage: scripts/sn-tests.sh [all | test dirs relative to unit-tests/shared/src/test/scala]
+# `all` compiles every test directory of Scala Native's build, each into its own directory of src.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 tests=$root/ref/scala-native/unit-tests
@@ -11,22 +12,49 @@ suffix=$([ "$(uname)" = Darwin ] && echo dylib || echo so)
 # The test natives call the runtime's (`scalanative_GC_collect`), bound when the VM loads them.
 undefined=$([ "$(uname)" = Darwin ] && echo "-undefined dynamic_lookup" || true)
 
+# The JDK the tests are compiled against: the reference JDK of docs/conformance.md.
+jdk=21
+scala_minor=9
+
+# Prints the test directories Scala Native 0.5.13's build compiles for Scala 3.$scala_minor on JDK
+# $jdk, from `shared/src/test` and `native/src/test`: `MultiScalaProject.sharedSourceDirsForConfig`
+# (`scala`, `scala-3`, `scala-2.13+`, `scala-3.9+`) and `Settings.javaVersionSharedTestSources`
+# (`require-scalaV`, `require-jdkN`, `require-scalaV-jdkN` for N in 9..$jdk).
+test_dirs() {
+  local base d n v
+  local versions=(3)
+  for ((v = 0; v <= scala_minor; v++)); do versions+=("3.$v"); done
+  for base in "$tests/shared/src/test" "$tests/native/src/test"; do
+    for d in scala scala-3 scala-2.13+ scala-3.9+; do echo "$base/$d"; done
+    for ((n = 9; n <= jdk; n++)); do
+      for v in "${versions[@]}"; do
+        echo "$base/require-scala$v"
+        echo "$base/require-jdk$n"
+        echo "$base/require-scala$v-jdk$n"
+      done
+    done
+  done | awk '!seen[$0]++' | while read -r d; do [ -d "$d" ] && [ "$d" != "$left_out" ] && echo "$d"; done
+}
+# Its SafeZone tests need nativelib's `scala-3.9+` SafeZone; the published nativelib jar, built
+# with Scala 3.3, holds the `scala-pre-3.9` stub without the `SafeZone` object.
+left_out=$tests/native/src/test/scala-3.9+
+
 rm -rf "$work/src" "$work/nir"
 mkdir -p "$work/src" "$work/nir"
 if [ "${dirs[0]}" = all ]; then
-  for d in scala scala-3 scala-2.13+ require-jdk9 require-jdk10 require-jdk11 require-jdk12 require-jdk14 \
-    require-jdk15 require-jdk16 require-jdk17 require-scala3-jdk9 require-scala3-jdk10 \
-    require-scala3-jdk12 require-scala3-jdk17 require-scala3.2 require-scala3.4; do
-    cp -R "$tests/shared/src/test/$d/." "$work/src/"
+  # Out of a directory named `test`, which scala-cli would compile as test sources.
+  for d in $(test_dirs); do
+    to=$work/src/$(basename "$(dirname "$(dirname "$(dirname "$d")")")")-$(basename "$d")
+    mkdir -p "$to"
+    cp -R "$d/." "$to/"
   done
-  cp -R "$tests/native/src/test/scala/." "$work/src/"
   cp "$tests"/native/src/test/resources/scala-native/*.c "$work/src/"
   # shellcheck disable=SC2086
   cc -shared -fPIC -w $undefined -o "$work/libsntest.$suffix" "$tests"/native/src/test/resources/scala-native/*.c
   for t in $(find "$work/src" -name '*.scala.template'); do
     out=${t%.template}
     cp "$t" "$out"
-    for v in 9 10 11 12 13 14 15 16 17; do
+    for ((v = 9; v <= jdk; v++)); do
       sed -i.bak -e "s|/\* >>REQUIRE-JDK-$v||g" -e "s|<<REQUIRE-JDK-$v \*/||g" "$out"
     done
     rm -f "$out.bak" "$t"
@@ -46,7 +74,7 @@ cp "$root"/tests/junit/*.scala "$work/src/"
 
 cd "$work"
 sn=0.5.13
-opts=(--power --native --native-version "$sn" -S 3.9.0
+opts=(--power --native --native-version "$sn" -S "3.$scala_minor.0" --jvm "$jdk"
   --dep "org.scala-native::junit-runtime::$sn"
   --compiler-plugin "org.scala-native:::junit-plugin:$sn")
 [ -n "${CI:-}" ] && opts+=(--server=false)
