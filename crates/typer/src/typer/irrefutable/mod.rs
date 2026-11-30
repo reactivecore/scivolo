@@ -57,7 +57,7 @@ impl Typer<'_> {
                     "refutable pattern in a generator"
                 });
             }
-            warnings::warn_refutable(self, reason, sel, pat_def);
+            warnings::warn_refutable(self, reason, sel, pat_def)?;
         }
 
         let annot =

@@ -2001,6 +2001,42 @@ fn refutable_patterns_of_generators_without_case() {
     check(&[(&refutable, error)], &[&with_case]);
 }
 
+/// The scrutinee of a generator's refutable pattern is shown as dotty's message shows it,
+/// `(x$1 : Option[?])`, each text from a single-file dotty 3.9.0 run; a type `show_user` may show
+/// otherwise is refused: a bounded wildcard, `scala.collection.mutable.Buffer` (shown without
+/// `scala.`), a class of an object in a package, `scala.collection.immutable.Nil.type`.
+#[test]
+fn refutable_generator_patterns_show_the_scrutinee_as_dotty() {
+    let program = |prefix: &str, elem: &str| {
+        format!(
+            "{prefix}object T:\n  type Opt = Option[Int]\n  val ys: List[{elem}] = ???\n  def run(): Unit = for none @ None <- ys do ()\n"
+        )
+    };
+    let error = |shown: &str| {
+        format!(
+            "pattern's type None.type does not match the right hand side expression's type (x$1 : {shown})\n\n\
+             If the narrowing is intentional, this can be communicated by adding the `case` keyword before \
+             the full pattern,\nwhich will result in a filtering for expression (using `withFilter`)."
+        )
+    };
+    let shown = [
+        (program("", "Option[?]"), error("Option[?]")),
+        (program("", "Option[java.util.List[?]]"), error("Option[java.util.List[?]]")),
+        (program("", "Opt"), error("T.Opt")),
+    ];
+    let refused = "unsupported refutable pattern of a type shown otherwise".to_owned();
+    let in_object = "package p\nobject O:\n  class K\n";
+    let refused = [
+        (program("", "Option[? <: AnyRef]"), refused.clone()),
+        (program("", "Option[scala.collection.mutable.Buffer[Int]]"), refused.clone()),
+        (program(in_object, "Option[O.K]"), refused.clone()),
+        (program("", "Option[collection.immutable.Nil.type]"), refused),
+    ];
+    let cases: Vec<(&str, &str)> =
+        shown.iter().chain(&refused).map(|(p, e)| (p.as_str(), e.as_str())).collect();
+    check(&cases, &[]);
+}
+
 #[test]
 fn alternatives_are_compared_without_capturing_wildcards() {
     let classes = "class Wrap[A]\nclass Box[A] extends Wrap[A]\nval b: Box[?] = new Box[Int]\n";
