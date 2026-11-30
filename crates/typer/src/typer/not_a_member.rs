@@ -1,7 +1,8 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/reporting/messages.scala
 //! Selections of a member the qualifier's type lacks (dotty's `NotAMember`), reported where
-//! dotty finds no member, conversion or extension either and adds no addendum.
+//! dotty finds no member, conversion or extension either and adds no addendum but the one for
+//! `Dynamic`.
 
 use super::Typer;
 use super::not_found::{path_to, uncertain_edge};
@@ -17,6 +18,9 @@ use tasty::{SymbolId, Type, TypeId};
 /// refused.
 pub const MEMBER_NOT_FOUND: &str = "member not found";
 
+/// What dotty adds to `NotAMember` for a qualifier whose type derives from `Dynamic`.
+const DYNAMIC_ADDENDUM: &str = "\npossible cause: maybe a wrong Dynamic method signature?";
+
 impl Typer<'_> {
     /// `not_a_member`, else refused as a missing member.
     pub fn member_not_found(&mut self, id: NodeId, qual: TNodeId, name: TName, ctx: Ctx) -> TNodeId {
@@ -24,7 +28,35 @@ impl Typer<'_> {
             let text = self.text(name.name).to_owned();
             return self.error(id, super::errors::not_a_member(&text, false, &site, ""));
         }
+        if let Some(error) = self.dynamic_not_a_member(id, qual, name, ctx) {
+            return error;
+        }
         self.not_a_member(id, qual, name, ctx).unwrap_or_else(|| self.unsupported(id, MEMBER_NOT_FOUND))
+    }
+
+    /// `NotAMember` with dotty's addendum for a `Dynamic` qualifier, for selection `id` of term
+    /// `name` from `qual`, whose type derives from `Dynamic`: `new Foo().baz` where `class Foo
+    /// extends Dynamic` lacks `selectDynamic`; the selection of `selectDynamic` stands for
+    /// `.baz`. `None` where the path to the selection written is not certain.
+    fn dynamic_not_a_member(&mut self, id: NodeId, qual: TNodeId, name: TName, ctx: Ctx) -> Option<TNodeId> {
+        if name.is_type
+            || ctx.mode.is(Mode::PATTERN)
+            || self.u.symbol(ctx.owner).name == nme::CONSTRUCTOR
+            || !self.derives_dynamic(qual)
+        {
+            return None;
+        }
+        let origin = self.dynamic_origins.get(&id).copied().unwrap_or(id);
+        if !matches!(self.ast.tree(origin), Tree::Select { .. }) || !self.certain_path(origin, ctx, true) {
+            return None;
+        }
+
+        let qual_tpe = self.tpd.tpe(qual);
+        let qual_tpe = self.widen_if_unstable(qual_tpe);
+        let (class, site) = self.class_site(qual_tpe)?;
+        let shown = self.site_shown(class, site)?;
+        let text = self.text(name.name).to_owned();
+        Some(self.error(id, super::errors::not_a_member(&text, false, &shown, DYNAMIC_ADDENDUM)))
     }
 
     /// The package, shown, whose member `name` selected from `qual` is a package hidden from the
@@ -55,6 +87,9 @@ impl Typer<'_> {
         let qual_tpe = self.tpd.tpe(qual);
         let qual_tpe = self.widen_if_unstable(qual_tpe);
         let text = self.text(name.name).to_owned();
+        if text == nme::CONSTRUCTOR {
+            return self.no_constructor(id, qual_tpe, ctx);
+        }
         let plain = text.chars().next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
             && text.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
             && text.chars().any(|c| c != '_');
@@ -64,7 +99,7 @@ impl Typer<'_> {
             || self.ast.attrs(id).contains(Attrs::MULTI_LINE_INFIX)
             || ctx.mode.is(Mode::PATTERN)
             || self.u.symbol(ctx.owner).name == nme::CONSTRUCTOR
-            || !self.certain_path(id, ctx)
+            || !self.certain_path(id, ctx, false)
         {
             return None;
         }
@@ -99,8 +134,9 @@ impl Typer<'_> {
 
     /// Whether the trees from the outermost definition enclosing `id` down to it are typed as
     /// dotty types them, function parts of applications to literals included; in the code of
-    /// `typeChecks`, from its root.
-    fn certain_path(&mut self, id: NodeId, ctx: Ctx) -> bool {
+    /// `typeChecks`, from its root. For a `dynamic` call, also applications to literals passed
+    /// by name and the left-hand sides of assignments of literals.
+    pub fn certain_path(&mut self, id: NodeId, ctx: Ctx, dynamic: bool) -> bool {
         let root = match self.checked_code {
             Some((root, _)) if self.in_checked_code(id) => Some(root),
             _ => self.enclosing_definition(id, ctx),
@@ -112,8 +148,12 @@ impl Typer<'_> {
         }
         path.windows(2).all(|w| match *self.ast.tree(w[0]) {
             Tree::Apply { fun, args } if fun == w[1] => {
-                self.ast.items(args).iter().all(|&a| self.is_literal(a))
+                self.ast.items(args).iter().all(|&a| match self.ast.tree(a) {
+                    Tree::NamedArg { arg, .. } if dynamic => self.is_literal(*arg),
+                    _ => self.is_literal(a),
+                })
             }
+            Tree::Assign { lhs, rhs } if dynamic && lhs == w[1] => self.is_literal(rhs),
             _ => !uncertain_edge(self.ast, w),
         })
     }

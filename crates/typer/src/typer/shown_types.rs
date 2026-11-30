@@ -16,17 +16,24 @@ impl Typer<'_> {
     /// The class of the members of `qual_tpe` and its widened type, if a class type whose members
     /// dotty finds as the universe does and whose type arguments are concrete.
     pub fn member_site(&mut self, qual_tpe: TypeId) -> Option<(SymbolId, TypeId)> {
+        let (class, site) = self.class_site(qual_tpe)?;
+        for special in SPECIAL_SITES {
+            if self.resolve_full_name(special, true).is_some_and(|s| self.u.derives_from(class, s)) {
+                return None;
+            }
+        }
+        Some((class, site))
+    }
+
+    /// The class of `qual_tpe` and its widened type, if a class type, not a named package
+    /// object's, shown as dotty shows it and whose type arguments are concrete.
+    pub fn class_site(&mut self, qual_tpe: TypeId) -> Option<(SymbolId, TypeId)> {
         let t = self.zonk(qual_tpe);
         let site = self.u.widen(t);
         let dealiased = self.u.dealias(site);
         let class = self.types().direct_class(dealiased)?;
         if self.is_named_package_object(class) {
             return None;
-        }
-        for special in SPECIAL_SITES {
-            if self.resolve_full_name(special, true).is_some_and(|s| self.u.derives_from(class, s)) {
-                return None;
-            }
         }
         let mut parts = Vec::new();
         self.u.map_type(site, &mut |_, part| {

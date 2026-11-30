@@ -12,11 +12,14 @@ use tasty::{Kind, SymbolId, Type, TypeId};
 /// The full name of the class of arrays.
 const ARRAY: &str = "scala.Array";
 
+/// Why a definition that conflicts with another of its owner or scope is refused.
+const DOUBLE_DEFINITION: &str = "double definition";
+
 impl Typer<'_> {
     /// Checks definition `tree` of `name` with the dotty flags `flags` of its modifiers in
     /// `ctx`, before its symbol is entered; returns the name to enter it with, a fresh one if it
-    /// conflicts with a definition of another group of top-level definitions (dotty's
-    /// `freshened`).
+    /// conflicts with a definition of another group of top-level definitions or of a local scope
+    /// (dotty's `freshened`).
     pub fn check_definition(
         &mut self,
         tree: NodeId,
@@ -26,6 +29,11 @@ impl Typer<'_> {
         flags: FlagSet,
     ) -> String {
         if let Some(what) = self.definition_problem(tree, &name, kind, ctx, flags) {
+            if what == DOUBLE_DEFINITION
+                && let Some(fresh) = self.checked_local_name(tree, &name, kind, ctx)
+            {
+                return fresh;
+            }
             self.unsupported(tree, what);
         }
         self.checked_toplevel_name(self.ast.span(tree), name, kind, ctx.owner)
@@ -80,9 +88,10 @@ impl Typer<'_> {
             "lazy method"
         } else if !is_type && flags.is(f::TRANSPARENT) && !flags.is(f::INLINE) {
             "transparent without inline"
-        } else if !self.is_scala2_macro_in_scala3(owner, flags) && self.doubly_defined(tree, name, kind, ctx)
+        } else if !self.is_scala2_macro_in_scala3(owner, flags)
+            && self.doubly_defined(tree, name, kind, ctx).is_some()
         {
-            "double definition"
+            DOUBLE_DEFINITION
         } else if self.u.symbol(owner).kind == Kind::Package && self.has_package(owner, name) {
             "definition named like a package"
         } else {

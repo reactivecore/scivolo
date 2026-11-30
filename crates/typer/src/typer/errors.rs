@@ -217,6 +217,18 @@ pub fn private_constructor(class: &str, pre: &str, from: &str) -> Message {
     message(173, "Reference", false, text)
 }
 
+/// `CannotBeAccessed` for the member shown as `what`, selected from a path of the type shown as
+/// `pre` in the class shown as `from`, inaccessible for the reason `why`.
+pub fn cannot_be_accessed(what: &str, pre: &str, from: &str, why: &str) -> Message {
+    let text = format!("{what} cannot be accessed as a member of {pre} from {from}.{why}");
+    message(173, "Reference", false, text)
+}
+
+/// `DoubleDefinition` with its text, `text`.
+pub fn double_definition(text: String) -> Message {
+    message(120, "Naming", true, text)
+}
+
 /// `NotAPath` for the type shown as `tpe`, used as `usage`, e.g. "type prefix", a reference to
 /// inline parameter `inline_param` if any.
 pub fn not_a_path(tpe: &str, usage: &str, inline_param: Option<&str>) -> Message {

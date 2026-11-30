@@ -20,6 +20,8 @@ pub struct DynamicCall {
     name: String,
     span: Span,
     targs: Vec<NodeId>,
+    /// The selection written in the source, if the call stands for one.
+    origin: Option<NodeId>,
 }
 
 /// The marker trait of the classes whose missing members are dynamic calls.
@@ -48,7 +50,8 @@ impl Typer<'_> {
         if ctx.mode.is(Mode::PATTERN) {
             return Some(self.unsupported(id, "Dynamic member in a pattern"));
         }
-        let call = DynamicCall { qual, name: text, span: self.ast.span(id), targs: Vec::new() };
+        let call =
+            DynamicCall { qual, name: text, span: self.ast.span(id), targs: Vec::new(), origin: Some(id) };
         if matches!(pt, Pt::Fun(_) | Pt::PolyFun(_)) || self.dynamic_lhs == Some(id) {
             return Some(self.pending_dynamic(call));
         }
@@ -82,8 +85,8 @@ impl Typer<'_> {
         if self.supplied_otherwise(f, nme::APPLY, ctx)? {
             return Err("apply of a Dynamic value an extension or conversion may supply");
         }
-        let call =
-            DynamicCall { qual: f, name: nme::APPLY.into(), span: self.adapted_span(f), targs: Vec::new() };
+        let span = self.adapted_span(f);
+        let call = DynamicCall { qual: f, name: nme::APPLY.into(), span, targs: Vec::new(), origin: None };
         Ok(Some(self.pending_dynamic(call)))
     }
 
@@ -261,6 +264,9 @@ impl Typer<'_> {
         let name = TName { name: self.name(dyn_name), is_type: false };
         let mut fun = self.ast.node(Tree::Select { qualifier, name });
         self.ast.with_span(fun, call.span);
+        if let Some(origin) = call.origin {
+            self.dynamic_origins.insert(fun, origin);
+        }
         if !call.targs.is_empty() {
             let span = self.envelope(call.span, &call.targs);
             let args = self.ast.list(&call.targs);
