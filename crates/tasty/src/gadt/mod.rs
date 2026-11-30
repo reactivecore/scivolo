@@ -76,6 +76,11 @@ impl GadtChanges {
     pub fn entry(&self, s: SymbolId) -> Option<&Entry> {
         self.entries.iter().find(|&&(e, _)| e == s).map(|(_, e)| e)
     }
+
+    /// Lists the symbols registered in the captured state.
+    pub fn symbols(&self) -> impl Iterator<Item = SymbolId> + '_ {
+        self.entries.iter().map(|&(s, _)| s)
+    }
 }
 
 impl GadtConstraint {

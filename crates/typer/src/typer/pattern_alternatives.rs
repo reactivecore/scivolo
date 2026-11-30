@@ -6,11 +6,15 @@ use super::{Pt, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::{List, NodeId};
-use tasty::{GadtChanges, GadtEntry, NOTHING, SymbolId, TypeId};
+use tasty::{ANY, GadtChanges, NOTHING, SymbolId, TypeId};
 
-/// The bounds of a symbol with GADT entry `e`, its instance twice if it has one.
-fn bounds(e: &GadtEntry) -> (TypeId, TypeId) {
-    e.instance.map_or((e.lo, e.hi), |i| (i, i))
+/// The bounds of `p` in GADT state `c`, its instance twice if it has one, and the symbols it is
+/// ordered below; `Nothing`, `Any` and none if `c` does not constrain `p`.
+fn bounds(c: &GadtChanges, p: SymbolId) -> ((TypeId, TypeId), &[SymbolId]) {
+    match c.entry(p) {
+        Some(e) => (e.instance.map_or((e.lo, e.hi), |i| (i, i)), &e.upper),
+        None => ((NOTHING, ANY), &[]),
+    }
 }
 
 impl Typer<'_> {
@@ -20,12 +24,17 @@ impl Typer<'_> {
     pub fn typed_alternative(&mut self, id: NodeId, trees: List, pt: Pt, ctx: Ctx) -> TNodeId {
         let ids = self.ast.items(trees).to_vec();
         let mark = self.u.gadt().mark();
-        let pre: Vec<SymbolId> = self.u.gadt().symbols().collect();
+        let mut pre: Vec<SymbolId> = self.u.gadt().symbols().collect();
         let mut narrowings = Vec::new();
         let mut typed = Vec::new();
         for &t in &ids {
             typed.push(self.typed(t, pt, ctx));
             narrowings.push(self.gadt.undo_since(self.u, mark));
+        }
+        for s in narrowings.iter().flatten().flat_map(GadtChanges::symbols).collect::<Vec<_>>() {
+            if !pre.contains(&s) && !self.u.is_pattern_bound(s) {
+                pre.push(s);
+            }
         }
 
         if let Some(Some(changes)) = self.necessary_gadt_constraint(narrowings, &pre) {
@@ -63,16 +72,16 @@ impl Typer<'_> {
         Some(weakest)
     }
 
-    /// Whether GADT state `c1` implies `c2` on the symbols `pre` registered before the pattern:
+    /// Whether GADT state `c1` implies `c2` on the symbols `pre` other than pattern-bound ones:
     /// each ordered below what `c2` orders it below, its bounds within those of `c2` (dotty's
     /// `subsumes`).
     fn subsumes(&mut self, c1: Option<&GadtChanges>, c2: Option<&GadtChanges>, pre: &[SymbolId]) -> bool {
         let Some(c2) = c2 else { return true };
         let Some(c1) = c1 else { return false };
         pre.iter().all(|&p| {
-            let (Some(e1), Some(e2)) = (c1.entry(p), c2.entry(p)) else { return false };
-            let ((lo1, hi1), (lo2, hi2)) = (bounds(e1), bounds(e2));
-            e2.upper.iter().all(|q| e1.upper.contains(q))
+            let ((lo1, hi1), upper1) = bounds(c1, p);
+            let ((lo2, hi2), upper2) = bounds(c2, p);
+            upper2.iter().all(|q| upper1.contains(q))
                 && self.u.is_subtype(lo2, lo1)
                 && self.u.is_subtype(hi1, hi2)
         })
