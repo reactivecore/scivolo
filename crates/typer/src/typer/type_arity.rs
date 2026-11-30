@@ -7,7 +7,7 @@
 use super::Typer;
 use crate::tpd::TNodeId;
 use syntax::ast::{NodeId, Tree};
-use tasty::{Kind, SymbolId, Type, TypeId};
+use tasty::{Kind, SymbolId, Type, TypeId, TypeVars};
 
 impl Typer<'_> {
     /// How many type parameters type constructor `t` takes: a class's, a type lambda's, a type
@@ -59,6 +59,10 @@ impl Typer<'_> {
                 if reduced == t { 0 } else { self.type_arity_within(reduced, depth) }
             }
             Type::Annotated(parent, _) => self.type_arity_within(parent, depth),
+            Type::Var(v) => match self.constraint.instance(v).or_else(|| self.constraint.declared_upper(v)) {
+                Some(t) => self.type_arity_within(t, depth),
+                None => 0,
+            },
             _ => 0,
         }
     }
