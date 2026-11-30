@@ -2001,6 +2001,19 @@ fn refutable_patterns_of_generators_without_case() {
     check(&[(&refutable, error)], &[&with_case]);
 }
 
+/// The scrutinee of a generator's refutable pattern is shown as dotty's message shows it,
+/// `(x$1 : Option[?])`; with a bounded wildcard, which it may show otherwise, it is refused.
+#[test]
+fn refutable_generator_patterns_show_the_scrutinee_as_dotty() {
+    let shown =
+        "object T:\n  val ys: List[Option[?]] = ???\n  def run(): Unit = for none @ None <- ys do ()\n";
+    let bounded = "object T:\n  val ys: List[Option[? <: AnyRef]] = ???\n  def run(): Unit = for none @ None <- ys do ()\n";
+    let error = "pattern's type None.type does not match the right hand side expression's type (x$1 : Option[?])\n\n\
+                 If the narrowing is intentional, this can be communicated by adding the `case` keyword before \
+                 the full pattern,\nwhich will result in a filtering for expression (using `withFilter`).";
+    check(&[(shown, error), (bounded, "unsupported refutable pattern of a type shown otherwise")], &[]);
+}
+
 #[test]
 fn alternatives_are_compared_without_capturing_wildcards() {
     let classes = "class Wrap[A]\nclass Box[A] extends Wrap[A]\nval b: Box[?] = new Box[Int]\n";

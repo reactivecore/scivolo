@@ -6,13 +6,28 @@
 use super::super::Typer;
 use super::{RUNTIME_CHECKED, Refutable, UNCHECKED};
 use crate::tpd::{TNodeId, Tree as T};
-use syntax::config::{Migration, SourceVersion};
-use tasty::TypeId;
+use syntax::config::{Migration, Severity, SourceVersion};
+use tasty::{Kind, TypeId};
 
 /// Reports `reason` as dotty's migration warning or error about a refutable pattern of selector
 /// `sel`: of a definition if `pat_def`, as `val Some(x) = opt`, else of a generator, as
-/// `for (Some(x) <- opts)`, at the pattern.
-pub fn warn_refutable(t: &mut Typer<'_>, reason: Refutable, sel: TNodeId, pat_def: bool) {
+/// `for (Some(x) <- opts)`, at the pattern. Refuses an error whose types dotty may show otherwise.
+pub fn warn_refutable(
+    t: &mut Typer<'_>,
+    reason: Refutable,
+    sel: TNodeId,
+    pat_def: bool,
+) -> Result<(), &'static str> {
+    let migration = match pat_def {
+        true => Migration::ForComprehensionUncheckedPathDefs,
+        false => Migration::ForComprehensionPatternWithoutCase,
+    };
+    let error = migration.severity(t.source_version) == Some(Severity::Error);
+    let shown = |t: &mut Typer<'_>, tpe| match message_type(t, tpe) {
+        Some(text) => Ok(text),
+        None if error => Err("refutable pattern of a type shown otherwise"),
+        None => Ok(t.u.show_user(tpe)),
+    };
     let (message, usage, span) = match reason {
         Refutable::NonConforming(p, pt) => {
             let p_tpe = t.tpd.tpe(p);
@@ -21,7 +36,7 @@ pub fn warn_refutable(t: &mut Typer<'_>, reason: Refutable, sel: TNodeId, pat_de
             let pt = if t.is_singleton(p_tpe) { pt } else { t.u.widen(pt) };
             let problem =
                 if t.u.is_subtype(p_tpe, pt) { "is more specialized than" } else { "does not match" };
-            let (p_text, pt_text) = (message_type(t, p_tpe), message_type(t, pt));
+            let (p_text, pt_text) = (shown(t, p_tpe)?, shown(t, pt)?);
             let message =
                 format!("pattern's type {p_text} {problem} the right hand side expression's type {pt_text}");
             let span = if pat_def { t.tpd.span(sel) } else { t.tpd.span(p) };
@@ -35,7 +50,7 @@ pub fn warn_refutable(t: &mut Typer<'_>, reason: Refutable, sel: TNodeId, pat_de
             let span = if pat_def { t.tpd.span(p).union(t.tpd.span(sel)) } else { t.tpd.span(p) };
             (message, "this usage", span)
         }
-        Refutable::Unknown => return,
+        Refutable::Unknown => return Ok(()),
     };
 
     let (fix, version) = match t.source_version.is_at_least(SourceVersion::V3_8) {
@@ -51,20 +66,34 @@ pub fn warn_refutable(t: &mut Typer<'_>, reason: Refutable, sel: TNodeId, pat_de
     let text = format!(
         "{message}\n\nIf {usage} is intentional, this can be communicated by {fix},\nwhich {addendum}.{rewrite}"
     );
-    let migration = match pat_def {
-        true => Migration::ForComprehensionUncheckedPathDefs,
-        false => Migration::ForComprehensionPatternWithoutCase,
-    };
     t.error_or_migration_warning(span, text, migration);
+    Ok(())
 }
 
-/// Type `tpe` as dotty's messages show it, a repeated type as `T*`.
-fn message_type(t: &mut Typer<'_>, tpe: TypeId) -> String {
+/// Type `tpe` as dotty's messages show it, a repeated type as `T*`, a reference to a value as
+/// `(x : T)`; none if it may be shown otherwise.
+fn message_type(t: &mut Typer<'_>, tpe: TypeId) -> Option<String> {
     if let Some(elem) = t.repeated_elem(tpe) {
-        return format!("{}*", message_type(t, elem));
+        return Some(format!("{}*", message_type(t, elem)?));
     }
-    let text = if t.is_singleton(tpe) { t.found_text(tpe) } else { t.plain_text(tpe) };
-    text.unwrap_or_else(|| t.u.show_user(tpe))
+    if !t.is_singleton(tpe) {
+        return t.plain_text(tpe);
+    }
+    if let Some(text) = t.found_text(tpe) {
+        return Some(text);
+    }
+    let value = t.term_symbol(tpe).is_some_and(|s| matches!(t.u.symbol(s).kind, Kind::Val | Kind::Param));
+    let path = t.u.show_user(tpe).strip_suffix(".type")?.to_owned();
+    let widened = t.u.widen(tpe);
+    let shown = t.u.show_user(widened);
+    (value && !path.contains('<') && is_plain_with_wildcards(&shown)).then(|| format!("({path} : {shown})"))
+}
+
+/// Whether type text `shown` has no `<` and only unbounded wildcards `?`, as `Option[?]`.
+fn is_plain_with_wildcards(shown: &str) -> bool {
+    let bounded =
+        shown.match_indices('?').any(|(i, _)| !matches!(shown[i + 1..].chars().next(), Some(']' | ',')));
+    !shown.contains('<') && !bounded
 }
 
 /// The path of the object whose extractor pattern `pat` calls, as dotty shows it.
