@@ -2,6 +2,9 @@ import java.io.{FilterReader, StringReader}
 import java.util as ju
 import java.util.{BitSet, Comparator, PriorityQueue}
 
+trait Closer:
+  def close(): Unit
+
 object jdkjavalibgaps:
   case class A(n: Int)
   case class Rect(x: Int, y: Int)
@@ -9,6 +12,10 @@ object jdkjavalibgaps:
   def main(args: Array[String]): Unit =
     val r = new FilterReader(new StringReader("asdf")) {}
     println(r.read().toChar)
+
+    val c = new FilterReader(new StringReader("qwer")) with Closer {}
+    println(c.read().toChar)
+    c.close()
 
     val defaults = new ju.Properties:
       override def propertyNames(): ju.Enumeration[?] = ju.Collections.emptyEnumeration[String]()
