@@ -63,14 +63,8 @@ impl<'a> Build<'a> {
 
     /// The term name of `s`, `<init>` in a default getter's name spelled `$lessinit$greater`.
     pub fn term_name(&mut self, s: SymbolId) -> TName {
-        let name = &self.u.symbol(s).name;
-        let name = match name.strip_prefix(nme::CONSTRUCTOR) {
-            Some(rest) if rest.starts_with(name_kinds::DEFAULT_GETTER) => {
-                &[name_kinds::DEFAULT_GETTER_INIT, rest].concat()
-            }
-            _ => name,
-        };
-        TName { name: self.names.intern(name), is_type: false }
+        let name = name_kinds::spelled_default_getter(&self.u.symbol(s).name);
+        TName { name: self.names.intern(&name), is_type: false }
     }
 
     /// The type of literal `c`: `Unit` and `Null` for `()` and `null`, else a constant type.

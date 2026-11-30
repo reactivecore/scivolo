@@ -9,6 +9,7 @@ use super::dependencies::Dependencies;
 use super::drop_inlined::naming_order;
 use super::lambda_lift::Function;
 use super::lifted::Method;
+use super::local_free::constructor_home;
 use super::proxy_names::name_proxies;
 use crate::symbols::has;
 use crate::{Lower, Result};
@@ -94,8 +95,8 @@ pub struct Named<'a> {
 
 /// Names the proxies of the functions of `named` and of the local classes of `pending`, then the
 /// functions' methods and the local classes, each class's in order, merged by position, those of
-/// a constructor at the start of its class.
-pub fn name_all(l: &mut Lower, named: &[Named], pending: &mut Pending) -> Result<()> {
+/// a constructor at the start of the outermost class of `classes` whose constructor holds it.
+pub fn name_all(l: &mut Lower, classes: &[TNodeId], named: &[Named], pending: &mut Pending) -> Result<()> {
     let mut proxies: Vec<Proxy> = pending.proxies.clone();
     for n in named {
         for (f, m) in n.functions.iter().zip(n.methods) {
@@ -106,7 +107,12 @@ pub fn name_all(l: &mut Lower, named: &[Named], pending: &mut Pending) -> Result
     name_proxies(l, &proxies, pending)?;
     let key = |n: &Named, f: &Function| {
         let at = naming_order(l, f.sym, l.tpd.span(f.def).start());
-        (if f.ctor { naming_order(l, n.class, l.tpd.span(n.td).start()) } else { at }, at)
+        if !f.ctor {
+            return (at, at);
+        }
+        let home = constructor_home(l, classes, n.td);
+        let class = l.tpd.sym(home).unwrap_or(n.class);
+        (naming_order(l, class, l.tpd.span(home).start()), at)
     };
     let own = |f: &Function| pending.tree_order.get(&f.def).copied().filter(|_| f.ctor);
     let functions: Vec<Vec<_>> = named
@@ -151,7 +157,7 @@ pub fn prefix(
         Some(o) if l.u.symbol(o).kind == Kind::Def || has(l.u, o, LAZY) => {
             match functions.iter().position(|x| x.sym == o) {
                 Some(p) => name_kinds::unique_prefix(&l.u.symbol(methods[p].sym).name),
-                None => name_kinds::unique_prefix(&l.u.symbol(o).name),
+                None => name_kinds::unique_prefix(&name_kinds::spelled_default_getter(&l.u.symbol(o).name)),
             }
         }
         Some(o) if f.ctor && in_field(l, o, class) => name_kinds::unique_prefix(nme::TRAIT_CONSTRUCTOR),

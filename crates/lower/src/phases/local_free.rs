@@ -52,6 +52,34 @@ pub fn original_owner(l: &Lower, s: SymbolId) -> Option<SymbolId> {
     l.local_classes.get(&s).copied().or(l.u.symbol(s).owner)
 }
 
+/// Finds the outermost class among the definitions `classes` whose constructor holds class
+/// definition `td`: through each class defined in a field's initializer or a statement of the
+/// body of another, as `class A { new AnyRef { ... } }`; `td` itself if in no constructor.
+pub fn constructor_home(l: &Lower, classes: &[TNodeId], td: TNodeId) -> TNodeId {
+    let mut home = td;
+    while let Some(outer) = l.tpd.sym(home).and_then(|c| in_constructor(l, classes, c)) {
+        home = outer;
+    }
+    home
+}
+
+/// The definition among `classes` of the class whose primary constructor or field initializer
+/// holds class `class`.
+fn in_constructor(l: &Lower, classes: &[TNodeId], class: SymbolId) -> Option<TNodeId> {
+    let mut s = original_owner(l, class).filter(|&o| is_term(l, o))?;
+    let enclosing = loop {
+        let o = l.u.symbol(s).owner?;
+        if !is_term(l, o) {
+            break o;
+        }
+        s = o;
+    };
+    let &ctd = classes.iter().find(|&&t| l.tpd.sym(t) == Some(enclosing))?;
+    let primary = l.tpd.class_template(ctd).is_some_and(|t| l.tpd.sym(t.constr) == Some(s));
+    let method = l.u.symbol(s).kind == Kind::Def && !primary && !has(l.u, s, FIELDaccessor);
+    (!method && !has(l.u, s, LAZY)).then_some(ctd)
+}
+
 pub fn is_term(l: &Lower, s: SymbolId) -> bool {
     matches!(l.u.symbol(s).kind, Kind::Def | Kind::Val | Kind::Param)
 }

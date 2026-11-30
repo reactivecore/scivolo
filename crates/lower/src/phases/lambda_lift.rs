@@ -86,7 +86,7 @@ pub fn transform(l: &mut Lower, classes: &[TNodeId], mut pending: Pending) -> Re
         .iter()
         .map(|c| Named { td: c.td, class: c.class, functions: &c.functions, methods: &c.methods })
         .collect();
-    name_all(l, &named, &mut pending)?;
+    name_all(l, classes, &named, &mut pending)?;
     let lifted: Vec<_> = liftings.iter().map(|c| (c.class, &c.functions[..], &c.methods[..])).collect();
     let callers: Vec<SymbolId> = pending.callers.iter().map(|c| c.class).collect();
     for caller in &pending.callers {
