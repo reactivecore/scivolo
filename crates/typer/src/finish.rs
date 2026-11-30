@@ -89,7 +89,9 @@ impl Units {
         if !self.typer_only {
             diags.items.append(&mut typer.erasure_diags.items);
         }
-        Ok(Typed { tpd: typer.tpd, root: typed, diags, pickles, dependencies: expanded.unwrap_or_default() })
+        let late_refusal = typer.late_refusals.take().and_then(|late| late.into_iter().next());
+        let dependencies = expanded.unwrap_or_default();
+        Ok(Typed { tpd: typer.tpd, root: typed, diags, pickles, dependencies, late_refusal })
     }
 
     /// Flattens the spreads of the files `at.1` of unit `at.0` not refused, adds their synthetic

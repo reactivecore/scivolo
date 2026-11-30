@@ -61,6 +61,12 @@ pub fn abstract_methods(l: &mut Lower, class: SymbolId) -> Vec<SymbolId> {
 /// The class of JS functions, whose subclasses stay closures on Scala.js.
 const JS_FUNCTION: &str = "scala.scalajs.js.Function";
 
+/// Whether the superclass of class `c` is `js.Function`.
+pub fn extends_js_function(l: &mut Lower, c: SymbolId) -> bool {
+    let superclass = l.u.linearization(c).into_iter().skip(1).find(|&b| !l.u.is_trait(b));
+    superclass.is_some_and(|s| l.u.full_name(s) == JS_FUNCTION)
+}
+
 /// Whether closures of single abstract method class `c` stay closures (dotty's
 /// `JavaPlatform.isSam`): a trait without initialization nor fields, of superclass `Object`,
 /// needing no outer instance, whose directly inherited traits have no initialization and no
@@ -69,9 +75,7 @@ const JS_FUNCTION: &str = "scala.scalajs.js.Function";
 /// is `js.Function` (`SJSPlatform.isSam`).
 pub fn is_platform_sam(l: &mut Lower, c: SymbolId) -> bool {
     if l.backend == crate::Backend::Js {
-        let superclass = l.u.linearization(c).into_iter().skip(1).find(|&b| !l.u.is_trait(b));
-        let js_function = superclass.is_some_and(|s| l.u.full_name(s) == JS_FUNCTION);
-        return js_function || super::function_classes::function_class_arity(l, c).is_some();
+        return extends_js_function(l, c) || super::function_classes::function_class_arity(l, c).is_some();
     }
     if !l.u.is_trait(c) || !l.u.no_inits(c) || needs_outer_if_referenced(l, c) {
         return false;

@@ -100,7 +100,7 @@ impl OverrideChecks {
             };
         }
         if let Some(what) = self.unimplemented(t, false) {
-            t.unsupported_at(self.span, what);
+            t.unsupported_after_prep(self.span, what);
         }
     }
 

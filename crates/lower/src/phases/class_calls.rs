@@ -29,6 +29,7 @@ pub fn calls_from_class(
         let Tree::TypeDef { rhs: template, .. } = *l.tpd.tree(td) else { unreachable!("a class definition") };
         for stat in children(l.tpd, template) {
             let own = l.tpd.sym(stat).and_then(|m| l.trait_methods.get(&m)).map(|(_, pairs)| pairs.clone());
+            let ctor = l.tpd.sym(stat).filter(|&s| l.u.is_constructor(s) && class == caller.class);
             let mut todo = vec![(stat, false, false)];
             while let Some((t, in_method, in_function)) = todo.pop() {
                 let in_method = in_method || defines_method(l, t);
@@ -62,6 +63,11 @@ pub fn calls_from_class(
                     let proxy = match &own {
                         Some(pairs) => pairs.iter().find(|&&(w, _)| w == v).map(|&(_, p)| l.ident(p, span)),
                         None if class != caller.class => None,
+                        None if let Some(&p) = ctor.and_then(|c| l.secondary_params.get(&(c, v)))
+                            && !in_method =>
+                        {
+                            Some(l.ident(p, span.end_pos()))
+                        }
                         None if in_function => own_proxy(l, caller, v, false, span),
                         None => own_proxy(l, caller, v, in_method, span),
                     };

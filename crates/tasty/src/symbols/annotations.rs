@@ -101,6 +101,28 @@ impl Universe {
         first_string(ast, names, call)
     }
 
+    /// Records that the first argument of an annotation of class `class` on `sym`, a symbol of a
+    /// pickle, is a path referring to `path`.
+    pub fn annotate_path(&mut self, sym: SymbolId, class: SymbolId, path: SymbolId) {
+        self.annotation_paths.insert((sym, class), path);
+    }
+
+    /// The symbol the first argument of the annotation of the class with full name `full` on
+    /// `sym`, in its TASTy or recorded from a pickle, refers to, if it is a path such as
+    /// `js.Symbol.iterator`.
+    pub fn annotation_path_arg(&mut self, sym: SymbolId, full: &str) -> Option<SymbolId> {
+        if self.symbol(sym).tree.is_none() {
+            let class = self.annotations(sym).iter().copied().find(|&c| self.full_name(c) == full)?;
+            return self.annotation_paths.get(&(sym, class)).copied();
+        }
+        let (file, call) = self.annotation_call(sym, full)?;
+        let (ast, _) = self.file(file);
+        let View::Apply { args: &[arg, ..], .. } = view(ast, call) else { return None };
+        let arg = ast.deref(arg);
+        let t = self.type_at(file, arg);
+        self.sym_of(t).or_else(|| self.resolve_ref(t))
+    }
+
     /// The first string argument of the annotation of the class with full name `full` on `sym`,
     /// in its TASTy or recorded for a symbol of this run.
     pub fn annotation_literal(&mut self, sym: SymbolId, full: &str) -> Option<String> {

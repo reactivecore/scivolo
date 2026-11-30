@@ -4,7 +4,7 @@
 //! of inner classes).
 
 use super::constructor_of::{constructor_of, runtime_method};
-use super::explicit_locals::{LocalClassValue, add_locals};
+use super::explicit_locals::{LocalClassValue, add_locals, declare_self_referring};
 use super::explicit_news::{js_class_value, wrap_news};
 use super::explicit_supers::wrap_super_calls;
 use super::is_js_type;
@@ -27,7 +27,7 @@ pub const JS_CLASS_FIELD_SUFFIX: &str = "$jsname";
 /// before; after each local one a local of its value (`add_locals`); each `new` of one wrapped
 /// in `runtime.withContextualJSClassValue(value, …)`; a trait with one gets initialization.
 /// Refuses a JS class in a JS class or a JS object, a generic local JS class, and a `new` of an
-/// inner JS class of a prefix that is no path or of a local one in itself.
+/// inner JS class of a prefix that is no path.
 pub fn transform(l: &mut Lower, root: TNodeId) -> Result<()> {
     let templates = l.tpd.fold(Vec::new(), root, &mut |mut out, t| {
         if let Some(c) = l.tpd.sym(t).filter(|_| matches!(l.tpd.tree(t), Tree::TypeDef { .. }))
@@ -44,6 +44,7 @@ pub fn transform(l: &mut Lower, root: TNodeId) -> Result<()> {
     wrap_news(l, root, &locals)?;
     wrap_super_calls(l, root, &locals)?;
     super::explicit_type_tests::rewrite(l, root, &locals);
+    declare_self_referring(l, root, &locals);
     Ok(())
 }
 

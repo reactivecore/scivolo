@@ -1351,6 +1351,28 @@ the release binaries, run from the repository root:
     - **Observed**: node fails in `new $b_LK` with `TypeError: $n(...).prop__sjs_js_Symbol is not
       a function`: the linked `main.js` has no method `prop__sjs_js_Symbol`. The same with `object
       K extends js.Object`, with a `var`, and with `Names.prop` also used in `main`.
+53. **A type test of another instance's object inside that object tests `this`** (dotty 3.9.0,
+    `tpd.ref`: a module whose class contains `ctx.owner` becomes `This` of that class, whatever
+    its prefix).
+    - Inside `object P` of `class Inner`, `x.isInstanceOf[o.P.type]` erases to `x eq this`
+      instead of `x eq o.P()`. Ours tests `o.P()` (case 3); for `P.type` both test `this`.
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      class Inner {
+        object P {
+          def other(x: Any, o: Inner) = x.isInstanceOf[o.P.type]
+        }
+      }
+
+      @main def bug(): Unit =
+        val a = new Inner
+        val b = new Inner
+        println(s"${a.P.other(b.P, b)} ${a.P.other(a.P, b)}")
+      ```
+
+    - **Expected**: `true false`; the JVM backend and the VM print it.
+    - **Observed**: `false true`.
 
 ## Own frontend: parser, symbols, typer
 

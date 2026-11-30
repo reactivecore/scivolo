@@ -46,8 +46,8 @@ pub fn constructor_calls(l: &mut Lower, root: TNodeId) -> FxHashMap<SymbolId, Ve
 }
 
 /// Passes the values of local class `c`'s free values, or in its class itself its `fields`, first
-/// to each of its constructor calls `calls`; records the values passed outside the class in
-/// `passed`. In classes nested in the class the values stay for `nested_reads` to read from the
+/// to each of its constructor calls `calls`, those of a secondary constructor to its calls; records
+/// the values passed outside the class in `passed`. In classes nested in the class the values stay for `nested_reads` to read from the
 /// fields.
 pub fn pass_values(
     l: &mut Lower,
@@ -60,9 +60,10 @@ pub fn pass_values(
     for &ConstructorCall { apply: t, def, class: innermost } in calls {
         let Tree::Apply { fun, args } = *l.tpd.tree(t) else { continue };
         let inside = def.is_some_and(|d| within(l, d, class));
-        let span = l.tpd.span(t);
+        let callee = l.tpd.sym(super::walk::without_type_args(l.tpd, fun));
+        let secondary = c.secondaries.iter().find(|s| Some(s.ctor) == callee);
         let mut values = Vec::new();
-        for &v in &free.values {
+        for &v in secondary.map_or(&free.values, |s| &s.values) {
             let value = match free.in_methods.iter().position(|&w| w == v) {
                 _ if !inside => {
                     let value = l.ident(v, l.tpd.span(fun).end_pos());
@@ -70,8 +71,9 @@ pub fn pass_values(
                     value
                 }
                 Some(i) if innermost == Some(class) => {
-                    let this = l.this(class, span);
-                    l.select(this, fields[i], span)
+                    let at = l.tpd.span(fun).end_pos();
+                    let this = l.this(class, at);
+                    l.select(this, fields[i], at)
                 }
                 _ => l.ident(v, l.tpd.span(fun).end_pos()),
             };

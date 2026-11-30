@@ -130,11 +130,20 @@ impl Gen<'_, '_> {
         }
     }
 
-    /// Tells whether `a` calls the getter of a default argument of a JS member, or refers to a
-    /// local such a call was lifted to.
+    /// Tells whether `a` calls the getter of a default argument of a JS member, refers to a
+    /// local such a call was lifted to, or is such a call or reference boxed as a `Unit`,
+    /// `{ f$default$2; BoxedUnit.UNIT }` (dotty's collapsed `Block` of `genStatOrExpr`).
     pub fn is_js_default_param_call(&mut self, a: TNodeId) -> bool {
-        if let T::Ident { .. } = self.l.tpd.tree(a) {
-            return self.l.tpd.sym(a).is_some_and(|s| self.undefined_default_params.contains(&s));
+        match *self.l.tpd.tree(a) {
+            T::Ident { .. } => {
+                return self.l.tpd.sym(a).is_some_and(|s| self.undefined_default_params.contains(&s));
+            }
+            T::Block { stats, expr } => {
+                let &[stat] = self.l.tpd.items(stats) else { return false };
+                let unit = self.l.tpd.sym(expr).is_some_and(|s| self.l.is_boxed_unit_value(s));
+                return unit && self.is_js_default_param_call(stat);
+            }
+            _ => {}
         }
         let T::Apply { fun, .. } = *self.l.tpd.tree(a) else { return false };
         let fun = self.called_fun(fun);

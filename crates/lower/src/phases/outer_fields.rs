@@ -63,7 +63,7 @@ pub fn rewrite(l: &mut Lower, td: TNodeId, class: SymbolId) -> Result<()> {
             });
             let span = parents.get(&t).and_then(|&p| l.after_siblings(p, t)).unwrap_or(l.tpd.span(t));
             let start = if let Some(p) = super::outer_ctors::param(l, stat) {
-                l.ident(p, Span::NONE)
+                l.ident(p, span)
             } else if method {
                 let this = l.this(class, span);
                 let field = field(l, class);

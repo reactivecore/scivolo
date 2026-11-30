@@ -12,13 +12,19 @@ use typer::tpd::{TNodeId, Tree as T};
 
 /// The simple name of `Selectable`'s method returning the value whose members it selects.
 const SELECTED_VALUE: &str = "selectedValue";
+/// The method name standing for a name that is not a string literal (dotty's).
+const ERRONEOUS: &str = "erroneous";
+const NAME_NOT_LITERAL: &str = "The method name given to Selectable.selectDynamic or Selectable.applyDynamic must be a literal string. Other uses are not supported in Scala.js.";
+const CLASS_NOT_LITERAL: &str = "The java.lang.Class[_] arguments passed to Selectable.applyDynamic must be literal classOf[T] expressions (typically compiler-generated). Other uses are not supported in Scala.js.";
+const VARARGS_SPLICED: &str =
+    "Passing the varargs of Selectable.applyDynamic with `: _*` is not supported in Scala.js.";
 
 impl Gen<'_, '_> {
     /// Generates `selectable.selectDynamic("x")` or `selectable.applyDynamic("f", classOf[A]..)(a..)`
     /// `t` with `args` (dotty's `genReflectiveCall`): a call of the reflective proxy `x` or
     /// `f(A..)` of `selectable.selectedValue`, each argument cast to its parameter's type.
-    /// Refuses a name other than a string literal, and parameter classes or arguments other than
-    /// those the compiler writes, `classOf` literals and the arguments themselves.
+    /// Reports a name other than a string literal, parameter classes other than `classOf`
+    /// literals and arguments passed as `xs*`, as dotty does.
     pub fn gen_reflective_call(
         &mut self,
         t: TNodeId,
@@ -41,28 +47,27 @@ impl Gen<'_, '_> {
         };
         let selected = Box::new(Tree::new(kind, pos.clone()));
 
-        let name = match args.first().map(|&a| self.l.tpd.tree(a)) {
-            Some(T::Literal { value: Constant::String(s) }) => String::from_utf16_lossy(s),
+        let Some(&first) = args.first() else {
+            return unsupported(span, "a reflective call without a name on Scala.js");
+        };
+        let name = match self.l.tpd.tree(first) {
+            T::Literal { value: Constant::String(s) } => String::from_utf16_lossy(s),
             _ => {
-                return unsupported(
-                    span,
-                    "a reflective call of a name other than a string literal on Scala.js",
-                );
+                self.l.report_error(self.l.tpd.span(first), NAME_NOT_LITERAL);
+                ERRONEOUS.to_owned()
             }
         };
 
         let (params, actual) = match (select, &args[1..]) {
             (true, _) => (Vec::new(), Vec::new()),
             (false, &[classes, values]) => {
-                let (Some(classes), Some(values)) =
-                    (self.varargs_elements(classes), self.varargs_elements(values))
-                else {
-                    return unsupported(
-                        span,
-                        "a reflective call of arguments other than literal ones on Scala.js",
-                    );
-                };
-                self.reflective_args(span, &classes, &values)?
+                match (self.varargs_elements(classes), self.varargs_elements(values)) {
+                    (Some(classes), Some(values)) => self.reflective_args(&classes, &values)?,
+                    _ => {
+                        self.l.report_error(span, VARARGS_SPLICED);
+                        (Vec::new(), Vec::new())
+                    }
+                }
             }
             _ => return unsupported(span, "a reflective call of other arguments on Scala.js"),
         };
@@ -83,30 +88,29 @@ impl Gen<'_, '_> {
     /// its arguments `values`, each cast to its parameter's type.
     fn reflective_args(
         &mut self,
-        span: syntax::ast::Span,
         classes: &[TNodeId],
         values: &[TNodeId],
     ) -> Result<(Vec<TypeRef>, Vec<Tree>)> {
-        if classes.len() != values.len() {
-            return unsupported(
-                span,
-                "a reflective call of other arguments than parameter classes on Scala.js",
-            );
-        }
-        let (mut params, mut actual) = (Vec::new(), Vec::new());
-        for (&class, &value) in classes.iter().zip(values) {
-            let T::ClassLiteral { tpe } = *self.l.tpd.tree(class) else {
-                return unsupported(
-                    span,
-                    "a reflective call of parameter classes other than `classOf` on Scala.js",
-                );
+        let (mut params, mut types) = (Vec::new(), Vec::new());
+        for &class in classes {
+            let (to, param) = match *self.l.tpd.tree(class) {
+                T::ClassLiteral { tpe } => {
+                    let erased = self.l.u.erase_boxed(tpe);
+                    (self.ir_type(&erased)?, signature_type_ref(&erased)?)
+                }
+                _ => {
+                    self.l.report_error(self.l.tpd.span(class), CLASS_NOT_LITERAL);
+                    (Type::Any, TypeRef::Class(ir(sjsir::ClassName::new(sjsir::OBJECT_CLASS))?))
+                }
             };
-            let erased = self.l.u.erase_boxed(tpe);
+            params.push(param);
+            types.push(to);
+        }
+        let mut actual = Vec::new();
+        for (&value, to) in values.iter().zip(&types) {
             let pos = self.pos_of(value);
             let generated = self.gen_expr(value)?;
-            let to = self.ir_type(&erased)?;
-            actual.push(self.as_instance_of(generated, &to, pos)?);
-            params.push(signature_type_ref(&erased)?);
+            actual.push(self.as_instance_of(generated, to, pos)?);
         }
         Ok((params, actual))
     }
