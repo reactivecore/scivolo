@@ -9,6 +9,7 @@ use lower::Result;
 use sjsir::{LocalIdent, LocalName, MemberNamespace, Position, Tree, TreeKind, Type};
 use syntax::ast::Span;
 use tasty::SymbolId;
+use tasty::defn::JS_OPTIONAL;
 
 /// The base of the locals of the Scala arguments of a dispatcher.
 const PREP: &str = "prep";
@@ -69,7 +70,7 @@ impl Gen<'_, '_> {
 
     /// Calls default getter `getter` of `exported` with the first of arguments `prev` it takes
     /// (dotty's `genCallDefaultGetter`): a constructor's or a top-level export's on its object,
-    /// `undefined` for a native JS one, a method's on `this`; a unit result followed by `undefined`.
+    /// statically on a non-native JS object, `undefined` for a native JS one, a method's on `this`; a unit result followed by `undefined`.
     /// The object of a nested class's constructor is reached through its outer instance at
     /// `outer_at`.
     pub fn call_default_getter(
@@ -85,13 +86,22 @@ impl Gen<'_, '_> {
         let class = self.class.expect("a class");
         let on_module = self.l.u.is_constructor(exported.sym) || exported.static_;
         let call = match on_module {
-            true if self.is_js_type(module) => Tree::new(TreeKind::Undefined, pos.clone()),
+            true if self.is_js_type(module)
+                && (!self.is_non_native_js_class(module) || self.l.u.is_annotated(getter, JS_OPTIONAL)) =>
+            {
+                Tree::new(TreeKind::Undefined, pos.clone())
+            }
             true => {
                 let receiver = match self.l.u.is_static_module(module) {
                     true => self.load_module(module, pos.clone())?,
                     false => self.inner_module(module, (pos, outer_at))?,
                 };
-                self.apply_method(receiver, getter, args, pos)?
+                match self.is_js_type(module) {
+                    true => {
+                        self.apply_static(getter, std::iter::once(receiver).chain(args).collect(), pos)?
+                    }
+                    false => self.apply_method(receiver, getter, args, pos)?,
+                }
             }
             false if self.is_non_native_js_class(class) => {
                 self.apply_static(getter, std::iter::once(js_this(pos)).chain(args).collect(), pos)?
