@@ -607,4 +607,14 @@ pub const PROGRAMS: &[Program] = &[
         "topunionpatterns",
         "type patterns against a union with an unbounded type parameter constrain no bound type",
     ),
+    program(
+        "nestedanonouter",
+        "nestedanonouter",
+        "anonymous classes in anonymous classes reach the enclosing instance for lifted local methods",
+    ),
+    program(
+        "liftedanonouter",
+        "liftedanonouter",
+        "anonymous classes whose lifted calls need an enclosing instance get its accessor late",
+    ),
 ];
