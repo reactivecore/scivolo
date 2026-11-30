@@ -72,6 +72,9 @@ pub struct Host {
     pub made_params: std::collections::HashMap<SymbolId, Vec<Vec<TNodeId>>>,
     /// The `this` types of packages made as prefixes of their members, with the packages' paths.
     pub package_paths: std::collections::HashMap<TypeId, TypeId>,
+    /// The numbers of the term references to classes (`Symbol.termRef` of a class), with their
+    /// classes.
+    pub class_term_refs: std::collections::HashMap<u32, SymbolId>,
     /// The spans of the type trees of the type arguments and type quotes, by number.
     pub type_spans: std::collections::HashMap<u32, Span>,
 }
@@ -105,6 +108,7 @@ impl Host {
             fresh: FreshNames::default(),
             made_params: Default::default(),
             package_paths: Default::default(),
+            class_term_refs: Default::default(),
             type_spans: Default::default(),
         }
     }

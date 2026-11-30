@@ -36,8 +36,11 @@ impl Host {
         Ok(self.package_paths.get(&t).copied().unwrap_or(t))
     }
 
-    /// Type `id` as the type tests and extractors see it.
+    /// Type `id` as the type tests and extractors see it; refuses a term reference to a class.
     pub fn type_shape_of(&self, id: u32) -> Result<TypeId, &'static str> {
+        if self.class_term_refs.contains_key(&id) {
+            return Err(crate::reflect::CLASS_TERM_REF);
+        }
         self.types.get(id as usize).copied().ok_or("a Type the frontend did not make")
     }
 
