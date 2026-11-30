@@ -24,5 +24,16 @@ object OverrideDefaults {
     val dyn = foo.asInstanceOf[js.Dynamic]
     println(dyn.bar(4))
     println(dyn.dependent(8))
+
+    object InheritDefault extends TraitWithDefault {
+      def foo(x: js.UndefOr[Int]): Int = x.getOrElse(5)
+    }
+    println(InheritDefault.foo())
+    println(InheritDefault.asInstanceOf[js.Dynamic].foo())
+    println(InheritDefault.foo(10))
+  }
+
+  trait TraitWithDefault extends js.Object {
+    def foo(x: js.UndefOr[Int] = js.undefined): Int
   }
 }
