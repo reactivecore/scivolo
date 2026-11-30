@@ -652,9 +652,5 @@ pub const PROGRAMS: &[Program] = &[
         "aliasedtypequotes",
         "type quotes of aliases of types of level 0 take the tags of the aliased types",
     ),
-    program(
-        "longforcomprehensions",
-        "longforcomprehensions",
-        "for comprehensions of 17 generators",
-    ),
+    program("longforcomprehensions", "longforcomprehensions", "for comprehensions of 17 generators"),
 ];
