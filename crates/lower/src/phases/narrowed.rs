@@ -49,7 +49,7 @@ pub fn narrow_to(l: &Lower, class: SymbolId, f: &mut Function, c: Option<SymbolI
     if c.is_some() && c == f.into {
         return;
     }
-    match c.filter(|&c| c != class && l.u.is_static_module(c) && within(l, class, c)) {
+    match c.filter(|&c| c != class && l.u.is_static_module(c) && encloses(l, c, class)) {
         Some(c) => _ = narrow_logic_owner(l, f, c),
         None => f.this = true,
     }
@@ -74,6 +74,13 @@ pub fn narrow_logic_owner(l: &Lower, f: &mut Function, c: SymbolId) -> bool {
 /// Whether `o` is a non-static, non-local class enclosing `class` before lifting.
 pub fn enclosing_instance(l: &Lower, class: SymbolId, o: SymbolId) -> bool {
     l.u.is_class(o) && !l.u.is_static_owner(o) && !l.local_classes.contains_key(&o) && encloses(l, o, class)
+}
+
+/// Whether `class` is in packages and objects only before lifting, not in a method, value or
+/// class (dotty's `isStatic` of a class).
+pub fn statically_nested(l: &Lower, class: SymbolId) -> bool {
+    let owners = std::iter::successors(original_owner(l, class), |&o| original_owner(l, o));
+    owners.take_while(|&o| l.u.symbol(o).kind != tasty::Kind::Package).all(|o| l.u.is_module_class(o))
 }
 
 /// Whether class `o` is `class` or encloses it before lifting.

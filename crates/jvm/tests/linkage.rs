@@ -525,6 +525,36 @@ fn tuples_of_opaque_longs_are_specialized() {
     }
 }
 
+/// A lambda in the constructor of an anonymous class becomes a method of the top-level class:
+/// static, else an instance method where it calls a local method needing `this`; it takes the
+/// values it uses before those of the local methods it calls.
+#[test]
+fn constructor_lambdas_of_anonymous_classes_lift_into_the_top_level_class() {
+    let out = compile("ctorlambdas");
+    let Some(m) = javap(&out, "ctorlambdas.M") else { return };
+    let expected = "public static final void \
+        ctorlambdas$M$$anon$1$$_$$lessinit$greater$$anonfun$1(ctorlambdas.M, int, int);";
+    assert!(m.contains(expected), "{expected} in\n{m}");
+    let Some(matches) = javap(&out, "ctorlambdas.MatchType") else { return };
+    for expected in [
+        "private scala.collection.immutable.List<java.lang.Object> ctx;",
+        "private final int info$1(int, int);",
+        "public final void \
+         ctorlambdas$MatchType$$anon$2$$_$$lessinit$greater$$anonfun$2(ctorlambdas.MatchType, int, int);",
+    ] {
+        assert!(matches.contains(expected), "{expected} in\n{matches}");
+    }
+    let Some(anon) = javap(&out, "ctorlambdas.MatchType$$anon$2") else { return };
+    assert!(!anon.contains("anonfun"), "{anon}");
+    let Some(object) = javap(&out, "ctorlambdas.O$") else { return };
+    let expected = "public final void ctorlambdas$O$$anon$3$$_$$lessinit$greater$$anonfun$3(int, int);";
+    assert!(object.contains(expected), "{expected} in\n{object}");
+    let Some(generic) = javap(&out, "ctorlambdas.Gen") else { return };
+    let expected = "public static void ctorlambdas$Gen$$anon$4$$_$$lessinit$greater$$anonfun$5(\
+        scala.Function1, scala.runtime.ObjectRef, ctorlambdas.Gen, int);";
+    assert!(generic.contains(expected), "{expected} in\n{generic}");
+}
+
 #[test]
 fn raw_pointers_are_ordinary_classes() {
     let out = compile_with("rawtypes", &[&root().join(NATIVELIB)]);
