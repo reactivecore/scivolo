@@ -39,19 +39,23 @@ impl Typer<'_> {
     /// `formal` that may supply `formal`, of class `c`: those not of a class unrelated to `c`, of
     /// another monomorphic type, of type arguments no instantiation fits, or a conversion where
     /// `c` is a concrete class; and whether an implicit of `ctx` may be converted to `formal`.
+    /// `None` where an implicit of an object dotty's import suggestions search may supply it.
     pub fn suppliers(&mut self, formal: TypeId, c: SymbolId, ctx: Ctx) -> Option<Suppliers> {
-        let unit: Vec<SymbolId> = (self.syms.flags.keys().copied())
-            .filter(|&s| {
-                let sym = self.u.symbol(s);
-                sym.kind.is_term()
-                    && sym.kind != Kind::Param
-                    && (sym.flags.has(IMPLICIT) || sym.flags.has(GIVEN))
-            })
-            .collect();
+        let implicit = |t: &mut Self, s: SymbolId| {
+            let sym = t.u.symbol(s);
+            sym.kind.is_term() && sym.kind != Kind::Param && (sym.flags.has(IMPLICIT) || sym.flags.has(GIVEN))
+        };
+        let mut unit: Vec<SymbolId> = self.syms.flags.keys().copied().collect();
+        unit.retain(|&s| implicit(self, s));
         let visible = self.contextual_implicits(ctx, &mut |_, _| true).ok()?;
         let scope = self.implicit_scope(formal).ok()?;
         let visible: Vec<SymbolId> = visible.into_iter().flatten().map(|c| c.sym).collect();
         let seen: Vec<SymbolId> = visible.iter().copied().chain(scope.into_iter().map(|c| c.sym)).collect();
+        if self.any_root_member(ctx, |t, d| {
+            !seen.contains(&d) && implicit(t, d) && !t.cannot_supply(d, c, formal)
+        }) {
+            return None;
+        }
         let mut found = Vec::new();
         for s in seen.iter().copied().chain(unit.into_iter().filter(|s| !seen.contains(s))) {
             if !self.cannot_supply(s, c, formal) && !found.iter().any(|&(o, _)| o == s) {
@@ -102,12 +106,18 @@ impl Typer<'_> {
         if conversion && !flags.has(TRAIT) && (!flags.has(ABSTRACT) || flags.has(FINAL)) {
             return true;
         }
+        let mut parent = t;
+        while let Type::Refined(p, ..) | Type::Rec(_, p) = *self.u.ty(parent) {
+            parent = self.u.dealias(p);
+        }
+        let Some(class) = self.types().direct_class(parent) else { return false };
+        if !self.u.derives_from(class, c) {
+            return true;
+        }
         if self.u.full_name(s) == REFL {
             return self.unrelated_args(formal).unwrap_or(false);
         }
-        let Some(class) = self.types().direct_class(t) else { return false };
-        !self.u.derives_from(class, c)
-            || !poly && self.is_fully_defined(t) && !self.u.is_subtype(t, formal)
+        !poly && self.is_fully_defined(t) && !self.u.is_subtype(t, formal)
             || poly && self.unrelated_class_args(t, c, formal)
     }
 

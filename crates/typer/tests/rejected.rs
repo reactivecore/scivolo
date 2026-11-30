@@ -2040,3 +2040,9 @@ fn mirrors_the_compiler_fails_to_synthesize_are_e172_errors() {
         &["case class Q(i: Int)\nobject B { val m = summon[scala.deriving.Mirror.Of[Q]] }\n"],
     );
 }
+
+#[test]
+fn implicit_arguments_a_library_object_may_supply_are_refused() {
+    let suggested = "object T {\n  def f(using ec: scala.concurrent.ExecutionContext) = ec\n  val a = f\n}\n";
+    check(&[(suggested, "unsupported no implicit argument")], &[]);
+}
