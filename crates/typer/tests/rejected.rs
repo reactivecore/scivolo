@@ -784,6 +784,8 @@ fn type_members_inherited_from_two_traits_with_disjoint_bounds() {
                 error,
             ),
             ("trait A { type T = Int }\ntrait B { type T = String }\ntrait C extends A with B\n", error),
+            ("trait A { type F[_] }\ntrait B { type F }\ntrait Z extends A with B\n", error),
+            ("trait A { type F[_, _] }\ntrait B { type F[_] }\ntrait Z extends A with B\n", error),
         ],
         &[
             "trait A { type T <: Int }\ntrait B { type T <: String }\ntrait C extends A with B\n",
@@ -792,6 +794,9 @@ fn type_members_inherited_from_two_traits_with_disjoint_bounds() {
             "trait A { type T >: Int }\ntrait B { type T = Int }\ntrait C extends A with B\n\
              class G extends B with A\n",
             "trait D { type R <: AnyRef; type T = R }\ntrait E { type T <: AnyRef }\ntrait F extends D with E\n",
+            "trait A { type F[X] <: Seq[X] }\ntrait B { type F = List }\ntrait Z extends A with B\n",
+            "trait A { type G[_]; type F <: G }\ntrait B { type F[X] }\ntrait Z extends A with B\n",
+            "trait A { type F[_] }\ntrait B { type F <: AnyKind }\ntrait Z extends A with B\n",
         ],
     );
 }

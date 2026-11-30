@@ -7,30 +7,67 @@ use super::super::Typer;
 use super::OverrideChecks;
 use super::clauses::split_bounds;
 use super::overriding_aliases::conforms_overridden;
-use tasty::{Kind, SymbolId, Type};
+use rustc_hash::{FxHashMap, FxHashSet};
+use tasty::{Kind, SymbolId, Type, TypeId};
+
+/// How many upper bounds of abstract types `arity` follows.
+const MAX_BOUNDS: usize = 16;
+
+/// How many type parameters upper bound `hi` takes: a type lambda's, those of a class referred
+/// to without arguments, or those of an abstract type's upper bound (dotty's `typeParams`); none
+/// for `AnyKind`, which has every kind.
+fn arity(t: &mut Typer<'_>, hi: TypeId) -> Option<usize> {
+    let mut hi = hi;
+    for _ in 0..MAX_BOUNDS {
+        if let Some(l) = t.u.lambda(hi) {
+            return Some(l.params.len());
+        }
+        let s = match *t.u.ty(hi) {
+            Type::Sym(_, s) => s,
+            Type::TypeRef(..) => t.u.resolve_ref(hi)?,
+            _ => return Some(0),
+        };
+        if s == t.u.defn().any_kind {
+            return None;
+        }
+        if t.u.symbol(s).kind == Kind::Class {
+            return Some(t.u.type_params(s).len());
+        }
+        t.complete(s);
+        let info = t.u.info(s);
+        match split_bounds(t, info) {
+            Some((_, next)) if next != hi => hi = next,
+            _ => return Some(0),
+        }
+    }
+    Some(0)
+}
 
 impl OverrideChecks {
     /// Whether the class inherits type members of the same name from two base classes, neither
-    /// deriving from the other nor both from one parent, whose bounds have an empty intersection,
-    /// as `type Env = R` and `type Env <: AnyRef` for an unbounded `R`.
+    /// deriving from the other nor both from one parent, of different kinds or whose bounds have
+    /// an empty intersection, as `type Env = R` and `type Env <: AnyRef` for an unbounded `R`.
     pub fn incompatible_inherited_types(&self, t: &mut Typer<'_>) -> bool {
-        let own: Vec<String> =
+        let own: FxHashSet<String> =
             t.u.symbol(self.cls).decls.iter().map(|&d| t.u.symbol(d).name.clone()).collect();
-        let members: Vec<SymbolId> = self.bases.iter().flat_map(|&b| t.u.symbol(b).decls.clone()).collect();
-        let members: Vec<SymbolId> = members
-            .into_iter()
-            .filter(|&d| {
+        let mut by_name: FxHashMap<String, Vec<SymbolId>> = FxHashMap::default();
+        for &b in &self.bases {
+            for &d in &t.u.symbol(b).decls {
                 let s = t.u.symbol(d);
-                s.kind == Kind::Type && !s.is_private() && !own.contains(&s.name)
-            })
-            .collect();
-        for (k, &a) in members.iter().enumerate() {
-            for &b in &members[k + 1..] {
-                if t.u.symbol(a).name == t.u.symbol(b).name && self.independent(t, a, b) {
-                    t.complete(a);
-                    t.complete(b);
-                    if !self.bounds_intersect(t, a, b) {
-                        return true;
+                if s.kind == Kind::Type && !s.is_private() && !own.contains(&s.name) {
+                    by_name.entry(s.name.clone()).or_default().push(d);
+                }
+            }
+        }
+        for members in by_name.values().filter(|m| m.len() > 1) {
+            for (k, &a) in members.iter().enumerate() {
+                for &b in &members[k + 1..] {
+                    if self.independent(t, a, b) {
+                        t.complete(a);
+                        t.complete(b);
+                        if !self.bounds_intersect(t, a, b) {
+                            return true;
+                        }
                     }
                 }
             }
@@ -60,6 +97,11 @@ impl OverrideChecks {
                 split_bounds(t, info)
             };
             let (Some((lo1, hi1)), Some((lo2, hi2))) = (bounds(t, a), bounds(t, b)) else { return true };
+            if let (Some(n1), Some(n2)) = (arity(t, hi1), arity(t, hi2))
+                && n1 != n2
+            {
+                return false;
+            }
             [(lo1, hi1), (lo1, hi2), (lo2, hi1), (lo2, hi2)]
                 .into_iter()
                 .all(|(lo, hi)| conforms_overridden(t, self.site, lo, hi))
