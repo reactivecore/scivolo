@@ -3,7 +3,8 @@
 
 use super::super::super::scala2::{self, Footprint};
 use super::super::super::{Kind, SymbolId, Universe};
-use super::{dotted, java_class};
+use super::java_class;
+use super::read::dotted;
 use crate::types::NameId;
 use rustc_hash::FxHashSet;
 

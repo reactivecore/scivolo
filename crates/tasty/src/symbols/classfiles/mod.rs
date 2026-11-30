@@ -59,6 +59,13 @@ impl Universe {
         self.with_jdk(|jdk| jdk.class(name).cloned())?
     }
 
+    /// Tells whether the JDK view provides class `internal` in place of a jar's: a class of the
+    /// JDK `set_jdk` gave, or without one, any class of `java.*` and `javax.*`.
+    fn jdk_provides(&self, internal: &str) -> bool {
+        let java = || internal.starts_with("java/") || internal.starts_with("javax/");
+        self.with_jdk(|jdk| jdk.has_class(internal)).unwrap_or_else(java)
+    }
+
     /// Runs `read` on the JDK `set_jdk` gave, which a universe shares with its forks.
     fn with_jdk<R>(&self, read: impl FnOnce(&mut classfile::Jdk) -> R) -> Option<R> {
         Some(read(&mut self.jdk.as_ref()?.lock().unwrap_or_else(PoisonError::into_inner)))

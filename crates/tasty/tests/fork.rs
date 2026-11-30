@@ -56,6 +56,23 @@ fn seen(u: &mut Universe, shape: SymbolId, get: SymbolId) -> Seen {
 }
 
 #[test]
+fn a_fork_balances_unions_as_its_base() {
+    let Some(mut u) = stdlib() else { return };
+    let mut types = Vec::new();
+    for name in ["Int", "Long", "Short", "Byte", "Char", "Double", "Float"] {
+        let c = class(&mut u, "scala", name);
+        types.push(sym_type(&mut u, c));
+    }
+    let three = types[1..3].iter().fold(types[0], |a, &b| u.union(a, b, false));
+
+    let mut fork = u.fork();
+    let in_fork = types[3..].iter().fold(three, |a, &b| fork.union(a, b, false));
+    drop(fork);
+    let in_base = types[3..].iter().fold(three, |a, &b| u.union(a, b, false));
+    assert_eq!(in_fork, in_base);
+}
+
+#[test]
 fn a_fork_leaves_its_base_as_it_was() {
     let Some(mut u) = stdlib() else { return };
     let empty = u.enter_package("<empty>");

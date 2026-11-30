@@ -185,7 +185,10 @@ impl<K: Hash + Eq + Clone, V: Clone> SharedMap<K, V> {
 
 impl<K: Hash + Eq + Clone, V: Clone> Extend<(K, V)> for SharedMap<K, V> {
     fn extend<I: IntoIterator<Item = (K, V)>>(&mut self, entries: I) {
-        entries.into_iter().for_each(|(k, v)| _ = self.insert(k, v));
+        match self.unique() {
+            Some(base) => base.extend(entries),
+            None => entries.into_iter().for_each(|(k, v)| _ = self.insert(k, v)),
+        }
     }
 }
 
@@ -260,13 +263,101 @@ impl<K: Hash + Eq + Clone> SharedSet<K> {
 
 impl<K: Hash + Eq + Clone> Extend<K> for SharedSet<K> {
     fn extend<I: IntoIterator<Item = K>>(&mut self, keys: I) {
-        keys.into_iter().for_each(|k| _ = self.insert(k));
+        self.map.extend(keys.into_iter().map(|k| (k, ())));
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::{SharedMap, SharedSet};
+    use rustc_hash::FxHashMap;
+
+    /// The keys the random changes use.
+    const KEYS: u64 = 24;
+
+    /// Returns a xorshift generator of numbers below its argument.
+    fn numbers(mut seed: u64) -> impl FnMut(u64) -> u64 {
+        move |below| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed % below
+        }
+    }
+
+    /// Applies change `op` to `shared` and `plain` alike and compares what they return.
+    fn change(op: u64, k: u8, shared: &mut SharedMap<u8, Vec<u8>>, plain: &mut FxHashMap<u8, Vec<u8>>) {
+        match op {
+            0 => assert_eq!(shared.insert(k, vec![k]), plain.insert(k, vec![k])),
+            1 => assert_eq!(shared.remove(&k), plain.remove(&k)),
+            2 => {
+                let (s, p) = (shared.get_mut(&k), plain.get_mut(&k));
+                assert_eq!(s.is_some(), p.is_some());
+                s.into_iter().chain(p).for_each(|v| v.push(k));
+            }
+            3 => {
+                shared.get_or_insert_with(k, Vec::new).push(k);
+                plain.entry(k).or_default().push(k);
+            }
+            4 => {
+                let keep = |&key: &u8, v: &Vec<u8>| !(key ^ k).is_multiple_of(3) || v.len() > 1;
+                shared.retain(keep);
+                plain.retain(|key, v| keep(key, v));
+            }
+            5 if k == 0 => {
+                shared.clear();
+                plain.clear();
+            }
+            _ => {
+                let entries = (0..k * 4).map(|i| ((k + i) % KEYS as u8, vec![i]));
+                shared.extend(entries.clone());
+                plain.extend(entries);
+            }
+        }
+    }
+
+    fn assert_same(shared: &SharedMap<u8, Vec<u8>>, plain: &FxHashMap<u8, Vec<u8>>) {
+        for k in 0..KEYS as u8 {
+            assert_eq!((shared.get(&k), shared.contains_key(&k)), (plain.get(&k), plain.contains_key(&k)));
+        }
+        let mut entries: Vec<(u8, Vec<u8>)> = shared.iter().map(|(&k, v)| (k, v.clone())).collect();
+        let mut expected: Vec<(u8, Vec<u8>)> = plain.iter().map(|(&k, v)| (k, v.clone())).collect();
+        entries.sort();
+        expected.sort();
+        assert_eq!((entries, shared.len(), shared.is_empty()), (expected, plain.len(), plain.is_empty()));
+    }
+
+    #[test]
+    fn random_changes_of_a_base_and_its_forks_agree_with_plain_maps() {
+        let mut next = numbers(0x9E37_79B9_7F4A_7C15);
+        for _ in 0..40 {
+            let mut maps = vec![(SharedMap::default(), FxHashMap::default())];
+            for _ in 0..300 {
+                let (i, k, op) = (next(maps.len() as u64) as usize, next(KEYS) as u8, next(10));
+                match op {
+                    8 if maps.len() < 4 => maps.push((maps[i].0.clone(), maps[i].1.clone())),
+                    9 if maps.len() > 1 => _ = maps.swap_remove(i),
+                    _ => {
+                        let (shared, plain) = &mut maps[i];
+                        change(op, k, shared, plain);
+                    }
+                }
+                maps.iter().for_each(|(s, p)| assert_same(s, p));
+            }
+        }
+    }
+
+    #[test]
+    fn a_map_never_forked_iterates_as_a_plain_map() {
+        let mut next = numbers(0x2545_F491_4F6C_DD1D);
+        for _ in 0..50 {
+            let (mut shared, mut plain) = (SharedMap::default(), FxHashMap::default());
+            for _ in 0..500 {
+                change(next(8), next(KEYS) as u8, &mut shared, &mut plain);
+                assert!(shared.iter().eq(plain.iter()));
+            }
+        }
+    }
 
     #[test]
     fn a_fork_shadows_the_base_and_leaves_it_as_it_was() {

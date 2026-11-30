@@ -59,6 +59,10 @@ several threads.
   - the symbols as a plain `Vec`, not shared: about 5 G fewer instructions, but each fork
     needs a copy of all symbols;
   - locks around a shared universe: ids would depend on the schedule;
+  - a jar reader and a JDK per fork: each task reopens the jars, reads their directories again
+    and decodes again the JDK classes the base decoded;
+  - every class file read before the first fork: memory and start-up time for classes most runs
+    never look up;
   - `fork(2)` per task: unsafe in a threaded process, and neither on Windows nor in the browser;
   - a fork per worker rather than per task: memos are reused, but identical output is only
     tested, not given by construction;
