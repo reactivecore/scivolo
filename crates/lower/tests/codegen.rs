@@ -22,49 +22,49 @@ fn casts_and_type_tests() {
         &dump,
         &[
             r"
-def @C$::asString(java.lang.Object): java.lang.String : (@C$, @java.lang.Object) => @java.lang.String {
+final def @C$::asString(java.lang.Object): java.lang.String : (@C$, @java.lang.Object) => @java.lang.String {
 %3(%2 <this> : @C$, %1 <x> : @java.lang.Object):
   %4 = as[@java.lang.String] %1 <x> : @java.lang.Object
   ret %4 : @java.lang.String
 }",
             r"
-def @C$::upcast(java.lang.String): java.lang.Object : (@C$, @java.lang.String) => @java.lang.Object {
+final def @C$::upcast(java.lang.String): java.lang.Object : (@C$, @java.lang.String) => @java.lang.Object {
 %3(%2 <this> : @C$, %1 <s> : @java.lang.String):
   ret %1 <s> : @java.lang.String
 }",
             r"
-def @C$::isString(java.lang.Object): bool : (@C$, @java.lang.Object) => bool {
+final def @C$::isString(java.lang.Object): bool : (@C$, @java.lang.Object) => bool {
 %3(%2 <this> : @C$, %1 <x> : @java.lang.Object):
   %4 = is[@java.lang.String] %1 <x> : @java.lang.Object
   ret %4 : bool
 }",
             r"
-def @C$::isInt(java.lang.Object): bool : (@C$, @java.lang.Object) => bool {
+final def @C$::isInt(java.lang.Object): bool : (@C$, @java.lang.Object) => bool {
 %3(%2 <this> : @C$, %1 <x> : @java.lang.Object):
   %4 = is[@java.lang.Integer] %1 <x> : @java.lang.Object
   ret %4 : bool
 }",
             r#"
-def @C$::toNothing(java.lang.Object): nothing : (@C$, @java.lang.Object) => nothing {
+final def @C$::toNothing(java.lang.Object): nothing : (@C$, @java.lang.Object) => nothing {
 %3(%2 <this> : @C$, %1 <x> : @java.lang.Object):
   %4 = classalloc @java.lang.ClassCastException
   %5 = call[(@java.lang.ClassCastException, @java.lang.String) => unit] @java.lang.ClassCastException::<init>(java.lang.String) : ptr(%4 : !?@java.lang.ClassCastException, "Cannot cast to scala.Nothing")
   throw %4 : !?@java.lang.ClassCastException
 }"#,
             r"
-def @C$::toNull(java.lang.Object): null : (@C$, @java.lang.Object) => null {
+final def @C$::toNull(java.lang.Object): null : (@C$, @java.lang.Object) => null {
 %3(%2 <this> : @C$, %1 <x> : @java.lang.Object):
   %4 = as[@scala.runtime.Null$] %1 <x> : @java.lang.Object
   ret %4 : @scala.runtime.Null$
 }",
             r"
-def @C$::toInt(java.lang.Object): int : (@C$, @java.lang.Object) => int {
+final def @C$::toInt(java.lang.Object): int : (@C$, @java.lang.Object) => int {
 %3(%2 <this> : @C$, %1 <x> : @java.lang.Object):
   %4 = unbox[@java.lang.Integer] %1 <x> : @java.lang.Object
   ret %4 : int
 }",
             r"
-def @C$::nullCast(): java.lang.String : (@C$) => @java.lang.String {
+final def @C$::nullCast(): java.lang.String : (@C$) => @java.lang.String {
 %2(%1 <this> : @C$):
   ret null
 }",
@@ -90,19 +90,19 @@ fn reference_equality_universal_equality_and_hashes() {
         &dump,
         &[
             r"
-def @E$::refEq(java.lang.Object, java.lang.Object): bool : (@E$, @java.lang.Object, @java.lang.Object) => bool {
+final def @E$::refEq(java.lang.Object, java.lang.Object): bool : (@E$, @java.lang.Object, @java.lang.Object) => bool {
 %4(%3 <this> : @E$, %1 <a> : @java.lang.Object, %2 <b> : @java.lang.Object):
   %5 = ieq[@java.lang.Object] %1 <a> : @java.lang.Object, %2 <b> : @java.lang.Object
   ret %5 : bool
 }",
             r"
-def @E$::refNe(java.lang.Object, java.lang.Object): bool : (@E$, @java.lang.Object, @java.lang.Object) => bool {
+final def @E$::refNe(java.lang.Object, java.lang.Object): bool : (@E$, @java.lang.Object, @java.lang.Object) => bool {
 %4(%3 <this> : @E$, %1 <a> : @java.lang.Object, %2 <b> : @java.lang.Object):
   %5 = ine[@java.lang.Object] %1 <a> : @java.lang.Object, %2 <b> : @java.lang.Object
   ret %5 : bool
 }",
             r"
-def @E$::strEq(java.lang.String, java.lang.String): bool : (@E$, @java.lang.String, @java.lang.String) => bool {
+final def @E$::strEq(java.lang.String, java.lang.String): bool : (@E$, @java.lang.String, @java.lang.String) => bool {
 %4(%3 <this> : @E$, %1 <a> : @java.lang.String, %2 <b> : @java.lang.String):
   %9 = ieq[@java.lang.Object] %1 <a> : @java.lang.String, null
   if %9 : bool then %5 else %6
@@ -117,7 +117,7 @@ def @E$::strEq(java.lang.String, java.lang.String): bool : (@E$, @java.lang.Stri
   ret %8 : bool
 }",
             r"
-def @E$::strNe(java.lang.String, java.lang.String): bool : (@E$, @java.lang.String, @java.lang.String) => bool {
+final def @E$::strNe(java.lang.String, java.lang.String): bool : (@E$, @java.lang.String, @java.lang.String) => bool {
 %4(%3 <this> : @E$, %1 <a> : @java.lang.String, %2 <b> : @java.lang.String):
   %9 = ieq[@java.lang.Object] %1 <a> : @java.lang.String, null
   if %9 : bool then %5 else %6
@@ -133,32 +133,32 @@ def @E$::strNe(java.lang.String, java.lang.String): bool : (@E$, @java.lang.Stri
   ret %13 : bool
 }",
             r"
-def @E$::anyEq(java.lang.Object, java.lang.Object): bool : (@E$, @java.lang.Object, @java.lang.Object) => bool {
+final def @E$::anyEq(java.lang.Object, java.lang.Object): bool : (@E$, @java.lang.Object, @java.lang.Object) => bool {
 %4(%3 <this> : @E$, %1 <a> : @java.lang.Object, %2 <b> : @java.lang.Object):
   %5 = call[(@java.lang.Object, @java.lang.Object) => bool] @scala.runtime.BoxesRunTime::static equals(java.lang.Object, java.lang.Object): bool : ptr(%1 <a> : @java.lang.Object, %2 <b> : @java.lang.Object)
   ret %5 : bool
 }",
             r#"
-def @E$::litEq(java.lang.String): bool : (@E$, @java.lang.String) => bool {
+final def @E$::litEq(java.lang.String): bool : (@E$, @java.lang.String) => bool {
 %3(%2 <this> : @E$, %1 <b> : @java.lang.String):
   %4 = method "lit", equals(java.lang.Object): bool
   %5 = call[(@java.lang.Object, @java.lang.Object) => bool] %4 : ptr("lit", %1 <b> : @java.lang.String)
   ret %5 : bool
 }"#,
             r"
-def @E$::nullEq(java.lang.String): bool : (@E$, @java.lang.String) => bool {
+final def @E$::nullEq(java.lang.String): bool : (@E$, @java.lang.String) => bool {
 %3(%2 <this> : @E$, %1 <a> : @java.lang.String):
   %4 = ieq[@java.lang.Object] %1 <a> : @java.lang.String, null
   ret %4 : bool
 }",
             r"
-def @E$::anyHash(java.lang.Object): int : (@E$, @java.lang.Object) => int {
+final def @E$::anyHash(java.lang.Object): int : (@E$, @java.lang.Object) => int {
 %3(%2 <this> : @E$, %1 <a> : @java.lang.Object):
   %4 = call[(@java.lang.Object) => int] @scala.runtime.Statics::static anyHash(java.lang.Object): int : ptr(%1 <a> : @java.lang.Object)
   ret %4 : int
 }",
             r"
-def @E$::longHash(long): int : (@E$, long) => int {
+final def @E$::longHash(long): int : (@E$, long) => int {
 %3(%2 <this> : @E$, %1 <l> : long):
   %4 = call[(long) => int] @scala.runtime.Statics::static longHash(long): int : ptr(%1 <l> : long)
   ret %4 : int
@@ -186,7 +186,7 @@ fn literal_matches_switch_on_ints_and_chain_equality_tests_on_strings() {
         &dump,
         &[
             r#"
-def @S$::ints(int): java.lang.String : (@S$, int) => @java.lang.String {
+final def @S$::ints(int): java.lang.String : (@S$, int) => @java.lang.String {
 %3(%2 <this> : @S$, %1 <x> : int):
   jump %4
 %4:
@@ -203,7 +203,7 @@ def @S$::ints(int): java.lang.String : (@S$, int) => @java.lang.String {
   ret %6 : @java.lang.String
 }"#,
             r#"
-def @S$::strings(java.lang.String): int : (@S$, @java.lang.String) => int {
+final def @S$::strings(java.lang.String): int : (@S$, @java.lang.String) => int {
 %3(%2 <this> : @S$, %1 <s> : @java.lang.String):
   jump %4
 %4:
@@ -244,7 +244,7 @@ fn concatenation_monitors_arrays_and_finally() {
         &dump,
         &[
             r"
-def @M$::concat(java.lang.String, int): java.lang.String : (@M$, @java.lang.String, int) => @java.lang.String {
+final def @M$::concat(java.lang.String, int): java.lang.String : (@M$, @java.lang.String, int) => @java.lang.String {
 %4(%3 <this> : @M$, %1 <s> : @java.lang.String, %2 <i> : int):
   %5 = classalloc @java.lang.StringBuilder
   %6 = call[(@java.lang.StringBuilder, int) => unit] @java.lang.StringBuilder::<init>(int) : ptr(%5 : !?@java.lang.StringBuilder, int 0)
@@ -254,7 +254,7 @@ def @M$::concat(java.lang.String, int): java.lang.String : (@M$, @java.lang.Stri
   ret %9 : @java.lang.String
 }",
             r"
-def @M$::locked(java.lang.Object): int : (@M$, @java.lang.Object) => int {
+final def @M$::locked(java.lang.Object): int : (@M$, @java.lang.Object) => int {
 %3(%2 <this> : @M$, %1 <o> : @java.lang.Object):
   %7 = call[(@java.lang.Object) => unit] @scala.scalanative.runtime.package::static enterMonitor(java.lang.Object): unit : ptr(%1 <o> : @java.lang.Object)
   jump %4
@@ -267,7 +267,7 @@ def @M$::locked(java.lang.Object): int : (@M$, @java.lang.Object) => int {
   ret %8 : int
 }",
             r"
-def @M$::arr(): int : (@M$) => int {
+final def @M$::arr(): int : (@M$) => int {
 %2(%1 <this> : @M$):
   %3 <a> = arrayalloc[int] int 3
   %4 = arraystore[int] %3 <a> : ?array[int], int 1, int 2
@@ -275,7 +275,7 @@ def @M$::arr(): int : (@M$) => int {
   ret %5 : int
 }",
             r#"
-def @M$::tryFinally(scala.Function0): int : (@M$, @scala.Function0) => int {
+final def @M$::tryFinally(scala.Function0): int : (@M$, @scala.Function0) => int {
 %3(%2 <this> : @M$, %1 <f> : @scala.Function0):
   jump %5
 %5:
@@ -315,22 +315,22 @@ object C {
         &dump,
         &[
             r"
-def @C$::f(array[scala.collection.immutable.Seq]): unit : (@C$, array[@scala.collection.immutable.Seq]) => unit {
+final def @C$::f(array[scala.collection.immutable.Seq]): unit : (@C$, array[@scala.collection.immutable.Seq]) => unit {
 %3(%2 <this> : @C$, %1 <x> : array[@scala.collection.immutable.Seq]):
   ret unit
 }",
             r"
-def @C$::m(int): int : (@C$, int) => int {
+final def @C$::m(int): int : (@C$, int) => int {
 %3(%2 <this> : @C$, %1 <a> : int):
   ret %1 <a> : int
 }",
             r"
-def @C$::n(array[Marker]): unit : (@C$, array[@Marker]) => unit {
+final def @C$::n(array[Marker]): unit : (@C$, array[@Marker]) => unit {
 %3(%2 <this> : @C$, %1 <a> : array[@Marker]):
   ret unit
 }",
             r"
-def @C$::n2(Marker): unit : (@C$, @Marker) => unit {
+final def @C$::n2(Marker): unit : (@C$, @Marker) => unit {
 %3(%2 <this> : @C$, %1 <a> : @Marker):
   ret unit
 }",

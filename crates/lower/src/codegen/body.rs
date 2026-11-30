@@ -1,4 +1,4 @@
-// Derived from Scala Native 0.5.12 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
+// Derived from Scala Native 0.5.13 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
 //   nscplugin/src/main/scala-3/scala/scalanative/nscplugin/NirGenStat.scala
 //! Methods: their names, signatures and bodies (nscplugin's `genMethod` and
 //! `genMethodBody`).
@@ -33,7 +33,10 @@ impl Gen<'_, '_> {
         let inline = has(self.l.u, sym, FIELDaccessor)
             || self.l.bridges.contains(&sym)
             || self.l.local_lazy_accessors.contains(&sym);
-        let attrs = if inline { vec![Attr::AlwaysInline] } else { Vec::new() };
+        let mut attrs = if inline { vec![Attr::AlwaysInline] } else { Vec::new() };
+        if self.is_final_method(sym) {
+            attrs.push(Attr::Final);
+        }
         let mut attrs = self.method_attrs(self.l.forwarded.get(&sym).copied().unwrap_or(sym), attrs);
         let Some(rhs) = rhs else {
             return Ok(Defn { name, attrs, pos, kind: DefnKind::Declare { ty } });
@@ -67,7 +70,7 @@ impl Gen<'_, '_> {
 
     /// Whether method body `rhs` is a block, possibly ascribed the value class erasure keeps it
     /// a value of (a synthetic `Typed` dotty's `ErasedValueType` stands for).
-    fn is_block_body(&mut self, rhs: TNodeId) -> bool {
+    pub fn is_block_body(&mut self, rhs: TNodeId) -> bool {
         match *self.l.tpd.tree(rhs) {
             Tree::Block { .. } => true,
             Tree::Typed { expr, tpt } => {
@@ -112,6 +115,26 @@ impl Gen<'_, '_> {
         }
         let entry = self.fresh();
         self.label(entry, params);
+        self.bind_mutable_vars(rhs);
+        let object_init = self.l.u.is_constructor(sym) && self.is_object_member(sym);
+        let value = if object_init { self.val(Val::Unit) } else { self.gen_expr(rhs)? };
+        self.gen_return(sym, value, self.l.tpd.span(rhs))?;
+        Ok(self.finish_body())
+    }
+
+    /// Ends the current method: its body without dead blocks, and the attributes of what it uses.
+    pub fn finish_body(&mut self) -> (Body, Vec<Attr>) {
+        let pos = self.m.pos;
+        let m = std::mem::replace(&mut self.m, Method::new(None, 0, pos));
+        let buf = remove_dead_blocks(m.buf);
+        let body =
+            Body { insts: buf.insts, positions: buf.positions, local_names: m.local_names, scopes: m.scopes };
+        let uses = [(m.uses_linktime, Attr::LinktimeResolved), (m.uses_intrinsics, Attr::UsesIntrinsic)];
+        (body, uses.into_iter().filter(|(used, _)| *used).map(|(_, a)| a).collect())
+    }
+
+    /// Binds each local variable assigned in `rhs` to a slot of its own.
+    pub fn bind_mutable_vars(&mut self, rhs: TNodeId) {
         for var in self.mutable_vars(rhs) {
             let info = self.l.u.info(var);
             let ty = self.value_type(info);
@@ -120,16 +143,6 @@ impl Gen<'_, '_> {
             self.m.env.insert(var, slot);
             self.m.mutable.insert(var);
         }
-        let object_init = self.l.u.is_constructor(sym) && self.is_object_member(sym);
-        let value = if object_init { self.val(Val::Unit) } else { self.gen_expr(rhs)? };
-        self.gen_return(sym, value, self.l.tpd.span(rhs))?;
-        let pos = self.m.pos;
-        let m = std::mem::replace(&mut self.m, Method::new(None, 0, pos));
-        let buf = remove_dead_blocks(m.buf);
-        let body =
-            Body { insts: buf.insts, positions: buf.positions, local_names: m.local_names, scopes: m.scopes };
-        let uses = [(m.uses_linktime, Attr::LinktimeResolved), (m.uses_intrinsics, Attr::UsesIntrinsic)];
-        Ok((body, uses.into_iter().filter(|(used, _)| *used).map(|(_, a)| a).collect()))
     }
 
     /// The local variables assigned in `rhs`, in the order of their first assignment (nscplugin's

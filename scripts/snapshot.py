@@ -19,7 +19,7 @@ import snapshot_directions as directions
 ROOT = Path(__file__).resolve().parent.parent
 SNAPSHOT = ROOT / "tmp/snapshot"
 SHOWN = 20
-DOTTY = "tmp/dotty/3.9.0-0.5.12"
+DOTTY = "tmp/dotty/3.9.0-0.5.13"
 
 
 class Skipped(Exception):

@@ -1,4 +1,4 @@
-// Derived from Scala Native 0.5.12 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
+// Derived from Scala Native 0.5.13 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
 //   nscplugin/src/main/scala-3/scala/scalanative/nscplugin/NirGenExpr.scala
 //! Labeled blocks, returns from them, and matches on `Int`s and `String`s whose patterns are
 //! literals (nscplugin's `genLabelDef`, `genReturn` and `genMatch`).

@@ -4,7 +4,7 @@
 use std::ops::Range;
 
 const MAGIC: &[u8; 8] = b"SCIVSNAP";
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 
 #[derive(Default)]
 pub struct Out(pub Vec<u8>);

@@ -3,6 +3,6 @@
 <x>
 8
 7
-List(interface T2)
-List(interface T3)
+List(interface T1, interface T2)
+List(interface T1, interface T2, interface T3)
 List(interface java.lang.Cloneable, interface java.io.Serializable)

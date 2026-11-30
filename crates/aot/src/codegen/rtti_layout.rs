@@ -1,26 +1,29 @@
-//! Where the parts of a class's metadata are: a `java.lang.Class` instance, then its itable and
-//! vtable.
+//! Where the parts of a class's metadata are: a `java.lang.Class` instance with the first chunk
+//! of its lineage, then the class id range, itable and vtable type tests and calls read.
 
 use crate::R;
 use crate::classes::Classes;
 use crate::reach::Reach;
 
+#[derive(Clone, Copy)]
 pub struct RttiLayout {
-    pub id: i32,
-    pub range: i32,
+    pub flags: i32,
     pub size: i32,
     pub name: i32,
     pub interfaces: i32,
     pub interfaces_count: i32,
+    pub superclass_count: i32,
     pub ref_offsets: i32,
-    pub super_class: i32,
-    /// Scala Native's itable size; negative makes `Class.is` search the interfaces.
-    pub itables_count: i32,
+    pub itables_mask: i32,
+    pub itables_shift: i32,
+    pub itables: i32,
+    pub lineage: i32,
+    /// The class's id in hierarchy preorder and the last id of its subclasses.
+    pub id: i32,
+    pub range: i32,
+    /// The table of interface methods by key, and its length.
     pub itable: i32,
     pub itable_len: i32,
-    /// All traits of a class or trait, which type tests search, and their number.
-    pub traits: i32,
-    pub traits_len: i32,
     pub vtable: i32,
 }
 
@@ -40,22 +43,29 @@ impl RttiLayout {
                 return Err(format!("{CLASS}::{sig} is not where Immix reads it"));
             }
         }
-        let header = classes.get(meta).size.next_multiple_of(8) as i32;
+        let size = classes.get(meta).size as i32;
+        let lineage = field("F7lineageO")?;
+        if lineage + 8 != size {
+            return Err(format!("{CLASS}::lineage is not its last field"));
+        }
+        let header = (size as usize + 8 * vm::LINEAGE_SIZE).next_multiple_of(8) as i32;
         Ok(RttiLayout {
-            id: field("F2idO")?,
-            range: field("F12idRangeUntilO")?,
+            flags: field("F5flagsO")?,
             size: field("F4sizeO")?,
             name: field("F4nameO")?,
             interfaces: field("F10interfacesO")?,
             interfaces_count: field("F15interfacesCountO")?,
+            superclass_count: field("F15superclassCountO")?,
             ref_offsets: field("F15refFieldOffsetsO")?,
-            super_class: field("F10superClassO")?,
-            itables_count: field("F12itablesCountO")?,
-            itable: header,
-            itable_len: header + 8,
-            traits: header + 16,
-            traits_len: header + 24,
-            vtable: header + 32,
+            itables_mask: field("F11itablesMaskO")?,
+            itables_shift: field("F12itablesShiftO")?,
+            itables: field("F7itablesO")?,
+            lineage,
+            id: header,
+            range: header + 4,
+            itable: header + 8,
+            itable_len: header + 16,
+            vtable: header + 24,
         })
     }
 }

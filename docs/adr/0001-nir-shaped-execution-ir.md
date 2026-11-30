@@ -7,7 +7,7 @@ Two compiled forms of Scala 3.9 are available without a JVM at run time:
 - **TASTy**: typed, pre-erasure trees. Givens and overloads are already
   resolved. Pattern matches, mixins, lazy vals, inline calls and macros are
   still unlowered. The stdlib ships it (941 files); javalib does not.
-- **NIR** (Scala Native 0.5.12): post-erasure SSA, fully lowered. Scala Native
+- **NIR** (Scala Native 0.5.13): post-erasure SSA, fully lowered. Scala Native
   publishes it for the stdlib, javalib and nativelib.
 
 Both readers exist as spikes (`spikes/01`, `spikes/04`) and decode every

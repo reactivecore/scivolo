@@ -5,17 +5,18 @@ Usage: scripts/lib-link.py ours|published [FILTER] [SINCE]
 
 Links each test program whose name contains FILTER (default: all; in `published` with commit
 SINCE, only those changed since and those with a `.check-by-hand`, all if a file of LINK_INPUTS
-changed) with Scala Native 0.5.12's scala-native-ld and clang: its committed NIR and, as the whole
+changed) with Scala Native 0.5.13's scala-native-ld and clang: its committed NIR and, as the whole
 class path, the jars of LINKED that `just lib-jar` wrote into tmp/lib/MODULE (`ours`) or the
 published ones (`published`). Runs the binary without a core dump and compares its output with the `.check` file;
 that of a program with a `.check-by-hand` (written for the VM) and its exit code with the
 binary's linked against the published jars by an earlier `published` run ("by hand" there,
-"unchecked" without that run). Erases the signal address
+"unchecked" without that run). A program of UNLINKABLE is "unlinkable" if the linker refuses it
+for unreachable symbols, else "not refused". Erases the signal address
 in the output of ADDRESS_ERASED. Fails before linking when the class path holds a link or, in
 `ours`, a published jar, or the linker's own class path holds a library jar. Retries a link at
 most LINK_ATTEMPTS times while it fails with one of SPURIOUS and reports the retries. Writes
 tmp/lib-link/MODE/results.tsv, prints the programs neither passed nor by hand and one summary
-line, and exits with 1 if there are any.
+line, and exits with 1 if any has an outcome but EXPECTED.
 """
 import collections
 import concurrent.futures
@@ -47,6 +48,15 @@ EXIT = "--- exit "
 CORE_LIMIT = 1
 # The files whose change can change the outcome of a `published` link of any program.
 LINK_INPUTS = {"scripts/lib-link.py", "scripts/native_modules.py", "scripts/fetch-libs.sh", "ci/Dockerfile"}
+# The programs whose link the linker refuses for symbols Scala Native lacks, with the reason.
+UNLINKABLE = {
+    "bridges": "a SAM lambda lacks its bridge (docs/conformance.md, upstream bug 4)",
+    "jdk": "Runtime.totalMemory, maxMemory and freeMemory, which Scala Native's javalib lacks",
+}
+# The linker's error line of a refused link.
+UNREACHABLE = "unreachable symbols"
+# The outcomes of a program linked as expected.
+EXPECTED = ("passed", "by hand", "unlinkable")
 
 
 def class_path(mode):
@@ -71,12 +81,15 @@ def check_linker():
 
 def link_run(name, jars, workdirs, out):
     """NAME linked and run: its outcome (passed, link failed, crashed, timeout, wrong output,
-    by hand, unchecked or no .check), a detail and the number of link retries."""
+    by hand, unchecked, unlinkable, not refused or no .check), a detail and the number of link retries."""
     check = PROGRAMS / name / f"{name}.check"
     if not check.exists():
         return "no .check", "", 0
     (out / "logs" / f"{name}.out").unlink(missing_ok=True)
     failed, retries = link(name, jars, workdirs, out)
+    if name in UNLINKABLE:
+        refused = failed is not None and UNREACHABLE in failed
+        return ("unlinkable", UNLINKABLE[name], retries) if refused else ("not refused", failed or "linked", retries)
     if failed is not None:
         return "link failed", failed, retries
     try:
@@ -169,7 +182,7 @@ def main(mode, filter_, since):
     print(f"{mode}: {counts['passed']} of {len(names)} programs linked by scala-native-ld {lib.VERSION} with "
           f"outputs as expected; {dict(counts)}; {retried} links retried; "
           f"class path {', '.join(os.path.relpath(j, lib.ROOT) for j in jars)}")
-    sys.exit(0 if counts["passed"] + counts["by hand"] == len(names) else 1)
+    sys.exit(0 if sum(counts[o] for o in EXPECTED) == len(names) else 1)
 
 
 if __name__ == "__main__":

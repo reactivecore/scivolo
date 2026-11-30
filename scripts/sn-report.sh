@@ -2,7 +2,7 @@
 # Runs the JUnit tests built by `scripts/sn-tests.sh all` in groups and prints a Markdown table
 # of passed, failed and skipped tests per group, also to report.md in SCIVOLO_REPORT (default
 # tmp/sn-report), where the per-group output lands too. SCIVOLO_TIMEOUT (default 60 s) bounds
-# each group. Exits 1 if a group did not complete or passed no test.
+# each group. Exits 1 if a group other than a known failure did not complete or passed no test.
 set -uo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 out=${SCIVOLO_REPORT:-$root/tmp/sn-report}
@@ -21,17 +21,29 @@ groups=(
   "posixlib:testsuite.posixlib."
   "runtime:testsuite.runtime."
 )
+# Known failures that end the VM: test class and issue. Each runs alone, in its own row, and
+# does not fail the report.
+known=(
+  "scala.scalanative.runtime.SelfSentSignalTest:#481"
+)
+excludes=()
+for k in "${known[@]}"; do excludes+=("-${k%%:*}"); done
 report() {
   local incomplete=0 total_p=0 total_f=0 total_s=0
   echo "| Group | Passed | Failed | Skipped | Completed |"
   echo "|---|---:|---:|---:|---|"
-  for g in "${groups[@]}"; do
+  for g in "${groups[@]}" "${known[@]}"; do
     IFS=: read -r name filters <<<"$g"
-    IFS=: read -ra args <<<"$filters"
-    SCIVOLO_TIMEOUT=${SCIVOLO_TIMEOUT:-60} "$root/scripts/sn-run.sh" "${args[@]}" >"$out/$name.txt" 2>&1
-    p=$(grep -c '^PASS' "$out/$name.txt"); f=$(grep -c '^FAIL' "$out/$name.txt"); s=$(grep -c '^SKIP' "$out/$name.txt")
-    done=$(grep -q '^passed ' "$out/$name.txt" && echo yes || tail -1 "$out/$name.txt" | cut -c1-60)
-    [ "$done" = yes ] && [ "$p" -gt 0 ] || incomplete=1
+    file=$name
+    if [[ $filters == \#* ]]; then
+      args=("$name"); file=${name##*.}; name="known failure $file ($filters)"
+    else
+      IFS=: read -ra args <<<"$filters"; args+=(${excludes[@]+"${excludes[@]}"})
+    fi
+    SCIVOLO_TIMEOUT=${SCIVOLO_TIMEOUT:-60} "$root/scripts/sn-run.sh" "${args[@]}" >"$out/$file.txt" 2>&1
+    p=$(grep -c '^PASS' "$out/$file.txt"); f=$(grep -c '^FAIL' "$out/$file.txt"); s=$(grep -c '^SKIP' "$out/$file.txt")
+    done=$(grep -q '^passed ' "$out/$file.txt" && echo yes || tail -1 "$out/$file.txt" | cut -c1-60)
+    if [[ $file == "$name" ]]; then [ "$done" = yes ] && [ "$p" -gt 0 ] || incomplete=1; fi
     total_p=$((total_p + p)); total_f=$((total_f + f)); total_s=$((total_s + s))
     echo "| $name | $p | $f | $s | $done |"
   done

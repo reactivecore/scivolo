@@ -63,7 +63,7 @@ impl Vm {
     }
 
     /// A function reference for methods and externs, the storage address for variables.
-    fn global_value(&mut self, g: GlobalId) -> Flow {
+    pub fn global_value(&mut self, g: GlobalId) -> Flow {
         if let Some(&addr) = self.funcs.globals.get(&g) {
             return Ok(addr as u64);
         }

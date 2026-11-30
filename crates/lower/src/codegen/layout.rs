@@ -1,10 +1,11 @@
-// Derived from Scala Native 0.5.12 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
+// Derived from Scala Native 0.5.13 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
 //   nscplugin/src/main/scala-3/scala/scalanative/nscplugin/NirGenExpr.scala
 //   nscplugin/src/main/scala-3/scala/scalanative/nscplugin/PostInlineNativeInterop.scala
 //! `sizeOf`, `alignmentOf` and `stackalloc` of a type argument (nscplugin's `genSizeOf`,
 //! `genAlignmentOf`, `genStackalloc`, `getUnboxedSize`).
 
 use super::Gen;
+use super::c_types::NOT_CONCRETE;
 use super::externs::unboxed;
 use crate::{Result, unsupported};
 use nir::{Conv, Op, Type, Val, ValId};
@@ -43,21 +44,21 @@ impl Gen<'_, '_> {
         span: Span,
     ) -> Result<Option<ValId>> {
         let &[tpe] = targs else { return Ok(None) };
-        let class = self.layout_class(tpe);
         let v = match (name, args) {
             ("sizeOf" | "alignmentOf", []) => {
-                if class.is_some_and(|c| self.l.u.is_trait(c)) {
-                    return unsupported(span, format!("`{name}` of a trait"));
+                if !self.has_layout(tpe) {
+                    return unsupported(span, format!("`{name}` of a type whose layout is given by a `Tag`"));
                 }
                 let ty = self.exact_type(tpe, span)?;
                 self.emit(if name == "sizeOf" { Op::SizeOf(ty) } else { Op::AlignmentOf(ty) })
             }
             ("stackalloc", []) | ("stackalloc", [_]) => {
-                let full = class.map(|c| self.l.u.full_name(c));
-                let any =
-                    ["scala.Any", "scala.Nothing", "scala.Null"].contains(&full.as_deref().unwrap_or(""));
-                if any || class.is_none() {
+                let full = self.layout_class(tpe).map(|c| self.l.u.full_name(c));
+                if NOT_CONCRETE.contains(&full.as_deref().unwrap_or("")) {
                     return unsupported(span, "`stackalloc` of a type that is not concrete");
+                }
+                if !self.has_layout(tpe) {
+                    return unsupported(span, "`stackalloc` of a type whose layout is given by a `Tag`");
                 }
                 let ty = self.exact_type(tpe, span)?;
                 let n = match args {

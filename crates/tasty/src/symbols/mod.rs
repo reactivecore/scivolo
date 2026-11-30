@@ -81,7 +81,7 @@ pub use define::SymbolView;
 pub use defn::Defn;
 pub use encoded_names::{decode, encode};
 pub use function_classes::MAX_IMPLEMENTED_ARITY;
-pub use jdk::{defined_name, jdk_name, jdk_type_param};
+pub use jdk::{defined_name, defined_nested_name, jdk_name, jdk_nested_name, jdk_type_param};
 pub use lookup::LookupName;
 pub use origins::ClassOrigin;
 pub use packages::{PACKAGE_TABLE, package_table, package_table_version};

@@ -302,6 +302,19 @@ fn empty_package_givens_are_not_seen_from_a_named_package() {
     assert!(!p.contains("@a$package$") && p.contains("@scala.math.Ordering$String$"), "{p}");
 }
 
+/// javalib's `StringBuilder.getChars` is called as the JDK's, which `AbstractStringBuilder`
+/// declares and JDK 21's `StringBuilder` has only as a synthetic bridge.
+#[test]
+fn calls_of_members_the_jdk_inherits_skip_its_bridges() {
+    let Some(jars) = jars() else { return };
+    let text = "object G { def f(b: java.lang.StringBuilder, a: Array[Char]) = b.getChars(0, 1, a, 0) }";
+    let g = dump(&jars, &[SourceFile::new("g.scala", text)], "G$");
+    assert!(
+        g.contains("call[(@java.lang.AbstractStringBuilder, int, int, array[char], int) => unit]"),
+        "{g}"
+    );
+}
+
 #[test]
 fn array_branches_in_reference_contexts() {
     let Some(jars) = jars() else { return };
@@ -383,7 +396,7 @@ fn extern_vararg_declarations() {
 fn replacing_a_class_of_package_scala_keeps_the_library_traits_uninitialized() {
     let Some(mut jars) = jars() else { return };
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    jars.push(root.join("ref/libs/test-interface_native0.5_3-0.5.12.jar"));
+    jars.push(root.join("ref/libs/test-interface_native0.5_3-0.5.13.jar"));
     let replacements = [
         "package scala.scalajs.reflect\npackage object annotation { type T = Int }",
         "package scala.util.hashing\nclass ByteswapHashing[T]",
@@ -484,15 +497,44 @@ fn javalib_classes_extending_javalib_classes_without_inits_have_stable_construct
 /// for the JDK's class file, has no stable constructor, as a class file's class is not `NoInits`.
 #[test]
 fn javalib_classes_extending_jdk_stub_classes_have_unstable_constructors() {
-    let source = "package java.lang\nclass Values extends ClassValue[Int] {\n  \
-                  def computeValue(c: Class[?]): Int = 1\n}";
-    let Some(stable) = javalib_constructor_is_stable(source, "java.lang", "Values") else { return };
-    assert!(!stable, "Values's constructor is not stable");
+    let source = "package java.lang.invoke\nclass Site extends CallSite {\n  \
+                  def getTarget(): MethodHandle = null\n}";
+    let Some(stable) = javalib_constructor_is_stable(source, "java.lang.invoke", "Site") else { return };
+    assert!(!stable, "Site's constructor is not stable");
 }
 
-/// Whether class `class` of package `package`, compiled from `source` in javalib's build, has a
-/// stable constructor; none without the library.
-fn javalib_constructor_is_stable(source: &str, package: &str, class: &str) -> Option<bool> {
+/// javalib 0.5.13's sources call `Duration.toNanos` and scala-library's `BoxesRunTime`, which the
+/// JDK stubs declare.
+#[test]
+fn javalib_sources_see_duration_to_nanos_and_boxes_run_time() {
+    let source = "package java.lang\nobject Uses {\n  \
+                  def nanos(d: java.time.Duration): scala.Long = d.toNanos()\n  \
+                  def boxed(b: scala.Boolean): AnyRef = scala.runtime.BoxesRunTime.boxToBoolean(b)\n}";
+    javalib_compiled(source);
+}
+
+/// nativelib 0.5.13's sources, which see the JDK stubs ahead of the library, call `Character`'s
+/// surrogate methods and `Thread.interrupt`.
+#[test]
+fn nativelib_sources_see_surrogates_and_interrupt() {
+    let Some(jars) = jars() else { return };
+    let stubs = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../libs/jdk-stubs.jar");
+    let jars = [&[stubs][..], &jars].concat();
+    let source = SourceFile::new(
+        "nativelib.scala",
+        "package scala.scalanative.runtime\nobject Uses {\n  \
+         def high(c: Char): Boolean = Character.isHighSurrogate(c)\n  \
+         def point(h: Char, l: Char): Int = if Character.isLowSurrogate(l) then Character.toCodePoint(h, l) else 0\n  \
+         def stop(): Unit = Thread.currentThread().interrupt()\n}",
+    );
+    let mut u = Universe::open(&jars).unwrap();
+    u.set_jdk_jars(0..1);
+    lower::compile(&mut u, &source, &[]).map_err(|r| r.what).unwrap();
+}
+
+/// The universe that compiled `source` in javalib's build, panicking on a refusal; none without
+/// the library.
+fn javalib_compiled(source: &str) -> Option<Universe> {
     let mut jars = jars()?;
     let jdk = jars.len()..jars.len() + 1;
     jars.push(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../libs/jdk-stubs.jar"));
@@ -501,6 +543,13 @@ fn javalib_constructor_is_stable(source: &str, package: &str, class: &str) -> Op
     u.set_jdk_jars(jdk);
     u.set_javalib_sources();
     lower::compile(&mut u, &source, &[]).map_err(|r| r.what).unwrap();
+    Some(u)
+}
+
+/// Whether class `class` of package `package`, compiled from `source` in javalib's build, has a
+/// stable constructor; none without the library.
+fn javalib_constructor_is_stable(source: &str, package: &str, class: &str) -> Option<bool> {
+    let mut u = javalib_compiled(source)?;
     let class = u.package(package).and_then(|p| u.decl(p, class).ok()).unwrap()[0];
     let constructor = u.decl(class, "<init>").unwrap()[0];
     Some(u.symbol(constructor).flags.has(tasty::tags::STABLE))

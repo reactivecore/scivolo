@@ -13,11 +13,15 @@ to `close()` that Scala Native's build lacks (`ExecutionContextImpl$$anon$4`, #2
   `just lib-jar` pass it for every module but javalib, whose own classes are Scala classes.
 - Under it, `mixin` makes no forwarder to a method of a javalib JDK class that JDK 17 lacks.
 - `scripts/jdk_17_view.py` generates the lacking members, by class and method name: javalib's
-  methods of a class JDK 17 or 21 has whose name JDK 17's class lacks
+  methods of a class JDK 17 or 21 has whose name JDK 17's class lacks, and the same for JDK 21
   (`crates/lower/src/symbols/jdk_17_missing.rs`).
-- A member is matched by name; the script fails if javalib has an overload JDK 17 lacks of an
-  interface method name JDK 17 has.
-- User programs keep javalib's full API.
+- A member is matched by name; the script fails if javalib has an overload JDK 17 or 21 lacks of
+  an interface method name that JDK has.
+- User programs on the NIR path see the JDK 21 API, as Scala Native's compile on JDK 21 does:
+  javalib 0.5.13 defines JDK 26 members (`Comparator.max`), for which a class mixing in
+  `Comparator` would otherwise get forwarders. Scala Native's compile sees the API of the JDK
+  scala-cli runs: on JDK 17 a class mixing in `java.util.List` gets no `getFirst` forwarder.
+  The forwarders call the same default methods either way.
 - **Not taken:** reading JDK 17's class files during the compile, as the JVM backend reads the
   JDK's (ADR 0118); the NIR path has no JDK (ADR 0107).
 

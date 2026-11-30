@@ -27,7 +27,7 @@ pub use classpath::{Classpath, MissingClasses};
 pub use error::VmError;
 pub use gcinfo::FIRST_ARRAY;
 pub use interp::{box_method, bridge, lookup_order};
-pub use layout::{ARRAY_HEADER, ARRAY_LENGTH, ARRAY_STRIDE, align_of, size_of, struct_layout};
+pub use layout::{ARRAY_HEADER, ARRAY_LENGTH, ARRAY_STRIDE, OBJECT_HEADER, align_of, size_of, struct_layout};
 pub use linktime::{Prop, accessor_property, method_name, parse_member, property};
 pub use member_table::nir_table;
 pub use natives::{
@@ -35,7 +35,10 @@ pub use natives::{
     element_names, element_position, embedded_content, embedded_resources, exit_immediately, is_load,
     may_build_throwable, provider_error, provider_names,
 };
-pub use rtti::{GC_RTTI_FIELDS, PRIMITIVES, interfaces, java_name};
+pub use rtti::{
+    GC_RTTI_FIELDS, LINEAGE_SIZE, PRIMITIVES, Placement, class_flags, component_class, java_name, placement,
+    trait_flags, trait_key,
+};
 pub use snapshot::{INIT_PORTED_FROM, Snapshot, Target, Walk};
 pub use throwable::{Frame, Thrown};
 pub use world::{LoadError, World};
@@ -68,6 +71,8 @@ pub struct Vm {
     /// A permanent cell holding the `java.lang.Thread` and native thread objects of the running
     /// thread.
     thread: usize,
+    /// The C `ThreadInfo` `scalanative_currentThreadInfo` returns, 0 until first asked for.
+    thread_info: usize,
     callbacks: natives::Callbacks,
     stack_walk: natives::StackWalk,
     resources: natives::Resources,
@@ -132,6 +137,7 @@ impl Vm {
             modules: FxHashMap::default(),
             strings: FxHashMap::default(),
             thread,
+            thread_info: 0,
             callbacks: natives::Callbacks::default(),
             stack_walk: natives::StackWalk::default(),
             resources: natives::Resources::default(),

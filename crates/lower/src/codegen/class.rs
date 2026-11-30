@@ -1,12 +1,13 @@
-// Derived from Scala Native 0.5.12 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
+// Derived from Scala Native 0.5.13 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
 //   nscplugin/src/main/scala-3/scala/scalanative/nscplugin/NirGenStat.scala
 //! Classes, modules and traits with their methods (nscplugin's `genClass` and `genMethods`).
 
 use super::Gen;
 use crate::phases::function_classes::{erased_classes, erased_parent};
+use crate::symbols::has;
 use crate::{Result, unsupported};
 use nir::{Attr, Defn, DefnKind};
-use tasty::tags::ABSTRACT;
+use tasty::tags::{ABSTRACT, FINAL, PRIVATE};
 use typer::tpd::{TNodeId, Template, Tree};
 
 /// The classes without a superclass (nscplugin's `NObjectClass` and `RuntimePrimitiveTypes`).
@@ -36,8 +37,10 @@ impl Gen<'_, '_> {
         if self.is_extern_type(sym) {
             return self.gen_extern_class(td, sym, pos);
         }
-        let attrs =
-            if crate::symbols::has(self.l.u, sym, ABSTRACT) { vec![Attr::Abstract] } else { Vec::new() };
+        let mut attrs = if has(self.l.u, sym, ABSTRACT) { vec![Attr::Abstract] } else { Vec::new() };
+        if self.is_final_class(sym) {
+            attrs.push(Attr::Final);
+        }
         let attrs = self.class_attrs(sym, attrs);
         let name = self.type_name(sym);
         let traits = self.class_interfaces(sym);
@@ -79,6 +82,25 @@ impl Gen<'_, '_> {
             .filter(|&s| !self.l.u.is_trait(s) && Some(s) != defn.any_val)
             .unwrap_or(defn.object);
         Some(self.type_name(superclass))
+    }
+
+    /// Determines whether class `c` is final in NIR: a class, not a trait, declared final, an
+    /// object's or anonymous (nscplugin's `isFinalClass`).
+    pub fn is_final_class(&self, c: tasty::SymbolId) -> bool {
+        !self.l.u.is_trait(c)
+            && (has(self.l.u, c, FINAL) || self.l.is_object_class(c) || self.l.is_anonymous_class(c))
+    }
+
+    /// Determines whether method `m` of the class being generated is final in NIR: private,
+    /// final, a constructor, an object's accessor or a member of a final class (nscplugin's
+    /// `isFinalMethod` over dotty's `isEffectivelyFinal`).
+    pub fn is_final_method(&self, m: tasty::SymbolId) -> bool {
+        has(self.l.u, m, PRIVATE)
+            || has(self.l.u, m, FINAL)
+            || self.l.u.is_constructor(m)
+            || self.l.u.symbol(m).name == names::nme::STATIC_CONSTRUCTOR
+            || self.l.u.is_module(m)
+            || self.class.is_some_and(|c| self.is_final_class(c))
     }
 
     pub fn class_interfaces(&mut self, c: tasty::SymbolId) -> Vec<nir::GlobalId> {

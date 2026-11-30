@@ -122,15 +122,19 @@ pub fn jdk_api_owner(u: &Universe, m: SymbolId) -> Option<&'static str> {
 }
 
 /// Whether member `m` of a javalib class is not in the JDK API the compile sees: the JDK 17
-/// API, or the JDK's class files on the JVM.
+/// API (`set_jdk_17_view`), else the JDK's class files on the JVM, else the JDK 21 API, which
+/// Scala Native's compile of a program sees on JDK 21.
 pub fn beyond_jdk_view(u: &mut Universe, m: SymbolId) -> bool {
     if u.jdk_lacks(m) {
         return true;
     }
-    let Some(class) = u.symbol(m).owner.filter(|&c| u.jdk_17_view() && u.may_be_java(c)) else {
-        return false;
+    let missing: &[(&str, &str)] = match (u.jdk_17_view(), u.jdk_mut().is_some()) {
+        (true, _) => &jdk_17_missing::JDK_17_MISSING,
+        (false, false) => &jdk_17_missing::JDK_21_MISSING,
+        (false, true) => return false,
     };
+    let Some(class) = u.symbol(m).owner.filter(|&c| u.may_be_java(c)) else { return false };
     let owner = u.full_name(class);
     let name = u.symbol(m).name.as_str();
-    jdk_17_missing::MISSING.binary_search(&(owner.as_str(), name)).is_ok()
+    missing.binary_search(&(owner.as_str(), name)).is_ok()
 }

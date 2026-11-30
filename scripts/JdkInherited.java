@@ -7,13 +7,14 @@ import java.util.TreeSet;
 
 /** Reads lines `class<TAB>method` and prints `class<TAB>superclass<TAB>method` for each method the
  *  JDK's class does not declare and its closest superclass declaring it does, by name, both public
- *  or protected instance methods. */
+ *  or protected instance methods, not synthetic ones (bridges). */
 public class JdkInherited {
   static Set<String> declared(Class<?> c) {
     Set<String> out = new TreeSet<>();
     for (Method m : c.getDeclaredMethods()) {
       int mod = m.getModifiers();
-      if ((Modifier.isPublic(mod) || Modifier.isProtected(mod)) && !Modifier.isStatic(mod)) out.add(m.getName());
+      if ((Modifier.isPublic(mod) || Modifier.isProtected(mod)) && !Modifier.isStatic(mod) && !m.isSynthetic())
+        out.add(m.getName());
     }
     return out;
   }

@@ -9,7 +9,7 @@ must not move. The options compared in `docs/research/04-gc-options.md` were Sca
 collectors, Boehm, MMTk, V8's cppgc and Rust GC crates.
 
 ## Decision
-Build Scala Native's Immix collector (C sources from the nativelib jar, v0.5.12) into the C
+Build Scala Native's Immix collector (C sources from the nativelib jar, v0.5.13) into the C
 runtime library and allocate through its `scalanative_GC_*` interface. Immix traces the heap
 precisely through each class's `refFieldOffsets`, finds roots conservatively, never moves
 objects, and supports weak references and a multithreaded mode.

@@ -45,10 +45,11 @@ impl Vm {
                 put_type(&mut out, pool, c.fields[f].ty);
             }
         }
-        let addressed = [&self.modules, &self.funcs.globals];
-        for table in addressed {
+        let modules: Vec<(nir::GlobalId, usize)> = self.snapshot_modules().collect();
+        let globals: Vec<(nir::GlobalId, usize)> = self.snapshot_globals().collect();
+        for table in [modules, globals] {
             out.u32(table.len() as u32);
-            for (&g, &addr) in table {
+            for (g, addr) in table {
                 put_global(&mut out, pool, g);
                 out.u64(addr as u64);
             }
@@ -66,14 +67,8 @@ impl Vm {
         let rtti = &self.rtti;
         out.opt(rtti.meta);
         out.u64(rtti.meta_size as u64);
-        out.u32(rtti.next_class as u32);
-        out.u32(rtti.next_trait as u32);
-        let gc = &self.gc_classes;
-        out.u32(gc.boxed_ptr as u32);
-        out.opt(gc.weak);
-        out.u32(gc.next_weak as u32);
-        out.u32(gc.weak_referent as u32);
-        match gc.weak_handler {
+        out.u64(rtti.empty_itable as u64);
+        match self.gc_classes.weak_handler {
             Some(f) => {
                 out.u8(1);
                 put_target(&mut out, &walk::target(self, f).ok_or("the weak reference handler has no name")?);

@@ -6,7 +6,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-extern const int32_t scivolo_aot_gc_ids[8];
 extern void *scivolo_aot_modules[];
 extern const int64_t scivolo_aot_modules_count;
 extern void *scivolo_aot_thread[2];
@@ -17,7 +16,6 @@ extern const struct {
 extern const int64_t scivolo_aot_globals_count;
 
 void scivolo_GC_init(void *low, void *high);
-void scivolo_GC_set_ids(const int32_t *ids);
 void scalanative_GC_add_roots(void *low, void *high);
 void *scalanative_GC_alloc(void *info, uint64_t size);
 void *scalanative_GC_alloc_array(void *info, uint64_t length, uint64_t stride);
@@ -48,7 +46,6 @@ void scivolo_aot_start_gc(void) {
     high = low + size;
 #endif
     scivolo_GC_init(low, high);
-    scivolo_GC_set_ids(scivolo_aot_gc_ids);
     scalanative_GC_add_roots(scivolo_aot_modules, scivolo_aot_modules + scivolo_aot_modules_count);
     scalanative_GC_add_roots(&scivolo_aot_exception, &scivolo_aot_exception + 1);
     scalanative_GC_add_roots(scivolo_aot_thread, scivolo_aot_thread + 2);
@@ -99,23 +96,20 @@ void scivolo_aot_missing(const char *what) {
     abort();
 }
 
-// Offsets in class metadata: id, last subclass id, all traits, their number.
-extern const int32_t scivolo_aot_rtti_offsets[4];
+// `Array[Class]` of every class of the program.
+extern char scivolo_aot_classes[];
 
-// `Class.is(left, right)`: whether instances of class `left` are instances of `right`.
-int8_t scivolo_aot_class_is(void *self, const char *left, const char *right) {
-    if (left == right)
-        return 1;
-    const int32_t *at = scivolo_aot_rtti_offsets;
-    int32_t left_id = *(const int32_t *)(left + at[0]), right_id = *(const int32_t *)(right + at[0]);
-    if (right_id >= 0)
-        return left_id >= right_id && left_id <= *(const int32_t *)(right + at[1]);
-    void *const *traits = *(void *const *const *)(left + at[2]);
-    int64_t count = *(const int64_t *)(left + at[3]);
-    for (int64_t i = 0; i < count; i++)
-        if (traits[i] == right)
-            return 1;
-    return 0;
+// Where an array keeps its length and its elements (vm::ARRAY_LENGTH, vm::ARRAY_HEADER).
+#define ARRAY_LENGTH 8
+#define ARRAY_HEADER 16
+
+// The bounds of the pointers to every class's metadata, which `Class.forName` searches.
+void *scalanative_static_classlist_section(void) {
+    static void *bounds[2];
+    int32_t count = *(const int32_t *)(scivolo_aot_classes + ARRAY_LENGTH);
+    bounds[0] = scivolo_aot_classes + ARRAY_HEADER;
+    bounds[1] = (char *)bounds[0] + sizeof(void *) * (int64_t)count;
+    return bounds;
 }
 
 // Whether `trait` is among the `count` traits at `interfaces`.

@@ -24,7 +24,7 @@ from pathlib import Path
 import native_modules as lib
 
 SCALA = "3.9.0"
-NATIVE = "0.5.12"
+NATIVE = "0.5.13"
 ROOT = Path(__file__).resolve().parent.parent
 PROGRAMS = ROOT / "tests/programs"
 WORK = ROOT / "tmp/programs"

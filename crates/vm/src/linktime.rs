@@ -6,7 +6,7 @@ use nir::{Bin, Comp, Cond, GlobalId, StrId, Val};
 use rustc_hash::FxHashMap;
 
 /// The Scala Native version whose libraries the VM runs (`LinktimeInfo.runtimeVersion`).
-pub const RUNTIME_VERSION: &str = "0.5.12";
+pub const RUNTIME_VERSION: &str = "0.5.13";
 
 const PREFIX: &str = "scala.scalanative.meta.linktimeinfo.";
 const MULTITHREADING: &str = "scala.scalanative.meta.linktimeinfo.isMultithreadingEnabled";

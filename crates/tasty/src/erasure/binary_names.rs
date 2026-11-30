@@ -3,14 +3,15 @@
 
 use super::Erased;
 use super::compactify::compactify;
-use crate::symbols::{decode, defined_name, encode, module_class_name, module_name};
+use crate::symbols::{decode, defined_name, encode, jdk_nested_name, module_class_name, module_name};
 use crate::tags::{OBJECT as MODULE, SYNTHETIC};
 use crate::{Kind, SymbolId, Type, TypeId, Universe};
 
 impl Universe {
     /// The binary name of class `c`: `pkg.Name`, `Outer$Inner`, `Object$Inner`; target names encoded,
-    /// a JDK class Scala Native renames under its defined name when outer; a nested name
-    /// `compactify`d unless its owner is Java-defined.
+    /// a JDK class Scala Native renames under its defined name when outer, a nested one it renames
+    /// (`VarHandle$AccessMode`) under its JDK name; a nested name `compactify`d unless its owner
+    /// is Java-defined.
     pub fn binary_name(&self, c: SymbolId) -> String {
         self.class_name_with(c, compactify)
     }
@@ -80,7 +81,7 @@ impl Universe {
             Some(o) if self.symbol(o).kind == Kind::Class => {
                 let mut outer = self.class_name_with(o, compactify);
                 let module = module_name(&outer);
-                match defined_name(module.unwrap_or(&outer)) {
+                match defined_name(module.unwrap_or(&outer)).filter(|_| !self.is_from_jdk_jars(o)) {
                     Some(d) if module.is_some() => outer = module_class_name(d),
                     Some(d) => outer = d.to_owned(),
                     None => {}
@@ -96,6 +97,9 @@ impl Universe {
                 flat.push_str(simple);
                 outer.truncate(if flat_start > 1 { flat_start } else { 0 });
                 outer.push_str(&if self.is_java_defined(o) { flat } else { compactify(&flat) });
+                if let Some(jdk) = jdk_nested_name(&outer) {
+                    outer = jdk.to_owned();
+                }
                 if module.is_some() {
                     outer.push('$');
                 }

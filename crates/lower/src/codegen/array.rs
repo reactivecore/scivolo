@@ -1,4 +1,4 @@
-// Derived from Scala Native 0.5.12 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
+// Derived from Scala Native 0.5.13 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
 //   nir/src/main/scala/scala/scalanative/nir/Vals.scala
 //   nscplugin/src/main/scala-3/scala/scalanative/nscplugin/NirGenExpr.scala
 //! Array literals: the elements, then an array allocated from them (nscplugin's
@@ -14,8 +14,8 @@ use typer::tpd::{List, TNodeId, Tree};
 
 impl Gen<'_, '_> {
     /// Array literal `t` with elements `elems` of type `elemtpt`: allocated from an array value if
-    /// all elements are constants, not all zero; else allocated, then each element but zeros
-    /// stored.
+    /// all elements are constants, not all zeroed memory's values; else allocated, then each
+    /// element but those values stored.
     pub fn gen_array_literal(&mut self, t: TNodeId, elems: List, elemtpt: TNodeId) -> Result<ValId> {
         let span = self.l.tpd.span(t);
         let ty = self.gen_type(self.l.tpd.tpe(t));
@@ -35,7 +35,7 @@ impl Gen<'_, '_> {
         }
         let saved = self.at_span(span);
         let canonical = values.iter().all(|&v| is_canonical(self.pool.val(v)));
-        if canonical && values.iter().any(|&v| !self.is_zero(v)) {
+        if canonical && values.iter().any(|&v| !self.is_default_value(v)) {
             let init = self.val(Val::ArrayValue(elem, values));
             let v = self.emit(Op::Arrayalloc { ty: elem, init, zone: None });
             self.m.pos = saved;
@@ -44,7 +44,7 @@ impl Gen<'_, '_> {
         let length = self.val(Val::Int(values.len() as i32));
         let arr = self.emit(Op::Arrayalloc { ty: elem, init: length, zone: None });
         for (i, (&e, &value)) in elems.iter().zip(&values).enumerate() {
-            if self.is_zero(value) {
+            if self.is_default_value(value) {
                 continue;
             }
             self.at_span(self.l.tpd.span(e));
@@ -111,8 +111,9 @@ impl Gen<'_, '_> {
         self.l.u.symbol(m).name == nme::NEW_ARRAY && owner.as_deref() == Some("scala.runtime.Arrays$")
     }
 
-    /// Whether `v` is a zero value: `false`, `null`, a numeric zero (NIR's `isZero`).
-    fn is_zero(&self, v: ValId) -> bool {
+    /// Whether `v` is the value zeroed memory holds: `false`, `null`, a numeric zero but `-0.0`
+    /// (NIR's `isDefaultValue`).
+    fn is_default_value(&self, v: ValId) -> bool {
         match *self.pool.val(v) {
             Val::Zero(_) | Val::False | Val::Null => true,
             Val::Char(c) => c == 0,
@@ -121,8 +122,8 @@ impl Gen<'_, '_> {
             Val::Int(n) => n == 0,
             Val::Long(n) => n == 0,
             Val::Size(n) => n == 0,
-            Val::Float(b) => f32::from_bits(b) == 0.0,
-            Val::Double(b) => f64::from_bits(b) == 0.0,
+            Val::Float(b) => b == 0,
+            Val::Double(b) => b == 0,
             _ => false,
         }
     }

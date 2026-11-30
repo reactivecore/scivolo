@@ -59,7 +59,7 @@ impl Decls {
         let module_slots = declare("scivolo_aot_modules", Linkage::Export, true)?;
         let exception = declare("scivolo_aot_exception", Linkage::Import, true)?;
         let stack_limit = declare("scivolo_aot_stack_limit", Linkage::Import, true)?;
-        let all_classes = declare("scivolo_aot_classes", Linkage::Local, false)?;
+        let all_classes = declare("scivolo_aot_classes", Linkage::Export, false)?;
         Ok(Decls {
             exception,
             stack_limit,
@@ -94,10 +94,9 @@ impl Decls {
             return Ok(id);
         }
         let defn = reach.world.defn(g).map_err(|e| e.to_string())?;
-        let replaced = super::replaced::c_replacement(&reach.world.pool, g).map(str::to_owned);
         let c_name = match &defn.kind {
             DefnKind::Declare { .. } => extern_name(&reach.world.pool, g),
-            _ => replaced,
+            _ => None,
         };
         if let (DefnKind::Declare { ty } | DefnKind::Define { ty, .. }, Some(name)) = (&defn.kind, c_name) {
             let sig = self.signature(&reach.world.pool, *ty)?;

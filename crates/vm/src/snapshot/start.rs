@@ -1,4 +1,4 @@
-// Derived from Scala Native 0.5.12 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
+// Derived from Scala Native 0.5.13 (Apache-2.0, see native/LICENSE-scala-native.md); translated to Rust and changed:
 //   nativelib/src/main/scala/scala/scalanative/runtime/package.scala
 
 //! The effects of `runtime.package$.init` that depend on the process, applied to a restored
@@ -10,7 +10,7 @@ use crate::{Vm, VmError, heap};
 use nir::Type;
 
 /// The Scala Native release whose `init` `start_restored` ports.
-pub const INIT_PORTED_FROM: &str = "0.5.12";
+pub const INIT_PORTED_FROM: &str = "0.5.13";
 
 const EXEC_INFO: &str = "scala.scalanative.runtime.ExecInfo$";
 
@@ -46,11 +46,14 @@ impl Vm {
 
     /// The program's arguments array, after doing what `init(argc, argv)` does for program
     /// `program` with arguments `args` once the snapshot's `init` has run: the main thread is
-    /// set up, `ExecInfo` records the program and the start time.
+    /// set up and its `ThreadInfo` marked initialized, `ExecInfo` records the program and the
+    /// start time. The out-of-memory fallback `init` allocates is in the snapshot.
     pub fn start_restored(&mut self, info: ExecInfo, program: &str, args: &[String]) -> Flow {
         if heap::read::<u64>(self.thread) == 0 {
             return Err(VmError::Unsupported("the snapshot has no main thread".into()).into());
         }
+        let thread_info = crate::natives::thread_info(self);
+        heap::write(thread_info + crate::natives::THREAD_INFO_INITIALIZED, 1u8);
         let cls = self.link_top("scala.scalanative.runtime.ObjectArray")?;
         let array = self.alloc_array(cls, args.len());
         for (i, arg) in args.iter().enumerate() {

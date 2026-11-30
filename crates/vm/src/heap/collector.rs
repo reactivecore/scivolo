@@ -1,13 +1,12 @@
 //! The collector's entry points in the C runtime, and the VM's calls through them that are not
 //! allocations.
 
-use super::{GcIds, Heap, ThreadRoots, read, write};
+use super::{Heap, ThreadRoots, read, write};
 
 pub struct Collector {
     alloc: extern "C" fn(usize, usize) -> usize,
     alloc_array: extern "C" fn(usize, usize, usize) -> usize,
     add_roots: extern "C" fn(usize, usize),
-    set_ids: extern "C" fn(*const GcIds),
     watch_weak_refs: extern "C" fn(),
     set_threads: extern "C" fn(*const ThreadRoots, i32),
     switch_stack: extern "C" fn(usize, usize),
@@ -28,7 +27,6 @@ impl Collector {
                 alloc: c_fn(find("scalanative_GC_alloc")?),
                 alloc_array: c_fn(find("scalanative_GC_alloc_array")?),
                 add_roots: c_fn(find("scalanative_GC_add_roots")?),
-                set_ids: c_fn(find("scivolo_GC_set_ids")?),
                 watch_weak_refs: c_fn(find("scivolo_GC_watch_weak_refs")?),
                 set_threads: c_fn(find("scivolo_GC_set_threads")?),
                 switch_stack: c_fn(find("scivolo_GC_switch_stack")?),
@@ -69,10 +67,6 @@ unsafe fn c_fn<F: Copy>(addr: usize) -> F {
 }
 
 impl Heap {
-    pub fn set_ids(&self, ids: &GcIds) {
-        (self.gc.set_ids)(ids);
-    }
-
     /// Makes the collector scan `threads`, which must stay in place until the next call.
     pub fn set_threads(&self, threads: &[ThreadRoots]) {
         (self.gc.set_threads)(threads.as_ptr(), threads.len() as i32);

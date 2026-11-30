@@ -99,6 +99,11 @@ impl Universe {
         Entered::Merged(d)
     }
 
+    /// Whether loaded file `file` holds JDK declarations.
+    pub fn is_jdk_declaration_file(&self, file: FileId) -> bool {
+        self.files[file.0 as usize].path.starts_with(JDK_DECLARATIONS)
+    }
+
     /// Removes the terms and types `owner` declares named `name`.
     fn hide_decls(&mut self, owner: SymbolId, name: &str) {
         let decls = self.symbol(owner).decls.clone();

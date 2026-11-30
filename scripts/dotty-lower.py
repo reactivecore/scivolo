@@ -23,7 +23,7 @@ from pathlib import Path
 
 from dotty_sources import compile_groups, quoted_files, tests, using_options
 
-SCALA, NATIVE = "3.9.0", "0.5.12"
+SCALA, NATIVE = "3.9.0", "0.5.13"
 ROOT = Path(__file__).resolve().parent.parent
 WORK = ROOT / "tmp/dotty" / f"{SCALA}-{NATIVE}"
 LOWER, SCIVOLO = ROOT / "target/release/scivolo-lower", ROOT / "target/release/scivolo"

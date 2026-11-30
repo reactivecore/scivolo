@@ -1,4 +1,4 @@
-//> using options -Yexplicit-nulls --fresh -classpath libs/javalib-tasty-0.5.12.jar
+//> using options -Yexplicit-nulls --fresh -classpath libs/javalib-tasty-0.5.13.jar
 object JavaMembers:
   val sub = "abc".substring(1)
   val num = String.valueOf(1)

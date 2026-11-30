@@ -1,4 +1,4 @@
-//> using options -Yexplicit-nulls --fresh -classpath libs/javalib-tasty-0.5.12.jar
+//> using options -Yexplicit-nulls --fresh -classpath libs/javalib-tasty-0.5.13.jar
 object SafeEq:
   def isNull(x: String | Null): Boolean = x eq null
   def notNull(x: String | Null): Boolean = x ne null

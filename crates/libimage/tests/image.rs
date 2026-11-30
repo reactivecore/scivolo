@@ -1,7 +1,7 @@
 use libimage::{Image, Source, Spec};
 use std::path::Path;
 
-const JAR: &[u8] = include_bytes!("../../../libs/javalib-tasty-0.5.12.jar");
+const JAR: &[u8] = include_bytes!("../../../libs/javalib-tasty-0.5.13.jar");
 
 #[test]
 fn a_truncated_image_is_rebuilt() {
