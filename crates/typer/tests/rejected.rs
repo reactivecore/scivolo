@@ -2003,7 +2003,10 @@ fn closures_whose_method_does_not_conform_to_a_single_abstract_method_are_not_ty
     let classes = "import java.util.function.ToIntFunction\ncase class A(n: Int)\ncase class B(n: Int)\n";
     check(
         &[
-            (&format!("{classes}val f: ToIntFunction[B] = (_: A).n\n"), "unsupported adaptation"),
+            (
+                &format!("{classes}val f: ToIntFunction[B] = (_: A).n\n"),
+                "Found:    A => Int\nRequired: java.util.function.ToIntFunction[B]",
+            ),
             (
                 &format!(
                     "{classes}val c: java.util.Comparator[B] = java.util.Comparator.comparingInt((_: A).n)\n"
@@ -2019,6 +2022,51 @@ fn closures_whose_method_does_not_conform_to_a_single_abstract_method_are_not_ty
             "def test[S, T](using scala.reflect.TypeTest[S, T]): Unit = ()\ndef g = test[Any, Some[Int]]\n",
             "trait RepeatedSink { def accept(a: Any*): Unit }\nval f: RepeatedSink = (a) => println(a)\n",
         ],
+    );
+}
+
+#[test]
+fn closures_of_written_parameter_types_that_do_not_conform_are_e007_errors() {
+    let sam = "object O:\n  trait A { def f(a: Array[? <: AnyRef]): Any }\n  def g(a: A) = a.f(Array.empty[AnyRef])\n";
+    check(
+        &[
+            (
+                &format!("{sam}  def t = g((x: Array[AnyRef]) => x.headOption)\n"),
+                "Found:    Array[AnyRef] => Any\nRequired: O.A",
+            ),
+            ("val s: String = (x: Int) => List(x)\n", "Found:    Int => List[Int]\nRequired: String"),
+            ("val s: String = (x: Int) ?=> x\n", "unsupported adaptation"),
+            (
+                &format!("{sam}  def h[T](a: A, t: T) = 1\n  def t = h((x: Array[AnyRef]) => x, 1)\n"),
+                "unsupported adaptation",
+            ),
+        ],
+        &[],
+    );
+}
+
+#[test]
+fn mismatches_showing_values_or_objects_dotty_prints_otherwise_are_refused() {
+    let refused = "unsupported adaptation";
+    check(
+        &[
+            ("object C10 { def n: Option[Nil.type] = ???; val h: String = n }\n", refused),
+            ("object C10 { val f: String = () => Nil }\n", refused),
+            ("object C10 { def q(x: Nil.type): String = x }\n", refused),
+            (
+                "class Foo\nobject T { val e1 = new Foo; def m(x: List[e1.type]): List[String] = x }\n",
+                refused,
+            ),
+            (
+                "object C10 { def w(k: (Int, None.type)): Int = k }\n",
+                "Found:    (k : (Int, None.type))\nRequired: Int",
+            ),
+            (
+                "object C10 { object In; def u(k: Option[In.type]): Int = k }\n",
+                "Found:    (k : Option[C10.In.type])\nRequired: Int",
+            ),
+        ],
+        &[],
     );
 }
 

@@ -20,7 +20,10 @@ impl Typer<'_> {
     pub fn type_mismatch(&mut self, tree: TNodeId, pt: TypeId, ctx: Ctx) -> Option<TNodeId> {
         let span = self.written_span(tree);
         let found = self.tpd.tpe(tree);
-        if span.is_synthetic() || !span.exists() || !self.is_plain_tree(tree) {
+        if span.is_synthetic()
+            || !span.exists()
+            || !self.is_plain_tree(tree) && !self.is_written_closure(tree)
+        {
             return None;
         }
         let widened = self.u.widen(found);
@@ -64,7 +67,11 @@ impl Typer<'_> {
         pt: TypeId,
         method_params: bool,
     ) -> Option<(String, String)> {
-        if !self.distinct_names(&[found, widened, pt]) || self.mentions_bounded_param(&[found, widened, pt]) {
+        if !self.distinct_names(&[found, widened, pt])
+            || self.mentions_bounded_param(&[found, widened, pt])
+            || !self.singletons_shown_as_dotty(&[found, widened, pt])
+            || widened != found && !self.singleton_shown_as_dotty(widened)
+        {
             return None;
         }
         let found_text = self.found_text(found).unwrap_or_else(|| self.shown_found(found, widened));
@@ -79,9 +86,16 @@ impl Typer<'_> {
         (!unshown(&found_text) && !unshown(&required)).then_some((found_text, required))
     }
 
-    /// The span of `tree`, as written for the constructor call `new C` stands for.
+    /// The span of `tree`, as written for the constructor call `new C` stands for and, pointing
+    /// at its start, for the block of a closure.
     fn written_span(&self, tree: TNodeId) -> Span {
         let span = self.tpd.span(tree);
+        if let T::Block { expr, .. } = *self.tpd.tree(tree)
+            && matches!(self.tpd.tree(expr), T::Closure { .. })
+        {
+            let closure = self.tpd.span(expr);
+            return Span::new(closure.start(), closure.end(), closure.start());
+        }
         let T::Apply { fun, args } = *self.tpd.tree(tree) else { return span };
         match *self.tpd.tree(fun) {
             T::Select { qualifier, .. }

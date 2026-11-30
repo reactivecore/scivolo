@@ -59,6 +59,59 @@ impl Typer<'_> {
         if !matches!(self.u.symbol(sym).kind, Kind::Class | Kind::Type) {
             return true;
         }
+        self.path_shown_as_dotty(part, sym)
+    }
+
+    /// Whether `show_user` shows each singleton type `types` are made of, but `types` themselves
+    /// and the prefixes of references, as dotty's messages do: a package, or an object as
+    /// `shown_as_dotty` tells for a class; not a value dotty shows as `(Nil : T)`, as `Nil` of
+    /// `Option[Nil.type]`.
+    pub fn singletons_shown_as_dotty(&mut self, types: &[TypeId]) -> bool {
+        for &t in types {
+            let parts = self.type_parts(t);
+            let prefixes: Vec<TypeId> = (parts.iter())
+                .filter_map(|&p| match *self.u.ty(p) {
+                    Type::TypeRef(q, _) | Type::TermRef(q, _) | Type::Sym(Some(q), _) => Some(q),
+                    _ => None,
+                })
+                .collect();
+            for part in parts {
+                if part != t && !prefixes.contains(&part) && !self.singleton_shown_as_dotty(part) {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+
+    /// Whether `show_user` shows `t`, if a singleton type, as dotty's messages do, as
+    /// `singletons_shown_as_dotty` tells for its parts.
+    pub fn singleton_shown_as_dotty(&mut self, t: TypeId) -> bool {
+        let s = match *self.u.ty(t) {
+            Type::TermRef(p, n) => match self.u.resolve(p, n, false) {
+                Some(s) => s,
+                None => return false,
+            },
+            Type::Sym(_, s) => s,
+            Type::This(c) => return self.singleton_shown_as_dotty(c),
+            Type::TypeRef(p, n) => match self.u.resolve(p, n, true) {
+                Some(s) => s,
+                None => return false,
+            },
+            _ => return true,
+        };
+        let sym = self.u.symbol(s);
+        match sym.kind {
+            Kind::Package => true,
+            Kind::Val | Kind::Class if sym.flags.has(OBJECT) => self.path_shown_as_dotty(t, s),
+            kind => !kind.is_term(),
+        }
+    }
+
+    /// Whether `show_user` shows `part`, a reference to class, type or object `sym`, as dotty's
+    /// messages do: by its name alone, through objects from the root package, or a `java` or
+    /// `javax` class by its full name.
+    fn path_shown_as_dotty(&mut self, part: TypeId, sym: SymbolId) -> bool {
         let text = self.u.show_user(part);
         if !text.strip_suffix(".type").unwrap_or(&text).contains('.') {
             return true;
