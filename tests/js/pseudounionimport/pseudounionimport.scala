@@ -14,5 +14,7 @@ object PseudoUnionImport {
     f(7)
     println(describe(1))
     println(describe("a"))
+    val p = |.from[Int, Int, String](3)
+    println(p)
   }
 }
