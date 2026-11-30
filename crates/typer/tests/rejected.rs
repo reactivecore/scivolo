@@ -769,6 +769,54 @@ fn overrides_with_higher_kinded_or_refined_types() {
 }
 
 #[test]
+fn type_members_inherited_from_two_traits_with_disjoint_bounds() {
+    let error = "unsupported override with an incompatible type";
+    check(
+        &[
+            (
+                "trait Z { type R; type Env = R }\ntrait L { type R; type Env <: AnyRef }\n\
+                 trait Both extends Z with L\n",
+                error,
+            ),
+            (
+                "trait Z { type R; type Env = R }\ntrait L { type R; type Env <: AnyRef }\n\
+                 trait Both extends L with Z\n",
+                error,
+            ),
+            ("trait A { type T = Int }\ntrait B { type T = String }\ntrait C extends A with B\n", error),
+            ("trait A { type F[_] }\ntrait B { type F }\ntrait Z extends A with B\n", error),
+            ("trait A { type F[_, _] }\ntrait B { type F[_] }\ntrait Z extends A with B\n", error),
+        ],
+        &[
+            "trait A { type T <: Int }\ntrait B { type T <: String }\ntrait C extends A with B\n",
+            "trait A { type E = String }\ntrait B { type E <: AnyRef }\ntrait C extends A with B\n\
+             trait D extends B with A\n",
+            "trait A { type T >: Int }\ntrait B { type T = Int }\ntrait C extends A with B\n\
+             class G extends B with A\n",
+            "trait D { type R <: AnyRef; type T = R }\ntrait E { type T <: AnyRef }\ntrait F extends D with E\n",
+            "trait A { type F[X] <: Seq[X] }\ntrait B { type F = List }\ntrait Z extends A with B\n",
+            "trait A { type G[_]; type F <: G }\ntrait B { type F[X] }\ntrait Z extends A with B\n",
+            "trait A { type F[_] }\ntrait B { type F <: AnyKind }\ntrait Z extends A with B\n",
+        ],
+    );
+}
+
+#[test]
+fn opaque_aliases_referring_to_each_other() {
+    let error = "Cyclic reference involving type A";
+    check(
+        &[
+            ("object O { opaque type A = List[B]; opaque type B = List[A] }\n", error),
+            ("object O { opaque type A <: List[B] = List[B]; type B = Seq[A] }\n", error),
+        ],
+        &[
+            "object O { type A = List[B]; opaque type B = List[A] }\n",
+            "object O { type B = List[A]; opaque type A = List[B] }\n",
+        ],
+    );
+}
+
+#[test]
 fn bounds_through_arguments_referring_to_each_other() {
     let error = "Cyclic reference involving type A";
     check(
@@ -783,6 +831,14 @@ fn bounds_through_arguments_referring_to_each_other() {
             ("trait T { type A <: B; type B <: List[A] }\n", error),
             ("class S[A <: B, B <: A]\n", "upper bound B of type A refers back to the type itself"),
             ("class S[A >: B, B <: A]\n", "lower bound B of type A refers back to the type itself"),
+            (
+                "trait N { type A = B => Int; type B = A => Int }\n",
+                "alias N.this.B => Int of type A refers back to the type itself",
+            ),
+            (
+                "trait N { type K >: (L => Int); type L >: (K => Int) }\n",
+                "lower bound N.this.L => Int of type K refers back to the type itself",
+            ),
         ],
         &[
             "class S[B <: List[A], A <: B]\n",
@@ -794,6 +850,13 @@ fn bounds_through_arguments_referring_to_each_other() {
             "trait T { type B <: List[A]; type A <: B }\n",
             "trait T { type A >: B; type B <: List[A] }\n",
             "trait N { type F }\ntrait X[+M <: N]\nclass S[A <: N { type F <: B }, B <: X[A]]\n",
+            "trait F1 { type A <: (B => Int); type B <: (A => Int) }\n",
+            "trait T { type A <: List[B]; type B <: List[A] }\n",
+            "class C[T]\ntrait T { type A <: C[B]; type B <: C[A] }\n",
+            "trait T { type A <: { type U = B }; type B <: { type U = A } }\n",
+            "trait T { type A <: Option[B]; type B <: A }\n",
+            "trait T { type A <: (B, Int) => B; type B <: A => Int }\n",
+            "class S[A <: List[B], B <: List[A]]\n",
         ],
     );
 }
@@ -1866,15 +1929,40 @@ fn alias_chains_deeper_than_the_cycle_check_are_not_typed_without_retrying_each_
 }
 
 #[test]
-fn classes_inheriting_aliases_cyclic_through_paths_are_not_typed() {
-    let text = "object Test6 {
+fn classes_inheriting_type_members_defined_through_each_other() {
+    let through_paths = "object Test6 {
   trait W { type T <: W; val t: T }
   trait X { type A = b.T; val a : A = b.t; type B <: W; val b : B }
   trait Y { type A <: W; val a : A; type B = a.T; val b = a.t }
   trait Z extends X with Y
 }
 ";
-    assert_eq!(outcome(text), Err("unsupported type member aliases cyclic through paths".to_owned()));
+    let aliases =
+        "trait X { type A = B; type B }\ntrait Y { type A; type B = A }\ntrait Z extends X with Y\n";
+    let bounds =
+        "trait P { type A <: B; type B }\ntrait Q { type A; type B <: List[A] }\ntrait R extends P with Q\n";
+    let joint = "trait X { type A = Int; type B }\ntrait Y { type A; type B = String }\n\
+                 trait Z extends X with Y { def f(a: A): B = (a + 1).toString }\n";
+    let f_bound = "trait X { type A <: Ordered[A] }\ntrait Y { type A }\ntrait Z extends X with Y\n";
+    let type_param = "trait C[A] { type Repr <: C[A] }\ntrait O { type A <: Repr; type Repr }\n\
+                      trait Z extends C[Int] with O\n";
+    check(
+        &[
+            (through_paths, "cyclic reference involving type B"),
+            (aliases, "cyclic reference involving type B"),
+            (bounds, "cyclic reference involving type A"),
+        ],
+        &[joint, f_bound, type_param],
+    );
+    let with_body = "trait X { type A = B; type B }\ntrait Y { type A; type B = A }\n\
+                     trait Z extends X with Y { def f: A = ??? }\n";
+    let one_class =
+        "trait C { type A <: List[B]; type B <: Ordered[A] }\ntrait D\ntrait E extends C with D\n";
+    if universe().is_some() {
+        let refused = |what: &str| Err(format!("unsupported cyclic inherited members {what}"));
+        assert_eq!(outcome(with_body), refused("of a class with a body"));
+        assert_eq!(outcome(one_class), refused("within one class"));
+    }
 }
 
 #[test]

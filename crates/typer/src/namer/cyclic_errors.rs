@@ -47,16 +47,15 @@ impl Typer<'_> {
         self.error_at(self.ast.span(tree).focus(), Message { text, id: Some(id) });
     }
 
-    /// Checks that no type argument of applied type tree `id` is an abstract type or alias whose
-    /// info is being checked for cycles, as forcing its info to compare the argument's kind with its
-    /// parameter's would be: `class S[A <: B, B <: List[A]]`, where checking `A` types `B`
-    /// (the cycle part of dotty's `preCheckKinds`). Returns whether one is.
+    /// Completes the type definitions that the type arguments `args` of applied type tree `id`
+    /// refer to, through aliases, as dotty's `preCheckKinds` does comparing their kinds with the
+    /// parameters': `type A <: (B => Int); type B <: (A => Int)` completes `B` while typing `A`.
+    /// Reports and returns whether one of them is being checked for cycles, as `A` in
+    /// `class S[A <: B, B <: List[A]]`, where checking `A` types `B`.
     pub fn check_args_not_cyclic(&mut self, id: NodeId, args: &[TypeId]) -> bool {
         let checked = args.iter().find_map(|&a| {
             let widened = self.u.widen(a);
-            let s = self.u.sym_of(widened)?;
-            let abstract_type = matches!(self.u.symbol(s).kind, Kind::Type | Kind::TypeParam);
-            (abstract_type && self.syms.checking.contains(&s)).then_some(s)
+            self.complete_aliased(widened)
         });
         let Some(s) = checked else { return false };
         let denot = format!("type {}", self.u.symbol(s).name);
@@ -66,19 +65,32 @@ impl Typer<'_> {
 
     /// Completes the type definition that the lower bound of abstract type info `info` refers
     /// to, through aliases, as dotty's `boundsFromParams` does asking whether it is `Nothing`:
-    /// `class S[A >: B, B <: List[A]]` completes `B` before `A`'s bounds are checked.
+    /// `class S[A >: B, B <: List[A]]` completes `B` before `A`'s bounds are checked. One being
+    /// checked for cycles is refused.
     pub fn complete_lower_bound(&mut self, info: TypeId) {
-        let Some((mut lo, _)) = self.u.bounds(info) else { return };
+        let Some((lo, _)) = self.u.bounds(info) else { return };
+        if let Some(checked) = self.complete_aliased(lo) {
+            self.complete(checked);
+        }
+    }
+
+    /// Completes the type definition that `t` refers to and those its aliases refer to, as
+    /// dotty's `isRef` does; stops at and returns the first one being checked for cycles.
+    fn complete_aliased(&mut self, mut t: TypeId) -> Option<SymbolId> {
         for _ in 0..MAX_ALIASES {
-            let Some(s) = self.u.sym_of(lo) else { return };
+            let s = self.u.sym_of(t)?;
             if !self.u.is_type_symbol(s) || self.u.symbol(s).kind == Kind::Class {
-                return;
+                return None;
+            }
+            if self.syms.checking.contains(&s) {
+                return Some(s);
             }
             self.complete(s);
             let info = self.u.info(s);
-            let Type::Alias(alias) = *self.u.ty(info) else { return };
-            lo = alias;
+            let Type::Alias(alias) = *self.u.ty(info) else { return None };
+            t = alias;
         }
+        None
     }
 
     /// Reports type tree `id`, typed as `typed`, if it refers to a type definition whose type

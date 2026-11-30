@@ -21,6 +21,7 @@ impl OverrideChecks {
         self.incompatible_term_member(t, own)
             || self.incompatible_type_member(t, own)
             || self.incompatible_inherited(t)
+            || self.incompatible_inherited_types(t)
     }
 
     /// Whether a type member of `own`, the class's declarations, overrides a type member of a

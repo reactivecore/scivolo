@@ -4,7 +4,7 @@
 use crate::Fallback;
 use crate::tpd::print::Printer;
 use std::fmt::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use syntax::ast::print::quote;
 use syntax::config::Config;
 use syntax::desugar::Desugar;
@@ -17,19 +17,45 @@ use tasty::Universe;
 /// The file name of javalib's TASTy jar, checked in.
 pub const JAVALIB_TASTY_JAR: &str = "javalib-tasty-0.5.13.jar";
 
-/// The library jars in `libs`, and javalib's TASTy and the JDK's declarations checked in beside
-/// the crate.
-pub fn library_jars(libs: &std::path::Path) -> Vec<PathBuf> {
-    let jars = [
-        "scala-library-3.9.0.jar",
-        "nativelib_native0.5_3-0.5.13.jar",
-        "clib_native0.5_3-0.5.13.jar",
-        "posixlib_native0.5_3-0.5.13.jar",
-    ];
-    let mut out: Vec<PathBuf> = jars.iter().map(|j| libs.join(j)).collect();
-    let checked_in = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../libs");
-    out.extend([JAVALIB_TASTY_JAR, "jdk-declarations.jar"].map(|j| checked_in.join(j)));
+/// The file name of the TASTy of the JDK's declarations, checked in.
+pub const JDK_DECLARATIONS_JAR: &str = "jdk-declarations.jar";
+
+/// The file name of Scala's standard library jar.
+const SCALA_LIBRARY_JAR: &str = "scala-library-3.9.0.jar";
+
+/// The Scala Native libraries a Native program is typed against beside Scala's library.
+const NATIVE_JARS: [&str; 3] =
+    ["nativelib_native0.5_3-0.5.13.jar", "clib_native0.5_3-0.5.13.jar", "posixlib_native0.5_3-0.5.13.jar"];
+
+/// Determines the library jars a Native program is typed against: those of `jvm_jars`, Scala
+/// Native's libraries in `libs` after Scala's.
+pub fn library_jars(libs: &Path) -> Vec<PathBuf> {
+    let mut out = jvm_jars(libs);
+    out.splice(1..1, NATIVE_JARS.map(|j| libs.join(j)));
     out
+}
+
+/// Determines the library jars a JVM program is typed against, as the JVM backend types: Scala's
+/// library in `libs`, then javalib's TASTy and the JDK's declarations checked in beside the crate.
+pub fn jvm_jars(libs: &Path) -> Vec<PathBuf> {
+    jvm_library_jars(Some(libs.join(SCALA_LIBRARY_JAR)), checked_in)
+}
+
+/// Determines the jars a JVM program is typed against, in classpath order: Scala's library
+/// `scala_library` unless the sources are it, then javalib's TASTy and the JDK's declarations,
+/// located by `checked_in`.
+pub fn jvm_library_jars(
+    scala_library: Option<PathBuf>,
+    checked_in: impl Fn(&str) -> PathBuf,
+) -> Vec<PathBuf> {
+    let mut out: Vec<PathBuf> = scala_library.into_iter().collect();
+    out.extend([JAVALIB_TASTY_JAR, JDK_DECLARATIONS_JAR].map(checked_in));
+    out
+}
+
+/// Locates checked-in jar `name` beside the crate.
+fn checked_in(name: &str) -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../libs").join(name)
 }
 
 /// The dump of `source` compiled with `options`; with `errors_first`, type errors are printed
