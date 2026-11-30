@@ -126,7 +126,7 @@ impl TypeOps<'_> {
 
     /// Whether result type `result` of a view of parameter type `param` may conform to `to`; a
     /// class type conforms to a match alias application that does not reduce only if `Nothing`
-    /// or `Null`.
+    /// or `Null`, else as `class_may_conform` tells.
     fn may_conform(&mut self, result: TypeId, param: TypeId, to: TypeId) -> bool {
         let result = self.u.dealias(result);
         if result == param && self.u.param_ref(result).is_some() {
@@ -139,8 +139,8 @@ impl TypeOps<'_> {
             return r == b.nothing || r == b.null;
         }
         let to = self.u.dealias(to);
-        let (Some(r), Some(t)) = (self.direct_class(result), self.direct_class(to)) else { return true };
-        r == b.nothing || r == b.null || self.u.derives_from(r, t)
+        let Some(r) = self.direct_class(result) else { return true };
+        r == b.nothing || r == b.null || self.class_may_conform(r, to).unwrap_or(true)
     }
 
     /// The names of the members of class `c`, and more; `None` where they are not all known.

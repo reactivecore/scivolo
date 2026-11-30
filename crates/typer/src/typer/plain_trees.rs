@@ -9,12 +9,16 @@ use tasty::tags::{ABSTRACT, INLINE, OBJECT, TRAIT};
 use tasty::{Kind, SymbolId, TypeId};
 
 impl Typer<'_> {
-    /// Whether dotty types `tree` the same whatever the expected type: a literal, `this`, a
-    /// reference to a member that is not overloaded, or an application of such a method that takes
+    /// Whether dotty types `tree` the same whatever the expected type: a literal, `this`, an
+    /// ascription `e: T` but `e: _*` and `e: @a`, a reference to a member that is not overloaded, or an application of such a method that takes
     /// neither type parameters nor implicits.
     pub fn is_plain_tree(&mut self, tree: TNodeId) -> bool {
         match *self.tpd.tree(tree) {
             T::Literal { .. } | T::This { .. } => true,
+            T::Typed { tpt, .. } => {
+                let tpe = self.tpd.tpe(tree);
+                !matches!(self.tpd.tree(tpt), T::Annotated { .. }) && self.repeated_elem(tpe).is_none()
+            }
             T::Ident { .. } | T::Select { .. } => {
                 self.tpd.sym(tree).is_some_and(|s| self.is_single_member(tree, s))
             }

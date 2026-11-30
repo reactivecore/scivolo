@@ -108,6 +108,17 @@ impl Typer<'_> {
         Some(format!("({literal} : {})", self.plain_text(widened)?))
     }
 
+    /// Shows found type `t` of widened type `widened` as `show_user` does, a reference to a value
+    /// `(p : T)` and to a method by its result type as dotty's message does.
+    pub fn shown_found(&mut self, t: TypeId, widened: TypeId) -> String {
+        let shown = self.u.show_user(t);
+        match (shown.strip_suffix(".type"), self.term_symbol(t)) {
+            (Some(_), Some(s)) if self.u.symbol(s).kind == Kind::Def => self.u.show_user(widened),
+            (Some(path), Some(_)) => format!("({path} : {})", self.u.show_user(widened)),
+            _ => shown,
+        }
+    }
+
     /// The path dotty shows for a reference `t` to value or parameter `s` whose type is not a
     /// singleton nor refined by a pattern: `x` if local or of a REPL line, `O.x` or `C.this.x` for
     /// a member of a top-level object or class.

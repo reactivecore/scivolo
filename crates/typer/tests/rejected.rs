@@ -1391,8 +1391,8 @@ object Main:
 ";
     check(
         &[
-            (&format!("{opaque}def outside: Int = M.same(M.t)\n"), "unsupported adaptation"),
-            (&format!("{members}  def c(x: C): Int = x.get\n"), "unsupported adaptation"),
+            (&format!("{opaque}def outside: Int = M.same(M.t)\n"), "Found:    M.T\nRequired: Int"),
+            (&format!("{members}  def c(x: C): Int = x.get\n"), "Found:    x.T\nRequired: Int"),
             (
                 &format!("{gadt}  def after[A](b: Box {{ type T = A }}): Int = b.t\n"),
                 "unsupported adaptation",
@@ -1537,8 +1537,8 @@ fn overrides_of_objects_and_concrete_inline_methods_are_e164_errors() {
 fn values_are_not_discarded_for_an_abstract_type_bounded_by_unit() {
     check(
         &[
-            ("trait A:\n  type U <: Unit\n  def b: U = 1\n", "adaptation"),
-            ("class P[V <: Unit]:\n  def b: V = 1\n", "adaptation"),
+            ("trait A:\n  type U <: Unit\n  def b: U = 1\n", "Found:    (1 : Int)\nRequired: A.this.U"),
+            ("class P[V <: Unit]:\n  def b: V = 1\n", "Found:    (1 : Int)\nRequired: V"),
         ],
         &["type U = Unit\ndef b: U = 1\n", "trait A:\n  type U = Unit\n  def b: U = 1\n"],
     );
@@ -1898,4 +1898,51 @@ fn type_members_aliased_differently_in_the_parts_of_an_intersection_are_met() {
     );
     let both = format!("{parts}def g(x: B & C): (x.Q, x.Q) = (1, \"s\")\n");
     check(&[(&overloaded, "mbiguous overload")], &[&both]);
+}
+
+#[test]
+fn mismatches_of_null_ascriptions_and_abstract_expected_types_are_e007_errors() {
+    let unspecific = "\nNote that implicit conversions were not tried because the result of an implicit conversion\n\
+                      must be more specific than";
+    check(
+        &[
+            ("val n: Int = null\n", &format!("Found:    Null\nRequired: Int{unspecific} Int")),
+            (
+                "object A:\n  opaque type O[T] = Int\nval n: A.O[Int] = null\n",
+                &format!("Found:    Null\nRequired: A.O[Int]{unspecific} A.O[Int]"),
+            ),
+            ("val t: String = (1: Int)\n", "Found:    Int\nRequired: String"),
+            ("val b: Byte = (1: Int)\n", "Found:    Int\nRequired: Byte"),
+            ("def f[T](x: Int): T = x\n", "Found:    (x : Int)\nRequired: T"),
+            ("def g(x: Int): Int & String = x\n", "Found:    (x : Int)\nRequired: Int & String"),
+            ("val pi: 3.14 = 3\n", "Found:    (3 : Int)\nRequired: (3.14d : Double)"),
+            ("def m(x: Int): x.type = 1\n", "Found:    (1 : Int)\nRequired: (x : Int)"),
+        ],
+        &[
+            "val n: String = null\n",
+            "def h[T >: Int](x: Int): T = x\n",
+            "import scala.language.implicitConversions\nclass C:\n  type T >: String\n  \
+             given Conversion[Int, String] = _.toString\n  def ok(i: Int): T = i\n",
+        ],
+    );
+    for converted in
+        ["object A:\n  type T = 3f\n  val v: T = 3\n", "object A:\n  type T >: 3f\n  val v: T = 3\n"]
+    {
+        let got = outcome(converted);
+        assert!(!got.as_ref().is_err_and(|e| e.contains("Found:")), "{converted}: {got:?}");
+    }
+}
+
+#[test]
+fn mismatches_of_assignments_to_member_variables_and_of_unions_are_e007_errors() {
+    check(
+        &[
+            (
+                "class K:\n  var a: Int = 0\n  def f(): Unit = a = \"s\"\n",
+                "Found:    (\"s\" : String)\nRequired: Int",
+            ),
+            ("def c(v: String & Long): Int = v\n", "Found:    (v : String & Long)\nRequired: Int"),
+        ],
+        &["class K:\n  var a: Int = 0\n  def f(): Unit = a = 1\n"],
+    );
 }

@@ -148,6 +148,7 @@ mod members;
 mod migrations;
 mod mismatch_context;
 mod mismatch_text;
+mod mismatch_views;
 mod named_args;
 mod named_tuple_from;
 mod named_tuple_patterns;
