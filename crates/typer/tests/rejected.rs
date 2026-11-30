@@ -1538,7 +1538,7 @@ fn values_are_not_discarded_for_an_abstract_type_bounded_by_unit() {
     check(
         &[
             ("trait A:\n  type U <: Unit\n  def b: U = 1\n", "Found:    (1 : Int)\nRequired: A.this.U"),
-            ("class P[V <: Unit]:\n  def b: V = 1\n", "Found:    (1 : Int)\nRequired: V"),
+            ("class P[V <: Unit]:\n  def b: V = 1\n", "unsupported adaptation"),
         ],
         &["type U = Unit\ndef b: U = 1\n", "trait A:\n  type U = Unit\n  def b: U = 1\n"],
     );
@@ -1917,6 +1917,7 @@ fn mismatches_of_null_ascriptions_and_abstract_expected_types_are_e007_errors() 
             ("def g(x: Int): Int & String = x\n", "Found:    (x : Int)\nRequired: Int & String"),
             ("val pi: 3.14 = 3\n", "Found:    (3 : Int)\nRequired: (3.14d : Double)"),
             ("def m(x: Int): x.type = 1\n", "Found:    (1 : Int)\nRequired: (x : Int)"),
+            ("def k[U <: Int](u: U): String = u\n", "unsupported adaptation"),
         ],
         &[
             "val n: String = null\n",

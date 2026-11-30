@@ -10,8 +10,8 @@ use tasty::{Kind, SymbolId, TypeId};
 
 impl Typer<'_> {
     /// Whether dotty types `tree` the same whatever the expected type: a literal, `this`, an
-    /// ascription `e: T` but `e: _*` and `e: @a`, a reference to a member that is not overloaded, or an application of such a method that takes
-    /// neither type parameters nor implicits.
+    /// ascription `e: T` but `e: _*` and `e: @a`, a reference to a member that is not overloaded,
+    /// or an application of such a method that takes neither type parameters nor implicits.
     pub fn is_plain_tree(&mut self, tree: TNodeId) -> bool {
         match *self.tpd.tree(tree) {
             T::Literal { .. } | T::This { .. } => true,
