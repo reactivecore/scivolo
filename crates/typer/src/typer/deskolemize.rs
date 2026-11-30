@@ -80,6 +80,10 @@ pub fn deskolemized(u: &mut Universe, t: TypeId, v: i8) -> Option<TypeId> {
             let p = deskolemized(u, p, 1)?;
             u.intern_type(Type::TermRef(p, name))
         }
+        Type::Applied(..) if v == 0 => match class_applied_range(u, t)? {
+            (lo, hi) if lo == hi => lo,
+            (lo, hi) => u.intern_type(Type::Bounds(lo, hi)),
+        },
         _ if v == 0 => return None,
         Type::Applied(tycon, args) => {
             let n = u.types_of(args).len();
@@ -165,6 +169,41 @@ fn invariant_range(u: &mut Universe, t: TypeId) -> Option<(TypeId, TypeId)> {
         Type::Bounds(lo, hi) => Some((lo, hi)),
         _ => Some((mapped, mapped)),
     }
+}
+
+/// The lower and upper approximations of `t`, a class applied to arguments, without skolems at an
+/// invariant position: the class applied to its arguments' lower and to their upper
+/// approximations, swapped for a contravariant parameter; where an invariant parameter's argument
+/// needs one, `Nothing` and the class applied to each such argument's approximations as bounds
+/// (dotty's `ApproximatingTypeMap.derivedAppliedType`); `None` where that needs more than the
+/// subset.
+fn class_applied_range(u: &mut Universe, t: TypeId) -> Option<(TypeId, TypeId)> {
+    let Type::Applied(tycon, args) = *u.ty(t) else { return None };
+    let class = u.class_symbol(tycon).filter(|&c| u.is_class(c) && !has_skolem(u, tycon))?;
+    let args = u.types_of(args).to_vec();
+    let variances = u.variances(class);
+    if variances.len() != args.len() {
+        return None;
+    }
+    let mut ranges = Vec::new();
+    for &a in &args {
+        let m = deskolemized(u, a, 0)?;
+        ranges.push(match *u.ty(m) {
+            Type::Bounds(lo, hi) if m != a => (lo, hi),
+            _ => (m, m),
+        });
+    }
+    let distributed = ranges.iter().zip(&variances).all(|(&(lo, hi), &v)| lo == hi || v != 0);
+    if !distributed {
+        let his: Vec<TypeId> = ranges
+            .iter()
+            .map(|&(lo, hi)| if lo == hi { lo } else { u.intern_type(Type::Bounds(lo, hi)) })
+            .collect();
+        return Some((NOTHING, u.intern_applied(tycon, &his)));
+    }
+    let (los, his): (Vec<TypeId>, Vec<TypeId>) =
+        ranges.iter().zip(&variances).map(|(&(lo, hi), &v)| if v < 0 { (hi, lo) } else { (lo, hi) }).unzip();
+    Some((u.intern_applied(tycon, &los), u.intern_applied(tycon, &his)))
 }
 
 /// `t` with each skolem replaced by its type (as dotty's `TreePickler` writes it); `None` unless
