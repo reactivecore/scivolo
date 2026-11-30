@@ -1,6 +1,7 @@
 mod bounded;
 mod constrain;
 mod either;
+mod invariant_refinement;
 mod pattern_type;
 mod typed_pattern;
 mod upcast;
