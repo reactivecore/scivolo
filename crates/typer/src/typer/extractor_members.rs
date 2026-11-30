@@ -34,19 +34,27 @@ pub fn get_match(t: &mut Typer<'_>, tpe: TypeId) -> Result<Option<TypeId>, &'sta
     extractor_member(t, tpe, nme::GET)
 }
 
-/// Finds the type of parameterless member `name` of `tpe` (dotty's `extractorMemberType`).
-/// Refuses an overloaded member and one whose type is a wildcard.
+/// Finds the type of parameterless member `name` of `tpe`, the alternatives that take
+/// parameters skipped, as `get: Int` beside `get(x: Int): String` (dotty's `extractorMember`,
+/// `extractorMemberType`). Refuses several parameterless alternatives and a member whose type is
+/// a wildcard.
 pub fn extractor_member(t: &mut Typer<'_>, tpe: TypeId, name: &str) -> Result<Option<TypeId>, &'static str> {
     let Some(found) = t.members_found(tpe, name, false) else { return Ok(None) };
-    let [sym] = found.syms[..] else { return Err("overloaded extractor member") };
-    let member = t.ref_type(Some(tpe), sym);
-    let info = t.method_info(member).unwrap_or(member);
-    Ok(match *t.u.ty(info) {
-        Type::Method { .. } | Type::Poly { .. } => None,
-        Type::Bounds(..) => return Err("extractor member typed by a wildcard argument"),
-        Type::ByName(r) => Some(r),
-        _ => Some(info),
-    })
+    let mut parameterless = None;
+    for sym in found.syms {
+        let member = t.ref_type(Some(tpe), sym);
+        let info = t.method_info(member).unwrap_or(member);
+        let value = match *t.u.ty(info) {
+            Type::Method { .. } | Type::Poly { .. } => continue,
+            Type::Bounds(..) => return Err("extractor member typed by a wildcard argument"),
+            Type::ByName(r) => r,
+            _ => info,
+        };
+        if parameterless.replace(value).is_some() {
+            return Err("overloaded extractor member");
+        }
+    }
+    Ok(parameterless)
 }
 
 /// Finds the element type of sequence-like `tpe`, the result of its `apply(Int)`, if it also

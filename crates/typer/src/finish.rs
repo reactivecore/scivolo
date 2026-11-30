@@ -70,6 +70,9 @@ impl Units {
         if std::mem::take(&mut typer.u.aliases_exhausted) {
             typer.unsupported_at(Span::NONE, tasty::ALIASES_TOO_DEEP);
         }
+        if typer.constraint.take_exhausted() {
+            typer.unsupported_at(Span::NONE, crate::constraint::CHECKS_TOO_DEEP);
+        }
         if std::mem::take(&mut typer.u.erasure_exhausted) {
             typer.unsupported_at(Span::NONE, tasty::ARRAY_OF_ITSELF);
         }

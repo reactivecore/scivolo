@@ -169,6 +169,10 @@ impl Typer<'_> {
                 let info = self.u.info(s);
                 self.u.bounds(info).and_then(|(lo, _)| self.class_bound_within(lo, depth))
             }
+            Type::Constant(..) | Type::Str(_) => {
+                let class = self.u.widen_once(pt)?;
+                self.class_bound_within(class, depth)
+            }
             _ => self.types().direct_class(pt),
         }
     }

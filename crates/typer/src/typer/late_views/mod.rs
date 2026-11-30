@@ -5,6 +5,7 @@
 //! `tryWithImplicitOnQualifier` as the fallback of `tryEither`).
 
 mod arg_outcomes;
+mod inserted_apply;
 mod trial;
 mod unadapted;
 
@@ -177,7 +178,7 @@ impl Typer<'_> {
     /// the call is undone, and typed again on the qualifier converted or as an extension call if
     /// a view applies (dotty's `tryWithImplicitOnQualifier`).
     fn call_or_viewed(&mut self, call: Call, f: TNodeId) -> TNodeId {
-        let Some(d) = self.late_views.deferred.remove(&call.fun) else { return self.typed_call(call, f) };
+        let Some(d) = self.late_views.deferred.remove(&call.fun) else { return self.call_of_value(call, f) };
         if !self.late_views.failed.contains(&call.fun) {
             let trial = CallTrial::start_keeping_unadapted(self, call.proto);
             let tree = self.typed_call(call, f);

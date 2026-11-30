@@ -39,6 +39,8 @@ pub struct Constraint {
     log: Vec<(usize, Entry)>,
     /// How many satisfiability checks are in progress, one inside another.
     checks: u32,
+    /// Whether a check failed for being nested `MAX_CHECKS` deep, also in an abandoned attempt.
+    exhausted: bool,
     /// Whether a bound is being propagated from another variable.
     propagating: bool,
     /// Whether the comparison in progress keeps only necessary constraints.
@@ -70,7 +72,16 @@ pub struct Constraint {
 /// How many satisfiability checks may be in progress at once; deeper ones fail.
 const MAX_CHECKS: u32 = 8;
 
+/// The refusal of a unit in which a satisfiability check failed for being nested too deeply.
+pub const CHECKS_TOO_DEEP: &str = "type variable bounds propagated too deeply";
+
 impl Constraint {
+    /// Tells whether a check failed for being nested too deeply since the last call, and resets
+    /// that.
+    pub fn take_exhausted(&mut self) -> bool {
+        std::mem::take(&mut self.exhausted)
+    }
+
     /// A fresh variable without bounds, of any kind until it gets an upper bound other than `Any`.
     pub fn fresh(&mut self, u: &mut Universe) -> TypeId {
         let at = At { born: u.next_symbol(), nesting: self.nesting };
@@ -133,6 +144,7 @@ impl Constraint {
     /// (dotty's propagation along the ordering of variables); false if unsatisfiable.
     fn propagated(&mut self, u: &mut Universe, w: VarId, t: TypeId, lower: bool) -> bool {
         if self.checks >= MAX_CHECKS {
+            self.exhausted = true;
             return false;
         }
         self.checks += 1;
@@ -147,6 +159,7 @@ impl Constraint {
     /// comparison.
     fn satisfiable(&mut self, u: &mut Universe, lo: TypeId, hi: TypeId) -> bool {
         if self.checks >= MAX_CHECKS {
+            self.exhausted = true;
             return false;
         }
         self.checks += 1;
