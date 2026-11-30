@@ -1711,8 +1711,8 @@ under tmp/jvm-check. Results:
 
 | Outcome | Programs |
 |---|---:|
-| same | 505 |
-| differ | 19 |
+| same | 507 |
+| differ | 18 |
 | scalac failed | 36 |
 | ours failed | 1 |
 | skipped | 10 |
@@ -1756,7 +1756,7 @@ under tmp/jvm-check. Results:
     closure (`calleeclosures`), the closure parameters of `primitivecasts`, generic signatures of
     synthetic fields (`namedtuples`);
   - trait methods of classes in a package `java.*`, which the JVM does not load (`closuretypes`);
-  - not yet sorted: `canequalgivens`, `ctorlambdacaptures`, `extensiontupling`,
+  - not yet sorted: `canequalgivens`, `extensiontupling`,
     `keptliteralviews`, `requireconsterrors`, `shapelessgeneric`, `valthistype`.
 
 Scala's library (#222, ADR 0110): each of the 649 `.scala` files of `scala-library-3.9.0`'s
