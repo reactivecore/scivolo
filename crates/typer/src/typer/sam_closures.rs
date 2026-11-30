@@ -45,8 +45,10 @@ impl Typer<'_> {
     ) -> Result<bool, &'static str> {
         let Some(sam) = self.sam_shape(parent, params.len())? else { return Ok(true) };
         let before = self.constraint.attempt();
-        let fits = sam.params.iter().zip(params).all(|(&formal, &p)| self.conforms(formal, p))
-            && result.is_none_or(|r| self.conforms(r, sam.result));
+        let fits = sam.params.iter().zip(params).all(|(&formal, &p)| {
+            let formal = self.u.from_repeated(formal);
+            self.conforms(formal, p)
+        }) && result.is_none_or(|r| self.conforms(r, sam.result));
         if !fits {
             self.constraint.abandon(before);
         }
