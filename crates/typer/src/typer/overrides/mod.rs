@@ -8,6 +8,7 @@ mod access;
 mod clauses;
 mod inherited_conflicts;
 mod inherited_pairs;
+mod inherited_types;
 mod member_overrides;
 mod name_clashes;
 mod override_kinds;

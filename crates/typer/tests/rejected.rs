@@ -769,6 +769,34 @@ fn overrides_with_higher_kinded_or_refined_types() {
 }
 
 #[test]
+fn type_members_inherited_from_two_traits_with_disjoint_bounds() {
+    let error = "unsupported override with an incompatible type";
+    check(
+        &[
+            (
+                "trait Z { type R; type Env = R }\ntrait L { type R; type Env <: AnyRef }\n\
+                 trait Both extends Z with L\n",
+                error,
+            ),
+            (
+                "trait Z { type R; type Env = R }\ntrait L { type R; type Env <: AnyRef }\n\
+                 trait Both extends L with Z\n",
+                error,
+            ),
+            ("trait A { type T = Int }\ntrait B { type T = String }\ntrait C extends A with B\n", error),
+        ],
+        &[
+            "trait A { type T <: Int }\ntrait B { type T <: String }\ntrait C extends A with B\n",
+            "trait A { type E = String }\ntrait B { type E <: AnyRef }\ntrait C extends A with B\n\
+             trait D extends B with A\n",
+            "trait A { type T >: Int }\ntrait B { type T = Int }\ntrait C extends A with B\n\
+             class G extends B with A\n",
+            "trait D { type R <: AnyRef; type T = R }\ntrait E { type T <: AnyRef }\ntrait F extends D with E\n",
+        ],
+    );
+}
+
+#[test]
 fn bounds_through_arguments_referring_to_each_other() {
     let error = "Cyclic reference involving type A";
     check(
@@ -783,6 +811,14 @@ fn bounds_through_arguments_referring_to_each_other() {
             ("trait T { type A <: B; type B <: List[A] }\n", error),
             ("class S[A <: B, B <: A]\n", "upper bound B of type A refers back to the type itself"),
             ("class S[A >: B, B <: A]\n", "lower bound B of type A refers back to the type itself"),
+            (
+                "trait N { type A = B => Int; type B = A => Int }\n",
+                "alias N.this.B => Int of type A refers back to the type itself",
+            ),
+            (
+                "trait N { type K >: (L => Int); type L >: (K => Int) }\n",
+                "lower bound N.this.L => Int of type K refers back to the type itself",
+            ),
         ],
         &[
             "class S[B <: List[A], A <: B]\n",
@@ -794,6 +830,13 @@ fn bounds_through_arguments_referring_to_each_other() {
             "trait T { type B <: List[A]; type A <: B }\n",
             "trait T { type A >: B; type B <: List[A] }\n",
             "trait N { type F }\ntrait X[+M <: N]\nclass S[A <: N { type F <: B }, B <: X[A]]\n",
+            "trait F1 { type A <: (B => Int); type B <: (A => Int) }\n",
+            "trait T { type A <: List[B]; type B <: List[A] }\n",
+            "class C[T]\ntrait T { type A <: C[B]; type B <: C[A] }\n",
+            "trait T { type A <: { type U = B }; type B <: { type U = A } }\n",
+            "trait T { type A <: Option[B]; type B <: A }\n",
+            "trait T { type A <: (B, Int) => B; type B <: A => Int }\n",
+            "class S[A <: List[B], B <: List[A]]\n",
         ],
     );
 }
