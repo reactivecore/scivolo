@@ -1,5 +1,7 @@
 //! Names as the compiler spells them in file names (dotty's `NameTransformer`).
 
+use names::java_chars::is_java_identifier_part;
+
 /// The operator characters of `NameTransformer` and their encodings in file names.
 const OPERATORS: [(char, &str); 18] = [
     ('~', "$tilde"),
@@ -32,7 +34,7 @@ pub fn encode(name: &str) -> String {
     for c in name.chars() {
         match OPERATORS.iter().find(|(op, _)| *op == c) {
             Some((_, code)) => out.push_str(code),
-            None if c.is_alphanumeric() || c == '_' || c == '$' => out.push(c),
+            None if c.len_utf16() == 1 && is_java_identifier_part(c) => out.push(c),
             None => c.encode_utf16(&mut [0; 2]).iter().for_each(|u| out.push_str(&format!("$u{u:04X}"))),
         }
     }
@@ -73,6 +75,9 @@ mod tests {
         assert_eq!(encode("List"), "List");
         assert_eq!(encode("Nothing$"), "Nothing$");
         assert_eq!(encode("a\u{2192}b"), "a$u2192b");
+        assert_eq!(encode("3\u{20AC}"), "3\u{20AC}");
+        assert_eq!(encode("\u{E9}t\u{E9}"), "\u{E9}t\u{E9}");
+        assert_eq!(encode("a\u{1F600}"), "a$uD83D$uDE00");
     }
 
     #[test]

@@ -204,7 +204,7 @@ pub fn forwarder(l: &mut Lower, class: SymbolId, member: SymbolId, rhs: Option<T
     }
     l.mixed_in.insert(sym);
     l.mixed_from.insert(sym, member);
-    l.u.copy_annotations(member, sym, "scala.annotation.tailrec");
+    l.u.copy_annotations(member, sym, tasty::defn::TAILREC);
     let info = l.u.info(member);
     l.u.set_info(sym, info);
     let params = l.u.method(info).map(|m| m.params.to_vec()).unwrap_or_default();

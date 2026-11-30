@@ -87,6 +87,20 @@ class NoTests {
   def helper(): Int = 1
 }
 
+trait MixinTests {
+  @Test def fromTrait(): Unit = assertEquals(2, 1 + 1)
+}
+
+class MixedTests extends MixinTests
+
+class NamedTests {
+  @Test def `3€`(): Unit = ()
+}
+
+object Operators extends Enumeration {
+  val / = Value
+}
+
 /** Runs the test classes with the Scala.js JUnit framework, one after the other, and prints the
  *  events it reports. */
 object Runner {
@@ -112,7 +126,8 @@ object Runner {
     val runner = framework.runner(Array("-n"), Array(), null)
     val classes = List("PassingTests", "FailingTests", "ThrowingTests", "ExpectingTests", "MissingTests", "TimedTests", "AsyncTests",
       "IgnoredTests", "InheritedTests", "OverridingTests", "OverloadingTests", "Suites$NestedTests",
-      "Suites$Deeper$DeepTests")
+      "Suites$Deeper$DeepTests", "MixedTests", "NamedTests")
+    println(Operators./)
     val defs = classes.map(c => new TaskDef(s"junittests.$c", fingerprint, false, Array(new SuiteSelector)))
     run(runner.tasks(defs.toArray).toList)
   }

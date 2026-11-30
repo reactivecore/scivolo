@@ -6,8 +6,10 @@
 use super::lazy_trees::{assign, local, return_, val_def};
 use super::walk::children;
 use crate::Lower;
+use crate::symbols::has;
 use names::{name_kinds, nme};
 use syntax::ast::Span;
+use tasty::tags::SYNTHETIC;
 use tasty::{Kind, SymbolId};
 use typer::tpd::{TNodeId, Tree};
 
@@ -26,6 +28,10 @@ pub struct TailCalls {
     tail_labels: Vec<SymbolId>,
     /// Whether the walk only makes the variables, rewriting no call.
     pub dry: bool,
+    /// Whether the method is `@tailrec`: a recursive call that cannot be rewritten is an error.
+    pub mandatory: bool,
+    /// Whether the walk met a tail call or a recursive call it reported.
+    pub found: bool,
 }
 
 impl TailCalls {
@@ -39,6 +45,8 @@ impl TailCalls {
             vars: Vec::new(),
             tail_labels: Vec::new(),
             dry: false,
+            mandatory: false,
+            found: false,
         }
     }
 
@@ -86,6 +94,11 @@ impl TailCalls {
                 self.walk(l, body, false);
             }
             Tree::ValDef { rhs: Some(rhs), .. } => self.walk(l, rhs, false),
+            Tree::DefDef { rhs: Some(rhs), .. }
+                if self.mandatory && l.tpd.sym(t).is_some_and(|m| has(l.u, m, SYNTHETIC)) =>
+            {
+                self.walk(l, rhs, false)
+            }
             Tree::ValDef { .. } | Tree::DefDef { .. } | Tree::TypeDef { .. } => {}
             Tree::Labeled { expr } => {
                 let label = l.tpd.sym(t).expect("a label");
@@ -130,10 +143,16 @@ impl TailCalls {
         };
         let recursive = l.tpd.sym(fun) == Some(self.method)
             && (prefix.is_some() || matches!(l.tpd.tree(fun), Tree::Ident { .. }));
+        if self.mandatory && (recursive && !tail || !recursive && targets_supertype(l, self, fun, prefix)) {
+            self.found = true;
+            let reason = if recursive { NOT_IN_TAIL_POSITION } else { TARGETS_SUPERTYPE };
+            l.report_error(l.tpd.span(t), format!("Cannot rewrite recursive call: {reason}"));
+        }
         if !recursive || !tail {
             self.walk(l, fun, false);
             return;
         }
+        self.found = true;
         let mut pairs = Vec::new();
         for (&param, &arg) in self.params.clone().iter().zip(&args) {
             if !(matches!(l.tpd.tree(arg), Tree::Ident { .. }) && l.tpd.sym(arg) == Some(param)) {
@@ -185,6 +204,28 @@ impl TailCalls {
     fn is_this(&self, l: &Lower, q: TNodeId) -> bool {
         matches!(l.tpd.tree(q), Tree::This { .. }) && l.tpd.sym(q) == Some(self.class)
     }
+}
+
+const NOT_IN_TAIL_POSITION: &str = "it is not in tail position";
+const TARGETS_SUPERTYPE: &str = "it targets a supertype";
+
+/// Whether `fun`, with receiver `prefix`, calls a member the method overrides on a receiver of
+/// a class the method's class extends, with the same erased signature, as `super.f(x)` in `f`
+/// (dotty's `isRecursiveSuperCall`, which runs after erasure).
+fn targets_supertype(l: &mut Lower, calls: &TailCalls, fun: TNodeId, prefix: Option<TNodeId>) -> bool {
+    let (Some(called), Some(prefix)) = (l.tpd.sym(fun), prefix) else { return false };
+    if called == calls.method || l.u.symbol(called).name != l.u.symbol(calls.method).name {
+        return false;
+    }
+    let receiver = match l.tpd.tree(prefix) {
+        Tree::Super { .. } => true,
+        _ => {
+            let tpe = l.tpd.tpe(prefix);
+            let tpe = l.u.widen(tpe);
+            l.u.class_symbol(tpe).is_some_and(|c| l.u.derives_from(calls.class, c))
+        }
+    };
+    receiver && l.u.erased_method(calls.method) == l.u.erased_method(called)
 }
 
 /// Whether `fun` is `Boolean`'s `||` or `&&`.

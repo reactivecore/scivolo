@@ -7,7 +7,7 @@ use crate::ast::flags;
 use crate::ast::span::Span;
 use crate::ast::{NodeId, TName, Tree};
 use crate::names::to_utf16;
-use crate::scan::chars::is_java_identifier_part;
+use names::java_chars::is_java_identifier_part;
 use names::nme;
 
 impl Desugar<'_> {

@@ -170,7 +170,10 @@ fn forwarder(
     })?;
     match jdk {
         true => l.jdk_forwarded.insert(sym, meth),
-        false => l.forwarded.insert(sym, meth),
+        false => {
+            l.u.copy_annotations(meth, sym, tasty::defn::TAILREC);
+            l.forwarded.insert(sym, meth)
+        }
     };
     Ok(def)
 }
