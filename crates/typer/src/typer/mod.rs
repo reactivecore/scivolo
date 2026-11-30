@@ -495,8 +495,9 @@ pub struct Typer<'a> {
     /// The override checks of the classes with macro annotations, which check for unimplemented
     /// members once the annotations expanded.
     pub macro_annotated: Vec<overrides::OverrideChecks>,
-    /// The errors of classes not conforming to a parent's self type, reported after typing.
-    pub parent_self_errors: Vec<(Span, syntax::diag::Message)>,
+    /// The errors of dotty's `RefChecks`, a class not conforming to a parent's self type or a
+    /// member overriding a final one, reported after typing if it reported none.
+    pub refchecks_errors: Vec<(Span, syntax::diag::Message)>,
     /// The quote pattern being typed.
     pub quote_pattern: Option<quote_patterns::QuotePatternScope>,
     /// The mirrors of classes synthesized, which sbt's Zinc learns as dependencies.
@@ -648,7 +649,7 @@ impl<'a> Typer<'a> {
             poly_closures: FxHashMap::default(),
             hidden_params: FxHashSet::default(),
             macro_annotated: Vec::new(),
-            parent_self_errors: Vec::new(),
+            refchecks_errors: Vec::new(),
             quote_pattern: None,
             mirrors: Vec::new(),
             depth: 0,

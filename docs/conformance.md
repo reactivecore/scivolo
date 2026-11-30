@@ -1380,19 +1380,24 @@ the release binaries, run from the repository root:
   desugaring on 5,891.
 - **Symbols from TASTy:** 99.8% of the library's signatures match Scala Native's mangled names.
 - **Typer** (`just typer-report`): each file typed by dotty's oracle and ours,
-  compared node by node, against the JDK; a `neg` file passes when the typer reports type errors,
-  a parser error counts as `syntax errors` and a refusal as `unsupported`; tests/programs also
-  against Scala Native's javalib.
+  compared node by node, against the JDK; a parser error counts as `syntax errors` and a refusal
+  as `unsupported`; tests/programs also against Scala Native's javalib. A `neg` file passes when
+  its type errors equal those dotty's typer reports, by offset and message; otherwise it has
+  `extra errors` with one at an offset where dotty reports none, else `errors differ` with
+  another message at an offset of dotty's, else `missing errors` (ours a part of dotty's).
 
 | Outcome | tests/programs | tests/pos | tests/neg | tests/programs (Native) |
 |---|---:|---:|---:|---:|
-| passed | 315 | 2846 | 105 | 310 |
+| passed | 315 | 2846 | 130 | 310 |
 | differ | 20 | 55 | 0 | 25 |
 | warnings differ | 0 | 9 | 0 | 0 |
 | rejected | 0 | 0 | 0 | 0 |
+| errors differ (neg) | 0 | 0 | 17 | 0 |
+| missing errors (neg) | 0 | 0 | 8 | 0 |
+| extra errors (neg) | 0 | 0 | 1 | 0 |
 | accepted (neg) | 0 | 0 | 0 | 0 |
 | syntax errors (neg) | 0 | 0 | 259 | 0 |
-| unsupported | 0 | 128 | 938 | 0 |
+| unsupported | 0 | 128 | 887 | 0 |
 | crashed | 0 | 0 | 0 | 0 |
 | skipped | 36 | 338 | 492 | 0 |
 

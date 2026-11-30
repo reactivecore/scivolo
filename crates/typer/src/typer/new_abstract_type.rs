@@ -1,7 +1,7 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/typer/TypeAssigner.scala
 //   compiler/src/dotty/tools/dotc/transform/PostTyper.scala
-//! `new T` of a type parameter or an abstract type member `T`.
+//! `new T` of a type parameter, an abstract type member or a type lambda `T`.
 
 use super::Typer;
 use super::not_found::path_to;
@@ -77,5 +77,18 @@ impl Typer<'_> {
         }
         let shown = self.u.show_user(t);
         Some(self.error(id, format!("{shown} does not have a constructor")))
+    }
+
+    /// Reports dotty's error for `new` `id` of type lambda `tpe` written as `tpt`: `new ([A] =>>
+    /// Int)`, `@([A] =>> Int)`; at the start of the annotation or of `tpt`.
+    pub fn new_of_type_lambda(&mut self, id: NodeId, tpt: NodeId, tpe: TypeId) -> TNodeId {
+        let mut span = self.ast.parens_span(tpt).unwrap_or_else(|| self.ast.span(tpt));
+        if let Some(&annot) = self.annotation_news.get(&id) {
+            span = span.with_start(self.ast.span(annot).start());
+        }
+        let span = span.with_point(span.start());
+        let shown = self.u.show_user(tpe);
+        self.error_at(span, format!("{shown} does not have a constructor"));
+        self.error_tree(span)
     }
 }

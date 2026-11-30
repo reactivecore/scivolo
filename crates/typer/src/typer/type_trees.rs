@@ -72,7 +72,7 @@ impl Typer<'_> {
                     })
                     .unzip();
                 let arg_types: Vec<TypeId> = typed_args.iter().map(|&a| self.tpd.tpe(a)).collect();
-                if self.check_args_not_cyclic(id, &arg_types) {
+                if self.check_type_args(id, tycon, (&typed_args, &arg_types)) {
                     let (args, error) = (self.tpd.list(&typed_args), self.u.intern_type(tasty::Type::Error));
                     return self.tpd.node(T::AppliedTypeTree { tpt, args }, span, Some(error), None);
                 }
