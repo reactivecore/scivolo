@@ -1757,10 +1757,11 @@ just fetch-scala-js-ld         # once: the Scala.js linker scala-js-ld 1.23.0 in
 just js-check FILE             # its Scala.js IR against dotty -scalajs's, printed
 just js-run FILE MAIN [full]   # linked by scala-js-ld (IR checked), run under node against its .check
 just programs-js [FILTER] [full]   # tests/programs: report and results under tmp/js
+just sjs-suite-report [cached]     # Scala.js's test suite, against dotty's (cached: dotty's last rows)
 ```
 
-`scivolo-js` (ADR 0129) compiles plain Scala, without JavaScript interop, as dotty 3.9.0
-`-scalajs` does: Scala.js IR 1.22 per class, with the JVM backend's class files and TASTy beside
+`scivolo-js` (ADR 0129) compiles Scala and its JavaScript interop (JS types and classes,
+exports, `js.dynamicImport`, ADR 0131's checks) as dotty 3.9.0 `-scalajs` does: Scala.js IR 1.22 per class, with the JVM backend's class files and TASTy beside
 it. The oracle is dotty's IR: `crates/js/tests/programs.rs` requires the `.sjsir` files of each
 `tests/js` program byte for byte, but for the order of the static forwarders (dotty takes it from
 a hash set of member names; case 1), links each with the IR checker on and runs it under node.
@@ -1788,6 +1789,19 @@ the typer. `just dotty-js-report` (fast mode,
 honouring `// scalajs:` markers) passes 1,452 of the 1,462 of dotty's `tests/run` it runs (249
 skipped): 2 print otherwise, 4 crash, 3 are refused, 1 has earlier groups
 scala-cli does not compile (`transparent`); in full mode 1,437 pass, 12 print otherwise, 2 crash.
+
+`just sjs-suite-report` (not in CI) checks out Scala.js 1.23.0's `test-suite` and `junit-async`
+at their tag's commit, compiles the sources Scala.js's build compiles for its JS test suite
+(NoModule, ES2015, JDK 21; its Scala 2 macros `Typechecking*.scala` left out, as dotty's
+`sjsJUnitTests` does) with a BuildInfo of that configuration as one unit with
+`--leave-out-refused`, links them (IR checker on) with a runner that calls the module
+initializers of Scala.js's `TestSuiteLinkerOptions` and runs each JUnit test class under node,
+after `NonNativeJSTypeTestNatives.js`. A class whose code does not link is left out of the
+link, a class that crashes node or runs over 120 s is reported so and the rest run on. dotty
+3.9.0 (scala-cli `--js`) gets the same steps, the files it rejects left out, so that
+`tmp/js/sjs-suite/report.md` lists the classes that pass with dotty only (the gap), those
+that pass with scivolo-js only and those passing with neither; `files.tsv` and `classes.tsv`
+hold the rows of both.
 
 ### com-lihaoyi libraries from source
 
