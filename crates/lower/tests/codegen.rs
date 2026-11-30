@@ -354,3 +354,11 @@ fn an_object_named_as_a_java_class_of_the_library_gets_a_mirror_class() {
     let Some(dump) = lowered(source, "scala.runtime.Statics") else { return };
     assert!(dump.contains("def @scala.runtime.Statics::static f(): int"), "{dump}");
 }
+
+#[test]
+fn sequences_of_universal_traits_are_wrapped_generically() {
+    let source = "trait U extends Any\nobject W { def f(u: U): List[U] = List(u) }";
+    let Some(dump) = lowered(source, "W$") else { return };
+    assert!(dump.contains("genericWrapArray"), "{dump}");
+    assert!(!dump.contains("wrapRefArray"), "{dump}");
+}
