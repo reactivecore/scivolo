@@ -137,25 +137,31 @@ fn inherited_members(t: &mut Typer, cls: SymbolId, (name, is_type): &MemberName)
 }
 
 /// The names of the members that the info of `m` selects on `this` of a base class of `cls` other
-/// than `cls`; not `m`'s own name.
+/// than `cls`; not `m`'s own name, nor a type parameter of the base class (`asSeenFrom` replaces
+/// it by the base type's argument).
 fn reloaded_names(t: &mut Typer, cls: SymbolId, m: SymbolId) -> Vec<MemberName> {
     t.complete(m);
     let info = t.u.info(m);
     let own = (t.u.symbol(m).name.clone(), t.u.is_type_symbol(m));
     let mut refs = Vec::new();
     t.u.map_type(info, &mut |u, tp| {
-        let (pre, name) = match *u.ty(tp) {
-            Type::Sym(Some(pre), s) => (pre, (u.symbol(s).name.clone(), u.is_type_symbol(s))),
-            Type::TypeRef(pre, n) => (pre, (u.name(n).to_owned(), true)),
-            Type::TermRef(pre, n) => (pre, (u.name(n).to_owned(), false)),
+        let (pre, name, param) = match *u.ty(tp) {
+            Type::Sym(Some(pre), s) => {
+                (pre, (u.symbol(s).name.clone(), u.is_type_symbol(s)), u.symbol(s).kind == Kind::TypeParam)
+            }
+            Type::TypeRef(pre, n) => (pre, (u.name(n).to_owned(), true), false),
+            Type::TermRef(pre, n) => (pre, (u.name(n).to_owned(), false), false),
             _ => return None,
         };
         let Type::This(c) = *u.ty(pre) else { return None };
-        let base = u.class_symbol(c).filter(|&b| b != cls && u.derives_from(cls, b));
-        if base.is_some() && name != own && !refs.contains(&name) {
+        let base = u.class_symbol(c).filter(|&b| b != cls && u.derives_from(cls, b))?;
+        let param = param
+            || name.1
+                && u.decls_named(base, name.0.as_str()).iter().any(|&s| u.symbol(s).kind == Kind::TypeParam);
+        if !param && name != own && !refs.contains(&name) {
             refs.push(name);
         }
-        base.map(|_| tp)
+        Some(tp)
     });
     refs
 }

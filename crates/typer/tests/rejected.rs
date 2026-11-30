@@ -1881,13 +1881,15 @@ fn classes_inheriting_type_members_defined_through_each_other() {
     let joint = "trait X { type A = Int; type B }\ntrait Y { type A; type B = String }\n\
                  trait Z extends X with Y { def f(a: A): B = (a + 1).toString }\n";
     let f_bound = "trait X { type A <: Ordered[A] }\ntrait Y { type A }\ntrait Z extends X with Y\n";
+    let type_param = "trait C[A] { type Repr <: C[A] }\ntrait O { type A <: Repr; type Repr }\n\
+                      trait Z extends C[Int] with O\n";
     check(
         &[
             (through_paths, "cyclic reference involving type B"),
             (aliases, "cyclic reference involving type B"),
             (bounds, "cyclic reference involving type A"),
         ],
-        &[joint, f_bound],
+        &[joint, f_bound, type_param],
     );
     let with_body = "trait X { type A = B; type B }\ntrait Y { type A; type B = A }\n\
                      trait Z extends X with Y { def f: A = ??? }\n";
