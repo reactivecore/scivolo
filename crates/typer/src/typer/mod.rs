@@ -158,6 +158,7 @@ mod named_tuples;
 mod named_type_args;
 mod names;
 mod narrowing;
+mod new_abstract_type;
 mod new_type_args;
 mod no_inits;
 mod non_method_apply;

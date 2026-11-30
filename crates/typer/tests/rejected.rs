@@ -1980,6 +1980,29 @@ fn constructors_of_abstract_types_are_errors() {
 }
 
 #[test]
+fn news_of_abstract_types_bounded_by_classes_are_e170_errors() {
+    check(
+        &[
+            ("abstract class B\nclass A:\n  type T <: B\n  def f = new T\n", "A.this.T is not a class type"),
+            ("class B\nobject M:\n  def f[T <: B] = new T\n", "T is not a class type"),
+            ("object M:\n  def f[T <: Matchable] = new T\n", "unsupported member not found"),
+        ],
+        &[],
+    );
+}
+
+#[test]
+fn erased_types_in_double_definitions_keep_using_clauses() {
+    check(
+        &[(
+            "class W:\n  def f(x: Int): Int = 1\n  def f(using x: Int): Int = 2\n",
+            "have the same type (using x: Int): Int after erasure.",
+        )],
+        &[],
+    );
+}
+
+#[test]
 fn inaccessible_members_are_e173_errors() {
     check(
         &[

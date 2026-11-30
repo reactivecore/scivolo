@@ -12,7 +12,7 @@ use names::nme;
 use syntax::ast::tree::NumberKind;
 use syntax::ast::{Attrs, NodeId, TName, Tree};
 use tasty::tags::OBJECT;
-use tasty::{Kind, SymbolId, Type, TypeId};
+use tasty::{SymbolId, Type, TypeId};
 
 /// Why a selection of a member that neither the type nor a conversion or extension gives is
 /// refused.
@@ -122,33 +122,6 @@ impl Typer<'_> {
         let error = self.error(id, super::errors::not_a_member(&text, name.is_type, &shown, ""));
         self.unlisted_messages();
         Some(error)
-    }
-
-    /// Dotty's error for selection `id` of the constructor of `qual_tpe`, which has none, in
-    /// `ctx`: `new T` of a type parameter `T` or of an abstract type member of `this`; `None`
-    /// for other types or where the path to it is not certain.
-    fn no_constructor(&mut self, id: NodeId, qual_tpe: TypeId, ctx: Ctx) -> Option<TNodeId> {
-        if ctx.mode.is(Mode::PATTERN)
-            || self.u.symbol(ctx.owner).name == nme::CONSTRUCTOR
-            || !self.certain_path(id, ctx, false)
-        {
-            return None;
-        }
-        let t = self.zonk(qual_tpe);
-        let prefix = match *self.u.ty(t) {
-            Type::Sym(prefix, _) => prefix,
-            Type::TypeRef(prefix, _) => Some(prefix),
-            _ => return None,
-        };
-        let sym = self.u.sym_of(t)?;
-        let abstract_member = self.u.symbol(sym).kind == Kind::Type
-            && self.u.alias_of(sym).is_none()
-            && prefix.is_some_and(|p| matches!(*self.u.ty(p), Type::This(_)));
-        if self.u.symbol(sym).kind != Kind::TypeParam && !abstract_member {
-            return None;
-        }
-        let shown = self.u.show_user(t);
-        Some(self.error(id, format!("{shown} does not have a constructor")))
     }
 
     /// Shows the type of a qualifier of class `class`, `site`, as dotty's `NotAMember` does.

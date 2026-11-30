@@ -146,7 +146,23 @@ fn erased_text(t: &mut Typer<'_>, def: SymbolId) -> Option<String> {
     for (name, p) in names.iter().zip(&params) {
         shown.push(format!("{name}: {}", erased_type_text(t, p)?));
     }
-    Some(format!("({}): {}", shown.join(", "), erased_type_text(t, &result)?))
+    let info = t.u.info(def);
+    let key = first_clause_key(t, info);
+    Some(format!("({key}{}): {}", shown.join(", "), erased_type_text(t, &result)?))
+}
+
+/// The keyword of the first parameter clause of method type `info`, which the erased type keeps:
+/// `using ` for `(using x: Int)`, `implicit ` for `(implicit x: Int)`.
+fn first_clause_key(t: &mut Typer<'_>, info: tasty::TypeId) -> &'static str {
+    let info = match *t.u.ty(info) {
+        Type::Poly { result, .. } => result,
+        _ => info,
+    };
+    match *t.u.ty(info) {
+        Type::Method { contextual: true, .. } => "using ",
+        Type::Method { implicit: true, .. } => "implicit ",
+        _ => "",
+    }
 }
 
 /// Erased type `e` as dotty shows it, a class as `show_user` shows a reference to it.
