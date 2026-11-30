@@ -3,6 +3,8 @@
 //   compiler/src/dotty/tools/dotc/transform/sjs/JSSymUtils.scala
 //! The JS names of members (dotty's `JSName`, `jsName`, `genExpr(JSName)`).
 
+use super::js_calls::JsCall;
+use super::js_globals::JsReceiver;
 use super::js_types::JS_NAME_ANNOT;
 use super::{Gen, unsupported};
 use lower::Result;
@@ -21,8 +23,8 @@ pub enum JsName {
 
 impl Gen<'_, '_> {
     /// Determines the JS name of `sym` (dotty's `jsName`): its `@JSName`, else its name; of the
-    /// field of a JS class's value, the class's. Refuses a `@JSName` this run has neither a
-    /// literal nor a `js.Symbol` of (of a Scala 2 library, or computed).
+    /// field of a JS class's value, the class's. Refuses a `@JSName` whose argument is neither a
+    /// string constant nor a path in TASTy or this run (of a Scala 2 library).
     pub fn js_name(&mut self, sym: SymbolId, span: Span) -> Result<JsName> {
         if let Some(&class) = self.l.js_class_fields.get(&sym) {
             return self.js_name(class, span);
@@ -33,9 +35,15 @@ impl Gen<'_, '_> {
         if let Some(&symbol) = self.l.js_name_symbols.get(&sym) {
             return Ok(JsName::Computed(symbol));
         }
-        match self.l.u.annotation_literal(sym, JS_NAME_ANNOT) {
-            Some(name) => Ok(JsName::Literal(name)),
-            None => unsupported(span, "a @JSName that is not a literal or js.Symbol of this run"),
+        if let Some(name) = self.l.js_name_strings.get(&sym) {
+            return Ok(JsName::Literal(name.clone()));
+        }
+        if let Some(name) = self.l.u.annotation_literal(sym, JS_NAME_ANNOT) {
+            return Ok(JsName::Literal(name));
+        }
+        match self.l.u.annotation_path_arg(sym, JS_NAME_ANNOT) {
+            Some(symbol) => Ok(JsName::Computed(symbol)),
+            None => unsupported(span, "a @JSName that is neither a string constant nor a path"),
         }
     }
 
@@ -48,8 +56,7 @@ impl Gen<'_, '_> {
     }
 
     /// Builds the tree of JS name `name` (dotty's `genExpr(JSName)`, `genComputedJSName`): a
-    /// string, or the call of the getter of a `js.Symbol` on its object. Refuses the getter of a
-    /// JS object.
+    /// string, or the call of the getter of a `js.Symbol` on its object, a JS call of a JS object's.
     pub fn js_name_tree(&mut self, name: &JsName, pos: &Position) -> Result<Tree> {
         let symbol = match name {
             JsName::Literal(name) => {
@@ -59,10 +66,27 @@ impl Gen<'_, '_> {
         };
         let owner = self.l.u.symbol(symbol).owner.expect("a js.Symbol's object");
         if self.is_js_type(owner) {
-            return unsupported(Span::NONE, "a @JSName of a js.Symbol defined in a JS object");
+            return self.gen_js_object_member(symbol, owner, pos);
         }
         let module = self.load_module(owner, pos.clone())?;
         self.apply_method(module, symbol, Vec::new(), pos)
+    }
+
+    /// Calls `js.Symbol` getter `getter` of JS object class `owner` (dotty's JS cases of
+    /// `genComputedJSName`): on the object with it first where it is a private member of a
+    /// non-native object, else as its calling convention says.
+    fn gen_js_object_member(&mut self, getter: SymbolId, owner: SymbolId, pos: &Position) -> Result<Tree> {
+        if self.is_non_native_js_class(owner) && !self.is_js_exposed(getter) {
+            let module = self.load_module(owner, pos.clone())?;
+            return self.apply_static(getter, vec![module], pos);
+        }
+
+        let receiver = match self.is_global_scope(owner) {
+            true => JsReceiver::GlobalScope,
+            false => JsReceiver::Value(Box::new(self.load_module(owner, pos.clone())?)),
+        };
+        let call = JsCall { at: Span::NONE, pos: pos.clone(), member: getter, receiver, args: Vec::new() };
+        self.gen_js_call(call, false)
     }
 
     /// Writes JS name `name` as dotty's `displayName`: the string, or the getter's full name.

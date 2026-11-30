@@ -199,6 +199,8 @@ pub struct Lower<'a> {
     pub js_class_fields: FxHashMap<SymbolId, SymbolId>,
     /// The `js.Symbol` value each member's `@JSName` names, as `PrepJSInterop` read it.
     pub js_name_symbols: FxHashMap<SymbolId, SymbolId>,
+    /// The string constant each member's `@JSName` names, as `PrepJSInterop` read it.
+    pub js_name_strings: FxHashMap<SymbolId, String>,
     /// The span of each getter's right-hand side as `Getters` made it, its point at its start.
     getter_rhs: FxHashMap<SymbolId, Span>,
     /// The given aliases `UncacheGivenAliases` made methods, lazy values again once lowered.
@@ -456,6 +458,7 @@ impl<'a> Lower<'a> {
             jdk_forwarded: FxHashMap::default(),
             js_class_fields: FxHashMap::default(),
             js_name_symbols: FxHashMap::default(),
+            js_name_strings: FxHashMap::default(),
             getter_rhs: FxHashMap::default(),
             uncached_givens: Vec::new(),
             outers: FxHashMap::default(),

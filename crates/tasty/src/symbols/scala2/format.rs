@@ -53,6 +53,10 @@ pub const TREE: u8 = 49;
 pub const MODIFIERS: u8 = 50;
 /// The tag of a literal in a `TREE` entry.
 pub const LITERALtree: u8 = 37;
+/// The tag of a selection in a `TREE` entry.
+pub const SELECTtree: u8 = 35;
+/// The tag of an identifier in a `TREE` entry.
+pub const IDENTtree: u8 = 36;
 
 /// The name of refinement classes (dotty's `tpnme.REFINE_CLASS`).
 pub const REFINE_CLASS: &str = "<refinement>";
