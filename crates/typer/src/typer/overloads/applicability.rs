@@ -11,20 +11,31 @@ use crate::typer::Typer;
 use syntax::config::Features;
 use tasty::{SymbolId, Type, TypeId, Universe};
 
-/// Checks whether arguments of types `args`, their wildcards within the parameter's or captured
-/// if need be, fit the first
-/// parameter clause of `alt` seen from `prefix` in `ctx`, through implicit conversions if
-/// `views`: `None` if undecided.
+/// How an argument has to fit its parameter (dotty's `ArgMatch`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ArgMatch {
+    /// Its type is compatible with the parameter's, as when one alternative is compared with
+    /// another or a member is matched against a call.
+    Compatible,
+    /// Its type is compatible, or is so once its wildcards are captured, as when the
+    /// alternatives that apply to a call are found.
+    CompatibleCap,
+}
+
+/// Checks whether arguments of types `args`, their wildcards within the parameter's or, by
+/// `arg_match`, captured, fit the first parameter clause of `alt` seen from `prefix` in `ctx`,
+/// through implicit conversions if `views`: `None` if undecided.
 pub fn applicable(
     t: &mut Typer,
     alt: SymbolId,
     prefix: Option<TypeId>,
     args: &[TypeId],
     views: bool,
+    arg_match: ArgMatch,
     ctx: Ctx,
 ) -> Option<bool> {
     let slots: Vec<Option<TypeId>> = args.iter().copied().map(Some).collect();
-    applicable_slots(t, alt, prefix, &slots, views, ctx)
+    applicable_slots(t, alt, prefix, &slots, views, arg_match, ctx)
 }
 
 /// Checks `applicable` for arguments aligned with the parameters, `None` where a parameter gets
@@ -36,10 +47,11 @@ pub fn applicable_slots(
     prefix: Option<TypeId>,
     args: &[Option<TypeId>],
     views: bool,
+    arg_match: ArgMatch,
     ctx: Ctx,
 ) -> Option<bool> {
     let before = t.constraint.attempt();
-    let fits = applicable_with_vars(t, alt, prefix, args, views, ctx);
+    let fits = applicable_with_vars(t, alt, prefix, args, views, arg_match, ctx);
     t.constraint.abandon(before);
     fits
 }
@@ -51,6 +63,7 @@ pub fn applicable_with_vars(
     prefix: Option<TypeId>,
     args: &[Option<TypeId>],
     views: bool,
+    arg_match: ArgMatch,
     ctx: Ctx,
 ) -> Option<bool> {
     let (mut params, repeated) = param_types(t, alt, prefix, true)?;
@@ -80,7 +93,8 @@ pub fn applicable_with_vars(
         let p = t.from_java_object(Some(alt), p);
         let (a, p) = (by_name_result(t.u, a), by_name_result(t.u, p));
         let fits = compatible(t, a, p, views, ctx)? || wildcard_arg_ok(t, a, p);
-        all &= fits || t.captured_args(a).is_some_and(|c| t.conforms(c, p));
+        let capture = arg_match == ArgMatch::CompatibleCap;
+        all &= fits || capture && t.captured_args(a).is_some_and(|c| t.conforms(c, p));
     }
     Some(all)
 }

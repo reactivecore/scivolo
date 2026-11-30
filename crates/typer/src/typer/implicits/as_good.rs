@@ -4,6 +4,7 @@
 //! `isAsGoodValueType` with `preferGeneral`).
 
 use super::super::Typer;
+use super::super::overloads::ArgMatch;
 use super::super::type_ops::TypeOps;
 use super::alt_types::prepared;
 use super::candidates::Candidate;
@@ -50,7 +51,7 @@ fn as_good_in(
             if t.u.method(full_b).is_none() {
                 return Some(false);
             }
-            t.applicable(b.sym, b.prefix, &args, false, ctx)
+            t.applicable(b.sym, b.prefix, &args, false, ArgMatch::Compatible, ctx)
         }
         Type::Poly { .. } => {
             let t1 = t.poly_instance(t1, a.sym, true);

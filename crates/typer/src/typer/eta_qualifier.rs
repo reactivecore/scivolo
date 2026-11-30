@@ -2,6 +2,7 @@
 //   compiler/src/dotty/tools/dotc/typer/Applications.scala
 
 use super::Typer;
+use super::overloads::ArgMatch;
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::{NodeId, Tree};
@@ -24,7 +25,8 @@ impl Typer<'_> {
         let T::Select { qualifier, name } = *self.tpd.tree(tree) else { return None };
         let sym = self.tpd.sym(tree)?;
         let prefix = self.tpd.tpe(qualifier);
-        let (applies, _, _) = self.speculatively(|t| t.applicable(sym, Some(prefix), params, true, ctx));
+        let cap = ArgMatch::CompatibleCap;
+        let (applies, _, _) = self.speculatively(|t| t.applicable(sym, Some(prefix), params, true, cap, ctx));
         if applies != Some(false) {
             return None;
         }
