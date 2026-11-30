@@ -131,6 +131,8 @@ impl Typer<'_> {
             Ok(impls) => body.extend(impls),
             Err(what) => return self.unsupported(id, what),
         }
+        let has_body = t.body.iter().any(|&s| !matches!(self.ast.tree(s), Tree::Empty));
+        self.check_non_cyclic_inherited(cls, self.ast.span(id), has_body);
         self.check_derived_value_class(id, cls, &parents, &t.body);
         self.check_overrides(cls, self.ast.span(id));
         self.check_base_types(cls, name_span);

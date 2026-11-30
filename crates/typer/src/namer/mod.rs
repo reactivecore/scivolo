@@ -11,6 +11,7 @@ mod checked_refs;
 mod checks;
 mod complete;
 mod cyclic_errors;
+mod cyclic_inherited;
 mod def_names;
 mod defaults;
 mod deprecated_names;

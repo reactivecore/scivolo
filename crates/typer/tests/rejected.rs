@@ -1866,15 +1866,38 @@ fn alias_chains_deeper_than_the_cycle_check_are_not_typed_without_retrying_each_
 }
 
 #[test]
-fn classes_inheriting_aliases_cyclic_through_paths_are_not_typed() {
-    let text = "object Test6 {
+fn classes_inheriting_type_members_defined_through_each_other() {
+    let through_paths = "object Test6 {
   trait W { type T <: W; val t: T }
   trait X { type A = b.T; val a : A = b.t; type B <: W; val b : B }
   trait Y { type A <: W; val a : A; type B = a.T; val b = a.t }
   trait Z extends X with Y
 }
 ";
-    assert_eq!(outcome(text), Err("unsupported type member aliases cyclic through paths".to_owned()));
+    let aliases =
+        "trait X { type A = B; type B }\ntrait Y { type A; type B = A }\ntrait Z extends X with Y\n";
+    let bounds =
+        "trait P { type A <: B; type B }\ntrait Q { type A; type B <: List[A] }\ntrait R extends P with Q\n";
+    let joint = "trait X { type A = Int; type B }\ntrait Y { type A; type B = String }\n\
+                 trait Z extends X with Y { def f(a: A): B = (a + 1).toString }\n";
+    let f_bound = "trait X { type A <: Ordered[A] }\ntrait Y { type A }\ntrait Z extends X with Y\n";
+    check(
+        &[
+            (through_paths, "cyclic reference involving type B"),
+            (aliases, "cyclic reference involving type B"),
+            (bounds, "cyclic reference involving type A"),
+        ],
+        &[joint, f_bound],
+    );
+    let with_body = "trait X { type A = B; type B }\ntrait Y { type A; type B = A }\n\
+                     trait Z extends X with Y { def f: A = ??? }\n";
+    let one_class =
+        "trait C { type A <: List[B]; type B <: Ordered[A] }\ntrait D\ntrait E extends C with D\n";
+    if universe().is_some() {
+        let refused = |what: &str| Err(format!("unsupported cyclic inherited members {what}"));
+        assert_eq!(outcome(with_body), refused("of a class with a body"));
+        assert_eq!(outcome(one_class), refused("within one class"));
+    }
 }
 
 #[test]
