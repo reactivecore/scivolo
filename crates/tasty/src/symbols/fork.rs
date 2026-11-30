@@ -70,6 +70,7 @@ impl Universe {
             access_qualifiers: self.access_qualifiers.clone(),
             opaque_aliases: self.opaque_aliases.clone(),
             constructor_proxies: self.constructor_proxies.clone(),
+            block_companions: self.block_companions.clone(),
             opaques_elided: self.opaques_elided,
             comparison_owner: self.comparison_owner,
             owner_reads: self.owner_reads,

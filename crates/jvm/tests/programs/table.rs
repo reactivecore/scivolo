@@ -290,6 +290,11 @@ pub const PROGRAMS: &[Program] = &[
         "value classes over value classes unbox their values",
     ),
     program(
+        "blockcaseclasses",
+        "blockcaseclasses",
+        "case classes of one name in sibling blocks keep their own companions",
+    ),
+    program(
         "ambiguousextensions",
         "ambiguousextensions",
         "ambiguous imported extensions fall back to the receivers implicit scope",

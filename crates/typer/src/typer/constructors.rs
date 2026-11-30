@@ -201,9 +201,10 @@ impl Typer<'_> {
         let name = tasty::module_name(&self.u.symbol(module).name)?.to_owned();
         let owner = self.u.symbol(module).owner?;
         let decls = self.u.symbol(owner).decls.clone();
-        let companion = decls
-            .into_iter()
-            .find(|&d| self.u.symbol(d).kind == Kind::Class && self.u.symbol(d).name == name)?;
+        let named = |t: &Self| {
+            decls.into_iter().find(|&d| t.u.symbol(d).kind == Kind::Class && t.u.symbol(d).name == name)
+        };
+        let companion = self.u.block_companion(module).or_else(|| named(self))?;
         self.complete(companion);
         self.syms.primary_ctors.get(&companion).copied()
     }

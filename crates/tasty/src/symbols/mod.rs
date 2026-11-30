@@ -215,6 +215,9 @@ pub struct Universe {
     opaque_aliases: SharedMap<SymbolId, TypeId>,
     /// The constructor proxy object made for each class outside its owner's declarations.
     constructor_proxies: SharedMap<SymbolId, SymbolId>,
+    /// The companion object of each class a block defines beside it, and that class for the
+    /// object's class.
+    block_companions: SharedMap<SymbolId, SymbolId>,
     /// Whether those aliases are seen through every prefix (after dotty's `ElimOpaque`).
     opaques_elided: bool,
     /// The symbol whose definition comparisons are made in (dotty's `ctx.owner`), if known.
