@@ -944,6 +944,13 @@ fn class_bytes(name: &str, methods: &[(u16, &str, &str)]) -> Vec<u8> {
     class.bytes(&mut |_, _| None).expect("a class file")
 }
 
+/// The class file of `CountDownLatch`, whose `countDown` and `await` lazy values call.
+fn count_down_latch() -> (&'static str, Vec<u8>) {
+    let name = "java/util/concurrent/CountDownLatch";
+    let methods = [(classfile::ACC_PUBLIC, "countDown", "()V"), (classfile::ACC_PUBLIC, "await", "()V")];
+    (name, class_bytes(name, &methods))
+}
+
 /// Creates tmp/jvm-test/`name`, a JDK whose `lib/ct.sym` holds `classes`, names and class files.
 fn jdk_of(name: &str, classes: &[(&str, Vec<u8>)]) -> PathBuf {
     let home = root().join("tmp/jvm-test").join(name);
@@ -976,7 +983,7 @@ fn lazy_values_compile_the_same_without_a_readable_jdk() {
 #[test]
 fn a_lazy_value_on_a_jdk_without_var_handle_is_refused() {
     let object = class_bytes("java/lang/Object", &[]);
-    let home = jdk_of("jdk8", &[("java/lang/Object", object)]);
+    let home = jdk_of("jdk8", &[("java/lang/Object", object), count_down_latch()]);
     let sources = written("oldjdk-src", &[("nojdk.scala", LAZY_CLASS)]);
     let (out, compiled) = compile_with_java_home("oldjdk", &sources[0], Some(&home));
     let stderr = String::from_utf8_lossy(&compiled.stderr);
@@ -1014,6 +1021,7 @@ fn a_lazy_value_on_a_jdk_without_polymorphic_compare_and_set_is_refused() {
                 &[(ACC_PUBLIC, "compareAndSet", "([Ljava/lang/Object;)Z")],
             ),
         ),
+        count_down_latch(),
     ];
     let home = jdk_of("jdk-plain-cas", &classes);
     let sources = written("plaincas-src", &[("nojdk.scala", LAZY_CLASS)]);
