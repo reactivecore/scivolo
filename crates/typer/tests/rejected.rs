@@ -1974,6 +1974,8 @@ fn classes_inheriting_type_members_defined_through_each_other() {
 ";
     let aliases =
         "trait X { type A = B; type B }\ntrait Y { type A; type B = A }\ntrait Z extends X with Y\n";
+    let self_types = "trait W { type A; type B }\ntrait X { z: W => type A = z.B; type B }\n\
+                      trait Y { z: W => type A; type B = z.A }\ntrait Z extends X with Y\n";
     let bounds =
         "trait P { type A <: B; type B }\ntrait Q { type A; type B <: List[A] }\ntrait R extends P with Q\n";
     let joint = "trait X { type A = Int; type B }\ntrait Y { type A; type B = String }\n\
@@ -1985,6 +1987,7 @@ fn classes_inheriting_type_members_defined_through_each_other() {
         &[
             (through_paths, "cyclic reference involving type B"),
             (aliases, "cyclic reference involving type B"),
+            (self_types, "cyclic reference involving type B"),
             (bounds, "cyclic reference involving type A"),
         ],
         &[joint, f_bound, type_param],
