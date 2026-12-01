@@ -20,14 +20,14 @@ impl Gen<'_, '_> {
         let &[sz, obj] = args else {
             return unsupported(span, "`SafeZoneAllocator.allocate` without two arguments");
         };
-        let Some(creation) = self.creation(obj) else {
+        if !self.is_creation(obj) {
             return unsupported(
                 self.l.tpd.span(obj),
                 "`SafeZoneAllocator.allocate` of an expression that is not `new`",
             );
-        };
+        }
         let zone = self.gen_expr(sz)?;
-        let outer = self.m.zone.replace((creation, zone));
+        let outer = self.m.zone.replace((obj, zone));
         let v = self.gen_expr(obj);
         let unused = std::mem::replace(&mut self.m.zone, outer).is_some();
         if unused && v.is_ok() {
@@ -41,15 +41,12 @@ impl Gen<'_, '_> {
         self.m.zone.take_if(|&mut (c, _)| c == t).map(|(_, zone)| zone)
     }
 
-    /// The instance creation `t` is, past ascriptions: a `new C(...)` or `new Array[T](n)`.
-    fn creation(&self, mut t: TNodeId) -> Option<TNodeId> {
-        while let Tree::Typed { expr, .. } = *self.l.tpd.tree(t) {
-            t = expr;
-        }
-        let Tree::Apply { fun, .. } = *self.l.tpd.tree(t) else { return None };
+    /// Whether `t` is a `new C(...)` or `new Array[T](n)`, without an ascription or block around it.
+    fn is_creation(&self, t: TNodeId) -> bool {
+        let Tree::Apply { fun, .. } = *self.l.tpd.tree(t) else { return false };
         let fun = if let Tree::TypeApply { fun, .. } = *self.l.tpd.tree(fun) { fun } else { fun };
-        let Tree::Select { qualifier, .. } = *self.l.tpd.tree(fun) else { return None };
-        let new = matches!(self.l.tpd.tree(qualifier), Tree::New { .. });
-        (new && self.l.u.symbol(self.l.tpd.sym(fun)?).name == nme::CONSTRUCTOR).then_some(t)
+        let Tree::Select { qualifier, .. } = *self.l.tpd.tree(fun) else { return false };
+        matches!(self.l.tpd.tree(qualifier), Tree::New { .. })
+            && self.l.tpd.sym(fun).is_some_and(|s| self.l.u.symbol(s).name == nme::CONSTRUCTOR)
     }
 }
