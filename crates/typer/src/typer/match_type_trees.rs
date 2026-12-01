@@ -60,6 +60,7 @@ impl Typer<'_> {
                 };
             };
             let TypedCase { case, body, captures, trees } = typed;
+            self.complete_case_refinements(case);
             if !self.u.is_reducible_case(case) {
                 return self.unsupported(c, "match type pattern outside the subset");
             }
