@@ -5,6 +5,7 @@
 
 use super::super::super::{Typer, errors};
 use super::ImplicitClause;
+use super::missing_given::candidate_shown;
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use crate::typer::shown_types::MAX_ONE_LINE;
@@ -16,7 +17,7 @@ impl ImplicitClause {
     /// first that no implicit supplies, as for `given (using Bar): Foo` and `summon[Foo]`
     /// (`Foo.given_Foo(/* missing */summon[Bar])`), and returns an error tree.
     pub fn candidate_unsupplied(&self, t: &mut Typer<'_>, param: &str, formal: TypeId) -> Option<TNodeId> {
-        let s = t.sole_supplier(formal, (self.meth, self.tree), self.ctx)?;
+        let (s, false) = t.sole_supplier(formal, (self.meth, self.tree), self.ctx)? else { return None };
         let path = static_path(t, s)?;
         let mark = t.constraint.mark();
         let found = applied_text(t, s, formal, self.ctx);
@@ -33,6 +34,61 @@ impl ImplicitClause {
         );
         self.reported(t, errors::missing_implicit(text))
     }
+
+    /// Reports that no implicit supplies parameter `param` of type `formal` where its one
+    /// possible candidate, a polymorphic given or implicit value of an object, fits `formal` only
+    /// with a type argument outside its bounds, as `materialize[T <: js.Any]: ConstructorTag[T]`
+    /// for `ConstructorTag[ScalaClass]` (dotty's `MismatchedImplicit`), and returns an error tree.
+    pub fn candidate_mismatched(&self, t: &mut Typer<'_>, param: &str, formal: TypeId) -> Option<TNodeId> {
+        let (s, _) = t.sole_supplier(formal, (self.meth, self.tree), self.ctx)?;
+        let path = static_path(t, s)?;
+        let mark = t.constraint.mark();
+        let tparams = out_of_bounds(t, s, formal);
+        t.constraint.rollback(mark);
+        let tparams = tparams?;
+        let candidate = candidate_shown(t, s)?;
+        let place = self.place(t, param)?;
+        let headline = self.not_found_text(t, param, formal, &place)?;
+        let shown = t.message_text(formal)?;
+        let text = format!(
+            "{headline}.\nI found:\n\n    {path}[{tparams}]\n\nBut {candidate} does not match type {shown}."
+        );
+        self.reported(t, errors::missing_implicit(text))
+    }
+}
+
+/// The type parameters of candidate `s`, a polymorphic value, joined by `, ` where its result
+/// conforms to `formal` only with the instance of one of them outside its bounds; `None` otherwise
+/// and where one has a lower bound, which dotty shows instead of the parameter.
+fn out_of_bounds(t: &mut Typer<'_>, s: SymbolId, formal: TypeId) -> Option<String> {
+    let info = t.u.info(s);
+    let (binder, params, result) = t.u.poly(info).map(|p| (p.binder, p.params.to_vec(), p.result))?;
+    if t.u.method(result).is_some() {
+        return None;
+    }
+    let names: Vec<_> = params.iter().map(|&(n, _)| n).collect();
+    let vars: Vec<TypeId> = names.iter().map(|_| t.constraint.fresh(t.u)).collect();
+    let result = t.instantiate_poly(result, binder, &names, &vars, Some(s));
+    if !t.conforms(result, formal) {
+        return None;
+    }
+
+    let mut violated = false;
+    for (&v, &(_, bounds)) in vars.iter().zip(&params) {
+        let arg = t.zonk(v);
+        if !t.is_fully_defined(arg) {
+            return None;
+        }
+        let bounds = t.instantiate_poly(bounds, binder, &names, &vars, Some(s));
+        let (lo, hi) = t.u.bounds(bounds)?;
+        let (lo, hi) = (t.zonk(lo), t.zonk(hi));
+        if !t.u.is_nothing_ref(lo) {
+            return None;
+        }
+        violated |= !t.u.is_subtype(arg, hi) || !t.u.is_subtype(lo, arg);
+    }
+    let shown: Vec<String> = names.iter().map(|&n| t.u.name(n).to_owned()).collect();
+    violated.then(|| shown.join(", "))
 }
 
 /// The type arguments and arguments of candidate `s` applied for `formal` as dotty prints them,

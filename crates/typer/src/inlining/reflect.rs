@@ -103,12 +103,15 @@ impl Reflect<'_> {
     pub fn companion_module(&mut self, s: SymbolId) -> Option<SymbolId> {
         match self.u.is_module_class(s) {
             true => self.u.source_module(s),
-            false if self.u.is_class(s) => {
-                let proxy = |u: &mut Universe| crate::typer::constructor_proxies::proxy_module(u, s);
-                self.u.companion_module(s).or_else(|| proxy(self.u))
-            }
+            false if self.u.is_class(s) => self.u.companion_module(s).or_else(|| self.constructor_proxy(s)),
             false => None,
         }
+    }
+
+    /// The constructor proxy object of class `c`, the same one on each call, if `c` gets one
+    /// (dotty's `constructorCompanion`).
+    pub fn constructor_proxy(&mut self, c: SymbolId) -> Option<SymbolId> {
+        crate::typer::constructor_proxies::proxy_module(self.u, c)
     }
 
     /// `Symbol.declaredMethod(name)`: the methods named `name` that class or object `s` declares.

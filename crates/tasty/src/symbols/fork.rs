@@ -104,6 +104,7 @@ impl Universe {
             alias_depth: self.alias_depth,
             aliases_exhausted: self.aliases_exhausted,
             subtypes_exhausted: self.subtypes_exhausted,
+            wildcard_aliasing: self.wildcard_aliasing.clone(),
             match_type_rules: self.match_type_rules,
             distributes_and: self.distributes_and,
             keeps_captures: self.keeps_captures,

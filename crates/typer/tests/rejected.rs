@@ -1454,9 +1454,9 @@ class SubFlow[+Out, +Mat, +F[+_]] extends FlowOps[Out, Mat]:
     check(&[(flow, "unsupported member of an annotated type constructor applied")], &[]);
 }
 
-/// dotty approximates `tail.Append` seen from the unstable prefix
-/// `Cons[Long, Empty.Append[Single[String]]]` by a range over `Single[String]#Append`; `tail` of
-/// a singleton type (`one(1L) ++ one("a")`) types (`alias_member_through_singleton_field_type`).
+/// The argument of the overloaded `kind`, typed with the type argument of the inner `++` not yet
+/// inferred, is refused (dotty's range approximation of `tail.Append` picks `kind(ColumnSet)`);
+/// with it given, the type reduces as dotty's does (`alias_member_through_field_type_alias`).
 #[test]
 fn members_of_alias_members_selecting_a_term_of_a_class_type_are_refused() {
     let columns = "sealed trait ColumnSet:
@@ -1474,8 +1474,7 @@ object Test:
   def one[A](a: A): Single[A] = Cons(a, Empty)
   def kind(x: ColumnSet): String = \"ColumnSet\"
   def kind(x: Cons[?, ?]): String = \"Cons\"
-  val schema = one(1L) ++ one(\"a\") ++ one(2)
-  val k = kind(schema.tail)
+  val k = kind((one(1L) ++ one(\"a\") ++ one(2)).tail)
 ";
     let refusal = "unsupported member of a type applying an alias member of a skolem or class type";
     check(&[(columns, refusal)], &[]);
@@ -2352,6 +2351,26 @@ fn implicit_arguments_no_implicit_supplies_are_e172_errors() {
     let dependent = "class I\nval c: (i: I) ?=> i.type = x ?=> x\nval i = c\n";
     let got = outcome(dependent);
     assert!(!got.as_ref().is_err_and(|e| e.contains("method apply")), "{dependent}: {got:?}");
+}
+
+#[test]
+fn a_sole_candidate_outside_its_bounds_does_not_match_and_package_members_are_located() {
+    let bounded = "trait Tag[T]\nobject Tag { implicit def mat[T <: Product]: Tag[T] = ??? }\nclass C\n\
+                   object E {\n  def f[T](implicit t: Tag[T]) = 1\n  val x = f[C]\n}\n";
+    let bounded_msg = "No given instance of type Tag[C] was found for parameter t of method f in object E.\n\
+                       I found:\n\n    Tag.mat[T]\n\nBut method mat in object Tag does not match type Tag[C].";
+    let packaged =
+        "package a.b\nclass K\npackage object c { def h(using x: K) = 1 }\nobject M { val z = c.h }\n";
+    let packaged_msg =
+        "No given instance of type a.b.K was found for parameter x of method h in package a.b.c";
+    check(&[(bounded, bounded_msg), (packaged, packaged_msg)], &[]);
+
+    let lower = "trait Tag[T]\nobject Tag { implicit def mat[T >: Null]: Tag[T] = ??? }\n\
+                 object E {\n  def f[T](implicit t: Tag[T]) = 1\n  val x = f[Int]\n}\n";
+    if universe().is_some() {
+        let got = outcome(lower).expect_err(lower);
+        assert!(!got.contains("Tag.mat[T]"), "{got}");
+    }
 }
 
 #[test]

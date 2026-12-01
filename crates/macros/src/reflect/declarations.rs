@@ -10,15 +10,50 @@ use names::nme;
 use tasty::{Kind, SymbolId};
 
 impl Host {
-    /// The declarations of class `s` of kind `what` (`methods`, `fields`, `types`, `all`), named
-    /// as after a `\0` in it if given.
+    /// The declarations of kind `what` (`methods`, `fields`, `types`, `all`), named as after a
+    /// `\0` in it if given, of class `s`, or of the class a type `s` stands for or is bounded by
+    /// (dotty's `typeRef.decls`).
     pub fn declared(&mut self, s: SymbolId, what: String) -> Vec<SymbolId> {
         let (what, name) = what.split_once('\0').unwrap_or((&what, ""));
-        let decls = if self.u.is_class(s) { self.u.symbol(s).decls.clone() } else { Vec::new() };
+        let class = match self.u.symbol(s).kind.is_type() && !self.u.is_class(s) {
+            true => {
+                let info = self.u.info(s);
+                self.u.class_symbol(info)
+            }
+            false => Some(s).filter(|&c| self.u.is_class(c)),
+        };
+        let mut decls = class.map(|c| self.u.symbol(c).decls.clone()).unwrap_or_default();
+        if let Some(c) = class {
+            decls.extend(self.constructor_companions(c));
+        }
         let found = decls
             .into_iter()
             .filter(|&d| self.is_declared(d, what) && (name.is_empty() || self.u.symbol(d).name == name));
         found.collect()
+    }
+
+    /// Finds the constructor companions dotty enters into class `c`: the constructor proxy object
+    /// and its class of each member class that gets one and whose name no term of `c` or its base
+    /// classes has (dotty's `addConstructorProxies`), as `Option`'s `WithFilter` and `WithFilter$`
+    /// for `class WithFilter`. They are not entered into `c`; `Symbol.companionModule` of the
+    /// class gives the same object.
+    fn constructor_companions(&mut self, c: SymbolId) -> Vec<SymbolId> {
+        let mut found = Vec::new();
+        for m in self.u.symbol(c).decls.clone() {
+            if self.u.symbol(m).kind != Kind::Class {
+                continue;
+            }
+            let name = self.u.symbol(m).name.clone();
+            let bases = self.u.linearization(c);
+            let terms = bases.into_iter().flat_map(|b| self.u.decls_named(b, &name)).collect::<Vec<_>>();
+            if terms.into_iter().any(|d| self.u.symbol(d).kind.is_term()) {
+                continue;
+            }
+            let Some(module) = self.reflect().constructor_proxy(m) else { continue };
+            found.push(module);
+            found.extend(self.u.module_class(module));
+        }
+        found
     }
 
     pub fn required_class(&mut self, name: String) -> Fallible<SymbolId> {

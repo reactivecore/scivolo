@@ -19,6 +19,7 @@ impl Typer<'_> {
     pub fn package_members(&mut self, p: SymbolId, name: &str) -> Vec<SymbolId> {
         self.complete_package_objects(p);
         let mut members = self.u.decls_named(p, name);
+        members.retain(|&m| !self.jdk_lacks(m));
         let scala = p == self.defn.scala;
         let own: Vec<bool> = members.iter().map(|&m| self.u.is_type_symbol(m)).collect();
         if scala && own.contains(&true) && own.contains(&false) {
@@ -37,6 +38,16 @@ impl Typer<'_> {
             }
         }
         members
+    }
+
+    /// Whether package member `m` is a `java.*` class or object of the library that the JDK of
+    /// the release lacks, as JDK 17 lacks `java.util.SequencedCollection` (dotty does not find it).
+    fn jdk_lacks(&mut self, m: SymbolId) -> bool {
+        let class = match self.u.is_module(m) {
+            true => self.u.module_class(m),
+            false => Some(m),
+        };
+        class.is_some_and(|c| self.u.jdk_lacks_class(c))
     }
 
     /// Completes the package objects the unit defines in package `p`, in declaration order.

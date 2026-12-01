@@ -9,6 +9,7 @@
 use super::super::super::Typer;
 use super::Goal;
 use crate::ctx::{Ctx, Level};
+use crate::defn::is_pseudo_union_module;
 use crate::symbols::Completion;
 use names::nme;
 use rustc_hash::FxHashSet;
@@ -32,7 +33,7 @@ impl Typer<'_> {
     }
 
     /// Tells whether `f` holds for a member of an object in the script, a Scala library object or
-    /// an object imported in `ctx`, or those are not all known.
+    /// an object imported in `ctx`, Scala.js's `js.|` left out, or those are not all known.
     pub fn any_root_member(&mut self, ctx: Ctx, mut f: impl FnMut(&mut Self, SymbolId) -> bool) -> bool {
         let Some(mut containers) = script_classes(self) else { return true };
         if library_objects(self.u, &mut containers).is_none()
@@ -42,7 +43,7 @@ impl Typer<'_> {
         }
         let mut seen = FxHashSet::default();
         while let Some(c) = containers.pop() {
-            if !seen.insert(c) {
+            if !seen.insert(c) || is_pseudo_union_module(self.u, c) {
                 continue;
             }
             for base in self.u.linearization(c) {

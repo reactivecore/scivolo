@@ -133,7 +133,8 @@ fn field_members_of_a_term_symbol_are_those_of_its_class() {
 
 /// `Symbol.tree` of a class member of the unit is made from its symbol, as dotty does without
 /// `-Yretain-trees`: a case class's constructor returns the class, not `Unit`, and only its
-/// inline members keep their right-hand sides.
+/// inline members keep their right-hand sides; `Symbol.children` names each child once also after
+/// earlier expansions made trees of them.
 #[test]
 fn trees_of_class_members_of_the_unit_are_made_from_their_symbols() {
     let lib = "package tp\nimport scala.quoted.*\nobject M:\n  inline def names[A]: List[String] = ${ impl[A] }\n  \
@@ -144,7 +145,8 @@ fn trees_of_class_members_of_the_unit_are_made_from_their_symbols() {
                cd.constructor.returnTpt.tpe.show + rhs.sorted.mkString })\n";
     let use_ = "object Fam {\n  sealed trait S\n  case class C(i: Int) extends S {\n    def once: Int = i\n    \
                 inline def twice: Int = i * 2\n  }\n  case class D(s: String) extends S\n}\n\
-                object U:\n  def main(args: Array[String]): Unit = println(tp.M.names[Fam.S])\n";
+                object U:\n  def main(args: Array[String]): Unit =\n    println(tp.M.names[Fam.S])\n    \
+                println(tp.M.names[Fam.S])\n";
     let sources = written("symboltree-src", &[("M.scala", lib), ("U.scala", use_)]);
     let (lib_out, compiled) = compile("symboltree-lib", &sources[0]);
     assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
@@ -158,7 +160,7 @@ fn trees_of_class_members_of_the_unit_are_made_from_their_symbols() {
     let library = root().join("ref/libs/scala-library-3.9.0.jar");
     let classpath = format!("{}:{}:{}", out.display(), lib_out.display(), library.display());
     let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "U"]).output();
-    let expected = "List(Fam.C once=false twice=true, Fam.D)\n";
+    let expected = "List(Fam.C once=false twice=true, Fam.D)\n".repeat(2);
     assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), expected);
 }
 
@@ -1650,6 +1652,27 @@ fn members_of_javalib_classes_an_older_jdk_lacks_are_not_found() {
     let code = "//> using options -java-output-version 17\n\
                 object First:\n  def f = new java.util.ArrayList[Int]().getFirst()\n";
     refuses("javaoutputversiongetfirst", code, "member not found");
+}
+
+/// javalib's `SequencedCollection`, which JDK 17 lacks, is not found under
+/// `-java-output-version 17` (dotty: E008, E006); javalib's `ArrayList`, which extends it, is.
+#[test]
+fn javalib_classes_an_older_jdk_lacks_are_not_found() {
+    if java_release().is_none_or(|r| r < 21) {
+        return eprintln!("no java of release 21 or later on the PATH: skipped");
+    }
+    let selected = "//> using options -java-output-version 17\n\
+                    object Seq17:\n  def f(s: java.util.SequencedCollection[Int]) = s.size\n";
+    refuses("javaoutputversionsequenced", selected, "member not found");
+    let imported = "//> using options -java-output-version 17\nimport java.util.*\n\
+                    object Seq17b:\n  def f(s: SequencedCollection[Int]) = s.size\n";
+    refuses("javaoutputversionsequencedimport", imported, "unresolved name SequencedCollection");
+    let source = root().join("tmp/jvm-test/javaoutputversionarraylist.scala");
+    let code = "//> using options -java-output-version 17\n\
+                object List17:\n  def n = new java.util.ArrayList[Int]().size\n";
+    std::fs::write(&source, code).expect("writing");
+    let (_, compiled) = compile("javaoutputversionarraylist", &source);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
 }
 
 #[test]

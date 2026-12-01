@@ -123,6 +123,7 @@ impl Universe {
             alias_depth: 0,
             aliases_exhausted: false,
             subtypes_exhausted: false,
+            wildcard_aliasing: Vec::new(),
             match_type_rules: crate::MatchTypeRules::Spec,
             distributes_and: true,
             keeps_captures: false,

@@ -1,7 +1,7 @@
 //! Implicit arguments that no implicit can supply.
 
 use super::Typer;
-use super::implicits::{SYNTHESIZED, not_given_arg};
+use super::implicits::{SYNTHESIZED, class_through_opaque, not_given_arg};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::{Ast, NodeId, Tree};
@@ -43,7 +43,7 @@ impl Typer<'_> {
         let c = self.searched_class(formal)?;
         let suppliers = self.suppliers(formal, c, ctx)?;
         match suppliers.found[..] {
-            [] => Some(true),
+            [] => Some(suppliers.bounded.is_empty()),
             [(s, true)] if self.negation_given(s, meth_tree.1, ctx) => Some(false),
             _ => None,
         }
@@ -65,20 +65,22 @@ impl Typer<'_> {
     }
 
     /// The one implicit that may supply `formal` where `unsuppliable` decides but one implicit of
-    /// `ctx` or of the implicit scope of `formal` may supply it.
+    /// `ctx` or of the implicit scope of `formal` may supply it, with whether it may only with type
+    /// arguments outside its bounds (`Suppliers::bounded`).
     pub fn sole_supplier(
         &mut self,
         formal: TypeId,
         meth_tree: (Option<SymbolId>, TNodeId),
         ctx: Ctx,
-    ) -> Option<SymbolId> {
+    ) -> Option<(SymbolId, bool)> {
         if !self.searched_for_unsupplied(formal, meth_tree, ctx) {
             return None;
         }
         let c = self.searched_class(formal)?;
         let suppliers = self.suppliers(formal, c, ctx)?;
-        match suppliers.found[..] {
-            [(s, true)] if !suppliers.convertible => Some(s),
+        match (&suppliers.found[..], &suppliers.bounded[..]) {
+            (&[(s, true)], []) if !suppliers.convertible => Some((s, false)),
+            (&[], &[s]) if !suppliers.convertible => Some((s, true)),
             _ => None,
         }
     }
@@ -138,10 +140,11 @@ impl Typer<'_> {
         !self.ast.exists_subtree(self.unit, &derives) && !checked_derives
     }
 
-    /// The class of `formal` if it is a class type the search answers by candidates alone: not
-    /// an object's class, a function, nor one the compiler synthesizes.
+    /// The class of `formal`, or of the right-hand side of `formal` as an opaque type, if it is a
+    /// class type the search answers by candidates alone: not an object's class, a function, nor
+    /// one the compiler synthesizes.
     fn searched_class(&mut self, formal: TypeId) -> Option<SymbolId> {
-        let c = self.types().direct_class(formal)?;
+        let c = class_through_opaque(self, formal)?;
         let name = self.u.full_name(c);
         let function = name.starts_with("scala.Function") || name.starts_with("scala.ContextFunction");
         let special = function
@@ -156,7 +159,8 @@ impl Typer<'_> {
     /// Whether no implicit may supply `formal` of class `c` searched in `ctx` and no implicit of
     /// `ctx` may be converted to it.
     fn no_implicit_supplies(&mut self, formal: TypeId, c: SymbolId, ctx: Ctx) -> bool {
-        self.suppliers(formal, c, ctx).is_some_and(|s| s.found.is_empty() && !s.convertible)
+        self.suppliers(formal, c, ctx)
+            .is_some_and(|s| s.found.is_empty() && s.bounded.is_empty() && !s.convertible)
     }
 
     /// Whether extension method `m`, applied in `tree` to its receiver, is a call that no implicit

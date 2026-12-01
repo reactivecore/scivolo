@@ -39,6 +39,9 @@ impl ImplicitClause {
         if let Some(error) = self.candidate_unsupplied(t, param, formal) {
             return Some(error);
         }
+        if let Some(error) = self.candidate_mismatched(t, param, formal) {
+            return Some(error);
+        }
         if t.unsuppliable(formal, (self.meth, self.tree), self.ctx)
             && let Some(text) =
                 self.place(t, param).and_then(|place| self.not_found_text(t, param, formal, &place))
@@ -136,7 +139,7 @@ impl ImplicitClause {
 
 /// Candidate `sym` as dotty's `showLocated` shows it: `object Short in object Ordering`; `None`
 /// if it carries an `implicitAmbiguous` message or its owner is shown otherwise.
-fn candidate_shown(t: &mut Typer<'_>, sym: SymbolId) -> Option<String> {
+pub fn candidate_shown(t: &mut Typer<'_>, sym: SymbolId) -> Option<String> {
     if t.u.is_annotated(sym, IMPLICIT_AMBIGUOUS) {
         return None;
     }

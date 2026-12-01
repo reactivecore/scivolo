@@ -74,7 +74,10 @@ const CHECKED_DEFS: &str = "extension [T](t: T)(using s: Show[T]) def shown: Str
     case class X(i: Int)\n\
     class A { def p(i: Int, g: Int => Int): Int = g(i) }\n\
     object G { def f(b: Boolean): Int = 1; def f(s: String): Int = 2 }\n\
-    object H { def f(i: Int): Int = i; def f(s: String): String = s }\n";
+    object H { def f(i: Int): Int = i; def f(s: String): String = s }\n\
+    trait Wr[A]; trait OWr[A] extends Wr[A]\n\
+    def tl(i: Int): Int = i\n\
+    object Pj { def pf[T](t: T)(implicit w: OWr[T]): Int = 1; val wr: Wr[Int] = ???; val ow: OWr[Any] = ??? }\n";
 
 /// Calls of `typeChecks` in `object O { val a: A = A(); import G.f; ... }` whose code dotty
 /// rejects or accepts, with its answers.
@@ -89,6 +92,12 @@ const CHECKED: &[(&str, &str)] = &[
     ("class V[+B] { def g: B = ??? }", "#Boolean:\"true\""),
     ("class W[B <: Int]; val w: W[String] = ???", "#Boolean:\"false\""),
     ("class W[B <: Int]; val w: W[Int] = ???", "#Boolean:\"true\""),
+    ("tl(true)", "#Boolean:\"false\""),
+    ("tl(1)", "#Boolean:\"true\""),
+    ("Pj.pf(1)(Pj.wr)", "#Boolean:\"false\""),
+    ("Pj.pf(1)(Pj.ow)", "#Boolean:\"true\""),
+    ("{ val so: collection.StringOps = ???; so.sortBy(c => c)(1) }", "#Boolean:\"false\""),
+    ("{ val so: collection.StringOps = ???; so.sortBy(c => c)(Ordering.Char) }", "#Boolean:\"true\""),
 ];
 
 #[test]
