@@ -48,7 +48,8 @@ impl Resolution {
     }
 
     /// Finds the alternatives of `alts` the arguments of `proto` apply to, first without
-    /// implicit conversions, then with them, and whether conversions were tried.
+    /// implicit conversions, then with them, and whether conversions were tried; refused for an
+    /// argument type with cyclic aliases (where dotty's `unusableForInference` overflows).
     fn applicable_alts(
         self,
         t: &mut Typer,
@@ -68,6 +69,11 @@ impl Resolution {
             }
 
             let arg_types = self.proto_arg_types(t, proto, &narrowed)?;
+            for &a in &arg_types {
+                let a = t.u.widen(a);
+                t.u.acyclic_aliases(a)?;
+            }
+
             let mut applicable = Vec::new();
             for &alt in &narrowed {
                 let info = t.u.info(alt);

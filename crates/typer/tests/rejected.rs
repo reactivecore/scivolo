@@ -217,22 +217,6 @@ object B { export A.M.k }\n"],
 }
 
 #[test]
-fn f_bounded_wildcard_parameters_stay_abstract() {
-    check(
-        &[(
-            "trait Template[+T <: Template[T]]:
-  type Clone <: T { type Clone = Template.this.Clone }
-  val self: Clone
-def eat[F <: Template[F]](food: F): F = food.self.self
-val food: Template[?] = ???
-def test = eat(food.self)\n",
-            "adaptation",
-        )],
-        &[],
-    );
-}
-
-#[test]
 fn pattern_bounds_map_wildcard_arguments_at_the_outer_variance() {
     check(
         &[(
@@ -692,7 +676,7 @@ def use(x: P[L, Int] & P[R, Int]) = g((y: P[L, Int]) => (), (y: P[? <: R, Int]) 
 }
 
 #[test]
-fn mismatches_with_open_type_variables_refuse_the_call_instead_of_a_view() {
+fn f_bounded_wildcard_arguments_type_the_call_without_a_view() {
     let program = "import scala.language.implicitConversions
 trait Template[+T <: Template[T]]:
   type Clone <: T { type Clone = Template.this.Clone }
@@ -705,7 +689,7 @@ given Conversion[A, B] = _ => B()
 val food: Template[?] = null
 def test = A().eat(food.self)
 ";
-    check(&[(program, "adaptation dotty may make")], &[]);
+    check(&[], &[program]);
 }
 
 #[test]
@@ -2630,4 +2614,28 @@ case class Box[A](a: A)
 given [A](using Show[A]): CanEqual[Box[A], Box[A]] = CanEqual.derived
 def f = Box(1) == Box(1)\n";
     check(&[(nested, "mbiguous")], &[]);
+}
+
+#[test]
+fn inferred_types_with_a_cyclic_wildcard_param_alias_are_refused() {
+    let defs = "trait Template[+T <: Template[T]]:
+  type Clone <: T { type Clone = Template.this.Clone }
+  val self: Clone
+def eat[F <: Template[F]](food: F): F = food.self.self
+val food: Template[?] = ???\n";
+    let inferred = format!("{defs}def test = eat(food.self)\n");
+    let declared = format!("{defs}def test: Any = eat(food.self)\n");
+    check(&[(&inferred, "unsupported type with cyclic wildcard parameter aliases")], &[&declared]);
+}
+
+#[test]
+fn overloads_with_an_argument_of_cyclic_wildcard_param_aliases_are_refused() {
+    let defs = "class FCov[+T <: Comparable[T]](val t: T):
+  def get: T = t
+def cmp[C <: Comparable[C]](c: C): String = \"cmp\"
+def cmp(c: Any): String = \"any\"
+val fc: FCov[?] = FCov(\"x\")\n";
+    let cyclic = format!("{defs}def test = cmp(fc.get)\n");
+    let acyclic = format!("{defs}def test = cmp(fc.t: Any)\n");
+    check(&[(&cyclic, "unsupported type with cyclic wildcard parameter aliases")], &[&acyclic]);
 }
