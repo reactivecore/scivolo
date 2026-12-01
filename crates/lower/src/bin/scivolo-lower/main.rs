@@ -126,8 +126,12 @@ fn main() {
         options
             .extend(directives.unwrap_or_else(|d| fail(&format!("the typer does not support {d}"))).options);
     }
-    let Options { config: cfg, fatal, macros: settings, .. } = Options::checked(&options)
-        .unwrap_or_else(|o| fail(&format!("the typer does not support option `{o}`")));
+    let Options { config: cfg, fatal, macros: settings, java_output_version, .. } =
+        Options::checked(&options)
+            .unwrap_or_else(|o| fail(&format!("the typer does not support option `{o}`")));
+    if java_output_version.is_some() {
+        fail(lower::UNSUPPORTED_JAVA_OUTPUT_VERSION);
+    }
     let copies = || sources.iter().map(|s| SourceFile::new(s.name.clone(), s.text.clone())).collect();
     let mut runner = vm.as_mut().map(|vm| VmMacros { vm, sources: copies(), settings });
     let macros = runner.as_mut().map(|r| r as &mut dyn Macros);
