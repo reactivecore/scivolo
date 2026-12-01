@@ -76,8 +76,9 @@ impl Typer<'_> {
 
     /// Whether `fun` applied to the argument lists `lists` calls a method that `accepts` and dotty
     /// finds as the only alternative and, if dotty retries a failed call with a view on the
-    /// qualifier (`retried`), no view may replace: a method, an object's method or `apply`, or,
-    /// applied to one list, a class's constructor.
+    /// qualifier (`retried`), no view may replace: a method, an object's method or `apply`, a
+    /// method of a value's class (of the unit if `retried`), or, applied to one list, a class's
+    /// constructor.
     pub fn plain_callee(
         &mut self,
         fun: NodeId,
@@ -118,7 +119,7 @@ impl Typer<'_> {
             }
             _ => return false,
         };
-        let Some((class, site)) = self.callee_site(owner) else { return false };
+        let Some((class, site)) = self.callee_site(owner, retried) else { return false };
         match self.class_members(class, &name)[..] {
             [m] if !accepts(self, m) => false,
             [_] if !retried => true,

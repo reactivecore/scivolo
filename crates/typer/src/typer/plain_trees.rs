@@ -110,9 +110,9 @@ impl Typer<'_> {
     }
 
     /// Determines the class whose members a selection from term `s` finds, with its type: an
-    /// object's class, or the class of the unit, without type parameters, of a value or
-    /// parameter whose type is settled.
-    pub fn callee_site(&mut self, s: SymbolId) -> Option<(SymbolId, TypeId)> {
+    /// object's class, or the class without type parameters, of the unit if `unit_only`, of a
+    /// value or parameter whose type is settled.
+    pub fn callee_site(&mut self, s: SymbolId, unit_only: bool) -> Option<(SymbolId, TypeId)> {
         if self.u.symbol(s).flags.has(OBJECT) {
             let class = self.u.module_class(s)?;
             return Some((class, crate::defn::type_ref(self.u, s)));
@@ -125,7 +125,7 @@ impl Typer<'_> {
         let site = self.u.widen(site);
         let class = self.types().direct_class(site)?;
         let unit_class = self.syms.flags.contains_key(&class) && !self.u.is_module_class(class);
-        (unit_class && self.u.type_params(class).is_empty()).then_some((class, site))
+        ((unit_class || !unit_only) && self.u.type_params(class).is_empty()).then_some((class, site))
     }
 
     /// Whether `new` may instantiate class `c`: neither abstract nor a trait.

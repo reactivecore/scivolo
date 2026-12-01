@@ -93,6 +93,8 @@ const CHECKED: &[(&str, &str)] = &[
     ("class W[B <: Int]; val w: W[Int] = ???", "#Boolean:\"true\""),
     ("Pj.pf(1)(Pj.wr)", "#Boolean:\"false\""),
     ("Pj.pf(1)(Pj.ow)", "#Boolean:\"true\""),
+    ("{ val so: collection.StringOps = ???; so.sortBy(c => c)(1) }", "#Boolean:\"false\""),
+    ("{ val so: collection.StringOps = ???; so.sortBy(c => c)(Ordering.Char) }", "#Boolean:\"true\""),
 ];
 
 #[test]
