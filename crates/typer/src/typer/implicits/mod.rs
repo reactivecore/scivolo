@@ -16,6 +16,7 @@ mod fit_memos;
 mod function_goals;
 mod history;
 mod measures;
+mod member_names;
 mod not_given;
 mod parts;
 mod prefilter;

@@ -23,5 +23,10 @@ object canequalgivens {
     val after: Option[List[String]] = Some(Nil)
     Wrapper(after).shouldBe(Some(Nil))
     println(sameAs(pairs, Seq(("a", Some("b")))))
+    Wrapper(Vector(1)).shouldBe(Vector.empty)
+    Wrapper(List(1)).shouldBe(List.empty)
+    Wrapper(run(Left(10))).shouldBe(Left(10))
   }
+
+  def run[E, T](f: => Either[E, T]): Either[E, T] = f
 }

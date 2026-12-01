@@ -164,9 +164,9 @@ fn ranks(t: &mut Typer<'_>, s: &ImplicitSearch, a: Candidate, b: Candidate) -> O
     if a == b { Some(0) } else { compare(t, a, b, s.ctx) }
 }
 
-/// `group` sorted as dotty tries its eligible candidates: those with fewer parameters in their
-/// first clause first, then those whose owner has more base classes.
-fn in_eligible_order(t: &mut Typer<'_>, group: &[Candidate]) -> Vec<Candidate> {
+/// Sorts `group` as dotty tries its eligible candidates (`compareEligibles`): those with fewer
+/// parameters in their first clause first, then those whose owner has more base classes.
+pub fn in_eligible_order(t: &mut Typer<'_>, group: &[Candidate]) -> Vec<Candidate> {
     let mut keyed: Vec<(usize, Reverse<usize>, Candidate)> = group
         .iter()
         .map(|&c| {

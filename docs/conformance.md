@@ -1374,6 +1374,30 @@ the release binaries, run from the repository root:
 
     - **Expected**: `true false`; the JVM backend and the VM print it.
     - **Observed**: `false true`.
+54. **Which `CanEqual` given a search takes depends on unrelated code** (dotty 3.9.0,
+    `Implicits.rank`: the first success of a coherent search, tried in the order
+    `implicitMembers` gives, a hash order over name-table offsets; scala/scala3#27660).
+    - For `CanEqual[Vector[Int], R]` both `canEqualSeqs` (`R = Vector[Nothing]`) and
+      `canEqualSeq` (`R = Vector[Int]`) fit; an unrelated `val u = 1` flips dotty's choice. Ours
+      takes the first in declaration order, `canEqualSeqs` (ADR 0151, case 3).
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      class Show[A](val name: String)
+      given ints: Show[Vector[Int]] = Show("Vector[Int]")
+      given nothings: Show[Vector[Nothing]] = Show("Vector[Nothing]")
+
+      def name[T, R](t: T, r: R)(using CanEqual[T, R], Show[R]): String = summon[Show[R]].name
+
+      @main def bug =
+        val u = 1
+        println(name(Vector(1), Vector.empty))
+      ```
+
+    - **Expected**: the same result with and without `val u = 1`; ours prints `Vector[Nothing]`.
+    - **Observed**: without `val u = 1` dotty prints `Vector[Nothing]`; with it, it reports
+      `Ambiguous given instances: both given instance ints and given instance nothings match
+      type Show[Vector[A]]`.
 
 ## Own frontend: parser, symbols, typer
 

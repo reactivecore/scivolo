@@ -2518,3 +2518,15 @@ def g1[A](implicit s: T1[A]): String = s.name\n";
     let refused = "unsupported nested implicit search of an underspecified type";
     check(&[(&open, refused), (&closed, refused)], &[]);
 }
+
+#[test]
+fn ambiguous_searches_nested_in_a_can_equal_search_are_not_resolved_by_order() {
+    let nested = "import scala.language.strictEquality
+class Show[A]
+given s1: Show[Int] = Show()
+given s2: Show[Int] = Show()
+case class Box[A](a: A)
+given [A](using Show[A]): CanEqual[Box[A], Box[A]] = CanEqual.derived
+def f = Box(1) == Box(1)\n";
+    check(&[(nested, "mbiguous")], &[]);
+}

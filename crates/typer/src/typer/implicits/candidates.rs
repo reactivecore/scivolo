@@ -5,6 +5,7 @@
 use super::super::Typer;
 use super::super::did_you_mean::is_jdk;
 use super::super::paths::MAX_PATH_DEPTH;
+use super::member_names::in_member_name_order;
 use crate::ctx::Ctx;
 use crate::symbols::Completion;
 use crate::tpd::TNodeId;
@@ -62,6 +63,7 @@ fn implicit_members_of(
             }
         }
     }
+    in_member_name_order(t, c, &mut out);
     out
 }
 
