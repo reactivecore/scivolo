@@ -44,11 +44,36 @@ fn main() {
     let scala_library = usize::from(!scalalib);
     let (java, files): (Vec<&String>, Vec<&String>) = files.iter().partition(|f| javac::is_java(f));
     let java_sources = javac::parse(&java).unwrap_or_else(|e| fail(&e));
+    let sources: Vec<SourceFile> = files
+        .iter()
+        .map(|f| {
+            let text = std::fs::read_to_string(f).unwrap_or_else(|e| fail(&format!("reading {f}: {e}")));
+            let directives = lower::directives::directives(&text, "3.9.0");
+            let directives = directives.unwrap_or_else(|d| fail(&format!("the typer does not support {d}")));
+            options.extend(directives.options.into_iter().map(str::to_owned));
+            SourceFile::new(relative_path(f), text)
+        })
+        .collect();
+    let options: Vec<&str> = options.iter().map(String::as_str).collect();
+    let Options {
+        mut config,
+        macros: settings,
+        fatal,
+        wconf_warning,
+        backend_parallelism,
+        java_output_version,
+    } = Options::checked(&options)
+        .unwrap_or_else(|o| fail(&format!("the typer does not support option `{o}`")));
+    let jdk = || match java_output_version {
+        Some(release) => classfile::Jdk::of_release(release)
+            .unwrap_or_else(|e| fail(&format!("the typer does not support `-java-output-version`: {e}"))),
+        None => classfile::Jdk::default(),
+    };
     let mut open = |earlier: &[PathBuf]| {
         let jars = [&library[..], earlier, &cp].concat();
         let on_the_jvm: Vec<usize> = (0..scala_library).chain(library.len()..jars.len()).collect();
         let mut u = Universe::open(&jars).unwrap_or_else(|e| fail(&format!("opening the library: {e:?}")));
-        u.set_jdk(classfile::Jdk::default());
+        u.set_jdk(jdk());
         u.use_java_classfiles(&on_the_jvm)
             .unwrap_or_else(|e| fail(&format!("reading the class files of {jars:?}: {e}")));
         u.use_java_sources(java_sources.clone());
@@ -68,20 +93,6 @@ fn main() {
         open(&[]).scala2_report().iter().for_each(|line| println!("{line}"));
         return;
     }
-    let sources: Vec<SourceFile> = files
-        .iter()
-        .map(|f| {
-            let text = std::fs::read_to_string(f).unwrap_or_else(|e| fail(&format!("reading {f}: {e}")));
-            let directives = lower::directives::directives(&text, "3.9.0");
-            let directives = directives.unwrap_or_else(|d| fail(&format!("the typer does not support {d}")));
-            options.extend(directives.options.into_iter().map(str::to_owned));
-            SourceFile::new(relative_path(f), text)
-        })
-        .collect();
-    let options: Vec<&str> = options.iter().map(String::as_str).collect();
-    let Options { mut config, macros: settings, fatal, wconf_warning, backend_parallelism } =
-        Options::checked(&options)
-            .unwrap_or_else(|o| fail(&format!("the typer does not support option `{o}`")));
     let threads = threads.map(usize::from).or(backend_parallelism).unwrap_or(typer::workers::DEFAULT_THREADS);
     let nowarn = config.warnings.nowarn;
     let copies = sources.iter().map(|s| SourceFile::new(s.name.clone(), s.text.clone())).collect();
@@ -94,8 +105,11 @@ fn main() {
         suspended::compile(&mut open, &sources, (config, backend), &mut runner, (&earlier, threads));
     let jars = [&library[..], &cp].concat();
     let whole = compiled.is_err();
-    let (Isolated { out: classes, refused, typings, diags, mut timings }, dependencies) =
+    let (Isolated { out: mut classes, refused, typings, diags, mut timings }, dependencies) =
         compiled.unwrap_or_else(|r| (refused_whole(r), Default::default()));
+    if let Some(release) = java_output_version {
+        classes.iter_mut().for_each(|c| classfile::set_release(&mut c.bytes, release));
+    }
     let mut warnings = match nowarn {
         true => Diagnostics::default(),
         false => lower::with_wconf_warning(diags, wconf_warning),
@@ -126,7 +140,8 @@ fn main() {
     if accepted && !java.is_empty() && !no_javac {
         let start = Started::now();
         let classpath: Vec<PathBuf> = library[..scala_library].iter().cloned().chain(cp).collect();
-        let java_classes = javac::compile(&java, &out, &classpath).unwrap_or_else(|e| fail(&e));
+        let java_classes =
+            javac::compile(&java, &out, (&classpath, java_output_version)).unwrap_or_else(|e| fail(&e));
         timings.add(Stage::Javac, start);
         if !java_classes.is_empty() {
             let start = Started::now();

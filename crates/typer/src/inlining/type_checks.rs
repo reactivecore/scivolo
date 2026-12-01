@@ -149,9 +149,19 @@ impl Inlining<'_> {
         while let Some(t) = todo.pop() {
             self.tpd.get_mut(t).span = span.to_synthetic();
             todo.extend(self.tpd.children(t));
+            self.package_member_as_ident(t);
         }
         self.tpd.get_mut(list).span = span;
         Ok(list)
+    }
+
+    /// Makes `t` an identifier if it selects a member of a package, as `List` in
+    /// `List.apply[Error](...)` (dotty's `ref` of a symbol whose prefix is elidable).
+    fn package_member_as_ident(&mut self, t: TNodeId) {
+        let T::Select { qualifier, name } = *self.tpd.tree(t) else { return };
+        if self.tpd.get(qualifier).sym.is_some_and(|q| self.u.symbol(q).is_package()) {
+            self.tpd.get_mut(t).tree = T::Ident { name };
+        }
     }
 }
 

@@ -33,12 +33,12 @@ abstract class ReflectImpl
 
   extension (expr: Expr[Any]) def asTerm: Term = ReflectOps.term(QuoteHost.exprId(expr)).asInstanceOf[Term]
 
-  /** `TreeCode`, `TreeAnsiCode`, `TreeStructure`, `TypeReprCode`, `TypeReprShortCode`, `TypeReprAnsiCode`,
+  /** `TreeCode`, `TreeShortCode`, `TreeAnsiCode`, `TreeStructure`, `TypeReprCode`, `TypeReprShortCode`, `TypeReprAnsiCode`,
    *  `TypeReprStructure`; the rest are `Unsupported`.
    */
   object Printer extends PrinterModule {
     def TreeCode: Printer[Tree] = printer("showTree")
-    def TreeShortCode: Printer[Tree] = refusing("Printer.TreeShortCode")
+    def TreeShortCode: Printer[Tree] = printer("showTreeShort")
     def TreeAnsiCode: Printer[Tree] = printer("showTreeAnsi")
     def TreeStructure: Printer[Tree] = printer("showStructure")
     def TypeReprCode: Printer[TypeRepr] = printer("showType")

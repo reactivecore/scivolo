@@ -41,6 +41,31 @@ fn type_check_errors_of_called_missing_names_give_dotty_s_hints() {
     runs_on_the_jvm("calledtypecheckerrors", "p.Test");
 }
 
+/// A macro sees `typeCheckErrors`'s result as dotty's `List.apply[Error](errors*)`, its argument
+/// a `Seq[Error]`, as ScalaTest's `assertCompiles` matches it.
+#[test]
+fn type_check_errors_give_macros_dotty_s_list_tree() {
+    runs_on_the_jvm("typecheckerrorslist", "typecheckerrorslist");
+}
+
+/// `typeChecks` is false where the one given of a type needs a `NotGiven` of an implicit in
+/// scope; `typeCheckErrors`, whose message dotty words otherwise, is refused.
+#[test]
+fn type_checks_fail_on_a_given_whose_not_given_argument_is_given() {
+    runs_on_the_jvm("typechecksnotgiven", "typechecksnotgiven");
+    let code = "import scala.compiletime.testing.typeCheckErrors\nimport scala.util.NotGiven\n\
+                trait U\ntrait Scope\nobject Scope:\n  given s(using NotGiven[U]): Scope = new Scope {}\n\
+                def scoped(f: => Unit)(using Scope): Unit = f\ndef sup(f: U ?=> Unit): Unit = f(using new U {})\n\
+                object Errs:\n  def e = typeCheckErrors(\"sup { scoped { } }\")\n";
+    refuses("typecheckerrorsnotgiven", code, "typeCheckErrors of code with errors it cannot list");
+}
+
+/// `Printer.TreeShortCode` shows types without their prefixes, `TreeCode` with them.
+#[test]
+fn tree_short_code_shows_types_without_prefixes() {
+    runs_on_the_jvm("treeshortcode", "treeshortcode");
+}
+
 /// A scivolo-jvm command that finds no library jar but those copied from `jars` into
 /// tmp/jvm-test/`name`-libs.
 fn only_with(name: &str, jars: &[PathBuf]) -> Command {
@@ -1334,4 +1359,45 @@ fn a_java_enum_is_abstract_once_matched_or_of_a_java_source() {
 #[test]
 fn bare_universal_members_in_package_objects_refer_to_imports() {
     runs_on_the_jvm("bareuniversals", "bareuniversals");
+}
+
+/// The feature release of the `java` on the PATH, none without one.
+fn java_release() -> Option<u16> {
+    let out = Command::new("java").args(["-XshowSettings:properties", "-version"]).output().ok()?;
+    let text = String::from_utf8_lossy(&out.stderr).into_owned();
+    let line = text.lines().find_map(|l| l.trim().strip_prefix("java.specification.version = "))?;
+    line.trim().parse().ok()
+}
+
+#[test]
+fn java_output_version_sets_the_class_file_version_and_the_jdk_api() {
+    let Some(release) = java_release().filter(|&r| r >= 21) else {
+        return eprintln!("no java of release 21 or later on the PATH: skipped");
+    };
+    runs_on_the_jvm("javaoutputversion", "javaoutputversion");
+    let class = root().join("tmp/jvm-test/javaoutputversion/javaoutputversion.class");
+    let bytes = std::fs::read(class).expect("the class file");
+    assert_eq!(u16::from_be_bytes([bytes[6], bytes[7]]), 65);
+
+    let code = "//> using options -java-output-version 17\n\
+                object Release17:\n  def s = new java.lang.StringBuilder().repeat(\"ab\", 2)\n";
+    refuses("javaoutputversion17", code, "member not found");
+    let newer = format!("//> using options -release:{}\nobject Newer\n", release + 1);
+    refuses("javaoutputversionnewer", &newer, "release");
+}
+
+#[test]
+fn java_output_version_sets_the_release_of_javac() {
+    if java_release().is_none_or(|r| r < 18) || Command::new("javac").arg("--version").output().is_err() {
+        return eprintln!("no java of release 18 or later and javac on the PATH: skipped");
+    }
+    let java = "package jr;\npublic class J { public static int one() { return 1; } }\n";
+    let scala = "//> using options -java-output-version 17\npackage jr\nobject UseJ { def f = J.one() }\n";
+    let sources = written("javacrelease-src", &[("J.java", java), ("UseJ.scala", scala)]);
+    let (out, compiled) = compile_all("javacrelease", &sources);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    for class in ["jr/J.class", "jr/UseJ.class"] {
+        let bytes = std::fs::read(out.join(class)).expect(class);
+        assert_eq!(u16::from_be_bytes([bytes[6], bytes[7]]), 61, "{class}");
+    }
 }
