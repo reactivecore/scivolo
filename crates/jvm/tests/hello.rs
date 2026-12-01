@@ -131,6 +131,32 @@ fn field_members_of_a_term_symbol_are_those_of_its_class() {
     assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), "x\n");
 }
 
+/// `Symbol.tree` of a class member of the unit is made from its symbol, as dotty does without
+/// `-Yretain-trees`: a case class's constructor returns the class, not `Unit`.
+#[test]
+fn trees_of_class_members_of_the_unit_are_made_from_their_symbols() {
+    let lib = "package tp\nimport scala.quoted.*\nobject M:\n  inline def names[A]: List[String] = ${ impl[A] }\n  \
+               def impl[A: Type](using q: Quotes): Expr[List[String]] =\n    import q.reflect.*\n    \
+               val children = TypeRepr.of[A].classSymbol.get.children.map(_.tree)\n    \
+               Expr(children.collect { case cd: ClassDef => cd.constructor.returnTpt.tpe.show })\n";
+    let use_ = "object Fam {\n  sealed trait S\n  case class C(i: Int) extends S\n  case class D(s: String) extends S\n}\n\
+                object U:\n  def main(args: Array[String]): Unit = println(tp.M.names[Fam.S])\n";
+    let sources = written("symboltree-src", &[("M.scala", lib), ("U.scala", use_)]);
+    let (lib_out, compiled) = compile("symboltree-lib", &sources[0]);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+    command.arg("--cp").arg(&lib_out);
+    let (out, compiled) = compile_against("symboltree", &sources[1..], command);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    if Command::new("java").arg("-version").output().is_err() {
+        return eprintln!("no java on the PATH: not run");
+    }
+    let library = root().join("ref/libs/scala-library-3.9.0.jar");
+    let classpath = format!("{}:{}:{}", out.display(), lib_out.display(), library.display());
+    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "U"]).output();
+    assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), "List(Fam.C, Fam.D)\n");
+}
+
 /// `Printer.TreeShortCode` shows types without their prefixes, `TreeCode` with them.
 #[test]
 fn tree_short_code_shows_types_without_prefixes() {
