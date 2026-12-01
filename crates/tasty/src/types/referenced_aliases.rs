@@ -123,13 +123,27 @@ impl Universe {
 
     /// Replaces in `t` each term selected on `prefix`, a type that is not a path, by the
     /// singleton type its type dealiases to: `C[A, E].tail` by `Empty.type` for `tail: B` and
-    /// `type E = Empty.type` (dotty's `tryWiden` in `AsSeenFromMap` with an unstable prefix).
-    /// Other such terms stay.
+    /// `type E = Empty.type` (dotty's `tryWiden` in `AsSeenFromMap` with an unstable prefix); a
+    /// type member selected on another such term by the alias the term's type gives it:
+    /// `C[A, Single[String]].tail.Append[X]` by `Cons[String, Empty.Append[X]]`. Other such terms
+    /// stay.
     fn singletons_for_terms_of(&mut self, t: TypeId, prefix: TypeId) -> TypeId {
         if self.widen_once(prefix).is_some() {
             return t;
         }
         self.map_type(t, &mut |u, part| {
+            if let Type::Applied(tycon, args) = *u.ty(part)
+                && let Some(alias) = u.member_alias_of_term_type(tycon, prefix)
+            {
+                let args: Vec<TypeId> = u.types_of(args).to_vec();
+                let args: Vec<TypeId> =
+                    args.into_iter().map(|a| u.singletons_for_terms_of(a, prefix)).collect();
+                let applied = u.intern_applied(alias, &args);
+                return Some(u.beta_reduced(applied));
+            }
+            if let Some(alias) = u.member_alias_of_term_type(part, prefix) {
+                return Some(alias);
+            }
             let on_prefix = match *u.ty(part) {
                 Type::Sym(Some(p), s) => p == prefix && u.symbol(s).kind.is_term(),
                 Type::TermRef(p, _) => p == prefix,
@@ -142,5 +156,23 @@ impl Universe {
             let info = u.dealias(widened);
             u.widen_once(info).is_some().then_some(info)
         })
+    }
+
+    /// The alias of type member `t`, `prefix.x.T` with `prefix` a type that is not a path, that
+    /// the type of `x` gives `T` if it is no singleton (dotty's `tryWiden` of a range prefix).
+    fn member_alias_of_term_type(&mut self, t: TypeId, prefix: TypeId) -> Option<TypeId> {
+        let Type::Sym(Some(term), s) = *self.ty(t) else { return None };
+        let Type::Sym(Some(p), x) = *self.ty(term) else { return None };
+        if p != prefix || self.symbol(s).kind != Kind::Type || !self.symbol(x).kind.is_term() {
+            return None;
+        }
+        let widened = self.widen_once(term)?;
+        let info = self.dealias(widened);
+        if self.widen_once(info).is_some() {
+            return None;
+        }
+        let projection = self.intern_type(Type::Sym(Some(info), s));
+        let alias = self.referenced_alias(projection)?;
+        Some(self.singletons_for_terms_of(alias, info))
     }
 }

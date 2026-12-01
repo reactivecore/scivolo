@@ -1454,9 +1454,9 @@ class SubFlow[+Out, +Mat, +F[+_]] extends FlowOps[Out, Mat]:
     check(&[(flow, "unsupported member of an annotated type constructor applied")], &[]);
 }
 
-/// dotty approximates `tail.Append` seen from the unstable prefix
-/// `Cons[Long, Empty.Append[Single[String]]]` by a range over `Single[String]#Append`; `tail` of
-/// a singleton type (`one(1L) ++ one("a")`) types (`alias_member_through_singleton_field_type`).
+/// The argument of the overloaded `kind`, typed with the type argument of the inner `++` not yet
+/// inferred, is refused (dotty's range approximation of `tail.Append` picks `kind(ColumnSet)`);
+/// with it given, the type reduces as dotty's does (`alias_member_through_field_type_alias`).
 #[test]
 fn members_of_alias_members_selecting_a_term_of_a_class_type_are_refused() {
     let columns = "sealed trait ColumnSet:
@@ -1474,8 +1474,7 @@ object Test:
   def one[A](a: A): Single[A] = Cons(a, Empty)
   def kind(x: ColumnSet): String = \"ColumnSet\"
   def kind(x: Cons[?, ?]): String = \"Cons\"
-  val schema = one(1L) ++ one(\"a\") ++ one(2)
-  val k = kind(schema.tail)
+  val k = kind((one(1L) ++ one(\"a\") ++ one(2)).tail)
 ";
     let refusal = "unsupported member of a type applying an alias member of a skolem or class type";
     check(&[(columns, refusal)], &[]);
