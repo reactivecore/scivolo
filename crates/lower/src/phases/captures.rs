@@ -36,7 +36,8 @@ pub struct Lifted {
 
 /// Sets the captured values and `this` of `functions` of `class`, whose methods have the bodies
 /// `roots`, local classes lifted into `class` if `in_class`, those of `pending` using values where
-/// they were defined and passed them where created. A function calling one of `lifted_before`,
+/// they were defined and passed them where created, in the constructor of `class` the parameters
+/// standing for them if it has those. A function calling one of `lifted_before`,
 /// the local functions of enclosing classes, goes where that one goes if deeper (dotty's
 /// `computeLogicOwners`); it takes the constructor parameters standing for the values that one
 /// captures if it is in the constructor, else reads them from fields of `class` and needs `this`
@@ -58,6 +59,8 @@ pub fn dependencies(
             Step::Class(values) => {
                 if let Some(i) = enclosure {
                     for &s in values {
+                        let in_ctor = ctor_params(l, &functions[i], class, &[s]);
+                        let s = in_ctor.and_then(|p| p.first().copied()).unwrap_or(s);
                         mark_free(l, functions, s, i);
                     }
                 }
