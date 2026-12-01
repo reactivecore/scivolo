@@ -84,7 +84,7 @@ fn a_junit_program_links_with_its_classpath() {
 }
 
 /// A program whose JS classes pass a parameter on to a JS superclass's `val`, which dotty's
-/// output fails on at run time (docs/conformance.md, Upstream bugs to report, 56).
+/// output fails on at run time (docs/conformance.md, Upstream bugs to report, 55).
 const PARAM_FORWARDING: &str = "tests/js/users/paramforwarding.scala";
 
 #[test]

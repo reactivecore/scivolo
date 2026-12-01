@@ -1373,46 +1373,14 @@ the release binaries, run from the repository root:
 
     - **Expected**: `true false`; the JVM backend and the VM print it.
     - **Observed**: `false true`.
-54. **A JS object of a library trait read twice fails to link** (dotty 3.9.0, Scala.js 1.22.0).
-    - With the trait on the class path, `m.TraitObj.t` links when the program reads `m.TraitObj`
-      once; with `m.TraitObj eq m.TraitObj` beside it, the linker finds no Scala method
-      `TraitObj$.t()`. `scivolo-js` prints the expected output (#534, case 3).
-    - **Reproduce**: `scala-cli --power compile -S 3.9.0 --js --js-version 1.22.0 --server=false
-      -d lib lib.scala`, then `scala-cli --power run -S 3.9.0 --js --js-version 1.22.0
-      --server=false --jar lib bug.scala`
-
-      ```scala
-      // lib.scala
-      package traitlib
-      import scala.scalajs.js
-      trait WithObj {
-        object TraitObj extends js.Object {
-          println("init")
-          val t = "trait obj"
-        }
-      }
-      ```
-
-      ```scala
-      // bug.scala
-      class Mixed extends traitlib.WithObj
-      object Main {
-        def main(args: Array[String]): Unit = {
-          val m = new Mixed
-          println(m.TraitObj.t)
-          println(m.TraitObj eq m.TraitObj)
-        }
-      }
-      ```
-
-    - **Expected**: `init`, `trait obj`, `true`.
-    - **Observed**: `Referring to non-existent method traitlib.WithObj$TraitObj$.t()java.lang.String`.
-55. **A default argument of an export inherited from a library trait is not applied** (dotty
+54. **A default argument of an export inherited from a library trait is not applied** (dotty
     3.9.0, Scala.js 1.22.0, `hasDefaultParams` of an exporter read from TASTy).
     - The JS method `pad` of a class mixing in the trait takes `n` as given; called without it,
       `undefined` is cast to `int`. `scivolo-js` writes the same IR (`tests/js/jsexportslibrary`
       calls `pad` with both arguments).
-    - **Reproduce**: as 54, with
+    - **Reproduce**: `scala-cli --power compile -S 3.9.0 --js --js-version 1.22.0 --server=false
+      -d lib lib.scala`, then `scala-cli --power run -S 3.9.0 --js --js-version 1.22.0
+      --server=false --jar lib bug.scala`, with
 
       ```scala
       // lib.scala
@@ -1437,7 +1405,7 @@ the release binaries, run from the repository root:
     - **Expected**: `abab`.
     - **Observed**: `UndefinedBehaviorError: java.lang.ClassCastException: undefined cannot be
       cast to java.lang.Integer`.
-56. **A JS class passing its parameter on to a JS parent's `val` fails at run time** (dotty
+55. **A JS class passing its parameter on to a JS parent's `val` fails at run time** (dotty
     3.9.0 `ParamForwarding`, Scala.js linker 1.22.0 and 1.23.0).
     - `class C(a: Int) extends P(a)` with `class P(val a: Int) extends js.Object`: dotty reads
       `a` as `super(constructorOf[P])::this["a"]`, a JS super property, which JS does not find
@@ -1463,11 +1431,11 @@ the release binaries, run from the repository root:
 
     - **Expected**: `15`.
     - **Observed**: `TypeError: Class extends value undefined is not a constructor or null`.
-57. **A class of an object extending an inner JS class of its value fails at run time** (dotty
+56. **A class of an object extending an inner JS class of its value fails at run time** (dotty
     3.9.0, Scala.js 1.22.0).
     - `scivolo-js` refuses it (`tests/js/refused/jsstaticextendsinner.scala`, #542): Scala.js IR
       has no static class with a nested JS superclass.
-    - **Reproduce**: as 56, with `tests/js/refused/jsstaticextendsinner.scala` but its first line.
+    - **Reproduce**: as 55, with `tests/js/refused/jsstaticextendsinner.scala` but its first line.
     - **Expected**: `8`.
     - **Observed**: `TypeError: Class extends value undefined is not a constructor or null`.
 
