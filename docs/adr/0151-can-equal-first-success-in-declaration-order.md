@@ -13,8 +13,8 @@ with every name interned before: with `CanEqual[Vector[Int], R]` dotty takes `ca
 The typer refused these searches when several candidates fit.
 
 ## Decision
-- A search for `CanEqual`, or one only checking that an argument exists, tries the candidates of
-  a group in dotty's stable sort and takes the first success.
+- A search for `CanEqual` tries the candidates of a group in dotty's stable sort and takes the
+  first success; a search nested in it ranks its candidates as any other.
 - The implicit members of a class come in dotty's `computeMemberNames` order with the names of
   its parents first; among the members of one class, declaration order stands in for dotty's
   hash order. It equals dotty's order for up to four implicit names.

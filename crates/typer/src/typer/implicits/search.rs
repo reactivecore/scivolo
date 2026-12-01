@@ -2,8 +2,8 @@
 //   compiler/src/dotty/tools/dotc/typer/Implicits.scala
 //! Searching an implicit argument of a type (dotty's `inferImplicitArg`, `ImplicitSearch`, `isCoherent`):
 //! the contextual implicits by nesting level, then the implicit scope, then synthesis; within
-//! one group a unique winner or the most specific one, for a `CanEqual` the first success. A candidate that does not fit is skipped;
-//! any other failure of a candidate fails the search.
+//! one group a unique winner or the most specific one, for a `CanEqual` the first success. A
+//! candidate that does not fit is skipped; any other failure of a candidate fails the search.
 
 use super::super::Typer;
 use super::attempts::BestFirst;
@@ -14,7 +14,7 @@ use super::rank::{fitting, in_eligible_order};
 use super::unsettled::{
     any_open_constructor, constructor_vars, determined, is_underspecified, var_upper_bound,
 };
-use crate::ctx::{Ctx, Mode};
+use crate::ctx::Ctx;
 use crate::defn::CAN_EQUAL;
 use crate::tpd::TNodeId;
 use syntax::ast::Span;
@@ -155,9 +155,9 @@ impl ImplicitSearch {
     }
 
     /// The argument the candidates of one group give, `None` to go on with the next group: for a
-    /// `CanEqual` or an existence check the first that succeeds, else the best.
+    /// `CanEqual` the first that succeeds, else the best.
     fn in_group(&self, t: &mut Typer<'_>, group: Vec<Candidate>) -> Result<Option<TNodeId>, &'static str> {
-        if self.coherent || self.ctx.mode.is(Mode::EXISTENCE) {
+        if self.coherent {
             let ordered = in_eligible_order(t, &group);
             return self.first_fitting(t, &ordered);
         }
