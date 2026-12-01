@@ -57,16 +57,29 @@ impl Resolution {
         }
         let [(s, first, ref applies)] = owners[..] else { return Err(RESULT_APPLY.into()) };
 
-        let poly = t.u.poly(first.info).map(|p| p.binder);
-        let mut generic = false;
-        t.u.map_type(first.value, &mut |u, part| {
-            generic |= poly.is_some_and(|b| u.param_ref(part).is_some_and(|(pb, _)| pb == b));
-            None
-        });
-        if generic {
-            return Err(RESULT_APPLY.into());
-        }
-        Resolution { prefix: Some(first.value), ..self }.choose(t, applies)?;
+        let value = params_approximated(t, first);
+        Resolution { prefix: Some(value), ..self }.choose(t, applies)?;
         Ok(s)
     }
+}
+
+/// The result type `member` is a member of, the type parameters of its polymorphic alternative
+/// made wildcards of their bounds, unbounded where the bounds refer to those parameters (dotty's
+/// `wildApprox` of the result in `applyMembers`).
+fn params_approximated(t: &mut Typer, member: ApplyMember) -> TypeId {
+    let Some(poly) = t.u.poly(member.info) else { return member.value };
+    let (binder, bounds): (_, Vec<TypeId>) = (poly.binder, poly.params.iter().map(|&(_, b)| b).collect());
+    t.u.map_type(member.value, &mut |u, part| {
+        let (b, i) = u.param_ref(part).filter(|&(b, _)| b == binder)?;
+        let bound = bounds.get(i as usize).copied();
+        let mut dependent = false;
+        if let Some(bound) = bound {
+            u.map_type(bound, &mut |u, p| {
+                dependent |= u.param_ref(p).is_some_and(|(pb, _)| pb == b);
+                None
+            });
+        }
+        let bound = bound.filter(|_| !dependent).filter(|&x| matches!(u.ty(x), Type::Bounds(..)));
+        Some(u.intern_type(Type::Wildcard(bound)))
+    })
 }
