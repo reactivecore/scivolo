@@ -155,7 +155,7 @@ impl Cmp<'_> {
             (None, Some(p)) | (Some(p), None) => return self.is_static_path(p),
             (Some(p1), Some(p2)) => (p1, p2),
         };
-        if p1 == p2 {
+        if p1 == p2 || self.this_types_alike(p1, p2) {
             return true;
         }
         let static_paths = self.is_static_path(p1) && self.is_static_path(p2);
@@ -164,13 +164,23 @@ impl Cmp<'_> {
             if s1 == s2 || package_object_of(u, s1, s2) || package_object_of(u, s2, s1) {
                 return true;
             }
-            let this = u.this_of(p1).is_some() && u.this_of(p2).is_some();
-            let classes = u.symbol(s1).kind == Kind::Class && u.symbol(s2).kind == Kind::Class;
-            if this && classes && u.derives_from(s1, s2) && u.derives_from(s2, s1) {
-                return true;
-            }
         }
         self.recur_fresh(p1, p2)
+    }
+
+    /// Whether `p1` and `p2` are the `this` of classes whose self types each derive from the
+    /// other's class, as `trait P { self: O.type => }` and `object O extends P`.
+    fn this_types_alike(&mut self, p1: TypeId, p2: TypeId) -> bool {
+        let class = |u: &mut Universe, p| match *u.ty(p) {
+            Type::This(c) => u.class_symbol(c),
+            _ => None,
+        };
+        let (Some(c1), Some(c2)) = (class(self.u, p1), class(self.u, p2)) else { return false };
+        let mut self_derives = |a, b| {
+            let own = self.u.self_type(a);
+            self.u.base_classes(own).contains(&b)
+        };
+        self_derives(c1, c2) && self_derives(c2, c1)
     }
 }
 
