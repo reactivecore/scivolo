@@ -1269,6 +1269,12 @@ type F[X] = X match {
             "type H[X] = X match { case t *: ts => ts }\n",
             "type J[X] = X match { case (t => u) => u }\n",
             "type L[X] = X match { case (t, u) => u }\n",
+            "class Box[A]
+type t = Int
+type M[X] = X match { case Box[`t`] => \"int\"; case _ => \"other\" }
+val other: M[Box[String]] = \"other\"
+val int: M[Box[Int]] = \"int\"
+",
         ],
     );
 }
