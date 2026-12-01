@@ -135,8 +135,8 @@ impl Units {
         }
         if let Some(root) = self.kept_root(typer, typed, files) {
             let lent = (&mut *typer.u, &mut typer.tpd, &mut *typer.names, &mut *typer.fresh);
-            let sources = self.tasty_sources.as_deref().unwrap_or_default();
-            let files = UnitFiles { starts: &typer.file_starts, cfgs: &typer.file_cfgs, sources };
+            let files =
+                UnitFiles { starts: &typer.file_starts, cfgs: &typer.file_cfgs, sources: &typer.sources };
             match self.synthetic_members.map_or(Ok(None), |add| add(lent, root, files)) {
                 Ok(diags) => self.export_diags = diags,
                 Err((at, what)) => {
