@@ -53,8 +53,8 @@ pub enum ProxyTarget {
 
 /// Generates the definition of method `proxy` of `class` at the point of `at` calling `target`
 /// with its parameters, clause by clause (dotty's `genProxyDefDef`): a member on `this`, a
-/// constructor with `new`; its parts at the point of `at` as dotty pickles its spanless trees, the
-/// call without parameters at the start of `at`; of a polymorphic method, with type parameters
+/// constructor with `new`; of synthetic spans, its parts at the point of `at` as dotty pickles its
+/// spanless trees, the call without parameters at the start of `at`; of a polymorphic method, with type parameters
 /// of its own passed on.
 pub fn proxy_def(
     l: &mut Lower,
@@ -62,8 +62,8 @@ pub fn proxy_def(
     proxy: SymbolId,
     at: Span,
 ) -> Result<TNodeId> {
-    let span = Span::new(at.point(), at.end(), at.point());
-    let inner = Span::new(at.point(), at.point(), at.point());
+    let span = Span::synthetic(at.point(), at.end());
+    let inner = Span::at(at.point());
     let info = l.u.info(proxy);
     let (tparams, info) = type_params(l, proxy, info);
     let (mut clauses, mut argss) = (Vec::new(), Vec::new());
@@ -83,7 +83,7 @@ pub fn proxy_def(
     }
 
     let call_at = match index {
-        0 => Span::new(at.start(), at.start(), at.start()),
+        0 => Span::at(at.start()),
         _ => inner,
     };
     let (mut call, method) = match target {
