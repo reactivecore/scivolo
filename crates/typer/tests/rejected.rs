@@ -1249,6 +1249,72 @@ object Test:
 }
 
 #[test]
+fn match_type_patterns_of_aliases_of_refinements_reduce() {
+    let aux = "abstract class Key { type Protocol }
+final class Ref[-T](val name: String)
+object Platform {
+  type Aux[P] = Key { type Protocol = P }
+  type Service[K <: Aux[_]] = K match {
+    case Aux[t] => Ref[t]
+  }
+}
+object M {
+  def ref[K0 <: Key](key: K0)(r: Ref[key.Protocol]): Platform.Service[key.type] = r
+}
+";
+    let later = "object S {
+  type Service[K <: Key] = Platform.Service[K]
+  def rm(m: MultiMap[Key, Service], key: Key, r: Ref[?]): MultiMap[Key, Service] =
+    m.removed(key.asKey)(r.asInstanceOf[Ref[key.Protocol]])
+}
+class MultiMap[T <: AnyRef, K[_ <: T]](val size: Int) {
+  def removed(key: T)(value: K[key.type]): MultiMap[T, K] = new MultiMap[T, K](size - 1)
+}
+object Platform {
+  type Aux[P] = Key { type Protocol = P }
+  type Service[K <: Aux[_]] = K match {
+    case Aux[t] => Ref[t]
+  }
+}
+abstract class Key { type Protocol; def asKey: SKey[Protocol] }
+final class Ref[-T](val name: String)
+abstract class SKey[T] extends Key { type Protocol = T; def asKey: SKey[T] = this }
+";
+    check(&[], &[aux, later]);
+}
+
+#[test]
+fn match_type_patterns_bind_only_lower_case_type_arguments() {
+    let refinement = "abstract class Key { type Protocol }
+final class Ref[-T](val name: String)
+object Platform {
+  type Service[K <: Key] = K match {
+    case Key { type Protocol = t } => Ref[t]
+  }
+}
+";
+    let bare = "final class Ref[-T](val name: String)
+type F[X] = X match {
+  case t => Ref[t]
+}
+";
+    check(
+        &[(refinement, "Not found: type t"), (bare, "Not found: type t")],
+        &[
+            "type H[X] = X match { case t *: ts => ts }\n",
+            "type J[X] = X match { case (t => u) => u }\n",
+            "type L[X] = X match { case (t, u) => u }\n",
+            "class Box[A]
+type t = Int
+type M[X] = X match { case Box[`t`] => \"int\"; case _ => \"other\" }
+val other: M[Box[String]] = \"other\"
+val int: M[Box[Int]] = \"int\"
+",
+        ],
+    );
+}
+
+#[test]
 fn extension_methods_of_imports_side_by_side_that_both_fit_are_ambiguous() {
     let objects = "object Two:
   extension (i: Int) def wow: Int = 2

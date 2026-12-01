@@ -8,7 +8,7 @@ use crate::ctx::{Ctx, LevelId};
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::flags::CASE;
-use syntax::ast::{NodeId, TName, Tree};
+use syntax::ast::{Attrs, NodeId, TName, Tree};
 use tasty::{ANY, Kind, NOTHING, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
@@ -24,12 +24,12 @@ impl Typer<'_> {
     }
 
     /// Collects the names of the type variables pattern `pat` binds: its lower-case type
-    /// identifiers; a repeated one is reported.
+    /// identifiers that are type arguments, as in `Ref[t]`, `t *: ts` or `(t, u)`, not a bare
+    /// `t`, a backquoted `` `t` `` or the alias `t` of `Key { type P = t }` (dotty's `typedAppliedTypeTree` in pattern
+    /// mode); a repeated one is reported.
     pub fn type_variables(&mut self, pat: NodeId) -> Vec<String> {
-        let idents =
-            self.ast.subtrees(pat, &|a, n| matches!(a.tree(n), Tree::Ident { name } if name.is_type));
         let mut names = Vec::new();
-        for i in idents {
+        for i in self.type_argument_idents(pat) {
             let Tree::Ident { name } = *self.ast.tree(i) else { continue };
             let text = self.text(name.name).to_owned();
             if !text.starts_with(|c: char| c.is_lowercase()) {
@@ -42,6 +42,30 @@ impl Typer<'_> {
             }
         }
         names
+    }
+
+    /// Collects the type identifiers under `pat` that are arguments of an applied, infix,
+    /// function or tuple type and not backquoted, in source order.
+    fn type_argument_idents(&self, pat: NodeId) -> Vec<NodeId> {
+        let mut out = Vec::new();
+        self.ast.for_each_tree(pat, &mut |n| {
+            let args = match *self.ast.tree(n) {
+                Tree::AppliedTypeTree { args, .. } | Tree::Tuple { trees: args } => {
+                    self.ast.items(args).to_vec()
+                }
+                Tree::Function { args, body, .. } => [self.ast.items(args), &[body]].concat(),
+                Tree::InfixOp { left, right, .. } => vec![left, right],
+                _ => Vec::new(),
+            };
+            let idents = args.into_iter().filter(|&a| {
+                matches!(self.ast.tree(a), Tree::Ident { name } if name.is_type)
+                    && !self.ast.attrs(a).contains(Attrs::BACKQUOTED)
+            });
+            out.extend(idents);
+            true
+        });
+        out.sort_by_key(|&i| self.ast.span(i).start());
+        out
     }
 
     /// Gives each of `captures` that is an argument of a class type in `pat` the bounds of the

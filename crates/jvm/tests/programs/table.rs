@@ -673,4 +673,9 @@ pub const PROGRAMS: &[Program] = &[
         "twoouters",
         "a lambda needing this beside one narrowed into the enclosing anonymous class",
     ),
+    program(
+        "annotatedmemberargs",
+        "annotatedmemberargs",
+        "members of a pattern-typed value whose type has one annotated type argument twice",
+    ),
 ];

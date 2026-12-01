@@ -60,6 +60,7 @@ impl Typer<'_> {
                 };
             };
             let TypedCase { case, body, captures, trees } = typed;
+            self.complete_case_refinements(case);
             if !self.u.is_reducible_case(case) {
                 return self.unsupported(c, "match type pattern outside the subset");
             }
@@ -89,6 +90,7 @@ impl Typer<'_> {
         });
         let bound = bound.or(lub).or(pt).unwrap_or(ANY);
         let tpe = self.u.intern_match(bound, scrutinee, &case_types);
+        self.complete_case_refinements(tpe);
         let tpe = self.u.try_normalize(tpe).unwrap_or(tpe);
         let Some(cases) = case_trees else { return self.type_tree(tpe, span, false) };
         let tree = T::MatchTypeTree { bound: bound_tree, selector, cases: self.tpd.list(&cases) };
@@ -131,6 +133,7 @@ impl Typer<'_> {
             _ => {
                 let pat = self.typed_type(pat, cctx.with_mode(ctx.mode.with(Mode::PATTERN_TYPE)));
                 if self.is_error(pat) {
+                    self.typed_type(body, cctx);
                     return None;
                 }
                 (self.tpd.tpe(pat), Some(pat))
