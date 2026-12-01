@@ -30,10 +30,11 @@ const INSTANCE: &str = "instance";
 
 /// Adds the bootstrapper objects of the test classes of each package of unit `root` after its
 /// statements, positioned at their end (dotty's `transformPackageDef` after `Flatten`). A test
-/// class is a class of a package or object or local to a method of an object, not an object, abstract class or trait, that or whose
-/// superclasses declare a `@Test` method; each test is a `@Test` method of it or of a base class
-/// that no other method overrides. Refuses a test class nested in a class (as dotty does),
-/// `@Test` arguments other than `expected = classOf[E]` and `timeout = <literal>` (as dotty
+/// class is a class of a package or object, or a local class, not an object, abstract class or
+/// trait, that or whose superclasses declare a `@Test` method; each test is a `@Test` method of
+/// it or of a base class that no other method overrides. Refuses a test class nested in a class
+/// and one whose constructor takes captured values or an outer instance (as dotty does), `@Test`
+/// arguments other than `expected = classOf[E]` and `timeout = <literal>` (as dotty
 /// does), and a test of another result than `Unit` or `Future[Try[Unit]]` (as dotty does).
 pub fn transform(l: &mut Lower, root: TNodeId) -> Result<()> {
     let Tree::PackageDef { pid, stats } = *l.tpd.tree(root) else { return Ok(()) };

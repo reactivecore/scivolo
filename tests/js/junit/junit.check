@@ -17,4 +17,6 @@ junittests.Suites$NestedTests TestSelector(junittests.Suites$NestedTests.nested)
 junittests.Suites$Deeper$DeepTests TestSelector(junittests.Suites$Deeper$DeepTests.deep) Failure: deep
 junittests.MixedTests TestSelector(junittests.MixedTests.fromTrait) Success
 junittests.NamedTests TestSelector(junittests.NamedTests.3€) Success
+junittests.Suites$LocalTests$1 TestSelector(junittests.Suites$LocalTests$1) Failure: Cannot find junittests.Suites$LocalTests$1$scalajs$junit$bootstrapper$
+junittests.Holder$LocalTests$2 TestSelector(junittests.Holder$LocalTests$2) Failure: Cannot find junittests.Holder$LocalTests$2$scalajs$junit$bootstrapper$
 done

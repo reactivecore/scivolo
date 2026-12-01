@@ -90,6 +90,15 @@ object Suites {
   }
 }
 
+class Holder {
+  def make(): Any = {
+    class LocalTests {
+      @Test def inClass(): Unit = ()
+    }
+    new LocalTests
+  }
+}
+
 class NoTests {
   def helper(): Int = 1
 }
@@ -133,7 +142,8 @@ object Runner {
     val runner = framework.runner(Array("-n"), Array(), null)
     val classes = List("PassingTests", "FailingTests", "ThrowingTests", "ExpectingTests", "MissingTests", "TimedTests", "AsyncTests",
       "IgnoredTests", "InheritedTests", "OverridingTests", "OverloadingTests", "Suites$NestedTests",
-      "Suites$Deeper$DeepTests", "MixedTests", "NamedTests")
+      "Suites$Deeper$DeepTests", "MixedTests", "NamedTests",
+      "Suites$LocalTests$1", "Holder$LocalTests$2")
     println(Operators./)
     val defs = classes.map(c => new TaskDef(s"junittests.$c", fingerprint, false, Array(new SuiteSelector)))
     run(runner.tasks(defs.toArray).toList)
