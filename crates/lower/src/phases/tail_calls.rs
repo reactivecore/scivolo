@@ -52,6 +52,9 @@ impl TailCalls {
 
     /// Rewrites the tail calls under `t`, in tail position if `tail`.
     pub fn walk(&mut self, l: &mut Lower, t: TNodeId, tail: bool) {
+        if self.is_parameterless_call(l, t) {
+            return self.apply(l, t, tail);
+        }
         match *l.tpd.tree(t) {
             Tree::Apply { fun, args } if is_boolean_op(l, fun) => {
                 self.walk(l, fun, false);
@@ -149,7 +152,11 @@ impl TailCalls {
             l.report_error(l.tpd.span(t), format!("Cannot rewrite recursive call: {reason}"));
         }
         if !recursive || !tail {
-            self.walk(l, fun, false);
+            match (recursive, prefix) {
+                (false, _) => self.walk(l, fun, false),
+                (true, Some(q)) => self.walk(l, q, false),
+                (true, None) => {}
+            }
             return;
         }
         self.found = true;
@@ -197,6 +204,24 @@ impl TailCalls {
             new = l.positioned(block);
         }
         l.copy_node(t, new);
+    }
+
+    /// Whether `t` calls the method, which has no parameter clause, as `go` in `def go: A` (an
+    /// application with no arguments once erased, as dotty's `TailRec` sees it).
+    fn is_parameterless_call(&self, l: &mut Lower, t: TNodeId) -> bool {
+        if !matches!(l.tpd.tree(t), Tree::Ident { .. } | Tree::Select { .. } | Tree::TypeApply { .. }) {
+            return false;
+        }
+        let mut fun = t;
+        while let Tree::TypeApply { fun: f, .. } = *l.tpd.tree(fun) {
+            fun = f;
+        }
+        if l.tpd.sym(fun) != Some(self.method) {
+            return false;
+        }
+        let info = l.u.info(self.method);
+        let info = l.u.poly(info).map_or(info, |p| p.result);
+        l.u.method(info).is_none()
     }
 
     /// Whether receiver `q` is `this` of the method's class; a reference to an object is not, as
