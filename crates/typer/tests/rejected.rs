@@ -692,6 +692,23 @@ def use(x: P[L, Int] & P[R, Int]) = g((y: P[L, Int]) => (), (y: P[? <: R, Int]) 
 }
 
 #[test]
+fn mismatches_with_open_type_variables_refuse_the_call_instead_of_a_view() {
+    let program = "import scala.language.implicitConversions
+trait Template[+T <: Template[T]]:
+  type Clone <: T { type Clone = Template.this.Clone }
+  val self: Clone
+class A:
+  def eat[F <: Template[F]](food: F): String = \"template\"
+class B:
+  def eat(food: Any): String = \"any\"
+given Conversion[A, B] = _ => B()
+val food: Template[?] = null
+def test = A().eat(food.self)
+";
+    check(&[(program, "adaptation dotty may make")], &[]);
+}
+
+#[test]
 fn alternatives_narrowing_a_method_type_parameter_unrelatedly_keep_no_gadt_bound() {
     let program = "trait A
 trait B extends A
@@ -2408,7 +2425,7 @@ fn bounds_propagated_too_deeply_are_refused() {
                      class Bar:\n  def apply(a: Int, k: Int) = \"bar\"\nimplicit def toBar(f: Foo): Bar = new Bar\n\
                      object T:\n  val foo = new Foo\n  val r = foo(1, 2)\n"
                 ),
-                error,
+                "unsupported adaptation dotty may make",
             ),
         ],
         &[
