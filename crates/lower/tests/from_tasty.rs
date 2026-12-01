@@ -64,6 +64,7 @@ const ACCEPTED: &[(&str, &[Mask])] = &[
     ("macrolib.TypeIdentity", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.TypePatterns", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.TypeShapes", &[Mask::FreshNumbers, Mask::Columns]),
+    ("macrolib.Universal", &[Mask::Columns]),
     ("macrolib.Warnings", &[Mask::Columns]),
     ("macrolib.labelled", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.traced", &[Mask::FreshNumbers, Mask::Columns]),
