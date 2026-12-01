@@ -61,7 +61,8 @@ impl Typer<'_> {
     /// wildcards, a numeric constant converts, or a base class inherits a class of `pt` twice.
     pub fn mismatch_uncertain(&mut self, tree: TNodeId, pt: TypeId) -> bool {
         let found = self.tpd.tpe(tree);
-        if self.has_open_vars(pt) {
+        let parts = self.type_parts(pt);
+        if parts.into_iter().any(|p| matches!(self.u.ty(p), Type::Var(_))) {
             let approximated = self.types().wild_approx(pt);
             if self.types().frozen_conforms(found, approximated) {
                 return true;
@@ -71,11 +72,6 @@ impl Typer<'_> {
         let null_found = self.u.class_symbol(widened) == Some(self.u.defn().null);
         let viewable = !null_found && self.u.stuck_case(pt).is_none();
         viewable && (self.inherits_twice(widened, pt) || self.constant_converts(tree, found, pt))
-    }
-
-    fn has_open_vars(&mut self, t: TypeId) -> bool {
-        let parts = self.type_parts(t);
-        parts.into_iter().any(|p| matches!(self.u.ty(p), Type::Var(_)))
     }
 
     /// The found and required types as dotty's message shows them, or as `show_user` shows them
