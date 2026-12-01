@@ -511,6 +511,16 @@ fn an_inlined_nested_type_pattern_is_read() {
     assert!(out.as_deref().is_none_or(|o| o == "two heads\n"), "{out:?}");
 }
 
+/// The inline implicit `maker` that package object `macrolib.pkgauto` inherits, found through an
+/// import of the package, runs with the package object as its trait's `this`: `named x`, as
+/// dotty's (#540).
+#[test]
+fn an_inline_implicit_of_a_package_object_runs_on_the_object() {
+    let expr = "{ import macrolib.pkgauto.*; summon[macrolib.Maker].make() }";
+    let out = run_inlined("macros-jvm.jar", "package-object-this", expr);
+    assert!(out.as_deref().is_none_or(|o| o == "named x\n"), "{out:?}");
+}
+
 /// `legacy331.Patterns.probe` of tests/macros/lib/legacy331.jar, built by Scala 3.3.1, matches the
 /// infix quote pattern `'[t *: ts]`, whose type variables Scala 3.3.1 lists in another order than
 /// the shape defines them: dotty's output (#529).
