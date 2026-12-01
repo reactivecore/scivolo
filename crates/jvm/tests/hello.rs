@@ -495,6 +495,13 @@ fn a_macro_lists_the_overridden_symbols() {
     assert!(out.as_deref().is_none_or(|o| o == "RunB,RunA\n"), "{out:?}");
 }
 
+/// `macrolib.Universal.annotationCount` counts the annotations of `Object` and `Any`: 0, as dotty's.
+#[test]
+fn a_macro_reads_the_annotations_of_object() {
+    let out = run_inlined("macros-jvm.jar", "object-annotations", "macrolib.Universal.annotationCount");
+    assert!(out.as_deref().is_none_or(|o| o == "0\n"), "{out:?}");
+}
+
 /// `legacy331.Patterns.probe` of tests/macros/lib/legacy331.jar, built by Scala 3.3.1, matches the
 /// infix quote pattern `'[t *: ts]`, whose type variables Scala 3.3.1 lists in another order than
 /// the shape defines them: dotty's output (#529).

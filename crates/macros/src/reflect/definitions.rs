@@ -11,7 +11,7 @@ use typer::tpd::{TNodeId, Tree as T};
 
 impl Host {
     /// The annotations of `s`, those of class `cls` if given; a member of a Java source has those
-    /// the typer kept.
+    /// the typer kept; `Any` and `Object` have none.
     pub fn annotations(&mut self, s: SymbolId, cls: Option<SymbolId>) -> Fallible<Vec<TNodeId>> {
         let java = self.u.is_java_defined(s).then(|| self.typer.annotations.get(&s).cloned()).flatten();
         let mut trees = match (java, self.definition(s)) {
@@ -21,10 +21,12 @@ impl Host {
                 typer::unpickle::annotations(&mut self.u, &mut self.tpd, &mut self.names, s)?
             }
             (None, None) => {
-                let owner = self.u.symbol(s).owner.map(|o| self.u.full_name(o));
-                let universal = matches!(owner.as_deref(), Some("java.lang.Object" | "scala.Any"));
+                let d = self.u.defn();
+                let universal = |c: Option<SymbolId>| c.is_some_and(|c| [d.any, d.object].contains(&c));
+                let owner = self.u.symbol(s).owner;
                 return match cls {
-                    Some(_) if universal => Ok(Vec::new()),
+                    _ if universal(Some(s)) => Ok(Vec::new()),
+                    Some(_) if universal(owner) => Ok(Vec::new()),
                     _ => Err("the annotations of a symbol defined outside the unit"),
                 };
             }
