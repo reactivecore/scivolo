@@ -6,15 +6,17 @@ use tasty::{NameId, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
     /// Completes the pending members of the classes in `tpe` that refinements in `pt` name,
-    /// also inside type arguments and aliases, as `ThisName` of `LambdaParam` in
+    /// also inside type arguments and aliases, each refinement of an alias of `A { type M; type
+    /// N }`, as `ThisName` of `LambdaParam` in
     /// `List[LambdaParam] <: List[ParamInfo { type ThisName = TypeName }]` (dotty completes a
     /// member on its first lookup); whether it completed one.
     pub fn completed_refined_members(&mut self, tpe: TypeId, pt: TypeId) -> bool {
         let mut names: Vec<NameId> = Vec::new();
         self.u.map_type(pt, &mut |u, part| {
-            let dealiased = u.dealias(part);
-            if let Type::Refined(_, n, _) = *u.ty(dealiased) {
+            let mut r = u.dealias(part);
+            while let Type::Refined(parent, n, _) = *u.ty(r) {
                 names.push(n);
+                r = u.dealias(parent);
             }
             None
         });
