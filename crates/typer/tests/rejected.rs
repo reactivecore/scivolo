@@ -1227,7 +1227,25 @@ object M {
   def ref[K0 <: Key](key: K0)(r: Ref[key.Protocol]): Platform.Service[key.type] = r
 }
 ";
-    check(&[], &[aux]);
+    let later = "object S {
+  type Service[K <: Key] = Platform.Service[K]
+  def rm(m: MultiMap[Key, Service], key: Key, r: Ref[?]): MultiMap[Key, Service] =
+    m.removed(key.asKey)(r.asInstanceOf[Ref[key.Protocol]])
+}
+class MultiMap[T <: AnyRef, K[_ <: T]](val size: Int) {
+  def removed(key: T)(value: K[key.type]): MultiMap[T, K] = new MultiMap[T, K](size - 1)
+}
+object Platform {
+  type Aux[P] = Key { type Protocol = P }
+  type Service[K <: Aux[_]] = K match {
+    case Aux[t] => Ref[t]
+  }
+}
+abstract class Key { type Protocol; def asKey: SKey[Protocol] }
+final class Ref[-T](val name: String)
+abstract class SKey[T] extends Key { type Protocol = T; def asKey: SKey[T] = this }
+";
+    check(&[], &[aux, later]);
 }
 
 #[test]
