@@ -60,6 +60,13 @@ fn type_checks_fail_on_a_given_whose_not_given_argument_is_given() {
     refuses("typecheckerrorsnotgiven", code, "typeCheckErrors of code with errors it cannot list");
 }
 
+/// `typeChecks` is false where the givens of the implicit scope have type arguments of bounded
+/// type parameters whose bounds the searched type argument does not conform to.
+#[test]
+fn type_checks_fail_where_bounded_type_parameters_cannot_supply() {
+    runs_on_the_jvm("typechecksboundedparams", "typechecksboundedparams");
+}
+
 /// `Printer.TreeShortCode` shows types without their prefixes, `TreeCode` with them.
 #[test]
 fn tree_short_code_shows_types_without_prefixes() {
