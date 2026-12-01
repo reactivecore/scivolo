@@ -1,5 +1,5 @@
-//! `scivolo-js --link` linking tests/programs/moderate in both modes and tests/js/jsmodule as
-//! CommonJS and ES modules, and scala-cli `--js`
+//! `scivolo-js --link` linking tests/programs/moderate in both modes, tests/js/users/paramforwarding
+//! and tests/js/jsmodule as CommonJS and ES modules, and scala-cli `--js`
 //! compiling tests/jvm/tastylib/user.scala against scivolo-js's output of its library.
 
 use std::path::{Path, PathBuf};
@@ -81,6 +81,19 @@ fn a_junit_program_links_with_its_classpath() {
     }
     let out = compile(&args, &[JUNIT], "link-junit");
     assert_prints(&out, "main.js", JUNIT_CHECK);
+}
+
+/// A program whose JS classes pass a parameter on to a JS superclass's `val`, which dotty's
+/// output fails on at run time (docs/conformance.md, Upstream bugs to report, 56).
+const PARAM_FORWARDING: &str = "tests/js/users/paramforwarding.scala";
+
+#[test]
+fn js_classes_keep_parameters_passed_to_their_superclass() {
+    if !can_link(&[]) {
+        return;
+    }
+    let out = compile(&["--link", "fast"], &[PARAM_FORWARDING], "link-paramforwarding");
+    assert_prints(&out, "main.js", "tests/js/users/paramforwarding.check");
 }
 
 #[test]

@@ -1437,11 +1437,14 @@ the release binaries, run from the repository root:
     - **Expected**: `abab`.
     - **Observed**: `UndefinedBehaviorError: java.lang.ClassCastException: undefined cannot be
       cast to java.lang.Integer`.
-56. **A JS class passing its parameter on to a local or inner JS parent fails at run time**
-    (dotty 3.9.0, Scala.js 1.22.0).
-    - `class LocalSub(c: Int) extends Local(c)` with `class Local(val c: Int) extends js.Object`:
-      dotty forwards `c` to the parent's `c`; `scivolo-js` fails at run time too, otherwise
-      (#541).
+56. **A JS class passing its parameter on to a JS parent's `val` fails at run time** (dotty
+    3.9.0 `ParamForwarding`, Scala.js linker 1.22.0 and 1.23.0).
+    - `class C(a: Int) extends P(a)` with `class P(val a: Int) extends js.Object`: dotty reads
+      `a` as `super(constructorOf[P])::this["a"]`, a JS super property, which JS does not find
+      on `P`'s prototype (the field is on the instance); the linker's `$resolveSuperRef` then
+      calls `Object.getPrototyeOf` (sic), `TypeError: getPrototypeOf is not a function`. A local
+      or inner parent fails earlier, as below. `scivolo-js` keeps the parameter's field in JS
+      classes and prints the expected output (#541, case 3; `tests/js/users/paramforwarding`).
     - **Reproduce**: `scala-cli --power run -S 3.9.0 --js --js-version 1.22.0 --server=false bug.scala`
 
       ```scala
