@@ -477,9 +477,10 @@ jvm-cp cp_files +files:
     rm -rf tmp/jvm-cp
     target/release/scivolo-jvm "${args[@]}" -d tmp/jvm-cp "$@"
 
-# Compile tests/from-tasty-libs with scivolo-jvm against the JVM-only jars of play-json 3.0.6
-# (coursier), its macros lowered from TASTy in a fresh cache, and run each on
-# `java -Xverify:all` against what dotty prints. Needs the network on first use. Not in `ci`.
+# Compile tests/from-tasty-libs with scivolo-jvm against the JVM-only jars of play-json 3.0.6,
+# upickle 4.4.3 and slick 3.6.1 (coursier), their macros lowered from TASTy in a fresh cache, and
+# run each on `java -Xverify:all` against what dotty prints. Needs the network on first use. Not
+# in `ci`.
 from-tasty-libs:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -489,7 +490,7 @@ from-tasty-libs:
     status=0
     check() {
         local name=$1 main=$2 dep=$3 expected=$4
-        local cp; cp=$(coursier fetch -q "$dep" | paste -sd: -)
+        local cp; cp=$(coursier fetch -q $dep | paste -sd: -)
         local args=(); for j in ${cp//:/ }; do args+=(--cp "$j"); done
         local start; start=$(date +%s)
         target/release/scivolo-jvm "${args[@]}" -d "tmp/from-tasty-libs/$name" "tests/from-tasty-libs/$name.scala"
@@ -499,6 +500,10 @@ from-tasty-libs:
     }
     check json jsonMain org.playframework:play-json_3:3.0.6 '{"a":1,"b":"x"}'
     check jsonoption optionalMain org.playframework:play-json_3:3.0.6 '{"a":1,"b":"x"}\n{"a":2}'
+    check upickle UpickleMain com.lihaoyi:upickle_3:4.4.3 \
+        '{"name":"Ann","age":30,"addresses":[{"city":"Berlin","zip":"10115"},{"city":"Rome","zip":null}]}\ntrue\n[{"$type":"Circle","r":1.5},{"$type":"Rect","w":1,"h":2}]\nMap(a -> List(1, 2), b -> List())\n65'
+    check slick SlickMain 'com.typesafe.slick:slick_3:3.6.1 com.h2database:h2:2.3.232 org.slf4j:slf4j-nop:2.0.17' \
+        'Vector((French,0), (Colombian,3))'
     echo "cache: $(du -sh "$SCIVOLO_CACHE/tasty-nir" | cut -f1)"
     exit $status
 
