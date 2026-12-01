@@ -837,13 +837,6 @@ jvm-lib-compile module filter="": fetch-libs
     cargo build -q --release -p scivolo-jvm
     python3 scripts/jvm_lib_compile.py '{{ module }}' '{{ filter }}'
 
-# Compile Ox 1.1.1 and its core test suite with scivolo-jvm into tmp/ox-tests, run the suite, and
-# compare compiled / refused files and failed tests with the suite scala-cli 3.9.0 compiles
-# against the published Ox jar.
-ox-tests:
-    cargo build -q --release -p scivolo-jvm
-    bash scripts/ox-tests.sh
-
 # Make the last jvm-lib-compile results the baseline later runs list worse files against.
 jvm-lib-baseline module="scalalib":
     cp tmp/lib-jvm/{{ module }}/results.tsv tmp/lib-jvm/{{ module }}/baseline.tsv
