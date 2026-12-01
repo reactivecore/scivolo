@@ -77,6 +77,8 @@ pub struct Host {
     pub class_term_refs: std::collections::HashMap<u32, SymbolId>,
     /// The spans of the type trees of the type arguments and type quotes, by number.
     pub type_spans: std::collections::HashMap<u32, Span>,
+    /// The constructor companions made for member classes: object and object's class.
+    pub constructor_companions: std::collections::HashMap<SymbolId, [SymbolId; 2]>,
 }
 
 impl Host {
@@ -110,6 +112,7 @@ impl Host {
             package_paths: Default::default(),
             class_term_refs: Default::default(),
             type_spans: Default::default(),
+            constructor_companions: Default::default(),
         }
     }
 
