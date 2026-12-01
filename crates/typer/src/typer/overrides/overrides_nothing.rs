@@ -38,9 +38,10 @@ impl OverrideChecks {
             });
         }
         let named: Vec<SymbolId> = bases.iter().flat_map(|&b| overridable(t.u, b, &name)).collect();
+        let site = self.matching_site(t);
         let nothing = named.into_iter().all(|m| {
             t.complete(m);
-            !t.same_member(self.site, d, m) || incompatible_repeated_param(t, d, m)
+            !t.same_member(site, d, m) || incompatible_repeated_param(t, d, m)
         });
         nothing && !(name == nme::GET_CLASS && is_primitive_value_class(t.u, self.cls))
     }
