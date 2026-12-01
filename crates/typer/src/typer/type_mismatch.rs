@@ -42,7 +42,7 @@ impl Typer<'_> {
             || viewable && self.inherits_twice(widened, pt)
             || viewable && self.constant_converts(tree, found, pt)
             || !null_found && self.view_may_apply(widened, pt, ctx)
-            || !self.certain_context(span, ctx)
+            || !self.certain_mismatch_context(span, ctx, Some(widened))
         {
             return None;
         }

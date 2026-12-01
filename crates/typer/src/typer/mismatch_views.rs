@@ -79,7 +79,9 @@ impl Typer<'_> {
     }
 
     /// Tells whether an implicit in the unit, the implicit scope of `from` or `to`, or an object
-    /// dotty's import suggestions search may convert `from`, by one of its `found_classes`, to `to`.
+    /// dotty's import suggestions search may convert `from`, by one of its `found_classes`, to `to`;
+    /// in the code of `typeChecks`, whose messages are dropped, an implicit of `ctx` or of those
+    /// implicit scopes.
     pub fn view_may_apply(&mut self, from: TypeId, to: TypeId, ctx: Ctx) -> bool {
         let Some(classes) = self.found_classes(from) else { return true };
         let goal = Goal::Conform(to);
@@ -87,6 +89,11 @@ impl Typer<'_> {
             return true;
         };
         scope.extend(to_scope);
+        if self.checked_code.is_some() {
+            let Ok(visible) = self.contextual_implicits(ctx, &mut |_, _| true) else { return true };
+            scope.extend(visible.into_iter().flatten());
+            return classes.into_iter().any(|q| scope.iter().any(|c| self.may_view(c.sym, q, goal)));
+        }
         if self.script_may_supply(None) {
             return true;
         }

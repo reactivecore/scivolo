@@ -1,28 +1,35 @@
 //! Whether dotty types a tree with the expected type the typer adapts it to and reports a mismatch
 //! with no retry: the trees from the unit's or `typeChecks` code's root down to it are definitions,
 //! right-hand sides, blocks, branches, closure bodies, assignments to a variable by its name, or
-//! arguments of a method neither overloaded nor polymorphic whose qualifier no view may convert.
+//! arguments of a call `certain_arg` accepts.
 
 use super::Typer;
 use crate::ctx::Ctx;
 use names::nme;
 use syntax::ast::{Ast, List, NodeId, Span, Tree};
 use tasty::tags::MUTABLE;
-use tasty::{Binding, Kind, SymbolId, Type, TypeId};
+use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
     /// Whether the tree at `span`, typed in `ctx`, is where dotty types it with the same expected
     /// type and reports a mismatch; the trees at `span` lie on one path.
     pub fn certain_context(&mut self, span: Span, ctx: Ctx) -> bool {
+        self.certain_mismatch_context(span, ctx, None)
+    }
+
+    /// Whether `certain_context` holds for the tree at `span`, or, given its type `found`, dotty
+    /// reports a mismatch there too where it types the tree with an expected type that differs
+    /// from the typer's only in type arguments.
+    pub fn certain_mismatch_context(&mut self, span: Span, ctx: Ctx, found: Option<TypeId>) -> bool {
         let Some((root, path)) = self.mismatch_path(span) else { return false };
         self.u.symbol(ctx.owner).name != nme::CONSTRUCTOR
             && path.iter().filter(|&&n| has_span(self.ast, n, span)).count()
                 == count_spans(self.ast, root, span)
-            && path.windows(2).all(|w| self.certain_edge(w[0], w[1], ctx))
+            && path.windows(2).all(|w| self.certain_edge(w[0], w[1], ctx, found))
     }
 
     /// Whether dotty types child `child` of `parent` with the expected type the typer does.
-    fn certain_edge(&mut self, parent: NodeId, child: NodeId, ctx: Ctx) -> bool {
+    fn certain_edge(&mut self, parent: NodeId, child: NodeId, ctx: Ctx, found: Option<TypeId>) -> bool {
         let in_list = |t: &Self, l: List| t.ast.items(l).contains(&child);
         match self.ast.tree(parent).clone() {
             Tree::PackageDef { stats, .. } | Tree::Block { stats, expr: None } => in_list(self, stats),
@@ -52,11 +59,7 @@ impl Typer<'_> {
             }
             Tree::Assign { lhs, rhs } => rhs == child && self.is_var(lhs, ctx),
             Tree::Apply { fun, args } => {
-                let plain =
-                    |a: &NodeId| !matches!(self.ast.tree(*a), Tree::NamedArg { .. } | Tree::Typed { .. });
-                in_list(self, args)
-                    && self.ast.items(args).iter().all(plain)
-                    && self.plain_callee(fun, args, ctx)
+                in_list(self, args) && self.certain_arg(fun, args, child, found, ctx)
             }
             _ => false,
         }
@@ -71,20 +74,27 @@ impl Typer<'_> {
         sym.kind == Kind::Val && sym.flags.has(MUTABLE) && self.type_is_settled(s)
     }
 
-    /// Whether `fun` applied to `args` calls a method of one parameter list that dotty finds as
-    /// the only alternative and no view on its qualifier may replace: a method, an object's
-    /// method or `apply`, or a class's constructor.
-    fn plain_callee(&mut self, fun: NodeId, args: List, ctx: Ctx) -> bool {
-        let arity = self.ast.items(args).len();
+    /// Whether `fun` applied to the argument lists `lists` calls a method that `accepts` and dotty
+    /// finds as the only alternative and, if dotty retries a failed call with a view on the
+    /// qualifier (`retried`), no view may replace: a method, an object's method or `apply`, or,
+    /// applied to one list, a class's constructor.
+    pub fn plain_callee(
+        &mut self,
+        fun: NodeId,
+        lists: &[List],
+        retried: bool,
+        ctx: Ctx,
+        accepts: &mut dyn FnMut(&mut Self, SymbolId) -> bool,
+    ) -> bool {
         let (owner, name) = match *self.ast.tree(fun) {
             Tree::Ident { name } => {
                 let text = self.text(name.name).to_owned();
-                if self.defined_in(args, &text) {
+                if self.defined_in(lists, &text) {
                     return false;
                 }
                 let Some(s) = self.only_ref(&text, false, ctx) else { return false };
                 if self.u.symbol(s).kind == Kind::Def {
-                    return self.is_monomorphic(s, arity);
+                    return accepts(self, s);
                 }
                 (s, nme::APPLY.to_owned())
             }
@@ -93,14 +103,15 @@ impl Typer<'_> {
                 match *self.ast.tree(qualifier) {
                     Tree::Ident { name: q } => {
                         let q = self.text(q.name).to_owned();
-                        if self.defined_in(args, &q) {
+                        if self.defined_in(lists, &q) {
                             return false;
                         }
                         let Some(s) = self.only_ref(&q, false, ctx) else { return false };
                         (s, text)
                     }
                     Tree::New { tpt } if text == nme::CONSTRUCTOR => {
-                        return self.plain_constructor(tpt, arity, ctx);
+                        let &[args] = lists else { return false };
+                        return self.plain_constructor(tpt, self.ast.items(args).len(), ctx);
                     }
                     _ => return false,
                 }
@@ -109,10 +120,10 @@ impl Typer<'_> {
         };
         let Some((class, site)) = self.callee_site(owner) else { return false };
         match self.class_members(class, &name)[..] {
-            [m] if self.in_checked_code(fun) => {
-                self.is_monomorphic(m, arity) && !self.may_extend_or_view((class, site), &name, ctx)
-            }
-            [m] => self.is_monomorphic(m, arity) && !self.may_supply((class, site), &name, ctx),
+            [m] if !accepts(self, m) => false,
+            [_] if !retried => true,
+            [_] if self.in_checked_code(fun) => !self.may_extend_or_view((class, site), &name, ctx),
+            [_] => !self.may_supply((class, site), &name, ctx),
             _ => false,
         }
     }
@@ -150,21 +161,8 @@ impl Typer<'_> {
         (self.class_members(class, name).len() == 1).then_some(s)
     }
 
-    /// Whether method `m` takes `arity` parameters, none repeated, in one explicit parameter list
-    /// and no type parameters.
-    fn is_monomorphic(&mut self, m: SymbolId, arity: usize) -> bool {
-        self.complete(m);
-        let info = self.u.info(m);
-        let Some(Binding { params, result, implicit: false, .. }) = self.u.method(info) else {
-            return false;
-        };
-        let params: Vec<TypeId> = params.iter().map(|&(_, p)| p).collect();
-        let curried = matches!(self.u.ty(result), Type::Method { .. } | Type::Poly { .. });
-        params.len() == arity && !curried && params.into_iter().all(|p| self.repeated_elem(p).is_none())
-    }
-
-    /// Whether a definition or parameter under the trees of `args` is named `name`.
-    fn defined_in(&self, args: List, name: &str) -> bool {
+    /// Whether a definition or parameter under the trees of `lists` is named `name`.
+    fn defined_in(&self, lists: &[List], name: &str) -> bool {
         let defines = |ast: &Ast, n: NodeId| match *ast.tree(n) {
             Tree::ValDef { name: d, .. }
             | Tree::DefDef { name: d, .. }
@@ -172,7 +170,7 @@ impl Typer<'_> {
             | Tree::ModuleDef { name: d, .. } => self.text(d.name) == name,
             _ => false,
         };
-        self.ast.items(args).iter().any(|&a| self.ast.exists_subtree(a, &defines))
+        lists.iter().flat_map(|&l| self.ast.items(l)).any(|&a| self.ast.exists_subtree(a, &defines))
     }
 }
 
