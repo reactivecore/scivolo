@@ -67,6 +67,24 @@ fn type_checks_fail_where_bounded_type_parameters_cannot_supply() {
     runs_on_the_jvm("typechecksboundedparams", "typechecksboundedparams");
 }
 
+/// The implicit scope of a class nested in a trait, seen through an object read from TASTy,
+/// holds its companion's implicits.
+#[test]
+fn implicits_of_an_inner_companion_through_an_object_of_tasty_are_found() {
+    let lib = "package phlib\ntrait Wr[A] { def name: String }\ntrait Macros {\n  final class Placeholder\n  \
+               object Placeholder {\n    implicit object W extends Wr[Placeholder] { def name = \"placeholder\" }\n  \
+               }\n}\nobject Js extends Macros\nobject Lib {\n  def ph: Js.Placeholder = new Js.Placeholder\n}\n";
+    let use_ = "import phlib.*\nobject Use {\n  def need[A](a: A)(using w: Wr[A]): String = w.name\n  \
+                def main(args: Array[String]): Unit = println(need(Lib.ph))\n}\n";
+    let sources = written("innercompanion-src", &[("Ph.scala", lib), ("Use.scala", use_)]);
+    let (lib_out, compiled) = compile("innercompanion-lib", &sources[0]);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+    command.arg("--cp").arg(&lib_out);
+    let (_, compiled) = compile_against("innercompanion", &sources[1..], command);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+}
+
 /// `Printer.TreeShortCode` shows types without their prefixes, `TreeCode` with them.
 #[test]
 fn tree_short_code_shows_types_without_prefixes() {
