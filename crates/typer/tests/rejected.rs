@@ -2509,5 +2509,17 @@ def eat[F <: Template[F]](food: F): F = food.self.self
 val food: Template[?] = ???\n";
     let inferred = format!("{defs}def test = eat(food.self)\n");
     let declared = format!("{defs}def test: Any = eat(food.self)\n");
-    check(&[(&inferred, "unsupported fully defined type with cyclic aliases")], &[&declared]);
+    check(&[(&inferred, "unsupported type with cyclic wildcard parameter aliases")], &[&declared]);
+}
+
+#[test]
+fn overloads_with_an_argument_of_cyclic_wildcard_param_aliases_are_refused() {
+    let defs = "class FCov[+T <: Comparable[T]](val t: T):
+  def get: T = t
+def cmp[C <: Comparable[C]](c: C): String = \"cmp\"
+def cmp(c: Any): String = \"any\"
+val fc: FCov[?] = FCov(\"x\")\n";
+    let cyclic = format!("{defs}def test = cmp(fc.get)\n");
+    let acyclic = format!("{defs}def test = cmp(fc.t: Any)\n");
+    check(&[(&cyclic, "unsupported type with cyclic wildcard parameter aliases")], &[&acyclic]);
 }

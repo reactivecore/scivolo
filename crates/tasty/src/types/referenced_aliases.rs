@@ -15,7 +15,7 @@ const MAX_NESTED_ALIASES: u32 = 64;
 const MAX_ALIAS_WALK: usize = 256;
 
 /// The refusal of a type `acyclic_aliases` finds cyclic.
-pub const CYCLIC_ALIASES: &str = "fully defined type with cyclic aliases";
+pub const CYCLIC_ALIASES: &str = "type with cyclic wildcard parameter aliases";
 
 /// The refusal of a unit in which `referenced_alias` refused to follow an alias.
 pub const ALIASES_TOO_DEEP: &str = "type member aliases cyclic through paths";
