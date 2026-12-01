@@ -5,7 +5,7 @@ use super::super::{Kind, SymbolId, Universe};
 use super::class::{Owners, member};
 use super::signatures::{Sig, bounded_by_object};
 use super::{annotation, classpath};
-use crate::tags::OBJECT;
+use crate::tags::{OBJECT, PRIVATE, PRIVATEqualified};
 use crate::types::Type;
 use classfile::{ACC_ANNOTATION, ACC_PRIVATE, ACC_PROTECTED, ACC_PUBLIC, ACC_STATIC, ClassInfo, MemberInfo};
 use names::nme;
@@ -134,11 +134,12 @@ impl Universe {
         found
     }
 
-    /// Determines whether `c` is a top-level `java.*` or `javax.*` class (or object's class) of
-    /// the library that the JDK's class files lack, as JDK 17's lack javalib's
-    /// `SequencedCollection`. False without a readable JDK.
+    /// Determines whether `c` is a public top-level `java.*` or `javax.*` class (or object's class)
+    /// of the library the JDK lacks, as JDK 17 `SequencedCollection`; false without a readable JDK.
     pub fn jdk_lacks_class(&mut self, c: SymbolId) -> bool {
-        let top_level = self.symbol(c).owner.is_some_and(|o| self.symbol(o).kind == Kind::Package);
+        let s = self.symbol(c);
+        let public = !s.flags.has(PRIVATE) && !s.flags.has(PRIVATEqualified);
+        let top_level = public && s.owner.is_some_and(|o| self.symbol(o).kind == Kind::Package);
         let Some(name) = self.jdk_internal_name(c).filter(|_| top_level) else { return false };
         self.with_jdk(|jdk| jdk.is_readable() && !jdk.has_class(&name)).unwrap_or_default()
     }
