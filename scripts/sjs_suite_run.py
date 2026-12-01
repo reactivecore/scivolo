@@ -52,6 +52,8 @@ CLASS_TIMEOUT = int(os.environ.get("SCIVOLO_TIMEOUT", "120"))
 # Characters kept of an error in a row.
 DETAIL_LENGTH = 300
 FAILED = {"Error", "Failure"}
+# An IR checker's error, `<source URI>(<line>:<column>:<tree>): <message>`; group 1 the URI.
+IR_CHECK_ERROR = re.compile(r"(\S+)\(\d+:\d+:\w*\): ")
 
 
 def first_line(s):
@@ -85,7 +87,7 @@ def link(linker, inputs, js, classes, out):
             return left_out, None
         if code is None:
             return left_out, "link timeout"
-        blamed = blame(err, set(classes) - set(left_out))
+        blamed = blame(err, set(classes) - set(left_out), out)
         if not blamed:
             return left_out, first_line(err)
         for c, why in blamed.items():
@@ -94,18 +96,32 @@ def link(linker, inputs, js, classes, out):
     return left_out, "too many link rounds"
 
 
-def blame(err, classes):
-    """The test classes `err`'s errors are reached from, each with its first error."""
-    blamed, error = {}, None
+def blame(err, classes, out):
+    """The test classes `err`'s errors are reached from, or for an IR checker's error compiled
+    from its source file in `out`, each with its first error."""
+    blamed, error, irs = {}, None, {}
     for line in err.splitlines():
         text = re.sub(r"^\[\w+\]\s?", "", line)
         if not text.startswith(" "):
             error = text.strip()
+            if checked := IR_CHECK_ERROR.match(error):
+                for c in compiled_from(checked[1], classes, out, irs):
+                    blamed.setdefault(c, error)
             continue
         for c in classes:
             if c not in blamed and re.search(rf"(?<![\w$.]){re.escape(c)}(?:[.$(]|{re.escape(BOOTSTRAPPER)})", text):
                 blamed[c] = error
     return blamed
+
+
+def compiled_from(uri, classes, out, irs):
+    """The classes of `classes` whose IR in `out` has positions in source `uri`; `irs` caches
+    each class's IR."""
+    for c in classes:
+        if c not in irs:
+            ir = out / (c.replace(".", "/") + ".sjsir")
+            irs[c] = ir.read_bytes() if ir.exists() else b""
+    return [c for c in classes if uri.encode() in irs[c]]
 
 
 def run_classes(scripts, classes, work):

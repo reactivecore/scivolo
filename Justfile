@@ -1108,7 +1108,7 @@ release_check := env_var_or_default("SCIVOLO_RELEASE_CHECK", "true")
 
 # Everything a pipeline job runs; the cache it leaves holds only the entries it used. The
 # browser's module is linted, built and tested on Linux only, `check` only when `release_check`.
-ci: target-trim cache-mark fetch-libs fetch-scala-js-ld native-stale gates test-portable
+ci: target-trim cache-mark fetch-libs fetch-scala-js-ld native-stale gates test-portable script-test
     if [ "{{ os() }}" = linux ]; then "{{ just_executable() }}" web-lint web-test; fi
     if [ "{{ release_check }}" = true ]; then "{{ just_executable() }}" check; fi
     "{{ just_executable() }}" cache-prune
@@ -1160,6 +1160,10 @@ ci-lib since="": fetch-libs fetch-scala-native
     cat tmp/lib-link/ci.log
     while read -r f; do failed+=("$f"); done < <(cat tmp/lib-link/failed 2>/dev/null)
     [ ${#failed[@]} -eq 0 ] || { echo "failed: ${failed[*]}" >&2; exit 1; }
+
+# Run the Python scripts' unit tests (scripts/*_test.py).
+script-test:
+    python3 -m unittest discover -s scripts -p '*_test.py'
 
 # The three gates that must pass before every commit.
 gates: fmt-check lint test
