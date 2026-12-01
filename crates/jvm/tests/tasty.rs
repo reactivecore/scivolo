@@ -636,6 +636,26 @@ fn java_enums_read_from_tasty() {
     }
 }
 
+/// The mixin forwarders and fields `Mixed` of tests/jvm/tastylib/mixinannotations/use.scala gets
+/// from a trait read from TASTy keep the Java annotations of its members and their parameters,
+/// split between getter, setter and field by meta-annotation, against our library and against
+/// dotty's (`dotty-lib.jar`, from `scala-cli --power package --library -S 3.9.0` of lib.scala):
+/// dotty prints the same (use.check).
+#[test]
+fn mixin_forwarders_keep_java_annotations_read_from_tasty() {
+    let check = std::fs::read_to_string(root().join("tests/jvm/tastylib/mixinannotations/use.check"));
+    let check = check.expect("use.check");
+    if let Some(out) = lib_and_use_output("mixinannotations") {
+        assert_eq!(out, check);
+    }
+    let out = root().join("tmp/jvm-test/mixinannotations-dotty");
+    let _ = std::fs::remove_dir_all(&out);
+    let lib = root().join("tests/jvm/tastylib/mixinannotations/dotty-lib.jar");
+    if let Some(output) = use_output("mixinannotations", &out, &lib) {
+        assert_eq!(output, check);
+    }
+}
+
 /// Compiles tests/jvm/tastylib/`user`.scala against tests/jvm/tastylib/`jar`.jar into
 /// tmp/jvm-test/`user`; the output of `main` on `java -Xverify:all`, `None` without java.
 fn jar_user_output(jar: &str, user: &str, main: &str) -> Option<String> {

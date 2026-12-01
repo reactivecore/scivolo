@@ -10,6 +10,9 @@ use tasty::defn::{META_TARGETS, NON_BEAN_TARGETS};
 use tasty::tags::{FIELDaccessor, PARAMsetter, SYNTHETIC};
 use tasty::{Kind, Retention, SymbolId};
 
+/// The refusal of Java annotations of a trait member of TASTy whose trees cannot be read.
+const UNREADABLE: &str = "Java annotations of a mixin forwarder of a trait of TASTy not readable on the JVM";
+
 /// The meta-annotation target of fields, `scala.annotation.meta.field`.
 const FIELD: &[&str] = &["field"];
 
@@ -113,10 +116,12 @@ impl Gen<'_, '_> {
         Ok(holders)
     }
 
-    /// Refuses, with what is not supported, the Java annotations a class file keeps of the trait
-    /// member of TASTy, or of its parameters, whose mixin forwarder `sym` is or whose forwarder
-    /// field `sym` is made for.
-    pub fn check_tasty_mixin_annotations(&mut self, sym: SymbolId) -> Result<(), &'static str> {
+    /// Reads the annotation trees of the trait member of TASTy, and of its parameters, whose
+    /// mixin forwarder `sym` is or whose forwarder field `sym` is made for, so that the forwarder
+    /// keeps their Java annotations (dotty's `mkForwarderSym`). Refuses, with what is not
+    /// supported, a member whose kept Java annotations cannot be read or `kept_annotations`
+    /// refuses.
+    pub fn read_tasty_mixin_annotations(&mut self, sym: SymbolId) -> Result<(), &'static str> {
         let accessor = self.l.field_getter(sym).unwrap_or(sym);
         let Some(from) = self.l.mixed_in_from(accessor).filter(|&f| self.l.u.symbol(f).tree.is_some()) else {
             return Ok(());
@@ -126,12 +131,18 @@ impl Gen<'_, '_> {
         holders.push(from);
         for s in holders {
             let classes = self.l.u.tasty_annotations(s);
-            if classes
+            let kept = classes
                 .into_iter()
-                .any(|c| self.l.u.classfile_retention(c).is_some_and(|r| r != Retention::Source))
-            {
-                return Err("Java annotations of a mixin forwarder of a trait of TASTy on the JVM");
+                .any(|c| self.l.u.classfile_retention(c).is_some_and(|r| r != Retention::Source));
+            if !kept || !self.l.tpd.annotations(s).is_empty() {
+                continue;
             }
+            let read = typer::unpickle::annotations(self.l.u, self.l.tpd, self.l.names, s);
+            let Ok(read) = read else { return Err(UNREADABLE) };
+            for annot in read {
+                self.l.tpd.annotate(s, annot);
+            }
+            self.kept_annotations(s)?;
         }
         Ok(())
     }
