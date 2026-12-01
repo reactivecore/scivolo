@@ -141,7 +141,6 @@ fn sig_name(u: &mut Universe, t: TypeId, e: &Erased) -> String {
     }
 }
 
-/// `t` without its refinements.
 /// The element type of array type `t`, through aliases and opaque types (`IArray[C]`).
 fn array_element(u: &mut Universe, t: TypeId) -> Option<TypeId> {
     let t = unrefined(u, t);
@@ -152,6 +151,7 @@ fn array_element(u: &mut Universe, t: TypeId) -> Option<TypeId> {
     }
 }
 
+/// `t` without its refinements.
 fn unrefined(u: &Universe, mut t: TypeId) -> TypeId {
     while let Type::Refined(parent, ..) = *u.ty(t) {
         t = parent;
