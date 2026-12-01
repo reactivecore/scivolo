@@ -1385,3 +1385,13 @@ fn java_output_version_sets_the_class_file_version_and_the_jdk_api() {
     let newer = format!("//> using options -release:{}\nobject Newer\n", release + 1);
     refuses("javaoutputversionnewer", &newer, "release");
 }
+
+#[test]
+fn members_of_javalib_classes_an_older_jdk_lacks_are_not_found() {
+    if java_release().is_none_or(|r| r < 21) {
+        return eprintln!("no java of release 21 or later on the PATH: skipped");
+    }
+    let code = "//> using options -java-output-version 17\n\
+                object First:\n  def f = new java.util.ArrayList[Int]().getFirst()\n";
+    refuses("javaoutputversiongetfirst", code, "member not found");
+}
