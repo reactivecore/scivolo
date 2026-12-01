@@ -2512,7 +2512,7 @@ fn bounds_propagated_too_deeply_are_refused() {
                      class Bar:\n  def apply(a: Int, k: Int) = \"bar\"\nimplicit def toBar(f: Foo): Bar = new Bar\n\
                      object T:\n  val foo = new Foo\n  val r = foo(1, 2)\n"
                 ),
-                "unsupported adaptation dotty may make",
+                error,
             ),
         ],
         &[
