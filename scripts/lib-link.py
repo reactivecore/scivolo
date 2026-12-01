@@ -8,7 +8,7 @@ SINCE, only those changed since and those with a `.check-by-hand`, all if a file
 changed) with Scala Native 0.5.13's scala-native-ld and clang: its committed NIR and, as the whole
 class path, the jars of LINKED that `just lib-jar` wrote into tmp/lib/MODULE (`ours`) or the
 published ones (`published`). Runs the binary without a core dump and compares its output with the `.check` file;
-that of a program with a `.check-by-hand` (written for the VM) and its exit code with the
+that of a program with a `.check-by-hand` (written for the VM) and its exit code (of SCAN_DEPENDENT only the exit code) with the
 binary's linked against the published jars by an earlier `published` run ("by hand" there,
 "unchecked" without that run). A program of UNLINKABLE (in `ours` also UNLINKABLE_OURS) is "unlinkable" if the linker refuses it
 for unreachable symbols, else "not refused". Erases the signal address
@@ -42,6 +42,9 @@ TIMEOUT = 60
 SPURIOUS, LINK_ATTEMPTS = lib.SPURIOUS, lib.LINK_ATTEMPTS
 # The programs whose output shows the address of a signal, which differs between links.
 ADDRESS_ERASED = {"overflow"}
+# The programs whose output depends on what Scala Native's conservative stack scan keeps alive,
+# which differs between links: only their exit code is compared.
+SCAN_DEPENDENT = {"staleslots"}
 # The line of a run log giving the exit code.
 EXIT = "--- exit "
 # Bytes of core file a linked program may write: Linux writes none, also not to a `core_pattern` pipe.
@@ -115,7 +118,10 @@ def link_run(name, jars, workdirs, out):
             return "by hand", f"exit {r.returncode}", retries
         if not published.exists():
             return "unchecked", "no output of `just lib-link published`", retries
-        same = got == published.read_text()
+        expected = published.read_text()
+        if name in SCAN_DEPENDENT:
+            got, expected = got.splitlines()[-1], expected.splitlines()[-1]
+        same = got == expected
         return ("passed", "", retries) if same else ("wrong output", "unlike the published jars'", retries)
     if r.returncode != 0:
         return "crashed", f"exit {r.returncode}", retries
