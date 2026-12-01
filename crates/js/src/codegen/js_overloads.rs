@@ -3,9 +3,10 @@
 //! The dispatch of a JS method to the overloaded methods of its name (dotty's
 //! `genExportMethodMultiAlts`, `genOverloadDispatchSameArgcRec`).
 
+use super::Gen;
 use super::js_dispatch::{Exported, Registry};
+use super::js_dispatchers::CONSTRUCTOR_JS_NAME;
 use super::js_type_tests::{TestGroups, TypeTest};
-use super::{Gen, unsupported};
 use lower::Result;
 use sjsir::{BinaryOp, MatchCase, Position, Tree, TreeKind, TreeOrJsSpread, Type, UnaryOp, Utf16String};
 use syntax::ast::Span;
@@ -89,7 +90,8 @@ impl Gen<'_, '_> {
     /// the type of argument `index` and the following up to `max_argc` (dotty's
     /// `genOverloadDispatchSameArgcRec`): the tests of primitive types by their rank, of classes
     /// before their base classes, then the alternatives of no test; an argument with a default
-    /// may be `undefined`. Refuses alternatives it cannot tell apart, which dotty reports.
+    /// may be `undefined`. Reports alternatives it cannot tell apart, of the method being
+    /// dispatched to, else of the constructor.
     pub fn dispatch_same_argc(
         &mut self,
         alts: &[Overload],
@@ -103,9 +105,7 @@ impl Gen<'_, '_> {
         }
         let exhausted = !group.iter().any(|&i| alts[i].exported.params.len() > index);
         if max_argc.is_some_and(|m| m <= index) || exhausted {
-            let Some(name) = self.dispatch_name.clone() else {
-                return unsupported(first.at, "overloads of a non-native JS class that JS cannot tell apart");
-            };
+            let name = self.dispatch_name.clone().unwrap_or_else(|| CONSTRUCTOR_JS_NAME.to_owned());
             let group: Vec<_> = group.iter().map(|&i| (alts[i].exported.sym, alts[i].at)).collect();
             self.report_cannot_disambiguate(&name, &group);
             return Ok(throw_type_error(&first.pos));

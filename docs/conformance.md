@@ -1398,6 +1398,71 @@ the release binaries, run from the repository root:
     - **Observed**: without `val u = 1` dotty prints `Vector[Nothing]`; with it, it reports
       `Ambiguous given instances: both given instance ints and given instance nothings match
       type Show[Vector[A]]`.
+55. **A default argument of an export inherited from a library trait is not applied** (dotty
+    3.9.0, Scala.js 1.22.0, `hasDefaultParams` of an exporter read from TASTy).
+    - The JS method `pad` of a class mixing in the trait takes `n` as given; called without it,
+      `undefined` is cast to `int`. `scivolo-js` writes the same IR (`tests/js/jsexportslibrary`
+      calls `pad` with both arguments).
+    - **Reproduce**: `scala-cli --power compile -S 3.9.0 --js --js-version 1.22.0 --server=false
+      -d lib lib.scala`, then `scala-cli --power run -S 3.9.0 --js --js-version 1.22.0
+      --server=false --jar lib bug.scala`, with
+
+      ```scala
+      // lib.scala
+      package exportslib
+      import scala.scalajs.js.annotation.*
+      trait Named {
+        @JSExport
+        def pad(s: String, n: Int = 2): String = s * n
+      }
+      ```
+
+      ```scala
+      // bug.scala
+      import scala.scalajs.js
+      class Plain extends exportslib.Named
+      object Main {
+        def main(args: Array[String]): Unit =
+          println((new Plain).asInstanceOf[js.Dynamic].pad("ab"))
+      }
+      ```
+
+    - **Expected**: `abab`.
+    - **Observed**: `UndefinedBehaviorError: java.lang.ClassCastException: undefined cannot be
+      cast to java.lang.Integer`.
+56. **A JS class passing its parameter on to a JS parent's `val` fails at run time** (dotty
+    3.9.0 `ParamForwarding`, Scala.js linker 1.22.0 and 1.23.0).
+    - `class C(a: Int) extends P(a)` with `class P(val a: Int) extends js.Object`: dotty reads
+      `a` as `super(constructorOf[P])::this["a"]`, a JS super property, which JS does not find
+      on `P`'s prototype (the field is on the instance); the linker's `$resolveSuperRef` then
+      calls `Object.getPrototyeOf` (sic), `TypeError: getPrototypeOf is not a function`. A local
+      or inner parent fails earlier, as below. `scivolo-js` keeps the parameter's field in JS
+      classes and prints the expected output (#541, case 3; `tests/js/users/paramforwarding`).
+    - **Reproduce**: `scala-cli --power run -S 3.9.0 --js --js-version 1.22.0 --server=false bug.scala`
+
+      ```scala
+      import scala.scalajs.js
+
+      object Main {
+        def main(args: Array[String]): Unit = {
+          class Local(val c: Int) extends js.Object
+          class LocalSub(c: Int) extends Local(c) {
+            def thrice(): Int = c * 3
+          }
+          println(new LocalSub(5).thrice())
+        }
+      }
+      ```
+
+    - **Expected**: `15`.
+    - **Observed**: `TypeError: Class extends value undefined is not a constructor or null`.
+57. **A class of an object extending an inner JS class of its value fails at run time** (dotty
+    3.9.0, Scala.js 1.22.0).
+    - `scivolo-js` refuses it (`tests/js/refused/jsstaticextendsinner.scala`, #542): Scala.js IR
+      has no static class with a nested JS superclass.
+    - **Reproduce**: as 56, with `tests/js/refused/jsstaticextendsinner.scala` but its first line.
+    - **Expected**: `8`.
+    - **Observed**: `TypeError: Class extends value undefined is not a constructor or null`.
 
 ## Own frontend: parser, symbols, typer
 
@@ -1829,7 +1894,7 @@ compile and run as with the published `scala3-compiler` 3.9.0: 1,618 passed, 93 
 
 ```sh
 just fetch-scala-js-ld         # once: the Scala.js linker scala-js-ld 1.23.0 into tmp/tools
-just js-check FILE             # its Scala.js IR against dotty -scalajs's, printed
+just js-check FILE             # its Scala.js IR against dotty -scalajs's, but for hash-set orders, printed
 just js-run FILE MAIN [full]   # linked by scala-js-ld (IR checked), run under node against its .check
 just programs-js [FILTER] [full]   # tests/programs: report and results under tmp/js
 just sjs-suite-report [cached]     # Scala.js's test suite, against dotty's (cached: dotty's last rows)

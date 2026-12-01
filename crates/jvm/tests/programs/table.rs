@@ -232,6 +232,7 @@ pub const PROGRAMS: &[Program] = &[
     program("matches", "Matches", "matches run on the JVM"),
     program("manylambdas", "Manylambdas", "manylambdas run on the JVM"),
     program("lazyvals", "Lazyvals", "lazyvals run on the JVM"),
+    program("lazyprefixes", "Lazyprefixes", "inner classes of a local lazy value run on the JVM"),
     program("statics", "Statics", "statics run on the JVM"),
     program("staticlocals", "Staticlocals", "lambdas of static methods run on the JVM"),
     program("javaenums", "Javaenums", "javaenums run on the JVM"),

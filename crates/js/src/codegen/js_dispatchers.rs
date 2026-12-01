@@ -13,6 +13,9 @@ use lower::Result;
 use names::nme;
 use sjsir::{JsMethodDef, JsMethodPropDef, MemberFlags, OptimizerHints, Position, Version};
 use syntax::ast::Span;
+
+/// The JS name of the constructor of a JS class, under which dotty reports its overloads.
+pub const CONSTRUCTOR_JS_NAME: &str = "constructor";
 use tasty::SymbolId;
 use typer::tpd::TNodeId;
 
@@ -118,9 +121,10 @@ impl Gen<'_, '_> {
         Ok(overloads)
     }
 
-    /// Reports that JS cannot tell apart the overloads at `group` of `alts` of JS method `name`
-    /// (dotty's `reportCannotDisambiguateError`), at the last of them the current class defines,
-    /// else at the class.
+    /// Reports that JS cannot tell apart the overloads at `group` of `alts` of JS method `name`,
+    /// `CONSTRUCTOR_JS_NAME` for a JS class's constructors (dotty's
+    /// `reportCannotDisambiguateError`), at the last of them the current class defines, else at
+    /// the class.
     pub fn report_cannot_disambiguate(&mut self, name: &str, alts: &[(SymbolId, Span)]) {
         let class = self.class.expect("a class");
         let syms: Vec<SymbolId> = alts.iter().map(|&(s, _)| s).collect();

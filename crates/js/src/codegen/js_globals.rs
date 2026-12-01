@@ -52,7 +52,9 @@ impl Gen<'_, '_> {
     pub fn gen_receiver(&mut self, q: Qualifier) -> Result<JsReceiver> {
         let module = match q {
             Qualifier::Tree(t) => match *self.l.tpd.tree(t) {
-                T::Select { .. } | T::Ident { .. } => self.l.tpd.sym(t).filter(|&s| self.l.u.is_module(s)),
+                T::Select { .. } | T::Ident { .. } => {
+                    self.l.tpd.sym(t).filter(|&s| self.l.u.is_module(s) && self.l.u.is_static_symbol(s))
+                }
                 _ => None,
             },
             Qualifier::Module(m) => Some(m),

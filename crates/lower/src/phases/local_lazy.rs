@@ -209,9 +209,12 @@ fn conform(l: &mut Lower, t: TNodeId, holder: &Holder, info: TypeId) -> TNodeId 
     l.positioned(cast)
 }
 
-/// A call of the accessor of local object `s`, if it is one.
+/// A call at `span` of the accessor of local object or lazy value `s`, if it is one.
 pub fn object_call(l: &mut Lower, s: SymbolId, span: Span) -> Option<TNodeId> {
-    let accessor = *l.local_objects.get(&s)?;
+    let accessor = match l.local_objects.get(&s) {
+        Some(&a) => a,
+        None => *l.local_lazies.get(&s)?,
+    };
     let fun = l.ident(accessor, span);
     let info = l.u.info(accessor);
     let tpe = l.u.result_type(info);

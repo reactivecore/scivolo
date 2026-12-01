@@ -14,4 +14,4 @@ class ScalaOuter(val x: Int) {
   }
 }
 
-class SubOuter(x: Int) extends Outer(x)
+class SubOuter(n: Int) extends Outer(n)

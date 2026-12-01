@@ -752,7 +752,7 @@ js-check file: (js-fixture file) (js-build file)
     diff <(cd $ref && find . -name '*.sjsir' | sort) <(cd $out && find . -name '*.sjsir' | sort)
     failed=0
     for f in $(cd $ref && find . -name '*.sjsir' | sort); do
-        if ! cmp -s $ref/$f $out/$f; then
+        if ! cmp -s $ref/$f $out/$f && ! just js-same "$ref/$f" "$out/$f" 2>/dev/null; then
             echo "differs: $f"; failed=1
             diff <(just js-print "$ref/$f" 2>/dev/null | tail -n +2) <(just js-print "$out/$f" 2>/dev/null | tail -n +2) || true
         fi
@@ -840,6 +840,11 @@ js-dotty-check name main: fetch-libs
 [positional-arguments]
 js-print +paths:
     scala-cli run --server=false --quiet --workspace tmp/js/ws scripts/sjsir.scala -- print "$@"
+
+# Fail unless Scala.js IR files `a` and `b` hold the same class but for the orders dotty takes from
+# hash sets of member names (static forwarders, exported members of Scala classes).
+js-same a b:
+    scala-cli run --server=false --quiet --workspace tmp/js/ws scripts/sjsir.scala -- same {{ a }} {{ b }}
 
 # Fail unless the Scala.js IR files in `paths` are what Scala.js's serializer and hasher write.
 [positional-arguments]
