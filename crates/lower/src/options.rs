@@ -3,6 +3,10 @@ use syntax::config::Config;
 /// The refusal of a program with warnings where `Options::fatal` holds.
 pub const UNSUPPORTED_FATAL_WARNINGS: &str = "the typer does not support warnings under -Werror or -Wconf";
 
+/// The refusal of `-java-output-version` by a backend other than the JVM's.
+pub const UNSUPPORTED_JAVA_OUTPUT_VERSION: &str =
+    "the typer does not support -java-output-version but on the JVM";
+
 /// The settings that compiler options give the lowering: the frontend's, whether warnings are
 /// fatal, and the macros'.
 #[derive(Debug)]
