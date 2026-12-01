@@ -24,17 +24,23 @@ pub struct NewExporter<'a> {
 }
 
 /// Reports at `at` dotty's "needs `override` modifier" error (E164) of `RefChecks` if exporter
-/// `exp` overrides the exporter of a base class compiled in this run: `@JSExport override def
-/// m(x: Int)` in `B extends A` where `A` exports `m(x: Int)` under the same JS name, also through
-/// `@JSExportAll`. Base classes from libraries have no exporters, as their TASTy has none.
+/// `exp` overrides the exporter of a base class: `@JSExport override def m(x: Int)` in
+/// `B extends A` where `A` exports `m(x: Int)` under the same JS name, also through
+/// `@JSExportAll`. A base class of this run has no exporters yet, its members' exports count; one
+/// read from TASTy has its exporters there.
 pub fn check_overrides(l: &mut Lower, exp: &NewExporter<'_>, at: Span) {
     let site = l.u.this_type(exp.class);
     let mut bases = l.u.linearization(exp.class);
-    bases.retain(|&b| b != exp.class && l.u.symbol(b).tree.is_none());
+    bases.retain(|&b| b != exp.class);
     for base in bases {
+        let from_tasty = l.u.symbol(base).tree.is_some();
         let decls = l.u.symbol(base).decls.clone();
         for d in decls {
-            if !exporter_names(l, d).iter().any(|n| n == exp.name) {
+            let exports = match from_tasty {
+                true => l.u.symbol(d).name == exp.name,
+                false => exporter_names(l, d).iter().any(|n| n == exp.name),
+            };
+            if !exports {
                 continue;
             }
             let method = exp.name.starts_with(METHOD_EXPORT_PREFIX);
