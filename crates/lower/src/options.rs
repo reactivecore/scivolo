@@ -15,20 +15,33 @@ pub struct Options {
     pub macros: macros::Settings,
     /// The threads of `-Ybackend-parallelism N`, if given.
     pub backend_parallelism: Option<usize>,
+    /// The Java release of `-java-output-version N`, if given: the class files' version and the
+    /// JDK API the sources see.
+    pub java_output_version: Option<u16>,
 }
 
 /// Dotty's option for the number of backend threads, followed by the number or a colon and it.
-const BACKEND_PARALLELISM: &str = "-Ybackend-parallelism";
+const BACKEND_PARALLELISM: &[&str] = &["-Ybackend-parallelism"];
 
 /// The largest number of threads dotty's `-Ybackend-parallelism` accepts.
 const MAX_BACKEND_PARALLELISM: usize = 16;
+
+/// Dotty's option for the Java release of the output and its aliases, followed by the release or
+/// a colon and it.
+const JAVA_OUTPUT_VERSION: &[&str] = &["-java-output-version", "-release", "--release"];
+
+/// The Java releases dotty's `-java-output-version` accepts, at most the JDK's own.
+pub const JAVA_OUTPUT_VERSIONS: std::ops::RangeInclusive<u16> = 17..=26;
 
 impl Options {
     /// The settings given by `options`, which ignore options without effect on the code
     /// dotty generates that the frontend does not implement; else the first option the
     /// frontend does not implement.
     pub fn checked(options: &[&str]) -> Result<Options, String> {
-        let (backend_parallelism, options) = backend_parallelism(options)?;
+        let threads = |n: &usize| (1..=MAX_BACKEND_PARALLELISM).contains(n);
+        let (backend_parallelism, options) = last_valued(options, BACKEND_PARALLELISM, threads)?;
+        let release = |n: &u16| JAVA_OUTPUT_VERSIONS.contains(n);
+        let (java_output_version, options) = last_valued(&options, JAVA_OUTPUT_VERSION, release)?;
         let options = &options[..];
         let (wconf_fatal, wconf_warning) = match crate::wconf::actions(options) {
             Ok(actions) => (actions.into_iter().any(crate::wconf::is_error), None),
@@ -41,33 +54,35 @@ impl Options {
             .copied()
             .filter(|o| !macros::Settings::reads(o) && (!no_code_effect(o) || Config::checked(&[o]).is_ok()))
             .collect();
-        Ok(Options { config: Config::checked(&rest)?, fatal, wconf_warning, macros, backend_parallelism })
+        let config = Config::checked(&rest)?;
+        Ok(Options { config, fatal, wconf_warning, macros, backend_parallelism, java_output_version })
     }
 }
 
-/// The number of the last `-Ybackend-parallelism` among `options`, and the others; refuses one
-/// without a number from 1 to 16, which dotty rejects.
-fn backend_parallelism<'a>(options: &[&'a str]) -> Result<(Option<usize>, Vec<&'a str>), String> {
-    let (mut threads, mut rest) = (None, Vec::new());
+/// The number of the last option among `options` named one of `names`, and the others; refuses
+/// one without a number that `valid` accepts, which dotty rejects.
+fn last_valued<'a, T: std::str::FromStr>(
+    options: &[&'a str],
+    names: &[&str],
+    valid: impl Fn(&T) -> bool,
+) -> Result<(Option<T>, Vec<&'a str>), String> {
+    let (mut last, mut rest) = (None, Vec::new());
     let mut args = options.iter().copied();
     while let Some(arg) = args.next() {
-        let value = match arg.strip_prefix(BACKEND_PARALLELISM) {
-            Some("") => args.next(),
-            Some(colon) => colon.strip_prefix(':'),
-            None => {
-                rest.push(arg);
-                continue;
-            }
+        let (name, colon_value) = arg.split_once(':').map_or((arg, None), |(n, v)| (n, Some(v)));
+        if !names.contains(&name) {
+            rest.push(arg);
+            continue;
+        }
+        let value = colon_value.or_else(|| args.next());
+        let n = value.and_then(|v| v.parse::<T>().ok()).filter(&valid);
+        let refused = || match colon_value {
+            None => format!("{arg} {}", value.unwrap_or_default()),
+            Some(_) => arg.to_owned(),
         };
-        let n = value.and_then(|v| v.parse::<usize>().ok());
-        let in_range = n.filter(|n| (1..=MAX_BACKEND_PARALLELISM).contains(n));
-        let refused = || match arg == BACKEND_PARALLELISM {
-            true => format!("{arg} {}", value.unwrap_or_default()),
-            false => arg.to_owned(),
-        };
-        threads = Some(in_range.ok_or_else(refused)?);
+        last = Some(n.ok_or_else(refused)?);
     }
-    Ok((threads, rest))
+    Ok((last, rest))
 }
 
 /// Whether option `o` cannot change the code of a program dotty compiles.
@@ -134,6 +149,20 @@ mod tests {
             Some("-Ybackend-parallelism 17")
         );
         assert_eq!(threads(&["-Ybackend-parallelism:0"]).err().as_deref(), Some("-Ybackend-parallelism:0"));
+    }
+
+    #[test]
+    fn reads_java_output_version() {
+        let release = |o: &[&str]| Options::checked(o).map(|o| o.java_output_version);
+        assert_eq!(release(&["-java-output-version", "21", "-deprecation"]), Ok(Some(21)));
+        assert_eq!(release(&["-release:17"]), Ok(Some(17)));
+        assert_eq!(release(&["--release", "26"]), Ok(Some(26)));
+        assert_eq!(release(&["-feature"]), Ok(None));
+        assert_eq!(
+            release(&["-java-output-version", "16"]).err().as_deref(),
+            Some("-java-output-version 16")
+        );
+        assert_eq!(release(&["-release:27"]).err().as_deref(), Some("-release:27"));
     }
 
     #[test]

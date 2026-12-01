@@ -14,6 +14,16 @@ pub struct Class {
     pub attributes: Vec<Laid>,
 }
 
+/// The offset of the major version in a class file, after its magic number and minor version.
+const MAJOR_VERSION_AT: usize = 6;
+
+/// Sets the class file version of the class file `bytes` to Java release `release`'s, from 17 on
+/// (dotty's `classfileVersion`).
+pub fn set_release(bytes: &mut [u8], release: u16) {
+    let major = MAJOR_VERSION + release - 17;
+    bytes[MAJOR_VERSION_AT..MAJOR_VERSION_AT + 2].copy_from_slice(&major.to_be_bytes());
+}
+
 /// The bytes of class `c` with pool `pool`, or why they cannot hold it.
 pub fn bytes(pool: &Pool, c: &Class) -> Result<Vec<u8>, String> {
     let mut out = Vec::new();
