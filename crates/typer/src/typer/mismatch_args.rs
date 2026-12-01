@@ -1,0 +1,110 @@
+//! Whether dotty reports a mismatch of a call's argument: one of a method of one parameter list,
+//! or one passed explicitly to an implicit clause, as `w` in `f(1)(w)` for
+//! `def f[T](t: T)(implicit w: OW[T])`.
+
+use super::Typer;
+use crate::ctx::Ctx;
+use syntax::ast::{List, NodeId, Tree};
+use tasty::{Binding, SymbolId, Type, TypeId};
+
+impl Typer<'_> {
+    /// Tells whether dotty types argument `child` in `args` of `fun(args)`, of type `found` if
+    /// given, with the expected type the typer does and reports a mismatch: no argument is named
+    /// or an ascription, and `fun` is a `plain_callee` of one parameter list or a
+    /// `certain_implicit_arg` call.
+    pub fn certain_arg(
+        &mut self,
+        fun: NodeId,
+        args: List,
+        child: NodeId,
+        found: Option<TypeId>,
+        ctx: Ctx,
+    ) -> bool {
+        let plain = |t: &Self, l: List| {
+            let items = t.ast.items(l);
+            items.iter().all(|&a| !matches!(t.ast.tree(a), Tree::NamedArg { .. } | Tree::Typed { .. }))
+        };
+        if !plain(self, args) {
+            return false;
+        }
+
+        if let Tree::Apply { fun: callee, args: first } = *self.ast.tree(fun) {
+            return plain(self, first) && self.certain_implicit_arg(callee, [first, args], child, found, ctx);
+        }
+        let arity = self.ast.items(args).len();
+        self.plain_callee(fun, &[args], true, ctx, &mut |t, m| t.is_monomorphic(m, arity))
+    }
+
+    /// Whether method `m` takes `arity` parameters, none repeated, in one explicit parameter list
+    /// and no type parameters.
+    pub fn is_monomorphic(&mut self, m: SymbolId, arity: usize) -> bool {
+        self.complete(m);
+        let info = self.u.info(m);
+        let Some(Binding { params, result, implicit: false, .. }) = self.u.method(info) else {
+            return false;
+        };
+        let params: Vec<TypeId> = params.iter().map(|&(_, p)| p).collect();
+        let curried = matches!(self.u.ty(result), Type::Method { .. } | Type::Poly { .. });
+        params.len() == arity && !curried && params.into_iter().all(|p| self.repeated_elem(p).is_none())
+    }
+
+    /// Tells whether dotty types argument `child` of `callee(a..)(w..)`, whose argument lists are
+    /// `lists`, with the expected type the typer does, or one with other type arguments that the
+    /// type `found` of `child` conforms to neither: `callee` is a method `plain_callee` finds
+    /// with a first explicit clause, then an `implicit` clause and no more; a polymorphic one
+    /// only if `found`'s classes do not derive from the class of the parameter `child` is passed
+    /// to. dotty retries no view on the qualifier where such an argument fails (`typedApply`).
+    fn certain_implicit_arg(
+        &mut self,
+        callee: NodeId,
+        lists: [List; 2],
+        child: NodeId,
+        found: Option<TypeId>,
+        ctx: Ctx,
+    ) -> bool {
+        let [first, args] = lists;
+        let (first_arity, arity) = (self.ast.items(first).len(), self.ast.items(args).len());
+        let Some(index) = self.ast.items(args).iter().position(|&a| a == child) else { return false };
+        self.plain_callee(callee, &lists, false, ctx, &mut |t, m| {
+            t.implicit_clause_param(m, first_arity, arity, index)
+                .is_some_and(|(param, poly)| !poly || found.is_some_and(|f| t.excludes(param, f)))
+        })
+    }
+
+    /// The type of parameter `index` of the implicit clause of method `m`, which takes
+    /// `first_arity` parameters in its first clause and `arity` in that `implicit` one, none
+    /// repeated and no clause after them, and whether `m` has type parameters.
+    fn implicit_clause_param(
+        &mut self,
+        m: SymbolId,
+        first_arity: usize,
+        arity: usize,
+        index: usize,
+    ) -> Option<(TypeId, bool)> {
+        self.complete(m);
+        let info = self.u.info(m);
+        let poly = matches!(self.u.ty(info), Type::Poly { .. });
+        let info = self.u.strip_poly(info);
+        let Binding { params, result, implicit: false, .. } = self.u.method(info)? else { return None };
+        let first: Vec<TypeId> = params.iter().map(|&(_, p)| p).collect();
+        let Binding { params, result, implicit: true, contextual: false, .. } = self.u.method(result)? else {
+            return None;
+        };
+        let implicits: Vec<TypeId> = params.iter().map(|&(_, p)| p).collect();
+        let curried = matches!(self.u.ty(result), Type::Method { .. } | Type::Poly { .. });
+        let repeated = first.iter().chain(&implicits).any(|&p| self.repeated_elem(p).is_some());
+        let fits = first.len() == first_arity && implicits.len() == arity && !curried && !repeated;
+        fits.then(|| (implicits[index], poly))
+    }
+
+    /// Tells whether no class `found` is made of derives from the class of `param`, so that
+    /// `found` conforms to `param` for no type arguments.
+    fn excludes(&mut self, param: TypeId, found: TypeId) -> bool {
+        let param = self.u.dealias(param);
+        let Some(p) = self.types().direct_class(param) else { return false };
+        let Some(classes) = self.found_classes(found) else { return false };
+        let b = self.u.defn();
+        let (nothing, null) = (b.nothing, b.null);
+        classes.into_iter().all(|c| c != nothing && c != null && !self.u.derives_from(c, p))
+    }
+}

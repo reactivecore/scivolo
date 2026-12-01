@@ -22,8 +22,9 @@ pub fn enum_cases(u: &mut Universe, e: SymbolId) -> Vec<SymbolId> {
         .collect()
 }
 
-/// The children of sealed class `s` among `classes`, completed classes each with the start of its
-/// definition: those with `s` as a parent, objects by their values, in the order of definitions.
+/// The children of sealed class `s` among `classes`, completed classes each with the start of a
+/// definition of it: those with `s` as a parent, objects by their values, in the order of their
+/// first definitions, each once.
 pub fn direct_children(u: &mut Universe, s: SymbolId, classes: &[(u32, SymbolId)]) -> Vec<SymbolId> {
     let mut found: Vec<(u32, SymbolId)> = Vec::new();
     for &(start, c) in classes {
@@ -34,7 +35,8 @@ pub fn direct_children(u: &mut Universe, s: SymbolId, classes: &[(u32, SymbolId)
         found.push((start, module.unwrap_or(c)));
     }
     found.sort_by_key(|&(start, _)| start);
-    found.into_iter().map(|(_, c)| c).collect()
+    let mut seen = rustc_hash::FxHashSet::default();
+    found.into_iter().map(|(_, c)| c).filter(|&c| seen.insert(c)).collect()
 }
 
 /// Whether `owner`, where a child of `s` is defined, encloses `s` or is an object visible so.
