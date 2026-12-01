@@ -145,7 +145,7 @@ impl Typer<'_> {
 
     /// Whether `a` conforms to `b`; when the comparison fails after reading the info of members
     /// not completed yet, as `type P = Int` of a class defined after `f(k: Key { type P = Int })`,
-    /// completes them and compares again (dotty completes a symbol when its info is read).
+    /// completes them and compares again, as dotty completes a symbol on a read of its info.
     pub fn conforms_completing(&mut self, a: TypeId, b: TypeId) -> bool {
         let mut attempted = FxHashSet::default();
         loop {

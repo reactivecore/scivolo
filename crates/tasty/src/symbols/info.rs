@@ -71,9 +71,13 @@ impl Universe {
     /// Records a read of `sym`'s info `t` if `t` is the placeholder of a symbol other than a
     /// class or package and reads are watched.
     fn record_placeholder_read(&mut self, sym: SymbolId, t: TypeId) {
-        let placeholder = !matches!(self.symbol(sym).kind, Kind::Package | Kind::Class)
-            && matches!(*self.ty(t), Type::Other(TEMPLATE));
-        if let Some(reads) = self.placeholder_reads.as_mut().filter(|_| placeholder)
+        if self.placeholder_reads.is_none()
+            || matches!(self.symbol(sym).kind, Kind::Package | Kind::Class)
+            || !matches!(*self.ty(t), Type::Other(TEMPLATE))
+        {
+            return;
+        }
+        if let Some(reads) = self.placeholder_reads.as_mut()
             && !reads.contains(&sym)
         {
             reads.push(sym);
