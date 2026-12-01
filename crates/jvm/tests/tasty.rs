@@ -712,6 +712,20 @@ fn implicits_ranked_through_aliases_read_from_tasty() {
     }
 }
 
+/// The macro of tests/jvm/tastylib/reflectaliaslib.jar, dotty's classes of reflectaliaslib/, sees
+/// `scala.List` as an alias with the declarations of its class, and `Option`'s with the constructor
+/// companion of `WithFilter`, the one `companionModule` of the class gives: reflectaliases.scala
+/// prints what dotty prints.
+#[test]
+fn quotes_declarations_of_aliases_and_constructor_companions() {
+    if let Some(out) = jar_user_output("reflectaliaslib", "reflectaliases", "ReflectAliases") {
+        let list = "scala.package$.List alias=true declaredTypes=A declaredFields= listed=true\n";
+        let option = "scala.Option alias=false declaredTypes=A,WithFilter,WithFilter$ \
+                      declaredFields=WithFilter listed=true\n";
+        assert_eq!(out, format!("{list}{option}"));
+    }
+}
+
 /// An inline method of tests/jvm/tastylib/pkgaccessorlib.jar, dotty's classes of pkgaccessorlib/,
 /// reaches a package-private object through dotty's accessor `inline$Hidden$i1(x: inner.type)`,
 /// whose signature erases the package type to the package class: pkgaccessors.scala inlines it.

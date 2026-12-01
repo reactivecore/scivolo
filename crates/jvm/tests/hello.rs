@@ -1652,6 +1652,27 @@ fn members_of_javalib_classes_an_older_jdk_lacks_are_not_found() {
     refuses("javaoutputversiongetfirst", code, "member not found");
 }
 
+/// javalib's `SequencedCollection`, which JDK 17 lacks, is not found under
+/// `-java-output-version 17` (dotty: E008, E006); javalib's `ArrayList`, which extends it, is.
+#[test]
+fn javalib_classes_an_older_jdk_lacks_are_not_found() {
+    if java_release().is_none_or(|r| r < 21) {
+        return eprintln!("no java of release 21 or later on the PATH: skipped");
+    }
+    let selected = "//> using options -java-output-version 17\n\
+                    object Seq17:\n  def f(s: java.util.SequencedCollection[Int]) = s.size\n";
+    refuses("javaoutputversionsequenced", selected, "member not found");
+    let imported = "//> using options -java-output-version 17\nimport java.util.*\n\
+                    object Seq17b:\n  def f(s: SequencedCollection[Int]) = s.size\n";
+    refuses("javaoutputversionsequencedimport", imported, "unresolved name SequencedCollection");
+    let source = root().join("tmp/jvm-test/javaoutputversionarraylist.scala");
+    let code = "//> using options -java-output-version 17\n\
+                object List17:\n  def n = new java.util.ArrayList[Int]().size\n";
+    std::fs::write(&source, code).expect("writing");
+    let (_, compiled) = compile("javaoutputversionarraylist", &source);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+}
+
 #[test]
 fn java_output_version_sets_the_release_of_javac() {
     if java_release().is_none_or(|r| r < 18) || Command::new("javac").arg("--version").output().is_err() {

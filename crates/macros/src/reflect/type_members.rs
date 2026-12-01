@@ -28,10 +28,7 @@ impl Host {
     }
 
     pub fn is_alias_type(&mut self, s: SymbolId) -> bool {
-        self.u.symbol(s).kind.is_type() && !self.u.is_class(s) && {
-            let info = self.u.info(s);
-            self.u.type_alias(info).is_some()
-        }
+        self.u.symbol(s).kind.is_type() && !self.u.is_class(s) && self.u.alias_of(s).is_some()
     }
 
     pub fn required_module(&mut self, full: String) -> Fallible<SymbolId> {
