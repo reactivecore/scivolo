@@ -516,6 +516,8 @@ pub struct Typer<'a> {
     pub file_cfgs: Vec<Config>,
     /// The path of each source file of the unit, if known.
     pub file_names: Vec<String>,
+    /// The source files of the unit, each at its offset among the sources, if known.
+    pub sources: Vec<(syntax::source::SourceFile, syntax::source::Offset)>,
     /// The well-known symbols a definition of the unit replaces, not yet defined.
     pub replaced_well_known: Vec<SymbolId>,
     /// The well-known symbols a definition of the unit replaced.
@@ -666,6 +668,7 @@ impl<'a> Typer<'a> {
             replaced_by: Vec::new(),
             file_cfgs: Vec::new(),
             file_names: Vec::new(),
+            sources: Vec::new(),
             file: 0,
             macros: None,
         };

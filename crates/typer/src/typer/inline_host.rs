@@ -125,7 +125,7 @@ impl Host for Typer<'_> {
     }
 
     fn inlined_error(&mut self, at: Span, inner: Span, msg: String) {
-        self.expansion_errors.push((at, msg.clone()));
+        self.expansion_errors.push((if inner.exists() { inner } else { at }, msg.clone()));
         self.inlined_error_at(at, inner, msg);
     }
 
@@ -139,6 +139,18 @@ impl Host for Typer<'_> {
 
     fn file_of(&self, at: Span) -> usize {
         Typer::file_of(self, at)
+    }
+
+    fn source_line(&self, at: Span) -> Option<(String, usize)> {
+        if !at.exists() || at.is_in_other_source() {
+            return None;
+        }
+        let point = at.without_inlined_call().point();
+        let (file, base) = self.sources.iter().rev().find(|&&(_, base)| base <= point)?;
+        let offset = point - base;
+        let start = file.line_to_offset(file.offset_to_line(offset)) as usize;
+        let line = file.text.get(start..)?.lines().next().unwrap_or("");
+        Some((line.to_owned(), file.column(offset)))
     }
 
     fn error_count(&self) -> (usize, usize) {
