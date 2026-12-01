@@ -3,7 +3,8 @@
 
 For each class file: `javap -p -s -c` without constant pool indexes and with members sorted, and
 from `javap -v` each member's flags, attributes, line numbers and local variables (sorted by
-member), the class's attributes, unknown ones by name and length, and the flags of its `InnerClasses` entries. Prints a unified diff per class that differs; fails if any does or is missing.
+member), the class's attributes, unknown ones by name and length, the flags of its `InnerClasses` entries,
+and the order of its members. Prints a unified diff per class that differs; fails if any does or is missing.
 """
 
 import difflib
@@ -41,6 +42,11 @@ def code(path):
     header, body = lines[0], "\n".join(lines[1:-1])
     members = sorted(m.strip("\n") for m in body.split("\n\n") if m.strip())
     return [header] + [l for m in members for l in m.splitlines() + [""]]
+
+
+def order(path):
+    """The member declarations of `javap -p` in their class file order, each prefixed `order`."""
+    return ["order " + l.strip() for l in javap("-p", str(path)).splitlines() if l.startswith("  ")]
 
 
 def sections(lines, indent, keep):
@@ -130,7 +136,7 @@ def compare(ref, out):
         if not a.exists() or not b.exists():
             result.append((name, [f"only in {'ours' if b.exists() else 'scalac'}"]))
             continue
-        left, right = code(a) + attributes(a), code(b) + attributes(b)
+        left, right = code(a) + attributes(a) + order(a), code(b) + attributes(b) + order(b)
         result.append((name, list(difflib.unified_diff(left, right, f"scalac/{name}", f"ours/{name}", lineterm=""))))
     for name in sorted({p.relative_to(d) for d in (ref, out) for p in d.rglob("*.tasty")}):
         if not (ref / name).exists() or not (out / name).exists():
