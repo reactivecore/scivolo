@@ -114,6 +114,10 @@ impl Typer<'_> {
                         && self.enclosing_class(ctx.owner) == Some(cls)
             }
             Type::Sym(_, s) => self.u.symbol(s).flags.has(tasty::tags::OBJECT) && self.is_static_term(s),
+            Type::TermRef(q, name) => {
+                let s = self.u.resolve(q, name, false);
+                s.is_some_and(|s| self.u.symbol(s).flags.has(tasty::tags::OBJECT) && self.is_static_term(s))
+            }
             _ => true,
         }
     }

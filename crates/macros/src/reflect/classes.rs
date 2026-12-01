@@ -97,12 +97,21 @@ impl Host {
         Ok(self.reflect().build()?.this(tpe, span))
     }
 
-    pub fn field_member(&mut self, cls: SymbolId, name: String) -> Option<SymbolId> {
-        let fields = match self.u.is_class(cls) {
-            true => self.u.member_where(cls, &name, |u, m| u.symbol(m).kind == Kind::Val),
-            false => Vec::new(),
+    /// Finds the field named `name` of class `s`, or of the class of term `s`'s type (dotty's
+    /// `fieldMember` on the members of `s.namedType`, as for a parameter `in: A` of value class
+    /// `A`); none for other symbols.
+    pub fn field_member(&mut self, s: SymbolId, name: String) -> Option<SymbolId> {
+        let class = match self.u.is_class(s) {
+            true => Some(s),
+            false if self.u.symbol(s).kind.is_term() => {
+                let info = self.u.info(s);
+                let widened = self.u.widen(info);
+                self.u.class_symbol(widened)
+            }
+            false => None,
         };
-        fields.first().copied()
+        let fields = class.map(|c| self.u.member_where(c, &name, |u, m| u.symbol(m).kind == Kind::Val));
+        fields.unwrap_or_default().first().copied()
     }
 
     /// The declaration of `cls` that overrides method `m`.

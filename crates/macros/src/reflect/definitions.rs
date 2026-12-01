@@ -37,10 +37,12 @@ impl Host {
         Ok(trees)
     }
 
-    /// `Symbol.tree`: the definition of `s`, one made from its symbol if it has none or is
-    /// defined in a macro argument.
+    /// `Symbol.tree`: the definition of `s`, one made from its symbol if it has none, is defined
+    /// in a macro argument, or is one dotty does not retain (`retainsDefTree`): without
+    /// `-Yretain-trees`, a member of a class that is not inline, as `case class C` in an object,
+    /// whose constructor's result is then `C`, not `Unit`.
     pub fn symbol_tree(&mut self, s: SymbolId) -> Fallible<Option<TNodeId>> {
-        if self.in_args(s) {
+        if self.in_args(s) || !self.retains_definition(s) {
             return self.definition_from_symbol(s);
         }
         match self.definition(s) {
@@ -50,6 +52,14 @@ impl Host {
             None => self.definition_from_symbol(s),
             t => Ok(t),
         }
+    }
+
+    /// Whether dotty keeps the definition tree of `s` (`retainsDefTree`): under `-Yretain-trees`,
+    /// for a local definition, an inline one or one without an owner.
+    fn retains_definition(&self, s: SymbolId) -> bool {
+        let sym = self.u.symbol(s);
+        let local = sym.owner.is_none_or(|o| self.u.symbol(o).kind.is_term());
+        self.settings.retain_trees || local || sym.flags.has(tasty::tags::INLINE)
     }
 
     /// Determines `Symbol.docstring`: the raw doc comment of a symbol read from TASTy, none

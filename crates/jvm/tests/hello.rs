@@ -60,6 +60,108 @@ fn type_checks_fail_on_a_given_whose_not_given_argument_is_given() {
     refuses("typecheckerrorsnotgiven", code, "typeCheckErrors of code with errors it cannot list");
 }
 
+/// `typeChecks` is false where the givens of the implicit scope have type arguments of bounded
+/// type parameters whose bounds the searched type argument does not conform to.
+#[test]
+fn type_checks_fail_where_bounded_type_parameters_cannot_supply() {
+    runs_on_the_jvm("typechecksboundedparams", "typechecksboundedparams");
+}
+
+/// The implicit scope of a class nested in a trait, seen through an object read from TASTy,
+/// holds its companion's implicits.
+#[test]
+fn implicits_of_an_inner_companion_through_an_object_of_tasty_are_found() {
+    let lib = "package phlib\ntrait Wr[A] { def name: String }\ntrait Macros {\n  final class Placeholder\n  \
+               object Placeholder {\n    implicit object W extends Wr[Placeholder] { def name = \"placeholder\" }\n  \
+               }\n}\nobject Js extends Macros\nobject Lib {\n  def ph: Js.Placeholder = new Js.Placeholder\n}\n";
+    let use_ = "import phlib.*\nobject Use {\n  def need[A](a: A)(using w: Wr[A]): String = w.name\n  \
+                def main(args: Array[String]): Unit = println(need(Lib.ph))\n}\n";
+    let sources = written("innercompanion-src", &[("Ph.scala", lib), ("Use.scala", use_)]);
+    let (lib_out, compiled) = compile("innercompanion-lib", &sources[0]);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+    command.arg("--cp").arg(&lib_out);
+    let (_, compiled) = compile_against("innercompanion", &sources[1..], command);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+}
+
+/// An extension of `quotes.reflect` on a type a helper of TASTy gives through an instance's
+/// path is called through that path.
+#[test]
+fn extensions_through_a_term_reference_path_are_qualified() {
+    let lib = "package hl\nimport scala.quoted.*\ntrait Helper {\n  protected type Q <: Quotes\n  \
+               protected val quotes: Q\n  import quotes.reflect.*\n  private given q: Q = quotes\n  \
+               def tps(t: TypeRepr): Option[List[TypeRepr]] = Some(List(t))\n}\n";
+    let use_ = "import scala.quoted.*\nimport hl.*\nobject Tm:\n  \
+                def impl[T: Type](using q: Quotes): Expr[List[String]] = {\n    import q.reflect.*\n    \
+                val helper = new Helper {\n      type Q = q.type\n      val quotes = q\n    }\n    \
+                Expr(helper.tps(TypeRepr.of[T]).toList.flatten.map(_.show))\n  }\n";
+    let sources = written("termrefpath-src", &[("H.scala", lib), ("U.scala", use_)]);
+    let (lib_out, compiled) = compile("termrefpath-lib", &sources[0]);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+    command.arg("--cp").arg(&lib_out);
+    let (_, compiled) = compile_against("termrefpath", &sources[1..], command);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+}
+
+/// A macro's `fieldMember` on a lambda parameter's symbol finds the field of the parameter's
+/// class, as Play JSON's `Json.valueWrites` selects it.
+#[test]
+fn field_members_of_a_term_symbol_are_those_of_its_class() {
+    let lib = "package fm\nimport scala.quoted.*\nobject M:\n  inline def fieldOf[A]: A => String = ${ impl[A] }\n  \
+               def impl[A: Type](using Quotes): Expr[A => String] =\n    import quotes.reflect.*\n    \
+               val name = TypeRepr.of[A].typeSymbol.caseFields.head.name\n    \
+               '{ (in: A) => ${ val t = 'in.asTerm; t.select(t.symbol.fieldMember(name)).asExprOf[String] } }\n";
+    let use_ = "case class P(name: String)\nobject U:\n  \
+                def main(args: Array[String]): Unit = println(fm.M.fieldOf[P](P(\"x\")))\n";
+    let sources = written("fieldmember-src", &[("M.scala", lib), ("U.scala", use_)]);
+    let (lib_out, compiled) = compile("fieldmember-lib", &sources[0]);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+    command.arg("--cp").arg(&lib_out);
+    let (out, compiled) = compile_against("fieldmember", &sources[1..], command);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    if Command::new("java").arg("-version").output().is_err() {
+        return eprintln!("no java on the PATH: not run");
+    }
+    let library = root().join("ref/libs/scala-library-3.9.0.jar");
+    let classpath = format!("{}:{}:{}", out.display(), lib_out.display(), library.display());
+    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "U"]).output();
+    assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), "x\n");
+}
+
+/// `Symbol.tree` of a class member of the unit is made from its symbol, as dotty does without
+/// `-Yretain-trees`: a case class's constructor returns the class, not `Unit`, and only its
+/// inline members keep their right-hand sides.
+#[test]
+fn trees_of_class_members_of_the_unit_are_made_from_their_symbols() {
+    let lib = "package tp\nimport scala.quoted.*\nobject M:\n  inline def names[A]: List[String] = ${ impl[A] }\n  \
+               def impl[A: Type](using q: Quotes): Expr[List[String]] =\n    import q.reflect.*\n    \
+               val children = TypeRepr.of[A].classSymbol.get.children.map(_.tree)\n    \
+               Expr(children.collect { case cd: ClassDef =>\n      \
+               val rhs = cd.body.collect { case d: DefDef if d.name.endsWith(\"ce\") => s\" ${d.name}=${d.rhs.isDefined}\" }\n      \
+               cd.constructor.returnTpt.tpe.show + rhs.sorted.mkString })\n";
+    let use_ = "object Fam {\n  sealed trait S\n  case class C(i: Int) extends S {\n    def once: Int = i\n    \
+                inline def twice: Int = i * 2\n  }\n  case class D(s: String) extends S\n}\n\
+                object U:\n  def main(args: Array[String]): Unit = println(tp.M.names[Fam.S])\n";
+    let sources = written("symboltree-src", &[("M.scala", lib), ("U.scala", use_)]);
+    let (lib_out, compiled) = compile("symboltree-lib", &sources[0]);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+    command.arg("--cp").arg(&lib_out);
+    let (out, compiled) = compile_against("symboltree", &sources[1..], command);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    if Command::new("java").arg("-version").output().is_err() {
+        return eprintln!("no java on the PATH: not run");
+    }
+    let library = root().join("ref/libs/scala-library-3.9.0.jar");
+    let classpath = format!("{}:{}:{}", out.display(), lib_out.display(), library.display());
+    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "U"]).output();
+    let expected = "List(Fam.C once=false twice=true, Fam.D)\n";
+    assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), expected);
+}
+
 /// `Printer.TreeShortCode` shows types without their prefixes, `TreeCode` with them.
 #[test]
 fn tree_short_code_shows_types_without_prefixes() {
@@ -1083,6 +1185,13 @@ fn class_bytes(name: &str, methods: &[(u16, &str, &str)]) -> Vec<u8> {
     class.bytes(&mut |_, _| None).expect("a class file")
 }
 
+/// The class file of `CountDownLatch`, whose `countDown` and `await` lazy values call.
+fn count_down_latch() -> (&'static str, Vec<u8>) {
+    let name = "java/util/concurrent/CountDownLatch";
+    let methods = [(classfile::ACC_PUBLIC, "countDown", "()V"), (classfile::ACC_PUBLIC, "await", "()V")];
+    (name, class_bytes(name, &methods))
+}
+
 /// Creates tmp/jvm-test/`name`, a JDK whose `lib/ct.sym` holds `classes`, names and class files.
 fn jdk_of(name: &str, classes: &[(&str, Vec<u8>)]) -> PathBuf {
     let home = root().join("tmp/jvm-test").join(name);
@@ -1115,7 +1224,7 @@ fn lazy_values_compile_the_same_without_a_readable_jdk() {
 #[test]
 fn a_lazy_value_on_a_jdk_without_var_handle_is_refused() {
     let object = class_bytes("java/lang/Object", &[]);
-    let home = jdk_of("jdk8", &[("java/lang/Object", object)]);
+    let home = jdk_of("jdk8", &[("java/lang/Object", object), count_down_latch()]);
     let sources = written("oldjdk-src", &[("nojdk.scala", LAZY_CLASS)]);
     let (out, compiled) = compile_with_java_home("oldjdk", &sources[0], Some(&home));
     let stderr = String::from_utf8_lossy(&compiled.stderr);
@@ -1153,6 +1262,7 @@ fn a_lazy_value_on_a_jdk_without_polymorphic_compare_and_set_is_refused() {
                 &[(ACC_PUBLIC, "compareAndSet", "([Ljava/lang/Object;)Z")],
             ),
         ),
+        count_down_latch(),
     ];
     let home = jdk_of("jdk-plain-cas", &classes);
     let sources = written("plaincas-src", &[("nojdk.scala", LAZY_CLASS)]);
@@ -1523,6 +1633,23 @@ fn java_output_version_sets_the_class_file_version_and_the_jdk_api() {
     refuses("javaoutputversion17", code, "member not found");
     let newer = format!("//> using options -release:{}\nobject Newer\n", release + 1);
     refuses("javaoutputversionnewer", &newer, "release");
+}
+
+/// `Formatter.locale`, which javalib's `Formatter` inherits from its helper `FormatterImpl`
+/// that no JDK has, is found.
+#[test]
+fn members_inherited_from_javalib_helpers_are_found() {
+    runs_on_the_jvm("javalibhelperparents", "javalibhelperparents");
+}
+
+#[test]
+fn members_of_javalib_classes_an_older_jdk_lacks_are_not_found() {
+    if java_release().is_none_or(|r| r < 21) {
+        return eprintln!("no java of release 21 or later on the PATH: skipped");
+    }
+    let code = "//> using options -java-output-version 17\n\
+                object First:\n  def f = new java.util.ArrayList[Int]().getFirst()\n";
+    refuses("javaoutputversiongetfirst", code, "member not found");
 }
 
 #[test]

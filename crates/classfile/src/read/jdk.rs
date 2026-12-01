@@ -86,6 +86,11 @@ impl Jdk {
         self.packages.as_ref().is_some_and(|p| p.contains(pkg))
     }
 
+    /// Tells whether the JDK's class files are found, not only the classes lazy values call.
+    pub fn is_readable(&mut self) -> bool {
+        self.source().is_some()
+    }
+
     fn source(&mut self) -> Option<&mut Source> {
         let release = self.release;
         let open = || match release {
