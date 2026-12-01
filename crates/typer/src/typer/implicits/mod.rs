@@ -39,5 +39,5 @@ pub use fit_memos::FitMemos;
 pub use history::{History, Snapshot};
 pub use not_given::not_given_arg;
 pub use search::{AMBIGUOUS, is_misfit};
-pub use synthesis::SYNTHESIZED;
+pub use synthesis::{SYNTHESIZED, class_through_opaque};
 pub use views::{Goal, QualifierView, Viewed, is_plain_arg};

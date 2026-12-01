@@ -144,6 +144,16 @@ fn var_upper_applied(t: &mut Typer<'_>, tpe: TypeId) -> Option<TypeId> {
     Some(t.u.beta_reduced(applied))
 }
 
+/// Finds the class `tpe` refers to, or the one its right-hand side refers to where `tpe` is an
+/// opaque type reference.
+pub fn class_through_opaque(t: &mut Typer<'_>, tpe: TypeId) -> Option<SymbolId> {
+    if let Some(c) = t.types().direct_class(tpe) {
+        return Some(c);
+    }
+    let rhs = opaque_expansion(t, tpe)?;
+    t.types().direct_class(rhs)
+}
+
 /// The right-hand side of opaque type reference `tpe`, applied to its arguments.
 fn opaque_expansion(t: &mut Typer<'_>, tpe: TypeId) -> Option<TypeId> {
     let (tycon, args) = t.u.applied(tpe).map_or((tpe, Vec::new()), |(tycon, args)| (tycon, args.to_vec()));

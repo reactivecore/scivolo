@@ -22,6 +22,7 @@ use crate::tpd::{TNodeId, Tree as T};
 use crate::typer::Typer;
 use crate::typer::constants::of_type;
 use crate::typer::paths::MAX_PATH_DEPTH;
+pub use class_tag_erasure::class_through_opaque;
 use manifests::ManifestKind;
 use names::nme;
 use syntax::ast::constant::Constant as C;

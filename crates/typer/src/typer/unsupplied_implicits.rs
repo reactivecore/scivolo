@@ -1,7 +1,7 @@
 //! Implicit arguments that no implicit can supply.
 
 use super::Typer;
-use super::implicits::{SYNTHESIZED, not_given_arg};
+use super::implicits::{SYNTHESIZED, class_through_opaque, not_given_arg};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::{Ast, NodeId, Tree};
@@ -138,10 +138,11 @@ impl Typer<'_> {
         !self.ast.exists_subtree(self.unit, &derives) && !checked_derives
     }
 
-    /// The class of `formal` if it is a class type the search answers by candidates alone: not
-    /// an object's class, a function, nor one the compiler synthesizes.
+    /// The class of `formal`, or of the right-hand side of `formal` as an opaque type, if it is a
+    /// class type the search answers by candidates alone: not an object's class, a function, nor
+    /// one the compiler synthesizes.
     fn searched_class(&mut self, formal: TypeId) -> Option<SymbolId> {
-        let c = self.types().direct_class(formal)?;
+        let c = class_through_opaque(self, formal)?;
         let name = self.u.full_name(c);
         let function = name.starts_with("scala.Function") || name.starts_with("scala.ContextFunction");
         let special = function

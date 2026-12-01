@@ -1,6 +1,7 @@
 //! The implicits that may supply a type: those whose class and type arguments may fit it.
 
 use super::Typer;
+use super::implicits::class_through_opaque;
 use super::shown_types::is_concrete_part;
 use crate::ctx::Ctx;
 use tasty::tags::{ABSTRACT, FINAL, GIVEN, IMPLICIT, TRAIT};
@@ -110,7 +111,7 @@ impl Typer<'_> {
         while let Type::Refined(p, ..) | Type::Rec(_, p) = *self.u.ty(parent) {
             parent = self.u.dealias(p);
         }
-        let Some(class) = self.types().direct_class(parent) else { return false };
+        let Some(class) = class_through_opaque(self, parent) else { return false };
         if !self.u.derives_from(class, c) {
             return true;
         }
