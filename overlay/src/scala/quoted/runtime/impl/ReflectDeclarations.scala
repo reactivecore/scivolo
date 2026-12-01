@@ -47,7 +47,9 @@ trait ReflectDeclarations extends reflectModule { self: reflect.type =>
         }
         new SignatureImpl(params.reverse, names.last).asInstanceOf[Signature]
       }
-      def allOverriddenSymbols: Iterator[Symbol] = throw new Unsupported("Symbol.allOverriddenSymbols")
+      def allOverriddenSymbols: Iterator[Symbol] =
+        if (ReflectOps.id(self) < 0) Iterator.empty
+        else ReflectOps.results("allOverriddenSymbols", ReflectOps.id(self)).iterator.map(new SymbolImpl(_).asInstanceOf[Symbol])
       def isDefinedInCurrentRun: Boolean = throw new Unsupported("Symbol.isDefinedInCurrentRun")
     }
 

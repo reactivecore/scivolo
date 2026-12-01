@@ -5,6 +5,7 @@
 use super::Fallible;
 use crate::host::Host;
 use names::nme;
+use tasty::tags::PRIVATE;
 use tasty::{Kind, SymbolId, TypeId};
 use typer::tpd::{TNodeId, Tree as T};
 
@@ -110,6 +111,32 @@ impl Host {
         let sig = self.u.method_signature(m);
         let decls = self.u.decls_named(cls, &name);
         decls.into_iter().find(|&d| d != m && sig.is_some() && self.u.method_signature(d) == sig)
+    }
+
+    /// The members of the base classes of the owner of `m` that `m` overrides, nearest first;
+    /// none for a constructor, a private member or a member of no class (dotty's
+    /// `allOverriddenSymbols`).
+    pub fn all_overridden_symbols(&mut self, m: SymbolId) -> Vec<SymbolId> {
+        let Some(owner) = self.u.symbol(m).owner.filter(|&o| self.u.symbol(o).kind == Kind::Class) else {
+            return Vec::new();
+        };
+        if self.u.is_constructor(m) || self.u.symbol(m).flags.has(PRIVATE) {
+            return Vec::new();
+        }
+        let site = self.u.this_type(owner);
+        let name = self.u.symbol(m).name.clone();
+        let is_type = self.u.is_type_symbol(m);
+        let mut found = Vec::new();
+        for base in self.u.linearization(owner).into_iter().skip(1) {
+            let decls = self.u.decls_named(base, &name);
+            let matching = decls.into_iter().find(|&d| {
+                self.u.is_type_symbol(d) == is_type
+                    && !self.u.symbol(d).flags.has(PRIVATE)
+                    && (is_type || self.u.info_matches(site, m, d))
+            });
+            found.extend(matching);
+        }
+        found
     }
 
     pub fn new_(&mut self, tpt: TNodeId) -> TNodeId {

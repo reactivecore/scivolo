@@ -487,6 +487,14 @@ fn an_aborted_transparent_given_fails_its_candidate() {
     assert!(out.as_deref().is_none_or(|o| o == "fallback union\n"), "{out:?}");
 }
 
+/// `macrolib.Overridden.owners[RunC]` lists the owners of the members `RunC.run` overrides by
+/// `Symbol.allOverriddenSymbols`: `RunB,RunA`, as dotty's.
+#[test]
+fn a_macro_lists_the_overridden_symbols() {
+    let out = run_inlined("macros-jvm.jar", "all-overridden", "macrolib.Overridden.owners[macrolib.RunC]");
+    assert!(out.as_deref().is_none_or(|o| o == "RunB,RunA\n"), "{out:?}");
+}
+
 /// `legacy331.Patterns.probe` of tests/macros/lib/legacy331.jar, built by Scala 3.3.1, matches the
 /// infix quote pattern `'[t *: ts]`, whose type variables Scala 3.3.1 lists in another order than
 /// the shape defines them: dotty's output (#529).
