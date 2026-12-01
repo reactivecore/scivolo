@@ -627,6 +627,19 @@ fn macros_built_by_scala_3_3_run_from_tasty() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// Scala 3.3 pickles `legacy.Legacy.usingsImpl[T: Type](using Quotes)` with one clause, the
+/// implicit evidence first: an implicit clause, as dotty reads it; arguments without `using` get
+/// dotty's error.
+#[test]
+fn a_scala_3_3_mixed_clause_is_implicit_as_its_first_parameter() {
+    let code = "object Mixed:\n  def main(args: Array[String]): Unit = \
+                println(legacy.Legacy.usingsImpl[Int](???, ???))\n";
+    let (dir, _, compiled) = compile_over_legacy("Mixed", code);
+    let stderr = String::from_utf8_lossy(&compiled.stderr);
+    assert!(stderr.contains("Context bounds will map to context parameters."), "{stderr}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn a_macro_implementation_read_from_tasty_is_refused_by_name() {
     let refused = |name: &str, call: &str, message: &str| {
