@@ -3,11 +3,33 @@
 //! A parameterless alternative applied through the `apply` members of its result, when no method
 //! takes the arguments (dotty's `applyMembers` and `retract` in `resolveOverloaded`).
 
-use super::alternatives::{RESULT_APPLY, result_applies};
+use super::alternatives::{RESULT_APPLY, size_fits};
+use super::applies::ApplyMember;
 use super::poly_instances::mapped_info;
 use super::{Resolution, Unchosen};
 use crate::typer::Typer;
-use tasty::SymbolId;
+use names::nme;
+use tasty::{SymbolId, Type, TypeId};
+
+/// Finds the `apply` members of the result of parameterless method type `info` whose first
+/// clause may take `n` arguments.
+pub fn result_applies(t: &mut Typer, info: TypeId, n: usize) -> Vec<ApplyMember> {
+    let value = match *t.u.ty(info) {
+        Type::Poly { result, .. } | Type::ByName(result) => result,
+        _ => info,
+    };
+    let mut applies = Vec::new();
+    for apply in t.type_members(value, nme::APPLY) {
+        t.complete(apply);
+        let apply_info = t.u.info(apply);
+        if let Some((_, aps)) = t.u.param_clauses(apply_info).into_iter().next()
+            && size_fits(t, apply, &aps, n)
+        {
+            applies.push(ApplyMember { apply, value, info });
+        }
+    }
+    applies
+}
 
 impl Resolution {
     /// Chooses the parameterless method of `methods` whose result has `apply` members taking as
@@ -35,16 +57,29 @@ impl Resolution {
         }
         let [(s, first, ref applies)] = owners[..] else { return Err(RESULT_APPLY.into()) };
 
-        let poly = t.u.poly(first.info).map(|p| p.binder);
-        let mut generic = false;
-        t.u.map_type(first.value, &mut |u, part| {
-            generic |= poly.is_some_and(|b| u.param_ref(part).is_some_and(|(pb, _)| pb == b));
-            None
-        });
-        if generic {
-            return Err(RESULT_APPLY.into());
-        }
-        Resolution { prefix: Some(first.value), ..self }.choose(t, applies)?;
+        let value = params_approximated(t, first);
+        Resolution { prefix: Some(value), ..self }.choose(t, applies)?;
         Ok(s)
     }
+}
+
+/// The result type `member` is a member of, the type parameters of its polymorphic alternative
+/// made wildcards of their bounds, unbounded where the bounds refer to those parameters (dotty's
+/// `wildApprox` of the result in `applyMembers`).
+fn params_approximated(t: &mut Typer, member: ApplyMember) -> TypeId {
+    let Some(poly) = t.u.poly(member.info) else { return member.value };
+    let (binder, bounds): (_, Vec<TypeId>) = (poly.binder, poly.params.iter().map(|&(_, b)| b).collect());
+    t.u.map_type(member.value, &mut |u, part| {
+        let (b, i) = u.param_ref(part).filter(|&(b, _)| b == binder)?;
+        let bound = bounds.get(i as usize).copied();
+        let mut dependent = false;
+        if let Some(bound) = bound {
+            u.map_type(bound, &mut |u, p| {
+                dependent |= u.param_ref(p).is_some_and(|(pb, _)| pb == b);
+                None
+            });
+        }
+        let bound = bound.filter(|_| !dependent).filter(|&x| matches!(u.ty(x), Type::Bounds(..)));
+        Some(u.intern_type(Type::Wildcard(bound)))
+    })
 }

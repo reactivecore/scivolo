@@ -591,6 +591,15 @@ fn higher_kinded_bounds_read_from_tasty_select_overloads() {
     }
 }
 
+/// The type lambda bound `F2[x] >: F[x]` of tests/jvm/tastylib/hklambdabounds/lib.scala, read
+/// from its TASTy, is inferred for `F2` and conforms to `F` (#539): dotty prints the same.
+#[test]
+fn type_lambda_bounds_read_from_tasty_conform_to_their_constructor() {
+    if let Some(out) = lib_and_use_output("hklambdabounds") {
+        assert_eq!(out, "List(1, 2, 3)\n");
+    }
+}
+
 /// Assignments to abstract `var`s of tests/jvm/tastylib/abstractvars/lib.scala, read from its
 /// TASTy, call their setters: dotty prints the same (#426).
 #[test]

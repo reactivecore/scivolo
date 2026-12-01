@@ -84,19 +84,31 @@ impl Typer<'_> {
         class.map(|c| self.u.decls_named(c, nme::CONSTRUCTOR)).unwrap_or_default()
     }
 
-    /// `t` with its references to type parameters of method `sym` made wildcards (dotty's
-    /// `wildApprox`); `None` if one of them has bounds other than `Nothing` and `Any`.
+    /// `t` with its references to type parameters of method `sym` made wildcards of their bounds
+    /// (dotty's `wildApprox`); `None` if the bounds of one of them refer to such a parameter.
     pub fn own_type_params_approximated(&mut self, t: TypeId, sym: SymbolId) -> Option<TypeId> {
-        let mut bounded = false;
+        let mut dependent = false;
         let approximated = self.u.map_type(t, &mut |u, x| {
             let Some((None, s)) = u.sym_ref(x) else { return None };
-            if u.symbol(s).owner != Some(sym) || u.symbol(s).kind != Kind::TypeParam {
+            if !is_type_param_of(u, s, sym) {
                 return None;
             }
-            bounded |= !unbounded(u, s);
-            Some(u.intern_type(Type::Wildcard(None)))
+            if unbounded(u, s) {
+                return Some(u.intern_type(Type::Wildcard(None)));
+            }
+            let info = u.info(s);
+            let Some((lo, hi)) = u.bounds(info) else {
+                dependent = true;
+                return None;
+            };
+            u.map_type(info, &mut |u, part| {
+                dependent |= u.sym_ref(part).is_some_and(|(p, b)| p.is_none() && is_type_param_of(u, b, sym));
+                None
+            });
+            let bounds = u.intern_type(Type::Bounds(lo, hi));
+            Some(u.intern_type(Type::Wildcard(Some(bounds))))
         });
-        (!bounded).then_some(approximated)
+        (!dependent).then_some(approximated)
     }
 
     /// Whether `t` refers to a type parameter of method `sym`.
@@ -124,6 +136,11 @@ impl Typer<'_> {
             Some(u.intern_type(Type::Sym(None, *own)))
         })
     }
+}
+
+/// Whether `s` is a type parameter of method `method`.
+fn is_type_param_of(u: &tasty::Universe, s: SymbolId, method: SymbolId) -> bool {
+    u.symbol(s).owner == Some(method) && u.symbol(s).kind == Kind::TypeParam
 }
 
 /// Whether type parameter `s` has the bounds `Nothing` and `Any`.

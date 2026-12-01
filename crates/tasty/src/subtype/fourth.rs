@@ -56,10 +56,7 @@ impl Cmp<'_> {
             | Type::Annotated(parent, _)
             | Type::Flexible(parent) => self.recur(parent, b),
             Type::And(x, y) => self.and_below(a, b, x, y),
-            Type::Lambda { binder, params, result } => {
-                let n = self.u.params_of(params).len();
-                self.lambda_below(binder, n, result, b)
-            }
+            Type::Lambda { .. } => self.lambda_below(a, b),
             Type::Param(..) => self.compared_param_bounds(a).is_some_and(|(_, hi)| self.recur(hi, b)),
             _ => false,
         }
@@ -93,12 +90,17 @@ impl Cmp<'_> {
     }
 
     /// `[X..] =>> result <: b` for a `b` that is no lambda: `result <: b[X..]` if `b` takes as
-    /// many type parameters (dotty's `compareHKLambda`).
-    fn lambda_below(&mut self, binder: crate::types::Binder, n: usize, result: TypeId, b: TypeId) -> bool {
-        if self.u.lambda(b).is_some() || self.hk_arity(b) != Some(n) {
+    /// many type parameters, `result`'s references to the `X..` by name read from TASTy taken
+    /// as them (dotty's `compareHKLambda`).
+    fn lambda_below(&mut self, lambda: TypeId, b: TypeId) -> bool {
+        let Some(l) = self.u.lambda(lambda) else { return false };
+        let (binder, names, result) = (l.binder, l.names(), l.result);
+        if self.u.lambda(b).is_some() || self.hk_arity(b) != Some(names.len()) {
             return false;
         }
-        let refs: Vec<TypeId> = (0..n as u32).map(|i| self.u.intern_type(Type::Param(binder, i))).collect();
+        let refs: Vec<TypeId> =
+            (0..names.len() as u32).map(|i| self.u.intern_type(Type::Param(binder, i))).collect();
+        let result = self.u.subst(result, binder, &names, &refs);
         let applied = self.apply(b, &refs);
         self.recur(result, applied)
     }
