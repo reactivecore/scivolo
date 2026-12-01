@@ -22,9 +22,9 @@ impl Typer<'_> {
     }
 
     /// Why a value of type `x` cannot be tested for `p` at runtime (dotty's `whyUncheckable`,
-    /// its `recur` for abstract and refined types).
+    /// its `recur` for abstract and refined types); none where `p` is `@unchecked`.
     fn unchecked_reason(&mut self, x: TypeId, p: TypeId) -> Option<&'static str> {
-        if self.u.is_subtype(x, p) {
+        if self.u.is_subtype(x, p) || self.without_annotation(p, UNCHECKED) != p {
             return None;
         }
         let p = self.dealiased(p);

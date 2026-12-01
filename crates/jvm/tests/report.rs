@@ -140,6 +140,18 @@ fn reports_the_warnings_of_the_parser() {
 }
 
 #[test]
+fn reports_unchecked_type_tests_unless_unchecked() {
+    let tests = "object W:\n  def quiet[T](x: Any): Option[T] = x match\n    case v: T @unchecked => Some(v)\n    \
+                 case _ => None\n  def warned[T](x: Any): Option[T] = x match\n    case v: T => Some(v)\n    \
+                 case _ => None\n";
+    let (run, records, _, _) = report("unchecked", &[], &[("W.scala", tests)]);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let problems: Vec<[&str; 2]> =
+        records.iter().filter(|r| r[0] == "problem").map(|r| [r[1].as_str(), r[3].as_str()]).collect();
+    assert_eq!(problems, [["warning", "6"]], "{records:?}");
+}
+
+#[test]
 fn reports_syntax_errors_in_their_file_and_errors_of_later_typings() {
     let first = "object First:\n  val n: Int = 1\n";
     let broken = "object Broken:\n  val x =\n";
