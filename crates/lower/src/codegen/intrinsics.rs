@@ -41,6 +41,9 @@ impl Gen<'_, '_> {
         let name = self.l.u.symbol(sym).name.clone();
         let span = self.l.tpd.span(app);
         let owner = self.l.u.full_name(owner);
+        if (owner.as_str(), name.as_str()) == super::safe_zones::ALLOCATE {
+            return self.gen_safe_zone_alloc(args, span).map(Some);
+        }
         if owner == INTERNAL
             && let ("sizeOf" | "alignmentOf", &[cls]) = (name.as_str(), args)
             && let Tree::ClassLiteral { tpe } = *self.l.tpd.tree(cls)

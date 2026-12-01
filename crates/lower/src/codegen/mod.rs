@@ -55,6 +55,7 @@ mod ops;
 mod positions;
 mod primitives;
 mod reflective;
+mod safe_zones;
 mod statics;
 mod structs;
 mod synchronized;

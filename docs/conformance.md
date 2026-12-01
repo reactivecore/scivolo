@@ -45,11 +45,12 @@ Counts are test methods of Scala Native 0.5.13's unit tests for Scala 3.9 and JD
 `other` holds the test classes outside the named packages. Linux fails the same tests. It skips
 four more: the read-only-file cases, because the CI container runs as root.
 
-`scripts/sn-tests.sh` leaves out `native/src/test/scala-3.9+` (`SafeZoneTest`, 10 tests): it needs
-the `SafeZone` object of nativelib's `scala-3.9+` sources, which the published nativelib jar,
-built with Scala 3.3, lacks. With `just lib-jar nativelib`'s jar, which has it, the tests would
-still fail: the VM binds no `scalanative_zone_*` C functions and allocates `new (zone) T` on the
-heap.
+The 10 tests of `native/src/test/scala-3.9+` (`SafeZoneTest`) need the `SafeZone` object of
+nativelib's `scala-3.9+` sources, which the published nativelib jar, built with Scala 3.3, lacks:
+`scripts/sn-tests.sh` compiles them against those sources, and with the published jar they fail
+with `NoClassDefFoundError: scala.scalanative.memory.SafeZone$` (8 in `other`, 2 in
+`scala.scalanative`). With `just lib-jar nativelib`'s jar (`just lib-jar-report nativelib`) they
+pass.
 
 With the scalalib jar `just lib-jar scalalib` builds in place of the published one
 (`just lib-jar-report scalalib`), every test passes, fails and skips as above. That jar holds

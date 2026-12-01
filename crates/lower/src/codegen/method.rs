@@ -6,6 +6,7 @@ use super::buf::Buf;
 use nir::{LexicalScope, Local, Next, Param, PosId, StrId, TypeId, ValId};
 use rustc_hash::{FxHashMap, FxHashSet};
 use tasty::SymbolId;
+use typer::tpd::TNodeId;
 
 pub struct Method {
     pub sym: Option<SymbolId>,
@@ -29,6 +30,8 @@ pub struct Method {
     pub uses_linktime: bool,
     /// Whether the method calls a method the linker resolves (`ServiceLoader.load`).
     pub uses_intrinsics: bool,
+    /// The instance creation `SafeZoneAllocator.allocate` allocates in a safe zone, and that zone.
+    pub zone: Option<(TNodeId, ValId)>,
 }
 
 impl Method {
@@ -50,6 +53,7 @@ impl Method {
             pos,
             uses_linktime: false,
             uses_intrinsics: false,
+            zone: None,
         }
     }
 }

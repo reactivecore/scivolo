@@ -1,4 +1,4 @@
-//! The programs `tests/programs/lowered.txt` lists, and some of `tests/jvm`, run as
+//! The programs `tests/programs/lowered.txt` lists, some of `tests/jvm` and those of `tests/vm`, run as
 //! `scivolo FILE.scala` through the Rust frontend and lowering (`SCIVOLO_FRONTEND=strict`); the
 //! output must equal `<name>.check` (research 10 §5, level 3).
 
@@ -36,6 +36,16 @@ fn lowered_programs_print_what_scala_native_prints() {
 fn programs_scala_native_fails_on_print_what_the_jvm_prints() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     prints_the_checks(&root.join("tests/jvm"), "jvm-programs-cache", &JVM_PROGRAMS);
+}
+
+#[test]
+fn allocations_in_a_safe_zone_go_to_the_zone() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    prints_the_checks(
+        &root.join("tests/vm"),
+        "vm-programs-cache",
+        &[("safezone", "scala.scalanative.safezone")],
+    );
 }
 
 /// Runs each of `programs`, its name and main class, from `dir`/`<name>/<name>.scala` and compares
