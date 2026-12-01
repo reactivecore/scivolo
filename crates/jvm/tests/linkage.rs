@@ -223,6 +223,15 @@ fn has_run(ops: &[&str], run: &[&str]) -> bool {
     ops.windows(run.len()).any(|w| w == run)
 }
 
+/// A lambda's result inferred from alternatives with a universal trait in common is that trait,
+/// `Matchable` dropped as a transparent trait, as dotty infers it.
+#[test]
+fn lambdas_returning_universal_traits_return_the_trait() {
+    let out = compile("universallambda");
+    let Some(text) = javap(&out, "universallambda$") else { return };
+    assert!(text.contains("private static final UlResult at$$anonfun$2(int);"), "{text}");
+}
+
 /// A cast a type pattern and an extractor pattern of later cases share is one local, as dotty's
 /// `mergeTests` merges bindings of casts to the same type however its prefix is written.
 #[test]
