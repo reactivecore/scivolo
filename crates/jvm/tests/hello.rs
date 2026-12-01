@@ -1465,6 +1465,13 @@ fn java_output_version_sets_the_class_file_version_and_the_jdk_api() {
     refuses("javaoutputversionnewer", &newer, "release");
 }
 
+/// `Formatter.locale`, which javalib's `Formatter` inherits from its helper `FormatterImpl`
+/// that no JDK has, is found.
+#[test]
+fn members_inherited_from_javalib_helpers_are_found() {
+    runs_on_the_jvm("javalibhelperparents", "javalibhelperparents");
+}
+
 #[test]
 fn members_of_javalib_classes_an_older_jdk_lacks_are_not_found() {
     if java_release().is_none_or(|r| r < 21) {
