@@ -22,7 +22,8 @@ fn rejects(name: &str, program: &str, message: &str) {
 /// does not conform is a type mismatch (dotty's tests/neg-scalajs/type-mismatch.scala).
 #[test]
 fn a_mismatch_under_the_js_import_is_reported() {
-    let program = "import scala.scalajs.js._\nobject A { def f = { val msg = \"hello\"; val n: Int = msg } }\n";
+    let program =
+        "import scala.scalajs.js._\nobject A { def f = { val msg = \"hello\"; val n: Int = msg } }\n";
     rejects("mismatch", program, "A.scala:2:53: Found:    (msg : String)\nRequired: Int");
 }
 

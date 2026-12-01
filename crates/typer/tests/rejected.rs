@@ -2360,8 +2360,10 @@ fn a_sole_candidate_outside_its_bounds_does_not_match_and_package_members_are_lo
                    object E {\n  def f[T](implicit t: Tag[T]) = 1\n  val x = f[C]\n}\n";
     let bounded_msg = "No given instance of type Tag[C] was found for parameter t of method f in object E.\n\
                        I found:\n\n    Tag.mat[T]\n\nBut method mat in object Tag does not match type Tag[C].";
-    let packaged = "package a.b\nclass K\npackage object c { def h(using x: K) = 1 }\nobject M { val z = c.h }\n";
-    let packaged_msg = "No given instance of type a.b.K was found for parameter x of method h in package a.b.c";
+    let packaged =
+        "package a.b\nclass K\npackage object c { def h(using x: K) = 1 }\nobject M { val z = c.h }\n";
+    let packaged_msg =
+        "No given instance of type a.b.K was found for parameter x of method h in package a.b.c";
     check(&[(bounded, bounded_msg), (packaged, packaged_msg)], &[]);
 }
 
