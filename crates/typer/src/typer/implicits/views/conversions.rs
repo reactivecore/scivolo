@@ -123,6 +123,7 @@ impl ViewSearch<'_> {
         let result = t.zonk(result);
         t.tpd.get_mut(converted).tpe = Some(result);
         if let Some(name) = goal.member()
+            && !t.u.is_nothing_ref(result)
             && !t.type_members(result, name).into_iter().any(|m| selectable_after_view(t, m, result, ctx))
         {
             return Err("conversion to another type");
