@@ -15,7 +15,9 @@ const EMPTY_CLAUSE_BINDER: u32 = 1 << 31;
 impl Decoder<'_> {
     /// The type of the method with definition parts `parts`: its parameter clauses around its
     /// result type, a constructor's first clause an empty one if it would be implicit, its last
-    /// one an empty one if all are using clauses (dotty's `normalizeIfConstructor`).
+    /// one an empty one if all are using clauses, each clause judged by its first parameter (a
+    /// context bound's implicit evidence before a `using` parameter in TASTy of Scala 3.3;
+    /// dotty's `normalizeIfConstructor`).
     pub fn def_type(&mut self, parts: &Parts, constructor: bool) -> TypeId {
         let ast = self.ast;
         let result = match parts.body.first() {
@@ -28,9 +30,9 @@ impl Decoder<'_> {
         };
         let values = clauses.iter().position(|c| ast.tag(c[0]) != TYPEPARAM).unwrap_or(clauses.len());
         let leading_implicit =
-            clauses.get(values).is_some_and(|c| ast.tag(c[0]) == PARAM && has(c, IMPLICIT));
+            clauses.get(values).is_some_and(|c| ast.tag(c[0]) == PARAM && has(&c[..1], IMPLICIT));
         let empty_before = (constructor && leading_implicit).then_some(values);
-        let all_given = clauses[values..].iter().all(|c| ast.tag(c[0]) == PARAM && has(c, GIVEN));
+        let all_given = clauses[values..].iter().all(|c| ast.tag(c[0]) == PARAM && has(&c[..1], GIVEN));
         let result = match clauses.last().filter(|_| constructor && all_given) {
             Some(last) => {
                 let binder = Binder(self.file, ast.node(last[0]).addr | EMPTY_CLAUSE_BINDER);
