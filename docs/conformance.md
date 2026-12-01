@@ -1804,7 +1804,7 @@ compile and run as with the published `scala3-compiler` 3.9.0: 1,618 passed, 93 
 
 ```sh
 just fetch-scala-js-ld         # once: the Scala.js linker scala-js-ld 1.23.0 into tmp/tools
-just js-check FILE             # its Scala.js IR against dotty -scalajs's, printed
+just js-check FILE             # its Scala.js IR against dotty -scalajs's, but for hash-set orders, printed
 just js-run FILE MAIN [full]   # linked by scala-js-ld (IR checked), run under node against its .check
 just programs-js [FILTER] [full]   # tests/programs: report and results under tmp/js
 just sjs-suite-report [cached]     # Scala.js's test suite, against dotty's (cached: dotty's last rows)

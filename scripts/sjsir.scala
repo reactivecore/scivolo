@@ -4,13 +4,14 @@
 // Reads Scala.js IR files (.sjsir) through Scala.js's own IR library. `print FILE|DIR...` prints
 // each class as `IRTreePrinter` does, the files in path order. `check FILE|DIR...` fails unless
 // every file is what Scala.js's serializer writes for the class it holds, with the method hashes
-// its hasher computes; it names each file that is not.
+// its hasher computes; it names each file that is not. `same A B` fails unless the classes of
+// files A and B are the same but for the orders dotty takes from hash sets of member names.
 
 import java.io.{ByteArrayOutputStream, StringWriter}
 import java.nio.ByteBuffer
 import java.nio.file.{Files, Path, Paths}
 import scala.jdk.CollectionConverters.*
-import org.scalajs.ir.{Hashers, Printers, Serializers, Trees, Version}
+import org.scalajs.ir.{ClassKind, Hashers, Printers, Serializers, Trees, Version}
 import org.scalajs.ir.Trees.{ClassDef, MethodDef}
 
 @main def sjsir(command: String, paths: String*): Unit =
@@ -22,7 +23,10 @@ import org.scalajs.ir.Trees.{ClassDef, MethodDef}
       bad.foreach((f, why) => println(s"$why: $f"))
       println(s"${files.size - bad.size} of ${files.size} files as Scala.js writes them")
       if bad.nonEmpty then sys.exit(1)
-    case other => sys.error(s"unknown command $other: print or check")
+    case "same" =>
+      val Seq(a, b) = paths.map(Paths.get(_)): @unchecked
+      if !bytes(ordered(read(a))).sameElements(bytes(ordered(read(b)))) then sys.exit(1)
+    case other => sys.error(s"unknown command $other: print, check or same")
 
 def irFiles(p: String): Seq[Path] =
   val path = Paths.get(p)
@@ -49,6 +53,30 @@ def difference(f: Path): Option[String] =
   if !bytes(c).sameElements(original) then Some("serialized differently")
   else if !bytes(rehashed(c)).sameElements(original) then Some("hashed differently")
   else None
+
+/** Class `c` with its trailing static forwarders sorted by name, and of a Scala class or object its
+  * JS members, which dotty orders by hashing member names. */
+def ordered(c: ClassDef): ClassDef =
+  val forwarders = c.methods.reverseIterator.takeWhile(isForwarder).size
+  val (own, trailing) = c.methods.splitAt(c.methods.size - forwarders)
+  val methods = own ++ trailing.sortBy(_.methodName.nameString)
+  val scala = c.kind == ClassKind.Class || c.kind == ClassKind.ModuleClass
+  val props = if scala then c.jsMethodProps.sortBy(propName) else c.jsMethodProps
+  ClassDef(c.name, c.originalName, c.kind, c.jsClassCaptures, c.superClass, c.interfaces,
+    c.jsSuperClass, c.jsNativeLoadSpec, c.fields, methods, c.jsConstructor, props,
+    c.jsNativeMembers, c.topLevelExportDefs)(c.optimizerHints)(using c.pos)
+
+/** The name of JS member `p`, as printed. */
+def propName(p: Trees.JSMethodPropDef): String = p match
+  case m: Trees.JSMethodDef => m.name.show
+  case p: Trees.JSPropertyDef => p.name.show
+
+/** Whether `m` is a static forwarder: a public static method calling a method of an object. */
+def isForwarder(m: MethodDef): Boolean =
+  val callsObject = m.body match
+    case Some(Trees.Apply(_, Trees.LoadModule(_), _, _)) => true
+    case _ => false
+  m.flags.namespace == Trees.MemberNamespace.PublicStatic && callsObject
 
 /** Class `c` with the hash of each of its hashed methods computed again; unversioned ones stay so. */
 def rehashed(c: ClassDef): ClassDef =
