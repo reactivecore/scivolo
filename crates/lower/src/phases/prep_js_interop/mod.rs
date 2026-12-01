@@ -9,6 +9,7 @@ mod dynamic_imports;
 mod dynamic_literals;
 mod enumeration_warnings;
 mod explicit_classes;
+mod explicit_classpath;
 mod explicit_locals;
 mod explicit_news;
 mod explicit_objects;
