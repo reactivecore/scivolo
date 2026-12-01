@@ -97,3 +97,17 @@ object O {
         assert!(errors.is_empty(), "{errors:?}");
     }
 }
+
+#[test]
+fn calls_of_methods_without_parameter_clauses_are_tail_calls() {
+    let text = "import scala.annotation.tailrec
+object O {
+  var n = 3
+  @tailrec def sum: Int = if n == 0 then 0 else { n -= 1; 1 + sum }
+  @tailrec def poly[T]: Int = if n == 0 then 0 else { n -= 1; poly[T] }
+  final class C { @tailrec def onThis: Int = if n == 0 then 0 else { n -= 1; this.onThis } }
+  def outer: Int = { @tailrec def go: Int = if n == 0 then 0 else { n -= 1; go }; go }
+}";
+    let Some(errors) = errors(text) else { return };
+    assert_eq!(errors, ["Cannot rewrite recursive call: it is not in tail position"]);
+}

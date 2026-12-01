@@ -43,8 +43,9 @@ impl Units {
             typer.js_internal_annotations(files);
         }
         typer.check_dynamic_calls();
-        if let Err(what) = typer.zonk_trees() {
-            typer.unsupported_at(Span::NONE, what);
+        for (at, what) in typer.zonk_trees().err().unwrap_or_default() {
+            self.note(&mut typer);
+            typer.unsupported_at(at, what);
         }
         typer.renumber_uniques();
         self.note(&mut typer);

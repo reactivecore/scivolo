@@ -58,6 +58,11 @@ pub const PROGRAMS: &[Program] = &[
     program("selectableblock", "Test", "blocks selecting structural members of local selectables run"),
     program("staticassign", "Staticassign", "assignments of static vars through values run on the JVM"),
     program("hkarrays", "Test", "arrays of applied higher kinded parameters run on the JVM"),
+    program(
+        "ctorlambdaclasses",
+        "Test",
+        "local classes in lambdas of constructors take the constructor's parameters for captured values",
+    ),
     program("hkarraynew", "Test", "new arrays of applied higher kinded parameters take their class tags"),
     program("typecheckerrors", "Test", "type check errors list the parser and typer errors"),
     program("pkginit", "Pkginit", "package object implicits initialize their objects on the JVM"),

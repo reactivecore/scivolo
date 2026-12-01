@@ -204,7 +204,7 @@ pub fn instantiate_poly(
     let params: Vec<TypeId> =
         (0..names.len()).map(|i| u.intern_type(Type::Param(binder, i as u32))).collect();
     let t = u.map_type(t, &mut |u, part| match *u.ty(part) {
-        Type::Sym(_, s) if method.is_some() && u.symbol(s).owner == method => {
+        Type::Sym(_, s) if method.is_some() && u.symbol(s).owner == method && u.is_type_symbol(s) => {
             let name = &u.symbol(s).name;
             names.iter().position(|&n| u.name(n) == name).map(|i| params[i])
         }

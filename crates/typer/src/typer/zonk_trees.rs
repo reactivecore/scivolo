@@ -6,53 +6,70 @@ use tasty::{Kind, SymbolId};
 
 impl Typer<'_> {
     /// Makes the types of all trees, and of closures' and signature polymorphic instances'
-    /// symbols, fully defined; `Err` if a local symbol escaped into the bound of a type variable.
-    pub fn zonk_trees(&mut self) -> Result<(), &'static str> {
+    /// symbols, fully defined; `Err` with the refusals by the span of the tree or closure they lie
+    /// in, without a span if a local symbol escaped into the bound of a type variable.
+    pub fn zonk_trees(&mut self) -> Result<(), Vec<(Span, &'static str)>> {
+        let mut refused = Vec::new();
         let spans = self.closure_spans();
         for s in self.syms.closure_syms.clone() {
-            if let Some(&span) = spans.get(&s) {
+            let span = spans.get(&s).copied().unwrap_or(Span::NONE);
+            if span.exists() {
                 self.keep_captures_at(span);
             }
+            let info = self.u.info(s);
+            match self.fully_defined(info) {
+                Ok(info) => self.u.set_info(s, info),
+                Err(what) => refused.push((span, what)),
+            }
+        }
+
+        for i in 0..self.tpd.len() {
+            let id = TNodeId::new(i);
+            let span = self.tpd.span(id);
+            self.keep_captures_at(span);
+            if let Err(what) = self.zonk_tree(id) {
+                refused.push((span, what));
+            }
+        }
+
+        if self.constraint.escaped() {
+            refused.push((Span::NONE, "local type escaping through a type variable"));
+        }
+        if refused.is_empty() { Ok(()) } else { Err(refused) }
+    }
+
+    /// Makes the type of tree `id` fully defined, and the info of the symbol it defines if it is a
+    /// bind or a signature polymorphic instance.
+    fn zonk_tree(&mut self, id: TNodeId) -> Result<(), &'static str> {
+        if let Some(t) = self.tpd.get(id).tpe {
+            self.fully_defined(t)?;
+            let t = self.types().zonk_kept(t);
+            self.tpd.get_mut(id).tpe = Some(t);
+        }
+        if let Some(s) = self.tpd.sym(id).filter(|&s| self.u.original_signature_polymorphic(s).is_some()) {
             let info = self.u.info(s);
             let info = self.fully_defined(info)?;
             self.u.set_info(s, info);
         }
-        for i in 0..self.tpd.len() {
-            let id = TNodeId::new(i);
-            self.keep_captures_at(self.tpd.span(id));
-            if let Some(t) = self.tpd.get(id).tpe {
-                self.fully_defined(t)?;
-                let t = self.types().zonk_kept(t);
-                self.tpd.get_mut(id).tpe = Some(t);
-            }
-            if let Some(s) = self.tpd.sym(id).filter(|&s| self.u.original_signature_polymorphic(s).is_some())
-            {
-                let info = self.u.info(s);
-                let info = self.fully_defined(info)?;
+
+        let defines = matches!(self.tpd.tree(id), T::ValDef { .. } | T::DefDef { .. } | T::Bind { .. });
+        if let Some(s) = self.tpd.sym(id).filter(|_| defines)
+            && !self.u.symbol(s).flags.has(tasty::tags::INLINEPROXY)
+            && !(self.syms.closure_syms.contains(&s)
+                && matches!(self.u.symbol(s).kind, Kind::Param | Kind::Def))
+        {
+            let bind = matches!(self.tpd.tree(id), T::Bind { .. });
+            let mut info = self.u.info(s);
+            if bind {
+                info = self.fully_defined(info)?;
                 self.u.set_info(s, info);
             }
-            let defines = matches!(self.tpd.tree(id), T::ValDef { .. } | T::DefDef { .. } | T::Bind { .. });
-            if let Some(s) = self.tpd.sym(id).filter(|_| defines)
-                && !self.u.symbol(s).flags.has(tasty::tags::INLINEPROXY)
-                && !(self.syms.closure_syms.contains(&s)
-                    && matches!(self.u.symbol(s).kind, Kind::Param | Kind::Def))
-            {
-                let bind = matches!(self.tpd.tree(id), T::Bind { .. });
-                let mut info = self.u.info(s);
-                if bind {
-                    info = self.fully_defined(info)?;
-                    self.u.set_info(s, info);
-                }
-                if super::deskolemize::has_skolem(self.u, info) {
-                    match super::deskolemize::skolems_widened(self.u, info).filter(|_| bind) {
-                        Some(info) => self.u.set_info(s, info),
-                        None => return Err("skolem in the type of a definition"),
-                    }
+            if super::deskolemize::has_skolem(self.u, info) {
+                match super::deskolemize::skolems_widened(self.u, info).filter(|_| bind) {
+                    Some(info) => self.u.set_info(s, info),
+                    None => return Err("skolem in the type of a definition"),
                 }
             }
-        }
-        if self.constraint.escaped() {
-            return Err("local type escaping through a type variable");
         }
         Ok(())
     }

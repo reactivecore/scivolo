@@ -33,16 +33,20 @@ fn substituted(u: &mut Universe, c: &Constraint, t: TypeId, changed: &mut bool, 
     })
 }
 
+/// The most rounds of substituting instances that `zonked` runs: an instance refers to variables
+/// instantiated in turn, as deep as the nesting of the calls that inferred them.
+const MAX_INSTANCE_ROUNDS: usize = 256;
+
 /// `t` with instantiated type variables replaced by their instances, normalized; with `keep`, an
 /// application of a variable instantiated to a type lambda unreduced.
 pub fn zonked(u: &mut Universe, c: &Constraint, mut t: TypeId, keep: bool) -> TypeId {
-    let mut changed = true;
-    for _ in 0..16 {
-        if !changed {
+    for _ in 0..MAX_INSTANCE_ROUNDS {
+        let mut changed = false;
+        let next = substituted(u, c, t, &mut changed, keep);
+        if !changed || next == t {
             break;
         }
-        changed = false;
-        t = substituted(u, c, t, &mut changed, keep);
+        t = next;
     }
     let t = super::seen_from::normalized(u, t);
     if keep { with_lambda_instances(u, c, t) } else { t }
