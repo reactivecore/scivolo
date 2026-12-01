@@ -91,8 +91,8 @@ pub fn definition_span(l: &mut Lower, val_defs: &FxHashMap<SymbolId, Span>, v: S
 /// the primary constructor of one of `classes` (a field's initializer or a statement of its
 /// body), seen before that class's methods; 2 in the arguments of the parent constructor call of
 /// one, seen after its body (`HoistSuperArgs`); else 0. In a local class of `named`, the key of that
-/// class where it is in the constructor, or the class is. In the constructor, `own` orders it
-/// among the constructor's definitions.
+/// class where it is in the constructor, or the class is, in a method with its own `own`. In the
+/// constructor, `own` orders it among the constructor's definitions.
 pub fn naming_key(
     l: &Lower,
     (classes, named): (&[TNodeId], &FxHashMap<SymbolId, NamingKey>),
@@ -119,7 +119,7 @@ pub fn naming_key(
     let method = l.u.symbol(s).kind == Kind::Def && !primary && !has(l.u, s, FIELDaccessor);
     let outer = named.get(&enclosing).copied();
     if method || has(l.u, s, LAZY) {
-        return outer.filter(|k| k.sequence != 0).unwrap_or(in_method);
+        return outer.filter(|k| k.sequence != 0).map_or(in_method, |k| NamingKey { own, ..k });
     }
     let at = naming_order(l, enclosing, tree_start(l, ctd));
     outer.unwrap_or(NamingKey { at, own, sequence: 1 })
