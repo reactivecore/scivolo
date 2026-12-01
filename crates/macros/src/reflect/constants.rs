@@ -5,26 +5,46 @@
 use super::Fallible;
 use crate::host::Host;
 use syntax::ast::constant::Constant;
-use tasty::TypeId;
-use typer::tpd::TNodeId;
+use tasty::tags::CLASSconst;
+use tasty::{Type, TypeId};
+use typer::tpd::{TNodeId, Tree as T};
 use vm::Reflected;
+
+/// The kind of a class constant, `classOf[T]`, whose value's first word is `T`'s number.
+const CLASS_KIND: i32 = 12;
 
 impl Host {
     pub fn constant(&mut self, t: TNodeId) -> Fallible<Reflected> {
+        if let T::ClassLiteral { tpe } = *self.tpd.tree(t) {
+            return Ok((vec![CLASS_KIND, self.add_type(tpe) as i32, 0], None));
+        }
         let c = self.reflect().constant(t).ok_or("Literal.constant of a term other than a literal")?;
         Ok(encoded(c))
     }
 
     /// The literal of the constant of kind `kind`, value words `bits` and text `text`.
     pub fn literal(&mut self, kind: i32, bits: u64, text: Vec<u16>) -> Fallible<TNodeId> {
+        if kind == CLASS_KIND {
+            let (tpe, class) = self.class_constant(bits)?;
+            return Ok(self.tpd.node(T::ClassLiteral { tpe }, self.expansion, Some(class), None));
+        }
         let c = decoded(kind, bits, &text)?;
         self.reflect().literal(c)
     }
 
     /// The constant type of the constant of kind `kind`, value words `bits` and text `text`.
     pub fn constant_type_of(&mut self, kind: i32, bits: u64, text: Vec<u16>) -> Fallible<TypeId> {
+        if kind == CLASS_KIND {
+            return self.class_constant(bits).map(|(_, class)| class);
+        }
         let c = decoded(kind, bits, &text)?;
         Ok(typer::tpd::constant_type_of(&mut self.u, &c))
+    }
+
+    /// The type of the class constant of value words `bits`, and the constant's type.
+    fn class_constant(&mut self, bits: u64) -> Fallible<(TypeId, TypeId)> {
+        let tpe = self.type_of(bits as u32)?;
+        Ok((tpe, self.u.intern_type(Type::Constant(CLASSconst, i64::from(tpe.0)))))
     }
 }
 

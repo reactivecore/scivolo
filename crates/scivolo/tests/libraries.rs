@@ -9,6 +9,15 @@ use std::process::Command;
 /// passed as `--dep` and its directives blanked.
 fn check_script(name: &str, as_flags: bool) {
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/aot").join(name);
+    let Some(out) = run_script(name, as_flags, &[]) else { return };
+    let expected = std::fs::read_to_string(src.join(format!("{name}.check"))).unwrap();
+    assert_eq!(String::from_utf8_lossy(&out.stdout), expected, "{}", String::from_utf8_lossy(&out.stderr));
+}
+
+/// Runs program `name` as `check_script` does, with `options` before it; `None` outside CI when
+/// Coursier cannot provide its dependencies.
+fn run_script(name: &str, as_flags: bool, options: &[&str]) -> Option<std::process::Output> {
+    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/aot").join(name);
     let program = std::fs::read_to_string(src.join(format!("{name}.scala"))).unwrap();
     let deps: Vec<String> = program
         .lines()
@@ -21,7 +30,7 @@ fn check_script(name: &str, as_flags: bool) {
         && std::env::var_os("CI").is_none()
     {
         eprintln!("skipped: {e}");
-        return;
+        return None;
     }
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("libraries").join(name);
     std::fs::create_dir_all(&dir).unwrap();
@@ -37,12 +46,20 @@ fn check_script(name: &str, as_flags: bool) {
         .env("SCIVOLO_FRONTEND", "strict")
         .env("SCIVOLO_CACHE", &cache)
         .args(flags)
+        .args(options)
         .arg(&file)
         .output()
         .unwrap();
     libimage::cache::share_images(&cache, &images);
-    let expected = std::fs::read_to_string(src.join(format!("{name}.check"))).unwrap();
-    assert_eq!(String::from_utf8_lossy(&out.stdout), expected, "{}", String::from_utf8_lossy(&out.stderr));
+    Some(out)
+}
+
+#[test]
+fn izumi_reflect_tag_with_its_quirk() {
+    check_script("izumi", false);
+    let Some(off) = run_script("izumi", false, &["--no-quirk", "izumi-reflect"]) else { return };
+    let stderr = String::from_utf8_lossy(&off.stderr);
+    assert!(stderr.contains("no method java.lang.Class::D9getMethod"), "{stderr}");
 }
 
 #[test]

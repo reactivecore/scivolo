@@ -32,7 +32,9 @@ fn main() {
         zinc_api,
         leave_out_refused,
         files,
+        quirks,
     } = Cli::parse();
+    let quirks = quirks.quirks().unwrap_or_else(|e| fail(&e));
     let cp: Vec<PathBuf> = cp.into_iter().filter(|p| p.exists()).collect();
     let class_path = library::class_path(&cp, dependency_classpath).unwrap_or_else(|e| fail(&e));
     let jars = &class_path.jars;
@@ -61,12 +63,13 @@ fn main() {
     let (mut js, options) = Settings::read(&options).unwrap_or_else(|e| fail(&e));
     js.name_sources(&files);
     let wconf = options.iter().any(|o| o.starts_with(lower::WCONF));
-    let Options { mut config, macros: settings, fatal, wconf_warning, java_output_version, .. } =
+    let Options { mut config, macros: mut settings, fatal, wconf_warning, java_output_version, .. } =
         Options::checked(&options)
             .unwrap_or_else(|o| fail(&format!("the typer does not support option `{o}`")));
     if java_output_version.is_some() {
         fail(lower::UNSUPPORTED_JAVA_OUTPUT_VERSION);
     }
+    settings.quirks = quirks;
     config.zinc = zinc_api;
     let copies = sources.iter().map(|s| SourceFile::new(s.name.clone(), s.text.clone())).collect();
     let library = jars[..jars.len() - cp.len()].to_vec();

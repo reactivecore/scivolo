@@ -11,6 +11,7 @@ mod linktime;
 mod member_table;
 mod natives;
 mod object;
+mod quirks;
 mod rtti;
 mod session;
 mod snapshot;
@@ -35,6 +36,7 @@ pub use natives::{
     element_names, element_position, embedded_content, embedded_resources, exit_immediately, is_load,
     may_build_throwable, provider_error, provider_names,
 };
+pub use quirks::{Quirk, Quirks};
 pub use rtti::{
     GC_RTTI_FIELDS, LINEAGE_SIZE, PRIMITIVES, Placement, class_flags, component_class, java_name, placement,
     trait_flags, trait_key,

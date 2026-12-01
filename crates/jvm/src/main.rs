@@ -37,7 +37,9 @@ fn main() {
         print_timings,
         threads,
         files,
+        quirks,
     } = Cli::parse();
+    let quirks = quirks.quirks().unwrap_or_else(|e| fail(&e));
     let begun = Started::now();
     let cp: Vec<PathBuf> = cp.into_iter().filter(|p| p.exists()).collect();
     let library = library_jars(scalalib).unwrap_or_else(|e| fail(&e));
@@ -57,13 +59,14 @@ fn main() {
     let options: Vec<&str> = options.iter().map(String::as_str).collect();
     let Options {
         mut config,
-        macros: settings,
+        macros: mut settings,
         fatal,
         wconf_warning,
         backend_parallelism,
         java_output_version,
     } = Options::checked(&options)
         .unwrap_or_else(|o| fail(&format!("the typer does not support option `{o}`")));
+    settings.quirks = quirks;
     let jdk = || match java_output_version {
         Some(release) => classfile::Jdk::of_release(release)
             .unwrap_or_else(|e| fail(&format!("the typer does not support `-java-output-version`: {e}"))),
