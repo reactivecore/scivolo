@@ -69,6 +69,7 @@ pub fn compile_with(
     }
     let mut units = crate::typer_units();
     units.source_names = vec![source.name.clone()];
+    units.sources = vec![(crate::units::copy(source), 0)];
     let mut typed = match units.type_unit(u, &mut p.ast, (p.s.names, &mut p.fresh), (root, cfg), macros) {
         Ok(typed) => typed,
         Err(Fallback::Unsupported { what, at }) => {

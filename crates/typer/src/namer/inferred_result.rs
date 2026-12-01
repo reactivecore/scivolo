@@ -79,7 +79,7 @@ impl Typer<'_> {
         let approx = raw_default.filter(|_| default.is_none()).and_then(|d| {
             let a = self.own_type_params_approximated(d, sym);
             if a.is_none() && lambda {
-                self.unsupported(rhs, "function default of a bounded type parameter");
+                self.unsupported(rhs, "function default of a type parameter bounded by another");
             }
             a.filter(|&a| lambda || !self.applies_wildcard(a))
         });
@@ -142,9 +142,9 @@ impl Typer<'_> {
     }
 
     /// `t` with its type variables instantiated (dotty's `fullyDefinedType`); `t` and a refusal
-    /// of `rhs` where that fails.
+    /// of `rhs` where that fails or has cyclic aliases (where `isFullyDefined` overflows).
     fn fully_defined_rhs(&mut self, t: TypeId, rhs: NodeId) -> TypeId {
-        self.fully_defined_as(t, true).unwrap_or_else(|what| {
+        self.fully_defined_as(t, true).and_then(|d| self.u.acyclic_aliases(d)).unwrap_or_else(|what| {
             self.unsupported(rhs, what);
             t
         })

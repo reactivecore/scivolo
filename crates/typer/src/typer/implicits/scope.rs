@@ -76,10 +76,14 @@ impl ImplicitScope {
                 },
                 None => {
                     let Some(module) = class_companion(t.u, base) else { continue };
-                    let path = prefix.filter(|&p| match *t.u.ty(p) {
-                        Type::This(_) => true,
-                        Type::Sym(_, s) => t.u.symbol(s).is_term(),
-                        _ => false,
+                    let path = prefix.and_then(|p| match *t.u.ty(p) {
+                        Type::This(_) => Some(p),
+                        Type::Sym(_, s) => t.u.symbol(s).is_term().then_some(p),
+                        Type::TermRef(q, name) => {
+                            let s = t.u.resolve(q, name, false)?;
+                            Some(t.u.intern_type(Type::Sym(Some(q), s)))
+                        }
+                        _ => None,
                     });
                     if base != c
                         && let Some(p) = path

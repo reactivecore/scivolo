@@ -134,6 +134,24 @@ fn explicit_nulls_end_with_their_unit() {
 }
 
 #[test]
+fn mismatches_dotty_rejects_too_try_the_extension_under_explicit_nulls() {
+    let Some(mut u) = universe() else { return };
+    let mut units = Units::default();
+    let texts = [
+        "object E { def n(c: Class[?]) = c.getName.split('.').last }",
+        "object S1 { inline val G = '/'; def f(s: String) = s.contains(G) }",
+        "trait W1; class C1[Config, Res] { type EC[C, R] = Map[C, Map[W1, R]]; var last: EC[Config, Res] = Map.empty
+           extension [C, R](c: EC[C, R]) def get(config: C, expr: Int)(using w: W1): Option[R] = None
+           given W1 = new W1 {}
+           def g(config: Config, expr: Int): Option[Res] = Option(1) match { case _ => this.last.get(config, expr) } }",
+        "trait H2; trait S2; class T2 extends H2 with S2; class B2(x: T2 | Null) { def f(p: T2) = (p eq x) }",
+    ];
+    for t in texts {
+        assert_eq!(type_unit_with(&mut u, &mut units, ("e.scala", t), &["-Yexplicit-nulls"]), Ok(()), "{t}");
+    }
+}
+
+#[test]
 fn flow_typed_variables_in_by_name_arguments() {
     let Some(mut u) = universe() else { return };
     let mut units = Units::default();
@@ -379,7 +397,7 @@ fn match_types_reduce_in_conformance() {
         ),
         (
             "object P { type M[X] = X match { case Array[t] => t => Unit }; def f[X](m: M[X]): Any => Unit = m }",
-            "adaptation",
+            "adaptation dotty may make",
         ),
         (
             "object Q3 { class A; class B extends A; class C extends A
@@ -422,7 +440,7 @@ fn a_pattern_bound_constructor_applied_is_not_any() {
     let text = "object H { sealed trait L[E[_, _], R]; case class Ap[E[_, _], A, B]() extends L[E, E[A, B]]
         def t[Exp[_, _], T](x: L[Exp, T]): T = x match { case ap: Ap[e, a, b] => val z: e[a, b] = 42; z } }";
     let typed = type_unit(&mut u, &mut Units::default(), "h.scala", text);
-    assert_eq!(typed, Err("unsupported adaptation".into()), "conformance.md, upstream bug 22");
+    assert_eq!(typed, Err("unsupported adaptation dotty may make".into()), "conformance.md, upstream bug 22");
 }
 
 #[test]

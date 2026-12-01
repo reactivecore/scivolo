@@ -14,7 +14,7 @@ use zip::ZipArchive;
 
 enum Source {
     Jimage(Jimage),
-    /// `lib/ct.sym` and its entry of each class of the latest release it holds.
+    /// `lib/ct.sym` and its entry of each class of one release it holds.
     CtSym {
         zip: ZipArchive<File>,
         entries: HashMap<String, String>,
@@ -28,9 +28,22 @@ pub struct Jdk {
     source: Option<Option<Source>>,
     classes: HashMap<String, Option<Arc<ClassInfo>>>,
     packages: Option<HashSet<String>>,
+    /// The Java release whose API the classes are, if older than the JDK's own.
+    release: Option<u16>,
 }
 
 impl Jdk {
+    /// Determines the JDK's classes as of Java release `release` (dotty's `JrtClassPath` under
+    /// `-java-output-version`): those of `lib/ct.sym` for that release where the JDK is newer;
+    /// `Err` with the JDK's own release where it is older, or without a JDK.
+    pub fn of_release(release: u16) -> Result<Jdk, String> {
+        let own = home().and_then(|h| own_release(&h)).ok_or("no JDK found")?;
+        if own < release {
+            return Err(format!("Java release {release} on a JDK of release {own}"));
+        }
+        Ok(Jdk { release: (release < own).then_some(release), ..Jdk::default() })
+    }
+
     /// Finds the JDK's class of internal name `name`, none if the JDK lacks it. Without a readable
     /// JDK, only the classes lazy values call are known, with those members.
     pub fn class(&mut self, name: &str) -> Option<&Arc<ClassInfo>> {
@@ -73,9 +86,32 @@ impl Jdk {
         self.packages.as_ref().is_some_and(|p| p.contains(pkg))
     }
 
-    fn source(&mut self) -> Option<&mut Source> {
-        self.source.get_or_insert_with(|| open(&home()?)).as_mut()
+    /// Tells whether the JDK's class files are found, not only the classes lazy values call.
+    pub fn is_readable(&mut self) -> bool {
+        self.source().is_some()
     }
+
+    fn source(&mut self) -> Option<&mut Source> {
+        let release = self.release;
+        let open = || match release {
+            Some(r) => ct_sym(&home()?, Some(release_dir_char(r)?)),
+            None => open(&home()?),
+        };
+        self.source.get_or_insert_with(open).as_mut()
+    }
+}
+
+/// The feature release of the JDK at `home`, from the `JAVA_VERSION` of its `release` file.
+fn own_release(home: &Path) -> Option<u16> {
+    let text = std::fs::read_to_string(home.join("release")).ok()?;
+    let version = text.lines().find_map(|l| l.strip_prefix("JAVA_VERSION="))?.trim_matches('"');
+    version.split(['.', '-', '+']).next()?.parse().ok()
+}
+
+/// The character that stands for Java release `release` in the directory names of `lib/ct.sym`:
+/// `8`, `9`, then `A` for 10 on.
+fn release_dir_char(release: u16) -> Option<char> {
+    char::from_digit(u32::from(release), 36).map(|c| c.to_ascii_uppercase())
 }
 
 /// The JDK's directory, the `java.home` of `JAVA_HOME`'s `java`, else of the `java` on the
@@ -100,18 +136,23 @@ fn reported_home(java: &Path) -> Option<PathBuf> {
 }
 
 fn open(home: &Path) -> Option<Source> {
-    Jimage::open(&home.join("lib/modules")).map(Source::Jimage).or_else(|| ct_sym(home))
+    Jimage::open(&home.join("lib/modules")).map(Source::Jimage).or_else(|| ct_sym(home, None))
 }
 
-fn ct_sym(home: &Path) -> Option<Source> {
+/// The classes of `lib/ct.sym` of `home` of the release `release` stands for, by default the
+/// latest it holds.
+fn ct_sym(home: &Path, release: Option<char>) -> Option<Source> {
     let zip = ZipArchive::new(File::open(home.join("lib/ct.sym")).ok()?).ok()?;
     let names = zip.file_names().flatten().filter(|n| n.ends_with(".sig")).map(|n| n.into_owned());
     let names: Vec<String> = names.collect();
-    let release = |n: &str| n.split_once('/').map_or("", |(dir, _)| dir).to_owned();
-    let latest = names.iter().flat_map(|n| release(n).chars().max()).max()?;
+    let releases = |n: &str| n.split_once('/').map_or("", |(dir, _)| dir).to_owned();
+    let wanted = match release {
+        Some(r) => r,
+        None => names.iter().flat_map(|n| releases(n).chars().max()).max()?,
+    };
     let entries = names
         .into_iter()
-        .filter(|n| release(n).contains(latest))
+        .filter(|n| releases(n).contains(wanted))
         .filter_map(|n| {
             let (_, in_module) = n.split_once('/')?.1.split_once('/')?;
             Some((in_module.strip_suffix(".sig")?.to_owned(), n.clone()))
@@ -147,7 +188,7 @@ impl Source {
 
 #[cfg(test)]
 mod tests {
-    use super::{Jdk, Jimage, Source, ct_sym, home};
+    use super::{Jdk, Jimage, Source, ct_sym, home, own_release};
 
     fn reads_jdk_classes(mut jdk: Jdk) {
         let list = jdk.class("java/util/ArrayList").expect("ArrayList");
@@ -189,8 +230,27 @@ mod tests {
             Jimage::open(&modules).unwrap_or_else(|| panic!("an uncompressed {}", modules.display()));
         assert!(image.bytes("java/util/HexFormat").is_some(), "JDK 17's HexFormat");
         let image = Some(Source::Jimage(image));
-        for source in [image, ct_sym(&home)].into_iter().flatten() {
+        for source in [image, ct_sym(&home, None)].into_iter().flatten() {
             reads_jdk_classes(Jdk { source: Some(Some(source)), ..Default::default() });
         }
+    }
+
+    #[test]
+    fn reads_the_api_of_an_older_release() {
+        let Some(own) = home().and_then(|h| own_release(&h)) else {
+            return eprintln!("no JDK found: skipped");
+        };
+        assert!(Jdk::of_release(own + 1).is_err());
+        if own < 21 {
+            return eprintln!("JDK {own} older than 21: skipped");
+        }
+        let has_reversed = |jdk: &mut Jdk| {
+            let list = jdk.class("java/util/List").expect("List");
+            list.methods.iter().any(|m| m.name == "reversed")
+        };
+        assert!(has_reversed(&mut Jdk::of_release(21).unwrap()));
+        let mut jdk17 = Jdk::of_release(17).unwrap();
+        assert!(!has_reversed(&mut jdk17) && jdk17.has_class("java/util/HexFormat"));
+        assert!(!jdk17.has_class("java/util/SequencedCollection"));
     }
 }

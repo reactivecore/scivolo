@@ -33,25 +33,38 @@ type Shown = Result<(), &'static str>;
 
 const REFUSED: &str = "Printer.TreeCode of a tree the frontend does not print";
 
+/// The printers of trees of `quotes.reflect.Printer`.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum TreePrinter {
+    /// `TreeCode`: source code, types with full names.
+    Code,
+    /// `TreeShortCode`: source code, types without their prefixes.
+    ShortCode,
+    /// `TreeAnsiCode`: source code with full names, highlighted.
+    AnsiCode,
+    /// `TreeStructure`: the extractors that match the tree.
+    Structure,
+}
+
 impl Host {
-    /// Tree `t` as `Printer.TreeCode` shows it, `Printer.TreeAnsiCode` if `ansi`, or
-    /// `Printer.TreeStructure` if `structure`.
-    pub fn show_code(&mut self, t: TNodeId, structure: bool, ansi: bool) -> Result<Printed, &'static str> {
+    /// Shows tree `t` as `printer` does.
+    pub fn show_code(&mut self, t: TNodeId, printer: TreePrinter) -> Result<Printed, &'static str> {
         let fills = self.hole_fills().into_iter().filter_map(|(h, f)| Some((h, f?))).collect();
         let spliced = self.spliced_types();
         let mut p = Code {
             h: self,
             out: Printed::default(),
-            ansi,
+            ansi: printer == TreePrinter::AnsiCode,
+            full: printer != TreePrinter::ShortCode,
             indent: 0,
             names: HashMap::new(),
             index: HashMap::new(),
             fills,
             spliced,
         };
-        match structure {
-            true => p.structure(t)?,
-            false => p.tree(t)?,
+        match printer {
+            TreePrinter::Structure => p.structure(t)?,
+            _ => p.tree(t)?,
         }
         Ok(p.out)
     }
@@ -61,6 +74,8 @@ struct Code<'h> {
     h: &'h mut Host,
     out: Printed,
     ansi: bool,
+    /// Types are shown with their prefixes (dotty's `fullNames`).
+    full: bool,
     indent: usize,
     /// The names local symbols print as, unique within the tree.
     names: HashMap<SymbolId, String>,
@@ -194,7 +209,7 @@ impl Code<'_> {
             _ => None,
         });
         self.spliced = spliced;
-        let shown = self.h.u.show_source(t, true, self.ansi)?;
+        let shown = self.h.u.show_source(t, self.full, self.ansi)?;
         self.push(&shown);
         Ok(())
     }

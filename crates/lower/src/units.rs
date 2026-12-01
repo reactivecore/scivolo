@@ -102,10 +102,8 @@ pub fn compile_attributed<R>(
     }
     let mut typer = crate::typer_units();
     typer.source_names = files.iter().map(|f| f.tasty_path().to_owned()).collect();
-    if backend != crate::Backend::Native {
-        let copies = sources.files().iter().map(|&(base, f)| (copy(f), base));
-        typer.tasty_sources = Some(copies.collect());
-    }
+    typer.sources = sources.files().iter().map(|&(base, f)| (copy(f), base)).collect();
+    typer.pickles_tasty = backend != crate::Backend::Native;
     typer.unpickled = (backend == crate::Backend::NativeWithTasty).then(Vec::new);
     typer.zinc_dependencies = cfg.zinc;
     typer.late_refusals = backend == crate::Backend::Js;
@@ -157,7 +155,8 @@ pub fn compile_attributed<R>(
     };
     let trees = (&mut typed.tpd, &mut typed.diags);
     let late = typed.late_refusal.take();
-    let unit = (typed.root, late.clone());
+    let waiting = crate::Waiting { refusal: late.clone(), export_diags: typed.export_diags.take() };
+    let unit = (typed.root, waiting);
     let lowered =
         crate::lower_trees_after_prep(u, trees, unit, (&mut names, &mut fresh), sources, (backend, generate));
     timings.add_duration(Stage::Codegen, codegen);
@@ -180,7 +179,8 @@ pub fn compile_attributed<R>(
     Ok((out, typed.diags))
 }
 
-fn copy(f: &SourceFile) -> SourceFile {
+/// Copies source file `f` with its TASTy path.
+pub fn copy(f: &SourceFile) -> SourceFile {
     let mut copy = SourceFile::new(f.name.clone(), f.text.clone());
     copy.tasty_path.clone_from(&f.tasty_path);
     copy

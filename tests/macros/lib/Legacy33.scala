@@ -136,6 +136,12 @@ object Legacy:
     val p: Named & Shown = new Named with Shown { def name: String = "abc" }
     Expr(p.name.length)
 
+  inline def usings[T]: Int = ${ usingsImpl[T] }
+  def usingsImpl[T: Type](using Quotes): Expr[Int] = new Collect[T].shown
+
+  private class Collect[T: Type](using val quotes: Quotes):
+    def shown: Expr[Int] = Expr(Type.show[T].length)
+
 final class Spanned private (n: Long, unit: String):
   def this(n: Long) = this(n, " ms")
   def text: String = s"$n$unit"

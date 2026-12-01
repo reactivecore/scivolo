@@ -71,7 +71,8 @@ pub fn tests(l: &mut Lower, class: SymbolId, tests: &[SymbolId], span: Span) -> 
 
 /// Determines the arguments of the `@Test` annotation of test `t` for its constructor (dotty's
 /// `mappedArguments`): `classOf[E]` for `expected = classOf[E]`, the literal of
-/// `timeout = <literal>`. Refuses any other argument, as dotty does.
+/// `timeout = <literal>`. Reports dotty's error on another named argument and on a positional
+/// `classOf[E]`, and leaves it out; refuses any other argument.
 fn annotation_args(l: &mut Lower, t: SymbolId) -> Result<Vec<TNodeId>> {
     let annots = l.tpd.annotations(t).to_vec();
     let test = annots
@@ -100,11 +101,19 @@ fn annotation_args(l: &mut Lower, t: SymbolId) -> Result<Vec<TNodeId>> {
         let Some(mapped) = mapped else {
             let shown = match *l.tpd.tree(arg) {
                 Tree::NamedArg { name, .. } => l.names.text(name.name).to_owned(),
-                _ => "the argument".to_owned(),
+                Tree::ClassLiteral { tpe } => format!("classOf[{}]", l.u.show_user(tpe)),
+                Tree::TypeApply { fun, args }
+                    if l.tpd.sym(fun).is_some_and(|f| l.u.symbol(f).name == names::nme::CLASS_OF) =>
+                {
+                    let tpe = l.tpd.tpe(l.tpd.items(args)[0]);
+                    format!("classOf[{}]", l.u.show_user(tpe))
+                }
+                _ => return unsupported(l.tpd.span(arg), "an argument of the JUnit @Test annotation"),
             };
             let what =
                 format!("{shown} is an unsupported argument for the JUnit @Test annotation in this position");
-            return unsupported(l.tpd.span(arg), what);
+            l.report_error(l.tpd.span(arg), what);
+            continue;
         };
         out.push(mapped);
     }

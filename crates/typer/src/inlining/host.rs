@@ -65,6 +65,9 @@ pub trait Host {
     fn has_errors(&self) -> bool;
     /// Determines the index of the file of the unit that `at` is in.
     fn file_of(&self, at: Span) -> usize;
+    /// Determines the line of the source file of the unit that the point of `at` is in, without
+    /// its line end, and the column of the point; `None` without that source.
+    fn source_line(&self, at: Span) -> Option<(String, usize)>;
     /// How many diagnostics and errors of expansions have been reported (for `typeChecks`).
     fn error_count(&self) -> (usize, usize);
     /// The errors reported since `mark`, which it takes back.

@@ -9,11 +9,25 @@ use syntax::ast::Span;
 use tasty::SymbolId;
 
 impl Units {
-    /// Pickles the top-level classes of typed source files `files` into `out` if `tasty_sources`
-    /// is set; a refusal at each file refused, or in `unpickled` if set, none for an error type
-    /// while another file is refused or has type errors.
+    /// Pickles the top-level classes of typed source files `files` of `typer.sources` into `out` if
+    /// `pickles_tasty`; a refusal at each file refused, or in `unpickled` if set, none for an error
+    /// type while another file is refused or has type errors.
     pub fn pickle_files(&mut self, typer: &mut Typer, files: &[TNodeId], out: &mut Vec<Pickled>) {
-        let Some(sources) = &self.tasty_sources else { return };
+        if !self.pickles_tasty {
+            return;
+        }
+        let sources = std::mem::take(&mut typer.sources);
+        self.pickle_sources(typer, &sources, files, out);
+        typer.sources = sources;
+    }
+
+    fn pickle_sources(
+        &mut self,
+        typer: &mut Typer,
+        sources: &[(syntax::source::SourceFile, syntax::source::Offset)],
+        files: &[TNodeId],
+        out: &mut Vec<Pickled>,
+    ) {
         let others_fail = typer.diags.has_errors() || !self.refused.is_empty();
         let documented =
             typer.ast.doc_comments().filter_map(|(md, c)| Some((*typer.syms.by_tree.get(&md)?, c)));

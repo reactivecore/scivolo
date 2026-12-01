@@ -1,6 +1,7 @@
 //! Compiles each program that `tests/js/<name>/sjsir` holds dotty's Scala.js IR of, its Scala files
 //! those of `tests/js/<name>`, else of `tests/jvm/<name>`, with scivolo-js and requires dotty's
-//! `.sjsir` files: the same files with the same bytes, but for the order of the static forwarders
+//! `.sjsir` files, also of its library in `lib` if it has one, compiled first, the program against
+//! dotty's TASTy of it in `tasty`: the same files with the same bytes, but for the order of the static forwarders
 //! and of the exported JS members of Scala classes, which dotty takes from hash sets of member
 //! names. Runs each under node against its `.check`:
 //! together with the others (`together`), or, when it lists module kinds in `.modules` or is one of
@@ -49,6 +50,11 @@ const REFUSAL_COMMENT: &str = "// refused: ";
 const REFUSED: &str = "refused";
 /// The directory of `tests/js` of what a user of scivolo-js's output prints (tests/link.rs).
 const USERS: &str = "users";
+/// The directory of a program's library, compiled before the program.
+const LIB: &str = "lib";
+/// The directory of a program of dotty's TASTy of its library, which the program is compiled
+/// against.
+const LIB_TASTY: &str = "tasty";
 /// The path prefix of the Scala.js jars in `scripts/fetch-libs.sh`'s list.
 const SCALA_JS_JARS: &str = "org/scala-js/";
 /// The module kind of the programs that list none.
@@ -100,6 +106,11 @@ fn output_within(cmd: &mut Command, what: &str, limit: Duration) -> Result<Outpu
 
 /// Collects the `.sjsir` files under `dir`, by their path from it.
 fn sjsir_files(dir: &Path) -> BTreeMap<String, Vec<u8>> {
+    files_with(dir, "sjsir")
+}
+
+/// Collects the files of extension `ext` under `dir`, by their path from it.
+fn files_with(dir: &Path, ext: &str) -> BTreeMap<String, Vec<u8>> {
     let mut out = BTreeMap::new();
     let mut todo = vec![dir.to_owned()];
     while let Some(d) = todo.pop() {
@@ -107,9 +118,9 @@ fn sjsir_files(dir: &Path) -> BTreeMap<String, Vec<u8>> {
             let path = entry.expect("a directory entry").path();
             if path.is_dir() {
                 todo.push(path);
-            } else if path.extension().is_some_and(|x| x == "sjsir") {
+            } else if path.extension().is_some_and(|x| x == ext) {
                 let name = path.strip_prefix(dir).expect("a file under dir").to_string_lossy().into_owned();
-                out.insert(name, std::fs::read(&path).expect("an IR file"));
+                out.insert(name, std::fs::read(&path).expect("a compiled file"));
             }
         }
     }
@@ -225,10 +236,11 @@ fn class_difference(ours: &ClassDef, dottys: &ClassDef) -> Option<String> {
     Some(format!("{methods}\n{}", first_difference(&a, &b)))
 }
 
-/// Describes how the IR scivolo-js wrote for program `name` into `out` differs from dotty's.
-fn ir_difference(name: &str, out: &Path) -> Option<String> {
+/// Describes how the IR scivolo-js wrote for program `name` into the directories `outs` differs
+/// from dotty's.
+fn ir_difference(name: &str, outs: &[&Path]) -> Option<String> {
     let expected = sjsir_files(&root().join("tests/js").join(name).join("sjsir"));
-    let actual = sjsir_files(out);
+    let actual: BTreeMap<String, Vec<u8>> = outs.iter().flat_map(|o| sjsir_files(o)).collect();
     let (ours, dottys): (Vec<&String>, Vec<&String>) = (actual.keys().collect(), expected.keys().collect());
     if ours != dottys {
         return Some(format!("{name}: files {ours:?}, dotty's {dottys:?}"));
@@ -290,12 +302,50 @@ fn in_parallel<T: Sync, R: Send>(items: &[T], check: impl Fn(&T) -> R + Sync) ->
 }
 
 /// Tells whether program `name` is linked and run alone: it lists module kinds, names an
-/// ECMAScript version or is one of `ALONE`.
+/// ECMAScript version, has a library or is one of `ALONE`.
 fn runs_alone(name: &str) -> bool {
     let dir = root().join("tests/js").join(name);
     ALONE.contains(&name)
         || dir.join(format!("{name}.modules")).exists()
         || dir.join(format!("{name}.esversion")).exists()
+        || dir.join(LIB).is_dir()
+}
+
+/// Compiles the library of program `name`, the Scala files of `tests/js/<name>/lib`, into
+/// `tmp/js-test/<name>-lib`, if it has one; a refusal gives its error output.
+fn compile_library(name: &str, cp: &[PathBuf]) -> Result<Option<PathBuf>, String> {
+    let sources = scala_files(&Path::new("tests/js").join(name).join(LIB));
+    if sources.is_empty() {
+        return Ok(None);
+    }
+    compile(&sources, &format!("{name}-{LIB}"), cp).map(Some)
+}
+
+/// The spans of the Positions section of TASTy `bytes`, in the order of their addresses.
+fn tasty_spans(bytes: &[u8]) -> Vec<tasty::TastySpan> {
+    let t = tasty::Tasty::parse(bytes).expect("a TASTy file");
+    let positions = t.section("Positions").expect("a Positions section").bytes;
+    let mut spans: Vec<_> = tasty::decode_positions(positions).expect("positions").into_iter().collect();
+    spans.sort_by_key(|&(a, _)| a);
+    spans.into_iter().map(|(_, s)| s).collect()
+}
+
+/// Describes, per TASTy file of our library of program `name` in `lib`, the first span that dotty's
+/// TASTy of the file in `tests/js/<name>/tasty` lacks, e.g. one with a point where dotty's is
+/// synthetic.
+fn span_differences(name: &str, lib: &Path) -> Vec<String> {
+    let dottys = files_with(&root().join("tests/js").join(name).join(LIB_TASTY), "tasty");
+    let mut out = Vec::new();
+    for (file, ours) in files_with(lib, "tasty") {
+        let Some(theirs) = dottys.get(&file) else {
+            out.push(format!("{name}: dotty has no {file}"));
+            continue;
+        };
+        let theirs = tasty_spans(theirs);
+        let extra = tasty_spans(&ours).into_iter().find(|s| !theirs.contains(s));
+        out.extend(extra.map(|s| format!("{name}: {file} has span {s:?}, dotty's not")));
+    }
+    out
 }
 
 /// Reads the ECMAScript version program `name` is linked for, the line of
@@ -312,14 +362,34 @@ struct Compiled {
     together: Option<String>,
 }
 
-/// Describes how program `name` differs from dotty's: its IR, and, with `linker`, how it runs
-/// under node when it runs alone.
+/// Describes how program `name` differs from dotty's: its IR and its library's, and, with
+/// `linker`, how it runs under node when it runs alone. A program with a library is compiled
+/// against dotty's TASTy of it, linked with our IR of it, and compiled against our TASTy of it to
+/// the same IR; our TASTy of it has only spans dotty's has.
 fn program_differences(name: &str, linker: Option<&Linker>) -> Compiled {
-    let out = match compile(&sources(name), name, &classpath(name)) {
-        Ok(out) => out,
-        Err(e) => return Compiled { differences: vec![format!("{name}: refused: {e}")], together: None },
+    let refused = |e| Compiled { differences: vec![format!("{name}: refused: {e}")], together: None };
+    let cp = classpath(name);
+    let library = match compile_library(name, &cp) {
+        Ok(library) => library,
+        Err(e) => return refused(e),
     };
-    let ir = ir_difference(name, &out);
+    let lib_tasty = library.as_ref().map(|_| root().join("tests/js").join(name).join(LIB_TASTY));
+    let out = match compile(&sources(name), name, &[cp.clone(), lib_tasty.into_iter().collect()].concat()) {
+        Ok(out) => out,
+        Err(e) => return refused(e),
+    };
+    let outs: Vec<&Path> = std::iter::once(out.as_path()).chain(library.as_deref()).collect();
+    let mut ir: Vec<String> = ir_difference(name, &outs).into_iter().collect();
+    if let Some(lib) = &library {
+        ir.extend(span_differences(name, lib));
+        let against_ours = format!("{name}-{LIB}-tasty");
+        match compile(&sources(name), &against_ours, &[cp, vec![lib.clone()]].concat()) {
+            Ok(out) => {
+                ir.extend(ir_difference(name, &[&out, lib]).map(|d| format!("against our TASTy: {d}")))
+            }
+            Err(e) => ir.push(format!("{name}: refused against our TASTy: {e}")),
+        }
+    }
     if !runs_alone(name) {
         let main = main_class(&out);
         let no_main = main.is_none().then(|| format!("{name}: no main method"));
@@ -327,9 +397,10 @@ fn program_differences(name: &str, linker: Option<&Linker>) -> Compiled {
         return Compiled { differences, together: main };
     }
     let runs = linker.into_iter().flat_map(|l| {
+        let libs = [&l.libs[..], library.as_slice()].concat();
         module_kinds(name)
             .into_iter()
-            .filter_map(|kind| run_difference(&l.ld, &l.libs, name, &out, &kind))
+            .filter_map(|kind| run_difference(&l.ld, &libs, name, &out, &kind))
             .collect::<Vec<_>>()
     });
     Compiled { differences: ir.into_iter().chain(runs).collect(), together: None }

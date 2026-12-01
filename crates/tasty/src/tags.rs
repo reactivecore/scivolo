@@ -187,6 +187,25 @@ pub fn is_param(tag: u8) -> bool {
     matches!(tag, PARAM | TYPEPARAM | EMPTYCLAUSE | SPLITCLAUSE)
 }
 
+/// Determines whether a tree of `tag` is a type tree (dotty's `isTypeTreeTag`).
+pub fn is_type_tree(tag: u8) -> bool {
+    matches!(
+        tag,
+        IDENTtpt
+            | SELECTtpt
+            | SINGLETONtpt
+            | REFINEDtpt
+            | APPLIEDtpt
+            | LAMBDAtpt
+            | TYPEBOUNDStpt
+            | ANNOTATEDtpt
+            | BYNAMEtpt
+            | MATCHtpt
+            | EXPLICITtpt
+            | BIND
+    )
+}
+
 pub fn name(tag: u8) -> &'static str {
     match tag {
         NAMEref => "NAMEref",

@@ -591,6 +591,15 @@ fn higher_kinded_bounds_read_from_tasty_select_overloads() {
     }
 }
 
+/// The type lambda bound `F2[x] >: F[x]` of tests/jvm/tastylib/hklambdabounds/lib.scala, read
+/// from its TASTy, is inferred for `F2` and conforms to `F` (#539): dotty prints the same.
+#[test]
+fn type_lambda_bounds_read_from_tasty_conform_to_their_constructor() {
+    if let Some(out) = lib_and_use_output("hklambdabounds") {
+        assert_eq!(out, "List(1, 2, 3)\n");
+    }
+}
+
 /// Assignments to abstract `var`s of tests/jvm/tastylib/abstractvars/lib.scala, read from its
 /// TASTy, call their setters: dotty prints the same (#426).
 #[test]
@@ -633,6 +642,26 @@ fn java_enums_read_from_tasty() {
     if let Some(out) = lib_and_use_output("javaenum") {
         let check = std::fs::read_to_string(root().join("tests/jvm/tastylib/javaenum/use.check"));
         assert_eq!(out, check.expect("use.check"));
+    }
+}
+
+/// The mixin forwarders and fields `Mixed` of tests/jvm/tastylib/mixinannotations/use.scala gets
+/// from a trait read from TASTy keep the Java annotations of its members and their parameters,
+/// split between getter, setter and field by meta-annotation, against our library and against
+/// dotty's (`dotty-lib.jar`, from `scala-cli --power package --library -S 3.9.0` of lib.scala):
+/// dotty prints the same (use.check).
+#[test]
+fn mixin_forwarders_keep_java_annotations_read_from_tasty() {
+    let check = std::fs::read_to_string(root().join("tests/jvm/tastylib/mixinannotations/use.check"));
+    let check = check.expect("use.check");
+    if let Some(out) = lib_and_use_output("mixinannotations") {
+        assert_eq!(out, check);
+    }
+    let out = root().join("tmp/jvm-test/mixinannotations-dotty");
+    let _ = std::fs::remove_dir_all(&out);
+    let lib = root().join("tests/jvm/tastylib/mixinannotations/dotty-lib.jar");
+    if let Some(output) = use_output("mixinannotations", &out, &lib) {
+        assert_eq!(output, check);
     }
 }
 

@@ -1,11 +1,13 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/transform/FirstTransform.scala
+//   compiler/src/dotty/tools/dotc/transform/LambdaLift.scala
 //! The statement order of dotty's `FirstTransform.reorderAndComplete`: the class of an object
-//! moves after its companion class when that class follows it.
+//! moves after its companion class when that class follows it; local classes ordered alike.
 
-use super::local_free::within;
+use super::local_free::{Local, within};
 use super::walk::{is_class_def, subtrees};
 use crate::Lower;
+use rustc_hash::FxHashMap;
 use syntax::source::Offset;
 use tasty::{SymbolId, module_name};
 use typer::tpd::{List, TNodeId, Tree};
@@ -69,6 +71,50 @@ fn reorder(l: &mut Lower, stats: List) -> Option<List> {
         out.extend(after[i]);
     }
     Some(l.tpd.list(&out))
+}
+
+/// Orders the indices of `locals` of unit `root` as their definitions, an object's class after
+/// its companion class if that follows it in the same block (as dotty's `Namer` enters them).
+pub fn definition_order(l: &Lower, root: TNodeId, locals: &[Local]) -> Vec<usize> {
+    let mut order: Vec<usize> = (0..locals.len()).collect();
+    for (m, c) in companions(l, root, locals) {
+        let from = order.iter().position(|&i| i == m).expect("a local object");
+        order.remove(from);
+        let to = order.iter().position(|&i| i == c).expect("a local class");
+        order.insert(to + 1, m);
+    }
+    order
+}
+
+/// The indices of the classes of the local objects among `locals` of unit `root` with a companion
+/// class after them in their block, each with the companion's.
+fn companions(l: &Lower, root: TNodeId, locals: &[Local]) -> Vec<(usize, usize)> {
+    let mut out = Vec::new();
+    let mut blocks = None;
+    for (i, local) in locals.iter().enumerate().filter(|(_, c)| l.u.is_module_class(c.class)) {
+        let m = local.class;
+        let Some(name) = module_name(&l.u.symbol(m).name) else { continue };
+        let blocks = blocks.get_or_insert_with(|| blocks_of(l, root));
+        let owner = (l.u.symbol(m).owner, blocks.get(&local.td));
+        let class = (i + 1..locals.len()).find(|&j| {
+            let c = locals[j].class;
+            let same = (l.u.symbol(c).owner, blocks.get(&locals[j].td)) == owner;
+            !l.u.is_module_class(c) && l.u.symbol(c).name == name && same
+        });
+        out.extend(class.map(|j| (i, j)));
+    }
+    out
+}
+
+/// The block holding each statement of a block of unit `root`.
+fn blocks_of(l: &Lower, root: TNodeId) -> FxHashMap<TNodeId, TNodeId> {
+    let mut out = FxHashMap::default();
+    for b in subtrees(l.tpd, root) {
+        if let Tree::Block { stats, .. } = *l.tpd.tree(b) {
+            out.extend(l.tpd.items(stats).iter().map(|&s| (s, b)));
+        }
+    }
+    out
 }
 
 /// Offset `at` of the unit's source, of what `sym` defines if any, moved with the classes

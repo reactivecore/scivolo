@@ -72,6 +72,7 @@ impl Units {
         typer.file_starts = units.iter().skip(1).map(|unit| unit.start).collect();
         typer.file_cfgs = units.iter().map(|unit| unit.cfg).collect();
         typer.file_names = self.source_names.clone();
+        typer.sources = std::mem::take(&mut self.sources);
         typer.macros = macros.map(|m| m as &mut dyn Macros);
         typer.late_refusals = self.late_refusals.then(Vec::new);
         let ctx = Ctx::root(&mut typer);

@@ -107,9 +107,10 @@ impl Universe {
 
     /// Makes the declarations of class `owner` named `name` those of its JDK class file (ADR
     /// 0118): hides the library's that the JDK lacks, then enters the JDK's where none is left,
-    /// members or else a nested class. Nothing to do for a class without a JDK class file.
+    /// members or else a nested class. Hides all of them in a `java.*` class the JDK lacks
+    /// (`jdk_lacks_class`); nothing to do for another class without a JDK class file.
     fn jdk_view(&mut self, owner: SymbolId, name: NameId) {
-        if self.jdk_class_of(owner).is_none() {
+        if self.jdk_class_of(owner).is_none() && !self.jdk_lacks_class(owner) {
             return;
         }
         let found = self.named(owner, name).to_vec();

@@ -11,7 +11,7 @@ use typer::tpd::{TNodeId, Tree as T};
 
 impl Host {
     /// The annotations of `s`, those of class `cls` if given; a member of a Java source has those
-    /// the typer kept.
+    /// the typer kept; `Any` and `Object` have none.
     pub fn annotations(&mut self, s: SymbolId, cls: Option<SymbolId>) -> Fallible<Vec<TNodeId>> {
         let java = self.u.is_java_defined(s).then(|| self.typer.annotations.get(&s).cloned()).flatten();
         let mut trees = match (java, self.definition(s)) {
@@ -21,10 +21,12 @@ impl Host {
                 typer::unpickle::annotations(&mut self.u, &mut self.tpd, &mut self.names, s)?
             }
             (None, None) => {
-                let owner = self.u.symbol(s).owner.map(|o| self.u.full_name(o));
-                let universal = matches!(owner.as_deref(), Some("java.lang.Object" | "scala.Any"));
+                let d = self.u.defn();
+                let universal = |c: Option<SymbolId>| c.is_some_and(|c| [d.any, d.object].contains(&c));
+                let owner = self.u.symbol(s).owner;
                 return match cls {
-                    Some(_) if universal => Ok(Vec::new()),
+                    _ if universal(Some(s)) => Ok(Vec::new()),
+                    Some(_) if universal(owner) => Ok(Vec::new()),
                     _ => Err("the annotations of a symbol defined outside the unit"),
                 };
             }
@@ -35,10 +37,12 @@ impl Host {
         Ok(trees)
     }
 
-    /// `Symbol.tree`: the definition of `s`, one made from its symbol if it has none or is
-    /// defined in a macro argument.
+    /// `Symbol.tree`: the definition of `s`, one made from its symbol if it has none, is defined
+    /// in a macro argument, or is one dotty does not retain (`retainsDefTree`): without
+    /// `-Yretain-trees`, a member of a class that is not inline, as `case class C` in an object,
+    /// whose constructor's result is then `C`, not `Unit`.
     pub fn symbol_tree(&mut self, s: SymbolId) -> Fallible<Option<TNodeId>> {
-        if self.in_args(s) {
+        if self.in_args(s) || !self.retains_definition(s) {
             return self.definition_from_symbol(s);
         }
         match self.definition(s) {
@@ -48,6 +52,14 @@ impl Host {
             None => self.definition_from_symbol(s),
             t => Ok(t),
         }
+    }
+
+    /// Whether dotty keeps the definition tree of `s` (`retainsDefTree`): under `-Yretain-trees`,
+    /// for a local definition, an inline one or one without an owner.
+    fn retains_definition(&self, s: SymbolId) -> bool {
+        let sym = self.u.symbol(s);
+        let local = sym.owner.is_none_or(|o| self.u.symbol(o).kind.is_term());
+        self.settings.retain_trees || local || sym.flags.has(tasty::tags::INLINE)
     }
 
     /// Determines `Symbol.docstring`: the raw doc comment of a symbol read from TASTy, none

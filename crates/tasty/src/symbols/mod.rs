@@ -224,6 +224,9 @@ pub struct Universe {
     comparison_owner: Option<SymbolId>,
     /// How often a result asked for the comparison owner (`read_comparison_owner`).
     owner_reads: u64,
+    /// The symbols other than classes and packages whose info was read before it was set, while
+    /// `with_placeholder_reads` watches.
+    placeholder_reads: Option<Vec<SymbolId>>,
     null_mode: crate::NullMode,
     /// Whether comparisons check a type argument's bounds or a self type.
     checks_bounds_or_self_type: bool,
@@ -277,6 +280,8 @@ pub struct Universe {
     pub alias_depth: u32,
     /// Whether `referenced_alias` refused to follow an alias, too deep inside others.
     pub aliases_exhausted: bool,
+    /// Whether a comparison gave up nested deeper than `subtype::MAX_DEPTH`.
+    pub subtypes_exhausted: bool,
     /// How the cases of match types are matched, by the source version of the code at hand.
     pub match_type_rules: crate::MatchTypeRules,
     /// Whether an intersection of two applications of one constructor merges their arguments, by

@@ -5,7 +5,7 @@ use super::super::{Kind, SymbolId, Universe};
 use super::class::{Owners, member};
 use super::signatures::{Sig, bounded_by_object};
 use super::{annotation, classpath};
-use crate::tags::OBJECT;
+use crate::tags::{OBJECT, PRIVATE, PRIVATEqualified};
 use crate::types::Type;
 use classfile::{ACC_ANNOTATION, ACC_PRIVATE, ACC_PROTECTED, ACC_PUBLIC, ACC_STATIC, ClassInfo, MemberInfo};
 use names::nme;
@@ -123,16 +123,25 @@ impl Universe {
     /// The JDK class file of class `c` if the universe has a JDK and `c` is a `java.*` or
     /// `javax.*` class (or object's class) of the library other than `Object`.
     pub fn jdk_class_of(&mut self, c: SymbolId) -> Option<Arc<ClassInfo>> {
-        let s = self.symbol(c);
-        if self.jdk.is_none() || self.javalib_sources || s.kind != Kind::Class || s.tree.is_none() {
+        if self.jdk.is_none() || self.javalib_sources {
             return None;
         }
         if let Some(known) = self.jdk_classes.get(&c) {
             return known.clone();
         }
-        let found = self.read_jdk_class_of(c);
+        let found = self.jdk_internal_name(c).and_then(|name| self.jdk_class(&name));
         self.jdk_classes.insert(c, found.clone());
         found
+    }
+
+    /// Determines whether `c` is a public top-level `java.*` or `javax.*` class (or object's class)
+    /// of the library the JDK lacks, as JDK 17 `SequencedCollection`; false without a readable JDK.
+    pub fn jdk_lacks_class(&mut self, c: SymbolId) -> bool {
+        let s = self.symbol(c);
+        let public = !s.flags.has(PRIVATE) && !s.flags.has(PRIVATEqualified);
+        let top_level = public && s.owner.is_some_and(|o| self.symbol(o).kind == Kind::Package);
+        let Some(name) = self.jdk_internal_name(c).filter(|_| top_level) else { return false };
+        self.with_jdk(|jdk| jdk.is_readable() && !jdk.has_class(&name)).unwrap_or_default()
     }
 
     /// Determines for each type parameter of library class `c`'s JDK class file whether only
@@ -143,10 +152,14 @@ impl Universe {
         Some(params.iter().map(|(_, b)| bounded_by_object(b)).collect())
     }
 
-    /// The JDK class file of library class `c` if `c` is named as a `java.*` or `javax.*` class
-    /// (or object's class) other than `Object`.
-    fn read_jdk_class_of(&mut self, c: SymbolId) -> Option<Arc<ClassInfo>> {
-        let statics = self.symbol(c).flags.has(OBJECT);
+    /// The internal name of the JDK class that class `c` stands for, if the universe has a JDK and
+    /// `c` is a `java.*` or `javax.*` class (or object's class) of the library other than `Object`.
+    fn jdk_internal_name(&self, c: SymbolId) -> Option<String> {
+        let s = self.symbol(c);
+        if self.jdk.is_none() || self.javalib_sources || s.kind != Kind::Class || s.tree.is_none() {
+            return None;
+        }
+        let statics = s.flags.has(OBJECT);
         if !self.full_name_starts_with(c, "java.") && !self.full_name_starts_with(c, "javax.") {
             return None;
         }
@@ -156,8 +169,7 @@ impl Universe {
         if !java || full == "java.lang.Object" {
             return None;
         }
-        let internal = full.replace("$.", "$").replace('.', "/");
-        self.jdk_class(&internal)
+        Some(full.replace("$.", "$").replace('.', "/"))
     }
 }
 

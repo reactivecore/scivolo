@@ -61,6 +61,27 @@ fn refinement_chains_40_deep_type() {
     assert!(!typed.contains("== "), "{typed}");
 }
 
+#[test]
+fn calls_nested_30_deep_infer_their_type_arguments() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if jars.iter().any(|j| !j.exists()) {
+        return;
+    }
+    let n = 30;
+    let params: Vec<String> = (0..n).map(|i| format!("o{i}: Option[A{i}]")).collect();
+    let tparams: Vec<String> = (0..n).map(|i| format!("A{i}")).collect();
+    let pairs = (0..n - 1).rev().fold(format!("o{}", n - 1), |acc, i| format!("pair(o{i}, {acc})"));
+    let text = format!(
+        "object Test {{\n  def pair[M[_], A, B](a: M[A], b: M[B]): M[(A, B)] = ???\n  def all[{}]({}) = {pairs}.map(identity)\n}}\n",
+        tparams.join(", "),
+        params.join(", ")
+    );
+    let mut u = Universe::open(&jars).expect("the library");
+    let typed = dump(&mut u, &SourceFile::new("Deep.scala", text.as_str()), &[], false, false);
+    assert!(!typed.contains("== "), "{typed}");
+}
+
 /// Checks each input of `dir` against its `.check` file; with `jvm`, typed against the jars and
 /// the JDK as the JVM backend types.
 fn check_all(dir: &str, jvm: bool) {

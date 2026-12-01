@@ -33,7 +33,8 @@ impl Universe {
         info.is_some_and(|i| i.access & ACC_PUBLIC != 0)
     }
 
-    /// Selects among members `found` of class `owner` those `jdk_lacks` finds, each member
+    /// Selects among members `found` of class `owner` those `jdk_lacks` finds, all where the JDK
+    /// lacks the class (`jdk_lacks_class`), each member
     /// checked once: methods, values and class parameters, not objects nor members entered from
     /// class files. The others take their types from the JDK (`take_jdk_type`), and are signature
     /// polymorphic where the JDK's are (javalib's `VarHandle.compareAndSet`). The JDK's members of
@@ -45,7 +46,9 @@ impl Universe {
         if fresh.is_empty() {
             return fresh;
         }
-        let Some(info) = self.jdk_class_of(owner) else { return Vec::new() };
+        let Some(info) = self.jdk_class_of(owner) else {
+            return if self.jdk_lacks_class(owner) { fresh } else { Vec::new() };
+        };
         let mut lacking = Vec::new();
         for &m in &fresh {
             match declaration(self, m, &info) {

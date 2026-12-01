@@ -109,7 +109,8 @@ impl Host {
         self.tpd.node(T::TypeDef { name, rhs }, span, Some(tpe), Some(s))
     }
 
-    /// The definition of class `cls` from its symbol: its constructor, parents and declarations.
+    /// The definition of class `cls` from its symbol: its constructor, parents and the trees
+    /// `Symbol.tree` gives of its declarations.
     fn class_from_symbol(&mut self, cls: SymbolId) -> Fallible<TNodeId> {
         let mut decls = self.u.symbol(cls).decls.clone();
         let ctor = decls.iter().copied().find(|&d| self.u.is_constructor(d));
@@ -120,7 +121,7 @@ impl Host {
         decls.retain(|&d| Some(d) != ctor && !self.u.symbol(d).name.starts_with(nme::LOCAL_DUMMY_PREFIX));
         let mut body = Vec::new();
         for d in decls {
-            body.extend(self.definition_from_symbol(d)?);
+            body.extend(self.symbol_tree(d)?);
         }
         let parents: Vec<TNodeId> =
             self.u.parents(cls).into_iter().map(|p| self.reflect().type_tree(p)).collect();

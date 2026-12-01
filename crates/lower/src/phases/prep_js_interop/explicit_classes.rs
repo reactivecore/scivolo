@@ -39,6 +39,7 @@ pub fn transform(l: &mut Lower, root: TNodeId) -> Result<()> {
         out
     });
     for (td, class) in templates {
+        refuse_static_extending_inner(l, td, class)?;
         add_fields(l, td, class)?;
     }
     let locals = add_locals(l, root)?;
@@ -54,6 +55,19 @@ pub fn transform(l: &mut Lower, root: TNodeId) -> Result<()> {
 pub fn is_inner_js_class(l: &mut Lower, c: SymbolId) -> bool {
     let owner = l.u.symbol(c).owner.expect("a class's owner");
     js_class_of(l, c) && l.u.is_class(owner) && !l.u.is_static_owner(owner)
+}
+
+/// Refuses JS class `class` of definition `td` of a package or static object extending an inner
+/// JS class: `class C extends o.Inner` in an object.
+fn refuse_static_extending_inner(l: &mut Lower, td: TNodeId, class: SymbolId) -> Result<()> {
+    let static_ = l.u.symbol(class).owner.is_some_and(|o| l.u.is_static_owner(o));
+    let parent = l.u.parents(class).first().and_then(|&p| l.class_of(p));
+    match parent {
+        Some(p) if static_ && js_class_of(l, class) && is_inner_js_class(l, p) => {
+            unsupported(l.tpd.span(td), "a static JS class extending an inner JS class on Scala.js")
+        }
+        _ => Ok(()),
+    }
 }
 
 /// Tells whether `c` is a JS class, not a trait or an object.

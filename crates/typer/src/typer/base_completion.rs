@@ -143,6 +143,30 @@ impl Typer<'_> {
         }
     }
 
+    /// Whether `a` conforms to `b`; when the comparison fails after reading the info of members
+    /// not completed yet, as `type P = Int` of a class defined after `f(k: Key { type P = Int })`,
+    /// completes them and compares again, as dotty completes a symbol on a read of its info.
+    pub fn conforms_completing(&mut self, a: TypeId, b: TypeId) -> bool {
+        let mut attempted = FxHashSet::default();
+        loop {
+            let constraint = &mut self.constraint;
+            let (ok, reads) =
+                self.u.with_placeholder_reads(|u| super::type_ops::TypeOps { u, constraint }.conforms(a, b));
+            if ok {
+                return true;
+            }
+            let pending: Vec<SymbolId> = reads
+                .into_iter()
+                .filter(|s| matches!(self.syms.completions.get(s), Some(Completion::Pending { .. })))
+                .filter(|&s| attempted.insert(s))
+                .collect();
+            if pending.is_empty() {
+                return false;
+            }
+            pending.into_iter().for_each(|s| self.complete(s));
+        }
+    }
+
     /// Completes class `c` and the unit's classes among its base classes.
     fn complete_bases(&mut self, c: SymbolId) {
         loop {

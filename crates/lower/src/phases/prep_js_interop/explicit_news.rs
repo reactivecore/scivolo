@@ -4,7 +4,8 @@
 //! step (E) and `genJSConstructorOf` of an inner class).
 
 use super::constructor_of::{constructor_of, runtime_method};
-use super::explicit_classes::{JS_CLASS_FIELD_SUFFIX, is_inner_js_class};
+use super::explicit_classes::is_inner_js_class;
+use super::explicit_classpath::js_class_field;
 use super::explicit_locals::LocalClassValues;
 use super::is_js_type;
 use crate::definitions::type_ref;
@@ -45,9 +46,10 @@ pub fn wrap_news(l: &mut Lower, root: TNodeId, locals: &LocalClassValues) -> Res
         let Some(class) = l.class_of(class_tpe) else { continue };
         let at = l.tpd.span(t);
         let start = Span::new(at.start(), at.end(), at.start());
+        let start_only = Span::new(at.start(), at.start(), at.start());
         let value = match locals.values.iter().find(|v| v.class == class) {
             Some(v) => l.ident(v.local, start),
-            None if is_inner_js_class(l, class) => match js_class_value(l, class_tpe, class, start) {
+            None if is_inner_js_class(l, class) => match js_class_value(l, class_tpe, class, start_only) {
                 Some(value) => value,
                 None => {
                     return unsupported(at, "a `new` of an inner JS class of no stable prefix on Scala.js");
@@ -106,8 +108,7 @@ pub fn js_class_value(l: &mut Lower, tpe: TypeId, class: SymbolId, span: Span) -
     let prefix = prefix_of(l, tpe)?;
     let path = path_tree(l, prefix, span)?;
     let owner = l.u.symbol(class).owner.expect("a class's owner");
-    let name = format!("{}{JS_CLASS_FIELD_SUFFIX}", l.u.symbol(class).name);
-    let field = l.u.decls_named(owner, name.as_str()).first().copied()?;
+    let field = js_class_field(l, owner, class)?;
     Some(l.select(path, field, span))
 }
 

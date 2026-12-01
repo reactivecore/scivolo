@@ -9,6 +9,7 @@ mod dynamic_imports;
 mod dynamic_literals;
 mod enumeration_warnings;
 mod explicit_classes;
+mod explicit_classpath;
 mod explicit_locals;
 mod explicit_news;
 mod explicit_objects;
@@ -36,7 +37,7 @@ mod sam_closures;
 
 pub use explicit_classes::{class_literal, transform as explicit_js_classes};
 pub use export_infos::{DEFAULT_MODULE_ID, JS_EXPORT_STATIC, JS_EXPORT_TOP_LEVEL};
-pub use exporters::{METHOD_EXPORT_PREFIX, PROP_EXPORT_PREFIX};
+pub use exporters::{METHOD_EXPORT_PREFIX, PROP_EXPORT_PREFIX, add as add_exporters};
 pub use global_names::{RESERVED_JS_IDENTIFIERS, is_valid_js_global_ref_name};
 pub use load_spec_args::{
     LoadSpecAnnotation, LoadSpecArg, LoadSpecValue, annotations_of, load_spec_annotation,
@@ -106,7 +107,10 @@ pub fn check(l: &mut Lower, root: TNodeId) -> Result<()> {
     constructor_of::rewrite(l, root);
     let unit_owner = l.tpd.sym(root).or_else(|| l.u.package("")).expect("the unit's package");
     dynamic_imports::rewrite(l, root, unit_owner)?;
-    exporters::add(l, root)?;
+    match l.export_diags.take() {
+        Some(diags) => exporters::report_diags(l, diags),
+        None => exporters::add(l, root)?,
+    }
     match l.warnings.has_errors() {
         true => crate::unsupported(Span::NONE, "a unit with errors of PrepJSInterop"),
         false => Ok(()),

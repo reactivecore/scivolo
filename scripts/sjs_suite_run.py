@@ -16,7 +16,8 @@ import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
-from dotty_sources import ROOT, run
+from dotty_sources import ROOT
+from sjs_suite_link import BOOTSTRAPPER, DETAIL_LENGTH, first_line, link
 
 
 @dataclass
@@ -30,7 +31,6 @@ class Tools:
 
 
 RUNNER = ROOT / "scripts/sjs_suite_runner.scala"
-BOOTSTRAPPER = "$scalajs$junit$bootstrapper$"
 INITIALIZERS = "org.scalajs.testsuite.compiler.ModuleInitializers"
 # TestSuiteLinkerOptions.moduleInitializers of Scala.js's build, run first, in its order.
 INITIALIZER_CALLS = [f"{INITIALIZERS}.mainNoArgs()", f"{INITIALIZERS}.mainWithArgs(Array())",
@@ -43,20 +43,9 @@ Object.assign(globalThis, { require, module, exports, __dirname, __filename });
 globalThis.sjsSuiteClasses = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
 for (const f of process.argv.slice(3)) vm.runInThisContext(fs.readFileSync(f, "utf8"), { filename: f });
 """
-# Links after which the classes still blamed for link errors are not left out but the link fails.
-LINK_ROUNDS = 20
-# Seconds a link may take.
-LINK_TIMEOUT = 1800
 # Seconds a test class may run (`SCIVOLO_TIMEOUT` overrides).
 CLASS_TIMEOUT = int(os.environ.get("SCIVOLO_TIMEOUT", "120"))
-# Characters kept of an error in a row.
-DETAIL_LENGTH = 300
 FAILED = {"Error", "Failure"}
-
-
-def first_line(s):
-    """The first non-blank line of `s`, cut to DETAIL_LENGTH, without tabs."""
-    return next((l.strip() for l in s.splitlines() if l.strip()), "").replace("\t", " ")[:DETAIL_LENGTH]
 
 
 def runner_source(work, out):
@@ -72,40 +61,6 @@ def bootstrapped(out):
     in NFD on macOS)."""
     return sorted(unicodedata.normalize("NFC", str(p.relative_to(out))[: -len(BOOTSTRAPPER + ".sjsir")]).replace("/", ".")
                   for p in out.rglob(f"*{BOOTSTRAPPER}.sjsir"))
-
-
-def link(linker, inputs, js, classes, out):
-    """Links `inputs`; for each error naming a test class's code, that class is left out and the
-    link repeated. Returns the error of each left-out class and the link's error if it failed."""
-    left_out = {}
-    for _ in range(LINK_ROUNDS):
-        code, _, err = run([linker, "-q", "-c", "--noStdlib", "-f", "-z", str(js), "-mm", "sjssuite.Runner.main",
-                            *map(str, inputs)], LINK_TIMEOUT)
-        if code == 0:
-            return left_out, None
-        if code is None:
-            return left_out, "link timeout"
-        blamed = blame(err, set(classes) - set(left_out))
-        if not blamed:
-            return left_out, first_line(err)
-        for c, why in blamed.items():
-            left_out[c] = why
-            (out / (c.replace(".", "/") + BOOTSTRAPPER + ".sjsir")).unlink(missing_ok=True)
-    return left_out, "too many link rounds"
-
-
-def blame(err, classes):
-    """The test classes `err`'s errors are reached from, each with its first error."""
-    blamed, error = {}, None
-    for line in err.splitlines():
-        text = re.sub(r"^\[\w+\]\s?", "", line)
-        if not text.startswith(" "):
-            error = text.strip()
-            continue
-        for c in classes:
-            if c not in blamed and re.search(rf"(?<![\w$.]){re.escape(c)}(?:[.$(]|{re.escape(BOOTSTRAPPER)})", text):
-                blamed[c] = error
-    return blamed
 
 
 def run_classes(scripts, classes, work):

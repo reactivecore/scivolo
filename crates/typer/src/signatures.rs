@@ -113,7 +113,10 @@ fn sig_name(u: &mut Universe, t: TypeId, e: &Erased) -> String {
         Erased::Unit => "scala.runtime.BoxedUnit".into(),
         Erased::Nothing => "scala.Nothing".into(),
         Erased::Null => "scala.Null".into(),
-        Erased::Array(elem) => format!("{}[]", sig_name(u, t, elem)),
+        Erased::Array(elem) => {
+            let elem_type = array_element(u, t).unwrap_or(t);
+            format!("{}[]", sig_name(u, elem_type, elem))
+        }
         Erased::Value(_, underlying) => sig_name(u, t, underlying),
         Erased::Class(binary) => {
             let t = unrefined(u, t);
@@ -135,6 +138,16 @@ fn sig_name(u: &mut Universe, t: TypeId, e: &Erased) -> String {
                 None => binary.clone(),
             }
         }
+    }
+}
+
+/// The element type of array type `t`, through aliases and opaque types (`IArray[C]`).
+fn array_element(u: &mut Universe, t: TypeId) -> Option<TypeId> {
+    let t = unrefined(u, t);
+    let t = u.dealias_opaque(t);
+    match u.is_array(t) {
+        true => u.applied(t).map(|(_, args)| args[0]),
+        false => None,
     }
 }
 

@@ -26,7 +26,7 @@ use definitions::Definitions;
 pub use definitions::{Known, boxed_class};
 pub use from_tasty::{Compiled, FromTasty, MacroCalls, SourcedMacros};
 pub use isolated::{FileRefusal, Isolated, compile_isolated, compile_sources_isolated, copied};
-pub use options::{Options, UNSUPPORTED_FATAL_WARNINGS};
+pub use options::{Options, UNSUPPORTED_FATAL_WARNINGS, UNSUPPORTED_JAVA_OUTPUT_VERSION};
 pub use output::NirFile;
 pub use phases::adapt::erased_type;
 pub use phases::eval_once::is_idempotent;
@@ -223,6 +223,9 @@ pub struct Lower<'a> {
     accessorless_outers: FxHashMap<SymbolId, (TNodeId, String)>,
     /// The positions of the methods whose symbols dotty places elsewhere than their definitions.
     coords: FxHashMap<SymbolId, Span>,
+    /// The diagnostics of the exports of the unit if its exporters were defined before pickling,
+    /// which `PrepJSInterop` reports.
+    export_diags: Option<Diagnostics>,
     /// The local functions of classes in local classes that read values captured by an enclosing
     /// local class, each with that class, which they are lifted into (dotty's `narrowLogicOwner`).
     narrowed: FxHashMap<SymbolId, SymbolId>,
@@ -326,19 +329,27 @@ pub fn lower_trees<R>(
     lower_trees_after_prep(
         u,
         (tpd, warnings),
-        (root, None),
+        (root, Waiting::default()),
         (names, fresh),
         (sources, cfgs),
         (backend, generate),
     )
 }
 
-/// Runs `lower_trees`, refused at `late`, a refusal the typer let wait, unless `PrepJSInterop`
-/// reports errors first.
+/// What the typer left for the lowering of a unit on Scala.js.
+#[derive(Default)]
+pub struct Waiting {
+    /// A refusal the typer let wait, unless `PrepJSInterop` reports errors first.
+    pub refusal: Option<(Span, String)>,
+    /// The diagnostics of the exporters the typer defined (`Typed::export_diags`).
+    pub export_diags: Option<Diagnostics>,
+}
+
+/// Runs `lower_trees` with what the typer left `waiting`.
 pub fn lower_trees_after_prep<R>(
     u: &mut Universe,
     (tpd, warnings): (&mut Tpd, &mut Diagnostics),
-    (root, late): (TNodeId, Option<(Span, String)>),
+    (root, waiting): (TNodeId, Waiting),
     (names, fresh): (&mut Names, &mut FreshNames),
     (sources, cfgs): (Sources, &[Config]),
     (backend, generate): (Backend, impl FnOnce(&mut Lower, TNodeId) -> Result<R>),
@@ -349,7 +360,7 @@ pub fn lower_trees_after_prep<R>(
     let lowered = lower_with_rules(
         u,
         (tpd, warnings),
-        (root, late),
+        (root, waiting),
         (names, fresh),
         (sources, cfgs),
         (backend, generate),
@@ -373,12 +384,13 @@ fn file_match_type_rules(cfgs: &[Config]) -> tasty::MatchTypeRules {
 fn lower_with_rules<R>(
     u: &mut Universe,
     (tpd, warnings): (&mut Tpd, &mut Diagnostics),
-    (root, late): (TNodeId, Option<(Span, String)>),
+    (root, waiting): (TNodeId, Waiting),
     (names, fresh): (&mut Names, &mut FreshNames),
     (sources, cfgs): (Sources, &[Config]),
     (backend, generate): (Backend, impl FnOnce(&mut Lower, TNodeId) -> Result<R>),
 ) -> Result<R> {
     let mut l = Lower::new(u, tpd, (names, fresh), sources)?;
+    l.export_diags = waiting.export_diags;
     let cfg = cfgs.first().copied().unwrap_or_default();
     l.explicit_nulls = cfg.explicit_nulls;
     l.force_forwarders = cfg.force_forwarders;
@@ -391,7 +403,7 @@ fn lower_with_rules<R>(
         Backend::Js => phases::prep_js_interop::check(&mut l, root),
         _ => Ok(()),
     };
-    let late = late.map_or(Ok(()), |(at, what)| unsupported(at, what));
+    let late = waiting.refusal.map_or(Ok(()), |(at, what)| unsupported(at, what));
     let out = prep
         .and(late)
         .and_then(|()| codegen::annotations::check_annotations(&mut l, root))
@@ -405,6 +417,9 @@ fn lower_with_rules<R>(
     }
     if std::mem::take(&mut l.u.aliases_exhausted) {
         return unsupported(Span::NONE, tasty::ALIASES_TOO_DEEP);
+    }
+    if std::mem::take(&mut l.u.subtypes_exhausted) {
+        return unsupported(Span::NONE, tasty::SUBTYPES_TOO_DEEP);
     }
     match std::mem::take(&mut l.u.reductions_exhausted) {
         true => unsupported(Span::NONE, "match type reduction over the reduction budget"),
@@ -420,20 +435,27 @@ pub fn typer_units() -> typer::Units {
 }
 
 /// Adds the synthetic members of the classes of typed unit `root` (dotty's `SyntheticMembers` as
-/// PostTyper runs it).
+/// PostTyper runs it), on Scala.js then the exporters of `PrepJSInterop`, which runs before
+/// pickling, with the diagnostics of their exports.
 fn synthetic_members(
     lent: Lent<'_>,
     root: TNodeId,
-    (starts, cfgs): typer::UnitFiles<'_>,
-) -> std::result::Result<(), (Span, String)> {
+    files: typer::UnitFiles<'_>,
+) -> std::result::Result<Option<Diagnostics>, (Span, String)> {
     let (u, tpd, names, fresh) = lent;
-    let sources = Sources::new([]).map_err(|what| (Span::NONE, what))?;
+    let sources = Sources::new(files.sources.iter().map(|(f, _)| f)).map_err(|what| (Span::NONE, what))?;
     Lower::new(u, tpd, (names, fresh), sources)
         .and_then(|mut l| {
             l.before_inlining = true;
-            l.capture_checked = cfgs.iter().map(|c| c.features.capture_checking()).collect();
-            l.record_files(root, starts);
-            phases::synthetic::add_all(&mut l, root)
+            l.capture_checked = files.cfgs.iter().map(|c| c.features.capture_checking()).collect();
+            l.record_files(root, files.starts);
+            phases::synthetic::add_all(&mut l, root)?;
+            if !l.u.scala_js {
+                return Ok(None);
+            }
+            l.warnings = Diagnostics::default();
+            phases::prep_js_interop::add_exporters(&mut l, root)?;
+            Ok(Some(std::mem::take(&mut l.warnings)))
         })
         .map_err(|e| (e.at, e.what))
 }
@@ -506,6 +528,7 @@ impl<'a> Lower<'a> {
             outer_accessors: FxHashMap::default(),
             accessorless_outers: FxHashMap::default(),
             coords: FxHashMap::default(),
+            export_diags: None,
             narrowed: FxHashMap::default(),
             narrowed_reads: FxHashMap::default(),
             class_files: FxHashMap::default(),

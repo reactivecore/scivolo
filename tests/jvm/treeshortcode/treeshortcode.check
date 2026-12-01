@@ -1,0 +1,16 @@
+x.+(1)
+x.+(1)
+List.empty[java.util.UUID]
+scala.List.empty[java.util.UUID]
+{
+  val m: Map[String, Option[Int]] = Map.empty[String, Option[Int]]
+
+  (m.size: Int)
+}
+{
+  val m: scala.Predef.Map[scala.Predef.String, scala.Option[scala.Int]] = scala.Predef.Map.empty[java.lang.String, scala.Option[scala.Int]]
+
+  (m.size: scala.Int)
+}
+((s: String) => (int2long(s.length()): Long))
+((s: scala.Predef.String) => (scala.Int.int2long(s.length()): scala.Long))

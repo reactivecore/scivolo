@@ -118,13 +118,16 @@ impl Typer<'_> {
             return self.unrelated_args(formal).unwrap_or(false);
         }
         !poly && self.is_fully_defined(t) && !self.u.is_subtype(t, formal)
-            || poly && self.unrelated_class_args(t, c, formal)
+            || poly && self.unrelated_class_args(t, (c, s), formal)
     }
 
-    /// Whether `t` and `formal`, both seen as class `c`, have type arguments at one position
-    /// that refer to classes neither of which derives from the other, as `Ord[List[T]]` and
-    /// `Ord[Foo]`, which no instantiation of `t` relates.
-    fn unrelated_class_args(&mut self, t: TypeId, c: SymbolId, formal: TypeId) -> bool {
+    /// Whether `t`, the result of polymorphic implicit `s`, and `formal`, both seen as class `c`,
+    /// have type arguments at one position that no instantiation of `t` relates: classes neither
+    /// of which derives from the other, as `Ord[List[T]]` and `Ord[Foo]`; or, at a position not
+    /// covariant, a type parameter of `s` (or one applied) whose upper bound is of a class that
+    /// the class of `formal`'s argument does not derive from, as `W[M[K, V]]` with
+    /// `M[A, B] <: Map[A, B]` and `W[Int]`.
+    fn unrelated_class_args(&mut self, t: TypeId, (c, s): (SymbolId, SymbolId), formal: TypeId) -> bool {
         let (Some(a), Some(b)) = (self.u.base_type(t, c), self.u.base_type(formal, c)) else { return false };
         let (Some((_, a)), Some((_, b))) = (
             self.u.applied(a).map(|(x, y)| (x, y.to_vec())),
@@ -132,19 +135,42 @@ impl Typer<'_> {
         ) else {
             return false;
         };
-        a.into_iter().zip(b).any(|(x, y)| {
+        let variances = self.u.variances(c);
+        let ordinary = |u: &mut tasty::Universe, k: SymbolId| !UNRELATABLE.contains(&u.full_name(k).as_str());
+        a.into_iter().zip(b).enumerate().any(|(i, (x, y))| {
             let x = self.u.dealias(x);
             let y = self.u.dealias(y);
-            let (Some(cx), Some(cy)) = (self.types().direct_class(x), self.types().direct_class(y)) else {
+            let Some(cy) = self.types().direct_class(y).filter(|&k| ordinary(self.u, k)) else {
                 return false;
             };
-            let ordinary =
-                |u: &mut tasty::Universe, k: SymbolId| !UNRELATABLE.contains(&u.full_name(k).as_str());
-            ordinary(self.u, cx)
-                && ordinary(self.u, cy)
-                && !self.u.derives_from(cx, cy)
-                && !self.u.derives_from(cy, cx)
+            if let Some(cx) = self.types().direct_class(x) {
+                return ordinary(self.u, cx) && !self.u.derives_from(cx, cy) && !self.u.derives_from(cy, cx);
+            }
+            let bound = self.bound_class(x, s).filter(|&k| ordinary(self.u, k));
+            matches!(variances.get(i), Some(0 | -1)) && bound.is_some_and(|k| !self.u.derives_from(cy, k))
         })
+    }
+
+    /// The class of the upper bound of `x`, a type parameter of polymorphic implicit `s` or one
+    /// applied, as `Map` for `M[K, V]` of `[K, V, M[A, B] <: Map[A, B]]`: a parameter of its
+    /// polymorphic type, or the symbol of one of its type parameters, as read from TASTy.
+    fn bound_class(&mut self, x: TypeId, s: SymbolId) -> Option<SymbolId> {
+        let tycon = self.u.applied(x).map_or(x, |(tycon, _)| tycon);
+        let info = self.u.info(s);
+        let bounds = match (*self.u.ty(tycon), *self.u.ty(info)) {
+            (Type::Sym(None, p), _) if self.u.symbol(p).owner == Some(s) => self.u.info(p),
+            (_, Type::Poly { binder, params, .. }) => {
+                let (_, i) = self.u.param_ref(tycon).filter(|&(b, _)| b == binder)?;
+                self.u.params_of(params).get(i as usize)?.1
+            }
+            _ => return None,
+        };
+        let upper = |u: &tasty::Universe, t: TypeId| u.bounds(t).map_or(t, |(_, hi)| hi);
+        let hi = upper(self.u, bounds);
+        let hi = self.u.lambda(hi).map_or(hi, |l| l.result);
+        let hi = upper(self.u, hi);
+        let hi = self.u.dealias(hi);
+        self.types().direct_class(hi)
     }
 
     /// Whether `formal`, `A =:= B` or `A <:< B` of closed types, relates types that are not equal

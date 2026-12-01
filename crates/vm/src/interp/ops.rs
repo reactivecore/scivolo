@@ -8,6 +8,7 @@ use nir::{Op, Type, TypeId, Val};
 pub mod arith;
 pub(super) mod boxing;
 pub mod int;
+mod zones;
 
 pub use boxing::helper as box_method;
 
@@ -32,9 +33,15 @@ impl Vm {
                 self.frame_alloc(n * layout::size_of(&self.world.pool, *ty) as usize)
             }
             Op::Fence(_) => Ok(0),
-            Op::Classalloc { name, .. } => {
+            Op::Classalloc { name, zone } => {
                 let cls = self.link(*name)?;
-                Ok(self.alloc_object(cls) as u64)
+                match zone {
+                    Some(zone) => {
+                        let zone = self.val(*zone, slots)?;
+                        self.zone_object(cls, zone)
+                    }
+                    None => Ok(self.alloc_object(cls) as u64),
+                }
             }
             Op::Field { obj, name } => {
                 let obj = self.val(*obj, slots)? as usize;
@@ -70,7 +77,7 @@ impl Vm {
                 crate::heap::write(addr as usize, v);
                 Ok(0)
             }
-            Op::Arrayalloc { ty, init, .. } => self.array_alloc(*ty, *init, slots),
+            Op::Arrayalloc { ty, init, zone } => self.array_alloc(*ty, *init, *zone, slots),
             Op::Extract { aggr, indexes } => {
                 let (offset, ty) = self.aggregate_member(*aggr, indexes)?;
                 let base = self.val(*aggr, slots)? as usize;
@@ -131,7 +138,13 @@ impl Vm {
         Ok((offset, ty))
     }
 
-    fn array_alloc(&mut self, elem: nir::TypeId, init: nir::ValId, slots: &[u64]) -> Flow {
+    fn array_alloc(
+        &mut self,
+        elem: nir::TypeId,
+        init: nir::ValId,
+        zone: Option<nir::ValId>,
+        slots: &[u64],
+    ) -> Flow {
         let cls = self.array_class(elem)?;
         match self.world.pool.val(init).clone() {
             Val::ArrayValue(_, items) => {
@@ -147,6 +160,10 @@ impl Vm {
                 let len = self.index(init, slots)?;
                 if len < 0 {
                     return self.throw_new("java.lang.NegativeArraySizeException");
+                }
+                if let Some(zone) = zone {
+                    let zone = self.val(zone, slots)?;
+                    return self.zone_array(cls, len as usize, zone);
                 }
                 Ok(self.alloc_array(cls, len as usize) as u64)
             }

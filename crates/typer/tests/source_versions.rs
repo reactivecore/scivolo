@@ -120,3 +120,46 @@ fn source_versions_but_3_0_migration() {
     }
     assert_eq!(typed("object V { val x = 1 }", "3.0-migration"), Err("source version 3.0-migration".into()));
 }
+
+const REFINED_MATCH_LATER: &str = "class MultiMap[T <: AnyRef, K[_ <: T]](val size: Int) {
+  def inserted(key: T)(value: K[key.type]): MultiMap[T, K] = new MultiMap[T, K](size + 1)
+}
+object P {
+  type Service[K <: Key] = Platform.Service[K]
+  def add[K0 <: Key](m: MultiMap[Key, Service], key: K0)(r: Ref[key.Protocol]): MultiMap[Key, Service] =
+    m.inserted(key)(r)
+}
+abstract class Key { type Protocol }
+final class Ref[-T](val name: String)
+object Platform {
+  type Aux[P] = Key { type Protocol = P }
+  type Service[K <: Aux[_]] = K match {
+    case Aux[t] => Ref[t]
+  }
+}
+";
+
+const SCRUTINEE_CLASS_LATER: &str = "object S {
+  type Service[K <: Key] = Platform.Service[K]
+  def rm(m: MultiMap[Key, Service], key: Key, r: Ref[?]): MultiMap[Key, Service] =
+    m.removed(key.asKey)(r.asInstanceOf[Ref[key.Protocol]])
+}
+class MultiMap[T <: AnyRef, K[_ <: T]](val size: Int) {
+  def removed(key: T)(value: K[key.type]): MultiMap[T, K] = new MultiMap[T, K](size - 1)
+}
+object Platform {
+  type Aux[P] = Key { type Protocol = P }
+  type Service[K <: Aux[_]] = K match {
+    case Aux[t] => Ref[t]
+  }
+}
+abstract class Key { type Protocol; def asKey: SKey[Protocol] }
+final class Ref[-T](val name: String)
+abstract class SKey[T] extends Key { type Protocol = T; def asKey: SKey[T] = this }
+";
+
+#[test]
+fn legacy_match_types_on_refinements_of_members_typed_later_reduce() {
+    assert_eq!(typed(REFINED_MATCH_LATER, "3.3"), Ok(()));
+    assert_eq!(typed(SCRUTINEE_CLASS_LATER, "3.3"), Ok(()));
+}

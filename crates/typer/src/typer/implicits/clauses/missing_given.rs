@@ -46,12 +46,13 @@ impl ImplicitClause {
         {
             return Some(error);
         }
-        if !t.unsupplied_in_checked_code(formal, (self.meth, self.tree), self.ctx) {
-            return None;
-        }
+        let listed = t.unsupplied_in_checked_code(formal, (self.meth, self.tree), self.ctx)?;
         let shown = t.plain_text(formal).unwrap_or_default();
         let place = format!("parameter {param}");
         t.error_at(self.at, errors::missing_given(&shown, &place));
+        if !listed {
+            t.unlisted_messages();
+        }
         Some(t.error_tree(t.tpd.span(self.tree)))
     }
 

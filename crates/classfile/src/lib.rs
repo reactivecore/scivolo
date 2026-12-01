@@ -25,6 +25,7 @@ pub use pool::{
     Ref,
 };
 pub use read::{Annotation, ClassInfo, ConstantValue, Jdk, MemberInfo, Scala, read};
+pub use writer::set_release;
 
 /// Java 17's class file version, dotty's default target.
 pub const MAJOR_VERSION: u16 = 61;

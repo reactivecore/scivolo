@@ -8,7 +8,6 @@ use super::history::STALE;
 use super::ranking::most_specific;
 use super::search::{ImplicitSearch, is_misfit};
 use crate::ctx::Ctx;
-use crate::defn::{CAN_EQUAL, TUPLE};
 use crate::symbols::Completion;
 use crate::tpd::TNodeId;
 use syntax::ast::Span;
@@ -84,16 +83,9 @@ pub fn complete_candidate(t: &mut Typer<'_>, c: Candidate) -> Result<(), &'stati
 
 impl ImplicitSearch {
     /// The candidate of `group`, those whose types fit, that ranks above all others, tried and
-    /// kept if it succeeds, the others skipped (dotty's `rank`); not tried if `unpruned`.
-    pub fn best_first(
-        &self,
-        t: &mut Typer<'_>,
-        group: &[Candidate],
-        unpruned: bool,
-    ) -> Result<BestFirst, &'static str> {
-        let Some(best) = (!unpruned).then(|| most_specific(t, group, self.ctx)).flatten() else {
-            return Ok(BestFirst::Skipped);
-        };
+    /// kept if it succeeds, the others skipped (dotty's `rank`).
+    pub fn best_first(&self, t: &mut Typer<'_>, group: &[Candidate]) -> Result<BestFirst, &'static str> {
+        let Some(best) = most_specific(t, group, self.ctx) else { return Ok(BestFirst::Skipped) };
         complete_candidate(t, best)?;
         let (before, unsupported) = (t.constraint.attempt(), t.refusal_mark());
         let dictionary = t.history.snapshot();
@@ -142,46 +134,4 @@ impl ImplicitSearch {
         }
         Ok(None)
     }
-
-    /// Whether the candidates `found` give arguments of one type; `CANDIDATE_OUTSIDE` if trying
-    /// one is refused.
-    pub fn found_one_type(&self, t: &mut Typer<'_>, found: &[Candidate]) -> Result<bool, &'static str> {
-        let mut types = Vec::new();
-        for &c in found {
-            let (tpe, clean, _) = t.speculatively(|t| {
-                let tree = self.tried(t, c, false)?;
-                let tpe = t.tpd.tpe(tree);
-                Ok::<_, &'static str>(t.types().zonk(tpe))
-            });
-            types.push(if clean { tpe? } else { return Err(CANDIDATE_OUTSIDE) });
-        }
-        Ok(types.windows(2).all(|w| w[0] == w[1]))
-    }
-
-    /// Whether the first of the `CanEqual` candidates `found`, in declaration order, gives the
-    /// program any of them gives: for a fully defined type, all are givens of object `CanEqual`
-    /// or give one type; else they and the candidates of the enclosing searches are all such
-    /// givens below an outermost search for a fully defined type, as `canEqualSeqs` and
-    /// `canEqualSeq` for `CanEqual[T, U]` within `canEqualOptions[T, U]`.
-    pub fn first_gives_any(&self, t: &mut Typer<'_>, found: &[Candidate]) -> Result<bool, &'static str> {
-        if t.types().is_fully_defined(self.pt) {
-            return Ok(library_can_equals(t, found) || self.found_one_type(t, found)?);
-        }
-        let Some(outermost) = t.history.open.first().map(|o| o.pt) else { return Ok(false) };
-        let enclosing: Vec<Candidate> = t.history.open.iter().map(|o| o.cand).collect();
-        Ok(t.types().is_fully_defined(outermost) && library_can_equals(t, &[found, &enclosing].concat()))
-    }
-}
-
-/// Tells whether the candidates `found` are all givens of object `CanEqual` or `Tuple`, as
-/// `canEqualOption` and `canEqualOptions` for `CanEqual[Option[Int], None.type]`, or
-/// `canEqualTuple` for `CanEqual[(String, Option[String]), (String, Some[String])]`; all of them
-/// are `CanEqual.derived`.
-pub fn library_can_equals(t: &mut Typer<'_>, found: &[Candidate]) -> bool {
-    let mut objects = Vec::new();
-    for name in [CAN_EQUAL, TUPLE] {
-        let Some(class) = t.resolve_full_name(name, true) else { continue };
-        objects.extend(t.u.companion_module(class).and_then(|m| t.u.module_class(m)));
-    }
-    found.iter().all(|c| t.u.symbol(c.sym).owner.is_some_and(|o| objects.contains(&o)))
 }

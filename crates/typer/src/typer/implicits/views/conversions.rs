@@ -5,6 +5,7 @@
 
 use super::super::super::{Pt, Typer};
 use super::super::candidates::{Candidate, candidate_ref};
+use super::member_fits::lacks_member;
 use super::param_classes::takes_other_class;
 use super::view_kinds::{ViewKind, view_kind};
 use super::{Goal, ViewSearch};
@@ -92,6 +93,9 @@ impl ViewSearch<'_> {
         let method = t.tpd.sym(t.tpd.meth_part(fun));
         let result = t.applied_result(result, (binder, &[name]), method, &[t.tpd.tpe(arg)]);
         let converted = t.build().apply(fun, &[arg], result, span.to_synthetic());
+        if lacks_member(t, result, goal) {
+            return Err("conversion to another type");
+        }
         if let Some(params) = t.u.method(result).filter(|m| m.implicit).map(|m| m.params.to_vec()) {
             if let Goal::Conform(pt) = goal {
                 let value = t.wildcard_result(result, Some(c.sym));
@@ -119,6 +123,7 @@ impl ViewSearch<'_> {
         let result = t.zonk(result);
         t.tpd.get_mut(converted).tpe = Some(result);
         if let Some(name) = goal.member()
+            && !t.u.is_nothing_ref(result)
             && !t.type_members(result, name).into_iter().any(|m| selectable_after_view(t, m, result, ctx))
         {
             return Err("conversion to another type");

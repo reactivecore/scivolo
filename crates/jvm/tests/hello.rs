@@ -41,6 +41,133 @@ fn type_check_errors_of_called_missing_names_give_dotty_s_hints() {
     runs_on_the_jvm("calledtypecheckerrors", "p.Test");
 }
 
+/// A macro sees `typeCheckErrors`'s result as dotty's `List.apply[Error](errors*)`, its argument
+/// a `Seq[Error]`, as ScalaTest's `assertCompiles` matches it.
+#[test]
+fn type_check_errors_give_macros_dotty_s_list_tree() {
+    runs_on_the_jvm("typecheckerrorslist", "typecheckerrorslist");
+}
+
+/// `typeChecks` is false where the one given of a type needs a `NotGiven` of an implicit in
+/// scope; `typeCheckErrors`, whose message dotty words otherwise, is refused.
+#[test]
+fn type_checks_fail_on_a_given_whose_not_given_argument_is_given() {
+    runs_on_the_jvm("typechecksnotgiven", "typechecksnotgiven");
+    let code = "import scala.compiletime.testing.typeCheckErrors\nimport scala.util.NotGiven\n\
+                trait U\ntrait Scope\nobject Scope:\n  given s(using NotGiven[U]): Scope = new Scope {}\n\
+                def scoped(f: => Unit)(using Scope): Unit = f\ndef sup(f: U ?=> Unit): Unit = f(using new U {})\n\
+                object Errs:\n  def e = typeCheckErrors(\"sup { scoped { } }\")\n";
+    refuses("typecheckerrorsnotgiven", code, "typeCheckErrors of code with errors it cannot list");
+}
+
+/// `typeChecks` is false where the givens of the implicit scope have type arguments of bounded
+/// type parameters whose bounds the searched type argument does not conform to.
+#[test]
+fn type_checks_fail_where_bounded_type_parameters_cannot_supply() {
+    runs_on_the_jvm("typechecksboundedparams", "typechecksboundedparams");
+}
+
+/// The implicit scope of a class nested in a trait, seen through an object read from TASTy,
+/// holds its companion's implicits.
+#[test]
+fn implicits_of_an_inner_companion_through_an_object_of_tasty_are_found() {
+    let lib = "package phlib\ntrait Wr[A] { def name: String }\ntrait Macros {\n  final class Placeholder\n  \
+               object Placeholder {\n    implicit object W extends Wr[Placeholder] { def name = \"placeholder\" }\n  \
+               }\n}\nobject Js extends Macros\nobject Lib {\n  def ph: Js.Placeholder = new Js.Placeholder\n}\n";
+    let use_ = "import phlib.*\nobject Use {\n  def need[A](a: A)(using w: Wr[A]): String = w.name\n  \
+                def main(args: Array[String]): Unit = println(need(Lib.ph))\n}\n";
+    let sources = written("innercompanion-src", &[("Ph.scala", lib), ("Use.scala", use_)]);
+    let (lib_out, compiled) = compile("innercompanion-lib", &sources[0]);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+    command.arg("--cp").arg(&lib_out);
+    let (_, compiled) = compile_against("innercompanion", &sources[1..], command);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+}
+
+/// An extension of `quotes.reflect` on a type a helper of TASTy gives through an instance's
+/// path is called through that path.
+#[test]
+fn extensions_through_a_term_reference_path_are_qualified() {
+    let lib = "package hl\nimport scala.quoted.*\ntrait Helper {\n  protected type Q <: Quotes\n  \
+               protected val quotes: Q\n  import quotes.reflect.*\n  private given q: Q = quotes\n  \
+               def tps(t: TypeRepr): Option[List[TypeRepr]] = Some(List(t))\n}\n";
+    let use_ = "import scala.quoted.*\nimport hl.*\nobject Tm:\n  \
+                def impl[T: Type](using q: Quotes): Expr[List[String]] = {\n    import q.reflect.*\n    \
+                val helper = new Helper {\n      type Q = q.type\n      val quotes = q\n    }\n    \
+                Expr(helper.tps(TypeRepr.of[T]).toList.flatten.map(_.show))\n  }\n";
+    let sources = written("termrefpath-src", &[("H.scala", lib), ("U.scala", use_)]);
+    let (lib_out, compiled) = compile("termrefpath-lib", &sources[0]);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+    command.arg("--cp").arg(&lib_out);
+    let (_, compiled) = compile_against("termrefpath", &sources[1..], command);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+}
+
+/// A macro's `fieldMember` on a lambda parameter's symbol finds the field of the parameter's
+/// class, as Play JSON's `Json.valueWrites` selects it.
+#[test]
+fn field_members_of_a_term_symbol_are_those_of_its_class() {
+    let lib = "package fm\nimport scala.quoted.*\nobject M:\n  inline def fieldOf[A]: A => String = ${ impl[A] }\n  \
+               def impl[A: Type](using Quotes): Expr[A => String] =\n    import quotes.reflect.*\n    \
+               val name = TypeRepr.of[A].typeSymbol.caseFields.head.name\n    \
+               '{ (in: A) => ${ val t = 'in.asTerm; t.select(t.symbol.fieldMember(name)).asExprOf[String] } }\n";
+    let use_ = "case class P(name: String)\nobject U:\n  \
+                def main(args: Array[String]): Unit = println(fm.M.fieldOf[P](P(\"x\")))\n";
+    let sources = written("fieldmember-src", &[("M.scala", lib), ("U.scala", use_)]);
+    let (lib_out, compiled) = compile("fieldmember-lib", &sources[0]);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+    command.arg("--cp").arg(&lib_out);
+    let (out, compiled) = compile_against("fieldmember", &sources[1..], command);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    if Command::new("java").arg("-version").output().is_err() {
+        return eprintln!("no java on the PATH: not run");
+    }
+    let library = root().join("ref/libs/scala-library-3.9.0.jar");
+    let classpath = format!("{}:{}:{}", out.display(), lib_out.display(), library.display());
+    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "U"]).output();
+    assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), "x\n");
+}
+
+/// `Symbol.tree` of a class member of the unit is made from its symbol, as dotty does without
+/// `-Yretain-trees`: a case class's constructor returns the class, not `Unit`, and only its
+/// inline members keep their right-hand sides.
+#[test]
+fn trees_of_class_members_of_the_unit_are_made_from_their_symbols() {
+    let lib = "package tp\nimport scala.quoted.*\nobject M:\n  inline def names[A]: List[String] = ${ impl[A] }\n  \
+               def impl[A: Type](using q: Quotes): Expr[List[String]] =\n    import q.reflect.*\n    \
+               val children = TypeRepr.of[A].classSymbol.get.children.map(_.tree)\n    \
+               Expr(children.collect { case cd: ClassDef =>\n      \
+               val rhs = cd.body.collect { case d: DefDef if d.name.endsWith(\"ce\") => s\" ${d.name}=${d.rhs.isDefined}\" }\n      \
+               cd.constructor.returnTpt.tpe.show + rhs.sorted.mkString })\n";
+    let use_ = "object Fam {\n  sealed trait S\n  case class C(i: Int) extends S {\n    def once: Int = i\n    \
+                inline def twice: Int = i * 2\n  }\n  case class D(s: String) extends S\n}\n\
+                object U:\n  def main(args: Array[String]): Unit = println(tp.M.names[Fam.S])\n";
+    let sources = written("symboltree-src", &[("M.scala", lib), ("U.scala", use_)]);
+    let (lib_out, compiled) = compile("symboltree-lib", &sources[0]);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+    command.arg("--cp").arg(&lib_out);
+    let (out, compiled) = compile_against("symboltree", &sources[1..], command);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    if Command::new("java").arg("-version").output().is_err() {
+        return eprintln!("no java on the PATH: not run");
+    }
+    let library = root().join("ref/libs/scala-library-3.9.0.jar");
+    let classpath = format!("{}:{}:{}", out.display(), lib_out.display(), library.display());
+    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "U"]).output();
+    let expected = "List(Fam.C once=false twice=true, Fam.D)\n";
+    assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), expected);
+}
+
+/// `Printer.TreeShortCode` shows types without their prefixes, `TreeCode` with them.
+#[test]
+fn tree_short_code_shows_types_without_prefixes() {
+    runs_on_the_jvm("treeshortcode", "treeshortcode");
+}
+
 /// A scivolo-jvm command that finds no library jar but those copied from `jars` into
 /// tmp/jvm-test/`name`-libs.
 fn only_with(name: &str, jars: &[PathBuf]) -> Command {
@@ -407,6 +534,131 @@ fn reflect_lets_and_spliced_selections_run() {
     assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), "42\n42\n");
 }
 
+/// Compiles `object Main` printing `expr` against library `jar` of tests/macros/lib, whose inline
+/// bodies are read from TASTy, and runs it on the JVM; its output, or `None` without java.
+fn run_inlined(jar: &str, name: &str, expr: &str) -> Option<String> {
+    if Command::new("java").arg("-version").output().is_err() {
+        eprintln!("no java on the PATH: skipped");
+        return None;
+    }
+    let dir = root().join("tmp/jvm-test").join(name).join(std::process::id().to_string());
+    let (source, out) = (dir.join("Main.scala"), dir.join("out"));
+    std::fs::create_dir_all(&dir).expect("tmp/jvm-test");
+    let code = format!("object Main:\n  def main(args: Array[String]) = println({expr})\n");
+    std::fs::write(&source, code).expect("writing");
+    let jar = root().join("tests/macros/lib").join(jar);
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+    cmd.env("SCIVOLO_CACHE", dir.join("cache")).arg("--cp").arg(&jar).arg("-d").arg(&out).arg(&source);
+    let compiled = cmd.output().expect("scivolo-jvm");
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let library = root().join("ref/libs/scala-library-3.9.0.jar");
+    let classpath = format!("{}:{}:{}", out.display(), jar.display(), library.display());
+    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "Main"]).output();
+    let run = run.expect("running java");
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let _ = std::fs::remove_dir_all(&dir);
+    Some(String::from_utf8_lossy(&run.stdout).into_owned())
+}
+
+/// `macrolib.Inlined.writer` makes an anonymous class implementing the polymorphic
+/// `writeToObject[R]` of a generic trait: the class gets its bridge, as dotty's (#525).
+#[test]
+fn an_inlined_anonymous_class_bridges_a_polymorphic_method() {
+    let out = run_inlined("macros-jvm.jar", "inlined-bridge", "macrolib.Inlined.writer[String].run(\"a\")");
+    assert!(out.as_deref().is_none_or(|o| o == "wrote a\n"), "{out:?}");
+}
+
+/// `macrolib.Inlined.projection` casts to the type projection `Writers#ObjectWriter[Int]`: 1, as
+/// dotty's.
+#[test]
+fn an_inlined_type_projection_is_read() {
+    let out = run_inlined(
+        "macros-jvm.jar",
+        "inlined-projection",
+        "macrolib.Inlined.projection(macrolib.Inlined.writer[Int])",
+    );
+    assert!(out.as_deref().is_none_or(|o| o == "1\n"), "{out:?}");
+}
+
+/// `macrolib.Inlined.iarray` calls the constructor of `Node(subs: IArray[Node.Sub])`, whose
+/// signature names the nested class `macrolib.Node$.Sub[]`: 1, as dotty's.
+#[test]
+fn an_inlined_constructor_of_an_iarray_parameter_is_found() {
+    let out = run_inlined("macros-jvm.jar", "inlined-iarray", "macrolib.Inlined.iarray");
+    assert!(out.as_deref().is_none_or(|o| o == "1\n"), "{out:?}");
+}
+
+/// `macrolib.Inlined.named` calls the overload of `Leaf.variance` with `@targetName`, whose
+/// selection in TASTy is target-signed: `name`, as dotty's.
+#[test]
+fn an_inlined_selection_of_a_target_named_overload_is_found() {
+    let out = run_inlined("macros-jvm.jar", "inlined-target", "macrolib.Inlined.named");
+    assert!(out.as_deref().is_none_or(|o| o == "name\n"), "{out:?}");
+}
+
+/// `macrolib.Inlined.wildcard` selects `parts` of a lambda parameter typed `leaves.A`, `leaves` an
+/// `Iterator[? <: Leaf]`: 2, as dotty's.
+#[test]
+fn an_inlined_member_of_a_wildcard_element_is_found() {
+    let expr = "macrolib.Inlined.wildcard(Iterator(new macrolib.Leaf))";
+    let out = run_inlined("macros-jvm.jar", "inlined-wildcard", expr);
+    assert!(out.as_deref().is_none_or(|o| o == "2\n"), "{out:?}");
+}
+
+/// `macrolib.Described.union` needs `IsUnion[A]`, whose transparent inline given's macro aborts for a
+/// type that is no union: the search for `Described[Int]` takes `fallback`, as dotty's (#535).
+#[test]
+fn an_aborted_transparent_given_fails_its_candidate() {
+    let expr = "summon[macrolib.Described[Int]].show + \" \" + summon[macrolib.Described[Int | String]].show";
+    let out = run_inlined("macros-jvm.jar", "aborted-given", expr);
+    assert!(out.as_deref().is_none_or(|o| o == "fallback union\n"), "{out:?}");
+}
+
+/// `macrolib.Overridden.owners[RunC]` lists the owners of the members `RunC.run` overrides by
+/// `Symbol.allOverriddenSymbols`: `RunB,RunA`, as dotty's.
+#[test]
+fn a_macro_lists_the_overridden_symbols() {
+    let out = run_inlined("macros-jvm.jar", "all-overridden", "macrolib.Overridden.owners[macrolib.RunC]");
+    assert!(out.as_deref().is_none_or(|o| o == "RunB,RunA\n"), "{out:?}");
+}
+
+/// `macrolib.Universal.annotationCount` counts the annotations of `Object` and `Any`: 0, as dotty's.
+#[test]
+fn a_macro_reads_the_annotations_of_object() {
+    let out = run_inlined("macros-jvm.jar", "object-annotations", "macrolib.Universal.annotationCount");
+    assert!(out.as_deref().is_none_or(|o| o == "0\n"), "{out:?}");
+}
+
+/// `macrolib.Inlined.heads` matches `erasedValue[(T, U)]` against `_: (h1 *: t1, h2 *: t2)`, a
+/// type pattern binding variables below its top: `two heads`, as dotty's.
+#[test]
+fn an_inlined_nested_type_pattern_is_read() {
+    let expr = "macrolib.Inlined.heads[(Int, String), (Long, Int)]";
+    let out = run_inlined("macros-jvm.jar", "inlined-heads", expr);
+    assert!(out.as_deref().is_none_or(|o| o == "two heads\n"), "{out:?}");
+}
+
+/// The inline implicit `maker` that package object `macrolib.pkgauto` inherits, found through an
+/// import of the package, runs with the package object as its trait's `this`: `named x`, as
+/// dotty's (#540).
+#[test]
+fn an_inline_implicit_of_a_package_object_runs_on_the_object() {
+    let expr = "{ import macrolib.pkgauto.*; summon[macrolib.Maker].make() }";
+    let out = run_inlined("macros-jvm.jar", "package-object-this", expr);
+    assert!(out.as_deref().is_none_or(|o| o == "named x\n"), "{out:?}");
+}
+
+/// `legacy331.Patterns.probe` of tests/macros/lib/legacy331.jar, built by Scala 3.3.1, matches the
+/// infix quote pattern `'[t *: ts]`, whose type variables Scala 3.3.1 lists in another order than
+/// the shape defines them: dotty's output (#529).
+#[test]
+fn a_scala_3_3_1_infix_quote_pattern_matches() {
+    let out = run_inlined("legacy331.jar", "legacy331-infix", "legacy331.Patterns.probe[(String, Double)]");
+    let expected = "infix java.lang.String / scala.*:[scala.Double, scala.Tuple$package.EmptyTuple]; \
+                    list scala.Tuple2[scala.Predef.String, scala.Double]; either scala.Int\n";
+    assert!(out.as_deref().is_none_or(|o| o == expected), "{out:?}");
+}
+
 #[test]
 fn a_macro_call_runs_from_tasty() {
     if Command::new("java").arg("-version").output().is_err() {
@@ -546,7 +798,8 @@ fn macros_built_by_scala_3_3_run_from_tasty() {
                 \x20   println(legacy.Legacy.counted)\n\
                 \x20   println(legacy.Legacy.greeted)\n\
                 \x20   println(legacy.Legacy.spanned)\n\
-                \x20   println(legacy.Legacy.canonical)\n";
+                \x20   println(legacy.Legacy.canonical)\n\
+                \x20   println(legacy.Legacy.usings[String])\n";
     let (dir, out, compiled) = compile_over_legacy("Legacy33", code);
     assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
     let (jar, library) =
@@ -556,8 +809,21 @@ fn macros_built_by_scala_3_3_run_from_tasty() {
     let expected = "list of scala.Int\nother java.lang.String\n2\nP P 1\nto Q\n\
                     scala.collection.immutable.List[scala.Predef.String]\n\
                     0:scala.Predef.String,1:scala.Int\noption of scala.Int\nplain\n3\n42\n\
-                    spliced!\ntrue\nhello from a bundle\ntrue\n7\nhi java\n5 ms\nscala.Some scala.None$\n";
+                    spliced!\ntrue\nhello from a bundle\ntrue\n7\nhi java\n5 ms\nscala.Some scala.None$\n19\n";
     assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), expected);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Scala 3.3 pickles `legacy.Legacy.usingsImpl[T: Type](using Quotes)` with one clause, the
+/// implicit evidence first: an implicit clause, as dotty reads it; arguments without `using` get
+/// dotty's error.
+#[test]
+fn a_scala_3_3_mixed_clause_is_implicit_as_its_first_parameter() {
+    let code = "object Mixed:\n  def main(args: Array[String]): Unit = \
+                println(legacy.Legacy.usingsImpl[Int](???, ???))\n";
+    let (dir, _, compiled) = compile_over_legacy("Mixed", code);
+    let stderr = String::from_utf8_lossy(&compiled.stderr);
+    assert!(stderr.contains("Context bounds will map to context parameters."), "{stderr}");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -919,6 +1185,13 @@ fn class_bytes(name: &str, methods: &[(u16, &str, &str)]) -> Vec<u8> {
     class.bytes(&mut |_, _| None).expect("a class file")
 }
 
+/// The class file of `CountDownLatch`, whose `countDown` and `await` lazy values call.
+fn count_down_latch() -> (&'static str, Vec<u8>) {
+    let name = "java/util/concurrent/CountDownLatch";
+    let methods = [(classfile::ACC_PUBLIC, "countDown", "()V"), (classfile::ACC_PUBLIC, "await", "()V")];
+    (name, class_bytes(name, &methods))
+}
+
 /// Creates tmp/jvm-test/`name`, a JDK whose `lib/ct.sym` holds `classes`, names and class files.
 fn jdk_of(name: &str, classes: &[(&str, Vec<u8>)]) -> PathBuf {
     let home = root().join("tmp/jvm-test").join(name);
@@ -951,7 +1224,7 @@ fn lazy_values_compile_the_same_without_a_readable_jdk() {
 #[test]
 fn a_lazy_value_on_a_jdk_without_var_handle_is_refused() {
     let object = class_bytes("java/lang/Object", &[]);
-    let home = jdk_of("jdk8", &[("java/lang/Object", object)]);
+    let home = jdk_of("jdk8", &[("java/lang/Object", object), count_down_latch()]);
     let sources = written("oldjdk-src", &[("nojdk.scala", LAZY_CLASS)]);
     let (out, compiled) = compile_with_java_home("oldjdk", &sources[0], Some(&home));
     let stderr = String::from_utf8_lossy(&compiled.stderr);
@@ -989,6 +1262,7 @@ fn a_lazy_value_on_a_jdk_without_polymorphic_compare_and_set_is_refused() {
                 &[(ACC_PUBLIC, "compareAndSet", "([Ljava/lang/Object;)Z")],
             ),
         ),
+        count_down_latch(),
     ];
     let home = jdk_of("jdk-plain-cas", &classes);
     let sources = written("plaincas-src", &[("nojdk.scala", LAZY_CLASS)]);
@@ -1334,4 +1608,62 @@ fn a_java_enum_is_abstract_once_matched_or_of_a_java_source() {
 #[test]
 fn bare_universal_members_in_package_objects_refer_to_imports() {
     runs_on_the_jvm("bareuniversals", "bareuniversals");
+}
+
+/// The feature release of the `java` on the PATH, none without one.
+fn java_release() -> Option<u16> {
+    let out = Command::new("java").args(["-XshowSettings:properties", "-version"]).output().ok()?;
+    let text = String::from_utf8_lossy(&out.stderr).into_owned();
+    let line = text.lines().find_map(|l| l.trim().strip_prefix("java.specification.version = "))?;
+    line.trim().parse().ok()
+}
+
+#[test]
+fn java_output_version_sets_the_class_file_version_and_the_jdk_api() {
+    let Some(release) = java_release().filter(|&r| r >= 21) else {
+        return eprintln!("no java of release 21 or later on the PATH: skipped");
+    };
+    runs_on_the_jvm("javaoutputversion", "javaoutputversion");
+    let class = root().join("tmp/jvm-test/javaoutputversion/javaoutputversion.class");
+    let bytes = std::fs::read(class).expect("the class file");
+    assert_eq!(u16::from_be_bytes([bytes[6], bytes[7]]), 65);
+
+    let code = "//> using options -java-output-version 17\n\
+                object Release17:\n  def s = new java.lang.StringBuilder().repeat(\"ab\", 2)\n";
+    refuses("javaoutputversion17", code, "member not found");
+    let newer = format!("//> using options -release:{}\nobject Newer\n", release + 1);
+    refuses("javaoutputversionnewer", &newer, "release");
+}
+
+/// `Formatter.locale`, which javalib's `Formatter` inherits from its helper `FormatterImpl`
+/// that no JDK has, is found.
+#[test]
+fn members_inherited_from_javalib_helpers_are_found() {
+    runs_on_the_jvm("javalibhelperparents", "javalibhelperparents");
+}
+
+#[test]
+fn members_of_javalib_classes_an_older_jdk_lacks_are_not_found() {
+    if java_release().is_none_or(|r| r < 21) {
+        return eprintln!("no java of release 21 or later on the PATH: skipped");
+    }
+    let code = "//> using options -java-output-version 17\n\
+                object First:\n  def f = new java.util.ArrayList[Int]().getFirst()\n";
+    refuses("javaoutputversiongetfirst", code, "member not found");
+}
+
+#[test]
+fn java_output_version_sets_the_release_of_javac() {
+    if java_release().is_none_or(|r| r < 18) || Command::new("javac").arg("--version").output().is_err() {
+        return eprintln!("no java of release 18 or later and javac on the PATH: skipped");
+    }
+    let java = "package jr;\npublic class J { public static int one() { return 1; } }\n";
+    let scala = "//> using options -java-output-version 17\npackage jr\nobject UseJ { def f = J.one() }\n";
+    let sources = written("javacrelease-src", &[("J.java", java), ("UseJ.scala", scala)]);
+    let (out, compiled) = compile_all("javacrelease", &sources);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    for class in ["jr/J.class", "jr/UseJ.class"] {
+        let bytes = std::fs::read(out.join(class)).expect(class);
+        assert_eq!(u16::from_be_bytes([bytes[6], bytes[7]]), 61, "{class}");
+    }
 }

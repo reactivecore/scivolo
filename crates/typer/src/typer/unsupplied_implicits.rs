@@ -1,7 +1,7 @@
 //! Implicit arguments that no implicit can supply.
 
 use super::Typer;
-use super::implicits::SYNTHESIZED;
+use super::implicits::{SYNTHESIZED, not_given_arg};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::{Ast, NodeId, Tree};
@@ -26,19 +26,42 @@ impl Typer<'_> {
         self.no_implicit_supplies(formal, c, ctx)
     }
 
-    /// Whether `unsuppliable` holds in the code of `typeChecks`, where no message shows whether
-    /// an implicit of `ctx` may be converted to `formal`.
+    /// Determines whether no implicit supplies `formal` in the code of `typeChecks`, and if so
+    /// whether `typeCheckErrors` may list dotty's message for it: `Some(true)` where
+    /// `unsuppliable` holds (no message shows whether an implicit of `ctx` may be converted to
+    /// `formal`), `Some(false)` where the one candidate fails on its `NotGiven` argument
+    /// (`negation_given`), whose message dotty words otherwise.
     pub fn unsupplied_in_checked_code(
         &mut self,
         formal: TypeId,
         meth_tree: (Option<SymbolId>, TNodeId),
         ctx: Ctx,
-    ) -> bool {
+    ) -> Option<bool> {
         if self.checked_code.is_none() || !self.searched_for_unsupplied(formal, meth_tree, ctx) {
+            return None;
+        }
+        let c = self.searched_class(formal)?;
+        let suppliers = self.suppliers(formal, c, ctx)?;
+        match suppliers.found[..] {
+            [] => Some(true),
+            [(s, true)] if self.negation_given(s, meth_tree.1, ctx) => Some(false),
+            _ => None,
+        }
+    }
+
+    /// Whether candidate `s`, a monomorphic given or implicit method, takes a `NotGiven[X]` first
+    /// whose `X` an implicit of `ctx` supplies at `tree`, as `given (using NotGiven[Ox]): Scope`
+    /// inside `supervised { ... }`, which gives an `Ox`: the candidate cannot supply its type.
+    fn negation_given(&mut self, s: SymbolId, tree: TNodeId, ctx: Ctx) -> bool {
+        let info = self.u.info(s);
+        let Some(m) = self.u.method(info).filter(|m| m.implicit) else { return false };
+        let Some(&first) = m.param_types().first() else { return false };
+        let Some(negated) = not_given_arg(&mut self.types(), first) else { return false };
+        if !self.is_fully_defined(negated) {
             return false;
         }
-        let Some(c) = self.searched_class(formal) else { return false };
-        self.suppliers(formal, c, ctx).is_some_and(|s| s.found.is_empty())
+        let at = self.tpd.span(tree);
+        matches!(self.implicit_exists(negated, at, ctx, 1), Ok(true))
     }
 
     /// The one implicit that may supply `formal` where `unsuppliable` decides but one implicit of

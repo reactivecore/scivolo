@@ -7,7 +7,7 @@
 //! `java.lang.Cloneable` only `Any`.
 
 use super::{Defn, Flags, Kind, Symbol, SymbolId, Universe};
-use crate::tags::{ABSTRACT, FINAL, PRIVATE, PRIVATEqualified, TRAIT};
+use crate::tags::{ABSTRACT, FINAL, PRIVATE, PRIVATEqualified, TRAIT, TRANSPARENT};
 use crate::types::{Type, TypeId};
 use names::nme;
 
@@ -41,7 +41,7 @@ pub fn enter(u: &mut Universe) -> Defn {
     assert_eq!(u.types.intern(Type::Sym(None, nothing)), NOTHING);
     assert_eq!(u.types.intern(Type::Sym(None, any)), ANY);
     let any_kind = synthetic(u, scala, "AnyKind", Kind::Class, &[ABSTRACT, FINAL]);
-    let matchable = synthetic(u, scala, "Matchable", Kind::Class, &[TRAIT]);
+    let matchable = synthetic(u, scala, "Matchable", Kind::Class, &[TRAIT, TRANSPARENT]);
     let null = synthetic(u, scala, "Null", Kind::Class, &[ABSTRACT, FINAL]);
     let singleton = synthetic(u, scala, "Singleton", Kind::Class, &[TRAIT]);
     u.parents.insert(matchable, vec![ANY]);

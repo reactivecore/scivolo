@@ -45,11 +45,12 @@ Counts are test methods of Scala Native 0.5.13's unit tests for Scala 3.9 and JD
 `other` holds the test classes outside the named packages. Linux fails the same tests. It skips
 four more: the read-only-file cases, because the CI container runs as root.
 
-`scripts/sn-tests.sh` leaves out `native/src/test/scala-3.9+` (`SafeZoneTest`, 10 tests): it needs
-the `SafeZone` object of nativelib's `scala-3.9+` sources, which the published nativelib jar,
-built with Scala 3.3, lacks. With `just lib-jar nativelib`'s jar, which has it, the tests would
-still fail: the VM binds no `scalanative_zone_*` C functions and allocates `new (zone) T` on the
-heap.
+The 10 tests of `native/src/test/scala-3.9+` (`SafeZoneTest`) need the `SafeZone` object of
+nativelib's `scala-3.9+` sources, which the published nativelib jar, built with Scala 3.3, lacks:
+`scripts/sn-tests.sh` compiles them against those sources, and with the published jar they fail
+with `NoClassDefFoundError: scala.scalanative.memory.SafeZone$` (8 in `other`, 2 in
+`scala.scalanative`). With `just lib-jar nativelib`'s jar (`just lib-jar-report nativelib`) they
+pass.
 
 With the scalalib jar `just lib-jar scalalib` builds in place of the published one
 (`just lib-jar-report scalalib`), every test passes, fails and skips as above. That jar holds
@@ -678,7 +679,7 @@ the release binaries, run from the repository root:
       scala.Function1`. With `val z: e[b, a] = 42` and `???` in place of `z`, dotty reports `Found:
       (42 : Int)`, `Required: e[b, a]`. The second program prints `val f: Exp[a, b] =
       ap.x.$asInstanceOf[((ap.x : e[a, b]) & Any & Exp[a, b]) @uncheckedStable]`. `scivolo-jvm`
-      refuses `val z` in both forms (`the typer does not support adaptation`) and compiles the
+      refuses `val z` in both forms (`the typer does not support adaptation dotty may make`) and compiles the
       second program without its `using` line.
 23. **A negated character literal of a Java source is a positive constant** (dotty 3.9.0,
     `compiler/src/dotty/tools/dotc/parsing/JavaParsers.scala:1094`, `tryConstant`).
@@ -1373,6 +1374,95 @@ the release binaries, run from the repository root:
 
     - **Expected**: `true false`; the JVM backend and the VM print it.
     - **Observed**: `false true`.
+54. **Which `CanEqual` given a search takes depends on unrelated code** (dotty 3.9.0,
+    `Implicits.rank`: the first success of a coherent search, tried in the order
+    `implicitMembers` gives, a hash order over name-table offsets; scala/scala3#27660).
+    - For `CanEqual[Vector[Int], R]` both `canEqualSeqs` (`R = Vector[Nothing]`) and
+      `canEqualSeq` (`R = Vector[Int]`) fit; an unrelated `val u = 1` flips dotty's choice. Ours
+      takes the first in declaration order, `canEqualSeqs` (ADR 0151, case 3).
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      class Show[A](val name: String)
+      given ints: Show[Vector[Int]] = Show("Vector[Int]")
+      given nothings: Show[Vector[Nothing]] = Show("Vector[Nothing]")
+
+      def name[T, R](t: T, r: R)(using CanEqual[T, R], Show[R]): String = summon[Show[R]].name
+
+      @main def bug =
+        val u = 1
+        println(name(Vector(1), Vector.empty))
+      ```
+
+    - **Expected**: the same result with and without `val u = 1`; ours prints `Vector[Nothing]`.
+    - **Observed**: without `val u = 1` dotty prints `Vector[Nothing]`; with it, it reports
+      `Ambiguous given instances: both given instance ints and given instance nothings match
+      type Show[Vector[A]]`.
+55. **A default argument of an export inherited from a library trait is not applied** (dotty
+    3.9.0, Scala.js 1.22.0, `hasDefaultParams` of an exporter read from TASTy).
+    - The JS method `pad` of a class mixing in the trait takes `n` as given; called without it,
+      `undefined` is cast to `int`. `scivolo-js` writes the same IR (`tests/js/jsexportslibrary`
+      calls `pad` with both arguments).
+    - **Reproduce**: `scala-cli --power compile -S 3.9.0 --js --js-version 1.22.0 --server=false
+      -d lib lib.scala`, then `scala-cli --power run -S 3.9.0 --js --js-version 1.22.0
+      --server=false --jar lib bug.scala`, with
+
+      ```scala
+      // lib.scala
+      package exportslib
+      import scala.scalajs.js.annotation.*
+      trait Named {
+        @JSExport
+        def pad(s: String, n: Int = 2): String = s * n
+      }
+      ```
+
+      ```scala
+      // bug.scala
+      import scala.scalajs.js
+      class Plain extends exportslib.Named
+      object Main {
+        def main(args: Array[String]): Unit =
+          println((new Plain).asInstanceOf[js.Dynamic].pad("ab"))
+      }
+      ```
+
+    - **Expected**: `abab`.
+    - **Observed**: `UndefinedBehaviorError: java.lang.ClassCastException: undefined cannot be
+      cast to java.lang.Integer`.
+56. **A JS class passing its parameter on to a JS parent's `val` fails at run time** (dotty
+    3.9.0 `ParamForwarding`, Scala.js linker 1.22.0 and 1.23.0).
+    - `class C(a: Int) extends P(a)` with `class P(val a: Int) extends js.Object`: dotty reads
+      `a` as `super(constructorOf[P])::this["a"]`, a JS super property, which JS does not find
+      on `P`'s prototype (the field is on the instance); the linker's `$resolveSuperRef` then
+      calls `Object.getPrototyeOf` (sic), `TypeError: getPrototypeOf is not a function`. A local
+      or inner parent fails earlier, as below. `scivolo-js` keeps the parameter's field in JS
+      classes and prints the expected output (#541, case 3; `tests/js/users/paramforwarding`).
+    - **Reproduce**: `scala-cli --power run -S 3.9.0 --js --js-version 1.22.0 --server=false bug.scala`
+
+      ```scala
+      import scala.scalajs.js
+
+      object Main {
+        def main(args: Array[String]): Unit = {
+          class Local(val c: Int) extends js.Object
+          class LocalSub(c: Int) extends Local(c) {
+            def thrice(): Int = c * 3
+          }
+          println(new LocalSub(5).thrice())
+        }
+      }
+      ```
+
+    - **Expected**: `15`.
+    - **Observed**: `TypeError: Class extends value undefined is not a constructor or null`.
+57. **A class of an object extending an inner JS class of its value fails at run time** (dotty
+    3.9.0, Scala.js 1.22.0).
+    - `scivolo-js` refuses it (`tests/js/refused/jsstaticextendsinner.scala`, #542): Scala.js IR
+      has no static class with a nested JS superclass.
+    - **Reproduce**: as 56, with `tests/js/refused/jsstaticextendsinner.scala` but its first line.
+    - **Expected**: `8`.
+    - **Observed**: `TypeError: Class extends value undefined is not a constructor or null`.
 
 ## Own frontend: parser, symbols, typer
 
@@ -1804,7 +1894,7 @@ compile and run as with the published `scala3-compiler` 3.9.0: 1,618 passed, 93 
 
 ```sh
 just fetch-scala-js-ld         # once: the Scala.js linker scala-js-ld 1.23.0 into tmp/tools
-just js-check FILE             # its Scala.js IR against dotty -scalajs's, printed
+just js-check FILE             # its Scala.js IR against dotty -scalajs's, but for hash-set orders, printed
 just js-run FILE MAIN [full]   # linked by scala-js-ld (IR checked), run under node against its .check
 just programs-js [FILTER] [full]   # tests/programs: report and results under tmp/js
 just sjs-suite-report [cached]     # Scala.js's test suite, against dotty's (cached: dotty's last rows)

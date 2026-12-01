@@ -3,18 +3,17 @@
 //! The exporters a Scala class declares or inherits that its JS members dispatch to (dotty's
 //! `allExports`, `newlyDeclaredExports` and the alternatives of `genMemberExport`).
 
+use super::Gen;
 use super::js_exports::Members;
-use super::{Gen, unsupported};
-use lower::{METHOD_EXPORT_PREFIX, PROP_EXPORT_PREFIX, Result};
+use lower::{METHOD_EXPORT_PREFIX, PROP_EXPORT_PREFIX};
 use names::name_kinds::DEFAULT_GETTER;
-use syntax::ast::Span;
 use tasty::{Kind, SymbolId};
 
 impl Gen<'_, '_> {
     /// Determines the exporters of Scala class `class` of members `members`, the last defined of
     /// it first, then those it inherits from its base classes and traits that none overrides; a
-    /// mixin forwarder is not one. Refuses an inherited exporter of a class of another unit.
-    pub fn class_exporters(&mut self, class: SymbolId, members: &Members) -> Result<Members> {
+    /// mixin forwarder is not one.
+    pub fn class_exporters(&mut self, class: SymbolId, members: &Members) -> Members {
         let own = members.iter().rev().copied().filter(|&(m, _)| self.is_exporter(m));
         let mut out: Members = own.filter(|&(m, _)| self.l.mixed_in_from(m).is_none()).collect();
         for base in self.l.u.linearization(class).into_iter().skip(1) {
@@ -22,13 +21,11 @@ impl Gen<'_, '_> {
                 if !self.is_exporter(d) || self.l.mixed_in_from(d).is_some() || self.overridden(d, &out) {
                     continue;
                 }
-                let Some(def) = self.definition(base, d) else {
-                    return unsupported(Span::NONE, "a JS export inherited from another unit on Scala.js");
-                };
+                let def = self.definition_of(base, d);
                 out.push((d, def));
             }
         }
-        Ok(out)
+        out
     }
 
     /// Tells whether the exported name of exporter `m` is declared by the superclass of `class`
@@ -50,13 +47,6 @@ impl Gen<'_, '_> {
     fn overridden(&mut self, m: SymbolId, exporters: &Members) -> bool {
         let (name, sig) = (self.l.u.symbol(m).name.clone(), self.l.u.erased_method(m));
         exporters.iter().any(|&(e, _)| self.l.u.symbol(e).name == name && self.l.u.erased_method(e) == sig)
-    }
-
-    /// Finds the definition of member `m` of class `base` of the unit.
-    fn definition(&mut self, base: SymbolId, m: SymbolId) -> Option<typer::tpd::TNodeId> {
-        let td = *self.unit_classes.get(&base)?;
-        let template = self.l.tpd.class_template(td)?;
-        self.l.tpd.items(template.body).iter().copied().find(|&t| self.l.tpd.sym(t) == Some(m))
     }
 
     /// Tells whether method `m` is an exporter (dotty's `isExportName`).

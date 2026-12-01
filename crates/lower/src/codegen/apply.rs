@@ -56,7 +56,7 @@ impl Gen<'_, '_> {
                     self.call_method(sym, true, this, args)
                 }
                 Tree::New { tpt } if self.l.u.is_constructor(sym) => {
-                    self.gen_apply_new(tpt, sym, &args, span)?
+                    self.gen_apply_new(t, tpt, sym, &args)?
                 }
                 _ => self.gen_apply_method(
                     sym,
@@ -81,7 +81,8 @@ impl Gen<'_, '_> {
         Ok(v)
     }
 
-    fn gen_apply_new(&mut self, tpt: TNodeId, ctor: SymbolId, args: &[TNodeId], span: Span) -> Result<ValId> {
+    fn gen_apply_new(&mut self, t: TNodeId, tpt: TNodeId, ctor: SymbolId, args: &[TNodeId]) -> Result<ValId> {
+        let span = self.l.tpd.span(t);
         self.check_callee(ctor, span)?;
         let Some(class) = self.l.u.class_symbol(self.l.tpd.tpe(tpt)) else {
             return unsupported(self.l.tpd.span(tpt), "`new` of a type that is not a class");
@@ -90,7 +91,8 @@ impl Gen<'_, '_> {
             return unsupported(span, "`new` of a `@struct` class");
         }
         let name = self.type_name(class);
-        let alloc = self.emit(Op::Classalloc { name, zone: None });
+        let zone = self.zone_of(t);
+        let alloc = self.emit(Op::Classalloc { name, zone });
         let args = self.gen_args(ctor, args, span)?;
         self.call_method(ctor, true, alloc, args);
         Ok(alloc)

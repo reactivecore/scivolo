@@ -8,6 +8,7 @@ use super::decode::Expr;
 use super::tree_kinds::Kind;
 use super::{Answer, Fallible};
 use crate::host::Host;
+use crate::show_code::TreePrinter;
 use crate::show_code::printed::Printed;
 use tasty::{SymbolId, Type};
 use typer::tpd::{TNodeId, Tree as T};
@@ -18,15 +19,19 @@ impl Host {
     }
 
     pub fn show_tree(&mut self, t: TNodeId) -> Fallible<Printed> {
-        self.show_code(t, false, false)
+        self.show_code(t, TreePrinter::Code)
+    }
+
+    pub fn show_tree_short(&mut self, t: TNodeId) -> Fallible<Printed> {
+        self.show_code(t, TreePrinter::ShortCode)
     }
 
     pub fn show_tree_ansi(&mut self, t: TNodeId) -> Fallible<Printed> {
-        self.show_code(t, false, true)
+        self.show_code(t, TreePrinter::AnsiCode)
     }
 
     pub fn show_structure(&mut self, t: TNodeId) -> Fallible<Printed> {
-        self.show_code(t, true, false)
+        self.show_code(t, TreePrinter::Structure)
     }
 
     pub fn change_owner(&mut self, e: Expr, owner: SymbolId) -> Expr {

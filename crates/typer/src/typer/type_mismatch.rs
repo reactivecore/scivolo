@@ -56,6 +56,24 @@ impl Typer<'_> {
         Some(self.error_tree(span))
     }
 
+    /// Tells whether dotty may still type `tree`, which neither conforms to `pt` nor converts to
+    /// it, with `pt`: it conforms to `pt` with the open type variables of `pt` approximated by
+    /// wildcards, a numeric constant converts, or a base class inherits a class of `pt` twice.
+    pub fn mismatch_uncertain(&mut self, tree: TNodeId, pt: TypeId) -> bool {
+        let found = self.tpd.tpe(tree);
+        let parts = self.type_parts(pt);
+        if parts.into_iter().any(|p| matches!(self.u.ty(p), Type::Var(_))) {
+            let approximated = self.types().wild_approx(pt);
+            if self.types().frozen_conforms(found, approximated) {
+                return true;
+            }
+        }
+        let widened = self.u.widen(found);
+        let null_found = self.u.class_symbol(widened) == Some(self.u.defn().null);
+        let viewable = !null_found && self.u.stuck_case(pt).is_none();
+        viewable && (self.inherits_twice(widened, pt) || self.constant_converts(tree, found, pt))
+    }
+
     /// The found and required types as dotty's message shows them, or as `show_user` shows them
     /// where dotty's printer may show them otherwise; a type parameter of a method in `pt` by its
     /// name if `method_params`. `None` where dotty's message would tell two types of one name
@@ -109,29 +127,6 @@ impl Typer<'_> {
         }
     }
 
-    /// Whether a script base class of a class of `widened` has two parents deriving from a class
-    /// of `pt`, whose base type dotty may compute otherwise or reject.
-    fn inherits_twice(&mut self, widened: TypeId, pt: TypeId) -> bool {
-        let (Some(froms), Some(targets)) = (self.found_classes(widened), self.pt_classes(pt)) else {
-            return true;
-        };
-        for base in froms.into_iter().flat_map(|from| self.u.linearization(from)).collect::<Vec<_>>() {
-            if self.u.symbol(base).tree.is_some() {
-                continue;
-            }
-            let parents = self.u.parents(base);
-            for &to in &targets {
-                let deriving = parents
-                    .iter()
-                    .filter(|&&p| self.u.class_symbol(p).is_some_and(|c| self.u.derives_from(c, to)));
-                if deriving.count() > 1 {
-                    return true;
-                }
-            }
-        }
-        false
-    }
-
     fn has_vars(&mut self, t: TypeId) -> bool {
         let parts = self.type_parts(t);
         parts.into_iter().any(|p| matches!(self.u.ty(p), Type::Var(_) | Type::Wildcard(_) | Type::Error))
@@ -142,11 +137,13 @@ impl Typer<'_> {
     /// `bounded_by_nothing`; or `tree`, of a type other than a constant and not an ascription,
     /// denotes a constant.
     fn constant_converts(&mut self, tree: TNodeId, found: TypeId, pt: TypeId) -> bool {
-        let Type::Constant(tag, bits) = *self.u.ty(found) else {
-            let typed = matches!(self.tpd.tree(tree), T::Typed { .. });
-            return !typed && !matches!(self.u.ty(found), Type::Str(_)) && self.constant_of(tree).is_some();
+        let c = match *self.u.ty(found) {
+            Type::Constant(tag, bits) => of_type(tag, bits),
+            Type::Str(_) => None,
+            _ if matches!(self.tpd.tree(tree), T::Typed { .. }) => None,
+            _ => self.constant_of(tree),
         };
-        let Some(c) = of_type(tag, bits).filter(is_numeric) else { return false };
+        let Some(c) = c.filter(is_numeric) else { return false };
         if self.types().is_singleton(pt) {
             return false;
         }

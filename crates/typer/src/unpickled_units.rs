@@ -43,6 +43,9 @@ impl Units {
         if std::mem::take(&mut typer.u.aliases_exhausted) {
             self.refused.push((Span::NONE, tasty::ALIASES_TOO_DEEP.into()));
         }
+        if std::mem::take(&mut typer.u.subtypes_exhausted) {
+            self.refused.push((Span::NONE, tasty::SUBTYPES_TOO_DEEP.into()));
+        }
         if std::mem::take(&mut typer.u.erasure_exhausted) {
             self.refused.push((Span::NONE, tasty::ARRAY_OF_ITSELF.into()));
         }
@@ -63,6 +66,7 @@ impl Units {
             pickles: Vec::new(),
             dependencies: Default::default(),
             late_refusal: None,
+            export_diags: None,
         })
     }
 }

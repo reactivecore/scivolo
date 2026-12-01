@@ -273,3 +273,4 @@ catchfinally
 fieldvarhandles
 outertypetests
 ctorlambdas
+anonlocalobj

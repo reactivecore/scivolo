@@ -18,8 +18,9 @@ const MATCHERS: [&str; 2] = ["ExprMatch", "TypeMatch"];
 
 impl Unpickler<'_> {
     /// Makes the type variables of the shape of encoded quote pattern `id`, an `UNAPPLY` of
-    /// extractor `fun`, stand for those its type arguments bind, before its shape is read; `false`
-    /// if `fun` is not the extractor of a quote pattern.
+    /// extractor `fun`, stand for those of the same name its type arguments bind (Scala 3.3.1
+    /// lists those of an infix pattern `'[t *: ts]` in another order), before its shape is read;
+    /// `false` if `fun` is not the extractor of a quote pattern.
     pub fn alias_pattern_types(&mut self, id: NodeId, fun: TNodeId) -> Result<bool, Refusal> {
         let Some(bindings) = self.encoded_bindings(fun) else { return Ok(false) };
         let mut todo: Vec<NodeId> = self.kids(id)[1..].to_vec();
@@ -34,8 +35,11 @@ impl Unpickler<'_> {
         if defs.len() != bindings.len() {
             return Err(SHAPE);
         }
-        for (def, b) in defs.into_iter().zip(bindings) {
-            let s = self.tpd.sym(b).ok_or(SHAPE)?;
+        let bound: Vec<SymbolId> =
+            bindings.iter().map(|&b| self.tpd.sym(b).ok_or(SHAPE)).collect::<Result<_, _>>()?;
+        for def in defs {
+            let name = self.name(def);
+            let &s = bound.iter().find(|&&s| self.u.symbol(s).name == name).ok_or(SHAPE)?;
             self.u.enter_tree_alias((self.file, def), s);
         }
         Ok(true)

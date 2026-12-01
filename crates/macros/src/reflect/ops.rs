@@ -101,6 +101,7 @@ ops! {
     "this" => this(cls: Sym) -> Fallible<TNodeId>;
     "fieldMember" => field_member(cls: Sym, name: Name) -> Option<SymbolId>;
     "overridingSymbol" => overriding_symbol(m: Sym, cls: Sym) -> Option<SymbolId>;
+    "allOverriddenSymbols" => all_overridden_symbols(m: Sym) -> Vec<SymbolId>;
     "new" => new_(tpt: Tree) -> TNodeId;
     // declarations
     "declared" => declared(s: Sym, what: Name) -> Vec<SymbolId>;
@@ -149,6 +150,7 @@ ops! {
     "treeKind" => tree_kind(t: Tree) -> i32;
     "tree" => shape(t: Tree) -> Answer;
     "showTree" => show_tree(t: Tree) -> Fallible<Printed>;
+    "showTreeShort" => show_tree_short(t: Tree) -> Fallible<Printed>;
     "showTreeAnsi" => show_tree_ansi(t: Tree) -> Fallible<Printed>;
     "showStructure" => show_structure(t: Tree) -> Fallible<Printed>;
     "treeSymbol" => tree_symbol(t: Tree) -> Fallible<Option<SymbolId>>;

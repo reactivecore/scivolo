@@ -182,8 +182,8 @@ impl Universe {
     /// Determines the alias `prefix.p` has when the base type of `prefix` gives class type
     /// parameter `p` a wildcard (dotty's `argDenot`): the upper bounds of both for a covariant `p`
     /// without lower bound, as `Any` for `A` of `Option[?]`, the lower bounds for a contravariant
-    /// `p` without upper bound; `None` for a bound that depends on the prefix, as the F-bound of
-    /// `Template[+T <: Template[T]]`.
+    /// `p` without upper bound; the bound of `p` as seen from `prefix`, as `Template[x.T]` for
+    /// `x.T` of `x: Template[?]` and `Template[+T <: Template[T]]`.
     pub fn wildcard_param_alias(&mut self, prefix: TypeId, p: SymbolId) -> Option<TypeId> {
         let arg = self.arg_for_param(prefix, p)?;
         let (arg_lo, arg_hi) = self.bounds(arg)?;
@@ -193,10 +193,12 @@ impl Universe {
         let variance = self.symbol(p).variance();
         let builtins = self.defn();
         if variance > 0 && self.class_symbol(lo) == Some(builtins.nothing) {
-            return (self.as_seen_from(hi, prefix, class) == hi).then(|| self.glb(arg_hi, hi));
+            let hi = self.as_seen_from(hi, prefix, class);
+            return Some(self.glb(arg_hi, hi));
         }
         if variance < 0 && self.class_symbol(hi) == Some(builtins.any) {
-            return (self.as_seen_from(lo, prefix, class) == lo).then(|| self.lub(arg_lo, lo));
+            let lo = self.as_seen_from(lo, prefix, class);
+            return Some(self.lub(arg_lo, lo));
         }
         None
     }

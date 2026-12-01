@@ -300,11 +300,12 @@ impl TypeVars for Constraint {
         {
             return true;
         }
+        let frozen = !self.is_open_var(u, hi) && !self.is_open_var(u, e.hi);
         let hi = if e.hi == ANY {
             hi
-        } else if u.is_subtype(e.hi, hi) {
+        } else if u.is_subtype(e.hi, hi) || frozen && u.is_subtype_frozen_in(e.hi, hi, self) {
             e.hi
-        } else if u.is_subtype(hi, e.hi) {
+        } else if u.is_subtype(hi, e.hi) || frozen && u.is_subtype_frozen_in(hi, e.hi, self) {
             hi
         } else if u.gadt().inferring {
             u.glb_in(e.hi, hi, self)

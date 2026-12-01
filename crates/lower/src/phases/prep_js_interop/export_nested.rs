@@ -3,7 +3,7 @@
 //! The exporters of the classes and objects of a class (dotty's `genExportDefs` of a
 //! constructor, an object and a JS class).
 
-use super::constructor_of::constructor_of;
+use super::constructor_of::js_constructor_of;
 use super::export_infos::{Destination, exports_of};
 use super::export_proxies::{ProxyTarget, default_params, proxy_def, result_to_any};
 use super::exporters::{METHOD_EXPORT_PREFIX, PROP_EXPORT_PREFIX};
@@ -35,7 +35,7 @@ pub fn nested_exporters(l: &mut Lower, owner: SymbolId, td: TNodeId) -> Result<V
                 }
                 false => {
                     let tpe = type_ref(l.u, class);
-                    constructor_of(l, tpe)
+                    js_constructor_of(l, tpe)
                 }
             };
             let any = type_ref(l.u, l.u.defn().any);
@@ -71,7 +71,7 @@ pub fn nested_exporters(l: &mut Lower, owner: SymbolId, td: TNodeId) -> Result<V
 }
 
 /// Defines exporter `prefix` + `js_name` of type `info` in `owner` for class `class`, of its
-/// protected and final flags.
+/// protected and final flags, final for an object's class.
 fn exporter(
     l: &mut Lower,
     (owner, class): (SymbolId, SymbolId),
@@ -81,7 +81,7 @@ fn exporter(
     let flags = l.u.symbol(class).flags;
     let mut copied = Flags::default().with(SYNTHETIC);
     for flag in [PROTECTED, FINAL] {
-        if flags.has(flag) {
+        if flags.has(flag) || flag == FINAL && l.u.is_module_class(class) {
             copied = copied.with(flag);
         }
     }

@@ -6,14 +6,13 @@
 
 use super::class_moves::{Placement, lift};
 use super::class_proxies::add_proxies;
+use super::companion_order::definition_order;
 use super::dependencies::{Dependencies, dependencies};
 use super::lift_names::{Caller, LocalClass, Pending, merged};
 use super::local_ctors::{make_params, secondaries};
 use super::local_free::{Local, enclosing_class, free_values, is_local, is_term, lifted_into, within};
 use super::local_lift::{constructor_calls, pass_values};
-use super::local_proxies::{
-    constructor, definition_order, definition_span, make_proxies, naming_key, val_def_spans,
-};
+use super::local_proxies::{constructor, definition_span, make_proxies, naming_key, val_def_spans};
 use super::nested_reads::Nested;
 use crate::symbols::has;
 use crate::{Lower, Result, unsupported};
@@ -61,7 +60,7 @@ pub fn transform(l: &mut Lower, root: TNodeId, classes: &[TNodeId]) -> Result<Pe
         let named_in = if in_trait || js { outer } else { lifted_into(l, outer) };
         locals.push(Local { td, class, named_in, free, secondaries });
     }
-    let order = definition_order(l, &locals);
+    let order = definition_order(l, root, &locals);
     let mut pending = Pending::default();
     pending.tree_order = super::tree_order::tree_order(l, root);
     let proxies = make_proxies(l, &locals, &mut pending);

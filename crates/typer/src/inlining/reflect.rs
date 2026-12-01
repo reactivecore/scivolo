@@ -41,7 +41,8 @@ impl Reflect<'_> {
     }
 
     /// `TypeRepr.typeSymbol`: the symbol a type reference names, an alias's own; through the
-    /// underlying type of other proxies; none for other types.
+    /// underlying type of other proxies (a refinement's parent, `PrefKind` of
+    /// `PrefKind { type ValueType = V }`); none for other types.
     pub fn type_symbol(&mut self, t: TypeId) -> Option<SymbolId> {
         match *self.u.ty(t) {
             Type::Sym(_, s) if self.u.symbol(s).kind.is_term() => {
@@ -71,7 +72,9 @@ impl Reflect<'_> {
                 };
                 eta.and_then(|tycon| self.type_symbol(tycon))
             }
-            Type::Annotated(inner, _) => self.type_symbol(inner),
+            Type::Annotated(inner, _) | Type::Refined(inner, ..) | Type::Rec(_, inner) => {
+                self.type_symbol(inner)
+            }
             Type::This(c) => self.u.class_symbol(c),
             _ => None,
         }

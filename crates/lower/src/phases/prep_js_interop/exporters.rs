@@ -14,6 +14,7 @@ use super::is_js_type;
 use crate::definitions::{symbol, type_ref};
 use crate::{Lower, Result};
 use names::name_kinds::DEFAULT_GETTER;
+use syntax::diag::{Diagnostic, Diagnostics, Level};
 use tasty::tags::{FINAL, PROTECTED, SYNTHETIC};
 use tasty::{Erased, Flags, Kind, SymbolId};
 use typer::tpd::{TNodeId, Tree};
@@ -26,8 +27,9 @@ pub const PROP_EXPORT_PREFIX: &str = "$js$exported$prop$";
 /// Adds to each class and object of unit `root` the exporters of its members (dotty's
 /// `genExport` of `transformMemberDef` and `transformTemplate`) and of its classes and objects
 /// (`nested_exporters`), after its other members; reports dotty's errors on all exports, also
-/// of local vals and defs. Refuses what `nested_exporters` refuses, after reporting the errors
-/// of all classes.
+/// of local vals and defs. Runs before the unit is pickled, as dotty's `PrepJSInterop` runs before
+/// `Pickler`, which pickles the exporters. Refuses what `nested_exporters` refuses, after
+/// reporting the errors of all classes.
 pub fn add(l: &mut Lower, root: TNodeId) -> Result<()> {
     let (classes, locals) = l.tpd.fold((Vec::new(), Vec::new()), root, &mut |mut out, t| {
         match l.tpd.tree(t) {
@@ -49,6 +51,20 @@ pub fn add(l: &mut Lower, root: TNodeId) -> Result<()> {
         refused = refused.and(add_to_class(l, td));
     }
     refused
+}
+
+/// Reports `diags`, the diagnostics `add` gave before pickling, after the other errors of the unit,
+/// an error overlapping one of those dropped as `Lower::report_error` drops it.
+pub fn report_diags(l: &mut Lower, diags: Diagnostics) {
+    for d in diags.items {
+        let overlaps = |e: &Diagnostic| {
+            e.level == Level::Error && e.offset.is_some() && e.start <= d.end && d.start <= e.end
+        };
+        let shadowed = d.level == Level::Error && d.offset.is_some() && l.warnings.items.iter().any(overlaps);
+        if !shadowed {
+            l.warnings.items.push(d);
+        }
+    }
 }
 
 /// Adds the exporters of the members of class definition `td`, after checking the exports of

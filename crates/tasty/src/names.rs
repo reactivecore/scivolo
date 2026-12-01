@@ -43,6 +43,9 @@ pub const OBJECTCLASS: u8 = 23;
 pub const TARGETSIGNED: u8 = 62;
 pub const SIGNED: u8 = 63;
 
+/// What separates a target-signed name from its target in the names shown: `f@targetName(g)`.
+pub const TARGET_MARK: &str = "@targetName(";
+
 pub struct Names<'a> {
     entries: Vec<Name<'a>>,
 }
@@ -129,7 +132,7 @@ impl<'a> Names<'a> {
             Name::Signed { orig, target, result, params } => {
                 self.write(s, *orig, sig);
                 if let Some(t) = target.filter(|t| t != orig) {
-                    s.push_str("@targetName(");
+                    s.push_str(TARGET_MARK);
                     self.write(s, t, sig);
                     s.push(')');
                 }

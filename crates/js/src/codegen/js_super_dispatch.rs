@@ -73,7 +73,7 @@ impl Gen<'_, '_> {
     }
 
     /// Finds the definition of member `m` of class `class` in this unit, else a node without span.
-    fn definition_of(&mut self, class: SymbolId, m: SymbolId) -> TNodeId {
+    pub fn definition_of(&mut self, class: SymbolId, m: SymbolId) -> TNodeId {
         let template = self.unit_classes.get(&class).and_then(|&td| self.l.tpd.class_template(td));
         let defs = template.map(|t| self.l.tpd.items(t.body).to_vec()).unwrap_or_default();
         let def = defs

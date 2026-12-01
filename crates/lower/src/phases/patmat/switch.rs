@@ -33,10 +33,10 @@ impl Translator<'_, '_> {
         (alternatives + 1 >= MIN_SWITCH_CASES).then(|| self.emit_switch(scrutinee, &erased, cases))
     }
 
-    fn switch_cases(&self, scrutinee: TNodeId, p: PlanId, seen: &mut Vec<Constant>) -> Vec<Case> {
+    fn switch_cases(&mut self, scrutinee: TNodeId, p: PlanId, seen: &mut Vec<Constant>) -> Vec<Case> {
         if let Plan::Seq { head, tail } = *self.plan(p) {
             if let Plan::Test { test: Test::Equal(tree), scrutinee: s, on_success, .. } = *self.plan(head)
-                && same(self.l.tpd, s, scrutinee)
+                && same(self.l.tpd, self.l.u, s, scrutinee)
                 && !self.can_fall_through(on_success)
                 && self.new_constant(tree, seen)
             {
@@ -54,7 +54,7 @@ impl Translator<'_, '_> {
     }
 
     /// The literals and plan of `l: { l2: { tests returning l2 ... return l }; on_success }`.
-    fn alternatives(&self, scrutinee: TNodeId, p: PlanId, seen: &mut Vec<Constant>) -> Option<Case> {
+    fn alternatives(&mut self, scrutinee: TNodeId, p: PlanId, seen: &mut Vec<Constant>) -> Option<Case> {
         let Plan::Labeled { sym: outer, expr } = *self.plan(p) else { return None };
         let Plan::Seq { head, tail: on_success } = *self.plan(expr) else { return None };
         let Plan::Labeled { sym: inner, expr: mut rest } = *self.plan(head) else { return None };
@@ -71,7 +71,8 @@ impl Translator<'_, '_> {
                         return None;
                     };
                     let returns = matches!(*self.plan(on_success), Plan::Return { label } if label == inner);
-                    if !(returns && same(self.l.tpd, s, scrutinee) && self.new_constant(tree, seen)) {
+                    if !(returns && same(self.l.tpd, self.l.u, s, scrutinee) && self.new_constant(tree, seen))
+                    {
                         return None;
                     }
                     alts.push(tree);

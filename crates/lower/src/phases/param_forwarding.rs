@@ -24,8 +24,12 @@ struct Forward {
     alias: SymbolId,
 }
 
+/// Makes the class parameters of `classes` of unit `root` forwarders where dotty does, but not
+/// those of JS classes on Scala.js, which keep their fields.
 pub fn transform(l: &mut Lower, root: TNodeId, classes: &[TNodeId]) {
-    let candidates: Vec<(TNodeId, TNodeId, SymbolId)> = classes
+    let scala_classes: Vec<TNodeId> =
+        classes.iter().copied().filter(|&td| !l.tpd.sym(td).is_some_and(|c| is_js_class(l, c))).collect();
+    let candidates: Vec<(TNodeId, TNodeId, SymbolId)> = scala_classes
         .iter()
         .flat_map(|&td| super_param_aliases(l, td).into_iter().map(move |(s, y)| (td, s, y)))
         .collect();
@@ -45,6 +49,12 @@ pub fn transform(l: &mut Lower, root: TNodeId, classes: &[TNodeId]) {
     if !redirects.to.is_empty() {
         redirect(l, root, &redirects);
     }
+}
+
+/// Tells whether `c` is a JS class on Scala.js.
+fn is_js_class(l: &mut Lower, c: SymbolId) -> bool {
+    l.backend == crate::Backend::Js
+        && l.u.linearization(c).iter().any(|&b| l.is_known(b, crate::Known::JsAny))
 }
 
 /// The accessors replaced by forwarders, and the superclass calls where each stays.

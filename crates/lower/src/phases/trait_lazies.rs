@@ -94,6 +94,8 @@ pub fn lazy_forwarder(
         l.tpd.get_mut(tpt).span = at;
     }
     let sym = l.tpd.sym(def).expect("a forwarder's symbol");
+    let flags = l.u.symbol(sym).flags.with(LAZY);
+    l.u.set_flags(sym, flags);
     define(l, class, getter, sym, rhs);
     def
 }

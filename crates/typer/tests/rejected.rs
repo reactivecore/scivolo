@@ -217,22 +217,6 @@ object B { export A.M.k }\n"],
 }
 
 #[test]
-fn f_bounded_wildcard_parameters_stay_abstract() {
-    check(
-        &[(
-            "trait Template[+T <: Template[T]]:
-  type Clone <: T { type Clone = Template.this.Clone }
-  val self: Clone
-def eat[F <: Template[F]](food: F): F = food.self.self
-val food: Template[?] = ???
-def test = eat(food.self)\n",
-            "adaptation",
-        )],
-        &[],
-    );
-}
-
-#[test]
 fn pattern_bounds_map_wildcard_arguments_at_the_outer_variance() {
     check(
         &[(
@@ -692,6 +676,41 @@ def use(x: P[L, Int] & P[R, Int]) = g((y: P[L, Int]) => (), (y: P[? <: R, Int]) 
 }
 
 #[test]
+fn f_bounded_wildcard_arguments_type_the_call_without_a_view() {
+    let program = "import scala.language.implicitConversions
+trait Template[+T <: Template[T]]:
+  type Clone <: T { type Clone = Template.this.Clone }
+  val self: Clone
+class A:
+  def eat[F <: Template[F]](food: F): String = \"template\"
+class B:
+  def eat(food: Any): String = \"any\"
+given Conversion[A, B] = _ => B()
+val food: Template[?] = null
+def test = A().eat(food.self)
+";
+    check(&[], &[program]);
+}
+
+#[test]
+fn subtype_checks_over_the_depth_budget_are_refused() {
+    let program = "class L[+A]
+type A1[X] = L[L[L[L[L[L[L[L[L[L[X]]]]]]]]]]
+type A2[X] = A1[A1[A1[A1[A1[A1[A1[A1[A1[A1[X]]]]]]]]]]
+type A3[X] = A2[A2[A2[X]]]
+type B1[X] = L[L[L[L[L[L[L[L[L[L[X]]]]]]]]]]
+type B2[X] = B1[B1[B1[B1[B1[B1[B1[B1[B1[B1[X]]]]]]]]]]
+type B3[X] = B2[B2[B2[X]]]
+def g(x: A3[Int]): B3[AnyVal] = x
+";
+    let Some(Err(Fallback::Unsupported { what, .. })) = typed_by(program, Units::default()) else {
+        assert!(universe().is_none(), "not refused");
+        return;
+    };
+    assert_eq!(what, tasty::SUBTYPES_TOO_DEEP);
+}
+
+#[test]
 fn alternatives_narrowing_a_method_type_parameter_unrelatedly_keep_no_gadt_bound() {
     let program = "trait A
 trait B extends A
@@ -1031,6 +1050,17 @@ fn conversions_to_protected_jdk_and_public_members_are_ambiguous() {
     check(&[(clone.as_str(), ambiguous), (&range, ambiguous)], &[]);
 }
 
+#[test]
+fn a_conversion_to_nothing_is_a_candidate_for_any_member() {
+    let prelude = "import scala.language.implicitConversions\nclass Box\nclass HasOp { def op: String = \"op\" }\n\
+                   implicit def toHasOp(b: Box)(implicit ev: DummyImplicit): HasOp = new HasOp\n";
+    let both = format!(
+        "{prelude}implicit def toNothing(b: Box)(implicit ev: DummyImplicit): Nothing = ???\nval r = Box().op\n"
+    );
+    let single = format!("{prelude}val r = Box().op\n");
+    check(&[(both.as_str(), "ambiguous implicit conversions")], &[&single]);
+}
+
 /// An argument that mismatches the failed member inside it, as `Some("x")` for an
 /// `Option[Int]`, gets the view, unlike in dotty (docs/conformance.md, upstream bug 37); one
 /// erroneous by itself fails again with the view's member.
@@ -1211,6 +1241,72 @@ object Test:
   def y: NT[Tuple1[\"a\"], Tuple1[1]] = x
 ";
     check(&[], &[merge]);
+}
+
+#[test]
+fn match_type_patterns_of_aliases_of_refinements_reduce() {
+    let aux = "abstract class Key { type Protocol }
+final class Ref[-T](val name: String)
+object Platform {
+  type Aux[P] = Key { type Protocol = P }
+  type Service[K <: Aux[_]] = K match {
+    case Aux[t] => Ref[t]
+  }
+}
+object M {
+  def ref[K0 <: Key](key: K0)(r: Ref[key.Protocol]): Platform.Service[key.type] = r
+}
+";
+    let later = "object S {
+  type Service[K <: Key] = Platform.Service[K]
+  def rm(m: MultiMap[Key, Service], key: Key, r: Ref[?]): MultiMap[Key, Service] =
+    m.removed(key.asKey)(r.asInstanceOf[Ref[key.Protocol]])
+}
+class MultiMap[T <: AnyRef, K[_ <: T]](val size: Int) {
+  def removed(key: T)(value: K[key.type]): MultiMap[T, K] = new MultiMap[T, K](size - 1)
+}
+object Platform {
+  type Aux[P] = Key { type Protocol = P }
+  type Service[K <: Aux[_]] = K match {
+    case Aux[t] => Ref[t]
+  }
+}
+abstract class Key { type Protocol; def asKey: SKey[Protocol] }
+final class Ref[-T](val name: String)
+abstract class SKey[T] extends Key { type Protocol = T; def asKey: SKey[T] = this }
+";
+    check(&[], &[aux, later]);
+}
+
+#[test]
+fn match_type_patterns_bind_only_lower_case_type_arguments() {
+    let refinement = "abstract class Key { type Protocol }
+final class Ref[-T](val name: String)
+object Platform {
+  type Service[K <: Key] = K match {
+    case Key { type Protocol = t } => Ref[t]
+  }
+}
+";
+    let bare = "final class Ref[-T](val name: String)
+type F[X] = X match {
+  case t => Ref[t]
+}
+";
+    check(
+        &[(refinement, "Not found: type t"), (bare, "Not found: type t")],
+        &[
+            "type H[X] = X match { case t *: ts => ts }\n",
+            "type J[X] = X match { case (t => u) => u }\n",
+            "type L[X] = X match { case (t, u) => u }\n",
+            "class Box[A]
+type t = Int
+type M[X] = X match { case Box[`t`] => \"int\"; case _ => \"other\" }
+val other: M[Box[String]] = \"other\"
+val int: M[Box[Int]] = \"int\"
+",
+        ],
+    );
 }
 
 #[test]
@@ -1974,6 +2070,8 @@ fn classes_inheriting_type_members_defined_through_each_other() {
 ";
     let aliases =
         "trait X { type A = B; type B }\ntrait Y { type A; type B = A }\ntrait Z extends X with Y\n";
+    let self_types = "trait W { type A; type B }\ntrait X { z: W => type A = z.B; type B }\n\
+                      trait Y { z: W => type A; type B = z.A }\ntrait Z extends X with Y\n";
     let bounds =
         "trait P { type A <: B; type B }\ntrait Q { type A; type B <: List[A] }\ntrait R extends P with Q\n";
     let joint = "trait X { type A = Int; type B }\ntrait Y { type A; type B = String }\n\
@@ -1985,6 +2083,7 @@ fn classes_inheriting_type_members_defined_through_each_other() {
         &[
             (through_paths, "cyclic reference involving type B"),
             (aliases, "cyclic reference involving type B"),
+            (self_types, "cyclic reference involving type B"),
             (bounds, "cyclic reference involving type A"),
         ],
         &[joint, f_bound, type_param],
@@ -2514,4 +2613,40 @@ def g1[A](implicit s: T1[A]): String = s.name\n";
     let closed = format!("{defs}def f = g1[Int]\n");
     let refused = "unsupported nested implicit search of an underspecified type";
     check(&[(&open, refused), (&closed, refused)], &[]);
+}
+
+#[test]
+fn ambiguous_searches_nested_in_a_can_equal_search_are_not_resolved_by_order() {
+    let nested = "import scala.language.strictEquality
+class Show[A]
+given s1: Show[Int] = Show()
+given s2: Show[Int] = Show()
+case class Box[A](a: A)
+given [A](using Show[A]): CanEqual[Box[A], Box[A]] = CanEqual.derived
+def f = Box(1) == Box(1)\n";
+    check(&[(nested, "mbiguous")], &[]);
+}
+
+#[test]
+fn inferred_types_with_a_cyclic_wildcard_param_alias_are_refused() {
+    let defs = "trait Template[+T <: Template[T]]:
+  type Clone <: T { type Clone = Template.this.Clone }
+  val self: Clone
+def eat[F <: Template[F]](food: F): F = food.self.self
+val food: Template[?] = ???\n";
+    let inferred = format!("{defs}def test = eat(food.self)\n");
+    let declared = format!("{defs}def test: Any = eat(food.self)\n");
+    check(&[(&inferred, "unsupported type with cyclic wildcard parameter aliases")], &[&declared]);
+}
+
+#[test]
+fn overloads_with_an_argument_of_cyclic_wildcard_param_aliases_are_refused() {
+    let defs = "class FCov[+T <: Comparable[T]](val t: T):
+  def get: T = t
+def cmp[C <: Comparable[C]](c: C): String = \"cmp\"
+def cmp(c: Any): String = \"any\"
+val fc: FCov[?] = FCov(\"x\")\n";
+    let cyclic = format!("{defs}def test = cmp(fc.get)\n");
+    let acyclic = format!("{defs}def test = cmp(fc.t: Any)\n");
+    check(&[(&cyclic, "unsupported type with cyclic wildcard parameter aliases")], &[&acyclic]);
 }
