@@ -50,7 +50,7 @@ impl Unpickler<'_> {
             APPLIEDtpt => {
                 let tpt = self.tpt(k[0])?;
                 let args = k[1..].iter().map(|&a| self.tpt(a)).collect::<Result<Vec<_>, _>>()?;
-                let tpe = match k[1..].iter().any(|&a| self.tag(a) == BIND) {
+                let tpe = match k[1..].iter().any(|&a| self.binds_type(a)) {
                     true => {
                         let arg_types: Vec<_> = args.iter().map(|&a| self.tpd.tpe(a)).collect();
                         self.u.intern_applied(self.tpd.tpe(tpt), &arg_types)
@@ -111,6 +111,11 @@ impl Unpickler<'_> {
     /// `BLOCK` in type position, as TASTy before 3.5 holds the shape of a quote pattern
     /// (`'[List[t]]`): the type definitions of its type variables with their annotations, then
     /// the type tree, typed as the type tree (dotty's `readTpt`).
+    /// Whether the type tree at `id` binds a type variable, also nested (`(h *: t, u)`).
+    fn binds_type(&self, id: NodeId) -> bool {
+        self.tag(id) == BIND || self.kids(id).into_iter().any(|k| self.binds_type(k))
+    }
+
     fn type_block(&mut self, id: NodeId) -> Result<TNodeId, Refusal> {
         let k = self.kids(id);
         let mut stats = Vec::new();

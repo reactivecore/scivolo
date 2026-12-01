@@ -22,6 +22,10 @@ object Inlined extends Writers:
 
   inline def wildcard(leaves: Iterator[? <: Leaf]): Int = leaves.flatMap(_.parts).toSet.size
 
+  inline def heads[T <: Tuple, U <: Tuple]: String = inline scala.compiletime.erasedValue[(T, U)] match
+    case _: (h1 *: t1, h2 *: t2) => "two heads"
+    case _ => "none"
+
 class Leaf:
   def variance(flags: Int): String = "flags"
   @scala.annotation.targetName("varianceOfName") def variance(name: String): String = "name"

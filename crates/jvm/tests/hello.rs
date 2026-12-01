@@ -502,6 +502,15 @@ fn a_macro_reads_the_annotations_of_object() {
     assert!(out.as_deref().is_none_or(|o| o == "0\n"), "{out:?}");
 }
 
+/// `macrolib.Inlined.heads` matches `erasedValue[(T, U)]` against `_: (h1 *: t1, h2 *: t2)`, a
+/// type pattern binding variables below its top: `two heads`, as dotty's.
+#[test]
+fn an_inlined_nested_type_pattern_is_read() {
+    let expr = "macrolib.Inlined.heads[(Int, String), (Long, Int)]";
+    let out = run_inlined("macros-jvm.jar", "inlined-heads", expr);
+    assert!(out.as_deref().is_none_or(|o| o == "two heads\n"), "{out:?}");
+}
+
 /// `legacy331.Patterns.probe` of tests/macros/lib/legacy331.jar, built by Scala 3.3.1, matches the
 /// infix quote pattern `'[t *: ts]`, whose type variables Scala 3.3.1 lists in another order than
 /// the shape defines them: dotty's output (#529).
