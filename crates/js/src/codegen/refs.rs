@@ -114,6 +114,10 @@ impl Gen<'_, '_> {
     fn gen_member(&mut self, s: SymbolId, q: Qualifier, pos: Position) -> Result<Tree> {
         if self.l.u.is_module(s) && !self.l.u.is_static_symbol(s) {
             let receiver = self.gen_qualifier(q)?;
+            let owner = self.l.u.symbol(s).owner.expect("an object's owner");
+            if self.is_non_native_js_class(owner) {
+                return self.js_class_field(s, receiver, pos);
+            }
             return self.apply_method(receiver, s, Vec::new(), &pos);
         }
         match () {
