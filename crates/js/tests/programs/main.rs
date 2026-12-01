@@ -106,6 +106,11 @@ fn output_within(cmd: &mut Command, what: &str, limit: Duration) -> Result<Outpu
 
 /// Collects the `.sjsir` files under `dir`, by their path from it.
 fn sjsir_files(dir: &Path) -> BTreeMap<String, Vec<u8>> {
+    files_with(dir, "sjsir")
+}
+
+/// Collects the files of extension `ext` under `dir`, by their path from it.
+fn files_with(dir: &Path, ext: &str) -> BTreeMap<String, Vec<u8>> {
     let mut out = BTreeMap::new();
     let mut todo = vec![dir.to_owned()];
     while let Some(d) = todo.pop() {
@@ -113,9 +118,9 @@ fn sjsir_files(dir: &Path) -> BTreeMap<String, Vec<u8>> {
             let path = entry.expect("a directory entry").path();
             if path.is_dir() {
                 todo.push(path);
-            } else if path.extension().is_some_and(|x| x == "sjsir") {
+            } else if path.extension().is_some_and(|x| x == ext) {
                 let name = path.strip_prefix(dir).expect("a file under dir").to_string_lossy().into_owned();
-                out.insert(name, std::fs::read(&path).expect("an IR file"));
+                out.insert(name, std::fs::read(&path).expect("a compiled file"));
             }
         }
     }
@@ -316,6 +321,33 @@ fn compile_library(name: &str, cp: &[PathBuf]) -> Result<Option<PathBuf>, String
     compile(&sources, &format!("{name}-{LIB}"), cp).map(Some)
 }
 
+/// The spans of the Positions section of TASTy `bytes`, in the order of their addresses.
+fn tasty_spans(bytes: &[u8]) -> Vec<tasty::TastySpan> {
+    let t = tasty::Tasty::parse(bytes).expect("a TASTy file");
+    let positions = t.section("Positions").expect("a Positions section").bytes;
+    let mut spans: Vec<_> = tasty::decode_positions(positions).expect("positions").into_iter().collect();
+    spans.sort_by_key(|&(a, _)| a);
+    spans.into_iter().map(|(_, s)| s).collect()
+}
+
+/// Describes, per TASTy file of our library of program `name` in `lib`, the first span that dotty's
+/// TASTy of the file in `tests/js/<name>/tasty` lacks, e.g. one with a point where dotty's is
+/// synthetic.
+fn span_differences(name: &str, lib: &Path) -> Vec<String> {
+    let dottys = files_with(&root().join("tests/js").join(name).join(LIB_TASTY), "tasty");
+    let mut out = Vec::new();
+    for (file, ours) in files_with(lib, "tasty") {
+        let Some(theirs) = dottys.get(&file) else {
+            out.push(format!("{name}: dotty has no {file}"));
+            continue;
+        };
+        let theirs = tasty_spans(theirs);
+        let extra = tasty_spans(&ours).into_iter().find(|s| !theirs.contains(s));
+        out.extend(extra.map(|s| format!("{name}: {file} has span {s:?}, dotty's not")));
+    }
+    out
+}
+
 /// Reads the ECMAScript version program `name` is linked for, the line of
 /// `tests/js/<name>/<name>.esversion`, if there is one.
 fn es_version(name: &str) -> Option<String> {
@@ -333,7 +365,7 @@ struct Compiled {
 /// Describes how program `name` differs from dotty's: its IR and its library's, and, with
 /// `linker`, how it runs under node when it runs alone. A program with a library is compiled
 /// against dotty's TASTy of it, linked with our IR of it, and compiled against our TASTy of it to
-/// the same IR.
+/// the same IR; our TASTy of it has only spans dotty's has.
 fn program_differences(name: &str, linker: Option<&Linker>) -> Compiled {
     let refused = |e| Compiled { differences: vec![format!("{name}: refused: {e}")], together: None };
     let cp = classpath(name);
@@ -349,6 +381,7 @@ fn program_differences(name: &str, linker: Option<&Linker>) -> Compiled {
     let outs: Vec<&Path> = std::iter::once(out.as_path()).chain(library.as_deref()).collect();
     let mut ir: Vec<String> = ir_difference(name, &outs).into_iter().collect();
     if let Some(lib) = &library {
+        ir.extend(span_differences(name, lib));
         let against_ours = format!("{name}-{LIB}-tasty");
         match compile(&sources(name), &against_ours, &[cp, vec![lib.clone()]].concat()) {
             Ok(out) => {
