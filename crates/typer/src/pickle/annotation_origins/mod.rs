@@ -4,6 +4,7 @@
 //! of the definition, pattern variable or type ascription its right-hand side ends in.
 
 mod binders;
+mod member_args;
 mod nested;
 mod type_args;
 
@@ -176,11 +177,7 @@ impl AnnotationOrigins {
             T::TypeApply { fun, .. } => (self.of_rhs(q, fun, hops))
                 .or_else(|| self.of_inferred_type_args(q, rhs, hops.checked_sub(1)?)),
             T::Ident { .. } => self.of_tpt(q, *self.tpts.get(&tpd.sym(rhs)?)?, hops),
-            T::Select { qualifier, .. } => {
-                let member = tpd.sym(rhs).and_then(|s| self.tpts.get(&s));
-                (member.and_then(|&tpt| self.of_tpt(q, tpt, hops)))
-                    .or_else(|| self.of_rhs(q, qualifier, hops.checked_sub(1)?))
-            }
+            T::Select { qualifier, .. } => self.of_select(q, rhs, qualifier, hops),
             T::If { thenp, elsep, .. } => self.of_branches(q, &[thenp, elsep], hops),
             T::Match { cases, .. } => {
                 let bodies: Vec<TNodeId> = (tpd.items(cases).iter())

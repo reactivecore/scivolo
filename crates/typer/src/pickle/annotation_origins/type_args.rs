@@ -108,7 +108,7 @@ fn direct_args(u: &Universe, tpd: &Tpd, fun: TNodeId, targ: TNodeId, args: &[TNo
 }
 
 /// The tree both `a` and `b` give, `Some(None)` if they give different ones.
-fn merge(a: Found, b: Found) -> Found {
+pub fn merge(a: Found, b: Found) -> Found {
     match (a, b) {
         (None, x) | (x, None) => x,
         (Some(Some(x)), Some(Some(y))) if x == y => Some(Some(x)),
