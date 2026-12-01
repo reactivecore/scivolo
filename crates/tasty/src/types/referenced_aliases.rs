@@ -5,10 +5,17 @@
 
 use super::{Type, TypeId};
 use crate::{Kind, Universe};
+use rustc_hash::FxHashSet;
 
 /// How many `referenced_alias` calls may be in progress, one inside another through the aliases
 /// they follow, as `B = a.T` with `a: A` and `A = b.T` with `b: B`.
 const MAX_NESTED_ALIASES: u32 = 64;
+
+/// How many class type parameter aliases, one inside another, `acyclic_aliases` follows.
+const MAX_ALIAS_WALK: usize = 256;
+
+/// The refusal of a type `acyclic_aliases` finds cyclic.
+pub const CYCLIC_ALIASES: &str = "fully defined type with cyclic aliases";
 
 /// The refusal of a unit in which `referenced_alias` refused to follow an alias.
 pub const ALIASES_TOO_DEEP: &str = "type member aliases cyclic through paths";
@@ -63,6 +70,55 @@ impl Universe {
             }
             _ => alias,
         })
+    }
+
+    /// Checks that following, part by part, the aliases that wildcards give the class type
+    /// parameters selected in `t` never comes back to a parameter it is following, as `x.T`
+    /// aliasing `Template[x.T]` for `x: Template[?]` and `trait Template[+T <: Template[T]]`
+    /// does (where dotty's `isFullyDefined` overflows): `t`, else `CYCLIC_ALIASES`, also for more
+    /// than `MAX_ALIAS_WALK` parameters followed.
+    pub fn acyclic_aliases(&mut self, t: TypeId) -> Result<TypeId, &'static str> {
+        let mut acyclic = FxHashSet::default();
+        match self.cyclic_from(t, &mut Vec::new(), &mut acyclic) {
+            true => Err(CYCLIC_ALIASES),
+            false => Ok(t),
+        }
+    }
+
+    /// Whether the walk of `acyclic_aliases` comes back from `t`, reached through `path`.
+    fn cyclic_from(&mut self, t: TypeId, path: &mut Vec<TypeId>, acyclic: &mut FxHashSet<TypeId>) -> bool {
+        if acyclic.contains(&t) {
+            return false;
+        }
+        if path.contains(&t) || path.len() >= MAX_ALIAS_WALK {
+            return true;
+        }
+
+        let alias = match *self.ty(t) {
+            Type::Sym(Some(prefix), p) => self.wildcard_param_alias(prefix, p),
+            _ => None,
+        };
+        let cyclic = if let Some(alias) = alias {
+            path.push(t);
+            let cyclic = self.cyclic_from(alias, path, acyclic);
+            path.pop();
+            cyclic
+        } else {
+            let (mut parts, mut root) = (Vec::new(), true);
+            self.map_type(t, &mut |_, part| {
+                if std::mem::take(&mut root) {
+                    return None;
+                }
+                parts.push(part);
+                Some(part)
+            });
+            parts.into_iter().any(|p| self.cyclic_from(p, path, acyclic))
+        };
+
+        if !cyclic {
+            acyclic.insert(t);
+        }
+        cyclic
     }
 
     /// Replaces in `t` each term selected on `prefix`, a type that is not a path, by the

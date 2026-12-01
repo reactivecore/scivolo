@@ -217,22 +217,6 @@ object B { export A.M.k }\n"],
 }
 
 #[test]
-fn f_bounded_wildcard_parameters_stay_abstract() {
-    check(
-        &[(
-            "trait Template[+T <: Template[T]]:
-  type Clone <: T { type Clone = Template.this.Clone }
-  val self: Clone
-def eat[F <: Template[F]](food: F): F = food.self.self
-val food: Template[?] = ???
-def test = eat(food.self)\n",
-            "adaptation",
-        )],
-        &[],
-    );
-}
-
-#[test]
 fn pattern_bounds_map_wildcard_arguments_at_the_outer_variance() {
     check(
         &[(
@@ -2514,4 +2498,16 @@ def g1[A](implicit s: T1[A]): String = s.name\n";
     let closed = format!("{defs}def f = g1[Int]\n");
     let refused = "unsupported nested implicit search of an underspecified type";
     check(&[(&open, refused), (&closed, refused)], &[]);
+}
+
+#[test]
+fn inferred_types_with_a_cyclic_wildcard_param_alias_are_refused() {
+    let defs = "trait Template[+T <: Template[T]]:
+  type Clone <: T { type Clone = Template.this.Clone }
+  val self: Clone
+def eat[F <: Template[F]](food: F): F = food.self.self
+val food: Template[?] = ???\n";
+    let inferred = format!("{defs}def test = eat(food.self)\n");
+    let declared = format!("{defs}def test: Any = eat(food.self)\n");
+    check(&[(&inferred, "unsupported fully defined type with cyclic aliases")], &[&declared]);
 }
