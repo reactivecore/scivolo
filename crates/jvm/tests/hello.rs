@@ -48,6 +48,18 @@ fn type_check_errors_give_macros_dotty_s_list_tree() {
     runs_on_the_jvm("typecheckerrorslist", "typecheckerrorslist");
 }
 
+/// `typeChecks` is false where the one given of a type needs a `NotGiven` of an implicit in
+/// scope; `typeCheckErrors`, whose message dotty words otherwise, is refused.
+#[test]
+fn type_checks_fail_on_a_given_whose_not_given_argument_is_given() {
+    runs_on_the_jvm("typechecksnotgiven", "typechecksnotgiven");
+    let code = "import scala.compiletime.testing.typeCheckErrors\nimport scala.util.NotGiven\n\
+                trait U\ntrait Scope\nobject Scope:\n  given s(using NotGiven[U]): Scope = new Scope {}\n\
+                def scoped(f: => Unit)(using Scope): Unit = f\ndef sup(f: U ?=> Unit): Unit = f(using new U {})\n\
+                object Errs:\n  def e = typeCheckErrors(\"sup { scoped { } }\")\n";
+    refuses("typecheckerrorsnotgiven", code, "typeCheckErrors of code with errors it cannot list");
+}
+
 /// `Printer.TreeShortCode` shows types without their prefixes, `TreeCode` with them.
 #[test]
 fn tree_short_code_shows_types_without_prefixes() {
