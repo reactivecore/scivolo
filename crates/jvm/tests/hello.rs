@@ -449,6 +449,14 @@ fn an_inlined_type_projection_is_read() {
     assert!(out.as_deref().is_none_or(|o| o == "1\n"), "{out:?}");
 }
 
+/// `macrolib.Inlined.iarray` calls the constructor of `Node(subs: IArray[Node.Sub])`, whose
+/// signature names the nested class `macrolib.Node$.Sub[]`: 1, as dotty's.
+#[test]
+fn an_inlined_constructor_of_an_iarray_parameter_is_found() {
+    let out = run_inlined("inlined-iarray", "macrolib.Inlined.iarray");
+    assert!(out.as_deref().is_none_or(|o| o == "1\n"), "{out:?}");
+}
+
 #[test]
 fn a_macro_call_runs_from_tasty() {
     if Command::new("java").arg("-version").output().is_err() {

@@ -15,3 +15,9 @@ object Inlined extends Writers:
     def writeToObject[R](ctx: List[R], v: T): String = "wrote " + v
 
   inline def projection(w: Any): Int = w.asInstanceOf[Writers#ObjectWriter[Int]].length(1)
+
+  inline def iarray: Int = new Node(IArray(new Node.Sub)).subs.length
+
+class Node(val subs: IArray[Node.Sub])
+object Node:
+  class Sub
