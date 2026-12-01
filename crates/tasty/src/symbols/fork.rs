@@ -74,6 +74,7 @@ impl Universe {
             opaques_elided: self.opaques_elided,
             comparison_owner: self.comparison_owner,
             owner_reads: self.owner_reads,
+            placeholder_reads: None,
             null_mode: self.null_mode,
             checks_bounds_or_self_type: self.checks_bounds_or_self_type,
             erased_array_depth: self.erased_array_depth,

@@ -164,8 +164,11 @@ impl Typer<'_> {
         TypeOps { u: self.u, constraint: &mut self.constraint }
     }
 
+    /// Whether `a` conforms to `b`, constraining type variables; a failed comparison that read the
+    /// info of a script member not completed yet is repeated after completing it
+    /// (`conforms_completing`).
     pub fn conforms(&mut self, a: TypeId, b: TypeId) -> bool {
-        self.types().conforms(a, b)
+        self.conforms_completing(a, b)
     }
 
     pub fn zonk(&mut self, t: TypeId) -> TypeId {
