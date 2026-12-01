@@ -87,19 +87,6 @@ pub fn definition_span(l: &mut Lower, val_defs: &FxHashMap<SymbolId, Span>, v: S
     val_defs.get(&v).copied().unwrap_or(Span::NONE)
 }
 
-/// The indices of `locals` in the order of their definitions, an object's class after its
-/// companion class if that follows it (as dotty's `Namer` enters them).
-pub fn definition_order(l: &Lower, locals: &[Local]) -> Vec<usize> {
-    let mut order: Vec<usize> = (0..locals.len()).collect();
-    for (m, c) in companions(l, locals) {
-        let from = order.iter().position(|&i| i == m).expect("a local object");
-        order.remove(from);
-        let to = order.iter().position(|&i| i == c).expect("a local class");
-        order.insert(to + 1, m);
-    }
-    order
-}
-
 /// The key `LambdaLift` names local class `class` of definition `td` by and its sequence: 1 in
 /// the primary constructor of one of `classes` (a field's initializer or a statement of its
 /// body), seen before that class's methods; 2 in the arguments of the parent constructor call of
@@ -170,21 +157,4 @@ fn hoisted_from(l: &Lower, classes: &[TNodeId], m: SymbolId) -> Option<(SymbolId
         l.u.symbol(c).name == name && (Some(c) == sym.owner || l.u.symbol(c).owner == sym.owner)
     };
     classes.iter().find_map(|&t| l.tpd.sym(t).filter(|&c| hoisting(c)).map(|c| (c, t)))
-}
-
-/// The indices of the classes of the local objects among `locals` with a companion class after
-/// them, each with the companion's.
-fn companions(l: &Lower, locals: &[Local]) -> Vec<(usize, usize)> {
-    let mut out = Vec::new();
-    for (i, local) in locals.iter().enumerate().filter(|(_, c)| l.u.is_module_class(c.class)) {
-        let m = local.class;
-        let Some(name) = tasty::module_name(&l.u.symbol(m).name) else { continue };
-        let owner = l.u.symbol(m).owner;
-        let class = (i + 1..locals.len()).find(|&j| {
-            let c = locals[j].class;
-            !l.u.is_module_class(c) && l.u.symbol(c).name == name && l.u.symbol(c).owner == owner
-        });
-        out.extend(class.map(|j| (i, j)));
-    }
-    out
 }

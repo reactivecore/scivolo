@@ -15,3 +15,12 @@ def in(body: => Any): Unit = println(body)
     case class Pair(a: String, b: Boolean)
     println(Pair("x", true))
   }
+  {
+    class Named
+    object Named
+    println(Named.getClass.getName.split('.').last)
+  }
+  {
+    class Named
+    println(new Named().getClass.getName.split('.').last)
+  }
