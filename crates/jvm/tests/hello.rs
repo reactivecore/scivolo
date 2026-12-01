@@ -1335,3 +1335,28 @@ fn a_java_enum_is_abstract_once_matched_or_of_a_java_source() {
 fn bare_universal_members_in_package_objects_refer_to_imports() {
     runs_on_the_jvm("bareuniversals", "bareuniversals");
 }
+
+/// The feature release of the `java` on the PATH, none without one.
+fn java_release() -> Option<u16> {
+    let out = Command::new("java").args(["-XshowSettings:properties", "-version"]).output().ok()?;
+    let text = String::from_utf8_lossy(&out.stderr).into_owned();
+    let line = text.lines().find_map(|l| l.trim().strip_prefix("java.specification.version = "))?;
+    line.trim().parse().ok()
+}
+
+#[test]
+fn java_output_version_sets_the_class_file_version_and_the_jdk_api() {
+    let Some(release) = java_release().filter(|&r| r >= 21) else {
+        return eprintln!("no java of release 21 or later on the PATH: skipped");
+    };
+    runs_on_the_jvm("javaoutputversion", "javaoutputversion");
+    let class = root().join("tmp/jvm-test/javaoutputversion/javaoutputversion.class");
+    let bytes = std::fs::read(class).expect("the class file");
+    assert_eq!(u16::from_be_bytes([bytes[6], bytes[7]]), 65);
+
+    let code = "//> using options -java-output-version 17\n\
+                object Release17:\n  def s = new java.lang.StringBuilder().repeat(\"ab\", 2)\n";
+    refuses("javaoutputversion17", code, "member not found");
+    let newer = format!("//> using options -release:{}\nobject Newer\n", release + 1);
+    refuses("javaoutputversionnewer", &newer, "release");
+}

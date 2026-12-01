@@ -31,7 +31,7 @@ const MAX_BACKEND_PARALLELISM: usize = 16;
 const JAVA_OUTPUT_VERSION: &[&str] = &["-java-output-version", "-release", "--release"];
 
 /// The Java releases dotty's `-java-output-version` accepts, at most the JDK's own.
-pub const JAVA_OUTPUT_VERSIONS: std::ops::RangeInclusive<u16> = 17..=26;
+const JAVA_OUTPUT_VERSIONS: std::ops::RangeInclusive<u16> = 17..=26;
 
 impl Options {
     /// The settings given by `options`, which ignore options without effect on the code
