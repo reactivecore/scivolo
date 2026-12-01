@@ -12,6 +12,7 @@ L30scala.collection.immutable.SeqL30scala.collection.immutable.SeqL16java.lang.O
 const HELPER: &str = "scala.quoted.runtime.impl.IzumiReflectQuirk$";
 const HELPER_APPLY: &str = "D12applyDynamicL16java.lang.ObjectL16java.lang.StringL30scala.collection.immutable.SeqL16java.lang.ObjectEO";
 
+/// Finds the native of the quirk for method `sig` of `owner`: izumi's `applyDynamic`.
 pub fn method(owner: &str, sig: &str) -> Option<NativeFn> {
     (owner == SELECTABLE && sig == APPLY_DYNAMIC).then_some(apply_dynamic as NativeFn)
 }
