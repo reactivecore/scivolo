@@ -10,7 +10,15 @@ object tuplecasts {
     case (e: TcErr, _: TcOk[_])   => e
   }
 
+  def inter(p: (Any, Any)): String = p match {
+    case (a: (Serializable & Product), b: String) => s"ps $a $b"
+    case (a: (Product & Serializable), b)         => s"sp $a $b"
+    case _                                        => "other"
+  }
+
   def main(args: Array[String]): Unit = {
+    println(inter((None, "s")))
+    println(inter((Some(1), 0)))
     println(merge(TcOk(1), TcOk(2)))
     println(merge(TcErr(Seq("a")), TcErr(Seq("b"))))
     println(merge(TcErr(Seq("a")), TcOk(2)))

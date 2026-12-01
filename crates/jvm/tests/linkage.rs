@@ -244,6 +244,19 @@ fn casts_of_merged_type_tests_are_shared() {
     assert_eq!(casts, 3, "{merge}");
 }
 
+/// Type tests of later cases to the same type written apart are one test, as dotty's
+/// `TypeTest` equality by `=:=`.
+#[test]
+fn type_tests_of_the_same_type_are_shared() {
+    let out = compile("tuplecasts");
+    let Some(text) = javap(&out, "tuplecasts$") else { return };
+    let inter = &text[text.find(" inter(scala").unwrap_or_else(|| panic!("{text}"))..];
+    let inter = &inter[..inter.find("\n\n").unwrap_or(inter.len())];
+    let tests =
+        inter.lines().filter(|l| l.contains("instanceof") && l.ends_with("// class scala/Product")).count();
+    assert_eq!(tests, 1, "{inter}");
+}
+
 /// As dotty compiling the library with the source: the forwarder of a bridge overriding a library
 /// class's bridge, without a signature; a library class's bridge not forwarded where a member it
 /// overrides is, mixed in or not; the `@throws` of a library method a bridge overrides.

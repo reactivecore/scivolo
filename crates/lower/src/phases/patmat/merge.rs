@@ -6,7 +6,7 @@ use super::Translator;
 use super::plan::{Plan, PlanId, Test, set_on_success};
 use crate::phases::outer_tests::{OuterTest, outer_test};
 use crate::phases::type_tests::singletons::is_singleton;
-use crate::phases::walk::{same, subtrees};
+use crate::phases::walk::{same, same_type, subtrees};
 use tasty::{SymbolId, Type, TypeId};
 use typer::tpd::{TNodeId, Tree};
 
@@ -87,7 +87,7 @@ impl Translator<'_, '_> {
             (Test::Length { len: a, exact: x }, Test::Length { len: b, exact: y }) => a == b && x == y,
             (Test::Type(a), Test::Type(b)) => {
                 let (a, b) = (self.l.tpd.tpe(a), self.l.tpd.tpe(b));
-                self.l.u.dealias(a) == self.l.u.dealias(b) || self.same_class(a, b)
+                same_type(self.l.u, a, b) || self.same_class(a, b)
             }
             _ => false,
         };

@@ -5,7 +5,7 @@ use crate::{Lower, Result};
 use rustc_hash::FxHashSet;
 use std::ops::ControlFlow;
 use syntax::ast::constant::Constant;
-use tasty::{SymbolId, Universe};
+use tasty::{SymbolId, TypeId, Universe};
 use typer::tpd::{self, Leave, TNodeId, Tpd, Tree, Visit, Walk, traverse, traverse_up};
 
 impl AsRef<Tpd> for Lower<'_> {
@@ -206,11 +206,13 @@ pub fn same(tpd: &Tpd, u: &mut Universe, a: TNodeId, b: TNodeId) -> bool {
             let (a1, a2) = (tpd.items(a1), tpd.items(a2));
             same(tpd, u, f1, f2)
                 && a1.len() == a2.len()
-                && a1.iter().zip(a2).all(|(&x, &y)| {
-                    let (x, y) = (tpd.tpe(x), tpd.tpe(y));
-                    x == y || u.is_subtype(x, y) && u.is_subtype(y, x)
-                })
+                && a1.iter().zip(a2).all(|(&x, &y)| same_type(u, tpd.tpe(x), tpd.tpe(y)))
         }
         _ => false,
     }
+}
+
+/// Whether `a` and `b` are the same type, each a subtype of the other (dotty's `=:=`).
+pub fn same_type(u: &mut Universe, a: TypeId, b: TypeId) -> bool {
+    a == b || u.is_subtype(a, b) && u.is_subtype(b, a)
 }
