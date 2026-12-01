@@ -140,6 +140,7 @@ mod linter;
 mod literals;
 mod match_trace;
 mod match_type_captures;
+mod match_type_members;
 mod match_type_trees;
 mod matchable_cast;
 mod matches;
