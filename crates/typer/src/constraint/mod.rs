@@ -302,9 +302,9 @@ impl TypeVars for Constraint {
         }
         let hi = if e.hi == ANY {
             hi
-        } else if u.is_subtype(e.hi, hi) {
+        } else if u.is_subtype(e.hi, hi) || u.is_subtype_frozen_in(e.hi, hi, self) {
             e.hi
-        } else if u.is_subtype(hi, e.hi) {
+        } else if u.is_subtype(hi, e.hi) || u.is_subtype_frozen_in(hi, e.hi, self) {
             hi
         } else if u.gadt().inferring {
             u.glb_in(e.hi, hi, self)

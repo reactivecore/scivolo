@@ -18,4 +18,4 @@ object Test:
     val l = one(1L)
     val s = l ++ one("a")
     val schema = one(1L) ++ one("a")
-    List(kind(s.tail), kind(tailOf(s)), kind(schema.tail))
+    List(kind(s.tail), kind(tailOf(s)), kind(schema.tail), kind(tailOf(one(1L) ++ one("a"))))
