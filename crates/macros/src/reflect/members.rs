@@ -30,7 +30,7 @@ impl Host {
             Kind::Package => None,
             _ if self.u.is_module(s) => self.u.module_class(s).and_then(|c| self.u.companion_class(c)),
             _ if self.u.is_module_class(s) => self.u.companion_class(s),
-            Kind::Class => self.u.companion_module(s).and_then(|m| self.u.module_class(m)),
+            Kind::Class => self.reflect().companion_module(s).and_then(|m| self.u.module_class(m)),
             _ => None,
         }
     }

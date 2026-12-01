@@ -5,11 +5,9 @@
 //! packages `Symbol.requiredClass` and its siblings look up.
 
 use super::Fallible;
-use super::symbols::local;
 use crate::host::Host;
 use names::nme;
-use tasty::tags::{ABSTRACT, CASE, INVISIBLE, OBJECT, SYNTHETIC, TRAIT};
-use tasty::{Flags, Kind, SymbolId, Type, module_class_name};
+use tasty::{Kind, SymbolId};
 
 impl Host {
     /// The declarations of kind `what` (`methods`, `fields`, `types`, `all`), named as after a
@@ -34,19 +32,15 @@ impl Host {
         found.collect()
     }
 
-    /// Makes the constructor companions dotty enters into class `c`: an object and its class for
-    /// each member class that is neither abstract, a trait, a case class nor synthetic, and whose
-    /// name no term of `c` or its base classes has (dotty's `addConstructorProxies`), as
-    /// `Option`'s `WithFilter` and `WithFilter$` for `class WithFilter`. They are not entered
-    /// into `c`; each call of an expansion gives the same ones.
+    /// Finds the constructor companions dotty enters into class `c`: the constructor proxy object
+    /// and its class of each member class that gets one and whose name no term of `c` or its base
+    /// classes has (dotty's `addConstructorProxies`), as `Option`'s `WithFilter` and `WithFilter$`
+    /// for `class WithFilter`. They are not entered into `c`; `Symbol.companionModule` of the
+    /// class gives the same object.
     fn constructor_companions(&mut self, c: SymbolId) -> Vec<SymbolId> {
         let mut found = Vec::new();
         for m in self.u.symbol(c).decls.clone() {
-            if !self.needs_constructor_companion(m) {
-                continue;
-            }
-            if let Some(&made) = self.constructor_companions.get(&m) {
-                found.extend(made);
+            if self.u.symbol(m).kind != Kind::Class {
                 continue;
             }
             let name = self.u.symbol(m).name.clone();
@@ -55,23 +49,11 @@ impl Host {
             if terms.into_iter().any(|d| self.u.symbol(d).kind.is_term()) {
                 continue;
             }
-            let flags = Flags::default().with(OBJECT).with(SYNTHETIC);
-            let class = local(&mut self.u, &module_class_name(&name), Kind::Class, c, flags);
-            let module = local(&mut self.u, &name, Kind::Val, c, flags);
-            let tpe = self.u.intern_type(Type::Sym(None, class));
-            self.u.set_info(module, tpe);
-            self.constructor_companions.insert(m, [module, class]);
-            found.extend([module, class]);
+            let Some(module) = self.reflect().constructor_proxy(m) else { continue };
+            found.push(module);
+            found.extend(self.u.module_class(module));
         }
         found
-    }
-
-    /// Whether member `m` is a class that gets a constructor companion where it has none (dotty's
-    /// `needsConstructorProxies`).
-    fn needs_constructor_companion(&self, m: SymbolId) -> bool {
-        let s = self.u.symbol(m);
-        let excluded = [ABSTRACT, TRAIT, CASE, SYNTHETIC, OBJECT, INVISIBLE].iter().any(|&f| s.flags.has(f));
-        s.kind == Kind::Class && !excluded && !s.name.starts_with(nme::ANON_CLASS)
     }
 
     pub fn required_class(&mut self, name: String) -> Fallible<SymbolId> {
