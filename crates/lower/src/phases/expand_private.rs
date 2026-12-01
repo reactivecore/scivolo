@@ -8,6 +8,7 @@
 use crate::Lower;
 use crate::symbols::has;
 use rustc_hash::FxHashSet;
+use tasty::Kind;
 use tasty::tags::PRIVATE;
 use typer::tpd::{TNodeId, Tree};
 
@@ -46,7 +47,8 @@ pub fn transform(l: &mut Lower, classes: &[TNodeId]) {
 fn field_qualifier(l: &mut Lower, t: TNodeId) -> Option<TNodeId> {
     let Tree::Select { qualifier, .. } = *l.tpd.tree(t) else { return None };
     let module = l.tpd.sym(qualifier).filter(|_| matches!(l.tpd.tree(qualifier), Tree::Ident { .. }))?;
-    let field_class = l.tpd.sym(t).and_then(|f| l.u.symbol(f).owner);
+    let field = l.tpd.sym(t).filter(|&f| l.u.symbol(f).kind != Kind::Def);
+    let field_class = field.and_then(|f| l.u.symbol(f).owner);
     let synthesized = l.tpd.span(qualifier) == l.tpd.span(t) && l.u.is_module(module);
     (synthesized && l.u.module_class(module) == field_class && field_class.is_some()).then_some(qualifier)
 }

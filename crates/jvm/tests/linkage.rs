@@ -198,6 +198,16 @@ fn super_receivers_are_on_the_line_of_super() {
     );
 }
 
+/// The object of a private class whose default getter the class calls is public under its
+/// expanded name, as dotty's `ExpandPrivate` makes it.
+#[test]
+fn objects_of_private_classes_called_from_the_class_are_expanded() {
+    let out = compile("privdefaultcompanion");
+    let Some(text) = javap(&out, "privdefaultcompanion$") else { return };
+    let field = "public static final privdefaultcompanion$Impl$ privdefaultcompanion$$$Impl;";
+    assert!(text.lines().any(|l| l.trim() == field), "{text}");
+}
+
 /// The opcodes of the member of `javap` text `text` declared by `header`.
 fn member_ops<'a>(text: &'a str, header: &str) -> Vec<&'a str> {
     let start = text.find(header).unwrap_or_else(|| panic!("{header} in\n{text}"));
