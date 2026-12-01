@@ -1214,6 +1214,31 @@ object Test:
 }
 
 #[test]
+fn match_type_patterns_bind_only_lower_case_type_arguments() {
+    let refinement = "abstract class Key { type Protocol }
+final class Ref[-T](val name: String)
+object Platform {
+  type Service[K <: Key] = K match {
+    case Key { type Protocol = t } => Ref[t]
+  }
+}
+";
+    let bare = "final class Ref[-T](val name: String)
+type F[X] = X match {
+  case t => Ref[t]
+}
+";
+    check(
+        &[(refinement, "Not found: type t"), (bare, "Not found: type t")],
+        &[
+            "type H[X] = X match { case t *: ts => ts }\n",
+            "type J[X] = X match { case (t => u) => u }\n",
+            "type L[X] = X match { case (t, u) => u }\n",
+        ],
+    );
+}
+
+#[test]
 fn extension_methods_of_imports_side_by_side_that_both_fit_are_ambiguous() {
     let objects = "object Two:
   extension (i: Int) def wow: Int = 2

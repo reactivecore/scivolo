@@ -126,8 +126,19 @@ impl Typer<'_> {
 }
 
 /// Pushes the names that tree `id` and the trees under it define onto `out`, and those of all
-/// identifiers in patterns; `pat` if `id` is in a pattern.
+/// identifiers in patterns, not in match type case patterns, whose variables only their case
+/// sees; `pat` if `id` is in a pattern.
 fn definitions(ast: &Ast, id: NodeId, pat: bool, out: &mut Vec<Name>) {
+    if let Tree::MatchTypeTree { .. } = ast.tree(id) {
+        for n in ast.child_nodes(id) {
+            let parts = match ast.tree(n) {
+                Tree::CaseDef { .. } => ast.child_nodes(n),
+                _ => vec![n],
+            };
+            parts.into_iter().for_each(|p| definitions(ast, p, pat, out));
+        }
+        return;
+    }
     let pats: &[NodeId] = match ast.tree(id) {
         Tree::ValDef { name, .. }
         | Tree::DefDef { name, .. }

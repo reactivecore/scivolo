@@ -36,7 +36,8 @@ impl Typer<'_> {
     }
 
     /// `MissingIdent` for `id` named `name`, the function of the applications around it if
-    /// `called`, to arguments if `called` holds `true`.
+    /// `called`, to arguments if `called` holds `true`; a match type case pattern binds no
+    /// identifier `type_variables` leaves out.
     fn missing(&mut self, id: NodeId, name: TName, called: Option<bool>, ctx: Ctx) -> Option<TNodeId> {
         let text = self.text(name.name).to_owned();
         let plain = text.chars().next().is_some_and(|c| !c.is_ascii_digit())
@@ -56,7 +57,9 @@ impl Typer<'_> {
         {
             checked = &checked[..checked.len() - 1];
         }
-        if checked.windows(2).any(|w| uncertain_edge(self.ast, w)) {
+        let match_type_case =
+            |i: usize| i > 0 && matches!(self.ast.tree(checked[i - 1]), Tree::MatchTypeTree { .. });
+        if checked.windows(2).enumerate().any(|(i, w)| uncertain_edge(self.ast, w) && !match_type_case(i)) {
             return None;
         }
         let message = self.missing_ident(&text, name.is_type, called == Some(true), ctx)?;

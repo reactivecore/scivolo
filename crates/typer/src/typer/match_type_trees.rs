@@ -131,6 +131,7 @@ impl Typer<'_> {
             _ => {
                 let pat = self.typed_type(pat, cctx.with_mode(ctx.mode.with(Mode::PATTERN_TYPE)));
                 if self.is_error(pat) {
+                    self.typed_type(body, cctx);
                     return None;
                 }
                 (self.tpd.tpe(pat), Some(pat))
