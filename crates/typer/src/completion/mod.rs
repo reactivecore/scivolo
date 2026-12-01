@@ -8,7 +8,7 @@ mod probe;
 
 use crate::Units;
 use crate::typer::{Pt, Typer};
-use syntax::ast::{Ast, NodeId, Span};
+use syntax::ast::{Ast, NodeId};
 use syntax::names::{FreshNames, Names};
 use tasty::Universe;
 
@@ -39,8 +39,8 @@ impl Units {
         typer.probe = Some(Probe::new(request.target));
         let ctx = crate::ctx::Ctx::root(&mut typer);
         typer.typed(root, Pt::Any, ctx);
-        if let Err(what) = typer.zonk_trees() {
-            typer.unsupported_at(Span::NONE, what);
+        for (at, what) in typer.zonk_trees().err().unwrap_or_default() {
+            typer.unsupported_at(at, what);
         }
         let found = typer.completions(&request.prefix).unwrap_or_default();
         self.syms = std::mem::take(&mut typer.syms);
