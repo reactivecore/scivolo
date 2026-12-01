@@ -30,6 +30,9 @@ final class Invocation {
   /** The option that changes with the distribution, set by the plugin. */
   static final String STAMP = "--scivolo-stamp=";
 
+  /** The options switching a quirk on or off (ADR 0152), passed to the program as they are. */
+  private static final List<String> QUIRKS = Arrays.asList("--quirk=", "--no-quirk=");
+
   /** dotty's option compiling for Scala.js, set by sbt-scalajs. */
   static final String SCALA_JS = "-scalajs";
 
@@ -65,9 +68,12 @@ final class Invocation {
     Path sourceRoot = Paths.get("").toAbsolutePath();
     List<String> classpath = new ArrayList<>();
     List<String> compilerOptions = new ArrayList<>();
+    List<String> quirks = new ArrayList<>();
     for (int i = 0; i < options.length; i++) {
       String o = options[i];
-      if (o.startsWith(HOME)) {
+      if (QUIRKS.stream().anyMatch(o::startsWith)) {
+        quirks.add(o);
+      } else if (o.startsWith(HOME)) {
         home = Paths.get(o.substring(HOME.length()));
       } else if (o.startsWith(STAMP)) {
         continue;
@@ -110,6 +116,7 @@ final class Invocation {
     if (api) {
       command.add("--zinc-api");
     }
+    command.addAll(quirks);
     command.add("--report");
     command.add(report.toString());
     command.add("-d");

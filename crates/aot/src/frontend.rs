@@ -13,11 +13,12 @@ use syntax::config::Config;
 use syntax::source::{SourceFile, Sources};
 
 /// Source files read, with the compiler options and dependencies of their `//> using`
-/// directives.
+/// directives; and the quirks its macros run with.
 pub struct Unit {
     files: Vec<SourceFile>,
     options: Vec<String>,
     deps: Vec<String>,
+    pub quirks: vm::Quirks,
 }
 
 impl Unit {
@@ -30,7 +31,8 @@ impl Unit {
 /// Reads `paths`, each named by its path as given or relative to `root`, with the shebang line
 /// blanked, or the first directive the own frontend does not honour.
 pub fn read(paths: &[PathBuf], root: Option<&Path>) -> R<Unit> {
-    let mut unit = Unit { files: Vec::new(), options: Vec::new(), deps: Vec::new() };
+    let mut unit =
+        Unit { files: Vec::new(), options: Vec::new(), deps: Vec::new(), quirks: Default::default() };
     for path in paths {
         let named = match root {
             Some(r) => path
@@ -86,7 +88,7 @@ pub fn compile_into(unit: &Unit, image: &'static Image, classes: &Path) -> R<()>
 // recompiles all.
 fn key(unit: &Unit, jars: &[PathBuf]) -> u64 {
     let mut h = DefaultHasher::new();
-    (BUILD, SCALA, NATIVE, &unit.options).hash(&mut h);
+    (BUILD, SCALA, NATIVE, &unit.options, unit.quirks).hash(&mut h);
     for f in &unit.files {
         let path = Path::new(&f.name);
         (path.canonicalize().unwrap_or_else(|_| path.to_owned()), &f.name, &f.text).hash(&mut h);
@@ -108,7 +110,7 @@ fn cached(dir: &Path) -> Option<(PathBuf, Vec<String>)> {
 /// macro calls run in a VM over `image`.
 fn build(unit: &Unit, image: &'static Image, classes: &Path) -> R<Vec<String>> {
     let mut options: Vec<&str> = unit.options.iter().map(String::as_str).collect();
-    let settings = Settings::from_options(&options);
+    let settings = Settings { quirks: unit.quirks, ..Settings::from_options(&options) };
     options.retain(|o| !Settings::reads(o));
     let cfg = Config::checked(&options).map_err(|o| format!("option `{o}`"))?;
     let classpath = vm::Classpath::with_image(&[], image).map_err(|e| e.to_string())?;

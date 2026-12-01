@@ -37,7 +37,9 @@ fn main() {
         print_timings,
         threads,
         files,
+        quirks,
     } = Cli::parse();
+    let quirks = quirks.quirks().unwrap_or_else(|e| fail(&e));
     let begun = Started::now();
     let cp: Vec<PathBuf> = cp.into_iter().filter(|p| p.exists()).collect();
     let library = library_jars(scalalib).unwrap_or_else(|e| fail(&e));
@@ -79,9 +81,10 @@ fn main() {
         })
         .collect();
     let options: Vec<&str> = options.iter().map(String::as_str).collect();
-    let Options { mut config, macros: settings, fatal, wconf_warning, backend_parallelism } =
+    let Options { mut config, macros: mut settings, fatal, wconf_warning, backend_parallelism } =
         Options::checked(&options)
             .unwrap_or_else(|o| fail(&format!("the typer does not support option `{o}`")));
+    settings.quirks = quirks;
     let threads = threads.map(usize::from).or(backend_parallelism).unwrap_or(typer::workers::DEFAULT_THREADS);
     let nowarn = config.warnings.nowarn;
     let copies = sources.iter().map(|s| SourceFile::new(s.name.clone(), s.text.clone())).collect();

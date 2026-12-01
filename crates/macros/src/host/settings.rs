@@ -1,10 +1,11 @@
 /// The compiler options macros see: `-Yretain-trees`, `-Xread-docs` and the values of
-/// `-Xmacro-settings`.
+/// `-Xmacro-settings`; and the quirks switched on (ADR 0152).
 #[derive(Clone, Default, Debug, PartialEq)]
 pub struct Settings {
     pub retain_trees: bool,
     pub read_docs: bool,
     pub macro_settings: Vec<String>,
+    pub quirks: vm::Quirks,
 }
 
 const MACRO_SETTINGS: &str = "-Xmacro-settings:";
@@ -23,6 +24,7 @@ impl Settings {
                 .filter(|v| !v.is_empty())
                 .map(str::to_owned)
                 .collect(),
+            quirks: vm::Quirks::default(),
         }
     }
 

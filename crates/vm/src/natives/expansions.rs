@@ -106,6 +106,11 @@ impl Vm {
         (host, run.map(|()| out.get()))
     }
 
+    /// Switches on the quirks `quirks` for the macro expansions to come, off the others.
+    pub fn set_quirks(&mut self, quirks: crate::Quirks) {
+        self.quotes.quirks = quirks;
+    }
+
     /// How many macro expansions ran.
     pub fn macro_expansions(&self) -> u32 {
         self.quotes.count

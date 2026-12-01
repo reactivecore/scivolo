@@ -1,17 +1,17 @@
 //! Compiles a `.scala` or `.sc` file to NIR through the own frontend or scala-cli, cached by
-//! path, content, frontend mode, versions and the classpath entries' paths, sizes and times.
+//! path, content, frontend mode, quirks, versions and the classpath entries' paths, sizes and times.
 
 use crate::frontend::{self, Mode, Refused};
 use crate::mains;
 use libimage::{Image, cache};
 use libs::{BUILD, NATIVE, SCALA, cache_dir};
 use lower::directives::{directives, without_header};
-use macros::VmMacros;
+use macros::{Settings, VmMacros};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use syntax::source::SourceFile;
-use vm::Vm;
+use vm::{Quirks, Vm};
 
 /// The file of a cache entry scala-cli compiled after a refusal, holding the reason.
 const FALLBACK: &str = "fallback";
@@ -34,12 +34,12 @@ pub fn using_deps(source: &str) -> Vec<String> {
 
 /// The NIR directory of `source`, compiled with compiler options `options` against classpath
 /// `cp`, and its main class: `chosen`, else the only one. The own frontend reads the library's
-/// TASTy from `image` and runs macros in `vm`.
+/// TASTy from `image` and runs macros in `vm` with quirks `quirks` on.
 pub fn main_of(
     source: &str,
     chosen: Option<String>,
     (image, cp): (Option<&'static Image>, &[PathBuf]),
-    options: &[String],
+    options: (&[String], Quirks),
     vm: &mut Vm,
 ) -> Result<(PathBuf, String), String> {
     let (classes, mains) = compile(source, Mode::from_env()?, (image, cp), options, vm)?;
@@ -62,13 +62,13 @@ fn compile(
     file: &str,
     mode: Mode,
     (image, cp): (Option<&'static Image>, &[PathBuf]),
-    options: &[String],
+    (options, quirks): (&[String], Quirks),
     vm: &mut Vm,
 ) -> Result<(PathBuf, Vec<String>), String> {
     let source = Path::new(file).canonicalize().map_err(|e| format!("{file}: {e}"))?;
     let text = std::fs::read(&source).map_err(|e| format!("{file}: {e}"))?;
     let mut h = DefaultHasher::new();
-    (&source, &text, mode, options, BUILD, SCALA, NATIVE).hash(&mut h);
+    (&source, &text, mode, options, quirks, BUILD, SCALA, NATIVE).hash(&mut h);
     for entry in cp {
         let meta = std::fs::metadata(entry).ok();
         (entry.canonicalize().ok(), meta.as_ref().map(|m| (m.len(), m.modified().ok()))).hash(&mut h);
@@ -89,7 +89,7 @@ fn compile(
     let staging = dir.with_extension(std::process::id().to_string());
     let header_free = without_header(&String::from_utf8_lossy(&text));
     let sources = vec![SourceFile::new(source.to_string_lossy(), header_free)];
-    let mut runner = VmMacros { vm, sources, settings: Default::default() };
+    let mut runner = VmMacros { vm, sources, settings: Settings { quirks, ..Settings::default() } };
     let macros = Some(&mut runner);
     let built = build(file, (&source, &text, options), mode, (image, cp, macros), &staging);
     if built.is_ok() && std::fs::rename(&staging, &dir).is_ok() {

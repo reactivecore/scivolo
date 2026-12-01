@@ -79,6 +79,8 @@ pub struct Expansions {
     /// The modules whose construction failed in a macro expansion, as a JVM's classes whose
     /// static initializer threw: accessing one throws `NoClassDefFoundError`.
     pub uninitialized: std::collections::HashSet<nir::GlobalId>,
+    /// The quirks switched on (ADR 0152).
+    pub quirks: crate::Quirks,
 }
 
 pub fn method(owner: &str, sig: &str) -> Option<NativeFn> {

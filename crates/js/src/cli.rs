@@ -58,4 +58,6 @@ pub struct Cli {
     /// is written for a Java file.
     #[arg(required = true)]
     pub files: Vec<String>,
+    #[command(flatten)]
+    pub quirks: lower::QuirkSwitches,
 }

@@ -40,6 +40,8 @@ struct Cli {
     /// A Scala compiler option for FILE.scala, such as -Werror; repeatable.
     #[arg(short = 'O', long = "scala-opt", value_name = "OPT", allow_hyphen_values = true)]
     scala_opt: Vec<String>,
+    #[command(flatten)]
+    quirks: lower::QuirkSwitches,
     /// MAIN_CLASS, FILE.scala or FILE.sc, then the program's arguments.
     #[arg(value_name = "TARGET", trailing_var_arg = true, allow_hyphen_values = true)]
     command: Vec<String>,
@@ -52,7 +54,10 @@ struct Cli {
 const STACK: usize = 1 << 30;
 
 fn main() -> ExitCode {
-    let Cli { mut cp, mut deps, main: chosen, scala_opt, command: mut rest, rerun_of } = Cli::parse();
+    let Cli { mut cp, mut deps, main: chosen, scala_opt, quirks: switches, command: mut rest, rerun_of } =
+        Cli::parse();
+    let quirks =
+        switches.quirks().unwrap_or_else(|e| Cli::command().error(ErrorKind::InvalidValue, e).exit());
     let start = match rerun_of {
         Some(ms) => Start { at: UNIX_EPOCH + Duration::from_millis(ms), again: true },
         None => Start { at: SystemTime::now(), again: false },
@@ -64,6 +69,9 @@ fn main() -> ExitCode {
     }
     if !scala_opt.is_empty() && !source {
         Cli::command().error(ErrorKind::ArgumentConflict, "--scala-opt needs FILE.scala").exit()
+    }
+    if !(switches.on.is_empty() && switches.off.is_empty()) && !source {
+        Cli::command().error(ErrorKind::ArgumentConflict, "--quirk and --no-quirk need FILE.scala").exit()
     }
     deps.extend(target.as_deref().map(script::using_deps).unwrap_or_default());
     match libs::deps::fetch(&deps) {
@@ -79,7 +87,7 @@ fn main() -> ExitCode {
         None => eprintln!("scivolo: panic at {}", info.location().map_or("?".into(), |l| l.to_string())),
     }));
     let thread = std::thread::Builder::new().stack_size(STACK).spawn(move || match target {
-        Some(target) => run(cp, target, (chosen, &scala_opt), &rest, start),
+        Some(target) => run(cp, target, (chosen, (&scala_opt, quirks)), &rest, start),
         None => {
             watch_timeout(start);
             repl::run(&cp)
@@ -133,11 +141,11 @@ fn rerun(start: Start) -> Result<(), String> {
 }
 
 /// Runs main class `target`, or the main class of source file `target` (`chosen` if given)
-/// compiled with compiler options `options`.
+/// compiled with compiler options and quirks `options`.
 fn run(
     cp: Vec<PathBuf>,
     target: String,
-    (chosen, options): (Option<String>, &[String]),
+    (chosen, options): (Option<String>, (&[String], vm::Quirks)),
     args: &[String],
     start: Start,
 ) -> Result<i32, String> {

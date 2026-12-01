@@ -74,8 +74,8 @@ trait ReflectConstants extends reflectModule { self: reflect.type =>
     def unapply(c: NullConstant): true = true
   }
   object ClassOfConstant extends ClassOfConstantModule {
-    def apply(x: TypeRepr): ClassOfConstant = throw new Unsupported("ClassOfConstant.apply")
-    def unapply(c: ClassOfConstant): Some[TypeRepr] = throw new Unsupported("ClassOfConstant.unapply")
+    def apply(x: TypeRepr): ClassOfConstant = new ConstantImpl(12, ReflectOps.id(x), 0, null).asInstanceOf[ClassOfConstant]
+    def unapply(c: ClassOfConstant): Some[TypeRepr] = Some(c.value.asInstanceOf[TypeRepr])
   }
 
   abstract class ConstantMethodsImpl extends ConstantMethods {

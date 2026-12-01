@@ -225,6 +225,16 @@ scivolo-js --link fast --module-kind ESModule -d out lib.scala         # an ES m
   (`--jar out`).
 - Conformance and checks on Scala.js: [docs/conformance.md](docs/conformance.md).
 
+### Quirks
+
+Compatibility behaviours for libraries that rely on what a standard Scala compiler need not
+support ([ADR 0152](docs/adr/0152-quirks-for-libraries-relying-on-compiler-internals.md)). Every
+compiler takes `--quirk NAME` and `--no-quirk NAME`; in sbt, `scalacOptions += "--no-quirk=NAME"`.
+
+| Quirk | Default | What it does |
+|---|---|---|
+| `izumi-reflect` | on | izumi-reflect's macro (zio's `Tag`) calls dotty compiler members by Java reflection; they are answered from Scivolo's quotes implementation |
+
 ## How it works
 
 ```mermaid

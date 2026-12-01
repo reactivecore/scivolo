@@ -48,6 +48,8 @@ struct Args {
     /// Print the wall time of each phase to stderr.
     #[arg(long)]
     timings: bool,
+    #[command(flatten)]
+    quirks: lower::QuirkSwitches,
     /// `.scala` files and directories of them; without any, a main class of the classpath.
     inputs: Vec<String>,
 }
@@ -77,10 +79,15 @@ fn run(args: &Args) -> R<()> {
     let (srcs, named): (Vec<String>, Vec<String>) =
         args.inputs.iter().cloned().partition(|a| sources::is_source(a));
     check(args, &srcs, &named)?;
+    let quirks = args.quirks.quirks()?;
     let unit = match srcs.is_empty() {
         true => None,
         false => Some(frontend::read(&sources::collect(&srcs)?, args.sourceroot.as_deref())?),
     };
+    let unit = unit.map(|mut u| {
+        u.quirks = quirks;
+        u
+    });
     let (jars, dirs): (Vec<PathBuf>, Vec<PathBuf>) =
         args.classpath.iter().cloned().partition(|p| p.extension().is_some_and(|e| e == "jar"));
     let mut deps = args.deps.clone();
