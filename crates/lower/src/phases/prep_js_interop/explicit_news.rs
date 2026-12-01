@@ -46,9 +46,10 @@ pub fn wrap_news(l: &mut Lower, root: TNodeId, locals: &LocalClassValues) -> Res
         let Some(class) = l.class_of(class_tpe) else { continue };
         let at = l.tpd.span(t);
         let start = Span::new(at.start(), at.end(), at.start());
+        let start_only = Span::new(at.start(), at.start(), at.start());
         let value = match locals.values.iter().find(|v| v.class == class) {
             Some(v) => l.ident(v.local, start),
-            None if is_inner_js_class(l, class) => match js_class_value(l, class_tpe, class, start) {
+            None if is_inner_js_class(l, class) => match js_class_value(l, class_tpe, class, start_only) {
                 Some(value) => value,
                 None => {
                     return unsupported(at, "a `new` of an inner JS class of no stable prefix on Scala.js");
