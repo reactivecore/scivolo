@@ -58,7 +58,8 @@ impl ImplicitClause {
 }
 
 /// The type parameters of candidate `s`, a polymorphic value, joined by `, ` where its result
-/// conforms to `formal` only with the instance of one of them outside its bounds; `None` otherwise.
+/// conforms to `formal` only with the instance of one of them outside its bounds; `None` otherwise
+/// and where one has a lower bound, which dotty shows instead of the parameter.
 fn out_of_bounds(t: &mut Typer<'_>, s: SymbolId, formal: TypeId) -> Option<String> {
     let info = t.u.info(s);
     let (binder, params, result) = t.u.poly(info).map(|p| (p.binder, p.params.to_vec(), p.result))?;
@@ -81,6 +82,9 @@ fn out_of_bounds(t: &mut Typer<'_>, s: SymbolId, formal: TypeId) -> Option<Strin
         let bounds = t.instantiate_poly(bounds, binder, &names, &vars, Some(s));
         let (lo, hi) = t.u.bounds(bounds)?;
         let (lo, hi) = (t.zonk(lo), t.zonk(hi));
+        if !t.u.is_nothing_ref(lo) {
+            return None;
+        }
         violated |= !t.u.is_subtype(arg, hi) || !t.u.is_subtype(lo, arg);
     }
     let shown: Vec<String> = names.iter().map(|&n| t.u.name(n).to_owned()).collect();

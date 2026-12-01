@@ -2365,6 +2365,13 @@ fn a_sole_candidate_outside_its_bounds_does_not_match_and_package_members_are_lo
     let packaged_msg =
         "No given instance of type a.b.K was found for parameter x of method h in package a.b.c";
     check(&[(bounded, bounded_msg), (packaged, packaged_msg)], &[]);
+
+    let lower = "trait Tag[T]\nobject Tag { implicit def mat[T >: Null]: Tag[T] = ??? }\n\
+                 object E {\n  def f[T](implicit t: Tag[T]) = 1\n  val x = f[Int]\n}\n";
+    if universe().is_some() {
+        let got = outcome(lower).expect_err(lower);
+        assert!(!got.contains("Tag.mat[T]"), "{got}");
+    }
 }
 
 #[test]
