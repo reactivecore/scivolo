@@ -8,8 +8,8 @@
 
 use super::captures::{Lifted, dependencies};
 use super::lift_names::{Named, Pending, name_all};
-use super::lift_order::{append_in_order, class_path, class_stats, in_constructor, stat_key};
-use super::lifted::{Method, lift, methods};
+use super::lift_order::{append_in_order, class_path, class_stats, function_seq, in_constructor, stat_key};
+use super::lifted::{Method, lift, methods, post_order};
 use super::proxy_names::name_late;
 use super::walk::children;
 use crate::symbols::{has, is_static};
@@ -92,12 +92,17 @@ pub fn transform(l: &mut Lower, classes: &[TNodeId], mut pending: Pending) -> Re
     for caller in &pending.callers {
         super::class_calls::calls_from_class(l, caller, &callers, &lifted)?;
     }
+    let spans = liftings
+        .iter()
+        .map(|c| (c.td, c.stat_of.iter().zip(&c.functions).map(|(&s, f)| (s, l.tpd.span(f.def))).collect()))
+        .collect();
     let (mut deferred, mut placed) = (Vec::new(), Vec::new());
     for c in liftings {
         let (lifted, adapted) = lift(l, (c.td, c.class), &c.functions, &c.methods)?;
         deferred.extend(adapted);
-        let path = class_path(l, c.td, classes);
-        let (mut stat, mut in_ctor) = (0, false);
+        let path = class_path(l, c.td, classes, &spans);
+        let order = post_order(&c.functions);
+        let (mut stat, mut in_ctor, mut seq) = (0, false, 0);
         for def in lifted {
             let sym = l.tpd.sym(def);
             let owner = sym.and_then(|s| l.u.symbol(s).owner);
@@ -106,8 +111,9 @@ pub fn transform(l: &mut Lower, classes: &[TNodeId], mut pending: Pending) -> Re
             };
             if let Some(i) = c.methods.iter().position(|m| Some(m.sym) == sym) {
                 (stat, in_ctor) = (c.stat_of[i], c.functions[i].ctor);
+                seq = function_seq(order.iter().position(|&j| j == i).unwrap_or(0));
             }
-            placed.push((td, [&path[..], &stat_key(in_ctor, stat)].concat(), def));
+            placed.push((td, [&path[..], &stat_key(in_ctor, stat, seq)].concat(), def));
         }
     }
     append_in_order(l, placed);

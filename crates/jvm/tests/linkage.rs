@@ -494,6 +494,29 @@ fn lifted_methods_of_local_classes_follow_their_statements() {
     assert_eq!(lifted, expected, "{text}");
 }
 
+/// The methods lifted from lambdas of anonymous classes in a method sit among the method's own
+/// lambdas in dotty's order: in traversal order, a lambda after the classes in it.
+#[test]
+fn lifted_methods_of_anonymous_classes_follow_their_place() {
+    let out = compile("anonlambdaorder");
+    let Some(text) = javap(&out, "AnonLambdaOrder") else { return };
+    let lifted: Vec<&str> = text
+        .lines()
+        .filter(|l| l.contains("anonfun$") && l.ends_with(");"))
+        .filter_map(|l| l.split('(').next()?.rsplit(' ').next())
+        .collect();
+    let expected = [
+        "c$$anonfun$1",
+        "AnonLambdaOrder$$anon$1$$_$$lessinit$greater$$anonfun$1",
+        "AnonLambdaOrder$$anon$2$$_$$lessinit$greater$$anonfun$2",
+        "c$$anonfun$2",
+        "AnonLambdaOrder$$anon$3$$_$$lessinit$greater$$anonfun$3",
+        "c$$anonfun$3",
+        "c$$anonfun$adapted$1",
+    ];
+    assert_eq!(lifted, expected, "{text}");
+}
+
 /// A match on Java's `byte` constants is a switch, as dotty's.
 #[test]
 fn matches_on_java_byte_constants_are_switches() {

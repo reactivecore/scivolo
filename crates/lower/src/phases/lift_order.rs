@@ -7,6 +7,8 @@
 use super::local_free::{enclosing_class, original_owner};
 use crate::Lower;
 use crate::symbols::has;
+use rustc_hash::FxHashMap;
+use syntax::ast::Span;
 use tasty::Kind;
 use tasty::tags::{FIELDaccessor, LAZY};
 use typer::tpd::{TNodeId, Tree};
@@ -37,22 +39,42 @@ pub fn in_constructor(l: &Lower, stat: TNodeId) -> bool {
     }
 }
 
-/// Determines the sort key of statement `index` of a class, in its constructor or not.
-pub fn stat_key(in_ctor: bool, index: usize) -> [usize; 2] {
-    [if in_ctor { CONSTRUCTOR_RANK } else { MEMBER_RANK }, index]
+/// Determines the sort key of statement `index` of a class, in its constructor or not, at place
+/// `seq` of its traversal (`function_seq`, `class_seq`).
+pub fn stat_key(in_ctor: bool, index: usize, seq: usize) -> [usize; 3] {
+    [if in_ctor { CONSTRUCTOR_RANK } else { MEMBER_RANK }, index, seq]
+}
+
+/// Determines the place in its class's traversal of the function lifted `rank`-th (post-order).
+pub fn function_seq(rank: usize) -> usize {
+    2 * rank + 1
+}
+
+/// Determines the place in its class's traversal of a local class at `span` in statement `stat`,
+/// among `functions` (each one's statement and definition span): after those of earlier
+/// statements and those ending before it, before those it is in.
+fn class_seq(stat: usize, span: Span, functions: &[(usize, Span)]) -> usize {
+    let before = |&&(s, f): &&(usize, Span)| s < stat || s == stat && f.exists() && f.end() <= span.start();
+    2 * functions.iter().filter(before).count()
 }
 
 /// Determines the keys (`stat_key`) of the statements holding class definition `td`, from the
 /// outermost class among `classes` down: of a nested class its definition, of a local class the
-/// statement it was defined in; `usize::MAX` for a class in no statement of a class.
-pub fn class_path(l: &mut Lower, mut td: TNodeId, classes: &[TNodeId]) -> Vec<usize> {
+/// statement it was defined in at its place among the functions of the class (spans of their
+/// definitions in `functions`); `usize::MAX` for a class in no statement of a class.
+pub fn class_path(
+    l: &mut Lower,
+    mut td: TNodeId,
+    classes: &[TNodeId],
+    functions: &FxHashMap<TNodeId, Vec<(usize, Span)>>,
+) -> Vec<usize> {
     let mut path = Vec::new();
     while let Some(owner) = l.tpd.sym(td).and_then(|c| original_owner(l, c))
         && l.u.symbol(owner).kind != Kind::Package
     {
         let class = enclosing_class(l, owner);
         let Some(&outer) = classes.iter().find(|&&t| l.tpd.sym(t) == Some(class)) else {
-            path.push([usize::MAX; 2]);
+            path.push([usize::MAX; 3]);
             break;
         };
 
@@ -63,7 +85,13 @@ pub fn class_path(l: &mut Lower, mut td: TNodeId, classes: &[TNodeId]) -> Vec<us
         } else {
             span.exists().then(|| stats.iter().position(|&s| l.tpd.span(s).contains(span))).flatten()
         };
-        path.push(index.map_or([usize::MAX; 2], |i| stat_key(in_constructor(l, stats[i]), i)));
+        path.push(index.map_or([usize::MAX; 3], |i| {
+            let seq = match functions.get(&outer) {
+                Some(fs) if owner != class => class_seq(i, span, fs),
+                _ => 0,
+            };
+            stat_key(in_constructor(l, stats[i]), i, seq)
+        }));
         td = outer;
     }
     path.reverse();
