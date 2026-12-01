@@ -155,7 +155,9 @@ impl Typer<'_> {
         let class = match found.prefix {
             Some(p) if !matches!(self.u.ty(p), Type::Package(_)) => {
                 let widened = self.u.widen(p);
-                self.u.class_symbol(widened)?
+                let top_level =
+                    self.u.symbol(owner).owner.is_some_and(|o| self.u.symbol(o).kind == Kind::Package);
+                self.u.class_symbol(widened).or(top_level.then_some(owner))?
             }
             _ => Some(owner).filter(|&o| self.u.symbol(o).kind == Kind::Class)?,
         };
