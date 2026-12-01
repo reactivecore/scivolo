@@ -15,5 +15,5 @@ part of the build or `ci`: tried by hand in a clone (`just sbt-try DIR clean tes
 Changes in the clones:
 
 - Ox: sbt 2.0.12 → 1.12.15 (the plugin is sbt 1.x); `build.sbt` holds only `core` with its dependencies and
-  test options, without `-java-output-version 21`, which Scivolo refuses.
+  options.
 - Play JSON: `scalaVersion` 3.9.0 (was 2.13.16; `Scala3` was 3.3.3).
