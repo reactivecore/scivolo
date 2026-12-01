@@ -185,6 +185,19 @@ fn line_marks_and_deprecations_follow_dotty() {
     }
 }
 
+/// A super call's `this` is marked on the line of `super`, as dotty does, also when the call
+/// spans several lines.
+#[test]
+fn super_receivers_are_on_the_line_of_super() {
+    let out = compile("curriedsuperlines");
+    let Some(text) = javap_verbose(&out, "CslSub") else { return };
+    assert_eq!(
+        member_lines(&text, "public int t(int, int)"),
+        ["line 7: 0", "line 8: 1", "line 9: 4"],
+        "{text}"
+    );
+}
+
 /// The opcodes of the member of `javap` text `text` declared by `header`.
 fn member_ops<'a>(text: &'a str, header: &str) -> Vec<&'a str> {
     let start = text.find(header).unwrap_or_else(|| panic!("{header} in\n{text}"));
