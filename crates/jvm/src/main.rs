@@ -140,7 +140,8 @@ fn main() {
     if accepted && !java.is_empty() && !no_javac {
         let start = Started::now();
         let classpath: Vec<PathBuf> = library[..scala_library].iter().cloned().chain(cp).collect();
-        let java_classes = javac::compile(&java, &out, &classpath).unwrap_or_else(|e| fail(&e));
+        let java_classes =
+            javac::compile(&java, &out, (&classpath, java_output_version)).unwrap_or_else(|e| fail(&e));
         timings.add(Stage::Javac, start);
         if !java_classes.is_empty() {
             let start = Started::now();

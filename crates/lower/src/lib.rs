@@ -25,7 +25,7 @@ use definitions::Definitions;
 pub use definitions::{Known, boxed_class};
 pub use from_tasty::{Compiled, FromTasty, MacroCalls, SourcedMacros};
 pub use isolated::{FileRefusal, Isolated, compile_isolated, compile_sources_isolated, copied};
-pub use options::{Options, UNSUPPORTED_FATAL_WARNINGS};
+pub use options::{Options, UNSUPPORTED_FATAL_WARNINGS, UNSUPPORTED_JAVA_OUTPUT_VERSION};
 pub use output::NirFile;
 pub use phases::adapt::erased_type;
 pub use phases::eval_once::is_idempotent;
