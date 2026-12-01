@@ -64,6 +64,9 @@ impl Universe {
 
     /// The class whose companion object has module class `c`, defined beside it.
     pub fn companion_class(&mut self, c: SymbolId) -> Option<SymbolId> {
+        if let Some(class) = self.block_companion(c) {
+            return Some(class);
+        }
         let owner = self.symbol(c).owner?;
         let name = module_name(&self.symbol(c).name)?.to_owned();
         let found = self.decl(owner, &name).ok()?;
@@ -83,6 +86,9 @@ impl Universe {
 
     /// The companion object of class `c`, also one renamed while its class keeps `c`'s name.
     pub fn companion_module(&mut self, c: SymbolId) -> Option<SymbolId> {
+        if let Some(module) = self.block_companion(c) {
+            return Some(module);
+        }
         let owner = self.symbol(c).owner?;
         let name = self.symbol(c).name.clone();
         let named = self.decls_named(owner, &name).into_iter().find(|&s| self.is_module(s));
@@ -92,6 +98,23 @@ impl Universe {
         let class = self.module_class_in(owner, &name)?;
         let decls = self.decls(owner).unwrap_or_default();
         decls.into_iter().find(|&s| self.is_module(s) && self.module_class(s) == Some(class))
+    }
+
+    /// Records object `module` with class `module_class` as the companion of class `class`, all
+    /// three defined in one block, where other blocks of the same owner may define their names
+    /// too (dotty's `companionNamed` in the context's scope).
+    pub fn pair_block_companions(&mut self, class: SymbolId, module: SymbolId, module_class: SymbolId) {
+        let Some(owner) = self.symbol(class).owner else { return };
+        self.block_companions.insert(class, (module, owner));
+        self.block_companions.insert(module_class, (class, owner));
+    }
+
+    /// The companion `pair_block_companions` recorded for class `c` or object class `c`, if any
+    /// and both are still declared in the block's owner, not lifted out of it.
+    pub fn block_companion(&self, c: SymbolId) -> Option<SymbolId> {
+        let (found, owner) = self.block_companions.get(&c).copied()?;
+        let beside = |s: SymbolId| self.symbol(s).owner == Some(owner);
+        (beside(c) && beside(found)).then_some(found)
     }
 
     /// The constructor proxy object of class `c`, made by `make` on the first call.

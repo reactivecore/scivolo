@@ -8,12 +8,6 @@ use super::super::type_ops::TypeOps;
 use crate::constraint::Constraint;
 use tasty::{Type, TypeId, TypeVars, Universe};
 
-/// Whether `tpe` has an uninstantiated type variable without bounds.
-pub fn has_unbounded_var(ty: &mut TypeOps<'_>, tpe: TypeId) -> bool {
-    let vars = ty.open_vars(tpe);
-    vars.into_iter().any(|v| ty.constraint.bounds(v) == (tasty::NOTHING, tasty::ANY))
-}
-
 /// The uninstantiated type variables of `t` applied as type constructors.
 pub fn constructor_vars(u: &mut Universe, t: TypeId) -> Vec<tasty::VarId> {
     let mut constructors = Vec::new();

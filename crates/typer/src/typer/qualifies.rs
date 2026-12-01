@@ -142,8 +142,9 @@ impl Typer<'_> {
             && found.syms.iter().all(|&s| self.u.symbol(s).owner != Some(cls))
     }
 
-    /// Checks that no scope or class outside level `l`, up to the first package, defines `name`
-    /// differently from the inherited `found`.
+    /// Checks that no scope or class from class members level `l` outward, up to the first
+    /// package, declares `name` differently from the inherited `found`; `l`'s class declares it
+    /// where `found` is a member of its self type that a member of the class does not override.
     pub fn check_no_outer_defs(
         &mut self,
         l: LevelId,
@@ -151,26 +152,25 @@ impl Typer<'_> {
         name: Name,
         ctx: Ctx,
     ) -> Result<(), &'static str> {
-        let mut level = self.levels.outer(l);
+        let (mut level, extension) = (Some(l), ctx.mode.is(Mode::EXTENSION_METHOD));
         while let Some(o) = level {
-            if matches!(*self.levels.get(o), Level::Members(p) if self.u.symbol(p).kind == Kind::Package) {
-                return Ok(());
-            }
-            let cls = match *self.levels.get(o) {
-                Level::Members(c) if self.u.symbol(c).kind == Kind::Class => Some(c),
-                _ => None,
-            };
-            if let Some(outer) = self.defined(o, name, ctx) {
-                let competing: Vec<SymbolId> = outer
-                    .syms
-                    .iter()
-                    .copied()
-                    .filter(|&s| cls.is_none_or(|c| self.u.symbol(s).owner == Some(c)))
-                    .collect();
-                let outer = Found { prefix: outer.prefix, syms: competing, import: outer.import };
-                if !outer.syms.is_empty() && !self.same_term_or_type(&outer, found) {
-                    return Err("ambiguous reference: inherited and defined outside");
+            let competing = match *self.levels.get(o) {
+                Level::Members(p) if self.u.symbol(p).kind == Kind::Package => return Ok(()),
+                Level::Members(c) if self.u.symbol(c).kind == Kind::Class => {
+                    let decls = self.u.decls_named(c, name.text).into_iter();
+                    let syms: Vec<SymbolId> = decls
+                        .filter(|&s| self.u.is_type_symbol(s) == name.is_type)
+                        .filter(|&s| !extension || self.u.symbol(s).is_extension())
+                        .collect();
+                    Some(Found { prefix: Some(crate::defn::owner_prefix(self.u, c)), syms, import: None })
                 }
+                _ => self.defined(o, name, ctx),
+            };
+            if let Some(outer) = competing
+                && !outer.syms.is_empty()
+                && !self.same_term_or_type(&outer, found)
+            {
+                return Err("ambiguous reference: inherited and defined outside");
             }
             level = self.levels.outer(o);
         }

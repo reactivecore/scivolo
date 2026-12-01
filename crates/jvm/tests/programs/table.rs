@@ -118,6 +118,11 @@ pub const PROGRAMS: &[Program] = &[
         "classes in initializers of fields made constructor locals have no enclosing method",
     ),
     program(
+        "polyusingoverloads",
+        "polyusingoverloads",
+        "overloads with a leading using clause applied to type arguments are chosen by argument count",
+    ),
+    program(
         "inlineprivateparams",
         "inlineprivateparams",
         "inline expansions skip constructor parameters of subclasses",
@@ -288,6 +293,16 @@ pub const PROGRAMS: &[Program] = &[
         "nestedvalueclasses",
         "Nestedvalueclasses",
         "value classes over value classes unbox their values",
+    ),
+    program(
+        "closurehkvars",
+        "closurehkvars",
+        "a closure's applied higher-kinded variable bounds the result type outside it",
+    ),
+    program(
+        "blockcaseclasses",
+        "blockcaseclasses",
+        "case classes of one name in sibling blocks keep their own companions",
     ),
     program(
         "ambiguousextensions",
@@ -586,5 +601,71 @@ pub const PROGRAMS: &[Program] = &[
         "superargclasses",
         "superargclasses",
         "classes in super call arguments are enclosed by the constructor's class",
+    ),
+    program(
+        "nextclauseoverloads",
+        "nextclauseoverloads",
+        "overloads whose first clause returns a type parameter are resolved by the next clause",
+    ),
+    program(
+        "lambdaresultoverrides",
+        "lambdaresultoverrides.Main",
+        "type lambdas in a method's types and body are no type parameters of the method",
+    ),
+    program(
+        "annotatedextractorargs",
+        "annotatedextractorargs",
+        "annotations of an extractor's type arguments are typed as expressions",
+    ),
+    program(
+        "topunionpatterns",
+        "topunionpatterns",
+        "type patterns against a union with an unbounded type parameter constrain no bound type",
+    ),
+    program(
+        "nestedanonouter",
+        "nestedanonouter",
+        "anonymous classes in anonymous classes reach the enclosing instance for lifted local methods",
+    ),
+    program(
+        "liftedanonouter",
+        "liftedanonouter",
+        "anonymous classes whose lifted calls need an enclosing instance get its accessor late",
+    ),
+    program(
+        "anykindclassargs",
+        "anykindclassargs",
+        "class type constructors as arguments of AnyKind-bounded type parameters",
+    ),
+    program(
+        "selftypemembers",
+        "selftypemembers",
+        "type members declared both by a trait and by its self type",
+    ),
+    program(
+        "latecompanionimplicits",
+        "latecompanionimplicits",
+        "implicits a companion inherits, searched before the companion is typed",
+    ),
+    program(
+        "refinedimplicitimports",
+        "refinedimplicitimports",
+        "implicits imported from a value of an anonymous class",
+    ),
+    program(
+        "patterntypecases",
+        "patterntypecases",
+        "case bodies typed by type variables bounded by the types their pattern binds",
+    ),
+    program(
+        "aliasedtypequotes",
+        "aliasedtypequotes",
+        "type quotes of aliases of types of level 0 take the tags of the aliased types",
+    ),
+    program("longforcomprehensions", "longforcomprehensions", "for comprehensions of 17 generators"),
+    program(
+        "twoouters",
+        "twoouters",
+        "a lambda needing this beside one narrowed into the enclosing anonymous class",
     ),
 ];

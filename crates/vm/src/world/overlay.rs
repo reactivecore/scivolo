@@ -21,6 +21,12 @@ pub fn file(name: &str) -> Option<&'static [u8]> {
     embedded::FILES.iter().find(|(top, _)| *top == name).map(|(_, data)| *data)
 }
 
+/// Determines whether top-level `name` is an overlay helper (package `scivolo` or
+/// `scala.quoted.runtime.impl`), a class of its own rather than a library class's members.
+pub fn is_helper(name: &str) -> bool {
+    name.starts_with("scivolo.") || name.starts_with("scala.quoted.runtime.impl.")
+}
+
 fn added(top: &str, sig: &str) -> bool {
     ADDED.lines().any(|l| l.split_once(' ') == Some((top, sig)))
 }
@@ -140,9 +146,8 @@ mod tests {
         let mut library = Classpath::open(&jars).unwrap();
         let mut world = World::new(Classpath::open(&jars).unwrap());
         for (top, _) in embedded::FILES {
-            let helper = top.starts_with("scivolo.") || top.starts_with("scala.quoted.runtime.impl.");
             assert!(
-                library.find(top).is_some() || helper,
+                library.find(top).is_some() || is_helper(top),
                 "{top}: neither in the library nor a helper in package scivolo or scala.quoted.runtime.impl"
             );
             let g = world.top(top);

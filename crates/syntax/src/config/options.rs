@@ -86,7 +86,7 @@ impl Config {
                         }
                     }
                 }
-                "-Xkind-projector" => match colon_value {
+                "-Xkind-projector" | "-Ykind-projector" => match colon_value {
                     None | Some("") => cfg.kind_projector = KindProjector::Asterisks,
                     Some("underscores") => cfg.kind_projector = KindProjector::Underscores,
                     Some("disable") => cfg.kind_projector = KindProjector::Disabled,
@@ -140,6 +140,8 @@ mod tests {
         }
         let good = ["-nowarn", "-language:implicitConversions,postfixOps", "-Xkind-projector:disable"];
         assert!(Config::checked(&good).is_ok());
+        let renamed = Config::checked(&["-Ykind-projector:underscores"]).unwrap();
+        assert_eq!(renamed.kind_projector, super::KindProjector::Underscores);
         assert!(Config::checked(&["-Yexplicit-nulls"]).unwrap().explicit_nulls);
         assert!(!Config::checked(&["-Xmixin-force-forwarders:false"]).unwrap().force_forwarders);
         assert!(Config::checked(&["-Wnonunit-statement", "-source", "3.9"]).is_ok());

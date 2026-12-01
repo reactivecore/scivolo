@@ -78,7 +78,9 @@ impl Host {
             let own: Vec<SymbolId> = (self.u.symbol(base).decls.clone().into_iter())
                 .filter(|&d| {
                     let d = self.u.symbol(d);
-                    of(d.kind) && !d.name.starts_with("<local ") && (base == s || !d.flags.has(PRIVATE))
+                    of(d.kind)
+                        && !d.name.starts_with(names::nme::LOCAL_DUMMY_PREFIX)
+                        && (base == s || !d.flags.has(PRIVATE))
                 })
                 .filter(|&d| name.is_none_or(|n| self.u.symbol(d).name == n))
                 .filter(|&d| !found.iter().any(|&f| self.u.symbol(f).name == self.u.symbol(d).name))

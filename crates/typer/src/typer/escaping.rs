@@ -4,7 +4,7 @@
 //! References to local symbols escaping their scope (dotty's `escapingRefs`).
 
 use super::type_ops::TypeOps;
-use tasty::{SymbolId, Type, TypeId, TypeVars};
+use tasty::{Kind, SymbolId, Type, TypeId, TypeVars};
 
 impl TypeOps<'_> {
     /// Checks whether type `t` mentions one of the definitions `syms` anywhere, also as the prefix
@@ -55,18 +55,26 @@ impl TypeOps<'_> {
     /// definitions `locals`, is bounded by a type mentioning one of them, directly or through the
     /// bounds of other types still to be inferred.
     pub fn var_bounds_refer_to(&mut self, t: TypeId, locals: &[SymbolId]) -> bool {
-        self.bounds_refer_to(t, locals, false)
+        self.bounds_refer_to(t, locals, false, false)
     }
 
     /// Checks whether a type still to be inferred in `t`, wherever introduced, is bounded by a
     /// type mentioning one of `locals`, also as the type of a value it is bounded by.
     pub fn any_var_bounds_refer_to(&mut self, t: TypeId, locals: &[SymbolId]) -> bool {
-        self.bounds_refer_to(t, locals, true)
+        self.bounds_refer_to(t, locals, true, true)
     }
 
-    /// `var_bounds_refer_to`, for the types introduced inside the scope too and through values'
-    /// types if `all`.
-    fn bounds_refer_to(&mut self, t: TypeId, locals: &[SymbolId], all: bool) -> bool {
+    /// Checks whether a type still to be inferred in `t`, wherever introduced, is bounded by a
+    /// type mentioning one of the local classes among `locals`.
+    pub fn var_bounds_refer_to_classes(&mut self, t: TypeId, locals: &[SymbolId]) -> bool {
+        let classes: Vec<SymbolId> =
+            locals.iter().copied().filter(|&s| self.u.symbol(s).kind == Kind::Class).collect();
+        self.bounds_refer_to(t, &classes, true, false)
+    }
+
+    /// `var_bounds_refer_to`, for the types introduced inside the scope too if `all`, and through
+    /// values' types if `widened`.
+    fn bounds_refer_to(&mut self, t: TypeId, locals: &[SymbolId], all: bool, widened: bool) -> bool {
         if locals.is_empty() {
             return false;
         }
@@ -91,7 +99,7 @@ impl TypeOps<'_> {
                 if !inner && (self.refers_to(lo, locals) || self.refers_to(hi, locals)) {
                     return true;
                 }
-                if all {
+                if widened {
                     let (wlo, whi) = (self.u.widen(lo), self.u.widen(hi));
                     if self.refers_to(wlo, locals) || self.refers_to(whi, locals) {
                         return true;

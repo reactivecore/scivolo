@@ -38,13 +38,25 @@ pub fn poly_instance(t: &mut Typer, info: TypeId, owner: SymbolId, rigid: bool) 
         let bounds = t.instantiate_poly(bounds, binder, &names, &args, Some(owner));
         if let Some(s) = t.u.sym_of(a) {
             t.u.set_info(s, bounds);
-        } else if let Some((lo, hi)) = t.u.bounds(bounds) {
+        } else if let Some((lo, hi)) = lambda_bounds(t, bounds) {
             t.constraint.declare(t.u, a, lo, hi);
             t.conforms(lo, a);
             t.conforms(a, hi);
         }
     }
     t.instantiate_poly(result, binder, &names, &args, Some(owner))
+}
+
+/// Finds the bounds `bounds` give, higher-kinded ones read from TASTy, `[X] =>> >: L <: H`, as
+/// `>: [X] =>> L <: [X] =>> H` (dotty's `HKTypeLambda.boundsFromParams`).
+fn lambda_bounds(t: &mut Typer, bounds: TypeId) -> Option<(TypeId, TypeId)> {
+    if let Some(found) = t.u.bounds(bounds) {
+        return Some(found);
+    }
+    let result = t.u.lambda(bounds)?.result;
+    t.u.bounds(result)?;
+    let (lo, hi, _) = t.bounds_of(bounds);
+    Some((lo.unwrap_or(tasty::NOTHING), hi))
 }
 
 /// Finds the type arguments `alt` is resolved with, if it is an alternative of the resolution

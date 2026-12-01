@@ -89,6 +89,7 @@ impl Universe {
             access_qualifiers: Default::default(),
             opaque_aliases: Default::default(),
             constructor_proxies: Default::default(),
+            block_companions: Default::default(),
             opaques_elided: false,
             comparison_owner: None,
             owner_reads: 0,

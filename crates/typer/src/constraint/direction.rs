@@ -60,6 +60,11 @@ impl Constraint {
         lo != NOTHING || self.bottom_bounded.contains(&v.0)
     }
 
+    /// The declared upper bound of `v`, if it has one.
+    pub fn declared_upper(&self, v: VarId) -> Option<TypeId> {
+        self.declared_vars.contains(&v.0).then(|| self.declared[v.0 as usize].1)
+    }
+
     /// Marks variable `t` as one of a Java type parameter bounded by `Object` only.
     pub fn declare_java_object_bounded(&mut self, u: &Universe, t: TypeId) {
         if let Some(v) = u.var(t) {

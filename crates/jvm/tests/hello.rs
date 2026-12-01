@@ -477,6 +477,32 @@ fn a_macro_call_runs_from_the_tasty_of_a_class_directory() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A class of the VM's quotes implementation on the classpath, as with scala3-compiler there,
+/// leaves macro calls to the VM's own.
+#[test]
+fn a_macro_call_runs_with_a_quotes_impl_on_the_classpath() {
+    let dir = root().join("tmp/jvm-test/quotes-impl").join(std::process::id().to_string());
+    let (classes, out) = (dir.join("classes"), dir.join("out"));
+    let jar = std::fs::File::open(root().join("tests/macros/lib/macros-jvm.jar")).expect("the jar");
+    zip::ZipArchive::new(jar).and_then(|mut z| z.extract(&classes)).expect("extracting the jar");
+    let (impl_source, source) = (dir.join("QuotesImpl.scala"), dir.join("WithImpl.scala"));
+    std::fs::write(&impl_source, "package scala.quoted.runtime.impl\n\nclass QuotesImpl\n").expect("writing");
+    let code = "object WithImpl:\n  def main(args: Array[String]) = println(macrolib.Macros.twice(3))\n";
+    std::fs::write(&source, code).expect("writing");
+    let compile = |cp: &[&Path], to: &Path, file: &Path| {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+        cp.iter().for_each(|p| _ = cmd.arg("--cp").arg(p));
+        cmd.env("SCIVOLO_CACHE", dir.join("cache")).arg("-d").arg(to).arg(file);
+        let compiled = cmd.output().expect("running scivolo-jvm");
+        assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    };
+
+    compile(&[], &classes, &impl_source);
+    compile(&[&classes], &out, &source);
+    assert!(out.join("WithImpl.class").exists());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Compiles `code` as tmp/jvm-test/from-tasty-33/`name`.scala with only the macro library built
 /// by Scala 3.3.3 (`tests/macros/lib/Legacy33.scala`) on the classpath, in a cache of its own.
 fn compile_over_legacy(name: &str, code: &str) -> (PathBuf, PathBuf, Output) {

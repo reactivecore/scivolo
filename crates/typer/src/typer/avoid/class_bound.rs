@@ -14,7 +14,8 @@ impl Avoid<'_> {
     /// that narrow an inherited one, or by all of them if a parent is a `Selectable`, a member
     /// mentioning `C` itself through a recursive `this`; for a generic `class C[X]` the type
     /// lambda `[X] =>> ...` over that type. Gives up on a class whose members mention a local
-    /// definition already being expanded.
+    /// definition already being expanded, or that declares a type member its parents both declare
+    /// with bounds neither within the other's.
     pub fn class_bound(self, t: &mut Typer, c: SymbolId) -> Option<TypeId> {
         let parents = t.u.parents(c);
         let parent = parents.into_iter().fold(tasty::ANY, |acc, p| t.u.glb(acc, p));
@@ -27,6 +28,13 @@ impl Avoid<'_> {
         });
         let mut bound = parent;
         for d in refinable {
+            let name = t.u.symbol(d).name.clone();
+            if t.u.is_type_symbol(d)
+                && t.type_members(parent, &name).is_empty()
+                && t.needs_joint_member(parent, &name)
+            {
+                return None;
+            }
             if !needs_refinement(t, c, d, parent, selectable) {
                 continue;
             }

@@ -12,7 +12,7 @@ impl Typer<'_> {
     /// refers to an abstract type or is a refinement, unless `pt` conforms or is `@unchecked`.
     pub fn warn_unchecked_type_test(&mut self, pt: Pt, tpe: TypeId, span: Span) {
         let Pt::Type(p) = pt else { return };
-        if self.without_annotation(p, UNCHECKED) != p {
+        if self.is_unchecked(p) {
             return;
         }
         let Some(why) = self.unchecked_reason(p, tpe) else { return };
@@ -22,14 +22,15 @@ impl Typer<'_> {
     }
 
     /// Why a value of type `x` cannot be tested for `p` at runtime (dotty's `whyUncheckable`,
-    /// its `recur` for abstract and refined types).
+    /// its `recur` for abstract and refined types); none where `p` is `@unchecked`.
     fn unchecked_reason(&mut self, x: TypeId, p: TypeId) -> Option<&'static str> {
-        if self.u.is_subtype(x, p) {
+        if self.u.is_subtype(x, p) || self.is_unchecked(p) {
             return None;
         }
         let p = self.dealiased(p);
         let ty = *self.u.ty(p);
         match ty {
+            Type::Or(a, b, _) if self.is_unchecked(a) || self.is_unchecked(b) => None,
             Type::And(a, b) | Type::Or(a, b, _) => {
                 self.unchecked_reason(x, a).or_else(|| self.unchecked_reason(x, b))
             }
@@ -41,5 +42,10 @@ impl Typer<'_> {
             _ if self.is_abstract_type(p) => Some("it refers to an abstract type member or type parameter"),
             _ => None,
         }
+    }
+
+    /// Whether `p` is annotated `@unchecked`, which dotty's `replaceP` makes a wildcard.
+    fn is_unchecked(&mut self, p: TypeId) -> bool {
+        self.without_annotation(p, UNCHECKED) != p
     }
 }

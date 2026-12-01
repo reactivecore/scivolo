@@ -6,9 +6,11 @@
 //! constructor code, else the field. An anonymous local class has the field only where its
 //! methods read it and the accessor only where called (dotty's `DropOuterAccessors`).
 
-use super::explicit_outer::{outer_accessor, outer_prefix, outer_this, terms};
+use super::explicit_outer::{outer_accessor, outer_accessor_name, outer_prefix, outer_this, terms};
 use super::local_free::is_local;
 use super::local_outer::is_anonymous;
+use super::outer_members::{accessor, accessor_span, add_late_accessor, append_field, field, field_def};
+use super::outer_traits::outer_class;
 use super::walk::children;
 use crate::definitions::{symbol, type_ref};
 use crate::symbols::has;
@@ -16,7 +18,7 @@ use crate::{Lower, Result, unsupported};
 use names::nme;
 use rustc_hash::FxHashMap;
 use syntax::ast::Span;
-use tasty::tags::{FIELDaccessor, LAZY, LOCAL, PRIVATE};
+use tasty::tags::{FIELDaccessor, LAZY};
 use tasty::{Flags, Kind, SymbolId};
 use typer::tpd::{TNodeId, Template, Tree};
 
@@ -79,12 +81,14 @@ pub fn rewrite(l: &mut Lower, td: TNodeId, class: SymbolId) -> Result<()> {
     let with_accessor = !anonymous || l.outer_accessors.contains_key(&class);
     if with_accessor {
         field(l, class);
+    } else {
+        let name = outer_accessor_name(l, class);
+        l.accessorless_outers.insert(class, (td, name));
     }
     let Some(field) = l.outers[&class].0 else { return Ok(()) };
-    let name_at = l.tpd.span(td).point();
-    let at = Span::at(l.template_end(td).unwrap_or(l.tpd.span(template).end()).max(name_at));
+    let at = accessor_span(l, td);
     let mut stats = stats;
-    stats.push(field_def(l, field, Span::at(name_at)));
+    stats.push(field_def(l, field, Span::at(l.tpd.span(td).point())));
     if with_accessor {
         stats.push(accessor(l, class, field, at));
     }
@@ -94,13 +98,20 @@ pub fn rewrite(l: &mut Lower, td: TNodeId, class: SymbolId) -> Result<()> {
 }
 
 /// `start`, the instance of the first class of `chain`, then the outer accessors to the last;
-/// those of anonymous local classes only if `define`, before their definitions are rewritten.
+/// those of anonymous local classes only if `define`, before their definitions are rewritten, or
+/// added to their rewritten definitions.
 fn through(l: &mut Lower, start: TNodeId, chain: &[SymbolId], span: Span, define: bool) -> Result<TNodeId> {
     let mut read = start;
     for pair in chain.windows(2) {
+        if !define && !l.outer_accessors.contains_key(&pair[0]) {
+            add_late_accessor(l, pair[0]);
+        }
         let defined = define || l.outer_accessors.contains_key(&pair[0]);
         if is_local(l, pair[0]) && is_anonymous(l, pair[0]) && !defined {
             return unsupported(span, "classes in anonymous classes using the enclosing instance");
+        }
+        if !defined && !is_local(l, pair[0]) && outer_class(l, pair[0]).is_none() {
+            return unsupported(span, "lifted classes using the enclosing instance they lost");
         }
         let accessor = outer_accessor(l, pair[0]);
         let fun = l.select(read, accessor, span);
@@ -153,46 +164,4 @@ pub fn outer_path(
         }
     };
     through(l, start, &chain, span, false)
-}
-
-/// Appends the definition of field `f` to class definition `td`.
-fn append_field(l: &mut Lower, td: TNodeId, f: SymbolId) {
-    let Tree::TypeDef { rhs: template, .. } = *l.tpd.tree(td) else { unreachable!("a class definition") };
-    let Tree::Template { constr, parents, self_, body } = *l.tpd.tree(template) else {
-        unreachable!("a template")
-    };
-    let def = field_def(l, f, Span::at(l.tpd.span(td).point()));
-    let stats: Vec<TNodeId> = l.tpd.items(body).iter().copied().chain([def]).collect();
-    let body = l.tpd.list(&stats);
-    l.tpd.get_mut(template).tree = Tree::Template { constr, parents, self_, body };
-}
-
-/// The field holding the enclosing instance of `class`, defined once.
-fn field(l: &mut Lower, class: SymbolId) -> SymbolId {
-    let (field, param) = l.outers[&class];
-    if let Some(f) = field {
-        return f;
-    }
-    let f = l.u.define(symbol(nme::OUTER, Kind::Val, class, Flags::default().with(PRIVATE).with(LOCAL)));
-    let tpe = l.u.info(param);
-    l.u.set_info(f, tpe);
-    l.fields.insert(f, f);
-    l.outers.insert(class, (Some(f), param));
-    f
-}
-
-/// The definition of field `field` without initializer, at `span`.
-fn field_def(l: &mut Lower, field: SymbolId, span: Span) -> TNodeId {
-    let info = l.u.info(field);
-    let tpt = l.type_tree(info, span);
-    l.build().val_def(field, tpt, None, span)
-}
-
-/// `final def C$$$outer(): Outer = this.$outer` of `class`, at `span`.
-fn accessor(l: &mut Lower, class: SymbolId, field: SymbolId, span: Span) -> TNodeId {
-    let m = outer_accessor(l, class);
-    let result = l.u.info(field);
-    let read = l.field_ref(field, span);
-    let tpt = l.type_tree(result, span);
-    l.method_def(m, &[], tpt, read, span)
 }

@@ -7,7 +7,6 @@ use super::candidates::Candidate;
 use super::history::STALE;
 use super::ranking::most_specific;
 use super::search::{ImplicitSearch, is_misfit};
-use super::unsettled::has_unbounded_var;
 use crate::ctx::Ctx;
 use crate::defn::{CAN_EQUAL, TUPLE};
 use crate::symbols::Completion;
@@ -122,7 +121,6 @@ impl ImplicitSearch {
         t: &mut Typer<'_>,
         group: &[Candidate],
     ) -> Result<Option<TNodeId>, &'static str> {
-        let mut nested_failure = false;
         for &c in group {
             complete_candidate(t, c)?;
             let (before, unsupported) = (t.constraint.attempt(), t.refusal_mark());
@@ -132,15 +130,9 @@ impl ImplicitSearch {
             let linked = t.history.changed(&dictionary);
             let outcome = match result {
                 _ if !clean => Err(CANDIDATE_OUTSIDE),
-                Ok(_) if nested_failure && has_unbounded_var(&mut t.types(), self.pt) => {
-                    Err("implicit candidate rejected by a search with type variables")
-                }
                 Ok(tree) => return Ok(Some(tree)),
                 Err(what) if is_misfit(what) && linked => Err(STALE),
-                Err(what) if is_misfit(what) => {
-                    nested_failure |= what == "no implicit argument";
-                    Ok(())
-                }
+                Err(what) if is_misfit(what) => Ok(()),
                 Err(what) => Err(what),
             };
             t.constraint.abandon(before);

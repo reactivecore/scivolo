@@ -33,7 +33,7 @@ impl Typer<'_> {
                 if flags.has(t::PRIVATE)
                     || flags.has(t::SYNTHETIC)
                     || flags.has(t::ARTIFACT) && is_super_accessor_name(&name)
-                    || name.starts_with("<local ")
+                    || name.starts_with(nme::LOCAL_DUMMY_PREFIX)
                     || name.contains(name_kinds::DEFAULT_GETTER)
                     || case_path && self.is_case_synthesized(m)
                 {

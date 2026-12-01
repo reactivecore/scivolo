@@ -97,6 +97,24 @@ def f: Int =
 }
 
 #[test]
+fn local_class_through_a_higher_kinded_type_variable() {
+    check(
+        &[(
+            "def pipe[A, B](a: A)(f: A => B): B = f(a)
+def same[CC[X] <: Iterable[X], T](xs: CC[T]): CC[T] = xs
+def p2 =
+  val s = pipe(0) { _ =>
+    class L(val i: Int)
+    same(List(new L(1)))
+  }
+  s.head.i\n",
+            "value i is not a member of Object",
+        )],
+        &[],
+    );
+}
+
+#[test]
 fn type_checks_of_code_that_is_not_a_constant_string() {
     check(
         &[(
@@ -471,6 +489,9 @@ trait Sub[T] extends Base[T] {
   @uncheckedOverride def min[U <: T](x: U, y: U): U = x
   @uncheckedOverride def mux(x: String = \"nox\") = x
 }\n",
+            "object a { trait T { println(\"a\") } }
+object b { trait T { println(\"b\") } }
+trait C extends a.T with b.T\n",
         ],
     );
 }
@@ -667,6 +688,20 @@ trait L
 trait R
 def g[T](f: T => Unit, h: T => Unit): T => Unit = f
 def use(x: P[L, Int] & P[R, Int]) = g((y: P[L, Int]) => (), (y: P[? <: R, Int]) => ())(x)\n";
+    check(&[(program, "adaptation")], &[]);
+}
+
+#[test]
+fn alternatives_narrowing_a_method_type_parameter_unrelatedly_keep_no_gadt_bound() {
+    let program = "trait A
+trait B extends A
+enum Expr[T]:
+  case IsA() extends Expr[A]
+  case IsB() extends Expr[B]
+import Expr.*
+def f[T](e: Expr[T]): T = e match
+  case IsA() | IsB() => new B {}
+";
     check(&[(program, "adaptation")], &[]);
 }
 
@@ -2352,18 +2387,24 @@ fn inaccessible_members_are_e173_errors() {
 #[test]
 fn bounds_propagated_too_deeply_are_refused() {
     let error = "unsupported type variable bounds propagated too deeply";
-    let chain = "[A <: Int, B >: A, C >: B, D >: C, E >: D, F >: E, G >: F, H >: G, I >: H, J >: I, K >: J]";
+    let params: Vec<String> = (1..40).map(|i| format!("T{i} >: T{}", i - 1)).collect();
+    let chain = format!("[T0 <: Int, {}]", params.join(", "));
+    let chain11 =
+        "[A <: Int, B >: A, C >: B, D >: C, E >: D, F >: E, G >: F, H >: G, I >: H, J >: I, K >: J]";
+    let accepted = format!(
+        "object T:\n  def f{chain11}(a: A, k: K) = \"chain\"\n  def f(a: Any, k: Any) = \"any\"\n  val r = f(1, 2)\n"
+    );
     check(
         &[
             (
                 &format!(
-                    "object T:\n  def f{chain}(a: A, k: K) = \"chain\"\n  def f(a: Any, k: Any) = \"any\"\n  val r = f(1, 2)\n"
+                    "object T:\n  def f{chain}(a: T0, k: T39) = \"chain\"\n  def f(a: Any, k: Any) = \"any\"\n  val r = f(1, 2)\n"
                 ),
                 error,
             ),
             (
                 &format!(
-                    "import scala.language.implicitConversions\nclass Foo:\n  def apply{chain}(a: A, k: K) = \"chain\"\n\
+                    "import scala.language.implicitConversions\nclass Foo:\n  def apply{chain}(a: T0, k: T39) = \"chain\"\n\
                      class Bar:\n  def apply(a: Int, k: Int) = \"bar\"\nimplicit def toBar(f: Foo): Bar = new Bar\n\
                      object T:\n  val foo = new Foo\n  val r = foo(1, 2)\n"
                 ),
@@ -2372,6 +2413,7 @@ fn bounds_propagated_too_deeply_are_refused() {
         ],
         &[
             "object T:\n  def f[A <: Int, B >: A, C >: B](a: A, k: C) = \"chain\"\n  def f(a: Any, k: Any) = \"any\"\n  val r = f(1, 2)\n",
+            &accepted,
         ],
     );
 }
@@ -2422,4 +2464,54 @@ fn wildcards_in_opaque_types_being_defined_are_not_wildcard_errors() {
     }
     let got = outcome("object O:\n  opaque type L[X] = List[L[?]]\n");
     assert!(got.as_ref().is_err_and(|e| !e.contains("no wildcard")), "{got:?}");
+}
+
+#[test]
+fn overloads_applied_to_type_arguments_are_chosen_by_untupled_arguments() {
+    check(
+        &[(
+            "object M:
+  def f[T](x: (Int, Int)): Int = x._1 + x._2
+  def f[T](x: String): Int = x.length
+def use = M.f[Int](1, 2)\n",
+            "unsupported no alternative with that many arguments",
+        )],
+        &["object M:
+  def create[T](using n: Int)(m: String, a: Int): Int =
+    create[T](m, a, List(m))
+  def create[T](using n: Int)(m: String, a: Int, ps: List[String]): Int =
+    m.length + a + ps.size + n
+def use(using Int) = M.create[String](\"ab\", 1)\n"],
+    );
+}
+
+#[test]
+fn type_members_of_a_class_and_its_self_type_merge_unless_ambiguous() {
+    let same = "trait OS { type Q <: AnyRef }\ntrait MH { self: OS =>\n  type Q <: AnyRef\n  val q: Q\n}\n";
+    let alias =
+        "trait OS { type S = String }\ntrait MH { self: OS =>\n  type S <: AnyRef\n  def s(x: S): S = x\n}\n";
+    let extension = "class Foo:\n  extension(x: String) def run: Unit = ???\n
+object Bar extends Foo:\n  def run(v: Int): Unit = ???\n  \"ABC\".run\n";
+    check(&[(alias, "unsupported ambiguous reference: inherited and defined outside")], &[same, extension]);
+}
+
+#[test]
+fn anonymous_classes_refining_type_members_their_parents_declare_apart_are_refused() {
+    let joint = "trait A1 { type U <: String }\ntrait B1 { type U <: CharSequence }
+object M:\n  def f: Unit =\n    val x = new A1 with B1 { type U = String }\n    ()\n";
+    check(&[(joint, "unsupported block type with local symbols")], &[]);
+}
+
+#[test]
+fn candidates_whose_nested_search_is_underspecified_are_no_misfits() {
+    let defs = "trait T1[A] { def name: String }
+object T1 extends LowT1 {
+  implicit def hi[A, B](implicit b: B): T1[A] = new T1[A] { def name = \"hi\" }
+}
+trait LowT1 { implicit def lo[A]: T1[A] = new T1[A] { def name = \"lo\" } }
+def g1[A](implicit s: T1[A]): String = s.name\n";
+    let open = format!("{defs}def f = g1\n");
+    let closed = format!("{defs}def f = g1[Int]\n");
+    let refused = "unsupported nested implicit search of an underspecified type";
+    check(&[(&open, refused), (&closed, refused)], &[]);
 }

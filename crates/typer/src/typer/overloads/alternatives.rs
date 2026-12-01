@@ -40,8 +40,8 @@ impl Resolution {
 
     /// Chooses the alternative of `syms` that the arguments of `proto` select: a value whose
     /// `apply` methods take them, the only method, else one of the methods (`choose_method`), the
-    /// arguments tupled if every method is unary, in a copy of `proto` kept only if that chooses
-    /// one (dotty's `tupledDual`).
+    /// arguments tupled if every method is unary and `tupling` allows it, in a copy of `proto`
+    /// kept only if that chooses one (dotty's `tupledDual`).
     fn choose_applied(self, t: &mut Typer, syms: &[SymbolId], proto: usize) -> Result<SymbolId, Unchosen> {
         let (mut methods, mut values) = (Vec::new(), Vec::new());
         for &s in syms {
@@ -67,7 +67,8 @@ impl Resolution {
         if let [s] = methods[..] {
             return Ok(s);
         }
-        if !values.is_empty() || methods.iter().any(|&s| t.u.symbol(s).flags.has(EXTENSION)) {
+        if !self.tupling || !values.is_empty() || methods.iter().any(|&s| t.u.symbol(s).flags.has(EXTENSION))
+        {
             return self.choose_method(t, methods, &values, proto);
         }
 

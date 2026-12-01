@@ -72,6 +72,9 @@ pub struct Resolution {
     /// The term member selected of the reference, if it is a qualifier, and what is expected of
     /// the member.
     member: Option<(Name, Pt)>,
+    /// Whether more than one argument is tupled when every alternative takes one; not for the
+    /// alternatives type arguments are applied to, as `f[T](a, b)`.
+    tupling: bool,
 }
 
 /// Why an overloaded name denotes no alternative: the construct outside the subset or the error
@@ -101,7 +104,7 @@ impl Typer<'_> {
         ctx: Ctx,
     ) -> Result<SymbolId, Unchosen> {
         let syms = self.without_clashing(syms.to_vec());
-        Resolution { prefix, pt, ctx, member: None }.choose(self, &syms)
+        Resolution { prefix, pt, ctx, member: None, tupling: true }.choose(self, &syms)
     }
 
     /// Chooses as `choose` does the alternative of `syms` that reference `id` denotes, by the
@@ -115,7 +118,7 @@ impl Typer<'_> {
     ) -> Result<SymbolId, Unchosen> {
         let syms = self.without_clashing(syms.to_vec());
         let member = self.selected_members.get(&id).copied();
-        Resolution { prefix, pt, ctx, member }.choose(self, &syms)
+        Resolution { prefix, pt, ctx, member, tupling: true }.choose(self, &syms)
     }
 
     /// Checks whether the shapes of the arguments of `proto` exclude all of `syms`, members of
@@ -128,7 +131,8 @@ impl Typer<'_> {
         proto: usize,
         ctx: Ctx,
     ) -> Result<bool, &'static str> {
-        let resolution = Resolution { prefix: Some(prefix), pt: Pt::Fun(proto), ctx, member: None };
+        let resolution =
+            Resolution { prefix: Some(prefix), pt: Pt::Fun(proto), ctx, member: None, tupling: true };
         resolution.shapes_exclude(self, syms, proto)
     }
 
@@ -222,7 +226,7 @@ impl Typer<'_> {
         (pt, ctx): (Pt, Ctx),
         ambiguous: Option<Vec<SymbolId>>,
     ) -> Option<TNodeId> {
-        Resolution { prefix, pt, ctx, member: None }.overload_error(self, id, alts, ambiguous)
+        Resolution { prefix, pt, ctx, member: None, tupling: true }.overload_error(self, id, alts, ambiguous)
     }
 
     /// Reports that no alternative of `alts`, members of `prefix`, has the value type `pt`
@@ -234,7 +238,7 @@ impl Typer<'_> {
         (alts, prefix): (&[SymbolId], Option<TypeId>),
         (pt, ctx): (Pt, Ctx),
     ) -> Option<TNodeId> {
-        Resolution { prefix, pt, ctx, member: None }.unmatched_in_checked_code(self, id, alts)
+        Resolution { prefix, pt, ctx, member: None, tupling: true }.unmatched_in_checked_code(self, id, alts)
     }
 
     /// Gives the tree for reference `id` when no alternative is chosen for `what`: an error tree

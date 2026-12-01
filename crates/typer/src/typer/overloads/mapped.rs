@@ -29,7 +29,7 @@ impl Resolution {
         for &alt in alts {
             let tpe = t.u.intern_type(Type::Sym(self.prefix, alt));
             let Some(info) = t.method_info(tpe) else { continue };
-            if let Some(info) = skip_param_clause(t, info, &arg_types)? {
+            if let Some(info) = skip_param_clause(t, info, &arg_types, &[])? {
                 mapped.push((mapped_alternative(t, alt, info, 1), alt));
             }
         }
@@ -105,18 +105,23 @@ pub fn strip_implicit_clauses(u: &mut Universe, info: TypeId, meth: SymbolId) ->
     }
 }
 
+/// The type parameters of the polymorphic types around a method type, by binder.
+type TypeParams = [(Binder, Vec<(NameId, TypeId)>)];
+
 /// Gives method type `info` after its first parameter clause applied to arguments of types
-/// `arg_types`, under its type parameters; none if `info` is no method or that type is a value
-/// of a class without `apply` members.
+/// `arg_types`, under its type parameters and those of `outer`; none if `info` is no method or
+/// that type is a value of a class without `apply` members, or of a type parameter bounded by one.
 fn skip_param_clause(
     t: &mut Typer,
     info: TypeId,
     arg_types: &[TypeId],
+    outer: &TypeParams,
 ) -> Result<Option<TypeId>, &'static str> {
     match *t.u.ty(info) {
         Type::Poly { binder, params, result } => {
-            let Some(rt) = skip_param_clause(t, result, arg_types)? else { return Ok(None) };
             let params = t.u.params_of(params).to_vec();
+            let scope: Vec<_> = outer.iter().cloned().chain([(binder, params.clone())]).collect();
+            let Some(rt) = skip_param_clause(t, result, arg_types, &scope)? else { return Ok(None) };
             Ok(Some(flattened_poly(t.u, binder, params, rt)))
         }
         Type::Method { binder, params, result, .. } => {
@@ -125,6 +130,7 @@ fn skip_param_clause(
             if matches!(t.u.ty(result), Type::Method { .. } | Type::Poly { .. }) {
                 return Ok(Some(result));
             }
+            let result = upper_bound(t.u, result, outer);
             match t.u.class_symbol(result) {
                 Some(_) if t.type_members(result, nme::APPLY).is_empty() => Ok(None),
                 _ => Err("ambiguous overload resolved by an apply method of a later clause"),
@@ -132,6 +138,19 @@ fn skip_param_clause(
         }
         _ => Ok(None),
     }
+}
+
+/// Gives the upper bound of `tpe` if it is a type parameter of `outer`, that bound's if it is one
+/// too, else `tpe`.
+fn upper_bound(u: &Universe, tpe: TypeId, outer: &TypeParams) -> TypeId {
+    let mut tpe = tpe;
+    for _ in 0..=outer.iter().map(|(_, ps)| ps.len()).sum::<usize>() {
+        let Some((binder, i)) = u.param_ref(tpe) else { break };
+        let Some((_, params)) = outer.iter().find(|(b, _)| *b == binder) else { break };
+        let Some((_, hi)) = params.get(i as usize).and_then(|&(_, bounds)| u.bounds(bounds)) else { break };
+        tpe = hi;
+    }
+    tpe
 }
 
 /// Gives the polymorphic type of binder `binder`, parameters `params` and result `result`,
