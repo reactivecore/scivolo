@@ -86,7 +86,8 @@ impl ImplicitSearch {
             (false, false) => self.context_applied_implicit(t, applied)?,
             (false, true) => applied,
         };
-        let tree = t.inlined_transparent(tree, Pt::Type(pt), ctx).unwrap_or(tree);
+        let tree =
+            expanded_as_implicit(t, |t| t.inlined_transparent(tree, Pt::Type(pt), ctx).unwrap_or(tree))?;
         t.record_inline_call(tree, ctx);
         t.record_implicit_type_quote(tree, ctx);
         let tpe = t.tpd.tpe(tree);
@@ -154,6 +155,22 @@ fn typed_as_implicit<'a>(
     }
     t.unsupported.get_or_insert((span, what));
     Err("implicit method as a function value")
+}
+
+/// The tree `expanding` gives, a transparent inline candidate's expansion; a misfit if it
+/// reports an error, such as a macro's `report.errorAndAbort` (dotty's `typedImplicit`).
+fn expanded_as_implicit<'a>(
+    t: &mut Typer<'a>,
+    expanding: impl FnOnce(&mut Typer<'a>) -> TNodeId,
+) -> Result<TNodeId, &'static str> {
+    let (diags, expansions) = (t.diags.items.len(), t.expansion_errors.len());
+    let expanded = expanding(t);
+    if t.diags.items[diags..].iter().any(|d| d.level == Level::Error) {
+        t.diags.items.truncate(diags);
+        t.expansion_errors.truncate(expansions);
+        return Err("implicit of another type");
+    }
+    Ok(expanded)
 }
 
 /// `t` with every selection from a wildcard made a wildcard (dotty's `derivedSelect` of a

@@ -993,7 +993,7 @@ macro-fixture: && legacy-fixture legacy331-fixture
         --workspace tmp/macro-fixture/ws -d tmp/macro-fixture/out tests/macros/lib/Macros.scala \
         tests/macros/lib/EmptyPackage.scala tests/macros/lib/Retained.scala \
         tests/macros/lib/Annotated.scala tests/macros/lib/Extending.scala tests/macros/lib/Inlined.scala \
-        tests/macros/lib/*.java
+        tests/macros/lib/Unions.scala tests/macros/lib/*.java
     javac --release 17 -d tmp/macro-fixture/out tests/macros/lib/*.java
     rm -f tests/macros/lib/macros.jar tests/macros/lib/macros-jvm.jar
     (cd tmp/macro-fixture/out && zip -q -X -r {{ justfile_directory() }}/tests/macros/lib/macros.jar . -i '*/' '*.nir' '*.tasty' '*.class')

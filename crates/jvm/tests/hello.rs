@@ -478,6 +478,15 @@ fn an_inlined_member_of_a_wildcard_element_is_found() {
     assert!(out.as_deref().is_none_or(|o| o == "2\n"), "{out:?}");
 }
 
+/// `macrolib.Described.union` needs `IsUnion[A]`, whose transparent inline given's macro aborts for a
+/// type that is no union: the search for `Described[Int]` takes `fallback`, as dotty's (#535).
+#[test]
+fn an_aborted_transparent_given_fails_its_candidate() {
+    let expr = "summon[macrolib.Described[Int]].show + \" \" + summon[macrolib.Described[Int | String]].show";
+    let out = run_inlined("macros-jvm.jar", "aborted-given", expr);
+    assert!(out.as_deref().is_none_or(|o| o == "fallback union\n"), "{out:?}");
+}
+
 /// `legacy331.Patterns.probe` of tests/macros/lib/legacy331.jar, built by Scala 3.3.1, matches the
 /// infix quote pattern `'[t *: ts]`, whose type variables Scala 3.3.1 lists in another order than
 /// the shape defines them: dotty's output (#529).
