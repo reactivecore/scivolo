@@ -76,7 +76,11 @@ impl World {
         self.loaded.insert(name, None);
         let text = self.pool.str(name).to_owned();
         let overlay = super::overlay::file(&text);
-        let (found, overlaid) = match (self.classpath.find(&text), overlay) {
+        let on_classpath = match overlay.is_some() && super::overlay::is_helper(&text) {
+            true => None,
+            false => self.classpath.find(&text),
+        };
+        let (found, overlaid) = match (on_classpath, overlay) {
             (Some(found), overlay) => (found, overlay),
             (None, Some(data)) => ((Cow::Borrowed(data), None), None),
             (None, None) => return Ok(None),
