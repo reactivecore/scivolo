@@ -978,8 +978,8 @@ split-fixture name:
 # Compile the macro library tests/macros/lib with Scala Native into tests/macros/lib/macros.jar:
 # NIR and TASTy, as a `--dep` jar holds them, and the class files dotty's oracle runs (javac's of
 # its Java sources); and into tests/macros/lib/macros-jvm.jar, the same without NIR, as a JVM-only
-# library ships; then `legacy-fixture`.
-macro-fixture: && legacy-fixture
+# library ships; then `legacy-fixture` and `legacy331-fixture`.
+macro-fixture: && legacy-fixture legacy331-fixture
     #!/usr/bin/env bash
     set -euo pipefail
     rm -rf tmp/macro-fixture
@@ -1019,6 +1019,18 @@ legacy-fixture:
     javac --release 17 -d tmp/macro-fixture/out33 tests/macros/lib/legacy/*.java
     cp tests/macros/lib/legacy/Messages.properties tmp/macro-fixture/out33/legacy/
     (cd tmp/macro-fixture/out33 && zip -q -X -r {{ justfile_directory() }}/tests/macros/lib/legacy33.jar . -i '*/' '*.tasty' '*.class' '*.properties')
+
+# Compile tests/macros/lib/Legacy331.scala for the JVM with Scala 3.3.1, whose quote patterns
+# list their type variables in another order (as slick 3.6.1's), into
+# tests/macros/lib/legacy331.jar.
+legacy331-fixture:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    rm -rf tmp/macro-fixture/ws331 tmp/macro-fixture/out331 tests/macros/lib/legacy331.jar
+    scala-cli --power compile --quiet --scala 3.3.1 --server=false \
+        --scalac-option -sourceroot --scalac-option {{ justfile_directory() }} \
+        --workspace tmp/macro-fixture/ws331 -d tmp/macro-fixture/out331 tests/macros/lib/Legacy331.scala
+    (cd tmp/macro-fixture/out331 && zip -q -X -r {{ justfile_directory() }}/tests/macros/lib/legacy331.jar . -i '*/' '*.tasty' '*.class')
 
 # Compile tests/pickle/Probe.scala with Scala Native against the classes of
 # tests/jvm/javajar/shapes (javac, into tests/pickle/shapes.jar): its TASTy into

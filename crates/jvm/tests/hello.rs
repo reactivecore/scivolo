@@ -407,9 +407,9 @@ fn reflect_lets_and_spliced_selections_run() {
     assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), "42\n42\n");
 }
 
-/// Compiles `object Main` printing `expr` against tests/macros/lib/macros-jvm.jar, whose inline
+/// Compiles `object Main` printing `expr` against library `jar` of tests/macros/lib, whose inline
 /// bodies are read from TASTy, and runs it on the JVM; its output, or `None` without java.
-fn run_inlined(name: &str, expr: &str) -> Option<String> {
+fn run_inlined(jar: &str, name: &str, expr: &str) -> Option<String> {
     if Command::new("java").arg("-version").output().is_err() {
         eprintln!("no java on the PATH: skipped");
         return None;
@@ -419,7 +419,7 @@ fn run_inlined(name: &str, expr: &str) -> Option<String> {
     std::fs::create_dir_all(&dir).expect("tmp/jvm-test");
     let code = format!("object Main:\n  def main(args: Array[String]) = println({expr})\n");
     std::fs::write(&source, code).expect("writing");
-    let jar = root().join("tests/macros/lib/macros-jvm.jar");
+    let jar = root().join("tests/macros/lib").join(jar);
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
     cmd.env("SCIVOLO_CACHE", dir.join("cache")).arg("--cp").arg(&jar).arg("-d").arg(&out).arg(&source);
     let compiled = cmd.output().expect("scivolo-jvm");
@@ -437,7 +437,7 @@ fn run_inlined(name: &str, expr: &str) -> Option<String> {
 /// `writeToObject[R]` of a generic trait: the class gets its bridge, as dotty's (#525).
 #[test]
 fn an_inlined_anonymous_class_bridges_a_polymorphic_method() {
-    let out = run_inlined("inlined-bridge", "macrolib.Inlined.writer[String].run(\"a\")");
+    let out = run_inlined("macros-jvm.jar", "inlined-bridge", "macrolib.Inlined.writer[String].run(\"a\")");
     assert!(out.as_deref().is_none_or(|o| o == "wrote a\n"), "{out:?}");
 }
 
@@ -445,7 +445,11 @@ fn an_inlined_anonymous_class_bridges_a_polymorphic_method() {
 /// dotty's.
 #[test]
 fn an_inlined_type_projection_is_read() {
-    let out = run_inlined("inlined-projection", "macrolib.Inlined.projection(macrolib.Inlined.writer[Int])");
+    let out = run_inlined(
+        "macros-jvm.jar",
+        "inlined-projection",
+        "macrolib.Inlined.projection(macrolib.Inlined.writer[Int])",
+    );
     assert!(out.as_deref().is_none_or(|o| o == "1\n"), "{out:?}");
 }
 
@@ -453,8 +457,19 @@ fn an_inlined_type_projection_is_read() {
 /// signature names the nested class `macrolib.Node$.Sub[]`: 1, as dotty's.
 #[test]
 fn an_inlined_constructor_of_an_iarray_parameter_is_found() {
-    let out = run_inlined("inlined-iarray", "macrolib.Inlined.iarray");
+    let out = run_inlined("macros-jvm.jar", "inlined-iarray", "macrolib.Inlined.iarray");
     assert!(out.as_deref().is_none_or(|o| o == "1\n"), "{out:?}");
+}
+
+/// `legacy331.Patterns.probe` of tests/macros/lib/legacy331.jar, built by Scala 3.3.1, matches the
+/// infix quote pattern `'[t *: ts]`, whose type variables Scala 3.3.1 lists in another order than
+/// the shape defines them: dotty's output (#529).
+#[test]
+fn a_scala_3_3_1_infix_quote_pattern_matches() {
+    let out = run_inlined("legacy331.jar", "legacy331-infix", "legacy331.Patterns.probe[(String, Double)]");
+    let expected = "infix java.lang.String / scala.*:[scala.Double, scala.Tuple$package.EmptyTuple]; \
+                    list scala.Tuple2[scala.Predef.String, scala.Double]; either scala.Int\n";
+    assert!(out.as_deref().is_none_or(|o| o == expected), "{out:?}");
 }
 
 #[test]
