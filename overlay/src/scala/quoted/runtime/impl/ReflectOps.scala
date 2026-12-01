@@ -164,7 +164,9 @@ final class SourceFileImpl(val file: Int) {
   override def toString: String = ReflectOps.text("sourcePath", file)
 }
 
-/** A constant: its kind, the two words of its value, and its text if it is a string. */
+/** A constant: its kind, the two words of its value (a class constant's type number), and its
+ *  text if it is a string.
+ */
 final class ConstantImpl(val kind: Int, val lo: Int, val hi: Int, val text: String) {
   def value: Any = {
     val bits = (lo.toLong & 0xffffffffL) | (hi.toLong << 32)
@@ -179,7 +181,8 @@ final class ConstantImpl(val kind: Int, val lo: Int, val hi: Int, val text: Stri
       case 8  => null
       case 9  => ()
       case 10 => bits.toByte
-      case _  => bits.toShort
+      case 11 => bits.toShort
+      case _  => QuoteHost.tpe(lo)
     }
   }
 

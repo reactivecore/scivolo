@@ -137,6 +137,15 @@ fn sourcecode_macros_expand() {
     check_expanded("sourcecode", &[]);
 }
 
+#[test]
+fn izumi_reflect_tag_expands_with_its_quirk() {
+    if !in_coursier_cache(&["dev.zio:izumi-reflect_native0.5_3:3.0.11"]) && std::env::var_os("CI").is_none() {
+        eprintln!("skipped: izumi-reflect 3.0.11 is not in the Coursier cache");
+        return;
+    }
+    check_expanded("izumi", &[]);
+}
+
 /// Whether Coursier finds `coordinates` without going online.
 fn in_coursier_cache(coordinates: &[&str]) -> bool {
     let chosen = std::env::var_os("SCIVOLO_COURSIER").map(|c| vec![c]);

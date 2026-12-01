@@ -19,7 +19,7 @@ trait ReflectTerms extends reflectModule { self: reflect.type =>
   }
 
   object Ref extends RefModule {
-    def term(tp: TermRef): Ref = throw new Unsupported("Ref.term")
+    def term(tp: TermRef): Ref = termOf(ReflectOps.one("identRef", ReflectOps.id(tp))).asInstanceOf[Ref]
     def apply(sym: Symbol): Ref = termOf(ReflectOps.one("ref", ReflectOps.id(sym))).asInstanceOf[Ref]
   }
 
