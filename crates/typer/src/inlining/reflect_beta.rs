@@ -58,6 +58,10 @@ impl Host for NoHost {
         0
     }
 
+    fn source_line(&self, _: Span) -> Option<(String, usize)> {
+        None
+    }
+
     fn error_count(&self) -> (usize, usize) {
         (0, 0)
     }

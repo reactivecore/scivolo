@@ -679,7 +679,7 @@ the release binaries, run from the repository root:
       scala.Function1`. With `val z: e[b, a] = 42` and `???` in place of `z`, dotty reports `Found:
       (42 : Int)`, `Required: e[b, a]`. The second program prints `val f: Exp[a, b] =
       ap.x.$asInstanceOf[((ap.x : e[a, b]) & Any & Exp[a, b]) @uncheckedStable]`. `scivolo-jvm`
-      refuses `val z` in both forms (`the typer does not support adaptation`) and compiles the
+      refuses `val z` in both forms (`the typer does not support adaptation dotty may make`) and compiles the
       second program without its `using` line.
 23. **A negated character literal of a Java source is a positive constant** (dotty 3.9.0,
     `compiler/src/dotty/tools/dotc/parsing/JavaParsers.scala:1094`, `tryConstant`).

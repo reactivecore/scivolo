@@ -90,9 +90,11 @@ pub struct Units {
     pub source_names: Vec<String>,
     /// What adds the synthetic members of a unit's classes before its inline calls expand.
     pub synthetic_members: Option<SyntheticMembers>,
-    /// The next unit's source files, each at its offset among the sources, if the TASTy of its
-    /// top-level classes is pickled before its inline calls expand.
-    pub tasty_sources: Option<Vec<(SourceFile, syntax::source::Offset)>>,
+    /// The next unit's source files, each at its offset among the sources, if known.
+    pub sources: Vec<(SourceFile, syntax::source::Offset)>,
+    /// Whether the TASTy of the next unit's top-level classes is pickled before its inline calls
+    /// expand.
+    pub pickles_tasty: bool,
     /// If set, where and why pickling a file's classes was refused: such a file keeps its other
     /// output, without its TASTy.
     pub unpickled: Option<Vec<(Span, String)>>,
@@ -152,6 +154,7 @@ impl Units {
             .map_err(|what| Fallback::Unsupported { at: Span::NONE, what })?;
         typer.macros = macros.map(|m| m as &mut dyn Macros);
         typer.late_refusals = self.late_refusals.then(Vec::new);
+        typer.sources = std::mem::take(&mut self.sources);
         let ctx = Ctx::root(&mut typer);
         let typed = typer.typed(root, typer::Pt::Any, ctx);
         self.finish(typer, typed, &[typed])

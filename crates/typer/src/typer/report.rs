@@ -11,6 +11,9 @@ use tasty::Type;
 
 /// The refusal of a value that does not conform to the expected type and has no conversion to it.
 pub const MISMATCH: &str = "adaptation";
+/// The refusal of a value that does not conform to the expected type where dotty may still
+/// conform or convert it (`Typer::mismatch_uncertain`).
+pub const UNCERTAIN_MISMATCH: &str = "adaptation dotty may make";
 /// The refusal of a call without an argument for a parameter that has no default.
 pub const MISSING_ARGUMENT: &str = "missing argument";
 /// The refusal of a call with more positional arguments than parameters.

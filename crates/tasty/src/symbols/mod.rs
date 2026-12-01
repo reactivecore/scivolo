@@ -277,6 +277,8 @@ pub struct Universe {
     pub alias_depth: u32,
     /// Whether `referenced_alias` refused to follow an alias, too deep inside others.
     pub aliases_exhausted: bool,
+    /// Whether a comparison gave up nested deeper than `subtype::MAX_DEPTH`.
+    pub subtypes_exhausted: bool,
     /// How the cases of match types are matched, by the source version of the code at hand.
     pub match_type_rules: crate::MatchTypeRules,
     /// Whether an intersection of two applications of one constructor merges their arguments, by

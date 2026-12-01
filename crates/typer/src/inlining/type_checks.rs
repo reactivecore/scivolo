@@ -114,7 +114,8 @@ impl Inlining<'_> {
     /// The list of errors `typeCheckErrors(code)` returns for the errors `errors` of `code`:
     /// `List[Error](...)` of `Error(message, line, column, kind)` values, the last reported first
     /// as dotty's `Reporter.allErrors` lists them, empty for no errors (dotty's `packErrors`);
-    /// refused for an error outside the code.
+    /// an error in inlined code of the unit at its line there; refused for an error outside the
+    /// code and the unit's sources.
     pub fn error_values(
         &mut self,
         code: &str,
@@ -125,13 +126,12 @@ impl Inlining<'_> {
         let testing = "_root_.scala.compiletime.testing";
         let mut values = Vec::new();
         for e in errors.iter().rev() {
-            let offset = e.at.in_own_source().without_inlined_call().point();
-            if !e.at.is_in_other_source() || offset as usize > text.text.len() {
-                return Err((span, "typeCheckErrors of an error outside its code"));
+            let (line, column) = match e.at.is_in_other_source() {
+                true => code_line(&text, e.at),
+                false => self.host.source_line(e.at),
             }
-            let start = text.line_to_offset(text.offset_to_line(offset)) as usize;
-            let line = text.text[start..].lines().next().unwrap_or("").trim_end_matches([' ', '\n']);
-            let column = text.column(offset);
+            .ok_or((span, "typeCheckErrors of an error outside its code and the unit"))?;
+            let line = line.trim_end_matches([' ', '\n']);
             let (message, line) = (quoted(&e.message), quoted(line));
             let kind = match e.kind {
                 ErrorKind::Parser => "Parser",
@@ -163,6 +163,18 @@ impl Inlining<'_> {
             self.tpd.get_mut(t).tree = T::Ident { name };
         }
     }
+}
+
+/// The line of the code of `typeChecks`, `text`, that the point of `at` is in and the column of
+/// the point; `None` for a point past its end.
+fn code_line(text: &SourceFile, at: Span) -> Option<(String, usize)> {
+    let offset = at.in_own_source().without_inlined_call().point();
+    if offset as usize > text.text.len() {
+        return None;
+    }
+    let start = text.line_to_offset(text.offset_to_line(offset)) as usize;
+    let line = text.text[start..].lines().next().unwrap_or("");
+    Some((line.to_owned(), text.column(offset)))
 }
 
 /// `s` as a string literal.

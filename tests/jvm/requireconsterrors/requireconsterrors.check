@@ -1,5 +1,6 @@
 false
 List(expected a constant value but found: k)
+List((  scala.compiletime.requireConst(key),33))
 List(expected a constant value but found: k + "y")
 List((expected a constant value but found: k,44))
 true
