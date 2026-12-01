@@ -56,6 +56,9 @@ impl FnBuilder<'_, '_> {
                 let o = self.val(*obj)?;
                 self.is_instance(o, *ty)?
             }
+            Op::Arrayalloc { zone: Some(_), .. } => {
+                return Err("allocation in a zone is not supported yet".into());
+            }
             Op::Arrayalloc { ty, init, .. } => self.array_alloc(*ty, *init)?,
             Op::Arrayload { ty, arr, idx } => {
                 let t = self.ty(*ty)?;

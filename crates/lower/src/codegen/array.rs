@@ -73,7 +73,8 @@ impl Gen<'_, '_> {
                     };
                     let length = self.gen_expr(*length)?;
                     let saved = self.at_span(span);
-                    let v = self.emit(Op::Arrayalloc { ty: elem, init: length, zone: None });
+                    let zone = self.zone_of(app);
+                    let v = self.emit(Op::Arrayalloc { ty: elem, init: length, zone });
                     self.m.pos = saved;
                     return Ok(Some(v));
                 }

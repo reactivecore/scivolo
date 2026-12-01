@@ -33,11 +33,12 @@ test_dirs() {
         echo "$base/require-scala$v-jdk$n"
       done
     done
-  done | awk '!seen[$0]++' | while read -r d; do [ -d "$d" ] && [ "$d" != "$left_out" ] && echo "$d"; done
+  done | awk '!seen[$0]++' | while read -r d; do [ -d "$d" ] && echo "$d"; done
 }
-# Its SafeZone tests need nativelib's `scala-3.9+` SafeZone; the published nativelib jar, built
-# with Scala 3.3, holds the `scala-pre-3.9` stub without the `SafeZone` object.
-left_out=$tests/native/src/test/scala-3.9+
+# nativelib's `scala-3.9+` sources, which the SafeZone tests compile against: the published
+# nativelib jar, built with Scala 3.3, holds the `scala-pre-3.9` stub without the `SafeZone` object.
+# Compiled with the tests, their NIR is left out of the tests'.
+safe_zone=$root/ref/scala-native/nativelib/src/main/scala-3.9+
 
 rm -rf "$work/src" "$work/nir"
 mkdir -p "$work/src" "$work/nir"
@@ -48,6 +49,8 @@ if [ "${dirs[0]}" = all ]; then
     mkdir -p "$to"
     cp -R "$d/." "$to/"
   done
+  mkdir -p "$work/src/nativelib-scala-3.9+"
+  cp -R "$safe_zone/." "$work/src/nativelib-scala-3.9+/"
   cp "$tests"/native/src/test/resources/scala-native/*.c "$work/src/"
   # shellcheck disable=SC2086
   cc -shared -fPIC -w $undefined -o "$work/libsntest.$suffix" "$tests"/native/src/test/resources/scala-native/*.c
@@ -81,6 +84,7 @@ opts=(--power --native --native-version "$sn" -S "3.$scala_minor.0" --jvm "$jdk"
 scala-cli compile "${opts[@]}" src
 classes=$(find . -path '*/.scala-build/*/classes/main' -type d | head -1)
 (cd "$classes" && find . -name '*.nir' | cpio -pdm --quiet "$work/nir")
+(cd "$safe_zone" && find . -name '*.scala') | while read -r f; do rm -f "$work/nir/${f%.scala}"{,'$'*}.nir; done
 for jar in $(scala-cli compile "${opts[@]}" --print-class-path src | tr ':' '\n' | grep -E 'junit-runtime|test-interface'); do
   cp "$jar" "$root/ref/libs/"
 done

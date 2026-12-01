@@ -328,6 +328,18 @@ const CASES: &[(&str, &str)] = &[
         "import scala.scalanative.unsafe.*\nobject O { def f[T](using Tag[T]): Unit = stackalloc[T]() }",
         "`stackalloc` of a type whose layout is given by a `Tag`",
     ),
+    (
+        "package scala.scalanative.runtime\nimport scala.scalanative.memory.SafeZone\n\
+         object SafeZoneAllocator { def allocate[T](sz: SafeZone, obj: T): T = intrinsic }\nclass P\n\
+         object O { def f(z: SafeZone) = SafeZoneAllocator.allocate(z, new P: P) }",
+        "`SafeZoneAllocator.allocate` of an expression that is not `new`",
+    ),
+    (
+        "package scala.scalanative.runtime\nimport scala.scalanative.memory.SafeZone\n\
+         object SafeZoneAllocator { def allocate[T](sz: SafeZone, obj: T): T = intrinsic }\nclass P\n\
+         object O { def f(z: SafeZone, p: P) = SafeZoneAllocator.allocate(z, p) }",
+        "`SafeZoneAllocator.allocate` of an expression that is not `new`",
+    ),
 ];
 
 #[test]
