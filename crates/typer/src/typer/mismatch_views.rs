@@ -95,4 +95,32 @@ impl Typer<'_> {
                 || self.any_root_member(ctx, |t, d| t.may_view(d, q, goal))
         })
     }
+
+    /// Tells whether a script base class of a class of `widened` has two parents deriving from a
+    /// generic class of `pt` (of `T` for a `T?`), whose base type dotty may compute otherwise or
+    /// reject.
+    pub fn inherits_twice(&mut self, widened: TypeId, pt: TypeId) -> bool {
+        let pt = if let Type::Flexible(t) = *self.u.ty(pt) { t } else { pt };
+        let mut targets = Vec::new();
+        let known = !self.gadt.narrowing(self.u) && self.types().target_classes(pt, &mut targets);
+        let (Some(froms), true) = (self.found_classes(widened), known) else {
+            return true;
+        };
+        targets.retain(|&c| !self.u.type_params(c).is_empty());
+        for base in froms.into_iter().flat_map(|from| self.u.linearization(from)).collect::<Vec<_>>() {
+            if self.u.symbol(base).tree.is_some() {
+                continue;
+            }
+            let parents = self.u.parents(base);
+            for &to in &targets {
+                let deriving = parents
+                    .iter()
+                    .filter(|&&p| self.u.class_symbol(p).is_some_and(|c| self.u.derives_from(c, to)));
+                if deriving.count() > 1 {
+                    return true;
+                }
+            }
+        }
+        false
+    }
 }
