@@ -10,8 +10,9 @@ use tasty::tags::{OBJECT, TRAIT};
 use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
-    /// Where dotty's `showLocated` places a member of `owner`: ` in object O`, or nothing for a
-    /// top-level or local definition.
+    /// Where dotty's `showLocated` places a member of `owner`: ` in object O`, ` in package a.b`
+    /// for a member of a package object of `a.b`, or nothing for a top-level member of the root
+    /// or empty package or a local definition.
     pub fn location(&mut self, owner: SymbolId) -> Option<String> {
         let o = self.u.symbol(owner);
         let (name, kind, flags, parent) = (o.name.clone(), o.kind, o.flags, o.owner);
@@ -21,6 +22,12 @@ impl Typer<'_> {
                 let p = parent?;
                 match p == self.u.root() || self.u.symbol(p).name == nme::EMPTY_PACKAGE {
                     true => String::new(),
+                    false
+                        if self.u.symbol(p).kind == Kind::Package
+                            && !name.starts_with(nme::REPL_SESSION_LINE) =>
+                    {
+                        format!(" in package {}", self.u.full_name(p))
+                    }
                     false => return None,
                 }
             }

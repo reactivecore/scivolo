@@ -118,6 +118,11 @@ pub fn referenced_class(u: &mut Universe, t: TypeId) -> Option<SymbolId> {
     (u.symbol(s).kind == Kind::Class).then_some(s)
 }
 
+/// Tells whether class `c` is the module class of Scala.js's object `js.|` under Scala.js.
+pub fn is_pseudo_union_module(u: &mut Universe, c: SymbolId) -> bool {
+    u.scala_js && u.full_name(c).strip_suffix('$') == Some(PSEUDO_UNION)
+}
+
 /// `class[args]`.
 pub fn applied(u: &mut Universe, class: SymbolId, args: Vec<TypeId>) -> TypeId {
     let tycon = type_ref(u, class);

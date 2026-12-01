@@ -43,7 +43,7 @@ impl Typer<'_> {
         let c = self.searched_class(formal)?;
         let suppliers = self.suppliers(formal, c, ctx)?;
         match suppliers.found[..] {
-            [] => Some(true),
+            [] => Some(suppliers.bounded.is_empty()),
             [(s, true)] if self.negation_given(s, meth_tree.1, ctx) => Some(false),
             _ => None,
         }
@@ -65,20 +65,22 @@ impl Typer<'_> {
     }
 
     /// The one implicit that may supply `formal` where `unsuppliable` decides but one implicit of
-    /// `ctx` or of the implicit scope of `formal` may supply it.
+    /// `ctx` or of the implicit scope of `formal` may supply it, with whether it may only with type
+    /// arguments outside its bounds (`Suppliers::bounded`).
     pub fn sole_supplier(
         &mut self,
         formal: TypeId,
         meth_tree: (Option<SymbolId>, TNodeId),
         ctx: Ctx,
-    ) -> Option<SymbolId> {
+    ) -> Option<(SymbolId, bool)> {
         if !self.searched_for_unsupplied(formal, meth_tree, ctx) {
             return None;
         }
         let c = self.searched_class(formal)?;
         let suppliers = self.suppliers(formal, c, ctx)?;
-        match suppliers.found[..] {
-            [(s, true)] if !suppliers.convertible => Some(s),
+        match (&suppliers.found[..], &suppliers.bounded[..]) {
+            (&[(s, true)], []) if !suppliers.convertible => Some((s, false)),
+            (&[], &[s]) if !suppliers.convertible => Some((s, true)),
             _ => None,
         }
     }
@@ -156,7 +158,8 @@ impl Typer<'_> {
     /// Whether no implicit may supply `formal` of class `c` searched in `ctx` and no implicit of
     /// `ctx` may be converted to it.
     fn no_implicit_supplies(&mut self, formal: TypeId, c: SymbolId, ctx: Ctx) -> bool {
-        self.suppliers(formal, c, ctx).is_some_and(|s| s.found.is_empty() && !s.convertible)
+        self.suppliers(formal, c, ctx)
+            .is_some_and(|s| s.found.is_empty() && s.bounded.is_empty() && !s.convertible)
     }
 
     /// Whether extension method `m`, applied in `tree` to its receiver, is a call that no implicit
