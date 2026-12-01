@@ -332,7 +332,8 @@ struct Compiled {
 
 /// Describes how program `name` differs from dotty's: its IR and its library's, and, with
 /// `linker`, how it runs under node when it runs alone. A program with a library is compiled
-/// against dotty's TASTy of it and linked with ours.
+/// against dotty's TASTy of it, linked with our IR of it, and compiled against our TASTy of it to
+/// the same IR.
 fn program_differences(name: &str, linker: Option<&Linker>) -> Compiled {
     let refused = |e| Compiled { differences: vec![format!("{name}: refused: {e}")], together: None };
     let cp = classpath(name);
@@ -341,12 +342,21 @@ fn program_differences(name: &str, linker: Option<&Linker>) -> Compiled {
         Err(e) => return refused(e),
     };
     let lib_tasty = library.as_ref().map(|_| root().join("tests/js").join(name).join(LIB_TASTY));
-    let out = match compile(&sources(name), name, &[cp, lib_tasty.into_iter().collect()].concat()) {
+    let out = match compile(&sources(name), name, &[cp.clone(), lib_tasty.into_iter().collect()].concat()) {
         Ok(out) => out,
         Err(e) => return refused(e),
     };
     let outs: Vec<&Path> = std::iter::once(out.as_path()).chain(library.as_deref()).collect();
-    let ir = ir_difference(name, &outs);
+    let mut ir: Vec<String> = ir_difference(name, &outs).into_iter().collect();
+    if let Some(lib) = &library {
+        let against_ours = format!("{name}-{LIB}-tasty");
+        match compile(&sources(name), &against_ours, &[cp, vec![lib.clone()]].concat()) {
+            Ok(out) => {
+                ir.extend(ir_difference(name, &[&out, lib]).map(|d| format!("against our TASTy: {d}")))
+            }
+            Err(e) => ir.push(format!("{name}: refused against our TASTy: {e}")),
+        }
+    }
     if !runs_alone(name) {
         let main = main_class(&out);
         let no_main = main.is_none().then(|| format!("{name}: no main method"));

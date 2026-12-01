@@ -8,15 +8,23 @@ use crate::sbt::{Dependencies, ExtractApi, ExtractDependencies};
 use crate::tpd::TNodeId;
 use crate::{Fallback, Typed, Units};
 use syntax::ast::Span;
-use syntax::diag::{Diagnostic, Level};
+use syntax::diag::{Diagnostic, Diagnostics, Level};
 
-/// Adds the synthetic members of the classes of typed unit `root`, its files starting at the
-/// offsets given but the first and typed under the settings given (dotty's `SyntheticMembers` as
-/// PostTyper runs it), or why it cannot.
-pub type SyntheticMembers = fn(Lent<'_>, TNodeId, UnitFiles<'_>) -> Result<(), (Span, String)>;
+/// Adds the synthetic members of the classes of typed unit `root` of files `UnitFiles` (dotty's
+/// `SyntheticMembers` as PostTyper runs it), on Scala.js also the exporters of `PrepJSInterop`
+/// with the diagnostics of their exports; or why it cannot.
+pub type SyntheticMembers =
+    fn(Lent<'_>, TNodeId, UnitFiles<'_>) -> Result<Option<Diagnostics>, (Span, String)>;
 
-/// The files of a unit: the offsets they start at but the first, and their settings in order.
-pub type UnitFiles<'a> = (&'a [syntax::source::Offset], &'a [syntax::config::Config]);
+/// The files of a unit.
+pub struct UnitFiles<'a> {
+    /// The offsets they start at, but the first.
+    pub starts: &'a [syntax::source::Offset],
+    /// Their settings, in order.
+    pub cfgs: &'a [syntax::config::Config],
+    /// Their sources at their offsets, if the unit is pickled.
+    pub sources: &'a [(syntax::source::SourceFile, syntax::source::Offset)],
+}
 
 /// Wraps typed source files `files` in a package clause of the root package.
 pub fn root_package(typer: &mut Typer, files: &[TNodeId]) -> TNodeId {
@@ -35,6 +43,7 @@ impl Units {
     /// refusal in no file.
     pub fn finish(&mut self, mut typer: Typer, typed: TNodeId, files: &[TNodeId]) -> Result<Typed, Fallback> {
         let mut pickles = Vec::new();
+        self.export_diags = None;
         typer.report_cyclic_base_type(Span::NONE);
         self.note(&mut typer);
         typer.typed_annotations();
@@ -97,7 +106,8 @@ impl Units {
         }
         let late_refusal = typer.late_refusals.take().and_then(|late| late.into_iter().next());
         let dependencies = expanded.unwrap_or_default();
-        Ok(Typed { tpd: typer.tpd, root: typed, diags, pickles, dependencies, late_refusal })
+        let export_diags = self.export_diags.take();
+        Ok(Typed { tpd: typer.tpd, root: typed, diags, pickles, dependencies, late_refusal, export_diags })
     }
 
     /// Flattens the spreads of the files `at.1` of unit `at.0` not refused, adds their synthetic
@@ -121,10 +131,14 @@ impl Units {
         }
         if let Some(root) = self.kept_root(typer, typed, files) {
             let lent = (&mut *typer.u, &mut typer.tpd, &mut *typer.names, &mut *typer.fresh);
-            let files = (&typer.file_starts[..], &typer.file_cfgs[..]);
-            if let Err((at, what)) = self.synthetic_members.map_or(Ok(()), |add| add(lent, root, files)) {
-                typer.unsupported_at(at, &what);
-                self.note(typer);
+            let sources = self.tasty_sources.as_deref().unwrap_or_default();
+            let files = UnitFiles { starts: &typer.file_starts, cfgs: &typer.file_cfgs, sources };
+            match self.synthetic_members.map_or(Ok(None), |add| add(lent, root, files)) {
+                Ok(diags) => self.export_diags = diags,
+                Err((at, what)) => {
+                    typer.unsupported_at(at, &what);
+                    self.note(typer);
+                }
             }
         }
         let mut apis = Vec::new();
