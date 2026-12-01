@@ -5,7 +5,7 @@ use crate::{Lower, Result};
 use rustc_hash::FxHashSet;
 use std::ops::ControlFlow;
 use syntax::ast::constant::Constant;
-use tasty::SymbolId;
+use tasty::{SymbolId, Universe};
 use typer::tpd::{self, Leave, TNodeId, Tpd, Tree, Visit, Walk, traverse, traverse_up};
 
 impl AsRef<Tpd> for Lower<'_> {
@@ -184,12 +184,12 @@ pub fn is_type_tree(l: &Lower, t: TNodeId) -> bool {
 }
 
 /// Whether `a` and `b` are the same identifiers, selections, literals, applications or type
-/// applications (dotty's `===`).
-pub fn same(tpd: &Tpd, a: TNodeId, b: TNodeId) -> bool {
+/// applications, type arguments of the same types (dotty's `===`).
+pub fn same(tpd: &Tpd, u: &mut Universe, a: TNodeId, b: TNodeId) -> bool {
     match (tpd.tree(a), tpd.tree(b)) {
         (Tree::Ident { .. }, Tree::Ident { .. }) => tpd.sym(a) == tpd.sym(b),
         (&Tree::Select { qualifier: q1, .. }, &Tree::Select { qualifier: q2, .. }) => {
-            tpd.sym(a) == tpd.sym(b) && same(tpd, q1, q2)
+            tpd.sym(a) == tpd.sym(b) && same(tpd, u, q1, q2)
         }
         (Tree::Literal { value: c1 }, Tree::Literal { value: c2 }) => match (c1, c2) {
             (Constant::Double(x), Constant::Double(y)) => x.to_bits() == y.to_bits(),
@@ -198,13 +198,18 @@ pub fn same(tpd: &Tpd, a: TNodeId, b: TNodeId) -> bool {
         },
         (&Tree::Apply { fun: f1, args: a1 }, &Tree::Apply { fun: f2, args: a2 }) => {
             let (a1, a2) = (tpd.items(a1), tpd.items(a2));
-            same(tpd, f1, f2) && a1.len() == a2.len() && a1.iter().zip(a2).all(|(&x, &y)| same(tpd, x, y))
+            same(tpd, u, f1, f2)
+                && a1.len() == a2.len()
+                && a1.iter().zip(a2).all(|(&x, &y)| same(tpd, u, x, y))
         }
         (&Tree::TypeApply { fun: f1, args: a1 }, &Tree::TypeApply { fun: f2, args: a2 }) => {
             let (a1, a2) = (tpd.items(a1), tpd.items(a2));
-            same(tpd, f1, f2)
+            same(tpd, u, f1, f2)
                 && a1.len() == a2.len()
-                && a1.iter().zip(a2).all(|(&x, &y)| tpd.tpe(x) == tpd.tpe(y))
+                && a1.iter().zip(a2).all(|(&x, &y)| {
+                    let (x, y) = (tpd.tpe(x), tpd.tpe(y));
+                    x == y || u.is_subtype(x, y) && u.is_subtype(y, x)
+                })
         }
         _ => false,
     }

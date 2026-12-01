@@ -223,6 +223,18 @@ fn has_run(ops: &[&str], run: &[&str]) -> bool {
     ops.windows(run.len()).any(|w| w == run)
 }
 
+/// A cast a type pattern and an extractor pattern of later cases share is one local, as dotty's
+/// `mergeTests` merges bindings of casts to the same type however its prefix is written.
+#[test]
+fn casts_of_merged_type_tests_are_shared() {
+    let out = compile("tuplecasts");
+    let Some(text) = javap(&out, "tuplecasts$") else { return };
+    let merge = &text[text.find(" merge(TcRes").unwrap_or_else(|| panic!("{text}"))..];
+    let merge = &merge[..merge.find("\n\n").unwrap_or(merge.len())];
+    let casts = merge.lines().filter(|l| l.contains("checkcast") && l.ends_with("// class TcErr")).count();
+    assert_eq!(casts, 3, "{merge}");
+}
+
 /// As dotty compiling the library with the source: the forwarder of a bridge overriding a library
 /// class's bridge, without a signature; a library class's bridge not forwarded where a member it
 /// overrides is, mixed in or not; the `@throws` of a library method a bridge overrides.
