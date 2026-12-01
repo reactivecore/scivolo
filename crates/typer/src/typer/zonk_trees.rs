@@ -7,7 +7,7 @@ use tasty::{Kind, SymbolId};
 impl Typer<'_> {
     /// Makes the types of all trees, and of closures' and signature polymorphic instances'
     /// symbols, fully defined; `Err` with the refusals by the span of the tree or closure they lie
-    /// in, none if a local symbol escaped into the bound of a type variable.
+    /// in, without a span if a local symbol escaped into the bound of a type variable.
     pub fn zonk_trees(&mut self) -> Result<(), Vec<(Span, &'static str)>> {
         let mut refused = Vec::new();
         let spans = self.closure_spans();
