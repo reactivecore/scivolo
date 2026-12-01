@@ -695,24 +695,33 @@ scalajs_version := "1.23.0"
 scalajs_cli_version := "1.22.0"
 
 # Compile a Scala file, or the Scala files of a directory, with dotty for Scala.js into
-# tmp/js/<file or directory name>/ref, its source URIs relative to the repository, as scivolo-js
-# writes them.
-js-fixture file:
-    n=$(basename {{ file }} .scala); rm -rf tmp/js/$n/ref; \
+# tmp/js/<out, else the file or directory name>/ref, against the class path directory `cp` if
+# given, its source URIs relative to the repository, as scivolo-js writes them.
+js-fixture file cp="" out="":
+    n={{ if out == "" { file_stem(file) } else { out } }}; rm -rf tmp/js/$n/ref; \
     scala-cli --power compile -S 3.9.0 --js --js-version {{ scalajs_version }} \
         --js-cli-version {{ scalajs_cli_version }} --server=false --quiet \
         --workspace tmp/js/$n/ws -O -scalajs-mapSourceURI:file://{{ justfile_directory() }}/ \
-        -d tmp/js/$n/ref {{ file }}
+        {{ if cp == "" { "" } else { "--jar " + cp } }} -d tmp/js/$n/ref {{ file }}
 
 # Copy js-fixture's .sjsir files of the program tests/js/`name` (its Scala files), else
-# tests/jvm/`name`, into tests/js/`name`/sjsir, the bytes the tests expect of scivolo-js.
+# tests/jvm/`name`, into tests/js/`name`/sjsir, the bytes the tests expect of scivolo-js. A
+# program with a library in tests/js/`name`/lib is compiled against dotty's output of it, whose
+# .sjsir files go to sjsir too and whose TASTy goes to tests/js/`name`/tasty.
 js-expect name:
     #!/usr/bin/env bash
     set -euo pipefail
     src=tests/js/{{ name }}
     ls "$src"/*.scala >/dev/null 2>&1 || src=tests/jvm/{{ name }}
-    just js-fixture "$src"
-    rm -rf tests/js/{{ name }}/sjsir
+    rm -rf tests/js/{{ name }}/sjsir tests/js/{{ name }}/tasty
+    if [ -d "$src/lib" ]; then
+        just js-fixture "$src/lib" "" {{ name }}-lib
+        just js-fixture "$(ls "$src"/*.scala | tr '\n' ' ')" tmp/js/{{ name }}-lib/ref {{ name }}
+        rsync -a -m --include='*/' --include='*.sjsir' --exclude='*' tmp/js/{{ name }}-lib/ref/ tests/js/{{ name }}/sjsir/
+        rsync -a -m --include='*/' --include='*.tasty' --exclude='*' tmp/js/{{ name }}-lib/ref/ tests/js/{{ name }}/tasty/
+    else
+        just js-fixture "$src"
+    fi
     rsync -a -m --include='*/' --include='*.sjsir' --exclude='*' tmp/js/{{ name }}/ref/ tests/js/{{ name }}/sjsir/
 
 # Compile a Scala file, or the Scala files of a directory, with scivolo-js into
