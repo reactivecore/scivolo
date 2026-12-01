@@ -149,6 +149,7 @@ ops! {
     "treeKind" => tree_kind(t: Tree) -> i32;
     "tree" => shape(t: Tree) -> Answer;
     "showTree" => show_tree(t: Tree) -> Fallible<Printed>;
+    "showTreeShort" => show_tree_short(t: Tree) -> Fallible<Printed>;
     "showTreeAnsi" => show_tree_ansi(t: Tree) -> Fallible<Printed>;
     "showStructure" => show_structure(t: Tree) -> Fallible<Printed>;
     "treeSymbol" => tree_symbol(t: Tree) -> Fallible<Option<SymbolId>>;

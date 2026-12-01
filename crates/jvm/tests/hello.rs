@@ -48,6 +48,12 @@ fn type_check_errors_give_macros_dotty_s_list_tree() {
     runs_on_the_jvm("typecheckerrorslist", "typecheckerrorslist");
 }
 
+/// `Printer.TreeShortCode` shows types without their prefixes, `TreeCode` with them.
+#[test]
+fn tree_short_code_shows_types_without_prefixes() {
+    runs_on_the_jvm("treeshortcode", "treeshortcode");
+}
+
 /// A scivolo-jvm command that finds no library jar but those copied from `jars` into
 /// tmp/jvm-test/`name`-libs.
 fn only_with(name: &str, jars: &[PathBuf]) -> Command {
