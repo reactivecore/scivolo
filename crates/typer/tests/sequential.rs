@@ -134,6 +134,14 @@ fn explicit_nulls_end_with_their_unit() {
 }
 
 #[test]
+fn a_char_argument_to_a_java_string_method_tries_the_extension_under_explicit_nulls() {
+    let Some(mut u) = universe() else { return };
+    let mut units = Units::default();
+    let text = "object E { def n(c: Class[?]) = c.getName.split('.').last }";
+    assert_eq!(type_unit_with(&mut u, &mut units, ("e.scala", text), &["-Yexplicit-nulls"]), Ok(()));
+}
+
+#[test]
 fn flow_typed_variables_in_by_name_arguments() {
     let Some(mut u) = universe() else { return };
     let mut units = Units::default();
