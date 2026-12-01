@@ -175,6 +175,14 @@ impl Cmp<'_> {
                     }
                     return Some(Pattern::AbstractTypeConstructor { tycon, sym: s, args: pats });
                 }
+                if let Meaning::Alias(alias) = named.meaning
+                    && let Some(l) = self.u.lambda(alias)
+                    && l.params.len() == 1
+                    && matches!(self.u.ty(l.result), Type::Refined(..))
+                {
+                    let applied = self.apply(alias, &args);
+                    return self.spec_pattern(applied, variance, captures, unaccounted);
+                }
                 None
             }
             Type::Refined(parent, name, info) if variance == 1 => {

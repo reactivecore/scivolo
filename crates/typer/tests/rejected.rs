@@ -1214,6 +1214,23 @@ object Test:
 }
 
 #[test]
+fn match_type_patterns_of_aliases_of_refinements_reduce() {
+    let aux = "abstract class Key { type Protocol }
+final class Ref[-T](val name: String)
+object Platform {
+  type Aux[P] = Key { type Protocol = P }
+  type Service[K <: Aux[_]] = K match {
+    case Aux[t] => Ref[t]
+  }
+}
+object M {
+  def ref[K0 <: Key](key: K0)(r: Ref[key.Protocol]): Platform.Service[key.type] = r
+}
+";
+    check(&[], &[aux]);
+}
+
+#[test]
 fn match_type_patterns_bind_only_lower_case_type_arguments() {
     let refinement = "abstract class Key { type Protocol }
 final class Ref[-T](val name: String)
