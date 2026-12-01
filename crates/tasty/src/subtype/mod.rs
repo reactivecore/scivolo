@@ -167,8 +167,11 @@ impl Universe {
 
 /// How deep a comparison recurses before it watches for a pair it is already comparing.
 const WATCH_DEPTH: u32 = 32;
-/// How deep a comparison recurses at most; deeper comparisons fail.
+/// How deep a comparison recurses at most; a deeper one fails and sets
+/// `Universe::subtypes_exhausted`.
 const MAX_DEPTH: u32 = 256;
+/// The refusal of a unit with a comparison nested deeper than `MAX_DEPTH`.
+pub const SUBTYPES_TOO_DEEP: &str = "a subtype check nested over its depth budget";
 
 /// A comparison in progress.
 pub struct Cmp<'a> {
@@ -253,6 +256,7 @@ impl<'a> Cmp<'a> {
             return true;
         }
         if self.depth >= MAX_DEPTH {
+            self.u.subtypes_exhausted = true;
             return false;
         }
         let watched = self.depth >= WATCH_DEPTH;

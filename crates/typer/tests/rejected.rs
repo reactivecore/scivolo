@@ -709,6 +709,24 @@ def test = A().eat(food.self)
 }
 
 #[test]
+fn subtype_checks_over_the_depth_budget_are_refused() {
+    let program = "class L[+A]
+type A1[X] = L[L[L[L[L[L[L[L[L[L[X]]]]]]]]]]
+type A2[X] = A1[A1[A1[A1[A1[A1[A1[A1[A1[A1[X]]]]]]]]]]
+type A3[X] = A2[A2[A2[X]]]
+type B1[X] = L[L[L[L[L[L[L[L[L[L[X]]]]]]]]]]
+type B2[X] = B1[B1[B1[B1[B1[B1[B1[B1[B1[B1[X]]]]]]]]]]
+type B3[X] = B2[B2[B2[X]]]
+def g(x: A3[Int]): B3[AnyVal] = x
+";
+    let Some(Err(Fallback::Unsupported { what, .. })) = typed_by(program, Units::default()) else {
+        assert!(universe().is_none(), "not refused");
+        return;
+    };
+    assert_eq!(what, tasty::SUBTYPES_TOO_DEEP);
+}
+
+#[test]
 fn alternatives_narrowing_a_method_type_parameter_unrelatedly_keep_no_gadt_bound() {
     let program = "trait A
 trait B extends A

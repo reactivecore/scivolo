@@ -121,6 +121,7 @@ impl Universe {
             reductions_exhausted: false,
             alias_depth: 0,
             aliases_exhausted: false,
+            subtypes_exhausted: false,
             match_type_rules: crate::MatchTypeRules::Spec,
             distributes_and: true,
             keeps_captures: false,

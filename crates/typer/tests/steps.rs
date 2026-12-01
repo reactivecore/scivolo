@@ -75,6 +75,25 @@ fn nested_single_method_calls_failing_before_a_qualifier_view() {
     assert!(sixteen < 3 * eight, "took {eight} steps at depth 8, {sixteen} at depth 16");
 }
 
+/// Aliases of a covariant class nested 200 levels deep, compared by their arguments within a time
+/// budget.
+#[test]
+fn deeply_nested_aliases_of_a_covariant_class() {
+    let text = "class L[+A]
+type A1[X] = L[L[L[L[L[L[L[L[L[L[X]]]]]]]]]]
+type A2[X] = A1[A1[A1[A1[A1[A1[A1[A1[A1[A1[X]]]]]]]]]]
+type A3[X] = A2[A2[X]]
+def f(x: A3[AnyVal]): String = \"deep\"
+def f(x: Any): String = \"any\"
+def test =
+  val v: A3[Int] = new L
+  f(v)
+";
+    let start = std::time::Instant::now();
+    let Some(_) = steps(text) else { return };
+    assert!(start.elapsed().as_secs() < 10, "took {:?}", start.elapsed());
+}
+
 /// A parameter typed by a union of a type parameter and 24 case classes and objects, erased
 /// within a time budget.
 #[test]

@@ -25,7 +25,7 @@ pub mod write;
 pub use erasure::{ARRAY_OF_ITSELF, Erased, PRIMITIVE_VALUE_CLASSES};
 pub use gadt::{Entry as GadtEntry, GadtChanges, GadtConstraint, Registered, Unification};
 pub use positions::{TastySpan, decode_positions, line_sizes};
-pub use subtype::{Changes, Mark, MatchTypeRules, NoVars, NullMode, StuckCase, TypeVars};
+pub use subtype::{Changes, Mark, MatchTypeRules, NoVars, NullMode, SUBTYPES_TOO_DEEP, StuckCase, TypeVars};
 pub use symbols::{
     ANY, BodyInfo, ClassOrigin, Defn, Error as LoadError, FileId, Flags, JavaSources, Kind,
     MAX_IMPLEMENTED_ARITY, NOTHING, PACKAGE_TABLE, Retention, SYMBOL_TABLE_VERSION, SourceAnnotation,

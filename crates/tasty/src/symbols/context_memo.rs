@@ -59,7 +59,8 @@ struct MemoEffects {
 /// Runs `compute` for `key`, or gets what it gave for `key` in the same context, kept in the
 /// memo `memo` selects. A result is kept when computing it left the context as it was, made no
 /// binder, skolem or opaque lift, took no match type reduction and cut no base type short, no
-/// refused reduction or alias is recorded (`reductions_exhausted`, `aliases_exhausted`) and no GADT bound is narrowed (dotty's
+/// refused reduction, alias or comparison is recorded (`reductions_exhausted`, `aliases_exhausted`,
+/// `subtypes_exhausted`) and no GADT bound is narrowed (dotty's
 /// `baseTypeOf` skipping `record` while `gadt.isNarrowing`); none is kept or used while a
 /// resolution or a reduction is in progress. A result whose computation asked for the comparison
 /// owner (`read_comparison_owner`) is used only under the same owner, the others under any.
@@ -85,7 +86,8 @@ pub fn remembered<K: Hash + Eq + Clone, V: Clone>(
 
     let (before, reads) = (effects(u), u.owner_reads);
     let value = compute(u);
-    if effects(u) == before && !u.reductions_exhausted && !u.aliases_exhausted && !u.gadt.is_narrowing() {
+    let exhausted = u.reductions_exhausted || u.aliases_exhausted || u.subtypes_exhausted;
+    if effects(u) == before && !exhausted && !u.gadt.is_narrowing() {
         let by_owner = (u.owner_reads != reads).then_some(owner);
         let m = memo(u);
         if m.context != Some(context) {

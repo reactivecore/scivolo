@@ -111,7 +111,10 @@ impl Cmp<'_> {
                         (is_class(self, n1.sym) || is_class(self, n2.sym)) && by_gadt != Some(false);
                     let alias = matches!(n1.meaning, Meaning::Alias(_)) && by_gadt.is_none();
                     return match (alias && n1.sym.is_some_and(|s| !self.u.symbol(s).is_opaque()), injective) {
-                        (true, _) => self.same_alias_args(widened, (tycon2, args2), (&args1, variances)),
+                        (true, _) => {
+                            let variances = self.u.tycon_variances(tycon2, args2.len());
+                            self.same_alias_args(widened, (tycon2, args2), (&args1, &variances))
+                        }
                         (_, true) => self.sub_args(&args1, args2, variances, &tparams),
                         _ => self.in_frozen_gadt(|c| c.sub_args(&args1, args2, variances, &tparams)),
                     };
