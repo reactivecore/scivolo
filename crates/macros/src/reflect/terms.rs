@@ -38,8 +38,7 @@ impl Host {
 
     pub fn is_expr_of(&mut self, t: TNodeId, of: TypeId) -> Fallible<bool> {
         let tpe = self.tpd.get(t).tpe.ok_or("isExprOf of a tree without a type")?;
-        let holds = self.u.is_subtype_in(tpe, of, &mut tasty::NoVars);
-        self.decided(holds, [tpe, of])
+        self.is_subtype(tpe, of)
     }
 
     pub fn type_tree(&mut self, t: TypeId) -> TNodeId {

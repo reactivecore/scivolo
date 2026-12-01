@@ -41,6 +41,13 @@ fn type_check_errors_of_called_missing_names_give_dotty_s_hints() {
     runs_on_the_jvm("calledtypecheckerrors", "p.Test");
 }
 
+/// A macro sees `typeCheckErrors`'s result as dotty's `List.apply[Error](errors*)`, its argument
+/// a `Seq[Error]`, as ScalaTest's `assertCompiles` matches it.
+#[test]
+fn type_check_errors_give_macros_dotty_s_list_tree() {
+    runs_on_the_jvm("typecheckerrorslist", "typecheckerrorslist");
+}
+
 /// A scivolo-jvm command that finds no library jar but those copied from `jars` into
 /// tmp/jvm-test/`name`-libs.
 fn only_with(name: &str, jars: &[PathBuf]) -> Command {
