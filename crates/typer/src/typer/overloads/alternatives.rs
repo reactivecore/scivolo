@@ -6,11 +6,12 @@
 
 use super::applies::ApplyMember;
 use super::mapped::leading_implicit;
+use super::result_applies::result_applies;
 use super::{NO_SIZE, Resolution, Unchosen, VALUE_APPLY};
 use crate::typer::{Pt, Typer};
 use names::nme;
 use tasty::tags::EXTENSION;
-use tasty::{Kind, SymbolId, Type, TypeId};
+use tasty::{Kind, SymbolId, TypeId};
 
 /// Why a method among parameterless alternatives whose results have `apply` methods, as
 /// `def f(x: Int)` beside `def f: Int => Int`, is not resolved.
@@ -107,7 +108,10 @@ impl Resolution {
         t.untuple_unless_unary(proto, &methods)?;
         let n = t.protos[proto].args.len();
         let (fitting, applies) = by_size(t, &methods, n)?;
-        if !applies.is_empty() && values.is_empty() && self.shapes_exclude(t, &fitting, proto)? {
+        if !applies.is_empty()
+            && values.is_empty()
+            && (self.shapes_exclude(t, &fitting, proto)? || self.applies_alone(t, &fitting, &applies, proto))
+        {
             return self.result_apply_alternative(t, &methods, proto);
         }
         let chosen = match fitting.as_slice() {
@@ -166,26 +170,6 @@ fn by_size(
         }
     }
     Ok((fitting, applies))
-}
-
-/// Finds the `apply` members of the result of parameterless method type `info` whose first
-/// clause may take `n` arguments.
-pub fn result_applies(t: &mut Typer, info: TypeId, n: usize) -> Vec<ApplyMember> {
-    let value = match *t.u.ty(info) {
-        Type::Poly { result, .. } | Type::ByName(result) => result,
-        _ => info,
-    };
-    let mut applies = Vec::new();
-    for apply in t.type_members(value, nme::APPLY) {
-        t.complete(apply);
-        let apply_info = t.u.info(apply);
-        if let Some((_, aps)) = t.u.param_clauses(apply_info).into_iter().next()
-            && size_fits(t, apply, &aps, n)
-        {
-            applies.push(ApplyMember { apply, value, info });
-        }
-    }
-    applies
 }
 
 /// Checks whether method `s` of first-clause parameter types `ps` may take `n` arguments,

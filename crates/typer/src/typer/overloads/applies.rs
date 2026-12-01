@@ -78,6 +78,33 @@ impl Resolution {
         })
     }
 
+    /// Checks whether none of `methods` applies to the arguments of `proto` and an `apply` member
+    /// of `applies` does, as `def f: List[Byte] => List[Byte]` beside `def f(b: Array[Byte])` for
+    /// `f(list)`, so that dotty's `resolveOverloaded` keeps only that `apply`; false beside
+    /// polymorphic alternatives with `apply` members.
+    pub fn applies_alone(
+        self,
+        t: &mut Typer,
+        methods: &[SymbolId],
+        applies: &[ApplyMember],
+        proto: usize,
+    ) -> bool {
+        if methods.is_empty() || applies.iter().any(|a| t.u.poly(a.info).is_some()) {
+            return false;
+        }
+        let Ok(arg_types) = self.proto_arg_types(t, proto, methods) else { return false };
+        let ctx = t.protos[proto].ctx;
+        let cap = ArgMatch::CompatibleCap;
+        let inapplicable = methods.iter().all(|&m| {
+            applicable_to_proto(t, m, self.prefix, (proto, &arg_types), false, cap, ctx) == Some(false)
+        });
+        inapplicable
+            && applies.iter().any(|a| {
+                applicable_to_proto(t, a.apply, Some(a.value), (proto, &arg_types), false, cap, ctx)
+                    == Some(true)
+            })
+    }
+
     /// Checks whether the `apply` of `member` takes the parameter types of method `m`, its further
     /// parameters by default (dotty's `isAsSpecific(m, apply)`); a type parameter of the
     /// alternative bounded by `Any` takes any type, any other part of its parameters none.

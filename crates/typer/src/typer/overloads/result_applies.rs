@@ -3,11 +3,33 @@
 //! A parameterless alternative applied through the `apply` members of its result, when no method
 //! takes the arguments (dotty's `applyMembers` and `retract` in `resolveOverloaded`).
 
-use super::alternatives::{RESULT_APPLY, result_applies};
+use super::alternatives::{RESULT_APPLY, size_fits};
+use super::applies::ApplyMember;
 use super::poly_instances::mapped_info;
 use super::{Resolution, Unchosen};
 use crate::typer::Typer;
-use tasty::SymbolId;
+use names::nme;
+use tasty::{SymbolId, Type, TypeId};
+
+/// Finds the `apply` members of the result of parameterless method type `info` whose first
+/// clause may take `n` arguments.
+pub fn result_applies(t: &mut Typer, info: TypeId, n: usize) -> Vec<ApplyMember> {
+    let value = match *t.u.ty(info) {
+        Type::Poly { result, .. } | Type::ByName(result) => result,
+        _ => info,
+    };
+    let mut applies = Vec::new();
+    for apply in t.type_members(value, nme::APPLY) {
+        t.complete(apply);
+        let apply_info = t.u.info(apply);
+        if let Some((_, aps)) = t.u.param_clauses(apply_info).into_iter().next()
+            && size_fits(t, apply, &aps, n)
+        {
+            applies.push(ApplyMember { apply, value, info });
+        }
+    }
+    applies
+}
 
 impl Resolution {
     /// Chooses the parameterless method of `methods` whose result has `apply` members taking as
