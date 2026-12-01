@@ -143,12 +143,14 @@ fn reports_the_warnings_of_the_parser() {
 fn reports_unchecked_type_tests_unless_unchecked() {
     let tests = "object W:\n  def quiet[T](x: Any): Option[T] = x match\n    case v: T @unchecked => Some(v)\n    \
                  case _ => None\n  def warned[T](x: Any): Option[T] = x match\n    case v: T => Some(v)\n    \
-                 case _ => None\n";
+                 case _ => None\n  def either[T, U](x: Any): Int = x match\n    case _: ((T @unchecked) | U) => 1\n    \
+                 case _ => 0\n  def both[T, U](x: Any): Int = x match\n    case _: ((T @unchecked) & U) => 1\n    \
+                 case _ => 0\n";
     let (run, records, _, _) = report("unchecked", &[], &[("W.scala", tests)]);
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
     let problems: Vec<[&str; 2]> =
         records.iter().filter(|r| r[0] == "problem").map(|r| [r[1].as_str(), r[3].as_str()]).collect();
-    assert_eq!(problems, [["warning", "6"]], "{records:?}");
+    assert_eq!(problems, [["warning", "6"], ["warning", "12"]], "{records:?}");
 }
 
 #[test]
