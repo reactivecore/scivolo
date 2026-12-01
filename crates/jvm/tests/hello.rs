@@ -1403,3 +1403,19 @@ fn members_of_javalib_classes_an_older_jdk_lacks_are_not_found() {
                 object First:\n  def f = new java.util.ArrayList[Int]().getFirst()\n";
     refuses("javaoutputversiongetfirst", code, "member not found");
 }
+
+#[test]
+fn java_output_version_sets_the_release_of_javac() {
+    if java_release().is_none_or(|r| r < 18) || Command::new("javac").arg("--version").output().is_err() {
+        return eprintln!("no java of release 18 or later and javac on the PATH: skipped");
+    }
+    let java = "package jr;\npublic class J { public static int one() { return 1; } }\n";
+    let scala = "//> using options -java-output-version 17\npackage jr\nobject UseJ { def f = J.one() }\n";
+    let sources = written("javacrelease-src", &[("J.java", java), ("UseJ.scala", scala)]);
+    let (out, compiled) = compile_all("javacrelease", &sources);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    for class in ["jr/J.class", "jr/UseJ.class"] {
+        let bytes = std::fs::read(out.join(class)).expect(class);
+        assert_eq!(u16::from_be_bytes([bytes[6], bytes[7]]), 61, "{class}");
+    }
+}

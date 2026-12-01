@@ -40,20 +40,24 @@ pub fn check_clashes<'a>(
 
 /// Compiles Java sources `files` with javac against the output `out` and the jars `classpath`:
 /// into `out` if it is a directory; for a jar into a directory beside it, whose class files are
-/// returned (path from the root and bytes) and the directory removed. Without javac on the PATH
-/// nothing is compiled, with a warning, as dotty only reads Java sources. The refusal of a
-/// failing javac.
+/// returned (path from the root and bytes) and the directory removed; for Java release `release`
+/// if given (`-java-output-version`). Without javac on the PATH nothing is compiled, with a
+/// warning, as dotty only reads Java sources. The refusal of a failing javac.
 pub fn compile(
     files: &[&String],
     out: &Path,
-    classpath: &[PathBuf],
+    (classpath, release): (&[PathBuf], Option<u16>),
 ) -> Result<Vec<(String, Vec<u8>)>, String> {
     let jar = out.extension().is_some_and(|e| e == "jar");
     let dir = if jar { out.with_extension(JAVAC_DIR) } else { out.to_path_buf() };
     let classpath = std::iter::once(out.to_path_buf()).chain(classpath.iter().cloned());
     let classpath = std::env::join_paths(classpath).map_err(|e| format!("the classpath: {e}"))?;
     let mut javac = Command::new("javac");
-    javac.args(["-encoding", "UTF-8", "-d"]).arg(&dir).arg("-cp").arg(classpath).args(files);
+    javac.args(["-encoding", "UTF-8", "-d"]).arg(&dir).arg("-cp").arg(classpath);
+    if let Some(release) = release {
+        javac.arg("--release").arg(release.to_string());
+    }
+    javac.args(files);
     let status = match javac.status() {
         Ok(status) => status,
         Err(e) if e.kind() == ErrorKind::NotFound => {

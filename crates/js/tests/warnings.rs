@@ -93,3 +93,11 @@ fn warnings_fail_a_run_only_under_werror_and_wconf_rules_are_refused() {
     let (run, wrote) = compile("nowarn", &["-Werror", "-nowarn"]);
     assert!(run.status.success() && wrote && run.stderr.is_empty());
 }
+
+#[test]
+fn java_output_version_is_refused() {
+    let (run, wrote) = compile("release", &["-release:17"]);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(!run.status.success() && !wrote, "{stderr}");
+    assert!(stderr.contains(lower::UNSUPPORTED_JAVA_OUTPUT_VERSION), "{stderr}");
+}
