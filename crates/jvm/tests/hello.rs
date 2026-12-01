@@ -407,20 +407,17 @@ fn reflect_lets_and_spliced_selections_run() {
     assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), "42\n42\n");
 }
 
-/// `macrolib.Inlined.writer` of tests/macros/lib/macros-jvm.jar, read from TASTy, makes an
-/// anonymous class implementing the polymorphic `writeToObject[R]` of a generic trait: the class
-/// gets its bridge, as dotty's (#525).
-#[test]
-fn an_inlined_anonymous_class_bridges_a_polymorphic_method() {
+/// Compiles `object Main` printing `expr` against tests/macros/lib/macros-jvm.jar, whose inline
+/// bodies are read from TASTy, and runs it on the JVM; its output, or `None` without java.
+fn run_inlined(name: &str, expr: &str) -> Option<String> {
     if Command::new("java").arg("-version").output().is_err() {
         eprintln!("no java on the PATH: skipped");
-        return;
+        return None;
     }
-    let dir = root().join("tmp/jvm-test/inlined-bridge").join(std::process::id().to_string());
-    let (source, out) = (dir.join("InlinedBridge.scala"), dir.join("out"));
-    std::fs::create_dir_all(&dir).expect("tmp/jvm-test/inlined-bridge");
-    let code = "object InlinedBridge:\n  def main(args: Array[String]) = \
-                println(macrolib.Inlined.writer[String].run(\"a\"))\n";
+    let dir = root().join("tmp/jvm-test").join(name).join(std::process::id().to_string());
+    let (source, out) = (dir.join("Main.scala"), dir.join("out"));
+    std::fs::create_dir_all(&dir).expect("tmp/jvm-test");
+    let code = format!("object Main:\n  def main(args: Array[String]) = println({expr})\n");
     std::fs::write(&source, code).expect("writing");
     let jar = root().join("tests/macros/lib/macros-jvm.jar");
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
@@ -429,10 +426,27 @@ fn an_inlined_anonymous_class_bridges_a_polymorphic_method() {
     assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
     let library = root().join("ref/libs/scala-library-3.9.0.jar");
     let classpath = format!("{}:{}:{}", out.display(), jar.display(), library.display());
-    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "InlinedBridge"]).output();
+    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "Main"]).output();
     let run = run.expect("running java");
-    assert_eq!(String::from_utf8_lossy(&run.stdout), "wrote a\n", "{}", String::from_utf8_lossy(&run.stderr));
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
     let _ = std::fs::remove_dir_all(&dir);
+    Some(String::from_utf8_lossy(&run.stdout).into_owned())
+}
+
+/// `macrolib.Inlined.writer` makes an anonymous class implementing the polymorphic
+/// `writeToObject[R]` of a generic trait: the class gets its bridge, as dotty's (#525).
+#[test]
+fn an_inlined_anonymous_class_bridges_a_polymorphic_method() {
+    let out = run_inlined("inlined-bridge", "macrolib.Inlined.writer[String].run(\"a\")");
+    assert!(out.as_deref().is_none_or(|o| o == "wrote a\n"), "{out:?}");
+}
+
+/// `macrolib.Inlined.projection` casts to the type projection `Writers#ObjectWriter[Int]`: 1, as
+/// dotty's.
+#[test]
+fn an_inlined_type_projection_is_read() {
+    let out = run_inlined("inlined-projection", "macrolib.Inlined.projection(macrolib.Inlined.writer[Int])");
+    assert!(out.as_deref().is_none_or(|o| o == "1\n"), "{out:?}");
 }
 
 #[test]

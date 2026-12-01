@@ -13,3 +13,5 @@ object Inlined extends Writers:
   inline def writer[T]: CaseClassWriter[T] = new CaseClassWriter[T]:
     def length(v: T): Int = 1
     def writeToObject[R](ctx: List[R], v: T): String = "wrote " + v
+
+  inline def projection(w: Any): Int = w.asInstanceOf[Writers#ObjectWriter[Int]].length(1)

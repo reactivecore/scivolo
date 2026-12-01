@@ -29,10 +29,15 @@ impl Unpickler<'_> {
         Ok(self.bare(T::Ident { name }, Some(tpe), Some(sym)))
     }
 
-    /// `SELECT`, `SELECTtpt`: the member of the qualifier's type of the name and signature.
+    /// `SELECT`, `SELECTtpt`: the member of the qualifier's type of the name and signature; the
+    /// qualifier of a type projection `A#B` is a type tree.
     pub fn select(&mut self, id: NodeId) -> Result<TNodeId, Refusal> {
         let is_type = self.tag(id) == SELECTtpt;
-        let qual = self.term(self.kids(id)[0])?;
+        let k = self.kids(id)[0];
+        let qual = match is_type_tree(self.tag(k)) {
+            true => self.tpt(k)?,
+            false => self.term(k)?,
+        };
         let tpe = self.tpd.tpe(qual);
         let prefix = self.widen_if_unstable(tpe);
         let name = self.name(id);
