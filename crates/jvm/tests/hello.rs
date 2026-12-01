@@ -85,6 +85,26 @@ fn implicits_of_an_inner_companion_through_an_object_of_tasty_are_found() {
     assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
 }
 
+/// An extension of `quotes.reflect` on a type a helper of TASTy gives through an instance's
+/// path is called through that path.
+#[test]
+fn extensions_through_a_term_reference_path_are_qualified() {
+    let lib = "package hl\nimport scala.quoted.*\ntrait Helper {\n  protected type Q <: Quotes\n  \
+               protected val quotes: Q\n  import quotes.reflect.*\n  private given q: Q = quotes\n  \
+               def tps(t: TypeRepr): Option[List[TypeRepr]] = Some(List(t))\n}\n";
+    let use_ = "import scala.quoted.*\nimport hl.*\nobject Tm:\n  \
+                def impl[T: Type](using q: Quotes): Expr[List[String]] = {\n    import q.reflect.*\n    \
+                val helper = new Helper {\n      type Q = q.type\n      val quotes = q\n    }\n    \
+                Expr(helper.tps(TypeRepr.of[T]).toList.flatten.map(_.show))\n  }\n";
+    let sources = written("termrefpath-src", &[("H.scala", lib), ("U.scala", use_)]);
+    let (lib_out, compiled) = compile("termrefpath-lib", &sources[0]);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+    command.arg("--cp").arg(&lib_out);
+    let (_, compiled) = compile_against("termrefpath", &sources[1..], command);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+}
+
 /// `Printer.TreeShortCode` shows types without their prefixes, `TreeCode` with them.
 #[test]
 fn tree_short_code_shows_types_without_prefixes() {
