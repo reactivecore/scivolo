@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 from dotty_sources import ROOT
-from sjs_suite_run import blame
+from sjs_suite_link import blame
 
 A = "file:/w/test-suite/org/scalajs/testsuite/x/A.scala"
 # scala-js-ld 1.23.0's output for an IR checker error in A.scala, its path shortened.
