@@ -140,8 +140,23 @@ impl Unpickler<'_> {
         self.ast().kids(id).to_vec()
     }
 
-    /// The name the tree at `id` holds, shown without a signature.
+    /// The name the tree at `id` holds, shown without a signature or target name.
     fn name(&self, id: NodeId) -> String {
+        let shown = self.shown_name(id);
+        match shown.split_once(tasty::TARGET_MARK) {
+            Some((name, _)) => name.to_owned(),
+            None => shown,
+        }
+    }
+
+    /// The target name of the target-signed name the tree at `id` holds (`f` of `@targetName("f")`).
+    fn target_name(&self, id: NodeId) -> Option<String> {
+        let shown = self.shown_name(id);
+        let (_, target) = shown.split_once(tasty::TARGET_MARK)?;
+        target.strip_suffix(')').map(str::to_owned)
+    }
+
+    fn shown_name(&self, id: NodeId) -> String {
         let (ast, names) = self.u.file(self.file);
         names.get(ast.node(id).a as usize).cloned().unwrap_or_default()
     }

@@ -18,6 +18,15 @@ object Inlined extends Writers:
 
   inline def iarray: Int = new Node(IArray(new Node.Sub)).subs.length
 
+  inline def named: String = new Leaf().variance("a")
+
+  inline def wildcard(leaves: Iterator[? <: Leaf]): Int = leaves.flatMap(_.parts).toSet.size
+
+class Leaf:
+  def variance(flags: Int): String = "flags"
+  @scala.annotation.targetName("varianceOfName") def variance(name: String): String = "name"
+  final def parts: Set[String] = Set("a", "b")
+
 class Node(val subs: IArray[Node.Sub])
 object Node:
   class Sub

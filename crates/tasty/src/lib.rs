@@ -40,7 +40,7 @@ pub use types::{
 
 pub use cursor::{Cursor, Error, Result};
 pub use file::{Attribute, Header, Section, Tasty, attribute_name};
-pub use names::{Name, NameRef, Names, ParamSig};
+pub use names::{Name, NameRef, Names, ParamSig, TARGET_MARK};
 pub use print::dump;
 pub use tree::{Ast, Node, NodeId, ref_addr};
 pub use view::{Const, Parts, View, constant, view};

@@ -46,6 +46,10 @@ impl Universe {
                 self.member_of_type_within(underlying, name, steps)
             }
             _ => {
+                let class_param = self.referenced(t).is_some_and(|s| self.symbol(s).kind == Kind::TypeParam);
+                if class_param && let Some(u) = self.bound_of(t) {
+                    return self.member_of_type_within(u, name, steps);
+                }
                 if let Some(c) = self.class_symbol(t) {
                     return self.member(c, name);
                 }

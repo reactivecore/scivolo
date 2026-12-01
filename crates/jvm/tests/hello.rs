@@ -461,6 +461,23 @@ fn an_inlined_constructor_of_an_iarray_parameter_is_found() {
     assert!(out.as_deref().is_none_or(|o| o == "1\n"), "{out:?}");
 }
 
+/// `macrolib.Inlined.named` calls the overload of `Leaf.variance` with `@targetName`, whose
+/// selection in TASTy is target-signed: `name`, as dotty's.
+#[test]
+fn an_inlined_selection_of_a_target_named_overload_is_found() {
+    let out = run_inlined("macros-jvm.jar", "inlined-target", "macrolib.Inlined.named");
+    assert!(out.as_deref().is_none_or(|o| o == "name\n"), "{out:?}");
+}
+
+/// `macrolib.Inlined.wildcard` selects `parts` of a lambda parameter typed `leaves.A`, `leaves` an
+/// `Iterator[? <: Leaf]`: 2, as dotty's.
+#[test]
+fn an_inlined_member_of_a_wildcard_element_is_found() {
+    let expr = "macrolib.Inlined.wildcard(Iterator(new macrolib.Leaf))";
+    let out = run_inlined("macros-jvm.jar", "inlined-wildcard", expr);
+    assert!(out.as_deref().is_none_or(|o| o == "2\n"), "{out:?}");
+}
+
 /// `legacy331.Patterns.probe` of tests/macros/lib/legacy331.jar, built by Scala 3.3.1, matches the
 /// infix quote pattern `'[t *: ts]`, whose type variables Scala 3.3.1 lists in another order than
 /// the shape defines them: dotty's output (#529).
