@@ -44,6 +44,7 @@ impl Units {
         }
         typer.check_dynamic_calls();
         for (at, what) in typer.zonk_trees().err().unwrap_or_default() {
+            self.note(&mut typer);
             typer.unsupported_at(at, what);
         }
         typer.renumber_uniques();
