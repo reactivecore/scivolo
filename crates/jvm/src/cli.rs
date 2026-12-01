@@ -65,4 +65,6 @@ pub struct Cli {
     /// The Scala and Java files.
     #[arg(required_unless_present = "scala2_report")]
     pub files: Vec<String>,
+    #[command(flatten)]
+    pub quirks: lower::QuirkSwitches,
 }

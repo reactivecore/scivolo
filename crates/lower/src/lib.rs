@@ -13,6 +13,7 @@ mod wconf;
 pub use wconf::{WCONF, with_wconf_warning};
 pub mod output;
 mod phases;
+mod quirk_switches;
 mod symbols;
 mod tasty_nir;
 mod unit_files;
@@ -39,6 +40,7 @@ pub use phases::prep_js_interop::{
 pub use phases::pure_stats::is_pure_statement;
 pub use phases::sam::abstract_methods;
 pub use phases::same_run::bridges as same_run_bridges;
+pub use quirk_switches::QuirkSwitches;
 use rustc_hash::{FxHashMap, FxHashSet};
 pub use symbols::{is_erased, is_java_field, is_jdk_object};
 use syntax::ast::Span;

@@ -139,6 +139,9 @@ impl Vm {
             };
         }
         let owner = self.world.pool.top_name(g);
+        if let Some(f) = crate::quirks::method(self.quotes.quirks, owner, sig) {
+            return Some(Native::Rust(f));
+        }
         if let Some(prop) = linktime::method_name(sig).and_then(|m| linktime::accessor_property(owner, m)) {
             return Some(Native::Property(prop));
         }

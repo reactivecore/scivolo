@@ -63,7 +63,7 @@ pub fn compile(
     let mut options: Vec<&str> = given.iter().map(String::as_str).collect();
     options.extend(directives(text, SCALA)?.options);
     if let Some(m) = macros.as_deref_mut() {
-        m.settings = Settings::from_options(&options);
+        m.settings = Settings { quirks: m.settings.quirks, ..Settings::from_options(&options) };
     }
     options.retain(|o| !Settings::reads(o));
     let cfg = Config::checked(&options).map_err(|o| format!("option `{o}`"))?;

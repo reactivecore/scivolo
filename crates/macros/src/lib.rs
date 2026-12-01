@@ -94,6 +94,7 @@ impl VmMacros<'_> {
         (owner, span): (SymbolId, Span),
         annotations: &Annotations,
     ) -> Box<Host> {
+        self.vm.set_quirks(self.settings.quirks);
         let at = (span, std::mem::take(&mut self.sources), self.settings.clone());
         let mut host = Host::new((&mut *lent.0, &mut *lent.1, &mut *lent.2), owner, at);
         host.typer.annotations = annotations.clone();
