@@ -407,6 +407,34 @@ fn reflect_lets_and_spliced_selections_run() {
     assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), "42\n42\n");
 }
 
+/// `macrolib.Inlined.writer` of tests/macros/lib/macros-jvm.jar, read from TASTy, makes an
+/// anonymous class implementing the polymorphic `writeToObject[R]` of a generic trait: the class
+/// gets its bridge, as dotty's (#525).
+#[test]
+fn an_inlined_anonymous_class_bridges_a_polymorphic_method() {
+    if Command::new("java").arg("-version").output().is_err() {
+        eprintln!("no java on the PATH: skipped");
+        return;
+    }
+    let dir = root().join("tmp/jvm-test/inlined-bridge").join(std::process::id().to_string());
+    let (source, out) = (dir.join("InlinedBridge.scala"), dir.join("out"));
+    std::fs::create_dir_all(&dir).expect("tmp/jvm-test/inlined-bridge");
+    let code = "object InlinedBridge:\n  def main(args: Array[String]) = \
+                println(macrolib.Inlined.writer[String].run(\"a\"))\n";
+    std::fs::write(&source, code).expect("writing");
+    let jar = root().join("tests/macros/lib/macros-jvm.jar");
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+    cmd.env("SCIVOLO_CACHE", dir.join("cache")).arg("--cp").arg(&jar).arg("-d").arg(&out).arg(&source);
+    let compiled = cmd.output().expect("scivolo-jvm");
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let library = root().join("ref/libs/scala-library-3.9.0.jar");
+    let classpath = format!("{}:{}:{}", out.display(), jar.display(), library.display());
+    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "InlinedBridge"]).output();
+    let run = run.expect("running java");
+    assert_eq!(String::from_utf8_lossy(&run.stdout), "wrote a\n", "{}", String::from_utf8_lossy(&run.stderr));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn a_macro_call_runs_from_tasty() {
     if Command::new("java").arg("-version").output().is_err() {
