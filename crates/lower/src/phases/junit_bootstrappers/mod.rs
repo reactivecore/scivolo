@@ -30,10 +30,11 @@ const INSTANCE: &str = "instance";
 
 /// Adds the bootstrapper objects of the test classes of each package of unit `root` after its
 /// statements, positioned at their end (dotty's `transformPackageDef` after `Flatten`). A test
-/// class is a class of a package or object, not an object, abstract class or trait, that or whose
-/// superclasses declare a `@Test` method; each test is a `@Test` method of it or of a base class
-/// that no other method overrides. Refuses a test class nested in a class (as dotty does),
-/// `@Test` arguments other than `expected = classOf[E]` and `timeout = <literal>` (as dotty
+/// class is a class of a package or object, or a local class, not an object, abstract class or
+/// trait, that or whose superclasses declare a `@Test` method; each test is a `@Test` method of
+/// it or of a base class that no other method overrides. Refuses a test class nested in a class
+/// and one whose constructor takes captured values or an outer instance (as dotty does), `@Test`
+/// arguments other than `expected = classOf[E]` and `timeout = <literal>` (as dotty
 /// does), and a test of another result than `Unit` or `Future[Try[Unit]]` (as dotty does).
 pub fn transform(l: &mut Lower, root: TNodeId) -> Result<()> {
     let Tree::PackageDef { pid, stats } = *l.tpd.tree(root) else { return Ok(()) };
@@ -88,9 +89,7 @@ fn bootstrapper(l: &mut Lower, test: SymbolId, span: Span) -> Result<TNodeId> {
     while !l.u.symbol(owner).is_package() {
         owner = l.u.symbol(owner).owner.expect("a class's owner");
     }
-    let binary = l.u.binary_name(test);
-    let flat = binary.rsplit_once('.').map_or(binary.as_str(), |(_, flat)| flat);
-    let name = format!("{flat}{BOOTSTRAPPER_SUFFIX}");
+    let name = bootstrapper_name(l, test);
     let class_name = format!("{name}$");
     let class_flags = Flags::default().with(OBJECT).with(SYNTHETIC).with(FINAL);
     let class = l.u.define(symbol(&class_name, Kind::Class, owner, class_flags));
@@ -125,6 +124,23 @@ fn bootstrapper(l: &mut Lower, test: SymbolId, span: Span) -> Result<TNodeId> {
     let name = TName { name: l.names.intern(&class_name), is_type: true };
     let td = l.tpd.node(Tree::TypeDef { name, rhs: template }, Span::NONE, None, Some(class));
     Ok(l.positioned(td))
+}
+
+/// The name of the bootstrapper of test class `test`: its flat name with `BOOTSTRAPPER_SUFFIX`,
+/// before the `$N` that makes the name of a local class unique (dotty's `++` on the flat name),
+/// as `Suites$LocalTests$scalajs$junit$bootstrapper$1` for `Suites$LocalTests$1`.
+fn bootstrapper_name(l: &mut Lower, test: SymbolId) -> String {
+    let binary = l.u.binary_name(test);
+    let flat = binary.rsplit_once('.').map_or(binary.as_str(), |(_, flat)| flat);
+    let local =
+        !l.original_owner(test).is_some_and(|o| matches!(l.u.symbol(o).kind, Kind::Class | Kind::Package));
+    match flat
+        .rsplit_once('$')
+        .filter(|(_, n)| local && !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+    {
+        Some((name, n)) => format!("{name}{BOOTSTRAPPER_SUFFIX}${n}"),
+        None => format!("{flat}{BOOTSTRAPPER_SUFFIX}"),
+    }
 }
 
 /// The class of full name `full`, which the JUnit runtime or the library defines.

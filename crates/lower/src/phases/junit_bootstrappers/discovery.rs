@@ -12,14 +12,10 @@ use typer::tpd::TNodeId;
 
 /// Collects the test classes defined by statement `stat` of a package and in the bodies of the
 /// classes and objects it defines, each with the span of its definition, as dotty sees them
-/// after `Flatten`. Refuses a local test class, and one nested in a class or trait as dotty does.
+/// after `Flatten`, local ones lifted. Refuses one nested in a class or trait, as dotty does.
 pub fn test_classes(l: &mut Lower, stat: TNodeId, out: &mut Vec<(SymbolId, Span)>) -> Result<()> {
     let Some(class) = l.tpd.sym(stat).filter(|_| l.tpd.class_template(stat).is_some()) else { return Ok(()) };
     if is_test_class(l, class) {
-        let original = l.original_owner(class).map(|o| l.u.symbol(o).kind);
-        if !matches!(original, Some(Kind::Class | Kind::Package)) {
-            return unsupported(l.tpd.span(stat), "a local JUnit test class on Scala.js");
-        }
         let owner = l.u.symbol(class).owner.expect("a class's owner");
         if !l.u.symbol(owner).is_package() && !l.u.is_static_module(owner) {
             return unsupported(l.tpd.span(stat), "a JUnit test class nested in a class or trait");
