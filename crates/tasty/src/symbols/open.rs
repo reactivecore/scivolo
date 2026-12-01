@@ -93,6 +93,7 @@ impl Universe {
             opaques_elided: false,
             comparison_owner: None,
             owner_reads: 0,
+            placeholder_reads: None,
             null_mode: Default::default(),
             checks_bounds_or_self_type: false,
             erased_array_depth: 0,

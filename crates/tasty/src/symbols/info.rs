@@ -31,11 +31,17 @@ impl Universe {
 
     fn declared_info(&mut self, sym: SymbolId) -> TypeId {
         if let Some(&t) = self.infos.get(&sym) {
+            self.record_placeholder_read(sym, t);
             return t;
         }
         let (kind, tree) = (self.symbol(sym).kind, self.symbol(sym).tree);
         let t = match (kind, tree) {
-            (Kind::Package | Kind::Class, _) | (_, None) => self.types.intern(Type::Other(TEMPLATE)),
+            (Kind::Package | Kind::Class, _) => self.types.intern(Type::Other(TEMPLATE)),
+            (_, None) => {
+                let t = self.types.intern(Type::Other(TEMPLATE));
+                self.record_placeholder_read(sym, t);
+                t
+            }
             (_, Some((file, id))) => {
                 let t = self.with_decoder(file, |d| d.definition_type(id));
                 let t = self.with_java_varargs(sym, t);
@@ -48,6 +54,30 @@ impl Universe {
         };
         self.infos.insert(sym, t);
         t
+    }
+
+    /// Runs `f` and returns its result with the symbols, other than classes and packages, whose
+    /// info it read before the info was set, as a script's member defined later in the source.
+    pub fn with_placeholder_reads<R>(&mut self, f: impl FnOnce(&mut Universe) -> R) -> (R, Vec<SymbolId>) {
+        let outer = self.placeholder_reads.replace(Vec::new());
+        let result = f(self);
+        let reads = std::mem::replace(&mut self.placeholder_reads, outer).unwrap_or_default();
+        if let Some(outer) = &mut self.placeholder_reads {
+            outer.extend_from_slice(&reads);
+        }
+        (result, reads)
+    }
+
+    /// Records a read of `sym`'s info `t` if `t` is the placeholder of a symbol other than a
+    /// class or package and reads are watched.
+    fn record_placeholder_read(&mut self, sym: SymbolId, t: TypeId) {
+        let placeholder = !matches!(self.symbol(sym).kind, Kind::Package | Kind::Class)
+            && matches!(*self.ty(t), Type::Other(TEMPLATE));
+        if let Some(reads) = self.placeholder_reads.as_mut().filter(|_| placeholder)
+            && !reads.contains(&sym)
+        {
+            reads.push(sym);
+        }
     }
 
     /// The declared type of `sym` if it is set or decoded already.
