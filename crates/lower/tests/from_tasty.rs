@@ -39,6 +39,7 @@ const ACCEPTED: &[(&str, &[Mask])] = &[
     ("macrolib.Extending", &[Mask::Columns]),
     ("macrolib.FieldCounter", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.Inherited", &[Mask::Columns]),
+    ("macrolib.IsUnion", &[Mask::Columns, Mask::QuoteEncoding]),
     ("macrolib.IntContextLift", &[Mask::FreshNumbers]),
     ("macrolib.Chunk", &[Mask::FreshNumbers, Mask::Columns]),
     ("macrolib.LhReflect", &[Mask::FreshNumbers, Mask::Columns]),
