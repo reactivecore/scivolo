@@ -64,6 +64,9 @@ pub struct Typed {
     /// The first refusal of a check dotty makes after `PrepJSInterop`, if `Units::late_refusals`
     /// let it wait: the unit is refused unless `PrepJSInterop` reports errors.
     pub late_refusal: Option<(Span, String)>,
+    /// The diagnostics of the exports of `PrepJSInterop` if the synthetic members pass defined
+    /// their exporters before pickling (Scala.js), for the lowering to report in their place.
+    pub export_diags: Option<Diagnostics>,
 }
 
 /// Types the desugared unit `root` of `ast`, parsed with options `cfg`, defining its symbols in
@@ -103,6 +106,8 @@ pub struct Units {
     /// Whether the refusals of checks dotty makes after `PrepJSInterop` wait in
     /// `Typed::late_refusal` (Scala.js).
     pub late_refusals: bool,
+    /// The diagnostics of the exports of the unit being finished, `Typed::export_diags`.
+    export_diags: Option<Diagnostics>,
     /// Where and why the last unit was refused, the first refusal first: at most one per file and
     /// stage, and per definition the inline calls of which do not expand.
     pub refused: Vec<(Span, String)>,

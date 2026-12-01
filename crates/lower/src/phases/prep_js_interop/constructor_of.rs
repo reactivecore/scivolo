@@ -112,6 +112,19 @@ pub fn constructor_of(l: &mut Lower, tpe: tasty::TypeId) -> TNodeId {
     l.static_call(ctor_of, &[literal])
 }
 
+/// `js.constructorOf[tpe]`, without spans, which `rewrite` rewrites (dotty's `genProxyDefDef` of a
+/// JS class).
+pub fn js_constructor_of(l: &mut Lower, tpe: tasty::TypeId) -> TNodeId {
+    let js = l.u.class_of_binary_name(JS_PACKAGE).expect("the js package object");
+    let methods = l.u.decl(js, CONSTRUCTOR_OF).unwrap_or_default();
+    let &[m] = methods.as_slice() else { unreachable!("one js.constructorOf") };
+    let fun = l.ident(m, Span::NONE);
+    let targ = l.type_tree(tpe, Span::NONE);
+    let info = l.u.info(m);
+    let result = l.u.result_type(info);
+    l.build().type_apply(fun, &[targ], result, Span::NONE)
+}
+
 /// The method of the Scala.js runtime's package object named `name`.
 pub fn runtime_method(l: &mut Lower, name: &str) -> SymbolId {
     let runtime = l.u.class_of_binary_name(RUNTIME_PACKAGE).expect("the Scala.js runtime");

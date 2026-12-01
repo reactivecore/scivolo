@@ -1,8 +1,8 @@
 //! Requires each program of `tests/js/neg`, from dotty's `tests/neg-scalajs`, to fail with errors
 //! and warn on exactly the lines its `// error` and `// warn` markers name, as often as they name
-//! them.
+//! them; compiled against the jars or directories its `.cp` file lists, if it has one.
 
-use crate::{compile, root, scala_files};
+use crate::{compile, listed_jars, root, scala_files};
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -42,7 +42,8 @@ fn neg_programs_fail_on_the_lines_dotty_reports() {
     for source in scala_files(&Path::new("tests/js").join(NEG)) {
         let name = source.file_name().expect("a file name").to_string_lossy().into_owned();
         let text = std::fs::read_to_string(root().join(&source)).expect("a neg program");
-        match compile(std::slice::from_ref(&source), &format!("{NEG}/{name}"), &[]) {
+        let cp = listed_jars(&root().join(source.with_extension("cp")));
+        match compile(std::slice::from_ref(&source), &format!("{NEG}/{name}"), &cp) {
             Ok(_) => failures.push(format!("{name}: compiled")),
             Err(e) if e.contains("panicked") => failures.push(format!("{name}: {e}")),
             Err(e) => {

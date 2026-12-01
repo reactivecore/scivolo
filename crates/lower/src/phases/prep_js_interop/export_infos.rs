@@ -74,7 +74,7 @@ pub fn exports_of(l: &mut Lower, sym: SymbolId, at: Span, primary: bool) -> Vec<
     for (kind, annot) in all.collect::<Vec<_>>() {
         let span = match kind {
             Some(_) => annot.span,
-            None => Span::new(at.point(), at.end(), at.point()),
+            None => Span::new(at.point(), at.point(), at.point()),
         };
         let explicit = !annot.args.is_empty();
         let js_name = js_name(l, (sym, kind), annot, span);

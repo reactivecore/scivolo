@@ -66,6 +66,7 @@ impl Units {
             pickles: Vec::new(),
             dependencies: Default::default(),
             late_refusal: None,
+            export_diags: None,
         })
     }
 }

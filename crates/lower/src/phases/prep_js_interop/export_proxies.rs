@@ -53,45 +53,38 @@ pub enum ProxyTarget {
 
 /// Generates the definition of method `proxy` of `class` at the point of `at` calling `target`
 /// with its parameters, clause by clause (dotty's `genProxyDefDef`): a member on `this`, a
-/// constructor with `new`; the call at the start of `at` without parameters as dotty's spanless
-/// trees; a parameter has a default if the target's has one; of a polymorphic method, with type
-/// parameters of its own passed on.
+/// constructor with `new`; of synthetic spans, its parts at the point of `at` as dotty pickles its
+/// spanless trees, the call without parameters at the start of `at`; of a polymorphic method, with type parameters
+/// of its own passed on.
 pub fn proxy_def(
     l: &mut Lower,
     (class, target): (SymbolId, ProxyTarget),
     proxy: SymbolId,
     at: Span,
 ) -> Result<TNodeId> {
-    let span = Span::new(at.point(), at.end(), at.point());
+    let span = Span::synthetic(at.point(), at.end());
+    let inner = Span::at(at.point());
     let info = l.u.info(proxy);
     let (tparams, info) = type_params(l, proxy, info);
-    let defaults = match target {
-        ProxyTarget::Member(m) | ProxyTarget::Constructor(m) => default_params(l, m),
-        ProxyTarget::Value(_) => Vec::new(),
-    };
     let (mut clauses, mut argss) = (Vec::new(), Vec::new());
     let mut index = 0;
     for (_, params) in l.u.method_clauses(info) {
         let (mut defs, mut args) = (Vec::new(), Vec::new());
         for (pname, ptype) in params {
             let pname = l.u.name(pname).to_owned();
-            let flags = match defaults.get(index) {
-                Some(true) => Flags::default().with(HASDEFAULT),
-                _ => Flags::default(),
-            };
             index += 1;
-            let p = l.u.define(symbol(&pname, Kind::Param, proxy, flags));
+            let p = l.u.define(symbol(&pname, Kind::Param, proxy, Flags::default()));
             l.u.set_info(p, ptype);
-            defs.push(l.param_def(p, span));
-            args.push(l.ident(p, span));
+            defs.push(l.param_def(p, inner));
+            args.push(l.ident(p, inner));
         }
         clauses.push(defs);
         argss.push(args);
     }
 
     let call_at = match index {
-        0 => Span::new(at.start(), at.end(), at.start()),
-        _ => span,
+        0 => Span::at(at.start()),
+        _ => inner,
     };
     let (mut call, method) = match target {
         ProxyTarget::Member(m) => {
@@ -104,7 +97,7 @@ pub fn proxy_def(
         }
         ProxyTarget::Value(t) => {
             let t = l.with_span(t, call_at);
-            let tpt = l.type_tree(l.u.result_type(info), span);
+            let tpt = l.type_tree(l.u.result_type(info), inner);
             return Ok(l.build().def_def(proxy, &[], tpt, Some(t), span));
         }
     };
@@ -124,8 +117,8 @@ pub fn proxy_def(
         call = l.apply(call, args, created.unwrap_or(tpe), call_at);
     }
     let result = l.u.result_type(info);
-    let tpt = l.type_tree(result, span);
-    let tdefs: Vec<TNodeId> = tparams.iter().map(|&t| l.type_param_def(t, span)).collect();
+    let tpt = l.type_tree(result, inner);
+    let tdefs: Vec<TNodeId> = tparams.iter().map(|&t| l.type_param_def(t, inner)).collect();
     let tclause = Some(tdefs.as_slice()).filter(|t| !t.is_empty());
     let clauses: Vec<&[TNodeId]> = tclause.into_iter().chain(clauses.iter().map(Vec::as_slice)).collect();
     Ok(l.build().def_def(proxy, &clauses, tpt, Some(call), span))

@@ -33,7 +33,7 @@ impl Gen<'_, '_> {
     /// the same signature (dotty's `genMemberExports`): its own names in their order, then the
     /// inherited ones; their alternatives as `class_exporters` gives them.
     fn gen_member_exports(&mut self, class: SymbolId, members: &Members) -> Result<Vec<JsMethodPropDef>> {
-        let exporters = self.class_exporters(class, members)?;
+        let exporters = self.class_exporters(class, members);
         let own = exporters.iter().rev().filter(|e| members.contains(e));
         let inherited = exporters.iter().filter(|e| !members.contains(e));
         let mut names: Vec<String> = Vec::new();
