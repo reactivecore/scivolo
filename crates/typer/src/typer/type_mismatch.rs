@@ -128,8 +128,9 @@ impl Typer<'_> {
     }
 
     /// Whether a script base class of a class of `widened` has two parents deriving from a class
-    /// of `pt`, whose base type dotty may compute otherwise or reject.
+    /// of `pt` (of `T` for a `T?`), whose base type dotty may compute otherwise or reject.
     fn inherits_twice(&mut self, widened: TypeId, pt: TypeId) -> bool {
+        let pt = if let Type::Flexible(t) = *self.u.ty(pt) { t } else { pt };
         let (Some(froms), Some(targets)) = (self.found_classes(widened), self.pt_classes(pt)) else {
             return true;
         };

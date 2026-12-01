@@ -137,7 +137,7 @@ impl Typer<'_> {
         convert_to(c, &self.u.full_name(target))
     }
 
-    /// The class of `pt` through aliases, type variables, `| Null` and lower bounds of abstract
+    /// The class of `pt` through aliases, type variables, `| Null`, `T?` and lower bounds of abstract
     /// types (dotty's `classBound(pt).typeSymbol`).
     pub fn class_bound(&mut self, pt: TypeId) -> Option<SymbolId> {
         self.class_bound_within(pt, 8)
@@ -169,6 +169,7 @@ impl Typer<'_> {
                 let info = self.u.info(s);
                 self.u.bounds(info).and_then(|(lo, _)| self.class_bound_within(lo, depth))
             }
+            Type::Flexible(t) => self.class_bound_within(t, depth),
             Type::Constant(..) | Type::Str(_) => {
                 let class = self.u.widen_once(pt)?;
                 self.class_bound_within(class, depth)
