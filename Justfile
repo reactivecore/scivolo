@@ -478,7 +478,7 @@ jvm-cp cp_files +files:
     target/release/scivolo-jvm "${args[@]}" -d tmp/jvm-cp "$@"
 
 # Compile tests/from-tasty-libs with scivolo-jvm against the JVM-only jars of play-json 3.0.6,
-# upickle 4.4.3, slick 3.6.1 and tapir 1.14.2 (coursier), their macros lowered from TASTy in a
+# upickle 4.4.3, slick 3.6.1, tapir 1.14.2 and munit 1.3.6 (coursier), their macros lowered from TASTy in a
 # fresh cache, and run each on `java -Xverify:all` against what dotty prints. Needs the network on
 # first use. Not in `ci`.
 from-tasty-libs:
@@ -506,6 +506,7 @@ from-tasty-libs:
         'Vector((French,0), (Colombian,3))'
     check tapir TapirMain com.softwaremill.sttp.tapir:tapir-core_3:1.14.2 \
         'Some(SName(.Person,List()))\nList(name, age, addresses)'
+    check munit MunitMain org.scalameta:munit_3:1.3.6 '  xs: List[Int] = List(\ntrue'
     echo "cache: $(du -sh "$SCIVOLO_CACHE/tasty-nir" | cut -f1)"
     exit $status
 
