@@ -62,8 +62,9 @@ struct MemoEffects {
 /// refused reduction, alias or comparison is recorded (`reductions_exhausted`, `aliases_exhausted`,
 /// `subtypes_exhausted`) and no GADT bound is narrowed (dotty's
 /// `baseTypeOf` skipping `record` while `gadt.isNarrowing`); none is kept or used while a
-/// resolution, a reduction or a `wildcard_param_alias` is in progress. A result whose computation asked for the comparison
-/// owner (`read_comparison_owner`) is used only under the same owner, the others under any.
+/// resolution, a reduction or a `wildcard_param_alias` is in progress. A result whose computation
+/// asked for the comparison owner (`read_comparison_owner`) is used only under the same owner, the
+/// others under any.
 pub fn remembered<K: Hash + Eq + Clone, V: Clone>(
     u: &mut Universe,
     memo: fn(&mut Universe) -> &mut ContextMemo<K, V>,
