@@ -134,11 +134,21 @@ fn explicit_nulls_end_with_their_unit() {
 }
 
 #[test]
-fn a_char_argument_to_a_java_string_method_tries_the_extension_under_explicit_nulls() {
+fn mismatches_dotty_rejects_too_try_the_extension_under_explicit_nulls() {
     let Some(mut u) = universe() else { return };
     let mut units = Units::default();
-    let text = "object E { def n(c: Class[?]) = c.getName.split('.').last }";
-    assert_eq!(type_unit_with(&mut u, &mut units, ("e.scala", text), &["-Yexplicit-nulls"]), Ok(()));
+    let texts = [
+        "object E { def n(c: Class[?]) = c.getName.split('.').last }",
+        "object S1 { inline val G = '/'; def f(s: String) = s.contains(G) }",
+        "trait W1; class C1[Config, Res] { type EC[C, R] = Map[C, Map[W1, R]]; var last: EC[Config, Res] = Map.empty
+           extension [C, R](c: EC[C, R]) def get(config: C, expr: Int)(using w: W1): Option[R] = None
+           given W1 = new W1 {}
+           def g(config: Config, expr: Int): Option[Res] = Option(1) match { case _ => this.last.get(config, expr) } }",
+        "trait H2; trait S2; class T2 extends H2 with S2; class B2(x: T2 | Null) { def f(p: T2) = (p eq x) }",
+    ];
+    for t in texts {
+        assert_eq!(type_unit_with(&mut u, &mut units, ("e.scala", t), &["-Yexplicit-nulls"]), Ok(()), "{t}");
+    }
 }
 
 #[test]
