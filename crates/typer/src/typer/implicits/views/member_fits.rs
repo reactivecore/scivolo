@@ -11,13 +11,14 @@ use crate::tpd::TNodeId;
 use tasty::{SymbolId, Type, TypeId};
 
 /// Tells whether `result`, a conversion's result before its implicit arguments, is a class type
-/// without the member `goal` selects, so that the conversion is no candidate and its implicit
-/// arguments are not searched (dotty's `SelectionProto.isMatchedBy` in `candidateKind`).
+/// other than `Nothing` without the member `goal` selects, so that the conversion is no candidate
+/// and its implicit arguments are not searched (dotty's `SelectionProto.isMatchedBy` in
+/// `candidateKind`).
 pub fn lacks_member(t: &mut Typer<'_>, result: TypeId, goal: Goal) -> bool {
     let Some(name) = goal.member() else { return false };
     let value = t.strip_implicit(result);
     let value = t.zonk(value);
-    t.u.class_symbol(value).is_some() && t.type_members(value, name).is_empty()
+    t.u.class_symbol(value).is_some() && !t.u.is_nothing_ref(value) && t.type_members(value, name).is_empty()
 }
 
 /// Tells whether a member `name` of `q` applies to arguments of types `args` without converting

@@ -1031,6 +1031,17 @@ fn conversions_to_protected_jdk_and_public_members_are_ambiguous() {
     check(&[(clone.as_str(), ambiguous), (&range, ambiguous)], &[]);
 }
 
+#[test]
+fn a_conversion_to_nothing_is_a_candidate_for_any_member() {
+    let prelude = "import scala.language.implicitConversions\nclass Box\nclass HasOp { def op: String = \"op\" }\n\
+                   implicit def toHasOp(b: Box)(implicit ev: DummyImplicit): HasOp = new HasOp\n";
+    let both = format!(
+        "{prelude}implicit def toNothing(b: Box)(implicit ev: DummyImplicit): Nothing = ???\nval r = Box().op\n"
+    );
+    let single = format!("{prelude}val r = Box().op\n");
+    check(&[(both.as_str(), "ambiguous implicit conversions")], &[&single]);
+}
+
 /// An argument that mismatches the failed member inside it, as `Some("x")` for an
 /// `Option[Int]`, gets the view, unlike in dotty (docs/conformance.md, upstream bug 37); one
 /// erroneous by itself fails again with the view's member.
