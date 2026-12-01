@@ -282,6 +282,8 @@ pub struct Universe {
     pub aliases_exhausted: bool,
     /// Whether a comparison gave up nested deeper than `subtype::MAX_DEPTH`.
     pub subtypes_exhausted: bool,
+    /// The class type parameters, by prefix, whose `wildcard_param_alias` is being computed.
+    pub wildcard_aliasing: Vec<(TypeId, SymbolId)>,
     /// How the cases of match types are matched, by the source version of the code at hand.
     pub match_type_rules: crate::MatchTypeRules,
     /// Whether an intersection of two applications of one constructor merges their arguments, by

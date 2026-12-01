@@ -183,8 +183,19 @@ impl Universe {
     /// parameter `p` a wildcard (dotty's `argDenot`): the upper bounds of both for a covariant `p`
     /// without lower bound, as `Any` for `A` of `Option[?]`, the lower bounds for a contravariant
     /// `p` without upper bound; the bound of `p` as seen from `prefix`, as `Template[x.T]` for
-    /// `x.T` of `x: Template[?]` and `Template[+T <: Template[T]]`.
+    /// `x.T` of `x: Template[?]` and `Template[+T <: Template[T]]`; none for `prefix.p` inside
+    /// its own computation, as `x.N` of `x: Node[? <: Node[?]]` in `Node[?] & Node[x.N]`.
     pub fn wildcard_param_alias(&mut self, prefix: TypeId, p: SymbolId) -> Option<TypeId> {
+        if self.wildcard_aliasing.contains(&(prefix, p)) {
+            return None;
+        }
+        self.wildcard_aliasing.push((prefix, p));
+        let alias = self.wildcard_param_alias_once(prefix, p);
+        self.wildcard_aliasing.pop();
+        alias
+    }
+
+    fn wildcard_param_alias_once(&mut self, prefix: TypeId, p: SymbolId) -> Option<TypeId> {
         let arg = self.arg_for_param(prefix, p)?;
         let (arg_lo, arg_hi) = self.bounds(arg)?;
         let info = self.info(p);
