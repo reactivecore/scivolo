@@ -43,13 +43,16 @@ impl Universe {
     }
 
     /// The variances of the type parameters of type constructor `t`: an abstract or opaque
-    /// type's own, else those of its class.
+    /// type's own, an alias's where one of its parameters carries `+` or `-`, else those of its
+    /// class (dotty's `boundsFromParams`).
     pub fn constructor_variances(&mut self, t: TypeId) -> Vec<i8> {
         if let Some(s) = self.referenced(t)
             && matches!(self.symbol(s).kind, Kind::Type | Kind::TypeParam)
-            && self.alias_of(s).is_none()
         {
-            return self.variances(s);
+            let own = self.variances(s);
+            if self.alias_of(s).is_none() || own.iter().any(|&v| v != 0) {
+                return own;
+            }
         }
         self.class_symbol(t).map(|c| self.variances(c)).unwrap_or_default()
     }
