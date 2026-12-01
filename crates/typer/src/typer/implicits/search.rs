@@ -2,7 +2,7 @@
 //   compiler/src/dotty/tools/dotc/typer/Implicits.scala
 //! Searching an implicit argument of a type (dotty's `inferImplicitArg`, `ImplicitSearch`, `isCoherent`):
 //! the contextual implicits by nesting level, then the implicit scope, then synthesis; within
-//! one group a unique winner or the most specific one. A candidate that does not fit is skipped;
+//! one group a unique winner or the most specific one, for a `CanEqual` the first success. A candidate that does not fit is skipped;
 //! any other failure of a candidate fails the search.
 
 use super::super::Typer;
@@ -10,7 +10,7 @@ use super::attempts::BestFirst;
 use super::candidates::Candidate;
 use super::history::emitted;
 use super::not_given::not_given_arg;
-use super::rank::fitting;
+use super::rank::{fitting, in_eligible_order};
 use super::unsettled::{
     any_open_constructor, constructor_vars, determined, is_underspecified, var_upper_bound,
 };
@@ -154,29 +154,21 @@ impl ImplicitSearch {
         }
     }
 
-    /// The argument the candidates of one group give, `None` to go on with the next group.
+    /// The argument the candidates of one group give, `None` to go on with the next group: for a
+    /// `CanEqual` or an existence check the first that succeeds, else the best.
     fn in_group(&self, t: &mut Typer<'_>, group: Vec<Candidate>) -> Result<Option<TNodeId>, &'static str> {
-        let (pt, coherent) = (self.pt, self.coherent);
+        if self.coherent || self.ctx.mode.is(Mode::EXISTENCE) {
+            let ordered = in_eligible_order(t, &group);
+            return self.first_fitting(t, &ordered);
+        }
         let group = match group[..] {
-            [_] if !coherent => group,
+            [_] => group,
             _ => fitting(t, &group, |t, c| self.tried(t, c, true))?,
         };
-        let existence = self.ctx.mode.is(Mode::EXISTENCE);
-        if coherent && existence && !t.types().is_fully_defined(pt) {
-            return self.first_fitting(t, &group);
-        }
-        match self.best_first(t, &group, coherent)? {
+        match self.best_first(t, &group)? {
             BestFirst::Found(tree) => return Ok(Some(tree)),
             BestFirst::Failed if group.len() == 1 => return Ok(None),
             _ => {}
-        }
-        if coherent {
-            let found = fitting(t, &group, |t, c| self.tried(t, c, false))?;
-            let Some(&first) = found.first() else { return Ok(None) };
-            if found.len() > 1 && !existence && !self.first_gives_any(t, &found)? {
-                return Err("several CanEqual instances, tried in an order of a hash table");
-            }
-            return self.tried(t, first, false).map(Some);
         }
         let ranked = self.ranked(t, &group)?;
         let Some(winner) = ranked.winner else { return Ok(None) };
