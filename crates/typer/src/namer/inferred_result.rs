@@ -79,7 +79,7 @@ impl Typer<'_> {
         let approx = raw_default.filter(|_| default.is_none()).and_then(|d| {
             let a = self.own_type_params_approximated(d, sym);
             if a.is_none() && lambda {
-                self.unsupported(rhs, "function default of a bounded type parameter");
+                self.unsupported(rhs, "function default of a type parameter bounded by another");
             }
             a.filter(|&a| lambda || !self.applies_wildcard(a))
         });
