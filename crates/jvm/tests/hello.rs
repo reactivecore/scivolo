@@ -105,6 +105,32 @@ fn extensions_through_a_term_reference_path_are_qualified() {
     assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
 }
 
+/// A macro's `fieldMember` on a lambda parameter's symbol finds the field of the parameter's
+/// class, as Play JSON's `Json.valueWrites` selects it.
+#[test]
+fn field_members_of_a_term_symbol_are_those_of_its_class() {
+    let lib = "package fm\nimport scala.quoted.*\nobject M:\n  inline def fieldOf[A]: A => String = ${ impl[A] }\n  \
+               def impl[A: Type](using Quotes): Expr[A => String] =\n    import quotes.reflect.*\n    \
+               val name = TypeRepr.of[A].typeSymbol.caseFields.head.name\n    \
+               '{ (in: A) => ${ val t = 'in.asTerm; t.select(t.symbol.fieldMember(name)).asExprOf[String] } }\n";
+    let use_ = "case class P(name: String)\nobject U:\n  \
+                def main(args: Array[String]): Unit = println(fm.M.fieldOf[P](P(\"x\")))\n";
+    let sources = written("fieldmember-src", &[("M.scala", lib), ("U.scala", use_)]);
+    let (lib_out, compiled) = compile("fieldmember-lib", &sources[0]);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+    command.arg("--cp").arg(&lib_out);
+    let (out, compiled) = compile_against("fieldmember", &sources[1..], command);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    if Command::new("java").arg("-version").output().is_err() {
+        return eprintln!("no java on the PATH: not run");
+    }
+    let library = root().join("ref/libs/scala-library-3.9.0.jar");
+    let classpath = format!("{}:{}:{}", out.display(), lib_out.display(), library.display());
+    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "U"]).output();
+    assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), "x\n");
+}
+
 /// `Printer.TreeShortCode` shows types without their prefixes, `TreeCode` with them.
 #[test]
 fn tree_short_code_shows_types_without_prefixes() {
