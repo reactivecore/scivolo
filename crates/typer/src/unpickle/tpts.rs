@@ -108,14 +108,14 @@ impl Unpickler<'_> {
         Ok(self.positioned(id, t))
     }
 
-    /// `BLOCK` in type position, as TASTy before 3.5 holds the shape of a quote pattern
-    /// (`'[List[t]]`): the type definitions of its type variables with their annotations, then
-    /// the type tree, typed as the type tree (dotty's `readTpt`).
     /// Whether the type tree at `id` binds a type variable, also nested (`(h *: t, u)`).
     fn binds_type(&self, id: NodeId) -> bool {
         self.tag(id) == BIND || self.kids(id).into_iter().any(|k| self.binds_type(k))
     }
 
+    /// `BLOCK` in type position, as TASTy before 3.5 holds the shape of a quote pattern
+    /// (`'[List[t]]`): the type definitions of its type variables with their annotations, then
+    /// the type tree, typed as the type tree (dotty's `readTpt`).
     fn type_block(&mut self, id: NodeId) -> Result<TNodeId, Refusal> {
         let k = self.kids(id);
         let mut stats = Vec::new();
