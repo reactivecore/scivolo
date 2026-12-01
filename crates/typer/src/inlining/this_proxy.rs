@@ -11,12 +11,29 @@ use syntax::ast::Span;
 use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl Expansion<'_, '_> {
-    /// The tree of the prefix of call reference `fun`, if it has one.
+    /// The tree of the prefix of call reference `fun`, if it has one: the package object for a
+    /// member it inherits, selected through its package (dotty's `makePackageObjPrefixExplicit`).
     pub fn call_prefix(&mut self, fun: TNodeId) -> Option<TNodeId> {
+        if let Some(object) = self.inheriting_package_object(fun) {
+            return Some(object);
+        }
         match *self.i.tpd.tree(fun) {
             T::Select { qualifier, .. } => Some(qualifier),
             _ => self.ident_prefix(fun),
         }
+    }
+
+    /// A reference to the package object that call reference `fun`, a member it inherits
+    /// selected through its package, is a member of.
+    fn inheriting_package_object(&mut self, fun: TNodeId) -> Option<TNodeId> {
+        let (p, s) = self.i.u.sym_ref(self.i.tpd.get(fun).tpe?)?;
+        let object = crate::defn::selected_package_object(self.i.u, p?, s)?;
+        if self.i.u.symbol(s).owner == Some(object) {
+            return None;
+        }
+        let module = self.i.u.source_module(object)?;
+        let tpe = crate::defn::type_ref(self.i.u, module);
+        self.i.singleton(tpe, Span::at(self.i.tpd.span(fun).start()))
     }
 
     /// The classes and proxies of the `this`es the call needs, innermost first, their bindings

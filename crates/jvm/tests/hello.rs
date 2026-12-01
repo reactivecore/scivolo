@@ -432,6 +432,131 @@ fn reflect_lets_and_spliced_selections_run() {
     assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), "42\n42\n");
 }
 
+/// Compiles `object Main` printing `expr` against library `jar` of tests/macros/lib, whose inline
+/// bodies are read from TASTy, and runs it on the JVM; its output, or `None` without java.
+fn run_inlined(jar: &str, name: &str, expr: &str) -> Option<String> {
+    if Command::new("java").arg("-version").output().is_err() {
+        eprintln!("no java on the PATH: skipped");
+        return None;
+    }
+    let dir = root().join("tmp/jvm-test").join(name).join(std::process::id().to_string());
+    let (source, out) = (dir.join("Main.scala"), dir.join("out"));
+    std::fs::create_dir_all(&dir).expect("tmp/jvm-test");
+    let code = format!("object Main:\n  def main(args: Array[String]) = println({expr})\n");
+    std::fs::write(&source, code).expect("writing");
+    let jar = root().join("tests/macros/lib").join(jar);
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+    cmd.env("SCIVOLO_CACHE", dir.join("cache")).arg("--cp").arg(&jar).arg("-d").arg(&out).arg(&source);
+    let compiled = cmd.output().expect("scivolo-jvm");
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let library = root().join("ref/libs/scala-library-3.9.0.jar");
+    let classpath = format!("{}:{}:{}", out.display(), jar.display(), library.display());
+    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "Main"]).output();
+    let run = run.expect("running java");
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let _ = std::fs::remove_dir_all(&dir);
+    Some(String::from_utf8_lossy(&run.stdout).into_owned())
+}
+
+/// `macrolib.Inlined.writer` makes an anonymous class implementing the polymorphic
+/// `writeToObject[R]` of a generic trait: the class gets its bridge, as dotty's (#525).
+#[test]
+fn an_inlined_anonymous_class_bridges_a_polymorphic_method() {
+    let out = run_inlined("macros-jvm.jar", "inlined-bridge", "macrolib.Inlined.writer[String].run(\"a\")");
+    assert!(out.as_deref().is_none_or(|o| o == "wrote a\n"), "{out:?}");
+}
+
+/// `macrolib.Inlined.projection` casts to the type projection `Writers#ObjectWriter[Int]`: 1, as
+/// dotty's.
+#[test]
+fn an_inlined_type_projection_is_read() {
+    let out = run_inlined(
+        "macros-jvm.jar",
+        "inlined-projection",
+        "macrolib.Inlined.projection(macrolib.Inlined.writer[Int])",
+    );
+    assert!(out.as_deref().is_none_or(|o| o == "1\n"), "{out:?}");
+}
+
+/// `macrolib.Inlined.iarray` calls the constructor of `Node(subs: IArray[Node.Sub])`, whose
+/// signature names the nested class `macrolib.Node$.Sub[]`: 1, as dotty's.
+#[test]
+fn an_inlined_constructor_of_an_iarray_parameter_is_found() {
+    let out = run_inlined("macros-jvm.jar", "inlined-iarray", "macrolib.Inlined.iarray");
+    assert!(out.as_deref().is_none_or(|o| o == "1\n"), "{out:?}");
+}
+
+/// `macrolib.Inlined.named` calls the overload of `Leaf.variance` with `@targetName`, whose
+/// selection in TASTy is target-signed: `name`, as dotty's.
+#[test]
+fn an_inlined_selection_of_a_target_named_overload_is_found() {
+    let out = run_inlined("macros-jvm.jar", "inlined-target", "macrolib.Inlined.named");
+    assert!(out.as_deref().is_none_or(|o| o == "name\n"), "{out:?}");
+}
+
+/// `macrolib.Inlined.wildcard` selects `parts` of a lambda parameter typed `leaves.A`, `leaves` an
+/// `Iterator[? <: Leaf]`: 2, as dotty's.
+#[test]
+fn an_inlined_member_of_a_wildcard_element_is_found() {
+    let expr = "macrolib.Inlined.wildcard(Iterator(new macrolib.Leaf))";
+    let out = run_inlined("macros-jvm.jar", "inlined-wildcard", expr);
+    assert!(out.as_deref().is_none_or(|o| o == "2\n"), "{out:?}");
+}
+
+/// `macrolib.Described.union` needs `IsUnion[A]`, whose transparent inline given's macro aborts for a
+/// type that is no union: the search for `Described[Int]` takes `fallback`, as dotty's (#535).
+#[test]
+fn an_aborted_transparent_given_fails_its_candidate() {
+    let expr = "summon[macrolib.Described[Int]].show + \" \" + summon[macrolib.Described[Int | String]].show";
+    let out = run_inlined("macros-jvm.jar", "aborted-given", expr);
+    assert!(out.as_deref().is_none_or(|o| o == "fallback union\n"), "{out:?}");
+}
+
+/// `macrolib.Overridden.owners[RunC]` lists the owners of the members `RunC.run` overrides by
+/// `Symbol.allOverriddenSymbols`: `RunB,RunA`, as dotty's.
+#[test]
+fn a_macro_lists_the_overridden_symbols() {
+    let out = run_inlined("macros-jvm.jar", "all-overridden", "macrolib.Overridden.owners[macrolib.RunC]");
+    assert!(out.as_deref().is_none_or(|o| o == "RunB,RunA\n"), "{out:?}");
+}
+
+/// `macrolib.Universal.annotationCount` counts the annotations of `Object` and `Any`: 0, as dotty's.
+#[test]
+fn a_macro_reads_the_annotations_of_object() {
+    let out = run_inlined("macros-jvm.jar", "object-annotations", "macrolib.Universal.annotationCount");
+    assert!(out.as_deref().is_none_or(|o| o == "0\n"), "{out:?}");
+}
+
+/// `macrolib.Inlined.heads` matches `erasedValue[(T, U)]` against `_: (h1 *: t1, h2 *: t2)`, a
+/// type pattern binding variables below its top: `two heads`, as dotty's.
+#[test]
+fn an_inlined_nested_type_pattern_is_read() {
+    let expr = "macrolib.Inlined.heads[(Int, String), (Long, Int)]";
+    let out = run_inlined("macros-jvm.jar", "inlined-heads", expr);
+    assert!(out.as_deref().is_none_or(|o| o == "two heads\n"), "{out:?}");
+}
+
+/// The inline implicit `maker` that package object `macrolib.pkgauto` inherits, found through an
+/// import of the package, runs with the package object as its trait's `this`: `named x`, as
+/// dotty's (#540).
+#[test]
+fn an_inline_implicit_of_a_package_object_runs_on_the_object() {
+    let expr = "{ import macrolib.pkgauto.*; summon[macrolib.Maker].make() }";
+    let out = run_inlined("macros-jvm.jar", "package-object-this", expr);
+    assert!(out.as_deref().is_none_or(|o| o == "named x\n"), "{out:?}");
+}
+
+/// `legacy331.Patterns.probe` of tests/macros/lib/legacy331.jar, built by Scala 3.3.1, matches the
+/// infix quote pattern `'[t *: ts]`, whose type variables Scala 3.3.1 lists in another order than
+/// the shape defines them: dotty's output (#529).
+#[test]
+fn a_scala_3_3_1_infix_quote_pattern_matches() {
+    let out = run_inlined("legacy331.jar", "legacy331-infix", "legacy331.Patterns.probe[(String, Double)]");
+    let expected = "infix java.lang.String / scala.*:[scala.Double, scala.Tuple$package.EmptyTuple]; \
+                    list scala.Tuple2[scala.Predef.String, scala.Double]; either scala.Int\n";
+    assert!(out.as_deref().is_none_or(|o| o == expected), "{out:?}");
+}
+
 #[test]
 fn a_macro_call_runs_from_tasty() {
     if Command::new("java").arg("-version").output().is_err() {
@@ -571,7 +696,8 @@ fn macros_built_by_scala_3_3_run_from_tasty() {
                 \x20   println(legacy.Legacy.counted)\n\
                 \x20   println(legacy.Legacy.greeted)\n\
                 \x20   println(legacy.Legacy.spanned)\n\
-                \x20   println(legacy.Legacy.canonical)\n";
+                \x20   println(legacy.Legacy.canonical)\n\
+                \x20   println(legacy.Legacy.usings[String])\n";
     let (dir, out, compiled) = compile_over_legacy("Legacy33", code);
     assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
     let (jar, library) =
@@ -581,8 +707,21 @@ fn macros_built_by_scala_3_3_run_from_tasty() {
     let expected = "list of scala.Int\nother java.lang.String\n2\nP P 1\nto Q\n\
                     scala.collection.immutable.List[scala.Predef.String]\n\
                     0:scala.Predef.String,1:scala.Int\noption of scala.Int\nplain\n3\n42\n\
-                    spliced!\ntrue\nhello from a bundle\ntrue\n7\nhi java\n5 ms\nscala.Some scala.None$\n";
+                    spliced!\ntrue\nhello from a bundle\ntrue\n7\nhi java\n5 ms\nscala.Some scala.None$\n19\n";
     assert_eq!(String::from_utf8_lossy(&run.expect("running java").stdout), expected);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Scala 3.3 pickles `legacy.Legacy.usingsImpl[T: Type](using Quotes)` with one clause, the
+/// implicit evidence first: an implicit clause, as dotty reads it; arguments without `using` get
+/// dotty's error.
+#[test]
+fn a_scala_3_3_mixed_clause_is_implicit_as_its_first_parameter() {
+    let code = "object Mixed:\n  def main(args: Array[String]): Unit = \
+                println(legacy.Legacy.usingsImpl[Int](???, ???))\n";
+    let (dir, _, compiled) = compile_over_legacy("Mixed", code);
+    let stderr = String::from_utf8_lossy(&compiled.stderr);
+    assert!(stderr.contains("Context bounds will map to context parameters."), "{stderr}");
     let _ = std::fs::remove_dir_all(&dir);
 }
 

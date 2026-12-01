@@ -477,9 +477,10 @@ jvm-cp cp_files +files:
     rm -rf tmp/jvm-cp
     target/release/scivolo-jvm "${args[@]}" -d tmp/jvm-cp "$@"
 
-# Compile tests/from-tasty-libs with scivolo-jvm against the JVM-only jars of play-json 3.0.6
-# (coursier), its macros lowered from TASTy in a fresh cache, and run each on
-# `java -Xverify:all` against what dotty prints. Needs the network on first use. Not in `ci`.
+# Compile tests/from-tasty-libs with scivolo-jvm against the JVM-only jars of play-json 3.0.6,
+# upickle 4.4.3, slick 3.6.1 and tapir 1.14.2 (coursier), their macros lowered from TASTy in a
+# fresh cache, and run each on `java -Xverify:all` against what dotty prints. Needs the network on
+# first use. Not in `ci`.
 from-tasty-libs:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -489,7 +490,7 @@ from-tasty-libs:
     status=0
     check() {
         local name=$1 main=$2 dep=$3 expected=$4
-        local cp; cp=$(coursier fetch -q "$dep" | paste -sd: -)
+        local cp; cp=$(coursier fetch -q $dep | paste -sd: -)
         local args=(); for j in ${cp//:/ }; do args+=(--cp "$j"); done
         local start; start=$(date +%s)
         target/release/scivolo-jvm "${args[@]}" -d "tmp/from-tasty-libs/$name" "tests/from-tasty-libs/$name.scala"
@@ -499,6 +500,12 @@ from-tasty-libs:
     }
     check json jsonMain org.playframework:play-json_3:3.0.6 '{"a":1,"b":"x"}'
     check jsonoption optionalMain org.playframework:play-json_3:3.0.6 '{"a":1,"b":"x"}\n{"a":2}'
+    check upickle UpickleMain com.lihaoyi:upickle_3:4.4.3 \
+        '{"name":"Ann","age":30,"addresses":[{"city":"Berlin","zip":"10115"},{"city":"Rome","zip":null}]}\ntrue\n[{"$type":"Circle","r":1.5},{"$type":"Rect","w":1,"h":2}]\nMap(a -> List(1, 2), b -> List())\n65'
+    check slick SlickMain 'com.typesafe.slick:slick_3:3.6.1 com.h2database:h2:2.3.232 org.slf4j:slf4j-nop:2.0.17' \
+        'Vector((French,0), (Colombian,3))'
+    check tapir TapirMain com.softwaremill.sttp.tapir:tapir-core_3:1.14.2 \
+        'Some(SName(.Person,List()))\nList(name, age, addresses)'
     echo "cache: $(du -sh "$SCIVOLO_CACHE/tasty-nir" | cut -f1)"
     exit $status
 
@@ -978,8 +985,8 @@ split-fixture name:
 # Compile the macro library tests/macros/lib with Scala Native into tests/macros/lib/macros.jar:
 # NIR and TASTy, as a `--dep` jar holds them, and the class files dotty's oracle runs (javac's of
 # its Java sources); and into tests/macros/lib/macros-jvm.jar, the same without NIR, as a JVM-only
-# library ships; then `legacy-fixture`.
-macro-fixture: && legacy-fixture
+# library ships; then `legacy-fixture` and `legacy331-fixture`.
+macro-fixture: && legacy-fixture legacy331-fixture
     #!/usr/bin/env bash
     set -euo pipefail
     rm -rf tmp/macro-fixture
@@ -987,7 +994,9 @@ macro-fixture: && legacy-fixture
         --scalac-option -sourceroot --scalac-option {{ justfile_directory() }} \
         --workspace tmp/macro-fixture/ws -d tmp/macro-fixture/out tests/macros/lib/Macros.scala \
         tests/macros/lib/EmptyPackage.scala tests/macros/lib/Retained.scala \
-        tests/macros/lib/Annotated.scala tests/macros/lib/Extending.scala tests/macros/lib/*.java
+        tests/macros/lib/Annotated.scala tests/macros/lib/Extending.scala tests/macros/lib/Inlined.scala \
+        tests/macros/lib/Unions.scala tests/macros/lib/Overridden.scala tests/macros/lib/Universal.scala \
+        tests/macros/lib/PackageObjects.scala tests/macros/lib/*.java
     javac --release 17 -d tmp/macro-fixture/out tests/macros/lib/*.java
     rm -f tests/macros/lib/macros.jar tests/macros/lib/macros-jvm.jar
     (cd tmp/macro-fixture/out && zip -q -X -r {{ justfile_directory() }}/tests/macros/lib/macros.jar . -i '*/' '*.nir' '*.tasty' '*.class')
@@ -1018,6 +1027,18 @@ legacy-fixture:
     javac --release 17 -d tmp/macro-fixture/out33 tests/macros/lib/legacy/*.java
     cp tests/macros/lib/legacy/Messages.properties tmp/macro-fixture/out33/legacy/
     (cd tmp/macro-fixture/out33 && zip -q -X -r {{ justfile_directory() }}/tests/macros/lib/legacy33.jar . -i '*/' '*.tasty' '*.class' '*.properties')
+
+# Compile tests/macros/lib/Legacy331.scala for the JVM with Scala 3.3.1, whose quote patterns
+# list their type variables in another order (as slick 3.6.1's), into
+# tests/macros/lib/legacy331.jar.
+legacy331-fixture:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    rm -rf tmp/macro-fixture/ws331 tmp/macro-fixture/out331 tests/macros/lib/legacy331.jar
+    scala-cli --power compile --quiet --scala 3.3.1 --server=false \
+        --scalac-option -sourceroot --scalac-option {{ justfile_directory() }} \
+        --workspace tmp/macro-fixture/ws331 -d tmp/macro-fixture/out331 tests/macros/lib/Legacy331.scala
+    (cd tmp/macro-fixture/out331 && zip -q -X -r {{ justfile_directory() }}/tests/macros/lib/legacy331.jar . -i '*/' '*.tasty' '*.class')
 
 # Compile tests/pickle/Probe.scala with Scala Native against the classes of
 # tests/jvm/javajar/shapes (javac, into tests/pickle/shapes.jar): its TASTy into

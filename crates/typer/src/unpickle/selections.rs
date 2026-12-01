@@ -29,10 +29,15 @@ impl Unpickler<'_> {
         Ok(self.bare(T::Ident { name }, Some(tpe), Some(sym)))
     }
 
-    /// `SELECT`, `SELECTtpt`: the member of the qualifier's type of the name and signature.
+    /// `SELECT`, `SELECTtpt`: the member of the qualifier's type of the name and signature; the
+    /// qualifier of a type projection `A#B` is a type tree.
     pub fn select(&mut self, id: NodeId) -> Result<TNodeId, Refusal> {
         let is_type = self.tag(id) == SELECTtpt;
-        let qual = self.term(self.kids(id)[0])?;
+        let k = self.kids(id)[0];
+        let qual = match is_type_tree(self.tag(k)) {
+            true => self.tpt(k)?,
+            false => self.term(k)?,
+        };
         let tpe = self.tpd.tpe(qual);
         let prefix = self.widen_if_unstable(tpe);
         let name = self.name(id);
@@ -106,9 +111,9 @@ impl Unpickler<'_> {
         self.bare(T::Select { qualifier, name }, Some(tpe), Some(sym))
     }
 
-    /// The one symbol among `found`, members of `prefix`, of the kind and signature of the name at
-    /// `id`, several merged as dotty merges the members of an intersection's sides (dotty's
-    /// `atSignature`).
+    /// The one symbol among `found`, members of `prefix`, of the kind, signature and target name
+    /// of the name at `id`, several merged as dotty merges the members of an intersection's
+    /// sides (dotty's `atSignature`).
     pub fn at_signature(
         &mut self,
         (prefix, found): (TypeId, Vec<SymbolId>),
@@ -116,8 +121,12 @@ impl Unpickler<'_> {
         is_type: bool,
     ) -> Result<SymbolId, Refusal> {
         let sig = self.signature(id);
-        let found: Vec<SymbolId> =
-            found.into_iter().filter(|&s| self.u.is_type_symbol(s) == is_type).collect();
+        let target = self.target_name(id);
+        let found: Vec<SymbolId> = found
+            .into_iter()
+            .filter(|&s| self.u.is_type_symbol(s) == is_type)
+            .filter(|&s| target.is_none() || self.u.symbol(s).target == target)
+            .collect();
         let matching: Vec<SymbolId> = match sig {
             Some(sig) => found
                 .into_iter()

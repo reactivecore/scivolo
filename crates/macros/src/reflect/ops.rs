@@ -101,6 +101,7 @@ ops! {
     "this" => this(cls: Sym) -> Fallible<TNodeId>;
     "fieldMember" => field_member(cls: Sym, name: Name) -> Option<SymbolId>;
     "overridingSymbol" => overriding_symbol(m: Sym, cls: Sym) -> Option<SymbolId>;
+    "allOverriddenSymbols" => all_overridden_symbols(m: Sym) -> Vec<SymbolId>;
     "new" => new_(tpt: Tree) -> TNodeId;
     // declarations
     "declared" => declared(s: Sym, what: Name) -> Vec<SymbolId>;

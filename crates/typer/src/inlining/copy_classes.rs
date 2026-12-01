@@ -11,8 +11,8 @@ use rustc_hash::FxHashMap;
 use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 
 impl<'a> Inlining<'a> {
-    /// The fresh symbol of `s` and, for a class, those of its members, recursively, added to
-    /// `made`, their types not yet set.
+    /// The fresh symbol of `s` and, for a method, those of its type parameters, for a class,
+    /// those of its members, recursively, added to `made`, their types not yet set.
     pub fn declared_fresh_with_members(
         &mut self,
         m: &mut TreeTypeMap,
@@ -20,6 +20,13 @@ impl<'a> Inlining<'a> {
         made: &mut Vec<(SymbolId, SymbolId)>,
     ) {
         made.push((s, self.declared_fresh(m, s)));
+        if self.u.symbol(s).kind == Kind::Def {
+            for p in self.u.type_params(s) {
+                if !m.syms.contains_key(&p) {
+                    made.push((p, self.declared_fresh(m, p)));
+                }
+            }
+        }
         if self.u.symbol(s).kind != Kind::Class {
             return;
         }

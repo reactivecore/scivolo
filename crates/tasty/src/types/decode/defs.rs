@@ -15,7 +15,9 @@ const EMPTY_CLAUSE_BINDER: u32 = 1 << 31;
 impl Decoder<'_> {
     /// The type of the method with definition parts `parts`: its parameter clauses around its
     /// result type, a constructor's first clause an empty one if it would be implicit, its last
-    /// one an empty one if all are using clauses (dotty's `normalizeIfConstructor`).
+    /// one an empty one if all are using clauses (dotty's `normalizeIfConstructor`); a clause is
+    /// implicit or using as its first parameter is (dotty's `methodType`), as Scala 3.3's clause
+    /// of a context bound's implicit evidence and a `using` parameter.
     pub fn def_type(&mut self, parts: &Parts, constructor: bool) -> TypeId {
         let ast = self.ast;
         let result = match parts.body.first() {
@@ -23,9 +25,7 @@ impl Decoder<'_> {
             None => self.intern(Type::Other(DEFDEF)),
         };
         let clauses = param_tree_clauses(ast, parts.params);
-        let has = |clause: &[NodeId], tag: u8| {
-            clause.iter().any(|&p| ast.kids(p).iter().any(|&m| ast.tag(m) == tag))
-        };
+        let has = |clause: &[NodeId], tag: u8| ast.kids(clause[0]).iter().any(|&m| ast.tag(m) == tag);
         let values = clauses.iter().position(|c| ast.tag(c[0]) != TYPEPARAM).unwrap_or(clauses.len());
         let leading_implicit =
             clauses.get(values).is_some_and(|c| ast.tag(c[0]) == PARAM && has(c, IMPLICIT));
