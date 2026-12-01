@@ -81,6 +81,13 @@ object Suites {
       @Test def deep(): Unit = fail("deep")
     }
   }
+
+  def make(): Any = {
+    class LocalTests {
+      @Test def local(): Unit = ()
+    }
+    new LocalTests
+  }
 }
 
 class NoTests {
