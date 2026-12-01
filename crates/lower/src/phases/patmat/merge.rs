@@ -6,7 +6,7 @@ use super::Translator;
 use super::plan::{Plan, PlanId, Test, set_on_success};
 use crate::phases::outer_tests::{OuterTest, outer_test};
 use crate::phases::type_tests::singletons::is_singleton;
-use crate::phases::walk::{same, subtrees};
+use crate::phases::walk::{same, same_type, subtrees};
 use tasty::{SymbolId, Type, TypeId};
 use typer::tpd::{TNodeId, Tree};
 
@@ -49,6 +49,12 @@ impl Translator<'_, '_> {
     fn try_merge(&mut self, p1: PlanId, p2: PlanId) -> Option<PlanId> {
         let (s1, s2) = (self.skip_user_lets(p1), self.skip_user_lets(p2));
         let same_tests = self.same_test(s1, s2);
+        let same_lets = match (self.plan(s1), self.plan(s2)) {
+            (&Plan::Let { sym: a, .. }, &Plan::Let { sym: b, .. }) => {
+                same(self.l.tpd, self.l.u, self.initializer[&a], self.initializer[&b])
+            }
+            _ => false,
+        };
         match (self.plan(s1), self.plan(s2)) {
             (&Plan::Test { on_success: ons1, .. }, &Plan::Test { on_success: ons2, .. }) if same_tests => {
                 let rest = self.transfer_user_lets(p2, ons2);
@@ -56,9 +62,7 @@ impl Translator<'_, '_> {
                 set_on_success(self.plan_mut(s1), merged);
                 Some(p1)
             }
-            (&Plan::Let { sym: sym1, body: body1 }, &Plan::Let { sym: sym2, body: body2 })
-                if same(self.l.tpd, self.initializer[&sym1], self.initializer[&sym2]) =>
-            {
+            (&Plan::Let { sym: sym1, body: body1 }, &Plan::Let { sym: sym2, body: body2 }) if same_lets => {
                 self.substitute(body2, sym2, sym1);
                 let rest = self.transfer_user_lets(p2, body2);
                 let body = self.add(Plan::Seq { head: body1, tail: rest });
@@ -76,18 +80,18 @@ impl Translator<'_, '_> {
             return false;
         };
         let tests = match (t1, t2) {
-            (Test::Equal(a), Test::Equal(b)) => same(self.l.tpd, a, b),
+            (Test::Equal(a), Test::Equal(b)) => same(self.l.tpd, self.l.u, a, b),
             (Test::Guard, Test::Guard)
             | (Test::NonNull, Test::NonNull)
             | (Test::NonEmpty, Test::NonEmpty) => true,
             (Test::Length { len: a, exact: x }, Test::Length { len: b, exact: y }) => a == b && x == y,
             (Test::Type(a), Test::Type(b)) => {
                 let (a, b) = (self.l.tpd.tpe(a), self.l.tpd.tpe(b));
-                self.l.u.dealias(a) == self.l.u.dealias(b) || self.same_class(a, b)
+                same_type(self.l.u, a, b) || self.same_class(a, b)
             }
             _ => false,
         };
-        tests && same(self.l.tpd, s1, s2)
+        tests && same(self.l.tpd, self.l.u, s1, s2)
     }
 
     /// Whether `a` and `b` both are references to the same class, through aliases, whose

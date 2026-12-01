@@ -88,6 +88,9 @@ impl Gen<'_, '_> {
         if self.loads_receiver(m, qualifier) {
             self.line(b, fun);
         }
+        if let Some(&Tree::Super { qual, .. }) = qualifier.map(|q| self.l.tpd.tree(q)) {
+            self.line(b, qual);
+        }
         let kind = match qualifier.map(|q| self.l.tpd.tree(q).clone()) {
             Some(Tree::New { tpt }) => {
                 let tpe = self.l.tpd.tpe(tpt);

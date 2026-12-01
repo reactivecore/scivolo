@@ -185,6 +185,29 @@ fn line_marks_and_deprecations_follow_dotty() {
     }
 }
 
+/// A super call's `this` is marked on the line of `super`, as dotty does, also when the call
+/// spans several lines.
+#[test]
+fn super_receivers_are_on_the_line_of_super() {
+    let out = compile("curriedsuperlines");
+    let Some(text) = javap_verbose(&out, "CslSub") else { return };
+    assert_eq!(
+        member_lines(&text, "public int t(int, int)"),
+        ["line 7: 0", "line 8: 1", "line 9: 4"],
+        "{text}"
+    );
+}
+
+/// The object of a private class whose default getter the class calls is public under its
+/// expanded name, as dotty's `ExpandPrivate` makes it.
+#[test]
+fn objects_of_private_classes_called_from_the_class_are_expanded() {
+    let out = compile("privdefaultcompanion");
+    let Some(text) = javap(&out, "privdefaultcompanion$") else { return };
+    let field = "public static final privdefaultcompanion$Impl$ privdefaultcompanion$$$Impl;";
+    assert!(text.lines().any(|l| l.trim() == field), "{text}");
+}
+
 /// The opcodes of the member of `javap` text `text` declared by `header`.
 fn member_ops<'a>(text: &'a str, header: &str) -> Vec<&'a str> {
     let start = text.find(header).unwrap_or_else(|| panic!("{header} in\n{text}"));
@@ -198,6 +221,40 @@ fn member_ops<'a>(text: &'a str, header: &str) -> Vec<&'a str> {
 /// Whether `ops` has the run `run`.
 fn has_run(ops: &[&str], run: &[&str]) -> bool {
     ops.windows(run.len()).any(|w| w == run)
+}
+
+/// A lambda's result inferred from alternatives with a universal trait in common is that trait,
+/// `Matchable` dropped as a transparent trait, as dotty infers it.
+#[test]
+fn lambdas_returning_universal_traits_return_the_trait() {
+    let out = compile("universallambda");
+    let Some(text) = javap(&out, "universallambda$") else { return };
+    assert!(text.contains("private static final UlResult at$$anonfun$2(int);"), "{text}");
+}
+
+/// A cast a type pattern and an extractor pattern of later cases share is one local, as dotty's
+/// `mergeTests` merges bindings of casts to the same type however its prefix is written.
+#[test]
+fn casts_of_merged_type_tests_are_shared() {
+    let out = compile("tuplecasts");
+    let Some(text) = javap(&out, "tuplecasts$") else { return };
+    let merge = &text[text.find(" merge(TcRes").unwrap_or_else(|| panic!("{text}"))..];
+    let merge = &merge[..merge.find("\n\n").unwrap_or(merge.len())];
+    let casts = merge.lines().filter(|l| l.contains("checkcast") && l.ends_with("// class TcErr")).count();
+    assert_eq!(casts, 3, "{merge}");
+}
+
+/// Type tests of later cases to the same type written apart are one test, as dotty's
+/// `TypeTest` equality by `=:=`.
+#[test]
+fn type_tests_of_the_same_type_are_shared() {
+    let out = compile("tuplecasts");
+    let Some(text) = javap(&out, "tuplecasts$") else { return };
+    let inter = &text[text.find(" inter(scala").unwrap_or_else(|| panic!("{text}"))..];
+    let inter = &inter[..inter.find("\n\n").unwrap_or(inter.len())];
+    let tests =
+        inter.lines().filter(|l| l.contains("instanceof") && l.ends_with("// class scala/Product")).count();
+    assert_eq!(tests, 1, "{inter}");
 }
 
 /// As dotty compiling the library with the source: the forwarder of a bridge overriding a library
@@ -491,6 +548,29 @@ fn lifted_methods_of_local_classes_follow_their_statements() {
         .collect();
     let expected =
         ["sc$1(int);", "de$1(int);", "vw$1(int);", "mb$1(int);", "ma$1(int);", "own$1(int);", "lf$1(int);"];
+    assert_eq!(lifted, expected, "{text}");
+}
+
+/// The methods lifted from lambdas of anonymous classes in a method sit among the method's own
+/// lambdas in dotty's order: in traversal order, a lambda after the classes in it.
+#[test]
+fn lifted_methods_of_anonymous_classes_follow_their_place() {
+    let out = compile("anonlambdaorder");
+    let Some(text) = javap(&out, "AnonLambdaOrder") else { return };
+    let lifted: Vec<&str> = text
+        .lines()
+        .filter(|l| l.contains("anonfun$") && l.ends_with(");"))
+        .filter_map(|l| l.split('(').next()?.rsplit(' ').next())
+        .collect();
+    let expected = [
+        "c$$anonfun$1",
+        "AnonLambdaOrder$$anon$1$$_$$lessinit$greater$$anonfun$1",
+        "AnonLambdaOrder$$anon$2$$_$$lessinit$greater$$anonfun$2",
+        "c$$anonfun$2",
+        "AnonLambdaOrder$$anon$3$$_$$lessinit$greater$$anonfun$3",
+        "c$$anonfun$3",
+        "c$$anonfun$adapted$1",
+    ];
     assert_eq!(lifted, expected, "{text}");
 }
 

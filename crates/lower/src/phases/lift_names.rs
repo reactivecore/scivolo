@@ -105,21 +105,22 @@ pub fn name_all(l: &mut Lower, classes: &[TNodeId], named: &[Named], pending: &m
         }
     }
     name_proxies(l, &proxies, pending)?;
+    let in_ctor = |n: &Named, f: &Function| f.ctor || constructor_home(l, classes, n.td) != n.td;
     let key = |n: &Named, f: &Function| {
         let at = naming_order(l, f.sym, l.tpd.span(f.def).start());
-        if !f.ctor {
+        if !in_ctor(n, f) {
             return (at, at);
         }
         let home = constructor_home(l, classes, n.td);
         let class = l.tpd.sym(home).unwrap_or(n.class);
         (naming_order(l, class, l.tpd.span(home).start()), at)
     };
-    let own = |f: &Function| pending.tree_order.get(&f.def).copied().filter(|_| f.ctor);
+    let own = |n, f: &Function| pending.tree_order.get(&f.def).copied().filter(|_| in_ctor(n, f));
     let functions: Vec<Vec<_>> = named
         .iter()
         .enumerate()
         .map(|(c, n)| {
-            let order = |f| (key(n, f).0, own(f));
+            let order = |f| (key(n, f).0, own(n, f));
             let mut keyed: Vec<_> =
                 n.functions.iter().enumerate().map(|(i, f)| (key(n, f), (order(f), c, i))).collect();
             keyed.sort_by_key(|&(_, (_, _, i))| !n.functions[i].ctor);

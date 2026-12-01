@@ -59,8 +59,8 @@ pub fn methods(l: &mut Lower, class: SymbolId, functions: &[Function]) -> Result
     Ok(methods)
 }
 
-/// The indices of `functions`, each after the functions in it.
-fn post_order(functions: &[Function]) -> Vec<usize> {
+/// Orders the indices of `functions`, each after the functions in it.
+pub fn post_order(functions: &[Function]) -> Vec<usize> {
     fn visit(functions: &[Function], i: Option<usize>, out: &mut Vec<usize>) {
         for j in (0..functions.len()).filter(|&j| functions[j].parent == i) {
             visit(functions, Some(j), out);
