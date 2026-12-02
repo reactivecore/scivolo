@@ -1,0 +1,1872 @@
+10349.scala	refused	the typer does not support comparison of unrelated types
+10747.scala	refused	the typer does not support match type that may reduce
+11982.scala	refused	the typer does not support adaptation dotty may make
+12050.scala	refused	the typer does not support match type that may reduce
+12249.scala	refused	the typer does not support constructor proxy
+12261.scala	passed	
+12549.scala	refused	the typer does not support no implicit argument
+14034.scala	accepted	
+16463.scala	refused	the typer does not support match type that may reduce
+17077.scala	refused	the typer does not support extractor result type
+17211.scala	refused	the typer does not support constValue of a type that is not constant
+17579.scala	passed	
+18031.scala	passed	
+19087.scala	missing errors	19087.scala:13 19087.scala:3
+19680.scala	refused	the typer does not support adaptation
+19680b.scala	refused	the typer does not support adaptation
+21538.scala	refused	the typer does not support singleton type of an unstable reference
+22145.scala	refused	the typer does not support member not found
+22145b.scala	refused	the typer does not support member not found
+22145c.scala	refused	the typer does not support member not found
+22145d.scala	refused	the typer does not support member not found
+22145e.scala	refused	the typer does not support member not found
+22145f.scala	refused	the typer does not support member not found
+22145g.scala	refused	the typer does not support member not found
+22550.scala	refused	the typer does not support extractor with more parameters
+22550b.scala	refused	the typer does not support extractor with more parameters
+24782.scala	refused	the typer does not support application of a non-method
+25198	accepted	
+3559.scala	accepted	
+3559b.scala	refused	the typer does not support unresolved name b
+3559c.scala	refused	the typer does not support unresolved name a
+3559d.scala	refused	the typer does not support unresolved name f
+4376.scala	passed	
+4382.scala	refused	the typer does not support adaptation
+5541.scala	passed	
+5902.scala	passed	
+6314-1.scala	passed	
+6314-2.scala	refused	the typer does not support adaptation dotty may make
+6314-3.scala	refused	the typer does not support adaptation dotty may make
+6314-4.scala	refused	the typer does not support adaptation dotty may make
+6314-5.scala	refused	the typer does not support adaptation dotty may make
+6314-6.scala	refused	the typer does not support match type that may reduce
+6314.scala	refused	the typer does not support adaptation
+6570-1.scala	refused	the typer does not support adaptation dotty may make
+6570.scala	refused	the typer does not support adaptation dotty may make
+6571.scala	refused	the typer does not support match type that may reduce
+6709.scala	refused	the typer does not support adaptation
+6890.scala	passed	
+7043.scala	passed	
+7380.scala	refused	the typer does not support Mirror whose element types or labels mismatch the expected ones
+7380a.scala	refused	the typer does not support Mirror whose element types or labels mismatch the expected ones
+7722.scala	refused	the typer does not support @targetName other than a string on a method or value member
+8702.scala	passed	
+9107.scala	refused	the typer does not support no implicit argument
+EmptyCaseClassParams.scala	passed	
+EmptyEnum.scala	passed	
+EqualityStrawman1.scala	refused	the typer does not support no implicit argument
+IsInstanceOfClassTag.scala	refused	the typer does not support member not found
+Iter2.scala	refused	the typer does not support adaptation
+Iter3.scala	refused	the typer does not support parents giving a base class different type arguments
+NoneMatch.scala	accepted	
+OpaqueEscape.scala	refused	the typer does not support concrete class with an unimplemented member
+OrType.scala	refused	the typer does not support member not found
+SummonFrom.scala	refused	the typer does not support summonFrom pattern
+abstract-givens-new.scala	passed	
+abstract-givens.scala	refused	the typer does not support concrete class with an unimplemented member
+abstract-inline-val.scala	refused	the typer does not support inline value of a type that is not constant or impure
+abstract-override.scala	refused	the lowering does not support super calls of abstract members
+abstract-tracked-1.scala	refused	the typer does not support no implicit argument
+abstract-tracked.scala	passed	
+adhoc-extension	accepted	
+aliasing-subtypes.scala	refused	the typer does not support type member with conflicting bounds
+alloc-abstract.scala	refused	the typer does not support missing argument
+ambiref.scala	refused	the typer does not support ambiguous reference: inherited and defined outside
+amp.scala	refused	the typer does not support `_` after a value that is not a function
+and-wildcard.scala	refused	the typer does not support parameterized type alias applied to a wildcard
+annot-printing.scala	passed	
+anon-mirror-gen-local.scala	refused	the typer does not support no implicit argument
+anonymous-instance-cannot-be-empty.scala	passed	
+anykind.scala	refused	the typer does not support AnyKind argument of a type alias or abstract type
+anykind1.scala	refused	the typer does not support concrete class with an unimplemented member
+anykind2.scala	refused	the typer does not support type argument of another kind
+anykind3.scala	refused	the typer does not support AnyKind argument of a type alias or abstract type
+anykind4.scala	refused	the typer does not support adaptation
+applied_constructor_types.scala	refused	the typer does not support unresolved name f
+applydynamic_sip.scala	refused	the typer does not support member not found
+arg-eof.scala	passed	
+assignments.scala	refused	the typer does not support assignment to a non-variable
+autoTuplingTest.scala	refused	the typer does not support wrong arity
+autoTuplingTestb.scala	refused	the typer does not support wrong arity
+autoUnit.scala	refused	the typer does not support method value
+automatic-tupling-of-function-parameters.scala	missing errors	automatic-tupling-of-function-parameters.scala:4
+bad-selftype.scala	missing errors	bad-selftype.scala:1 bad-selftype.scala:5
+bad-unapplies.scala	refused	the typer does not support ambiguous overload
+badAuxConstr.scala	refused	the typer does not support unresolved name z
+beanAccessorsLeaking	accepted	
+binaryLiterals.scala	missing errors	binaryLiterals.scala:3 binaryLiterals.scala:4
+block-ending-in-def.scala	refused	the typer does not support adaptation
+blockescapesNeg.scala	passed	
+bounds.scala	refused	the typer does not support type argument outside its bounds
+boundspropagation.scala	refused	the typer does not support adaptation
+by-name.scala	refused	the typer does not support erased function type with a by-name parameter
+byname-implicits-11.scala	refused	the typer does not support no implicit argument
+byname-implicits-16.scala	refused	the typer does not support no implicit argument
+byname-implicits-18.scala	refused	the typer does not support no implicit argument
+byname-implicits-21.scala	refused	the typer does not support no implicit argument
+byname-implicits-26.scala	refused	the typer does not support no implicit argument
+cannot-call-java-enum-constructor.scala	refused	the typer does not support explicit call of the constructor of java.lang.Enum
+cannot-reduce-inline-match.scala	refused	the typer does not support inline match that does not reduce
+cannot-reduce-summonFrom.scala	refused	the typer does not support inline match that does not reduce
+capture-vars-subtyping.scala	refused	the typer does not support unresolved name C
+capture1.scala	refused	the typer does not support adaptation
+caseclass-access.scala	refused	the typer does not support inaccessible member
+cb-companion-leaks.scala	refused	the typer does not support context bound companion
+cc-fresh-levels.scala	accepted	
+cc-only-defs.scala	missing errors	cc-only-defs.scala:3 cc-only-defs.scala:4 cc-only-defs.scala:6
+checkNoConflict	refused	the typer does not support double definition
+clashes.scala	refused	the typer does not support double definition
+class-mods.scala	refused	the typer does not support illegal combination of modifiers
+class-shadowing.scala	refused	the typer does not support type shadowing an inherited class
+classOf.scala	refused	the typer does not support classOf of a type that is not a class
+classfile-artifacts.scala	refused	the typer does not support member not found
+classtag-typetest	refused	the typer does not support source version 3.0-migration
+closure-args.scala	missing errors	closure-args.scala:10 closure-args.scala:16 closure-args.scala:16 closure-args.scala:16 closure-args.scala:16 closure-args.scala:21
+companions.scala	passed	
+compiletime-const.scala	refused	the typer does not support requireConst of a value it does not show
+complex-self-call.scala	accepted	
+conflicting-inst-basetypes.scala	passed	
+constrParams.scala	refused	the typer does not support unresolved name INT
+constructor-only.scala	accepted	
+constructor-proxy-shadowing.scala	refused	the typer does not support constructor proxy shadowing a term
+constructor-proxy-values.scala	refused	the typer does not support member not found
+context-bounds-migration-3.5.scala	passed	
+context-bounds-migration-future.scala	refused	the typer does not support application of a non-method
+context-function-syntax.scala	missing errors	context-function-syntax.scala:2 context-function-syntax.scala:2 context-function-syntax.scala:5
+creative-gadt-constraints.scala	refused	the typer does not support adaptation dotty may make
+creator-ambiguous.scala	refused	the typer does not support ambiguous overload
+creator-applys.scala	refused	the typer does not support new with an unstable prefix
+creator-applys2.scala	refused	the typer does not support cyclic reference
+ctx-bounds-priority-migration.scala	passed	
+ctx-bounds-priority.scala	refused	the typer does not support member not found
+curried-dependent-ift.scala	refused	the typer does not support curried dependent context function type
+cycles.scala	refused	the typer does not support cyclic reference
+cyclic.scala	refused	the typer does not support cyclic reference
+default-arg-in-refinement.scala	missing errors	default-arg-in-refinement.scala:1
+deferred-givens-2.scala	refused	the typer does not support no implicit argument
+deferred-givens.scala	refused	the typer does not support no implicit argument
+deferred-patdef.scala	passed	
+deferredSummon.scala	refused	the typer does not support deferred given
+depfuns.scala	passed	
+deptypes-badsyntax.scala	passed	
+deptypes.scala	skipped	option `-language:experimental.dependent`
+derive-eq.scala	refused	the typer does not support comparison of unrelated types
+deriving-duplicate.scala	passed	
+deriving-from-product-typed.scala	refused	the typer does not support Mirror whose element types or labels mismatch the expected ones
+deriving.scala	refused	the typer does not support unresolved name Generic
+doubleDefinition-late.scala	refused	the typer does not support double definition
+doubleDefinition.scala	refused	the typer does not support double definition
+duplicate-parents.scala	refused	the typer does not support class extended twice
+dynamicApplyDynamicTest1.scala	passed	
+dynamicApplyDynamicTest2.scala	passed	
+dynamicApplyDynamicTest3.scala	refused	the typer does not support `_` after a value that is not a function
+dynamicApplyDynamicTest4.scala	passed	
+dynamicApplyDynamicTest5.scala	refused	the typer does not support adaptation
+dynamicApplyDynamicTest6.scala	refused	the typer does not support adaptation
+dynamicApplyDynamicTest7.scala	refused	the typer does not support adaptation
+dynamicApplyDynamicTest8.scala	refused	the typer does not support member not found
+dynamicApplyDynamicTest9.scala	refused	the typer does not support member not found
+dynamicApplyNamedDynamicTest1.scala	passed	
+dynamicApplyNamedDynamicTest2.scala	passed	
+dynamicApplyNamedDynamicTest3.scala	passed	
+dynamicApplyNamedDynamicTest4.scala	passed	
+dynamicApplyNamedDynamicTest5.scala	refused	the typer does not support adaptation
+dynamicApplyNamedDynamicTest6.scala	refused	the typer does not support adaptation
+dynamicApplyNamedDynamicTest7.scala	refused	the typer does not support adaptation
+dynamicApplyNamedDynamicTest8.scala	passed	
+dynamicDynamicImplicitsTest1.scala	refused	the typer does not support adaptation
+dynamicDynamicImplicitsTest2.scala	refused	the typer does not support application of a non-method
+dynamicDynamicImplicitsTest3.scala	refused	the typer does not support application of a non-method
+dynamicNoImport.scala	refused	the typer does not support extension of Dynamic without the dynamics feature
+dynamicSelectDynamicTest1.scala	passed	
+dynamicSelectDynamicTest2.scala	passed	
+dynamicSelectDynamicTest3.scala	passed	
+dynamicSelectDynamicTest4.scala	passed	
+dynamicSelectDynamicTest5.scala	passed	
+dynamicSelectDynamicTest6.scala	refused	the typer does not support adaptation
+dynamicSelectDynamicTest7.scala	passed	
+dynamicUpdateDynamicTest1.scala	passed	
+dynamicUpdateDynamicTest2.scala	refused	the typer does not support adaptation
+dynamicUpdateDynamicTest3.scala	refused	the typer does not support adaptation
+dynamicUpdateDynamicTest4.scala	refused	the typer does not support adaptation
+empty-given.scala	passed	
+emptyCatch.scala	passed	
+endmarkers.scala	passed	
+endmarkers1.scala	passed	
+ensureReported.scala	refused	the typer does not support function parameter without a type
+enum-List3.scala	passed	
+enum-constrs.scala	refused	the typer does not support enum extending java.lang.Enum of another type or with type parameters
+enum-tparams.scala	refused	the typer does not support type application of a non-polymorphic method
+enum-values.scala	refused	the typer does not support adaptation
+enum-variance.scala	passed	
+enumWithType.scala	passed	
+enums.scala	missing errors	enums.scala:13 enums.scala:17 enums.scala:29 enums.scala:30 enums.scala:50 enums.scala:62
+enumsAccess.scala	refused	the typer does not support reference to a companion member from an enum case
+enumsLabel-singleimpl.scala	refused	the typer does not support enum class with its own ordinal
+enumvalues.scala	refused	the typer does not support adaptation
+eql.scala	refused	the typer does not support comparison of unrelated types
+equality.scala	refused	the typer does not support comparison of unrelated types
+equality1.scala	refused	the typer does not support comparison of unrelated types
+equality2.scala	refused	the typer does not support comparison of unrelated types
+erased-15.scala	refused	the lowering does not support argument of an erased parameter that is not pure
+erased-4.scala	refused	the lowering does not support reference to an erased value
+erased-5.scala	refused	the typer does not support adaptation
+erased-6.scala	refused	the lowering does not support right-hand side of an erased value that is not pure
+erased-assign.scala	refused	the lowering does not support reference to an erased value
+erased-can-serialize.scala	refused	the typer does not support no implicit argument
+erased-case-class.scala	refused	the lowering does not support reference to an erased value
+erased-class.scala	refused	the typer does not support reference to an erased definition
+erased-def-rhs.scala	refused	the lowering does not support reference to an erased value
+erased-if-else.scala	refused	the lowering does not support reference to an erased value
+erased-in-tuples.scala	passed	
+erased-inline-unrealizable-path.scala	refused	the typer does not support intersection member of an intersected type
+erased-lazy-given.scala	refused	the typer does not support lazy or mutable value of an erased class
+erased-lazy-val.scala	refused	the typer does not support erased definition
+erased-machine-state-encoding-with-inline.scala	passed	
+erased-match.scala	refused	the lowering does not support reference to an erased value
+erased-object.scala	refused	the typer does not support erased definition
+erased-path.scala	refused	the lowering does not support reference to an erased value
+erased-return.scala	refused	the lowering does not support reference to an erased value
+erased-try.scala	refused	the lowering does not support reference to an erased value
+erased-type.scala	refused	the typer does not support erased definition
+erased-val-rhs.scala	refused	the lowering does not support reference to an erased value
+erased-value-class.scala	passed	
+erased-var.scala	refused	the typer does not support erased definition
+erasedInline.scala	refused	the typer does not support illegal combination of modifiers
+erasedValue.scala	refused	the typer does not support reference to an erased definition
+erasedValueb.scala	refused	the typer does not support reference to an erased definition
+errorTypes.scala	passed	
+errpos.scala	passed	
+escapingRefs.scala	refused	the typer does not support adaptation dotty may make
+existentials.scala	accepted	
+expeimental-flag.scala	accepted	
+experimental-2.scala	refused	the typer does not support alias of a language import
+experimental-imports.scala	accepted	
+experimental-message-experimental-flag	accepted	
+experimental-message.scala	accepted	
+experimental-nested-imports-2.scala	accepted	
+experimental-nested-imports-3.scala	accepted	
+experimental-nested-imports.scala	accepted	
+experimental.scala	accepted	
+experimentalAnnot.scala	accepted	
+experimentalCaseClass.scala	accepted	
+experimentalDefaultParams.scala	accepted	
+experimentalEnum.scala	accepted	
+experimentalExperimental.scala	refused	the typer does not support extending a final class
+experimentalInline.scala	accepted	
+experimentalInline2.scala	accepted	
+experimentalMembers.scala	accepted	
+experimentalOverloads.scala	accepted	
+experimentalOverride.scala	accepted	
+experimentalRHS.scala	accepted	
+experimentalSam.scala	accepted	
+experimentalSignature.scala	accepted	
+experimentalTerms.scala	accepted	
+experimentalTests.scala	accepted	
+experimentalType.scala	accepted	
+experimentalTypeRHS.scala	accepted	
+experimentalTypes2.scala	accepted	
+experimentalUnapply.scala	accepted	
+export-extension-in-extension.scala	refused	the typer does not support export of no eligible member
+export-in-extension.scala	refused	the typer does not support export qualifier that is not one parameterless method of its extension
+export-leaks.scala	missing errors	export-leaks.scala:14
+exports.scala	refused	the typer does not support export of no eligible member
+exports1.scala	refused	the typer does not support export of no eligible member
+exports2.scala	refused	the typer does not support override without override modifier
+exports3.scala	refused	the typer does not support export of no eligible member
+extend-java-enum-migration.scala	refused	the typer does not support source version 3.0-migration
+extend-java-enum-nonstatic.scala	refused	the typer does not support reference to TestSuite$.E
+extend-java-enum.scala	passed	
+extend-matchable.scala	refused	the typer does not support member not found
+extendsTest.scala	refused	the typer does not support case class extending a case class
+extension-colon.scala	passed	
+extension-method-not-allowed.scala	passed	
+extension-methods.scala	missing errors	extension-methods.scala:10 extension-methods.scala:11 extension-methods.scala:15 extension-methods.scala:16
+extension-specificity2.scala	refused	the typer does not support ambiguous extension methods of implicit values
+extensions-can-only-have-defs.scala	passed	
+extensions-can-only-have-using.scala	passed	
+extmethod-overload.scala	refused	the typer does not support ambiguous extension methods of implicit values
+extmethod-override.scala	accepted	
+f-interpolator-neg.scala	refused	the lowering does not support f interpolations without a statically known `StringContext`
+f-interpolator-tests.scala	refused	the lowering does not support f interpolation arguments of a type the conversion does not take
+fEscapes.scala	refused	the lowering does not support f interpolations with invalid escapes
+falseView.scala	refused	the typer does not support adaptation
+fieldsOf.scala	refused	the typer does not support adaptation dotty may make
+filtering-fors.scala	refused	the typer does not support adaptation
+final-sealed.scala	refused	the typer does not support extending a final class
+firstError.scala	passed	
+floatlits.scala	passed	
+foldinf-ill-kinded.scala	refused	the typer does not support adaptation dotty may make
+function-arity-2.scala	refused	the typer does not support function parameter without a type
+function-arity.scala	refused	the typer does not support adaptation
+gadt-alias-injectivity.scala	refused	the typer does not support adaptation dotty may make
+gadt-alt-expr1.scala	refused	the typer does not support adaptation
+gadt-alt-expr2.scala	refused	the typer does not support adaptation
+gadt-alt-expr3.scala	refused	the typer does not support adaptation dotty may make
+gadt-alt-expr4.scala	refused	the typer does not support adaptation
+gadt-alt-expr5.scala	refused	the typer does not support adaptation dotty may make
+gadt-alternatives.scala	refused	the typer does not support adaptation
+gadt-approximation-interaction.scala	refused	the typer does not support adaptation dotty may make
+gadt-banal-nested.scala	refused	the typer does not support adaptation dotty may make
+gadt-banal.scala	refused	the typer does not support adaptation dotty may make
+gadt-eval.scala	refused	the typer does not support adaptation dotty may make
+gadt-i4075.scala	refused	the typer does not support adaptation dotty may make
+gadt-injectivity-alt-2.scala	refused	the typer does not support adaptation dotty may make
+gadt-injectivity-alt.scala	refused	the typer does not support adaptation dotty may make
+gadt-injectivity.scala	refused	the typer does not support adaptation dotty may make
+gadt-lhs-union.scala	refused	the typer does not support adaptation dotty may make
+gadt-no-approx.scala	refused	the typer does not support adaptation dotty may make
+gadt-sngl-refined.scala	refused	the typer does not support adaptation dotty may make
+gadt-uninjectivity.scala	refused	the typer does not support adaptation dotty may make
+gadt-variant-hkt.scala	refused	the typer does not support adaptation dotty may make
+genericNumbers.scala	refused	the typer does not support adaptation
+genericTupleMembers.scala	refused	the typer does not support member not found
+given-ambiguous-1.scala	refused	the typer does not support ambiguous implicit arguments
+given-ambiguous-2.scala	refused	the typer does not support ambiguous implicit arguments
+given-ambiguous-default-1.scala	refused	the typer does not support ambiguous implicit arguments
+given-ambiguous-default-2.scala	refused	the typer does not support ambiguous implicit arguments
+given-eta.scala	refused	the typer does not support no implicit argument
+given-loop-prevention.scala	refused	the typer does not support no implicit argument
+given-pattern.scala	missing errors	given-pattern.scala:12 given-pattern.scala:8
+given-triangle.scala	refused	the typer does not support implicit priority change between Scala 3.6 and 3.7
+harmonize.scala	refused	the typer does not support adaptation
+hidden-type-errors	accepted	
+hk-bounds.scala	passed	
+hk-variance.scala	passed	
+hk-variance2.scala	refused	the typer does not support override with an incompatible type
+hk-variance3.scala	refused	the typer does not support new higher-kinded refinement with variances
+hklower2.scala	refused	the typer does not support type member with conflicting bounds
+hkprefix.scala	passed	
+i0091-infpaths.scala	missing errors	i0091-infpaths.scala:13 i0091-infpaths.scala:14
+i0248-inherit-refined.scala	refused	the lowering does not support a superclass without a constructor call
+i0281-null-primitive-conforms.scala	passed	
+i0583-skolemize.scala	refused	the typer does not support adaptation
+i10074.scala	passed	
+i10075.scala	accepted	
+i10082.scala	refused	the typer does not support no implicit argument
+i10098.scala	passed	
+i10268.scala	refused	the typer does not support unresolved name ?
+i10295.scala	passed	
+i10369.scala	accepted	
+i1050.scala	refused	the typer does not support intersection member of an intersected type
+i1050a.scala	refused	the typer does not support lazy value overriding a non-lazy value
+i1050c.scala	refused	the typer does not support type member with conflicting bounds
+i10511.scala	refused	the typer does not support case pattern other than its match type's
+i10546.scala	passed	
+i10552a.scala	refused	the typer does not support type argument of another kind
+i10552b.scala	missing errors	i10552b.scala:17
+i10603a.scala	passed	
+i10603b.scala	refused	the typer does not support source version 3.0-migration
+i10605.scala	refused	the typer does not support ambiguous implicit arguments
+i10666.scala	refused	the typer does not support concrete class with an unimplemented member
+i10715a.scala	refused	the typer does not support adaptation
+i10715b.scala	refused	the typer does not support ambiguous overload
+i10757.scala	refused	the typer does not support wrong number of patterns
+i10817.scala	refused	the typer does not support @static outside an object with a companion class
+i10857.scala	refused	the typer does not support member not found
+i10870.scala	refused	the typer does not support cyclic reference
+i10901.scala	refused	the typer does not support no implicit argument
+i10927.scala	refused	the typer does not support double definition
+i10943.scala	passed	
+i10970.scala	refused	the typer does not support tailrec inline method
+i10997.scala	refused	the typer does not support no implicit argument
+i11018.scala	accepted	
+i11061.scala	refused	the typer does not support function parameter without a type
+i11066.scala	passed	
+i11072.scala	passed	
+i11081.scala	refused	the typer does not support reference to a companion member from an enum case
+i11100.scala	refused	the typer does not support @static in an object that is not static
+i11101.scala	passed	
+i11103.scala	refused	the typer does not support adaptation
+i11118.scala	accepted	
+i11130.scala	refused	the typer does not support override with an incompatible type
+i11170.scala	refused	the lowering does not support a super accessor without a concrete member
+i11208.scala	accepted	
+i11208a.scala	refused	the lowering does not support a self reference in a super constructor argument not declared by-name
+i11214.scala	passed	
+i11225.scala	refused	the lowering does not support `uninitialized` other than as a variable field's value
+i11225b.scala	passed	
+i11226.scala	refused	the typer does not support member of a self type seen from outside its class
+i11226a.scala	refused	the typer does not support member of a self type seen from outside its class
+i11253.scala	refused	the typer does not support enum extending java.lang.Enum of another type or with type parameters
+i11299.scala	passed	
+i11350.scala	refused	the typer does not support parameter type left open by the expected type
+i11419.scala	refused	the typer does not support sequence argument
+i11430.scala	refused	the typer does not support package used as a value
+i11437.scala	refused	the typer does not support unresolved name error
+i1145.scala	refused	the typer does not support ambiguous reference
+i11457.scala	passed	
+i11466.scala	refused	the typer does not support inaccessible member
+i11487.scala	passed	
+i11544.scala	passed	
+i11561.scala	refused	the typer does not support function parameter without a type
+i11565.gadt.scala	refused	the typer does not support adaptation
+i11567.scala	passed	
+i11581.scala	passed	
+i11614.scala	refused	the typer does not support no implicit argument
+i11616	refused	the typer does not support inaccessible member
+i11637.scala	passed	
+i1169.scala	accepted	
+i11694.scala	refused	the typer does not support function parameter without a type
+i11719.scala	accepted	
+i11719a.scala	accepted	
+i11761.scala	refused	the typer does not support method reference in statement position
+i11781.scala	passed	
+i11797.scala	refused	the typer does not support no implicit argument
+i1181c.scala	refused	the typer does not support adaptation dotty may make
+i11859.scala	refused	the typer does not support case class element of a context function type
+i11897.scala	missing errors	i11897.scala:16 i11897.scala:17 i11897.scala:18 i11897.scala:19 i11897.scala:20
+i11938.scala	refused	the typer does not support adaptation
+i11985.scala	refused	the typer does not support constValue of a type that is not constant
+i11994.scala	passed	
+i12049.scala	refused	the typer does not support match type that may reduce
+i12049d.scala	refused	the typer does not support match type that may reduce
+i12116.scala	refused	the typer does not support maximal number of successive inlines exceeded
+i12116a.scala	refused	the typer does not support maximal number of successive inlines exceeded
+i12150.scala	passed	
+i12169.scala	refused	the typer does not support adaptation
+i12177.scala	refused	the typer does not support inline value of a type that is not constant or impure
+i12188	accepted	
+i12207.scala	refused	the typer does not support no implicit argument
+i12208.scala	passed	
+i12211.scala	refused	the typer does not support adaptation
+i12220.scala	refused	the typer does not support type argument of another kind
+i12232.scala	refused	the typer does not support no implicit argument
+i12245.scala	refused	the typer does not support double definition
+i12284.scala	refused	the typer does not support local type escaping through a type variable
+i12299.scala	refused	the typer does not support export of no eligible member
+i12348.scala	passed	
+i123577.scala	passed	
+i12361.scala	refused	the typer does not support unresolved name foo
+i12384.scala	passed	
+i1240b.scala	accepted	
+i12430.scala	refused	the typer does not support unresolved name collection
+i12432.scala	refused	the typer does not support unresolved name annotation
+i12448.scala	refused	the typer does not support abstract member outside a class
+i12456.scala	refused	the typer does not support bound applying a type lambda parameter to its type parameter
+i12457.scala	passed	
+i12462.scala	refused	the JVM backend does not support the primitive operation <init>
+i12482.scala	passed	
+i12486.scala	accepted	
+i12487.scala	refused	the typer does not support member not found
+i12537.scala	refused	the typer does not support extension method on the statics of a Java class
+i1255.scala	accepted	
+i12554a.scala	refused	the typer does not support adaptation
+i12554b.scala	refused	the typer does not support source version 3.0-migration
+i12555.scala	refused	the typer does not support call of a deferred inline method
+i12555b.scala	refused	the typer does not support single abstract method type of an inline method
+i12555c.scala	refused	the typer does not support call of a deferred inline method
+i12557.scala	accepted	
+i12573.scala	refused	the typer does not support nesting too deep
+i12605.scala	missing errors	i12605.scala:3 i12605.scala:4
+i1263.scala	refused	the typer does not support missing argument
+i12664.scala	refused	the typer does not support override with an incompatible type
+i12682.scala	refused	the typer does not support ambiguous reference: inherited and defined outside
+i12729.scala	passed	
+i12736a.scala	passed	
+i12736b.scala	passed	
+i12754.scala	refused	the typer does not support member not found
+i12802.scala	passed	
+i12828.scala	refused	the typer does not support concrete class with an unimplemented member
+i12828c.scala	refused	the typer does not support concrete class with an unimplemented member
+i12828d.scala	accepted	
+i1286.scala	refused	the typer does not support import of a missing member
+i12941.scala	refused	the typer does not support no implicit argument
+i12986a	refused	the typer does not support inline constructor
+i12986b.scala	refused	the typer does not support wrong arity
+i13019.scala	refused	the typer does not support override of a mutable variable
+i13044.scala	refused	the typer does not support maximal number of successive inlines exceeded
+i13075.scala	refused	the typer does not support adaptation
+i13076.scala	refused	the typer does not support concrete class with an unimplemented member
+i13089.scala	refused	the typer does not support double definition
+i13091.scala	accepted	
+i13101.scala	refused	the typer does not support ambiguous implicit arguments
+i13114	refused	the typer does not support unresolved name C
+i13190	refused	the typer does not support match type that may reduce
+i13190b.scala	refused	the typer does not support match type that may reduce
+i13218.scala	passed	
+i13320.scala	refused	the typer does not support member not found
+i13332shapeless.scala	refused	the typer does not support no implicit argument
+i13340.scala	refused	the typer does not support adaptation
+i13377	refused	the typer does not support adaptation dotty may make
+i13435.scala	accepted	
+i13461-a.scala	refused	the typer does not support adaptation
+i13466.scala	refused	the typer does not support concrete class with an unimplemented member
+i13487.scala	passed	
+i13497.scala	refused	the typer does not support no implicit argument
+i13513.scala	refused	the typer does not support type argument of another kind
+i13570.scala	refused	the typer does not support inline match that does not reduce
+i13580.scala	passed	
+i13701.scala	refused	the typer does not support object of a Java class used as a value
+i13703.scala	refused	the typer does not support adaptation
+i13757-match-type-anykind.scala	refused	the typer does not support higher-kinded match type scrutinee
+i13769.scala	passed	
+i13780-1.scala	refused	the typer does not support adaptation dotty may make
+i13780.scala	refused	the typer does not support adaptation dotty may make
+i13808.scala	passed	
+i13838.scala	skipped	option `-Ximplicit-search-limit`
+i13838a.scala	refused	the typer does not support adaptation dotty may make
+i13846.scala	refused	the typer does not support no implicit argument
+i13848.scala	accepted	
+i13849.scala	passed	
+i13851.scala	refused	the typer does not support inline value of a type that is not constant or impure
+i13851b.scala	refused	the typer does not support inline value of a type that is not constant or impure
+i13852.scala	refused	the typer does not support inline value of a type that is not constant or impure
+i13864.scala	refused	the typer does not support no implicit argument
+i1392.scala	refused	the JVM backend does not support a super call of a Java or class method via a trait on the JVM
+i13946	accepted	
+i13960.scala	refused	the typer does not support extractor result type
+i13991.scala	refused	the typer does not support no implicit argument
+i13997.scala	passed	
+i14013.scala	refused	the typer does not support constructor proxy
+i14025.scala	refused	the typer does not support no implicit argument
+i14039.scala	passed	
+i14062.scala	refused	the typer does not support @targetName other than a string on a method or value member
+i14145.scala	refused	the typer does not support type application of a non-polymorphic method
+i14177a.scala	refused	the typer does not support tuple element types not known at compile time
+i14177c.scala	passed	
+i14187.scala	refused	the typer does not support inaccessible member
+i1424.scala	passed	
+i1430.scala	refused	the typer does not support adaptation
+i14303	skipped	other compiler
+i14363.scala	refused	the typer does not support adaptation dotty may make
+i14367.scala	refused	the typer does not support adaptation
+i14386.scala	skipped	warnings as errors
+i14401.scala	passed	
+i14401b.scala	passed	
+i14401c.scala	passed	
+i14415.scala	refused	the lowering does not support a super accessor without a concrete member
+i14432.scala	passed	
+i14432a.scala	passed	
+i14432b.scala	passed	
+i14432c.scala	refused	the typer does not support inaccessible member
+i14432d.scala	passed	
+i14507.scala	passed	
+i14544.scala	refused	the typer does not support comparison of unrelated types
+i14564.scala	passed	
+i14659.scala	accepted	
+i14660.scala	refused	the typer does not support illegal combination of modifiers
+i14722.scala	refused	the typer does not support override of a mutable variable
+i14783.scala	refused	the typer does not support function parameter without a type
+i14818.scala	refused	the typer does not support export of no eligible member
+i14823.scala	passed	
+i14823a.scala	refused	the typer does not support no implicit argument
+i14834.scala	passed	
+i14842.scala	refused	the typer does not support adaptation
+i14875.scala	refused	the typer does not support export of no eligible member
+i14966.scala	refused	the typer does not support export forwarders that erase alike
+i14966a.scala	refused	the typer does not support double definition
+i14983.co-contra.scala	refused	the typer does not support adaptation dotty may make
+i14983.contra.scala	refused	the typer does not support adaptation dotty may make
+i14983.scala	refused	the typer does not support adaptation dotty may make
+i15000.scala	refused	the typer does not support no applicable alternative
+i1501.scala	accepted	
+i1501a.scala	refused	the typer does not support missing argument
+i1503.scala	refused	the typer does not support method value
+i15065.scala	refused	the typer does not support polymorphic structural method
+i15144.scala	refused	the typer does not support member not found
+i15158.scala	refused	the typer does not support recursive match type reduction
+i15177.FakeEnum.min.alt1.scala	passed	
+i15177.constr-dep.scala	accepted	
+i15177.ub.scala	errors elsewhere	i15177.ub.scala:11 Type argument B does not conform to upper bound C
+i15190.scala	passed	
+i15264.scala	refused	the typer does not support ambiguous implicit arguments
+i15266.scala	passed	
+i15272.scala	passed	
+i15287.scala	refused	the typer does not support no applicable alternative
+i15301.scala	refused	the typer does not support adaptation dotty may make
+i1531.scala	refused	the typer does not support concrete class with an unimplemented member
+i15311.scala	refused	the typer does not support type with cyclic wildcard parameter aliases
+i15312.scala	refused	the typer does not support match type that may reduce
+i15352.scala	refused	the typer does not support type pattern needing a type test or type binding
+i15372.scala	refused	the typer does not support no implicit argument
+i15377.scala	passed	
+i15381.scala	passed	
+i15414.scala	refused	the typer does not support constructor proxy
+i15448.scala	refused	the typer does not support member not found
+i15468.scala	refused	the typer does not support import of a missing member
+i15474b.scala	accepted	
+i15507.scala	passed	
+i15525.scala	refused	the typer does not support unresolved name element0
+i15567.scala	refused	the typer does not support application of a non-method
+i15568.scala	passed	
+i15569.scala	refused	the typer does not support type member with conflicting bounds
+i15575.scala	passed	
+i15614.scala	missing errors	i15614.scala:11 i15614.scala:13 i15614.scala:21 i15614.scala:24 i15614.scala:5 i15614.scala:9
+i15618.scala	refused	the typer does not support no implicit argument
+i1568.scala	refused	the typer does not support cyclic reference
+i15687.scala	refused	the typer does not support no implicit argument
+i15692.scala	refused	the typer does not support no implicit argument
+i15741.scala	refused	the typer does not support single abstract method with a context function result
+i15750.scala	passed	
+i15784.scala	refused	the typer does not support unresolved name a
+i15785.scala	refused	the typer does not support function against an underspecified single abstract method type
+i15850-a.scala	refused	the JVM backend does not support more than 65,534 constants
+i15850-b.scala	refused	the JVM backend does not support more than 65,534 constants
+i15855.scala	refused	the typer does not support adaptation
+i15897.scala	missing errors	i15897.scala:4 i15897.scala:7 i15897.scala:7
+i15898.scala	refused	the typer does not support no applicable alternative
+i15939.scala	refused	the typer does not support implicit scope with an inner companion out of reach
+i15987.scala	passed	
+i15991.abstract.scala	refused	the typer does not support cyclic reference
+i15991.scala	refused	the typer does not support cyclic reference
+i15998.scala	refused	the typer does not support no implicit argument
+i16035.scala	passed	
+i16035a.scala	refused	the typer does not support adaptation
+i1605.scala	passed	
+i16072.scala	passed	
+i16092-members-only.scala	refused	the typer does not support adaptation
+i16092.scala	accepted	
+i16095.scala	refused	the typer does not support application of a non-method
+i16130.scala	refused	the typer does not support missing argument
+i16146.scala	refused	the typer does not support adaptation
+i16270a.scala	accepted	
+i16270b.scala	accepted	
+i16270c.scala	accepted	
+i16343.scala	refused	the typer does not support concrete class with an unimplemented member
+i1639.scala	refused	the typer does not support no implicit argument
+i1640.scala	refused	the typer does not support member not found
+i16407.scala	accepted	
+i1641.scala	refused	the typer does not support application of a non-method
+i1642.scala	passed	
+i1643.scala	refused	the typer does not support missing argument
+i16438.scala	passed	
+i16452.scala	passed	
+i16453.scala	refused	the typer does not support no implicit argument
+i16453b1.scala	refused	the typer does not support no implicit argument
+i16453b2.scala	refused	the typer does not support no implicit argument
+i16464.scala	passed	
+i1647.scala	passed	
+i1648.scala	refused	the typer does not support type application of a non-polymorphic method
+i1649.scala	refused	the typer does not support unresolved name A
+i1652.scala	refused	the typer does not support type argument of another kind
+i1653.scala	refused	the typer does not support extending a final class
+i16601.scala	passed	
+i16601a.scala	passed	
+i1662.scala	missing errors	i1662.scala:5
+i16653.scala	refused	the typer does not support unresolved name demo
+i16655.scala	refused	the typer does not support assignment to a non-variable
+i16696.scala	refused	the typer does not support type argument of another kind
+i1670.scala	passed	
+i1672.scala	refused	the typer does not support member not found
+i1679.scala	passed	
+i16815.scala	passed	
+i16820.scala	refused	the typer does not support method value
+i16842.scala	refused	the typer does not support adaptation dotty may make
+i16850.scala	refused	the typer does not support adaptation dotty may make
+i16861.scala	passed	
+i16872.scala	passed	
+i16876	accepted	
+i1688.scala	accepted	
+i16888.scala	passed	
+i16920.scala	refused	the typer does not support adaptation
+i17002.scala	refused	the lowering does not support reference to a @compileTimeOnly definition
+i1701.scala	passed	
+i17021.ext-java	accepted	
+i1703.scala	passed	
+i1706.scala	refused	the typer does not support constructor proxy
+i1707.scala	missing errors	i1707.scala:22 i1707.scala:24
+i1708.scala	refused	the typer does not support double definition
+i17089.scala	refused	the typer does not support inaccessible trait constructor
+i1708b.scala	accepted	
+i17121.scala	refused	the typer does not support match type pattern outside the subset
+i17122.scala	passed	
+i17123.scala	refused	the typer does not support method value
+i17132.min.scala	accepted	
+i17132.scala	refused	the lowering does not support match type reduction over the reduction budget
+i17149.scala	refused	the typer does not support no implicit argument
+i1716.scala	passed	
+i17168.scala	passed	
+i17183.scala	refused	the typer does not support function parameter without a type
+i17183b.scala	refused	the typer does not support function parameter without a type
+i17192.5.scala	refused	the typer does not support member not found
+i17292.scala	accepted	
+i17292b.scala	accepted	
+i1730.scala	refused	the typer does not support class tag of a bottom type
+i17335.scala	passed	
+i17443.scala	passed	
+i17467.scala	refused	the typer does not support singleton type of an unstable reference
+i1747.scala	refused	the typer does not support member overriding nothing
+i1750.scala	refused	the typer does not support type shadowing an inherited class
+i1750a.scala	passed	
+i17581.scala	refused	the typer does not support adaptation dotty may make
+i17612b	accepted	
+i17613b	accepted	
+i1771.scala	refused	the typer does not support derived type TypeRef
+i17738-infix-object	passed	
+i17738-toplevel-infix.scala	refused	the typer does not support top-level infix definition
+i1779.scala	passed	
+i1786.scala	refused	the typer does not support package used as a value
+i1793.scala	refused	the typer does not support comparison of unrelated types
+i17944.scala	refused	the typer does not support match type case body outside the bound
+i17981.scala	passed	
+i1802.scala	missing errors	i1802.scala:20
+i18020.scala	missing errors	i18020.scala:10 i18020.scala:16 i18020.scala:28 i18020.scala:32 i18020.scala:33 i18020.scala:34 i18020.scala:37 i18020.scala:38 i18020.scala:39 i18020.scala:40 
+i18020b.scala	missing errors	i18020b.scala:8
+i18035.scala	refused	the typer does not support application of a non-method
+i18047.scala	refused	the typer does not support adaptation
+i18058.scala	refused	the typer does not support function type parameter of a wildcard type
+i1806.scala	refused	the typer does not support type shadowing an inherited class
+i18082.scala	refused	the typer does not support name imported twice
+i18090.scala	passed	
+i18109.scala	refused	the typer does not support package used as a value
+i18122.scala	refused	the typer does not support positional after named argument
+i18171.scala	passed	
+i18188.scala	refused	the typer does not support parameter type left open by the expected type
+i18234.scala	skipped	warnings as errors
+i18244.scala	accepted	
+i18265.scala	passed	
+i18274.scala	passed	
+i18302a.scala	accepted	
+i18302b.scala	refused	the JVM backend does not support arguments other than the descriptor's on the JVM
+i18302c.scala	accepted	
+i18302d.scala	accepted	
+i18302e.scala	accepted	
+i18302f.scala	accepted	
+i18302i.scala	accepted	
+i18302j.scala	refused	the typer does not support structural refinement with a by-name parameter
+i18340.scala	refused	the typer does not support adaptation dotty may make
+i18408a.scala	passed	
+i18408b.scala	passed	
+i18408c.scala	passed	
+i1845.scala	passed	
+i18453.min.scala	refused	the typer does not support no implicit argument
+i18453.scala	refused	the typer does not support no implicit argument
+i18458.scala	accepted	
+i1846.scala	missing errors	i1846.scala:13
+i18533	refused	i18533/Non_SCALA_ONLY.java: the Java parser does not support a class declaration expected, `non` found
+i18545.scala	refused	the typer does not support member not found
+i18552.scala	accepted	
+i18584	refused	i18584/T.java: the Java parser does not support a class declaration expected, `int` found
+i18588.scala	passed	
+i18632.scala	skipped	warnings as errors
+i18650.min.scala	refused	the typer does not support no implicit argument
+i18650.min2.scala	refused	the typer does not support no implicit argument
+i18650.scala	refused	the typer does not support no implicit argument
+i18657.scala	refused	the typer does not support function parameter without a type
+i18670.scala	refused	the typer does not support no implicit argument
+i18678.scala	refused	the typer does not support adaptation
+i18678b.scala	refused	the typer does not support adaptation
+i18682.scala	refused	the typer does not support unresolved name Fooo
+i18684.scala	refused	the typer does not support member not found
+i18686.scala	passed	
+i18686b.scala	refused	the typer does not support member not found
+i18686c.scala	refused	the typer does not support inaccessible member
+i18695.scala	refused	the typer does not support no implicit argument
+i18734.scala	passed	
+i18737.scala	refused	the typer does not support adaptation
+i18750-format.scala	passed	
+i18750.scala	missing errors	i18750.scala:11
+i18862-future.scala	passed	
+i18884.scala	refused	the typer does not support inaccessible member
+i18922.scala	refused	the typer does not support adaptation
+i18933.scala	missing errors	i18933.scala:3
+i1905.scala	accepted	
+i1907.scala	refused	the typer does not support no implicit argument
+i19077.scala	refused	the typer does not support parameter name equal to a deprecated name
+i19100.scala	passed	
+i19198.scala	refused	the typer does not support match type that may reduce
+i19248	refused	the typer does not support a class and its companion object in different source files
+i19320.scala	passed	
+i19328.scala	refused	the typer does not support no implicit argument
+i19328conversion.scala	refused	the typer does not support no implicit argument
+i19334.scala	refused	the typer does not support function parameter without a type
+i19364.scala	passed	
+i19372.scala	missing errors	i19372.scala:30
+i19402.scala	passed	
+i19413.scala	passed	
+i19414-desugared.scala	refused	the typer does not support ambiguous implicit arguments
+i19414.scala	refused	the typer does not support ambiguous implicit arguments
+i19445.scala	refused	the typer does not support match type that may reduce
+i19506.scala	refused	the typer does not support no implicit argument
+i19594.scala	refused	the typer does not support no implicit argument
+i19619	refused	the typer does not support adaptation
+i19731.scala	refused	the typer does not support concrete class with an unimplemented member
+i19746.scala	refused	the typer does not support adaptation dotty may make
+i19762.scala	passed	
+i19809.scala	refused	the typer does not support refinement beside a variable it defines
+i19888.scala	passed	
+i1992.scala	passed	
+i19949.scala	refused	the typer does not support adaptation dotty may make
+i19958.scala	passed	
+i2000.scala	refused	the typer does not support override with an incompatible type
+i2001.scala	refused	the typer does not support cyclic reference
+i2001a.scala	refused	the typer does not support cyclic reference
+i2001b.scala	refused	the typer does not support cyclic reference
+i2005.scala	passed	
+i2006.scala	passed	
+i20071a.scala	refused	the typer does not support no implicit argument
+i20071b	refused	the typer does not support no implicit argument
+i20079	refused	the typer does not support adaptation
+i20105.scala	passed	
+i20127.scala	passed	
+i20245	accepted	
+i20265-1.scala	refused	the typer does not support match type that may reduce
+i20265.scala	refused	the typer does not support projection of a type alias referring to its owner
+i2030.scala	passed	
+i20317a.scala	refused	the typer does not support structural selection without reflectiveSelectable
+i2032.scala	passed	
+i2033.scala	refused	the typer does not support method value of a single abstract method type
+i20338a.scala	refused	the typer does not support adaptation
+i20338b.scala	refused	the typer does not support adaptation
+i20338c.scala	refused	the typer does not support assignment to a non-variable
+i20474.scala	passed	
+i2051.scala	refused	the typer does not support unstable member overriding a stable value
+i20511-1.scala	refused	the typer does not support export prefix that is not a stable path to a value
+i20511.scala	missing errors	i20511.scala:7
+i20517.scala	refused	the typer does not support adaptation dotty may make
+i20533.scala	refused	the typer does not support polymorphic function value of other arities than its expected type
+i20546.scala	refused	the typer does not support type lambda argument with bounded parameters
+i20554-a	passed	
+i20554-b	passed	
+i2066.scala	refused	the typer does not support member not found
+i2086a.scala	refused	the typer does not support type member with conflicting bounds
+i2086b.scala	refused	the typer does not support type member with conflicting bounds
+i2088.scala	passed	
+i209.scala	passed	
+i20946	refused	the typer does not support Ref of a type
+i20946a	refused	the typer does not support a quotes.reflect operation on Symbol.noSymbol
+i21071.scala	refused	the typer does not support ambiguous overload
+i2117.scala	refused	the typer does not support this outside a class
+i21207.scala	refused	the typer does not support method value
+i21212.scala	refused	the typer does not support ambiguous implicit arguments
+i21239.orig.scala	refused	the typer does not support adaptation
+i21239.scala	refused	the typer does not support adaptation
+i21303	refused	the typer does not support implicit priority change between Scala 3.6 and 3.7
+i21321.scala	missing errors	i21321.scala:2 i21321.scala:4
+i21335.scala	refused	the typer does not support concrete class with an unimplemented member
+i21351.scala	refused	the typer does not support method value
+i21359.scala	refused	the typer does not support constValue of a type that is not constant
+i2142.scala	refused	the typer does not support adaptation
+i2146.scala	refused	the typer does not support adaptation
+i2151.scala	refused	the typer does not support type argument of another kind
+i21535.scala	refused	the typer does not support adaptation
+i21543.scala	refused	the typer does not support adaptation dotty may make
+i21652.scala	refused	the typer does not support polymorphic function type with a by-name parameter
+i21696.scala	refused	the lowering does not support quotes referring to T of level 0 without a given Type
+i21760.scala	passed	
+i21841.scala	refused	the typer does not support sequence extractor result type
+i21918.scala	passed	
+i21944.scala	passed	
+i21952.scala	refused	the typer does not support concrete class with an unimplemented member
+i2202.scala	accepted	
+i22192.scala	refused	the typer does not support named pattern of no element
+i22192a.scala	refused	the typer does not support named pattern of no element
+i22193.scala	missing errors	i22193.scala:16 i22193.scala:28 i22193.scala:32
+i22320.scala	refused	the typer does not support adaptation
+i22333.scala	refused	the typer does not support adaptation dotty may make
+i22357.scala	passed	
+i22357a.scala	passed	
+i22367.scala	passed	
+i22423.scala	skipped	option `-Xmax-inlines:7`
+i22439.scala	refused	the typer does not support missing argument
+i22440.scala	missing errors	i22440.scala:4
+i22498.scala	refused	the typer does not support private constructor in an inline method
+i22552.scala	passed	
+i22560.scala	refused	the typer does not support inaccessible member
+i22560b.scala	refused	the typer does not support inaccessible member
+i22560c	refused	the typer does not support inaccessible member
+i22575.scala	refused	the typer does not support requireConst of a value it does not show
+i22589.scala	skipped	option `-Ysafe-init-global`
+i22589b.scala	passed	
+i22589c.scala	passed	
+i22592.scala	accepted	
+i22620.scala	passed	
+i22660.scala	passed	
+i22670	skipped	warnings as errors
+i22671.scala	refused	the typer does not support assignment to a non-variable
+i22721	passed	
+i22734.scala	refused	the typer does not support concrete class with an unimplemented member
+i22752.scala	passed	
+i22792.scala	refused	the typer does not support missing argument
+i22851.scala	refused	the typer does not support Mirror whose element types or labels mismatch the expected ones
+i22890	accepted	
+i22903.scala	refused	the typer does not support named pattern of a type that is no case class
+i22906.scala	missing errors	i22906.scala:6
+i2292.scala	passed	
+i22941.scala	refused	the typer does not support concrete class with an unimplemented member
+i22979.scala	accepted	
+i23036.scala	passed	
+i23111.scala	refused	the typer does not support function parameter without a type
+i23119.scala	refused	the typer does not support double definition
+i23155a.scala	refused	the typer does not support wrong number of patterns
+i23156.scala	refused	the typer does not support extractor type alias outside the subset
+i23179-reverse.scala	passed	
+i23261.scala	passed	
+i23350.scala	refused	the typer does not support name clash between defined and inherited member
+i23400.scala	refused	the typer does not support no implicit argument
+i23402.scala	passed	
+i23402b.scala	passed	
+i23402c.scala	refused	the typer does not support double definition
+i23402d.scala	refused	the typer does not support double definition
+i23406.scala	refused	the typer does not support reference to an erased definition
+i23435-min.scala	passed	
+i23435.scala	passed	
+i23459.scala	refused	the typer does not support sequence wildcard of an extractor without unapplySeq
+i23459b.scala	refused	the typer does not support sequence wildcard of an extractor without unapplySeq
+i23474.scala	refused	the typer does not support concrete class with an unimplemented member
+i23504.scala	refused	the typer does not support type argument of another kind
+i23552.scala	refused	the typer does not support adaptation
+i23637.scala	refused	the typer does not support export prefix that is not a stable path to a value
+i23729.scala	passed	
+i2378.scala	refused	the typer does not support no applicable alternative
+i23815.scala	passed	
+i23832a.scala	refused	the typer does not support double definition
+i23832b.scala	refused	the typer does not support double definition
+i24037.scala	refused	the typer does not support member not found
+i24067.scala	refused	the typer does not support ambiguous overload
+i24096.scala	refused	the typer does not support adaptation
+i2412.scala	passed	
+i24162.scala	passed	
+i24168.scala	refused	the typer does not support not an extractor
+i2421.scala	refused	the typer does not support inline definition
+i24249.scala	refused	the typer does not support secondary constructor calling a later constructor
+i24250.scala	missing errors	i24250.scala:7
+i24355.scala	refused	the typer does not support Mirror whose element types or labels mismatch the expected ones
+i24371.scala	missing errors	i24371.scala:2
+i24375.scala	refused	the typer does not support unresolved name x
+i24460.scala	refused	the typer does not support inline match that does not reduce
+i24496.scala	missing errors	i24496.scala:9
+i2463.scala	passed	
+i2464.scala	passed	
+i24681.scala	refused	the typer does not support @targetName other than a string on a method or value member
+i2470.scala	passed	
+i24711-java-nested-types.scala	refused	the typer does not support adaptation
+i2473.scala	passed	
+i24745.scala	passed	
+i24789.scala	accepted	
+i24825.scala	refused	the typer does not support member overriding nothing
+i24825b.scala	refused	the typer does not support modifier incompatible with the definition
+i24825c.scala	passed	
+i24871.scala	refused	the typer does not support ambiguous overload
+i24879.scala	refused	the typer does not support new with an unstable prefix
+i24891.scala	refused	the typer does not support adaptation dotty may make
+i24914.scala	refused	the typer does not support implicit search too deep
+i24917.scala	refused	the typer does not support member not found
+i2492.scala	refused	the typer does not support refinement of a type constructor
+i2492b.scala	refused	the typer does not support refinement of a type constructor
+i2494.scala	passed	
+i24990.scala	refused	the lowering does not support argument of an erased parameter that is not pure
+i24995.scala	refused	the typer does not support unresolved name Mop
+i25077.scala	skipped	option `val:e`
+i25095.scala	accepted	
+i2512.scala	passed	
+i2514.scala	missing errors	i2514.scala:10 i2514.scala:18
+i2514a.scala	passed	
+i25248.scala	missing errors	i25248.scala:1
+i25260.scala	refused	the typer does not support type variable definitions in a quote pattern
+i2533.scala	refused	the typer does not support refinement alias referring to itself
+i2539.scala	refused	the typer does not support adaptation
+i25442	refused	the typer does not support inaccessible member
+i25456.scala	skipped	warnings as errors
+i25500.scala	refused	the typer does not support adaptation
+i25531.scala	refused	the typer does not support concrete class with an unimplemented member
+i25531b.scala	refused	the typer does not support concrete class with an unimplemented member
+i25548.scala	accepted	
+i25571.scala	accepted	
+i25595.scala	passed	
+i2564.scala	refused	the typer does not support private constructor in an inline method
+i25644.scala	accepted	
+i2564b.scala	refused	the typer does not support private constructor in an inline method
+i25683.scala	passed	
+i25702.scala	refused	the typer does not support concrete class with an unimplemented member
+i25716.scala	passed	
+i25717.scala	passed	
+i25856.scala	refused	the typer does not support import of a missing member
+i2642.scala	missing errors	i2642.scala:11 i2642.scala:4 i2642.scala:5 i2642.scala:8
+i2672.scala	refused	the typer does not support adaptation
+i2677.scala	refused	the typer does not support adaptation
+i2712.scala	missing errors	i2712.scala:11 i2712.scala:2 i2712.scala:3 i2712.scala:6 i2712.scala:7
+i2730.scala	passed	
+i2732.scala	passed	
+i2770.scala	refused	the typer does not support override with an incompatible type
+i2771.scala	refused	the typer does not support type argument of another kind
+i2771a.scala	refused	the typer does not support intersection member of an intersected type
+i2771b.scala	refused	the typer does not support intersection member of an intersected type
+i2771c.scala	refused	the typer does not support intersection member of an intersected type
+i2778.scala	refused	the typer does not support named argument without a parameter
+i280.scala	passed	
+i2808.scala	refused	the typer does not support member not found
+i2871.scala	refused	the typer does not support structural selection without reflectiveSelectable
+i2887a.scala	refused	the typer does not support intersection member of an intersected type
+i2887b.scala	refused	the typer does not support wrong number of type arguments
+i2887c.scala	refused	the typer does not support intersection member of an intersected type
+i2901.scala	passed	
+i2928.scala	refused	the typer does not support adaptation
+i2950.scala	refused	the typer does not support unresolved name Foo
+i2960.scala	passed	
+i2971.scala	refused	the typer does not support adaptation
+i2973.scala	passed	
+i2974.scala	refused	the typer does not support ambiguous implicit arguments
+i2979.scala	passed	
+i3012	refused	the typer does not support missing argument
+i3067.scala	refused	the typer does not support no implicit argument
+i3067b.scala	refused	the typer does not support no implicit argument
+i3083.scala	refused	the typer does not support member of a self type seen from outside its class
+i3161.scala	refused	the typer does not support class type constructor argument
+i3171.scala	refused	the typer does not support overloads with default arguments
+i3200.scala	refused	the typer does not support adaptation
+i3200b.scala	refused	the typer does not support adaptation
+i324.scala	refused	the typer does not support this outside a class
+i3246.scala	skipped	option `-source`
+i3253.scala	refused	the typer does not support implicit search through a definition being completed
+i3332.scala	refused	the typer does not support variable in an alternative
+i3348.scala	refused	the typer does not support member not found
+i3364.scala	accepted	
+i3442.scala	refused	the typer does not support member overriding nothing
+i3452.scala	refused	the typer does not support type variable instantiated to a type containing it
+i3470.scala	refused	the typer does not support no implicit argument
+i3471.scala	passed	
+i3487.scala	passed	
+i3537.scala	passed	
+i3540.scala	passed	
+i3542.scala	refused	the typer does not support no implicit argument
+i3542a.scala	refused	the typer does not support method value
+i3557.scala	refused	the typer does not support cyclic reference
+i3630.scala	refused	the typer does not support no implicit argument
+i3657.scala	refused	the typer does not support override with an incompatible type
+i3736b.scala	refused	the typer does not support extension of Dynamic without the dynamics feature
+i3745a.scala	refused	the typer does not support name imported twice
+i3745b.scala	refused	the typer does not support name imported and unimported
+i3775.scala	refused	the typer does not support override changing empty parameter lists
+i3812.scala	passed	
+i3812b.scala	refused	the typer does not support pattern that is not a stable identifier
+i39.scala	passed	
+i3900.scala	refused	the typer does not support inline variable or class parameter
+i3901.scala	refused	the typer does not support singleton type of an unstable reference
+i3930.scala	refused	the typer does not support overloaded reference with type arguments
+i3935.scala	accepted	
+i3964.scala	refused	the typer does not support adaptation
+i3976.scala	refused	the typer does not support adaptation
+i3989.scala	accepted	
+i3989a.scala	refused	the typer does not support adaptation dotty may make
+i3989b.scala	accepted	
+i3989c.scala	passed	
+i3989d.scala	passed	
+i3989e.scala	refused	the typer does not support class extended twice
+i3989f.scala	refused	the typer does not support parameterized base trait seen differently
+i3989g.scala	accepted	
+i4004.scala	refused	the lowering does not support type tests of singletons, Null or Nothing
+i4031-anysel.scala	refused	the typer does not support member not found
+i4058.scala	missing errors	i4058.scala:4 i4058.scala:5
+i4060.scala	refused	the typer does not support reference to an erased definition
+i4098.scala	refused	the typer does not support member not found
+i4098a.scala	refused	the typer does not support member not found
+i4196.scala	passed	
+i4247.scala	accepted	
+i4247b.scala	accepted	
+i4272.scala	refused	the typer does not support adaptation
+i4339.scala	refused	the typer does not support function parameter without a type
+i4368.scala	refused	the typer does not support projection of a type alias referring to its owner
+i4369a.scala	passed	
+i4369b.scala	passed	
+i4369c.scala	refused	the typer does not support cyclic reference
+i4370.scala	refused	the typer does not support cyclic reference
+i4371a.scala	passed	
+i4373.scala	missing errors	i4373.scala:37 i4373.scala:38 i4373.scala:39 i4373.scala:4 i4373.scala:40 i4373.scala:42 i4373.scala:43 i4373.scala:44 i4373.scala:45 i4373.scala:47 i4373.scala
+i4373a.scala	missing errors	i4373a.scala:3 i4373a.scala:3
+i4373b.scala	missing errors	i4373b.scala:3
+i4373c.scala	passed	
+i4376.scala	passed	
+i4377.scala	refused	the typer does not support parameterized type alias applied to a wildcard
+i4382.scala	refused	the typer does not support adaptation dotty may make
+i4385.scala	accepted	
+i4453.scala	missing errors	i4453.scala:1 i4453.scala:1
+i4470a.scala	refused	the typer does not support double definition
+i4470b.scala	refused	the typer does not support double definition
+i4470c.scala	refused	the typer does not support double definition
+i4496b.scala	refused	the typer does not support adaptation
+i4520.scala	refused	the typer does not support double definition
+i4557.scala	passed	
+i4557a.scala	refused	the typer does not support type constructor without arguments
+i4564.scala	refused	the typer does not support cyclic reference
+i4564a.scala	refused	the typer does not support concrete class with an unimplemented member
+i4611a.scala	refused	the typer does not support single abstract method with a context function result
+i4611b.scala	refused	the typer does not support single abstract method with a context function result
+i4653.scala	refused	the typer does not support type constructor without arguments
+i4659.scala	refused	the lowering does not support a self reference in a super constructor argument not declared by-name
+i4668.scala	refused	the typer does not support function parameter without a type
+i4709.scala	refused	the typer does not support implicit candidate whose definition is being completed
+i4721.scala	refused	the typer does not support type argument outside its bounds
+i4721a.scala	refused	the typer does not support type argument outside its bounds
+i4781.scala	refused	the typer does not support override without override modifier
+i4819.scala	refused	the typer does not support ambiguous overload
+i4837.scala	refused	the typer does not support missing argument
+i4863.scala	passed	
+i4922.scala	refused	the typer does not support sequence extractor result type
+i4934.scala	passed	
+i4935.scala	refused	the typer does not support unresolved name A
+i4936.scala	missing errors	i4936.scala:4
+i4984.scala	refused	the typer does not support sequence extractor result type
+i4986a.scala	refused	the typer does not support no implicit argument
+i4986c.scala	refused	the typer does not support no implicit argument
+i4986d.scala	refused	the typer does not support no implicit argument
+i50-volatile.scala	refused	the typer does not support intersection member of an intersected type
+i5001.scala	refused	the typer does not support member not found
+i5004.scala	passed	
+i5005.scala	refused	the typer does not support extending a final class
+i5008.scala	refused	the typer does not support class used as a mixin
+i5010.scala	refused	the typer does not support concrete class with an unimplemented member
+i5019.scala	missing errors	i5019.scala:2
+i5032a.scala	passed	
+i5032b.scala	passed	
+i5037.scala	passed	
+i5041.scala	refused	the typer does not support member not found
+i5044.scala	passed	
+i5052.scala	refused	the typer does not support illegal combination of modifiers
+i5083.scala	passed	
+i5083b.scala	refused	the typer does not support cyclic reference
+i5083c.scala	refused	the typer does not support unresolved name m
+i5094.scala	accepted	
+i5101.scala	refused	the typer does not support unresolved name A0
+i5139.scala	passed	
+i5202.scala	refused	the typer does not support adaptation
+i5202a.scala	passed	
+i5234a.scala	passed	
+i5234b.scala	passed	
+i5234c.scala	passed	
+i5278.scala	accepted	
+i5302.scala	passed	
+i5311.scala	refused	the typer does not support adaptation
+i5313.scala	refused	the JVM backend does not support objects standing for JDK classes on the JVM
+i5327-a.scala	refused	the typer does not support adaptation dotty may make
+i5327-b.scala	missing errors	i5327-b.scala:8
+i5327-c.scala	refused	the typer does not support adaptation dotty may make
+i5328.scala	refused	the typer does not support illegal repeated type application
+i533	refused	the typer does not support adaptation
+i5332.scala	refused	the typer does not support cyclic reference
+i5397.scala	passed	
+i5427.scala	refused	the typer does not support no implicit argument
+i5433.scala	accepted	
+i5445.scala	refused	the typer does not support concrete class with an unimplemented member
+i5453	refused	the typer does not support override with an incompatible type
+i5455.scala	passed	
+i5481.scala	refused	the typer does not support function parameter without a type
+i5495.scala	passed	
+i5498-postfixOps.scala	missing errors	i5498-postfixOps.scala:6 i5498-postfixOps.scala:6 i5498-postfixOps.scala:6
+i5521.scala	accepted	
+i5525.scala	missing errors	i5525.scala:45 i5525.scala:50
+i5525b.scala	missing errors	i5525b.scala:10 i5525b.scala:6
+i5546.scala	refused	the typer does not support comparison of unrelated types
+i5556.scala	accepted	
+i5578.scala	refused	the typer does not support concrete class with an unimplemented member
+i5636.scala	accepted	
+i5638.scala	refused	the typer does not support extractor result type
+i5640.scala	passed	
+i5690.scala	passed	
+i5810.scala	refused	the typer does not support comparison of unrelated types
+i5823.scala	passed	
+i5854.scala	refused	the typer does not support adaptation
+i5888.scala	refused	the typer does not support function parameter without a type
+i5948.scala	refused	the typer does not support adaptation
+i5948a.scala	passed	
+i5948b.scala	refused	the typer does not support adaptation
+i5976.scala	refused	the typer does not support adaptation
+i5978.scala	refused	the typer does not support no implicit argument
+i6035.scala	passed	
+i6036.scala	refused	the typer does not support adaptation
+i6047.scala	passed	
+i6047a.scala	passed	
+i6055.scala	passed	
+i6056.scala	missing errors	i6056.scala:2 i6056.scala:2
+i6057.scala	refused	the typer does not support wrong number of type arguments
+i6058.scala	refused	the typer does not support adaptation
+i6059.scala	missing errors	i6059.scala:2
+i6060.scala	refused	the typer does not support missing argument
+i6061.scala	passed	
+i6063.scala	passed	
+i6064.scala	refused	the typer does not support type argument of another kind
+i6183.scala	refused	the typer does not support ambiguous overload
+i6188.scala	refused	the typer does not support wildcard without expected type
+i6190.scala	refused	the typer does not support adaptation
+i6205.scala	accepted	
+i6225.scala	refused	the typer does not support opaque alias of a type constructor
+i6226.scala	missing errors	i6226.scala:11 i6226.scala:9
+i6242.scala	refused	the typer does not support extension method on a package
+i6312.scala	passed	
+i6335.scala	refused	the typer does not support adaptation
+i6336.scala	refused	the typer does not support adaptation
+i6368.scala	refused	the typer does not support secondary constructor calling a later constructor
+i6385a.scala	refused	the typer does not support adaptation
+i6391.scala	refused	the typer does not support adaptation
+i6419.scala	refused	the lowering does not support reference to a @compileTimeOnly definition
+i6419b.scala	passed	
+i6450.scala	refused	the typer does not support overloaded value with an apply method
+i6475.scala	passed	
+i6501.scala	accepted	
+i6503.scala	refused	the typer does not support no implicit argument
+i6601.scala	refused	the typer does not support adaptation
+i6606.scala	refused	the typer does not support adaptation dotty may make
+i6622.scala	refused	the typer does not support member not found
+i6622a.scala	refused	the typer does not support member not found
+i6622b.scala	refused	the typer does not support member not found
+i6622c.scala	refused	the typer does not support member not found
+i6622d.scala	refused	the typer does not support member not found
+i6622e.scala	refused	the typer does not support member not found
+i6635a.scala	passed	
+i6716-source-3.4.scala	refused	the typer does not support an implicit defined after the search below Scala 3.6
+i6716.scala	refused	the typer does not support no implicit argument
+i6724.scala	passed	
+i6762b.scala	refused	the typer does not support adaptation
+i6778.scala	refused	the typer does not support class used as a mixin
+i6779.scala	refused	the typer does not support adaptation
+i6795-b.scala	passed	
+i6796.scala	refused	the typer does not support by-name implicit of a discarded candidate
+i6801.scala	refused	the typer does not support no implicit argument
+i6815.scala	refused	the typer does not support skolem in an inferred type
+i6826.scala	refused	the typer does not support no implicit argument
+i6891.scala	refused	the typer does not support adaptation
+i7028.scala	refused	the typer does not support member not found
+i7040.scala	passed	
+i7045.scala	passed	
+i705-inner-value-class.scala	passed	
+i705-inner-value-class2.scala	refused	the typer does not support unresolved name B
+i7060.scala	passed	
+i7068-a.scala	refused	the typer does not support case class defined in an inline method
+i7068-b.scala	refused	the typer does not support case class defined in an inline method
+i7078.scala	missing errors	i7078.scala:4 i7078.scala:6
+i7086.scala	refused	the typer does not support export of no eligible member
+i7092.scala	refused	the typer does not support no implicit argument
+i7107.scala	refused	the typer does not support member not found
+i7137.scala	refused	the typer does not support member not found
+i7195.scala	refused	the typer does not support adaptation
+i7248.scala	refused	the typer does not support no implicit argument
+i7249.scala	passed	
+i7294.scala	refused	the typer does not support adaptation
+i7325.scala	accepted	
+i7359-f.scala	accepted	
+i7359-g.scala	passed	
+i7359.scala	passed	
+i7387.scala	missing errors	i7387.scala:2
+i739.scala	refused	the typer does not support no implicit argument
+i7425.scala	refused	the typer does not support method value
+i7438.scala	refused	the typer does not support function parameter without a type
+i7459.scala	refused	the typer does not support no implicit argument
+i7526.scala	refused	the typer does not support adaptation
+i7529.scala	refused	the typer does not support unresolved name nonsense
+i7567.scala	passed	
+i7575.scala	refused	the typer does not support extension of Dynamic without the dynamics feature
+i7575b.scala	refused	the typer does not support extension of Dynamic without the dynamics feature
+i7597.scala	refused	the typer does not support concrete class with an unimplemented member
+i7613.scala	refused	the typer does not support no implicit argument
+i7709.scala	refused	the typer does not support inaccessible member
+i7742.scala	passed	
+i7745.scala	refused	the typer does not support no implicit argument
+i7746.scala	missing errors	i7746.scala:2
+i7748.scala	refused	the typer does not support object in a universal trait
+i7750.scala	missing errors	i7750.scala:1 i7750.scala:2 i7750.scala:2
+i7750a.scala	refused	the typer does not support member not found
+i7751.scala	missing errors	i7751.scala:2
+i7753.scala	missing errors	i7753.scala:1
+i7758.scala	refused	the typer does not support no implicit argument
+i7808.scala	passed	
+i7810.scala	refused	the typer does not support no implicit argument
+i7811.scala	passed	
+i7812.scala	refused	the typer does not support double definition
+i7813.scala	passed	
+i7814.scala	refused	the lowering does not support reference to a @compileTimeOnly definition
+i7815.scala	passed	
+i7816.scala	passed	
+i7817.scala	refused	the typer does not support method value
+i7818.scala	passed	
+i7820.scala	passed	
+i7879.scala	refused	the typer does not support adaptation
+i7890.scala	accepted	
+i7891.scala	passed	
+i7926b.scala	accepted	
+i7926c.scala	accepted	
+i7969.scala	refused	the typer does not support adaptation
+i7970.scala	refused	the typer does not support adaptation
+i7972.scala	passed	
+i7977.scala	refused	the typer does not support summonFrom pattern
+i7980.scala	refused	the typer does not support adaptation
+i8002.scala	passed	
+i8005.scala	refused	the typer does not support override with weaker access
+i8012.scala	refused	the typer does not support concrete class with an unimplemented member
+i803.scala	refused	the typer does not support adaptation
+i8032.scala	refused	the typer does not support ambiguous implicit conversions
+i8050.scala	refused	the typer does not support adaptation
+i8096.scala	missing errors	i8096.scala:12 i8096.scala:4 i8096.scala:8
+i8150.scala	passed	
+i8175.scala	passed	
+i8186.scala	passed	
+i8194.scala	accepted	
+i8219.scala	refused	the typer does not support AnyKind argument of a type alias or abstract type
+i827.scala	refused	the typer does not support cyclic inheritance
+i8299.scala	accepted	
+i8333.scala	refused	the typer does not support export of a type whose name the class defines
+i8337.scala	refused	the typer does not support opaque alias outside its bounds
+i8362.scala	refused	the typer does not support compiletime.error with a message that is not a literal
+i8368.scala	refused	the typer does not support unresolved name a
+i8405.scala	refused	the typer does not support member of a self type seen from outside its class
+i8464.scala	refused	the typer does not support unresolved name Id
+i8569.scala	refused	the typer does not support new with an unstable prefix
+i8569a.scala	refused	the typer does not support new with an unstable prefix
+i8623.scala	refused	the typer does not support implicit scope with an inner companion out of reach
+i8623a.scala	refused	the typer does not support intersection member of an intersected type
+i8632.scala	refused	the typer does not support member not found
+i866.scala	refused	the typer does not support adaptation
+i8681.scala	accepted	
+i871.scala	passed	
+i8711.scala	accepted	
+i8715.scala	passed	
+i8730.scala	refused	the typer does not support not an extractor
+i8731.scala	passed	
+i8731a.scala	passed	
+i8736.scala	refused	the typer does not support adaptation
+i8752.scala	refused	the typer does not support wrong number of type arguments
+i876.scala	refused	the typer does not support adaptation
+i8827a.scala	refused	the typer does not support no implicit argument
+i8827b.scala	refused	the typer does not support no implicit argument
+i8841.scala	refused	the typer does not support inline value of a type that is not constant or impure
+i8861.scala	refused	the typer does not support adaptation
+i8894.scala	refused	the typer does not support inline definition nested in an inline method
+i8896-a.scala	refused	the typer does not support adaptation
+i8896-b.scala	missing errors	i8896-b.scala:15
+i8900-promote.scala	accepted	
+i8900.scala	refused	the typer does not support intersection member of an intersected type
+i8925.scala	refused	the typer does not support method value
+i8976.scala	refused	the typer does not support type variable instantiated to a type containing it
+i8984.scala	refused	the typer does not support wrong number of type arguments
+i8988.scala	refused	the typer does not support adaptation
+i9014.scala	passed	
+i9023.scala	refused	the typer does not support value name ending in _=
+i9044.scala	refused	the typer does not support adaptation dotty may make
+i9051.scala	refused	the typer does not support member not found
+i9061.scala	refused	the typer does not support wrong number of type arguments
+i9100.scala	refused	the typer does not support Scala 2 macro implementation
+i9109.scala	refused	the typer does not support member overriding nothing
+i9115	refused	the typer does not support override of a mutable variable
+i9160.scala	refused	the typer does not support adaptation
+i9168.scala	passed	
+i9185.scala	refused	the typer does not support ambiguous implicit arguments
+i9287.scala	refused	the typer does not support unresolved name i2
+i9294.scala	missing errors	i9294.scala:1
+i9295a.scala	refused	the typer does not support application of a non-method
+i9295b.scala	refused	the typer does not support application of a non-method
+i9295c.scala	passed	
+i9295d.scala	refused	the typer does not support application of a non-method
+i9298.scala	refused	the typer does not support double definition
+i9299.scala	missing errors	i9299.scala:1
+i9299a.scala	passed	
+i9308.scala	refused	the typer does not support no applicable alternative
+i9309.scala	refused	the typer does not support double definition
+i9310.scala	refused	the typer does not support application of a non-method
+i9327.scala	missing errors	i9327.scala:2
+i9328.scala	missing errors	i9328.scala:10 i9328.scala:12 i9328.scala:6 i9328.scala:8
+i9329.scala	refused	the lowering does not support a super accessor without a concrete member
+i9330.scala	missing errors	i9330.scala:3 i9330.scala:3
+i9331.scala	refused	the typer does not support package used as a value
+i9332.scala	refused	the typer does not support enum extending java.lang.Enum outside a static scope
+i9344.scala	refused	the typer does not support unresolved name *
+i9408b	refused	the typer does not support source version 3.0-migration
+i941.scala	refused	the typer does not support `_` after a value that is not a function
+i9432.scala	refused	the typer does not support annotation @scala.native
+i9434.scala	missing errors	i9434.scala:26 i9434.scala:30 i9434.scala:35 i9434.scala:4 i9434.scala:6
+i9436.scala	refused	the typer does not support method value
+i9437.scala	refused	the typer does not support application of a non-method
+i9460.scala	passed	
+i9472a	refused	the typer does not support a class and its companion object in different source files
+i9472b	refused	the typer does not support a class and its companion object in different source files
+i9504.scala	refused	the typer does not support implicit search too deep
+i9517.scala	refused	the typer does not support function parameter without a type
+i9529.scala	refused	the typer does not support ExtMethods
+i9529b.scala	refused	the typer does not support adaptation
+i9562.scala	refused	the typer does not support unresolved name foo
+i9568.scala	refused	the typer does not support adaptation
+i9735.scala	refused	the typer does not support opaque alias outside its bounds
+i974.scala	passed	
+i9749.scala	refused	the typer does not support sequence argument
+i9790.scala	passed	
+i9803.scala	refused	the typer does not support ambiguous reference
+i9886.scala	passed	
+i9928.scala	refused	the typer does not support ambiguous extension methods of implicit values
+i9958.scala	refused	the typer does not support type argument of another kind
+i997.scala	refused	the typer does not support private type in the bounds of a higher-kinded type
+i997a.scala	refused	the typer does not support adaptation
+iarrays.scala	refused	the typer does not support ambiguous implicit conversions
+iarrays1.scala	passed	
+if-error.scala	refused	the typer does not support adaptation
+illegal-depmeth.scala	refused	the typer does not support member not found
+illegal-match-types.scala	refused	the typer does not support match type pattern outside the subset
+illegal-refinements.scala	passed	
+impl-conv	accepted	
+implicit-funs.scala	accepted	
+implicit-migration.scala	missing errors	implicit-migration.scala:11 implicit-migration.scala:12 implicit-migration.scala:14 implicit-migration.scala:16 implicit-migration.scala:3 implicit-migration.sc
+implicit-package-object.scala	refused	the typer does not support no implicit argument
+implicit-params.scala	missing errors	implicit-params.scala:19 implicit-params.scala:20 implicit-params.scala:25 implicit-params.scala:26 implicit-params.scala:27
+implicitDefs.scala	refused	the typer does not support implicit candidate whose definition is being completed
+implicitSearch.scala	refused	the typer does not support no implicit argument
+implied-for.scala	refused	the typer does not support unresolved name c
+import-given.scala	missing errors	import-given.scala:8 import-given.scala:9
+imports.scala	passed	
+indent-colons.scala	missing errors	indent-colons.scala:11 indent-colons.scala:18 indent-colons.scala:24 indent-colons.scala:33 indent-colons.scala:35 indent-colons.scala:5
+indent-experimental.scala	passed	
+indent.scala	missing errors	indent.scala:5 indent.scala:5
+indentLeft.scala	skipped	warnings as errors
+indentRight.scala	skipped	warnings as errors
+infer-tracked-explicit-witness.scala	passed	
+infer-union-warning-id.scala	accepted	
+infix-named-args.scala	refused	the typer does not support no applicable alternative
+infix-then-complex-expr.scala	passed	
+infix.scala	refused	the typer does not support alphanumeric infix type under -source future
+inline-abstract.scala	refused	the typer does not support call of a deferred inline method
+inline-error-pos.scala	refused	the typer does not support inline match that does not reduce
+inline-foreach.scala	refused	the typer does not support inline definition nested in an inline method
+inline-overload.scala	refused	the typer does not support adaptation
+inline-override.scala	refused	the typer does not support override of an inline method by an inline value or a non-inline member, or changing inline parameters
+inline-param-unstable-path.scala	refused	the typer does not support singleton type of an unstable reference
+inline-parameter-override.scala	refused	the typer does not support override of an inline method by an inline value or a non-inline member, or changing inline parameters
+inline-unstable-accessors.scala	skipped	warnings as errors
+inline-val-in-inline-method.scala	refused	the typer does not support inline value of a type that is not constant or impure
+inline-val.scala	refused	the typer does not support inline value of a type that is not constant or impure
+inlineAccess	accepted	
+inlinevals-2.scala	refused	the typer does not support inline if whose condition is not a constant value
+inlinevals-3.scala	refused	the typer does not support inline if whose condition is not a constant value
+inlinevals-4.scala	refused	the typer does not support inline value of a type that is not constant or impure
+inlinevals.scala	missing errors	inlinevals.scala:10 inlinevals.scala:10 inlinevals.scala:17 inlinevals.scala:3
+inner-classes-of-universal-traits.scala	refused	the typer does not support object in a universal trait
+insertapply.scala	refused	the typer does not support concrete class with an unimplemented member
+instantiateAbstract.scala	refused	the typer does not support new of a class not conforming to its self type
+int-extractor.scala	refused	the typer does not support adaptation
+interleaving-ab.scala	missing errors	interleaving-ab.scala:10
+interleaving-params.scala	missing errors	interleaving-params.scala:3 interleaving-params.scala:4 interleaving-params.scala:5 interleaving-params.scala:5
+interleaving-signatureCollision.scala	refused	the typer does not support double definition
+interleaving-typeApply.scala	passed	
+interleaving-unmatched.scala	passed	
+interleavingExperimental.scala	passed	
+interpolator-dollar.scala	passed	
+into-inferred.scala	refused	the typer does not support adaptation
+into-mods.scala	missing errors	into-mods.scala:12
+into-override.scala	refused	the typer does not support name clash between defined and inherited member
+invalid-opaque.scala	passed	
+invariant-gadt.scala	refused	the typer does not support adaptation
+irrefutable-genfrom.scala	passed	
+irrefutable.scala	refused	the typer does not support member not found
+isRef.scala	refused	the typer does not support adaptation
+java-ann-extends	passed	
+java-ann-extends-separate	passed	
+java-ann-super-class	refused	the typer does not support missing argument
+java-ann-super-class2	passed	
+java-ann-super-class3	refused	the typer does not support concrete class with an unimplemented member
+java-annot	refused	the JVM backend does not support Java annotation arguments other than constants, enum constants, class literals, arrays and annotations on the JVM
+java-fake-ann	missing errors	Test.scala:2
+java-fake-ann-separate	missing errors	Test_2.scala:2
+java-trait-access	accepted	
+java-wrong-bounds	accepted	
+kind-projector-underscores.scala	missing errors	kind-projector-underscores.scala:7 kind-projector-underscores.scala:8
+kind-projector.scala	missing errors	kind-projector.scala:7 kind-projector.scala:8
+kinds1.scala	refused	the typer does not support type argument of another kind
+kinds2.scala	refused	the typer does not support type argument of another kind
+labelNotFound.scala	passed	
+lambda-infer.scala	refused	the typer does not support adaptation
+lambda-rename.scala	refused	the typer does not support adaptation
+language-import.scala	refused	the typer does not support alias of a language import
+leading-infix-miss.scala	refused	the typer does not support member not found
+leak-type.scala	passed	
+leaks.scala	passed	
+literals.scala	passed	
+localReaches.scala	accepted	
+lucre-23441-min.scala	refused	the typer does not support wildcard argument of a higher-kinded type parameter
+machine-state-encoding-with-implicit-match.scala	passed	
+macro.scala	refused	the typer does not support Scala 2 macro implementation
+magic-canthrow.scala	refused	the typer does not support maximal number of successive inlines exceeded
+magic-offset-header-a.scala	passed	
+magic-offset-header-a_wrapper.scala	skipped	option `-Ymagic-offset-header:TEST_MARKER`
+magic-offset-header-b.scala	passed	
+magic-offset-header-b_wrapper.scala	skipped	option `-Ymagic-offset-header:TEST_MARKER`
+magic-offset-header-c.scala	passed	
+magic-offset-header-c_wrapper.scala	skipped	option `-Ymagic-offset-header:SOURCE_CODE_START_MARKER`
+magic-offset-header-d_wrapper.scala	skipped	option `-Ymagic-offset-header:SOURCE_CODE_START_MARKER`
+magic-offset-header-e.scala	passed	
+magic-offset-header-e_wrapper.scala	skipped	option `-Ymagic-offset-header:TEST_MARKER`
+magic-offset-header-f.scala	refused	the typer does not support comparison of unrelated types
+magic-offset-header-f_wrapper.scala	skipped	option `-Ymagic-offset-header:TEST_MARKER`
+main-annotation-by-name-param.scala	refused	the typer does not support no implicit argument
+main-functions-doubledef.scala	refused	the typer does not support double definition
+main-functions-nameclash.scala	accepted	
+main-functions.scala	refused	the typer does not support no implicit argument
+main-functions2.scala	refused	the typer does not support @main method with several parameter lists or type parameters
+manifest-summoning.scala	refused	the typer does not support no implicit argument
+match-infix.scala	passed	
+match-type-enumeration-value-hack.scala	refused	the typer does not support match type pattern outside the subset
+matchtype-seq.scala	refused	the typer does not support match type that may reduce
+migrate-once.scala	passed	
+mirror-implicit-scope.scala	refused	the typer does not support no implicit argument
+mirror-synthesis-errors-b.scala	refused	the typer does not support no implicit argument
+mirror-synthesis-errors.scala	passed	
+missing-implicit-2.scala	refused	the typer does not support no implicit argument
+missing-implicit-3.scala	refused	the typer does not support adaptation
+missing-implicit.scala	refused	the typer does not support member not found
+missing-implicit1.scala	refused	the typer does not support no implicit argument
+missing-implicit2.scala	refused	the typer does not support no implicit argument
+missing-implicit3.scala	refused	the typer does not support no implicit argument
+missing-implicit4.scala	refused	the typer does not support no implicit argument
+missing-implicit5.scala	refused	the typer does not support member not found
+missing-implicit6.scala	refused	the typer does not support member not found
+missing-import.scala	refused	the typer does not support unresolved name Annotation
+missing-targetName.scala	skipped	option `-Yrequire-targetName`
+mixed_cc	accepted	
+mixin-class-member-clash.scala	accepted	
+mixin-forwarder-clash1.scala	accepted	
+mixin-forwarder-clash2	accepted	
+modifier-not-allowed.scala	passed	
+module-class-name.scala	refused	the typer does not support adaptation
+moduleSubtyping.scala	refused	the typer does not support adaptation
+more-specific.scala	refused	the typer does not support adaptation
+mt-deskolemize-2.scala	refused	the typer does not support match type that may reduce
+mt-deskolemize.scala	refused	the typer does not support match type that may reduce
+mt-recur.cov.scala	refused	the typer does not support recursive match type reduction
+mt-recur.scala	refused	the typer does not support recursive match type reduction
+mt-scrutinee-widen.scala	refused	the typer does not support match type that may reduce
+mt-scrutinee-widen2.scala	refused	the typer does not support no implicit argument
+mt-subtyping-transitivity.scala	refused	the typer does not support match type that may reduce
+multi-file-error	passed	
+multi-param-derives.scala	passed	
+multi-patterns.scala	passed	
+multiLineOps.scala	missing errors	multiLineOps.scala:13 multiLineOps.scala:8
+multiple-args-consume.scala	refused	the typer does not support adaptation
+multiple-args.scala	refused	the typer does not support adaptation
+name-hints.scala	refused	the typer does not support double definition
+named-tuple-apply.scala	refused	the typer does not support adaptation
+named-tuple-selectable.scala	refused	the typer does not support application of a non-method
+named-tuples-2.scala	accepted	
+named-tuples-3.scala	refused	the typer does not support adaptation dotty may make
+named-tuples-4.scala	refused	the typer does not support named and unnamed patterns
+named-tuples-mirror.scala	refused	the typer does not support Mirror whose element types or labels mismatch the expected ones
+named-tuples.scala	refused	the typer does not support double definition
+namedTypeParams.scala	missing errors	namedTypeParams.scala:11 namedTypeParams.scala:12 namedTypeParams.scala:14 namedTypeParams.scala:15 namedTypeParams.scala:19 namedTypeParams.scala:20 namedTypeP
+nested-module-no-inits.scala	refused	the lowering does not support right-hand side of an erased value that is not pure
+nested_bounds.scala	passed	
+no-self-leaks.scala	passed	
+no-unit.scala	refused	the lowering does not support reference to a @compileTimeOnly definition
+noimports-additional.scala	skipped	option `-Yno-imports`
+noimports.scala	skipped	option `-Yno-imports`
+noimports2.scala	skipped	option `-Yno-imports`
+nontrivial-intersection-gadt.scala	refused	the typer does not support adaptation
+nopredef-additional.scala	skipped	option `-Yno-predef`
+nopredef.scala	skipped	option `-Yno-predef`
+not-accessible.scala	refused	the typer does not support inaccessible member
+notfound-term-but-type.scala	passed	
+notfound-type-but-term.scala	passed	
+nowarn-parser-error.scala	passed	
+nowarn-typer-error.scala	refused	the typer does not support unresolved name /
+null-anyval.scala	refused	the typer does not support adaptation
+nullless.scala	refused	the typer does not support intersection member of an intersected type
+old-givens.scala	passed	
+opaque-bounds-1.scala	refused	the typer does not support opaque alias outside its bounds
+opaque-bounds.scala	refused	the typer does not support opaque alias outside its bounds
+opaque-id.scala	refused	the typer does not support adaptation dotty may make
+opaque-immutable-array.scala	refused	the typer does not support member not found
+opaque-self-encoding.scala	refused	the typer does not support anonymous class or object not conforming to a parent's self type
+opaque.scala	missing errors	opaque.scala:12 opaque.scala:12 opaque.scala:54 opaque.scala:55 opaque.scala:56 opaque.scala:57
+ostermann.scala	refused	the typer does not support member overriding nothing
+outdent-dot.scala	passed	
+over.scala	refused	the typer does not support override without override modifier
+overconstrained-abstract-type-gadt.scala	refused	the typer does not support adaptation
+overconstrained-type-variables-gadt.scala	refused	the typer does not support adaptation dotty may make
+overload_repeated.scala	refused	the typer does not support ambiguous overload
+overloaded.scala	refused	the typer does not support ambiguous overload
+overloading-specifity-2.scala	refused	the typer does not support no implicit argument
+overloading-specifity.scala	refused	the typer does not support double definition
+override-erasure-clash.scala	refused	the typer does not support name clash between defined and inherited member
+override-extension_normal-methods.scala	accepted	
+override-inner-class.scala	accepted	
+override-scala2-macro.scala	refused	the typer does not support retained inline method with type parameters
+overrideClass.scala	skipped	option `-source`
+overrideFinalImplicit.scala	passed	
+overrides.scala	refused	the typer does not support non-lazy value overriding a lazy value
+package-export	refused	the typer does not support export prefix that is not a stable path to a value
+package-implicit	refused	the typer does not support member not found
+parent-refinement-access.scala	accepted	
+parent-refinement.scala	refused	the typer does not support concrete class with an unimplemented member
+parser-stability-1.scala	missing errors	parser-stability-1.scala:2
+parser-stability-10.scala	missing errors	parser-stability-10.scala:12 parser-stability-10.scala:3 parser-stability-10.scala:4 parser-stability-10.scala:6 parser-stability-10.scala:6 parser-stability-10
+parser-stability-11.scala	missing errors	parser-stability-11.scala:2 parser-stability-11.scala:5
+parser-stability-12.scala	missing errors	parser-stability-12.scala:3
+parser-stability-14.scala	missing errors	parser-stability-14.scala:4
+parser-stability-16.scala	missing errors	parser-stability-16.scala:4 parser-stability-16.scala:5
+parser-stability-17.scala	missing errors	parser-stability-17.scala:1 parser-stability-17.scala:2
+parser-stability-18.scala	passed	
+parser-stability-19.scala	passed	
+parser-stability-2.scala	passed	
+parser-stability-20.scala	passed	
+parser-stability-21.scala	passed	
+parser-stability-23.scala	missing errors	parser-stability-23.scala:2
+parser-stability-25.scala	missing errors	parser-stability-25.scala:1 parser-stability-25.scala:10
+parser-stability-26.scala	refused	the typer does not support concrete class with an unimplemented member
+parser-stability-27.scala	passed	
+parser-stability-3.scala	missing errors	parser-stability-3.scala:2 parser-stability-3.scala:4
+parser-stability-4.scala	passed	
+parser-stability-5.scala	passed	
+parser-stability-6.scala	refused	the typer does not support unresolved name x1
+parser-stability-7.scala	refused	the typer does not support concrete class with an unimplemented member
+parser-stability-8.scala	passed	
+parser-stability-9.scala	passed	
+parser-stability.scala	passed	
+partialApplications.scala	refused	the typer does not support wrong number of type arguments
+patmat1.scala	accepted	
+patmat2.scala	accepted	
+patternUnsoundness.scala	refused	the typer does not support adaptation
+patvars.scala	refused	the typer does not support variable in an alternative
+points.scala	refused	the typer does not support member overriding nothing
+poly-overloads.scala	refused	the typer does not support overloaded method whose result has an apply method
+poly-override.scala	refused	the typer does not support override with an incompatible type
+polymorphic-erased-functions-types.scala	refused	the typer does not support polymorphic function type of another form
+polymorphic-erased-functions-used.scala	refused	the typer does not support erased parameter of a closure of a single abstract method type
+polymorphic-functions.scala	missing errors	polymorphic-functions.scala:6
+polymorphic-functions1.scala	refused	the typer does not support adaptation
+polymorphic-functions2.scala	refused	the typer does not support polymorphic function value of other arities than its expected type
+power.scala	refused	the typer does not support maximal number of successive inlines exceeded
+power2.scala	refused	the typer does not support maximal number of successive inlines exceeded
+preview-message.scala	accepted	
+preview-non-viral	accepted	
+previewOverloads.scala	accepted	
+previewOverride.scala	accepted	
+print-infix-type.scala	passed	
+print-tuple-union.scala	refused	the typer does not support adaptation dotty may make
+private-case-class-constr.scala	refused	the typer does not support missing argument
+private-this-future.scala	passed	
+privates.scala	refused	the typer does not support unresolved name foo
+prod-mirror-inacessible-ctor.scala	passed	
+product-to-tuple.scala	refused	the typer does not support adaptation
+publicInBinary-not-accessible.scala	refused	the typer does not support inaccessible member
+publicInBinary.scala	accepted	
+publicInBinaryOverride.scala	accepted	
+pureStatement.scala	refused	the typer does not support unresolved name IDontExist
+puretest.scala	passed	
+quote-MacroOverride.scala	passed	
+realizability.scala	accepted	
+reassignment.scala	refused	the typer does not support assignment to a non-variable
+recursive-lower-constraint.scala	refused	the typer does not support adaptation dotty may make
+refinedSubtyping.scala	passed	
+refutable-pattern-binding-messages-old.scala	passed	
+refutable-pattern-binding-messages.scala	passed	
+renaming-imports.scala	refused	the typer does not support Empty
+repeatable	refused	the JVM backend does not support repeated Java annotations beside their container annotation
+repeatedArgs213.scala	refused	the typer does not support adaptation
+rightassoc-extmethod.scala	passed	
+rootImplicits.scala	refused	the typer does not support member not found
+runtimeChecked-2.scala	accepted	
+runtimeChecked.scala	accepted	
+safe-setting.scala	accepted	
+safeThrowsStrawman.scala	refused	the typer does not support no implicit argument
+saferExceptions.scala	refused	the typer does not support throw without a CanThrow capability
+scala-uri.scala	refused	the typer does not support implicit search too deep
+scala2-macro-compat-no-scala3-implementation.scala	refused	the typer does not support Scala 2 macro implementation
+scalaStandardRedefinition.scala	refused	the JVM backend does not support method <init>: a constructor call on an initialized object
+scala_enum_testing.scala	refused	the typer does not support no implicit argument
+scoped-quoted-expr-proto.scala	refused	the typer does not support adaptation
+sd143.scala	refused	the JVM backend does not support a super call of a Java or class method via a trait on the JVM
+selfInheritance.scala	refused	the typer does not support anonymous class or object not conforming to a parent's self type
+serialversionuid-not-const.scala	refused	the JVM backend does not support @SerialVersionUID of no constant
+shapeless-hcons.scala	accepted	
+simple-opaque.scala	refused	the typer does not support adaptation
+singleton-ctx-bound.scala	refused	the typer does not support context bound of a type without parameters
+singleton-ops-any.scala	refused	the typer does not support adaptation dotty may make
+singleton-ops-boolean.scala	missing errors	singleton-ops-boolean.scala:11 singleton-ops-boolean.scala:12 singleton-ops-boolean.scala:16 singleton-ops-boolean.scala:17 singleton-ops-boolean.scala:22 singl
+singleton-ops-double.scala	refused	the typer does not support no implicit argument
+singleton-ops-float.scala	refused	the typer does not support no implicit argument
+singleton-ops-int.scala	refused	the typer does not support no implicit argument
+singleton-ops-long.scala	refused	the typer does not support no implicit argument
+singleton-ops-match-type-scrutinee.scala	passed	
+singleton-ops-recursive-match-type.scala	passed	
+singleton-ops-string.scala	refused	the typer does not support adaptation dotty may make
+singleton-ops-type-alias.scala	passed	
+singletonInterval.scala	refused	the typer does not support adaptation
+singletonOrs.scala	refused	the typer does not support adaptation dotty may make
+singletons.scala	missing errors	singletons.scala:2 singletons.scala:4
+sip54.scala	refused	the typer does not support ambiguous reference
+ski.scala	errors elsewhere	ski.scala:101 Type argument Test.R.ap[c].eval.ap[d]#eval does not conform to upper bound d
+skolemize.scala	refused	the typer does not support adaptation
+source-import-3-1-migration.scala	passed	
+source-import.scala	passed	
+spaces-vs-tabs.scala	passed	
+specializing-inline.scala	refused	the typer does not support adaptation
+spread-patterns.scala	refused	the typer does not support sequence wildcard before the sequence or after another
+stackoverflowmacro	timeout	
+static-implements.scala	accepted	
+static-no-companion.scala	refused	the typer does not support @static outside an object with a companion class
+struct-given.scala	refused	the typer does not support member not found
+structural-2.scala	refused	the typer does not support polymorphic refinement without a parent member
+structural-gadt.scala	refused	the typer does not support adaptation
+structural-recursive-both1-gadt.scala	refused	the typer does not support adaptation
+structural-recursive-both2-gadt.scala	refused	the typer does not support adaptation
+structural-recursive-pattern-gadt.scala	refused	the typer does not support adaptation
+structural-recursive-scrutinee-gadt.scala	refused	the typer does not support adaptation
+structural.scala	missing errors	structural.scala:11 structural.scala:11 structural.scala:12 structural.scala:19 structural.scala:22 structural.scala:3 structural.scala:35 structural.scala:37 s
+structuralNoSuchMethod.scala	refused	the typer does not support adaptation
+subtyping.scala	refused	the typer does not support no implicit argument
+summon-function.scala	refused	the typer does not support no implicit argument
+summonFrom-ambiguous-bind.scala	refused	the typer does not support ambiguous implicit arguments
+summonFrom-ambiguous.scala	refused	the typer does not support ambiguous implicit arguments
+summonInline.scala	refused	the typer does not support no implicit argument
+supertraits.scala	refused	the typer does not support adaptation
+surrogates.scala	passed	
+symlits.scala	passed	
+syntax-error-recovery.scala	missing errors	syntax-error-recovery.scala:15 syntax-error-recovery.scala:20 syntax-error-recovery.scala:27 syntax-error-recovery.scala:37 syntax-error-recovery.scala:44 synta
+t10035.scala	refused	the typer does not support this in the arguments of a self-constructor call
+t11437.scala	passed	
+t11900.scala	passed	
+t12290	refused	t12290/SCALA_ONLY_Invalid1.java: the Java parser does not support a text block without a line break after `"""`
+t12494.scala	accepted	
+t12715.scala	accepted	
+t12715b.scala	accepted	
+t1292.scala	accepted	
+t1625.scala	passed	
+t1625b.scala	passed	
+t1625c.scala	passed	
+t1625d.scala	passed	
+t1625e.scala	passed	
+t1672b.scala	passed	
+t1843-variances.scala	passed	
+t2368.scala	refused	the typer does not support `_` other than as a variable field's value
+t2712-8.scala	refused	the typer does not support adaptation dotty may make
+t2994.scala	refused	the typer does not support type lambda argument with bounded parameters
+t3137.scala	refused	the typer does not support override with an incompatible type
+t3272.scala	passed	
+t3275.scala	passed	
+t3683-modified.scala	passed	
+t4727.scala	refused	the typer does not support adaptation
+t4731.scala	accepted	
+t4815.scala	passed	
+t4842.scala	refused	the typer does not support this in the arguments of a self-constructor call
+t5063.scala	refused	the typer does not support member not found
+t5702-neg-bad-and-wild.scala	missing errors	t5702-neg-bad-and-wild.scala:12 t5702-neg-bad-and-wild.scala:13 t5702-neg-bad-and-wild.scala:22 t5702-neg-bad-and-wild.scala:24
+t5702-neg-bad-brace.scala	passed	
+t5729.scala	refused	the typer does not support ambiguous overload
+t6124.scala	missing errors	t6124.scala:12 t6124.scala:18 t6124.scala:21
+t6355b.scala	passed	
+t6455.scala	refused	the typer does not support member not found
+t6476.scala	passed	
+t6476b.scala	refused	the lowering does not support interpolations with invalid escapes
+t6574.scala	errors elsewhere	t6574.scala:4 TailRec optimisation not applicable, method notTailPos contains no recursive calls
+t6663.scala	passed	
+t6810.scala	passed	
+t6920.scala	refused	the typer does not support adaptation
+t7093.scala	passed	
+t7239.scala	refused	the typer does not support member not found
+t7259.scala	refused	the typer does not support unresolved name xxxxx
+t7278.scala	missing errors	t7278.scala:11 t7278.scala:12 t7278.scala:17
+t7292-removal.scala	passed	
+t7294.scala	accepted	
+t750	refused	the typer does not support adaptation
+t7868.scala	accepted	
+t8002-nested-scope.scala	passed	
+t8006.scala	refused	the typer does not support adaptation
+t8300-overloading.scala	refused	the typer does not support double definition
+t8764.scala	refused	the typer does not support adaptation
+t9419.scala	missing errors	t9419.scala:21
+t9419.zio-http.scala	passed	
+tagging.scala	refused	the typer does not support adaptation
+tailrec-2.scala	passed	
+tailrec-3.scala	passed	
+tailrec-and-or.scala	passed	
+tailrec.scala	passed	
+targetName-early.scala	refused	the typer does not support @targetName other than a string on a method or value member
+targetName-illegal.scala	refused	the typer does not support @targetName other than a string on a method or value member
+targetName-late.scala	refused	the typer does not support name clash between defined and inherited member
+targetName-override-2.scala	refused	the typer does not support name clash between defined and inherited member
+targetName-override.scala	refused	the typer does not support override with another @targetName
+targetName-override0	refused	the typer does not support name clash between defined and inherited member
+targetName-override1	refused	the typer does not support name clash between defined and inherited member
+targetName-refine.scala	refused	the typer does not support structural refinement of a member with a target name
+targetName-toplevel.scala	refused	the typer does not support @targetName other than a string on a method or value member
+tate.scala	refused	the typer does not support adaptation
+tcpoly_overloaded.scala	refused	the typer does not support type argument of another kind
+tcpoly_typealias.scala	refused	the typer does not support override with an incompatible type
+tcpoly_variance_enforce.scala	passed	
+templateParents.scala	refused	the typer does not support class used as a mixin
+toplevel-cyclic	errors elsewhere	moredefs_1.scala:1 Not found: type A
+toplevel-doubledef	passed	
+toplevel-opaque	refused	the typer does not support adaptation dotty may make
+toplevel-overload	passed	
+toplevel-package	passed	
+toplevel-privates	refused	the typer does not support unresolved name C
+toplevel.scala	passed	
+tracked.scala	missing errors	tracked.scala:4
+tracked2.scala	passed	
+trailing-comma-pattern.scala	passed	
+trailing-comma-pattern2.scala	passed	
+trailingCommas.scala	passed	
+trait-java-enum.scala	refused	the typer does not support enum extending java.lang.Enum of another type or with type parameters
+traitParamsMixin.scala	passed	
+traitParamsTyper.scala	refused	the typer does not support missing argument
+transparent-inline.scala	refused	the typer does not support transparent without inline
+transparent-override	passed	
+transparent-trait.scala	refused	the typer does not support adaptation
+transparent.scala	refused	the typer does not support transparent without inline
+tryPatternMatchEq.scala	refused	the typer does not support pattern that is not a stable identifier
+tuple-filter-compat.scala	refused	the typer does not support override with an incompatible type
+tuple-filter.scala	refused	the typer does not support no implicit argument
+tuple-isMappedBy-2.scala	accepted	
+tuple-isMappedBy.scala	refused	the typer does not support no implicit argument
+tuple-oob1.scala	accepted	
+tuple-ops.scala	refused	the typer does not support adaptation
+tuple-patterns.scala	accepted	
+tupled-function-instances-2.scala	missing errors	tupled-function-instances-2.scala:10 tupled-function-instances-2.scala:11 tupled-function-instances-2.scala:12 tupled-function-instances-2.scala:13 tupled-funct
+tupled-function-instances.scala	refused	the typer does not support no implicit argument
+type-cast-purity.scala	refused	the lowering does not support argument of an erased parameter that is not pure
+type-lambdas-posttyper.scala	passed	
+type-lambdas.scala	passed	
+type-params.scala	refused	the typer does not support type argument of another kind
+type-projections.scala	refused	the typer does not support projection of a type alias referring to its owner
+type-qmark.scala	missing errors	type-qmark.scala:8
+type-test-syntesize.scala	refused	the typer does not support no implicit argument
+typeChecks.scala	passed	
+typeclass-derivation2.scala	refused	the typer does not support no implicit argument
+typeclass-encoding2.scala	refused	the typer does not support adaptation
+typedIdents	refused	the typer does not support ambiguous reference
+typedapply.scala	refused	the typer does not support wrong number of type arguments
+unary-with-type-params.scala	passed	
+unboundWildcard.scala	passed	
+unchecked-patterns.scala	skipped	warnings as errors
+undet-classtag.scala	refused	the typer does not support no implicit argument
+unicodeEscapes-interpolations.scala	refused	the lowering does not support interpolations with invalid escapes
+unicodeEscapes.scala	passed	
+unimport-Predef-assert.scala	refused	the typer does not support constructor proxy
+uninitialized-future.scala	passed	
+union.scala	refused	the typer does not support adaptation
+unions.scala	refused	the typer does not support member not found
+unitOverride.scala	refused	the typer does not support override changing empty parameter lists
+unroll-abstractMethod.scala	refused	the typer does not support @unroll other than on a defaulted parameter of a final method
+unroll-clash.scala	accepted	
+unroll-clause-interleaving.scala	refused	the typer does not support @unroll other than on a defaulted parameter of a final method
+unroll-duped.scala	accepted	
+unroll-illegal.scala	refused	the typer does not support @unroll other than on a defaulted parameter of a final method
+unroll-illegal2.scala	passed	
+unroll-illegal3.scala	refused	the typer does not support @unroll other than on a defaulted parameter of a final method
+unroll-multipleParams.scala	refused	the typer does not support @unroll other than on a defaulted parameter of a final method
+unroll-no-default.scala	refused	the typer does not support @unroll other than on a defaulted parameter of a final method
+unroll-traitConstructor.scala	accepted	
+unselectable-fields.scala	refused	the typer does not support member not found
+unsound-covariant-gadt.scala	refused	the typer does not support adaptation
+unsound-union-gadt.scala	refused	the typer does not support adaptation
+unsound-union-object-gadt.scala	refused	the typer does not support adaptation
+use-experimental-def.scala	accepted	
+validate-parsing-2.scala	passed	
+validate-parsing.scala	passed	
+validate-refchecks.scala	refused	the typer does not support type shadowing an inherited class
+validate.scala	missing errors	validate.scala:15 validate.scala:17 validate.scala:25 validate.scala:28 validate.scala:29 validate.scala:3 validate.scala:32 validate.scala:33 validate.scala:38
+valueClasses.scala	passed	
+valueOf-skolem.scala	refused	the typer does not support ValueOf of a path outside the subset
+valueclasses-doubledefs2.scala	refused	the typer does not support conflicting inherited members
+valueclasses-impl-restrictions.scala	passed	
+varargs-annot-2.scala	accepted	
+varargs-annot.scala	refused	the lowering does not support @varargs on a method without repeated parameters
+variances-constr.scala	passed	
+variances.scala	passed	
+variances1.scala	passed	
+while-loops.scala	passed	
+widenInst-cycle.scala	refused	the typer does not support no implicit argument
+wildbase.scala	missing errors	wildbase.scala:5
+wildcard-match.scala	refused	the typer does not support adaptation dotty may make
+with-type-operator-future.scala	passed	
+yimports-custom	skipped	option `-Yimports:hello.world.minidef`
+yimports-nojava.scala	skipped	option `-Yimports:scala,scala.Predef`
+yimports-nosuch.scala	skipped	option `-Yimports:skala,scala.Predeff`
+yimports-order.scala	refused	the typer does not support constructor proxy
+yimports-predef.scala	skipped	option `-Yimports:scala,scala.Predef`
+yimports-stable	skipped	option `-Yimports:scala,scala.Predef,hello.world.potions`
+zipped.scala	refused	the typer does not support function parameter without a type
+zoo.scala	refused	the typer does not support structural selection without reflectiveSelectable
