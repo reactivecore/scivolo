@@ -13,6 +13,12 @@ use syntax::diag::{Message, MessageId};
 use tasty::tags::{ABSTRACT, CASE, CONTRAVARIANT, COVARIANT, PARAMsetter, PRIVATE};
 use tasty::{Kind, SymbolId, Type};
 
+/// The full name of `Any`, which a universal trait extends.
+const ANY: &str = "scala.Any";
+
+/// The Java interfaces Scala treats as universal traits.
+const UNIVERSAL_JAVA_TRAITS: [&str; 2] = ["java.io.Serializable", "java.lang.Comparable"];
+
 /// dotty's `IllegalParameterInitID`.
 const ILLEGAL_PARAMETER_INIT: u16 = 146;
 
@@ -26,7 +32,8 @@ impl Typer<'_> {
             let Some(tpe) = self.tpd.get(p).tpe else { continue };
             let Some(trait_) = self.u.class_symbol(tpe).filter(|&s| self.u.is_trait(s)) else { continue };
             let Some(psuper) = self.superclass(trait_) else { continue };
-            let java_universal = csuper == self.u.defn().any && self.u.is_java_defined(trait_);
+            let java_universal = self.u.full_name(csuper) == ANY
+                && UNIVERSAL_JAVA_TRAITS.contains(&self.u.full_name(trait_).as_str());
             if self.u.derives_from(csuper, psuper) || java_universal {
                 continue;
             }

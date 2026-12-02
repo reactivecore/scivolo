@@ -2734,6 +2734,7 @@ fn conflicting_parents() {
         "trait Foo { def name: String }\nclass Bar\ntrait CTrait[+A](val a: A)\ntrait DTrait[+B] extends CTrait[B]\n\
          final class F5 extends DTrait[Foo] with CTrait[Foo & Bar](new Bar with Foo { def name = \"hello\" })\n",
         "trait Ok extends Any with java.io.Serializable\n",
+        "trait Ord[A] extends Any with java.lang.Comparable[A]\n",
     ];
     check(&rejected, &accepted);
 }
