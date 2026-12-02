@@ -14,7 +14,7 @@ jvm/anonparentargs	same
 jvm/anykindclassargs	same		
 jvm/arith	same		
 jvm/arityviews	same		
-jvm/attributes	differ	Counting.class	static forwarder order (case 1)
+jvm/attributes	differ	Counting.class	#625
 jvm/bareuniversals	same		
 jvm/basetypes	scalac failed		several programs
 jvm/blockargviews	same		
@@ -41,12 +41,12 @@ jvm/contextfunctiontags	same
 jvm/contextnamedargs	same		
 jvm/contextxxl	differ	B.class	upstream bug 18 (case 3)
 jvm/ctorlambdacaptures	same		
-jvm/ctorlambdaclasses	differ	Ev.class	static forwarder order (case 1)
+jvm/ctorlambdaclasses	differ	Ev.class	#625
 jvm/ctorlocalclasses	same		
 jvm/deadoperands	same		
 jvm/enumcaseoverload	same		
 jvm/enumcaseproxies	same		
-jvm/enumcompanionanon	differ	E.class	static forwarder order (case 1)
+jvm/enumcompanionanon	differ	E.class	#625
 jvm/erasedcontexts	same		
 jvm/etaqualifiers	same		
 jvm/explicitnulls	same		
@@ -80,7 +80,7 @@ jvm/inlinematchalias	same
 jvm/inlinemirrors	differ	Inlinemirrors$$anon$1.class Inlinemirrors$$anon$2.class Inlinemirrors$$anon$3.class Inlinemirrors$$anon$4.class	upstream bug 9 (case 3)
 jvm/inlineprivateparams	same		
 jvm/inlinevals	same		
-jvm/inlinevarargaccessors	differ	inlinevarargaccessors.class	static forwarder order (case 1)
+jvm/inlinevarargaccessors	differ	inlinevarargaccessors.class	#625
 jvm/inscopeextensionfallback	same		
 jvm/invariantintersection	same		
 jvm/javaannotations	same		
@@ -119,7 +119,7 @@ jvm/lazyprefixes	same
 jvm/lazyvals	same		
 jvm/legacymatchvars	same		
 jvm/liftedanonouter	same		
-jvm/liftedeta	differ	S.class liftedeta$package.class	static forwarder order (case 1)
+jvm/liftedeta	differ	S.class liftedeta$package.class	#625
 jvm/linkage	scalac failed		several programs
 jvm/localclassnames	same		
 jvm/localctors	same		
@@ -132,11 +132,11 @@ jvm/manylambdas	same
 jvm/matches	same		
 jvm/matchresults	same		
 jvm/memberarrays	same		
-jvm/namedarrayspread	differ	Test$.class Test.class	upstream bug 25 (case 3); static forwarder order (case 1)
-jvm/namedshapes	differ	Closure.class	static forwarder order (case 1)
+jvm/namedarrayspread	differ	Test$.class Test.class	upstream bug 25 (case 3); #625
+jvm/namedshapes	differ	Closure.class	#625
 jvm/namedthendefault	same		
 jvm/namedtupleinit	same		
-jvm/namedvarargs	differ	Namedvarargs.class	static forwarder order (case 1)
+jvm/namedvarargs	differ	Namedvarargs.class	#625
 jvm/nestedanonouter	same		
 jvm/nestedmismatchviews	scalac failed		dotty rejects it, upstream bug (case 3)
 jvm/nestedobjecttests	same		
@@ -154,7 +154,7 @@ jvm/packagedtypecheckerrors	same
 jvm/packageobjectviews	same		
 jvm/parentrefinements	same		
 jvm/partialapply	same		
-jvm/patterntypecases	differ	PtcSuccess.class	static forwarder order (case 1)
+jvm/patterntypecases	differ	PtcSuccess.class	#625
 jvm/pkginit	same		
 jvm/polyusingoverloads	same		
 jvm/prefixaliases	same		
@@ -176,8 +176,8 @@ jvm/selftypeoverrides	scalac failed		compiles against its lib
 jvm/selftypeproxies	same		
 jvm/selftypeviews	same		
 jvm/shadowedcaseclass	same		
-jvm/shapelessgeneric	differ	MixedCCNonCCNested$.class O.class shapelessgeneric$package$T$3$.class	#607; #605; static forwarder order (case 1)
-jvm/showingdefaults	differ	showingdefaults$package.class	static forwarder order (case 1)
+jvm/shapelessgeneric	differ	MixedCCNonCCNested$.class O.class shapelessgeneric$package$T$3$.class	#607; #605; #625
+jvm/showingdefaults	differ	showingdefaults$package.class	#625
 jvm/shownargs	same		
 jvm/shownsettings	same		
 jvm/sigpoly	same		
@@ -211,13 +211,13 @@ jvm/typechecksnotgiven	differ	opaques$NoScope$.class	#607
 jvm/unionargresults	scalac failed		dotty crashes, upstream bug (case 3)
 jvm/unionclauses	same		
 jvm/unitaliases	scalac failed		compiles against its lib
-jvm/units	differ	Major.class	static forwarder order (case 1)
+jvm/units	differ	Major.class	#625
 jvm/universalcycleparents	same		
 jvm/unstableinlineprefix	same		
 jvm/usingsetters	same		
-jvm/valextractor	differ	Typ.class	static forwarder order (case 1)
-jvm/valthistype	differ	Period.class valthistype$package$.class	#607; static forwarder order (case 1)
-jvm/valtrystash	differ	Addr.class	static forwarder order (case 1)
+jvm/valextractor	differ	Typ.class	#625
+jvm/valthistype	differ	Period.class valthistype$package$.class	#607; #625
+jvm/valtrystash	differ	Addr.class	#625
 jvm/valueclassbranches	same		
 jvm/valueclassctors	same		
 jvm/valueclasstry	scalac failed		dotty crashes, upstream bug (case 3)
@@ -272,7 +272,7 @@ programs/Nt24namedtargs	same
 programs/Nt24polyusing	same		
 programs/Nt24projarg	same		
 programs/Nt24xxlcons	same		
-programs/R34libinner	differ	R34Tab.class	static forwarder order (case 1)
+programs/R34libinner	differ	R34Tab.class	#625
 programs/R34nestedinline	same		
 programs/R34valwild	same		
 programs/TBinlinelocal	same		
@@ -288,8 +288,8 @@ programs/abstractpatterns	same
 programs/abstractvals	same		
 programs/aliasextractors	same		
 programs/anonlocalobj	same		
-programs/apps	differ	apps.class	static forwarder order (case 1)
-programs/argclauses	differ	argclauses$package.class	static forwarder order (case 1)
+programs/apps	differ	apps.class	#625
+programs/argclauses	differ	argclauses$package.class	#625
 programs/arith	same		
 programs/arrays	same		
 programs/arrows	same		
@@ -316,14 +316,14 @@ programs/closuretypes	differ	java/closuretypes/Exec$Both.class	classes in a pack
 programs/closureviews	same		
 programs/codeof	same		
 programs/companionprivates	same		
-programs/compilerconstructs	differ	Mode.class	static forwarder order (case 1)
+programs/compilerconstructs	differ	Mode.class	#625
 programs/constfinals	same		
 programs/contextfunctions	same		
 programs/continuations	scalac failed		imports scala.scalanative; dotty rejects it (E008)
 programs/control	same		
 programs/cpu	same		
 programs/ctorlambdas	same		
-programs/ctornames	differ	ctornames.class	static forwarder order (case 1)
+programs/ctornames	differ	ctornames.class	#625
 programs/curried	same		
 programs/defshapes	same		
 programs/dependentconversion	same		
@@ -338,10 +338,10 @@ programs/enums	same
 programs/erasedjoins	same		
 programs/erasedshapes	same		
 programs/evidence	same		
-programs/exports	differ	Facade$.class Facade.class	export forwarder order (case 1); static forwarder order (case 1)
+programs/exports	differ	Facade$.class Facade.class	export forwarder order (case 1); #625
 programs/exprforms	same		
 programs/exprforms2	same		
-programs/extensionfallback	differ	extensionfallback.class	static forwarder order (case 1)
+programs/extensionfallback	differ	extensionfallback.class	#625
 programs/extensionviews	same		
 programs/externs	scalac failed		imports scala.scalanative; dotty rejects it (E008)
 programs/extlambda	same		
@@ -369,7 +369,7 @@ programs/hkoverrides	same
 programs/iarrays	same		
 programs/implicitchoice	same		
 programs/implicitthis	scalac failed		imports scala.scalanative; dotty rejects it (E008)
-programs/implicitviews	differ	Views.class	static forwarder order (case 1)
+programs/implicitviews	differ	Views.class	#625
 programs/impurescrutinee	same		
 programs/inheritedresult	differ	Factors$.class	#605
 programs/inlinebynames	scalac failed		imports scala.scalanative; dotty rejects it (E008)
@@ -378,7 +378,7 @@ programs/inlinegivens	differ	Show$given_Show_List.class	#605
 programs/inlineimports	same		
 programs/inlinemembers	same		
 programs/inlineproxies	scalac failed		imports scala.scalanative; dotty rejects it (E008)
-programs/inlining	differ	Transparent.class	static forwarder order (case 1)
+programs/inlining	differ	Transparent.class	#625
 programs/innerclasses	same		
 programs/innerclasses2	same		
 programs/innerctors	same		
@@ -403,7 +403,7 @@ programs/lazycaptures	same
 programs/lazyouternames	same		
 programs/lazyvals	same		
 programs/legacymatchtypes	same		
-programs/librarytraits	differ	Numbers.class	static forwarder order (case 1)
+programs/librarytraits	differ	Numbers.class	#625
 programs/liftadapted	same		
 programs/liftedanonouter	same		
 programs/liftorder	same		
@@ -441,14 +441,14 @@ programs/metaannots	same
 programs/methodvalues	same		
 programs/mirrorproxies	same		
 programs/mirrors	same		
-programs/mixinlazyfence	differ	mixinlazyfence.class	static forwarder order (case 1)
+programs/mixinlazyfence	differ	mixinlazyfence.class	#625
 programs/mixins	same		
 programs/moderate	same		
 programs/modulewait	same		
-programs/namedargs	differ	O.class P.class	static forwarder order (case 1)
+programs/namedargs	differ	O.class P.class	#625
 programs/namedpatterns	same		
 programs/namedtupleops	same		
-programs/namedtuples	differ	namedtuples$package$.class namedtuples$package.class	#607; static forwarder order (case 1)
+programs/namedtuples	differ	namedtuples$package$.class namedtuples$package.class	#607; #625
 programs/nameorder	same		
 programs/narrowedthis	differ	narrowedthis$$anon$3$$anon$4.class	#605
 programs/nativeannotations	scalac failed		imports scala.scalanative; dotty rejects it (E008)
@@ -480,7 +480,7 @@ programs/outerthis	same
 programs/outertypetests	differ	OuterTypeTestsOuter$L$1.class	#605
 programs/outervarassign	same		
 programs/overflow	scalac failed		imports scala.scalanative; dotty rejects it (E008)
-programs/overloadrefs	differ	Refs.class	static forwarder order (case 1)
+programs/overloadrefs	differ	Refs.class	#625
 programs/overrides	same		
 programs/packagedenums	same		
 programs/packageobjects	same		
@@ -488,7 +488,7 @@ programs/parameterless	same
 programs/paramforwarding	same		
 programs/parentargscope	same		
 programs/partialfuns	same		
-programs/passingaccessors	differ	Holder.class	static forwarder order (case 1)
+programs/passingaccessors	differ	Holder.class	#625
 programs/pkglazyval	same		
 programs/polyctors	same		
 programs/polyfunctions	same		
@@ -497,10 +497,10 @@ programs/positionsscopes	scalac failed		imports scala.scalanative; dotty rejects
 programs/primitivecasts	differ	primitivecasts$package$.class	#607
 programs/privategetters	same		
 programs/privatemembers	same		
-programs/privatetraits	differ	Solo.class	static forwarder order (case 1)
+programs/privatetraits	differ	Solo.class	#625
 programs/projectionthis	same		
 programs/protectedaccess	same		
-programs/protectedpackages	differ	b/O.class	static forwarder order (case 1)
+programs/protectedpackages	differ	b/O.class	#625
 programs/protectedpaths	same		
 programs/ptrassign	scalac failed		imports scala.scalanative; dotty rejects it (E008)
 programs/qualifiedaccess	same		
@@ -534,11 +534,11 @@ programs/selftypes	same
 programs/seqpatterns	same		
 programs/setterassign	same		
 programs/shapedextension	same		
-programs/shapelessgeneric	differ	MixedCCNonCCNested$.class O.class shapelessgeneric$package$T$3$.class	#607; #605; static forwarder order (case 1)
+programs/shapelessgeneric	differ	MixedCCNonCCNested$.class O.class shapelessgeneric$package$T$3$.class	#607; #605; #625
 programs/sharedlifts	same		
 programs/singletonarrays	same		
 programs/skolemparams	same		
-programs/smallgroups	differ	G.class	static forwarder order (case 1)
+programs/smallgroups	differ	G.class	#625
 programs/specialized	same		
 programs/staleslots	same		
 programs/staticinit	same		
@@ -559,14 +559,14 @@ programs/tailcaptures	same
 programs/tailrec	same		
 programs/threads	same		
 programs/throws	same		
-programs/topexports	differ	Impl.class topexports$package.class	static forwarder order (case 1)
+programs/topexports	differ	Impl.class topexports$package.class	#625
 programs/traces	same		
 programs/trackedparams	same		
 programs/traitbridges	same		
 programs/traitorder	same		
 programs/traitparams	differ	traitparams$package$LC$1.class	#605
 programs/traitpatterns	same		
-programs/traitvals	differ	G.class	static forwarder order (case 1)
+programs/traitvals	differ	G.class	#625
 programs/tryfinally	same		
 programs/tupleops	same		
 programs/tuplespec	same		
@@ -591,10 +591,10 @@ programs/usercopy	same
 programs/usermirrors	same		
 programs/usingextractors	same		
 programs/valuebranches	same		
-programs/valueclasses	differ	Cents.class Name.class	#605; static forwarder order (case 1)
+programs/valueclasses	differ	Cents.class Name.class	#605; #625
 programs/valuelambdas	same		
 programs/valueornothing	same		
-programs/valuepatterns	differ	Cents.class	static forwarder order (case 1)
+programs/valuepatterns	differ	Cents.class	#625
 programs/varargs	same		
 programs/varargsforwarders	same		
 programs/viewapply	same		

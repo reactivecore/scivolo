@@ -1821,10 +1821,7 @@ under tmp/jvm-check. Results (`tests/conformance/jvm-check.tsv`, with the differ
   bugs to report, 9); `namedarrayspread`, the lifted array spread that dotty casts to `Seq`
   (Upstream bugs to report, 25); `contextxxl`, the bridge's `Function1` closure of more than 22
   context parameters cast to `FunctionXXL`, and its `$deserializeLambda$` (Upstream bugs to
-  report, 18); `extensiontupling` (36), `canequalgivens` (54).
-- **Static forwarder order (case 1):** the static forwarders of a companion's members come in
-  another order than dotty's, which is that of a hash set of member names.
-- **Export forwarder order (case 1):** the forwarders of a wildcard `export` come in declaration
+  report, 18); `extensiontupling` (36), `canequalgivens` (54).- **Export forwarder order (case 1):** the forwarders of a wildcard `export` come in declaration
   order; dotty's `Namer.exportForwarders` iterates `membersBasedOnFlags`, an immutable `HashSet`
   of names hashed by their offset in the name table, so its order depends on the names entered
   before, also by earlier runs of the same compile server. For the file below,
@@ -1850,9 +1847,9 @@ under tmp/jvm-check. Results (`tests/conformance/jvm-check.tsv`, with the differ
   `Outer.this`, which dotty pickles as `{other}`.
 - **Scalac failed:** Scala Native APIs, programs dotty crashes on or rejects (case 3), and tests that
   compile against fixtures or class files of their own.
-- **Differences open, not accepted:** the order of synthetic members (#605), line numbers (#606),
-  members, signatures and code (#607); trait methods of classes in a package `java.*`, which the JVM
-  does not load (`closuretypes`).
+- **Differences open, not accepted:** the order of synthetic members (#605) and of static
+  forwarders (#625), line numbers (#606), members, signatures and code (#607); trait methods of
+  classes in a package `java.*`, which the JVM does not load (`closuretypes`).
 
 Scala's library (#222, ADR 0110): each of the 649 `.scala` files of `scala-library-3.9.0`'s
 sources jar is compiled alone by `scivolo-jvm --scalalib` and its class files compared through
