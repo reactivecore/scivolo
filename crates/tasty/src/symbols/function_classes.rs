@@ -65,6 +65,29 @@ pub fn enter_class(
     class
 }
 
+impl Universe {
+    /// Determines whether `t` is a context function type: `ContextFunctionN[…]`, also refined by
+    /// `apply`, or `PolyFunction { def apply(using …): R }`, through aliases (dotty's
+    /// `ContextFunctionType.unapply`).
+    pub fn is_context_function_type(&mut self, t: TypeId) -> bool {
+        let t = self.dealias(t);
+        let mut base = t;
+        while let Type::Refined(parent, name, _) = *self.ty(base)
+            && self.name(name) == nme::APPLY
+        {
+            base = parent;
+        }
+        let Some((tycon, _)) = self.applied(base) else {
+            let info = self.poly_function_apply(t);
+            return info.and_then(|i| self.method(i)).is_some_and(|m| m.contextual);
+        };
+        let Some(class) = self.class_symbol(tycon) else { return false };
+        let s = self.symbol(class);
+        let arity = s.name.strip_prefix("ContextFunction").and_then(|n| n.parse::<usize>().ok());
+        s.owner == Some(self.defn().scala) && arity.is_some()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::synthetic_arity;
