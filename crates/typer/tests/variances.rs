@@ -1,10 +1,11 @@
 //! Type parameters where their variance does not allow them are errors (dotty's
 //! `VarianceChecker`).
 
-use std::path::Path;
+mod snippet;
+
 use syntax::source::SourceFile;
 use tasty::Universe;
-use typer::dump::{dump, library_jars};
+use typer::dump::dump;
 
 const CASES: &[(&str, bool)] = &[
     ("class C[+A] { def pick[T](x: T, y: A): T = x }", true),
@@ -34,12 +35,7 @@ const CASES: &[(&str, bool)] = &[
 
 #[test]
 fn type_parameters_at_positions_their_variances_forbid_are_errors() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let jars = library_jars(&root.join("../../ref/libs"));
-    if let Some(missing) = jars.iter().find(|j| !j.exists()) {
-        assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", missing.display());
-        return;
-    }
+    let Some(jars) = snippet::jars() else { return };
     let mut failures = Vec::new();
     for &(case, error) in CASES {
         let mut u = Universe::open(&jars).expect("the library");
