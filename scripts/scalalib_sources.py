@@ -1,5 +1,5 @@
-"""Scala Native's scalalib for Scala 3.9.0 as its build assembles it (research 36,
-ref/scala-native/project/Settings.scala `commonScalalibSettings`): the `.scala` files of
+"""Scala Native's scalalib for Scala 3.9.0 as its build assembles it
+(ref/scala-native/project/Settings.scala `commonScalalibSettings`): the `.scala` files of
 scala-library's sources jar, patched with `git apply` and overridden by the files of
 ref/scala-native/scalalib/overrides-3.9 and overrides-3, in tmp/lib/scalalib/src; beside it, the TASTy of
 the JDK classes they use that javalib does not define, and the library jars they are lowered against."""

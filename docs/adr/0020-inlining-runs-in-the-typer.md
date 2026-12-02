@@ -9,7 +9,7 @@ the call's context from the tree, and the `InlineTyper` enters an inline body's 
 retypes it (`N/Inlines.scala:530`, `N/InlineReducer.scala:212`, `N/Inliner.scala:921`). Our
 implicit search is a method of `Typer`, over its levels and imports; `Inlining` borrows the
 typer's universe, trees and names. `compiletime.error` and failed searches are compile errors,
-which the lowering cannot report (research 12 §2 e).
+which the lowering cannot report.
 
 ## Decision
 - `Units::type_unit` runs `Inlining::run` after `zonk_trees` while the `Typer` lives, unless the

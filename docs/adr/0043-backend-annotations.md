@@ -1,6 +1,6 @@
 # ADR 0043 — A backend's annotations belong to its code generator
 
-Status: accepted 2026-11-18 · Date: 2026-10-24 · Research: [36](../research/36-compiling-the-native-stdlib.md) §3 G2
+Status: accepted 2026-11-18 · Date: 2026-10-24
 
 ## Context
 Scala Native's library annotates definitions with `@extern`, `@link`, `@alwaysinline`, `@stub`

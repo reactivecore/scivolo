@@ -96,7 +96,7 @@ on a shared machine; CPU is user + sys, so scalac's includes its JIT and GC thre
 3. **Operand specialization.** `arg()` matches three operand kinds on every read. Emit
    variants per operand kind (slot/slot, slot/imm), or convert all constants into
    preloaded frame slots so every operand is a slot index.
-4. **Closure compilation** (research report 03): each instruction becomes a boxed closure
+4. **Closure compilation**: each instruction becomes a boxed closure
    that captures resolved operands, and the dispatch `match` goes away. Reported gains are
    1.3–2× over a match-based loop. Larger rewrite; combine with 2 and 3.
 5. **Unwind handling off the hot path** for calls and stores: they still go through

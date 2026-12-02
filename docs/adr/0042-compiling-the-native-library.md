@@ -1,6 +1,6 @@
 # ADR 0042 — Compiling the Scala Native library: artifacts and C parts
 
-Status: accepted 2026-11-18 · Date: 2026-10-24 · Research: [36](../research/36-compiling-the-native-stdlib.md)
+Status: accepted 2026-11-18 · Date: 2026-10-24
 
 ## Context
 Issue #168 asks scivolo to compile the Scala Native standard library (nativelib, clib, posixlib,
