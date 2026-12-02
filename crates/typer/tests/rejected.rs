@@ -2963,3 +2963,11 @@ fn poly_function_uses_and_context_function_parents() {
     ];
     check(&rejected, &accepted);
 }
+
+#[test]
+fn context_function_parent_error_at_the_class_name() {
+    let Some(typed) = typed("object O:\n  trait F extends (Int ?=> Unit)\n") else { return };
+    let Err(Fallback::Errors(d)) = typed else { panic!("no type errors") };
+    let spans: Vec<_> = d.unique().iter().map(|d| (d.start, d.end)).collect();
+    assert_eq!(spans, [(18, 18)]);
+}

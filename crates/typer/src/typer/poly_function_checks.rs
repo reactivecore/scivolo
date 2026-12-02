@@ -30,7 +30,7 @@ const INVALID_APPLY: &str = "Implementation restriction: PolyFunction apply must
 impl Typer<'_> {
     /// Notes an error at the first of `parents` of class `cls` deriving from `PolyFunction`, as
     /// `PolyTrait` in `class C extends PolyTrait` for `trait PolyTrait extends PolyFunction`
-    /// (dotty's `checkPolyFunctionExtension`), and one at `span` if a parent is a context
+    /// (dotty's `checkPolyFunctionExtension`), and one at `span`, the class name, if a parent is a context
     /// function class, as in `trait F extends (Int ?=> Unit)` (E166, dotty's
     /// `CannotExtendContextFunction` in `RefChecks.checkParents`).
     pub fn check_function_parents(&mut self, cls: SymbolId, parents: &[TNodeId], span: Span) {
