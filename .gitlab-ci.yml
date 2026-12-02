@@ -366,9 +366,11 @@ conformance:linux:
     - java -version && node --version && scala-cli version --cli-version && nproc
     - just conformance programs-jvm programs-js aot-src-all
 
-# The class files: on main, and on demand.
+# The class files: on main, and on demand. JDK 25's javap exits 1 on some of dotty's class files.
 conformance-classes:linux:
   extends: .conformance
+  variables:
+    JAVAP: /opt/jdk-17/bin/javap
   rules:
     - *not_scheduled
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
