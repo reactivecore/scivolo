@@ -1673,6 +1673,12 @@ fn inherited_pairs_a_parent_does_not_check_are_e164_errors() {
         &[
             "trait A:\n  def f: Int = 1\ntrait B extends A:\n  override def f: Int = 2\nclass C extends A with B\n",
             "trait A[X]:\n  def f(x: X): Int = 1\ntrait B extends A[Int]:\n  override def f(x: Int): Int = 2\nclass C extends B with A[Int]\n",
+            "trait IO[+A, +CC[_]] { final def ++[B >: A](s: IterableOnce[B]): CC[B] = ??? }
+trait MO[K, +V, +CC[_, _] <: IO[?, ?]] extends IO[(K, V), Iterable] {
+  def ++[V2 >: V](xs: IterableOnce[(K, V2)]): CC[K, V2] = ???
+}
+trait Vw[+A] extends IO[A, Vw]
+trait MV[K, +V] extends MO[K, V, [X, Y] =>> Vw[(X, Y)]] with Vw[(K, V)]\n",
         ],
     );
 }
