@@ -1653,8 +1653,9 @@ just dotty-lower-report   # typer, lowering and VM; lower-report.md and lower-re
 
 Each single-file test is lowered by `scivolo-lower` and run in the VM. Tests failing in the VM when
 compiled by Scala Native (`dotty-report`) are counted apart; refusals are grouped by the reason
-the typer or the lowering gives. The programs `tests/programs/lowered.txt` lists run as
-`scivolo FILE.scala` with `SCIVOLO_FRONTEND=strict` (`crates/scivolo/tests/lowered.rs`).
+the typer or the lowering gives. The programs of `tests/programs`, but those
+`not-lowered.txt` there leaves out, run as `scivolo FILE.scala` with `SCIVOLO_FRONTEND=strict`
+(`crates/scivolo/tests/lowered.rs`).
 
 Results:
 

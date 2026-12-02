@@ -73,8 +73,8 @@ JVM (`just bench-edit`). Measured by dotty's `tests/run` through typer, lowering
    givens, extension methods, unions, inlining (ADR 0020), match types, mirrors and `derives`
    (`just typer-report`). Unsupported input is refused, never compiled silently wrong.
 4. **Lowering** (`crates/lower`): dotty's phases from FirstTransform to Constructors and
-   nscplugin's NIR generation; every lowered test program matches Scala Native's NIR byte for
-   byte (`tests/programs/lowered.txt`, `just nir-cmp`).
+   nscplugin's NIR generation; the test programs match Scala Native's NIR byte for byte, but
+   those `tests/programs/not-lowered.txt` leaves out (`just nir-cmp`).
 5. **REPL** (`crates/repl`, ADR 0012): matches dotty 3.9 on the transcripts in `tests/repl`
    (`just repl-oracle`) but for the typer's error messages.
 6. **Differential testing.** Run M2–M5 through the own frontend and through dotc, and compare.
