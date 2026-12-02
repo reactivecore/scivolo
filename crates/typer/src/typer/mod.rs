@@ -193,6 +193,7 @@ mod pattern_tpts;
 pub(crate) mod patterns;
 mod plain_trees;
 mod poly_context_bounds;
+mod poly_function_checks;
 mod poly_function_values;
 mod poly_functions;
 mod protos;

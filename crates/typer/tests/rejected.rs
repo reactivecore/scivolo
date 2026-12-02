@@ -3022,3 +3022,40 @@ fn unreachable_case_errors_are_at_the_outermost_bind() {
         assert_eq!(starts, [text.find("k @").unwrap() as u32], "{text}");
     }
 }
+
+#[test]
+fn poly_function_uses_and_context_function_parents() {
+    let reserved = "`PolyFunction` marker trait is reserved for compiler generated refinements";
+    let must_refine = "PolyFunction subtypes must refine the apply method";
+    let rejected = [
+        ("val p: PolyFunction = [A] => (xs: List[A]) => xs.headOption\n", must_refine),
+        ("def f(a: Option[PolyFunction]) = ()\n", must_refine),
+        ("def f: PolyFunction {} = ???\n", must_refine),
+        (
+            "def f: PolyFunction { def foo(x: Int): Int } = ???\n",
+            "PolyFunction only supports apply method refinements",
+        ),
+        (
+            "def f: PolyFunction { def apply: Int } = ???\n",
+            "Implementation restriction: PolyFunction apply must have",
+        ),
+        ("val f = new PolyFunction { def apply(x: Int): Int = x }\n", reserved),
+        ("trait P extends PolyFunction\nclass C extends P\n", reserved),
+        ("trait F extends (Int ?=> Unit)\n", "trait F cannot extend a context function class"),
+    ];
+    let accepted = [
+        "val p: [A] => List[A] => Option[A] = [A] => (xs: List[A]) => xs.headOption\n",
+        "def f: PolyFunction { def apply[A](x: A): A } = [A] => (x: A) => x\n",
+        "val f: Int ?=> Int = summon[Int]\n",
+        "trait F extends (Int => Unit)\n",
+    ];
+    check(&rejected, &accepted);
+}
+
+#[test]
+fn context_function_parent_error_at_the_class_name() {
+    let Some(typed) = typed("object O:\n  trait F extends (Int ?=> Unit)\n") else { return };
+    let Err(Fallback::Errors(d)) = typed else { panic!("no type errors") };
+    let spans: Vec<_> = d.unique().iter().map(|d| (d.start, d.end)).collect();
+    assert_eq!(spans, [(18, 18)]);
+}
