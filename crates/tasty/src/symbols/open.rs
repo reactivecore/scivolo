@@ -45,7 +45,7 @@ impl Universe {
             infos: Default::default(),
             nullified_infos: Default::default(),
             lowered_infos: Default::default(),
-            other_phase_kinds: Default::default(),
+            other_phase: Default::default(),
             view: SymbolView::Typer,
             transformed: Default::default(),
             typer_hidden: Default::default(),
