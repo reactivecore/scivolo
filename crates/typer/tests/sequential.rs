@@ -558,6 +558,7 @@ fn overrides_with_incompatible_types() {
         "class A[T] { def y(x: T): T = x }\nclass B extends A[String] { override def y(x: String): String = x }\n",
         "class P { type T }\nclass A { def f(p: P): p.T = ??? }\nclass B extends A { override def f(q: P): q.T = ??? }\n",
         "class A { def f(x: Int)(using s: String): Int = 1 }\nclass B extends A { override def f(x: Int)(using t: String): Int = 2 }\n",
+        "trait A { def productElementName(n: Int): String = \"\" }\ncase class X(a: Int) extends A\n",
     ];
     for text in compatible {
         assert_eq!(errors_first(text), Ok(()), "{text}");

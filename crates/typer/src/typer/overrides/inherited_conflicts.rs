@@ -95,6 +95,6 @@ fn complete_pending(t: &mut Typer<'_>, m: SymbolId) {
 
 /// Whether case class `cls` gets a synthetic member `name` overriding the inherited ones, the
 /// first of which `owner` declares (dotty's `SyntheticMembers.existingDef`).
-fn is_synthesized_case_member(u: &Universe, cls: SymbolId, owner: SymbolId, name: &str) -> bool {
+pub fn is_synthesized_case_member(u: &Universe, cls: SymbolId, owner: SymbolId, name: &str) -> bool {
     u.symbol(cls).flags.has(CASE) && is_synthesized_override(u, name, owner)
 }

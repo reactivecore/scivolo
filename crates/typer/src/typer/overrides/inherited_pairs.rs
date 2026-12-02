@@ -5,6 +5,7 @@
 
 use super::super::Typer;
 use super::OverrideChecks;
+use super::inherited_conflicts::is_synthesized_case_member;
 use super::result_types::is_checked_term;
 use names::nme;
 use rustc_hash::FxHashMap;
@@ -49,6 +50,10 @@ impl OverrideChecks {
         let mut pairs = Vec::new();
         for name in names {
             let entries = self.pair_entries(t, &name);
+            let first_owner = entries.first().and_then(|&d| t.u.symbol(d).owner);
+            if first_owner.is_some_and(|o| is_synthesized_case_member(t.u, self.cls, o, &name)) {
+                continue;
+            }
             let mut visited = HashSet::new();
             for (k, &d) in entries.iter().enumerate() {
                 if visited.contains(&d) {
