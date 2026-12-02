@@ -41,7 +41,8 @@ impl OverrideChecks {
                     "{class} inherits conflicting members:\n  {other}  and\n  {member}\n(Note: this can be resolved by declaring an override in {class}.)"
                 ));
             }
-            if marked && !t.u.derives_from(od, om) && !overrides_in_common(t, d, m) {
+            let through_self = t.u.self_type_bases(od).into_iter().any(|b| t.u.derives_from(b, om));
+            if marked && !t.u.derives_from(od, om) && !through_self && !overrides_in_common(t, d, m) {
                 return Some(
                     "cannot override a concrete member without a third member that's overridden by both \
                      (this rule is designed to prevent ``accidental overrides'')"

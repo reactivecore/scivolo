@@ -6,6 +6,7 @@
 use super::super::Typer;
 use super::OverrideChecks;
 use super::result_types::is_checked_term;
+use names::nme;
 use rustc_hash::FxHashMap;
 use std::collections::HashSet;
 use syntax::ast::flags as f;
@@ -147,8 +148,9 @@ fn abs_override(t: &Typer<'_>, s: SymbolId) -> bool {
         || flags.has(ABSTRACT) && flags.has(OVERRIDE)
 }
 
-/// The names of the non-private term members class `c` declares.
+/// The names of the non-private term members class `c` declares, its local dummy aside.
 fn term_names(t: &Typer<'_>, c: SymbolId) -> HashSet<String> {
     let decls = t.u.symbol(c).decls.iter().map(|&d| t.u.symbol(d));
-    decls.filter(|s| !s.is_private() && s.is_term_member()).map(|s| s.name.clone()).collect()
+    let members = decls.filter(|s| !s.is_private() && s.is_term_member());
+    members.filter(|s| !s.name.starts_with(nme::LOCAL_DUMMY_PREFIX)).map(|s| s.name.clone()).collect()
 }

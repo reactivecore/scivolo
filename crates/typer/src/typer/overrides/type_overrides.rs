@@ -85,10 +85,13 @@ impl OverrideChecks {
         if matches!(*t.u.ty(info), Type::Alias(_)) {
             return Some("cannot be used here - classes can only override abstract types");
         }
-        let (lo, hi) = split_bounds(t, info)?;
-        let class = crate::defn::type_ref(t.u, d);
-        let within =
-            conforms_overridden(t, self.site, lo, class) && conforms_overridden(t, self.site, class, hi);
+        let this = t.u.intern_type(Type::This(self.site));
+        let within = [this, self.site].into_iter().any(|prefix| {
+            let info = t.u.own_member_info(prefix, m);
+            let Some((lo, hi)) = split_bounds(t, info) else { return true };
+            let class = t.u.intern_type(Type::Sym(Some(prefix), d));
+            conforms_overridden(t, self.site, lo, class) && conforms_overridden(t, self.site, class, hi)
+        });
         (!within && t.u.type_params(d).is_empty()).then_some("has incompatible type")
     }
 }

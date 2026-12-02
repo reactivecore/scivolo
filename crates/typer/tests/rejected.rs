@@ -1696,6 +1696,7 @@ fn classes_and_opaque_types_overridden_are_e164_errors() {
         ],
         &[
             "class C:\n  type T <: AnyRef\nclass D extends C:\n  class T\n",
+            "trait P:\n  val a: P\n  type A <: a.AObject\n  trait AObject\ntrait Q extends P:\n  val a: this.type = this\n  class A() extends AObject\n",
             "trait T:\n  class C\ntrait U extends T\nclass D extends T, U\n",
         ],
     );
