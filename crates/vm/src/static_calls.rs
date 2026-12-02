@@ -23,7 +23,7 @@ struct Reached {
 
 impl Vm {
     /// Refuses the program in the classpath's directories before it runs if a static call that
-    /// `main` of `entry` reaches names a member that no file, native or bridge defines, such as
+    /// `main` of `entry` reaches names a member that no file or native defines, such as
     /// `Character.getNumericValue`, which the JDK has and javalib lacks: Scala Native's linker
     /// refuses a program with a reachable missing definition (`ScalaNative.logLinked`).
     /// Reaches the program's own methods only, through static calls, function references, the

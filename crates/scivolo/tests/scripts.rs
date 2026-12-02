@@ -223,5 +223,30 @@ fn a_static_call_javalib_lacks_is_refused_before_main() {
     assert!(!r.out.status.success());
     assert_eq!(r.stdout, "");
     assert!(r.stderr.contains("getNumericValue"), "{}", r.stderr);
+
+    let untaken = "import scala.scalanative.meta.LinktimeInfo
+@main def windows(): Unit =
+  if LinktimeInfo.isWindows then println(Character.getNumericValue('x'))
+  println(\"ok\")
+";
+    std::fs::write(dir.join("windows.scala"), untaken).unwrap();
+    let r = scivolo(&dir, "windows.scala", "strict");
+    assert_eq!(r.stdout, "ok\n", "{}", r.stderr);
+
+    let order = "import scala.annotation.static
+class A
+object A:
+  @static val a = { println(\"A\"); 1 }
+class B
+object B:
+  @static val b = { println(\"B\"); 2 }
+object order:
+  def main(args: Array[String]): Unit =
+    println(\"start\")
+    println(B.b + A.a)
+";
+    std::fs::write(dir.join("order.scala"), order).unwrap();
+    let r = scivolo(&dir, "order.scala", "strict");
+    assert_eq!(r.stdout, "A\nB\nstart\n3\n", "{}", r.stderr);
     std::fs::remove_dir_all(&dir).unwrap();
 }
