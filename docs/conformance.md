@@ -81,8 +81,6 @@ instead of the run.
 - **ARM64 pointer authentication probe.** `UnwindBacktraceTest.featureInstructionsDoNotRaiseSigill`
   calls the C function `scalanative_arm64_unwind_pauth_lr_probe` of Scala Native's bundled
   libunwind, which the VM does not link.
-- **Reachability fence.** `ReachabilityFenceTestOnJDK9.keepsReferentReachableUntilTheFence`
-  sees its weak reference not enqueued after the fence and a collection (#479).
 - **Continuations and virtual threads.** The VM has no continuations: `LinktimeInfo`'s
   `isContinuationsSupported` and `isMultiShotContinuationsSupported` are false, so the
   continuation tests take their unsupported path and the virtual-thread tests are skipped.
