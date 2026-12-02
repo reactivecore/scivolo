@@ -207,3 +207,27 @@ fn shutdown_hooks_run_after_main() {
     assert_eq!(r.stdout, "main\nhook\n");
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn an_endless_wait_ends_the_run_as_a_deadlock() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    if !typer::dump::library_jars(&root.join("ref/libs"))[0].exists() && std::env::var_os("CI").is_none() {
+        eprintln!("skipped: the library jars are not in ref/libs");
+        return;
+    }
+    let dir = scratch("deadlock");
+    let text = "object hang:
+  def main(args: Array[String]): Unit =
+    val lock = new Object
+    println(\"waiting\")
+    try lock.synchronized(lock.wait())
+    catch case e: Throwable => println(\"caught \" + e)
+    finally println(\"finally\")
+    println(\"after\")
+";
+    std::fs::write(dir.join("hang.scala"), text).unwrap();
+    let r = scivolo(&dir, "hang.scala", "strict");
+    assert_eq!((r.stdout.as_str(), r.out.status.code()), ("waiting\n", Some(1)), "{}", r.stderr);
+    assert!(r.stderr.ends_with("scivolo: deadlock: every thread waits forever\n"), "{}", r.stderr);
+    std::fs::remove_dir_all(&dir).unwrap();
+}

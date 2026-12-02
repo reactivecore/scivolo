@@ -102,7 +102,7 @@ impl Vm {
                 Next::Run(id) => id,
                 Next::Waited => continue,
                 Next::Deadlock => {
-                    return Err(VmError::Unsupported("deadlock: every thread waits forever".into()).into());
+                    return Err(VmError::Deadlock.into());
                 }
             };
             self.threads.sched.current = id;

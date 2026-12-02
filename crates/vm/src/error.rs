@@ -9,6 +9,8 @@ pub enum VmError {
     Uncaught(Box<Thrown>),
     /// A static initializer threw this exception object.
     Initializer(usize),
+    /// Every thread waits without a deadline: the run ends without `catch` or `finally`.
+    Deadlock,
     Exit(i32),
 }
 
@@ -25,6 +27,7 @@ impl fmt::Display for VmError {
             VmError::Unsupported(what) => write!(f, "unsupported: {what}"),
             VmError::Uncaught(exc) => write!(f, "uncaught exception: {exc}"),
             VmError::Initializer(_) => write!(f, "exception in a static initializer"),
+            VmError::Deadlock => write!(f, "deadlock: every thread waits forever"),
             VmError::Exit(code) => write!(f, "exit({code})"),
         }
     }
