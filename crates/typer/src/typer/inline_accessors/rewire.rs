@@ -26,11 +26,12 @@ impl MakeInlineable {
             return;
         }
 
+        let getter = self.rewire(t, lhs, var);
         for c in t.tpd.children(lhs) {
             self.run(t, c);
         }
         self.run(t, rhs);
-        if self.rewire(t, lhs, var).is_some() {
+        if getter.is_some() {
             let span = t.tpd.span(lhs);
             let Some(setter) = self.inline_accessor(t, Access { member: var, setter: true }, span) else {
                 return;

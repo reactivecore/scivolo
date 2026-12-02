@@ -703,3 +703,18 @@ fn static_forwarders_in_name_order() {
     ];
     assert_eq!(methods, expected, "{text}");
 }
+
+/// The inline accessors of an assignment come in dotty's order: the getter of its variable, those
+/// of its value, then the setter.
+#[test]
+fn inline_accessors_of_an_assignment_in_dotty_order() {
+    let out = compile("accessororder");
+    let Some(text) = javap(&out, "accessororder.Box") else { return };
+    let accessors: Vec<&str> = text.lines().filter(|l| l.contains("$$inline$")).map(str::trim).collect();
+    let expected = [
+        "public final T accessororder$Box$$inline$y();",
+        "public final T accessororder$Box$$inline$x();",
+        "public final void accessororder$Box$$inline$y_$eq(T);",
+    ];
+    assert_eq!(accessors, expected, "{text}");
+}
