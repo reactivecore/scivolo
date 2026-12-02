@@ -17,7 +17,7 @@ impl Universe {
     /// `Append` is abstract (dotty's `AsSeenFromMap` with `tryWiden`). `t` itself if it selects
     /// no term on `prefix` or `prefix` is a path.
     pub fn terms_approximated(&mut self, t: TypeId, prefix: TypeId, v: i8) -> Approx {
-        if self.widen_once(prefix).is_some() || !self.selects_term_on(t, prefix) {
+        if !self.is_unstable_prefix(prefix) || !self.selects_term_on(t, prefix) {
             return Approx::Exact(t);
         }
         let s = Subst { class: None, args: &[], unstable: Some(prefix) };
@@ -38,7 +38,7 @@ impl Universe {
             _ => (x, None),
         };
         if self.bounds(body).is_some()
-            || self.widen_once(prefix).is_some()
+            || !self.is_unstable_prefix(prefix)
             || !self.selects_term_on(body, prefix)
         {
             return seen;
@@ -58,13 +58,21 @@ impl Universe {
     /// lambda of the bound's upper end, as `[X] =>> Cons[A, ? <: ColumnSet]`.
     pub fn approximated_alias_upper(&mut self, t: TypeId, s: SymbolId) -> Option<TypeId> {
         let Type::Sym(Some(p), _) = *self.ty(t) else { return None };
-        if self.widen_once(p).is_some() {
+        if !self.is_unstable_prefix(p) {
             return None;
         }
         let info = self.member_info(p, s);
         let Type::Lambda { binder, params, result } = *self.ty(info) else { return None };
         let (_, hi) = self.bounds(result)?;
         Some(self.intern_type(Type::Lambda { binder, params, result: hi }))
+    }
+
+    /// Whether prefix `t` is no path: neither a term reference, `this`, a skolem nor a package
+    /// (dotty's `isLegalPrefix` failing), as the class type `Cons[A, B]`.
+    fn is_unstable_prefix(&mut self, t: TypeId) -> bool {
+        let package =
+            matches!(self.ty(t), Type::Package(_) | Type::PackageName(_) | Type::NoPrefix | Type::RecThis(_));
+        !package && self.widen_once(t).is_none()
     }
 
     /// Whether `t` selects a term on `prefix`.
