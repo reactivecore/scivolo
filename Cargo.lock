@@ -866,6 +866,7 @@ dependencies = [
  "scivolo-libimage",
  "scivolo-names",
  "scivolo-nir",
+ "scivolo-testprograms",
  "zip",
 ]
 
@@ -883,6 +884,7 @@ dependencies = [
  "scivolo-names",
  "scivolo-syntax",
  "scivolo-tasty",
+ "scivolo-testprograms",
 ]
 
 [[package]]

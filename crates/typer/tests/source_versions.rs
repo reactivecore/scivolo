@@ -1,40 +1,13 @@
 //! Source versions other than 3.9: what the typer refuses where dotty's older rules apply.
 
-use std::path::Path;
-use syntax::config::Config;
-use syntax::desugar::Desugar;
-use syntax::parse::Parser;
-use syntax::source::SourceFile;
-use tasty::Universe;
-use typer::dump::library_jars;
-use typer::{Fallback, Units};
+mod snippet;
 
-fn universe() -> Option<Universe> {
-    let jars = library_jars(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ref/libs"));
-    if let Some(missing) = jars.iter().find(|j| !j.exists()) {
-        assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", missing.display());
-        return None;
-    }
-    Some(Universe::open(&jars).expect("the library"))
-}
+use syntax::names::Names;
 
 fn typed(text: &str, source: &str) -> Result<(), String> {
-    let Some(mut u) = universe() else { return Ok(()) };
-    let file = SourceFile::new("v.scala", text);
-    let mut names = syntax::names::Names::default();
+    let Some(mut u) = snippet::universe() else { return Ok(()) };
     let option = format!("-source:{source}");
-    let mut p = Parser::new(&file, &mut names, Config::from_options(&[option.as_str()]));
-    let root = p.parse();
-    let cfg = p.s.cfg;
-    let root = Desugar::new(&mut p.ast, p.s.names, &mut p.s.diags, &mut p.fresh, &file, cfg).unit(root);
-    assert!(!p.s.diags.has_errors(), "syntax errors");
-    match Units::default().type_unit(&mut u, &mut p.ast, (p.s.names, &mut p.fresh), (root, cfg), None) {
-        Ok(_) => Ok(()),
-        Err(Fallback::Unsupported { what, .. }) => Err(what),
-        Err(Fallback::Errors(d)) => {
-            Err(format!("{:?}", d.unique().iter().map(|d| &d.message).collect::<Vec<_>>()))
-        }
-    }
+    snippet::type_text(&mut u, &mut Names::default(), text, &[option.as_str()]).map(|_| ())
 }
 
 const RANKED: &str = "class Base; class Sub extends Base

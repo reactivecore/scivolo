@@ -1,14 +1,7 @@
-use std::path::Path;
-use tasty::{Erased, Kind, SymbolId, Type, Universe};
+mod support;
 
-fn stdlib() -> Option<Universe> {
-    let jar = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ref/libs/scala-library-3.9.0.jar");
-    if !jar.exists() {
-        assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", jar.display());
-        return None;
-    }
-    Some(Universe::open(&[jar]).unwrap())
-}
+use support::stdlib;
+use tasty::{Erased, Kind, SymbolId, Type, Universe};
 
 /// The members named `name` of the class `class` in package `pkg`.
 fn members(u: &mut Universe, pkg: &str, class: &str, name: &str) -> Vec<SymbolId> {

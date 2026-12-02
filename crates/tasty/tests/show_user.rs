@@ -1,19 +1,13 @@
 //! Types and definitions as dotty 3.9's REPL shows them.
 
-use std::path::Path;
 use tasty::tags::{
     CASE, CHARconst, DOUBLEconst, FLOATconst, INTconst, LAZY, LONGconst, MUTABLE, OBJECT, TRAIT,
 };
 use tasty::{ANY, Flags, Kind, NOTHING, Symbol, SymbolId, Type, TypeId, Universe};
+use testprograms::{JAVALIB_TASTY, SCALA_LIBRARY, library};
 
 fn universe() -> Option<Universe> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let stdlib = root.join("ref/libs/scala-library-3.9.0.jar");
-    if !stdlib.exists() {
-        assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", stdlib.display());
-        return None;
-    }
-    Some(Universe::open(&[stdlib, root.join("libs/javalib-tasty-0.5.13.jar")]).unwrap())
+    Some(Universe::open(&library(&[SCALA_LIBRARY, JAVALIB_TASTY])?).unwrap())
 }
 
 fn class(u: &mut Universe, owner: &str, name: &str) -> SymbolId {
