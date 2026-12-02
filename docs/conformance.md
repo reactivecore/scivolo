@@ -2019,8 +2019,7 @@ companion is reached through its class's prefix. Ours tells apart only the packa
 its reference and a reference by name from one by symbol. Both read back as the same types. Other
 differences left: an inline call's expansions share the parts of the inline body no parameter
 changes (`SHAREDterm` to the first expansion; ours copies them). javalib's and clib's files
-differ in sharing only; the checked-in `libs/javalib-tasty-0.5.13.jar` is sbt's, as `just javalib-tasty`
-refuses javalib's `VarHandle` lookups and accesses (#461).
+differ in sharing only; the checked-in `libs/javalib-tasty-0.5.13.jar` is ours (`just javalib-tasty`).
 
 `just lib-compile scalalib` lowers each file of Scala Native's scalalib alone against Scala's
 library, its `LazyVals` replaced by Scala Native's (`scripts/scalalib_sources.py`). As in Scala

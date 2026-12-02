@@ -37,8 +37,6 @@ A Scala 3.9 interpreter and compiler for scripts, written in Rust, with no JVM.
 
 ## Goals
 
-Simplified from [ROADMAP.md](ROADMAP.md), which holds the targets and their status.
-
 1. **Fast start:** edit-then-run of a small script ≤ 50 ms, about 3x python3's startup;
    CPU-bound code within 3x of CPython.
 2. **Byte-exact translation and interpretation:** the own frontend writes the same NIR as
@@ -52,11 +50,11 @@ Each suite with its numbers and the gaps behind them is in
 [docs/conformance.md](docs/conformance.md), speed in [docs/performance.md](docs/performance.md),
 projects built with the sbt plugin in [docs/tested.md](docs/tested.md).
 
-- **VM:** Scala Native's unit tests pass, but for three behind known gaps.
+- **VM:** Scala Native's unit tests pass, but for the known gaps in docs/conformance.md.
 - **Own frontend:** dotty's `tests/run` and `tests/run-macros` pass through parser, typer,
   lowering and VM wherever Scala Native runs them, but for a few the typer refuses.
 - **JVM backend:** dotty's `tests/run` and `tests/run-macros` pass on `java -Xverify:all`, but
-  for a few the typer refuses: run-macros that need a macro run inside a macro run (#421).
+  for a run-macros test that reflects on a class Scala Native's javalib lacks.
 - **Scala 3 from source:** `scivolo-jvm` builds Scala 3's standard library and compiler from
   their sources without any Scala tool or jar
   ([examples/bootstrap-scala-compiler](examples/bootstrap-scala-compiler/README.md)); that
@@ -79,9 +77,14 @@ Features:
 - [x] Startup from a heap snapshot
 - [x] JVM backend: class files, TASTy and jars; JDK classes read from the JDK's class files
 - [x] Scala.js backend for plain Scala: Scala.js IR, class files and TASTy, linked by `scala-js-ld`
-- [x] Scala.js interop: `js.Dynamic`, native JS types, `@JSImport`, non-native JS classes
-- [ ] Scala.js: the rest of the interop (nested JS classes, exports), an own linker
-- [ ] Typer: the rest of Scala 3 (match types in part; GADTs, capture checking)
+- [x] Scala.js interop: `js.Dynamic`, native JS types, `@JSImport`, non-native JS classes,
+      nested ones too, exports
+- [x] sbt 1.x plugin for the JVM and Scala.js, incremental through Zinc
+- [x] The REPL in the browser (WebAssembly)
+- [x] Scala 3's library and compiler built from their sources (bootstrap)
+- [x] JVM backend: a unit compiled on several threads (`--threads`)
+- [ ] Scala.js: an own linker and optimizer
+- [ ] Typer: the rest of Scala 3 (capture checking, experimental features)
 - [ ] Macros: the rest of `Quotes`
 - [ ] OS threads
 - [ ] JIT compiler

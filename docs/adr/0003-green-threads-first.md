@@ -11,8 +11,8 @@ green threads the VM schedules itself on one OS thread.
 ## Decision
 Implement `java.lang.Thread` first as green threads: the VM switches between interpreted
 threads at calls, loop back-edges and blocking operations, on one OS thread. They also serve
-as the implementation of Java virtual threads. Real OS threads stay on the roadmap as a later
-step.
+as the implementation of Java virtual threads. Real OS threads stay a later
+step (#596).
 
 ## Implementation choices (2026-09-27)
 From `docs/research/05-threads.md`:

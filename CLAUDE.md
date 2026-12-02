@@ -2,7 +2,7 @@
 
 Research project: a fast Scala 3 (3.9) interpreter for scripting, in Rust.
 Research goes as a comment on its GitLab issue, throwaway experiments in `spikes/`, the
-plan in `ROADMAP.md`. The four goals, in order of precedence when they
+plan in the open GitLab issues. The four goals, in order of precedence when they
 conflict: robustness > extensibility (the code can be extended easily) >
 conciseness > performance. All four matter; performance comes last in a
 conflict but is still a main goal.
@@ -176,7 +176,7 @@ Issues and comments:
   section without content is left out:
   1. **Summary**: two to four sentences of prose for a Rust and Scala developer who knows the
      product but not compiler construction.
-  2. **Context**: where it belongs (roadmap item, parent issue, research, ADR).
+  2. **Context**: where it belongs (parent issue, research, ADR).
   3. **Problem**
   4. **Example** (optional)
   5. **Acceptance Criteria**: checkable, e.g. named tests or a `just` recipe's result.
@@ -193,7 +193,7 @@ Merge requests:
 - The description has these sections, in this order, written as in issues (summary in prose, the
   rest bullets, an optional section without content left out):
   1. **Summary**
-  2. **Context**: the issue(s), roadmap item, ADR.
+  2. **Context**: the issue(s), ADR.
   3. **Problem**
   4. **Example** (optional)
   5. **Solution**: a short note on *how* it was done, measured numbers, named differences from

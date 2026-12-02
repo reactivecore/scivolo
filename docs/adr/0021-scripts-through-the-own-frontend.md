@@ -4,7 +4,7 @@ Status: accepted · Date: 2026-10-12
 
 ## Context
 `scivolo FILE` compiled every script through scala-cli, starting a JVM on each cache miss. The
-own frontend (`lower::compile`) covers a growing subset; ROADMAP phase 3 requires that what it
+own frontend (`lower::compile`) covers a growing subset; phase 3 requires that what it
 does not support falls back to the phase 1 path, never silently (research 09 §5, research 15
 §2.2).
 
