@@ -2702,3 +2702,38 @@ fn forward_references_from_self_constructor_calls() {
     let accepted = ["class A(a: Any) {\n  def this() = {\n    this(A.b)\n  }\n}\nobject A { def b = 1 }\n"];
     check(&rejected, &accepted);
 }
+
+#[test]
+fn conflicting_parents() {
+    let conflicting = "inherits conflicting instances of";
+    let rejected = [
+        (
+            "trait A[+X]\ncase class B[+X](val x: X) extends A[X]\nclass C[+X](x: Any) extends B[Any](x) with A[X]\n",
+            conflicting,
+        ),
+        (
+            "class A[+X](val x: X)\nclass B[+X](val y: X) extends A[X](y)\ntrait T[+X] extends A[X]\nclass C extends B(5) with T[String]\n",
+            conflicting,
+        ),
+        (
+            "trait A\ntrait B extends A\ntrait M[+T]\ncase class MA(id: Int) extends M[A]\nclass MB(id: Int) extends MA(id) with M[B]\n",
+            conflicting,
+        ),
+        (
+            "class A { def foo: Int = 1 }\ntrait B extends A\nabstract class D { def foo: Int }\nclass C extends D with B\n",
+            "illegal trait inheritance: superclass D does not derive from trait B's superclass A",
+        ),
+        (
+            "trait Foo\nclass Bar\ntrait CTrait[+A](val a: A)\ntrait DTrait[+B] extends CTrait[B]\nfinal class F1 extends DTrait[Foo] with CTrait[Bar](new Bar)\n",
+            "illegal parameter initialization of value a",
+        ),
+    ];
+    let accepted = [
+        "trait A[+X]\ncase class B[+X](val x: X) extends A[X]\nclass C[+X](x: X) extends B[X](x) with A[X]\n",
+        "class A { def foo: Int = 1 }\ntrait B extends A\nclass D extends A\nclass C extends D with B\n",
+        "trait Foo { def name: String }\nclass Bar\ntrait CTrait[+A](val a: A)\ntrait DTrait[+B] extends CTrait[B]\n\
+         final class F5 extends DTrait[Foo] with CTrait[Foo & Bar](new Bar with Foo { def name = \"hello\" })\n",
+        "trait Ok extends Any with java.io.Serializable\n",
+    ];
+    check(&rejected, &accepted);
+}

@@ -179,6 +179,7 @@ mod param_bounds;
 mod param_kinds;
 mod param_substitution;
 mod param_vars;
+mod parent_conflicts;
 mod parent_param_refs;
 mod parent_refinements;
 mod parent_selves;

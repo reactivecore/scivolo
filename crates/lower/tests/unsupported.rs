@@ -451,3 +451,37 @@ fn constructor_only_parameters_retained_as_fields_are_refused() {
         assert_eq!(lower(&format!("{base}{source}")), Ok(()), "{source}");
     }
 }
+
+#[test]
+fn super_accessors_bound_to_values_or_other_types_are_refused() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let jars = typer::dump::library_jars(&root.join("ref/libs"));
+    if !jars[0].exists() && std::env::var_os("CI").is_none() {
+        eprintln!("skipped: the library jars are not in ref/libs");
+        return;
+    }
+    let lower = |source: &str| {
+        let mut u = Universe::open(&jars).unwrap();
+        lower::compile(&mut u, &SourceFile::new("case.scala", source), &[]).map(|_| ()).map_err(|r| r.what)
+    };
+    let value = "trait A { def f: String }\ntrait B extends A { def f = \"B\" }\n\
+                 trait C extends A { override val f = \"C\" }\ntrait E extends A, B { def d = super.f }\n";
+    let types = "class X\nclass Y extends X\ntrait A[+T] { def foo: T = null.asInstanceOf[T] }\n\
+                 trait B extends A[X] { override def foo: X = new X }\n\
+                 trait C extends A[Y] { override def foo: Y = new Y; def superFoo: Y = super.foo }\n";
+    let rejected = [
+        (
+            format!("{value}final class O1 extends B, C, E"),
+            "a super call in a parent trait that binds to a value",
+        ),
+        (format!("{types}class Fail extends B with C"), "does not conform (E137)"),
+    ];
+    for (source, error) in &rejected {
+        let got = lower(source).expect_err(source);
+        assert!(got.contains(error), "{source}: {got}");
+    }
+    let accepted = [format!("{value}final class O3 extends B, E, C"), format!("{types}class Ok extends C")];
+    for source in &accepted {
+        assert_eq!(lower(source), Ok(()), "{source}");
+    }
+}
