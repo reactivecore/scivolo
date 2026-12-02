@@ -23,7 +23,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
-from typing import NamedTuple
+from typing import NamedTuple, Optional
 
 from dotty_sources import OTHER_COMPILER, ROOT, group, run, shared
 
@@ -45,7 +45,7 @@ NO_OPTION = re.compile(r"the typer does not support (option `.*`|directive .*)")
 class Compiled(NamedTuple):
     """One run of scivolo-jvm: its exit code (None on timeout), its error output, and its errors as
     the key of their marker, (file name, line) or NOPOS, with their message, and its refusals."""
-    code: int | None
+    code: Optional[int]
     stderr: str
     errors: list
     refusals: list
@@ -94,7 +94,7 @@ def unmatched(expected, found):
     """The markers without an error and the errors without a marker; `// anypos-error` markers take
     the other errors if they are as many."""
     missing, extra = expected - found, found - expected
-    if missing[ANYPOS] == extra.total():
+    if missing[ANYPOS] == sum(extra.values()):
         del missing[ANYPOS]
         extra.clear()
     return missing, extra
