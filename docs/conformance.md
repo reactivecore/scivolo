@@ -1800,8 +1800,8 @@ Results (`tests/conformance/programs-jvm.tsv`):
   `ClassCastException` (`Array[Any](a, a).asInstanceOf[Array[A]]`), `protectedaccess`
   `NoSuchMethodError` (Upstream bugs to report, 31).
 - **Scala Native APIs:** 17 programs import `scala.scalanative`, which the JVM build has not; they
-  get dotty's error (`value scalanative is not a member of scala`), as dotty does on the JVM. The typer refuses `Ni26stackalloc` and `ptrassign`
-  (assignment through a Scala Native pointer, `assignment to a non-variable`) and `lastrefusals`
+  get dotty's error (`value scalanative is not a member of scala`), as dotty does on the JVM. The
+  typer refuses `Ni26stackalloc` and `ptrassign` (assignment through a Scala Native pointer, `assignment to a non-variable`) and `lastrefusals`
   (`ambiguous implicit conversions`).
 
 `just jvm-check-report` compiles each program of `tests/programs` and `tests/jvm` with scala-cli
@@ -1821,7 +1821,8 @@ under tmp/jvm-check. Results (`tests/conformance/jvm-check.tsv`, with the differ
   bugs to report, 9); `namedarrayspread`, the lifted array spread that dotty casts to `Seq`
   (Upstream bugs to report, 25); `contextxxl`, the bridge's `Function1` closure of more than 22
   context parameters cast to `FunctionXXL`, and its `$deserializeLambda$` (Upstream bugs to
-  report, 18); `extensiontupling` (36), `canequalgivens` (54).- **Export forwarder order (case 1):** the forwarders of a wildcard `export` come in declaration
+  report, 18); `extensiontupling` (36), `canequalgivens` (54).
+- **Export forwarder order (case 1):** the forwarders of a wildcard `export` come in declaration
   order; dotty's `Namer.exportForwarders` iterates `membersBasedOnFlags`, an immutable `HashSet`
   of names hashed by their offset in the name table, so its order depends on the names entered
   before, also by earlier runs of the same compile server. For the file below,

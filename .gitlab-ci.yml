@@ -327,8 +327,8 @@ lib:linux:
         just ci-lib
       fi
 
-# The JVM, Scala.js and native executable backends against their baselines in tests/conformance,
-# which hold on this platform (and on macOS). dotty's output is cached per version of the programs.
+# The JVM, Scala.js and native executable backends against their baselines in tests/conformance
+# (recorded on macOS arm64). dotty's output is cached by the hash of the programs' sources.
 .conformance:
   stage: test
   interruptible: true
