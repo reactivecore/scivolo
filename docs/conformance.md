@@ -25,8 +25,8 @@ where their resource files are.
 | Group | Passed | Failed | Skipped |
 |---|---:|---:|---:|
 | language (`scala.*`) | 241 | 0 | 1 |
-| scala.scalanative | 818 | 10 | 19 |
-| java.lang | 584 | 4 | 3 |
+| scala.scalanative | 818 | 12 | 19 |
+| java.lang | 587 | 1 | 3 |
 | java.io | 283 | 0 | 0 |
 | java.net | 122 | 0 | 4 |
 | java.math | 778 | 0 | 0 |
@@ -37,13 +37,13 @@ where their resource files are.
 | posixlib | 65 | 0 | 1 |
 | runtime | 29 | 0 | 0 |
 | java.lang.invoke | 10010 | 0 | 0 |
-| other | 54 | 0 | 0 |
-| **total** | **22882** | **16** | **50** |
+| other | 54 | 8 | 0 |
+| **total** | **22885** | **23** | **50** |
 
 Counts are test methods of Scala Native 0.5.13's unit tests for Scala 3.9 and JDK 21, from macOS.
-`other` holds the test classes outside the named packages. Linux does
-not fail the three tests of `ProcessTest` and `UnwindBacktraceTest` below, and skips eight that
-need a user other than root, as the CI container runs as root.
+`other` holds the test classes outside the named packages. Linux does not fail the test of
+`UnwindBacktraceTest` below, and skips eight that need a user other than root, as the CI container
+runs as root.
 
 `scripts/sn_gate.py` fails the report on a failure that `tests/sn/expected-failures.tsv` does not
 list for the platform, on a listed one that passes and on a group with fewer passed tests than
@@ -86,9 +86,7 @@ instead of the run.
   calls the C function `scalanative_arm64_unwind_pauth_lr_probe` of Scala Native's bundled
   libunwind, which the VM does not link.
 - **Missing commands on the macOS runner.** `ProcessTest.childPathIsNotUsedToFindExecutable` and
-  `nonExistentCommand` get `EACCES` instead of `ENOENT` (#591).
-- **Reachability fence.** `ReachabilityFenceTestOnJDK9.keepsReferentReachableUntilTheFence`
-  sees its weak reference not enqueued after the fence and a collection (#479).
+  `nonExistentCommand` get `EACCES` instead of `ENOENT` in some runs (#591).
 - **Continuations and virtual threads.** The VM has no continuations: `LinktimeInfo`'s
   `isContinuationsSupported` and `isMultiShotContinuationsSupported` are false, so the
   continuation tests take their unsupported path and the virtual-thread tests are skipped.
