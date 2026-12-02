@@ -1,0 +1,371 @@
+Er26erased	passed		
+Jl30calls	passed		
+Lh24givens	passed		
+Lw24accessors	passed		
+Lw24ctxbridges	passed		
+Lw24generic	passed		
+Lw24lazybyname	passed		
+Lw24localenum	passed		
+Lw24mirrors	passed		
+Lw24summons	passed		
+Lw26arrayvarargs	passed		
+Lw26byname	passed		
+Lw26iftret	passed		
+Lw26lazyvc	passed		
+Lw26objects	passed		
+Lw26pathalias	passed		
+Lw26shape	passed		
+Lw26statics	js refused	a @static field on Scala.js	dotty crashes on it too (AssertionError)
+Lw26staticvals	js refused	a @static field on Scala.js	dotty crashes on it too (AssertionError)
+Lw26tuplemap	passed		
+Lw30statictrait	js refused	a @static field on Scala.js	dotty crashes on it too (AssertionError)
+Mm24typelevel	passed		
+Nb24namerstubs	wrong output as dotty		
+Nb24statics	wrong output as dotty		
+Ni26callback	type errors		imports scala.scalanative; dotty rejects it (E008)
+Ni26cquote	type errors		imports scala.scalanative; dotty rejects it (E008)
+Ni26funcptr	type errors		imports scala.scalanative; dotty rejects it (E008)
+Ni26intrinsics	type errors		imports scala.scalanative; dotty rejects it (E008)
+Ni26links	type errors		imports scala.scalanative; dotty rejects it (E008)
+Ni26linktime	type errors		imports scala.scalanative; dotty rejects it (E008)
+Ni26services	link failed as dotty		
+Ni26stackalloc	typer refused	assignment to a non-variable	imports scala.scalanative; dotty rejects it (E008)
+Ni26struct	type errors		imports scala.scalanative; dotty rejects it (E008)
+Nj26members	passed		
+Nj26wildcards	passed		
+Nt24asmatchable	wrong output as dotty		
+Nt24hkargs	passed		
+Nt24namedtargs	passed		
+Nt24polyusing	passed		
+Nt24projarg	passed		
+Nt24xxlcons	passed		
+R34libinner	passed		
+R34nestedinline	passed		
+R34valwild	passed		
+TBinlinelocal	passed		
+TBouterthis	passed		
+TDanonnested	passed		
+TDcontextbridge	passed		
+TDextshared	passed		
+TDsupercapture	passed		
+TDtraitlocals	passed		
+Tc26matches	passed		
+Ti26implicits	passed		
+abstractpatterns	passed		
+abstractvals	wrong output as dotty		
+aliasextractors	passed		
+anonlocalobj	wrong output as dotty		
+apps	passed		
+argclauses	passed		
+arith	passed		
+arrays	passed		
+arrows	passed		
+bareuniversals	passed		
+blockconditions	passed		
+bodies	passed		
+bottomarrays	link failed as dotty		
+boxeq	wrong output as dotty		
+bridges	link failed as dotty		
+bynameimplicits	passed		
+bynameparams	passed		
+bytes_shorts	wrong output as dotty		
+calleeclosures	passed		
+capture	passed		
+capturesets	passed		
+caseclasses	wrong output as dotty		
+casts	crashed as dotty		
+catchfinally	passed		
+classes	passed		
+classliteralcases	passed		
+classtags	wrong output as dotty		
+closurepts	passed		
+closuretypes	passed		
+closureviews	wrong output as dotty		
+codeof	passed		
+companionprivates	passed		
+compilerconstructs	passed		
+constfinals	passed		
+contextfunctions	passed		
+continuations	type errors		imports scala.scalanative; dotty rejects it (E008)
+control	wrong output as dotty		
+cpu	passed		
+ctorlambdas	passed		
+ctornames	passed		
+curried	passed		
+defshapes	passed		
+dependentconversion	passed		
+deriving	passed		
+dispatch	passed		
+dynamic	passed		
+emptycases	passed		
+emptyliterals	passed		
+enumcases	wrong output as dotty		
+enumerations	crashed as dotty		
+enums	passed		
+erasedjoins	passed		
+erasedshapes	passed		
+evidence	wrong output as dotty		
+exports	passed		
+exprforms	wrong output as dotty		
+exprforms2	passed		
+extensionfallback	passed		
+extensionviews	passed		
+externs	type errors		imports scala.scalanative; dotty rejects it (E008)
+extlambda	passed		
+extractors	wrong output as dotty		
+fib	passed		
+fieldlambdas	passed		
+fieldvarhandles	link failed as dotty		
+formats	passed		
+forwardaliases	passed		
+functionsxxl	passed		
+gadtviewmember	passed		
+gcstress	passed		
+genericarrays	wrong output as dotty		
+genericcases	passed		
+generics	passed		
+generictraits	passed		
+getclasstypevar	passed		
+givenaliases	wrong output as dotty		
+handlerexprs	passed		
+hello	passed		
+hkarrays	passed		
+hkerasure	passed		
+hkordering	passed		
+hkoverrides	passed		
+iarrays	passed		
+implicitchoice	passed		
+implicitthis	type errors		imports scala.scalanative; dotty rejects it (E008)
+implicitviews	passed		
+impurescrutinee	passed		
+inheritedresult	passed		
+inlinebynames	type errors		imports scala.scalanative; dotty rejects it (E008)
+inlineextractors	passed		
+inlinegivens	passed		
+inlineimports	passed		
+inlinemembers	passed		
+inlineproxies	type errors		imports scala.scalanative; dotty rejects it (E008)
+inlining	passed		
+innerclasses	passed		
+innerclasses2	passed		
+innerctors	passed		
+innertraits	passed		
+integertype	passed		
+interp	passed		
+interpsplices	passed		
+intersectioncasts	crashed as dotty		
+intersections	passed		
+intersectionwildcards	passed		
+intops	passed		
+javafields	link failed as dotty		
+jdk	link failed as dotty		
+jdkabstractlist	passed		
+jdkapi	passed		
+jdkconstants	passed		
+jdklist	passed		
+jdkurls	passed		
+lambdas	passed		
+lastrefusals	typer refused	ambiguous implicit conversions	imports scala.scalanative; dotty rejects it (E008)
+lazycaptures	passed		
+lazyouternames	link failed as dotty		
+lazyvals	passed		
+legacymatchtypes	passed		
+librarytraits	passed		
+liftadapted	passed		
+liftedanonouter	passed		
+liftorder	passed		
+liftouterthis	passed		
+linktime	type errors		imports scala.scalanative; dotty rejects it (E008)
+listliterals	passed		
+literals	wrong output as dotty		
+localcaptures	passed		
+localclasses	passed		
+localclasses2	passed		
+localclassmirrors	passed		
+localclassnames	passed		
+localcompanionlazy	passed		
+localctors	passed		
+localdefaults	passed		
+localdefs	passed		
+localgenerics	passed		
+localinline	passed		
+locallazy	wrong output as dotty		
+locallazyobjects	passed		
+locallifts	passed		
+localobjectlazy	passed		
+localobjects	passed		
+localtraits	passed		
+loops	passed		
+lowerfixes	passed		
+lowerfixes2	passed		
+lowergaps	passed		
+loweringshapes	wrong output as dotty		
+matches	wrong output as dotty		
+matchnames	passed		
+matchtypearrays	crashed as dotty		
+memberpaths	passed		
+metaannots	passed		
+methodvalues	passed		
+mirrorproxies	passed		
+mirrors	passed		
+mixinlazyfence	passed		
+mixins	passed		
+moderate	passed		
+modulewait	link failed as dotty		
+namedargs	passed		
+namedpatterns	passed		
+namedtupleops	passed		
+namedtuples	wrong output as dotty		
+nameorder	passed		
+narrowedthis	passed		
+nativeannotations	type errors		imports scala.scalanative; dotty rejects it (E008)
+negzeroarrays	wrong output as dotty		
+nested	passed		
+nestedanonouter	passed		
+nestedinterp	passed		
+nestedmirrors	passed		
+nestedobjects	passed		
+nestedobjlambda	passed		
+notgiveninner	passed		
+nothingunionbounds	passed		
+nullcasts	passed		
+nullobjectunbox	passed		
+nullrecv	crashed as dotty		
+nullsingletoncasts	passed		
+objects	passed		
+objectvarlambda	passed		
+ofdims	passed		
+opaquealiases	passed		
+opaqueinlines	passed		
+opaquematch	passed		
+opaques	wrong output as dotty		
+outerclasses	passed		
+outerlambdas	passed		
+outerparams	passed		
+outerpatterns	passed		
+outerthis	passed		
+outertypetests	passed		
+outervarassign	passed		
+overflow	type errors		imports scala.scalanative; dotty rejects it (E008)
+overloadrefs	wrong output as dotty		
+overrides	passed		
+packagedenums	passed		
+packageobjects	passed		
+parameterless	passed		
+paramforwarding	passed		
+parentargscope	passed		
+partialfuns	passed		
+passingaccessors	passed		
+pkglazyval	passed		
+polyctors	passed		
+polyfunctions	passed		
+positionsnames	passed		
+positionsscopes	type errors		imports scala.scalanative; dotty rejects it (E008)
+primitivecasts	passed		
+privategetters	wrong output as dotty		
+privatemembers	passed		
+privatetraits	passed		
+projectionthis	passed		
+protectedaccess	passed		
+protectedpackages	passed		
+protectedpaths	passed		
+ptrassign	typer refused	assignment to a non-variable	imports scala.scalanative; dotty rejects it (E008)
+qualifiedaccess	passed		
+quotecaptures	passed		
+quotecaptures2	passed		
+quotecc	passed		
+quoteholes	passed		
+quotelambdas	passed		
+quotemembers	passed		
+quoteshapes	passed		
+quotetrees	passed		
+realpaths	link failed as dotty		
+refinedendpoints	passed		
+refinedmembers	passed		
+reflectiveinstantiation	type errors		imports scala.scalanative; dotty rejects it (E008)
+refs	passed		
+refutables	wrong output as dotty		
+resources	link failed as dotty		
+runtime	link failed as dotty		
+sambridges	passed		
+samclasses	passed		
+samforwarders	passed		
+scala2macros	passed		
+scala2mirrors	passed		
+sealedsums	passed		
+selfbuffers	passed		
+selfnames	link failed as dotty		
+selfoverrides	passed		
+selfsuper	passed		
+selftypes	passed		
+seqpatterns	passed		
+setterassign	passed		
+shapedextension	passed		
+shapelessgeneric	passed		
+sharedlifts	passed		
+singletonarrays	passed		
+skolemparams	passed		
+smallgroups	passed		
+specialized	passed		
+staleslots	link failed as dotty		
+staticinit	js refused	a @static field on Scala.js	dotty crashes on it too (AssertionError)
+staticlocal	passed		
+statics	passed		
+staticvallambdas	passed		
+stopped	link failed as dotty		
+strings	passed		
+structural	passed		
+subcases	passed		
+subpatterns	passed		
+superargs	passed		
+superargs2	passed		
+supercalls	passed		
+superpoly	passed		
+supertraits	passed		
+tailcaptures	passed		
+tailrec	passed		
+threads	link failed as dotty		
+throws	passed		
+topexports	passed		
+traces	wrong output as dotty		
+trackedparams	passed		
+traitbridges	passed		
+traitorder	passed		
+traitparams	passed		
+traitpatterns	passed		
+traitvals	passed		
+tryfinally	passed		
+tupleops	passed		
+tuplespec	passed		
+tuplexxl	passed		
+twoouters	passed		
+ty24dependent	passed		
+typepatterns	passed		
+typepatterns2	passed		
+typershapes	passed		
+typetests	passed		
+typetests3	wrong output as dotty		
+typetests4	passed		
+uninitfields	wrong output as dotty		
+unions	wrong output as dotty		
+uniquenames	passed		
+unitarrays	wrong output as dotty		
+unitcases	passed		
+unitfields	wrong output as dotty		
+universaljoins	wrong output as dotty		
+unsafelazy	passed		
+usercopy	passed		
+usermirrors	passed		
+usingextractors	passed		
+valuebranches	passed		
+valueclasses	wrong output as dotty		
+valuelambdas	wrong output as dotty		
+valueornothing	passed		
+valuepatterns	crashed as dotty		
+varargs	passed		
+varargsforwarders	passed		
+viewapply	passed		
+wildcardmembers	passed		
+wildcardvars	wrong output as dotty		
+wildprefix	passed		
+xxlclasses	passed		

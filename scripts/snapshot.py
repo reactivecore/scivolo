@@ -31,12 +31,13 @@ class Failed(Exception):
 
 
 def report(command, result, *needs):
-    """An oracle that runs the report script `command` and reads its result file."""
+    """An oracle that runs the report script or program `command` and reads its result file."""
     def run():
         missing = [n for n in needs if not (ROOT / n).exists()]
         if missing:
             raise Skipped(f"{', '.join(missing)} missing")
-        r = subprocess.run(["python3", *command], cwd=ROOT, capture_output=True, text=True, errors="replace")
+        python = ["python3"] if command[0].endswith(".py") else []
+        r = subprocess.run([*python, *command], cwd=ROOT, capture_output=True, text=True, errors="replace")
         if r.returncode != 0:
             raise Failed(f"{' '.join(command)} failed: {(r.stderr or r.stdout).strip()[-500:]}")
         if not (ROOT / result).exists():

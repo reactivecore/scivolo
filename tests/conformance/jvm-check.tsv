@@ -1,0 +1,604 @@
+jvm/aliasedtypequotes	same		
+jvm/aliasextractorobjects	same		
+jvm/aliasextractors	same		
+jvm/aliasimplements	same		
+jvm/aliasparents	scalac failed		compiles against its lib
+jvm/aliasshadowedproxies	same		
+jvm/ambiguousextensions	same		
+jvm/annotatedequality	same		
+jvm/annotatedextractorargs	same		
+jvm/annotatedmemberargs	same		
+jvm/annotationimpls	same		
+jvm/anonlocalobj	same		
+jvm/anonparentargs	same		
+jvm/anykindclassargs	same		
+jvm/arith	same		
+jvm/arityviews	same		
+jvm/attributes	differ	Counting.class	static forwarder order (case 1)
+jvm/bareuniversals	same		
+jvm/basetypes	scalac failed		several programs
+jvm/blockargviews	same		
+jvm/blockcaseclasses	same		
+jvm/boundedoverloads	same		
+jvm/boundedoverrides	same		
+jvm/boundvalueclasses	same		
+jvm/boxedcasts	same		
+jvm/boxedunitlubs	same		
+jvm/bynameaccessors	same		
+jvm/calledtypecheckerrors	same		
+jvm/canequalgivens	differ	canequalgivens$.class	upstream bug 54 (case 3)
+jvm/casecaptures	same		
+jvm/caseclassplaceholders	same		
+jvm/caselambdashapes	same		
+jvm/charalternatives	same		
+jvm/classes	same		
+jvm/closurehkvars	same		
+jvm/closures	same		
+jvm/completingimport	same		
+jvm/completingparent	same		
+jvm/concat	same		
+jvm/contextfunctiontags	same		
+jvm/contextnamedargs	same		
+jvm/contextxxl	differ	B.class	upstream bug 18 (case 3)
+jvm/ctorlambdacaptures	same		
+jvm/ctorlambdaclasses	differ	Ev.class	static forwarder order (case 1)
+jvm/ctorlocalclasses	same		
+jvm/deadoperands	same		
+jvm/enumcaseoverload	same		
+jvm/enumcaseproxies	same		
+jvm/enumcompanionanon	differ	E.class	static forwarder order (case 1)
+jvm/erasedcontexts	same		
+jvm/etaqualifiers	same		
+jvm/explicitnulls	same		
+jvm/extbesidenullary	same		
+jvm/extensionalternatives	same		
+jvm/extensiontupling	differ	extensiontupling$package$.class	upstream bug 36 (case 3)
+jvm/extensionusingfallback	same		
+jvm/flexibleescapes	same		
+jvm/flexiblemembers	same		
+jvm/flexiblesignatures	same		
+jvm/foldedinlinevals	same		
+jvm/forwardcompare	same		
+jvm/frames	same		
+jvm/gadtalternatives	same		
+jvm/gadtmatchtypes	same		
+jvm/givenclassmembers	same		
+jvm/hardunionvars	same		
+jvm/hello	same		
+jvm/hkarraynew	scalac failed		dotty crashes, upstream bug (case 3)
+jvm/hkarrays	same		
+jvm/hkmemberarrays	same		
+jvm/implicitclassapply	same		
+jvm/importedaliases	same		
+jvm/importedimplicits	same		
+jvm/importedproxyterms	same		
+jvm/importpaths	same		
+jvm/inheritedreturns	same		
+jvm/inlinedsingletons	same		
+jvm/inlinegivens	same		
+jvm/inlinematchalias	same		
+jvm/inlinemirrors	differ	Inlinemirrors$$anon$1.class Inlinemirrors$$anon$2.class Inlinemirrors$$anon$3.class Inlinemirrors$$anon$4.class	upstream bug 9 (case 3)
+jvm/inlineprivateparams	same		
+jvm/inlinevals	same		
+jvm/inlinevarargaccessors	differ	inlinevarargaccessors.class	static forwarder order (case 1)
+jvm/inscopeextensionfallback	same		
+jvm/invariantintersection	same		
+jvm/javaannotations	same		
+jvm/javaenums	differ	Planet.class	#605
+jvm/javafieldforwarders	same		
+jvm/javagenericsams	same		
+jvm/javainterfaceparents	same		
+jvm/javajar	scalac failed		compiles against its jar
+jvm/javalibhelperparents	same		
+jvm/javaoutputversion	same		
+jvm/javaparamfields	same		
+jvm/javasources	skipped		not only Scala sources of one run (its own Java, class or resource files)
+jvm/javastaticplaceholders	same		
+jvm/jdkclasses	same		
+jvm/jdkenumstatics	same		
+jvm/jdkgenericarrays	same		
+jvm/jdkjarctors	same		
+jvm/jdkjavalibgaps	same		
+jvm/jdkmixins	same		
+jvm/jdknullary	same		
+jvm/jdkonlymembers	same		
+jvm/jdkoverloads	same		
+jvm/jdkpackages	scalac failed		compiles against its lib
+jvm/jdkproxies	same		
+jvm/jdkroots	same		
+jvm/jdkstatics	same		
+jvm/keptliteralviews	differ	keptliteralviews$package$.class	#607
+jvm/lambdaargviews	same		
+jvm/lambdaresultoverrides	same		
+jvm/latecompanionimplicits	same		
+jvm/latequalifierviews	same		
+jvm/laterselfaliases	same		
+jvm/latertypemembers	scalac failed		compiles against its lib
+jvm/lazyhandles	same		
+jvm/lazyprefixes	same		
+jvm/lazyvals	same		
+jvm/legacymatchvars	same		
+jvm/liftedanonouter	same		
+jvm/liftedeta	differ	S.class liftedeta$package.class	static forwarder order (case 1)
+jvm/linkage	scalac failed		several programs
+jvm/localclassnames	same		
+jvm/localctors	same		
+jvm/localobjectlambda	same		
+jvm/localobjectlambdas	same		
+jvm/localobjectmethods	same		
+jvm/longforcomprehensions	same		
+jvm/loops	same		
+jvm/manylambdas	same		
+jvm/matches	same		
+jvm/matchresults	same		
+jvm/memberarrays	same		
+jvm/namedarrayspread	differ	Test$.class Test.class	upstream bug 25 (case 3); static forwarder order (case 1)
+jvm/namedshapes	differ	Closure.class	static forwarder order (case 1)
+jvm/namedthendefault	same		
+jvm/namedtupleinit	same		
+jvm/namedvarargs	differ	Namedvarargs.class	static forwarder order (case 1)
+jvm/nestedanonouter	same		
+jvm/nestedmismatchviews	scalac failed		dotty rejects it, upstream bug (case 3)
+jvm/nestedobjecttests	same		
+jvm/nestedobjlocals	same		
+jvm/nestedpartialfunctions	same		
+jvm/nestedvalueclasses	same		
+jvm/nextclauseoverloads	same		
+jvm/notgivenfunctions	same		
+jvm/nullsingletoncasts	same		
+jvm/objects	same		
+jvm/outertypetests	differ	OuterTypeTestsOuter$L$1.class	#605
+jvm/overloadvalueapplies	same		
+jvm/overriddenbounds	scalac failed		compiles against its lib
+jvm/packagedtypecheckerrors	same		
+jvm/packageobjectviews	same		
+jvm/parentrefinements	same		
+jvm/partialapply	same		
+jvm/patterntypecases	differ	PtcSuccess.class	static forwarder order (case 1)
+jvm/pkginit	same		
+jvm/polyusingoverloads	same		
+jvm/prefixaliases	same		
+jvm/privatecaseapply	same		
+jvm/privateobjects	same		
+jvm/privateopaques	same		
+jvm/privatestatics	same		
+jvm/quotepathtags	same		
+jvm/refinedargs	same		
+jvm/refinedimplicitimports	same		
+jvm/refused	ours failed		a refusal test
+jvm/requireconsterrors	same		
+jvm/sambridgesgeneric	same		
+jvm/samerunmacro	skipped		not only Scala sources of one run (its own Java, class or resource files)
+jvm/scala2	skipped		not only Scala sources of one run (its own Java, class or resource files)
+jvm/selectableblock	same		
+jvm/selftypemembers	same		
+jvm/selftypeoverrides	scalac failed		compiles against its lib
+jvm/selftypeproxies	same		
+jvm/selftypeviews	same		
+jvm/shadowedcaseclass	same		
+jvm/shapelessgeneric	differ	MixedCCNonCCNested$.class O.class shapelessgeneric$package$T$3$.class	#607; #605; static forwarder order (case 1)
+jvm/showingdefaults	differ	showingdefaults$package.class	static forwarder order (case 1)
+jvm/shownargs	same		
+jvm/shownsettings	same		
+jvm/sigpoly	same		
+jvm/singleargviews	same		
+jvm/singletonbounds	same		
+jvm/singletongivens	same		
+jvm/staticassign	scalac failed		dotty crashes, upstream bug (case 3)
+jvm/staticforwarders	same		
+jvm/staticlocals	same		
+jvm/staticqualifiers	same		
+jvm/statics	same		
+jvm/streams	same		
+jvm/structuralbounds	same		
+jvm/subset	skipped		not only Scala sources of one run (its own Java, class or resource files)
+jvm/superaccessors	same		
+jvm/superargclasses	same		
+jvm/tastylib	skipped		not only Scala sources of one run (its own Java, class or resource files)
+jvm/thiscallsearch	same		
+jvm/thistrees	same		
+jvm/topunionpatterns	same		
+jvm/traitjavafields	same		
+jvm/traitparams	scalac failed		compiles against its lib
+jvm/traits	same		
+jvm/treeshortcode	same		
+jvm/trycatch	same		
+jvm/twoouters	same		
+jvm/typecheckerrors	same		
+jvm/typecheckerrorslist	same		
+jvm/typechecksboundedparams	same		
+jvm/typechecksnotgiven	differ	opaques$NoScope$.class	#607
+jvm/unionargresults	scalac failed		dotty crashes, upstream bug (case 3)
+jvm/unionclauses	same		
+jvm/unitaliases	scalac failed		compiles against its lib
+jvm/units	differ	Major.class	static forwarder order (case 1)
+jvm/universalcycleparents	same		
+jvm/unstableinlineprefix	same		
+jvm/usingsetters	same		
+jvm/valextractor	differ	Typ.class	static forwarder order (case 1)
+jvm/valthistype	differ	Period.class valthistype$package$.class	#607; static forwarder order (case 1)
+jvm/valtrystash	differ	Addr.class	static forwarder order (case 1)
+jvm/valueclassbranches	same		
+jvm/valueclassctors	same		
+jvm/valueclasstry	scalac failed		dotty crashes, upstream bug (case 3)
+jvm/viewargconstraints	same		
+jvm/viewargretyped	scalac failed		dotty rejects it, upstream bug (case 3)
+jvm/viewdivergence	same		
+jvm/viewparamclasses	same		
+jvm/viewscopeonce	scalac failed		compiles against its lib
+jvm/viewtupledargs	same		
+jvm/widejumps	same		
+jvm/wildcardextensions	same		
+jvm/wildcardoverloads	same		
+jvm/withoutnativelib	same		
+programs/Er26erased	same		
+programs/Jl30calls	differ	Runner$.class	#607
+programs/Lh24givens	same		
+programs/Lw24accessors	differ	Lw24Box.class	#605
+programs/Lw24ctxbridges	same		
+programs/Lw24generic	same		
+programs/Lw24lazybyname	same		
+programs/Lw24localenum	same		
+programs/Lw24mirrors	same		
+programs/Lw24summons	same		
+programs/Lw26arrayvarargs	same		
+programs/Lw26byname	same		
+programs/Lw26iftret	same		
+programs/Lw26lazyvc	same		
+programs/Lw26objects	same		
+programs/Lw26pathalias	same		
+programs/Lw26shape	same		
+programs/Lw26statics	same		
+programs/Lw26staticvals	same		
+programs/Lw26tuplemap	same		
+programs/Lw30statictrait	same		
+programs/Mm24typelevel	same		
+programs/Nb24namerstubs	same		
+programs/Nb24statics	same		
+programs/Ni26callback	scalac failed		imports scala.scalanative; dotty rejects it (E008)
+programs/Ni26cquote	scalac failed		imports scala.scalanative; dotty rejects it (E008)
+programs/Ni26funcptr	scalac failed		imports scala.scalanative; dotty rejects it (E008)
+programs/Ni26intrinsics	scalac failed		imports scala.scalanative; dotty rejects it (E008)
+programs/Ni26links	scalac failed		imports scala.scalanative; dotty rejects it (E008)
+programs/Ni26linktime	scalac failed		imports scala.scalanative; dotty rejects it (E008)
+programs/Ni26services	same		
+programs/Ni26stackalloc	scalac failed		imports scala.scalanative; dotty rejects it (E008)
+programs/Ni26struct	scalac failed		imports scala.scalanative; dotty rejects it (E008)
+programs/Nj26members	same		
+programs/Nj26wildcards	same		
+programs/Nt24asmatchable	same		
+programs/Nt24hkargs	same		
+programs/Nt24namedtargs	same		
+programs/Nt24polyusing	same		
+programs/Nt24projarg	same		
+programs/Nt24xxlcons	same		
+programs/R34libinner	differ	R34Tab.class	static forwarder order (case 1)
+programs/R34nestedinline	same		
+programs/R34valwild	same		
+programs/TBinlinelocal	same		
+programs/TBouterthis	differ	S2.class	#606
+programs/TDanonnested	same		
+programs/TDcontextbridge	same		
+programs/TDextshared	same		
+programs/TDsupercapture	same		
+programs/TDtraitlocals	differ	TDtraitlocals$C1$1.class TDtraitlocals$T1$1$C2.class	#605
+programs/Tc26matches	same		
+programs/Ti26implicits	differ	ListFragable.class	#605
+programs/abstractpatterns	same		
+programs/abstractvals	same		
+programs/aliasextractors	same		
+programs/anonlocalobj	same		
+programs/apps	differ	apps.class	static forwarder order (case 1)
+programs/argclauses	differ	argclauses$package.class	static forwarder order (case 1)
+programs/arith	same		
+programs/arrays	same		
+programs/arrows	same		
+programs/bareuniversals	same		
+programs/blockconditions	same		
+programs/bodies	same		
+programs/bottomarrays	same		
+programs/boxeq	same		
+programs/bridges	same		
+programs/bynameimplicits	same		
+programs/bynameparams	same		
+programs/bytes_shorts	same		
+programs/calleeclosures	differ	Imported$.class	#607
+programs/capture	same		
+programs/capturesets	same		
+programs/caseclasses	same		
+programs/casts	same		
+programs/catchfinally	same		
+programs/classes	same		
+programs/classliteralcases	same		
+programs/classtags	same		
+programs/closurepts	same		
+programs/closuretypes	differ	java/closuretypes/Exec$Both.class	classes in a package java.*, which the JVM does not load
+programs/closureviews	same		
+programs/codeof	same		
+programs/companionprivates	same		
+programs/compilerconstructs	differ	Mode.class	static forwarder order (case 1)
+programs/constfinals	same		
+programs/contextfunctions	same		
+programs/continuations	scalac failed		imports scala.scalanative; dotty rejects it (E008)
+programs/control	same		
+programs/cpu	same		
+programs/ctorlambdas	same		
+programs/ctornames	differ	ctornames.class	static forwarder order (case 1)
+programs/curried	same		
+programs/defshapes	same		
+programs/dependentconversion	same		
+programs/deriving	same		
+programs/dispatch	same		
+programs/dynamic	same		
+programs/emptycases	same		
+programs/emptyliterals	same		
+programs/enumcases	same		
+programs/enumerations	same		
+programs/enums	same		
+programs/erasedjoins	same		
+programs/erasedshapes	same		
+programs/evidence	same		
+programs/exports	differ	Facade$.class Facade.class	export forwarder order (case 1); static forwarder order (case 1)
+programs/exprforms	same		
+programs/exprforms2	same		
+programs/extensionfallback	differ	extensionfallback.class	static forwarder order (case 1)
+programs/extensionviews	same		
+programs/externs	scalac failed		imports scala.scalanative; dotty rejects it (E008)
+programs/extlambda	same		
+programs/extractors	same		
+programs/fib	same		
+programs/fieldlambdas	same		
+programs/fieldvarhandles	same		
+programs/formats	same		
+programs/forwardaliases	same		
+programs/functionsxxl	differ	functionsxxl$.class	#606
+programs/gadtviewmember	same		
+programs/gcstress	same		
+programs/genericarrays	same		
+programs/genericcases	same		
+programs/generics	same		
+programs/generictraits	same		
+programs/getclasstypevar	same		
+programs/givenaliases	same		
+programs/handlerexprs	same		
+programs/hello	same		
+programs/hkarrays	same		
+programs/hkerasure	same		
+programs/hkordering	same		
+programs/hkoverrides	same		
+programs/iarrays	same		
+programs/implicitchoice	same		
+programs/implicitthis	scalac failed		imports scala.scalanative; dotty rejects it (E008)
+programs/implicitviews	differ	Views.class	static forwarder order (case 1)
+programs/impurescrutinee	same		
+programs/inheritedresult	differ	Factors$.class	#605
+programs/inlinebynames	scalac failed		imports scala.scalanative; dotty rejects it (E008)
+programs/inlineextractors	same		
+programs/inlinegivens	differ	Show$given_Show_List.class	#605
+programs/inlineimports	same		
+programs/inlinemembers	same		
+programs/inlineproxies	scalac failed		imports scala.scalanative; dotty rejects it (E008)
+programs/inlining	differ	Transparent.class	static forwarder order (case 1)
+programs/innerclasses	same		
+programs/innerclasses2	same		
+programs/innerctors	same		
+programs/innertraits	differ	Box$First$.class Box$Holder$Inside.class Box$HolderImpl.class Box$Hush.class Box$Item.class Box$LoudImpl.class Box$Muted.class Box$Tagged.class Shelf$Top$.class	#605
+programs/integertype	same		
+programs/interp	same		
+programs/interpsplices	same		
+programs/intersectioncasts	same		
+programs/intersections	same		
+programs/intersectionwildcards	same		
+programs/intops	same		
+programs/javafields	same		
+programs/jdk	same		
+programs/jdkabstractlist	same		
+programs/jdkapi	same		
+programs/jdkconstants	same		
+programs/jdklist	same		
+programs/jdkurls	same		
+programs/lambdas	same		
+programs/lastrefusals	scalac failed		imports scala.scalanative; dotty rejects it (E008)
+programs/lazycaptures	same		
+programs/lazyouternames	same		
+programs/lazyvals	same		
+programs/legacymatchtypes	same		
+programs/librarytraits	differ	Numbers.class	static forwarder order (case 1)
+programs/liftadapted	same		
+programs/liftedanonouter	same		
+programs/liftorder	same		
+programs/liftouterthis	same		
+programs/linktime	scalac failed		imports scala.scalanative; dotty rejects it (E008)
+programs/listliterals	same		
+programs/literals	same		
+programs/localcaptures	differ	localcaptures$Bar$4$.class localcaptures$Bar$4$A$.class	#605
+programs/localclasses	same		
+programs/localclasses2	differ	Named$.class	#607
+programs/localclassmirrors	same		
+programs/localclassnames	same		
+programs/localcompanionlazy	differ	localcompanionlazy$S$3$.class localcompanionlazy$T$3$.class	#605
+programs/localctors	same		
+programs/localdefaults	same		
+programs/localdefs	same		
+programs/localgenerics	same		
+programs/localinline	same		
+programs/locallazy	same		
+programs/locallazyobjects	differ	locallazyobjects$C$1.class locallazyobjects$L$2$.class locallazyobjects$Outer$2$.class locallazyobjects$R$2$.class locallazyobjects$T$2$.class	#605
+programs/locallifts	differ	locallifts$C1$3.class locallifts$C2$2.class locallifts$C2$3.class locallifts$T1$2$C2$4.class locallifts$T1$2$C3$1.class	#605
+programs/localobjectlazy	same		
+programs/localobjects	same		
+programs/localtraits	differ	Board$Square$1.class Shapes$Both$1.class Shapes$Crate$1.class Shapes$Plus$1.class Shapes$Ticks$1.class	#605
+programs/loops	same		
+programs/lowerfixes	same		
+programs/lowerfixes2	same		
+programs/lowergaps	same		
+programs/loweringshapes	same		
+programs/matches	same		
+programs/matchnames	same		
+programs/matchtypearrays	same		
+programs/memberpaths	same		
+programs/metaannots	same		
+programs/methodvalues	same		
+programs/mirrorproxies	same		
+programs/mirrors	same		
+programs/mixinlazyfence	differ	mixinlazyfence.class	static forwarder order (case 1)
+programs/mixins	same		
+programs/moderate	same		
+programs/modulewait	same		
+programs/namedargs	differ	O.class P.class	static forwarder order (case 1)
+programs/namedpatterns	same		
+programs/namedtupleops	same		
+programs/namedtuples	differ	namedtuples$package$.class namedtuples$package.class	#607; static forwarder order (case 1)
+programs/nameorder	same		
+programs/narrowedthis	differ	narrowedthis$$anon$3$$anon$4.class	#605
+programs/nativeannotations	scalac failed		imports scala.scalanative; dotty rejects it (E008)
+programs/negzeroarrays	same		
+programs/nested	same		
+programs/nestedanonouter	same		
+programs/nestedinterp	same		
+programs/nestedmirrors	same		
+programs/nestedobjects	same		
+programs/nestedobjlambda	same		
+programs/notgiveninner	same		
+programs/nothingunionbounds	differ	Sub.class	#605
+programs/nullcasts	same		
+programs/nullobjectunbox	same		
+programs/nullrecv	same		
+programs/nullsingletoncasts	same		
+programs/objects	same		
+programs/objectvarlambda	same		
+programs/ofdims	same		
+programs/opaquealiases	same		
+programs/opaqueinlines	same		
+programs/opaquematch	same		
+programs/opaques	same		
+programs/outerclasses	differ	Test$T$1.class	#605
+programs/outerlambdas	same		
+programs/outerparams	same		
+programs/outerpatterns	same		
+programs/outerthis	same		
+programs/outertypetests	differ	OuterTypeTestsOuter$L$1.class	#605
+programs/outervarassign	same		
+programs/overflow	scalac failed		imports scala.scalanative; dotty rejects it (E008)
+programs/overloadrefs	differ	Refs.class	static forwarder order (case 1)
+programs/overrides	same		
+programs/packagedenums	same		
+programs/packageobjects	same		
+programs/parameterless	same		
+programs/paramforwarding	same		
+programs/parentargscope	same		
+programs/partialfuns	same		
+programs/passingaccessors	differ	Holder.class	static forwarder order (case 1)
+programs/pkglazyval	same		
+programs/polyctors	same		
+programs/polyfunctions	same		
+programs/positionsnames	same		
+programs/positionsscopes	scalac failed		imports scala.scalanative; dotty rejects it (E008)
+programs/primitivecasts	differ	primitivecasts$package$.class	#607
+programs/privategetters	same		
+programs/privatemembers	same		
+programs/privatetraits	differ	Solo.class	static forwarder order (case 1)
+programs/projectionthis	same		
+programs/protectedaccess	same		
+programs/protectedpackages	differ	b/O.class	static forwarder order (case 1)
+programs/protectedpaths	same		
+programs/ptrassign	scalac failed		imports scala.scalanative; dotty rejects it (E008)
+programs/qualifiedaccess	same		
+programs/quotecaptures	same		
+programs/quotecaptures2	same		
+programs/quotecc	differ	SomeLift.class	#605
+programs/quoteholes	same		
+programs/quotelambdas	same		
+programs/quotemembers	same		
+programs/quoteshapes	same		
+programs/quotetrees	same		
+programs/realpaths	same		
+programs/refinedendpoints	same		
+programs/refinedmembers	same		
+programs/reflectiveinstantiation	scalac failed		imports scala.scalanative; dotty rejects it (E008)
+programs/refs	same		
+programs/refutables	same		
+programs/resources	skipped		not only Scala sources of one run (its own Java, class or resource files)
+programs/runtime	same		
+programs/sambridges	same		
+programs/samclasses	same		
+programs/samforwarders	same		
+programs/scala2macros	same		
+programs/scala2mirrors	same		
+programs/sealedsums	same		
+programs/selfbuffers	same		
+programs/selfnames	same		
+programs/selfoverrides	same		
+programs/selfsuper	same		
+programs/selftypes	same		
+programs/seqpatterns	same		
+programs/setterassign	same		
+programs/shapedextension	same		
+programs/shapelessgeneric	differ	MixedCCNonCCNested$.class O.class shapelessgeneric$package$T$3$.class	#607; #605; static forwarder order (case 1)
+programs/sharedlifts	same		
+programs/singletonarrays	same		
+programs/skolemparams	same		
+programs/smallgroups	differ	G.class	static forwarder order (case 1)
+programs/specialized	same		
+programs/staleslots	same		
+programs/staticinit	same		
+programs/staticlocal	same		
+programs/statics	same		
+programs/staticvallambdas	same		
+programs/stopped	same		
+programs/strings	same		
+programs/structural	same		
+programs/subcases	same		
+programs/subpatterns	same		
+programs/superargs	same		
+programs/superargs2	differ	Crash$.class	#606
+programs/supercalls	same		
+programs/superpoly	same		
+programs/supertraits	same		
+programs/tailcaptures	same		
+programs/tailrec	same		
+programs/threads	same		
+programs/throws	same		
+programs/topexports	differ	Impl.class topexports$package.class	static forwarder order (case 1)
+programs/traces	same		
+programs/trackedparams	same		
+programs/traitbridges	same		
+programs/traitorder	same		
+programs/traitparams	differ	traitparams$package$LC$1.class	#605
+programs/traitpatterns	same		
+programs/traitvals	differ	G.class	static forwarder order (case 1)
+programs/tryfinally	same		
+programs/tupleops	same		
+programs/tuplespec	same		
+programs/tuplexxl	same		
+programs/twoouters	same		
+programs/ty24dependent	same		
+programs/typepatterns	same		
+programs/typepatterns2	same		
+programs/typershapes	same		
+programs/typetests	same		
+programs/typetests3	same		
+programs/typetests4	same		
+programs/uninitfields	same		
+programs/unions	same		
+programs/uniquenames	same		
+programs/unitarrays	same		
+programs/unitcases	same		
+programs/unitfields	same		
+programs/universaljoins	same		
+programs/unsafelazy	same		
+programs/usercopy	same		
+programs/usermirrors	same		
+programs/usingextractors	same		
+programs/valuebranches	same		
+programs/valueclasses	differ	Cents.class Name.class	#605; static forwarder order (case 1)
+programs/valuelambdas	same		
+programs/valueornothing	same		
+programs/valuepatterns	differ	Cents.class	static forwarder order (case 1)
+programs/varargs	same		
+programs/varargsforwarders	same		
+programs/viewapply	same		
+programs/wildcardmembers	same		
+programs/wildcardvars	same		
+programs/wildprefix	same		
+programs/xxlclasses	same		

@@ -31,10 +31,10 @@ JOBS = max(2, (os.cpu_count() or 4) // 2)
 TIMEOUT = int(os.environ.get("SCIVOLO_TIMEOUT", "60"))
 DOTTY_TIMEOUT = 10 * TIMEOUT
 OUTCOMES = ["passed", "wrong output", "crashed", "timeout", "link failed", "js refused", "lowering refused",
-            "typer refused", "frontend crashed", "skipped"]
+            "typer refused", "type errors", "frontend crashed", "skipped"]
 COMPILED = {"passed", "wrong output", "crashed", "timeout", "link failed"}
 LINKED = {"passed", "wrong output", "crashed", "timeout"}
-GROUPED = ["link failed", "crashed", "js refused", "lowering refused", "typer refused", "frontend crashed"]
+GROUPED = ["link failed", "crashed", "js refused", "lowering refused", "typer refused", "type errors", "frontend crashed"]
 TOP = 25
 # The scala-js-cli scala-cli 1.14.0 loads for `--js`: it finds none of 1.23.0.
 SCALAJS_CLI = "1.22.0"
@@ -65,10 +65,12 @@ def compile_(name, out):
         return None
     if m := re.search(r"panicked at (\S+):\n(.*)", err):
         return "frontend crashed", f"{m[2]} at {m[1]}"[:200]
-    message = first_line(err)
-    if m := re.match(r"(?:.*?: )?the (typer|lowering|Scala\.js backend) does not support (.*?)( at \S+:\d+:\d+)?$", message):
-        return ("js" if m[1] == "Scala.js backend" else m[1]) + " refused", m[2][:200]
-    return "frontend crashed", message
+    for line in err.splitlines():
+        if line.startswith("type errors:"):
+            return "type errors", first_line(line)
+        if m := re.match(r"(?:.*?: )?the (typer|lowering|Scala\.js backend) does not support (.*?)( at \S+:\d+:\d+)?$", line):
+            return ("js" if m[1] == "Scala.js backend" else m[1]) + " refused", m[2][:200]
+    return "frontend crashed", first_line(err)
 
 
 def link_and_run(name, ir, mode, linker, jars):
