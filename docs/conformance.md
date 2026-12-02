@@ -97,9 +97,8 @@ instead of the run.
   (`lock.wait()` with no other thread), the JVM and Scala Native wait until the process is
   stopped; the VM ends the run with `scivolo: deadlock: every thread waits forever`, exit 1. No
   `catch` or `finally` runs; registered shutdown hooks run after the message and do not keep
-  the run waiting. Case 1: such a program can never continue either
-  way. Test:
-  `an_endless_wait_ends_the_run_as_a_deadlock` (`crates/scivolo/tests/scripts.rs`).
+  the run waiting. Test: `an_endless_wait_ends_the_run_as_a_deadlock`
+  (`crates/scivolo/tests/scripts.rs`).
 
 ## Upstream bugs to report
 
