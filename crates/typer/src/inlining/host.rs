@@ -8,10 +8,11 @@ use super::{
 use crate::ctx::{self, Ctx};
 use crate::tpd::{TNodeId, Tpd, Tree as T};
 use crate::typer::AMBIGUOUS;
-use syntax::ast::Span;
+use names::nme;
+use syntax::ast::{Span, TName};
 use syntax::diag::Level;
 use syntax::names::{FreshNames, Names};
-use tasty::{Kind, SymbolId, TypeId, Universe};
+use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 
 const ABORTED: &str = "Macro expansion was aborted by the macro without any errors reported. Macros should issue \
                        errors to end-users when aborting a macro expansion with StopMacroExpansion.";
@@ -56,6 +57,10 @@ pub trait Host {
         at: Span,
         ctx: Ctx,
     ) -> Result<Option<TNodeId>, &'static str>;
+    /// Reports dotty's `MissingImplicitArgument` for `summonInline[pt]` that found nothing in
+    /// `ctx`, at `at` about inlined code at `inner`, where no implicit of `ctx` can supply `pt` and
+    /// dotty's text is known; false where it reports nothing.
+    fn missing_summoned(&mut self, lent: Lent<'_>, pt: TypeId, at_inner: (Span, Span), ctx: Ctx) -> bool;
     /// Whether `ctx` is in `this(...)` arguments of a class whose body has implicits they do not
     /// see.
     fn this_call_hides_implicits(&mut self, lent: Lent<'_>, ctx: Ctx) -> Result<bool, &'static str>;
@@ -149,6 +154,42 @@ impl Inlining<'_> {
         at: Span,
         (ignored, defined): (&[SymbolId], &[Vec<SymbolId>]),
     ) -> Result<Option<TNodeId>, Unsupported> {
+        let ctx = self.search_ctx(pt, at, defined)?;
+        let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
+        let found = self.host.summon(lent, (pt, ignored), at, ctx).map_err(|what| (at, what))?;
+        let locals = self.outer_implicits.clone();
+        match found {
+            _ if locals.is_empty() => Ok(found),
+            Some(f) if self.unshadowed_ref(f, &locals) => Ok(found),
+            _ => Err((at, "implicit search in an inline body with local implicits")),
+        }
+    }
+
+    /// Reports that `summon` of `pt` at `at` found nothing, for a call at `span`, where dotty's
+    /// message is known, and returns an error tree; refused elsewhere.
+    pub fn missing_summoned(&mut self, pt: TypeId, at: Span, span: Span) -> Result<TNodeId, Unsupported> {
+        let ctx = self.search_ctx(pt, at, &[])?;
+        if !self.outer_implicits.is_empty() {
+            return Err((span, "no implicit argument"));
+        }
+        if self.reported {
+            return Err((span, "a second error in one inline expansion"));
+        }
+        let reported_at = if self.depth == 0 { span } else { self.outermost_span };
+        let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
+        if !self.host.missing_summoned(lent, pt, (reported_at, span), ctx) {
+            return Err((span, "no implicit argument"));
+        }
+        self.reported = true;
+        let name = TName { name: self.names.intern(nme::ERROR), is_type: false };
+        let tpe = self.u.intern_type(Type::Error);
+        Ok(self.tpd.node(T::Ident { name }, span, Some(tpe), None))
+    }
+
+    /// The context of a search of `pt` at `at` in the outermost call, with the scopes of the
+    /// expansion and the givens and implicits `defined` inside it; refused where implicits the
+    /// expansion defines may take part.
+    fn search_ctx(&mut self, pt: TypeId, at: Span, defined: &[Vec<SymbolId>]) -> Result<Ctx, Unsupported> {
         let Some(ctx) = self.ctx else { return Err((at, "implicit search without the call's context")) };
         let outer = std::mem::take(&mut self.outer_implicits);
         let fits_outer = self.may_fit(&outer, pt);
@@ -172,14 +213,7 @@ impl Inlining<'_> {
         if let Some(owner) = owner {
             ctx = ctx.with_owner(owner);
         }
-        let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
-        let found = self.host.summon(lent, (pt, ignored), at, ctx).map_err(|what| (at, what))?;
-        let locals = self.outer_implicits.clone();
-        match found {
-            _ if locals.is_empty() => Ok(found),
-            Some(f) if self.unshadowed_ref(f, &locals) => Ok(found),
-            _ => Err((at, "implicit search in an inline body with local implicits")),
-        }
+        Ok(ctx)
     }
 
     /// Whether `t` is a reference whose name none of `locals` has, applied to such references

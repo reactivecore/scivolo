@@ -691,5 +691,8 @@ pub const PROGRAMS: &[Program] = &[
         "summonallmap",
         "summonallmap",
         "summonAll of Tuple.Map over a pattern-typed mirror's element types",
+        "singletonunionimplicit",
+        "singletonunionimplicit",
+        "implicit arguments whose type variable is fixed to a union of singletons",
     ),
 ];

@@ -58,6 +58,17 @@ impl ImplicitClause {
     }
 }
 
+/// Determines the text dotty reports for `summonInline[formal]` that no implicit supplies: the
+/// `implicitNotFound` message of the type, else `No given instance of type ... was found` (its
+/// `missingArgMsg` without a place); `None` where dotty may word it otherwise.
+pub fn summoned_not_found_text(t: &mut Typer<'_>, formal: TypeId) -> Option<String> {
+    match type_message(t, formal) {
+        Custom::Text(text) => Some(text),
+        Custom::Unknown => None,
+        Custom::None => Some(format!("No given instance of type {} was found", t.message_text(formal)?)),
+    }
+}
+
 /// The `implicitNotFound` message of class type `formal`, its type arguments substituted, or
 /// of a base class without variables (dotty's `userDefinedImplicitNotFoundTypeMessage`).
 fn type_message(t: &mut Typer<'_>, formal: TypeId) -> Custom {

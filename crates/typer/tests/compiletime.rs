@@ -25,7 +25,6 @@ const CASES: &[(&str, &str)] = &[
     ("object O { inline def f(x: Int): String = codeOf(x); def g(y: Int) = f(y + 1) }", "codeOf an argument"),
     ("object O { def g(y: Int) = codeOf(`y`) }", "codeOf an argument"),
     ("object O { import scala.Predef.{print as p}; def g = codeOf(p(1)) }", "codeOf an argument"),
-    ("object O { def g = summonInline[Show[String]] }", "no implicit argument"),
     (
         "given Int = 1; object I { given Int = 3 }; object H { inline def s: Int = summonInline[Int] }; \
          class C(val a: Int) { import I.given; def this() = this(H.s) }",
@@ -36,6 +35,15 @@ const CASES: &[(&str, &str)] = &[
          object M { import S.h.*; object R extends B[U] }; \
          object S { val h = { def q: Any = M.R; Z } }",
         "cyclic reference",
+    ),
+    (
+        "object O { inline def two[A, B]: Show[B] = { summonInline[Show[A]]; summonInline[Show[B]] }; \
+         def g = two[Boolean, Long] }",
+        "a second error in one inline expansion",
+    ),
+    (
+        "object O { inline def two: Int = { error(\"one\"); error(\"two\") }; def g = two }",
+        "a second error in one inline expansion",
     ),
 ];
 
@@ -131,6 +139,35 @@ fn type_checks_of_code_dotty_rejects() {
     for (code, answer, object) in in_object.chain(in_closure) {
         let mut u = Universe::open(&jars).expect("the library");
         let text = format!("{PRELUDE}{CHECKED_DEFS}{object}\n");
+        let actual = dump(&mut u, &SourceFile::new("case.scala", text.as_str()), &[], false, false);
+        if actual.starts_with("== unsupported") || !actual.contains(answer) {
+            failures.push(format!("{code}: {}", actual.lines().next().unwrap_or_default()));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// Calls of `typeChecks` of an inline derivation by `summonInline`, with their answers.
+const SUMMONED: &[(&str, &str)] =
+    &[("Sh.derived[Unknown]", "#Boolean:\"false\""), ("Sh.derived[String]", "#Boolean:\"true\"")];
+
+#[test]
+fn type_checks_of_missing_summoned_implicits() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if jars.iter().any(|j| !j.exists()) {
+        return;
+    }
+    let mut failures = Vec::new();
+    for &(code, answer) in SUMMONED {
+        let mut u = Universe::open(&jars).expect("the library");
+        let text = format!(
+            "import scala.compiletime.summonInline\n\
+             @annotation.implicitNotFound(\"Could not find Sh for type ${{T}}\")\ntrait Sh[T]\n\
+             object Sh {{ given Sh[String] = new Sh[String] {{}}; inline def derived[T]: Sh[T] = summonInline[Sh[T]] }}\n\
+             case class Unknown(str: String)\n\
+             object O {{ def g = scala.compiletime.testing.typeChecks(\"{code}\") }}\n"
+        );
         let actual = dump(&mut u, &SourceFile::new("case.scala", text.as_str()), &[], false, false);
         if actual.starts_with("== unsupported") || !actual.contains(answer) {
             failures.push(format!("{code}: {}", actual.lines().next().unwrap_or_default()));

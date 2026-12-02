@@ -126,6 +126,9 @@ pub struct Inlining<'a> {
     pub ctx: Option<Ctx>,
     /// The span of the outermost call being expanded.
     pub outermost_span: Span,
+    /// Whether the expansion of the outermost call reported a missing `summonInline` or a
+    /// `compiletime.error`.
+    pub reported: bool,
     /// The span of the outermost `Inlined` tree from the typer around the code being expanded.
     typer_inlined: Option<Span>,
     /// The context of the call of that tree, if the typer recorded one, and the tree.
@@ -186,6 +189,7 @@ impl<'a> Inlining<'a> {
             host,
             ctx: None,
             outermost_span: Span::NONE,
+            reported: false,
             typer_inlined: None,
             typer_ctx: None,
             outer_implicits: Vec::new(),

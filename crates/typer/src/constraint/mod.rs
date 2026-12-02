@@ -1,9 +1,9 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/core/ConstraintHandling.scala
 //   compiler/src/dotty/tools/dotc/core/OrderingConstraint.scala
-//! The bounds and instances of the type variables of a unit (dotty's `OrderingConstraint`,
-//! without the ordering between variables), with an undo log for `either` and failed
-//! comparisons and abandoned attempts.
+//! The bounds and instances of the type variables of a unit (dotty's `OrderingConstraint`, a
+//! variable above another kept as a part of its upper bound's intersection), with an undo log
+//! for `either` and failed comparisons and abandoned attempts.
 
 pub(crate) mod attempt;
 mod avoid;
@@ -322,6 +322,8 @@ impl TypeVars for Constraint {
         let frozen = !self.is_open_var(u, hi) && !self.is_open_var(u, e.hi);
         let hi = if e.hi == ANY {
             hi
+        } else if self.is_open_var(u, hi) && !has_var(u, e.hi) && !u.is_subtype(e.hi, hi) {
+            u.intern_type(Type::And(e.hi, hi))
         } else if u.is_subtype(e.hi, hi) || frozen && u.is_subtype_frozen_in(e.hi, hi, self) {
             e.hi
         } else if u.is_subtype(hi, e.hi) || frozen && u.is_subtype_frozen_in(hi, e.hi, self) {

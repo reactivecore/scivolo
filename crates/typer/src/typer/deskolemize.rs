@@ -86,6 +86,11 @@ pub fn deskolemized(u: &mut Universe, t: TypeId, v: i8) -> Option<TypeId> {
         },
         _ if v == 0 => return None,
         Type::Applied(tycon, args) => {
+            let tycon = match has_skolem(u, tycon) {
+                true if v == 1 => deskolemized(u, tycon, 1)?,
+                true => return None,
+                false => tycon,
+            };
             let n = u.types_of(args).len();
             let own = u.sym_of(tycon).map(|s| u.variances(s)).filter(|v| v.len() == n);
             let variances = match own {

@@ -99,6 +99,7 @@ impl Inlining<'_> {
         }
         if self.depth == 0 {
             self.outermost_span = self.typer_inlined.unwrap_or(span);
+            self.reported = false;
             self.enter_outermost_call(call);
         }
         let op = self.compiletime_op(call);
