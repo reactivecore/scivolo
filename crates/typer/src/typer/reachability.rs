@@ -145,8 +145,10 @@ impl Typer<'_> {
     }
 
     /// Whether values of `a` and `b` may be equal though their types are disjoint: both of
-    /// numeric value classes, or one of a primitive value class and the other of its box.
+    /// numeric value classes, or one of a primitive value class and the other of its box; a
+    /// singleton by its underlying type.
     fn may_equal_primitive(&mut self, a: TypeId, b: TypeId) -> bool {
+        let (a, b) = (self.u.widen(a), self.u.widen(b));
         let (Some(ca), Some(cb)) = (self.u.class_symbol(a), self.u.class_symbol(b)) else { return false };
         let (na, nb) = (self.u.full_name(ca), self.u.full_name(cb));
         let numeric = |n: &str| NUMERIC.contains(&n);
