@@ -115,11 +115,35 @@ impl Typer<'_> {
         self.no_implicit_supplies(formal, c, ctx)
     }
 
+    /// Whether no implicit can have type `formal`, which has open type variables, as
+    /// `unsuppliable` decides for a fully defined one.
+    pub fn unsuppliable_open(
+        &mut self,
+        formal: TypeId,
+        meth_tree: (Option<SymbolId>, TNodeId),
+        ctx: Ctx,
+    ) -> bool {
+        !self.open_vars(formal).is_empty()
+            && self.searched_for_open(formal, meth_tree, ctx)
+            && self.searched_class(formal).is_some_and(|c| self.no_implicit_supplies(formal, c, ctx))
+    }
+
     /// Whether a missing argument of type `formal` for method `meth` applied in `tree` is one
-    /// `unsuppliable` decides: not of an implicit method, of an extension method only where no
-    /// view may give its receiver its name, not by name, fully defined, of no object's class, in
-    /// a unit and `typeChecks` code that derive no instance.
+    /// `unsuppliable` decides: fully defined and one `searched_for_open` accepts.
     pub fn searched_for_unsupplied(
+        &mut self,
+        formal: TypeId,
+        meth_tree: (Option<SymbolId>, TNodeId),
+        ctx: Ctx,
+    ) -> bool {
+        self.is_fully_defined(formal) && self.searched_for_open(formal, meth_tree, ctx)
+    }
+
+    /// Whether a missing argument of type `formal` for method `meth` applied in `tree` is not of
+    /// an implicit method, of an extension method only where no view may give its receiver its
+    /// name, not by name, of no object's class, in a unit and `typeChecks` code that derive no
+    /// instance.
+    fn searched_for_open(
         &mut self,
         formal: TypeId,
         (meth, tree): (Option<SymbolId>, TNodeId),
@@ -130,7 +154,6 @@ impl Typer<'_> {
         if [GIVEN, IMPLICIT].into_iter().any(|f| flags.has(f))
             || flags.has(EXTENSION) && !self.unviewed_receiver(tree, m, ctx)
             || self.u.by_name(formal).is_some()
-            || !self.is_fully_defined(formal)
             || self.types().direct_class(formal).is_some_and(|c| self.u.is_module_class(c))
         {
             return false;

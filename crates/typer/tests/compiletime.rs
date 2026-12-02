@@ -265,6 +265,38 @@ fn type_checks_with_a_suggested_import() {
     assert!(actual.contains("#Boolean:\"false\""), "{}", actual.lines().next().unwrap_or_default());
 }
 
+/// A missing implicit argument whose type has an open type variable, `Conversion[UC, P]`, with
+/// the message `typeCheckErrors` lists for it; the implicit local to `h` is out of its scope, and
+/// the import suggestions' search, whose roots are objects, completes `TV` and needs neither the
+/// parents of `UTT`, not known yet, nor the given of trait `qh.QH`.
+const OPEN_FORMAL: &str = "package qq\nclass UC(val name: String, val age: Int)\nobject M {\n  \
+    inline def tw[T <: Product](pure: T): String = \"a\"\n  \
+    inline def tw[T, P <: Product](pure: T)(using conv: Conversion[T, P]): String = \"b\"\n}\n\
+    object O { def h = { implicit val c: Conversion[UC, (String, Int)] = u => (u.name, u.age); 1 }\n\
+    def f = scala.compiletime.testing.typeChecks(\"M.tw(new UC(\\\"n\\\", 2))\"); \
+    def g = scala.compiletime.testing.typeCheckErrors(\"M.tw(new UC(\\\"n\\\", 2))\").map(_.message) }\n\
+    object TU { sealed trait UT; sealed trait UTT extends UT; object TV extends UT }\n\
+    abstract class KQ extends qh.QH\n";
+
+/// A unit typed before `OPEN_FORMAL`: a trait with a given of an abstract type.
+const QH: &str = "package qh\ntrait QH { type Q <: AnyRef; private given q: Q = null.asInstanceOf[Q] }\n";
+
+#[test]
+fn missing_implicit_with_an_open_variable() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if jars.iter().any(|j| !j.exists()) {
+        return;
+    }
+    let mut u = Universe::open(&jars).expect("the library");
+    dump(&mut u, &SourceFile::new("qh.scala", QH), &[], false, false);
+    let actual = dump(&mut u, &SourceFile::new("case.scala", OPEN_FORMAL), &[], false, false);
+    let message = "No given instance of type Conversion[qq.UC, P] was found for parameter conv of method tw in \
+                   object M\\n\\nwhere:    P is a type variable with constraint <: Product\\n";
+    assert!(actual.contains("#Boolean:\"false\""), "{}", actual.lines().next().unwrap_or_default());
+    assert!(actual.contains(message), "{actual}");
+}
+
 #[test]
 fn local_givens_in_inline_searches() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
