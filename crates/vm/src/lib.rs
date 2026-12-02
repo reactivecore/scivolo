@@ -135,7 +135,7 @@ impl Vm {
             classes: Classes::default(),
             rtti: rtti::Rtti::default(),
             gc_classes: gcinfo::GcClasses::default(),
-            funcs: Funcs::default(),
+            funcs: Funcs::from_env(),
             modules: FxHashMap::default(),
             strings: FxHashMap::default(),
             thread,
@@ -154,9 +154,6 @@ impl Vm {
             restored: None,
             output: Vec::new(),
         };
-        vm.funcs.trace = std::env::var_os("SCIVOLO_TRACE").is_some();
-        vm.funcs.no_inline = std::env::var_os("SCIVOLO_NO_INLINE").is_some();
-        vm.funcs.profile.on = std::env::var_os("SCIVOLO_PROFILE").is_some();
         vm.start_threads(bounds);
         let ptr: *mut Vm = &mut vm;
         let running = vm.callbacks.enter(ptr);

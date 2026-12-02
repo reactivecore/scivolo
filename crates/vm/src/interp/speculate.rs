@@ -1,7 +1,7 @@
-//! Guarded inlining of virtual calls. After `TIER_UP` calls a method is lowered again, and each
-//! virtual call whose site has resolved to a method is split: a direct call of that method,
-//! which the inliner may then inline, taken when the receiver's method is that one, and the
-//! virtual call otherwise.
+//! Guarded inlining of virtual calls. After `Funcs::tier_up_after` calls a method is lowered
+//! again, and each virtual call whose site has resolved to a method is split: a direct call of
+//! that method, which the inliner may then inline, taken when the receiver's method is that one,
+//! and the virtual call otherwise.
 
 use super::code::{Code, Instr};
 use super::inline::max_local;
@@ -11,9 +11,6 @@ use nir::{Body, Comp, Defn, DefnKind, GlobalId, Inst, Local, Next, Op, Param, Ty
 use rustc_hash::FxHashMap;
 use std::rc::Rc;
 
-/// Calls of a method before it is lowered again with its call sites' targets.
-pub const TIER_UP: u32 = 1000;
-
 impl Vm {
     /// Lowers `f` again, with inlining and its virtual call sites' targets.
     pub fn tier_up(&mut self, f: FuncId) {
@@ -22,7 +19,7 @@ impl Vm {
         let defn = self.speculated(&code);
         let (defn, inlined) = self.inline(defn);
         let mut new = self.lower_code(defn);
-        new.calls.set(TIER_UP + 1);
+        new.calls.set(u32::MAX);
         new.tier = 1;
         new.inlined = inlined;
         if let Func::Nir { code: slot, retired, .. } = &mut self.funcs.all[f as usize] {
