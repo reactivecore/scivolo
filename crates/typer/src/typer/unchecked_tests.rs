@@ -4,6 +4,7 @@
 
 use super::irrefutable::UNCHECKED;
 use super::{Pt, Typer};
+use crate::tpd::TNodeId;
 use std::borrow::Cow;
 use syntax::ast::Span;
 use syntax::diag::{Message, MessageId};
@@ -18,10 +19,11 @@ impl Typer<'_> {
     /// Warns at `span`, as dotty's unchecked warning, about testing a value of type `pt` for
     /// `tpe` that refers to an abstract type, is a refinement or has type arguments the value's
     /// type does not determine (`case v: List[T]` on `Any`), unless `pt` conforms or is
-    /// `@unchecked`; pattern-bound and `@unchecked` arguments count as determined.
+    /// `@unchecked`, also as the selector of the match whose case's pattern this is;
+    /// pattern-bound and `@unchecked` arguments count as determined.
     pub fn warn_unchecked_type_test(&mut self, pt: Pt, tpe: TypeId, span: Span) {
         let Pt::Type(p) = pt else { return };
-        if self.is_unchecked(p) {
+        if self.is_unchecked(p) || self.unchecked_selector == Some(p) {
             return;
         }
         let x = self.u.widen(p);
@@ -119,6 +121,14 @@ impl Typer<'_> {
     fn is_array(&mut self, tycon: TypeId) -> bool {
         let array = self.defn.array(self.u).ok();
         array.is_some() && self.u.sym_of(tycon) == array
+    }
+
+    /// Whether match selector `sel` is annotated `@unchecked`, its type or the type it widens to
+    /// (dotty's `checkTypePattern` testing `widenTermRefExpr`).
+    pub fn is_unchecked_selector(&mut self, sel: TNodeId) -> bool {
+        let tpe = self.tpd.tpe(sel);
+        let widened = self.u.widen(tpe);
+        self.is_unchecked(tpe) || self.is_unchecked(widened)
     }
 
     /// Whether `p` is annotated `@unchecked`, which dotty's `replaceP` makes a wildcard.

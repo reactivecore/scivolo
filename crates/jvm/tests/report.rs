@@ -154,14 +154,15 @@ fn reports_unchecked_type_tests_unless_unchecked() {
 }
 
 /// Type tests whose type arguments the value's type does not determine warn as dotty's do; those
-/// it determines, and pattern-bound arguments, do not.
+/// it determines, pattern-bound arguments and the cases of an `@unchecked` selector do not.
 #[test]
 fn reports_unchecked_type_arguments() {
     let tests = "object U:\n  def c[T, V](x: Any) = x match\n    case v: (T @unchecked, V) => 1\n    \
                  case _ => 0\n  def g[T](x: Any) = x match\n    case v: List[T] => 1\n    case _ => 0\n  \
                  def h[T](x: Option[T]) = x match\n    case v: Some[T] => 1\n    case _ => 0\n  \
                  def k(x: Any) = x match\n    case v: List[t] => 1\n    case v: Option[?] => 2\n    \
-                 case _ => 0\n";
+                 case _ => 0\n  def u[K](xs: IterableOnce[K]) = (xs: @unchecked) match\n    \
+                 case hs: scala.collection.mutable.HashSet[K] => 1\n    case _ => 0\n";
     let (run, records, _, _) = report("uncheckedargs", &[], &[("U.scala", tests)]);
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
     let problems: Vec<[&str; 3]> = (records.iter().filter(|r| r[0] == "problem"))

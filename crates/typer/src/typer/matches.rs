@@ -130,7 +130,10 @@ impl Typer<'_> {
         let cctx = Ctx { level, mode: ctx.mode.without(Mode::INLINE_CASE), ..ctx };
         let first = self.gadt.bound.len();
         let gadt_mark = self.u.gadt().mark();
+        let unchecked = sel.is_some_and(|s| self.is_unchecked_selector(s));
+        let outer = std::mem::replace(&mut self.unchecked_selector, unchecked.then_some(selector));
         let pat = self.typed(pat, Pt::Type(selector), cctx.with_mode(ctx.mode.with(Mode::PATTERN)));
+        self.unchecked_selector = outer;
         if self.u.gadt().is_inexact() {
             return self
                 .unsupported(id, "GADT parameter inside a union or intersection bound made equal to a type");
