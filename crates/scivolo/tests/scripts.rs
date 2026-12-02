@@ -243,3 +243,46 @@ fn an_endless_wait_ends_the_run_as_a_deadlock() {
     assert!(r.stderr.ends_with("scivolo: deadlock: every thread waits forever\n"), "{}", r.stderr);
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_static_call_javalib_lacks_is_refused_before_main() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    if !typer::dump::library_jars(&root.join("ref/libs"))[0].exists() && std::env::var_os("CI").is_none() {
+        eprintln!("skipped: the library jars are not in ref/libs");
+        return;
+    }
+    let dir = scratch("missing-member");
+    let text =
+        "@main def r03(): Unit =\n  println(\"before\")\n  println(Character.getNumericValue('\u{2167}'))\n";
+    std::fs::write(dir.join("r03.scala"), text).unwrap();
+    let r = scivolo(&dir, "r03.scala", "strict");
+    assert!(!r.out.status.success());
+    assert_eq!(r.stdout, "");
+    assert!(r.stderr.contains("getNumericValue"), "{}", r.stderr);
+
+    let untaken = "import scala.scalanative.meta.LinktimeInfo
+@main def windows(): Unit =
+  if LinktimeInfo.isWindows then println(Character.getNumericValue('x'))
+  println(\"ok\")
+";
+    std::fs::write(dir.join("windows.scala"), untaken).unwrap();
+    let r = scivolo(&dir, "windows.scala", "strict");
+    assert_eq!(r.stdout, "ok\n", "{}", r.stderr);
+
+    let order = "import scala.annotation.static
+class A
+object A:
+  @static val a = { println(\"A\"); 1 }
+class B
+object B:
+  @static val b = { println(\"B\"); 2 }
+object order:
+  def main(args: Array[String]): Unit =
+    println(\"start\")
+    println(B.b + A.a)
+";
+    std::fs::write(dir.join("order.scala"), order).unwrap();
+    let r = scivolo(&dir, "order.scala", "strict");
+    assert_eq!(r.stdout, "A\nB\nstart\n3\n", "{}", r.stderr);
+    std::fs::remove_dir_all(&dir).unwrap();
+}

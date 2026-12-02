@@ -16,6 +16,7 @@ mod rtti;
 mod session;
 mod snapshot;
 mod stack;
+mod static_calls;
 mod threads;
 mod throwable;
 mod world;
