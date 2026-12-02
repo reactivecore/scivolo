@@ -275,3 +275,4 @@ outertypetests
 ctorlambdas
 anonlocalobj
 inlinedformaps
+namedpfpatterns
