@@ -157,17 +157,13 @@ impl Typer<'_> {
             let dependent_clause = param_dependent.then_some(clause);
             self.typed_aligned_args(call, args, (&all_params, &formals), dependent_clause, ctx)
         });
-        let defaulted = aligned.as_ref().is_some_and(|a| a.contains(&None));
         let (f, mut typed_args, lifted) = match aligned_args {
-            _ if !outer.is_empty() && aligned.is_some() && !defaulted => {
-                return self.unsupported(id, "named arguments after a lifted call");
-            }
             Some(Err(what)) => return self.unsupported(id, what),
             Some(Ok(parts)) => parts,
             None => (f, Vec::new(), Vec::new()),
         };
         let (outer, lifted) =
-            if defaulted { (Vec::new(), [outer, lifted].concat()) } else { (outer, lifted) };
+            if aligned.is_some() { (Vec::new(), [outer, lifted].concat()) } else { (outer, lifted) };
         let plain = lifted.is_empty() && repeated.is_none();
         let lifted_result = (!lifted.is_empty()).then(|| self.lifted_result(f, meth));
         let result = match lifted_result {
