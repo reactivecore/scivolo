@@ -704,6 +704,21 @@ fn static_forwarders_in_name_order() {
     assert_eq!(methods, expected, "{text}");
 }
 
+/// A bridge comes before the methods of the closures lifted into its class, as in dotty.
+#[test]
+fn bridges_before_lifted_closures() {
+    let out = compile("bridgeorder");
+    let Some(text) = javap(&out, "bridgeorder.ListFragable") else { return };
+    let methods: Vec<&str> = text.lines().filter(|l| l.contains("frags") && l.ends_with(");")).map(str::trim).collect();
+    let expected = [
+        "public scala.collection.immutable.List<java.lang.String> frags(scala.collection.immutable.List<java.lang.Object>);",
+        "public scala.collection.immutable.List frags(java.lang.Object);",
+        "private static final scala.collection.IterableOnce frags$$anonfun$1(int);",
+        "private static scala.collection.IterableOnce frags$$anonfun$adapted$1(java.lang.Object);",
+    ];
+    assert_eq!(methods, expected, "{text}");
+}
+
 /// The inline accessors of an assignment come in dotty's order: the getter of its variable, those
 /// of its value, then the setter.
 #[test]
