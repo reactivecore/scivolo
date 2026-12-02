@@ -207,6 +207,27 @@ const LOCAL_GIVENS: &[(&str, &[&str])] = &[
     ),
 ];
 
+/// A unit typed before the one of `typeChecks`: an implicit that supplies `OWr[Int]` in an object
+/// outside the implicit scope, which dotty's message suggests to import.
+const SUGGESTED: &str = "package sg\ntrait Wr[A]; trait OWr[A] extends Wr[A]; trait OFr[A] extends OWr[A]\n\
+    object Wr { given Wr[Int] = null }\n\
+    object OFr { implicit def fromWr[T](implicit w: Wr[T]): OFr[T] = null }\n";
+
+#[test]
+fn type_checks_with_a_suggested_import() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if jars.iter().any(|j| !j.exists()) {
+        return;
+    }
+    let mut u = Universe::open(&jars).expect("the library");
+    dump(&mut u, &SourceFile::new("sg.scala", SUGGESTED), &[], false, false);
+    let text = "import sg.*\nobject O { def f[T](t: T)(implicit w: OWr[T]): Int = 1; \
+                def g = scala.compiletime.testing.typeChecks(\"f(1)\") }\n";
+    let actual = dump(&mut u, &SourceFile::new("case.scala", text), &[], false, false);
+    assert!(actual.contains("#Boolean:\"false\""), "{}", actual.lines().next().unwrap_or_default());
+}
+
 #[test]
 fn local_givens_in_inline_searches() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));

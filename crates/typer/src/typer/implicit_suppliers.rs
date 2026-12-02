@@ -32,6 +32,9 @@ pub struct Suppliers {
     /// Whether an implicit value of the context may be converted to the type, which dotty's
     /// message notes.
     pub convertible: bool,
+    /// Whether an implicit of an object dotty's import suggestions search, which its message
+    /// names, may supply the type.
+    pub suggested: bool,
 }
 
 impl Typer<'_> {
@@ -39,7 +42,6 @@ impl Typer<'_> {
     /// `formal` that may supply `formal`, of class `c`: those not of a class unrelated to `c`, of
     /// another monomorphic type, of type arguments no instantiation fits, or a conversion where
     /// `c` is a concrete class; and whether an implicit of `ctx` may be converted to `formal`.
-    /// `None` where an implicit of an object dotty's import suggestions search may supply it.
     pub fn suppliers(&mut self, formal: TypeId, c: SymbolId, ctx: Ctx) -> Option<Suppliers> {
         let implicit = |t: &mut Self, s: SymbolId| {
             let sym = t.u.symbol(s);
@@ -51,11 +53,9 @@ impl Typer<'_> {
         let scope = self.implicit_scope(formal).ok()?;
         let visible: Vec<SymbolId> = visible.into_iter().flatten().map(|c| c.sym).collect();
         let seen: Vec<SymbolId> = visible.iter().copied().chain(scope.into_iter().map(|c| c.sym)).collect();
-        if self.any_root_member(ctx, |t, d| {
+        let suggested = self.any_root_member(ctx, |t, d| {
             !seen.contains(&d) && implicit(t, d) && !t.cannot_supply(d, c, formal, true)
-        }) {
-            return None;
-        }
+        });
         let (mut found, mut bounded) = (Vec::new(), Vec::new());
         for s in seen.iter().copied().chain(unit.into_iter().filter(|s| !seen.contains(s))) {
             if found.iter().any(|&(o, _)| o == s) || bounded.contains(&s) {
@@ -68,7 +68,7 @@ impl Typer<'_> {
             }
         }
         let convertible = visible.into_iter().any(|s| self.convertible(s, formal, ctx));
-        Some(Suppliers { found, bounded, convertible })
+        Some(Suppliers { found, bounded, convertible, suggested })
     }
 
     /// Whether implicit value `s` of the context, not a conversion nor `$conforms`, may be
