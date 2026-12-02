@@ -768,3 +768,16 @@ fn inline_accessors_of_an_assignment_in_dotty_order() {
     ];
     assert_eq!(accessors, expected, "{text}");
 }
+
+/// Line marks as dotty writes them: an inlined self reference on the call's line, an object's
+/// `<clinit>` on the line its parents end, and a closure's `this` on its method's line.
+#[test]
+fn outer_references_and_object_inits_on_dotty_lines() {
+    let out = compile("outerlines");
+    let Some(shown) = javap_verbose(&out, "outerlines.Shown") else { return };
+    assert_eq!(member_lines(&shown, "java.lang.String shown()"), ["line 15: 0", "line 15: 5"], "{shown}");
+    let Some(crash) = javap_verbose(&out, "outerlines.Crash$") else { return };
+    assert_eq!(member_lines(&crash, "static {}"), ["line 22: 0"], "{crash}");
+    let Some(wide) = javap_verbose(&out, "outerlines.Wide$") else { return };
+    assert_eq!(member_lines(&wide, "static {}"), ["line 26: 0", "line 26: 10"], "{wide}");
+}
