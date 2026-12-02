@@ -168,11 +168,15 @@ impl Inlining<'_> {
         if !self.outer_implicits.is_empty() {
             return Err((span, "no implicit argument"));
         }
+        if self.reported {
+            return Err((span, "a second error in one inline expansion"));
+        }
         let reported_at = if self.depth == 0 { span } else { self.outermost_span };
         let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
         if !self.host.missing_summoned(lent, pt, (reported_at, span), ctx) {
             return Err((span, "no implicit argument"));
         }
+        self.reported = true;
         let name = TName { name: self.names.intern(nme::ERROR), is_type: false };
         let tpe = self.u.intern_type(Type::Error);
         Ok(self.tpd.node(T::Ident { name }, span, Some(tpe), None))

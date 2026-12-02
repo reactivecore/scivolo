@@ -36,6 +36,15 @@ const CASES: &[(&str, &str)] = &[
          object S { val h = { def q: Any = M.R; Z } }",
         "cyclic reference",
     ),
+    (
+        "object O { inline def two[A, B]: Show[B] = { summonInline[Show[A]]; summonInline[Show[B]] }; \
+         def g = two[Boolean, Long] }",
+        "a second error in one inline expansion",
+    ),
+    (
+        "object O { inline def two: Int = { error(\"one\"); error(\"two\") }; def g = two }",
+        "a second error in one inline expansion",
+    ),
 ];
 
 /// Calls of `typeChecks` whose code an attempt undone in it refused, with their answers.

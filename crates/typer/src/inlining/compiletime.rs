@@ -185,6 +185,9 @@ impl Inlining<'_> {
         let Some(C::String(text)) = self.constant_of_type(tpe) else {
             return Err((self.tpd.span(*msg), "compiletime.error with a message that is not a literal"));
         };
+        if std::mem::replace(&mut self.reported, true) {
+            return Err((self.tpd.span(call), "a second error in one inline expansion"));
+        }
         let text = String::from_utf16_lossy(&text);
         self.error(self.outermost_span, text);
         Ok(())
