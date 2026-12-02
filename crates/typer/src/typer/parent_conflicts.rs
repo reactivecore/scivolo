@@ -13,12 +13,6 @@ use syntax::diag::{Message, MessageId};
 use tasty::tags::{ABSTRACT, CASE, CONTRAVARIANT, COVARIANT, PARAMsetter, PRIVATE};
 use tasty::{Kind, SymbolId, Type};
 
-/// The full name of `Any`, which a universal trait extends.
-const ANY: &str = "scala.Any";
-
-/// The Java interfaces Scala treats as universal traits.
-const UNIVERSAL_JAVA_TRAITS: [&str; 2] = ["java.io.Serializable", "java.lang.Comparable"];
-
 /// dotty's `IllegalParameterInitID`.
 const ILLEGAL_PARAMETER_INIT: u16 = 146;
 
@@ -32,9 +26,9 @@ impl Typer<'_> {
             let Some(tpe) = self.tpd.get(p).tpe else { continue };
             let Some(trait_) = self.u.class_symbol(tpe).filter(|&s| self.u.is_trait(s)) else { continue };
             let Some(psuper) = self.superclass(trait_) else { continue };
-            let java_universal = self.u.full_name(csuper) == ANY
-                && UNIVERSAL_JAVA_TRAITS.contains(&self.u.full_name(trait_).as_str());
-            if self.u.derives_from(csuper, psuper) || java_universal {
+            if self.u.derives_from(csuper, psuper)
+                || csuper == self.defn.any && self.is_universal_java_trait(trait_)
+            {
                 continue;
             }
             let (c, t, s) = (self.shown_class(csuper), self.shown_class(trait_), self.shown_class(psuper));
@@ -120,7 +114,9 @@ impl Typer<'_> {
                 else {
                     continue;
                 };
-                if self.u.is_subtype(arg_tpe, param_tpe) || self.names_params(param_tpe, &params) {
+                let (arg_elem, param_elem) = (self.repeated_elem(arg_tpe), self.repeated_elem(param_tpe));
+                let (a, p) = arg_elem.zip(param_elem).unwrap_or((arg_tpe, param_tpe));
+                if self.u.is_subtype(a, p) || self.names_params(param_tpe, &params) {
                     continue;
                 }
                 let name = self.u.symbol(param).name.clone();
@@ -140,6 +136,14 @@ impl Typer<'_> {
     fn superclass(&mut self, cls: SymbolId) -> Option<SymbolId> {
         let first = self.u.parents(cls).first().copied()?;
         self.u.class_symbol(first).filter(|&c| !self.u.is_trait(c))
+    }
+
+    /// Whether trait `t` is `java.io.Serializable` or `java.lang.Comparable`, which a universal
+    /// trait may extend.
+    fn is_universal_java_trait(&mut self, t: SymbolId) -> bool {
+        let serializable = self.defn.java_serializable(self.u).ok();
+        let comparable = self.defn.comparable(self.u).ok();
+        Some(t) == serializable || Some(t) == comparable
     }
 
     /// The value parameters of class `t` as its fields, in order (dotty's `paramGetters`).
