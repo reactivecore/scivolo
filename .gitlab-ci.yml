@@ -328,7 +328,8 @@ lib:linux:
       fi
 
 # The JVM, Scala.js and native executable backends against their baselines in tests/conformance
-# (recorded on macOS arm64). dotty's output is cached by the hash of the programs' sources.
+# (recorded on macOS arm64), and scivolo-jvm's output on 1, 2 and 8 threads. dotty's output is
+# cached by the hash of the programs' sources.
 .conformance:
   stage: test
   interruptible: true
@@ -361,6 +362,7 @@ conformance:linux:
   script:
     - java -version && node --version && scala-cli version --cli-version && nproc
     - just conformance programs-jvm programs-js aot-src-all
+    - just par-check
 
 # The class files: on main, and on demand.
 conformance-classes:linux:

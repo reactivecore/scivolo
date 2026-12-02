@@ -32,13 +32,18 @@ fn programs_lower_as_scala_native_compiles_them() {
         .map(|e| e.unwrap())
         .filter(|e| e.file_type().unwrap().is_dir())
         .map(|e| e.file_name().into_string().unwrap())
-        .filter(|p| !denied.contains(&p.as_str()))
         .collect();
     let failures = Mutex::new(Vec::new());
 
     in_parallel(&programs, |program| {
-        if let Err(e) = lowers_as_scala_native(&jars, &dir.join(program), program) {
-            failures.lock().unwrap().push(format!("{program}: {e}"));
+        let left_out = denied.contains(&program.as_str());
+        match lowers_as_scala_native(&jars, &dir.join(program), program) {
+            Err(e) if !left_out => failures.lock().unwrap().push(format!("{program}: {e}")),
+            Ok(()) if left_out => {
+                let passes = format!("{program}: passes, but not-lowered.txt leaves it out of `nir`");
+                failures.lock().unwrap().push(passes);
+            }
+            _ => {}
         }
     });
 

@@ -28,29 +28,44 @@ const JVM_PROGRAMS: [(&str, &str); 13] = [
 #[test]
 fn lowered_programs_print_what_scala_native_prints() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/programs");
-    let programs = discovered_programs(&dir);
-    let programs: Vec<(&str, &str)> = programs.iter().map(|p| (p.as_str(), p.as_str())).collect();
-    prints_the_checks(&dir, "lowered-cache", &programs);
+    let (programs, _) = discovered_programs(&dir);
+    prints_the_checks(&dir, "lowered-cache", &with_their_own_name(&programs));
 }
 
-/// Lists the programs in `dir` but those `not-lowered.txt` leaves out of `run`.
-fn discovered_programs(dir: &Path) -> Vec<String> {
+#[test]
+fn programs_left_out_of_run_fail() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/programs");
+    let (_, denied) = discovered_programs(&dir);
+    let Some(failures) = failures(&dir, "denied-cache", &with_their_own_name(&denied)) else { return };
+    let passed: Vec<&String> =
+        denied.iter().filter(|p| !failures.iter().any(|f| f.starts_with(&format!("{p}: ")))).collect();
+    assert!(passed.is_empty(), "not-lowered.txt leaves out of `run` what passes: {passed:?}");
+}
+
+fn with_their_own_name(programs: &[String]) -> Vec<(&str, &str)> {
+    programs.iter().map(|p| (p.as_str(), p.as_str())).collect()
+}
+
+/// Lists the programs in `dir` but those `not-lowered.txt` leaves out of `run`, and the latter.
+fn discovered_programs(dir: &Path) -> (Vec<String>, Vec<String>) {
     let entries = std::fs::read_dir(dir).unwrap().map(|e| e.unwrap());
     let mut programs: Vec<String> = entries
         .filter(|e| e.file_type().unwrap().is_dir())
         .map(|e| e.file_name().into_string().unwrap())
         .collect();
-    let denied = std::fs::read_to_string(dir.join("not-lowered.txt")).unwrap();
-    for line in denied.lines().filter(|l| !l.starts_with('#')) {
+    let lines = std::fs::read_to_string(dir.join("not-lowered.txt")).unwrap();
+    let mut denied = Vec::new();
+    for line in lines.lines().filter(|l| !l.starts_with('#')) {
         let [check, program, _reason] =
             line.splitn(3, ' ').collect::<Vec<_>>().try_into().expect("a check, a program and a reason");
         assert!(programs.iter().any(|p| p == program), "not-lowered.txt: no program {program}");
         assert!(["run", "nir"].contains(&check), "not-lowered.txt: no check {check}");
         if check == "run" {
             programs.retain(|p| p != program);
+            denied.push(program.to_string());
         }
     }
-    programs
+    (programs, denied)
 }
 
 #[test]
@@ -69,14 +84,21 @@ fn allocations_in_a_safe_zone_go_to_the_zone() {
     );
 }
 
-/// Runs each of `programs`, its name and main class, from `dir`/`<name>/<name>.scala` and compares
-/// its output with `<name>.check` beside it; the compiled scripts go to `cache`.
+/// Requires no `failures` of `programs`.
 fn prints_the_checks(dir: &Path, cache: &str, programs: &[(&str, &str)]) {
+    let failures = failures(dir, cache, programs).unwrap_or_default();
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// Runs each of `programs`, its name and main class, from `dir`/`<name>/<name>.scala` and compares
+/// its output with `<name>.check` beside it; the compiled scripts go to `cache`. Returns a line
+/// `<name>: …` for each that fails, or None without the library jars.
+fn failures(dir: &Path, cache: &str, programs: &[(&str, &str)]) -> Option<Vec<String>> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let libs = root.join("ref/libs");
     if !typer::dump::library_jars(&libs)[0].exists() && std::env::var_os("CI").is_none() {
         eprintln!("skipped: the library jars are not in ref/libs");
-        return;
+        return None;
     }
     let cache = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(cache);
     let _ = std::fs::remove_dir_all(cache.join("scripts"));
@@ -106,8 +128,7 @@ fn prints_the_checks(dir: &Path, cache: &str, programs: &[(&str, &str)]) {
     });
     libimage::cache::share_images(&cache, &images);
 
-    let failures = failures.into_inner().unwrap();
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    Some(failures.into_inner().unwrap())
 }
 
 /// Runs `check` on each of `items`, on as many threads as there are cores.

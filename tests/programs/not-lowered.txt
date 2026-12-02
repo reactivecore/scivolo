@@ -1,5 +1,5 @@
 # The programs left out of a check of the Rust frontend, each line a check, a program and the reason:
-# run (crates/scivolo/tests/lowered.rs) or nir (crates/lower/tests/oracle.rs).
+# run (crates/scivolo/tests/lowered.rs) or nir (crates/lower/tests/oracle.rs). It must fail there.
 run resources its resource files are not on the classpath of a script
 nir overflow has a macro call (stackalloc), which needs a VM
 nir aliasextractors #595
