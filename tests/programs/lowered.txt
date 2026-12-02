@@ -274,3 +274,4 @@ fieldvarhandles
 outertypetests
 ctorlambdas
 anonlocalobj
+inlinedformaps

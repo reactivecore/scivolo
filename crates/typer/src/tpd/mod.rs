@@ -198,10 +198,16 @@ impl Tpd {
         self.spliced_in_call.contains(&id)
     }
 
-    /// Gives `copy` the marks of tree `t`: back-quoted, synthetic unit, spliced in the call, and
-    /// its path type if `copy` has `t`'s type.
+    /// Gives `copy` the marks of tree `t`: trailing map, back-quoted, synthetic unit, spliced in
+    /// the call, and its path type if `copy` has `t`'s type.
     pub fn copy_marks(&mut self, t: TNodeId, copy: TNodeId) {
-        for marked in [&mut self.backquoted, &mut self.synthetic_units, &mut self.spliced_in_call] {
+        let marks = [
+            &mut self.trailing_maps,
+            &mut self.backquoted,
+            &mut self.synthetic_units,
+            &mut self.spliced_in_call,
+        ];
+        for marked in marks {
             if marked.contains(&t) {
                 marked.insert(copy);
             }
