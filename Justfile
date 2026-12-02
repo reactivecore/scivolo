@@ -905,8 +905,8 @@ jvm-inspect file: (jvm-build file)
     scala-cli run --server=false --quiet --workspace tmp/jvm/inspect scripts/tasty-inspect.scala -- \
         $(find tmp/jvm/$(basename {{ file }} .scala)/out -name '*.tasty' | sort)
 
-# Compare the TASTy files of jvm-build with jvm-fixture's through dotty's TastyPrinter; fails on a
-# difference.
+# Compare the TASTy files of jvm-build with jvm-fixture's by meaning (ADR 0153), printing a diff by
+# dotty's TastyPrinter of those that differ; fails on a difference.
 jvm-tasty file: (jvm-fixture file) (jvm-build file)
     python3 scripts/jvm-tasty.py tmp/jvm/$(basename {{ file }} .scala)/ref tmp/jvm/$(basename {{ file }} .scala)/out
 

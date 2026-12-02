@@ -11,30 +11,29 @@ file's path with `%` for `/`), and compares each TASTy file with the oracle's as
 scripts/jvm-tasty.py does. Each NIR file written is compared with the one lib-compile wrote, if
 there, to show that pickling leaves the NIR alone.
 
-Writes under tmp/lib/MODULE: tasty.tsv (TASTy file, same|differ|ours-only|oracle-only),
-tasty-diffs/ (a unified diff per differing file), tasty-groups.txt (differing files by their first
-differing line, numbers replaced by N, or `sharing only` where the trees with each SHAREDtype
-expanded and the attributes are the same), unpickled.txt (why the classes of a file have no TASTy);
-prints one summary line.
+Writes under tmp/lib/MODULE: tasty.tsv (TASTy file, same|differ|ours-only|oracle-only, the number of
+trees only one side shares or the first difference), tasty-diffs/ (the differences and a unified
+diff of the printouts per differing file), tasty-groups.txt (differing files by their first
+difference, numbers replaced by N), unpickled.txt (why the classes of a file have no TASTy); prints
+one summary line.
 """
 import collections
 import concurrent.futures
-import difflib
 import importlib
+import os
+import re
 import shutil
 import subprocess
 import sys
 import zipfile
 
 import native_modules as lib
-import tasty_printout
+import tasty_compare
 
 lib_compile = importlib.import_module("lib-compile")
 jvm_tasty = importlib.import_module("jvm-tasty")
 
 PICKLE = "--pickle"
-SHARING_ONLY = "sharing only"
-PRINTED_PER_RUN = 400
 
 
 def unit_dir(module, shown):
@@ -108,28 +107,22 @@ def compare(module, ours):
     own = {p for p in own if p.startswith(prefix) and (module != "scalalib" or not lib.scalalib_sources.specialized(p))}
     rows = [[p, "oracle-only", ""] for p in sorted(own - ours.keys())]
     rows += [[p, "ours-only", ""] for p in sorted(ours.keys() - own)]
-    both = sorted(own & ours.keys())
-    for start in range(0, len(both), PRINTED_PER_RUN):
-        names = both[start:start + PRINTED_PER_RUN]
-        shutil.rmtree(jvm_tasty.COPIES, ignore_errors=True)
-        cuts = [[] for _ in range(2 * len(names))]
-        copies = [jvm_tasty.printable(theirs, n, "scalac", cuts[i]) for i, n in enumerate(names)]
-        copies += [jvm_tasty.printable(ours[n], n, "ours", cuts[i + len(names)]) for i, n in enumerate(names)]
-        printed = jvm_tasty.shown(copies)
-        for i, name in enumerate(names):
-            left, right = printed[i], printed[i + len(names)]
-            diff = list(difflib.unified_diff(left, right, f"oracle/{name}", f"ours/{name}", lineterm=""))
-            if cuts[i] != cuts[i + len(names)]:
-                diff += ["cut constants differ"]
-            if not diff:
-                rows.append([name, "same", ""])
-                continue
-            path = diffs / f"{name}.diff"
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text("\n".join(diff) + "\n")
-            shared = cuts[i] == cuts[i + len(names)] and tasty_printout.sharing_only(left, right)
-            rows.append([name, "differ", SHARING_ONLY if shared else tasty_printout.first_change(left, right)])
+    both = {p: (theirs / p, ours[p] / p) for p in sorted(own & ours.keys())}
+    roots = [f"{os.getcwd()}/"]
+    results = {p: tasty_compare.compare(left.read_bytes(), right.read_bytes(), roots) for p, (left, right) in both.items()}
+    rows += [[p, "same", str(r.sharing or "")] for p, r in results.items() if not r.differences]
+    differing = {p: both[p] for p, r in results.items() if r.differences}
+    for p, diff in jvm_tasty.diffs(differing).items():
+        path = diffs / f"{p}.diff"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("\n".join(results[p].differences + diff) + "\n")
+        rows.append([p, "differ", group(results[p].differences[0])])
     return sorted(rows)
+
+
+def group(difference):
+    """Difference `difference` without the path to its tree, its numbers replaced by N."""
+    return re.sub(r"\d+", "N", difference.split(": ", 1)[1])
 
 
 def main(module, filter_):
@@ -154,7 +147,8 @@ def main(module, filter_):
     (work / "unpickled.txt").write_text("".join(f"{l}\n" for l in unpickled))
     states = collections.Counter(r[1] for r in rows)
     units = collections.Counter(s for _, s, _ in done)
-    print(f"{module}: tasty {states['same']} same, {states['differ']} differ ({groups[SHARING_ONLY]} in sharing only), "
+    shared = [int(r[2]) for r in rows if r[1] == "same" and r[2]]
+    print(f"{module}: tasty {states['same']} same ({len(shared)} with {sum(shared)} trees shared differently), {states['differ']} differ, "
           f"{states['ours-only']} ours-only, "
           f"{states['oracle-only']} oracle-only; {len(unpickled)} files unpickled; units {units['ok']} ok, "
           f"{units['refused']} refused, {units['timeout']} timeout; {len(changed)} NIR files changed by pickling")
