@@ -18,23 +18,13 @@ const NOT_TRANSITIVE_IN_DOTC: [&str; 4] = [
     "scala.*:[scala.Int, scala.*:[java.lang.String, scala.EmptyTuple]] <: scala.Product & java.io.Serializable ",
 ];
 
-/// #608: an intersection of arrays that is not below its parts, where it is in dotc.
+/// An intersection of arrays that is not below its parts at typer time, as in dotc, where only a
+/// bound check (after typing) captures the wildcard.
 const ARRAYS_NOT_BELOW_PARTS: [&str; 4] = [
     "scala.Array[scala.Int] & scala.Array[? <: java.lang.Object]: not is below its left part",
     "scala.Array[scala.Int] & scala.Array[? <: java.lang.Object]: not commutes",
     "scala.Array[? <: java.lang.Object] & scala.Array[scala.Int]: not is below its right part",
     "scala.Array[? <: java.lang.Object] & scala.Array[scala.Int]: not commutes",
-];
-
-/// #609: refined and opaque types without base classes, which have those of their upper bound in
-/// dotc.
-const NO_BASE_CLASSES: [&str; 6] = [
-    "scala.IArray[scala.Int] in ",
-    "scala.IArray[scala.Any] in ",
-    "oracle.HasX in ",
-    "oracle.HasF in ",
-    "oracle.HasFString in ",
-    "oracle.BoxInt in ",
 ];
 
 /// A type of the fixture under its name there.
@@ -234,5 +224,5 @@ fn base_types_exist_for_base_classes_only_and_are_supertypes() {
             }
         }
     }
-    assert_only(&wrong, &NO_BASE_CLASSES);
+    assert_none(&wrong);
 }
