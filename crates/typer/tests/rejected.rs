@@ -2999,7 +2999,8 @@ fn unreachable_case_errors_are_at_the_outermost_bind() {
             Err(Fallback::Errors(d)) => d,
             Err(Fallback::Unsupported { what, .. }) => panic!("unsupported {what} in {text}"),
         };
-        let starts: Vec<u32> = diags.items.iter().map(|d| d.start).collect();
+        let errors = diags.items.iter().filter(|d| d.level == syntax::diag::Level::Error);
+        let starts: Vec<u32> = errors.map(|d| d.start).collect();
         assert_eq!(starts, [text.find("k @").unwrap() as u32], "{text}");
     }
 }
