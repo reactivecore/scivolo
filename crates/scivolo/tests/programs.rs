@@ -10,9 +10,6 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 /// What `scivolo` reports when the Scala Native libraries are missing.
 const MISSING_LIBRARIES: &str = "or the Coursier cache";
 
-/// The program left out of `Mode::TierUpAtOnce` (#563).
-const SCAN_DEPENDENT: &str = "staleslots";
-
 /// When the VM lowers a method again with its callees inlined.
 #[derive(Clone, Copy)]
 enum Mode {
@@ -53,12 +50,8 @@ fn root() -> PathBuf {
 }
 
 fn run_all(snapshot: Option<&Path>, mode: Mode) {
-    let excluded = |d: &Path| matches!(mode, Mode::TierUpAtOnce) && d.ends_with(SCAN_DEPENDENT);
-    let dirs: Vec<PathBuf> = std::fs::read_dir(root())
-        .unwrap()
-        .map(|e| e.unwrap().path())
-        .filter(|d| d.is_dir() && !excluded(d))
-        .collect();
+    let dirs: Vec<PathBuf> =
+        std::fs::read_dir(root()).unwrap().map(|e| e.unwrap().path()).filter(|d| d.is_dir()).collect();
     let failures = Mutex::new(Vec::new());
     in_parallel(&dirs, |dir| {
         if let Some(failure) = failure(dir, snapshot, mode) {
