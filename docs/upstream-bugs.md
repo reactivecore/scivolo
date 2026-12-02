@@ -358,8 +358,8 @@ the release binaries, run from the repository root:
     - The numeric constants but `CHARconst` carry a signed Int or LongInt; `printNat` prints a negative one wrong and
       fails on one above 31 bits as a nat (`Expected a 31-bit nat`), so a file with `1.0` or a
       case class's `hashCode` seed `0xcafebabe` (`case class P(a: Int, b: String)`) does not print.
-    - Fix: `readLongInt` for those tags. `just jvm-tasty`: prints both sides with these constants
-      cut to four bytes and compares the cut constants in full.
+    - Fix: `readLongInt` for those tags. `just jvm-tasty`: prints the files that differ with these
+      constants cut to four bytes; its comparison reads them in full.
     - **Reproduce**: `scala-cli compile --server=false --scala 3.9.0 -d out bug.scala`, then for
       `V` in `3.9.0`, `3.10.1` and `F` in `P`, `Constants`, `Negative`:
       `coursier launch org.scala-lang:scala3-compiler_3:V -M

@@ -52,6 +52,7 @@ One decision per file. A missing number is a deleted ADR; a new one takes the ne
 | [0119](0119-gadt-constraint-as-an-ordering-constraint.md) | GADT constraint | An ordering constraint the comparer narrows | |
 | [0126](0126-typer-keeps-capture-sets.md) | Capture sets kept | The typer keeps `@retains` in its types | |
 | [0151](0151-can-equal-first-success-in-declaration-order.md) | `CanEqual` searches | First success, in declaration order | |
+| [0153](0153-tasty-files-equal-by-meaning.md) | TASTy equal by meaning | Files compared by meaning, quotes byte for byte | |
 
 ## Lowering and Scala Native
 

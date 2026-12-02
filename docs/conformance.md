@@ -650,17 +650,20 @@ the end of that source sits at its end, where dotty's column runs on along the l
 of nativelib's source directories as one unit, as Scala Native's build does.
 
 `just lib-tasty MODULE` lowers the module's files as one unit, as Scala Native's build compiles
-them in one run, and compares each TASTy file with that build's. The files that differ do so
-mostly in type sharing (case 1, as in **Quote type sharing** above): dotty writes a type again
+them in one run, and compares each TASTy file with that build's by meaning (ADR 0153): trees,
+names, positions, comments and attributes with each back reference resolved; where only one side
+shares a tree is counted. All files of clib, posixlib and auxlib are the same, 182 of nativelib's
+190 and 766 of javalib's 806; the others differ in positions (#627, #547), but for `Pattern`
+(`PatternSyntaxException` of the JDK in that build, of javalib in ours) and `ClassValue` (#628).
+Sharing differs (case 1, as in **Quote type sharing** above) as dotty writes a type again
 where it is another object. A package's reference read from TASTy (the package's `termRef`), the
 qualifier of an import or a path written in the source and the package's `this` are three objects,
 all pickled `TERMREFpkg`; a reference through an import or a written path names its symbol, one
 read from TASTy or through its owner's `this` its name (`designatorFor`); an implicit-scope
 companion is reached through its class's prefix. Ours tells apart only the package's `this` from
 its reference and a reference by name from one by symbol. Both read back as the same types. Other
-differences left: an inline call's expansions share the parts of the inline body no parameter
-changes (`SHAREDterm` to the first expansion; ours copies them). javalib's and clib's files
-differ in sharing only; the checked-in `libs/javalib-tasty-0.5.13.jar` is ours (`just javalib-tasty`).
+sharing differences: an inline call's expansions share the parts of the inline body no parameter
+changes (`SHAREDterm` to the first expansion; ours copies them). The checked-in `libs/javalib-tasty-0.5.13.jar` is ours (`just javalib-tasty`).
 
 `just lib-compile scalalib` lowers each file of Scala Native's scalalib alone against Scala's
 library, its `LazyVals` replaced by Scala Native's (`scripts/scalalib_sources.py`). As in Scala
