@@ -43,9 +43,7 @@ i15474b.scala	#110 warnings as errors
 i16092.scala	#611 override
 i16407.scala	#617 paths and references
 i16876	#110 warnings as errors
-i1688.scala	#614 clashing definitions
 i17021.ext-java	#619 access
-i1708b.scala	#614 clashing definitions
 i17132.min.scala	#567 dotty's limits
 i17292.scala	#621 @experimental, @preview
 i17292b.scala	#621 @experimental, @preview
@@ -61,7 +59,6 @@ i25095.scala	#110 warnings as errors
 i25548.scala	#110 warnings as errors
 i25571.scala	#110 warnings as errors
 i25644.scala	#45 capture checking
-i3364.scala	#614 clashing definitions
 i4247.scala	#618 bounds
 i4247b.scala	#618 bounds
 i4385.scala	#567 dotty's limits
@@ -79,7 +76,6 @@ inlineAccess	#619 access
 java-trait-access	#619 access
 java-wrong-bounds	#618 bounds
 localReaches.scala	#45 capture checking
-main-functions-nameclash.scala	#614 clashing definitions
 mixed_cc	#45 capture checking
 named-tuples-2.scala	#620 unreachable case
 parent-refinement-access.scala	#611 override
