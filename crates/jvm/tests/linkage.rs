@@ -719,6 +719,22 @@ fn bridges_before_lifted_closures() {
     assert_eq!(methods, expected, "{text}");
 }
 
+/// A local class's fields for the values it captures come before the `VarHandle`s of its lazy
+/// values, as in dotty.
+#[test]
+fn captured_fields_before_lazy_handles() {
+    let out = compile("proxyorder");
+    let Some(text) = javap(&out, "proxyorder.Outer$C$1") else { return };
+    let field = |l: &&str| l.starts_with("  private") && !l.contains('(') && !l.contains('{');
+    let fields: Vec<&str> = text.lines().filter(field).map(str::trim).collect();
+    let expected = [
+        "private final int k$1;",
+        "private static final java.lang.invoke.VarHandle v$lzy1$lzyHandle;",
+        "private volatile java.lang.Object v$lzy1;",
+    ];
+    assert_eq!(fields, expected, "{text}");
+}
+
 /// The inline accessors of an assignment come in dotty's order: the getter of its variable, those
 /// of its value, then the setter.
 #[test]
