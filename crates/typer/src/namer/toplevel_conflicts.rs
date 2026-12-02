@@ -6,8 +6,8 @@
 
 use crate::typer::Typer;
 use names::nme;
-use syntax::ast::Span;
 use syntax::ast::flags as f;
+use syntax::ast::{NodeId, Span, Tree};
 use syntax::diag::{Message, MessageId};
 use tasty::{Kind, SymbolId};
 
@@ -17,6 +17,9 @@ const NO_CONSTRUCTOR_PROXY: f::FlagSet =
 
 /// dotty's `AlreadyDefinedID`.
 const ALREADY_DEFINED: u16 = 161;
+
+/// dotty's `PkgDuplicateSymbolID`.
+const PKG_DUPLICATE_SYMBOL: u16 = 33;
 
 impl Typer<'_> {
     /// Determines the name a definition or export forwarder at `span` of `name` and `kind` in
@@ -57,6 +60,49 @@ impl Typer<'_> {
         let text = self.already_defined(name, is_type, other, None);
         self.error_at(span, already_defined_message(text));
         true
+    }
+
+    /// Reports dotty's `PkgDuplicateSymbol` at the first package of package clause `pid` in
+    /// package `owner` that does not exist yet while its owner has a type of that name, as
+    /// `package id` after `trait id` in the same package (dotty's `createPackageSymbol`).
+    /// A package of the root package is not checked against the empty package's types, as
+    /// `class id` beside `package id`. Runs before the clause's packages are entered.
+    pub fn check_package_clause(&mut self, pid: NodeId, owner: SymbolId) {
+        let mut parts = Vec::new();
+        let mut at = pid;
+        while let Tree::Select { qualifier, name } = *self.ast.tree(at) {
+            parts.push((at, name.name));
+            at = qualifier;
+        }
+        let Tree::Ident { name } = *self.ast.tree(at) else { return };
+        let mut pkg = owner;
+        if self.text(name.name) == nme::ROOT_PKG {
+            pkg = self.u.root();
+        } else {
+            parts.push((at, name.name));
+        }
+        for (part, name) in parts.into_iter().rev() {
+            let text = self.text(name).to_owned();
+            let full = match pkg == self.u.root() {
+                true => text.clone(),
+                false => format!("{}.{text}", self.u.full_name(pkg)),
+            };
+            if let Some(next) = self.u.package(&full) {
+                pkg = next;
+                continue;
+            }
+            if pkg == self.u.root() {
+                return;
+            }
+            let decls = self.u.decls_named(pkg, text.as_str());
+            if let Some(existing) = decls.into_iter().find(|&d| self.u.is_type_symbol(d)) {
+                let shown = self.syms.described(self.u, existing);
+                let text = format!("Trying to define package with same name as {shown}");
+                let id = MessageId { code: PKG_DUPLICATE_SYMBOL, kind: "Naming", explained: false };
+                self.error_at(self.ast.span(part), Message { text, id: Some(id) });
+            }
+            return;
+        }
     }
 
     /// The package objects of this run in `package` but `except`.

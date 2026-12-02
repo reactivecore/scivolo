@@ -657,7 +657,7 @@ i16850.scala	refused	the typer does not support adaptation dotty may make
 i16861.scala	passed	
 i16872.scala	passed	
 i16876	accepted	
-i1688.scala	accepted	
+i1688.scala	passed	
 i16888.scala	passed	
 i16920.scala	refused	the typer does not support adaptation
 i17002.scala	refused	the lowering does not support reference to a @compileTimeOnly definition
@@ -668,7 +668,7 @@ i1706.scala	refused	the typer does not support constructor proxy
 i1707.scala	missing errors	i1707.scala:22 i1707.scala:24
 i1708.scala	refused	the typer does not support double definition
 i17089.scala	refused	the typer does not support inaccessible trait constructor
-i1708b.scala	accepted	
+i1708b.scala	passed	
 i17121.scala	refused	the typer does not support match type pattern outside the subset
 i17122.scala	passed	
 i17123.scala	refused	the typer does not support method value
@@ -1012,7 +1012,7 @@ i3246.scala	skipped	option `-source`
 i3253.scala	refused	the typer does not support implicit search through a definition being completed
 i3332.scala	refused	the typer does not support variable in an alternative
 i3348.scala	refused	the typer does not support member not found
-i3364.scala	accepted	
+i3364.scala	passed	
 i3442.scala	refused	the typer does not support member overriding nothing
 i3452.scala	refused	the typer does not support type variable instantiated to a type containing it
 i3470.scala	refused	the typer does not support no implicit argument
@@ -1484,7 +1484,7 @@ magic-offset-header-f.scala	refused	the typer does not support comparison of unr
 magic-offset-header-f_wrapper.scala	skipped	option `-Ymagic-offset-header:TEST_MARKER`
 main-annotation-by-name-param.scala	refused	the typer does not support no implicit argument
 main-functions-doubledef.scala	refused	the typer does not support double definition
-main-functions-nameclash.scala	accepted	
+main-functions-nameclash.scala	passed	
 main-functions.scala	refused	the typer does not support no implicit argument
 main-functions2.scala	refused	the typer does not support @main method with several parameter lists or type parameters
 manifest-summoning.scala	refused	the typer does not support no implicit argument
@@ -1654,7 +1654,7 @@ safeThrowsStrawman.scala	refused	the typer does not support no implicit argument
 saferExceptions.scala	refused	the typer does not support throw without a CanThrow capability
 scala-uri.scala	refused	the typer does not support implicit search too deep
 scala2-macro-compat-no-scala3-implementation.scala	refused	the typer does not support Scala 2 macro implementation
-scalaStandardRedefinition.scala	refused	the JVM backend does not support method <init>: a constructor call on an initialized object
+scalaStandardRedefinition.scala	passed	
 scala_enum_testing.scala	refused	the typer does not support no implicit argument
 scoped-quoted-expr-proto.scala	refused	the typer does not support adaptation
 sd143.scala	refused	the JVM backend does not support a super call of a Java or class method via a trait on the JVM

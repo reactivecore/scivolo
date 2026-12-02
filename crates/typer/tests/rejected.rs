@@ -3059,3 +3059,56 @@ fn context_function_parent_error_at_the_class_name() {
     let spans: Vec<_> = d.unique().iter().map(|d| (d.start, d.end)).collect();
     assert_eq!(spans, [(18, 18)]);
 }
+
+#[test]
+fn redefined_core_classes_of_package_scala_are_e149_errors() {
+    check(
+        &[
+            ("package scala\nobject Null\n", "illegal redefinition of standard object Null"),
+            ("package scala\nsealed trait Null\n", "illegal redefinition of standard class Null"),
+        ],
+        &["package p\nobject Null\nclass Any\n", "package scala\ndef Nothing = 1\n"],
+    );
+}
+
+#[test]
+fn packages_named_like_a_type_of_their_owner_are_e033_errors() {
+    check(
+        &[(
+            "package foo {\n  trait id\n}\npackage foo {\n  package id {\n    class Bar\n  }\n}\n",
+            "Trying to define package with same name as trait id",
+        )],
+        &[
+            "package foo {\n  trait id\n}\npackage foo {\n  package id2 {\n    class Bar\n  }\n}\n",
+            "class id\npackage id {\n  class Z\n}\n",
+        ],
+    );
+}
+
+#[test]
+fn member_classes_of_a_class_and_its_companion_with_one_name_are_e096_errors() {
+    check(
+        &[
+            (
+                "object Test {\n  object Foo\n}\nclass Test {\n  class Foo\n}\n",
+                "Name clash: both class Test and",
+            ),
+            (
+                "object Test {\n  class Foo\n}\nclass Test {\n  object Foo\n}\n",
+                "its companion object defines Foo",
+            ),
+        ],
+        &["object Test {\n  object Foo\n}\nclass Test {\n  class Bar\n}\n"],
+    );
+}
+
+#[test]
+fn main_proxies_named_like_an_object_without_companion_class_are_errors() {
+    check(
+        &[(
+            "object foo {\n  @main def foo(x: Int) = ()\n}\n",
+            "foo and foo produce classes that overwrite one another",
+        )],
+        &["object bar {\n  @main def foo(x: Int) = ()\n}\n"],
+    );
+}

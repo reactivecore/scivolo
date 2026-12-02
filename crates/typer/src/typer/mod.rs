@@ -39,6 +39,7 @@ mod cb_companions;
 mod child_annotations;
 mod clashing_synthetics;
 mod class_members;
+mod class_name_clashes;
 mod class_parent;
 mod class_seen_types;
 mod classes;
