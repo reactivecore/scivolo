@@ -113,6 +113,9 @@ impl UnapplyPattern {
         if !tested || t.is_bottom_type(sel) {
             return Ok(tree);
         }
+        if !self.ctx.mode.is(Mode::INLINE_CASE) {
+            t.check_reachable_type_test(crate::typer::Pt::Type(sel), own, span.start());
+        }
         t.type_tested_unapply(self.id, tree, own, sel, self.ctx)
     }
 

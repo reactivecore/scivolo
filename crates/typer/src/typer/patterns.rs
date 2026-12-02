@@ -52,6 +52,8 @@ impl Typer<'_> {
             }
         } else if pattern && !self.is_error(tpt) && !ctx.mode.is(Mode::INLINE_CASE) {
             self.warn_unchecked_type_test(pt, tpe, self.ast.span(id));
+            let start = self.typed_pattern_start(id);
+            self.check_reachable_type_test(pt, tpe, start);
         }
         let expr = match *self.ast.tree(expr) {
             Tree::Ident { name } if pattern && self.text(name.name) == nme::WILDCARD => {
@@ -83,6 +85,7 @@ impl Typer<'_> {
             Tree::Typed { tpt, .. } if given => Some(tpt),
             _ => None,
         };
+        self.record_typed_pattern_start(id, body);
         let body = self.typed(body, pt, ctx);
         let mut text = self.text(name.name).to_owned();
         if text == nme::WILDCARD
