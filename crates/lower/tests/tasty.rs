@@ -202,6 +202,22 @@ fn a_wildcard_keeps_its_declared_bound_where_the_selector_s_is_its_alias() {
 }
 
 #[test]
+fn a_by_name_implicit_s_dictionary_has_unique_names_where_defined_and_referred_to() {
+    let source = "trait Show[T]:\n  def show(t: T): String\ncase class Rec(next: Option[Rec])\n\
+                  object Show:\n  given opt[T](using s: => Show[T]): Show[Option[T]] with\n    \
+                  def show(t: Option[T]): String = t.fold(\"None\")(x => s.show(x))\n  \
+                  given rec(using s: => Show[Option[Rec]]): Show[Rec] with\n    \
+                  def show(t: Rec): String = s.show(t.next)\n\
+                  @main def lazyimp(): Unit = println(summon[Show[Rec]].show(Rec(None)))\n";
+    let Some(out) = lowered(&[SourceFile::new("lazyimp.scala", source)]) else { return };
+    let plain = ["$_lazy_implicit_", "$_lazy_implicit_$1", "$_lazy_implicit_$2", "_$_$$_lazy_implicit_$2"];
+    for t in &out.tasty {
+        assert!(plain.iter().all(|n| !has_name(&t.bytes, n)), "{}", shown_ast(&t.bytes));
+    }
+    assert!(out.tasty.iter().any(|t| has_name(&t.bytes, "$_lazy_implicit_$")));
+}
+
+#[test]
 fn a_companion_s_ordinal_refers_to_the_objects_of_a_nested_sum_by_their_paths() {
     let source = "object W {\n  sealed trait T\n  object T {\n    case object A extends T\n    case object B extends T\n  }\n}";
     let Some(out) = lowered(&[SourceFile::new("w.scala", source)]) else { return };

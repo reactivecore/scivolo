@@ -3,7 +3,7 @@
 //   compiler/src/dotty/tools/dotc/ast/TreeInfo.scala
 //! Class templates (dotty's `Template` case of `pickleTree`, `decomposeTemplateBody`).
 
-use super::names::sym_name;
+use super::names::referenced_name;
 use super::super_param_aliases;
 use super::{Refusal, TreePickler};
 use crate::tpd::{TNodeId, Template, Tree as T};
@@ -103,7 +103,7 @@ impl TreePickler<'_> {
             {
                 Name::utf8(self.names.text(name.name))
             }
-            _ => sym_name(self.u, cls.ok_or("a this of no class")?),
+            _ => referenced_name(self.u, cls.ok_or("a this of no class")?),
         };
         self.byte(QUALTHIS);
         match qual {
