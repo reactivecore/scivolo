@@ -6,8 +6,7 @@ Status: accepted · Date: 2026-10-23
 `Implicits.search` and `Expr.summon` (mainargs' `TokensReader`s) need the typer's implicit
 search while the macro runs. The typer has lent its tables to the expansion (`Lent`), and the
 macro's host is a `'static` trait object the VM holds (ADR 0029), so it cannot borrow the
-typer to call back into it; research 31 §3.3 proposed lending a boxed closure, which that rules
-out without unsafe code.
+typer to call back into it; that also rules out lending a boxed closure without unsafe code.
 
 ## Decision
 - A search the expansion's earlier runs did not answer records its type on the host and

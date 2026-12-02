@@ -1,17 +1,7 @@
 mod support;
 
-use std::path::Path;
-use support::{parse, parse_in, universe};
+use support::{parse, parse_in, stdlib, universe};
 use tasty::{ANY, Flags, Kind, NOTHING, Symbol, Type, TypeId, Universe};
-
-fn stdlib() -> Option<Universe> {
-    let jar = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ref/libs/scala-library-3.9.0.jar");
-    if !jar.exists() {
-        assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", jar.display());
-        return None;
-    }
-    Some(Universe::open(&[jar]).unwrap())
-}
 
 /// The match type a type member of `object pkg.obj` aliases, under its type lambda.
 fn match_alias(u: &mut Universe, pkg: &str, obj: &str, name: &str) -> TypeId {

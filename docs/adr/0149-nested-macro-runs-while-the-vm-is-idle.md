@@ -1,6 +1,6 @@
 # ADR 0149 — Macro calls in an implementation read from TASTy run while the VM is idle
 
-Status: proposed · Date: 2026-11-28 · Amends ADR 0130
+Status: accepted · Date: 2026-11-28 · Amends ADR 0130
 
 ## Context
 TASTy holds macro calls and macro annotations unexpanded; a macro implementation lowered from

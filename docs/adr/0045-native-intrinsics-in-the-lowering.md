@@ -3,7 +3,7 @@
 Status: accepted · Date: 2026-10-26
 
 ## Context
-nscplugin generates Scala Native's intrinsics inline (#168, research 36 G4). Some need types
+nscplugin generates Scala Native's intrinsics inline (#168). Some need types
 erasure drops: `sizeOf[T]`, `alignmentOf[T]`, `stackalloc[T]` and `CFuncPtrN.apply` need `T`
 and the argument and result types as written. nscplugin keeps them as tree attachments made
 by `PostInlineNativeInterop` after inlining; the typed trees of the lowering have no

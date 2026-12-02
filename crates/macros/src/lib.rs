@@ -15,6 +15,7 @@ use host::Host;
 use syntax::ast::Span;
 use syntax::diag::Level;
 use syntax::source::SourceFile;
+use tasty::defn::CONTEXT_RESULT_COUNT;
 use tasty::{Erased, SymbolId};
 use typer::inlining::{AnnotationCall, Annotations, Answer, Expanded, Lent, MacroCall, MacroError, Reports};
 use vm::{Thrown, Vm, VmError};
@@ -38,7 +39,7 @@ impl Macros for VmMacros<'_> {
     ) -> Result<Expanded, MacroError> {
         let refused = |what: &str| MacroError::Unsupported(what.to_owned());
         let u = &mut *lent.0;
-        let count = u.annotation_int(call.method, "scala.annotation.internal.ContextResultCount");
+        let count = u.annotation_int(call.method, CONTEXT_RESULT_COUNT);
         if call.context > 0 && count != i32::try_from(call.context).ok() {
             return Err(refused(
                 "a macro implementation returning a context function not erased to a parameter",

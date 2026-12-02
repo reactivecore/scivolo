@@ -1,6 +1,6 @@
 use std::io::Read;
-use std::path::Path;
 use tasty::{Ast, Cursor, Tasty, dump};
+use testprograms::{SCALA_LIBRARY, library};
 
 #[test]
 fn nat_and_long_int_use_stop_bit_on_last_byte() {
@@ -41,12 +41,8 @@ fn forward_references_are_errors() {
 
 #[test]
 fn standard_library_decodes() {
-    let jar = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ref/libs/scala-library-3.9.0.jar");
-    let Ok(file) = std::fs::File::open(&jar) else {
-        assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", jar.display());
-        return;
-    };
-    let mut zip = zip::ZipArchive::new(file).unwrap();
+    let Some(jars) = library(&[SCALA_LIBRARY]) else { return };
+    let mut zip = zip::ZipArchive::new(std::fs::File::open(&jars[0]).unwrap()).unwrap();
     let mut files = 0;
     for i in 0..zip.len() {
         let mut entry = zip.by_index(i).unwrap();

@@ -52,7 +52,7 @@ impl TreePickler<'_> {
             return Ok(k.clone());
         }
         let (buf, binders) = (std::mem::take(&mut self.buf), self.binders.clone());
-        (self.keying, self.keyed_by_place) = (true, false);
+        (self.keying, self.keyed_by_place, self.keyed_by_tpt) = (true, false, false);
         let pickled = self.new_type(t, rich, Addr(0));
         self.keying = false;
         let scratch = std::mem::replace(&mut self.buf, buf);
@@ -60,6 +60,9 @@ impl TreePickler<'_> {
         pickled?;
         if !own_tree && !self.keyed_by_place {
             self.keys.insert(t, scratch.buf.bytes.clone());
+            if self.keyed_by_tpt {
+                self.tpt_keyed.push(t);
+            }
         }
         Ok(scratch.buf.bytes)
     }

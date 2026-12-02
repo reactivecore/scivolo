@@ -8,7 +8,7 @@ splice, calls `impl` as compiled code with `Expr`s, `Type`s and a `Quotes` that 
 trees and types, and splices the tree `impl` returns. The VM runs a library's macro
 implementation as NIR: the `--dep` jar's, or NIR lowered from the TASTy of a JVM-only jar, which
 holds every method body (ADR 0130); its quotes are pickled TASTy unpickled through
-`QuoteUnpickler.unpickleExprV2` (research 25 §2.4).
+`QuoteUnpickler.unpickleExprV2`.
 The typer has no VM; scripts created theirs after compiling; Immix allows one VM per process
 (ADR 0004).
 

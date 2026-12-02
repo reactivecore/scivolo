@@ -18,7 +18,7 @@ The typer refused these searches when several candidates fit.
 - The implicit members of a class come in dotty's `computeMemberNames` order with the names of
   its parents first; among the members of one class, declaration order stands in for dotty's
   hash order. It equals dotty's order for up to four implicit names.
-- Difference from dotty, case 3 (Upstream bugs to report, 54) and case 1: where dotty's choice
+- Difference from dotty, case 3 (`docs/upstream-bugs.md`, 54) and case 1: where dotty's choice
   among equal candidates depends on its name table, ours is the declaration order, which dotty
   gives for the program unchanged in its own one-file run of the #509 example.
 

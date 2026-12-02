@@ -122,9 +122,10 @@ pub struct Universe {
     /// The type lowering gives each symbol whose type it changes, such as a trait constructor
     /// without parameters (dotty's denotation after `Mixin`); other views keep the declared one.
     lowered_infos: SharedMap<SymbolId, TypeId>,
-    /// The kind and flags of each symbol whose kind or flags lowering changes, such as a library
-    /// trait's parameter made its accessor, as typing has them while lowering and the reverse.
-    other_phase_kinds: SharedMap<SymbolId, (Kind, Flags)>,
+    /// The kind, flags and name of each symbol whose kind, flags or name lowering changes, such
+    /// as a library trait's parameter made its accessor, as typing has them while lowering and
+    /// the reverse.
+    other_phase: SharedMap<SymbolId, define::OtherPhase>,
     /// Which types, kinds, flags and members the symbols have.
     view: SymbolView,
     /// The class and package members entered in the `Transforms` view or later.

@@ -3,8 +3,8 @@
 Translates Scala Native 0.5.12 NIR (decoded with `crates/nir`) to Cranelift IR and an object
 file; runtime operations (module loading, allocation, virtual dispatch, type tests, boxing,
 throwing) are calls to the stubs in `c/rt.c`, field offsets are fake, module methods are
-devirtualized, unwind edges become checks of a global exception flag. The findings are in
-`docs/research/24-native-executables.md`.
+devirtualized, unwind edges become checks of a global exception flag. The decision is
+ADR 0028.
 
 ```
 cargo run --release -- [--opt none|speed] [--eh flag|none] [--verify] [--disasm] [--link] [--run N] OUT.o DIR_OR_JAR...

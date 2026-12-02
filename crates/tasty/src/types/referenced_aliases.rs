@@ -4,6 +4,7 @@
 //! alias as `dealias` follows it).
 
 use super::{Type, TypeId};
+use crate::approx::Approx;
 use crate::{Kind, Universe};
 use rustc_hash::FxHashSet;
 
@@ -66,7 +67,11 @@ impl Universe {
         Some(match prefix {
             Some(p) if self.symbol(owner).kind == Kind::Class => {
                 let seen = self.as_seen_from(alias, p, owner);
-                self.singletons_for_terms_of(seen, p)
+                let seen = self.singletons_for_terms_of(seen, p);
+                match self.terms_approximated(seen, p, 0) {
+                    Approx::Exact(a) => a,
+                    Approx::Range(..) => return None,
+                }
             }
             _ => alias,
         })
@@ -127,7 +132,7 @@ impl Universe {
     /// type member selected on another such term by the alias the term's type gives it:
     /// `C[A, Single[String]].tail.Append[X]` by `Cons[String, Empty.Append[X]]`. Other such terms
     /// stay.
-    fn singletons_for_terms_of(&mut self, t: TypeId, prefix: TypeId) -> TypeId {
+    pub fn singletons_for_terms_of(&mut self, t: TypeId, prefix: TypeId) -> TypeId {
         if self.widen_once(prefix).is_some() {
             return t;
         }

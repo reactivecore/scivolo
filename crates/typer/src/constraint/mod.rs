@@ -1,9 +1,9 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/core/ConstraintHandling.scala
 //   compiler/src/dotty/tools/dotc/core/OrderingConstraint.scala
-//! The bounds and instances of the type variables of a unit (dotty's `OrderingConstraint`,
-//! without the ordering between variables), with an undo log for `either` and failed
-//! comparisons and abandoned attempts.
+//! The bounds and instances of the type variables of a unit (dotty's `OrderingConstraint`, a
+//! variable above another kept as a part of its upper bound's intersection), with an undo log
+//! for `either` and failed comparisons and abandoned attempts.
 
 pub(crate) mod attempt;
 mod avoid;
@@ -39,7 +39,11 @@ pub struct Constraint {
     log: Vec<(usize, Entry)>,
     /// How many satisfiability checks are in progress, one inside another.
     checks: u32,
-    /// Whether a check failed for being nested `MAX_CHECKS` deep, also in an abandoned attempt.
+    /// How many checks the outermost check in progress, or the last one, has started, itself
+    /// among them.
+    started: u32,
+    /// Whether a check failed for being nested `MAX_CHECKS` deep or one of too many, also in an
+    /// abandoned attempt.
     exhausted: bool,
     /// Whether a bound is being propagated from another variable.
     propagating: bool,
@@ -72,12 +76,16 @@ pub struct Constraint {
 /// How many satisfiability checks may be in progress at once; deeper ones fail.
 const MAX_CHECKS: u32 = 32;
 
-/// The refusal of a unit in which a satisfiability check failed for being nested too deeply.
+/// How many satisfiability checks one outermost check may start, itself among them; more fail.
+const MAX_CHECKS_STARTED: u32 = 4096;
+
+/// The refusal of a unit in which a satisfiability check failed for being nested too deeply or
+/// one of too many.
 pub const CHECKS_TOO_DEEP: &str = "type variable bounds propagated too deeply";
 
 impl Constraint {
-    /// Tells whether a check failed for being nested too deeply since the last call, and resets
-    /// that.
+    /// Tells whether a check failed for being nested too deeply or one of too many since the last
+    /// call, and resets that.
     pub fn take_exhausted(&mut self) -> bool {
         std::mem::take(&mut self.exhausted)
     }
@@ -140,14 +148,27 @@ impl Constraint {
         self.vars[v.0 as usize].hard
     }
 
-    /// Adds bound `t` to variable `w` that bounds another variable, a lower bound if `lower`
-    /// (dotty's propagation along the ordering of variables); false if unsatisfiable.
-    fn propagated(&mut self, u: &mut Universe, w: VarId, t: TypeId, lower: bool) -> bool {
-        if self.checks >= MAX_CHECKS {
+    /// Starts a satisfiability check inside those in progress; false, and the constraint
+    /// exhausted, past `MAX_CHECKS` deep or past `MAX_CHECKS_STARTED` in one outermost check.
+    fn enter_check(&mut self) -> bool {
+        if self.checks == 0 {
+            self.started = 0;
+        }
+        self.started += 1;
+        if self.checks >= MAX_CHECKS || self.started > MAX_CHECKS_STARTED {
             self.exhausted = true;
             return false;
         }
         self.checks += 1;
+        true
+    }
+
+    /// Adds bound `t` to variable `w` that bounds another variable, a lower bound if `lower`
+    /// (dotty's propagation along the ordering of variables); false if unsatisfiable.
+    fn propagated(&mut self, u: &mut Universe, w: VarId, t: TypeId, lower: bool) -> bool {
+        if !self.enter_check() {
+            return false;
+        }
         let propagating = std::mem::replace(&mut self.propagating, true);
         let ok = if lower { self.add_lower(u, w, t) } else { self.add_upper(u, w, t) };
         self.propagating = propagating;
@@ -158,11 +179,9 @@ impl Constraint {
     /// Whether `lo <: hi` holds, extending the constraint, only necessarily in a necessary
     /// comparison.
     fn satisfiable(&mut self, u: &mut Universe, lo: TypeId, hi: TypeId) -> bool {
-        if self.checks >= MAX_CHECKS {
-            self.exhausted = true;
+        if !self.enter_check() {
             return false;
         }
-        self.checks += 1;
         let ok = match self.necessary {
             true => u.is_necessary_subtype_in(lo, hi, self),
             false => u.is_subtype_in(lo, hi, self),
@@ -303,6 +322,8 @@ impl TypeVars for Constraint {
         let frozen = !self.is_open_var(u, hi) && !self.is_open_var(u, e.hi);
         let hi = if e.hi == ANY {
             hi
+        } else if self.is_open_var(u, hi) && !has_var(u, e.hi) && !u.is_subtype(e.hi, hi) {
+            u.intern_type(Type::And(e.hi, hi))
         } else if u.is_subtype(e.hi, hi) || frozen && u.is_subtype_frozen_in(e.hi, hi, self) {
             e.hi
         } else if u.is_subtype(hi, e.hi) || frozen && u.is_subtype_frozen_in(hi, e.hi, self) {

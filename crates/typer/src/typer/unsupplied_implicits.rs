@@ -30,7 +30,8 @@ impl Typer<'_> {
     /// whether `typeCheckErrors` may list dotty's message for it: `Some(true)` where
     /// `unsuppliable` holds (no message shows whether an implicit of `ctx` may be converted to
     /// `formal`), `Some(false)` where the one candidate fails on its `NotGiven` argument
-    /// (`negation_given`), whose message dotty words otherwise.
+    /// (`negation_given`) or an implicit dotty's message suggests to import may supply it, whose
+    /// messages dotty words otherwise.
     pub fn unsupplied_in_checked_code(
         &mut self,
         formal: TypeId,
@@ -43,7 +44,7 @@ impl Typer<'_> {
         let c = self.searched_class(formal)?;
         let suppliers = self.suppliers(formal, c, ctx)?;
         match suppliers.found[..] {
-            [] => Some(suppliers.bounded.is_empty()),
+            [] => Some(suppliers.bounded.is_empty() && !suppliers.suggested),
             [(s, true)] if self.negation_given(s, meth_tree.1, ctx) => Some(false),
             _ => None,
         }
@@ -77,7 +78,7 @@ impl Typer<'_> {
             return None;
         }
         let c = self.searched_class(formal)?;
-        let suppliers = self.suppliers(formal, c, ctx)?;
+        let suppliers = self.suppliers(formal, c, ctx).filter(|s| !s.suggested)?;
         match (&suppliers.found[..], &suppliers.bounded[..]) {
             (&[(s, true)], []) if !suppliers.convertible => Some((s, false)),
             (&[], &[s]) if !suppliers.convertible => Some((s, true)),
@@ -114,11 +115,35 @@ impl Typer<'_> {
         self.no_implicit_supplies(formal, c, ctx)
     }
 
+    /// Whether no implicit can have type `formal`, which has open type variables, as
+    /// `unsuppliable` decides for a fully defined one.
+    pub fn unsuppliable_open(
+        &mut self,
+        formal: TypeId,
+        meth_tree: (Option<SymbolId>, TNodeId),
+        ctx: Ctx,
+    ) -> bool {
+        !self.open_vars(formal).is_empty()
+            && self.searched_for_open(formal, meth_tree, ctx)
+            && self.searched_class(formal).is_some_and(|c| self.no_implicit_supplies(formal, c, ctx))
+    }
+
     /// Whether a missing argument of type `formal` for method `meth` applied in `tree` is one
-    /// `unsuppliable` decides: not of an implicit method, of an extension method only where no
-    /// view may give its receiver its name, not by name, fully defined, of no object's class, in
-    /// a unit and `typeChecks` code that derive no instance.
+    /// `unsuppliable` decides: fully defined and one `searched_for_open` accepts.
     pub fn searched_for_unsupplied(
+        &mut self,
+        formal: TypeId,
+        meth_tree: (Option<SymbolId>, TNodeId),
+        ctx: Ctx,
+    ) -> bool {
+        self.is_fully_defined(formal) && self.searched_for_open(formal, meth_tree, ctx)
+    }
+
+    /// Whether a missing argument of type `formal` for method `meth` applied in `tree` is not of
+    /// an implicit method, of an extension method only where no view may give its receiver its
+    /// name, not by name, of no object's class, in a unit and `typeChecks` code that derive no
+    /// instance.
+    fn searched_for_open(
         &mut self,
         formal: TypeId,
         (meth, tree): (Option<SymbolId>, TNodeId),
@@ -129,11 +154,21 @@ impl Typer<'_> {
         if [GIVEN, IMPLICIT].into_iter().any(|f| flags.has(f))
             || flags.has(EXTENSION) && !self.unviewed_receiver(tree, m, ctx)
             || self.u.by_name(formal).is_some()
-            || !self.is_fully_defined(formal)
             || self.types().direct_class(formal).is_some_and(|c| self.u.is_module_class(c))
         {
             return false;
         }
+        self.derives_nothing()
+    }
+
+    /// Whether no implicit can supply `formal`, searched by `summonInline` in `ctx`, as
+    /// `unsuppliable_nested` decides, in a unit and `typeChecks` code that derive no instance.
+    pub fn summon_unsupplied(&mut self, formal: TypeId, ctx: Ctx) -> bool {
+        self.derives_nothing() && self.unsuppliable_nested(formal, ctx)
+    }
+
+    /// Whether neither the unit nor the code of `typeChecks` derives an instance.
+    fn derives_nothing(&self) -> bool {
         let derives = |ast: &Ast, n: NodeId| matches!(ast.tree(n), Tree::Template { derived: Some(_), .. });
         let checked_derives =
             self.checked_code.is_some_and(|(root, _)| self.ast.exists_subtree(root, &derives));
@@ -160,7 +195,7 @@ impl Typer<'_> {
     /// `ctx` may be converted to it.
     fn no_implicit_supplies(&mut self, formal: TypeId, c: SymbolId, ctx: Ctx) -> bool {
         self.suppliers(formal, c, ctx)
-            .is_some_and(|s| s.found.is_empty() && s.bounded.is_empty() && !s.convertible)
+            .is_some_and(|s| s.found.is_empty() && s.bounded.is_empty() && !s.convertible && !s.suggested)
     }
 
     /// Whether extension method `m`, applied in `tree` to its receiver, is a call that no implicit

@@ -1,15 +1,8 @@
-use std::cell::Cell;
-use std::path::Path;
-use tasty::{ANY, Changes, Kind, Mark, NOTHING, SymbolId, Type, TypeId, TypeVars, Universe, VarId};
+mod support;
 
-fn stdlib() -> Option<Universe> {
-    let jar = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ref/libs/scala-library-3.9.0.jar");
-    if !jar.exists() {
-        assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", jar.display());
-        return None;
-    }
-    Some(Universe::open(&[jar]).unwrap())
-}
+use std::cell::Cell;
+use support::stdlib;
+use tasty::{ANY, Changes, Kind, Mark, NOTHING, SymbolId, Type, TypeId, TypeVars, Universe, VarId};
 
 /// A constraint that keeps every bound added, a new bound checked against the others, and
 /// counts the marks taken.

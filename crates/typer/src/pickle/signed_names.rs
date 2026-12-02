@@ -3,7 +3,7 @@
 //   compiler/src/dotty/tools/dotc/core/Signature.scala
 //! Methods' signed names: their parameter and result types as qualified class names.
 
-use super::names::package_name;
+use super::names::{local_name, package_name};
 use super::{Refusal, TreePickler};
 use crate::signatures::{
     constructor_results_in_class, info_params_sig, info_result_sig, params_sig, result_sig,
@@ -102,26 +102,44 @@ fn nested_class(u: &mut Universe, full: &str) -> Option<SymbolId> {
 }
 
 /// The name of class `c` in a signature (dotty's `fullNameSeparated(QualifiedName)`): a `_$` for
-/// each term between it and its enclosing class, a module class's as an `OBJECTCLASS` name.
+/// each term between it and its enclosing class, a module class's as an `OBJECTCLASS` name; of a
+/// derived name the innermost simple name qualified.
 fn class_sig_name(u: &Universe, c: SymbolId) -> Name {
     let sym = u.symbol(c);
     let module = sym.kind == Kind::Class && sym.flags.has(OBJECT);
-    let mut name = match sym.name.strip_suffix('$') {
-        Some(n) if module => n.to_owned(),
-        _ => sym.name.clone(),
+    let name = match sym.name.strip_suffix('$') {
+        Some(n) if module => Name::utf8(n),
+        _ if sym.derived => local_name(u, c),
+        _ => Name::utf8(&sym.name),
     };
+    let mut fill = String::new();
     let mut encl = sym.owner;
     while let Some(e) = encl.filter(|&e| !matches!(u.symbol(e).kind, Kind::Class | Kind::Package)) {
-        name.insert_str(0, "_$");
+        fill.push_str("_$");
         encl = u.symbol(e).owner;
     }
-    let last = Box::new(Name::utf8(&name));
-    let name = match encl.filter(|&e| e != u.root()) {
-        Some(e) if u.symbol(e).kind == Kind::Package => Name::Qualified(Box::new(package_name(u, e)), last),
-        Some(e) => Name::Qualified(Box::new(class_sig_name(u, e)), last),
-        None => *last,
-    };
+    let name = innermost_qualified(name, &mut |simple| {
+        let last = Box::new(Name::utf8(&format!("{fill}{simple}")));
+        match encl.filter(|&e| e != u.root()) {
+            Some(e) if u.symbol(e).kind == Kind::Package => {
+                Name::Qualified(Box::new(package_name(u, e)), last)
+            }
+            Some(e) => Name::Qualified(Box::new(class_sig_name(u, e)), last),
+            None => *last,
+        }
+    });
     if module { Name::ObjectClass(Box::new(name)) } else { name }
+}
+
+/// `name` with its innermost simple name replaced by `qualify` of it (dotty's `Name.replace`).
+fn innermost_qualified(name: Name, qualify: &mut dyn FnMut(&str) -> Name) -> Name {
+    match name {
+        Name::Unique { under, sep, num } => {
+            Name::Unique { under: Box::new(innermost_qualified(*under, qualify)), sep, num }
+        }
+        Name::Utf8(simple) => qualify(&simple),
+        other => other,
+    }
 }
 
 impl TreePickler<'_> {

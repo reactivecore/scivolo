@@ -55,11 +55,12 @@ impl TreePickler<'_> {
                 Some((nodes.get(nodes.partition_point(|&n| n <= at.0)).copied().unwrap_or(usize::MAX), at, s))
             })
             .collect();
-        let after: FxHashMap<TNodeId, (Addr, Span)> = self
-            .synthetic
-            .iter()
-            .filter_map(|&(id, s, after)| Some((after?, (self.buf.addr_of_tree(id)?, s))))
-            .collect();
+        let mut after: FxHashMap<TNodeId, Vec<(Addr, Span)>> = FxHashMap::default();
+        for &(id, s, node) in &self.synthetic {
+            if let (Some(node), Some(addr)) = (node, self.buf.addr_of_tree(id)) {
+                after.entry(node).or_default().push((addr, s));
+            }
+        }
         while let Some((t, current, library, copy_owner)) = todo.pop() {
             let span = self.tpt_spans.get(&t).copied().unwrap_or_else(|| self.tpd.span(t));
             let other = span.exists() && span.without_inlined_call().is_in_other_source();
@@ -94,7 +95,7 @@ impl TreePickler<'_> {
             {
                 out.span(Addr(addr.0 + 1), source.tasty_span(span.start_pos().to_synthetic(), in_library)?);
             }
-            if let Some(&(addr, span)) = after.get(&t) {
+            for &(addr, span) in after.get(&t).into_iter().flatten() {
                 out.span(addr, source.tasty_span(span, false)?);
             }
             let current = if span.exists() { own } else { current };

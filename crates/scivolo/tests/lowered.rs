@@ -1,9 +1,10 @@
-//! The programs `tests/programs/lowered.txt` lists, some of `tests/jvm` and those of `tests/vm`, run as
-//! `scivolo FILE.scala` through the Rust frontend and lowering (`SCIVOLO_FRONTEND=strict`); the
-//! output must equal `<name>.check` (research 10 §5, level 3).
+//! The programs of `tests/programs` (but those `not-lowered.txt` leaves out), some of `tests/jvm` and
+//! those of `tests/vm`, run as `scivolo FILE.scala` through the Rust frontend and lowering
+//! (`SCIVOLO_FRONTEND=strict`); the output must equal `<name>.check`.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// The programs of `tests/jvm` that also run through the VM, those Scala Native fails to compile,
@@ -26,10 +27,30 @@ const JVM_PROGRAMS: [(&str, &str); 13] = [
 
 #[test]
 fn lowered_programs_print_what_scala_native_prints() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let programs = std::fs::read_to_string(root.join("tests/programs/lowered.txt")).unwrap();
-    let programs: Vec<(&str, &str)> = programs.lines().filter(|p| !p.is_empty()).map(|p| (p, p)).collect();
-    prints_the_checks(&root.join("tests/programs"), "lowered-cache", &programs);
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/programs");
+    let programs = discovered_programs(&dir);
+    let programs: Vec<(&str, &str)> = programs.iter().map(|p| (p.as_str(), p.as_str())).collect();
+    prints_the_checks(&dir, "lowered-cache", &programs);
+}
+
+/// Lists the programs in `dir` but those `not-lowered.txt` leaves out of `run`.
+fn discovered_programs(dir: &Path) -> Vec<String> {
+    let entries = std::fs::read_dir(dir).unwrap().map(|e| e.unwrap());
+    let mut programs: Vec<String> = entries
+        .filter(|e| e.file_type().unwrap().is_dir())
+        .map(|e| e.file_name().into_string().unwrap())
+        .collect();
+    let denied = std::fs::read_to_string(dir.join("not-lowered.txt")).unwrap();
+    for line in denied.lines().filter(|l| !l.starts_with('#')) {
+        let [check, program, _reason] =
+            line.splitn(3, ' ').collect::<Vec<_>>().try_into().expect("a check, a program and a reason");
+        assert!(programs.iter().any(|p| p == program), "not-lowered.txt: no program {program}");
+        assert!(["run", "nir"].contains(&check), "not-lowered.txt: no check {check}");
+        if check == "run" {
+            programs.retain(|p| p != program);
+        }
+    }
+    programs
 }
 
 #[test]
@@ -61,6 +82,7 @@ fn prints_the_checks(dir: &Path, cache: &str, programs: &[(&str, &str)]) {
     let _ = std::fs::remove_dir_all(cache.join("scripts"));
     let images = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("images");
     libimage::cache::share_images(&images, &cache);
+    let failures = Mutex::new(Vec::new());
     in_parallel(programs, |&(program, main)| {
         let dir = dir.join(program);
         let run = Command::new(env!("CARGO_BIN_EXE_scivolo"))
@@ -73,12 +95,19 @@ fn prints_the_checks(dir: &Path, cache: &str, programs: &[(&str, &str)]) {
             .arg(dir.join(format!("{program}.scala")))
             .output()
             .unwrap();
-        let stderr = String::from_utf8_lossy(&run.stderr);
-        assert!(run.status.success(), "{program}: {stderr}");
+        let (stdout, stderr) = (String::from_utf8_lossy(&run.stdout), String::from_utf8_lossy(&run.stderr));
         let expected = std::fs::read_to_string(dir.join(format!("{program}.check"))).unwrap();
-        assert_eq!(String::from_utf8_lossy(&run.stdout), expected, "{program}");
+        let failure = match run.status.success() {
+            true if stdout == expected => return,
+            true => format!("{program}: expected\n{expected}\ngot\n{stdout}"),
+            false => format!("{program}: {stderr}"),
+        };
+        failures.lock().unwrap().push(failure);
     });
     libimage::cache::share_images(&cache, &images);
+
+    let failures = failures.into_inner().unwrap();
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
 /// Runs `check` on each of `items`, on as many threads as there are cores.

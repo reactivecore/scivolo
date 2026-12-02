@@ -11,7 +11,7 @@ class Meter(val v: Double) extends AnyVal
 class Name(val s: String) extends AnyVal
 class Box[A](val a: A)
 trait HK[F[_]] {
-  def hkArr(x: Array[F[Int]]): Array[F[Int]] = x
+  def hkArrOf(x: Array[F[Int]]): Array[F[Int]] = x
 }
 trait Variant[+A, -B]
 class Bounded[A <: Comparable[A]]
@@ -191,7 +191,7 @@ const FORWARDERS: &[(&str, &str, Option<&str>)] = &[
 ];
 
 /// The method signatures of `SOURCE` that dotty 3.9.0 writes: class, method, signature; but for
-/// upstream bugs 20 and 21 of `docs/conformance.md`.
+/// 20 and 21 of `docs/upstream-bugs.md`.
 const METHODS: &[(&str, &str, Option<&str>)] = &[
     ("Sigs", "field", Some("()Lscala/collection/immutable/List<TA;>;")),
     ("Sigs", "count", None),
@@ -330,7 +330,7 @@ const DESCRIPTORS: &[(&str, &str, &str)] = &[
     ("Sigs", "hkArr", "(Ljava/lang/Object;)Ljava/lang/Object;"),
     ("Sigs", "hkArrNested", "(Ljava/lang/Object;)[Ljava/lang/Object;"),
     ("Sigs", "hkArrBound", "([Lscala/collection/immutable/List;)[Lscala/collection/immutable/List;"),
-    ("HK", "hkArr", "(Ljava/lang/Object;)Ljava/lang/Object;"),
+    ("HK", "hkArrOf", "(Ljava/lang/Object;)Ljava/lang/Object;"),
     ("Refined", "one", "(J)J"),
     ("Refined", "arr", "([J)[J"),
     ("Refined", "arrB", "([J)[J"),

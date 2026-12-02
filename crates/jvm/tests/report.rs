@@ -153,6 +153,29 @@ fn reports_unchecked_type_tests_unless_unchecked() {
     assert_eq!(problems, [["warning", "6"], ["warning", "12"]], "{records:?}");
 }
 
+/// Type tests whose type arguments the value's type does not determine warn as dotty's do; those
+/// it determines, also an invariant one bounded by a final class, pattern-bound arguments and the
+/// cases of an `@unchecked` selector do not.
+#[test]
+fn reports_unchecked_type_arguments() {
+    let tests = "object U:\n  def c[T, V](x: Any) = x match\n    case v: (T @unchecked, V) => 1\n    \
+                 case _ => 0\n  def g[T](x: Any) = x match\n    case v: List[T] => 1\n    case _ => 0\n  \
+                 def h[T](x: Option[T]) = x match\n    case v: Some[T] => 1\n    case _ => 0\n  \
+                 def k(x: Any) = x match\n    case v: List[t] => 1\n    case v: Option[?] => 2\n    \
+                 case _ => 0\n  def u[K](xs: IterableOnce[K]) = (xs: @unchecked) match\n    \
+                 case hs: scala.collection.mutable.HashSet[K] => 1\n    case _ => 0\n  \
+                 def b(x: scala.collection.mutable.ListBuffer[? <: String]) = x match\n    \
+                 case v: scala.collection.mutable.ListBuffer[String] => 1\n    case _ => 0\n";
+    let (run, records, _, _) = report("uncheckedargs", &[], &[("U.scala", tests)]);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let problems: Vec<[&str; 3]> = (records.iter().filter(|r| r[0] == "problem"))
+        .map(|r| [r[1].as_str(), r[3].as_str(), r[7].as_str()])
+        .collect();
+    assert_eq!(problems, [["warning", "3", "E092"], ["warning", "6", "E092"]], "{records:?}");
+    let because = "its type arguments can't be determined from Any";
+    assert!(records.iter().filter(|r| r[0] == "problem").all(|r| r.iter().any(|f| f.contains(because))));
+}
+
 #[test]
 fn reports_syntax_errors_in_their_file_and_errors_of_later_typings() {
     let first = "object First:\n  val n: Int = 1\n";

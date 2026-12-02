@@ -376,6 +376,33 @@ class A(val x: String) extends Cmp[A] { def < (that: A) = this.x < that.x }\n",
 }
 
 #[test]
+fn inherited_methods_clashing_after_erasure_are_refused() {
+    let clash = "name clash between inherited members";
+    check(
+        &[
+            (
+                "class Base\nclass Sub extends Base\ntrait A[+T] { def get(f: T => Boolean): Unit = {} }\n\
+                 trait B extends A[Base] { override def get(f: Base => Boolean): Unit = () }\nclass C extends B with A[Sub]\n",
+                clash,
+            ),
+            (
+                "class A { def compareTo(o: Any): Int = 0 }\nclass B extends A with Comparable[B] { def compareTo(b: B): Int = 0 }\n",
+                clash,
+            ),
+            (
+                "class Foo\ntrait One[X] { def concat(suffix: Int): X = ??? }\ntrait Two[Y] { def concat[Dummy](suffix: Int): Y = ??? }\n\
+                 class Bar1 extends One[Foo]\nclass Bar2 extends Bar1 with Two[Foo]\n",
+                clash,
+            ),
+        ],
+        &[
+            "trait A[T] { def get(x: T): Unit = () }\ntrait B extends A[Int] { override def get(x: Int): Unit = () }\nclass C extends B with A[Int]\n",
+            "trait A[T] { def f(x: T): Int = 0 }\ntrait B[T] { def f(x: T): Int }\nclass C extends A[Int] with B[Int]\n",
+        ],
+    );
+}
+
+#[test]
 fn methods_clashing_after_erasure_with_java_generic_members() {
     let clash = "name clash between defined and inherited member";
     check(
@@ -452,7 +479,7 @@ fn overrides_through_self_types_default_getters_and_unchecked_override() {
     check(
         &[(
             "trait A { def f = 1 }\ntrait B { def f = 2 }\nclass C extends A, B\n",
-            "conflicting inherited members",
+            "class C inherits conflicting members:\n  method f in trait A  and\n  method f in trait B",
         )],
         &[
             "trait TCommon { def f: String }
@@ -1062,7 +1089,7 @@ fn a_conversion_to_nothing_is_a_candidate_for_any_member() {
 }
 
 /// An argument that mismatches the failed member inside it, as `Some("x")` for an
-/// `Option[Int]`, gets the view, unlike in dotty (docs/conformance.md, upstream bug 37); one
+/// `Option[Int]`, gets the view, unlike in dotty (docs/upstream-bugs.md, 37); one
 /// erroneous by itself fails again with the view's member.
 #[test]
 fn arguments_erroneous_against_the_member_try_a_view_on_the_qualifier() {
@@ -1454,29 +1481,22 @@ class SubFlow[+Out, +Mat, +F[+_]] extends FlowOps[Out, Mat]:
     check(&[(flow, "unsupported member of an annotated type constructor applied")], &[]);
 }
 
-/// The argument of the overloaded `kind`, typed with the type argument of the inner `++` not yet
-/// inferred, is refused (dotty's range approximation of `tail.Append` picks `kind(ColumnSet)`);
-/// with it given, the type reduces as dotty's does (`alias_member_through_field_type_alias`).
+/// A projection `Single[Long]#Append` of an alias whose right-hand side selects a term of `this`
+/// (`tail.Append`) is refused: dotty expands it to the alias seen from the class type, through
+/// ranges for that term (pos/i12373).
 #[test]
-fn members_of_alias_members_selecting_a_term_of_a_class_type_are_refused() {
+fn projections_of_aliases_selecting_a_term_of_this_are_refused() {
     let columns = "sealed trait ColumnSet:
   type Append[That <: ColumnSet] <: ColumnSet
-  def ++[That <: ColumnSet](that: That): Append[That]
 case object Empty extends ColumnSet:
   type Append[That <: ColumnSet] = That
-  def ++[That <: ColumnSet](that: That): Append[That] = that
 case class Cons[A, B <: ColumnSet](head: A, tail: B) extends ColumnSet:
   type Append[That <: ColumnSet] = Cons[A, tail.Append[That]]
-  def ++[That <: ColumnSet](that: That): Append[That] = Cons(head, tail ++ that)
-type E = Empty.type
-type Single[A] = Cons[A, E]
+type Single[A] = Cons[A, Empty.type]
 object Test:
-  def one[A](a: A): Single[A] = Cons(a, Empty)
-  def kind(x: ColumnSet): String = \"ColumnSet\"
-  def kind(x: Cons[?, ?]): String = \"Cons\"
-  val k = kind((one(1L) ++ one(\"a\") ++ one(2)).tail)
+  def f(x: Single[Long]#Append[Single[String]]) = x
 ";
-    let refusal = "unsupported member of a type applying an alias member of a skolem or class type";
+    let refusal = "unsupported projection of an alias selecting a term of this on a type";
     check(&[(columns, refusal)], &[]);
 }
 
@@ -1635,6 +1655,127 @@ fn overrides_of_final_members_are_e164_errors_at_the_member() {
             ),
         ],
         &[&format!("{base}class C extends B:\n  override def g: Int = 3\n")],
+    );
+}
+
+#[test]
+fn inherited_pairs_a_parent_does_not_check_are_e164_errors() {
+    let conflicting = "trait A[X]:\n  def foo(x: X): Unit = ()\ntrait B[X] extends A[X]:\n  def foo(x: Int): Unit = ()\nobject C extends B[Int]\n";
+    let Some(Err(Fallback::Errors(d))) = typed(conflicting) else {
+        assert!(universe().is_none(), "no errors for {conflicting}");
+        return;
+    };
+    assert_eq!(d.unique()[0].id.map(|id| id.code), Some(164));
+    let incompatible = "import java.util.Comparator\ntrait T1[T] { def foo(arg: Comparator[T]): String }\n\
+        trait T2[T] extends T1[T] { def foo(arg: Comparator[String]): Int = 0 }\nclass C extends T2[String]\n";
+    let accidental = "trait T[X]:\n  def foo(x: X): X\nabstract class A[X] extends T[X]:\n  def foo(x: X): X = x\n  \
+        def foo(x: String): String = x\ntrait U[X] extends T[X]:\n  abstract override def foo(x: X): X = super.foo(x)\n\
+        object Test extends A[String] with U[String]\n";
+    let finals = "trait IO:\n  def c(x: Int): Int = x\ntrait SO extends IO:\n  override final def c(x: Int): Int = x\n\
+        trait SOIO extends IO:\n  override def c(x: Int): Int = x\ntrait SOSO extends SOIO with SO\n\
+        abstract class AS extends SO\nclass L extends AS with SOSO\n";
+    check(
+        &[
+            (conflicting, "inherits conflicting members"),
+            (
+                incompatible,
+                "method foo in trait T2 of type (arg: java.util.Comparator[String]): Int has incompatible type",
+            ),
+            (
+                accidental,
+                "method foo in trait U of type (x: String): String cannot override a concrete member without a third member",
+            ),
+            (
+                finals,
+                "method c in trait SOIO of type (x: Int): Int cannot override final member method c in trait SO",
+            ),
+        ],
+        &[
+            "trait A:\n  def f: Int = 1\ntrait B extends A:\n  override def f: Int = 2\nclass C extends A with B\n",
+            "trait A[X]:\n  def f(x: X): Int = 1\ntrait B extends A[Int]:\n  override def f(x: Int): Int = 2\nclass C extends B with A[Int]\n",
+            "trait IO[+A, +CC[_]] { final def ++[B >: A](s: IterableOnce[B]): CC[B] = ??? }
+trait MO[K, +V, +CC[_, _] <: IO[?, ?]] extends IO[(K, V), Iterable] {
+  def ++[V2 >: V](xs: IterableOnce[(K, V2)]): CC[K, V2] = ???
+}
+trait Vw[+A] extends IO[A, Vw]
+trait MV[K, +V] extends MO[K, V, [X, Y] =>> Vw[(X, Y)]] with Vw[(K, V)]\n",
+        ],
+    );
+}
+
+#[test]
+fn classes_and_opaque_types_overridden_are_e164_errors() {
+    check(
+        &[
+            (
+                "trait Foo:\n  opaque type Out = Int\nobject Bar extends Foo:\n  override opaque type Out = String\n",
+                "type Out cannot be used here - opaque type aliases cannot be overridden",
+            ),
+            (
+                "class C:\n  type T >: String <: Any\nclass D extends C:\n  class T\n",
+                "class T has incompatible type",
+            ),
+            (
+                "trait T:\n  class C\ntrait U:\n  class C\nclass C extends T, U\n",
+                "error overriding class C in trait T;\n  class C in trait U cannot be used here - class definitions cannot be overridden",
+            ),
+        ],
+        &[
+            "class C:\n  type T <: AnyRef\nclass D extends C:\n  class T\n",
+            "trait P:\n  val a: P\n  type A <: a.AObject\n  trait AObject\ntrait Q extends P:\n  val a: this.type = this\n  class A() extends AObject\n",
+            "trait T:\n  class C\ntrait U extends T\nclass D extends T, U\n",
+        ],
+    );
+}
+
+#[test]
+fn private_members_matching_inherited_ones_are_errors() {
+    let base = "trait A:\n  def p: Int\n  def getP = p\nclass B extends A:\n  def p: Int = 22\n";
+    let named = "import scala.annotation.targetName\nclass A:\n  def foo: Int = 1\nclass C extends A:\n  @targetName(\"foo\") private def bla: Int = 2\n";
+    check(
+        &[
+            (
+                &format!("{base}class C extends B:\n  private def p: Int = super.p\n"),
+                "private method p cannot override method p in class B",
+            ),
+            (
+                &format!("{base}class E extends B:\n  private var p: Int = 0\n"),
+                "cannot override method p in class B",
+            ),
+            (named, "private method bla cannot override method foo in class A"),
+        ],
+        &[
+            &format!("{base}class D extends B:\n  private val p: Int = super.p\n"),
+            &format!("{base}class D extends B:\n  private def p(x: Int): Int = x\n"),
+        ],
+    );
+}
+
+#[test]
+fn overrides_differing_in_extension_or_marks_are_e164_errors() {
+    let ext = "class A:\n  def f(x: Int)(y: Int): Int = 0\n  extension (x: Int) def g(y: Int): Int = 1\n";
+    check(
+        &[
+            (
+                &format!("{ext}class B extends A:\n  extension (x: Int) override def f(y: Int): Int = 1\n"),
+                "is an extension method, cannot override a normal method",
+            ),
+            (
+                &format!("{ext}class B extends A:\n  override def g(x: Int)(y: Int): Int = 0\n"),
+                "is a normal method, cannot override an extension method",
+            ),
+            (
+                "import scala.annotation.experimental\ntrait A:\n  def f: Int\ntrait B extends A:\n  @experimental\n  def f: Int = 4\n",
+                "method f of type => Int may not override non-experimental member",
+            ),
+            (
+                "import scala.annotation.publicInBinary\nclass A:\n  @publicInBinary def f(): Unit = ()\nclass B extends A:\n  override def f(): Unit = ()\n",
+                "method f of type (): Unit also needs to be declared with @publicInBinary",
+            ),
+        ],
+        &[
+            "import scala.annotation.publicInBinary\nclass A:\n  @publicInBinary def f(): Unit = ()\nclass B extends A:\n  @publicInBinary override def f(): Unit = ()\n",
+        ],
     );
 }
 
@@ -2668,4 +2809,128 @@ val fc: FCov[?] = FCov(\"x\")\n";
     let cyclic = format!("{defs}def test = cmp(fc.get)\n");
     let acyclic = format!("{defs}def test = cmp(fc.t: Any)\n");
     check(&[(&cyclic, "unsupported type with cyclic wildcard parameter aliases")], &[&acyclic]);
+}
+
+#[test]
+fn summon_inline_no_implicit_supplies_is_an_e172_error() {
+    let defs = "import scala.annotation.implicitNotFound\nimport scala.compiletime.summonInline\n\
+                @implicitNotFound(\"Could not find Show for type ${T}\")\ntrait Show[T]\n\
+                object Show:\n  given Show[String] = new Show[String] {}\n  \
+                inline def derived[T]: Show[T] = summonInline[Show[T]]\n\
+                case class Unknown(str: String)\n";
+    let missing = format!("{defs}def test = Show.derived[Unknown]\n");
+    let plain = "import scala.compiletime.summonInline\ntrait Show[T]\nobject O { def g = summonInline[Show[String]] }\n";
+    let found = format!("{defs}def test = Show.derived[String]\n");
+    check(
+        &[
+            (&missing, "Could not find Show for type Unknown"),
+            (plain, "No given instance of type Show[String] was found"),
+        ],
+        &[&found],
+    );
+}
+
+#[test]
+fn parent_types_naming_constructor_parameters() {
+    let refers = "The type of a class parent cannot refer to constructor parameters";
+    let rejected = [
+        ("class Foo[A]\nclass Foo1(val x: Int) extends Foo[x.type]\n", refers),
+        ("class A\ntrait Bar[X]\ntrait Foo(val a: A) extends Bar[a.type]\n", refers),
+        (
+            "class Foo[T <: Singleton](x: T)\nclass Outer\nclass Evil(val outer: Outer) extends Foo(outer)\n",
+            refers,
+        ),
+        ("enum Foo3[T](x: T) {\n  case Bar[S, T](y: T) extends Foo3[y.type](y)\n}\n", refers),
+    ];
+    let accepted = [
+        "class Foo[A](a: A)\nclass Foo1(val x: Int) extends Foo[Int](x)\n",
+        "class Foo[T](x: T)\nclass Outer\nclass Evil(val outer: Outer) extends Foo[Outer](outer)\n",
+    ];
+    check(&rejected, &accepted);
+}
+
+#[test]
+fn forward_references_from_self_constructor_calls() {
+    let forward = "forward reference not allowed from self constructor invocation";
+    let rejected = [
+        ("class A(a: Any) {\n  def this() = {\n    this(b)\n    def b = new {}\n  }\n}\n", forward),
+        (
+            "class A(a: Int, b: Int = 0, c: Int = 1) {\n  def this(s: String) =\n    this(c = later, a = 1)\n    def later = s.length\n}\n",
+            forward,
+        ),
+    ];
+    let accepted = ["class A(a: Any) {\n  def this() = {\n    this(A.b)\n  }\n}\nobject A { def b = 1 }\n"];
+    check(&rejected, &accepted);
+}
+
+#[test]
+fn conflicting_parents() {
+    let conflicting = "inherits conflicting instances of";
+    let rejected = [
+        (
+            "trait A[+X]\ncase class B[+X](val x: X) extends A[X]\nclass C[+X](x: Any) extends B[Any](x) with A[X]\n",
+            conflicting,
+        ),
+        (
+            "class A[+X](val x: X)\nclass B[+X](val y: X) extends A[X](y)\ntrait T[+X] extends A[X]\nclass C extends B(5) with T[String]\n",
+            conflicting,
+        ),
+        (
+            "trait A\ntrait B extends A\ntrait M[+T]\ncase class MA(id: Int) extends M[A]\nclass MB(id: Int) extends MA(id) with M[B]\n",
+            conflicting,
+        ),
+        (
+            "class A { def foo: Int = 1 }\ntrait B extends A\nabstract class D { def foo: Int }\nclass C extends D with B\n",
+            "illegal trait inheritance: superclass D does not derive from trait B's superclass A",
+        ),
+        (
+            "trait Foo\nclass Bar\ntrait CTrait[+A](val a: A)\ntrait DTrait[+B] extends CTrait[B]\nfinal class F1 extends DTrait[Foo] with CTrait[Bar](new Bar)\n",
+            "illegal parameter initialization of value a",
+        ),
+    ];
+    let accepted = [
+        "trait A[+X]\ncase class B[+X](val x: X) extends A[X]\nclass C[+X](x: X) extends B[X](x) with A[X]\n",
+        "class A { def foo: Int = 1 }\ntrait B extends A\nclass D extends A\nclass C extends D with B\n",
+        "trait Foo { def name: String }\nclass Bar\ntrait CTrait[+A](val a: A)\ntrait DTrait[+B] extends CTrait[B]\n\
+         final class F5 extends DTrait[Foo] with CTrait[Foo & Bar](new Bar with Foo { def name = \"hello\" })\n",
+        "trait Ok extends Any with java.io.Serializable\n",
+        "trait Ord[A] extends Any with java.lang.Comparable[A]\n",
+        "trait Rep(val xs: Int*)\nclass C extends Rep(1, 2, 3)\n",
+    ];
+    check(&rejected, &accepted);
+}
+
+#[test]
+fn illegal_paths_and_sam_types() {
+    let paths = "class C { type T }\nclass Test {\n  type D <: C\n  lazy val a: C = ???\n  final lazy val b: C = ???\n  \
+                 val c: D = ???\n  final lazy val d: D = ???\n";
+    let rejected = [
+        (format!("{paths}  val x1: a.T = ???\n}}\n"), "refers to nonfinal lazy value a"),
+        (format!("{paths}  val x4: d.T = ???\n}}\n"), "is not a concrete type"),
+        (
+            "class Hello {\n  class Foo {\n    class Bar\n    final lazy val s: Bar = ???\n  }\n  lazy val foo: Foo = ???\n  \
+             val x: foo.s.type = ???\n}\n"
+                .to_owned(),
+            "refers to nonfinal lazy value foo",
+        ),
+        ("trait Foo[E <: Enumeration] {\n  type StV = E#Value\n}\n".to_owned(), "E is not a legal path"),
+        (
+            "trait SAM {\n  type T >: Int\n  def apply(x: Int): Int\n}\nobject O {\n  \
+             val fn: SAM { type T = String } = (i: Int) => i\n}\n"
+                .to_owned(),
+            "is not a legal SAM type",
+        ),
+        ("val hello: String = \"hello\"\nval s: String = new hello.type()\n".to_owned(), "is not a class type"),
+    ];
+    let accepted = [
+        format!("{paths}  val x2: b.T = ???\n  val x3: c.T = ???\n}}\n"),
+        "trait SAM {\n  type T >: Int\n  def apply(x: Int): Int\n}\nobject O {\n  val fn: SAM { type T = Any } = (i: Int) => i\n}\n"
+            .to_owned(),
+        "object E extends Enumeration { val A = Value }\ntrait Foo { type StV = E.Value }\n".to_owned(),
+        "class Box { type TT = Int }\nobject Ob extends Box\nclass UseLazy {\n  lazy val m: Ob.type = Ob\n  val x: m.TT = 1\n}\n"
+            .to_owned(),
+    ];
+    let rejected: Vec<(&str, &str)> = rejected.iter().map(|(t, e)| (t.as_str(), *e)).collect();
+    let accepted: Vec<&str> = accepted.iter().map(String::as_str).collect();
+    check(&rejected, &accepted);
 }

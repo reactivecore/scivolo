@@ -28,13 +28,24 @@ impl Cmp<'_> {
                     }
                     _ => None,
                 };
-                self.sub_arg(args1[i], args2[i], variance, bounds)
+                let captures = tparams.get(i).is_some() && self.u.checks_bounds_or_self_type();
+                self.sub_arg(args1[i], args2[i], variance, bounds, captures)
             });
         self.approx = approx;
         result
     }
 
-    fn sub_arg(&mut self, x: TypeId, y: TypeId, variance: i8, bounds: Option<(TypeId, TypeId)>) -> bool {
+    /// Whether argument `x` conforms to `y` at a place of `variance`; a wildcard `x` against a type
+    /// `y` at an invariant place if `captures` and its capture lies within its bounds and `y`'s
+    /// (dotty's `compareCaptured` after typing, as in a bound check).
+    fn sub_arg(
+        &mut self,
+        x: TypeId,
+        y: TypeId,
+        variance: i8,
+        bounds: Option<(TypeId, TypeId)>,
+        captures: bool,
+    ) -> bool {
         match (self.written_bounds(x), self.written_bounds(y)) {
             (Some(b1), Some((lo2, hi2))) => {
                 let (lo1, hi1) = bounds.map_or(b1, |b| self.and_bounds(b1, b));
@@ -46,7 +57,7 @@ impl Cmp<'_> {
                 match variance {
                     1 => self.recur(hi1, y),
                     -1 => self.recur(y, lo1),
-                    _ => false,
+                    _ => captures && self.recur(y, lo1) && self.recur(hi1, y),
                 }
             }
             (None, None) => match variance {

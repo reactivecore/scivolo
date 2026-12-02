@@ -2,7 +2,7 @@
 
 Research project: a fast Scala 3 (3.9) interpreter for scripting, in Rust.
 Research goes as a comment on its GitLab issue, throwaway experiments in `spikes/`, the
-plan in `ROADMAP.md`. The four goals, in order of precedence when they
+plan in the open GitLab issues. The four goals, in order of precedence when they
 conflict: robustness > extensibility (the code can be extended easily) >
 conciseness > performance. All four matter; performance comes last in a
 conflict but is still a main goal.
@@ -16,7 +16,7 @@ Behave as dotty and Scala Native do. A difference is accepted only when:
 
 1. it is hard to avoid and does not matter, e.g. an order dotty takes from a hash table;
 2. ours is provably better and semantically equivalent, e.g. faster or shorter generated code;
-3. dotty has a bug, listed in `docs/conformance.md` (Upstream bugs to report).
+3. dotty has a bug, listed in `docs/upstream-bugs.md`.
 
 The MR names each such difference and which case it is.
 
@@ -28,7 +28,7 @@ An example in an issue, MR, comment or doc is self-complete: pasted unchanged in
 shows the claim, so it has every definition, import and compiler flag it needs. It states what
 dotty and we do with it, as run, not as remembered.
 
-A bug, ours or upstream, in an issue or in `docs/conformance.md` (Upstream bugs to report), is
+A bug, ours or upstream, in an issue or in `docs/upstream-bugs.md`, is
 always described by how to reproduce it (a self-complete program or a named test, with the
 command), the expected behaviour and the observed behaviour.
 
@@ -176,7 +176,7 @@ Issues and comments:
   section without content is left out:
   1. **Summary**: two to four sentences of prose for a Rust and Scala developer who knows the
      product but not compiler construction.
-  2. **Context**: where it belongs (roadmap item, parent issue, research, ADR).
+  2. **Context**: where it belongs (parent issue, research, ADR).
   3. **Problem**
   4. **Example** (optional)
   5. **Acceptance Criteria**: checkable, e.g. named tests or a `just` recipe's result.
@@ -193,7 +193,7 @@ Merge requests:
 - The description has these sections, in this order, written as in issues (summary in prose, the
   rest bullets, an optional section without content left out):
   1. **Summary**
-  2. **Context**: the issue(s), roadmap item, ADR.
+  2. **Context**: the issue(s), ADR.
   3. **Problem**
   4. **Example** (optional)
   5. **Solution**: a short note on *how* it was done, measured numbers, named differences from

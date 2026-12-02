@@ -94,6 +94,22 @@ def test =
     assert!(start.elapsed().as_secs() < 10, "took {:?}", start.elapsed());
 }
 
+/// dotty's tests/pos/i9479: an implicit search for an `Applicative` of a lambda over a union of
+/// `Right` and `Left`, whose bounds propagate through nested unions; refused or typed within a
+/// budget of steps.
+#[test]
+fn union_of_either_cases_found_implicitly() {
+    let text = "trait Applicative[F[_]]
+def traverse[F[_]: Applicative, A, B](as: List[A])(f: A => F[B]) = ???
+object Test {
+  implicit def eitherApplicative[A]: Applicative[[X] =>> Either[A, X]] = ???
+  traverse(List(1, 2))(i => if (true) Right(i) else Left(i))
+}
+";
+    let Some(steps) = steps(text) else { return };
+    assert!(steps < 20_000_000, "took {steps} steps");
+}
+
 /// A parameter typed by a union of a type parameter and 24 case classes and objects, erased
 /// within a time budget.
 #[test]

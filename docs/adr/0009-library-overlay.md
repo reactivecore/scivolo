@@ -31,7 +31,7 @@ against it directly.
   any Scala Native code does.
 
 ## Consequences
-- The javalib fixes (docs/conformance.md) and the JDK behaviour of ADR 0008 move from Rust
+- The javalib fixes (docs/upstream-bugs.md) and the JDK behaviour of ADR 0008 move from Rust
   natives into the overlay; its methods are inlined like library code, and a fix's diff
   against javalib's source is the upstream patch.
 - Overlay code must not declare fields or constructors the library lacks, and uses the

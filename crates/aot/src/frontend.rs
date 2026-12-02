@@ -4,12 +4,12 @@
 use crate::R;
 use libimage::{Image, cache};
 use libs::{BUILD, NATIVE, SCALA, cache_dir};
+use lower::Options;
 use lower::directives::{directives, without_header};
 use macros::{Settings, VmMacros};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
-use syntax::config::Config;
 use syntax::source::{SourceFile, Sources};
 
 /// Source files read, with the compiler options and dependencies of their `//> using`
@@ -109,10 +109,9 @@ fn cached(dir: &Path) -> Option<(PathBuf, Vec<String>)> {
 /// Writes the NIR files of `unit` under `classes` and returns their main classes, sorted; its
 /// macro calls run in a VM over `image`.
 fn build(unit: &Unit, image: &'static Image, classes: &Path) -> R<Vec<String>> {
-    let mut options: Vec<&str> = unit.options.iter().map(String::as_str).collect();
-    let settings = Settings { quirks: unit.quirks, ..Settings::from_options(&options) };
-    options.retain(|o| !Settings::reads(o));
-    let cfg = Config::checked(&options).map_err(|o| format!("option `{o}`"))?;
+    let options: Vec<&str> = unit.options.iter().map(String::as_str).collect();
+    let checked = Options::checked_to_run(&options).map_err(|o| format!("option `{o}`"))?;
+    let (cfg, settings) = (checked.config, Settings { quirks: unit.quirks, ..checked.macros });
     let classpath = vm::Classpath::with_image(&[], image).map_err(|e| e.to_string())?;
     let mut vm = vm::Vm::new(classpath).map_err(|e| format!("the macro VM: {e}"))?;
     let compiled = catch_unwind(AssertUnwindSafe(|| {

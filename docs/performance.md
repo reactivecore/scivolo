@@ -75,13 +75,13 @@ on a shared machine; CPU is user + sys, so scalac's includes its JIT and GC thre
   `scivolo-jvm` below the 2× goal (#248); #249 (Scala's library)
   and #250 (javalib) name the hot spots of the others.
 - Scala's library: `scivolo-jvm` compiles the 649 files as one unit on a loaded machine (306 G
-  instructions retired); 21 files are refused (10 capture sets of #285, 3 quotes under capture
+  instructions retired); 21 files are refused (10 for capture sets, 3 quotes under capture
   checking, 8 typer gaps of the whole unit) and each refusal round types the unit again, 3
   typings in all (#249). scalac compiles its Scala and Java sources as one unit: its rows are
   not comparable.
 - The Scala 3 compiler: `scivolo-jvm` types its 587 files once, single-threaded, 1.35× faster
   in wall time than cold scalac and 4.9× less CPU (best of 5 on a quiet machine;
-  peak RSS from the earlier run); warm scalac is 1.9× faster in wall time (#343).
+  peak RSS from the earlier run); warm scalac is 1.9× faster in wall time.
 - javalib's two refused files are left out after one typing of the unit (127.6 s CPU on a
   loaded machine), and scalac compiles it to class files without Scala Native's plugin: its
   rows are not comparable either.
@@ -96,12 +96,12 @@ on a shared machine; CPU is user + sys, so scalac's includes its JIT and GC thre
 3. **Operand specialization.** `arg()` matches three operand kinds on every read. Emit
    variants per operand kind (slot/slot, slot/imm), or convert all constants into
    preloaded frame slots so every operand is a slot index.
-4. **Closure compilation** (research report 03): each instruction becomes a boxed closure
+4. **Closure compilation**: each instruction becomes a boxed closure
    that captures resolved operands, and the dispatch `match` goes away. Reported gains are
    1.3–2× over a match-based loop. Larger rewrite; combine with 2 and 3.
 5. **Unwind handling off the hot path** for calls and stores: they still go through
    `compute`, which records the pc and returns a `Flow` per instruction.
-6. **Baseline JIT with Cranelift** (roadmap phase 2): translate hot lowered methods to machine
+6. **Baseline JIT with Cranelift** (#13): translate hot lowered methods to machine
    code. Largest gain (10×+ on loops) and largest effort. Only worth it after 1–4 show their
    limits.
 7. **Startup:** the library image and lazy decoding (ADR 0005), and the heap snapshot of the

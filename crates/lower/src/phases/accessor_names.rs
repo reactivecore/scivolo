@@ -40,11 +40,17 @@ pub fn expand_private(l: &mut Lower, trait_: SymbolId) {
     for s in l.u.decls(trait_).unwrap_or_default() {
         if has(l.u, s, FIELDaccessor) && has(l.u, s, PRIVATE) {
             let name = name_kinds::expanded(&trait_prefix(l, trait_), &l.u.symbol(s).name);
-            l.u.rename(s, &name);
-            let flags = l.u.symbol(s).flags.without(PRIVATE).without(LOCAL);
-            l.u.set_flags(s, flags);
+            l.u.set_lowered_name(s, &name);
+            make_public(l, s);
         }
     }
+}
+
+/// Makes `s` neither private nor local while lowering.
+fn make_public(l: &mut Lower, s: SymbolId) {
+    let sym = l.u.symbol(s);
+    let (kind, flags) = (sym.kind, sym.flags.without(PRIVATE).without(LOCAL));
+    l.u.set_lowered_kind(s, kind, flags);
 }
 
 /// `expanded_prefix` of trait `t` as `Mixin` sees it, before `LambdaLift`: for a lifted local
@@ -92,11 +98,10 @@ pub fn ensure_not_private(l: &mut Lower, s: SymbolId) {
         };
         let prefix = [l.u.expanded_prefix(base).as_str(), module].concat();
         let unexpanded = [filler.as_str(), own.as_str()].concat();
-        l.u.rename(s, &name_kinds::expanded(&prefix, &unexpanded));
+        l.u.set_lowered_name(s, &name_kinds::expanded(&prefix, &unexpanded));
         l.unexpanded.insert(s, unexpanded);
     }
-    let flags = l.u.symbol(s).flags.without(PRIVATE).without(LOCAL);
-    l.u.set_flags(s, flags);
+    make_public(l, s);
 }
 
 /// `own` as the qualified part of an expanded name: a leading `$N$` loses its last `$`, as a

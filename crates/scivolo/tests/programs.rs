@@ -1,6 +1,6 @@
 //! Runs every program in `tests/programs/<name>/` (its NIR, entry point `<name>`) and compares
 //! the output with `<name>.check`, which the Scala Native build of the same program printed;
-//! cold and from a heap snapshot.
+//! cold, from a heap snapshot, tiered up at once and without inlining.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -9,6 +9,14 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// What `scivolo` reports when the Scala Native libraries are missing.
 const MISSING_LIBRARIES: &str = "or the Coursier cache";
+
+/// When the VM lowers a method again with its callees inlined.
+#[derive(Clone, Copy)]
+enum Mode {
+    Default,
+    TierUpAtOnce,
+    NoInline,
+}
 
 fn command(cp: &[&Path], main: &str, snapshot: Option<&Path>) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo"));
@@ -23,8 +31,14 @@ fn command(cp: &[&Path], main: &str, snapshot: Option<&Path>) -> Command {
     command
 }
 
-fn run(dir: &Path, main: &str, snapshot: Option<&Path>) -> Result<String, String> {
-    let out = command(&[dir], main, snapshot).output().map_err(|e| e.to_string())?;
+fn run(dir: &Path, main: &str, snapshot: Option<&Path>, mode: Mode) -> Result<String, String> {
+    let mut command = command(&[dir], main, snapshot);
+    match mode {
+        Mode::Default => &mut command,
+        Mode::TierUpAtOnce => command.env("SCIVOLO_TIER_UP", "1"),
+        Mode::NoInline => command.env("SCIVOLO_NO_INLINE", "1"),
+    };
+    let out = command.output().map_err(|e| e.to_string())?;
     match out.status.success() {
         true => Ok(String::from_utf8_lossy(&out.stdout).into_owned()),
         false => Err(String::from_utf8_lossy(&out.stderr).into_owned()),
@@ -35,12 +49,12 @@ fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/programs")
 }
 
-fn run_all(snapshot: Option<&Path>) {
+fn run_all(snapshot: Option<&Path>, mode: Mode) {
     let dirs: Vec<PathBuf> =
         std::fs::read_dir(root()).unwrap().map(|e| e.unwrap().path()).filter(|d| d.is_dir()).collect();
     let failures = Mutex::new(Vec::new());
     in_parallel(&dirs, |dir| {
-        if let Some(failure) = failure(dir, snapshot) {
+        if let Some(failure) = failure(dir, snapshot, mode) {
             failures.lock().unwrap().push(failure);
         }
     });
@@ -52,10 +66,10 @@ fn run_all(snapshot: Option<&Path>) {
 
 /// Runs the program in `dir`; returns how its output differs from its `.check`, if it does.
 /// Outside CI, skips the program when the Scala Native libraries are missing.
-fn failure(dir: &Path, snapshot: Option<&Path>) -> Option<String> {
+fn failure(dir: &Path, snapshot: Option<&Path>, mode: Mode) -> Option<String> {
     let name = dir.file_name().unwrap().to_str().unwrap();
     let expected = std::fs::read_to_string(dir.join(format!("{name}.check"))).unwrap();
-    match run(dir, name, snapshot) {
+    match run(dir, name, snapshot, mode) {
         Ok(out) if out == expected => None,
         Ok(out) => Some(format!("{name}: expected\n{expected}\ngot\n{out}")),
         Err(e) if e.contains(MISSING_LIBRARIES) && std::env::var_os("CI").is_none() => {
@@ -83,7 +97,17 @@ fn in_parallel<T: Sync>(items: &[T], check: impl Fn(&T) + Sync) {
 
 #[test]
 fn programs() {
-    run_all(None);
+    run_all(None, Mode::Default);
+}
+
+#[test]
+fn programs_tiered_up_at_once() {
+    run_all(None, Mode::TierUpAtOnce);
+}
+
+#[test]
+fn programs_without_inlining() {
+    run_all(None, Mode::NoInline);
 }
 
 #[test]
@@ -91,7 +115,7 @@ fn programs_from_a_snapshot() {
     let file = Path::new(env!("CARGO_TARGET_TMPDIR")).join("programs-snapshot.bin");
     let _ = std::fs::remove_file(&file);
     let hello = root().join("hello");
-    if run(&hello, "hello", Some(&file)).is_err_and(|e| e.contains(MISSING_LIBRARIES)) {
+    if run(&hello, "hello", Some(&file), Mode::Default).is_err_and(|e| e.contains(MISSING_LIBRARIES)) {
         return;
     }
     let traced = |cp: &[&Path]| {
@@ -107,8 +131,8 @@ fn programs_from_a_snapshot() {
     std::fs::remove_file(&file).unwrap();
     let (trace, _) = traced(&[&hello, &shadowing]);
     assert!(trace.contains("no snapshot") && !file.exists(), "{trace}");
-    run(&hello, "hello", Some(&file)).unwrap();
-    run_all(Some(&file));
+    run(&hello, "hello", Some(&file), Mode::Default).unwrap();
+    run_all(Some(&file), Mode::Default);
 }
 
 #[test]

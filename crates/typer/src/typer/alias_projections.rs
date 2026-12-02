@@ -95,6 +95,30 @@ impl Typer<'_> {
         this
     }
 
+    /// Why projection `pre#sym` is outside the subset: `pre` is no path and the alias `sym` selects
+    /// a term of `this`, as `Single[Long]#Append` with `type Append[X] = Cons[A, tail.Append[X]]`,
+    /// which dotty expands through a range for that term.
+    pub fn unapproximated_projection(&mut self, pre: TypeId, sym: SymbolId) -> Option<&'static str> {
+        let alias = self.u.alias_of(sym).filter(|_| self.u.widen_once(pre).is_none())?;
+        let owner = self.u.symbol(sym).owner?;
+        self.selects_term_of_this(alias, owner)
+            .then_some("projection of an alias selecting a term of this on a type")
+    }
+
+    /// Whether `t` selects a term on the `this` of class `owner`, as `Cons.this.tail`.
+    fn selects_term_of_this(&mut self, t: TypeId, owner: SymbolId) -> bool {
+        let mut found = false;
+        self.u.map_type(t, &mut |u, part| {
+            if let Type::Sym(Some(p), s) = *u.ty(part)
+                && let Type::This(c) = *u.ty(p)
+            {
+                found |= u.class_symbol(c) == Some(owner) && u.symbol(s).kind.is_term();
+            }
+            None
+        });
+        found
+    }
+
     /// Whether `t` refers to a member of `owner`.
     fn refers_to_member_of(&mut self, t: TypeId, owner: Option<SymbolId>) -> bool {
         let mut found = false;

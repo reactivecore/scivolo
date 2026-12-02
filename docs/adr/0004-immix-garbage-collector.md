@@ -5,8 +5,9 @@ Status: accepted · Date: 2026-09-25
 ## Context
 The VM's heap never frees memory (ADR 0002), so stress tests and long-running scripts grow
 without bound. Objects keep Scala Native's layout and their addresses are handed to C, so they
-must not move. The options compared in `docs/research/04-gc-options.md` were Scala Native's own
-collectors, Boehm, MMTk, V8's cppgc and Rust GC crates.
+must not move. The options compared were Scala Native's own collectors, Boehm (about ten
+times Immix's overhead), MMTk (3–6 weeks for a binding), and V8's cppgc and the Rust GC crates,
+which manage typed C++ or Rust objects, not raw memory in Scala Native's layout.
 
 ## Decision
 Build Scala Native's Immix collector (C sources from the nativelib jar, v0.5.13) into the C

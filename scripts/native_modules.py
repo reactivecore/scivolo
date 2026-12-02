@@ -1,5 +1,5 @@
 """The modules of Scala Native's library, their sources, units and options, the `scivolo-lower`
-command lowering a unit and the oracle its NIR is compared with (research 36)."""
+command lowering a unit and the oracle its NIR is compared with (ADR 0046)."""
 import os
 import zipfile
 from pathlib import Path

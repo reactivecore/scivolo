@@ -100,15 +100,17 @@ impl Frames {
     }
 
     /// Pushes a frame of method `method`: a header linking to the enclosing frame, then `len`
-    /// zeroed slots, whose address it returns.
+    /// zeroed slots, whose address it returns. The alignment gap below the header is zeroed too.
     #[inline]
     pub fn push_frame(&mut self, method: u64, len: usize) -> Option<usize> {
-        let at = self.bounds[1].next_multiple_of(ALIGN);
+        let old_top = self.bounds[1];
+        let at = old_top.next_multiple_of(ALIGN);
         let limit = if self.reserve_open { self.end } else { self.end - RESERVE };
         let top = at.checked_add(HEADER + 8 * len).filter(|&t| t <= limit)?;
-        // SAFETY: `at..top` lies inside the mapping, above every live frame, and is 16-byte
-        // aligned.
+        // SAFETY: `old_top..top` lies inside the mapping and above every live frame; `at` is
+        // 16-byte aligned.
         unsafe {
+            std::ptr::write_bytes(old_top as *mut u8, 0, at - old_top);
             (at as *mut [u64; 3]).write([self.innermost as u64, method, 0]);
             std::ptr::write_bytes((at + HEADER) as *mut u64, 0, len);
         }
@@ -145,13 +147,15 @@ impl Frames {
         crate::heap::read::<u64>(header + 16) as usize
     }
 
-    /// `bytes` zeroed bytes aligned to 16 on top, or `None` when the region is full.
+    /// `bytes` zeroed bytes aligned to 16 on top, or `None` when the region is full; the
+    /// alignment gap below them is zeroed too.
     pub fn push(&mut self, bytes: usize) -> Option<usize> {
-        let at = self.bounds[1].next_multiple_of(ALIGN);
+        let old_top = self.bounds[1];
+        let at = old_top.next_multiple_of(ALIGN);
         let limit = if self.reserve_open { self.end } else { self.end - RESERVE };
         let top = at.checked_add(bytes).filter(|&t| t <= limit)?;
-        // SAFETY: `at..top` lies inside the mapping and above every live frame.
-        unsafe { std::ptr::write_bytes(at as *mut u8, 0, bytes) };
+        // SAFETY: `old_top..top` lies inside the mapping and above every live frame.
+        unsafe { std::ptr::write_bytes(old_top as *mut u8, 0, top - old_top) };
         self.bounds[1] = top;
         Some(at)
     }
@@ -198,5 +202,19 @@ mod tests {
 
         assert_eq!(again, at);
         assert_eq!(frames.slots(again, 4), [0; 4]);
+    }
+
+    #[test]
+    fn alignment_gaps_between_frames_are_zero_after_earlier_frames() {
+        let mut frames = Frames::new(4 * RESERVE).expect("a frame stack");
+        let mark = frames.mark();
+        let at = frames.push_frame(1, 5).expect("room for a frame");
+        frames.slots(at, 5).fill(0xdead_beef);
+        frames.reset(mark);
+
+        frames.push_frame(2, 2).expect("room for a frame");
+        frames.push_frame(3, 0).expect("room for a frame");
+
+        assert_eq!(frames.slots(at, 5)[2], 0);
     }
 }

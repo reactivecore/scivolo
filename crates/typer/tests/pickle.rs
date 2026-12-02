@@ -1,6 +1,8 @@
 //! Pickling quotes: typed trees pickled read back equal; dotty's quotes read and pickled again
 //! give their bytes.
 
+mod snippet;
+
 use std::path::Path;
 use syntax::ast::Span;
 use syntax::config::Config;
@@ -19,14 +21,9 @@ use typer::unpickle::{Unpickled, quote};
 
 /// The library with the jars `extra` of the repository.
 fn universe(extra: &[&str]) -> Option<Universe> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let mut jars = library_jars(&root.join("ref/libs"));
-    jars.extend(extra.iter().map(|j| root.join(j)));
-    if let Some(missing) = jars.iter().find(|j| !j.exists()) {
-        assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", missing.display());
-        return None;
-    }
-    Some(Universe::open(&jars).expect("the library"))
+    let mut jars = snippet::jars()?;
+    jars.extend(extra.iter().map(|j| testprograms::repository().join(j)));
+    Some(Universe::open(&testprograms::present(jars)?).expect("the library"))
 }
 
 /// The name table shown and the `ASTs` section of TASTy `bytes`.

@@ -82,6 +82,23 @@ fn calls_nested_30_deep_infer_their_type_arguments() {
     assert!(!typed.contains("== "), "{typed}");
 }
 
+#[test]
+fn nested_fbounded_wildcard_types_as_dotty_under_source_future() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if jars.iter().any(|j| !j.exists()) {
+        return;
+    }
+    let path = root.join("tests/typed/nested_fbounded_wildcard_future.scala");
+    let text = std::fs::read_to_string(&path).expect("a test input");
+    let mut u = Universe::open(&jars).expect("the library");
+    let source = SourceFile::new(path.to_string_lossy(), text.as_str());
+    let default = dump(&mut u, &source, &[], false, false);
+    assert!(!default.contains("== "), "{default}");
+    let mut u = Universe::open(&jars).expect("the library");
+    assert_eq!(default, dump(&mut u, &source, &["-source", "future"], false, false));
+}
+
 /// Checks each input of `dir` against its `.check` file; with `jvm`, typed against the jars and
 /// the JDK as the JVM backend types.
 fn check_all(dir: &str, jvm: bool) {

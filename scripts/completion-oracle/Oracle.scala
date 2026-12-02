@@ -1,8 +1,17 @@
 //> using scala 3.9.0
 //> using dep org.scala-lang::scala3-repl:3.9.0
 
-// Rewrites completion corpora (`*.tab`, format in docs/research/11-completion.md) in place with
-// what dotty's REPL lists on Tab, one fresh session per file.
+// Rewrites completion corpora (`*.tab`) in place with what dotty's REPL lists on Tab, one
+// fresh session per file. The lines of a `.tab` file:
+//   `// oracle: …`                 written by the oracle: the versions it ran on
+//   `// …`, empty                  kept
+//   `scala> input`, `     | more`  run in the session
+//   `tab> text`, `     | more`     ask at `@@`, which is removed
+//   two spaces, labels             the answer, written by the oracle: the labels in JLine's order,
+//                                  space-separated, a backticked label one token; `[header]`
+//                                  starts a group; `<none>`
+//   `miss> labels`                 after an answer, by hand, with a `//` reason: labels we do not
+//                                  offer; the oracle checks that the answer has them
 
 import dotty.tools.dotc.config.Properties
 import dotty.tools.repl.{ReplDriver, State}

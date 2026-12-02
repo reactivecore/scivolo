@@ -1,4 +1,4 @@
-//! The types, kinds, flags and members lowering gives symbols, kept apart from typing's.
+//! The types, kinds, flags, names and members lowering gives symbols, kept apart from typing's.
 
 use crate::types::TypeId;
 use crate::{Flags, Kind, SymbolId, Universe};
@@ -19,6 +19,14 @@ pub enum SymbolView {
     Mixin,
 }
 
+/// The kind, flags and name of a symbol lowering changes in the views it is not in now.
+#[derive(Clone, Debug)]
+pub struct OtherPhase {
+    kind: Kind,
+    flags: Flags,
+    name: String,
+}
+
 impl Universe {
     /// Gives `sym` type `info` from the `Mixin` view on; earlier views keep its declared type.
     pub fn set_lowered_info(&mut self, sym: SymbolId, info: TypeId) {
@@ -29,10 +37,30 @@ impl Universe {
 
     /// Gives `sym` kind `kind` and flags `flags` while lowering; typing keeps its own.
     pub fn set_lowered_kind(&mut self, sym: SymbolId, kind: Kind, flags: Flags) {
-        assert_ne!(self.view, SymbolView::Typer, "a lowered kind set outside lowering");
+        self.keep_typed(sym);
         let s = self.symbols.get_mut(sym);
-        let current = (std::mem::replace(&mut s.kind, kind), std::mem::replace(&mut s.flags, flags));
-        self.other_phase_kinds.get_or_insert_with(sym, || current);
+        s.kind = kind;
+        s.flags = flags;
+        self.lowered_changed(sym);
+    }
+
+    /// Gives `sym` name `name` while lowering; typing keeps its own.
+    pub fn set_lowered_name(&mut self, sym: SymbolId, name: &str) {
+        self.keep_typed(sym);
+        self.symbols.get_mut(sym).name = name.to_owned();
+        self.lowered_changed(sym);
+    }
+
+    /// Records the kind, flags and name `sym` has while typing, unless lowering changed it before.
+    fn keep_typed(&mut self, sym: SymbolId) {
+        assert_ne!(self.view, SymbolView::Typer, "a lowered symbol changed outside lowering");
+        let s = self.symbol(sym);
+        let typed = OtherPhase { kind: s.kind, flags: s.flags, name: s.name.clone() };
+        self.other_phase.get_or_insert_with(sym, || typed);
+    }
+
+    /// Drops what is known about the members of `sym`'s owner.
+    fn lowered_changed(&mut self, sym: SymbolId) {
         match self.symbol(sym).owner {
             Some(owner) => self.decls_changed(owner),
             None => self.changed(),
@@ -43,7 +71,7 @@ impl Universe {
     pub fn set_view(&mut self, view: SymbolView) -> SymbolView {
         let before = std::mem::replace(&mut self.view, view);
         if (before == SymbolView::Typer) != (view == SymbolView::Typer) {
-            self.swap_kinds();
+            self.swap_other_phase();
             match view {
                 SymbolView::Typer => self.hide_transformed(),
                 _ => self.show_transformed(),
@@ -55,14 +83,16 @@ impl Universe {
         before
     }
 
-    /// Exchanges the kinds and flags of the symbols lowering changes with their other phase's.
-    fn swap_kinds(&mut self) {
-        let swapped: Vec<SymbolId> = self.other_phase_kinds.keys().copied().collect();
+    /// Exchanges the kinds, flags and names of the symbols lowering changes with their other
+    /// phase's.
+    fn swap_other_phase(&mut self) {
+        let swapped: Vec<SymbolId> = self.other_phase.keys().copied().collect();
         for sym in swapped {
             let s = self.symbols.get_mut(sym);
-            let other = self.other_phase_kinds[&sym];
-            let current = (std::mem::replace(&mut s.kind, other.0), std::mem::replace(&mut s.flags, other.1));
-            self.other_phase_kinds.insert(sym, current);
+            let other = self.other_phase.get_mut(&sym).expect("a symbol lowering changed");
+            std::mem::swap(&mut s.kind, &mut other.kind);
+            std::mem::swap(&mut s.flags, &mut other.flags);
+            std::mem::swap(&mut s.name, &mut other.name);
             if let Some(owner) = self.symbol(sym).owner {
                 self.decls_changed(owner);
             }

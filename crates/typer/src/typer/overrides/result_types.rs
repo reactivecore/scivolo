@@ -20,7 +20,6 @@ impl OverrideChecks {
     pub fn incompatible_type(&self, t: &mut Typer<'_>, own: &[SymbolId]) -> bool {
         self.incompatible_term_member(t, own)
             || self.incompatible_type_member(t, own)
-            || self.incompatible_inherited(t)
             || self.incompatible_inherited_types(t)
     }
 

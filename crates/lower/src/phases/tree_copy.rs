@@ -52,6 +52,9 @@ fn copy_node(l: &mut Lower, m: &Copier, t: TNodeId) -> TNodeId {
     if l.inlined_blocks.contains(&t) {
         l.inlined_blocks.insert(copy);
     }
+    if l.was_named_args.contains(&t) {
+        l.was_named_args.insert(copy);
+    }
     l.tpd.copy_marks(t, copy);
     tpd::map_children(l, copy, &mut |l, c| copy_node(l, m, c));
     copy
