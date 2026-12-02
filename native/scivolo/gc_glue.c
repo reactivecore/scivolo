@@ -41,6 +41,7 @@ void scivolo_GC_set_threads(ScivoloThreadRoots *threads, int count) {
 // Zeroes the dead native stack below the caller, one frame of SCIVOLO_CLEAR_WORDS at a time,
 // until SCIVOLO_CLEAR_CLEAN_STEPS steps in a row were zero already or `floor` is near.
 static __attribute__((noinline)) int scivolo_clear_dead_stack(char *floor, int clean) {
+    // Left uninitialized: holds the words the dead stack had there, which the loop reads.
     volatile uintptr_t dead[SCIVOLO_CLEAR_WORDS];
     int dirty = 0;
     for (int i = 0; i < SCIVOLO_CLEAR_WORDS; i++) {
