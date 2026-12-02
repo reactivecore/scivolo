@@ -38,14 +38,23 @@ impl Typer<'_> {
     }
 
     /// Records the start of bind `id` for the typed pattern its body `body` is or binds through
-    /// further binds, unless an enclosing bind recorded it (dotty's `swapBind`).
+    /// further binds and parentheses, unless an enclosing bind recorded it (dotty's `swapBind`).
     pub fn record_typed_pattern_start(&mut self, id: NodeId, mut body: NodeId) {
-        while let Tree::Bind { body: inner, .. } = *self.ast.tree(body) {
+        while let Tree::Bind { body: inner, .. } | Tree::Parens { t: inner } = *self.ast.tree(body) {
             body = inner;
         }
         let recorded = self.typed_pattern_start.is_some_and(|(p, _)| p == body);
         if matches!(self.ast.tree(body), Tree::Typed { .. }) && !recorded {
             self.typed_pattern_start = Some((body, self.ast.span(id).start()));
+        }
+    }
+
+    /// Moves the bind start recorded for typed pattern `from` to `to`, its rewrite.
+    pub fn move_typed_pattern_start(&mut self, from: NodeId, to: NodeId) {
+        if let Some((p, start)) = self.typed_pattern_start
+            && p == from
+        {
+            self.typed_pattern_start = Some((to, start));
         }
     }
 
