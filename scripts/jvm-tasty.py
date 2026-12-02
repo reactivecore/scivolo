@@ -3,7 +3,7 @@
 `TastyPrinter` shows them, without the UUID, the name table's size and the sections' offsets, and
 with scalac's source path made relative to the working directory. Prints a unified diff per file that differs; fails if any does or is missing.
 Both sides are printed from copies in tmp/jvm-tasty whose signed constants of five bytes or more
-keep only their last four, as the printer reads them as nats (docs/conformance.md, upstream bug 15);
+keep only their last four, as the printer reads them as nats (docs/upstream-bugs.md, 15);
 one of ten bytes is followed by a `UNITconst` in nine. The cut constants are compared in full, in
 order, and a file whose cut constants differ fails.
 """

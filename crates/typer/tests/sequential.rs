@@ -440,7 +440,7 @@ fn a_pattern_bound_constructor_applied_is_not_any() {
     let text = "object H { sealed trait L[E[_, _], R]; case class Ap[E[_, _], A, B]() extends L[E, E[A, B]]
         def t[Exp[_, _], T](x: L[Exp, T]): T = x match { case ap: Ap[e, a, b] => val z: e[a, b] = 42; z } }";
     let typed = type_unit(&mut u, &mut Units::default(), "h.scala", text);
-    assert_eq!(typed, Err("unsupported adaptation dotty may make".into()), "conformance.md, upstream bug 22");
+    assert_eq!(typed, Err("unsupported adaptation dotty may make".into()), "upstream-bugs.md, 22");
 }
 
 #[test]

@@ -16,7 +16,7 @@ Behave as dotty and Scala Native do. A difference is accepted only when:
 
 1. it is hard to avoid and does not matter, e.g. an order dotty takes from a hash table;
 2. ours is provably better and semantically equivalent, e.g. faster or shorter generated code;
-3. dotty has a bug, listed in `docs/conformance.md` (Upstream bugs to report).
+3. dotty has a bug, listed in `docs/upstream-bugs.md`.
 
 The MR names each such difference and which case it is.
 
@@ -28,7 +28,7 @@ An example in an issue, MR, comment or doc is self-complete: pasted unchanged in
 shows the claim, so it has every definition, import and compiler flag it needs. It states what
 dotty and we do with it, as run, not as remembered.
 
-A bug, ours or upstream, in an issue or in `docs/conformance.md` (Upstream bugs to report), is
+A bug, ours or upstream, in an issue or in `docs/upstream-bugs.md`, is
 always described by how to reproduce it (a self-complete program or a named test, with the
 command), the expected behaviour and the observed behaviour.
 

@@ -1,0 +1,1393 @@
+# Upstream bugs to report
+
+Bugs of dotty, Scala Native and Scala.js, the evidence for case 3 of CLAUDE.md (Differences from
+dotty). An id is stable: an entry keeps it when it is fixed, a new one takes the next free number.
+41–44 are unused; 51b is the second entry 51. Status as the entries say.
+
+| Id | Project | Status |
+|---|---|---|
+| 1–3 | Scala Native | fixed in 0.5.13 |
+| 4–6 | Scala Native | not reported |
+| 7–27 | dotty | not reported |
+| 28 | dotty, Scala.js | not reported |
+| 29–32 | dotty | not reported |
+| 33–35 | dotty, Scala.js | not reported |
+| 36 | dotty | not reported |
+| 37 | dotty | not reported; related: scala/scala3#20335, fixed by scala/scala3#23212 |
+| 38–40 | dotty | not reported |
+| 45, 46 | dotty, Scala.js | not reported |
+| 47–50 | dotty | not reported |
+| 51 | Scala Native | not reported |
+| 51b | dotty | not reported |
+| 52 | Scala.js (linker) | not reported |
+| 53 | dotty | not reported |
+| 54 | dotty | scala/scala3#27660 |
+| 55–57 | dotty, Scala.js | not reported |
+
+Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
+The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
+
+Each **Reproduce** runs in an empty directory holding the files shown. Results are from Scala
+3.9.0, Scala Native 0.5.13, scala-cli 1.14.0 and OpenJDK 21 on macOS arm64. Our results come from
+the release binaries, run from the repository root:
+
+- JVM: `target/release/scivolo-jvm -d out bug.scala`, then
+  `java -Xverify:all -cp out:ref/libs/scala-library-3.9.0.jar bug`.
+- VM: `target/release/scivolo bug.scala`.
+
+1. **`LinkedTransferQueue.remove` reads `null.next`** (javalib): fixed in Scala Native 0.5.13,
+   whose `q.remove("b")` on a queue without `b` returns `false`.
+2. **`ForkJoinPool.helpAsyncBlocker` fails on other threads** (javalib): fixed in Scala Native
+   0.5.13, whose `SubmissionPublisher.offer` from the main thread returns `-1` on timeout.
+3. **`HashSet.containsAll`'s lambda throws** (javalib): fixed in Scala Native 0.5.13, whose
+   `containsAll(Arrays.asList("a"))` returns `true`.
+4. **A SAM lambda lacks its bridge** (nscplugin's lambda classes; dotty
+   `tests/run/i24573.scala`).
+   - For `trait ToInt[-T] extends (T => Int) { def apply(t: T): Int }`, the lambda class of
+     `(s: String) => s.length` defines `apply(Object): Int` only; a call through `Function1`
+     needs `apply(Object): Object`, which the JVM's lambda factory adds as a bridge.
+   - Scala Native 0.5.13 fails to link it; minimal reproduction: `tests/programs/bridges`. With
+     a generic result (`trait ConSR[+R] extends (String => R)`) 0.5.13 fails to link the lambda
+     also when no call goes through `Function1`: `tests/jvm/sambridgesgeneric`.
+   - Fix: emit the bridges of the functional interface's erased signatures. VM: synthesizes the
+     bridge on dispatch (ADR 0008).
+   - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 --native --native-version 0.5.13 bug.scala`
+
+     ```scala
+     trait ToInt[-T] extends (T => Int):
+       def apply(t: T): Int
+
+     def viaFunction[A, B](f: A => B, a: A): B = f(a)
+
+     @main def bug(): Unit =
+       val length: ToInt[String] = (s: String) => s.length
+       println(viaFunction(length, "four"))
+     ```
+
+   - **Expected**: `4`, as on the JVM.
+   - **Observed**: Scala Native fails at link time: `Found 1 unreachable symbols! Unknown method
+     scala.Function1.apply(java.lang.Object): java.lang.Object, referenced from: method
+     scala.Function1.apply$mcJJ$sp(long): long at Function1.scala:71`. The VM prints `4`.
+5. **No static forwarder beside a `@static` method of the same name** (nscplugin,
+   `scala-3/scala/scalanative/nscplugin/NirGenStat.scala:835`).
+   - An object with `@static def foo` and an instance method `foo` of the same signature (e.g.
+     through `@targetName("foo")`) fails to compile: "found existing public static method …
+     cannot generate a static forwarder".
+   - Scala 3's JVM backend skips forwarders whose name the companion class already has (dotty
+     `tests/run/i19394.scala`).
+   - Fix: skip the forwarder instead of reporting an error. VM and JVM: skip it, as dotty does
+     (`tests/jvm/staticforwarders`).
+   - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 --native --native-version 0.5.13 bug.scala`
+
+     ```scala
+     import scala.annotation.{static, targetName}
+
+     class Foo
+     object Foo:
+       @static def foo: String = "foo"
+       @targetName("foo") def fooBincompat: String = foo
+
+     @main def bug(): Unit = println(Foo.foo)
+     ```
+
+   - **Expected**: `foo`, as on the JVM.
+   - **Observed**: Scala Native reports at `class Foo`: `Unexpected situation: found existing public
+     static method method fooBincompat in the companion class of Foo$; cannot generate a static
+     forwarder the method of the same name in the object.` The VM and `scivolo-jvm` print `foo`.
+6. **Static forwarders of inherited methods carry positions in the wrong file** (nscplugin,
+   `scala-3/scala/scalanative/nscplugin/NirGenStat.scala:826`).
+   - The forwarder's position is the member's span read against the current unit's source
+     (`NirPositions.fromSpan`), even when the member is defined in another file.
+   - auxlib's `scala.scalanative.runtime.BoxedUnit` forwarders to `equals`/`hashCode`/`toString`
+     of `scala/runtime/BoxedUnit.scala` point into `scala/scalanative/runtime/BoxedUnit.scala`,
+     past its end.
+   - Fix: convert `sym.sourcePos`. Lowering: the same position as Scala Native.
+   - **Reproduce**: with `A.scala` and `O.scala` below,
+     `scala-cli compile --server=false --scala 3.9.0 --native --native-version 0.5.13 -d out A.scala O.scala`,
+     then `target/release/scivolo-nir-dump --debug out/O.nir`.
+
+     ```scala
+     // A comment that makes the offset of the member below larger than the size of O.scala.
+     class A:
+       def inherited: Int = 1
+     ```
+
+     ```scala
+     class O
+     object O extends A
+     ```
+
+   - **Expected**: the forwarder `O::static inherited` has a position inside a source file, that of
+     `inherited` in `A.scala`.
+   - **Observed**: `@ O.scala:2:76`, zero-based, while `O.scala` has two lines. In the published
+     `auxlib_native0.5_3-0.5.13.jar`, the forwarders of `scala/scalanative/runtime/BoxedUnit.nir`
+     are at `BoxedUnit.scala:4:71` (`hashCode`), `3:42` (`equals`) and `4:106` (`toString`); that
+     file has four lines. `target/release/scivolo-lower A.scala O.scala low` also gives
+     `@ O.scala:2:76`.
+7. **`-language:experimental.X` is named twice in `@experimental`** (dotty,
+   `compiler/src/dotty/tools/dotc/typer/Checking.scala:964`).
+   - `checkAndAdaptExperimentalImports` writes `-language:experimental.$sel` where `sel` already
+     is `experimental.X`: `@experimental("Added by -language:experimental.experimental.erasedDefinitions")`.
+   - Fix: `-language:$sel`. Frontend: the same text as dotty.
+   - **Reproduce**: `scala-cli compile --server=false --scala 3.9.0 -d out bug.scala`, then
+     `strings out/C.tasty | grep 'Added by'`.
+
+     ```scala
+     //> using options -language:experimental.erasedDefinitions
+
+     class C
+     ```
+
+   - **Expected**: `Added by -language:experimental.erasedDefinitions`, the option as written.
+   - **Observed**: `Added by -language:experimental.experimental.erasedDefinitions`, from dotty
+     and from `scivolo-jvm`.
+8. **Stale `.check` files in `tests/run-macros`** (dotty 3.9.0, `tasty-extractors-1`,
+   `tasty-extractors-2`, `tasty-extractors-types`, `type-print`).
+   - The checks print package prefixes as `ThisType(TypeRef(NoPrefix(), "immutable"))`; 3.9.0
+     on Scala Native and on the JVM prints the pickled `TermRef` paths. `tasty-extractors-2` also
+     expects `n.toString` in `productElement`, `type-print` other highlight colours.
+   - Fix: re-record the checks. VM: compared with `tests/dotty-checks/run-macros`, recorded from
+     dotty 3.9.0 on Scala Native.
+   - **Reproduce**: the named tests of `ref/scala3/tests/run-macros`, on the JVM, the macro file
+     compiled first as dotty's test framework does. In `tasty-extractors-1` (the others alike;
+     `type-print` has `Macro_1.scala` and `Test_2.scala`):
+
+     ```sh
+     scala-cli compile --server=false --scala 3.9.0 --with-compiler -d m quoted_1.scala
+     scala-cli compile --server=false --scala 3.9.0 --with-compiler --classpath m -d t quoted_2.scala
+     scala-cli run --server=false --scala 3.9.0 --with-compiler --classpath m:t --main-class Test > out
+     diff out ../tasty-extractors-1.check
+     ```
+
+   - **Expected**: no difference.
+   - **Observed**: all four exit with 0 and differ from their checks, in 3 lines
+     (`tasty-extractors-1`), 2 (`tasty-extractors-2`), 3 (`tasty-extractors-types`) and 4
+     (`type-print`). `tasty-extractors-1` prints
+     `TypeRef(TermRef(ThisType(TypeRef(NoPrefix(), "<root>")), "scala"), "Unit")` where the check has
+     `TypeRef(ThisType(TypeRef(NoPrefix(), "scala")), "Unit")`. `tasty-extractors-2` prints
+     `List(Ident("n"))` where the check has `List(Apply(Select(Ident("n"), "toString"), Nil))`.
+     `type-print` colours `scala.collection.immutable.List` differently. Not run on Scala Native.
+9. **Anonymous mirrors in inline bodies lack `fromProduct`** (dotty 3.9.0,
+   `compiler/src/dotty/tools/dotc/typer/Synthesizer.scala:277`, `anonymousMirror`).
+   - `inline def mk(p: Product): Some[Int] = summon[Mirror.ProductOf[Some[Int]]].fromProduct(p)`:
+     each inlined copy of the anonymous mirror class calls a `fromProduct` it does not define.
+   - Scala Native: "Unknown method `…$anon$1.fromProduct(scala.Product): scala.Some`" at link
+     time; JVM: `NoSuchMethodError`.
+   - Fix: give the inlined anonymous mirror classes their mirror members. VM and JVM: the copies
+     keep the members our PostTyper step gave the inline body (`tests/jvm/inlinemirrors`).
+   - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`, and with
+     `--native --native-version 0.5.13` for Scala Native.
+
+     ```scala
+     import scala.deriving.Mirror
+
+     inline def mk(p: Product): Some[Int] = summon[Mirror.ProductOf[Some[Int]]].fromProduct(p)
+
+     @main def bug(): Unit = println(mk(Tuple1(1)))
+     ```
+
+   - **Expected**: `Some(1)`: the mirror builds a `Some` from the product.
+   - **Observed**: the JVM fails with `java.lang.NoSuchMethodError: 'scala.Some
+     bug$package$$anon$1.fromProduct(scala.Product)'`; Scala Native at link time with `Unknown method
+     bug$package$$anon$1.fromProduct(scala.Product): scala.Some`. The VM and `scivolo-jvm` print
+     `Some(1)`.
+10. **A trait with an `extension` group has `NoInits` only when read from TASTy** (dotty 3.9.0,
+    `compiler/src/dotty/tools/dotc/ast/TreeInfo.scala:485`, `defKind`).
+    - `Namer` takes the flag from `untpd.bodyKind` of the unexpanded body, where `ExtMethods`
+      counts as an initializer; `TreeUnpickler.indexStats` sees only methods and sets `NoInits`.
+    - A class extending the trait calls its empty `$init$` when compiled with the trait, not
+      against its TASTy: nativelib's `unsafe/package$` and `UnsafePackageCompat`.
+    - Fix: `defKind` of `ExtMethods` as of its methods. Frontend: as dotty; `just lib-compile
+      nativelib` lowers `UnsafePackageCompat` with `unsafe/package.scala` as one unit, as Scala
+      Native's joint build does.
+    - **Reproduce**: with `T.scala` and `C.scala` below:
+
+      ```scala
+      trait T:
+        extension (i: Int) def twice: Int = i * 2
+      ```
+
+      ```scala
+      class C extends T
+      ```
+
+      ```sh
+      scala-cli compile --server=false --scala 3.9.0 -d joint T.scala C.scala
+      scala-cli compile --server=false --scala 3.9.0 -d t T.scala
+      scala-cli compile --server=false --scala 3.9.0 --classpath t -d sep C.scala
+      javap -c -p -cp joint C | grep invoke
+      javap -c -p -cp sep:t C | grep invoke
+      ```
+
+    - **Expected**: the same constructor of `C` in both runs: compiling `T` with `C` or reading it
+      from TASTy does not change what `C` does.
+    - **Observed**: the joint run's constructor has `invokestatic InterfaceMethod T.$init$:(LT;)V`;
+      the separate run's has no such call. `scivolo-jvm` gives the same two results.
+11. **`super[Q].m` of a `@targetName` member crashes `ResolveSuper`** (dotty 3.9.0,
+    `compiler/src/dotty/tools/dotc/transform/ResolveSuper.scala:89`, `decomposeSuperName`).
+    - Trait `P extends Q` with `@targetName("tn") def n` calling `P.super[Q].n` from a nested
+      class: the accessor's target name `tn$super$Q` is a `SimpleName`, so neither case matches
+      (`MatchError`).
+    - Fix: decompose the target name's string. Frontend: compiles it, calling `Q`'s `tn`.
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      import scala.annotation.targetName
+
+      trait Q:
+        @targetName("tn") def n: Int = 1
+
+      trait P extends Q:
+        @targetName("tn") override def n: Int = 2
+        class Inner:
+          def viaSuper: Int = P.super[Q].n
+
+      class C extends P
+
+      @main def bug(): Unit =
+        val c = new C
+        println((new c.Inner).viaSuper)
+      ```
+
+    - **Expected**: it compiles and prints `1`, the result of `Q`'s `n`.
+    - **Observed**: dotty crashes in `resolveSuper`'s phase with `scala.MatchError: tn$super$Q (of
+      class dotty.tools.dotc.core.Names$SimpleName)`. `scivolo-jvm`'s program prints `1`.
+12. **`multiSpreads` crash on nested spreads and in inline expansions** (dotty 3.9.0,
+    `compiler/src/dotty/tools/dotc/transform/PostTyper.scala:473,774`, `flattenSpreads`).
+    - `f(f(1, xs*), xs*)`: the outer literal is flattened without transforming its elements, so
+      the inner `<special-ops>.spread` reaches the backend (`SI-5604` assertion).
+    - `inline def g(inline ys: List[Int]) = f(0, ys*, 9)` called as `g(next())`: the lifted
+      `ev$N` is owned by the enclosing class, and `LambdaLift` finds no proxy for it.
+    - Fix: transform the elements; lift with the owner of the expansion. Frontend: compiles both,
+      evaluating each spread once, in order.
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`, for each program:
+
+      ```scala
+      import scala.language.experimental.multiSpreads
+
+      def f(xs: Int*): Int = xs.sum
+
+      @main def bug(): Unit =
+        val xs = List(1, 2)
+        println(f(f(1, xs*), xs*))
+      ```
+
+      ```scala
+      import scala.language.experimental.multiSpreads
+
+      def f(xs: Int*): Int = xs.sum
+
+      inline def g(inline ys: List[Int]): Int = f(0, ys*, 9)
+
+      var calls = 0
+      def next(): List[Int] =
+        calls += 1
+        List(calls)
+
+      @main def bug(): Unit =
+        println(g(next()))
+        println(calls)
+      ```
+
+    - **Expected**: the first prints `7`; the second `10`, then `1`.
+    - **Observed**: dotty crashes on both. First program: `java.lang.AssertionError: SI-5604: Cannot
+      use package as value: This(Ident(<special-ops>))`. Second program:
+      `java.lang.IllegalArgumentException: Could not find proxy for private val ev$2:
+      scala.collection.immutable.List`, in `lambdaLift`'s phase. `scivolo-jvm`'s programs print `7`
+      and `10`, `1`.
+13. **Early returns from different stack heights within a `finally` fail verification** (dotty
+    3.9.0, `compiler/src/dotty/tools/backend/jvm/BCodeBodyBuilder.scala:636`, `genReturn`).
+    - `try g2(1, if c == 1 then return 5 else 2) + g3(1, 2, if c == 2 then return 6 else 3)
+      finally log()`: both returns jump to the cleanup with the arguments loaded so far still on
+      the stack, so its frame has two heights (`VerifyError`).
+    - Fix: drop the stack before the jump, as `genAdaptAndSendToDest` does for labels. JVM
+      backend: refuses the method.
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      def log(): Unit = println("finally")
+      def g2(a: Int, b: Int): Int = a + b
+      def g3(a: Int, b: Int, c: Int): Int = a + b + c
+
+      def m(c: Int): Int =
+        try g2(1, if c == 1 then return 5 else 2) + g3(1, 2, if c == 2 then return 6 else 3)
+        finally log()
+
+      @main def bug(): Unit =
+        println(m(0))
+        println(m(1))
+        println(m(2))
+      ```
+
+    - **Expected**: `finally`, `9`, `finally`, `5`, `finally`, `6`.
+    - **Observed**: `java.lang.VerifyError: Inconsistent stackmap frames at branch target 45`, at
+      `bug$package$.m(I)I @9: goto`, `Current frame's stack size doesn't match stackmap`.
+      `scivolo-jvm` refuses it: `the JVM backend does not support method m: stack heights differ
+      where control flow joins`.
+14. **`break` out of `synchronized` leaves the monitor held** (dotty 3.9.0,
+    `compiler/src/dotty/tools/dotc/transform/DropBreaks.scala`).
+    - `boundary { lock.synchronized { if c then break(1); 2 } }`: the break becomes a labeled
+      return that skips `monitorexit` (`IllegalMonitorStateException`); across a `try` it stays
+      an exception.
+    - Fix: keep the exception across `synchronized` as across `try`. Frontend: breaks throw.
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      import scala.util.boundary
+      import scala.util.boundary.break
+
+      val lock = new Object
+
+      def f(c: Boolean): Int =
+        boundary:
+          lock.synchronized:
+            if c then break(1)
+            2
+
+      @main def bug(): Unit =
+        println(f(false))
+        println(f(true))
+        println(Thread.holdsLock(lock))
+      ```
+
+    - **Expected**: `2`, `1`, `false`: leaving `synchronized` releases the monitor.
+    - **Observed**: `2`, then `java.lang.IllegalMonitorStateException` at `bug$package$.f`.
+      `scivolo-jvm`'s program prints `2`, `1`, `false`.
+15. **`TastyPrinter` reads the payload of a constant as a Nat** (dotty 3.9.0 and 3.10.1,
+    `compiler/src/dotty/tools/dotc/core/tasty/TastyPrinter.scala:197`, `printTree`).
+    - The numeric constants but `CHARconst` carry a signed Int or LongInt; `printNat` prints a negative one wrong and
+      fails on one above 31 bits as a nat (`Expected a 31-bit nat`), so a file with `1.0` or a
+      case class's `hashCode` seed `0xcafebabe` (`case class P(a: Int, b: String)`) does not print.
+    - Fix: `readLongInt` for those tags. `just jvm-tasty`: prints both sides with these constants
+      cut to four bytes and compares the cut constants in full.
+    - **Reproduce**: `scala-cli compile --server=false --scala 3.9.0 -d out bug.scala`, then for
+      `V` in `3.9.0`, `3.10.1` and `F` in `P`, `Constants`, `Negative`:
+      `coursier launch org.scala-lang:scala3-compiler_3:V -M
+      dotty.tools.dotc.core.tasty.TastyPrinter -- out/F.tasty`.
+
+      ```scala
+      case class P(a: Int, b: String)
+
+      object Constants:
+        val d = 1.0
+
+      object Negative:
+        val i = -1
+      ```
+
+    - **Expected**: each file prints, with the constants' values (`INTconst -1` for `Negative`).
+    - **Observed**, the same on 3.9.0 and 3.10.1: `P` fails with
+      `dotty.tools.tasty.UnpickleException: Expected a 31-bit nat, got: 33470462654`, `Constants`
+      with `Expected a 31-bit nat, got: 4607182418800017408`, and `Negative` prints `INTconst 127`.
+      `just jvm-tasty bug.scala` prints `Constants.tasty: same`, `Negative.tasty: same`,
+      `P.tasty: same`.
+16. **`fromProduct` of an F-bounded case class throws** (dotty 3.9.0,
+    `compiler/src/dotty/tools/dotc/transform/SyntheticMembers.scala`, `fromProductBody`).
+    - `case class Node[T <: Ordered[T]](value: T)`: instantiating `T` from above falls back to
+      its lower bound, `Nothing`, so `value$1.$asInstanceOf$[Nothing]` throws
+      `ClassCastException: Cannot cast to scala.Nothing`.
+    - Fix: instantiate it to its bound with itself a wildcard (`Ordered[?]`). VM and JVM: as
+      dotty.
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      import scala.deriving.Mirror
+
+      case class V(i: Int) extends Ordered[V]:
+        def compare(that: V): Int = i - that.i
+
+      case class Node[T <: Ordered[T]](value: T)
+
+      @main def bug(): Unit =
+        println(summon[Mirror.ProductOf[Node[V]]].fromProduct(Tuple1(V(1))))
+      ```
+
+    - **Expected**: `Node(V(1))`.
+    - **Observed**: `java.lang.ClassCastException: Cannot cast to scala.Nothing`, also from
+      `scivolo-jvm`'s program and on the VM.
+17. **`+=` on another object's `@static var` crashes the backend** (dotty 3.9.0).
+    - `object Counter { @static var a: Int = 1 }` with `Counter.a += 5` elsewhere: `AssertionError:
+      an unexpected type representation reached the compiler backend … NoType`;
+      `Counter.a = Counter.a + 5` compiles.
+    - VM and JVM: `{ qual; a = rhs }` for `qual.a = rhs` (`tests/jvm/staticassign`).
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      import scala.annotation.static
+
+      class Counter
+      object Counter:
+        @static var a: Int = 1
+
+      @main def bug(): Unit =
+        Counter.a += 5
+        println(Counter.a)
+      ```
+
+    - **Expected**: `6`, what the program prints with `Counter.a = Counter.a + 5`.
+    - **Observed**: dotty fails with `java.lang.AssertionError: an unexpected type representation
+      reached the compiler backend while compiling bug.scala: NoType.` With the assignment it
+      prints `6`. The VM and `scivolo-jvm` print `6`.
+18. **A bridge's closure of more than 22 context parameters is a `Function1`** (dotty 3.9.0,
+    `compiler/src/dotty/tools/dotc/transform/Bridges.scala`, `etaExpand`).
+    - `def mega: Mega[Int]` overriding an abstract one, `Mega` a context function of 23
+      parameters: the bridge returns a closure of the erased `(Object[])` method, a `Function1`
+      where callers expect a `FunctionXXL` (`ClassCastException`).
+    - Fix: give the closure the type `FunctionXXL`. VM and JVM: do so (`tests/jvm/contextxxl`).
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      type I = Int
+      type Mega[R] = (I, I, I, I, I, I, I, I, I, I, I, I, I, I, I, I, I, I, I, I, I, I, I) ?=> R
+
+      trait A[T]:
+        def mega: Mega[T]
+
+      class B extends A[Int]:
+        def mega: Mega[Int] = 42
+
+      @main def bug(): Unit =
+        given Int = 1
+        val a: A[Int] = new B
+        println(a.mega)
+      ```
+
+    - **Expected**: `42`.
+    - **Observed**: `java.lang.ClassCastException: class B$$Lambda/0x0000008801093f90 cannot be cast
+      to class scala.runtime.FunctionXXL`. The VM and `scivolo-jvm` print `42`.
+19. **Generic signatures flatten one context function result** (dotty 3.9.0,
+    `compiler/src/dotty/tools/backend/jvm/GenericSignatures.scala`, `collectMethodParams`).
+    - It adds the parameters of one `ContextFunctionN` result to every method's signature, whether
+      erasure flattened none (`h(I)Lscala/Function1;` signed `(ILjava/lang/String;)I`) or two.
+    - Fix: follow `ContextResultCount`. JVM: as dotty.
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      abstract class Sigs:
+        def twoResults(i: Int): String ?=> Long ?=> Int = summon[String].length + i
+        def deferred(i: Int): String ?=> Int
+
+      @main def bug(): Unit =
+        for m <- classOf[Sigs].getDeclaredMethods.sortBy(_.getName) do
+          println(m.toString + "\n  generic: " + m.toGenericString)
+      ```
+
+    - **Expected**: each generic signature has the parameters and result of its descriptor.
+    - **Observed**, from dotty and `scivolo-jvm`'s program alike:
+
+      ```text
+      public abstract scala.Function1 Sigs.deferred(int)
+        generic: public abstract int Sigs.deferred(int,java.lang.String)
+      public int Sigs.twoResults(int,java.lang.String,long)
+        generic: public scala.Function1<java.lang.Object, java.lang.Object> Sigs.twoResults(int,java.lang.String)
+      ```
+20. **A shadowed class type parameter named through an alias keeps its name** (dotty 3.9.0,
+    `compiler/src/dotty/tools/backend/jvm/GenericSignatures.scala:582`, `collectUsedTypeParams`).
+    - `class Sigs[A] { type Elem = A; def m[A](a: A, e: Elem): A = a }`: `foreachPart` does not
+      dealias `Elem`, so the method's `A` is not renamed, and `e`, signed after dealiasing, names
+      the method's `A`: `<A:Ljava/lang/Object;>(TA;TA;)TA;`.
+    - Fix: dealias the parts. JVM: `<A1:Ljava/lang/Object;>(TA1;TA;)TA1;`.
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      class Sigs[A]:
+        type Elem = A
+        def m[A](a: A, e: Elem): A = a
+
+      @main def bug(): Unit =
+        val m = classOf[Sigs[?]].getDeclaredMethods.find(_.getName == "m").get
+        println(m.toGenericString)
+        println(m.getTypeParameters.toList)
+        println(m.getGenericParameterTypes.toList)
+      ```
+
+    - **Expected**: `e` names the class's `A`, not the method's, so the method's parameter is
+      renamed: `public <A1> A1 Sigs.m(A1,A)`.
+    - **Observed**: `public <A> A Sigs.m(A,A)`, `List(A)`, `List(A, A)`. `scivolo-jvm`'s program
+      prints `public <A1> A1 Sigs.m(A1,A)`, `List(A1)`, `List(A1, A)`.
+21. **A generic signature's `void` result disagrees with the descriptor** (dotty 3.9.0,
+    `compiler/src/dotty/tools/backend/jvm/GenericSignatures.scala:189`, `methodResultSig`).
+    - It writes `V` when the result's `typeSymbol` is `Unit`, which follows method type parameter
+      bounds but not aliases: `def f[B <: Unit](b: B): B` (descriptor result `BoxedUnit`) is signed
+      `…V`, `type U = Unit; def g(x: List[Int]): U` (descriptor result `V`) `…BoxedUnit;`.
+    - A Java caller compiled against either links the signature's erasure: `NoSuchMethodError`.
+    - Fix: `V` exactly when the descriptor's result is `V`. JVM: does so.
+    - **Reproduce**: with `bug.scala` and `Caller.java` below, first
+      `scala-cli run --server=false --scala 3.9.0 bug.scala`, then, with the jar of `ref/libs`:
+
+      ```scala
+      class S:
+        type U = Unit
+        def f[B <: Unit](b: B): B = b
+        def g(x: List[Int]): U = ()
+
+      @main def bug(): Unit =
+        for m <- classOf[S].getDeclaredMethods.sortBy(_.getName) do
+          println(m.getName + ": erased " + m.getReturnType.getName + ", generic " + m.getGenericReturnType.getTypeName)
+      ```
+
+      ```java
+      public class Caller {
+        public static void main(String[] args) {
+          S s = new S();
+          try {
+            s.f(scala.runtime.BoxedUnit.UNIT);
+            System.out.println("f ok");
+          } catch (NoSuchMethodError e) {
+            System.out.println(e);
+          }
+          try {
+            s.g(null);
+            System.out.println("g ok");
+          } catch (NoSuchMethodError e) {
+            System.out.println(e);
+          }
+        }
+      }
+      ```
+
+      ```sh
+      scala-cli compile --server=false --scala 3.9.0 -d out bug.scala
+      javac -cp out:scala-library-3.9.0.jar -d j Caller.java
+      java -cp j:out:scala-library-3.9.0.jar Caller
+      ```
+
+    - **Expected**: each signature's result erases to the descriptor's, so `Caller` prints `f ok`,
+      `g ok`.
+    - **Observed**: `bug` prints `f: erased scala.runtime.BoxedUnit, generic void` and `g: erased
+      void, generic scala.runtime.BoxedUnit`. `Caller` prints `java.lang.NoSuchMethodError: 'void
+      S.f(scala.runtime.BoxedUnit)'` and `java.lang.NoSuchMethodError: 'scala.runtime.BoxedUnit
+      S.g(scala.collection.immutable.List)'`. With `scivolo-jvm`'s classes, `bug` prints `f: erased
+      scala.runtime.BoxedUnit, generic B` and `g: erased void, generic void`, `Caller` `f ok`, `g ok`.
+22. **A pattern-bound type constructor applied keeps its bounds as supertype** (dotty 3.9.0,
+    `compiler/src/dotty/tools/dotc/core/Types.scala:4742`, `AppliedType.superType`).
+    - `def t1[Exp[_, _], T](x: L[Exp, T]): T = x match { case ap: Ap[e, a, b] => … }` where
+      `Ap[E[_, _], A, B] extends L[E, E[A, B]]`: the pattern's GADT inference computes the cached
+      supertype of `e[a, b]` as `Any` (`e <: [_, _] =>> Any`); `indexPattern` then makes `e` an
+      alias of `Exp`, but the cache is valid for the whole period.
+    - `val z: e[a, b] = 42; z` compiles (`Int <: Any`, the cached supertype), and
+      `t1[Function1, Int => String](Ap())(3)` throws `ClassCastException`; `e[b, a]`, not cached,
+      is refused.
+    - `val f: Exp[a, b] = ap.x` (`ap.x: e[a, b]`) gets a GADT cast to `ap.x & Exp[a, b]`, as
+      `c.first` in `gadt-TypeSafeLambda`; erasure drops it.
+    - Fix: mark the supertype of an application of a pattern-bound type provisional. Frontend:
+      the supertype from the current info: refuses `z`, no cast.
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`; the second program,
+      showing the cast, with `scala-cli compile --server=false --scala 3.9.0 bug.scala`.
+
+      ```scala
+      sealed trait L[E[_, _], T]
+      case class Ap[E[_, _], A, B]() extends L[E, E[A, B]]
+
+      def t1[Exp[_, _], T](x: L[Exp, T]): T = x match
+        case ap: Ap[e, a, b] =>
+          val z: e[a, b] = 42
+          z
+
+      @main def bug(): Unit =
+        println(t1[Function1, Int => String](Ap())(3))
+      ```
+
+      ```scala
+      //> using options -Vprint:typer
+
+      sealed trait L[E[_, _], T]
+      case class Ap[E[_, _], A, B](x: E[A, B]) extends L[E, E[A, B]]
+
+      def t1[Exp[_, _], T](x: L[Exp, T]): Any = x match
+        case ap: Ap[e, a, b] =>
+          val f: Exp[a, b] = ap.x
+          f
+      ```
+
+    - **Expected**: the first program is refused: `e` is an alias of `Exp` there, and `42` is no
+      `Exp[a, b]`, as dotty itself reports for `e[b, a]`.
+    - **Observed**: the first program compiles and fails at run time with
+      `java.lang.ClassCastException: class java.lang.Integer cannot be cast to class
+      scala.Function1`. With `val z: e[b, a] = 42` and `???` in place of `z`, dotty reports `Found:
+      (42 : Int)`, `Required: e[b, a]`. The second program prints `val f: Exp[a, b] =
+      ap.x.$asInstanceOf[((ap.x : e[a, b]) & Any & Exp[a, b]) @uncheckedStable]`. `scivolo-jvm`
+      refuses `val z` in both forms (`the typer does not support adaptation dotty may make`) and compiles the
+      second program without its `using` line.
+23. **A negated character literal of a Java source is a positive constant** (dotty 3.9.0,
+    `compiler/src/dotty/tools/dotc/parsing/JavaParsers.scala:1094`, `tryConstant`).
+    - `CHARLIT` ignores the `-` read before it: `static final int N = -'a';` in a Java source of
+      the run gets type `97` while javac stores `-97`.
+    - A Scala `J.N` is inlined as `97`.
+    - Fix: no constant for a negated character. Frontend: does so, `J.N` reads the field.
+    - **Reproduce**: with `J.java` and `bug.scala` below, `scala-cli run --scala 3.9.0 .`, which
+      uses the build server: it compiles the Java file too.
+
+      ```java
+      public class J {
+        public static final int N = -'a';
+      }
+      ```
+
+      ```scala
+      @main def bug(): Unit =
+        println(J.N)
+        println(classOf[J].getField("N").get(null))
+      ```
+
+    - **Expected**: `-97` twice: javac stores `-97`.
+    - **Observed**: `97`, then `-97`. `target/release/scivolo-jvm -d out bug.scala J.java` gives a
+      program printing `-97` twice.
+24. **A default getter of a repeated method re-evaluates the prefix** (dotty 3.9.0,
+    `compiler/src/dotty/tools/dotc/typer/Applications.scala:589`, `needLiftFun`).
+    - `needLiftFun` counts the repeated argument as one for a fixed parameter, so
+      `obj().h(xs = "o", a = 2)` with `def h(a: Int = 7, b: String = "b", xs: String*)` types
+      `obj().h$default$2` before the reordering lifts `obj()`: `obj()` runs twice, where SLS
+      6.6.1 evaluates the prefix once.
+    - Fix: count the fixed parameters' arguments only. Frontend: evaluates `obj()` once.
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      class O:
+        def h(a: Int = 7, b: String = "b", xs: String*): String = s"$a $b ${xs.mkString(",")}"
+
+      def obj(): O =
+        println("obj()")
+        new O
+
+      @main def bug(): Unit =
+        println(obj().h(xs = "o", a = 2))
+      ```
+
+    - **Expected**: `obj()` once, then `2 b o` (SLS 6.6.1).
+    - **Observed**: `obj()`, `obj()`, `2 b o`. `scivolo-jvm`'s program prints `obj()`, `2 b o`.
+25. **A named array spread beside a default argument throws `ClassCastException`** (dotty 3.9.0,
+    `compiler/src/dotty/tools/dotc/typer/EtaExpansion.scala`, `LiftComplex`).
+    - `k(xs = Array("x", "y")*)` with `def k(n: Int = 1, xs: String*)` lifts the argument to
+      `val xs$2: String* = Array(...)*`; the `val` erases to `Seq` and holds the array, so the
+      program fails at run time. A `Seq` spread works.
+    - Fix: wrap the array when lifting. Frontend: prints `1 x,y`
+      (`tests/jvm/namedarrayspread`).
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      def k(n: Int = 1, xs: String*): String = s"$n ${xs.mkString(",")}"
+
+      @main def bug(): Unit =
+        println(k(xs = Array("x", "y")*))
+      ```
+
+    - **Expected**: `1 x,y`, as with a `Seq` spread.
+    - **Observed**: `java.lang.ClassCastException: class [Ljava.lang.String; cannot be cast to class
+      scala.collection.immutable.Seq`. `scivolo-jvm`'s program prints `1 x,y`.
+26. **A Scala 2 method on `Array[T]` with `T <: Comparable[...]` is called with the wrong
+    descriptor** (dotty 3.9.0, `compiler/src/dotty/tools/dotc/core/TypeErasure.scala`,
+    `isGenericArrayElement`).
+    - Scala 2.13 erases `Array[T]` to `Object` when `T`'s bound is `java.lang.Comparable[...]`
+      (`T <: java.io.Serializable` too); dotty's Scala 2 erasure takes `Comparable` as deriving from
+      `Object` and calls `([Ljava/lang/Comparable;)I`.
+    - Fix: treat the bound as Scala 2 does. `scivolo-jvm` calls the same descriptor as dotty.
+    - **Reproduce**: `scala-cli --power package --library --server=false -S 2.13.16 Lib.scala -o lib.jar`,
+      then `scala-cli run --server=false --scala 3.9.0 --jar lib.jar bug.scala`
+
+      ```scala
+      // Lib.scala
+      package p
+      class Arrs { def cmp[T <: Comparable[String]](xs: Array[T]): Int = xs.length }
+      ```
+
+      ```scala
+      // bug.scala
+      @main def bug(): Unit = println(new p.Arrs().cmp(Array("s")))
+      ```
+
+    - **Expected**: `1`.
+    - **Observed**: `java.lang.NoSuchMethodError: 'int p.Arrs.cmp(java.lang.Comparable[])'`; the
+      same with `scivolo-jvm`'s program.
+27. **A `val` of type `Unit` of a Scala 2 trait is called with the wrong descriptor** (dotty 3.9.0,
+    `compiler/src/dotty/tools/dotc/core/TypeErasure.scala`).
+    - Scala 2.13 erases the trait's getter to `u()V`; dotty erases it to `u()Lscala/runtime/BoxedUnit;`,
+      implements only that in a class extending the trait and calls it through the trait type.
+    - Fix: erase the getter of a Scala 2 `Unit` value to `()V`. `scivolo-jvm` refuses the program
+      (linking guard, `tests/jvm/scala2/mixins/effect.scala`).
+    - **Reproduce**: `scala-cli --power package --library --server=false -S 2.13.16 Lib.scala -o lib.jar`,
+      then `scala-cli run --server=false --scala 3.9.0 --jar lib.jar bug.scala`
+
+      ```scala
+      // Lib.scala
+      package p
+      trait Units { val u: Unit = println("init") }
+      ```
+
+      ```scala
+      // bug.scala
+      class C extends p.Units
+
+      @main def bug(): Unit =
+        val t: p.Units = new C
+        println(t.u)
+      ```
+
+    - **Expected**: `init`, then `()`.
+    - **Observed**: `init`, then `java.lang.NoSuchMethodError: 'scala.runtime.BoxedUnit p.Units.u()'`;
+      `scivolo-jvm --cp lib.jar` refuses it: "Scala 2 member `p.Units.u` of a jar: erased as
+      `u()Lscala/runtime/BoxedUnit;`, not in the class file `p/Units`".
+28. **A `@static` field of a Scala class does not link on Scala.js** (dotty 3.9.0 `-scalajs`,
+    `compiler/src/dotty/tools/backend/sjs/JSCodeGen.scala`, `genMethodWithCurrentLocalNameScope`).
+    - The `<clinit>` that `MoveStatics` makes to initialize the field becomes a static method of
+      the class, not a static constructor; the linker's IR checker rejects it. `scivolo-js`
+      refuses `@static` fields (`tests/js/refused/staticfields.scala`).
+    - **Reproduce**: `just js-dotty-check NAME Bug` with `bug.scala` in `tests/js/NAME/`
+      (dotty's IR of it, linked by scala-js-ld 1.22.0 with `-c`)
+
+      ```scala
+      import scala.annotation.static
+
+      class Bug
+      object Bug:
+        @static val base: Int = "abcd".length
+        def main(args: Array[String]): Unit = println(base)
+      ```
+
+    - **Expected**: `4`.
+    - **Observed**: `bug.scala(5:27:MethodDef): a member can have a static constructor name iff it is
+      in the static constructor namespace` and `The non JS class Bug cannot have a class
+      initializer`; linking fails (`LinkingException: There were 3 ClassDef checking errors`).
+29. **A `try` of a value class's `this` crashes the backend** (dotty 3.9.0).
+    - In a method of a value class, `try this catch ...` of the class's type keeps the type
+      `ErasedValueType` after `Erasure`; `GenBCode` asserts on it.
+    - VM and JVM: the branches unboxed, the `try` of the underlying type (`tests/jvm/valueclasstry`).
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      class Span(val coords: Long) extends AnyVal:
+        def guarded(that: Span): Span =
+          try this
+          catch case _: Throwable => that
+
+      @main def bug(): Unit =
+        println(Span(5L).guarded(Span(1L)).coords)
+      ```
+
+    - **Expected**: `5`.
+    - **Observed**: dotty fails with `java.lang.AssertionError: an unexpected type representation
+      reached the compiler backend while compiling bug.scala: ErasedValueType(TypeRef(ThisType(
+      TypeRef(NoPrefix,module class <empty>)),class Span),TypeRef(ThisType(TypeRef(NoPrefix,module
+      class scala)),class Long)).` The VM and `scivolo-jvm` print `5`.
+30. **`new Array[F[Int]](n)` of a higher-kinded type parameter crashes the backend** (dotty 3.9.0).
+    - `Array[F[Int]]` erases to `Object` (`isGenericArrayElement`); creating one with its
+      `ClassTag` crashes `GenBCode`.
+    - VM and JVM: compiled as `scala.runtime.Arrays.newGenericArray[F[Int]](n)`, as for a generic
+      element; print `2` (case 3). Refused without a `ClassTag[F[Int]]` in scope, whose synthesized
+      tag would make an `Object[]`.
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`; also with
+      `--native --native-version 0.5.13`.
+
+      ```scala
+      import scala.reflect.ClassTag
+
+      def make[F[_]](n: Int)(using ClassTag[F[Int]]): Array[F[Int]] = new Array[F[Int]](n)
+
+      @main def bug(): Unit =
+        println(make[List](2).length)
+      ```
+
+    - **Expected**: `2`.
+    - **Observed**: dotty fails during phase `genBCode` with `java.lang.ClassCastException: class
+      dotty.tools.backend.jvm.ClassBType cannot be cast to class
+      dotty.tools.backend.jvm.ArrayBType`; Scala Native fails too. The VM and `scivolo-jvm`
+      print `2` (`tests/jvm/hkarraynew`).
+31. **A trait's call of `Object`'s protected `clone` does not link** (dotty 3.9.0).
+    - `clone()` in a concrete method of a trait is emitted as `invokeinterface` of the trait's
+      `clone`, which no interface declares; Scala 2.13.16 refuses it ("Implementation restriction:
+      trait Copies accesses protected method clone inside a concrete trait method").
+    - JVM: as dotty (`tests/programs/protectedaccess`, `.jvm.check`); VM: as Scala Native.
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`; also with
+      `--native --native-version 0.5.13`, and with `--scala 2.13.16`.
+
+      ```scala
+      trait Copies extends Cloneable { def copy(): Object = clone() }
+      class Sheep extends Copies
+
+      object bug {
+        def main(args: Array[String]): Unit =
+          println(new Sheep().copy().getClass.getName)
+      }
+      ```
+
+    - **Expected**: `Sheep`, or a compile error as in Scala 2.
+    - **Observed**: on the JVM dotty and `scivolo-jvm` fail with `java.lang.NoSuchMethodError:
+      'java.lang.Object Copies.clone()'`; Scala Native prints `Sheep`, as the VM runs
+      `tests/programs/protectedaccess`; Scala 2.13.16 refuses it.
+32. **An outer test inside an object compares with that object, not the pattern's prefix**
+    (dotty 3.9.0).
+    - `PatternMatcher`'s outer test builds the prefix `other.O` with `tpd.ref`, which takes the
+      `this` of `O`'s class whenever the match is inside it, whatever the prefix.
+    - Ours takes the class's `this` only for an object selected on a `this` or a package
+      (`an_outer_test_against_another_instance_s_object_loads_that_object_in_the_object_s_class`).
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`; also with
+      `--native --native-version 0.5.13`.
+
+      ```scala
+      class C {
+        object O {
+          class I
+          val i = new I
+          def test(other: C): String = (other.O.i: Any) match {
+            case _: other.O.I => "match"
+            case _ => "no"
+          }
+        }
+      }
+
+      object bug {
+        def main(args: Array[String]): Unit = {
+          val c = new C
+          println(c.O.test(c))
+          println(c.O.test(new C))
+        }
+      }
+      ```
+
+    - **Expected**: `match` twice: `other.O.i` is an `other.O.I`.
+    - **Observed**: dotty on the JVM and Scala Native print `match`, then `no`; our lowering
+      (`just lower-run bug.scala bug`) prints `match` twice.
+33. **`@JSExport` of a class whose constructor has default arguments crashes PrepJSInterop**
+    (dotty 3.9.0, Scala.js 1.22.0).
+    - `genExportDefaultGetter` looks for the constructor's default getters in the enclosing
+      object, which does not hold them, and asserts.
+    - `scivolo-js` refuses the export (`tests/js/refused/exportctordefaults.scala`).
+    - **Reproduce**: `scala-cli compile --server=false --scala 3.9.0 --js --js-version 1.22.0 bug.scala`
+
+      ```scala
+      import scala.scalajs.js.annotation.*
+
+      object Outer {
+        @JSExport
+        class Inner(val x: Int = 1)
+      }
+      ```
+
+    - **Expected**: it compiles; JS calls `Outer.Inner()` with `x` 1.
+    - **Observed**: dotty fails with `java.lang.AssertionError: assertion failed: Cannot find
+      default getter for param 0 of constructor Inner`.
+34. **A `val` of a value class in a non-native JS class is stored unboxed and read boxed**
+    (dotty 3.9.0, Scala.js 1.22.0).
+    - The field holds the underlying value (its type at `elimErasedValueType` is erased), while
+      `c.v` from Scala unboxes it as an instance of the value class.
+    - `scivolo-js` writes the same IR.
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 --js --js-version 1.22.0 bug.scala`
+
+      ```scala
+      import scala.scalajs.js
+
+      class Meter(val v: Double) extends AnyVal
+
+      class C extends js.Object {
+        val m: Meter = new Meter(1)
+      }
+
+      object Main {
+        def main(args: Array[String]): Unit = println(new C().m.v)
+      }
+      ```
+
+    - **Expected**: `1`.
+    - **Observed**: `UndefinedBehaviorError: java.lang.ClassCastException: number(1) cannot be
+      cast to Meter`.
+35. **A type pattern of an inner or local JS class breaks the class at run time**
+    (dotty 3.9.0, Scala.js 1.22.0).
+    - `case _: In` loads the constructor of `In` without its class captures, as a static JS
+      class; `x.isInstanceOf[In]` works. A local JS class fails alike, and so does
+      `x.isInstanceOf[AA]` through `type AA = In`, which `ExplicitJSClasses` does not dealias.
+    - `scivolo-js` refuses the patterns (`tests/js/refused/jsclassinnermatch.scala`,
+      `jsclasslocalmatch.scala`); it dealiases `AA` and tests against the class value of `In`.
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 --js --js-version 1.22.0 bug.scala`
+
+      ```scala
+      import scala.scalajs.js
+
+      class Box {
+        class In extends js.Object
+        def test(x: Any): Boolean = x match {
+          case _: In => true
+          case _     => false
+        }
+      }
+
+      object Main {
+        def main(args: Array[String]): Unit = {
+          val b = new Box
+          println(b.test(new b.In))
+        }
+      }
+      ```
+
+    - **Expected**: `true`.
+    - **Observed**: `TypeError: Class extends value undefined is not a constructor or null` at
+      `class $b_LBox$In extends $superClass`.
+36. **Auto-tupling is decided on the members before an extension is tried** (dotty 3.9.0).
+    - `Typer.adapt1` tuples the arguments if all members are unary (`needsTupledDual`); the
+      extension tried after them is resolved with the tuple, so `b.flip("a", "b")` and
+      `flip(b)("a", "b")` differ, although the reference rewrites one into the other.
+    - Ours resolves the extension with the arguments as written; for the program below it differs
+      from dotty in meaning (case 3; `tests/jvm/extensiontupling`, on the VM and the JVM).
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      class Box:
+        def flip(x: Int): String = s"member $x"
+        def flip(x: Boolean): String = s"member $x"
+
+      extension (b: Box)
+        def flip(d: Any): String = s"extension $d"
+        def flip(s: String, t: String): String = s"extension $s$t"
+
+      @main def bug(): Unit =
+        val b = Box()
+        println(b.flip("a", "b"))
+        println(flip(b)("a", "b"))
+      ```
+
+    - **Expected**: `extension ab` twice (ours).
+    - **Observed**: `extension (a,b)`, then `extension ab`; with `flip(d: Double)` instead of
+      `flip(d: Any)`: `[E007] Found: (String, String) Required: Double` at 11:17.
+37. **No extension is tried if an argument mismatches the member inside the argument**
+    (dotty 3.9.0).
+    - `FunProto.hasInnerErrors` counts the mismatch of `"a"` against `Int` inside `Some("a")` as
+      an error of the argument itself, and `tryWithImplicitOnQualifier` gives up on
+      `hasErrorArg`. Dotty accepts the same call with the argument in a `val`, and
+      scala/scala3#20335 (fixed by #23212, "Try extensions for arguments with type mismatch
+      error") made the fallback intended for arguments that mismatch the member.
+    - Ours tries the extension (case 3; `tests/jvm/nestedmismatchviews`, one and two parameters,
+      on the VM and the JVM).
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      class Box(val n: Int):
+        def flip(x: Option[Int]): String = s"member $x"
+      extension (b: Box) def flip(x: Option[String]): String = s"extension $x"
+      @main def flip = println(Box(1).flip(Some("a")))
+      ```
+
+    - **Expected**: `extension Some(a)` (ours), as dotty prints for `val o = Some("a")` and
+      `println(Box(1).flip(o))`.
+    - **Observed**: `[E007] Found: ("a" : String) Required: Int` at 4:42; the same with a second
+      parameter (`flip(x: Option[Int], y: Int)`, extension `flip(x: Option[String], y: String)`,
+      `Box(1).flip(Some("a"), "b")`).
+38. **A dependent result selected from a union argument is typed as type bounds**
+    (dotty 3.9.0).
+    - `safeSubstParam` skolemizes the argument's type `Inv[A1] | Inv[A2]`; `argForParam` returns
+      bounds for a non-variant parameter of an `|` prefix, which become the type of the call.
+    - Ours types `hs` as `Int` (case 3; `tests/jvm/unionargresults`, on the VM and the JVM).
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      object IfArg {
+        class Inv[A](val a: A)
+        def inv(x: Inv[?]) = x.a
+        def main(args: Array[String]): Unit = {
+          val hs = inv(if (args.isEmpty) Inv(9) else Inv(10))
+          println(List(hs))
+        }
+      }
+      ```
+
+    - **Expected**: `List(9)` (ours), `hs: Int`.
+    - **Observed**: compiler crash, `java.lang.AssertionError: assertion failed` at
+      `OrderingConstraint.replace(OrderingConstraint.scala:682)`; with `println(hs)` it prints
+      `9`, and `-Vprint:typer` shows `val hs:  >: Int <: Int`.
+39. **A self reference in a named super constructor argument out of order is not reported**
+    (dotty 3.9.0, `CheckNoSuperThis`).
+    - Named arguments out of order lift into a block before the call, whose `Apply` pattern
+      `CheckNoSuperThis` does not match; in order, `bug.v` is an error.
+    - Scala Native prints `av`. The VM refuses the program
+      (`self_references_in_super_constructor_arguments_are_refused_where_dotty_rejects_them`).
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      class Base(val a: String, val b: String)
+
+      object bug extends Base(b = bug.v, a = "a") {
+        def v: String = "v"
+        def main(args: Array[String]): Unit = println(a + b)
+      }
+      ```
+
+    - **Expected**: error `super constructor cannot be passed a self reference bug.v unless
+      parameter is declared by-name`, as for `Base(bug.v, "a")`.
+    - **Observed**: compiles; `java.lang.VerifyError: Bad type on operand stack` in
+      `bug$.<init>()V`: `Type uninitializedThis (current frame, stack[0]) is not assignable to
+      'bug$'`.
+40. **A view on the qualifier is searched with arguments typed for the member that does not
+    apply** (dotty 3.9.0).
+    - `FunProto.cacheTypedArg` keeps each argument typed against the first member's parameter
+      type: `1` against `Long` is `1L`, an `if` of strings against `T <: AnyVal` is `StringOps`.
+      `tryInsertImplicitOnQualifier` searches the view with these and finds none. The reference
+      (Implicit Conversions, case 3) converts `e.m(args)` to `v(e).m(args)` when no member of
+      `e` is applicable; dotty accepts `A.toB(A()).p(1, "s")` written out, and the call with
+      the argument in a `val`. A sibling of entry 37.
+    - Ours finds the view and applies `B.p` (case 3; `tests/jvm/viewargretyped`, on the VM and
+      the JVM).
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      import scala.language.implicitConversions
+
+      class A:
+        def p(x: Long, y: Int): String = "A.p"
+
+      class B:
+        def p(x: Int, y: String): String = s"B.p $x $y"
+
+      object A:
+        implicit def toB(a: A): B = B()
+
+      val c = true
+
+      @main def num(): Unit =
+        println(A().p(1, "s"))
+        println(A().p(if c then 1 else 2, "s"))
+      ```
+
+    - **Expected**: `B.p 1 s` twice (ours).
+    - **Observed**: `[E007] Found: ("s" : String) Required: Int` at 15:19 and at 16:36.
+45. **A JUnit test class nested in a class fails `-scalajs` with an internal error** (dotty
+    3.9.0).
+    - `JUnitBootstrappers.genNewInstance` calls `New(testClass.typeRef, Nil)`, but after
+      `ExplicitOuter` the inner class's constructor takes the outer instance; `TypeAssigner`
+      reports the arity mismatch of that `Apply` as the compile error.
+    - Ours refuses the class: `a JUnit test class nested in a class or trait`
+      (`tests/js/refused/junitnested.scala`).
+    - **Reproduce**: `scala-cli compile --server=false -S 3.9.0 --js --js-version 1.22.0 bug.scala`
+
+      ```scala
+      //> using dep org.scala-js:scalajs-junit-test-runtime_2.13:1.22.0
+      import org.junit.Test
+
+      class Holder {
+        class InnerTests {
+          @Test def inner(): Unit = ()
+        }
+      }
+      ```
+
+    - **Expected**: a user-facing error that a test class cannot be an inner class, or none.
+    - **Observed**: `wrong number of arguments at repeatableAnnotations for ($outer: Holder):
+      Holder.this.InnerTests: (InnerTests#<init> : ($outer: Holder): Holder.this.InnerTests),
+      expected: 1, found: 0`.
+
+46. **A default argument of a JS class in a local class crashes the backend** (dotty 3.9.0,
+    Scala.js 1.22.0, `JSExportsGen.genCallDefaultGetter`).
+    - The default getter lives in the companion of `In`, an object of the local class `Out`;
+      the backend reaches it through exactly one capture of `In`'s JS constructor, which a JS
+      class of a local class does not have, and asserts.
+    - `scivolo-js` refuses it (`tests/js/refused/jsclasslocalinnerdefaults.scala`).
+    - **Reproduce**: `scala-cli compile --server=false --scala 3.9.0 --js --js-version 1.22.0 bug.scala`
+
+      ```scala
+      import scala.scalajs.js
+
+      object Main {
+        def nested(): Any = {
+          class Out {
+            class In(val x: Int = 5) extends js.Object
+          }
+          val o = new Out
+          new o.In()
+        }
+
+        def main(args: Array[String]): Unit =
+          println(nested().asInstanceOf[js.Dynamic].x)
+      }
+      ```
+
+    - **Expected**: `5`.
+    - **Observed**: `java.lang.AssertionError: assertion failed: expected exactly one capture` at
+      `JSExportsGen.genCallDefaultGetter(JSExportsGen.scala:743)`.
+
+47. **Two type pattern variables share the projection of their F-bound** (dotty 3.9.0,
+    `Typer.typedAppliedTypeTree`'s `tparamBounds`).
+    - `case x: Ord[t]` bounds `t <: Ord[Ord[?]#T]`; `Ord[?]#T` is one type for every scrutinee,
+      so a value of one `Ord` class passes as the argument of another's.
+    - The own frontend types it as dotty does and fails the same way.
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      trait Ord[T <: Ord[T]]:
+        def self: T
+        def less(o: T): Boolean
+
+      class I3(val v: Int) extends Ord[I3]:
+        def self: I3 = this
+        def less(o: I3): Boolean = v < o.v
+
+      class J(val s: String) extends Ord[J]:
+        def self: J = this
+        def less(o: J): Boolean = s < o.s
+
+      def n(a: Any, b: Any): Boolean = (a, b) match
+        case (x: Ord[t], y: Ord[u]) => x.self.less(y.self.self)
+        case _ => false
+
+      @main def bug(): Unit = println(n(I3(4), J("a")))
+      ```
+
+    - **Expected**: a type error: `y.self.self` is no `t`.
+    - **Observed**: compiles; `java.lang.ClassCastException: class J cannot be cast to class I3`
+      at `I3.less`.
+
+48. **A SAM lambda with an array and a by-name parameter crashes `ExpandSAMs`** (dotty 3.9.0,
+    `ExpandSAMs.transformBlock`).
+    - The wrapper that `needsArrayAdaptation` adds casts each argument whose type is not `=:=` the
+      lambda's parameter type; a by-name parameter's reference is not `=:=` its `=> Int`, and the
+      cast to `=> Int` asserts.
+    - Ours casts only arguments of another parameter type and runs it (JVM, VM, Scala.js).
+    - **Reproduce**: `scala-cli compile --server=false --scala 3.9.0 bug.scala` (also with
+      `--js --js-version 1.22.0`)
+
+      ```scala
+      abstract class ByName { def f(a: Array[AnyRef], b: => Int): Any }
+
+      object Test:
+        def byName(b: ByName) = b.f(Array[AnyRef]("n"), { println("forced"); 7 })
+
+        def main(args: Array[String]): Unit =
+          println(byName((x: Array[? >: AnyRef], b) => (x.length, b, b)))
+      ```
+
+    - **Expected**: `forced`, `forced`, `(1,7,7)`.
+    - **Observed**: `java.lang.AssertionError: assertion failed: bad cast: b.asInstanceOf[=> Int]`
+      at `ExpandSAMs.transformBlock(ExpandSAMs.scala:96)`.
+
+49. **`+=` on a `var` of a package object binds the package object to a value of a class that
+    does not exist** (dotty 3.9.0, `Applications.typedApply`'s op-assignment, through
+    `LiftComplex.liftAssigned`).
+    - `pa.po.counter += 1` becomes `val $1$: pa.po.type = pa.po; $1$.counter = $1$.counter + 1`
+      (`-Xprint:typer`); the backend erases `pa.po.type` to a class `pa/po`, and the module class
+      is `pa/po/package$`.
+    - Ours refuses (scivolo-jvm: `the JVM backend does not support Ident on the JVM` at 9:4).
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 VarPlus.scala`
+
+      ```scala
+      package pa {
+        package object po {
+          var counter: Int = 0
+        }
+      }
+
+      object VarPlus {
+        def main(args: Array[String]): Unit = {
+          pa.po.counter += 1
+          println(pa.po.counter)
+        }
+      }
+      ```
+
+    - **Expected**: `1`.
+    - **Observed**: the backend warns `mocking up superclass for module class po`; at runtime
+      `java.lang.NoClassDefFoundError: pa/po` at `VarPlus$.main(VarPlus.scala:9)`.
+
+50. **A refinement with conflicting bounds is accepted, which casts any type to any other**
+    (dotty 3.9.0).
+    - `x: N { type F >: String <: Int }` makes `String <: x.F <: Int`; `c(null)` passes the check.
+    - Ours refuses (`the typer does not support type member with conflicting bounds` at 3:18).
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 Conflict2.scala`
+
+      ```scala
+      trait N { type F }
+
+      def c(x: N { type F >: String <: Int }): Int = (("s": x.F): Int)
+
+      @main def Conflict2(): Unit = println(c(null))
+      ```
+
+    - **Expected**: a type error: the bounds of `F` conflict (`String` does not conform to `Int`).
+    - **Observed**: compiles; `java.lang.ClassCastException: class java.lang.String cannot be cast
+      to class java.lang.Integer` at `BoxesRunTime.unboxToInt`, from `Conflict2$package$.c`.
+51. **`Class.getInterfaces` lists every trait of the linearization** (nativelib `Class.scala`,
+    tools `Metadata.interfaces`; dotty `tests/run/redundantParents.scala`).
+    - The JDK lists the interfaces a class names directly, without those its superclass or
+      another of them implements; Scala Native returns its `interfaces` table, which holds every
+      trait for `isAssignableFrom` (`checkHasTrait`), also those of superclasses, sorted by
+      mangled name, so shorter names first (0.5.12: by type id).
+    - The VM fills the table as Scala Native's code generator does, so it prints the same.
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 --native --native-version 0.5.13 bug.scala`
+
+      ```scala
+      trait T1
+      trait T2 extends T1
+      trait Abc
+      class C1 extends T2
+      class C2 extends C1 with Abc
+
+      @main def bug(): Unit =
+        println(classOf[C1].getInterfaces.toList)
+        println(classOf[C2].getInterfaces.toList)
+      ```
+
+    - **Expected**: `List(interface T2)`, `List(interface Abc)`, as on the JVM.
+    - **Observed**: `List(interface T1, interface T2)`,
+      `List(interface T1, interface T2, interface Abc)`; the VM prints the same.
+
+51. **(51b) Aliases cyclic through type arguments crash the compiler** (dotty 3.9.0,
+    `VarianceChecker.Validator.apply`, which follows `TypeAlias` without a cycle guard).
+    - `checkNonCyclic` lets `D.T = Option[A.T]` through as an F-bounded cycle, because it is
+      nested in an argument; the variance check then expands `A.T` without end.
+    - Without `object Test` dotty reports "Recursion limit exceeded" at each alias (1:16, …).
+    - Ours refuses (`the typer does not support variance check of an alias expanding to itself`
+      at 1:16).
+    - **Reproduce**: `scala-cli compile --server=false --scala 3.9.0 Cyc.scala`
+
+      ```scala
+      object A { type T = (B.T, C.T) }
+      object B { type T = D.T }
+      object C { type T = D.T }
+      object D { type T = Option[A.T] }
+      object Test {
+        def f(x: A.T) = x._1.isEmpty
+        def main(args: Array[String]): Unit = println(2)
+      }
+      ```
+
+    - **Expected**: a compile error (an illegal cyclic type reference, or the recursion limit).
+    - **Observed**: `Exception in thread "main" java.lang.StackOverflowError`, "Compilation failed".
+52. **A field of a JS class named by a `js.Symbol` fails at runtime** (Scala.js linker 1.22.0,
+    `linker/shared/src/main/scala/org/scalajs/linker/analyzer/Infos.scala`,
+    `InfoGenerator.genReferencedFieldClasses`: `case _: JSFieldDef => // Nothing to do.`).
+    - dotty's IR is right: `val [mod:Names$.prop()]: int`, set as `this[mod:Names$.prop()] = 1`
+      in the constructor. The analyzer does not traverse the name tree of a `JSFieldDef`, so it
+      never reaches the getter `Names$.prop()`, which the emitter still calls in `defineProperty`.
+      Methods named by a `js.Symbol` work. Ours writes the same IR (`tests/js/jsnamesymbols`
+      covers methods only).
+    - **Reproduce**: `scala-cli --power run --server=false -S 3.9.0 --js --js-version 1.22.0 bug.scala`
+
+      ```scala
+      import scala.scalajs.js
+      import scala.scalajs.js.annotation.*
+
+      object Names {
+        val prop = js.Symbol("prop")
+      }
+
+      class K extends js.Object {
+        @JSName(Names.prop) val x: Int = 1
+      }
+
+      object Main {
+        def main(args: Array[String]): Unit = {
+          println(new K().x)
+        }
+      }
+      ```
+
+    - **Expected**: `1`.
+    - **Observed**: node fails in `new $b_LK` with `TypeError: $n(...).prop__sjs_js_Symbol is not
+      a function`: the linked `main.js` has no method `prop__sjs_js_Symbol`. The same with `object
+      K extends js.Object`, with a `var`, and with `Names.prop` also used in `main`.
+53. **A type test of another instance's object inside that object tests `this`** (dotty 3.9.0,
+    `tpd.ref`: a module whose class contains `ctx.owner` becomes `This` of that class, whatever
+    its prefix).
+    - Inside `object P` of `class Inner`, `x.isInstanceOf[o.P.type]` erases to `x eq this`
+      instead of `x eq o.P()`. Ours tests `o.P()` (case 3); for `P.type` both test `this`.
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      class Inner {
+        object P {
+          def other(x: Any, o: Inner) = x.isInstanceOf[o.P.type]
+        }
+      }
+
+      @main def bug(): Unit =
+        val a = new Inner
+        val b = new Inner
+        println(s"${a.P.other(b.P, b)} ${a.P.other(a.P, b)}")
+      ```
+
+    - **Expected**: `true false`; the JVM backend and the VM print it.
+    - **Observed**: `false true`.
+54. **Which `CanEqual` given a search takes depends on unrelated code** (dotty 3.9.0,
+    `Implicits.rank`: the first success of a coherent search, tried in the order
+    `implicitMembers` gives, a hash order over name-table offsets; scala/scala3#27660).
+    - For `CanEqual[Vector[Int], R]` both `canEqualSeqs` (`R = Vector[Nothing]`) and
+      `canEqualSeq` (`R = Vector[Int]`) fit; an unrelated `val u = 1` flips dotty's choice. Ours
+      takes the first in declaration order, `canEqualSeqs` (ADR 0151, case 3).
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
+
+      ```scala
+      class Show[A](val name: String)
+      given ints: Show[Vector[Int]] = Show("Vector[Int]")
+      given nothings: Show[Vector[Nothing]] = Show("Vector[Nothing]")
+
+      def name[T, R](t: T, r: R)(using CanEqual[T, R], Show[R]): String = summon[Show[R]].name
+
+      @main def bug =
+        val u = 1
+        println(name(Vector(1), Vector.empty))
+      ```
+
+    - **Expected**: the same result with and without `val u = 1`; ours prints `Vector[Nothing]`.
+    - **Observed**: without `val u = 1` dotty prints `Vector[Nothing]`; with it, it reports
+      `Ambiguous given instances: both given instance ints and given instance nothings match
+      type Show[Vector[A]]`.
+55. **A default argument of an export inherited from a library trait is not applied** (dotty
+    3.9.0, Scala.js 1.22.0, `hasDefaultParams` of an exporter read from TASTy).
+    - The JS method `pad` of a class mixing in the trait takes `n` as given; called without it,
+      `undefined` is cast to `int`. `scivolo-js` writes the same IR (`tests/js/jsexportslibrary`
+      calls `pad` with both arguments).
+    - **Reproduce**: `scala-cli --power compile -S 3.9.0 --js --js-version 1.22.0 --server=false
+      -d lib lib.scala`, then `scala-cli --power run -S 3.9.0 --js --js-version 1.22.0
+      --server=false --jar lib bug.scala`, with
+
+      ```scala
+      // lib.scala
+      package exportslib
+      import scala.scalajs.js.annotation.*
+      trait Named {
+        @JSExport
+        def pad(s: String, n: Int = 2): String = s * n
+      }
+      ```
+
+      ```scala
+      // bug.scala
+      import scala.scalajs.js
+      class Plain extends exportslib.Named
+      object Main {
+        def main(args: Array[String]): Unit =
+          println((new Plain).asInstanceOf[js.Dynamic].pad("ab"))
+      }
+      ```
+
+    - **Expected**: `abab`.
+    - **Observed**: `UndefinedBehaviorError: java.lang.ClassCastException: undefined cannot be
+      cast to java.lang.Integer`.
+56. **A JS class passing its parameter on to a JS parent's `val` fails at run time** (dotty
+    3.9.0 `ParamForwarding`, Scala.js linker 1.22.0 and 1.23.0).
+    - `class C(a: Int) extends P(a)` with `class P(val a: Int) extends js.Object`: dotty reads
+      `a` as `super(constructorOf[P])::this["a"]`, a JS super property, which JS does not find
+      on `P`'s prototype (the field is on the instance); the linker's `$resolveSuperRef` then
+      calls `Object.getPrototyeOf` (sic), `TypeError: getPrototypeOf is not a function`. A local
+      or inner parent fails earlier, as below. `scivolo-js` keeps the parameter's field in JS
+      classes and prints the expected output (#541, case 3; `tests/js/users/paramforwarding`).
+    - **Reproduce**: `scala-cli --power run -S 3.9.0 --js --js-version 1.22.0 --server=false bug.scala`
+
+      ```scala
+      import scala.scalajs.js
+
+      object Main {
+        def main(args: Array[String]): Unit = {
+          class Local(val c: Int) extends js.Object
+          class LocalSub(c: Int) extends Local(c) {
+            def thrice(): Int = c * 3
+          }
+          println(new LocalSub(5).thrice())
+        }
+      }
+      ```
+
+    - **Expected**: `15`.
+    - **Observed**: `TypeError: Class extends value undefined is not a constructor or null`.
+57. **A class of an object extending an inner JS class of its value fails at run time** (dotty
+    3.9.0, Scala.js 1.22.0).
+    - `scivolo-js` refuses it (`tests/js/refused/jsstaticextendsinner.scala`, #542): Scala.js IR
+      has no static class with a nested JS superclass.
+    - **Reproduce**: as 56, with `tests/js/refused/jsstaticextendsinner.scala` but its first line.
+    - **Expected**: `8`.
+    - **Observed**: `TypeError: Class extends value undefined is not a constructor or null`.
