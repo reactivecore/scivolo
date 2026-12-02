@@ -689,3 +689,17 @@ fn outer_accessors_in_dotty_order() {
     ];
     assert_eq!(accessors, expected, "{text}");
 }
+
+/// Static forwarders come in dotty's `NameOrdering`: a default getter after the simple names.
+#[test]
+fn static_forwarders_in_name_order() {
+    let out = compile("forwarderorder");
+    let Some(text) = javap(&out, "forwarderorder.Defaults") else { return };
+    let methods: Vec<&str> = text.lines().filter(|l| l.contains("public static")).map(str::trim).collect();
+    let expected = [
+        "public static int later(int, int);",
+        "public static int pair();",
+        "public static int later$default$2();",
+    ];
+    assert_eq!(methods, expected, "{text}");
+}

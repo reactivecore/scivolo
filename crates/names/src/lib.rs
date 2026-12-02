@@ -3,4 +3,5 @@
 
 pub mod java_chars;
 pub mod name_kinds;
+pub mod name_order;
 pub mod nme;

@@ -24,6 +24,7 @@ mod deserialize;
 mod discovery;
 mod equality;
 mod forwarded;
+mod forwarder_order;
 mod generic_infos;
 mod inline_info;
 mod java_annotations;

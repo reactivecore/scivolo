@@ -3,6 +3,7 @@
 //! The methods of a top-level object that get static forwarders (dotty's `addForwarders`).
 
 use super::descriptors::method_descriptor;
+use super::forwarder_order::compare;
 use super::{Gen, method_name};
 use names::name_kinds;
 use std::collections::{HashMap, HashSet};
@@ -24,17 +25,21 @@ pub struct Forwarded {
 }
 
 impl Gen<'_, '_> {
-    /// Collects the methods of `module` forwarded to, sorted by source name and descriptor: the members
-    /// dotty's `addForwarders` takes, but those of names a term member of the erased companion
-    /// class `companion` has (a primitive class's has no parents). The library classes compiled
-    /// in the same run get their bridges and mixin forwarders first.
+    /// Collects the methods of `module` forwarded to, in dotty's order (`forwarder_order`): the
+    /// members dotty's
+    /// `addForwarders` takes, but those of names a term member of the erased companion class
+    /// `companion` has (a primitive class's has no parents). The library classes compiled in the
+    /// same run get their bridges and mixin forwarders first.
     pub fn forwarded(&mut self, module: SymbolId, companion: Option<SymbolId>) -> Vec<Forwarded> {
-        self.forwarded_as(module, companion, false)
+        let mut out = self.forwarded_as(module, companion, false);
+        let u = &self.l.u;
+        out.sort_by(|a, b| compare((&u.symbol(a.method).name, &a.desc), (&u.symbol(b.method).name, &b.desc)));
+        out
     }
 
-    /// Collects the methods of `module` forwarded to as `forwarded` does, each bridge of `module`
-    /// forwarded to itself if `bridges` (Scala.js's `genStaticForwardersFromModuleClass`), else to
-    /// the method it overrides.
+    /// Collects the methods of `module` forwarded to as `forwarded` does, sorted by source name
+    /// and descriptor, each bridge of `module` forwarded to itself if `bridges` (Scala.js's
+    /// `genStaticForwardersFromModuleClass`), else to the method it overrides.
     pub fn forwarded_as(
         &mut self,
         module: SymbolId,
