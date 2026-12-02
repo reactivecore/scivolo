@@ -28,6 +28,9 @@ impl OverrideChecks {
 
     /// The rule inherited member `d` breaks overriding inherited member `m`, if it breaks one.
     fn inherited_error(&self, t: &mut Typer<'_>, d: SymbolId, m: SymbolId) -> Option<String> {
+        if !t.u.info_matches(self.site, d, m) || !t.u.parameters_agree(self.site, d, m) {
+            return None;
+        }
         if is_final_for_override(t, m) {
             return Some(format!("cannot override final member {}", located(t, m)));
         }
