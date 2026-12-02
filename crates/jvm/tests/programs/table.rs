@@ -679,4 +679,10 @@ pub const PROGRAMS: &[Program] = &[
         "annotatedmemberargs",
         "members of a pattern-typed value whose type has one annotated type argument twice",
     ),
+    program(
+        "anonlocalobj",
+        "anonlocalobj",
+        "classes and objects local to a method of an anonymous class have dotty's names",
+    ),
+    program("namedthendefault", "namedthendefault", "named arguments before a left out default parameter"),
 ];
