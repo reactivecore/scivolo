@@ -1491,6 +1491,22 @@ the release binaries, run from the repository root:
 | crashed | 0 | 0 | 0 | 0 |
 | skipped | 35 | 338 | 492 | 0 |
 
+- **All phases** (`just neg-oracle`): dotty's tests/neg through scivolo-jvm against their `// error`
+  markers, by line and count as dotty's test runner. Rows: `tests/neg-oracle/neg.tsv`. `accepted` are
+  programs dotty 3.9.0 rejects, each with its issue in `tests/neg-oracle/accepted.tsv`; another one
+  fails the recipe.
+
+| Outcome | tests/neg |
+|---|---:|
+| passed | 435 |
+| missing errors | 107 |
+| errors elsewhere | 4 |
+| refused | 1126 |
+| accepted | 165 |
+| crashed | 0 |
+| timeout | 1 |
+| skipped | 34 |
+
 Refusals and differences of the frontend and the lowering:
 
 - **GADT patterns** (ADR 0119). Refused:

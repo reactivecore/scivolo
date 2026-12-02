@@ -519,6 +519,13 @@ typer-stress filter="":
     cargo build -q --release -p scivolo-typer
     python3 scripts/typer-tests.py stress {{ filter }}
 
+# Compile dotty's tests/neg (names containing `filter`) with scivolo-jvm and compare the errors with
+# their `// error` markers; rows in tmp/neg-oracle/results.tsv (baseline: tests/neg-oracle/neg.tsv).
+# Fails on an accepted test that tests/neg-oracle/accepted.tsv does not list.
+neg-oracle filter="": fetch-libs syntax-fetch
+    cargo build -q --release -p scivolo-jvm
+    python3 scripts/neg_oracle.py '{{ filter }}'
+
 # Save the typer report's results (default: the latest) as the baseline of typer-progress.
 typer-baseline from="tmp/typer/3.9.0/results.tsv":
     cp {{ from }} tmp/typer/baseline.tsv
