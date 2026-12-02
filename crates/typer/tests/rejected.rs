@@ -2971,3 +2971,25 @@ fn context_function_parent_error_at_the_class_name() {
     let spans: Vec<_> = d.unique().iter().map(|d| (d.start, d.end)).collect();
     assert_eq!(spans, [(18, 18)]);
 }
+
+#[test]
+fn redefined_core_classes_of_package_scala_are_e149_errors() {
+    check(
+        &[
+            ("package scala\nobject Null\n", "illegal redefinition of standard object Null"),
+            ("package scala\nsealed trait Null\n", "illegal redefinition of standard class Null"),
+        ],
+        &["package p\nobject Null\nclass Any\n", "package scala\ndef Nothing = 1\n"],
+    );
+}
+
+#[test]
+fn packages_named_like_a_type_of_their_owner_are_e033_errors() {
+    check(
+        &[(
+            "package foo {\n  trait id\n}\npackage foo {\n  package id {\n    class Bar\n  }\n}\n",
+            "Trying to define package with same name as trait id",
+        )],
+        &["package foo {\n  trait id\n}\npackage foo {\n  package id2 {\n    class Bar\n  }\n}\n"],
+    );
+}
