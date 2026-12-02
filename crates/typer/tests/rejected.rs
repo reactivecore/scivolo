@@ -2369,6 +2369,21 @@ fn closures_of_written_parameter_types_that_do_not_conform_are_e007_errors() {
 }
 
 #[test]
+fn closures_against_a_function_type_refined_by_another_member_are_e007_errors_on_the_body() {
+    let text = "object Foo {\n  val f0: Function0[Int]{ def foo(): Int } = () => 42\n}\n";
+    let Some(Err(Fallback::Errors(d))) = typed(text) else {
+        assert!(universe().is_none(), "no errors for {text}");
+        return;
+    };
+    let [first] = d.unique()[..] else { panic!("one error for {text}") };
+    assert_eq!(first.id.map(|id| id.code), Some(7));
+    assert_eq!(first.offset, Some(text.find("42").expect("the body") as u32));
+    assert_eq!(outcome(text), Err("Found:    (42 : Int)\nRequired: R".to_owned()));
+    let nothing = text.replace("42", "???");
+    assert_eq!(outcome(&nothing), Err("Found:    () => R\nRequired: (() => Int){def foo(): Int}".to_owned()));
+}
+
+#[test]
 fn mismatches_showing_values_or_objects_dotty_prints_otherwise_are_refused() {
     let refused = "unsupported adaptation";
     check(

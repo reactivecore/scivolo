@@ -18,6 +18,16 @@ pub struct Sam {
 }
 
 pub type SamClause = (tasty::Binder, Vec<tasty::NameId>, SymbolId);
+
+/// A type `dealiased` whose class has a single abstract method `method`: the type without its
+/// term refinements, whether it has any, and its base type of the class.
+pub struct SamBase {
+    pub dealiased: TypeId,
+    pub unrefined: TypeId,
+    pub term_refined: bool,
+    pub parent: TypeId,
+    pub method: SymbolId,
+}
 /// `parent` and `clause` of a `Sam`.
 pub type SamParent = (TypeId, SamClause);
 
@@ -37,6 +47,31 @@ impl Typer<'_> {
     /// `sam_parts` of `t` with type variables in it, for applicability only (dotty's `SAMType`
     /// in `SAMargOK`).
     pub fn sam_shape(&mut self, t: TypeId, n: usize) -> Result<Option<Sam>, &'static str> {
+        let Some(SamBase { dealiased, unrefined, term_refined, parent, method }) = self.sam_base(t)? else {
+            return Ok(None);
+        };
+        if term_refined && !self.u.is_subtype(parent, dealiased) {
+            return Ok(None);
+        }
+        let parent =
+            if !term_refined && unrefined != dealiased && parent == unrefined { dealiased } else { parent };
+        let info = self.u.member_info(parent, method);
+        let info = self.u.with_refined_aliases(info, parent);
+        let Some(Binding { binder, params, result, implicit: false, .. }) = self.u.method(info) else {
+            return Ok(None);
+        };
+        if params.len() != n || matches!(self.u.ty(result), Type::Method { .. } | Type::Poly { .. }) {
+            return Ok(None);
+        }
+        let (names, params) = params.iter().cloned().unzip();
+        Ok(Some(Sam { params, result, parent, clause: (binder, names, method) }))
+    }
+
+    /// Finds the single abstract method of `t`, a class type maybe refined by terms, and `t`'s
+    /// base type of the method's class, its wildcard arguments approximated (dotty's `samClass`,
+    /// `possibleSamMethods`, `samParent` before its subtype test); `Err` for an inline method or
+    /// wildcard arguments outside the subset.
+    pub fn sam_base(&mut self, t: TypeId) -> Result<Option<SamBase>, &'static str> {
         let t = self.zonk(t);
         let dealiased = self.u.dealias(t);
         let (unrefined, term_refined) = self.u.without_refinements(dealiased);
@@ -60,22 +95,8 @@ impl Typer<'_> {
         let parent = self
             .without_wildcard_args(parent, class, method)
             .ok_or("single abstract method type of a wildcard argument outside the subset")?;
-        if term_refined && !self.u.is_subtype(parent, dealiased) {
-            return Ok(None);
-        }
-        let parent =
-            if !term_refined && unrefined != dealiased && parent == unrefined { dealiased } else { parent };
         self.complete(method);
-        let info = self.u.member_info(parent, method);
-        let info = self.u.with_refined_aliases(info, parent);
-        let Some(Binding { binder, params, result, implicit: false, .. }) = self.u.method(info) else {
-            return Ok(None);
-        };
-        if params.len() != n || matches!(self.u.ty(result), Type::Method { .. } | Type::Poly { .. }) {
-            return Ok(None);
-        }
-        let (names, params) = params.iter().cloned().unzip();
-        Ok(Some(Sam { params, result, parent, clause: (binder, names, method) }))
+        Ok(Some(SamBase { dealiased, unrefined, term_refined, parent, method }))
     }
 
     /// Tells whether single abstract method type `parent`, a `Sam`'s, is a Java class, from a
