@@ -31,8 +31,40 @@ void scivolo_GC_set_threads(ScivoloThreadRoots *threads, int count) {
     scivolo_threads_count = count;
 }
 
-// Scans each green thread's frame stack and, while it is suspended, its native stack.
+// Words of dead native stack one step of scivolo_clear_dead_stack zeroes, under a page.
+#define SCIVOLO_CLEAR_WORDS 256
+// Steps in a row that found only zeros after which the clearing stops.
+#define SCIVOLO_CLEAR_CLEAN_STEPS 4
+// Native stack above the thread's lowest address the clearing leaves alone.
+#define SCIVOLO_CLEAR_FLOOR (64 * 1024)
+
+// Zeroes the dead native stack below the caller, one frame of SCIVOLO_CLEAR_WORDS at a time,
+// until SCIVOLO_CLEAR_CLEAN_STEPS steps in a row were zero already or `floor` is near.
+static __attribute__((noinline)) int scivolo_clear_dead_stack(char *floor, int clean) {
+    volatile uintptr_t dead[SCIVOLO_CLEAR_WORDS];
+    int dirty = 0;
+    for (int i = 0; i < SCIVOLO_CLEAR_WORDS; i++) {
+        if (dead[i] != 0) {
+            dead[i] = 0;
+            dirty = 1;
+        }
+    }
+    clean = dirty ? 0 : clean + 1;
+    if (clean < SCIVOLO_CLEAR_CLEAN_STEPS && (char *)dead > floor + 2 * sizeof(dead)) {
+        clean = scivolo_clear_dead_stack(floor, clean);
+    }
+    return clean + (int)dead[0];
+}
+
+// Zeroes the dead native stack below the collector, then scans each green thread's frame stack
+// and, while it is suspended, its native stack.
 static void scivolo_scan_threads(void *data, GC_ScanRangeFn *scan, void *ctx) {
+    char *low = (char *)currentThreadInfo.stackTop;
+    char *high = (char *)currentThreadInfo.stackBottom;
+    char *here = (char *)&low;
+    if (low != NULL && here > low + SCIVOLO_CLEAR_FLOOR && here < high) {
+        scivolo_clear_dead_stack(low + SCIVOLO_CLEAR_FLOOR, 0);
+    }
     for (int i = 0; i < scivolo_threads_count; i++) {
         ScivoloThreadRoots *t = &scivolo_threads[i];
         if (t->frames != NULL) {
