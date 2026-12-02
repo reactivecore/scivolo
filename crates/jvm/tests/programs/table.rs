@@ -679,4 +679,5 @@ pub const PROGRAMS: &[Program] = &[
         "annotatedmemberargs",
         "members of a pattern-typed value whose type has one annotated type argument twice",
     ),
+    program("nestednumbereq", "Nestednumbereq", "== on a nested Number subclass calls BoxesRunTime.equals"),
 ];
