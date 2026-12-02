@@ -182,7 +182,8 @@ def main(filter_):
         sys.exit(f"{TESTS} missing: run `just syntax-fetch`")
     WORK.mkdir(parents=True, exist_ok=True)
     start = time.monotonic()
-    paths = [p for p in sorted(TESTS.iterdir()) if (p.is_dir() or p.suffix == ".scala") and filter_ in p.name]
+    tests = (p for p in sorted(TESTS.iterdir()) if p.is_dir() or p.suffix == ".scala")
+    paths = [p for p in tests if filter_ in p.name and not p.name.startswith(".")]
     with concurrent.futures.ThreadPoolExecutor(JOBS) as pool:
         rows = dict(zip((p.name for p in paths), pool.map(one, paths)))
     (WORK / "results.tsv").write_text("".join(f"{n}\t{o}\t{d}\n" for n, (o, d) in sorted(rows.items())))
