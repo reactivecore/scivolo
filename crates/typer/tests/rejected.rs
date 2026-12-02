@@ -2985,3 +2985,20 @@ fn type_tests_of_unrelated_classes_are_unreachable_case_errors() {
         assert_eq!(error_lines(text), Some(Vec::new()), "{text}");
     }
 }
+
+/// The unreachable-case error of a typed pattern that binds in parentheses, as a bind `k @` or
+/// as a variable `m: B`, is at the outermost bind.
+#[test]
+fn unreachable_case_errors_are_at_the_outermost_bind() {
+    for pattern in ["k @ (b @ (_: B))", "k @ (b @ (m: B))", "k @ (m: B)"] {
+        let text = format!("class A\nclass B\ndef f(x: A) = x match\n  case {pattern} => 1\n  case _ => 2\n");
+        let Some(typed) = typed_unit(&text, Units::errors_first()) else { return };
+        let diags = match typed {
+            Ok(typed) => typed.diags,
+            Err(Fallback::Errors(d)) => d,
+            Err(Fallback::Unsupported { what, .. }) => panic!("unsupported {what} in {text}"),
+        };
+        let starts: Vec<u32> = diags.items.iter().map(|d| d.start).collect();
+        assert_eq!(starts, [text.find("k @").unwrap() as u32], "{text}");
+    }
+}

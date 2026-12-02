@@ -27,6 +27,7 @@ impl Typer<'_> {
             self.ast.with_span(wild, Span::at(start));
             let typed = self.ast.node(Tree::Typed { expr: wild, tpt });
             self.ast.with_span(typed, Span::synthetic(start, outer.end()));
+            self.move_typed_pattern_start(id, typed);
             let mods = self.ast.mods(Modifiers::default());
             let bind = self.ast.node(Tree::Bind { name, body: typed, mods });
             self.ast.with_span(bind, self.ast.span(id));

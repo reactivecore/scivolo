@@ -124,8 +124,14 @@ impl Typer<'_> {
     }
 
     /// The values of type `curr` that the selector's type `target` has (dotty's `intersect` of two
-    /// types); none if the two are disjoint.
+    /// types), a union `target` by each operand; none if the two are disjoint.
     fn covered(&mut self, curr: TypeId, target: TypeId) -> Option<TypeId> {
+        if let Type::Or(a, b, soft) = *self.u.ty(target) {
+            return match (self.covered(curr, a), self.covered(curr, b)) {
+                (Some(a), Some(b)) => Some(self.u.intern_type(Type::Or(a, b, soft))),
+                (a, b) => a.or(b),
+            };
+        }
         if self.u.is_subtype(curr, target) {
             return Some(curr);
         }
