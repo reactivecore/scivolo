@@ -7,6 +7,7 @@ mod defaults;
 mod found_candidate;
 mod missing_given;
 mod not_found;
+mod open_formal;
 mod places;
 mod unsynthesized;
 

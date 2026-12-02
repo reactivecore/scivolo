@@ -8,6 +8,7 @@
 
 use super::super::super::Typer;
 use super::Goal;
+use super::root_classes::{library_objects, object_class, script_classes};
 use crate::ctx::{Ctx, Level};
 use crate::defn::is_pseudo_union_module;
 use crate::symbols::Completion;
@@ -15,7 +16,6 @@ use names::nme;
 use rustc_hash::FxHashSet;
 use syntax::ast::flags as f;
 use syntax::ast::{Ast, NodeId, TName, Tree};
-use tasty::tags::OBJECT;
 use tasty::{Kind, SymbolId, TypeId, Universe};
 
 impl Typer<'_> {
@@ -34,8 +34,26 @@ impl Typer<'_> {
 
     /// Tells whether `f` holds for a member of an object in the script, a Scala library object or
     /// an object imported in `ctx`, Scala.js's `js.|` left out, or those are not all known.
-    pub fn any_root_member(&mut self, ctx: Ctx, mut f: impl FnMut(&mut Self, SymbolId) -> bool) -> bool {
-        let Some(mut containers) = script_classes(self) else { return true };
+    pub fn any_root_member(&mut self, ctx: Ctx, f: impl FnMut(&mut Self, SymbolId) -> bool) -> bool {
+        self.any_member_in(ctx, false, f)
+    }
+
+    /// Tells whether `f` holds for a member of an object `any_root_member` searches, the roots of
+    /// dotty's import suggestions, or those are not all known.
+    pub fn any_object_member(&mut self, ctx: Ctx, f: impl FnMut(&mut Self, SymbolId) -> bool) -> bool {
+        self.any_member_in(ctx, true, f)
+    }
+
+    /// `any_root_member`, the members of script classes but objects left out if `objects_only`.
+    fn any_member_in(
+        &mut self,
+        ctx: Ctx,
+        objects_only: bool,
+        mut f: impl FnMut(&mut Self, SymbolId) -> bool,
+    ) -> bool {
+        let Some(mut containers) = script_classes(self, objects_only.then_some(ctx.owner)) else {
+            return true;
+        };
         if library_objects(self.u, &mut containers).is_none()
             || self.imported_objects(ctx, &mut containers, false).is_none()
         {
@@ -43,7 +61,10 @@ impl Typer<'_> {
         }
         let mut seen = FxHashSet::default();
         while let Some(c) = containers.pop() {
-            if !seen.insert(c) || is_pseudo_union_module(self.u, c) {
+            if !seen.insert(c)
+                || is_pseudo_union_module(self.u, c)
+                || objects_only && !self.u.is_module_class(c)
+            {
                 continue;
             }
             for base in self.u.linearization(c) {
@@ -111,57 +132,6 @@ impl Typer<'_> {
         }
         Some(())
     }
-}
-
-/// The script classes and the objects their base classes declare; `None` if the parents of one
-/// are not known yet.
-fn script_classes(t: &mut Typer<'_>) -> Option<Vec<SymbolId>> {
-    let mut script: Vec<SymbolId> = t.syms.flags.keys().copied().collect();
-    script.extend(t.syms.by_tree.values().copied());
-    script.retain(|&s| t.u.symbol(s).kind == Kind::Class);
-    let mut out = Vec::new();
-    for s in script {
-        if t.u.parents(s).is_empty() && has_parent_trees(t, s) {
-            return None;
-        }
-        out.push(s);
-        for base in t.u.linearization(s) {
-            let decls = t.u.decls(base).ok()?;
-            out.extend(decls.into_iter().filter_map(|d| object_class(t.u, d)));
-        }
-    }
-    Some(out)
-}
-
-/// Adds the classes of the top-level objects of the `scala` packages but Scala Native's to `out`.
-fn library_objects(u: &mut Universe, out: &mut Vec<SymbolId>) -> Option<()> {
-    let mut packages = vec![u.package("scala")?];
-    while let Some(p) = packages.pop() {
-        for d in u.decls(p).ok()? {
-            match u.symbol(d).kind {
-                Kind::Package if u.symbol(d).name != "scalanative" => packages.push(d),
-                _ => out.extend(object_class(u, d)),
-            }
-        }
-    }
-    Some(())
-}
-
-/// Whether script class `c`, its parents not entered yet, has parents written or may have.
-fn has_parent_trees(t: &Typer<'_>, c: SymbolId) -> bool {
-    let tree = match t.syms.completions.get(&c) {
-        Some(&Completion::Pending { tree, .. } | &Completion::Completing(tree)) => tree,
-        _ => return false,
-    };
-    let Tree::TypeDef { rhs, .. } = *t.ast.tree(tree) else { return true };
-    !matches!(*t.ast.tree(rhs), Tree::Template { parents_or_derived, derived: None, .. }
-        if t.ast.items(parents_or_derived).is_empty())
-}
-
-/// The class of `d` if it is an object.
-fn object_class(u: &mut Universe, d: SymbolId) -> Option<SymbolId> {
-    let sym = u.symbol(d);
-    if sym.kind == Kind::Val && sym.flags.has(OBJECT) { u.module_class(d) } else { None }
 }
 
 /// Whether `name` in `ctx` refers to a definition whose completion is in progress, which dotty's

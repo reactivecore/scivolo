@@ -31,6 +31,18 @@ impl ImplicitClause {
         formal: TypeId,
         place: &str,
     ) -> Option<String> {
+        self.not_found_text_shown(t, (param, place), formal, |t| t.message_text(formal))
+    }
+
+    /// `not_found_text` with `formal` shown by `shown` where no `implicitNotFound` message
+    /// replaces dotty's default one.
+    pub fn not_found_text_shown(
+        &self,
+        t: &mut Typer<'_>,
+        (param, place): (&str, &str),
+        formal: TypeId,
+        shown: impl FnOnce(&mut Typer<'_>) -> Option<String>,
+    ) -> Option<String> {
         let custom = match self.param_message(t, param) {
             Custom::None => type_message(t, formal),
             other => other,
@@ -39,7 +51,7 @@ impl ImplicitClause {
             Custom::Text(text) => Some(text),
             Custom::Unknown => None,
             Custom::None => {
-                let shown = t.message_text(formal)?;
+                let shown = shown(t)?;
                 Some(format!("No given instance of type {shown} was found for {place}"))
             }
         }

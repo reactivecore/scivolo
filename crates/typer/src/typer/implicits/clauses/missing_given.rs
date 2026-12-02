@@ -7,7 +7,7 @@ use super::super::super::{Typer, errors};
 use super::super::unsettled::is_underspecified;
 use super::ImplicitClause;
 use crate::ctx::Ctx;
-use crate::tpd::{TNodeId, Tree as T};
+use crate::tpd::TNodeId;
 use syntax::ast::flags as f;
 use syntax::ast::{Ast, NodeId, Span, Tree};
 use syntax::diag::Message;
@@ -40,6 +40,9 @@ impl ImplicitClause {
             return Some(error);
         }
         if let Some(error) = self.candidate_mismatched(t, param, formal) {
+            return Some(error);
+        }
+        if let Some(error) = self.open_unsupplied(t, param, formal) {
             return Some(error);
         }
         if t.unsuppliable(formal, (self.meth, self.tree), self.ctx)
@@ -104,18 +107,11 @@ impl ImplicitClause {
         if t.types().open_vars(formal).is_empty() {
             return t.plain_text(formal);
         }
-        let fun = t.tpd.strip_apply(self.tree);
-        let T::TypeApply { args, .. } = *t.tpd.tree(fun) else { return None };
-        let targs: Vec<TypeId> = t.tpd.items(args).iter().map(|&a| t.tpd.tpe(a)).collect();
-        let targs: Vec<TypeId> = targs.into_iter().map(|a| t.types().zonk(a)).collect();
-        let tparams = t.u.type_params(self.meth?);
-        if targs.len() != tparams.len() {
-            return None;
-        }
+        let targs = self.type_args(t)?;
         let named = |u: &mut Universe, any: bool| {
             u.map_type(formal, &mut |u, part| {
-                let i = targs.iter().position(|&a| a == part && u.var(a).is_some())?;
-                Some(if any { ANY } else { u.intern_type(Type::Sym(None, tparams[i])) })
+                let &(_, p) = targs.iter().find(|&&(a, _)| a == part && u.var(a).is_some())?;
+                Some(if any { ANY } else { u.intern_type(Type::Sym(None, p)) })
             })
         };
         let (checked, shown) = (named(t.u, true), named(t.u, false));
