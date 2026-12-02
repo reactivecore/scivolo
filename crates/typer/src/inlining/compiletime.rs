@@ -72,8 +72,10 @@ impl Inlining<'_> {
             ("constValueOpt", _, Some(t)) => self.const_value_opt(t, span)?,
             ("summonInline", _, Some(t)) => {
                 let (tpe, at) = (self.tpd.tpe(t), self.tpd.span(t).start_pos());
-                let found = self.summon(tpe, at)?.ok_or((span, "no implicit argument"))?;
-                self.transform(found, owner)?
+                match self.summon(tpe, at)? {
+                    Some(found) => self.transform(found, owner)?,
+                    None => self.missing_summoned(tpe, at, span)?,
+                }
             }
             ("constValueTuple", _, Some(t)) => self.tuple_intrinsic(t, false, span)?,
             ("summonAll", _, Some(t)) => self.tuple_intrinsic(t, true, span)?,
@@ -183,6 +185,9 @@ impl Inlining<'_> {
         let Some(C::String(text)) = self.constant_of_type(tpe) else {
             return Err((self.tpd.span(*msg), "compiletime.error with a message that is not a literal"));
         };
+        if std::mem::replace(&mut self.reported, true) {
+            return Err((self.tpd.span(call), "a second error in one inline expansion"));
+        }
         let text = String::from_utf16_lossy(&text);
         self.error(self.outermost_span, text);
         Ok(())

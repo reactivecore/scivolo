@@ -98,6 +98,8 @@ impl Typer<'_> {
             let sym = self.syms.define(self.u, &text, Kind::Param, anonfun, flags);
             self.u.set_info(sym, tpe);
             self.syms.closure_syms.push(sym);
+            let site = super::settled_params::ClosureParam { closure: id, param: p, index: i, ctx };
+            self.syms.closure_params.insert(sym, site);
             entries.push((if self.hidden_params.contains(&p) { format!("`{text}`") } else { text }, sym));
             param_types.push(tpe);
             let span = self.ast.span(p);

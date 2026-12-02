@@ -168,13 +168,14 @@ nir-cmp file class:
 
 # Search the files under `paths` (default: the repository but target/ and .git/) for extended
 # regular expression `pattern`, with line numbers; `.` may stand for `$`.
+[positional-arguments]
 grep pattern *paths='.':
-    grep -rnE --exclude-dir=target --exclude-dir=.git -e '{{ pattern }}' {{ paths }}
+    @grep -rnE --exclude-dir=target --exclude-dir=.git -e "$@"
 
 # List the files under `dir` (default: the repository but target/ and .git/) whose name matches
 # glob `name`; `?` may stand for `$`.
 files name dir='.':
-    find {{ dir }} \( -name target -o -name .git \) -prune -o -name '{{ name }}' -print
+    find {{ quote(dir) }} \( -name target -o -name .git \) -prune -o -name {{ quote(name) }} -print
 
 # Compile the library overlay (overlay/src) with Scala Native into its committed NIR (overlay/nir).
 overlay:
@@ -496,6 +497,13 @@ from-tasty-libs:
 typer-stress filter="":
     cargo build -q --release -p scivolo-typer
     python3 scripts/typer-tests.py stress {{ filter }}
+
+# Compile dotty's tests/neg (names containing `filter`) with scivolo-jvm and compare the errors with
+# their `// error` markers; rows in tmp/neg-oracle/results.tsv (baseline: tests/neg-oracle/neg.tsv).
+# Fails on an accepted test that tests/neg-oracle/accepted.tsv does not list.
+neg-oracle filter="": fetch-libs syntax-fetch
+    cargo build -q --release -p scivolo-jvm
+    python3 scripts/neg_oracle.py '{{ filter }}'
 
 # Save the typer report's results (default: the latest) as the baseline of typer-progress.
 typer-baseline from="tmp/typer/3.9.0/results.tsv":
@@ -893,8 +901,8 @@ jvm-inspect file: (jvm-build file)
     scala-cli run --server=false --quiet --workspace tmp/jvm/inspect scripts/tasty-inspect.scala -- \
         $(find tmp/jvm/$(basename {{ file }} .scala)/out -name '*.tasty' | sort)
 
-# Compare the TASTy files of jvm-build with jvm-fixture's through dotty's TastyPrinter; fails on a
-# difference.
+# Compare the TASTy files of jvm-build with jvm-fixture's by meaning (ADR 0153), printing a diff by
+# dotty's TastyPrinter of those that differ; fails on a difference.
 jvm-tasty file: (jvm-fixture file) (jvm-build file)
     python3 scripts/jvm-tasty.py tmp/jvm/$(basename {{ file }} .scala)/ref tmp/jvm/$(basename {{ file }} .scala)/out
 
@@ -1103,6 +1111,10 @@ fetch-scala-native:
 dist:
     python3 scripts/dist.py build
 
+# Check that the Rust crates in the distributed programs have allowed licences and their texts.
+licences-check:
+    python3 scripts/dist.py licences
+
 # Run hello.scala through each program of a copy of the distribution, without the workspace's
 # jars or caches, 30 s per step.
 dist-check:
@@ -1132,7 +1144,7 @@ release_check := env_var_or_default("SCIVOLO_RELEASE_CHECK", "true")
 
 # Everything a pipeline job runs; the cache it leaves holds only the entries it used. The
 # browser's module is linted, built and tested on Linux only, `check` only when `release_check`.
-ci: target-trim cache-mark fetch-libs fetch-scala-js-ld native-stale gates test-portable script-test
+ci: target-trim cache-mark fetch-libs fetch-scala-js-ld native-stale gates test-portable script-test licences-check
     if [ "{{ os() }}" = linux ]; then "{{ just_executable() }}" web-lint web-test; fi
     if [ "{{ release_check }}" = true ]; then "{{ just_executable() }}" check; fi
     "{{ just_executable() }}" cache-prune

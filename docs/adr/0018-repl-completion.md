@@ -6,7 +6,7 @@ Status: accepted · Date: 2026-10-09
 dotty's REPL completes on Tab with the labels `Completion.completions` computes on the typed
 input; which names it offers depends on the JDK it runs on. Our universe knows the Scala
 library and javalib from TASTy, not the JDK, and our typer gives up on constructs it does not
-support. Research: [11](../research/11-completion.md).
+support. dotty's algorithm is summarized on #69.
 
 ## Decision
 - **Parity:** the candidates are the labels dotty's REPL lists for the same session and input,

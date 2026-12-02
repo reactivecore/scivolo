@@ -112,3 +112,25 @@ impl Vm {
         walk::walk(self, trained, &roots)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::classpath::Classpath;
+    use crate::classpath::tests::library_jars;
+
+    /// The names of `DENIED` that only other libraries than Scala Native's define.
+    const FOREIGN: [&str; 2] = ["java.util.Locale$", "java.util.TimeZone$"];
+
+    #[test]
+    fn denied_modules_are_in_the_library() {
+        let Some(jars) = library_jars() else { return };
+        let mut library = Classpath::open(&jars).unwrap();
+        for top in DENIED {
+            assert_eq!(library.find(top).is_none(), FOREIGN.contains(&top), "{top}");
+        }
+        for top in RECONSTRUCTED {
+            assert!(DENIED.contains(&top), "RECONSTRUCTED: {top} is not in DENIED");
+        }
+    }
+}

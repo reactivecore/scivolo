@@ -11,11 +11,14 @@ green threads the VM schedules itself on one OS thread.
 ## Decision
 Implement `java.lang.Thread` first as green threads: the VM switches between interpreted
 threads at calls, loop back-edges and blocking operations, on one OS thread. They also serve
-as the implementation of Java virtual threads. Real OS threads stay on the roadmap as a later
-step.
+as the implementation of Java virtual threads. Real OS threads stay a later
+step (#596).
+
+Not taken: one OS thread per Java thread under a global lock, which needs the multithreaded
+collector and a `Send` audit of the VM and still gives no parallelism; a non-recursive interpreter,
+which still needs a coroutine where a thread parks below a Rust native or a C callback.
 
 ## Implementation choices (2026-09-27)
-From `docs/research/05-threads.md`:
 - Each green thread is a stackful coroutine (`corosensei`) with its own native stack and frame
   stack; the scheduler switches at parks, sleeps, monitor waits, `Thread.yield` and thread exit,
   and preempts by a tick counter at loop back-edges and calls (the runtime spin-waits).

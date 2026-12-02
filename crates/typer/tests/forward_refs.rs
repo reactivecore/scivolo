@@ -1,10 +1,11 @@
 //! Forward references in blocks that extend over a value definition are errors (dotty's
 //! `ForwardDepChecks`).
 
-use std::path::Path;
+mod snippet;
+
 use syntax::source::SourceFile;
 use tasty::Universe;
-use typer::dump::{dump, library_jars};
+use typer::dump::dump;
 
 const CASES: &[(&str, bool)] = &[
     ("def f = { val a = summon[Sh[Boolean]]; given Sh[Boolean] = new Sh[Boolean] {}; a }", true),
@@ -22,12 +23,7 @@ const CASES: &[(&str, bool)] = &[
 
 #[test]
 fn forward_references_over_values_are_errors() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let jars = library_jars(&root.join("../../ref/libs"));
-    if let Some(missing) = jars.iter().find(|j| !j.exists()) {
-        assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", missing.display());
-        return;
-    }
+    let Some(jars) = snippet::jars() else { return };
     let mut failures = Vec::new();
     for &(case, error) in CASES {
         let mut u = Universe::open(&jars).expect("the library");

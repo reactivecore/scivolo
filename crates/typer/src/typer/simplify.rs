@@ -10,7 +10,9 @@ use tasty::{Type, TypeId};
 impl TypeOps<'_> {
     /// Simplifies `t`: drops `@uncheckedVariance` annotations, makes its unions and intersections
     /// the lubs and glbs of their parts, dealiases type projections on classes, an applied one
-    /// beta-reduced, as `C[Int]#F[String]` (dotty's `TypeOps.simplify` of a term's type).
+    /// beta-reduced, as `C[Int]#F[String]`, and replaces a class type parameter selected on a
+    /// prefix that simplifies by the argument the new prefix gives it (dotty's `TypeOps.simplify`
+    /// of a term's type, `derivedSelect`).
     pub fn simplified(&mut self, t: TypeId) -> TypeId {
         simplified(self.u, t)
     }
@@ -71,6 +73,14 @@ fn simplify(u: &mut tasty::Universe, t: TypeId, keep: bool) -> TypeId {
             Type::Sym(Some(p), s) if u.symbol(s).kind == tasty::Kind::Type && is_class_type(u, p) => {
                 let alias = u.referenced_alias(part)?;
                 (!selects_term_of_class_type(u, alias)).then(|| u.dealias(alias))
+            }
+            Type::Sym(Some(p), s) if u.symbol(s).kind == tasty::Kind::TypeParam => {
+                let pre = simplify(u, p, keep);
+                if pre == p {
+                    return Some(part);
+                }
+                let arg = u.arg_for_param(pre, s).filter(|&a| u.bounds(a).is_none());
+                Some(arg.unwrap_or_else(|| u.intern_type(Type::Sym(Some(pre), s))))
             }
             _ => None,
         }

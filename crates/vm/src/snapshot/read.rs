@@ -30,9 +30,7 @@ impl Vm {
 
     /// Drops what a failed `restore` left, for a cold start.
     pub fn forget_snapshot(&mut self) {
-        let funcs = std::mem::take(&mut self.funcs);
-        (self.funcs.trace, self.funcs.no_inline, self.funcs.profile.on) =
-            (funcs.trace, funcs.no_inline, funcs.profile.on);
+        self.funcs = crate::interp::Funcs::from_env();
         self.classes = Default::default();
         self.modules.clear();
         self.strings.clear();

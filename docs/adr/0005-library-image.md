@@ -5,7 +5,7 @@ Status: accepted · Date: 2026-09-27
 ## Context
 Every run opened six library jars (24 ms for their zip directories), inflated each NIR file it
 touched and decoded every definition in it (19 ms for the ~330 files hello touches). The
-roadmap's startup target is a cached hello in ≤ 20 ms; it took 47 ms.
+project's startup target is a cached hello in ≤ 20 ms; it took 47 ms.
 
 ## Decision
 - **Library image.** The CLI builds one file with every `.nir` file of the library jars,

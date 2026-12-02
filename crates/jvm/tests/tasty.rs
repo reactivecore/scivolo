@@ -160,6 +160,8 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
     ("summonedmirrors", &["S", "Summoned"]),
     ("skolems", &["Skolems"]),
     ("patternbounds", &["Arity", "Kinds", "Nested"]),
+    ("bindtwice", &["bindtwice"]),
+    ("contextresults", &["ctxlib/ContextResults", "ctxlib/Holder"]),
 ];
 
 /// The trees, positions and flag attributes of the classes of `DOTTY_TASTY` are dotty's: the
@@ -237,7 +239,10 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
 /// `@unchecked` of a sum mirror's `ordinal` has no position (summonedmirrors.scala), and types
 /// over two skolems with the same info are not shared (skolems.scala), and a type pattern's
 /// variable has its class's or alias's parameter bounds as they are, seen from the pattern type's
-/// prefix (patternbounds.scala).
+/// prefix (patternbounds.scala), of a type pattern's variable each annotated type argument
+/// takes the annotation tree of its own type tree (bindtwice.scala), and a method whose
+/// right-hand side is a context closure is annotated `ContextResultCount` before its other
+/// annotations (contextresults.scala).
 /// Needs a JDK (java on the PATH), as dotty's did.
 #[test]
 fn probes_pickle_as_dotty_s() {
@@ -572,6 +577,15 @@ fn exported_match_aliases_reduce_from_tasty() {
     }
 }
 
+/// The methods with context function results of tests/jvm/tastylib/contextlib/lib.scala, read
+/// from its TASTy, take the context parameters as their own, as their class files do (#629).
+#[test]
+fn context_results_read_from_tasty_are_parameters() {
+    if let Some(out) = lib_and_use_output("contextlib") {
+        assert_eq!(out, "4\n14\n");
+    }
+}
+
 /// A higher-kinded type member of tests/jvm/tastylib/prefixmembers/lib.scala that a subclass
 /// bounds anew, read from its TASTy, has both bounds through a prefix of the subclass.
 #[test]
@@ -623,6 +637,24 @@ fn export_forwarders_read_from_tasty_erase_their_own_type() {
     let lib = root().join("tests/jvm/tastylib/exportforwarders/dotty-lib.jar");
     if let Some(output) = use_output("exportforwarders", &out, &lib) {
         assert_eq!(output, "TextTag\n");
+    }
+}
+
+/// A `val` typed by an inline call on a prefix that is not stable, `query[Int]("a").mapTo[Req]` of
+/// tests/jvm/tastylib/mapto/lib.scala read from its TASTy, whose result type is a type member of
+/// the self type, gets the member as seen from the prefix's type, against our library and
+/// against dotty's (`dotty-lib.jar`, from `scala-cli --power package --library -S 3.9.0` of
+/// lib.scala): dotty prints the same (#593).
+#[test]
+fn inline_results_on_unstable_prefixes_read_from_tasty() {
+    if let Some(out) = lib_and_use_output("mapto") {
+        assert_eq!(out, "?a\n");
+    }
+    let out = root().join("tmp/jvm-test/mapto-dotty");
+    let _ = std::fs::remove_dir_all(&out);
+    let lib = root().join("tests/jvm/tastylib/mapto/dotty-lib.jar");
+    if let Some(output) = use_output("mapto", &out, &lib) {
+        assert_eq!(output, "?a\n");
     }
 }
 

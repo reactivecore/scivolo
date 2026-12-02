@@ -267,6 +267,9 @@ impl Typer<'_> {
         }
         if projection && self.u.symbol(sym).kind == Kind::Type {
             self.complete(sym);
+            if let Some(what) = self.unapproximated_projection(qual_tpe, sym) {
+                return self.unsupported(id, what);
+            }
             let info = self.u.info(sym);
             if let Some(alias) = self.u.type_alias(info) {
                 return self.alias_projection(id, (qual, name), sym, alias);

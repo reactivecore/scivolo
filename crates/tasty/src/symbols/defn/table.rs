@@ -40,6 +40,8 @@ pub struct OnFirstUse {
     array: Option<SymbolId>,
     main_annot: Option<SymbolId>,
     command_line_parser: Option<SymbolId>,
+    comparable: Option<SymbolId>,
+    java_serializable: Option<SymbolId>,
 }
 
 impl Defn {
@@ -67,6 +69,8 @@ impl Defn {
                 array: None,
                 main_annot: None,
                 command_line_parser: None,
+                comparable: None,
+                java_serializable: None,
             },
         }
     };
@@ -78,8 +82,14 @@ impl Defn {
         let known = [self.scala, self.java_lang, self.any, self.any_kind, self.matchable, self.nothing];
         let more = [self.null, self.singleton, self.any_ref, self.object, self.from_java_object];
         let library = [self.predef, self.unit, self.string];
-        let resolved =
-            [first_use.throwable, first_use.array, first_use.main_annot, first_use.command_line_parser];
+        let resolved = [
+            first_use.throwable,
+            first_use.array,
+            first_use.main_annot,
+            first_use.command_line_parser,
+            first_use.comparable,
+            first_use.java_serializable,
+        ];
         known.into_iter().chain(more).chain(library).any(|k| k == s)
             || resolved.into_iter().chain([self.any_val]).any(|k| k == Some(s))
     }
@@ -113,6 +123,8 @@ impl Defn {
             &mut first_use.array,
             &mut first_use.main_annot,
             &mut first_use.command_line_parser,
+            &mut first_use.comparable,
+            &mut first_use.java_serializable,
         ];
         for s in resolved.into_iter().filter(|s| **s == Some(old)) {
             *s = Some(new);
@@ -139,6 +151,21 @@ impl Defn {
         }
         let util = u.package("scala.util").ok_or("package scala.util missing from the library")?;
         resolved(slot, u, util, "CommandLineParser", Kind::Val)
+    }
+
+    /// The `java.lang.Comparable` trait.
+    pub fn comparable(&mut self, u: &mut Universe) -> Result<SymbolId, String> {
+        resolved(&mut self.on_first_use.comparable, u, self.java_lang, "Comparable", Kind::Class)
+    }
+
+    /// The `java.io.Serializable` trait.
+    pub fn java_serializable(&mut self, u: &mut Universe) -> Result<SymbolId, String> {
+        let slot = &mut self.on_first_use.java_serializable;
+        if let Some(s) = *slot {
+            return Ok(s);
+        }
+        let io = u.package("java.io").ok_or("package java.io missing from the library")?;
+        resolved(slot, u, io, "Serializable", Kind::Class)
     }
 }
 

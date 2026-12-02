@@ -1,8 +1,8 @@
 //! The typer as the host of inline expansions: it lends them its trees and tables, records the
 //! context of each inline call and searches implicit arguments for them.
 
-use super::Typer;
-use super::implicits::is_misfit;
+use super::implicits::{is_misfit, summoned_not_found_text};
+use super::{Typer, errors};
 use crate::ctx::{Ctx, Level, Mode};
 use crate::inlining::{
     AnnotationCall, Annotations, CheckedErrors, CodeError, ErrorKind, Expanded, Host, ImportSelector,
@@ -71,6 +71,10 @@ impl Typer<'_> {
 }
 
 impl Host for Typer<'_> {
+    fn max_inlines(&self) -> u32 {
+        self.max_inlines
+    }
+
     fn call_ctx(&self, call: TNodeId) -> Option<Ctx> {
         self.inline_ctxs.get(&call).copied()
     }
@@ -109,6 +113,22 @@ impl Host for Typer<'_> {
             }));
         self.swap_lent((u, tpd, names, fresh));
         found.unwrap_or_else(|panic| resume_unwind(panic))
+    }
+
+    fn missing_summoned(&mut self, lent: Lent<'_>, pt: TypeId, (at, inner): (Span, Span), ctx: Ctx) -> bool {
+        let (u, tpd, names, fresh) = lent;
+        self.swap_lent((&mut *u, &mut *tpd, &mut *names, &mut *fresh));
+        let reported = catch_unwind(AssertUnwindSafe(|| {
+            if !self.summon_unsupplied(pt, ctx) {
+                return false;
+            }
+            let Some(text) = summoned_not_found_text(self, pt) else { return false };
+            self.expansion_errors.push((if inner.exists() { inner } else { at }, text.clone()));
+            self.inlined_error_at(at, inner, errors::missing_implicit(text));
+            true
+        }));
+        self.swap_lent((u, tpd, names, fresh));
+        reported.unwrap_or_else(|panic| resume_unwind(panic))
     }
 
     fn this_call_hides_implicits(&mut self, lent: Lent<'_>, ctx: Ctx) -> Result<bool, &'static str> {

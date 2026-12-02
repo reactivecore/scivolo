@@ -5,7 +5,7 @@ Status: accepted · Date: 2026-10-01
 ## Context
 The lowering could hand the VM decoded definitions (`World::define`) or write NIR files. The VM
 finds a class's members through its file's index, which `define` does not extend, and the script
-cache stores compiled scripts as files (research 10 §4).
+cache stores compiled scripts as files.
 
 ## Decision
 - `crates/nir` gets a writer, a port of Scala Native's `BinarySerializer`, that the decoder reads

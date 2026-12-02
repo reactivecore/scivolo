@@ -52,13 +52,20 @@ impl Universe {
     }
 
     /// Determines the eta-expansion `[X, Y] =>> C[X, Y]` type constructor alias `tycon` stands
-    /// for, if `args` has no wildcard (dotty's `followAlias` in `appliedTo`).
+    /// for, if `args` has no wildcard and its symbol is not an abstract type only a
+    /// refinement of its prefix aliases (dotty's `followAlias` and `safeDealias` in `appliedTo`).
     fn eta_alias(&mut self, tycon: TypeId, args: &[TypeId]) -> Option<TypeId> {
         if args.iter().any(|&a| self.bounds(a).is_some()) {
             return None;
         }
         if self.following_eta_alias || !matches!(self.ty(tycon), Type::Sym(Some(_), _) | Type::TypeRef(..)) {
             return None;
+        }
+        if let Type::Sym(Some(prefix), s) = *self.ty(tycon) {
+            let info = self.info(s);
+            if matches!(self.ty(info), Type::Bounds(..)) && self.overriding_alias(prefix, s).is_none() {
+                return None;
+            }
         }
         self.following_eta_alias = true;
         let dealiased = self.dealias(tycon);

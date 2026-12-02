@@ -66,33 +66,24 @@ impl Typer<'_> {
         a == b || self.u.is_subtype(a, b) && self.u.is_subtype(b, a)
     }
 
-    /// Checks that class `cls` sees each parameterized trait its superclass extends as the
-    /// superclass does: an error at `name_span` if not, a fallback if unknown (dotty's
+    /// Checks that class `cls` sees each base class with parameters that its superclass extends
+    /// as the superclass does: an error at `name_span` if not (dotty's
     /// `checkParameterizedTraitsOK`).
     pub fn check_parameterized_traits(&mut self, cls: SymbolId, name_span: Span) {
-        let Some(&sup) = self.u.parents(cls).first().filter(|_| !self.u.is_trait(cls)) else { return };
-        let this = self.u.this_type(cls);
-        for base in self.u.linearization(cls) {
+        let first = self.u.parents(cls).first().copied().filter(|_| !self.u.is_trait(cls));
+        let Some(sup) = first.and_then(|p| self.u.class_symbol(p)) else { return };
+        for base in self.u.linearization(cls).into_iter().skip(1) {
             if self.u.type_params(base).is_empty()
-                || !self.trait_takes_params(base)
-                || !self.super_derives_from(cls, base)
+                || !self.u.derives_from(sup, base)
+                || self.trait_param_getters(base).is_empty()
             {
                 continue;
             }
-            let (Some(a), Some(b)) = (self.u.base_type(this, base), self.u.base_type(sup, base)) else {
-                continue;
-            };
-            match self.same_base_type(base, a, b) {
-                Some(true) => {}
-                Some(false) => {
-                    let (name, a, b) =
-                        (self.u.symbol(base).name.clone(), self.u.show_user(a), self.u.show_user(b));
-                    let msg = format!(
-                        "illegal inheritance: parameterized base trait {name} has type {a}, but super has {b}"
-                    );
-                    self.error_at(name_span, msg);
-                }
-                None => self.unsupported_at(name_span, "parameterized base trait seen differently"),
+            let kind = if self.u.is_trait(base) { "trait" } else { "class" };
+            let base_str = format!("parameterized base {kind} {}", self.u.symbol(base).name);
+            let middle_str = format!("superclass {}", self.u.symbol(sup).name);
+            if let Some(msg) = self.variant_inheritance_problem(cls, base, sup, &base_str, &middle_str) {
+                self.error_at(name_span, msg);
             }
         }
     }

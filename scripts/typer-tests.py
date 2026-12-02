@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The Rust typer against dotty 3.9.0's on tests/programs, tests/pos and tests/neg
-(docs/research/09-typer.md). A neg file passes when the typer reports an error; a refusal is
+"""The Rust typer against dotty 3.9.0's on tests/programs, tests/pos and tests/neg.
+A neg file passes when the typer reports an error; a refusal is
 `unsupported`.
 
 Usage: scripts/typer-tests.py oracle|report|stress [FILTER] | diff PATH | checks DIR | stats

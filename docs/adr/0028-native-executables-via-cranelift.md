@@ -4,8 +4,10 @@ Status: accepted · Date: 2026-10-15
 
 ## Context
 Scripts should also build as native executables (#113). Scala Native's own toolchain
-(Reach, Interflow, LLVM, clang) takes 3.4–5.6 s for hello world. Research 22 compares
-Cranelift, LLVM and smaller backends and measures a spike (`spikes/aot-cranelift`).
+(Reach, Interflow, LLVM, clang) takes 3.4–5.6 s for hello world. Compared with a
+spike (`spikes/aot-cranelift`): Cranelift compiles the whole library in 6.5 s on one core from pure
+Rust crates; LLVM makes the best code but is a version-pinned library of hundreds of MB; QBE, MIR
+and libgccjit are C libraries without Cranelift's arm64 Mach-O writer and ABI coverage.
 
 ## Decision
 - **Backend:** Cranelift (`cranelift-codegen`, `-frontend`, `-module`, `-object`) in the crate

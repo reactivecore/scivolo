@@ -24,8 +24,8 @@ impl Typer<'_> {
     pub fn typed_new(&mut self, id: NodeId, tpt_id: NodeId, ctx: Ctx) -> TNodeId {
         let tpt = self.typed_type(tpt_id, ctx);
         let tpe = self.tpd.tpe(tpt);
-        if self.u.lambda(tpe).is_some() {
-            return self.new_of_type_lambda(id, tpt_id, tpe);
+        if let Some(error) = self.new_of_non_class(id, tpt_id, tpe) {
+            return error;
         }
         if let T::Select { qualifier, .. } = *self.tpd.tree(tpt)
             && !matches!(self.tpd.tree(qualifier), T::SingletonTypeTree { .. })

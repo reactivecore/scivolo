@@ -26,7 +26,7 @@ impl Universe {
             infos: self.infos.clone(),
             nullified_infos: self.nullified_infos.clone(),
             lowered_infos: self.lowered_infos.clone(),
-            other_phase_kinds: self.other_phase_kinds.clone(),
+            other_phase: self.other_phase.clone(),
             view: self.view,
             transformed: self.transformed.clone(),
             typer_hidden: self.typer_hidden.clone(),

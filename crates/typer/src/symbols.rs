@@ -108,6 +108,8 @@ pub struct Syms {
     /// The anonymous methods of closures, their parameters and lifted values, their infos made
     /// fully defined once the unit is typed.
     pub closure_syms: Vec<SymbolId>,
+    /// Where each closure parameter of the unit is defined.
+    pub closure_params: FxHashMap<SymbolId, crate::typer::settled_params::ClosureParam>,
     /// The repeated parameters of script methods, typed `Seq[T]`, with their types as written,
     /// `Seq[T] @Repeated`.
     pub repeated_params: FxHashMap<SymbolId, tasty::TypeId>,
@@ -181,6 +183,7 @@ impl Syms {
         self.pending_types.clear();
         self.def_trees.clear();
         self.closure_syms.clear();
+        self.closure_params.clear();
         self.annotation_trees.clear();
         self.annotations.clear();
     }
@@ -230,12 +233,16 @@ impl Syms {
     }
 }
 
-/// Whether script name `name` is one desugaring derives: a default getter's, or a fresh `$1$`
-/// or `_$1`.
+/// Whether script name `name` is one desugaring or the typer derives: a default getter's, or a
+/// fresh `$1$`, `_$1` or `$_lazy_implicit_$1`.
 fn is_derived(name: &str) -> bool {
     let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
     let unique = name.strip_prefix('$').and_then(|n| n.strip_suffix('$')).is_some_and(digits);
-    name.contains(names::name_kinds::DEFAULT_GETTER) || unique || name.strip_prefix("_$").is_some_and(digits)
+    let lazy_implicit = name.strip_prefix(names::name_kinds::LAZY_IMPLICIT).is_some_and(digits);
+    name.contains(names::name_kinds::DEFAULT_GETTER)
+        || unique
+        || lazy_implicit
+        || name.strip_prefix("_$").is_some_and(digits)
 }
 
 /// The TASTy modifiers `TreePickler.pickleFlags` writes for dotty flags `flags`.

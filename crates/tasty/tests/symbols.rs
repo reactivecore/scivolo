@@ -1,17 +1,10 @@
+mod support;
+
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use support::stdlib;
 use tasty::tags::*;
 use tasty::{Kind, SymbolId, Universe};
-
-/// The universe of the Scala standard library, if `ref/libs` has it.
-fn stdlib() -> Option<Universe> {
-    let jar = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ref/libs/scala-library-3.9.0.jar");
-    if !jar.exists() {
-        assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", jar.display());
-        return None;
-    }
-    Some(Universe::open(&[jar]).unwrap())
-}
 
 fn one(u: &mut Universe, owner: SymbolId, name: &str, kind: Kind) -> SymbolId {
     let found: Vec<_> =

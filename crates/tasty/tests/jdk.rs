@@ -1,25 +1,10 @@
-use std::path::Path;
 use tasty::{JavaSources, Kind, SymbolId, Universe};
+use testprograms::{NATIVE_LIBRARY, library};
 
-/// The standard library with the TASTy of javalib (checked in), nativelib, clib and posixlib, if
-/// `ref/libs` has them.
+/// The library with the TASTy of javalib and the JDK's declarations, if it is fetched.
 fn with_javalib() -> Option<Universe> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let fetched = [
-        "scala-library-3.9.0.jar",
-        "nativelib_native0.5_3-0.5.13.jar",
-        "clib_native0.5_3-0.5.13.jar",
-        "posixlib_native0.5_3-0.5.13.jar",
-    ]
-    .map(|j| root.join("ref/libs").join(j));
-    if let Some(missing) = fetched.iter().find(|j| !j.exists()) {
-        assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", missing.display());
-        return None;
-    }
-    let mut jars = fetched.to_vec();
-    jars.push(root.join("libs/javalib-tasty-0.5.13.jar"));
-    jars.push(root.join("libs/jdk-declarations.jar"));
-    Some(Universe::open(&jars).unwrap())
+    let jars = [&NATIVE_LIBRARY[..], &["jdk-declarations.jar"]].concat();
+    Some(Universe::open(&library(&jars)?).unwrap())
 }
 
 #[test]

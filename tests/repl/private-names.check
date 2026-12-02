@@ -1,0 +1,23 @@
+scala> class V(private val x: Int) extends AnyVal { def y = x + 1 }
+// defined class V
+
+scala> new V(1).y
+val res0: Int = 2
+
+scala> new V(1).x
+-- unsupported: inaccessible member
+
+scala> new V(1).`rs$line$1$V$$x`
+-- unsupported: member not found
+
+scala> class C { private def secret = 42; class D { def g = secret }; def d = new D }
+// defined class C
+
+scala> (new C).secret
+-- unsupported: inaccessible member
+
+scala> (new C).`rs$line$5$C$$secret`
+-- unsupported: member not found
+
+scala> (new C).d.g
+val res5: Int = 42

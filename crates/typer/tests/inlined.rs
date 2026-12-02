@@ -2,19 +2,17 @@
 //! dotty 3.9.0's `inlining` phase recorded next to each in a `.check` file (`just typer-checks`);
 //! for inputs with errors, only the diagnostics.
 
+mod snippet;
+
 use std::path::Path;
 use syntax::source::SourceFile;
 use tasty::Universe;
-use typer::dump::{dump, library_jars};
+use typer::dump::dump;
 
 #[test]
 fn inlined_trees_match_dotty() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let jars = library_jars(&root.join("../../ref/libs"));
-    if let Some(missing) = jars.iter().find(|j| !j.exists()) {
-        assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", missing.display());
-        return;
-    }
+    let Some(jars) = snippet::jars() else { return };
     let mut inputs: Vec<_> = std::fs::read_dir(root.join("tests/inlined"))
         .expect("tests/inlined")
         .map(|e| e.expect("an entry").path())

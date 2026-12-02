@@ -16,3 +16,5 @@ def num(n: Int): Int = { println(s"num $n"); n }
   println(s.q(b = num(1), a = num(2))(d = num(3)))
   println(s.q(b = num(1), a = num(2))())
   println(s.r(b = num(1), a = "x")())
+  println(s.q(b = num(1), a = num(2))(d = num(3), c = num(4)))
+  println(s.q(b = num(1), a = num(2))(c = num(3), d = num(4)))

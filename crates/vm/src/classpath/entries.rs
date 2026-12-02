@@ -1,4 +1,5 @@
-//! The NIR files before the library that have entry points (static initializers, externs).
+//! The NIR files before the library: the directories' and those with entry points (static
+//! initializers, externs).
 
 use super::{Classpath, Root};
 use nir::prelude::{LENGTH, has_entry_points};
@@ -11,6 +12,21 @@ use std::io::Read;
 const READ_AHEAD: usize = 8 << 20;
 
 impl Classpath {
+    /// Lists the top-level names of the NIR files in the directories before the library, sorted.
+    pub fn own_dir_tops(&self) -> Vec<String> {
+        let mut names = Vec::new();
+        for root in &self.roots[..self.own] {
+            if let Root::Dir(dir) = root {
+                super::walk(dir, dir, &mut names);
+            }
+        }
+        let mut tops: Vec<String> =
+            names.iter().filter_map(|n| n.strip_suffix(".nir")).map(|n| n.replace('/', ".")).collect();
+        tops.sort();
+        tops.dedup();
+        tops
+    }
+
     /// The top-level names of the NIR files in the directories and jars before the library
     /// whose header says they have entry points, sorted; the first of equal paths counts. A
     /// directory's files are kept for `find` up to `READ_AHEAD` bytes; a jar's file the library

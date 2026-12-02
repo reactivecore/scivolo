@@ -9,7 +9,7 @@ use crate::symbols::has;
 use crate::{Lower, Result, unsupported};
 use names::name_kinds;
 use syntax::ast::Span;
-use tasty::tags::{ARTIFACT, PRIVATE};
+use tasty::tags::{ARTIFACT, FIELDaccessor, LAZY, PRIVATE};
 use tasty::{Flags, Kind, SymbolId, Type, TypeId};
 use typer::tpd::{TNodeId, Tree};
 
@@ -152,9 +152,29 @@ fn rebind_super(l: &mut Lower, base: SymbolId, acc: SymbolId, w: Wanted, span: S
             let candidate =
                 named && !has(l.u, other, PRIVATE) && !l.bridges.contains(&other) && has_body(l, other);
             if candidate && l.u.info_matches(site, other, acc) {
-                return Ok(other);
+                return bound_member(l, site, acc, other, span);
             }
         }
     }
     unsupported(span, "a super accessor without a concrete member")
+}
+
+/// Member `other` that super accessor `acc` binds to as seen from `site`, refused at `span` if it
+/// is a value or its result type does not conform to the accessor's, a generic method's left
+/// unchecked (dotty's errors in `rebindSuper`).
+fn bound_member(l: &mut Lower, site: TypeId, acc: SymbolId, other: SymbolId, span: Span) -> Result<SymbolId> {
+    let s = l.u.symbol(other);
+    let value = s.kind == Kind::Val || has(l.u, other, FIELDaccessor);
+    if value && !has(l.u, other, LAZY) && !l.u.is_module(other) {
+        return unsupported(span, "a super call in a parent trait that binds to a value");
+    }
+    let (found, wanted) = (l.u.member_info(site, other), l.u.member_info(site, acc));
+    let generic = |l: &Lower, t: TypeId| matches!(*l.u.ty(t), Type::Poly { .. });
+    if !generic(l, found) && !generic(l, wanted) {
+        let (found, wanted) = (l.u.result_type(found), l.u.result_type(wanted));
+        if !l.u.is_subtype(found, wanted) {
+            return unsupported(span, "a super accessor whose parent member's type does not conform (E137)");
+        }
+    }
+    Ok(other)
 }

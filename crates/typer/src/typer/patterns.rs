@@ -50,6 +50,8 @@ impl Typer<'_> {
                 Ok(None) => return self.unsupported(id, "type pattern needing a type test or type binding"),
                 Err(what) => return self.unsupported(id, what),
             }
+        } else if pattern && !self.is_error(tpt) && !ctx.mode.is(Mode::INLINE_CASE) {
+            self.warn_unchecked_type_test(pt, tpe, self.ast.span(id));
         }
         let expr = match *self.ast.tree(expr) {
             Tree::Ident { name } if pattern && self.text(name.name) == nme::WILDCARD => {
