@@ -17,6 +17,7 @@ mod clinit;
 mod closures;
 mod concat;
 mod cond;
+mod conflicting;
 mod control;
 mod conversions;
 mod descriptors;
