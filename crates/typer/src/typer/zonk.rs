@@ -5,28 +5,16 @@
 
 use super::type_ops::TypeOps;
 use crate::constraint::Constraint;
-use tasty::{Kind, Type, TypeId, TypeVars, Universe};
+use tasty::{Type, TypeId, TypeVars, Universe};
 
 /// `t` with the type variables that have instances in `constraint` replaced by them once, a
-/// skolem keeping its identity, a class type parameter selected on a prefix that changed by the
-/// argument other than a wildcard the new prefix gives it (dotty's `derivedSelect`); with
-/// `keep`, a variable applied to arguments whose instance is a type lambda stays, its arguments
-/// substituted.
+/// skolem keeping its identity; with `keep`, a variable applied to arguments whose instance is a
+/// type lambda stays, its arguments substituted.
 fn substituted(u: &mut Universe, c: &Constraint, t: TypeId, changed: &mut bool, keep: bool) -> TypeId {
     u.map_type(t, &mut |u, part| {
         let node = *u.ty(part);
         match node {
             Type::Var(v) => c.instance(v).inspect(|_| *changed = true),
-            Type::Sym(Some(p), s) if u.symbol(s).kind == Kind::TypeParam => {
-                let mut prefix_changed = false;
-                let pre = substituted(u, c, p, &mut prefix_changed, keep);
-                if !prefix_changed {
-                    return Some(part);
-                }
-                *changed = true;
-                let arg = u.arg_for_param(pre, s).filter(|&a| u.bounds(a).is_none());
-                Some(arg.unwrap_or_else(|| u.intern_type(Type::Sym(Some(pre), s))))
-            }
             Type::Skolem(b, info) => {
                 let info = substituted(u, c, info, changed, keep);
                 Some(u.intern_type(Type::Skolem(b, info)))
