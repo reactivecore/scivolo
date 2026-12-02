@@ -674,3 +674,18 @@ fn raw_pointers_are_ordinary_classes() {
         assert!(text.contains(expected), "{expected} in\n{text}");
     }
 }
+
+/// A class's own outer accessor comes before those of the traits it mixes in, which come in
+/// dotty's `mixins` order (the linearization reversed), as `ExplicitOuter` appends them.
+#[test]
+fn outer_accessors_in_dotty_order() {
+    let out = compile("outerorder");
+    let Some(text) = javap(&out, "outerorder.Box$LoudImpl") else { return };
+    let accessors: Vec<&str> = text.lines().filter(|l| l.contains("$$$outer()")).map(str::trim).collect();
+    let expected = [
+        "public final outerorder.Box outerorder$Box$LoudImpl$$$outer();",
+        "public final outerorder.Box outerorder$Box$Shown$$$outer();",
+        "public final outerorder.Box outerorder$Box$Loud$$$outer();",
+    ];
+    assert_eq!(accessors, expected, "{text}");
+}
