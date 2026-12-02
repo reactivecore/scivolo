@@ -65,7 +65,8 @@ impl Typer<'_> {
     /// Reports dotty's `PkgDuplicateSymbol` at the first package of package clause `pid` in
     /// package `owner` that does not exist yet while its owner has a type of that name, as
     /// `package id` after `trait id` in the same package (dotty's `createPackageSymbol`).
-    /// Runs before the clause's packages are entered.
+    /// A package of the root package is not checked against the empty package's types, as
+    /// `class id` beside `package id`. Runs before the clause's packages are entered.
     pub fn check_package_clause(&mut self, pid: NodeId, owner: SymbolId) {
         let mut parts = Vec::new();
         let mut at = pid;
@@ -89,6 +90,9 @@ impl Typer<'_> {
             if let Some(next) = self.u.package(&full) {
                 pkg = next;
                 continue;
+            }
+            if pkg == self.u.root() {
+                return;
             }
             let decls = self.u.decls_named(pkg, text.as_str());
             if let Some(existing) = decls.into_iter().find(|&d| self.u.is_type_symbol(d)) {

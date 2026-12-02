@@ -2990,7 +2990,10 @@ fn packages_named_like_a_type_of_their_owner_are_e033_errors() {
             "package foo {\n  trait id\n}\npackage foo {\n  package id {\n    class Bar\n  }\n}\n",
             "Trying to define package with same name as trait id",
         )],
-        &["package foo {\n  trait id\n}\npackage foo {\n  package id2 {\n    class Bar\n  }\n}\n"],
+        &[
+            "package foo {\n  trait id\n}\npackage foo {\n  package id2 {\n    class Bar\n  }\n}\n",
+            "class id\npackage id {\n  class Z\n}\n",
+        ],
     );
 }
 
