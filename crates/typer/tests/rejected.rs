@@ -2767,6 +2767,8 @@ fn illegal_paths_and_sam_types() {
         "trait SAM {\n  type T >: Int\n  def apply(x: Int): Int\n}\nobject O {\n  val fn: SAM { type T = Any } = (i: Int) => i\n}\n"
             .to_owned(),
         "object E extends Enumeration { val A = Value }\ntrait Foo { type StV = E.Value }\n".to_owned(),
+        "class Box { type TT = Int }\nobject Ob extends Box\nclass UseLazy {\n  lazy val m: Ob.type = Ob\n  val x: m.TT = 1\n}\n"
+            .to_owned(),
     ];
     let rejected: Vec<(&str, &str)> = rejected.iter().map(|(t, e)| (t.as_str(), *e)).collect();
     let accepted: Vec<&str> = accepted.iter().map(String::as_str).collect();
