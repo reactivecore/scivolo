@@ -15,7 +15,8 @@ PROGRAMS = ROOT / "tests/programs"
 WORK = ROOT / "tmp/aot/src"
 SCIVOLO_AOT = ROOT / "target/release/scivolo-aot"
 TIMEOUT = 20
-POSITION = re.compile(r" at [^ ]+:\d+:\d+")
+UNSUPPORTED = re.compile(r"^scivolo-aot: reached code that needs .*", re.M)
+POSITION =re.compile(r" at [^ ]+:\d+:\d+")
 
 
 def one(name):
@@ -36,6 +37,8 @@ def one(name):
     (WORK / f"{name}.err").write_text(err)
     (WORK / f"{name}.out").write_text(out)
     exe.unlink()
+    if m := UNSUPPORTED.search(err):
+        return "unsupported at run time", first_line(m[0])
     if code is None:
         return "timeout", "run"
     if code != 0:
