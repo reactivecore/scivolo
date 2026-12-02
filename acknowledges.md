@@ -106,6 +106,10 @@ colors (fansi).
   threads do the same for `blocking` externs (ADR 0003). **corosensei**
   ([crate](https://docs.rs/corosensei)) provides the stackful coroutines.
 
+- **Boehm GC's stack clearing** ([bdwgc](https://github.com/bdwgc/bdwgc), `GC_clear_stack`):
+  a collection zeroes the dead native stack below it through frames of its own, so stale words
+  do not reach the conservative scan in frames pushed later (`native/scivolo/gc_glue.c`).
+
 ## Ideas on the roadmap
 
 - **Heap snapshots / prebuilt images:** Dart snapshots
