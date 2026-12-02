@@ -135,6 +135,7 @@ mod jdk_members;
 mod js_internal_annotations;
 mod kept_trees;
 mod late_views;
+mod legal_paths;
 mod lift;
 mod linter;
 mod literals;
