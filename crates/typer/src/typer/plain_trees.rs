@@ -91,14 +91,14 @@ impl Typer<'_> {
     }
 
     /// Whether the type of `s` does not rest on what the typer infers for its definition in this
-    /// unit: a constructor's, written, or that of a literal right-hand side; not a closure's
-    /// parameter's.
-    pub fn type_is_settled(&self, s: SymbolId) -> bool {
+    /// unit: a constructor's, written, or that of a literal right-hand side; a closure's
+    /// parameter's only if `closure_param_settled`.
+    pub fn type_is_settled(&mut self, s: SymbolId) -> bool {
         if self.u.symbol(s).name == nme::CONSTRUCTOR {
             return true;
         }
         if self.syms.closure_syms.contains(&s) {
-            return false;
+            return self.closure_param_settled(s);
         }
         let Some((&id, _)) = self.syms.by_tree.iter().find(|&(_, &v)| v == s) else { return true };
         let (Tree::ValDef { tpt, rhs, .. } | Tree::DefDef { tpt, rhs, .. }) = *self.ast.tree(id) else {
