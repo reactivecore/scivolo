@@ -685,4 +685,5 @@ pub const PROGRAMS: &[Program] = &[
         "classes and objects local to a method of an anonymous class have dotty's names",
     ),
     program("namedthendefault", "namedthendefault", "named arguments before a left out default parameter"),
+    program("nestednumbereq", "Nestednumbereq", "== on a nested Number subclass calls BoxesRunTime.equals"),
 ];

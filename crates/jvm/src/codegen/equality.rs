@@ -125,6 +125,9 @@ impl Gen<'_, '_> {
     /// The class `t` erases to.
     fn erased_class(&mut self, t: TNodeId) -> Option<SymbolId> {
         let Erased::Class(name) = lower::erased_type(self.l, t) else { return None };
+        if let Some(c) = self.l.u.class_of_binary_name(&name) {
+            return Some(c);
+        }
         let tpe = self.l.u.class_ref(&name);
         self.l.u.class_symbol(tpe)
     }
