@@ -15,7 +15,7 @@ impl OverrideChecks {
     /// Why two members of the class, or one of them and an inherited member of another name or
     /// of a type it does not match, may not be defined together, if they may not: they have the
     /// same name at run time and the same erased signature, as `def f(x: List[Int])` and
-    /// `def f(x: List[String])`.
+    /// `def f(x: List[String])`; or two inherited members of the same name do (`inherited_clash`).
     pub fn name_clash(&self, t: &mut Typer<'_>) -> Option<&'static str> {
         let decls = t.u.symbol(self.cls).decls.clone();
         let own: Vec<SymbolId> = decls.into_iter().filter(|&d| at_run_time(t.u, d)).collect();
@@ -58,13 +58,13 @@ impl OverrideChecks {
                 }
             }
         }
-        None
+        self.inherited_clash(t).then_some("name clash between inherited members")
     }
 
     /// Whether member `d` of the class matches inherited member `m` with a repeated parameter
     /// `T*` read as `Seq[T]`, as both are seen after `ElimRepeated`; a Java method's `Object`
     /// parameter matches `Any`, and its generic array parameter `T[]` matches `Array[T & Object]`.
-    fn matches_after_elim_repeated(&self, t: &mut Typer<'_>, d: SymbolId, m: SymbolId) -> bool {
+    pub fn matches_after_elim_repeated(&self, t: &mut Typer<'_>, d: SymbolId, m: SymbolId) -> bool {
         let java = t.is_java_method(m);
         let site = self.matching_site(t);
         t.u.info_matches_in_refchecks(site, d, m, (false, java)) || java && t.same_member(self.site, d, m)
@@ -82,7 +82,7 @@ fn has_pending_annotations(syms: &Syms, ast: &Ast, s: SymbolId) -> bool {
 }
 
 /// Whether member `s` is a method or value with a run-time name in its class.
-fn at_run_time(u: &Universe, s: SymbolId) -> bool {
+pub fn at_run_time(u: &Universe, s: SymbolId) -> bool {
     let sym = u.symbol(s);
     let absent = [PRIVATE, INLINE, ERASED, MACRO].iter().any(|&f| sym.flags.has(f));
     matches!(sym.kind, Kind::Def | Kind::Val) && sym.name != nme::CONSTRUCTOR && !absent

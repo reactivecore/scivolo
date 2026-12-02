@@ -15,11 +15,25 @@ use tasty::tags::{ABSTRACT, OVERRIDE};
 use tasty::{SymbolId, Type, TypeId};
 
 /// The parents of a class: their types as written and their classes.
-struct Parents {
+pub struct Parents {
     types: Vec<TypeId>,
     classes: Vec<SymbolId>,
     /// For each base class seen, the indices of the parents that check its pairs for the class.
     sub: FxHashMap<SymbolId, Vec<usize>>,
+}
+
+impl Parents {
+    /// Collects the parents of class `cls`.
+    pub fn of(t: &mut Typer<'_>, cls: SymbolId) -> Parents {
+        let (mut types, mut classes) = (Vec::new(), Vec::new());
+        for p in t.u.parents(cls) {
+            if let Some(c) = t.u.class_symbol(p) {
+                types.push(p);
+                classes.push(c);
+            }
+        }
+        Parents { types, classes, sub: FxHashMap::default() }
+    }
 }
 
 impl OverrideChecks {
@@ -28,14 +42,7 @@ impl OverrideChecks {
     /// as `foo` of `trait B[X] extends A[X]` over `foo` of `A` in `object C extends B[Int]`, which
     /// match in `C` but not in `B`. Names the class declares are left to its own members' checks.
     pub fn inherited_pairs(&self, t: &mut Typer<'_>) -> Vec<(SymbolId, SymbolId)> {
-        let (mut types, mut classes) = (Vec::new(), Vec::new());
-        for p in t.u.parents(self.cls) {
-            if let Some(c) = t.u.class_symbol(p) {
-                types.push(p);
-                classes.push(c);
-            }
-        }
-        let mut parents = Parents { types, classes, sub: FxHashMap::default() };
+        let mut parents = Parents::of(t, self.cls);
 
         let own = term_names(t, self.cls);
         let names_of: Vec<HashSet<String>> = self.bases.iter().map(|&b| term_names(t, b)).collect();
@@ -80,10 +87,7 @@ impl OverrideChecks {
     /// and `m` is not `abstract override`.
     fn handled_by_parent(&self, t: &mut Typer<'_>, parents: &mut Parents, d: SymbolId, m: SymbolId) -> bool {
         let (Some(od), Some(om)) = (t.u.symbol(d).owner, t.u.symbol(m).owner) else { return false };
-        let common: Vec<usize> = {
-            let of_m = self.sub_parents(t, parents, om);
-            self.sub_parents(t, parents, od).into_iter().filter(|i| of_m.contains(i)).collect()
-        };
+        let common = self.common_sub_parents(t, parents, (od, om));
         if common.is_empty() || abs_override(t, m) {
             return false;
         }
@@ -96,6 +100,18 @@ impl OverrideChecks {
             let ordered = t.u.linearization(parent).into_iter().find(|&b| b == od || b == om) == Some(od);
             matching && (ordered || t.u.is_java_defined(parent))
         })
+    }
+
+    /// The indices of the parents that derive from base classes `a` and `b` as the class does
+    /// (dotty's `subParents` of both intersected).
+    pub fn common_sub_parents(
+        &self,
+        t: &mut Typer<'_>,
+        parents: &mut Parents,
+        (a, b): (SymbolId, SymbolId),
+    ) -> Vec<usize> {
+        let of_b = self.sub_parents(t, parents, b);
+        self.sub_parents(t, parents, a).into_iter().filter(|i| of_b.contains(i)).collect()
     }
 
     /// The indices of the parents deriving from base class `bc` whose `bc` base type is the

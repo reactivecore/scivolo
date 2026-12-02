@@ -376,6 +376,33 @@ class A(val x: String) extends Cmp[A] { def < (that: A) = this.x < that.x }\n",
 }
 
 #[test]
+fn inherited_methods_clashing_after_erasure_are_refused() {
+    let clash = "name clash between inherited members";
+    check(
+        &[
+            (
+                "class Base\nclass Sub extends Base\ntrait A[+T] { def get(f: T => Boolean): Unit = {} }\n\
+                 trait B extends A[Base] { override def get(f: Base => Boolean): Unit = () }\nclass C extends B with A[Sub]\n",
+                clash,
+            ),
+            (
+                "class A { def compareTo(o: Any): Int = 0 }\nclass B extends A with Comparable[B] { def compareTo(b: B): Int = 0 }\n",
+                clash,
+            ),
+            (
+                "class Foo\ntrait One[X] { def concat(suffix: Int): X = ??? }\ntrait Two[Y] { def concat[Dummy](suffix: Int): Y = ??? }\n\
+                 class Bar1 extends One[Foo]\nclass Bar2 extends Bar1 with Two[Foo]\n",
+                clash,
+            ),
+        ],
+        &[
+            "trait A[T] { def get(x: T): Unit = () }\ntrait B extends A[Int] { override def get(x: Int): Unit = () }\nclass C extends B with A[Int]\n",
+            "trait A[T] { def f(x: T): Int = 0 }\ntrait B[T] { def f(x: T): Int }\nclass C extends A[Int] with B[Int]\n",
+        ],
+    );
+}
+
+#[test]
 fn methods_clashing_after_erasure_with_java_generic_members() {
     let clash = "name clash between defined and inherited member";
     check(

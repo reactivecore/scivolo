@@ -7,6 +7,7 @@ mod abstract_members;
 mod access;
 pub(super) mod clauses;
 mod double_definitions;
+mod inherited_clashes;
 mod inherited_conflicts;
 mod inherited_overrides;
 mod inherited_pairs;
