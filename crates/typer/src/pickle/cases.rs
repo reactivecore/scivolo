@@ -155,13 +155,17 @@ impl TreePickler<'_> {
         }
     }
 
-    /// Pickles `pickle` inside the pattern or super accessor parameter of type trees `tpts`.
+    /// Pickles `pickle` inside the pattern or super accessor parameter of type trees `tpts`, keying
+    /// anew the types keyed with an annotation tree of earlier patterns' type trees.
     pub fn with_typed_tpts(
         &mut self,
         tpts: Vec<TNodeId>,
         pickle: &mut dyn FnMut(&mut Self) -> Result<(), Refusal>,
     ) -> Result<(), Refusal> {
         self.typed_tpts.push(tpts);
+        for t in std::mem::take(&mut self.tpt_keyed) {
+            self.keys.remove(&t);
+        }
         let outer = std::mem::take(&mut self.tpt_uses);
         let pickled = pickle(self);
         self.tpt_uses = outer;

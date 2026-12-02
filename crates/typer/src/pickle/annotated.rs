@@ -33,6 +33,7 @@ impl TreePickler<'_> {
         let tpt = match self.tpt_annotation(annotated) {
             Some(tree) => {
                 self.count_tpt_use(annotated);
+                self.keyed_by_tpt |= self.keying;
                 Some(Ok(tree))
             }
             None => self.member_annotation(parent, annot),

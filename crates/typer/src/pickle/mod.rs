@@ -179,6 +179,10 @@ pub struct TreePickler<'a> {
     origins: Option<annotation_origins::AnnotationOrigins>,
     /// Whether the type keyed has an annotation tree told by the type tree pickled.
     keyed_by_place: bool,
+    /// Whether the type keyed has an annotation tree of the pattern type trees enclosing it.
+    keyed_by_tpt: bool,
+    /// The types of `keys` keyed with an annotation tree of the pattern type trees enclosing them.
+    tpt_keyed: Vec<TypeId>,
     /// Whether the type pickled is a path read from TASTy (`sharing::tasty_package_this`).
     tasty_this: bool,
     /// The library annotation tree a refusal needs read first.
@@ -307,6 +311,8 @@ fn pickle_trees<'a>(
         root,
         origins: None,
         keyed_by_place: false,
+        keyed_by_tpt: false,
+        tpt_keyed: Vec::new(),
         tasty_this: false,
         refused_at: None,
         unread: None,
