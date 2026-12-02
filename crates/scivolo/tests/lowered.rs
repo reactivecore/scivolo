@@ -23,7 +23,7 @@ const JVM_PROGRAMS: [(&str, &str); 14] = [
     ("unionargresults", "Unionargresults"),
     ("viewargretyped", "viewargretyped"),
     ("sambridgesgeneric", "sambridgesgeneric"),
-    ("andqualaccessors", "andqualaccessors.Andqualaccessors"),
+    ("andqualaccessors", "Andqualaccessors"),
 ];
 
 #[test]
