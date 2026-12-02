@@ -174,8 +174,10 @@ impl Inlining<'_> {
 }
 
 /// The tree replacing `t` in the copied body if it refers to the `this` of class `cls` proxied by
-/// `proxy`: the proxy as an argument inlined from outside for `this`, a selection from the proxy
-/// for an identifier of a member unless `m` keeps it as a static reference.
+/// `proxy`: the proxy as an argument inlined from outside for `this` and, after the typer, for a
+/// self name (dotty's `PostTyper` makes it a `this`), the proxy for a self name in the typer, a
+/// selection from the proxy for an identifier of a member unless `m` keeps it as a static
+/// reference.
 pub fn replace_this(
     i: &mut Inlining<'_>,
     m: &super::copy::TreeTypeMap,
@@ -189,8 +191,13 @@ pub fn replace_this(
     let is_cls = |i: &mut Inlining<'_>, c| i.u.class_symbol(c) == Some(cls);
     let prefix_this = i.u.sym_ref(tpe).and_then(|(p, _)| p).and_then(|p| i.u.this_of(p));
     let prefix_is_cls = prefix_this.is_some_and(|c| is_cls(i, c));
+    let this_tree = match *i.tpd.tree(t) {
+        T::This { .. } => true,
+        T::Ident { name } => !name.is_type && !i.transparent_only,
+        _ => false,
+    };
     match (i.tpd.tree(t).clone(), *i.u.ty(tpe)) {
-        (T::This { .. }, Type::This(c)) if is_cls(i, c) => {
+        (_, Type::This(c)) if this_tree && is_cls(i, c) => {
             let inner = i.singleton(proxy_tpe, call)?;
             let empty = i.tpd.list(&[]);
             let span = i.tpd.span(t);
