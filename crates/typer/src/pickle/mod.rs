@@ -149,6 +149,9 @@ pub struct TreePickler<'a> {
     /// The type trees of the case patterns, typed patterns and pattern variables enclosing the
     /// tree pickled now, or of the member of the super accessor pickled now, outermost first.
     typed_tpts: Vec<Vec<TNodeId>>,
+    /// The annotated types pickled in the innermost of `typed_tpts`, each with the number of its
+    /// occurrences pickled.
+    tpt_uses: FxHashMap<TypeId, usize>,
     /// The type trees of the member of the super accessor parameter or result pickled now.
     member_tpts: Vec<TNodeId>,
     /// The span of the innermost tree with one whose pickling was refused.
@@ -176,6 +179,10 @@ pub struct TreePickler<'a> {
     origins: Option<annotation_origins::AnnotationOrigins>,
     /// Whether the type keyed has an annotation tree told by the type tree pickled.
     keyed_by_place: bool,
+    /// Whether the type keyed has an annotation tree of the pattern type trees enclosing it.
+    keyed_by_tpt: bool,
+    /// The types of `keys` keyed with an annotation tree of the pattern type trees enclosing them.
+    tpt_keyed: Vec<TypeId>,
     /// Whether the type pickled is a path read from TASTy (`sharing::tasty_package_this`).
     tasty_this: bool,
     /// The library annotation tree a refusal needs read first.
@@ -290,6 +297,7 @@ fn pickle_trees<'a>(
         type_tree: None,
         annots: Vec::new(),
         typed_tpts: Vec::new(),
+        tpt_uses: FxHashMap::default(),
         member_tpts: Vec::new(),
         open_defs: Vec::new(),
         curried_closures: FxHashSet::default(),
@@ -303,6 +311,8 @@ fn pickle_trees<'a>(
         root,
         origins: None,
         keyed_by_place: false,
+        keyed_by_tpt: false,
+        tpt_keyed: Vec::new(),
         tasty_this: false,
         refused_at: None,
         unread: None,

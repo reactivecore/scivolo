@@ -265,6 +265,7 @@ mod type_applications;
 pub(crate) mod type_apply;
 mod type_arg_bounds;
 mod type_args;
+mod type_args_determinable;
 mod type_arity;
 mod type_checks;
 mod type_defs;
@@ -345,6 +346,9 @@ pub struct Typer<'a> {
     pub completion_refusals: Vec<(Span, String)>,
     /// The warnings dotty reports after the typer, in erasure.
     pub erasure_diags: Diagnostics,
+    /// The selector type of the match on an `@unchecked` selector whose cases are being typed,
+    /// none outside such a match.
+    pub unchecked_selector: Option<tasty::TypeId>,
     /// The language features the options and the unit's language imports enable.
     pub features: Features,
     /// `-Yexplicit-nulls`.
@@ -594,6 +598,7 @@ impl<'a> Typer<'a> {
             completion_diags: Vec::new(),
             completion_refusals: Vec::new(),
             erasure_diags: Diagnostics::default(),
+            unchecked_selector: None,
             features: cfg.features,
             explicit_nulls: cfg.explicit_nulls,
             max_inlines: cfg.max_inlines,
