@@ -206,6 +206,7 @@ mod quote_pattern_checks;
 mod quote_patterns;
 mod quote_tags;
 mod quote_type_bindings;
+mod reachability;
 mod refined_lookups;
 mod refined_method_params;
 mod refined_projections;

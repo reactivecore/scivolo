@@ -16,6 +16,12 @@ const MATCH_CASE_UNREACHABLE: u16 = 30;
 /// The classes whose type tests erasure makes runtime calls, which it does not check.
 const TUPLE_TESTS: [&str; 3] = ["scala.Tuple", "scala.NonEmptyTuple", "scala.*:"];
 
+/// Builds dotty's `MatchCaseUnreachable` message.
+pub fn unreachable_case() -> Message {
+    let id = MessageId { code: MATCH_CASE_UNREACHABLE, kind: "Match case Unreachable", explained: true };
+    Message { text: "Unreachable case".into(), id: Some(id) }
+}
+
 impl Typer<'_> {
     /// Reports dotty's unreachable-case error at `at` if a pattern's test of a value of type `pt`
     /// for `tpe` can never succeed: every class the value may have and the tested class are
@@ -28,9 +34,7 @@ impl Typer<'_> {
         if self.is_sensical_test(p, tpe) {
             return;
         }
-        let id = MessageId { code: MATCH_CASE_UNREACHABLE, kind: "Match case Unreachable", explained: true };
-        let message = Message { text: "Unreachable case".into(), id: Some(id) };
-        self.erasure_diags.error_at(at, at, at, message);
+        self.erasure_diags.error_at(at, at, at, unreachable_case());
     }
 
     /// Records the start of bind `id` for the typed pattern its body `body` is or binds through

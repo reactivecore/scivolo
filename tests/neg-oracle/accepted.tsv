@@ -90,7 +90,6 @@ preview-message.scala	#621 @experimental, @preview
 preview-non-viral	#621 @experimental, @preview
 previewOverride.scala	#621 @experimental, @preview
 publicInBinary.scala	#622 annotations, limits
-runtimeChecked-2.scala	#110 warnings as errors
 safe-setting.scala	#621 @experimental, @preview
 static-implements.scala	#622 annotations, limits
 t12494.scala	#611 override

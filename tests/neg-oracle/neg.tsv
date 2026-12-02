@@ -1308,7 +1308,7 @@ i8632.scala	refused	the typer does not support member not found
 i866.scala	refused	the typer does not support adaptation
 i8681.scala	missing errors	no position
 i871.scala	passed	
-i8711.scala	missing errors	no position
+i8711.scala	skipped	warnings as errors
 i8715.scala	passed	
 i8730.scala	refused	the typer does not support not an extractor
 i8731.scala	passed	
@@ -1647,7 +1647,7 @@ repeatable	refused	the JVM backend does not support repeated Java annotations be
 repeatedArgs213.scala	refused	the typer does not support adaptation
 rightassoc-extmethod.scala	passed	
 rootImplicits.scala	refused	the typer does not support member not found
-runtimeChecked-2.scala	accepted	
+runtimeChecked-2.scala	skipped	warnings as errors
 runtimeChecked.scala	skipped	warnings as errors
 safe-setting.scala	accepted	
 safeThrowsStrawman.scala	refused	the typer does not support no implicit argument
