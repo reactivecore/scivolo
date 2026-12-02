@@ -2681,3 +2681,108 @@ fn summon_inline_no_implicit_supplies_is_an_e172_error() {
         &[&found],
     );
 }
+
+#[test]
+fn parent_types_naming_constructor_parameters() {
+    let refers = "The type of a class parent cannot refer to constructor parameters";
+    let rejected = [
+        ("class Foo[A]\nclass Foo1(val x: Int) extends Foo[x.type]\n", refers),
+        ("class A\ntrait Bar[X]\ntrait Foo(val a: A) extends Bar[a.type]\n", refers),
+        (
+            "class Foo[T <: Singleton](x: T)\nclass Outer\nclass Evil(val outer: Outer) extends Foo(outer)\n",
+            refers,
+        ),
+        ("enum Foo3[T](x: T) {\n  case Bar[S, T](y: T) extends Foo3[y.type](y)\n}\n", refers),
+    ];
+    let accepted = [
+        "class Foo[A](a: A)\nclass Foo1(val x: Int) extends Foo[Int](x)\n",
+        "class Foo[T](x: T)\nclass Outer\nclass Evil(val outer: Outer) extends Foo[Outer](outer)\n",
+    ];
+    check(&rejected, &accepted);
+}
+
+#[test]
+fn forward_references_from_self_constructor_calls() {
+    let forward = "forward reference not allowed from self constructor invocation";
+    let rejected = [
+        ("class A(a: Any) {\n  def this() = {\n    this(b)\n    def b = new {}\n  }\n}\n", forward),
+        (
+            "class A(a: Int, b: Int = 0, c: Int = 1) {\n  def this(s: String) =\n    this(c = later, a = 1)\n    def later = s.length\n}\n",
+            forward,
+        ),
+    ];
+    let accepted = ["class A(a: Any) {\n  def this() = {\n    this(A.b)\n  }\n}\nobject A { def b = 1 }\n"];
+    check(&rejected, &accepted);
+}
+
+#[test]
+fn conflicting_parents() {
+    let conflicting = "inherits conflicting instances of";
+    let rejected = [
+        (
+            "trait A[+X]\ncase class B[+X](val x: X) extends A[X]\nclass C[+X](x: Any) extends B[Any](x) with A[X]\n",
+            conflicting,
+        ),
+        (
+            "class A[+X](val x: X)\nclass B[+X](val y: X) extends A[X](y)\ntrait T[+X] extends A[X]\nclass C extends B(5) with T[String]\n",
+            conflicting,
+        ),
+        (
+            "trait A\ntrait B extends A\ntrait M[+T]\ncase class MA(id: Int) extends M[A]\nclass MB(id: Int) extends MA(id) with M[B]\n",
+            conflicting,
+        ),
+        (
+            "class A { def foo: Int = 1 }\ntrait B extends A\nabstract class D { def foo: Int }\nclass C extends D with B\n",
+            "illegal trait inheritance: superclass D does not derive from trait B's superclass A",
+        ),
+        (
+            "trait Foo\nclass Bar\ntrait CTrait[+A](val a: A)\ntrait DTrait[+B] extends CTrait[B]\nfinal class F1 extends DTrait[Foo] with CTrait[Bar](new Bar)\n",
+            "illegal parameter initialization of value a",
+        ),
+    ];
+    let accepted = [
+        "trait A[+X]\ncase class B[+X](val x: X) extends A[X]\nclass C[+X](x: X) extends B[X](x) with A[X]\n",
+        "class A { def foo: Int = 1 }\ntrait B extends A\nclass D extends A\nclass C extends D with B\n",
+        "trait Foo { def name: String }\nclass Bar\ntrait CTrait[+A](val a: A)\ntrait DTrait[+B] extends CTrait[B]\n\
+         final class F5 extends DTrait[Foo] with CTrait[Foo & Bar](new Bar with Foo { def name = \"hello\" })\n",
+        "trait Ok extends Any with java.io.Serializable\n",
+        "trait Ord[A] extends Any with java.lang.Comparable[A]\n",
+        "trait Rep(val xs: Int*)\nclass C extends Rep(1, 2, 3)\n",
+    ];
+    check(&rejected, &accepted);
+}
+
+#[test]
+fn illegal_paths_and_sam_types() {
+    let paths = "class C { type T }\nclass Test {\n  type D <: C\n  lazy val a: C = ???\n  final lazy val b: C = ???\n  \
+                 val c: D = ???\n  final lazy val d: D = ???\n";
+    let rejected = [
+        (format!("{paths}  val x1: a.T = ???\n}}\n"), "refers to nonfinal lazy value a"),
+        (format!("{paths}  val x4: d.T = ???\n}}\n"), "is not a concrete type"),
+        (
+            "class Hello {\n  class Foo {\n    class Bar\n    final lazy val s: Bar = ???\n  }\n  lazy val foo: Foo = ???\n  \
+             val x: foo.s.type = ???\n}\n"
+                .to_owned(),
+            "refers to nonfinal lazy value foo",
+        ),
+        ("trait Foo[E <: Enumeration] {\n  type StV = E#Value\n}\n".to_owned(), "E is not a legal path"),
+        (
+            "trait SAM {\n  type T >: Int\n  def apply(x: Int): Int\n}\nobject O {\n  \
+             val fn: SAM { type T = String } = (i: Int) => i\n}\n"
+                .to_owned(),
+            "is not a legal SAM type",
+        ),
+        ("val hello: String = \"hello\"\nval s: String = new hello.type()\n".to_owned(), "is not a class type"),
+    ];
+    let accepted = [
+        format!("{paths}  val x2: b.T = ???\n  val x3: c.T = ???\n}}\n"),
+        "trait SAM {\n  type T >: Int\n  def apply(x: Int): Int\n}\nobject O {\n  val fn: SAM { type T = Any } = (i: Int) => i\n}\n"
+            .to_owned(),
+        "object E extends Enumeration { val A = Value }\ntrait Foo { type StV = E.Value }\n".to_owned(),
+        "class Box { type TT = Int }\nobject Ob extends Box\nclass UseLazy {\n  lazy val m: Ob.type = Ob\n  val x: m.TT = 1\n}\n"
+            .to_owned(),
+    ];
+    let rejected: Vec<(&str, &str)> = rejected.iter().map(|(t, e)| (t.as_str(), *e)).collect();
+    let accepted: Vec<&str> = accepted.iter().map(String::as_str).collect();
+    check(&rejected, &accepted);
+}

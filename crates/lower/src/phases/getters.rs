@@ -6,7 +6,7 @@
 
 use crate::definitions::symbol;
 use crate::symbols::has;
-use crate::{Lower, Result};
+use crate::{Lower, Result, unsupported};
 use names::name_kinds;
 use rustc_hash::FxHashSet;
 use syntax::ast::Span;
@@ -15,6 +15,9 @@ use tasty::tags::{
 };
 use tasty::{Flags, Kind, SymbolId, Type};
 use typer::tpd::{TNodeId, Template, Tree};
+
+/// The annotation of a class parameter that may not become a field.
+const CONSTRUCTOR_ONLY: &str = "scala.annotation.constructorOnly";
 
 /// Makes the values of class definition `td` getters, an object's lazy ones in a class; drops the
 /// private parameter fields not in `retained`; makes the private local values not in `retained`
@@ -70,6 +73,9 @@ pub fn transform(l: &mut Lower, td: TNodeId, retained: &FxHashSet<SymbolId>) -> 
             kept.pop();
             l.u.unenter(sym);
             continue;
+        }
+        if is_param_accessor(l, sym) && l.u.is_annotated(sym, CONSTRUCTOR_ONLY) {
+            return unsupported(l.tpd.span(stat), "a `@constructorOnly` parameter retained as a field");
         }
         if private_local && !is_param_accessor(l, sym) && !retained.contains(&sym) {
             if let Some(class) = l.u.symbol(sym).owner {
