@@ -205,3 +205,26 @@ fn read(root: &mut Root, rel: &str) -> Option<Vec<u8>> {
         Root::Image(image) => image.find(rel).map(|(data, _)| data.to_vec()),
     }
 }
+
+#[cfg(test)]
+pub mod tests {
+    use super::*;
+
+    /// Finds the library jars in `ref/libs`, Scala Native's in the version the VM runs; `None`
+    /// outside CI when there are none.
+    pub fn library_jars() -> Option<Vec<PathBuf>> {
+        let libs = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ref/libs");
+        let Ok(entries) = std::fs::read_dir(&libs) else {
+            assert!(std::env::var_os("CI").is_none(), "ref/libs missing: run `just fetch-libs`");
+            return None;
+        };
+        let pinned = |p: &str| {
+            !p.contains("_native0.5_3-") || p.ends_with(&format!("{}.jar", crate::linktime::RUNTIME_VERSION))
+        };
+        let jars = entries.flatten().map(|e| e.path());
+        Some(
+            jars.filter(|p| p.extension().is_some_and(|e| e == "jar") && pinned(&p.to_string_lossy()))
+                .collect(),
+        )
+    }
+}
