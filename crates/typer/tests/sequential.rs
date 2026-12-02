@@ -503,9 +503,6 @@ fn overrides_with_incompatible_types() {
         "class A { def y[X](x: X): X = x }\nclass B extends A { override def y[Z](x: Z): Int = 1 }\n",
         "trait T { def y: Int }\ntrait U extends T { def y: String }\n",
         "class A { def y(x: Int): Int = x }\nclass B extends A { override def y(x: Int): String = \"\" }\n",
-        "abstract class A { def y: Int }\ntrait T { def y: String = \"\" }\nclass B extends A with T\n",
-        "trait T { def y: Int }\ntrait U { def y: String }\nabstract class B extends T with U\n",
-        "abstract class X extends ThreadLocal[Int] with java.util.function.Supplier[String]\n",
         "class T { type This[X] <: T }\nclass A { def p(t: T): t.This[String] = ??? }\nclass B extends A { override def p(t: T): t.This[Int] = ??? }\n",
         "class P { type T }\nobject Z extends P\nclass A { def f(x: P): x.T = ??? }\nclass B extends A { override def f(y: P): Z.T = ??? }\n",
         "class P { type T }\nclass A { def f(x: P, y: P): x.T = ??? }\nclass B extends A { override def f(x: P, y: P): y.T = ??? }\n",
@@ -518,6 +515,15 @@ fn overrides_with_incompatible_types() {
             Err("unsupported override with an incompatible type".into()),
             "{text}"
         );
+    }
+    let inherited = [
+        "abstract class A { def y: Int }\ntrait T { def y: String = \"\" }\nclass B extends A with T\n",
+        "trait T { def y: Int }\ntrait U { def y: String }\nabstract class B extends T with U\n",
+        "abstract class X extends ThreadLocal[Int] with java.util.function.Supplier[String]\n",
+    ];
+    for text in inherited {
+        let got = errors_first(text).expect_err(text);
+        assert!(got.starts_with("type errors") && got.contains("has incompatible type"), "{text}: {got}");
     }
     let compatible = [
         "class A { def y: Any = 1 }\nclass B extends A { override def y: String = \"\" }\n",
