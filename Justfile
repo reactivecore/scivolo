@@ -1115,6 +1115,10 @@ fetch-scala-native:
 dist:
     python3 scripts/dist.py build
 
+# Check that the Rust crates in the distributed programs have allowed licences and their texts.
+licences-check:
+    python3 scripts/dist.py licences
+
 # Run hello.scala through each program of a copy of the distribution, without the workspace's
 # jars or caches, 30 s per step.
 dist-check:
@@ -1144,7 +1148,7 @@ release_check := env_var_or_default("SCIVOLO_RELEASE_CHECK", "true")
 
 # Everything a pipeline job runs; the cache it leaves holds only the entries it used. The
 # browser's module is linted, built and tested on Linux only, `check` only when `release_check`.
-ci: target-trim cache-mark fetch-libs fetch-scala-js-ld native-stale gates test-portable script-test
+ci: target-trim cache-mark fetch-libs fetch-scala-js-ld native-stale gates test-portable script-test licences-check
     if [ "{{ os() }}" = linux ]; then "{{ just_executable() }}" web-lint web-test; fi
     if [ "{{ release_check }}" = true ]; then "{{ just_executable() }}" check; fi
     "{{ just_executable() }}" cache-prune
