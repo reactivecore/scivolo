@@ -72,8 +72,10 @@ impl Inlining<'_> {
             ("constValueOpt", _, Some(t)) => self.const_value_opt(t, span)?,
             ("summonInline", _, Some(t)) => {
                 let (tpe, at) = (self.tpd.tpe(t), self.tpd.span(t).start_pos());
-                let found = self.summon(tpe, at)?.ok_or((span, "no implicit argument"))?;
-                self.transform(found, owner)?
+                match self.summon(tpe, at)? {
+                    Some(found) => self.transform(found, owner)?,
+                    None => self.missing_summoned(tpe, at, span)?,
+                }
             }
             ("constValueTuple", _, Some(t)) => self.tuple_intrinsic(t, false, span)?,
             ("summonAll", _, Some(t)) => self.tuple_intrinsic(t, true, span)?,

@@ -2669,3 +2669,22 @@ val fc: FCov[?] = FCov(\"x\")\n";
     let acyclic = format!("{defs}def test = cmp(fc.t: Any)\n");
     check(&[(&cyclic, "unsupported type with cyclic wildcard parameter aliases")], &[&acyclic]);
 }
+
+#[test]
+fn summon_inline_no_implicit_supplies_is_an_e172_error() {
+    let defs = "import scala.annotation.implicitNotFound\nimport scala.compiletime.summonInline\n\
+                @implicitNotFound(\"Could not find Show for type ${T}\")\ntrait Show[T]\n\
+                object Show:\n  given Show[String] = new Show[String] {}\n  \
+                inline def derived[T]: Show[T] = summonInline[Show[T]]\n\
+                case class Unknown(str: String)\n";
+    let missing = format!("{defs}def test = Show.derived[Unknown]\n");
+    let plain = "import scala.compiletime.summonInline\ntrait Show[T]\nobject O { def g = summonInline[Show[String]] }\n";
+    let found = format!("{defs}def test = Show.derived[String]\n");
+    check(
+        &[
+            (&missing, "Could not find Show for type Unknown"),
+            (plain, "No given instance of type Show[String] was found"),
+        ],
+        &[&found],
+    );
+}

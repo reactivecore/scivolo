@@ -134,6 +134,17 @@ impl Typer<'_> {
         {
             return false;
         }
+        self.derives_nothing()
+    }
+
+    /// Whether no implicit can supply `formal`, searched by `summonInline` in `ctx`, as
+    /// `unsuppliable_nested` decides, in a unit and `typeChecks` code that derive no instance.
+    pub fn summon_unsupplied(&mut self, formal: TypeId, ctx: Ctx) -> bool {
+        self.derives_nothing() && self.unsuppliable_nested(formal, ctx)
+    }
+
+    /// Whether neither the unit nor the code of `typeChecks` derives an instance.
+    fn derives_nothing(&self) -> bool {
         let derives = |ast: &Ast, n: NodeId| matches!(ast.tree(n), Tree::Template { derived: Some(_), .. });
         let checked_derives =
             self.checked_code.is_some_and(|(root, _)| self.ast.exists_subtree(root, &derives));
