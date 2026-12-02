@@ -29,6 +29,9 @@ scala-js-cli with the Scala.js linker 1.23.0 and its Google Closure Compiler
 jsoniter-scala (MIT), scalajs-importmap, and GraalVM's Substrate VM runtime and
 the OpenJDK 25 class library (GPL-2.0 with the Classpath Exception).
 
+Its programs contain the Rust crates in licenses/crates, under the licenses
+there, and Rust's standard library; see licenses/rust-library.html.
+
 --------------------------------------------------------------------------------
 
 Scala 3 (https://www.scala-lang.org)
