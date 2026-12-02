@@ -410,6 +410,9 @@ fn self_references_in_super_constructor_arguments_are_refused_where_dotty_reject
         "object E extends Base({ def f = \"e\"; f })",
         "class F(n: Int) extends Base(n.toString) { def this() = this(F.zero) }\nobject F { def zero = 0 }",
         "class Outer extends Base(\"o\") { class Inner extends Base(s) }",
+        "class Q { def name: String = \"q\" }\n\
+         class W(queue: Q | Null) extends Base(if (queue == null) null else queue.name)",
+        "class Gen[T](val t: T)\nclass H[T <: AnyRef](value: T) extends Gen[T](value.asInstanceOf[T])",
         "abstract class Sub(val t: String) extends Base(t)\nclass K(u: String) extends Sub(u) { def this() = this(\"k\") }",
     ];
     for source in accepted {

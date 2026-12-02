@@ -113,7 +113,8 @@ fn is_own_param(l: &Lower, s: SymbolId, class: SymbolId) -> bool {
 fn on_self(l: &Lower, t: TNodeId, class: SymbolId, module: Option<SymbolId>) -> bool {
     let Some(tpe) = l.tpd.get(t).tpe else { return false };
     let pre = match *l.u.ty(tpe) {
-        Type::Sym(Some(p), _) | Type::TermRef(p, _) => p,
+        Type::Sym(Some(p), s) if l.u.symbol(s).kind.is_term() => p,
+        Type::TermRef(p, _) => p,
         _ => return false,
     };
     match *l.u.ty(pre) {
