@@ -19,6 +19,9 @@ pub struct Sam {
 
 pub type SamClause = (tasty::Binder, Vec<tasty::NameId>, SymbolId);
 
+/// `parent` and `clause` of a `Sam`.
+pub type SamParent = (TypeId, SamClause);
+
 /// A type `dealiased` whose class has a single abstract method `method`: the type without its
 /// term refinements, whether it has any, and its base type of the class.
 pub struct SamBase {
@@ -28,8 +31,6 @@ pub struct SamBase {
     pub parent: TypeId,
     pub method: SymbolId,
 }
-/// `parent` and `clause` of a `Sam`.
-pub type SamParent = (TypeId, SamClause);
 
 impl Typer<'_> {
     /// The parameter and result types of the single abstract method of `t`, of `n` parameters,
