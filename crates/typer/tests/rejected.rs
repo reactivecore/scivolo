@@ -1454,29 +1454,22 @@ class SubFlow[+Out, +Mat, +F[+_]] extends FlowOps[Out, Mat]:
     check(&[(flow, "unsupported member of an annotated type constructor applied")], &[]);
 }
 
-/// The argument of the overloaded `kind`, typed with the type argument of the inner `++` not yet
-/// inferred, is refused (dotty's range approximation of `tail.Append` picks `kind(ColumnSet)`);
-/// with it given, the type reduces as dotty's does (`alias_member_through_field_type_alias`).
+/// A projection `Single[Long]#Append` of an alias whose right-hand side selects a term of `this`
+/// (`tail.Append`) is refused: dotty expands it to the alias seen from the class type, through
+/// ranges for that term (pos/i12373).
 #[test]
-fn members_of_alias_members_selecting_a_term_of_a_class_type_are_refused() {
+fn projections_of_aliases_selecting_a_term_of_this_are_refused() {
     let columns = "sealed trait ColumnSet:
   type Append[That <: ColumnSet] <: ColumnSet
-  def ++[That <: ColumnSet](that: That): Append[That]
 case object Empty extends ColumnSet:
   type Append[That <: ColumnSet] = That
-  def ++[That <: ColumnSet](that: That): Append[That] = that
 case class Cons[A, B <: ColumnSet](head: A, tail: B) extends ColumnSet:
   type Append[That <: ColumnSet] = Cons[A, tail.Append[That]]
-  def ++[That <: ColumnSet](that: That): Append[That] = Cons(head, tail ++ that)
-type E = Empty.type
-type Single[A] = Cons[A, E]
+type Single[A] = Cons[A, Empty.type]
 object Test:
-  def one[A](a: A): Single[A] = Cons(a, Empty)
-  def kind(x: ColumnSet): String = \"ColumnSet\"
-  def kind(x: Cons[?, ?]): String = \"Cons\"
-  val k = kind((one(1L) ++ one(\"a\") ++ one(2)).tail)
+  def f(x: Single[Long]#Append[Single[String]]) = x
 ";
-    let refusal = "unsupported member of a type applying an alias member of a skolem or class type";
+    let refusal = "unsupported projection of an alias selecting a term of this on a type";
     check(&[(columns, refusal)], &[]);
 }
 
