@@ -702,4 +702,9 @@ pub const PROGRAMS: &[Program] = &[
         "p.selftypeinline",
         "an inline method of a self-typed trait returning a member the self type's subclass overrides",
     ),
+    program(
+        "andqualaccessors",
+        "Andqualaccessors",
+        "inline accessors selected from a qualifier of an intersection type",
+    ),
 ];

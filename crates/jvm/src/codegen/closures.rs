@@ -20,7 +20,8 @@ pub const BOOTSTRAP: &str =
     "Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;";
 
 impl Gen<'_, '_> {
-    /// Closure `t` of method `meth` capturing `env`, implementing `tpt` if given, else `t`'s type.
+    /// Closure `t` of method `meth` capturing `env`, implementing `tpt` if given, else `t`'s type;
+    /// the `this` an identifier `meth` is called on is loaded at the line `meth` starts at.
     pub fn closure(
         &mut self,
         b: &mut Body,
@@ -46,6 +47,9 @@ impl Gen<'_, '_> {
                 Tree::Select { qualifier, .. } => (Some(qualifier), None),
                 _ => (None, self.ident_prefix(meth)),
             };
+            if qualifier.is_none() && self.l.tpd.span(meth).exists() {
+                b.code.line(self.line_at(self.l.tpd.span(meth).start()));
+            }
             self.receiver(b, (target, true), qualifier, prefix)?;
         }
         let desc = method_descriptor(self.l.u, target);

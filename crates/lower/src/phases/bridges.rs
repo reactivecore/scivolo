@@ -2,7 +2,7 @@
 //   compiler/src/dotty/tools/dotc/transform/Bridges.scala
 //! dotty's `Bridges`: a class, not a trait, gets a bridge for each overriding pair of its
 //! members whose erasures differ, of the overridden member's type, calling the overriding one
-//! with its arguments cast where their erasures differ.
+//! with its arguments cast where their erasures differ, put before the lifted functions.
 
 use super::adapt::adapt;
 use super::mixin::{is_jdk, with_java_param_names};
@@ -26,7 +26,7 @@ pub fn transform(l: &mut Lower, td: TNodeId, deferred: &FxHashSet<SymbolId>) -> 
     let Tree::Template { constr, parents, self_, body } = *l.tpd.tree(template) else { return Ok(()) };
     let mut stats = l.tpd.items(body).to_vec();
     let mut made: Vec<(SymbolId, Vec<Erased>, Erased)> = Vec::new();
-    let (mut removed, mut lifted) = (Vec::new(), Vec::new());
+    let (mut removed, mut bridges, mut lifted) = (Vec::new(), Vec::new(), Vec::new());
     for (member, other) in overriding_pairs(l, class, deferred) {
         if is_deferred(l, deferred, member) {
             continue;
@@ -62,12 +62,15 @@ pub fn transform(l: &mut Lower, td: TNodeId, deferred: &FxHashSet<SymbolId>) -> 
         match depth(l, member) > depth(l, other) {
             true => {
                 let (def, closures) = super::context_bridges::bridge(l, class, member, other, at)?;
-                stats.push(def);
+                bridges.push(def);
                 lifted.extend(closures);
             }
-            false => stats.push(bridge(l, class, member, other, at)?),
+            false => bridges.push(bridge(l, class, member, other, at)?),
         }
     }
+    let lifted_at = stats.iter().position(|&s| l.tpd.sym(s).is_some_and(|m| l.is_lifted(m)));
+    let at = lifted_at.unwrap_or(stats.len());
+    stats.splice(at..at, bridges);
     stats.extend(lifted);
     if !made.is_empty() {
         stats.retain(|&s| l.tpd.sym(s).is_none_or(|s| !removed.contains(&s)));
