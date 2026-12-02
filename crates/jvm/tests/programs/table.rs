@@ -697,4 +697,9 @@ pub const PROGRAMS: &[Program] = &[
         "singletonunionimplicit",
         "implicit arguments whose type variable is fixed to a union of singletons",
     ),
+    program(
+        "andqualaccessors",
+        "Andqualaccessors",
+        "inline accessors selected from a qualifier of an intersection type",
+    ),
 ];
