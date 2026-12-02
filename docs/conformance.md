@@ -1467,6 +1467,32 @@ the release binaries, run from the repository root:
     - **Reproduce**: as 56, with `tests/js/refused/jsstaticextendsinner.scala` but its first line.
     - **Expected**: `8`.
     - **Observed**: `TypeError: Class extends value undefined is not a constructor or null`.
+58. **A doubly nested F-bounded wildcard argument loops in `&` simplification** (dotty 3.9.0,
+    `TypeComparer.distributeAnd`).
+    - The denotation of `nn.N` asks for itself, without end also with `-Xss1g`: `argDenot`
+      (`hiBound & rebase(...)`) -> `glb` -> `distributeAnd` -> `glbArgs` -> `singletonInterval`
+      -> `isSingleton` -> `dealias` -> `nn.N.info`. `-source future` switches `distributeAnd`
+      off (`enablesDistributeAnd`); dotty then types `node[Node[nn.N]](nn.child)` and prints
+      `node`. Ours types that tree also without the option (case 3, #567;
+      `nested_fbounded_wildcard_types_as_dotty_under_source_future`).
+    - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`; with
+      `-O -source -O future` it compiles.
+
+      ```scala
+      trait Node[+N <: Node[N]]:
+        type Child <: N
+        def child: Child
+      class L extends Node[L]:
+        type Child = L
+        def child: L = this
+      def node[N <: Node[N]](n: N): String = "node"
+      def node(n: Any): String = "any"
+      def nested(nn: Node[? <: Node[? <: Node[?]]]): String = node(nn.child)
+      @main def Test = println(nested(L()))
+      ```
+
+    - **Expected**: `node`.
+    - **Observed**: `Recursion limit exceeded` at 10:56, recurring `subtype nn.N <:< Node[?]`.
 
 ## Own frontend: parser, symbols, typer
 

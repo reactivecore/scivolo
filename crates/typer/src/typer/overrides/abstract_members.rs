@@ -16,7 +16,8 @@ use tasty::{Kind, SymbolId, Type, Universe};
 impl OverrideChecks {
     /// Why the class, which is concrete, may not be defined, if it may not: an abstract term
     /// member of it or of a base class has no concrete member of the class matching it, as `f` in
-    /// `trait A { def f: Int }; class B extends A`; tracked members do not count. Once macro
+    /// `trait A { def f: Int }; class B extends A`; tracked members and those of javalib classes
+    /// the JDK lacks (`SequencedCollection` under `-java-output-version 17`) do not count. Once macro
     /// annotations `expanded`, the members a macro made count as concrete.
     pub fn unimplemented(&self, t: &mut Typer<'_>, expanded: bool) -> Option<&'static str> {
         let bases = t.u.linearization(self.cls);
@@ -29,7 +30,7 @@ impl OverrideChecks {
                 "scala.reflect.Enum" => enum_,
                 _ => false,
             };
-            if synthesized {
+            if synthesized || t.u.jdk_lacks_class(base) {
                 continue;
             }
             let decls = t.u.jdk_viewed_decls(base);
