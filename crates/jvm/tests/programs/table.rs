@@ -687,4 +687,9 @@ pub const PROGRAMS: &[Program] = &[
     program("namedthendefault", "namedthendefault", "named arguments before a left out default parameter"),
     program("nestednumbereq", "Nestednumbereq", "== on a nested Number subclass calls BoxesRunTime.equals"),
     program("maxinlines", "maxinlines", "-Xmax-inlines 64 lets 40 inline calls expand one inside another"),
+    program(
+        "summonallmap",
+        "summonallmap",
+        "summonAll of Tuple.Map over a pattern-typed mirror's element types",
+    ),
 ];

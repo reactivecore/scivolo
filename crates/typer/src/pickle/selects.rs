@@ -3,7 +3,7 @@
 //   compiler/src/dotty/tools/dotc/transform/PostTyper.scala
 //! Identifiers and selections.
 
-use super::names::{local_name, sym_name};
+use super::names::{local_name, referenced_name, sym_name};
 use super::{Refusal, TreePickler};
 use crate::defn::type_ref;
 use crate::signatures::result_sig;
@@ -16,13 +16,13 @@ use tasty::{SymbolId, Type, TypeId};
 
 impl TreePickler<'_> {
     /// The name of tree name `name`: a default getter's, else `sym`'s name if it is the symbol's,
-    /// as its definition has it if defined here.
+    /// as its definition has it if defined here or derived.
     pub fn tree_name(&self, name: TName, sym: Option<SymbolId>) -> Name {
         let text = self.names.text(name.name);
         match sym {
             Some(s) if text.contains(name_kinds::DEFAULT_GETTER) => self.ref_name(s),
             Some(s) if self.u.symbol(s).name == text && self.is_defined_here(s) => local_name(self.u, s),
-            Some(s) if self.u.symbol(s).name == text => sym_name(self.u, s),
+            Some(s) if self.u.symbol(s).name == text => referenced_name(self.u, s),
             _ => Name::utf8(text),
         }
     }

@@ -189,7 +189,7 @@ fn lazy_of(t: &mut Typer<'_>, tpe: TypeId) -> Option<usize> {
 /// A placeholder reference to by-name implicit `i`, which the dictionary replaces.
 fn lazy_ref(t: &mut Typer<'_>, i: usize, span: Span) -> TNodeId {
     let tpe = t.history.lazies[i].tpe;
-    let name = t.names.intern(&format!("$_lazy_implicit_${}", t.history.lazies[i].number));
+    let name = t.names.intern(&format!("{}{}", names::name_kinds::LAZY_IMPLICIT, t.history.lazies[i].number));
     let name = syntax::ast::TName { name, is_type: false };
     let node = t.tpd.node(crate::tpd::Tree::Ident { name }, span, Some(tpe), None);
     t.history.lazies[i].refs.push(node);
