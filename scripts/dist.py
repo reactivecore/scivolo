@@ -126,7 +126,6 @@ def build():
         shutil.copy2(ROOT / doc, out)
     shutil.copytree(ROOT / "licenses", out / "licenses", ignore=shutil.ignore_patterns("spdx"))
     crate_licences.ship(linked, out / "licenses/crates")
-    shutil.copy2(crate_licences.rust_library(), out / "licenses/rust-library.html")
     shutil.copy2(ROOT / "native/LICENSE-scala-native.md", out / "licenses/scala-native.md")
     archive = DIST / f"{name()}.tar.gz"
     with tarfile.open(archive, "w:gz") as tar:

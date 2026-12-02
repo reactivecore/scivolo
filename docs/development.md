@@ -50,6 +50,7 @@ Outside the crates:
 | `libs/jdk-stubs/JdkConstants.scala`, `JdkClassConstants.scala` | The JDK's constants | `python3 scripts/jdk_constants.py` |
 | `tests/programs/*/` | NIR and expected output of each test program, compiled by Scala Native | `just program-update NAME` |
 | `overlay/nir` | NIR of `overlay/src`, compiled by Scala Native | `just overlay` |
+| `licenses/rust-library.html` | Licences of Rust 1.99.1's standard library | copied from `share/doc/rust/COPYRIGHT-library.html` of a rustup toolchain |
 | `tests/macros/lib/macros.jar`, `crates/*/tests/**` jars, `.nir`, `.tasty` | Test fixtures compiled by dotty or Scala Native | `just macro-fixture`, `just inline-fixture` |
 
 The library jars themselves are not checked in: `just fetch-libs` downloads them from Maven

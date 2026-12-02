@@ -98,10 +98,3 @@ def ship(packages, out):
         to.mkdir(parents=True)
         for f in texts(p):
             shutil.copy2(f, to / f.name)
-
-
-def rust_library():
-    """The licences of Rust's standard library and the crates in it, a page of the toolchain."""
-    args = ["rustc", "--print", "sysroot"]
-    sysroot = subprocess.run(args, cwd=ROOT, check=True, stdout=subprocess.PIPE, text=True).stdout.strip()
-    return Path(sysroot) / "share/doc/rust/COPYRIGHT-library.html"
