@@ -71,6 +71,10 @@ impl Typer<'_> {
 }
 
 impl Host for Typer<'_> {
+    fn max_inlines(&self) -> u32 {
+        self.max_inlines
+    }
+
     fn call_ctx(&self, call: TNodeId) -> Option<Ctx> {
         self.inline_ctxs.get(&call).copied()
     }

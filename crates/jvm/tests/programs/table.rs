@@ -679,4 +679,5 @@ pub const PROGRAMS: &[Program] = &[
         "annotatedmemberargs",
         "members of a pattern-typed value whose type has one annotated type argument twice",
     ),
+    program("maxinlines", "maxinlines", "-Xmax-inlines 64 lets 40 inline calls expand one inside another"),
 ];

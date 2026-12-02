@@ -94,9 +94,6 @@ use syntax::ast::Span;
 use syntax::names::{FreshNames, Names};
 use tasty::{SymbolId, Universe};
 
-/// How many inline calls may expand one inside another (dotty's `-Xmax-inlines`).
-const MAX_INLINES: u32 = 32;
-
 /// Where and why a unit's inlining is outside the subset.
 pub type Unsupported = (Span, &'static str);
 

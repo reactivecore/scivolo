@@ -3,7 +3,7 @@
 //! One inline call replaced by its expansion: the operations of `scala.compiletime` reduced, any
 //! other call by an `Inlined` tree of its body (dotty's `Inlines.inlineCall`, `InlineCall.expand`).
 
-use super::{Inlining, MAX_INLINES, Unsupported, expand};
+use super::{Inlining, Unsupported, expand};
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::Span;
 use tasty::tags::{INLINE, TRANSPARENT};
@@ -94,7 +94,7 @@ impl Inlining<'_> {
 
     fn expand_call(&mut self, call: TNodeId, def: TNodeId, owner: SymbolId) -> Result<TNodeId, Unsupported> {
         let span = self.tpd.span(call);
-        if self.depth >= MAX_INLINES {
+        if self.depth >= self.host.max_inlines() {
             return Err((span, "maximal number of successive inlines exceeded"));
         }
         if self.depth == 0 {

@@ -28,6 +28,10 @@ pub type CheckedErrors = Option<Vec<super::CodeError>>;
 pub type ImportSelector = (String, String, Option<TNodeId>);
 
 pub trait Host {
+    /// How many inline calls may expand one inside another (`-Xmax-inlines`).
+    fn max_inlines(&self) -> u32 {
+        syntax::config::MAX_INLINES
+    }
     /// The context of inline call `call`, outside an inline method, as the typer recorded it.
     fn call_ctx(&self, call: TNodeId) -> Option<Ctx>;
     /// `ctx` inside `level`: a scope of locals by name, or the members of a class.
