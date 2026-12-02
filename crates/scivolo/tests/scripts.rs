@@ -207,3 +207,20 @@ fn shutdown_hooks_run_after_main() {
     assert_eq!(r.stdout, "main\nhook\n");
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_static_call_javalib_lacks_is_refused_before_main() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    if !typer::dump::library_jars(&root.join("ref/libs"))[0].exists() && std::env::var_os("CI").is_none() {
+        eprintln!("skipped: the library jars are not in ref/libs");
+        return;
+    }
+    let dir = scratch("missing-member");
+    let text = "@main def r03(): Unit =\n  println(\"before\")\n  println(Character.getNumericValue('\u{2167}'))\n";
+    std::fs::write(dir.join("r03.scala"), text).unwrap();
+    let r = scivolo(&dir, "r03.scala", "strict");
+    assert!(!r.out.status.success());
+    assert_eq!(r.stdout, "");
+    assert!(r.stderr.contains("getNumericValue"), "{}", r.stderr);
+    std::fs::remove_dir_all(&dir).unwrap();
+}

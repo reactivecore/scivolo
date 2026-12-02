@@ -13,8 +13,10 @@ impl Vm {
     /// Runs `main(args)` of the top-level object or class `entry` on the main green thread as a
     /// Scala Native executable does: runtime initialization, the program's static initializers,
     /// `main`, then the runtime's shutdown, which runs queued tasks. Interpreted calls throw
-    /// `StackOverflowError` within `STACK_RESERVE` of the end of their thread's stack.
+    /// `StackOverflowError` within `STACK_RESERVE` of the end of their thread's stack. Refuses
+    /// a program whose static calls name a missing member first (`check_static_calls`).
     pub fn run_main(&mut self, entry: &str, args: &[String]) -> Result<(), VmError> {
+        self.check_static_calls()?;
         let init = self.initializer(entry, args);
         let entry = entry.to_owned();
         self.run_training(move |vm| {

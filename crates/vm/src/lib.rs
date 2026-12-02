@@ -15,6 +15,7 @@ mod quirks;
 mod rtti;
 mod session;
 mod snapshot;
+mod static_calls;
 mod stack;
 mod threads;
 mod throwable;
