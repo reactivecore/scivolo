@@ -79,7 +79,6 @@ i25548.scala	#110 warnings as errors
 i25571.scala	#110 warnings as errors
 i25644.scala	#45 capture checking
 i3364.scala	#614 clashing definitions
-i3989.scala	#611 override
 i4247.scala	#618 bounds
 i4247b.scala	#618 bounds
 i4385.scala	#567 dotty's limits
@@ -121,7 +120,6 @@ previewOverride.scala	#621 @experimental, @preview
 publicInBinary.scala	#622 annotations, limits
 publicInBinaryOverride.scala	#611 override
 runtimeChecked-2.scala	#110 warnings as errors
-runtimeChecked.scala	#110 warnings as errors
 safe-setting.scala	#621 @experimental, @preview
 shapeless-hcons.scala	#620 unreachable case
 static-implements.scala	#622 annotations, limits
