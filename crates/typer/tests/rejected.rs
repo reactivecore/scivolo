@@ -452,7 +452,7 @@ fn overrides_through_self_types_default_getters_and_unchecked_override() {
     check(
         &[(
             "trait A { def f = 1 }\ntrait B { def f = 2 }\nclass C extends A, B\n",
-            "conflicting inherited members",
+            "class C inherits conflicting members:\n  method f in trait A  and\n  method f in trait B",
         )],
         &[
             "trait TCommon { def f: String }
@@ -1635,6 +1635,120 @@ fn overrides_of_final_members_are_e164_errors_at_the_member() {
             ),
         ],
         &[&format!("{base}class C extends B:\n  override def g: Int = 3\n")],
+    );
+}
+
+#[test]
+fn inherited_pairs_a_parent_does_not_check_are_e164_errors() {
+    let conflicting = "trait A[X]:\n  def foo(x: X): Unit = ()\ntrait B[X] extends A[X]:\n  def foo(x: Int): Unit = ()\nobject C extends B[Int]\n";
+    let Some(Err(Fallback::Errors(d))) = typed(conflicting) else {
+        assert!(universe().is_none(), "no errors for {conflicting}");
+        return;
+    };
+    assert_eq!(d.unique()[0].id.map(|id| id.code), Some(164));
+    let incompatible = "import java.util.Comparator\ntrait T1[T] { def foo(arg: Comparator[T]): String }\n\
+        trait T2[T] extends T1[T] { def foo(arg: Comparator[String]): Int = 0 }\nclass C extends T2[String]\n";
+    let accidental = "trait T[X]:\n  def foo(x: X): X\nabstract class A[X] extends T[X]:\n  def foo(x: X): X = x\n  \
+        def foo(x: String): String = x\ntrait U[X] extends T[X]:\n  abstract override def foo(x: X): X = super.foo(x)\n\
+        object Test extends A[String] with U[String]\n";
+    let finals = "trait IO:\n  def c(x: Int): Int = x\ntrait SO extends IO:\n  override final def c(x: Int): Int = x\n\
+        trait SOIO extends IO:\n  override def c(x: Int): Int = x\ntrait SOSO extends SOIO with SO\n\
+        abstract class AS extends SO\nclass L extends AS with SOSO\n";
+    check(
+        &[
+            (conflicting, "inherits conflicting members"),
+            (
+                incompatible,
+                "method foo in trait T2 of type (arg: java.util.Comparator[String]): Int has incompatible type",
+            ),
+            (
+                accidental,
+                "method foo in trait U of type (x: String): String cannot override a concrete member without a third member",
+            ),
+            (
+                finals,
+                "method c in trait SOIO of type (x: Int): Int cannot override final member method c in trait SO",
+            ),
+        ],
+        &[
+            "trait A:\n  def f: Int = 1\ntrait B extends A:\n  override def f: Int = 2\nclass C extends A with B\n",
+            "trait A[X]:\n  def f(x: X): Int = 1\ntrait B extends A[Int]:\n  override def f(x: Int): Int = 2\nclass C extends B with A[Int]\n",
+        ],
+    );
+}
+
+#[test]
+fn classes_and_opaque_types_overridden_are_e164_errors() {
+    check(
+        &[
+            (
+                "trait Foo:\n  opaque type Out = Int\nobject Bar extends Foo:\n  override opaque type Out = String\n",
+                "type Out cannot be used here - opaque type aliases cannot be overridden",
+            ),
+            (
+                "class C:\n  type T >: String <: Any\nclass D extends C:\n  class T\n",
+                "class T has incompatible type",
+            ),
+            (
+                "trait T:\n  class C\ntrait U:\n  class C\nclass C extends T, U\n",
+                "error overriding class C in trait T;\n  class C in trait U cannot be used here - class definitions cannot be overridden",
+            ),
+        ],
+        &[
+            "class C:\n  type T <: AnyRef\nclass D extends C:\n  class T\n",
+            "trait T:\n  class C\ntrait U extends T\nclass D extends T, U\n",
+        ],
+    );
+}
+
+#[test]
+fn private_members_matching_inherited_ones_are_errors() {
+    let base = "trait A:\n  def p: Int\n  def getP = p\nclass B extends A:\n  def p: Int = 22\n";
+    let named = "import scala.annotation.targetName\nclass A:\n  def foo: Int = 1\nclass C extends A:\n  @targetName(\"foo\") private def bla: Int = 2\n";
+    check(
+        &[
+            (
+                &format!("{base}class C extends B:\n  private def p: Int = super.p\n"),
+                "private method p cannot override method p in class B",
+            ),
+            (
+                &format!("{base}class E extends B:\n  private var p: Int = 0\n"),
+                "cannot override method p in class B",
+            ),
+            (named, "private method bla cannot override method foo in class A"),
+        ],
+        &[
+            &format!("{base}class D extends B:\n  private val p: Int = super.p\n"),
+            &format!("{base}class D extends B:\n  private def p(x: Int): Int = x\n"),
+        ],
+    );
+}
+
+#[test]
+fn overrides_differing_in_extension_or_marks_are_e164_errors() {
+    let ext = "class A:\n  def f(x: Int)(y: Int): Int = 0\n  extension (x: Int) def g(y: Int): Int = 1\n";
+    check(
+        &[
+            (
+                &format!("{ext}class B extends A:\n  extension (x: Int) override def f(y: Int): Int = 1\n"),
+                "is an extension method, cannot override a normal method",
+            ),
+            (
+                &format!("{ext}class B extends A:\n  override def g(x: Int)(y: Int): Int = 0\n"),
+                "is a normal method, cannot override an extension method",
+            ),
+            (
+                "import scala.annotation.experimental\ntrait A:\n  def f: Int\ntrait B extends A:\n  @experimental\n  def f: Int = 4\n",
+                "method f of type => Int may not override non-experimental member",
+            ),
+            (
+                "import scala.annotation.publicInBinary\nclass A:\n  @publicInBinary def f(): Unit = ()\nclass B extends A:\n  override def f(): Unit = ()\n",
+                "method f of type (): Unit also needs to be declared with @publicInBinary",
+            ),
+        ],
+        &[
+            "import scala.annotation.publicInBinary\nclass A:\n  @publicInBinary def f(): Unit = ()\nclass B extends A:\n  @publicInBinary override def f(): Unit = ()\n",
+        ],
     );
 }
 

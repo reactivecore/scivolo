@@ -1,43 +1,50 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/transform/OverridingPairs.scala
-//! The overriding pairs of inherited members (dotty's `OverridingPairs.Cursor`) checked for
-//! incompatible types.
+//   compiler/src/dotty/tools/dotc/typer/RefChecks.scala
+//! The overriding pairs of inherited members (dotty's `OverridingPairs.Cursor`).
 
 use super::super::Typer;
 use super::OverrideChecks;
 use super::result_types::is_checked_term;
+use rustc_hash::FxHashMap;
 use std::collections::HashSet;
-use tasty::SymbolId;
+use syntax::ast::flags as f;
+use tasty::tags::{ABSTRACT, OVERRIDE};
+use tasty::{SymbolId, Type, TypeId};
+
+/// The parents of a class: their types as written and their classes.
+struct Parents {
+    types: Vec<TypeId>,
+    classes: Vec<SymbolId>,
+    /// For each base class seen, the indices of the parents that check its pairs for the class.
+    sub: FxHashMap<SymbolId, Vec<usize>>,
+}
 
 impl OverrideChecks {
-    /// Whether an inherited member overrides another inherited member with an incompatible type,
-    /// as `y` of `trait T { def y: String = "" }` over `y` of `abstract class A { def y: Int }` in
-    /// `class B extends A with T`. Names the class declares are left to its own members' checks,
-    /// pairs of two base classes one parent derives from to that parent's.
-    pub fn incompatible_inherited(&self, t: &mut Typer<'_>) -> bool {
-        self.inherited_pairs(t).into_iter().any(|(d, m)| self.incompatible_pair(t, d, m))
-    }
-
     /// The pairs of inherited members, the overriding one first, that the class's own members and
-    /// its parents do not already check (dotty's `OverridingPairs.Cursor` without own members).
+    /// its parents do not already check (dotty's `OverridingPairs.Cursor` without own members),
+    /// as `foo` of `trait B[X] extends A[X]` over `foo` of `A` in `object C extends B[Int]`, which
+    /// match in `C` but not in `B`. Names the class declares are left to its own members' checks.
     pub fn inherited_pairs(&self, t: &mut Typer<'_>) -> Vec<(SymbolId, SymbolId)> {
-        let parents: Vec<SymbolId> =
-            t.u.parents(self.cls).into_iter().filter_map(|p| t.u.class_symbol(p)).collect();
-        let covered = |t: &mut Typer<'_>, a: SymbolId, b: SymbolId| {
-            parents.iter().any(|&p| t.u.derives_from(p, a) && t.u.derives_from(p, b))
-        };
+        let (mut types, mut classes) = (Vec::new(), Vec::new());
+        for p in t.u.parents(self.cls) {
+            if let Some(c) = t.u.class_symbol(p) {
+                types.push(p);
+                classes.push(c);
+            }
+        }
+        let mut parents = Parents { types, classes, sub: FxHashMap::default() };
+
         let own = term_names(t, self.cls);
         let names_of: Vec<HashSet<String>> = self.bases.iter().map(|&b| term_names(t, b)).collect();
         let mut names = Vec::new();
-        for (i, &a) in self.bases.iter().enumerate() {
-            for (j, &b) in self.bases.iter().enumerate().skip(i + 1) {
-                if covered(t, a, b) {
-                    continue;
-                }
-                let shared = names_of[i].intersection(&names_of[j]).filter(|&n| !own.contains(n));
+        for (i, a) in names_of.iter().enumerate() {
+            for b in &names_of[i + 1..] {
+                let shared = a.intersection(b).filter(|&n| !own.contains(n));
                 names.extend(shared.filter(|&n| !names.contains(n)).cloned().collect::<Vec<_>>());
             }
         }
+
         let mut pairs = Vec::new();
         for name in names {
             let entries = self.pair_entries(t, &name);
@@ -52,14 +59,64 @@ impl OverrideChecks {
                         continue;
                     }
                     visited.insert(m);
-                    let (Some(od), Some(om)) = (od, om) else { continue };
-                    if !covered(t, od, om) {
+                    if !self.handled_by_parent(t, &mut parents, d, m) {
                         pairs.push((d, m));
                     }
                 }
             }
         }
         pairs
+    }
+
+    /// Whether a parent deriving from the owners of `d` and `m` as the class does already checks
+    /// the pair (dotty's `isHandledByParent` with RefChecks' `canBeHandledByParent`): the members
+    /// match seen from the parent, its linearization has `d`'s owner first or it is a Java class,
+    /// and `m` is not `abstract override`.
+    fn handled_by_parent(&self, t: &mut Typer<'_>, parents: &mut Parents, d: SymbolId, m: SymbolId) -> bool {
+        let (Some(od), Some(om)) = (t.u.symbol(d).owner, t.u.symbol(m).owner) else { return false };
+        let common: Vec<usize> = {
+            let of_m = self.sub_parents(t, parents, om);
+            self.sub_parents(t, parents, od).into_iter().filter(|i| of_m.contains(i)).collect()
+        };
+        if common.is_empty() || abs_override(t, m) {
+            return false;
+        }
+        common.into_iter().any(|i| {
+            let parent = parents.classes[i];
+            let this = crate::defn::type_ref(t.u, parent);
+            let this = t.u.intern_type(Type::This(this));
+            let matching =
+                t.u.symbol(d).run_name() == t.u.symbol(m).run_name() && t.matches_loosely(this, d, m);
+            let ordered = t.u.linearization(parent).into_iter().find(|&b| b == od || b == om) == Some(od);
+            matching && (ordered || t.u.is_java_defined(parent))
+        })
+    }
+
+    /// The indices of the parents deriving from base class `bc` whose `bc` base type is the
+    /// class's (dotty's `subParents` with `isSubParent`).
+    fn sub_parents(&self, t: &mut Typer<'_>, parents: &mut Parents, bc: SymbolId) -> Vec<usize> {
+        if let Some(found) = parents.sub.get(&bc) {
+            return found.clone();
+        }
+        let generic = !t.u.type_params(bc).is_empty();
+        let own = if generic { t.u.base_type(self.site, bc) } else { None };
+        let mut found = Vec::new();
+        for (i, (&ty, &c)) in parents.types.iter().zip(&parents.classes).enumerate() {
+            if !t.u.derives_from(c, bc) {
+                continue;
+            }
+            let same = !generic
+                || {
+                    let theirs = t.u.base_type(ty, bc);
+                    theirs == own
+                        || matches!((theirs, own), (Some(a), Some(b)) if t.u.is_subtype(a, b) && t.u.is_subtype(b, a))
+                };
+            if same {
+                found.push(i);
+            }
+        }
+        parents.sub.insert(bc, found.clone());
+        found
     }
 
     /// The checked terms named `name` of the base classes, overriding candidates first: the
@@ -81,6 +138,13 @@ impl OverrideChecks {
         concrete.extend(deferred);
         concrete
     }
+}
+
+/// Whether member `s` is `abstract override`.
+fn abs_override(t: &Typer<'_>, s: SymbolId) -> bool {
+    let flags = t.u.symbol(s).flags;
+    t.syms.flags.get(&s).is_some_and(|fl| fl.is(f::ABS_OVERRIDE))
+        || flags.has(ABSTRACT) && flags.has(OVERRIDE)
 }
 
 /// The names of the non-private term members class `c` declares.
