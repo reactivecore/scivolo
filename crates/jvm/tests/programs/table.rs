@@ -679,4 +679,9 @@ pub const PROGRAMS: &[Program] = &[
         "annotatedmemberargs",
         "members of a pattern-typed value whose type has one annotated type argument twice",
     ),
+    program(
+        "singletonunionimplicit",
+        "singletonunionimplicit",
+        "implicit arguments whose type variable is fixed to a union of singletons",
+    ),
 ];
