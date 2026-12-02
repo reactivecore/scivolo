@@ -6,8 +6,8 @@
 
 use super::getters::is_param_accessor;
 use crate::{Lower, Result, unsupported};
-use tasty::SymbolId;
 use tasty::tags::STATIC;
+use tasty::{SymbolId, Type};
 use typer::tpd::{TNodeId, Tree};
 
 /// The refusal of a self reference, which dotty reports as an error.
@@ -69,10 +69,16 @@ fn self_reference(l: &Lower, t: TNodeId, class: SymbolId, module: Option<SymbolI
             Tree::DefDef { .. } | Tree::TypeDef { .. } => continue,
             Tree::Select { .. } if sym.is_some_and(|s| is_static(l, s)) => continue,
             Tree::This { .. } => sym == Some(class),
-            Tree::Ident { .. } => sym.is_some_and(|s| Some(s) == module || is_member(l, s, class)),
+            Tree::Ident { .. } => sym.is_some_and(|s| {
+                Some(s) == module
+                    || is_member(l, s, class)
+                    || (!is_own_param(l, s, class) && on_self(l, t, class, module))
+            }),
             Tree::Select { qualifier, .. } => {
                 let of_module = module.is_some() && l.tpd.sym(qualifier) == module;
-                sym.is_some_and(|s| Some(s) == module || (of_module && !is_static(l, s)))
+                sym.is_some_and(|s| {
+                    Some(s) == module || (!is_static(l, s) && (of_module || on_self(l, t, class, module)))
+                })
             }
             _ => false,
         };
@@ -95,6 +101,25 @@ fn is_member(l: &Lower, s: SymbolId, class: SymbolId) -> bool {
         && !is_param_accessor(l, s)
         && !is_static(l, s)
         && !l.u.is_constructor(s)
+}
+
+/// Whether `s` is a parameter of `class` itself, which a constructor call's argument names.
+fn is_own_param(l: &Lower, s: SymbolId, class: SymbolId) -> bool {
+    l.u.symbol(s).owner == Some(class) && is_param_accessor(l, s)
+}
+
+/// Whether reference `t` has the `this` of `class` or its source `module` as its prefix, as an
+/// inherited member does.
+fn on_self(l: &Lower, t: TNodeId, class: SymbolId, module: Option<SymbolId>) -> bool {
+    let Some(tpe) = l.tpd.get(t).tpe else { return false };
+    let pre = match *l.u.ty(tpe) {
+        Type::Sym(Some(p), _) | Type::TermRef(p, _) => p,
+        _ => return false,
+    };
+    match *l.u.ty(pre) {
+        Type::This(c) => l.u.sym_of(c) == Some(class),
+        _ => module.is_some() && l.u.sym_of(pre) == module,
+    }
 }
 
 fn is_static(l: &Lower, s: SymbolId) -> bool {

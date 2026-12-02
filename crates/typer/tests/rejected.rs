@@ -2669,3 +2669,36 @@ val fc: FCov[?] = FCov(\"x\")\n";
     let acyclic = format!("{defs}def test = cmp(fc.t: Any)\n");
     check(&[(&cyclic, "unsupported type with cyclic wildcard parameter aliases")], &[&acyclic]);
 }
+
+#[test]
+fn parent_types_naming_constructor_parameters() {
+    let refers = "The type of a class parent cannot refer to constructor parameters";
+    let rejected = [
+        ("class Foo[A]\nclass Foo1(val x: Int) extends Foo[x.type]\n", refers),
+        ("class A\ntrait Bar[X]\ntrait Foo(val a: A) extends Bar[a.type]\n", refers),
+        (
+            "class Foo[T <: Singleton](x: T)\nclass Outer\nclass Evil(val outer: Outer) extends Foo(outer)\n",
+            refers,
+        ),
+        ("enum Foo3[T](x: T) {\n  case Bar[S, T](y: T) extends Foo3[y.type](y)\n}\n", refers),
+    ];
+    let accepted = [
+        "class Foo[A](a: A)\nclass Foo1(val x: Int) extends Foo[Int](x)\n",
+        "class Foo[T](x: T)\nclass Outer\nclass Evil(val outer: Outer) extends Foo[Outer](outer)\n",
+    ];
+    check(&rejected, &accepted);
+}
+
+#[test]
+fn forward_references_from_self_constructor_calls() {
+    let forward = "forward reference not allowed from self constructor invocation";
+    let rejected = [
+        ("class A(a: Any) {\n  def this() = {\n    this(b)\n    def b = new {}\n  }\n}\n", forward),
+        (
+            "class A(a: Int, b: Int = 0, c: Int = 1) {\n  def this(s: String) =\n    this(c = later, a = 1)\n    def later = s.length\n}\n",
+            forward,
+        ),
+    ];
+    let accepted = ["class A(a: Any) {\n  def this() = {\n    this(A.b)\n  }\n}\nobject A { def b = 1 }\n"];
+    check(&rejected, &accepted);
+}

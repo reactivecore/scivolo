@@ -116,6 +116,7 @@ impl Typer<'_> {
         }
         self.check_trait_inits(cls, &parents, name_span);
         self.check_parent_prefixes(cls, &parents);
+        self.check_parent_param_refs(cls, &parents);
         let self_ = t.self_.map(|s| match self.is_module_self(cls, s) {
             true => self.typed(s, Pt::Any, ctx),
             false => self.typed_self(s, self.self_def_ctx(cls, ctx, cctx)),
