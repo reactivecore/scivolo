@@ -626,6 +626,24 @@ fn export_forwarders_read_from_tasty_erase_their_own_type() {
     }
 }
 
+/// A `val` typed by an inline call on a prefix that is not stable, `query[Int]("a").mapTo[Req]` of
+/// tests/jvm/tastylib/mapto/lib.scala read from its TASTy, whose result type is a type member of
+/// the self type, gets the member as seen from the prefix's type, against our library and
+/// against dotty's (`dotty-lib.jar`, from `scala-cli --power package --library -S 3.9.0` of
+/// lib.scala): dotty prints the same (#593).
+#[test]
+fn inline_results_on_unstable_prefixes_read_from_tasty() {
+    if let Some(out) = lib_and_use_output("mapto") {
+        assert_eq!(out, "?a\n");
+    }
+    let out = root().join("tmp/jvm-test/mapto-dotty");
+    let _ = std::fs::remove_dir_all(&out);
+    let lib = root().join("tests/jvm/tastylib/mapto/dotty-lib.jar");
+    if let Some(output) = use_output("mapto", &out, &lib) {
+        assert_eq!(output, "?a\n");
+    }
+}
+
 /// A `summonFrom` with a wildcard case in an inline method of tests/jvm/tastylib/summonfrom/lib.scala,
 /// read from its TASTy, refers to `scala.implicit` and expands to either case: dotty prints the same.
 #[test]
