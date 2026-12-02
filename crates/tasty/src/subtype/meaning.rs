@@ -118,7 +118,23 @@ fn type_meaning(u: &mut Universe, s: SymbolId, prefix: Option<TypeId>) -> Meanin
 
     let opaque = u.visible_opaque_alias(s, prefix);
     if let Some(alias) = opaque.or_else(|| u.alias_of(s)) {
-        return Meaning::Alias(seen(u, alias));
+        let seen = seen(u, alias);
+        let Some(p) = prefix.filter(|_| member) else { return Meaning::Alias(seen) };
+        let info = u.intern_type(Type::Alias(seen));
+        let approximated = u.alias_info_seen_from_unstable(info, p);
+        return match *u.ty(approximated) {
+            _ if approximated == info => Meaning::Alias(seen),
+            Type::Lambda { binder, params, result } => {
+                let (lo, hi) = u.bounds(result).unwrap_or((NOTHING, ANY));
+                let lo = u.intern_type(Type::Lambda { binder, params, result: lo });
+                let hi = u.intern_type(Type::Lambda { binder, params, result: hi });
+                Meaning::Abstract(lo, hi)
+            }
+            _ => {
+                let (lo, hi) = u.bounds(approximated).unwrap_or((NOTHING, ANY));
+                Meaning::Abstract(lo, hi)
+            }
+        };
     }
     if let Some(alias) = prefix.filter(|_| member).and_then(|p| u.overriding_alias(p, s)) {
         return Meaning::Alias(alias);
