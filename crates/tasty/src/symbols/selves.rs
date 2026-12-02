@@ -36,7 +36,8 @@ impl Universe {
 
     /// Determines the base classes of `t` in linearization order, of an intersection those of
     /// its right side not in its left side's first (dotty's `AndType.baseClasses`), of a class's
-    /// `this` those of its self type, of another type those of its widened, dealiased type.
+    /// `this` those of its self type, of a refined type or a hidden opaque type those of its parent
+    /// or upper bound, of another type those of its widened, dealiased type.
     pub fn base_classes(&mut self, t: TypeId) -> Vec<SymbolId> {
         self.base_classes_within(t, MAX_STEPS)
     }
@@ -45,11 +46,17 @@ impl Universe {
         let Some(steps) = steps.checked_sub(1) else { return Vec::new() };
         let t = match *self.ty(t) {
             Type::This(c) => self.class_symbol(c).map_or(t, |k| self.self_type(k)),
+            Type::Refined(parent, ..) | Type::Rec(_, parent) => {
+                return self.base_classes_within(parent, steps);
+            }
             _ => t,
         };
         let Type::And(l, r) = *self.ty(t) else {
             if let Some(c) = self.class_symbol(t) {
                 return self.linearization(c);
+            }
+            if let Some(hi) = self.opaque_upper(t) {
+                return self.base_classes_within(hi, steps);
             }
             let widened = self.widen(t);
             let underlying = self.dealias(widened);
