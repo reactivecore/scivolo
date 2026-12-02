@@ -123,11 +123,14 @@ impl Typer<'_> {
         self.u.bounds(t).or_else(|| self.u.type_alias(t).map(|a| (a, a)))
     }
 
-    /// `a op b` shown, or the one of them the other conforms to for `|`, conformed to for `&`.
+    /// `a op b` shown, or only the wider of them for `|`, the narrower for `&`.
     fn shown_join(&mut self, a: TypeId, b: TypeId, op: &str) -> String {
-        let (wide, narrow) = if op == "|" { (b, a) } else { (a, b) };
-        if self.u.is_subtype(narrow, wide) {
-            return self.u.show_user(if op == "|" { wide } else { narrow });
+        let union = op == "|";
+        if self.u.is_subtype(a, b) {
+            return self.u.show_user(if union { b } else { a });
+        }
+        if self.u.is_subtype(b, a) {
+            return self.u.show_user(if union { a } else { b });
         }
         format!("{} {op} {}", self.u.show_user(a), self.u.show_user(b))
     }
