@@ -2965,6 +2965,7 @@ fn type_tests_of_unrelated_classes_are_unreachable_case_errors() {
         "def f = (1, 2) match\n  case (1, x, 3) => x\n",
         "def f = (0: Short) match\n  case x: Int => 1\n  case _ => 2\n",
         "def f = try ??? catch\n  case e: Int => 1\n",
+        "def f(x: 1 | 2) = x match\n  case _: Long => 1\n  case _ => 2\n",
     ];
     for text in rejected {
         let Some(errors) = error_lines(text) else { return };

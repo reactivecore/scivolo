@@ -175,8 +175,10 @@ impl Typer<'_> {
         if self.u.derives_from(l, r) { Some(l) } else { self.u.derives_from(r, l).then_some(r) }
     }
 
-    /// The class a type test for `t` tests (dotty's `effectiveClass`): `Any` for `AnyVal`.
+    /// The class a type test for `t` tests (dotty's `effectiveClass`): `Any` for `AnyVal`, that of
+    /// the underlying type for a singleton.
     fn effective_class(&mut self, t: TypeId) -> Option<SymbolId> {
+        let t = self.u.widen(t);
         let c = self.u.class_symbol(t)?;
         if Some(c) == self.u.defn().any_val { Some(self.u.defn().any) } else { Some(c) }
     }

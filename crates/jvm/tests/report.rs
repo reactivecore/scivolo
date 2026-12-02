@@ -189,7 +189,8 @@ fn reports_typed_cases_earlier_cases_cover() {
                  def h(x: AnyRef) = x match { case _: String if x == null => 1; case _: String => 2; case _ => 0 }\n  \
                  def j(x: A) = x match\n    case _: (B | String) => 1\n    case _ => 0\n  \
                  def k(x: Int | String) = x match { case _: Long => 1; case _ => 0 }\n  \
-                 def l(x: Integer | String) = x match { case _: Int => 1; case _ => 0 }\n";
+                 def l(x: Integer | String) = x match { case _: Int => 1; case _ => 0 }\n  \
+                 def m(x: 1 | String) = x match { case _: Long => 1; case _ => 0 }\n";
     let (run, records, _, _) = report("covered", &[], &[("C.scala", tests)]);
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
     let problems: Vec<[&str; 4]> = (records.iter().filter(|r| r[0] == "problem"))
