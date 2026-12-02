@@ -30,7 +30,8 @@ impl Typer<'_> {
     /// whether `typeCheckErrors` may list dotty's message for it: `Some(true)` where
     /// `unsuppliable` holds (no message shows whether an implicit of `ctx` may be converted to
     /// `formal`), `Some(false)` where the one candidate fails on its `NotGiven` argument
-    /// (`negation_given`), whose message dotty words otherwise.
+    /// (`negation_given`) or an implicit dotty's message suggests to import may supply it, whose
+    /// messages dotty words otherwise.
     pub fn unsupplied_in_checked_code(
         &mut self,
         formal: TypeId,
@@ -43,7 +44,7 @@ impl Typer<'_> {
         let c = self.searched_class(formal)?;
         let suppliers = self.suppliers(formal, c, ctx)?;
         match suppliers.found[..] {
-            [] => Some(suppliers.bounded.is_empty()),
+            [] => Some(suppliers.bounded.is_empty() && !suppliers.suggested),
             [(s, true)] if self.negation_given(s, meth_tree.1, ctx) => Some(false),
             _ => None,
         }
@@ -77,7 +78,7 @@ impl Typer<'_> {
             return None;
         }
         let c = self.searched_class(formal)?;
-        let suppliers = self.suppliers(formal, c, ctx)?;
+        let suppliers = self.suppliers(formal, c, ctx).filter(|s| !s.suggested)?;
         match (&suppliers.found[..], &suppliers.bounded[..]) {
             (&[(s, true)], []) if !suppliers.convertible => Some((s, false)),
             (&[], &[s]) if !suppliers.convertible => Some((s, true)),
@@ -160,7 +161,7 @@ impl Typer<'_> {
     /// `ctx` may be converted to it.
     fn no_implicit_supplies(&mut self, formal: TypeId, c: SymbolId, ctx: Ctx) -> bool {
         self.suppliers(formal, c, ctx)
-            .is_some_and(|s| s.found.is_empty() && s.bounded.is_empty() && !s.convertible)
+            .is_some_and(|s| s.found.is_empty() && s.bounded.is_empty() && !s.convertible && !s.suggested)
     }
 
     /// Whether extension method `m`, applied in `tree` to its receiver, is a call that no implicit

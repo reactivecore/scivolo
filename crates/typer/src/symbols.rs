@@ -108,6 +108,8 @@ pub struct Syms {
     /// The anonymous methods of closures, their parameters and lifted values, their infos made
     /// fully defined once the unit is typed.
     pub closure_syms: Vec<SymbolId>,
+    /// Where each closure parameter of the unit is defined.
+    pub closure_params: FxHashMap<SymbolId, crate::typer::settled_params::ClosureParam>,
     /// The repeated parameters of script methods, typed `Seq[T]`, with their types as written,
     /// `Seq[T] @Repeated`.
     pub repeated_params: FxHashMap<SymbolId, tasty::TypeId>,
@@ -181,6 +183,7 @@ impl Syms {
         self.pending_types.clear();
         self.def_trees.clear();
         self.closure_syms.clear();
+        self.closure_params.clear();
         self.annotation_trees.clear();
         self.annotations.clear();
     }

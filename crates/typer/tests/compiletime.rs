@@ -77,7 +77,9 @@ const CHECKED_DEFS: &str = "extension [T](t: T)(using s: Show[T]) def shown: Str
     object H { def f(i: Int): Int = i; def f(s: String): String = s }\n\
     trait Wr[A]; trait OWr[A] extends Wr[A]\n\
     def tl(i: Int): Int = i\n\
-    object Pj { def pf[T](t: T)(implicit w: OWr[T]): Int = 1; val wr: Wr[Int] = ???; val ow: OWr[Any] = ??? }\n";
+    object Pj { def pf[T](t: T)(implicit w: OWr[T]): Int = 1; val wr: Wr[Int] = ???; val ow: OWr[Any] = ??? }\n\
+    class Jf { def obj[T](t: T)(implicit w: OWr[T]): Int = 1 }\n\
+    def json[T](f: Jf => T): T = f(Jf())\n";
 
 /// Calls of `typeChecks` in `object O { val a: A = A(); import G.f; ... }` whose code dotty
 /// rejects or accepts, with its answers.
@@ -100,6 +102,14 @@ const CHECKED: &[(&str, &str)] = &[
     ("{ val so: collection.StringOps = ???; so.sortBy(c => c)(Ordering.Char) }", "#Boolean:\"true\""),
 ];
 
+/// Calls of `typeChecks` on the parameter `js` of a closure in `json { js => ... }`, with their
+/// answers.
+const IN_CLOSURE: &[(&str, &str)] = &[
+    ("js.obj(1)", "#Boolean:\"false\""),
+    ("js.obj(1)(Pj.wr)", "#Boolean:\"false\""),
+    ("js.obj(1)(Pj.ow)", "#Boolean:\"true\""),
+];
+
 #[test]
 fn type_checks_of_code_dotty_rejects() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -108,11 +118,19 @@ fn type_checks_of_code_dotty_rejects() {
         return;
     }
     let mut failures = Vec::new();
-    for &(code, answer) in CHECKED {
+    let in_object = CHECKED.iter().map(|&(code, answer)| {
+        (
+            code,
+            answer,
+            format!("object O {{ val a: A = A(); import G.f; def g = testing.typeChecks(\"{code}\") }}"),
+        )
+    });
+    let in_closure = IN_CLOSURE.iter().map(|&(code, answer)| {
+        (code, answer, format!("object O {{ def g = json {{ js => testing.typeChecks(\"{code}\") }} }}"))
+    });
+    for (code, answer, object) in in_object.chain(in_closure) {
         let mut u = Universe::open(&jars).expect("the library");
-        let text = format!(
-            "{PRELUDE}{CHECKED_DEFS}object O {{ val a: A = A(); import G.f; def g = testing.typeChecks(\"{code}\") }}\n"
-        );
+        let text = format!("{PRELUDE}{CHECKED_DEFS}{object}\n");
         let actual = dump(&mut u, &SourceFile::new("case.scala", text.as_str()), &[], false, false);
         if actual.starts_with("== unsupported") || !actual.contains(answer) {
             failures.push(format!("{code}: {}", actual.lines().next().unwrap_or_default()));
@@ -188,6 +206,27 @@ const LOCAL_GIVENS: &[(&str, &[&str])] = &[
         &["O$._$_$x", "O$.s#(1)", "O$._$_$x"],
     ),
 ];
+
+/// A unit typed before the one of `typeChecks`: an implicit that supplies `OWr[Int]` in an object
+/// outside the implicit scope, which dotty's message suggests to import.
+const SUGGESTED: &str = "package sg\ntrait Wr[A]; trait OWr[A] extends Wr[A]; trait OFr[A] extends OWr[A]\n\
+    object Wr { given Wr[Int] = null }\n\
+    object OFr { implicit def fromWr[T](implicit w: Wr[T]): OFr[T] = null }\n";
+
+#[test]
+fn type_checks_with_a_suggested_import() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if jars.iter().any(|j| !j.exists()) {
+        return;
+    }
+    let mut u = Universe::open(&jars).expect("the library");
+    dump(&mut u, &SourceFile::new("sg.scala", SUGGESTED), &[], false, false);
+    let text = "import sg.*\nobject O { def f[T](t: T)(implicit w: OWr[T]): Int = 1; \
+                def g = scala.compiletime.testing.typeChecks(\"f(1)\") }\n";
+    let actual = dump(&mut u, &SourceFile::new("case.scala", text), &[], false, false);
+    assert!(actual.contains("#Boolean:\"false\""), "{}", actual.lines().next().unwrap_or_default());
+}
 
 #[test]
 fn local_givens_in_inline_searches() {
