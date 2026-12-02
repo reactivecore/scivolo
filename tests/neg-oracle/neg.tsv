@@ -256,7 +256,7 @@ experimentalExperimental.scala	refused	the typer does not support extending a fi
 experimentalInline.scala	accepted	
 experimentalInline2.scala	accepted	
 experimentalMembers.scala	accepted	
-experimentalOverloads.scala	accepted	
+experimentalOverloads.scala	passed	
 experimentalOverride.scala	accepted	
 experimentalRHS.scala	accepted	
 experimentalSam.scala	accepted	
@@ -286,7 +286,7 @@ extension-specificity2.scala	refused	the typer does not support ambiguous extens
 extensions-can-only-have-defs.scala	passed	
 extensions-can-only-have-using.scala	passed	
 extmethod-overload.scala	refused	the typer does not support ambiguous extension methods of implicit values
-extmethod-override.scala	accepted	
+extmethod-override.scala	passed	
 f-interpolator-neg.scala	refused	the lowering does not support f interpolations without a statically known `StringContext`
 f-interpolator-tests.scala	refused	the lowering does not support f interpolation arguments of a type the conversion does not take
 fEscapes.scala	refused	the lowering does not support f interpolations with invalid escapes
@@ -408,8 +408,8 @@ i11616	refused	the typer does not support inaccessible member
 i11637.scala	passed	
 i1169.scala	accepted	
 i11694.scala	refused	the typer does not support function parameter without a type
-i11719.scala	accepted	
-i11719a.scala	accepted	
+i11719.scala	passed	
+i11719a.scala	refused	the typer does not support name clash between inherited members
 i11761.scala	refused	the typer does not support method reference in statement position
 i11781.scala	passed	
 i11797.scala	refused	the typer does not support no implicit argument
@@ -439,7 +439,7 @@ i12348.scala	passed
 i123577.scala	passed	
 i12361.scala	refused	the typer does not support unresolved name foo
 i12384.scala	passed	
-i1240b.scala	accepted	
+i1240b.scala	passed	
 i12430.scala	refused	the typer does not support unresolved name collection
 i12432.scala	refused	the typer does not support unresolved name annotation
 i12448.scala	refused	the typer does not support abstract member outside a class
@@ -469,7 +469,7 @@ i12754.scala	refused	the typer does not support member not found
 i12802.scala	passed	
 i12828.scala	refused	the typer does not support concrete class with an unimplemented member
 i12828c.scala	refused	the typer does not support concrete class with an unimplemented member
-i12828d.scala	accepted	
+i12828d.scala	passed	
 i1286.scala	refused	the typer does not support import of a missing member
 i12941.scala	refused	the typer does not support no implicit argument
 i12986a	refused	the typer does not support inline constructor
@@ -544,7 +544,7 @@ i14432d.scala	passed
 i14507.scala	passed	
 i14544.scala	refused	the typer does not support comparison of unrelated types
 i14564.scala	passed	
-i14659.scala	accepted	
+i14659.scala	passed	
 i14660.scala	refused	the typer does not support illegal combination of modifiers
 i14722.scala	refused	the typer does not support override of a mutable variable
 i14783.scala	refused	the typer does not support function parameter without a type
@@ -714,7 +714,7 @@ i18122.scala	refused	the typer does not support positional after named argument
 i18171.scala	passed	
 i18188.scala	refused	the typer does not support parameter type left open by the expected type
 i18234.scala	skipped	warnings as errors
-i18244.scala	accepted	
+i18244.scala	passed	
 i18265.scala	passed	
 i18274.scala	passed	
 i18302a.scala	accepted	
@@ -849,7 +849,7 @@ i21841.scala	refused	the typer does not support sequence extractor result type
 i21918.scala	passed	
 i21944.scala	passed	
 i21952.scala	refused	the typer does not support concrete class with an unimplemented member
-i2202.scala	accepted	
+i2202.scala	refused	the typer does not support name clash between inherited members
 i22192.scala	refused	the typer does not support named pattern of no element
 i22192a.scala	refused	the typer does not support named pattern of no element
 i22193.scala	missing errors	i22193.scala:16 i22193.scala:28 i22193.scala:32
@@ -1117,7 +1117,7 @@ i5052.scala	refused	the typer does not support illegal combination of modifiers
 i5083.scala	passed	
 i5083b.scala	refused	the typer does not support cyclic reference
 i5083c.scala	refused	the typer does not support unresolved name m
-i5094.scala	accepted	
+i5094.scala	passed	
 i5101.scala	refused	the typer does not support unresolved name A0
 i5139.scala	passed	
 i5202.scala	refused	the typer does not support adaptation
@@ -1233,7 +1233,7 @@ i7195.scala	refused	the typer does not support adaptation
 i7248.scala	refused	the typer does not support no implicit argument
 i7249.scala	passed	
 i7294.scala	refused	the typer does not support adaptation
-i7325.scala	accepted	
+i7325.scala	passed	
 i7359-f.scala	accepted	
 i7359-g.scala	passed	
 i7359.scala	passed	
@@ -1273,8 +1273,8 @@ i7820.scala	passed
 i7879.scala	refused	the typer does not support adaptation
 i7890.scala	passed	
 i7891.scala	passed	
-i7926b.scala	accepted	
-i7926c.scala	accepted	
+i7926b.scala	passed	
+i7926c.scala	passed	
 i7969.scala	refused	the typer does not support adaptation
 i7970.scala	refused	the typer does not support adaptation
 i7972.scala	passed	
@@ -1507,9 +1507,9 @@ missing-implicit6.scala	refused	the typer does not support member not found
 missing-import.scala	refused	the typer does not support unresolved name Annotation
 missing-targetName.scala	skipped	option `-Yrequire-targetName`
 mixed_cc	accepted	
-mixin-class-member-clash.scala	accepted	
-mixin-forwarder-clash1.scala	accepted	
-mixin-forwarder-clash2	accepted	
+mixin-class-member-clash.scala	passed	
+mixin-forwarder-clash1.scala	refused	the typer does not support name clash between inherited members
+mixin-forwarder-clash2	refused	the typer does not support name clash between inherited members
 modifier-not-allowed.scala	passed	
 module-class-name.scala	refused	the typer does not support adaptation
 moduleSubtyping.scala	refused	the typer does not support adaptation
@@ -1570,8 +1570,8 @@ overloaded.scala	refused	the typer does not support ambiguous overload
 overloading-specifity-2.scala	refused	the typer does not support no implicit argument
 overloading-specifity.scala	refused	the typer does not support double definition
 override-erasure-clash.scala	refused	the typer does not support name clash between defined and inherited member
-override-extension_normal-methods.scala	accepted	
-override-inner-class.scala	accepted	
+override-extension_normal-methods.scala	passed	
+override-inner-class.scala	passed	
 override-scala2-macro.scala	refused	the typer does not support retained inline method with type parameters
 overrideClass.scala	skipped	option `-source`
 overrideFinalImplicit.scala	passed	
@@ -1621,7 +1621,7 @@ power.scala	refused	the typer does not support maximal number of successive inli
 power2.scala	refused	the typer does not support maximal number of successive inlines exceeded
 preview-message.scala	accepted	
 preview-non-viral	accepted	
-previewOverloads.scala	accepted	
+previewOverloads.scala	passed	
 previewOverride.scala	accepted	
 print-infix-type.scala	passed	
 print-tuple-union.scala	refused	the typer does not support adaptation dotty may make
@@ -1632,7 +1632,7 @@ prod-mirror-inacessible-ctor.scala	passed
 product-to-tuple.scala	refused	the typer does not support adaptation
 publicInBinary-not-accessible.scala	refused	the typer does not support inaccessible member
 publicInBinary.scala	accepted	
-publicInBinaryOverride.scala	accepted	
+publicInBinaryOverride.scala	passed	
 pureStatement.scala	refused	the typer does not support unresolved name IDontExist
 puretest.scala	passed	
 quote-MacroOverride.scala	passed	
@@ -1728,7 +1728,7 @@ t3272.scala	passed
 t3275.scala	passed	
 t3683-modified.scala	passed	
 t4727.scala	refused	the typer does not support adaptation
-t4731.scala	accepted	
+t4731.scala	passed	
 t4815.scala	passed	
 t4842.scala	refused	the typer does not support this in the arguments of a self-constructor call
 t5063.scala	refused	the typer does not support member not found
@@ -1850,7 +1850,7 @@ validate-refchecks.scala	refused	the typer does not support type shadowing an in
 validate.scala	missing errors	validate.scala:15 validate.scala:17 validate.scala:25 validate.scala:28 validate.scala:29 validate.scala:3 validate.scala:32 validate.scala:33 validate.scala:38
 valueClasses.scala	passed	
 valueOf-skolem.scala	refused	the typer does not support ValueOf of a path outside the subset
-valueclasses-doubledefs2.scala	refused	the typer does not support conflicting inherited members
+valueclasses-doubledefs2.scala	refused	the typer does not support name clash between inherited members
 valueclasses-impl-restrictions.scala	passed	
 varargs-annot-2.scala	accepted	
 varargs-annot.scala	refused	the lowering does not support @varargs on a method without repeated parameters
