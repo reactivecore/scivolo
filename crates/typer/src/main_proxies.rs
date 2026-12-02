@@ -19,6 +19,7 @@ impl Typer<'_> {
     pub fn main_proxies(&mut self, stats: &[TNodeId], ctx: Ctx) -> Vec<TNodeId> {
         let mut mains = Vec::new();
         self.main_methods(stats, &mut mains);
+        mains.iter().for_each(|&(m, span)| self.check_proxy_overwrite(m, span, ctx.owner));
         let classes: Vec<NodeId> =
             mains.into_iter().filter_map(|(m, span)| self.main_proxy(m, span)).collect();
         if classes.is_empty() || self.diags.has_errors() {

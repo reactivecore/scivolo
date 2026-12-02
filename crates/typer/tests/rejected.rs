@@ -2993,3 +2993,31 @@ fn packages_named_like_a_type_of_their_owner_are_e033_errors() {
         &["package foo {\n  trait id\n}\npackage foo {\n  package id2 {\n    class Bar\n  }\n}\n"],
     );
 }
+
+#[test]
+fn member_classes_of_a_class_and_its_companion_with_one_name_are_e096_errors() {
+    check(
+        &[
+            (
+                "object Test {\n  object Foo\n}\nclass Test {\n  class Foo\n}\n",
+                "Name clash: both class Test and",
+            ),
+            (
+                "object Test {\n  class Foo\n}\nclass Test {\n  object Foo\n}\n",
+                "its companion object defines Foo",
+            ),
+        ],
+        &["object Test {\n  object Foo\n}\nclass Test {\n  class Bar\n}\n"],
+    );
+}
+
+#[test]
+fn main_proxies_named_like_an_object_without_companion_class_are_errors() {
+    check(
+        &[(
+            "object foo {\n  @main def foo(x: Int) = ()\n}\n",
+            "foo and foo produce classes that overwrite one another",
+        )],
+        &["object bar {\n  @main def foo(x: Int) = ()\n}\n"],
+    );
+}

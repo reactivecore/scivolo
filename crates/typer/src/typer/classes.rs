@@ -145,6 +145,7 @@ impl Typer<'_> {
         self.check_base_types(cls, name_span);
         self.check_parameterized_traits(cls, name_span);
         self.check_case_class_inheritance(cls, name_span);
+        self.check_companion_name_clashes(cls, name_span);
         self.report_cyclic_base_type(name_span);
         let parents = self.tpd.list(&parents);
         let body = self.tpd.list(&body);
