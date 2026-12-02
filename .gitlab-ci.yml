@@ -339,6 +339,10 @@ lib:linux:
       artifacts: true
   variables:
     XDG_CACHE_HOME: ${CI_PROJECT_DIR}/.cache
+    # JDK 25: the suite image's JDK 17 is refused in a class extending a JDK collection (#566).
+    JAVA_HOME: /usr/lib/jvm/java-25-openjdk-amd64
+  before_script:
+    - export PATH="$JAVA_HOME/bin:$PATH"
   artifacts:
     when: on_failure
     paths: [tmp/jvm/*.tsv, tmp/js/*.tsv, tmp/aot/src/results.tsv, tmp/jvm-check/*.tsv]

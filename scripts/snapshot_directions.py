@@ -7,7 +7,8 @@ AS_DOTTY = " as dotty"
 RUN = {"passed": 3, "wrong output": FAILED, "crashed": FAILED, "verify error": FAILED, "linkage error": FAILED,
        "link failed": FAILED, "timeout": FAILED, "frontend crashed": FAILED, "type errors": REFUSED,
        "typer refused": REFUSED, "lowering refused": REFUSED, "jvm refused": REFUSED, "js refused": REFUSED,
-       "macro refused": REFUSED, "parser refused": REFUSED, "not compiled": REFUSED}
+       "macro refused": REFUSED, "parser refused": REFUSED, "not compiled": REFUSED,
+       "unsupported at run time": REFUSED}
 RANKS = {
     "programs-jvm": RUN,
     "programs-js": RUN | {o + AS_DOTTY: 2 for o in ["wrong output", "crashed", "link failed"]},

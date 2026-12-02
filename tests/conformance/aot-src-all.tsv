@@ -211,7 +211,7 @@ mirrors	passed
 mixinlazyfence	passed		
 mixins	passed		
 moderate	passed		
-modulewait	crashed		single-threaded executables (ADR 0028)
+modulewait	unsupported at run time		single-threaded executables (ADR 0028)
 namedargs	passed		
 namedpatterns	passed		
 namedtupleops	passed		
@@ -307,12 +307,12 @@ singletonarrays	passed
 skolemparams	passed		
 smallgroups	passed		
 specialized	passed		
-staleslots	crashed		single-threaded executables (ADR 0028)
+staleslots	unsupported at run time		single-threaded executables (ADR 0028)
 staticinit	wrong output		#599
 staticlocal	passed		
 statics	passed		
 staticvallambdas	passed		
-stopped	crashed		single-threaded executables (ADR 0028)
+stopped	unsupported at run time		single-threaded executables (ADR 0028)
 strings	passed		
 structural	not compiled		#175 (dynmethod)
 subcases	passed		
@@ -324,7 +324,7 @@ superpoly	passed
 supertraits	passed		
 tailcaptures	passed		
 tailrec	passed		
-threads	crashed		single-threaded executables (ADR 0028)
+threads	unsupported at run time		single-threaded executables (ADR 0028)
 throws	passed		
 topexports	passed		
 traces	passed		
