@@ -23,9 +23,9 @@ program is linked. scivolo compiles a curated copy (`native/`) with clang in `cr
   1 or 3 of `CLAUDE.md`. `.class` files are not produced for now; `scivolo-jvm` could produce them
   if JVM-side tooling on these jars becomes a goal. TASTy comes from our pickler
   (`scivolo-lower --pickle`) in the jars whose published ones carry TASTy; javalib's, which its
-  published jar lacks, goes into a TASTy-only jar like `libs/javalib-tasty-0.5.13.jar`. The
-  checked-in jar stays sbt's until ours equals it.
-- **Stages.** Per-file compilation against the module's own published TASTy first (the measuring
+  published jar lacks, goes into a TASTy-only jar, the checked-in
+  `libs/javalib-tasty-0.5.13.jar` (`just javalib-tasty`).
+- **Stages** (done, #168). Per-file compilation against the module's own published TASTy first (the measuring
   tool), then a module as one unit against its dependencies' jars, then scalalib from the patched
   3.9.0 sources, then TASTy.
 - **Oracle.** Scala Native's own build of the same version (`just lib-oracle`, sbt), compared
@@ -36,7 +36,7 @@ program is linked. scivolo compiles a curated copy (`native/`) with clang in `cr
 
 ## Consequences
 - The library build needs `ref/scala-native` (`just fetch-scala-native`) and clang, nothing else;
-  no sbt, no JVM, except for the TASTy of a module until stage 4 and for the oracle.
+  no sbt, no JVM, except for the oracle.
 - A compiled module whose NIR differs from upstream is a frontend bug or a named accepted
   difference, never a silently different library.
 - Without `.class` files the jars are unusable for JVM-side tooling (Scaladoc, IDEs); scivolo's jars are

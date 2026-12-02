@@ -203,7 +203,7 @@ scivoloHome := Some(file("/opt/scivolo-0.3.0-macos-arm64"))
 
 - Zinc compiles incrementally: a change recompiles its file and the files its API change
   affects; a program Scivolo refuses fails the compile
-  ([ADR 0132](docs/adr/0132-sbt-through-a-zinc-bridge-without-api.md),
+  ([ADR 0132](docs/adr/0132-sbt-through-a-zinc-bridge.md),
   [ADR 0148](docs/adr/0148-zinc-api-as-hashes-in-a-synthetic-classlike.md)).
 - `just sbt-plugin-publish-local` publishes it to the local Ivy repository as the release's
   version, outside a release tag as `<version>-SNAPSHOT`; `just sbt-plugin-test` runs its
