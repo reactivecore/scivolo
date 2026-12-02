@@ -709,7 +709,8 @@ fn static_forwarders_in_name_order() {
 fn bridges_before_lifted_closures() {
     let out = compile("bridgeorder");
     let Some(text) = javap(&out, "bridgeorder.ListFragable") else { return };
-    let methods: Vec<&str> = text.lines().filter(|l| l.contains("frags") && l.ends_with(");")).map(str::trim).collect();
+    let methods: Vec<&str> =
+        text.lines().filter(|l| l.contains("frags") && l.ends_with(");")).map(str::trim).collect();
     let expected = [
         "public scala.collection.immutable.List<java.lang.String> frags(scala.collection.immutable.List<java.lang.Object>);",
         "public scala.collection.immutable.List frags(java.lang.Object);",
@@ -733,6 +734,24 @@ fn captured_fields_before_lazy_handles() {
         "private volatile java.lang.Object v$lzy1;",
     ];
     assert_eq!(fields, expected, "{text}");
+}
+
+/// A value class's super accessor comes after its parameter accessors, which follow its
+/// `hashCode` and `equals`, as in dotty.
+#[test]
+fn value_class_super_accessors_after_params() {
+    let out = compile("superaccorder");
+    let Some(text) = javap(&out, "superaccorder.Name") else { return };
+    let method =
+        |l: &&str| l.starts_with("  public java.lang.String") || l.starts_with("  public int hashCode");
+    let methods: Vec<&str> = text.lines().filter(method).map(str::trim).collect();
+    let expected = [
+        "public int hashCode();",
+        "public java.lang.String s();",
+        "public java.lang.String super$shown();",
+        "public java.lang.String shown();",
+    ];
+    assert_eq!(methods, expected, "{text}");
 }
 
 /// The inline accessors of an assignment come in dotty's order: the getter of its variable, those
