@@ -39,7 +39,12 @@ fn typed(text: &str) -> Option<Result<(), Fallback>> {
 }
 
 /// Types `text` alone with `units`; none without the library.
-fn typed_by(text: &str, mut units: Units) -> Option<Result<(), Fallback>> {
+fn typed_by(text: &str, units: Units) -> Option<Result<(), Fallback>> {
+    Some(typed_unit(text, units)?.map(|_| ()))
+}
+
+/// Types `text` alone with `units` into its typed unit; none without the library.
+fn typed_unit(text: &str, mut units: Units) -> Option<Result<typer::Typed, Fallback>> {
     let mut u = universe()?;
     let u = &mut u;
     let source = SourceFile::new("main.scala", text);
@@ -49,8 +54,7 @@ fn typed_by(text: &str, mut units: Units) -> Option<Result<(), Fallback>> {
     let cfg = p.s.cfg;
     let root = Desugar::new(&mut p.ast, p.s.names, &mut p.s.diags, &mut p.fresh, &source, cfg).unit(root);
     assert!(!p.s.diags.has_errors(), "syntax errors in {text}");
-    let typed = units.type_unit(u, &mut p.ast, (p.s.names, &mut p.fresh), (root, cfg), None);
-    Some(typed.map(|_| ()))
+    Some(units.type_unit(u, &mut p.ast, (p.s.names, &mut p.fresh), (root, cfg), None))
 }
 
 /// Checks that each of `rejected`, a program and a part of its error, fails with that error and
@@ -2948,4 +2952,73 @@ fn illegal_paths_and_sam_types() {
     let rejected: Vec<(&str, &str)> = rejected.iter().map(|(t, e)| (t.as_str(), *e)).collect();
     let accepted: Vec<&str> = accepted.iter().map(String::as_str).collect();
     check(&rejected, &accepted);
+}
+
+/// The lines and codes of the errors of typing `text` alone, those dotty reports in erasure
+/// included; none without the library.
+fn error_lines(text: &str) -> Option<Vec<(usize, u16)>> {
+    let diags = match typed_unit(text, Units::errors_first())? {
+        Ok(typed) => typed.diags,
+        Err(Fallback::Errors(d)) => d,
+        Err(Fallback::Unsupported { what, .. }) => panic!("unsupported {what} in {text}"),
+    };
+    let errors = diags.items.iter().filter(|d| d.level == syntax::diag::Level::Error);
+    let line = |d: &syntax::diag::Diagnostic| text[..d.start as usize].matches('\n').count() + 1;
+    Some(errors.map(|d| (line(d), d.id.map_or(0, |id| id.code))).collect())
+}
+
+/// Cases whose type test no value of the selector's type can pass are E030 errors, at the line
+/// of the case; tests of traits, unions and primitives a reference may box pass, as do tests in
+/// inline methods.
+#[test]
+fn type_tests_of_unrelated_classes_are_unreachable_case_errors() {
+    let rejected = [
+        "object T:\n  None match\n    case Some(0) => 1\n",
+        "def f(x: Option[Int]) = x match\n  case Some(_: Double) => 1\n  case None => 2\n",
+        "class A\nclass B\ndef f(x: A) = x match\n  case x: B => 1\n  case _ => 2\n",
+        "case class A(a: Int)\ncase class B(b: Int)\ncase class C(c: Int)\ndef f(x: A | B) = x match\n  \
+         case A(_) => 1\n  case C(_) => 2\n",
+        "def f = (1, 2) match\n  case (1, x, 3) => x\n",
+        "def f = (0: Short) match\n  case x: Int => 1\n  case _ => 2\n",
+        "def f = try ??? catch\n  case e: Int => 1\n",
+        "def f(x: 1 | 2) = x match\n  case _: Long => 1\n  case _ => 2\n",
+    ];
+    for text in rejected {
+        let Some(errors) = error_lines(text) else { return };
+        let last = text.trim_end().lines().count();
+        let case = if text.contains("case _") || text.contains("case None") { last - 1 } else { last };
+        assert_eq!(errors, [(case, 30)], "{text}");
+    }
+    let accepted = [
+        "trait T\nclass K\ndef f(x: T) = x match\n  case _: K => 1\n  case _ => 0\n",
+        "def f(x: Any) = x match\n  case _: Int => 1\n  case _ => 0\n",
+        "def f(x: Int) = x match\n  case _: String => 1\n  case _ => 0\n",
+        "trait T\nclass K\nfinal class F\ndef f(x: K) = x match\n  case _: (F | T) => 1\n  case _ => 0\n",
+        "def f(x: java.lang.Integer) = x match\n  case _: Int => 1\n  case _ => 0\n",
+        "final class F\ndef f(x: Null) = x match\n  case _: F => 1\n  case _ => 0\n",
+        "class K\ndef f(x: K) = x match\n  case _: java.io.Serializable => 1\n  case _ => 0\n",
+        "class K\nclass L\ninline def f(x: K) = x match\n  case _: L => 1\n  case _ => 0\n\
+         inline def h = None match\n  case Some(0) => 1\n  case _ => 0\ndef g = f(new K) + h\n",
+    ];
+    for text in accepted {
+        assert_eq!(error_lines(text), Some(Vec::new()), "{text}");
+    }
+}
+
+/// The unreachable-case error of a typed pattern that binds in parentheses, as a bind `k @` or
+/// as a variable `m: B`, is at the outermost bind.
+#[test]
+fn unreachable_case_errors_are_at_the_outermost_bind() {
+    for pattern in ["k @ (b @ (_: B))", "k @ (b @ (m: B))", "k @ (m: B)"] {
+        let text = format!("class A\nclass B\ndef f(x: A) = x match\n  case {pattern} => 1\n  case _ => 2\n");
+        let Some(typed) = typed_unit(&text, Units::errors_first()) else { return };
+        let diags = match typed {
+            Ok(typed) => typed.diags,
+            Err(Fallback::Errors(d)) => d,
+            Err(Fallback::Unsupported { what, .. }) => panic!("unsupported {what} in {text}"),
+        };
+        let errors = diags.items.iter().filter(|d| d.level == syntax::diag::Level::Error);
+        let starts: Vec<u32> = errors.map(|d| d.start).collect();
+        assert_eq!(starts, [text.find("k @").unwrap() as u32], "{text}");
+    }
 }

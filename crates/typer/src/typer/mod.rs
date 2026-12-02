@@ -206,6 +206,7 @@ mod quote_pattern_checks;
 mod quote_patterns;
 mod quote_tags;
 mod quote_type_bindings;
+mod reachability;
 mod refined_lookups;
 mod refined_method_params;
 mod refined_projections;
@@ -287,6 +288,7 @@ mod unapply_args;
 mod unchecked_tests;
 pub(crate) mod unique_names;
 mod unknown_params;
+mod unrelated_tests;
 mod unresolved_terms;
 mod unsafe_nulls;
 mod unsupplied_implicits;
@@ -352,6 +354,9 @@ pub struct Typer<'a> {
     /// The selector type of the match on an `@unchecked` selector whose cases are being typed,
     /// none outside such a match.
     pub unchecked_selector: Option<tasty::TypeId>,
+    /// The typed pattern a bind `x @ (p: T)` or `x: T` binds and the start of the bind, where
+    /// the pattern's type test is reported.
+    pub typed_pattern_start: Option<(NodeId, syntax::source::Offset)>,
     /// The language features the options and the unit's language imports enable.
     pub features: Features,
     /// `-Yexplicit-nulls`.
@@ -602,6 +607,7 @@ impl<'a> Typer<'a> {
             completion_refusals: Vec::new(),
             erasure_diags: Diagnostics::default(),
             unchecked_selector: None,
+            typed_pattern_start: None,
             features: cfg.features,
             explicit_nulls: cfg.explicit_nulls,
             max_inlines: cfg.max_inlines,

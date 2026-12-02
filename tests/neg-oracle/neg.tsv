@@ -58,7 +58,7 @@ EqualityStrawman1.scala	refused	the typer does not support no implicit argument
 IsInstanceOfClassTag.scala	refused	the typer does not support member not found
 Iter2.scala	refused	the typer does not support adaptation
 Iter3.scala	refused	the typer does not support parents giving a base class different type arguments
-NoneMatch.scala	accepted	
+NoneMatch.scala	passed	
 OpaqueEscape.scala	refused	the typer does not support concrete class with an unimplemented member
 OrType.scala	refused	the typer does not support member not found
 SummonFrom.scala	refused	the typer does not support summonFrom pattern
@@ -378,7 +378,7 @@ i11081.scala	refused	the typer does not support reference to a companion member 
 i11100.scala	refused	the typer does not support @static in an object that is not static
 i11101.scala	passed	
 i11103.scala	refused	the typer does not support adaptation
-i11118.scala	accepted	
+i11118.scala	passed	
 i11130.scala	refused	the typer does not support override with an incompatible type
 i11170.scala	refused	the lowering does not support a super accessor without a concrete member
 i11208.scala	refused	the lowering does not support a self reference in a super constructor argument not declared by-name
@@ -450,7 +450,7 @@ i12482.scala	passed
 i12486.scala	passed	
 i12487.scala	refused	the typer does not support member not found
 i12537.scala	refused	the typer does not support extension method on the statics of a Java class
-i1255.scala	accepted	
+i1255.scala	passed	
 i12554a.scala	refused	the typer does not support adaptation
 i12554b.scala	refused	the typer does not support source version 3.0-migration
 i12555.scala	refused	the typer does not support call of a deferred inline method
@@ -934,7 +934,7 @@ i2470.scala	passed
 i24711-java-nested-types.scala	refused	the typer does not support adaptation
 i2473.scala	passed	
 i24745.scala	passed	
-i24789.scala	accepted	
+i24789.scala	missing errors	no position
 i24825.scala	refused	the typer does not support member overriding nothing
 i24825b.scala	refused	the typer does not support modifier incompatible with the definition
 i24825c.scala	passed	
@@ -1306,9 +1306,9 @@ i8623.scala	refused	the typer does not support implicit scope with an inner comp
 i8623a.scala	refused	the typer does not support intersection member of an intersected type
 i8632.scala	refused	the typer does not support member not found
 i866.scala	refused	the typer does not support adaptation
-i8681.scala	accepted	
+i8681.scala	missing errors	no position
 i871.scala	passed	
-i8711.scala	accepted	
+i8711.scala	skipped	warnings as errors
 i8715.scala	passed	
 i8730.scala	refused	the typer does not support not an extractor
 i8731.scala	passed	
@@ -1530,7 +1530,7 @@ multiple-args.scala	refused	the typer does not support adaptation
 name-hints.scala	refused	the typer does not support double definition
 named-tuple-apply.scala	refused	the typer does not support adaptation
 named-tuple-selectable.scala	refused	the typer does not support application of a non-method
-named-tuples-2.scala	accepted	
+named-tuples-2.scala	passed	
 named-tuples-3.scala	refused	the typer does not support adaptation dotty may make
 named-tuples-4.scala	refused	the typer does not support named and unnamed patterns
 named-tuples-mirror.scala	refused	the typer does not support Mirror whose element types or labels mismatch the expected ones
@@ -1605,8 +1605,8 @@ parser-stability-8.scala	passed
 parser-stability-9.scala	passed	
 parser-stability.scala	passed	
 partialApplications.scala	refused	the typer does not support wrong number of type arguments
-patmat1.scala	accepted	
-patmat2.scala	accepted	
+patmat1.scala	passed	
+patmat2.scala	passed	
 patternUnsoundness.scala	refused	the typer does not support adaptation
 patvars.scala	refused	the typer does not support variable in an alternative
 points.scala	refused	the typer does not support member overriding nothing
@@ -1647,7 +1647,7 @@ repeatable	refused	the JVM backend does not support repeated Java annotations be
 repeatedArgs213.scala	refused	the typer does not support adaptation
 rightassoc-extmethod.scala	passed	
 rootImplicits.scala	refused	the typer does not support member not found
-runtimeChecked-2.scala	accepted	
+runtimeChecked-2.scala	skipped	warnings as errors
 runtimeChecked.scala	skipped	warnings as errors
 safe-setting.scala	accepted	
 safeThrowsStrawman.scala	refused	the typer does not support no implicit argument
@@ -1660,7 +1660,7 @@ scoped-quoted-expr-proto.scala	refused	the typer does not support adaptation
 sd143.scala	refused	the JVM backend does not support a super call of a Java or class method via a trait on the JVM
 selfInheritance.scala	refused	the typer does not support anonymous class or object not conforming to a parent's self type
 serialversionuid-not-const.scala	refused	the JVM backend does not support @SerialVersionUID of no constant
-shapeless-hcons.scala	accepted	
+shapeless-hcons.scala	passed	
 simple-opaque.scala	refused	the typer does not support adaptation
 singleton-ctx-bound.scala	refused	the typer does not support context bound of a type without parameters
 singleton-ops-any.scala	refused	the typer does not support adaptation dotty may make
@@ -1749,9 +1749,9 @@ t7239.scala	refused	the typer does not support member not found
 t7259.scala	refused	the typer does not support unresolved name xxxxx
 t7278.scala	missing errors	t7278.scala:11 t7278.scala:12 t7278.scala:17
 t7292-removal.scala	passed	
-t7294.scala	accepted	
+t7294.scala	passed	
 t750	refused	the typer does not support adaptation
-t7868.scala	accepted	
+t7868.scala	passed	
 t8002-nested-scope.scala	passed	
 t8006.scala	refused	the typer does not support adaptation
 t8300-overloading.scala	refused	the typer does not support double definition
@@ -1803,7 +1803,7 @@ tuple-isMappedBy-2.scala	accepted
 tuple-isMappedBy.scala	refused	the typer does not support no implicit argument
 tuple-oob1.scala	accepted	
 tuple-ops.scala	refused	the typer does not support adaptation
-tuple-patterns.scala	accepted	
+tuple-patterns.scala	passed	
 tupled-function-instances-2.scala	missing errors	tupled-function-instances-2.scala:10 tupled-function-instances-2.scala:11 tupled-function-instances-2.scala:12 tupled-function-instances-2.scala:13 tupled-funct
 tupled-function-instances.scala	refused	the typer does not support no implicit argument
 type-cast-purity.scala	refused	the lowering does not support argument of an erased parameter that is not pure

@@ -148,9 +148,10 @@ fn reports_unchecked_type_tests_unless_unchecked() {
                  case _ => 0\n";
     let (run, records, _, _) = report("unchecked", &[], &[("W.scala", tests)]);
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
-    let problems: Vec<[&str; 2]> =
-        records.iter().filter(|r| r[0] == "problem").map(|r| [r[1].as_str(), r[3].as_str()]).collect();
-    assert_eq!(problems, [["warning", "6"], ["warning", "12"]], "{records:?}");
+    let problems: Vec<[&str; 3]> = (records.iter().filter(|r| r[0] == "problem"))
+        .map(|r| [r[1].as_str(), r[3].as_str(), r[4].as_str()])
+        .collect();
+    assert_eq!(problems, [["warning", "6", "9"], ["warning", "12", "9"]], "{records:?}");
 }
 
 /// Type tests whose type arguments the value's type does not determine warn as dotty's do; those
@@ -168,12 +169,39 @@ fn reports_unchecked_type_arguments() {
                  case v: scala.collection.mutable.ListBuffer[String] => 1\n    case _ => 0\n";
     let (run, records, _, _) = report("uncheckedargs", &[], &[("U.scala", tests)]);
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
-    let problems: Vec<[&str; 3]> = (records.iter().filter(|r| r[0] == "problem"))
-        .map(|r| [r[1].as_str(), r[3].as_str(), r[7].as_str()])
+    let problems: Vec<[&str; 4]> = (records.iter().filter(|r| r[0] == "problem"))
+        .map(|r| [r[1].as_str(), r[3].as_str(), r[4].as_str(), r[7].as_str()])
         .collect();
-    assert_eq!(problems, [["warning", "3", "E092"], ["warning", "6", "E092"]], "{records:?}");
+    assert_eq!(problems, [["warning", "3", "9", "E092"], ["warning", "6", "9", "E092"]], "{records:?}");
     let because = "its type arguments can't be determined from Any";
     assert!(records.iter().filter(|r| r[0] == "problem").all(|r| r.iter().any(|f| f.contains(because))));
+}
+
+/// A typed case that earlier cases without guards cover, or that matches no value of the
+/// selector's type once a later case is reachable, warns as unreachable at its pattern, which
+/// hides its unchecked warning; a numeric value or a box may match a union's operand.
+#[test]
+fn reports_typed_cases_earlier_cases_cover() {
+    let tests = "class Cell[+T](val t: T)\nclass A\nclass B\nobject C:\n  \
+                 def f(x: AnyRef) = x match { case c: Cell[Any] => 2; case c: Cell[Int] => 3; case _ => 0 }\n  \
+                 def g[T, U](x: Any) = x match\n    case _: ((T @unchecked) | U) => 1\n    \
+                 case _: ((T @unchecked) & U) => 2\n    case _ => 0\n  \
+                 def h(x: AnyRef) = x match { case _: String if x == null => 1; case _: String => 2; case _ => 0 }\n  \
+                 def j(x: A) = x match\n    case _: (B | String) => 1\n    case _ => 0\n  \
+                 def k(x: Int | String) = x match { case _: Long => 1; case _ => 0 }\n  \
+                 def l(x: Integer | String) = x match { case _: Int => 1; case _ => 0 }\n  \
+                 def m(x: 1 | String) = x match { case _: Long => 1; case _ => 0 }\n";
+    let (run, records, _, _) = report("covered", &[], &[("C.scala", tests)]);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let problems: Vec<[&str; 4]> = (records.iter().filter(|r| r[0] == "problem"))
+        .map(|r| [r[1].as_str(), r[3].as_str(), r[4].as_str(), r[7].as_str()])
+        .collect();
+    let unreachable = |line, column| ["warning", line, column, "E030"];
+    assert_eq!(
+        problems,
+        [unreachable("5", "60"), unreachable("8", "9"), unreachable("12", "9")],
+        "{records:?}"
+    );
 }
 
 #[test]
