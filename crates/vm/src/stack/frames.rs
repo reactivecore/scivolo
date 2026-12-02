@@ -100,15 +100,18 @@ impl Frames {
     }
 
     /// Pushes a frame of method `method`: a header linking to the enclosing frame, then `len`
-    /// slots, whose address it returns. The slots keep what earlier frames left there.
+    /// zeroed slots, whose address it returns.
     #[inline]
     pub fn push_frame(&mut self, method: u64, len: usize) -> Option<usize> {
         let at = self.bounds[1].next_multiple_of(ALIGN);
         let limit = if self.reserve_open { self.end } else { self.end - RESERVE };
         let top = at.checked_add(HEADER + 8 * len).filter(|&t| t <= limit)?;
-        // SAFETY: `at..at + HEADER` lies inside the mapping, above every live frame, and is
-        // 16-byte aligned.
-        unsafe { (at as *mut [u64; 3]).write([self.innermost as u64, method, 0]) };
+        // SAFETY: `at..top` lies inside the mapping, above every live frame, and is 16-byte
+        // aligned.
+        unsafe {
+            (at as *mut [u64; 3]).write([self.innermost as u64, method, 0]);
+            std::ptr::write_bytes((at + HEADER) as *mut u64, 0, len);
+        }
         self.bounds[1] = top;
         self.innermost = at;
         Some(at + HEADER)
@@ -176,5 +179,24 @@ impl Drop for Frames {
         // SAFETY: the memory came from `alloc` in `new` with this layout; the thread's calls have
         // ended, so nothing refers into it.
         unsafe { std::alloc::dealloc(self.bounds[0] as *mut u8, Self::layout(self.size)) };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pushed_frame_slots_are_zero_after_earlier_frames() {
+        let mut frames = Frames::new(4 * RESERVE).expect("a frame stack");
+        let mark = frames.mark();
+        let at = frames.push_frame(1, 4).expect("room for a frame");
+        frames.slots(at, 4).fill(0xdead_beef);
+        frames.reset(mark);
+
+        let again = frames.push_frame(2, 4).expect("room for a frame");
+
+        assert_eq!(again, at);
+        assert_eq!(frames.slots(again, 4), [0; 4]);
     }
 }
