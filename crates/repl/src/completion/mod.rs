@@ -1,4 +1,4 @@
-//! Tab completion as dotty's REPL does it (docs/research/11-completion.md): the labels dotty
+//! Tab completion as dotty's REPL does it (ADR 0018): the labels dotty
 //! computes, filtered and ordered by JLine.
 
 mod labels;

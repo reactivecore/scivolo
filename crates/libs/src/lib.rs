@@ -21,7 +21,7 @@ pub const BUILD: &str = env!("SCIVOLO_BUILD");
 
 const LIBS: [&str; 6] = ["auxlib", "javalib", "nativelib", "clib", "posixlib", "scalalib"];
 
-/// The file name of the TASTy of Scala Native's javalib (research 08 §3).
+/// The file name of the TASTy of Scala Native's javalib.
 pub const JAVALIB_TASTY_JAR: &str = "javalib-tasty-0.5.13.jar";
 
 /// The file name of the TASTy of the JDK's declarations javalib's classes are typed from

@@ -1,6 +1,6 @@
 //! The programs of `tests/programs` (but those `not-lowered.txt` leaves out), some of `tests/jvm` and
 //! those of `tests/vm`, run as `scivolo FILE.scala` through the Rust frontend and lowering
-//! (`SCIVOLO_FRONTEND=strict`); the output must equal `<name>.check` (research 10 §5, level 3).
+//! (`SCIVOLO_FRONTEND=strict`); the output must equal `<name>.check`.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;

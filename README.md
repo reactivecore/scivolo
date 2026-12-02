@@ -267,7 +267,7 @@ flowchart LR
 7. **JavaScript:** `scivolo-js` turns them into Scala.js IR, beside the JVM generator's class
    files and TASTy; Scala.js's linker `scala-js-ld` links the IR into JavaScript.
 
-Decisions are in [docs/adr/](docs/adr/), research in [docs/research/](docs/research/).
+Decisions are in [docs/adr/](docs/adr/), research is in comments on the GitLab issues.
 
 ## Development
 
