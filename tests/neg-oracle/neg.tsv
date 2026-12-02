@@ -208,7 +208,7 @@ eql.scala	refused	the typer does not support comparison of unrelated types
 equality.scala	refused	the typer does not support comparison of unrelated types
 equality1.scala	refused	the typer does not support comparison of unrelated types
 equality2.scala	refused	the typer does not support comparison of unrelated types
-erased-15.scala	refused	the lowering does not support argument of an erased parameter that is not pure
+erased-15.scala	passed	
 erased-4.scala	refused	the lowering does not support reference to an erased value
 erased-5.scala	refused	the typer does not support adaptation
 erased-6.scala	refused	the lowering does not support right-hand side of an erased value that is not pure
@@ -342,12 +342,12 @@ i0248-inherit-refined.scala	refused	the lowering does not support a superclass w
 i0281-null-primitive-conforms.scala	passed	
 i0583-skolemize.scala	refused	the typer does not support adaptation
 i10074.scala	passed	
-i10075.scala	accepted	
+i10075.scala	passed	
 i10082.scala	refused	the typer does not support no implicit argument
 i10098.scala	passed	
 i10268.scala	refused	the typer does not support unresolved name ?
 i10295.scala	passed	
-i10369.scala	accepted	
+i10369.scala	passed	
 i1050.scala	refused	the typer does not support intersection member of an intersected type
 i1050a.scala	refused	the typer does not support lazy value overriding a non-lazy value
 i1050c.scala	refused	the typer does not support type member with conflicting bounds
@@ -717,13 +717,13 @@ i18234.scala	skipped	warnings as errors
 i18244.scala	passed	
 i18265.scala	passed	
 i18274.scala	passed	
-i18302a.scala	accepted	
-i18302b.scala	refused	the JVM backend does not support arguments other than the descriptor's on the JVM
-i18302c.scala	accepted	
-i18302d.scala	accepted	
-i18302e.scala	accepted	
-i18302f.scala	accepted	
-i18302i.scala	accepted	
+i18302a.scala	passed	
+i18302b.scala	passed	
+i18302c.scala	passed	
+i18302d.scala	passed	
+i18302e.scala	passed	
+i18302f.scala	passed	
+i18302i.scala	passed	
 i18302j.scala	refused	the typer does not support structural refinement with a by-name parameter
 i18340.scala	refused	the typer does not support adaptation dotty may make
 i18408a.scala	passed	
@@ -1293,7 +1293,7 @@ i8186.scala	passed
 i8194.scala	accepted	
 i8219.scala	refused	the typer does not support AnyKind argument of a type alias or abstract type
 i827.scala	refused	the typer does not support cyclic inheritance
-i8299.scala	accepted	
+i8299.scala	passed	
 i8333.scala	refused	the typer does not support export of a type whose name the class defines
 i8337.scala	refused	the typer does not support opaque alias outside its bounds
 i8362.scala	refused	the typer does not support compiletime.error with a message that is not a literal
@@ -1391,7 +1391,7 @@ illegal-depmeth.scala	refused	the typer does not support member not found
 illegal-match-types.scala	refused	the typer does not support match type pattern outside the subset
 illegal-refinements.scala	passed	
 impl-conv	accepted	
-implicit-funs.scala	accepted	
+implicit-funs.scala	passed	
 implicit-migration.scala	missing errors	implicit-migration.scala:11 implicit-migration.scala:12 implicit-migration.scala:14 implicit-migration.scala:16 implicit-migration.scala:3 implicit-migration.sc
 implicit-package-object.scala	refused	the typer does not support no implicit argument
 implicit-params.scala	missing errors	implicit-params.scala:19 implicit-params.scala:20 implicit-params.scala:25 implicit-params.scala:26 implicit-params.scala:27

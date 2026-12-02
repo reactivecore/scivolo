@@ -114,6 +114,7 @@ impl Typer<'_> {
         if let Some(what) = self.java_enum_problem(cls, &parents, self.ast.span(id)) {
             return self.unsupported(id, what);
         }
+        self.check_function_parents(cls, &parents, self.ast.span(id));
         self.check_trait_inits(cls, &parents, name_span);
         self.check_parent_prefixes(cls, &parents);
         self.check_parent_param_refs(cls, &parents);

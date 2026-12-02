@@ -31,8 +31,6 @@ experimentalTypeRHS.scala	#621 @experimental, @preview
 experimentalTypes2.scala	#621 @experimental, @preview
 experimentalUnapply.scala	#621 @experimental, @preview
 hidden-type-errors	#623 macros, staging, tuples
-i10075.scala	#615 PolyFunction, context function
-i10369.scala	#615 PolyFunction, context function
 i11118.scala	#620 unreachable case
 i1169.scala	#613 name clash after erasure
 i12188	#110 warnings as errors
@@ -53,12 +51,6 @@ i17292.scala	#621 @experimental, @preview
 i17292b.scala	#621 @experimental, @preview
 i17612b	#110 warnings as errors
 i17613b	#110 warnings as errors
-i18302a.scala	#615 PolyFunction, context function
-i18302c.scala	#615 PolyFunction, context function
-i18302d.scala	#615 PolyFunction, context function
-i18302e.scala	#615 PolyFunction, context function
-i18302f.scala	#615 PolyFunction, context function
-i18302i.scala	#615 PolyFunction, context function
 i18458.scala	#622 annotations, limits
 i1905.scala	#613 name clash after erasure
 i20245	#567 dotty's limits
@@ -78,12 +70,10 @@ i6205.scala	#618 bounds
 i6501.scala	#617 paths and references
 i7359-f.scala	#613 name clash after erasure
 i8194.scala	#619 access
-i8299.scala	#615 PolyFunction, context function
 i8681.scala	#620 unreachable case
 i8711.scala	#620 unreachable case
 i8900-promote.scala	#618 bounds
 impl-conv	#110 warnings as errors
-implicit-funs.scala	#615 PolyFunction, context function
 infer-union-warning-id.scala	#110 warnings as errors
 inlineAccess	#619 access
 java-trait-access	#619 access

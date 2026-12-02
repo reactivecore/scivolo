@@ -2934,3 +2934,32 @@ fn illegal_paths_and_sam_types() {
     let accepted: Vec<&str> = accepted.iter().map(String::as_str).collect();
     check(&rejected, &accepted);
 }
+
+#[test]
+fn poly_function_uses_and_context_function_parents() {
+    let reserved = "`PolyFunction` marker trait is reserved for compiler generated refinements";
+    let must_refine = "PolyFunction subtypes must refine the apply method";
+    let rejected = [
+        ("val p: PolyFunction = [A] => (xs: List[A]) => xs.headOption\n", must_refine),
+        ("def f(a: Option[PolyFunction]) = ()\n", must_refine),
+        ("def f: PolyFunction {} = ???\n", must_refine),
+        (
+            "def f: PolyFunction { def foo(x: Int): Int } = ???\n",
+            "PolyFunction only supports apply method refinements",
+        ),
+        (
+            "def f: PolyFunction { def apply: Int } = ???\n",
+            "Implementation restriction: PolyFunction apply must have",
+        ),
+        ("val f = new PolyFunction { def apply(x: Int): Int = x }\n", reserved),
+        ("trait P extends PolyFunction\nclass C extends P\n", reserved),
+        ("trait F extends (Int ?=> Unit)\n", "trait F cannot extend a context function class"),
+    ];
+    let accepted = [
+        "val p: [A] => List[A] => Option[A] = [A] => (xs: List[A]) => xs.headOption\n",
+        "def f: PolyFunction { def apply[A](x: A): A } = [A] => (x: A) => x\n",
+        "val f: Int ?=> Int = summon[Int]\n",
+        "trait F extends (Int => Unit)\n",
+    ];
+    check(&rejected, &accepted);
+}
