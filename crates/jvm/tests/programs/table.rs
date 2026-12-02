@@ -679,4 +679,5 @@ pub const PROGRAMS: &[Program] = &[
         "annotatedmemberargs",
         "members of a pattern-typed value whose type has one annotated type argument twice",
     ),
+    program("namedthendefault", "namedthendefault", "named arguments of a clause after a lifted call"),
 ];
