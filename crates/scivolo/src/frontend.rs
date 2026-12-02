@@ -2,11 +2,11 @@
 
 use libimage::Image;
 use libs::SCALA;
+use lower::Options;
 use lower::directives::{directives, without_header};
 use macros::{Macros, Settings, VmMacros};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
-use syntax::config::Config;
 use syntax::source::SourceFile;
 use tasty::Universe;
 
@@ -62,11 +62,11 @@ pub fn compile(
     let text = std::str::from_utf8(text).map_err(|_| "a file not in UTF-8")?;
     let mut options: Vec<&str> = given.iter().map(String::as_str).collect();
     options.extend(directives(text, SCALA)?.options);
+    let checked = Options::checked_to_run(&options).map_err(|o| format!("option `{o}`"))?;
     if let Some(m) = macros.as_deref_mut() {
-        m.settings = Settings { quirks: m.settings.quirks, ..Settings::from_options(&options) };
+        m.settings = Settings { quirks: m.settings.quirks, ..checked.macros };
     }
-    options.retain(|o| !Settings::reads(o));
-    let cfg = Config::checked(&options).map_err(|o| format!("option `{o}`"))?;
+    let cfg = checked.config;
     let macros = macros.map(|m| m as &mut dyn Macros);
     let image = image.ok_or("no library image")?;
     let name = source.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
