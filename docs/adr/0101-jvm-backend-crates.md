@@ -3,7 +3,7 @@
 Status: accepted · Date: 2026-11-05 · Its JDK consequence done by ADR 0106 and 0107
 
 ## Context
-The roadmap lists JVM bytecode as optional (Phase 5). Research 46 shows that everything up to
+JVM bytecode was an optional goal. Research 46 shows that everything up to
 dotty's `SelectStatic` is shared with the NIR path; `GenBCode` needs the lowered trees, which NIR
 no longer has (generic signatures, `invokespecial`/`invokedynamic`, inner classes). Neither
 `noak` nor `ristretto_classfile` computes `max_stack`, jump offsets or stack map frames.
