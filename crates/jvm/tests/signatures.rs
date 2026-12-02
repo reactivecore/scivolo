@@ -11,7 +11,7 @@ class Meter(val v: Double) extends AnyVal
 class Name(val s: String) extends AnyVal
 class Box[A](val a: A)
 trait HK[F[_]] {
-  def hkArr(x: Array[F[Int]]): Array[F[Int]] = x
+  def hkArrOf(x: Array[F[Int]]): Array[F[Int]] = x
 }
 trait Variant[+A, -B]
 class Bounded[A <: Comparable[A]]
@@ -330,7 +330,7 @@ const DESCRIPTORS: &[(&str, &str, &str)] = &[
     ("Sigs", "hkArr", "(Ljava/lang/Object;)Ljava/lang/Object;"),
     ("Sigs", "hkArrNested", "(Ljava/lang/Object;)[Ljava/lang/Object;"),
     ("Sigs", "hkArrBound", "([Lscala/collection/immutable/List;)[Lscala/collection/immutable/List;"),
-    ("HK", "hkArr", "(Ljava/lang/Object;)Ljava/lang/Object;"),
+    ("HK", "hkArrOf", "(Ljava/lang/Object;)Ljava/lang/Object;"),
     ("Refined", "one", "(J)J"),
     ("Refined", "arr", "([J)[J"),
     ("Refined", "arrB", "([J)[J"),
