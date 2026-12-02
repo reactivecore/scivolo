@@ -18,9 +18,12 @@ impl Typer<'_> {
     /// Whether `sym` may be referred to from `ctx` through `prefix`, a `this` prefix if `None`
     /// (dotty's `isAccessibleFrom`, its `Local` rules in `unset_local`).
     pub fn is_accessible_from(&mut self, sym: SymbolId, prefix: Option<TypeId>, ctx: Ctx) -> bool {
-        if self.is_within_boundary(sym, ctx) {
-            return true;
-        }
+        self.is_within_boundary(sym, ctx) || self.is_protected_accessible(sym, prefix, ctx)
+    }
+
+    /// Whether protected `sym` may be referred to from `ctx` through `prefix`, a `this` prefix if
+    /// `None`, as a protected member, also when it is `Local` (dotty's `isAccessibleFrom`).
+    pub fn is_protected_accessible(&mut self, sym: SymbolId, prefix: Option<TypeId>, ctx: Ctx) -> bool {
         let flags = self.u.symbol(sym).flags;
         if !(flags.has(PROTECTED) || flags.has(PROTECTEDqualified)) {
             return false;

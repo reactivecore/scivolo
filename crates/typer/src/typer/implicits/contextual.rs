@@ -52,7 +52,7 @@ impl<'a> Typer<'a> {
         let mut chain = Vec::new();
         let mut level = self.implicit_search_start(ctx);
         while let Some(l) = level {
-            chain.extend(level_refs(self, l, ctx.owner)?);
+            chain.extend(level_refs(self, l, ctx)?);
             level = self.levels.outer(l);
         }
         let mut seen: Vec<Leveled> = Vec::new();
@@ -119,8 +119,10 @@ fn combined<'a>(
 
 /// The implicits level `l` makes visible, if any; the outermost level, the root package, has
 /// none, the empty package's being those of its package clause's level. A package's are seen
-/// through the package, those of a package object enclosing `owner` through its `this`.
-fn level_refs(t: &mut Typer<'_>, l: LevelId, owner: SymbolId) -> Result<Option<Refs>, &'static str> {
+/// through the package, those of a package object enclosing `ctx` through its `this`; an
+/// import's not selectable through its qualifier are left out (dotty's `isAccessible`).
+fn level_refs(t: &mut Typer<'_>, l: LevelId, ctx: Ctx) -> Result<Option<Refs>, &'static str> {
+    let owner = ctx.owner;
     let refs = match t.levels.get(l) {
         Level::Scope(entries) => {
             let entries = entries.clone();
@@ -160,7 +162,8 @@ fn level_refs(t: &mut Typer<'_>, l: LevelId, owner: SymbolId) -> Result<Option<R
         }
         Level::Members(_) => return Ok(None),
         &Level::Import(i) => {
-            let cands = imported_implicits(t, i)?;
+            let mut cands = imported_implicits(t, i)?;
+            cands.retain(|(c, _)| c.prefix.is_none_or(|p| t.is_selectable(c.sym, p, ctx)));
             let Some(info) = t.import_info(i) else { return Ok(None) };
             let wildcard = info.selectors.iter().any(|s| s.name == nme::WILDCARD || s.name.is_empty());
             let prec = if wildcard { Prec::WildImport } else { Prec::NamedImport };
