@@ -3,25 +3,16 @@
 //! The unreachable-case error of a pattern's type test that can never succeed (dotty's
 //! `TypeTestsCasts.checkSensical`).
 
+use super::reachability::unreachable_case;
 use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::defn::BOXED;
 use syntax::ast::{NodeId, Tree};
-use syntax::diag::{Message, MessageId};
 use syntax::source::Offset;
 use tasty::{PRIMITIVE_VALUE_CLASSES, SymbolId, Type, TypeId};
 
-/// dotty's `MatchCaseUnreachableID`.
-const MATCH_CASE_UNREACHABLE: u16 = 30;
-
 /// The classes whose type tests erasure makes runtime calls, which it does not check.
 const TUPLE_TESTS: [&str; 3] = ["scala.Tuple", "scala.NonEmptyTuple", "scala.*:"];
-
-/// Builds dotty's `MatchCaseUnreachable` message.
-pub fn unreachable_case() -> Message {
-    let id = MessageId { code: MATCH_CASE_UNREACHABLE, kind: "Match case Unreachable", explained: true };
-    Message { text: "Unreachable case".into(), id: Some(id) }
-}
 
 impl Typer<'_> {
     /// Reports dotty's unreachable-case error at `at` if a pattern's test of a value of type `pt`

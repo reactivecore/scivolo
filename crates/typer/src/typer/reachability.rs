@@ -4,17 +4,25 @@
 //! spaces that are unions of types.
 
 use super::Typer;
-use super::unrelated_tests::unreachable_case;
 use crate::defn::BOXED;
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::tree::MatchKind;
-use syntax::diag::{Diagnostic, Diagnostics, Level};
+use syntax::diag::{Diagnostic, Diagnostics, Level, Message, MessageId};
 use tasty::{ANY, NOTHING, Type, TypeId};
+
+/// dotty's `MatchCaseUnreachableID`.
+const MATCH_CASE_UNREACHABLE: u16 = 30;
 
 /// The primitive value classes whose values may equal one of another such class.
 const NUMERIC: [&str; 7] =
     ["scala.Byte", "scala.Short", "scala.Char", "scala.Int", "scala.Long", "scala.Float", "scala.Double"];
+
+/// Builds dotty's `MatchCaseUnreachable` message.
+pub fn unreachable_case() -> Message {
+    let id = MessageId { code: MATCH_CASE_UNREACHABLE, kind: "Match case Unreachable", explained: true };
+    Message { text: "Unreachable case".into(), id: Some(id) }
+}
 
 /// A case's pattern as far as the check projects it (dotty's `project`).
 enum Projected {
