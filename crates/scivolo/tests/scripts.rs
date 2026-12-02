@@ -124,6 +124,11 @@ fn the_frontend_mode_chooses_the_compiler() {
     let r = scivolo_with(&dir, &["-nowarn"], "warn.scala", "");
     assert_eq!((r.stdout.as_str(), r.stderr.as_str(), cli_calls(&dir)), ("1\n", "", 3));
 
+    for option in ["-deprecation", "-feature"] {
+        let r = scivolo_with(&dir, &[option], "good.scala", "");
+        assert_eq!((r.stdout.as_str(), r.stderr.as_str(), cli_calls(&dir)), ("hi\n", "", 3), "{option}");
+    }
+
     let r = scivolo_with(&dir, &["-Werror"], "warn.scala", "strict");
     assert!(r.stderr.ends_with("the own frontend refuses it (option `-Werror`)\n"), "{}", r.stderr);
     assert_eq!((r.stdout.as_str(), cli_calls(&dir)), ("", 3));
@@ -141,9 +146,16 @@ fn the_frontend_mode_chooses_the_compiler() {
     assert_eq!((r.stdout.as_str(), cli_calls(&dir)), (HELLO, 5));
 
     let r = scivolo_with(&dir, &["-Wfoo"], "good.scala", "");
-    assert!(r.stderr.ends_with("good.scala: falling back to scala-cli (option `-Wfoo`)\n"), "{}", r.stderr);
+    assert_eq!((r.stdout.as_str(), cli_calls(&dir)), ("hi\n", 5), "{}", r.stderr);
+
+    let r = scivolo_with(&dir, &["-Xprint:typer"], "good.scala", "");
+    assert!(
+        r.stderr.ends_with("good.scala: falling back to scala-cli (option `-Xprint:typer`)\n"),
+        "{}",
+        r.stderr
+    );
     assert_eq!((r.stdout.as_str(), cli_calls(&dir)), (HELLO, 6));
-    assert!(std::fs::read_to_string(dir.join("log")).unwrap().contains("--scalac-option -Wfoo"));
+    assert!(std::fs::read_to_string(dir.join("log")).unwrap().contains("--scalac-option -Xprint:typer"));
 
     let r = scivolo_with(&dir, &["-Xfatal-warnings"], "good.scala", "");
     assert!(!r.out.status.success());

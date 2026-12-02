@@ -1,3 +1,4 @@
+use crate::wconf::WCONF;
 use syntax::config::Config;
 
 /// The refusal of a program with warnings where `Options::fatal` holds.
@@ -23,6 +24,9 @@ pub struct Options {
     /// JDK API the sources see.
     pub java_output_version: Option<u16>,
 }
+
+/// Dotty's options that make warnings errors.
+const FATAL_WARNINGS: &[&str] = &["-Werror", "-Xfatal-warnings"];
 
 /// Dotty's option for the number of backend threads, followed by the number or a colon and it.
 const BACKEND_PARALLELISM: &[&str] = &["-Ybackend-parallelism"];
@@ -51,7 +55,7 @@ impl Options {
             Ok(actions) => (actions.into_iter().any(crate::wconf::is_error), None),
             Err(warning) => (false, Some(warning)),
         };
-        let fatal = wconf_fatal || options.iter().any(|o| ["-Werror", "-Xfatal-warnings"].contains(o));
+        let fatal = wconf_fatal || options.iter().any(|o| FATAL_WARNINGS.contains(o));
         let macros = macros::Settings::from_options(options);
         let rest: Vec<&str> = options
             .iter()
@@ -60,6 +64,22 @@ impl Options {
             .collect();
         let config = Config::checked(&rest)?;
         Ok(Options { config, fatal, wconf_warning, macros, backend_parallelism, java_output_version })
+    }
+
+    /// Reads `options` as `checked` for a driver that runs what it compiles (`scivolo`, the
+    /// REPL's file mode, `scivolo-aot`); refuses, as the first option the frontend's
+    /// configuration does not implement, `-java-output-version` and options that make warnings
+    /// fatal without a configuration that does.
+    pub fn checked_to_run(options: &[&str]) -> Result<Options, String> {
+        let checked = Options::checked(options)?;
+        if checked.fatal || checked.java_output_version.is_some() {
+            let effective =
+                |o: &&str| !no_code_effect(o) || FATAL_WARNINGS.contains(o) || o.starts_with(WCONF);
+            let rest: Vec<&str> =
+                options.iter().copied().filter(|o| !macros::Settings::reads(o) && effective(o)).collect();
+            Config::checked(&rest)?;
+        }
+        Ok(checked)
     }
 }
 
@@ -187,5 +207,13 @@ mod tests {
             Options::checked(&["-source:3.0-migration"]).err().as_deref(),
             Some("-source:3.0-migration")
         );
+    }
+
+    #[test]
+    fn running_drivers_ignore_options_without_effect_and_refuse_fatal_warnings() {
+        assert!(Options::checked_to_run(&["-deprecation", "-feature", "-unchecked"]).is_ok());
+        let refused = |o: &[&str]| Options::checked_to_run(o).err();
+        assert_eq!(refused(&["-deprecation", "-Werror"]).as_deref(), Some("-Werror"));
+        assert_eq!(refused(&["-release", "17"]).as_deref(), Some("-release"));
     }
 }
