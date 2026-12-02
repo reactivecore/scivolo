@@ -97,6 +97,10 @@ impl Config {
                     "false" => cfg.force_forwarders = false,
                     _ => unknown(arg),
                 },
+                "-Xmax-inlines" => match value().parse() {
+                    Ok(n) => cfg.max_inlines = n,
+                    Err(_) => unknown(arg),
+                },
                 "-Werror" | "-Xfatal-warnings" => {
                     cfg.warnings.fatal = true;
                     unknown(arg)
@@ -146,6 +150,9 @@ mod tests {
         assert!(!Config::checked(&["-Xmixin-force-forwarders:false"]).unwrap().force_forwarders);
         assert!(Config::checked(&["-Wnonunit-statement", "-source", "3.9"]).is_ok());
         assert!(Config::checked(&["-source:3.4-migration"]).unwrap().source_version.migrating);
+        assert_eq!(Config::checked(&["-Xmax-inlines", "64"]).unwrap().max_inlines, 64);
+        assert_eq!(Config::checked(&["-Xmax-inlines:8"]).unwrap().max_inlines, 8);
+        assert_eq!(Config::checked(&["-Xmax-inlines:x"]).err().as_deref(), Some("-Xmax-inlines:x"));
     }
 
     #[test]

@@ -100,7 +100,7 @@ fn no_code_effect(o: &str) -> bool {
             | "-unchecked"
             | "-Yretain-trees"
             | "-Xcheck-macros"
-    ) || ["-W", "-opt", "-Ycheck"].iter().any(|p| o.starts_with(p))
+    ) || ["-W", "-opt", "-Ycheck", "-J"].iter().any(|p| o.starts_with(p))
 }
 
 #[cfg(test)]
@@ -128,8 +128,16 @@ mod tests {
 
     #[test]
     fn ignores_options_without_code_effect() {
-        let options =
-            ["-experimental", "-feature", "-unchecked", "-Xcheck-macros", "-opt", "-Ycheck:all", "-rewrite"];
+        let options = [
+            "-experimental",
+            "-feature",
+            "-unchecked",
+            "-Xcheck-macros",
+            "-opt",
+            "-Ycheck:all",
+            "-rewrite",
+            "-J-Xss8m",
+        ];
         assert!(Options::checked(&options).is_ok());
         let lints = Options::checked(&["-Wunused:all", "-Wnonunit-statement"]).unwrap().config.warnings.lints;
         assert!(lints.contains(syntax::config::Lints::NONUNIT_STATEMENT));

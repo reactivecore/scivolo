@@ -349,6 +349,8 @@ pub struct Typer<'a> {
     pub features: Features,
     /// `-Yexplicit-nulls`.
     pub explicit_nulls: bool,
+    /// `Config::max_inlines`.
+    pub max_inlines: u32,
     pub nullables: nullables::Nullables,
     /// The setting that makes the top-level definitions experimental (`Config::experimental`).
     pub experimental: Option<&'static str>,
@@ -594,6 +596,7 @@ impl<'a> Typer<'a> {
             erasure_diags: Diagnostics::default(),
             features: cfg.features,
             explicit_nulls: cfg.explicit_nulls,
+            max_inlines: cfg.max_inlines,
             nullables: Default::default(),
             experimental: cfg.experimental,
             lints: cfg.warnings.lints,
