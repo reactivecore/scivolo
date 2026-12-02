@@ -5,7 +5,7 @@
 
 use super::{Pt, Typer};
 use crate::defn::BOXED;
-use syntax::ast::{NodeId, Tree};
+use syntax::ast::{NodeId, Span, Tree};
 use syntax::diag::{Message, MessageId};
 use syntax::source::Offset;
 use tasty::{PRIMITIVE_VALUE_CLASSES, SymbolId, Type, TypeId};
@@ -49,13 +49,15 @@ impl Typer<'_> {
         }
     }
 
-    /// Determines where the type test of typed pattern `id` is reported: at the start of the
-    /// bind recorded for it, else at its own.
-    pub fn typed_pattern_start(&self, id: NodeId) -> Offset {
-        match self.typed_pattern_start {
+    /// Determines where the type test of typed pattern `id` is reported: from the start of the
+    /// bind recorded for it, else of its own, to its end, pointing at the start.
+    pub fn typed_pattern_span(&self, id: NodeId) -> Span {
+        let span = self.ast.span(id);
+        let start = match self.typed_pattern_start {
             Some((p, start)) if p == id => start,
-            _ => self.ast.span(id).start(),
-        }
+            _ => span.start(),
+        };
+        Span::new(start, span.end(), start)
     }
 
     /// Whether a value of type `x` can be of type `test` (dotty's `transformTypeTest`); an

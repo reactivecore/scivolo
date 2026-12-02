@@ -45,15 +45,15 @@ impl Typer<'_> {
                 Ok(Some(tagged)) => return tagged,
                 Ok(None) if ctx.mode.is(Mode::INLINE_CASE) => {}
                 Ok(None) if self.is_erased_test_type(tpe) => {
-                    self.warn_unchecked_type_test(pt, tpe, self.ast.span(id));
+                    self.warn_unchecked_type_test(pt, tpe, self.typed_pattern_span(id));
                 }
                 Ok(None) => return self.unsupported(id, "type pattern needing a type test or type binding"),
                 Err(what) => return self.unsupported(id, what),
             }
         } else if pattern && !self.is_error(tpt) && !ctx.mode.is(Mode::INLINE_CASE) {
-            self.warn_unchecked_type_test(pt, tpe, self.ast.span(id));
-            let start = self.typed_pattern_start(id);
-            self.check_reachable_type_test(pt, tpe, start);
+            let span = self.typed_pattern_span(id);
+            self.warn_unchecked_type_test(pt, tpe, span);
+            self.check_reachable_type_test(pt, tpe, span.start());
         }
         let expr = match *self.ast.tree(expr) {
             Tree::Ident { name } if pattern && self.text(name.name) == nme::WILDCARD => {
