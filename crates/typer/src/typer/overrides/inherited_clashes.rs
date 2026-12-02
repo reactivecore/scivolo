@@ -49,7 +49,7 @@ impl OverrideChecks {
         false
     }
 
-    /// The methods named `name` of the base classes with run-time names, completed with their
+    /// The methods of the base classes with run-time name `name`, completed with their
     /// erased classes: the concrete ones, then the abstract ones, each from the nearest base
     /// class on.
     fn clash_entries(&self, t: &mut Typer<'_>, name: &str) -> Vec<SymbolId> {
@@ -57,7 +57,8 @@ impl OverrideChecks {
         for &b in &self.bases {
             let decls = t.u.symbol(b).decls.clone();
             for d in decls.into_iter().rev() {
-                if t.u.symbol(d).name == name && t.u.symbol(d).kind == Kind::Def && at_run_time(t.u, d) {
+                if t.u.symbol(d).run_name() == name && t.u.symbol(d).kind == Kind::Def && at_run_time(t.u, d)
+                {
                     t.complete(d);
                     t.complete_erased_classes(d);
                     found.push(d);
@@ -71,9 +72,9 @@ impl OverrideChecks {
     }
 }
 
-/// The names of the methods with run-time names class `c` declares.
+/// The run-time names of the methods class `c` declares.
 fn method_names(t: &Typer<'_>, c: SymbolId) -> HashSet<String> {
     let decls = t.u.symbol(c).decls.iter().copied();
     let methods = decls.filter(|&d| t.u.symbol(d).kind == Kind::Def && at_run_time(t.u, d));
-    methods.map(|d| t.u.symbol(d).name.clone()).collect()
+    methods.map(|d| t.u.symbol(d).run_name().to_string()).collect()
 }

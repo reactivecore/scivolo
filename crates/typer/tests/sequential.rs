@@ -559,6 +559,7 @@ fn overrides_with_incompatible_types() {
         "class P { type T }\nclass A { def f(p: P): p.T = ??? }\nclass B extends A { override def f(q: P): q.T = ??? }\n",
         "class A { def f(x: Int)(using s: String): Int = 1 }\nclass B extends A { override def f(x: Int)(using t: String): Int = 2 }\n",
         "trait A { def productElementName(n: Int): String = \"\" }\ncase class X(a: Int) extends A\n",
+        "import scala.annotation.targetName\ntrait T { def f(x: => String): Int; @targetName(\"f2\") def f(x: => Int): Int }\nclass C { def f(x: => String): Int = 1; @targetName(\"f2\") def f(x: => Int): Int = x }\nobject B extends C, T\n",
     ];
     for text in compatible {
         assert_eq!(errors_first(text), Ok(()), "{text}");
