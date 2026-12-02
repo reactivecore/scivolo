@@ -3,24 +3,16 @@
 //! The unreachable-case error of a pattern's type test that can never succeed (dotty's
 //! `TypeTestsCasts.checkSensical`).
 
+use super::reachability::unreachable_case;
 use super::{Pt, Typer};
+use crate::ctx::{Ctx, Mode};
 use crate::defn::BOXED;
 use syntax::ast::{NodeId, Span, Tree};
-use syntax::diag::{Message, MessageId};
 use syntax::source::Offset;
 use tasty::{PRIMITIVE_VALUE_CLASSES, SymbolId, Type, TypeId};
 
-/// dotty's `MatchCaseUnreachableID`.
-const MATCH_CASE_UNREACHABLE: u16 = 30;
-
 /// The classes whose type tests erasure makes runtime calls, which it does not check.
 const TUPLE_TESTS: [&str; 3] = ["scala.Tuple", "scala.NonEmptyTuple", "scala.*:"];
-
-/// Builds dotty's `MatchCaseUnreachable` message.
-pub fn unreachable_case() -> Message {
-    let id = MessageId { code: MATCH_CASE_UNREACHABLE, kind: "Match case Unreachable", explained: true };
-    Message { text: "Unreachable case".into(), id: Some(id) }
-}
 
 impl Typer<'_> {
     /// Reports dotty's unreachable-case error at `at` if a pattern's test of a value of type `pt`
@@ -28,10 +20,12 @@ impl Typer<'_> {
     /// unrelated, as `case x: B` on an `A` of an unrelated class `B`, `case Some(_)` on `None` or
     /// `case (a, b, c)` on a pair. Tests of unions, singletons, tuples, arrays, `Null`, `Nothing`,
     /// `Singleton` and abstract or opaque types are not checked, nor classes a value might be a
-    /// subclass of at runtime.
-    pub fn check_reachable_type_test(&mut self, pt: Pt, tpe: TypeId, at: Offset) {
+    /// subclass of at runtime; neither are inline matches and code in inline methods, whose
+    /// expansions dotty does not flag, in context `ctx`.
+    pub fn check_reachable_type_test(&mut self, pt: Pt, tpe: TypeId, at: Offset, ctx: Ctx) {
         let Pt::Type(p) = pt else { return };
-        if self.is_sensical_test(p, tpe) {
+        let inline = ctx.mode.is(Mode::INLINE_CASE) || self.enclosing_inline(ctx.owner).is_some();
+        if inline || self.is_sensical_test(p, tpe) {
             return;
         }
         self.erasure_diags.error_at(at, at, at, unreachable_case());
