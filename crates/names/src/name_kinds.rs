@@ -44,6 +44,8 @@ const SPECIALIZED_PREFIX: &str = "$mc";
 const SPECIALIZED_SUFFIX: &str = "$sp";
 /// The prefix of an inline accessor's name.
 pub const INLINE_PREFIX: &str = "inline$";
+/// The separator of dotty's `UniqueInlineName`, of an inline accessor that passes its receiver.
+pub const UNIQUE_INLINE: &str = "$i";
 
 /// Builds the expanded name `prefix$$name` (dotty's `ExpandedName`).
 pub fn expanded(prefix: &str, name: &str) -> String {

@@ -5,6 +5,7 @@
 
 use crate::name_kinds::{
     DEFAULT_GETTER, EXPAND_SEPARATOR, EXT_METH, INLINE_PREFIX, SUPER_PREFIX, TRAIT_SETTER_SEPARATOR,
+    UNIQUE_INLINE,
 };
 
 /// dotty's tag of a qualified name `p.x` (`QUALIFIED`).
@@ -13,6 +14,8 @@ const QUALIFIED: u8 = 2;
 const EXPANDED: u8 = 3;
 /// dotty's tag of a trait setter's name `T$_setter_$x` (`TRAITSETTER`).
 const TRAIT_SETTER: u8 = 6;
+/// dotty's tag of a unique name, here an inline accessor's `inline$m$iN` (`UNIQUE`).
+const UNIQUE: u8 = 10;
 /// dotty's tag of a default getter's name `m$default$N` (`DEFAULTGETTER`).
 const DEFAULT_GETTER_TAG: u8 = 11;
 /// dotty's tag of a super accessor's name `super$x` (`SUPERACCESSOR`).
@@ -54,7 +57,8 @@ pub fn qualified_key(full: &str) -> NameKey<'_> {
 
 /// Determines the key dotty's `NameOrdering` sorts member name `name` by, reading its kinds from
 /// its spelling from the outermost kind in: trait setters, expanded names, extension methods,
-/// default getters, super, inline and protected accessors; other names count as simple.
+/// default getters, unique inline accessors `inline$m$iN`, super, inline and protected accessors;
+/// other names count as simple.
 pub fn name_key(name: &str) -> NameKey<'_> {
     let derived = |tag, info, of| NameKey::Derived(tag, info, Box::new(name_key(of)));
     if let Some((prefix, x)) = name.split_once(TRAIT_SETTER_SEPARATOR) {
@@ -67,11 +71,13 @@ pub fn name_key(name: &str) -> NameKey<'_> {
     if let Some(m) = name.strip_suffix(EXT_METH).filter(|m| !m.is_empty()) {
         return derived(EXT_METH_TAG, Info::None, m);
     }
-    if let Some((m, n)) = name.rsplit_once(DEFAULT_GETTER)
-        && let Ok(n) = n.parse()
-        && !m.is_empty()
-    {
-        return derived(DEFAULT_GETTER_TAG, Info::Number(n), m);
+    for (separator, tag) in [(DEFAULT_GETTER, DEFAULT_GETTER_TAG), (UNIQUE_INLINE, UNIQUE)] {
+        if let Some((m, n)) = name.rsplit_once(separator)
+            && let Ok(n) = n.parse()
+            && !m.is_empty()
+        {
+            return derived(tag, Info::Number(n), m);
+        }
     }
     let prefixed = [
         (SUPER_PREFIX, SUPER_ACCESSOR),
@@ -107,6 +113,16 @@ mod tests {
         let mut names = ["B$$x", "A$$y", "A$$x", "T$_setter_$v_=", "protected$n"];
         names.sort_by_key(|n| name_key(n));
         assert_eq!(names, ["A$$x", "B$$x", "A$$y", "T$_setter_$v_=", "protected$n"]);
+    }
+
+    #[test]
+    fn unique_inline_accessors_by_number_first() {
+        let mut names = ["inline$value$i2", "inline$inner$i2", "inline$last$i1", "inline$inner$i1", "make"];
+        names.sort_by_key(|n| name_key(n));
+        assert_eq!(
+            names,
+            ["make", "inline$inner$i1", "inline$last$i1", "inline$inner$i2", "inline$value$i2"]
+        );
     }
 
     #[test]
