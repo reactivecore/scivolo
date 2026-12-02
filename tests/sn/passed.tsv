@@ -1,0 +1,15 @@
+# group	macos	linux
+language	241	241
+scala.scalanative	818	819
+java.lang	586	586
+java.io	283	283
+java.net	124	124
+java.math	778	778
+java.nio	2747	2749
+java.util	3295	3295
+java.util.concurrent	3310	3310
+niobuffer	546	546
+posixlib	65	65
+runtime	29	29
+java.lang.invoke	10010	10010
+other	54	54

@@ -25,8 +25,8 @@ where their resource files are.
 | Group | Passed | Failed | Skipped |
 |---|---:|---:|---:|
 | language (`scala.*`) | 241 | 0 | 1 |
-| scala.scalanative | 818 | 10 | 18 |
-| java.lang | 586 | 2 | 3 |
+| scala.scalanative | 818 | 10 | 19 |
+| java.lang | 584 | 4 | 3 |
 | java.io | 283 | 0 | 0 |
 | java.net | 122 | 0 | 4 |
 | java.math | 778 | 0 | 0 |
@@ -38,12 +38,16 @@ where their resource files are.
 | runtime | 29 | 0 | 0 |
 | java.lang.invoke | 10010 | 0 | 0 |
 | other | 54 | 0 | 0 |
-| SelfSentSignalTest (#481) | 0 | 0 | 1 |
-| **total** | **22884** | **14** | **50** |
+| **total** | **22882** | **16** | **50** |
 
 Counts are test methods of Scala Native 0.5.13's unit tests for Scala 3.9 and JDK 21, from macOS.
-`other` holds the test classes outside the named packages. Linux fails the same tests. It skips
-four more: the read-only-file cases, because the CI container runs as root.
+`other` holds the test classes outside the named packages. Linux does
+not fail the three tests of `ProcessTest` and `UnwindBacktraceTest` below, and skips eight that
+need a user other than root, as the CI container runs as root.
+
+`scripts/sn_gate.py` fails the report on a failure that `tests/sn/expected-failures.tsv` does not
+list for the platform, on a listed one that passes and on a group with fewer passed tests than
+`tests/sn/passed.tsv` says.
 
 The 10 tests of `native/src/test/scala-3.9+` (`SafeZoneTest`) need the `SafeZone` object of
 nativelib's `scala-3.9+` sources, which the published nativelib jar, built with Scala 3.3, lacks:
@@ -81,6 +85,8 @@ instead of the run.
 - **ARM64 pointer authentication probe.** `UnwindBacktraceTest.featureInstructionsDoNotRaiseSigill`
   calls the C function `scalanative_arm64_unwind_pauth_lr_probe` of Scala Native's bundled
   libunwind, which the VM does not link.
+- **Missing commands on the macOS runner.** `ProcessTest.childPathIsNotUsedToFindExecutable` and
+  `nonExistentCommand` get `EACCES` instead of `ENOENT` (#591).
 - **Reachability fence.** `ReachabilityFenceTestOnJDK9.keepsReferentReachableUntilTheFence`
   sees its weak reference not enqueued after the fence and a collection (#479).
 - **Continuations and virtual threads.** The VM has no continuations: `LinktimeInfo`'s

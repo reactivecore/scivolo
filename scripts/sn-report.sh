@@ -2,7 +2,8 @@
 # Runs the JUnit tests built by `scripts/sn-tests.sh all` in groups and prints a Markdown table
 # of passed, failed and skipped tests per group, also to report.md in SCIVOLO_REPORT (default
 # tmp/sn-report), where the per-group output lands too. SCIVOLO_TIMEOUT (default 60 s) bounds
-# each group. Exits 1 if a group other than a known failure did not complete or passed no test.
+# each group. Exits 1 if a group other than a known failure did not complete or passed no test and,
+# unless SCIVOLO_REPORT is set, if scripts/sn_gate.py finds a difference from tests/sn.
 set -uo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 out=${SCIVOLO_REPORT:-$root/tmp/sn-report}
@@ -56,4 +57,8 @@ report() {
   echo "| **total** | **$total_p** | **$total_f** | **$total_s** | |"
   return $incomplete
 }
+rm -f "$out"/*.txt
 report | tee "$out/report.md"
+status=$?
+if [ -z "${SCIVOLO_REPORT:-}" ]; then python3 "$root/scripts/sn_gate.py" "$out" || status=1; fi
+exit $status

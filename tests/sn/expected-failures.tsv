@@ -1,0 +1,27 @@
+# test	platform (all, macos, linux)	outcome (fail, flaky, skip)	reason
+org.scalanative.testsuite.javalib.lang.ThreadTest.currentThreadGetStackTrace	all	fail	stack traces of threads, ADR 0008
+org.scalanative.testsuite.javalib.lang.ref.ReachabilityFenceTestOnJDK9.keepsReferentReachableUntilTheFence	all	fail	reachability fence, #479
+org.scalanative.testsuite.javalib.lang.ProcessTest.childPathIsNotUsedToFindExecutable	macos	flaky	permission denied on the CI runner, #591
+org.scalanative.testsuite.javalib.lang.ProcessTest.nonExistentCommand	macos	flaky	permission denied on the CI runner, #591
+org.scalanative.testsuite.javalib.util.ServiceLoaderProviderTestOnJDK9.loadedProvidersAsSuppliers	all	fail	service providers, ADR 0007
+org.scalanative.testsuite.javalib.util.ServiceLoaderTest.loadService	all	fail	service providers, ADR 0007
+scala.scalanative.runtime.IntrinsicsTest.sizeOfClassTest	all	fail	object layout, ADR 0003
+scala.scalanative.runtime.UnwindBacktraceTest.featureInstructionsDoNotRaiseSigill	macos	fail	ARM64 pointer authentication probe, docs/conformance.md
+scala.scalanative.runtime.monitor.ClassMonitorRootTest.concurrentClassInflationSurvivesCollections	all	fail	object layout, ADR 0003
+scala.scalanative.runtime.monitor.ClassMonitorRootTest.inflatedMonitorOfAClassSurvivesCollections	all	fail	object layout, ADR 0003
+scala.scalanative.runtime.monitor.ClassMonitorRootTest.inflatedMonitorOfAConstantSingletonSurvivesCollections	all	fail	object layout, ADR 0003
+scala.scalanative.runtime.monitor.ClassMonitorRootTest.inflatedMonitorOfAStringLiteralSurvivesCollections	all	fail	object layout, ADR 0003
+scala.scalanative.runtime.monitor.ClassMonitorRootTest.inflatedMonitorsOfManyStaticObjectsSurviveCollections	all	fail	object layout, ADR 0003
+scala.scalanative.runtime.monitor.MonitorStarvationTest.waiterOnInflatedMonitorIsNotStarved	all	fail	object layout, ADR 0003
+scala.scalanative.runtime.monitor.MonitorStarvationTest.waiterOnThinMonitorIsNotStarved	all	fail	object layout, ADR 0003
+scala.scalanative.runtime.monitor.StringBackingArrayMonitorRootTest.backingArrayMonitorSurvivesAfterStringSectionActivation	all	fail	object layout, ADR 0003
+org.scalanative.testsuite.javalib.io.FileOutputStreamTest.attemptToCreateFileInReadonlyDirectory	all	skip	run as root
+org.scalanative.testsuite.javalib.io.FileOutputStreamTest.attemptToOpenReadonlyRegularFile	all	skip	run as root
+org.scalanative.testsuite.javalib.io.RandomAccessFileTest.canNotOpenReadOnlyFileForWrite	all	skip	run as root
+org.scalanative.testsuite.javalib.lang.ProcessTest.nonExecutableFile	all	skip	run as root
+org.scalanative.testsuite.javalib.nio.channels.FileChannelTest.canWriteToFileWithoutReadPermission	all	skip	run as root
+org.scalanative.testsuite.javalib.nio.channels.FileChannelTest.fileChannelThrowsAccessDeniedForReadOnly	all	skip	run as root
+org.scalanative.testsuite.javalib.nio.file.FilesCreateTempExceptionsTest.createTempDirectoryInReadOnlyDirectory	all	skip	run as root
+org.scalanative.testsuite.javalib.nio.file.FilesCreateTempExceptionsTest.createTempFileInReadOnlyDirectory	all	skip	run as root
+org.scalanative.testsuite.javalib.net.SocketTest.closeUnblocksConnect	all	skip	connecting to a full backlog does not block
+org.scalanative.testsuite.javalib.net.SocketTest.closeUnblocksConnectWithTimeout	all	skip	connecting to a full backlog does not block
