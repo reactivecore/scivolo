@@ -78,11 +78,12 @@ impl Typer<'_> {
             .find(|&s| !self.u.is_type_symbol(s) && self.u.symbol(s).flags.has(tasty::tags::OBJECT))
     }
 
-    /// Whether `sym` is accessible through `prefix` from `ctx` and not kept `Local` from it
-    /// (dotty's `isAccessibleFrom`).
+    /// Whether `sym` is accessible through `prefix` from `ctx` and not kept `Local` from it, or
+    /// accessible there as a protected member (dotty's `isAccessibleFrom`).
     pub fn is_selectable(&mut self, sym: SymbolId, prefix: TypeId, ctx: Ctx) -> bool {
         self.is_accessible_from(sym, Some(prefix), ctx)
-            && !(self.is_foreign_local(sym, prefix, ctx) && self.keeps_local(sym))
+            && (!(self.is_foreign_local(sym, prefix, ctx) && self.keeps_local(sym))
+                || self.is_protected_accessible(sym, Some(prefix), ctx))
     }
 
     /// Whether one of `syms`, members `name` of `qual_tpe`, or one of the non-private members
@@ -131,7 +132,10 @@ impl Typer<'_> {
             return Ok(());
         }
         if self.keeps_local(sym) {
-            return Err(INACCESSIBLE_MEMBER);
+            return match self.is_protected_accessible(sym, prefix, ctx) {
+                true => Ok(()),
+                false => Err(INACCESSIBLE_MEMBER),
+            };
         }
         let flags = self.syms.flags[&sym];
         self.syms.set_flags(self.u, sym, flags.and_not(f::LOCAL));
