@@ -105,7 +105,7 @@ fn constrain_simple(t: &mut Typer, pat: TypeId, scrut: TypeId, (p, s): (SymbolId
     else {
         return false;
     };
-    let invariant = refinement_is_invariant(t, pat);
+    let invariant = t.gadt.force_invariant_refinement || refinement_is_invariant(t, pat);
     let params = t.u.type_params(base);
     let (mark, gadt_mark) = (t.constraint.mark(), t.u.gadt().mark());
     let ok = params.iter().zip(args_s.iter().zip(&args_p)).all(|(&param, (&arg_s, &arg_p))| {
