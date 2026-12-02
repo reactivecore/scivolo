@@ -50,7 +50,7 @@ pub fn rename_direct(l: &mut Lower, m: SymbolId, info: TypeId) {
 /// Whether the context functions `t` nests take erased parameters only.
 fn all_erased(l: &mut Lower, t: TypeId) -> bool {
     let t = l.u.dealias(t);
-    if l.u.applied(t).is_some() && super::context_results::is_context_function(l, t) {
+    if l.u.applied(t).is_some() && l.u.is_context_function_type(t) {
         return false;
     }
     let Some(info) = l.u.poly_function_apply(t) else { return true };

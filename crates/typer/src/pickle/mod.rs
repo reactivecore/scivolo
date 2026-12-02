@@ -11,6 +11,7 @@ mod cases;
 mod closure_formals;
 mod comments;
 mod constructor_params;
+mod context_results;
 mod defs;
 mod dropped_annotations;
 mod inferred_captures;

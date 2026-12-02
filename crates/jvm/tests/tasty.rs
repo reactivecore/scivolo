@@ -160,6 +160,7 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
     ("summonedmirrors", &["S", "Summoned"]),
     ("skolems", &["Skolems"]),
     ("patternbounds", &["Arity", "Kinds", "Nested"]),
+    ("contextresults", &["ctxlib/ContextResults", "ctxlib/Holder"]),
 ];
 
 /// The trees, positions and flag attributes of the classes of `DOTTY_TASTY` are dotty's: the
@@ -237,7 +238,8 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
 /// `@unchecked` of a sum mirror's `ordinal` has no position (summonedmirrors.scala), and types
 /// over two skolems with the same info are not shared (skolems.scala), and a type pattern's
 /// variable has its class's or alias's parameter bounds as they are, seen from the pattern type's
-/// prefix (patternbounds.scala).
+/// prefix (patternbounds.scala), and a method whose right-hand side is a context closure is
+/// annotated `ContextResultCount` before its other annotations (contextresults.scala).
 /// Needs a JDK (java on the PATH), as dotty's did.
 #[test]
 fn probes_pickle_as_dotty_s() {
@@ -569,6 +571,15 @@ fn macro_splices_and_quotes_pickle_as_dotty_s() {
 fn exported_match_aliases_reduce_from_tasty() {
     if let Some(out) = lib_and_use_output("exportedaliases") {
         assert_eq!(out, "1\n");
+    }
+}
+
+/// The methods with context function results of tests/jvm/tastylib/contextlib/lib.scala, read
+/// from its TASTy, take the context parameters as their own, as their class files do (#629).
+#[test]
+fn context_results_read_from_tasty_are_parameters() {
+    if let Some(out) = lib_and_use_output("contextlib") {
+        assert_eq!(out, "4\n14\n");
     }
 }
 

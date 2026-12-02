@@ -140,6 +140,8 @@ pub const INLINE_PARAM: &str = "scala.annotation.internal.InlineParam";
 pub const ERASED_PARAM: &str = "scala.annotation.internal.ErasedParam";
 pub const SOURCE_FILE: &str = "scala.annotation.internal.SourceFile";
 pub const CHILD: &str = "scala.annotation.internal.Child";
+/// The annotation of a method whose result's first `n` context functions it takes as parameters.
+pub const CONTEXT_RESULT_COUNT: &str = "scala.annotation.internal.ContextResultCount";
 pub const PURE: &str = "scala.caps.Pure";
 pub const INFERRED: &str = "scala.caps.internal$.inferred";
 /// The annotation keeping the capture sets of a closure parameter in an inferred function type.
