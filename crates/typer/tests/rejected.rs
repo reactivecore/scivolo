@@ -1454,6 +1454,25 @@ class SubFlow[+Out, +Mat, +F[+_]] extends FlowOps[Out, Mat]:
     check(&[(flow, "unsupported member of an annotated type constructor applied")], &[]);
 }
 
+/// A projection `Single[Long]#Append` of an alias whose right-hand side selects a term of `this`
+/// (`tail.Append`) is refused: dotty expands it to the alias seen from the class type, through
+/// ranges for that term (pos/i12373).
+#[test]
+fn projections_of_aliases_selecting_a_term_of_this_are_refused() {
+    let columns = "sealed trait ColumnSet:
+  type Append[That <: ColumnSet] <: ColumnSet
+case object Empty extends ColumnSet:
+  type Append[That <: ColumnSet] = That
+case class Cons[A, B <: ColumnSet](head: A, tail: B) extends ColumnSet:
+  type Append[That <: ColumnSet] = Cons[A, tail.Append[That]]
+type Single[A] = Cons[A, Empty.type]
+object Test:
+  def f(x: Single[Long]#Append[Single[String]]) = x
+";
+    let refusal = "unsupported projection of an alias selecting a term of this on a type";
+    check(&[(columns, refusal)], &[]);
+}
+
 /// The constructor proxy of a class imported by name or by a wildcard, here without a JDK: an
 /// outer definition of its name, or an outer import of it by name beside a wildcard import,
 /// makes it ambiguous (E049), a term with an `apply` an outer

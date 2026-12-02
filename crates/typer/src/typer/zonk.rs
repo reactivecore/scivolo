@@ -21,7 +21,7 @@ fn substituted(u: &mut Universe, c: &Constraint, t: TypeId, changed: &mut bool, 
                 let mut prefix_changed = false;
                 let pre = substituted(u, c, p, &mut prefix_changed, keep);
                 if !prefix_changed {
-                    return None;
+                    return Some(part);
                 }
                 *changed = true;
                 let arg = u.arg_for_param(pre, s).filter(|&a| u.bounds(a).is_none());
