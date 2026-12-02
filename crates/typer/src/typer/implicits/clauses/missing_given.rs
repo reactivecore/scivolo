@@ -11,7 +11,7 @@ use crate::tpd::TNodeId;
 use syntax::ast::flags as f;
 use syntax::ast::{Ast, NodeId, Span, Tree};
 use syntax::diag::Message;
-use tasty::{ANY, Kind, SymbolId, Type, TypeId, Universe};
+use tasty::{Kind, SymbolId, TypeId};
 
 const IMPLICIT_AMBIGUOUS: &str = "scala.annotation.implicitAmbiguous";
 
@@ -107,19 +107,9 @@ impl ImplicitClause {
         if t.types().open_vars(formal).is_empty() {
             return t.plain_text(formal);
         }
-        let targs = self.type_args(t)?;
-        let named = |u: &mut Universe, any: bool| {
-            u.map_type(formal, &mut |u, part| {
-                let &(_, p) = targs.iter().find(|&&(a, _)| a == part && u.var(a).is_some())?;
-                Some(if any { ANY } else { u.intern_type(Type::Sym(None, p)) })
-            })
-        };
-        let (checked, shown) = (named(t.u, true), named(t.u, false));
-        if !t.types().open_vars(checked).is_empty() {
-            return None;
-        }
-        t.plain_text(checked)?;
-        Some(t.u.show_user(shown)).filter(|text| !text.contains(['<', '?']))
+        let named = self.named_vars(t, formal)?;
+        t.plain_text(named.checked)?;
+        Some(t.u.show_user(named.shown)).filter(|text| !text.contains(['<', '?']))
     }
 
     /// Reports `msg` and returns an error tree if dotty reports it in this context.

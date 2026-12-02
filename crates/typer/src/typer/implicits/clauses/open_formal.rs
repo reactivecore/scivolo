@@ -11,6 +11,14 @@ use tasty::{ANY, NOTHING, SymbolId, Type, TypeId, TypeVars, Universe, VarId};
 /// The text after which dotty lists the type variables of a message.
 const WHERE: &str = "where:    ";
 
+/// A type with open type variables of a method's type parameters replaced.
+pub struct NamedVars {
+    /// The type with each such variable replaced by `Any`.
+    pub checked: TypeId,
+    /// The type with each such variable replaced by its type parameter.
+    pub shown: TypeId,
+}
+
 impl ImplicitClause {
     /// Reports that no implicit argument was found for parameter `param` of type `formal`, which
     /// has open type variables of the method's type parameters, as `Conversion[UC, P]` for
@@ -38,6 +46,14 @@ impl ImplicitClause {
     /// `formal` as dotty's message shows it, its open type variables of the method's type
     /// parameters by those parameters' names: `Conversion[qq.UC, P]`.
     fn open_formal_text(&self, t: &mut Typer<'_>, formal: TypeId) -> Option<String> {
+        let named = self.named_vars(t, formal)?;
+        t.message_text(named.checked)?;
+        Some(t.u.show_message(named.shown)).filter(|text| !text.contains(['<', '?']))
+    }
+
+    /// Replaces the open type variables of the method's type parameters in `formal`, zonked;
+    /// `None` if another variable stays open.
+    pub fn named_vars(&self, t: &mut Typer<'_>, formal: TypeId) -> Option<NamedVars> {
         let formal = t.types().zonk(formal);
         let targs = self.type_args(t)?;
         let named = |u: &mut Universe, any: bool| {
@@ -46,12 +62,8 @@ impl ImplicitClause {
                 Some(if any { ANY } else { u.intern_type(Type::Sym(None, p)) })
             })
         };
-        let (checked, shown) = (named(t.u, true), named(t.u, false));
-        if !t.open_vars(checked).is_empty() {
-            return None;
-        }
-        t.message_text(checked)?;
-        Some(t.u.show_message(shown)).filter(|text| !text.contains(['<', '?']))
+        let named = NamedVars { checked: named(t.u, true), shown: named(t.u, false) };
+        t.open_vars(named.checked).is_empty().then_some(named)
     }
 
     /// The type arguments of the tree's method call, zonked, with the type parameters they
