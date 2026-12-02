@@ -680,4 +680,9 @@ pub const PROGRAMS: &[Program] = &[
         "members of a pattern-typed value whose type has one annotated type argument twice",
     ),
     program("namedthendefault", "namedthendefault", "named arguments of a clause after a lifted call"),
+    program(
+        "summonallmap",
+        "summonallmap",
+        "summonAll of Tuple.Map over a pattern-typed mirror's element types",
+    ),
 ];
