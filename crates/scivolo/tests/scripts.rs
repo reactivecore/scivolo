@@ -216,7 +216,8 @@ fn a_static_call_javalib_lacks_is_refused_before_main() {
         return;
     }
     let dir = scratch("missing-member");
-    let text = "@main def r03(): Unit =\n  println(\"before\")\n  println(Character.getNumericValue('\u{2167}'))\n";
+    let text =
+        "@main def r03(): Unit =\n  println(\"before\")\n  println(Character.getNumericValue('\u{2167}'))\n";
     std::fs::write(dir.join("r03.scala"), text).unwrap();
     let r = scivolo(&dir, "r03.scala", "strict");
     assert!(!r.out.status.success());

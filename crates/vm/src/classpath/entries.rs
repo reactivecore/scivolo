@@ -20,11 +20,8 @@ impl Classpath {
                 super::walk(dir, dir, &mut names);
             }
         }
-        let mut tops: Vec<String> = names
-            .iter()
-            .filter_map(|n| n.strip_suffix(".nir"))
-            .map(|n| n.replace('/', "."))
-            .collect();
+        let mut tops: Vec<String> =
+            names.iter().filter_map(|n| n.strip_suffix(".nir")).map(|n| n.replace('/', ".")).collect();
         tops.sort();
         tops.dedup();
         tops
