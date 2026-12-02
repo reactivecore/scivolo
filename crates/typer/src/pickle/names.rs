@@ -50,12 +50,13 @@ pub fn inline_accessor_name(u: &Universe, s: SymbolId) -> Option<Name> {
 }
 
 /// The separators of dotty's unique name kinds, longest first.
-const UNIQUE_SEPARATORS: [&str; 7] = ["evidence$", "contextual$", "$proxy", "$given", "ev$", "_$", "$"];
+const UNIQUE_SEPARATORS: [&str; 8] =
+    [name_kinds::LAZY_IMPLICIT, "evidence$", "contextual$", "$proxy", "$given", "ev$", "_$", "$"];
 
 /// The separators of dotty's unique name kinds whose names it makes only without a prefix:
-/// `ContextBoundParamName`'s `evidence$1`, `TempResultName`'s `ev$1` and `WildcardParamName`'s
-/// `_$1`.
-const UNPREFIXED_SEPARATORS: [&str; 3] = ["evidence$", "ev$", "_$"];
+/// `LazyImplicitName`'s `$_lazy_implicit_$1`, `ContextBoundParamName`'s `evidence$1`,
+/// `TempResultName`'s `ev$1` and `WildcardParamName`'s `_$1`.
+const UNPREFIXED_SEPARATORS: [&str; 4] = [name_kinds::LAZY_IMPLICIT, "evidence$", "ev$", "_$"];
 
 /// The name of definition `s` of a quote: a default getter's or a unique name if it ends in
 /// `$default$` or one of dotty's unique separators and a number, and if read from TASTy, its name
@@ -68,6 +69,11 @@ pub fn local_name(u: &Universe, s: SymbolId) -> Name {
         return sym_name(u, s);
     }
     derived_name(&sym.name).unwrap_or_else(|| sym_name(u, s))
+}
+
+/// Determines the name a reference to `s` has: a derived one's as its definition has it.
+pub fn referenced_name(u: &Universe, s: SymbolId) -> Name {
+    if u.symbol(s).derived { local_name(u, s) } else { sym_name(u, s) }
 }
 
 /// Name `name` as a default getter's or a unique name, the name it is derived from also one
@@ -247,6 +253,7 @@ mod tests {
             ("under_$3", Some(unique("under_", "$", 3))),
             ("myevidence$1", Some(unique("myevidence", "$", 1))),
             ("$1$", Some(unique("", "$", 1))),
+            ("$_lazy_implicit_$2", Some(unique("", "$_lazy_implicit_$", 2))),
             ("x$1$2", Some(unique("x$1", "$", 2))),
             (
                 "a$b$3$4",

@@ -122,27 +122,11 @@ impl World {
 mod tests {
     use super::*;
     use crate::classpath::Classpath;
-    use std::path::Path;
-
-    /// Whether jar `path` is not a Scala Native library or one of the version the VM runs.
-    fn pinned(path: &str) -> bool {
-        !path.contains("_native0.5_3-")
-            || path.ends_with(&format!("{}.jar", crate::linktime::RUNTIME_VERSION))
-    }
+    use crate::classpath::tests::library_jars;
 
     #[test]
     fn overlay_matches_library() {
-        let libs = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ref/libs");
-        let Ok(entries) = std::fs::read_dir(&libs) else {
-            assert!(std::env::var_os("CI").is_none(), "ref/libs missing: run `just fetch-libs`");
-            return;
-        };
-        let jars: Vec<_> = entries
-            .flatten()
-            .map(|e| e.path())
-            .filter(|p| p.extension().is_some_and(|e| e == "jar"))
-            .filter(|p| pinned(&p.to_string_lossy()))
-            .collect();
+        let Some(jars) = library_jars() else { return };
         let mut library = Classpath::open(&jars).unwrap();
         let mut world = World::new(Classpath::open(&jars).unwrap());
         for (top, _) in embedded::FILES {

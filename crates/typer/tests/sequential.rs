@@ -440,7 +440,7 @@ fn a_pattern_bound_constructor_applied_is_not_any() {
     let text = "object H { sealed trait L[E[_, _], R]; case class Ap[E[_, _], A, B]() extends L[E, E[A, B]]
         def t[Exp[_, _], T](x: L[Exp, T]): T = x match { case ap: Ap[e, a, b] => val z: e[a, b] = 42; z } }";
     let typed = type_unit(&mut u, &mut Units::default(), "h.scala", text);
-    assert_eq!(typed, Err("unsupported adaptation dotty may make".into()), "conformance.md, upstream bug 22");
+    assert_eq!(typed, Err("unsupported adaptation dotty may make".into()), "upstream-bugs.md, 22");
 }
 
 #[test]
@@ -503,9 +503,6 @@ fn overrides_with_incompatible_types() {
         "class A { def y[X](x: X): X = x }\nclass B extends A { override def y[Z](x: Z): Int = 1 }\n",
         "trait T { def y: Int }\ntrait U extends T { def y: String }\n",
         "class A { def y(x: Int): Int = x }\nclass B extends A { override def y(x: Int): String = \"\" }\n",
-        "abstract class A { def y: Int }\ntrait T { def y: String = \"\" }\nclass B extends A with T\n",
-        "trait T { def y: Int }\ntrait U { def y: String }\nabstract class B extends T with U\n",
-        "abstract class X extends ThreadLocal[Int] with java.util.function.Supplier[String]\n",
         "class T { type This[X] <: T }\nclass A { def p(t: T): t.This[String] = ??? }\nclass B extends A { override def p(t: T): t.This[Int] = ??? }\n",
         "class P { type T }\nobject Z extends P\nclass A { def f(x: P): x.T = ??? }\nclass B extends A { override def f(y: P): Z.T = ??? }\n",
         "class P { type T }\nclass A { def f(x: P, y: P): x.T = ??? }\nclass B extends A { override def f(x: P, y: P): y.T = ??? }\n",
@@ -518,6 +515,15 @@ fn overrides_with_incompatible_types() {
             Err("unsupported override with an incompatible type".into()),
             "{text}"
         );
+    }
+    let inherited = [
+        "abstract class A { def y: Int }\ntrait T { def y: String = \"\" }\nclass B extends A with T\n",
+        "trait T { def y: Int }\ntrait U { def y: String }\nabstract class B extends T with U\n",
+        "abstract class X extends ThreadLocal[Int] with java.util.function.Supplier[String]\n",
+    ];
+    for text in inherited {
+        let got = errors_first(text).expect_err(text);
+        assert!(got.starts_with("type errors") && got.contains("has incompatible type"), "{text}: {got}");
     }
     let compatible = [
         "class A { def y: Any = 1 }\nclass B extends A { override def y: String = \"\" }\n",
@@ -552,6 +558,8 @@ fn overrides_with_incompatible_types() {
         "class A[T] { def y(x: T): T = x }\nclass B extends A[String] { override def y(x: String): String = x }\n",
         "class P { type T }\nclass A { def f(p: P): p.T = ??? }\nclass B extends A { override def f(q: P): q.T = ??? }\n",
         "class A { def f(x: Int)(using s: String): Int = 1 }\nclass B extends A { override def f(x: Int)(using t: String): Int = 2 }\n",
+        "trait A { def productElementName(n: Int): String = \"\" }\ncase class X(a: Int) extends A\n",
+        "import scala.annotation.targetName\ntrait T { def f(x: => String): Int; @targetName(\"f2\") def f(x: => Int): Int }\nclass C { def f(x: => String): Int = 1; @targetName(\"f2\") def f(x: => Int): Int = x }\nobject B extends C, T\n",
     ];
     for text in compatible {
         assert_eq!(errors_first(text), Ok(()), "{text}");

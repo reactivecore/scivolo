@@ -49,7 +49,8 @@ impl Universe {
         let mut t = self.widen(prefix);
         let mut recs = Vec::new();
         for _ in 0..MAX_STEPS {
-            match *self.ty(t) {
+            let tpe = *self.ty(t);
+            match tpe {
                 Type::Refined(_, n, info)
                     if n == name && matches!(self.ty(info), Type::Alias(_) | Type::Bounds(..)) =>
                 {
@@ -64,6 +65,10 @@ impl Universe {
                     let (a, b) = (self.refinement_named(a, name), self.refinement_named(b, name));
                     let (Some(a), Some(b)) = (a, b) else { return a.or(b) };
                     return Some(self.type_bounds_and(a, b));
+                }
+                Type::Applied(tycon, args) if self.is_abstract_ref(tycon) => {
+                    let args = self.types_of(args).to_vec();
+                    t = self.expand_upper(tycon, &args)?;
                 }
                 _ => match self.dealias(t) {
                     d if d != t => t = d,
@@ -109,6 +114,17 @@ impl Universe {
             None => self.info(s),
         };
         self.bounds(info).map(|(_, hi)| hi)
+    }
+
+    /// Whether `t` refers to an abstract type member, not an opaque type or alias.
+    fn is_abstract_ref(&mut self, t: TypeId) -> bool {
+        let Some((_, s)) = self.sym_ref(t) else { return false };
+        let sym = self.symbol(s);
+        if sym.kind != Kind::Type || sym.flags.has(crate::tags::OPAQUE) {
+            return false;
+        }
+        let info = self.info(s);
+        matches!(self.ty(info), Type::Bounds(..))
     }
 
     /// `t` without its refinements, and whether one of them refines a term member.

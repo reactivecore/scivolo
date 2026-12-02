@@ -36,6 +36,10 @@ pub struct ForwardRefs<'a> {
     levels: Vec<Level>,
     /// The forward references found.
     errors: Vec<ForwardRef>,
+    /// The body of the constructor being checked.
+    ctor_rhs: Option<TNodeId>,
+    /// The forward references from self constructor calls found.
+    self_call_errors: Vec<Span>,
 }
 
 impl Typer<'_> {
@@ -43,12 +47,16 @@ impl Typer<'_> {
     pub fn check_forward_refs(&mut self, root: TNodeId) {
         let mut check = ForwardRefs::new(&self.tpd);
         check.refs_in(self.u, root);
-        for e in check.errors {
+        let ForwardRefs { errors, self_call_errors, .. } = check;
+        for e in errors {
             let referred_line = (e.referred != e.value).then(|| self.line_of(e.referred_def));
             let (referred, value) = (&self.u.symbol(e.referred).name, &self.u.symbol(e.value).name);
             let msg =
                 super::errors::forward_reference(referred, referred_line, value, self.line_of(e.value_def));
             self.error_at(e.at, msg);
+        }
+        for at in self_call_errors {
+            self.error_at(at, "forward reference not allowed from self constructor invocation");
         }
     }
 
@@ -63,7 +71,13 @@ impl Typer<'_> {
 impl<'a> ForwardRefs<'a> {
     /// Starts a check of the trees of `tpd`.
     fn new(tpd: &'a Tpd) -> Self {
-        ForwardRefs { tpd, levels: Vec::new(), errors: Vec::new() }
+        ForwardRefs {
+            tpd,
+            levels: Vec::new(),
+            errors: Vec::new(),
+            ctor_rhs: None,
+            self_call_errors: Vec::new(),
+        }
     }
 
     /// Checks tree `t` and its subtrees.
@@ -75,8 +89,11 @@ impl<'a> ForwardRefs<'a> {
                 let stats = tpd.items(stats);
                 let defs = stats.iter().enumerate().filter_map(|(i, &s)| self.member_def(s).map(|d| (d, i)));
                 self.levels.push(Level { index: defs.collect(), stats: stats.to_vec(), max: None });
-                for &s in stats.iter().chain([&expr]) {
+                for (i, &s) in stats.iter().chain([&expr]).enumerate() {
                     self.refs_in(u, s);
+                    if i == 0 && self.ctor_rhs == Some(t) {
+                        self.check_self_call();
+                    }
                 }
                 self.levels.pop();
                 return;
@@ -89,6 +106,9 @@ impl<'a> ForwardRefs<'a> {
             }
             _ if tpd.is_type_tree(t) => return,
             T::Import { .. } => return,
+            T::DefDef { rhs: Some(rhs), .. } if sym.is_some_and(|s| u.is_constructor(s)) => {
+                self.ctor_rhs = Some(rhs)
+            }
             T::Ident { .. } => sym.into_iter().for_each(|s| self.enter_reference(s, t)),
             T::New { tpt } => {
                 let Some(tpe) = tpd.get(tpt).tpe else { return };
@@ -127,6 +147,16 @@ impl<'a> ForwardRefs<'a> {
         matches!(self.tpd.tree(stat), T::ValDef { .. } | T::DefDef { .. } | T::TypeDef { .. })
             .then(|| self.tpd.sym(stat))
             .flatten()
+    }
+
+    /// Records a reference from the self constructor call, the first statement of the innermost
+    /// block, to a later definition of that block (the check of dotty's `checkSelfConstructorCall`).
+    fn check_self_call(&mut self) {
+        if let Some(&Level { max: Some((max, span, _)), .. }) = self.levels.last()
+            && max > 0
+        {
+            self.self_call_errors.push(span);
+        }
     }
 
     /// Records the reference `t` to `s` in the innermost block defining `s`.

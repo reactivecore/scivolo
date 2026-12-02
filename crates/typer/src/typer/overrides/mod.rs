@@ -7,7 +7,9 @@ mod abstract_members;
 mod access;
 pub(super) mod clauses;
 mod double_definitions;
+mod inherited_clashes;
 mod inherited_conflicts;
+mod inherited_overrides;
 mod inherited_pairs;
 mod inherited_types;
 mod member_overrides;
@@ -15,8 +17,10 @@ mod name_clashes;
 mod override_kinds;
 mod overrides_nothing;
 mod overriding_aliases;
+mod private_overrides;
 mod result_conformance;
 mod result_types;
+mod type_overrides;
 
 use super::Typer;
 use syntax::ast::Span;
@@ -28,8 +32,11 @@ const UNCHECKED_OVERRIDE: &str = "scala.annotation.unchecked.uncheckedOverride";
 
 /// The override checks of one class (dotty's `RefChecks.checkAllOverrides` with
 /// `checkNoAbstractMembers` and `ElimErasedValueType.checkNoClashes`, and
-/// `Checking.checkNoDoubleDeclaration`): reports two methods that match as dotty does and
-/// refuses the class at its span when two of its methods clash otherwise, a member overrides
+/// `Checking.checkNoDoubleDeclaration` and `RefChecks.checkNoPrivateOverrides`): reports two
+/// methods that match, a private member matching an inherited one, a class or opaque type alias
+/// overridden, a member overriding a final one, by accident or differing in being an extension
+/// method or in its `@experimental`, `@publicInBinary` or `@preview` mark, and inherited members
+/// in conflict or with incompatible types as dotty does; and refuses the class at its span when two of its methods clash otherwise, a member overrides
 /// another it may not or without `override` or with weaker access or an incompatible type, an
 /// `override` member overrides nothing, it inherits conflicting members, or it is concrete with
 /// an abstract member left unimplemented. A class with a macro annotation keeps its
@@ -80,9 +87,14 @@ impl OverrideChecks {
             let unimplemented = if self.is_concrete(t) { self.unimplemented(t, false) } else { None };
             t.unsupported_at(self.span, unimplemented.unwrap_or(what));
         }
+        self.private_overrides(t, &own);
+        if self.type_overrides(t, &own) {
+            return;
+        }
         if let Some(what) = self.member_refusal(t, own.clone()) {
             return t.unsupported_at(self.span, what);
         }
+        let inherited_errors = self.inherited_overrides(t);
         if self.weaker_access(t, &own) {
             return t.unsupported_at(self.span, "override with weaker access");
         }
@@ -92,7 +104,7 @@ impl OverrideChecks {
         if self.overrides_nothing(t) {
             return t.unsupported_at(self.span, "member overriding nothing");
         }
-        if self.inherited_conflict(t) {
+        if !inherited_errors && self.inherited_conflict(t) {
             t.unsupported_at(self.span, "conflicting inherited members");
         }
         let class = t.u.symbol(self.cls);

@@ -65,3 +65,33 @@ fn programs_run_on_the_jvm() {
     let report = failures.join("\n\n");
     assert!(failures.is_empty(), "{} of {} programs failed:\n\n{report}", failures.len(), PROGRAMS.len());
 }
+
+/// The directories of the tests that run single programs of tests/jvm, besides `PROGRAMS`.
+const TESTS: [&str; 2] = ["crates/jvm/tests", "crates/scivolo/tests"];
+
+#[test]
+fn every_directory_of_tests_jvm_is_run() {
+    let mut tests = String::new();
+    for dir in TESTS {
+        for entry in std::fs::read_dir(root().join(dir)).unwrap().map(|e| e.unwrap()) {
+            if entry.path().extension().is_some_and(|e| e == "rs") {
+                tests += &std::fs::read_to_string(entry.path()).unwrap();
+            }
+        }
+    }
+    let named = |dir: &str| {
+        let path = format!("tests/jvm/{dir}");
+        let ends = |at: usize| !tests[at..].starts_with(|c: char| c.is_alphanumeric());
+        tests.match_indices(&path).any(|(at, _)| ends(at + path.len()))
+            || tests.contains(&format!("\"{dir}\""))
+    };
+
+    let mut unrun: Vec<String> = std::fs::read_dir(root().join("tests/jvm"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .filter(|d| !PROGRAMS.iter().any(|p| p.dir == d) && !named(d))
+        .collect();
+    unrun.sort();
+
+    assert!(unrun.is_empty(), "directories of tests/jvm no test runs: {unrun:?}");
+}

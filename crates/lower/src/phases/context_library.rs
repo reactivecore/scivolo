@@ -3,9 +3,10 @@
 //! Library methods annotated `ContextResultCount(n)`: the first `n` context function results as
 //! parameter clauses (dotty's `integrateContextResults`).
 
-use super::context_results::{is_context_function, synthetic_names, with_result};
+use super::context_results::{synthetic_names, with_result};
 use crate::Lower;
 use tasty::SymbolId;
+use tasty::defn::CONTEXT_RESULT_COUNT;
 use typer::tpd::{TNodeId, Tree};
 
 /// For reference `t` to annotated library method `m`, flattens its type unless done before,
@@ -18,14 +19,14 @@ pub fn flatten_reference(l: &mut Lower, t: TNodeId, m: SymbolId) -> Option<(usiz
     if let Some(&(before, d)) = l.context_results.get(&m) {
         return Some((super::context_bridges::clauses(l, before).len(), d));
     }
-    let count = l.u.annotation_int(m, "scala.annotation.internal.ContextResultCount")?;
+    let count = l.u.annotation_int(m, CONTEXT_RESULT_COUNT)?;
     let depth = usize::try_from(count).ok().filter(|&d| d > 0)?;
     let info = l.u.info(m);
     let clauses = super::context_bridges::clauses(l, info).len();
     let mut result = l.u.result_type(info);
     let mut methods = Vec::new();
     for _ in 0..depth {
-        if !is_context_function(l, result) {
+        if !l.u.is_context_function_type(result) {
             return None;
         }
         let function = l.u.dealias(result);

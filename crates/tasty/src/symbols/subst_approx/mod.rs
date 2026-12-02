@@ -4,17 +4,20 @@
 
 mod match_types;
 mod select;
+mod unstable;
 
 use super::{SymbolId, Universe};
 use crate::approx::{self, Approx};
 use crate::types::{Type, TypeId};
 use crate::{ANY, NOTHING};
 
-/// The class whose type parameters are replaced, and their arguments.
+/// The class whose type parameters are replaced, and their arguments; or the prefix, not a
+/// path, whose term members stand for the range up to their selection on it.
 #[derive(Clone, Copy)]
 pub struct Subst<'a> {
-    class: SymbolId,
+    class: Option<SymbolId>,
     args: &'a [TypeId],
+    unstable: Option<TypeId>,
 }
 
 impl Universe {
@@ -23,7 +26,7 @@ impl Universe {
     /// and a wildcard of those bounds as an invariant type argument: the base type `Box[Any]` of
     /// `Sub[?]` for `class Sub[+A] extends Box[A]` (dotty's `substApprox`).
     pub fn subst_approx(&mut self, t: TypeId, c: SymbolId, args: &[TypeId]) -> TypeId {
-        let subst = Subst { class: c, args };
+        let subst = Subst { class: Some(c), args, unstable: None };
         if args.iter().any(|&a| matches!(self.ty(a), Type::Bounds(..))) {
             self.approximated(t, 1, subst).hi()
         } else {
@@ -38,14 +41,17 @@ impl Universe {
     /// (dotty's `SubstApproxMap`).
     fn approximated(&mut self, t: TypeId, v: i8, s: Subst<'_>) -> Approx {
         if let Some((owner, i)) = self.class_param(t)
-            && owner == s.class
+            && s.class == Some(owner)
             && let Some(&arg) = s.args.get(i)
         {
             return self.approx_arg(arg, v);
         }
         match *self.ty(t) {
             Type::Sym(Some(p), _) | Type::TypeRef(p, _) | Type::TermRef(p, _) => {
-                let pre = self.approximated(p, v, s);
+                let pre = match self.selects_on_unstable(t, p, s) {
+                    true => approx::range(self, Approx::Exact(NOTHING), Approx::Exact(p), v.max(0)),
+                    false => self.approximated(p, v, s),
+                };
                 self.derived_select(t, p, pre, v, s)
             }
             Type::Applied(tycon, args) => self.approximated_applied(t, tycon, args, v, s),

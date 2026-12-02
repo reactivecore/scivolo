@@ -105,9 +105,9 @@ impl Vm {
     #[inline]
     pub fn count_call(&mut self, f: FuncId, code: &code::Code) {
         let n = code.calls.get();
-        if n <= speculate::TIER_UP {
+        if n <= self.funcs.tier_up_after {
             code.calls.set(n + 1);
-            if n == speculate::TIER_UP && !self.funcs.no_inline {
+            if n == self.funcs.tier_up_after && !self.funcs.no_inline {
                 self.tier_up(f);
             }
         }

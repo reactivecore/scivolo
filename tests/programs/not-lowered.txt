@@ -1,0 +1,10 @@
+# The programs left out of a check of the Rust frontend, each line a check, a program and the reason:
+# run (crates/scivolo/tests/lowered.rs) or nir (crates/lower/tests/oracle.rs).
+run resources its resource files are not on the classpath of a script
+nir overflow has a macro call (stackalloc), which needs a VM
+nir aliasextractors #595
+nir calleeclosures #595
+nir continuations #595
+nir localctors #595
+nir namedtupleops #595
+nir primitivecasts #595

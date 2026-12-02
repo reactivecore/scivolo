@@ -82,7 +82,7 @@ opts=(--power --native --native-version "$sn" -S "3.$scala_minor.0" --jvm "$jdk"
   --compiler-plugin "org.scala-native:::junit-plugin:$sn")
 [ -n "${CI:-}" ] && opts+=(--server=false)
 scala-cli compile "${opts[@]}" src
-classes=$(find . -path '*/.scala-build/*/classes/main' -type d | head -1)
+classes=$(find src/.scala-build -path '*/classes/main' -type d | head -1)
 (cd "$classes" && find . -name '*.nir' | cpio -pdm --quiet "$work/nir")
 (cd "$safe_zone" && find . -name '*.scala') | while read -r f; do rm -f "$work/nir/${f%.scala}"{,'$'*}.nir; done
 for jar in $(scala-cli compile "${opts[@]}" --print-class-path src | tr ':' '\n' | grep -E 'junit-runtime|test-interface'); do

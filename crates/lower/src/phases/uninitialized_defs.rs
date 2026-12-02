@@ -6,7 +6,6 @@
 //! `TransformWildcards` for such fields that become values of the constructor.
 
 use super::casts::cast;
-use super::context_results::{closure_def, is_context_function};
 use super::literals::is_wildcard;
 use crate::symbols::has;
 use crate::{Lower, Result, unsupported};
@@ -66,11 +65,11 @@ fn uninitialized_rhs(l: &mut Lower, rhs: TNodeId, tpe: TypeId) -> bool {
     if l.tpd.sym(rhs).is_some_and(|s| is_uninitialized(l, s)) {
         return true;
     }
-    let body = closure_def(l, rhs).and_then(|d| match *l.tpd.tree(d) {
+    let body = l.tpd.closure_def(rhs).and_then(|d| match *l.tpd.tree(d) {
         Tree::DefDef { rhs, .. } => rhs,
         _ => None,
     });
-    body.is_some_and(|b| is_context_function(l, tpe) && uninitialized_rhs(l, b, tpe))
+    body.is_some_and(|b| l.u.is_context_function_type(tpe) && uninitialized_rhs(l, b, tpe))
 }
 
 /// Whether `s` is `scala.compiletime.uninitialized`.

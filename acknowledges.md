@@ -1,7 +1,7 @@
 # Acknowledgements
 
-Projects, papers and posts whose code or ideas this project took. Surveys of everything that
-was compared are in `docs/research/`; this list covers what we actually use or plan to use.
+Projects, papers and posts whose code or ideas this project took: what we actually use or plan
+to use.
 
 ## Code we ship
 
@@ -95,7 +95,7 @@ colors (fansi).
   `crates/classfile/src/read/jimage.rs` ([ADR 0106](docs/adr/0106-jvm-jdk-classes-from-jimage-or-ct-sym.md)).
 - **dotty's sbt bridge** (`scala3-sbt-bridge`) and **Zinc** ([sbt/zinc](https://github.com/sbt/zinc)),
   Apache-2.0: how a compiler bridge hands sources, options, problems and products to Zinc,
-  followed by `sbt-plugin/bridge` ([ADR 0132](docs/adr/0132-sbt-through-a-zinc-bridge-without-api.md)).
+  followed by `sbt-plugin/bridge` ([ADR 0132](docs/adr/0132-sbt-through-a-zinc-bridge.md)).
 
 - **Cranelift** ([cranelift.dev](https://cranelift.dev/)), Apache-2.0 with LLVM exception: the
   code generator of `scivolo-aot` (`crates/aot`), used as a library
@@ -105,6 +105,10 @@ colors (fansi).
 - **Go's scheduler** hands a goroutine's blocking system call to another OS thread; our green
   threads do the same for `blocking` externs (ADR 0003). **corosensei**
   ([crate](https://docs.rs/corosensei)) provides the stackful coroutines.
+
+- **Boehm GC's stack clearing** ([bdwgc](https://github.com/bdwgc/bdwgc), `GC_clear_stack`):
+  a collection zeroes the dead native stack below it through frames of its own, so stale words
+  do not reach the conservative scan in frames pushed later (`native/scivolo/gc_glue.c`).
 
 ## Ideas on the roadmap
 
@@ -123,7 +127,7 @@ colors (fansi).
   suite ([docs/conformance.md](docs/conformance.md)).
 - dotty `tests/run` and scala/scala `test/junit`: planned milestones M4 and M5.
 - scala3-repl 3.9.0's `ReplDriver.completions` and `interactive/Completion`: the answers of
-  `tests/repl-completion` and the algorithm to port (research 11), with
+  `tests/repl-completion` and the algorithm to port (ADR 0018), with
   [JLine](https://github.com/jline/jline3) 4.0.14's `CompletionMatcherImpl` (BSD-3), the word
   filter applied to them.
 - Rust style: Reactive Core's `rcui` project (`CLAUDE.md`).

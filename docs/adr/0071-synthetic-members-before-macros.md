@@ -5,7 +5,7 @@ Status: accepted · Date: 2026-11-01
 ## Context
 dotty adds `SyntheticMembers` (case class methods, mirror support, `writeReplace`) in PostTyper,
 before `Inlining` expands non-transparent inline calls and macros; a macro sees them in its
-arguments and in `Symbol.declarations` of the unit's classes (research 44 §2). Our inlining phase
+arguments and in `Symbol.declarations` of the unit's classes. Our inlining phase
 runs in `Units::finish`, but the port of `SyntheticMembers` runs in the lowering, after it
 (`crates/lower/src/phases/synthetic.rs`), so macros see the typer's classes.
 
@@ -21,6 +21,6 @@ runs in `Units::finish`, but the port of `SyntheticMembers` runs in the lowering
 - **Not taken:** moving the port of `SyntheticMembers` into the typer crate.
 
 ## Consequences
-- Macros, `declarations` and NIR agree on the members of a class; research 44 §5 is the plan.
+- Macros, `declarations` and NIR agree on the members of a class.
 - A phase that runs before `synthetic` in the lowering (super accessors, companion order) still
   runs after macros; dotty's `wrapTemplate` precedes `addSyntheticMembers`. Accepted for now.

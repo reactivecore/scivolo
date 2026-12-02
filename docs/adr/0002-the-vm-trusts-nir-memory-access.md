@@ -11,10 +11,10 @@ call interpreted functions through plain function pointers, which carry no conte
 ## Decision
 - Every access by address goes through `heap::read` and `heap::write`. Both are safe `fn`s
   that trust the running program, the way a CPU trusts machine code, and panic on the null
-  page. Their `unsafe` blocks, plus the ones at the C boundary (`natives/ffi.rs`,
-  `natives/callback.rs`) and in `stack.rs`, are the only ones in the VM.
-- A C-callable trampoline finds its VM and function in a per-thread table of 64 slots. That
-  table is the only VM state outside `Vm`. A VM is the trampolines' target only while it
+  page. Their `unsafe` blocks, plus the others in `heap.rs` and `heap/`, the ones at the C boundary
+  (`natives/ffi/`, `natives/callback.rs`) and in `stack/`, are the only ones in the VM.
+- A C-callable trampoline finds its VM and function in a per-thread table of 64 slots, state
+  outside `Vm` (`CLAUDE.md` lists all of it). A VM is the trampolines' target only while it
   runs Scala code (`run_main` or a session call) and clears its slots when it drops.
 
 ## Consequences

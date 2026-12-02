@@ -4,9 +4,9 @@ Status: accepted · Date: 2026-10-26
 
 ## Context
 `just lib-compile` compares the NIR the frontend makes of each Scala Native library source with
-an oracle, Scala Native's own sbt build of the module (ADR 0042). That build uses Scala 3.8.3,
-the newest version its compiler plugin's 0.5.12 sources compile against, while the frontend
-types as 3.9.0. Much of what differed was 3.8 against 3.9, not a frontend bug: pattern binders
+an oracle, Scala Native's own sbt build of the module (ADR 0042). That build used Scala 3.8.3,
+the newest version its compiler plugin's 0.5.12 sources compile against (0.5.13's uses 3.10.1),
+while the frontend types as 3.9.0. Much of what differed was 3.8 against 3.9, not a frontend bug: pattern binders
 (`x2` against the binder's name), `IndexOutOfBoundsException(Int)` in the synthetic
 `productElement`, names of extracted variables. Scala Native publishes the plugin compiled for
 3.9.0 (`nscplugin_3.9.0`), which scala-cli uses for the test programs.

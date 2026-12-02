@@ -7,6 +7,7 @@ use super::super::Typer;
 use super::history::Lazy;
 use crate::defn::type_ref;
 use crate::tpd::{TNodeId, Tpd, Tree as T};
+use names::name_kinds::LAZY_IMPLICIT;
 use names::nme;
 use rustc_hash::{FxHashMap, FxHashSet};
 use syntax::ast::flags as f;
@@ -47,7 +48,7 @@ impl Dictionary {
         let mut vals = Vec::new();
         for &i in &pruned {
             let Lazy { tpe, number, ref refs, .. } = self.lazies[i];
-            let m = t.syms.define(t.u, &format!("$_lazy_implicit_${number}"), Kind::Val, cls, f::EMPTY);
+            let m = t.syms.define(t.u, &format!("{LAZY_IMPLICIT}{number}"), Kind::Val, cls, f::EMPTY);
             t.u.set_info(m, tpe);
             t.syms.closure_syms.push(m);
             members.extend(refs.iter().map(|&r| (r, m)));
@@ -62,7 +63,7 @@ impl Dictionary {
             body.push(t.build().val_def(m, tpt, Some(rhs), at));
         }
         t.history.names += 1;
-        let inst_name = format!("$_lazy_implicit_${}", t.history.names);
+        let inst_name = format!("{LAZY_IMPLICIT}{}", t.history.names);
         let inst = t.syms.define(t.u, &inst_name, Kind::Val, owner, f::EMPTY);
         t.u.set_info(inst, cls_type);
         let inst_ref = t.u.intern_type(Type::Sym(None, inst));
@@ -113,7 +114,7 @@ impl Dictionary {
     fn class(&self, t: &mut Typer<'_>) -> Result<(SymbolId, SymbolId), &'static str> {
         let serializable = t.resolve_full_name("java.io.Serializable", true).ok_or("Serializable")?;
         t.history.names += 1;
-        let name = format!("$_lazy_implicit_${}", t.history.names);
+        let name = format!("{LAZY_IMPLICIT}{}", t.history.names);
         let cls = t.syms.define(t.u, &name, Kind::Class, self.owner, f::FINAL.or(f::SYNTHETIC));
         let parents = vec![type_ref(t.u, t.defn.object), type_ref(t.u, serializable)];
         t.u.set_parents(cls, parents);

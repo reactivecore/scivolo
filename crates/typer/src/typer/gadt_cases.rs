@@ -31,6 +31,9 @@ pub struct Gadt {
     /// The GADT constraint each typed case's body ends under, by the case's pattern; none if it
     /// narrows nothing (dotty's `InferredGadtConstraints`).
     pub typed_cases: FxHashMap<TNodeId, Option<GadtChanges>>,
+    /// Whether a pattern type constrains the variant arguments of its base types too (dotty's
+    /// `forceInvariantRefinement`).
+    pub force_invariant_refinement: bool,
 }
 
 /// The state of `Gadt` before a case, restored after it.

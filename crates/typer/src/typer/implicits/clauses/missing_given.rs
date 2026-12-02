@@ -7,11 +7,11 @@ use super::super::super::{Typer, errors};
 use super::super::unsettled::is_underspecified;
 use super::ImplicitClause;
 use crate::ctx::Ctx;
-use crate::tpd::{TNodeId, Tree as T};
+use crate::tpd::TNodeId;
 use syntax::ast::flags as f;
 use syntax::ast::{Ast, NodeId, Span, Tree};
 use syntax::diag::Message;
-use tasty::{ANY, Kind, SymbolId, Type, TypeId, Universe};
+use tasty::{Kind, SymbolId, TypeId};
 
 const IMPLICIT_AMBIGUOUS: &str = "scala.annotation.implicitAmbiguous";
 
@@ -40,6 +40,9 @@ impl ImplicitClause {
             return Some(error);
         }
         if let Some(error) = self.candidate_mismatched(t, param, formal) {
+            return Some(error);
+        }
+        if let Some(error) = self.open_unsupplied(t, param, formal) {
             return Some(error);
         }
         if t.unsuppliable(formal, (self.meth, self.tree), self.ctx)
@@ -104,26 +107,9 @@ impl ImplicitClause {
         if t.types().open_vars(formal).is_empty() {
             return t.plain_text(formal);
         }
-        let fun = t.tpd.strip_apply(self.tree);
-        let T::TypeApply { args, .. } = *t.tpd.tree(fun) else { return None };
-        let targs: Vec<TypeId> = t.tpd.items(args).iter().map(|&a| t.tpd.tpe(a)).collect();
-        let targs: Vec<TypeId> = targs.into_iter().map(|a| t.types().zonk(a)).collect();
-        let tparams = t.u.type_params(self.meth?);
-        if targs.len() != tparams.len() {
-            return None;
-        }
-        let named = |u: &mut Universe, any: bool| {
-            u.map_type(formal, &mut |u, part| {
-                let i = targs.iter().position(|&a| a == part && u.var(a).is_some())?;
-                Some(if any { ANY } else { u.intern_type(Type::Sym(None, tparams[i])) })
-            })
-        };
-        let (checked, shown) = (named(t.u, true), named(t.u, false));
-        if !t.types().open_vars(checked).is_empty() {
-            return None;
-        }
-        t.plain_text(checked)?;
-        Some(t.u.show_user(shown)).filter(|text| !text.contains(['<', '?']))
+        let named = self.named_vars(t, formal)?;
+        t.plain_text(named.checked)?;
+        Some(t.u.show_user(named.shown)).filter(|text| !text.contains(['<', '?']))
     }
 
     /// Reports `msg` and returns an error tree if dotty reports it in this context.

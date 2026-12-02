@@ -2,7 +2,7 @@
 
 mod lowered;
 
-pub use lowered::SymbolView;
+pub use lowered::{OtherPhase, SymbolView};
 
 use super::{Flags, Kind, Symbol, SymbolId, Universe};
 use crate::tags::PARAMsetter;

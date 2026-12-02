@@ -4,7 +4,7 @@ Status: accepted · Date: 2026-10-22
 
 ## Context
 Every run spends ~4.4 ms of hello's 8.3 ms in-process time constructing the same 91 runtime
-modules in `scala.scalanative.runtime.package$.init` (research 32 §1). Their state is ~70 KB.
+modules in `scala.scalanative.runtime.package$.init`. Their state is ~70 KB.
 Identity hashes are object addresses (`System.identityHashCode`, `Class.hashCode`), so a
 snapshot whose objects move corrupts every identity-keyed table built during `init`.
 

@@ -37,7 +37,7 @@ pub fn integrate_returns(l: &mut Lower, body: TNodeId, m: SymbolId, params: &[Ve
 fn closures(l: &Lower, mut t: TNodeId, depth: usize) -> Option<(Vec<SymbolId>, Vec<SymbolId>, TNodeId)> {
     let (mut anons, mut params) = (Vec::new(), Vec::new());
     for _ in 0..depth {
-        let anon = super::context_results::closure_def(l, t)?;
+        let anon = l.tpd.closure_def(t)?;
         let Tree::DefDef { paramss, rhs: Some(rhs), .. } = *l.tpd.tree(anon) else { return None };
         anons.push(l.tpd.sym(anon)?);
         for &c in l.tpd.clause_items(paramss) {

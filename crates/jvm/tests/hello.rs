@@ -1675,6 +1675,16 @@ fn javalib_classes_an_older_jdk_lacks_are_not_found() {
     assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
 }
 
+/// A class extending javalib's `ArrayList` under `-java-output-version 17` need not implement
+/// the abstract members of `SequencedCollection`, which JDK 17 lacks.
+#[test]
+fn classes_extending_javalib_classes_skip_members_of_classes_an_older_jdk_lacks() {
+    if java_release().is_none_or(|r| r < 21) {
+        return eprintln!("no java of release 21 or later on the PATH: skipped");
+    }
+    runs_on_the_jvm("javaoutputversioninherit", "javaoutputversioninherit");
+}
+
 #[test]
 fn java_output_version_sets_the_release_of_javac() {
     if java_release().is_none_or(|r| r < 18) || Command::new("javac").arg("--version").output().is_err() {

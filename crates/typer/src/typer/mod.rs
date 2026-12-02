@@ -135,6 +135,7 @@ mod jdk_members;
 mod js_internal_annotations;
 mod kept_trees;
 mod late_views;
+mod legal_paths;
 mod lift;
 mod linter;
 mod literals;
@@ -179,6 +180,8 @@ mod param_bounds;
 mod param_kinds;
 mod param_substitution;
 mod param_vars;
+mod parent_conflicts;
+mod parent_param_refs;
 mod parent_refinements;
 mod parent_selves;
 mod parent_trees;
@@ -228,6 +231,7 @@ mod selected_vars;
 mod selves;
 mod sequence_args;
 mod settle;
+pub(crate) mod settled_params;
 mod shown_prefix;
 mod shown_types;
 mod signature_polymorphic;
@@ -264,6 +268,7 @@ mod type_applications;
 pub(crate) mod type_apply;
 mod type_arg_bounds;
 mod type_args;
+mod type_args_determinable;
 mod type_arity;
 mod type_checks;
 mod type_defs;
@@ -344,10 +349,15 @@ pub struct Typer<'a> {
     pub completion_refusals: Vec<(Span, String)>,
     /// The warnings dotty reports after the typer, in erasure.
     pub erasure_diags: Diagnostics,
+    /// The selector type of the match on an `@unchecked` selector whose cases are being typed,
+    /// none outside such a match.
+    pub unchecked_selector: Option<tasty::TypeId>,
     /// The language features the options and the unit's language imports enable.
     pub features: Features,
     /// `-Yexplicit-nulls`.
     pub explicit_nulls: bool,
+    /// `Config::max_inlines`.
+    pub max_inlines: u32,
     pub nullables: nullables::Nullables,
     /// The setting that makes the top-level definitions experimental (`Config::experimental`).
     pub experimental: Option<&'static str>,
@@ -591,8 +601,10 @@ impl<'a> Typer<'a> {
             completion_diags: Vec::new(),
             completion_refusals: Vec::new(),
             erasure_diags: Diagnostics::default(),
+            unchecked_selector: None,
             features: cfg.features,
             explicit_nulls: cfg.explicit_nulls,
+            max_inlines: cfg.max_inlines,
             nullables: Default::default(),
             experimental: cfg.experimental,
             lints: cfg.warnings.lints,

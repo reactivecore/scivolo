@@ -798,6 +798,7 @@ name = "scivolo-nir"
 version = "0.3.0"
 dependencies = [
  "rustc-hash",
+ "zip",
 ]
 
 [[package]]
@@ -865,6 +866,7 @@ dependencies = [
  "scivolo-libimage",
  "scivolo-names",
  "scivolo-nir",
+ "scivolo-testprograms",
  "zip",
 ]
 
@@ -882,6 +884,7 @@ dependencies = [
  "scivolo-names",
  "scivolo-syntax",
  "scivolo-tasty",
+ "scivolo-testprograms",
 ]
 
 [[package]]

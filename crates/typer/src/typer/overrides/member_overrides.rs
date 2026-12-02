@@ -3,7 +3,9 @@
 //! dotty's `checkOverride` for each member of a class and each base member it overrides.
 
 use super::super::Typer;
-use super::override_kinds::{is_final_for_override, kind_refusal, report_final_override};
+use super::override_kinds::{
+    is_final_for_override, kind_refusal, marking_error, report_final_override, report_override_error,
+};
 use super::result_conformance::result_conforms;
 use super::{OverrideChecks, UNCHECKED_OVERRIDE, overridable};
 use names::{name_kinds, nme};
@@ -47,6 +49,10 @@ impl OverrideChecks {
                     }
                     if is_final_for_override(t, m) {
                         report_final_override(t, site, (d, m), self.span);
+                        continue;
+                    }
+                    if let Some(reason) = marking_error(t, d, m) {
+                        report_override_error(t, site, (d, m), self.span, reason);
                         continue;
                     }
                     let inline = |t: &Typer<'_>, s: SymbolId| t.u.symbol(s).flags.has(INLINE);

@@ -47,6 +47,10 @@ pub const INLINE_PREFIX: &str = "inline$";
 /// The separator of dotty's `UniqueInlineName`, of an inline accessor that passes its receiver.
 pub const UNIQUE_INLINE: &str = "$i";
 
+/// The separator of a by-name implicit's dictionary name `$_lazy_implicit_$N` (dotty's
+/// `LazyImplicitName`).
+pub const LAZY_IMPLICIT: &str = "$_lazy_implicit_$";
+
 /// Builds the expanded name `prefix$$name` (dotty's `ExpandedName`).
 pub fn expanded(prefix: &str, name: &str) -> String {
     format!("{prefix}{EXPAND_SEPARATOR}{name}")

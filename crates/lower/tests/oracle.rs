@@ -1,4 +1,4 @@
-//! The lowering's NIR against Scala Native's for the same sources (research 10 §5): the same
+//! The lowering's NIR against Scala Native's for the same sources (ADR 0010): the same
 //! files, each with the same classes and fields in order, the same methods in any order, with the
 //! same instructions and positions and the same local names, scopes and variable slots in any
 //! order.
@@ -7,6 +7,7 @@ mod nir_text;
 
 use nir_text::difference;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use syntax::source::SourceFile;
 use tasty::Universe;
@@ -22,11 +23,27 @@ fn programs_lower_as_scala_native_compiles_them() {
         eprintln!("skipped: the library jars are not in ref/libs");
         return;
     }
-    let programs = std::fs::read_to_string(root().join("tests/programs/lowered.txt")).unwrap();
-    let programs: Vec<&str> = programs.lines().filter(|p| !p.is_empty()).collect();
+    let dir = root().join("tests/programs");
+    let denied = std::fs::read_to_string(dir.join("not-lowered.txt")).unwrap();
+    let denied: Vec<&str> =
+        denied.lines().filter_map(|l| l.strip_prefix("nir ")?.split(' ').next()).collect();
+    let programs: Vec<String> = std::fs::read_dir(&dir)
+        .unwrap()
+        .map(|e| e.unwrap())
+        .filter(|e| e.file_type().unwrap().is_dir())
+        .map(|e| e.file_name().into_string().unwrap())
+        .filter(|p| !denied.contains(&p.as_str()))
+        .collect();
+    let failures = Mutex::new(Vec::new());
+
     in_parallel(&programs, |program| {
-        lowers_as_scala_native(&jars, &root().join("tests/programs").join(program), program)
+        if let Err(e) = lowers_as_scala_native(&jars, &dir.join(program), program) {
+            failures.lock().unwrap().push(format!("{program}: {e}"));
+        }
     });
+
+    let failures = failures.into_inner().unwrap();
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
 /// Runs `check` on each of `items`, on as many threads as there are cores.
@@ -53,29 +70,34 @@ fn programs_against_a_library_jar_lower_as_scala_native_compiles_them() {
     }
     for program in ["superlib", "bridgelib", "traitlib", "exportlib", "mixinannotlib"] {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join(program);
-        lowers_as_scala_native(&[&jars[..], &[dir.join("lib/lib.jar")]].concat(), &dir, program);
+        let jars = [&jars[..], &[dir.join("lib/lib.jar")]].concat();
+        lowers_as_scala_native(&jars, &dir, program).unwrap_or_else(|e| panic!("{program}: {e}"));
     }
 }
 
-/// Asserts that `program`.scala in `dir`, seeing the TASTy of `jars`, lowers into the NIR files
-/// beside it.
-fn lowers_as_scala_native(jars: &[PathBuf], dir: &Path, program: &str) {
+/// Checks that `program`.scala in `dir`, seeing the TASTy of `jars`, lowers into the NIR files
+/// beside it; returns what differs otherwise.
+fn lowers_as_scala_native(jars: &[PathBuf], dir: &Path, program: &str) -> Result<(), String> {
     let mut u = Universe::open(jars).unwrap();
     let file = format!("{program}.scala");
     let text = std::fs::read_to_string(dir.join(&file)).unwrap();
     let options = lower::directives::directives(&text, "3.9.0").unwrap().options;
-    let files = lower::compile(&mut u, &SourceFile::new(file, text.clone()), &options).unwrap();
+    let files = lower::compile(&mut u, &SourceFile::new(file, text.clone()), &options)
+        .map_err(|e| format!("{e:?}"))?;
     let mut ours: Vec<&str> = files.iter().map(|f| f.name.as_str()).collect();
     ours.sort_unstable();
     let mut theirs = nir_names(dir, "");
     theirs.sort_unstable();
-    assert_eq!(ours, theirs, "{program}: files");
+    if ours != theirs {
+        return Err(format!("files {ours:?}, Scala Native's {theirs:?}"));
+    }
     for f in &files {
         let reference = std::fs::read(dir.join(format!("{}.nir", f.name.replace('.', "/")))).unwrap();
         if let Some(d) = difference(&f.bytes, &reference, &[]) {
-            panic!("{program}: {}\n{d}", f.name);
+            return Err(format!("{}\n{d}", f.name));
         }
     }
+    Ok(())
 }
 
 /// The top-level names of the `.nir` files under `dir`, those in package directories prefixed by

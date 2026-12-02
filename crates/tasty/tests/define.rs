@@ -1,14 +1,7 @@
-use std::path::Path;
-use tasty::{Binder, Erased, FileId, Flags, Kind, Symbol, SymbolId, SymbolView, Type, TypeId, Universe};
+mod support;
 
-fn stdlib() -> Option<Universe> {
-    let jar = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ref/libs/scala-library-3.9.0.jar");
-    if !jar.exists() {
-        assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", jar.display());
-        return None;
-    }
-    Some(Universe::open(&[jar]).unwrap())
-}
+use support::stdlib;
+use tasty::{Binder, Erased, FileId, Flags, Kind, Symbol, SymbolId, SymbolView, Type, TypeId, Universe};
 
 fn class(u: &mut Universe, pkg: &str, name: &str) -> SymbolId {
     let p = u.package(pkg).unwrap();

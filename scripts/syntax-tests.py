@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""The Rust scanner, parser or desugaring against dotty 3.9.0 on tests/pos and tests/neg
-(docs/research/06-parser-port.md, 07-desugar-port.md).
+"""The Rust scanner, parser or desugaring against dotty 3.9.0 on tests/pos and tests/neg.
 
 Usage: scripts/syntax-tests.py MODE oracle|report [FILTER] | MODE diff PATH | MODE checks DIR,
 MODE = tokens|trees|desugar
