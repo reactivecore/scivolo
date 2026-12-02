@@ -139,14 +139,14 @@ instead of the run.
 
 | Outcome | tests/neg |
 |---|---:|
-| passed | 435 |
-| missing errors | 107 |
+| passed | 503 |
+| missing errors | 109 |
 | errors elsewhere | 4 |
-| refused | 1126 |
-| accepted | 165 |
+| refused | 1131 |
+| accepted | 88 |
 | crashed | 0 |
 | timeout | 1 |
-| skipped | 34 |
+| skipped | 36 |
 
 Refusals and differences of the frontend and the lowering:
 
