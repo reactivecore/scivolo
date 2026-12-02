@@ -8,6 +8,7 @@ use super::attempts::complete_candidate;
 use super::candidates::Candidate;
 use super::history::STALE;
 use super::ranking::compare;
+use super::scope_paths::same_static_member;
 use super::search::{AMBIGUOUS, ImplicitSearch, is_misfit};
 use crate::tpd::TNodeId;
 use std::cmp::Reverse;
@@ -107,7 +108,7 @@ impl ImplicitSearch {
                     linked_any |= linked;
                     successes += 1;
                     let rank = match winner {
-                        Some(r) if r == c => Some(1),
+                        Some(r) if r == c || same_static_member(t.u, r, c) => Some(1),
                         Some(r) => Some(ranks(t, self, r, c).ok_or(UNDECIDED)?),
                         None => None,
                     };
@@ -161,7 +162,7 @@ fn kept(
 
 /// 1 if `a` ranks above `b`, -1 if below, 0 if neither; `None` if undecided.
 fn ranks(t: &mut Typer<'_>, s: &ImplicitSearch, a: Candidate, b: Candidate) -> Option<i32> {
-    if a == b { Some(0) } else { compare(t, a, b, s.ctx) }
+    if a == b || same_static_member(t.u, a, b) { Some(0) } else { compare(t, a, b, s.ctx) }
 }
 
 /// Sorts `group` as dotty tries its eligible candidates (`compareEligibles`): those with fewer

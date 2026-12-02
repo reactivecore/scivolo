@@ -129,11 +129,18 @@ impl Typer<'_> {
             Some(Err(what)) => self.unsupported_at(span, what),
             None => {}
         }
-        if crate::defn::referenced_class(self.u, pt)
+        let instantiated = self.zonk(pt);
+        if crate::defn::referenced_class(self.u, instantiated)
             .is_some_and(|c| c == self.defn.unit || self.u.full_name(c) == crate::defn::UNIT)
         {
             self.check_unit_purity(tree);
             return self.discarded(tree, span);
+        }
+        if let T::Block { expr, .. } = *self.tpd.tree(tree)
+            && matches!(*self.tpd.tree(expr), T::Closure { env, .. } if self.tpd.items(env).is_empty())
+            && let Some(sam) = self.to_sam(tree, pt)
+        {
+            return sam;
         }
         if let Some(applied) = self.case_companion_applied(tree, pt, ctx) {
             return applied.unwrap_or_else(|what| {
