@@ -4,7 +4,7 @@
 //! `typeArgsDeterminable`).
 
 use super::Typer;
-use tasty::tags::TRAIT;
+use tasty::tags::{FINAL, TRAIT};
 use tasty::{ANY, NOTHING, Type, TypeId, TypeVars};
 
 impl Typer<'_> {
@@ -12,8 +12,8 @@ impl Typer<'_> {
     /// class type `p` has type `p`: the class applied to fresh variables bounded as its type
     /// parameters, constrained by matching `x` (all arguments of a class's base types, only the
     /// invariant ones of a trait's) and maximized (a covariant variable from above, a
-    /// contravariant one from below, an invariant one as itself only if its bounds coincide, else
-    /// as a wildcard of its bounds), conforms to `p` (dotty's `typeArgsDeterminable`). True where
+    /// contravariant one from below, an invariant one from above if its upper bound conforms to
+    /// its lower one or is a final class, else as a wildcard of its bounds), conforms to `p` (dotty's `typeArgsDeterminable`). True where
     /// `p`'s constructor is no class.
     pub fn type_args_determinable(&mut self, x: TypeId, p: TypeId) -> bool {
         let Some((tycon, arity)) = self.u.applied(p).map(|(c, a)| (c, a.len())) else { return true };
@@ -56,7 +56,7 @@ impl Typer<'_> {
                 _ if self.constraint.instance(var).is_some() => self.zonk(v),
                 1 => hi,
                 -1 => lo,
-                _ if lo == hi => lo,
+                _ if lo == hi || self.u.is_subtype(hi, lo) || self.is_final_class(hi) => hi,
                 _ => self.u.intern_type(Type::Bounds(lo, hi)),
             });
         }
@@ -69,5 +69,10 @@ impl Typer<'_> {
         let list = self.u.intern_types(&args);
         let maximized = self.u.intern_type(Type::Applied(tycon, list));
         self.u.is_subtype(maximized, p)
+    }
+
+    /// Whether the class of `t` is final.
+    fn is_final_class(&mut self, t: TypeId) -> bool {
+        self.u.class_symbol(t).is_some_and(|c| self.u.symbol(c).flags.has(FINAL))
     }
 }
