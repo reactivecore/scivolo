@@ -98,6 +98,12 @@ instead of the run.
   holds (#188). A dependency jar's file that replaces a library file counts as having a
   `<clinit>` only if the library's has one. Files added to a REPL session run theirs on first
   use of the class.
+- **Endless waits (#579, decided by the user).** When every thread waits without a deadline
+  (`lock.wait()` with no other thread), the JVM and Scala Native wait until the process is
+  stopped; the VM ends the run with `scivolo: deadlock: every thread waits forever`, exit 1. No
+  `catch` or `finally` runs; registered shutdown hooks run after the message and do not keep
+  the run waiting. Test: `an_endless_wait_ends_the_run_as_a_deadlock`
+  (`crates/scivolo/tests/scripts.rs`).
 
 ## Own frontend: parser, symbols, typer
 
