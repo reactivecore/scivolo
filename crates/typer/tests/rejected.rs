@@ -1062,7 +1062,7 @@ fn a_conversion_to_nothing_is_a_candidate_for_any_member() {
 }
 
 /// An argument that mismatches the failed member inside it, as `Some("x")` for an
-/// `Option[Int]`, gets the view, unlike in dotty (docs/conformance.md, upstream bug 37); one
+/// `Option[Int]`, gets the view, unlike in dotty (docs/upstream-bugs.md, 37); one
 /// erroneous by itself fails again with the view's member.
 #[test]
 fn arguments_erroneous_against_the_member_try_a_view_on_the_qualifier() {

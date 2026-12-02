@@ -191,7 +191,7 @@ const FORWARDERS: &[(&str, &str, Option<&str>)] = &[
 ];
 
 /// The method signatures of `SOURCE` that dotty 3.9.0 writes: class, method, signature; but for
-/// upstream bugs 20 and 21 of `docs/conformance.md`.
+/// 20 and 21 of `docs/upstream-bugs.md`.
 const METHODS: &[(&str, &str, Option<&str>)] = &[
     ("Sigs", "field", Some("()Lscala/collection/immutable/List<TA;>;")),
     ("Sigs", "count", None),

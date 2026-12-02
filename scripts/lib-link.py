@@ -53,7 +53,7 @@ CORE_LIMIT = 1
 LINK_INPUTS = {"scripts/lib-link.py", "scripts/native_modules.py", "scripts/fetch-libs.sh", "ci/Dockerfile"}
 # The programs whose link the linker refuses for symbols Scala Native lacks, with the reason.
 UNLINKABLE = {
-    "bridges": "a SAM lambda lacks its bridge (docs/conformance.md, upstream bug 4)",
+    "bridges": "a SAM lambda lacks its bridge (docs/upstream-bugs.md, 4)",
     "jdk": "Runtime.totalMemory, maxMemory and freeMemory, which Scala Native's javalib lacks",
 }
 # The programs the linker refuses only in `ours`, with the reason.

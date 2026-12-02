@@ -12,7 +12,7 @@ impl Typer<'_> {
     /// `proto`, typed again without parameter types, if none defines a member: `1` kept as
     /// `1L` for `def p(x: Long, y: Int)` in `a.p(1, "s")` is an `Int` for a view's
     /// `def p(x: Int, y: String)`. A view found drops the kept arguments, so the viewed call types
-    /// them again (docs/conformance.md, upstream bug 40).
+    /// them again (docs/upstream-bugs.md, 40).
     pub fn converted_retyped(
         &mut self,
         qual: TNodeId,
