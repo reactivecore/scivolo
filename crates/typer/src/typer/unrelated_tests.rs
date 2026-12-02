@@ -4,6 +4,7 @@
 //! `TypeTestsCasts.checkSensical`).
 
 use super::{Pt, Typer};
+use crate::ctx::{Ctx, Mode};
 use crate::defn::BOXED;
 use syntax::ast::{NodeId, Tree};
 use syntax::diag::{Message, MessageId};
@@ -22,10 +23,12 @@ impl Typer<'_> {
     /// unrelated, as `case x: B` on an `A` of an unrelated class `B`, `case Some(_)` on `None` or
     /// `case (a, b, c)` on a pair. Tests of unions, singletons, tuples, arrays, `Null`, `Nothing`,
     /// `Singleton` and abstract or opaque types are not checked, nor classes a value might be a
-    /// subclass of at runtime.
-    pub fn check_reachable_type_test(&mut self, pt: Pt, tpe: TypeId, at: Offset) {
+    /// subclass of at runtime; neither are inline matches and code in inline methods, whose
+    /// expansions dotty does not flag, in context `ctx`.
+    pub fn check_reachable_type_test(&mut self, pt: Pt, tpe: TypeId, at: Offset, ctx: Ctx) {
         let Pt::Type(p) = pt else { return };
-        if self.is_sensical_test(p, tpe) {
+        let inline = ctx.mode.is(Mode::INLINE_CASE) || self.enclosing_inline(ctx.owner).is_some();
+        if inline || self.is_sensical_test(p, tpe) {
             return;
         }
         let id = MessageId { code: MATCH_CASE_UNREACHABLE, kind: "Match case Unreachable", explained: true };

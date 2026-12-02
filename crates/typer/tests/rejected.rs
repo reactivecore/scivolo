@@ -2953,7 +2953,8 @@ fn error_lines(text: &str) -> Option<Vec<(usize, u16)>> {
 }
 
 /// Cases whose type test no value of the selector's type can pass are E030 errors, at the line
-/// of the case; tests of traits, unions and primitives a reference may box pass.
+/// of the case; tests of traits, unions and primitives a reference may box pass, as do tests in
+/// inline methods.
 #[test]
 fn type_tests_of_unrelated_classes_are_unreachable_case_errors() {
     let rejected = [
@@ -2981,6 +2982,8 @@ fn type_tests_of_unrelated_classes_are_unreachable_case_errors() {
         "def f(x: java.lang.Integer) = x match\n  case _: Int => 1\n  case _ => 0\n",
         "final class F\ndef f(x: Null) = x match\n  case _: F => 1\n  case _ => 0\n",
         "class K\ndef f(x: K) = x match\n  case _: java.io.Serializable => 1\n  case _ => 0\n",
+        "class K\nclass L\ninline def f(x: K) = x match\n  case _: L => 1\n  case _ => 0\n\
+         inline def h = None match\n  case Some(0) => 1\n  case _ => 0\ndef g = f(new K) + h\n",
     ];
     for text in accepted {
         assert_eq!(error_lines(text), Some(Vec::new()), "{text}");
