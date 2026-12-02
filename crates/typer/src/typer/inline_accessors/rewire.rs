@@ -94,8 +94,7 @@ fn retarget(t: &mut Typer<'_>, r: TNodeId, accessor: SymbolId, span: Span) -> TN
     let host = t.u.symbol(accessor).owner.expect("a member");
     if let T::Select { qualifier, .. } = *t.tpd.tree(r)
         && let widened = t.u.widen(t.tpd.tpe(qualifier))
-        && let Some(c) = t.u.class_symbol(widened)
-        && t.u.derives_from(c, host)
+        && t.u.base_type(widened, host).is_some()
     {
         return t.build().select(qualifier, accessor, span);
     }
