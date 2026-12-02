@@ -459,11 +459,11 @@ under tmp/jvm-check. Results:
 
 | Outcome | Programs |
 |---|---:|
-| same | 507 |
-| differ | 18 |
+| same | 546 |
+| differ | 21 |
 | scalac failed | 36 |
 | ours failed | 1 |
-| skipped | 10 |
+| skipped | 11 |
 
 - **Upstream bug (case 3):** `inlinemirrors`, the anonymous mirror lacking `fromProduct` (upstream
   bug 9); `namedarrayspread`, the lifted array spread that dotty casts to `Seq`
@@ -496,8 +496,6 @@ under tmp/jvm-check. Results:
 - **Scalac failed:** Scala Native APIs, and tests that compile against fixtures or class files of
   their own.
 - **Differences open, not accepted:**
-  - line numbers: the captured `this` of a multi-line lambda of more than 22 parameters
-    (`functionsxxl`), `TBouterthis`, `superargs2`;
   - members and signatures: the by-name result in a `$superArg$` method's signature and the
     `EnclosingMethod` of anonymous classes in super arguments (`localclasses2`), an `$adapted`
     closure (`calleeclosures`), the closure parameters of `primitivecasts`, generic signatures of
