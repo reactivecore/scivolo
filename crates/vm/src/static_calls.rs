@@ -86,10 +86,12 @@ impl Vm {
         Ok(())
     }
 
-    /// The globals method `member` uses, by how; none for another definition or one that does
-    /// not load.
+    /// The globals method `member` uses, by how, in the branches its link-time conditions take;
+    /// none for another definition, one that does not load, or one whose condition needs an
+    /// accessor method.
     fn uses(&mut self, member: GlobalId) -> Vec<(Use, GlobalId)> {
         let Ok(defn) = self.world.defn(member) else { return Vec::new() };
+        let Some(defn) = self.fold_linktime(defn) else { return Vec::new() };
         let DefnKind::Define { body, .. } = &defn.kind else { return Vec::new() };
         let pool = &self.world.pool;
         let mut uses = Vec::new();
@@ -115,13 +117,13 @@ impl Vm {
         uses
     }
 
-    /// Refuses static call target `callee` if it has no definition.
+    /// Refuses static call target `callee` if neither a file nor a native defines it, without
+    /// linking its class.
     fn check_callee(&mut self, callee: GlobalId) -> Result<(), VmError> {
-        match self.func(callee) {
-            Err(VmError::Load(LoadError::Missing(_))) => {
-                Err(VmError::Load(LoadError::Missing(self.world.name(callee))))
-            }
-            _ => Ok(()),
+        let missing = matches!(self.world.defn(callee), Err(LoadError::Missing(_)));
+        match missing && self.native(callee).is_none() {
+            true => Err(VmError::Load(LoadError::Missing(self.world.name(callee)))),
+            false => Ok(()),
         }
     }
 }
