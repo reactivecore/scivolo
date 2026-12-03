@@ -192,6 +192,31 @@ fn cases_are_skipped_only_when_provably_disjoint() {
     }
 }
 
+/// A JDK class is final as its class file says, also without a JDK (as JDK 21's): the enum
+/// `TimeUnit` is (an abstract class in javalib), `AccessControlException` is not (final in
+/// javalib).
+#[test]
+fn jdk_classes_are_disjoint_from_traits_as_final_in_their_class_files() {
+    let (Some(mut plain), Some(mut u)) = (universe(), universe()) else { return };
+    let mut jdk = classfile::Jdk::default();
+    if !jdk.is_readable() {
+        return;
+    }
+    u.set_jdk(jdk);
+    let test = |p: &'static str, b| (&[] as &[&str], p, b);
+    let (time_unit, ace) = ("java.util.concurrent.TimeUnit", "java.security.AccessControlException");
+    let dotty: [(&str, &[Case], Option<&str>); 4] = [
+        (time_unit, &[test("scala.Product", "1"), OTHERWISE], Some("\"other\"")),
+        ("scala.Product", &[test(time_unit, "1"), OTHERWISE], Some("\"other\"")),
+        (ace, &[test("scala.Product", "1"), OTHERWISE], None),
+        ("scala.Product", &[test(ace, "1"), OTHERWISE], None),
+    ];
+    for (scrutinee, cases, expected) in dotty {
+        check_reduction(&mut u, scrutinee, cases, expected);
+        check_reduction(&mut plain, scrutinee, cases, expected);
+    }
+}
+
 #[test]
 fn captures_take_the_scrutinee_arguments() {
     let Some(mut u) = universe() else { return };
