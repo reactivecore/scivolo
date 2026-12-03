@@ -93,7 +93,7 @@ automatic-tupling-of-function-parameters.scala	missing errors	automatic-tupling-
 bad-selftype.scala	missing errors	bad-selftype.scala:1 bad-selftype.scala:5
 bad-unapplies.scala	refused	the typer does not support ambiguous overload
 badAuxConstr.scala	refused	the typer does not support unresolved name z
-beanAccessorsLeaking	passed
+beanAccessorsLeaking	passed	
 binaryLiterals.scala	missing errors	binaryLiterals.scala:3 binaryLiterals.scala:4
 block-ending-in-def.scala	refused	the typer does not support adaptation
 blockescapesNeg.scala	passed	
@@ -1290,7 +1290,7 @@ i8096.scala	missing errors	i8096.scala:12 i8096.scala:4 i8096.scala:8
 i8150.scala	passed	
 i8175.scala	passed	
 i8186.scala	passed	
-i8194.scala	passed
+i8194.scala	passed	
 i8219.scala	refused	the typer does not support AnyKind argument of a type alias or abstract type
 i827.scala	refused	the typer does not support cyclic inheritance
 i8299.scala	passed	
