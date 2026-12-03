@@ -17,8 +17,9 @@ const IMPLICIT_AMBIGUOUS: &str = "scala.annotation.implicitAmbiguous";
 
 impl ImplicitClause {
     /// Reports that no implicit argument was found for parameter `param` of type `formal` of an
-    /// outermost search and returns an error tree, where dotty reports it with the same text;
-    /// `None` leaves the failure to the caller.
+    /// outermost search and returns an error tree, where dotty reports it with the same text, or
+    /// in the code of `typeChecks` with a text `typeCheckErrors` does not list; `None` leaves the
+    /// failure to the caller.
     pub fn unsupplied(&self, t: &mut Typer<'_>, param: &str, formal: TypeId) -> Option<TNodeId> {
         let formal = t.types().zonk(formal);
         if let Some(error) = self.missing_given(t, param, formal) {
@@ -53,10 +54,16 @@ impl ImplicitClause {
             return Some(error);
         }
         let listed = t.unsupplied_in_checked_code(formal, (self.meth, self.tree), self.ctx)?;
-        let shown = t.plain_text(formal).unwrap_or_default();
-        let place = format!("parameter {param}");
-        t.error_at(self.at, errors::missing_given(&shown, &place));
-        if !listed {
+        let text = self.place(t, param).and_then(|place| self.not_found_text(t, param, formal, &place));
+        let msg = match &text {
+            Some(text) => errors::missing_implicit(text.clone()),
+            None => errors::missing_given(
+                &t.plain_text(formal).unwrap_or_default(),
+                &format!("parameter {param}"),
+            ),
+        };
+        t.error_at(self.at, msg);
+        if !listed || text.is_none() {
             t.unlisted_messages();
         }
         Some(t.error_tree(t.tpd.span(self.tree)))

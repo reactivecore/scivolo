@@ -168,7 +168,7 @@ impl Typer<'_> {
     }
 
     /// Whether neither the unit nor the code of `typeChecks` derives an instance.
-    fn derives_nothing(&self) -> bool {
+    pub fn derives_nothing(&self) -> bool {
         let derives = |ast: &Ast, n: NodeId| matches!(ast.tree(n), Tree::Template { derived: Some(_), .. });
         let checked_derives =
             self.checked_code.is_some_and(|(root, _)| self.ast.exists_subtree(root, &derives));
@@ -178,7 +178,7 @@ impl Typer<'_> {
     /// The class of `formal`, or of the right-hand side of `formal` as an opaque type, if it is a
     /// class type the search answers by candidates alone: not an object's class, a function, nor
     /// one the compiler synthesizes.
-    fn searched_class(&mut self, formal: TypeId) -> Option<SymbolId> {
+    pub fn searched_class(&mut self, formal: TypeId) -> Option<SymbolId> {
         let c = class_through_opaque(self, formal)?;
         let name = self.u.full_name(c);
         let function = name.starts_with("scala.Function") || name.starts_with("scala.ContextFunction");

@@ -14,6 +14,10 @@ use syntax::ast::Span;
 use tasty::tags::{INLINE, MACRO};
 use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 
+/// The text of a missing `summonInline` in the code of `typeChecks` that `typeCheckErrors` does
+/// not list.
+const UNLISTED: &str = "No given instance was found";
+
 impl Typer<'_> {
     /// `f` run on an inlining of this typer's trees and tables, the typer its host; with
     /// `transparent_only`, only transparent calls expand.
@@ -115,15 +119,25 @@ impl Host for Typer<'_> {
         found.unwrap_or_else(|panic| resume_unwind(panic))
     }
 
-    fn missing_summoned(&mut self, lent: Lent<'_>, pt: TypeId, (at, inner): (Span, Span), ctx: Ctx) -> bool {
+    fn missing_summoned(
+        &mut self,
+        lent: Lent<'_>,
+        pt: TypeId,
+        (at, inner): (Span, Span),
+        (ctx, checked): (Ctx, bool),
+    ) -> bool {
         let (u, tpd, names, fresh) = lent;
         self.swap_lent((&mut *u, &mut *tpd, &mut *names, &mut *fresh));
         let reported = catch_unwind(AssertUnwindSafe(|| {
-            if !self.summon_unsupplied(pt, ctx) {
+            let listed = self.summon_unsupplied(pt, ctx);
+            if !listed && !(checked && self.summon_fails(pt, inner, ctx)) {
                 return false;
             }
-            let Some(text) = summoned_not_found_text(self, pt) else { return false };
-            self.expansion_errors.push((if inner.exists() { inner } else { at }, text.clone()));
+            let text = summoned_not_found_text(self, pt).or_else(|| (!listed).then(|| UNLISTED.to_owned()));
+            let Some(text) = text else { return false };
+            if listed {
+                self.expansion_errors.push((if inner.exists() { inner } else { at }, text.clone()));
+            }
             self.inlined_error_at(at, inner, errors::missing_implicit(text));
             true
         }));

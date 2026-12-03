@@ -129,6 +129,8 @@ pub struct Inlining<'a> {
     /// Whether the expansion of the outermost call reported a missing `summonInline` or a
     /// `compiletime.error`.
     pub reported: bool,
+    /// Whether the code being expanded is the code of `typeChecks`.
+    pub checked: bool,
     /// The span of the outermost `Inlined` tree from the typer around the code being expanded.
     typer_inlined: Option<Span>,
     /// The context of the call of that tree, if the typer recorded one, and the tree.
@@ -190,6 +192,7 @@ impl<'a> Inlining<'a> {
             ctx: None,
             outermost_span: Span::NONE,
             reported: false,
+            checked: false,
             typer_inlined: None,
             typer_ctx: None,
             outer_implicits: Vec::new(),

@@ -94,6 +94,7 @@ mod extension_alternatives;
 mod extension_calls;
 mod extension_setters;
 mod extractor_members;
+mod failing_candidates;
 mod false_deps;
 mod features;
 mod find_ref;

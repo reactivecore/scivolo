@@ -45,6 +45,18 @@ const CASES: &[(&str, &str)] = &[
         "object O { inline def two: Int = { error(\"one\"); error(\"two\") }; def g = two }",
         "a second error in one inline expansion",
     ),
+    (
+        "case class D[T](value: T); trait Sc[T]; \
+         object Sc { implicit def dsc[T](implicit d: D[Sc[T]]): Sc[T] = d.value; \
+         inline def derived[T]: Sc[T] = summonInline[Sc[T]] }; \
+         object O { def g = testing.typeCheckErrors(\"Sc.derived[Int]\") }",
+        "typeCheckErrors of code with errors it cannot list",
+    ),
+    (
+        "@annotation.implicitNotFound(\"No Sh for ${T}\") trait Sh[T]; \
+         object O { def f(using Sh[Int]) = 1; def g = testing.typeCheckErrors(\"f\") }",
+        "typeCheckErrors of code with errors it cannot list",
+    ),
 ];
 
 /// Calls of `typeChecks` whose code an attempt undone in it refused, with their answers.
@@ -148,8 +160,20 @@ fn type_checks_of_code_dotty_rejects() {
 }
 
 /// Calls of `typeChecks` of an inline derivation by `summonInline`, with their answers.
-const SUMMONED: &[(&str, &str)] =
-    &[("Sh.derived[Unknown]", "#Boolean:\"false\""), ("Sh.derived[String]", "#Boolean:\"true\"")];
+const SUMMONED: &[(&str, &str)] = &[
+    ("Sh.derived[Unknown]", "#Boolean:\"false\""),
+    ("Sh.derived[String]", "#Boolean:\"true\""),
+    ("Sc.derived[Unknown]", "#Boolean:\"false\""),
+    ("Sc.derived[List[String]]", "#Boolean:\"true\""),
+];
+
+/// A type whose candidates for `Sc[Unknown]` fail on their own implicit argument or bounds.
+const FAILING_CANDIDATES: &str = "case class Derived[T](value: T)\n\
+    @annotation.implicitNotFound(\"Could not find Sc for type ${T}\")\ntrait Sc[T]\n\
+    trait LowSc { implicit def derivedSc[T](implicit d: Derived[Sc[T]]): Sc[T] = d.value }\n\
+    object Sc extends LowSc { given Sc[String] = new Sc[String] {}\n\
+    given iterableSc[C[X] <: Iterable[X], T](using Sc[T]): Sc[C[T]] = new Sc[C[T]] {}\n\
+    inline def derived[T]: Sc[T] = scala.compiletime.summonInline[Sc[T]] }\n";
 
 #[test]
 fn type_checks_of_missing_summoned_implicits() {
@@ -165,7 +189,7 @@ fn type_checks_of_missing_summoned_implicits() {
             "import scala.compiletime.summonInline\n\
              @annotation.implicitNotFound(\"Could not find Sh for type ${{T}}\")\ntrait Sh[T]\n\
              object Sh {{ given Sh[String] = new Sh[String] {{}}; inline def derived[T]: Sh[T] = summonInline[Sh[T]] }}\n\
-             case class Unknown(str: String)\n\
+             case class Unknown(str: String)\n{FAILING_CANDIDATES}\
              object O {{ def g = scala.compiletime.testing.typeChecks(\"{code}\") }}\n"
         );
         let actual = dump(&mut u, &SourceFile::new("case.scala", text.as_str()), &[], false, false);
