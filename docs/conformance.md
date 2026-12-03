@@ -139,14 +139,14 @@ instead of the run.
 
 | Outcome | tests/neg |
 |---|---:|
-| passed | 435 |
-| missing errors | 107 |
+| passed | 503 |
+| missing errors | 109 |
 | errors elsewhere | 4 |
-| refused | 1126 |
-| accepted | 165 |
+| refused | 1131 |
+| accepted | 88 |
 | crashed | 0 |
 | timeout | 1 |
-| skipped | 34 |
+| skipped | 36 |
 
 Refusals and differences of the frontend and the lowering:
 
@@ -469,8 +469,8 @@ under tmp/jvm-check. Results (`tests/conformance/jvm-check.tsv`, with the differ
 
 | Outcome | Programs |
 |---|---:|
-| same | 496 |
-| differ | 73 |
+| same | 550 |
+| differ | 21 |
 | scalac failed | 37 |
 | ours failed | 1 |
 | skipped | 6 |
@@ -506,9 +506,9 @@ under tmp/jvm-check. Results (`tests/conformance/jvm-check.tsv`, with the differ
   `Outer.this`, which dotty pickles as `{other}`.
 - **Scalac failed:** Scala Native APIs, programs dotty crashes on or rejects (case 3), and tests that
   compile against fixtures or class files of their own.
-- **Differences open, not accepted:** the order of synthetic members (#605) and of static
-  forwarders (#625), line numbers (#606), members, signatures and code (#607, #641); trait methods
-  of classes in a package `java.*`, which the JVM does not load (`closuretypes`).
+- **Differences open, not accepted:** the order of synthetic members (#605, #645), members,
+  signatures and code (#607, #641); trait methods of classes in a package `java.*`, which the JVM
+  does not load (`closuretypes`).
 
 Scala's library (#222, ADR 0110): each of the 649 `.scala` files of `scala-library-3.9.0`'s
 sources jar is compiled alone by `scivolo-jvm --scalalib` and its class files compared through

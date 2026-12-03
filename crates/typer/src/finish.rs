@@ -64,6 +64,7 @@ impl Units {
         {
             typer.check_variances(root);
             typer.check_applied_types(root);
+            typer.check_poly_function_types(root);
             typer.check_legal_paths(root);
             self.note(&mut typer);
         }

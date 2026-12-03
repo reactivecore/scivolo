@@ -697,4 +697,14 @@ pub const PROGRAMS: &[Program] = &[
         "singletonunionimplicit",
         "implicit arguments whose type variable is fixed to a union of singletons",
     ),
+    program(
+        "selftypeinline",
+        "p.selftypeinline",
+        "an inline method of a self-typed trait returning a member the self type's subclass overrides",
+    ),
+    program(
+        "andqualaccessors",
+        "Andqualaccessors",
+        "inline accessors selected from a qualifier of an intersection type",
+    ),
 ];

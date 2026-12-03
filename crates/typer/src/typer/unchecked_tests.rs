@@ -118,7 +118,7 @@ impl Typer<'_> {
     }
 
     /// Whether `tycon` is `Array`.
-    fn is_array(&mut self, tycon: TypeId) -> bool {
+    pub fn is_array(&mut self, tycon: TypeId) -> bool {
         let array = self.defn.array(self.u).ok();
         array.is_some() && self.u.sym_of(tycon) == array
     }

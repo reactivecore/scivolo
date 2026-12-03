@@ -4,9 +4,26 @@
 //! `SAMType.samParent`).
 
 use super::Typer;
-use tasty::{SymbolId, Type, TypeId};
+use tasty::{Binding, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
+    /// Determines the declared parameter and result types of the single abstract method of `t`,
+    /// of `n` parameters, where `t` refines the method's class by terms its base type of the
+    /// class lacks, as `Function0[Int]{ def foo(): Int }`: dotty's `SAMType` takes them as seen
+    /// from the `NoType` its `samParent` gives, `R` for the result of `() => 42`.
+    pub fn unrelated_sam_parts(&mut self, t: TypeId, n: usize) -> Option<(Vec<TypeId>, TypeId)> {
+        let base = self.sam_base(t).ok()??;
+        if !base.term_refined || self.u.is_subtype(base.parent, base.dealiased) {
+            return None;
+        }
+        let info = self.u.info(base.method);
+        let Some(Binding { params, result, implicit: false, .. }) = self.u.method(info) else { return None };
+        if params.len() != n || matches!(self.u.ty(result), Type::Method { .. } | Type::Poly { .. }) {
+            return None;
+        }
+        Some((params.iter().map(|&(_, p)| p).collect(), result))
+    }
+
     /// Whether the refinements of `refined` over `unrefined` all refine terms.
     pub fn only_term_refinements(&mut self, mut refined: TypeId, unrefined: TypeId) -> bool {
         while refined != unrefined {

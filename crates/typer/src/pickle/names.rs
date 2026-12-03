@@ -4,7 +4,8 @@
 //! names, default getters and unique names as derived names.
 
 use super::TreePickler;
-use names::{name_kinds, nme};
+use names::name_kinds::{self, UNIQUE_INLINE};
+use names::nme;
 use tasty::tags::{OBJECT, PARAMsetter, SYNTHETIC, TERMREFpkg};
 use tasty::write::Name;
 use tasty::{Kind, SymbolId, Universe};
@@ -17,9 +18,6 @@ pub fn sym_name(u: &Universe, s: SymbolId) -> Name {
         _ => inline_accessor_name(u, s).unwrap_or_else(|| Name::utf8(&sym.name)),
     }
 }
-
-/// The separator of dotty's `UniqueInlineName`, of an accessor that passes its receiver.
-const UNIQUE_INLINE: &str = "$i";
 
 /// Determines the name of `s` if it is an inline accessor: `inline$m`, `inline$m$iN` or, in an
 /// extensible class, `p$C$$inline$m`, as dotty's `InlineAccessorName` of a simple,

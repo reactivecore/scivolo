@@ -674,3 +674,110 @@ fn raw_pointers_are_ordinary_classes() {
         assert!(text.contains(expected), "{expected} in\n{text}");
     }
 }
+
+/// A class's own outer accessor comes before those of the traits it mixes in, which come in
+/// dotty's `mixins` order (the linearization reversed), as `ExplicitOuter` appends them.
+#[test]
+fn outer_accessors_in_dotty_order() {
+    let out = compile("outerorder");
+    let Some(text) = javap(&out, "outerorder.Box$LoudImpl") else { return };
+    let accessors: Vec<&str> = text.lines().filter(|l| l.contains("$$$outer()")).map(str::trim).collect();
+    let expected = [
+        "public final outerorder.Box outerorder$Box$LoudImpl$$$outer();",
+        "public final outerorder.Box outerorder$Box$Shown$$$outer();",
+        "public final outerorder.Box outerorder$Box$Loud$$$outer();",
+    ];
+    assert_eq!(accessors, expected, "{text}");
+}
+
+/// Static forwarders come in dotty's `NameOrdering`: a default getter after the simple names.
+#[test]
+fn static_forwarders_in_name_order() {
+    let out = compile("forwarderorder");
+    let Some(text) = javap(&out, "forwarderorder.Defaults") else { return };
+    let methods: Vec<&str> = text.lines().filter(|l| l.contains("public static")).map(str::trim).collect();
+    let expected = [
+        "public static int later(int, int);",
+        "public static int pair();",
+        "public static int later$default$2();",
+    ];
+    assert_eq!(methods, expected, "{text}");
+}
+
+/// A bridge comes before the methods of the closures lifted into its class, as in dotty.
+#[test]
+fn bridges_before_lifted_closures() {
+    let out = compile("bridgeorder");
+    let Some(text) = javap(&out, "bridgeorder.ListFragable") else { return };
+    let methods: Vec<&str> =
+        text.lines().filter(|l| l.contains("frags") && l.ends_with(");")).map(str::trim).collect();
+    let expected = [
+        "public scala.collection.immutable.List<java.lang.String> frags(scala.collection.immutable.List<java.lang.Object>);",
+        "public scala.collection.immutable.List frags(java.lang.Object);",
+        "private static final scala.collection.IterableOnce frags$$anonfun$1(int);",
+        "private static scala.collection.IterableOnce frags$$anonfun$adapted$1(java.lang.Object);",
+    ];
+    assert_eq!(methods, expected, "{text}");
+}
+
+/// A local class's fields for the values it captures come before the `VarHandle`s of its lazy
+/// values, as in dotty.
+#[test]
+fn captured_fields_before_lazy_handles() {
+    let out = compile("proxyorder");
+    let Some(text) = javap(&out, "proxyorder.Outer$C$1") else { return };
+    let field = |l: &&str| l.starts_with("  private") && !l.contains('(') && !l.contains('{');
+    let fields: Vec<&str> = text.lines().filter(field).map(str::trim).collect();
+    let expected = [
+        "private final int k$1;",
+        "private static final java.lang.invoke.VarHandle v$lzy1$lzyHandle;",
+        "private volatile java.lang.Object v$lzy1;",
+    ];
+    assert_eq!(fields, expected, "{text}");
+}
+
+/// A value class's super accessor comes after its parameter accessors, which follow its
+/// `hashCode` and `equals`, as in dotty.
+#[test]
+fn value_class_super_accessors_after_params() {
+    let out = compile("superaccorder");
+    let Some(text) = javap(&out, "superaccorder.Name") else { return };
+    let method =
+        |l: &&str| l.starts_with("  public java.lang.String") || l.starts_with("  public int hashCode");
+    let methods: Vec<&str> = text.lines().filter(method).map(str::trim).collect();
+    let expected = [
+        "public int hashCode();",
+        "public java.lang.String s();",
+        "public java.lang.String super$shown();",
+        "public java.lang.String shown();",
+    ];
+    assert_eq!(methods, expected, "{text}");
+}
+
+/// The inline accessors of an assignment come in dotty's order: the getter of its variable, those
+/// of its value, then the setter.
+#[test]
+fn inline_accessors_of_an_assignment_in_dotty_order() {
+    let out = compile("accessororder");
+    let Some(text) = javap(&out, "accessororder.Box") else { return };
+    let accessors: Vec<&str> = text.lines().filter(|l| l.contains("$$inline$")).map(str::trim).collect();
+    let expected = [
+        "public final T accessororder$Box$$inline$y();",
+        "public final T accessororder$Box$$inline$x();",
+        "public final void accessororder$Box$$inline$y_$eq(T);",
+    ];
+    assert_eq!(accessors, expected, "{text}");
+}
+
+/// Line marks as dotty writes them: an inlined self reference on the call's line, an object's
+/// `<clinit>` on the line its parents end, and a closure's `this` on its method's line.
+#[test]
+fn outer_references_and_object_inits_on_dotty_lines() {
+    let out = compile("outerlines");
+    let Some(shown) = javap_verbose(&out, "outerlines.Shown") else { return };
+    assert_eq!(member_lines(&shown, "java.lang.String shown()"), ["line 15: 0", "line 15: 5"], "{shown}");
+    let Some(crash) = javap_verbose(&out, "outerlines.Crash$") else { return };
+    assert_eq!(member_lines(&crash, "static {}"), ["line 22: 0"], "{crash}");
+    let Some(wide) = javap_verbose(&out, "outerlines.Wide$") else { return };
+    assert_eq!(member_lines(&wide, "static {}"), ["line 26: 0", "line 26: 10"], "{wide}");
+}
