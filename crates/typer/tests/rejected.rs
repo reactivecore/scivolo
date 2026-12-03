@@ -3200,6 +3200,39 @@ fn type_tests_of_unrelated_classes_are_unreachable_case_errors() {
     }
 }
 
+#[test]
+fn type_tests_of_singleton_null_or_nothing() {
+    let singleton = "trait Singleton cannot be used in runtime type tests";
+    let errors = |text: &str| {
+        let diags = match typed_unit(text, Units::errors_first())? {
+            Ok(typed) => typed.diags,
+            Err(Fallback::Errors(d)) => d,
+            Err(Fallback::Unsupported { what, .. }) => panic!("unsupported {what} in {text}"),
+        };
+        let errors = diags.items.iter().filter(|d| d.level == syntax::diag::Level::Error);
+        Some(errors.map(|d| d.message.clone()).collect::<Vec<_>>())
+    };
+    let rejected: [(&str, &str); 4] = [
+        ("def f(x: Any) = x match\n  case s: Singleton => 1\n  case _ => 2\n", singleton),
+        ("def f(x: \"a\") = x match\n  case s: (String & Singleton) => 1\n", singleton),
+        (
+            "type Axis = String & Singleton\ndef f(s: (Axis, Int) | Tuple1[(Axis, Int)]) = s match\n  \
+                 case (dim: Axis, size: Int) => dim\n  case _ => \"\"\n",
+            singleton,
+        ),
+        (
+            "def f(x: Any) = x match\n  case s: Nothing => 1\n  case _ => 2\n",
+            "class Nothing cannot be used in runtime type tests",
+        ),
+    ];
+    for (text, error) in rejected {
+        let Some(got) = errors(text) else { return };
+        assert_eq!(got, [error], "{text}");
+    }
+    let inline = "inline def g(x: Any) = x match\n  case s: Singleton => 1\n  case _ => 2\n";
+    assert_eq!(errors(inline), Some(Vec::new()));
+}
+
 /// The unreachable-case error of a typed pattern that binds in parentheses, as a bind `k @` or
 /// as a variable `m: B`, is at the outermost bind.
 #[test]

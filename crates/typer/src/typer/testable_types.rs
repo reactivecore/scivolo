@@ -1,7 +1,7 @@
 //! The types a typed pattern can test for.
 
 use super::Typer;
-use tasty::{Kind, Type, TypeId};
+use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
     /// Whether `t` is a class type, possibly applied, without wildcard arguments.
@@ -31,5 +31,25 @@ impl Typer<'_> {
         };
         let class = sym.is_some_and(|s| self.u.symbol(s).kind == Kind::Class);
         class && (wildcards || args.iter().all(|&a| self.u.bounds(a).is_none()))
+    }
+
+    /// Finds `Nothing`, `Null` or `Singleton` in a type test for `t`, which erasure rejects, as
+    /// `Singleton` in `case s: (String & Singleton)` (dotty's `untestableClasses` in
+    /// `TypeTestsCasts.transformTypeTest`): in an operand of a union or intersection, not in a
+    /// singleton type, nor behind an abstract type.
+    pub fn untestable_class(&mut self, t: TypeId) -> Option<SymbolId> {
+        let t = self.dealiased(t);
+        match *self.u.ty(t) {
+            Type::Or(a, b, _) | Type::And(a, b) => {
+                self.untestable_class(a).or_else(|| self.untestable_class(b))
+            }
+            Type::Refined(parent, ..) | Type::Rec(_, parent) => self.untestable_class(parent),
+            Type::Sym(..) | Type::TypeRef(..) => {
+                let c = self.referenced(t).filter(|&s| self.u.symbol(s).kind == Kind::Class)?;
+                let b = self.u.defn();
+                [b.nothing, b.null, b.singleton].contains(&c).then_some(c)
+            }
+            _ => None,
+        }
     }
 }

@@ -32,7 +32,6 @@ experimentalUnapply.scala	#621 @experimental, @preview
 hidden-type-errors	#623 macros, staging, tuples
 i12188	#110 warnings as errors
 i13091.scala	#621 @experimental, @preview
-i13435.scala	#618 bounds
 i13848.scala	#621 @experimental, @preview
 i13946	#110 warnings as errors
 i15474b.scala	#110 warnings as errors

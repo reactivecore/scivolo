@@ -489,7 +489,7 @@ i13320.scala	refused	the typer does not support member not found
 i13332shapeless.scala	refused	the typer does not support no implicit argument
 i13340.scala	refused	the typer does not support adaptation
 i13377	refused	the typer does not support adaptation dotty may make
-i13435.scala	accepted	
+i13435.scala	passed
 i13461-a.scala	refused	the typer does not support adaptation
 i13466.scala	refused	the typer does not support concrete class with an unimplemented member
 i13487.scala	passed	

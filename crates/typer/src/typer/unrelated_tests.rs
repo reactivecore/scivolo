@@ -21,14 +21,20 @@ impl Typer<'_> {
     /// `case (a, b, c)` on a pair. Tests of unions, singletons, tuples, arrays, `Null`, `Nothing`,
     /// `Singleton` and abstract or opaque types are not checked, nor classes a value might be a
     /// subclass of at runtime; neither are inline matches and code in inline methods, whose
-    /// expansions dotty does not flag, in context `ctx`.
+    /// expansions dotty does not flag, in context `ctx`. Reports a test for `Singleton`, `Null` or
+    /// `Nothing` instead, as erasure does.
     pub fn check_reachable_type_test(&mut self, pt: Pt, tpe: TypeId, at: Offset, ctx: Ctx) {
         let Pt::Type(p) = pt else { return };
-        let inline = ctx.mode.is(Mode::INLINE_CASE) || self.enclosing_inline(ctx.owner).is_some();
-        if inline || self.is_sensical_test(p, tpe) {
+        if ctx.mode.is(Mode::INLINE_CASE) || self.enclosing_inline(ctx.owner).is_some() {
             return;
         }
-        self.erasure_diags.error_at(at, at, at, unreachable_case());
+        if let Some(c) = self.untestable_class(tpe) {
+            let msg = format!("{} cannot be used in runtime type tests", self.syms.described(self.u, c));
+            return self.erasure_diags.error_at(at, at, at, msg);
+        }
+        if !self.is_sensical_test(p, tpe) {
+            self.erasure_diags.error_at(at, at, at, unreachable_case());
+        }
     }
 
     /// Records the start of bind `id` for the typed pattern its body `body` is or binds through
