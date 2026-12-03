@@ -142,13 +142,14 @@ impl Unpickler<'_> {
 
     /// The value or method at `id` of a class or package as `member` reads it; in a whole file,
     /// none for one whose signature is not admitted, as `def f(c: javax.crypto.Cipher)` where
-    /// javalib lacks the class: left out of its owner, its refusal in `stubs`.
+    /// javalib lacks the class: left out of its owner, its refusal in `stubs`. Refused as
+    /// `member` refuses it where leaving it out changes what the code does (`is_separable`).
     pub fn member_kept(&mut self, id: NodeId) -> Result<Option<TNodeId>, Refusal> {
         match self.member(id) {
             Err(reason) if self.stubs.is_some() => {
                 let Some(member) = self.u.defined_at(self.file, id) else { return Err(reason) };
                 let info = self.u.info(member);
-                if self.check(info).is_ok() {
+                if self.check(info).is_ok() || !self.is_separable(id, member) {
                     return Err(reason);
                 }
                 self.stubs.as_mut().expect("stubs").stubbed.push(Stubbed { member, reason });
@@ -157,5 +158,26 @@ impl Unpickler<'_> {
             }
             read => read.map(Some),
         }
+    }
+
+    /// Determines whether member `member` at `id` can be left out of its owner with only its
+    /// calls refused: not a value initialized with its owner (`val r = new SecureRandom`), not a
+    /// given or implicit, and not overriding a member of a base class, as
+    /// `override def make(): SecureRandom` does `def make(): Object`.
+    fn is_separable(&mut self, id: NodeId, member: SymbolId) -> bool {
+        let flags = self.u.symbol(member).flags;
+        let initialized =
+            matches!(view(self.ast(), id), View::ValDef { rhs: Some(_), .. }) && !flags.has(LAZY);
+        if initialized || flags.has(GIVEN) || flags.has(IMPLICIT) {
+            return false;
+        }
+        let name = self.u.symbol(member).name.clone();
+        let owner = self.u.symbol(member).owner.filter(|&o| self.u.is_class(o));
+        let Some(owner) = owner.filter(|_| name != names::nme::CONSTRUCTOR) else { return true };
+        let bases = self.u.linearization(owner).into_iter().skip(1).collect::<Vec<_>>();
+        !bases.into_iter().any(|base| {
+            let named = self.u.decls_named(base, name.as_str());
+            named.into_iter().any(|m| self.u.symbol(m).kind.is_term() && !self.u.symbol(m).flags.has(PRIVATE))
+        })
     }
 }
