@@ -3,6 +3,7 @@
 //! Implicit arguments dotty reports missing or ambiguous (its `MissingImplicitArgument`), where
 //! the search certainly fails as dotty's does and its message is known.
 
+use super::super::super::checked_unsupplied::Listing;
 use super::super::super::{Typer, errors};
 use super::super::unsettled::is_underspecified;
 use super::ImplicitClause;
@@ -53,10 +54,14 @@ impl ImplicitClause {
         {
             return Some(error);
         }
-        let listed = t.unsupplied_in_checked_code(formal, (self.meth, self.tree), self.ctx)?;
+        let listing = t.unsupplied_in_checked_code(formal, (self.meth, self.tree), self.ctx)?;
         let text = self.place(t, param).and_then(|place| self.not_found_text(t, param, formal, &place));
+        let (listed, addendum) = match listing {
+            Listing::Listed(addendum) => (true, addendum),
+            Listing::Unlisted => (false, String::new()),
+        };
         let msg = match &text {
-            Some(text) => errors::missing_implicit(text.clone()),
+            Some(text) => errors::missing_implicit(format!("{text}{addendum}")),
             None => errors::missing_given(
                 &t.plain_text(formal).unwrap_or_default(),
                 &format!("parameter {param}"),
