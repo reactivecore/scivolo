@@ -9,7 +9,7 @@ impl Universe {
     /// Tells whether type lambda `lambda` reduces when applied to wildcards: each of its
     /// parameters occurs in its body only as an argument of an applied type, as `X` in
     /// `[X] =>> List[X]` (dotty's `Reducer` with `allReplaced`).
-    pub fn reduces_with_wildcards(&mut self, lambda: TypeId) -> bool {
+    pub fn reduces_with_wildcards(&self, lambda: TypeId) -> bool {
         let Some(l) = self.lambda(lambda) else { return false };
         let (binder, result, names) = (l.binder, l.result, l.names());
         let is_param = |u: &Universe, t: TypeId| match *u.ty(t) {
@@ -18,10 +18,7 @@ impl Universe {
             _ => false,
         };
         let mut total = 0;
-        self.map_type(result, &mut |u, part| {
-            total += usize::from(is_param(u, part));
-            None
-        });
+        self.for_each_part(result, &mut |u, x| total += usize::from(is_param(u, x)));
         as_args(self, result, &is_param) == Some(total)
     }
 
@@ -67,16 +64,6 @@ impl Reducer<'_> {
         }
     }
 
-    /// Whether `t` refers to a parameter somewhere.
-    fn mentions(&self, u: &mut Universe, t: TypeId) -> bool {
-        let mut found = false;
-        u.map_type(t, &mut |u, part| {
-            found |= self.index(u, part).is_some();
-            None
-        });
-        found
-    }
-
     /// Argument `t` of a class: the wildcard if it is a parameter given one, else reduced at
     /// variance `v` (dotty's `applyArg`).
     fn arg(&self, u: &mut Universe, t: TypeId, v: i8) -> Option<TypeId> {
@@ -97,7 +84,7 @@ impl Reducer<'_> {
                 _ => arg,
             });
         }
-        if !self.mentions(u, t) {
+        if !u.any_part(t, &mut |u, x| self.index(u, x).is_some()) {
             return Some(t);
         }
         let reduced = match *u.ty(t) {

@@ -76,22 +76,17 @@ impl Universe {
     }
 
     /// Whether `t` selects a term on `prefix`.
-    pub fn selects_term_on(&mut self, t: TypeId, prefix: TypeId) -> bool {
-        let mut found = false;
-        self.map_type(t, &mut |u, part| {
-            found |= u.is_term_on(part, prefix);
-            None
-        });
-        found
+    fn selects_term_on(&self, t: TypeId, prefix: TypeId) -> bool {
+        self.any_part(t, &mut |u, x| u.is_term_on(x, prefix))
     }
 
     /// Whether reference `t` with prefix `p` selects a term on the prefix that `s` approximates.
-    pub fn selects_on_unstable(&mut self, t: TypeId, p: TypeId, s: Subst<'_>) -> bool {
+    pub fn selects_on_unstable(&self, t: TypeId, p: TypeId, s: Subst<'_>) -> bool {
         s.unstable == Some(p) && self.is_term_on(t, p)
     }
 
     /// Whether `t` is a term selected on `prefix`.
-    fn is_term_on(&mut self, t: TypeId, prefix: TypeId) -> bool {
+    fn is_term_on(&self, t: TypeId, prefix: TypeId) -> bool {
         match *self.ty(t) {
             Type::Sym(Some(p), s) => p == prefix && self.symbol(s).kind.is_term(),
             Type::TermRef(p, _) => p == prefix,
