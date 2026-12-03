@@ -272,7 +272,7 @@ with Java sources, compiled partly by another compiler, or using APIs Scala Nati
   (`f-interpolator-tests`).
 
 `crates/scivolo/tests/lowered.rs` runs the programs of `tests/programs`, but those of
-`not-lowered.txt` there, with `SCIVOLO_FRONTEND=strict`.
+`not-lowered.txt` there.
 
 ### scala/scala's `test/junit`
 
