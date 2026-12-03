@@ -1631,7 +1631,7 @@ privates.scala	refused	the typer does not support unresolved name foo
 prod-mirror-inacessible-ctor.scala	passed	
 product-to-tuple.scala	refused	the typer does not support adaptation
 publicInBinary-not-accessible.scala	refused	the typer does not support inaccessible member
-publicInBinary.scala	missing errors	publicInBinary.scala:10
+publicInBinary.scala	passed	
 publicInBinaryOverride.scala	passed	
 pureStatement.scala	refused	the typer does not support unresolved name IDontExist
 puretest.scala	passed	
@@ -1685,7 +1685,7 @@ spaces-vs-tabs.scala	passed
 specializing-inline.scala	refused	the typer does not support adaptation
 spread-patterns.scala	refused	the typer does not support sequence wildcard before the sequence or after another
 stackoverflowmacro	timeout	
-static-implements.scala	passed
+static-implements.scala	passed	
 static-no-companion.scala	refused	the typer does not support @static outside an object with a companion class
 struct-given.scala	refused	the typer does not support member not found
 structural-2.scala	refused	the typer does not support polymorphic refinement without a parent member
@@ -1832,13 +1832,13 @@ unitOverride.scala	refused	the typer does not support override changing empty pa
 unroll-abstractMethod.scala	refused	the typer does not support @unroll other than on a defaulted parameter of a final method
 unroll-clash.scala	passed	
 unroll-clause-interleaving.scala	refused	the typer does not support @unroll other than on a defaulted parameter of a final method
-unroll-duped.scala	passed
+unroll-duped.scala	passed	
 unroll-illegal.scala	refused	the typer does not support @unroll other than on a defaulted parameter of a final method
 unroll-illegal2.scala	passed	
 unroll-illegal3.scala	refused	the typer does not support @unroll other than on a defaulted parameter of a final method
 unroll-multipleParams.scala	refused	the typer does not support @unroll other than on a defaulted parameter of a final method
 unroll-no-default.scala	refused	the typer does not support @unroll other than on a defaulted parameter of a final method
-unroll-traitConstructor.scala	passed
+unroll-traitConstructor.scala	passed	
 unselectable-fields.scala	refused	the typer does not support member not found
 unsound-covariant-gadt.scala	refused	the typer does not support adaptation
 unsound-union-gadt.scala	refused	the typer does not support adaptation
