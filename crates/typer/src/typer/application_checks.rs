@@ -62,8 +62,12 @@ impl Typer<'_> {
             self.u.set_checks_bounds_or_self_type(outer);
             let shown = self.u.show_user(arg);
             let violated = [(!upper).then_some(("upper", hi)), (!lower).then_some(("lower", lo))];
+            let message = match arg_lo != arg_hi {
+                true => errors::does_not_overlap_bound,
+                false => errors::does_not_conform_to_bound,
+            };
             for (which, bound) in violated.into_iter().flatten() {
-                let mut msg = errors::does_not_conform_to_bound(&shown, which, &self.u.show_user(bound));
+                let mut msg = message(&shown, which, &self.u.show_user(bound));
                 msg.text.push_str(suffix);
                 self.error_at(at, msg);
             }

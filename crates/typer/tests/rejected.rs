@@ -2137,6 +2137,12 @@ fn inferred_types_with_arguments_outside_their_bounds() {
                 "Type argument Nothing does not conform to lower bound Null in subpart Contra[Nothing] of \
                  inferred type Option[Contra[Nothing]]",
             ),
+            (
+                "trait Ord[T <: Ord[T]]\ncase class A(i: Int) extends Ord[A]\ncase class B(i: Int) extends Ord[B]\n\
+                 def f = if A(1).i == 1 then A(1) else B(2)\n",
+                "Type argument  >: A & B <: A | B does not overlap with upper bound Ord[Ord[? >: A & B <: A | B]#T] \
+                 in inferred type Ord[? >: A & B <: A | B]",
+            ),
         ],
         &[&format!(
             "{contra}def foo =\n  class A\n  new Contra[A]\n  1\nval bar = new Contra[String]\n\
