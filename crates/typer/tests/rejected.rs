@@ -2089,8 +2089,17 @@ fn type_arguments_outside_the_bounds_of_their_parameters() {
                 "def g[A >: Int](a: A) = a\ndef m = g[String](\"\")\n",
                 "Type argument String does not conform to lower bound Int",
             ),
+            (
+                "import scala.Tuple.IsMappedBy\ndef test0[F[_], T: IsMappedBy[F]]: Unit = ()\n",
+                "Type argument T does not conform to upper bound Tuple",
+            ),
+            (
+                "type Lt = [A] =>> [B <: A] =>> List[B]\ndef test3[T: Lt[String]]: Unit = ()\n",
+                "Type argument T does not conform to upper bound String",
+            ),
         ],
         &[
+            "import scala.Tuple.IsMappedBy\ndef test1[F[_], T <: Tuple: IsMappedBy[F]]: Unit = ()\ntype Lt = [A] =>> [B <: A] =>> List[B]\ndef test2[T <: String: Lt[String]]: Unit = ()\n",
             "class B[A <: AnyRef, C <: A]\nval b: B[? >: String, String] = null\nval d: B[? <: Int, ?] = null\nval j: B[?, ? <: Int] = null\n",
             "class H[A <: String, C >: A]\nval a: H[?, String] = null\n",
             "class F[A <: F[A, C], C]\nval f: F[?, Int] = null\n",

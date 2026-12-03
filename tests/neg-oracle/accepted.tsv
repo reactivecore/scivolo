@@ -69,7 +69,6 @@ previewOverride.scala	#621 @experimental, @preview
 publicInBinary.scala	#622 annotations, limits
 safe-setting.scala	#621 @experimental, @preview
 static-implements.scala	#622 annotations, limits
-tuple-isMappedBy-2.scala	#618 bounds
 tuple-oob1.scala	#623 macros, staging, tuples
 unroll-duped.scala	#622 annotations, limits
 unroll-traitConstructor.scala	#622 annotations, limits

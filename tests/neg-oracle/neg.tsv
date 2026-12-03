@@ -1799,7 +1799,7 @@ transparent.scala	refused	the typer does not support transparent without inline
 tryPatternMatchEq.scala	refused	the typer does not support pattern that is not a stable identifier
 tuple-filter-compat.scala	refused	the typer does not support override with an incompatible type
 tuple-filter.scala	refused	the typer does not support no implicit argument
-tuple-isMappedBy-2.scala	accepted	
+tuple-isMappedBy-2.scala	passed
 tuple-isMappedBy.scala	refused	the typer does not support no implicit argument
 tuple-oob1.scala	accepted	
 tuple-ops.scala	refused	the typer does not support adaptation
