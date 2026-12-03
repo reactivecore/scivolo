@@ -1,20 +1,20 @@
 # Scivolo
 
-Scivolo is a fast and complete implementation of the Scala Programming Language in Rust: Interpretation and Compilation.
+Scivolo is an implementation of the Scala Programming Language in Rust, including a compiler suite and an interpreter.
 
-It targets Scala 3.9. Parser, typer and lowering are ports of dotty's, shared by five applications:
+It targets Scala 3.9.
 
-| Application | Takes | Produces | Use it for | State |
-|---|---|---|---|---|
-| [`scivolo`](#scivolo-interpreter) | a `.scala` or `.sc` file, or REPL input | the program's output | scripts, the REPL | runs dotty's and Scala Native's test suites; threads share one OS thread |
-| [`scivolo-aot`](#scivolo-aot-native-executables) | `.scala` files | a native executable | programs to ship as a binary | builds most test programs; single-threaded |
-| [`scivolo-jvm`](#scivolo-jvm-class-files) | `.scala` and `.java` files | class files, TASTy, jars | projects on the JVM | builds Scala 3's library and compiler from source |
-| [`scivolo-js`](#scivolo-js-javascript) | `.scala` files | Scala.js IR, TASTy, JavaScript | Scala.js projects | runs Scala.js's test suite; links with Scala.js's linker |
-| [`scivolo-web`](#scivolo-web-the-browser) | input in a web page | the program's output | trying Scala without an installation | REPL and single files; no threads, files or libraries |
+| Application | Takes | Produces | Use it for |
+|---|---|---|---|
+| [`scivolo`](#interpreter) | a `.scala` or `.sc` file, or REPL input | the program's output | scripts, the REPL |
+| [`scivolo-aot`](#native-compiler) | `.scala` files | a native executable | programs to ship as a binary |
+| [`scivolo-jvm`](#jvm-compiler) | `.scala` and `.java` files | class files, TASTy, jars | projects on the JVM |
+| [`scivolo-js`](#js-compiler) | `.scala` files | Scala.js IR, TASTy, JavaScript | Scala.js projects |
+| [`scivolo-web`](#web-browser) | input in a web page | the program's output | trying Scala without an installation |
 
-The test suites behind these states, with their results, are in
-[docs/conformance.md](docs/conformance.md), times in [docs/performance.md](docs/performance.md),
-open-source projects built with Scivolo in [docs/tested.md](docs/tested.md).
+Test results are in [docs/conformance.md](docs/conformance.md), times in
+[docs/performance.md](docs/performance.md), open-source projects built with Scivolo in
+[docs/tested.md](docs/tested.md).
 
 Scivolo is a research project by [Reactive Core GmbH](https://reactivecore.de), not for production
 use:
@@ -38,18 +38,15 @@ export SCIVOLO_HOME="$PWD/scivolo-<version>-<target>"
 export PATH="$SCIVOLO_HOME/bin:$PATH"
 ```
 
-`bin/` holds `scivolo`, `scivolo-aot`, `scivolo-jvm` and `scivolo-js`, `lib/` the libraries they
-read. The directory may be moved. Some uses need another program:
+Tool requirements:
 
-| For | Needs |
+| Tool | Usage |
 |---|---|
-| libraries with `--dep` or `//> using dep` | [Coursier](https://get-coursier.io) (`coursier` or `cs`) |
-| `.sc` files and scripts Scivolo refuses | [scala-cli](https://scala-cli.virtuslab.org) |
-| `scivolo-aot` | a C compiler (`cc`) and zlib |
-| `scivolo-jvm` | a JDK 17 or later |
-| running the output of `scivolo-js` | node |
-
-`scivolo-js --link` uses the linker `scala-js-ld` in `lib/`, which linux-arm64 has no build of.
+| [Coursier](https://get-coursier.io) (`coursier` or `cs`) | downloading libraries (`--dep`, `//> using dep`) |
+| C compiler (`cc`) and zlib | native executables |
+| JDK 17 or later | JVM compiler |
+| node | running JavaScript output |
+| `scala-js-ld` | linking JavaScript; included, except on linux-arm64 |
 
 The examples below compile this `hello.scala`:
 
@@ -59,7 +56,7 @@ The examples below compile this `hello.scala`:
   for name <- greeted do println(s"Hello, $name!")
 ```
 
-## scivolo: interpreter
+## Interpreter
 
 `scivolo` compiles a file to NIR, Scala Native's intermediate representation, and interprets it
 with Scala Native's libraries.
@@ -71,7 +68,6 @@ scivolo hello.scala Ada Grace   # Hello, Ada!  Hello, Grace!
 
 - The compiled file is cached; a second run compiles nothing.
 - A file may start with `#!/usr/bin/env scivolo`.
-- `.sc` files, and files the frontend refuses, are compiled by scala-cli, with a note on stderr.
 
 Options, the cache and diagnostics: [docs/scripts.md](docs/scripts.md).
 
@@ -102,7 +98,7 @@ Welcome to Scivolo 0.3.0 (target Scala 3.9.0). Type in expressions for evaluatio
 val res0: P = P(1)
 ```
 
-## scivolo-aot: native executables
+## Native-Compiler
 
 `scivolo-aot` compiles the same NIR with Cranelift and links it with Scala Native's C runtime.
 
@@ -114,7 +110,7 @@ scivolo-aot -o hello hello.scala
 - Inputs are files or directories; `--main` chooses between several main classes.
 - `--dep` and `//> using dep` work as in `scivolo`.
 
-## scivolo-jvm: class files
+## JVM-Compiler
 
 `scivolo-jvm` writes class files for Java 17 or later, with TASTy, into a directory or, with
 `-d app.jar`, a jar.
@@ -130,7 +126,7 @@ java -cp "out:$SCIVOLO_HOME/lib/scala/scala-library-3.9.0.jar" hello   # Hello, 
 - [examples/bootstrap-scala-compiler](examples/bootstrap-scala-compiler/README.md) builds the
   Scala 3 library and compiler from their sources, then compiles with the result.
 
-## scivolo-js: JavaScript
+## JS-Compiler
 
 `scivolo-js` writes Scala.js IR, class files and TASTy. `--link fast` or `--link full` also links
 the IR into JavaScript with Scala.js's linker; `full` minifies it.
@@ -144,9 +140,10 @@ node out/main.js                # Hello, world!
 - JavaScript interop (`scala.scalajs.js`): JS types and classes, `@JSImport`, exports and
   `js.dynamicImport`.
 
-## scivolo-web: the browser
+## Web Browser
 
-The interpreter as a WebAssembly module, in a page with a REPL and a file editor. Try it at
+`scivolo-web` is the interpreter as a WebAssembly module, in a page with a REPL and a file editor.
+Threads, files and libraries are not available. Try it at
 <https://reactivecore.github.io/scivolo/>. To build it, in a checkout with rustup:
 
 ```sh
