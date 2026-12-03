@@ -880,7 +880,7 @@ i22734.scala	refused	the typer does not support concrete class with an unimpleme
 i22752.scala	passed	
 i22792.scala	refused	the typer does not support missing argument
 i22851.scala	refused	the typer does not support Mirror whose element types or labels mismatch the expected ones
-i22890	accepted	
+i22890	refused	caps is already defined as package scala.caps (dotty's E161)
 i22903.scala	refused	the typer does not support named pattern of a type that is no case class
 i22906.scala	missing errors	i22906.scala:6
 i2292.scala	passed	
@@ -1677,7 +1677,7 @@ singletonInterval.scala	refused	the typer does not support adaptation
 singletonOrs.scala	refused	the typer does not support adaptation dotty may make
 singletons.scala	missing errors	singletons.scala:2 singletons.scala:4
 sip54.scala	refused	the typer does not support ambiguous reference
-ski.scala	errors elsewhere	ski.scala:101 Type argument Test.R.ap[c].eval.ap[d]#eval does not conform to upper bound d
+ski.scala	passed	
 skolemize.scala	refused	the typer does not support adaptation
 source-import-3-1-migration.scala	passed	
 source-import.scala	passed	

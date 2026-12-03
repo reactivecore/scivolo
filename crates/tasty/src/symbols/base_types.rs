@@ -121,6 +121,11 @@ impl Universe {
                         Some(o) if (path || this) && self.symbol(o).kind == Kind::Class => {
                             self.as_seen_from(info, p, o)
                         }
+                        Some(o)
+                            if self.symbol(o).kind == Kind::Class && self.symbol(s).kind == Kind::Type =>
+                        {
+                            self.member_info(p, s)
+                        }
                         _ => info,
                     }
                 }

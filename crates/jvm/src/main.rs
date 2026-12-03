@@ -79,7 +79,7 @@ fn main() {
         u.set_jdk(jdk());
         u.use_java_classfiles(&on_the_jvm)
             .unwrap_or_else(|e| fail(&format!("reading the class files of {jars:?}: {e}")));
-        u.use_java_sources(java_sources.clone());
+        u.use_java_sources(java_sources.clone()).unwrap_or_else(|e| fail(&e));
         if !earlier.is_empty() {
             u.set_earlier_run_entry(library.len());
         }

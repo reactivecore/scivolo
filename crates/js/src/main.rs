@@ -46,7 +46,7 @@ fn main() {
         u.scala_js = true;
         u.use_java_classfiles(&class_path.on_the_jvm)
             .unwrap_or_else(|e| fail(&format!("reading the class files of {jars:?}: {e}")));
-        u.use_java_sources(java_sources.clone());
+        u.use_java_sources(java_sources.clone()).unwrap_or_else(|e| fail(&e));
         u
     };
     let sources: Vec<SourceFile> = files
