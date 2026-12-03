@@ -469,8 +469,8 @@ under tmp/jvm-check. Results (`tests/conformance/jvm-check.tsv`, with the differ
 
 | Outcome | Programs |
 |---|---:|
-| same | 550 |
-| differ | 21 |
+| same | 562 |
+| differ | 9 |
 | scalac failed | 37 |
 | ours failed | 1 |
 | skipped | 6 |
