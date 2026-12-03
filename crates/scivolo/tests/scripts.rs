@@ -129,6 +129,11 @@ fn the_frontend_mode_chooses_the_compiler() {
         assert_eq!((r.stdout.as_str(), r.stderr.as_str(), cli_calls(&dir)), ("hi\n", "", 3), "{option}");
     }
 
+    let r = scivolo_with(&dir, &["-Ykind-projector"], "good.scala", "");
+    let deprecated = "Option -Ykind-projector is deprecated: Use -Xkind-projector instead.";
+    assert!(r.stderr.contains(deprecated), "{}", r.stderr);
+    assert_eq!((r.stdout.as_str(), cli_calls(&dir)), ("hi\n", 3));
+
     let r = scivolo_with(&dir, &["-Werror"], "warn.scala", "strict");
     assert!(r.stderr.ends_with("the own frontend refuses it (option `-Werror`)\n"), "{}", r.stderr);
     assert_eq!((r.stdout.as_str(), cli_calls(&dir)), ("", 3));

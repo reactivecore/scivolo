@@ -84,6 +84,7 @@ pub fn compile(
             why: r.what,
             fatal: false,
         })?;
+    let warnings = lower::with_deprecations(warnings, checked.deprecations);
     if !cfg.warnings.nowarn && !warnings.items.is_empty() {
         let lines = repl::compile_errors(&source, &warnings, 80);
         if cfg.warnings.fatal {
