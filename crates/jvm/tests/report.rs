@@ -287,19 +287,33 @@ fn reports_wildcard_cases_covered_on_selectors_without_one_class_as_unreachable(
 }
 
 /// A type test of a JDK enum, final in its class file but not in javalib, for an unrelated trait
-/// is an unreachable-case error; one of `AccessControlException`, final in javalib but not in its
-/// class file, is not.
+/// is an unreachable-case error and warning; one of `AccessControlException`, final in javalib
+/// but not in its class file, is neither.
 #[test]
 fn reports_type_tests_of_final_jdk_enums_for_unrelated_traits() {
     let test = "trait U\nobject J:\n  \
                 def q(x: java.util.concurrent.TimeUnit) = x match { case _: U => 1; case _ => 0 }\n  \
-                def r(x: U) = x match { case _: java.security.AccessControlException => 1; case _ => 0 }\n";
+                def r(x: U) = x match { case _: java.security.AccessControlException => 1; case _ => 0 }\n  \
+                def s(x: java.security.AccessControlException) = x match { case _: U => 1; case _ => 0 }\n";
     let (run, records, _, _) = report("jdk-enum", &[], &[("J.scala", test)]);
     assert!(!run.status.success());
-    let errors: Vec<[&str; 3]> = (records.iter().filter(|r| r[0] == "problem" && r[1] == "error"))
-        .map(|r| [r[3].as_str(), r[4].as_str(), r[7].as_str()])
+    let problems: Vec<[&str; 4]> = (records.iter().filter(|r| r[0] == "problem" && r[7] == "E030"))
+        .map(|r| [r[1].as_str(), r[3].as_str(), r[4].as_str(), r[7].as_str()])
         .collect();
-    assert_eq!(errors, [["3", "59", "E030"]], "{records:?}");
+    assert_eq!(problems, [["warning", "3", "59", "E030"], ["error", "3", "59", "E030"]], "{records:?}");
+}
+
+/// A cast between primitive types that always fails is warned of on stderr and in the report.
+#[test]
+fn prints_the_warning_of_a_primitive_cast_that_always_fails() {
+    let test = "object C:\n  def main(args: Array[String]): Unit =\n    \
+                println(scala.util.Try(true.asInstanceOf[Int]).isFailure)\n";
+    let (run, records, _, _) = report("primitive-cast", &[], &[("C.scala", test)]);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(run.status.success(), "{stderr}");
+    let message = "conversion from Boolean to Int will always fail at runtime.";
+    assert_eq!(stderr, format!("warning: {message}\n"));
+    assert!(records.iter().any(|r| r[0] == "problem" && r[1] == "warning" && r[8] == message), "{records:?}");
 }
 
 #[test]

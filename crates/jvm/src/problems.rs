@@ -1,7 +1,7 @@
 //! The refusals and fatal warnings of a run on stderr.
 
 use lower::{FileRefusal, Refusal};
-use syntax::diag::Diagnostics;
+use syntax::diag::{Diagnostics, Level};
 use syntax::source::{SourceFile, Sources};
 
 /// The files of a run the frontend refused, and the typings it took.
@@ -13,8 +13,8 @@ pub struct Refused<'a> {
 }
 
 /// Prints the refusals of `run`, the first of each typing under `--leave-out-refused` after its
-/// number, then the warnings made fatal with `fatal`, if any; ends the process with status 1 if
-/// there are any.
+/// number, then the warnings, and `fatal` if they are made fatal; ends the process with status 1
+/// if there are refusals or `fatal`.
 pub fn report(run: &Refused, fatal: Option<&str>, (warnings, sources): (&Diagnostics, &[SourceFile])) {
     if run.leave_out_refused {
         eprintln!("typings: {}", run.typings);
@@ -25,12 +25,14 @@ pub fn report(run: &Refused, fatal: Option<&str>, (warnings, sources): (&Diagnos
         }
         eprintln!("{}: {}", r.file, message(&r.refusal));
     }
-    if let Some(message) = fatal {
+    if warnings.items.iter().any(|w| w.level == Level::Warning) {
         let located = Sources::new(sources).unwrap_or_else(|e| fail(&e));
-        for w in &warnings.items {
+        for w in warnings.items.iter().filter(|w| w.level == Level::Warning) {
             let at = w.offset.map_or_else(String::new, |o| format!("{}: ", lower::position(&located, o)));
             eprintln!("warning: {at}{}", w.message);
         }
+    }
+    if let Some(message) = fatal {
         fail(message);
     }
     if !run.refused.is_empty() {
