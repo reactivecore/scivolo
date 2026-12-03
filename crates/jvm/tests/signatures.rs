@@ -180,6 +180,11 @@ class AliasSelOf[A](val ord: MemberT) {
     def inner: Set = Map.empty
   }
 }
+class RecAlias {
+  def second(t: (Int, String)): Tuple.Elem[(Int, String), 1] = t(1)
+  def head[T <: NonEmptyTuple](t: T): Tuple.Elem[T, 0] = t(0)
+  def last[T <: Tuple](t: T): Tuple.Last[T] = ???
+}
 "#;
 
 /// The signatures of forwarders: mixin forwarders seen from their class and static forwarders.
@@ -331,6 +336,9 @@ const METHODS: &[(&str, &str, Option<&str>)] = &[
     ("AliasSel", "empty", Some("()Lscala/collection/immutable/List<Ljava/lang/Object;>;")),
     ("AliasSelOf", "empty", Some("()Lscala/collection/immutable/Map<TA;Ljava/lang/Object;>;")),
     ("AliasSelOf$Inner", "inner", Some("()Lscala/collection/immutable/Map<TA;Ljava/lang/Object;>;")),
+    ("RecAlias", "second", Some("(Lscala/Tuple2<Ljava/lang/Object;Ljava/lang/String;>;)Ljava/lang/String;")),
+    ("RecAlias", "head", Some("<T::Lscala/Product;>(TT;)Ljava/lang/Object;")),
+    ("RecAlias", "last", Some("<T::Lscala/Product;>(TT;)Ljava/lang/Object;")),
 ];
 
 /// The method descriptors of `SOURCE` that dotty writes, where erasure follows a chain of bounds.
