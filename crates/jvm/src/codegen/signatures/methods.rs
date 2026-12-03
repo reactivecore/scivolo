@@ -107,11 +107,16 @@ impl Sig<'_> {
     }
 
     /// The names of the type parameters of the classes in the top-level class that `t` mentions,
-    /// but those of an extension method's value class, which are the method's.
+    /// also through aliases, but those of an extension method's value class, which are the
+    /// method's.
     fn class_params_in(&mut self, t: TypeId) -> Vec<String> {
         let (top, extended) = (self.tops[0], self.extended);
-        let mut out = Vec::new();
+        let (mut out, mut aliases) = (Vec::new(), Vec::new());
         self.u.map_type(t, &mut |u, part| {
+            let dealiased = u.dealias_opaque(part);
+            if dealiased != part {
+                aliases.push(dealiased);
+            }
             let s = match *u.ty(part) {
                 Type::Sym(_, s) => Some(s),
                 Type::TypeRef(..) => u.resolve_ref(part),
@@ -134,6 +139,10 @@ impl Sig<'_> {
             }
             None
         });
+
+        for a in aliases {
+            out.extend(self.class_params_in(a));
+        }
         out
     }
 

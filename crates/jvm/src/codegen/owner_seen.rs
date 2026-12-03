@@ -35,7 +35,7 @@ impl Gen<'_, '_> {
             Some(o) => {
                 let member = self.mixed_origin(sym).unwrap_or(sym);
                 let this = match member == sym && self.l.u.given_self_type(o).is_none() {
-                    true => self.l.u.this_type(o),
+                    true => self.l.u.this_path(o),
                     false => {
                         let class = self.l.u.intern_type(tasty::Type::Sym(None, o));
                         self.l.u.intern_type(tasty::Type::This(class))

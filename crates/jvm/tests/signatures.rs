@@ -166,6 +166,18 @@ class VarBound[R <: LongMembers { type A[T] <: Long }, S <: R { type B <: AnyVal
 }
 object Conv extends scala.collection.convert.StreamExtensions
 object OrdInt extends scala.math.Ordering.IntOrdering
+trait MemberT { type T }
+class AliasSel(val ord: MemberT) {
+  type Set = List[ord.T]
+  def empty: Set = Nil
+}
+class AliasSelOf[A](val ord: MemberT) {
+  type Set = Map[A, ord.T]
+  def empty: Set = Map.empty
+  class Inner {
+    def inner: Set = Map.empty
+  }
+}
 "#;
 
 /// The signatures of forwarders: mixin forwarders seen from their class and static forwarders.
@@ -313,6 +325,9 @@ const METHODS: &[(&str, &str, Option<&str>)] = &[
     ("Tr", "get", Some("(TX;)Lscala/collection/immutable/List<TX;>;")),
     ("Tr", "get$", None),
     ("Impl", "get", None),
+    ("AliasSel", "empty", Some("()Lscala/collection/immutable/List<Ljava/lang/Object;>;")),
+    ("AliasSelOf", "empty", Some("()Lscala/collection/immutable/Map<TA;Ljava/lang/Object;>;")),
+    ("AliasSelOf$Inner", "inner", Some("()Lscala/collection/immutable/Map<TA;Ljava/lang/Object;>;")),
 ];
 
 /// The method descriptors of `SOURCE` that dotty writes, where erasure follows a chain of bounds.

@@ -16,7 +16,7 @@ impl Universe {
             return t;
         }
         let class = self.class_ref_in_owner(c);
-        let this = self.intern_type(Type::This(class));
+        let this = self.this_path(c);
         let params: Vec<TypeId> =
             self.type_params(c).into_iter().map(|p| self.intern_type(Type::Sym(Some(this), p))).collect();
         let t = match params.is_empty() {
@@ -25,6 +25,12 @@ impl Universe {
         };
         self.this_types.insert(c, t);
         t
+    }
+
+    /// Determines the `this` of class `c` as a path, `C.this` (dotty's `thisType` of a class).
+    pub fn this_path(&mut self, c: SymbolId) -> TypeId {
+        let class = self.class_ref_in_owner(c);
+        self.intern_type(Type::This(class))
     }
 
     /// Determines the reference to class `c` from inside it: through the `this` of the class or
