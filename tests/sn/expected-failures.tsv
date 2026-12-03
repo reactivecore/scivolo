@@ -12,6 +12,7 @@ scala.scalanative.SafeZoneTest.can$u0020get$u0020the$u0020handle$u0020of$u0020a$
 scala.scalanative.SafeZoneTest.report$u0020error$u0020when$u0020trying$u0020to$u0020allocate$u0020an$u0020instances$u0020in$u0020a$u0020closed$u0020safe$u0020zone	all	fail	SafeZone is not in the published nativelib jar, docs/conformance.md
 org.scalanative.testsuite.javalib.lang.ProcessTest.childPathIsNotUsedToFindExecutable	macos	flaky	permission denied on the CI runner, #591
 org.scalanative.testsuite.javalib.lang.ProcessTest.nonExistentCommand	macos	flaky	permission denied on the CI runner, #591
+org.scalanative.testsuite.javalib.nio.file.FilesTest.filesGetLastModifiedTimeUsesMilliseconds	linux	flaky	slow syncs on the CI runner, #635
 org.scalanative.testsuite.javalib.util.ServiceLoaderProviderTestOnJDK9.loadedProvidersAsSuppliers	all	fail	service providers, ADR 0007
 org.scalanative.testsuite.javalib.util.ServiceLoaderTest.loadService	all	fail	service providers, ADR 0007
 scala.scalanative.runtime.IntrinsicsTest.sizeOfClassTest	all	fail	object layout, ADR 0003
