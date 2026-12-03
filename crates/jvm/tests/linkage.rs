@@ -838,6 +838,20 @@ fn outer_references_and_object_inits_on_dotty_lines() {
     assert_eq!(member_lines(&wide, "static {}"), ["line 26: 0", "line 26: 10"], "{wide}");
 }
 
+/// As dotty: the local of an inlined block that ends a block whose value is dropped spans the `pop`
+/// of the block's value.
+#[test]
+fn locals_of_dropped_inlined_blocks_span_the_pop() {
+    let out = compile("droppedinlined");
+    let Some(text) = javap_verbose(&out, "droppedinlined.O$") else { return };
+    let range = text.lines().find_map(|l| match l.split_whitespace().collect::<Vec<_>>()[..] {
+        [start, length, _, "m$proxy1", _] => Some(start.parse::<u32>().ok()? + length.parse::<u32>().ok()?),
+        _ => None,
+    });
+    let end = format!("{}: return", range.unwrap_or_else(|| panic!("{text}")));
+    assert!(text.lines().any(|l| l.trim() == end), "{text}");
+}
+
 /// As dotty: the field of `val _` has no generic signature, its getter has one; the static
 /// forwarder of a top-level `val _` comes after those of simple names.
 #[test]

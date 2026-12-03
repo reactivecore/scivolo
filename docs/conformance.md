@@ -501,7 +501,7 @@ under tmp/jvm-check. Results:
     closure (`calleeclosures`), the closure parameters of `primitivecasts`;
   - trait methods of classes in a package `java.*`, which the JVM does not load (`closuretypes`);
   - not yet sorted: `canequalgivens`, `extensiontupling`,
-    `keptliteralviews`, `requireconsterrors`, `shapelessgeneric`.
+    `keptliteralviews`, `requireconsterrors`.
 
 Scala's library (#222, ADR 0110): each of the 649 `.scala` files of `scala-library-3.9.0`'s
 sources jar is compiled alone by `scivolo-jvm --scalalib` and its class files compared through
