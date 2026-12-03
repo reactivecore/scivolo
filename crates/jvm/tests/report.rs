@@ -171,9 +171,11 @@ fn reports_unchecked_type_arguments() {
     let problems: Vec<[&str; 3]> = (records.iter().filter(|r| r[0] == "problem"))
         .map(|r| [r[1].as_str(), r[3].as_str(), r[7].as_str()])
         .collect();
-    assert_eq!(problems, [["warning", "3", "E092"], ["warning", "6", "E092"]], "{records:?}");
+    let null_only = ["warning", "20", "E121"];
+    assert_eq!(problems, [["warning", "3", "E092"], ["warning", "6", "E092"], null_only], "{records:?}");
     let because = "its type arguments can't be determined from Any";
-    assert!(records.iter().filter(|r| r[0] == "problem").all(|r| r.iter().any(|f| f.contains(because))));
+    let unchecked = records.iter().filter(|r| r[0] == "problem" && r[7] == "E092");
+    assert!(unchecked.into_iter().all(|r| r.iter().any(|f| f.contains(because))));
 }
 
 /// A typed case that earlier cases without guards cover, or that matches no value of the
@@ -201,6 +203,43 @@ fn reports_typed_cases_earlier_cases_cover() {
         [unreachable("5", "60"), unreachable("8", "9"), unreachable("12", "9")],
         "{records:?}"
     );
+}
+
+/// A wildcard or variable case that earlier cases without guards cover but for `null` warns
+/// once as reachable only by `null` (E121), as unreachable (E030) where `null` is covered too or
+/// is no value of the selector's type, an object's or a value class's.
+#[test]
+fn reports_wildcard_cases_earlier_cases_cover_but_for_null() {
+    let tests = "object C:\n  \
+                 def k(x: String) = x match { case _: String => 1; case _: String => 3; case _ => 0 }\n  \
+                 def a(x: String) = x match { case _: String => 1; case y => 0 }\n  \
+                 def b(x: String) = x match { case _: String => 1; case null => 2; case _ => 0 }\n  \
+                 def c(x: Int) = x match { case _: Int => 1; case _ => 0 }\n  \
+                 def d(x: String) = x match { case _: String => 1; case _ if x.isEmpty => 2; case _ => 0 }\n  \
+                 def e(x: String) = x match { case _ => 1; case _ => 0 }\n  \
+                 def f(x: None.type) = x match { case _: None.type => 1; case _ => 0 }\n  \
+                 def g(x: AnyRef) = x match { case _: String => 1; case _ => 0 }\n  \
+                 def h(x: String | Int) = x match { case _: String => 1; case _: Int => 2; case _ => 0 }\n  \
+                 def i(x: Any) = x match { case _: Any => 1; case _ => 0 }\n  \
+                 def j(x: String) = x match { case s: String if s.isEmpty => 1; case _ => 0 }\n";
+    let (run, records, _, _) = report("null-only", &[], &[("C.scala", tests)]);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let problems: Vec<[&str; 3]> = (records.iter().filter(|r| r[0] == "problem"))
+        .map(|r| [r[3].as_str(), r[4].as_str(), r[7].as_str()])
+        .collect();
+    let expected = [
+        ["2", "57", "E030"],
+        ["2", "78", "E121"],
+        ["3", "57", "E121"],
+        ["4", "73", "E030"],
+        ["5", "51", "E030"],
+        ["6", "57", "E121"],
+        ["7", "49", "E030"],
+        ["8", "63", "E030"],
+        ["10", "81", "E121"],
+        ["11", "51", "E121"],
+    ];
+    assert_eq!(problems, expected, "{records:?}");
 }
 
 /// A type test of a JDK enum, final in its class file but not in javalib, for an unrelated trait
