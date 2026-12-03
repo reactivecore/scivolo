@@ -56,6 +56,7 @@ impl Typer<'_> {
         };
         if library_objects(self.u, &mut containers).is_none()
             || self.imported_objects(ctx, &mut containers, false).is_none()
+            || objects_only && enclosing_package_objects(self, ctx, &mut containers).is_none()
         {
             return true;
         }
@@ -144,6 +145,19 @@ pub fn finds_completing(t: &mut Typer<'_>, name: &str, ctx: Ctx) -> bool {
             found.syms.iter().any(|s| matches!(t.syms.completions.get(s), Some(Completion::Completing(_))))
         }
     }
+}
+
+/// Adds the classes of the objects of the named packages enclosing `ctx` to `out`; `None` if the
+/// files of one cannot be read.
+fn enclosing_package_objects(t: &mut Typer<'_>, ctx: Ctx, out: &mut Vec<SymbolId>) -> Option<()> {
+    let enclosing: Vec<SymbolId> = std::iter::successors(Some(ctx.owner), |&o| t.u.symbol(o).owner).collect();
+    for p in enclosing {
+        let named = !matches!(t.u.full_name(p).as_str(), "" | nme::EMPTY_PACKAGE);
+        if t.u.symbol(p).kind == Kind::Package && named {
+            out.extend(t.u.decls(p).ok()?.into_iter().filter_map(|d| object_class(t.u, d)));
+        }
+    }
+    Some(())
 }
 
 /// Whether a definition of a package, class or object under `root`, `root` included, satisfies

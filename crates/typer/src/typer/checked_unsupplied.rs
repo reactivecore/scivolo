@@ -2,9 +2,11 @@
 //! `typeCheckErrors` lists dotty's message for them.
 
 use super::Typer;
+use super::implicits::candidates::Candidate;
 use super::implicits::not_given_arg;
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
+use syntax::ast::Span;
 use tasty::{SymbolId, TypeId};
 
 /// Whether `typeCheckErrors` lists dotty's message of a missing implicit argument.
@@ -19,9 +21,10 @@ impl Typer<'_> {
     /// whether `typeCheckErrors` may list dotty's message for it: listed where `unsuppliable`
     /// holds but for an implicit of an object dotty's message suggests to import, with that
     /// suggestion where `import_suggestion_addendum` knows it; unlisted where an implicit of
-    /// `ctx` may be converted to `formal` while one is suggested, an implicit fits but for the
-    /// bounds of its type parameters, or the one candidate fails on its `NotGiven` argument
-    /// (`negation_given`), whose messages dotty words otherwise.
+    /// `ctx` may be converted to `formal` while one is suggested, an implicit may fit but for the
+    /// bounds of its type parameters (while one is suggested: unless `none_fits`), or the one
+    /// candidate fails on its `NotGiven` argument (`negation_given`), whose messages dotty words
+    /// otherwise.
     pub fn unsupplied_in_checked_code(
         &mut self,
         formal: TypeId,
@@ -33,19 +36,32 @@ impl Typer<'_> {
         }
         let c = self.searched_class(formal)?;
         let suppliers = self.suppliers(formal, c, ctx)?;
+        let at = self.tpd.span(meth_tree.1);
         match suppliers.found[..] {
-            [] if !suppliers.bounded.is_empty() || suppliers.suggested && suppliers.convertible => {
+            [] if !suppliers.suggested && !suppliers.bounded.is_empty() => Some(Listing::Unlisted),
+            [] if !suppliers.suggested => Some(Listing::Listed(String::new())),
+            [] if suppliers.convertible || !self.none_fits(&suppliers.bounded, formal, (at, ctx)) => {
                 Some(Listing::Unlisted)
             }
-            [] if !suppliers.suggested => Some(Listing::Listed(String::new())),
             [] => {
-                let at = self.tpd.span(meth_tree.1);
                 let addendum = self.import_suggestion_addendum((formal, c), (at, ctx), suppliers.seen);
                 Some(addendum.map_or(Listing::Unlisted, Listing::Listed))
             }
             [(s, true)] if self.negation_given(s, meth_tree.1, ctx) => Some(Listing::Unlisted),
             _ => None,
         }
+    }
+
+    /// Whether no candidate of the context or of the implicit scope among `bounded` has a type
+    /// that fits `formal` at `at` in `ctx`, as `genericMapWrites[V, M[A, B] <: Map[A, B]]:
+    /// OWrites[M[String, V]]` for `OWrites[Int]`: dotty never tries those and words its message
+    /// as if they were not there.
+    fn none_fits(&mut self, bounded: &[SymbolId], formal: TypeId, (at, ctx): (Span, Ctx)) -> bool {
+        let Ok(visible) = self.contextual_implicits(ctx, &mut |_, _| true) else { return false };
+        let Ok(scope) = self.implicit_scope(formal) else { return false };
+        let candidates: Vec<Candidate> =
+            visible.into_iter().flatten().chain(scope).filter(|c| bounded.contains(&c.sym)).collect();
+        candidates.into_iter().all(|c| self.candidate_passes((formal, c), (at, ctx), true) == Some(false))
     }
 
     /// Whether candidate `s`, a monomorphic given or implicit method, takes a `NotGiven[X]` first

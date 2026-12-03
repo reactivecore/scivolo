@@ -28,7 +28,8 @@ impl ImportSuggestions {
     /// Finds the objects dotty's `suggestionRoots` gives, with the nested objects of each: those
     /// of the enclosing classes and packages, of the unit's packages, on the imported paths, of
     /// the `scala` package and of the packages of the searched class; the objects of `scala`'s
-    /// subpackages as uncertain, since dotty searches a package only once it has completed it.
+    /// subpackages and of the packages under the searched class's outermost package as
+    /// uncertain, since dotty searches a package only once it has completed it.
     /// `None` if an import is not known yet.
     pub fn roots(&self, t: &mut Typer<'_>) -> Option<Vec<Root>> {
         let mut certain = Vec::new();
@@ -48,20 +49,21 @@ impl ImportSuggestions {
             }
         }
         self.imported_roots(t, &mut certain)?;
-        let script: Vec<SymbolId> = t.syms.by_tree.values().copied().collect();
-        for s in script {
-            if let Some(p) = t.u.symbol(s).owner.filter(|&p| t.u.symbol(p).kind == Kind::Package) {
-                add_package_objects(t.u, p, &mut certain)?;
-            }
-        }
-        let searched = std::iter::successors(t.u.symbol(self.class).owner, |&o| t.u.symbol(o).owner);
-        for p in searched.collect::<Vec<_>>() {
+        let mut packages: FxHashSet<SymbolId> =
+            t.syms.by_tree.values().filter_map(|&s| t.u.symbol(s).owner).collect();
+        let searched: Vec<SymbolId> =
+            std::iter::successors(t.u.symbol(self.class).owner, |&o| t.u.symbol(o).owner).collect();
+        packages.extend(&searched);
+        packages.insert(t.u.package("scala")?);
+        for p in packages {
             add_package_objects(t.u, p, &mut certain)?;
         }
-        let scala = t.u.package("scala")?;
-        add_package_objects(t.u, scala, &mut certain)?;
         let mut uncertain = Vec::new();
         library_objects(t.u, &mut uncertain)?;
+        let top = searched.iter().rev().find(|&&p| t.u.symbol(p).kind == Kind::Package && p != t.u.root());
+        if let Some(&top) = top {
+            add_package_tree_objects(t.u, top, &mut uncertain)?;
+        }
         nested_roots(t, certain, uncertain)
     }
 
@@ -119,6 +121,17 @@ fn add_package_objects(u: &mut Universe, p: SymbolId, out: &mut Vec<SymbolId>) -
         return Some(());
     }
     out.extend(u.decls(p).ok()?.into_iter().filter_map(|d| object_class(u, d)));
+    Some(())
+}
+
+/// Adds the classes of the objects of package `p` and of its subpackages to `out`, as
+/// `add_package_objects` does for each; `None` if the files of one cannot be read.
+fn add_package_tree_objects(u: &mut Universe, p: SymbolId, out: &mut Vec<SymbolId>) -> Option<()> {
+    let mut packages = vec![p];
+    while let Some(p) = packages.pop() {
+        add_package_objects(u, p, out)?;
+        packages.extend(u.decls(p).ok()?.into_iter().filter(|&d| u.symbol(d).kind == Kind::Package));
+    }
     Some(())
 }
 
