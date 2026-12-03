@@ -53,8 +53,7 @@ The typer has no VM; scripts created theirs after compiling; Immix allows one VM
 - A macro whose implementation has neither NIR on the VM's classpath nor TASTy the lowering
   reads (ADR 0130), or that uses a `quotes.reflect`
   member outside the subset, a quote pattern with a higher-order hole or `Expr.show`, is refused
-  by name and the script falls back to scala-cli; an exception the implementation throws is
-  dotty's "Failed to evaluate macro" error.
+  by name; an exception the implementation throws is dotty's "Failed to evaluate macro" error.
 - Macro side effects happen in the VM that compiles the script. So that they do not reach
   the program, as they would not on the JVM, scivolo runs itself again in place of its process
   (`exec`, the hidden option `--rerun-of` giving the first start, from which `SCIVOLO_TIMEOUT`

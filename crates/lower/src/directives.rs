@@ -1,13 +1,26 @@
-//! The header of a script source: a `#!` line and the `//> using` directives before the code.
+//! The header of a script source: a `#!` header and the `//> using` directives before the code.
 
 /// The keys of the `//> using` directive for compiler options.
 const OPTIONS: [&str; 6] =
     ["option", "options", "scalacOption", "scalacOptions", "scalac-option", "scalac-options"];
 
-/// The lines before the code of `text`: blank lines, comments and a first line starting with `#!`.
+/// The keys of the `//> using` directive for dependencies.
+const DEPENDENCIES: [&str; 6] = ["dep", "deps", "dependency", "dependencies", "lib", "libs"];
+
+/// The length of the `#!` header of `text`, 0 without one: its first line, up to the first line
+/// starting with `!#` if there is one (dotty's `ScriptSourceFile`, as scala-cli skips it).
+fn shebang_len(text: &str) -> usize {
+    if !text.starts_with("#!") {
+        return 0;
+    }
+    let line_end = |from: usize| text[from..].find(['\r', '\n']).map_or(text.len(), |n| from + n);
+    line_end(text.find("\n!#").map_or(0, |n| n + 1))
+}
+
+/// The lines before the code of `text`: a `#!` header, blank lines and comments.
 fn header(text: &str) -> impl Iterator<Item = &str> {
     let mut in_block = false;
-    text.lines().enumerate().map_while(move |(i, line)| {
+    text[shebang_len(text)..].lines().map_while(move |line| {
         let l = line.trim();
         if in_block {
             in_block = !l.contains("*/");
@@ -17,8 +30,22 @@ fn header(text: &str) -> impl Iterator<Item = &str> {
             in_block = !rest.contains("*/");
             return Some(line);
         }
-        (l.is_empty() || l.starts_with("//") || (i == 0 && l.starts_with("#!"))).then_some(line)
+        (l.is_empty() || l.starts_with("//")).then_some(line)
     })
+}
+
+/// The words of a directive: a quoted one may hold blanks, a comma may end one.
+fn words(line: &str) -> Vec<&str> {
+    let (mut words, mut rest) = (Vec::new(), line.trim_start());
+    while !rest.is_empty() {
+        let (word, after) = match rest.strip_prefix('"').and_then(|r| r.split_once('"')) {
+            Some(quoted) => quoted,
+            None => rest.split_once(char::is_whitespace).unwrap_or((rest, "")),
+        };
+        words.push(word.trim_end_matches(','));
+        rest = after.trim_start_matches(',').trim_start();
+    }
+    words
 }
 
 /// What the `//> using` directives of a source say.
@@ -29,36 +56,30 @@ pub struct Directives<'t> {
     pub deps: Vec<(&'t str, &'t str)>,
 }
 
-/// The `//> using` directives of `text`, or the first directive the own frontend does not
+/// The `//> using` directives of `text`, or the first directive the frontend does not
 /// honour: any but options, dependencies and `scala` with version `scala` or 3.9.
 pub fn directives<'t>(text: &'t str, scala: &str) -> Result<Directives<'t>, String> {
     let (mut options, mut deps) = (Vec::new(), Vec::new());
     for line in header(text) {
         let Some(rest) = line.trim_start().strip_prefix("//> using") else { continue };
-        let mut words = rest.split_whitespace().map(|w| w.trim_matches('"'));
-        let key = words.next().unwrap_or("");
-        let values: Vec<&str> = words.collect();
+        let words = words(rest);
+        let (key, values) = words.split_first().map_or(("", &[][..]), |(k, v)| (*k, v));
         match key {
-            "scala" if matches!(values[..], [v] if v == "3.9" || v == scala) => {}
+            "scala" if matches!(*values, [v] if v == "3.9" || v == scala) => {}
+            "scala" => return Err(format!("`//> using scala {}`", values.join(" "))),
             k if OPTIONS.contains(&k) => options.extend(values),
-            "dep" | "deps" | "dependency" | "dependencies" => {
-                deps.extend(values.into_iter().map(|v| (key, v)))
-            }
+            k if DEPENDENCIES.contains(&k) => deps.extend(values.iter().map(|&v| (key, v))),
             _ => return Err(format!("`//> using {key}`")),
         }
     }
     Ok(Directives { options, deps })
 }
 
-/// `text` with a first line starting with `#!` blanked, offsets kept.
+/// `text` with its `#!` header blanked, lines and offsets kept.
 pub fn without_header(text: &str) -> String {
-    match text.strip_prefix("#!") {
-        Some(_) => {
-            let end = text.find(['\r', '\n']).unwrap_or(text.len());
-            " ".repeat(end) + &text[end..]
-        }
-        None => text.to_owned(),
-    }
+    let (header, code) = text.split_at(shebang_len(text));
+    let blank = |b: u8| if matches!(b, b'\r' | b'\n') { char::from(b) } else { ' ' };
+    header.bytes().map(blank).collect::<String>() + code
 }
 
 #[cfg(test)]
@@ -90,12 +111,54 @@ mod tests {
             directives(options, SCALA).unwrap().options,
             ["-Werror", "-Wnonunit-statement", "-nowarn"]
         );
-        assert_eq!(directives("//> using scala 3.8.3", SCALA), Err("`//> using scala`".into()));
+        for bad in ["scala 3.8.3", "scala 3", "scala 3.9.0 2.13.16"] {
+            let text = format!("//> using {bad}");
+            assert_eq!(directives(&text, SCALA), Err(format!("`{text}`")));
+        }
         let dep = "  //> using dep com.lihaoyi::os-lib:0.11.4";
         let one = vec![("dep", "com.lihaoyi::os-lib:0.11.4")];
         assert_eq!(directives(dep, SCALA), Ok(Directives { options: vec![], deps: one }));
         assert_eq!(deps("//> using deps a::b:1 \"c::d:2\""), ["a::b:1", "c::d:2"]);
-        assert_eq!(directives("//> using test.dep a::b:1", SCALA), Err("`//> using test.dep`".into()));
+        assert_eq!(
+            deps("//> using lib a::b:1\n//> using libs c::d:2, e::f:3"),
+            ["a::b:1", "c::d:2", "e::f:3"]
+        );
+        let quoted = "//> using options \"-Wconf:msg=a b:s\", -nowarn";
+        assert_eq!(directives(quoted, SCALA).unwrap().options, ["-Wconf:msg=a b:s", "-nowarn"]);
+    }
+
+    #[test]
+    fn refuses_other_directives_by_name() {
+        let keys = [
+            "file",
+            "files",
+            "jar",
+            "jars",
+            "resourceDir",
+            "jvm",
+            "javaOpt",
+            "javaProp",
+            "platform",
+            "toolkit",
+            "mainClass",
+            "objectWrapper",
+            "repository",
+            "exclude",
+            "plugin",
+            "test.dep",
+            "compileOnly.dep",
+            "scalaSettings",
+            "nativeMode",
+            "jsVersion",
+            "packaging.output",
+            "publish.name",
+            "nonsense",
+        ];
+        for key in keys {
+            let found = directives(&format!("//> using {key} x\n"), SCALA).map(drop);
+            assert_eq!(found, Err(format!("`//> using {key}`")));
+        }
+        assert!(directives("//> using\n", SCALA).is_err());
     }
 
     #[test]
@@ -105,5 +168,7 @@ mod tests {
             format!("{}\nobject A", " ".repeat(22))
         );
         assert_eq!(without_header("object A"), "object A");
+        assert_eq!(without_header("#!/bin/sh\nexec x\n!#\nobject A"), "         \n      \n  \nobject A");
+        assert_eq!(deps("#!/bin/sh\nexec x\n!#\n//> using dep x\n"), ["x"]);
     }
 }

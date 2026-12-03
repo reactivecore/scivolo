@@ -45,7 +45,7 @@ pub use finish::{SyntheticMembers, UnitFiles};
 pub use source_units::SourceUnit;
 pub use typer::{RETAINED_BODY, Typer, approx, fold_binop, fold_unop, fully_simplified, match_type_rules};
 
-/// Why a unit takes the JVM frontend instead.
+/// Why a unit is not typed.
 pub enum Fallback {
     /// A construct outside the scripting subset.
     Unsupported { at: Span, what: String },

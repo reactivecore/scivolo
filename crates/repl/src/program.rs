@@ -1,9 +1,10 @@
 //! A whole `.scala` file compiled by the own frontend and its main method run, as
-//! `scivolo FILE.scala` runs it, without its cache and its scala-cli fallback.
+//! `scivolo FILE.scala` runs it, without its cache.
 
-use crate::{report, script};
+use crate::report;
 use libimage::Image;
 use lower::directives::{directives, without_header};
+use lower::script::Script;
 use lower::{NirFile, Options};
 use macros::{Macros, VmMacros};
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -39,10 +40,10 @@ pub struct Program {
     pub warnings: Vec<String>,
 }
 
-/// Compiles `text`, the source of file `name`, as `scivolo FILE.scala` does with its own
-/// frontend: against the library TASTy of `image`, with the options of its `//> using`
-/// directives, its macros run in `vm`. A file with top-level statements or without definitions
-/// is compiled as a `.sc` script, as scala-cli wraps it (`script`). Compiler messages are drawn `width` columns wide. Fails
+/// Compiles `text`, the source of file `name`, as `scivolo FILE.scala` does: against the library
+/// TASTy of `image`, with the options of its `//> using` directives, its macros run in `vm`. A
+/// file with top-level statements or without definitions is compiled as a `.sc` script
+/// (`Script`). Compiler messages are drawn `width` columns wide. Fails
 /// with what a run prints: syntax and type errors, warnings under `-Werror`, and refusals of
 /// files with dependencies, directives other than options and the Scala version, constructs the
 /// frontend does not support, and several or no main classes (`@main` methods or objects with
@@ -60,25 +61,27 @@ pub fn compile_program(
         return Err(refused(format!("dependency {dep}: no libraries can be fetched here")));
     }
     let checked = Options::checked_to_run(&found.options).map_err(|o| refused(format!("option `{o}`")))?;
-    let (cfg, settings) = (checked.config, checked.macros);
+    let cfg = checked.config;
 
     let text = without_header(text);
     let source = SourceFile::new(name, text.clone());
-    let mut runner = VmMacros { vm, sources: Vec::new(), settings };
-    let mut lowered = lower((name, text.clone()), &mut runner, image, cfg);
-    let script = match &lowered {
-        Ok(Err(r)) => script::has_statements(&r.diags),
+    let mut runner = VmMacros { vm, sources: Vec::new(), settings: checked.macros.clone() };
+    let mut lowered = lower(&source, &mut runner, image, cfg);
+    let is_script = match &lowered {
+        Ok(Err(r)) => has_statements(&r.diags),
         Ok(Ok((files, _))) => files.is_empty(),
         Err(_) => false,
     };
-    if script {
-        lowered = lower((name, script::wrap(&text)), &mut runner, image, cfg);
+    if is_script {
+        let script_name = format!("{}.sc", name.strip_suffix(".scala").unwrap_or(name));
+        let script = Script::wrap(&script_name, &script_name, &text);
+        lowered = lower(&script.source, &mut runner, image, cfg);
         let diags = match &mut lowered {
             Ok(Ok((_, warnings))) => Some(warnings),
             Ok(Err(r)) => Some(&mut r.diags),
             Err(_) => None,
         };
-        diags.into_iter().for_each(|d| script::unwrap(d, text.len()));
+        diags.into_iter().for_each(|d| script.unwrap(d));
     }
     let (files, warnings) = match lowered {
         Err(panic) => return Err(Ran::failed(vec![report::internal(panic.as_ref())], Vec::new())),
@@ -90,14 +93,11 @@ pub fn compile_program(
         Ok(Ok(lowered)) => lowered,
     };
 
-    let warnings = lower::with_deprecations(warnings, checked.deprecations);
-    let mut shown = Vec::new();
-    if !cfg.warnings.nowarn && !warnings.items.is_empty() {
-        shown = report::compile_errors(&source, &warnings, width);
-        if cfg.warnings.fatal {
-            let at = lines_of(&source, &warnings, Level::Warning);
-            return Err(Ran::failed(report::fatal_warnings(shown), at));
-        }
+    let warnings = checked.shown_warnings(warnings);
+    let mut shown = report::compile_errors(&source, &warnings, width);
+    if let Some(refusal) = checked.fatal_refusal(&warnings) {
+        shown.push(refusal.into());
+        return Err(Ran::failed(shown, lines_of(&source, &warnings, Level::Warning)));
     }
     let main = only_main(name, &files).map_err(|e| Ran::failed(vec![e], Vec::new()))?;
     Ok(Program { files, main, warnings: shown })
@@ -107,19 +107,21 @@ pub fn compile_program(
 /// compiler's panic.
 type Lowered = std::thread::Result<Result<(Vec<NirFile>, Diagnostics), lower::Refusal>>;
 
-/// Compiles the file `name` holding `text` against the library TASTy of `image`, its macros run
-/// in `runner`.
-fn lower(
-    (name, text): (&str, String),
-    runner: &mut VmMacros<'_>,
-    image: &'static Image,
-    cfg: Config,
-) -> Lowered {
-    let source = SourceFile::new(name, text.clone());
-    runner.sources = vec![SourceFile::new(name, text)];
+/// The message number of dotty's `IllegalStartOfStatement`, a statement where only
+/// definitions may stand.
+const ILLEGAL_START: u16 = 103;
+
+/// Whether `diags`, of a file compiled as definitions, show that it has top-level statements.
+fn has_statements(diags: &Diagnostics) -> bool {
+    diags.items.iter().any(|d| d.id.as_ref().is_some_and(|id| id.code == ILLEGAL_START))
+}
+
+/// Compiles `source` against the library TASTy of `image`, its macros run in `runner`.
+fn lower(source: &SourceFile, runner: &mut VmMacros<'_>, image: &'static Image, cfg: Config) -> Lowered {
+    runner.sources = vec![source.clone()];
     catch_unwind(AssertUnwindSafe(|| {
         let macros = Some(runner as &mut dyn Macros);
-        lower::compile_with(&mut Universe::open_image(image), &source, cfg, macros)
+        lower::compile_with(&mut Universe::open_image(image), source, cfg, macros)
     }))
 }
 

@@ -5,11 +5,14 @@
 /// Byte offset into a source text.
 pub type Offset = u32;
 
+#[derive(Clone)]
 pub struct SourceFile {
     pub name: String,
     pub text: String,
     /// The offset of every line start, then the text length as a sentinel.
     line_starts: Vec<Offset>,
+    /// The lines of a wrapper before the first line of the file.
+    header_lines: usize,
     /// Whether the text may be a prefix of the input, so EOF closes no indented region.
     pub maybe_incomplete: bool,
     /// The path from the source root that TASTy records, where it is not `name`.
@@ -38,7 +41,26 @@ impl SourceFile {
             }
         }
         line_starts.push(text.len() as Offset);
-        Self { name: name.into(), text, line_starts, maybe_incomplete: false, tasty_path: None }
+        Self {
+            name: name.into(),
+            text,
+            line_starts,
+            header_lines: 0,
+            maybe_incomplete: false,
+            tasty_path: None,
+        }
+    }
+
+    /// Makes a source whose first `lines` lines are a wrapper's, so that `shown_line` counts
+    /// from the line after them.
+    pub fn after_header(name: impl Into<String>, text: impl Into<String>, lines: usize) -> Self {
+        Self { header_lines: lines, ..Self::new(name, text) }
+    }
+
+    /// The 0-based line of `offset` as messages, stack traces and macros show it; a wrapper's
+    /// lines before the first one count as the first.
+    pub fn shown_line(&self, offset: Offset) -> usize {
+        self.offset_to_line(offset).saturating_sub(self.header_lines)
     }
 
     /// The path from the source root that TASTy records.
@@ -60,9 +82,9 @@ impl SourceFile {
         if offset >= self.len() { line.saturating_sub(1) } else { line }
     }
 
-    /// The offsets the lines start at, the first line's 0 first.
+    /// The offsets the lines start at, without those of a wrapper before the first line.
     pub fn line_starts(&self) -> &[Offset] {
-        &self.line_starts[..self.line_starts.len() - 1]
+        &self.line_starts[self.header_lines..self.line_starts.len() - 1]
     }
 
     /// The offset of the first character of `line`.

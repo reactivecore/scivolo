@@ -16,13 +16,13 @@ at that phase.
   in the phase and form dotc uses; ADR 0010's byte equality is the check. Today: `s`, `raw` and
   `f` in the lowering's `interpolators` phase.
 - What dotc reports as an error, and what needs an implicit search after the typer (`f`'s
-  views), is refused, so the script falls back to scala-cli, which reports the error.
+  views), is refused.
 - Every other macro (Scala 3 splices, Scala 2 macros dotc rejects) stayed refused ("inline call
   not expanded") until phase 4; Scala 3 splices now run as ADR 0029 decides.
 
 ## Consequences
 - `f` interpolations with argument types the conversions take lower without a JVM;
-  `f"$i%f"` of an `Int` falls back.
+  `f"$i%f"` of an `Int` is refused.
 - The format check's warnings are not reported.
 - The `interpolators` phase walks children first, as dotty's `MegaPhase` does, so an
   interpolation nested in an `s`, `raw` or `f` one gets dotty's spans; one nested in a

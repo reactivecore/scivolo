@@ -1,6 +1,5 @@
 //! The programs of `tests/programs` (but those `not-lowered.txt` leaves out), some of `tests/jvm` and
-//! those of `tests/vm`, run as `scivolo FILE.scala` through the Rust frontend and lowering
-//! (`SCIVOLO_FRONTEND=strict`); the output must equal `<name>.check`.
+//! those of `tests/vm`, run as `scivolo FILE.scala`; the output must equal `<name>.check`.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -89,8 +88,6 @@ fn prints_the_checks(dir: &Path, cache: &str, programs: &[(&str, &str)]) {
         let run = Command::new(env!("CARGO_BIN_EXE_scivolo"))
             .env("SCIVOLO_LIBS", &libs)
             .env("SCIVOLO_CACHE", &cache)
-            .env("SCIVOLO_FRONTEND", "strict")
-            .env("SCIVOLO_SCALA_CLI", "no-scala-cli")
             .env("SCIVOLO_TIMEOUT", "60")
             .args(["--main", main])
             .arg(dir.join(format!("{program}.scala")))

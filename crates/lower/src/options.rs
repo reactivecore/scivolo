@@ -1,9 +1,12 @@
-use crate::wconf::WCONF;
+use crate::wconf::{WCONF, with_wconf_warning};
 use syntax::config::Config;
 use syntax::diag::Diagnostics;
 
 /// The refusal of a program with warnings where `Options::fatal` holds.
 pub const UNSUPPORTED_FATAL_WARNINGS: &str = "the typer does not support warnings under -Werror or -Wconf";
+
+/// Dotty's error for a program with warnings under `-Werror`.
+const WERROR: &str = "No warnings can be incurred under -Werror (or -Xfatal-warnings)";
 
 /// The refusal of `-java-output-version` by a backend other than the JVM's.
 pub const UNSUPPORTED_JAVA_OUTPUT_VERSION: &str =
@@ -16,6 +19,8 @@ pub struct Options {
     pub config: Config,
     /// `-Werror` or `-Xfatal-warnings` is given, or a `-Wconf` rule turning warnings into errors.
     pub fatal: bool,
+    /// A `-Wconf` option is given.
+    pub wconf: bool,
     /// The warning dotty reports at the first warning where the `-Wconf` rules do not parse.
     pub wconf_warning: Option<String>,
     pub macros: macros::Settings,
@@ -75,6 +80,7 @@ impl Options {
         Ok(Options {
             config,
             fatal,
+            wconf: options.iter().any(|o| o.starts_with(WCONF)),
             wconf_warning,
             macros,
             backend_parallelism,
@@ -84,19 +90,31 @@ impl Options {
     }
 
     /// Reads `options` as `checked` for a driver that runs what it compiles (`scivolo`, the
-    /// REPL's file mode, `scivolo-aot`); refuses, as the first option the frontend's
-    /// configuration does not implement, `-java-output-version` and options that make warnings
-    /// fatal without a configuration that does.
+    /// REPL's file mode, `scivolo-aot`); refuses `-java-output-version`, by its name.
     pub fn checked_to_run(options: &[&str]) -> Result<Options, String> {
         let checked = Options::checked(options)?;
-        if checked.fatal || checked.java_output_version.is_some() {
-            let effective =
-                |o: &&str| !no_code_effect(o) || FATAL_WARNINGS.contains(o) || o.starts_with(WCONF);
-            let rest: Vec<&str> =
-                options.iter().copied().filter(|o| !macros::Settings::reads(o) && effective(o)).collect();
-            Config::checked(&rest)?;
+        match checked.java_output_version {
+            Some(release) => Err(format!("{} {release}", JAVA_OUTPUT_VERSION[0])),
+            None => Ok(checked),
         }
-        Ok(checked)
+    }
+
+    /// Determines the warnings a run shows: `diags` unless `-nowarn` is given, after dotty's
+    /// warnings about the options.
+    pub fn shown_warnings(&self, diags: Diagnostics) -> Diagnostics {
+        match self.config.warnings.nowarn {
+            true => Diagnostics::default(),
+            false => {
+                let diags = with_wconf_warning(diags, self.wconf_warning.clone());
+                with_deprecations(diags, self.deprecations.clone())
+            }
+        }
+    }
+
+    /// Determines the refusal of a program with warnings `shown`, if they are fatal.
+    pub fn fatal_refusal(&self, shown: &Diagnostics) -> Option<&'static str> {
+        let refusal = if self.wconf { UNSUPPORTED_FATAL_WARNINGS } else { WERROR };
+        (self.fatal && !shown.items.is_empty()).then_some(refusal)
     }
 }
 
@@ -167,12 +185,13 @@ fn no_code_effect(o: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::Options;
+    use syntax::diag::Diagnostics;
 
     #[test]
     fn fatal_warnings() {
         for o in ["-Werror", "-Xfatal-warnings", "-Wconf:any:e", "-Wconf:msg=a:s,cat=deprecation:error"] {
             let options = Options::checked(&[o]).unwrap();
-            assert!(options.fatal && !options.config.warnings.fatal, "{o}");
+            assert!(options.fatal, "{o}");
         }
         for o in ["-deprecation", "-Wconf:any:silent", "-Wconf:msg=a:s,any:w"] {
             assert!(!Options::checked(&[o]).unwrap().fatal, "{o}");
@@ -261,10 +280,25 @@ mod tests {
     }
 
     #[test]
-    fn running_drivers_ignore_options_without_effect_and_refuse_fatal_warnings() {
-        assert!(Options::checked_to_run(&["-deprecation", "-feature", "-unchecked"]).is_ok());
+    fn running_drivers_refuse_java_output_versions() {
+        assert!(Options::checked_to_run(&["-deprecation", "-feature", "-unchecked", "-Werror"]).is_ok());
         let refused = |o: &[&str]| Options::checked_to_run(o).err();
-        assert_eq!(refused(&["-deprecation", "-Werror"]).as_deref(), Some("-Werror"));
-        assert_eq!(refused(&["-release", "17"]).as_deref(), Some("-release"));
+        assert_eq!(refused(&["-release", "17"]).as_deref(), Some("-java-output-version 17"));
+    }
+
+    #[test]
+    fn fatal_warnings_refuse_the_warnings_shown() {
+        let mut warnings = Diagnostics::default();
+        warnings.warning_unpositioned("w");
+        let refusal = |o: &[&str], diags: &Diagnostics| {
+            let options = Options::checked(o).unwrap();
+            let shown = options.shown_warnings(Diagnostics { items: diags.items.clone() });
+            options.fatal_refusal(&shown)
+        };
+        assert_eq!(refusal(&["-Werror"], &Diagnostics::default()), None);
+        assert_eq!(refusal(&["-Werror", "-nowarn"], &warnings), None);
+        assert_eq!(refusal(&["-Werror"], &warnings), Some(super::WERROR));
+        assert_eq!(refusal(&["-Wconf:any:e"], &warnings), Some(super::UNSUPPORTED_FATAL_WARNINGS));
+        assert_eq!(refusal(&["-Werror", "-Wconf:any:s"], &warnings), Some(super::UNSUPPORTED_FATAL_WARNINGS));
     }
 }

@@ -110,8 +110,9 @@ fn cached(dir: &Path) -> Option<(PathBuf, Vec<String>)> {
 /// macro calls run in a VM over `image`.
 fn build(unit: &Unit, image: &'static Image, classes: &Path) -> R<Vec<String>> {
     let options: Vec<&str> = unit.options.iter().map(String::as_str).collect();
-    let checked = Options::checked_to_run(&options).map_err(|o| format!("option `{o}`"))?;
-    let (cfg, settings) = (checked.config, Settings { quirks: unit.quirks, ..checked.macros });
+    let checked =
+        Options::checked_to_run(&options).map_err(|o| format!("the typer does not support option `{o}`"))?;
+    let (cfg, settings) = (checked.config, Settings { quirks: unit.quirks, ..checked.macros.clone() });
     let classpath = vm::Classpath::with_image(&[], image).map_err(|e| e.to_string())?;
     let mut vm = vm::Vm::new(classpath).map_err(|e| format!("the macro VM: {e}"))?;
     let compiled = catch_unwind(AssertUnwindSafe(|| {
@@ -122,15 +123,14 @@ fn build(unit: &Unit, image: &'static Image, classes: &Path) -> R<Vec<String>> {
     let (files, warnings) = compiled
         .map_err(|p| lower::output::panicked(p.as_ref()))?
         .map_err(|r| format!("the own frontend refuses the sources: {}", r.what))?;
-    if !cfg.warnings.nowarn && !warnings.items.is_empty() {
-        let located = Sources::new(&unit.files)?;
-        for w in &warnings.items {
-            let at = w.offset.map_or_else(String::new, |o| format!("{}: ", lower::position(&located, o)));
-            eprintln!("warning: {at}{}", w.message);
-        }
-        if cfg.warnings.fatal {
-            return Err("No warnings can be incurred under -Werror (or -Xfatal-warnings)".into());
-        }
+    let warnings = checked.shown_warnings(warnings);
+    let located = Sources::new(&unit.files)?;
+    for w in &warnings.items {
+        let at = w.offset.map_or_else(String::new, |o| format!("{}: ", lower::position(&located, o)));
+        eprintln!("warning: {at}{}", w.message);
     }
-    lower::output::write_nir(files, classes)
+    match checked.fatal_refusal(&warnings) {
+        Some(refusal) => Err(refusal.into()),
+        None => lower::output::write_nir(files, classes),
+    }
 }
