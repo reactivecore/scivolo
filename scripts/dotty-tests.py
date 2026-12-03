@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Milestone M4, dotty's tests/run in the VM, and on the JVM through scivolo-jvm (docs/conformance.md).
+"""dotty's tests/run in the VM, and on the JVM through scivolo-jvm (docs/conformance.md).
 
 Usage: scripts/dotty-tests.py build|report|native [FILTER]
        scripts/dotty-tests.py jvm [FILTER [DIR [LIBS]]]

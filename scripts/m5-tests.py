@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Milestone M5, scala/scala's test/junit in the VM (docs/conformance.md).
+"""scala/scala's test/junit in the VM (docs/conformance.md).
 
 Usage: scripts/m5-tests.py build|report [FILTER]
 """
