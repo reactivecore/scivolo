@@ -117,6 +117,7 @@ impl Inlining<'_> {
                 }
                 self.reselect(t, qualifier, self.names.text(name.name).to_owned())?;
                 self.reprefix(t, before);
+                self.check_access(t, owner)?;
                 self.retyped(t, owner)
             }
             T::Apply { .. }
@@ -168,6 +169,7 @@ impl Inlining<'_> {
                 if let Some(before) = selected {
                     self.reapply(t, before);
                 }
+                self.check_access(t, owner)?;
                 self.retyped(t, owner)
             }
             T::Return { expr, from } => {

@@ -15,6 +15,7 @@ mod false_deps;
 mod fit_memos;
 mod function_goals;
 mod history;
+mod import_suggestions;
 mod measures;
 mod member_names;
 mod not_given;

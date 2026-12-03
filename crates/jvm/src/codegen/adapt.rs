@@ -32,11 +32,17 @@ impl Gen<'_, '_> {
     }
 
     /// Generates `t` leaving `slots` slots; with `adapt`, an `if`, match, labeled block or `try` of
-    /// type `Nothing` ends with an `athrow` after its last label, which no jump reaches.
+    /// type `Nothing` ends with an `athrow` after its last label, which no jump reaches; a block, also
+    /// an ascribed one whose value is dropped, drops it before its locals end (dotty's `genLoadTo`).
     fn expr_adapted(&mut self, b: &mut Body, t: TNodeId, slots: i32, adapt: bool) -> Result<()> {
         let depth = b.code.stack();
-        if let Tree::Block { stats, expr } = *self.l.tpd.tree(t) {
-            return self.block_adapted(b, t, (stats, expr), slots, adapt);
+        match *self.l.tpd.tree(t) {
+            Tree::Block { stats, expr } => return self.block_adapted(b, t, (stats, expr), slots, adapt),
+            Tree::Typed { expr, .. } if slots == 0 && matches!(self.l.tpd.tree(expr), Tree::Block { .. }) => {
+                self.line(b, t);
+                return self.expr_adapted(b, expr, slots, adapt);
+            }
+            _ => {}
         }
         let got = self.expr(b, t)?;
         let nothing = got == 1 && self.erased_nothing(t);

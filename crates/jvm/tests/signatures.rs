@@ -27,6 +27,8 @@ class Sigs[A] {
   def shadow[A](a: A, outer: Sigs[A]): A = a
   def shadowBoth[A, A1](a: A, b: A1, outer: Sigs[A]): A1 = b
   def shadowAlias[A](a: A, e: Elem): A = a
+  opaque type Opq = A
+  def shadowOpaque[A](a: A, o: Opq): A = a
   def shadowInfer[A](a: A) = field
   def shadowInfer2[A, A1](a: A, b: A1) = (field, b)
   def byName(x: => A): A = x
@@ -166,6 +168,23 @@ class VarBound[R <: LongMembers { type A[T] <: Long }, S <: R { type B <: AnyVal
 }
 object Conv extends scala.collection.convert.StreamExtensions
 object OrdInt extends scala.math.Ordering.IntOrdering
+trait MemberT { type T }
+class AliasSel(val ord: MemberT) {
+  type Set = List[ord.T]
+  def empty: Set = Nil
+}
+class AliasSelOf[A](val ord: MemberT) {
+  type Set = Map[A, ord.T]
+  def empty: Set = Map.empty
+  class Inner {
+    def inner: Set = Map.empty
+  }
+}
+class RecAlias {
+  def second(t: (Int, String)): Tuple.Elem[(Int, String), 1] = t(1)
+  def head[T <: NonEmptyTuple](t: T): Tuple.Elem[T, 0] = t(0)
+  def last[T <: Tuple](t: T): Tuple.Last[T] = ???
+}
 "#;
 
 /// The signatures of forwarders: mixin forwarders seen from their class and static forwarders.
@@ -200,6 +219,7 @@ const METHODS: &[(&str, &str, Option<&str>)] = &[
     ("Sigs", "shadow", Some("<A:Ljava/lang/Object;>(TA;Lsigs/Sigs<TA;>;)TA;")),
     ("Sigs", "shadowBoth", Some("<A:Ljava/lang/Object;A1:Ljava/lang/Object;>(TA;TA1;Lsigs/Sigs<TA;>;)TA1;")),
     ("Sigs", "shadowAlias", Some("<A1:Ljava/lang/Object;>(TA1;TA;)TA1;")),
+    ("Sigs", "shadowOpaque", Some("<A1:Ljava/lang/Object;>(TA1;TA;)TA1;")),
     ("Sigs", "shadowInfer", Some("<A1:Ljava/lang/Object;>(TA1;)Lscala/collection/immutable/List<TA;>;")),
     (
         "Sigs",
@@ -313,6 +333,12 @@ const METHODS: &[(&str, &str, Option<&str>)] = &[
     ("Tr", "get", Some("(TX;)Lscala/collection/immutable/List<TX;>;")),
     ("Tr", "get$", None),
     ("Impl", "get", None),
+    ("AliasSel", "empty", Some("()Lscala/collection/immutable/List<Ljava/lang/Object;>;")),
+    ("AliasSelOf", "empty", Some("()Lscala/collection/immutable/Map<TA;Ljava/lang/Object;>;")),
+    ("AliasSelOf$Inner", "inner", Some("()Lscala/collection/immutable/Map<TA;Ljava/lang/Object;>;")),
+    ("RecAlias", "second", Some("(Lscala/Tuple2<Ljava/lang/Object;Ljava/lang/String;>;)Ljava/lang/String;")),
+    ("RecAlias", "head", Some("<T::Lscala/Product;>(TT;)Ljava/lang/Object;")),
+    ("RecAlias", "last", Some("<T::Lscala/Product;>(TT;)Ljava/lang/Object;")),
 ];
 
 /// The method descriptors of `SOURCE` that dotty writes, where erasure follows a chain of bounds.

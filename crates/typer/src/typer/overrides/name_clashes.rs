@@ -9,7 +9,10 @@ use crate::symbols::{Completion, Syms};
 use names::nme;
 use syntax::ast::{Ast, Tree};
 use tasty::tags::{ERASED, INLINE, MACRO, PRIVATE};
-use tasty::{Kind, SymbolId, Universe};
+use tasty::{Erased, Kind, SymbolId, Type, Universe};
+
+/// The annotation that gives a method with a repeated parameter a forwarder taking an array.
+const VARARGS: &str = "scala.annotation.varargs";
 
 impl OverrideChecks {
     /// Why two members of the class, or one of them and an inherited member of another name or
@@ -44,14 +47,16 @@ impl OverrideChecks {
                 for &d in &own {
                     let same_name = t.u.symbol(m).name == t.u.symbol(d).name;
                     let defs = [m, d].iter().all(|&s| t.u.symbol(s).kind == Kind::Def);
-                    let loose = !defs || b == t.u.defn().any;
+                    let loose = !defs;
                     if same_name && loose || t.u.symbol(m).run_name() != t.u.symbol(d).run_name() {
                         continue;
                     }
                     t.complete(m);
                     t.complete_erased_classes(m);
-                    if t.u.erased_method(m) == t.u.erased_method(d)
+                    let erased = t.u.erased_method(d);
+                    if t.u.erased_method(m) == erased
                         && (!same_name || !self.matches_after_elim_repeated(t, d, m))
+                        || varargs_forwarder(t.u, m).is_some_and(|f| f == erased)
                     {
                         return Some("name clash between defined and inherited member");
                     }
@@ -79,6 +84,27 @@ fn has_pending_annotations(syms: &Syms, ast: &Ast, s: SymbolId) -> bool {
         return false;
     };
     !ast.items(ast.modifiers(mods).annotations).is_empty()
+}
+
+/// The erasure of the forwarder taking an array that `@varargs` method `m` with one parameter
+/// list gets, as `v(i: Array[Int])` for `@varargs def v(i: Int*)`, if its elements are of a class
+/// (dotty's `ElimRepeated.addVarArgsForwarder`).
+fn varargs_forwarder(u: &mut Universe, m: SymbolId) -> Option<(Vec<Erased>, Erased)> {
+    if !u.is_annotated(m, VARARGS) {
+        return None;
+    }
+    let mut info = u.info(m);
+    if let Type::Poly { result, .. } = *u.ty(info) {
+        info = result;
+    }
+    let Type::Method { params, .. } = *u.ty(info) else { return None };
+    let &(_, last) = u.params_of(params).last()?;
+    let (_, &[elem]) = u.applied(last)? else { return None };
+    u.class_symbol(elem)?;
+    let (mut erased_params, result) = u.erased_method(m);
+    let element = u.erase(elem);
+    *erased_params.last_mut()? = Erased::Array(Box::new(element));
+    Some((erased_params, result))
 }
 
 /// Whether member `s` is a method or value with a run-time name in its class.

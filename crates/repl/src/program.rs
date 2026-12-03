@@ -90,6 +90,7 @@ pub fn compile_program(
         Ok(Ok(lowered)) => lowered,
     };
 
+    let warnings = lower::with_deprecations(warnings, checked.deprecations);
     let mut shown = Vec::new();
     if !cfg.warnings.nowarn && !warnings.items.is_empty() {
         shown = report::compile_errors(&source, &warnings, width);

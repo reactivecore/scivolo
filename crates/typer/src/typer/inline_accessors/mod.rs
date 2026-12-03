@@ -83,7 +83,8 @@ impl Typer<'_> {
 }
 
 impl MakeInlineable {
-    /// Rewrites `tree` and its children, children first.
+    /// Rewrites `tree` and its children; makes the accessor of a reference before those of its
+    /// qualifier, rewires it after them.
     fn run(&self, t: &mut Typer<'_>, tree: TNodeId) {
         if let T::Assign { lhs, .. } = *t.tpd.tree(tree)
             && let Some(var) = t.tpd.sym(lhs)
@@ -100,6 +101,7 @@ impl MakeInlineable {
 
         let before = t.tpd.get(tree).tpe;
         let parts = retyped::Parts::of(t, tree);
+        let refused = !self.accessor_first(t, tree);
         self.children(t, tree);
         self.retype(t, tree, parts);
         if let T::Select { qualifier, .. } = *t.tpd.tree(tree)
@@ -115,7 +117,8 @@ impl MakeInlineable {
             }
             t.tpd.get_mut(tree).tpe = Some(t.u.intern_type(Type::Sym(Some(prefix), m)));
         }
-        if matches!(t.tpd.tree(tree), T::Ident { .. } | T::Select { .. })
+        if !refused
+            && matches!(t.tpd.tree(tree), T::Ident { .. } | T::Select { .. })
             && let Some(sym) = t.tpd.sym(tree)
             && t.needs_inline_accessor_from(sym, self.meth)
         {

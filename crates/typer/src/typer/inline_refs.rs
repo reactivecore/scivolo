@@ -90,7 +90,7 @@ impl Typer<'_> {
         if !restricted
             || self.u.is_type_symbol(sym)
             || kind == tasty::Kind::Def && flags.has(INLINE)
-            || self.u.is_annotated(sym, "scala.annotation.publicInBinary")
+            || self.u.is_annotated(sym, crate::defn::PUBLIC_IN_BINARY)
         {
             return false;
         }

@@ -30,6 +30,7 @@ pub fn transform(l: &mut Lower, classes: &[TNodeId]) {
         for t in terms {
             if !matches!(l.tpd.tree(t), Tree::Ident { .. } | Tree::Select { .. })
                 || field_qualifiers.contains(&t)
+                || l.implicit_qualifiers.contains(&t)
             {
                 continue;
             }

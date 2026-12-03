@@ -60,6 +60,22 @@ impl MakeInlineable {
         Some(accessor)
     }
 
+    /// Makes the accessor of reference `r` if it needs one, before its qualifier's (dotty's
+    /// `preTransform`); false if `r` needs one that cannot be made.
+    pub fn accessor_first(&self, t: &mut Typer<'_>, r: TNodeId) -> bool {
+        if !matches!(t.tpd.tree(r), T::Ident { .. } | T::Select { .. }) {
+            return true;
+        }
+        let Some(sym) = t.tpd.sym(r).filter(|&s| t.needs_inline_accessor_from(s, self.meth)) else {
+            return true;
+        };
+        if t.u.is_constructor(sym) {
+            return true;
+        }
+        let span = t.tpd.span(r);
+        self.inline_accessor(t, Access { member: sym, setter: false }, span).is_some()
+    }
+
     /// The accessor of `access` for a reference at `span`, made and entered unless it exists
     /// (dotty's `useAccessor`); `None` if no class can host it or it cannot be made.
     fn inline_accessor(&self, t: &mut Typer<'_>, access: Access, span: Span) -> Option<SymbolId> {

@@ -6,9 +6,9 @@
 //! would host. A trait's accessors have no body and the classes mixing the trait in implement them
 //! (`resolve_super.rs`); a class's call `m` (`transformSuperSelect`, `superAccessorCall`).
 
+use super::extension_symbols::has_extension;
 use super::mixin::{has_body, java_named};
 use super::protected_accessors::super_accessor_needed;
-use super::value_classes::has_extension;
 use super::walk;
 use crate::definitions::symbol;
 use crate::symbols::has;

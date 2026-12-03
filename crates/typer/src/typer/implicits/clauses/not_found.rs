@@ -85,10 +85,12 @@ pub fn summoned_not_found_text(t: &mut Typer<'_>, formal: TypeId) -> Option<Stri
 /// of a base class without variables (dotty's `userDefinedImplicitNotFoundTypeMessage`).
 fn type_message(t: &mut Typer<'_>, formal: TypeId) -> Custom {
     let (tycon, args) = t.u.applied(formal).map_or((formal, Vec::new()), |(c, a)| (c, a.to_vec()));
-    let Type::Sym(_, c) = *t.u.ty(tycon) else { return any_message(t, formal) };
-    if t.u.symbol(c).kind != Kind::Class {
-        return any_message(t, formal);
-    }
+    let c = match *t.u.ty(tycon) {
+        Type::Sym(_, c) => Some(c),
+        Type::TypeRef(..) => t.u.resolve_ref(tycon),
+        _ => None,
+    };
+    let Some(c) = c.filter(|&c| t.u.symbol(c).kind == Kind::Class) else { return any_message(t, formal) };
     let names: Vec<String> = t.u.type_params(c).iter().map(|&p| t.u.symbol(p).name.clone()).collect();
     match annotation(t, c) {
         Custom::Text(raw) => return substituted(t, &raw, &names, &args),

@@ -21,7 +21,7 @@ impl Collect<'_, '_> {
                 }
                 return;
             }
-            _ if is_type_tree(l, t) => return,
+            _ if is_type_tree(l, t) || l.dropped_operands.contains(&t) => return,
             Tree::Block { stats, expr } => {
                 for s in l.tpd.items(stats).to_vec() {
                     self.visit(s, encl);

@@ -10,6 +10,9 @@ pub use tasty::defn::*;
 /// The prefix of the full names of the compile-time type operations, `scala.compiletime.ops.int.+`.
 pub const COMPILETIME_OPS: &str = "scala.compiletime.ops.";
 
+/// The annotation that makes a member public in the binary, for inline code to call.
+pub const PUBLIC_IN_BINARY: &str = "scala.annotation.publicInBinary";
+
 /// The primitive value classes with the classes that box their values.
 pub const BOXED: [(&str, &str); 9] = [
     ("scala.Byte", "java.lang.Byte"),

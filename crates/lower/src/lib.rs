@@ -26,7 +26,7 @@ use definitions::Definitions;
 pub use definitions::{Known, boxed_class};
 pub use from_tasty::{Compiled, FromTasty, MacroCalls, SourcedMacros};
 pub use isolated::{FileRefusal, Isolated, compile_isolated, compile_sources_isolated, copied};
-pub use options::{Options, UNSUPPORTED_FATAL_WARNINGS, UNSUPPORTED_JAVA_OUTPUT_VERSION};
+pub use options::{Options, UNSUPPORTED_FATAL_WARNINGS, UNSUPPORTED_JAVA_OUTPUT_VERSION, with_deprecations};
 pub use output::NirFile;
 pub use phases::adapt::erased_type;
 pub use phases::eval_once::is_idempotent;
@@ -241,6 +241,13 @@ pub struct Lower<'a> {
     /// The part after the `$$` of the name of each private member made public and of each outer
     /// accessor.
     unexpanded: FxHashMap<SymbolId, String>,
+    /// The qualifiers made where dotty refers by an identifier whose type holds the prefix, as the
+    /// object in the forwarders of a value class's methods.
+    implicit_qualifiers: FxHashSet<TNodeId>,
+    /// The casts whose operand erasure drops, which lifted functions do not capture.
+    dropped_operands: FxHashSet<TNodeId>,
+    /// The closures `ElimByName` made of by-name arguments, typed `() ?=> T` in dotty.
+    by_name_closures: FxHashSet<TNodeId>,
     /// The object class each static member `MoveStatics` moved was defined in.
     moved_from: FxHashMap<SymbolId, SymbolId>,
     /// The method each function `LambdaLift` lifted became.
@@ -535,6 +542,9 @@ impl<'a> Lower<'a> {
             file_starts: Vec::new(),
             lifted_from: FxHashMap::default(),
             unexpanded: FxHashMap::default(),
+            implicit_qualifiers: FxHashSet::default(),
+            dropped_operands: FxHashSet::default(),
+            by_name_closures: FxHashSet::default(),
             moved_from: FxHashMap::default(),
             lifted_to: FxHashMap::default(),
             super_accessors: FxHashMap::default(),

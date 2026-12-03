@@ -96,6 +96,21 @@ impl JavaSources {
         self.units.iter().map(|u| u.package.clone()).filter(|p| !p.is_empty()).collect()
     }
 
+    /// Refuses a top-level class of a named package with the full name of a package of `u`, as
+    /// `class caps` in package `scala` beside the library's package `scala.caps` (dotty's
+    /// `AlreadyDefined`, E161).
+    pub fn check_no_package_clash(&self, u: &Universe) -> Result<(), String> {
+        for unit in self.units.iter().filter(|u| !u.package.is_empty()) {
+            for c in &unit.classes {
+                let full = format!("{}.{}", unit.package, c.name);
+                if u.package(&full).is_some() {
+                    return Err(format!("{} is already defined as package {full} (dotty's E161)", c.name));
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// Determines whether the sources declare class `internal`.
     pub fn declares(&self, internal: &str) -> bool {
         self.classes.contains_key(internal)

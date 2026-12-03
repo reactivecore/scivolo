@@ -58,7 +58,7 @@ pub struct Unpickler<'a> {
     /// The term holes of the quote read, if a quote is read.
     holes: Option<Vec<quotes::QuoteHole>>,
     /// The members whose bodies are replaced by throws, if a whole file is read.
-    stubs: Option<Vec<Stubbed>>,
+    stubs: Option<stubs::Stubs>,
     /// The staging level of the tree read: its quotes around it less its splices.
     level: i32,
 }
