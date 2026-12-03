@@ -8,7 +8,9 @@ use super::signature_polymorphic::is_signature_polymorphic;
 use super::signatures::Sig;
 use crate::tags::OBJECT;
 use crate::types::TypeId;
-use classfile::{ACC_BRIDGE, ACC_PROTECTED, ACC_PUBLIC, ACC_STATIC, ACC_SYNTHETIC, ClassInfo, MemberInfo};
+use classfile::{
+    ACC_BRIDGE, ACC_FINAL, ACC_PROTECTED, ACC_PUBLIC, ACC_STATIC, ACC_SYNTHETIC, ClassInfo, MemberInfo,
+};
 use names::nme;
 
 impl Universe {
@@ -145,6 +147,14 @@ impl Universe {
         let info = self.jdk_class_of(owner)?;
         let member = declaration(self, m, &info)?;
         jdk_type(self, m, member, &info)
+    }
+
+    /// Determines whether class `c` is final as dotty sees it: a library class with a JDK class
+    /// file as that file says, as the JDK's enum `TimeUnit`, an `abstract class` in javalib, or
+    /// `AccessControlException`, final in javalib only; another class or an object as flagged.
+    pub fn is_class_final_as_in_jdk(&mut self, c: SymbolId) -> bool {
+        let jdk = if self.is_module_class(c) { None } else { self.jdk_class_of(c) };
+        jdk.map_or_else(|| self.symbol(c).is_final(), |info| info.access & ACC_FINAL != 0)
     }
 }
 
