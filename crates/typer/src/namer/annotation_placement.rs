@@ -38,7 +38,7 @@ impl Typer<'_> {
         };
 
         if let Some(text) = self.duplicated_unroll(method, class) {
-            let span = self.ast.span(tree);
+            let span = self.ast.span(tree).focus();
             self.error_at(span, illegal_unroll_placement(text));
         }
     }
@@ -81,7 +81,7 @@ impl Typer<'_> {
         } else {
             return;
         };
-        let span = self.ast.span(tree);
+        let span = self.ast.span(tree).focus();
         self.error_at(span, text);
     }
 

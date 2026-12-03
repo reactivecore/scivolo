@@ -39,7 +39,8 @@ impl Typer<'_> {
         if flags.is(f::LAZY) || in_companion || trait_var || field_after {
             self.unsupported_at(span, "@static member CheckStatic rejects");
         } else if overrides {
-            self.error_at(span, static_overriding_non_static());
+            let at = self.syms.def_trees.get(&sym).map_or(span, |&d| self.ast.span(d).focus());
+            self.error_at(at, static_overriding_non_static());
         }
     }
 

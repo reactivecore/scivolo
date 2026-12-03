@@ -3191,6 +3191,29 @@ fn misplaced_static_public_in_binary_and_unroll_annotations() {
     );
 }
 
+/// Misplaced `@static`, `@publicInBinary` and `@unroll` are reported at the line of the name of
+/// their definition, not of the annotation.
+#[test]
+fn misplaced_annotations_are_reported_at_their_definition() {
+    let cases = [
+        (
+            "import annotation.static\nabstract class A { def x: Int }\nclass T\nobject T extends A {\n  \
+             @static\n  override val x = 10\n}\n",
+            (6, 132),
+        ),
+        ("import scala.annotation.publicInBinary\n@publicInBinary\nclass C\n", (3, 0)),
+        (
+            "//> using options -experimental\nimport scala.annotation.unroll\ntrait U(a: String,\n  @unroll\n  \
+             b: Boolean = true)\n",
+            (5, 207),
+        ),
+    ];
+    for (text, error) in cases {
+        let Some(errors) = error_lines(text) else { return };
+        assert_eq!(errors, [error], "{text}");
+    }
+}
+
 /// The lines and codes of the errors of typing `text` alone, those dotty reports in erasure
 /// included; none without the library.
 fn error_lines(text: &str) -> Option<Vec<(usize, u16)>> {
