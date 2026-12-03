@@ -7,8 +7,8 @@
 //! the parameter `$this`; the method forwards to it.
 
 use super::drop_inlined::span_before_erasure;
+use super::extension_symbols::{extension, has_extension};
 use super::retained_bodies::add_bodies;
-use super::value_classes::{extension, has_extension};
 use super::walk::subtrees;
 use crate::definitions::{symbol, type_ref};
 use crate::{Lower, Result, unsupported};

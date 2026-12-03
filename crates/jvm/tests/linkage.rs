@@ -837,3 +837,12 @@ fn outer_references_and_object_inits_on_dotty_lines() {
     let Some(wide) = javap_verbose(&out, "outerlines.Wide$") else { return };
     assert_eq!(member_lines(&wide, "static {}"), ["line 26: 0", "line 26: 10"], "{wide}");
 }
+
+/// As dotty: the result of a value class method of type `this.type` stays unboxed.
+#[test]
+fn value_class_this_type_results_stay_unboxed() {
+    let out = compile("valuethistype");
+    let Some(text) = javap(&out, "valuethistype.Main$") else { return };
+    let ops = member_ops(&text, "int run()");
+    assert!(!ops.contains(&"new"), "{text}");
+}
