@@ -48,6 +48,17 @@ impl Universe {
         self.jvm_target
     }
 
+    /// Makes the TASTy of the sources all that is written, so that what dotty checks after
+    /// erasure is not checked.
+    pub fn set_tasty_only(&mut self) {
+        self.tasty_only = true;
+    }
+
+    /// Tells whether only the TASTy of the sources is written.
+    pub fn is_tasty_only(&self) -> bool {
+        self.tasty_only
+    }
+
     /// Tells whether `set_jdk` gave a JDK.
     pub fn has_jdk(&self) -> bool {
         self.jdk.is_some()

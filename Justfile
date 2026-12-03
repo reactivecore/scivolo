@@ -1091,19 +1091,16 @@ javalib-tasty: (lib-jar "javalib")
 javalib-tasty-sbt:
     scripts/javalib-tasty.sh
 
-# Rebuild the checked-in libs/jdk-stubs.jar, the TASTy of libs/jdk-stubs as dotty's pickler writes
-# it (scala-cli) but that of JdkMemberDeclarations.scala and JdkConstants.scala, and
+# Rebuild the checked-in libs/jdk-stubs.jar, the TASTy of libs/jdk-stubs as scivolo-jvm writes
+# it (a JDK 21) but that of JdkMemberDeclarations.scala and JdkConstants.scala, and
 # libs/jdk-declarations.jar, that of JdkDeclarations.scala, JdkMemberDeclarations.scala and
 # JdkConstants.scala under jdk-declarations/ and that of JdkClasses.scala and JdkClassConstants.scala.
 jdk-stubs:
     #!/usr/bin/env bash
     set -euo pipefail
-    rm -rf tmp/jdk-stubs
-    mkdir -p tmp/jdk-stubs/out
-    scala-cli --power compile --quiet --scala 3.9.0 --server=false --workspace tmp/jdk-stubs/ws \
-        -d tmp/jdk-stubs/classes libs/jdk-stubs \
-        -O -Yearly-tasty-output -O {{ justfile_directory() }}/tmp/jdk-stubs/out -O -Ystop-before:erasure \
-        -O -sourceroot -O {{ justfile_directory() }}
+    cargo build -q --release -p scivolo-jvm
+    rm -rf tmp/jdk-stubs/out tmp/jdk-stubs/decl
+    target/release/scivolo-jvm --tasty-only -d tmp/jdk-stubs/out libs/jdk-stubs/*.scala
     find tmp/jdk-stubs/out -name '*.tasty' -exec touch -t 201001010000 {} +
     rm -f libs/jdk-stubs.jar
     (cd tmp/jdk-stubs/out && grep -rLE --include='*.tasty' 'Jdk(MemberDeclarations|Constants).scala' . | sed 's|^\./||' | sort \
@@ -1113,6 +1110,18 @@ jdk-stubs:
     (cd tmp/jdk-stubs/out && grep -rlE --include='*.tasty' 'JdkClass(es|Constants).scala' . | cpio -pdm ../decl 2> /dev/null)
     rm -f libs/jdk-declarations.jar
     (cd tmp/jdk-stubs/decl && find . -name '*.tasty' | sed 's|^\./||' | sort | zip -q -X {{ justfile_directory() }}/libs/jdk-declarations.jar -@)
+
+# Compare the TASTy of jdk-stubs with that dotty's pickler writes (scala-cli) by meaning (ADR 0153),
+# then list the files that are not byte-equal; fails on a difference in meaning.
+jdk-stubs-check: jdk-stubs
+    rm -rf tmp/jdk-stubs/ref
+    mkdir -p tmp/jdk-stubs/ref
+    scala-cli --power compile --quiet --scala 3.9.0 --server=false --workspace tmp/jdk-stubs/ws \
+        -d tmp/jdk-stubs/classes libs/jdk-stubs \
+        -O -Yearly-tasty-output -O {{ justfile_directory() }}/tmp/jdk-stubs/ref -O -Ystop-before:erasure \
+        -O -sourceroot -O {{ justfile_directory() }}
+    python3 scripts/jvm-tasty.py tmp/jdk-stubs/ref tmp/jdk-stubs/out
+    diff -rq tmp/jdk-stubs/ref tmp/jdk-stubs/out || true
 
 # Check out Scala Native's tagged sources into ref/scala-native.
 fetch-scala-native:

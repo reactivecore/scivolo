@@ -92,6 +92,16 @@ pub fn unit_for_zinc(l: &mut Lower, root: TNodeId, pickles: Pickles) -> Result<V
     unit_with(l, root, pickles, true)
 }
 
+/// The TASTy files alone of a unit, `pickles`, each as a class file without bytes (dotty's
+/// `-Yearly-tasty-output` with `-Ystop-before:erasure`).
+pub fn tasty_only(l: &mut Lower, _: TNodeId, pickles: Pickles) -> Result<Vec<ClassBytes>> {
+    let files = pickles.classes.into_iter().map(|p| {
+        let name = lower::output::tasty_name(l, &p);
+        ClassBytes { name, bytes: Vec::new(), tasty: Some(p.tasty), source: 0, non_local: None }
+    });
+    Ok(files.collect())
+}
+
 fn unit_with(l: &mut Lower, root: TNodeId, pickles: Pickles, zinc: bool) -> Result<Vec<ClassBytes>> {
     class_bytes::check_super_accessors(l, &pickles.classes)?;
     let tasty = pickles.classes.into_iter().map(|p| (p.class, p.tasty)).collect();

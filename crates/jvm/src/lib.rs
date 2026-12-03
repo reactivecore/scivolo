@@ -7,5 +7,6 @@ pub mod macro_vm;
 pub mod report;
 
 pub use codegen::{
-    ApiKind, ClassApi, ClassBytes, DefApi, MAIN_DESCRIPTOR, NonLocal, forwarded_methods, unit, unit_for_zinc,
+    ApiKind, ClassApi, ClassBytes, DefApi, MAIN_DESCRIPTOR, NonLocal, forwarded_methods, tasty_only, unit,
+    unit_for_zinc,
 };

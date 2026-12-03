@@ -50,17 +50,22 @@ impl Lowered {
     }
 }
 
-/// Generates the NIR files of lowered unit `root` and names the TASTy of `pickles` as dotty
-/// writes it beside the class files: by the binary name of the class, an object's without its
-/// `$` (`GenBCode`'s `TASTY` file of a top-level class).
+/// Generates the NIR files of lowered unit `root` and names the TASTy of `pickles`
+/// (`tasty_name`).
 pub fn nir_with_tasty(l: &mut Lower, root: TNodeId, pickles: Pickles) -> Result<Lowered> {
     let nir = crate::codegen::unit(l, root)?;
     let tasty = pickles.classes.into_iter().map(|p| {
-        let name = l.u.binary_name(p.class);
-        let name = name.strip_suffix('$').unwrap_or(&name);
-        TastyFile { path: format!("{}.tasty", name.replace('.', "/")), bytes: p.tasty }
+        let path = format!("{}.tasty", tasty_name(l, &p));
+        TastyFile { path, bytes: p.tasty }
     });
     Ok(Lowered { nir, tasty: tasty.collect(), unpickled: pickles.refused })
+}
+
+/// Names the TASTy file of `pickled` as dotty writes it beside the class files: the internal name
+/// of the class, an object's without its `$` (`GenBCode`'s `TASTY` file of a top-level class).
+pub fn tasty_name(l: &Lower, pickled: &Pickled) -> String {
+    let name = l.u.binary_name(pickled.class);
+    name.strip_suffix('$').unwrap_or(&name).replace('.', "/")
 }
 
 /// Writes `files` under `classes`, created if missing, and returns the main classes among them,

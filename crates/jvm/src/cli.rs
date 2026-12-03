@@ -47,6 +47,10 @@ pub struct Cli {
     /// the API test discovery reads, its dependencies and the names it uses.
     #[arg(long)]
     pub zinc_api: bool,
+    /// Writes only the TASTy files, as dotty's `-Yearly-tasty-output` with `-Ystop-before:erasure`;
+    /// Java files are not compiled.
+    #[arg(long, conflicts_with_all = ["zinc_api", "report", "main_class"])]
+    pub tasty_only: bool,
     /// Writes the classes of the files the frontend accepts, leaving out the refused ones and the
     /// files that need them, then fails; for measurements only.
     #[arg(long)]
