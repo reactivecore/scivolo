@@ -626,7 +626,7 @@ i16270c.scala	passed
 i16343.scala	refused	the typer does not support concrete class with an unimplemented member
 i1639.scala	refused	the typer does not support no implicit argument
 i1640.scala	refused	the typer does not support member not found
-i16407.scala	passed
+i16407.scala	passed	
 i1641.scala	refused	the typer does not support application of a non-method
 i1642.scala	passed	
 i1643.scala	refused	the typer does not support missing argument
@@ -1125,7 +1125,7 @@ i5202a.scala	passed
 i5234a.scala	passed	
 i5234b.scala	passed	
 i5234c.scala	passed	
-i5278.scala	passed
+i5278.scala	passed	
 i5302.scala	passed	
 i5311.scala	refused	the typer does not support adaptation
 i5313.scala	refused	the JVM backend does not support objects standing for JDK classes on the JVM
@@ -1193,7 +1193,7 @@ i6419.scala	refused	the lowering does not support reference to a @compileTimeOnl
 i6419b.scala	passed	
 i6450.scala	refused	the typer does not support overloaded value with an apply method
 i6475.scala	passed	
-i6501.scala	passed
+i6501.scala	passed	
 i6503.scala	refused	the typer does not support no implicit argument
 i6601.scala	refused	the typer does not support adaptation
 i6606.scala	refused	the typer does not support adaptation dotty may make
