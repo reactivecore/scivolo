@@ -755,7 +755,7 @@ fn value_class_super_accessors_after_params() {
 }
 
 /// The inline accessors of an assignment come in dotty's order: the getter of its variable, those
-/// of its value, then the setter.
+/// of its value, then the setter; that of a reference before that of its qualifier.
 #[test]
 fn inline_accessors_of_an_assignment_in_dotty_order() {
     let out = compile("accessororder");
@@ -765,6 +765,13 @@ fn inline_accessors_of_an_assignment_in_dotty_order() {
         "public final T accessororder$Box$$inline$y();",
         "public final T accessororder$Box$$inline$x();",
         "public final void accessororder$Box$$inline$y_$eq(T);",
+    ];
+    assert_eq!(accessors, expected, "{text}");
+    let Some(text) = javap(&out, "accessororder.Nest") else { return };
+    let accessors: Vec<&str> = text.lines().filter(|l| l.contains("$$inline$")).map(str::trim).collect();
+    let expected = [
+        "public final int accessororder$Nest$$inline$v();",
+        "public final accessororder.Nest accessororder$Nest$$inline$inner();",
     ];
     assert_eq!(accessors, expected, "{text}");
 }
