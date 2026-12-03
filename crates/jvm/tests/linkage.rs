@@ -755,7 +755,7 @@ fn value_class_super_accessors_after_params() {
 }
 
 /// The inline accessors of an assignment come in dotty's order: the getter of its variable, those
-/// of its value, then the setter.
+/// of its value, then the setter; that of a reference before that of its qualifier.
 #[test]
 fn inline_accessors_of_an_assignment_in_dotty_order() {
     let out = compile("accessororder");
@@ -767,6 +767,62 @@ fn inline_accessors_of_an_assignment_in_dotty_order() {
         "public final void accessororder$Box$$inline$y_$eq(T);",
     ];
     assert_eq!(accessors, expected, "{text}");
+    let Some(text) = javap(&out, "accessororder.Nest") else { return };
+    let accessors: Vec<&str> = text.lines().filter(|l| l.contains("$$inline$")).map(str::trim).collect();
+    let expected = [
+        "public final int accessororder$Nest$$inline$v();",
+        "public final accessororder.Nest accessororder$Nest$$inline$inner();",
+    ];
+    assert_eq!(accessors, expected, "{text}");
+}
+
+/// The static variables of a Java enum's cases come before the enum class's fields, as dotty
+/// enters them before `Memoize` enters the fields.
+#[test]
+fn enum_case_variables_before_the_fields() {
+    let out = compile("enumfields");
+    let Some(text) = javap(&out, "enumfields.Planet") else { return };
+    let field =
+        |l: &&str| l.strip_prefix("  ").is_some_and(|m| !m.starts_with(' ') && !m.contains(['(', '{']));
+    let fields: Vec<&str> = text.lines().filter(|l| field(l) && l.ends_with(';')).map(str::trim).collect();
+    let expected = [
+        "public static enumfields.Planet Mercury;",
+        "public static enumfields.Planet Earth;",
+        "private final double mass;",
+        "private final double k;",
+        "private final int m;",
+    ];
+    assert_eq!(fields, expected, "{text}");
+}
+
+/// References dotty keeps in types change no member: the private object of a value class, which
+/// its forwarders call, keeps its name; a lambda creating an inner class of a value of its static
+/// object, and one casting a captured value as erasure drops it, are static and capture nothing;
+/// a local function or class in such an operand still captures its values.
+#[test]
+fn references_dotty_keeps_in_types_change_no_member() {
+    let out = compile("droppedrefs");
+    let Some(r) = javap(&out, "droppedrefs.R$") else { return };
+    assert!(r.contains("private static final droppedrefs.R$V$ V;"), "{r}");
+    let Some(imported) = javap(&out, "droppedrefs.Imported$") else { return };
+    let lambda = "private static final droppedrefs.Outer$Inner mk$$anonfun$1(java.lang.String);";
+    assert!(imported.contains(lambda), "{imported}");
+    let Some(casts) = javap(&out, "droppedrefs.Casts$") else { return };
+    assert!(casts.contains("private static final java.lang.Object run$$anonfun$1();"), "{casts}");
+    assert!(casts.contains("private final boolean f$1(boolean, int);"), "{casts}");
+}
+
+/// As dotty: a hoisted by-name super argument returns `() ?=> T`, whose signature names `T`; the
+/// test of an `isEmpty` of type `false` evaluates it and branches on `true`.
+#[test]
+fn by_name_super_arguments_and_constant_tests_as_dotty() {
+    let out = compile("bynamesuperargs");
+    let Some(named) = javap_verbose(&out, "bynamesuperargs.Named$") else { return };
+    let header = "private static java.lang.String Named$$superArg$1(int);";
+    assert!(named.contains(header) && named.contains("// (I)Ljava/lang/String;"), "{named}");
+    let Some(digits) = javap(&out, "bynamesuperargs.bynamesuperargs$package$") else { return };
+    let ops = member_ops(&digits, "int digits(int)");
+    assert!(has_run(&ops, &["invokevirtual", "pop", "iconst_1", "ifeq"]), "{digits}");
 }
 
 /// Line marks as dotty writes them: an inlined self reference on the call's line, an object's

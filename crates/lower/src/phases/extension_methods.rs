@@ -271,6 +271,7 @@ fn defines(l: &Lower, t: TNodeId) -> bool {
 fn forwarder(l: &mut Lower, class: SymbolId, ext: SymbolId, params: &[Vec<SymbolId>]) -> TNodeId {
     let module = l.u.companion_module(class).expect("a value class's companion");
     let module_ref = l.ident(module, Span::NONE);
+    l.implicit_qualifiers.insert(module_ref);
     let mut call = l.select(module_ref, ext, Span::NONE);
     let tpe = l.u.info(ext);
     let mut tpe = l.u.strip_poly(tpe);
