@@ -3122,14 +3122,21 @@ fn method_signatures_naming_types_their_prefix_lacks() {
 fn inaccessible_classes_created_by_inlined_code() {
     let test = "object Test {\n  private class A() { def test = 42 }\n  private type T = Int\n  \
                 inline def foo: Int = A().test\n  inline def bar: Int = { val a: A = null; println(a); 1 }\n  \
-                inline def baz: Int = { val t: T = 1; t }\n  def here = foo\n}\n";
+                inline def baz: Int = { val t: T = 1; t }\n  def here = foo\n  \
+                private class G[X](val x: X)\n  inline def gen: Int = G[Int](1).x + new G(2).x\n}\n";
     check(
         &[(
             format!("{test}@main def main = Test.foo\n").as_str(),
             "class A cannot be accessed as a member of Test.type from the top-level definitions in package \
              <empty>",
         )],
-        &[format!("{test}@main def main = Test.bar + Test.baz + Test.here\n").as_str()],
+        &[
+            format!("{test}@main def main = Test.bar + Test.baz + Test.here + Test.gen\n").as_str(),
+            "package lib:\n  trait RV:\n    private[lib] abstract class R[T](val x: T):\n      def get: T\n    \
+             inline def mk[T](v: T): R[T] = new R[T](v) { def get = x }\n    \
+             private[lib] class S[T](val x: T)\n    inline def ms[T](v: T): T = new S[T](v).x\n  \
+             object Api extends RV\n@main def run = println(lib.Api.mk(\"a\").get + lib.Api.ms(\"b\"))\n",
+        ],
     );
 }
 
