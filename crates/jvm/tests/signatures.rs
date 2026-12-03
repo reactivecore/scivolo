@@ -27,6 +27,8 @@ class Sigs[A] {
   def shadow[A](a: A, outer: Sigs[A]): A = a
   def shadowBoth[A, A1](a: A, b: A1, outer: Sigs[A]): A1 = b
   def shadowAlias[A](a: A, e: Elem): A = a
+  opaque type Opq = A
+  def shadowOpaque[A](a: A, o: Opq): A = a
   def shadowInfer[A](a: A) = field
   def shadowInfer2[A, A1](a: A, b: A1) = (field, b)
   def byName(x: => A): A = x
@@ -212,6 +214,7 @@ const METHODS: &[(&str, &str, Option<&str>)] = &[
     ("Sigs", "shadow", Some("<A:Ljava/lang/Object;>(TA;Lsigs/Sigs<TA;>;)TA;")),
     ("Sigs", "shadowBoth", Some("<A:Ljava/lang/Object;A1:Ljava/lang/Object;>(TA;TA1;Lsigs/Sigs<TA;>;)TA1;")),
     ("Sigs", "shadowAlias", Some("<A1:Ljava/lang/Object;>(TA1;TA;)TA1;")),
+    ("Sigs", "shadowOpaque", Some("<A1:Ljava/lang/Object;>(TA1;TA;)TA1;")),
     ("Sigs", "shadowInfer", Some("<A1:Ljava/lang/Object;>(TA1;)Lscala/collection/immutable/List<TA;>;")),
     (
         "Sigs",
