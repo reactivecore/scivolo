@@ -349,6 +349,45 @@ fn type_checks_with_a_suggested_import() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
+/// Units typed before the one of `typeCheckErrors`: a given, a conversion and an extension method
+/// in package `fo`, which dotty's suggestions search once anything completed `fo`, as a reference
+/// to `fo.Thing` does: it then suggests `import fo.FarI.given_Far_Int`, `import fo.FarC.c` and
+/// `import fo.FarX.twice`, else nothing.
+const FAR: &[(&str, &str)] = &[
+    ("fa.scala", "package fa\ntrait Far[A]\n"),
+    (
+        "fo.scala",
+        "package fo\nobject FarI { given fa.Far[Int] = null }\n\
+         object FarC { implicit def c(i: String): fa.Far[String] = null }\n\
+         object FarX { extension (i: Int) def twice: Int = i }\nobject Thing { val v = 1 }\n",
+    ),
+];
+
+#[test]
+fn type_check_errors_with_a_suggestion_in_another_package() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if jars.iter().any(|j| !j.exists()) {
+        return;
+    }
+    let mut failures = Vec::new();
+    for code in ["p", "val b: Far[String] = \\\"s\\\"", "1.twice"] {
+        let mut u = Universe::open(&jars).expect("the library");
+        for &(name, unit) in FAR {
+            dump(&mut u, &SourceFile::new(name, unit), &[], false, false);
+        }
+        let text = format!(
+            "import fa.*\nobject O {{ val x = fo.Thing.v; def p(using fa: Far[Int]) = 1; \
+             def b = scala.compiletime.testing.typeCheckErrors(\"{code}\").map(_.message) }}\n"
+        );
+        let actual = dump(&mut u, &SourceFile::new("case.scala", text.as_str()), &[], false, false);
+        if !actual.contains(UNLISTED) {
+            failures.push(format!("{code}: {actual}"));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
 /// A missing implicit argument whose type has an open type variable, `Conversion[UC, P]`, with
 /// the message `typeCheckErrors` lists for it; the implicit local to `h` is out of its scope, and
 /// the import suggestions' search, whose roots are objects, completes `TV` and needs neither the

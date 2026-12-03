@@ -19,9 +19,9 @@ pub enum Listing {
 impl Typer<'_> {
     /// Determines whether no implicit supplies `formal` in the code of `typeChecks`, and if so
     /// whether `typeCheckErrors` may list dotty's message for it: listed where `unsuppliable`
-    /// holds but for an implicit of an object dotty's message suggests to import, with that
-    /// suggestion where `import_suggestion_addendum` knows it; unlisted where an implicit of
-    /// `ctx` may be converted to `formal` while one is suggested, an implicit may fit but for the
+    /// holds but for an implicit of an object dotty's message suggests to import, with the
+    /// addendum `import_suggestion_addendum` determines; unlisted where that refuses, where an
+    /// implicit of `ctx` may be converted to `formal` while one is suggested, an implicit may fit but for the
     /// bounds of its type parameters (while one is suggested: unless `none_fits`), or the one
     /// candidate fails on its `NotGiven` argument (`negation_given`), whose messages dotty words
     /// otherwise.
@@ -39,13 +39,17 @@ impl Typer<'_> {
         let at = self.tpd.span(meth_tree.1);
         match suppliers.found[..] {
             [] if !suppliers.suggested && !suppliers.bounded.is_empty() => Some(Listing::Unlisted),
-            [] if !suppliers.suggested => Some(Listing::Listed(String::new())),
-            [] if suppliers.convertible || !self.none_fits(&suppliers.bounded, formal, (at, ctx)) => {
+            [] if suppliers.suggested
+                && (suppliers.convertible || !self.none_fits(&suppliers.bounded, formal, (at, ctx))) =>
+            {
                 Some(Listing::Unlisted)
             }
             [] => {
                 let addendum = self.import_suggestion_addendum((formal, c), (at, ctx), suppliers.seen);
-                Some(addendum.map_or(Listing::Unlisted, Listing::Listed))
+                Some(match addendum {
+                    Some(a) if a.is_empty() || !suppliers.convertible => Listing::Listed(a),
+                    _ => Listing::Unlisted,
+                })
             }
             [(s, true)] if self.negation_given(s, meth_tree.1, ctx) => Some(Listing::Unlisted),
             _ => None,

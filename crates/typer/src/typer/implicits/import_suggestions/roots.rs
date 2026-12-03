@@ -2,16 +2,13 @@
 //   compiler/src/dotty/tools/dotc/typer/ImportSuggestions.scala
 
 use super::super::super::Typer;
-use super::super::views::root_classes::{library_objects, object_class};
+use super::super::views::root_classes::{SKIPPED_PACKAGES, class_path_objects, object_class};
 use super::ImportSuggestions;
 use crate::ctx::Level;
 use crate::defn::{is_pseudo_union_module, type_ref};
-use names::nme;
 use rustc_hash::FxHashSet;
 use tasty::{Kind, SymbolId, TypeId, Universe};
 
-/// The packages whose members dotty's suggestions leave out.
-const SKIPPED_PACKAGES: &[&str] = &["", nme::EMPTY_PACKAGE, "java", "java.lang"];
 /// The object of the root imports, which dotty's suggestions leave out.
 const PREDEF: &str = "scala.Predef$";
 
@@ -27,10 +24,9 @@ pub struct Root {
 impl ImportSuggestions {
     /// Finds the objects dotty's `suggestionRoots` gives, with the nested objects of each: those
     /// of the enclosing classes and packages, of the unit's packages, on the imported paths, of
-    /// the `scala` package and of the packages of the searched class; the objects of `scala`'s
-    /// subpackages and of the packages under the searched class's outermost package as
-    /// uncertain, since dotty searches a package only once it has completed it.
-    /// `None` if an import is not known yet.
+    /// the `scala` package and of the packages of the searched class; the other objects of
+    /// `class_path_objects` as uncertain, as `other.FullI` where `other.Thing` is referred to.
+    /// `None` if an import is not known yet or a package's files cannot be read.
     pub fn roots(&self, t: &mut Typer<'_>) -> Option<Vec<Root>> {
         let mut certain = Vec::new();
         let enclosing: Vec<SymbolId> =
@@ -59,11 +55,7 @@ impl ImportSuggestions {
             add_package_objects(t.u, p, &mut certain)?;
         }
         let mut uncertain = Vec::new();
-        library_objects(t.u, &mut uncertain)?;
-        let top = searched.iter().rev().find(|&&p| t.u.symbol(p).kind == Kind::Package && p != t.u.root());
-        if let Some(&top) = top {
-            add_package_tree_objects(t.u, top, &mut uncertain)?;
-        }
+        class_path_objects(t.u, &mut uncertain)?;
         nested_roots(t, certain, uncertain)
     }
 
@@ -89,29 +81,6 @@ impl ImportSuggestions {
         }
         Some(())
     }
-
-    /// Finds the classes whose members the imports of the context import, but for the root
-    /// imports: an imported object's, or the package objects of an imported package, whose givens
-    /// dotty's message names as not imported with `import given` rather than suggesting imports;
-    /// `None` if an import is not known yet.
-    pub fn import_sources(&self, t: &mut Typer<'_>) -> Option<Vec<SymbolId>> {
-        let (mut out, mut level) = (Vec::new(), Some(self.ctx.level));
-        while let Some(l) = level {
-            if let Level::Import(i) = *t.levels.get(l) {
-                let info = t.import_info(i)?;
-                let (qual, root_import) = (info.qual, info.expr.is_none());
-                let site = t.import_site(qual)?;
-                match t.u.symbol(site).kind {
-                    _ if root_import => {}
-                    Kind::Package => out.extend(t.u.package_objects(site).ok()?),
-                    _ if t.u.is_module_class(site) => out.push(site),
-                    _ => out.push(object_class(t.u, site)?),
-                }
-            }
-            level = t.levels.outer(l);
-        }
-        Some(out)
-    }
 }
 
 /// Adds the classes of the objects package `p` declares to `out`, unless dotty leaves its members
@@ -121,17 +90,6 @@ fn add_package_objects(u: &mut Universe, p: SymbolId, out: &mut Vec<SymbolId>) -
         return Some(());
     }
     out.extend(u.decls(p).ok()?.into_iter().filter_map(|d| object_class(u, d)));
-    Some(())
-}
-
-/// Adds the classes of the objects of package `p` and of its subpackages to `out`, as
-/// `add_package_objects` does for each; `None` if the files of one cannot be read.
-fn add_package_tree_objects(u: &mut Universe, p: SymbolId, out: &mut Vec<SymbolId>) -> Option<()> {
-    let mut packages = vec![p];
-    while let Some(p) = packages.pop() {
-        add_package_objects(u, p, out)?;
-        packages.extend(u.decls(p).ok()?.into_iter().filter(|&d| u.symbol(d).kind == Kind::Package));
-    }
     Some(())
 }
 

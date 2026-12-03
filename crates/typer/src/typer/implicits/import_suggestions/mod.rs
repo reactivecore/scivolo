@@ -2,6 +2,7 @@
 //   compiler/src/dotty/tools/dotc/typer/ImportSuggestions.scala
 
 mod fits;
+mod hidden;
 mod roots;
 
 use super::super::Typer;
@@ -9,7 +10,6 @@ use super::candidates::{Candidate, implicit_members};
 use crate::ctx::Ctx;
 use fits::Fit;
 use syntax::ast::Span;
-use tasty::tags::GIVEN;
 use tasty::{Kind, SymbolId, TypeId};
 
 /// How many candidates the suggestions try with their own implicit arguments at most; dotty
@@ -38,10 +38,10 @@ impl Typer<'_> {
     /// classes and packages, of the unit's packages, of imported paths, of the `scala` package
     /// and of the packages of `class`, not among the implicits `seen`, whose type fits; those whose
     /// implicit arguments fit too if there are, else the others. `None` where dotty's answer may
-    /// differ: a candidate in an object dotty may not have loaded, not static, inline or a macro;
-    /// a given of an imported object that dotty's message names instead; more than
-    /// `MAX_DEEP_TESTS` candidates; two suggestions, which dotty orders by specificity; a test
-    /// refused.
+    /// differ: a candidate that fits in an object of a package dotty may not have completed (any
+    /// package of the class path); one not static, inline or a macro; a given of an imported
+    /// object that dotty's message names instead; more than `MAX_DEEP_TESTS` candidates; two
+    /// suggestions, which dotty orders by specificity; a test refused.
     pub fn import_suggestion_addendum(
         &mut self,
         (formal, class): (TypeId, SymbolId),
@@ -54,12 +54,8 @@ impl Typer<'_> {
 
 impl ImportSuggestions {
     fn addendum(&self, t: &mut Typer<'_>) -> Option<String> {
-        for c in self.import_sources(t)? {
-            for sym in implicit_members(t, c, true) {
-                if t.u.symbol(sym).flags.has(GIVEN) && self.may_fit(t, sym) {
-                    return None;
-                }
-            }
+        if self.hides_suggestions(t)? {
+            return None;
         }
         let (mut full, mut head) = (Vec::new(), Vec::new());
         for root in self.roots(t)? {
@@ -67,11 +63,11 @@ impl ImportSuggestions {
                 if !self.may_fit(t, sym) {
                     continue;
                 }
-                let prefix = root.prefix.filter(|_| root.certain)?;
-                match self.fit(t, Candidate { sym, prefix: Some(prefix) })? {
+                match self.fit(t, Candidate { sym, prefix: Some(root.prefix?) })? {
+                    Fit::No => {}
+                    _ if !root.certain => return None,
                     Fit::Full => full.push(sym),
                     Fit::Head => head.push(sym),
-                    Fit::No => {}
                 }
                 if full.len() + head.len() > MAX_DEEP_TESTS {
                     return None;
