@@ -47,14 +47,14 @@ impl Typer<'_> {
 
     /// The path dotty shows for a reference `t` to value or parameter `s` whose type is not a
     /// singleton nor refined by a pattern: `x` if local or of a REPL line, `O.x` or `C.this.x` for
-    /// a member of a top-level object or class; if `full`, `p.O.x` for a member of an object in
-    /// package `p`.
+    /// a member of a top-level object or class; if `full`, also `p.O.x` for a member of an object
+    /// in package `p` and `x` for a value bound by a pattern.
     fn singleton_path(&mut self, t: TypeId, s: SymbolId, full: bool) -> Option<String> {
         let info = self.u.info(s);
         let info_singleton = matches!(self.u.ty(info), Type::Constant(..) | Type::Str(_) | Type::This(_))
             || self.term_symbol(info).is_some();
         let flags = self.syms.flags.get(&s).copied().unwrap_or_default();
-        let pattern_bound = flags.is(f::CASE) && !flags.is(f::ENUM);
+        let pattern_bound = flags.is(f::CASE) && !flags.is(f::ENUM) && !full;
         if info_singleton || pattern_bound || !matches!(self.u.symbol(s).kind, Kind::Val | Kind::Param) {
             return None;
         }

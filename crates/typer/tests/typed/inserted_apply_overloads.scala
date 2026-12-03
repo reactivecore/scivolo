@@ -12,3 +12,7 @@ object LanguageTag:
 
 object Main:
   def tag(main: String, sub: collection.Seq[String]): LanguageTag = LanguageTag(main, QValue.One, sub)
+  def tags(parsed: List[(String, collection.Seq[String])]): List[LanguageTag] =
+    parsed.map { case (main: String, sub: collection.Seq[String]) =>
+      LanguageTag(main, QValue.One, sub)
+    }
