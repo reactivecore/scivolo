@@ -4,6 +4,7 @@
 
 use super::{Boxing, Sig};
 use names::nme;
+use std::collections::HashSet;
 use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl Sig<'_> {
@@ -108,40 +109,38 @@ impl Sig<'_> {
 
     /// The names of the type parameters of the classes in the top-level class that `t` mentions,
     /// also through aliases, but those of an extension method's value class, which are the
-    /// method's.
+    /// method's. Each alias expansion is looked at once.
     fn class_params_in(&mut self, t: TypeId) -> Vec<String> {
         let (top, extended) = (self.tops[0], self.extended);
-        let (mut out, mut aliases) = (Vec::new(), Vec::new());
-        self.u.map_type(t, &mut |u, part| {
-            let dealiased = u.dealias_opaque(part);
-            if dealiased != part {
-                aliases.push(dealiased);
-            }
-            let s = match *u.ty(part) {
-                Type::Sym(_, s) => Some(s),
-                Type::TypeRef(..) => u.resolve_ref(part),
-                _ => None,
-            };
-            let class_param = |s: SymbolId| {
-                let owner = u.symbol(s).owner;
-                u.symbol(s).kind == Kind::TypeParam
-                    && owner.is_some_and(|o| u.is_class(o))
-                    && owner != extended
-            };
-            if let Some(s) = s.filter(|&s| class_param(s)) {
-                let mut o = u.symbol(s).owner;
-                while let Some(x) = o.filter(|&x| x != top) {
-                    o = u.symbol(x).owner;
+        let (mut out, mut todo, mut seen) = (Vec::new(), vec![t], HashSet::from([t]));
+        while let Some(t) = todo.pop() {
+            self.u.map_type(t, &mut |u, part| {
+                let dealiased = u.dealias_opaque(part);
+                if dealiased != part && seen.insert(dealiased) {
+                    todo.push(dealiased);
                 }
-                if o.is_some() {
-                    out.push(tasty::encode(&u.symbol(s).name));
+                let s = match *u.ty(part) {
+                    Type::Sym(_, s) => Some(s),
+                    Type::TypeRef(..) => u.resolve_ref(part),
+                    _ => None,
+                };
+                let class_param = |s: SymbolId| {
+                    let owner = u.symbol(s).owner;
+                    u.symbol(s).kind == Kind::TypeParam
+                        && owner.is_some_and(|o| u.is_class(o))
+                        && owner != extended
+                };
+                if let Some(s) = s.filter(|&s| class_param(s)) {
+                    let mut o = u.symbol(s).owner;
+                    while let Some(x) = o.filter(|&x| x != top) {
+                        o = u.symbol(x).owner;
+                    }
+                    if o.is_some() {
+                        out.push(tasty::encode(&u.symbol(s).name));
+                    }
                 }
-            }
-            None
-        });
-
-        for a in aliases {
-            out.extend(self.class_params_in(a));
+                None
+            });
         }
         out
     }
