@@ -76,7 +76,18 @@ pub fn report_override_error(
     let own = t.u.symbol(d).owner.is_some_and(|o| t.u.class_symbol(site) == Some(o));
     let located_m = located(t, m);
     let described = if own { t.syms.described(t.u, d) } else { located(t, d) };
-    let text = format!("error overriding {located_m}{other};\n  {described}{member} {reason}");
+    let (od, om) = (t.u.symbol(d).owner, t.u.symbol(m).owner);
+    let concrete_over_abstract = t.is_concrete(d)
+        && !t.is_concrete(m)
+        && matches!((om, od), (Some(om), Some(od)) if t.u.derives_from(om, od));
+    let note = match concrete_over_abstract {
+        true => format!(
+            "\n(Note that {located_m}{other} is abstract,\nand is therefore overridden by concrete {}{member})",
+            located(t, d)
+        ),
+        false => String::new(),
+    };
+    let text = format!("error overriding {located_m}{other};\n  {described}{member} {reason}{note}");
     let tree = t.syms.def_trees.get(&d).copied().filter(|_| own);
     let at = tree.map_or(span, |tree| {
         let point = t.ast.span(tree).point();

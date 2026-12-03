@@ -10,6 +10,7 @@ use super::SourceVersion as V;
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Migration {
     Scala2to3,
+    OverrideValParameter,
     ForComprehensionPatternWithoutCase,
     ForComprehensionUncheckedPathDefs,
     AscriptionAfterPattern,
@@ -47,6 +48,7 @@ impl Migration {
         let v = |s| V::parse(s).expect("a source version");
         match self {
             Scala2to3 => (v("3.0"), Some(v("3.0"))),
+            OverrideValParameter => (v("3.0"), Some(v("future"))),
             ForComprehensionPatternWithoutCase => (v("3.2"), Some(v("3.4"))),
             ForComprehensionUncheckedPathDefs => (v("3.2"), Some(v("future"))),
             AscriptionAfterPattern => (v("3.3"), Some(v("future"))),

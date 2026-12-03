@@ -406,7 +406,7 @@ i11581.scala	passed
 i11614.scala	refused	the typer does not support no implicit argument
 i11616	refused	the typer does not support inaccessible member
 i11637.scala	passed	
-i1169.scala	accepted	
+i1169.scala	passed	
 i11694.scala	refused	the typer does not support function parameter without a type
 i11719.scala	passed	
 i11719a.scala	refused	the typer does not support name clash between inherited members
@@ -616,7 +616,7 @@ i16035a.scala	refused	the typer does not support adaptation
 i1605.scala	passed	
 i16072.scala	passed	
 i16092-members-only.scala	refused	the typer does not support adaptation
-i16092.scala	accepted	
+i16092.scala	passed	
 i16095.scala	refused	the typer does not support application of a non-method
 i16130.scala	refused	the typer does not support missing argument
 i16146.scala	refused	the typer does not support adaptation
@@ -761,7 +761,7 @@ i18862-future.scala	passed
 i18884.scala	refused	the typer does not support inaccessible member
 i18922.scala	refused	the typer does not support adaptation
 i18933.scala	missing errors	i18933.scala:3
-i1905.scala	accepted	
+i1905.scala	passed	
 i1907.scala	refused	the typer does not support no implicit argument
 i19077.scala	refused	the typer does not support parameter name equal to a deprecated name
 i19100.scala	passed	
@@ -1013,7 +1013,7 @@ i3253.scala	refused	the typer does not support implicit search through a definit
 i3332.scala	refused	the typer does not support variable in an alternative
 i3348.scala	refused	the typer does not support member not found
 i3364.scala	passed	
-i3442.scala	refused	the typer does not support member overriding nothing
+i3442.scala	refused	the typer does not support name clash between defined and inherited member
 i3452.scala	refused	the typer does not support type variable instantiated to a type containing it
 i3470.scala	refused	the typer does not support no implicit argument
 i3471.scala	passed	
@@ -1056,7 +1056,7 @@ i4196.scala	passed
 i4247.scala	accepted	
 i4247b.scala	accepted	
 i4272.scala	refused	the typer does not support adaptation
-i4339.scala	refused	the typer does not support function parameter without a type
+i4339.scala	refused	the typer does not support adaptation dotty may make
 i4368.scala	refused	the typer does not support projection of a type alias referring to its owner
 i4369a.scala	passed	
 i4369b.scala	passed	
@@ -1234,7 +1234,7 @@ i7248.scala	refused	the typer does not support no implicit argument
 i7249.scala	passed	
 i7294.scala	refused	the typer does not support adaptation
 i7325.scala	passed	
-i7359-f.scala	accepted	
+i7359-f.scala	refused	the typer does not support name clash between defined and inherited member
 i7359-g.scala	passed	
 i7359.scala	passed	
 i7387.scala	missing errors	i7387.scala:2
@@ -1281,7 +1281,7 @@ i7972.scala	passed
 i7977.scala	refused	the typer does not support summonFrom pattern
 i7980.scala	refused	the typer does not support adaptation
 i8002.scala	passed	
-i8005.scala	refused	the typer does not support override with weaker access
+i8005.scala	missing errors	i8005.scala:8
 i8012.scala	refused	the typer does not support concrete class with an unimplemented member
 i803.scala	refused	the typer does not support adaptation
 i8032.scala	refused	the typer does not support ambiguous implicit conversions
@@ -1578,7 +1578,7 @@ overrideFinalImplicit.scala	passed
 overrides.scala	refused	the typer does not support non-lazy value overriding a lazy value
 package-export	refused	the typer does not support export prefix that is not a stable path to a value
 package-implicit	refused	the typer does not support member not found
-parent-refinement-access.scala	accepted	
+parent-refinement-access.scala	passed	
 parent-refinement.scala	refused	the typer does not support concrete class with an unimplemented member
 parser-stability-1.scala	missing errors	parser-stability-1.scala:2
 parser-stability-10.scala	missing errors	parser-stability-10.scala:12 parser-stability-10.scala:3 parser-stability-10.scala:4 parser-stability-10.scala:6 parser-stability-10.scala:6 parser-stability-10
@@ -1709,7 +1709,7 @@ t10035.scala	refused	the typer does not support this in the arguments of a self-
 t11437.scala	passed	
 t11900.scala	passed	
 t12290	refused	t12290/SCALA_ONLY_Invalid1.java: the Java parser does not support a text block without a line break after `"""`
-t12494.scala	accepted	
+t12494.scala	passed	
 t12715.scala	refused	the lowering does not support a super call in a parent trait that binds to a value
 t12715b.scala	refused	the lowering does not support a super call in a parent trait that binds to a value
 t1292.scala	passed	
@@ -1830,7 +1830,7 @@ union.scala	refused	the typer does not support adaptation
 unions.scala	refused	the typer does not support member not found
 unitOverride.scala	refused	the typer does not support override changing empty parameter lists
 unroll-abstractMethod.scala	refused	the typer does not support @unroll other than on a defaulted parameter of a final method
-unroll-clash.scala	accepted	
+unroll-clash.scala	passed	
 unroll-clause-interleaving.scala	refused	the typer does not support @unroll other than on a defaulted parameter of a final method
 unroll-duped.scala	accepted	
 unroll-illegal.scala	refused	the typer does not support @unroll other than on a defaulted parameter of a final method
@@ -1852,8 +1852,8 @@ valueClasses.scala	passed
 valueOf-skolem.scala	refused	the typer does not support ValueOf of a path outside the subset
 valueclasses-doubledefs2.scala	refused	the typer does not support name clash between inherited members
 valueclasses-impl-restrictions.scala	passed	
-varargs-annot-2.scala	accepted	
-varargs-annot.scala	refused	the lowering does not support @varargs on a method without repeated parameters
+varargs-annot-2.scala	refused	the typer does not support name clash between defined and inherited member
+varargs-annot.scala	refused	the typer does not support name clash between defined and inherited member
 variances-constr.scala	passed	
 variances.scala	passed	
 variances1.scala	passed	
