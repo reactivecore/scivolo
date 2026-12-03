@@ -46,6 +46,8 @@ const SPECIALIZED_SUFFIX: &str = "$sp";
 pub const INLINE_PREFIX: &str = "inline$";
 /// The separator of dotty's `UniqueInlineName`, of an inline accessor that passes its receiver.
 pub const UNIQUE_INLINE: &str = "$i";
+/// The prefix of dotty's `WildcardParamName` `_$N`, the name of a wildcard parameter or `val _`.
+pub const WILDCARD_PARAM: &str = "_$";
 
 /// The separator of a by-name implicit's dictionary name `$_lazy_implicit_$N` (dotty's
 /// `LazyImplicitName`).
@@ -79,7 +81,7 @@ pub fn outer_accessor(prefix: &str) -> String {
 
 /// Determines whether `name` is a fresh `_$N` (dotty's `WildcardParamName`), as of `val _ = e`.
 pub fn is_wildcard_param(name: &str) -> bool {
-    let num = name.strip_prefix(TERM_FILLER);
+    let num = name.strip_prefix(WILDCARD_PARAM);
     num.is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
 }
 

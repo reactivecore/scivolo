@@ -4,8 +4,8 @@
 //! dotty's `NameOrdering` over the member names the compiler spells as strings.
 
 use crate::name_kinds::{
-    DEFAULT_GETTER, EXPAND_SEPARATOR, EXT_METH, INLINE_PREFIX, SUPER_PREFIX, TERM_FILLER,
-    TRAIT_SETTER_SEPARATOR, UNIQUE_INLINE, is_wildcard_param,
+    DEFAULT_GETTER, EXPAND_SEPARATOR, EXT_METH, INLINE_PREFIX, SUPER_PREFIX, TRAIT_SETTER_SEPARATOR,
+    UNIQUE_INLINE, WILDCARD_PARAM, is_wildcard_param,
 };
 
 /// dotty's tag of a qualified name `p.x` (`QUALIFIED`).
@@ -58,8 +58,8 @@ pub fn qualified_key(full: &str) -> NameKey<'_> {
 
 /// Determines the key dotty's `NameOrdering` sorts member name `name` by, reading its kinds from
 /// its spelling from the outermost kind in: trait setters, expanded names, extension methods,
-/// wildcards `_$N`, default getters, unique inline accessors `inline$m$iN`, super, inline and
-/// protected accessors; other names count as simple.
+/// wildcard names `_$N`, default getters, unique inline accessors `inline$m$iN`, super, inline
+/// and protected accessors; other names count as simple.
 pub fn name_key(name: &str) -> NameKey<'_> {
     let derived = |tag, info, of| NameKey::Derived(tag, info, Box::new(name_key(of)));
     if let Some((prefix, x)) = name.split_once(TRAIT_SETTER_SEPARATOR) {
@@ -73,7 +73,7 @@ pub fn name_key(name: &str) -> NameKey<'_> {
         return derived(EXT_METH_TAG, Info::None, m);
     }
     if is_wildcard_param(name)
-        && let Ok(n) = name[TERM_FILLER.len()..].parse()
+        && let Ok(n) = name[WILDCARD_PARAM.len()..].parse()
     {
         return derived(UNIQUE, Info::Number(n), "");
     }
@@ -132,10 +132,10 @@ mod tests {
     }
 
     #[test]
-    fn wildcards_after_simple_names_by_number() {
-        let mut names = ["_$10", "uni", "_$2", "addr"];
+    fn wildcard_names_after_simple_ones_by_number() {
+        let mut names = ["_$10", "uni", "_$2", "_$1", "addr", "_$x", "_$"];
         names.sort_by_key(|n| name_key(n));
-        assert_eq!(names, ["addr", "uni", "_$2", "_$10"]);
+        assert_eq!(names, ["_$", "_$x", "addr", "uni", "_$1", "_$2", "_$10"]);
     }
 
     #[test]

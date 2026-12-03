@@ -574,6 +574,24 @@ fn lifted_methods_of_anonymous_classes_follow_their_place() {
     assert_eq!(lifted, expected, "{text}");
 }
 
+/// The methods lifted from an anonymous class in a lambda of another's constructor come before
+/// those of a later anonymous class of the same method, as in dotty's traversal.
+#[test]
+fn lifted_methods_of_nested_anonymous_classes_follow_their_place() {
+    let out = compile("nestedanonorder");
+    let Some(text) = javap(&out, "NestedAnonOrder") else { return };
+    let lifted: Vec<&str> = text
+        .lines()
+        .filter(|l| l.contains("anonfun$") && l.ends_with(");"))
+        .filter_map(|l| l.split('(').next()?.rsplit(' ').next())
+        .collect();
+    let expected = [
+        "NestedAnonOrder$$anon$2$$_$$lessinit$greater$$anonfun$2",
+        "NestedAnonOrder$$anon$3$$_$$lessinit$greater$$anonfun$3",
+    ];
+    assert_eq!(lifted, expected, "{text}");
+}
+
 /// A match on Java's `byte` constants is a switch, as dotty's.
 #[test]
 fn matches_on_java_byte_constants_are_switches() {
