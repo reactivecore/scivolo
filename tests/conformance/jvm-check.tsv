@@ -42,7 +42,7 @@ jvm/contextfunctiontags	same
 jvm/contextnamedargs	same		
 jvm/contextxxl	differ	B.class	upstream bug 18 (case 3)
 jvm/ctorlambdacaptures	same		
-jvm/ctorlambdaclasses	differ	Ev.class	#645
+jvm/ctorlambdaclasses	same		
 jvm/ctorlocalclasses	same		
 jvm/deadoperands	same		
 jvm/enumcaseoverload	same		
@@ -85,7 +85,7 @@ jvm/inlinevarargaccessors	same
 jvm/inscopeextensionfallback	same		
 jvm/invariantintersection	same		
 jvm/javaannotations	same		
-jvm/javaenums	differ	Planet.class	#605
+jvm/javaenums	same		
 jvm/javafieldforwarders	same		
 jvm/javagenericsams	same		
 jvm/javainterfaceparents	same		
@@ -181,7 +181,7 @@ jvm/selftypeoverrides	scalac failed		compiles against its lib
 jvm/selftypeproxies	same		
 jvm/selftypeviews	same		
 jvm/shadowedcaseclass	same		
-jvm/shapelessgeneric	differ	MixedCCNonCCNested$.class	#607
+jvm/shapelessgeneric	same		
 jvm/showingdefaults	same		
 jvm/shownargs	same		
 jvm/shownsettings	same		
@@ -223,7 +223,7 @@ jvm/universalcycleparents	same
 jvm/unstableinlineprefix	same		
 jvm/usingsetters	same		
 jvm/valextractor	same		
-jvm/valthistype	differ	valthistype$package$.class	#607
+jvm/valthistype	same		
 jvm/valtrystash	same		
 jvm/valueclassbranches	same		
 jvm/valueclassctors	same		
@@ -239,7 +239,7 @@ jvm/wildcardextensions	same
 jvm/wildcardoverloads	same		
 jvm/withoutnativelib	same		
 programs/Er26erased	same		
-programs/Jl30calls	differ	Runner$.class	#607
+programs/Jl30calls	same		
 programs/Lh24givens	same		
 programs/Lw24accessors	same		
 programs/Lw24ctxbridges	same		
@@ -311,7 +311,7 @@ programs/bridges	same
 programs/bynameimplicits	same		
 programs/bynameparams	same		
 programs/bytes_shorts	same		
-programs/calleeclosures	differ	Imported$.class	#607
+programs/calleeclosures	same		
 programs/capture	same		
 programs/capturesets	same		
 programs/caseclasses	same		
@@ -376,7 +376,7 @@ programs/hkerasure	same
 programs/hkordering	same		
 programs/hkoverrides	same		
 programs/iarrays	same		
-programs/implicitchoice	differ	Merges$HCons.class	#641
+programs/implicitchoice	same		
 programs/implicitthis	scalac failed		imports scala.scalanative; dotty rejects it (E008)
 programs/implicitviews	same		
 programs/impurescrutinee	same		
@@ -423,7 +423,7 @@ programs/listliterals	same
 programs/literals	same		
 programs/localcaptures	same		
 programs/localclasses	same		
-programs/localclasses2	differ	Named$.class	#607
+programs/localclasses2	same		
 programs/localclassmirrors	same		
 programs/localclassnames	same		
 programs/localcompanionlazy	same		
@@ -459,7 +459,7 @@ programs/namedargs	same
 programs/namedpatterns	same		
 programs/namedpfpatterns	same		
 programs/namedtupleops	same		
-programs/namedtuples	differ	namedtuples$package$.class namedtuples$package.class	#607; #645
+programs/namedtuples	same		
 programs/nameorder	same		
 programs/narrowedthis	same		
 programs/nativeannotations	scalac failed		imports scala.scalanative; dotty rejects it (E008)
@@ -505,7 +505,7 @@ programs/polyctors	same
 programs/polyfunctions	same		
 programs/positionsnames	same		
 programs/positionsscopes	scalac failed		imports scala.scalanative; dotty rejects it (E008)
-programs/primitivecasts	differ	primitivecasts$package$.class	#607
+programs/primitivecasts	same		
 programs/privategetters	same		
 programs/privatemembers	same		
 programs/privatetraits	same		
@@ -545,7 +545,7 @@ programs/selftypes	same
 programs/seqpatterns	same		
 programs/setterassign	same		
 programs/shapedextension	same		
-programs/shapelessgeneric	differ	MixedCCNonCCNested$.class	#607
+programs/shapelessgeneric	same		
 programs/sharedlifts	same		
 programs/singletonarrays	same		
 programs/skolemparams	same		
@@ -572,7 +572,7 @@ programs/threads	same
 programs/throws	same		
 programs/topexports	same		
 programs/traces	same		
-programs/trackedparams	differ	SetFunctor.class	#641
+programs/trackedparams	same		
 programs/traitbridges	same		
 programs/traitorder	same		
 programs/traitparams	same		
