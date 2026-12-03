@@ -29,8 +29,7 @@ impl Typer<'_> {
             return;
         }
         if let Some(c) = self.untestable_class(tpe) {
-            let msg = format!("{} cannot be used in runtime type tests", self.syms.described(self.u, c));
-            return self.erasure_diags.error_at(at, at, at, msg);
+            return self.report_untestable(c, (at, at, at));
         }
         if !self.is_sensical_test(p, tpe) {
             self.erasure_diags.error_at(at, at, at, unreachable_case());

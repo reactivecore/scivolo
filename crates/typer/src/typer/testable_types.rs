@@ -1,9 +1,38 @@
 //! The types a typed pattern can test for.
 
 use super::Typer;
+use crate::tpd::{TNodeId, Tree as T};
+use names::nme;
+use syntax::source::Offset;
 use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
+    /// Reports type application `t` of `owner` if it is `x.isInstanceOf[T]` with `Singleton`,
+    /// `Null` or `Nothing` in `T` (see `untestable_class`), outside inline methods, as erasure does.
+    pub fn check_type_test_call(&mut self, t: TNodeId, owner: SymbolId) {
+        let T::TypeApply { fun, args } = *self.tpd.tree(t) else { return };
+        let any = self.u.defn().any;
+        let is_test = self.tpd.sym(fun).is_some_and(|f| {
+            let s = self.u.symbol(f);
+            s.name == nme::IS_INSTANCE_OF && s.owner == Some(any)
+        });
+        let [arg] = self.tpd.items(args)[..] else { return };
+        if !is_test || self.enclosing_inline(owner).is_some() {
+            return;
+        }
+        let tested = self.tpd.tpe(arg);
+        if let Some(c) = self.untestable_class(tested) {
+            let span = self.tpd.span(t);
+            self.report_untestable(c, (span.start(), span.end(), span.point()));
+        }
+    }
+
+    /// Reports class `c` used in a runtime type test at `(start, end, point)`.
+    pub fn report_untestable(&mut self, c: SymbolId, (start, end, point): (Offset, Offset, Offset)) {
+        let msg = format!("{} cannot be used in runtime type tests", self.syms.described(self.u, c));
+        self.erasure_diags.error_at(start, end, point, msg);
+    }
+
     /// Whether `t` is a class type, possibly applied, without wildcard arguments.
     pub fn is_checkable_class_type(&mut self, t: TypeId) -> bool {
         self.is_class_type(t, false)

@@ -489,7 +489,7 @@ i13320.scala	refused	the typer does not support member not found
 i13332shapeless.scala	refused	the typer does not support no implicit argument
 i13340.scala	refused	the typer does not support adaptation
 i13377	refused	the typer does not support adaptation dotty may make
-i13435.scala	passed
+i13435.scala	passed	
 i13461-a.scala	refused	the typer does not support adaptation
 i13466.scala	refused	the typer does not support concrete class with an unimplemented member
 i13487.scala	passed	
@@ -1046,15 +1046,15 @@ i3989d.scala	passed
 i3989e.scala	refused	the typer does not support class extended twice
 i3989f.scala	passed	
 i3989g.scala	passed	
-i4004.scala	refused	the lowering does not support type tests of singletons, Null or Nothing
+i4004.scala	passed	
 i4031-anysel.scala	refused	the typer does not support member not found
 i4058.scala	missing errors	i4058.scala:4 i4058.scala:5
 i4060.scala	refused	the typer does not support reference to an erased definition
 i4098.scala	refused	the typer does not support member not found
 i4098a.scala	refused	the typer does not support member not found
 i4196.scala	passed	
-i4247.scala	passed
-i4247b.scala	passed
+i4247.scala	passed	
+i4247b.scala	passed	
 i4272.scala	refused	the typer does not support adaptation
 i4339.scala	refused	the typer does not support adaptation dotty may make
 i4368.scala	refused	the typer does not support projection of a type alias referring to its owner
@@ -1799,7 +1799,7 @@ transparent.scala	refused	the typer does not support transparent without inline
 tryPatternMatchEq.scala	refused	the typer does not support pattern that is not a stable identifier
 tuple-filter-compat.scala	refused	the typer does not support override with an incompatible type
 tuple-filter.scala	refused	the typer does not support no implicit argument
-tuple-isMappedBy-2.scala	passed
+tuple-isMappedBy-2.scala	passed	
 tuple-isMappedBy.scala	refused	the typer does not support no implicit argument
 tuple-oob1.scala	accepted	
 tuple-ops.scala	refused	the typer does not support adaptation

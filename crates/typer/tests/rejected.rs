@@ -3252,8 +3252,14 @@ fn type_tests_of_singleton_null_or_nothing() {
             "class Nothing cannot be used in runtime type tests",
         ),
     ];
-    let inline = "inline def g(x: Any) = x match\n  case s: Singleton => 1\n  case _ => 2\n";
+    let calls = [
+        ("def k(x: Any) = x.isInstanceOf[Singleton]\n", singleton),
+        ("def k = null.isInstanceOf[Null]\n", "class Null cannot be used in runtime type tests"),
+    ];
+    let inline = "inline def g(x: Any) = x match\n  case s: Singleton => 1\n  case _ => 2\n\
+                  inline def h(x: Any) = x.isInstanceOf[Singleton]\n";
     check_errors(&rejected, &[inline]);
+    check_errors(&calls, &[]);
 }
 
 /// The unreachable-case error of a typed pattern that binds in parentheses, as a bind `k @` or
