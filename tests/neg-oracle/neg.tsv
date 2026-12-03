@@ -93,7 +93,7 @@ automatic-tupling-of-function-parameters.scala	missing errors	automatic-tupling-
 bad-selftype.scala	missing errors	bad-selftype.scala:1 bad-selftype.scala:5
 bad-unapplies.scala	refused	the typer does not support ambiguous overload
 badAuxConstr.scala	refused	the typer does not support unresolved name z
-beanAccessorsLeaking	accepted	
+beanAccessorsLeaking	passed	
 binaryLiterals.scala	missing errors	binaryLiterals.scala:3 binaryLiterals.scala:4
 block-ending-in-def.scala	refused	the typer does not support adaptation
 blockescapesNeg.scala	passed	
@@ -662,7 +662,7 @@ i16888.scala	passed
 i16920.scala	refused	the typer does not support adaptation
 i17002.scala	refused	the lowering does not support reference to a @compileTimeOnly definition
 i1701.scala	passed	
-i17021.ext-java	accepted	
+i17021.ext-java	refused	the typer does not support pickling protected Java members on `this` in concrete trait methods into TASTy
 i1703.scala	passed	
 i1706.scala	refused	the typer does not support constructor proxy
 i1707.scala	missing errors	i1707.scala:22 i1707.scala:24
@@ -732,7 +732,7 @@ i18408c.scala	passed
 i1845.scala	passed	
 i18453.min.scala	refused	the typer does not support no implicit argument
 i18453.scala	refused	the typer does not support no implicit argument
-i18458.scala	accepted	
+i18458.scala	refused	the JVM backend does not support a parameter list of more than 254 slots on the JVM
 i1846.scala	missing errors	i1846.scala:13
 i18533	refused	i18533/Non_SCALA_ONLY.java: the Java parser does not support a class declaration expected, `non` found
 i18545.scala	refused	the typer does not support member not found
@@ -1290,7 +1290,7 @@ i8096.scala	missing errors	i8096.scala:12 i8096.scala:4 i8096.scala:8
 i8150.scala	passed	
 i8175.scala	passed	
 i8186.scala	passed	
-i8194.scala	accepted	
+i8194.scala	passed	
 i8219.scala	refused	the typer does not support AnyKind argument of a type alias or abstract type
 i827.scala	refused	the typer does not support cyclic inheritance
 i8299.scala	passed	
@@ -1420,7 +1420,7 @@ inline-parameter-override.scala	refused	the typer does not support override of a
 inline-unstable-accessors.scala	skipped	warnings as errors
 inline-val-in-inline-method.scala	refused	the typer does not support inline value of a type that is not constant or impure
 inline-val.scala	refused	the typer does not support inline value of a type that is not constant or impure
-inlineAccess	accepted	
+inlineAccess	refused	the typer does not support an inaccessible reference in inlined code
 inlinevals-2.scala	refused	the typer does not support inline if whose condition is not a constant value
 inlinevals-3.scala	refused	the typer does not support inline if whose condition is not a constant value
 inlinevals-4.scala	refused	the typer does not support inline value of a type that is not constant or impure
@@ -1452,7 +1452,7 @@ java-ann-super-class3	refused	the typer does not support concrete class with an 
 java-annot	refused	the JVM backend does not support Java annotation arguments other than constants, enum constants, class literals, arrays and annotations on the JVM
 java-fake-ann	missing errors	Test.scala:2
 java-fake-ann-separate	missing errors	Test_2.scala:2
-java-trait-access	accepted	
+java-trait-access	refused	the lowering does not support a member of Java class pkg.A, not accessible here
 java-wrong-bounds	accepted	
 kind-projector-underscores.scala	missing errors	kind-projector-underscores.scala:7 kind-projector-underscores.scala:8
 kind-projector.scala	missing errors	kind-projector.scala:7 kind-projector.scala:8
@@ -1631,7 +1631,7 @@ privates.scala	refused	the typer does not support unresolved name foo
 prod-mirror-inacessible-ctor.scala	passed	
 product-to-tuple.scala	refused	the typer does not support adaptation
 publicInBinary-not-accessible.scala	refused	the typer does not support inaccessible member
-publicInBinary.scala	accepted	
+publicInBinary.scala	passed	
 publicInBinaryOverride.scala	passed	
 pureStatement.scala	refused	the typer does not support unresolved name IDontExist
 puretest.scala	passed	
@@ -1685,7 +1685,7 @@ spaces-vs-tabs.scala	passed
 specializing-inline.scala	refused	the typer does not support adaptation
 spread-patterns.scala	refused	the typer does not support sequence wildcard before the sequence or after another
 stackoverflowmacro	timeout	
-static-implements.scala	accepted	
+static-implements.scala	passed	
 static-no-companion.scala	refused	the typer does not support @static outside an object with a companion class
 struct-given.scala	refused	the typer does not support member not found
 structural-2.scala	refused	the typer does not support polymorphic refinement without a parent member
@@ -1832,13 +1832,13 @@ unitOverride.scala	refused	the typer does not support override changing empty pa
 unroll-abstractMethod.scala	refused	the typer does not support @unroll other than on a defaulted parameter of a final method
 unroll-clash.scala	passed	
 unroll-clause-interleaving.scala	refused	the typer does not support @unroll other than on a defaulted parameter of a final method
-unroll-duped.scala	accepted	
+unroll-duped.scala	passed	
 unroll-illegal.scala	refused	the typer does not support @unroll other than on a defaulted parameter of a final method
 unroll-illegal2.scala	passed	
 unroll-illegal3.scala	refused	the typer does not support @unroll other than on a defaulted parameter of a final method
 unroll-multipleParams.scala	refused	the typer does not support @unroll other than on a defaulted parameter of a final method
 unroll-no-default.scala	refused	the typer does not support @unroll other than on a defaulted parameter of a final method
-unroll-traitConstructor.scala	accepted	
+unroll-traitConstructor.scala	passed	
 unselectable-fields.scala	refused	the typer does not support member not found
 unsound-covariant-gadt.scala	refused	the typer does not support adaptation
 unsound-union-gadt.scala	refused	the typer does not support adaptation

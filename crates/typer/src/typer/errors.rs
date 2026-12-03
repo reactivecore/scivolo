@@ -204,6 +204,17 @@ pub fn overload_in_refinement() -> Message {
     message(133, "Declaration", true, "Refinements cannot introduce overloaded definitions".into())
 }
 
+/// `StaticOverridingNonStaticMembers` for an `@static` member overriding another.
+pub fn static_overriding_non_static() -> Message {
+    message(132, "Syntax", false, "@static members cannot override or implement non-static ones".into())
+}
+
+/// `IllegalUnrollPlacement` for an `@unroll` parameter of a method that cannot be unrolled, with
+/// its text.
+pub fn illegal_unroll_placement(text: String) -> Message {
+    message(207, "Declaration", false, text)
+}
+
 /// `NotAMember` for member `name`, a type if `is_type`, of a type shown as `site`, followed by
 /// `hint`.
 pub fn not_a_member(name: &str, is_type: bool, site: &str, hint: &str) -> Message {

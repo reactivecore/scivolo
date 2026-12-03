@@ -153,6 +153,20 @@ impl Host for Typer<'_> {
         hides.unwrap_or_else(|panic| resume_unwind(panic))
     }
 
+    fn check_access(
+        &mut self,
+        lent: Lent<'_>,
+        (sym, prefix): (SymbolId, TypeId),
+        ctx: Ctx,
+        spans: (Span, Span),
+    ) -> Result<(), &'static str> {
+        let (u, tpd, names, fresh) = lent;
+        self.swap_lent((&mut *u, &mut *tpd, &mut *names, &mut *fresh));
+        let checked = catch_unwind(AssertUnwindSafe(|| self.check_inlined_access(sym, prefix, ctx, spans)));
+        self.swap_lent((u, tpd, names, fresh));
+        checked.unwrap_or_else(|panic| resume_unwind(panic))
+    }
+
     fn error(&mut self, at: Span, msg: String) {
         self.expansion_errors.push((at, msg.clone()));
         self.error_at(at, msg);

@@ -3149,6 +3149,109 @@ fn method_signatures_naming_types_their_prefix_lacks() {
     check(&rejected, &accepted);
 }
 
+#[test]
+fn inaccessible_classes_created_by_inlined_code() {
+    let test = "object Test {\n  private class A() { def test = 42 }\n  private type T = Int\n  \
+                inline def foo: Int = A().test\n  inline def bar: Int = { val a: A = null; println(a); 1 }\n  \
+                inline def baz: Int = { val t: T = 1; t }\n  def here = foo\n  \
+                private class G[X](val x: X)\n  inline def gen: Int = G[Int](1).x + new G(2).x\n}\n";
+    check(
+        &[(
+            format!("{test}@main def main = Test.foo\n").as_str(),
+            "class A cannot be accessed as a member of Test.type from the top-level definitions in package \
+             <empty>",
+        )],
+        &[
+            format!("{test}@main def main = Test.bar + Test.baz + Test.here + Test.gen\n").as_str(),
+            "package lib:\n  trait RV:\n    private[lib] abstract class R[T](val x: T):\n      def get: T\n    \
+             inline def mk[T](v: T): R[T] = new R[T](v) { def get = x }\n    \
+             private[lib] class S[T](val x: T)\n    inline def ms[T](v: T): T = new S[T](v).x\n  \
+             object Api extends RV\n@main def run = println(lib.Api.mk(\"a\").get + lib.Api.ms(\"b\"))\n",
+        ],
+    );
+}
+
+#[test]
+fn bean_accessors_are_invisible_to_scala_code() {
+    let a = "class A:\n  @scala.beans.BeanProperty val x = 6\n";
+    check(
+        &[
+            (
+                format!("{a}class B(val a: A):\n  def x = a.getX()\n").as_str(),
+                "value getX is not a member of A",
+            ),
+            ("class A:\n  @scala.beans.BeanProperty val x = 6\n  def y = getX()\n", "Not found: getX"),
+        ],
+        &[format!("{a}class B(val a: A):\n  def x = a.x\n").as_str()],
+    );
+}
+
+#[test]
+fn misplaced_static_public_in_binary_and_unroll_annotations() {
+    let unroll = "//> using options -experimental\nimport scala.annotation.unroll\n";
+    let pib = "import scala.annotation.publicInBinary\n";
+    check(
+        &[
+            (
+                "import annotation.static\nabstract class A { def x: Int }\nclass T\nobject T extends A {\n  \
+                 @static override val x = 10\n}\n",
+                "@static members cannot override or implement non-static ones",
+            ),
+            (
+                format!("{unroll}trait U(a: String, @unroll b: Boolean = true)\n").as_str(),
+                "implementation restriction: Cannot unroll parameters of a trait constructor",
+            ),
+            (
+                format!(
+                    "{unroll}case class C(s: String, y: Boolean = true)\nobject C {{\n  \
+                     def apply(s: String, @unroll y: Boolean = true): C = new C(s, y)\n}}\n"
+                )
+                .as_str(),
+                "Cannot unroll parameters of method apply of a case class companion object",
+            ),
+            (format!("{pib}@publicInBinary class C\n").as_str(), "@publicInBinary cannot be used on class definitions"),
+            (
+                format!("{pib}class C:\n  def f =\n    @publicInBinary def g = ()\n    g\n").as_str(),
+                "@publicInBinary cannot be used on local definitions",
+            ),
+            (
+                format!("{pib}class Bar(@publicInBinary x: Int)\n").as_str(),
+                "@publicInBinary cannot be non `val` constructor parameters",
+            ),
+        ],
+        &[
+            "import annotation.static\nclass T\nobject T {\n  @static val x = 10\n}\n",
+            format!("{unroll}final class F(a: String, @unroll b: Boolean = true)\n").as_str(),
+            format!("{pib}class Bar(@publicInBinary private[Bar] val z: Int):\n  @publicInBinary private[Bar] def h = z\n")
+                .as_str(),
+            format!("package p\n{pib}@publicInBinary private[p] object O\n").as_str(),
+        ],
+    );
+}
+
+/// Misplaced `@static`, `@publicInBinary` and `@unroll` are reported at the line of the name of
+/// their definition, not of the annotation.
+#[test]
+fn misplaced_annotations_are_reported_at_their_definition() {
+    let cases = [
+        (
+            "import annotation.static\nabstract class A { def x: Int }\nclass T\nobject T extends A {\n  \
+             @static\n  override val x = 10\n}\n",
+            (6, 132),
+        ),
+        ("import scala.annotation.publicInBinary\n@publicInBinary\nclass C\n", (3, 0)),
+        (
+            "//> using options -experimental\nimport scala.annotation.unroll\ntrait U(a: String,\n  @unroll\n  \
+             b: Boolean = true)\n",
+            (5, 207),
+        ),
+    ];
+    for (text, error) in cases {
+        let Some(errors) = error_lines(text) else { return };
+        assert_eq!(errors, [error], "{text}");
+    }
+}
+
 /// The lines and codes of the errors of typing `text` alone, those dotty reports in erasure
 /// included; none without the library.
 fn error_lines(text: &str) -> Option<Vec<(usize, u16)>> {

@@ -48,6 +48,16 @@ impl Host for NoHost {
         Ok(false)
     }
 
+    fn check_access(
+        &mut self,
+        _: Lent<'_>,
+        _: (SymbolId, TypeId),
+        _: Ctx,
+        _: (Span, Span),
+    ) -> Result<(), &'static str> {
+        Ok(())
+    }
+
     fn error(&mut self, _: Span, _: String) {}
 
     fn inlined_error(&mut self, _: Span, _: Span, _: String) {}

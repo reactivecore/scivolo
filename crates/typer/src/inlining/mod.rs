@@ -5,6 +5,7 @@
 //! replaced by an `Inlined` tree of the method's body with the arguments bound (`Inlining`,
 //! `Inlines.inlineCall`).
 
+mod access;
 mod array_spreads;
 mod avoid;
 mod beta;

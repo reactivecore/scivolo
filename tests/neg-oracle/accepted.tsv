@@ -1,7 +1,6 @@
 14034.scala	#621 @experimental, @preview
 25198	#623 macros, staging, tuples
 adhoc-extension	#110 warnings as errors
-beanAccessorsLeaking	#619 access
 cc-fresh-levels.scala	#45 capture checking
 existentials.scala	#618 bounds
 expeimental-flag.scala	#621 @experimental, @preview
@@ -36,13 +35,11 @@ i13848.scala	#621 @experimental, @preview
 i13946	#110 warnings as errors
 i15474b.scala	#110 warnings as errors
 i16876	#110 warnings as errors
-i17021.ext-java	#619 access
 i17132.min.scala	#567 dotty's limits
 i17292.scala	#621 @experimental, @preview
 i17292b.scala	#621 @experimental, @preview
 i17612b	#110 warnings as errors
 i17613b	#110 warnings as errors
-i18458.scala	#622 annotations, limits
 i20245	#567 dotty's limits
 i22592.scala	#623 macros, staging, tuples
 i25095.scala	#110 warnings as errors
@@ -51,22 +48,15 @@ i25571.scala	#110 warnings as errors
 i25644.scala	#45 capture checking
 i4385.scala	#567 dotty's limits
 i6205.scala	#618 bounds
-i8194.scala	#619 access
 i8900-promote.scala	#618 bounds
 impl-conv	#110 warnings as errors
 infer-union-warning-id.scala	#110 warnings as errors
-inlineAccess	#619 access
-java-trait-access	#619 access
 java-wrong-bounds	#618 bounds
 localReaches.scala	#45 capture checking
 mixed_cc	#45 capture checking
 preview-message.scala	#621 @experimental, @preview
 preview-non-viral	#621 @experimental, @preview
 previewOverride.scala	#621 @experimental, @preview
-publicInBinary.scala	#622 annotations, limits
 safe-setting.scala	#621 @experimental, @preview
-static-implements.scala	#622 annotations, limits
 tuple-oob1.scala	#623 macros, staging, tuples
-unroll-duped.scala	#622 annotations, limits
-unroll-traitConstructor.scala	#622 annotations, limits
 use-experimental-def.scala	#621 @experimental, @preview
