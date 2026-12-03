@@ -371,6 +371,14 @@ Results:
   writes a capture set, an annotation, a function or a by-name type, and a quote that refers to
   a member whose type has a `retains` annotation (e.g. `List(1).view`).
 
+### Baselines of the backends
+
+`just conformance [ORACLE]` runs `programs-jvm`, `programs-js`, `aot-src-all` and `jvm-check` and
+fails on a row other than its baseline `tests/conformance/ORACLE.tsv` (name, outcome, detail, note),
+also on a better one, which `just conformance-record ORACLE` records. A row that is not as dotty's
+carries a reason or an issue. CI runs the first three in every merge request
+(`conformance:linux`), `jvm-check` on main (`conformance-classes:linux`).
+
 ### On the JVM
 
 ```sh
@@ -431,45 +439,48 @@ Results:
 compares its stdout and stderr, in one stream, with its `.jvm.check` where Scala Native's output
 differs from dotty's on the JVM (`just programs-jvm-record NAME` records dotty's), else with its
 `.check` (Scala Native's output).
-Results:
+Results (`tests/conformance/programs-jvm.tsv`):
 
 | Outcome | Programs |
 |---|---:|
-| passed | 337 |
-| type errors (Scala Native APIs) | 16 |
+| passed | 355 |
+| type errors (Scala Native APIs) | 17 |
 | typer refused | 3 |
-| **total** | **356** |
+| **total** | **375** |
 
 - **Dotty's JVM output (`.jvm.check`):** `bottomarrays`, `universaljoins`, `exprforms` (array
   class names), `classtags` (`ClassTag` of a nested array), `staticinit` (object initialization
-  order), `unitarrays` (`Array[Unit]` elements), `enumerations` (`Enumeration` names a value by
+  order), `unitarrays` (`Array[Unit]` elements), `bridges` (`getInterfaces` without the inherited
+  ones), `modulewait` (a thread that waits for a class initializer is `RUNNABLE`), `staleslots` (a
+  `ClassValue` that refers to itself is kept), `enumerations` (`Enumeration` names a value by
   reflection on getters, and a `private val` has none: `<Invalid enum: no field for #20>`);
   `closuretypes` throws `SecurityException` (a package named `java.*`), `matchtypearrays`
   `ClassCastException` (`Array[Any](a, a).asInstanceOf[Array[A]]`), `protectedaccess`
   `NoSuchMethodError` (upstream bug 31).
-- **Scala Native APIs:** 16 programs import `scala.scalanative`, which the JVM build has not; they
-  get dotty's error (`value scalanative is not a member of scala`), as dotty does on the JVM; the
-  report lists them as `frontend crashed`. The typer refuses `Ni26stackalloc` and `ptrassign`
-  (assignment through a Scala Native pointer, `assignment to a non-variable`) and `lastrefusals`
+- **Scala Native APIs:** 17 programs import `scala.scalanative`, which the JVM build has not; they
+  get dotty's error (`value scalanative is not a member of scala`), as dotty does on the JVM. The
+  typer refuses `Ni26stackalloc` and `ptrassign` (assignment through a Scala Native pointer,
+  `assignment to a non-variable`) and `lastrefusals`
   (`ambiguous implicit conversions`).
 
 `just jvm-check-report` compiles each program of `tests/programs` and `tests/jvm` with scala-cli
 3.9.0 (`-sourceroot` the repository, as `scivolo-jvm` names sources in pickled quotes) and with
 `scivolo-jvm`, and compares their class files as `just jvm-check` does (#221); report and rows
-under tmp/jvm-check. Results:
+under tmp/jvm-check. Results (`tests/conformance/jvm-check.tsv`, with the differing class files):
 
 | Outcome | Programs |
 |---|---:|
-| same | 546 |
-| differ | 21 |
-| scalac failed | 36 |
+| same | 562 |
+| differ | 9 |
+| scalac failed | 37 |
 | ours failed | 1 |
-| skipped | 11 |
+| skipped | 6 |
 
 - **Upstream bug (case 3):** `inlinemirrors`, the anonymous mirror lacking `fromProduct` (upstream
   bug 9); `namedarrayspread`, the lifted array spread that dotty casts to `Seq`
   (upstream bug 25); `contextxxl`, the bridge's `Function1` closure of more than 22
-  context parameters cast to `FunctionXXL`, and its `$deserializeLambda$` (upstream bug 18).
+  context parameters cast to `FunctionXXL`, and its `$deserializeLambda$` (upstream bug 18);
+  `extensiontupling` (36), `canequalgivens` (54).
 - **Export forwarder order (case 1):** the forwarders of a wildcard `export` come in declaration
   order; dotty's `Namer.exportForwarders` iterates `membersBasedOnFlags`, an immutable `HashSet`
   of names hashed by their offset in the name table, so its order depends on the names entered
@@ -494,15 +505,11 @@ under tmp/jvm-check. Results:
   ```
 - **Ours failed:** `tests/jvm/refused`, a refusal test: a super accessor's capture set naming
   `Outer.this`, which dotty pickles as `{other}`.
-- **Scalac failed:** Scala Native APIs, and tests that compile against fixtures or class files of
-  their own.
-- **Differences open, not accepted:**
-  - members and signatures: the by-name result in a `$superArg$` method's signature and the
-    `EnclosingMethod` of anonymous classes in super arguments (`localclasses2`), an `$adapted`
-    closure (`calleeclosures`), the closure parameters of `primitivecasts`;
-  - trait methods of classes in a package `java.*`, which the JVM does not load (`closuretypes`);
-  - not yet sorted: `canequalgivens`, `extensiontupling`,
-    `keptliteralviews`, `requireconsterrors`.
+- **Scalac failed:** Scala Native APIs, programs dotty crashes on or rejects (case 3), and tests that
+  compile against fixtures or class files of their own.
+- **Differences open, not accepted:** the order of synthetic members (#605, #645), members,
+  signatures and code (#607, #641); trait methods of classes in a package `java.*`, which the JVM
+  does not load (`closuretypes`).
 
 Scala's library (#222, ADR 0110): each of the 649 `.scala` files of `scala-library-3.9.0`'s
 sources jar is compiled alone by `scivolo-jvm --scalalib` and its class files compared through
@@ -577,10 +584,10 @@ beside it. A link removes the files of the last link into its directory, listed 
 where scala-cli is fetched). A construct the
 generator does not support is refused by name (`tests/js/refused`).
 
-`just programs-js` (fast mode) passes 282 of the 341 test programs that do not import
-`scala.scalanative`; 35 print otherwise, 6 crash and 12 do not link, each as dotty `-scalajs`'s
-own build prints, links or crashes; 4 are refused by the Scala.js backend (`@static` fields), 2 by
-the typer. `just dotty-js-report` (fast mode,
+`just programs-js` (fast mode) passes 293 of the 355 test programs that do not import
+`scala.scalanative`; 37 print otherwise, 6 crash and 15 do not link, each as dotty `-scalajs`'s
+own build prints, links or crashes; 4 are refused by the Scala.js backend (`@static` fields, on
+which dotty crashes) (`tests/conformance/programs-js.tsv`). `just dotty-js-report` (fast mode,
 honouring `// scalajs:` markers) passes 1,452 of the 1,462 of dotty's `tests/run` it runs (249
 skipped): 2 print otherwise, 4 crash, 3 are refused, 1 has earlier groups
 scala-cli does not compile (`transparent`); in full mode 1,437 pass, 12 print otherwise, 2 crash.
@@ -706,8 +713,8 @@ methods whose TASTy could refer to them; `ProcessImpl` and `CompoundProcess` are
 
 ## Native executables
 
-`just aot-src-all`: 308 of 318 test programs build from source with `scivolo-aot`
-and pass.
+`just aot-src-all`: 363 of 375 test programs build from source with `scivolo-aot` and pass; the
+others with their reasons are in `tests/conformance/aot-src-all.tsv`.
 
 ## M5: scala/scala `test/junit`
 

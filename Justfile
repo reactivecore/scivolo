@@ -92,33 +92,11 @@ aot-src dir main *args:
     perl -e 'alarm 20; exec @ARGV' tmp/aot/src/{{ main }} {{ args }}
 
 # Build every test program from its `.scala` sources as a native executable and compare each
-# output with its `.check` file, like aot-check-all; failures go to tmp/aot/src/failures.txt,
-# the frontend's refusals grouped by reason to tmp/aot/src/refusals.txt.
-aot-src-all:
-    #!/usr/bin/env bash
+# output with its `.check` file, compile and run stopped after 20 s each; rows go to
+# tmp/aot/src/results.tsv, the failures grouped by reason to tmp/aot/src/refusals.txt.
+aot-src-all: fetch-libs
     cargo build -q --release -p scivolo-aot
-    mkdir -p tmp/aot/src
-    : > tmp/aot/src/failures.txt
-    pass=0; fail=0
-    failed() { fail=$((fail + 1)); echo "$1: $2" >> tmp/aot/src/failures.txt; }
-    for dir in tests/programs/*/; do
-      name=$(basename "$dir")
-      [ -f "$dir$name.check" ] || continue
-      perl -e 'alarm 20; exec @ARGV' target/release/scivolo-aot -o "tmp/aot/src/$name" --main "$name" "$dir" 2> "tmp/aot/src/$name.err"
-      status=$?
-      if [ $status -eq 142 ]; then failed "$name" "timeout (compile)"; continue; fi
-      if [ $status -ne 0 ]; then failed "$name" "$(grep -m1 '^scivolo-aot:' "tmp/aot/src/$name.err" || head -n 1 "tmp/aot/src/$name.err")"; continue; fi
-      perl -e 'alarm 20; exec @ARGV' "tmp/aot/src/$name" > "tmp/aot/src/$name.out" 2>> "tmp/aot/src/$name.err"
-      status=$?
-      if [ $status -eq 142 ]; then failed "$name" "timeout (run)"; continue; fi
-      if [ $status -ne 0 ] || ! diff -q "tmp/aot/src/$name.out" "$dir$name.check" > /dev/null; then
-        failed "$name" "run: exit $status: $(head -c 300 "tmp/aot/src/$name.err" | head -n 1)"
-        continue
-      fi
-      pass=$((pass + 1))
-    done
-    cut -d: -f2- tmp/aot/src/failures.txt | sed -E 's/ at [^ ]+:[0-9]+:[0-9]+//' | sort | uniq -c | sort -rn > tmp/aot/src/refusals.txt
-    echo "aot from source: $pass passed, $fail failed (tmp/aot/src/failures.txt, refusals.txt)"
+    python3 scripts/aot_src.py
 
 # Build the dotty tests the VM passes (default: all; a number `n`: an evenly spaced sample of
 # `n`; else the comma-separated names `n`) as native executables and compare them with their
@@ -376,7 +354,7 @@ dotty-jvm-report filter="" dir="run" libs="":
 # Compile tests/programs (default: all) with scivolo-jvm, run them on `java -Xverify:all` and
 # compare with their `.jvm.check` or else `.check`; programs-results.tsv and programs-report.md
 # under tmp/jvm.
-programs-jvm filter="":
+programs-jvm filter="": fetch-libs
     cargo build -q --release -p scivolo-jvm
     python3 scripts/programs_jvm.py '{{ filter }}'
 
@@ -557,6 +535,16 @@ snapshot-diff *oracles: release
     cargo build -q --release -p scivolo-typer -p scivolo-lower -p scivolo-syntax -p scivolo-nir-dump
     python3 scripts/snapshot.py diff {{ oracles }}
 
+# Run the oracles of the JVM, Scala.js and native executable backends (default: all, see
+# scripts/conformance.py) and compare them with their baselines tests/conformance/ORACLE.tsv: fails
+# on any changed row (worsened, improved or other) and on a row not as dotty's without a note.
+conformance *oracles:
+    python3 scripts/conformance.py check {{ oracles }}
+
+# Rewrite the baselines of `oracles` from a run, keeping the notes of unchanged rows.
+conformance-record +oracles:
+    python3 scripts/conformance.py record {{ oracles }}
+
 # In a linked worktree (e.g. an agent's): link the main checkout's ref/ and copy the oracle data
 # the snapshots read from its tmp/.
 worktree-setup:
@@ -699,7 +687,7 @@ jvm-check file: (jvm-fixture file) (jvm-build file)
 
 # Run jvm-check over tests/programs and tests/jvm (default: all; FILTER a substring of
 # `suite/program`) into tmp/jvm-check: programs same / differ, class files by first change.
-jvm-check-report filter="":
+jvm-check-report filter="": fetch-libs
     cargo build -q --release -p scivolo-jvm
     python3 scripts/jvm_check_report.py '{{ filter }}'
 

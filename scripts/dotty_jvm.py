@@ -24,9 +24,10 @@ LAUNCHER = WORK / "jvm-launcher"
 JOBS = max(2, (os.cpu_count() or 4) // 2)
 TIMEOUT = int(os.environ.get("SCIVOLO_TIMEOUT", "60"))
 OUTCOMES = ["passed", "wrong output", "verify error", "linkage error", "crashed", "timeout", "jvm refused", "lowering refused",
-            "typer refused", "macro refused", "parser refused", "frontend crashed", "earlier groups failed", "skipped"]
+            "typer refused", "macro refused", "parser refused", "type errors", "frontend crashed", "earlier groups failed",
+            "skipped"]
 GROUPED = ["jvm refused", "verify error", "linkage error", "crashed", "frontend crashed", "lowering refused",
-           "typer refused", "macro refused", "earlier groups failed"]
+           "typer refused", "macro refused", "type errors", "earlier groups failed"]
 LINKAGE = re.compile(r"java\.lang\.(NoSuch\w+Error|AbstractMethodError|IncompatibleClassChangeError"
                      r"|NoClassDefFoundError|IllegalAccessError|BootstrapMethodError|ClassCircularityError)")
 TOP = 25
@@ -94,6 +95,8 @@ def scivolo(key, sources, cp, out=None):
             return f"{stage} refused", m[2][:160]
         if "syntax error" in message:
             return "parser refused", message[:160]
+        if message.startswith("type errors:"):
+            return "type errors", message[:160]
         return "frontend crashed", message[:160]
     return out
 
