@@ -72,7 +72,7 @@ impl Typer<'_> {
         }
         let widened = self.u.widen(sel_tpe);
         let target = self.dealiased(widened);
-        let nullable = !self.explicit_nulls && self.is_nullable(target);
+        let nullable = self.is_nullable_selector(target);
         let mut prev = Prev { types: Vec::new(), null: false, had_null_only: false };
         let mut deferred: Vec<TNodeId> = Vec::new();
         for &c in cases {
@@ -117,39 +117,13 @@ impl Typer<'_> {
         if !self.is_covered_by(target, &prev.types) {
             return;
         }
-        if prev.null || !nullable {
+        let typed_null = self.explicit_nulls && prev.types.iter().any(|&p| self.has_null_explicitly(p));
+        if prev.null || typed_null || !nullable {
             self.warn_unreachable(pat, unreachable_case());
         } else if !prev.had_null_only {
             prev.had_null_only = true;
             self.warn_unreachable(pat, only_null_case());
         }
-    }
-
-    /// Whether `null` is a value of selector type `t` (dotty's `isNullableClass` of its class):
-    /// neither a value class, an object nor `Nothing`; a union unless both operands are value
-    /// classes, or as its other operand where one is `Nothing`; a type without a class as its
-    /// upper bound `Any`.
-    fn is_nullable(&mut self, t: TypeId) -> bool {
-        if let Type::Or(a, b, _) = *self.u.ty(t) {
-            return match (a, b) {
-                (NOTHING, x) | (x, NOTHING) => self.is_nullable(x),
-                _ => !(self.is_value_class_or_union(a) && self.is_value_class_or_union(b)),
-            };
-        }
-        let Some(c) = self.u.class_symbol(t) else { return true };
-        let any_val = self.u.defn().any_val;
-        let value = any_val.is_some_and(|v| self.u.derives_from(c, v));
-        !value && !self.u.is_module_class(c) && c != self.u.defn().nothing
-    }
-
-    /// Whether `t` is a value class or a union of value classes.
-    fn is_value_class_or_union(&mut self, t: TypeId) -> bool {
-        if let Type::Or(a, b, _) = *self.u.ty(t) {
-            return self.is_value_class_or_union(a) && self.is_value_class_or_union(b);
-        }
-        let any_val = self.u.defn().any_val;
-        let c = self.u.class_symbol(t);
-        c.zip(any_val).is_some_and(|(c, v)| self.u.derives_from(c, v))
     }
 
     /// Projects pattern `pat`: a typed pattern by its type with type arguments as wildcards,

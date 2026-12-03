@@ -246,6 +246,44 @@ fn reports_wildcard_cases_earlier_cases_cover_but_for_null() {
     assert_eq!(problems, expected, "{records:?}");
 }
 
+/// Under explicit nulls a wildcard case after typed cases covering a Java type `T?` but for `null`
+/// warns as reachable only by `null` (E121), after ones covering `String` or `Any` as unreachable
+/// (E030), after `AnyRef` on `Matchable` not at all.
+#[test]
+fn reports_wildcard_cases_covered_but_for_null_under_explicit_nulls() {
+    let tests = "object C:\n  \
+                 def a() = System.getProperty(\"a\") match { case _: String => 1; case _ => 0 }\n  \
+                 def b(x: Matchable) = x match { case _: AnyRef => 1; case _ => 0 }\n  \
+                 def c(x: String) = x match { case _: String => 1; case _ => 0 }\n  \
+                 def d(x: Any) = x match { case _: Any => 1; case _ => 0 }\n";
+    let (run, records, _, _) =
+        report("null-only-explicit", &["--scalac-option=-Yexplicit-nulls"], &[("C.scala", tests)]);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let problems: Vec<[&str; 3]> = (records.iter().filter(|r| r[0] == "problem"))
+        .map(|r| [r[3].as_str(), r[4].as_str(), r[7].as_str()])
+        .collect();
+    let expected = [["2", "70", "E121"], ["4", "57", "E030"], ["5", "51", "E030"]];
+    assert_eq!(problems, expected, "{records:?}");
+}
+
+/// A wildcard case after typed cases covering a selector type whose base classes have no class
+/// deriving from all others, as an intersection of unrelated traits or `String | StringBuilder`,
+/// warns as unreachable (E030), not as reachable only by `null`; one with such a class, as
+/// `C1 | C2` of classes extending `A`, warns as reachable only by `null` (E121).
+#[test]
+fn reports_wildcard_cases_covered_on_selectors_without_one_class_as_unreachable() {
+    let tests = "trait A\ntrait B\nclass C1 extends A\nclass C2 extends A\nobject C:\n  \
+                 def a(x: A & B) = x match { case _: A => 1; case _ => 0 }\n  \
+                 def b(x: String | StringBuilder) = x match { case _: CharSequence => 1; case _ => 0 }\n  \
+                 def c(x: Some[Int] | Left[Int, Int]) = x match { case _: Product => 1; case _ => 0 }\n  \
+                 def d(x: C1 | C2) = x match { case _: A => 1; case _ => 0 }\n";
+    let (run, records, _, _) = report("null-only-classes", &[], &[("C.scala", tests)]);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let problems: Vec<[&str; 2]> =
+        (records.iter().filter(|r| r[0] == "problem")).map(|r| [r[3].as_str(), r[7].as_str()]).collect();
+    assert_eq!(problems, [["6", "E030"], ["7", "E030"], ["8", "E030"], ["9", "E121"]], "{records:?}");
+}
+
 /// A type test of a JDK enum, final in its class file but not in javalib, for an unrelated trait
 /// is an unreachable-case error; one of `AccessControlException`, final in javalib but not in its
 /// class file, is not.

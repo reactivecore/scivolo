@@ -170,6 +170,7 @@ mod no_inits;
 mod non_method_apply;
 mod not_a_member;
 mod not_found;
+mod nullable_selectors;
 pub(crate) mod nullables;
 mod op_assign;
 mod opaque_paths;
