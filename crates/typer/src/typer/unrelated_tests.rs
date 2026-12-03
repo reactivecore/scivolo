@@ -28,8 +28,8 @@ impl Typer<'_> {
         if ctx.mode.is(Mode::INLINE_CASE) || self.enclosing_inline(ctx.owner).is_some() {
             return;
         }
-        if let Some(c) = self.untestable_class(tpe) {
-            return self.report_untestable(c, (at, at, at));
+        if self.check_untestable_pattern(tpe, at, ctx) {
+            return;
         }
         if !self.is_sensical_test(p, tpe) {
             self.erasure_diags.error_at(at, at, at, unreachable_case());

@@ -1,6 +1,7 @@
 //! The types a typed pattern can test for.
 
 use super::Typer;
+use crate::ctx::{Ctx, Mode};
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::source::Offset;
@@ -25,6 +26,18 @@ impl Typer<'_> {
             let span = self.tpd.span(t);
             self.report_untestable(c, (span.start(), span.end(), span.point()));
         }
+    }
+
+    /// Reports a typed pattern's test for `tpe` at `at` if `tpe` has `Singleton`, `Null` or
+    /// `Nothing` (see `untestable_class`), outside inline matches and methods of context `ctx`;
+    /// tells whether it did.
+    pub fn check_untestable_pattern(&mut self, tpe: TypeId, at: Offset, ctx: Ctx) -> bool {
+        if ctx.mode.is(Mode::INLINE_CASE) || self.enclosing_inline(ctx.owner).is_some() {
+            return false;
+        }
+        let Some(c) = self.untestable_class(tpe) else { return false };
+        self.report_untestable(c, (at, at, at));
+        true
     }
 
     /// Reports class `c` used in a runtime type test at `(start, end, point)`.

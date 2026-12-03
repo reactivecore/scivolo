@@ -3251,6 +3251,10 @@ fn type_tests_of_singleton_null_or_nothing() {
             "def f(x: Any) = x match\n  case s: Nothing => 1\n  case _ => 2\n",
             "class Nothing cannot be used in runtime type tests",
         ),
+        (
+            "def f(x: Matchable) = x match\n  case _: (Singleton { def foo: Int }) => 1\n  case _ => 2\n",
+            singleton,
+        ),
     ];
     let calls = [
         ("def k(x: Any) = x.isInstanceOf[Singleton]\n", singleton),
