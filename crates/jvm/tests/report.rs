@@ -207,7 +207,8 @@ fn reports_typed_cases_earlier_cases_cover() {
 
 /// A wildcard or variable case that earlier cases without guards cover but for `null` warns
 /// once as reachable only by `null` (E121), as unreachable (E030) where `null` is covered too or
-/// is no value of the selector's type, an object's or a value class's.
+/// is no value of the selector's type, an object's or a value class's; an `IArray` pattern keeps
+/// its type argument as an `Array` pattern does.
 #[test]
 fn reports_wildcard_cases_earlier_cases_cover_but_for_null() {
     let tests = "object C:\n  \
@@ -221,7 +222,9 @@ fn reports_wildcard_cases_earlier_cases_cover_but_for_null() {
                  def g(x: AnyRef) = x match { case _: String => 1; case _ => 0 }\n  \
                  def h(x: String | Int) = x match { case _: String => 1; case _: Int => 2; case _ => 0 }\n  \
                  def i(x: Any) = x match { case _: Any => 1; case _ => 0 }\n  \
-                 def j(x: String) = x match { case s: String if s.isEmpty => 1; case _ => 0 }\n";
+                 def j(x: String) = x match { case s: String if s.isEmpty => 1; case _ => 0 }\n  \
+                 def m[T](xs: IArray[T]) = xs match { case ys: IArray[Object] @unchecked => 1; case _ => 0 }\n  \
+                 def o[T](xs: T) = xs match { case ys: T @unchecked => 1; case _ => 0 }\n";
     let (run, records, _, _) = report("null-only", &[], &[("C.scala", tests)]);
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
     let problems: Vec<[&str; 3]> = (records.iter().filter(|r| r[0] == "problem"))
@@ -238,6 +241,7 @@ fn reports_wildcard_cases_earlier_cases_cover_but_for_null() {
         ["8", "63", "E030"],
         ["10", "81", "E121"],
         ["11", "51", "E121"],
+        ["14", "64", "E121"],
     ];
     assert_eq!(problems, expected, "{records:?}");
 }

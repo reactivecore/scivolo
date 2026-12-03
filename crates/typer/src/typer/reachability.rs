@@ -127,7 +127,8 @@ impl Typer<'_> {
 
     /// Whether `null` is a value of selector type `t` (dotty's `isNullableClass` of its class):
     /// neither a value class, an object nor `Nothing`; a union unless both operands are value
-    /// classes, or as its other operand where one is `Nothing`.
+    /// classes, or as its other operand where one is `Nothing`; a type without a class as its
+    /// upper bound `Any`.
     fn is_nullable(&mut self, t: TypeId) -> bool {
         if let Type::Or(a, b, _) = *self.u.ty(t) {
             return match (a, b) {
@@ -135,7 +136,7 @@ impl Typer<'_> {
                 _ => !(self.is_value_class_or_union(a) && self.is_value_class_or_union(b)),
             };
         }
-        let Some(c) = self.u.class_symbol(t) else { return false };
+        let Some(c) = self.u.class_symbol(t) else { return true };
         let any_val = self.u.defn().any_val;
         let value = any_val.is_some_and(|v| self.u.derives_from(c, v));
         !value && !self.u.is_module_class(c) && c != self.u.defn().nothing
@@ -167,14 +168,14 @@ impl Typer<'_> {
         }
     }
 
-    /// Pattern type `t` with the type arguments of classes but arrays as wildcards, refinements
-    /// as their parents and pattern-bound types as their upper bounds (dotty's `erase` of a typed
-    /// pattern).
+    /// Pattern type `t` with the type arguments of classes but arrays and `IArray` as wildcards,
+    /// refinements as their parents and pattern-bound types as their upper bounds (dotty's `erase`
+    /// of a typed pattern).
     fn erased_pattern_type(&mut self, t: TypeId) -> TypeId {
         let ty = *self.u.ty(t);
         match ty {
             Type::Applied(tycon, _) if self.is_pattern_bound_ref(tycon) => ANY,
-            Type::Applied(tycon, args) if !self.is_array(tycon) => {
+            Type::Applied(tycon, args) if !self.is_array_or_opaque_array(tycon) => {
                 let wild = self.u.intern_type(Type::Bounds(NOTHING, ANY));
                 let n = self.u.types_of(args).len();
                 let args = self.u.intern_types(&vec![wild; n]);
@@ -197,6 +198,26 @@ impl Typer<'_> {
             }
             _ => t,
         }
+    }
+
+    /// Whether `tycon` is `Array` or an opaque type whose right-hand side is an `Array`, as
+    /// `IArray` (dotty's `translucentSuperType.isRef(defn.ArrayClass)`).
+    fn is_array_or_opaque_array(&mut self, tycon: TypeId) -> bool {
+        if self.is_array(tycon) {
+            return true;
+        }
+        let Some(s) = self.referenced(tycon) else { return false };
+        if !self.u.symbol(s).flags.has(tasty::tags::OPAQUE) {
+            return false;
+        }
+        self.complete(s);
+        let mut body = self.u.opaque_alias(s).unwrap_or_else(|| self.u.info(s));
+        while let Type::Lambda { result: inner, .. } | Type::Alias(inner) = *self.u.ty(body) {
+            body = inner;
+        }
+        let Type::Applied(array, _) = *self.u.ty(body) else { return false };
+        let array = self.referenced(array);
+        array.is_some() && array == self.defn.array(self.u).ok()
     }
 
     /// Whether `t` refers to a type a pattern binds, applied or not.
