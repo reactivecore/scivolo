@@ -127,9 +127,7 @@ impl Universe {
     /// Makes the classes of Java sources `sources` known, shadowing the jars' classes, and enters
     /// their packages; refuses them as `JavaSources::check_no_package_clash`. Needs `use_java_classfiles`.
     pub fn use_java_sources(&mut self, sources: JavaSources) -> Result<(), String> {
-        for p in sources.packages() {
-            self.enter_package(&p);
-        }
+        sources.packages().iter().for_each(|p| _ = self.enter_package(p));
         sources.check_no_package_clash(self)?;
         if let Some(classes) = self.java_classes.as_mut() {
             classes.sources = sources;
