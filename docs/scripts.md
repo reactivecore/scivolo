@@ -20,7 +20,7 @@ How `scivolo FILE` compiles and caches a script; the short form is in the README
 - The first run compiles the file and prints its warnings on stderr. A file with errors, or with
   a construct, option or directive not supported, ends with the message and exit code 1.
 - `//> using` directives before the code:
-  - `scala 3.9.0` (or `3.9`);
+  - `scala 3.9.0` (or `3.9`, or `3`, which means 3.9); other versions are refused;
   - `option`, `options` and their scala-cli aliases;
   - `dep`, `deps`, `dependency`, `dependencies`, `lib`, `libs`;
   - any other is refused by its name; one after the code is ignored, as scala-cli does.

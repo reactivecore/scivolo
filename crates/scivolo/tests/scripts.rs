@@ -93,6 +93,8 @@ fn scripts_run_or_fail_with_their_errors() {
     let unused = "def one(): Int = 1\n@main def unused(): Unit =\n  one()\n  println(1)\n";
     let refused = "def f = classOf[List[Int]].nope\n";
     let directive = format!("//> using resourceDir res\n{GOOD}");
+    let three = GOOD.replace("using scala 3.9.0", "using scala 3");
+    let old = GOOD.replace("using scala 3.9.0", "using scala 3.3");
     let files = [
         ("good.scala", GOOD),
         ("bad.scala", BAD),
@@ -101,6 +103,8 @@ fn scripts_run_or_fail_with_their_errors() {
         ("unused.scala", unused),
         ("refused.scala", refused),
         ("directive.scala", &directive),
+        ("three.scala", &three),
+        ("old.scala", &old),
         ("my-script.sc", SCRIPT),
         ("bad.sc", "println(1)\nval n: Int = \"no\"\n"),
         ("refused.sc", "nope.x\n@main def m() = ()\n"),
@@ -114,9 +118,11 @@ fn scripts_run_or_fail_with_their_errors() {
         assert!(r.stderr.contains(error), "{file}: {}", r.stderr);
     };
 
-    let r = scivolo(&dir, "good.scala");
-    assert!(r.out.status.success(), "{}", r.stderr);
-    assert_eq!((r.stdout.as_str(), r.stderr.as_str()), ("hi\n", ""));
+    for file in ["good.scala", "three.scala"] {
+        let r = scivolo(&dir, file);
+        assert!(r.out.status.success(), "{file}: {}", r.stderr);
+        assert_eq!((r.stdout.as_str(), r.stderr.as_str()), ("hi\n", ""), "{file}");
+    }
 
     for _cached in [false, true] {
         let r = scivolo_with(&dir, &[], "my-script.sc", &["x", "y z"]);
@@ -133,6 +139,7 @@ fn scripts_run_or_fail_with_their_errors() {
     fails(&[], "refused.scala", "refused.scala: the typer does not support ");
     fails(&[], "refused.scala", " at 1:");
     fails(&[], "directive.scala", "directive.scala: `//> using resourceDir` is not supported\n");
+    fails(&[], "old.scala", "old.scala: `//> using scala 3.3` is not supported\n");
 
     let r = scivolo(&dir, "warn.scala");
     assert!(r.out.status.success(), "{}", r.stderr);

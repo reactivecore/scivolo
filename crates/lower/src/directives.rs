@@ -57,7 +57,7 @@ pub struct Directives<'t> {
 }
 
 /// The `//> using` directives of `text`, or the first directive the frontend does not
-/// honour: any but options, dependencies and `scala` with version `scala` or 3.9.
+/// honour: any but options, dependencies and `scala` with version `scala`, 3.9 or 3.
 pub fn directives<'t>(text: &'t str, scala: &str) -> Result<Directives<'t>, String> {
     let (mut options, mut deps) = (Vec::new(), Vec::new());
     for line in header(text) {
@@ -65,7 +65,7 @@ pub fn directives<'t>(text: &'t str, scala: &str) -> Result<Directives<'t>, Stri
         let words = words(rest);
         let (key, values) = words.split_first().map_or(("", &[][..]), |(k, v)| (*k, v));
         match key {
-            "scala" if matches!(*values, [v] if v == "3.9" || v == scala) => {}
+            "scala" if matches!(*values, [v] if v == "3" || v == "3.9" || v == scala) => {}
             "scala" => return Err(format!("`//> using scala {}`", values.join(" "))),
             k if OPTIONS.contains(&k) => options.extend(values),
             k if DEPENDENCIES.contains(&k) => deps.extend(values.iter().map(|&v| (key, v))),
@@ -104,14 +104,14 @@ mod tests {
     #[test]
     fn accepts_the_scala_version_options_and_dependency_directives() {
         let none = Directives { options: vec![], deps: vec![] };
-        let ok = "//> using scala 3.9.0\n//> using scala 3.9\n// using dep x\n";
+        let ok = "//> using scala 3.9.0\n//> using scala 3.9\n//> using scala 3\n// using dep x\n";
         assert_eq!(directives(ok, SCALA), Ok(none));
         let options = "//> using options -Werror \"-Wnonunit-statement\"\n//> using option -nowarn\n";
         assert_eq!(
             directives(options, SCALA).unwrap().options,
             ["-Werror", "-Wnonunit-statement", "-nowarn"]
         );
-        for bad in ["scala 3.8.3", "scala 3", "scala 3.9.0 2.13.16"] {
+        for bad in ["scala 3.8.3", "scala 3.3", "scala 2.13", "scala 3.9.0 2.13.16"] {
             let text = format!("//> using {bad}");
             assert_eq!(directives(&text, SCALA), Err(format!("`{text}`")));
         }
