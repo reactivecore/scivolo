@@ -45,7 +45,7 @@ impl Typer<'_> {
                 Ok(f) => f,
                 Err(error) => return error,
             },
-            Err(what) => return self.unsupported(id, what),
+            Err(what) => return self.unapplied((id, fun), f, what, Pt::Fun(proto), fun_ctx),
         };
         if let Some(m) = self.tpd.sym(self.tpd.meth_part(f))
             && let Err(what) = self.untuple_unless_unary(proto, &[m])
