@@ -26,11 +26,12 @@ impl MakeInlineable {
             return;
         }
 
+        let getter = self.rewire(t, lhs, var);
         for c in t.tpd.children(lhs) {
             self.run(t, c);
         }
         self.run(t, rhs);
-        if self.rewire(t, lhs, var).is_some() {
+        if getter.is_some() {
             let span = t.tpd.span(lhs);
             let Some(setter) = self.inline_accessor(t, Access { member: var, setter: true }, span) else {
                 return;
@@ -93,8 +94,7 @@ fn retarget(t: &mut Typer<'_>, r: TNodeId, accessor: SymbolId, span: Span) -> TN
     let host = t.u.symbol(accessor).owner.expect("a member");
     if let T::Select { qualifier, .. } = *t.tpd.tree(r)
         && let widened = t.u.widen(t.tpd.tpe(qualifier))
-        && let Some(c) = t.u.class_symbol(widened)
-        && t.u.derives_from(c, host)
+        && t.u.base_type(widened, host).is_some()
     {
         return t.build().select(qualifier, accessor, span);
     }

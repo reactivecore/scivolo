@@ -68,6 +68,7 @@ impl Typer<'_> {
                     continue;
                 }
                 Tree::PackageDef { pid, stats } => {
+                    self.check_package_clause(pid, ctx.owner);
                     let pkg = self.typed_pid(pid, ctx.owner).and_then(|p| self.tpd.sym(p));
                     if let Some(pkg) = pkg {
                         let level = self.levels.push(Some(ctx.level), Level::Members(pkg));
@@ -159,6 +160,7 @@ impl Typer<'_> {
             flags = flags.and_not(f::PRIVATE_LOCAL);
         }
         self.check_def_name(tree, &text, flags, ctx.owner);
+        self.check_reserved_name(tree, &text, kind, flags, ctx.owner);
         let in_package = self.u.symbol(ctx.owner).kind == Kind::Package;
         if in_package {
             self.unenter_classpath_members(ctx.owner, &text);

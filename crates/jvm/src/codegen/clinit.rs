@@ -25,12 +25,22 @@ pub struct StaticInit {
     /// The class's constructor, whose line the code starts at unless an object's constructor has
     /// statements, which start it at the first one's.
     pub constr: Option<TNodeId>,
-    /// The definition of an object written in the source, at whose name the code starts if its
-    /// constructor starts with it, as that of an empty body does.
+    /// The definition of an object written in the source, whose code starts at the end of its
+    /// constructor and parents unless its constructor has statements.
     pub class_def: Option<TNodeId>,
 }
 
 impl Gen<'_, '_> {
+    /// The end of the constructor, parents and self of class definition `td`, if any has a span:
+    /// where dotty's `<clinit>` of an object, put after them in its template, gets its span.
+    fn template_head_end(&self, td: TNodeId) -> Option<u32> {
+        let t = self.l.tpd.class_template(td)?;
+        let mut heads = vec![t.constr];
+        heads.extend(self.l.tpd.items(t.parents));
+        heads.extend(t.self_);
+        heads.iter().map(|&h| self.l.tpd.span(h)).filter(|s| s.exists()).map(|s| s.end()).max()
+    }
+
     /// The `<clinit>` of class `class` running `init`, if it runs anything; private where dotty
     /// takes `MoveStatics`'s.
     pub fn gen_clinit(&mut self, cf: &mut ClassFile, class: &str, init: &StaticInit) -> Result<()> {
@@ -43,12 +53,8 @@ impl Gen<'_, '_> {
             init.stats.iter().map(|&t| self.l.tpd.span(t)).filter(|s| s.exists()).map(|s| s.start()).min();
         match (first_stat, init.constr) {
             (Some(at), _) if init.module.is_some() => b.code.line(self.line_at(at)),
-            (_, Some(constr))
-                if let Some(def) = init
-                    .class_def
-                    .filter(|&d| self.l.tpd.span(d).start() == self.l.tpd.span(constr).start()) =>
-            {
-                self.line(&mut b, def)
+            _ if let Some(end) = init.class_def.and_then(|d| self.template_head_end(d)) => {
+                b.code.line(self.line_at(end))
             }
             (_, Some(constr)) => self.line(&mut b, constr),
             _ => {}

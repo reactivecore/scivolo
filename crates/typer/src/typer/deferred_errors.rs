@@ -41,8 +41,9 @@ impl Typer<'_> {
     }
 
     /// Runs the `PostTyper` checks on `typed`, the code of `typeChecks`, if no error was reported
-    /// from diagnostic `reported` on: its variances and applied types, and the errors noted since
-    /// `noted`; then reports the `RefChecks` errors noted since `noted` if none was reported.
+    /// from diagnostic `reported` on: its variances, applied types and `PolyFunction` types, and
+    /// the errors noted since `noted`; then reports the `RefChecks` errors noted since `noted` if
+    /// none was reported.
     pub fn report_deferred_errors_since(&mut self, typed: TNodeId, noted: DeferredMarks, reported: usize) {
         let post_typer: Vec<_> = self.post_typer_errors.drain(noted.post_typer..).collect();
         let ref_checks: Vec<_> = self.refchecks_errors.drain(noted.ref_checks..).collect();
@@ -51,6 +52,7 @@ impl Typer<'_> {
         }
         self.check_variances(typed);
         self.check_applied_types(typed);
+        self.check_poly_function_types(typed);
         for (at, msg) in post_typer {
             self.error_at(at, msg);
         }

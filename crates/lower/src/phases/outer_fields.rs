@@ -88,10 +88,14 @@ pub fn rewrite(l: &mut Lower, td: TNodeId, class: SymbolId) -> Result<()> {
     let Some(field) = l.outers[&class].0 else { return Ok(()) };
     let at = accessor_span(l, td);
     let mut stats = stats;
-    stats.push(field_def(l, field, Span::at(l.tpd.span(td).point())));
+    let trait_accessor =
+        |s: &TNodeId| l.tpd.sym(*s).and_then(|s| l.unexpanded.get(&s)).is_some_and(|n| n == nme::OUTER);
+    let index = stats.iter().position(trait_accessor).unwrap_or(stats.len());
+    let mut own = vec![field_def(l, field, Span::at(l.tpd.span(td).point()))];
     if with_accessor {
-        stats.push(accessor(l, class, field, at));
+        own.push(accessor(l, class, field, at));
     }
+    stats.splice(index..index, own);
     let body = l.tpd.list(&stats);
     l.tpd.get_mut(template).tree = Tree::Template { constr, parents, self_, body };
     Ok(())

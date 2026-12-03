@@ -145,10 +145,13 @@ impl Typer<'_> {
         Ok(())
     }
 
-    /// Whether `sym` is a member of `prefix`, as `Tree` of `tpd` for its parent's self type.
+    /// Whether `sym` or a member overriding it is a member of `prefix`, as `Tree` of `tpd` for its
+    /// parent's self type or `ThisType` of `Input` overriding that of a self type `Transput`.
     fn is_member_of(&mut self, sym: SymbolId, prefix: TypeId) -> bool {
         let name = self.u.symbol(sym).name.clone();
-        self.type_members(prefix, &name).contains(&sym)
+        let Some(owner) = self.u.symbol(sym).owner else { return false };
+        let members = self.type_members(prefix, &name);
+        members.iter().any(|&m| self.u.symbol(m).owner.is_some_and(|o| self.u.derives_from(o, owner)))
     }
 
     /// The type parameter `name` of class `cls` with a given self type whose members named `name`

@@ -5,7 +5,8 @@
 //! dotty's `LazyVals` (`transformMemberDefThreadSafeNew`, `transformStats`): each lazy value of a
 //! class becomes a volatile field, an accessor reading it and a `$lzyINIT` method computing it under
 //! compare-and-set of the field (through a `VarHandle` on the JVM, Scala Native's `LazyVals.objCAS`
-//! otherwise); those `Mixin` adds come after the class's own.
+//! otherwise); those `Mixin` adds come after the class's own. The `VarHandle`s come first in the
+//! class body, after the fields of the values a local class captures.
 
 mod accessor;
 mod thread_unsafe;
@@ -131,8 +132,11 @@ pub fn transform(
     mixed_in_handles.extend(handles);
     var_handles::position(l, template, &mixed_in_handles);
     let inits: Vec<TNodeId> = mixed_in_handles.iter().map(|h| h.init).collect();
-    let mut members: Vec<TNodeId> = mixed_in_handles.iter().map(|h| h.def).collect();
-    members.extend(stats);
+    let proxy = |s: &TNodeId| l.tpd.sym(*s).is_some_and(|f| l.proxies.iter().any(|&(p, _)| p == f));
+    let proxies = stats.iter().take_while(|s| proxy(s)).count();
+    let mut members: Vec<TNodeId> = stats[..proxies].to_vec();
+    members.extend(mixed_in_handles.iter().map(|h| h.def));
+    members.extend(&stats[proxies..]);
     var_handles::initialize_first(l, class, &inits, &mut members);
     let body = l.tpd.list(&members);
     l.tpd.get_mut(template).tree = Tree::Template { constr, parents, self_, body };

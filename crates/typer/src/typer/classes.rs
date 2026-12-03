@@ -114,6 +114,7 @@ impl Typer<'_> {
         if let Some(what) = self.java_enum_problem(cls, &parents, self.ast.span(id)) {
             return self.unsupported(id, what);
         }
+        self.check_function_parents(cls, &parents, name_span);
         self.check_trait_inits(cls, &parents, name_span);
         self.check_parent_prefixes(cls, &parents);
         self.check_parent_param_refs(cls, &parents);
@@ -144,6 +145,7 @@ impl Typer<'_> {
         self.check_base_types(cls, name_span);
         self.check_parameterized_traits(cls, name_span);
         self.check_case_class_inheritance(cls, name_span);
+        self.check_companion_name_clashes(cls, name_span);
         self.report_cyclic_base_type(name_span);
         let parents = self.tpd.list(&parents);
         let body = self.tpd.list(&body);

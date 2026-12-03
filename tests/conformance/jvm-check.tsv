@@ -5,6 +5,7 @@ jvm/aliasimplements	same
 jvm/aliasparents	scalac failed		compiles against its lib
 jvm/aliasshadowedproxies	same		
 jvm/ambiguousextensions	same		
+jvm/andqualaccessors	same		
 jvm/annotatedequality	same		
 jvm/annotatedextractorargs	same		
 jvm/annotatedmemberargs	same		
@@ -14,7 +15,7 @@ jvm/anonparentargs	same
 jvm/anykindclassargs	same		
 jvm/arith	same		
 jvm/arityviews	same		
-jvm/attributes	differ	Counting.class	#625
+jvm/attributes	same		
 jvm/bareuniversals	same		
 jvm/basetypes	scalac failed		several programs
 jvm/blockargviews	same		
@@ -41,12 +42,12 @@ jvm/contextfunctiontags	same
 jvm/contextnamedargs	same		
 jvm/contextxxl	differ	B.class	upstream bug 18 (case 3)
 jvm/ctorlambdacaptures	same		
-jvm/ctorlambdaclasses	differ	Ev.class	#625
+jvm/ctorlambdaclasses	differ	Ev.class	#645
 jvm/ctorlocalclasses	same		
 jvm/deadoperands	same		
 jvm/enumcaseoverload	same		
 jvm/enumcaseproxies	same		
-jvm/enumcompanionanon	differ	E.class	#625
+jvm/enumcompanionanon	same		
 jvm/erasedcontexts	same		
 jvm/etaqualifiers	same		
 jvm/explicitnulls	same		
@@ -80,7 +81,7 @@ jvm/inlinematchalias	same
 jvm/inlinemirrors	differ	Inlinemirrors$$anon$1.class Inlinemirrors$$anon$2.class Inlinemirrors$$anon$3.class Inlinemirrors$$anon$4.class	upstream bug 9 (case 3)
 jvm/inlineprivateparams	same		
 jvm/inlinevals	same		
-jvm/inlinevarargaccessors	differ	inlinevarargaccessors.class	#625
+jvm/inlinevarargaccessors	same		
 jvm/inscopeextensionfallback	same		
 jvm/invariantintersection	same		
 jvm/javaannotations	same		
@@ -120,7 +121,7 @@ jvm/lazyprefixes	same
 jvm/lazyvals	same		
 jvm/legacymatchvars	same		
 jvm/liftedanonouter	same		
-jvm/liftedeta	differ	S.class liftedeta$package.class	#625
+jvm/liftedeta	same		
 jvm/linkage	scalac failed		several programs
 jvm/localclassnames	same		
 jvm/localctors	same		
@@ -134,11 +135,11 @@ jvm/matches	same
 jvm/matchresults	same		
 jvm/maxinlines	same		
 jvm/memberarrays	same		
-jvm/namedarrayspread	differ	Test$.class Test.class	upstream bug 25 (case 3); #625
-jvm/namedshapes	differ	Closure.class	#625
+jvm/namedarrayspread	differ	Test$.class	upstream bug 25 (case 3)
+jvm/namedshapes	same		
 jvm/namedthendefault	same		
 jvm/namedtupleinit	same		
-jvm/namedvarargs	differ	Namedvarargs.class	#625
+jvm/namedvarargs	same		
 jvm/nestedanonouter	same		
 jvm/nestedmismatchviews	scalac failed		dotty rejects it, upstream bug (case 3)
 jvm/nestednumbereq	same		
@@ -150,14 +151,14 @@ jvm/nextclauseoverloads	same
 jvm/notgivenfunctions	same		
 jvm/nullsingletoncasts	same		
 jvm/objects	same		
-jvm/outertypetests	differ	OuterTypeTestsOuter$L$1.class	#605
+jvm/outertypetests	same		
 jvm/overloadvalueapplies	same		
 jvm/overriddenbounds	scalac failed		compiles against its lib
 jvm/packagedtypecheckerrors	same		
 jvm/packageobjectviews	same		
 jvm/parentrefinements	same		
 jvm/partialapply	same		
-jvm/patterntypecases	differ	PtcSuccess.class	#625
+jvm/patterntypecases	same		
 jvm/pkginit	same		
 jvm/polyusingoverloads	same		
 jvm/prefixaliases	same		
@@ -174,13 +175,14 @@ jvm/sambridgesgeneric	same
 jvm/samerunmacro	skipped		not only Scala sources of one run (its own Java, class or resource files)
 jvm/scala2	skipped		not only Scala sources of one run (its own Java, class or resource files)
 jvm/selectableblock	same		
+jvm/selftypeinline	same		
 jvm/selftypemembers	same		
 jvm/selftypeoverrides	scalac failed		compiles against its lib
 jvm/selftypeproxies	same		
 jvm/selftypeviews	same		
 jvm/shadowedcaseclass	same		
-jvm/shapelessgeneric	differ	MixedCCNonCCNested$.class O.class shapelessgeneric$package$T$3$.class	#607; #605; #625
-jvm/showingdefaults	differ	showingdefaults$package.class	#625
+jvm/shapelessgeneric	differ	MixedCCNonCCNested$.class	#607
+jvm/showingdefaults	same		
 jvm/shownargs	same		
 jvm/shownsettings	same		
 jvm/sigpoly	same		
@@ -216,13 +218,13 @@ jvm/typechecksnotgiven	differ	opaques$NoScope$.class	#607
 jvm/unionargresults	scalac failed		dotty crashes, upstream bug (case 3)
 jvm/unionclauses	same		
 jvm/unitaliases	scalac failed		compiles against its lib
-jvm/units	differ	Major.class	#625
+jvm/units	same		
 jvm/universalcycleparents	same		
 jvm/unstableinlineprefix	same		
 jvm/usingsetters	same		
-jvm/valextractor	differ	Typ.class	#625
-jvm/valthistype	differ	Period.class valthistype$package$.class	#607; #625
-jvm/valtrystash	differ	Addr.class	#625
+jvm/valextractor	same		
+jvm/valthistype	differ	valthistype$package$.class	#607
+jvm/valtrystash	same		
 jvm/valueclassbranches	same		
 jvm/valueclassctors	same		
 jvm/valueclasstry	scalac failed		dotty crashes, upstream bug (case 3)
@@ -239,7 +241,7 @@ jvm/withoutnativelib	same
 programs/Er26erased	same		
 programs/Jl30calls	differ	Runner$.class	#607
 programs/Lh24givens	same		
-programs/Lw24accessors	differ	Lw24Box.class	#605
+programs/Lw24accessors	same		
 programs/Lw24ctxbridges	same		
 programs/Lw24generic	same		
 programs/Lw24lazybyname	same		
@@ -277,26 +279,26 @@ programs/Nt24namedtargs	same
 programs/Nt24polyusing	same		
 programs/Nt24projarg	same		
 programs/Nt24xxlcons	same		
-programs/R34libinner	differ	R34Tab.class	#625
+programs/R34libinner	same		
 programs/R34nestedinline	same		
 programs/R34valwild	same		
 programs/TBinlinelocal	same		
-programs/TBouterthis	differ	S2.class	#606
+programs/TBouterthis	same		
 programs/TDanonnested	same		
 programs/TDcontextbridge	same		
 programs/TDextshared	same		
 programs/TDsupercapture	same		
-programs/TDtraitlocals	differ	TDtraitlocals$C1$1.class TDtraitlocals$T1$1$C2.class	#605
+programs/TDtraitlocals	same		
 programs/Tc26matches	same		
-programs/Ti26implicits	differ	ListFragable.class	#605
+programs/Ti26implicits	same		
 programs/abstractpatterns	same		
 programs/abstractvals	same		
 programs/aliasextractors	same		
 programs/andarray	same		
 programs/andrefined	same		
 programs/anonlocalobj	same		
-programs/apps	differ	apps.class	#625
-programs/argclauses	differ	argclauses$package.class	#625
+programs/apps	same		
+programs/argclauses	same		
 programs/arith	same		
 programs/arrays	same		
 programs/arrows	same		
@@ -323,14 +325,14 @@ programs/closuretypes	differ	java/closuretypes/Exec$Both.class	classes in a pack
 programs/closureviews	same		
 programs/codeof	same		
 programs/companionprivates	same		
-programs/compilerconstructs	differ	Mode.class	#625
+programs/compilerconstructs	same		
 programs/constfinals	same		
 programs/contextfunctions	same		
 programs/continuations	scalac failed		imports scala.scalanative; dotty rejects it (E008)
 programs/control	same		
 programs/cpu	same		
 programs/ctorlambdas	same		
-programs/ctornames	differ	ctornames.class	#625
+programs/ctornames	same		
 programs/curried	same		
 programs/defshapes	same		
 programs/dependentconversion	same		
@@ -345,10 +347,10 @@ programs/enums	same
 programs/erasedjoins	same		
 programs/erasedshapes	same		
 programs/evidence	same		
-programs/exports	differ	Facade$.class Facade.class	export forwarder order (case 1); #625
+programs/exports	differ	Facade$.class	export forwarder order (case 1)
 programs/exprforms	same		
 programs/exprforms2	same		
-programs/extensionfallback	differ	extensionfallback.class	#625
+programs/extensionfallback	same		
 programs/extensionviews	same		
 programs/externs	scalac failed		imports scala.scalanative; dotty rejects it (E008)
 programs/extlambda	same		
@@ -358,7 +360,7 @@ programs/fieldlambdas	same
 programs/fieldvarhandles	same		
 programs/formats	same		
 programs/forwardaliases	same		
-programs/functionsxxl	differ	functionsxxl$.class	#606
+programs/functionsxxl	same		
 programs/gadtviewmember	same		
 programs/gcstress	same		
 programs/genericarrays	same		
@@ -376,21 +378,21 @@ programs/hkoverrides	same
 programs/iarrays	same		
 programs/implicitchoice	differ	Merges$HCons.class	#641
 programs/implicitthis	scalac failed		imports scala.scalanative; dotty rejects it (E008)
-programs/implicitviews	differ	Views.class	#625
+programs/implicitviews	same		
 programs/impurescrutinee	same		
-programs/inheritedresult	differ	Factors$.class	#605
+programs/inheritedresult	same		
 programs/inlinebynames	scalac failed		imports scala.scalanative; dotty rejects it (E008)
 programs/inlinedformaps	same		
 programs/inlineextractors	same		
-programs/inlinegivens	differ	Show$given_Show_List.class	#605
+programs/inlinegivens	same		
 programs/inlineimports	same		
 programs/inlinemembers	same		
 programs/inlineproxies	scalac failed		imports scala.scalanative; dotty rejects it (E008)
-programs/inlining	differ	Transparent.class	#625
+programs/inlining	same		
 programs/innerclasses	same		
 programs/innerclasses2	same		
 programs/innerctors	same		
-programs/innertraits	differ	Box$First$.class Box$Holder$Inside.class Box$HolderImpl.class Box$Hush.class Box$Item.class Box$LoudImpl.class Box$Muted.class Box$Tagged.class Shelf$Top$.class	#605
+programs/innertraits	same		
 programs/integertype	same		
 programs/interp	same		
 programs/interpsplices	same		
@@ -411,7 +413,7 @@ programs/lazycaptures	same
 programs/lazyouternames	same		
 programs/lazyvals	same		
 programs/legacymatchtypes	same		
-programs/librarytraits	differ	Numbers.class	#625
+programs/librarytraits	same		
 programs/liftadapted	same		
 programs/liftedanonouter	same		
 programs/liftorder	same		
@@ -419,23 +421,23 @@ programs/liftouterthis	same
 programs/linktime	scalac failed		imports scala.scalanative; dotty rejects it (E008)
 programs/listliterals	same		
 programs/literals	same		
-programs/localcaptures	differ	localcaptures$Bar$4$.class localcaptures$Bar$4$A$.class	#605
+programs/localcaptures	same		
 programs/localclasses	same		
 programs/localclasses2	differ	Named$.class	#607
 programs/localclassmirrors	same		
 programs/localclassnames	same		
-programs/localcompanionlazy	differ	localcompanionlazy$S$3$.class localcompanionlazy$T$3$.class	#605
+programs/localcompanionlazy	same		
 programs/localctors	same		
 programs/localdefaults	same		
 programs/localdefs	same		
 programs/localgenerics	same		
 programs/localinline	same		
 programs/locallazy	same		
-programs/locallazyobjects	differ	locallazyobjects$C$1.class locallazyobjects$L$2$.class locallazyobjects$Outer$2$.class locallazyobjects$R$2$.class locallazyobjects$T$2$.class	#605
-programs/locallifts	differ	locallifts$C1$3.class locallifts$C2$2.class locallifts$C2$3.class locallifts$T1$2$C2$4.class locallifts$T1$2$C3$1.class	#605
+programs/locallazyobjects	same		
+programs/locallifts	same		
 programs/localobjectlazy	same		
 programs/localobjects	same		
-programs/localtraits	differ	Board$Square$1.class Shapes$Both$1.class Shapes$Crate$1.class Shapes$Plus$1.class Shapes$Ticks$1.class	#605
+programs/localtraits	same		
 programs/loops	same		
 programs/lowerfixes	same		
 programs/lowerfixes2	same		
@@ -449,17 +451,17 @@ programs/metaannots	same
 programs/methodvalues	same		
 programs/mirrorproxies	same		
 programs/mirrors	same		
-programs/mixinlazyfence	differ	mixinlazyfence.class	#625
+programs/mixinlazyfence	same		
 programs/mixins	same		
 programs/moderate	same		
 programs/modulewait	same		
-programs/namedargs	differ	O.class P.class	#625
+programs/namedargs	same		
 programs/namedpatterns	same		
 programs/namedpfpatterns	same		
 programs/namedtupleops	same		
-programs/namedtuples	differ	namedtuples$package$.class namedtuples$package.class	#607; #625
+programs/namedtuples	differ	namedtuples$package$.class namedtuples$package.class	#607; #645
 programs/nameorder	same		
-programs/narrowedthis	differ	narrowedthis$$anon$3$$anon$4.class	#605
+programs/narrowedthis	same		
 programs/nativeannotations	scalac failed		imports scala.scalanative; dotty rejects it (E008)
 programs/negzeroarrays	same		
 programs/nested	same		
@@ -469,7 +471,7 @@ programs/nestedmirrors	same
 programs/nestedobjects	same		
 programs/nestedobjlambda	same		
 programs/notgiveninner	same		
-programs/nothingunionbounds	differ	Sub.class	#605
+programs/nothingunionbounds	same		
 programs/nullcasts	same		
 programs/nullobjectunbox	same		
 programs/nullrecv	same		
@@ -481,15 +483,15 @@ programs/opaquealiases	same
 programs/opaqueinlines	same		
 programs/opaquematch	same		
 programs/opaques	same		
-programs/outerclasses	differ	Test$T$1.class	#605
+programs/outerclasses	same		
 programs/outerlambdas	same		
 programs/outerparams	same		
 programs/outerpatterns	same		
 programs/outerthis	same		
-programs/outertypetests	differ	OuterTypeTestsOuter$L$1.class	#605
+programs/outertypetests	same		
 programs/outervarassign	same		
 programs/overflow	scalac failed		imports scala.scalanative; dotty rejects it (E008)
-programs/overloadrefs	differ	Refs.class	#625
+programs/overloadrefs	same		
 programs/overrides	same		
 programs/packagedenums	same		
 programs/packageobjects	same		
@@ -497,7 +499,7 @@ programs/parameterless	same
 programs/paramforwarding	same		
 programs/parentargscope	same		
 programs/partialfuns	same		
-programs/passingaccessors	differ	Holder.class	#625
+programs/passingaccessors	same		
 programs/pkglazyval	same		
 programs/polyctors	same		
 programs/polyfunctions	same		
@@ -506,16 +508,16 @@ programs/positionsscopes	scalac failed		imports scala.scalanative; dotty rejects
 programs/primitivecasts	differ	primitivecasts$package$.class	#607
 programs/privategetters	same		
 programs/privatemembers	same		
-programs/privatetraits	differ	Solo.class	#625
+programs/privatetraits	same		
 programs/projectionthis	same		
 programs/protectedaccess	same		
-programs/protectedpackages	differ	b/O.class	#625
+programs/protectedpackages	same		
 programs/protectedpaths	same		
 programs/ptrassign	scalac failed		imports scala.scalanative; dotty rejects it (E008)
 programs/qualifiedaccess	same		
 programs/quotecaptures	same		
 programs/quotecaptures2	same		
-programs/quotecc	differ	SomeLift.class	#605
+programs/quotecc	same		
 programs/quoteholes	same		
 programs/quotelambdas	same		
 programs/quotemembers	same		
@@ -543,11 +545,11 @@ programs/selftypes	same
 programs/seqpatterns	same		
 programs/setterassign	same		
 programs/shapedextension	same		
-programs/shapelessgeneric	differ	MixedCCNonCCNested$.class O.class shapelessgeneric$package$T$3$.class	#607; #605; #625
+programs/shapelessgeneric	differ	MixedCCNonCCNested$.class	#607
 programs/sharedlifts	same		
 programs/singletonarrays	same		
 programs/skolemparams	same		
-programs/smallgroups	differ	G.class	#625
+programs/smallgroups	same		
 programs/specialized	same		
 programs/staleslots	same		
 programs/staticinit	same		
@@ -560,7 +562,7 @@ programs/structural	same
 programs/subcases	same		
 programs/subpatterns	same		
 programs/superargs	same		
-programs/superargs2	differ	Crash$.class	#606
+programs/superargs2	same		
 programs/supercalls	same		
 programs/superpoly	same		
 programs/supertraits	same		
@@ -568,14 +570,14 @@ programs/tailcaptures	same
 programs/tailrec	same		
 programs/threads	same		
 programs/throws	same		
-programs/topexports	differ	Impl.class topexports$package.class	#625
+programs/topexports	same		
 programs/traces	same		
 programs/trackedparams	differ	SetFunctor.class	#641
 programs/traitbridges	same		
 programs/traitorder	same		
-programs/traitparams	differ	traitparams$package$LC$1.class	#605
+programs/traitparams	same		
 programs/traitpatterns	same		
-programs/traitvals	differ	G.class	#625
+programs/traitvals	same		
 programs/tryfinally	same		
 programs/tupleops	same		
 programs/tuplespec	same		
@@ -600,10 +602,10 @@ programs/usercopy	same
 programs/usermirrors	same		
 programs/usingextractors	same		
 programs/valuebranches	same		
-programs/valueclasses	differ	Cents.class Name.class	#605; #625
+programs/valueclasses	same		
 programs/valuelambdas	same		
 programs/valueornothing	same		
-programs/valuepatterns	differ	Cents.class	#625
+programs/valuepatterns	same		
 programs/varargs	same		
 programs/varargsforwarders	same		
 programs/viewapply	same		

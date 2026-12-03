@@ -39,7 +39,12 @@ fn typed(text: &str) -> Option<Result<(), Fallback>> {
 }
 
 /// Types `text` alone with `units`; none without the library.
-fn typed_by(text: &str, mut units: Units) -> Option<Result<(), Fallback>> {
+fn typed_by(text: &str, units: Units) -> Option<Result<(), Fallback>> {
+    Some(typed_unit(text, units)?.map(|_| ()))
+}
+
+/// Types `text` alone with `units` into its typed unit; none without the library.
+fn typed_unit(text: &str, mut units: Units) -> Option<Result<typer::Typed, Fallback>> {
     let mut u = universe()?;
     let u = &mut u;
     let source = SourceFile::new("main.scala", text);
@@ -49,8 +54,7 @@ fn typed_by(text: &str, mut units: Units) -> Option<Result<(), Fallback>> {
     let cfg = p.s.cfg;
     let root = Desugar::new(&mut p.ast, p.s.names, &mut p.s.diags, &mut p.fresh, &source, cfg).unit(root);
     assert!(!p.s.diags.has_errors(), "syntax errors in {text}");
-    let typed = units.type_unit(u, &mut p.ast, (p.s.names, &mut p.fresh), (root, cfg), None);
-    Some(typed.map(|_| ()))
+    Some(units.type_unit(u, &mut p.ast, (p.s.names, &mut p.fresh), (root, cfg), None))
 }
 
 /// Checks that each of `rejected`, a program and a part of its error, fails with that error and
@@ -2369,6 +2373,21 @@ fn closures_of_written_parameter_types_that_do_not_conform_are_e007_errors() {
 }
 
 #[test]
+fn closures_against_a_function_type_refined_by_another_member_are_e007_errors_on_the_body() {
+    let text = "object Foo {\n  val f0: Function0[Int]{ def foo(): Int } = () => 42\n}\n";
+    let Some(Err(Fallback::Errors(d))) = typed(text) else {
+        assert!(universe().is_none(), "no errors for {text}");
+        return;
+    };
+    let [first] = d.unique()[..] else { panic!("one error for {text}") };
+    assert_eq!(first.id.map(|id| id.code), Some(7));
+    assert_eq!(first.offset, Some(text.find("42").expect("the body") as u32));
+    assert_eq!(outcome(text), Err("Found:    (42 : Int)\nRequired: R".to_owned()));
+    let nothing = text.replace("42", "???");
+    assert_eq!(outcome(&nothing), Err("Found:    () => R\nRequired: (() => Int){def foo(): Int}".to_owned()));
+}
+
+#[test]
 fn mismatches_showing_values_or_objects_dotty_prints_otherwise_are_refused() {
     let refused = "unsupported adaptation";
     check(
@@ -2933,4 +2952,163 @@ fn illegal_paths_and_sam_types() {
     let rejected: Vec<(&str, &str)> = rejected.iter().map(|(t, e)| (t.as_str(), *e)).collect();
     let accepted: Vec<&str> = accepted.iter().map(String::as_str).collect();
     check(&rejected, &accepted);
+}
+
+/// The lines and codes of the errors of typing `text` alone, those dotty reports in erasure
+/// included; none without the library.
+fn error_lines(text: &str) -> Option<Vec<(usize, u16)>> {
+    let diags = match typed_unit(text, Units::errors_first())? {
+        Ok(typed) => typed.diags,
+        Err(Fallback::Errors(d)) => d,
+        Err(Fallback::Unsupported { what, .. }) => panic!("unsupported {what} in {text}"),
+    };
+    let errors = diags.items.iter().filter(|d| d.level == syntax::diag::Level::Error);
+    let line = |d: &syntax::diag::Diagnostic| text[..d.start as usize].matches('\n').count() + 1;
+    Some(errors.map(|d| (line(d), d.id.map_or(0, |id| id.code))).collect())
+}
+
+/// Cases whose type test no value of the selector's type can pass are E030 errors, at the line
+/// of the case; tests of traits, unions and primitives a reference may box pass, as do tests in
+/// inline methods.
+#[test]
+fn type_tests_of_unrelated_classes_are_unreachable_case_errors() {
+    let rejected = [
+        "object T:\n  None match\n    case Some(0) => 1\n",
+        "def f(x: Option[Int]) = x match\n  case Some(_: Double) => 1\n  case None => 2\n",
+        "class A\nclass B\ndef f(x: A) = x match\n  case x: B => 1\n  case _ => 2\n",
+        "case class A(a: Int)\ncase class B(b: Int)\ncase class C(c: Int)\ndef f(x: A | B) = x match\n  \
+         case A(_) => 1\n  case C(_) => 2\n",
+        "def f = (1, 2) match\n  case (1, x, 3) => x\n",
+        "def f = (0: Short) match\n  case x: Int => 1\n  case _ => 2\n",
+        "def f = try ??? catch\n  case e: Int => 1\n",
+        "def f(x: 1 | 2) = x match\n  case _: Long => 1\n  case _ => 2\n",
+    ];
+    for text in rejected {
+        let Some(errors) = error_lines(text) else { return };
+        let last = text.trim_end().lines().count();
+        let case = if text.contains("case _") || text.contains("case None") { last - 1 } else { last };
+        assert_eq!(errors, [(case, 30)], "{text}");
+    }
+    let accepted = [
+        "trait T\nclass K\ndef f(x: T) = x match\n  case _: K => 1\n  case _ => 0\n",
+        "def f(x: Any) = x match\n  case _: Int => 1\n  case _ => 0\n",
+        "def f(x: Int) = x match\n  case _: String => 1\n  case _ => 0\n",
+        "trait T\nclass K\nfinal class F\ndef f(x: K) = x match\n  case _: (F | T) => 1\n  case _ => 0\n",
+        "def f(x: java.lang.Integer) = x match\n  case _: Int => 1\n  case _ => 0\n",
+        "final class F\ndef f(x: Null) = x match\n  case _: F => 1\n  case _ => 0\n",
+        "class K\ndef f(x: K) = x match\n  case _: java.io.Serializable => 1\n  case _ => 0\n",
+        "class K\nclass L\ninline def f(x: K) = x match\n  case _: L => 1\n  case _ => 0\n\
+         inline def h = None match\n  case Some(0) => 1\n  case _ => 0\ndef g = f(new K) + h\n",
+    ];
+    for text in accepted {
+        assert_eq!(error_lines(text), Some(Vec::new()), "{text}");
+    }
+}
+
+/// The unreachable-case error of a typed pattern that binds in parentheses, as a bind `k @` or
+/// as a variable `m: B`, is at the outermost bind.
+#[test]
+fn unreachable_case_errors_are_at_the_outermost_bind() {
+    for pattern in ["k @ (b @ (_: B))", "k @ (b @ (m: B))", "k @ (m: B)"] {
+        let text = format!("class A\nclass B\ndef f(x: A) = x match\n  case {pattern} => 1\n  case _ => 2\n");
+        let Some(typed) = typed_unit(&text, Units::errors_first()) else { return };
+        let diags = match typed {
+            Ok(typed) => typed.diags,
+            Err(Fallback::Errors(d)) => d,
+            Err(Fallback::Unsupported { what, .. }) => panic!("unsupported {what} in {text}"),
+        };
+        let errors = diags.items.iter().filter(|d| d.level == syntax::diag::Level::Error);
+        let starts: Vec<u32> = errors.map(|d| d.start).collect();
+        assert_eq!(starts, [text.find("k @").unwrap() as u32], "{text}");
+    }
+}
+
+#[test]
+fn poly_function_uses_and_context_function_parents() {
+    let reserved = "`PolyFunction` marker trait is reserved for compiler generated refinements";
+    let must_refine = "PolyFunction subtypes must refine the apply method";
+    let rejected = [
+        ("val p: PolyFunction = [A] => (xs: List[A]) => xs.headOption\n", must_refine),
+        ("def f(a: Option[PolyFunction]) = ()\n", must_refine),
+        ("def f: PolyFunction {} = ???\n", must_refine),
+        (
+            "def f: PolyFunction { def foo(x: Int): Int } = ???\n",
+            "PolyFunction only supports apply method refinements",
+        ),
+        (
+            "def f: PolyFunction { def apply: Int } = ???\n",
+            "Implementation restriction: PolyFunction apply must have",
+        ),
+        ("val f = new PolyFunction { def apply(x: Int): Int = x }\n", reserved),
+        ("trait P extends PolyFunction\nclass C extends P\n", reserved),
+        ("trait F extends (Int ?=> Unit)\n", "trait F cannot extend a context function class"),
+    ];
+    let accepted = [
+        "val p: [A] => List[A] => Option[A] = [A] => (xs: List[A]) => xs.headOption\n",
+        "def f: PolyFunction { def apply[A](x: A): A } = [A] => (x: A) => x\n",
+        "val f: Int ?=> Int = summon[Int]\n",
+        "trait F extends (Int => Unit)\n",
+    ];
+    check(&rejected, &accepted);
+}
+
+#[test]
+fn context_function_parent_error_at_the_class_name() {
+    let Some(typed) = typed("object O:\n  trait F extends (Int ?=> Unit)\n") else { return };
+    let Err(Fallback::Errors(d)) = typed else { panic!("no type errors") };
+    let spans: Vec<_> = d.unique().iter().map(|d| (d.start, d.end)).collect();
+    assert_eq!(spans, [(18, 18)]);
+}
+
+#[test]
+fn redefined_core_classes_of_package_scala_are_e149_errors() {
+    check(
+        &[
+            ("package scala\nobject Null\n", "illegal redefinition of standard object Null"),
+            ("package scala\nsealed trait Null\n", "illegal redefinition of standard class Null"),
+        ],
+        &["package p\nobject Null\nclass Any\n", "package scala\ndef Nothing = 1\n"],
+    );
+}
+
+#[test]
+fn packages_named_like_a_type_of_their_owner_are_e033_errors() {
+    check(
+        &[(
+            "package foo {\n  trait id\n}\npackage foo {\n  package id {\n    class Bar\n  }\n}\n",
+            "Trying to define package with same name as trait id",
+        )],
+        &[
+            "package foo {\n  trait id\n}\npackage foo {\n  package id2 {\n    class Bar\n  }\n}\n",
+            "class id\npackage id {\n  class Z\n}\n",
+        ],
+    );
+}
+
+#[test]
+fn member_classes_of_a_class_and_its_companion_with_one_name_are_e096_errors() {
+    check(
+        &[
+            (
+                "object Test {\n  object Foo\n}\nclass Test {\n  class Foo\n}\n",
+                "Name clash: both class Test and",
+            ),
+            (
+                "object Test {\n  class Foo\n}\nclass Test {\n  object Foo\n}\n",
+                "its companion object defines Foo",
+            ),
+        ],
+        &["object Test {\n  object Foo\n}\nclass Test {\n  class Bar\n}\n"],
+    );
+}
+
+#[test]
+fn main_proxies_named_like_an_object_without_companion_class_are_errors() {
+    check(
+        &[(
+            "object foo {\n  @main def foo(x: Int) = ()\n}\n",
+            "foo and foo produce classes that overwrite one another",
+        )],
+        &["object bar {\n  @main def foo(x: Int) = ()\n}\n"],
+    );
 }

@@ -3,13 +3,14 @@
 //! The methods of a top-level object that get static forwarders (dotty's `addForwarders`).
 
 use super::descriptors::method_descriptor;
+use super::forwarder_order::compare;
 use super::{Gen, method_name};
 use names::name_kinds;
 use std::collections::{HashMap, HashSet};
 use tasty::tags::{
     FIELDaccessor, INLINE, MACRO, PRIVATE, PRIVATEqualified, PROTECTED, PROTECTEDqualified, STATIC,
 };
-use tasty::{Kind, PRIMITIVE_VALUE_CLASSES, SymbolId};
+use tasty::{Kind, SymbolId};
 
 /// A method of an object that gets a static forwarder.
 pub struct Forwarded {
@@ -24,17 +25,20 @@ pub struct Forwarded {
 }
 
 impl Gen<'_, '_> {
-    /// Collects the methods of `module` forwarded to, sorted by source name and descriptor: the members
-    /// dotty's `addForwarders` takes, but those of names a term member of the erased companion
-    /// class `companion` has (a primitive class's has no parents). The library classes compiled
-    /// in the same run get their bridges and mixin forwarders first.
+    /// Collects the methods of `module` forwarded to, in dotty's order (`forwarder_order`): the
+    /// members dotty's `addForwarders` takes, but those of names a term member of the erased
+    /// companion class `companion` has (a primitive class's has no parents). The library classes
+    /// compiled in the same run get their bridges and mixin forwarders first.
     pub fn forwarded(&mut self, module: SymbolId, companion: Option<SymbolId>) -> Vec<Forwarded> {
-        self.forwarded_as(module, companion, false)
+        let mut out = self.forwarded_as(module, companion, false);
+        let u = &self.l.u;
+        out.sort_by(|a, b| compare((&u.symbol(a.method).name, &a.desc), (&u.symbol(b.method).name, &b.desc)));
+        out
     }
 
-    /// Collects the methods of `module` forwarded to as `forwarded` does, each bridge of `module`
-    /// forwarded to itself if `bridges` (Scala.js's `genStaticForwardersFromModuleClass`), else to
-    /// the method it overrides.
+    /// Collects the methods of `module` forwarded to as `forwarded` does, sorted by source name
+    /// and descriptor, each bridge of `module` forwarded to itself if `bridges` (Scala.js's
+    /// `genStaticForwardersFromModuleClass`), else to the method it overrides.
     pub fn forwarded_as(
         &mut self,
         module: SymbolId,
@@ -91,47 +95,6 @@ impl Gen<'_, '_> {
         let source_name = |g: &Self, f: &Forwarded| g.l.u.symbol(f.method).name.clone();
         out.sort_by_cached_key(|f| (source_name(self, f), f.desc.clone()));
         out
-    }
-
-    /// The names of the term members of erased class `c`: its own and the non-private ones of its
-    /// base classes, but those erasure drops (inline and erased members).
-    fn conflicting_names(&mut self, c: SymbolId) -> HashSet<String> {
-        let primitive = PRIMITIVE_VALUE_CLASSES.contains(&self.l.u.full_name(c).as_str());
-        let bases = if primitive { vec![c] } else { self.l.u.linearization(c) };
-        let mut names = HashSet::new();
-        for b in bases {
-            for m in self.l.u.decls(b).unwrap_or_default() {
-                let s = self.l.u.symbol(m);
-                let inherited_private = b != c && s.flags.has(PRIVATE);
-                if s.kind.is_term() && !inherited_private && !self.is_effectively_erased(m) {
-                    names.insert(method_name(self.l.u, m));
-                }
-            }
-        }
-        names
-    }
-
-    /// Whether erasure drops member `m`: an erased member, a deferred inline one, or an inline one
-    /// that overrides no member that is not inline (dotty's `isEffectivelyErased`).
-    fn is_effectively_erased(&mut self, m: SymbolId) -> bool {
-        if lower::is_erased(self.l.u, m) {
-            return true;
-        }
-        let s = self.l.u.symbol(m);
-        let Some(owner) = s.owner.filter(|_| s.flags.has(INLINE)) else { return false };
-        if self.is_deferred_member(m) {
-            return true;
-        }
-        let s = self.l.u.symbol(m);
-        let name = s.name.clone();
-        let site = self.l.u.this_type(owner);
-        let bases = self.l.u.linearization(owner);
-        !bases.into_iter().skip(1).any(|b| {
-            self.l.u.decls_named(b, &name).into_iter().any(|o| {
-                let other = self.l.u.symbol(o);
-                other.kind.is_term() && !other.flags.has(INLINE) && self.l.u.info_matches(site, m, o)
-            })
-        })
     }
 
     /// Selects the member of `module` that dotty's member lookup gives among `members`, of one
@@ -220,7 +183,7 @@ impl Gen<'_, '_> {
     }
 
     /// Whether member `m`, of this unit or of a library, has no body.
-    fn is_deferred_member(&mut self, m: SymbolId) -> bool {
+    pub fn is_deferred_member(&mut self, m: SymbolId) -> bool {
         match self.l.u.symbol(m).tree.is_some() {
             true => self.l.u.body(m).is_none(),
             false => self.l.u.is_deferred(m),
