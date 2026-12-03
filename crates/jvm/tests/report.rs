@@ -303,6 +303,19 @@ fn reports_type_tests_of_final_jdk_enums_for_unrelated_traits() {
     assert_eq!(problems, [["warning", "3", "59", "E030"], ["error", "3", "59", "E030"]], "{records:?}");
 }
 
+/// A cast between primitive types that always fails is warned of on stderr and in the report.
+#[test]
+fn prints_the_warning_of_a_primitive_cast_that_always_fails() {
+    let test = "object C:\n  def main(args: Array[String]): Unit =\n    \
+                println(scala.util.Try(true.asInstanceOf[Int]).isFailure)\n";
+    let (run, records, _, _) = report("primitive-cast", &[], &[("C.scala", test)]);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(run.status.success(), "{stderr}");
+    let message = "conversion from Boolean to Int will always fail at runtime.";
+    assert_eq!(stderr, format!("warning: {message}\n"));
+    assert!(records.iter().any(|r| r[0] == "problem" && r[1] == "warning" && r[8] == message), "{records:?}");
+}
+
 #[test]
 fn reports_syntax_errors_in_their_file_and_errors_of_later_typings() {
     let first = "object First:\n  val n: Int = 1\n";
