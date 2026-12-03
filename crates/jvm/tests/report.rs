@@ -247,17 +247,19 @@ fn reports_wildcard_cases_earlier_cases_cover_but_for_null() {
 }
 
 /// A type test of a JDK enum, final in its class file but not in javalib, for an unrelated trait
-/// is an unreachable-case error.
+/// is an unreachable-case error; one of `AccessControlException`, final in javalib but not in its
+/// class file, is not.
 #[test]
 fn reports_type_tests_of_final_jdk_enums_for_unrelated_traits() {
     let test = "trait U\nobject J:\n  \
-                def q(x: java.util.concurrent.TimeUnit) = x match { case _: U => 1; case _ => 0 }\n";
+                def q(x: java.util.concurrent.TimeUnit) = x match { case _: U => 1; case _ => 0 }\n  \
+                def r(x: U) = x match { case _: java.security.AccessControlException => 1; case _ => 0 }\n";
     let (run, records, _, _) = report("jdk-enum", &[], &[("J.scala", test)]);
     assert!(!run.status.success());
-    let problems: Vec<[&str; 4]> = (records.iter().filter(|r| r[0] == "problem"))
-        .map(|r| [r[1].as_str(), r[3].as_str(), r[4].as_str(), r[7].as_str()])
+    let errors: Vec<[&str; 3]> = (records.iter().filter(|r| r[0] == "problem" && r[1] == "error"))
+        .map(|r| [r[3].as_str(), r[4].as_str(), r[7].as_str()])
         .collect();
-    assert_eq!(problems, [["error", "3", "59", "E030"]], "{records:?}");
+    assert_eq!(errors, [["3", "59", "E030"]], "{records:?}");
 }
 
 #[test]
