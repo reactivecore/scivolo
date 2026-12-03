@@ -417,6 +417,13 @@ class A(val x: Int)
 class E extends A(1) { override val x = 2 }\n",
                 "cannot override val parameter value x in class A",
             ),
+            (
+                "import scala.language.future
+trait U { def y: Int }
+class C(val y: Int)
+class D extends C(1) with U { override val y: Int = 3 }\n",
+                "cannot override val parameter value y in class C",
+            ),
         ],
         &[
             "object X {

@@ -14,7 +14,8 @@ use tasty::{Kind, SymbolId};
 
 impl OverrideChecks {
     /// Reports each member of `own`, the class's declarations, overriding a class's `val`
-    /// parameter it is not the forwarded accessor of, as `override val x: X = x2` in
+    /// parameter it is not the forwarded accessor of, the first such of the base classes in
+    /// linearization order, as `override val x: X = x2` in
     /// `class Evil(x1: X, x2: X) extends Z(x1)` over `val x` of `class Z(val x: X)`: an error from
     /// `-source future` on, else a warning (dotty's `checkOverride` case 1.12).
     pub fn val_parameter_overrides(&self, t: &mut Typer<'_>, own: &[SymbolId]) {
@@ -30,12 +31,11 @@ impl OverrideChecks {
                 candidates.into_iter().find(|&m| {
                     t.complete(m);
                     t.same_member(self.site, d, m)
+                        && is_param_accessor(t, m)
+                        && !is_inherited_accessor(t, d, m)
                 })
             });
             let Some(m) = found else { continue };
-            if !is_param_accessor(t, m) || is_inherited_accessor(t, d, m) {
-                continue;
-            }
             let at = member_point(t, d).unwrap_or(self.span);
             let msg = format!("cannot override val parameter {}", located(t, m));
             match severity {
