@@ -1,5 +1,6 @@
 use crate::wconf::WCONF;
 use syntax::config::Config;
+use syntax::diag::Diagnostics;
 
 /// The refusal of a program with warnings where `Options::fatal` holds.
 pub const UNSUPPORTED_FATAL_WARNINGS: &str = "the typer does not support warnings under -Werror or -Wconf";
@@ -23,7 +24,14 @@ pub struct Options {
     /// The Java release of `-java-output-version N`, if given: the class files' version and the
     /// JDK API the sources see.
     pub java_output_version: Option<u16>,
+    /// The warnings dotty reports on the deprecated options given, as `Option -Ykind-projector
+    /// is deprecated: Use -Xkind-projector instead.`
+    pub deprecations: Vec<String>,
 }
+
+/// Dotty's deprecated names of options the frontend reads, with the names that replace them
+/// (`Deprecation.renamed`).
+const RENAMED: [(&str, &str); 1] = [("-Ykind-projector", "-Xkind-projector")];
 
 /// Dotty's options that make warnings errors.
 const FATAL_WARNINGS: &[&str] = &["-Werror", "-Xfatal-warnings"];
@@ -63,7 +71,16 @@ impl Options {
             .filter(|o| !macros::Settings::reads(o) && (!no_code_effect(o) || Config::checked(&[o]).is_ok()))
             .collect();
         let config = Config::checked(&rest)?;
-        Ok(Options { config, fatal, wconf_warning, macros, backend_parallelism, java_output_version })
+        let deprecations = deprecations(options);
+        Ok(Options {
+            config,
+            fatal,
+            wconf_warning,
+            macros,
+            backend_parallelism,
+            java_output_version,
+            deprecations,
+        })
     }
 
     /// Reads `options` as `checked` for a driver that runs what it compiles (`scivolo`, the
@@ -81,6 +98,29 @@ impl Options {
         }
         Ok(checked)
     }
+}
+
+/// The warnings dotty reports on the deprecated options among `options`, in their order (dotty's
+/// `Setting.deprecated`, reported by `CliCommand.checkUsage`).
+fn deprecations(options: &[&str]) -> Vec<String> {
+    let renamed = |o: &&str| {
+        let name = o.split_once(':').map_or(*o, |(n, _)| n);
+        let &(old, new) = RENAMED.iter().find(|(old, _)| *old == name)?;
+        Some(format!("Option {old} is deprecated: Use {new} instead."))
+    };
+    options.iter().filter_map(renamed).collect()
+}
+
+/// Determines the warnings of a run, `warnings`, after the warnings dotty reports first on the
+/// deprecated options given, `deprecations`.
+pub fn with_deprecations(warnings: Diagnostics, deprecations: Vec<String>) -> Diagnostics {
+    if deprecations.is_empty() {
+        return warnings;
+    }
+    let mut out = Diagnostics::default();
+    deprecations.into_iter().for_each(|d| out.warning_unpositioned(d));
+    out.items.extend(warnings.items);
+    out
 }
 
 /// The number of the last option among `options` named one of `names`, and the others; refuses
@@ -161,6 +201,15 @@ mod tests {
         assert!(Options::checked(&options).is_ok());
         let lints = Options::checked(&["-Wunused:all", "-Wnonunit-statement"]).unwrap().config.warnings.lints;
         assert!(lints.contains(syntax::config::Lints::NONUNIT_STATEMENT));
+    }
+
+    #[test]
+    fn warns_on_deprecated_options_as_dotty() {
+        let options = Options::checked(&["-Ykind-projector:underscores", "-Xkind-projector"]).unwrap();
+        assert_eq!(
+            options.deprecations,
+            ["Option -Ykind-projector is deprecated: Use -Xkind-projector instead."]
+        );
     }
 
     #[test]
