@@ -83,7 +83,7 @@ struct Collect<'a, 'l> {
 pub fn dependencies(l: &mut Lower, root: TNodeId) -> Dependencies {
     let (mut ctors, mut created) = (FxHashMap::default(), FxHashMap::default());
     for t in subtrees(l.tpd, root) {
-        if matches!(l.tpd.tree(t), Tree::TypeApply { .. }) && drops_operand(l, t) {
+        if matches!(l.tpd.tree(t), Tree::TypeApply { .. }) && drops_operand(l, t) && !defines(l, t) {
             l.dropped_operands.insert(t);
         }
         match *l.tpd.tree(t) {
@@ -184,4 +184,11 @@ impl Collect<'_, '_> {
         self.adapted.insert(f, n);
         self.changed = true;
     }
+}
+
+/// Whether `t` holds a local definition, which lambda lifting may move out of it.
+fn defines(l: &Lower, t: TNodeId) -> bool {
+    let definition =
+        |s| matches!(l.tpd.tree(s), Tree::DefDef { .. } | Tree::TypeDef { .. } | Tree::ValDef { .. });
+    subtrees(l.tpd, t).into_iter().any(definition)
 }

@@ -771,7 +771,8 @@ fn inline_accessors_of_an_assignment_in_dotty_order() {
 
 /// References dotty keeps in types change no member: the private object of a value class, which
 /// its forwarders call, keeps its name; a lambda creating an inner class of a value of its static
-/// object, and one casting a captured value as erasure drops it, are static and capture nothing.
+/// object, and one casting a captured value as erasure drops it, are static and capture nothing;
+/// a local function or class in such an operand still captures its values.
 #[test]
 fn references_dotty_keeps_in_types_change_no_member() {
     let out = compile("droppedrefs");
@@ -782,6 +783,7 @@ fn references_dotty_keeps_in_types_change_no_member() {
     assert!(imported.contains(lambda), "{imported}");
     let Some(casts) = javap(&out, "droppedrefs.Casts$") else { return };
     assert!(casts.contains("private static final java.lang.Object run$$anonfun$1();"), "{casts}");
+    assert!(casts.contains("private final boolean f$1(boolean, int);"), "{casts}");
 }
 
 /// As dotty: a hoisted by-name super argument returns `() ?=> T`, whose signature names `T`; the
