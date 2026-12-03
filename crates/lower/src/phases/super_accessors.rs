@@ -138,18 +138,26 @@ fn is_abstract_override(l: &mut Lower, clazz: SymbolId, sym: SymbolId) -> bool {
     decls.into_iter().any(|m| has(l.u, m, ABSTRACT) && has(l.u, m, OVERRIDE))
 }
 
-/// Puts `stats` into the body of class definition `td` after its type members and parameter
+/// Puts `stats` into the body of class definition `td` after its leading synthetic methods (the
+/// typer's `hashCode` and `equals` of a value class), then its type members and parameter
 /// accessors.
 fn add_after_params(l: &mut Lower, td: TNodeId, stats: Vec<TNodeId>) {
     let Tree::TypeDef { rhs: template, .. } = *l.tpd.tree(td) else { unreachable!("a class definition") };
     let Tree::Template { constr, parents, self_, body } = *l.tpd.tree(template) else { return };
     let old = l.tpd.items(body).to_vec();
-    let params = old.iter().take_while(|&&s| is_param(l, s)).count();
+    let synthetic = old.iter().take_while(|&&s| is_synthetic_method(l, s)).count();
+    let params = synthetic + old[synthetic..].iter().take_while(|&&s| is_param(l, s)).count();
     let mut out = old[..params].to_vec();
     out.extend(stats);
     out.extend_from_slice(&old[params..]);
     let body = l.tpd.list(&out);
     l.tpd.get_mut(template).tree = Tree::Template { constr, parents, self_, body };
+}
+
+/// Whether class statement `s` defines a synthetic method.
+fn is_synthetic_method(l: &Lower, s: TNodeId) -> bool {
+    let synthetic = l.tpd.sym(s).is_some_and(|m| has(l.u, m, tasty::tags::SYNTHETIC));
+    matches!(l.tpd.tree(s), Tree::DefDef { .. }) && synthetic
 }
 
 /// Whether class statement `s` is a type member or a parameter accessor.

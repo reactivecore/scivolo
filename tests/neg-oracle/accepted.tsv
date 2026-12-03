@@ -1,6 +1,5 @@
 14034.scala	#621 @experimental, @preview
 25198	#623 macros, staging, tuples
-NoneMatch.scala	#620 unreachable case
 adhoc-extension	#110 warnings as errors
 beanAccessorsLeaking	#619 access
 cc-fresh-levels.scala	#45 capture checking
@@ -31,12 +30,8 @@ experimentalTypeRHS.scala	#621 @experimental, @preview
 experimentalTypes2.scala	#621 @experimental, @preview
 experimentalUnapply.scala	#621 @experimental, @preview
 hidden-type-errors	#623 macros, staging, tuples
-i10075.scala	#615 PolyFunction, context function
-i10369.scala	#615 PolyFunction, context function
-i11118.scala	#620 unreachable case
 i1169.scala	#613 name clash after erasure
 i12188	#110 warnings as errors
-i1255.scala	#620 unreachable case
 i13091.scala	#621 @experimental, @preview
 i13435.scala	#618 bounds
 i13848.scala	#621 @experimental, @preview
@@ -45,31 +40,21 @@ i15474b.scala	#110 warnings as errors
 i16092.scala	#611 override
 i16407.scala	#617 paths and references
 i16876	#110 warnings as errors
-i1688.scala	#614 clashing definitions
 i17021.ext-java	#619 access
-i1708b.scala	#614 clashing definitions
 i17132.min.scala	#567 dotty's limits
 i17292.scala	#621 @experimental, @preview
 i17292b.scala	#621 @experimental, @preview
 i17612b	#110 warnings as errors
 i17613b	#110 warnings as errors
-i18302a.scala	#615 PolyFunction, context function
-i18302c.scala	#615 PolyFunction, context function
-i18302d.scala	#615 PolyFunction, context function
-i18302e.scala	#615 PolyFunction, context function
-i18302f.scala	#615 PolyFunction, context function
-i18302i.scala	#615 PolyFunction, context function
 i18458.scala	#622 annotations, limits
 i1905.scala	#613 name clash after erasure
 i20245	#567 dotty's limits
 i22592.scala	#623 macros, staging, tuples
 i22890	#614 clashing definitions
-i24789.scala	#620 unreachable case
 i25095.scala	#110 warnings as errors
 i25548.scala	#110 warnings as errors
 i25571.scala	#110 warnings as errors
 i25644.scala	#45 capture checking
-i3364.scala	#614 clashing definitions
 i4247.scala	#618 bounds
 i4247b.scala	#618 bounds
 i4385.scala	#567 dotty's limits
@@ -78,37 +63,24 @@ i6205.scala	#618 bounds
 i6501.scala	#617 paths and references
 i7359-f.scala	#613 name clash after erasure
 i8194.scala	#619 access
-i8299.scala	#615 PolyFunction, context function
-i8681.scala	#620 unreachable case
-i8711.scala	#620 unreachable case
 i8900-promote.scala	#618 bounds
 impl-conv	#110 warnings as errors
-implicit-funs.scala	#615 PolyFunction, context function
 infer-union-warning-id.scala	#110 warnings as errors
 inlineAccess	#619 access
 java-trait-access	#619 access
 java-wrong-bounds	#618 bounds
 localReaches.scala	#45 capture checking
-main-functions-nameclash.scala	#614 clashing definitions
 mixed_cc	#45 capture checking
-named-tuples-2.scala	#620 unreachable case
 parent-refinement-access.scala	#611 override
-patmat1.scala	#620 unreachable case
-patmat2.scala	#620 unreachable case
 preview-message.scala	#621 @experimental, @preview
 preview-non-viral	#621 @experimental, @preview
 previewOverride.scala	#621 @experimental, @preview
 publicInBinary.scala	#622 annotations, limits
-runtimeChecked-2.scala	#110 warnings as errors
 safe-setting.scala	#621 @experimental, @preview
-shapeless-hcons.scala	#620 unreachable case
 static-implements.scala	#622 annotations, limits
 t12494.scala	#611 override
-t7294.scala	#620 unreachable case
-t7868.scala	#620 unreachable case
 tuple-isMappedBy-2.scala	#618 bounds
 tuple-oob1.scala	#623 macros, staging, tuples
-tuple-patterns.scala	#620 unreachable case
 unroll-clash.scala	#613 name clash after erasure
 unroll-duped.scala	#622 annotations, limits
 unroll-traitConstructor.scala	#622 annotations, limits

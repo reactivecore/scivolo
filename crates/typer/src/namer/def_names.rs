@@ -1,12 +1,16 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/typer/Namer.scala
-//! The warning about `$` in a definition's name (dotty's `checkDefName`).
+//   compiler/src/dotty/tools/dotc/ast/Desugar.scala
+//   compiler/src/dotty/tools/dotc/core/Definitions.scala
+//! The checks of a definition's name: `$` in it (dotty's `checkDefName`) and a core class of
+//! package `scala` redefined (dotty's `normalizeName`).
 
 use crate::typer::Typer;
+use names::nme;
 use syntax::ast::flags::{self as f, FlagSet};
 use syntax::ast::{Attrs, NodeId};
 use syntax::diag::Message;
-use tasty::SymbolId;
+use tasty::{Kind, SymbolId};
 
 impl Typer<'_> {
     /// Warns if `name` of definition `tree` with flags `flags` owned by `owner` contains a `$`
@@ -40,4 +44,51 @@ impl Typer<'_> {
         );
         self.diags.warning_at(start, start + max as u32, start, msg);
     }
+
+    /// Reports dotty's `IllegalRedefinitionOfStandardKind` for a class, object, `val` or `def`
+    /// `tree` of kind `kind` named `name` with flags `flags` directly in package `scala` whose name
+    /// is that of a core class the compiler defines, as `package scala; object Null`
+    /// (dotty's `Desugar.normalizeName`). An object is checked at its class.
+    pub fn check_reserved_name(
+        &mut self,
+        tree: NodeId,
+        name: &str,
+        kind: Kind,
+        flags: FlagSet,
+        owner: SymbolId,
+    ) {
+        let module_class = kind == Kind::Class && flags.is(f::MODULE);
+        let name = if module_class { tasty::module_name(name).unwrap_or(name) } else { name };
+        let applies = matches!(kind, Kind::Class | Kind::Val | Kind::Def)
+            && !flags.is_one_of(f::JAVA_DEFINED.or(f::SYNTHETIC).or(f::PARAM))
+            && !(kind == Kind::Val && flags.is(f::MODULE))
+            && RESERVED_SCALA_CLASS_NAMES.contains(&name)
+            && self.u.package(nme::SCALA) == Some(owner);
+        let span = self.ast.span(tree);
+        if !applies || span.is_synthetic() {
+            return;
+        }
+        let kind = if kind == Kind::Class && !module_class { "class" } else { "object" };
+        let msg = Message::syntax(149, format!("illegal redefinition of standard {kind} {name}"));
+        let start = span.point();
+        self.diags.error_at(start, start + name.len() as u32, start, msg);
+    }
 }
+
+/// The names of the classes of package `scala` the compiler defines (dotty's
+/// `reservedScalaClassNames`).
+const RESERVED_SCALA_CLASS_NAMES: [&str; 13] = [
+    "Any",
+    "Matchable",
+    "AnyRef",
+    "AnyKind",
+    "&",
+    "|",
+    "<repeated>",
+    "<byname>",
+    "Null",
+    "Nothing",
+    "Singleton",
+    "<context-bound-companion>",
+    "maybeCapability",
+];

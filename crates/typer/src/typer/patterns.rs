@@ -27,6 +27,7 @@ impl Typer<'_> {
             self.ast.with_span(wild, Span::at(start));
             let typed = self.ast.node(Tree::Typed { expr: wild, tpt });
             self.ast.with_span(typed, Span::synthetic(start, outer.end()));
+            self.move_typed_pattern_start(id, typed);
             let mods = self.ast.mods(Modifiers::default());
             let bind = self.ast.node(Tree::Bind { name, body: typed, mods });
             self.ast.with_span(bind, self.ast.span(id));
@@ -45,13 +46,15 @@ impl Typer<'_> {
                 Ok(Some(tagged)) => return tagged,
                 Ok(None) if ctx.mode.is(Mode::INLINE_CASE) => {}
                 Ok(None) if self.is_erased_test_type(tpe) => {
-                    self.warn_unchecked_type_test(pt, tpe, self.ast.span(id));
+                    self.warn_unchecked_type_test(pt, tpe, self.typed_pattern_span(id));
                 }
                 Ok(None) => return self.unsupported(id, "type pattern needing a type test or type binding"),
                 Err(what) => return self.unsupported(id, what),
             }
         } else if pattern && !self.is_error(tpt) && !ctx.mode.is(Mode::INLINE_CASE) {
-            self.warn_unchecked_type_test(pt, tpe, self.ast.span(id));
+            let span = self.typed_pattern_span(id);
+            self.warn_unchecked_type_test(pt, tpe, span);
+            self.check_reachable_type_test(pt, tpe, span.start(), ctx);
         }
         let expr = match *self.ast.tree(expr) {
             Tree::Ident { name } if pattern && self.text(name.name) == nme::WILDCARD => {
@@ -83,6 +86,7 @@ impl Typer<'_> {
             Tree::Typed { tpt, .. } if given => Some(tpt),
             _ => None,
         };
+        self.record_typed_pattern_start(id, body);
         let body = self.typed(body, pt, ctx);
         let mut text = self.text(name.name).to_owned();
         if text == nme::WILDCARD

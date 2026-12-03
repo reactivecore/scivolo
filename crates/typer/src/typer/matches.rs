@@ -66,6 +66,7 @@ impl Typer<'_> {
                 }
             }
         };
+        self.check_reachability(sel, sel_tpe, &typed_cases, kind);
         let mut bodies: Vec<TypeId> = Vec::new();
         for &c in &typed_cases {
             let T::CaseDef { body, .. } = *self.tpd.tree(c) else { return self.unsupported(id, "case") };

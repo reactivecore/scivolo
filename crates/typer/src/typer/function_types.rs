@@ -73,7 +73,7 @@ impl Typer<'_> {
                 Err(self.unsupported(id, "single abstract method with a context function result"))
             }
             Ok(Some(s)) => Ok((Some((s.params, s.result)), Some((s.parent, s.clause)))),
-            Ok(None) => Ok((None, None)),
+            Ok(None) => Ok((self.unrelated_sam_parts(p, n), None)),
             Err(what) => Err(self.unsupported(id, what)),
         }
     }

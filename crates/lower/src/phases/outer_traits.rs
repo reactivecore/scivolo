@@ -49,8 +49,8 @@ pub fn is_pure_interface(u: &Universe, t: SymbolId) -> bool {
 }
 
 /// Adds to class definition `td` of `class`, not a trait, the implementations of the outer
-/// accessors of the traits it mixes in that may need one, each at the point of its trait among
-/// `classes`; whether there are any.
+/// accessors of the traits it mixes in that may need one, in the order of `mixins`, each at the
+/// point of its trait among `classes`; whether there are any.
 pub fn implement(l: &mut Lower, td: TNodeId, class: SymbolId, classes: &[TNodeId]) -> Result<bool> {
     if l.u.is_trait(class) {
         return Ok(false);
@@ -58,7 +58,7 @@ pub fn implement(l: &mut Lower, td: TNodeId, class: SymbolId, classes: &[TNodeId
     let linearization = l.u.linearization(class);
     let mixins: Vec<SymbolId> = linearization[1..].iter().copied().take_while(|&b| l.u.is_trait(b)).collect();
     let mut defs = Vec::new();
-    for m in mixins {
+    for m in mixins.into_iter().rev() {
         let Some(outer) = outer_class(l, m) else { continue };
         super::explicit_outer::outer_accessor_from_elsewhere(l, m, classes);
         let span = Span::NONE;

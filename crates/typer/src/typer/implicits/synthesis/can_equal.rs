@@ -6,23 +6,12 @@
 
 use super::Synthesizer;
 use crate::ctx::Mode;
-use crate::defn::CAN_EQUAL;
+use crate::defn::{BOXED, CAN_EQUAL};
 use crate::tpd::TNodeId;
 use crate::typer::Typer;
 use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 
 const NUMERIC: [&str; 7] = ["Byte", "Short", "Char", "Int", "Long", "Float", "Double"];
-const BOXED: [(&str, &str); 9] = [
-    ("scala.Byte", "java.lang.Byte"),
-    ("scala.Short", "java.lang.Short"),
-    ("scala.Char", "java.lang.Character"),
-    ("scala.Int", "java.lang.Integer"),
-    ("scala.Long", "java.lang.Long"),
-    ("scala.Float", "java.lang.Float"),
-    ("scala.Double", "java.lang.Double"),
-    ("scala.Boolean", "java.lang.Boolean"),
-    ("scala.Unit", "scala.runtime.BoxedUnit"),
-];
 
 impl Synthesizer {
     /// Synthesizes `CanEqual.canEqualAny[l, r]` for a comparison of `l` with `r` that needs no
