@@ -3,6 +3,7 @@
 mod clinit;
 mod fields;
 
+pub use clinit::CLINIT;
 pub use fields::{FieldSlot, instance_fields};
 
 use crate::{Vm, VmError};
