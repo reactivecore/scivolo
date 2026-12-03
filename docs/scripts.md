@@ -28,7 +28,8 @@ How `scivolo FILE` compiles and caches a script; the short form is in the README
 - It compiles through scala-cli (`SCIVOLO_SCALA_CLI` names another binary) instead:
   - where the own frontend refuses the script;
   - for `.sc` files;
-  - for `//> using` directives before the code other than `scala 3.9.0` and options;
+  - for `//> using` directives before the code other than `scala 3.9.0`, options and
+    dependencies;
   - for any other compiler option (also `-Werror`).
 - scala-cli errors fail the run. stderr shows `scivolo: FILE: falling back to scala-cli (reason)`;
   later runs of that result show `scivolo: FILE: compiled by scala-cli (reason)`.
