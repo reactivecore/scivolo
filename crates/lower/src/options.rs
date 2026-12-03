@@ -120,6 +120,7 @@ fn no_code_effect(o: &str) -> bool {
             | "-unchecked"
             | "-Yretain-trees"
             | "-Xcheck-macros"
+            | "-explain"
     ) || ["-W", "-opt", "-Ycheck", "-J"].iter().any(|p| o.starts_with(p))
 }
 
@@ -157,6 +158,7 @@ mod tests {
             "-Ycheck:all",
             "-rewrite",
             "-J-Xss8m",
+            "-explain",
         ];
         assert!(Options::checked(&options).is_ok());
         let lints = Options::checked(&["-Wunused:all", "-Wnonunit-statement"]).unwrap().config.warnings.lints;
