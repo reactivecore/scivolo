@@ -948,7 +948,7 @@ i2492b.scala	refused	the typer does not support refinement of a type constructor
 i2494.scala	passed	
 i24990.scala	refused	the lowering does not support argument of an erased parameter that is not pure
 i24995.scala	refused	the typer does not support unresolved name Mop
-i25077.scala	skipped	option `val:e`
+i25077.scala	accepted	
 i25095.scala	accepted	
 i2512.scala	passed	
 i2514.scala	missing errors	i2514.scala:10 i2514.scala:18

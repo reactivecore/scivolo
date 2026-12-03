@@ -61,10 +61,10 @@ programs dotty rejects; each has its issue in
 | missing errors | 110 |
 | errors elsewhere | 3 |
 | refused | 1136 |
-| accepted | 60 |
+| accepted | 61 |
 | crashed | 0 |
 | timeout | 1 |
-| skipped | 36 |
+| skipped | 35 |
 
 ### Frontend differences
 

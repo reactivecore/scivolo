@@ -41,6 +41,7 @@ i17612b	#110 warnings as errors
 i17613b	#110 warnings as errors
 i20245	#567 dotty's limits
 i22592.scala	#623 macros, staging, tuples
+i25077.scala	#653 for comprehension with multiple vals (3.8 warning)
 i25095.scala	#110 warnings as errors
 i25548.scala	#110 warnings as errors
 i25571.scala	#110 warnings as errors
