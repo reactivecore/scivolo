@@ -340,13 +340,12 @@ the `.check` file. Rows: [aot-src-all.tsv](../tests/conformance/aot-src-all.tsv)
 
 | Outcome | Programs |
 |---|---:|
-| passed | 363 |
+| passed | 366 |
 | **total** | **375** |
 
-The other 12 have an issue or a reason in the baseline:
+The other 9 have an issue or a reason in the baseline:
 
-- initial values of `@static` fields (#599);
-- programs that do not compile (#601, #602, and `dynmethod`, #175) or crash (#603);
+- programs that do not compile (#601, #602, and `dynmethod`, #175);
 - threads: executables are single-threaded (ADR 0028);
 - resource files, which are not on the classpath of a source build.
 

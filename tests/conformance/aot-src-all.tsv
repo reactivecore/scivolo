@@ -16,7 +16,7 @@ Lw26objects	passed
 Lw26pathalias	passed		
 Lw26shape	passed		
 Lw26statics	passed		
-Lw26staticvals	wrong output		#599
+Lw26staticvals	passed		
 Lw26tuplemap	passed		
 Lw30statictrait	passed		
 Mm24typelevel	passed		
@@ -286,7 +286,7 @@ quotetrees	passed
 realpaths	passed		
 refinedendpoints	passed		
 refinedmembers	passed		
-reflectiveinstantiation	crashed		#603
+reflectiveinstantiation	passed		
 refs	passed		
 refutables	passed		
 resources	crashed		its resource files are not on the classpath of a source build
@@ -312,7 +312,7 @@ skolemparams	passed
 smallgroups	passed		
 specialized	passed		
 staleslots	unsupported at run time		single-threaded executables (ADR 0028)
-staticinit	wrong output		#599
+staticinit	passed		
 staticlocal	passed		
 statics	passed		
 staticvallambdas	passed		
