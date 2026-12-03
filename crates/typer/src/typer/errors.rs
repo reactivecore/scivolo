@@ -4,6 +4,9 @@
 
 use syntax::diag::{Message, MessageId};
 
+/// The text after which dotty's message lists what it explains (`Seen.explanations`).
+pub const WHERE: &str = "where:    ";
+
 fn message(code: u16, kind: &'static str, explained: bool, text: String) -> Message {
     Message { text, id: Some(MessageId { code, kind, explained }) }
 }

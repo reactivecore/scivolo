@@ -6,10 +6,8 @@
 use super::super::super::{Typer, errors};
 use super::ImplicitClause;
 use crate::tpd::{TNodeId, Tree as T};
+use crate::typer::errors::WHERE;
 use tasty::{ANY, NOTHING, SymbolId, Type, TypeId, TypeVars, Universe, VarId};
-
-/// The text after which dotty lists the type variables of a message.
-const WHERE: &str = "where:    ";
 
 /// A type with open type variables of a method's type parameters replaced.
 pub struct NamedVars {

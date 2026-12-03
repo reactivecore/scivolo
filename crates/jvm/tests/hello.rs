@@ -861,6 +861,43 @@ fn a_macro_implementation_read_from_tasty_is_refused_by_name() {
     );
 }
 
+/// `legacy.CipherOps.blockSize` names `javax.crypto.Cipher`, which javalib lacks: a macro that
+/// builds a `legacy.Sealed`, a `CipherOps`, runs; one that calls the member is refused by its name.
+#[test]
+fn a_member_whose_signature_names_a_class_javalib_lacks_is_left_out() {
+    let code = "object Sealed:\n  def main(args: Array[String]): Unit = println(legacy.Sealing.size)\n";
+    let (dir, _, compiled) = compile_over_legacy("Sealed", code);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let _ = std::fs::remove_dir_all(&dir);
+
+    let code =
+        "object Unsealed:\n  def main(args: Array[String]): Unit = println(legacy.Sealing.blockSize)\n";
+    let (dir, _, compiled) = compile_over_legacy("Unsealed", code);
+    let stderr = String::from_utf8_lossy(&compiled.stderr);
+    let refusal = "a macro implementation the VM cannot run: a member whose signature names a missing \
+                   class legacy.CipherOps.blockSize (legacy.Sealing$.blockSizeImpl)";
+    assert!(!compiled.status.success() && stderr.contains(refusal), "{stderr}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// `legacy.Maker.make` overrides `Plain.make` with a result javalib lacks, `legacy.Keyed.random`
+/// is initialized with its class: leaving either out would give `plain` and `0` where dotty
+/// gives `null` and `1`, so their files are refused.
+#[test]
+fn a_member_whose_leaving_out_changes_the_code_refuses_its_file() {
+    for (name, call, top) in [("Made", "made", "legacy.Maker"), ("Keyed", "keyed", "legacy.Keyed")] {
+        let code = format!(
+            "object {name}:\n  def main(args: Array[String]): Unit = println(legacy.Sealing.{call})\n"
+        );
+        let (dir, _, compiled) = compile_over_legacy(name, &code);
+        let stderr = String::from_utf8_lossy(&compiled.stderr);
+        let refusal =
+            format!("reading TASTy does not support selection of an unknown member read from TASTy ({top})");
+        assert!(!compiled.status.success() && stderr.contains(&refusal), "{stderr}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
 #[test]
 fn a_macro_call_in_a_macro_implementation_read_from_tasty_runs_before_it() {
     if Command::new("java").arg("-version").output().is_err() {
