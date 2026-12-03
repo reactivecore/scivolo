@@ -841,8 +841,8 @@ fn a_macro_implementation_read_from_tasty_is_refused_by_name() {
         assert!(stderr.contains(message), "{stderr}");
         let _ = std::fs::remove_dir_all(&dir);
     };
-    let file = "a macro implementation read from TASTy: reading TASTy does not support selection of \
-                an unknown member read from TASTy (legacy.Refused)";
+    let file = "a macro implementation read from TASTy: reading TASTy does not support signature \
+                polymorphic call read from TASTy (legacy.Refused)";
     refused("RefusedFile", "refusedFile", file);
     let caught = "a macro implementation the VM cannot run: unresolved reference read from TASTy \
                   (legacy.Unread$.size)";
@@ -859,6 +859,25 @@ fn a_macro_implementation_read_from_tasty_is_refused_by_name() {
         "mapped",
         "a macro implementation read from TASTy: a generic Java interface (legacy.Mapper)",
     );
+}
+
+/// `legacy.CipherOps.blockSize` names `javax.crypto.Cipher`, which javalib lacks: a macro that
+/// builds a `legacy.Sealed`, a `CipherOps`, runs; one that calls the member is refused by its name.
+#[test]
+fn a_member_whose_signature_names_a_class_javalib_lacks_is_left_out() {
+    let code = "object Sealed:\n  def main(args: Array[String]): Unit = println(legacy.Sealing.size)\n";
+    let (dir, _, compiled) = compile_over_legacy("Sealed", code);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let _ = std::fs::remove_dir_all(&dir);
+
+    let code =
+        "object Unsealed:\n  def main(args: Array[String]): Unit = println(legacy.Sealing.blockSize)\n";
+    let (dir, _, compiled) = compile_over_legacy("Unsealed", code);
+    let stderr = String::from_utf8_lossy(&compiled.stderr);
+    let refusal = "a macro implementation the VM cannot run: a member whose signature names a missing \
+                   class legacy.CipherOps.blockSize (legacy.Sealing$.blockSizeImpl)";
+    assert!(!compiled.status.success() && stderr.contains(refusal), "{stderr}");
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]

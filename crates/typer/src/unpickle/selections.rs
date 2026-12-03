@@ -70,6 +70,7 @@ impl Unpickler<'_> {
             }
         };
         let sym = super::concrete::preferred(self.u, prefix, sym);
+        self.check_selected(sym)?;
         Ok(self.selection(id, qual, prefix, sym, is_type))
     }
 
@@ -95,6 +96,7 @@ impl Unpickler<'_> {
             }
         };
         let prefix = self.u.revealed_opaque(prefix).unwrap_or(prefix);
+        self.check_selected(sym)?;
         Ok(self.selection(id, qual, prefix, sym, false))
     }
 

@@ -29,9 +29,11 @@ pub struct TopLevel {
 /// its package clauses, imports, classes and objects with their templates, and the top-level
 /// definitions of its `x$package` object. A member whose body is outside the subset read gets
 /// a body that throws `java.lang.InternalError("scivolo: unsupported: <reason>")`, listed in
-/// `stubbed`; an import whose path is not read is left out, a type alias whose right-hand side
-/// is not read gets a type tree of its info. Refused, by reason: a file pickled from Java or as
-/// an outline, a refused signature, parent or template statement, and a refused top-level value.
+/// `stubbed`; a member whose signature names what is not admitted (a JDK class javalib lacks)
+/// is left out of its class, listed in `stubbed` too; an import whose path is not read is left
+/// out, a type alias whose right-hand side is not read gets a type tree of its info. Refused,
+/// by reason: a file pickled from Java or as an outline, a refused signature of a member whose
+/// type is admitted, a refused parent or template statement, and a refused top-level value.
 pub fn top_level(
     u: &mut Universe,
     tpd: &mut Tpd,
@@ -56,14 +58,14 @@ pub fn top_level(
         meth: root,
         owner: root,
         holes: None,
-        stubs: Some(Vec::new()),
+        stubs: Some(super::stubs::Stubs::default()),
         level: 0,
     };
     let roots = p.ast().roots().to_vec();
     let stats = p.top_level_stats(roots)?;
     let pid = p.package_ident(root, names::nme::ROOT_PKG);
     let tree = p.package_def(pid, &stats);
-    let stubbed = p.stubs.unwrap_or_default();
+    let stubbed = p.stubs.map(|s| s.stubbed).unwrap_or_default();
     super::heal::quote_tags(u, tpd, tree);
     Ok(TopLevel { tree, stubbed })
 }
@@ -74,7 +76,7 @@ impl Unpickler<'_> {
         match self.tag(id) {
             PACKAGE => self.package_clause(id).map(Some),
             TYPEDEF => self.type_def(id).map(Some),
-            VALDEF | DEFDEF => self.member(id).map(Some),
+            VALDEF | DEFDEF => self.member_kept(id),
             IMPORT | EXPORT => self.import_kept(id),
             _ => self.term(id).map(Some),
         }
@@ -136,5 +138,24 @@ impl Unpickler<'_> {
         let def = self.local_def(id);
         self.meth = outer;
         def
+    }
+
+    /// The value or method at `id` of a class or package as `member` reads it; in a whole file,
+    /// none for one whose signature is not admitted, as `def f(c: javax.crypto.Cipher)` where
+    /// javalib lacks the class: left out of its owner, its refusal in `stubs`.
+    pub fn member_kept(&mut self, id: NodeId) -> Result<Option<TNodeId>, Refusal> {
+        match self.member(id) {
+            Err(reason) if self.stubs.is_some() => {
+                let Some(member) = self.u.defined_at(self.file, id) else { return Err(reason) };
+                let info = self.u.info(member);
+                if self.check(info).is_ok() {
+                    return Err(reason);
+                }
+                self.stubs.as_mut().expect("stubs").stubbed.push(Stubbed { member, reason });
+                self.u.unenter(member);
+                Ok(None)
+            }
+            read => read.map(Some),
+        }
     }
 }
