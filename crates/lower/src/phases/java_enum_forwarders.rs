@@ -51,10 +51,23 @@ pub fn add(l: &mut Lower, td: TNodeId, classes: &[TNodeId]) -> Result<()> {
         let value = l.ident(v, Span::NONE);
         resets.push(assign(l, f, value));
     }
-    defs.push(clinit(l, class, &stores, span));
-    super::outer_traits::append(l, td, &defs);
+    insert_before_fields(l, td, &defs);
+    let clinit = clinit(l, class, &stores, span);
+    super::outer_traits::append(l, td, &[clinit]);
     super::outer_traits::append(l, module_td, &resets);
     Ok(())
+}
+
+/// Inserts static variables `defs` into the body of enum class definition `td` before its first
+/// field, as dotty enters them before `Memoize` enters the fields.
+fn insert_before_fields(l: &mut Lower, td: TNodeId, defs: &[TNodeId]) {
+    let Tree::TypeDef { rhs: template, .. } = *l.tpd.tree(td) else { unreachable!("a class definition") };
+    let Tree::Template { constr, parents, self_, body } = *l.tpd.tree(template) else { return };
+    let mut stats = l.tpd.items(body).to_vec();
+    let at = stats.iter().position(|&s| matches!(l.tpd.tree(s), Tree::ValDef { .. })).unwrap_or(stats.len());
+    stats.splice(at..at, defs.iter().copied());
+    let body = l.tpd.list(&stats);
+    l.tpd.get_mut(template).tree = Tree::Template { constr, parents, self_, body };
 }
 
 /// Adds a static getter per enum value of `values` of object `module` to enum class definition

@@ -769,6 +769,25 @@ fn inline_accessors_of_an_assignment_in_dotty_order() {
     assert_eq!(accessors, expected, "{text}");
 }
 
+/// The static variables of a Java enum's cases come before the enum class's fields, as dotty
+/// enters them before `Memoize` enters the fields.
+#[test]
+fn enum_case_variables_before_the_fields() {
+    let out = compile("enumfields");
+    let Some(text) = javap(&out, "enumfields.Planet") else { return };
+    let field =
+        |l: &&str| l.strip_prefix("  ").is_some_and(|m| !m.starts_with(' ') && !m.contains(['(', '{']));
+    let fields: Vec<&str> = text.lines().filter(|l| field(l) && l.ends_with(';')).map(str::trim).collect();
+    let expected = [
+        "public static enumfields.Planet Mercury;",
+        "public static enumfields.Planet Earth;",
+        "private final double mass;",
+        "private final double k;",
+        "private final int m;",
+    ];
+    assert_eq!(fields, expected, "{text}");
+}
+
 /// References dotty keeps in types change no member: the private object of a value class, which
 /// its forwarders call, keeps its name; a lambda creating an inner class of a value of its static
 /// object, and one casting a captured value as erasure drops it, are static and capture nothing.
