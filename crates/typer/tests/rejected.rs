@@ -3138,7 +3138,10 @@ fn bean_accessors_are_invisible_to_scala_code() {
     let a = "class A:\n  @scala.beans.BeanProperty val x = 6\n";
     check(
         &[
-            (format!("{a}class B(val a: A):\n  def x = a.getX()\n").as_str(), "value getX is not a member of A"),
+            (
+                format!("{a}class B(val a: A):\n  def x = a.getX()\n").as_str(),
+                "value getX is not a member of A",
+            ),
             ("class A:\n  @scala.beans.BeanProperty val x = 6\n  def y = getX()\n", "Not found: getX"),
         ],
         &[format!("{a}class B(val a: A):\n  def x = a.x\n").as_str()],
