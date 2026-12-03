@@ -50,7 +50,6 @@ i18458.scala	#622 annotations, limits
 i1905.scala	#613 name clash after erasure
 i20245	#567 dotty's limits
 i22592.scala	#623 macros, staging, tuples
-i22890	#614 clashing definitions
 i25095.scala	#110 warnings as errors
 i25548.scala	#110 warnings as errors
 i25571.scala	#110 warnings as errors

@@ -35,13 +35,22 @@ fn java_source_parameters_are_stable_symbols() {
     u.use_java_classfiles(&[]).unwrap();
     let file =
         ("p/J.java".to_owned(), "package p; public class J { public int m(int a) { return a; } }".to_owned());
-    u.use_java_sources(JavaSources::parse(&[file]).unwrap());
+    u.use_java_sources(JavaSources::parse(&[file]).unwrap()).unwrap();
     let c = class(&mut u, "p", "J");
     let m = u.decls_named(c, "m")[0];
     let params = u.classfile_params(m);
     assert_eq!(params.len(), 1);
     assert_eq!(u.symbol(params[0]).name, "a");
     assert_eq!(u.classfile_params(m), params);
+}
+
+#[test]
+fn java_source_class_named_as_a_package_is_refused() {
+    let Some(mut u) = with_javalib() else { return };
+    u.use_java_classfiles(&[]).unwrap();
+    let file = ("scala/caps_1.java".to_owned(), "package scala; class caps {}".to_owned());
+    let refused = u.use_java_sources(JavaSources::parse(&[file]).unwrap());
+    assert_eq!(refused, Err("caps is already defined as package scala.caps (dotty's E161)".to_owned()));
 }
 
 #[test]
