@@ -54,6 +54,8 @@ Ti26implicits	passed
 abstractpatterns	passed		
 abstractvals	wrong output as dotty		
 aliasextractors	passed		
+andarray	passed		
+andrefined	passed		
 anonlocalobj	wrong output as dotty		
 apps	passed		
 argclauses	passed		
@@ -140,6 +142,7 @@ implicitviews	passed
 impurescrutinee	passed		
 inheritedresult	passed		
 inlinebynames	type errors		imports scala.scalanative; dotty rejects it (E008)
+inlinedformaps	passed		
 inlineextractors	passed		
 inlinegivens	passed		
 inlineimports	passed		
@@ -214,6 +217,7 @@ moderate	passed
 modulewait	link failed as dotty		
 namedargs	passed		
 namedpatterns	passed		
+namedpfpatterns	passed		
 namedtupleops	passed		
 namedtuples	wrong output as dotty		
 nameorder	passed		

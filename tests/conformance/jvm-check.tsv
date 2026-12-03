@@ -91,6 +91,7 @@ jvm/javainterfaceparents	same
 jvm/javajar	scalac failed		compiles against its jar
 jvm/javalibhelperparents	same		
 jvm/javaoutputversion	same		
+jvm/javaoutputversioninherit	same		
 jvm/javaparamfields	same		
 jvm/javasources	skipped		not only Scala sources of one run (its own Java, class or resource files)
 jvm/javastaticplaceholders	same		
@@ -131,6 +132,7 @@ jvm/loops	same
 jvm/manylambdas	same		
 jvm/matches	same		
 jvm/matchresults	same		
+jvm/maxinlines	same		
 jvm/memberarrays	same		
 jvm/namedarrayspread	differ	Test$.class Test.class	upstream bug 25 (case 3); #625
 jvm/namedshapes	differ	Closure.class	#625
@@ -139,6 +141,7 @@ jvm/namedtupleinit	same
 jvm/namedvarargs	differ	Namedvarargs.class	#625
 jvm/nestedanonouter	same		
 jvm/nestedmismatchviews	scalac failed		dotty rejects it, upstream bug (case 3)
+jvm/nestednumbereq	same		
 jvm/nestedobjecttests	same		
 jvm/nestedobjlocals	same		
 jvm/nestedpartialfunctions	same		
@@ -184,6 +187,7 @@ jvm/sigpoly	same
 jvm/singleargviews	same		
 jvm/singletonbounds	same		
 jvm/singletongivens	same		
+jvm/singletonunionimplicit	same		
 jvm/staticassign	scalac failed		dotty crashes, upstream bug (case 3)
 jvm/staticforwarders	same		
 jvm/staticlocals	same		
@@ -192,6 +196,7 @@ jvm/statics	same
 jvm/streams	same		
 jvm/structuralbounds	same		
 jvm/subset	skipped		not only Scala sources of one run (its own Java, class or resource files)
+jvm/summonallmap	same		
 jvm/superaccessors	same		
 jvm/superargclasses	same		
 jvm/tastylib	skipped		not only Scala sources of one run (its own Java, class or resource files)
@@ -287,6 +292,8 @@ programs/Ti26implicits	differ	ListFragable.class	#605
 programs/abstractpatterns	same		
 programs/abstractvals	same		
 programs/aliasextractors	same		
+programs/andarray	same		
+programs/andrefined	same		
 programs/anonlocalobj	same		
 programs/apps	differ	apps.class	#625
 programs/argclauses	differ	argclauses$package.class	#625
@@ -367,12 +374,13 @@ programs/hkerasure	same
 programs/hkordering	same		
 programs/hkoverrides	same		
 programs/iarrays	same		
-programs/implicitchoice	same		
+programs/implicitchoice	differ	Merges$HCons.class	#641
 programs/implicitthis	scalac failed		imports scala.scalanative; dotty rejects it (E008)
 programs/implicitviews	differ	Views.class	#625
 programs/impurescrutinee	same		
 programs/inheritedresult	differ	Factors$.class	#605
 programs/inlinebynames	scalac failed		imports scala.scalanative; dotty rejects it (E008)
+programs/inlinedformaps	same		
 programs/inlineextractors	same		
 programs/inlinegivens	differ	Show$given_Show_List.class	#605
 programs/inlineimports	same		
@@ -447,6 +455,7 @@ programs/moderate	same
 programs/modulewait	same		
 programs/namedargs	differ	O.class P.class	#625
 programs/namedpatterns	same		
+programs/namedpfpatterns	same		
 programs/namedtupleops	same		
 programs/namedtuples	differ	namedtuples$package$.class namedtuples$package.class	#607; #625
 programs/nameorder	same		
@@ -561,7 +570,7 @@ programs/threads	same
 programs/throws	same		
 programs/topexports	differ	Impl.class topexports$package.class	#625
 programs/traces	same		
-programs/trackedparams	same		
+programs/trackedparams	differ	SetFunctor.class	#641
 programs/traitbridges	same		
 programs/traitorder	same		
 programs/traitparams	differ	traitparams$package$LC$1.class	#605
