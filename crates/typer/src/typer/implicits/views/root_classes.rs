@@ -4,6 +4,7 @@
 
 use super::super::super::Typer;
 use crate::symbols::Completion;
+use names::nme;
 use syntax::ast::Tree;
 use tasty::tags::OBJECT;
 use tasty::{Kind, SymbolId, Universe};
@@ -43,13 +44,41 @@ pub fn library_objects(u: &mut Universe, out: &mut Vec<SymbolId>) -> Option<()> 
     while let Some(p) = packages.pop() {
         for d in u.decls(p).ok()? {
             match u.symbol(d).kind {
-                Kind::Package if u.symbol(d).name != "scalanative" => packages.push(d),
+                Kind::Package if u.full_name(d) != SCALA_NATIVE => packages.push(d),
                 _ => out.extend(object_class(u, d)),
             }
         }
     }
     Some(())
 }
+
+/// Adds the classes of the objects of every package of the class path to `out`, those of the
+/// empty package, of `java` and `java.lang` and under `java` left out as dotty's `rootsStrictlyIn`
+/// does, and Scala Native's as by `library_objects`: the objects dotty's import suggestions may
+/// search, since it searches every package that anything has completed; `None` if the files of
+/// one cannot be read.
+pub fn class_path_objects(u: &mut Universe, out: &mut Vec<SymbolId>) -> Option<()> {
+    let mut packages = vec![u.root()];
+    while let Some(p) = packages.pop() {
+        let unsearched = SKIPPED_PACKAGES.contains(&u.full_name(p).as_str());
+        for d in u.decls(p).ok()? {
+            match u.symbol(d).kind {
+                Kind::Package if !matches!(u.full_name(d).as_str(), JAVA | SCALA_NATIVE) => packages.push(d),
+                Kind::Package => {}
+                _ if unsearched => {}
+                _ => out.extend(object_class(u, d)),
+            }
+        }
+    }
+    Some(())
+}
+
+/// The packages whose members dotty's import suggestions leave out.
+pub const SKIPPED_PACKAGES: &[&str] = &["", nme::EMPTY_PACKAGE, JAVA, "java.lang"];
+/// The package whose subpackages dotty's import suggestions search only if imported or enclosing.
+const JAVA: &str = "java";
+/// Scala Native's package of the Scala library, which the suggestions' roots leave out.
+const SCALA_NATIVE: &str = "scala.scalanative";
 
 /// Whether script class `c`, its parents not entered yet, has parents written or may have.
 fn has_parent_trees(t: &Typer<'_>, c: SymbolId) -> bool {

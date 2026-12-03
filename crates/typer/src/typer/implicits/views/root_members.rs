@@ -8,7 +8,7 @@
 
 use super::super::super::Typer;
 use super::Goal;
-use super::root_classes::{library_objects, object_class, script_classes};
+use super::root_classes::{class_path_objects, library_objects, object_class, script_classes};
 use crate::ctx::{Ctx, Level};
 use crate::defn::is_pseudo_union_module;
 use crate::symbols::Completion;
@@ -33,7 +33,8 @@ impl Typer<'_> {
     }
 
     /// Tells whether `f` holds for a member of an object in the script, a Scala library object or
-    /// an object imported in `ctx`, Scala.js's `js.|` left out, or those are not all known.
+    /// an object imported in `ctx`, in the code of `typeChecks` of any object of the class path
+    /// (`class_path_objects`), Scala.js's `js.|` left out, or those are not all known.
     pub fn any_root_member(&mut self, ctx: Ctx, f: impl FnMut(&mut Self, SymbolId) -> bool) -> bool {
         self.any_member_in(ctx, false, f)
     }
@@ -56,6 +57,8 @@ impl Typer<'_> {
         };
         if library_objects(self.u, &mut containers).is_none()
             || self.imported_objects(ctx, &mut containers, false).is_none()
+            || objects_only && enclosing_package_objects(self, ctx, &mut containers).is_none()
+            || self.checked_code.is_some() && class_path_objects(self.u, &mut containers).is_none()
         {
             return true;
         }
@@ -144,6 +147,19 @@ pub fn finds_completing(t: &mut Typer<'_>, name: &str, ctx: Ctx) -> bool {
             found.syms.iter().any(|s| matches!(t.syms.completions.get(s), Some(Completion::Completing(_))))
         }
     }
+}
+
+/// Adds the classes of the objects of the named packages enclosing `ctx` to `out`; `None` if the
+/// files of one cannot be read.
+fn enclosing_package_objects(t: &mut Typer<'_>, ctx: Ctx, out: &mut Vec<SymbolId>) -> Option<()> {
+    let enclosing: Vec<SymbolId> = std::iter::successors(Some(ctx.owner), |&o| t.u.symbol(o).owner).collect();
+    for p in enclosing {
+        let named = !matches!(t.u.full_name(p).as_str(), "" | nme::EMPTY_PACKAGE);
+        if t.u.symbol(p).kind == Kind::Package && named {
+            out.extend(t.u.decls(p).ok()?.into_iter().filter_map(|d| object_class(t.u, d)));
+        }
+    }
+    Some(())
 }
 
 /// Whether a definition of a package, class or object under `root`, `root` included, satisfies

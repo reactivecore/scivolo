@@ -268,11 +268,60 @@ const LOCAL_GIVENS: &[(&str, &[&str])] = &[
     ),
 ];
 
-/// A unit typed before the one of `typeChecks`: an implicit that supplies `OWr[Int]` in an object
-/// outside the implicit scope, which dotty's message suggests to import.
+/// A unit typed before the one of `typeChecks`: implicits in objects outside the implicit scope,
+/// which dotty's message suggests to import: one that supplies `OWr[Int]` with the given of the
+/// implicit scope of `Wr[Int]`, a given `Full[Int]`, and ones of `Head[Int]` and of `Ann[Int]`,
+/// whose class has an `implicitNotFound` message, that need a `Need[Int]`.
 const SUGGESTED: &str = "package sg\ntrait Wr[A]; trait OWr[A] extends Wr[A]; trait OFr[A] extends OWr[A]\n\
     object Wr { given Wr[Int] = null }\n\
-    object OFr { implicit def fromWr[T](implicit w: Wr[T]): OFr[T] = null }\n";
+    object OFr { implicit def fromWr[T](implicit w: Wr[T]): OFr[T] = null }\n\
+    trait Full[A]; object FullI { given Full[Int] = null }\n\
+    trait Head[A]; trait Need[A]; object HeadI { implicit def h[T](implicit n: Need[T]): Head[T] = null }\n\
+    @annotation.implicitNotFound(\"No Ann for ${A}\") trait Ann[A]\n\
+    object AnnI { implicit def a[T](implicit n: Need[T]): Ann[T] = null }\n";
+
+/// The first line, imports and code of `typeCheckErrors` after `SUGGESTED`, with the message
+/// dotty lists for it or our refusal: for a given of an imported object, which dotty's message
+/// names as not imported with `import given`.
+const SUGGESTIONS: &[(&str, &str, &str, &str)] = &[
+    (
+        "import sg.*",
+        "",
+        "f(1)",
+        "No given instance of type sg.OWr[Int] was found for parameter w of method f in object O\\n\\n\
+         The following import might fix the problem:\\n\\n  import sg.OFr.fromWr\\n\\n\"",
+    ),
+    (
+        "import sg.*",
+        "",
+        "g",
+        "No given instance of type sg.Full[Int] was found for parameter fu of method g in object O\\n\\n\
+         The following import might fix the problem:\\n\\n  import sg.FullI.given_Full_Int\\n\\n\"",
+    ),
+    (
+        "import sg.*",
+        "",
+        "k",
+        "No given instance of type sg.Head[Int] was found for parameter hd of method k in object O\\n\\n\
+         The following import might make progress towards fixing the problem:\\n\\n  import sg.HeadI.h\\n\\n\"",
+    ),
+    ("import sg.*", "import sg.FullI.*; ", "g", UNLISTED),
+    (
+        "package sg",
+        "",
+        "g",
+        "No given instance of type sg.Full[Int] was found for parameter fu of method g in object O\\n\\n\
+         The following import might fix the problem:\\n\\n  import sg.FullI.given_Full_Int\\n\\n\"",
+    ),
+    (
+        "package sg",
+        "",
+        "n",
+        "No Ann for Int\\n\\nThe following import might make progress towards fixing the problem:\\n\\n  \
+         import sg.AnnI.a\\n\\n\"",
+    ),
+];
+const UNLISTED: &str = "typeCheckErrors of code with errors it cannot list";
 
 #[test]
 fn type_checks_with_a_suggested_import() {
@@ -281,12 +330,62 @@ fn type_checks_with_a_suggested_import() {
     if jars.iter().any(|j| !j.exists()) {
         return;
     }
-    let mut u = Universe::open(&jars).expect("the library");
-    dump(&mut u, &SourceFile::new("sg.scala", SUGGESTED), &[], false, false);
-    let text = "import sg.*\nobject O { def f[T](t: T)(implicit w: OWr[T]): Int = 1; \
-                def g = scala.compiletime.testing.typeChecks(\"f(1)\") }\n";
-    let actual = dump(&mut u, &SourceFile::new("case.scala", text), &[], false, false);
-    assert!(actual.contains("#Boolean:\"false\""), "{}", actual.lines().next().unwrap_or_default());
+    let mut failures = Vec::new();
+    for &(first, imports, code, message) in SUGGESTIONS {
+        let mut u = Universe::open(&jars).expect("the library");
+        dump(&mut u, &SourceFile::new("sg.scala", SUGGESTED), &[], false, false);
+        let text = format!(
+            "{first}\nobject O {{ def f[T](t: T)(implicit w: OWr[T]): Int = 1; \
+             def g(using fu: Full[Int]) = 1; def k(using hd: Head[Int]) = 1; def n(using an: Ann[Int]) = 1; \
+             def a = {{ {imports}scala.compiletime.testing.typeChecks(\"{code}\") }}; \
+             def b = {{ {imports}scala.compiletime.testing.typeCheckErrors(\"{code}\").map(_.message) }} }}\n"
+        );
+        let actual = dump(&mut u, &SourceFile::new("case.scala", text.as_str()), &[], false, false);
+        let answered = message == UNLISTED || actual.contains("#Boolean:\"false\"");
+        if !answered || !actual.contains(message) {
+            failures.push(format!("{first} {code}: {actual}"));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// Units typed before the one of `typeCheckErrors`: a given, a conversion and an extension method
+/// in package `fo`, which dotty's suggestions search once anything completed `fo`, as a reference
+/// to `fo.Thing` does: it then suggests `import fo.FarI.given_Far_Int`, `import fo.FarC.c` and
+/// `import fo.FarX.twice`, else nothing.
+const FAR: &[(&str, &str)] = &[
+    ("fa.scala", "package fa\ntrait Far[A]\n"),
+    (
+        "fo.scala",
+        "package fo\nobject FarI { given fa.Far[Int] = null }\n\
+         object FarC { implicit def c(i: String): fa.Far[String] = null }\n\
+         object FarX { extension (i: Int) def twice: Int = i }\nobject Thing { val v = 1 }\n",
+    ),
+];
+
+#[test]
+fn type_check_errors_with_a_suggestion_in_another_package() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if jars.iter().any(|j| !j.exists()) {
+        return;
+    }
+    let mut failures = Vec::new();
+    for code in ["p", "val b: Far[String] = \\\"s\\\"", "1.twice"] {
+        let mut u = Universe::open(&jars).expect("the library");
+        for &(name, unit) in FAR {
+            dump(&mut u, &SourceFile::new(name, unit), &[], false, false);
+        }
+        let text = format!(
+            "import fa.*\nobject O {{ val x = fo.Thing.v; def p(using fa: Far[Int]) = 1; \
+             def b = scala.compiletime.testing.typeCheckErrors(\"{code}\").map(_.message) }}\n"
+        );
+        let actual = dump(&mut u, &SourceFile::new("case.scala", text.as_str()), &[], false, false);
+        if !actual.contains(UNLISTED) {
+            failures.push(format!("{code}: {actual}"));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
 /// A missing implicit argument whose type has an open type variable, `Conversion[UC, P]`, with
