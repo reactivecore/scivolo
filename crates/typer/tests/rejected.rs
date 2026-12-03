@@ -457,6 +457,11 @@ abstract class S[+Repr] { def f(): Repr }
 class Ops[A](val xs: Arr[A]) extends S[Arr[A]] { def f(): Arr[A] = xs }\n",
                 clash,
             ),
+            (
+                "class V(val o: Any) extends AnyVal
+object O extends Ordering[V] { def compare(a: V, b: V): Int = 0 }\n",
+                "which overrides method compare(x: T, y: T): Int in trait Ordering",
+            ),
         ],
         &[
             "class X(val underlying: Int) extends AnyVal
