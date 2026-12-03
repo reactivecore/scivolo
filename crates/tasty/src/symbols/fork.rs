@@ -41,6 +41,7 @@ impl Universe {
             deferred: self.deferred.clone(),
             with_inits: self.with_inits.clone(),
             jvm_target: self.jvm_target,
+            tasty_only: self.tasty_only,
             java_source_params: self.java_source_params.clone(),
             owners_before_lifting: self.owners_before_lifting.clone(),
             scala2_classes: self.scala2_classes.clone(),

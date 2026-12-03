@@ -53,7 +53,7 @@ pub fn scala_markers(cf: &mut ClassFile, mirror: bool) {
     }
 }
 
-/// A class file: the class's internal name, its bytes, the TASTy its `TASTY` attribute names, the
+/// A class file: the class's internal name, its bytes (none for `tasty_only`), the TASTy its `TASTY` attribute names, the
 /// index of its source file among the unit's files, and what Zinc knows of a class not local.
 pub struct ClassBytes {
     pub name: String,

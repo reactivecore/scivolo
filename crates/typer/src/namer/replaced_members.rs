@@ -14,15 +14,15 @@ impl Typer<'_> {
     /// stands for. Keeps the removed well-known symbols for `replace_well_known`.
     pub fn unenter_classpath_members(&mut self, package: SymbolId, name: &str) {
         let base = name.strip_suffix('$').unwrap_or(name);
-        for n in [base.to_owned(), format!("{base}$")] {
-            for d in self.u.decls_named(package, &n) {
-                let outside = self.u.symbol(d).tree.is_some() || self.u.is_stand_in(d);
-                if (outside || self.u.is_library_java_stub(d)) && self.u.symbol(d).name == n {
-                    if self.defn.is_well_known(d) || self.u.defn().is_well_known(d) {
-                        self.replaced_well_known.push(d);
-                    }
-                    self.u.unenter(d);
+        let names = [base.to_owned(), format!("{base}$")];
+        let found = names.each_ref().map(|n| self.u.decls_named(package, n));
+        for (n, d) in names.iter().zip(found).flat_map(|(n, ds)| ds.into_iter().map(move |d| (n, d))) {
+            let outside = self.u.symbol(d).tree.is_some() || self.u.is_stand_in(d);
+            if (outside || self.u.is_library_java_stub(d)) && self.u.symbol(d).name == *n {
+                if self.defn.is_well_known(d) || self.u.defn().is_well_known(d) {
+                    self.replaced_well_known.push(d);
                 }
+                self.u.unenter(d);
             }
         }
     }

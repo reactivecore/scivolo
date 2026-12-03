@@ -17,7 +17,9 @@ impl OverrideChecks {
     /// Why the class, which is concrete, may not be defined, if it may not: an abstract term
     /// member of it or of a base class has no concrete member of the class matching it, as `f` in
     /// `trait A { def f: Int }; class B extends A`; tracked members and those of javalib classes
-    /// the JDK lacks (`SequencedCollection` under `-java-output-version 17`) do not count. Once macro
+    /// the JDK lacks (`SequencedCollection` under `-java-output-version 17`) do not count, nor
+    /// those of Java classes where only TASTy is written (dotty's `hasJavaErasedOverriding` without
+    /// an erasure phase). Once macro
     /// annotations `expanded`, the members a macro made count as concrete.
     pub fn unimplemented(&self, t: &mut Typer<'_>, expanded: bool) -> Option<&'static str> {
         let bases = t.u.linearization(self.cls);
@@ -30,7 +32,9 @@ impl OverrideChecks {
                 "scala.reflect.Enum" => enum_,
                 _ => false,
             };
-            if synthesized || t.u.jdk_lacks_class(base) {
+            let unchecked =
+                t.u.is_tasty_only() && (t.u.is_java_defined(base) || t.u.jdk_class_of(base).is_some());
+            if synthesized || unchecked || t.u.jdk_lacks_class(base) {
                 continue;
             }
             let decls = t.u.jdk_viewed_decls(base);

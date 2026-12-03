@@ -4,7 +4,7 @@
 use super::super::{Kind, SymbolId, Universe};
 use super::class::{Owners, member};
 use super::signatures::{Sig, bounded_by_object};
-use super::{annotation, classpath};
+use super::{annotation, classpath, visibility};
 use crate::tags::{OBJECT, PRIVATE, PRIVATEqualified};
 use crate::types::Type;
 use classfile::{ACC_ANNOTATION, ACC_PRIVATE, ACC_PROTECTED, ACC_PUBLIC, ACC_STATIC, ClassInfo, MemberInfo};
@@ -17,8 +17,8 @@ impl Universe {
     /// the members of its JDK class file named as no library member of `c` is, nor a concrete one
     /// of its bases (`FilterReader.close`, abstract in javalib's `Reader`), its base classes'
     /// first, once per class: an object's class gets the static members, a class the instance
-    /// ones; package-private ones are left out. A name of which a member is refused is not
-    /// entered.
+    /// ones; package-private ones but constructors are left out. A name of which a member is
+    /// refused is not entered.
     pub fn enter_jdk_members(&mut self, c: SymbolId) {
         if !self.jdk_member_classes.insert(c) {
             return;
@@ -92,12 +92,9 @@ impl Universe {
         let statics = self.symbol(c).flags.has(OBJECT);
         let Some(owners) = library_owners(self, c, statics, info) else { return };
         let members = info.fields.iter().map(|f| (f, false)).chain(info.methods.iter().map(|m| (m, true)));
-        let visible = |m: &MemberInfo| m.access & (ACC_PUBLIC | ACC_PROTECTED) != 0;
-        let wanted: Vec<_> = members
-            .filter(|(m, _)| {
-                visible(m) && (m.access & ACC_STATIC != 0) == statics && keep(m) && !self.has_jdk_member(c, m)
-            })
-            .collect();
+        let seen =
+            |m: &MemberInfo| visibility::is_seen(m) && (m.access & ACC_STATIC != 0) == statics && keep(m);
+        let wanted: Vec<_> = members.filter(|(m, _)| seen(m) && !self.has_jdk_member(c, m)).collect();
         let mut entered: Vec<SymbolId> = Vec::new();
         let mut refused: FxHashSet<&str> = FxHashSet::default();
         for &(m, method) in &wanted {

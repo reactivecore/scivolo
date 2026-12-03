@@ -15,7 +15,8 @@ use syntax::ast::{NodeId, Tree};
 use tasty::{Kind, SymbolId, TypeId};
 
 /// The annotation classes refused: those whose meaning dotty's later phases implement and the
-/// lowering does not. A backend's own annotations are its code generator's to read or refuse.
+/// lowering does not, but where only TASTy is written. A backend's own annotations are its code
+/// generator's to read or refuse.
 const REFUSED: [&str; 1] = ["scala.native"];
 
 impl Typer<'_> {
@@ -43,7 +44,7 @@ impl Typer<'_> {
                 continue;
             };
             let name = self.u.full_name(class);
-            if REFUSED.contains(&name.as_str()) {
+            if REFUSED.contains(&name.as_str()) && !(self.u.is_tasty_only() && self.may_be_native(sym)) {
                 self.unsupported(annot, &format!("annotation @{name}"));
                 continue;
             }
@@ -67,6 +68,13 @@ impl Typer<'_> {
                 }
             }
         }
+    }
+
+    /// Whether `sym` is a method without a body of a class other than a trait, as dotty's
+    /// `checkWellFormed` asks of a `@native` one.
+    fn may_be_native(&self, sym: SymbolId) -> bool {
+        let owner = self.u.symbol(sym).owner;
+        self.u.is_deferred(sym) && owner.is_some_and(|o| self.u.is_class(o) && !self.u.is_trait(o))
     }
 
     /// The class of annotation `annot`, its type tree typed in `ctx` (dotty's

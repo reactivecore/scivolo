@@ -7,7 +7,8 @@
 
 use super::super::{Kind, SymbolId, Universe};
 use crate::tags::{PRIVATE, PRIVATEqualified, PROTECTED, PROTECTEDqualified};
-use classfile::{ACC_PRIVATE, ACC_PROTECTED, ACC_PUBLIC};
+use classfile::{ACC_PRIVATE, ACC_PROTECTED, ACC_PUBLIC, MemberInfo};
+use names::nme;
 
 /// Determines the modifiers of Java access flags `access`.
 pub fn modifiers(access: u16) -> &'static [u8] {
@@ -17,6 +18,13 @@ pub fn modifiers(access: u16) -> &'static [u8] {
         _ if access & ACC_PROTECTED != 0 => &[PROTECTED, PROTECTEDqualified],
         _ => &[PRIVATEqualified],
     }
+}
+
+/// Determines whether a library class gets member `m` of its JDK class: it is public, protected or
+/// a package-private constructor.
+pub fn is_seen(m: &MemberInfo) -> bool {
+    let constructor = m.name == nme::CONSTRUCTOR && m.access & ACC_PRIVATE == 0;
+    constructor || m.access & (ACC_PUBLIC | ACC_PROTECTED) != 0
 }
 
 /// Gives `s`, entered with the `modifiers` of `access`, its package as access qualifier unless

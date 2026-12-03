@@ -153,6 +153,8 @@ pub struct Universe {
     with_inits: SharedSet<SymbolId>,
     /// Whether the compilation targets the JVM.
     jvm_target: bool,
+    /// Whether only the TASTy of the sources is written.
+    tasty_only: bool,
     /// The parameter symbols of the methods of Java sources asked for.
     java_source_params: SharedMap<SymbolId, Vec<SymbolId>>,
     /// The owners lifted local classes had before lifting.

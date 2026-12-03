@@ -135,6 +135,21 @@ impl Universe {
         true
     }
 
+    /// Determines whether the JDK class file of library class `c` derives from that of library
+    /// class `base`, as `AbstractStringBuilder`'s from `CharSequence`'s, which javalib's does not.
+    pub fn jdk_derives_from(&mut self, c: SymbolId, base: SymbolId) -> bool {
+        let (Some(info), Some(base)) = (self.jdk_class_of(c), self.jdk_class_of(base)) else { return false };
+        let mut todo = vec![info];
+        while let Some(info) = todo.pop() {
+            if info.name == base.name {
+                return true;
+            }
+            let parents = info.superclass.iter().chain(&info.interfaces);
+            todo.extend(parents.filter_map(|p| self.jdk_class(p)));
+        }
+        false
+    }
+
     /// Reads the type of member `m` of a `java.*` or `javax.*` class of the library from that
     /// class's JDK class file (`Comparator.thenComparing[U <: Comparable[? >: U]]` where javalib
     /// has `U <: Comparable[U]`), the JDK class's type parameters standing for the library
