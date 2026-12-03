@@ -462,6 +462,28 @@ class Ops[A](val xs: Arr[A]) extends S[Arr[A]] { def f(): Arr[A] = xs }\n",
 object O extends Ordering[V] { def compare(a: V, b: V): Int = 0 }\n",
                 "which overrides method compare(x: T, y: T): Int in trait Ordering",
             ),
+            (
+                "class X(val u: Object) extends AnyVal
+trait P[T] { def get: T }
+trait PX extends P[X] { def get: X = new X(null) }
+class R extends PX\n",
+                "bridge generated for member method get: X in trait PX",
+            ),
+            (
+                "class X(val u: Object) extends AnyVal
+trait A { def f(x: X): Unit }
+trait B[T] { def f(x: T): Unit = () }
+class C extends A with B[X]\n",
+                "which overrides method f(x: X): Unit in trait A",
+            ),
+            (
+                "class X(val u: Object) extends AnyVal
+trait A { def f(x: X): Unit }
+trait B[T] { def f(x: T): Unit = () }
+class S extends B[X]
+class C extends S with A\n",
+                "which overrides method f(x: X): Unit in trait A",
+            ),
         ],
         &[
             "class X(val underlying: Int) extends AnyVal
