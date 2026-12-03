@@ -769,6 +769,21 @@ fn inline_accessors_of_an_assignment_in_dotty_order() {
     assert_eq!(accessors, expected, "{text}");
 }
 
+/// References dotty keeps in types change no member: the private object of a value class, which
+/// its forwarders call, keeps its name; a lambda creating an inner class of a value of its static
+/// object, and one casting a captured value as erasure drops it, are static and capture nothing.
+#[test]
+fn references_dotty_keeps_in_types_change_no_member() {
+    let out = compile("droppedrefs");
+    let Some(r) = javap(&out, "droppedrefs.R$") else { return };
+    assert!(r.contains("private static final droppedrefs.R$V$ V;"), "{r}");
+    let Some(imported) = javap(&out, "droppedrefs.Imported$") else { return };
+    let lambda = "private static final droppedrefs.Outer$Inner mk$$anonfun$1(java.lang.String);";
+    assert!(imported.contains(lambda), "{imported}");
+    let Some(casts) = javap(&out, "droppedrefs.Casts$") else { return };
+    assert!(casts.contains("private static final java.lang.Object run$$anonfun$1();"), "{casts}");
+}
+
 /// Line marks as dotty writes them: an inlined self reference on the call's line, an object's
 /// `<clinit>` on the line its parents end, and a closure's `this` on its method's line.
 #[test]

@@ -3,21 +3,47 @@
 
 use crate::Lower;
 use syntax::ast::Span;
-use typer::tpd::TNodeId;
+use tasty::{Erased, SymbolId};
+use typer::tpd::{TNodeId, Tree};
 
 /// `expr.toX` for primitive `expr` of erased letter `from`, converted to primitive `to`, if the
 /// class of `from` has that method (dotty's `primitiveConversion`).
 pub fn primitive_conversion(l: &mut Lower, expr: TNodeId, from: char, to: char) -> Option<TNodeId> {
-    let class = l.u.class_ref(&crate::definitions::primitive_class_name(from)?);
-    let class = l.u.class_symbol(class)?;
-    let target = crate::definitions::primitive_class_name(to)?;
-    let simple = target.rsplit('.').next()?;
-    let method = l.u.decl(class, &format!("to{simple}")).ok()?.into_iter().next()?;
+    let method = conversion(l, from, to)?;
     if from == to {
         return None;
     }
     let select = l.select(expr, method, Span::NONE);
     Some(l.positioned(select))
+}
+
+/// The method `toX` of the class of primitive letter `from` converting to primitive `to`.
+fn conversion(l: &mut Lower, from: char, to: char) -> Option<SymbolId> {
+    let class = l.u.class_ref(&crate::definitions::primitive_class_name(from)?);
+    let class = l.u.class_symbol(class)?;
+    let target = crate::definitions::primitive_class_name(to)?;
+    let simple = target.rsplit('.').next()?;
+    l.u.decl(class, &format!("to{simple}")).ok()?.into_iter().next()
+}
+
+/// Whether erasure makes cast `t` a `ClassCastException` that drops its operand: a cast between
+/// primitive types without a conversion, as `true.asInstanceOf[Int]`, or of `Unit` to one.
+pub fn drops_operand(l: &mut Lower, t: TNodeId) -> bool {
+    let Tree::TypeApply { fun, args } = *l.tpd.tree(t) else { return false };
+    let cast = l.tpd.sym(fun).is_some_and(|s| s == l.defs.as_instance_of || s == l.defs.type_cast);
+    let (Tree::Select { qualifier, .. }, true) = (l.tpd.tree(fun), cast) else { return false };
+    let (expr, tpt) = (*qualifier, l.tpd.items(args)[0]);
+    let target = l.tpd.tpe(tpt);
+    let widened = l.u.widen(l.tpd.tpe(expr));
+    let widened_target = l.u.widen(target);
+    if l.u.value_class(widened_target).is_some() || l.u.value_class(widened).is_some() {
+        return false;
+    }
+    match (l.u.erase(widened), l.u.erase(target)) {
+        (Erased::Prim(a), Erased::Prim(b)) => a != b && conversion(l, a, b).is_none(),
+        (Erased::Unit, Erased::Prim(_)) => true,
+        _ => false,
+    }
 }
 
 /// `throw new ClassCastException()` at `expr`, which it drops, with dotty's warning that the

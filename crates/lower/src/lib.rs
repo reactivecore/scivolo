@@ -241,6 +241,11 @@ pub struct Lower<'a> {
     /// The part after the `$$` of the name of each private member made public and of each outer
     /// accessor.
     unexpanded: FxHashMap<SymbolId, String>,
+    /// The qualifiers made where dotty refers by an identifier whose type holds the prefix, as the
+    /// object in the forwarders of a value class's methods.
+    implicit_qualifiers: FxHashSet<TNodeId>,
+    /// The casts whose operand erasure drops, which lifted functions do not capture.
+    dropped_operands: FxHashSet<TNodeId>,
     /// The object class each static member `MoveStatics` moved was defined in.
     moved_from: FxHashMap<SymbolId, SymbolId>,
     /// The method each function `LambdaLift` lifted became.
@@ -535,6 +540,8 @@ impl<'a> Lower<'a> {
             file_starts: Vec::new(),
             lifted_from: FxHashMap::default(),
             unexpanded: FxHashMap::default(),
+            implicit_qualifiers: FxHashSet::default(),
+            dropped_operands: FxHashSet::default(),
             moved_from: FxHashMap::default(),
             lifted_to: FxHashMap::default(),
             super_accessors: FxHashMap::default(),

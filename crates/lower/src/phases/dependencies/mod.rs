@@ -13,6 +13,7 @@ use super::explicit_outer::in_term;
 use super::local_free::{is_term, original_owner};
 use super::mixin::mixins;
 use super::mixin_forwarders::forwarded;
+use super::type_tests::primitive_conversion::drops_operand;
 use super::walk::subtrees;
 use crate::Lower;
 use rustc_hash::FxHashMap;
@@ -82,6 +83,9 @@ struct Collect<'a, 'l> {
 pub fn dependencies(l: &mut Lower, root: TNodeId) -> Dependencies {
     let (mut ctors, mut created) = (FxHashMap::default(), FxHashMap::default());
     for t in subtrees(l.tpd, root) {
+        if matches!(l.tpd.tree(t), Tree::TypeApply { .. }) && drops_operand(l, t) {
+            l.dropped_operands.insert(t);
+        }
         match *l.tpd.tree(t) {
             Tree::TypeDef { rhs, .. } => {
                 let Tree::Template { constr, .. } = *l.tpd.tree(rhs) else { continue };
