@@ -64,7 +64,7 @@ impl Typer<'_> {
                 _ => "type",
             };
             format!("@publicInBinary cannot be used on {shown} definitions")
-        } else if owner_kind != Some(Kind::Class) && !constructor_param {
+        } else if !matches!(owner_kind, Some(Kind::Class | Kind::Package)) && !constructor_param {
             "@publicInBinary cannot be used on local definitions".to_owned()
         } else if flags.is(f::PARAM_ACCESSOR) && flags.is(f::PRIVATE) {
             "@publicInBinary cannot be non `val` constructor parameters".to_owned()

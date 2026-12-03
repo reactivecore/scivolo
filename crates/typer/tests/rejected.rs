@@ -3186,6 +3186,7 @@ fn misplaced_static_public_in_binary_and_unroll_annotations() {
             format!("{unroll}final class F(a: String, @unroll b: Boolean = true)\n").as_str(),
             format!("{pib}class Bar(@publicInBinary private[Bar] val z: Int):\n  @publicInBinary private[Bar] def h = z\n")
                 .as_str(),
+            format!("package p\n{pib}@publicInBinary private[p] object O\n").as_str(),
         ],
     );
 }
