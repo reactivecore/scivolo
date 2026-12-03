@@ -17,7 +17,7 @@ import shutil
 import subprocess
 import sys
 
-from dotty_jvm import JOBS, LIBRARY, ROOT, SCALA, TIMEOUT, ran, run, scivolo, write
+from dotty_jvm import JOBS, LIBRARY, ROOT, SCALA, STACK, TIMEOUT, ran, run, scivolo, write
 
 PROGRAMS = ROOT / "tests/programs"
 WORK = ROOT / "tmp/jvm"
@@ -27,7 +27,7 @@ FRAME = re.compile(r"\t(at |\.\.\. \d+ more)")
 def java(name, out):
     """The exit code and output of program `name`'s classes in `out` on the JVM."""
     cp = f"{out}:{PROGRAMS / name}:{LIBRARY}"
-    cmd = ["java", "-Xverify:all", "-Duser.language=en", "-Duser.country=US", "-cp", cp, name]
+    cmd = ["java", "-Xverify:all", STACK, "-Duser.language=en", "-Duser.country=US", "-cp", cp, name]
     code, output, _ = run(cmd, TIMEOUT, stderr=subprocess.STDOUT, cwd=PROGRAMS / name)
     return code, output
 
