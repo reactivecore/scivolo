@@ -21,8 +21,12 @@ object Casts:
     catch case e: ClassCastException => "CCE"
 
   def run(t: Boolean): String = attempt(t.asInstanceOf[Int])
+  def local(t: Boolean): String = attempt({ def f(k: Int) = t && k > 0; f(3) }.asInstanceOf[Int])
+  def cls(t: Boolean): String = attempt({ class L { def v = t }; L().v }.asInstanceOf[Int])
 
 @main def Main(): Unit =
   println(R().h)
   println(Imported.mk("a").x)
   println(Casts.run(true))
+  println(Casts.local(true))
+  println(Casts.cls(true))
