@@ -56,6 +56,7 @@ mod expand_sams;
 mod explicit_outer;
 mod explicit_self;
 mod extension_methods;
+mod extension_symbols;
 mod first_transform;
 mod fold_condition;
 mod format_checker;

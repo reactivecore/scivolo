@@ -7,9 +7,11 @@ use super::super::Typer;
 use super::override_kinds::located;
 use super::result_types::is_checked_term;
 use super::{OverrideChecks, overridable};
+use crate::pickle::super_param_aliases;
+use crate::tpd::Template;
 use syntax::ast::Span;
 use syntax::config::{Migration, Severity};
-use tasty::tags::{MUTABLE, PARAMsetter, TRACKED};
+use tasty::tags::{MUTABLE, PARAMalias, PARAMsetter, TRACKED};
 use tasty::{Kind, SymbolId};
 
 impl OverrideChecks {
@@ -66,20 +68,43 @@ fn is_inherited_accessor(t: &mut Typer<'_>, member: SymbolId, other: SymbolId) -
     false
 }
 
-/// The parameter accessor of the superclass of `sym`'s class that `sym` forwards to: the
-/// non-private one of the same name, or that of a private one's superclass (dotty's
-/// `ParamForwarding.inheritedAccessor`, a private accessor taken as an alias of its superclass's).
+/// The parameter accessor of the superclass of `sym`'s class that `sym` forwards to (dotty's
+/// `ParamForwarding.inheritedAccessor`).
 fn inherited_accessor(t: &mut Typer<'_>, sym: SymbolId) -> Option<SymbolId> {
     let owner = t.u.symbol(sym).owner?;
-    let first = t.u.parents(owner).first().copied()?;
-    let superclass = t.u.class_symbol(first).filter(|&c| !t.u.is_trait(c))?;
     let name = t.u.symbol(sym).name.clone();
-    let decls = t.u.decls_named(superclass, &name);
+    superclass_accessor(t, owner, &name)
+}
+
+/// The parameter accessor named `name` of the superclass of class `class`: the non-private one,
+/// or, for a private one flagged `PARAMalias`, the one it forwards to; an alias that lowering an
+/// earlier REPL input unentered counts.
+fn superclass_accessor(t: &mut Typer<'_>, class: SymbolId, name: &str) -> Option<SymbolId> {
+    let first = t.u.parents(class).first().copied()?;
+    let superclass = t.u.class_symbol(first).filter(|&c| !t.u.is_trait(c))?;
     let accessor = |t: &Typer<'_>, c| is_param_accessor(t, c) && !t.u.symbol(c).flags.has(MUTABLE);
-    let candidate = decls.into_iter().find(|&c| accessor(t, c))?;
+    let named = t.u.decls_named(superclass, name).into_iter().find(|&c| accessor(t, c));
+    let unentered = || {
+        let alias = |&&s: &&SymbolId| t.u.symbol(s).owner == Some(superclass) && t.u.symbol(s).name == name;
+        t.syms.super_param_aliases.iter().find(alias).copied()
+    };
+    let candidate = named.or_else(unentered)?;
+    let alias =
+        t.u.symbol(candidate).flags.has(PARAMalias) || t.syms.super_param_aliases.contains(&candidate);
     match t.u.symbol(candidate).is_private() {
         false => Some(candidate),
-        true => inherited_accessor(t, candidate),
+        true if alias => superclass_accessor(t, superclass, name),
+        true => None,
+    }
+}
+
+impl Typer<'_> {
+    /// Records the private parameter accessors class template `template` passes on to the
+    /// superclass parameters of the same name, as `x` in `class C(x: Int) extends A(x)` (dotty's
+    /// `forwardParamAccessors`, which flags them `SuperParamAlias`).
+    pub fn record_super_param_aliases(&mut self, template: &Template) {
+        let aliases = super_param_aliases(self.u, &self.tpd, template);
+        self.syms.super_param_aliases.extend(aliases.into_iter().map(|(_, alias)| alias));
     }
 }
 

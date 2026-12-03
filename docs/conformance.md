@@ -139,11 +139,11 @@ instead of the run.
 
 | Outcome | tests/neg |
 |---|---:|
-| passed | 524 |
+| passed | 526 |
 | missing errors | 110 |
 | errors elsewhere | 3 |
 | refused | 1136 |
-| accepted | 62 |
+| accepted | 60 |
 | crashed | 0 |
 | timeout | 1 |
 | skipped | 36 |
@@ -498,11 +498,10 @@ under tmp/jvm-check. Results:
 - **Differences open, not accepted:**
   - members and signatures: the by-name result in a `$superArg$` method's signature and the
     `EnclosingMethod` of anonymous classes in super arguments (`localclasses2`), an `$adapted`
-    closure (`calleeclosures`), the closure parameters of `primitivecasts`, generic signatures of
-    synthetic fields (`namedtuples`);
+    closure (`calleeclosures`), the closure parameters of `primitivecasts`;
   - trait methods of classes in a package `java.*`, which the JVM does not load (`closuretypes`);
   - not yet sorted: `canequalgivens`, `extensiontupling`,
-    `keptliteralviews`, `requireconsterrors`, `shapelessgeneric`, `valthistype`.
+    `keptliteralviews`, `requireconsterrors`.
 
 Scala's library (#222, ADR 0110): each of the 649 `.scala` files of `scala-library-3.9.0`'s
 sources jar is compiled alone by `scivolo-jvm --scalalib` and its class files compared through

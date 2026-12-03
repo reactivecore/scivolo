@@ -855,3 +855,43 @@ fn outer_references_and_object_inits_on_dotty_lines() {
     let Some(wide) = javap_verbose(&out, "outerlines.Wide$") else { return };
     assert_eq!(member_lines(&wide, "static {}"), ["line 26: 0", "line 26: 10"], "{wide}");
 }
+
+/// As dotty: the local of an inlined block that ends a block whose value is dropped spans the `pop`
+/// of the block's value.
+#[test]
+fn locals_of_dropped_inlined_blocks_span_the_pop() {
+    let out = compile("droppedinlined");
+    let Some(text) = javap_verbose(&out, "droppedinlined.O$") else { return };
+    let range = text.lines().find_map(|l| match l.split_whitespace().collect::<Vec<_>>()[..] {
+        [start, length, _, "m$proxy1", _] => Some(start.parse::<u32>().ok()? + length.parse::<u32>().ok()?),
+        _ => None,
+    });
+    let end = format!("{}: return", range.unwrap_or_else(|| panic!("{text}")));
+    assert!(text.lines().any(|l| l.trim() == end), "{text}");
+}
+
+/// As dotty: the field of `val _` has no generic signature, its getter has one; the static
+/// forwarder of a top-level `val _` comes after those of simple names.
+#[test]
+fn wildcard_val_fields_have_no_generic_signature() {
+    let out = compile("wildcardvals");
+    let Some(class) = javap_verbose(&out, "wildcardvals.C") else { return };
+    let field = "private final scala.collection.immutable.List _$1;";
+    assert!(class.contains(field), "{class}");
+    assert!(
+        class.contains("private final scala.collection.immutable.List<java.lang.Object> named;"),
+        "{class}"
+    );
+    let Some(forwarders) = javap(&out, "wildcardvals.wildcardvals$package") else { return };
+    let (zz, wildcard) = (forwarders.find("int zz()"), forwarders.find("> _$"));
+    assert!(zz.is_some_and(|z| wildcard.is_some_and(|w| z < w)), "{forwarders}");
+}
+
+/// As dotty: the result of a value class method of type `this.type` stays unboxed.
+#[test]
+fn value_class_this_type_results_stay_unboxed() {
+    let out = compile("valuethistype");
+    let Some(text) = javap(&out, "valuethistype.Main$") else { return };
+    let ops = member_ops(&text, "int run()");
+    assert!(!ops.contains(&"new"), "{text}");
+}

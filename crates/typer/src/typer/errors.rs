@@ -63,6 +63,17 @@ pub fn does_not_conform_to_bound(arg: &str, which: &str, bound: &str) -> Message
     )
 }
 
+/// `DoesNotConformToBound` for a wildcard type argument shown as `arg` whose bounds do not overlap
+/// its `which` bound, `upper` or `lower`, shown as `bound`.
+pub fn does_not_overlap_bound(arg: &str, which: &str, bound: &str) -> Message {
+    message(
+        57,
+        "Type Mismatch",
+        true,
+        format!("Type argument {arg} does not overlap with {which} bound {bound}"),
+    )
+}
+
 /// `UnreducibleApplication` for the higher-kinded type shown as `tycon` applied to wildcards.
 pub fn unreducible_application(tycon: &str) -> Message {
     let text = format!("unreducible application of higher-kinded type {tycon} to wildcard arguments");

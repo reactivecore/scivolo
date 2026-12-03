@@ -45,7 +45,9 @@ const UNCHECKED_OVERRIDE: &str = "scala.annotation.unchecked.uncheckedOverride";
 /// another it may not or without `override` or with an incompatible type, an
 /// `override` member overrides nothing, it inherits conflicting members, or it is concrete with
 /// an abstract member left unimplemented. A class with a macro annotation keeps its
-/// last check until the annotations expanded.
+/// last check until the annotations expanded; the check of `val` parameters waits until all
+/// classes were typed.
+#[derive(Clone)]
 pub struct OverrideChecks {
     cls: SymbolId,
     span: Span,
@@ -71,6 +73,16 @@ impl Typer<'_> {
             if let Some(what) = checks.unimplemented(self, true) {
                 self.unsupported_at(checks.span, what);
             }
+        }
+    }
+
+    /// Checks the members overriding `val` parameters of the classes typed since the `from`th
+    /// one, once the parameter accessors their superclasses pass on are known.
+    pub fn check_val_parameter_overrides(&mut self, from: usize) {
+        let pending = self.val_param_checks.split_off(from.min(self.val_param_checks.len()));
+        for checks in pending {
+            let own = self.u.symbol(checks.cls).decls.clone();
+            checks.val_parameter_overrides(self, &own);
         }
     }
 }
@@ -106,7 +118,7 @@ impl OverrideChecks {
         if !t.diags.has_errors() && self.incompatible_type(t, &own) {
             return t.unsupported_at(self.span, "override with an incompatible type");
         }
-        self.val_parameter_overrides(t, &own);
+        t.val_param_checks.push(self.clone());
         self.bridge_clashes(t, &own);
         self.unroll_clashes(t, &own);
         if self.overrides_nothing(t) {

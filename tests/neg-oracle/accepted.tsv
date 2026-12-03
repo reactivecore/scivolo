@@ -2,7 +2,6 @@
 25198	#623 macros, staging, tuples
 adhoc-extension	#110 warnings as errors
 cc-fresh-levels.scala	#45 capture checking
-existentials.scala	#618 bounds
 expeimental-flag.scala	#621 @experimental, @preview
 experimental-imports.scala	#621 @experimental, @preview
 experimental-message-experimental-flag	#621 @experimental, @preview
@@ -47,7 +46,6 @@ i25548.scala	#110 warnings as errors
 i25571.scala	#110 warnings as errors
 i25644.scala	#45 capture checking
 i4385.scala	#567 dotty's limits
-i6205.scala	#618 bounds
 i8900-promote.scala	#618 bounds
 impl-conv	#110 warnings as errors
 infer-union-warning-id.scala	#110 warnings as errors

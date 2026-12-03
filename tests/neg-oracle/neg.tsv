@@ -73,7 +73,7 @@ aliasing-subtypes.scala	refused	the typer does not support type member with conf
 alloc-abstract.scala	refused	the typer does not support missing argument
 ambiref.scala	refused	the typer does not support ambiguous reference: inherited and defined outside
 amp.scala	refused	the typer does not support `_` after a value that is not a function
-and-wildcard.scala	refused	the typer does not support parameterized type alias applied to a wildcard
+and-wildcard.scala	refused	the typer does not support adaptation dotty may make
 annot-printing.scala	passed	
 anon-mirror-gen-local.scala	refused	the typer does not support no implicit argument
 anonymous-instance-cannot-be-empty.scala	passed	
@@ -238,7 +238,7 @@ erasedValueb.scala	refused	the typer does not support reference to an erased def
 errorTypes.scala	passed	
 errpos.scala	passed	
 escapingRefs.scala	refused	the typer does not support adaptation dotty may make
-existentials.scala	accepted	
+existentials.scala	passed	
 expeimental-flag.scala	accepted	
 experimental-2.scala	refused	the typer does not support alias of a language import
 experimental-imports.scala	accepted	
@@ -1068,7 +1068,7 @@ i4373a.scala	missing errors	i4373a.scala:3 i4373a.scala:3
 i4373b.scala	missing errors	i4373b.scala:3
 i4373c.scala	passed	
 i4376.scala	passed	
-i4377.scala	refused	the typer does not support parameterized type alias applied to a wildcard
+i4377.scala	refused	the typer does not support adaptation dotty may make
 i4382.scala	refused	the typer does not support adaptation dotty may make
 i4385.scala	accepted	
 i4453.scala	missing errors	i4453.scala:1 i4453.scala:1
@@ -1179,7 +1179,7 @@ i6064.scala	refused	the typer does not support type argument of another kind
 i6183.scala	refused	the typer does not support ambiguous overload
 i6188.scala	refused	the typer does not support wildcard without expected type
 i6190.scala	refused	the typer does not support adaptation
-i6205.scala	accepted	
+i6205.scala	passed	
 i6225.scala	refused	the typer does not support opaque alias of a type constructor
 i6226.scala	missing errors	i6226.scala:11 i6226.scala:9
 i6242.scala	refused	the typer does not support extension method on a package

@@ -5,7 +5,7 @@
 
 use crate::name_kinds::{
     DEFAULT_GETTER, EXPAND_SEPARATOR, EXT_METH, INLINE_PREFIX, SUPER_PREFIX, TRAIT_SETTER_SEPARATOR,
-    UNIQUE_INLINE, WILDCARD_PARAM,
+    UNIQUE_INLINE, WILDCARD_PARAM, is_wildcard_param,
 };
 
 /// dotty's tag of a qualified name `p.x` (`QUALIFIED`).
@@ -72,7 +72,9 @@ pub fn name_key(name: &str) -> NameKey<'_> {
     if let Some(m) = name.strip_suffix(EXT_METH).filter(|m| !m.is_empty()) {
         return derived(EXT_METH_TAG, Info::None, m);
     }
-    if let Some(Ok(n)) = name.strip_prefix(WILDCARD_PARAM).map(str::parse) {
+    if is_wildcard_param(name)
+        && let Ok(n) = name[WILDCARD_PARAM.len()..].parse()
+    {
         return derived(UNIQUE, Info::Number(n), "");
     }
     for (separator, tag) in [(DEFAULT_GETTER, DEFAULT_GETTER_TAG), (UNIQUE_INLINE, UNIQUE)] {
@@ -131,9 +133,9 @@ mod tests {
 
     #[test]
     fn wildcard_names_after_simple_ones_by_number() {
-        let mut names = ["_$10", "uni", "_$2", "_$1", "addr"];
+        let mut names = ["_$10", "uni", "_$2", "_$1", "addr", "_$x", "_$"];
         names.sort_by_key(|n| name_key(n));
-        assert_eq!(names, ["addr", "uni", "_$1", "_$2", "_$10"]);
+        assert_eq!(names, ["_$", "_$x", "addr", "uni", "_$1", "_$2", "_$10"]);
     }
 
     #[test]
