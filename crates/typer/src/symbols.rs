@@ -96,6 +96,10 @@ pub struct Syms {
     pub private_within: FxHashMap<SymbolId, SymbolId>,
     /// The synthetic case-class methods that members of the user replaced, unentered.
     pub retracted: rustc_hash::FxHashSet<SymbolId>,
+    /// The private parameter accessors the superclass call passes on to the like-named superclass
+    /// parameter (dotty's `SuperParamAlias`), also once lowering an earlier REPL input unentered
+    /// them.
+    pub super_param_aliases: rustc_hash::FxHashSet<SymbolId>,
     /// The script methods whose result types are known before their bodies are typed: stated or
     /// inherited from an overridden member (dotty's `isCompleted` while typing a body).
     pub declared_results: rustc_hash::FxHashSet<SymbolId>,

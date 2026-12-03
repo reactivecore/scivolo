@@ -530,9 +530,6 @@ pub struct Typer<'a> {
     /// The override checks of the classes typed so far, whose check of members overriding `val`
     /// parameters waits until the superclass parameters each class passes on are known.
     pub val_param_checks: Vec<overrides::OverrideChecks>,
-    /// The private parameter accessors of the classes typed so far that their superclass call
-    /// passes on to the superclass parameter of the same name (dotty's `SuperParamAlias`).
-    pub super_param_aliases: FxHashSet<SymbolId>,
     /// The errors of dotty's `RefChecks`, a class not conforming to a parent's self type or a
     /// member overriding a final one, reported after typing if it reported none.
     pub refchecks_errors: Vec<(Span, syntax::diag::Message)>,
@@ -697,7 +694,6 @@ impl<'a> Typer<'a> {
             hidden_params: FxHashSet::default(),
             macro_annotated: Vec::new(),
             val_param_checks: Vec::new(),
-            super_param_aliases: FxHashSet::default(),
             refchecks_errors: Vec::new(),
             post_typer_errors: Vec::new(),
             quote_pattern: None,
