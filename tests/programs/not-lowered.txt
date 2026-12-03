@@ -3,8 +3,6 @@
 run resources its resource files are not on the classpath of a script
 nir overflow has a macro call (stackalloc), which needs a VM
 nir aliasextractors #595
-nir calleeclosures #595
 nir continuations #595
 nir localctors #595
 nir namedtupleops #595
-nir primitivecasts #595
