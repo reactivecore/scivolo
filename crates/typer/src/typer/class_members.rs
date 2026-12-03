@@ -68,8 +68,8 @@ impl Typer<'_> {
         classes
     }
 
-    /// The members named `name` of `classes`, base classes of `c` in linearization order, `c`'s
-    /// private ones if `own_private`, those compared completed unless being completed.
+    /// The visible members named `name` of `classes`, base classes of `c` in linearization order,
+    /// `c`'s private ones if `own_private`, those compared completed unless being completed.
     fn members_of_bases(
         &mut self,
         c: SymbolId,
@@ -85,6 +85,7 @@ impl Typer<'_> {
             let decls: Vec<SymbolId> = decls
                 .into_iter()
                 .filter(|&m| base == c && own_private || !self.u.symbol(m).flags.has(tasty::tags::PRIVATE))
+                .filter(|&m| !self.u.symbol(m).flags.has(tasty::tags::INVISIBLE))
                 .collect();
             for m in decls {
                 if self.u.is_type_symbol(m) {

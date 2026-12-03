@@ -150,7 +150,7 @@ impl Typer<'_> {
 
     /// Whether type reference `part` is to a class or type owned by a package or through objects
     /// by one, or to another symbol.
-    fn statically_named(&mut self, part: TypeId) -> bool {
+    pub fn statically_named(&mut self, part: TypeId) -> bool {
         let sym = match *self.u.ty(part) {
             Type::Sym(_, s) => s,
             Type::TypeRef(p, n) => match self.u.resolve(p, n, true) {

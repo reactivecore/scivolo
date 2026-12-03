@@ -86,7 +86,8 @@ impl Typer<'_> {
 }
 
 impl ImplicitSearch {
-    fn new(pt: TypeId, at: Span, ctx: Ctx, depth: u32, ignored: Vec<SymbolId>) -> Self {
+    /// Creates the search of `pt` at `at` in `ctx`, `depth` deep, that leaves out `ignored`.
+    pub fn new(pt: TypeId, at: Span, ctx: Ctx, depth: u32, ignored: Vec<SymbolId>) -> Self {
         ImplicitSearch { pt, by_name: false, at, ctx, depth, ignored, coherent: false }
     }
 

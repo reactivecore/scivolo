@@ -64,6 +64,7 @@ fn main() {
         wconf_warning,
         backend_parallelism,
         java_output_version,
+        deprecations,
     } = Options::checked(&options)
         .unwrap_or_else(|o| fail(&format!("the typer does not support option `{o}`")));
     settings.quirks = quirks;
@@ -79,7 +80,7 @@ fn main() {
         u.set_jdk(jdk());
         u.use_java_classfiles(&on_the_jvm)
             .unwrap_or_else(|e| fail(&format!("reading the class files of {jars:?}: {e}")));
-        u.use_java_sources(java_sources.clone());
+        u.use_java_sources(java_sources.clone()).unwrap_or_else(|e| fail(&e));
         if !earlier.is_empty() {
             u.set_earlier_run_entry(library.len());
         }
@@ -115,7 +116,7 @@ fn main() {
     }
     let mut warnings = match nowarn {
         true => Diagnostics::default(),
-        false => lower::with_wconf_warning(diags, wconf_warning),
+        false => lower::with_deprecations(lower::with_wconf_warning(diags, wconf_warning), deprecations),
     };
     if !nowarn {
         output::warn_case_collisions(&classes, &sources, &mut warnings);

@@ -144,7 +144,7 @@ impl Unpickler<'_> {
             TYPEPARAM | PARAM => parts.body.push(self.param(k)?),
             SELFDEF => parts.self_ = Some(self.self_def(k, parts.class)?),
             DEFDEF if before_constr => parts.constr = Some(self.member(k)?),
-            VALDEF | DEFDEF => parts.body.push(self.member(k)?),
+            VALDEF | DEFDEF => parts.body.extend(self.member_kept(k)?),
             TYPEDEF => parts.body.push(self.type_def(k)?),
             IMPORT | EXPORT => parts.body.extend(self.import_kept(k)?),
             tag if is_modifier(tag) => {}

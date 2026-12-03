@@ -68,7 +68,9 @@ pub fn dependencies(
             }
         };
         let enclosure = defs.get(&t).copied().or(enclosure);
-        let skipped = matches!(l.tpd.tree(t), Tree::TypeDef { .. }) || is_type_tree(l, t);
+        let skipped = matches!(l.tpd.tree(t), Tree::TypeDef { .. })
+            || is_type_tree(l, t)
+            || l.dropped_operands.contains(&t);
         if skipped {
             continue;
         }

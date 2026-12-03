@@ -7,9 +7,11 @@
 
 use super::Resolution;
 use super::shapes::unknown_param_function;
+use super::told_apart::alternative_texts;
 use crate::tpd::TNodeId;
 use crate::typer::{Pt, Typer};
 use syntax::ast::{NodeId, Tree};
+use syntax::diag::Message;
 use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl Resolution {
@@ -47,21 +49,24 @@ impl Resolution {
         }
 
         let args = self.overload_args_text(t, proto, alts)?;
-        let mut types = Vec::new();
+        let mut infos = Vec::new();
         for &s in alts.iter().rev().filter(|s| ambiguous.as_ref().is_none_or(|a| a.contains(s))) {
             let tpe = t.ref_type(self.prefix, s);
-            let info = t.method_info(tpe)?;
-            types.push(method_text(t, info)?);
+            infos.push(t.method_info(tpe)?);
         }
         let name = t.u.symbol(alts[0]).name.clone();
         let located = format!("method {name}{}", t.location(owner)?);
         let args = format!("({args})");
-        let msg = match ambiguous {
-            Some(_) => crate::typer::errors::ambiguous_overload(&located, &types, &args),
-            None => {
-                crate::typer::errors::no_matching_overload(&located, &types, &format!("arguments {args}"))
-            }
+        let shown = alternative_texts(t, &infos, &format!("{located} {args}"))?;
+        let mut msg = match ambiguous {
+            Some(_) => crate::typer::errors::ambiguous_overload(&located, &shown.types, &args),
+            None => crate::typer::errors::no_matching_overload(
+                &located,
+                &shown.types,
+                &format!("arguments {args}"),
+            ),
         };
+        explain(&mut msg, &shown.where_clause);
         Some(t.error(id, msg))
     }
 
@@ -82,7 +87,7 @@ impl Resolution {
             if t.term_symbol(tpe).is_some_and(|s| t.u.symbol(s).kind == Kind::Def) {
                 return None;
             }
-            texts.push(t.found_text(tpe)?);
+            texts.push(t.found_message_text(tpe)?);
         }
         Some(texts.join(", "))
     }
@@ -102,33 +107,47 @@ impl Resolution {
             return None;
         }
         let owner = t.u.symbol(alts[0]).owner?;
-        let mut types = Vec::new();
+        let mut infos = Vec::new();
         for &s in alts.iter().rev() {
             let tpe = t.ref_type(self.prefix, s);
-            let info = t.method_info(tpe)?;
-            types.push(method_text(t, info)?);
+            infos.push(t.method_info(tpe)?);
         }
         let name = t.u.symbol(alts[0]).name.clone();
         let located = format!("method {name}{}", t.location(owner)?);
         let expected = format!("expected type {}", t.plain_text(formal)?);
-        Some(t.error(id, crate::typer::errors::no_matching_overload(&located, &types, &expected)))
+        let shown = alternative_texts(t, &infos, &format!("{located} {expected}"))?;
+        let mut msg = crate::typer::errors::no_matching_overload(&located, &shown.types, &expected);
+        explain(&mut msg, &shown.where_clause);
+        Some(t.error(id, msg))
     }
 }
 
-/// Shows method type `info` as dotty's message shows it, `(x: Int): Int`.
+/// Adds `where_clause` to `msg` after an empty line, as dotty adds its explanations.
+fn explain(msg: &mut Message, where_clause: &str) {
+    if !where_clause.is_empty() {
+        msg.text.push_str(&format!("\n\n{where_clause}"));
+    }
+}
+
+/// Shows method type `info` as dotty's message shows it, `(x: Int): Int`, a class owned by a
+/// package other than the root by its full name, `(q: p.Q): p.R`.
 pub fn method_text(t: &mut Typer, info: TypeId) -> Option<String> {
+    let (mut plain, mut full) = (true, true);
     for part in t.type_parts(info) {
-        let known = match *t.u.ty(part) {
-            Type::Method { .. } | Type::Poly { .. } | Type::Param(..) | Type::ByName(_) => true,
-            Type::Constant(..) | Type::Str(_) => false,
-            _ => crate::typer::shown_types::is_concrete_part(t.u, part) && t.shown_as_dotty(part),
-        };
-        if !known {
-            return None;
+        let ty = *t.u.ty(part);
+        match ty {
+            Type::Method { .. } | Type::Poly { .. } | Type::Param(..) | Type::ByName(_) => {}
+            Type::Constant(..) | Type::Str(_) => return None,
+            _ if !crate::typer::shown_types::is_concrete_part(t.u, part) => return None,
+            _ => {
+                plain &= t.shown_as_dotty(part);
+                full &= t.statically_named(part);
+            }
         }
     }
-    if !t.distinct_names(&[info]) {
+    if !(plain || full) || !t.distinct_names(&[info]) {
         return None;
     }
-    Some(t.u.show_user(info)).filter(|text| !text.contains(['<', '?']))
+    let text = if plain { t.u.show_user(info) } else { t.u.show_message(info) };
+    Some(text).filter(|text| !text.contains(['<', '?']))
 }

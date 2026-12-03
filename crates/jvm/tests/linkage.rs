@@ -574,6 +574,24 @@ fn lifted_methods_of_anonymous_classes_follow_their_place() {
     assert_eq!(lifted, expected, "{text}");
 }
 
+/// The methods lifted from an anonymous class in a lambda of another's constructor come before
+/// those of a later anonymous class of the same method, as in dotty's traversal.
+#[test]
+fn lifted_methods_of_nested_anonymous_classes_follow_their_place() {
+    let out = compile("nestedanonorder");
+    let Some(text) = javap(&out, "NestedAnonOrder") else { return };
+    let lifted: Vec<&str> = text
+        .lines()
+        .filter(|l| l.contains("anonfun$") && l.ends_with(");"))
+        .filter_map(|l| l.split('(').next()?.rsplit(' ').next())
+        .collect();
+    let expected = [
+        "NestedAnonOrder$$anon$2$$_$$lessinit$greater$$anonfun$2",
+        "NestedAnonOrder$$anon$3$$_$$lessinit$greater$$anonfun$3",
+    ];
+    assert_eq!(lifted, expected, "{text}");
+}
+
 /// A match on Java's `byte` constants is a switch, as dotty's.
 #[test]
 fn matches_on_java_byte_constants_are_switches() {
@@ -755,7 +773,7 @@ fn value_class_super_accessors_after_params() {
 }
 
 /// The inline accessors of an assignment come in dotty's order: the getter of its variable, those
-/// of its value, then the setter.
+/// of its value, then the setter; that of a reference before that of its qualifier.
 #[test]
 fn inline_accessors_of_an_assignment_in_dotty_order() {
     let out = compile("accessororder");
@@ -767,6 +785,62 @@ fn inline_accessors_of_an_assignment_in_dotty_order() {
         "public final void accessororder$Box$$inline$y_$eq(T);",
     ];
     assert_eq!(accessors, expected, "{text}");
+    let Some(text) = javap(&out, "accessororder.Nest") else { return };
+    let accessors: Vec<&str> = text.lines().filter(|l| l.contains("$$inline$")).map(str::trim).collect();
+    let expected = [
+        "public final int accessororder$Nest$$inline$v();",
+        "public final accessororder.Nest accessororder$Nest$$inline$inner();",
+    ];
+    assert_eq!(accessors, expected, "{text}");
+}
+
+/// The static variables of a Java enum's cases come before the enum class's fields, as dotty
+/// enters them before `Memoize` enters the fields.
+#[test]
+fn enum_case_variables_before_the_fields() {
+    let out = compile("enumfields");
+    let Some(text) = javap(&out, "enumfields.Planet") else { return };
+    let field =
+        |l: &&str| l.strip_prefix("  ").is_some_and(|m| !m.starts_with(' ') && !m.contains(['(', '{']));
+    let fields: Vec<&str> = text.lines().filter(|l| field(l) && l.ends_with(';')).map(str::trim).collect();
+    let expected = [
+        "public static enumfields.Planet Mercury;",
+        "public static enumfields.Planet Earth;",
+        "private final double mass;",
+        "private final double k;",
+        "private final int m;",
+    ];
+    assert_eq!(fields, expected, "{text}");
+}
+
+/// References dotty keeps in types change no member: the private object of a value class, which
+/// its forwarders call, keeps its name; a lambda creating an inner class of a value of its static
+/// object, and one casting a captured value as erasure drops it, are static and capture nothing;
+/// a local function or class in such an operand still captures its values.
+#[test]
+fn references_dotty_keeps_in_types_change_no_member() {
+    let out = compile("droppedrefs");
+    let Some(r) = javap(&out, "droppedrefs.R$") else { return };
+    assert!(r.contains("private static final droppedrefs.R$V$ V;"), "{r}");
+    let Some(imported) = javap(&out, "droppedrefs.Imported$") else { return };
+    let lambda = "private static final droppedrefs.Outer$Inner mk$$anonfun$1(java.lang.String);";
+    assert!(imported.contains(lambda), "{imported}");
+    let Some(casts) = javap(&out, "droppedrefs.Casts$") else { return };
+    assert!(casts.contains("private static final java.lang.Object run$$anonfun$1();"), "{casts}");
+    assert!(casts.contains("private final boolean f$1(boolean, int);"), "{casts}");
+}
+
+/// As dotty: a hoisted by-name super argument returns `() ?=> T`, whose signature names `T`; the
+/// test of an `isEmpty` of type `false` evaluates it and branches on `true`.
+#[test]
+fn by_name_super_arguments_and_constant_tests_as_dotty() {
+    let out = compile("bynamesuperargs");
+    let Some(named) = javap_verbose(&out, "bynamesuperargs.Named$") else { return };
+    let header = "private static java.lang.String Named$$superArg$1(int);";
+    assert!(named.contains(header) && named.contains("// (I)Ljava/lang/String;"), "{named}");
+    let Some(digits) = javap(&out, "bynamesuperargs.bynamesuperargs$package$") else { return };
+    let ops = member_ops(&digits, "int digits(int)");
+    assert!(has_run(&ops, &["invokevirtual", "pop", "iconst_1", "ifeq"]), "{digits}");
 }
 
 /// Line marks as dotty writes them: an inlined self reference on the call's line, an object's
@@ -780,4 +854,44 @@ fn outer_references_and_object_inits_on_dotty_lines() {
     assert_eq!(member_lines(&crash, "static {}"), ["line 22: 0"], "{crash}");
     let Some(wide) = javap_verbose(&out, "outerlines.Wide$") else { return };
     assert_eq!(member_lines(&wide, "static {}"), ["line 26: 0", "line 26: 10"], "{wide}");
+}
+
+/// As dotty: the local of an inlined block that ends a block whose value is dropped spans the `pop`
+/// of the block's value.
+#[test]
+fn locals_of_dropped_inlined_blocks_span_the_pop() {
+    let out = compile("droppedinlined");
+    let Some(text) = javap_verbose(&out, "droppedinlined.O$") else { return };
+    let range = text.lines().find_map(|l| match l.split_whitespace().collect::<Vec<_>>()[..] {
+        [start, length, _, "m$proxy1", _] => Some(start.parse::<u32>().ok()? + length.parse::<u32>().ok()?),
+        _ => None,
+    });
+    let end = format!("{}: return", range.unwrap_or_else(|| panic!("{text}")));
+    assert!(text.lines().any(|l| l.trim() == end), "{text}");
+}
+
+/// As dotty: the field of `val _` has no generic signature, its getter has one; the static
+/// forwarder of a top-level `val _` comes after those of simple names.
+#[test]
+fn wildcard_val_fields_have_no_generic_signature() {
+    let out = compile("wildcardvals");
+    let Some(class) = javap_verbose(&out, "wildcardvals.C") else { return };
+    let field = "private final scala.collection.immutable.List _$1;";
+    assert!(class.contains(field), "{class}");
+    assert!(
+        class.contains("private final scala.collection.immutable.List<java.lang.Object> named;"),
+        "{class}"
+    );
+    let Some(forwarders) = javap(&out, "wildcardvals.wildcardvals$package") else { return };
+    let (zz, wildcard) = (forwarders.find("int zz()"), forwarders.find("> _$"));
+    assert!(zz.is_some_and(|z| wildcard.is_some_and(|w| z < w)), "{forwarders}");
+}
+
+/// As dotty: the result of a value class method of type `this.type` stays unboxed.
+#[test]
+fn value_class_this_type_results_stay_unboxed() {
+    let out = compile("valuethistype");
+    let Some(text) = javap(&out, "valuethistype.Main$") else { return };
+    let ops = member_ops(&text, "int run()");
+    assert!(!ops.contains(&"new"), "{text}");
 }

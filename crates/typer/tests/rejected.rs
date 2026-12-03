@@ -340,7 +340,7 @@ fn implementations_with_other_clauses_access_or_java_parameters() {
             ),
             (
                 "trait A { def f: Int }\nclass P { protected def f: Int = 1 }\nclass B extends P with A\n",
-                "override with weaker access",
+                "has weaker access privileges; it should be public",
             ),
             (
                 "class C extends Comparable[Any] { def compareTo(o: Object): Int = 7 }\n",
@@ -375,6 +375,175 @@ class A(val x: String) extends Cmp[A] { def < (that: A) = this.x < that.x }\n",
     1
   }
 }\n",
+        ],
+    );
+}
+
+#[test]
+fn overrides_with_weaker_access_or_of_val_parameters() {
+    let weaker = "has weaker access privileges; it should be";
+    let protected = "it should be at least protected";
+    check(
+        &[
+            (
+                "class A { protected def f: Int = 1 }\nabstract class B extends A { override def f: Int }\n",
+                weaker,
+            ),
+            (
+                "trait Y { override def clone(): AnyRef }\n",
+                "is abstract,\nand is therefore overridden by concrete",
+            ),
+            (
+                "object X {
+  def m: Int = {
+    trait C { protected[C] def f: Int }
+    object C { class C2 extends C { protected[C] def f: Int = 42 } }
+    1
+  }
+}\n",
+                protected,
+            ),
+            (
+                "import scala.language.experimental.modularity
+import scala.language.future
+trait Gen:
+  private[Gen] val x: Any = ()
+trait Year2 extends (Gen { val x: Int })\n",
+                weaker,
+            ),
+            (
+                "import scala.language.future
+class A(val x: Int)
+class E extends A(1) { override val x = 2 }\n",
+                "cannot override val parameter value x in class A",
+            ),
+            (
+                "import scala.language.future
+trait U { def y: Int }
+class C(val y: Int)
+class D extends C(1) with U { override val y: Int = 3 }\n",
+                "cannot override val parameter value y in class C",
+            ),
+            (
+                "import scala.language.future
+class A(val x: Int)
+class D(override val x: Int) extends C(x)
+class C(x: Int) extends A(x + 1)\n",
+                "cannot override val parameter value x in class A",
+            ),
+            (
+                "import scala.language.future
+class A(val x: Int)
+class C(x: Int) extends A(0) { def g = x }
+class D(override val x: Int) extends C(x)\n",
+                "cannot override val parameter value x in class A",
+            ),
+        ],
+        &[
+            "import scala.language.future
+class D(override val x: Int) extends C(x)
+class C(x: Int) extends A(x)
+class A(val x: Int)\n",
+            "object X {
+  trait C { protected[C] def f: Int }
+  object C { class C2 extends C { protected[C] def f: Int = 42 } }
+}\n",
+            "import scala.language.future
+class A(val x: Int)
+class B(override val x: Int) extends A(x)
+class C(x: Int) extends A(x)
+class D(override val x: Int) extends C(x)
+class F(override val x: Int) extends A(0)\n",
+        ],
+    );
+}
+
+#[test]
+fn bridges_clashing_with_their_member() {
+    let clash = "clashes with definition of the member itself";
+    check(
+        &[
+            (
+                "class X(val underlying: Object) extends AnyVal
+trait Producer[T] { def produce: T }
+class XProducer extends Producer[X] { def produce = new X(null) }\n",
+                clash,
+            ),
+            (
+                "class Arr[T](private val underlying: scala.Array[T]) extends AnyVal
+abstract class S[+Repr] { def f(): Repr }
+class Ops[A](val xs: Arr[A]) extends S[Arr[A]] { def f(): Arr[A] = xs }\n",
+                clash,
+            ),
+            (
+                "class V(val o: Any) extends AnyVal
+object O extends Ordering[V] { def compare(a: V, b: V): Int = 0 }\n",
+                "which overrides method compare(x: T, y: T): Int in trait Ordering",
+            ),
+            (
+                "class X(val u: Object) extends AnyVal
+trait P[T] { def get: T }
+trait PX extends P[X] { def get: X = new X(null) }
+class R extends PX\n",
+                "bridge generated for member method get: X in trait PX",
+            ),
+            (
+                "class X(val u: Object) extends AnyVal
+trait A { def f(x: X): Unit }
+trait B[T] { def f(x: T): Unit = () }
+class C extends A with B[X]\n",
+                "which overrides method f(x: X): Unit in trait A",
+            ),
+            (
+                "class X(val u: Object) extends AnyVal
+trait A { def f(x: X): Unit }
+trait B[T] { def f(x: T): Unit = () }
+class S extends B[X]
+class C extends S with A\n",
+                "which overrides method f(x: X): Unit in trait A",
+            ),
+        ],
+        &[
+            "class X(val underlying: Int) extends AnyVal
+trait Producer[T] { def produce: T }
+class XProducer extends Producer[X] { def produce = new X(1) }\n",
+            "class X(val underlying: Object) extends AnyVal
+trait Producer[T] { def produce: T }
+trait XProducer extends Producer[X] { def produce = new X(null) }\n",
+        ],
+    );
+}
+
+#[test]
+fn forwarders_and_members_of_any_clashing_after_erasure() {
+    let defined = "name clash between defined and inherited member";
+    check(
+        &[
+            (
+                "import annotation.varargs
+trait C { @varargs def v(i: Int*) = () }
+class D extends C { def v(i: Array[Int]) = () }\n",
+                defined,
+            ),
+            ("trait S { def equals[T >: Boolean <: Boolean](obj: Any): T }\n", defined),
+            (
+                "import scala.annotation.unroll
+class Foo {
+  final def foo(x: Int, @unroll y: Int = 0) = x + y
+  def foo(x: Int) = -1
+}\n",
+                "Unrolled method foo clashes with existing declaration.",
+            ),
+        ],
+        &[
+            "import annotation.varargs
+trait C { @varargs def v(i: Int*) = () }
+class D extends C { override def v(i: Int*) = (); def v(i: Array[String]) = () }\n",
+            "class A { override def toString = \"a\"; override def hashCode = 1; override def equals(o: Any) = false }
+trait B { override def toString: String = \"b\"; def getClass(x: Int): Int = x }
+class C extends B { override def toString(): String = \"c\" }\n",
+            "import scala.annotation.unroll
+class Foo { final def foo(x: Int, @unroll y: Int = 0) = x + y; def foo(x: String) = -1 }\n",
         ],
     );
 }
@@ -1938,8 +2107,17 @@ fn type_arguments_outside_the_bounds_of_their_parameters() {
                 "def g[A >: Int](a: A) = a\ndef m = g[String](\"\")\n",
                 "Type argument String does not conform to lower bound Int",
             ),
+            (
+                "import scala.Tuple.IsMappedBy\ndef test0[F[_], T: IsMappedBy[F]]: Unit = ()\n",
+                "Type argument T does not conform to upper bound Tuple",
+            ),
+            (
+                "type Lt = [A] =>> [B <: A] =>> List[B]\ndef test3[T: Lt[String]]: Unit = ()\n",
+                "Type argument T does not conform to upper bound String",
+            ),
         ],
         &[
+            "import scala.Tuple.IsMappedBy\ndef test1[F[_], T <: Tuple: IsMappedBy[F]]: Unit = ()\ntype Lt = [A] =>> [B <: A] =>> List[B]\ndef test2[T <: String: Lt[String]]: Unit = ()\n",
             "class B[A <: AnyRef, C <: A]\nval b: B[? >: String, String] = null\nval d: B[? <: Int, ?] = null\nval j: B[?, ? <: Int] = null\n",
             "class H[A <: String, C >: A]\nval a: H[?, String] = null\n",
             "class F[A <: F[A, C], C]\nval f: F[?, Int] = null\n",
@@ -1964,6 +2142,34 @@ def test[T](p: P[T], t: T): Unit = p match
 }
 
 #[test]
+fn inferred_types_with_arguments_outside_their_bounds() {
+    let contra = "class Contra[-T >: Null]\n";
+    check(
+        &[
+            (
+                &format!("{contra}def foo =\n  class A\n  new Contra[A]\nval x = foo\n"),
+                "Type argument Nothing does not conform to lower bound Null in inferred type Contra[Nothing]",
+            ),
+            (
+                &format!("{contra}def foo =\n  class A\n  Option(new Contra[A])\n"),
+                "Type argument Nothing does not conform to lower bound Null in subpart Contra[Nothing] of \
+                 inferred type Option[Contra[Nothing]]",
+            ),
+            (
+                "trait Ord[T <: Ord[T]]\ncase class A(i: Int) extends Ord[A]\ncase class B(i: Int) extends Ord[B]\n\
+                 def f = if A(1).i == 1 then A(1) else B(2)\n",
+                "Type argument  >: A & B <: A | B does not overlap with upper bound Ord[Ord[? >: A & B <: A | B]#T] \
+                 in inferred type Ord[? >: A & B <: A | B]",
+            ),
+        ],
+        &[&format!(
+            "{contra}def foo =\n  class A\n  new Contra[A]\n  1\nval bar = new Contra[String]\n\
+             def baz: Contra[Null] =\n  class A\n  new Contra[A]\n"
+        )],
+    );
+}
+
+#[test]
 fn higher_kinded_abstract_types_applied_to_wildcards() {
     let error = "unreducible application of higher-kinded type";
     check(
@@ -1976,8 +2182,17 @@ fn higher_kinded_abstract_types_applied_to_wildcards() {
             ("object A:\n  opaque type O[X] = List[X]\ndef f(o: A.O[?]) = o\n", error),
             ("object A:\n  opaque type P[+X] <: Seq[X] = List[X]\ndef f(p: A.P[?]) = p\n", error),
             ("def f(x: IArray[?]) = x\n", error),
+            ("val x: ([X] =>> List[List[X]])[?] = Nil\n", error),
+            ("type CC[X] = List[Seq[X]]\nval y: CC[?] = Nil\n", "type [X] =>> List[Seq[X]] to"),
+            ("type P[X] = Map[X, X]\nval m: P[?] = Map()\n", "type [X] =>> Map[X, X] to"),
+            (
+                "class C[T]\ntype D[X] <: C[X]\ntype DD = [X] =>> D[D[X]]\nval z: DD[?] = ???\n",
+                "type [X] =>> D[D[X]] to",
+            ),
         ],
         &[
+            "type L[X] = List[X]\nval a: L[?] = Nil\ntype M[X] = Map[X, Int]\nval b: M[?] = Map()\n\
+             val e: Option[([X] =>> Either[X, Int])[?]] = None\nval h = List(List(1)).head\n",
             "type W[G[_], F[_] <: G[Int], X] = F[X]\n",
             "def f[F[_]](x: F[Int]) = x\n",
             "import scala.compiletime.ops.int.S\nval s: S[?] = ???\n",
@@ -2954,6 +3169,144 @@ fn illegal_paths_and_sam_types() {
     check(&rejected, &accepted);
 }
 
+#[test]
+fn method_signatures_naming_types_their_prefix_lacks() {
+    let selves = "trait Y { self: Z =>\n  type B = A\n  def f(a: B): Unit = ()\n  def g(): A = ???\n}\n\
+                  trait Z {\n  type A\n}\n";
+    let lift = "trait T { self: { type M = Int } =>\n  type T = self.M\n  def lift(x: Int): T = x\n}\n";
+    let rejected = [
+        (
+            format!("trait X {{ self: Y =>\n  f(g())\n}}\n{selves}"),
+            "Cannot resolve reference to type (X.this : Y & X).A",
+        ),
+        (
+            format!("{lift}class Test {{\n  val t = new T {{ type M = Int }}\n  t.lift(1)\n}}\n"),
+            "M exists as a member of the self type",
+        ),
+        (
+            "trait M { type Map; type Key }\nobject Foo {\n  val c: ((m: M) => m.Map => Int) => Int =\n    \
+             s => s(???)(???)\n}\n"
+                .to_owned(),
+            "Cannot resolve reference to type (?1 : Nothing).Map",
+        ),
+    ];
+    let accepted = [
+        format!("trait X {{ self: Y & Z =>\n  f(g())\n}}\n{selves}"),
+        format!(
+            "{lift}class Test {{\n  val t: T {{ type M = Int }} = new T {{ type M = Int }}\n  t.lift(1)\n}}\n"
+        ),
+        "trait M { type Map; type Key }\nobject Foo {\n  val c: ((m: M) => m.Map => Int) => Int =\n    \
+         s => s(new M { type Map = Int; type Key = Int })(1)\n}\n"
+            .to_owned(),
+    ];
+    let rejected: Vec<(&str, &str)> = rejected.iter().map(|(t, e)| (t.as_str(), *e)).collect();
+    let accepted: Vec<&str> = accepted.iter().map(String::as_str).collect();
+    check(&rejected, &accepted);
+}
+
+#[test]
+fn inaccessible_classes_created_by_inlined_code() {
+    let test = "object Test {\n  private class A() { def test = 42 }\n  private type T = Int\n  \
+                inline def foo: Int = A().test\n  inline def bar: Int = { val a: A = null; println(a); 1 }\n  \
+                inline def baz: Int = { val t: T = 1; t }\n  def here = foo\n  \
+                private class G[X](val x: X)\n  inline def gen: Int = G[Int](1).x + new G(2).x\n}\n";
+    check(
+        &[(
+            format!("{test}@main def main = Test.foo\n").as_str(),
+            "class A cannot be accessed as a member of Test.type from the top-level definitions in package \
+             <empty>",
+        )],
+        &[
+            format!("{test}@main def main = Test.bar + Test.baz + Test.here + Test.gen\n").as_str(),
+            "package lib:\n  trait RV:\n    private[lib] abstract class R[T](val x: T):\n      def get: T\n    \
+             inline def mk[T](v: T): R[T] = new R[T](v) { def get = x }\n    \
+             private[lib] class S[T](val x: T)\n    inline def ms[T](v: T): T = new S[T](v).x\n  \
+             object Api extends RV\n@main def run = println(lib.Api.mk(\"a\").get + lib.Api.ms(\"b\"))\n",
+        ],
+    );
+}
+
+#[test]
+fn bean_accessors_are_invisible_to_scala_code() {
+    let a = "class A:\n  @scala.beans.BeanProperty val x = 6\n";
+    check(
+        &[
+            (
+                format!("{a}class B(val a: A):\n  def x = a.getX()\n").as_str(),
+                "value getX is not a member of A",
+            ),
+            ("class A:\n  @scala.beans.BeanProperty val x = 6\n  def y = getX()\n", "Not found: getX"),
+        ],
+        &[format!("{a}class B(val a: A):\n  def x = a.x\n").as_str()],
+    );
+}
+
+#[test]
+fn misplaced_static_public_in_binary_and_unroll_annotations() {
+    let unroll = "//> using options -experimental\nimport scala.annotation.unroll\n";
+    let pib = "import scala.annotation.publicInBinary\n";
+    check(
+        &[
+            (
+                "import annotation.static\nabstract class A { def x: Int }\nclass T\nobject T extends A {\n  \
+                 @static override val x = 10\n}\n",
+                "@static members cannot override or implement non-static ones",
+            ),
+            (
+                format!("{unroll}trait U(a: String, @unroll b: Boolean = true)\n").as_str(),
+                "implementation restriction: Cannot unroll parameters of a trait constructor",
+            ),
+            (
+                format!(
+                    "{unroll}case class C(s: String, y: Boolean = true)\nobject C {{\n  \
+                     def apply(s: String, @unroll y: Boolean = true): C = new C(s, y)\n}}\n"
+                )
+                .as_str(),
+                "Cannot unroll parameters of method apply of a case class companion object",
+            ),
+            (format!("{pib}@publicInBinary class C\n").as_str(), "@publicInBinary cannot be used on class definitions"),
+            (
+                format!("{pib}class C:\n  def f =\n    @publicInBinary def g = ()\n    g\n").as_str(),
+                "@publicInBinary cannot be used on local definitions",
+            ),
+            (
+                format!("{pib}class Bar(@publicInBinary x: Int)\n").as_str(),
+                "@publicInBinary cannot be non `val` constructor parameters",
+            ),
+        ],
+        &[
+            "import annotation.static\nclass T\nobject T {\n  @static val x = 10\n}\n",
+            format!("{unroll}final class F(a: String, @unroll b: Boolean = true)\n").as_str(),
+            format!("{pib}class Bar(@publicInBinary private[Bar] val z: Int):\n  @publicInBinary private[Bar] def h = z\n")
+                .as_str(),
+            format!("package p\n{pib}@publicInBinary private[p] object O\n").as_str(),
+        ],
+    );
+}
+
+/// Misplaced `@static`, `@publicInBinary` and `@unroll` are reported at the line of the name of
+/// their definition, not of the annotation.
+#[test]
+fn misplaced_annotations_are_reported_at_their_definition() {
+    let cases = [
+        (
+            "import annotation.static\nabstract class A { def x: Int }\nclass T\nobject T extends A {\n  \
+             @static\n  override val x = 10\n}\n",
+            (6, 132),
+        ),
+        ("import scala.annotation.publicInBinary\n@publicInBinary\nclass C\n", (3, 0)),
+        (
+            "//> using options -experimental\nimport scala.annotation.unroll\ntrait U(a: String,\n  @unroll\n  \
+             b: Boolean = true)\n",
+            (5, 207),
+        ),
+    ];
+    for (text, error) in cases {
+        let Some(errors) = error_lines(text) else { return };
+        assert_eq!(errors, [error], "{text}");
+    }
+}
+
 /// The lines and codes of the errors of typing `text` alone, those dotty reports in erasure
 /// included; none without the library.
 fn error_lines(text: &str) -> Option<Vec<(usize, u16)>> {
@@ -3003,6 +3356,72 @@ fn type_tests_of_unrelated_classes_are_unreachable_case_errors() {
     for text in accepted {
         assert_eq!(error_lines(text), Some(Vec::new()), "{text}");
     }
+}
+
+#[test]
+fn array_element_operations_on_an_array_self_type() {
+    let expected = "Expected Array but was Foo";
+    check_errors(
+        &[
+            ("class Foo[U] { self: Array[U] =>\n  self(0)\n}\n", expected),
+            ("class Foo[U] { self: Array[U] =>\n  def a = self.apply(0)\n}\n", expected),
+            ("class Foo[U] { self: Array[U] =>\n  def b(u: U) = this(0) = u\n}\n", expected),
+        ],
+        &[
+            "class Foo[U] { self: Array[U] =>\n  def c = self.length\n}\nclass Bar { def d(xs: Array[Int]) = xs(0) }\n",
+        ],
+    );
+}
+
+/// Checks that each of `rejected` has exactly its error, also one erasure reports, and that
+/// `accepted` has none.
+fn check_errors(rejected: &[(&str, &str)], accepted: &[&str]) {
+    let errors = |text: &str| {
+        let diags = match typed_unit(text, Units::errors_first())? {
+            Ok(typed) => typed.diags,
+            Err(Fallback::Errors(d)) => d,
+            Err(Fallback::Unsupported { what, .. }) => panic!("unsupported {what} in {text}"),
+        };
+        let errors = diags.items.iter().filter(|d| d.level == syntax::diag::Level::Error);
+        Some(errors.map(|d| d.message.clone()).collect::<Vec<_>>())
+    };
+    for &(text, error) in rejected {
+        let Some(got) = errors(text) else { return };
+        assert_eq!(got, [error], "{text}");
+    }
+    for text in accepted {
+        assert_eq!(errors(text), Some(Vec::new()), "{text}");
+    }
+}
+
+#[test]
+fn type_tests_of_singleton_null_or_nothing() {
+    let singleton = "trait Singleton cannot be used in runtime type tests";
+    let rejected = [
+        ("def f(x: Any) = x match\n  case s: Singleton => 1\n  case _ => 2\n", singleton),
+        ("def f(x: \"a\") = x match\n  case s: (String & Singleton) => 1\n", singleton),
+        (
+            "type Axis = String & Singleton\ndef f(s: (Axis, Int) | Tuple1[(Axis, Int)]) = s match\n  \
+                 case (dim: Axis, size: Int) => dim\n  case _ => \"\"\n",
+            singleton,
+        ),
+        (
+            "def f(x: Any) = x match\n  case s: Nothing => 1\n  case _ => 2\n",
+            "class Nothing cannot be used in runtime type tests",
+        ),
+        (
+            "def f(x: Matchable) = x match\n  case _: (Singleton { def foo: Int }) => 1\n  case _ => 2\n",
+            singleton,
+        ),
+    ];
+    let calls = [
+        ("def k(x: Any) = x.isInstanceOf[Singleton]\n", singleton),
+        ("def k = null.isInstanceOf[Null]\n", "class Null cannot be used in runtime type tests"),
+    ];
+    let inline = "inline def g(x: Any) = x match\n  case s: Singleton => 1\n  case _ => 2\n\
+                  inline def h(x: Any) = x.isInstanceOf[Singleton]\n";
+    check_errors(&rejected, &[inline]);
+    check_errors(&calls, &[]);
 }
 
 /// The unreachable-case error of a typed pattern that binds in parentheses, as a bind `k @` or

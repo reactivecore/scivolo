@@ -40,12 +40,22 @@ impl Host for NoHost {
         Err("an implicit search in Term.betaReduce")
     }
 
-    fn missing_summoned(&mut self, _: Lent<'_>, _: TypeId, _: (Span, Span), _: Ctx) -> bool {
+    fn missing_summoned(&mut self, _: Lent<'_>, _: TypeId, _: (Span, Span), _: (Ctx, bool)) -> bool {
         false
     }
 
     fn this_call_hides_implicits(&mut self, _: Lent<'_>, _: Ctx) -> Result<bool, &'static str> {
         Ok(false)
+    }
+
+    fn check_access(
+        &mut self,
+        _: Lent<'_>,
+        _: (SymbolId, TypeId),
+        _: Ctx,
+        _: (Span, Span),
+    ) -> Result<(), &'static str> {
+        Ok(())
     }
 
     fn error(&mut self, _: Span, _: String) {}

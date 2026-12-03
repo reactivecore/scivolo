@@ -4,7 +4,7 @@
 
 use super::super::Cmp;
 use super::super::refs::Meaning;
-use crate::tags::{CASE, ENUM, FINAL, OBJECT, TRAIT};
+use crate::tags::{CASE, ENUM, OBJECT, TRAIT};
 use crate::types::{Type, TypeId};
 use crate::{ANY, Kind, NOTHING, SymbolId};
 use rustc_hash::FxHashSet;
@@ -24,7 +24,8 @@ impl Cmp<'_> {
     /// - `Nothing` is disjoint from everything; a union is disjoint if both sides are, an
     ///   intersection if one side is;
     /// - singletons such as `x.type` or `1` and objects by their value;
-    /// - classes when neither derives from the other and one is final or an object, or their
+    /// - classes when neither derives from the other and one is final (a JDK class as its class
+    ///   file says) or an object, or their
     ///   classes (traits left out) are unrelated, or a common base class gets disjoint arguments;
     /// - type lambdas by their arity and result; `AnyKind` is disjoint from nothing.
     ///
@@ -185,7 +186,7 @@ impl Cmp<'_> {
             return false;
         }
         let is_final =
-            |s: &mut Self, c: SymbolId| s.u.symbol(c).flags.has(FINAL) || s.u.symbol(c).flags.has(OBJECT);
+            |s: &mut Self, c: SymbolId| s.u.is_class_final_as_in_jdk(c) || s.u.symbol(c).flags.has(OBJECT);
         if is_final(self, c1) || is_final(self, c2) {
             return true;
         }

@@ -104,3 +104,15 @@ scala> object Ov extends Tv
 
 scala> Ov.tx + Ov.ty
 val res19: Int = 3
+
+scala> class Pa(val x: Int)
+// defined class Pa
+
+scala> class Pb(x: Int) extends Pa(x)
+// defined class Pb
+
+scala> class Pc(override val x: Int) extends Pb(x)
+// defined class Pc
+
+scala> Pc(3).x
+val res20: Int = 3

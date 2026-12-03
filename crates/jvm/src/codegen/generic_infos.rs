@@ -36,7 +36,7 @@ impl Gen<'_, '_> {
             (None, Some(f)) => f.info,
             (None, None) => self.seen_from_owner(sym),
         };
-        if self.of_private_trait_value(sym, mixed) || self.is_local(sym) {
+        if self.of_private_trait_value(sym, mixed) || self.is_local(sym) || self.has_erased_info(sym) {
             return None;
         }
 

@@ -57,11 +57,11 @@ programs dotty rejects; each has its issue in
 
 | Outcome | tests/neg |
 |---|---:|
-| passed | 503 |
-| missing errors | 109 |
-| errors elsewhere | 4 |
-| refused | 1131 |
-| accepted | 88 |
+| passed | 526 |
+| missing errors | 110 |
+| errors elsewhere | 3 |
+| refused | 1136 |
+| accepted | 60 |
 | crashed | 0 |
 | timeout | 1 |
 | skipped | 36 |

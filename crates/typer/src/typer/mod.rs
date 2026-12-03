@@ -13,12 +13,14 @@ mod and_or_types;
 mod and_type_members;
 mod annotated;
 mod anon_classes;
+mod application_checks;
 mod applied_constructor_types;
 mod applied_type_bounds;
 mod applied_type_checks;
 mod apply;
 mod apply_insertion;
 pub use tasty::approx;
+mod array_selects;
 mod ascriptions;
 mod assign;
 mod auto_apply;
@@ -36,6 +38,7 @@ mod captured_paths;
 mod case_companion;
 mod case_lambdas;
 mod cb_companions;
+mod checked_unsupplied;
 mod child_annotations;
 mod clashing_synthetics;
 mod class_members;
@@ -94,11 +97,13 @@ mod extension_alternatives;
 mod extension_calls;
 mod extension_setters;
 mod extractor_members;
+mod failing_candidates;
 mod false_deps;
 mod features;
 mod find_ref;
 mod format_views;
 mod forward_refs;
+mod found_text;
 mod full_refs;
 mod function_parts;
 mod function_types;
@@ -122,10 +127,12 @@ mod imported_proxies;
 mod imports;
 mod improved_instances;
 mod infer;
+mod inferred_type_checks;
 mod infix_tuples;
 mod inline_accessors;
 mod inline_host;
 mod inline_refs;
+mod inlined_access;
 mod interpolate;
 mod irrefutable;
 mod java_classes;
@@ -156,6 +163,7 @@ mod mismatch_args;
 mod mismatch_context;
 mod mismatch_text;
 mod mismatch_views;
+mod missing_types;
 mod named_args;
 mod named_tuple_from;
 mod named_tuple_patterns;
@@ -171,6 +179,7 @@ mod no_inits;
 mod non_method_apply;
 mod not_a_member;
 mod not_found;
+mod nullable_selectors;
 pub(crate) mod nullables;
 mod op_assign;
 mod opaque_paths;
@@ -518,6 +527,9 @@ pub struct Typer<'a> {
     /// The override checks of the classes with macro annotations, which check for unimplemented
     /// members once the annotations expanded.
     pub macro_annotated: Vec<overrides::OverrideChecks>,
+    /// The override checks of the classes typed so far, whose check of members overriding `val`
+    /// parameters waits until the superclass parameters each class passes on are known.
+    pub val_param_checks: Vec<overrides::OverrideChecks>,
     /// The errors of dotty's `RefChecks`, a class not conforming to a parent's self type or a
     /// member overriding a final one, reported after typing if it reported none.
     pub refchecks_errors: Vec<(Span, syntax::diag::Message)>,
@@ -681,6 +693,7 @@ impl<'a> Typer<'a> {
             poly_closures: FxHashMap::default(),
             hidden_params: FxHashSet::default(),
             macro_annotated: Vec::new(),
+            val_param_checks: Vec::new(),
             refchecks_errors: Vec::new(),
             post_typer_errors: Vec::new(),
             quote_pattern: None,

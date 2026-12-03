@@ -45,6 +45,7 @@ impl Units {
         let mut pickles = Vec::new();
         self.export_diags = None;
         typer.report_cyclic_base_type(Span::NONE);
+        typer.check_val_parameter_overrides(0);
         self.note(&mut typer);
         typer.typed_annotations();
         if !self.typer_only {
@@ -66,6 +67,7 @@ impl Units {
             typer.check_applied_types(root);
             typer.check_poly_function_types(root);
             typer.check_legal_paths(root);
+            typer.check_missing_types(root);
             self.note(&mut typer);
         }
         typer.report_post_typer_errors(typed_diags);

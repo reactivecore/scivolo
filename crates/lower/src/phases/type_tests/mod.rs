@@ -101,10 +101,20 @@ fn type_test(
         return unsupported(span, "type tests of unions or intersections of singletons");
     }
     let test = l.u.erase_boxed(target).boxing_unit();
-    if !matches!(test, Erased::Class(_) | Erased::Prim(_) | Erased::Array(_)) {
+    if is_singleton_class(l, dealiased)
+        || !matches!(test, Erased::Class(_) | Erased::Prim(_) | Erased::Array(_))
+    {
         return unsupported(span, "type tests of singletons, Null or Nothing");
     }
     is_instance_of(l, expr, test.clone(), &test, in_match, span)
+}
+
+/// Whether `t` is `Singleton`, possibly refined, which erases to `Object` but tests for no class.
+fn is_singleton_class(l: &mut Lower, t: tasty::TypeId) -> bool {
+    match *l.u.ty(t) {
+        Type::Refined(parent, ..) | Type::Rec(_, parent) => is_singleton_class(l, parent),
+        _ => l.u.class_symbol(t) == Some(l.u.defn().singleton),
+    }
 }
 
 /// `expr` tested for erased class `test`, `unboxed` the primitive tested for if `test` is its box

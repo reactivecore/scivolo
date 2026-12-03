@@ -18,6 +18,9 @@ use tasty::tags::SYNTHETIC;
 use tasty::{Flags, Kind, SymbolId, Type};
 use typer::tpd::{TNodeId, Tree, Walk};
 
+/// The class of the type of a by-name argument made a closure (dotty's `ByNameFunction`).
+const CONTEXT_FUNCTION0: &str = "scala.ContextFunction0";
+
 /// Rewrites the by-name arguments and references in class definition `td`.
 pub fn transform(l: &mut Lower, td: TNodeId) {
     let mut passed = FxHashSet::default();
@@ -57,6 +60,17 @@ fn rewrite_args(l: &mut Lower, t: TNodeId, owner: SymbolId, passed: &mut FxHashS
         let args = l.tpd.list(&new);
         l.tpd.get_mut(t).tree = Tree::Apply { fun, args };
     }
+}
+
+/// The widened type of argument `arg`: `() ?=> T` for a closure made of a by-name argument of
+/// type `T` (dotty's `ByNameFunction`).
+pub fn argument_type(l: &mut Lower, arg: TNodeId) -> tasty::TypeId {
+    let tpe = l.u.widen(l.tpd.tpe(arg));
+    let Some((_, &[result])) = l.u.applied(tpe).filter(|_| l.by_name_closures.contains(&arg)) else {
+        return tpe;
+    };
+    let function = l.u.class_ref(CONTEXT_FUNCTION0);
+    l.u.intern_applied(function, &[result])
 }
 
 /// Whether `s` is a by-name parameter, of a method or a class (dotty's `exprBecomesFunction`).
@@ -179,5 +193,7 @@ fn closure(l: &mut Lower, arg: TNodeId, owner: SymbolId, formal: tasty::TypeId) 
     if def_span.is_in_other_source() {
         l.own_spans.insert(closure, def_span.end_pos());
     }
-    l.block(&[def], closure, span)
+    let block = l.block(&[def], closure, span);
+    l.by_name_closures.insert(block);
+    block
 }

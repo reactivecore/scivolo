@@ -1,5 +1,5 @@
 use tasty::{JavaSources, Kind, SymbolId, Universe};
-use testprograms::{NATIVE_LIBRARY, library};
+use testprograms::{JAVALIB_TASTY, NATIVE_LIBRARY, library};
 
 /// The library with the TASTy of javalib and the JDK's declarations, if it is fetched.
 fn with_javalib() -> Option<Universe> {
@@ -35,13 +35,22 @@ fn java_source_parameters_are_stable_symbols() {
     u.use_java_classfiles(&[]).unwrap();
     let file =
         ("p/J.java".to_owned(), "package p; public class J { public int m(int a) { return a; } }".to_owned());
-    u.use_java_sources(JavaSources::parse(&[file]).unwrap());
+    u.use_java_sources(JavaSources::parse(&[file]).unwrap()).unwrap();
     let c = class(&mut u, "p", "J");
     let m = u.decls_named(c, "m")[0];
     let params = u.classfile_params(m);
     assert_eq!(params.len(), 1);
     assert_eq!(u.symbol(params[0]).name, "a");
     assert_eq!(u.classfile_params(m), params);
+}
+
+#[test]
+fn java_source_class_named_as_a_package_is_refused() {
+    let Some(mut u) = with_javalib() else { return };
+    u.use_java_classfiles(&[]).unwrap();
+    let file = ("scala/caps_1.java".to_owned(), "package scala; class caps {}".to_owned());
+    let refused = u.use_java_sources(JavaSources::parse(&[file]).unwrap());
+    assert_eq!(refused, Err("caps is already defined as package scala.caps (dotty's E161)".to_owned()));
 }
 
 #[test]
@@ -95,4 +104,38 @@ fn extern_objects_are_marked() {
     assert!(u.decl(net, "ip").unwrap().into_iter().all(|s| u.symbol(s).is_extern));
     let string = class(&mut u, "java.lang", "String");
     assert!(!u.symbol(string).is_extern);
+}
+
+/// Without a JDK, each top-level javalib class public in JDK 21 is final as JDK 21's class file says.
+#[test]
+fn javalib_classes_are_final_as_in_jdk_21_without_a_jdk() {
+    let (Some(mut plain), Some(mut u)) = (with_javalib(), with_javalib()) else { return };
+    let Ok(mut jdk) = classfile::Jdk::of_release(21) else { return };
+    if !jdk.is_readable() {
+        return;
+    }
+    u.set_jdk(jdk);
+    let jar = library(&[JAVALIB_TASTY]).unwrap().remove(0);
+    let mut zip = zip::ZipArchive::new(std::fs::File::open(jar).unwrap()).unwrap();
+    let names: Vec<String> =
+        (0..zip.len()).map(|i| zip.by_index(i).unwrap().name().unwrap().into_owned()).collect();
+    let classes = names.iter().filter_map(|n| n.strip_suffix(".tasty")).filter(|n| !n.contains('$'));
+    let mut checked = 0;
+    for path in classes {
+        let (pkg, name) = path.rsplit_once('/').unwrap();
+        let pkg = pkg.replace('/', ".");
+        let Some(p) = u.package(&pkg) else { continue };
+        let found =
+            u.decl(p, name).unwrap_or_default().into_iter().find(|&c| u.symbol(c).kind == Kind::Class);
+        let Some(c) =
+            found.filter(|&c| u.jdk_class_of(c).is_some_and(|i| i.access & classfile::ACC_PUBLIC != 0))
+        else {
+            continue;
+        };
+        let without = class(&mut plain, &pkg, name);
+        let is_final = u.is_class_final_as_in_jdk(c);
+        assert_eq!(plain.is_class_final_as_in_jdk(without), is_final, "{pkg}.{name}");
+        checked += 1;
+    }
+    assert!(checked > 500, "{checked}");
 }

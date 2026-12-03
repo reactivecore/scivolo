@@ -21,14 +21,19 @@ impl Typer<'_> {
     /// `case (a, b, c)` on a pair. Tests of unions, singletons, tuples, arrays, `Null`, `Nothing`,
     /// `Singleton` and abstract or opaque types are not checked, nor classes a value might be a
     /// subclass of at runtime; neither are inline matches and code in inline methods, whose
-    /// expansions dotty does not flag, in context `ctx`.
+    /// expansions dotty does not flag, in context `ctx`. Reports a test for `Singleton`, `Null` or
+    /// `Nothing` instead, as erasure does.
     pub fn check_reachable_type_test(&mut self, pt: Pt, tpe: TypeId, at: Offset, ctx: Ctx) {
         let Pt::Type(p) = pt else { return };
-        let inline = ctx.mode.is(Mode::INLINE_CASE) || self.enclosing_inline(ctx.owner).is_some();
-        if inline || self.is_sensical_test(p, tpe) {
+        if ctx.mode.is(Mode::INLINE_CASE) || self.enclosing_inline(ctx.owner).is_some() {
             return;
         }
-        self.erasure_diags.error_at(at, at, at, unreachable_case());
+        if self.check_untestable_pattern(tpe, at, ctx) {
+            return;
+        }
+        if !self.is_sensical_test(p, tpe) {
+            self.erasure_diags.error_at(at, at, at, unreachable_case());
+        }
     }
 
     /// Records the start of bind `id` for the typed pattern its body `body` is or binds through
@@ -124,12 +129,11 @@ impl Typer<'_> {
         if !self.is_checkable(found, test) || self.u.derives_from(found, test) {
             return true;
         }
-        let test_sym = self.u.symbol(test);
-        let (test_final, test_trait) = (test_sym.is_final(), self.u.is_trait(test));
+        let (test_final, test_trait) = (self.u.is_class_final_as_in_jdk(test), self.u.is_trait(test));
         let unrelated = !self.u.derives_from(test, found)
             && !self.u.derives_from(unboxed, found)
             && (test_final || !test_trait && !self.u.is_trait(found));
-        !self.u.symbol(found).is_final() && !unrelated
+        !self.u.is_class_final_as_in_jdk(found) && !unrelated
     }
 
     /// Whether the classes `found` and `test` allow a check that a test always fails (dotty's
