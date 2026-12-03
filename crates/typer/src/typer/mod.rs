@@ -19,6 +19,7 @@ mod applied_type_checks;
 mod apply;
 mod apply_insertion;
 pub use tasty::approx;
+mod array_selects;
 mod ascriptions;
 mod assign;
 mod auto_apply;

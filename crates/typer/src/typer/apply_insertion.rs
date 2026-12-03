@@ -75,7 +75,9 @@ impl Typer<'_> {
         let name = syntax::ast::TName { name: self.name(nme::APPLY), is_type: false };
         let apply_tpe = self.ref_type(Some(tpe), sym);
         let span = self.tpd.span(f).to_synthetic();
-        Ok(self.tpd.node(T::Select { qualifier: f, name }, span, Some(apply_tpe), Some(sym)))
+        let select = self.tpd.node(T::Select { qualifier: f, name }, span, Some(apply_tpe), Some(sym));
+        self.check_array_select(select, tpe, sym);
+        Ok(select)
     }
 
     /// Gives the tree of call `id` of function `fun`, typed as `f`, that `with_apply` refuses for

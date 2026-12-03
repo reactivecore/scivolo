@@ -22,7 +22,8 @@ enum Step {
     /// Leaving the case entered last.
     End,
     Applied(TNodeId),
-    TypeApply(TNodeId),
+    /// A type application and its owner.
+    TypeApply(TNodeId, SymbolId),
 }
 
 impl Typer<'_> {
@@ -38,7 +39,7 @@ impl Typer<'_> {
         let steps = RefCell::new(Vec::new());
         let mut patterns = FxHashSet::default();
         let owner = self.u.root();
-        let mut enter = |tpd: &mut Tpd, t: TNodeId, _| {
+        let mut enter = |tpd: &mut Tpd, t: TNodeId, owner| {
             if patterns.contains(&t) {
                 return Walk::Skip;
             }
@@ -48,7 +49,7 @@ impl Typer<'_> {
                     steps.borrow_mut().push(Step::Case(pat));
                 }
                 T::AppliedTypeTree { .. } => steps.borrow_mut().push(Step::Applied(t)),
-                T::TypeApply { .. } => steps.borrow_mut().push(Step::TypeApply(t)),
+                T::TypeApply { .. } => steps.borrow_mut().push(Step::TypeApply(t, owner)),
                 _ => {}
             }
             Walk::Children
@@ -86,7 +87,10 @@ impl Typer<'_> {
                     untyped -= u32::from(unknown);
                 }
                 Step::Applied(t) => self.check_applied_type(t, untyped > 0),
-                Step::TypeApply(t) => self.report_out_of_bounds(t),
+                Step::TypeApply(t, owner) => {
+                    self.report_out_of_bounds(t);
+                    self.check_type_test_call(t, owner);
+                }
             }
         }
         self.refuse_unreached_out_of_bounds();

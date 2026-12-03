@@ -462,6 +462,28 @@ class Ops[A](val xs: Arr[A]) extends S[Arr[A]] { def f(): Arr[A] = xs }\n",
 object O extends Ordering[V] { def compare(a: V, b: V): Int = 0 }\n",
                 "which overrides method compare(x: T, y: T): Int in trait Ordering",
             ),
+            (
+                "class X(val u: Object) extends AnyVal
+trait P[T] { def get: T }
+trait PX extends P[X] { def get: X = new X(null) }
+class R extends PX\n",
+                "bridge generated for member method get: X in trait PX",
+            ),
+            (
+                "class X(val u: Object) extends AnyVal
+trait A { def f(x: X): Unit }
+trait B[T] { def f(x: T): Unit = () }
+class C extends A with B[X]\n",
+                "which overrides method f(x: X): Unit in trait A",
+            ),
+            (
+                "class X(val u: Object) extends AnyVal
+trait A { def f(x: X): Unit }
+trait B[T] { def f(x: T): Unit = () }
+class S extends B[X]
+class C extends S with A\n",
+                "which overrides method f(x: X): Unit in trait A",
+            ),
         ],
         &[
             "class X(val underlying: Int) extends AnyVal
@@ -2067,8 +2089,17 @@ fn type_arguments_outside_the_bounds_of_their_parameters() {
                 "def g[A >: Int](a: A) = a\ndef m = g[String](\"\")\n",
                 "Type argument String does not conform to lower bound Int",
             ),
+            (
+                "import scala.Tuple.IsMappedBy\ndef test0[F[_], T: IsMappedBy[F]]: Unit = ()\n",
+                "Type argument T does not conform to upper bound Tuple",
+            ),
+            (
+                "type Lt = [A] =>> [B <: A] =>> List[B]\ndef test3[T: Lt[String]]: Unit = ()\n",
+                "Type argument T does not conform to upper bound String",
+            ),
         ],
         &[
+            "import scala.Tuple.IsMappedBy\ndef test1[F[_], T <: Tuple: IsMappedBy[F]]: Unit = ()\ntype Lt = [A] =>> [B <: A] =>> List[B]\ndef test2[T <: String: Lt[String]]: Unit = ()\n",
             "class B[A <: AnyRef, C <: A]\nval b: B[? >: String, String] = null\nval d: B[? <: Int, ?] = null\nval j: B[?, ? <: Int] = null\n",
             "class H[A <: String, C >: A]\nval a: H[?, String] = null\n",
             "class F[A <: F[A, C], C]\nval f: F[?, Int] = null\n",
@@ -3167,6 +3198,72 @@ fn type_tests_of_unrelated_classes_are_unreachable_case_errors() {
     for text in accepted {
         assert_eq!(error_lines(text), Some(Vec::new()), "{text}");
     }
+}
+
+#[test]
+fn array_element_operations_on_an_array_self_type() {
+    let expected = "Expected Array but was Foo";
+    check_errors(
+        &[
+            ("class Foo[U] { self: Array[U] =>\n  self(0)\n}\n", expected),
+            ("class Foo[U] { self: Array[U] =>\n  def a = self.apply(0)\n}\n", expected),
+            ("class Foo[U] { self: Array[U] =>\n  def b(u: U) = this(0) = u\n}\n", expected),
+        ],
+        &[
+            "class Foo[U] { self: Array[U] =>\n  def c = self.length\n}\nclass Bar { def d(xs: Array[Int]) = xs(0) }\n",
+        ],
+    );
+}
+
+/// Checks that each of `rejected` has exactly its error, also one erasure reports, and that
+/// `accepted` has none.
+fn check_errors(rejected: &[(&str, &str)], accepted: &[&str]) {
+    let errors = |text: &str| {
+        let diags = match typed_unit(text, Units::errors_first())? {
+            Ok(typed) => typed.diags,
+            Err(Fallback::Errors(d)) => d,
+            Err(Fallback::Unsupported { what, .. }) => panic!("unsupported {what} in {text}"),
+        };
+        let errors = diags.items.iter().filter(|d| d.level == syntax::diag::Level::Error);
+        Some(errors.map(|d| d.message.clone()).collect::<Vec<_>>())
+    };
+    for &(text, error) in rejected {
+        let Some(got) = errors(text) else { return };
+        assert_eq!(got, [error], "{text}");
+    }
+    for text in accepted {
+        assert_eq!(errors(text), Some(Vec::new()), "{text}");
+    }
+}
+
+#[test]
+fn type_tests_of_singleton_null_or_nothing() {
+    let singleton = "trait Singleton cannot be used in runtime type tests";
+    let rejected = [
+        ("def f(x: Any) = x match\n  case s: Singleton => 1\n  case _ => 2\n", singleton),
+        ("def f(x: \"a\") = x match\n  case s: (String & Singleton) => 1\n", singleton),
+        (
+            "type Axis = String & Singleton\ndef f(s: (Axis, Int) | Tuple1[(Axis, Int)]) = s match\n  \
+                 case (dim: Axis, size: Int) => dim\n  case _ => \"\"\n",
+            singleton,
+        ),
+        (
+            "def f(x: Any) = x match\n  case s: Nothing => 1\n  case _ => 2\n",
+            "class Nothing cannot be used in runtime type tests",
+        ),
+        (
+            "def f(x: Matchable) = x match\n  case _: (Singleton { def foo: Int }) => 1\n  case _ => 2\n",
+            singleton,
+        ),
+    ];
+    let calls = [
+        ("def k(x: Any) = x.isInstanceOf[Singleton]\n", singleton),
+        ("def k = null.isInstanceOf[Null]\n", "class Null cannot be used in runtime type tests"),
+    ];
+    let inline = "inline def g(x: Any) = x match\n  case s: Singleton => 1\n  case _ => 2\n\
+                  inline def h(x: Any) = x.isInstanceOf[Singleton]\n";
+    check_errors(&rejected, &[inline]);
+    check_errors(&calls, &[]);
 }
 
 /// The unreachable-case error of a typed pattern that binds in parentheses, as a bind `k @` or

@@ -32,7 +32,6 @@ experimentalUnapply.scala	#621 @experimental, @preview
 hidden-type-errors	#623 macros, staging, tuples
 i12188	#110 warnings as errors
 i13091.scala	#621 @experimental, @preview
-i13435.scala	#618 bounds
 i13848.scala	#621 @experimental, @preview
 i13946	#110 warnings as errors
 i15474b.scala	#110 warnings as errors
@@ -50,8 +49,6 @@ i25095.scala	#110 warnings as errors
 i25548.scala	#110 warnings as errors
 i25571.scala	#110 warnings as errors
 i25644.scala	#45 capture checking
-i4247.scala	#618 bounds
-i4247b.scala	#618 bounds
 i4385.scala	#567 dotty's limits
 i6205.scala	#618 bounds
 i8194.scala	#619 access
@@ -69,7 +66,6 @@ previewOverride.scala	#621 @experimental, @preview
 publicInBinary.scala	#622 annotations, limits
 safe-setting.scala	#621 @experimental, @preview
 static-implements.scala	#622 annotations, limits
-tuple-isMappedBy-2.scala	#618 bounds
 tuple-oob1.scala	#623 macros, staging, tuples
 unroll-duped.scala	#622 annotations, limits
 unroll-traitConstructor.scala	#622 annotations, limits
