@@ -784,6 +784,19 @@ fn references_dotty_keeps_in_types_change_no_member() {
     assert!(casts.contains("private static final java.lang.Object run$$anonfun$1();"), "{casts}");
 }
 
+/// As dotty: a hoisted by-name super argument returns `() ?=> T`, whose signature names `T`; the
+/// test of an `isEmpty` of type `false` evaluates it and branches on `true`.
+#[test]
+fn by_name_super_arguments_and_constant_tests_as_dotty() {
+    let out = compile("bynamesuperargs");
+    let Some(named) = javap_verbose(&out, "bynamesuperargs.Named$") else { return };
+    let header = "private static java.lang.String Named$$superArg$1(int);";
+    assert!(named.contains(header) && named.contains("// (I)Ljava/lang/String;"), "{named}");
+    let Some(digits) = javap(&out, "bynamesuperargs.bynamesuperargs$package$") else { return };
+    let ops = member_ops(&digits, "int digits(int)");
+    assert!(has_run(&ops, &["invokevirtual", "pop", "iconst_1", "ifeq"]), "{digits}");
+}
+
 /// Line marks as dotty writes them: an inlined self reference on the call's line, an object's
 /// `<clinit>` on the line its parents end, and a closure's `this` on its method's line.
 #[test]

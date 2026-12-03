@@ -246,6 +246,8 @@ pub struct Lower<'a> {
     implicit_qualifiers: FxHashSet<TNodeId>,
     /// The casts whose operand erasure drops, which lifted functions do not capture.
     dropped_operands: FxHashSet<TNodeId>,
+    /// The closures `ElimByName` made of by-name arguments, typed `() ?=> T` in dotty.
+    by_name_closures: FxHashSet<TNodeId>,
     /// The object class each static member `MoveStatics` moved was defined in.
     moved_from: FxHashMap<SymbolId, SymbolId>,
     /// The method each function `LambdaLift` lifted became.
@@ -542,6 +544,7 @@ impl<'a> Lower<'a> {
             unexpanded: FxHashMap::default(),
             implicit_qualifiers: FxHashSet::default(),
             dropped_operands: FxHashSet::default(),
+            by_name_closures: FxHashSet::default(),
             moved_from: FxHashMap::default(),
             lifted_to: FxHashMap::default(),
             super_accessors: FxHashMap::default(),

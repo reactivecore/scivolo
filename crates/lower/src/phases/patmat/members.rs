@@ -5,20 +5,34 @@
 
 use super::Translator;
 use crate::Result;
+use crate::phases::first_transform::is_pure;
 use names::nme;
 use syntax::ast::Span;
-use tasty::{Kind, SymbolId, TypeId};
+use tasty::tags::{FALSEconst, TRUEconst};
+use tasty::{Kind, SymbolId, Type, TypeId};
 use typer::tpd::TNodeId;
 
 impl Translator<'_, '_> {
-    /// `!scrutinee.isEmpty`.
+    /// `!scrutinee.isEmpty`; for an `isEmpty` of a constant type, `{ scrutinee.isEmpty; c }` of
+    /// the constant `c` it negates, `c` alone for a pure path (dotty's `constToLiteral`).
     pub fn non_empty(&mut self, scrutinee: TNodeId) -> TNodeId {
         let tpe = self.l.tpd.tpe(scrutinee);
         let is_empty = self.member_named(tpe, nme::IS_EMPTY).expect("`isEmpty`");
         let empty = self.select_member(scrutinee, is_empty);
         let boolean = self.l.tpd.tpe(empty);
-        let not = self.member_named(boolean, nme::UNARY_NOT).expect("`unary_!`");
-        self.select_member(empty, not)
+        let negated = match *self.l.u.ty(boolean) {
+            Type::Constant(tag, _) if tag == TRUEconst || tag == FALSEconst => Some(tag == FALSEconst),
+            _ => None,
+        };
+        let Some(negated) = negated else {
+            let not = self.member_named(boolean, nme::UNARY_NOT).expect("`unary_!`");
+            return self.select_member(empty, not);
+        };
+        let literal = self.l.boolean_literal(negated);
+        match is_pure(self.l, empty) {
+            true => literal,
+            false => self.l.block(&[empty], literal, Span::NONE),
+        }
     }
 
     /// `qual.m`, typed as `m` is seen from `qual`'s type, a parameterless method's result.
