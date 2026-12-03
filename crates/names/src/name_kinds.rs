@@ -77,6 +77,12 @@ pub fn outer_accessor(prefix: &str) -> String {
     expanded(prefix, nme::OUTER)
 }
 
+/// Determines whether `name` is a fresh `_$N` (dotty's `WildcardParamName`), as of `val _ = e`.
+pub fn is_wildcard_param(name: &str) -> bool {
+    let num = name.strip_prefix(TERM_FILLER);
+    num.is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+}
+
 /// Determines whether `name` names an accessor of an enclosing instance or its field.
 pub fn is_outer(name: &str) -> bool {
     name == nme::OUTER || name.ends_with(&expanded("", nme::OUTER))

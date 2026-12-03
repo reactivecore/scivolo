@@ -838,6 +838,23 @@ fn outer_references_and_object_inits_on_dotty_lines() {
     assert_eq!(member_lines(&wide, "static {}"), ["line 26: 0", "line 26: 10"], "{wide}");
 }
 
+/// As dotty: the field of `val _` has no generic signature, its getter has one; the static
+/// forwarder of a top-level `val _` comes after those of simple names.
+#[test]
+fn wildcard_val_fields_have_no_generic_signature() {
+    let out = compile("wildcardvals");
+    let Some(class) = javap_verbose(&out, "wildcardvals.C") else { return };
+    let field = "private final scala.collection.immutable.List _$1;";
+    assert!(class.contains(field), "{class}");
+    assert!(
+        class.contains("private final scala.collection.immutable.List<java.lang.Object> named;"),
+        "{class}"
+    );
+    let Some(forwarders) = javap(&out, "wildcardvals.wildcardvals$package") else { return };
+    let (zz, wildcard) = (forwarders.find("int zz()"), forwarders.find("> _$"));
+    assert!(zz.is_some_and(|z| wildcard.is_some_and(|w| z < w)), "{forwarders}");
+}
+
 /// As dotty: the result of a value class method of type `this.type` stays unboxed.
 #[test]
 fn value_class_this_type_results_stay_unboxed() {

@@ -498,8 +498,7 @@ under tmp/jvm-check. Results:
 - **Differences open, not accepted:**
   - members and signatures: the by-name result in a `$superArg$` method's signature and the
     `EnclosingMethod` of anonymous classes in super arguments (`localclasses2`), an `$adapted`
-    closure (`calleeclosures`), the closure parameters of `primitivecasts`, generic signatures of
-    synthetic fields (`namedtuples`);
+    closure (`calleeclosures`), the closure parameters of `primitivecasts`;
   - trait methods of classes in a package `java.*`, which the JVM does not load (`closuretypes`);
   - not yet sorted: `canequalgivens`, `extensiontupling`,
     `keptliteralviews`, `requireconsterrors`, `shapelessgeneric`.

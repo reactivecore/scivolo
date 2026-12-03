@@ -46,4 +46,14 @@ impl Gen<'_, '_> {
             None => self.l.u.info(sym),
         }
     }
+
+    /// Whether field `sym` has only its erased type before erasure: `Memoize` made it after
+    /// erasure for a getter whose name is not simple, as `_$1` of `val _ = e`, so dotty's
+    /// `getGenericSignature` finds no getter of the field's name.
+    pub fn has_erased_info(&self, sym: SymbolId) -> bool {
+        self.l.field_getter(sym).is_some_and(|g| {
+            let getter = self.l.u.symbol(g);
+            getter.derived || name_kinds::is_wildcard_param(&getter.name)
+        })
+    }
 }
