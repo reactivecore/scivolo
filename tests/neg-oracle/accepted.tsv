@@ -30,7 +30,6 @@ experimentalTypeRHS.scala	#621 @experimental, @preview
 experimentalTypes2.scala	#621 @experimental, @preview
 experimentalUnapply.scala	#621 @experimental, @preview
 hidden-type-errors	#623 macros, staging, tuples
-i1169.scala	#613 name clash after erasure
 i12188	#110 warnings as errors
 i13091.scala	#621 @experimental, @preview
 i13435.scala	#618 bounds
@@ -46,7 +45,6 @@ i17292b.scala	#621 @experimental, @preview
 i17612b	#110 warnings as errors
 i17613b	#110 warnings as errors
 i18458.scala	#622 annotations, limits
-i1905.scala	#613 name clash after erasure
 i20245	#567 dotty's limits
 i22592.scala	#623 macros, staging, tuples
 i22890	#614 clashing definitions
@@ -60,7 +58,6 @@ i4385.scala	#567 dotty's limits
 i5278.scala	#617 paths and references
 i6205.scala	#618 bounds
 i6501.scala	#617 paths and references
-i7359-f.scala	#613 name clash after erasure
 i8194.scala	#619 access
 i8900-promote.scala	#618 bounds
 impl-conv	#110 warnings as errors
@@ -78,8 +75,6 @@ safe-setting.scala	#621 @experimental, @preview
 static-implements.scala	#622 annotations, limits
 tuple-isMappedBy-2.scala	#618 bounds
 tuple-oob1.scala	#623 macros, staging, tuples
-unroll-clash.scala	#613 name clash after erasure
 unroll-duped.scala	#622 annotations, limits
 unroll-traitConstructor.scala	#622 annotations, limits
 use-experimental-def.scala	#621 @experimental, @preview
-varargs-annot-2.scala	#613 name clash after erasure

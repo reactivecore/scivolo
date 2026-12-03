@@ -5,6 +5,7 @@
 
 mod abstract_members;
 mod access;
+mod bridge_clashes;
 pub(super) mod clauses;
 mod double_definitions;
 mod inherited_clashes;
@@ -21,6 +22,7 @@ mod private_overrides;
 mod result_conformance;
 mod result_types;
 mod type_overrides;
+mod unroll_clashes;
 mod val_params;
 
 use super::Typer;
@@ -37,7 +39,8 @@ const UNCHECKED_OVERRIDE: &str = "scala.annotation.unchecked.uncheckedOverride";
 /// methods that match, a private member matching an inherited one, a class or opaque type alias
 /// overridden, a member overriding a final one, by accident or differing in being an extension
 /// method or in its `@experimental`, `@publicInBinary` or `@preview` mark, with weaker access or
-/// a `val` parameter, and inherited members in conflict or with incompatible types as dotty does;
+/// a `val` parameter, a bridge clashing with its member (`Bridges`), and inherited members in
+/// conflict or with incompatible types as dotty does;
 /// and refuses the class at its span when two of its methods clash otherwise, a member overrides
 /// another it may not or without `override` or with an incompatible type, an
 /// `override` member overrides nothing, it inherits conflicting members, or it is concrete with
@@ -104,6 +107,8 @@ impl OverrideChecks {
             return t.unsupported_at(self.span, "override with an incompatible type");
         }
         self.val_parameter_overrides(t, &own);
+        self.bridge_clashes(t, &own);
+        self.unroll_clashes(t, &own);
         if self.overrides_nothing(t) {
             return t.unsupported_at(self.span, "member overriding nothing");
         }

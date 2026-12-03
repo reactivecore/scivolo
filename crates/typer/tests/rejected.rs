@@ -434,6 +434,69 @@ class F(override val x: Int) extends A(0)\n",
 }
 
 #[test]
+fn bridges_clashing_with_their_member() {
+    let clash = "clashes with definition of the member itself";
+    check(
+        &[
+            (
+                "class X(val underlying: Object) extends AnyVal
+trait Producer[T] { def produce: T }
+class XProducer extends Producer[X] { def produce = new X(null) }\n",
+                clash,
+            ),
+            (
+                "class Arr[T](private val underlying: scala.Array[T]) extends AnyVal
+abstract class S[+Repr] { def f(): Repr }
+class Ops[A](val xs: Arr[A]) extends S[Arr[A]] { def f(): Arr[A] = xs }\n",
+                clash,
+            ),
+        ],
+        &[
+            "class X(val underlying: Int) extends AnyVal
+trait Producer[T] { def produce: T }
+class XProducer extends Producer[X] { def produce = new X(1) }\n",
+            "class X(val underlying: Object) extends AnyVal
+trait Producer[T] { def produce: T }
+trait XProducer extends Producer[X] { def produce = new X(null) }\n",
+        ],
+    );
+}
+
+#[test]
+fn forwarders_and_members_of_any_clashing_after_erasure() {
+    let defined = "name clash between defined and inherited member";
+    check(
+        &[
+            (
+                "import annotation.varargs
+trait C { @varargs def v(i: Int*) = () }
+class D extends C { def v(i: Array[Int]) = () }\n",
+                defined,
+            ),
+            ("trait S { def equals[T >: Boolean <: Boolean](obj: Any): T }\n", defined),
+            (
+                "import scala.annotation.unroll
+class Foo {
+  final def foo(x: Int, @unroll y: Int = 0) = x + y
+  def foo(x: Int) = -1
+}\n",
+                "Unrolled method foo clashes with existing declaration.",
+            ),
+        ],
+        &[
+            "import annotation.varargs
+trait C { @varargs def v(i: Int*) = () }
+class D extends C { override def v(i: Int*) = (); def v(i: Array[String]) = () }\n",
+            "class A { override def toString = \"a\"; override def hashCode = 1; override def equals(o: Any) = false }
+trait B { override def toString: String = \"b\"; def getClass(x: Int): Int = x }
+class C extends B { override def toString(): String = \"c\" }\n",
+            "import scala.annotation.unroll
+class Foo { final def foo(x: Int, @unroll y: Int = 0) = x + y; def foo(x: String) = -1 }\n",
+        ],
+    );
+}
+
+#[test]
 fn inherited_methods_clashing_after_erasure_are_refused() {
     let clash = "name clash between inherited members";
     check(
