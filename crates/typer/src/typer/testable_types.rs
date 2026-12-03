@@ -1,9 +1,51 @@
 //! The types a typed pattern can test for.
 
 use super::Typer;
-use tasty::{Kind, Type, TypeId};
+use crate::ctx::{Ctx, Mode};
+use crate::tpd::{TNodeId, Tree as T};
+use names::nme;
+use syntax::source::Offset;
+use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
+    /// Reports type application `t` of `owner` if it is `x.isInstanceOf[T]` with `Singleton`,
+    /// `Null` or `Nothing` in `T` (see `untestable_class`), outside inline methods, as erasure does.
+    pub fn check_type_test_call(&mut self, t: TNodeId, owner: SymbolId) {
+        let T::TypeApply { fun, args } = *self.tpd.tree(t) else { return };
+        let any = self.u.defn().any;
+        let is_test = self.tpd.sym(fun).is_some_and(|f| {
+            let s = self.u.symbol(f);
+            s.name == nme::IS_INSTANCE_OF && s.owner == Some(any)
+        });
+        let [arg] = self.tpd.items(args)[..] else { return };
+        if !is_test || self.enclosing_inline(owner).is_some() {
+            return;
+        }
+        let tested = self.tpd.tpe(arg);
+        if let Some(c) = self.untestable_class(tested) {
+            let span = self.tpd.span(t);
+            self.report_untestable(c, (span.start(), span.end(), span.point()));
+        }
+    }
+
+    /// Reports a typed pattern's test for `tpe` at `at` if `tpe` has `Singleton`, `Null` or
+    /// `Nothing` (see `untestable_class`), outside inline matches and methods of context `ctx`;
+    /// tells whether it did.
+    pub fn check_untestable_pattern(&mut self, tpe: TypeId, at: Offset, ctx: Ctx) -> bool {
+        if ctx.mode.is(Mode::INLINE_CASE) || self.enclosing_inline(ctx.owner).is_some() {
+            return false;
+        }
+        let Some(c) = self.untestable_class(tpe) else { return false };
+        self.report_untestable(c, (at, at, at));
+        true
+    }
+
+    /// Reports class `c` used in a runtime type test at `(start, end, point)`.
+    pub fn report_untestable(&mut self, c: SymbolId, (start, end, point): (Offset, Offset, Offset)) {
+        let msg = format!("{} cannot be used in runtime type tests", self.syms.described(self.u, c));
+        self.erasure_diags.error_at(start, end, point, msg);
+    }
+
     /// Whether `t` is a class type, possibly applied, without wildcard arguments.
     pub fn is_checkable_class_type(&mut self, t: TypeId) -> bool {
         self.is_class_type(t, false)
@@ -31,5 +73,25 @@ impl Typer<'_> {
         };
         let class = sym.is_some_and(|s| self.u.symbol(s).kind == Kind::Class);
         class && (wildcards || args.iter().all(|&a| self.u.bounds(a).is_none()))
+    }
+
+    /// Finds `Nothing`, `Null` or `Singleton` in a type test for `t`, which erasure rejects, as
+    /// `Singleton` in `case s: (String & Singleton)` (dotty's `untestableClasses` in
+    /// `TypeTestsCasts.transformTypeTest`): in an operand of a union or intersection, not in a
+    /// singleton type, nor behind an abstract type.
+    pub fn untestable_class(&mut self, t: TypeId) -> Option<SymbolId> {
+        let t = self.dealiased(t);
+        match *self.u.ty(t) {
+            Type::Or(a, b, _) | Type::And(a, b) => {
+                self.untestable_class(a).or_else(|| self.untestable_class(b))
+            }
+            Type::Refined(parent, ..) | Type::Rec(_, parent) => self.untestable_class(parent),
+            Type::Sym(..) | Type::TypeRef(..) => {
+                let c = self.referenced(t).filter(|&s| self.u.symbol(s).kind == Kind::Class)?;
+                let b = self.u.defn();
+                [b.nothing, b.null, b.singleton].contains(&c).then_some(c)
+            }
+            _ => None,
+        }
     }
 }

@@ -6,11 +6,11 @@
 //! (dotty's `Namer.addAnnotations`), those refused, and the checks of those the typer acts on.
 
 use crate::ctx::Ctx;
+use crate::defn::PUBLIC_IN_BINARY;
 use crate::typer::Typer;
 use crate::typer::patterns::MAX_ALIAS_STEPS;
 use names::nme;
 use syntax::ast::constant::Constant;
-use syntax::ast::flags as f;
 use syntax::ast::{NodeId, Tree};
 use tasty::{Kind, SymbolId, TypeId};
 
@@ -50,7 +50,8 @@ impl Typer<'_> {
             self.check_java_annotation_args(annot, class);
             match name.as_str() {
                 "scala.annotation.targetName" => self.enter_target_name(sym, annot),
-                "scala.annotation.unroll" => self.check_unroll(sym, annot),
+                "scala.annotation.unroll" => self.check_unroll(sym, tree, annot),
+                PUBLIC_IN_BINARY => self.check_public_in_binary(sym, tree),
                 _ => {}
             }
             metas.into_iter().for_each(|m| self.u.annotate_meta(sym, class, m));
@@ -157,27 +158,6 @@ impl Typer<'_> {
         match self.ast.tree(arg) {
             Tree::Literal { value: Constant::String(s) } => String::from_utf16(s).ok(),
             _ => None,
-        }
-    }
-
-    /// Refuses `@unroll` annotation `annot` of `sym` unless `sym` is a parameter with a default
-    /// argument of a constructor or of a final member method (dotty's `PostTyper` checks).
-    fn check_unroll(&mut self, sym: SymbolId, annot: NodeId) {
-        let flags = self.syms.flags.get(&sym).copied().unwrap_or_default();
-        if flags.is(f::PARAM_ACCESSOR) {
-            return;
-        }
-        let has_default = flags.is(f::HAS_DEFAULT);
-        let method = self.u.symbol(sym).owner.filter(|_| self.u.symbol(sym).kind == Kind::Param);
-        let class =
-            method.and_then(|m| self.u.symbol(m).owner).filter(|&c| self.u.symbol(c).kind == Kind::Class);
-        let unrollable = method.zip(class).is_some_and(|(m, c)| {
-            let final_method = self.syms.flags.get(&m).is_some_and(|fl| fl.is(f::FINAL));
-            let final_class = self.u.symbol(c).flags.has(tasty::tags::FINAL) || self.u.is_module_class(c);
-            self.u.symbol(m).name == nme::CONSTRUCTOR || final_method || final_class
-        });
-        if !(has_default && unrollable) {
-            self.unsupported(annot, "@unroll other than on a defaulted parameter of a final method");
         }
     }
 }

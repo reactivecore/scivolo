@@ -360,6 +360,15 @@ fn captured_wildcards_of_class_file_classes_take_object_bounds_over_any() {
     assert!(captured_class_names_from_java_object("capturedany", "Any"), "TypeBox[Nothing, Any]");
 }
 
+/// A method whose parameters take more than 254 slots, `Long`s two each, is refused (dotty:
+/// "Platform restriction: a parameter list's length cannot exceed 254").
+#[test]
+fn a_method_with_more_than_254_parameter_slots_is_refused() {
+    let params: Vec<String> = (0..128).map(|i| format!("p{i}: Long")).collect();
+    let code = format!("object Wide:\n  def f({}): Long = p0\n", params.join(", "));
+    refuses("wideparams", &code, "a parameter list of more than 254 slots on the JVM");
+}
+
 #[test]
 fn a_new_array_of_an_applied_higher_kinded_parameter_without_a_class_tag_is_refused() {
     let code = "object Hknotag:\n  def make[F[_]](n: Int): Array[F[Int]] = new Array[F[Int]](n)\n";
@@ -859,6 +868,43 @@ fn a_macro_implementation_read_from_tasty_is_refused_by_name() {
         "mapped",
         "a macro implementation read from TASTy: a generic Java interface (legacy.Mapper)",
     );
+}
+
+/// `legacy.CipherOps.blockSize` names `javax.crypto.Cipher`, which javalib lacks: a macro that
+/// builds a `legacy.Sealed`, a `CipherOps`, runs; one that calls the member is refused by its name.
+#[test]
+fn a_member_whose_signature_names_a_class_javalib_lacks_is_left_out() {
+    let code = "object Sealed:\n  def main(args: Array[String]): Unit = println(legacy.Sealing.size)\n";
+    let (dir, _, compiled) = compile_over_legacy("Sealed", code);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let _ = std::fs::remove_dir_all(&dir);
+
+    let code =
+        "object Unsealed:\n  def main(args: Array[String]): Unit = println(legacy.Sealing.blockSize)\n";
+    let (dir, _, compiled) = compile_over_legacy("Unsealed", code);
+    let stderr = String::from_utf8_lossy(&compiled.stderr);
+    let refusal = "a macro implementation the VM cannot run: a member whose signature names a missing \
+                   class legacy.CipherOps.blockSize (legacy.Sealing$.blockSizeImpl)";
+    assert!(!compiled.status.success() && stderr.contains(refusal), "{stderr}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// `legacy.Maker.make` overrides `Plain.make` with a result javalib lacks, `legacy.Keyed.random`
+/// is initialized with its class: leaving either out would give `plain` and `0` where dotty
+/// gives `null` and `1`, so their files are refused.
+#[test]
+fn a_member_whose_leaving_out_changes_the_code_refuses_its_file() {
+    for (name, call, top) in [("Made", "made", "legacy.Maker"), ("Keyed", "keyed", "legacy.Keyed")] {
+        let code = format!(
+            "object {name}:\n  def main(args: Array[String]): Unit = println(legacy.Sealing.{call})\n"
+        );
+        let (dir, _, compiled) = compile_over_legacy(name, &code);
+        let stderr = String::from_utf8_lossy(&compiled.stderr);
+        let refusal =
+            format!("reading TASTy does not support selection of an unknown member read from TASTy ({top})");
+        assert!(!compiled.status.success() && stderr.contains(&refusal), "{stderr}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
 
 #[test]

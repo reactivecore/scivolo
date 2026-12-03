@@ -12,12 +12,14 @@ impl Typer<'_> {
     /// class's parameter as `Any` (dotty's `FromJavaObject`). A wildcard argument of a class
     /// stands in the bounds as `app#A`, the parameter `A` of the applied type `app` (dotty's
     /// `skolemizeWildcardArgs`): for `class B[A <: AnyRef, C <: A]`, `B[?, Int]` checks `Int`
-    /// against `B[?, Int]#A`. None if `tycon` is not a class, alias or abstract type taking
+    /// against `B[?, Int]#A`. An applied alias of a type lambda, as `IsMappedBy[F]` in
+    /// `T: IsMappedBy[F]`, gives the lambda's bounds. None if `tycon` is not a class, alias or abstract type taking
     /// parameters, or not a class and an argument is a wildcard.
     pub fn param_bounds(&mut self, app: TypeId, tycon: TypeId, args: &[TypeId]) -> Option<Vec<TypeId>> {
         let wild = args.iter().any(|&a| self.u.bounds(a).is_some());
         let Some((prefix, s)) = self.tycon_symbol(tycon) else {
-            return instantiated_params(self.u, tycon, args).filter(|_| !wild);
+            let lambda = self.u.dealias(tycon);
+            return instantiated_params(self.u, lambda, args).filter(|_| !wild);
         };
         self.complete(s);
         let seen = |t: &mut Self, info: TypeId| match (prefix, t.u.symbol(s).owner) {

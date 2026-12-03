@@ -124,16 +124,16 @@ impl Universe {
         classes.read_jars.iter().any(|&jar| self.library.has_class(jar, internal))
     }
 
-    /// Makes the classes of Java sources `sources` known and enters their packages; they shadow
-    /// the jars' classes of the same names. Needs `use_java_classfiles` first.
-    pub fn use_java_sources(&mut self, sources: JavaSources) {
-        for p in sources.packages() {
-            self.enter_package(&p);
-        }
+    /// Makes the classes of Java sources `sources` known, shadowing the jars' classes, and enters
+    /// their packages; refuses them as `JavaSources::check_no_package_clash`. Needs `use_java_classfiles`.
+    pub fn use_java_sources(&mut self, sources: JavaSources) -> Result<(), String> {
+        sources.packages().iter().for_each(|p| _ = self.enter_package(p));
+        sources.check_no_package_clash(self)?;
         if let Some(classes) = self.java_classes.as_mut() {
             classes.sources = sources;
         }
         self.class_file_misses.clear();
+        Ok(())
     }
 
     /// The Java sources `use_java_sources` made known, if any.

@@ -156,6 +156,9 @@ fn path(l: &mut Lower, class: SymbolId, p: TypeId, span: Span) -> Result<TNodeId
             let this_class = q.and_then(|q| l.u.this_of(q)).and_then(|c| l.u.class_symbol(c));
             let on_this = q.is_none() || this_class == Some(class);
             let qualifier = match q {
+                _ if on_this && owner == Some(class) && l.u.is_static_owner(class) => {
+                    return Ok(l.ident(s, span));
+                }
                 _ if on_this && owner == Some(class) => l.this(class, span),
                 Some(q) => path(l, class, q, span)?,
                 None => return unsupported(span, refused),

@@ -4,6 +4,9 @@
 
 use syntax::diag::{Message, MessageId};
 
+/// The text after which dotty's message lists what it explains (`Seen.explanations`).
+pub const WHERE: &str = "where:    ";
+
 fn message(code: u16, kind: &'static str, explained: bool, text: String) -> Message {
     Message { text, id: Some(MessageId { code, kind, explained }) }
 }
@@ -57,6 +60,17 @@ pub fn does_not_conform_to_bound(arg: &str, which: &str, bound: &str) -> Message
         "Type Mismatch",
         true,
         format!("Type argument {arg} does not conform to {which} bound {bound}"),
+    )
+}
+
+/// `DoesNotConformToBound` for a wildcard type argument shown as `arg` whose bounds do not overlap
+/// its `which` bound, `upper` or `lower`, shown as `bound`.
+pub fn does_not_overlap_bound(arg: &str, which: &str, bound: &str) -> Message {
+    message(
+        57,
+        "Type Mismatch",
+        true,
+        format!("Type argument {arg} does not overlap with {which} bound {bound}"),
     )
 }
 
@@ -199,6 +213,17 @@ pub fn not_class_type(tpe: &str) -> Message {
 /// `OverloadInRefinement` for a refinement whose method overloads a member of its parent.
 pub fn overload_in_refinement() -> Message {
     message(133, "Declaration", true, "Refinements cannot introduce overloaded definitions".into())
+}
+
+/// `StaticOverridingNonStaticMembers` for an `@static` member overriding another.
+pub fn static_overriding_non_static() -> Message {
+    message(132, "Syntax", false, "@static members cannot override or implement non-static ones".into())
+}
+
+/// `IllegalUnrollPlacement` for an `@unroll` parameter of a method that cannot be unrolled, with
+/// its text.
+pub fn illegal_unroll_placement(text: String) -> Message {
+    message(207, "Declaration", false, text)
 }
 
 /// `NotAMember` for member `name`, a type if `is_type`, of a type shown as `site`, followed by

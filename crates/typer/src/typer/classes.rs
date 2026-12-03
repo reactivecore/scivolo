@@ -5,7 +5,7 @@
 
 use super::{Pt, Typer};
 use crate::ctx::{Ctx, Level};
-use crate::tpd::{TNodeId, Tree as T};
+use crate::tpd::{self, TNodeId, Tree as T};
 use syntax::ast::flags::{PARAM_ACCESSOR, TYPE_PARAM};
 use syntax::ast::{NodeId, Span, Tree};
 use tasty::{Kind, SymbolId};
@@ -141,14 +141,14 @@ impl Typer<'_> {
         let has_body = t.body.iter().any(|&s| !matches!(self.ast.tree(s), Tree::Empty));
         self.check_non_cyclic_inherited(cls, self.ast.span(id), has_body);
         self.check_derived_value_class(id, cls, &parents, &t.body);
+        let (parents, body) = (self.tpd.list(&parents), self.tpd.list(&body));
+        self.record_super_param_aliases(&tpd::Template { constr, parents, self_, body });
         self.check_overrides(cls, self.ast.span(id));
         self.check_base_types(cls, name_span);
         self.check_parameterized_traits(cls, name_span);
         self.check_case_class_inheritance(cls, name_span);
         self.check_companion_name_clashes(cls, name_span);
         self.report_cyclic_base_type(name_span);
-        let parents = self.tpd.list(&parents);
-        let body = self.tpd.list(&body);
         let template = T::Template { constr, parents, self_, body };
         let template = self.tpd.node(template, self.ast.span(rhs), None, Some(dummy.unwrap_or(cls)));
         self.tpd.node(T::TypeDef { name, rhs: template }, self.ast.span(id), None, Some(cls))

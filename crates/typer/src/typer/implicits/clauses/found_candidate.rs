@@ -9,6 +9,7 @@ use super::missing_given::candidate_shown;
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use crate::typer::shown_types::MAX_ONE_LINE;
+use tasty::tags::HASDEFAULT;
 use tasty::{SymbolId, TypeId, TypeVars};
 
 impl ImplicitClause {
@@ -95,39 +96,62 @@ fn out_of_bounds(t: &mut Typer<'_>, s: SymbolId, formal: TypeId) -> Option<Strin
 /// `[A](/* missing */summon[B], ???)`, and the type `B` of its first implicit parameter, which no
 /// implicit of `ctx` supplies; `None` for type arguments `formal` does not determine.
 fn applied_text(t: &mut Typer<'_>, s: SymbolId, formal: TypeId, ctx: Ctx) -> Option<(String, String)> {
-    let info = t.u.info(s);
-    let (vars, info) = match t.u.poly(info).map(|p| (p.binder, p.params.to_vec(), p.result)) {
-        Some((binder, params, result)) => {
-            let names: Vec<_> = params.iter().map(|&(n, _)| n).collect();
-            let vars: Vec<TypeId> = names.iter().map(|_| t.constraint.fresh(t.u)).collect();
-            (vars.clone(), t.instantiate_poly(result, binder, &names, &vars, Some(s)))
-        }
-        None => (Vec::new(), info),
-    };
-    let m = t.u.method(info).filter(|m| m.implicit)?;
-    let (params, result) = (m.param_types(), m.result);
-    if params.is_empty() || t.u.method(result).is_some() || !t.conforms(result, formal) {
+    let found = t.applied_candidate(s, formal)?;
+    if !t.unsuppliable_nested(found.first, ctx) {
         return None;
     }
-    let mut targs = Vec::new();
-    for v in vars {
-        let arg = t.zonk(v);
-        if !t.is_fully_defined(arg) {
-            return None;
-        }
-        targs.push(t.message_text(arg)?);
-    }
-    let first = t.zonk(params[0]);
-    if !t.unsuppliable_nested(first, ctx) {
-        return None;
-    }
-    let missing = t.message_text(first)?;
+    let targs = found.targs.into_iter().map(|a| t.message_text(a)).collect::<Option<Vec<_>>>()?;
+    let missing = t.message_text(found.first)?;
     let targs = match targs.is_empty() {
         true => String::new(),
         false => format!("[{}]", targs.join(", ")),
     };
-    let rest = ", ???".repeat(params.len() - 1);
+    let rest = ", ???".repeat(found.params - 1);
     Some((format!("{targs}(/* missing */summon[{missing}]{rest})"), missing))
+}
+
+/// A candidate with one implicit clause applied for a type.
+pub struct AppliedCandidate {
+    /// The candidate's type arguments, fully defined.
+    pub targs: Vec<TypeId>,
+    /// The type of its first implicit parameter.
+    pub first: TypeId,
+    /// How many parameters its one implicit clause has.
+    pub params: usize,
+}
+
+impl Typer<'_> {
+    /// Applies candidate `s`, a given or implicit method with one implicit clause and no default
+    /// arguments, to the type arguments for which its result conforms to `formal`, as
+    /// `given [T](using Show[T]): Show[List[T]]` for `Show[List[Foo]]` takes a `Show[Foo]`;
+    /// `None` for another candidate and for type arguments `formal` does not determine. The
+    /// constraint keeps the instances of the type arguments.
+    pub fn applied_candidate(&mut self, s: SymbolId, formal: TypeId) -> Option<AppliedCandidate> {
+        if self.u.symbol(s).decls.iter().any(|&p| self.u.symbol(p).flags.has(HASDEFAULT)) {
+            return None;
+        }
+        let info = self.u.info(s);
+        let (vars, info) = match self.u.poly(info).map(|p| (p.binder, p.params.to_vec(), p.result)) {
+            Some((binder, params, result)) => {
+                let names: Vec<_> = params.iter().map(|&(n, _)| n).collect();
+                let vars: Vec<TypeId> = names.iter().map(|_| self.constraint.fresh(self.u)).collect();
+                (vars.clone(), self.instantiate_poly(result, binder, &names, &vars, Some(s)))
+            }
+            None => (Vec::new(), info),
+        };
+        let m = self.u.method(info).filter(|m| m.implicit)?;
+        let (params, result) = (m.param_types(), m.result);
+        if params.is_empty() || self.u.method(result).is_some() || !self.conforms(result, formal) {
+            return None;
+        }
+
+        let targs = vars.into_iter().map(|v| self.zonk(v)).collect::<Vec<_>>();
+        if !targs.iter().all(|&a| self.is_fully_defined(a)) {
+            return None;
+        }
+        let first = self.zonk(params[0]);
+        Some(AppliedCandidate { targs, first, params: params.len() })
+    }
 }
 
 /// The path dotty prints for a reference to `s`, a member of an object nested only in objects

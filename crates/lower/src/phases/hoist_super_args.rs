@@ -237,7 +237,7 @@ fn hoist(l: &mut Lower, h: &mut Hoister, arg: TNodeId, lifted: &[SymbolId], span
         l.u.set_info(q, info);
         params.push(q);
     }
-    let result = l.u.widen(l.tpd.tpe(arg));
+    let result = super::by_name::argument_type(l, arg);
     let typed: Vec<_> = params.iter().map(|&p| (l.u.interned_name(p), l.u.info(p))).collect();
     let ctor = l.tpd.sym(constr);
     let primary = ctor.is_some() && l.u.decls_named(class, nme::CONSTRUCTOR).first() == ctor.as_ref();

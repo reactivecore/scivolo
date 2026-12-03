@@ -288,6 +288,7 @@ impl Typer<'_> {
         let span = self.ast.span(id);
         let select = self.tpd.node(T::Select { qualifier: qual, name }, span, Some(tpe), Some(sym));
         self.fold_select(select, &text);
+        self.check_array_select(select, qual_tpe, sym);
         select
     }
 

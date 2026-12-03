@@ -485,7 +485,8 @@ the release binaries, run from the repository root:
     `compiler/src/dotty/tools/backend/jvm/GenericSignatures.scala:582`, `collectUsedTypeParams`).
     - `class Sigs[A] { type Elem = A; def m[A](a: A, e: Elem): A = a }`: `foreachPart` does not
       dealias `Elem`, so the method's `A` is not renamed, and `e`, signed after dealiasing, names
-      the method's `A`: `<A:Ljava/lang/Object;>(TA;TA;)TA;`.
+      the method's `A`: `<A:Ljava/lang/Object;>(TA;TA;)TA;`. Likewise through an opaque alias
+      of the class (`opaque type O = A; def m[A](a: A, o: O): A`), which erasure signs as `A`.
     - Fix: dealias the parts. JVM: `<A1:Ljava/lang/Object;>(TA1;TA;)TA1;`.
     - **Reproduce**: `scala-cli run --server=false --scala 3.9.0 bug.scala`
 

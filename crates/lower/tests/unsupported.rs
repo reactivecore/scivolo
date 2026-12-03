@@ -58,6 +58,10 @@ const CASES: &[(&str, &str)] = &[
         "type tests of this.type of value classes",
     ),
     (
+        "object O { inline def g(x: Any): Boolean = x.isInstanceOf[String & Singleton]; def f = g(\"a\") }",
+        "type tests of singletons, Null or Nothing",
+    ),
+    (
         "object O { val v: Any = 1; def f[T]: Boolean = O.v.isInstanceOf[Array[Array[T]]] }",
         "type tests of generic arrays of arrays of paths other than names",
     ),

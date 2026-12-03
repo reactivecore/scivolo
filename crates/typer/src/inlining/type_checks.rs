@@ -81,6 +81,7 @@ impl Inlining<'_> {
                 let parts = ((&mut *self.u, &mut *self.tpd), (&mut *self.names, &mut *self.fresh));
                 let mut inlining = Inlining::new(parts.0, parts.1, &mut *self.host, false);
                 (inlining.bodies, inlining.with_inits) = (bodies, with_inits);
+                inlining.checked = true;
                 inlining.transform(typed, owner)?;
                 self.host.errors_since(mark)
             }

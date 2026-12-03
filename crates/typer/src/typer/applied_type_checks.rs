@@ -5,15 +5,16 @@
 //! The checks of the applied type trees of a typed unit outside patterns (dotty's
 //! `checkAppliedType` as `PostTyper` runs it).
 
-use super::{Typer, errors};
+use super::Typer;
+use super::application_checks::Application;
+use super::inferred_type_checks::is_inferred;
 use crate::tpd::{self, TNodeId, Tpd, Tree as T, Walk};
 use rustc_hash::FxHashSet;
 use std::cell::RefCell;
 use std::ops::ControlFlow;
-use tasty::{Kind, Mark, SymbolId, Type, TypeId};
-
-/// The full name of the module of the compile-time operations on `Int`.
-const COMPILETIME_INT: &str = "scala.compiletime.ops.int$";
+use syntax::ast::Span;
+use tasty::tags::SYNTHETIC;
+use tasty::{Mark, SymbolId, TypeId};
 
 /// A step of the walk over the applied type trees of a unit.
 enum Step {
@@ -22,7 +23,10 @@ enum Step {
     /// Leaving the case entered last.
     End,
     Applied(TNodeId),
-    TypeApply(TNodeId),
+    /// A type application and its owner.
+    TypeApply(TNodeId, SymbolId),
+    /// An inferred type tree of a definition or a type argument.
+    Inferred(TNodeId),
 }
 
 impl Typer<'_> {
@@ -32,13 +36,16 @@ impl Typer<'_> {
     /// (dotty's `checkAppliedType`). Inside a `case`, the check holds the GADT bounds its body was
     /// typed with; inside a case this typer did not type, arguments or bounds with abstract
     /// types are not checked, nor an application with a wildcard that is the F-bound of one of
-    /// its arguments, as `BS[?, S]` in `S <: BS[?, S]`. Reports the type applications recorded
+    /// its arguments, as `BS[?, S]` in `S <: BS[?, S]`. Checks the applications inside the inferred
+    /// types of definitions and type arguments as well, as `Contra[Nothing]` of `def foo` in
+    /// `def foo = { class A; new Contra[A] }` for `class Contra[-T >: Null]`, until an error was
+    /// reported (dotty's `checkInferredWellFormed`). Reports the type applications recorded
     /// with arguments outside their bounds in tree order, refusing those not reached.
     pub fn check_applied_types(&mut self, root: TNodeId) {
         let steps = RefCell::new(Vec::new());
         let mut patterns = FxHashSet::default();
         let owner = self.u.root();
-        let mut enter = |tpd: &mut Tpd, t: TNodeId, _| {
+        let mut enter = |tpd: &mut Tpd, t: TNodeId, owner| {
             if patterns.contains(&t) {
                 return Walk::Skip;
             }
@@ -48,14 +55,26 @@ impl Typer<'_> {
                     steps.borrow_mut().push(Step::Case(pat));
                 }
                 T::AppliedTypeTree { .. } => steps.borrow_mut().push(Step::Applied(t)),
-                T::TypeApply { .. } => steps.borrow_mut().push(Step::TypeApply(t)),
+                T::TypeApply { args, .. } => {
+                    let inferred =
+                        tpd.items(args).iter().filter(|&&a| is_inferred(tpd, a)).map(|&a| Step::Inferred(a));
+                    steps.borrow_mut().extend(inferred);
+                    steps.borrow_mut().push(Step::TypeApply(t, owner));
+                }
                 _ => {}
             }
             Walk::Children
         };
         let mut leave = |tpd: &mut Tpd, t: TNodeId, _| {
-            if matches!(tpd.tree(t), T::CaseDef { .. }) {
-                steps.borrow_mut().push(Step::End);
+            match *tpd.tree(t) {
+                T::CaseDef { .. } => steps.borrow_mut().push(Step::End),
+                T::ValDef { tpt, .. } | T::DefDef { tpt, .. }
+                    if is_inferred(tpd, tpt)
+                        && tpd.sym(t).is_some_and(|s| !self.u.symbol(s).flags.has(SYNTHETIC)) =>
+                {
+                    steps.borrow_mut().push(Step::Inferred(tpt));
+                }
+                _ => {}
             }
             ControlFlow::Continue(())
         };
@@ -86,7 +105,11 @@ impl Typer<'_> {
                     untyped -= u32::from(unknown);
                 }
                 Step::Applied(t) => self.check_applied_type(t, untyped > 0),
-                Step::TypeApply(t) => self.report_out_of_bounds(t),
+                Step::Inferred(tpt) => self.check_inferred_type(tpt, untyped > 0),
+                Step::TypeApply(t, owner) => {
+                    self.report_out_of_bounds(t);
+                    self.check_type_test_call(t, owner);
+                }
             }
         }
         self.refuse_unreached_out_of_bounds();
@@ -98,89 +121,9 @@ impl Typer<'_> {
         let tycon = self.tpd.tpe(tpt);
         let args = self.tpd.items(args).to_vec();
         let arg_types: Vec<TypeId> = args.iter().map(|&a| self.tpd.tpe(a)).collect();
+        let arg_spans: Vec<Span> = args.iter().map(|&a| self.tpd.span(a).focus()).collect();
         let tpe = self.tpd.tpe(t);
-        if matches!(self.u.ty(tpe), Type::Error | Type::And(..) | Type::Or(..))
-            || arg_types.iter().any(|&a| matches!(self.u.ty(a), Type::Error | Type::ByName(_)))
-        {
-            return;
-        }
-        if self.is_unreducible_wild(tycon, &arg_types) {
-            let msg = errors::unreducible_application(&self.u.show_user(tycon));
-            self.error_at(self.tpd.span(t), msg);
-            return;
-        }
-        let Some(bounds) = self.param_bounds(tpe, tycon, &arg_types) else { return };
-        if arg_types.iter().any(|&a| self.u.bounds(a).is_some()) && self.is_wildcard_f_bound(tpe, &arg_types)
-        {
-            return;
-        }
-        for ((&a, &arg), bounds) in args.iter().zip(&arg_types).zip(bounds) {
-            let Some((lo, hi)) = self.u.bounds(bounds) else { continue };
-            if untyped && (self.has_abstract_part(arg) || self.has_abstract_part(bounds)) {
-                continue;
-            }
-            let pure_free = self.without_pure(hi);
-            let (arg_lo, arg_hi) = self.u.bounds(arg).unwrap_or((arg, arg));
-            let outer = self.u.set_checks_bounds_or_self_type(true);
-            let upper = self.is_nothing_arg(arg_lo)
-                || pure_free.is_none_or(|hi| self.types().frozen_conforms(arg_lo, hi));
-            let hi = pure_free.unwrap_or(hi);
-            let lower = self.types().frozen_conforms(lo, arg_hi);
-            self.u.set_checks_bounds_or_self_type(outer);
-            let at = self.tpd.span(a).focus();
-            let shown = self.u.show_user(arg);
-            if !upper {
-                let msg = errors::does_not_conform_to_bound(&shown, "upper", &self.u.show_user(hi));
-                self.error_at(at, msg);
-            }
-            if !lower {
-                let msg = errors::does_not_conform_to_bound(&shown, "lower", &self.u.show_user(lo));
-                self.error_at(at, msg);
-            }
-        }
-    }
-
-    /// Whether `tycon` applied to `args` is an abstract higher-kinded type applied to a wildcard
-    /// (dotty's `isUnreducibleWild`), opaque types as `O[?]` included; `scala.compiletime.ops.int.S`
-    /// of one argument is left out.
-    pub fn is_unreducible_wild(&mut self, tycon: TypeId, args: &[TypeId]) -> bool {
-        let Some((_, s)) = self.tycon_symbol(tycon) else { return false };
-        if !matches!(self.u.symbol(s).kind, Kind::Type | Kind::TypeParam)
-            || args.len() == 1 && self.is_compiletime_succ(s)
-            || !args.iter().any(|&a| self.u.bounds(a).is_some())
-        {
-            return false;
-        }
-        if self.u.symbol(s).flags.has(tasty::tags::OPAQUE) {
-            return true;
-        }
-        self.complete(s);
-        let info = self.u.info(s);
-        match self.u.lambda(info).map(|l| l.result) {
-            Some(result) => self.u.bounds(result).is_some(),
-            None => self.u.bounds(info).is_some_and(|(_, hi)| self.u.lambda(hi).is_some()),
-        }
-    }
-
-    /// Whether `s` is `scala.compiletime.ops.int.S`.
-    fn is_compiletime_succ(&mut self, s: SymbolId) -> bool {
-        let Some(owner) = self.u.symbol(s).owner else { return false };
-        self.u.symbol(s).name == "S" && self.u.full_name(owner) == COMPILETIME_INT
-    }
-
-    /// Whether `t` refers to a type parameter or an abstract type member.
-    fn has_abstract_part(&mut self, t: TypeId) -> bool {
-        let mut found = false;
-        self.u.map_type(t, &mut |u, part| {
-            if let Some(s) = u.sym_of(part) {
-                found |= match u.symbol(s).kind {
-                    Kind::TypeParam => true,
-                    Kind::Type => u.alias_of(s).is_none(),
-                    _ => false,
-                };
-            }
-            None
-        });
-        found
+        let app = Application { tpe, tycon, args: &arg_types, arg_spans: &arg_spans, span: self.tpd.span(t) };
+        self.check_application(&app, untyped, "");
     }
 }

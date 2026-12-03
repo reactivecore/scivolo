@@ -35,6 +35,8 @@ pub struct Suppliers {
     /// Whether an implicit of an object dotty's import suggestions search, which its message
     /// names, may supply the type.
     pub suggested: bool,
+    /// The implicits the search sees, of the context and of the implicit scope.
+    pub seen: Vec<SymbolId>,
 }
 
 impl Typer<'_> {
@@ -68,7 +70,7 @@ impl Typer<'_> {
             }
         }
         let convertible = visible.into_iter().any(|s| self.convertible(s, formal, ctx));
-        Some(Suppliers { found, bounded, convertible, suggested })
+        Some(Suppliers { found, bounded, convertible, suggested, seen })
     }
 
     /// Whether `s` is local to a method or function that does not enclose `ctx`, as an implicit
@@ -112,7 +114,7 @@ impl Typer<'_> {
     /// `formal` if fully defined, of type arguments no instantiation fits to those of `formal` (within the bounds
     /// of its type parameters if `bounds`), or a conversion while `c`, a concrete class, is no
     /// function type it may expand to.
-    fn cannot_supply(&mut self, s: SymbolId, c: SymbolId, formal: TypeId, bounds: bool) -> bool {
+    pub fn cannot_supply(&mut self, s: SymbolId, c: SymbolId, formal: TypeId, bounds: bool) -> bool {
         let info = self.u.info(s);
         let poly = matches!(self.u.ty(info), Type::Poly { .. });
         let (t, conversion) = self.implicit_result(s);
