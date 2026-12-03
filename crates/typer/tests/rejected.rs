@@ -3083,6 +3083,41 @@ fn illegal_paths_and_sam_types() {
     check(&rejected, &accepted);
 }
 
+#[test]
+fn method_signatures_naming_types_their_prefix_lacks() {
+    let selves = "trait Y { self: Z =>\n  type B = A\n  def f(a: B): Unit = ()\n  def g(): A = ???\n}\n\
+                  trait Z {\n  type A\n}\n";
+    let lift = "trait T { self: { type M = Int } =>\n  type T = self.M\n  def lift(x: Int): T = x\n}\n";
+    let rejected = [
+        (
+            format!("trait X {{ self: Y =>\n  f(g())\n}}\n{selves}"),
+            "Cannot resolve reference to type (X.this : Y & X).A",
+        ),
+        (
+            format!("{lift}class Test {{\n  val t = new T {{ type M = Int }}\n  t.lift(1)\n}}\n"),
+            "M exists as a member of the self type",
+        ),
+        (
+            "trait M { type Map; type Key }\nobject Foo {\n  val c: ((m: M) => m.Map => Int) => Int =\n    \
+             s => s(???)(???)\n}\n"
+                .to_owned(),
+            "Cannot resolve reference to type (?1 : Nothing).Map",
+        ),
+    ];
+    let accepted = [
+        format!("trait X {{ self: Y & Z =>\n  f(g())\n}}\n{selves}"),
+        format!(
+            "{lift}class Test {{\n  val t: T {{ type M = Int }} = new T {{ type M = Int }}\n  t.lift(1)\n}}\n"
+        ),
+        "trait M { type Map; type Key }\nobject Foo {\n  val c: ((m: M) => m.Map => Int) => Int =\n    \
+         s => s(new M { type Map = Int; type Key = Int })(1)\n}\n"
+            .to_owned(),
+    ];
+    let rejected: Vec<(&str, &str)> = rejected.iter().map(|(t, e)| (t.as_str(), *e)).collect();
+    let accepted: Vec<&str> = accepted.iter().map(String::as_str).collect();
+    check(&rejected, &accepted);
+}
+
 /// The lines and codes of the errors of typing `text` alone, those dotty reports in erasure
 /// included; none without the library.
 fn error_lines(text: &str) -> Option<Vec<(usize, u16)>> {
