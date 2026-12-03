@@ -40,9 +40,10 @@ pub fn in_constructor(l: &Lower, stat: TNodeId) -> bool {
 }
 
 /// Determines the sort key of statement `index` of a class, in its constructor or not, at place
-/// `seq` of its traversal (`function_seq`, `class_seq`).
-pub fn stat_key(in_ctor: bool, index: usize, seq: usize) -> [usize; 3] {
-    [if in_ctor { CONSTRUCTOR_RANK } else { MEMBER_RANK }, index, seq]
+/// `seq` of its traversal (`function_seq`, `class_seq`); `class_path` fills in the last element
+/// with a class's source position.
+pub fn stat_key(in_ctor: bool, index: usize, seq: usize) -> [usize; 4] {
+    [if in_ctor { CONSTRUCTOR_RANK } else { MEMBER_RANK }, index, seq, 0]
 }
 
 /// Determines the place in its class's traversal of the function lifted `rank`-th (post-order).
@@ -61,7 +62,8 @@ fn class_seq(stat: usize, span: Span, functions: &[(usize, Span)]) -> usize {
 /// Determines the keys (`stat_key`) of the statements holding class definition `td`, from the
 /// outermost class among `classes` down: of a nested class its definition, of a local class the
 /// statement it was defined in at its place among the functions of the class (spans of their
-/// definitions in `functions`); `usize::MAX` for a class in no statement of a class.
+/// definitions in `functions`) and source position; `usize::MAX` for a class in no statement of
+/// a class.
 pub fn class_path(
     l: &mut Lower,
     mut td: TNodeId,
@@ -74,7 +76,7 @@ pub fn class_path(
     {
         let class = enclosing_class(l, owner);
         let Some(&outer) = classes.iter().find(|&&t| l.tpd.sym(t) == Some(class)) else {
-            path.push([usize::MAX; 3]);
+            path.push([usize::MAX; 4]);
             break;
         };
 
@@ -85,12 +87,13 @@ pub fn class_path(
         } else {
             span.exists().then(|| stats.iter().position(|&s| l.tpd.span(s).contains(span))).flatten()
         };
-        path.push(index.map_or([usize::MAX; 3], |i| {
+        path.push(index.map_or([usize::MAX; 4], |i| {
             let seq = match functions.get(&outer) {
                 Some(fs) if owner != class => class_seq(i, span, fs),
                 _ => 0,
             };
-            stat_key(in_constructor(l, stats[i]), i, seq)
+            let [rank, index, seq, _] = stat_key(in_constructor(l, stats[i]), i, seq);
+            [rank, index, seq, if span.exists() { span.start() as usize } else { 0 }]
         }));
         td = outer;
     }

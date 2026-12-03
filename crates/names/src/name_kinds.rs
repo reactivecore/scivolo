@@ -46,6 +46,8 @@ const SPECIALIZED_SUFFIX: &str = "$sp";
 pub const INLINE_PREFIX: &str = "inline$";
 /// The separator of dotty's `UniqueInlineName`, of an inline accessor that passes its receiver.
 pub const UNIQUE_INLINE: &str = "$i";
+/// The prefix of dotty's `WildcardParamName` `_$N`, the name of a wildcard parameter or `val _`.
+pub const WILDCARD_PARAM: &str = "_$";
 
 /// The separator of a by-name implicit's dictionary name `$_lazy_implicit_$N` (dotty's
 /// `LazyImplicitName`).
