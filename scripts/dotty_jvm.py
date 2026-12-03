@@ -23,6 +23,8 @@ LIBRARY = shared(f"ref/libs/scala-library-{SCALA}.jar")
 LAUNCHER = WORK / "jvm-launcher"
 JOBS = max(2, (os.cpu_count() or 4) // 2)
 TIMEOUT = int(os.environ.get("SCIVOLO_TIMEOUT", "60"))
+# The thread stack size of the test JVMs on every platform.
+STACK = "-Xss2m"
 OUTCOMES = ["passed", "wrong output", "verify error", "linkage error", "crashed", "timeout", "jvm refused", "lowering refused",
             "typer refused", "macro refused", "parser refused", "type errors", "frontend crashed", "earlier groups failed",
             "skipped"]
@@ -121,7 +123,7 @@ def one(name, groups, check, reason, dir, logs):
         return out
     classpath = os.pathsep.join(map(str, [os.environ.get("SCIVOLO_RUN_LIBRARY", LIBRARY), LAUNCHER]))
     test_cp = os.pathsep.join(map(str, [out, *cp]))
-    cmd = ["java", "-Xverify:all", "-Duser.language=en", "-Duser.country=US", "-cp", classpath, "DottyRun", test_cp]
+    cmd = ["java", "-Xverify:all", STACK, "-Duser.language=en", "-Duser.country=US", "-cp", classpath, "DottyRun", test_cp]
     code, stdout, err = run(cmd, TIMEOUT, cwd=out)
     (logs / out.name).write_text(stdout + "\n--- stderr ---\n" + err)
     return ran(code, stdout, err, check)
