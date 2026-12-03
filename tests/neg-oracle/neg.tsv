@@ -238,7 +238,7 @@ erasedValueb.scala	refused	the typer does not support reference to an erased def
 errorTypes.scala	passed	
 errpos.scala	passed	
 escapingRefs.scala	refused	the typer does not support adaptation dotty may make
-existentials.scala	passed
+existentials.scala	passed	
 expeimental-flag.scala	accepted	
 experimental-2.scala	refused	the typer does not support alias of a language import
 experimental-imports.scala	accepted	
@@ -1179,7 +1179,7 @@ i6064.scala	refused	the typer does not support type argument of another kind
 i6183.scala	refused	the typer does not support ambiguous overload
 i6188.scala	refused	the typer does not support wildcard without expected type
 i6190.scala	refused	the typer does not support adaptation
-i6205.scala	passed
+i6205.scala	passed	
 i6225.scala	refused	the typer does not support opaque alias of a type constructor
 i6226.scala	missing errors	i6226.scala:11 i6226.scala:9
 i6242.scala	refused	the typer does not support extension method on a package
