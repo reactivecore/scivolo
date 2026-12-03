@@ -424,8 +424,26 @@ class C(val y: Int)
 class D extends C(1) with U { override val y: Int = 3 }\n",
                 "cannot override val parameter value y in class C",
             ),
+            (
+                "import scala.language.future
+class A(val x: Int)
+class D(override val x: Int) extends C(x)
+class C(x: Int) extends A(x + 1)\n",
+                "cannot override val parameter value x in class A",
+            ),
+            (
+                "import scala.language.future
+class A(val x: Int)
+class C(x: Int) extends A(0) { def g = x }
+class D(override val x: Int) extends C(x)\n",
+                "cannot override val parameter value x in class A",
+            ),
         ],
         &[
+            "import scala.language.future
+class D(override val x: Int) extends C(x)
+class C(x: Int) extends A(x)
+class A(val x: Int)\n",
             "object X {
   trait C { protected[C] def f: Int }
   object C { class C2 extends C { protected[C] def f: Int = 42 } }
@@ -2124,6 +2142,34 @@ def test[T](p: P[T], t: T): Unit = p match
 }
 
 #[test]
+fn inferred_types_with_arguments_outside_their_bounds() {
+    let contra = "class Contra[-T >: Null]\n";
+    check(
+        &[
+            (
+                &format!("{contra}def foo =\n  class A\n  new Contra[A]\nval x = foo\n"),
+                "Type argument Nothing does not conform to lower bound Null in inferred type Contra[Nothing]",
+            ),
+            (
+                &format!("{contra}def foo =\n  class A\n  Option(new Contra[A])\n"),
+                "Type argument Nothing does not conform to lower bound Null in subpart Contra[Nothing] of \
+                 inferred type Option[Contra[Nothing]]",
+            ),
+            (
+                "trait Ord[T <: Ord[T]]\ncase class A(i: Int) extends Ord[A]\ncase class B(i: Int) extends Ord[B]\n\
+                 def f = if A(1).i == 1 then A(1) else B(2)\n",
+                "Type argument  >: A & B <: A | B does not overlap with upper bound Ord[Ord[? >: A & B <: A | B]#T] \
+                 in inferred type Ord[? >: A & B <: A | B]",
+            ),
+        ],
+        &[&format!(
+            "{contra}def foo =\n  class A\n  new Contra[A]\n  1\nval bar = new Contra[String]\n\
+             def baz: Contra[Null] =\n  class A\n  new Contra[A]\n"
+        )],
+    );
+}
+
+#[test]
 fn higher_kinded_abstract_types_applied_to_wildcards() {
     let error = "unreducible application of higher-kinded type";
     check(
@@ -2136,8 +2182,17 @@ fn higher_kinded_abstract_types_applied_to_wildcards() {
             ("object A:\n  opaque type O[X] = List[X]\ndef f(o: A.O[?]) = o\n", error),
             ("object A:\n  opaque type P[+X] <: Seq[X] = List[X]\ndef f(p: A.P[?]) = p\n", error),
             ("def f(x: IArray[?]) = x\n", error),
+            ("val x: ([X] =>> List[List[X]])[?] = Nil\n", error),
+            ("type CC[X] = List[Seq[X]]\nval y: CC[?] = Nil\n", "type [X] =>> List[Seq[X]] to"),
+            ("type P[X] = Map[X, X]\nval m: P[?] = Map()\n", "type [X] =>> Map[X, X] to"),
+            (
+                "class C[T]\ntype D[X] <: C[X]\ntype DD = [X] =>> D[D[X]]\nval z: DD[?] = ???\n",
+                "type [X] =>> D[D[X]] to",
+            ),
         ],
         &[
+            "type L[X] = List[X]\nval a: L[?] = Nil\ntype M[X] = Map[X, Int]\nval b: M[?] = Map()\n\
+             val e: Option[([X] =>> Either[X, Int])[?]] = None\nval h = List(List(1)).head\n",
             "type W[G[_], F[_] <: G[Int], X] = F[X]\n",
             "def f[F[_]](x: F[Int]) = x\n",
             "import scala.compiletime.ops.int.S\nval s: S[?] = ???\n",

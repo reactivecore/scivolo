@@ -13,6 +13,7 @@ mod and_or_types;
 mod and_type_members;
 mod annotated;
 mod anon_classes;
+mod application_checks;
 mod applied_constructor_types;
 mod applied_type_bounds;
 mod applied_type_checks;
@@ -126,6 +127,7 @@ mod imported_proxies;
 mod imports;
 mod improved_instances;
 mod infer;
+mod inferred_type_checks;
 mod infix_tuples;
 mod inline_accessors;
 mod inline_host;
@@ -525,6 +527,9 @@ pub struct Typer<'a> {
     /// The override checks of the classes with macro annotations, which check for unimplemented
     /// members once the annotations expanded.
     pub macro_annotated: Vec<overrides::OverrideChecks>,
+    /// The override checks of the classes typed so far, whose check of members overriding `val`
+    /// parameters waits until the superclass parameters each class passes on are known.
+    pub val_param_checks: Vec<overrides::OverrideChecks>,
     /// The errors of dotty's `RefChecks`, a class not conforming to a parent's self type or a
     /// member overriding a final one, reported after typing if it reported none.
     pub refchecks_errors: Vec<(Span, syntax::diag::Message)>,
@@ -688,6 +693,7 @@ impl<'a> Typer<'a> {
             poly_closures: FxHashMap::default(),
             hidden_params: FxHashSet::default(),
             macro_annotated: Vec::new(),
+            val_param_checks: Vec::new(),
             refchecks_errors: Vec::new(),
             post_typer_errors: Vec::new(),
             quote_pattern: None,
