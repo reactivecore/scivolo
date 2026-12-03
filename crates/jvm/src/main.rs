@@ -66,6 +66,7 @@ fn main() {
         backend_parallelism,
         java_output_version,
         deprecations,
+        ..
     } = Options::checked(&options)
         .unwrap_or_else(|o| fail(&format!("the typer does not support option `{o}`")));
     settings.quirks = quirks;

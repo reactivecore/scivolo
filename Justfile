@@ -32,8 +32,7 @@ sn-tests *dirs:
 run name *args: release
     SCIVOLO_TIMEOUT=${SCIVOLO_TIMEOUT:-60} target/release/scivolo --cp tests/programs/{{ name }} {{ name }} {{ args }}
 
-# Run a `.scala` or `.sc` file (relative to the current directory), compiled through the own
-# frontend or scala-cli unless cached.
+# Run a `.scala` or `.sc` file (relative to the current directory), compiled unless cached.
 [no-cd]
 script file *args: release
     {{ justfile_directory() }}/target/release/scivolo {{ file }} {{ args }}
@@ -233,7 +232,7 @@ check-snapshot *names: release
     SCIVOLO_SNAPSHOT=tmp/check-snapshot.bin target/release/scivolo --cp tests/programs/hello hello > /dev/null
     SCIVOLO_SNAPSHOT=$(pwd)/tmp/check-snapshot.bin python3 scripts/program_runs.py check {{ names }}
 
-# Edit-then-run time of Scala script `file` with the strict frontend, cache miss and hit.
+# Edit-then-run time of Scala script `file`, cache miss and hit.
 bench-edit file runs="10": release
     python3 scripts/bench_edit.py {{ file }} {{ runs }}
 

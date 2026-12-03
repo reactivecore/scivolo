@@ -1,8 +1,6 @@
-/// The warning settings: `-Werror`, `-nowarn` and the `-W` lints; `apply` reads the latter two.
+/// The warning settings: `-nowarn` and the `-W` lints.
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
 pub struct Warnings {
-    /// `-Werror` or `-Xfatal-warnings`.
-    pub fatal: bool,
     /// `-nowarn`.
     pub nowarn: bool,
     pub lints: Lints,

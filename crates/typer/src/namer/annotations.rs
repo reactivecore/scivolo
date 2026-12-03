@@ -58,6 +58,7 @@ impl Typer<'_> {
             metas.into_iter().for_each(|m| self.u.annotate_meta(sym, class, m));
             self.u.annotate(sym, class);
             if self.defn.main_annot(self.u) == Ok(class) {
+                self.check_main_owner(sym, annot);
                 self.syms.main_annotations.insert(sym, self.ast.span(annot));
             }
             if !self.syms.annotation_trees.iter().any(|&(s, a, _)| (s, a) == (sym, annot)) {

@@ -13,7 +13,7 @@ use typer::Fallback;
 use typer::inlining::Macros;
 use typer::tpd::{TNodeId, Tpd};
 
-/// Why a source takes the JVM frontend, with the syntax or type errors behind it.
+/// Why a source is refused, with the syntax or type errors behind it.
 pub struct Refusal {
     pub what: String,
     pub diags: Diagnostics,
@@ -41,13 +41,13 @@ impl std::fmt::Debug for Refusal {
     }
 }
 
-/// The NIR files of `source`, or why it takes the JVM frontend.
+/// The NIR files of `source`, or why it is refused.
 pub fn compile(u: &mut Universe, source: &SourceFile, options: &[&str]) -> Result<Vec<NirFile>, Refusal> {
     compile_with(u, source, Config::from_options(options), None).map(|(files, _)| files)
 }
 
 /// The NIR files and warnings of `source` under settings `cfg`, its macro calls expanded
-/// through `macros`, or why it takes the JVM frontend.
+/// through `macros`, or why it is refused.
 pub fn compile_with(
     u: &mut Universe,
     source: &SourceFile,
@@ -69,7 +69,7 @@ pub fn compile_with(
     }
     let mut units = crate::typer_units();
     units.source_names = vec![source.name.clone()];
-    units.sources = vec![(crate::units::copy(source), 0)];
+    units.sources = vec![(source.clone(), 0)];
     let mut typed = match units.type_unit(u, &mut p.ast, (p.s.names, &mut p.fresh), (root, cfg), macros) {
         Ok(typed) => typed,
         Err(Fallback::Unsupported { what, at }) => {
@@ -112,7 +112,7 @@ fn at_point(source: &SourceFile, at: Span) -> String {
         return String::new();
     }
     let point = at.without_inlined_call().point();
-    format!(" at {}:{}", source.offset_to_line(point) + 1, source.column(point))
+    format!(" at {}:{}", source.shown_line(point) + 1, source.column(point))
 }
 
 /// The NIR files of typed unit `root`, one per top-level name, under the default settings.

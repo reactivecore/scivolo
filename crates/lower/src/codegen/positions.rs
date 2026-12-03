@@ -32,7 +32,7 @@ impl Gen<'_, '_> {
 
     /// The position of offset `point` of source `src`, past its end as on its last line.
     fn pos_in(&mut self, src: &SourceFile, point: Offset) -> PosId {
-        let line = src.offset_to_line(point) as u32;
+        let line = src.shown_line(point) as u32;
         let column = src.column(point) as u32;
         let file = self.str(&src.name);
         PosId(self.pool.positions.intern(Pos { file, line, column }))

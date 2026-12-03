@@ -1,6 +1,5 @@
 mod frontend;
 mod history;
-mod mains;
 mod repl;
 mod script;
 mod snapshot;
@@ -17,10 +16,8 @@ use vm::{Classpath, Vm, VmError};
 ///
 /// Environment: SCIVOLO_LIBS holds the library jars (default: the distribution's, else the
 /// Coursier cache);
-/// SCIVOLO_CACHE holds the library image and compiled scripts; SCIVOLO_FRONTEND=strict compiles
-/// scripts with the own frontend only, =jvm with scala-cli only (default: the own frontend,
-/// scala-cli where it refuses); SCIVOLO_SCALA_CLI names the scala-cli binary; SCIVOLO_TIMEOUT
-/// stops the program, compiling included, after that many seconds (exit 124); SCIVOLO_TRACE traces exceptions;
+/// SCIVOLO_CACHE holds the library image and compiled scripts; SCIVOLO_TIMEOUT stops the program,
+/// compiling included, after that many seconds (exit 124); SCIVOLO_TRACE traces exceptions;
 /// SCIVOLO_PROFILE prints the most called methods to stderr; RUST_BACKTRACE prints panics in
 /// full. The REPL keeps its history in ~/.dotty_history, as Scala's own REPL does.
 #[derive(Parser)]

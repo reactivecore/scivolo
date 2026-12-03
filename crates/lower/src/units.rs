@@ -19,7 +19,7 @@ use typer::{Fallback, SourceUnit};
 
 /// The NIR files and warnings of `files` under settings `cfg`, each file's language imports
 /// added for it, typed together so that each sees the definitions of all, their macro calls
-/// expanded through `macros`, or why they take the JVM frontend; the warnings' offsets are those
+/// expanded through `macros`, or why they are refused; the warnings' offsets are those
 /// of `Sources::new(files)`.
 pub fn compile_sources(
     u: &mut Universe,
@@ -102,7 +102,7 @@ pub fn compile_attributed<R>(
     }
     let mut typer = crate::typer_units();
     typer.source_names = files.iter().map(|f| f.tasty_path().to_owned()).collect();
-    typer.sources = sources.files().iter().map(|&(base, f)| (copy(f), base)).collect();
+    typer.sources = sources.files().iter().map(|&(base, f)| (f.clone(), base)).collect();
     typer.pickles_tasty = backend != crate::Backend::Native;
     typer.unpickled = (backend == crate::Backend::NativeWithTasty).then(Vec::new);
     typer.zinc_dependencies = cfg.zinc;
@@ -177,13 +177,6 @@ pub fn compile_attributed<R>(
         vec![Attributed { refusal, files: file_at(&located, e.at) }]
     })?;
     Ok((out, typed.diags))
-}
-
-/// Copies source file `f` with its TASTy path.
-pub fn copy(f: &SourceFile) -> SourceFile {
-    let mut copy = SourceFile::new(f.name.clone(), f.text.clone());
-    copy.tasty_path.clone_from(&f.tasty_path);
-    copy
 }
 
 fn refused(what: String) -> Refusal {

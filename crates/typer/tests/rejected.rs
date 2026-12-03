@@ -3522,6 +3522,18 @@ fn member_classes_of_a_class_and_its_companion_with_one_name_are_e096_errors() {
 }
 
 #[test]
+fn main_methods_not_accessible_statically_are_errors() {
+    let text = "method go cannot be a main method since it cannot be accessed statically";
+    check(
+        &[
+            ("class C { @main def go(): Unit = () }\n", text),
+            ("class C { object O { @main def go(): Unit = () } }\n", text),
+        ],
+        &["object O { object P { @main def go(): Unit = () } }\n"],
+    );
+}
+
+#[test]
 fn main_proxies_named_like_an_object_without_companion_class_are_errors() {
     check(
         &[(

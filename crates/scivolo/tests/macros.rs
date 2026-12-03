@@ -156,7 +156,7 @@ fn macros_expand_in_a_script() {
     std::fs::write(&file, SCRIPT).unwrap();
     let cache = dir.join("cache");
     let _ = std::fs::remove_dir_all(cache.join("scripts"));
-    let env = [("SCIVOLO_FRONTEND", "strict"), ("SCIVOLO_CACHE", cache.to_str().unwrap())];
+    let env = [("SCIVOLO_CACHE", cache.to_str().unwrap())];
     let out = scivolo(&[file.to_str().unwrap()], "", &env);
     let stdout = String::from_utf8_lossy(&out.stdout);
     let expected = "12\n2\nList(id, name)\n2\n3\n3\n42\nHello, Bob!\n(1.5,1.5)\nList(a, b)\n2\n10\nList(w)\nscala.collection.immutable.List[T]1\n\

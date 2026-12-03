@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Edit-then-run time of a Scala script with the strict frontend: each run edits a copy next to
+"""Edit-then-run time of a Scala script: each run edits a copy next to
 the script (a cache miss) and runs it twice, the second a cache hit; prints min and median wall
 time of both. With --base BIN, runs alternate between BIN and the release scivolo, each with its
 own cache directory. The copy is removed afterwards.
@@ -19,7 +19,7 @@ if argv[:1] == ["--base"]:
     base, argv = argv[1], argv[2:]
 source = argv[0]
 runs = int(argv[1]) if len(argv) > 1 else 10
-env = dict(os.environ, SCIVOLO_FRONTEND="strict")
+env = dict(os.environ)
 if os.path.isdir(os.path.join(root, "ref/libs")):
     env.setdefault("SCIVOLO_LIBS", os.path.join(root, "ref/libs"))
 cache = env.get("SCIVOLO_CACHE", os.path.join(root, "tmp/cache"))

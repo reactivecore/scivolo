@@ -2,8 +2,8 @@
 //   compiler/src/dotty/tools/dotc/transform/PostTyper.scala
 //   compiler/src/dotty/tools/dotc/typer/Checking.scala
 //   compiler/src/dotty/tools/dotc/reporting/messages.scala
-//! The definitions `@unroll` and `@publicInBinary` may stand on (dotty's
-//! `PostTyper.isValidUnrolledMethod`, `Checking.checkWellFormed`).
+//! The definitions `@main`, `@unroll` and `@publicInBinary` may stand on (dotty's
+//! `Checking.checkAnnotApplicable`, `PostTyper.isValidUnrolledMethod`, `Checking.checkWellFormed`).
 
 use crate::typer::Typer;
 use crate::typer::errors::illegal_unroll_placement;
@@ -14,6 +14,19 @@ use tasty::tags::{CASE, FINAL};
 use tasty::{Kind, SymbolId};
 
 impl Typer<'_> {
+    /// Reports `@main` annotation `annot` of method `sym` where dotty's `checkAnnotApplicable`
+    /// does: in a class or a local scope, or in an object in one.
+    pub fn check_main_owner(&mut self, sym: SymbolId, annot: NodeId) {
+        let s = self.u.symbol(sym);
+        let (kind, owner) = (s.kind, s.owner);
+        if kind == Kind::Def && !owner.is_some_and(|o| self.u.is_static_owner(o)) {
+            let name = &self.u.symbol(sym).name;
+            let text =
+                format!("method {name} cannot be a main method since it cannot be accessed statically");
+            self.error_at(self.ast.span(annot), text);
+        }
+    }
+
     /// Checks `@unroll` annotation `annot` of `sym`, defined by `tree`: refused unless `sym` is a
     /// parameter with a default argument of a constructor or of a final member method; E207 for
     /// one of a trait constructor, of `copy` of a case class or of `apply` or `fromProduct` of its

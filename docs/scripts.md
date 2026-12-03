@@ -15,32 +15,31 @@ How `scivolo FILE` compiles and caches a script; the short form is in the README
   - the interpreter's Scala standard library and Scala Native runtime versions stay;
   - in the REPL, dependencies remain after `:reset`.
 
-## Frontends
+## Compiling
 
-- The first run compiles a `.scala` file through the own frontend (parser, typer, lowering) and
-  prints its warnings on stderr.
-- Compiler options it takes:
-  - `-source` (no migration versions), `-no-indent`, `-indent`, `-old-syntax`, `-new-syntax`,
-    `-preview`;
-  - `-language:` with the features it implements, or `implicitConversions`,
-    `reflectiveCalls`, `higherKinds`, `existentials`;
-  - `-Xkind-projector`, `-nowarn`, `-Wnonunit-statement`.
-- It compiles through scala-cli (`SCIVOLO_SCALA_CLI` names another binary) instead:
-  - where the own frontend refuses the script;
-  - for `.sc` files;
-  - for `//> using` directives before the code other than `scala 3.9.0`, options and
-    dependencies;
-  - for any other compiler option (also `-Werror`).
-- scala-cli errors fail the run. stderr shows `scivolo: FILE: falling back to scala-cli (reason)`;
-  later runs of that result show `scivolo: FILE: compiled by scala-cli (reason)`.
-- `SCIVOLO_FRONTEND=strict` makes a refusal an error, printed with the syntax or type errors;
-  `SCIVOLO_FRONTEND=jvm` always uses scala-cli.
+- The first run compiles the file and prints its warnings on stderr. A file with errors, or with
+  a construct, option or directive not supported, ends with the message and exit code 1.
+- `//> using` directives before the code:
+  - `scala 3.9.0` (or `3.9`, or `3`, which means 3.9); other versions are refused;
+  - `option`, `options` and their scala-cli aliases;
+  - `dep`, `deps`, `dependency`, `dependencies`, `lib`, `libs`;
+  - any other is refused by its name; one after the code is ignored, as scala-cli does.
+- Compiler options: those of `scivolo-jvm` but `-java-output-version`. Warnings fail the script
+  under `-Werror` (`-Xfatal-warnings`) and under a `-Wconf` rule that makes any warning an error.
+
+## `.sc` files
+
+- A `.sc` file holds statements and definitions. As with scala-cli, the file `my-script.sc` becomes
+  the body of class `my-script$_`, created by the `main` method of object `my-script_sc`;
+  `args` holds the arguments, `scriptPath` the path given.
+- So `@main` methods, package clauses, value classes and top-level macros are errors, and a `val`
+  used before its definition has its default value.
+- Messages and stack traces show the file's own lines, as do macros that read positions.
 
 ## Cache
 
 - The NIR goes to `SCIVOLO_CACHE`/`scripts`, keyed by the file's path and content, the `-O`
-  options, the frontend mode and the `scivolo` build; later runs compile nothing.
-- Files pulled in with `//> using file` and changed dependencies do not invalidate it.
+  options and the `scivolo` build; later runs compile nothing.
 - Compiled scripts and library images unused for 30 days are removed when the next one is built,
   compiled scripts at most hourly.
 

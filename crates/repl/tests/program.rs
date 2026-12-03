@@ -44,6 +44,10 @@ fn run() -> Result<(), String> {
     );
     assert_eq!(program.warnings.last().map(String::as_str), Some("1 warning found"));
 
+    let ran = failed(compile_program((FILE, &format!("//> using options -Werror\n{warned}")), image, 80, vm));
+    assert_eq!((ran.exit, ran.error_lines.as_slice()), (1, &[3][..]), "{:?}", ran.lines);
+    assert!(ran.lines.last().is_some_and(|l| l.contains("under -Werror")), "{:?}", ran.lines);
+
     for empty in ["", "// only a comment\n  \n"] {
         let program = compile_program((FILE, empty), image, 80, vm).map_err(|r| r.lines.join("\n"))?;
         assert_eq!(program.main, "main_sc", "{empty:?}");
