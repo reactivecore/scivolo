@@ -1053,8 +1053,8 @@ i4060.scala	refused	the typer does not support reference to an erased definition
 i4098.scala	refused	the typer does not support member not found
 i4098a.scala	refused	the typer does not support member not found
 i4196.scala	passed	
-i4247.scala	accepted	
-i4247b.scala	accepted	
+i4247.scala	passed
+i4247b.scala	passed
 i4272.scala	refused	the typer does not support adaptation
 i4339.scala	refused	the typer does not support adaptation dotty may make
 i4368.scala	refused	the typer does not support projection of a type alias referring to its owner

@@ -49,8 +49,6 @@ i25095.scala	#110 warnings as errors
 i25548.scala	#110 warnings as errors
 i25571.scala	#110 warnings as errors
 i25644.scala	#45 capture checking
-i4247.scala	#618 bounds
-i4247b.scala	#618 bounds
 i4385.scala	#567 dotty's limits
 i6205.scala	#618 bounds
 i8194.scala	#619 access

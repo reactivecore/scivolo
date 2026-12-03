@@ -3201,8 +3201,23 @@ fn type_tests_of_unrelated_classes_are_unreachable_case_errors() {
 }
 
 #[test]
-fn type_tests_of_singleton_null_or_nothing() {
-    let singleton = "trait Singleton cannot be used in runtime type tests";
+fn array_element_operations_on_an_array_self_type() {
+    let expected = "Expected Array but was Foo";
+    check_errors(
+        &[
+            ("class Foo[U] { self: Array[U] =>\n  self(0)\n}\n", expected),
+            ("class Foo[U] { self: Array[U] =>\n  def a = self.apply(0)\n}\n", expected),
+            ("class Foo[U] { self: Array[U] =>\n  def b(u: U) = this(0) = u\n}\n", expected),
+        ],
+        &[
+            "class Foo[U] { self: Array[U] =>\n  def c = self.length\n}\nclass Bar { def d(xs: Array[Int]) = xs(0) }\n",
+        ],
+    );
+}
+
+/// Checks that each of `rejected` has exactly its error, also one erasure reports, and that
+/// `accepted` has none.
+fn check_errors(rejected: &[(&str, &str)], accepted: &[&str]) {
     let errors = |text: &str| {
         let diags = match typed_unit(text, Units::errors_first())? {
             Ok(typed) => typed.diags,
@@ -3212,7 +3227,19 @@ fn type_tests_of_singleton_null_or_nothing() {
         let errors = diags.items.iter().filter(|d| d.level == syntax::diag::Level::Error);
         Some(errors.map(|d| d.message.clone()).collect::<Vec<_>>())
     };
-    let rejected: [(&str, &str); 4] = [
+    for &(text, error) in rejected {
+        let Some(got) = errors(text) else { return };
+        assert_eq!(got, [error], "{text}");
+    }
+    for text in accepted {
+        assert_eq!(errors(text), Some(Vec::new()), "{text}");
+    }
+}
+
+#[test]
+fn type_tests_of_singleton_null_or_nothing() {
+    let singleton = "trait Singleton cannot be used in runtime type tests";
+    let rejected = [
         ("def f(x: Any) = x match\n  case s: Singleton => 1\n  case _ => 2\n", singleton),
         ("def f(x: \"a\") = x match\n  case s: (String & Singleton) => 1\n", singleton),
         (
@@ -3225,12 +3252,8 @@ fn type_tests_of_singleton_null_or_nothing() {
             "class Nothing cannot be used in runtime type tests",
         ),
     ];
-    for (text, error) in rejected {
-        let Some(got) = errors(text) else { return };
-        assert_eq!(got, [error], "{text}");
-    }
     let inline = "inline def g(x: Any) = x match\n  case s: Singleton => 1\n  case _ => 2\n";
-    assert_eq!(errors(inline), Some(Vec::new()));
+    check_errors(&rejected, &[inline]);
 }
 
 /// The unreachable-case error of a typed pattern that binds in parentheses, as a bind `k @` or
