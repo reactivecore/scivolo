@@ -172,9 +172,12 @@ fn reports_unchecked_type_arguments() {
     let problems: Vec<[&str; 4]> = (records.iter().filter(|r| r[0] == "problem"))
         .map(|r| [r[1].as_str(), r[3].as_str(), r[4].as_str(), r[7].as_str()])
         .collect();
-    assert_eq!(problems, [["warning", "3", "9", "E092"], ["warning", "6", "9", "E092"]], "{records:?}");
+    let null_only = ["warning", "20", "9", "E121"];
+    let e092 = [["warning", "3", "9", "E092"], ["warning", "6", "9", "E092"]];
+    assert_eq!(problems, [e092[0], e092[1], null_only], "{records:?}");
     let because = "its type arguments can't be determined from Any";
-    assert!(records.iter().filter(|r| r[0] == "problem").all(|r| r.iter().any(|f| f.contains(because))));
+    let unchecked = records.iter().filter(|r| r[0] == "problem" && r[7] == "E092");
+    assert!(unchecked.into_iter().all(|r| r.iter().any(|f| f.contains(because))));
 }
 
 /// A typed case that earlier cases without guards cover, or that matches no value of the
@@ -202,6 +205,115 @@ fn reports_typed_cases_earlier_cases_cover() {
         [unreachable("5", "60"), unreachable("8", "9"), unreachable("12", "9")],
         "{records:?}"
     );
+}
+
+/// A wildcard or variable case that earlier cases without guards cover but for `null` warns
+/// once as reachable only by `null` (E121), as unreachable (E030) where `null` is covered too or
+/// is no value of the selector's type, an object's or a value class's; an `IArray` pattern keeps
+/// its type argument as an `Array` pattern does.
+#[test]
+fn reports_wildcard_cases_earlier_cases_cover_but_for_null() {
+    let tests = "object C:\n  \
+                 def k(x: String) = x match { case _: String => 1; case _: String => 3; case _ => 0 }\n  \
+                 def a(x: String) = x match { case _: String => 1; case y => 0 }\n  \
+                 def b(x: String) = x match { case _: String => 1; case null => 2; case _ => 0 }\n  \
+                 def c(x: Int) = x match { case _: Int => 1; case _ => 0 }\n  \
+                 def d(x: String) = x match { case _: String => 1; case _ if x.isEmpty => 2; case _ => 0 }\n  \
+                 def e(x: String) = x match { case _ => 1; case _ => 0 }\n  \
+                 def f(x: None.type) = x match { case _: None.type => 1; case _ => 0 }\n  \
+                 def g(x: AnyRef) = x match { case _: String => 1; case _ => 0 }\n  \
+                 def h(x: String | Int) = x match { case _: String => 1; case _: Int => 2; case _ => 0 }\n  \
+                 def i(x: Any) = x match { case _: Any => 1; case _ => 0 }\n  \
+                 def j(x: String) = x match { case s: String if s.isEmpty => 1; case _ => 0 }\n  \
+                 def m[T](xs: IArray[T]) = xs match { case ys: IArray[Object] @unchecked => 1; case _ => 0 }\n  \
+                 def o[T](xs: T) = xs match { case ys: T @unchecked => 1; case _ => 0 }\n";
+    let (run, records, _, _) = report("null-only", &[], &[("C.scala", tests)]);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let problems: Vec<[&str; 3]> = (records.iter().filter(|r| r[0] == "problem"))
+        .map(|r| [r[3].as_str(), r[4].as_str(), r[7].as_str()])
+        .collect();
+    let expected = [
+        ["2", "57", "E030"],
+        ["2", "78", "E121"],
+        ["3", "57", "E121"],
+        ["4", "73", "E030"],
+        ["5", "51", "E030"],
+        ["6", "57", "E121"],
+        ["7", "49", "E030"],
+        ["8", "63", "E030"],
+        ["10", "81", "E121"],
+        ["11", "51", "E121"],
+        ["14", "64", "E121"],
+    ];
+    assert_eq!(problems, expected, "{records:?}");
+}
+
+/// Under explicit nulls a wildcard case after typed cases covering a Java type `T?` but for `null`
+/// warns as reachable only by `null` (E121), after ones covering `String` or `Any` as unreachable
+/// (E030), after `AnyRef` on `Matchable` not at all.
+#[test]
+fn reports_wildcard_cases_covered_but_for_null_under_explicit_nulls() {
+    let tests = "object C:\n  \
+                 def a() = System.getProperty(\"a\") match { case _: String => 1; case _ => 0 }\n  \
+                 def b(x: Matchable) = x match { case _: AnyRef => 1; case _ => 0 }\n  \
+                 def c(x: String) = x match { case _: String => 1; case _ => 0 }\n  \
+                 def d(x: Any) = x match { case _: Any => 1; case _ => 0 }\n";
+    let (run, records, _, _) =
+        report("null-only-explicit", &["--scalac-option=-Yexplicit-nulls"], &[("C.scala", tests)]);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let problems: Vec<[&str; 3]> = (records.iter().filter(|r| r[0] == "problem"))
+        .map(|r| [r[3].as_str(), r[4].as_str(), r[7].as_str()])
+        .collect();
+    let expected = [["2", "70", "E121"], ["4", "57", "E030"], ["5", "51", "E030"]];
+    assert_eq!(problems, expected, "{records:?}");
+}
+
+/// A wildcard case after typed cases covering a selector type whose base classes have no class
+/// deriving from all others, as an intersection of unrelated traits or `String | StringBuilder`,
+/// warns as unreachable (E030), not as reachable only by `null`; one with such a class, as
+/// `C1 | C2` of classes extending `A`, warns as reachable only by `null` (E121).
+#[test]
+fn reports_wildcard_cases_covered_on_selectors_without_one_class_as_unreachable() {
+    let tests = "trait A\ntrait B\nclass C1 extends A\nclass C2 extends A\nobject C:\n  \
+                 def a(x: A & B) = x match { case _: A => 1; case _ => 0 }\n  \
+                 def b(x: String | StringBuilder) = x match { case _: CharSequence => 1; case _ => 0 }\n  \
+                 def c(x: Some[Int] | Left[Int, Int]) = x match { case _: Product => 1; case _ => 0 }\n  \
+                 def d(x: C1 | C2) = x match { case _: A => 1; case _ => 0 }\n";
+    let (run, records, _, _) = report("null-only-classes", &[], &[("C.scala", tests)]);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let problems: Vec<[&str; 2]> =
+        (records.iter().filter(|r| r[0] == "problem")).map(|r| [r[3].as_str(), r[7].as_str()]).collect();
+    assert_eq!(problems, [["6", "E030"], ["7", "E030"], ["8", "E030"], ["9", "E121"]], "{records:?}");
+}
+
+/// A type test of a JDK enum, final in its class file but not in javalib, for an unrelated trait
+/// is an unreachable-case error and warning; one of `AccessControlException`, final in javalib
+/// but not in its class file, is neither.
+#[test]
+fn reports_type_tests_of_final_jdk_enums_for_unrelated_traits() {
+    let test = "trait U\nobject J:\n  \
+                def q(x: java.util.concurrent.TimeUnit) = x match { case _: U => 1; case _ => 0 }\n  \
+                def r(x: U) = x match { case _: java.security.AccessControlException => 1; case _ => 0 }\n  \
+                def s(x: java.security.AccessControlException) = x match { case _: U => 1; case _ => 0 }\n";
+    let (run, records, _, _) = report("jdk-enum", &[], &[("J.scala", test)]);
+    assert!(!run.status.success());
+    let problems: Vec<[&str; 4]> = (records.iter().filter(|r| r[0] == "problem" && r[7] == "E030"))
+        .map(|r| [r[1].as_str(), r[3].as_str(), r[4].as_str(), r[7].as_str()])
+        .collect();
+    assert_eq!(problems, [["warning", "3", "59", "E030"], ["error", "3", "59", "E030"]], "{records:?}");
+}
+
+/// A cast between primitive types that always fails is warned of on stderr and in the report.
+#[test]
+fn prints_the_warning_of_a_primitive_cast_that_always_fails() {
+    let test = "object C:\n  def main(args: Array[String]): Unit =\n    \
+                println(scala.util.Try(true.asInstanceOf[Int]).isFailure)\n";
+    let (run, records, _, _) = report("primitive-cast", &[], &[("C.scala", test)]);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(run.status.success(), "{stderr}");
+    let message = "conversion from Boolean to Int will always fail at runtime.";
+    assert_eq!(stderr, format!("warning: {message}\n"));
+    assert!(records.iter().any(|r| r[0] == "problem" && r[1] == "warning" && r[8] == message), "{records:?}");
 }
 
 #[test]

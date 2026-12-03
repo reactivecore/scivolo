@@ -96,6 +96,10 @@ pub struct Syms {
     pub private_within: FxHashMap<SymbolId, SymbolId>,
     /// The synthetic case-class methods that members of the user replaced, unentered.
     pub retracted: rustc_hash::FxHashSet<SymbolId>,
+    /// The private parameter accessors the superclass call passes on to the like-named superclass
+    /// parameter (dotty's `SuperParamAlias`), also once lowering an earlier REPL input unentered
+    /// them.
+    pub super_param_aliases: rustc_hash::FxHashSet<SymbolId>,
     /// The script methods whose result types are known before their bodies are typed: stated or
     /// inherited from an overridden member (dotty's `isCompleted` while typing a body).
     pub declared_results: rustc_hash::FxHashSet<SymbolId>,
@@ -214,7 +218,7 @@ impl Syms {
         let kind = match s.kind {
             _ if s.kind.is_term() && flags.is(f::GIVEN) => "given instance",
             Kind::Val if s.flags.has(t::OBJECT) => "object",
-            Kind::Class if flags.is(f::TRAIT) => "trait",
+            Kind::Class if flags.is(f::TRAIT) || u.is_trait(sym) => "trait",
             Kind::Class => "class",
             Kind::Type | Kind::TypeParam => "type",
             Kind::Def => "method",

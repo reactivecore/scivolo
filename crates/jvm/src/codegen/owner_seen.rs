@@ -35,7 +35,7 @@ impl Gen<'_, '_> {
             Some(o) => {
                 let member = self.mixed_origin(sym).unwrap_or(sym);
                 let this = match member == sym && self.l.u.given_self_type(o).is_none() {
-                    true => self.l.u.this_type(o),
+                    true => self.l.u.this_path(o),
                     false => {
                         let class = self.l.u.intern_type(tasty::Type::Sym(None, o));
                         self.l.u.intern_type(tasty::Type::This(class))
@@ -45,5 +45,15 @@ impl Gen<'_, '_> {
             }
             None => self.l.u.info(sym),
         }
+    }
+
+    /// Whether field `sym` has only its erased type before erasure: `Memoize` made it after
+    /// erasure for a getter whose name is not simple, as `_$1` of `val _ = e`, so dotty's
+    /// `getGenericSignature` finds no getter of the field's name.
+    pub fn has_erased_info(&self, sym: SymbolId) -> bool {
+        self.l.field_getter(sym).is_some_and(|g| {
+            let getter = self.l.u.symbol(g);
+            getter.derived || name_kinds::is_wildcard_param(&getter.name)
+        })
     }
 }

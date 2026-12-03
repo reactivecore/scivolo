@@ -15,11 +15,23 @@ const INTERNAL_ERROR: &str = "java.lang.InternalError";
 /// The prefix of the message a refused body throws, which the macro VM reports as a refusal.
 pub const UNSUPPORTED_PREFIX: &str = "scivolo: unsupported: ";
 
-/// A member whose body is replaced by a throw.
+/// The refusal of a selection of a member whose signature is not admitted.
+const UNADMITTED_SIGNATURE: &str = "a member whose signature names a missing class";
+
+/// A member whose body is replaced by a throw, or which is left out of its class.
 #[derive(Clone, Copy, Debug)]
 pub struct Stubbed {
     pub member: SymbolId,
     pub reason: Refusal,
+}
+
+/// The stubs of a whole file read so far.
+#[derive(Default)]
+pub struct Stubs {
+    /// The members whose bodies are replaced by throws or which are left out.
+    pub stubbed: Vec<Stubbed>,
+    /// The member whose signature is not admitted that the body refused last selects.
+    pub unadmitted: Option<SymbolId>,
 }
 
 impl Unpickler<'_> {
@@ -33,12 +45,31 @@ impl Unpickler<'_> {
         let is_member = self.u.symbol(member).owner.is_some_and(|o| self.u.symbol(o).kind == Kind::Class);
         match rhs {
             Err(reason) if is_member && self.stubs.is_some() => {
-                self.stubs.as_mut().expect("stubs").push(Stubbed { member, reason });
+                let stubs = self.stubs.as_mut().expect("stubs");
+                stubs.stubbed.push(Stubbed { member, reason });
+                let selected = stubs.unadmitted.take().filter(|_| reason == UNADMITTED_SIGNATURE);
+                let selected = selected.map(|s| format!(" {}", self.u.full_name(s))).unwrap_or_default();
                 let full = self.u.full_name(member);
-                Ok(Some(throw_unsupported(self.u, self.tpd, self.names, &format!("{reason} ({full})"))?))
+                let message = format!("{reason}{selected} ({full})");
+                Ok(Some(throw_unsupported(self.u, self.tpd, self.names, &message)?))
             }
             rhs => rhs,
         }
+    }
+
+    /// Refuses, in a whole file, a selection of member `sym` whose signature is not admitted, as
+    /// a call of `def f(c: javax.crypto.Cipher)` where javalib lacks the class, which reading
+    /// the file of `sym` whole leaves out (`member_kept`).
+    pub fn check_selected(&mut self, sym: SymbolId) -> Result<(), Refusal> {
+        if self.stubs.is_none() || !matches!(self.u.symbol(sym).kind, Kind::Def | Kind::Val) {
+            return Ok(());
+        }
+        let info = self.u.info(sym);
+        if self.check(info).is_ok() {
+            return Ok(());
+        }
+        self.stubs.as_mut().expect("stubs").unadmitted = Some(sym);
+        Err(UNADMITTED_SIGNATURE)
     }
 }
 

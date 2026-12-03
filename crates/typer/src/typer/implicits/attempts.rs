@@ -17,6 +17,8 @@ use tasty::TypeId;
 pub const CANDIDATE_OUTSIDE: &str = "implicit candidate outside the subset";
 /// The refusal of a nested search that met a construct outside the subset.
 pub const NESTED_OUTSIDE: &str = "nested implicit search outside the subset";
+/// The failure of a candidate whose type does not fit.
+const SHALLOW_MISFIT: &str = "implicit of another type";
 
 /// What trying the best candidate of a group first gave.
 pub enum BestFirst {
@@ -43,6 +45,25 @@ impl Typer<'_> {
             Ok(_) => Ok(true),
             Err(what) if is_misfit(what) => Ok(false),
             Err(what) => Err(what),
+        }
+    }
+
+    /// Tells whether candidate `c` gives an argument of type `pt` at `at` in `ctx`, only its
+    /// type compared if `shallow` (dotty's `shallowTest`, else its `deepTest`); `None` where the
+    /// attempt is refused or fails otherwise than by not fitting.
+    pub fn candidate_passes(
+        &mut self,
+        (pt, c): (TypeId, Candidate),
+        (at, ctx): (Span, Ctx),
+        shallow: bool,
+    ) -> Option<bool> {
+        let search = ImplicitSearch::new(pt, at, ctx, 0, Vec::new());
+        let (result, clean, linked) = self.speculatively(|t| search.tried(t, c, shallow));
+        match result {
+            _ if !clean || linked => None,
+            Ok(_) => Some(true),
+            Err(what) if what == SHALLOW_MISFIT || !shallow && is_misfit(what) => Some(false),
+            Err(_) => None,
         }
     }
 

@@ -7,12 +7,16 @@ use super::Typer;
 use crate::defn::BOXED;
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
+use syntax::ast::constant::Constant;
 use syntax::ast::tree::MatchKind;
 use syntax::diag::{Diagnostic, Diagnostics, Level, Message, MessageId};
 use tasty::{ANY, NOTHING, Type, TypeId};
 
 /// dotty's `MatchCaseUnreachableID`.
 const MATCH_CASE_UNREACHABLE: u16 = 30;
+
+/// dotty's `MatchCaseOnlyNullWarningID`.
+const MATCH_CASE_ONLY_NULL: u16 = 121;
 
 /// The primitive value classes whose values may equal one of another such class.
 const NUMERIC: [&str; 7] =
@@ -24,14 +28,34 @@ pub fn unreachable_case() -> Message {
     Message { text: "Unreachable case".into(), id: Some(id) }
 }
 
+/// Builds dotty's `MatchCaseOnlyNullWarning` message.
+fn only_null_case() -> Message {
+    let id = MessageId { code: MATCH_CASE_ONLY_NULL, kind: "Pattern Match", explained: false };
+    let text =
+        "Unreachable case except for null (if this is intentional, consider writing case null => instead).";
+    Message { text: text.into(), id: Some(id) }
+}
+
 /// A case's pattern as far as the check projects it (dotty's `project`).
 enum Projected {
     /// A typed pattern `x: T`, by its type with type arguments as wildcards.
     Typed(TypeId),
     /// A wildcard or variable pattern.
     Wildcard,
+    /// The literal pattern `null`, which the check counts but does not check.
+    Null,
     /// Another pattern, which the check neither checks nor counts as matching.
     Other,
+}
+
+/// What the earlier cases without guards cover (dotty's `prevs`).
+struct Prev {
+    /// The values of the selector's type each typed or wildcard case covers.
+    types: Vec<TypeId>,
+    /// A wildcard or `null` case covers `null`.
+    null: bool,
+    /// The unreachable-but-for-null warning was reported (dotty's `hadNullOnly`).
+    had_null_only: bool,
 }
 
 impl Typer<'_> {
@@ -48,34 +72,57 @@ impl Typer<'_> {
         }
         let widened = self.u.widen(sel_tpe);
         let target = self.dealiased(widened);
-        let mut prevs: Vec<TypeId> = Vec::new();
+        let nullable = self.is_nullable_selector(target);
+        let mut prev = Prev { types: Vec::new(), null: false, had_null_only: false };
         let mut deferred: Vec<TNodeId> = Vec::new();
         for &c in cases {
             let T::CaseDef { pat, guard, .. } = *self.tpd.tree(c) else { continue };
             let curr = match self.case_projection(pat) {
                 Projected::Typed(t) => t,
                 Projected::Wildcard => {
-                    deferred.drain(..).for_each(|d| self.warn_unreachable(d));
+                    deferred.drain(..).for_each(|d| self.warn_unreachable(d, unreachable_case()));
+                    self.check_wildcard_case(pat, target, nullable, &mut prev);
                     if guard.is_none() {
-                        prevs.push(target);
+                        prev.types.push(target);
+                        prev.null = true;
                     }
+                    continue;
+                }
+                Projected::Null => {
+                    prev.null |= guard.is_none();
                     continue;
                 }
                 Projected::Other => continue,
             };
 
             let covered = self.covered(curr, target);
-            if prevs.is_empty() && covered.is_none() {
+            if prev.types.is_empty() && covered.is_none() {
                 deferred.push(pat);
                 continue;
             }
-            deferred.drain(..).for_each(|d| self.warn_unreachable(d));
-            if covered.is_none_or(|k| self.is_covered_by(k, &prevs)) {
-                self.warn_unreachable(pat);
+            deferred.drain(..).for_each(|d| self.warn_unreachable(d, unreachable_case()));
+            if covered.is_none_or(|k| self.is_covered_by(k, &prev.types)) {
+                self.warn_unreachable(pat, unreachable_case());
             }
             if let (None, Some(k)) = (guard, covered) {
-                prevs.push(k);
+                prev.types.push(k);
             }
+        }
+    }
+
+    /// Warns that wildcard or variable pattern `pat` on a selector of type `target`, `nullable`
+    /// or not, is unreachable if earlier cases `prev` cover all values, or, the first time, that
+    /// it is unreachable but for `null` if they cover all but `null`.
+    fn check_wildcard_case(&mut self, pat: TNodeId, target: TypeId, nullable: bool, prev: &mut Prev) {
+        if !self.is_covered_by(target, &prev.types) {
+            return;
+        }
+        let typed_null = self.explicit_nulls && prev.types.iter().any(|&p| self.has_null_explicitly(p));
+        if prev.null || typed_null || !nullable {
+            self.warn_unreachable(pat, unreachable_case());
+        } else if !prev.had_null_only {
+            prev.had_null_only = true;
+            self.warn_unreachable(pat, only_null_case());
         }
     }
 
@@ -85,6 +132,7 @@ impl Typer<'_> {
         match *self.tpd.tree(pat) {
             T::Bind { body, .. } => self.case_projection(body),
             T::Ident { name } if self.text(name.name) == nme::WILDCARD => Projected::Wildcard,
+            T::Literal { value: Constant::Null } => Projected::Null,
             T::Typed { expr, tpt } if !matches!(self.tpd.tree(expr), T::UnApply { .. }) => {
                 let tpe = self.tpd.tpe(tpt);
                 let stripped = self.stripped(tpe);
@@ -94,14 +142,14 @@ impl Typer<'_> {
         }
     }
 
-    /// Pattern type `t` with the type arguments of classes but arrays as wildcards, refinements
-    /// as their parents and pattern-bound types as their upper bounds (dotty's `erase` of a typed
-    /// pattern).
+    /// Pattern type `t` with the type arguments of classes but arrays and `IArray` as wildcards,
+    /// refinements as their parents and pattern-bound types as their upper bounds (dotty's `erase`
+    /// of a typed pattern).
     fn erased_pattern_type(&mut self, t: TypeId) -> TypeId {
         let ty = *self.u.ty(t);
         match ty {
             Type::Applied(tycon, _) if self.is_pattern_bound_ref(tycon) => ANY,
-            Type::Applied(tycon, args) if !self.is_array(tycon) => {
+            Type::Applied(tycon, args) if !self.is_array_or_opaque_array(tycon) => {
                 let wild = self.u.intern_type(Type::Bounds(NOTHING, ANY));
                 let n = self.u.types_of(args).len();
                 let args = self.u.intern_types(&vec![wild; n]);
@@ -124,6 +172,26 @@ impl Typer<'_> {
             }
             _ => t,
         }
+    }
+
+    /// Whether `tycon` is `Array` or an opaque type whose right-hand side is an `Array`, as
+    /// `IArray` (dotty's `translucentSuperType.isRef(defn.ArrayClass)`).
+    fn is_array_or_opaque_array(&mut self, tycon: TypeId) -> bool {
+        if self.is_array(tycon) {
+            return true;
+        }
+        let Some(s) = self.referenced(tycon) else { return false };
+        if !self.u.symbol(s).flags.has(tasty::tags::OPAQUE) {
+            return false;
+        }
+        self.complete(s);
+        let mut body = self.u.opaque_alias(s).unwrap_or_else(|| self.u.info(s));
+        while let Type::Lambda { result: inner, .. } | Type::Alias(inner) = *self.u.ty(body) {
+            body = inner;
+        }
+        let Type::Applied(array, _) = *self.u.ty(body) else { return false };
+        let array = self.referenced(array);
+        array.is_some() && array == self.defn.array(self.u).ok()
     }
 
     /// Whether `t` refers to a type a pattern binds, applied or not.
@@ -176,10 +244,10 @@ impl Typer<'_> {
         }
     }
 
-    /// Warns that the case of pattern `pat` is unreachable, before the diagnostics of erasure
-    /// in its range as dotty's pattern matcher runs before erasure, and drops the warnings of
-    /// erasure there, which dotty's reporter hides (`UniqueMessagePositions`).
-    fn warn_unreachable(&mut self, pat: TNodeId) {
+    /// Warns with `message` that the case of pattern `pat` is unreachable, before the diagnostics
+    /// of erasure in its range as dotty's pattern matcher runs before erasure, and drops the
+    /// warnings of erasure there, which dotty's reporter hides (`UniqueMessagePositions`).
+    fn warn_unreachable(&mut self, pat: TNodeId, message: Message) {
         let span = self.tpd.span(pat);
         let (start, end) = (span.start(), span.end());
         let within = |d: &Diagnostic| d.logged.0 <= end && start <= d.logged.1;
@@ -187,7 +255,7 @@ impl Typer<'_> {
         let items = &self.erasure_diags.items;
         let at = items.iter().position(within).unwrap_or(items.len());
         let mut warning = Diagnostics::default();
-        warning.warning_at(start, end, start, unreachable_case());
+        warning.warning_at(start, end, start, message);
         self.erasure_diags.items.splice(at..at, warning.items);
     }
 }

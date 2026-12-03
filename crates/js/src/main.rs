@@ -46,7 +46,7 @@ fn main() {
         u.scala_js = true;
         u.use_java_classfiles(&class_path.on_the_jvm)
             .unwrap_or_else(|e| fail(&format!("reading the class files of {jars:?}: {e}")));
-        u.use_java_sources(java_sources.clone());
+        u.use_java_sources(java_sources.clone()).unwrap_or_else(|e| fail(&e));
         u
     };
     let sources: Vec<SourceFile> = files
@@ -63,9 +63,16 @@ fn main() {
     let (mut js, options) = Settings::read(&options).unwrap_or_else(|e| fail(&e));
     js.name_sources(&files);
     let wconf = options.iter().any(|o| o.starts_with(lower::WCONF));
-    let Options { mut config, macros: mut settings, fatal, wconf_warning, java_output_version, .. } =
-        Options::checked(&options)
-            .unwrap_or_else(|o| fail(&format!("the typer does not support option `{o}`")));
+    let Options {
+        mut config,
+        macros: mut settings,
+        fatal,
+        wconf_warning,
+        java_output_version,
+        deprecations,
+        ..
+    } = Options::checked(&options)
+        .unwrap_or_else(|o| fail(&format!("the typer does not support option `{o}`")));
     if java_output_version.is_some() {
         fail(lower::UNSUPPORTED_JAVA_OUTPUT_VERSION);
     }
@@ -89,8 +96,10 @@ fn main() {
     for r in refused.iter().filter(|_| !whole) {
         eprintln!("{}: {}", r.file, message(&r.refusal));
     }
-    let warnings =
-        if nowarn { Diagnostics::default() } else { lower::with_wconf_warning(diags, wconf_warning) };
+    let warnings = match nowarn {
+        true => Diagnostics::default(),
+        false => lower::with_deprecations(lower::with_wconf_warning(diags, wconf_warning), deprecations),
+    };
     let warned = warn(&sources, &warnings);
     let fatal = (fatal && warned).then_some(if wconf { lower::UNSUPPORTED_FATAL_WARNINGS } else { WERROR });
     if let Some(message) = fatal {

@@ -172,6 +172,17 @@ fn pattern_type_variables_of_closures_are_owned_by_the_innermost_closure() {
     assert_eq!(count("_$t") + count("_$_$t"), 0, "{tree}");
 }
 
+/// `legacy.CipherOps.blockSize` names `javax.crypto.Cipher`, which javalib lacks, and is left
+/// out; `legacy.Givens.random`, a given naming `java.security.SecureRandom`, refuses its file.
+#[test]
+fn only_a_member_that_can_be_left_out_is_left_out() {
+    let Some((mut u, _)) = with_jar("tests/macros/lib/legacy33.jar") else { return };
+    let (_, stubs) = read_file(&mut u, "legacy/CipherOps.tasty").unwrap();
+    assert_eq!(stubs.len(), 1, "{stubs:?}");
+    assert!(stubs[0].starts_with("legacy.CipherOps.blockSize: "), "{stubs:?}");
+    assert!(read_file(&mut u, "legacy/Givens.tasty").is_err());
+}
+
 #[test]
 fn annotated_type_trees_are_read() {
     let Some(mut u) = universe() else { return };

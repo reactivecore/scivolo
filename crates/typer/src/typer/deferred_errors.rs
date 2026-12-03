@@ -6,11 +6,13 @@ use crate::tpd::TNodeId;
 use syntax::ast::Span;
 use syntax::diag::{Level, Message};
 
-/// How many `PostTyper` and `RefChecks` errors were noted at some point.
+/// How many `PostTyper` and `RefChecks` errors and pending `val` parameter checks were noted at
+/// some point.
 #[derive(Clone, Copy)]
 pub struct DeferredMarks {
     post_typer: usize,
     ref_checks: usize,
+    val_params: usize,
 }
 
 impl Typer<'_> {
@@ -35,16 +37,22 @@ impl Typer<'_> {
         self.report_if_no_errors(noted, 0);
     }
 
-    /// Counts the `PostTyper` and `RefChecks` errors noted so far.
+    /// Counts the `PostTyper` and `RefChecks` errors and the pending `val` parameter checks noted
+    /// so far.
     pub fn deferred_marks(&self) -> DeferredMarks {
-        DeferredMarks { post_typer: self.post_typer_errors.len(), ref_checks: self.refchecks_errors.len() }
+        DeferredMarks {
+            post_typer: self.post_typer_errors.len(),
+            ref_checks: self.refchecks_errors.len(),
+            val_params: self.val_param_checks.len(),
+        }
     }
 
     /// Runs the `PostTyper` checks on `typed`, the code of `typeChecks`, if no error was reported
     /// from diagnostic `reported` on: its variances, applied types and `PolyFunction` types, and
-    /// the errors noted since `noted`; then reports the `RefChecks` errors noted since `noted` if
-    /// none was reported.
+    /// the errors noted since `noted`; then reports the `RefChecks` errors noted since `noted`,
+    /// those of its `val` parameter checks included, if none was reported.
     pub fn report_deferred_errors_since(&mut self, typed: TNodeId, noted: DeferredMarks, reported: usize) {
+        self.check_val_parameter_overrides(noted.val_params);
         let post_typer: Vec<_> = self.post_typer_errors.drain(noted.post_typer..).collect();
         let ref_checks: Vec<_> = self.refchecks_errors.drain(noted.ref_checks..).collect();
         if self.diags.items[reported..].iter().any(|d| d.level == Level::Error) {

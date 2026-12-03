@@ -8,7 +8,7 @@ use super::{Pt, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
-use syntax::ast::{Span, TName, Tree};
+use syntax::ast::{NodeId, Span, TName, Tree};
 use tasty::Type;
 
 impl Typer<'_> {
@@ -75,7 +75,46 @@ impl Typer<'_> {
         let name = syntax::ast::TName { name: self.name(nme::APPLY), is_type: false };
         let apply_tpe = self.ref_type(Some(tpe), sym);
         let span = self.tpd.span(f).to_synthetic();
-        Ok(self.tpd.node(T::Select { qualifier: f, name }, span, Some(apply_tpe), Some(sym)))
+        let select = self.tpd.node(T::Select { qualifier: f, name }, span, Some(apply_tpe), Some(sym));
+        self.check_array_select(select, tpe, sym);
+        Ok(select)
+    }
+
+    /// Gives the tree of call `id` of function `fun`, typed as `f`, that `with_apply` refuses for
+    /// `what`: `NoMatchingOverload` where `unmatched_apply` reports it, else `what` unsupported.
+    pub fn unapplied(
+        &mut self,
+        (id, fun): (NodeId, NodeId),
+        f: TNodeId,
+        what: &str,
+        pt: Pt,
+        ctx: Ctx,
+    ) -> TNodeId {
+        let reported = match what {
+            super::overloads::NO_APPLICABLE => self.unmatched_apply(fun, f, pt, ctx),
+            _ => None,
+        };
+        reported.unwrap_or_else(|| self.unsupported(id, what))
+    }
+
+    /// Reports `NoMatchingOverload` for identifier `id`, typed as `f`, a value whose `apply`
+    /// alternatives none of `pt`'s arguments match, as `Tag(main, 1, sub)` where `object Tag`
+    /// overloads `apply`, and returns an error tree; `None` for a method or context function
+    /// value and where dotty may word it otherwise (dotty's `tryInsertApplyOrImplicit`, which
+    /// tries no view on a qualifier with an `apply`).
+    fn unmatched_apply(&mut self, id: NodeId, f: TNodeId, pt: Pt, ctx: Ctx) -> Option<TNodeId> {
+        let tpe = self.tpd.tpe(f);
+        let info = self.method_info(tpe).unwrap_or(tpe);
+        if matches!(self.u.ty(info), Type::Method { .. } | Type::Poly { .. })
+            || self.is_context_function_type(tpe)
+        {
+            return None;
+        }
+        let tpe = self.widen_if_unstable(tpe);
+        let found = self.members_found(tpe, nme::APPLY, false)?;
+        let syms = self.accessible_alternatives(found.syms, tpe, ctx);
+        let syms = self.without_clashing(syms);
+        self.overload_error(id, (&syms, Some(tpe)), (pt, ctx), None)
     }
 
     /// The span of the tree `f` adapts by applying context functions to implicit arguments, the

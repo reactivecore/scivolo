@@ -46,7 +46,9 @@ impl Typer<'_> {
                 Ok(Some(tagged)) => return tagged,
                 Ok(None) if ctx.mode.is(Mode::INLINE_CASE) => {}
                 Ok(None) if self.is_erased_test_type(tpe) => {
-                    self.warn_unchecked_type_test(pt, tpe, self.typed_pattern_span(id));
+                    let span = self.typed_pattern_span(id);
+                    self.warn_unchecked_type_test(pt, tpe, span);
+                    self.check_untestable_pattern(tpe, span.start(), ctx);
                 }
                 Ok(None) => return self.unsupported(id, "type pattern needing a type test or type binding"),
                 Err(what) => return self.unsupported(id, what),

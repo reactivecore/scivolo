@@ -7,8 +7,8 @@
 //! the parameter `$this`; the method forwards to it.
 
 use super::drop_inlined::span_before_erasure;
+use super::extension_symbols::{extension, has_extension};
 use super::retained_bodies::add_bodies;
-use super::value_classes::{extension, has_extension};
 use super::walk::subtrees;
 use crate::definitions::{symbol, type_ref};
 use crate::{Lower, Result, unsupported};
@@ -271,6 +271,7 @@ fn defines(l: &Lower, t: TNodeId) -> bool {
 fn forwarder(l: &mut Lower, class: SymbolId, ext: SymbolId, params: &[Vec<SymbolId>]) -> TNodeId {
     let module = l.u.companion_module(class).expect("a value class's companion");
     let module_ref = l.ident(module, Span::NONE);
+    l.implicit_qualifiers.insert(module_ref);
     let mut call = l.select(module_ref, ext, Span::NONE);
     let tpe = l.u.info(ext);
     let mut tpe = l.u.strip_poly(tpe);

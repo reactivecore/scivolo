@@ -53,6 +53,9 @@ impl Typer<'_> {
         }
         msg.text += &note;
         self.diags.error_at(span.start(), span.end(), span.point(), msg);
+        if self.checked_code.is_some() && !null_found && self.view_suggested(widened, pt, ctx) {
+            self.unlisted_messages();
+        }
         Some(self.error_tree(span))
     }
 

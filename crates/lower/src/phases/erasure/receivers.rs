@@ -12,7 +12,8 @@ use typer::tpd::{TNodeId, Tree};
 /// owning the selected member, or the receiver's own type if the owner is a Java class the code
 /// being erased cannot name (dotty's `isJvmAccessible` in `typedSelect`); `None` for a `super`
 /// receiver, an `@static` member, a member of `Array` or a member outside classes. Refuses a
-/// member of an inaccessible Java class selected from a receiver of that class, as dotty does.
+/// member of an inaccessible Java class selected from a receiver of that class or of a trait,
+/// whose erased interface does not derive from the class, as dotty does.
 pub fn receiver_type(l: &mut Lower, sel: TNodeId, qualifier: TNodeId) -> Result<Option<Erased>> {
     if matches!(l.tpd.tree(qualifier), Tree::Super { .. }) {
         return Ok(None);
@@ -31,7 +32,8 @@ pub fn receiver_type(l: &mut Lower, sel: TNodeId, qualifier: TNodeId) -> Result<
     }
     let widened = l.u.widen(l.tpd.tpe(qualifier));
     let erased = l.u.erase_boxed(widened);
-    if erased == owner_erased {
+    let interface = l.u.class_symbol(widened).is_some_and(|c| l.u.is_trait(c)) && !l.u.is_trait(owner);
+    if erased == owner_erased || interface {
         let name = l.u.full_name(owner);
         return unsupported(l.tpd.span(sel), format!("a member of Java class {name}, not accessible here"));
     }

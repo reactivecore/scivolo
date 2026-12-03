@@ -59,11 +59,29 @@ pub trait Host {
     ) -> Result<Option<TNodeId>, &'static str>;
     /// Reports dotty's `MissingImplicitArgument` for `summonInline[pt]` that found nothing in
     /// `ctx`, at `at` about inlined code at `inner`, where no implicit of `ctx` can supply `pt` and
-    /// dotty's text is known; false where it reports nothing.
-    fn missing_summoned(&mut self, lent: Lent<'_>, pt: TypeId, at_inner: (Span, Span), ctx: Ctx) -> bool;
+    /// dotty's text is known; in the code of `typeChecks` (`checked`) also where each implicit
+    /// that may supply `pt` fails, with an error `typeCheckErrors` cannot list; false where it
+    /// reports nothing.
+    fn missing_summoned(
+        &mut self,
+        lent: Lent<'_>,
+        pt: TypeId,
+        at_inner: (Span, Span),
+        ctx_checked: (Ctx, bool),
+    ) -> bool;
     /// Whether `ctx` is in `this(...)` arguments of a class whose body has implicits they do not
     /// see.
     fn this_call_hides_implicits(&mut self, lent: Lent<'_>, ctx: Ctx) -> Result<bool, &'static str>;
+    /// Reports at `spans.0`, about inlined code at `spans.1`, that `selected.0` selected through
+    /// prefix `selected.1` is not accessible in `ctx`, if it is not; refused where the message is
+    /// not known.
+    fn check_access(
+        &mut self,
+        lent: Lent<'_>,
+        selected: (SymbolId, TypeId),
+        ctx: Ctx,
+        spans: (Span, Span),
+    ) -> Result<(), &'static str>;
     /// Reports error `msg` at `at`.
     fn error(&mut self, at: Span, msg: String);
     /// Reports error `msg` at `at` about inlined code at `inner`, which hides later ones there.
@@ -177,7 +195,7 @@ impl Inlining<'_> {
         }
         let reported_at = if self.depth == 0 { span } else { self.outermost_span };
         let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
-        if !self.host.missing_summoned(lent, pt, (reported_at, span), ctx) {
+        if !self.host.missing_summoned(lent, pt, (reported_at, span), (ctx, self.checked)) {
             return Err((span, "no implicit argument"));
         }
         self.reported = true;
