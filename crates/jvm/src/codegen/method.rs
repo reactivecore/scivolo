@@ -5,12 +5,18 @@
 use super::body::{Body, Operand};
 use super::descriptors::{NOTHING, method_descriptor, with_receiver};
 use super::{Gen, java_flags, method_name, unsupported};
-use classfile::{ACC_ABSTRACT, ACC_BRIDGE, ACC_FINAL, ACC_PUBLIC, ACC_STATIC, ACC_SYNTHETIC, ClassFile};
+use classfile::{
+    ACC_ABSTRACT, ACC_BRIDGE, ACC_FINAL, ACC_PUBLIC, ACC_STATIC, ACC_SYNTHETIC, ClassFile, method_slots,
+};
 use lower::Result;
 use names::name_kinds;
 use syntax::ast::constant::Constant;
 use tasty::SymbolId;
 use typer::tpd::{TNodeId, Tree};
+
+/// How many slots the parameters of a method may take on the JVM besides `this`, `long` and
+/// `double` ones two each (dotty's `MaximumJvmParameters`).
+const MAX_PARAMETER_SLOTS: i32 = 254;
 
 impl Gen<'_, '_> {
     /// Adds method `sym` defined by `dd` in the class `class_def` defines to `cf`.
@@ -23,6 +29,10 @@ impl Gen<'_, '_> {
         let Tree::DefDef { paramss, rhs, .. } = *self.l.tpd.tree(dd) else { unreachable!("a method") };
         self.check_annotations(sym, self.l.tpd.span(dd))?;
         let (mut desc, mut flags) = (method_descriptor(self.l.u, sym), java_flags(self.l, sym));
+        if method_slots(&desc).0 > MAX_PARAMETER_SLOTS {
+            let what = format!("a parameter list of more than {MAX_PARAMETER_SLOTS} slots on the JVM");
+            return unsupported(self.l.tpd.span(dd), what);
+        }
         if self.l.is_bridge(sym) {
             flags = (flags & !ACC_FINAL) | ACC_BRIDGE | ACC_SYNTHETIC;
         }

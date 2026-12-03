@@ -3138,10 +3138,55 @@ fn bean_accessors_are_invisible_to_scala_code() {
     let a = "class A:\n  @scala.beans.BeanProperty val x = 6\n";
     check(
         &[
-            (format!("{a}class B(val a: A):\n  def x = a.getX()\n").as_str(), "value getX is not a member of A"),
+            (
+                format!("{a}class B(val a: A):\n  def x = a.getX()\n").as_str(),
+                "value getX is not a member of A",
+            ),
             ("class A:\n  @scala.beans.BeanProperty val x = 6\n  def y = getX()\n", "Not found: getX"),
         ],
         &[format!("{a}class B(val a: A):\n  def x = a.x\n").as_str()],
+    );
+}
+
+#[test]
+fn misplaced_static_public_in_binary_and_unroll_annotations() {
+    let unroll = "//> using options -experimental\nimport scala.annotation.unroll\n";
+    let pib = "import scala.annotation.publicInBinary\n";
+    check(
+        &[
+            (
+                "import annotation.static\nabstract class A { def x: Int }\nclass T\nobject T extends A {\n  \
+                 @static override val x = 10\n}\n",
+                "@static members cannot override or implement non-static ones",
+            ),
+            (
+                format!("{unroll}trait U(a: String, @unroll b: Boolean = true)\n").as_str(),
+                "implementation restriction: Cannot unroll parameters of a trait constructor",
+            ),
+            (
+                format!(
+                    "{unroll}case class C(s: String, y: Boolean = true)\nobject C {{\n  \
+                     def apply(s: String, @unroll y: Boolean = true): C = new C(s, y)\n}}\n"
+                )
+                .as_str(),
+                "Cannot unroll parameters of method apply of a case class companion object",
+            ),
+            (format!("{pib}@publicInBinary class C\n").as_str(), "@publicInBinary cannot be used on class definitions"),
+            (
+                format!("{pib}class C:\n  def f =\n    @publicInBinary def g = ()\n    g\n").as_str(),
+                "@publicInBinary cannot be used on local definitions",
+            ),
+            (
+                format!("{pib}class Bar(@publicInBinary x: Int)\n").as_str(),
+                "@publicInBinary cannot be non `val` constructor parameters",
+            ),
+        ],
+        &[
+            "import annotation.static\nclass T\nobject T {\n  @static val x = 10\n}\n",
+            format!("{unroll}final class F(a: String, @unroll b: Boolean = true)\n").as_str(),
+            format!("{pib}class Bar(@publicInBinary private[Bar] val z: Int):\n  @publicInBinary private[Bar] def h = z\n")
+                .as_str(),
+        ],
     );
 }
 

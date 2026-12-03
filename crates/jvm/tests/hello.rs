@@ -360,6 +360,15 @@ fn captured_wildcards_of_class_file_classes_take_object_bounds_over_any() {
     assert!(captured_class_names_from_java_object("capturedany", "Any"), "TypeBox[Nothing, Any]");
 }
 
+/// A method whose parameters take more than 254 slots, `Long`s two each, is refused (dotty:
+/// "Platform restriction: a parameter list's length cannot exceed 254").
+#[test]
+fn a_method_with_more_than_254_parameter_slots_is_refused() {
+    let params: Vec<String> = (0..128).map(|i| format!("p{i}: Long")).collect();
+    let code = format!("object Wide:\n  def f({}): Long = p0\n", params.join(", "));
+    refuses("wideparams", &code, "a parameter list of more than 254 slots on the JVM");
+}
+
 #[test]
 fn a_new_array_of_an_applied_higher_kinded_parameter_without_a_class_tag_is_refused() {
     let code = "object Hknotag:\n  def make[F[_]](n: Int): Array[F[Int]] = new Array[F[Int]](n)\n";

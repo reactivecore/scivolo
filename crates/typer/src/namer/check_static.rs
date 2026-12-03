@@ -4,12 +4,14 @@
 
 use crate::defn::STATIC_ANNOT;
 use crate::typer::Typer;
+use crate::typer::errors::static_overriding_non_static;
 use syntax::ast::NodeId;
 use syntax::ast::flags as f;
 use tasty::{Kind, SymbolId};
 
 impl Typer<'_> {
-    /// Refuses `@static` member `sym`, annotated by `annot`, where `CheckStatic` rejects it.
+    /// Refuses `@static` member `sym`, annotated by `annot`, where `CheckStatic` rejects it; E132
+    /// where it overrides or implements a member of a base class.
     pub fn check_static(&mut self, sym: SymbolId, annot: NodeId) {
         let span = self.ast.span(annot);
         let owner = self.u.symbol(sym).owner.expect("a member");
@@ -31,15 +33,13 @@ impl Typer<'_> {
                 .any(|&d| is_field(self, d) && !self.is_scala_static(d));
         let in_companion = !self.class_members(companion, &name).is_empty();
         let site = crate::defn::type_ref(self.u, owner);
-        let overridden: Vec<SymbolId> = self
-            .class_members(owner, &name)
-            .into_iter()
-            .filter(|&m| self.u.symbol(m).owner != Some(owner))
-            .collect();
+        let overridden = self.super_members(owner, &name);
         let overrides = overridden.into_iter().any(|m| self.same_member(site, sym, m));
         let trait_var = flags.is(f::MUTABLE) && self.u.symbol(companion).flags.has(tasty::tags::TRAIT);
-        if flags.is(f::LAZY) || in_companion || overrides || trait_var || field_after {
+        if flags.is(f::LAZY) || in_companion || trait_var || field_after {
             self.unsupported_at(span, "@static member CheckStatic rejects");
+        } else if overrides {
+            self.error_at(span, static_overriding_non_static());
         }
     }
 
