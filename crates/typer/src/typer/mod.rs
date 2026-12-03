@@ -128,6 +128,7 @@ mod infix_tuples;
 mod inline_accessors;
 mod inline_host;
 mod inline_refs;
+mod inlined_access;
 mod interpolate;
 mod irrefutable;
 mod java_classes;

@@ -8,6 +8,7 @@ use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use names::nme;
 use syntax::ast::{NodeId, TName};
+use syntax::diag::Message;
 use tasty::tags::{FINAL, PRIVATE, PROTECTED};
 use tasty::{Kind, SymbolId, TypeId};
 
@@ -82,11 +83,19 @@ impl Typer<'_> {
         ctx: Ctx,
     ) -> Option<TNodeId> {
         let &[sym] = syms else { return None };
-        let owner = self.u.symbol(sym).owner?;
-        if !self.syms.is_script(sym) || !self.syms.is_script(owner) || !self.u.is_class(owner) {
+        if name.is_type && !self.is_stable_path(qual) || !self.certain_path(id, ctx, false) {
             return None;
         }
-        if name.is_type && !self.is_stable_path(qual) || !self.certain_path(id, ctx, false) {
+        let message = self.cannot_be_accessed_message(sym, prefix, ctx)?;
+        Some(self.error(id, message))
+    }
+
+    /// Builds dotty's `CannotBeAccessed` for `sym`, inaccessible through `prefix` in `ctx`; `None`
+    /// for a member or class the unit does not define, from an anonymous class, or where dotty's
+    /// message would tell two names apart.
+    pub fn cannot_be_accessed_message(&mut self, sym: SymbolId, prefix: TypeId, ctx: Ctx) -> Option<Message> {
+        let owner = self.u.symbol(sym).owner?;
+        if !self.syms.is_script(sym) || !self.syms.is_script(owner) || !self.u.is_class(owner) {
             return None;
         }
 
@@ -104,7 +113,7 @@ impl Typer<'_> {
         let from = self.enclosing_class(ctx.owner)?;
         let from = self.shown_from(from)?;
         let why = self.why_inaccessible(sym, &described, ctx)?;
-        Some(self.error(id, super::errors::cannot_be_accessed(&what, &pre, &from, &why)))
+        Some(super::errors::cannot_be_accessed(&what, &pre, &from, &why))
     }
 
     /// Why `sym`, shown as `described`, is inaccessible from `ctx`, as dotty's

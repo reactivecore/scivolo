@@ -16,7 +16,7 @@ pub fn needs_accessor_if_not_in_subclass(u: &mut Universe, sym: SymbolId, class:
     matches!(kind, Kind::Def | Kind::Val)
         && (flags.has(PROTECTED) || flags.has(PROTECTEDqualified))
         && !u.is_constructor(sym)
-        && !u.is_annotated(sym, "scala.annotation.publicInBinary")
+        && !u.is_annotated(sym, crate::defn::PUBLIC_IN_BINARY)
         && owner.is_some_and(|o| !u.is_trait(o))
         && !is_java_static(u, sym)
         && !inside_boundary_of(u, sym, class)
@@ -37,8 +37,8 @@ fn inside_boundary_of(u: &mut Universe, sym: SymbolId, class: SymbolId) -> bool 
 }
 
 /// Whether `sym` selected on `this` from class `class` needs a super accessor in the trait
-/// hosting its accessor (`SuperAccessors.transformSelect`); `Err` for a member of a JDK class but
-/// `Object` in a class deriving from its owner, which dotty rejects.
+/// hosting its accessor (`SuperAccessors.transformSelect`); `Err` for a Java-defined member or a
+/// member of a JDK class but `Object` in a class deriving from its owner, which dotty rejects.
 pub fn super_accessor_needed(u: &mut Universe, sym: SymbolId, class: SymbolId) -> Result<bool, &'static str> {
     if !needs_accessor_if_not_in_subclass(u, sym, class)
         || !host_for_accessor_of(u, sym, class).is_some_and(|h| u.is_trait(h))
@@ -49,7 +49,7 @@ pub fn super_accessor_needed(u: &mut Universe, sym: SymbolId, class: SymbolId) -
     if !u.derives_from(class, owner) {
         return Ok(true);
     }
-    match is_jdk(u, owner) && !u.has_full_name(owner, "java.lang.Object") {
+    match (is_jdk(u, owner) || u.is_java_defined(sym)) && !u.has_full_name(owner, "java.lang.Object") {
         true => Err("protected Java members on `this` in concrete trait methods"),
         false => Ok(false),
     }

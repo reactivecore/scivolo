@@ -5,6 +5,7 @@
 
 use super::super::Typer;
 use super::super::stability::is_stable_member;
+use crate::defn::PUBLIC_IN_BINARY;
 use syntax::ast::Span;
 use syntax::diag::{Message, MessageId};
 use tasty::defn::EXPERIMENTAL;
@@ -13,9 +14,6 @@ use tasty::{Kind, SymbolId, TypeId};
 
 /// The `OverrideError` code (E164).
 const OVERRIDE_ERROR: u16 = 164;
-
-/// The annotation that keeps a member public in the class files.
-const PUBLIC_IN_BINARY: &str = "scala.annotation.publicInBinary";
 
 /// The annotation of a preview feature.
 const PREVIEW: &str = "scala.annotation.internal.preview";

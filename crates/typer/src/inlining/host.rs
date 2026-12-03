@@ -72,6 +72,16 @@ pub trait Host {
     /// Whether `ctx` is in `this(...)` arguments of a class whose body has implicits they do not
     /// see.
     fn this_call_hides_implicits(&mut self, lent: Lent<'_>, ctx: Ctx) -> Result<bool, &'static str>;
+    /// Reports at `spans.0`, about inlined code at `spans.1`, that `selected.0` selected through
+    /// prefix `selected.1` is not accessible in `ctx`, if it is not; refused where the message is
+    /// not known.
+    fn check_access(
+        &mut self,
+        lent: Lent<'_>,
+        selected: (SymbolId, TypeId),
+        ctx: Ctx,
+        spans: (Span, Span),
+    ) -> Result<(), &'static str>;
     /// Reports error `msg` at `at`.
     fn error(&mut self, at: Span, msg: String);
     /// Reports error `msg` at `at` about inlined code at `inner`, which hides later ones there.

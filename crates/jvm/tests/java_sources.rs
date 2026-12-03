@@ -195,6 +195,26 @@ fn a_private_constructor_is_refused_as_inaccessible() {
     assert!(!refused.status.success() && stderr.contains("inaccessible member"), "{stderr}");
 }
 
+/// A member of a package-private Java class selected through a Scala trait extending it, outside
+/// the package, is refused (dotty: "Unable to emit reference to method foo in class A").
+#[test]
+fn a_member_of_an_inaccessible_java_class_through_a_trait_is_refused() {
+    let Some((mut scivolo, _)) = scivolo("traitaccess") else { return };
+    let refused = output(&mut scivolo);
+    let stderr = String::from_utf8_lossy(&refused.stderr);
+    assert!(!refused.status.success() && stderr.contains("B.scala:11:"), "{stderr}");
+}
+
+/// A protected Java method called on `this` in a concrete trait method is refused (dotty: "method
+/// bar accesses protected method foo inside a concrete trait method").
+#[test]
+fn a_protected_java_method_in_a_trait_method_is_refused() {
+    let Some((mut scivolo, _)) = scivolo("traitprotected") else { return };
+    let refused = output(&mut scivolo);
+    let stderr = String::from_utf8_lossy(&refused.stderr);
+    assert!(!refused.status.success() && stderr.contains("protected Java members"), "{stderr}");
+}
+
 /// A Scala `String*` method does not implement an abstract Java method taking `String[]`.
 #[test]
 fn a_scala_repeated_parameter_does_not_implement_a_java_array_parameter() {

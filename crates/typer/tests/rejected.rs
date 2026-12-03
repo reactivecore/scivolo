@@ -3118,6 +3118,33 @@ fn method_signatures_naming_types_their_prefix_lacks() {
     check(&rejected, &accepted);
 }
 
+#[test]
+fn inaccessible_classes_created_by_inlined_code() {
+    let test = "object Test {\n  private class A() { def test = 42 }\n  private type T = Int\n  \
+                inline def foo: Int = A().test\n  inline def bar: Int = { val a: A = null; println(a); 1 }\n  \
+                inline def baz: Int = { val t: T = 1; t }\n  def here = foo\n}\n";
+    check(
+        &[(
+            format!("{test}@main def main = Test.foo\n").as_str(),
+            "class A cannot be accessed as a member of Test.type from the top-level definitions in package \
+             <empty>",
+        )],
+        &[format!("{test}@main def main = Test.bar + Test.baz + Test.here\n").as_str()],
+    );
+}
+
+#[test]
+fn bean_accessors_are_invisible_to_scala_code() {
+    let a = "class A:\n  @scala.beans.BeanProperty val x = 6\n";
+    check(
+        &[
+            (format!("{a}class B(val a: A):\n  def x = a.getX()\n").as_str(), "value getX is not a member of A"),
+            ("class A:\n  @scala.beans.BeanProperty val x = 6\n  def y = getX()\n", "Not found: getX"),
+        ],
+        &[format!("{a}class B(val a: A):\n  def x = a.x\n").as_str()],
+    );
+}
+
 /// The lines and codes of the errors of typing `text` alone, those dotty reports in erasure
 /// included; none without the library.
 fn error_lines(text: &str) -> Option<Vec<(usize, u16)>> {
