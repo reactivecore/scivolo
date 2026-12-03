@@ -426,8 +426,8 @@ class files: [jvm-check.tsv](../tests/conformance/jvm-check.tsv).
 
 | Outcome | Programs |
 |---|---:|
-| same | 550 |
-| differ | 21 |
+| same | 562 |
+| differ | 9 |
 | scalac failed | 37 |
 | ours failed | 1 |
 | skipped | 6 |
