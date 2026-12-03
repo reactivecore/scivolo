@@ -9,8 +9,13 @@ use std::process::Command;
 use testprograms::Source;
 
 /// The programs of tests/programs run together, each with the call of its `main` in its package.
-const TOGETHER: &[(&str, &str)] =
-    &[("hello", "hello()"), ("fib", "fib()"), ("nullrecv", "nullrecv()"), ("linktime", "linktime()")];
+const TOGETHER: &[(&str, &str)] = &[
+    ("hello", "hello()"),
+    ("fib", "fib()"),
+    ("nullrecv", "nullrecv()"),
+    ("linktime", "linktime()"),
+    ("Lw26staticvals", "Lw26staticvals()"),
+];
 
 /// Builds the executable `bin` running the wrapped `programs` through the runner; returns
 /// scivolo-aot's error output if it fails.

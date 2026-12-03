@@ -111,6 +111,11 @@ impl World {
         self.classpath.entry_point_tops()
     }
 
+    /// Lists the top-level names of the library image's NIR files that have entry points, sorted.
+    pub fn library_entry_point_tops(&self) -> Vec<String> {
+        self.classpath.library_entry_point_tops()
+    }
+
     /// Lists the top-level names of the NIR files in the directories before the library, sorted.
     pub fn own_dir_tops(&self) -> Vec<String> {
         self.classpath.own_dir_tops()

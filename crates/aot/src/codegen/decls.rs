@@ -84,10 +84,6 @@ impl Decls {
         })
     }
 
-    pub fn has_func(&self, g: GlobalId) -> bool {
-        self.funcs.contains_key(&g)
-    }
-
     /// Function `g`, reached for compilation, or the C function an extern `g` names.
     pub fn func(&mut self, module: &mut ObjectModule, reach: &mut Reach, g: GlobalId) -> R<FuncId> {
         if let Some(&id) = self.funcs.get(&g) {

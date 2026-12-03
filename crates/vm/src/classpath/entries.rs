@@ -80,6 +80,24 @@ impl Classpath {
         tops.sort();
         tops
     }
+
+    /// Lists the top-level names of the library image's NIR files whose header says they have
+    /// entry points, sorted.
+    pub fn library_entry_point_tops(&self) -> Vec<String> {
+        let mut tops = Vec::new();
+        for root in &self.roots {
+            let Root::Image(image) = root else { continue };
+            for name in image.names() {
+                let Some(top) = name.strip_suffix(".nir") else { continue };
+                let header = image.find(name).and_then(|(data, _)| data.get(..LENGTH));
+                if header.is_some_and(has_entry_points) {
+                    tops.push(top.replace('/', "."));
+                }
+            }
+        }
+        tops.sort();
+        tops
+    }
 }
 
 /// The first `LENGTH` bytes of `file`.

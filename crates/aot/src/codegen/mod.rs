@@ -11,6 +11,7 @@ mod decls;
 mod elements;
 mod frames;
 mod functions;
+mod initializers;
 mod intrinsics;
 mod linktime;
 mod memory;
@@ -82,13 +83,20 @@ pub fn compile(world: &mut World, root: Root, timings: &mut Timings) -> R<(Vec<u
         reach.allocate(cls);
     }
     crate::tables::link_runtime(&mut reach)?;
+    let mut clinits = Vec::new();
     match root {
         Root::Entry(entry) => {
+            initializers::refuse_own(&mut reach)?;
             decls.stack_checks = false;
             let target = decls.func(&mut module, &mut reach, entry)?;
             stubs::entry_wrapper(&mut module, &decls, target)?;
         }
-        Root::Main(top) => start::reach_main(&mut module, &mut reach, &mut decls, top)?,
+        Root::Main(top) => {
+            start::reach_main(&mut module, &mut reach, &mut decls, top)?;
+            let clock = Instant::now();
+            clinits = initializers::reach_all(&mut module, &mut reach, &mut decls)?;
+            timings.part("reach+codegen", "initializers", clock.elapsed());
+        }
     }
     // Temporary until #115 (library cache): library functions are compiled again for every
     // program.
@@ -107,17 +115,12 @@ pub fn compile(world: &mut World, root: Root, timings: &mut Timings) -> R<(Vec<u
             decls.func(&mut module, &mut reach, g)?;
         }
         timings.part("reach+codegen", "dispatch", clock.elapsed());
-        if matches!(root, Root::Main(_)) {
-            let clock = Instant::now();
-            start::reach_initializers(&mut module, &mut reach, &mut decls)?;
-            timings.part("reach+codegen", "initializers", clock.elapsed());
-        }
         if reach.queue.is_empty() && !reach.undispatched() {
             break;
         }
     }
     if let Root::Main(top) = root {
-        start::define_main(&mut module, &mut reach, &mut decls, top)?;
+        start::define_main(&mut module, &mut reach, &mut decls, top, &clinits)?;
     }
     timings.lap("reach+codegen");
     modules::define_loads(&mut module, &mut reach, &mut decls)?;
