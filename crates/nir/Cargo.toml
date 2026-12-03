@@ -12,5 +12,8 @@ name = "nir"
 [dependencies]
 rustc-hash.workspace = true
 
+[dev-dependencies]
+zip.workspace = true
+
 [lints]
 workspace = true

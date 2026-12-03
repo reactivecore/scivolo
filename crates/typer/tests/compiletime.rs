@@ -25,7 +25,6 @@ const CASES: &[(&str, &str)] = &[
     ("object O { inline def f(x: Int): String = codeOf(x); def g(y: Int) = f(y + 1) }", "codeOf an argument"),
     ("object O { def g(y: Int) = codeOf(`y`) }", "codeOf an argument"),
     ("object O { import scala.Predef.{print as p}; def g = codeOf(p(1)) }", "codeOf an argument"),
-    ("object O { def g = summonInline[Show[String]] }", "no implicit argument"),
     (
         "given Int = 1; object I { given Int = 3 }; object H { inline def s: Int = summonInline[Int] }; \
          class C(val a: Int) { import I.given; def this() = this(H.s) }",
@@ -36,6 +35,15 @@ const CASES: &[(&str, &str)] = &[
          object M { import S.h.*; object R extends B[U] }; \
          object S { val h = { def q: Any = M.R; Z } }",
         "cyclic reference",
+    ),
+    (
+        "object O { inline def two[A, B]: Show[B] = { summonInline[Show[A]]; summonInline[Show[B]] }; \
+         def g = two[Boolean, Long] }",
+        "a second error in one inline expansion",
+    ),
+    (
+        "object O { inline def two: Int = { error(\"one\"); error(\"two\") }; def g = two }",
+        "a second error in one inline expansion",
     ),
 ];
 
@@ -77,7 +85,9 @@ const CHECKED_DEFS: &str = "extension [T](t: T)(using s: Show[T]) def shown: Str
     object H { def f(i: Int): Int = i; def f(s: String): String = s }\n\
     trait Wr[A]; trait OWr[A] extends Wr[A]\n\
     def tl(i: Int): Int = i\n\
-    object Pj { def pf[T](t: T)(implicit w: OWr[T]): Int = 1; val wr: Wr[Int] = ???; val ow: OWr[Any] = ??? }\n";
+    object Pj { def pf[T](t: T)(implicit w: OWr[T]): Int = 1; val wr: Wr[Int] = ???; val ow: OWr[Any] = ??? }\n\
+    class Jf { def obj[T](t: T)(implicit w: OWr[T]): Int = 1 }\n\
+    def json[T](f: Jf => T): T = f(Jf())\n";
 
 /// Calls of `typeChecks` in `object O { val a: A = A(); import G.f; ... }` whose code dotty
 /// rejects or accepts, with its answers.
@@ -100,6 +110,14 @@ const CHECKED: &[(&str, &str)] = &[
     ("{ val so: collection.StringOps = ???; so.sortBy(c => c)(Ordering.Char) }", "#Boolean:\"true\""),
 ];
 
+/// Calls of `typeChecks` on the parameter `js` of a closure in `json { js => ... }`, with their
+/// answers.
+const IN_CLOSURE: &[(&str, &str)] = &[
+    ("js.obj(1)", "#Boolean:\"false\""),
+    ("js.obj(1)(Pj.wr)", "#Boolean:\"false\""),
+    ("js.obj(1)(Pj.ow)", "#Boolean:\"true\""),
+];
+
 #[test]
 fn type_checks_of_code_dotty_rejects() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -108,10 +126,47 @@ fn type_checks_of_code_dotty_rejects() {
         return;
     }
     let mut failures = Vec::new();
-    for &(code, answer) in CHECKED {
+    let in_object = CHECKED.iter().map(|&(code, answer)| {
+        (
+            code,
+            answer,
+            format!("object O {{ val a: A = A(); import G.f; def g = testing.typeChecks(\"{code}\") }}"),
+        )
+    });
+    let in_closure = IN_CLOSURE.iter().map(|&(code, answer)| {
+        (code, answer, format!("object O {{ def g = json {{ js => testing.typeChecks(\"{code}\") }} }}"))
+    });
+    for (code, answer, object) in in_object.chain(in_closure) {
+        let mut u = Universe::open(&jars).expect("the library");
+        let text = format!("{PRELUDE}{CHECKED_DEFS}{object}\n");
+        let actual = dump(&mut u, &SourceFile::new("case.scala", text.as_str()), &[], false, false);
+        if actual.starts_with("== unsupported") || !actual.contains(answer) {
+            failures.push(format!("{code}: {}", actual.lines().next().unwrap_or_default()));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// Calls of `typeChecks` of an inline derivation by `summonInline`, with their answers.
+const SUMMONED: &[(&str, &str)] =
+    &[("Sh.derived[Unknown]", "#Boolean:\"false\""), ("Sh.derived[String]", "#Boolean:\"true\"")];
+
+#[test]
+fn type_checks_of_missing_summoned_implicits() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if jars.iter().any(|j| !j.exists()) {
+        return;
+    }
+    let mut failures = Vec::new();
+    for &(code, answer) in SUMMONED {
         let mut u = Universe::open(&jars).expect("the library");
         let text = format!(
-            "{PRELUDE}{CHECKED_DEFS}object O {{ val a: A = A(); import G.f; def g = testing.typeChecks(\"{code}\") }}\n"
+            "import scala.compiletime.summonInline\n\
+             @annotation.implicitNotFound(\"Could not find Sh for type ${{T}}\")\ntrait Sh[T]\n\
+             object Sh {{ given Sh[String] = new Sh[String] {{}}; inline def derived[T]: Sh[T] = summonInline[Sh[T]] }}\n\
+             case class Unknown(str: String)\n\
+             object O {{ def g = scala.compiletime.testing.typeChecks(\"{code}\") }}\n"
         );
         let actual = dump(&mut u, &SourceFile::new("case.scala", text.as_str()), &[], false, false);
         if actual.starts_with("== unsupported") || !actual.contains(answer) {
@@ -188,6 +243,59 @@ const LOCAL_GIVENS: &[(&str, &[&str])] = &[
         &["O$._$_$x", "O$.s#(1)", "O$._$_$x"],
     ),
 ];
+
+/// A unit typed before the one of `typeChecks`: an implicit that supplies `OWr[Int]` in an object
+/// outside the implicit scope, which dotty's message suggests to import.
+const SUGGESTED: &str = "package sg\ntrait Wr[A]; trait OWr[A] extends Wr[A]; trait OFr[A] extends OWr[A]\n\
+    object Wr { given Wr[Int] = null }\n\
+    object OFr { implicit def fromWr[T](implicit w: Wr[T]): OFr[T] = null }\n";
+
+#[test]
+fn type_checks_with_a_suggested_import() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if jars.iter().any(|j| !j.exists()) {
+        return;
+    }
+    let mut u = Universe::open(&jars).expect("the library");
+    dump(&mut u, &SourceFile::new("sg.scala", SUGGESTED), &[], false, false);
+    let text = "import sg.*\nobject O { def f[T](t: T)(implicit w: OWr[T]): Int = 1; \
+                def g = scala.compiletime.testing.typeChecks(\"f(1)\") }\n";
+    let actual = dump(&mut u, &SourceFile::new("case.scala", text), &[], false, false);
+    assert!(actual.contains("#Boolean:\"false\""), "{}", actual.lines().next().unwrap_or_default());
+}
+
+/// A missing implicit argument whose type has an open type variable, `Conversion[UC, P]`, with
+/// the message `typeCheckErrors` lists for it; the implicit local to `h` is out of its scope, and
+/// the import suggestions' search, whose roots are objects, completes `TV` and needs neither the
+/// parents of `UTT`, not known yet, nor the given of trait `qh.QH`.
+const OPEN_FORMAL: &str = "package qq\nclass UC(val name: String, val age: Int)\nobject M {\n  \
+    inline def tw[T <: Product](pure: T): String = \"a\"\n  \
+    inline def tw[T, P <: Product](pure: T)(using conv: Conversion[T, P]): String = \"b\"\n}\n\
+    object O { def h = { implicit val c: Conversion[UC, (String, Int)] = u => (u.name, u.age); 1 }\n\
+    def f = scala.compiletime.testing.typeChecks(\"M.tw(new UC(\\\"n\\\", 2))\"); \
+    def g = scala.compiletime.testing.typeCheckErrors(\"M.tw(new UC(\\\"n\\\", 2))\").map(_.message) }\n\
+    object TU { sealed trait UT; sealed trait UTT extends UT; object TV extends UT }\n\
+    abstract class KQ extends qh.QH\n";
+
+/// A unit typed before `OPEN_FORMAL`: a trait with a given of an abstract type.
+const QH: &str = "package qh\ntrait QH { type Q <: AnyRef; private given q: Q = null.asInstanceOf[Q] }\n";
+
+#[test]
+fn missing_implicit_with_an_open_variable() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if jars.iter().any(|j| !j.exists()) {
+        return;
+    }
+    let mut u = Universe::open(&jars).expect("the library");
+    dump(&mut u, &SourceFile::new("qh.scala", QH), &[], false, false);
+    let actual = dump(&mut u, &SourceFile::new("case.scala", OPEN_FORMAL), &[], false, false);
+    let message = "No given instance of type Conversion[qq.UC, P] was found for parameter conv of method tw in \
+                   object M\\n\\nwhere:    P is a type variable with constraint <: Product\\n";
+    assert!(actual.contains("#Boolean:\"false\""), "{}", actual.lines().next().unwrap_or_default());
+    assert!(actual.contains(message), "{actual}");
+}
 
 #[test]
 fn local_givens_in_inline_searches() {

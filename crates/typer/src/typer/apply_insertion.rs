@@ -51,17 +51,13 @@ impl Typer<'_> {
             if let Some(proxy) = proxy {
                 return Ok(proxy);
             }
-            if let Pt::Fun(_) = pt
-                && let Some(apply) = self.extension_apply(f, pt, ctx)
-            {
+            if !matches!(pt, Pt::Fun(_) | Pt::PolyFun(_)) {
+                return Err(super::report::NON_METHOD);
+            }
+            if let Some(apply) = self.extension_apply(f, pt, ctx) {
                 return Ok(apply);
             }
-            let dynamic = if let Pt::Fun(_) | Pt::PolyFun(_) = pt {
-                self.dynamic_apply_insertion(f, ctx)?
-            } else {
-                None
-            };
-            return dynamic.ok_or(super::report::NON_METHOD);
+            return self.dynamic_apply_insertion(f, ctx)?.ok_or(super::report::NON_METHOD);
         };
         if self.extension_visible(nme::APPLY, ctx)
             && let Some(QualifierView::Extension) =

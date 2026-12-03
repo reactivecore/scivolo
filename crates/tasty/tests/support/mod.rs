@@ -1,25 +1,20 @@
-//! The universe of `fixtures/subtype/Prelude.scala` and a parser of the fixtures' types.
+//! The universes of the standard library and of `fixtures/subtype/Prelude.scala`, and a parser of
+//! the fixtures' types.
 #![allow(dead_code)]
 
 use std::path::Path;
 use tasty::{ANY, Binder, FileId, Flags, Kind, NOTHING, Symbol, SymbolId, Type, TypeId, Universe};
+use testprograms::{NATIVE_LIBRARY, SCALA_LIBRARY, library};
 
+/// Opens Scala's standard library, if it is fetched.
+pub fn stdlib() -> Option<Universe> {
+    Some(Universe::open(&library(&[SCALA_LIBRARY])?).unwrap())
+}
+
+/// Opens the library and the prelude of the subtype fixtures, if the library is fetched.
 pub fn universe() -> Option<Universe> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let fetched = [
-        "scala-library-3.9.0.jar",
-        "nativelib_native0.5_3-0.5.13.jar",
-        "clib_native0.5_3-0.5.13.jar",
-        "posixlib_native0.5_3-0.5.13.jar",
-    ]
-    .map(|j| root.join("ref/libs").join(j));
-    if let Some(missing) = fetched.iter().find(|j| !j.exists()) {
-        assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", missing.display());
-        return None;
-    }
-    let mut jars = fetched.to_vec();
-    jars.push(root.join("libs/javalib-tasty-0.5.13.jar"));
-    jars.push(root.join("crates/tasty/tests/fixtures/subtype-prelude.jar"));
+    let mut jars = library(&NATIVE_LIBRARY)?;
+    jars.push(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/subtype-prelude.jar"));
     Some(Universe::open(&jars).unwrap())
 }
 

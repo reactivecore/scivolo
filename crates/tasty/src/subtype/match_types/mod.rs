@@ -43,6 +43,12 @@ impl Universe {
         Cmp::new(self, &mut NoVars).normal(t)
     }
 
+    /// Determines whether `a` and `b` provably have no value in common (dotty's
+    /// `provablyDisjoint`).
+    pub fn provably_disjoint(&mut self, a: TypeId, b: TypeId) -> bool {
+        Cmp::new(self, &mut NoVars).provably_disjoint(a, b)
+    }
+
     /// Whether `t` is a match type, or a type lambda over one (dotty's `isMatch`).
     pub fn is_match(&self, t: TypeId) -> bool {
         match *self.ty(t) {

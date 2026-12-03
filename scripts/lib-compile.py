@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A module of Scala Native's library compiled file by file through the own frontend (research 36).
+"""A module of Scala Native's library compiled file by file through the own frontend.
 
 Usage: scripts/lib-compile.py MODULE [FILTER]
 

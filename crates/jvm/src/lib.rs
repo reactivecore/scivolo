@@ -1,4 +1,4 @@
-//! A JVM backend: class files from the lowered trees (docs/research/46-jvm-backend.md).
+//! A JVM backend: class files from the lowered trees (ADR 0101).
 
 mod codegen;
 pub mod jar;

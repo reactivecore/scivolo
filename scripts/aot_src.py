@@ -16,7 +16,7 @@ WORK = ROOT / "tmp/aot/src"
 SCIVOLO_AOT = ROOT / "target/release/scivolo-aot"
 TIMEOUT = 20
 UNSUPPORTED = re.compile(r"^scivolo-aot: reached code that needs .*", re.M)
-POSITION =re.compile(r" at [^ ]+:\d+:\d+")
+POSITION = re.compile(r" at [^ ]+:\d+:\d+")
 
 
 def one(name):

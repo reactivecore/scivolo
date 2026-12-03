@@ -3,9 +3,9 @@
 
 use crate::{report, script};
 use libimage::Image;
-use lower::NirFile;
 use lower::directives::{directives, without_header};
-use macros::{Macros, Settings, VmMacros};
+use lower::{NirFile, Options};
+use macros::{Macros, VmMacros};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use syntax::config::Config;
 use syntax::diag::{Diagnostics, Level};
@@ -59,10 +59,8 @@ pub fn compile_program(
     if let Some((_, dep)) = found.deps.first() {
         return Err(refused(format!("dependency {dep}: no libraries can be fetched here")));
     }
-    let mut options = found.options;
-    let settings = Settings::from_options(&options);
-    options.retain(|o| !Settings::reads(o));
-    let cfg = Config::checked(&options).map_err(|o| refused(format!("option `{o}`")))?;
+    let checked = Options::checked_to_run(&found.options).map_err(|o| refused(format!("option `{o}`")))?;
+    let (cfg, settings) = (checked.config, checked.macros);
 
     let text = without_header(text);
     let source = SourceFile::new(name, text.clone());

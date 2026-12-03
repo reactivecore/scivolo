@@ -79,6 +79,19 @@ impl Typer<'_> {
         Some(self.error(id, format!("{shown} does not have a constructor")))
     }
 
+    /// Reports dotty's error for `new` `id` of `tpe` written as `tpt` if it is a type lambda or a
+    /// singleton type, as `new hello.type()` (E170), none for other types.
+    pub fn new_of_non_class(&mut self, id: NodeId, tpt: NodeId, tpe: TypeId) -> Option<TNodeId> {
+        if self.u.lambda(tpe).is_some() {
+            return Some(self.new_of_type_lambda(id, tpt, tpe));
+        }
+        if !self.is_singleton(tpe) {
+            return None;
+        }
+        let shown = self.u.show_user(tpe);
+        Some(self.error(id, super::errors::not_class_type(&shown)))
+    }
+
     /// Reports dotty's error for `new` `id` of type lambda `tpe` written as `tpt`: `new ([A] =>>
     /// Int)`, `@([A] =>> Int)`; at the start of the annotation or of `tpt`.
     pub fn new_of_type_lambda(&mut self, id: NodeId, tpt: NodeId, tpe: TypeId) -> TNodeId {

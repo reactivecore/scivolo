@@ -295,7 +295,7 @@ pub struct Code {
     pub lazy: Box<[(ValId, Cell<u64>)]>,
     pub shortcut: Option<super::shortcut::Shortcut>,
     pub sites: Box<[Cell<u64>]>,
-    /// Calls so far, counted up to `speculate::TIER_UP`.
+    /// Calls so far, counted up to `Funcs::tier_up_after`.
     pub calls: Cell<u32>,
     /// 0 for the first lowering, 1 after tier-up.
     pub tier: u8,

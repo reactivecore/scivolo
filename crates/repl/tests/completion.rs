@@ -1,5 +1,6 @@
-//! The completion corpus `tests/repl-completion/*.tab` (format in docs/research/11-completion.md
-//! §4): `scala>` lines run in one session, reset between files; each `tab>` line asks at `@@`.
+//! The completion corpus `tests/repl-completion/*.tab` (format in
+//! `scripts/completion-oracle/Oracle.scala`): `scala>` lines run in one session, reset
+//! between files; each `tab>` line asks at `@@`.
 //! An entry in scope must list dotty's answer less its `miss>` labels, in the same order; an
 //! entry out of scope is skipped with its reason, and still lists no label dotty does not. The
 //! `scala>` lines of files in scope must compile and run.

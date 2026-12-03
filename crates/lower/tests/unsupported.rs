@@ -390,6 +390,11 @@ fn self_references_in_super_constructor_arguments_are_refused_where_dotty_reject
             "class Two(val a: String, val b: String)\nobject N extends Two(b = N.v, a = \"a\") { def v = \"v\" }",
             "3:27",
         ),
+        (
+            "import scala.reflect.ClassTag\nabstract class Bar[T](implicit val tag: ClassTag[T])\n\
+             class Foo\nobject Foo extends Bar[Foo]",
+            "5:27",
+        ),
     ];
     for (source, at) in rejected {
         let got = lower(&format!("{base}{source}")).expect_err(source);
@@ -404,8 +409,79 @@ fn self_references_in_super_constructor_arguments_are_refused_where_dotty_reject
         "object D extends Base(D2.k)\nobject D2 { val k = \"k\" }",
         "object E extends Base({ def f = \"e\"; f })",
         "class F(n: Int) extends Base(n.toString) { def this() = this(F.zero) }\nobject F { def zero = 0 }",
+        "class Outer extends Base(\"o\") { class Inner extends Base(s) }",
+        "class Q { def name: String = \"q\" }\n\
+         class W(queue: Q | Null) extends Base(if (queue == null) null else queue.name)",
+        "class Gen[T](val t: T)\nclass H[T <: AnyRef](value: T) extends Gen[T](value.asInstanceOf[T])",
+        "abstract class Sub(val t: String) extends Base(t)\nclass K(u: String) extends Sub(u) { def this() = this(\"k\") }",
     ];
     for source in accepted {
         assert_eq!(lower(&format!("{base}{source}")), Ok(()), "{source}");
+    }
+}
+
+#[test]
+fn constructor_only_parameters_retained_as_fields_are_refused() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let jars = typer::dump::library_jars(&root.join("ref/libs"));
+    if !jars[0].exists() && std::env::var_os("CI").is_none() {
+        eprintln!("skipped: the library jars are not in ref/libs");
+        return;
+    }
+    let lower = |source: &str| {
+        let mut u = Universe::open(&jars).unwrap();
+        lower::compile(&mut u, &SourceFile::new("case.scala", source), &[]).map(|_| ()).map_err(|r| r.what)
+    };
+    let base = "import annotation.constructorOnly\nclass Context\n";
+    let rejected = [
+        "class Test1()(implicit @constructorOnly ctx: Context) { def test1 = implicitly[Context] }",
+        "class Test2()(@constructorOnly ctx: Context) { def test1 = ctx }",
+        "class C(@constructorOnly s: String) { def g: Any => String = _ => s }",
+    ];
+    for source in rejected {
+        let got = lower(&format!("{base}{source}")).expect_err(source);
+        assert!(got.contains("a `@constructorOnly` parameter retained as a field"), "{source}: {got}");
+    }
+    let accepted = [
+        "class Test3()(implicit @constructorOnly ctx: Context) { val foo = implicitly[Context] }",
+        "class C(@constructorOnly s: String) { val g: Any => String = _ => s; println(s) }",
+        "class D(@constructorOnly str: String) { val scream = Array.fill(10)(str + \"!\") }",
+    ];
+    for source in accepted {
+        assert_eq!(lower(&format!("{base}{source}")), Ok(()), "{source}");
+    }
+}
+
+#[test]
+fn super_accessors_bound_to_values_or_other_types_are_refused() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let jars = typer::dump::library_jars(&root.join("ref/libs"));
+    if !jars[0].exists() && std::env::var_os("CI").is_none() {
+        eprintln!("skipped: the library jars are not in ref/libs");
+        return;
+    }
+    let lower = |source: &str| {
+        let mut u = Universe::open(&jars).unwrap();
+        lower::compile(&mut u, &SourceFile::new("case.scala", source), &[]).map(|_| ()).map_err(|r| r.what)
+    };
+    let value = "trait A { def f: String }\ntrait B extends A { def f = \"B\" }\n\
+                 trait C extends A { override val f = \"C\" }\ntrait E extends A, B { def d = super.f }\n";
+    let types = "class X\nclass Y extends X\ntrait A[+T] { def foo: T = null.asInstanceOf[T] }\n\
+                 trait B extends A[X] { override def foo: X = new X }\n\
+                 trait C extends A[Y] { override def foo: Y = new Y; def superFoo: Y = super.foo }\n";
+    let rejected = [
+        (
+            format!("{value}final class O1 extends B, C, E"),
+            "a super call in a parent trait that binds to a value",
+        ),
+        (format!("{types}class Fail extends B with C"), "does not conform (E137)"),
+    ];
+    for (source, error) in &rejected {
+        let got = lower(source).expect_err(source);
+        assert!(got.contains(error), "{source}: {got}");
+    }
+    let accepted = [format!("{value}final class O3 extends B, E, C"), format!("{types}class Ok extends C")];
+    for source in &accepted {
+        assert_eq!(lower(source), Ok(()), "{source}");
     }
 }

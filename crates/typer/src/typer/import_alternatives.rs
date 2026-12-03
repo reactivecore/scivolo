@@ -33,7 +33,7 @@ impl Typer<'_> {
         }
         let f = self.wild_import_ref(i, name.text, name.is_type)?;
         let f = self.public_if_private(&f, ctx).unwrap_or_else(|| {
-            let syms = f.syms.iter().copied().filter(|&s| self.is_accessible_from(s, f.prefix, ctx));
+            let syms = f.syms.iter().copied().filter(|&s| self.is_imported_selectable(s, f.prefix, ctx));
             Found { prefix: f.prefix, syms: syms.collect(), import: f.import }
         });
         Some((self.extensions_only(f, ctx)?, Prec::WildImport))
@@ -45,7 +45,7 @@ impl Typer<'_> {
     fn public_if_private(&mut self, f: &Found, ctx: Ctx) -> Option<Found> {
         let prefix = f.prefix?;
         let private = f.syms.iter().any(|&s| self.u.symbol(s).flags.has(tasty::tags::PRIVATE));
-        if !private || f.syms.iter().any(|&s| self.is_accessible_from(s, f.prefix, ctx)) {
+        if !private || f.syms.iter().any(|&s| self.is_imported_selectable(s, f.prefix, ctx)) {
             return None;
         }
         let is_type = self.u.is_type_symbol(f.syms[0]);
@@ -54,9 +54,23 @@ impl Typer<'_> {
         syms.retain(|&s| {
             self.u.is_type_symbol(s) == is_type
                 && !self.u.symbol(s).flags.has(tasty::tags::GIVEN)
-                && self.is_accessible_from(s, f.prefix, ctx)
+                && self.is_imported_selectable(s, f.prefix, ctx)
         });
         Some(Found { prefix: f.prefix, syms, import: f.import })
+    }
+
+    /// Whether `sym` imported from `prefix` is selectable in `ctx`, not kept `Local` among them
+    /// (dotty's `accessibleFrom` in `selection`).
+    fn is_imported_selectable(
+        &mut self,
+        sym: tasty::SymbolId,
+        prefix: Option<tasty::TypeId>,
+        ctx: Ctx,
+    ) -> bool {
+        match prefix {
+            Some(p) => self.is_selectable(sym, p, ctx),
+            None => self.is_accessible_from(sym, None, ctx),
+        }
     }
 
     /// The imports right outside import level `l`, which supplies `hit`, searched for other

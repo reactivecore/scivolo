@@ -4,23 +4,10 @@ use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 use tasty::{FileId, Kind, SymbolId, Universe};
+use testprograms::{NATIVE_LIBRARY, library};
 
 fn jars() -> Option<Vec<PathBuf>> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let fetched = [
-        "scala-library-3.9.0.jar",
-        "nativelib_native0.5_3-0.5.13.jar",
-        "clib_native0.5_3-0.5.13.jar",
-        "posixlib_native0.5_3-0.5.13.jar",
-    ]
-    .map(|j| root.join("ref/libs").join(j));
-    if let Some(missing) = fetched.iter().find(|j| !j.exists()) {
-        assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", missing.display());
-        return None;
-    }
-    let mut jars = fetched.to_vec();
-    jars.push(root.join("libs/javalib-tasty-0.5.13.jar"));
-    Some(jars)
+    library(&NATIVE_LIBRARY)
 }
 
 /// The image of the TASTy of `jars` with symbol tables, and the package table if `table`, built

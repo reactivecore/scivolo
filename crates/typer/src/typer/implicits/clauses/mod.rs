@@ -7,10 +7,12 @@ mod defaults;
 mod found_candidate;
 mod missing_given;
 mod not_found;
+mod open_formal;
 mod places;
 mod unsynthesized;
 
 pub use deepen::SelectionProto;
+pub use not_found::summoned_not_found_text;
 
 use super::super::Typer;
 use super::super::dependent_params::{applied_result, mentions_clause_params};

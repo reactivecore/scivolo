@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A module of Scala Native's library built as the jar Scala Native ships (research 41 §4).
+"""A module of Scala Native's library built as the jar Scala Native ships (ADR 0042).
 
 Usage: scripts/lib-jar.py MODULE (one of native_modules.py's MODULES but those of its PART_OF)
 

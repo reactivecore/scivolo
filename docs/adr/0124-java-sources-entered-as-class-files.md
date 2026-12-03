@@ -43,7 +43,7 @@ enters Java classes of jars from their class files on lookup.
     they only give deprecation warnings, and `-Werror` is refused (case 1). Class annotations
     are kept: the retention of a Java annotation type of the run.
   - A negated character literal (`-'a'`) is no constant; dotty folds it as `97` (case 3,
-    `docs/conformance.md`).
+    `docs/upstream-bugs.md`, 23).
   - A record gets javac's private component fields and its canonical constructor only when it
     declares none of the same types; dotty adds the constructor always and no fields (case 1:
     the fields are private).

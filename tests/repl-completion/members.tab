@@ -96,7 +96,7 @@ tab> x.he@@ad
   head headOption
 tab> x.ma@@p
   map mapConserve
-// JLine's typo fallback (docs/research/11-completion.md §1.1 step 5).
+// JLine's typo fallback (#69).
 tab> x.hea@@x
   [original] heax
   [others] head headOption

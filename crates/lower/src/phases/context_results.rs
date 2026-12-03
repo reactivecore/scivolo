@@ -4,14 +4,13 @@
 //! their calls the closures' arguments (dotty's `ContextFunctionResults`).
 
 use super::context_calls::{Flattened, Index, flat_call};
-use super::erased_context_results::is_erased_context_function;
-use super::function_classes::function_class_arity;
 use super::walk::subtrees;
 use crate::{Lower, Result, unsupported};
 use names::{name_kinds, nme};
 use rustc_hash::{FxHashMap, FxHashSet};
+use tasty::defn::CONTEXT_RESULT_COUNT;
 use tasty::{Kind, SymbolId, Type, TypeId};
-use typer::tpd::{TNodeId, Tree};
+use typer::tpd::{TNodeId, Tree, context_result_count};
 
 /// Flattens the methods of unit `root` whose right-hand sides are context closures of their
 /// context function result types (dotty's `annotateContextResults`), the library methods
@@ -29,7 +28,7 @@ pub fn transform(l: &mut Lower, root: TNodeId) -> Result<()> {
         if l.u.symbol(m).flags.has(tasty::tags::INLINE) {
             inline_rhss.extend(rhs);
         }
-        let count = rhs.map_or(0, |rhs| context_result_count(l, tpt, rhs));
+        let count = rhs.map_or(0, |rhs| context_result_count(l.tpd, l.u, tpt, rhs));
         if count > 0 && l.u.symbol(m).name != nme::ANON_FUN {
             counts.insert(m, (t, count));
         }
@@ -98,19 +97,7 @@ fn has_context_result(l: &mut Lower, s: SymbolId) -> bool {
     while let Type::Poly { result, .. } | Type::Method { result, .. } = *l.u.ty(t) {
         t = result;
     }
-    is_context_function(l, t)
-}
-
-/// How many context closures the right-hand side `rhs` of a method of result type tree `tpt`
-/// nests (dotty's `contextResultCount`).
-fn context_result_count(l: &mut Lower, mut tpt: TNodeId, mut rhs: TNodeId) -> usize {
-    let mut n = 0;
-    while is_context_function(l, l.tpd.tpe(tpt)) {
-        let Some(anon_def) = closure_def(l, rhs) else { break };
-        let Tree::DefDef { tpt: at, rhs: Some(ar), .. } = *l.tpd.tree(anon_def) else { break };
-        (n, tpt, rhs) = (n + 1, at, ar);
-    }
-    n
+    l.u.is_context_function_type(t)
 }
 
 /// Moves the parameters and bodies of the context closures of method definition `def` of `m`
@@ -121,8 +108,8 @@ fn integrate(l: &mut Lower, def: TNodeId, m: SymbolId) -> usize {
     };
     let mut clauses = l.tpd.clause_items(paramss).to_vec();
     let (mut anons, mut context_params) = (Vec::new(), Vec::<Vec<SymbolId>>::new());
-    while is_context_function(l, l.tpd.tpe(tpt)) {
-        let Some(anon_def) = closure_def(l, rhs) else { break };
+    while l.u.is_context_function_type(l.tpd.tpe(tpt)) {
+        let Some(anon_def) = l.tpd.closure_def(rhs) else { break };
         let Tree::DefDef { paramss: ap, tpt: at, rhs: Some(ar), .. } = *l.tpd.tree(anon_def) else {
             unreachable!("a closure's method")
         };
@@ -196,34 +183,5 @@ fn applied_into_blocks(l: &mut Lower, a: TNodeId, fun: TNodeId, args: typer::tpd
 
 /// Whether library method `s` is annotated `ContextResultCount`.
 fn is_annotated(l: &mut Lower, s: SymbolId) -> bool {
-    l.u.symbol(s).tree.is_some() && l.u.is_annotated(s, "scala.annotation.internal.ContextResultCount")
-}
-
-/// Whether `t` is a `ContextFunctionN` type, or a context function type with erased parameters.
-pub fn is_context_function(l: &mut Lower, t: TypeId) -> bool {
-    let t = l.u.dealias(t);
-    let mut base = t;
-    while let Type::Refined(parent, name, _) = *l.u.ty(base)
-        && l.u.name(name) == nme::APPLY
-    {
-        base = parent;
-    }
-    let Some((tycon, _)) = l.u.applied(base) else { return is_erased_context_function(l, t) };
-    let class = l.u.class_symbol(tycon);
-    class.and_then(|c| function_class_arity(l, c)).is_some_and(|(_, context)| context)
-}
-
-/// The method definition `t` is a closure of, in blocks without statements (dotty's
-/// `closureDef`).
-pub fn closure_def(l: &Lower, t: TNodeId) -> Option<TNodeId> {
-    let Tree::Block { stats, expr } = *l.tpd.tree(t) else { return None };
-    match l.tpd.items(stats) {
-        [] => closure_def(l, expr),
-        &[def] => {
-            let is_closure =
-                matches!(*l.tpd.tree(expr), Tree::Closure { meth, .. } if l.tpd.sym(meth) == l.tpd.sym(def));
-            is_closure.then_some(def)
-        }
-        _ => None,
-    }
+    l.u.symbol(s).tree.is_some() && l.u.is_annotated(s, CONTEXT_RESULT_COUNT)
 }

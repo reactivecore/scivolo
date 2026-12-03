@@ -31,7 +31,11 @@ impl TreePickler<'_> {
         }
         let several = "an annotated type of several annotation trees";
         let tpt = match self.tpt_annotation(annotated) {
-            Some(tree) => Some(Ok(tree)),
+            Some(tree) => {
+                self.count_tpt_use(annotated);
+                self.keyed_by_tpt |= self.keying;
+                Some(Ok(tree))
+            }
             None => self.member_annotation(parent, annot),
         };
         if tpt.is_none() && self.dropped_by_inference(annotated, parent, annot) {
@@ -112,7 +116,7 @@ impl TreePickler<'_> {
             let first = *trees.first()?;
             let several =
                 trees.iter().any(|&t| t != first) && trees.iter().any(|&t| self.has_arguments(t, class));
-            Some((!several).then_some(first))
+            Some((!several).then(|| self.nth_tpt_use(annotated, &trees).unwrap_or(first)))
         })
     }
 

@@ -125,7 +125,12 @@ pub struct Config {
     pub rewrite: bool,
     /// The dependencies sbt's Zinc reads are extracted (dotty's `runZincPhases`).
     pub zinc: bool,
+    /// How many inline calls may expand one inside another (`-Xmax-inlines`).
+    pub max_inlines: u32,
 }
+
+/// The default of `-Xmax-inlines`.
+pub const MAX_INLINES: u32 = 32;
 
 impl Default for Config {
     fn default() -> Self {
@@ -145,6 +150,7 @@ impl Default for Config {
             force_forwarders: true,
             rewrite: false,
             zinc: false,
+            max_inlines: MAX_INLINES,
         }
     }
 }

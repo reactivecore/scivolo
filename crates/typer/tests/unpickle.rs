@@ -1,21 +1,13 @@
 //! Reading the bodies of the library's inline methods: overloads selected by signature, and the
 //! bodies refused with the kind of their first construct outside the subset.
 
-use std::path::Path;
+mod snippet;
+
+use snippet::universe;
 use syntax::names::Names;
 use tasty::{Kind, SymbolId, Universe};
-use typer::dump::library_jars;
 use typer::tpd::Tpd;
 use typer::tpd::print::Printer;
-
-fn universe() -> Option<Universe> {
-    let jars = library_jars(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ref/libs"));
-    if let Some(missing) = jars.iter().find(|j| !j.exists()) {
-        assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", missing.display());
-        return None;
-    }
-    Some(Universe::open(&jars).expect("the library"))
-}
 
 /// The inline methods named `name` of class `class`, of package `pkg`.
 fn inline_defs(u: &mut Universe, pkg: &str, class: &str, name: &str) -> Vec<SymbolId> {
@@ -76,14 +68,9 @@ fn with_macros() -> Option<(Universe, usize)> {
 
 /// The library with jar `jar`, a path from the repository root, and the index of the latter.
 fn with_jar(jar: &str) -> Option<(Universe, usize)> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let mut jars = library_jars(&root.join("ref/libs"));
-    if let Some(missing) = jars.iter().find(|j| !j.exists()) {
-        assert!(std::env::var_os("CI").is_none(), "{} missing: run `just fetch-libs`", missing.display());
-        return None;
-    }
+    let mut jars = snippet::jars()?;
     let index = jars.len();
-    jars.push(root.join(jar));
+    jars.push(testprograms::repository().join(jar));
     let mut u = Universe::open(&jars).expect("the library");
     u.use_java_classfiles(&[index]).expect("the jar's class files");
     Some((u, index))

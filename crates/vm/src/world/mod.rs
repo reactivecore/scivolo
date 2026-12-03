@@ -111,6 +111,11 @@ impl World {
         self.classpath.entry_point_tops()
     }
 
+    /// Lists the top-level names of the NIR files in the directories before the library, sorted.
+    pub fn own_dir_tops(&self) -> Vec<String> {
+        self.classpath.own_dir_tops()
+    }
+
     /// The top-level names on the classpath that end in `suffix`.
     pub fn tops_ending(&mut self, suffix: &str) -> Vec<String> {
         self.classpath.tops_ending(suffix)

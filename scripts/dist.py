@@ -3,11 +3,13 @@
 
 Usage: scripts/dist.py build   build tmp/dist/scivolo-<version>-<target>/ and its .tar.gz
        scripts/dist.py check   run hello.scala through each program of a copy of it
+       scripts/dist.py licences   check the licences of the Rust crates in the programs
        scripts/dist.py path    print the directory `build` writes
 
 Layout: bin/ the programs; lib/ the C runtime, the checked-in TASTy jars, the Scala.js linker
 scala-js-ld (from fetch-scala-js-ld.sh; none on Linux arm64), lib/scala/ the library jars (from
-fetch-libs.sh), lib/aot/ the runtime archive and C stubs of native executables.
+fetch-libs.sh), lib/aot/ the runtime archive and C stubs of native executables; licenses/ the
+licence texts, licenses/crates/ those of the Rust crates in the programs.
 """
 import json
 import os
@@ -17,6 +19,8 @@ import subprocess
 import sys
 import tarfile
 from pathlib import Path
+
+import crate_licences
 
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "tmp/dist"
@@ -38,6 +42,13 @@ LIBRARY = [
 LINKER = "scala-js-ld"
 # The targets fetch-scala-js-ld.sh has a linker for.
 LINKER_TARGETS = ["macos-arm64", "macos-x86_64", "linux-x86_64"]
+# The Rust target per target of the distribution.
+TRIPLES = {
+    "macos-arm64": "aarch64-apple-darwin",
+    "macos-x86_64": "x86_64-apple-darwin",
+    "linux-x86_64": "x86_64-unknown-linux-gnu",
+    "linux-arm64": "aarch64-unknown-linux-gnu",
+}
 HELLO = "hello"
 EXPECTED = "Hello, world!\n"
 TIMEOUT = 30  # seconds per compile or run, as the test programs
@@ -72,7 +83,22 @@ def build_programs():
     sys.exit("dist: no build script output of scivolo-snrt")
 
 
+def crates(of):
+    """The Rust crates in the programs for target `of`; exits if one may not be distributed."""
+    found = crate_licences.linked(crate_licences.metadata(TRIPLES[of]), PROGRAMS)
+    bad = crate_licences.problems(found)
+    if bad:
+        sys.exit("\n".join(f"licences: {of}: {p}" for p in bad))
+    return found
+
+
+def licences():
+    for of in TRIPLES:
+        print(f"licences: {of}: {len(crates(of))} crates ok")
+
+
 def build():
+    linked = crates(target())
     snrt = build_programs()
     subprocess.run([ROOT / "scripts/fetch-libs.sh"], check=True)
     DIST.mkdir(parents=True, exist_ok=True)
@@ -98,7 +124,8 @@ def build():
         shutil.copy2(ROOT / "ref/libs" / jar, lib / "scala")
     for doc in DOCS:
         shutil.copy2(ROOT / doc, out)
-    shutil.copytree(ROOT / "licenses", out / "licenses")
+    shutil.copytree(ROOT / "licenses", out / "licenses", ignore=shutil.ignore_patterns("spdx"))
+    crate_licences.ship(linked, out / "licenses/crates")
     shutil.copy2(ROOT / "native/LICENSE-scala-native.md", out / "licenses/scala-native.md")
     archive = DIST / f"{name()}.tar.gz"
     with tarfile.open(archive, "w:gz") as tar:
@@ -162,4 +189,4 @@ def check():
 
 
 if __name__ == "__main__":
-    {"build": build, "check": check, "path": lambda: print(DIST / name())}[sys.argv[1]]()
+    {"build": build, "check": check, "licences": licences, "path": lambda: print(DIST / name())}[sys.argv[1]]()

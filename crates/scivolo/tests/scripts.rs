@@ -124,6 +124,11 @@ fn the_frontend_mode_chooses_the_compiler() {
     let r = scivolo_with(&dir, &["-nowarn"], "warn.scala", "");
     assert_eq!((r.stdout.as_str(), r.stderr.as_str(), cli_calls(&dir)), ("1\n", "", 3));
 
+    for option in ["-deprecation", "-feature"] {
+        let r = scivolo_with(&dir, &[option], "good.scala", "");
+        assert_eq!((r.stdout.as_str(), r.stderr.as_str(), cli_calls(&dir)), ("hi\n", "", 3), "{option}");
+    }
+
     let r = scivolo_with(&dir, &["-Werror"], "warn.scala", "strict");
     assert!(r.stderr.ends_with("the own frontend refuses it (option `-Werror`)\n"), "{}", r.stderr);
     assert_eq!((r.stdout.as_str(), cli_calls(&dir)), ("", 3));
@@ -141,9 +146,16 @@ fn the_frontend_mode_chooses_the_compiler() {
     assert_eq!((r.stdout.as_str(), cli_calls(&dir)), (HELLO, 5));
 
     let r = scivolo_with(&dir, &["-Wfoo"], "good.scala", "");
-    assert!(r.stderr.ends_with("good.scala: falling back to scala-cli (option `-Wfoo`)\n"), "{}", r.stderr);
+    assert_eq!((r.stdout.as_str(), cli_calls(&dir)), ("hi\n", 5), "{}", r.stderr);
+
+    let r = scivolo_with(&dir, &["-Xprint:typer"], "good.scala", "");
+    assert!(
+        r.stderr.ends_with("good.scala: falling back to scala-cli (option `-Xprint:typer`)\n"),
+        "{}",
+        r.stderr
+    );
     assert_eq!((r.stdout.as_str(), cli_calls(&dir)), (HELLO, 6));
-    assert!(std::fs::read_to_string(dir.join("log")).unwrap().contains("--scalac-option -Wfoo"));
+    assert!(std::fs::read_to_string(dir.join("log")).unwrap().contains("--scalac-option -Xprint:typer"));
 
     let r = scivolo_with(&dir, &["-Xfatal-warnings"], "good.scala", "");
     assert!(!r.out.status.success());
@@ -205,5 +217,72 @@ fn shutdown_hooks_run_after_main() {
     let r = scivolo(&dir, "hook.scala", "strict");
     assert!(r.out.status.success(), "{}", r.stderr);
     assert_eq!(r.stdout, "main\nhook\n");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn an_endless_wait_ends_the_run_as_a_deadlock() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    if !typer::dump::library_jars(&root.join("ref/libs"))[0].exists() && std::env::var_os("CI").is_none() {
+        eprintln!("skipped: the library jars are not in ref/libs");
+        return;
+    }
+    let dir = scratch("deadlock");
+    let text = "object hang:
+  def main(args: Array[String]): Unit =
+    val lock = new Object
+    println(\"waiting\")
+    try lock.synchronized(lock.wait())
+    catch case e: Throwable => println(\"caught \" + e)
+    finally println(\"finally\")
+    println(\"after\")
+";
+    std::fs::write(dir.join("hang.scala"), text).unwrap();
+    let r = scivolo(&dir, "hang.scala", "strict");
+    assert_eq!((r.stdout.as_str(), r.out.status.code()), ("waiting\n", Some(1)), "{}", r.stderr);
+    assert!(r.stderr.ends_with("scivolo: deadlock: every thread waits forever\n"), "{}", r.stderr);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_static_call_javalib_lacks_is_refused_before_main() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    if !typer::dump::library_jars(&root.join("ref/libs"))[0].exists() && std::env::var_os("CI").is_none() {
+        eprintln!("skipped: the library jars are not in ref/libs");
+        return;
+    }
+    let dir = scratch("missing-member");
+    let text =
+        "@main def r03(): Unit =\n  println(\"before\")\n  println(Character.getNumericValue('\u{2167}'))\n";
+    std::fs::write(dir.join("r03.scala"), text).unwrap();
+    let r = scivolo(&dir, "r03.scala", "strict");
+    assert!(!r.out.status.success());
+    assert_eq!(r.stdout, "");
+    assert!(r.stderr.contains("getNumericValue"), "{}", r.stderr);
+
+    let untaken = "import scala.scalanative.meta.LinktimeInfo
+@main def windows(): Unit =
+  if LinktimeInfo.isWindows then println(Character.getNumericValue('x'))
+  println(\"ok\")
+";
+    std::fs::write(dir.join("windows.scala"), untaken).unwrap();
+    let r = scivolo(&dir, "windows.scala", "strict");
+    assert_eq!(r.stdout, "ok\n", "{}", r.stderr);
+
+    let order = "import scala.annotation.static
+class A
+object A:
+  @static val a = { println(\"A\"); 1 }
+class B
+object B:
+  @static val b = { println(\"B\"); 2 }
+object order:
+  def main(args: Array[String]): Unit =
+    println(\"start\")
+    println(B.b + A.a)
+";
+    std::fs::write(dir.join("order.scala"), order).unwrap();
+    let r = scivolo(&dir, "order.scala", "strict");
+    assert_eq!(r.stdout, "A\nB\nstart\n3\n", "{}", r.stderr);
     std::fs::remove_dir_all(&dir).unwrap();
 }

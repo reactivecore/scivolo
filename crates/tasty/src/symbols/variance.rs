@@ -44,7 +44,8 @@ impl Universe {
 
     /// The variances of the type parameters of type constructor `t`: an abstract or opaque
     /// type's own, an alias's where one of its parameters carries `+` or `-`, those of the
-    /// occurrences in an alias's type lambda without them (dotty's `paramVarianceSign`, bivariant
+    /// occurrences in an alias's type lambda without them, in the upper bound of that lambda
+    /// approximated through a prefix that is not a path (dotty's `paramVarianceSign`, bivariant
     /// as +1), else those of its class (dotty's `boundsFromParams`).
     pub fn constructor_variances(&mut self, t: TypeId) -> Vec<i8> {
         if let Some(s) = self.referenced(t)
@@ -55,6 +56,7 @@ impl Universe {
             if own.iter().any(|&v| v != 0) {
                 return own;
             }
+            let alias = self.approximated_alias_upper(t, s).unwrap_or(alias);
             if let Some(found) = self.lambda_variance_flags(alias, &[]) {
                 return found.into_iter().map(|f| [0, 1, -1, 1][f as usize]).collect();
             }

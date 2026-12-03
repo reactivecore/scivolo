@@ -1,5 +1,5 @@
 //! A typer for Scala 3 scripts: a port of dotty's typing algorithms for the scripting subset,
-//! over `syntax` trees, with symbols and types in `tasty::Universe` (docs/research/09-typer.md).
+//! over `syntax` trees, with symbols and types in `tasty::Universe`.
 #![allow(non_upper_case_globals)]
 
 mod case_members;

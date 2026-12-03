@@ -46,7 +46,7 @@ impl Vm {
     pub fn refuse_endless_wait(&self, deadline: Option<Duration>) -> Flow<()> {
         match deadline {
             Some(_) => Ok(()),
-            None => Err(VmError::Unsupported("deadlock: every thread waits forever".into()).into()),
+            None => Err(VmError::Deadlock.into()),
         }
     }
 

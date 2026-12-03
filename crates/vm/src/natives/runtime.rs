@@ -106,3 +106,33 @@ fn class_for_name(vm: &mut Vm, args: &[u64]) -> Flow {
     let cls = vm.link(g)?;
     Ok(vm.class(cls).rtti as u64)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::classpath::Classpath;
+    use crate::classpath::tests::library_jars;
+    use crate::member_table::{Table, build};
+
+    /// The methods of library classes `method` replaces, one `top-level signature` per line.
+    const OVERRIDDEN: &str = include_str!("overridden.txt");
+
+    #[test]
+    fn overridden_methods_are_in_the_library() {
+        let Some(jars) = library_jars() else { return };
+        let mut library = Classpath::open(&jars).unwrap();
+        let mut found = Vec::new();
+        for top in library.tops_ending("") {
+            let (data, _) = library.find(&top).expect("a listed file");
+            let Some(table) = build(&data, &top) else { continue };
+            let table = Table(Box::leak(table.into_boxed_slice()));
+            let overridden = table.members().filter(|(sig, ..)| method(&top, sig).is_some());
+            found.extend(overridden.map(|(sig, ..)| format!("{top} {sig}")));
+        }
+        found.sort();
+
+        let listed: Vec<&str> = OVERRIDDEN.lines().collect();
+
+        assert_eq!(found, listed, "library methods the VM replaces and natives/overridden.txt");
+    }
+}

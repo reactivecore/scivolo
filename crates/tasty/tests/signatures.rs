@@ -4,23 +4,11 @@
 
 use std::collections::HashSet;
 use std::io::Read;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use tasty::{Kind, SymbolId, Universe};
+use testprograms::{JAVALIB_TASTY, SCALA_LIBRARY, library};
 
 type Zip = zip::ZipArchive<std::fs::File>;
-
-/// The jars named `names`, from `ref/libs` or the checked-in `libs`, if all are there.
-fn jars(names: &[&str]) -> Option<Vec<PathBuf>> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let find = |n: &&str| ["ref/libs", "libs"].iter().map(|d| root.join(d).join(n)).find(|j| j.exists());
-    let jars: Option<Vec<PathBuf>> = names.iter().map(find).collect();
-    if jars.is_none() {
-        assert!(std::env::var_os("CI").is_none(), "a jar of {names:?} is missing: run `just fetch-libs`");
-    }
-    jars
-}
-
-const JAVALIB_TASTY: &str = "javalib-tasty-0.5.13.jar";
 
 fn open_zip(path: &Path) -> Zip {
     zip::ZipArchive::new(std::fs::File::open(path).unwrap()).unwrap()
@@ -134,9 +122,8 @@ impl Stats {
 
 #[test]
 fn signatures_match_scalalib_nir() {
-    let Some(jars) = jars(&["scala-library-3.9.0.jar", "scalalib_native0.5_3-3.9.0%2B0.5.13.jar"]) else {
-        return;
-    };
+    let names = [SCALA_LIBRARY, "scalalib_native0.5_3-3.9.0%2B0.5.13.jar"];
+    let Some(jars) = library(&names) else { return };
     let mut u = Universe::open(&jars[..1]).unwrap();
     let root = u.root();
     let classes = classes_in(&mut u, root);
@@ -149,13 +136,13 @@ fn signatures_match_scalalib_nir() {
 fn signatures_match_javalib_nir() {
     let names = [
         "javalib_native0.5_3-0.5.13.jar",
-        "scala-library-3.9.0.jar",
+        SCALA_LIBRARY,
         JAVALIB_TASTY,
         "nativelib_native0.5_3-0.5.13.jar",
         "clib_native0.5_3-0.5.13.jar",
         "posixlib_native0.5_3-0.5.13.jar",
     ];
-    let Some(jars) = jars(&names) else { return };
+    let Some(jars) = library(&names) else { return };
     let mut u = Universe::open(&jars[1..]).unwrap();
     let java = u.package("java").unwrap();
     let classes = classes_in(&mut u, java);

@@ -6,7 +6,7 @@ Status: accepted · Date: 2026-10-12
 dotty's erasure types a value class's value as `ErasedValueType(V, U)` and its box as `V`, both
 on the trees. The lowering keeps unerased types on trees and computes erasures on demand
 (`erased_type`); a type of the box (`Type::Boxed(V)`) would have to survive every phase that
-moves or retypes trees and every `match` on `Type`. Research: [13](../research/13-value-classes.md).
+moves or retypes trees and every `match` on `Type`.
 
 ## Decision
 - `Erased::Value(V, U)` stands for `ErasedValueType`; only `erase_value` makes it, `erase` stays

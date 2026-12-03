@@ -1,6 +1,6 @@
 # ADR 0023 — Macros with intrinsic expansions until phase 4
 
-Status: accepted · Date: 2026-10-14
+Status: accepted · Date: 2026-10-14 · Phase 4, macros in the VM, is done (ADR 0029)
 
 ## Context
 Scripts call library macros the own frontend cannot run before phase 4 (macros in the VM). Some
@@ -17,8 +17,8 @@ at that phase.
   `f` in the lowering's `interpolators` phase.
 - What dotc reports as an error, and what needs an implicit search after the typer (`f`'s
   views), is refused, so the script falls back to scala-cli, which reports the error.
-- Every other macro (Scala 3 splices, Scala 2 macros dotc rejects) stays refused ("inline call
-  not expanded") until phase 4.
+- Every other macro (Scala 3 splices, Scala 2 macros dotc rejects) stayed refused ("inline call
+  not expanded") until phase 4; Scala 3 splices now run as ADR 0029 decides.
 
 ## Consequences
 - `f` interpolations with argument types the conversions take lower without a JVM;

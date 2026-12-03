@@ -1,4 +1,4 @@
-//! The lowering's NIR against Scala Native's for the same sources (research 10 §5): the same
+//! The lowering's NIR against Scala Native's for the same sources (ADR 0010): the same
 //! files, each with the same classes and fields in order, the same methods in any order, with the
 //! same instructions and positions and the same local names, scopes and variable slots in any
 //! order.

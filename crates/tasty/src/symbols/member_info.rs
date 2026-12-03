@@ -31,7 +31,10 @@ impl Universe {
                 {
                     return refined;
                 }
-                seen
+                match self.symbol(m).kind {
+                    Kind::Type => self.alias_info_seen_from_unstable(seen, prefix),
+                    _ => seen,
+                }
             }
             _ => info,
         }
