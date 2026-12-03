@@ -7,9 +7,11 @@ use super::super::Typer;
 use super::override_kinds::located;
 use super::result_types::is_checked_term;
 use super::{OverrideChecks, overridable};
+use crate::pickle::super_param_aliases;
+use crate::tpd::Template;
 use syntax::ast::Span;
 use syntax::config::{Migration, Severity};
-use tasty::tags::{MUTABLE, PARAMsetter, TRACKED};
+use tasty::tags::{MUTABLE, PARAMalias, PARAMsetter, TRACKED};
 use tasty::{Kind, SymbolId};
 
 impl OverrideChecks {
@@ -67,8 +69,8 @@ fn is_inherited_accessor(t: &mut Typer<'_>, member: SymbolId, other: SymbolId) -
 }
 
 /// The parameter accessor of the superclass of `sym`'s class that `sym` forwards to: the
-/// non-private one of the same name, or that of a private one's superclass (dotty's
-/// `ParamForwarding.inheritedAccessor`, a private accessor taken as an alias of its superclass's).
+/// non-private one of the same name, or, for a private one flagged `PARAMalias`, the one it
+/// forwards to (dotty's `ParamForwarding.inheritedAccessor`).
 fn inherited_accessor(t: &mut Typer<'_>, sym: SymbolId) -> Option<SymbolId> {
     let owner = t.u.symbol(sym).owner?;
     let first = t.u.parents(owner).first().copied()?;
@@ -77,9 +79,23 @@ fn inherited_accessor(t: &mut Typer<'_>, sym: SymbolId) -> Option<SymbolId> {
     let decls = t.u.decls_named(superclass, &name);
     let accessor = |t: &Typer<'_>, c| is_param_accessor(t, c) && !t.u.symbol(c).flags.has(MUTABLE);
     let candidate = decls.into_iter().find(|&c| accessor(t, c))?;
+    let flags = t.u.symbol(candidate).flags;
     match t.u.symbol(candidate).is_private() {
         false => Some(candidate),
-        true => inherited_accessor(t, candidate),
+        true if flags.has(PARAMalias) || t.super_param_aliases.contains(&candidate) => {
+            inherited_accessor(t, candidate)
+        }
+        true => None,
+    }
+}
+
+impl Typer<'_> {
+    /// Records the private parameter accessors class template `template` passes on to the
+    /// superclass parameters of the same name, as `x` in `class C(x: Int) extends A(x)` (dotty's
+    /// `forwardParamAccessors`, which flags them `SuperParamAlias`).
+    pub fn record_super_param_aliases(&mut self, template: &Template) {
+        let aliases = super_param_aliases(self.u, &self.tpd, template);
+        self.super_param_aliases.extend(aliases.into_iter().map(|(_, alias)| alias));
     }
 }
 
