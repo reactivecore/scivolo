@@ -122,12 +122,11 @@ impl Typer<'_> {
         if !self.is_checkable(found, test) || self.u.derives_from(found, test) {
             return true;
         }
-        let test_sym = self.u.symbol(test);
-        let (test_final, test_trait) = (test_sym.is_final(), self.u.is_trait(test));
+        let (test_final, test_trait) = (self.is_class_final_as_in_jdk(test), self.u.is_trait(test));
         let unrelated = !self.u.derives_from(test, found)
             && !self.u.derives_from(unboxed, found)
             && (test_final || !test_trait && !self.u.is_trait(found));
-        !self.u.symbol(found).is_final() && !unrelated
+        !self.is_class_final_as_in_jdk(found) && !unrelated
     }
 
     /// Whether the classes `found` and `test` allow a check that a test always fails (dotty's

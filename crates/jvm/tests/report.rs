@@ -203,6 +203,20 @@ fn reports_typed_cases_earlier_cases_cover() {
     );
 }
 
+/// A type test of a JDK enum, final in its class file but not in javalib, for an unrelated trait
+/// is an unreachable-case error.
+#[test]
+fn reports_type_tests_of_final_jdk_enums_for_unrelated_traits() {
+    let test = "trait U\nobject J:\n  \
+                def q(x: java.util.concurrent.TimeUnit) = x match { case _: U => 1; case _ => 0 }\n";
+    let (run, records, _, _) = report("jdk-enum", &[], &[("J.scala", test)]);
+    assert!(!run.status.success());
+    let problems: Vec<[&str; 4]> = (records.iter().filter(|r| r[0] == "problem"))
+        .map(|r| [r[1].as_str(), r[3].as_str(), r[4].as_str(), r[7].as_str()])
+        .collect();
+    assert_eq!(problems, [["error", "3", "59", "E030"]], "{records:?}");
+}
+
 #[test]
 fn reports_syntax_errors_in_their_file_and_errors_of_later_typings() {
     let first = "object First:\n  val n: Int = 1\n";

@@ -3,10 +3,12 @@
 //   compiler/src/dotty/tools/dotc/typer/Checking.scala
 //! Enums extending `java.lang.Enum`: its constructor called without the name and ordinal the
 //! lowering passes (dotty's `JavaEnumClass` with its primary constructor's parameters removed),
-//! and the definitions dotty rejects refused; enum classes with their own `ordinal`.
+//! and the definitions dotty rejects refused; enum classes with their own `ordinal`; JDK enums
+//! final as their class files.
 
 use super::Typer;
 use crate::tpd::{TNodeId, Tree as T};
+use classfile::ACC_FINAL;
 use names::nme;
 use syntax::ast::{Span, TName};
 use tasty::SymbolId;
@@ -20,6 +22,13 @@ impl Typer<'_> {
     /// Whether class `c` derives from `java.lang.Enum`.
     pub fn derives_from_java_enum(&mut self, c: SymbolId) -> bool {
         self.u.linearization(c).into_iter().any(|b| self.is_java_enum_class(b))
+    }
+
+    /// Determines whether class `c` is final as dotty sees it: flagged final, or a library class
+    /// whose JDK class file is final, as the JDK's enum `TimeUnit`, an `abstract class` in
+    /// javalib.
+    pub fn is_class_final_as_in_jdk(&mut self, c: SymbolId) -> bool {
+        self.u.symbol(c).is_final() || self.u.jdk_class_of(c).is_some_and(|info| info.access & ACC_FINAL != 0)
     }
 
     /// `new java.lang.Enum[E]()` for parent type tree `parent` at `span`.
