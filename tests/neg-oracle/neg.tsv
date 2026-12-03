@@ -1677,7 +1677,7 @@ singletonInterval.scala	refused	the typer does not support adaptation
 singletonOrs.scala	refused	the typer does not support adaptation dotty may make
 singletons.scala	missing errors	singletons.scala:2 singletons.scala:4
 sip54.scala	refused	the typer does not support ambiguous reference
-ski.scala	passed
+ski.scala	passed	
 skolemize.scala	refused	the typer does not support adaptation
 source-import-3-1-migration.scala	passed	
 source-import.scala	passed	
