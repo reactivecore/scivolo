@@ -37,7 +37,6 @@ i13435.scala	#618 bounds
 i13848.scala	#621 @experimental, @preview
 i13946	#110 warnings as errors
 i15474b.scala	#110 warnings as errors
-i16092.scala	#611 override
 i16407.scala	#617 paths and references
 i16876	#110 warnings as errors
 i17021.ext-java	#619 access
@@ -71,14 +70,12 @@ java-trait-access	#619 access
 java-wrong-bounds	#618 bounds
 localReaches.scala	#45 capture checking
 mixed_cc	#45 capture checking
-parent-refinement-access.scala	#611 override
 preview-message.scala	#621 @experimental, @preview
 preview-non-viral	#621 @experimental, @preview
 previewOverride.scala	#621 @experimental, @preview
 publicInBinary.scala	#622 annotations, limits
 safe-setting.scala	#621 @experimental, @preview
 static-implements.scala	#622 annotations, limits
-t12494.scala	#611 override
 tuple-isMappedBy-2.scala	#618 bounds
 tuple-oob1.scala	#623 macros, staging, tuples
 unroll-clash.scala	#613 name clash after erasure

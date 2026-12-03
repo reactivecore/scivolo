@@ -340,7 +340,7 @@ fn implementations_with_other_clauses_access_or_java_parameters() {
             ),
             (
                 "trait A { def f: Int }\nclass P { protected def f: Int = 1 }\nclass B extends P with A\n",
-                "override with weaker access",
+                "has weaker access privileges; it should be public",
             ),
             (
                 "class C extends Comparable[Any] { def compareTo(o: Object): Int = 7 }\n",
@@ -375,6 +375,60 @@ class A(val x: String) extends Cmp[A] { def < (that: A) = this.x < that.x }\n",
     1
   }
 }\n",
+        ],
+    );
+}
+
+#[test]
+fn overrides_with_weaker_access_or_of_val_parameters() {
+    let weaker = "has weaker access privileges; it should be";
+    let protected = "it should be at least protected";
+    check(
+        &[
+            (
+                "class A { protected def f: Int = 1 }\nabstract class B extends A { override def f: Int }\n",
+                weaker,
+            ),
+            (
+                "trait Y { override def clone(): AnyRef }\n",
+                "is abstract,\nand is therefore overridden by concrete",
+            ),
+            (
+                "object X {
+  def m: Int = {
+    trait C { protected[C] def f: Int }
+    object C { class C2 extends C { protected[C] def f: Int = 42 } }
+    1
+  }
+}\n",
+                protected,
+            ),
+            (
+                "import scala.language.experimental.modularity
+import scala.language.future
+trait Gen:
+  private[Gen] val x: Any = ()
+trait Year2 extends (Gen { val x: Int })\n",
+                weaker,
+            ),
+            (
+                "import scala.language.future
+class A(val x: Int)
+class E extends A(1) { override val x = 2 }\n",
+                "cannot override val parameter value x in class A",
+            ),
+        ],
+        &[
+            "object X {
+  trait C { protected[C] def f: Int }
+  object C { class C2 extends C { protected[C] def f: Int = 42 } }
+}\n",
+            "import scala.language.future
+class A(val x: Int)
+class B(override val x: Int) extends A(x)
+class C(x: Int) extends A(x)
+class D(override val x: Int) extends C(x)
+class F(override val x: Int) extends A(0)\n",
         ],
     );
 }

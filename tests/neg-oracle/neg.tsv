@@ -616,7 +616,7 @@ i16035a.scala	refused	the typer does not support adaptation
 i1605.scala	passed	
 i16072.scala	passed	
 i16092-members-only.scala	refused	the typer does not support adaptation
-i16092.scala	accepted	
+i16092.scala	passed	
 i16095.scala	refused	the typer does not support application of a non-method
 i16130.scala	refused	the typer does not support missing argument
 i16146.scala	refused	the typer does not support adaptation
@@ -1056,7 +1056,7 @@ i4196.scala	passed
 i4247.scala	accepted	
 i4247b.scala	accepted	
 i4272.scala	refused	the typer does not support adaptation
-i4339.scala	refused	the typer does not support function parameter without a type
+i4339.scala	refused	the typer does not support adaptation dotty may make
 i4368.scala	refused	the typer does not support projection of a type alias referring to its owner
 i4369a.scala	passed	
 i4369b.scala	passed	
@@ -1281,7 +1281,7 @@ i7972.scala	passed
 i7977.scala	refused	the typer does not support summonFrom pattern
 i7980.scala	refused	the typer does not support adaptation
 i8002.scala	passed	
-i8005.scala	refused	the typer does not support override with weaker access
+i8005.scala	missing errors	i8005.scala:8
 i8012.scala	refused	the typer does not support concrete class with an unimplemented member
 i803.scala	refused	the typer does not support adaptation
 i8032.scala	refused	the typer does not support ambiguous implicit conversions
@@ -1578,7 +1578,7 @@ overrideFinalImplicit.scala	passed
 overrides.scala	refused	the typer does not support non-lazy value overriding a lazy value
 package-export	refused	the typer does not support export prefix that is not a stable path to a value
 package-implicit	refused	the typer does not support member not found
-parent-refinement-access.scala	accepted	
+parent-refinement-access.scala	passed	
 parent-refinement.scala	refused	the typer does not support concrete class with an unimplemented member
 parser-stability-1.scala	missing errors	parser-stability-1.scala:2
 parser-stability-10.scala	missing errors	parser-stability-10.scala:12 parser-stability-10.scala:3 parser-stability-10.scala:4 parser-stability-10.scala:6 parser-stability-10.scala:6 parser-stability-10
@@ -1709,7 +1709,7 @@ t10035.scala	refused	the typer does not support this in the arguments of a self-
 t11437.scala	passed	
 t11900.scala	passed	
 t12290	refused	t12290/SCALA_ONLY_Invalid1.java: the Java parser does not support a text block without a line break after `"""`
-t12494.scala	accepted	
+t12494.scala	passed	
 t12715.scala	refused	the lowering does not support a super call in a parent trait that binds to a value
 t12715b.scala	refused	the lowering does not support a super call in a parent trait that binds to a value
 t1292.scala	passed	

@@ -21,6 +21,7 @@ mod private_overrides;
 mod result_conformance;
 mod result_types;
 mod type_overrides;
+mod val_params;
 
 use super::Typer;
 use syntax::ast::Span;
@@ -35,9 +36,10 @@ const UNCHECKED_OVERRIDE: &str = "scala.annotation.unchecked.uncheckedOverride";
 /// `Checking.checkNoDoubleDeclaration` and `RefChecks.checkNoPrivateOverrides`): reports two
 /// methods that match, a private member matching an inherited one, a class or opaque type alias
 /// overridden, a member overriding a final one, by accident or differing in being an extension
-/// method or in its `@experimental`, `@publicInBinary` or `@preview` mark, and inherited members
-/// in conflict or with incompatible types as dotty does; and refuses the class at its span when two of its methods clash otherwise, a member overrides
-/// another it may not or without `override` or with weaker access or an incompatible type, an
+/// method or in its `@experimental`, `@publicInBinary` or `@preview` mark, with weaker access or
+/// a `val` parameter, and inherited members in conflict or with incompatible types as dotty does;
+/// and refuses the class at its span when two of its methods clash otherwise, a member overrides
+/// another it may not or without `override` or with an incompatible type, an
 /// `override` member overrides nothing, it inherits conflicting members, or it is concrete with
 /// an abstract member left unimplemented. A class with a macro annotation keeps its
 /// last check until the annotations expanded.
@@ -96,11 +98,12 @@ impl OverrideChecks {
         }
         let inherited_errors = self.inherited_overrides(t);
         if self.weaker_access(t, &own) {
-            return t.unsupported_at(self.span, "override with weaker access");
+            return;
         }
         if !t.diags.has_errors() && self.incompatible_type(t, &own) {
             return t.unsupported_at(self.span, "override with an incompatible type");
         }
+        self.val_parameter_overrides(t, &own);
         if self.overrides_nothing(t) {
             return t.unsupported_at(self.span, "member overriding nothing");
         }
