@@ -89,24 +89,22 @@ fn superclass_accessor(t: &mut Typer<'_>, class: SymbolId, name: &str) -> Option
         t.syms.super_param_aliases.iter().find(alias).copied()
     };
     let candidate = named.or_else(unentered)?;
-    let flags = t.u.symbol(candidate).flags;
+    let alias =
+        t.u.symbol(candidate).flags.has(PARAMalias) || t.syms.super_param_aliases.contains(&candidate);
     match t.u.symbol(candidate).is_private() {
         false => Some(candidate),
-        true if flags.has(PARAMalias) => superclass_accessor(t, superclass, name),
+        true if alias => superclass_accessor(t, superclass, name),
         true => None,
     }
 }
 
 impl Typer<'_> {
-    /// Flags `PARAMalias` the private parameter accessors class template `template` passes on to
-    /// the superclass parameters of the same name, as `x` in `class C(x: Int) extends A(x)`
-    /// (dotty's `forwardParamAccessors`, which flags them `SuperParamAlias`).
+    /// Records the private parameter accessors class template `template` passes on to the
+    /// superclass parameters of the same name, as `x` in `class C(x: Int) extends A(x)` (dotty's
+    /// `forwardParamAccessors`, which flags them `SuperParamAlias`).
     pub fn record_super_param_aliases(&mut self, template: &Template) {
-        for (_, alias) in super_param_aliases(self.u, &self.tpd, template) {
-            let flags = self.u.symbol(alias).flags.with(PARAMalias);
-            self.u.set_flags(alias, flags);
-            self.syms.super_param_aliases.insert(alias);
-        }
+        let aliases = super_param_aliases(self.u, &self.tpd, template);
+        self.syms.super_param_aliases.extend(aliases.into_iter().map(|(_, alias)| alias));
     }
 }
 
