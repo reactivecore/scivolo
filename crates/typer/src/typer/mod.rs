@@ -157,6 +157,7 @@ mod mismatch_args;
 mod mismatch_context;
 mod mismatch_text;
 mod mismatch_views;
+mod missing_types;
 mod named_args;
 mod named_tuple_from;
 mod named_tuple_patterns;

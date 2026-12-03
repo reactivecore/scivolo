@@ -36,7 +36,6 @@ i13435.scala	#618 bounds
 i13848.scala	#621 @experimental, @preview
 i13946	#110 warnings as errors
 i15474b.scala	#110 warnings as errors
-i16407.scala	#617 paths and references
 i16876	#110 warnings as errors
 i17021.ext-java	#619 access
 i17132.min.scala	#567 dotty's limits
@@ -54,9 +53,7 @@ i25644.scala	#45 capture checking
 i4247.scala	#618 bounds
 i4247b.scala	#618 bounds
 i4385.scala	#567 dotty's limits
-i5278.scala	#617 paths and references
 i6205.scala	#618 bounds
-i6501.scala	#617 paths and references
 i8194.scala	#619 access
 i8900-promote.scala	#618 bounds
 impl-conv	#110 warnings as errors
