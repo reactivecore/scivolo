@@ -7,11 +7,11 @@ known refusals, for each application. Bugs of dotty, Scala Native and Scala.js a
 | Part | Compared with |
 |---|---|
 | [Frontend](#frontend), shared by all applications | dotty's trees, errors and tests |
-| [`scivolo`](#scivolo-interpreter) | Scala Native's unit tests, dotty's `tests/run`, scala/scala's JUnit tests |
-| [`scivolo-aot`](#scivolo-aot-native-executables) | the test programs' expected output |
-| [`scivolo-jvm`](#scivolo-jvm-class-files) | dotty's tests, class files, library and compiler |
-| [`scivolo-js`](#scivolo-js-javascript) | dotty's Scala.js IR, Scala.js's test suite |
-| [`scivolo-web`](#scivolo-web-the-browser) | the REPL transcripts |
+| [Interpreter](#interpreter) (`scivolo`) | Scala Native's unit tests, dotty's `tests/run`, scala/scala's JUnit tests |
+| [Native-Compiler](#native-compiler) (`scivolo-aot`) | the test programs' expected output |
+| [JVM-Compiler](#jvm-compiler) (`scivolo-jvm`) | dotty's tests, class files, library and compiler |
+| [JS-Compiler](#js-compiler) (`scivolo-js`) | dotty's Scala.js IR, Scala.js's test suite |
+| [Web Browser](#web-browser) (`scivolo-web`) | the REPL transcripts |
 | [Libraries from source](#libraries-from-source) | Scala Native's and scala-cli's NIR and TASTy |
 
 The reference versions are Scala 3.9.0, Scala Native 0.5.13, Scala.js 1.23.0 and JDK 21. The cases
@@ -194,7 +194,7 @@ A refused program is an error that names the construct.
   - a quote in a file that writes a capture set, an annotation, a function type or a by-name type,
     and a quote that refers to a member whose type has a `retains` annotation (`List(1).view`).
 
-## scivolo: interpreter
+## Interpreter
 
 ### Scala Native's unit tests
 
@@ -332,7 +332,7 @@ REPL commands:
 - `:imports` shows an inherited member of an imported object under its defining class, and a
   selector's bound as written.
 
-## scivolo-aot: native executables
+## Native-Compiler
 
 `just aot-src-all` builds each of `tests/programs` from source, runs it and compares its output with
 the `.check` file. Rows: [aot-src-all.tsv](../tests/conformance/aot-src-all.tsv).
@@ -349,7 +349,7 @@ The other 12 have an issue or a reason in the baseline:
 - threads: executables are single-threaded (ADR 0028);
 - resource files, which are not on the classpath of a source build.
 
-## scivolo-jvm: class files
+## JVM-Compiler
 
 `scivolo-jvm` writes class version 61 (Java 17) with stack map frames. Class files have the meaning
 of dotty's and are not byte-identical; scala-cli compiles against the jars it writes.
@@ -514,7 +514,7 @@ specialized classes. Results and differences of the bootstrap:
   platform (`System.getProperty`, `scala.util.Properties`, runtime class names) sees Scala Native's.
   The symbols and types it reflects on are the JVM's.
 
-## scivolo-js: JavaScript
+## JS-Compiler
 
 `scivolo-js` (ADR 0129) writes the Scala.js IR (1.22) of dotty `-scalajs`, with class files and
 TASTy.
@@ -564,7 +564,7 @@ Rows of `programs-js` (fast mode): [programs-js.tsv](../tests/conformance/progra
 - **Linker:** the distribution for Linux arm64 has no `scala-js-ld`. `--link` refuses to overwrite a
   file that is not of its last link (`.scala-js-ld.files`).
 
-## scivolo-web: the browser
+## Web Browser
 
 `just web-test` runs the REPL transcripts of `tests/repl` in the browser's module under node, then
 checks the time limit, refusals, completion, highlighting and single-file runs. The frontend and the
