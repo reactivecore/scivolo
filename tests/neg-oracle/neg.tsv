@@ -5,7 +5,7 @@
 12249.scala	refused	the typer does not support constructor proxy
 12261.scala	passed	
 12549.scala	refused	the typer does not support no implicit argument
-14034.scala	accepted	
+14034.scala	passed	
 16463.scala	refused	the typer does not support match type that may reduce
 17077.scala	refused	the typer does not support extractor result type
 17211.scala	refused	the typer does not support constValue of a type that is not constant
@@ -239,34 +239,34 @@ errorTypes.scala	passed
 errpos.scala	passed	
 escapingRefs.scala	refused	the typer does not support adaptation dotty may make
 existentials.scala	passed	
-expeimental-flag.scala	accepted	
+expeimental-flag.scala	passed	
 experimental-2.scala	refused	the typer does not support alias of a language import
-experimental-imports.scala	accepted	
-experimental-message-experimental-flag	accepted	
-experimental-message.scala	accepted	
-experimental-nested-imports-2.scala	accepted	
-experimental-nested-imports-3.scala	accepted	
-experimental-nested-imports.scala	accepted	
-experimental.scala	accepted	
-experimentalAnnot.scala	accepted	
-experimentalCaseClass.scala	accepted	
-experimentalDefaultParams.scala	accepted	
-experimentalEnum.scala	accepted	
+experimental-imports.scala	passed	
+experimental-message-experimental-flag	passed	
+experimental-message.scala	passed	
+experimental-nested-imports-2.scala	passed	
+experimental-nested-imports-3.scala	passed	
+experimental-nested-imports.scala	passed	
+experimental.scala	passed	
+experimentalAnnot.scala	passed	
+experimentalCaseClass.scala	passed	
+experimentalDefaultParams.scala	passed	
+experimentalEnum.scala	passed	
 experimentalExperimental.scala	refused	the typer does not support extending a final class
-experimentalInline.scala	accepted	
-experimentalInline2.scala	accepted	
-experimentalMembers.scala	accepted	
+experimentalInline.scala	passed	
+experimentalInline2.scala	passed	
+experimentalMembers.scala	passed	
 experimentalOverloads.scala	passed	
-experimentalOverride.scala	accepted	
-experimentalRHS.scala	accepted	
-experimentalSam.scala	accepted	
-experimentalSignature.scala	accepted	
-experimentalTerms.scala	accepted	
-experimentalTests.scala	accepted	
-experimentalType.scala	accepted	
-experimentalTypeRHS.scala	accepted	
-experimentalTypes2.scala	accepted	
-experimentalUnapply.scala	accepted	
+experimentalOverride.scala	passed	
+experimentalRHS.scala	passed	
+experimentalSam.scala	passed	
+experimentalSignature.scala	passed	
+experimentalTerms.scala	passed	
+experimentalTests.scala	passed	
+experimentalType.scala	passed	
+experimentalTypeRHS.scala	passed	
+experimentalTypes2.scala	passed	
+experimentalUnapply.scala	passed	
 export-extension-in-extension.scala	refused	the typer does not support export of no eligible member
 export-in-extension.scala	refused	the typer does not support export qualifier that is not one parameterless method of its extension
 export-leaks.scala	missing errors	export-leaks.scala:14
@@ -479,7 +479,7 @@ i13044.scala	refused	the typer does not support maximal number of successive inl
 i13075.scala	refused	the typer does not support adaptation
 i13076.scala	refused	the typer does not support concrete class with an unimplemented member
 i13089.scala	refused	the typer does not support double definition
-i13091.scala	accepted	
+i13091.scala	passed	
 i13101.scala	refused	the typer does not support ambiguous implicit arguments
 i13114	refused	the typer does not support unresolved name C
 i13190	refused	the typer does not support match type that may reduce
@@ -507,7 +507,7 @@ i13808.scala	passed
 i13838.scala	skipped	option `-Ximplicit-search-limit`
 i13838a.scala	refused	the typer does not support adaptation dotty may make
 i13846.scala	refused	the typer does not support no implicit argument
-i13848.scala	accepted	
+i13848.scala	passed	
 i13849.scala	passed	
 i13851.scala	refused	the typer does not support inline value of a type that is not constant or impure
 i13851b.scala	refused	the typer does not support inline value of a type that is not constant or impure
@@ -680,8 +680,8 @@ i17168.scala	passed
 i17183.scala	refused	the typer does not support function parameter without a type
 i17183b.scala	refused	the typer does not support function parameter without a type
 i17192.5.scala	refused	the typer does not support member not found
-i17292.scala	accepted	
-i17292b.scala	accepted	
+i17292.scala	passed	
+i17292b.scala	passed	
 i1730.scala	refused	the typer does not support class tag of a bottom type
 i17335.scala	passed	
 i17443.scala	passed	
@@ -1619,10 +1619,10 @@ polymorphic-functions1.scala	refused	the typer does not support adaptation
 polymorphic-functions2.scala	refused	the typer does not support polymorphic function value of other arities than its expected type
 power.scala	refused	the typer does not support maximal number of successive inlines exceeded
 power2.scala	refused	the typer does not support maximal number of successive inlines exceeded
-preview-message.scala	accepted	
-preview-non-viral	accepted	
+preview-message.scala	passed	
+preview-non-viral	passed	
 previewOverloads.scala	passed	
-previewOverride.scala	accepted	
+previewOverride.scala	passed	
 print-infix-type.scala	passed	
 print-tuple-union.scala	refused	the typer does not support adaptation dotty may make
 private-case-class-constr.scala	refused	the typer does not support missing argument
@@ -1649,7 +1649,7 @@ rightassoc-extmethod.scala	passed
 rootImplicits.scala	refused	the typer does not support member not found
 runtimeChecked-2.scala	skipped	warnings as errors
 runtimeChecked.scala	skipped	warnings as errors
-safe-setting.scala	accepted	
+safe-setting.scala	skipped	option `-language:experimental.safe`
 safeThrowsStrawman.scala	refused	the typer does not support no implicit argument
 saferExceptions.scala	refused	the typer does not support throw without a CanThrow capability
 scala-uri.scala	refused	the typer does not support implicit search too deep
@@ -1843,7 +1843,7 @@ unselectable-fields.scala	refused	the typer does not support member not found
 unsound-covariant-gadt.scala	refused	the typer does not support adaptation
 unsound-union-gadt.scala	refused	the typer does not support adaptation
 unsound-union-object-gadt.scala	refused	the typer does not support adaptation
-use-experimental-def.scala	accepted	
+use-experimental-def.scala	passed	
 validate-parsing-2.scala	passed	
 validate-parsing.scala	passed	
 validate-refchecks.scala	refused	the typer does not support type shadowing an inherited class

@@ -54,6 +54,18 @@ const JAVA_OUTPUT_VERSION: &[&str] = &["-java-output-version", "-release", "--re
 /// The Java releases dotty's `-java-output-version` accepts, at most the JDK's own.
 const JAVA_OUTPUT_VERSIONS: std::ops::RangeInclusive<u16> = 17..=26;
 
+/// The language features whose checks the frontend lacks: safe mode's references to definitions
+/// tagged `@rejectSafe` (dotty's `SafeRefs`).
+const UNCHECKED_FEATURES: [&str; 1] = ["experimental.safe"];
+
+/// Whether option `o` enables a feature of `UNCHECKED_FEATURES`.
+fn is_unchecked_feature(o: &str) -> bool {
+    let Some(features) = o.strip_prefix("-language:").or_else(|| o.strip_prefix("--language:")) else {
+        return false;
+    };
+    features.split(',').any(|f| UNCHECKED_FEATURES.contains(&f))
+}
+
 impl Options {
     /// The settings given by `options`, which ignore options without effect on the code
     /// dotty generates that the frontend does not implement; else the first option the
@@ -64,6 +76,9 @@ impl Options {
         let release = |n: &u16| JAVA_OUTPUT_VERSIONS.contains(n);
         let (java_output_version, options) = last_valued(&options, JAVA_OUTPUT_VERSION, release)?;
         let options = &options[..];
+        if let Some(unchecked) = options.iter().find(|o| is_unchecked_feature(o)) {
+            return Err((*unchecked).to_owned());
+        }
         let (wconf_fatal, wconf_warning) = match crate::wconf::actions(options) {
             Ok(actions) => (actions.into_iter().any(crate::wconf::is_error), None),
             Err(warning) => (false, Some(warning)),
@@ -222,6 +237,16 @@ mod tests {
         assert!(Options::checked(&options).is_ok());
         let lints = Options::checked(&["-Wunused:all", "-Wnonunit-statement"]).unwrap().config.warnings.lints;
         assert!(lints.contains(syntax::config::Lints::NONUNIT_STATEMENT));
+    }
+
+    #[test]
+    fn refuses_safe_mode() {
+        let refused = Options::checked(&["-language:experimental.captureChecking,experimental.safe"]);
+        assert_eq!(
+            refused.err().as_deref(),
+            Some("-language:experimental.captureChecking,experimental.safe")
+        );
+        assert!(Options::checked(&["-language:experimental.saferExceptions"]).is_ok());
     }
 
     #[test]

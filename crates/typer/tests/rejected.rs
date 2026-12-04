@@ -49,7 +49,9 @@ fn typed_unit(text: &str, mut units: Units) -> Option<Result<typer::Typed, Fallb
     let u = &mut u;
     let source = SourceFile::new("main.scala", text);
     let mut names = Names::default();
-    let mut p = Parser::new(&source, &mut names, Config::from_options(&[]));
+    let directives = text.lines().filter_map(|l| l.strip_prefix("//> using options "));
+    let options: Vec<&str> = directives.flat_map(str::split_whitespace).collect();
+    let mut p = Parser::new(&source, &mut names, Config::from_options(&options));
     let root = p.parse();
     let cfg = p.s.cfg;
     let root = Desugar::new(&mut p.ast, p.s.names, &mut p.s.diags, &mut p.fresh, &source, cfg).unit(root);
@@ -527,7 +529,8 @@ class D extends C { def v(i: Array[Int]) = () }\n",
             ),
             ("trait S { def equals[T >: Boolean <: Boolean](obj: Any): T }\n", defined),
             (
-                "import scala.annotation.unroll
+                "//> using options -experimental
+import scala.annotation.unroll
 class Foo {
   final def foo(x: Int, @unroll y: Int = 0) = x + y
   def foo(x: Int) = -1
@@ -542,7 +545,8 @@ class D extends C { override def v(i: Int*) = (); def v(i: Array[String]) = () }
             "class A { override def toString = \"a\"; override def hashCode = 1; override def equals(o: Any) = false }
 trait B { override def toString: String = \"b\"; def getClass(x: Int): Int = x }
 class C extends B { override def toString(): String = \"c\" }\n",
-            "import scala.annotation.unroll
+            "//> using options -experimental
+import scala.annotation.unroll
 class Foo { final def foo(x: Int, @unroll y: Int = 0) = x + y; def foo(x: String) = -1 }\n",
         ],
     );
@@ -3542,4 +3546,87 @@ fn main_proxies_named_like_an_object_without_companion_class_are_errors() {
         )],
         &["object bar {\n  @main def foo(x: Int) = ()\n}\n"],
     );
+}
+
+#[test]
+fn uses_of_experimental_definitions_outside_experimental_scopes_are_errors() {
+    let lib = "import scala.annotation.experimental\n@experimental def foo: Int = 1\n";
+    let exp_class = "import scala.annotation.experimental\n@experimental case class A(i: Int)\n";
+    let rejected = [
+        (format!("{lib}def bar: Int = foo\n"), "method foo is marked @experimental"),
+        (format!("{lib}class C:\n  def bar =\n    def g = foo\n    g\n"), "Experimental definition may only"),
+        (format!("{exp_class}def f = A(1)\n"), "is marked @experimental"),
+        (format!("{exp_class}def f(a: A) = 1\n"), "class A is marked @experimental"),
+        (
+            "import scala.annotation.experimental\n@experimental(\"soon\") class B\ndef f = new B\n"
+                .to_owned(),
+            "class B is marked @experimental: soon",
+        ),
+        (
+            "def f =\n  import scala.language.experimental.namedTypeArguments\n  1\n".to_owned(),
+            "Experimental feature local import may only be used under experimental mode",
+        ),
+    ];
+    let accepted = [
+        format!("{lib}@experimental def bar: Int = foo\n"),
+        format!("{lib}@experimental class C:\n  def bar =\n    def g = foo\n    g\n"),
+        format!("{lib}@experimental object O:\n  def bar = foo\n"),
+        format!("{exp_class}@experimental def f(a: A) = A(1)\n"),
+        format!("//> using options -experimental\n{lib}def bar: Int = foo\n"),
+        "import language.experimental.captureChecking\nclass C:\n  final class W(p: Int => Boolean) uses C.this:\n    \
+         def g = p(1)\n"
+            .to_owned(),
+        "def f =\n  import scala.language.experimental.macros\n  1\n".to_owned(),
+    ];
+    let rejected: Vec<(&str, &str)> = rejected.iter().map(|(p, e)| (p.as_str(), *e)).collect();
+    check(&rejected, &accepted.iter().map(String::as_str).collect::<Vec<_>>());
+}
+
+#[test]
+fn uses_of_preview_definitions_without_the_preview_option_are_errors() {
+    let lib = "package scala\nimport scala.annotation.internal.preview\n@preview(\"soon\") def f1() = 1\n";
+    let program = format!("{lib}def g() = f1()\n");
+    check(&[(program.as_str(), "method f1 is marked @preview: soon")], &[]);
+}
+
+#[test]
+fn experimental_language_imports_enable_only_the_statements_after_them() {
+    let lib = "import scala.annotation.experimental\n@experimental object E:\n  val x = 1\n";
+    let viral = "import scala.language.experimental.namedTypeArguments\n";
+    let rejected = [
+        format!("{lib}import E.x\n{viral}def f = x\n"),
+        format!(
+            "package a:\n  import scala.annotation.experimental\n  @experimental object E:\n    val x = 1\n\
+             package b:\n  import a.E.x\n  def f = x\npackage c:\n  {viral}"
+        ),
+    ];
+    let rejected: Vec<(&str, &str)> = rejected.iter().map(|p| (p.as_str(), "object E is marked")).collect();
+    let accepted = [
+        format!("{lib}{viral}import E.x\nexport E.x as y\ndef f = x + y\n"),
+        format!("{lib}export E.x as y\n{viral}"),
+    ];
+    check(&rejected, &accepted.iter().map(String::as_str).collect::<Vec<_>>());
+}
+
+#[test]
+fn uses_after_a_local_experimental_import_are_not_errors() {
+    let program = "import scala.annotation.experimental\nclass Lib:\n  @experimental def e: Int = 1\ndef g =\n  \
+                   import scala.language.experimental.namedTypeArguments\n  Lib().e\n";
+    if universe().is_none() {
+        return;
+    }
+    let errors = outcome(program).expect_err(program);
+    assert!(errors.contains("feature local import") && !errors.contains("is marked"), "{errors}");
+}
+
+#[test]
+fn main_proxies_of_experimental_main_methods_are_experimental() {
+    check(&[], &["@main @scala.annotation.experimental def run(): Unit = println(1)\n"]);
+}
+
+#[test]
+fn default_getters_of_an_overloaded_experimental_method_are_experimental() {
+    let program = "import scala.annotation.experimental\n@experimental object Exp:\n  val one = 1\nclass C:\n  \
+                   @experimental def f(x: Int = Exp.one): Int = x\n  def f(s: String): Int = 0\n";
+    check(&[], &[program]);
 }
