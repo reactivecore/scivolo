@@ -1,6 +1,5 @@
 // Derived from Coursier 2.1.26 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   modules/util/jvm/src/main/scala/coursier/credentials/DirectCredentials.scala (autoMatches)
-//   modules/cache/jvm/src/main/scala/coursier/cache/CacheEnv.scala (defaultCredentials)
 
 mod parse;
 mod properties;
@@ -10,19 +9,13 @@ use std::path::{Path, PathBuf};
 pub use parse::{basic_realm, parse_credentials};
 
 /// The variable that holds credentials, or the file that does.
-const CREDENTIALS_VAR: &str = "COURSIER_CREDENTIALS";
+const CREDENTIALS_VAR: &str = "SCIVOLO_FETCH_CREDENTIALS";
 
-/// The variable that names Coursier's configuration directory.
-const CONFIG_DIR_VAR: &str = "COURSIER_CONFIG_DIR";
-
-/// The credentials file in a configuration directory.
+/// The credentials file in scivolo's configuration directory.
 const CREDENTIALS_FILE: &str = "credentials.properties";
 
-/// The directory of further credentials files in a configuration directory.
-const CREDENTIALS_DIR: &str = "credentials";
-
-/// The extension of credentials files in [`CREDENTIALS_DIR`].
-const PROPERTIES: &str = "properties";
+/// The name of scivolo's configuration directory.
+const CONFIG_DIR: &str = "scivolo";
 
 /// The scheme of repositories reached over TLS.
 pub const HTTPS: &str = "https";
@@ -73,10 +66,10 @@ impl std::fmt::Debug for Credentials {
     }
 }
 
-/// Loads the credentials as Coursier does: from `$COURSIER_CREDENTIALS`, a file path (or
-/// `file:` URL) or lines of `host(realm) user:password`; without it from `credentials.properties`
-/// and `credentials/*.properties` in Coursier's configuration directories. Refuses malformed
-/// lines, entries without password or host, and files that exist but cannot be read.
+/// Loads the credentials: from `$SCIVOLO_FETCH_CREDENTIALS`, a file path (or `file:` URL) or
+/// lines of `host(realm) user:password`; without it from `credentials.properties` in scivolo's
+/// configuration directory. Refuses malformed lines, entries without password or host, and files
+/// that exist but cannot be read.
 pub fn load_credentials() -> Result<Vec<Credentials>, String> {
     if let Ok(value) = std::env::var(CREDENTIALS_VAR) {
         let value = value.trim_start();
@@ -86,20 +79,7 @@ pub fn load_credentials() -> Result<Vec<Credentials>, String> {
         }
         return parse_credentials(value, &format!("${CREDENTIALS_VAR}"));
     }
-    let mut files = Vec::new();
-    for dir in config_dirs() {
-        files.push(dir.join(CREDENTIALS_FILE));
-        let mut more: Vec<PathBuf> = std::fs::read_dir(dir.join(CREDENTIALS_DIR))
-            .into_iter()
-            .flatten()
-            .filter_map(|e| e.ok().map(|e| e.path()))
-            .filter(|p| p.extension().is_some_and(|e| e == PROPERTIES))
-            .filter(|p| !p.file_name().is_some_and(|n| n.to_string_lossy().starts_with('.')))
-            .collect();
-        more.sort();
-        files.extend(more);
-    }
-    Ok(files.iter().map(|f| read_file(f)).collect::<Result<Vec<_>, _>>()?.concat())
+    config_dir().map_or(Ok(Vec::new()), |dir| read_file(&dir.join(CREDENTIALS_FILE)))
 }
 
 /// Reads the credentials in properties file `file`, none if it does not exist.
@@ -112,27 +92,19 @@ fn read_file(file: &Path) -> Result<Vec<Credentials>, String> {
     parse::parse_file(&text, &file.display().to_string())
 }
 
-/// Determines Coursier's configuration directories: `$COURSIER_CONFIG_DIR`, else its defaults
-/// for this OS.
-fn config_dirs() -> Vec<PathBuf> {
-    if let Some(dir) = std::env::var_os(CONFIG_DIR_VAR) {
-        return vec![PathBuf::from(dir)];
-    }
+/// Determines scivolo's configuration directory: `scivolo` in `%APPDATA%` on Windows, in
+/// `~/Library/Application Support` on macOS, else in `$XDG_CONFIG_HOME` (if absolute) or
+/// `~/.config`.
+fn config_dir() -> Option<PathBuf> {
     if cfg!(windows) {
-        return std::env::var_os("APPDATA")
-            .map(|d| PathBuf::from(d).join("Coursier/config"))
-            .into_iter()
-            .collect();
+        return std::env::var_os("APPDATA").map(|d| PathBuf::from(d).join(CONFIG_DIR));
     }
-    let Some(home) = std::env::var_os("HOME").map(PathBuf::from) else { return Vec::new() };
+    let home = PathBuf::from(std::env::var_os("HOME")?);
     if cfg!(target_os = "macos") {
-        return vec![
-            home.join("Library/Application Support/Coursier"),
-            home.join("Library/Preferences/Coursier"),
-        ];
+        return Some(home.join("Library/Application Support").join(CONFIG_DIR));
     }
     let xdg = std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).filter(|d| d.is_absolute());
-    vec![xdg.unwrap_or_else(|| home.join(".config")).join("coursier")]
+    Some(xdg.unwrap_or_else(|| home.join(".config")).join(CONFIG_DIR))
 }
 
 /// Encodes `bytes` in base64 with padding.

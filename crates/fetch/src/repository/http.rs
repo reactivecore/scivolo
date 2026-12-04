@@ -159,7 +159,7 @@ fn unauthorized(target: &Target, url: &str, sent: Option<&Credentials>, realm: O
     let set = format!("{:?}", target.credentials);
     format!(
         "{url}: HTTP 401, the repository asks for credentials for host {}{realm}; set are {set}; give them in \
-         --credentials, $COURSIER_CREDENTIALS or Coursier's credentials.properties",
+         --credentials, $SCIVOLO_FETCH_CREDENTIALS or scivolo's credentials.properties",
         target.host
     )
 }

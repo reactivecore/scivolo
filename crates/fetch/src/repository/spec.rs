@@ -9,7 +9,7 @@ use super::proxy::proxy_for;
 use super::{Remote, Repository, http};
 
 /// The variable that lists the default repositories.
-const REPOSITORIES_VAR: &str = "COURSIER_REPOSITORIES";
+const REPOSITORIES_VAR: &str = "SCIVOLO_FETCH_REPOSITORIES";
 
 /// The URL of Maven Central.
 pub const CENTRAL: &str = "https://repo1.maven.org/maven2";
@@ -52,7 +52,7 @@ const OTHER_PREFIXES: [&str; 10] = [
     "apache:",
 ];
 
-/// Returns the repositories used unless `--no-default` is given: those `$COURSIER_REPOSITORIES`
+/// Returns the repositories used unless `--no-default` is given: those `$SCIVOLO_FETCH_REPOSITORIES`
 /// lists (separated by `|`, or by whitespace if it holds any), else Central.
 pub fn default_specs() -> Vec<String> {
     specs_of(&std::env::var(REPOSITORIES_VAR).unwrap_or_default())

@@ -27,12 +27,13 @@ struct Args {
     /// order.
     #[arg(short = 'r', long = "repository", value_name = "URL")]
     repositories: Vec<String>,
-    /// Leaves out the default repositories: those `$COURSIER_REPOSITORIES` lists, else Maven
+    /// Leaves out the default repositories: those `$SCIVOLO_FETCH_REPOSITORIES` lists, else Maven
     /// Central.
     #[arg(long)]
     no_default: bool,
     /// Sends credentials to a host, as `host(realm) user:password`, the realm optional; after
-    /// those of `$COURSIER_CREDENTIALS` or Coursier's credentials files.
+    /// those of `$SCIVOLO_FETCH_CREDENTIALS` or the credentials file `credentials.properties` in
+    /// scivolo's configuration directory.
     #[arg(long = "credentials", value_name = "CREDENTIALS")]
     credentials: Vec<String>,
     /// Keeps downloaded files in DIR [default: `$SCIVOLO_MAVEN_CACHE`, else `maven` in scivolo's
