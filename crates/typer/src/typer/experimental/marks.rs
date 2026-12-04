@@ -5,6 +5,7 @@
 
 use names::name_kinds::DEFAULT_GETTER;
 use tasty::defn::{EXPERIMENTAL, PREVIEW};
+use tasty::tags::HASDEFAULT;
 use tasty::{Kind, SymbolId, Universe};
 
 /// The annotation that restricts the uses of a definition.
@@ -84,8 +85,8 @@ pub fn in_scope(u: &mut Universe, s: SymbolId, mark: Mark) -> bool {
     false
 }
 
-/// Whether `s` is the default getter of the one method of its name in its class, and that method
-/// carries `mark`.
+/// Whether `s` is a default getter in a class, the one method of its name there with default
+/// parameters carries `mark`.
 fn is_default_getter_of_marked(u: &mut Universe, s: SymbolId, mark: Mark) -> bool {
     let Some((method, _)) = u.symbol(s).name.split_once(DEFAULT_GETTER) else { return false };
     let method = method.to_owned();
@@ -93,9 +94,15 @@ fn is_default_getter_of_marked(u: &mut Universe, s: SymbolId, mark: Mark) -> boo
     let methods: Vec<SymbolId> = u
         .decls_named(class, method.as_str())
         .into_iter()
-        .filter(|&m| u.symbol(m).kind == Kind::Def)
+        .filter(|&m| u.symbol(m).kind == Kind::Def && has_default_params(u, m))
         .collect();
     matches!(methods[..], [m] if is_marked(u, m, mark))
+}
+
+/// Whether method `m` has a parameter with a default value (dotty's `HasDefaultParams`).
+fn has_default_params(u: &mut Universe, m: SymbolId) -> bool {
+    let params = u.decls(m).unwrap_or_default();
+    params.into_iter().any(|p| u.symbol(p).kind == Kind::Param && u.symbol(p).flags.has(HASDEFAULT))
 }
 
 fn class_owner(u: &Universe, s: SymbolId) -> Option<SymbolId> {
@@ -112,44 +119,4 @@ pub fn message(u: &mut Universe, s: SymbolId, mark: Mark) -> String {
         }
     };
     text.filter(|t| !t.is_empty()).map(|t| format!(": {t}")).unwrap_or_default()
-}
-
-/// The capture checking definitions that are experimental but may be used where capture checking
-/// is enabled (dotty's `ccExperimental`), by their full names without `package$` and `$`.
-const CC_EXPERIMENTAL: [&str; 25] = [
-    "scala.caps",
-    "scala.caps.Pure",
-    "scala.caps.ExclusiveCapability",
-    "scala.caps.Mutable",
-    "scala.caps.Read",
-    "scala.caps.Unscoped",
-    "scala.caps.Stateful",
-    "scala.caps.Shared",
-    "scala.annotation.internal.requiresCapability",
-    "scala.caps.any",
-    "scala.caps.fresh",
-    "scala.caps.CapSet",
-    "scala.caps.Contains",
-    "scala.caps.internal.consume",
-    "scala.caps.use",
-    "scala.caps.reserve",
-    "scala.caps.assumeSafe",
-    "scala.caps.rejectSafe",
-    "scala.caps.unsafe",
-    "scala.caps.freeze",
-    "scala.caps.Var",
-    "scala.caps.internal",
-    "scala.annotation.retains",
-    "scala.annotation.retainsCap",
-    "scala.annotation.retainsByName",
-];
-
-/// Whether `s` or its owner is a capture checking definition of `CC_EXPERIMENTAL` (dotty's
-/// `ccException` with capture checking enabled).
-pub fn is_cc_experimental(u: &Universe, s: SymbolId) -> bool {
-    let listed = |s: SymbolId| {
-        let name = u.full_name(s).replace("package$.", "").replace('$', "");
-        CC_EXPERIMENTAL.contains(&name.as_str())
-    };
-    listed(s) || u.symbol(s).owner.is_some_and(listed)
 }

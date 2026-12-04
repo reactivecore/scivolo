@@ -3588,3 +3588,40 @@ fn uses_of_preview_definitions_without_the_preview_option_are_errors() {
     let program = format!("{lib}def g() = f1()\n");
     check(&[(program.as_str(), "method f1 is marked @preview: soon")], &[]);
 }
+
+#[test]
+fn experimental_language_imports_enable_only_the_statements_after_them() {
+    let lib = "import scala.annotation.experimental\n@experimental object E:\n  val x = 1\n";
+    let viral = "import scala.language.experimental.namedTypeArguments\n";
+    let rejected = [
+        format!("{lib}import E.x\n{viral}def f = x\n"),
+        format!(
+            "package a:\n  import scala.annotation.experimental\n  @experimental object E:\n    val x = 1\n\
+             package b:\n  import a.E.x\n  def f = x\npackage c:\n  {viral}"
+        ),
+    ];
+    let rejected: Vec<(&str, &str)> = rejected.iter().map(|p| (p.as_str(), "object E is marked")).collect();
+    let accepted = [
+        format!("{lib}{viral}import E.x\nexport E.x as y\ndef f = x + y\n"),
+        format!("{lib}export E.x as y\n{viral}"),
+    ];
+    check(&rejected, &accepted.iter().map(String::as_str).collect::<Vec<_>>());
+}
+
+#[test]
+fn uses_after_a_local_experimental_import_are_not_errors() {
+    let program = "import scala.annotation.experimental\nclass Lib:\n  @experimental def e: Int = 1\ndef g =\n  \
+                   import scala.language.experimental.namedTypeArguments\n  Lib().e\n";
+    if universe().is_none() {
+        return;
+    }
+    let errors = outcome(program).expect_err(program);
+    assert!(errors.contains("feature local import") && !errors.contains("is marked"), "{errors}");
+}
+
+#[test]
+fn default_getters_of_an_overloaded_experimental_method_are_experimental() {
+    let program = "import scala.annotation.experimental\n@experimental object Exp:\n  val one = 1\nclass C:\n  \
+                   @experimental def f(x: Int = Exp.one): Int = x\n  def f(s: String): Int = 0\n";
+    check(&[], &[program]);
+}
