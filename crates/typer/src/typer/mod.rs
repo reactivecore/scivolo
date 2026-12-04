@@ -91,6 +91,7 @@ pub(crate) mod errors;
 mod escaping;
 mod eta;
 mod eta_qualifier;
+mod exhausted_budgets;
 mod experimental;
 mod export_closures;
 mod export_trees;

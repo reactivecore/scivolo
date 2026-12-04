@@ -38,6 +38,21 @@ impl Universe {
         self.jdk_parented.contains(&c)
     }
 
+    /// Determines whether the JDK class file of library class `c` derives from that of library
+    /// class `base`, as `AbstractStringBuilder`'s from `CharSequence`'s, which javalib's does not.
+    pub fn jdk_derives_from(&mut self, c: SymbolId, base: SymbolId) -> bool {
+        let (Some(info), Some(base)) = (self.jdk_class_of(c), self.jdk_class_of(base)) else { return false };
+        let mut todo = vec![info];
+        while let Some(info) = todo.pop() {
+            if info.name == base.name {
+                return true;
+            }
+            let parents = info.superclass.iter().chain(&info.interfaces);
+            todo.extend(parents.filter_map(|p| self.jdk_class(p)));
+        }
+        false
+    }
+
     /// The internal names of the base classes of JDK class `info`, itself and the roots left out.
     fn jdk_bases(&self, info: &ClassInfo) -> FxHashSet<String> {
         let mut bases = FxHashSet::default();
