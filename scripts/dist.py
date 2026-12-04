@@ -25,7 +25,7 @@ import crate_licences
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "tmp/dist"
 CHECK = ROOT / "tmp/dist-check"
-PROGRAMS = ["scivolo", "scivolo-aot", "scivolo-jvm", "scivolo-js"]
+PROGRAMS = ["scivolo", "scivolo-aot", "scivolo-jvm", "scivolo-js", "scivolo-fetch"]
 CHECKED_IN = ["javalib-tasty-0.5.13.jar", "jdk-declarations.jar"]
 DOCS = ["LICENSE", "NOTICE", "README.md"]
 SCALA_LIBRARY = "scala-library-3.9.0.jar"
@@ -166,6 +166,11 @@ def check():
         SCIVOLO_CACHE=str(CHECK / "cache"),
     )
     bin_dir = dist / "bin"
+    repo = ROOT / "crates/fetch/tests/repo"
+    fetched = run([bin_dir / "scivolo-fetch", "--offline", "--no-default", "-r", repo, "q:t1:1"], env, work)
+    if fetched != f"{repo}/q/d/2/d-2.jar\n":
+        sys.exit(f"dist-check: scivolo-fetch printed {fetched!r}")
+    print("dist-check: scivolo-fetch: ok")
     source = f"{HELLO}.scala"
     expect("scivolo", run([bin_dir / "scivolo", source], env, work))
     run([bin_dir / "scivolo-aot", "-o", HELLO, source], env, work)

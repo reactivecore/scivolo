@@ -1,0 +1,7 @@
+<project>
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>t</groupId>
+  <artifactId>g</artifactId>
+  <version>1</version>
+  <packaging>jar</packaging>
+</project>

@@ -122,11 +122,8 @@ test:linux:
     - key: *libs_key_linux
       paths: *libs_cache_paths
       policy: $CACHE_POLICY
-    - key: scivolo-coursier-linux
-      paths: [.cache/coursier]
-      policy: $CACHE_POLICY
   script:
-    - rustc --version && cargo --version && just --version && clang --version && cs version
+    - rustc --version && cargo --version && just --version && clang --version
     - cargo nextest --version && nproc
     - just ci
 
@@ -299,6 +296,8 @@ lib:linux:
     - key: *suite_key_linux
       paths: [.cache/coursier, ref/libs]
       policy: pull
+    - key: scivolo-maven-linux
+      paths: [tmp/cache/maven]
     - key:
         prefix: scivolo-lib-oracle
         files: [scripts/lib-oracle.sh, scripts/fetch-scala-native.sh]
@@ -318,7 +317,7 @@ lib:linux:
       - tmp/lib-link/ci.log
     expire_in: 4 weeks
   script:
-    - java -version && sbt --script-version && scala-cli version --cli-version && coursier --version
+    - java -version && sbt --script-version && scala-cli version --cli-version
     - |
       if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then
         git fetch --quiet origin "$CI_MERGE_REQUEST_DIFF_BASE_SHA" || true
@@ -361,6 +360,8 @@ conformance:linux:
     - key: *suite_key_linux
       paths: [.cache/coursier, ref/libs]
       policy: pull
+    - key: scivolo-maven-linux
+      paths: [tmp/cache/maven]
     - key: scivolo-conformance-js
       paths: [tmp/js/programs/*/ref, tmp/js/programs/*/ref.sha256, tmp/tools]
   script:
@@ -386,6 +387,8 @@ conformance-classes:linux:
     - key: *suite_key_linux
       paths: [.cache/coursier, ref/libs]
       policy: pull
+    - key: scivolo-maven-linux
+      paths: [tmp/cache/maven]
     - key: scivolo-conformance-classes
       paths: [tmp/jvm-check/*/*/ref, tmp/jvm-check/*/*/ref.sha]
   script:

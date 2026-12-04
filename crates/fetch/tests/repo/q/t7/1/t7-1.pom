@@ -1,0 +1,7 @@
+<project>
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>q</groupId><artifactId>t7</artifactId><version>1</version>
+  <dependencies>
+    <dependency><groupId>q</groupId><artifactId>tj</artifactId><version>1</version></dependency>
+  </dependencies>
+</project>

@@ -6,7 +6,8 @@ mod snapshot;
 mod tab;
 
 use clap::{CommandFactory, Parser, error::ErrorKind};
-use std::path::PathBuf;
+use libs::deps::Libraries;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use vm::{Classpath, Vm, VmError};
@@ -16,7 +17,8 @@ use vm::{Classpath, Vm, VmError};
 ///
 /// Environment: SCIVOLO_LIBS holds the library jars (default: the distribution's, else the
 /// Coursier cache);
-/// SCIVOLO_CACHE holds the library image and compiled scripts; SCIVOLO_TIMEOUT stops the program,
+/// SCIVOLO_CACHE holds the library image and compiled scripts; SCIVOLO_FETCH names the
+/// scivolo-fetch program (default: beside scivolo, else on PATH); SCIVOLO_TIMEOUT stops the program,
 /// compiling included, after that many seconds (exit 124); SCIVOLO_TRACE traces exceptions;
 /// SCIVOLO_PROFILE prints the most called methods to stderr; RUST_BACKTRACE prints panics in
 /// full. The REPL keeps its history in ~/.dotty_history, as Scala's own REPL does.
@@ -26,11 +28,15 @@ struct Cli {
     /// A directory or jar of NIR files and resources.
     #[arg(long, value_name = "DIR_OR_JAR")]
     cp: Vec<PathBuf>,
-    /// A Scala Native library from Maven, with what it depends on, fetched by Coursier onto the
-    /// classpath: `group::artifact::version`, `group::artifact:version` or
+    /// A Scala Native library from Maven, with what it depends on, fetched by scivolo-fetch onto
+    /// the classpath: `group::artifact::version`, `group::artifact:version` or
     /// `group:artifact:version`; repeatable.
     #[arg(long = "dep", value_name = "COORDINATE")]
     deps: Vec<String>,
+    /// A Maven repository libraries come from, after Maven Central, as scivolo-fetch's
+    /// `--repository` takes it; repeatable.
+    #[arg(long = "repository", value_name = "URL")]
+    repositories: Vec<String>,
     /// The main class of FILE.scala, when it has several.
     #[arg(long, value_name = "CLASS")]
     main: Option<String>,
@@ -51,8 +57,10 @@ struct Cli {
 const STACK: usize = 1 << 30;
 
 fn main() -> ExitCode {
-    let Cli { mut cp, mut deps, main: chosen, scala_opt, quirks: switches, command: mut rest, rerun_of } =
-        Cli::parse();
+    let cli = Cli::parse();
+    let mut libraries = Libraries::default();
+    libraries.add(&cli.deps, &cli.repositories, Path::new(""));
+    let Cli { mut cp, main: chosen, scala_opt, quirks: switches, command: mut rest, rerun_of, .. } = cli;
     let quirks =
         switches.quirks().unwrap_or_else(|e| Cli::command().error(ErrorKind::InvalidValue, e).exit());
     let start = match rerun_of {
@@ -70,8 +78,8 @@ fn main() -> ExitCode {
     if !(switches.on.is_empty() && switches.off.is_empty()) && !source {
         Cli::command().error(ErrorKind::ArgumentConflict, "--quirk and --no-quirk need FILE.scala").exit()
     }
-    deps.extend(target.as_deref().map(script::using_deps).unwrap_or_default());
-    match libs::deps::fetch(&deps) {
+    libraries.extend(target.as_deref().map(script::using_libraries).unwrap_or_default());
+    match libs::deps::fetch(&libraries) {
         Ok(jars) => cp.extend(jars),
         Err(e) => {
             eprintln!("scivolo: {e}");

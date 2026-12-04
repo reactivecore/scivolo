@@ -13,6 +13,8 @@ below. Each such file names its upstream files in its first lines.
 - Scala.js, Apache-2.0; its NOTICE follows below.
 - JLine, BSD-3-Clause; see licenses/jline.txt.
 - PPrint by Li Haoyi, MIT; see licenses/pprint.txt.
+- Coursier and its versions library (coursier/versions), Apache-2.0; they ship
+  no NOTICE.
 
 The binary distribution also ships, unchanged, the library jars of Scala
 (scala-library, Apache-2.0), Scala Native (Apache-2.0; in the distribution

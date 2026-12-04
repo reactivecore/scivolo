@@ -54,6 +54,11 @@ BSD-3-Clause, `licenses/jline.txt`. The REPL's history file and completion match
 MIT, `licenses/pprint.txt`. The REPL's value printer in `overlay/src/scivolo/repl`, without
 colors (fansi).
 
+### [Coursier](https://github.com/coursier/coursier) 2.1.26 and [coursier/versions](https://github.com/coursier/versions) 0.6.1
+
+Apache-2.0. The POM reader, dependency resolution and version order of `scivolo-fetch`, in
+`crates/fetch`.
+
 ## Designs we follow
 
 - **Scala Native NIR and its lowering** (`nir/`, `tools/.../codegen/Lower.scala`,
@@ -79,6 +84,9 @@ colors (fansi).
 - **HotSpot's tiered compilation and guarded inlining** (profile-driven inlining of
   monomorphic call sites behind a class check): our tier-up
   ([ADR 0006](docs/adr/0006-tier-up-inlining.md)).
+- **curl's proxy variables** ([curl manual](https://curl.se/docs/manpage.html#ENVIRONMENT)):
+  how `scivolo-fetch` picks a proxy from `https_proxy`, `http_proxy`, `ALL_PROXY` and
+  `NO_PROXY`; its cache layout is Coursier's.
 - **scalino** ([coreyoconnor](https://github.com/coreyoconnor/scalino),
   [lolgab](https://github.com/lolgab/scalino)): evidence that dotc runs without a JVM and that
   macros can be interpreted from TASTy; its patched `quoted/Interpreter` is the reference for

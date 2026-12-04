@@ -24,7 +24,7 @@ default: gates
 # them in the VM. Needs `ref/scala-native` (`just fetch-scala-native`) and scala-cli.
 sn-tests *dirs:
     scripts/sn-tests.sh {{ dirs }}
-    cargo build -q --release -p scivolo
+    cargo build -q --release -p scivolo -p scivolo-fetch
     scripts/sn-run.sh
 
 # Run test program `name` from tests/programs in the release VM, stopped after `SCIVOLO_TIMEOUT`
@@ -40,7 +40,7 @@ script file *args: release
 # Build method `entry` (an `(Int) => Int`) of test program `name` as the native executable
 # tmp/aot/<name>, which prints the method's result for its first argument.
 aot-build name entry:
-    cargo build -q --release -p scivolo-aot
+    cargo build -q --release -p scivolo-aot -p scivolo-fetch
     perl -e 'alarm 20; exec @ARGV' target/release/scivolo-aot --cp tests/programs/{{ name }} --entry {{ entry }} -o tmp/aot/{{ name }}
 
 # Build test program `name` (main class `name`) as the native executable tmp/aot/<name> and
@@ -48,7 +48,7 @@ aot-build name entry:
 aot-check name:
     #!/usr/bin/env bash
     set -euo pipefail
-    cargo build -q --release -p scivolo-aot
+    cargo build -q --release -p scivolo-aot -p scivolo-fetch
     perl -e 'alarm 20; exec @ARGV' target/release/scivolo-aot --cp tests/programs/{{ name }} -o tmp/aot/{{ name }} {{ name }}
     perl -e 'alarm 20; exec @ARGV' tmp/aot/{{ name }} > tmp/aot/{{ name }}.out
     diff tmp/aot/{{ name }}.out tests/programs/{{ name }}/{{ name }}.check
@@ -59,7 +59,7 @@ aot-check name:
 # `timeout (compile)` / `timeout (run)`, go to tmp/aot/failures.txt.
 aot-check-all:
     #!/usr/bin/env bash
-    cargo build -q --release -p scivolo-aot
+    cargo build -q --release -p scivolo-aot -p scivolo-fetch
     mkdir -p tmp/aot
     : > tmp/aot/failures.txt
     pass=0; fail=0
@@ -86,7 +86,7 @@ aot-check-all:
 # executable tmp/aot/src/<main> through the own frontend, and run it with `args`; compile and run
 # stop after 20 s each.
 aot-src dir main *args:
-    cargo build -q --release -p scivolo-aot
+    cargo build -q --release -p scivolo-aot -p scivolo-fetch
     mkdir -p tmp/aot/src
     perl -e 'alarm 20; exec @ARGV' target/release/scivolo-aot -o tmp/aot/src/{{ main }} --main {{ main }} {{ dir }}
     perl -e 'alarm 20; exec @ARGV' tmp/aot/src/{{ main }} {{ args }}
@@ -95,21 +95,21 @@ aot-src dir main *args:
 # output with its `.check` file, compile and run stopped after 20 s each; rows go to
 # tmp/aot/src/results.tsv, the failures grouped by reason to tmp/aot/src/refusals.txt.
 aot-src-all: fetch-libs
-    cargo build -q --release -p scivolo-aot
+    cargo build -q --release -p scivolo-aot -p scivolo-fetch
     python3 scripts/aot_src.py
 
 # Build the dotty tests the VM passes (default: all; a number `n`: an evenly spaced sample of
 # `n`; else the comma-separated names `n`) as native executables and compare them with their
 # `.check`, 20 s per compile and run; results in tmp/aot/dotty/results.tsv.
 aot-dotty n="0":
-    cargo build -q --release -p scivolo-aot
+    cargo build -q --release -p scivolo-aot -p scivolo-fetch
     python3 scripts/aot-dotty.py '{{ n }}'
 
 # Build as aot-build does and run the executable with `args`, stopped after 20 s.
 aot-run name entry *args: (aot-build name entry)
     perl -e 'alarm 20; exec @ARGV' tmp/aot/{{ name }} {{ args }}
 
-# Start the REPL in the release build; `--dep COORDINATE` adds a library fetched by Coursier.
+# Start the REPL in the release build; `--dep COORDINATE` adds a library fetched by scivolo-fetch.
 [no-cd]
 repl *args: release
     {{ justfile_directory() }}/target/release/scivolo {{ args }}
@@ -175,6 +175,24 @@ grep pattern *paths='.':
 # glob `name`; `?` may stand for `$`.
 files name dir='.':
     find {{ quote(dir) }} \( -name target -o -name .git \) -prune -o -name {{ quote(name) }} -print
+
+# Copy the sources of crate `name_version` (e.g. ureq-3.5.2) from Cargo's registry to tmp/crates/.
+crate-src name:
+    mkdir -p tmp/crates && cp -R ~/.cargo/registry/src/*/{{ name }} tmp/crates/
+
+# Compare the files `scivolo-fetch ARGS` lists with those of `coursier fetch ARGS`, by their path
+# in the repository; `file://.` in ARGS stands for crates/fetch/tests/repo.
+fetch-cmp *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cargo build -q -p scivolo-fetch
+    mkdir -p tmp/fetch-cmp
+    args='{{ args }}'
+    args=${args//file:\/\/./file://{{ justfile_directory() }}/crates/fetch/tests/repo}
+    norm() { sed -E 's#^.*/tests/repo/##; s#^.*/maven2/##'; }
+    coursier fetch $args | norm > tmp/fetch-cmp/coursier.txt
+    target/debug/scivolo-fetch $args | norm > tmp/fetch-cmp/scivolo.txt
+    diff tmp/fetch-cmp/coursier.txt tmp/fetch-cmp/scivolo.txt && echo "same: $(wc -l < tmp/fetch-cmp/coursier.txt) files"
 
 # Compile the library overlay (overlay/src) with Scala Native into its committed NIR (overlay/nir).
 overlay:
@@ -282,7 +300,7 @@ lib-jars-report: release
 # compare their NIR with the published jars' and scala-cli's and run its tests/aot programs on
 # jars with our NIR; results under tmp/srclib/<name>.
 lib-source name: fetch-libs
-    cargo build -q --release -p scivolo-aot -p scivolo-nir-dump
+    cargo build -q --release -p scivolo-aot -p scivolo-fetch -p scivolo-nir-dump
     python3 scripts/lib-source.py '{{ name }}'
 
 # Compile Scala Native's library with Scala 3.9.0 (sbt, JDK; ADR 0046) into tmp/lib/sn,
@@ -430,12 +448,13 @@ from-tasty-report jar cp="":
     grep -v '\.tasty	' "tmp/from-tasty/$(basename '{{ jar }}' .jar).tsv"
 
 # Compile `file` with scivolo-jvm into tmp/jvm-dep/<file name> against dependency `dep`
-# (`org:name_3:version`, fetched by coursier with its dependencies).
+# (`org:name_3:version`, fetched by scivolo-fetch with its dependencies).
 jvm-dep dep file:
     #!/usr/bin/env bash
     set -euo pipefail
-    cargo build -q --release -p scivolo-jvm
-    args=(); for j in $(coursier fetch -q '{{ dep }}'); do args+=(--cp "$j"); done
+    cargo build -q --release -p scivolo-jvm -p scivolo-fetch
+    jars=$(target/release/scivolo-fetch '{{ dep }}')
+    args=(); while IFS= read -r j; do args+=(--cp "$j"); done <<< "$jars"
     out=tmp/jvm-dep/$(basename '{{ file }}' .scala); rm -rf "$out"
     target/release/scivolo-jvm "${args[@]}" -d "$out" '{{ file }}'
 
@@ -456,20 +475,20 @@ jvm-cp cp_files +files:
     target/release/scivolo-jvm "${args[@]}" -d tmp/jvm-cp "$@"
 
 # Compile tests/from-tasty-libs with scivolo-jvm against the JVM-only jars of play-json 3.0.6,
-# upickle 4.4.3, slick 3.6.1, tapir 1.14.2 and munit 1.3.6 (coursier), their macros lowered from TASTy in a
-# fresh cache, and run each on `java -Xverify:all` against what dotty prints. Needs the network on
-# first use. Not in `ci`.
+# upickle 4.4.3, slick 3.6.1, tapir 1.14.2 and munit 1.3.6 (scivolo-fetch), their macros lowered from TASTy
+# in a fresh cache, and run each on `java -Xverify:all` against what dotty prints. Needs the network
+# on first use. Not in `ci`.
 from-tasty-libs:
     #!/usr/bin/env bash
     set -euo pipefail
-    cargo build -q --release -p scivolo-jvm
+    cargo build -q --release -p scivolo-jvm -p scivolo-fetch
     rm -rf tmp/from-tasty-libs && mkdir -p tmp/from-tasty-libs
     export SCIVOLO_CACHE={{ justfile_directory() }}/tmp/from-tasty-libs/cache
     status=0
     check() {
         local name=$1 main=$2 dep=$3 expected=$4
-        local cp; cp=$(coursier fetch -q $dep | paste -sd: -)
-        local args=(); for j in ${cp//:/ }; do args+=(--cp "$j"); done
+        local cp; cp=$(SCIVOLO_MAVEN_CACHE={{ justfile_directory() }}/tmp/cache/maven target/release/scivolo-fetch --classpath $dep)
+        local entries args=(); IFS=: read -ra entries <<< "$cp"; for j in "${entries[@]}"; do args+=(--cp "$j"); done
         local start; start=$(date +%s)
         target/release/scivolo-jvm "${args[@]}" -d "tmp/from-tasty-libs/$name" "tests/from-tasty-libs/$name.scala"
         local cold=$(( $(date +%s) - start ))
@@ -926,7 +945,7 @@ sn-report timeout="300": release
     SCIVOLO_TIMEOUT={{ timeout }} scripts/sn-report.sh
 
 release:
-    cargo build -q --release -p scivolo
+    cargo build -q --release -p scivolo -p scivolo-fetch
 
 # Copy the library jars (Scala Native's, the Scala standard library) from the Coursier cache
 # into ref/libs.
@@ -1295,6 +1314,10 @@ mr-create-from source title *flags:
 # Create an issue with comma-separated `labels`, described by tmp/issue.md.
 issue-create title labels:
     glab issue create --title '{{ title }}' --label '{{ labels }}' --description "$(cat tmp/issue.md)"
+
+# Replace the description of issue `id` with the text in tmp/issue.md.
+issue-update id:
+    glab issue update {{ id }} --description "$(cat tmp/issue.md)"
 
 # Comment on issue `id` with the text in tmp/issue.md.
 issue-note id:

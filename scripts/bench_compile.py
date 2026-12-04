@@ -27,6 +27,7 @@ from pathlib import Path
 
 import jvm_lib_compile
 import jvm_lib_oracle
+import maven
 import native_modules as lib
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -60,11 +61,6 @@ class Codebase:
     scalac: list | None = None
 
 
-def coursier(*args):
-    r = subprocess.run(["coursier", "fetch", *args], capture_output=True, text=True, check=True)
-    return r.stdout.split()
-
-
 def scala_files(root, dirs=(".",)):
     return sorted(str(f.relative_to(root)) for d in dirs for f in (root / d).rglob("*.scala"))
 
@@ -77,10 +73,10 @@ def tasty_core():
 def upickle_core():
     root = WORK / "upickle-core/src"
     if not (root / ".done").exists():
-        with zipfile.ZipFile(coursier("--sources", "--default=false", "--intransitive", UPICKLE.format(3))[0]) as z:
+        with zipfile.ZipFile(maven.fetch("--sources", "--default=false", "--intransitive", UPICKLE.format(3))[0]) as z:
             z.extractall(root, [n for n in z.namelist() if n.endswith(".scala")])
         (root / ".done").touch()
-    geny, native = coursier("--intransitive", GENY.format(3))[0], coursier("--intransitive", GENY.format("native0.5_3"))[0]
+    geny, native = maven.fetch("--intransitive", GENY.format(3))[0], maven.fetch("--intransitive", GENY.format("native0.5_3"))[0]
     return Codebase(root, scala_files(root), ["--cp", geny], ["--tasty", native],
                     scalac=["-classpath", f"{LIBRARY}:{geny}"])
 
@@ -109,10 +105,10 @@ def compiler():
     java = sorted(str(f.relative_to(root)) for f in root.rglob("*.java"))
     classes = WORK / "compiler/sjs-classes"
     if not (classes / ".done").exists():
-        with zipfile.ZipFile(coursier("--intransitive", COMPILER)[0]) as z:
+        with zipfile.ZipFile(maven.fetch("--intransitive", COMPILER)[0]) as z:
             z.extractall(classes, [n for n in z.namelist() if n.startswith(SJS_IR) and not n.endswith("/")])
         (classes / ".done").touch()
-    jars = [coursier("--intransitive", j)[0] for j in COMPILER_DEPS]
+    jars = [maven.fetch("--intransitive", j)[0] for j in COMPILER_DEPS]
     jvm = [a for j in [*jars, str(classes)] for a in ("--cp", j)]
     return Codebase(root, scala_files(root), [*jvm, *(f"--scalac-option={o}" for o in COMPILER_OPTIONS), *java],
                     scalac=["-classpath", ":".join([str(LIBRARY), *jars, str(classes)]), *COMPILER_OPTIONS, *java])
@@ -197,7 +193,7 @@ def timed_all(cmds, cwd, env, log):
 
 
 def scalac_classpath():
-    return coursier("--classpath", jvm_lib_oracle.DOTC)[0]
+    return maven.classpath(jvm_lib_oracle.DOTC)
 
 
 def warm_driver(cp):
