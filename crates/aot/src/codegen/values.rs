@@ -1,13 +1,13 @@
 //! NIR values as Cranelift values.
 
 use super::body::FnBuilder;
-use super::extern_overloads::{Fit, fits};
 use crate::R;
 use cranelift_codegen::ir::immediates::{Ieee32, Ieee64};
 use cranelift_codegen::ir::{InstBuilder, Value, types};
 use cranelift_frontend::FunctionBuilder;
 use cranelift_module::{FuncId, Linkage, Module};
 use nir::{GlobalId, Type, TypeId, Val, ValId};
+use vm::{Fit, fits};
 
 impl FnBuilder<'_, '_> {
     /// The NIR type of value `v`, a local, global or primitive constant.

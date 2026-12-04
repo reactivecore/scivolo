@@ -9,7 +9,6 @@ mod checks;
 mod consts;
 mod decls;
 mod elements;
-mod extern_overloads;
 mod frames;
 mod functions;
 mod initializers;
