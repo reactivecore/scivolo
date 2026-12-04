@@ -91,7 +91,7 @@ impl Typer<'_> {
             return self.no_constructor(id, qual_tpe, ctx);
         }
         let plain = text.chars().next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
-            && text.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+            && text.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$')
             && text.chars().any(|c| c != '_');
         if !plain
             || matches!(&*text, nme::VALUES | nme::VALUE_OF)
