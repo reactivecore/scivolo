@@ -46,6 +46,12 @@ impl Ast {
         self.parens.get(&id).copied()
     }
 
+    /// The span of `id` as written: with the parentheses desugaring dropped (dotty's untyped
+    /// tree's span).
+    pub fn written_span(&self, id: NodeId) -> Span {
+        self.parens_span(id).unwrap_or_else(|| self.span(id))
+    }
+
     /// Position `id` at `span` unless it already has a source-derived span (dotty's `atSpan`).
     pub fn at_span(&mut self, id: NodeId, span: Span) -> NodeId {
         let old = self.span(id);

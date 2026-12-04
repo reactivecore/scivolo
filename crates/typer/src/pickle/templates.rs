@@ -107,7 +107,7 @@ impl TreePickler<'_> {
         };
         self.byte(QUALTHIS);
         match qual {
-            Some(q) => _ = self.buf.register_tree(q.index() as u32),
+            Some(q) => _ = self.buf.register_tree(self.tree_key(q)),
             None if self.super_calls.contains_key(&id) => {
                 self.synthetic_here(self.tpd.span(id).start_pos().to_synthetic(), Some(id))
             }

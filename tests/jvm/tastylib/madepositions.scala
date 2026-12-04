@@ -10,6 +10,12 @@ class Hash(bits: Array[Long]):
     val (a, b) = parse(n)
     a + b.length
 
+  def pair(first: Int, second: String): (Int, String) = (first, second)
+
+  def two(n: Int): Int =
+    val (c, d) = pair(second = n.toString, first = n)
+    c + d.length
+
   override def hashCode(): Int =
     var x: Long = 1234L
     var i: Int = 0
@@ -18,6 +24,17 @@ class Hash(bits: Array[Long]):
       i += 1
     }
     x.toInt
+
+  def fill(xs: Array[Int], i: Int): Unit =
+    xs(i) = (i << 2)
+    xs(i + 1) = i & (i - 1)
+
+class Holder(value: Int):
+  private val stored = value
+
+  assert(stored == value, "mismatch")
+
+  def check(): Unit = assert(stored > 0)
 
 class Ranges[E]:
   def sub(from: E = null.asInstanceOf[E], kind: Int = 0, to: E = null.asInstanceOf[E]): Int = kind

@@ -77,7 +77,7 @@ impl Typer<'_> {
         let pat_def = attrs.contains(Attrs::CHECK_PAT_DEF);
         let sel = if pat_def || attrs.contains(Attrs::CHECK_GEN_FROM) {
             let T::CaseDef { pat, .. } = *self.tpd.tree(typed_cases[0]) else { unreachable!("a case") };
-            match self.runtime_checked(sel, pat, pat_def) {
+            match self.runtime_checked((sel, self.ast.span(selector)), pat, pat_def) {
                 Ok(sel) => sel,
                 Err(what) => return self.unsupported(id, what),
             }

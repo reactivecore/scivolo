@@ -227,8 +227,8 @@ impl Ast {
         Mark { nodes: self.nodes.len(), mods: self.mods.len(), lines: self.line_starts.len() }
     }
 
-    /// Moves the spans of the trees and modifiers and the line starts added since `mark` `by`
-    /// bytes later.
+    /// Moves the spans of the trees, their dropped parentheses and modifiers and the line starts
+    /// added since `mark` `by` bytes later.
     pub fn shift_spans(&mut self, mark: Mark, by: crate::source::Offset) {
         let Mark { nodes, mods, lines } = mark;
         self.line_starts[lines..].iter_mut().for_each(|l| *l += by);
@@ -237,5 +237,7 @@ impl Ast {
         written.for_each(|m| m.span = m.span.shifted(by));
         let docs = self.doc_comments.iter_mut().filter(|(id, _)| id.index() >= nodes);
         docs.for_each(|(_, span)| *span = span.shifted(by));
+        let parens = self.parens.iter_mut().filter(|(id, _)| id.index() >= nodes);
+        parens.for_each(|(_, span)| *span = span.shifted(by));
     }
 }

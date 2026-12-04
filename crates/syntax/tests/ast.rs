@@ -71,3 +71,17 @@ fn lines_count_from_the_start_of_each_source() {
     assert_eq!(ast.line(10, 10), Some(1));
     assert_eq!(ast.line(14, 10), Some(3));
 }
+
+#[test]
+fn dropped_parentheses_move_with_their_source() {
+    let (mut ast, mut names) = (Ast::default(), Names::default());
+    let before = ast.node(Tree::Literal { value: Constant::Int(1) });
+    ast.set_parens_span(before, Span::new(0, 3, 0));
+    let mark = ast.mark();
+    let x = TName { name: names.intern("x"), is_type: false };
+    let after = ast.node(Tree::Ident { name: x });
+    ast.set_parens_span(after, Span::new(0, 3, 0));
+    ast.shift_spans(mark, 10);
+    assert_eq!(ast.parens_span(before), Some(Span::new(0, 3, 0)));
+    assert_eq!(ast.parens_span(after), Some(Span::new(10, 13, 10)));
+}
