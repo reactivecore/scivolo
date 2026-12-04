@@ -3654,3 +3654,53 @@ object Test {{
         &[&program("Inv2")],
     );
 }
+
+/// The lines, codes and messages of the warnings of typing `text` alone; none without the library.
+fn warnings(text: &str) -> Option<Vec<(usize, u16, String)>> {
+    let Ok(typed) = typed_unit(text, Units::errors_first())? else { panic!("{text} not typed") };
+    let line = |d: &syntax::diag::Diagnostic| text[..d.start as usize].matches('\n').count() + 1;
+    let warnings = typed.diags.items.iter().filter(|d| d.level == syntax::diag::Level::Warning);
+    Some(warnings.map(|d| (line(d), d.id.map_or(0, |id| id.code), d.message.clone())).collect())
+}
+
+/// Cases naming another object or enum case than a selector of its singleton type are E030
+/// warnings, a case before a reachable one included; a wildcard after the selector's own case is
+/// E030 on an object, E121 on an enum case, whose class is nullable.
+#[test]
+fn cases_of_other_objects_and_enum_cases_are_unreachable() {
+    let unreachable = |l: usize| vec![(l, 30, "Unreachable case".to_owned())];
+    let only_null =
+        "Unreachable case except for null (if this is intentional, consider writing case null => instead).";
+    let cases = [
+        ("enum E { case A, B }\ndef f = E.A match\n  case E.A => 1\n  case E.B => 2\n", unreachable(4)),
+        ("object O\nobject P\ndef g = O match\n  case P => 1\n  case O => 2\n", unreachable(4)),
+        ("enum E { case A, B }\ndef k = E.B match\n  case _: E => 1\n  case E.B => 2\n", unreachable(4)),
+        ("enum E { case A, B }\ndef h(e: E) = e match\n  case E.A => 1\n  case E.B => 2\n", vec![]),
+        ("object O\ndef m = O match\n  case O => 1\n  case _ => 2\n", unreachable(4)),
+        (
+            "enum E { case A, B }\ndef n = E.A match\n  case E.A => 1\n  case _ => 2\n",
+            vec![(4, 121, only_null.to_owned())],
+        ),
+    ];
+    for (text, expected) in cases {
+        let Some(got) = warnings(text) else { return };
+        assert_eq!(got, expected, "{text}");
+    }
+}
+
+/// Overriding a `val` parameter of a library class is a warning, an error under `-source future`;
+/// a parameter forwarded to it is neither, one without `override` is not supported.
+#[test]
+fn overrides_of_val_parameters_of_library_classes() {
+    let nlrc = "scala.runtime.NonLocalReturnControl[Int]";
+    let overriding = format!("class N extends {nlrc}(new Object, 1):\n  override val value = 2\n");
+    let forwarding = format!("class K(override val key: AnyRef) extends {nlrc}(key, 1)\n");
+    let unmarked = format!("class U extends {nlrc}(new Object, 1):\n  val value = 2\n");
+    let future = "import scala.language.future\n";
+    let message = "cannot override val parameter value value in class NonLocalReturnControl";
+    let rejected =
+        [(&*format!("{future}{overriding}"), message), (&*unmarked, "override without override modifier")];
+    check(&rejected, &[&format!("{future}{forwarding}")]);
+    let Some(got) = warnings(&overriding) else { return };
+    assert_eq!(got, [(2, 0, message.to_owned())]);
+}

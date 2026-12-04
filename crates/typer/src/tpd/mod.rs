@@ -4,6 +4,7 @@
 mod build;
 mod children;
 mod envelope;
+mod for_maps;
 mod format_views;
 mod info;
 pub mod print;
@@ -42,6 +43,7 @@ pub struct Tpd {
     lists: Vec<TNodeId>,
     clauses: Vec<List>,
     trailing_maps: FxHashSet<TNodeId>,
+    tupling_maps: FxHashSet<TNodeId>,
     backquoted: FxHashSet<TNodeId>,
     synthetic_units: FxHashSet<TNodeId>,
     spliced_in_call: FxHashSet<TNodeId>,
@@ -146,20 +148,6 @@ impl Tpd {
         &self.clauses[c.range()]
     }
 
-    /// Marks `id`, the `map` call a `for` ends in, as one returning its generator's pattern or
-    /// `()` (dotty's `TrailingForMap`).
-    pub fn mark_trailing_map(&mut self, id: TNodeId) {
-        self.trailing_maps.insert(id);
-    }
-
-    pub fn unmark_trailing_map(&mut self, id: TNodeId) {
-        self.trailing_maps.remove(&id);
-    }
-
-    pub fn is_trailing_map(&self, id: TNodeId) -> bool {
-        self.trailing_maps.contains(&id)
-    }
-
     /// Marks `id`, a pattern identifier written in back-quotes (dotty's `Backquoted`).
     pub fn mark_backquoted(&mut self, id: TNodeId) {
         self.backquoted.insert(id);
@@ -198,11 +186,12 @@ impl Tpd {
         self.spliced_in_call.contains(&id)
     }
 
-    /// Gives `copy` the marks of tree `t`: trailing map, back-quoted, synthetic unit, spliced in
-    /// the call, and its path type if `copy` has `t`'s type.
+    /// Gives `copy` the marks of tree `t`: trailing or tupling map, back-quoted, synthetic unit,
+    /// spliced in the call, and its path type if `copy` has `t`'s type.
     pub fn copy_marks(&mut self, t: TNodeId, copy: TNodeId) {
         let marks = [
             &mut self.trailing_maps,
+            &mut self.tupling_maps,
             &mut self.backquoted,
             &mut self.synthetic_units,
             &mut self.spliced_in_call,
