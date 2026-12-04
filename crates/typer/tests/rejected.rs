@@ -3568,3 +3568,17 @@ fn cases_of_other_objects_and_enum_cases_are_unreachable() {
         assert_eq!(got, expected, "{text}");
     }
 }
+
+/// Overriding a `val` parameter of a library class is a warning, an error under `-source future`;
+/// a parameter forwarded to it is neither.
+#[test]
+fn overrides_of_val_parameters_of_library_classes() {
+    let nlrc = "scala.runtime.NonLocalReturnControl[Int]";
+    let overriding = format!("class N extends {nlrc}(new Object, 1):\n  override val value = 2\n");
+    let forwarding = format!("class K(override val key: AnyRef) extends {nlrc}(key, 1)\n");
+    let future = "import scala.language.future\n";
+    let message = "cannot override val parameter value value in class NonLocalReturnControl";
+    check(&[(&format!("{future}{overriding}"), message)], &[&format!("{future}{forwarding}")]);
+    let Some(got) = warnings(&overriding) else { return };
+    assert_eq!(got, [(2, 0, message.to_owned())]);
+}

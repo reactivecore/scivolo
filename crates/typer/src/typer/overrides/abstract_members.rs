@@ -5,7 +5,7 @@
 //! `checkNoAbstractMembers` rejects.
 
 use super::super::Typer;
-use super::OverrideChecks;
+use super::{OverrideChecks, is_library_class_param};
 use crate::defn::{EQUALS, PRODUCT};
 use crate::symbols::Syms;
 use names::{name_kinds, nme};
@@ -64,8 +64,9 @@ impl OverrideChecks {
                 t.complete(d);
                 let implemented = members.into_iter().any(|m| {
                     t.complete(m);
-                    let concrete =
-                        t.is_concrete(m) || is_class_param(t.u, m) || expanded && is_made(&t.syms, t.u, m);
+                    let concrete = t.is_concrete(m)
+                        || is_library_class_param(t.u, m)
+                        || expanded && is_made(&t.syms, t.u, m);
                     concrete && t.implements(site, m, d)
                 });
                 if !implemented {
@@ -75,12 +76,6 @@ impl OverrideChecks {
         }
         None
     }
-}
-
-/// Whether `m` is the parameter of a library class, a field.
-fn is_class_param(u: &Universe, m: SymbolId) -> bool {
-    let s = u.symbol(m);
-    s.tree.is_some() && s.kind == Kind::Param && s.owner.is_some_and(|o| u.is_class(o))
 }
 
 /// Whether `m` is a member a macro made in a class of the unit, which is concrete.
