@@ -1132,20 +1132,21 @@ dist-check:
 # plugins (tmp/sbt-global instead of ~/.sbt/1.0).
 sbt_plugin_global := justfile_directory() / "tmp/sbt-global"
 
-# Run the sbt plugin's scripted tests (sbt-plugin/plugin/src/sbt-test) with the distribution.
+# Run the sbt plugin's scripted tests (sbt-plugin/plugin/src/sbt-test) with the distribution: all in
+# sbt 1, those of the group `sbt-scivolo` in sbt 2.
 sbt-plugin-test: dist
-    cd sbt-plugin && SCIVOLO_HOME="$(python3 ../scripts/dist.py path)" sbt -batch -Dsbt.global.base={{ sbt_plugin_global }} scripted
+    cd sbt-plugin && SCIVOLO_HOME="$(python3 ../scripts/dist.py path)" sbt -batch -Dsbt.global.base={{ sbt_plugin_global }} plugin/scripted "++ 3.x" "plugin/scripted sbt-scivolo/*"
 
-# Publish the sbt plugin and its compiler bridge to the local Ivy repository, as the workspace
-# version, with `-SNAPSHOT` outside its release tag.
+# Publish the sbt 1 and sbt 2 plugins and their compiler bridge to the local Ivy repository, as the
+# workspace version, with `-SNAPSHOT` outside its release tag.
 sbt-plugin-publish-local:
-    cd sbt-plugin && sbt -batch -Dsbt.global.base={{ sbt_plugin_global }} publishLocal
+    cd sbt-plugin && sbt -batch -Dsbt.global.base={{ sbt_plugin_global }} +publishLocal
 
 # Run sbt with the commands `args` in the sbt project `dir`, the distribution as SCIVOLO_HOME;
-# Firefox, which browser tests start, runs headless.
+# Firefox, which browser tests start, runs headless; sbt 2 runs in the foreground, without its client.
 [positional-arguments]
 sbt-try dir *args:
-    home="$(python3 scripts/dist.py path)" && cd "$1" && shift && MOZ_HEADLESS=true SCIVOLO_HOME="$home" sbt -batch "$@"
+    home="$(python3 scripts/dist.py path)" && cd "$1" && shift && MOZ_HEADLESS=true SCIVOLO_HOME="$home" sbt -batch --server "$@"
 
 # Whether `ci` runs the release `check`: SCIVOLO_RELEASE_CHECK, `true` when unset.
 release_check := env_var_or_default("SCIVOLO_RELEASE_CHECK", "true")
