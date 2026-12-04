@@ -3766,3 +3766,30 @@ fn missing_members_named_with_dollars() {
         &[],
     );
 }
+
+#[test]
+fn level_zero_terms_and_this_in_quotes_are_errors() {
+    let this = "access to Bar.this from wrong staging level:\n - the definition is at level 0,";
+    let param = "access to parameter x from wrong staging level";
+    let class = |body: &str| {
+        format!(
+            "import scala.quoted.*\nclass Bar:\n  def local = ()\n  def m(using Quotes): Expr[Unit] = {body}\n"
+        )
+    };
+    let (local, this_local) = (class("'{ local }"), class("'{ this.local }"));
+    let param_text = "import scala.quoted.*\nobject O:\n  def f(x: Int)(using Quotes): Expr[Int] = '{ x }\n";
+    let accepted = "import scala.quoted.*
+object O:
+  def nested(using Quotes): Expr[Int] = '{ val z = 1; ${ Expr(1) } + z }
+  def inner(using Quotes): Expr[Int] = '{ val z = 1; ${ '{ z + 1 } } }
+  def lambda(using Quotes): Expr[Int => Int] = '{ (a: Int) => a + 1 }
+  def cls(using Quotes): Expr[Int] = '{ class A { def p = q; def q = 1 }; new A().p }
+  def fwd(using Quotes): Expr[Int] = '{ def f: Int = g; def g = 1; f }
+  def spliced(x: Int)(using Quotes): Expr[Int] = '{ ${ Expr(x) } + 1 }
+  def tagged[T](x: Expr[T])(using t: Type[T], q: Quotes): Expr[Option[T]] = '{ Some($x): Option[t.Underlying] }
+  def imported(using Quotes): Expr[Int] = '{ import scala.math.max; max(1, 2) }
+";
+    let nested = "import scala.quoted.*\nobject Q { def f(using Quotes): Expr[Expr[Int]] = '{ '{ 1 } } }\n";
+    let outer_quotes = "access to parameter x$1 from wrong staging level:\n - the definition is at level 0,\n - but the access is at level 1.\n\nHint: Nested quote needs a local context defined at level 1.";
+    check(&[(&local, this), (&this_local, this), (param_text, param), (nested, outer_quotes)], &[accepted]);
+}

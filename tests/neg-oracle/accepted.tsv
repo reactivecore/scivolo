@@ -1,7 +1,5 @@
-25198	#623 macros, staging, tuples
 adhoc-extension	#110 warnings as errors
 cc-fresh-levels.scala	#45 capture checking
-hidden-type-errors	#623 macros, staging, tuples
 i12188	#110 warnings as errors
 i13946	#110 warnings as errors
 i15474b.scala	#110 warnings as errors
@@ -10,7 +8,6 @@ i17132.min.scala	#567 dotty's limits
 i17612b	#110 warnings as errors
 i17613b	#110 warnings as errors
 i20245	#567 dotty's limits
-i22592.scala	#623 macros, staging, tuples
 i25095.scala	#110 warnings as errors
 i25548.scala	#110 warnings as errors
 i25571.scala	#110 warnings as errors
@@ -20,4 +17,3 @@ impl-conv	#110 warnings as errors
 infer-union-warning-id.scala	#110 warnings as errors
 localReaches.scala	#45 capture checking
 mixed_cc	#45 capture checking
-tuple-oob1.scala	#623 macros, staging, tuples

@@ -25,7 +25,7 @@
 22550.scala	refused	the typer does not support extractor with more parameters
 22550b.scala	refused	the typer does not support extractor with more parameters
 24782.scala	refused	the typer does not support application of a non-method
-25198	accepted	
+25198	passed	
 3559.scala	passed	
 3559b.scala	refused	the typer does not support unresolved name b
 3559c.scala	refused	the typer does not support unresolved name a
@@ -330,7 +330,7 @@ given-loop-prevention.scala	refused	the typer does not support no implicit argum
 given-pattern.scala	missing errors	given-pattern.scala:12 given-pattern.scala:8
 given-triangle.scala	refused	the typer does not support implicit priority change between Scala 3.6 and 3.7
 harmonize.scala	refused	the typer does not support adaptation
-hidden-type-errors	accepted	
+hidden-type-errors	passed	
 hk-bounds.scala	passed	
 hk-variance.scala	passed	
 hk-variance2.scala	refused	the typer does not support override with an incompatible type
@@ -870,7 +870,7 @@ i22575.scala	refused	the typer does not support requireConst of a value it does 
 i22589.scala	skipped	option `-Ysafe-init-global`
 i22589b.scala	passed	
 i22589c.scala	passed	
-i22592.scala	accepted	
+i22592.scala	passed	
 i22620.scala	passed	
 i22660.scala	passed	
 i22670	skipped	warnings as errors
@@ -1801,7 +1801,7 @@ tuple-filter-compat.scala	refused	the typer does not support override with an in
 tuple-filter.scala	refused	the typer does not support no implicit argument
 tuple-isMappedBy-2.scala	passed	
 tuple-isMappedBy.scala	refused	the typer does not support no implicit argument
-tuple-oob1.scala	accepted	
+tuple-oob1.scala	passed	
 tuple-ops.scala	refused	the typer does not support adaptation
 tuple-patterns.scala	passed	
 tupled-function-instances-2.scala	missing errors	tupled-function-instances-2.scala:10 tupled-function-instances-2.scala:11 tupled-function-instances-2.scala:12 tupled-function-instances-2.scala:13 tupled-funct

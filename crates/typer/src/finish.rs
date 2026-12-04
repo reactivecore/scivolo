@@ -71,6 +71,7 @@ impl Units {
             if !self.typer_only {
                 typer.check_cross_versions(root);
             }
+            typer.check_stage_levels(root);
             self.note(&mut typer);
         }
         typer.report_post_typer_errors(typed_diags);

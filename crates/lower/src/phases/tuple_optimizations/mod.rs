@@ -207,15 +207,22 @@ fn concat(
 }
 
 /// `tup._n+1` through `TupleN` for a constant `n`, of `t`'s type (dotty's `transformTupleApply`);
-/// none of more than 22 elements.
+/// none of more than 22 elements. Reports a constant `n` out of the tuple's bounds.
 fn apply(l: &mut Lower, t: TNodeId, tup: TNodeId, index: TNodeId) -> Option<TNodeId> {
     let index_type = l.tpd.tpe(index);
     let Type::Constant(tag, n) = *l.u.ty(index_type) else { return None };
     if tag != INTconst {
         return None;
     }
-    let tpes = elements(l, tup)?;
-    let n = usize::try_from(n).ok().filter(|&n| n < tpes.len())?;
+    let tpes = elements(l, tup);
+    let n = n as i32;
+    let in_bounds = usize::try_from(n).ok().filter(|&n| tpes.as_ref().is_none_or(|tpes| n < tpes.len()));
+    let Some(n) = in_bounds else {
+        let at = if tpes.is_some() { l.tpd.span(index) } else { l.tpd.span(t).without_inlined_call() };
+        l.report_error(at, format!("index out of bounds: {n}"));
+        return None;
+    };
+    let tpes = tpes?;
     let tuple = tuple_type(l, &tpes)?;
     let class = l.u.class_symbol(tuple)?;
     let selector = method(l, class, &format!("_{}", n + 1))?;

@@ -169,6 +169,9 @@ impl Inlining<'_> {
                 if let Some(before) = selected {
                     self.reapply(t, before);
                 }
+                if self.in_macro_result {
+                    self.check_macro_args(t);
+                }
                 self.check_access(t, owner)?;
                 self.retyped(t, owner)
             }

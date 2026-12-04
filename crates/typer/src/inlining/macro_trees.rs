@@ -1,14 +1,28 @@
 //! Checks of the trees macros return: `this` only of the classes enclosing it, each symbol
-//! defined once, an existing one only in place of the definition it replaces.
+//! defined once, an existing one only in place of the definition it replaces, arguments of their
+//! parameters' types.
 
 use super::macro_definitions::is_definition;
 use super::{Inlining, Unsupported};
 use crate::tpd::{TNodeId, Tree as T};
 use rustc_hash::FxHashSet;
 use syntax::ast::Span;
-use tasty::{Kind, SymbolId};
+use tasty::{Kind, SymbolId, Type, TypeId, Universe};
+
+/// The error of a macro whose closure refers to a named method under `-Xcheck-macros`.
+const NAMED_CLOSURE: &str = "Exception occurred while executing macro expansion.\njava.lang.AssertionError: Closures must refer to anonymous functions";
 
 impl Inlining<'_> {
+    /// Reports at the outermost inline call that macro result `t` has a closure of a named method
+    /// (`has_named_closure`) if the call's file is compiled with `-Xcheck-macros`; whether it did.
+    pub fn reports_named_closure(&mut self, t: TNodeId) -> bool {
+        let reports = self.host.check_macros(self.outermost_span) && self.has_named_closure(t);
+        if reports {
+            self.error(self.outermost_span, NAMED_CLOSURE.to_owned());
+        }
+        reports
+    }
+
     /// Refuses tree `t`, owned by `owner`, if it defines a symbol twice, defines a value or method
     /// that is neither local, nor a member of a class `t` defines, nor one of `members_of`, or
     /// refers to the `this` of a class other than a static object that does not enclose the
@@ -53,6 +67,81 @@ impl Inlining<'_> {
         Ok(())
     }
 
+    /// Reports E007 for each argument of application `t` in a macro's result whose type does not
+    /// conform to its parameter's, as `Apply(Select.unique(a, "foo"), List(stringTerm))` for
+    /// `def foo(x: Int)` (dotty's retyping of an expansion in `Inliner`); converts a constant
+    /// argument as dotty's adaptation does, `Literal(IntConstant(1))` for `def foo(x: Long)`.
+    /// Parameters whose types depend on others, repeated and by-name ones are not checked, nor
+    /// arguments that conform with opaque types seen as their right-hand sides.
+    pub fn check_macro_args(&mut self, t: TNodeId) {
+        let T::Apply { fun, args } = *self.tpd.tree(t) else { return };
+        let info = self.u.widen(self.tpd.tpe(fun));
+        let Some(method) = self.u.method(info) else { return };
+        let params: Vec<TypeId> = method.params.iter().map(|&(_, p)| p).collect();
+        let mut args = self.tpd.items(args).to_vec();
+        if params.len() != args.len() {
+            return;
+        }
+
+        let mut converted = false;
+        for (arg, param) in args.iter_mut().zip(params) {
+            if self.u.by_name(param).is_some()
+                || self.u.repeated_elem(param).is_some()
+                || self.is_dependent(param)
+                || self.conforms_transparently(self.tpd.tpe(*arg), param)
+            {
+                continue;
+            }
+            let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
+            if let Some(c) = self.host.conformed_arg(lent, *arg, param) {
+                (*arg, converted) = (c, true);
+            }
+        }
+
+        if converted {
+            let args = self.tpd.list(&args);
+            self.tpd.get_mut(t).tree = T::Apply { fun, args };
+        }
+    }
+
+    /// Whether `found` conforms to `required`, also with opaque types seen as their right-hand
+    /// sides, as dotty's opaque proxies of inlined code make them.
+    fn conforms_transparently(&mut self, found: TypeId, required: TypeId) -> bool {
+        if self.u.is_subtype(found, required) {
+            return true;
+        }
+        let found = self.u.widen(found);
+        let (found, required) = (without_opaques(self.u, found), without_opaques(self.u, required));
+        self.u.is_subtype(found, required)
+    }
+
+    /// Whether a closure in tree `t` refers to a method other than an anonymous function, as
+    /// `Closure(Ident(namedMethod), None)` makes it (the assertion of dotty's `Closure.apply`
+    /// under `-Xcheck-macros`).
+    pub fn has_named_closure(&self, t: TNodeId) -> bool {
+        let mut todo = vec![t];
+        while let Some(n) = todo.pop() {
+            if let T::Closure { meth, .. } = *self.tpd.tree(n)
+                && let Some(m) = self.tpd.sym(meth)
+                && !self.u.symbol(m).name.starts_with(names::nme::ANON_FUN)
+            {
+                return true;
+            }
+            todo.extend(self.tpd.children(n));
+        }
+        false
+    }
+
+    /// Whether type `t` refers to a parameter of a method or type lambda.
+    fn is_dependent(&mut self, t: TypeId) -> bool {
+        let mut dependent = false;
+        self.u.map_type(t, &mut |u, x| {
+            dependent |= matches!(u.ty(x), Type::Param(..));
+            None
+        });
+        dependent
+    }
+
     /// Refuses definitions `made` that a macro annotation on `def` with companion `companion`
     /// returned if they add one beside a top-level class, define a symbol twice, or define one
     /// neither of the definitions they replace nor made from `fresh` on (dotty's `checkMacroDef`).
@@ -88,4 +177,12 @@ impl Inlining<'_> {
         }
         Ok(())
     }
+}
+
+/// Replaces the opaque types in `t`, at any depth, by their right-hand sides.
+fn without_opaques(u: &mut Universe, t: TypeId) -> TypeId {
+    u.map_type(t, &mut |u, x| {
+        let expanded = u.dealias_opaque(x);
+        (expanded != x).then(|| without_opaques(u, expanded))
+    })
 }

@@ -60,6 +60,10 @@ impl Host for NoHost {
 
     fn error(&mut self, _: Span, _: String) {}
 
+    fn conformed_arg(&mut self, _: Lent<'_>, _: TNodeId, _: TypeId) -> Option<TNodeId> {
+        None
+    }
+
     fn inlined_error(&mut self, _: Span, _: Span, _: String) {}
 
     fn warning(&mut self, _: Span, _: String) {}

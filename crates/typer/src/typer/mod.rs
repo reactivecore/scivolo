@@ -257,6 +257,7 @@ mod splice_patterns;
 mod spliced_args;
 mod spreads;
 pub(crate) mod stability;
+mod stage_levels;
 mod stats;
 mod structural;
 mod structural_calls;

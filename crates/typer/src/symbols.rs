@@ -216,13 +216,13 @@ impl Syms {
             return format!("constructor {}", u.symbol(owner).name);
         }
         let kind = match s.kind {
+            Kind::Param if s.owner.is_some_and(|o| u.symbol(o).kind == Kind::Def) => "parameter",
             _ if s.kind.is_term() && flags.is(f::GIVEN) => "given instance",
             Kind::Val if s.flags.has(t::OBJECT) => "object",
             Kind::Class if flags.is(f::TRAIT) || u.is_trait(sym) => "trait",
             Kind::Class => "class",
             Kind::Type | Kind::TypeParam => "type",
             Kind::Def => "method",
-            Kind::Param if s.owner.is_some_and(|o| u.symbol(o).kind == Kind::Def) => "parameter",
             _ if flags.is(f::MUTABLE) => "variable",
             _ if flags.is(f::LAZY) => "lazy value",
             _ => "value",
