@@ -14,6 +14,8 @@ public class J_2 extends D<String> { // error
 
   public static <A extends D<String>> void genericDS() {} // error
 
+  public static void useCO(C<Object> co) {} // error
+
   public static void useOK(D<?> ds) {}
 
   public static D<?> getOK() {return null;}
