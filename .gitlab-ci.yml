@@ -406,7 +406,6 @@ suite:macos:
     - scripts/fetch-scala-cli.sh
     - export PATH="$CI_PROJECT_DIR/tmp/tools/scala-cli-1.14.0:$PATH"
     - rustc --version && clang --version && java -version && scala-cli version --cli-version
-    - id; echo "$PATH" | tr ':' '\n' | while read -r d; do echo "PATH $d -x $(test -x "$d" && echo yes || echo no) $(ls -ld "$d" 2>&1)"; done
     - just ci-suite
 
 # The relocatable distribution (`just dist`), checked from a copy: on main, on release tags and
