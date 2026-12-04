@@ -60,6 +60,19 @@ impl Universe {
         out
     }
 
+    /// Enters the classes of the Java sources and gives each with the module class of its static
+    /// members.
+    pub fn java_source_classes(&mut self) -> Vec<SymbolId> {
+        let Some(sources) = self.java_sources() else { return Vec::new() };
+        let mut out = Vec::new();
+        for at in sources.classes() {
+            let Some(class) = class_symbol(self, &at.internal) else { continue };
+            out.push(class);
+            out.extend(self.companion_module(class).and_then(|m| self.module_class(m)));
+        }
+        out
+    }
+
     /// The member of `owner` entered from member `m` of a class file.
     fn member_of(&self, owner: SymbolId, m: &MemberInfo) -> Option<SymbolId> {
         let decls = self.symbol(owner).decls.iter().copied();

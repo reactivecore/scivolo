@@ -139,6 +139,7 @@ mod java_classes;
 mod java_enums;
 mod java_members;
 mod java_objects;
+mod java_source_bounds;
 mod jdk_members;
 mod js_internal_annotations;
 mod kept_trees;

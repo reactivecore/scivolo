@@ -49,7 +49,6 @@ i25644.scala	#45 capture checking
 i4385.scala	#567 dotty's limits
 impl-conv	#110 warnings as errors
 infer-union-warning-id.scala	#110 warnings as errors
-java-wrong-bounds	#618 bounds
 localReaches.scala	#45 capture checking
 mixed_cc	#45 capture checking
 preview-message.scala	#621 @experimental, @preview
