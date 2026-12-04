@@ -12,12 +12,21 @@ use tasty::tags::{EXTENSION, IMPLICIT};
 use tasty::{SymbolId, Type, TypeId};
 use typer::tpd::{List, TNodeId, Tree};
 
-/// Drops the trailing `map` calls of `for` comprehensions in unit `root`, inner ones first; the
-/// calls of `Inlined` trees are left as they are.
+/// dotty's warning at a `for` with several value definitions whose result type tupling may change.
+const TUPLING_MIGRATION: &str =
+    "For comprehension with multiple val assignments may change result type in 3.8";
+
+/// Drops the trailing `map` calls of `for` comprehensions in unit `root`, inner ones first, and
+/// warns at the calls the typer marked as tupling maps; the calls of `Inlined` trees are left as
+/// they are.
 pub fn transform(l: &mut Lower, root: TNodeId) -> Result<()> {
     for t in subtrees(l.tpd, root).into_iter().rev() {
         match *l.tpd.tree(t) {
             Tree::Apply { .. } => {
+                if l.tpd.is_tupling_map(t) {
+                    let at = l.tpd.span(t);
+                    l.warnings.warning_at(at.start(), at.end(), at.point(), TUPLING_MIGRATION);
+                }
                 if let Some(r) = dropped(l, t) {
                     l.copy_node(t, r);
                 }
