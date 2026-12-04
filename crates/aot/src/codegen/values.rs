@@ -5,7 +5,7 @@ use crate::R;
 use cranelift_codegen::ir::immediates::{Ieee32, Ieee64};
 use cranelift_codegen::ir::{InstBuilder, Value, types};
 use cranelift_frontend::FunctionBuilder;
-use cranelift_module::Module;
+use cranelift_module::{FuncId, Linkage, Module};
 use nir::{Type, TypeId, Val, ValId};
 
 impl FnBuilder<'_, '_> {
@@ -128,5 +128,31 @@ impl FnBuilder<'_, '_> {
             types::F64 => self.b.ins().f64const(0.0),
             t => self.b.ins().iconst(t, 0),
         })
+    }
+
+    /// Fits `values` to the parameters of direct callee `f`. An integer passed to a C function
+    /// with a parameter of another width is zero-extended or truncated to it, as the call of an
+    /// extern through a Scala overload (`malloc(64)` of extern `malloc(CSize)`) passes it.
+    /// Refuses another count, or another kind of value for a C function.
+    pub fn callee_args(&mut self, f: FuncId, values: &mut [Value]) -> R<()> {
+        let decl = self.module.declarations().get_function_decl(f);
+        let name = decl.linkage_name(f).into_owned();
+        let params: Vec<types::Type> = decl.signature.params.iter().map(|p| p.value_type).collect();
+        if params.len() != values.len() {
+            return Err(format!("{name} takes {} arguments, the call passes {}", params.len(), values.len()));
+        }
+        if decl.linkage != Linkage::Import {
+            return Ok(());
+        }
+        for (v, t) in values.iter_mut().zip(params) {
+            let from = self.b.func.dfg.value_type(*v);
+            *v = match (from == t, from.is_int() && t.is_int()) {
+                (true, _) => *v,
+                (false, true) if from.bits() < t.bits() => self.b.ins().uextend(t, *v),
+                (false, true) => self.b.ins().ireduce(t, *v),
+                (false, false) => return Err(format!("{name} takes {t}, the call passes {from}")),
+            };
+        }
+        Ok(())
     }
 }

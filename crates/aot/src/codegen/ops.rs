@@ -73,15 +73,7 @@ impl FnBuilder<'_, '_> {
         };
         let call = match direct {
             Some(f) => {
-                let decl = self.module.declarations().get_function_decl(f);
-                if decl.signature.params.len() != values.len() {
-                    let name = decl.linkage_name(f).into_owned();
-                    return Err(format!(
-                        "{name} takes {} arguments, the call passes {}",
-                        decl.signature.params.len(),
-                        values.len()
-                    ));
-                }
+                self.callee_args(f, &mut values)?;
                 let fref = self.module.declare_func_in_func(f, self.b.func);
                 self.b.ins().call(fref, &values)
             }

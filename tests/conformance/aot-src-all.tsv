@@ -25,7 +25,7 @@ Nb24statics	passed
 Ni26callback	passed		
 Ni26cquote	passed		
 Ni26funcptr	passed		
-Ni26intrinsics	not compiled		#602
+Ni26intrinsics	passed		
 Ni26links	passed		
 Ni26linktime	passed		
 Ni26services	passed		
