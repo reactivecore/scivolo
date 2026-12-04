@@ -3566,5 +3566,7 @@ object O:
   def tagged[T](x: Expr[T])(using t: Type[T], q: Quotes): Expr[Option[T]] = '{ Some($x): Option[t.Underlying] }
   def imported(using Quotes): Expr[Int] = '{ import scala.math.max; max(1, 2) }
 ";
-    check(&[(&local, this), (&this_local, this), (param_text, param)], &[accepted]);
+    let nested = "import scala.quoted.*\nobject Q { def f(using Quotes): Expr[Expr[Int]] = '{ '{ 1 } } }\n";
+    let outer_quotes = "access to parameter x$1 from wrong staging level:\n - the definition is at level 0,\n - but the access is at level 1.\n\nHint: Nested quote needs a local context defined at level 1.";
+    check(&[(&local, this), (&this_local, this), (param_text, param), (nested, outer_quotes)], &[accepted]);
 }
