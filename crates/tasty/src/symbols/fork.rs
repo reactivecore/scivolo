@@ -61,6 +61,7 @@ impl Universe {
             signature_polymorphic: self.signature_polymorphic.clone(),
             annotation_defaults: self.annotation_defaults.clone(),
             jdk_member_classes: self.jdk_member_classes.clone(),
+            jdk_parented: self.jdk_parented.clone(),
             jdk_companion_classes: self.jdk_companion_classes.clone(),
             jdk_checked: self.jdk_checked.clone(),
             self_types: self.self_types.clone(),
