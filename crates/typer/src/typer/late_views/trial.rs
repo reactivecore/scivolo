@@ -3,12 +3,10 @@
 //   compiler/src/dotty/tools/dotc/typer/ProtoTypes.scala
 //! The typer's state before a call is typed, restored if the call fails.
 
-use super::super::{
-    Typer, implicits::Snapshot, protos::FunProto, report::RefusalMark, unique_names::UniqueMark,
-};
-use crate::constraint::attempt::Attempt;
+use super::super::{Typer, protos::FunProto};
+use super::mark::TyperMark;
 use crate::tpd::TNodeId;
-use syntax::{ast::NodeId, diag::Level, names::FreshCounters};
+use syntax::{ast::NodeId, diag::Level};
 
 /// The state before a call to the arguments of a prototype is typed (dotty's `TyperState` of
 /// `tryEither`).
@@ -18,19 +16,9 @@ pub struct CallTrial {
     fresh: Vec<NodeId>,
 }
 
-/// The parts of the typer's state that typing a call changes and a failed call restores.
-#[derive(Clone)]
-pub struct TyperMark {
-    diags: usize,
-    unsupported: RefusalMark,
-    constraint: Attempt,
-    dictionary: Snapshot,
-    uniques: UniqueMark,
-    counters: FreshCounters,
-}
-
 /// The arguments of a call typed while it was tried: the states around, the trees under them
-/// that typing defined nothing for, and whether constraints changed between them.
+/// that typing defined nothing for, and whether constraints changed between them; an argument
+/// not kept is `None`, typed again by the call that follows.
 pub struct TrialArgs {
     pub before: TyperMark,
     pub after: TyperMark,
@@ -100,7 +88,7 @@ impl CallTrial {
 
     /// Takes the constraint back to after `args` and tells whether they may be kept: if
     /// constraints changed before or between them, their trees mention no variable left open by
-    /// the trial or changed by them, and, with changes between, none is a method not applied yet.
+    /// the trial or changed by them, and, with changes between, none is a method with parameters not applied yet.
     fn keeps_constraint(&self, t: &mut Typer<'_>, args: &TrialArgs) -> bool {
         let (trial, before, after) = (self.state.constraint, args.before.constraint, args.after.constraint);
         t.constraint.abandon(after);
@@ -110,7 +98,7 @@ impl CallTrial {
         let Some(changed) = t.constraint.older_vars_changed(trial, (before, after)) else { return false };
         let typed = args.typed.iter().flatten();
         if typed.clone().any(|&a| t.mentions_vars_since((trial, &changed), a))
-            || args.gaps && typed.clone().any(|&a| t.is_method_typed(a))
+            || args.gaps && typed.clone().any(|&a| t.is_method_with_params_typed(a))
         {
             return false;
         }
@@ -144,59 +132,13 @@ impl Typer<'_> {
         Ok(typed)
     }
 
-    /// Gives the arguments of `proto` typed by a failed call to them and kept, if `args` are all
-    /// of them and all are typed (dotty's cached `FunProto.typedArgs`).
-    pub fn kept_typed_args(&self, proto: usize, args: &[NodeId]) -> Option<Vec<TNodeId>> {
+    /// Gives the arguments of `proto` typed by a failed call to them and kept, `None` for one not
+    /// kept, if `args` are all of them (dotty's cached `FunProto.typedArgs`).
+    pub fn kept_typed_args(&self, proto: usize, args: &[NodeId]) -> Option<Vec<Option<TNodeId>>> {
         let p = &self.protos[proto];
         if !self.late_views.kept.contains(&proto) || args != p.args {
             return None;
         }
-        p.typed.as_ref()?.iter().copied().collect()
-    }
-}
-
-impl TyperMark {
-    /// Records the typer's current state.
-    pub fn take(t: &Typer<'_>) -> Self {
-        TyperMark {
-            diags: t.diags.items.len(),
-            unsupported: t.refusal_mark(),
-            constraint: t.constraint.attempt(),
-            dictionary: t.history.snapshot(),
-            uniques: t.syms.uniques.mark(),
-            counters: t.fresh.counters(),
-        }
-    }
-
-    fn restore(self, t: &mut Typer<'_>) {
-        t.retract_diags(self.diags);
-        t.constraint.abandon(self.constraint);
-        t.restore_unsupported(self.unsupported);
-        t.history.restore(self.dictionary);
-        t.syms.uniques.rollback(self.uniques);
-        t.fresh.reset_counters(self.counters);
-    }
-
-    /// Tells whether nothing was reported or refused between `before` and `self`.
-    pub fn reports_nothing_since(&self, before: &TyperMark) -> bool {
-        self.diags == before.diags && self.unsupported == before.unsupported
-    }
-
-    /// Tells whether constraints changed between `before` and `self`.
-    pub fn constrained_since(&self, before: &TyperMark) -> bool {
-        self.constraint != before.constraint
-    }
-
-    /// Tells whether nothing a trial undoes but constraints changed between `self` and `other`.
-    pub fn is_same_but_constraint(&self, other: &TyperMark) -> bool {
-        let lazies = |m: &TyperMark| -> Vec<_> {
-            m.dictionary.0.iter().map(|l| (l.tpe, l.number, l.rhs, l.refs.len())).collect()
-        };
-        self.diags == other.diags
-            && self.unsupported == other.unsupported
-            && self.dictionary.1 == other.dictionary.1
-            && lazies(self) == lazies(other)
-            && self.uniques == other.uniques
-            && self.counters.is_copy_of(&other.counters)
+        p.typed.clone()
     }
 }

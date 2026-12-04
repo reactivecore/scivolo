@@ -4,7 +4,8 @@
 //! adapted to them, kept if the call fails (dotty's `FunProto.typedArg` with `cacheTypedArg`).
 
 use super::super::{Pt, Typer};
-use super::trial::{CallTrial, TrialArgs, TyperMark};
+use super::mark::TyperMark;
+use super::trial::{CallTrial, TrialArgs};
 use crate::constraint::attempt::Attempt;
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
@@ -14,8 +15,10 @@ use tasty::{Type, TypeId, TypeVars, VarId};
 /// The arguments of a call of one method typed while the call is tried, in their order, each as
 /// it was before its adaptation: the state before the first and before the last's adaptation,
 /// the trees under the arguments that typing defined nothing for then, and whether constraints
-/// changed between them; broken once an argument reported something, changed more than
-/// constraints after the one before, or was typed otherwise.
+/// changed between them; closed once an argument's adaptation failed, the arguments after it not
+/// kept (dotty caches no argument typed while an error is pending); broken once an argument
+/// reported something, changed more than constraints after the one before, or was typed
+/// otherwise.
 #[derive(Default)]
 pub struct Unadapted {
     first: Option<TyperMark>,
@@ -23,6 +26,7 @@ pub struct Unadapted {
     typed: Vec<(NodeId, TNodeId)>,
     fresh: Vec<NodeId>,
     gaps: bool,
+    closed: bool,
     broken: bool,
 }
 
@@ -49,13 +53,17 @@ impl CallTrial {
 }
 
 impl Unadapted {
-    /// Gives the arguments kept by the failed call, if they are `args`, all its arguments.
+    /// Gives the arguments kept by the failed call, if they are `args`, all its arguments, or
+    /// their first ones before the record closed.
     pub fn finished(self, args: &[NodeId]) -> Option<TrialArgs> {
         let (Some(before), Some(after)) = (self.first, self.last) else { return None };
-        if self.broken || !self.typed.iter().map(|&(a, _)| a).eq(args.iter().copied()) {
+        let n = self.typed.len();
+        let prefix = n <= args.len() && self.typed.iter().map(|&(a, _)| a).eq(args[..n].iter().copied());
+        if self.broken || !prefix || !self.closed && n != args.len() {
             return None;
         }
-        let typed = self.typed.into_iter().map(|(_, t)| Some(t)).collect();
+        let kept = self.typed.into_iter().map(|(_, t)| Some(t));
+        let typed = kept.chain(std::iter::repeat_n(None, args.len() - n)).collect();
         Some(TrialArgs { before, after, typed, fresh: self.fresh, gaps: self.gaps })
     }
 }
@@ -64,7 +72,8 @@ impl Typer<'_> {
     /// Types `a`, positional argument `i` of `proto`, against its parameter type `formal` as
     /// `arg_against` does with `pre`, `a` typed before if any, and records how `a` fared; if `a`
     /// is not typed yet, is taken by value, and `start_keeping_unadapted` keeps the arguments of
-    /// `proto`, records `a` typed before its adaptation unless that has a method type.
+    /// `proto`, records `a` typed before its adaptation unless that has a method type other than
+    /// one of a single empty parameter list.
     pub fn trial_arg_against(
         &mut self,
         (proto, i): (usize, usize),
@@ -91,20 +100,26 @@ impl Typer<'_> {
         if by_name || pre.is_some() {
             return self.arg_against(a, pre, formal, ctx);
         }
-        let Some(u) = self.late_views.unadapted.get_mut(&proto).filter(|u| !u.broken) else {
+        let before = TyperMark::take(self);
+        let last = self.late_views.unadapted.get(&proto).and_then(|u| u.last.as_ref());
+        let closes = last.is_some_and(|last| before.failed_since(last, self));
+        let Some(u) = self.late_views.unadapted.get_mut(&proto).filter(|u| !u.broken && !u.closed) else {
             return self.arg_against(a, None, formal, ctx);
         };
         if i != u.typed.len() || matches!(self.ast.tree(a), Tree::NamedArg { .. }) {
             u.broken = true;
             return self.arg_against(a, None, formal, ctx);
         }
+        if closes {
+            u.closed = true;
+            return self.arg_against(a, None, formal, ctx);
+        }
 
-        let before = TyperMark::take(self);
         self.late_views.capture = Some((a, proto));
         let arg = self.typed(a, Pt::Type(formal), ctx);
         self.late_views.capture = None;
         let captured = self.late_views.captured.take();
-        let captured = captured.filter(|c| !self.is_method_typed(c.tree));
+        let captured = captured.filter(|c| !self.is_method_with_params_typed(c.tree));
 
         let Some(u) = self.late_views.unadapted.get_mut(&proto) else { return arg };
         let follows = u.last.as_ref().is_none_or(|last| before.is_same_but_constraint(last));
@@ -163,5 +178,21 @@ impl Typer<'_> {
         let tpe = self.zonk(self.tpd.tpe(tree));
         let info = self.method_info(tpe).unwrap_or(tpe);
         matches!(self.u.ty(info), Type::Method { .. } | Type::Poly { .. })
+    }
+
+    /// Tells whether `tree` is a method not applied yet, as `is_method_typed`, but not one of a
+    /// single empty parameter list, as the Java method `s.length` that adaptation applies to `()`.
+    pub fn is_method_with_params_typed(&mut self, tree: TNodeId) -> bool {
+        let tpe = self.zonk(self.tpd.tpe(tree));
+        self.empty_method_result(tpe).is_none() && self.is_method_typed(tree)
+    }
+
+    /// Gives the result type of `tpe` if it is a method of a single empty parameter list, the
+    /// type of a reference to it applied to `()`.
+    pub fn empty_method_result(&mut self, tpe: TypeId) -> Option<TypeId> {
+        let info = self.method_info(tpe).unwrap_or(tpe);
+        let m = self.u.method(info).filter(|m| m.params.is_empty() && !m.implicit && !m.contextual)?;
+        let result = m.result;
+        self.u.method(result).is_none().then_some(result)
     }
 }

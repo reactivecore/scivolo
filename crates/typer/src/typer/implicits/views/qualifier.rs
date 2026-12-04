@@ -45,8 +45,9 @@ impl Typer<'_> {
         let args = self.viewed_args((prefix, syms), name, proto, ctx)?;
         let arg_ctx = self.protos[proto].ctx;
         let kept = self.kept_typed_args(proto, &args);
+        let kept_at = |i: usize| kept.as_ref().and_then(|k| k[i]);
         if !self.args_retypable(proto, kept.is_some())
-            || kept.is_none() && !args.iter().all(|&a| is_retypable_arg(self.ast, a))
+            || !args.iter().enumerate().all(|(i, &a)| kept_at(i).is_some() || is_retypable_arg(self.ast, a))
         {
             return None;
         }
@@ -56,11 +57,9 @@ impl Typer<'_> {
             t.speculatively(|t| {
                 let (mut types, mut typed_args) = (Vec::new(), Vec::new());
                 for (i, &a) in args.iter().enumerate() {
-                    let typed = match &kept {
-                        Some(kept) => kept[i],
-                        None => t.typed(a, Pt::Any, arg_ctx),
-                    };
+                    let typed = kept_at(i).unwrap_or_else(|| t.typed(a, Pt::Any, arg_ctx));
                     let tpe = t.zonk(t.tpd.tpe(typed));
+                    let tpe = kept_at(i).and_then(|_| t.empty_method_result(tpe)).unwrap_or(tpe);
                     let info = t.method_info(tpe).unwrap_or(tpe);
                     if matches!(t.u.ty(info), Type::Method { .. } | Type::Poly { .. }) {
                         return (true, types);
