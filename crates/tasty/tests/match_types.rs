@@ -217,6 +217,25 @@ fn jdk_classes_are_disjoint_from_traits_as_final_in_their_class_files() {
     }
 }
 
+/// With a JDK, a JDK class has the base classes of its class file: `AccessControlException` is
+/// a `SecurityException` (an `Exception` in javalib).
+#[test]
+fn jdk_classes_have_the_parents_of_their_class_files() {
+    let Some(mut u) = universe() else { return };
+    let mut jdk = classfile::Jdk::default();
+    if !jdk.is_readable() {
+        return;
+    }
+    u.set_jdk(jdk);
+    let test = |p: &'static str| (&[] as &[&str], p, "\"s\"");
+    let (ace, security) = ("java.security.AccessControlException", "java.lang.SecurityException");
+    let dotty: [(&str, &[Case], Option<&str>); 2] =
+        [(ace, &[test(security), OTHERWISE], Some("\"s\"")), (security, &[test(ace), OTHERWISE], None)];
+    for (scrutinee, cases, expected) in dotty {
+        check_reduction(&mut u, scrutinee, cases, expected);
+    }
+}
+
 #[test]
 fn captures_take_the_scrutinee_arguments() {
     let Some(mut u) = universe() else { return };
