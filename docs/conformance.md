@@ -503,8 +503,8 @@ specialized classes. Results and differences of the bootstrap:
 - **`TrieMap` (case 1).** The bridge `FailedNode.string(int)` names its parameter `x$0` in
   `MethodParameters` and `LocalVariableTable`, dotty's run `lev`: ours reads the bridged Java method
   from the published class file, as dotty does when it compiles `FailedNode` against the jar.
-- **Upstream bugs (case 3):** `inlinemirrors` (9), `contextxxl` (18), `namedarrayspread` (25),
-  `extensiontupling` (36), `canequalgivens` (54).
+- **Upstream bugs (case 3):** `inlinemirrors` (9), `contextxxl` (18), `typechecksnotgiven` (21),
+  `namedarrayspread` (25), `extensiontupling` (36), `canequalgivens` (54).
 - **Open:** order of synthetic members (#605, #645); members, signatures and code (#607, #641).
 - **Open:** trait methods of classes in a package `java.*`, which the JVM does not load
   (`closuretypes`).

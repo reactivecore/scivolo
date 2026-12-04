@@ -214,7 +214,7 @@ jvm/twoouters	same
 jvm/typecheckerrors	same		
 jvm/typecheckerrorslist	same		
 jvm/typechecksboundedparams	same		
-jvm/typechecksnotgiven	differ	opaques$NoScope$.class	#607
+jvm/typechecksnotgiven	differ	opaques$NoScope$.class	upstream bug 21 (case 3)
 jvm/unionargresults	scalac failed		dotty crashes, upstream bug (case 3)
 jvm/unionclauses	same		
 jvm/unitaliases	scalac failed		compiles against its lib
