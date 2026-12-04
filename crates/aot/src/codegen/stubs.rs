@@ -7,7 +7,7 @@ use crate::blob::Blob;
 use cranelift_codegen::Context;
 use cranelift_codegen::ir::{AbiParam, InstBuilder, Signature, TrapCode, types};
 use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext};
-use cranelift_module::{FuncId, Linkage, Module};
+use cranelift_module::{DataId, FuncId, Linkage, Module};
 use cranelift_object::ObjectModule;
 
 impl Decls {
@@ -39,36 +39,76 @@ impl Decls {
     }
 }
 
+/// The prefix of the C functions of Scala Native's continuations (`delimcc`), which executables
+/// do not have.
+pub const CONTINUATIONS: &str = "scalanative_continuation_";
+
+impl Decls {
+    /// Local function `name` with signature `sig` that reports `name` as unsupported `feature`
+    /// and stops the program.
+    pub fn unsupported(
+        &mut self,
+        module: &mut ObjectModule,
+        name: &str,
+        sig: Signature,
+        feature: &str,
+    ) -> R<FuncId> {
+        let report = self.import(module, "scivolo_aot_missing", &[self.ptr], None)?;
+        let ptr = self.ptr;
+        self.define_generated(module, name, sig, |b, module| {
+            let text = format!("{name}: {feature} are not supported in executables");
+            let text = message(module, &format!("scivolo_aot_missing.{name}"), &text)?;
+            report_and_stop(b, module, ptr, text, report);
+            Ok(())
+        })
+    }
+}
+
 /// A body for the function in `ctx` that reports `message` and stops the program.
 pub fn missing(
     module: &mut ObjectModule,
     decls: &mut Decls,
     (ctx, fb): (&mut Context, &mut FunctionBuilderContext),
-    message: &str,
+    message_text: &str,
 ) -> R<()> {
     let sig = ctx.func.signature.clone();
     ctx.clear();
     *fb = FunctionBuilderContext::new();
     ctx.func.signature = sig;
     decls.anon += 1;
-    let text = module
-        .declare_data(&format!("scivolo_aot_missing.{}", decls.anon), Linkage::Local, false, false)
-        .map_err(|e| e.to_string())?;
-    let bytes: Vec<u8> = message.bytes().chain([0]).collect();
-    Blob { bytes, ..Default::default() }.define(module, text)?;
+    let text = message(module, &format!("scivolo_aot_missing.{}", decls.anon), message_text)?;
     let report = decls.import(module, "scivolo_aot_missing", &[decls.ptr], None)?;
     let mut b = FunctionBuilder::new(&mut ctx.func, fb);
     let block = b.create_block();
     b.append_block_params_for_function_params(block);
     b.switch_to_block(block);
-    let gv = module.declare_data_in_func(text, b.func);
-    let text = b.ins().symbol_value(decls.ptr, gv);
-    let report = module.declare_func_in_func(report, b.func);
-    b.ins().call(report, &[text]);
-    b.ins().trap(TrapCode::unwrap_user(3));
+    report_and_stop(&mut b, module, decls.ptr, text, report);
     b.seal_all_blocks();
     b.finalize(module.target_config());
     Ok(())
+}
+
+/// Local data `name` holding `text` as a C string.
+fn message(module: &mut ObjectModule, name: &str, text: &str) -> R<DataId> {
+    let id = module.declare_data(name, Linkage::Local, false, false).map_err(|e| e.to_string())?;
+    let bytes: Vec<u8> = text.bytes().chain([0]).collect();
+    Blob { bytes, ..Default::default() }.define(module, id)?;
+    Ok(id)
+}
+
+/// Calls `report` with C string `text` and traps.
+fn report_and_stop(
+    b: &mut FunctionBuilder,
+    module: &mut ObjectModule,
+    ptr: types::Type,
+    text: DataId,
+    report: FuncId,
+) {
+    let gv = module.declare_data_in_func(text, b.func);
+    let text = b.ins().symbol_value(ptr, gv);
+    let report = module.declare_func_in_func(report, b.func);
+    b.ins().call(report, &[text]);
+    b.ins().trap(TrapCode::unwrap_user(3));
 }
 
 /// `scivolo_entry(n: i32) -> i32`, which calls `target`.

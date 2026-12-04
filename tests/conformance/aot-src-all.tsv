@@ -88,7 +88,7 @@ companionprivates	passed
 compilerconstructs	passed		
 constfinals	passed		
 contextfunctions	passed		
-continuations	not compiled		#601
+continuations	passed		
 control	passed		
 cpu	passed		
 ctorlambdas	passed		
@@ -147,7 +147,7 @@ inlineextractors	passed
 inlinegivens	passed		
 inlineimports	passed		
 inlinemembers	passed		
-inlineproxies	not compiled		#601
+inlineproxies	passed		
 inlining	passed		
 innerclasses	passed		
 innerclasses2	passed		
