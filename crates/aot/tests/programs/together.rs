@@ -42,7 +42,7 @@ fn programs_run_through_their_main_from_one_executable() {
         .map(|(name, call)| Source {
             name: (*name).to_owned(),
             files: testprograms::scala_files(&program(name)),
-            extra: Some(testprograms::program_run(name, call)),
+            extra: Some(testprograms::program_run(name, call, false)),
         })
         .collect();
     let wrapped: Vec<testprograms::Wrapped> =

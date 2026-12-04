@@ -13,10 +13,13 @@ pub fn runner_source() -> PathBuf {
 }
 
 /// Writes the extra source of program `name` that runs it through the runner: its `ProgramRun`,
-/// whose `main` evaluates `call` in the program's package, e.g. `Test.main(Array())`.
-pub fn program_run(name: &str, call: &str) -> String {
+/// whose `main` evaluates `call` in the program's package, e.g. `Test.main(Array())`. An
+/// `experimental` one is marked `@experimental`, so that it may call experimental code but no
+/// source may refer to it.
+pub fn program_run(name: &str, call: &str, experimental: bool) -> String {
+    let mark = if experimental { "@scala.annotation.experimental " } else { "" };
     format!(
-        "package {}\n\nobject {PROGRAM_RUN}:\n  def main(args: Array[String]): Unit =\n    \
+        "package {}\n\n{mark}object {PROGRAM_RUN}:\n  def main(args: Array[String]): Unit =\n    \
          scivolo.programs.Runner.run(\"{name}\", () => {call})\n",
         package(name)
     )
