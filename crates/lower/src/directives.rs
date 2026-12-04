@@ -7,6 +7,9 @@ const OPTIONS: [&str; 6] =
 /// The keys of the `//> using` directive for dependencies.
 const DEPENDENCIES: [&str; 6] = ["dep", "deps", "dependency", "dependencies", "lib", "libs"];
 
+/// The keys of the `//> using` directive for the Maven repositories dependencies come from.
+const REPOSITORIES: [&str; 2] = ["repository", "repositories"];
+
 /// The length of the `#!` header of `text`, 0 without one: its first line, up to the first line
 /// starting with `!#` if there is one (dotty's `ScriptSourceFile`, as scala-cli skips it).
 fn shebang_len(text: &str) -> usize {
@@ -54,12 +57,15 @@ pub struct Directives<'t> {
     pub options: Vec<&'t str>,
     /// The dependencies, each with the key naming it.
     pub deps: Vec<(&'t str, &'t str)>,
+    /// The repositories the dependencies come from, besides the default ones.
+    pub repositories: Vec<&'t str>,
 }
 
-/// The `//> using` directives of `text`, or the first directive the frontend does not
-/// honour: any but options, dependencies and `scala` with version `scala`, 3.9 or 3.
+/// Reads the `//> using` directives of `text`, or the first directive the frontend does not
+/// honour: any but options, dependencies, repositories and `scala` with version `scala`, 3.9
+/// or 3.
 pub fn directives<'t>(text: &'t str, scala: &str) -> Result<Directives<'t>, String> {
-    let (mut options, mut deps) = (Vec::new(), Vec::new());
+    let (mut options, mut deps, mut repositories) = (Vec::new(), Vec::new(), Vec::new());
     for line in header(text) {
         let Some(rest) = line.trim_start().strip_prefix("//> using") else { continue };
         let words = words(rest);
@@ -69,10 +75,11 @@ pub fn directives<'t>(text: &'t str, scala: &str) -> Result<Directives<'t>, Stri
             "scala" => return Err(format!("`//> using scala {}`", values.join(" "))),
             k if OPTIONS.contains(&k) => options.extend(values),
             k if DEPENDENCIES.contains(&k) => deps.extend(values.iter().map(|&v| (key, v))),
+            k if REPOSITORIES.contains(&k) => repositories.extend(values),
             _ => return Err(format!("`//> using {key}`")),
         }
     }
-    Ok(Directives { options, deps })
+    Ok(Directives { options, deps, repositories })
 }
 
 /// `text` with its `#!` header blanked, lines and offsets kept.
@@ -103,7 +110,7 @@ mod tests {
 
     #[test]
     fn accepts_the_scala_version_options_and_dependency_directives() {
-        let none = Directives { options: vec![], deps: vec![] };
+        let none = Directives { options: vec![], deps: vec![], repositories: vec![] };
         let ok = "//> using scala 3.9.0\n//> using scala 3.9\n//> using scala 3\n// using dep x\n";
         assert_eq!(directives(ok, SCALA), Ok(none));
         let options = "//> using options -Werror \"-Wnonunit-statement\"\n//> using option -nowarn\n";
@@ -117,7 +124,15 @@ mod tests {
         }
         let dep = "  //> using dep com.lihaoyi::os-lib:0.11.4";
         let one = vec![("dep", "com.lihaoyi::os-lib:0.11.4")];
-        assert_eq!(directives(dep, SCALA), Ok(Directives { options: vec![], deps: one }));
+        assert_eq!(
+            directives(dep, SCALA),
+            Ok(Directives { options: vec![], deps: one, repositories: vec![] })
+        );
+        let repos = "//> using repository https://repo.example.com/maven\n//> using repositories central, r2";
+        assert_eq!(
+            directives(repos, SCALA).unwrap().repositories,
+            ["https://repo.example.com/maven", "central", "r2"]
+        );
         assert_eq!(deps("//> using deps a::b:1 \"c::d:2\""), ["a::b:1", "c::d:2"]);
         assert_eq!(
             deps("//> using lib a::b:1\n//> using libs c::d:2, e::f:3"),
@@ -142,7 +157,6 @@ mod tests {
             "toolkit",
             "mainClass",
             "objectWrapper",
-            "repository",
             "exclude",
             "plugin",
             "test.dep",

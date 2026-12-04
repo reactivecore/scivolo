@@ -1,5 +1,5 @@
 //! Programs of `tests/aot` using libraries run as scripts, compiled by the own frontend with
-//! their `//> using dep` dependencies from Coursier; skipped outside CI when Coursier cannot
+//! their `//> using dep` dependencies from scivolo-fetch; skipped outside CI when it cannot
 //! provide them.
 
 use std::path::{Path, PathBuf};
@@ -15,7 +15,7 @@ fn check_script(name: &str, as_flags: bool) {
 }
 
 /// Runs program `name` as `check_script` does, with `options` before it; `None` outside CI when
-/// Coursier cannot provide its dependencies.
+/// scivolo-fetch cannot provide its dependencies.
 fn run_script(name: &str, as_flags: bool, options: &[&str]) -> Option<std::process::Output> {
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/aot").join(name);
     let program = std::fs::read_to_string(src.join(format!("{name}.scala"))).unwrap();
@@ -24,9 +24,11 @@ fn run_script(name: &str, as_flags: bool, options: &[&str]) -> Option<std::proce
         .filter_map(|l| l.strip_prefix("//> using dep "))
         .map(|d| d.trim().to_owned())
         .collect();
+    let mut wanted = libs::deps::Libraries::default();
+    wanted.add(&deps, &[], Path::new(""));
     let code: Vec<&str> =
         program.lines().map(|l| if as_flags && l.starts_with("//>") { "" } else { l }).collect();
-    if let Err(e) = libs::jars().and_then(|_| libs::deps::fetch(&deps).map_err(|e| e.to_string()))
+    if let Err(e) = libs::jars().and_then(|_| libs::deps::fetch(&wanted).map_err(|e| e.to_string()))
         && std::env::var_os("CI").is_none()
     {
         eprintln!("skipped: {e}");
@@ -51,6 +53,30 @@ fn run_script(name: &str, as_flags: bool, options: &[&str]) -> Option<std::proce
         .unwrap();
     libimage::cache::share_images(&cache, &images);
     Some(out)
+}
+
+#[cfg(unix)]
+#[test]
+fn reads_a_repository_directory_relative_to_the_script() {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("libraries/relative");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("scripts")).unwrap();
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../fetch/tests/repo").canonicalize().unwrap();
+    std::os::unix::fs::symlink(repo, dir.join("scripts/repo")).unwrap();
+    let script = "//> using repository repo\n//> using dep q:t1:1\n@main def relative() = println(\"ok\")\n";
+    std::fs::write(dir.join("scripts/relative.scala"), script).unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_scivolo"))
+        .current_dir(&dir)
+        .env("SCIVOLO_CACHE", dir.join("cache"))
+        .arg("scripts/relative.scala")
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    if stderr.contains("scivolo-fetch not found") && std::env::var_os("CI").is_none() {
+        eprintln!("skipped: {stderr}");
+        return;
+    }
+    assert!(stderr.contains("scripts/repo/q/d/2/d-2.jar holds no NIR"), "{stderr}");
 }
 
 #[test]

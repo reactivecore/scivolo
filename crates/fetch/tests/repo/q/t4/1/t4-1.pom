@@ -1,0 +1,17 @@
+<project>
+  <modelVersion>4.0.0</modelVersion>
+  <parent><groupId>q</groupId><artifactId>t4p</artifactId><version>1</version></parent>
+  <artifactId>t4</artifactId>
+  <profiles>
+    <profile>
+      <id>two</id>
+      <activation><property><name>x</name><value>2</value></property></activation>
+      <dependencies><dependency><groupId>q</groupId><artifactId>d</artifactId><version>2</version></dependency></dependencies>
+    </profile>
+    <profile>
+      <id>one</id>
+      <activation><property><name>x</name><value>1</value></property></activation>
+      <dependencies><dependency><groupId>q</groupId><artifactId>d</artifactId><version>1</version></dependency></dependencies>
+    </profile>
+  </profiles>
+</project>

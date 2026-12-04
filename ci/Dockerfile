@@ -32,19 +32,6 @@ RUN curl --proto '=https' --tlsv1.2 -sSfL \
     tar -xzf /tmp/nextest.tar.gz -C /usr/local/bin cargo-nextest && \
     rm /tmp/nextest.tar.gz
 
-# Coursier fetches the Maven dependencies of `--dep`, the REPL dependency tests and the compiler
-# jars of `just bootstrap-report`, which call it `coursier`.
-ARG COURSIER_VERSION=2.1.26
-ARG COURSIER_SHA256=348e37bc2a8c706640e6b032c4551a0e055a7f1537485b4a91540e9d3598ec6d
-RUN curl --proto '=https' --tlsv1.2 -sSfL \
-        "https://github.com/coursier/coursier/releases/download/v${COURSIER_VERSION}/cs-x86_64-pc-linux.gz" \
-        -o /tmp/cs.gz && \
-    echo "${COURSIER_SHA256}  /tmp/cs.gz" | sha256sum -c - && \
-    gunzip -c /tmp/cs.gz > /usr/local/bin/cs && \
-    chmod +x /usr/local/bin/cs && \
-    ln -s /usr/local/bin/cs /usr/local/bin/coursier && \
-    rm /tmp/cs.gz
-
 ARG RUST_VERSION=1.99.1
 ENV PATH="/root/.cargo/bin:$PATH"
 
@@ -55,8 +42,8 @@ RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | \
     rm -rf /root/.cargo/registry /root/.cargo/git
 
 # The builder plus what compiles Scala Native's unit tests (`just ci-suite`), and the `ping`
-# and `en_US.UTF-8` locale the tests use; rsync, zip and sbt build the library oracle and
-# `coursier` runs Scala Native's linker (`just ci-lib`).
+# and `en_US.UTF-8` locale the tests use; rsync, zip and sbt build the library oracle
+# (`just ci-lib`).
 FROM builder AS suite
 
 RUN apt-get update -yqq && apt-get install -yqq --no-install-recommends \

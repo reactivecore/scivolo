@@ -128,15 +128,4 @@ pub fn jar(lib: &str) -> Result<PathBuf, String> {
     locate("org/scala-native", &format!("{lib}_native0.5_3"), &version).ok_or_else(|| missing(lib, NATIVE))
 }
 
-/// Where the library image lives: `$SCIVOLO_CACHE`, else the user's cache directory.
-pub fn cache_dir() -> PathBuf {
-    if let Some(dir) = std::env::var_os("SCIVOLO_CACHE") {
-        return PathBuf::from(dir);
-    }
-    let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
-    match std::env::var_os("XDG_CACHE_HOME") {
-        Some(xdg) => PathBuf::from(xdg).join("scivolo"),
-        None if cfg!(target_os = "macos") => home.join("Library/Caches/scivolo"),
-        None => home.join(".cache/scivolo"),
-    }
-}
+pub use dist::cache_dir;

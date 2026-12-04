@@ -6,6 +6,7 @@ import subprocess
 import zipfile
 
 import jvm_check
+import maven
 import scalalib_sources
 
 DOTC = "org.scala-lang:scala3-compiler_3:3.9.0"
@@ -36,11 +37,10 @@ def sources(jar, out):
 def oracle(src, out):
     """Directory `out` holding the class files of the sources in `src`, compiled once."""
     if not (out / ".done").exists():
-        cp = subprocess.run(["coursier", "fetch", "--classpath", DOTC], capture_output=True, text=True, check=True)
         files = sorted(str(p.relative_to(src)) for p in src.rglob("*") if p.suffix in (".scala", ".java"))
         shutil.rmtree(out, ignore_errors=True)
         out.mkdir(parents=True)
-        main = ["java", "-Xss8m", "-cp", cp.stdout.strip(), "dotty.tools.dotc.Main", "-classpath", "", "-sourcepath", "."]
+        main = [*maven.launch(DOTC, "dotty.tools.dotc.Main", ["-Xss8m"]), "-classpath", "", "-sourcepath", "."]
         subprocess.run([*main, "-d", str(out), *LIBRARY_OPTIONS, *files], cwd=src, check=True)
         (out / ".done").touch()
     return out

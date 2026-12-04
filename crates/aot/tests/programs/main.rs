@@ -90,8 +90,8 @@ fn macro_calls_of_a_library_jar_expand() {
 #[test]
 fn circe_codec_derives_through_its_macros() {
     let deps = ["io.circe:circe-parser_native0.5_3:0.14.10", "io.circe:circe-generic_native0.5_3:0.14.10"];
-    if !in_coursier_cache(&deps) && std::env::var_os("CI").is_none() {
-        eprintln!("skipped: Circe 0.14.10 is not in the Coursier cache");
+    if !in_cache(&deps) && std::env::var_os("CI").is_none() {
+        eprintln!("skipped: Circe 0.14.10 is not in the cache");
         return;
     }
     check_expanded("circe", &[]);
@@ -100,8 +100,8 @@ fn circe_codec_derives_through_its_macros() {
 #[test]
 fn ujson_and_pprint_run() {
     let deps = ["com.lihaoyi:ujson_native0.5_3:4.4.3", "com.lihaoyi:pprint_native0.5_3:0.9.6"];
-    if !in_coursier_cache(&deps) && std::env::var_os("CI").is_none() {
-        eprintln!("skipped: ujson 4.4.3 or pprint 0.9.6 is not in the Coursier cache");
+    if !in_cache(&deps) && std::env::var_os("CI").is_none() {
+        eprintln!("skipped: ujson 4.4.3 or pprint 0.9.6 is not in the cache");
         return;
     }
     check_expanded("ujson", &[]);
@@ -111,8 +111,8 @@ fn ujson_and_pprint_run() {
 
 #[test]
 fn upickle_derives_through_its_macros() {
-    if !in_coursier_cache(&["com.lihaoyi:upickle_native0.5_3:4.4.3"]) && std::env::var_os("CI").is_none() {
-        eprintln!("skipped: upickle 4.4.3 is not in the Coursier cache");
+    if !in_cache(&["com.lihaoyi:upickle_native0.5_3:4.4.3"]) && std::env::var_os("CI").is_none() {
+        eprintln!("skipped: upickle 4.4.3 is not in the cache");
         return;
     }
     check_expanded("Lh24upickle", &[]);
@@ -120,8 +120,8 @@ fn upickle_derives_through_its_macros() {
 
 #[test]
 fn oslib_file_operations_run() {
-    if !in_coursier_cache(&["com.lihaoyi:os-lib_native0.5_3:0.11.9-M8"]) && std::env::var_os("CI").is_none() {
-        eprintln!("skipped: os-lib 0.11.9-M8 is not in the Coursier cache");
+    if !in_cache(&["com.lihaoyi:os-lib_native0.5_3:0.11.9-M8"]) && std::env::var_os("CI").is_none() {
+        eprintln!("skipped: os-lib 0.11.9-M8 is not in the cache");
         return;
     }
     check_expanded("oslib", &[]);
@@ -130,8 +130,8 @@ fn oslib_file_operations_run() {
 
 #[test]
 fn sourcecode_macros_expand() {
-    if !in_coursier_cache(&["com.lihaoyi:sourcecode_native0.5_3:0.4.4"]) && std::env::var_os("CI").is_none() {
-        eprintln!("skipped: sourcecode 0.4.4 is not in the Coursier cache");
+    if !in_cache(&["com.lihaoyi:sourcecode_native0.5_3:0.4.4"]) && std::env::var_os("CI").is_none() {
+        eprintln!("skipped: sourcecode 0.4.4 is not in the cache");
         return;
     }
     check_expanded("sourcecode", &[]);
@@ -139,24 +139,20 @@ fn sourcecode_macros_expand() {
 
 #[test]
 fn izumi_reflect_tag_expands_with_its_quirk() {
-    if !in_coursier_cache(&["dev.zio:izumi-reflect_native0.5_3:3.0.11"]) && std::env::var_os("CI").is_none() {
-        eprintln!("skipped: izumi-reflect 3.0.11 is not in the Coursier cache");
+    if !in_cache(&["dev.zio:izumi-reflect_native0.5_3:3.0.11"]) && std::env::var_os("CI").is_none() {
+        eprintln!("skipped: izumi-reflect 3.0.11 is not in the cache");
         return;
     }
     check_expanded("izumi", &[]);
 }
 
-/// Whether Coursier finds `coordinates` without going online.
-fn in_coursier_cache(coordinates: &[&str]) -> bool {
-    let chosen = std::env::var_os("SCIVOLO_COURSIER").map(|c| vec![c]);
-    chosen.unwrap_or_else(|| vec!["coursier".into(), "cs".into()]).into_iter().any(|cs| {
-        Command::new(cs)
-            .args(["fetch", "--mode", "offline"])
-            .args(coordinates)
-            .args(["--exclude", "org.scala-lang:*", "--exclude", "org.scala-native:*"])
-            .output()
-            .is_ok_and(|o| o.status.success())
-    })
+/// Whether scivolo-fetch finds `coordinates` without going online; says why on stderr if not
+/// because scivolo-fetch does not run.
+fn in_cache(coordinates: &[&str]) -> bool {
+    let deps = coordinates.iter().map(|&c| c.to_owned()).collect();
+    libs::deps::in_cache(&libs::deps::Libraries { deps, repositories: Vec::new() })
+        .inspect_err(|e| eprintln!("{e}"))
+        .unwrap_or(false)
 }
 
 /// What the executable built from method `entry` of test program `name` prints for `arg`.
@@ -235,9 +231,9 @@ fn a_throwing_static_initializer_ends_the_program_before_main() {
 }
 
 #[test]
-fn sources_use_a_dependency_from_the_coursier_cache() {
-    if !in_coursier_cache(&["com.lihaoyi:geny_native0.5_3:1.1.0"]) {
-        eprintln!("skipped: geny 1.1.0 is not in the Coursier cache");
+fn sources_use_a_dependency_from_the_cache() {
+    if !in_cache(&["com.lihaoyi:geny_native0.5_3:1.1.0"]) {
+        eprintln!("skipped: geny 1.1.0 is not in the cache");
         return;
     }
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/aot/deps");

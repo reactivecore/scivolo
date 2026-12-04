@@ -11,6 +11,7 @@ It targets Scala 3.9.
 | [`scivolo-jvm`](#jvm-compiler) | `.scala` and `.java` files | class files, TASTy, jars | projects on the JVM |
 | [`scivolo-js`](#js-compiler) | `.scala` files | Scala.js IR, TASTy, JavaScript | Scala.js projects |
 | [`scivolo-web`](#web-browser) | input in a web page | the program's output | trying Scala without an installation |
+| [`scivolo-fetch`](docs/scripts.md#libraries) | Maven coordinates | their jars with dependencies, as `coursier fetch` | libraries for the others |
 
 Test results are in [docs/conformance.md](docs/conformance.md), times in
 [docs/performance.md](docs/performance.md), open-source projects built with Scivolo in
@@ -42,7 +43,6 @@ Tool requirements:
 
 | Tool | Usage |
 |---|---|
-| [Coursier](https://get-coursier.io) (`coursier` or `cs`) | downloading libraries (`--dep`, `//> using dep`) |
 | C compiler (`cc`) and zlib | native executables |
 | JDK 17 or later | JVM compiler |
 | node | running JavaScript output |
@@ -71,8 +71,9 @@ scivolo hello.scala Ada Grace   # Hello, Ada!  Hello, Grace!
 
 Options, the cache and diagnostics: [docs/scripts.md](docs/scripts.md).
 
-Libraries come from Maven, as Scala Native artifacts. Macros run in the interpreter, so `derives`
-works:
+Libraries come from Maven, as Scala Native artifacts, fetched by the included `scivolo-fetch`; it
+takes repositories, credentials and proxies as [docs/scripts.md](docs/scripts.md#libraries) says.
+Macros run in the interpreter, so `derives` works:
 
 ```scala
 //> using scala 3.9.0

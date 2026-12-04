@@ -13,7 +13,7 @@ dotty's (constant pool order, `StackMapTable` encoding), as `just jvm-check` alr
 single files.
 
 ## Decision
-- The oracle is dotty 3.9.0 (`scala3-compiler_3`, through coursier) compiling all `.scala` and
+- The oracle is dotty 3.9.0 (`scala3-compiler_3` from Maven) compiling all `.scala` and
   `.java` files of the library's sources jar in one run with the library build's options without
   `-opt`, once, into `tmp/lib-jvm/scalalib/dotty`.
 - `just jvm-lib-compile scalalib` compiles each `.scala` file on its own with

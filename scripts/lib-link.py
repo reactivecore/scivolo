@@ -20,6 +20,7 @@ line, and exits with 1 if any has an outcome but EXPECTED.
 """
 import collections
 import concurrent.futures
+import functools
 import os
 import queue
 import re
@@ -27,11 +28,10 @@ import resource
 import subprocess
 import sys
 
+import maven
 import native_modules as lib
 
 CLI = "org.scala-native:scala-native-cli_2.13:" + lib.VERSION
-# The linker, on a JVM that JIT-compiles with C1 only.
-LD = ["coursier", "launch", "--java-opt", "-XX:TieredStopAtLevel=1", CLI, "-M", "scala.scalanative.cli.ScalaNativeLd", "--"]
 # The modules on an application's class path in Scala Native's build, those of scalalib's POM.
 LINKED = ["nativelib", "clib", "posixlib", "windowslib", "javalib", "auxlib", "scalalib"]
 PROGRAMS = lib.ROOT / "tests/programs"
@@ -50,7 +50,7 @@ EXIT = "--- exit "
 # Bytes of core file a linked program may write: Linux writes none, also not to a `core_pattern` pipe.
 CORE_LIMIT = 1
 # The files whose change can change the outcome of a `published` link of any program.
-LINK_INPUTS = {"scripts/lib-link.py", "scripts/native_modules.py", "scripts/fetch-libs.sh", "ci/Dockerfile"}
+LINK_INPUTS = {"scripts/lib-link.py", "scripts/maven.py", "scripts/native_modules.py", "scripts/fetch-libs.sh", "ci/Dockerfile"}
 # The programs whose link the linker refuses for symbols Scala Native lacks, with the reason.
 UNLINKABLE = {
     "bridges": "a SAM lambda lacks its bridge (docs/upstream-bugs.md, 4)",
@@ -79,10 +79,15 @@ def class_path(mode):
     return jars
 
 
+@functools.cache
+def linker():
+    """The linker's command, on a JVM that JIT-compiles with C1 only."""
+    return maven.launch(CLI, "scala.scalanative.cli.ScalaNativeLd", ["-XX:TieredStopAtLevel=1"])
+
+
 def check_linker():
     """Exits when the linker's own class path holds a jar of Scala Native's library."""
-    r = subprocess.run(["coursier", "fetch", CLI], capture_output=True, text=True, check=True)
-    found = [j for j in r.stdout.split() if "_native0.5_" in j]
+    found = [j for j in maven.fetch(CLI) if "_native0.5_" in j]
     if found:
         sys.exit(f"scala-native-ld's class path holds library jars: {found}")
 
@@ -152,7 +157,7 @@ def link(name, jars, workdirs, out):
     on failure, else None, and the number of retries. The link log holds every attempt."""
     workdir = workdirs.get()
     try:
-        cmd = [*LD, "--main", name, "-o", str(out / "bin" / name), "--workdir", str(workdir), str(PROGRAMS / name),
+        cmd = [*linker(), "--main", name, "-o", str(out / "bin" / name), "--workdir", str(workdir), str(PROGRAMS / name),
                *map(str, jars)]
         logs = []
         for attempt in range(LINK_ATTEMPTS):
@@ -172,6 +177,7 @@ def link(name, jars, workdirs, out):
 def main(mode, filter_, since):
     jars = class_path(mode)
     check_linker()
+    linker()
     out = WORK / mode
     for d in ("bin", "logs"):
         (out / d).mkdir(parents=True, exist_ok=True)

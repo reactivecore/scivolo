@@ -1,0 +1,6 @@
+<project>
+  <modelVersion>4.0.0</modelVersion>
+  <parent><groupId>q</groupId><artifactId>t4gp</artifactId><version>1</version></parent>
+  <artifactId>t4p</artifactId><packaging>pom</packaging>
+  <properties><x>2</x></properties>
+</project>

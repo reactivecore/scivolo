@@ -1,9 +1,18 @@
-//! Scala Native libraries from Maven, fetched by Coursier with what they depend on.
+//! Scala Native libraries from Maven, fetched by `scivolo-fetch` with what they depend on.
 
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
+
+/// The program that fetches libraries.
+const FETCH: &str = "scivolo-fetch";
+
+/// The variable that names the program that fetches libraries.
+const FETCH_VAR: &str = "SCIVOLO_FETCH";
+
+/// The modules never fetched: the Scala and Scala Native libraries.
+const EXCLUDED: [&str; 2] = ["org.scala-lang:*", "org.scala-native:*"];
 
 /// The Maven coordinate of `dep`: `g::a::v` and `g::a:v` name the Scala Native library
 /// `g:a_native0.5_3:v`; `g:a:v` stays. A comma stands only inside a version range; parameters
@@ -23,18 +32,56 @@ pub fn coordinate(dep: &str) -> Result<String, String> {
     }
 }
 
-/// The jars of `deps` and of what they depend on, without the Scala and Scala Native libraries:
-/// those Coursier listed before for the same coordinates, if all are still there and none
-/// names a version range, `latest` or a snapshot, else those Coursier fetches now.
-pub fn fetch(deps: &[String]) -> Result<Vec<PathBuf>, String> {
-    let mut coordinates = deps.iter().map(|d| coordinate(d)).collect::<Result<Vec<_>, _>>()?;
+/// Libraries from Maven a program asks for.
+#[derive(Default)]
+pub struct Libraries {
+    /// The coordinates, as [`coordinate`] reads them.
+    pub deps: Vec<String>,
+    /// The repositories, after Maven Central or those `$SCIVOLO_FETCH_REPOSITORIES` lists, each
+    /// once: URLs, absolute directories or names `scivolo-fetch` reads.
+    pub repositories: Vec<String>,
+}
+
+impl Libraries {
+    /// Adds coordinates `deps` and repositories `repositories`; a repository that names a
+    /// directory relative to directory `base` is added as its absolute path, one already there
+    /// not again.
+    pub fn add(&mut self, deps: &[String], repositories: &[String], base: &Path) {
+        self.deps.extend_from_slice(deps);
+        for spec in repositories {
+            let dir = base.join(spec);
+            let spec = match std::path::absolute(&dir) {
+                Ok(absolute) if !spec.contains("://") && dir.is_dir() => {
+                    absolute.to_string_lossy().into_owned()
+                }
+                _ => spec.clone(),
+            };
+            if !self.repositories.contains(&spec) {
+                self.repositories.push(spec);
+            }
+        }
+    }
+
+    /// Adds the libraries of `other`, whose directories are absolute.
+    pub fn extend(&mut self, other: Libraries) {
+        self.add(&other.deps, &other.repositories, Path::new(""));
+    }
+}
+
+/// Returns the jars of `wanted` and of what they depend on, without the Scala and Scala Native
+/// libraries: those listed before for the same coordinates and repositories, if all are still
+/// there and none names a version range, `latest` or a snapshot, else those `scivolo-fetch`
+/// fetches now.
+pub fn fetch(wanted: &Libraries) -> Result<Vec<PathBuf>, String> {
+    let mut coordinates = wanted.deps.iter().map(|d| coordinate(d)).collect::<Result<Vec<_>, _>>()?;
     coordinates.sort();
     coordinates.dedup();
     if coordinates.is_empty() {
         return Ok(Vec::new());
     }
+    let repositories = &wanted.repositories;
     let mut h = DefaultHasher::new();
-    coordinates.hash(&mut h);
+    (&coordinates, repositories).hash(&mut h);
     let list = crate::cache_dir().join("deps").join(format!("{:016x}", h.finish()));
     let fixed = !coordinates
         .iter()
@@ -43,9 +90,9 @@ pub fn fetch(deps: &[String]) -> Result<Vec<PathBuf>, String> {
         return Ok(jars);
     }
     eprintln!("fetching {}", coordinates.join(" "));
-    let out = run_coursier(&coordinates)?;
+    let out = run_fetch(&coordinates, repositories)?;
     if !out.status.success() {
-        return Err(format!("Coursier could not fetch {}", coordinates.join(" ")));
+        return Err(format!("could not fetch {}", coordinates.join(" ")));
     }
     let text = String::from_utf8_lossy(&out.stdout).into_owned();
     let jars: Vec<PathBuf> = text.lines().filter(|l| !l.is_empty()).map(PathBuf::from).collect();
@@ -64,27 +111,53 @@ fn listed(list: &Path) -> Option<Vec<PathBuf>> {
     jars.iter().all(|j| j.exists()).then_some(jars)
 }
 
-/// `coursier fetch` of `coordinates`, by `$SCIVOLO_COURSIER`, else `coursier`, else `cs`; its
-/// progress and errors go to stderr.
-fn run_coursier(coordinates: &[String]) -> Result<Output, String> {
-    let chosen = std::env::var_os("SCIVOLO_COURSIER");
-    let candidates = match &chosen {
-        Some(c) => vec![c.clone()],
-        None => vec!["coursier".into(), "cs".into()],
-    };
-    for cs in candidates {
-        let run = Command::new(&cs)
-            .args(["fetch", "--exclude", "org.scala-lang:*", "--exclude", "org.scala-native:*"])
-            .args(coordinates)
-            .stderr(Stdio::inherit())
-            .output();
-        match run {
-            Err(e) if e.kind() == ErrorKind::NotFound => continue,
-            Err(e) => return Err(format!("{}: {e}", cs.to_string_lossy())),
-            Ok(out) => return Ok(out),
+/// Determines whether the jars of `wanted` are all in scivolo's cache. Refuses malformed
+/// coordinates and a `scivolo-fetch` that cannot run.
+pub fn in_cache(wanted: &Libraries) -> Result<bool, String> {
+    let coordinates = wanted.deps.iter().map(|d| coordinate(d)).collect::<Result<Vec<_>, _>>()?;
+    let mut command = fetch_command(&coordinates, &wanted.repositories);
+    Ok(output(command.arg("--offline").stderr(Stdio::null()))?.status.success())
+}
+
+/// Builds the `scivolo-fetch` command for `coordinates` with `repositories` after the default ones.
+fn fetch_command(coordinates: &[String], repositories: &[String]) -> Command {
+    let mut command = Command::new(fetch_program());
+    command.args(EXCLUDED.iter().flat_map(|e| ["--exclude", e]));
+    command.args(repositories.iter().flat_map(|r| ["-r", r]));
+    command.args(coordinates);
+    command
+}
+
+/// Runs `scivolo-fetch` on `coordinates` with `repositories` after the default ones; its errors
+/// go to stderr.
+fn run_fetch(coordinates: &[String], repositories: &[String]) -> Result<Output, String> {
+    output(fetch_command(coordinates, repositories).stderr(Stdio::inherit()))
+}
+
+/// Runs `command`, a `scivolo-fetch`, and returns its output; refuses one that cannot run.
+fn output(command: &mut Command) -> Result<Output, String> {
+    let program = command.get_program().to_string_lossy().into_owned();
+    command.output().map_err(|e| match e.kind() {
+        ErrorKind::NotFound if std::env::var_os(FETCH_VAR).is_some() => {
+            format!("{program} (${FETCH_VAR}): not found")
         }
+        ErrorKind::NotFound => {
+            format!("{FETCH} not found beside this program or on PATH; set {FETCH_VAR} to its path")
+        }
+        _ => format!("{program}: {e}"),
+    })
+}
+
+/// Locates `scivolo-fetch`: `$SCIVOLO_FETCH`, else in the directory of the running program or
+/// the one above it, else on PATH.
+fn fetch_program() -> PathBuf {
+    if let Some(program) = std::env::var_os(FETCH_VAR) {
+        return PathBuf::from(program);
     }
-    Err("Coursier not found (tried coursier and cs); set SCIVOLO_COURSIER to its path".into())
+    let name = format!("{FETCH}{}", std::env::consts::EXE_SUFFIX);
+    let exe = std::env::current_exe().and_then(|e| e.canonicalize()).ok();
+    let dirs = exe.iter().flat_map(|e| e.ancestors().skip(1).take(2));
+    dirs.map(|d| d.join(&name)).find(|p| p.is_file()).unwrap_or_else(|| PathBuf::from(FETCH))
 }
 
 /// Whether `jar` holds a `.nir` file, by the names in its directory.

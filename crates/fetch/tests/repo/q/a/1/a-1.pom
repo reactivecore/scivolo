@@ -1,0 +1,10 @@
+<project>
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>q</groupId><artifactId>a</artifactId><version>1</version>
+  <dependencyManagement><dependencies>
+    <dependency><groupId>q</groupId><artifactId>d</artifactId><version>2</version></dependency>
+  </dependencies></dependencyManagement>
+  <dependencies>
+    <dependency><groupId>q</groupId><artifactId>b</artifactId><version>1</version></dependency>
+  </dependencies>
+</project>

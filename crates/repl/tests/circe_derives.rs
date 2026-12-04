@@ -1,5 +1,5 @@
 //! The transcript `tests/repl/deps/circe-derives.check`: Circe's `Codec` derived through its
-//! macros, run in the VM; skipped outside CI when Coursier cannot provide Circe.
+//! macros, run in the VM; skipped outside CI when scivolo-fetch cannot provide Circe.
 
 mod deps;
 #[allow(dead_code)]

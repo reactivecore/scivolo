@@ -13,7 +13,8 @@ mod tables;
 mod timings;
 
 use clap::Parser;
-use std::path::PathBuf;
+use libs::deps::Libraries;
+use std::path::{Path, PathBuf};
 
 pub type R<T> = Result<T, String>;
 
@@ -37,11 +38,15 @@ struct Args {
     /// The object or class whose `main` the executable runs; needed when several have one.
     #[arg(long)]
     main: Option<String>,
-    /// A Scala Native library from Maven, with what it depends on, fetched by Coursier:
+    /// A Scala Native library from Maven, with what it depends on, fetched by scivolo-fetch:
     /// `group::artifact::version` or `group::artifact:version` (the `_native0.5_3` artifact),
     /// or `group:artifact:version` as named; repeatable.
     #[arg(long = "dep", value_name = "COORDINATE")]
     deps: Vec<String>,
+    /// A Maven repository libraries come from, after Maven Central, as scivolo-fetch's
+    /// `--repository` takes it; repeatable.
+    #[arg(long = "repository", value_name = "URL")]
+    repositories: Vec<String>,
     /// Names each source in positions by its path relative to this directory.
     #[arg(long)]
     sourceroot: Option<PathBuf>,
@@ -90,13 +95,16 @@ fn run(args: &Args) -> R<()> {
     });
     let (jars, dirs): (Vec<PathBuf>, Vec<PathBuf>) =
         args.classpath.iter().cloned().partition(|p| p.extension().is_some_and(|e| e == "jar"));
-    let mut deps = args.deps.clone();
-    deps.extend(unit.iter().flat_map(|u| u.deps().iter().cloned()));
+    let mut libraries = Libraries::default();
+    libraries.add(&args.deps, &args.repositories, Path::new(""));
+    if let Some(u) = &unit {
+        libraries.add(&u.libraries.deps, &u.libraries.repositories, Path::new(""));
+    }
     let mut lib_jars = libs::jars()?;
     lib_jars.extend(jars);
     // Temporary until #115 (native code of dependencies): the C sources in dependency jars are
     // not compiled into the executable.
-    lib_jars.extend(libs::deps::fetch(&deps)?);
+    lib_jars.extend(libs::deps::fetch(&libraries)?);
     let image = libs::image(&lib_jars).map_err(|e| format!("library image: {e}"))?;
     let mut classpath = dirs;
     let main = match (unit, &named[..], &args.main) {

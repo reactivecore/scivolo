@@ -1,0 +1,8 @@
+<project>
+  <groupId>t</groupId>
+  <artifactId>m</artifactId>
+  <version>1</version>
+  <dependencies>
+    <dependency><groupId>t</groupId><artifactId>z</artifactId><version>1</version></dependency>
+  </dependencies>
+</project>
