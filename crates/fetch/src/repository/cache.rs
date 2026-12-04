@@ -9,6 +9,15 @@ const CACHE_VAR: &str = "SCIVOLO_MAVEN_CACHE";
 /// The variable that names Coursier's cache directory.
 const COURSIER_CACHE_VAR: &str = "COURSIER_CACHE";
 
+/// The variable that names the user's home directory.
+const HOME_VAR: &str = "HOME";
+
+/// The variable that names the user's cache directory on Linux.
+const XDG_CACHE_VAR: &str = "XDG_CACHE_HOME";
+
+/// The variable that names the user's local application data on Windows.
+const LOCAL_APP_DATA_VAR: &str = "LOCALAPPDATA";
+
 /// Where downloaded files are kept, Coursier's cache that is read too, and whether to download.
 pub struct Cache {
     pub dir: PathBuf,
@@ -38,10 +47,10 @@ fn coursier_cache() -> Option<PathBuf> {
         return Some(PathBuf::from(dir));
     }
     if cfg!(windows) {
-        return std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("Coursier/cache/v1"));
+        return std::env::var_os(LOCAL_APP_DATA_VAR).map(|d| PathBuf::from(d).join("Coursier/cache/v1"));
     }
-    let home = PathBuf::from(std::env::var_os("HOME")?);
-    Some(match std::env::var_os("XDG_CACHE_HOME") {
+    let home = PathBuf::from(std::env::var_os(HOME_VAR)?);
+    Some(match std::env::var_os(XDG_CACHE_VAR) {
         _ if cfg!(target_os = "macos") => home.join("Library/Caches/Coursier/v1"),
         Some(xdg) => PathBuf::from(xdg).join("coursier/v1"),
         None => home.join(".cache/coursier/v1"),
@@ -60,10 +69,16 @@ pub fn cache_path(url: &str) -> Option<String> {
     Some(format!("{scheme}/{rest}").chars().map(escape).collect())
 }
 
+/// The highest character code Coursier's cache keeps as it is, unless it is in [`ESCAPED`].
+const MAX_KEPT_CODE: u32 = 128;
+
+/// The characters Coursier's cache percent-encodes.
+const ESCAPED: &str = " %$&+,:;=?@<>#";
+
 /// Percent-encodes `c` if Coursier's cache does.
 fn escape(c: char) -> String {
     let code = c as u32;
-    if code > 128 || " %$&+,:;=?@<>#".contains(c) { format!("%{:02X}", code) } else { c.to_string() }
+    if code > MAX_KEPT_CODE || ESCAPED.contains(c) { format!("%{code:02X}") } else { c.to_string() }
 }
 
 #[cfg(test)]

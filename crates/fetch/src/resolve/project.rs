@@ -68,9 +68,8 @@ impl Resolver<'_> {
     fn load(&mut self, module: &Module, version: &str) -> Result<Project, String> {
         let coordinate = format!("{}:{}:{version}", module.group, module.artifact);
         let path = pom_path(module, version)?;
-        let (repository, file) = self
-            .find(&path)?
-            .ok_or_else(|| format!("{coordinate}: not found in {}", self.repository_names()))?;
+        let all: Vec<usize> = (0..self.repositories.len()).collect();
+        let (repository, file) = self.find(&path)?.ok_or_else(|| self.not_found(&coordinate, &all))?;
         let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
         let pom = Pom::parse(&text).map_err(|e| format!("{}: {e}", file.display()))?;
 

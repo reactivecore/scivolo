@@ -49,9 +49,7 @@ impl Resolver<'_> {
             match self.lookup(repository, &path)? {
                 Some(file) if !files.contains(&file) => files.push(file),
                 Some(_) => {}
-                None if required => {
-                    return Err(format!("{path}: not found in {}", self.repositories[repository]));
-                }
+                None if required => return Err(self.not_found(&path, &[repository])),
                 None => {}
             }
         }

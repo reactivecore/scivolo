@@ -12,7 +12,7 @@ mod project;
 mod properties;
 mod walk;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::rc::Rc;
 
@@ -63,6 +63,7 @@ pub fn resolve(
         index: HashMap::new(),
         loading: Vec::new(),
         found: HashMap::new(),
+        expanded: HashSet::new(),
     };
     resolver.run(request)
 }
@@ -119,7 +120,8 @@ fn joined(a: &[Module], b: &[Module]) -> Rc<[Module]> {
 }
 
 /// The resolution of one request: the repositories, the cache, the projects loaded, the projects
-/// being loaded, and each repository's answer for each file looked up.
+/// being loaded, each repository's answer for each file looked up, and the POM files whose
+/// parents and BOMs were fetched ahead.
 struct Resolver<'r> {
     repositories: &'r [Repository],
     cache: &'r Cache,
@@ -127,6 +129,7 @@ struct Resolver<'r> {
     index: HashMap<(Module, String), usize>,
     loading: Vec<(Module, String)>,
     found: HashMap<(usize, String), Result<Option<PathBuf>, String>>,
+    expanded: HashSet<PathBuf>,
 }
 
 impl Resolver<'_> {

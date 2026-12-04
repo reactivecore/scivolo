@@ -33,19 +33,25 @@ impl Resolver<'_> {
         answer
     }
 
-    /// Returns the first repository that has file `path`, by index, and the file.
+    /// Returns the first repository that has file `path`, by index, and the file; a repository
+    /// that fails is passed over. Refuses the path when none has it and one failed.
     pub fn find(&mut self, path: &str) -> Result<Option<(usize, PathBuf)>, String> {
+        let mut errors = Vec::new();
         for i in 0..self.repositories.len() {
-            if let Some(file) = self.lookup(i, path)? {
-                return Ok(Some((i, file)));
+            match self.lookup(i, path) {
+                Ok(Some(file)) => return Ok(Some((i, file))),
+                Ok(None) => {}
+                Err(e) => errors.push(e),
             }
         }
-        Ok(None)
+        if errors.is_empty() { Ok(None) } else { Err(errors.join("\n")) }
     }
 
-    /// Returns the repositories, for messages.
-    pub fn repository_names(&self) -> String {
-        self.repositories.iter().map(|r| r.to_string()).collect::<Vec<_>>().join(", ")
+    /// Returns the message for `what` missing from the `repositories`, by index.
+    pub fn not_found(&self, what: &str, repositories: &[usize]) -> String {
+        let names: Vec<String> = repositories.iter().map(|&r| self.repositories[r].to_string()).collect();
+        let offline = if self.cache.offline { " (offline: only cached files were read)" } else { "" };
+        format!("{what}: not found in {}{offline}", names.join(", "))
     }
 
     /// Fetches the POMs of `coordinates`, then those of the parents and BOMs they name, a level at
@@ -59,10 +65,12 @@ impl Resolver<'_> {
             let paths: Vec<String> = coordinates.iter().filter_map(|(m, v)| pom_path(m, v).ok()).collect();
             let lookups = paths.iter().map(|path| Lookup { repositories: all.clone(), path: path.clone() });
             self.prefetch(lookups.collect());
-            coordinates = paths
+            let found: Vec<PathBuf> = paths.iter().filter_map(|path| self.found_somewhere(path)).collect();
+            let fresh: Vec<PathBuf> =
+                found.into_iter().filter(|file| self.expanded.insert(file.clone())).collect();
+            coordinates = fresh
                 .iter()
-                .filter_map(|path| self.found_somewhere(path))
-                .flat_map(|file| named_poms(&file))
+                .flat_map(|file| named_poms(file))
                 .filter(|(m, v)| pom_path(m, v).is_ok_and(|p| !self.found.contains_key(&(0, p))))
                 .collect();
         }
@@ -77,7 +85,7 @@ impl Resolver<'_> {
     }
 
     /// Looks up `lookups` not answered yet, at most [`MAX_PARALLEL_FETCHES`] at once, each in its
-    /// repositories in order until one has it, and remembers the answers for [`Self::lookup`].
+    /// repositories in order until one has it, past those that fail, and remembers the answers for [`Self::lookup`].
     /// Does nothing when every repository is a directory.
     pub fn prefetch(&mut self, mut lookups: Vec<Lookup>) {
         if self.repositories.iter().all(|r| matches!(r, Repository::Local(_))) {
@@ -99,7 +107,7 @@ impl Resolver<'_> {
             while let Some(l) = lookups.get(next.fetch_add(1, Ordering::Relaxed)) {
                 for &r in &l.repositories {
                     let answer = repositories[r].file(&l.path, cache);
-                    let done = !matches!(answer, Ok(None));
+                    let done = matches!(answer, Ok(Some(_)));
                     answers.push(((r, l.path.clone()), answer));
                     if done {
                         break;
