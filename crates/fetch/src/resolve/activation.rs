@@ -6,8 +6,7 @@ use super::properties::Properties;
 use crate::pom::{Activation, Profile};
 use crate::version::Version;
 
-/// The Java version `<jdk>` conditions are tested against, where Coursier takes that of the JVM
-/// running it.
+/// The Java version `<jdk>` conditions are tested against.
 const JDK_VERSION: &str = "21";
 
 /// The OS families an OS belongs to when its name contains them.

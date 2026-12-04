@@ -14,7 +14,8 @@ use crate::version::Version;
 impl Resolver<'_> {
     /// Lists the files of the `reached` dependencies at their `selected` versions, each once,
     /// from the repository of their POM; none for a relocated module. Refuses a required file
-    /// that is missing.
+    /// that is missing. Ports Coursier's `dependencyArtifacts0` with the Maven repository's
+    /// `artifacts`.
     pub fn files(
         &mut self,
         reached: &[Edge],
@@ -92,10 +93,8 @@ fn wanted(artifact: &str, version: &str, ask: &Ask) -> Vec<Wanted> {
         format!("{artifact}-{version}{suffix}.{}", extension(kind))
     };
     if !ask.kind.is_empty() || !ask.classifier.is_empty() {
-        let classifier = match (ask.classifier, ask.kind) {
-            ("", "test-jar") => "tests",
-            (c, _) => c,
-        };
+        let classifier =
+            if ask.classifier.is_empty() { default_classifier(ask.kind) } else { ask.classifier };
         let kind = match (ask.kind, classifier) {
             ("", "tests") => "test-jar",
             ("", "sources") => "src",
@@ -112,7 +111,7 @@ fn wanted(artifact: &str, version: &str, ask: &Ask) -> Vec<Wanted> {
     if let Some(packaging) = ask.packaging
         && FETCHED_TYPES.contains(&packaging)
     {
-        files.push(Wanted { name: name("", packaging), required: true });
+        files.push(Wanted { name: name(default_classifier(packaging), packaging), required: true });
     }
     let jar_type = match ask.packaging {
         Some(p) if extension(p) == "jar" => p,
@@ -124,9 +123,20 @@ fn wanted(artifact: &str, version: &str, ask: &Ask) -> Vec<Wanted> {
     files
 }
 
-/// The file extension of type `kind`.
+/// Returns the file extension of type `kind`.
 fn extension(kind: &str) -> &str {
     if JAR_TYPES.contains(&kind) { "jar" } else { kind }
+}
+
+/// Returns the classifier of the files of type `kind`, as Coursier's `typeDefaultClassifier`.
+fn default_classifier(kind: &str) -> &'static str {
+    match kind {
+        "test-jar" => "tests",
+        "doc" => "javadoc",
+        "src" => "sources",
+        "ejb-client" => "client",
+        _ => "",
+    }
 }
 
 #[cfg(test)]
@@ -146,6 +156,8 @@ mod tests {
         assert_eq!(names("", "", Some("ejb")), []);
         assert_eq!(names("", "", Some("klib")), [("a-1.klib".into(), true), ("a-1.jar".into(), false)]);
         assert_eq!(names("test-jar", "", None), [("a-1-tests.jar".into(), true)]);
+        let test_jar = [("a-1-tests.jar".into(), true), ("a-1.jar".into(), false)];
+        assert_eq!(names("", "", Some("test-jar")), test_jar);
         assert_eq!(names("", "natives", None), [("a-1-natives.jar".into(), true)]);
         assert_eq!(names("pom", "", None), []);
         assert_eq!(names("", "sources", None), []);

@@ -5,8 +5,8 @@
 use std::collections::{HashMap, VecDeque};
 use std::rc::Rc;
 
-use super::children::children;
-use super::{Edge, Resolver};
+use super::children::{Overrides, children};
+use super::{Edge, Resolver, excludes};
 use crate::pom::Module;
 use crate::version::Version;
 
@@ -17,15 +17,33 @@ pub struct Walk {
     pub selected: HashMap<Module, Version>,
 }
 
-/// The walk's identity of an edge apart from its exclusions: module, type, classifier and whether
-/// it is followed.
+/// What tells two edges to the same module, type and classifier apart besides their exclusions.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Identity {
+    /// Also the dependency management they carry, as Coursier's version selection.
+    WithOverrides,
+    /// Nothing else, as Coursier's `orderedDependencies`.
+    WithoutOverrides,
+}
+
+/// The walk's identity of an edge apart from its exclusions and overrides: module, type,
+/// classifier and whether it is followed.
 type WalkKey = (Module, String, String, bool);
+
+/// The exclusions and overrides of the edges walked with one [`WalkKey`].
+type Walked = HashMap<WalkKey, Vec<(Rc<[Module]>, Rc<Overrides>)>>;
 
 impl Resolver<'_> {
     /// Walks the graph from `roots`, the first of each module, breadth first with the versions in
     /// `selected`, not below a module without one, and collects the versions asked for, the
-    /// roots' too. An edge is walked again only when it excludes less than one walked before.
-    pub fn walk(&mut self, roots: &[Edge], selected: &HashMap<Module, Version>) -> Result<Walk, String> {
+    /// roots' too, as Coursier's resolution rounds. An edge is walked again only when it excludes
+    /// less than one walked before or, by `identity`, carries other overrides.
+    pub fn walk(
+        &mut self,
+        roots: &[Edge],
+        selected: &HashMap<Module, Version>,
+        identity: Identity,
+    ) -> Result<Walk, String> {
         let mut asked: HashMap<Module, Version> = HashMap::new();
         let mut queue: VecDeque<Edge> = VecDeque::new();
         for root in roots {
@@ -35,14 +53,15 @@ impl Resolver<'_> {
             }
         }
 
-        let mut done: HashMap<WalkKey, Vec<Rc<[Module]>>> = HashMap::new();
+        let mut done = Walked::new();
         let mut reached = Vec::new();
         while let Some(edge) = queue.pop_front() {
             let Some(version) = selected.get(&edge.module) else { continue };
-            if covered(&done, &edge) {
+            if covered(&done, &edge, identity) {
                 continue;
             }
-            done.entry(walk_key(&edge)).or_default().push(Rc::clone(&edge.exclusions));
+            let walked = (Rc::clone(&edge.exclusions), Rc::clone(&edge.overrides));
+            done.entry(walk_key(&edge)).or_default().push(walked);
             reached.push(edge.clone());
             if !edge.transitive {
                 continue;
@@ -50,7 +69,7 @@ impl Resolver<'_> {
             let project = self.project(&edge.module, version.as_str())?;
             for child in children(&edge, &self.projects[project]) {
                 ask(&mut asked, &child)?;
-                if !covered(&done, &child) {
+                if !covered(&done, &child, identity) {
                     queue.push_back(child);
                 }
             }
@@ -75,8 +94,13 @@ fn walk_key(edge: &Edge) -> WalkKey {
     (edge.module.clone(), edge.kind.clone(), edge.classifier.clone(), edge.transitive)
 }
 
-/// Whether an edge walked before is `edge` with a subset of its exclusions.
-fn covered(done: &HashMap<WalkKey, Vec<Rc<[Module]>>>, edge: &Edge) -> bool {
-    done.get(&walk_key(edge))
-        .is_some_and(|walked| walked.iter().any(|w| w.iter().all(|m| edge.exclusions.contains(m))))
+/// Determines whether an edge walked before is `edge` with exclusions that `edge`'s exclusions
+/// cover and, by `identity`, the same overrides.
+fn covered(done: &Walked, edge: &Edge, identity: Identity) -> bool {
+    let same_overrides = |o: &Rc<Overrides>| {
+        identity == Identity::WithoutOverrides || Rc::ptr_eq(o, &edge.overrides) || **o == *edge.overrides
+    };
+    done.get(&walk_key(edge)).is_some_and(|walked| {
+        walked.iter().any(|(e, o)| e.iter().all(|m| excludes(&edge.exclusions, m)) && same_overrides(o))
+    })
 }

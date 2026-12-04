@@ -17,6 +17,7 @@ use std::rc::Rc;
 
 use children::Overrides;
 use project::Project;
+use walk::Identity;
 
 use crate::pom::{Coordinate, Dependency, Module};
 use crate::repository::Repository;
@@ -42,9 +43,8 @@ pub struct Root {
 ///
 /// - Versions: the highest one asked for a module wins, the roots' too; a request made only by a
 ///   version that lost does not count.
-/// - Dependencies: those in scope compile and runtime, not optional, not excluded on the path to
-///   them; each POM's dependency management applies to its whole subtree (Coursier's overrides,
-///   unlike Maven, which applies only the root's).
+/// - Dependencies: those in scope default, compile and runtime, not optional, not excluded on the
+///   path to them; each POM's dependency management applies to its whole subtree.
 /// - Order: breadth first from the roots in order, each module's files once.
 ///
 /// Refuses version ranges, `latest.*` and empty versions, missing POMs, required files that are
@@ -59,35 +59,47 @@ pub fn resolve(repositories: &[Repository], request: &Request) -> Result<Vec<Pat
 /// classifier, the modules excluded below it, the dependency management carried down to it, and
 /// whether its dependencies are followed.
 #[derive(Clone)]
-pub struct Edge {
-    pub module: Module,
-    pub version: String,
-    pub kind: String,
-    pub classifier: String,
-    pub exclusions: Rc<[Module]>,
-    pub overrides: Rc<Overrides>,
-    pub transitive: bool,
+struct Edge {
+    module: Module,
+    version: String,
+    kind: String,
+    classifier: String,
+    exclusions: Rc<[Module]>,
+    overrides: Rc<Overrides>,
+    transitive: bool,
 }
 
 /// The key dependency management uses: module, type (`jar` when empty) and classifier.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct Key(Module, String, String);
+struct Key(Module, String, String);
+
+impl Key {
+    /// Determines whether a part of the key refers to a property.
+    fn has_properties(&self) -> bool {
+        [&self.0.group, &self.0.artifact, &self.1, &self.2].iter().any(|p| p.contains("${"))
+    }
+
+    /// Returns the key as `group:artifact:type:classifier`.
+    fn repr(&self) -> String {
+        format!("{}:{}:{}:{}", self.0.group, self.0.artifact, self.1, self.2)
+    }
+}
 
 /// Returns the dependency management key of `dep`.
-pub fn key(dep: &Dependency) -> Key {
+fn key(dep: &Dependency) -> Key {
     let kind = if dep.kind.is_empty() { "jar" } else { &dep.kind };
     Key(dep.module.clone(), kind.to_owned(), dep.classifier.clone())
 }
 
-/// Whether `exclusions` leave out `module`.
-pub fn excludes(exclusions: &[Module], module: &Module) -> bool {
+/// Determines whether `exclusions` leave out `module`; `module` may itself hold `*`.
+fn excludes(exclusions: &[Module], module: &Module) -> bool {
     exclusions.iter().any(|e| {
         (e.group == "*" || e.group == module.group) && (e.artifact == "*" || e.artifact == module.artifact)
     })
 }
 
-/// The exclusions of `a` and `b`, sorted, without duplicates.
-pub fn joined(a: &[Module], b: &[Module]) -> Rc<[Module]> {
+/// Joins the exclusions of `a` and `b`, sorted, without duplicates.
+fn joined(a: &[Module], b: &[Module]) -> Rc<[Module]> {
     let mut all: Vec<Module> = a.iter().chain(b).cloned().collect();
     all.sort();
     all.dedup();
@@ -95,7 +107,7 @@ pub fn joined(a: &[Module], b: &[Module]) -> Rc<[Module]> {
 }
 
 /// The resolution of one request: the repositories and the projects loaded from them.
-pub struct Resolver<'r> {
+struct Resolver<'r> {
     repositories: &'r [Repository],
     projects: Vec<Project>,
     index: HashMap<(Module, String), usize>,
@@ -103,7 +115,9 @@ pub struct Resolver<'r> {
 }
 
 impl Resolver<'_> {
-    /// Selects versions until a walk selects those it walked with, then lists the walk's files.
+    /// Selects versions until a walk selects those it walked with, as Coursier's
+    /// `nextIfNoMissing`, then lists the files in the order of a walk that tells edges apart only
+    /// by their exclusions.
     fn run(&mut self, request: &Request) -> Result<Vec<PathBuf>, String> {
         let exclusions = joined(&request.exclusions, &[]);
         let empty = Rc::new(Overrides::new());
@@ -124,9 +138,10 @@ impl Resolver<'_> {
 
         let mut selected = HashMap::new();
         for _ in 0..MAX_ROUNDS {
-            let walk = self.walk(&roots, &selected)?;
+            let walk = self.walk(&roots, &selected, Identity::WithOverrides)?;
             if walk.selected == selected {
-                return self.files(&walk.reached, &selected);
+                let order = self.walk(&roots, &selected, Identity::WithoutOverrides)?;
+                return self.files(&order.reached, &selected);
             }
             selected = walk.selected;
         }

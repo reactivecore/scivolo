@@ -87,6 +87,30 @@ fn leaves_a_module_out_only_when_every_path_excludes_it() {
 }
 
 #[test]
+fn selects_versions_through_each_override_a_module_is_reached_with() {
+    assert_eq!(fetch(&["q:t1:1"], &[], &[]).unwrap(), ["q/d/2/d-2.jar"]);
+}
+
+#[test]
+fn keeps_scope_default_and_fetches_the_tests_file_of_a_test_jar() {
+    assert_eq!(fetch(&["q:t2:1"], &[], &[]).unwrap(), ["q/d/1/d-1.jar"]);
+    assert_eq!(fetch(&["q:t7:1"], &[], &[]).unwrap(), ["q/tj/1/tj-1-tests.jar", "q/tj/1/tj-1.jar"]);
+}
+
+#[test]
+fn substitutes_properties_in_the_order_coursier_does() {
+    assert_eq!(fetch(&["q:t3:1"], &[], &[]).unwrap(), ["q/d/1/d-1.jar"], "managed key with a property");
+    assert_eq!(fetch(&["q:t4:1"], &[], &[]).unwrap(), ["q/d/1/d-1.jar"], "activation by grandparent");
+    assert_eq!(fetch(&["q:t8:1"], &[], &[]).unwrap(), ["q/d/2/d-2.jar"], "override resolved below");
+    assert_eq!(fetch(&["q:t9:1"], &[], &[]).unwrap(), ["q/d/1/d-1.jar"], "doubling properties");
+}
+
+#[test]
+fn refuses_versions_that_do_not_settle() {
+    assert!(fetch(&["q:t5:1"], &[], &[]).unwrap_err().contains("did not settle"));
+}
+
+#[test]
 fn refuses_missing_modules_files_and_ranges() {
     assert!(fetch(&["t:nope:1"], &[], &[]).unwrap_err().contains("t:nope:1: not found"));
     assert!(fetch(&["t:a:[1,2)"], &[], &[]).unwrap_err().contains("only fixed versions"));

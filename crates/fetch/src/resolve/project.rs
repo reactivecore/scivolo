@@ -5,7 +5,7 @@
 use std::collections::HashSet;
 
 use super::activation::is_active;
-use super::properties::{Properties, substitute, substitute_dependency};
+use super::properties::{Properties, builtins, substitute, substitute_dependency};
 use super::{Key, Resolver, key};
 use crate::pom::{Dependency, Module, Pom};
 use crate::repository::file_path;
@@ -18,6 +18,8 @@ pub struct Project {
     pub relocated: bool,
     /// The repository the POM came from, by index.
     pub repository: usize,
+    /// The parent project, by index.
+    pub parent: Option<usize>,
     /// The relocation target, the active profiles' dependencies, its own, then its parent's.
     pub dependencies: Vec<Dependency>,
     /// Its dependency management, most important first: its own and its profiles', the imported
@@ -73,30 +75,34 @@ impl Resolver<'_> {
         let pom = Pom::parse(&text).map_err(|e| format!("{}: {e}", file.display()))?;
 
         let parent = match &pom.parent {
-            Some(p) => {
-                let index = self.project(&p.module, &p.version)?;
-                let parent = &self.projects[index];
-                let inherited = |d: &Dependency| substitute_dependency(d, &parent.builtins);
-                Some((
-                    parent.properties.clone(),
-                    parent.dependencies.clone(),
-                    parent.overrides.iter().map(inherited).collect(),
-                ))
-            }
+            Some(p) => Some(self.project(&p.module, &p.version)?),
             None => None,
         };
-        let (parent_properties, parent_dependencies, parent_overrides): (Properties, Vec<_>, Vec<_>) =
-            parent.unwrap_or_default();
+        let (parent_properties, parent_dependencies, parent_overrides) = match parent {
+            Some(index) => {
+                let parent = &self.projects[index];
+                let inherited = |d: &Dependency| substitute_dependency(d, &parent.builtins);
+                (
+                    parent.properties.clone(),
+                    parent.dependencies.clone(),
+                    parent.overrides.iter().map(inherited).collect::<Vec<_>>(),
+                )
+            }
+            None => Default::default(),
+        };
 
         let builtins = builtins(&pom);
-        let mut approximate = parent_properties.clone();
+        let ancestors = self.ancestors_properties(parent);
+        let mut approximate = ancestors.clone();
         approximate.extend(pom.properties.iter().cloned());
         approximate.extend(builtins.clone());
         let profiles: Vec<_> = pom.profiles.iter().filter(|p| is_active(p, &approximate)).collect();
+        let own_and_profiles =
+            || pom.properties.iter().chain(profiles.iter().flat_map(|p| &p.properties)).cloned();
         let mut properties = parent_properties;
-        properties.extend(pom.properties.iter().cloned());
-        properties.extend(profiles.iter().flat_map(|p| p.properties.iter().cloned()));
-        let mut all = properties.clone();
+        properties.extend(own_and_profiles());
+        let mut all = ancestors;
+        all.extend(own_and_profiles());
         all.extend(builtins.clone());
 
         let mut own = Vec::from_iter(relocation_target(&pom));
@@ -136,16 +142,29 @@ impl Resolver<'_> {
             packaging: pom.packaging.as_ref().map(|p| substitute(p, &all)),
             relocated: pom.relocation.is_some(),
             repository,
+            parent,
             dependencies,
             overrides,
             properties,
             builtins,
         })
     }
+
+    /// Merges the properties of the project at index `parent` and its ancestors, as Coursier's
+    /// `parentProperties0`: the farthest ancestor's value wins.
+    fn ancestors_properties(&self, parent: Option<usize>) -> Properties {
+        let mut merged = Properties::new();
+        let mut next = parent;
+        while let Some(index) = next {
+            merged.extend(self.projects[index].properties.clone());
+            next = self.projects[index].parent;
+        }
+        merged
+    }
 }
 
-/// The dependency on the module `pom` relocates to, if it does: the fields it names, the rest the
-/// project's.
+/// Returns the dependency on the module `pom` relocates to, if it does: the fields it names, the
+/// rest the project's.
 fn relocation_target(pom: &Pom) -> Option<Dependency> {
     let r = pom.relocation.as_ref()?;
     let module = Module {
@@ -159,8 +178,8 @@ fn relocation_target(pom: &Pom) -> Option<Dependency> {
     })
 }
 
-/// `own` after the `profiles`' dependencies, the last profile first, each list without the keys
-/// of those before it.
+/// Joins `own` after the `profiles`' dependencies, the last profile first, each list without the
+/// keys of those before it, as Coursier's `addDependencies`.
 fn add_dependencies<'a>(
     own: Vec<Dependency>,
     profiles: impl DoubleEndedIterator<Item = &'a Vec<Dependency>>,
@@ -173,25 +192,4 @@ fn add_dependencies<'a>(
         all.extend(fresh);
     }
     all
-}
-
-/// The properties Maven defines for `pom`: `project.groupId`, `project.version`, `pom.version`,
-/// `parent.version` and the like.
-fn builtins(pom: &Pom) -> Properties {
-    let mut props = Properties::new();
-    let packaging = pom.packaging.clone().unwrap_or_else(|| "jar".into());
-    for prefix in ["", "pom.", "project."] {
-        props.insert(format!("{prefix}groupId"), pom.module.group.clone());
-        props.insert(format!("{prefix}artifactId"), pom.module.artifact.clone());
-        props.insert(format!("{prefix}version"), pom.version.clone());
-    }
-    props.insert("project.packaging".into(), packaging);
-    if let Some(parent) = &pom.parent {
-        for prefix in ["parent.", "project.parent."] {
-            props.insert(format!("{prefix}groupId"), parent.module.group.clone());
-            props.insert(format!("{prefix}artifactId"), parent.module.artifact.clone());
-            props.insert(format!("{prefix}version"), parent.version.clone());
-        }
-    }
-    props
 }
