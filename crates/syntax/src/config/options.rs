@@ -8,9 +8,10 @@ use super::{Config, Features, KindProjector, SourceVersion};
 /// `-old-syntax`, `-indent`, `-no-indent`) together are refused, as dotty reports them.
 const REWRITE: &str = "-rewrite";
 
-/// The `-language:` features that only silence feature warnings.
-const WARNING_ONLY_FEATURES: [&str; 4] =
-    [nme::IMPLICIT_CONVERSIONS, "reflectiveCalls", nme::HIGHER_KINDS, "existentials"];
+/// The `-language:` features that only silence feature warnings, or allow Scala 2 macro
+/// definitions with an implementation, which the typer refuses with and without them.
+const WARNING_ONLY_FEATURES: [&str; 5] =
+    [nme::IMPLICIT_CONVERSIONS, "reflectiveCalls", nme::HIGHER_KINDS, "existentials", "experimental.macros"];
 
 /// The `-language:` features that make every top-level definition experimental, in the order
 /// of `scala.language.experimental` (dotty's `experimentalAutoEnableFeatures`), as dotty's
@@ -138,7 +139,12 @@ mod tests {
         for options in bad {
             assert_eq!(Config::checked(options).err().as_deref(), Some(options[0]), "{options:?}");
         }
-        let good = ["-nowarn", "-language:implicitConversions,postfixOps", "-Xkind-projector:disable"];
+        let good = [
+            "-nowarn",
+            "-language:implicitConversions,postfixOps",
+            "-language:experimental.macros",
+            "-Xkind-projector:disable",
+        ];
         assert!(Config::checked(&good).is_ok());
         let renamed = Config::checked(&["-Ykind-projector:underscores"]).unwrap();
         assert_eq!(renamed.kind_projector, super::KindProjector::Underscores);
