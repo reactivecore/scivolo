@@ -65,7 +65,7 @@ impl Typer<'_> {
     /// type or only values that earlier cases without guards match (dotty's `checkReachability`),
     /// as `case c: Cell[Int]` after `case c: Cell[Any]` or `case E.B` on `E.A`, and drops the
     /// unchecked warnings at its pattern. A selector naming an object or enum case keeps its
-    /// singleton type. A case matching no
+    /// singleton type, nullable as its class is. A case matching no
     /// value is reported once a later case is reachable. Other patterns are not checked and
     /// count as matching nothing, but a wildcard or variable as matching all; matches on an
     /// `@unchecked` selector and inline matches are not checked.
@@ -74,9 +74,11 @@ impl Typer<'_> {
             return;
         }
         let sel_ref = self.tpd.tpe(sel);
-        let underlying = if self.is_unique_value_ref(sel_ref) { sel_ref } else { self.u.widen(sel_tpe) };
+        let widened = self.u.widen(sel_tpe);
+        let underlying = if self.is_unique_value_ref(sel_ref) { sel_ref } else { widened };
         let target = self.dealiased(underlying);
-        let nullable = self.is_nullable_selector(target);
+        let widened = self.dealiased(widened);
+        let nullable = self.is_nullable_selector(widened);
         let mut prev = Prev { types: Vec::new(), null: false, had_null_only: false };
         let mut deferred: Vec<TNodeId> = Vec::new();
         for &c in cases {

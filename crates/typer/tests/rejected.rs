@@ -3553,15 +3553,23 @@ fn warnings(text: &str) -> Option<Vec<(usize, u16, String)>> {
 }
 
 /// Cases naming another object or enum case than a selector of its singleton type are E030
-/// warnings, a case before a reachable one included.
+/// warnings, a case before a reachable one included; a wildcard after the selector's own case is
+/// E030 on an object, E121 on an enum case, whose class is nullable.
 #[test]
 fn cases_of_other_objects_and_enum_cases_are_unreachable() {
     let unreachable = |l: usize| vec![(l, 30, "Unreachable case".to_owned())];
+    let only_null =
+        "Unreachable case except for null (if this is intentional, consider writing case null => instead).";
     let cases = [
         ("enum E { case A, B }\ndef f = E.A match\n  case E.A => 1\n  case E.B => 2\n", unreachable(4)),
         ("object O\nobject P\ndef g = O match\n  case P => 1\n  case O => 2\n", unreachable(4)),
         ("enum E { case A, B }\ndef k = E.B match\n  case _: E => 1\n  case E.B => 2\n", unreachable(4)),
         ("enum E { case A, B }\ndef h(e: E) = e match\n  case E.A => 1\n  case E.B => 2\n", vec![]),
+        ("object O\ndef m = O match\n  case O => 1\n  case _ => 2\n", unreachable(4)),
+        (
+            "enum E { case A, B }\ndef n = E.A match\n  case E.A => 1\n  case _ => 2\n",
+            vec![(4, 121, only_null.to_owned())],
+        ),
     ];
     for (text, expected) in cases {
         let Some(got) = warnings(text) else { return };
