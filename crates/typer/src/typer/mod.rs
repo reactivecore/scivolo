@@ -192,6 +192,7 @@ mod param_substitution;
 mod param_vars;
 mod parent_conflicts;
 mod parent_param_refs;
+mod parent_prefixes;
 mod parent_refinements;
 mod parent_selves;
 mod parent_trees;

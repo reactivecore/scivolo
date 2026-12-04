@@ -51,10 +51,12 @@ impl Typer<'_> {
         self.members_of_bases(c, &classes[1..], name, true)
     }
 
-    /// The linearization of class `c`, `c` and its base classes without TASTy completed; `Null`'s
+    /// The linearization of class `c`, `c` and its base classes without TASTy completed with the
+    /// unit's objects their TASTy parents select from; `Null`'s
     /// without `Object` under explicit nulls.
     fn completed_linearization(&mut self, c: SymbolId) -> Vec<SymbolId> {
         self.complete(c);
+        self.complete_bases(c);
         let b = self.u.defn();
         if c == b.null && self.u.null_mode().explicit {
             return vec![b.null, b.matchable, b.any];

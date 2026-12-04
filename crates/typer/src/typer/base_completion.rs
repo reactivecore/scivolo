@@ -167,13 +167,18 @@ impl Typer<'_> {
         }
     }
 
-    /// Completes class `c` and the unit's classes among its base classes.
-    fn complete_bases(&mut self, c: SymbolId) {
+    /// Completes class `c` and the unit's classes among its base classes, and the unit's objects
+    /// whose members the parents of classpath classes select, as `Fac.Delegate` in `object Obj
+    /// extends Fac.Delegate` read from the classpath while the unit defines `object Fac`.
+    pub fn complete_bases(&mut self, c: SymbolId) {
         loop {
-            let pending: Vec<SymbolId> = std::iter::once(c)
-                .chain(self.u.linearization(c))
-                .filter(|s| matches!(self.syms.completions.get(s), Some(Completion::Pending { .. })))
+            let classes: Vec<SymbolId> = std::iter::once(c).chain(self.u.linearization(c)).collect();
+            let mut pending: Vec<SymbolId> = classes
+                .iter()
+                .flat_map(|&s| super::parent_prefixes::parent_prefix_classes(self.u, s))
                 .collect();
+            pending.extend(classes);
+            pending.retain(|s| matches!(self.syms.completions.get(s), Some(Completion::Pending { .. })));
             if pending.is_empty() {
                 return;
             }
