@@ -83,10 +83,11 @@ impl Typer<'_> {
         MakeInlineable { meth, ctx, staged: false }.run(self, t);
     }
 
-    /// Replaces in quote body `body`, typed in `ctx` outside any quote and inline method, the
-    /// references outside its splices that need inline accessors by references to them, as
+    /// Replaces in quote body `body`, typed in `ctx` outside any quote and member inline method,
+    /// the references outside its splices that need inline accessors by references to them, as
     /// `IsU.singleton` in `'{ IsU.singleton }` in a method of `object IsU` whose `singleton` is
-    /// private (dotty's `QuotesAndSplices.makeInlineable`).
+    /// private; in a local inline method, the accessors are those of its enclosing member
+    /// (dotty's `QuotesAndSplices.makeInlineable`).
     pub fn make_quote_inlineable(&mut self, body: TNodeId, ctx: Ctx) {
         let mut meth = ctx.owner;
         while let Some(o) = self.u.symbol(meth).owner.filter(|&o| !self.u.is_class(o)) {
