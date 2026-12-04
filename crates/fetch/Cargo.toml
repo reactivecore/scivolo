@@ -9,7 +9,12 @@ publish = false
 [lib]
 name = "fetch"
 
+[[bin]]
+name = "scivolo-fetch"
+path = "src/main.rs"
+
 [dependencies]
+clap.workspace = true
 roxmltree.workspace = true
 
 [lints]

@@ -1,0 +1,153 @@
+// Derived from Coursier 2.1.26 (Apache-2.0, see NOTICE); translated to Rust and changed:
+//   modules/core/shared/src/main/scala/coursier/maven/MavenRepositoryInternal.scala (artifacts)
+//   modules/core/shared/src/main/scala/coursier/maven/MavenAttributes.scala
+//   modules/core/shared/src/main/scala/coursier/core/Resolution.scala (dependencyArtifacts0)
+
+use std::collections::HashMap;
+use std::path::PathBuf;
+
+use super::{Edge, Resolver};
+use crate::pom::Module;
+use crate::repository::file_path;
+use crate::version::Version;
+
+impl Resolver<'_> {
+    /// Lists the files of the `reached` dependencies at their `selected` versions, each once,
+    /// from the repository of their POM; none for a relocated module. Refuses a required file
+    /// that is missing.
+    pub fn files(
+        &mut self,
+        reached: &[Edge],
+        selected: &HashMap<Module, Version>,
+    ) -> Result<Vec<PathBuf>, String> {
+        let mut files: Vec<PathBuf> = Vec::new();
+        for edge in reached {
+            let version = selected[&edge.module].as_str();
+            let index = self.project(&edge.module, version)?;
+            let project = &self.projects[index];
+            if project.relocated {
+                continue;
+            }
+            let ask = Ask {
+                kind: &edge.kind,
+                classifier: &edge.classifier,
+                packaging: project.packaging.as_deref(),
+            };
+            let repository = &self.repositories[project.repository];
+            for w in wanted(&project.module.artifact, version, &ask) {
+                let path = file_path(&edge.module, version, &w.name)?;
+                match repository.file(&path)? {
+                    Some(file) if !files.contains(&file) => files.push(file),
+                    Some(_) => {}
+                    None if w.required => return Err(format!("{path}: not found in {repository}")),
+                    None => {}
+                }
+            }
+        }
+        Ok(files)
+    }
+}
+
+/// The types whose files are fetched.
+const FETCHED_TYPES: [&str; 9] =
+    ["jar", "test-jar", "bundle", "maven-plugin", "eclipse-plugin", "hk2-jar", "orbit", "scala-jar", "klib"];
+
+/// The types whose files end in `.jar`; any other type is its own extension.
+const JAR_TYPES: [&str; 12] = [
+    "jar",
+    "bundle",
+    "maven-plugin",
+    "eclipse-plugin",
+    "hk2-jar",
+    "orbit",
+    "scala-jar",
+    "test-jar",
+    "ejb",
+    "ejb-client",
+    "doc",
+    "src",
+];
+
+/// A file of a module at a version: its name and whether it must exist.
+#[derive(Debug, PartialEq, Eq)]
+struct Wanted {
+    pub name: String,
+    pub required: bool,
+}
+
+/// What a dependency asks of a module: its `<type>` and `<classifier>`, and the module's POM
+/// `<packaging>`.
+struct Ask<'a> {
+    pub kind: &'a str,
+    pub classifier: &'a str,
+    pub packaging: Option<&'a str>,
+}
+
+/// Returns the files of `artifact` at `version` for `ask`, as Coursier picks them. With a type
+/// or classifier: `artifact-version[-classifier].ext`, required, if its type is fetched. Without:
+/// the packaging's file, required, if fetched, and `artifact-version.jar`, optional.
+fn wanted(artifact: &str, version: &str, ask: &Ask) -> Vec<Wanted> {
+    let name = |classifier: &str, kind: &str| {
+        let suffix = if classifier.is_empty() { String::new() } else { format!("-{classifier}") };
+        format!("{artifact}-{version}{suffix}.{}", extension(kind))
+    };
+    if !ask.kind.is_empty() || !ask.classifier.is_empty() {
+        let classifier = match (ask.classifier, ask.kind) {
+            ("", "test-jar") => "tests",
+            (c, _) => c,
+        };
+        let kind = match (ask.kind, classifier) {
+            ("", "tests") => "test-jar",
+            ("", "sources") => "src",
+            ("", "javadoc") => "doc",
+            ("", _) => "jar",
+            (k, _) => k,
+        };
+        let fetched = FETCHED_TYPES.contains(&kind);
+        return Vec::from_iter(fetched.then(|| Wanted { name: name(classifier, kind), required: true }));
+    }
+
+    let jar = name("", "jar");
+    let mut files = Vec::new();
+    if let Some(packaging) = ask.packaging
+        && FETCHED_TYPES.contains(&packaging)
+    {
+        files.push(Wanted { name: name("", packaging), required: true });
+    }
+    let jar_type = match ask.packaging {
+        Some(p) if extension(p) == "jar" => p,
+        _ => "jar",
+    };
+    if FETCHED_TYPES.contains(&jar_type) && !files.iter().any(|f| f.name == jar) {
+        files.push(Wanted { name: jar, required: false });
+    }
+    files
+}
+
+/// The file extension of type `kind`.
+fn extension(kind: &str) -> &str {
+    if JAR_TYPES.contains(&kind) { "jar" } else { kind }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn names(kind: &str, classifier: &str, packaging: Option<&str>) -> Vec<(String, bool)> {
+        let files = wanted("a", "1", &Ask { kind, classifier, packaging });
+        files.into_iter().map(|w| (w.name, w.required)).collect()
+    }
+
+    #[test]
+    fn picks_files_as_coursier() {
+        assert_eq!(names("", "", None), [("a-1.jar".into(), false)]);
+        assert_eq!(names("", "", Some("bundle")), [("a-1.jar".into(), true)]);
+        assert_eq!(names("", "", Some("pom")), [("a-1.jar".into(), false)]);
+        assert_eq!(names("", "", Some("ejb")), []);
+        assert_eq!(names("", "", Some("klib")), [("a-1.klib".into(), true), ("a-1.jar".into(), false)]);
+        assert_eq!(names("test-jar", "", None), [("a-1-tests.jar".into(), true)]);
+        assert_eq!(names("", "natives", None), [("a-1-natives.jar".into(), true)]);
+        assert_eq!(names("pom", "", None), []);
+        assert_eq!(names("", "sources", None), []);
+    }
+}

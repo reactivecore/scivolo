@@ -1,0 +1,12 @@
+<project>
+  <groupId>t</groupId>
+  <artifactId>paths</artifactId>
+  <version>1</version>
+  <dependencies>
+    <dependency>
+      <groupId>t</groupId><artifactId>p1</artifactId><version>1</version>
+      <exclusions><exclusion><groupId>t</groupId><artifactId>y</artifactId></exclusion></exclusions>
+    </dependency>
+    <dependency><groupId>t</groupId><artifactId>p2</artifactId><version>1</version></dependency>
+  </dependencies>
+</project>

@@ -1,0 +1,8 @@
+<project>
+  <groupId>t</groupId>
+  <artifactId>old</artifactId>
+  <version>1</version>
+  <distributionManagement>
+    <relocation><artifactId>new</artifactId></relocation>
+  </distributionManagement>
+</project>

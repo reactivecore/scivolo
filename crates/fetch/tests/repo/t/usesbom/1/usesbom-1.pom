@@ -1,0 +1,19 @@
+<project>
+  <groupId>t</groupId>
+  <artifactId>usesbom</artifactId>
+  <version>1</version>
+  <dependencyManagement>
+    <dependencies>
+      <dependency><groupId>t</groupId><artifactId>bom</artifactId><version>1</version><type>pom</type><scope>import</scope></dependency>
+    </dependencies>
+  </dependencyManagement>
+  <dependencies>
+    <dependency><groupId>t</groupId><artifactId>m</artifactId></dependency>
+    <dependency><groupId>t</groupId><artifactId>e</artifactId><version>1</version><optional>true</optional></dependency>
+    <dependency><groupId>t</groupId><artifactId>f</artifactId><version>1</version><scope>test</scope></dependency>
+    <dependency><groupId>t</groupId><artifactId>h</artifactId><version>1</version><scope>provided</scope></dependency>
+    <dependency><groupId>t</groupId><artifactId>cls</artifactId><version>1</version><classifier>natives</classifier></dependency>
+    <dependency><groupId>t</groupId><artifactId>cls</artifactId><version>1</version><type>test-jar</type></dependency>
+    <dependency><groupId>t</groupId><artifactId>old</artifactId><version>1</version><scope>runtime</scope></dependency>
+  </dependencies>
+</project>

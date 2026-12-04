@@ -1,0 +1,25 @@
+<project>
+  <modelVersion>4.0.0</modelVersion>
+  <parent><groupId>t</groupId><artifactId>par</artifactId><version>1</version><relativePath>../nowhere</relativePath></parent>
+  <artifactId>a</artifactId>
+  <dependencies>
+    <dependency><groupId>t</groupId><artifactId>b2</artifactId><version>1</version></dependency>
+  </dependencies>
+  <profiles>
+    <profile>
+      <id>jdk</id>
+      <activation><jdk>[1.8,)</jdk></activation>
+      <dependencies><dependency><groupId>t</groupId><artifactId>e</artifactId><version>1</version></dependency></dependencies>
+    </profile>
+    <profile>
+      <id>prop</id>
+      <activation><property><name>!nope</name></property></activation>
+      <dependencies><dependency><groupId>t</groupId><artifactId>f</artifactId><version>1</version></dependency></dependencies>
+    </profile>
+    <profile>
+      <id>dflt</id>
+      <activation><activeByDefault>true</activeByDefault></activation>
+      <dependencies><dependency><groupId>t</groupId><artifactId>g</artifactId><version>1</version></dependency></dependencies>
+    </profile>
+  </profiles>
+</project>

@@ -180,6 +180,20 @@ files name dir='.':
 crate-src name:
     mkdir -p tmp/crates && cp -R ~/.cargo/registry/src/*/{{ name }} tmp/crates/
 
+# Compare the files `scivolo-fetch ARGS` lists with those of `coursier fetch --no-default ARGS`,
+# by their path in the repository; `file://.` in ARGS stands for crates/fetch/tests/repo.
+fetch-cmp *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cargo build -q -p scivolo-fetch
+    mkdir -p tmp/fetch-cmp
+    args='{{ args }}'
+    args=${args//file:\/\/./file://{{ justfile_directory() }}/crates/fetch/tests/repo}
+    norm() { sed -E 's#^.*/tests/repo/##; s#^.*/maven2/##'; }
+    coursier fetch --no-default $args | norm > tmp/fetch-cmp/coursier.txt
+    target/debug/scivolo-fetch $args | norm > tmp/fetch-cmp/scivolo.txt
+    diff tmp/fetch-cmp/coursier.txt tmp/fetch-cmp/scivolo.txt && echo "same: $(wc -l < tmp/fetch-cmp/coursier.txt) files"
+
 # Compile the library overlay (overlay/src) with Scala Native into its committed NIR (overlay/nir).
 overlay:
     cargo build -q --release -p scivolo-nir-dump
