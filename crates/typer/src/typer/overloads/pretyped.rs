@@ -90,7 +90,7 @@ impl Resolution {
                     self.common_formal(t, f, i, alts)?.map(|p| typed_unmapped(t, a, Pt::Type(p), ctx))
                 }
                 (None, inner) if t.is_sequence_arg(a) => Some(t.sequence_arg(inner.unwrap_or(a), None, ctx)),
-                (None, None) if let Some(pt) = self.tupled_function_pt(t, (a, i), alts, ctx)? => {
+                (None, None) if let Some(pt) = self.function_arg_pt(t, (a, i), alts, ctx)? => {
                     Some(typed_unmapped(t, unblocked_all(t.ast, a), Pt::Type(pt), ctx))
                 }
                 (None, inner) => {
@@ -102,9 +102,9 @@ impl Resolution {
         Ok(typed)
     }
 
-    /// Finds for function `f` without parameter types at position `i` the function or partial
-    /// function type of the parameter types all of `alts` agree on there.
-    fn common_formal(
+    /// Finds for function `f` without parameter types, or a reference, at position `i` the
+    /// function or partial function type of the parameter types all of `alts` agree on there.
+    pub fn common_formal(
         self,
         t: &mut Typer,
         f: NodeId,

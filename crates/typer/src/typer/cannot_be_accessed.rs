@@ -148,15 +148,18 @@ impl Typer<'_> {
     }
 
     /// Class or package `s` with its owner, as dotty's `showLocated`: `class A in package foo`,
-    /// `object O in class C`; `None` for a class the unit does not define.
+    /// `object O in class C`, without a REPL wrapper object; `None` for a class the unit does not
+    /// define.
     fn shown_located(&mut self, s: SymbolId) -> Option<String> {
         let shown = self.shown_symbol(s)?;
         let mut owner = self.u.symbol(s).owner?;
         if self.u.is_package_object(owner) {
             owner = self.u.symbol(owner).owner?;
         }
-        let anonymous = self.u.symbol(owner).name.contains('$') && !self.u.is_module_class(owner);
-        if self.is_empty_package(owner) || anonymous || self.u.symbol(owner).kind.is_term() {
+        let owner_name = &self.u.symbol(owner).name;
+        let anonymous = owner_name.contains('$') && !self.u.is_module_class(owner);
+        let wrapper = owner_name.contains(nme::REPL_SESSION_LINE);
+        if self.is_empty_package(owner) || anonymous || wrapper || self.u.symbol(owner).kind.is_term() {
             return Some(shown);
         }
         Some(format!("{shown} in {}", self.shown_symbol(owner)?))
@@ -172,8 +175,8 @@ impl Typer<'_> {
     }
 
     /// Class `c` as dotty shows where an access is from: `object Q`, `the top-level definitions
-    /// in package <empty>`; `None` for an anonymous class or the top-level definitions of a
-    /// nested package.
+    /// in package <empty>`, `object rs$line$3`; `None` for an anonymous class or the top-level
+    /// definitions of a nested package.
     fn shown_from(&self, c: SymbolId) -> Option<String> {
         let owner = self.u.symbol(c).owner?;
         if self.u.is_package_object(c) {
@@ -186,7 +189,7 @@ impl Typer<'_> {
         }
         let name = &self.u.symbol(c).name;
         let name = if self.u.is_module_class(c) { name.strip_suffix('$').unwrap_or(name) } else { name };
-        (!name.contains('$')).then(|| self.shown_class(c))
+        (!name.contains('$') || name.starts_with(nme::REPL_SESSION_LINE)).then(|| self.shown_class(c))
     }
 
     /// Whether class `c` is a trait or an object's class.

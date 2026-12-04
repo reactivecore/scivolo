@@ -5,19 +5,37 @@ scala> new V(1).y
 val res0: Int = 2
 
 scala> new V(1).x
--- unsupported: inaccessible member
+-- [E173] Reference Error: -----------------------------------------------------
+1 |new V(1).x
+  |^^^^^^^^^^
+  |value x cannot be accessed as a member of V from object rs$line$3.
+  |  private value x can only be accessed from class V.
+1 error found
 
 scala> new V(1).`rs$line$1$V$$x`
--- unsupported: member not found
+-- [E008] Not Found Error: -----------------------------------------------------
+1 |new V(1).`rs$line$1$V$$x`
+  |^^^^^^^^^^^^^^^^^^^^^^^^^
+  |value rs$line$1$V$$x is not a member of V
+1 error found
 
 scala> class C { private def secret = 42; class D { def g = secret }; def d = new D }
 // defined class C
 
 scala> (new C).secret
--- unsupported: inaccessible member
+-- [E173] Reference Error: -----------------------------------------------------
+1 |(new C).secret
+  |^^^^^^^^^^^^^^
+  |method secret cannot be accessed as a member of C from object rs$line$6.
+  |  private method secret can only be accessed from class C.
+1 error found
 
 scala> (new C).`rs$line$5$C$$secret`
--- unsupported: member not found
+-- [E008] Not Found Error: -----------------------------------------------------
+1 |(new C).`rs$line$5$C$$secret`
+  |^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |value rs$line$5$C$$secret is not a member of C
+1 error found
 
 scala> (new C).d.g
 val res5: Int = 42

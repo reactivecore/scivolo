@@ -3753,3 +3753,16 @@ fn equally_large_failures_are_found_in_declaration_order_of_up_to_four_implicit_
     let zeta = "Sc.zeta(/* missing */summon[Bar])\n\nBut no implicit values were found that match type Bar.";
     check(&[(&four, zeta), (&more, "unsupported")], &[]);
 }
+
+#[test]
+fn missing_members_named_with_dollars() {
+    let o = "object O { object Inner; val a = 1 }\nobject T:\n";
+    check(
+        &[
+            (&format!("{o}  O.`a$b`\n"), "value a$b is not a member of object O"),
+            (&format!("{o}  O.`a$`\n"), "unsupported member not found"),
+            (&format!("{o}  O.`Inner$`\n"), "unsupported member not found"),
+        ],
+        &[],
+    );
+}
