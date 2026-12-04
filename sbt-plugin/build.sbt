@@ -3,6 +3,11 @@ ThisBuild / organization := "net.reactivecore"
 
 val compilerInterfaceVersion = "1.10.1"
 
+/** The Scala versions of sbt 1 and sbt 2 plugins, and the sbt 2 version the plugin is built against. */
+val scala212    = "2.12.21"
+val scala3      = "3.8.4"
+val sbt2Version = "2.0.12"
+
 lazy val root = (project in file("."))
   .aggregate(bridge, plugin)
   .settings(publish / skip := true)
@@ -23,6 +28,16 @@ lazy val plugin = project
   .settings(
     name        := "sbt-scivolo",
     description := "Compiles the main Scala sources of an sbt project with Scivolo",
+    scalaVersion       := scala212,
+    crossScalaVersions := Seq(scala212, scala3),
+    scalacOptions ++= (if (scalaBinaryVersion.value == "2.12") Seq("-Xsource:3") else Nil),
+    pluginCrossBuild / sbtVersion := {
+      val sbt1 = sbtVersion.value
+      scalaBinaryVersion.value match {
+        case "2.12" => sbt1
+        case _      => sbt2Version
+      }
+    },
     Compile / sourceGenerators += Def.task {
       val file = (Compile / sourceManaged).value / "scivolo" / "Version.scala"
       IO.write(

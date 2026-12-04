@@ -1,8 +1,7 @@
 package scivolo.sbtplugin
 
-import sbt._
-import sbt.Keys._
-import sbt.internal.inc.ZincUtil
+import sbt.*
+import sbt.Keys.*
 
 /**
  * Compiles a project's main and test Scala sources with Scivolo's scivolo-jvm instead of dotty, or
@@ -20,28 +19,25 @@ object ScivoloPlugin extends AutoPlugin {
     val scivoloHome = settingKey[Option[File]](
       "The Scivolo distribution that compiles the main and test sources (default: the environment's SCIVOLO_HOME)"
     )
+    @transient
     val scivoloBridge = taskKey[File]("The compiler bridge jar through which Zinc runs Scivolo")
   }
-  import autoImport._
+  import autoImport.*
 
   /** The Scala versions Scivolo compiles. */
   private val ScalaSeries = "3.9."
 
-  override def buildSettings: Seq[Setting[_]] = Seq(
+  override def buildSettings: Seq[Setting[?]] = Seq(
     scivoloHome := sys.env.get("SCIVOLO_HOME").map(file)
   )
 
-  override def projectSettings: Seq[Setting[_]] =
+  override def projectSettings: Seq[Setting[?]] =
     (scivoloBridge := Bridge.retrieve(dependencyResolution.value, target.value, streams.value.log)) +:
       (compiledByScivolo(Compile) ++ compiledByScivolo(Test))
 
   /** Makes Scivolo compile the Scala sources of `config`, its classes going to Zinc with their API. */
-  private def compiledByScivolo(config: Configuration): Seq[Setting[_]] = Seq(
-    config / compile / compilers := {
-      val scalac = ZincUtil.scalaCompiler(scalaInstance.value, scivoloBridge.value, classpathOptions.value)
-      (config / compile / compilers).value.withScalac(scalac)
-    },
-    config / compile / scalacOptions ++= {
+  private def compiledByScivolo(config: Configuration): Seq[Setting[?]] = {
+    val options = Def.task {
       val scalaJs = (config / scalacOptions).value.contains(ScalaJsOption)
       val program = if (scalaJs) "scivolo-js" else "scivolo-jvm"
       val home = scivoloProgram(scivoloHome.value, scalaVersion.value, program).getParentFile.getParentFile
@@ -51,7 +47,8 @@ object ScivoloPlugin extends AutoPlugin {
         "--scivolo-api"
       )
     }
-  )
+    Scalac.settings(config, scivoloBridge, options)
+  }
 
   /** dotty's option compiling for Scala.js, which sbt-scalajs sets. */
   private val ScalaJsOption = "-scalajs"
