@@ -3704,3 +3704,52 @@ fn overrides_of_val_parameters_of_library_classes() {
     let Some(got) = warnings(&overriding) else { return };
     assert_eq!(got, [(2, 0, message.to_owned())]);
 }
+
+#[test]
+fn of_several_failing_candidates_the_largest_tree_is_found() {
+    let defs = "trait Bar\ntrait Value\ntrait Sc[T]\ncase class U(s: String)\n";
+    let head = "No given instance of type Sc[U] was found for parameter x of method summon in object Predef.\n\
+                I found:\n\n    ";
+    let poly = format!(
+        "{defs}object Sc {{\n  given un[S](using Bar): Sc[S] = ???\n  given va[T <: Value]: Sc[T] = ???\n}}\n\
+         object M {{ val m = summon[Sc[U]] }}\n"
+    );
+    let mono = format!(
+        "{defs}object Sc {{\n  given un(using Bar): Sc[U] = ???\n  given va[T <: Value]: Sc[T] = ???\n}}\n\
+         object M {{ val m = summon[Sc[U]] }}\n"
+    );
+    let poly_msg = format!(
+        "{head}Sc.un[U](/* missing */summon[Bar])\n\nBut no implicit values were found that match type Bar."
+    );
+    let mono_msg = format!("{head}Sc.va[T]\n\nBut given instance va in object Sc does not match type Sc[U].");
+    check(&[(&poly, &poly_msg), (&mono, &mono_msg)], &[]);
+}
+
+#[test]
+fn a_later_implicit_parameter_of_a_named_type_is_not_shown_as_a_dummy() {
+    let defs = "trait Bar\ntrait Baz\ntrait Sc[T]\ncase class U(s: String)\n";
+    let sole = format!(
+        "{defs}object Sc {{\n  given b[T](using Baz, Bar): Sc[T] = ???\n}}\nobject M {{ val m = summon[Sc[U]] }}\n"
+    );
+    let several = format!(
+        "{defs}object Sc {{\n  given a(using Bar): Sc[U] = ???\n  given b[T](using Baz, Bar): Sc[T] = ???\n}}\n\
+         object M {{ val m = summon[Sc[U]] }}\n"
+    );
+    let applied = format!(
+        "{defs}object Sc {{\n  given b[T](using Baz, List[T]): Sc[T] = ???\n}}\nobject M {{ val m = summon[Sc[U]] }}\n"
+    );
+    let applied_msg =
+        "Sc.b[U](/* missing */summon[Baz], ???)\n\nBut no implicit values were found that match type Baz.";
+    check(&[(&sole, "unsupported"), (&several, "unsupported"), (&applied, applied_msg)], &[]);
+}
+
+#[test]
+fn equally_large_failures_are_found_in_declaration_order_of_up_to_four_implicit_names() {
+    let defs = "trait Bar\ntrait Baz\ntrait Sc[T]\ncase class U(s: String)\n";
+    let givens = "  given zeta(using Bar): Sc[U] = ???\n  given alpha(using Baz): Sc[U] = ???\n";
+    let four = format!("{defs}object Sc {{\n{givens}}}\nobject M {{ val m = summon[Sc[U]] }}\n");
+    let others = "  given i1: Sc[Int] = ???\n  given i2: Sc[Long] = ???\n  given i3: Sc[Short] = ???\n";
+    let more = format!("{defs}object Sc {{\n{others}{givens}}}\nobject M {{ val m = summon[Sc[U]] }}\n");
+    let zeta = "Sc.zeta(/* missing */summon[Bar])\n\nBut no implicit values were found that match type Bar.";
+    check(&[(&four, zeta), (&more, "unsupported")], &[]);
+}

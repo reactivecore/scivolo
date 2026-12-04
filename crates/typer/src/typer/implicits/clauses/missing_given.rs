@@ -44,6 +44,9 @@ impl ImplicitClause {
         if let Some(error) = self.candidate_mismatched(t, param, formal) {
             return Some(error);
         }
+        if let Some(error) = self.largest_failure(t, param, formal) {
+            return Some(error);
+        }
         if let Some(error) = self.open_unsupplied(t, param, formal) {
             return Some(error);
         }

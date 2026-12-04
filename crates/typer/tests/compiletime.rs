@@ -108,6 +108,8 @@ const CHECKED: &[(&str, &str)] = &[
     ("Option(1).shown", "#Boolean:\"true\""),
     ("Option(1).zzzq", "#Boolean:\"false\""),
     ("Option(1).shown.length", "#Boolean:\"true\""),
+    ("Option(1).shown.zzzq", "#Boolean:\"false\""),
+    ("a.toString.zzzq", "#Boolean:\"false\""),
     ("a.p(1, f)", "#Boolean:\"false\""),
     ("a.p(1, H.f)", "#Boolean:\"true\""),
     ("class V[+B] { def g(b: B): Unit = () }", "#Boolean:\"false\""),

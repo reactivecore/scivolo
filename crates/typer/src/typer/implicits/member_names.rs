@@ -10,12 +10,22 @@ use tasty::SymbolId;
 /// keep their order. Declaration order stands in for dotty's hash order of more than four names
 /// (ADR 0151).
 pub fn in_member_name_order(t: &mut Typer<'_>, c: SymbolId, members: &mut [SymbolId]) {
-    let (mut visited, mut names) = (Vec::new(), Vec::new());
-    add_names(t, c, &mut visited, &mut names);
+    let names = implicit_names(t, c);
     members.sort_by_key(|&m| {
         let name = &t.u.symbol(m).name;
         names.iter().position(|n| n == name).unwrap_or(names.len())
     });
+}
+
+/// The most implicit names of a class dotty keeps in the order it finds them (a Scala `Set4`);
+/// more come in a hash order.
+pub const ORDERED_NAMES: usize = 4;
+
+/// Lists the names of the implicit members of class `c` as `in_member_name_order` orders them.
+pub fn implicit_names(t: &mut Typer<'_>, c: SymbolId) -> Vec<String> {
+    let (mut visited, mut names) = (Vec::new(), Vec::new());
+    add_names(t, c, &mut visited, &mut names);
+    names
 }
 
 fn add_names(t: &mut Typer<'_>, c: SymbolId, visited: &mut Vec<SymbolId>, names: &mut Vec<String>) {
