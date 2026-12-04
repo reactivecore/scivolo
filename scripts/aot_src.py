@@ -37,10 +37,10 @@ def one(name):
     (WORK / f"{name}.err").write_text(err)
     (WORK / f"{name}.out").write_text(out)
     exe.unlink()
-    if m := UNSUPPORTED.search(err):
-        return "unsupported at run time", first_line(m[0])
     if code is None:
         return "timeout", "run"
+    if m := UNSUPPORTED.search(err):
+        return "unsupported at run time", first_line(m[0])
     if code != 0:
         return "crashed", f"exit {code}: {first_line(err)}"
     return ("passed" if out == check.read_text(errors="replace") else "wrong output"), ""
