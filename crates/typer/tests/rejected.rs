@@ -43,7 +43,8 @@ fn typed_by(text: &str, units: Units) -> Option<Result<(), Fallback>> {
     Some(typed_unit(text, units)?.map(|_| ()))
 }
 
-/// Types `text` alone with `units` into its typed unit; none without the library.
+/// Types `text` alone with `units` and the options of its `//> using options` lines into its
+/// typed unit; none without the library.
 fn typed_unit(text: &str, mut units: Units) -> Option<Result<typer::Typed, Fallback>> {
     let mut u = universe()?;
     let u = &mut u;
@@ -3792,4 +3793,54 @@ object O:
     let nested = "import scala.quoted.*\nobject Q { def f(using Quotes): Expr[Expr[Int]] = '{ '{ 1 } } }\n";
     let outer_quotes = "access to parameter x$1 from wrong staging level:\n - the definition is at level 0,\n - but the access is at level 1.\n\nHint: Nested quote needs a local context defined at level 1.";
     check(&[(&local, this), (&this_local, this), (param_text, param), (nested, outer_quotes)], &[accepted]);
+}
+
+/// Under `-Wnonunit-statement`, an unused value of a type defined in a package is an E176 warning
+/// that shows the type by its full name, an alias of a package object included; the warning about
+/// an infix call of a method not declared `infix` hides it.
+#[test]
+fn unused_values_of_package_types_are_warnings() {
+    let lib = "//> using options -Wnonunit-statement\npackage lib:\n  class Assertion\n  \
+        type Alias = Assertion\n  extension (x: Int) def shouldBe(y: Int): Alias = Assertion()\n";
+    let infix =
+        format!("{lib}object M:\n  import lib.shouldBe\n  def main(): Unit =\n    1 shouldBe 1\n    ()\n");
+    let Some(typed) = typed_unit(&infix, Units::errors_first()) else { return };
+    let Ok(typed) = typed else { panic!("{infix} not typed") };
+    let shown: Vec<&str> = typed.diags.unique().iter().map(|d| d.message.as_str()).collect();
+    assert!(matches!(shown[..], [m] if m.starts_with("Alphanumeric method shouldBe")), "{shown:?}");
+
+    let lib = "//> using options -Wnonunit-statement\npackage p:\n  class C\n  type A = C\n  \
+        def mk(): C = C()\n  def mkA(): A = C()\n  object O:\n    type B = C\n    \
+        def mkB(): B = C()\n    def mkL(): List[A] = Nil\n";
+    let main =
+        "object M:\n  def main(): Unit =\n    p.mk()\n    p.mkA()\n    p.O.mkB()\n    p.O.mkL()\n    ()\n";
+    let Some(got) = warnings(&format!("{lib}{main}")) else { return };
+    let unused = |l: usize, t: &str| (l, 176, format!("unused value of type {t}"));
+    let expected = [unused(13, "p.C"), unused(14, "p.A"), unused(15, "p.O.B"), unused(16, "List[p.A]")];
+    assert_eq!(got, expected);
+
+    let lib = "//> using options -Wnonunit-statement\npackage p:\n  class C\n  def mk: C = C()\n  \
+        object O:\n    def mkL: List[C] = Nil\n";
+    let main = "class K:\n  def k: Int = 1\n  def run(): Unit =\n    k\n    def loc: C = C()\n    loc\n    \
+        p.mk\n    p.O.mkL\n    ()\nclass C\n";
+    let Some(got) = warnings(&format!("{lib}{main}")) else { return };
+    let expected = [
+        unused(10, "(K.this.k : => Int)"),
+        unused(12, "(loc : => C)"),
+        unused(13, "(p.mk : => p.C)"),
+        unused(14, "(p.O.mkL : => List[p.C])"),
+    ];
+    assert_eq!(got, expected);
+
+    let opts = "//> using options -Wnonunit-statement\n";
+    let library = format!(
+        "{opts}object M:\n  def main(): Unit =\n    val v = List(1).view\n    v.force\n    \
+         identity(scala.util.Try(1))\n    ()\n"
+    );
+    let Some(got) = warnings(&library) else { return };
+    let expected =
+        [unused(5, "(v.force : => scala.collection.IndexedSeq[Int])"), unused(6, "scala.util.Try[Int]")];
+    assert_eq!(got, expected);
+    let unstable = format!("{opts}object M:\n  def main(): Unit =\n    List(1).headOption\n    ()\n");
+    check(&[(&unstable, "an unused value of this type")], &[]);
 }

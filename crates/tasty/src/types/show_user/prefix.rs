@@ -124,8 +124,13 @@ impl Printer<'_> {
             Type::Package(s) => self.symbol_path(None, s),
             Type::PackageName(n) => self.package(self.u.name(n)),
             Type::TermRef(pp, n) => {
-                let path = self.path(pp);
-                select(path, self.u.name(n))
+                match self.u.resolve_ref(p).filter(|&s| self.u.symbol(s).kind == Kind::Package) {
+                    Some(s) => self.package(&self.u.full_name(s)),
+                    None => {
+                        let path = self.path(pp);
+                        select(path, self.u.name(n))
+                    }
+                }
             }
             Type::Sym(pp, s) => self.symbol_path(pp, s),
             Type::This(c) => match self.u.class_symbol(c) {
