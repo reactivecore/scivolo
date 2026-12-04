@@ -508,8 +508,10 @@ specialized classes. Results and differences of the bootstrap:
 - **Open:** order of synthetic members (#605, #645); members, signatures and code (#607, #641).
 - **Open:** trait methods of classes in a package `java.*`, which the JVM does not load
   (`closuretypes`).
-- **Open:** the code of the library's `scala.quoted.FromExpr` and `ToExpr` differs in their pickled
-  quotes.
+- **Library quotes (case 1).** `jvm-lib-compile scalalib` lists 11 classes of `quoted/ToExpr.scala`
+  and `FromExpr.scala` as differing: only the sharing in their pickled quotes (`SHAREDtype` or a type
+  written again), which depends on what else is compiled in the run. dotty compiling each of the two
+  files alone against the library's jar writes the same 99 class files as we do.
 - **Open:** a macro runs in the VM on Scala Native's library, so an implementation that reads the
   platform (`System.getProperty`, `scala.util.Properties`, runtime class names) sees Scala Native's.
   The symbols and types it reflects on are the JVM's.
