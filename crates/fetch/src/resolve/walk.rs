@@ -66,6 +66,9 @@ impl Resolver<'_> {
             if !edge.transitive {
                 continue;
             }
+            if !self.index.contains_key(&(edge.module.clone(), version.to_string())) {
+                self.prefetch_poms(std::iter::once(&edge).chain(&queue), selected);
+            }
             let project = self.project(&edge.module, version.as_str())?;
             for child in children(&edge, &self.projects[project]) {
                 ask(&mut asked, &child)?;
@@ -75,6 +78,23 @@ impl Resolver<'_> {
             }
         }
         Ok(Walk { reached, selected: asked })
+    }
+
+    /// Fetches the POMs of `edges` at their `selected` versions that are not loaded yet, with
+    /// their parents and imported BOMs, many at once.
+    fn prefetch_poms<'e>(
+        &mut self,
+        edges: impl Iterator<Item = &'e Edge>,
+        selected: &HashMap<Module, Version>,
+    ) {
+        let coordinates = edges
+            .filter_map(|e| {
+                let version = selected.get(&e.module)?.as_str();
+                let loaded = self.index.contains_key(&(e.module.clone(), version.to_owned()));
+                (!loaded).then(|| (e.module.clone(), version.to_owned()))
+            })
+            .collect();
+        self.prefetch_tree(coordinates);
     }
 }
 

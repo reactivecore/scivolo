@@ -180,8 +180,8 @@ files name dir='.':
 crate-src name:
     mkdir -p tmp/crates && cp -R ~/.cargo/registry/src/*/{{ name }} tmp/crates/
 
-# Compare the files `scivolo-fetch ARGS` lists with those of `coursier fetch --no-default ARGS`,
-# by their path in the repository; `file://.` in ARGS stands for crates/fetch/tests/repo.
+# Compare the files `scivolo-fetch ARGS` lists with those of `coursier fetch ARGS`, by their path
+# in the repository; `file://.` in ARGS stands for crates/fetch/tests/repo.
 fetch-cmp *args:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -190,7 +190,7 @@ fetch-cmp *args:
     args='{{ args }}'
     args=${args//file:\/\/./file://{{ justfile_directory() }}/crates/fetch/tests/repo}
     norm() { sed -E 's#^.*/tests/repo/##; s#^.*/maven2/##'; }
-    coursier fetch --no-default $args | norm > tmp/fetch-cmp/coursier.txt
+    coursier fetch $args | norm > tmp/fetch-cmp/coursier.txt
     target/debug/scivolo-fetch $args | norm > tmp/fetch-cmp/scivolo.txt
     diff tmp/fetch-cmp/coursier.txt tmp/fetch-cmp/scivolo.txt && echo "same: $(wc -l < tmp/fetch-cmp/coursier.txt) files"
 

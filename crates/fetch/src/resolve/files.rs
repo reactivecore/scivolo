@@ -6,6 +6,7 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
+use super::lookup::Lookup;
 use super::{Edge, Resolver};
 use crate::pom::Module;
 use crate::repository::file_path;
@@ -14,14 +15,14 @@ use crate::version::Version;
 impl Resolver<'_> {
     /// Lists the files of the `reached` dependencies at their `selected` versions, each once,
     /// from the repository of their POM; none for a relocated module. Refuses a required file
-    /// that is missing. Ports Coursier's `dependencyArtifacts0` with the Maven repository's
-    /// `artifacts`.
+    /// that is missing. Fetches them many at once. Ports Coursier's `dependencyArtifacts0` with
+    /// the Maven repository's `artifacts`.
     pub fn files(
         &mut self,
         reached: &[Edge],
         selected: &HashMap<Module, Version>,
     ) -> Result<Vec<PathBuf>, String> {
-        let mut files: Vec<PathBuf> = Vec::new();
+        let mut wanted_files: Vec<(usize, String, bool)> = Vec::new();
         for edge in reached {
             let version = selected[&edge.module].as_str();
             let index = self.project(&edge.module, version)?;
@@ -34,15 +35,24 @@ impl Resolver<'_> {
                 classifier: &edge.classifier,
                 packaging: project.packaging.as_deref(),
             };
-            let repository = &self.repositories[project.repository];
             for w in wanted(&project.module.artifact, version, &ask) {
                 let path = file_path(&edge.module, version, &w.name)?;
-                match repository.file(&path)? {
-                    Some(file) if !files.contains(&file) => files.push(file),
-                    Some(_) => {}
-                    None if w.required => return Err(format!("{path}: not found in {repository}")),
-                    None => {}
+                wanted_files.push((project.repository, path, w.required));
+            }
+        }
+
+        let lookups =
+            wanted_files.iter().map(|(r, path, _)| Lookup { repositories: vec![*r], path: path.clone() });
+        self.prefetch(lookups.collect());
+        let mut files: Vec<PathBuf> = Vec::new();
+        for (repository, path, required) in wanted_files {
+            match self.lookup(repository, &path)? {
+                Some(file) if !files.contains(&file) => files.push(file),
+                Some(_) => {}
+                None if required => {
+                    return Err(format!("{path}: not found in {}", self.repositories[repository]));
                 }
+                None => {}
             }
         }
         Ok(files)

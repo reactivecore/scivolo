@@ -7,6 +7,7 @@
 mod activation;
 mod children;
 mod files;
+mod lookup;
 mod project;
 mod properties;
 mod walk;
@@ -20,7 +21,7 @@ use project::Project;
 use walk::Identity;
 
 use crate::pom::{Coordinate, Dependency, Module};
-use crate::repository::Repository;
+use crate::repository::{Cache, Repository};
 
 /// The most rounds of version selection before resolution gives up, as Coursier's command line.
 const MAX_ROUNDS: usize = 100;
@@ -39,7 +40,8 @@ pub struct Root {
 }
 
 /// Resolves `request` against `repositories`, tried in order, as `coursier fetch` does, and
-/// returns the files on this machine, in Coursier's order.
+/// returns the files on this machine, in Coursier's order; remote files come from `cache`, are
+/// downloaded into it, many at once.
 ///
 /// - Versions: the highest one asked for a module wins, the roots' too; a request made only by a
 ///   version that lost does not count.
@@ -49,9 +51,19 @@ pub struct Root {
 ///
 /// Refuses version ranges, `latest.*` and empty versions, missing POMs, required files that are
 /// missing, and versions that do not settle within [`MAX_ROUNDS`] rounds.
-pub fn resolve(repositories: &[Repository], request: &Request) -> Result<Vec<PathBuf>, String> {
-    let mut resolver =
-        Resolver { repositories, projects: Vec::new(), index: HashMap::new(), loading: Vec::new() };
+pub fn resolve(
+    repositories: &[Repository],
+    cache: &Cache,
+    request: &Request,
+) -> Result<Vec<PathBuf>, String> {
+    let mut resolver = Resolver {
+        repositories,
+        cache,
+        projects: Vec::new(),
+        index: HashMap::new(),
+        loading: Vec::new(),
+        found: HashMap::new(),
+    };
     resolver.run(request)
 }
 
@@ -106,12 +118,15 @@ fn joined(a: &[Module], b: &[Module]) -> Rc<[Module]> {
     all.into()
 }
 
-/// The resolution of one request: the repositories and the projects loaded from them.
+/// The resolution of one request: the repositories, the cache, the projects loaded, the projects
+/// being loaded, and each repository's answer for each file looked up.
 struct Resolver<'r> {
     repositories: &'r [Repository],
+    cache: &'r Cache,
     projects: Vec<Project>,
     index: HashMap<(Module, String), usize>,
     loading: Vec<(Module, String)>,
+    found: HashMap<(usize, String), Result<Option<PathBuf>, String>>,
 }
 
 impl Resolver<'_> {
@@ -146,20 +161,5 @@ impl Resolver<'_> {
             selected = walk.selected;
         }
         Err(format!("the versions did not settle within {MAX_ROUNDS} rounds"))
-    }
-
-    /// Returns the first repository that has file `path`, by index, and the file.
-    fn find(&self, path: &str) -> Result<Option<(usize, PathBuf)>, String> {
-        for (i, repository) in self.repositories.iter().enumerate() {
-            if let Some(file) = repository.file(path)? {
-                return Ok(Some((i, file)));
-            }
-        }
-        Ok(None)
-    }
-
-    /// Returns the repositories, for messages.
-    fn repository_names(&self) -> String {
-        self.repositories.iter().map(|r| r.to_string()).collect::<Vec<_>>().join(", ")
     }
 }

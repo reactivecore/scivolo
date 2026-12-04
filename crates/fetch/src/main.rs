@@ -1,11 +1,12 @@
 //! `scivolo-fetch`: resolves Maven coordinates and prints the paths of their files, as
 //! `coursier fetch` does.
 
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::Parser;
 use fetch::pom::{Coordinate, Module};
-use fetch::repository::Repository;
+use fetch::repository::{CENTRAL, Cache, Repository};
 use fetch::resolve::{Request, Root, resolve};
 
 /// Resolves Maven coordinates with their dependencies and prints their files, one per line.
@@ -21,9 +22,20 @@ struct Args {
     /// Leaves out a module and what it depends on, as `group:artifact`; `*` stands for any.
     #[arg(long = "exclude", value_name = "GROUP:ARTIFACT")]
     exclusions: Vec<String>,
-    /// Resolves against a repository: a `file://` URL or a directory; tried in order.
-    #[arg(short = 'r', long = "repository", value_name = "URL", required = true)]
+    /// Resolves against a repository too, after the default ones: an `http(s)://` or `file://`
+    /// URL, or a directory; repositories are tried in order.
+    #[arg(short = 'r', long = "repository", value_name = "URL")]
     repositories: Vec<String>,
+    /// Leaves out the default repository, Maven Central.
+    #[arg(long)]
+    no_default: bool,
+    /// Keeps downloaded files in DIR [default: `$SCIVOLO_MAVEN_CACHE`, else `maven` in scivolo's
+    /// cache directory].
+    #[arg(long, value_name = "DIR")]
+    cache: Option<PathBuf>,
+    /// Uses only files already in the cache, Coursier's included.
+    #[arg(long)]
+    offline: bool,
 }
 
 fn main() -> ExitCode {
@@ -38,8 +50,13 @@ fn main() -> ExitCode {
 
 /// Resolves what `args` ask, the intransitive roots after the others, and prints the files.
 fn run(args: Args) -> Result<(), String> {
-    let repositories =
-        args.repositories.iter().map(|r| Repository::parse(r)).collect::<Result<Vec<_>, _>>()?;
+    let defaults = if args.no_default { &[][..] } else { &[CENTRAL][..] };
+    let specs = defaults.iter().copied().chain(args.repositories.iter().map(String::as_str));
+    let repositories = specs.map(Repository::parse).collect::<Result<Vec<_>, _>>()?;
+    if repositories.is_empty() {
+        return Err("no repository: --no-default needs -r".into());
+    }
+    let cache = Cache::locate(args.cache, args.offline);
     let root = |text: &String, transitive| Ok(Root { coordinate: coordinate(text)?, transitive });
     let transitive = args.coordinates.iter().map(|c| root(c, true));
     let request = Request {
@@ -48,7 +65,7 @@ fn run(args: Args) -> Result<(), String> {
             .collect::<Result<_, String>>()?,
         exclusions: args.exclusions.iter().map(|e| exclusion(e)).collect::<Result<_, _>>()?,
     };
-    for file in resolve(&repositories, &request)? {
+    for file in resolve(&repositories, &cache, &request)? {
         println!("{}", file.display());
     }
     Ok(())

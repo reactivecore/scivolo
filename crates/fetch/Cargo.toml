@@ -15,7 +15,10 @@ path = "src/main.rs"
 
 [dependencies]
 clap.workspace = true
+dist.workspace = true
 roxmltree.workspace = true
+sha1.workspace = true
+ureq.workspace = true
 
 [lints]
 workspace = true

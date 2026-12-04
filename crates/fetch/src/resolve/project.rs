@@ -67,7 +67,7 @@ impl Resolver<'_> {
     /// its parent, profiles and BOMs.
     fn load(&mut self, module: &Module, version: &str) -> Result<Project, String> {
         let coordinate = format!("{}:{}:{version}", module.group, module.artifact);
-        let path = file_path(module, version, &format!("{}-{version}.pom", module.artifact))?;
+        let path = pom_path(module, version)?;
         let (repository, file) = self
             .find(&path)?
             .ok_or_else(|| format!("{coordinate}: not found in {}", self.repository_names()))?;
@@ -161,6 +161,11 @@ impl Resolver<'_> {
         }
         merged
     }
+}
+
+/// Determines the repository path of the POM of `module` at `version`.
+pub fn pom_path(module: &Module, version: &str) -> Result<String, String> {
+    file_path(module, version, &format!("{}-{version}.pom", module.artifact))
 }
 
 /// Returns the dependency on the module `pom` relocates to, if it does: the fields it names, the
