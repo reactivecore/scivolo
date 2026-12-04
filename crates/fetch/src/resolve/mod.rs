@@ -26,11 +26,27 @@ use crate::repository::{Cache, Repository};
 /// The most rounds of version selection before resolution gives up, as Coursier's command line.
 const MAX_ROUNDS: usize = 100;
 
-/// What to resolve: the root modules and the modules to leave out everywhere (`*` for any group
-/// or artifact).
+/// What to resolve: the root modules, the modules to leave out everywhere (`*` for any group
+/// or artifact), and which files of each module to list.
 pub struct Request {
     pub roots: Vec<Root>,
     pub exclusions: Vec<Module>,
+    pub artifacts: Artifacts,
+}
+
+/// Which files of each module to list, as `coursier fetch`'s `--default` and `--sources`.
+#[derive(Clone, Copy)]
+pub struct Artifacts {
+    /// The module's own files, by its packaging and the dependency's type and classifier.
+    pub default: bool,
+    /// Its `-sources.jar`, if the repository has one.
+    pub sources: bool,
+}
+
+impl Default for Artifacts {
+    fn default() -> Artifacts {
+        Artifacts { default: true, sources: false }
+    }
 }
 
 /// A module to resolve, and whether to follow its dependencies.
@@ -159,7 +175,7 @@ impl Resolver<'_> {
             let walk = self.walk(&roots, &selected, Identity::WithOverrides)?;
             if walk.selected == selected {
                 let order = self.walk(&roots, &selected, Identity::WithoutOverrides)?;
-                return self.files(&order.reached, &selected);
+                return self.files(&order.reached, &selected, request.artifacts);
             }
             selected = walk.selected;
         }

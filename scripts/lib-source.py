@@ -29,6 +29,8 @@ import sys
 import zipfile
 from pathlib import Path
 
+import maven
+
 lib = importlib.import_module("lib-compile")
 
 ROOT = lib.ROOT
@@ -48,21 +50,16 @@ SCALA, NATIVE = "3.9.0", "0.5.13"
 TIMEOUT = 120
 
 
-def coursier(*args):
-    if not shutil.which("coursier"):
-        sys.exit("lib-source: coursier not found on PATH")
-    r = subprocess.run(["coursier", "fetch", *args], stdout=subprocess.PIPE, text=True)
-    if r.returncode != 0:
-        sys.exit(f"lib-source: coursier fetch {' '.join(args)} failed")
-    return [Path(j) for j in r.stdout.split()]
+def fetch_paths(*args):
+    return [Path(j) for j in maven.fetch(*args)]
 
 
 def fetch(coordinate):
     """The published jar and `-sources.jar` of `coordinate`, and the jars it depends on."""
-    jars = coursier("--sources", "--default=true", "--intransitive", coordinate)
+    jars = fetch_paths("--sources", "--default=true", "--intransitive", coordinate)
     sources = next(j for j in jars if j.name.endswith("-sources.jar"))
     published = next(j for j in jars if j != sources)
-    deps = coursier("--exclude", "org.scala-lang:*", "--exclude", "org.scala-native:*", coordinate)
+    deps = fetch_paths("--exclude", "org.scala-lang:*", "--exclude", "org.scala-native:*", coordinate)
     return published, sources, [j for j in deps if j != published]
 
 

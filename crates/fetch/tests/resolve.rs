@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use fetch::pom::{Coordinate, Module};
 use fetch::repository::{Cache, Repository};
-use fetch::resolve::{Request, Root, resolve};
+use fetch::resolve::{Artifacts, Request, Root, resolve};
 
 fn repo() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/repo")
@@ -25,7 +25,17 @@ fn root(text: &str, transitive: bool) -> Root {
 fn fetch(roots: &[&str], intransitive: &[&str], exclusions: &[&str]) -> Result<Vec<String>, String> {
     let roots =
         roots.iter().map(|r| root(r, true)).chain(intransitive.iter().map(|r| root(r, false))).collect();
-    let request = Request { roots, exclusions: exclusions.iter().map(|e| module(e)).collect() };
+    fetch_artifacts(roots, exclusions, Artifacts::default())
+}
+
+/// The files listed for `roots` with `exclusions`, `artifacts` of each, by their path in the
+/// repository.
+fn fetch_artifacts(
+    roots: Vec<Root>,
+    exclusions: &[&str],
+    artifacts: Artifacts,
+) -> Result<Vec<String>, String> {
+    let request = Request { roots, exclusions: exclusions.iter().map(|e| module(e)).collect(), artifacts };
     let cache = Cache { dir: PathBuf::from("unused"), offline: true };
     let files = resolve(&[Repository::Local(repo())], &cache, &request)?;
     Ok(files.iter().map(|f| f.strip_prefix(repo()).unwrap().to_string_lossy().into_owned()).collect())
@@ -104,6 +114,16 @@ fn substitutes_properties_in_the_order_coursier_does() {
     assert_eq!(fetch(&["q:t4:1"], &[], &[]).unwrap(), ["q/d/1/d-1.jar"], "activation by grandparent");
     assert_eq!(fetch(&["q:t8:1"], &[], &[]).unwrap(), ["q/d/2/d-2.jar"], "override resolved below");
     assert_eq!(fetch(&["q:t9:1"], &[], &[]).unwrap(), ["q/d/1/d-1.jar"], "doubling properties");
+}
+
+#[test]
+fn lists_sources_jars_where_they_exist() {
+    let sources = |default| {
+        let roots = vec![root("q:t1:1", true), root("q:t2:1", false)];
+        fetch_artifacts(roots, &[], Artifacts { default, sources: true }).unwrap()
+    };
+    assert_eq!(sources(false), ["q/d/2/d-2-sources.jar"]);
+    assert_eq!(sources(true), ["q/d/2/d-2.jar", "q/d/2/d-2-sources.jar"]);
 }
 
 #[test]

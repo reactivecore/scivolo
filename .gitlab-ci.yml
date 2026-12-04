@@ -122,11 +122,8 @@ test:linux:
     - key: *libs_key_linux
       paths: *libs_cache_paths
       policy: $CACHE_POLICY
-    - key: scivolo-coursier-linux
-      paths: [.cache/coursier]
-      policy: $CACHE_POLICY
   script:
-    - rustc --version && cargo --version && just --version && clang --version && cs version
+    - rustc --version && cargo --version && just --version && clang --version
     - cargo nextest --version && nproc
     - just ci
 
@@ -223,7 +220,7 @@ suite:linux:
       paths: *cargo_cache_paths
       policy: pull
     - key: *suite_key_linux
-      paths: [.cache/coursier, ref/libs]
+      paths: [.cache/coursier, tmp/cache/maven, ref/libs]
   script:
     - rustc --version && clang --version && java -version && scala-cli version --cli-version
     - just ci-suite
@@ -246,7 +243,7 @@ nir-stale:
       policy: pull
     # The cache of suite:linux, pulled and pushed.
     - key: *suite_key_linux
-      paths: [.cache/coursier, ref/libs]
+      paths: [.cache/coursier, tmp/cache/maven, ref/libs]
   artifacts:
     when: on_failure
     paths: [tmp/programs/*/out/, tmp/overlay/out/]
@@ -297,7 +294,7 @@ lib:linux:
       paths: *cargo_cache_paths
       policy: pull
     - key: *suite_key_linux
-      paths: [.cache/coursier, ref/libs]
+      paths: [.cache/coursier, tmp/cache/maven, ref/libs]
       policy: pull
     - key:
         prefix: scivolo-lib-oracle
@@ -318,7 +315,7 @@ lib:linux:
       - tmp/lib-link/ci.log
     expire_in: 4 weeks
   script:
-    - java -version && sbt --script-version && scala-cli version --cli-version && coursier --version
+    - java -version && sbt --script-version && scala-cli version --cli-version
     - |
       if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then
         git fetch --quiet origin "$CI_MERGE_REQUEST_DIFF_BASE_SHA" || true
@@ -359,7 +356,7 @@ conformance:linux:
       paths: *cargo_cache_paths
       policy: pull
     - key: *suite_key_linux
-      paths: [.cache/coursier, ref/libs]
+      paths: [.cache/coursier, tmp/cache/maven, ref/libs]
       policy: pull
     - key: scivolo-conformance-js
       paths: [tmp/js/programs/*/ref, tmp/js/programs/*/ref.sha256, tmp/tools]
@@ -384,7 +381,7 @@ conformance-classes:linux:
       paths: *cargo_cache_paths
       policy: pull
     - key: *suite_key_linux
-      paths: [.cache/coursier, ref/libs]
+      paths: [.cache/coursier, tmp/cache/maven, ref/libs]
       policy: pull
     - key: scivolo-conformance-classes
       paths: [tmp/jvm-check/*/*/ref, tmp/jvm-check/*/*/ref.sha]

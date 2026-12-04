@@ -448,12 +448,12 @@ from-tasty-report jar cp="":
     grep -v '\.tasty	' "tmp/from-tasty/$(basename '{{ jar }}' .jar).tsv"
 
 # Compile `file` with scivolo-jvm into tmp/jvm-dep/<file name> against dependency `dep`
-# (`org:name_3:version`, fetched by coursier with its dependencies).
+# (`org:name_3:version`, fetched by scivolo-fetch with its dependencies).
 jvm-dep dep file:
     #!/usr/bin/env bash
     set -euo pipefail
-    cargo build -q --release -p scivolo-jvm
-    args=(); for j in $(coursier fetch -q '{{ dep }}'); do args+=(--cp "$j"); done
+    cargo build -q --release -p scivolo-jvm -p scivolo-fetch
+    args=(); for j in $(target/release/scivolo-fetch '{{ dep }}'); do args+=(--cp "$j"); done
     out=tmp/jvm-dep/$(basename '{{ file }}' .scala); rm -rf "$out"
     target/release/scivolo-jvm "${args[@]}" -d "$out" '{{ file }}'
 
@@ -474,19 +474,19 @@ jvm-cp cp_files +files:
     target/release/scivolo-jvm "${args[@]}" -d tmp/jvm-cp "$@"
 
 # Compile tests/from-tasty-libs with scivolo-jvm against the JVM-only jars of play-json 3.0.6,
-# upickle 4.4.3, slick 3.6.1, tapir 1.14.2 and munit 1.3.6 (coursier), their macros lowered from TASTy in a
-# fresh cache, and run each on `java -Xverify:all` against what dotty prints. Needs the network on
-# first use. Not in `ci`.
+# upickle 4.4.3, slick 3.6.1, tapir 1.14.2 and munit 1.3.6 (scivolo-fetch), their macros lowered from TASTy
+# in a fresh cache, and run each on `java -Xverify:all` against what dotty prints. Needs the network
+# on first use. Not in `ci`.
 from-tasty-libs:
     #!/usr/bin/env bash
     set -euo pipefail
-    cargo build -q --release -p scivolo-jvm
+    cargo build -q --release -p scivolo-jvm -p scivolo-fetch
     rm -rf tmp/from-tasty-libs && mkdir -p tmp/from-tasty-libs
     export SCIVOLO_CACHE={{ justfile_directory() }}/tmp/from-tasty-libs/cache
     status=0
     check() {
         local name=$1 main=$2 dep=$3 expected=$4
-        local cp; cp=$(coursier fetch -q $dep | paste -sd: -)
+        local cp; cp=$(SCIVOLO_MAVEN_CACHE={{ justfile_directory() }}/tmp/cache/maven target/release/scivolo-fetch --classpath $dep)
         local args=(); for j in ${cp//:/ }; do args+=(--cp "$j"); done
         local start; start=$(date +%s)
         target/release/scivolo-jvm "${args[@]}" -d "tmp/from-tasty-libs/$name" "tests/from-tasty-libs/$name.scala"

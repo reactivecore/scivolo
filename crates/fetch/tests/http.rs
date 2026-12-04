@@ -8,7 +8,7 @@ use std::path::PathBuf;
 
 use fetch::pom::{Coordinate, Module};
 use fetch::repository::{Cache, Repository, parse_credentials};
-use fetch::resolve::{Request, Root, resolve};
+use fetch::resolve::{Artifacts, Request, Root, resolve};
 
 fn repo() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/repo")
@@ -84,7 +84,8 @@ fn fetch_with(urls: &[&str], credentials: &str, root: &str, cache: &Cache) -> Re
     let (artifact, version) = rest.split_once(':').unwrap();
     let module = Module { group: group.into(), artifact: artifact.into() };
     let coordinate = Coordinate { module, version: version.into() };
-    let request = Request { roots: vec![Root { coordinate, transitive: true }], exclusions: Vec::new() };
+    let roots = vec![Root { coordinate, transitive: true }];
+    let request = Request { roots, exclusions: Vec::new(), artifacts: Artifacts::default() };
     let repositories =
         urls.iter().map(|u| Repository::parse(u, &credentials)).collect::<Result<Vec<_>, _>>()?;
     let files = resolve(&repositories, cache, &request)?;

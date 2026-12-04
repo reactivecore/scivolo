@@ -18,11 +18,12 @@ import shutil
 import subprocess
 import sys
 
+import maven
 import tasty_compare
 import tasty_file
 
-PRINTER = ["coursier", "launch", "org.scala-lang:scala3-compiler_3:3.9.0",
-           "-M", "dotty.tools.dotc.core.tasty.TastyPrinter", "--", "-color:never"]
+COMPILER = "org.scala-lang:scala3-compiler_3:3.9.0"
+PRINTER_MAIN = "dotty.tools.dotc.core.tasty.TastyPrinter"
 PRINTED_PER_RUN = 400
 RULE = "-" * 80
 COPIES = pathlib.Path("tmp/jvm-tasty")
@@ -46,7 +47,8 @@ def printable(path, copy):
 
 def shown(paths):
     """The printout of each file in `paths`, empty from the first one on that the printer fails on."""
-    out = subprocess.run(PRINTER + [str(p) for p in paths], capture_output=True, text=True).stdout
+    printer = [*maven.launch(COMPILER, PRINTER_MAIN), "-color:never"]
+    out = subprocess.run(printer + [str(p) for p in paths], capture_output=True, text=True).stdout
     blocks, cwd = {}, os.getcwd() + "/"
     parts = out.split(RULE + "\n")
     for name, body in zip(parts[1::2], parts[2::2]):

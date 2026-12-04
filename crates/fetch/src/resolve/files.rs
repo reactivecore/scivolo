@@ -7,37 +7,51 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use super::lookup::Lookup;
-use super::{Edge, Resolver};
+use super::{Artifacts, Edge, Resolver};
 use crate::pom::Module;
 use crate::repository::file_path;
 use crate::version::Version;
 
 impl Resolver<'_> {
-    /// Lists the files of the `reached` dependencies at their `selected` versions, each once,
-    /// from the repository of their POM; none for a relocated module. Refuses a required file
-    /// that is missing. Fetches them many at once. Ports Coursier's `dependencyArtifacts0` with
-    /// the Maven repository's `artifacts`.
+    /// Lists the `artifacts` of the `reached` dependencies at their `selected` versions, each
+    /// once, from the repository of their POM; none for a relocated module. The default files of
+    /// all come first, then the `-sources.jar`s, which are optional. Refuses a required file that
+    /// is missing. Fetches them many at once. Ports Coursier's `dependencyArtifacts0` with the
+    /// Maven repository's `artifacts`.
     pub fn files(
         &mut self,
         reached: &[Edge],
         selected: &HashMap<Module, Version>,
+        artifacts: Artifacts,
     ) -> Result<Vec<PathBuf>, String> {
         let mut wanted_files: Vec<(usize, String, bool)> = Vec::new();
-        for edge in reached {
-            let version = selected[&edge.module].as_str();
-            let index = self.project(&edge.module, version)?;
-            let project = &self.projects[index];
-            if project.relocated {
-                continue;
-            }
-            let ask = Ask {
-                kind: &edge.kind,
-                classifier: &edge.classifier,
-                packaging: project.packaging.as_deref(),
-            };
-            for w in wanted(&project.module.artifact, version, &ask) {
-                let path = file_path(&edge.module, version, &w.name)?;
-                wanted_files.push((project.repository, path, w.required));
+        let passes = [(artifacts.default, Pass::Default), (artifacts.sources, Pass::Sources)];
+        for (_, pass) in passes.iter().filter(|(on, _)| *on) {
+            for edge in reached {
+                let version = selected[&edge.module].as_str();
+                let index = self.project(&edge.module, version)?;
+                let project = &self.projects[index];
+                if project.relocated {
+                    continue;
+                }
+                let artifact = &project.module.artifact;
+                let files = match pass {
+                    Pass::Default => {
+                        let packaging = project.packaging.as_deref();
+                        wanted(
+                            artifact,
+                            version,
+                            &Ask { kind: &edge.kind, classifier: &edge.classifier, packaging },
+                        )
+                    }
+                    Pass::Sources => {
+                        vec![Wanted { name: format!("{artifact}-{version}-{SOURCES}.jar"), required: false }]
+                    }
+                };
+                for w in files {
+                    let path = file_path(&edge.module, version, &w.name)?;
+                    wanted_files.push((project.repository, path, w.required));
+                }
             }
         }
 
@@ -55,6 +69,15 @@ impl Resolver<'_> {
         }
         Ok(files)
     }
+}
+
+/// The classifier of source jars.
+const SOURCES: &str = "sources";
+
+/// The files a pass over the dependencies lists: their own, or their sources.
+enum Pass {
+    Default,
+    Sources,
 }
 
 /// The types whose files are fetched.
@@ -105,7 +128,7 @@ fn wanted(artifact: &str, version: &str, ask: &Ask) -> Vec<Wanted> {
             if ask.classifier.is_empty() { default_classifier(ask.kind) } else { ask.classifier };
         let kind = match (ask.kind, classifier) {
             ("", "tests") => "test-jar",
-            ("", "sources") => "src",
+            ("", SOURCES) => "src",
             ("", "javadoc") => "doc",
             ("", _) => "jar",
             (k, _) => k,
@@ -141,7 +164,7 @@ fn default_classifier(kind: &str) -> &'static str {
     match kind {
         "test-jar" => "tests",
         "doc" => "javadoc",
-        "src" => "sources",
+        "src" => SOURCES,
         "ejb-client" => "client",
         _ => "",
     }

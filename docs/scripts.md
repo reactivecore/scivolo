@@ -33,6 +33,8 @@ How `scivolo FILE` compiles and caches a script; the short form is in the README
   https, and over http unless `https-only`.
 - Proxies: `https_proxy`, `http_proxy`, `ALL_PROXY` (also SOCKS) and `NO_PROXY`, as curl.
 - Cache: `SCIVOLO_MAVEN_CACHE`, else `maven` in scivolo's cache directory.
+- Output: one file per line, or one class path with `--classpath`; `--sources` adds the
+  `-sources.jar`s, after all other files, and `--default=false` leaves out the modules' own files.
 - Not supported: Ivy repositories (`ivy2Local`), `-SNAPSHOT` versions from remote repositories,
   and named repositories other than `central` and `m2Local` (`jitpack`, `sonatype:…`).
 - The list of jars of a set of fixed versions is kept; a later run with the same `--dep`s and

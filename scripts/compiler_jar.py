@@ -25,7 +25,8 @@ import sys
 import zipfile
 from pathlib import Path
 
-from bench_compile import COMPILER, COMPILER_DEPS, COMPILER_OPTIONS, coursier, refused_files
+import maven
+from bench_compile import COMPILER, COMPILER_DEPS, COMPILER_OPTIONS, refused_files
 from dotty_sources import ROOT, shared
 
 WORK = ROOT / "tmp/compiler-jar"
@@ -39,13 +40,13 @@ ORIGINS = ["ours", "javac", "resource"]
 
 def dependencies():
     """The jars of the compiler's dependencies."""
-    return [coursier("--intransitive", j)[0] for j in COMPILER_DEPS]
+    return [maven.fetch("--intransitive", j)[0] for j in COMPILER_DEPS]
 
 
 def classpath():
     """The published compiler jar first, then its dependencies; fails unless exactly one jar is
     the compiler's."""
-    jars = coursier("--classpath", COMPILER)[0].split(os.pathsep)
+    jars = maven.classpath(COMPILER).split(os.pathsep)
     published = [j for j in jars if Path(j).name == JAR.name]
     if len(published) != 1:
         sys.exit(f"no single {JAR.name} on the compiler's class path: {jars}")
@@ -56,7 +57,7 @@ def sjs_sources():
     """Unpacks scalajs-ir's sources into SJS_SRC with the package renamed as the compiler's build
     does (`Shading.replacePackage`); their paths."""
     shutil.rmtree(SJS_SRC, ignore_errors=True)
-    with zipfile.ZipFile(coursier("--sources", "--default=false", "--intransitive", SJS_IR)[0]) as z:
+    with zipfile.ZipFile(maven.fetch("--sources", "--default=false", "--intransitive", SJS_IR)[0]) as z:
         for n in z.namelist():
             if not n.endswith(".scala"):
                 continue

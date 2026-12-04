@@ -7,7 +7,7 @@ use std::process::ExitCode;
 use clap::Parser;
 use fetch::pom::{Coordinate, Module};
 use fetch::repository::{Cache, default_specs, is_remote, load_credentials, parse_all, parse_credentials};
-use fetch::resolve::{Request, Root, resolve};
+use fetch::resolve::{Artifacts, Request, Root, resolve};
 
 /// Resolves Maven coordinates with their dependencies and prints their files, one per line.
 #[derive(Parser)]
@@ -43,6 +43,15 @@ struct Args {
     /// Uses only files already in the cache.
     #[arg(long)]
     offline: bool,
+    /// Lists the `-sources.jar` of each module too, where the repository has one.
+    #[arg(long)]
+    sources: bool,
+    /// Lists each module's own files [default: true, false with --sources].
+    #[arg(long, value_name = "BOOL", num_args = 0..=1, require_equals = true, default_missing_value = "true")]
+    default: Option<bool>,
+    /// Prints the files on one line, separated as a Java class path.
+    #[arg(long)]
+    classpath: bool,
 }
 
 fn main() -> ExitCode {
@@ -77,9 +86,14 @@ fn run(args: Args) -> Result<(), String> {
             .chain(args.intransitive.iter().map(|c| root(c, false)))
             .collect::<Result<_, String>>()?,
         exclusions: args.exclusions.iter().map(|e| exclusion(e)).collect::<Result<_, _>>()?,
+        artifacts: Artifacts { default: args.default.unwrap_or(!args.sources), sources: args.sources },
     };
-    for file in resolve(&repositories, &cache, &request)? {
-        println!("{}", file.display());
+    let files = resolve(&repositories, &cache, &request)?;
+    if args.classpath {
+        let joined = std::env::join_paths(&files).map_err(|e| e.to_string())?;
+        println!("{}", joined.to_string_lossy());
+    } else {
+        files.iter().for_each(|f| println!("{}", f.display()));
     }
     Ok(())
 }
