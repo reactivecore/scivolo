@@ -3573,6 +3573,9 @@ fn uses_of_experimental_definitions_outside_experimental_scopes_are_errors() {
         format!("{lib}@experimental object O:\n  def bar = foo\n"),
         format!("{exp_class}@experimental def f(a: A) = A(1)\n"),
         format!("//> using options -experimental\n{lib}def bar: Int = foo\n"),
+        "import language.experimental.captureChecking\nclass C:\n  final class W(p: Int => Boolean) uses C.this:\n    \
+         def g = p(1)\n"
+            .to_owned(),
         "def f =\n  import scala.language.experimental.macros\n  1\n".to_owned(),
     ];
     let rejected: Vec<(&str, &str)> = rejected.iter().map(|(p, e)| (p.as_str(), *e)).collect();

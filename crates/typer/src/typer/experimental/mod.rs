@@ -134,9 +134,6 @@ impl CrossVersionChecks {
                     None => continue,
                 },
             };
-            if mark == Mark::Experimental && cc_enabled(t, span) && is_cc_experimental(t.u, marked.0) {
-                continue;
-            }
             report_marked(t, marked, mark, span);
         }
     }
@@ -202,10 +199,14 @@ impl CrossVersionChecks {
     }
 }
 
-/// Reports a use at `span` of `marked.0`, which carries `mark` by the annotation of `marked.1`
+/// Reports a use at `span` of `marked.0`, which carries `mark` by the annotation of `marked.1`,
+/// but of an experimental capture checking definition where capture checking is enabled
 /// (dotty's `checkExperimentalDef`, `checkPreviewDef`).
 fn report_marked(t: &mut Typer, marked: (SymbolId, SymbolId), mark: Mark, span: Span) {
     let (s, by) = marked;
+    if mark == Mark::Experimental && cc_enabled(t, span) && is_cc_experimental(t.u, s) {
+        return;
+    }
     let shown = t.syms.described(t.u, s);
     let text = message(t.u, by, mark);
     let msg = format!("{shown} is marked @{}{text}\n\n{}", mark.shown(), mark.use_site("definition"));
