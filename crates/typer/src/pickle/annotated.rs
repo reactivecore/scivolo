@@ -20,7 +20,8 @@ impl TreePickler<'_> {
     /// Type `annotated`, `parent` annotated with class type `annot`: a capture set as
     /// `retaining`'s, else with the annotation tree an annotated expression of the file or a super
     /// accessor's member or the value definition of a setter's parameter gave it, else
-    /// `new annot()`; told from the others by its tree when keyed. Refuses a type several annotated expressions gave, outside their type trees
+    /// `new annot()`, at the span the typer gave the type tree's annotation if any; told from the
+    /// others by its tree when keyed. Refuses a type several annotated expressions gave, outside their type trees
     /// and the type trees derived from or inferred from one of them (`AnnotationOrigins`), a type
     /// of a derived type tree with several annotated type trees of `annot` it may come from, and a
     /// type traced back to one of several annotation trees of the file where that one has
@@ -82,9 +83,11 @@ impl TreePickler<'_> {
                 Ok(())
             });
         }
+        let own = self.type_tree.filter(|&t| self.tpd.tpe(t) == annotated);
+        let span = own.and_then(|t| self.tpd.annotation_span(t));
         self.with_length(ANNOTATEDtype, &mut |p| {
             p.ty(parent, false)?;
-            p.new_annotation(annot, None)
+            p.new_annotation(annot, span)
         })
     }
 

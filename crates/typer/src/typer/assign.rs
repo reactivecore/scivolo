@@ -83,7 +83,7 @@ impl Typer<'_> {
             items.push(rhs);
             let args = self.ast.list(&items);
             let update = self.ast.node(Tree::Apply { fun: select, args });
-            let span = Span::synthetic(self.ast.span(lhs).start(), self.ast.span(rhs).end());
+            let span = Span::synthetic(self.ast.span(lhs).start(), self.ast.written_span(rhs).end());
             self.ast.with_span(update, span);
             return self.typed_apply(update, select, args, Pt::Any, ctx);
         }

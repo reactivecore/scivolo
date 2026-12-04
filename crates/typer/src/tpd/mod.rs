@@ -11,6 +11,7 @@ pub mod print;
 mod slots;
 mod tagged;
 mod tree;
+mod type_trees;
 mod walk;
 
 pub use build::{Build, constant_of, constant_type_of};
@@ -63,6 +64,8 @@ pub struct Tpd {
     tpt_annotations: FxHashMap<TNodeId, TNodeId>,
     /// The type trees whose type is pickled anew, not shared.
     fresh_types: FxHashSet<TNodeId>,
+    /// The span of the annotation of each type tree whose annotated type has no annotation tree.
+    annotation_spans: FxHashMap<TNodeId, Span>,
     /// The type with capture-set annotations of each inferred type tree whose type lost them.
     captured_types: FxHashMap<TNodeId, TypeId>,
     /// The type with its packages as references through the path before them, as dotty's
@@ -306,17 +309,6 @@ impl Tpd {
     /// The annotation tree of the type of type tree `tpt`, if an annotated expression gave it.
     pub fn tpt_annotation(&self, tpt: TNodeId) -> Option<TNodeId> {
         self.tpt_annotations.get(&tpt).copied()
-    }
-
-    /// Marks the type of type tree `id` as its own, pickled anew: in dotty's, a type no other
-    /// tree shares.
-    pub fn mark_fresh_type(&mut self, id: TNodeId) {
-        self.fresh_types.insert(id);
-    }
-
-    /// Whether type tree `id` has a type made for it alone.
-    pub fn has_fresh_type(&self, id: TNodeId) -> bool {
-        self.fresh_types.contains(&id)
     }
 
     /// Records `captured`, a type with capture-set annotations, as the type inferred type tree

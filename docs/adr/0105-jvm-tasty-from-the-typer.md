@@ -34,8 +34,6 @@ only inside the typer, between the synthetic members and inlining.
 - The TASTy equals dotty's by meaning, not byte for byte (ADR 0153): dotty shares a type by
   identity (`pickledTypes`, an `EqHashMap`), we by its bytes, so the `SHAREDtype` choices differ
   where our synthetic trees build an equal type anew or dotty's are distinct instances.
-- Also open, not accepted: positions missing for the annotation in an annotated type
-  (`T @uncheckedVariance` of a default getter).
 - Refused still: the bounds of a type lambda whose declared variances the universe does not know
   (one read from a library's TASTy), a reference to a method a refinement declares, super calls of
   methods with implicit parameters or type parameters after a parameter list.

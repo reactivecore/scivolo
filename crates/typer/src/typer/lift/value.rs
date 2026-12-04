@@ -33,6 +33,9 @@ impl Lifter {
         t.change_owners(expr, owner, sym);
         let span = t.tpd.span(expr);
         let tpt = t.type_tree(tpe, span.start_pos(), true);
+        if let Some(getter) = t.tpd.sym(t.tpd.meth_part(expr)) {
+            t.place_default_getter_annotation(getter, tpt);
+        }
         let def = t.build().val_def(sym, tpt, Some(expr), span);
         self.defs.push(def);
         let reference = t.u.intern_type(Type::Sym(None, sym));

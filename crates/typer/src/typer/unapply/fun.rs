@@ -95,6 +95,9 @@ impl UnapplyPattern {
         }
         let ident = matches!(t.ast.tree(qual), Tree::Ident { .. });
         let typed = t.typed(qual, Pt::Any, if ident { ctx.with_mode(Mode::EXTRACTOR) } else { ctx });
+        if t.splices.contains_key(&qual) {
+            t.tpd.get_mut(typed).span = t.ast.span(qual).start_pos();
+        }
         if t.is_error(typed) {
             return Err(ERRONEOUS_EXTRACTOR);
         }
@@ -124,7 +127,7 @@ impl UnapplyPattern {
         let seq = !extension && seq_found;
         let span = t.ast.span(qual);
         let splice = t.ast.node(Tree::TypeTree);
-        t.ast.with_span(splice, span);
+        t.ast.with_span(splice, t.tpd.span(typed));
         t.splices.insert(splice, typed);
         let name = TName { name: t.name(if seq { nme::UNAPPLY_SEQ } else { nme::UNAPPLY }), is_type: false };
         let select = t.ast.node(Tree::Select { qualifier: splice, name });

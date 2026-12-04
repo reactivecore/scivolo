@@ -41,7 +41,7 @@ impl Typer<'_> {
         self.ast.with_span(select, Span::synthetic(lhs_span.start(), lhs_span.end()));
         let last = *self.ast.items(args).last().expect("an argument");
         let rhs = self.ast.node(Tree::Apply { fun: select, args });
-        let span = Span::synthetic(span.start(), self.ast.span(last).end());
+        let span = Span::synthetic(span.start(), self.ast.written_span(last).end());
         self.ast.with_span(rhs, span);
         let T::Apply { fun, args: lhs_args } = *self.tpd.tree(lhs) else {
             let target = self.spliced(lhs);

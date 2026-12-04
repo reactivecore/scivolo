@@ -104,6 +104,7 @@ impl Typer<'_> {
         let paramss = self.tpd.clauses(&typed_clauses);
         let result = self.def_result(sym);
         let tpt = self.typed_tpt(tpt, Some(result), mctx);
+        self.place_default_getter_annotation(sym, tpt);
         let owner = self.u.symbol(sym).owner;
         if rhs.is_some()
             && self.u.symbol(sym).name == nme::CONSTRUCTOR
@@ -154,8 +155,7 @@ impl Typer<'_> {
                 self.make_inlineable(r, sym, mctx);
             }
         }
-        let span = self.ast.span(id);
-        let def = self.tpd.node(T::DefDef { name, paramss, tpt, rhs }, span, None, Some(sym));
+        let def = self.tpd.node(T::DefDef { name, paramss, tpt, rhs }, self.ast.span(id), None, Some(sym));
         if flags.has(tasty::tags::INLINE) {
             self.inline_defs.insert(sym, super::InlineDef::Typed(def));
         }
