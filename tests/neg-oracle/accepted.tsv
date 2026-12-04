@@ -17,10 +17,8 @@ i25548.scala	#110 warnings as errors
 i25571.scala	#110 warnings as errors
 i25644.scala	#45 capture checking
 i4385.scala	#567 dotty's limits
-i8900-promote.scala	#618 bounds
 impl-conv	#110 warnings as errors
 infer-union-warning-id.scala	#110 warnings as errors
-java-wrong-bounds	#618 bounds
 localReaches.scala	#45 capture checking
 mixed_cc	#45 capture checking
 tuple-oob1.scala	#623 macros, staging, tuples

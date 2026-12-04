@@ -83,6 +83,10 @@ impl Printer<'_> {
         if let Some(p) = prefix.filter(|&p| matches!(self.u.ty(p), Type::Applied(..))) {
             return format!("{}#{}", self.text(p, super::DOT), simple(name));
         }
+        if s == Some(self.u.defn().from_java_object) {
+            let object = self.u.defn().object;
+            return self.named(None, Some(object), "Object");
+        }
         if let Some(s) = s {
             let sym = self.u.symbol(s);
             if sym.kind == Kind::TypeParam || self.bare.contains(&s) {

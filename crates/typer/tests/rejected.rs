@@ -3630,3 +3630,27 @@ fn default_getters_of_an_overloaded_experimental_method_are_experimental() {
                    @experimental def f(x: Int = Exp.one): Int = x\n  def f(s: String): Int = 0\n";
     check(&[], &[program]);
 }
+
+#[test]
+fn a_block_local_value_bounding_a_singleton_bounded_type_argument_is_avoided_into_an_e057_error() {
+    let program = |class: &str| {
+        format!(
+            "class Inv[A <: Singleton](x: A)
+object Inv {{ def empty[A <: Singleton]: Inv[A] = new Inv(???) }}
+class Inv2[A](x: A)
+object Inv2 {{ def empty[A]: Inv2[A] = new Inv2(???) }}
+object Test {{
+  def inv(cond: Boolean) =
+    if (cond)
+      val x: Int = 1
+      new {class}(x)
+    else
+      {class}.empty
+}}\n"
+        )
+    };
+    check(
+        &[(&program("Inv"), "Type argument Int does not conform to upper bound Singleton")],
+        &[&program("Inv2")],
+    );
+}

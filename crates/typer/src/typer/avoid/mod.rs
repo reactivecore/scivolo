@@ -80,7 +80,8 @@ impl Typer<'_> {
     /// does not conform to `pt`; `None` if a reference remains, the approximation is out of the
     /// subset, a type of `opaque`, whose bounds are unknown, is reached, or the approximation is an
     /// intersection that does not conform to a `pt` refining a type member although the type of
-    /// `expr` does.
+    /// `expr` does. Without an expected type, the variables of the type made inside the scope are
+    /// moved out of it first (`leveled_out_of`).
     pub fn no_local_refs(
         &mut self,
         expr: TNodeId,
@@ -94,7 +95,8 @@ impl Typer<'_> {
             && !self.types().var_bounds_refer_to(tpe, locals)
             && !self.types().var_bounds_refer_to_classes(tpe, locals)
         {
-            return Some(expr);
+            let leveled = !matches!(pt, Pt::Any) || self.leveled_out_of(tpe, locals);
+            return leveled.then_some(expr);
         }
         let avoided = Avoid::new(locals, opaque).at(self, tpe, 1)?.hi();
         let mut avoided = self.normalized(avoided);
@@ -120,6 +122,21 @@ impl Typer<'_> {
             return None;
         }
         Some(self.ascribed(expr, avoided))
+    }
+
+    /// Moves the variables of block type `tpe` made inside the scope of `locals` and
+    /// bounded by types mentioning them, out of that scope with those bounds avoided (dotty's
+    /// `atLevel` when the block's type is interpolated in the enclosing scope), as `A >: x.type`
+    /// of `{ val x: Int = 1; new Inv(x) }` becomes `A >: Int`; false if a bound cannot do without
+    /// them.
+    fn leveled_out_of(&mut self, tpe: TypeId, locals: &[SymbolId]) -> bool {
+        let Some(&first) = locals.iter().min_by_key(|s| s.0) else { return true };
+        if !self.types().all_var_bounds_refer_to(tpe, locals) {
+            return true;
+        }
+        let mut at = self.constraint.here(self.u);
+        at.born = first;
+        self.constraint.leveled(self.u, tpe, at)
     }
 }
 

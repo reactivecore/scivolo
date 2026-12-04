@@ -1323,7 +1323,7 @@ i8861.scala	refused	the typer does not support adaptation
 i8894.scala	refused	the typer does not support inline definition nested in an inline method
 i8896-a.scala	refused	the typer does not support adaptation
 i8896-b.scala	missing errors	i8896-b.scala:15
-i8900-promote.scala	accepted	
+i8900-promote.scala	missing errors	i8900-promote.scala:18
 i8900.scala	refused	the typer does not support intersection member of an intersected type
 i8925.scala	refused	the typer does not support method value
 i8976.scala	refused	the typer does not support type variable instantiated to a type containing it
@@ -1453,7 +1453,7 @@ java-annot	refused	the JVM backend does not support Java annotation arguments ot
 java-fake-ann	missing errors	Test.scala:2
 java-fake-ann-separate	missing errors	Test_2.scala:2
 java-trait-access	refused	the lowering does not support a member of Java class pkg.A, not accessible here
-java-wrong-bounds	accepted	
+java-wrong-bounds	errors elsewhere	no position Type argument String does not conform to lower bound A
 kind-projector-underscores.scala	missing errors	kind-projector-underscores.scala:7 kind-projector-underscores.scala:8
 kind-projector.scala	missing errors	kind-projector.scala:7 kind-projector.scala:8
 kinds1.scala	refused	the typer does not support type argument of another kind

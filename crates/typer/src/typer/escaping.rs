@@ -65,6 +65,12 @@ impl TypeOps<'_> {
     }
 
     /// Checks whether a type still to be inferred in `t`, wherever introduced, is bounded by a
+    /// type mentioning one of `locals`.
+    pub fn all_var_bounds_refer_to(&mut self, t: TypeId, locals: &[SymbolId]) -> bool {
+        self.bounds_refer_to(t, locals, true, false)
+    }
+
+    /// Checks whether a type still to be inferred in `t`, wherever introduced, is bounded by a
     /// type mentioning one of the local classes among `locals`.
     pub fn var_bounds_refer_to_classes(&mut self, t: TypeId, locals: &[SymbolId]) -> bool {
         let classes: Vec<SymbolId> =
