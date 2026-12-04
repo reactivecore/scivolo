@@ -43,6 +43,26 @@ impl Decls {
 /// do not have.
 pub const CONTINUATIONS: &str = "scalanative_continuation_";
 
+/// The class whose static methods Scala Native's linker reports as unsupported features.
+const UNSUPPORTED_FEATURE: &str = "scala.scalanative.runtime.UnsupportedFeature";
+
+/// The methods of `UnsupportedFeature` with the stub each calls and the feature it names.
+const FEATURES: [(&str, &str, &str); 3] = [
+    ("threads", "UnsupportedFeature.threads", "threads"),
+    ("virtualThreads", "UnsupportedFeature.virtualThreads", "virtual threads"),
+    ("continuations", "UnsupportedFeature.continuations", "continuations"),
+];
+
+/// Names the stub and the feature of method `g` of `UnsupportedFeature`, which code that needs
+/// a feature executables lack calls (`if !isContinuationsSupported then UnsupportedFeature.continuations()`).
+pub fn unsupported_feature(pool: &nir::Pool, g: nir::GlobalId) -> Option<(&'static str, &'static str)> {
+    if pool.top_name(g) != UNSUPPORTED_FEATURE {
+        return None;
+    }
+    let method = pool.member_sig(g).and_then(vm::method_name)?;
+    FEATURES.iter().find(|f| f.0 == method).map(|&(_, stub, feature)| (stub, feature))
+}
+
 impl Decls {
     /// Local function `name` with signature `sig` that reports `name` as unsupported `feature`
     /// and stops the program.

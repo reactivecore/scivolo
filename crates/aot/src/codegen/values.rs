@@ -1,12 +1,13 @@
 //! NIR values as Cranelift values.
 
 use super::body::FnBuilder;
+use super::extern_overloads::{Fit, fits};
 use crate::R;
 use cranelift_codegen::ir::immediates::{Ieee32, Ieee64};
 use cranelift_codegen::ir::{InstBuilder, Value, types};
 use cranelift_frontend::FunctionBuilder;
 use cranelift_module::{FuncId, Linkage, Module};
-use nir::{Type, TypeId, Val, ValId};
+use nir::{GlobalId, Type, TypeId, Val, ValId};
 
 impl FnBuilder<'_, '_> {
     /// The NIR type of value `v`, a local, global or primitive constant.
@@ -130,27 +131,42 @@ impl FnBuilder<'_, '_> {
         })
     }
 
-    /// Fits `values` to the parameters of direct callee `f`. An integer passed to a C function
-    /// with a parameter of another width is zero-extended or truncated to it, as the call of an
-    /// extern through a Scala overload (`malloc(64)` of extern `malloc(CSize)`) passes it.
-    /// Refuses another count, or another kind of value for a C function.
-    pub fn callee_args(&mut self, f: FuncId, values: &mut [Value]) -> R<()> {
+    /// Fits `values`, of a call of `callee` with parameter types `nir_params`, to the parameters
+    /// of direct callee `f`. An integer passed to a C function with a parameter of another width
+    /// is converted as the extern's runtime overload converts it (`malloc(64)` of the overload
+    /// `malloc(size: Int)` of extern `malloc(size: CSize)`: zero-extended). Refuses another
+    /// count, another kind of value for a C function, or a conversion the overload does not make.
+    pub fn callee_args(
+        &mut self,
+        f: FuncId,
+        callee: Option<GlobalId>,
+        nir_params: &[TypeId],
+        values: &mut [Value],
+    ) -> R<()> {
         let decl = self.module.declarations().get_function_decl(f);
         let name = decl.linkage_name(f).into_owned();
         let params: Vec<types::Type> = decl.signature.params.iter().map(|p| p.value_type).collect();
         if params.len() != values.len() {
             return Err(format!("{name} takes {} arguments, the call passes {}", params.len(), values.len()));
         }
-        if decl.linkage != Linkage::Import {
-            return Ok(());
-        }
-        for (v, t) in values.iter_mut().zip(params) {
+        let mismatch = values.iter().zip(&params).any(|(v, t)| self.b.func.dfg.value_type(*v) != *t);
+        let (Some(g), true, Linkage::Import) = (callee, mismatch, decl.linkage) else { return Ok(()) };
+
+        let fits = fits(self.reach.world, g, nir_params)?;
+        for ((v, t), fit) in values.iter_mut().zip(params).zip(fits) {
             let from = self.b.func.dfg.value_type(*v);
-            *v = match (from == t, from.is_int() && t.is_int()) {
+            *v = match (from == t, fit) {
                 (true, _) => *v,
-                (false, true) if from.bits() < t.bits() => self.b.ins().uextend(t, *v),
-                (false, true) => self.b.ins().ireduce(t, *v),
-                (false, false) => return Err(format!("{name} takes {t}, the call passes {from}")),
+                (false, Some(Fit::Zext)) if from.is_int() && from.bits() < t.bits() => {
+                    self.b.ins().uextend(t, *v)
+                }
+                (false, Some(Fit::Sext)) if from.is_int() && from.bits() < t.bits() => {
+                    self.b.ins().sextend(t, *v)
+                }
+                (false, Some(Fit::Trunc)) if t.is_int() && from.bits() > t.bits() => {
+                    self.b.ins().ireduce(t, *v)
+                }
+                (false, _) => return Err(format!("{name} takes {t}, the call passes {from}")),
             };
         }
         Ok(())
