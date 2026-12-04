@@ -162,6 +162,7 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
     ("patternbounds", &["Arity", "Kinds", "Nested"]),
     ("bindtwice", &["bindtwice"]),
     ("contextresults", &["ctxlib/ContextResults", "ctxlib/Holder"]),
+    ("madepositions", &["Stamped", "Base", "Hash", "Ranges"]),
 ];
 
 /// The trees, positions and flag attributes of the classes of `DOTTY_TASTY` are dotty's: the
@@ -242,7 +243,10 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
 /// prefix (patternbounds.scala), of a type pattern's variable each annotated type argument
 /// takes the annotation tree of its own type tree (bindtwice.scala), and a method whose
 /// right-hand side is a context closure is annotated `ContextResultCount` before its other
-/// annotations (contextresults.scala).
+/// annotations (contextresults.scala), and the `@uncheckedVariance` of a default getter's type
+/// sits at the getter, also in a value lifted from its call, the `@RuntimeChecked` of a pattern
+/// definition's selector over the selector, and `x op= (e)` with its parentheses
+/// (madepositions.scala).
 /// Needs a JDK (java on the PATH), as dotty's did.
 #[test]
 fn probes_pickle_as_dotty_s() {

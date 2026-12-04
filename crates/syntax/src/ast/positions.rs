@@ -34,12 +34,14 @@ impl Ast {
         self.get_mut(id).span = span;
     }
 
-    /// Records `span`, the parentheses around `id` that desugaring drops.
+    /// Records `span`, the parentheses around `id` that desugaring drops, or the span of the
+    /// infix operation `id` desugars, with the parentheses around its operands.
     pub fn set_parens_span(&mut self, id: NodeId, span: Span) {
         self.parens.insert(id, span);
     }
 
-    /// The span of the parentheses desugaring dropped around `id` (dotty's `Parens`), if any.
+    /// The span of the parentheses desugaring dropped around `id` (dotty's `Parens`), or around
+    /// the operands of infix operation `id` (dotty's `InfixOp`), if any.
     pub fn parens_span(&self, id: NodeId) -> Option<Span> {
         self.parens.get(&id).copied()
     }

@@ -10,7 +10,7 @@ use super::{Pt, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
-use syntax::ast::{List, NodeId, Span, TName, Tree};
+use syntax::ast::{Ast, List, NodeId, Span, TName, Tree};
 use tasty::TypeId;
 
 /// Whether `name` is an assignment operator such as `+=` (dotty's `isOpAssignmentName`).
@@ -27,6 +27,12 @@ fn op_text(name: &str) -> &str {
     &name[..name.len() - 1]
 }
 
+/// The end of expression `t` as written: after the parentheses desugaring dropped around it or
+/// its operands (dotty's untyped `Parens` and `InfixOp`).
+fn written_end(ast: &Ast, t: NodeId) -> u32 {
+    ast.parens_span(t).unwrap_or_else(|| ast.span(t)).end()
+}
+
 impl Typer<'_> {
     /// `lhs = lhs op args`, or `q.update[Ts](as, q.apply[Ts](as) op args)` for `lhs`
     /// `q.apply[Ts](as)`, the type arguments if any, for application `id` of `lhs.op=`, the parts of
@@ -41,7 +47,7 @@ impl Typer<'_> {
         self.ast.with_span(select, Span::synthetic(lhs_span.start(), lhs_span.end()));
         let last = *self.ast.items(args).last().expect("an argument");
         let rhs = self.ast.node(Tree::Apply { fun: select, args });
-        let span = Span::synthetic(span.start(), self.ast.span(last).end());
+        let span = Span::synthetic(span.start(), written_end(self.ast, last));
         self.ast.with_span(rhs, span);
         let T::Apply { fun, args: lhs_args } = *self.tpd.tree(lhs) else {
             let target = self.spliced(lhs);

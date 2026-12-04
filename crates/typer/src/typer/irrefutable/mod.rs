@@ -67,6 +67,7 @@ impl Typer<'_> {
         let tpe = self.u.intern_type(Type::Annotated(widened, annot));
         let span = self.tpd.span(sel);
         let tpt = self.type_tree(tpe, span.end_pos(), true);
+        self.tpd.set_annotation_span(tpt, span);
         Ok(self.tpd.node(T::Typed { expr: sel, tpt }, span.to_synthetic(), Some(tpe), None))
     }
 }

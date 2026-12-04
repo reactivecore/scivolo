@@ -50,7 +50,12 @@ impl Desugar<'_> {
                         t
                     }
                 };
-                self.transform(t)
+                let t = self.transform(t);
+                let written = self.ast.span(id);
+                if matches!(self.mode, Mode::Expr) && self.ast.span(t) != written {
+                    self.ast.set_parens_span(t, written);
+                }
+                t
             }
             Tree::Tuple { trees } if !self.has_named_arg(trees) => {
                 let t = self.tuple(id, trees);
