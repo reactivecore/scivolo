@@ -3543,3 +3543,23 @@ fn main_proxies_named_like_an_object_without_companion_class_are_errors() {
         &["object bar {\n  @main def foo(x: Int) = ()\n}\n"],
     );
 }
+
+#[test]
+fn of_several_failing_candidates_the_largest_tree_is_found() {
+    let defs = "trait Bar\ntrait Value\ntrait Sc[T]\ncase class U(s: String)\n";
+    let head = "No given instance of type Sc[U] was found for parameter x of method summon in object Predef.\n\
+                I found:\n\n    ";
+    let poly = format!(
+        "{defs}object Sc {{\n  given un[S](using Bar): Sc[S] = ???\n  given va[T <: Value]: Sc[T] = ???\n}}\n\
+         object M {{ val m = summon[Sc[U]] }}\n"
+    );
+    let mono = format!(
+        "{defs}object Sc {{\n  given un(using Bar): Sc[U] = ???\n  given va[T <: Value]: Sc[T] = ???\n}}\n\
+         object M {{ val m = summon[Sc[U]] }}\n"
+    );
+    let poly_msg = format!(
+        "{head}Sc.un[U](/* missing */summon[Bar])\n\nBut no implicit values were found that match type Bar."
+    );
+    let mono_msg = format!("{head}Sc.va[T]\n\nBut given instance va in object Sc does not match type Sc[U].");
+    check(&[(&poly, &poly_msg), (&mono, &mono_msg)], &[]);
+}

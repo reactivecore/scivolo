@@ -61,7 +61,7 @@ impl ImplicitClause {
 /// The type parameters of candidate `s`, a polymorphic value, joined by `, ` where its result
 /// conforms to `formal` only with the instance of one of them outside its bounds; `None` otherwise
 /// and where one has a lower bound, which dotty shows instead of the parameter.
-fn out_of_bounds(t: &mut Typer<'_>, s: SymbolId, formal: TypeId) -> Option<String> {
+pub fn out_of_bounds(t: &mut Typer<'_>, s: SymbolId, formal: TypeId) -> Option<String> {
     let info = t.u.info(s);
     let (binder, params, result) = t.u.poly(info).map(|p| (p.binder, p.params.to_vec(), p.result))?;
     if t.u.method(result).is_some() {
@@ -95,7 +95,7 @@ fn out_of_bounds(t: &mut Typer<'_>, s: SymbolId, formal: TypeId) -> Option<Strin
 /// The type arguments and arguments of candidate `s` applied for `formal` as dotty prints them,
 /// `[A](/* missing */summon[B], ???)`, and the type `B` of its first implicit parameter, which no
 /// implicit of `ctx` supplies; `None` for type arguments `formal` does not determine.
-fn applied_text(t: &mut Typer<'_>, s: SymbolId, formal: TypeId, ctx: Ctx) -> Option<(String, String)> {
+pub fn applied_text(t: &mut Typer<'_>, s: SymbolId, formal: TypeId, ctx: Ctx) -> Option<(String, String)> {
     let found = t.applied_candidate(s, formal)?;
     if !t.unsuppliable_nested(found.first, ctx) {
         return None;
@@ -156,7 +156,7 @@ impl Typer<'_> {
 
 /// The path dotty prints for a reference to `s`, a member of an object nested only in objects
 /// of a package: `pkg.Order.orderList`; `None` for another owner or the `scala` package.
-fn static_path(t: &mut Typer<'_>, s: SymbolId) -> Option<String> {
+pub fn static_path(t: &mut Typer<'_>, s: SymbolId) -> Option<String> {
     let mut names = vec![t.u.symbol(s).name.clone()];
     let mut owner = t.u.symbol(s).owner?;
     while t.u.is_module_class(owner) {

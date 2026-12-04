@@ -47,6 +47,27 @@ impl Typer<'_> {
         }
     }
 
+    /// The implicits that may supply `formal` where `unsuppliable` decides but some of the
+    /// implicit scope of `formal` may supply it, with or without type arguments outside their
+    /// bounds; `None` where one of the unit outside the search or of `ctx` may.
+    pub fn suppliers_of_scope(
+        &mut self,
+        formal: TypeId,
+        meth_tree: (Option<SymbolId>, TNodeId),
+        ctx: Ctx,
+    ) -> Option<Vec<SymbolId>> {
+        if !self.searched_for_unsupplied(formal, meth_tree, ctx) {
+            return None;
+        }
+        let c = self.searched_class(formal)?;
+        let suppliers = self.suppliers(formal, c, ctx).filter(|s| !s.suggested && !s.convertible)?;
+        let visible = self.contextual_implicits(ctx, &mut |_, _| true).ok()?;
+        let contextual = |s: SymbolId| visible.iter().flatten().any(|v| v.sym == s);
+        let found = suppliers.found.iter().map(|&(s, seen)| seen.then_some(s)).collect::<Option<Vec<_>>>()?;
+        let all: Vec<SymbolId> = found.into_iter().chain(suppliers.bounded).collect();
+        (!all.iter().any(|&s| contextual(s))).then_some(all)
+    }
+
     /// Whether no implicit can supply `formal`, a fully defined type searched in `ctx` as an
     /// argument of an implicit, as `unsuppliable` decides.
     pub fn unsuppliable_nested(&mut self, formal: TypeId, ctx: Ctx) -> bool {
