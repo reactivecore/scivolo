@@ -122,3 +122,28 @@ fn macros_called_in_their_own_file_are_refused() {
     let stderr = String::from_utf8_lossy(&run.stderr);
     assert!(stderr.contains("a macro implementation defined in the same run"), "{stderr}");
 }
+
+/// A macro applying `def foo(x: Int)` to a `String` through `quotes.reflect` is an E007 at its
+/// call, as dotty's retyping of the expansion reports it (`tests/neg/hidden-type-errors`).
+#[test]
+fn ill_typed_arguments_in_an_expansion_are_type_mismatches() {
+    let dir = root().join("tmp/jvm-test/samerunmacro-illtyped");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("a test directory");
+    let mac = "import scala.quoted.*
+object A:
+  def foo(x: Int): Int = x
+object X:
+  inline def call(inline x: String): Any = ${ impl('x) }
+  def impl(x: Expr[String])(using Quotes): Expr[Any] =
+    import quotes.reflect.*
+    Apply(Select.unique('{A}.asTerm, \"foo\"), List(x.asTerm)).asExpr
+";
+    let (mac_file, use_file) = (dir.join("Mac.scala"), dir.join("Use.scala"));
+    std::fs::write(&mac_file, mac).expect("Mac.scala");
+    std::fs::write(&use_file, "object Use:\n  val x = X.call(\"s\")\n").expect("Use.scala");
+    let files = [mac_file.to_str().expect("a path"), use_file.to_str().expect("a path")];
+    let run = compile(&dir.join("out"), &files);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(stderr.contains("Use.scala:2:17: Found:    (\"s\" : String)\nRequired: Int"), "{stderr}");
+}

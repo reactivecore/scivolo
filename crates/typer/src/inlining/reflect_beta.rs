@@ -60,6 +60,8 @@ impl Host for NoHost {
 
     fn error(&mut self, _: Span, _: String) {}
 
+    fn type_mismatch(&mut self, _: Lent<'_>, _: Span, _: TypeId, _: TypeId) {}
+
     fn inlined_error(&mut self, _: Span, _: Span, _: String) {}
 
     fn warning(&mut self, _: Span, _: String) {}

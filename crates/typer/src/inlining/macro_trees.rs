@@ -1,12 +1,13 @@
 //! Checks of the trees macros return: `this` only of the classes enclosing it, each symbol
-//! defined once, an existing one only in place of the definition it replaces.
+//! defined once, an existing one only in place of the definition it replaces, arguments of their
+//! parameters' types.
 
 use super::macro_definitions::is_definition;
 use super::{Inlining, Unsupported};
 use crate::tpd::{TNodeId, Tree as T};
 use rustc_hash::FxHashSet;
 use syntax::ast::Span;
-use tasty::{Kind, SymbolId};
+use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl Inlining<'_> {
     /// Refuses tree `t`, owned by `owner`, if it defines a symbol twice, defines a value or method
@@ -51,6 +52,43 @@ impl Inlining<'_> {
             todo.extend(self.tpd.children(n).into_iter().filter(|&c| Some(c) != call).map(|c| (c, inner)));
         }
         Ok(())
+    }
+
+    /// Reports E007 for each argument of application `t` in a macro's result whose type does not
+    /// conform to its parameter's, as `Apply(Select.unique(a, "foo"), List(stringTerm))` for
+    /// `def foo(x: Int)` (dotty's retyping of an expansion in `Inliner`). Parameters whose types
+    /// depend on others, repeated and by-name ones are not checked.
+    pub fn check_macro_args(&mut self, t: TNodeId) {
+        let T::Apply { fun, args } = *self.tpd.tree(t) else { return };
+        let info = self.u.widen(self.tpd.tpe(fun));
+        let Some(method) = self.u.method(info) else { return };
+        let params: Vec<TypeId> = method.params.iter().map(|&(_, p)| p).collect();
+        let args = self.tpd.items(args).to_vec();
+        if params.len() != args.len() {
+            return;
+        }
+        for (arg, param) in args.into_iter().zip(params) {
+            if self.u.by_name(param).is_some()
+                || self.u.repeated_elem(param).is_some()
+                || self.is_dependent(param)
+                || self.u.is_subtype(self.tpd.tpe(arg), param)
+            {
+                continue;
+            }
+            let (at, found) = (self.tpd.span(arg), self.tpd.tpe(arg));
+            let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
+            self.host.type_mismatch(lent, at, found, param);
+        }
+    }
+
+    /// Whether type `t` refers to a parameter of a method or type lambda.
+    fn is_dependent(&mut self, t: TypeId) -> bool {
+        let mut dependent = false;
+        self.u.map_type(t, &mut |u, x| {
+            dependent |= matches!(u.ty(x), Type::Param(..));
+            None
+        });
+        dependent
     }
 
     /// Refuses definitions `made` that a macro annotation on `def` with companion `companion`

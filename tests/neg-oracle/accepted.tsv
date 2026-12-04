@@ -27,7 +27,6 @@ experimentalType.scala	#621 @experimental, @preview
 experimentalTypeRHS.scala	#621 @experimental, @preview
 experimentalTypes2.scala	#621 @experimental, @preview
 experimentalUnapply.scala	#621 @experimental, @preview
-hidden-type-errors	#623 macros, staging, tuples
 i12188	#110 warnings as errors
 i13091.scala	#621 @experimental, @preview
 i13848.scala	#621 @experimental, @preview

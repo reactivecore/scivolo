@@ -77,11 +77,11 @@ impl Typer<'_> {
         viewable && (self.inherits_twice(widened, pt) || self.constant_converts(tree, found, pt))
     }
 
-    /// The found and required types as dotty's message shows them, or as `show_user` shows them
-    /// where dotty's printer may show them otherwise; a type parameter of a method in `pt` by its
-    /// name if `method_params`. `None` where dotty's message would tell two types of one name
-    /// apart, or a type shows as no Scala type.
-    fn mismatch_text(
+    /// Determines the found and required types as dotty's message shows them, or as `show_user`
+    /// shows them where dotty's printer may show them otherwise; a type parameter of a method in
+    /// `pt` by its name if `method_params`. `None` where dotty's message would tell two types of
+    /// one name apart, or a type shows as no Scala type.
+    pub fn mismatch_text(
         &mut self,
         found: TypeId,
         widened: TypeId,
