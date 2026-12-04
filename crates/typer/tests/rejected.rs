@@ -43,13 +43,19 @@ fn typed_by(text: &str, units: Units) -> Option<Result<(), Fallback>> {
     Some(typed_unit(text, units)?.map(|_| ()))
 }
 
-/// Types `text` alone with `units` into its typed unit; none without the library.
+/// Types `text` alone with `units` and the options of its `//> using options` lines into its
+/// typed unit; none without the library.
 fn typed_unit(text: &str, mut units: Units) -> Option<Result<typer::Typed, Fallback>> {
     let mut u = universe()?;
     let u = &mut u;
     let source = SourceFile::new("main.scala", text);
     let mut names = Names::default();
-    let mut p = Parser::new(&source, &mut names, Config::from_options(&[]));
+    let options: Vec<&str> = text
+        .lines()
+        .filter_map(|l| l.strip_prefix("//> using options "))
+        .flat_map(str::split_whitespace)
+        .collect();
+    let mut p = Parser::new(&source, &mut names, Config::from_options(&options));
     let root = p.parse();
     let cfg = p.s.cfg;
     let root = Desugar::new(&mut p.ast, p.s.names, &mut p.s.diags, &mut p.fresh, &source, cfg).unit(root);
@@ -3581,4 +3587,29 @@ fn overrides_of_val_parameters_of_library_classes() {
     check(&[(&format!("{future}{overriding}"), message)], &[&format!("{future}{forwarding}")]);
     let Some(got) = warnings(&overriding) else { return };
     assert_eq!(got, [(2, 0, message.to_owned())]);
+}
+
+/// Under `-Wnonunit-statement`, an unused value of a type defined in a package is an E176 warning
+/// that shows the type by its full name, an alias of a package object included; the warning about
+/// an infix call of a method not declared `infix` hides it.
+#[test]
+fn unused_values_of_package_types_are_warnings() {
+    let lib = "//> using options -Wnonunit-statement\npackage lib:\n  class Assertion\n  \
+        type Alias = Assertion\n  extension (x: Int) def shouldBe(y: Int): Alias = Assertion()\n";
+    let infix =
+        format!("{lib}object M:\n  import lib.shouldBe\n  def main(): Unit =\n    1 shouldBe 1\n    ()\n");
+    let Some(typed) = typed_unit(&infix, Units::errors_first()) else { return };
+    let Ok(typed) = typed else { panic!("{infix} not typed") };
+    let shown: Vec<&str> = typed.diags.unique().iter().map(|d| d.message.as_str()).collect();
+    assert!(matches!(shown[..], [m] if m.starts_with("Alphanumeric method shouldBe")), "{shown:?}");
+
+    let lib = "//> using options -Wnonunit-statement\npackage p:\n  class C\n  type A = C\n  \
+        def mk(): C = C()\n  def mkA(): A = C()\n  object O:\n    type B = C\n    \
+        def mkB(): B = C()\n    def mkL(): List[A] = Nil\n";
+    let main =
+        "object M:\n  def main(): Unit =\n    p.mk()\n    p.mkA()\n    p.O.mkB()\n    p.O.mkL()\n    ()\n";
+    let Some(got) = warnings(&format!("{lib}{main}")) else { return };
+    let unused = |l: usize, t: &str| (l, 176, format!("unused value of type {t}"));
+    let expected = [unused(13, "p.C"), unused(14, "p.A"), unused(15, "p.O.B"), unused(16, "List[p.A]")];
+    assert_eq!(got, expected);
 }

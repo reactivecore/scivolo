@@ -46,13 +46,13 @@ impl Typer<'_> {
         let tpe = self.tpd.tpe(at);
         let span = self.tpd.span(t);
         let method_ref = self.term_symbol(tpe).is_some_and(|s| self.u.symbol(s).kind == Kind::Def);
-        let Some(shown) = self.found_text(tpe).filter(|_| !method_ref) else {
+        let Some(shown) = self.found_message_text(tpe).filter(|_| !method_ref) else {
             self.unsupported_at(span, "an unused value of this type under -Wnonunit-statement");
             return true;
         };
         let text = format!("unused value of type {shown}");
         let id = MessageId { code: 176, kind: "Potential Issue", explained: false };
-        self.diags.warning(span.point(), Message { text, id: Some(id) });
+        self.diags.warning_at(span.start(), span.end(), span.point(), Message { text, id: Some(id) });
         true
     }
 }
