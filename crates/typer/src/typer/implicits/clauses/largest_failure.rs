@@ -6,6 +6,7 @@
 
 use super::super::super::{Typer, errors};
 use super::super::candidates::Candidate;
+use super::super::member_names::{ORDERED_NAMES, implicit_names};
 use super::super::rank::in_eligible_order;
 use super::ImplicitClause;
 use super::found_candidate::{applied_text, out_of_bounds, static_path};
@@ -30,8 +31,9 @@ impl ImplicitClause {
     /// candidates of its implicit scope fit `formal` and each fails: on a first implicit argument
     /// no implicit supplies, or on the bounds of its type parameters; dotty shows the failure of
     /// the largest tree, the first tried of those (`rank`'s `rfailures.maxBy(_.tree.treeSize)`).
-    /// Returns an error tree; `None` where an implicit of the context may supply `formal` or a
-    /// candidate fails otherwise.
+    /// Returns an error tree; `None` where an implicit of the context may supply `formal`, a
+    /// candidate fails otherwise, or the largest tree is first only in an order of dotty's hash
+    /// tables.
     pub fn largest_failure(&self, t: &mut Typer<'_>, param: &str, formal: TypeId) -> Option<TNodeId> {
         let suppliers = t.suppliers_of_scope(formal, (self.meth, self.tree), self.ctx)?;
         let scope = t.implicit_scope(formal).ok()?;
@@ -40,19 +42,48 @@ impl ImplicitClause {
             return None;
         }
 
-        let mut largest: Option<Failure> = None;
-        for c in in_eligible_order(t, &tried) {
-            let failure = failure(t, c.sym, formal, self.ctx)?;
-            if largest.as_ref().is_none_or(|l| failure.size > l.size) {
-                largest = Some(failure);
-            }
+        let mut failures = Vec::new();
+        for c in &tried {
+            failures.push((c.sym, failure(t, c.sym, formal, self.ctx)?));
         }
-        let Failure { tree, reason, .. } = largest?;
+        let first = largest_first(t, &tried, &failures)?;
+        let reversed: Vec<Candidate> = tried.iter().rev().copied().collect();
+        if largest_first(t, &reversed, &failures) != Some(first) && !in_declaration_order(t, first, &failures)
+        {
+            return None;
+        }
+        let Failure { tree, reason, .. } = failures.into_iter().find(|(s, _)| *s == first)?.1;
         let place = self.place(t, param)?;
         let headline = self.not_found_text(t, param, formal, &place)?;
         let text = format!("{headline}.\nI found:\n\n    {tree}\n\nBut {reason}.");
         self.reported(t, errors::missing_implicit(text))
     }
+}
+
+/// The candidate of `failures` with the largest tree that dotty tries first, `group` in the
+/// order dotty finds them.
+fn largest_first(
+    t: &mut Typer<'_>,
+    group: &[Candidate],
+    failures: &[(SymbolId, Failure)],
+) -> Option<SymbolId> {
+    let size = |s: SymbolId| failures.iter().find(|(f, _)| *f == s).map_or(0, |(_, f)| f.size);
+    let mut first: Option<(SymbolId, usize)> = None;
+    for c in in_eligible_order(t, group) {
+        if first.is_none_or(|(_, largest)| size(c.sym) > largest) {
+            first = Some((c.sym, size(c.sym)));
+        }
+    }
+    first.map(|(s, _)| s)
+}
+
+/// Whether the candidates of `failures` with as large a tree as `first`'s are members of its
+/// owner, which dotty finds in declaration order (up to `ORDERED_NAMES` implicit names).
+fn in_declaration_order(t: &mut Typer<'_>, first: SymbolId, failures: &[(SymbolId, Failure)]) -> bool {
+    let owner = t.u.symbol(first).owner;
+    let size = failures.iter().find(|(s, _)| *s == first).map_or(0, |(_, f)| f.size);
+    let same_owner = failures.iter().all(|(s, f)| f.size < size || t.u.symbol(*s).owner == owner);
+    same_owner && owner.is_some_and(|o| implicit_names(t, o).len() <= ORDERED_NAMES)
 }
 
 /// The failure of candidate `s` for `formal` searched in `ctx`: its implicit clause applied
@@ -61,7 +92,7 @@ impl ImplicitClause {
 fn failure(t: &mut Typer<'_>, s: SymbolId, formal: TypeId, ctx: Ctx) -> Option<Failure> {
     let path = static_path(t, s)?;
     let mark = t.constraint.mark();
-    let applied = t.applied_candidate(s, formal).map(|a| (a.targs.len(), a.params));
+    let applied = t.applied_candidate(s, formal).map(|a| (a.targs.len(), 1 + a.rest.len()));
     t.constraint.rollback(mark);
     if let Some((targs, params)) = applied {
         let mark = t.constraint.mark();

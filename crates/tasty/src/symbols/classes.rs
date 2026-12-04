@@ -14,7 +14,8 @@ const MAX_ALIASES: u32 = 64;
 
 impl Universe {
     /// The parent types of class `c`, in declaration order; `BoxedUnit`'s without
-    /// `java.io.Serializable` (dotty's `adjustForBoxedUnit`).
+    /// `java.io.Serializable` (dotty's `adjustForBoxedUnit`), a library JDK class's as its
+    /// class file gives them if they differ (`adjust_for_jdk`).
     pub fn parents(&mut self, c: SymbolId) -> Vec<TypeId> {
         if let Some(p) = self.parents.get(&c) {
             return p.clone();
@@ -25,6 +26,7 @@ impl Universe {
         };
         self.adjust_for_boxed_unit(c, &mut parents);
         self.adjust_for_native_runtime(&mut parents);
+        self.adjust_for_jdk(c, &mut parents);
         self.parents.insert(c, parents.clone());
         parents
     }
