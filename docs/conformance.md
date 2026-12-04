@@ -643,8 +643,8 @@ Differences:
   The trees read back are the same.
 - **TASTy term sharing (case 1).** dotty shares the parts of an inline body no parameter changes
   between its expansions (`SHAREDterm`); ours copies them.
-- **Open:** TASTy positions (#627); in javalib, `Pattern` (`PatternSyntaxException` of the JDK in
-  that build, of javalib in ours) and `ClassValue` (#628).
+- **Open:** in javalib, `Pattern` (`PatternSyntaxException` of the JDK in that build, of javalib
+  in ours) and `ClassValue` (#628).
 
 ### com-lihaoyi libraries
 
