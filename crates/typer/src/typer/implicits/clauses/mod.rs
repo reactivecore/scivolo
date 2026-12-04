@@ -5,6 +5,7 @@
 mod deepen;
 mod defaults;
 mod found_candidate;
+mod largest_failure;
 mod missing_given;
 mod not_found;
 mod open_formal;

@@ -6,6 +6,7 @@
 //! parameterless members (`matchNullaryLoosely`).
 
 use super::Typer;
+use super::overrides::is_library_class_param;
 use crate::symbols::Completion;
 use names::nme;
 use syntax::ast::flags as f;
@@ -46,8 +47,8 @@ impl Typer<'_> {
     }
 
     /// Whether member `s` is concrete: a definition of the unit with a right-hand side, as
-    /// `def f = 1`; a library member with a body, of `Any` or `Object`, or concrete in its class
-    /// file.
+    /// `def f = 1`; a library member with a body, a class parameter, of `Any` or `Object`, or
+    /// concrete in its class file.
     pub fn is_concrete(&self, s: SymbolId) -> bool {
         match self.syms.flags.get(&s) {
             Some(flags) => !flags.is(f::DEFERRED),
@@ -55,6 +56,7 @@ impl Typer<'_> {
                 let builtins = self.u.defn();
                 let builtin = |o| o == builtins.any || o == builtins.object;
                 self.u.body(s).is_some()
+                    || is_library_class_param(self.u, s)
                     || self.u.symbol(s).owner.is_some_and(builtin)
                     || self.u.is_concrete_classfile_member(s)
             }

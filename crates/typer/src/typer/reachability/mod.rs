@@ -3,14 +3,15 @@
 //! The unreachable-case warnings of typed patterns (dotty's `SpaceEngine.checkReachability`) on
 //! spaces that are unions of types.
 
+mod projection;
+
 use super::Typer;
 use crate::defn::BOXED;
 use crate::tpd::{TNodeId, Tree as T};
-use names::nme;
-use syntax::ast::constant::Constant;
+use projection::Projected;
 use syntax::ast::tree::MatchKind;
 use syntax::diag::{Diagnostic, Diagnostics, Level, Message, MessageId};
-use tasty::{ANY, NOTHING, Type, TypeId};
+use tasty::{Type, TypeId};
 
 /// dotty's `MatchCaseUnreachableID`.
 const MATCH_CASE_UNREACHABLE: u16 = 30;
@@ -36,18 +37,6 @@ fn only_null_case() -> Message {
     Message { text: text.into(), id: Some(id) }
 }
 
-/// A case's pattern as far as the check projects it (dotty's `project`).
-enum Projected {
-    /// A typed pattern `x: T`, by its type with type arguments as wildcards.
-    Typed(TypeId),
-    /// A wildcard or variable pattern.
-    Wildcard,
-    /// The literal pattern `null`, which the check counts but does not check.
-    Null,
-    /// Another pattern, which the check neither checks nor counts as matching.
-    Other,
-}
-
 /// What the earlier cases without guards cover (dotty's `prevs`).
 struct Prev {
     /// The values of the selector's type each typed or wildcard case covers.
@@ -60,9 +49,11 @@ struct Prev {
 
 impl Typer<'_> {
     /// Warns that a case of a match on `sel` of type `sel_tpe` is unreachable if its typed pattern
-    /// `case x: T` matches no value of the selector's type or only values that earlier cases
-    /// without guards match (dotty's `checkReachability`), as `case c: Cell[Int]` after
-    /// `case c: Cell[Any]`, and drops the unchecked warnings at its pattern. A case matching no
+    /// `case x: T` or its pattern naming an object or enum case matches no value of the selector's
+    /// type or only values that earlier cases without guards match (dotty's `checkReachability`),
+    /// as `case c: Cell[Int]` after `case c: Cell[Any]` or `case E.B` on `E.A`, and drops the
+    /// unchecked warnings at its pattern. A selector naming an object or enum case keeps its
+    /// singleton type, nullable as its class is. A case matching no
     /// value is reported once a later case is reachable. Other patterns are not checked and
     /// count as matching nothing, but a wildcard or variable as matching all; matches on an
     /// `@unchecked` selector and inline matches are not checked.
@@ -70,9 +61,12 @@ impl Typer<'_> {
         if kind == MatchKind::Inline || self.is_unchecked_selector(sel) {
             return;
         }
+        let sel_ref = self.tpd.tpe(sel);
         let widened = self.u.widen(sel_tpe);
-        let target = self.dealiased(widened);
-        let nullable = self.is_nullable_selector(target);
+        let underlying = if self.is_unique_value_ref(sel_ref) { sel_ref } else { widened };
+        let target = self.dealiased(underlying);
+        let widened = self.dealiased(widened);
+        let nullable = self.is_nullable_selector(widened);
         let mut prev = Prev { types: Vec::new(), null: false, had_null_only: false };
         let mut deferred: Vec<TNodeId> = Vec::new();
         for &c in cases {
@@ -126,79 +120,6 @@ impl Typer<'_> {
         }
     }
 
-    /// Projects pattern `pat`: a typed pattern by its type with type arguments as wildcards,
-    /// through binds.
-    fn case_projection(&mut self, pat: TNodeId) -> Projected {
-        match *self.tpd.tree(pat) {
-            T::Bind { body, .. } => self.case_projection(body),
-            T::Ident { name } if self.text(name.name) == nme::WILDCARD => Projected::Wildcard,
-            T::Literal { value: Constant::Null } => Projected::Null,
-            T::Typed { expr, tpt } if !matches!(self.tpd.tree(expr), T::UnApply { .. }) => {
-                let tpe = self.tpd.tpe(tpt);
-                let stripped = self.stripped(tpe);
-                Projected::Typed(self.erased_pattern_type(stripped))
-            }
-            _ => Projected::Other,
-        }
-    }
-
-    /// Pattern type `t` with the type arguments of classes but arrays and `IArray` as wildcards,
-    /// refinements as their parents and pattern-bound types as their upper bounds (dotty's `erase`
-    /// of a typed pattern).
-    fn erased_pattern_type(&mut self, t: TypeId) -> TypeId {
-        let ty = *self.u.ty(t);
-        match ty {
-            Type::Applied(tycon, _) if self.is_pattern_bound_ref(tycon) => ANY,
-            Type::Applied(tycon, args) if !self.is_array_or_opaque_array(tycon) => {
-                let wild = self.u.intern_type(Type::Bounds(NOTHING, ANY));
-                let n = self.u.types_of(args).len();
-                let args = self.u.intern_types(&vec![wild; n]);
-                self.u.intern_type(Type::Applied(tycon, args))
-            }
-            Type::Or(a, b, soft) => {
-                let (a, b) = (self.erased_pattern_type(a), self.erased_pattern_type(b));
-                self.u.intern_type(Type::Or(a, b, soft))
-            }
-            Type::And(a, b) => {
-                let (a, b) = (self.erased_pattern_type(a), self.erased_pattern_type(b));
-                self.u.intern_type(Type::And(a, b))
-            }
-            Type::Refined(parent, ..) => self.erased_pattern_type(parent),
-            _ if self.is_pattern_bound_ref(t) => {
-                let Some((_, s)) = self.u.sym_ref(t) else { return ANY };
-                let info = self.u.info(s);
-                let hi = self.u.bounds(info).map_or(ANY, |(_, hi)| hi);
-                self.erased_pattern_type(hi)
-            }
-            _ => t,
-        }
-    }
-
-    /// Whether `tycon` is `Array` or an opaque type whose right-hand side is an `Array`, as
-    /// `IArray` (dotty's `translucentSuperType.isRef(defn.ArrayClass)`).
-    fn is_array_or_opaque_array(&mut self, tycon: TypeId) -> bool {
-        if self.is_array(tycon) {
-            return true;
-        }
-        let Some(s) = self.referenced(tycon) else { return false };
-        if !self.u.symbol(s).flags.has(tasty::tags::OPAQUE) {
-            return false;
-        }
-        self.complete(s);
-        let mut body = self.u.opaque_alias(s).unwrap_or_else(|| self.u.info(s));
-        while let Type::Lambda { result: inner, .. } | Type::Alias(inner) = *self.u.ty(body) {
-            body = inner;
-        }
-        let Type::Applied(array, _) = *self.u.ty(body) else { return false };
-        let array = self.referenced(array);
-        array.is_some() && array == self.defn.array(self.u).ok()
-    }
-
-    /// Whether `t` refers to a type a pattern binds, applied or not.
-    fn is_pattern_bound_ref(&mut self, t: TypeId) -> bool {
-        matches!(self.u.sym_ref(t), Some((None, s)) if self.u.is_pattern_bound(s))
-    }
-
     /// The values of type `curr` that the selector's type `target` has (dotty's `intersect` of two
     /// types), a union `target` by each operand; none if the two are disjoint.
     fn covered(&mut self, curr: TypeId, target: TypeId) -> Option<TypeId> {
@@ -246,7 +167,8 @@ impl Typer<'_> {
 
     /// Warns with `message` that the case of pattern `pat` is unreachable, before the diagnostics
     /// of erasure in its range as dotty's pattern matcher runs before erasure, and drops the
-    /// warnings of erasure there, which dotty's reporter hides (`UniqueMessagePositions`).
+    /// warnings of erasure there, which dotty's reporter hides (`UniqueMessagePositions`); a
+    /// selection's at its name.
     fn warn_unreachable(&mut self, pat: TNodeId, message: Message) {
         let span = self.tpd.span(pat);
         let (start, end) = (span.start(), span.end());
@@ -254,8 +176,9 @@ impl Typer<'_> {
         self.erasure_diags.items.retain(|d| d.level != Level::Warning || !within(d));
         let items = &self.erasure_diags.items;
         let at = items.iter().position(within).unwrap_or(items.len());
+        let point = if matches!(self.tpd.tree(pat), T::Select { .. }) { span.point() } else { start };
         let mut warning = Diagnostics::default();
-        warning.warning_at(start, end, start, message);
+        warning.warning_at(start, end, point, message);
         self.erasure_diags.items.splice(at..at, warning.items);
     }
 }

@@ -10,7 +10,7 @@ use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use crate::typer::shown_types::MAX_ONE_LINE;
 use tasty::tags::HASDEFAULT;
-use tasty::{SymbolId, TypeId, TypeVars};
+use tasty::{SymbolId, Type, TypeId, TypeVars};
 
 impl ImplicitClause {
     /// Reports that no implicit supplies parameter `param` of type `formal` where its one
@@ -61,7 +61,7 @@ impl ImplicitClause {
 /// The type parameters of candidate `s`, a polymorphic value, joined by `, ` where its result
 /// conforms to `formal` only with the instance of one of them outside its bounds; `None` otherwise
 /// and where one has a lower bound, which dotty shows instead of the parameter.
-fn out_of_bounds(t: &mut Typer<'_>, s: SymbolId, formal: TypeId) -> Option<String> {
+pub fn out_of_bounds(t: &mut Typer<'_>, s: SymbolId, formal: TypeId) -> Option<String> {
     let info = t.u.info(s);
     let (binder, params, result) = t.u.poly(info).map(|p| (p.binder, p.params.to_vec(), p.result))?;
     if t.u.method(result).is_some() {
@@ -94,10 +94,13 @@ fn out_of_bounds(t: &mut Typer<'_>, s: SymbolId, formal: TypeId) -> Option<Strin
 
 /// The type arguments and arguments of candidate `s` applied for `formal` as dotty prints them,
 /// `[A](/* missing */summon[B], ???)`, and the type `B` of its first implicit parameter, which no
-/// implicit of `ctx` supplies; `None` for type arguments `formal` does not determine.
-fn applied_text(t: &mut Typer<'_>, s: SymbolId, formal: TypeId, ctx: Ctx) -> Option<(String, String)> {
+/// implicit of `ctx` supplies; `None` for type arguments `formal` does not determine and for a
+/// later parameter of a named type, which dotty shows instead of `???`.
+pub fn applied_text(t: &mut Typer<'_>, s: SymbolId, formal: TypeId, ctx: Ctx) -> Option<(String, String)> {
     let found = t.applied_candidate(s, formal)?;
-    if !t.unsuppliable_nested(found.first, ctx) {
+    let named =
+        |t: &Typer<'_>, p: TypeId| matches!(t.u.ty(p), Type::TypeRef(..) | Type::TermRef(..) | Type::Sym(..));
+    if found.rest.iter().any(|&p| named(t, p)) || !t.unsuppliable_nested(found.first, ctx) {
         return None;
     }
     let targs = found.targs.into_iter().map(|a| t.message_text(a)).collect::<Option<Vec<_>>>()?;
@@ -106,7 +109,7 @@ fn applied_text(t: &mut Typer<'_>, s: SymbolId, formal: TypeId, ctx: Ctx) -> Opt
         true => String::new(),
         false => format!("[{}]", targs.join(", ")),
     };
-    let rest = ", ???".repeat(found.params - 1);
+    let rest = ", ???".repeat(found.rest.len());
     Some((format!("{targs}(/* missing */summon[{missing}]{rest})"), missing))
 }
 
@@ -116,8 +119,8 @@ pub struct AppliedCandidate {
     pub targs: Vec<TypeId>,
     /// The type of its first implicit parameter.
     pub first: TypeId,
-    /// How many parameters its one implicit clause has.
-    pub params: usize,
+    /// The types of its other implicit parameters, as declared with the type arguments.
+    pub rest: Vec<TypeId>,
 }
 
 impl Typer<'_> {
@@ -150,13 +153,13 @@ impl Typer<'_> {
             return None;
         }
         let first = self.zonk(params[0]);
-        Some(AppliedCandidate { targs, first, params: params.len() })
+        Some(AppliedCandidate { targs, first, rest: params[1..].to_vec() })
     }
 }
 
 /// The path dotty prints for a reference to `s`, a member of an object nested only in objects
 /// of a package: `pkg.Order.orderList`; `None` for another owner or the `scala` package.
-fn static_path(t: &mut Typer<'_>, s: SymbolId) -> Option<String> {
+pub fn static_path(t: &mut Typer<'_>, s: SymbolId) -> Option<String> {
     let mut names = vec![t.u.symbol(s).name.clone()];
     let mut owner = t.u.symbol(s).owner?;
     while t.u.is_module_class(owner) {

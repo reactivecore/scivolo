@@ -287,3 +287,19 @@ fn a_receiver_parameter_is_refused_by_name() {
         "{stderr}"
     );
 }
+
+/// Type arguments of a Scala class in Java signatures are checked against its bounds (dotty's
+/// `tests/neg/java-wrong-bounds`): `D<String>` for `class D[T >: A]` is an E057 error, `D<A>`,
+/// `D<B>`, `D<Object>` and `D<?>` are not, nor are applications nested in a method's signature,
+/// as `List<D<String>>` and `D<String>[]`.
+#[test]
+fn java_signatures_with_type_arguments_outside_scala_bounds_are_e057_errors() {
+    let Some((mut wrong, _)) = scivolo("wrongbounds") else { return };
+    let rejected = output(&mut wrong);
+    let stderr = String::from_utf8_lossy(&rejected.stderr);
+    let error = "Type argument String does not conform to lower bound A";
+    let object = "Type argument Object does not conform to upper bound Comparable[Object]";
+    assert!(!rejected.status.success() && stderr.contains(error) && stderr.contains(object), "{stderr}");
+    let Some((mut right, _)) = scivolo("rightbounds") else { return };
+    run(&mut right);
+}

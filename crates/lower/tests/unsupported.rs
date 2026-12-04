@@ -18,7 +18,7 @@ const CASES: &[(&str, &str)] = &[
         "inferred types referring to a type of an outer quote",
     ),
     (
-        "import scala.quoted.*\nobject Q { def f(x: Expr[Int])(using Quotes): Expr[Expr[Int]] = '{ '{ 1 } } }",
+        "import scala.quoted.*\nobject Q { def f(using Quotes): Expr[Quotes ?=> Expr[Int]] = '{ (q: Quotes) ?=> '{ 1 } } }",
         "nested quotes",
     ),
     (

@@ -97,6 +97,7 @@ impl Units {
             self.refused.extend(typer.take_refusals());
         }
         typer.typed_java_source_annotations(ctx);
+        typer.check_java_source_bounds();
         typer.check_well_known_uses();
         self.refused.extend(typer.take_refusals());
         self.timings.add(Stage::Bodies, start);

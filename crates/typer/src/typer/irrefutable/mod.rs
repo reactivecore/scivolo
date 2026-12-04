@@ -9,6 +9,7 @@ mod warnings;
 
 use super::Typer;
 use crate::tpd::{TNodeId, Tree as T};
+use syntax::ast::Span;
 use syntax::config::{Migration, Severity, SourceVersion};
 use tasty::{Type, TypeId, Universe};
 
@@ -27,14 +28,15 @@ pub enum Refutable {
 }
 
 impl Typer<'_> {
-    /// Ascribes `@RuntimeChecked` to selector `sel` of a pattern definition (`pat_def`), as
-    /// `val Some(x) = opt`, or of a generator whose pattern is `pat`, unless annotated so or
-    /// `@unchecked`; warns about a refutable `pat` in a definition from Scala 3.2, reports one in
-    /// a generator as an error from Scala 3.4. Refuses a refutable pattern in a generator before
-    /// 3.4, which filters, and an otherwise annotated selector.
+    /// Ascribes `@RuntimeChecked`, over the selector as written at `written`, to selector `sel` of
+    /// a pattern definition (`pat_def`), as `val Some(x) = opt`, or of a generator whose pattern
+    /// is `pat`, unless annotated so or `@unchecked`; warns about a refutable `pat` in a
+    /// definition from Scala 3.2, reports one in a generator as an error from Scala 3.4. Refuses a
+    /// refutable pattern in a generator before 3.4, which filters, and an otherwise annotated
+    /// selector.
     pub fn runtime_checked(
         &mut self,
-        sel: TNodeId,
+        (sel, written): (TNodeId, Span),
         pat: TNodeId,
         pat_def: bool,
     ) -> Result<TNodeId, &'static str> {
@@ -67,6 +69,7 @@ impl Typer<'_> {
         let tpe = self.u.intern_type(Type::Annotated(widened, annot));
         let span = self.tpd.span(sel);
         let tpt = self.type_tree(tpe, span.end_pos(), true);
+        self.tpd.set_annotation_span(tpt, written);
         Ok(self.tpd.node(T::Typed { expr: sel, tpt }, span.to_synthetic(), Some(tpe), None))
     }
 }

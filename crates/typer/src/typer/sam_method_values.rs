@@ -25,7 +25,10 @@ impl Typer<'_> {
     /// Warns that method reference `tree` is eta-expanded to `parent`, of a class not
     /// `@FunctionalInterface`.
     pub fn warn_not_functional_interface(&mut self, tree: TNodeId, parent: TypeId) {
-        let name = self.tpd.sym(tree).map_or_else(String::new, |s| self.u.symbol(s).name.clone());
+        let name = self
+            .tpd
+            .sym(self.tpd.meth_part(tree))
+            .map_or_else(String::new, |s| self.u.symbol(s).name.clone());
         let parent = self.zonk(parent);
         let parent = self.u.show_user(parent);
         let msg = format!(

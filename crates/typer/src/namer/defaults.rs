@@ -3,9 +3,10 @@
 //! The result types of default getters, `m$default$N`: the type of `m`'s parameter `N` (dotty's
 //! `defaultParamType` in `Namer.inferredResultType`).
 
+use crate::tpd::TNodeId;
 use crate::typer::Typer;
 use names::{name_kinds, nme};
-use syntax::ast::flags as f;
+use syntax::ast::{Span, flags as f};
 use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
@@ -73,6 +74,22 @@ impl Typer<'_> {
                 self.u.intern_type(Type::Annotated(d, annot))
             }
             None => d,
+        }
+    }
+
+    /// Positions the `@uncheckedVariance` of type tree `tpt`, of the result type of default getter
+    /// `getter` of this unit or of a value lifted from a call of it, at the point of the getter's
+    /// definition (dotty's `Annotation(UncheckedVarianceAnnot, sym.span)` in
+    /// `Namer.inferredResultType`, the annotation of the getter's type wherever it is used).
+    pub fn place_default_getter_annotation(&mut self, getter: SymbolId, tpt: TNodeId) {
+        let Type::Annotated(_, annot) = *self.u.ty(self.tpd.tpe(tpt)) else { return };
+        let Some(&def) = self.syms.def_trees.get(&getter) else { return };
+        let span = self.ast.span(def);
+        if span.exists()
+            && self.u.symbol(getter).name.contains(name_kinds::DEFAULT_GETTER)
+            && self.u.is_class_named(annot, crate::defn::UNCHECKED_VARIANCE)
+        {
+            self.tpd.set_annotation_span(tpt, Span::at(span.point()));
         }
     }
 

@@ -14,7 +14,8 @@ const MAX_ALIASES: u32 = 64;
 
 impl Universe {
     /// The parent types of class `c`, in declaration order; `BoxedUnit`'s without
-    /// `java.io.Serializable` (dotty's `adjustForBoxedUnit`).
+    /// `java.io.Serializable` (dotty's `adjustForBoxedUnit`), a library JDK class's as its
+    /// class file gives them if they differ (`adjust_for_jdk`).
     pub fn parents(&mut self, c: SymbolId) -> Vec<TypeId> {
         if let Some(p) = self.parents.get(&c) {
             return p.clone();
@@ -25,6 +26,7 @@ impl Universe {
         };
         self.adjust_for_boxed_unit(c, &mut parents);
         self.adjust_for_native_runtime(&mut parents);
+        self.adjust_for_jdk(c, &mut parents);
         self.parents.insert(c, parents.clone());
         parents
     }
@@ -111,8 +113,8 @@ impl Universe {
         c == base || self.linearized(c).contains(&base)
     }
 
-    /// The members of class `c` named `name` that `keep` accepts: those of the first class in
-    /// its linearization that declares any, private ones of base classes left out.
+    /// The members of class `c` named `name` that `keep` accepts: those of the first class in its
+    /// linearization, `c` even while it is computed, that declares any, private inherited ones out.
     pub fn member_where(
         &mut self,
         c: SymbolId,
@@ -121,7 +123,7 @@ impl Universe {
     ) -> Vec<SymbolId> {
         let name = name.id(self);
         let mut i = 0;
-        while let Some(&base) = self.linearized(c).get(i) {
+        while let Some(base) = if i == 0 { Some(c) } else { self.linearized(c).get(i).copied() } {
             i += 1;
             let found: Vec<SymbolId> = self
                 .decl(base, name)

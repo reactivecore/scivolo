@@ -153,7 +153,7 @@ python3 -m http.server -d tmp/web-dist 8000  # then open http://localhost:8000
 
 ## sbt
 
-The sbt 1.x plugin compiles the main and test sources of a Scala 3.9 project with `scivolo-jvm`, or
+The sbt plugin (sbt 1.x and 2.x) compiles the main and test sources of a Scala 3.9 project with `scivolo-jvm`, or
 with `scivolo-js` where sbt-scalajs (1.22 or later) is enabled. Zinc compiles incrementally.
 
 The plugin is not on Maven Central: in a checkout of the release's tag, `just

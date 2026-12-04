@@ -43,13 +43,16 @@ fn typed_by(text: &str, units: Units) -> Option<Result<(), Fallback>> {
     Some(typed_unit(text, units)?.map(|_| ()))
 }
 
-/// Types `text` alone with `units` into its typed unit; none without the library.
+/// Types `text` alone with `units` and the options of its `//> using options` lines into its
+/// typed unit; none without the library.
 fn typed_unit(text: &str, mut units: Units) -> Option<Result<typer::Typed, Fallback>> {
     let mut u = universe()?;
     let u = &mut u;
     let source = SourceFile::new("main.scala", text);
     let mut names = Names::default();
-    let mut p = Parser::new(&source, &mut names, Config::from_options(&[]));
+    let directives = text.lines().filter_map(|l| l.strip_prefix("//> using options "));
+    let options: Vec<&str> = directives.flat_map(str::split_whitespace).collect();
+    let mut p = Parser::new(&source, &mut names, Config::from_options(&options));
     let root = p.parse();
     let cfg = p.s.cfg;
     let root = Desugar::new(&mut p.ast, p.s.names, &mut p.s.diags, &mut p.fresh, &source, cfg).unit(root);
@@ -527,7 +530,8 @@ class D extends C { def v(i: Array[Int]) = () }\n",
             ),
             ("trait S { def equals[T >: Boolean <: Boolean](obj: Any): T }\n", defined),
             (
-                "import scala.annotation.unroll
+                "//> using options -experimental
+import scala.annotation.unroll
 class Foo {
   final def foo(x: Int, @unroll y: Int = 0) = x + y
   def foo(x: Int) = -1
@@ -542,7 +546,8 @@ class D extends C { override def v(i: Int*) = (); def v(i: Array[String]) = () }
             "class A { override def toString = \"a\"; override def hashCode = 1; override def equals(o: Any) = false }
 trait B { override def toString: String = \"b\"; def getClass(x: Int): Int = x }
 class C extends B { override def toString(): String = \"c\" }\n",
-            "import scala.annotation.unroll
+            "//> using options -experimental
+import scala.annotation.unroll
 class Foo { final def foo(x: Int, @unroll y: Int = 0) = x + y; def foo(x: String) = -1 }\n",
         ],
     );
@@ -3542,4 +3547,300 @@ fn main_proxies_named_like_an_object_without_companion_class_are_errors() {
         )],
         &["object bar {\n  @main def foo(x: Int) = ()\n}\n"],
     );
+}
+
+#[test]
+fn uses_of_experimental_definitions_outside_experimental_scopes_are_errors() {
+    let lib = "import scala.annotation.experimental\n@experimental def foo: Int = 1\n";
+    let exp_class = "import scala.annotation.experimental\n@experimental case class A(i: Int)\n";
+    let rejected = [
+        (format!("{lib}def bar: Int = foo\n"), "method foo is marked @experimental"),
+        (format!("{lib}class C:\n  def bar =\n    def g = foo\n    g\n"), "Experimental definition may only"),
+        (format!("{exp_class}def f = A(1)\n"), "is marked @experimental"),
+        (format!("{exp_class}def f(a: A) = 1\n"), "class A is marked @experimental"),
+        (
+            "import scala.annotation.experimental\n@experimental(\"soon\") class B\ndef f = new B\n"
+                .to_owned(),
+            "class B is marked @experimental: soon",
+        ),
+        (
+            "def f =\n  import scala.language.experimental.namedTypeArguments\n  1\n".to_owned(),
+            "Experimental feature local import may only be used under experimental mode",
+        ),
+    ];
+    let accepted = [
+        format!("{lib}@experimental def bar: Int = foo\n"),
+        format!("{lib}@experimental class C:\n  def bar =\n    def g = foo\n    g\n"),
+        format!("{lib}@experimental object O:\n  def bar = foo\n"),
+        format!("{exp_class}@experimental def f(a: A) = A(1)\n"),
+        format!("//> using options -experimental\n{lib}def bar: Int = foo\n"),
+        "import language.experimental.captureChecking\nclass C:\n  final class W(p: Int => Boolean) uses C.this:\n    \
+         def g = p(1)\n"
+            .to_owned(),
+        "def f =\n  import scala.language.experimental.macros\n  1\n".to_owned(),
+    ];
+    let rejected: Vec<(&str, &str)> = rejected.iter().map(|(p, e)| (p.as_str(), *e)).collect();
+    check(&rejected, &accepted.iter().map(String::as_str).collect::<Vec<_>>());
+}
+
+#[test]
+fn uses_of_preview_definitions_without_the_preview_option_are_errors() {
+    let lib = "package scala\nimport scala.annotation.internal.preview\n@preview(\"soon\") def f1() = 1\n";
+    let program = format!("{lib}def g() = f1()\n");
+    check(&[(program.as_str(), "method f1 is marked @preview: soon")], &[]);
+}
+
+#[test]
+fn experimental_language_imports_enable_only_the_statements_after_them() {
+    let lib = "import scala.annotation.experimental\n@experimental object E:\n  val x = 1\n";
+    let viral = "import scala.language.experimental.namedTypeArguments\n";
+    let rejected = [
+        format!("{lib}import E.x\n{viral}def f = x\n"),
+        format!(
+            "package a:\n  import scala.annotation.experimental\n  @experimental object E:\n    val x = 1\n\
+             package b:\n  import a.E.x\n  def f = x\npackage c:\n  {viral}"
+        ),
+    ];
+    let rejected: Vec<(&str, &str)> = rejected.iter().map(|p| (p.as_str(), "object E is marked")).collect();
+    let accepted = [
+        format!("{lib}{viral}import E.x\nexport E.x as y\ndef f = x + y\n"),
+        format!("{lib}export E.x as y\n{viral}"),
+    ];
+    check(&rejected, &accepted.iter().map(String::as_str).collect::<Vec<_>>());
+}
+
+#[test]
+fn uses_after_a_local_experimental_import_are_not_errors() {
+    let program = "import scala.annotation.experimental\nclass Lib:\n  @experimental def e: Int = 1\ndef g =\n  \
+                   import scala.language.experimental.namedTypeArguments\n  Lib().e\n";
+    if universe().is_none() {
+        return;
+    }
+    let errors = outcome(program).expect_err(program);
+    assert!(errors.contains("feature local import") && !errors.contains("is marked"), "{errors}");
+}
+
+#[test]
+fn main_proxies_of_experimental_main_methods_are_experimental() {
+    check(&[], &["@main @scala.annotation.experimental def run(): Unit = println(1)\n"]);
+}
+
+#[test]
+fn default_getters_of_an_overloaded_experimental_method_are_experimental() {
+    let program = "import scala.annotation.experimental\n@experimental object Exp:\n  val one = 1\nclass C:\n  \
+                   @experimental def f(x: Int = Exp.one): Int = x\n  def f(s: String): Int = 0\n";
+    check(&[], &[program]);
+}
+
+#[test]
+fn a_block_local_value_bounding_a_singleton_bounded_type_argument_is_avoided_into_an_e057_error() {
+    let program = |class: &str| {
+        format!(
+            "class Inv[A <: Singleton](x: A)
+object Inv {{ def empty[A <: Singleton]: Inv[A] = new Inv(???) }}
+class Inv2[A](x: A)
+object Inv2 {{ def empty[A]: Inv2[A] = new Inv2(???) }}
+object Test {{
+  def inv(cond: Boolean) =
+    if (cond)
+      val x: Int = 1
+      new {class}(x)
+    else
+      {class}.empty
+}}\n"
+        )
+    };
+    check(
+        &[(&program("Inv"), "Type argument Int does not conform to upper bound Singleton")],
+        &[&program("Inv2")],
+    );
+}
+
+/// The lines, codes and messages of the warnings of typing `text` alone; none without the library.
+fn warnings(text: &str) -> Option<Vec<(usize, u16, String)>> {
+    let Ok(typed) = typed_unit(text, Units::errors_first())? else { panic!("{text} not typed") };
+    let line = |d: &syntax::diag::Diagnostic| text[..d.start as usize].matches('\n').count() + 1;
+    let warnings = typed.diags.items.iter().filter(|d| d.level == syntax::diag::Level::Warning);
+    Some(warnings.map(|d| (line(d), d.id.map_or(0, |id| id.code), d.message.clone())).collect())
+}
+
+/// Cases naming another object or enum case than a selector of its singleton type are E030
+/// warnings, a case before a reachable one included; a wildcard after the selector's own case is
+/// E030 on an object, E121 on an enum case, whose class is nullable.
+#[test]
+fn cases_of_other_objects_and_enum_cases_are_unreachable() {
+    let unreachable = |l: usize| vec![(l, 30, "Unreachable case".to_owned())];
+    let only_null =
+        "Unreachable case except for null (if this is intentional, consider writing case null => instead).";
+    let cases = [
+        ("enum E { case A, B }\ndef f = E.A match\n  case E.A => 1\n  case E.B => 2\n", unreachable(4)),
+        ("object O\nobject P\ndef g = O match\n  case P => 1\n  case O => 2\n", unreachable(4)),
+        ("enum E { case A, B }\ndef k = E.B match\n  case _: E => 1\n  case E.B => 2\n", unreachable(4)),
+        ("enum E { case A, B }\ndef h(e: E) = e match\n  case E.A => 1\n  case E.B => 2\n", vec![]),
+        ("object O\ndef m = O match\n  case O => 1\n  case _ => 2\n", unreachable(4)),
+        (
+            "enum E { case A, B }\ndef n = E.A match\n  case E.A => 1\n  case _ => 2\n",
+            vec![(4, 121, only_null.to_owned())],
+        ),
+    ];
+    for (text, expected) in cases {
+        let Some(got) = warnings(text) else { return };
+        assert_eq!(got, expected, "{text}");
+    }
+}
+
+/// Overriding a `val` parameter of a library class is a warning, an error under `-source future`;
+/// a parameter forwarded to it is neither, one without `override` is not supported.
+#[test]
+fn overrides_of_val_parameters_of_library_classes() {
+    let nlrc = "scala.runtime.NonLocalReturnControl[Int]";
+    let overriding = format!("class N extends {nlrc}(new Object, 1):\n  override val value = 2\n");
+    let forwarding = format!("class K(override val key: AnyRef) extends {nlrc}(key, 1)\n");
+    let unmarked = format!("class U extends {nlrc}(new Object, 1):\n  val value = 2\n");
+    let future = "import scala.language.future\n";
+    let message = "cannot override val parameter value value in class NonLocalReturnControl";
+    let rejected =
+        [(&*format!("{future}{overriding}"), message), (&*unmarked, "override without override modifier")];
+    check(&rejected, &[&format!("{future}{forwarding}")]);
+    let Some(got) = warnings(&overriding) else { return };
+    assert_eq!(got, [(2, 0, message.to_owned())]);
+}
+
+#[test]
+fn of_several_failing_candidates_the_largest_tree_is_found() {
+    let defs = "trait Bar\ntrait Value\ntrait Sc[T]\ncase class U(s: String)\n";
+    let head = "No given instance of type Sc[U] was found for parameter x of method summon in object Predef.\n\
+                I found:\n\n    ";
+    let poly = format!(
+        "{defs}object Sc {{\n  given un[S](using Bar): Sc[S] = ???\n  given va[T <: Value]: Sc[T] = ???\n}}\n\
+         object M {{ val m = summon[Sc[U]] }}\n"
+    );
+    let mono = format!(
+        "{defs}object Sc {{\n  given un(using Bar): Sc[U] = ???\n  given va[T <: Value]: Sc[T] = ???\n}}\n\
+         object M {{ val m = summon[Sc[U]] }}\n"
+    );
+    let poly_msg = format!(
+        "{head}Sc.un[U](/* missing */summon[Bar])\n\nBut no implicit values were found that match type Bar."
+    );
+    let mono_msg = format!("{head}Sc.va[T]\n\nBut given instance va in object Sc does not match type Sc[U].");
+    check(&[(&poly, &poly_msg), (&mono, &mono_msg)], &[]);
+}
+
+#[test]
+fn a_later_implicit_parameter_of_a_named_type_is_not_shown_as_a_dummy() {
+    let defs = "trait Bar\ntrait Baz\ntrait Sc[T]\ncase class U(s: String)\n";
+    let sole = format!(
+        "{defs}object Sc {{\n  given b[T](using Baz, Bar): Sc[T] = ???\n}}\nobject M {{ val m = summon[Sc[U]] }}\n"
+    );
+    let several = format!(
+        "{defs}object Sc {{\n  given a(using Bar): Sc[U] = ???\n  given b[T](using Baz, Bar): Sc[T] = ???\n}}\n\
+         object M {{ val m = summon[Sc[U]] }}\n"
+    );
+    let applied = format!(
+        "{defs}object Sc {{\n  given b[T](using Baz, List[T]): Sc[T] = ???\n}}\nobject M {{ val m = summon[Sc[U]] }}\n"
+    );
+    let applied_msg =
+        "Sc.b[U](/* missing */summon[Baz], ???)\n\nBut no implicit values were found that match type Baz.";
+    check(&[(&sole, "unsupported"), (&several, "unsupported"), (&applied, applied_msg)], &[]);
+}
+
+#[test]
+fn equally_large_failures_are_found_in_declaration_order_of_up_to_four_implicit_names() {
+    let defs = "trait Bar\ntrait Baz\ntrait Sc[T]\ncase class U(s: String)\n";
+    let givens = "  given zeta(using Bar): Sc[U] = ???\n  given alpha(using Baz): Sc[U] = ???\n";
+    let four = format!("{defs}object Sc {{\n{givens}}}\nobject M {{ val m = summon[Sc[U]] }}\n");
+    let others = "  given i1: Sc[Int] = ???\n  given i2: Sc[Long] = ???\n  given i3: Sc[Short] = ???\n";
+    let more = format!("{defs}object Sc {{\n{others}{givens}}}\nobject M {{ val m = summon[Sc[U]] }}\n");
+    let zeta = "Sc.zeta(/* missing */summon[Bar])\n\nBut no implicit values were found that match type Bar.";
+    check(&[(&four, zeta), (&more, "unsupported")], &[]);
+}
+
+#[test]
+fn missing_members_named_with_dollars() {
+    let o = "object O { object Inner; val a = 1 }\nobject T:\n";
+    check(
+        &[
+            (&format!("{o}  O.`a$b`\n"), "value a$b is not a member of object O"),
+            (&format!("{o}  O.`a$`\n"), "unsupported member not found"),
+            (&format!("{o}  O.`Inner$`\n"), "unsupported member not found"),
+        ],
+        &[],
+    );
+}
+
+#[test]
+fn level_zero_terms_and_this_in_quotes_are_errors() {
+    let this = "access to Bar.this from wrong staging level:\n - the definition is at level 0,";
+    let param = "access to parameter x from wrong staging level";
+    let class = |body: &str| {
+        format!(
+            "import scala.quoted.*\nclass Bar:\n  def local = ()\n  def m(using Quotes): Expr[Unit] = {body}\n"
+        )
+    };
+    let (local, this_local) = (class("'{ local }"), class("'{ this.local }"));
+    let param_text = "import scala.quoted.*\nobject O:\n  def f(x: Int)(using Quotes): Expr[Int] = '{ x }\n";
+    let accepted = "import scala.quoted.*
+object O:
+  def nested(using Quotes): Expr[Int] = '{ val z = 1; ${ Expr(1) } + z }
+  def inner(using Quotes): Expr[Int] = '{ val z = 1; ${ '{ z + 1 } } }
+  def lambda(using Quotes): Expr[Int => Int] = '{ (a: Int) => a + 1 }
+  def cls(using Quotes): Expr[Int] = '{ class A { def p = q; def q = 1 }; new A().p }
+  def fwd(using Quotes): Expr[Int] = '{ def f: Int = g; def g = 1; f }
+  def spliced(x: Int)(using Quotes): Expr[Int] = '{ ${ Expr(x) } + 1 }
+  def tagged[T](x: Expr[T])(using t: Type[T], q: Quotes): Expr[Option[T]] = '{ Some($x): Option[t.Underlying] }
+  def imported(using Quotes): Expr[Int] = '{ import scala.math.max; max(1, 2) }
+";
+    let nested = "import scala.quoted.*\nobject Q { def f(using Quotes): Expr[Expr[Int]] = '{ '{ 1 } } }\n";
+    let outer_quotes = "access to parameter x$1 from wrong staging level:\n - the definition is at level 0,\n - but the access is at level 1.\n\nHint: Nested quote needs a local context defined at level 1.";
+    check(&[(&local, this), (&this_local, this), (param_text, param), (nested, outer_quotes)], &[accepted]);
+}
+
+/// Under `-Wnonunit-statement`, an unused value of a type defined in a package is an E176 warning
+/// that shows the type by its full name, an alias of a package object included; the warning about
+/// an infix call of a method not declared `infix` hides it.
+#[test]
+fn unused_values_of_package_types_are_warnings() {
+    let lib = "//> using options -Wnonunit-statement\npackage lib:\n  class Assertion\n  \
+        type Alias = Assertion\n  extension (x: Int) def shouldBe(y: Int): Alias = Assertion()\n";
+    let infix =
+        format!("{lib}object M:\n  import lib.shouldBe\n  def main(): Unit =\n    1 shouldBe 1\n    ()\n");
+    let Some(typed) = typed_unit(&infix, Units::errors_first()) else { return };
+    let Ok(typed) = typed else { panic!("{infix} not typed") };
+    let shown: Vec<&str> = typed.diags.unique().iter().map(|d| d.message.as_str()).collect();
+    assert!(matches!(shown[..], [m] if m.starts_with("Alphanumeric method shouldBe")), "{shown:?}");
+
+    let lib = "//> using options -Wnonunit-statement\npackage p:\n  class C\n  type A = C\n  \
+        def mk(): C = C()\n  def mkA(): A = C()\n  object O:\n    type B = C\n    \
+        def mkB(): B = C()\n    def mkL(): List[A] = Nil\n";
+    let main =
+        "object M:\n  def main(): Unit =\n    p.mk()\n    p.mkA()\n    p.O.mkB()\n    p.O.mkL()\n    ()\n";
+    let Some(got) = warnings(&format!("{lib}{main}")) else { return };
+    let unused = |l: usize, t: &str| (l, 176, format!("unused value of type {t}"));
+    let expected = [unused(13, "p.C"), unused(14, "p.A"), unused(15, "p.O.B"), unused(16, "List[p.A]")];
+    assert_eq!(got, expected);
+
+    let lib = "//> using options -Wnonunit-statement\npackage p:\n  class C\n  def mk: C = C()\n  \
+        object O:\n    def mkL: List[C] = Nil\n";
+    let main = "class K:\n  def k: Int = 1\n  def run(): Unit =\n    k\n    def loc: C = C()\n    loc\n    \
+        p.mk\n    p.O.mkL\n    ()\nclass C\n";
+    let Some(got) = warnings(&format!("{lib}{main}")) else { return };
+    let expected = [
+        unused(10, "(K.this.k : => Int)"),
+        unused(12, "(loc : => C)"),
+        unused(13, "(p.mk : => p.C)"),
+        unused(14, "(p.O.mkL : => List[p.C])"),
+    ];
+    assert_eq!(got, expected);
+
+    let opts = "//> using options -Wnonunit-statement\n";
+    let library = format!(
+        "{opts}object M:\n  def main(): Unit =\n    val v = List(1).view\n    v.force\n    \
+         identity(scala.util.Try(1))\n    ()\n"
+    );
+    let Some(got) = warnings(&library) else { return };
+    let expected =
+        [unused(5, "(v.force : => scala.collection.IndexedSeq[Int])"), unused(6, "scala.util.Try[Int]")];
+    assert_eq!(got, expected);
+    let unstable = format!("{opts}object M:\n  def main(): Unit =\n    List(1).headOption\n    ()\n");
+    check(&[(&unstable, "an unused value of this type")], &[]);
 }

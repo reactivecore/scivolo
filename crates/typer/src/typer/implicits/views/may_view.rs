@@ -28,7 +28,8 @@ impl Typer<'_> {
 
     /// Tells whether an implicit of `ctx` or of the implicit scope of `site`, or an extension
     /// method of an object of that scope, may give class `q` of type `site` member `name` (dotty's
-    /// `tryExtensionOrConversion` once the extension methods visible by name failed).
+    /// `tryExtensionOrConversion` once the extension methods visible by name failed); an
+    /// inaccessible implicit left out, as javalib's `_string2string` from user code.
     pub fn may_view_member(&mut self, q: SymbolId, site: TypeId, name: &str, ctx: Ctx) -> bool {
         let (Ok(visible), Ok(scope)) =
             (self.contextual_implicits(ctx, &mut |_, _| true), ImplicitScope::of(self, site))
@@ -39,9 +40,11 @@ impl Typer<'_> {
             let class = self.u.module_class(c.sym).unwrap_or(c.sym);
             !self.class_members(class, name).is_empty()
         });
-        let candidates: Vec<SymbolId> =
-            visible.into_iter().flatten().chain(scope.implicits).map(|c| c.sym).collect();
-        named || candidates.into_iter().any(|c| self.may_view(c, q, Goal::Member(name)))
+        let mut candidates = visible.into_iter().flatten().chain(scope.implicits);
+        named
+            || candidates.any(|c| {
+                self.is_accessible_from(c.sym, c.prefix, ctx) && self.may_view(c.sym, q, Goal::Member(name))
+            })
     }
 
     /// Tells whether member `m` of an object is an extension method named as `goal`'s member, or

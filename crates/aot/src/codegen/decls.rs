@@ -84,7 +84,7 @@ impl Decls {
         })
     }
 
-    /// Function `g`, reached for compilation, or the C function an extern `g` names.
+    /// Function `g`, reached for compilation, or the C function (or continuations' stub) of extern `g`.
     pub fn func(&mut self, module: &mut ObjectModule, reach: &mut Reach, g: GlobalId) -> R<FuncId> {
         if let Some(&id) = self.funcs.get(&g) {
             return Ok(id);
@@ -96,7 +96,10 @@ impl Decls {
         };
         if let (DefnKind::Declare { ty } | DefnKind::Define { ty, .. }, Some(name)) = (&defn.kind, c_name) {
             let sig = self.signature(&reach.world.pool, *ty)?;
-            let id = module.declare_function(&name, Linkage::Import, &sig).map_err(|e| e.to_string())?;
+            let id = match name.starts_with(super::stubs::CONTINUATIONS) {
+                true => self.unsupported(module, &name, sig, "continuations")?,
+                false => module.declare_function(&name, Linkage::Import, &sig).map_err(|e| e.to_string())?,
+            };
             self.funcs.insert(g, id);
             return Ok(id);
         }

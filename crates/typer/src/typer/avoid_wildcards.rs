@@ -57,7 +57,7 @@ impl TypeOps<'_> {
     }
 
     /// Whether `t` mentions a wildcard.
-    fn has_wildcard(&mut self, t: TypeId) -> bool {
+    pub fn has_wildcard(&mut self, t: TypeId) -> bool {
         has_part(self.u, t, |u, part| matches!(u.ty(part), Type::Wildcard(_)))
     }
 }

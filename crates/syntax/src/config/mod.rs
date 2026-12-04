@@ -127,6 +127,8 @@ pub struct Config {
     pub zinc: bool,
     /// How many inline calls may expand one inside another (`-Xmax-inlines`).
     pub max_inlines: u32,
+    /// `-Xcheck-macros`: the trees macros build are checked as dotty's `QuotesImpl` checks them.
+    pub check_macros: bool,
 }
 
 /// The default of `-Xmax-inlines`.
@@ -151,6 +153,7 @@ impl Default for Config {
             rewrite: false,
             zinc: false,
             max_inlines: MAX_INLINES,
+            check_macros: false,
         }
     }
 }

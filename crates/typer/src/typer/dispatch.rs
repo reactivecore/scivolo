@@ -36,6 +36,9 @@ impl Typer<'_> {
                 if self.ast.attrs(id).contains(Attrs::TRAILING_FOR_MAP) {
                     self.tpd.mark_trailing_map(apply);
                 }
+                if self.ast.attrs(id).contains(Attrs::TUPLING_FOR_MAP) {
+                    self.mark_tupling_map(apply);
+                }
                 apply
             }
             Tree::Tuple { trees } => self.typed_tuple_xxl(id, trees, pt, ctx),

@@ -31,6 +31,14 @@ pub struct RefusalMark {
     checked_first: Option<usize>,
 }
 
+impl RefusalMark {
+    /// Tells whether `self` is `earlier` or differs only by a refusal of `TRIAL_FAILURES`.
+    pub fn fails_only_since(&self, earlier: &RefusalMark) -> bool {
+        let failure = self.recorded.as_ref().is_some_and(|(_, what)| TRIAL_FAILURES.contains(&what.as_str()));
+        self == earlier || failure && self.checked_first == earlier.checked_first
+    }
+}
+
 impl Typer<'_> {
     /// Records the refusal so far and the first refusal of the code of `typeChecks`.
     pub fn refusal_mark(&self) -> RefusalMark {

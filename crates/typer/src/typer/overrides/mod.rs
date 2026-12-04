@@ -28,7 +28,7 @@ mod val_params;
 use super::Typer;
 use syntax::ast::Span;
 use tasty::tags::{ABSTRACT, TRAIT};
-use tasty::{SymbolId, TypeId, Universe};
+use tasty::{Kind, SymbolId, TypeId, Universe};
 
 /// The annotation that marks a member as overriding as `override` does.
 const UNCHECKED_OVERRIDE: &str = "scala.annotation.unchecked.uncheckedOverride";
@@ -164,15 +164,22 @@ pub fn is_erroneous(t: &mut Typer<'_>, sym: SymbolId) -> bool {
     t.type_parts(info).into_iter().any(|p| *t.u.ty(p) == tasty::Type::Error)
 }
 
-/// The term members of class `c` named `name` that a subclass can override, those of a JDK class
-/// of the library as its class file declares them.
+/// The term members of class `c` named `name` that a subclass can override, the `val` parameters
+/// of a library class included, those of a JDK class of the library as its class file declares
+/// them.
 fn overridable(u: &mut Universe, c: SymbolId, name: &str) -> Vec<SymbolId> {
     let decls = u.jdk_viewed_decls(c);
     let keep = |&&d: &&SymbolId| {
         let s = u.symbol(d);
-        s.name == name && s.is_term_member() && !s.is_private()
+        s.name == name && (s.is_term_member() || is_library_class_param(u, d)) && !s.is_private()
     };
     decls.iter().filter(keep).copied().collect()
+}
+
+/// Determines whether `m` is the parameter of a library class, a field.
+pub fn is_library_class_param(u: &Universe, m: SymbolId) -> bool {
+    let s = u.symbol(m);
+    s.tree.is_some() && s.kind == Kind::Param && s.owner.is_some_and(|o| u.is_class(o))
 }
 
 /// Whether `cls` or one of its declarations has a macro annotation.

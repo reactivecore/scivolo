@@ -37,6 +37,9 @@ impl Typer<'_> {
         if !outside.is_empty() {
             self.record_out_of_bounds(applied, &args, &spans, outside);
         }
+        if fresh {
+            self.record_inferred_type_args(applied, f, args);
+        }
         Ok(applied)
     }
 

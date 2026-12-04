@@ -7,6 +7,8 @@ mod this_type_results;
 
 use super::Typer;
 use super::java_classes::is_java_member;
+use super::shown_types::MAX_ONE_LINE;
+use super::stability::is_stable_path;
 use crate::tpd::{TNodeId, Tpd, Tree as T};
 use names::nme;
 use syntax::config::Lints;
@@ -45,15 +47,44 @@ impl Typer<'_> {
         };
         let tpe = self.tpd.tpe(at);
         let span = self.tpd.span(t);
-        let method_ref = self.term_symbol(tpe).is_some_and(|s| self.u.symbol(s).kind == Kind::Def);
-        let Some(shown) = self.found_text(tpe).filter(|_| !method_ref) else {
+        let method = self.term_symbol(tpe).filter(|&s| self.u.symbol(s).kind == Kind::Def);
+        let shown = match method {
+            Some(m) => self.method_ref_text(tpe, m),
+            None => self.found_message_text(tpe),
+        };
+        let Some(shown) = shown else {
             self.unsupported_at(span, "an unused value of this type under -Wnonunit-statement");
             return true;
         };
         let text = format!("unused value of type {shown}");
         let id = MessageId { code: 176, kind: "Potential Issue", explained: false };
-        self.diags.warning(span.point(), Message { text, id: Some(id) });
+        self.diags.warning_at(span.start(), span.end(), span.point(), Message { text, id: Some(id) });
         true
+    }
+
+    /// Reference `t` to parameterless method `m` through a stable prefix as dotty's message shows
+    /// it, `(p.mk : => p.C)`, if it fits on one line.
+    fn method_ref_text(&mut self, t: TypeId, m: SymbolId) -> Option<String> {
+        let info = self.u.info(m);
+        if matches!(self.u.ty(info), Type::Method { .. } | Type::Poly { .. }) {
+            return None;
+        }
+        let prefix = match *self.u.ty(t) {
+            Type::TermRef(p, _) | Type::Sym(Some(p), _) => Some(p),
+            _ => None,
+        };
+        if prefix.is_some_and(|p| !is_stable_path(self.u, p)) {
+            return None;
+        }
+        let widened = self.u.widen(t);
+        let result = match *self.u.ty(widened) {
+            Type::ByName(r) => r,
+            _ => widened,
+        };
+        let shown = self.u.show_message(t);
+        let path = shown.strip_suffix(".type")?;
+        let text = format!("({path} : => {})", self.message_text(result)?);
+        (text.len() <= MAX_ONE_LINE).then_some(text)
     }
 }
 

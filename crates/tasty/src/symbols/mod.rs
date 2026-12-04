@@ -195,6 +195,8 @@ pub struct Universe {
     annotation_defaults: SharedSet<SymbolId>,
     /// The library's classes the JDK's class files were asked for the members they lack.
     jdk_member_classes: SharedSet<SymbolId>,
+    /// The library's classes that take the parents of their JDK class files (`adjust_for_jdk`).
+    jdk_parented: SharedSet<SymbolId>,
     /// The library's classes without an object that the JDK's class files were asked for one.
     jdk_companion_classes: SharedSet<SymbolId>,
     /// The library's members of JDK classes checked against the JDK's class files.

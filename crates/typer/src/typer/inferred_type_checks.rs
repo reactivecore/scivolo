@@ -45,7 +45,7 @@ impl Typer<'_> {
 }
 
 /// Tells whether `t` refers to a parameter of a type lambda or polymorphic type.
-fn has_lambda_param(u: &mut Universe, t: TypeId) -> bool {
+pub fn has_lambda_param(u: &mut Universe, t: TypeId) -> bool {
     let mut found = false;
     u.map_type(t, &mut |u, part| {
         found |= matches!(u.ty(part), Type::Param(..) | Type::Local(..));

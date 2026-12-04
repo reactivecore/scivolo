@@ -68,6 +68,10 @@ impl Units {
             typer.check_poly_function_types(root);
             typer.check_legal_paths(root);
             typer.check_missing_types(root);
+            if !self.typer_only {
+                typer.check_cross_versions(root);
+            }
+            typer.check_stage_levels(root);
             self.note(&mut typer);
         }
         typer.report_post_typer_errors(typed_diags);
@@ -78,20 +82,8 @@ impl Units {
             typer.check_macro_annotated();
             typer.check_forward_refs(root);
         }
-        if std::mem::take(&mut typer.u.reductions_exhausted) {
-            typer.unsupported_at(Span::NONE, "match type reduction over the reduction budget");
-        }
-        if std::mem::take(&mut typer.u.aliases_exhausted) {
-            typer.unsupported_at(Span::NONE, tasty::ALIASES_TOO_DEEP);
-        }
-        if std::mem::take(&mut typer.u.subtypes_exhausted) {
-            typer.unsupported_at(Span::NONE, tasty::SUBTYPES_TOO_DEEP);
-        }
-        if typer.constraint.take_exhausted() {
-            typer.unsupported_at(Span::NONE, crate::constraint::CHECKS_TOO_DEEP);
-        }
-        if std::mem::take(&mut typer.u.erasure_exhausted) {
-            typer.unsupported_at(Span::NONE, tasty::ARRAY_OF_ITSELF);
+        for refusal in typer.take_exhausted_budgets(true) {
+            typer.unsupported_at(Span::NONE, refusal);
         }
         self.note(&mut typer);
         self.syms = std::mem::take(&mut typer.syms);

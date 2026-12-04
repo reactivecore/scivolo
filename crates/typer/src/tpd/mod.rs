@@ -4,12 +4,14 @@
 mod build;
 mod children;
 mod envelope;
+mod for_maps;
 mod format_views;
 mod info;
 pub mod print;
 mod slots;
 mod tagged;
 mod tree;
+mod type_trees;
 mod walk;
 
 pub use build::{Build, constant_of, constant_type_of};
@@ -42,6 +44,7 @@ pub struct Tpd {
     lists: Vec<TNodeId>,
     clauses: Vec<List>,
     trailing_maps: FxHashSet<TNodeId>,
+    tupling_maps: FxHashSet<TNodeId>,
     backquoted: FxHashSet<TNodeId>,
     synthetic_units: FxHashSet<TNodeId>,
     spliced_in_call: FxHashSet<TNodeId>,
@@ -61,6 +64,8 @@ pub struct Tpd {
     tpt_annotations: FxHashMap<TNodeId, TNodeId>,
     /// The type trees whose type is pickled anew, not shared.
     fresh_types: FxHashSet<TNodeId>,
+    /// The span of the annotation of each type tree whose annotated type has no annotation tree.
+    annotation_spans: FxHashMap<TNodeId, Span>,
     /// The type with capture-set annotations of each inferred type tree whose type lost them.
     captured_types: FxHashMap<TNodeId, TypeId>,
     /// The type with its packages as references through the path before them, as dotty's
@@ -146,20 +151,6 @@ impl Tpd {
         &self.clauses[c.range()]
     }
 
-    /// Marks `id`, the `map` call a `for` ends in, as one returning its generator's pattern or
-    /// `()` (dotty's `TrailingForMap`).
-    pub fn mark_trailing_map(&mut self, id: TNodeId) {
-        self.trailing_maps.insert(id);
-    }
-
-    pub fn unmark_trailing_map(&mut self, id: TNodeId) {
-        self.trailing_maps.remove(&id);
-    }
-
-    pub fn is_trailing_map(&self, id: TNodeId) -> bool {
-        self.trailing_maps.contains(&id)
-    }
-
     /// Marks `id`, a pattern identifier written in back-quotes (dotty's `Backquoted`).
     pub fn mark_backquoted(&mut self, id: TNodeId) {
         self.backquoted.insert(id);
@@ -198,11 +189,12 @@ impl Tpd {
         self.spliced_in_call.contains(&id)
     }
 
-    /// Gives `copy` the marks of tree `t`: trailing map, back-quoted, synthetic unit, spliced in
-    /// the call, and its path type if `copy` has `t`'s type.
+    /// Gives `copy` the marks of tree `t`: trailing or tupling map, back-quoted, synthetic unit,
+    /// spliced in the call, and its path type if `copy` has `t`'s type.
     pub fn copy_marks(&mut self, t: TNodeId, copy: TNodeId) {
         let marks = [
             &mut self.trailing_maps,
+            &mut self.tupling_maps,
             &mut self.backquoted,
             &mut self.synthetic_units,
             &mut self.spliced_in_call,
@@ -317,17 +309,6 @@ impl Tpd {
     /// The annotation tree of the type of type tree `tpt`, if an annotated expression gave it.
     pub fn tpt_annotation(&self, tpt: TNodeId) -> Option<TNodeId> {
         self.tpt_annotations.get(&tpt).copied()
-    }
-
-    /// Marks the type of type tree `id` as its own, pickled anew: in dotty's, a type no other
-    /// tree shares.
-    pub fn mark_fresh_type(&mut self, id: TNodeId) {
-        self.fresh_types.insert(id);
-    }
-
-    /// Whether type tree `id` has a type made for it alone.
-    pub fn has_fresh_type(&self, id: TNodeId) -> bool {
-        self.fresh_types.contains(&id)
     }
 
     /// Records `captured`, a type with capture-set annotations, as the type inferred type tree

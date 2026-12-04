@@ -40,7 +40,7 @@ pub fn run_together(linker: &Linker, mains: &[(String, String)]) -> Vec<String> 
         .map(|(name, main)| Source {
             name: name.clone(),
             files: sources(name).iter().map(|f| root().join(f)).collect(),
-            extra: Some(testprograms::program_run(name, &format!("{main}.main(Array())"))),
+            extra: Some(testprograms::program_run(name, &format!("{main}.main(Array())"), true)),
         })
         .collect();
     let (classes, mut missing) =

@@ -503,13 +503,15 @@ specialized classes. Results and differences of the bootstrap:
 - **`TrieMap` (case 1).** The bridge `FailedNode.string(int)` names its parameter `x$0` in
   `MethodParameters` and `LocalVariableTable`, dotty's run `lev`: ours reads the bridged Java method
   from the published class file, as dotty does when it compiles `FailedNode` against the jar.
-- **Upstream bugs (case 3):** `inlinemirrors` (9), `contextxxl` (18), `namedarrayspread` (25),
-  `extensiontupling` (36), `canequalgivens` (54).
+- **Upstream bugs (case 3):** `inlinemirrors` (9), `contextxxl` (18), `typechecksnotgiven` (21),
+  `namedarrayspread` (25), `extensiontupling` (36), `canequalgivens` (54).
 - **Open:** order of synthetic members (#605, #645); members, signatures and code (#607, #641).
 - **Open:** trait methods of classes in a package `java.*`, which the JVM does not load
   (`closuretypes`).
-- **Open:** the code of the library's `scala.quoted.FromExpr` and `ToExpr` differs in their pickled
-  quotes.
+- **Library quotes (case 1).** `jvm-lib-compile scalalib` lists 11 classes of `quoted/ToExpr.scala`
+  and `FromExpr.scala` as differing: only the sharing in their pickled quotes (`SHAREDtype` or a type
+  written again), which depends on what else is compiled in the run. dotty compiling each of the two
+  files alone against the library's jar writes the same 99 class files as we do.
 - **Open:** a macro runs in the VM on Scala Native's library, so an implementation that reads the
   platform (`System.getProperty`, `scala.util.Properties`, runtime class names) sees Scala Native's.
   The symbols and types it reflects on are the JVM's.
@@ -643,8 +645,8 @@ Differences:
   The trees read back are the same.
 - **TASTy term sharing (case 1).** dotty shares the parts of an inline body no parameter changes
   between its expansions (`SHAREDterm`); ours copies them.
-- **Open:** TASTy positions (#627); in javalib, `Pattern` (`PatternSyntaxException` of the JDK in
-  that build, of javalib in ours) and `ClassValue` (#628).
+- **Open:** in javalib, `Pattern` (`PatternSyntaxException` of the JDK in that build, of javalib
+  in ours) and `ClassValue` (#628).
 
 ### com-lihaoyi libraries
 

@@ -41,7 +41,9 @@ fn run(jar: &str, from_tasty: bool, open: &[(&str, &str)]) -> Result<(), String>
         let source = SourceFile::new(input.to_string_lossy(), text.as_str());
         let sources = vec![SourceFile::new(source.name.clone(), text.as_str())];
         let mut runner = VmMacros { vm: &mut vm, sources, settings: Default::default() };
-        let actual = dump_with(&mut u, &source, &[], (false, true), Some(&mut runner));
+        let directives = text.lines().filter_map(|l| l.strip_prefix("//> using options "));
+        let options: Vec<&str> = directives.flat_map(str::split_whitespace).collect();
+        let actual = dump_with(&mut u, &source, &options, (false, true), Some(&mut runner));
         let name = input.file_stem().unwrap_or_default().to_string_lossy().into_owned();
         let failure = difference(&actual, &expected);
         match (open.iter().find(|(n, _)| *n == name), failure) {

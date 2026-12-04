@@ -83,6 +83,10 @@ impl Printer<'_> {
         if let Some(p) = prefix.filter(|&p| matches!(self.u.ty(p), Type::Applied(..))) {
             return format!("{}#{}", self.text(p, super::DOT), simple(name));
         }
+        if s == Some(self.u.defn().from_java_object) {
+            let object = self.u.defn().object;
+            return self.named(None, Some(object), "Object");
+        }
         if let Some(s) = s {
             let sym = self.u.symbol(s);
             if sym.kind == Kind::TypeParam || self.bare.contains(&s) {
@@ -120,8 +124,13 @@ impl Printer<'_> {
             Type::Package(s) => self.symbol_path(None, s),
             Type::PackageName(n) => self.package(self.u.name(n)),
             Type::TermRef(pp, n) => {
-                let path = self.path(pp);
-                select(path, self.u.name(n))
+                match self.u.resolve_ref(p).filter(|&s| self.u.symbol(s).kind == Kind::Package) {
+                    Some(s) => self.package(&self.u.full_name(s)),
+                    None => {
+                        let path = self.path(pp);
+                        select(path, self.u.name(n))
+                    }
+                }
             }
             Type::Sym(pp, s) => self.symbol_path(pp, s),
             Type::This(c) => match self.u.class_symbol(c) {

@@ -99,8 +99,12 @@ impl Universe {
 
     /// Determines the declarations of class `c` as looking each up by name gives them: those of
     /// its JDK class file in place of the library's the JDK lacks (`Annotation.annotationType`,
-    /// javalib's of another type).
+    /// javalib's of another type); all of the JDK's entered if `c` takes the class file's parents
+    /// (`Enum.describeConstable` of the JDK's `Constable`).
     pub fn jdk_viewed_decls(&mut self, c: SymbolId) -> Vec<SymbolId> {
+        if self.is_jdk_parented(c) {
+            self.enter_jdk_members(c);
+        }
         if self.jdk_class_of(c).is_some() {
             let decls = self.symbol(c).decls.iter();
             let names: Vec<String> = decls.map(|&d| self.symbol(d).name.clone()).collect();
@@ -133,21 +137,6 @@ impl Universe {
         self.jdk_viewed_decls(c);
         self.enter_jdk_members(c);
         true
-    }
-
-    /// Determines whether the JDK class file of library class `c` derives from that of library
-    /// class `base`, as `AbstractStringBuilder`'s from `CharSequence`'s, which javalib's does not.
-    pub fn jdk_derives_from(&mut self, c: SymbolId, base: SymbolId) -> bool {
-        let (Some(info), Some(base)) = (self.jdk_class_of(c), self.jdk_class_of(base)) else { return false };
-        let mut todo = vec![info];
-        while let Some(info) = todo.pop() {
-            if info.name == base.name {
-                return true;
-            }
-            let parents = info.superclass.iter().chain(&info.interfaces);
-            todo.extend(parents.filter_map(|p| self.jdk_class(p)));
-        }
-        false
     }
 
     /// Reads the type of member `m` of a `java.*` or `javax.*` class of the library from that

@@ -37,18 +37,8 @@ impl Units {
         let refusals = typer.with_inlining(false, |i| i.run_all(root));
         self.refused.extend(refusals);
         self.refused.extend(typer.take_refusals());
-        if std::mem::take(&mut typer.u.reductions_exhausted) {
-            self.refused.push((Span::NONE, "match type reduction over the reduction budget".into()));
-        }
-        if std::mem::take(&mut typer.u.aliases_exhausted) {
-            self.refused.push((Span::NONE, tasty::ALIASES_TOO_DEEP.into()));
-        }
-        if std::mem::take(&mut typer.u.subtypes_exhausted) {
-            self.refused.push((Span::NONE, tasty::SUBTYPES_TOO_DEEP.into()));
-        }
-        if std::mem::take(&mut typer.u.erasure_exhausted) {
-            self.refused.push((Span::NONE, tasty::ARRAY_OF_ITSELF.into()));
-        }
+        let exhausted = typer.take_exhausted_budgets(false);
+        self.refused.extend(exhausted.into_iter().map(|refusal| (Span::NONE, refusal.to_owned())));
 
         self.syms = std::mem::take(&mut typer.syms);
         self.syms.end_unit(typer.u);

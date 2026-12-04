@@ -26,7 +26,8 @@ impl Typer<'_> {
         if let Pt::Type(p) = pt
             && let Some(n) = self.function_arity_below(p)
         {
-            return Some(if !self.is_fully_defined(p) && self.is_fully_defined(info) { 0 } else { n });
+            let defined = self.is_fully_defined(p) && !self.types().has_wildcard(p);
+            return Some(if !defined && self.is_fully_defined(info) { 0 } else { n });
         }
         let n = params.len();
         let varargs = params.last().is_some_and(|&p| self.repeated_elem(p).is_some());
