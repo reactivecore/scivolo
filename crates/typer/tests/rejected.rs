@@ -3543,3 +3543,40 @@ fn main_proxies_named_like_an_object_without_companion_class_are_errors() {
         &["object bar {\n  @main def foo(x: Int) = ()\n}\n"],
     );
 }
+
+#[test]
+fn uses_of_experimental_definitions_outside_experimental_scopes_are_errors() {
+    let lib = "import scala.annotation.experimental\n@experimental def foo: Int = 1\n";
+    let exp_class = "import scala.annotation.experimental\n@experimental case class A(i: Int)\n";
+    let rejected = [
+        (format!("{lib}def bar: Int = foo\n"), "method foo is marked @experimental"),
+        (format!("{lib}class C:\n  def bar =\n    def g = foo\n    g\n"), "Experimental definition may only"),
+        (format!("{exp_class}def f = A(1)\n"), "is marked @experimental"),
+        (format!("{exp_class}def f(a: A) = 1\n"), "class A is marked @experimental"),
+        (
+            "import scala.annotation.experimental\n@experimental(\"soon\") class B\ndef f = new B\n"
+                .to_owned(),
+            "class B is marked @experimental: soon",
+        ),
+        (
+            "def f =\n  import scala.language.experimental.namedTypeArguments\n  1\n".to_owned(),
+            "Experimental feature local import may only be used under experimental mode",
+        ),
+    ];
+    let accepted = [
+        format!("{lib}@experimental def bar: Int = foo\n"),
+        format!("{lib}@experimental class C:\n  def bar =\n    def g = foo\n    g\n"),
+        format!("{lib}@experimental object O:\n  def bar = foo\n"),
+        format!("{exp_class}@experimental def f(a: A) = A(1)\n"),
+        "def f =\n  import scala.language.experimental.macros\n  1\n".to_owned(),
+    ];
+    let rejected: Vec<(&str, &str)> = rejected.iter().map(|(p, e)| (p.as_str(), *e)).collect();
+    check(&rejected, &accepted.iter().map(String::as_str).collect::<Vec<_>>());
+}
+
+#[test]
+fn uses_of_preview_definitions_without_the_preview_option_are_errors() {
+    let lib = "package scala\nimport scala.annotation.internal.preview\n@preview(\"soon\") def f1() = 1\n";
+    let program = format!("{lib}def g() = f1()\n");
+    check(&[(program.as_str(), "method f1 is marked @preview: soon")], &[]);
+}

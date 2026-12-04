@@ -68,6 +68,9 @@ impl Units {
             typer.check_poly_function_types(root);
             typer.check_legal_paths(root);
             typer.check_missing_types(root);
+            if !self.typer_only {
+                typer.check_cross_versions(root);
+            }
             self.note(&mut typer);
         }
         typer.report_post_typer_errors(typed_diags);

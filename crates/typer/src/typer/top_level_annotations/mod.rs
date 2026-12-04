@@ -97,8 +97,9 @@ impl TopLevel {
     }
 }
 
-/// `import scala.language.experimental.f` as dotty shows it, if `f` makes the unit experimental.
-fn experimental_import(t: &Typer, expr: TNodeId, selectors: List) -> Option<String> {
+/// Shows import `expr.selectors` as dotty does, `import scala.language.experimental.f`, if `f`
+/// makes the code it is imported in experimental.
+pub fn experimental_import(t: &Typer, expr: TNodeId, selectors: List) -> Option<String> {
     let site = t.import_site(t.tpd.tpe(expr))?;
     if t.u.full_name(site).replace('$', "") != "scala.language.experimental" {
         return None;
@@ -153,7 +154,7 @@ fn is_annotated_experimental(t: &mut Typer, s: SymbolId) -> bool {
 }
 
 /// Puts `new class(text)` of span `span` first among the annotations of `s`, its parts at the
-/// start of `span` (dotty's `addAnnotation`).
+/// start of `span` (dotty's `addAnnotation`); records an `@experimental` one in the universe.
 fn prepend_annotation(t: &mut Typer, s: SymbolId, class: &str, text: &str, span: Span) {
     let Some((pkg, name)) = class.rsplit_once('.') else { return };
     let Some(package) = t.u.package(pkg) else { return };
@@ -161,4 +162,8 @@ fn prepend_annotation(t: &mut Typer, s: SymbolId, class: &str, text: &str, span:
     let Some(cls) = classes.into_iter().find(|&c| t.u.is_class(c)) else { return };
     let Some(annot) = t.string_annotation(cls, text, span) else { return };
     t.syms.annotations.entry(s).or_default().insert(0, annot);
+    if class == EXPERIMENTAL && t.u.symbol(s).tree.is_none() {
+        t.u.annotate(s, cls);
+        t.u.annotate_string(s, cls, Some(text.to_owned()));
+    }
 }

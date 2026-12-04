@@ -119,6 +119,7 @@ pub const STATIC_ANNOT: &str = "scala.annotation.static";
 pub const VARARGS: &str = "scala.annotation.varargs";
 pub const UNROLL: &str = "scala.annotation.unroll";
 pub const EXPERIMENTAL: &str = "scala.annotation.experimental";
+pub const PREVIEW: &str = "scala.annotation.internal.preview";
 pub const STABLE_NULL: &str = "scala.annotation.stableNull";
 pub const UNUSED: &str = "scala.annotation.unused";
 /// The `scala.annotation.meta` targets of fields, accessors and parameters (dotty's

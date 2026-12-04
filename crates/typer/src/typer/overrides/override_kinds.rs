@@ -8,15 +8,12 @@ use super::super::stability::is_stable_member;
 use crate::defn::PUBLIC_IN_BINARY;
 use syntax::ast::Span;
 use syntax::diag::{Message, MessageId};
-use tasty::defn::EXPERIMENTAL;
+use tasty::defn::{EXPERIMENTAL, PREVIEW};
 use tasty::tags::{EXTENSION, INLINE, LAZY, MUTABLE, OBJECT, OVERRIDE};
 use tasty::{Kind, SymbolId, TypeId};
 
 /// The `OverrideError` code (E164).
 const OVERRIDE_ERROR: u16 = 164;
-
-/// The annotation of a preview feature.
-const PREVIEW: &str = "scala.annotation.internal.preview";
 
 /// Determines whether base member `m` is final for overriding (dotty's `isEffectivelyFinal`):
 /// final, one of `Object`'s monitor methods, an object or a concrete inline method.
