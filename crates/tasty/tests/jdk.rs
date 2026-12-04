@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use tasty::{JavaSources, Kind, SymbolId, Universe};
 use testprograms::{JAVALIB_TASTY, NATIVE_LIBRARY, library};
 
@@ -106,36 +107,122 @@ fn extern_objects_are_marked() {
     assert!(!u.symbol(string).is_extern);
 }
 
-/// Without a JDK, each top-level javalib class public in JDK 21 is final as JDK 21's class file says.
-#[test]
-fn javalib_classes_are_final_as_in_jdk_21_without_a_jdk() {
-    let (Some(mut plain), Some(mut u)) = (with_javalib(), with_javalib()) else { return };
-    let Ok(mut jdk) = classfile::Jdk::of_release(21) else { return };
+/// The library with the TASTy of javalib and JDK 21's class files, if both are there.
+fn with_jdk_21() -> Option<Universe> {
+    let mut u = with_javalib()?;
+    let mut jdk = classfile::Jdk::of_release(21).ok()?;
     if !jdk.is_readable() {
-        return;
+        return None;
     }
     u.set_jdk(jdk);
+    Some(u)
+}
+
+/// The top-level javalib classes public in JDK 21, each with its package and name, of `u` with
+/// JDK 21.
+fn public_jdk_21_classes(u: &mut Universe) -> Vec<(String, String, SymbolId)> {
     let jar = library(&[JAVALIB_TASTY]).unwrap().remove(0);
     let mut zip = zip::ZipArchive::new(std::fs::File::open(jar).unwrap()).unwrap();
     let names: Vec<String> =
         (0..zip.len()).map(|i| zip.by_index(i).unwrap().name().unwrap().into_owned()).collect();
-    let classes = names.iter().filter_map(|n| n.strip_suffix(".tasty")).filter(|n| !n.contains('$'));
-    let mut checked = 0;
-    for path in classes {
+    let paths = names.iter().filter_map(|n| n.strip_suffix(".tasty")).filter(|n| !n.contains('$'));
+    let mut classes = Vec::new();
+    for path in paths {
         let (pkg, name) = path.rsplit_once('/').unwrap();
         let pkg = pkg.replace('/', ".");
         let Some(p) = u.package(&pkg) else { continue };
         let found =
             u.decl(p, name).unwrap_or_default().into_iter().find(|&c| u.symbol(c).kind == Kind::Class);
-        let Some(c) =
-            found.filter(|&c| u.jdk_class_of(c).is_some_and(|i| i.access & classfile::ACC_PUBLIC != 0))
-        else {
-            continue;
-        };
-        let without = class(&mut plain, &pkg, name);
-        let is_final = u.is_class_final_as_in_jdk(c);
-        assert_eq!(plain.is_class_final_as_in_jdk(without), is_final, "{pkg}.{name}");
-        checked += 1;
+        let public =
+            |u: &mut Universe, c| u.jdk_class_of(c).is_some_and(|i| i.access & classfile::ACC_PUBLIC != 0);
+        if let Some(c) = found.filter(|&c| public(u, c)) {
+            classes.push((pkg, name.to_owned(), c));
+        }
     }
-    assert!(checked > 500, "{checked}");
+    classes
+}
+
+/// Without a JDK, each top-level javalib class public in JDK 21 is final as JDK 21's class file says.
+#[test]
+fn javalib_classes_are_final_as_in_jdk_21_without_a_jdk() {
+    let (Some(mut plain), Some(mut u)) = (with_javalib(), with_jdk_21()) else { return };
+    let classes = public_jdk_21_classes(&mut u);
+    for (pkg, name, c) in &classes {
+        let without = class(&mut plain, pkg, name);
+        let is_final = u.is_class_final_as_in_jdk(*c);
+        assert_eq!(plain.is_class_final_as_in_jdk(without), is_final, "{pkg}.{name}");
+    }
+    assert!(classes.len() > 500, "{}", classes.len());
+}
+
+/// The top-level classes public in JDK 21 whose javalib classes declare parents of other base
+/// classes than the JDK's class files.
+const JAVALIB_PARENTS_DIFFER: [&str; 20] = [
+    "java.lang.Module",
+    "java.lang.Throwable",
+    "java.lang._Enum",
+    "java.lang.annotation._Retention",
+    "java.lang.management.MemoryMXBean",
+    "java.lang.management.MemoryManagerMXBean",
+    "java.lang.management.OperatingSystemMXBean",
+    "java.lang.management.RuntimeMXBean",
+    "java.lang.management.ThreadMXBean",
+    "java.lang.reflect.AccessibleObject",
+    "java.lang.reflect.Executable",
+    "java.security.AccessControlException",
+    "java.util.Formatter",
+    "java.util.HexFormat",
+    "java.util.SplittableRandom",
+    "java.util.WeakHashMap",
+    "java.util.regex.Matcher",
+    "java.util.zip.Deflater",
+    "java.util.zip.Inflater",
+    "java.util.zip.ZipFile",
+];
+
+/// The internal names of the classes every class derives from.
+const ROOTS: [&str; 4] = ["java/lang/Object", "scala/Any", "scala/AnyRef", "scala/Matchable"];
+
+/// With JDK 21, each top-level javalib class public in it has the base classes of its class file;
+/// those of `JAVALIB_PARENTS_DIFFER` take the class file's parents, the others keep javalib's.
+#[test]
+fn javalib_classes_have_the_base_classes_of_jdk_21() {
+    let (Some(mut plain), Some(mut u)) = (with_javalib(), with_jdk_21()) else { return };
+    let mut differ = Vec::new();
+    for (pkg, name, c) in public_jdk_21_classes(&mut u) {
+        let internal = u.jdk_class_of(c).unwrap().name.clone();
+        assert_eq!(library_bases(&mut u, c), jdk_bases(&u, internal), "{pkg}.{name}");
+        let without = class(&mut plain, &pkg, &name);
+        if shown_parents(&mut u, c) != shown_parents(&mut plain, without) {
+            differ.push(format!("{pkg}.{name}"));
+        }
+    }
+    assert_eq!(differ, JAVALIB_PARENTS_DIFFER);
+}
+
+fn shown_parents(u: &mut Universe, c: SymbolId) -> Vec<String> {
+    u.parents(c).into_iter().map(|p| u.show(p)).collect()
+}
+
+/// The internal names of the base classes of class `c`, as JDK class names where it has them.
+fn library_bases(u: &mut Universe, c: SymbolId) -> BTreeSet<String> {
+    let bases = u.linearization(c).into_iter().skip(1);
+    let names: Vec<String> = bases
+        .map(|b| u.jdk_class_of(b).map_or_else(|| u.full_name(b).replace('.', "/"), |i| i.name.clone()))
+        .collect();
+    names.into_iter().filter(|n| !ROOTS.contains(&n.as_str())).collect()
+}
+
+/// The internal names of the base classes of the JDK class of internal name `internal`.
+fn jdk_bases(u: &Universe, internal: String) -> BTreeSet<String> {
+    let mut bases = BTreeSet::new();
+    let mut todo = vec![internal];
+    while let Some(info) = todo.pop().and_then(|n| u.jdk_class(&n)) {
+        for p in info.superclass.iter().chain(&info.interfaces) {
+            if !ROOTS.contains(&p.as_str()) && bases.insert(p.clone()) {
+                todo.push(p.clone());
+            }
+        }
+    }
+    bases
 }
