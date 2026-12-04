@@ -10,45 +10,64 @@ mod tests;
 use std::cmp::Ordering;
 
 /// A fixed version, ordered as Coursier orders versions: `1.0-M8 < 1.0-RC1 < 1.0 < 1.0.1`.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct Version(String);
+#[derive(Clone, Debug)]
+pub struct Version {
+    text: String,
+    items: Vec<Item>,
+}
 
 /// The names Coursier reads as "the latest version" instead of a fixed one.
 const LATEST: [&str; 5] = ["latest.integration", "latest.release", "latest.stable", "LATEST", "RELEASE"];
 
 impl Version {
-    /// Reads `text` as a fixed version. Refuses what Coursier reads as a range or a latest
-    /// version (`[1.0,2.0)`, `[1.0]`, `1.0.+`, `latest.release`), the empty version, and versions
-    /// with characters other than ASCII letters, digits and `. - _ +`.
+    /// Reads `text` as a fixed version. Refuses the empty version, what Coursier reads as a range
+    /// or a latest version (`[1.0,2.0)`, `[1.0]`, `1.0.+`, `latest.release`), and any version
+    /// with characters other than ASCII letters, digits and `. - _ +` or ending in `+`.
     pub fn parse(text: &str) -> Result<Version, String> {
         let plain = |c: char| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | '+');
         if text.is_empty() || LATEST.contains(&text) || text.ends_with('+') || !text.chars().all(plain) {
             return Err(format!("version `{text}`: only fixed versions are supported, no ranges or latest"));
         }
-        Ok(Version(text.to_owned()))
+        Ok(Version { text: text.to_owned(), items: items(text) })
     }
 
     /// Returns the version as written.
     pub fn as_str(&self) -> &str {
-        &self.0
+        &self.text
     }
 }
 
 impl std::fmt::Display for Version {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-        f.write_str(&self.0)
+        f.write_str(&self.text)
+    }
+}
+
+impl PartialEq for Version {
+    fn eq(&self, other: &Self) -> bool {
+        self.text == other.text
+    }
+}
+
+impl Eq for Version {}
+
+impl std::hash::Hash for Version {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.text.hash(state);
     }
 }
 
 impl Ord for Version {
     /// Compares the items, then the text: `1.0 < 1.0.0`, `3.3.5 < 3.3.5+0.5.9`.
     fn cmp(&self, other: &Self) -> Ordering {
-        if self.0 == other.0 {
+        if self.text == other.text {
             return Ordering::Equal;
         }
-        let (a, b) = (items(&self.0), items(&other.0));
-        let (pa, pb) = (numeric_prefix(&a), numeric_prefix(&b));
-        padded(&a[..pa], &b[..pb]).then_with(|| padded(&a[pa..], &b[pb..])).then_with(|| self.0.cmp(&other.0))
+        let (a, b) = (&self.items, &other.items);
+        let (pa, pb) = (numeric_prefix(a), numeric_prefix(b));
+        padded(&a[..pa], &b[..pb])
+            .then_with(|| padded(&a[pa..], &b[pb..]))
+            .then_with(|| self.text.cmp(&other.text))
     }
 }
 
@@ -62,15 +81,33 @@ impl PartialOrd for Version {
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Item {
     Min,
-    /// `dev`, `alpha`, `beta`, `pre`, `milestone`, `rc` / `cr`, `snapshot`, in this order.
-    PreRelease(u8),
+    PreRelease(PreRelease),
     Zero,
-    /// `ga`, `final`, `sp`, in this order.
-    Release(u8),
+    Release(Release),
     Literal(String),
     /// A number above zero by its count of digits without leading zeros, then those digits.
     Positive(usize, String),
     Max,
+}
+
+/// The qualifiers below a release, in ascending order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum PreRelease {
+    Dev,
+    Alpha,
+    Beta,
+    Pre,
+    Milestone,
+    ReleaseCandidate,
+    Snapshot,
+}
+
+/// The qualifiers of a release, in ascending order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Release {
+    Ga,
+    Final,
+    ServicePack,
 }
 
 /// The item of letter run `word`, lowercased, after a `.` if `after_dot`, before a digit if
@@ -86,16 +123,16 @@ fn word_item(word: &str, after_dot: bool, before_digit: bool) -> Item {
         "min" => Item::Min,
         "max" => Item::Max,
         "x" if after_dot => Item::Max,
-        "dev" => Item::PreRelease(0),
-        "alpha" => Item::PreRelease(1),
-        "beta" => Item::PreRelease(2),
-        "pre" => Item::PreRelease(3),
-        "milestone" => Item::PreRelease(4),
-        "rc" | "cr" => Item::PreRelease(5),
-        "snapshot" => Item::PreRelease(6),
-        "ga" => Item::Release(0),
-        "final" => Item::Release(1),
-        "sp" => Item::Release(2),
+        "dev" => Item::PreRelease(PreRelease::Dev),
+        "alpha" => Item::PreRelease(PreRelease::Alpha),
+        "beta" => Item::PreRelease(PreRelease::Beta),
+        "pre" => Item::PreRelease(PreRelease::Pre),
+        "milestone" => Item::PreRelease(PreRelease::Milestone),
+        "rc" | "cr" => Item::PreRelease(PreRelease::ReleaseCandidate),
+        "snapshot" => Item::PreRelease(PreRelease::Snapshot),
+        "ga" => Item::Release(Release::Ga),
+        "final" => Item::Release(Release::Final),
+        "sp" => Item::Release(Release::ServicePack),
         w => Item::Literal(w.to_owned()),
     }
 }
@@ -124,6 +161,7 @@ fn items(text: &str) -> Vec<Item> {
             .iter()
             .take_while(|b| b.is_ascii_digit() == digits && b.is_ascii_alphanumeric())
             .count();
+        debug_assert!(len > 0, "a character `parse` refuses");
         let run = &main[i..i + len];
         items.push(if digits {
             let n = run.trim_start_matches('0');
@@ -147,7 +185,8 @@ fn numeric_prefix(items: &[Item]) -> usize {
 
 /// Compares `a` and `b` item by item, the shorter one padded with zeros.
 fn padded(a: &[Item], b: &[Item]) -> Ordering {
-    let zero = Item::Zero;
-    let at = |xs: &[Item], i: usize| xs.get(i).unwrap_or(&zero).clone();
-    (0..a.len().max(b.len())).map(|i| at(a, i).cmp(&at(b, i))).find(|o| o.is_ne()).unwrap_or(Ordering::Equal)
+    fn at(xs: &[Item], i: usize) -> &Item {
+        xs.get(i).unwrap_or(&Item::Zero)
+    }
+    (0..a.len().max(b.len())).map(|i| at(a, i).cmp(at(b, i))).find(|o| o.is_ne()).unwrap_or(Ordering::Equal)
 }

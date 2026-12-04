@@ -1,5 +1,6 @@
 //! A Maven POM as written: its fields before parents, properties and profiles apply.
 
+mod entities;
 mod read;
 #[cfg(test)]
 mod tests;
@@ -24,6 +25,7 @@ pub struct Dependency {
     pub module: Module,
     pub version: String,
     pub scope: String,
+    /// The `<type>`.
     pub kind: String,
     pub classifier: String,
     pub optional: Option<bool>,
@@ -77,9 +79,12 @@ pub struct Pom {
 }
 
 impl Pom {
-    /// Reads the POM in `text` as Coursier's `PomParser` does: elements by their local name,
-    /// texts trimmed but property values. Refuses a POM without group, artifact or version, a
-    /// parent without group, artifact or version, and coordinates with `/` or `\`.
+    /// Reads the POM in `text` as Coursier's `PomParser` does: HTML entities such as `&copy;`
+    /// accepted, elements by their local name, a repeated section's entries all kept, a repeated
+    /// field's last one, texts trimmed but property values. A `<parent>` without group or
+    /// artifact, or with `/` or `\` in them, is left out. Refuses a POM without group, artifact or
+    /// version, a parent without version, a dependency without group or artifact, an activation
+    /// property without name, and project coordinates with `/` or `\`.
     pub fn parse(text: &str) -> Result<Pom, String> {
         read::pom(text)
     }

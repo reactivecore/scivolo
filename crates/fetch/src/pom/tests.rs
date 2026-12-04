@@ -91,16 +91,51 @@ fn refuses_poms_without_coordinates() {
     assert_eq!(pom("<artifactId>a</artifactId><version>1</version>"), Err("No organization found".into()));
     assert_eq!(pom("<groupId>g</groupId><version>1</version>"), Err("No artifactId found".into()));
     assert_eq!(pom("<groupId>g</groupId><artifactId>a</artifactId>"), Err("No version found".into()));
-    let parent_without_version = "<parent><groupId>g</groupId><artifactId>p</artifactId></parent>";
+    let parent_without_version = "<parent><groupId>g</groupId><artifactId>p</artifactId></parent><artifactId>a</artifactId><version>1</version>";
     assert_eq!(pom(parent_without_version), Err("No parent version found".into()));
+    let unnamed_property = "<groupId>g</groupId><artifactId>a</artifactId><version>1</version>\
+        <profiles><profile><activation><property><value>v</value></property></activation></profile></profiles>";
+    assert_eq!(pom(unnamed_property), Err("an activation property without name".into()));
     let slash = pom("<groupId>g</groupId><artifactId>a/b</artifactId><version>1</version>");
     assert_eq!(slash, Err("artifactId a/b contains invalid '/' character".into()));
     assert!(Pom::parse("<notapom/>").is_err() && Pom::parse("<project>").is_err());
 }
 
 #[test]
-fn ignores_a_parent_without_artifact() {
-    let text = "<project><parent><groupId>g</groupId></parent>\
-                <groupId>g</groupId><artifactId>a</artifactId><version>1</version></project>";
-    assert_eq!(Pom::parse(text).unwrap().parent, None);
+fn takes_group_and_version_from_an_incomplete_parent() {
+    let text = "<project><parent><groupId>pg</groupId><version>9</version></parent><artifactId>a</artifactId></project>";
+    let pom = Pom::parse(text).unwrap();
+    assert_eq!((pom.module, pom.version.as_str(), pom.parent), (module("pg", "a"), "9", None));
+    for parent in [
+        "<groupId>p/g</groupId><artifactId>p</artifactId><version>1</version>",
+        "<groupId>g</groupId><artifactId>p</artifactId><version>1/2</version>",
+    ] {
+        let text = format!(
+            "<project><parent>{parent}</parent><groupId>g</groupId><artifactId>a</artifactId><version>1</version></project>"
+        );
+        assert_eq!(Pom::parse(&text).unwrap().parent, None, "{parent}");
+    }
+}
+
+#[test]
+fn reads_html_entities_and_repeated_sections() {
+    let dep = |a: &str| {
+        format!(
+            "<dependencies><dependency><groupId>g</groupId><artifactId>{a}</artifactId></dependency></dependencies>"
+        )
+    };
+    let text = format!(
+        "<project><groupId>g</groupId><artifactId>a</artifactId><version>1.0&#x20;&#x20;</version>\
+         <description>&copy; 2020&nbsp;x &amp; &unknown;</description>{}{}\
+         <properties><p>1</p></properties><properties><q>x<b/>2</q></properties>\
+         <distributionManagement><relocation><message>m</message></relocation></distributionManagement></project>",
+        dep("x"),
+        dep("y")
+    );
+    let pom = Pom::parse(&text.replace(" &unknown;", "")).unwrap();
+    let artifacts: Vec<_> = pom.dependencies.iter().map(|d| d.module.artifact.as_str()).collect();
+    assert_eq!(artifacts, ["x", "y"]);
+    assert_eq!(pom.properties, vec![("p".into(), "1".into()), ("q".into(), "2".into())]);
+    assert_eq!((pom.version.as_str(), pom.relocation), ("1.0", None));
+    assert!(Pom::parse(&text).is_err());
 }

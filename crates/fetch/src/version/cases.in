@@ -1,6 +1,7 @@
 
-// Pairs of versions and their order by `Version.compare` of coursier/versions 0.6.1, as run,
-// grouped by the test of its VersionTests.scala they come from.
+// Derived from coursier/versions 0.6.1 (Apache-2.0, see NOTICE); translated to Rust and changed:
+//   versions/shared/test/src/coursier/version/VersionTests.scala
+// Pairs of versions and their order by `Version.compare`, as run, by the test they come from.
 &[
 // buildMetadata
 ("1.2", "1.2+foo", Less), // compareSemantic: Equal
