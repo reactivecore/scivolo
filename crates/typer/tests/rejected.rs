@@ -3563,6 +3563,8 @@ object O:
   def cls(using Quotes): Expr[Int] = '{ class A { def p = q; def q = 1 }; new A().p }
   def fwd(using Quotes): Expr[Int] = '{ def f: Int = g; def g = 1; f }
   def spliced(x: Int)(using Quotes): Expr[Int] = '{ ${ Expr(x) } + 1 }
+  def tagged[T](x: Expr[T])(using t: Type[T], q: Quotes): Expr[Option[T]] = '{ Some($x): Option[t.Underlying] }
+  def imported(using Quotes): Expr[Int] = '{ import scala.math.max; max(1, 2) }
 ";
     check(&[(&local, this), (&this_local, this), (param_text, param)], &[accepted]);
 }
