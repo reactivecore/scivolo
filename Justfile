@@ -453,7 +453,8 @@ jvm-dep dep file:
     #!/usr/bin/env bash
     set -euo pipefail
     cargo build -q --release -p scivolo-jvm -p scivolo-fetch
-    args=(); for j in $(target/release/scivolo-fetch '{{ dep }}'); do args+=(--cp "$j"); done
+    jars=$(target/release/scivolo-fetch '{{ dep }}')
+    args=(); while IFS= read -r j; do args+=(--cp "$j"); done <<< "$jars"
     out=tmp/jvm-dep/$(basename '{{ file }}' .scala); rm -rf "$out"
     target/release/scivolo-jvm "${args[@]}" -d "$out" '{{ file }}'
 
@@ -487,7 +488,7 @@ from-tasty-libs:
     check() {
         local name=$1 main=$2 dep=$3 expected=$4
         local cp; cp=$(SCIVOLO_MAVEN_CACHE={{ justfile_directory() }}/tmp/cache/maven target/release/scivolo-fetch --classpath $dep)
-        local args=(); for j in ${cp//:/ }; do args+=(--cp "$j"); done
+        local entries args=(); IFS=: read -ra entries <<< "$cp"; for j in "${entries[@]}"; do args+=(--cp "$j"); done
         local start; start=$(date +%s)
         target/release/scivolo-jvm "${args[@]}" -d "tmp/from-tasty-libs/$name" "tests/from-tasty-libs/$name.scala"
         local cold=$(( $(date +%s) - start ))

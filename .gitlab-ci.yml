@@ -220,7 +220,7 @@ suite:linux:
       paths: *cargo_cache_paths
       policy: pull
     - key: *suite_key_linux
-      paths: [.cache/coursier, tmp/cache/maven, ref/libs]
+      paths: [.cache/coursier, ref/libs]
   script:
     - rustc --version && clang --version && java -version && scala-cli version --cli-version
     - just ci-suite
@@ -243,7 +243,7 @@ nir-stale:
       policy: pull
     # The cache of suite:linux, pulled and pushed.
     - key: *suite_key_linux
-      paths: [.cache/coursier, tmp/cache/maven, ref/libs]
+      paths: [.cache/coursier, ref/libs]
   artifacts:
     when: on_failure
     paths: [tmp/programs/*/out/, tmp/overlay/out/]
@@ -294,8 +294,10 @@ lib:linux:
       paths: *cargo_cache_paths
       policy: pull
     - key: *suite_key_linux
-      paths: [.cache/coursier, tmp/cache/maven, ref/libs]
+      paths: [.cache/coursier, ref/libs]
       policy: pull
+    - key: scivolo-maven-linux
+      paths: [tmp/cache/maven]
     - key:
         prefix: scivolo-lib-oracle
         files: [scripts/lib-oracle.sh, scripts/fetch-scala-native.sh]
@@ -356,8 +358,10 @@ conformance:linux:
       paths: *cargo_cache_paths
       policy: pull
     - key: *suite_key_linux
-      paths: [.cache/coursier, tmp/cache/maven, ref/libs]
+      paths: [.cache/coursier, ref/libs]
       policy: pull
+    - key: scivolo-maven-linux
+      paths: [tmp/cache/maven]
     - key: scivolo-conformance-js
       paths: [tmp/js/programs/*/ref, tmp/js/programs/*/ref.sha256, tmp/tools]
   script:
@@ -381,8 +385,10 @@ conformance-classes:linux:
       paths: *cargo_cache_paths
       policy: pull
     - key: *suite_key_linux
-      paths: [.cache/coursier, tmp/cache/maven, ref/libs]
+      paths: [.cache/coursier, ref/libs]
       policy: pull
+    - key: scivolo-maven-linux
+      paths: [tmp/cache/maven]
     - key: scivolo-conformance-classes
       paths: [tmp/jvm-check/*/*/ref, tmp/jvm-check/*/*/ref.sha]
   script:

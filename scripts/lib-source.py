@@ -4,7 +4,7 @@
 Usage: scripts/lib-source.py LIBRARY
 
 LIBRARY is one of LIBRARIES, a list of modules and the test programs run on them. For each
-MODULE, Coursier fetches its published jar, `-sources.jar` and the jars it depends on (outside
+MODULE, scivolo-fetch fetches its published jar, `-sources.jar` and the jars it depends on (outside
 org.scala-lang and org.scala-native); each `.scala` file of the sources is compiled on its own by
 `scivolo-aot -d` against the TASTy of those jars into tmp/srclib/LIBRARY/MODULE/out/FILE/. Each
 NIR file written is compared, as lib-compile.py compares them, with two oracles: the published
