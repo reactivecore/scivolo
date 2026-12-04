@@ -3612,4 +3612,17 @@ fn unused_values_of_package_types_are_warnings() {
     let unused = |l: usize, t: &str| (l, 176, format!("unused value of type {t}"));
     let expected = [unused(13, "p.C"), unused(14, "p.A"), unused(15, "p.O.B"), unused(16, "List[p.A]")];
     assert_eq!(got, expected);
+
+    let lib = "//> using options -Wnonunit-statement\npackage p:\n  class C\n  def mk: C = C()\n  \
+        object O:\n    def mkL: List[C] = Nil\n";
+    let main = "class K:\n  def k: Int = 1\n  def run(): Unit =\n    k\n    def loc: C = C()\n    loc\n    \
+        p.mk\n    p.O.mkL\n    ()\nclass C\n";
+    let Some(got) = warnings(&format!("{lib}{main}")) else { return };
+    let expected = [
+        unused(10, "(K.this.k : => Int)"),
+        unused(12, "(loc : => C)"),
+        unused(13, "(p.mk : => p.C)"),
+        unused(14, "(p.O.mkL : => List[p.C])"),
+    ];
+    assert_eq!(got, expected);
 }

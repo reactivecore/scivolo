@@ -45,8 +45,12 @@ impl Typer<'_> {
         };
         let tpe = self.tpd.tpe(at);
         let span = self.tpd.span(t);
-        let method_ref = self.term_symbol(tpe).is_some_and(|s| self.u.symbol(s).kind == Kind::Def);
-        let Some(shown) = self.found_message_text(tpe).filter(|_| !method_ref) else {
+        let method = self.term_symbol(tpe).filter(|&s| self.u.symbol(s).kind == Kind::Def);
+        let shown = match method {
+            Some(m) => self.method_ref_text(tpe, m),
+            None => self.found_message_text(tpe),
+        };
+        let Some(shown) = shown else {
             self.unsupported_at(span, "an unused value of this type under -Wnonunit-statement");
             return true;
         };
@@ -54,6 +58,22 @@ impl Typer<'_> {
         let id = MessageId { code: 176, kind: "Potential Issue", explained: false };
         self.diags.warning_at(span.start(), span.end(), span.point(), Message { text, id: Some(id) });
         true
+    }
+
+    /// Reference `t` to parameterless method `m` as dotty's message shows it, `(p.mk : => p.C)`.
+    fn method_ref_text(&mut self, t: TypeId, m: SymbolId) -> Option<String> {
+        let info = self.u.info(m);
+        if matches!(self.u.ty(info), Type::Method { .. } | Type::Poly { .. }) {
+            return None;
+        }
+        let widened = self.u.widen(t);
+        let result = match *self.u.ty(widened) {
+            Type::ByName(r) => r,
+            _ => widened,
+        };
+        let shown = self.u.show_message(t);
+        let path = shown.strip_suffix(".type")?;
+        Some(format!("({path} : => {})", self.message_text(result)?))
     }
 }
 
