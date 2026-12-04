@@ -72,7 +72,7 @@ scivolo hello.scala Ada Grace   # Hello, Ada!  Hello, Grace!
 Options, the cache and diagnostics: [docs/scripts.md](docs/scripts.md).
 
 Libraries come from Maven, as Scala Native artifacts, fetched by the included `scivolo-fetch`; it
-reads Coursier's repository, credential and proxy settings ([docs/scripts.md](docs/scripts.md)).
+takes repositories, credentials and proxies as [docs/scripts.md](docs/scripts.md#libraries) says.
 Macros run in the interpreter, so `derives` works:
 
 ```scala

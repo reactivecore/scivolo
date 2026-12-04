@@ -109,7 +109,7 @@ aot-dotty n="0":
 aot-run name entry *args: (aot-build name entry)
     perl -e 'alarm 20; exec @ARGV' tmp/aot/{{ name }} {{ args }}
 
-# Start the REPL in the release build; `--dep COORDINATE` adds a library fetched by Coursier.
+# Start the REPL in the release build; `--dep COORDINATE` adds a library fetched by scivolo-fetch.
 [no-cd]
 repl *args: release
     {{ justfile_directory() }}/target/release/scivolo {{ args }}

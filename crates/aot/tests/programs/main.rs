@@ -146,10 +146,13 @@ fn izumi_reflect_tag_expands_with_its_quirk() {
     check_expanded("izumi", &[]);
 }
 
-/// Whether scivolo-fetch finds `coordinates` without going online.
+/// Whether scivolo-fetch finds `coordinates` without going online; says why on stderr if not
+/// because scivolo-fetch does not run.
 fn in_cache(coordinates: &[&str]) -> bool {
     let deps = coordinates.iter().map(|&c| c.to_owned()).collect();
     libs::deps::in_cache(&libs::deps::Libraries { deps, repositories: Vec::new() })
+        .inspect_err(|e| eprintln!("{e}"))
+        .unwrap_or(false)
 }
 
 /// What the executable built from method `entry` of test program `name` prints for `arg`.

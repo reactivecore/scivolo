@@ -1,5 +1,5 @@
 //! The transcript `tests/repl/deps/circe.check`, run with Circe on the classpath; skipped outside
-//! CI when Coursier cannot provide it.
+//! CI when scivolo-fetch cannot provide it.
 
 mod deps;
 #[allow(dead_code)]

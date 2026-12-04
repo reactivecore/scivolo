@@ -3,6 +3,7 @@
 
 use crate::R;
 use libimage::{Image, cache};
+use libs::deps::Libraries;
 use libs::{BUILD, NATIVE, SCALA, cache_dir};
 use lower::Options;
 use lower::directives::{directives, without_header};
@@ -12,24 +13,23 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use syntax::source::{SourceFile, Sources};
 
-/// Source files read, with the compiler options, dependencies and repositories of their
-/// `//> using` directives; and the quirks its macros run with.
+/// Source files read, with the compiler options and libraries of their `//> using` directives;
+/// and the quirks its macros run with.
 pub struct Unit {
     files: Vec<SourceFile>,
     options: Vec<String>,
-    pub deps: Vec<String>,
-    pub repositories: Vec<String>,
+    pub libraries: Libraries,
     pub quirks: vm::Quirks,
 }
 
 /// Reads `paths`, each named by its path as given or relative to `root`, with the shebang line
-/// blanked, or the first directive the own frontend does not honour.
+/// blanked, or the first directive the own frontend does not honour. A repository directory is
+/// relative to its file's.
 pub fn read(paths: &[PathBuf], root: Option<&Path>) -> R<Unit> {
     let mut unit = Unit {
         files: Vec::new(),
         options: Vec::new(),
-        deps: Vec::new(),
-        repositories: Vec::new(),
+        libraries: Libraries::default(),
         quirks: Default::default(),
     };
     for path in paths {
@@ -44,8 +44,9 @@ pub fn read(paths: &[PathBuf], root: Option<&Path>) -> R<Unit> {
         let lower::directives::Directives { options, deps, repositories } =
             directives(&text, SCALA).map_err(|d| format!("{name}: {d} is not supported"))?;
         unit.options.extend(options.into_iter().map(str::to_owned));
-        unit.deps.extend(deps.into_iter().map(|(_, d)| d.to_owned()));
-        unit.repositories.extend(repositories.into_iter().map(str::to_owned));
+        let deps: Vec<String> = deps.into_iter().map(|(_, d)| d.to_owned()).collect();
+        let repositories: Vec<String> = repositories.into_iter().map(str::to_owned).collect();
+        unit.libraries.add(&deps, &repositories, path.parent().unwrap_or(Path::new("")));
         unit.files.push(SourceFile::new(name, without_header(&text)));
     }
     Ok(unit)

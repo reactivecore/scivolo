@@ -6,7 +6,8 @@ mod snapshot;
 mod tab;
 
 use clap::{CommandFactory, Parser, error::ErrorKind};
-use std::path::PathBuf;
+use libs::deps::Libraries;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use vm::{Classpath, Vm, VmError};
@@ -32,8 +33,8 @@ struct Cli {
     /// `group:artifact:version`; repeatable.
     #[arg(long = "dep", value_name = "COORDINATE")]
     deps: Vec<String>,
-    /// A Maven repository libraries come from, after Maven Central: an `http(s)://` URL, a
-    /// directory or `central`; repeatable.
+    /// A Maven repository libraries come from, after Maven Central, as scivolo-fetch's
+    /// `--repository` takes it; repeatable.
     #[arg(long = "repository", value_name = "URL")]
     repositories: Vec<String>,
     /// The main class of FILE.scala, when it has several.
@@ -56,16 +57,10 @@ struct Cli {
 const STACK: usize = 1 << 30;
 
 fn main() -> ExitCode {
-    let Cli {
-        mut cp,
-        deps,
-        repositories,
-        main: chosen,
-        scala_opt,
-        quirks: switches,
-        command: mut rest,
-        rerun_of,
-    } = Cli::parse();
+    let cli = Cli::parse();
+    let mut libraries = Libraries::default();
+    libraries.add(&cli.deps, &cli.repositories, Path::new(""));
+    let Cli { mut cp, main: chosen, scala_opt, quirks: switches, command: mut rest, rerun_of, .. } = cli;
     let quirks =
         switches.quirks().unwrap_or_else(|e| Cli::command().error(ErrorKind::InvalidValue, e).exit());
     let start = match rerun_of {
@@ -83,7 +78,6 @@ fn main() -> ExitCode {
     if !(switches.on.is_empty() && switches.off.is_empty()) && !source {
         Cli::command().error(ErrorKind::ArgumentConflict, "--quirk and --no-quirk need FILE.scala").exit()
     }
-    let mut libraries = libs::deps::Libraries { deps, repositories };
     libraries.extend(target.as_deref().map(script::using_libraries).unwrap_or_default());
     match libs::deps::fetch(&libraries) {
         Ok(jars) => cp.extend(jars),

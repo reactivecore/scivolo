@@ -61,7 +61,7 @@ pub struct Directives<'t> {
     pub repositories: Vec<&'t str>,
 }
 
-/// The `//> using` directives of `text`, or the first directive the frontend does not
+/// Reads the `//> using` directives of `text`, or the first directive the frontend does not
 /// honour: any but options, dependencies, repositories and `scala` with version `scala`, 3.9
 /// or 3.
 pub fn directives<'t>(text: &'t str, scala: &str) -> Result<Directives<'t>, String> {

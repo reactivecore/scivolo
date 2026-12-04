@@ -11,7 +11,7 @@ const FETCH: &str = "scivolo-fetch";
 /// The variable that names the program that fetches libraries.
 const FETCH_VAR: &str = "SCIVOLO_FETCH";
 
-/// The modules never fetched: the Scala and Scala Native libraries, which scivolo brings.
+/// The modules never fetched: the Scala and Scala Native libraries.
 const EXCLUDED: [&str; 2] = ["org.scala-lang:*", "org.scala-native:*"];
 
 /// The Maven coordinate of `dep`: `g::a::v` and `g::a:v` name the Scala Native library
@@ -37,16 +37,34 @@ pub fn coordinate(dep: &str) -> Result<String, String> {
 pub struct Libraries {
     /// The coordinates, as [`coordinate`] reads them.
     pub deps: Vec<String>,
-    /// The repositories, after Maven Central or those `$COURSIER_REPOSITORIES` lists: URLs,
-    /// directories or `central`.
+    /// The repositories, after Maven Central or those `$SCIVOLO_FETCH_REPOSITORIES` lists, each
+    /// once: URLs, absolute directories or names `scivolo-fetch` reads.
     pub repositories: Vec<String>,
 }
 
 impl Libraries {
-    /// Adds the libraries of `other`.
+    /// Adds coordinates `deps` and repositories `repositories`; a repository that names a
+    /// directory relative to directory `base` is added as its absolute path, one already there
+    /// not again.
+    pub fn add(&mut self, deps: &[String], repositories: &[String], base: &Path) {
+        self.deps.extend_from_slice(deps);
+        for spec in repositories {
+            let dir = base.join(spec);
+            let spec = match std::path::absolute(&dir) {
+                Ok(absolute) if !spec.contains("://") && dir.is_dir() => {
+                    absolute.to_string_lossy().into_owned()
+                }
+                _ => spec.clone(),
+            };
+            if !self.repositories.contains(&spec) {
+                self.repositories.push(spec);
+            }
+        }
+    }
+
+    /// Adds the libraries of `other`, whose directories are absolute.
     pub fn extend(&mut self, other: Libraries) {
-        self.deps.extend(other.deps);
-        self.repositories.extend(other.repositories);
+        self.add(&other.deps, &other.repositories, Path::new(""));
     }
 }
 
@@ -93,13 +111,12 @@ fn listed(list: &Path) -> Option<Vec<PathBuf>> {
     jars.iter().all(|j| j.exists()).then_some(jars)
 }
 
-/// Determines whether the jars of `wanted` are all in the cache, scivolo's or Coursier's.
-pub fn in_cache(wanted: &Libraries) -> bool {
-    let Ok(coordinates) = wanted.deps.iter().map(|d| coordinate(d)).collect::<Result<Vec<_>, _>>() else {
-        return false;
-    };
+/// Determines whether the jars of `wanted` are all in scivolo's cache. Refuses malformed
+/// coordinates and a `scivolo-fetch` that cannot run.
+pub fn in_cache(wanted: &Libraries) -> Result<bool, String> {
+    let coordinates = wanted.deps.iter().map(|d| coordinate(d)).collect::<Result<Vec<_>, _>>()?;
     let mut command = fetch_command(&coordinates, &wanted.repositories);
-    command.arg("--offline").stderr(Stdio::null()).output().is_ok_and(|o| o.status.success())
+    Ok(output(command.arg("--offline").stderr(Stdio::null()))?.status.success())
 }
 
 /// Builds the `scivolo-fetch` command for `coordinates` with `repositories` after the default ones.
@@ -114,19 +131,25 @@ fn fetch_command(coordinates: &[String], repositories: &[String]) -> Command {
 /// Runs `scivolo-fetch` on `coordinates` with `repositories` after the default ones; its errors
 /// go to stderr.
 fn run_fetch(coordinates: &[String], repositories: &[String]) -> Result<Output, String> {
-    let mut command = fetch_command(coordinates, repositories);
-    match command.stderr(Stdio::inherit()).output() {
-        Err(e) if e.kind() == ErrorKind::NotFound => {
-            Err(format!("{FETCH} not found beside this program or on PATH; set {FETCH_VAR} to its path"))
+    output(fetch_command(coordinates, repositories).stderr(Stdio::inherit()))
+}
+
+/// Runs `command`, a `scivolo-fetch`, and returns its output; refuses one that cannot run.
+fn output(command: &mut Command) -> Result<Output, String> {
+    let program = command.get_program().to_string_lossy().into_owned();
+    command.output().map_err(|e| match e.kind() {
+        ErrorKind::NotFound if std::env::var_os(FETCH_VAR).is_some() => {
+            format!("{program} (${FETCH_VAR}): not found")
         }
-        Err(e) => Err(format!("{}: {e}", command.get_program().to_string_lossy())),
-        Ok(out) => Ok(out),
-    }
+        ErrorKind::NotFound => {
+            format!("{FETCH} not found beside this program or on PATH; set {FETCH_VAR} to its path")
+        }
+        _ => format!("{program}: {e}"),
+    })
 }
 
 /// Locates `scivolo-fetch`: `$SCIVOLO_FETCH`, else in the directory of the running program or
-/// the one above it (a test program of the workspace runs from `target/<profile>/deps`), else
-/// on PATH.
+/// the one above it, else on PATH.
 fn fetch_program() -> PathBuf {
     if let Some(program) = std::env::var_os(FETCH_VAR) {
         return PathBuf::from(program);

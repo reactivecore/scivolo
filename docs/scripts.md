@@ -8,28 +8,33 @@ How `scivolo FILE` compiles and caches a script; the short form is in the README
   `#!/usr/bin/env scivolo` shebang.
 - `-O`/`--scala-opt` passes a Scala compiler option, as `//> using options` in the script does.
 - `--dep COORDINATE` adds a library and its transitive dependencies, fetched by `scivolo-fetch`
-  (beside `scivolo`, or `SCIVOLO_FETCH`):
+  (`SCIVOLO_FETCH`, else beside `scivolo`, else on PATH):
   - `group::artifact::version` and `group::artifact:version` select the Scala Native 0.5 /
     Scala 3 artifact;
   - Maven coordinates such as `io.circe:circe-parser_native0.5_3:0.14.10` are taken as named;
   - the interpreter's Scala standard library and Scala Native runtime versions stay;
   - in the REPL, dependencies remain after `:reset`.
-- `--repository URL` adds a Maven repository after Maven Central: an `http(s)://` URL, which may
-  hold `user:password@`, a directory, `central` or `m2Local`.
+- `--repository URL` adds a Maven repository, as `//> using repository` does.
 
 ## Libraries
 
-`scivolo-fetch` resolves as Coursier does and reads Coursier's settings:
+`scivolo-fetch` resolves as `coursier fetch` does:
 
-- Repositories: Maven Central, or those `COURSIER_REPOSITORIES` lists; then `--repository` and
-  `//> using repository`.
-- Credentials: `COURSIER_CREDENTIALS`, else Coursier's `credentials.properties`; sent over https,
-  and over http unless `https-only`.
+- Repositories: Maven Central, or those `SCIVOLO_FETCH_REPOSITORIES` lists (separated by `|` or
+  blanks); then `--repository` and `//> using repository`, in order. A repository is:
+  - an `http(s)://` URL, which may hold `user:password@`;
+  - a directory, relative to the working directory for `--repository` and to the script's for
+    the directive;
+  - `central` or `m2Local` (`~/.m2/repository`).
+- Credentials: `SCIVOLO_FETCH_CREDENTIALS`, either lines `host(realm) user:password` or a file;
+  else `credentials.properties` in scivolo's configuration directory (`~/.config/scivolo`,
+  `~/Library/Application Support/scivolo` on macOS), in Coursier's format
+  (`PREFIX.host`, `.username`, `.password`, `.realm`, `.https-only`, `.auto`). They are sent over
+  https, and over http unless `https-only`.
 - Proxies: `https_proxy`, `http_proxy`, `ALL_PROXY` (also SOCKS) and `NO_PROXY`, as curl.
-- Cache: `SCIVOLO_MAVEN_CACHE`, else `maven` in scivolo's cache directory; Coursier's cache
-  (`COURSIER_CACHE` or its default) is read too, never written.
+- Cache: `SCIVOLO_MAVEN_CACHE`, else `maven` in scivolo's cache directory.
 - Not supported: Ivy repositories (`ivy2Local`), `-SNAPSHOT` versions from remote repositories,
-  Coursier's named repositories other than `central` and `m2Local`.
+  and named repositories other than `central` and `m2Local` (`jitpack`, `sonatype:…`).
 - The list of jars of a set of fixed versions is kept; a later run with the same `--dep`s and
   repositories reads no POM.
 
