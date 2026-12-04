@@ -1,6 +1,7 @@
 //! Operations: arithmetic, comparisons, conversions and calls; objects are in `objects`.
 
 use super::body::FnBuilder;
+use super::stubs::unsupported_feature;
 use crate::R;
 use cranelift_codegen::ir::condcodes::{FloatCC, IntCC};
 use cranelift_codegen::ir::{InstBuilder, MemFlagsData, Value, types};
@@ -63,17 +64,24 @@ impl FnBuilder<'_, '_> {
             return Err("a call of a non-function type".into());
         };
         let mut values = Vec::with_capacity(args.len());
-        for (&a, p) in args.iter().zip(params) {
+        for (&a, &p) in args.iter().zip(&params) {
             values.push(self.arg_of(a, p)?);
         }
-        let direct = match *self.reach.world.pool.val(ptr) {
-            Val::Global(g, _) => Some(self.decls.func(self.module, self.reach, g)?),
-            Val::Local(l, _) => self.methods.get(&l.0).copied(),
-            _ => None,
+        let (callee, local) = match *self.reach.world.pool.val(ptr) {
+            Val::Global(g, _) => (Some(g), None),
+            Val::Local(l, _) => (None, self.methods.get(&l.0).copied()),
+            _ => (None, None),
+        };
+        let direct = match callee.map(|g| (g, unsupported_feature(&self.reach.world.pool, g))) {
+            Some((_, Some((stub, feature)))) => {
+                Some(self.decls.unsupported(self.module, stub, sig.clone(), feature)?)
+            }
+            Some((g, None)) => Some(self.decls.func(self.module, self.reach, g)?),
+            None => local,
         };
         let call = match direct {
             Some(f) => {
-                self.callee_args(f, &mut values)?;
+                self.callee_args(f, callee, &params, &mut values)?;
                 let fref = self.module.declare_func_in_func(f, self.b.func);
                 self.b.ins().call(fref, &values)
             }
