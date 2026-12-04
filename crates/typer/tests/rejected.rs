@@ -3543,3 +3543,16 @@ fn main_proxies_named_like_an_object_without_companion_class_are_errors() {
         &["object bar {\n  @main def foo(x: Int) = ()\n}\n"],
     );
 }
+
+#[test]
+fn missing_members_named_with_dollars() {
+    let o = "object O { object Inner; val a = 1 }\nobject T:\n";
+    check(
+        &[
+            (&format!("{o}  O.`a$b`\n"), "value a$b is not a member of object O"),
+            (&format!("{o}  O.`a$`\n"), "unsupported member not found"),
+            (&format!("{o}  O.`Inner$`\n"), "unsupported member not found"),
+        ],
+        &[],
+    );
+}

@@ -92,7 +92,8 @@ impl Typer<'_> {
         }
         let plain = text.chars().next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
             && text.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$')
-            && text.chars().any(|c| c != '_');
+            && text.chars().any(|c| c != '_')
+            && !text.ends_with('$');
         if !plain
             || matches!(&*text, nme::VALUES | nme::VALUE_OF)
             || !matches!(self.ast.tree(id), Tree::Select { .. })
