@@ -870,7 +870,7 @@ i22575.scala	refused	the typer does not support requireConst of a value it does 
 i22589.scala	skipped	option `-Ysafe-init-global`
 i22589b.scala	passed	
 i22589c.scala	passed	
-i22592.scala	accepted	
+i22592.scala	passed	
 i22620.scala	passed	
 i22660.scala	passed	
 i22670	skipped	warnings as errors

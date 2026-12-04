@@ -3543,3 +3543,26 @@ fn main_proxies_named_like_an_object_without_companion_class_are_errors() {
         &["object bar {\n  @main def foo(x: Int) = ()\n}\n"],
     );
 }
+
+#[test]
+fn level_zero_terms_and_this_in_quotes_are_errors() {
+    let this = "access to Bar.this from wrong staging level:\n - the definition is at level 0,";
+    let param = "access to parameter x from wrong staging level";
+    let class = |body: &str| {
+        format!(
+            "import scala.quoted.*\nclass Bar:\n  def local = ()\n  def m(using Quotes): Expr[Unit] = {body}\n"
+        )
+    };
+    let (local, this_local) = (class("'{ local }"), class("'{ this.local }"));
+    let param_text = "import scala.quoted.*\nobject O:\n  def f(x: Int)(using Quotes): Expr[Int] = '{ x }\n";
+    let accepted = "import scala.quoted.*
+object O:
+  def nested(using Quotes): Expr[Int] = '{ val z = 1; ${ Expr(1) } + z }
+  def inner(using Quotes): Expr[Int] = '{ val z = 1; ${ '{ z + 1 } } }
+  def lambda(using Quotes): Expr[Int => Int] = '{ (a: Int) => a + 1 }
+  def cls(using Quotes): Expr[Int] = '{ class A { def p = q; def q = 1 }; new A().p }
+  def fwd(using Quotes): Expr[Int] = '{ def f: Int = g; def g = 1; f }
+  def spliced(x: Int)(using Quotes): Expr[Int] = '{ ${ Expr(x) } + 1 }
+";
+    check(&[(&local, this), (&this_local, this), (param_text, param)], &[accepted]);
+}
