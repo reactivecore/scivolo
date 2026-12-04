@@ -35,13 +35,6 @@ impl Typer<'_> {
         self.diags.items.extend(kept);
     }
 
-    /// Drops the diagnostics from `from` up to `to` as `retract_diags` drops those from a mark.
-    pub fn retract_diags_between(&mut self, (from, to): (usize, usize)) {
-        let rest = self.diags.items.split_off(to.min(self.diags.items.len()));
-        self.retract_diags(from);
-        self.diags.items.extend(rest);
-    }
-
     /// Drops the diagnostics from `mark` on but those completions reported outside the code of
     /// `typeChecks`, whose definitions report to its own reporter.
     pub fn retract_checked_code_diags(&mut self, mark: usize) {

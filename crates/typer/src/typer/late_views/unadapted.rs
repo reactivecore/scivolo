@@ -14,10 +14,11 @@ use tasty::{Type, TypeId, TypeVars, VarId};
 
 /// The arguments of a call of one method typed while the call is tried, in their order, each as
 /// it was before its adaptation: the state before the first and before the last's adaptation,
-/// the trees under the arguments that typing defined nothing for then, whether constraints
-/// changed between them, and the diagnostics reported between them, by adaptations; broken
-/// once an argument reported something, changed more than constraints and diagnostics after the
-/// one before, or was typed otherwise.
+/// the trees under the arguments that typing defined nothing for then, and whether constraints
+/// changed between them; closed once an argument's adaptation failed, the arguments after it not
+/// kept (dotty caches no argument typed while an error is pending); broken once an argument
+/// reported something, changed more than constraints after the one before, or was typed
+/// otherwise.
 #[derive(Default)]
 pub struct Unadapted {
     first: Option<TyperMark>,
@@ -25,7 +26,7 @@ pub struct Unadapted {
     typed: Vec<(NodeId, TNodeId)>,
     fresh: Vec<NodeId>,
     gaps: bool,
-    reported: Vec<(usize, usize)>,
+    closed: bool,
     broken: bool,
 }
 
@@ -52,14 +53,18 @@ impl CallTrial {
 }
 
 impl Unadapted {
-    /// Gives the arguments kept by the failed call, if they are `args`, all its arguments.
+    /// Gives the arguments kept by the failed call, if they are `args`, all its arguments, or
+    /// their first ones before the record closed.
     pub fn finished(self, args: &[NodeId]) -> Option<TrialArgs> {
         let (Some(before), Some(after)) = (self.first, self.last) else { return None };
-        if self.broken || !self.typed.iter().map(|&(a, _)| a).eq(args.iter().copied()) {
+        let n = self.typed.len();
+        let prefix = n <= args.len() && self.typed.iter().map(|&(a, _)| a).eq(args[..n].iter().copied());
+        if self.broken || !prefix || !self.closed && n != args.len() {
             return None;
         }
-        let typed = self.typed.into_iter().map(|(_, t)| Some(t)).collect();
-        Some(TrialArgs { before, after, typed, fresh: self.fresh, gaps: self.gaps, reported: self.reported })
+        let kept = self.typed.into_iter().map(|(_, t)| Some(t));
+        let typed = kept.chain(std::iter::repeat_n(None, args.len() - n)).collect();
+        Some(TrialArgs { before, after, typed, fresh: self.fresh, gaps: self.gaps })
     }
 }
 
@@ -95,15 +100,21 @@ impl Typer<'_> {
         if by_name || pre.is_some() {
             return self.arg_against(a, pre, formal, ctx);
         }
-        let Some(u) = self.late_views.unadapted.get_mut(&proto).filter(|u| !u.broken) else {
+        let before = TyperMark::take(self);
+        let last = self.late_views.unadapted.get(&proto).and_then(|u| u.last.as_ref());
+        let closes = last.is_some_and(|last| before.failed_since(last, self));
+        let Some(u) = self.late_views.unadapted.get_mut(&proto).filter(|u| !u.broken && !u.closed) else {
             return self.arg_against(a, None, formal, ctx);
         };
         if i != u.typed.len() || matches!(self.ast.tree(a), Tree::NamedArg { .. }) {
             u.broken = true;
             return self.arg_against(a, None, formal, ctx);
         }
+        if closes {
+            u.closed = true;
+            return self.arg_against(a, None, formal, ctx);
+        }
 
-        let before = TyperMark::take(self);
         self.late_views.capture = Some((a, proto));
         let arg = self.typed(a, Pt::Type(formal), ctx);
         self.late_views.capture = None;
@@ -111,13 +122,10 @@ impl Typer<'_> {
         let captured = captured.filter(|c| !self.is_method_with_params_typed(c.tree));
 
         let Some(u) = self.late_views.unadapted.get_mut(&proto) else { return arg };
-        let follows = u.last.as_ref().is_none_or(|last| before.fails_only_since(last));
+        let follows = u.last.as_ref().is_none_or(|last| before.is_same_but_constraint(last));
         match captured {
             Some(c) if c.arg == a && follows && c.mark.reports_nothing_since(&before) => {
-                if let Some(last) = &u.last {
-                    u.gaps |= before.constrained_since(last);
-                    u.reported.extend(last.diags_until(&before));
-                }
+                u.gaps |= u.last.as_ref().is_some_and(|last| before.constrained_since(last));
                 u.first.get_or_insert(before);
                 u.typed.push((a, c.tree));
                 u.last = Some(c.mark);

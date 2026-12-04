@@ -9,12 +9,14 @@ class KA:
   def p[T](x: T, y: Int): String = "KA.p"
   def g[T](x: Long, t: T, y: Int): T = t
   def w(x: KW[Long], y: Int): Long = 0L
+  def h(x: Long, y: Long, z: Long): Long = 0L
 
 class KB:
   def f(x: Any, y: String): Any = x
   def p(x: Any, y: String): String = s"KB.p ${x.getClass.getName} $x $y"
   def g(x: Any, t: Any, y: String): String = x.getClass.getName
   def w(x: Any, y: String): String = x.asInstanceOf[KW[?]].x.getClass.getName
+  def h(x: Any, y: Any, z: Any): String = s"${kshow(x)} ${kshow(y)} ${kshow(z)}"
 
 object KA:
   implicit def toKB(a: KA): KB = KB()
@@ -43,3 +45,5 @@ def kside(i: Int): Unit = println(s"side $i")
   println(kshow(KA().f(List(KA().f(5, "s")).head, "t")))
   println(KA().f(KA().f(5, "s").getClass.getName.length, "t"))
   println(KA().f(KA().f(5, "s").getClass.getName, "t"))
+  println(KA().h(KA().f(5, "s"), 7, 8))
+  println(KA().h(1, KA().f(5, "s"), 8))

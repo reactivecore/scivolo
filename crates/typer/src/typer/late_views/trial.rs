@@ -17,15 +17,14 @@ pub struct CallTrial {
 }
 
 /// The arguments of a call typed while it was tried: the states around, the trees under them
-/// that typing defined nothing for, whether constraints changed between them, and the ranges of
-/// diagnostics reported between them, which keeping them drops.
+/// that typing defined nothing for, and whether constraints changed between them; an argument
+/// not kept is `None`, typed again by the call that follows.
 pub struct TrialArgs {
     pub before: TyperMark,
     pub after: TyperMark,
     pub typed: Vec<Option<TNodeId>>,
     pub fresh: Vec<NodeId>,
     pub gaps: bool,
-    pub reported: Vec<(usize, usize)>,
 }
 
 impl CallTrial {
@@ -81,11 +80,7 @@ impl CallTrial {
             t.forget_definitions(self.fresh);
             return;
         };
-        let unsupported = args.before.unsupported.clone();
-        TyperMark { constraint: t.constraint.attempt(), unsupported, ..args.after }.restore(t);
-        for &range in args.reported.iter().rev() {
-            t.retract_diags_between(range);
-        }
+        TyperMark { constraint: t.constraint.attempt(), ..args.after }.restore(t);
         t.protos[proto] = FunProto { typed: Some(args.typed), ..self.proto };
         t.forget_definitions(args.fresh);
         t.late_views.kept.insert(proto);
@@ -131,20 +126,19 @@ impl Typer<'_> {
             let p = &self.protos[proto];
             let args: Vec<NodeId> = p.args.iter().chain(p.dual.iter().flatten()).copied().collect();
             let fresh = self.undefined_trees(&args);
-            let args =
-                TrialArgs { before, after, typed: typed.clone(), fresh, gaps: false, reported: Vec::new() };
+            let args = TrialArgs { before, after, typed: typed.clone(), fresh, gaps: false };
             self.late_views.trials.insert(proto, Some(args));
         }
         Ok(typed)
     }
 
-    /// Gives the arguments of `proto` typed by a failed call to them and kept, if `args` are all
-    /// of them and all are typed (dotty's cached `FunProto.typedArgs`).
-    pub fn kept_typed_args(&self, proto: usize, args: &[NodeId]) -> Option<Vec<TNodeId>> {
+    /// Gives the arguments of `proto` typed by a failed call to them and kept, `None` for one not
+    /// kept, if `args` are all of them (dotty's cached `FunProto.typedArgs`).
+    pub fn kept_typed_args(&self, proto: usize, args: &[NodeId]) -> Option<Vec<Option<TNodeId>>> {
         let p = &self.protos[proto];
         if !self.late_views.kept.contains(&proto) || args != p.args {
             return None;
         }
-        p.typed.as_ref()?.iter().copied().collect()
+        p.typed.clone()
     }
 }

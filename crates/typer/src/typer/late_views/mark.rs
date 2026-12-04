@@ -3,7 +3,7 @@
 
 use super::super::{Typer, implicits::Snapshot, report::RefusalMark, unique_names::UniqueMark};
 use crate::constraint::attempt::Attempt;
-use syntax::names::FreshCounters;
+use syntax::{diag::Level, names::FreshCounters};
 
 /// The parts of the typer's state that typing a call changes and a failed call restores.
 #[derive(Clone)]
@@ -58,9 +58,13 @@ impl TyperMark {
         self.diags >= earlier.diags && unsupported && rest.is_same_but_constraint(earlier)
     }
 
-    /// Gives the range of the diagnostics reported between `self` and `later`, if any.
-    pub fn diags_until(&self, later: &TyperMark) -> Option<(usize, usize)> {
-        (later.diags > self.diags).then_some((self.diags, later.diags))
+    /// Tells whether an adaptation failed between `earlier` and `self` and changed nothing else
+    /// a trial undoes but constraints: it reported an error or a refusal of a call tried.
+    pub fn failed_since(&self, earlier: &TyperMark, t: &Typer<'_>) -> bool {
+        let errors = t.diags.items.get(earlier.diags..self.diags).unwrap_or_default();
+        let failed =
+            self.unsupported != earlier.unsupported || errors.iter().any(|d| d.level == Level::Error);
+        failed && self.fails_only_since(earlier)
     }
 
     /// Tells whether nothing a trial undoes but constraints changed between `self` and `other`.
