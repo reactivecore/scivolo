@@ -82,7 +82,7 @@ impl Units {
             typer.check_macro_annotated();
             typer.check_forward_refs(root);
         }
-        for refusal in typer.take_exhausted_budgets() {
+        for refusal in typer.take_exhausted_budgets(true) {
             typer.unsupported_at(Span::NONE, refusal);
         }
         self.note(&mut typer);

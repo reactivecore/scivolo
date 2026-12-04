@@ -37,7 +37,7 @@ impl Units {
         let refusals = typer.with_inlining(false, |i| i.run_all(root));
         self.refused.extend(refusals);
         self.refused.extend(typer.take_refusals());
-        let exhausted = typer.take_exhausted_budgets();
+        let exhausted = typer.take_exhausted_budgets(false);
         self.refused.extend(exhausted.into_iter().map(|refusal| (Span::NONE, refusal.to_owned())));
 
         self.syms = std::mem::take(&mut typer.syms);
