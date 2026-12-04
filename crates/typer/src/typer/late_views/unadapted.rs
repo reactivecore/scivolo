@@ -4,7 +4,8 @@
 //! adapted to them, kept if the call fails (dotty's `FunProto.typedArg` with `cacheTypedArg`).
 
 use super::super::{Pt, Typer};
-use super::trial::{CallTrial, TrialArgs, TyperMark};
+use super::mark::TyperMark;
+use super::trial::{CallTrial, TrialArgs};
 use crate::constraint::attempt::Attempt;
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
@@ -13,9 +14,10 @@ use tasty::{Type, TypeId, TypeVars, VarId};
 
 /// The arguments of a call of one method typed while the call is tried, in their order, each as
 /// it was before its adaptation: the state before the first and before the last's adaptation,
-/// the trees under the arguments that typing defined nothing for then, and whether constraints
-/// changed between them; broken once an argument reported something, changed more than
-/// constraints after the one before, or was typed otherwise.
+/// the trees under the arguments that typing defined nothing for then, whether constraints
+/// changed between them, and the diagnostics reported between them, by adaptations; broken
+/// once an argument reported something, changed more than constraints and diagnostics after the
+/// one before, or was typed otherwise.
 #[derive(Default)]
 pub struct Unadapted {
     first: Option<TyperMark>,
@@ -23,6 +25,7 @@ pub struct Unadapted {
     typed: Vec<(NodeId, TNodeId)>,
     fresh: Vec<NodeId>,
     gaps: bool,
+    reported: Vec<(usize, usize)>,
     broken: bool,
 }
 
@@ -56,7 +59,7 @@ impl Unadapted {
             return None;
         }
         let typed = self.typed.into_iter().map(|(_, t)| Some(t)).collect();
-        Some(TrialArgs { before, after, typed, fresh: self.fresh, gaps: self.gaps })
+        Some(TrialArgs { before, after, typed, fresh: self.fresh, gaps: self.gaps, reported: self.reported })
     }
 }
 
@@ -64,7 +67,8 @@ impl Typer<'_> {
     /// Types `a`, positional argument `i` of `proto`, against its parameter type `formal` as
     /// `arg_against` does with `pre`, `a` typed before if any, and records how `a` fared; if `a`
     /// is not typed yet, is taken by value, and `start_keeping_unadapted` keeps the arguments of
-    /// `proto`, records `a` typed before its adaptation unless that has a method type.
+    /// `proto`, records `a` typed before its adaptation unless that has a method type other than
+    /// one of a single empty parameter list.
     pub fn trial_arg_against(
         &mut self,
         (proto, i): (usize, usize),
@@ -104,13 +108,16 @@ impl Typer<'_> {
         let arg = self.typed(a, Pt::Type(formal), ctx);
         self.late_views.capture = None;
         let captured = self.late_views.captured.take();
-        let captured = captured.filter(|c| !self.is_method_typed(c.tree));
+        let captured = captured.filter(|c| !self.is_method_with_params_typed(c.tree));
 
         let Some(u) = self.late_views.unadapted.get_mut(&proto) else { return arg };
-        let follows = u.last.as_ref().is_none_or(|last| before.is_same_but_constraint(last));
+        let follows = u.last.as_ref().is_none_or(|last| before.fails_only_since(last));
         match captured {
             Some(c) if c.arg == a && follows && c.mark.reports_nothing_since(&before) => {
-                u.gaps |= u.last.as_ref().is_some_and(|last| before.constrained_since(last));
+                if let Some(last) = &u.last {
+                    u.gaps |= before.constrained_since(last);
+                    u.reported.extend(last.diags_until(&before));
+                }
                 u.first.get_or_insert(before);
                 u.typed.push((a, c.tree));
                 u.last = Some(c.mark);
@@ -163,5 +170,21 @@ impl Typer<'_> {
         let tpe = self.zonk(self.tpd.tpe(tree));
         let info = self.method_info(tpe).unwrap_or(tpe);
         matches!(self.u.ty(info), Type::Method { .. } | Type::Poly { .. })
+    }
+
+    /// Tells whether `tree` is a method not applied yet, as `is_method_typed`, but not one of a
+    /// single empty parameter list, as the Java method `s.length` that adaptation applies to `()`.
+    pub fn is_method_with_params_typed(&mut self, tree: TNodeId) -> bool {
+        let tpe = self.zonk(self.tpd.tpe(tree));
+        self.empty_method_result(tpe).is_none() && self.is_method_typed(tree)
+    }
+
+    /// Gives the result type of `tpe` if it is a method of a single empty parameter list, the
+    /// type of a reference to it applied to `()`.
+    pub fn empty_method_result(&mut self, tpe: TypeId) -> Option<TypeId> {
+        let info = self.method_info(tpe).unwrap_or(tpe);
+        let m = self.u.method(info).filter(|m| m.params.is_empty() && !m.implicit && !m.contextual)?;
+        let result = m.result;
+        self.u.method(result).is_none().then_some(result)
     }
 }

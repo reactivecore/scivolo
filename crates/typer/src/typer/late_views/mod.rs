@@ -6,6 +6,7 @@
 
 mod arg_outcomes;
 mod inserted_apply;
+mod mark;
 mod trial;
 mod unadapted;
 
