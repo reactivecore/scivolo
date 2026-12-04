@@ -6,55 +6,21 @@ use std::path::PathBuf;
 /// The variable that names the cache directory of downloaded files.
 const CACHE_VAR: &str = "SCIVOLO_MAVEN_CACHE";
 
-/// The variable that names Coursier's cache directory.
-const COURSIER_CACHE_VAR: &str = "COURSIER_CACHE";
-
-/// The variable that names the user's home directory.
-const HOME_VAR: &str = "HOME";
-
-/// The variable that names the user's cache directory on Linux.
-const XDG_CACHE_VAR: &str = "XDG_CACHE_HOME";
-
-/// The variable that names the user's local application data on Windows.
-const LOCAL_APP_DATA_VAR: &str = "LOCALAPPDATA";
-
-/// Where downloaded files are kept, Coursier's cache that is read too, and whether to download.
+/// Where downloaded files are kept, and whether to download.
 pub struct Cache {
     pub dir: PathBuf,
-    pub coursier: Option<PathBuf>,
     pub offline: bool,
 }
 
 impl Cache {
     /// Locates the cache: `dir` if given, else `$SCIVOLO_MAVEN_CACHE`, else `maven` in scivolo's
-    /// cache directory; Coursier's cache (`$COURSIER_CACHE` or its default) if it exists.
+    /// cache directory.
     pub fn locate(dir: Option<PathBuf>, offline: bool) -> Cache {
         let dir = dir
             .or_else(|| std::env::var_os(CACHE_VAR).map(PathBuf::from))
             .unwrap_or_else(|| dist::cache_dir().join("maven"));
-        Cache { dir, coursier: coursier_cache().filter(|d| d.is_dir()), offline }
+        Cache { dir, offline }
     }
-
-    /// Returns the directories to look for a cached file in, this cache's first.
-    pub fn dirs(&self) -> impl Iterator<Item = &PathBuf> {
-        std::iter::once(&self.dir).chain(&self.coursier)
-    }
-}
-
-/// Determines Coursier's cache directory: `$COURSIER_CACHE`, else its default for this OS.
-fn coursier_cache() -> Option<PathBuf> {
-    if let Some(dir) = std::env::var_os(COURSIER_CACHE_VAR) {
-        return Some(PathBuf::from(dir));
-    }
-    if cfg!(windows) {
-        return std::env::var_os(LOCAL_APP_DATA_VAR).map(|d| PathBuf::from(d).join("Coursier/cache/v1"));
-    }
-    let home = PathBuf::from(std::env::var_os(HOME_VAR)?);
-    Some(match std::env::var_os(XDG_CACHE_VAR) {
-        _ if cfg!(target_os = "macos") => home.join("Library/Caches/Coursier/v1"),
-        Some(xdg) => PathBuf::from(xdg).join("coursier/v1"),
-        None => home.join(".cache/coursier/v1"),
-    })
 }
 
 /// Determines the path of `url` in a cache, as Coursier's `CachePath.localFile`:

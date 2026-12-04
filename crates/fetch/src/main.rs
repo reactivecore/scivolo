@@ -33,7 +33,7 @@ struct Args {
     /// cache directory].
     #[arg(long, value_name = "DIR")]
     cache: Option<PathBuf>,
-    /// Uses only files already in the cache, Coursier's included.
+    /// Uses only files already in the cache.
     #[arg(long)]
     offline: bool,
 }

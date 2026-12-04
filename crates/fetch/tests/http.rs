@@ -76,7 +76,7 @@ fn fetch(urls: &[&str], root: &str, cache: &Cache) -> Result<Vec<String>, String
 fn cache(name: &str) -> Cache {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
     let _ = std::fs::remove_dir_all(&dir);
-    Cache { dir, coursier: None, offline: false }
+    Cache { dir, offline: false }
 }
 
 /// Returns the cache directory of the files of server `authority`, as user `user`.

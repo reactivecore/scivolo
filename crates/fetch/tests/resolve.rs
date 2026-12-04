@@ -26,7 +26,7 @@ fn fetch(roots: &[&str], intransitive: &[&str], exclusions: &[&str]) -> Result<V
     let roots =
         roots.iter().map(|r| root(r, true)).chain(intransitive.iter().map(|r| root(r, false))).collect();
     let request = Request { roots, exclusions: exclusions.iter().map(|e| module(e)).collect() };
-    let cache = Cache { dir: PathBuf::from("unused"), coursier: None, offline: true };
+    let cache = Cache { dir: PathBuf::from("unused"), offline: true };
     let files = resolve(&[Repository::Local(repo())], &cache, &request)?;
     Ok(files.iter().map(|f| f.strip_prefix(repo()).unwrap().to_string_lossy().into_owned()).collect())
 }

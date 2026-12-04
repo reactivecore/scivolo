@@ -96,13 +96,13 @@ impl Remote {
         let user = self.user.as_ref().map_or(String::new(), |u| format!("{u}@"));
         let rel = cache_path(&format!("{scheme}://{user}{rest}"))
             .ok_or_else(|| format!("{shown}: not a valid cache path"))?;
-        if let Some(file) = cache.dirs().map(|d| d.join(&rel)).find(|f| f.is_file()) {
-            return Ok(Some(file));
+        let dest = cache.dir.join(&rel);
+        if dest.is_file() {
+            return Ok(Some(dest));
         }
         if cache.offline {
             return Ok(None);
         }
-        let dest = cache.dir.join(&rel);
         let url = http::Url { fetched: &format!("{}/{path}", self.url), shown: &shown };
         Ok(http::download(&self.agent, &url, &dest)?.then_some(dest))
     }
