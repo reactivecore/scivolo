@@ -1,0 +1,4 @@
+# A changed distribution changes the option --scivolo-stamp, also where sbt caches tasks.
+> recordStamp
+$ copy-file changes/added.txt dist/lib/added.txt
+> checkStampChanged
