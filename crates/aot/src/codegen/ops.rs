@@ -1,6 +1,7 @@
 //! Operations: arithmetic, comparisons, conversions and calls; objects are in `objects`.
 
 use super::body::FnBuilder;
+use super::stubs::unsupported_feature;
 use crate::R;
 use cranelift_codegen::ir::condcodes::{FloatCC, IntCC};
 use cranelift_codegen::ir::{InstBuilder, MemFlagsData, Value, types};
@@ -66,14 +67,17 @@ impl FnBuilder<'_, '_> {
         for (&a, &p) in args.iter().zip(&params) {
             values.push(self.arg_of(a, p)?);
         }
-        let callee = match *self.reach.world.pool.val(ptr) {
-            Val::Global(g, _) => Some(g),
-            _ => None,
+        let (callee, local) = match *self.reach.world.pool.val(ptr) {
+            Val::Global(g, _) => (Some(g), None),
+            Val::Local(l, _) => (None, self.methods.get(&l.0).copied()),
+            _ => (None, None),
         };
-        let direct = match *self.reach.world.pool.val(ptr) {
-            Val::Global(g, _) => Some(self.decls.func(self.module, self.reach, g)?),
-            Val::Local(l, _) => self.methods.get(&l.0).copied(),
-            _ => None,
+        let direct = match callee.map(|g| (g, unsupported_feature(&self.reach.world.pool, g))) {
+            Some((_, Some((stub, feature)))) => {
+                Some(self.decls.unsupported(self.module, stub, sig.clone(), feature)?)
+            }
+            Some((g, None)) => Some(self.decls.func(self.module, self.reach, g)?),
+            None => local,
         };
         let call = match direct {
             Some(f) => {
