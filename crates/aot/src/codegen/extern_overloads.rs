@@ -36,7 +36,7 @@ pub fn fits(world: &mut World, g: GlobalId, params: &[TypeId]) -> R<Vec<Option<F
         let DefnKind::Define { ty, body } = &defn.kind else { continue };
         let Type::Function(own, _) = world.pool.ty(*ty) else { continue };
         let Some(Inst::Label(_, block_params)) = body.insts.first() else { continue };
-        if !own.ends_with(params) || block_params.len() < params.len() {
+        if !own.ends_with(params) || own.len() > params.len() + 1 || block_params.len() < params.len() {
             continue;
         }
         let locals = &block_params[block_params.len() - params.len()..];
