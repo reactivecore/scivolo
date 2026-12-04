@@ -84,6 +84,12 @@ impl Typer<'_> {
                 }
                 self.mark_inferred(body);
             }
+            let in_member_inline = self
+                .enclosing_inline(ctx.owner)
+                .is_some_and(|m| self.u.symbol(m).owner.is_some_and(|o| self.u.is_class(o)));
+            if !in_member_inline {
+                self.make_quote_inlineable(body, ctx);
+            }
         }
         applied
     }

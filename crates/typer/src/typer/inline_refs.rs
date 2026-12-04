@@ -79,10 +79,20 @@ impl Typer<'_> {
         self.needs_inline_accessor_from(sym, ctx.owner)
     }
 
-    /// Whether a reference to `sym` from `owner` is in the body of an inline member method,
-    /// outside which `sym` is not public, and `sym` is not defined in that method, nor an inline
-    /// method, nor a constant value, nor `@publicInBinary` (dotty's `needsAccessor`).
+    /// Whether a reference to `sym` from `owner` is in the body of an inline method and needs an
+    /// accessor there (`needs_accessor_within`).
     pub fn needs_inline_accessor_from(&mut self, sym: SymbolId, owner: SymbolId) -> bool {
+        match self.enclosing_inline(owner) {
+            Some(inline) => self.needs_accessor_within(sym, inline),
+            None => false,
+        }
+    }
+
+    /// Whether a reference to `sym` in code of member method `inline`, which is inlined or
+    /// staged in a quote, needs an accessor: `sym` is not public outside `inline`, not defined in
+    /// it, nor an inline method, nor a constant value, nor `@publicInBinary` (dotty's
+    /// `needsAccessor`).
+    pub fn needs_accessor_within(&mut self, sym: SymbolId, inline: SymbolId) -> bool {
         let (flags, kind) = (self.u.symbol(sym).flags, self.u.symbol(sym).kind);
         let restricted =
             [PRIVATE, PRIVATEqualified, PROTECTED, PROTECTEDqualified].iter().any(|&t| flags.has(t))
@@ -94,7 +104,6 @@ impl Typer<'_> {
         {
             return false;
         }
-        let Some(inline) = self.enclosing_inline(owner) else { return false };
         if kind == tasty::Kind::Val && !flags.has(tasty::tags::MUTABLE) {
             self.complete(sym);
             let info = self.u.info(sym);
