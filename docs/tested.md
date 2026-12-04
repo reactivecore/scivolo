@@ -16,9 +16,11 @@ part of the build or `ci`: tried by hand in a clone (`just sbt-try DIR clean tes
 
 Changes in the clones:
 
-- Ox: sbt 2.0.12 → 1.12.15 (the plugin is sbt 1.x); `build.sbt` holds only `core` with its dependencies and
-  options.
+- Ox: sbt 2.0.12 → 1.12.15; `build.sbt` holds only `core` with its dependencies and options. With its own
+  sbt 2.0.12 build and `core` enabling the plugin, `core` compiles; its tests are refused under
+  `-Wnonunit-statement` (#658).
 - sttp client4: sbt 2.0.12 → 1.12.15; `build.sbt` holds only `core` with its dependencies and options, and
   the Scala 2.13 test server its tests start.
-- Tapir: sbt 2.1.0 → 1.12.15; `build.sbt` holds only `core` with its dependencies and options.
+- Tapir: its own sbt 2.1.0 build; `core` enables the plugin on its Scala 3 JVM row
+  (`.configureRows(row => Option.when(row.contains(VirtualAxis.jvm) && row.contains(VirtualAxis.scalaABIVersion(scala3)))(_.enablePlugins(ScivoloPlugin)))`).
 - Play JSON: `scalaVersion` 3.9.0 (was 2.13.16; `Scala3` was 3.3.3).
