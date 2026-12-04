@@ -24,9 +24,10 @@ fn run_script(name: &str, as_flags: bool, options: &[&str]) -> Option<std::proce
         .filter_map(|l| l.strip_prefix("//> using dep "))
         .map(|d| d.trim().to_owned())
         .collect();
+    let wanted = libs::deps::Libraries { deps: deps.clone(), repositories: Vec::new() };
     let code: Vec<&str> =
         program.lines().map(|l| if as_flags && l.starts_with("//>") { "" } else { l }).collect();
-    if let Err(e) = libs::jars().and_then(|_| libs::deps::fetch(&deps).map_err(|e| e.to_string()))
+    if let Err(e) = libs::jars().and_then(|_| libs::deps::fetch(&wanted).map_err(|e| e.to_string()))
         && std::env::var_os("CI").is_none()
     {
         eprintln!("skipped: {e}");

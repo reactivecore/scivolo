@@ -24,7 +24,7 @@ default: gates
 # them in the VM. Needs `ref/scala-native` (`just fetch-scala-native`) and scala-cli.
 sn-tests *dirs:
     scripts/sn-tests.sh {{ dirs }}
-    cargo build -q --release -p scivolo
+    cargo build -q --release -p scivolo -p scivolo-fetch
     scripts/sn-run.sh
 
 # Run test program `name` from tests/programs in the release VM, stopped after `SCIVOLO_TIMEOUT`
@@ -40,7 +40,7 @@ script file *args: release
 # Build method `entry` (an `(Int) => Int`) of test program `name` as the native executable
 # tmp/aot/<name>, which prints the method's result for its first argument.
 aot-build name entry:
-    cargo build -q --release -p scivolo-aot
+    cargo build -q --release -p scivolo-aot -p scivolo-fetch
     perl -e 'alarm 20; exec @ARGV' target/release/scivolo-aot --cp tests/programs/{{ name }} --entry {{ entry }} -o tmp/aot/{{ name }}
 
 # Build test program `name` (main class `name`) as the native executable tmp/aot/<name> and
@@ -48,7 +48,7 @@ aot-build name entry:
 aot-check name:
     #!/usr/bin/env bash
     set -euo pipefail
-    cargo build -q --release -p scivolo-aot
+    cargo build -q --release -p scivolo-aot -p scivolo-fetch
     perl -e 'alarm 20; exec @ARGV' target/release/scivolo-aot --cp tests/programs/{{ name }} -o tmp/aot/{{ name }} {{ name }}
     perl -e 'alarm 20; exec @ARGV' tmp/aot/{{ name }} > tmp/aot/{{ name }}.out
     diff tmp/aot/{{ name }}.out tests/programs/{{ name }}/{{ name }}.check
@@ -59,7 +59,7 @@ aot-check name:
 # `timeout (compile)` / `timeout (run)`, go to tmp/aot/failures.txt.
 aot-check-all:
     #!/usr/bin/env bash
-    cargo build -q --release -p scivolo-aot
+    cargo build -q --release -p scivolo-aot -p scivolo-fetch
     mkdir -p tmp/aot
     : > tmp/aot/failures.txt
     pass=0; fail=0
@@ -86,7 +86,7 @@ aot-check-all:
 # executable tmp/aot/src/<main> through the own frontend, and run it with `args`; compile and run
 # stop after 20 s each.
 aot-src dir main *args:
-    cargo build -q --release -p scivolo-aot
+    cargo build -q --release -p scivolo-aot -p scivolo-fetch
     mkdir -p tmp/aot/src
     perl -e 'alarm 20; exec @ARGV' target/release/scivolo-aot -o tmp/aot/src/{{ main }} --main {{ main }} {{ dir }}
     perl -e 'alarm 20; exec @ARGV' tmp/aot/src/{{ main }} {{ args }}
@@ -95,14 +95,14 @@ aot-src dir main *args:
 # output with its `.check` file, compile and run stopped after 20 s each; rows go to
 # tmp/aot/src/results.tsv, the failures grouped by reason to tmp/aot/src/refusals.txt.
 aot-src-all: fetch-libs
-    cargo build -q --release -p scivolo-aot
+    cargo build -q --release -p scivolo-aot -p scivolo-fetch
     python3 scripts/aot_src.py
 
 # Build the dotty tests the VM passes (default: all; a number `n`: an evenly spaced sample of
 # `n`; else the comma-separated names `n`) as native executables and compare them with their
 # `.check`, 20 s per compile and run; results in tmp/aot/dotty/results.tsv.
 aot-dotty n="0":
-    cargo build -q --release -p scivolo-aot
+    cargo build -q --release -p scivolo-aot -p scivolo-fetch
     python3 scripts/aot-dotty.py '{{ n }}'
 
 # Build as aot-build does and run the executable with `args`, stopped after 20 s.
@@ -300,7 +300,7 @@ lib-jars-report: release
 # compare their NIR with the published jars' and scala-cli's and run its tests/aot programs on
 # jars with our NIR; results under tmp/srclib/<name>.
 lib-source name: fetch-libs
-    cargo build -q --release -p scivolo-aot -p scivolo-nir-dump
+    cargo build -q --release -p scivolo-aot -p scivolo-fetch -p scivolo-nir-dump
     python3 scripts/lib-source.py '{{ name }}'
 
 # Compile Scala Native's library with Scala 3.9.0 (sbt, JDK; ADR 0046) into tmp/lib/sn,
@@ -944,7 +944,7 @@ sn-report timeout="300": release
     SCIVOLO_TIMEOUT={{ timeout }} scripts/sn-report.sh
 
 release:
-    cargo build -q --release -p scivolo
+    cargo build -q --release -p scivolo -p scivolo-fetch
 
 # Copy the library jars (Scala Native's, the Scala standard library) from the Coursier cache
 # into ref/libs.

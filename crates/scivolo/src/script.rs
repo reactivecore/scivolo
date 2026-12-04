@@ -3,6 +3,7 @@
 
 use crate::frontend::{self, Refused};
 use libimage::{Image, cache};
+use libs::deps::Libraries;
 use libs::{BUILD, NATIVE, SCALA, cache_dir};
 use lower::directives::directives;
 use lower::script::is_script;
@@ -16,15 +17,20 @@ pub fn is_source(arg: &str) -> bool {
     arg.ends_with(".scala") || arg.ends_with(".sc")
 }
 
-/// The dependencies the `//> using` directives of file `source` name; none if it is no source
-/// file or unreadable, or a directive is refused.
-pub fn using_deps(source: &str) -> Vec<String> {
+/// The dependencies and repositories the `//> using` directives of file `source` name; none if
+/// it is no source file or unreadable, or a directive is refused.
+pub fn using_libraries(source: &str) -> Libraries {
     let text = match is_source(source) {
         true => std::fs::read_to_string(source).unwrap_or_default(),
         false => String::new(),
     };
-    directives(&text, SCALA)
-        .map_or_else(|_| Vec::new(), |d| d.deps.iter().map(|&(_, d)| d.to_owned()).collect())
+    directives(&text, SCALA).map_or_else(
+        |_| Libraries::default(),
+        |d| Libraries {
+            deps: d.deps.iter().map(|&(_, d)| d.to_owned()).collect(),
+            repositories: d.repositories.iter().map(|&r| r.to_owned()).collect(),
+        },
+    )
 }
 
 /// The NIR directory of `source`, compiled with compiler options `options` against classpath

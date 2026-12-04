@@ -8,7 +8,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 # Standard texts by SPDX licence, for crates whose package has no licence file.
 STANDARD = ROOT / "licenses/spdx"
-ALLOWED = {"Apache-2.0", "Apache-2.0 WITH LLVM-exception", "MIT", "Unicode-3.0", "Zlib"}
+ALLOWED = {
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-3-Clause",
+    "CDLA-Permissive-2.0",
+    "ISC",
+    "MIT",
+    "Unicode-3.0",
+    "Zlib",
+}
 TEXT = re.compile(r"(licen[cs]e|copying|unlicense|copyright|notice)", re.IGNORECASE)
 # The files of `TEXT` that are no licence by themselves.
 NOTICE = re.compile(r"(copyright|notice)", re.IGNORECASE)
