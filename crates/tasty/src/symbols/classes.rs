@@ -113,8 +113,8 @@ impl Universe {
         c == base || self.linearized(c).contains(&base)
     }
 
-    /// The members of class `c` named `name` that `keep` accepts: those of the first class in
-    /// its linearization that declares any, private ones of base classes left out.
+    /// The members of class `c` named `name` that `keep` accepts: those of the first class in its
+    /// linearization, `c` even while it is computed, that declares any, private inherited ones out.
     pub fn member_where(
         &mut self,
         c: SymbolId,
@@ -123,7 +123,7 @@ impl Universe {
     ) -> Vec<SymbolId> {
         let name = name.id(self);
         let mut i = 0;
-        while let Some(&base) = self.linearized(c).get(i) {
+        while let Some(base) = if i == 0 { Some(c) } else { self.linearized(c).get(i).copied() } {
             i += 1;
             let found: Vec<SymbolId> = self
                 .decl(base, name)
