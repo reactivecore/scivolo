@@ -156,15 +156,11 @@ def check():
     shutil.copytree(DIST / name(), dist, symlinks=True)
     work = CHECK / "work"
     home = CHECK / "home"
-    for d in [work, home, CHECK / "coursier"]:
+    for d in [work, home]:
         d.mkdir(parents=True)
     shutil.copy2(ROOT / f"tests/programs/{HELLO}/{HELLO}.scala", work)
     env = {k: v for k, v in os.environ.items() if not k.startswith("SCIVOLO_") and k != "XDG_CACHE_HOME"}
-    env.update(
-        HOME=str(home),
-        COURSIER_CACHE=str(CHECK / "coursier"),
-        SCIVOLO_CACHE=str(CHECK / "cache"),
-    )
+    env.update(HOME=str(home), SCIVOLO_CACHE=str(CHECK / "cache"))
     bin_dir = dist / "bin"
     repo = ROOT / "crates/fetch/tests/repo"
     fetched = run([bin_dir / "scivolo-fetch", "--offline", "--no-default", "-r", repo, "q:t1:1"], env, work)
