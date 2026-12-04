@@ -11,24 +11,71 @@ use rustc_hash::FxHashSet;
 /// compared.
 const ROOTS: [&str; 4] = ["java/lang/Object", "scala/Any", "scala/AnyRef", "scala/Matchable"];
 
+/// The public classes of JDK 21 whose parents javalib's classes of the same name take without a
+/// JDK: each full name and the signature of JDK 21's class file, or its parents as one where it
+/// has none. Listed are those whose javalib class has every base class of JDK 21's, so that no
+/// upcast to a JDK base meets a runtime class without it, and `AccessControlException`, which
+/// javalib's private constructor leaves without instances.
+const JDK_21_PARENTS: [(&str, &str); 6] = [
+    ("java.security.AccessControlException", "Ljava/lang/SecurityException;"),
+    ("java.util.HexFormat", "Ljava/lang/Object;"),
+    (
+        "java.util.WeakHashMap",
+        "<K:Ljava/lang/Object;V:Ljava/lang/Object;>Ljava/util/AbstractMap<TK;TV;>;Ljava/util/Map<TK;TV;>;",
+    ),
+    ("java.util.regex.Matcher", "Ljava/lang/Object;Ljava/util/regex/MatchResult;"),
+    ("java.util.zip.Deflater", "Ljava/lang/Object;"),
+    ("java.util.zip.Inflater", "Ljava/lang/Object;"),
+];
+
 impl Universe {
     /// Replaces `parents`, those library class `c` declares, by the parents of its JDK class file
     /// if the base classes of the two differ, as for `AccessControlException`, a
     /// `SecurityException` in the JDK and an `Exception` in javalib, or `Deflater`, an
-    /// `AutoCloseable` in javalib only: dotty reads the class file. Unchanged without a JDK, for
-    /// an object's class, and if the class file's signature is refused or its type parameters
-    /// are not the library class's.
+    /// `AutoCloseable` in javalib only: dotty reads the class file. Without a JDK, by JDK 21's
+    /// parents where `JDK_21_PARENTS` lists `c`. Unchanged for an object's class, and if the
+    /// class file's signature is refused or its type parameters are not the library class's.
     pub fn adjust_for_jdk(&mut self, c: SymbolId, parents: &mut Vec<TypeId>) {
         if self.is_module_class(c) {
             return;
         }
-        let Some(info) = self.jdk_class_of(c) else { return };
+        let Some(info) = self.jdk_class_of(c) else {
+            self.adjust_for_jdk_21(c, parents);
+            return;
+        };
         if self.jdk_bases(&info) == self.library_bases(parents) {
             return;
         }
         if let Some(jdk) = jdk_parents(self, c, &info) {
             *parents = jdk;
             self.jdk_parented.insert(c);
+        }
+    }
+
+    /// Replaces `parents` of library class `c` by JDK 21's if `JDK_21_PARENTS` lists `c` and the
+    /// universe has neither a JDK nor javalib's sources.
+    fn adjust_for_jdk_21(&mut self, c: SymbolId, parents: &mut Vec<TypeId>) {
+        let library = !self.has_jdk() && !self.javalib_sources && self.symbol(c).tree.is_some();
+        if !library || !self.full_name_starts_with(c, "java.") {
+            return;
+        }
+        let full = self.full_name(c);
+        let Some(&(_, signature)) = JDK_21_PARENTS.iter().find(|(name, _)| *name == full) else { return };
+        let info = ClassInfo {
+            access: 0,
+            name: full.replace('.', "/"),
+            superclass: None,
+            interfaces: Vec::new(),
+            fields: Vec::new(),
+            methods: Vec::new(),
+            signature: Some(signature.to_owned()),
+            annotations: Vec::new(),
+            inner_classes: Vec::new(),
+            permitted: Vec::new(),
+            scala: None,
+        };
+        if let Some(jdk) = jdk_parents(self, c, &info) {
+            *parents = jdk;
         }
     }
 

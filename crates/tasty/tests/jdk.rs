@@ -188,6 +188,7 @@ const ROOTS: [&str; 4] = ["java/lang/Object", "scala/Any", "scala/AnyRef", "scal
 #[test]
 fn javalib_classes_have_the_base_classes_of_jdk_21() {
     let (Some(mut plain), Some(mut u)) = (with_javalib(), with_jdk_21()) else { return };
+    plain.set_javalib_sources();
     let mut differ = Vec::new();
     for (pkg, name, c) in public_jdk_21_classes(&mut u) {
         let internal = u.jdk_class_of(c).unwrap().name.clone();
@@ -198,6 +199,52 @@ fn javalib_classes_have_the_base_classes_of_jdk_21() {
         }
     }
     assert_eq!(differ, JAVALIB_PARENTS_DIFFER);
+}
+
+/// The classes of `JAVALIB_PARENTS_DIFFER` that take JDK 21's parents without a JDK.
+const JDK_21_PARENTED: [&str; 6] = [
+    "java.security.AccessControlException",
+    "java.util.HexFormat",
+    "java.util.WeakHashMap",
+    "java.util.regex.Matcher",
+    "java.util.zip.Deflater",
+    "java.util.zip.Inflater",
+];
+
+/// The class of `JDK_21_PARENTED` that has base classes javalib's runtime class lacks.
+const WITHOUT_INSTANCES: &str = "java.security.AccessControlException";
+
+/// Without a JDK, the classes of `JDK_21_PARENTED` take JDK 21's parents, the others of
+/// `JAVALIB_PARENTS_DIFFER` keep javalib's; javalib's runtime class of each taking them has
+/// every base class of JDK 21's but `AccessControlException`, whose constructors are private.
+#[test]
+fn javalib_classes_take_jdk_21_parents_without_a_jdk_where_their_runtime_classes_have_them() {
+    let (Some(mut plain), Some(mut declared), Some(mut u)) = (with_javalib(), with_javalib(), with_jdk_21())
+    else {
+        return;
+    };
+    declared.set_javalib_sources();
+    let mut parented = Vec::new();
+    for (pkg, name, c) in public_jdk_21_classes(&mut u) {
+        if !JAVALIB_PARENTS_DIFFER.contains(&format!("{pkg}.{name}").as_str()) {
+            continue;
+        }
+        let (without, javalib) = (class(&mut plain, &pkg, &name), class(&mut declared, &pkg, &name));
+        let full = u.full_name(c);
+        if shown_parents(&mut plain, without) == shown_parents(&mut declared, javalib) {
+            continue;
+        }
+        assert_eq!(shown_parents(&mut plain, without), shown_parents(&mut u, c), "{full}");
+        let runtime_bases = library_bases(&mut declared, javalib);
+        if full == WITHOUT_INSTANCES {
+            let inits = declared.decls_named(javalib, "<init>");
+            assert!(!inits.is_empty() && inits.iter().all(|&i| declared.symbol(i).is_private()), "{full}");
+        } else {
+            assert!(library_bases(&mut u, c).is_subset(&runtime_bases), "{full}");
+        }
+        parented.push(full);
+    }
+    assert_eq!(parented, JDK_21_PARENTED);
 }
 
 fn shown_parents(u: &mut Universe, c: SymbolId) -> Vec<String> {
