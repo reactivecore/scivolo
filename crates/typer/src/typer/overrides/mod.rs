@@ -176,8 +176,8 @@ fn overridable(u: &mut Universe, c: SymbolId, name: &str) -> Vec<SymbolId> {
     decls.iter().filter(keep).copied().collect()
 }
 
-/// Whether `m` is the parameter of a library class, a field.
-fn is_library_class_param(u: &Universe, m: SymbolId) -> bool {
+/// Determines whether `m` is the parameter of a library class, a field.
+pub fn is_library_class_param(u: &Universe, m: SymbolId) -> bool {
     let s = u.symbol(m);
     s.tree.is_some() && s.kind == Kind::Param && s.owner.is_some_and(|o| u.is_class(o))
 }

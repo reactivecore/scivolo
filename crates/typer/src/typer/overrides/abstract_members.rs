@@ -5,7 +5,7 @@
 //! `checkNoAbstractMembers` rejects.
 
 use super::super::Typer;
-use super::{OverrideChecks, is_library_class_param};
+use super::OverrideChecks;
 use crate::defn::{EQUALS, PRODUCT};
 use crate::symbols::Syms;
 use names::{name_kinds, nme};
@@ -64,9 +64,7 @@ impl OverrideChecks {
                 t.complete(d);
                 let implemented = members.into_iter().any(|m| {
                     t.complete(m);
-                    let concrete = t.is_concrete(m)
-                        || is_library_class_param(t.u, m)
-                        || expanded && is_made(&t.syms, t.u, m);
+                    let concrete = t.is_concrete(m) || expanded && is_made(&t.syms, t.u, m);
                     concrete && t.implements(site, m, d)
                 });
                 if !implemented {
