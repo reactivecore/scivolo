@@ -84,6 +84,16 @@ fn allocations_in_a_safe_zone_go_to_the_zone() {
     );
 }
 
+#[test]
+fn extern_runtime_overloads_convert_their_arguments_as_their_bodies() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    prints_the_checks(
+        &root.join("tests/aot"),
+        "extern-overloads-cache",
+        &[("externoverloads", "externoverloads")],
+    );
+}
+
 /// Requires no `failures` of `programs`.
 fn prints_the_checks(dir: &Path, cache: &str, programs: &[(&str, &str)]) {
     let failures = failures(dir, cache, programs).unwrap_or_default();

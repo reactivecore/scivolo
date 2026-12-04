@@ -6,6 +6,7 @@ mod compute;
 mod devirtualize;
 mod dispatch;
 mod exec;
+mod extern_calls;
 mod fold;
 mod funcs;
 mod handlers;
@@ -31,6 +32,7 @@ use std::rc::Rc;
 
 pub use bridge::bridge;
 pub use dispatch::lookup_order;
+pub use extern_calls::{Fit, fits};
 pub use funcs::{Func, FuncId, Funcs, StackGuard, func_of_ref, func_ref, is_func_ref};
 pub use ops::box_method;
 pub use unwind::{Flow, Unwind, Unwound};
@@ -98,6 +100,7 @@ impl Vm {
             true => None,
             false => modules.get(&g).map(|&obj| obj as u64),
         };
+        let defn = extern_calls::fit_calls(&mut self.world, defn);
         lower::lower(defn, &mut self.world.pool, &constructed)
     }
 
