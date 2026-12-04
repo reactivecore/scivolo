@@ -97,6 +97,7 @@ impl Config {
                     "false" => cfg.force_forwarders = false,
                     _ => unknown(arg),
                 },
+                "-Xcheck-macros" => cfg.check_macros = true,
                 "-Xmax-inlines" => match value().parse() {
                     Ok(n) => cfg.max_inlines = n,
                     Err(_) => unknown(arg),

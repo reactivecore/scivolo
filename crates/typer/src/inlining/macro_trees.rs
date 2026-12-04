@@ -9,7 +9,20 @@ use rustc_hash::FxHashSet;
 use syntax::ast::Span;
 use tasty::{Kind, SymbolId, Type, TypeId};
 
+/// The error of a macro whose closure refers to a named method under `-Xcheck-macros`.
+const NAMED_CLOSURE: &str = "Exception occurred while executing macro expansion.\njava.lang.AssertionError: Closures must refer to anonymous functions";
+
 impl Inlining<'_> {
+    /// Reports at the outermost inline call that macro result `t` has a closure of a named method
+    /// (`has_named_closure`) if the call's file is compiled with `-Xcheck-macros`; whether it did.
+    pub fn reports_named_closure(&mut self, t: TNodeId) -> bool {
+        let reports = self.host.check_macros(self.outermost_span) && self.has_named_closure(t);
+        if reports {
+            self.error(self.outermost_span, NAMED_CLOSURE.to_owned());
+        }
+        reports
+    }
+
     /// Refuses tree `t`, owned by `owner`, if it defines a symbol twice, defines a value or method
     /// that is neither local, nor a member of a class `t` defines, nor one of `members_of`, or
     /// refers to the `this` of a class other than a static object that does not enclose the
@@ -79,6 +92,23 @@ impl Inlining<'_> {
             let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
             self.host.type_mismatch(lent, at, found, param);
         }
+    }
+
+    /// Whether a closure in tree `t` refers to a method other than an anonymous function, as
+    /// `Closure(Ident(namedMethod), None)` makes it (the assertion of dotty's `Closure.apply`
+    /// under `-Xcheck-macros`).
+    pub fn has_named_closure(&self, t: TNodeId) -> bool {
+        let mut todo = vec![t];
+        while let Some(n) = todo.pop() {
+            if let T::Closure { meth, .. } = *self.tpd.tree(n)
+                && let Some(m) = self.tpd.sym(meth)
+                && !self.u.symbol(m).name.starts_with(names::nme::ANON_FUN)
+            {
+                return true;
+            }
+            todo.extend(self.tpd.children(n));
+        }
+        false
     }
 
     /// Whether type `t` refers to a parameter of a method or type lambda.

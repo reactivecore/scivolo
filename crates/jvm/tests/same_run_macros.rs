@@ -147,3 +147,37 @@ object X:
     let stderr = String::from_utf8_lossy(&run.stderr);
     assert!(stderr.contains("Use.scala:2:17: Found:    (\"s\" : String)\nRequired: Int"), "{stderr}");
 }
+
+/// A macro returning `Closure(Ident(m), None)` of a named method `m` is an error at its call under
+/// `-Xcheck-macros` and compiles without it, as in dotty (`tests/neg/25198`).
+#[test]
+fn closures_of_named_methods_fail_under_check_macros() {
+    let dir = root().join("tmp/jvm-test/samerunmacro-closures");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("a test directory");
+    let mac = "import scala.quoted.*
+object Macros:
+  transparent inline def foo: String => String = ${ fooImpl }
+  private def fooImpl(using Quotes): Expr[String => String] =
+    import quotes.reflect.*
+    val tpe = MethodType(List(\"x\"))(_ => List(TypeRepr.of[String]), _ => TypeRepr.of[String])
+    val methSym = Symbol.newMethod(Symbol.spliceOwner, \"fooImpl\", tpe)
+    val meth = DefDef(methSym, { case List(List(x)) => Some(x.asInstanceOf[Term]); case _ => None })
+    Block(List(meth), Closure(Ident(methSym.termRef), None)).asExprOf[String => String]
+";
+    let mac_file = dir.join("Mac.scala");
+    std::fs::write(&mac_file, mac).expect("Mac.scala");
+    let mut stderrs = Vec::new();
+    for (name, options) in [("Checked", "//> using options -Xcheck-macros\n"), ("Plain", "")] {
+        let use_file = dir.join(format!("{name}.scala"));
+        let code = format!("{options}object {name}:\n  val f: String => String = Macros.foo\n");
+        std::fs::write(&use_file, code).expect("a caller");
+        let files = [mac_file.to_str().expect("a path"), use_file.to_str().expect("a path")];
+        let run = compile(&dir.join(name), &files);
+        stderrs.push((run.status.success(), String::from_utf8_lossy(&run.stderr).into_owned()));
+    }
+    let closures = "Checked.scala:3:";
+    assert!(!stderrs[0].0 && stderrs[0].1.contains(closures), "{}", stderrs[0].1);
+    assert!(stderrs[0].1.contains("Closures must refer to anonymous functions"), "{}", stderrs[0].1);
+    assert!(stderrs[1].0, "{}", stderrs[1].1);
+}

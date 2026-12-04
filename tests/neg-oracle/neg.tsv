@@ -25,7 +25,7 @@
 22550.scala	refused	the typer does not support extractor with more parameters
 22550b.scala	refused	the typer does not support extractor with more parameters
 24782.scala	refused	the typer does not support application of a non-method
-25198	accepted	
+25198	passed	
 3559.scala	passed	
 3559b.scala	refused	the typer does not support unresolved name b
 3559c.scala	refused	the typer does not support unresolved name a

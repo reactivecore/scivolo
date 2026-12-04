@@ -79,6 +79,10 @@ impl Host for Typer<'_> {
         self.max_inlines
     }
 
+    fn check_macros(&self, at: Span) -> bool {
+        self.file_cfgs.get(Typer::file_of(self, at)).is_some_and(|c| c.check_macros)
+    }
+
     fn call_ctx(&self, call: TNodeId) -> Option<Ctx> {
         self.inline_ctxs.get(&call).copied()
     }

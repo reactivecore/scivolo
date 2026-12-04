@@ -33,6 +33,10 @@ pub trait Host {
     fn max_inlines(&self) -> u32 {
         syntax::config::MAX_INLINES
     }
+    /// Whether the file of the code at `at` is compiled with `-Xcheck-macros`.
+    fn check_macros(&self, _at: Span) -> bool {
+        false
+    }
     /// The context of inline call `call`, outside an inline method, as the typer recorded it.
     fn call_ctx(&self, call: TNodeId) -> Option<Ctx>;
     /// `ctx` inside `level`: a scope of locals by name, or the members of a class.
