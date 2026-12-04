@@ -57,5 +57,4 @@ preview-message.scala	#621 @experimental, @preview
 preview-non-viral	#621 @experimental, @preview
 previewOverride.scala	#621 @experimental, @preview
 safe-setting.scala	#621 @experimental, @preview
-tuple-oob1.scala	#623 macros, staging, tuples
 use-experimental-def.scala	#621 @experimental, @preview

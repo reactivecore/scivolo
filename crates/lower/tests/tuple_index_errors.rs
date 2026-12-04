@@ -1,0 +1,40 @@
+//! Constant indices out of a tuple's bounds are errors, as dotty's `TupleOptimizations` reports them.
+
+use std::path::Path;
+use syntax::config::Config;
+use syntax::source::SourceFile;
+use tasty::Universe;
+
+/// The errors of compiling `text` alone with their start offsets, none without the library jars.
+fn errors(text: &str) -> Option<Vec<(usize, String)>> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let jars = typer::dump::library_jars(&root.join("ref/libs"));
+    if !jars[0].exists() && std::env::var_os("CI").is_none() {
+        eprintln!("skipped: the library jars are not in ref/libs");
+        return None;
+    }
+    let mut u = Universe::open(&jars).unwrap();
+    let source = SourceFile::new("case.scala", text);
+    match lower::compile_with(&mut u, &source, Config::from_options(&[]), None) {
+        Ok(_) => Some(Vec::new()),
+        Err(r) => Some(r.diags.items.iter().map(|d| (d.start as usize, d.message.clone())).collect()),
+    }
+}
+
+#[test]
+fn constant_indices_out_of_bounds_are_errors() {
+    let text = "object Test {
+  def elem(xs: (Int, String)) = xs(2)
+  def unknown(xs: NonEmptyTuple) = xs(-2)
+  def ok(xs: (Int, String)) = xs(1)
+}";
+    let Some(errors) = errors(text) else { return };
+    let line = |n: usize| text.lines().take(n - 1).map(|l| l.len() + 1).sum::<usize>();
+    assert_eq!(
+        errors,
+        [
+            (line(2) + 35, "index out of bounds: 2".to_string()),
+            (line(3) + 35, "index out of bounds: -2".to_string()),
+        ]
+    );
+}

@@ -1801,7 +1801,7 @@ tuple-filter-compat.scala	refused	the typer does not support override with an in
 tuple-filter.scala	refused	the typer does not support no implicit argument
 tuple-isMappedBy-2.scala	passed	
 tuple-isMappedBy.scala	refused	the typer does not support no implicit argument
-tuple-oob1.scala	accepted	
+tuple-oob1.scala	passed	
 tuple-ops.scala	refused	the typer does not support adaptation
 tuple-patterns.scala	passed	
 tupled-function-instances-2.scala	missing errors	tupled-function-instances-2.scala:10 tupled-function-instances-2.scala:11 tupled-function-instances-2.scala:12 tupled-function-instances-2.scala:13 tupled-funct
