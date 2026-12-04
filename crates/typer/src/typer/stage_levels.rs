@@ -29,7 +29,8 @@ impl Typer<'_> {
     /// staging level other than the one it is defined at: `'{ x }` for a parameter `x` of the
     /// enclosing method, `'{ local }` for a member of the enclosing class (dotty's
     /// `CrossStageSafety.checkLevelConsistency`). The bodies of inline methods are not checked,
-    /// as in dotty; nor the quotes that inline calls expand to.
+    /// as in dotty; nor the quotes that inline calls expand to, imports and the paths in types,
+    /// which dotty heals with type tags (`HealType`).
     pub fn check_stage_levels(&mut self, root: TNodeId) {
         let mut levels = FxHashMap::default();
         let mut accesses = Vec::new();
@@ -38,10 +39,12 @@ impl Typer<'_> {
             let sym = self.tpd.sym(t);
             match *self.tpd.tree(t) {
                 T::DefDef { .. } if sym.is_some_and(|s| self.u.symbol(s).flags.has(INLINE)) => continue,
-                T::ValDef { .. } | T::DefDef { .. } | T::TypeDef { .. } | T::Bind { .. } => {
+                T::Import { .. } => continue,
+                _ if self.tpd.is_type_tree(t) => continue,
+                T::ValDef { .. } | T::DefDef { .. } | T::TypeDef { .. } | T::Bind { .. } if level != 0 => {
                     levels.extend(sym.map(|s| (s, level)));
                 }
-                T::Ident { .. } | T::This { .. } if staged && !self.tpd.is_type_tree(t) => {
+                T::Ident { .. } | T::This { .. } if staged && self.tpd.get(t).tpe.is_some() => {
                     accesses.push(Access { tree: t, level });
                 }
                 _ => {}

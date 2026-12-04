@@ -148,6 +148,48 @@ object X:
     assert!(stderr.contains("Use.scala:2:17: Found:    (\"s\" : String)\nRequired: Int"), "{stderr}");
 }
 
+/// A macro applying `def foo(x: Long)` to `Literal(IntConstant(1))` passes `1L`, and one passing
+/// an opaque type's value where its quote in the opaque's scope sees the right-hand side
+/// compiles, as in dotty.
+#[test]
+fn converted_constants_and_opaque_arguments_in_an_expansion_compile() {
+    let dir = root().join("tmp/jvm-test/samerunmacro-conformed");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("a test directory");
+    let mac = "import scala.quoted.*
+object A:
+  def foo(x: Long): Long = x
+  def bar(d: Double): Double = d
+object X:
+  inline def call: Long = ${ impl }
+  def impl(using Quotes): Expr[Long] =
+    import quotes.reflect.*
+    Apply(Select.unique('{A}.asTerm, \"foo\"), List(Literal(IntConstant(1)))).asExprOf[Long]
+object O:
+  opaque type M = Double
+  def apply(d: Double): M = d
+  inline def show(inline m: M): Double = ${ showImpl('m) }
+  def showImpl(m: Expr[M])(using Quotes): Expr[Double] = '{ A.bar($m) }
+";
+    let (mac_file, use_file) = (dir.join("Mac.scala"), dir.join("Use.scala"));
+    std::fs::write(&mac_file, mac).expect("Mac.scala");
+    let code = "object Use:\n  def main(args: Array[String]): Unit =\n    println(X.call)\n    println(O.show(O(2.0)))\n";
+    std::fs::write(&use_file, code).expect("Use.scala");
+    let files = [mac_file.to_str().expect("a path"), use_file.to_str().expect("a path")];
+    let out = dir.join("out");
+    let run = compile(&out, &files);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    if Command::new("java").arg("-version").output().is_err() {
+        eprintln!("no java on the PATH: not run");
+        return;
+    }
+    let classpath =
+        format!("{}:{}", out.display(), root().join("ref/libs/scala-library-3.9.0.jar").display());
+    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "Use"]).output().expect("java");
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    assert_eq!(String::from_utf8_lossy(&run.stdout), "1\n2.0\n");
+}
+
 /// A macro returning `Closure(Ident(m), None)` of a named method `m` is an error at its call under
 /// `-Xcheck-macros` and compiles without it, as in dotty (`tests/neg/25198`).
 #[test]

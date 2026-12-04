@@ -176,20 +176,30 @@ impl Host for Typer<'_> {
         self.error_at(at, msg);
     }
 
-    fn type_mismatch(&mut self, lent: Lent<'_>, at: Span, found: TypeId, required: TypeId) {
+    fn conformed_arg(&mut self, lent: Lent<'_>, arg: TNodeId, required: TypeId) -> Option<TNodeId> {
         let (u, tpd, names, fresh) = lent;
+        let at = tpd.span(arg);
         self.swap_lent((&mut *u, &mut *tpd, &mut *names, &mut *fresh));
-        let msg = catch_unwind(AssertUnwindSafe(|| {
+        let conformed = catch_unwind(AssertUnwindSafe(|| {
+            if let Some(converted) = self.converted_constant(arg, required) {
+                return Ok(converted);
+            }
+            let found = self.tpd.tpe(arg);
             let widened = self.u.widen(found);
             let text = self.mismatch_text(found, widened, required, false);
             let (found, required) =
                 text.unwrap_or_else(|| (self.u.show_user(found), self.u.show_user(required)));
-            errors::type_mismatch(&found, &required)
+            Err(errors::type_mismatch(&found, &required))
         }));
         self.swap_lent((u, tpd, names, fresh));
-        let msg = msg.unwrap_or_else(|panic| resume_unwind(panic));
-        self.expansion_errors.push((at, msg.text.clone()));
-        self.error_at(at, msg);
+        match conformed.unwrap_or_else(|panic| resume_unwind(panic)) {
+            Ok(converted) => Some(converted),
+            Err(msg) => {
+                self.expansion_errors.push((at, msg.text.clone()));
+                self.error_at(at, msg);
+                None
+            }
+        }
     }
 
     fn inlined_error(&mut self, at: Span, inner: Span, msg: String) {
