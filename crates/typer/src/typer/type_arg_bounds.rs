@@ -27,9 +27,34 @@ pub struct Violation {
 #[derive(Default)]
 pub struct OutOfBounds {
     pending: FxHashMap<TNodeId, Vec<(Span, Message)>>,
+    /// The type applications to inferred type variables: their function and arguments.
+    inferred: FxHashMap<TNodeId, (TNodeId, Vec<TypeId>)>,
 }
 
 impl Typer<'_> {
+    /// Records type application `applied` of function `f` to type variables `vars`, whose
+    /// instances the check after typing checks against their bounds.
+    pub fn record_inferred_type_args(&mut self, applied: TNodeId, f: TNodeId, vars: Vec<TypeId>) {
+        self.out_of_bounds.inferred.insert(applied, (f, vars));
+    }
+
+    /// Records the errors of the instances of the type variables of type application `t` outside
+    /// their bounds, as `Int` inferred for `A <: Singleton` once a local value `x` of `new Inv(x)`
+    /// is avoided (dotty's `checkBounds` of the inferred arguments of a `TypeApply`).
+    fn check_inferred_type_args(&mut self, t: TNodeId) {
+        let Some((f, vars)) = self.out_of_bounds.inferred.remove(&t) else { return };
+        let args: Vec<TypeId> = vars.iter().map(|&v| self.zonk(v)).collect();
+        if args.iter().any(|&a| !self.open_vars(a).is_empty()) {
+            return;
+        }
+        let mut outside = Vec::new();
+        if self.instantiation(f, &args, false, Some(&mut outside)).is_err() || outside.is_empty() {
+            return;
+        }
+        let spans = vec![self.tpd.span(f); args.len()];
+        self.record_out_of_bounds(t, &args, &spans, outside);
+    }
+
     /// Records the errors of `violations` of type application `applied` with arguments `args` at
     /// `spans`.
     pub fn record_out_of_bounds(
@@ -86,6 +111,7 @@ impl Typer<'_> {
 
     /// Reports the errors recorded for type application `t`.
     pub fn report_out_of_bounds(&mut self, t: TNodeId) {
+        self.check_inferred_type_args(t);
         for (at, msg) in self.out_of_bounds.pending.remove(&t).unwrap_or_default() {
             self.error_at(at, msg);
         }
