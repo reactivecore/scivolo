@@ -5,6 +5,17 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#ifdef __linux__
+#include <sys/prctl.h>
+#endif
+
+// Stops the program with SIGABRT and without a core dump.
+static void stop(void) {
+#ifdef __linux__
+    prctl(PR_SET_DUMPABLE, 0);
+#endif
+    abort();
+}
 
 extern void *scivolo_aot_modules[];
 extern const int64_t scivolo_aot_modules_count;
@@ -87,13 +98,13 @@ void *scivolo_aot_itable(const ItableEntry *table, int64_t len, uint64_t key) {
     if (lo < len && table[lo].key == key)
         return table[lo].method;
     fprintf(stderr, "scivolo-aot: no method for interface call %llx\n", (unsigned long long)key);
-    abort();
+    stop();
 }
 
 // Reports code that names a class the classpath lacks, reached at run time, and stops.
 void scivolo_aot_missing(const char *what) {
     fprintf(stderr, "scivolo-aot: reached code that needs %s\n", what);
-    abort();
+    stop();
 }
 
 // `Array[Class]` of every class of the program.
