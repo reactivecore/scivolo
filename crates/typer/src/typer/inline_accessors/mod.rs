@@ -28,10 +28,12 @@ use tasty::{SymbolId, Type};
 /// receiver as their first parameter. Refuses private constructors, accessors in a class whose
 /// body is typed already, members of generic base classes and accessed types it cannot rebuild.
 pub struct MakeInlineable {
-    /// The inline method whose body is made inlineable.
+    /// The inline method whose body is made inlineable, or the member method whose quote is.
     meth: SymbolId,
     /// The context of the method's body.
     ctx: Ctx,
+    /// Whether a quote is made inlineable, whose splices stay as they are.
+    staged: bool,
 }
 
 /// The inline accessors of the unit: made while the bodies of inline methods are typed, typed
@@ -78,7 +80,19 @@ impl Typer<'_> {
     /// Replaces in `t`, in the body of inline method `meth`, the references that need inline
     /// accessors by references to them, and the assignments to such variables by setter calls.
     pub fn make_inlineable(&mut self, t: TNodeId, meth: SymbolId, ctx: Ctx) {
-        MakeInlineable { meth, ctx }.run(self, t);
+        MakeInlineable { meth, ctx, staged: false }.run(self, t);
+    }
+
+    /// Replaces in quote body `body`, typed in `ctx` outside any quote and inline method, the
+    /// references outside its splices that need inline accessors by references to them, as
+    /// `IsU.singleton` in `'{ IsU.singleton }` in a method of `object IsU` whose `singleton` is
+    /// private (dotty's `QuotesAndSplices.makeInlineable`).
+    pub fn make_quote_inlineable(&mut self, body: TNodeId, ctx: Ctx) {
+        let mut meth = ctx.owner;
+        while let Some(o) = self.u.symbol(meth).owner.filter(|&o| !self.u.is_class(o)) {
+            meth = o;
+        }
+        MakeInlineable { meth, ctx: ctx.with_owner(meth), staged: true }.run(self, body);
     }
 }
 
@@ -86,14 +100,17 @@ impl MakeInlineable {
     /// Rewrites `tree` and its children; makes the accessor of a reference before those of its
     /// qualifier, rewires it after them.
     fn run(&self, t: &mut Typer<'_>, tree: TNodeId) {
+        if self.staged && t.is_splice(tree) {
+            return;
+        }
         if let T::Assign { lhs, .. } = *t.tpd.tree(tree)
             && let Some(var) = t.tpd.sym(lhs)
-            && t.needs_inline_accessor_from(var, self.meth)
+            && t.needs_accessor_within(var, self.meth)
         {
             return self.assignment(t, tree, var);
         }
         if let Some(sym) = t.tpd.sym(tree)
-            && t.needs_inline_accessor_from(sym, self.meth)
+            && t.needs_accessor_within(sym, self.meth)
             && self.pass_receiver(t, tree, sym)
         {
             return self.children(t, tree);
@@ -120,7 +137,7 @@ impl MakeInlineable {
         if !refused
             && matches!(t.tpd.tree(tree), T::Ident { .. } | T::Select { .. })
             && let Some(sym) = t.tpd.sym(tree)
-            && t.needs_inline_accessor_from(sym, self.meth)
+            && t.needs_accessor_within(sym, self.meth)
         {
             self.rewire(t, tree, sym);
         }

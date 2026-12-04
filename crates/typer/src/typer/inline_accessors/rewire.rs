@@ -66,7 +66,7 @@ impl MakeInlineable {
         if !matches!(t.tpd.tree(r), T::Ident { .. } | T::Select { .. }) {
             return true;
         }
-        let Some(sym) = t.tpd.sym(r).filter(|&s| t.needs_inline_accessor_from(s, self.meth)) else {
+        let Some(sym) = t.tpd.sym(r).filter(|&s| t.needs_accessor_within(s, self.meth)) else {
             return true;
         };
         if t.u.is_constructor(sym) {

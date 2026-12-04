@@ -84,6 +84,9 @@ impl Typer<'_> {
                 }
                 self.mark_inferred(body);
             }
+            if self.enclosing_inline(ctx.owner).is_none() {
+                self.make_quote_inlineable(body, ctx);
+            }
         }
         applied
     }
