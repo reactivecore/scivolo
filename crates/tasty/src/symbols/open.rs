@@ -80,6 +80,7 @@ impl Universe {
             signature_polymorphic: Default::default(),
             annotation_defaults: Default::default(),
             jdk_member_classes: Default::default(),
+            jdk_parented: Default::default(),
             jdk_companion_classes: Default::default(),
             jdk_checked: Default::default(),
             self_types: Default::default(),
