@@ -85,12 +85,12 @@ fn allocations_in_a_safe_zone_go_to_the_zone() {
 }
 
 #[test]
-fn extern_runtime_overloads_convert_their_arguments_as_their_bodies() {
+fn extern_runtime_overloads_convert_their_arguments_as_their_bodies_or_are_refused() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     prints_the_checks(
         &root.join("tests/aot"),
         "extern-overloads-cache",
-        &[("externoverloads", "externoverloads")],
+        &[("externoverloads", "externoverloads"), ("externrefused", "externrefused")],
     );
 }
 

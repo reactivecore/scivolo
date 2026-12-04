@@ -1,7 +1,8 @@
 //! Calls of externs through their runtime overloads, whose calls from other compilation units
 //! name the extern itself with the overload's parameter types.
 
-use crate::World;
+use super::inline::max_local;
+use crate::{World, size_of};
 use nir::{Conv, Defn, DefnKind, GlobalId, Inst, Local, Next, Op, Pool, Type, TypeId, Val, ValId};
 use std::rc::Rc;
 
@@ -59,101 +60,141 @@ fn conversion(pool: &Pool, insts: &[Inst], l: Local) -> Option<Fit> {
     })
 }
 
-/// Rewrites the calls of `defn` that pass an extern integers of other types than it declares:
-/// each such argument is first converted as the extern's runtime overload converts it
-/// (`fits`). Leaves other calls, and calls of an extern without such an overload, unchanged.
+/// Rewrites the calls of `defn` that pass an extern arguments of another width or kind than it
+/// declares: each is converted as the extern's runtime overload converts it (`fits`). A call
+/// that cannot be fitted so calls a declaration without a C function, which fails when it runs.
 pub fn fit_calls(world: &mut World, defn: Rc<Defn>) -> Rc<Defn> {
     let DefnKind::Define { body, .. } = &defn.kind else { return defn };
-    let mut conversions = Vec::new();
+    let mut changes = Vec::new();
     for (at, inst) in body.insts.iter().enumerate() {
-        let Inst::Let { op: Op::Call { ty, ptr, args }, scope, .. } = inst else { continue };
+        let Inst::Let { op: Op::Call { ty, ptr, .. }, .. } = inst else { continue };
         let Val::Global(g, _) = *world.pool.val(*ptr) else { continue };
-        let Some(declared) = declared_params(world, g) else { continue };
-        let Type::Function(params, _) = world.pool.ty(*ty).clone() else { continue };
-        if params == declared || params.len() != declared.len() {
+        let Some(declared) = declared_type(world, g) else { continue };
+        let (Type::Function(params, _), Type::Function(c_params, _)) =
+            (world.pool.ty(*ty).clone(), world.pool.ty(declared).clone())
+        else {
+            continue;
+        };
+        if world.pool.is_variadic(declared) || !differ(&world.pool, &params, &c_params) {
             continue;
         }
-        let Ok(fits) = fits(world, g, &params) else { continue };
-        for (i, fit) in fits.into_iter().enumerate() {
-            let conv = match fit {
-                Some(Fit::Zext) => Conv::Zext,
-                Some(Fit::Sext) => Conv::Sext,
-                Some(Fit::Trunc) => Conv::Trunc,
-                None => continue,
-            };
-            if params[i] != declared[i] {
-                conversions.push(Converted {
-                    at,
-                    arg: i,
-                    value: args[i],
-                    conv,
-                    ty: declared[i],
-                    scope: *scope,
-                });
+        changes.push(match fitted(world, g, &params, &c_params) {
+            Ok(convs) => Change { at, callee: g, ty: declared, convs },
+            Err(e) => {
+                Change { at, callee: refused(world, g, declared, defn.pos, &e), ty: *ty, convs: Vec::new() }
             }
-        }
+        });
     }
-    if conversions.is_empty() {
+    if changes.is_empty() {
         return defn;
     }
-    let body = with_conversions(&mut world.pool, body, &conversions);
-    let kind = match &defn.kind {
-        DefnKind::Define { ty, .. } => DefnKind::Define { ty: *ty, body },
-        _ => unreachable!("matched above"),
-    };
-    Rc::new(Defn { kind, ..(*defn).clone() })
+    let DefnKind::Define { ty, body } = &defn.kind else { unreachable!("matched above") };
+    let body = with_changes(&mut world.pool, body, &changes);
+    Rc::new(Defn { kind: DefnKind::Define { ty: *ty, body }, ..(*defn).clone() })
 }
 
-/// An argument `arg` of the call at instruction `at`, converted by `conv` to type `ty`.
-struct Converted {
+/// The rewrite of the call at instruction `at`: it calls `callee` with type `ty`, its arguments
+/// converted by `convs`.
+struct Change {
     at: usize,
+    callee: GlobalId,
+    ty: TypeId,
+    convs: Vec<ArgConv>,
+}
+
+/// Argument `arg` converted by `conv` to C parameter type `ty`.
+struct ArgConv {
     arg: usize,
-    value: ValId,
     conv: Conv,
     ty: TypeId,
-    scope: u32,
 }
 
-/// The parameter types extern `g` declares, if `g` is an extern function.
-fn declared_params(world: &mut World, g: GlobalId) -> Option<Vec<TypeId>> {
+/// The type of extern `g`, if `g` is an extern function.
+fn declared_type(world: &mut World, g: GlobalId) -> Option<TypeId> {
     world.pool.member_sig(g).and_then(nir::demangle::extern_name)?;
-    let defn = world.defn(g).ok()?;
-    let DefnKind::Declare { ty } = defn.kind else { return None };
-    match world.pool.ty(ty) {
-        Type::Function(params, _) => Some(params.clone()),
+    match world.defn(g).ok()?.kind {
+        DefnKind::Declare { ty } => Some(ty),
         _ => None,
     }
 }
 
-/// `body` with each of `conversions` as a new local before its call, which passes that local.
-fn with_conversions(pool: &mut Pool, body: &nir::Body, conversions: &[Converted]) -> nir::Body {
+/// Whether a value of each of `params` is passed otherwise than one of `c_params`: another
+/// count, width or kind.
+fn differ(pool: &Pool, params: &[TypeId], c_params: &[TypeId]) -> bool {
+    params.len() != c_params.len()
+        || params.iter().zip(c_params).any(|(&p, &c)| machine(pool, p) != machine(pool, c))
+}
+
+/// The width of a value of type `t` and whether it is a floating-point number.
+fn machine(pool: &Pool, t: TypeId) -> (u32, bool) {
+    (size_of(pool, t), matches!(pool.ty(t), Type::Float | Type::Double))
+}
+
+/// The conversions that fit the arguments of a call of extern `g` with `params` to `c_params`;
+/// refuses an argument its runtime overload does not fit by an extension to a wider or a
+/// truncation to a narrower integer.
+fn fitted(
+    world: &mut World,
+    g: GlobalId,
+    params: &[TypeId],
+    c_params: &[TypeId],
+) -> Result<Vec<ArgConv>, String> {
+    let fits = fits(world, g, params)?;
+    let pool = &world.pool;
+    let mut convs = Vec::new();
+    for (i, ((&p, &c), fit)) in params.iter().zip(c_params).zip(fits).enumerate() {
+        let ((from, float_p), (to, float_c)) = (machine(pool, p), machine(pool, c));
+        if (from, float_p) == (to, float_c) {
+            continue;
+        }
+        let conv = match fit {
+            Some(Fit::Zext) if !float_p && !float_c && from < to => Conv::Zext,
+            Some(Fit::Sext) if !float_p && !float_c && from < to => Conv::Sext,
+            Some(Fit::Trunc) if !float_p && !float_c && from > to => Conv::Trunc,
+            _ => {
+                let name = world.name(g);
+                return Err(format!("{name} takes {:?}, the call passes {:?}", pool.ty(c), pool.ty(p)));
+            }
+        };
+        convs.push(ArgConv { arg: i, conv, ty: c });
+    }
+    Ok(convs)
+}
+
+/// A declaration of type `ty` at `pos` beside extern `g`, without a C function, whose call
+/// fails with `reason`.
+fn refused(world: &mut World, g: GlobalId, ty: TypeId, pos: nir::PosId, reason: &str) -> GlobalId {
+    let owner = world.owner(g);
+    let r = world.member(owner, &format!("({reason})"));
+    world.define(Defn { name: r, attrs: Vec::new(), pos, kind: DefnKind::Declare { ty } });
+    r
+}
+
+/// `body` with `changes` applied, each conversion a new local before its call.
+fn with_changes(pool: &mut Pool, body: &nir::Body, changes: &[Change]) -> nir::Body {
     let mut fresh = max_local(body) + 1;
     let mut out = nir::Body { insts: Vec::new(), positions: Vec::new(), ..body.clone() };
     for (at, (inst, &pos)) in body.insts.iter().zip(&body.positions).enumerate() {
         let mut inst = inst.clone();
-        for c in conversions.iter().filter(|c| c.at == at) {
+        let (Some(change), Inst::Let { op: Op::Call { ty, ptr, args }, scope, .. }) =
+            (changes.iter().find(|c| c.at == at), &mut inst)
+        else {
+            out.insts.push(inst);
+            out.positions.push(pos);
+            continue;
+        };
+        for c in &change.convs {
             let id = Local(fresh);
             fresh += 1;
-            let op = Op::Conv { conv: c.conv, ty: c.ty, value: c.value };
-            out.insts.push(Inst::Let { id, op, unwind: Next::None, scope: c.scope });
+            let op = Op::Conv { conv: c.conv, ty: c.ty, value: args[c.arg] };
+            out.insts.push(Inst::Let { id, op, unwind: Next::None, scope: *scope });
             out.positions.push(pos);
-            if let Inst::Let { op: Op::Call { args, .. }, .. } = &mut inst {
-                args[c.arg] = ValId(pool.vals.intern(Val::Local(id, c.ty)));
-            }
+            args[c.arg] = ValId(pool.vals.intern(Val::Local(id, c.ty)));
         }
+        *ty = change.ty;
+        *ptr = ValId(pool.vals.intern(Val::Global(change.callee, change.ty)));
         out.insts.push(inst);
         out.positions.push(pos);
     }
     out
-}
-
-/// The highest local `body` defines.
-fn max_local(body: &nir::Body) -> u64 {
-    let ids = body.insts.iter().flat_map(|i| match i {
-        Inst::Label(l, params) => std::iter::once(l.0).chain(params.iter().map(|p| p.id.0)).collect(),
-        Inst::Let { id, unwind: Next::Unwind(p, _), .. } => vec![id.0, p.id.0],
-        Inst::Let { id, .. } => vec![id.0],
-        _ => Vec::new(),
-    });
-    ids.max().unwrap_or(0)
 }
