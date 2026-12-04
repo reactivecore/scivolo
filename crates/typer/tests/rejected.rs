@@ -3543,3 +3543,28 @@ fn main_proxies_named_like_an_object_without_companion_class_are_errors() {
         &["object bar {\n  @main def foo(x: Int) = ()\n}\n"],
     );
 }
+
+/// The lines, codes and messages of the warnings of typing `text` alone; none without the library.
+fn warnings(text: &str) -> Option<Vec<(usize, u16, String)>> {
+    let Ok(typed) = typed_unit(text, Units::errors_first())? else { panic!("{text} not typed") };
+    let line = |d: &syntax::diag::Diagnostic| text[..d.start as usize].matches('\n').count() + 1;
+    let warnings = typed.diags.items.iter().filter(|d| d.level == syntax::diag::Level::Warning);
+    Some(warnings.map(|d| (line(d), d.id.map_or(0, |id| id.code), d.message.clone())).collect())
+}
+
+/// Cases naming another object or enum case than a selector of its singleton type are E030
+/// warnings, a case before a reachable one included.
+#[test]
+fn cases_of_other_objects_and_enum_cases_are_unreachable() {
+    let unreachable = |l: usize| vec![(l, 30, "Unreachable case".to_owned())];
+    let cases = [
+        ("enum E { case A, B }\ndef f = E.A match\n  case E.A => 1\n  case E.B => 2\n", unreachable(4)),
+        ("object O\nobject P\ndef g = O match\n  case P => 1\n  case O => 2\n", unreachable(4)),
+        ("enum E { case A, B }\ndef k = E.B match\n  case _: E => 1\n  case E.B => 2\n", unreachable(4)),
+        ("enum E { case A, B }\ndef h(e: E) = e match\n  case E.A => 1\n  case E.B => 2\n", vec![]),
+    ];
+    for (text, expected) in cases {
+        let Some(got) = warnings(text) else { return };
+        assert_eq!(got, expected, "{text}");
+    }
+}

@@ -10,6 +10,7 @@ use names::nme;
 use syntax::ast::constant::Constant;
 use syntax::ast::tree::MatchKind;
 use syntax::diag::{Diagnostic, Diagnostics, Level, Message, MessageId};
+use tasty::tags::{CASE, ENUM, OBJECT};
 use tasty::{ANY, NOTHING, Type, TypeId};
 
 /// dotty's `MatchCaseUnreachableID`.
@@ -60,9 +61,11 @@ struct Prev {
 
 impl Typer<'_> {
     /// Warns that a case of a match on `sel` of type `sel_tpe` is unreachable if its typed pattern
-    /// `case x: T` matches no value of the selector's type or only values that earlier cases
-    /// without guards match (dotty's `checkReachability`), as `case c: Cell[Int]` after
-    /// `case c: Cell[Any]`, and drops the unchecked warnings at its pattern. A case matching no
+    /// `case x: T` or its pattern naming an object or enum case matches no value of the selector's
+    /// type or only values that earlier cases without guards match (dotty's `checkReachability`),
+    /// as `case c: Cell[Int]` after `case c: Cell[Any]` or `case E.B` on `E.A`, and drops the
+    /// unchecked warnings at its pattern. A selector naming an object or enum case keeps its
+    /// singleton type. A case matching no
     /// value is reported once a later case is reachable. Other patterns are not checked and
     /// count as matching nothing, but a wildcard or variable as matching all; matches on an
     /// `@unchecked` selector and inline matches are not checked.
@@ -70,8 +73,9 @@ impl Typer<'_> {
         if kind == MatchKind::Inline || self.is_unchecked_selector(sel) {
             return;
         }
-        let widened = self.u.widen(sel_tpe);
-        let target = self.dealiased(widened);
+        let sel_ref = self.tpd.tpe(sel);
+        let underlying = if self.is_unique_value_ref(sel_ref) { sel_ref } else { self.u.widen(sel_tpe) };
+        let target = self.dealiased(underlying);
         let nullable = self.is_nullable_selector(target);
         let mut prev = Prev { types: Vec::new(), null: false, had_null_only: false };
         let mut deferred: Vec<TNodeId> = Vec::new();
@@ -138,8 +142,26 @@ impl Typer<'_> {
                 let stripped = self.stripped(tpe);
                 Projected::Typed(self.erased_pattern_type(stripped))
             }
+            T::Ident { .. } | T::Select { .. } => {
+                let tpe = self.tpd.tpe(pat);
+                if self.is_unique_value_ref(tpe) { Projected::Typed(tpe) } else { Projected::Other }
+            }
             _ => Projected::Other,
         }
+    }
+
+    /// Whether `t` refers to an object or an enum case value, which dotty's `toUnderlying` keeps.
+    fn is_unique_value_ref(&mut self, t: TypeId) -> bool {
+        let s = match *self.u.ty(t) {
+            Type::Sym(_, s) => s,
+            Type::TermRef(p, n) => match self.u.resolve(p, n, false) {
+                Some(s) => s,
+                None => return false,
+            },
+            _ => return false,
+        };
+        let sym = self.u.symbol(s);
+        sym.kind.is_term() && (sym.flags.has(OBJECT) || sym.flags.has(ENUM) && sym.flags.has(CASE))
     }
 
     /// Pattern type `t` with the type arguments of classes but arrays and `IArray` as wildcards,
@@ -246,7 +268,8 @@ impl Typer<'_> {
 
     /// Warns with `message` that the case of pattern `pat` is unreachable, before the diagnostics
     /// of erasure in its range as dotty's pattern matcher runs before erasure, and drops the
-    /// warnings of erasure there, which dotty's reporter hides (`UniqueMessagePositions`).
+    /// warnings of erasure there, which dotty's reporter hides (`UniqueMessagePositions`); a
+    /// selection's at its name.
     fn warn_unreachable(&mut self, pat: TNodeId, message: Message) {
         let span = self.tpd.span(pat);
         let (start, end) = (span.start(), span.end());
@@ -254,8 +277,9 @@ impl Typer<'_> {
         self.erasure_diags.items.retain(|d| d.level != Level::Warning || !within(d));
         let items = &self.erasure_diags.items;
         let at = items.iter().position(within).unwrap_or(items.len());
+        let point = if matches!(self.tpd.tree(pat), T::Select { .. }) { span.point() } else { start };
         let mut warning = Diagnostics::default();
-        warning.warning_at(start, end, start, message);
+        warning.warning_at(start, end, point, message);
         self.erasure_diags.items.splice(at..at, warning.items);
     }
 }
