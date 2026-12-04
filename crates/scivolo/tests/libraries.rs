@@ -43,7 +43,6 @@ fn run_script(name: &str, as_flags: bool, options: &[&str]) -> Option<std::proce
     let flags = deps.iter().filter(|_| as_flags).flat_map(|d| ["--dep", d]);
     let out = Command::new(env!("CARGO_BIN_EXE_scivolo"))
         .env("SCIVOLO_TIMEOUT", "300")
-        .env("SCIVOLO_FRONTEND", "strict")
         .env("SCIVOLO_CACHE", &cache)
         .args(flags)
         .args(options)

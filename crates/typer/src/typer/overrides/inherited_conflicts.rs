@@ -43,7 +43,10 @@ impl OverrideChecks {
                 }
                 for &m in rest {
                     let owner = t.u.symbol(m).owner.expect("a member");
-                    if t.u.derives_from(winner_owner, owner) || !t.same_member(self.site, winner, m) {
+                    let derived = t.u.derives_from(winner_owner, owner)
+                        || t.u.jdk_derives_from(winner_owner, owner)
+                        || t.u.jdk_derives_from(owner, winner_owner);
+                    if derived || !t.same_member(self.site, winner, m) {
                         continue;
                     }
                     if !self.overrides_through(t, winner, (winner_owner, owner))

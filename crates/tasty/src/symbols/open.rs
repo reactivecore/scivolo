@@ -60,6 +60,7 @@ impl Universe {
             deferred: Default::default(),
             with_inits: Default::default(),
             jvm_target: false,
+            tasty_only: false,
             java_source_params: Default::default(),
             owners_before_lifting: Default::default(),
             scala2_classes: Default::default(),

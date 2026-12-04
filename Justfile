@@ -32,8 +32,7 @@ sn-tests *dirs:
 run name *args: release
     SCIVOLO_TIMEOUT=${SCIVOLO_TIMEOUT:-60} target/release/scivolo --cp tests/programs/{{ name }} {{ name }} {{ args }}
 
-# Run a `.scala` or `.sc` file (relative to the current directory), compiled through the own
-# frontend or scala-cli unless cached.
+# Run a `.scala` or `.sc` file (relative to the current directory), compiled unless cached.
 [no-cd]
 script file *args: release
     {{ justfile_directory() }}/target/release/scivolo {{ file }} {{ args }}
@@ -93,33 +92,11 @@ aot-src dir main *args:
     perl -e 'alarm 20; exec @ARGV' tmp/aot/src/{{ main }} {{ args }}
 
 # Build every test program from its `.scala` sources as a native executable and compare each
-# output with its `.check` file, like aot-check-all; failures go to tmp/aot/src/failures.txt,
-# the frontend's refusals grouped by reason to tmp/aot/src/refusals.txt.
-aot-src-all:
-    #!/usr/bin/env bash
+# output with its `.check` file, compile and run stopped after 20 s each; rows go to
+# tmp/aot/src/results.tsv, the failures grouped by reason to tmp/aot/src/refusals.txt.
+aot-src-all: fetch-libs
     cargo build -q --release -p scivolo-aot
-    mkdir -p tmp/aot/src
-    : > tmp/aot/src/failures.txt
-    pass=0; fail=0
-    failed() { fail=$((fail + 1)); echo "$1: $2" >> tmp/aot/src/failures.txt; }
-    for dir in tests/programs/*/; do
-      name=$(basename "$dir")
-      [ -f "$dir$name.check" ] || continue
-      perl -e 'alarm 20; exec @ARGV' target/release/scivolo-aot -o "tmp/aot/src/$name" --main "$name" "$dir" 2> "tmp/aot/src/$name.err"
-      status=$?
-      if [ $status -eq 142 ]; then failed "$name" "timeout (compile)"; continue; fi
-      if [ $status -ne 0 ]; then failed "$name" "$(grep -m1 '^scivolo-aot:' "tmp/aot/src/$name.err" || head -n 1 "tmp/aot/src/$name.err")"; continue; fi
-      perl -e 'alarm 20; exec @ARGV' "tmp/aot/src/$name" > "tmp/aot/src/$name.out" 2>> "tmp/aot/src/$name.err"
-      status=$?
-      if [ $status -eq 142 ]; then failed "$name" "timeout (run)"; continue; fi
-      if [ $status -ne 0 ] || ! diff -q "tmp/aot/src/$name.out" "$dir$name.check" > /dev/null; then
-        failed "$name" "run: exit $status: $(head -c 300 "tmp/aot/src/$name.err" | head -n 1)"
-        continue
-      fi
-      pass=$((pass + 1))
-    done
-    cut -d: -f2- tmp/aot/src/failures.txt | sed -E 's/ at [^ ]+:[0-9]+:[0-9]+//' | sort | uniq -c | sort -rn > tmp/aot/src/refusals.txt
-    echo "aot from source: $pass passed, $fail failed (tmp/aot/src/failures.txt, refusals.txt)"
+    python3 scripts/aot_src.py
 
 # Build the dotty tests the VM passes (default: all; a number `n`: an evenly spaced sample of
 # `n`; else the comma-separated names `n`) as native executables and compare them with their
@@ -233,7 +210,7 @@ check-snapshot *names: release
     SCIVOLO_SNAPSHOT=tmp/check-snapshot.bin target/release/scivolo --cp tests/programs/hello hello > /dev/null
     SCIVOLO_SNAPSHOT=$(pwd)/tmp/check-snapshot.bin python3 scripts/program_runs.py check {{ names }}
 
-# Edit-then-run time of Scala script `file` with the strict frontend, cache miss and hit.
+# Edit-then-run time of Scala script `file`, cache miss and hit.
 bench-edit file runs="10": release
     python3 scripts/bench_edit.py {{ file }} {{ runs }}
 
@@ -377,7 +354,7 @@ dotty-jvm-report filter="" dir="run" libs="":
 # Compile tests/programs (default: all) with scivolo-jvm, run them on `java -Xverify:all` and
 # compare with their `.jvm.check` or else `.check`; programs-results.tsv and programs-report.md
 # under tmp/jvm.
-programs-jvm filter="":
+programs-jvm filter="": fetch-libs
     cargo build -q --release -p scivolo-jvm
     python3 scripts/programs_jvm.py '{{ filter }}'
 
@@ -558,6 +535,16 @@ snapshot-diff *oracles: release
     cargo build -q --release -p scivolo-typer -p scivolo-lower -p scivolo-syntax -p scivolo-nir-dump
     python3 scripts/snapshot.py diff {{ oracles }}
 
+# Run the oracles of the JVM, Scala.js and native executable backends (default: all, see
+# scripts/conformance.py) and compare them with their baselines tests/conformance/ORACLE.tsv: fails
+# on any changed row (worsened, improved or other) and on a row not as dotty's without a note.
+conformance *oracles:
+    python3 scripts/conformance.py check {{ oracles }}
+
+# Rewrite the baselines of `oracles` from a run, keeping the notes of unchanged rows.
+conformance-record +oracles:
+    python3 scripts/conformance.py record {{ oracles }}
+
 # In a linked worktree (e.g. an agent's): link the main checkout's ref/ and copy the oracle data
 # the snapshots read from its tmp/.
 worktree-setup:
@@ -700,7 +687,7 @@ jvm-check file: (jvm-fixture file) (jvm-build file)
 
 # Run jvm-check over tests/programs and tests/jvm (default: all; FILTER a substring of
 # `suite/program`) into tmp/jvm-check: programs same / differ, class files by first change.
-jvm-check-report filter="":
+jvm-check-report filter="": fetch-libs
     cargo build -q --release -p scivolo-jvm
     python3 scripts/jvm_check_report.py '{{ filter }}'
 
@@ -1091,19 +1078,16 @@ javalib-tasty: (lib-jar "javalib")
 javalib-tasty-sbt:
     scripts/javalib-tasty.sh
 
-# Rebuild the checked-in libs/jdk-stubs.jar, the TASTy of libs/jdk-stubs as dotty's pickler writes
-# it (scala-cli) but that of JdkMemberDeclarations.scala and JdkConstants.scala, and
+# Rebuild the checked-in libs/jdk-stubs.jar, the TASTy of libs/jdk-stubs as scivolo-jvm writes
+# it (a JDK 21) but that of JdkMemberDeclarations.scala and JdkConstants.scala, and
 # libs/jdk-declarations.jar, that of JdkDeclarations.scala, JdkMemberDeclarations.scala and
 # JdkConstants.scala under jdk-declarations/ and that of JdkClasses.scala and JdkClassConstants.scala.
 jdk-stubs:
     #!/usr/bin/env bash
     set -euo pipefail
-    rm -rf tmp/jdk-stubs
-    mkdir -p tmp/jdk-stubs/out
-    scala-cli --power compile --quiet --scala 3.9.0 --server=false --workspace tmp/jdk-stubs/ws \
-        -d tmp/jdk-stubs/classes libs/jdk-stubs \
-        -O -Yearly-tasty-output -O {{ justfile_directory() }}/tmp/jdk-stubs/out -O -Ystop-before:erasure \
-        -O -sourceroot -O {{ justfile_directory() }}
+    cargo build -q --release -p scivolo-jvm
+    rm -rf tmp/jdk-stubs/out tmp/jdk-stubs/decl
+    target/release/scivolo-jvm --tasty-only -d tmp/jdk-stubs/out libs/jdk-stubs/*.scala
     find tmp/jdk-stubs/out -name '*.tasty' -exec touch -t 201001010000 {} +
     rm -f libs/jdk-stubs.jar
     (cd tmp/jdk-stubs/out && grep -rLE --include='*.tasty' 'Jdk(MemberDeclarations|Constants).scala' . | sed 's|^\./||' | sort \
@@ -1113,6 +1097,18 @@ jdk-stubs:
     (cd tmp/jdk-stubs/out && grep -rlE --include='*.tasty' 'JdkClass(es|Constants).scala' . | cpio -pdm ../decl 2> /dev/null)
     rm -f libs/jdk-declarations.jar
     (cd tmp/jdk-stubs/decl && find . -name '*.tasty' | sed 's|^\./||' | sort | zip -q -X {{ justfile_directory() }}/libs/jdk-declarations.jar -@)
+
+# Compare the TASTy of jdk-stubs with that dotty's pickler writes (scala-cli) by meaning (ADR 0153),
+# then list the files that are not byte-equal; fails on a difference in meaning.
+jdk-stubs-check: jdk-stubs
+    rm -rf tmp/jdk-stubs/ref
+    mkdir -p tmp/jdk-stubs/ref
+    scala-cli --power compile --quiet --scala 3.9.0 --server=false --workspace tmp/jdk-stubs/ws \
+        -d tmp/jdk-stubs/classes libs/jdk-stubs \
+        -O -Yearly-tasty-output -O {{ justfile_directory() }}/tmp/jdk-stubs/ref -O -Ystop-before:erasure \
+        -O -sourceroot -O {{ justfile_directory() }}
+    python3 scripts/jvm-tasty.py tmp/jdk-stubs/ref tmp/jdk-stubs/out
+    diff -rq tmp/jdk-stubs/ref tmp/jdk-stubs/out || true
 
 # Check out Scala Native's tagged sources into ref/scala-native.
 fetch-scala-native:

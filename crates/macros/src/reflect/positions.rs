@@ -47,7 +47,7 @@ impl Host {
         let byte = |units: i32| f.advance_utf16(0, units as usize);
         let at = |units: i32| {
             let line = f.offset_to_line(byte(units));
-            [line as i32, units - utf16(f, f.line_to_offset(line))]
+            [f.shown_line(byte(units)) as i32, units - utf16(f, f.line_to_offset(line))]
         };
         let code = f.text.get(byte(start) as usize..byte(end) as usize).map(|c| c.encode_utf16().collect());
         Ok(([at(start), at(end)].concat(), code))

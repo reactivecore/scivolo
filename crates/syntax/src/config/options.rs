@@ -31,7 +31,7 @@ const VIRAL_FEATURES: [(Features, &str); 11] = [
 
 impl Config {
     /// The settings given by scalac options such as `-source:future`, `-no-indent`,
-    /// `-Xkind-projector`, `-Werror` and `-language:experimental.erasedDefinitions`; other
+    /// `-Xkind-projector` and `-language:experimental.erasedDefinitions`; other
     /// options are ignored.
     pub fn from_options(options: &[&str]) -> Config {
         Config::read(options, |_| {})
@@ -101,10 +101,6 @@ impl Config {
                     Ok(n) => cfg.max_inlines = n,
                     Err(_) => unknown(arg),
                 },
-                "-Werror" | "-Xfatal-warnings" => {
-                    cfg.warnings.fatal = true;
-                    unknown(arg)
-                }
                 _ => {
                     if !cfg.warnings.apply(key, colon_value) {
                         unknown(arg)

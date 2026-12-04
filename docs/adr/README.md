@@ -28,7 +28,7 @@ One decision per file. A missing number is a deleted ADR; a new one takes the ne
 | [0014](0014-repl-value-printing.md) | Values printed by a pprint port | The port is in the overlay | |
 | [0016](0016-repl-history-file.md) | Shared history file | The REPL reads and writes Scala's history file | |
 | [0018](0018-repl-completion.md) | Completion: dotty's labels, never more | No candidate dotty does not show | |
-| [0021](0021-scripts-through-the-own-frontend.md) | Scripts through the own frontend | scala-cli is the announced fallback | |
+| [0154](0154-scripts-compile-only-through-scivolo.md) | Scripts compile only through Scivolo | No other compiler; `.sc` wrapped as scala-cli does | |
 
 ## Typer and TASTy
 

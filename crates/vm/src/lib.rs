@@ -24,7 +24,7 @@ mod world;
 /// Whether the VM runs in portable mode (ADR 0127): without the C runtime, files and threads.
 pub const PORTABLE: bool = cfg!(portable);
 
-pub use class::{FieldSlot, array_names, instance_fields};
+pub use class::{CLINIT, FieldSlot, array_names, instance_fields};
 pub use classpath::{Classpath, MissingClasses};
 pub use error::VmError;
 pub use gcinfo::FIRST_ARRAY;

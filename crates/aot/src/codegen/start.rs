@@ -10,7 +10,7 @@ use cranelift_codegen::ir::{AbiParam, InstBuilder, MemFlagsData, Signature, type
 use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext};
 use cranelift_module::{FuncId, Linkage, Module};
 use cranelift_object::ObjectModule;
-use nir::{DefnKind, GlobalId};
+use nir::GlobalId;
 
 const INIT: &str = "D4initiR_LAL16java.lang.String_EO";
 const SHUTDOWN: &str = "D10onShutdownuEO";
@@ -36,20 +36,6 @@ fn handlers(reach: &mut Reach) -> R<[GlobalId; 3]> {
     ])
 }
 
-/// The static initializers of the linked classes, reached for compilation; whether any was new.
-pub fn reach_initializers(module: &mut ObjectModule, reach: &mut Reach, decls: &mut Decls) -> R<bool> {
-    let mut new = false;
-    for i in 0..reach.classes.all.len() {
-        let clinit = reach.world.member(reach.classes.all[i].name, "IE");
-        let defined = reach.world.defn(clinit).is_ok_and(|d| matches!(d.kind, DefnKind::Define { .. }));
-        if defined && !decls.has_func(clinit) {
-            decls.func(module, reach, clinit)?;
-            new = true;
-        }
-    }
-    Ok(new)
-}
-
 /// Reaches what the generated main calls: the runtime's init and shutdown, and `main` of `top`.
 pub fn reach_main(module: &mut ObjectModule, reach: &mut Reach, decls: &mut Decls, top: GlobalId) -> R<()> {
     let runtime = reach.link_top(RUNTIME)?;
@@ -68,19 +54,19 @@ pub fn reach_main(module: &mut ObjectModule, reach: &mut Reach, decls: &mut Decl
     Ok(())
 }
 
-pub fn define_main(module: &mut ObjectModule, reach: &mut Reach, decls: &mut Decls, top: GlobalId) -> R<()> {
+/// Defines `scivolo_aot_main` for main class `top` with its static initializers `clinits`.
+pub fn define_main(
+    module: &mut ObjectModule,
+    reach: &mut Reach,
+    decls: &mut Decls,
+    top: GlobalId,
+    clinits: &[FuncId],
+) -> R<()> {
     let ptr = decls.ptr;
     let runtime = reach.link_top(RUNTIME)?;
     let name = reach.classes.get(runtime).name;
     let (init, shutdown) = (reach.world.member(name, INIT), reach.world.member(name, SHUTDOWN));
     let main = reach.world.member(top, MAIN);
-    let mut clinits: Vec<FuncId> = Vec::new();
-    for i in 0..reach.classes.all.len() {
-        let clinit = reach.world.member(reach.classes.all[i].name, "IE");
-        if decls.has_func(clinit) {
-            clinits.push(decls.func(module, reach, clinit)?);
-        }
-    }
     let [load, init, shutdown, main] = [
         decls.module_load(module, reach, runtime)?,
         decls.func(module, reach, init)?,
@@ -118,7 +104,7 @@ pub fn define_main(module: &mut ObjectModule, reach: &mut Reach, decls: &mut Dec
         b.switch_to_block(cont);
         result
     };
-    for f in clinits {
+    for &f in clinits {
         call(&mut b, f, &[]);
     }
     let rt = call(&mut b, load, &[]).ok_or("module load without result")?;

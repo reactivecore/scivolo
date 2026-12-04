@@ -125,7 +125,7 @@ colors (fansi).
 
 - Scala Native's unit tests (`unit-tests/`, JUnit runtime and test interface): our conformance
   suite ([docs/conformance.md](docs/conformance.md)).
-- dotty `tests/run` and scala/scala `test/junit`: planned milestones M4 and M5.
+- dotty's `tests/run` and scala/scala's `test/junit`: run in the same suite.
 - scala3-repl 3.9.0's `ReplDriver.completions` and `interactive/Completion`: the answers of
   `tests/repl-completion` and the algorithm to port (ADR 0018), with
   [JLine](https://github.com/jline/jline3) 4.0.14's `CompletionMatcherImpl` (BSD-3), the word

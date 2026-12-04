@@ -184,12 +184,38 @@ fn check(name: &str) -> String {
     std::fs::read_to_string(program(name).join(format!("{name}.check"))).expect("the .check file")
 }
 
+/// Builds the sources in `tests/aot/name` with main class `name`; returns their directory and the
+/// executable.
+fn build_sources(name: &str) -> (PathBuf, PathBuf) {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/aot").join(name);
+    let bin = Path::new(env!("CARGO_TARGET_TMPDIR")).join("aot-src").join(name);
+    let mut compile = Command::new(env!("CARGO_BIN_EXE_scivolo-aot"));
+    build_with(compile.args(["--main", name]).arg(&dir), &bin, timeout());
+    (dir, bin)
+}
+
 #[test]
 fn sources_referring_to_each_other_build_into_one_executable() {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/aot/mutual");
-    let bin = Path::new(env!("CARGO_TARGET_TMPDIR")).join("aot-src").join("mutual");
-    let out = build_and_run(&["--main", "mutual", &dir.to_string_lossy()], &bin, &[]);
-    assert_eq!(out, std::fs::read_to_string(dir.join("mutual.check")).expect("the .check file"));
+    let (dir, bin) = build_sources("mutual");
+    let expected = std::fs::read_to_string(dir.join("mutual.check")).expect("the .check file");
+    assert_eq!(run_bin(&bin, &[]), expected);
+}
+
+#[test]
+fn static_initializers_run_before_main() {
+    assert_eq!(run_main("staticinit"), check("staticinit"));
+    let (dir, bin) = build_sources("statics");
+    let expected = std::fs::read_to_string(dir.join("statics.check")).expect("the .check file");
+    assert_eq!(run_bin(&bin, &[]), expected);
+}
+
+#[test]
+fn a_throwing_static_initializer_ends_the_program_before_main() {
+    let (_, bin) = build_sources("staticthrow");
+    let out = output(&mut Command::new(bin), "run", timeout());
+    assert_eq!((out.status.code(), &out.stdout[..]), (Some(1), &b""[..]));
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(stderr.starts_with("Exception in thread \"main\" java.lang.RuntimeException: bad\n"), "{stderr}");
 }
 
 #[test]

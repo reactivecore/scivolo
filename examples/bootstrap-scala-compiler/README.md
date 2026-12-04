@@ -48,7 +48,7 @@ and `compiler.properties` that scala3's build generates and the library's `rootd
 In a checkout of this repository, `just bootstrap-report [FILTER] [DIR] [STAGE]` compiles dotty's
 `tests/run` (DIR `run-macros`: `tests/run-macros`) with the published compiler and with the new
 jars, on the library of stage 1 or 2, runs them on `java -Xverify:all` and compares the outcomes;
-the report is `tmp/bootstrap/report/DIR-STAGE/dotty-run.md`. On 2026-11-27 (macOS, JDK 21):
+the report is `tmp/bootstrap/report/DIR-STAGE/dotty-run.md`. Results (macOS, JDK 21):
 
 | DIR | Stage | Tests | Published compiler | New jars | Differ |
 |---|---|---:|---|---|---:|
@@ -59,7 +59,9 @@ the report is `tmp/bootstrap/report/DIR-STAGE/dotty-run.md`. On 2026-11-27 (macO
 
 The difference is `i11114`: the library built here lacks Scala 2.13's specialized classes
 (`Tuple2$mcII$sp` …), which scala3's build copies into the published library, so `(1, 1)` is a
-`scala.Tuple2`. `term-show` fails with both compilers.
+`scala.Tuple2`. With the tests compiled against the published library, all rows of `run` are equal
+([docs/conformance.md](../../docs/conformance.md#jvm-the-scala-3-compiler)). `term-show` fails with
+both compilers.
 
 ## The Scala jars scivolo-jvm reads
 

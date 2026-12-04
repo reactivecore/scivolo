@@ -32,6 +32,7 @@ fn main() {
         no_javac,
         report,
         zinc_api,
+        tasty_only,
         leave_out_refused,
         scala2_report,
         print_timings,
@@ -65,6 +66,7 @@ fn main() {
         backend_parallelism,
         java_output_version,
         deprecations,
+        ..
     } = Options::checked(&options)
         .unwrap_or_else(|o| fail(&format!("the typer does not support option `{o}`")));
     settings.quirks = quirks;
@@ -81,6 +83,9 @@ fn main() {
         u.use_java_classfiles(&on_the_jvm)
             .unwrap_or_else(|e| fail(&format!("reading the class files of {jars:?}: {e}")));
         u.use_java_sources(java_sources.clone()).unwrap_or_else(|e| fail(&e));
+        if tasty_only {
+            u.set_tasty_only();
+        }
         if !earlier.is_empty() {
             u.set_earlier_run_entry(library.len());
         }
@@ -101,7 +106,11 @@ fn main() {
     let nowarn = config.warnings.nowarn;
     let copies = sources.iter().map(|s| SourceFile::new(s.name.clone(), s.text.clone())).collect();
     let mut runner = LazyVm::new((macro_cp, library.clone(), cp.clone()), copies, settings);
-    let mut generate = if zinc_api { jvmgen::unit_for_zinc as Generate } else { jvmgen::unit };
+    let mut generate: Generate = match (tasty_only, zinc_api) {
+        (true, _) => jvmgen::tasty_only,
+        (false, true) => jvmgen::unit_for_zinc,
+        (false, false) => jvmgen::unit,
+    };
     config.zinc = zinc_api;
     let earlier = out.with_extension(suspended::EARLIER_DIR);
     let backend = (lower::Backend::Jvm, &mut generate as &mut suspended::Backend<'_>);
@@ -118,7 +127,7 @@ fn main() {
         true => Diagnostics::default(),
         false => lower::with_deprecations(lower::with_wconf_warning(diags, wconf_warning), deprecations),
     };
-    if !nowarn {
+    if !nowarn && !tasty_only {
         output::warn_case_collisions(&classes, &sources, &mut warnings);
     }
     let fatal = (fatal && !warnings.items.is_empty()).then_some(lower::UNSUPPORTED_FATAL_WARNINGS);
@@ -141,7 +150,7 @@ fn main() {
         output::write(&out, &entries, (main_class.as_deref(), threads)).unwrap_or_else(|e| fail(&e));
     }
     timings.add(Stage::Writing, start);
-    if accepted && !java.is_empty() && !no_javac {
+    if accepted && !java.is_empty() && !no_javac && !tasty_only {
         let start = Started::now();
         let classpath: Vec<PathBuf> = library[..scala_library].iter().cloned().chain(cp).collect();
         let java_classes =

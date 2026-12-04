@@ -82,7 +82,8 @@ pub fn warn_case_collisions(classes: &[ClassBytes], sources: &[SourceFile], warn
 /// Determines the class and TASTy files of `classes`, each its path from the output root and its
 /// bytes.
 pub fn entries(classes: &[ClassBytes]) -> Vec<(String, &[u8])> {
-    let class_files = classes.iter().map(|c| (format!("{}.class", c.name), &c.bytes[..]));
+    let class_files = classes.iter().filter(|c| !c.bytes.is_empty());
+    let class_files = class_files.map(|c| (format!("{}.class", c.name), &c.bytes[..]));
     let tasty = classes.iter().filter_map(|c| Some((format!("{}.tasty", c.name), &c.tasty.as_ref()?[..])));
     class_files.chain(tasty).collect()
 }

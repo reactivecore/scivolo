@@ -1,152 +1,94 @@
 # Scivolo
 
-A Scala 3.9 interpreter and compiler for scripts, written in Rust, with no JVM.
+Scivolo is an implementation of the Scala Programming Language in Rust, including a compiler suite and an interpreter.
 
-- Runs `.scala` and `.sc` scripts, a REPL, and builds native executables.
-- Executes Scala Native's NIR with Scala Native's precompiled libraries and C runtime.
-- Has its own frontend: dotty's parser, typer and lowering phases, ported to Rust.
-- Has a second backend, `scivolo-jvm`: class files, TASTy and jars for the JVM, from the same
-  frontend.
-- Has a third backend, `scivolo-js`: Scala.js IR for Scala and part of the JavaScript interop,
-  linked into JavaScript by the bundled Scala.js linker.
+It targets Scala 3.9.
 
-## Status of the project
+| Application | Takes | Produces | Use it for |
+|---|---|---|---|
+| [`scivolo`](#interpreter) | a `.scala` or `.sc` file, or REPL input | the program's output | scripts, the REPL |
+| [`scivolo-aot`](#native-compiler) | `.scala` files | a native executable | programs to ship as a binary |
+| [`scivolo-jvm`](#jvm-compiler) | `.scala` and `.java` files | class files, TASTy, jars | projects on the JVM |
+| [`scivolo-js`](#js-compiler) | `.scala` files | Scala.js IR, TASTy, JavaScript | Scala.js projects |
+| [`scivolo-web`](#web-browser) | input in a web page | the program's output | trying Scala without an installation |
 
-- **Research and benchmarking project**, not a product. No stability guarantees; not for
-  production use.
-- **Written by AI agents** (Claude Code): an experiment in how far that approach carries a
-  project of this size.
-  - Humans chose the goals and the order of work, reviewed code style and tested behaviour.
-  - Most code has not been reviewed line by line; it has not been audited for security.
-  - Correctness rests on automated checks against upstream: the NIR the frontend writes is
-    compared byte for byte with Scala Native's, and the VM runs Scala Native's and dotty's test
-    suites (see Progress).
-- **The prior art belongs to the Scala and Scala Native teams.** Most of the code is a
-  mechanical translation of the Scala 3 compiler (dotty) and of Scala Native's compiler plugin
-  and runtime. Their designs and algorithms are kept; Scivolo changes the language and the
-  execution model.
-- **Translated code is marked:** each such file starts with a license notice naming its upstream
-  files; [NOTICE](NOTICE) carries the upstream attributions, [acknowledges.md](acknowledges.md)
-  the projects, designs and ideas used.
+Test results are in [docs/conformance.md](docs/conformance.md), times in
+[docs/performance.md](docs/performance.md), open-source projects built with Scivolo in
+[docs/tested.md](docs/tested.md).
 
-## Why
+Scivolo is a research project by [Reactive Core GmbH](https://reactivecore.de), not for production
+use:
 
-- We want scripts that start fast, use little memory and are type-checked.
-- We love Scala and want it as a scripting language.
-- We want to find out how far an AI-driven port of a compiler and runtime carries.
+- It is written by AI agents (Claude Code). Humans chose the goals, reviewed code style and tested
+  behaviour; most code has not been reviewed line by line, and it has not been audited for security.
+- Most of the code is a translation of the Scala 3 compiler (dotty) and of Scala Native's compiler
+  plugin and runtime; the designs and algorithms are theirs. See
+  [acknowledges.md](acknowledges.md) and [NOTICE](NOTICE).
+- Correctness rests on automated comparison with upstream.
 
-## Goals
-
-1. **Fast start:** edit-then-run of a small script ≤ 50 ms, about 3x python3's startup;
-   CPU-bound code within 3x of CPython.
-2. **Byte-exact translation and interpretation:** the own frontend writes the same NIR as
-   Scala Native's compiler, byte for byte; the VM prints what Scala Native binaries print.
-3. **Fast compilation:** no JVM, no compile server.
-4. **Macros without a JVM:** library macros run from their NIR in the VM.
-
-## Progress
-
-Each suite with its numbers and the gaps behind them is in
-[docs/conformance.md](docs/conformance.md), speed in [docs/performance.md](docs/performance.md),
-projects built with the sbt plugin in [docs/tested.md](docs/tested.md).
-
-- **VM:** Scala Native's unit tests pass, but for the known gaps in docs/conformance.md.
-- **Own frontend:** dotty's `tests/run` and `tests/run-macros` pass through parser, typer,
-  lowering and VM wherever Scala Native runs them, but for a few the typer refuses.
-- **JVM backend:** dotty's `tests/run` and `tests/run-macros` pass on `java -Xverify:all`, but
-  for a run-macros test that reflects on a class Scala Native's javalib lacks.
-- **Scala 3 from source:** `scivolo-jvm` builds Scala 3's standard library and compiler from
-  their sources without any Scala tool or jar
-  ([examples/bootstrap-scala-compiler](examples/bootstrap-scala-compiler/README.md)); that
-  compiler passes dotty's `tests/run` as the published one does.
-- **Libraries from source:** Scala Native's libraries and the com-lihaoyi toolkit compile
-  through the own frontend, every file, macros included.
-- **Native executables and Scala.js:** most test programs and of dotty's `tests/run`.
-
-Features:
-
-- [x] NIR interpreter with Scala Native's libraries, garbage collector and stack traces
-- [x] Java threads as green threads
-- [x] Own frontend for the scripting subset; scala-cli as the fallback for the rest
-- [x] Scripts with `//> using` directives, dependencies from Maven via Coursier
-- [x] REPL with completion, history and dependencies
-- [x] Native executables via Cranelift (single-threaded)
-- [x] Macros: a subset of `scala.quoted` (Circe's `derives Codec.AsObject` works)
-- [x] The com-lihaoyi toolkit (fastparse, mainargs, upickle, pprint, os-lib) in scripts and
-      compiled from source
-- [x] Startup from a heap snapshot
-- [x] JVM backend: class files, TASTy and jars; JDK classes read from the JDK's class files
-- [x] Scala.js backend for plain Scala: Scala.js IR, class files and TASTy, linked by `scala-js-ld`
-- [x] Scala.js interop: `js.Dynamic`, native JS types, `@JSImport`, non-native JS classes,
-      nested ones too, exports
-- [x] sbt 1.x plugin for the JVM and Scala.js, incremental through Zinc
-- [x] The REPL in the browser (WebAssembly)
-- [x] Scala 3's library and compiler built from their sources (bootstrap)
-- [x] JVM backend: a unit compiled on several threads (`--threads`)
-- [ ] Scala.js: an own linker and optimizer
-- [ ] Typer: the rest of Scala 3 (capture checking, experimental features)
-- [ ] Macros: the rest of `Quotes`
-- [ ] OS threads
-- [ ] JIT compiler
-
-## Platforms
-
-- macOS arm64 (development)
-- Linux x86-64
-- Both tested in GitLab CI and GitHub Actions. Windows is not supported.
-
-## Usage
-
-### Download
+## Install
 
 The [GitHub releases](https://github.com/reactivecore/scivolo/releases) hold
-`scivolo-<version>-<target>.tar.gz` for linux-x86_64, linux-arm64 and macos-arm64.
+`scivolo-<version>-<target>.tar.gz` for macos-arm64, linux-x86_64 and linux-arm64. Windows is not
+supported.
 
 ```sh
 tar xzf scivolo-<version>-<target>.tar.gz
-export PATH="$PWD/scivolo-<version>-<target>/bin:$PATH"
+export SCIVOLO_HOME="$PWD/scivolo-<version>-<target>"
+export PATH="$SCIVOLO_HOME/bin:$PATH"
 ```
 
-- `bin/` holds `scivolo`, `scivolo-aot`, `scivolo-jvm` and `scivolo-js`; `lib/` what they read,
-  the Scala, Scala Native and Scala.js library jars and the Scala.js linker `scala-js-ld` (not
-  on linux-arm64, which has no build of it) included. The directory may be moved anywhere.
-- `scivolo-aot` needs a C compiler (`cc`) and zlib, `scivolo-jvm` a JDK 17+, the JavaScript of
-  `scivolo-js` node, `--dep` Coursier; scala-cli is the optional fallback frontend.
+Tool requirements:
 
-### Build from source
+| Tool | Usage |
+|---|---|
+| [Coursier](https://get-coursier.io) (`coursier` or `cs`) | downloading libraries (`--dep`, `//> using dep`) |
+| C compiler (`cc`) and zlib | native executables |
+| JDK 17 or later | JVM compiler |
+| node | running JavaScript output |
+| `scala-js-ld` | linking JavaScript; included, except on linux-arm64 |
 
-Needs Rust 1.97+, `just`, a C compiler; optional: Coursier (`--dep`), scala-cli (fallback
-frontend), a JDK 17+ (`scivolo-jvm`), cargo-nextest (`cargo install cargo-nextest --locked`;
-`just test` runs the test binaries in parallel with it).
+The examples below compile this `hello.scala`:
+
+```scala
+@main def hello(names: String*): Unit =
+  val greeted = if names.isEmpty then List("world") else names
+  for name <- greeted do println(s"Hello, $name!")
+```
+
+## Interpreter
+
+`scivolo` compiles a file to NIR, Scala Native's intermediate representation, and interprets it
+with Scala Native's libraries.
 
 ```sh
-just fetch-libs                 # once: Scala Native's library jars into ref/libs
-cargo build --release -p scivolo -p scivolo-aot
+scivolo hello.scala             # Hello, world!
+scivolo hello.scala Ada Grace   # Hello, Ada!  Hello, Grace!
 ```
 
-Outside `just`, set `SCIVOLO_LIBS` to `ref/libs`, or let `scivolo` find the jars in the
-Coursier cache. `just dist` builds the distribution directory under `tmp/dist`.
+- The compiled file is cached; a second run compiles nothing.
+- A file may start with `#!/usr/bin/env scivolo`.
 
-### Scripts
+Options, the cache and diagnostics: [docs/scripts.md](docs/scripts.md).
 
-```sh
-scivolo hello.scala ARGS        # compile through the own frontend (cached), then run
-scivolo --main Main app.scala   # choose the main class
-scivolo -O -Werror app.scala    # pass a Scala compiler option
-scivolo --dep io.circe::circe-parser::0.14.10 app.scala
+Libraries come from Maven, as Scala Native artifacts. Macros run in the interpreter, so `derives`
+works:
+
+```scala
+//> using scala 3.9.0
+//> using dep io.circe::circe-generic::0.14.10
+//> using dep io.circe::circe-parser::0.14.10
+import io.circe.*
+import io.circe.parser.decode
+
+case class Person(name: String, age: Int) derives Codec.AsObject
+
+@main def json(): Unit =
+  println(decode[Person]("""{"name": "Ada", "age": 36}"""))   // Right(Person(Ada,36))
 ```
 
-- Also runs as a `#!/usr/bin/env scivolo` shebang.
-- The compiled NIR is cached; later runs compile nothing.
-- Code the own frontend refuses compiles through scala-cli, with a note on stderr.
-- Options, frontends, cache and diagnostics: [docs/scripts.md](docs/scripts.md).
-
-### REPL
-
-```sh
-scivolo                         # or: just repl
-scivolo --dep io.circe::circe-generic::0.14.10
-```
+Without a file, `scivolo` starts the REPL, with completion, highlighting and history;
+`scivolo --dep COORDINATE` adds a library to it.
 
 ```
 Welcome to Scivolo 0.3.0 (target Scala 3.9.0). Type in expressions for evaluation. Or try :help.
@@ -156,77 +98,96 @@ Welcome to Scivolo 0.3.0 (target Scala 3.9.0). Type in expressions for evaluatio
 val res0: P = P(1)
 ```
 
-In the browser (WebAssembly, without threads, files or extra jars): try it at
-<https://reactivecore.github.io/scivolo/>, or build it yourself (needs the
-`wasm32-unknown-unknown` target of rustup):
+## Native-Compiler
+
+`scivolo-aot` compiles the same NIR with Cranelift and links it with Scala Native's C runtime.
+
+```sh
+scivolo-aot -o hello hello.scala
+./hello Ada                     # Hello, Ada!
+```
+
+- Inputs are files or directories; `--main` chooses between several main classes.
+- `--dep` and `//> using dep` work as in `scivolo`.
+
+## JVM-Compiler
+
+`scivolo-jvm` writes class files for Java 17 or later, with TASTy, into a directory or, with
+`-d app.jar`, a jar.
+
+```sh
+scivolo-jvm -d out hello.scala
+java -cp "out:$SCIVOLO_HOME/lib/scala/scala-library-3.9.0.jar" hello   # Hello, world!
+```
+
+- `--cp` names jars and directories to compile against.
+- `.java` files among the inputs are compiled by `javac`.
+- `--threads` compiles on several threads.
+- [examples/bootstrap-scala-compiler](examples/bootstrap-scala-compiler/README.md) builds the
+  Scala 3 library and compiler from their sources, then compiles with the result.
+
+## JS-Compiler
+
+`scivolo-js` writes Scala.js IR, class files and TASTy. `--link fast` or `--link full` also links
+the IR into JavaScript with Scala.js's linker; `full` minifies it.
+
+```sh
+scivolo-js --link fast -d out hello.scala
+node out/main.js                # Hello, world!
+```
+
+- `--module-kind CommonJSModule` or `ESModule` writes a module.
+- JavaScript interop (`scala.scalajs.js`): JS types and classes, `@JSImport`, exports and
+  `js.dynamicImport`.
+
+## Web Browser
+
+`scivolo-web` is the interpreter as a WebAssembly module, in a page with a REPL and a file editor.
+Threads, files and libraries are not available. Try it at
+<https://reactivecore.github.io/scivolo/>. To build it, in a checkout with rustup:
 
 ```sh
 just web-dist                                # builds tmp/web-dist/
 python3 -m http.server -d tmp/web-dist 8000  # then open http://localhost:8000
 ```
 
-### Native executables
+## sbt
 
-```sh
-scivolo-aot -o hello hello.scala       # from sources, through the own frontend
-scivolo-aot --cp DIR -o app Main       # from NIR files in DIR, main class Main
-./hello
-```
+The sbt 1.x plugin compiles the main and test sources of a Scala 3.9 project with `scivolo-jvm`, or
+with `scivolo-js` where sbt-scalajs (1.22 or later) is enabled. Zinc compiles incrementally.
 
-### JVM class files
-
-```sh
-cargo build --release -p scivolo-jvm
-scivolo-jvm -d out hello.scala                          # class and TASTy files into out/
-scivolo-jvm -d app.jar --main-class Main app.scala      # a jar with its manifest
-scivolo-jvm --cp lib.jar -d out app.scala               # against a jar's TASTy
-java -cp out:ref/libs/scala-library-3.9.0.jar Hello
-```
-
-- Runs on Java 17+; reads the JDK classes it needs from the installed JDK.
-- Conformance and checks on the JVM: [docs/conformance.md](docs/conformance.md).
-
-### sbt
-
-The sbt 1.x plugin compiles a project's main and test Scala sources with `scivolo-jvm`, or with
-`scivolo-js` where sbt-scalajs is enabled, whose `fastLinkJS` / `fullLinkJS` (1.22 or later, as
-for dotty 3.9) then link them. The project needs `scalaVersion` 3.9.x.
+The plugin is not on Maven Central: in a checkout of the release's tag, `just
+sbt-plugin-publish-local` publishes it to the local Ivy repository (in another checkout as
+`<version>-SNAPSHOT`).
 
 ```scala
-// project/plugins.sbt, after `just sbt-plugin-publish-local`
+// project/plugins.sbt
 addSbtPlugin("net.reactivecore" % "sbt-scivolo" % "0.3.0")
+```
 
-// build.sbt: a distribution's directory, or the environment's SCIVOLO_HOME
+```scala
+// build.sbt
+scalaVersion := "3.9.0"
 enablePlugins(ScivoloPlugin)
-scivoloHome := Some(file("/opt/scivolo-0.3.0-macos-arm64"))
+scivoloHome := Some(file("/opt/scivolo-0.3.0-macos-arm64"))   // default: the environment's SCIVOLO_HOME
 ```
 
-- Zinc compiles incrementally: a change recompiles its file and the files its API change
-  affects; a program Scivolo refuses fails the compile
-  ([ADR 0132](docs/adr/0132-sbt-through-a-zinc-bridge.md),
-  [ADR 0148](docs/adr/0148-zinc-api-as-hashes-in-a-synthetic-classlike.md)).
-- `just sbt-plugin-publish-local` publishes it to the local Ivy repository as the release's
-  version, outside a release tag as `<version>-SNAPSHOT`; `just sbt-plugin-test` runs its
-  scripted tests.
+`sbt run` then prints `Hello, world!` with `hello.scala` in `src/main/scala`.
 
-### JavaScript
+## Limits
 
-```sh
-cargo build --release -p scivolo-js
-just fetch-scala-js-ld                          # in a source build: the linker into tmp/tools
-scivolo-js -d out hello.scala                   # Scala.js IR, class and TASTy files into out/
-scivolo-js --link fast -d out hello.scala       # also links them into out/main.js
-scivolo-js --link full -d out hello.scala       # optimized by the Closure Compiler
-node out/main.js
-scivolo-js --link fast --module-kind CommonJSModule -d out lib.scala   # a module for require()
-scivolo-js --link fast --module-kind ESModule -d out lib.scala         # an ES module, out/main.mjs
-```
+A program outside these limits is usually refused with a reason. Details and known differences:
+[docs/conformance.md](docs/conformance.md).
 
-- JavaScript interop (`scala.scalajs.js`) except the constructs refused by name (`tests/js/refused`).
-- Scala.js 1.23.0's libraries and linker, IR 1.22 as dotty 3.9.0 writes it; scala-cli `--js`
-  compiles and links against the output directory
-  (`--jar out`).
-- Conformance and checks on Scala.js: [docs/conformance.md](docs/conformance.md).
+- Language: Scala 3.9 only. The capture checker does not run; some constructs are refused.
+- Errors: not every program dotty rejects is rejected yet.
+- Macros: a subset of `scala.quoted`. They run on Scala Native's library, also for the JVM and
+  Scala.js.
+- `scivolo` and `scivolo-aot`: the Java library is Scala Native's, without most of reflection.
+- `scivolo`: an interpreter without a JIT compiler; Java threads are green threads on one OS thread.
+- `scivolo-aot`: no threads; a program that reaches unsupported code aborts, or hangs on Linux.
+- `scivolo-js`: the JavaScript interop constructs in [tests/js/refused](tests/js/refused) are
+  refused.
 
 ### Quirks
 
@@ -242,49 +203,38 @@ compiler takes `--quirk NAME` and `--no-quirk NAME`; in sbt, `scalacOptions += "
 
 ```mermaid
 flowchart LR
-  src[script.scala] --> front[parse, type, lower]
-  libs[(Scala Native libraries)] --> front
-  jdk[(JDK class files)] --> front
+  src[Scala sources] --> front[parse, type, lower]
+  libs[(library TASTy)] --> front
   front --> nir[(NIR)]
-  nir --> vm[VM: interpreter] --> out[output]
-  nir --> aot[AOT: Cranelift] --> exe[native executable]
-  libs --> vm
-  libs --> aot
-  front --> jvm[JVM generator] --> jar[(class files, TASTy, jar)]
-  front --> js[Scala.js generator] --> sjsir[(Scala.js IR, TASTy)]
+  nir --> vm["scivolo, scivolo-web"] --> out[output]
+  nir --> aot[scivolo-aot] --> exe[native executable]
+  front --> jvm[scivolo-jvm] --> jar[(class files, TASTy, jar)]
+  front --> js[scivolo-js] --> sjsir[(Scala.js IR)]
   sjsir --> ld[scala-js-ld] --> mainjs[JavaScript]
 ```
-
-1. **Parse:** a port of dotty's parser turns the source into syntax trees.
-2. **Type:** a port of dotty's typer checks the program against the libraries' TASTy; inline
-   methods and macros expand here, macros run in the VM.
-3. **Lower:** dotty's later phases simplify the typed trees, then Scala Native's code generator
-   turns them into NIR.
-4. **Interpret:** the VM runs the NIR with Scala Native's libraries, C runtime and garbage
-   collector.
-5. **Compile:** `scivolo-aot` compiles the NIR with Cranelift into a native executable.
-6. **JVM:** `scivolo-jvm` turns the same lowered trees into class files, TASTy and jars.
-7. **JavaScript:** `scivolo-js` turns them into Scala.js IR, beside the JVM generator's class
-   files and TASTy; Scala.js's linker `scala-js-ld` links the IR into JavaScript.
-
-Decisions are in [docs/adr/](docs/adr/), research is in comments on the GitLab issues.
 
 ## Development
 
 ```sh
+just fetch-libs                 # once: the library jars into ref/libs
+just dist                       # build the distribution into tmp/dist
 just gates                      # fmt, clippy, tests: must pass before every commit
-just check                      # every test program against its .check file, with timings
-just --list                     # all recipes: oracles, reports, benchmarks
+just --list                     # all recipes
 ```
 
-Rules for contributors (human or agent): [CLAUDE.md](CLAUDE.md); the crates and the upstream
-artifacts the repository checks in: [docs/development.md](docs/development.md). Work is tracked in
-GitLab issues.
-
-- Issues and pull requests on the GitHub mirror are welcome; pull requests run GitHub Actions.
-- Internal work is ahead of the GitHub mirror: before a large pull request, please open an issue.
+- Needs Rust 1.97 or later, `just`, python3 and a C compiler; optional: cargo-nextest for `just
+  test`, the programs under [Install](#install).
+- The crates: [docs/development.md](docs/development.md). Decisions: [docs/adr](docs/adr/README.md).
+  Rules for contributors, human or agent: [CLAUDE.md](CLAUDE.md). Bugs found in dotty and Scala
+  Native: [docs/upstream-bugs.md](docs/upstream-bugs.md).
+- CI runs on macOS arm64 and Linux x86-64; the linux-arm64 distribution is built and checked with
+  one program.
+- Issues and pull requests on the [GitHub mirror](https://github.com/reactivecore/scivolo) are
+  welcome. Work is tracked in GitLab, ahead of the mirror: before a large pull request, please open
+  an issue.
 
 ## License
 
 Apache-2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). Translated code keeps its upstream
-license notices; JLine (BSD-3-Clause) and PPrint (MIT) in [licenses/](licenses/).
+license notices; JLine (BSD-3-Clause), PPrint (MIT) and the bundled Scala.js linker's notice in
+[licenses/](licenses/).

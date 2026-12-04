@@ -327,6 +327,71 @@ lib:linux:
         just ci-lib
       fi
 
+# The JVM, Scala.js and native executable backends against their baselines in tests/conformance
+# (recorded on macOS arm64), and scivolo-jvm's output on 1, 2 and 8 threads. dotty's output is
+# cached by the hash of the programs' sources.
+.conformance:
+  stage: test
+  interruptible: true
+  timeout: 1h
+  image: ${SUITE_IMAGE}
+  needs:
+    - job: build-image
+      artifacts: true
+  variables:
+    XDG_CACHE_HOME: ${CI_PROJECT_DIR}/.cache
+    # JDK 25: the suite image's JDK 17 is refused in a class extending a JDK collection (#566).
+    JAVA_HOME: /usr/lib/jvm/java-25-openjdk-amd64
+  before_script:
+    - export PATH="$JAVA_HOME/bin:$PATH"
+  artifacts:
+    when: on_failure
+    paths: [tmp/jvm/*.tsv, tmp/js/*.tsv, tmp/aot/src/results.tsv, tmp/jvm-check/*.tsv]
+    expire_in: 1 week
+
+conformance:linux:
+  extends: .conformance
+  rules:
+    - *not_scheduled
+    - when: on_success
+  cache:
+    - key: scivolo-cargo-linux
+      paths: *cargo_cache_paths
+      policy: pull
+    - key: *suite_key_linux
+      paths: [.cache/coursier, ref/libs]
+      policy: pull
+    - key: scivolo-conformance-js
+      paths: [tmp/js/programs/*/ref, tmp/js/programs/*/ref.sha256, tmp/tools]
+  script:
+    - java -version && node --version && scala-cli version --cli-version && nproc
+    - just conformance programs-jvm programs-js aot-src-all
+    - just par-check
+
+# The class files: on main, and on demand. JDK 25's javap exits 1 on some of dotty's class files.
+conformance-classes:linux:
+  extends: .conformance
+  variables:
+    JAVAP: /opt/jdk-17/bin/javap
+  rules:
+    - *not_scheduled
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: manual
+      allow_failure: true
+    - when: on_success
+  cache:
+    - key: scivolo-cargo-linux
+      paths: *cargo_cache_paths
+      policy: pull
+    - key: *suite_key_linux
+      paths: [.cache/coursier, ref/libs]
+      policy: pull
+    - key: scivolo-conformance-classes
+      paths: [tmp/jvm-check/*/*/ref, tmp/jvm-check/*/*/ref.sha]
+  script:
+    - java -version && scala-cli version --cli-version && nproc
+    - just conformance jvm-check
+
 # The runner provides a JDK; scala-cli comes from scripts/fetch-scala-cli.sh.
 suite:macos:
   extends: .suite

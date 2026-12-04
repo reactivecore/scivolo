@@ -1,5 +1,4 @@
-//! `scivolo FILE` under each `SCIVOLO_FRONTEND` mode, with a fake scala-cli that logs its calls
-//! and "compiles" every file into the committed NIR of `tests/programs/hello`.
+//! `scivolo FILE` with scripts that run and scripts that are refused.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -8,15 +7,42 @@ const GOOD: &str =
     "#!/usr/bin/env scivolo\n//> using scala 3.9.0\n@main def good(): Unit = println(\"hi\")\n";
 const BAD: &str = "@main def bad(): Unit =\n  val n: Int = \"no\"\n  println(n)\n";
 const WARN: &str = "@main def warn(): Unit =\n  val Some(n) = Option(1)\n  println(n)\n";
-const FAKE: &str = "#!/bin/sh
-echo \"$@\" >> LOG
-case \"$*\" in *-Xfatal-warnings*) echo '1 error found' >&2;; esac
-while [ \"$#\" -gt 0 ]; do
-  if [ \"$1\" = -d ]; then mkdir -p \"$2\" && cp NIR/*.nir \"$2\"; fi
-  shift
-done
+/// Prints `SCRIPT_OUTPUT` with scala-cli 1.14.0 and Scala 3.9.0 as `my-script.sc`.
+const SCRIPT: &str = "#!/usr/bin/env scivolo
+import scala.collection.mutable
+val buf = mutable.ArrayBuffer(1)
+buf += early
+println(buf); println(args.toList)
+val early = 5
+println(getClass.getName + \" \" + scriptPath.split('/').last)
+enum Color { case Red, Green }
+case class P(a: Int)
+extension (p: P) def twice = p.a * 2
+given Ordering[P] = Ordering.by(p => -p.a)
+println(Color.values.toList)
+println(List(P(1), P(3)).sorted.map(_.twice))
+def isEven(n: Int): Boolean = n == 0 || isOdd(n - 1)
+def isOdd(n: Int): Boolean = n != 0 && isEven(n - 1)
+println(isEven(10))
+opaque type Id = Int
+val id: Id = 3
+println(new P(id).getClass.getName)
+import scala.util.Try
+println(Try(1 / 0).isFailure)
+def boom(): Unit = throw new RuntimeException(\"boom\")
+try boom() catch case e: RuntimeException =>
+  println(e.getStackTrace.take(2).toList.map(f => (f.getFileName, f.getLineNumber, f.getMethodName)))
 ";
-const HELLO: &str = "Hello, world!\n";
+const SCRIPT_OUTPUT: &str = "ArrayBuffer(1, 0)
+List(x, y z)
+my$minusscript$_ my-script.sc
+List(Red, Green)
+List(6, 2)
+true
+my$minusscript$_$P
+true
+List((my-script.sc,22,boom), (my-script.sc,23,<init>))
+";
 
 struct Run {
     out: Output,
@@ -24,27 +50,21 @@ struct Run {
     stderr: String,
 }
 
-fn scivolo(dir: &Path, file: &str, mode: &str) -> Run {
-    scivolo_with(dir, &[], file, mode)
+fn scivolo(dir: &Path, file: &str) -> Run {
+    scivolo_with(dir, &[], file, &[])
 }
 
-fn scivolo_with(dir: &Path, options: &[&str], file: &str, mode: &str) -> Run {
-    let args: Vec<&str> = options.iter().flat_map(|&o| ["-O", o]).collect();
-    scivolo_args(dir, &args, file, mode)
-}
-
-fn scivolo_args(dir: &Path, args: &[&str], file: &str, mode: &str) -> Run {
+fn scivolo_with(dir: &Path, options: &[&str], file: &str, args: &[&str]) -> Run {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let (images, cache) = (PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("images"), dir.join("cache"));
     libimage::cache::share_images(&images, &cache);
     let out = Command::new(env!("CARGO_BIN_EXE_scivolo"))
-        .args(args)
+        .args(options.iter().flat_map(|&o| ["-O", o]))
         .env("SCIVOLO_LIBS", root.join("ref/libs"))
         .env("SCIVOLO_CACHE", &cache)
-        .env("SCIVOLO_FRONTEND", mode)
-        .env("SCIVOLO_SCALA_CLI", dir.join("scala-cli"))
         .env("SCIVOLO_TIMEOUT", "60")
         .arg(dir.join(file))
+        .args(args)
         .output()
         .unwrap();
     libimage::cache::share_images(&cache, &images);
@@ -61,13 +81,8 @@ fn scratch(name: &str) -> PathBuf {
     dir
 }
 
-/// How often the fake scala-cli ran.
-fn cli_calls(dir: &Path) -> usize {
-    std::fs::read_to_string(dir.join("log")).map_or(0, |log| log.lines().count())
-}
-
 #[test]
-fn the_frontend_mode_chooses_the_compiler() {
+fn scripts_run_or_fail_with_their_errors() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     if !typer::dump::library_jars(&root.join("ref/libs"))[0].exists() && std::env::var_os("CI").is_none() {
         eprintln!("skipped: the library jars are not in ref/libs");
@@ -76,112 +91,92 @@ fn the_frontend_mode_chooses_the_compiler() {
     let dir = scratch("scripts");
     let fatal = format!("//> using options -Werror\n{WARN}");
     let unused = "def one(): Int = 1\n@main def unused(): Unit =\n  one()\n  println(1)\n";
-    let files = [("good.scala", GOOD), ("bad.scala", BAD), ("good.sc", "println(1)\n"), ("warn.scala", WARN)];
-    for (file, text) in files.into_iter().chain([("fatal.scala", fatal.as_str()), ("unused.scala", unused)]) {
+    let refused = "def f = classOf[List[Int]].nope\n";
+    let directive = format!("//> using resourceDir res\n{GOOD}");
+    let three = GOOD.replace("using scala 3.9.0", "using scala 3");
+    let old = GOOD.replace("using scala 3.9.0", "using scala 3.3");
+    let files = [
+        ("good.scala", GOOD),
+        ("bad.scala", BAD),
+        ("warn.scala", WARN),
+        ("fatal.scala", &fatal),
+        ("unused.scala", unused),
+        ("refused.scala", refused),
+        ("directive.scala", &directive),
+        ("three.scala", &three),
+        ("old.scala", &old),
+        ("my-script.sc", SCRIPT),
+        ("bad.sc", "println(1)\nval n: Int = \"no\"\n"),
+        ("refused.sc", "nope.x\n@main def m() = ()\n"),
+    ];
+    for (file, text) in files {
         std::fs::write(dir.join(file), text).unwrap();
     }
-    let nir = root.join("tests/programs/hello").canonicalize().unwrap();
-    let fake = FAKE.replace("LOG", dir.join("log").to_str().unwrap()).replace("NIR", nir.to_str().unwrap());
-    std::fs::write(dir.join("scala-cli"), fake).unwrap();
-    Command::new("chmod").arg("+x").arg(dir.join("scala-cli")).status().unwrap();
+    let fails = |options: &[&str], file: &str, error: &str| {
+        let r = scivolo_with(&dir, options, file, &[]);
+        assert_eq!((r.out.status.code(), r.stdout.as_str()), (Some(1), ""), "{file}: {}", r.stderr);
+        assert!(r.stderr.contains(error), "{file}: {}", r.stderr);
+    };
 
-    let r = scivolo(&dir, "good.scala", "");
-    assert!(r.out.status.success(), "{}", r.stderr);
-    assert_eq!((r.stdout.as_str(), r.stderr.as_str(), cli_calls(&dir)), ("hi\n", "", 0));
-
-    let r = scivolo(&dir, "bad.scala", "");
-    assert!(r.stderr.ends_with("bad.scala: falling back to scala-cli (type errors)\n"), "{}", r.stderr);
-    assert_eq!((r.stdout.as_str(), cli_calls(&dir)), (HELLO, 1));
-
-    let r = scivolo(&dir, "bad.scala", "");
-    assert!(r.stderr.ends_with("bad.scala: compiled by scala-cli (type errors)\n"), "{}", r.stderr);
-    assert_eq!((r.stdout.as_str(), cli_calls(&dir)), (HELLO, 1));
-
-    let r = scivolo(&dir, "bad.scala", "strict");
-    assert!(!r.out.status.success());
-    assert!(r.stderr.contains("1 error found\n"), "{}", r.stderr);
-    assert!(r.stderr.ends_with("bad.scala: the own frontend refuses it (type errors)\n"), "{}", r.stderr);
-    assert_eq!(cli_calls(&dir), 1);
-
-    let r = scivolo(&dir, "good.scala", "jvm");
-    assert_eq!((r.stdout.as_str(), r.stderr.as_str(), cli_calls(&dir)), (HELLO, "", 2));
-    let r = scivolo(&dir, "good.scala", "jvm");
-    assert_eq!((r.stdout.as_str(), r.stderr.as_str(), cli_calls(&dir)), (HELLO, "", 2));
-
-    let r = scivolo(&dir, "good.sc", "");
-    assert!(r.stderr.ends_with("good.sc: falling back to scala-cli (.sc scripts)\n"), "{}", r.stderr);
-    assert_eq!((r.stdout.as_str(), cli_calls(&dir)), (HELLO, 3));
-
-    let r = scivolo(&dir, "warn.scala", "");
-    assert!(r.out.status.success(), "{}", r.stderr);
-    assert!(r.stderr.ends_with("1 warning found\n"), "{}", r.stderr);
-    assert_eq!((r.stdout.as_str(), cli_calls(&dir)), ("1\n", 3));
-
-    let r = scivolo_with(&dir, &["-Wnonunit-statement"], "unused.scala", "");
-    assert!(r.stderr.contains("unused value of type Int"), "{}", r.stderr);
-    assert_eq!((r.stdout.as_str(), cli_calls(&dir)), ("1\n", 3));
-
-    let r = scivolo_with(&dir, &["-nowarn"], "warn.scala", "");
-    assert_eq!((r.stdout.as_str(), r.stderr.as_str(), cli_calls(&dir)), ("1\n", "", 3));
-
-    for option in ["-deprecation", "-feature"] {
-        let r = scivolo_with(&dir, &[option], "good.scala", "");
-        assert_eq!((r.stdout.as_str(), r.stderr.as_str(), cli_calls(&dir)), ("hi\n", "", 3), "{option}");
+    for file in ["good.scala", "three.scala"] {
+        let r = scivolo(&dir, file);
+        assert!(r.out.status.success(), "{file}: {}", r.stderr);
+        assert_eq!((r.stdout.as_str(), r.stderr.as_str()), ("hi\n", ""), "{file}");
     }
 
-    let r = scivolo_with(&dir, &["-Ykind-projector"], "good.scala", "");
+    for _cached in [false, true] {
+        let r = scivolo_with(&dir, &[], "my-script.sc", &["x", "y z"]);
+        assert_eq!((r.stdout.as_str(), r.stderr.as_str()), (SCRIPT_OUTPUT, ""));
+    }
+    fails(&[], "bad.sc", "2 |val n: Int = \"no\"\n  |             ^^^^\n");
+    fails(&[], "bad.sc", "1 error found\nscivolo: ");
+    fails(&[], "refused.sc", "method m cannot be a main method since it cannot be accessed statically");
+
+    for _again in [false, true] {
+        fails(&[], "bad.scala", "1 error found\nscivolo: ");
+        fails(&[], "bad.scala", "bad.scala: type errors\n");
+    }
+    fails(&[], "refused.scala", "refused.scala: the typer does not support ");
+    fails(&[], "refused.scala", " at 1:");
+    fails(&[], "directive.scala", "directive.scala: `//> using resourceDir` is not supported\n");
+    fails(&[], "old.scala", "old.scala: `//> using scala 3.3` is not supported\n");
+
+    let r = scivolo(&dir, "warn.scala");
+    assert!(r.out.status.success(), "{}", r.stderr);
+    assert!(r.stderr.ends_with("1 warning found\n"), "{}", r.stderr);
+    assert_eq!(r.stdout, "1\n");
+
+    let r = scivolo_with(&dir, &["-Wnonunit-statement"], "unused.scala", &[]);
+    assert!(r.stderr.contains("unused value of type Int"), "{}", r.stderr);
+    assert_eq!(r.stdout, "1\n");
+
+    let r = scivolo_with(&dir, &["-nowarn"], "warn.scala", &[]);
+    assert_eq!((r.stdout.as_str(), r.stderr.as_str()), ("1\n", ""));
+
+    for option in ["-deprecation", "-feature", "-Werror", "-Xfatal-warnings"] {
+        let r = scivolo_with(&dir, &[option], "good.scala", &[]);
+        assert_eq!((r.stdout.as_str(), r.stderr.as_str()), ("hi\n", ""), "{option}");
+    }
+
+    let r = scivolo_with(&dir, &["-Ykind-projector"], "good.scala", &[]);
     let deprecated = "Option -Ykind-projector is deprecated: Use -Xkind-projector instead.";
     assert!(r.stderr.contains(deprecated), "{}", r.stderr);
-    assert_eq!((r.stdout.as_str(), cli_calls(&dir)), ("hi\n", 3));
+    assert_eq!(r.stdout, "hi\n");
 
-    let r = scivolo_with(&dir, &["-Werror"], "warn.scala", "strict");
-    assert!(r.stderr.ends_with("the own frontend refuses it (option `-Werror`)\n"), "{}", r.stderr);
-    assert_eq!((r.stdout.as_str(), cli_calls(&dir)), ("", 3));
+    let werror = "warnings can be incurred under -Werror (or -Xfatal-warnings)\n";
+    fails(&["-Werror"], "warn.scala", "1 warning found\nscivolo: ");
+    fails(&["-Werror"], "warn.scala", werror);
+    fails(&[], "fatal.scala", werror);
+    fails(&["-Wconf:any:e"], "warn.scala", lower::UNSUPPORTED_FATAL_WARNINGS);
 
-    let r = scivolo_with(&dir, &["-Werror"], "warn.scala", "");
-    assert!(r.stderr.ends_with("warn.scala: falling back to scala-cli (option `-Werror`)\n"), "{}", r.stderr);
-    assert_eq!((r.stdout.as_str(), cli_calls(&dir)), (HELLO, 4));
-
-    let r = scivolo(&dir, "fatal.scala", "");
-    assert!(
-        r.stderr.ends_with("fatal.scala: falling back to scala-cli (option `-Werror`)\n"),
-        "{}",
-        r.stderr
-    );
-    assert_eq!((r.stdout.as_str(), cli_calls(&dir)), (HELLO, 5));
-
-    let r = scivolo_with(&dir, &["-Wfoo"], "good.scala", "");
-    assert_eq!((r.stdout.as_str(), cli_calls(&dir)), ("hi\n", 5), "{}", r.stderr);
-
-    let r = scivolo_with(&dir, &["-Xprint:typer"], "good.scala", "");
-    assert!(
-        r.stderr.ends_with("good.scala: falling back to scala-cli (option `-Xprint:typer`)\n"),
-        "{}",
-        r.stderr
-    );
-    assert_eq!((r.stdout.as_str(), cli_calls(&dir)), (HELLO, 6));
-    assert!(std::fs::read_to_string(dir.join("log")).unwrap().contains("--scalac-option -Xprint:typer"));
-
-    let r = scivolo_with(&dir, &["-Xfatal-warnings"], "good.scala", "");
-    assert!(!r.out.status.success());
-    assert!(r.stderr.contains("1 error found\n"), "{}", r.stderr);
-    assert_eq!((r.stdout.as_str(), cli_calls(&dir)), ("", 7));
-
-    let extra = dir.join("extra");
-    std::fs::create_dir_all(&extra).unwrap();
-    let r = scivolo_args(&dir, &["--cp", extra.to_str().unwrap()], "bad.scala", "");
-    assert_eq!((r.stdout.as_str(), cli_calls(&dir)), (HELLO, 8), "{}", r.stderr);
-    let log = std::fs::read_to_string(dir.join("log")).unwrap();
-    assert!(log.lines().last().unwrap().contains(&format!("--jar {}", extra.display())), "{log}");
-
-    let r = scivolo(&dir, "good.scala", "fast");
-    assert!(!r.out.status.success());
-    assert!(r.stderr.contains("SCIVOLO_FRONTEND=fast: expected strict or jvm"), "{}", r.stderr);
+    let r = scivolo_with(&dir, &["-Wfoo"], "good.scala", &[]);
+    assert_eq!(r.stdout, "hi\n", "{}", r.stderr);
+    fails(&["-Xprint:typer"], "good.scala", "the typer does not support option `-Xprint:typer`\n");
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
-fn explicit_nulls_scripts_compile_with_the_own_frontend() {
+fn explicit_nulls_scripts_compile() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     if !typer::dump::library_jars(&root.join("ref/libs"))[0].exists() && std::env::var_os("CI").is_none() {
         eprintln!("skipped: the library jars are not in ref/libs");
@@ -203,7 +198,7 @@ def first(x: Any): String = x match
   println(System.getProperty(\"no.such.property\") == null)
 ";
     std::fs::write(dir.join("nulls.scala"), text).unwrap();
-    let r = scivolo(&dir, "nulls.scala", "strict");
+    let r = scivolo(&dir, "nulls.scala");
     assert!(r.out.status.success(), "{}", r.stderr);
     assert_eq!((r.stdout.as_str(), r.stderr.as_str()), ("bc\n-1\nnullx\ntrue\n", ""));
     std::fs::remove_dir_all(&dir).unwrap();
@@ -219,7 +214,7 @@ fn shutdown_hooks_run_after_main() {
     let dir = scratch("hooks");
     let hook = "@main def hook(): Unit =\n  Runtime.getRuntime.addShutdownHook(new Thread(() => println(\"hook\")))\n  println(\"main\")\n";
     std::fs::write(dir.join("hook.scala"), hook).unwrap();
-    let r = scivolo(&dir, "hook.scala", "strict");
+    let r = scivolo(&dir, "hook.scala");
     assert!(r.out.status.success(), "{}", r.stderr);
     assert_eq!(r.stdout, "main\nhook\n");
     std::fs::remove_dir_all(&dir).unwrap();
@@ -243,7 +238,7 @@ fn an_endless_wait_ends_the_run_as_a_deadlock() {
     println(\"after\")
 ";
     std::fs::write(dir.join("hang.scala"), text).unwrap();
-    let r = scivolo(&dir, "hang.scala", "strict");
+    let r = scivolo(&dir, "hang.scala");
     assert_eq!((r.stdout.as_str(), r.out.status.code()), ("waiting\n", Some(1)), "{}", r.stderr);
     assert!(r.stderr.ends_with("scivolo: deadlock: every thread waits forever\n"), "{}", r.stderr);
     std::fs::remove_dir_all(&dir).unwrap();
@@ -260,7 +255,7 @@ fn a_static_call_javalib_lacks_is_refused_before_main() {
     let text =
         "@main def r03(): Unit =\n  println(\"before\")\n  println(Character.getNumericValue('\u{2167}'))\n";
     std::fs::write(dir.join("r03.scala"), text).unwrap();
-    let r = scivolo(&dir, "r03.scala", "strict");
+    let r = scivolo(&dir, "r03.scala");
     assert!(!r.out.status.success());
     assert_eq!(r.stdout, "");
     assert!(r.stderr.contains("getNumericValue"), "{}", r.stderr);
@@ -271,7 +266,7 @@ fn a_static_call_javalib_lacks_is_refused_before_main() {
   println(\"ok\")
 ";
     std::fs::write(dir.join("windows.scala"), untaken).unwrap();
-    let r = scivolo(&dir, "windows.scala", "strict");
+    let r = scivolo(&dir, "windows.scala");
     assert_eq!(r.stdout, "ok\n", "{}", r.stderr);
 
     let order = "import scala.annotation.static
@@ -287,7 +282,7 @@ object order:
     println(B.b + A.a)
 ";
     std::fs::write(dir.join("order.scala"), order).unwrap();
-    let r = scivolo(&dir, "order.scala", "strict");
+    let r = scivolo(&dir, "order.scala");
     assert_eq!(r.stdout, "A\nB\nstart\n3\n", "{}", r.stderr);
     std::fs::remove_dir_all(&dir).unwrap();
 }

@@ -62,11 +62,11 @@ fn main() {
     let options: Vec<&str> = options.iter().map(String::as_str).collect();
     let (mut js, options) = Settings::read(&options).unwrap_or_else(|e| fail(&e));
     js.name_sources(&files);
-    let wconf = options.iter().any(|o| o.starts_with(lower::WCONF));
     let Options {
         mut config,
         macros: mut settings,
         fatal,
+        wconf,
         wconf_warning,
         java_output_version,
         deprecations,

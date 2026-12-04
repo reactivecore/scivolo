@@ -4,7 +4,8 @@ use crate::interp::{Flow, Unwound};
 use crate::{Vm, VmError};
 use nir::GlobalId;
 
-const CLINIT: &str = "IE";
+/// The signature of a class's static initializer.
+pub const CLINIT: &str = "IE";
 
 impl Vm {
     /// Runs the `<clinit>` of class `name`, if it has one.

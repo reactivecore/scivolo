@@ -41,7 +41,8 @@ fn compare<V: PartialOrd>(op: &str, a: V, b: V) -> Option<C> {
     }))
 }
 
-/// Binary operation `op` on `x` and `y`, if it folds.
+/// Binary operation `op` on `x` and `y`, if it folds; a NaN made of numbers (`0.0 / 0.0`) is Java's
+/// `NaN` on any host.
 pub fn fold_binop(op: &str, x: &C, y: &C) -> Option<C> {
     let optag = if tag(x) == tag(y) {
         tag(x)
@@ -86,8 +87,18 @@ pub fn fold_binop(op: &str, x: &C, y: &C) -> Option<C> {
                 _ => return compare(op, a, b),
             }))
         }
-        FLOAT => float_op(op, float_value(x), float_value(y), C::Float),
-        DOUBLE => float_op(op, double_value(x), double_value(y), C::Double),
+        FLOAT => {
+            let (a, b) = (float_value(x), float_value(y));
+            float_op(op, a, b, |v| {
+                C::Float(if v.is_nan() && !a.is_nan() && !b.is_nan() { f32::NAN } else { v })
+            })
+        }
+        DOUBLE => {
+            let (a, b) = (double_value(x), double_value(y));
+            float_op(op, a, b, |v| {
+                C::Double(if v.is_nan() && !a.is_nan() && !b.is_nan() { f64::NAN } else { v })
+            })
+        }
         STRING => {
             let (C::String(a), C::String(b)) = (x, y) else { return None };
             match op {
@@ -123,7 +134,7 @@ fn int_op(op: &str, a: i32, b: i32) -> Option<C> {
     }))
 }
 
-fn float_op<V>(op: &str, a: V, b: V, make: fn(V) -> C) -> Option<C>
+fn float_op<V>(op: &str, a: V, b: V, make: impl Fn(V) -> C) -> Option<C>
 where
     V: PartialOrd + std::ops::Add<Output = V> + std::ops::Sub<Output = V>,
     V: std::ops::Mul<Output = V> + std::ops::Div<Output = V> + std::ops::Rem<Output = V>,

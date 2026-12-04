@@ -28,7 +28,8 @@ TOP = 40
 def sources(dir):
     """The Scala files of a program directory, or None if it holds Java sources or other inputs."""
     files = sorted(dir.glob("*.scala"))
-    other = [p for p in dir.iterdir() if p.is_file() and p.suffix not in (".scala", ".check", ".nir")]
+    other = [p for p in dir.iterdir() if p.is_file() and p.suffix not in (".scala", ".check", ".nir")
+             and p.name != ".check-by-hand"]
     return None if not files or other else files
 
 

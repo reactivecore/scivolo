@@ -62,5 +62,5 @@ pub fn at_point(sources: &Sources, at: syntax::ast::Span) -> String {
 /// `FILE:LINE:COLUMN` of `offset`, the line 1-based and the column 0-based, as dotty prints them.
 pub fn position(sources: &Sources, offset: Offset) -> String {
     let (file, at) = sources.locate(offset);
-    format!("{}:{}:{}", file.name, file.offset_to_line(at) + 1, file.column(at))
+    format!("{}:{}:{}", file.name, file.shown_line(at) + 1, file.column(at))
 }

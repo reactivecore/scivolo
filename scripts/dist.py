@@ -164,7 +164,6 @@ def check():
         HOME=str(home),
         COURSIER_CACHE=str(CHECK / "coursier"),
         SCIVOLO_CACHE=str(CHECK / "cache"),
-        SCIVOLO_FRONTEND="strict",
     )
     bin_dir = dist / "bin"
     source = f"{HELLO}.scala"
