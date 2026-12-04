@@ -7,6 +7,14 @@ export SCIVOLO_LIBS=${SCIVOLO_LIBS:-$root/ref/libs}
 suffix=$([ "$(uname)" = Darwin ] && echo dylib || echo so)
 export SCIVOLO_NATIVE_LIBS=${SCIVOLO_NATIVE_LIBS:-$root/tmp/sn-tests/libsntest.$suffix}
 export SCIVOLO_TIMEOUT=${SCIVOLO_TIMEOUT:-60}
+# Keeps the PATH directories this user can search; a command missing from all of them is then
+# not found (ENOENT) instead of not permitted (EACCES).
+searchable=()
+IFS=: read -ra dirs <<<"$PATH"
+for d in "${dirs[@]}"; do
+  if [ -n "$d" ] && [ -d "$d" ] && [ -x "$d" ]; then searchable+=("$d"); else echo "sn-run: PATH without '$d'" >&2; fi
+done
+PATH=$(IFS=:; echo "${searchable[*]}")
 # Tests find their resource files relative to the Scala Native repository root.
 cd "$root/ref/scala-native"
 # The environment Scala Native's build gives its tests (project/Settings.scala, Test / envVars).
