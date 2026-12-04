@@ -17,6 +17,9 @@ fn repo() -> PathBuf {
 /// What a test server answers for a path: a status and a body; `None` serves tests/repo.
 type Answer = Option<(u16, Vec<u8>)>;
 
+/// The realm the test servers ask credentials for.
+const REALM: &str = "Sonatype Nexus Repository Manager";
+
 /// A local HTTP server: its address.
 struct Server {
     authority: String,
@@ -24,7 +27,7 @@ struct Server {
 
 /// Serves tests/repo over HTTP on a free port, with `answer` deciding first for each path, the
 /// request's `Authorization` value (empty without) and the number of times the path was asked
-/// before; a 401 challenges for realm `Nexus`.
+/// before; a 401 challenges for realm [`REALM`], a 3xx redirects to the body.
 fn serve(answer: impl Fn(&str, &str, usize) -> Answer + Send + 'static) -> Server {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let authority = listener.local_addr().unwrap().to_string();
@@ -53,9 +56,13 @@ fn serve(answer: impl Fn(&str, &str, usize) -> Answer + Send + 'static) -> Serve
                 answer(&path, &auth, *count).or_else(|| Some((200, std::fs::read(repo().join(&path)).ok()?)));
             *count += 1;
             let (status, body) = found.unwrap_or((404, Vec::new()));
-            let challenge = if status == 401 { "WWW-Authenticate: Basic realm=\"Nexus\"\r\n" } else { "" };
+            let (extra, body) = match status {
+                401 => (format!("WWW-Authenticate: Basic realm=\"{REALM}\"\r\n"), body),
+                300..=399 => (format!("Location: {}\r\n", String::from_utf8_lossy(&body)), Vec::new()),
+                _ => (String::new(), body),
+            };
             let head = format!(
-                "HTTP/1.1 {status} X\r\nContent-Length: {}\r\nRetry-After: 0\r\n{challenge}Connection: close\r\n\r\n",
+                "HTTP/1.1 {status} X\r\nContent-Length: {}\r\nRetry-After: 0\r\n{extra}Connection: close\r\n\r\n",
                 body.len()
             );
             let _ = stream.write_all(head.as_bytes()).and_then(|()| stream.write_all(&body));
@@ -72,7 +79,7 @@ fn fetch(urls: &[&str], root: &str, cache: &Cache) -> Result<Vec<String>, String
 /// Resolves `root` from `urls` with `cache` and the `credentials` lines; the files by their path
 /// in `cache`.
 fn fetch_with(urls: &[&str], credentials: &str, root: &str, cache: &Cache) -> Result<Vec<String>, String> {
-    let credentials = parse_credentials(credentials)?;
+    let credentials = parse_credentials(credentials, "test")?;
     let (group, rest) = root.split_once(':').unwrap();
     let (artifact, version) = rest.split_once(':').unwrap();
     let module = Module { group: group.into(), artifact: artifact.into() };
@@ -162,14 +169,29 @@ fn sends_credentials_by_host_and_realm_as_coursier() {
     let cache = cache("http-credentials");
 
     let error = fetch(&[&url], "q:d:1", &cache).unwrap_err();
-    assert!(error.contains("none are set for host 127.0.0.1 (realm \"Nexus\")"), "{error}");
+    assert!(error.contains(&format!("for host 127.0.0.1 (realm \"{REALM}\"); set are []")), "{error}");
     let error = fetch_with(&[&url], "127.0.0.1 alice:wrong", "q:d:1", &cache).unwrap_err();
     assert!(error.contains("refuses the credentials of user alice"), "{error}");
+    let error = fetch_with(&[&url], "127.0.0.1(Other) alice:s3cret", "q:d:1", &cache).unwrap_err();
+    assert!(error.contains("set are [127.0.0.1(Other) alice:****]") && !error.contains("s3cret"), "{error}");
 
-    let after_challenge = fetch_with(&[&url], "127.0.0.1(Nexus) alice:s3cret", "q:d:1", &cache).unwrap();
+    let realm = format!("127.0.0.1({REALM}) alice:s3cret");
+    let after_challenge = fetch_with(&[&url], &realm, "q:d:1", &cache).unwrap();
     assert_eq!(after_challenge, [format!("{}/q/d/1/d-1.jar", cached(&server.authority, ""))]);
     let right_away = fetch_with(&[&url], "other bob:x\n127.0.0.1 alice:s3cret", "q:d:1", &cache).unwrap();
     assert_eq!(right_away, [format!("{}/q/d/1/d-1.jar", cached(&server.authority, "alice%40"))]);
+}
+
+#[test]
+fn keeps_credentials_on_a_redirect_to_the_same_host() {
+    let server = serve(|path, auth, _| match path.strip_prefix("moved/") {
+        Some(rest) => Some((302, format!("/{rest}").into_bytes())),
+        None => (auth != "Basic YWxpY2U6czNjcmV0").then(|| (401, Vec::new())),
+    });
+    let url = format!("http://{}/moved", server.authority);
+    let cache = cache("http-redirect");
+    let files = fetch_with(&[&url], "127.0.0.1 alice:s3cret", "q:d:1", &cache).unwrap();
+    assert_eq!(files, [format!("{}/moved/q/d/1/d-1.jar", cached(&server.authority, "alice%40"))]);
 }
 
 #[test]

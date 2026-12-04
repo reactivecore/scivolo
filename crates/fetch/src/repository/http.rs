@@ -1,3 +1,6 @@
+// Derived from Coursier 2.1.26 (Apache-2.0, see NOTICE); translated to Rust and changed:
+//   modules/cache/jvm/src/main/scala/coursier/cache/CacheUrl.scala (urlConnectionMaybePartial)
+
 //! Downloads over HTTP into the cache, checked against the repository's SHA-1 checksums.
 
 use std::fs;
@@ -10,6 +13,7 @@ use ureq::{Agent, Body};
 
 use super::checksum::{parse_checksum, without_leading_zeros};
 use super::credentials::{Credentials, basic_realm};
+use super::spec::redact;
 
 /// The longest wait for a host name to resolve or a connection to a repository or its proxy.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
@@ -36,12 +40,15 @@ const MAX_CHECKSUM_LEN: u64 = 1024;
 const COPY_BUFFER_LEN: usize = 64 * 1024;
 
 /// Creates the HTTP client for requests through `proxy`, or without one; with `https_only`, it
-/// refuses plain HTTP, also when a server redirects to it.
+/// refuses plain HTTP, also when a server redirects to it. A redirect keeps the credentials only
+/// to the same host, by the same scheme or to https.
 pub fn agent(proxy: Option<&str>, https_only: bool) -> Result<Agent, String> {
-    let proxy = proxy.map(|p| ureq::Proxy::new(p).map_err(|e| format!("proxy {p}: {e}"))).transpose()?;
+    let proxy =
+        proxy.map(|p| ureq::Proxy::new(p).map_err(|e| format!("proxy {}: {e}", redact(p)))).transpose()?;
     let config = Agent::config_builder()
         .proxy(proxy)
         .https_only(https_only)
+        .redirect_auth_headers(ureq::config::RedirectAuthHeaders::SameHost)
         .http_status_as_error(false)
         .timeout_resolve(Some(CONNECT_TIMEOUT))
         .timeout_connect(Some(CONNECT_TIMEOUT))
@@ -52,11 +59,13 @@ pub fn agent(proxy: Option<&str>, https_only: bool) -> Result<Agent, String> {
     Ok(config.new_agent())
 }
 
-/// A URL to fetch, without credentials, and its host.
+/// A file to fetch.
 pub struct Target<'a> {
+    /// Its URL, without credentials.
     pub url: &'a str,
+    /// The host of the URL.
     pub host: &'a str,
-    /// The credentials for the URL's host, sent as Coursier sends them.
+    /// The credentials for the host.
     pub credentials: &'a [Credentials],
 }
 
@@ -121,8 +130,7 @@ fn get(agent: &Agent, target: &Target, url: &str) -> Result<Option<Body>, String
             401 => {
                 let realm =
                     response.headers().get("www-authenticate").and_then(|v| basic_realm(v.to_str().ok()?));
-                let fits = |c: &&Credentials| c.realm.is_none() || c.realm == realm;
-                match target.credentials.iter().find(fits) {
+                match target.credentials.iter().find(|c| c.fits_realm(realm.as_deref())) {
                     Some(next) if sent.is_none() => sent = Some(next),
                     _ => return Err(unauthorized(target, url, sent, realm.as_deref())),
                 }
@@ -144,17 +152,16 @@ fn get(agent: &Agent, target: &Target, url: &str) -> Result<Option<Body>, String
 
 /// Returns the message for a 401 from `url` after `sent` credentials, the server naming `realm`.
 fn unauthorized(target: &Target, url: &str, sent: Option<&Credentials>, realm: Option<&str>) -> String {
-    let realm_text = realm.map_or(String::new(), |r| format!(" (realm \"{r}\")"));
-    match sent {
-        Some(c) => {
-            format!("{url}: HTTP 401, the repository refuses the credentials of user {}{realm_text}", c.user)
-        }
-        None => format!(
-            "{url}: HTTP 401, the repository asks for credentials and none are set for host {}{realm_text}; \
-             set them in $COURSIER_CREDENTIALS or Coursier's credentials.properties",
-            target.host
-        ),
+    let realm = realm.map_or(String::new(), |r| format!(" (realm \"{r}\")"));
+    if let Some(c) = sent {
+        return format!("{url}: HTTP 401, the repository refuses the credentials of user {}{realm}", c.user);
     }
+    let set = format!("{:?}", target.credentials);
+    format!(
+        "{url}: HTTP 401, the repository asks for credentials for host {}{realm}; set are {set}; give them in \
+         --credentials, $COURSIER_CREDENTIALS or Coursier's credentials.properties",
+        target.host
+    )
 }
 
 /// Copies `body` to file `to`, synced to disk, and returns its SHA-1 checksum in hex.

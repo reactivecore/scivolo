@@ -6,7 +6,7 @@ use std::process::ExitCode;
 
 use clap::Parser;
 use fetch::pom::{Coordinate, Module};
-use fetch::repository::{Cache, Repository, default_specs, load_credentials, parse_credentials};
+use fetch::repository::{Cache, default_specs, is_remote, load_credentials, parse_all, parse_credentials};
 use fetch::resolve::{Request, Root, resolve};
 
 /// Resolves Maven coordinates with their dependencies and prints their files, one per line.
@@ -23,14 +23,15 @@ struct Args {
     #[arg(long = "exclude", value_name = "GROUP:ARTIFACT")]
     exclusions: Vec<String>,
     /// Resolves against a repository too, after the default ones: an `http(s)://` URL, which may
-    /// hold `user:password@`, a `file://` URL, a directory, or `central`; tried in order.
+    /// hold `user:password@`, a `file://` URL, a directory, `central` or `m2Local`; tried in
+    /// order.
     #[arg(short = 'r', long = "repository", value_name = "URL")]
     repositories: Vec<String>,
     /// Leaves out the default repositories: those `$COURSIER_REPOSITORIES` lists, else Maven
     /// Central.
     #[arg(long)]
     no_default: bool,
-    /// Sends credentials to a host, as `host(realm) user:password`, the realm optional; before
+    /// Sends credentials to a host, as `host(realm) user:password`, the realm optional; after
     /// those of `$COURSIER_CREDENTIALS` or Coursier's credentials files.
     #[arg(long = "credentials", value_name = "CREDENTIALS")]
     credentials: Vec<String>,
@@ -55,14 +56,15 @@ fn main() -> ExitCode {
 
 /// Resolves what `args` ask, the intransitive roots after the others, and prints the files.
 fn run(args: Args) -> Result<(), String> {
-    let mut credentials = Vec::new();
-    for c in &args.credentials {
-        credentials.extend(parse_credentials(c).map_err(|e| format!("--credentials: {e}"))?);
-    }
-    credentials.extend(load_credentials()?);
     let defaults = if args.no_default { Vec::new() } else { default_specs() };
-    let specs = defaults.iter().chain(&args.repositories);
-    let repositories = specs.map(|s| Repository::parse(s, &credentials)).collect::<Result<Vec<_>, _>>()?;
+    let mut credentials = Vec::new();
+    if defaults.iter().chain(&args.repositories).any(|s| is_remote(s)) {
+        credentials.extend(load_credentials()?);
+        for c in &args.credentials {
+            credentials.extend(parse_credentials(c, "--credentials")?);
+        }
+    }
+    let repositories = parse_all(&defaults, &args.repositories, &credentials)?;
     if repositories.is_empty() {
         return Err("no repository: --no-default needs -r".into());
     }
