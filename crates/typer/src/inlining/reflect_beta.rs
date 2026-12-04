@@ -60,7 +60,9 @@ impl Host for NoHost {
 
     fn error(&mut self, _: Span, _: String) {}
 
-    fn type_mismatch(&mut self, _: Lent<'_>, _: Span, _: TypeId, _: TypeId) {}
+    fn conformed_arg(&mut self, _: Lent<'_>, _: TNodeId, _: TypeId) -> Option<TNodeId> {
+        None
+    }
 
     fn inlined_error(&mut self, _: Span, _: Span, _: String) {}
 

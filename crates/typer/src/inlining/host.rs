@@ -84,9 +84,9 @@ pub trait Host {
     ) -> Result<(), &'static str>;
     /// Reports error `msg` at `at`.
     fn error(&mut self, at: Span, msg: String);
-    /// Reports dotty's `TypeMismatch` (E007) at `at` of a tree of type `found` where `required`
-    /// is expected.
-    fn type_mismatch(&mut self, lent: Lent<'_>, at: Span, found: TypeId, required: TypeId);
+    /// Converts argument `arg` of a macro's result to `required` if it is a constant that
+    /// converts (`1` to `1L`), else reports dotty's `TypeMismatch` (E007) at it.
+    fn conformed_arg(&mut self, lent: Lent<'_>, arg: TNodeId, required: TypeId) -> Option<TNodeId>;
     /// Reports error `msg` at `at` about inlined code at `inner`, which hides later ones there.
     fn inlined_error(&mut self, at: Span, inner: Span, msg: String);
     /// Reports warning `msg` at `at`.
