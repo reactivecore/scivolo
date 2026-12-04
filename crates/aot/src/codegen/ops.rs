@@ -63,9 +63,13 @@ impl FnBuilder<'_, '_> {
             return Err("a call of a non-function type".into());
         };
         let mut values = Vec::with_capacity(args.len());
-        for (&a, p) in args.iter().zip(params) {
+        for (&a, &p) in args.iter().zip(&params) {
             values.push(self.arg_of(a, p)?);
         }
+        let callee = match *self.reach.world.pool.val(ptr) {
+            Val::Global(g, _) => Some(g),
+            _ => None,
+        };
         let direct = match *self.reach.world.pool.val(ptr) {
             Val::Global(g, _) => Some(self.decls.func(self.module, self.reach, g)?),
             Val::Local(l, _) => self.methods.get(&l.0).copied(),
@@ -73,7 +77,7 @@ impl FnBuilder<'_, '_> {
         };
         let call = match direct {
             Some(f) => {
-                self.callee_args(f, &mut values)?;
+                self.callee_args(f, callee, &params, &mut values)?;
                 let fref = self.module.declare_func_in_func(f, self.b.func);
                 self.b.ins().call(fref, &values)
             }
