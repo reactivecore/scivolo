@@ -49,7 +49,9 @@ fn typed_unit(text: &str, mut units: Units) -> Option<Result<typer::Typed, Fallb
     let u = &mut u;
     let source = SourceFile::new("main.scala", text);
     let mut names = Names::default();
-    let mut p = Parser::new(&source, &mut names, Config::from_options(&[]));
+    let directives = text.lines().filter_map(|l| l.strip_prefix("//> using options "));
+    let options: Vec<&str> = directives.flat_map(str::split_whitespace).collect();
+    let mut p = Parser::new(&source, &mut names, Config::from_options(&options));
     let root = p.parse();
     let cfg = p.s.cfg;
     let root = Desugar::new(&mut p.ast, p.s.names, &mut p.s.diags, &mut p.fresh, &source, cfg).unit(root);
@@ -527,7 +529,8 @@ class D extends C { def v(i: Array[Int]) = () }\n",
             ),
             ("trait S { def equals[T >: Boolean <: Boolean](obj: Any): T }\n", defined),
             (
-                "import scala.annotation.unroll
+                "//> using options -experimental
+import scala.annotation.unroll
 class Foo {
   final def foo(x: Int, @unroll y: Int = 0) = x + y
   def foo(x: Int) = -1
@@ -542,7 +545,8 @@ class D extends C { override def v(i: Int*) = (); def v(i: Array[String]) = () }
             "class A { override def toString = \"a\"; override def hashCode = 1; override def equals(o: Any) = false }
 trait B { override def toString: String = \"b\"; def getClass(x: Int): Int = x }
 class C extends B { override def toString(): String = \"c\" }\n",
-            "import scala.annotation.unroll
+            "//> using options -experimental
+import scala.annotation.unroll
 class Foo { final def foo(x: Int, @unroll y: Int = 0) = x + y; def foo(x: String) = -1 }\n",
         ],
     );
@@ -3568,6 +3572,7 @@ fn uses_of_experimental_definitions_outside_experimental_scopes_are_errors() {
         format!("{lib}@experimental class C:\n  def bar =\n    def g = foo\n    g\n"),
         format!("{lib}@experimental object O:\n  def bar = foo\n"),
         format!("{exp_class}@experimental def f(a: A) = A(1)\n"),
+        format!("//> using options -experimental\n{lib}def bar: Int = foo\n"),
         "def f =\n  import scala.language.experimental.macros\n  1\n".to_owned(),
     ];
     let rejected: Vec<(&str, &str)> = rejected.iter().map(|(p, e)| (p.as_str(), *e)).collect();
