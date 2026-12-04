@@ -7,6 +7,8 @@ mod this_type_results;
 
 use super::Typer;
 use super::java_classes::is_java_member;
+use super::shown_types::MAX_ONE_LINE;
+use super::stability::is_stable_path;
 use crate::tpd::{TNodeId, Tpd, Tree as T};
 use names::nme;
 use syntax::config::Lints;
@@ -60,10 +62,18 @@ impl Typer<'_> {
         true
     }
 
-    /// Reference `t` to parameterless method `m` as dotty's message shows it, `(p.mk : => p.C)`.
+    /// Reference `t` to parameterless method `m` through a stable prefix as dotty's message shows
+    /// it, `(p.mk : => p.C)`, if it fits on one line.
     fn method_ref_text(&mut self, t: TypeId, m: SymbolId) -> Option<String> {
         let info = self.u.info(m);
         if matches!(self.u.ty(info), Type::Method { .. } | Type::Poly { .. }) {
+            return None;
+        }
+        let prefix = match *self.u.ty(t) {
+            Type::TermRef(p, _) | Type::Sym(Some(p), _) => Some(p),
+            _ => None,
+        };
+        if prefix.is_some_and(|p| !is_stable_path(self.u, p)) {
             return None;
         }
         let widened = self.u.widen(t);
@@ -73,7 +83,8 @@ impl Typer<'_> {
         };
         let shown = self.u.show_message(t);
         let path = shown.strip_suffix(".type")?;
-        Some(format!("({path} : => {})", self.message_text(result)?))
+        let text = format!("({path} : => {})", self.message_text(result)?);
+        (text.len() <= MAX_ONE_LINE).then_some(text)
     }
 }
 

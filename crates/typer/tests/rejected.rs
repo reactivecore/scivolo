@@ -3636,4 +3636,16 @@ fn unused_values_of_package_types_are_warnings() {
         unused(14, "(p.O.mkL : => List[p.C])"),
     ];
     assert_eq!(got, expected);
+
+    let opts = "//> using options -Wnonunit-statement\n";
+    let library = format!(
+        "{opts}object M:\n  def main(): Unit =\n    val v = List(1).view\n    v.force\n    \
+         identity(scala.util.Try(1))\n    ()\n"
+    );
+    let Some(got) = warnings(&library) else { return };
+    let expected =
+        [unused(5, "(v.force : => scala.collection.IndexedSeq[Int])"), unused(6, "scala.util.Try[Int]")];
+    assert_eq!(got, expected);
+    let unstable = format!("{opts}object M:\n  def main(): Unit =\n    List(1).headOption\n    ()\n");
+    check(&[(&unstable, "an unused value of this type")], &[]);
 }
