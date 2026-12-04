@@ -15,18 +15,29 @@ use syntax::ast::{NodeId, Span, TName, Tree};
 use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
-    /// The typed proxy classes of the `@main` methods among `stats` and their objects' members.
+    /// The typed proxy classes of the `@main` methods among `stats` and their objects' members;
+    /// each `main` method has the annotations of its `@main` method but `@main`.
     pub fn main_proxies(&mut self, stats: &[TNodeId], ctx: Ctx) -> Vec<TNodeId> {
         let mut mains = Vec::new();
         self.main_methods(stats, &mut mains);
         mains.iter().for_each(|&(m, span)| self.check_proxy_overwrite(m, span, ctx.owner));
-        let classes: Vec<NodeId> =
-            mains.into_iter().filter_map(|(m, span)| self.main_proxy(m, span)).collect();
-        if classes.is_empty() || self.diags.has_errors() {
+        let proxies: Vec<(SymbolId, NodeId)> =
+            mains.into_iter().filter_map(|(m, span)| Some((m, self.main_proxy(m, span)?))).collect();
+        if proxies.is_empty() || self.diags.has_errors() {
             return Vec::new();
         }
+        let classes: Vec<NodeId> = proxies.iter().map(|&(_, c)| c).collect();
         self.index(&classes, ctx);
-        self.typed_stats(&classes, ctx)
+        let typed = self.typed_stats(&classes, ctx);
+        let main_annot = self.defn.main_annot(self.u).ok();
+        for (fun, class) in proxies {
+            let Some(&class) = self.syms.by_tree.get(&class) else { continue };
+            let mains = self.u.decls_named(class, nme::MAIN);
+            if let Some(main) = mains.into_iter().find(|&m| self.u.symbol(m).kind == Kind::Def) {
+                self.copy_annotations_where(fun, main, |_, class| Some(class) != main_annot);
+            }
+        }
+        typed
     }
 
     fn main_methods(&mut self, stats: &[TNodeId], out: &mut Vec<(SymbolId, Span)>) {

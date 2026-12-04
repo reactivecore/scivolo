@@ -3620,6 +3620,11 @@ fn uses_after_a_local_experimental_import_are_not_errors() {
 }
 
 #[test]
+fn main_proxies_of_experimental_main_methods_are_experimental() {
+    check(&[], &["@main @scala.annotation.experimental def run(): Unit = println(1)\n"]);
+}
+
+#[test]
 fn default_getters_of_an_overloaded_experimental_method_are_experimental() {
     let program = "import scala.annotation.experimental\n@experimental object Exp:\n  val one = 1\nclass C:\n  \
                    @experimental def f(x: Int = Exp.one): Int = x\n  def f(s: String): Int = 0\n";
