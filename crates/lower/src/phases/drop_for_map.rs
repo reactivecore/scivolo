@@ -17,15 +17,15 @@ const TUPLING_MIGRATION: &str =
     "For comprehension with multiple val assignments may change result type in 3.8";
 
 /// Drops the trailing `map` calls of `for` comprehensions in unit `root`, inner ones first, and
-/// warns at the calls the typer marked as tupling maps; the calls of `Inlined` trees are left as
-/// they are.
+/// warns at the calls the typer marked as tupling maps, inner and earlier ones first; the calls of
+/// `Inlined` trees are left as they are.
 pub fn transform(l: &mut Lower, root: TNodeId) -> Result<()> {
+    let mut tupling = Vec::new();
     for t in subtrees(l.tpd, root).into_iter().rev() {
         match *l.tpd.tree(t) {
             Tree::Apply { .. } => {
                 if l.tpd.is_tupling_map(t) {
-                    let at = l.tpd.span(t);
-                    l.warnings.warning_at(at.start(), at.end(), at.point(), TUPLING_MIGRATION);
+                    tupling.push(l.tpd.span(t));
                 }
                 if let Some(r) = dropped(l, t) {
                     l.copy_node(t, r);
@@ -38,6 +38,11 @@ pub fn transform(l: &mut Lower, root: TNodeId) -> Result<()> {
             }
             _ => {}
         }
+    }
+
+    tupling.sort_by_key(|at| (at.end(), std::cmp::Reverse(at.start())));
+    for at in tupling {
+        l.warnings.warning_at(at.start(), at.end(), at.point(), TUPLING_MIGRATION);
     }
     Ok(())
 }

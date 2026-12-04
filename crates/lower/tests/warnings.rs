@@ -34,9 +34,10 @@ val result: Iterable[(Int, Int)] =
   yield (a+y, b+z)
 val one = for (k, v) <- Map(1 -> 1); x = k; (y, z) <- Map(2 -> 3) yield x
 val list = for k <- List(1); x = k; y = x; z <- List(2) yield y + z
+val last = for (k, v) <- Map(1 -> 1); x = k; y = v yield (x, y)
 ";
     let message = "For comprehension with multiple val assignments may change result type in 3.8";
-    assert_eq!(warnings(&mut u, text), [(3, message.to_owned())]);
+    assert_eq!(warnings(&mut u, text), [(3, message.to_owned()), (11, message.to_owned())]);
 }
 
 #[test]
