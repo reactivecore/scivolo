@@ -86,6 +86,16 @@ fn a_match_on_a_tasty_type_member_completes_its_override_in_a_later_file() {
 }
 
 #[test]
+fn members_inherited_through_an_object_the_unit_recompiles_are_found_before_its_file() {
+    runs_against_tasty("recompiledprefix", "recompiledprefix");
+}
+
+#[test]
+fn a_recompiled_object_inherits_through_a_tasty_parent_selecting_from_itself() {
+    runs_against_tasty("recompiledselfprefix", "q.recompiledselfprefix");
+}
+
+#[test]
 fn overrides_match_members_of_self_types_and_higher_kinded_bounds_read_from_tasty() {
     runs_against_tasty("selftypeoverrides", "Selftypeoverrides");
 }
