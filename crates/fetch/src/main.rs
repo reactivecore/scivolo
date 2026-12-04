@@ -6,7 +6,7 @@ use std::process::ExitCode;
 
 use clap::Parser;
 use fetch::pom::{Coordinate, Module};
-use fetch::repository::{CENTRAL, Cache, Repository};
+use fetch::repository::{Cache, Repository, default_specs, load_credentials, parse_credentials};
 use fetch::resolve::{Request, Root, resolve};
 
 /// Resolves Maven coordinates with their dependencies and prints their files, one per line.
@@ -22,13 +22,18 @@ struct Args {
     /// Leaves out a module and what it depends on, as `group:artifact`; `*` stands for any.
     #[arg(long = "exclude", value_name = "GROUP:ARTIFACT")]
     exclusions: Vec<String>,
-    /// Resolves against a repository too, after the default ones: an `http(s)://` or `file://`
-    /// URL, or a directory; repositories are tried in order.
+    /// Resolves against a repository too, after the default ones: an `http(s)://` URL, which may
+    /// hold `user:password@`, a `file://` URL, a directory, or `central`; tried in order.
     #[arg(short = 'r', long = "repository", value_name = "URL")]
     repositories: Vec<String>,
-    /// Leaves out the default repository, Maven Central.
+    /// Leaves out the default repositories: those `$COURSIER_REPOSITORIES` lists, else Maven
+    /// Central.
     #[arg(long)]
     no_default: bool,
+    /// Sends credentials to a host, as `host(realm) user:password`, the realm optional; before
+    /// those of `$COURSIER_CREDENTIALS` or Coursier's credentials files.
+    #[arg(long = "credentials", value_name = "CREDENTIALS")]
+    credentials: Vec<String>,
     /// Keeps downloaded files in DIR [default: `$SCIVOLO_MAVEN_CACHE`, else `maven` in scivolo's
     /// cache directory].
     #[arg(long, value_name = "DIR")]
@@ -50,9 +55,14 @@ fn main() -> ExitCode {
 
 /// Resolves what `args` ask, the intransitive roots after the others, and prints the files.
 fn run(args: Args) -> Result<(), String> {
-    let defaults = if args.no_default { &[][..] } else { &[CENTRAL][..] };
-    let specs = defaults.iter().copied().chain(args.repositories.iter().map(String::as_str));
-    let repositories = specs.map(Repository::parse).collect::<Result<Vec<_>, _>>()?;
+    let mut credentials = Vec::new();
+    for c in &args.credentials {
+        credentials.extend(parse_credentials(c).map_err(|e| format!("--credentials: {e}"))?);
+    }
+    credentials.extend(load_credentials()?);
+    let defaults = if args.no_default { Vec::new() } else { default_specs() };
+    let specs = defaults.iter().chain(&args.repositories);
+    let repositories = specs.map(|s| Repository::parse(s, &credentials)).collect::<Result<Vec<_>, _>>()?;
     if repositories.is_empty() {
         return Err("no repository: --no-default needs -r".into());
     }

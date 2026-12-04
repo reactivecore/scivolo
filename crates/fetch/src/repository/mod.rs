@@ -2,14 +2,20 @@
 
 mod cache;
 mod checksum;
+mod credentials;
 mod http;
+mod properties;
 mod proxy;
 
 use std::path::PathBuf;
 
 pub use cache::Cache;
 use cache::cache_path;
+pub use credentials::{Credentials, load_credentials, parse_credentials};
 use proxy::proxy_for;
+
+/// The variable that lists the default repositories.
+const REPOSITORIES_VAR: &str = "COURSIER_REPOSITORIES";
 
 /// The URL of Maven Central.
 pub const CENTRAL: &str = "https://repo1.maven.org/maven2";
@@ -29,22 +35,35 @@ pub enum Repository {
     Remote(Remote),
 }
 
-/// A repository served over HTTP: its URL without trailing `/`, the same without the user and
-/// password it may hold, the user it may name, and the client that reaches it.
+/// A repository served over HTTP: its URL without credentials and trailing `/`, its host, the
+/// credentials for that host, and the client that reaches it.
 pub struct Remote {
     url: String,
-    shown: String,
-    user: Option<String>,
+    host: String,
+    credentials: Vec<Credentials>,
     agent: ureq::Agent,
 }
 
+/// Returns the repositories used unless `--no-default` is given: those `$COURSIER_REPOSITORIES`
+/// lists (separated by `|`, or by whitespace if it holds any), else Central.
+pub fn default_specs() -> Vec<String> {
+    let Ok(value) = std::env::var(REPOSITORIES_VAR) else { return vec![CENTRAL.to_owned()] };
+    let parts: Vec<&str> = if value.contains(char::is_whitespace) {
+        value.split_whitespace().collect()
+    } else {
+        value.split('|').collect()
+    };
+    parts.into_iter().filter(|p| !p.is_empty()).map(str::to_owned).collect()
+}
+
 impl Repository {
-    /// Reads repository `spec`: `central`; an `http(s)://` URL, which may hold `user:password@`,
-    /// reached through the proxy the environment names for it; a `file://` URL; or a directory.
-    /// Refuses other URLs, Coursier's Ivy repositories and directories that do not exist.
-    pub fn parse(spec: &str) -> Result<Repository, String> {
+    /// Reads repository `spec`: `central`; an `http(s)://` URL, reached through the proxy the
+    /// environment names for it, with the `user:password@` it may hold or else the matching
+    /// `credentials`; a `file://` URL; or a directory. Refuses other URLs, Coursier's Ivy
+    /// repositories and directories that do not exist.
+    pub fn parse(spec: &str, credentials: &[Credentials]) -> Result<Repository, String> {
         if spec == CENTRAL_NAME {
-            return Repository::parse(CENTRAL);
+            return Repository::parse(CENTRAL, credentials);
         }
         if IVY_NAMES.contains(&spec) {
             return Err(format!("repository {spec}: Ivy repositories are not supported"));
@@ -65,9 +84,23 @@ impl Repository {
         let host = host_port.rsplit_once(':').map_or(host_port, |(h, _)| h);
         let proxy = proxy_for(scheme, host, |name| std::env::var(name).ok());
         let agent = http::agent(proxy.as_deref(), scheme == "https")?;
-        let shown = format!("{scheme}://{host_port}/{path}").trim_end_matches('/').to_owned();
-        let user = userinfo.map(|u| u.split_once(':').map_or(u, |(user, _)| user).to_owned());
-        Ok(Repository::Remote(Remote { url: spec.trim_end_matches('/').to_owned(), shown, user, agent }))
+        let url = format!("{scheme}://{host_port}/{path}").trim_end_matches('/').to_owned();
+        let credentials = match userinfo {
+            Some(u) => {
+                let (user, password) = u.split_once(':').unwrap_or((u, ""));
+                let (user, password) = (user.to_owned(), password.to_owned());
+                vec![Credentials {
+                    host: host.to_owned(),
+                    user,
+                    password,
+                    realm: None,
+                    auto: true,
+                    https_only: false,
+                }]
+            }
+            None => credentials.iter().filter(|c| c.matches_host(scheme, host)).cloned().collect(),
+        };
+        Ok(Repository::Remote(Remote { url, host: host.to_owned(), credentials, agent }))
     }
 
     /// Returns the file at repository path `path` on this machine, if the repository has it:
@@ -86,16 +119,18 @@ impl Repository {
 
 impl Remote {
     /// Returns the file at repository path `path`, from `cache` or downloaded into it.
+    /// Keeps it under `user@host` when credentials without realm go to the host, as Coursier.
     fn file(&self, path: &str, cache: &Cache) -> Result<Option<PathBuf>, String> {
-        let shown = format!("{}/{path}", self.shown);
+        let url = format!("{}/{path}", self.url);
         if path.rsplit('/').nth(1).is_some_and(|version| version.ends_with(SNAPSHOT)) {
-            return Err(format!("{shown}: {SNAPSHOT} versions from remote repositories are not supported"));
+            return Err(format!("{url}: {SNAPSHOT} versions from remote repositories are not supported"));
         }
 
-        let (scheme, rest) = shown.split_once("://").unwrap_or_default();
-        let user = self.user.as_ref().map_or(String::new(), |u| format!("{u}@"));
+        let (scheme, rest) = url.split_once("://").unwrap_or_default();
+        let sent = self.credentials.iter().find(|c| c.realm.is_none());
+        let user = sent.map_or(String::new(), |c| format!("{}@", c.user));
         let rel = cache_path(&format!("{scheme}://{user}{rest}"))
-            .ok_or_else(|| format!("{shown}: not a valid cache path"))?;
+            .ok_or_else(|| format!("{url}: not a valid cache path"))?;
         let dest = cache.dir.join(&rel);
         if dest.is_file() {
             return Ok(Some(dest));
@@ -103,8 +138,8 @@ impl Remote {
         if cache.offline {
             return Ok(None);
         }
-        let url = http::Url { fetched: &format!("{}/{path}", self.url), shown: &shown };
-        Ok(http::download(&self.agent, &url, &dest)?.then_some(dest))
+        let target = http::Target { url: &url, host: &self.host, credentials: &self.credentials };
+        Ok(http::download(&self.agent, &target, &dest)?.then_some(dest))
     }
 }
 
@@ -122,7 +157,7 @@ impl std::fmt::Display for Repository {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         match self {
             Repository::Local(dir) => write!(f, "file://{}", dir.display()),
-            Repository::Remote(remote) => write!(f, "{}", remote.shown),
+            Repository::Remote(remote) => write!(f, "{}", remote.url),
         }
     }
 }

@@ -5,10 +5,9 @@ use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
 
 use fetch::pom::{Coordinate, Module};
-use fetch::repository::{Cache, Repository};
+use fetch::repository::{Cache, Repository, parse_credentials};
 use fetch::resolve::{Request, Root, resolve};
 
 fn repo() -> PathBuf {
@@ -18,19 +17,17 @@ fn repo() -> PathBuf {
 /// What a test server answers for a path: a status and a body; `None` serves tests/repo.
 type Answer = Option<(u16, Vec<u8>)>;
 
-/// A local HTTP server: its address and the request headers it received.
+/// A local HTTP server: its address.
 struct Server {
     authority: String,
-    headers: Arc<Mutex<Vec<String>>>,
 }
 
-/// Serves tests/repo over HTTP on a free port, with `answer` deciding first for each path and the
-/// number of times it was asked before.
-fn serve(answer: impl Fn(&str, usize) -> Answer + Send + 'static) -> Server {
+/// Serves tests/repo over HTTP on a free port, with `answer` deciding first for each path, the
+/// request's `Authorization` value (empty without) and the number of times the path was asked
+/// before; a 401 challenges for realm `Nexus`.
+fn serve(answer: impl Fn(&str, &str, usize) -> Answer + Send + 'static) -> Server {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let authority = listener.local_addr().unwrap().to_string();
-    let headers = Arc::new(Mutex::new(Vec::new()));
-    let seen = Arc::clone(&headers);
     std::thread::spawn(move || {
         let mut asked: HashMap<String, usize> = HashMap::new();
         for stream in listener.incoming() {
@@ -40,34 +37,49 @@ fn serve(answer: impl Fn(&str, usize) -> Answer + Send + 'static) -> Server {
             reader.read_line(&mut line).unwrap();
             let path = line.split(' ').nth(1).unwrap_or("/").trim_start_matches('/').to_owned();
             let mut header = String::new();
+            let mut auth = String::new();
             while reader.read_line(&mut header).is_ok_and(|n| n > 2) {
-                seen.lock().unwrap().push(header.trim().to_owned());
+                let line = header.trim().to_owned();
+                if let Some((name, value)) = line.split_once(':')
+                    && name.eq_ignore_ascii_case("authorization")
+                {
+                    auth = value.trim().to_owned();
+                }
                 header.clear();
             }
 
             let count = asked.entry(path.clone()).or_default();
             let found =
-                answer(&path, *count).or_else(|| Some((200, std::fs::read(repo().join(&path)).ok()?)));
+                answer(&path, &auth, *count).or_else(|| Some((200, std::fs::read(repo().join(&path)).ok()?)));
             *count += 1;
             let (status, body) = found.unwrap_or((404, Vec::new()));
+            let challenge = if status == 401 { "WWW-Authenticate: Basic realm=\"Nexus\"\r\n" } else { "" };
             let head = format!(
-                "HTTP/1.1 {status} X\r\nContent-Length: {}\r\nRetry-After: 0\r\nConnection: close\r\n\r\n",
+                "HTTP/1.1 {status} X\r\nContent-Length: {}\r\nRetry-After: 0\r\n{challenge}Connection: close\r\n\r\n",
                 body.len()
             );
             let _ = stream.write_all(head.as_bytes()).and_then(|()| stream.write_all(&body));
         }
     });
-    Server { authority, headers }
+    Server { authority }
 }
 
 /// Resolves `root` from `urls` with `cache`; the files by their path in `cache`.
 fn fetch(urls: &[&str], root: &str, cache: &Cache) -> Result<Vec<String>, String> {
+    fetch_with(urls, "", root, cache)
+}
+
+/// Resolves `root` from `urls` with `cache` and the `credentials` lines; the files by their path
+/// in `cache`.
+fn fetch_with(urls: &[&str], credentials: &str, root: &str, cache: &Cache) -> Result<Vec<String>, String> {
+    let credentials = parse_credentials(credentials)?;
     let (group, rest) = root.split_once(':').unwrap();
     let (artifact, version) = rest.split_once(':').unwrap();
     let module = Module { group: group.into(), artifact: artifact.into() };
     let coordinate = Coordinate { module, version: version.into() };
     let request = Request { roots: vec![Root { coordinate, transitive: true }], exclusions: Vec::new() };
-    let repositories = urls.iter().map(|u| Repository::parse(u)).collect::<Result<Vec<_>, _>>()?;
+    let repositories =
+        urls.iter().map(|u| Repository::parse(u, &credentials)).collect::<Result<Vec<_>, _>>()?;
     let files = resolve(&repositories, cache, &request)?;
     Ok(files.iter().map(|f| f.strip_prefix(&cache.dir).unwrap().to_string_lossy().into_owned()).collect())
 }
@@ -86,7 +98,7 @@ fn cached(authority: &str, user: &str) -> String {
 
 #[test]
 fn downloads_into_the_cache_and_reads_it_offline() {
-    let server = serve(|_, _| None);
+    let server = serve(|_, _, _| None);
     let url = format!("http://{}", server.authority);
     let mut cache = cache("http-cache");
     let dir = cached(&server.authority, "");
@@ -104,25 +116,25 @@ fn downloads_into_the_cache_and_reads_it_offline() {
 #[test]
 fn refuses_a_file_whose_checksum_differs_and_accepts_a_missing_or_refused_one() {
     let wrong = b"SHA1(d-1.jar)= 00000000000000000000000000000000000000ff";
-    let server = serve(move |path, _| (path == "q/d/1/d-1.jar.sha1").then(|| (200, wrong.to_vec())));
+    let server = serve(move |path, _, _| (path == "q/d/1/d-1.jar.sha1").then(|| (200, wrong.to_vec())));
     let cache = cache("http-bad-sha1");
     let url = format!("http://{}", server.authority);
     assert!(fetch(&[&url], "q:t2:1", &cache).unwrap_err().contains("SHA-1 is"));
     assert!(!cache.dir.join(cached(&server.authority, "")).join("q/d/1/d-1.jar").exists());
 
-    let server = serve(|path, _| path.ends_with(".sha1").then(|| (403, Vec::new())));
+    let server = serve(|path, _, _| path.ends_with(".sha1").then(|| (403, Vec::new())));
     let url = format!("http://{}", server.authority);
     assert_eq!(fetch(&[&url], "q:t2:1", &cache).unwrap().len(), 1);
 }
 
 #[test]
 fn retries_busy_servers_and_passes_over_failing_repositories() {
-    let busy = serve(|path, n| (path.ends_with(".jar") && n == 0).then(|| (503, Vec::new())));
+    let busy = serve(|path, _, n| (path.ends_with(".jar") && n == 0).then(|| (503, Vec::new())));
     let cache = cache("http-retry");
     assert_eq!(fetch(&[&format!("http://{}", busy.authority)], "q:t2:1", &cache).unwrap().len(), 1);
 
-    let refusing = serve(|_, _| Some((403, Vec::new())));
-    let good = serve(|_, _| None);
+    let refusing = serve(|_, _, _| Some((403, Vec::new())));
+    let good = serve(|_, _, _| None);
     let urls = [format!("http://{}", refusing.authority), format!("http://{}", good.authority)];
     let files = fetch(&[&urls[0], &urls[1]], "q:t1:1", &cache).unwrap();
     assert!(files.iter().all(|f| f.starts_with(&cached(&good.authority, ""))));
@@ -130,22 +142,42 @@ fn retries_busy_servers_and_passes_over_failing_repositories() {
 
 #[test]
 fn keeps_the_password_of_a_repository_url_out_of_paths_and_messages() {
-    let server = serve(|path, _| path.contains("t2").then(|| (500, Vec::new())));
+    let server = serve(|path, auth, _| match auth {
+        _ if path.contains("t2") => Some((500, Vec::new())),
+        "Basic YWxpY2U6czNjcmV0" => None,
+        _ => Some((401, Vec::new())),
+    });
     let cache = cache("http-password");
     let url = format!("http://alice:s3cret@{}", server.authority);
     let files = fetch(&[&url], "q:d:1", &cache).unwrap();
     assert_eq!(files, [format!("{}/q/d/1/d-1.jar", cached(&server.authority, "alice%40"))]);
-    assert!(server.headers.lock().unwrap().iter().any(|h| h.to_lowercase().starts_with("authorization:") && h.ends_with(" Basic YWxpY2U6czNjcmV0")));
     let error = fetch(&[&url], "q:t2:1", &cache).unwrap_err();
     assert!(error.contains("HTTP status 500") && !error.contains("s3cret"), "{error}");
 }
 
 #[test]
+fn sends_credentials_by_host_and_realm_as_coursier() {
+    let server = serve(|_, auth, _| (auth != "Basic YWxpY2U6czNjcmV0").then(|| (401, Vec::new())));
+    let url = format!("http://{}", server.authority);
+    let cache = cache("http-credentials");
+
+    let error = fetch(&[&url], "q:d:1", &cache).unwrap_err();
+    assert!(error.contains("none are set for host 127.0.0.1 (realm \"Nexus\")"), "{error}");
+    let error = fetch_with(&[&url], "127.0.0.1 alice:wrong", "q:d:1", &cache).unwrap_err();
+    assert!(error.contains("refuses the credentials of user alice"), "{error}");
+
+    let after_challenge = fetch_with(&[&url], "127.0.0.1(Nexus) alice:s3cret", "q:d:1", &cache).unwrap();
+    assert_eq!(after_challenge, [format!("{}/q/d/1/d-1.jar", cached(&server.authority, ""))]);
+    let right_away = fetch_with(&[&url], "other bob:x\n127.0.0.1 alice:s3cret", "q:d:1", &cache).unwrap();
+    assert_eq!(right_away, [format!("{}/q/d/1/d-1.jar", cached(&server.authority, "alice%40"))]);
+}
+
+#[test]
 fn refuses_ivy_repositories_missing_directories_and_remote_snapshots() {
-    assert!(matches!(Repository::parse("central"), Ok(Repository::Remote(_))));
-    assert!(Repository::parse("ivy2Local").is_err_and(|e| e.contains("Ivy")));
-    assert!(Repository::parse("no/such/dir").is_err_and(|e| e.contains("no such directory")));
-    let server = serve(|_, _| None);
+    assert!(matches!(Repository::parse("central", &[]), Ok(Repository::Remote(_))));
+    assert!(Repository::parse("ivy2Local", &[]).is_err_and(|e| e.contains("Ivy")));
+    assert!(Repository::parse("no/such/dir", &[]).is_err_and(|e| e.contains("no such directory")));
+    let server = serve(|_, _, _| None);
     let cache = cache("http-snapshot");
     let error = fetch(&[&format!("http://{}", server.authority)], "q:d:1-SNAPSHOT", &cache).unwrap_err();
     assert!(error.contains("-SNAPSHOT versions"), "{error}");
