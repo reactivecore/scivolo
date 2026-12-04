@@ -91,7 +91,7 @@ Without a file, `scivolo` starts the REPL, with completion, highlighting and his
 `scivolo --dep COORDINATE` adds a library to it.
 
 ```
-Welcome to Scivolo 0.3.0 (target Scala 3.9.0). Type in expressions for evaluation. Or try :help.
+Welcome to Scivolo 0.3.1 (target Scala 3.9.0). Type in expressions for evaluation. Or try :help.
 > case class P(x: Int)
 // defined case class P
 > P(1)
@@ -162,14 +162,14 @@ sbt-plugin-publish-local` publishes it to the local Ivy repository (in another c
 
 ```scala
 // project/plugins.sbt
-addSbtPlugin("net.reactivecore" % "sbt-scivolo" % "0.3.0")
+addSbtPlugin("net.reactivecore" % "sbt-scivolo" % "0.3.1")
 ```
 
 ```scala
 // build.sbt
 scalaVersion := "3.9.0"
 enablePlugins(ScivoloPlugin)
-scivoloHome := Some(file("/opt/scivolo-0.3.0-macos-arm64"))   // default: the environment's SCIVOLO_HOME
+scivoloHome := Some(file("/opt/scivolo-0.3.1-macos-arm64"))   // default: the environment's SCIVOLO_HOME
 ```
 
 `sbt run` then prints `Hello, world!` with `hello.scala` in `src/main/scala`.
