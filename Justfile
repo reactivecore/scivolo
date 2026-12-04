@@ -176,6 +176,10 @@ grep pattern *paths='.':
 files name dir='.':
     find {{ quote(dir) }} \( -name target -o -name .git \) -prune -o -name {{ quote(name) }} -print
 
+# Copy the sources of crate `name_version` (e.g. ureq-3.5.2) from Cargo's registry to tmp/crates/.
+crate-src name:
+    mkdir -p tmp/crates && cp -R ~/.cargo/registry/src/*/{{ name }} tmp/crates/
+
 # Compile the library overlay (overlay/src) with Scala Native into its committed NIR (overlay/nir).
 overlay:
     cargo build -q --release -p scivolo-nir-dump
@@ -1294,6 +1298,10 @@ mr-create-from source title *flags:
 # Create an issue with comma-separated `labels`, described by tmp/issue.md.
 issue-create title labels:
     glab issue create --title '{{ title }}' --label '{{ labels }}' --description "$(cat tmp/issue.md)"
+
+# Replace the description of issue `id` with the text in tmp/issue.md.
+issue-update id:
+    glab issue update {{ id }} --description "$(cat tmp/issue.md)"
 
 # Comment on issue `id` with the text in tmp/issue.md.
 issue-note id:

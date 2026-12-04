@@ -54,6 +54,11 @@ BSD-3-Clause, `licenses/jline.txt`. The REPL's history file and completion match
 MIT, `licenses/pprint.txt`. The REPL's value printer in `overlay/src/scivolo/repl`, without
 colors (fansi).
 
+### [Coursier](https://github.com/coursier/coursier) 2.1.26 and [coursier/versions](https://github.com/coursier/versions) 0.6.1
+
+Apache-2.0. The POM reader, dependency resolution and version order of `scivolo-fetch`, in
+`crates/fetch`.
+
 ## Designs we follow
 
 - **Scala Native NIR and its lowering** (`nir/`, `tools/.../codegen/Lower.scala`,

@@ -1,0 +1,406 @@
+
+// Pairs of versions and their order by `Version.compare` of coursier/versions 0.6.1, as run,
+// grouped by the test of its VersionTests.scala they come from.
+&[
+// buildMetadata
+("1.2", "1.2+foo", Less), // compareSemantic: Equal
+("2.0", "2.0+20130313144700", Less), // compareSemantic: Equal
+("2.0+20130313144700", "2.0.2", Less),
+("1.2+bar", "1.2+foo", Less), // compareSemantic: Equal
+("1.2+bar.1", "1.2+bar.2", Less), // compareSemantic: Equal
+("2.13.16+1.18.2", "2.13.16+1.19.0", Less), // compareSemantic: Equal
+
+// emptyVersion
+("0", "", Greater), // compareSemantic: Equal
+
+// numericOrdering
+("2", "10", Less),
+("1.2", "1.10", Less),
+("1.0.2", "1.0.10", Less),
+("1.0.0.2", "1.0.0.10", Less),
+("1.0.20101206.111434.1", "1.0.20101206.111435.1", Less),
+("1.0.20101206.111434.2", "1.0.20101206.111434.10", Less),
+
+// delimiters
+("1.0", "1-0", Greater), // compareSemantic: Equal
+("1.0", "1_0", Less), // compareSemantic: Equal
+("1.a", "1a", Less), // compareSemantic: Equal
+
+// leadingZeros
+("1", "01", Greater), // compareSemantic: Equal
+("1.2", "1.002", Greater), // compareSemantic: Equal
+("1.2.3", "1.2.0003", Greater), // compareSemantic: Equal
+("1.2.3.4", "1.2.3.00004", Greater), // compareSemantic: Equal
+
+// trailingZeros
+("1", "1.0.0.0.0.0.0.0.0.0.0.0.0.0", Less), // compareSemantic: Equal
+("1", "1-0-0-0-0-0-0-0-0-0-0-0-0-0", Less), // compareSemantic: Equal
+("1", "1.0-0.0-0.0-0.0-0.0-0.0-0.0", Less), // compareSemantic: Equal
+("1", "1.0000000000000", Less), // compareSemantic: Equal
+("1.0", "1.0.0", Less), // compareSemantic: Equal
+
+// trailingZerosBeforeQualifier
+("1.0-ga", "1.0.0-ga", Less), // compareSemantic: Equal
+("1.0.ga", "1.0.0.ga", Greater), // compareSemantic: Equal
+("1.0ga", "1.0.0ga", Greater), // compareSemantic: Equal
+("1.0-alpha", "1.0.0-alpha", Less), // compareSemantic: Equal
+("1.0.alpha", "1.0.0.alpha", Greater), // compareSemantic: Equal
+("1.0alpha", "1.0.0alpha", Greater), // compareSemantic: Equal
+("1.0-alpha-snapshot", "1.0.0-alpha-snapshot", Less), // compareSemantic: Equal
+("1.0.alpha.snapshot", "1.0.0.alpha.snapshot", Greater), // compareSemantic: Equal
+("1.1.0.0-alpha-1", "1.1.0-beta", Less),
+("1.1.0.0-alpha.1", "1.1.0-beta", Less),
+("1.3.0.Beta1", "1.3.0.Final", Less),
+("4.1.0-173", "4.1.1-178", Less),
+
+// trailingDelimiters
+("1", "1.............", Less), // compareSemantic: Equal
+("1", "1-------------", Less), // compareSemantic: Equal
+("1.0", "1.............", Greater), // compareSemantic: Equal
+("1.0", "1-------------", Greater), // compareSemantic: Equal
+
+// initialDelimiters
+("0.1", ".1", Greater), // compareSemantic: Equal
+("0.0.1", "..1", Greater), // compareSemantic: Equal
+("0.1", "-1", Greater), // compareSemantic: Equal
+("0.0.1", "--1", Greater), // compareSemantic: Equal
+
+// consecutiveDelimiters
+("1.0.1", "1..1", Greater), // compareSemantic: Equal
+("1.0.0.1", "1...1", Greater), // compareSemantic: Equal
+("1.0.1", "1--1", Greater), // compareSemantic: Equal
+("1.0.0.1", "1---1", Greater), // compareSemantic: Equal
+
+// unlimited components and digits
+("1.0.1.2.3.4.5.6.7.8.9.0.1.2.10", "1.0.1.2.3.4.5.6.7.8.9.0.1.2.3", Greater),
+("1.1234567890123456789012345678901", "1.123456789012345678901234567891", Greater),
+("1.999999999", "1.1000000000", Less),
+("1.2147483648", "1.2147483647", Greater),
+("1.0000000000", "1.0", Greater), // compareSemantic: Equal
+("1.0000000001", "1.1", Less), // compareSemantic: Equal
+("1.0000000002", "1.1", Greater),
+
+// digit/letter transition
+("1alpha10", "1.alpha.10", Greater), // compareSemantic: Equal
+("1alpha10", "1-alpha-10", Greater), // compareSemantic: Equal
+("1.alpha10", "1.alpha2", Greater),
+("10alpha", "1alpha", Greater),
+
+// wellKnownQualifierOrdering
+("1-dev1", "1-alpha1", Less),
+("1-alpha1", "1-a1", Greater), // compareSemantic: Equal
+("1-alpha", "1-beta", Less),
+("1-beta1", "1-b1", Greater), // compareSemantic: Equal
+("1-beta", "1-pre", Less),
+("1-pre", "1-milestone", Less),
+("1-milestone1", "1-m1", Greater), // compareSemantic: Equal
+("1-milestone", "1-rc", Less),
+("1-rc", "1-cr", Greater), // compareSemantic: Equal
+("1-rc", "1-snapshot", Less),
+("1-snapshot", "1", Less),
+("1", "1-ga", Less), // compareSemantic: Equal
+("1", "1.ga.0.ga", Less), // compareSemantic: Equal
+("1.0", "1-ga", Less), // compareSemantic: Equal
+("1", "1-ga.ga", Less), // compareSemantic: Equal
+("1", "1-ga-ga", Less), // compareSemantic: Equal
+("A", "A.ga.ga", Less), // compareSemantic: Equal
+("A", "A-ga-ga", Less), // compareSemantic: Equal
+("1-ga", "1-final", Less), // compareSemantic: Equal
+("1", "1-final", Less), // compareSemantic: Equal
+("1-final", "1-sp", Less),
+("1", "1-sp", Less),
+("2.12.4-bin-typelevel-4", "2.12.4", Greater),
+("A.rc.1", "A.ga.1", Less),
+("A.sp.1", "A.ga.1", Greater),
+
+// wellKnown versus unknown qualifiers
+("1-milestone", "1-beta", Greater),
+("1-M1", "1-rc1", Less),
+("1-abc", "1-alpha", Greater),
+("1-abc", "1-beta", Greater),
+("1-abc", "1-milestone", Greater),
+("1-abc", "1-pre", Greater),
+("1-abc", "1-rc", Greater),
+("1-abc", "1-snapshot", Greater),
+("1-abc", "1", Greater),
+("1-abc", "1-sp", Greater),
+("1.0.1-MF", "1.0.0", Greater),
+("1.0.1-MF", "1.0.1", Greater),
+("1.0.1-MF", "1.0.2", Less),
+("1.0.1-X20", "1.0.0", Greater),
+("1.0.1-X20", "1.0.1", Greater),
+("1.0.1-X20", "1.0.2", Less),
+("1.0.1-SNAP12", "1.0.0", Greater),
+("1.0.1-SNAP12", "1.0.1", Greater),
+("1.0.1-SNAP12", "1.0.2", Less),
+
+// single-letter abbreviations
+("1.0a", "1.0", Greater),
+("1.0-a", "1.0", Greater),
+("1.0.a", "1.0", Greater),
+("1.0a1", "1.0", Less),
+("1.0-a1", "1.0", Less),
+("1.0.a1", "1.0", Less),
+("1.0a.1", "1.0", Greater),
+("1.0a-1", "1.0", Greater),
+("1.0b", "1.0", Greater),
+("1.0-b", "1.0", Greater),
+("1.0.b", "1.0", Greater),
+("1.0b1", "1.0", Less),
+("1.0-b1", "1.0", Less),
+("1.0.b1", "1.0", Less),
+("1.0b.1", "1.0", Greater),
+("1.0b-1", "1.0", Greater),
+("1.0m", "1.0", Greater),
+("1.0-m", "1.0", Greater),
+("1.0.m", "1.0", Greater),
+("1.0m1", "1.0", Less),
+("1.0-m1", "1.0", Less),
+("1.0.m1", "1.0", Less),
+("1.0m.1", "1.0", Greater),
+("1.0m-1", "1.0", Greater),
+("1.1a", "1.1-alpha", Greater),
+("1.1a1", "1.1-alpha-1", Greater), // compareSemantic: Equal
+("1.1a-1", "1.1-alpha-1", Greater),
+
+// unknownQualifierOrdering
+("1-abc", "1-abcd", Less),
+("1-abc", "1-bcd", Less),
+("1-abc", "1-aac", Greater),
+
+// case-insensitive qualifiers
+("1.alpha", "1.ALPHA", Greater), // compareSemantic: Equal
+("1.alpha", "1.Alpha", Greater), // compareSemantic: Equal
+("1.beta", "1.BETA", Greater), // compareSemantic: Equal
+("1.milestone", "1.Milestone", Greater), // compareSemantic: Equal
+("1.rc", "1.RC", Greater), // compareSemantic: Equal
+("1.cr", "1.CR", Greater), // compareSemantic: Equal
+("1.snapshot", "1.SNAPSHOT", Greater), // compareSemantic: Equal
+("1.ga", "1.GA", Greater), // compareSemantic: Equal
+("1.final", "1.Final", Greater), // compareSemantic: Equal
+("1.sp", "1.SP", Greater), // compareSemantic: Equal
+("1.unknown", "1.UNKNOWN", Greater), // compareSemantic: Equal
+("1.unknown", "1.Unknown", Greater), // compareSemantic: Equal
+
+// qualifierVersusNumberOrdering
+("1-ga", "1-1", Less),
+("1.ga", "1.1", Less),
+("1-ga", "1.0", Greater), // compareSemantic: Equal
+("1.ga", "1.0", Greater), // compareSemantic: Equal
+("1-ga-1", "1-0-1", Less),
+("1.ga.1", "1.0.1", Less),
+("1.sp", "1.0", Greater),
+("1.sp", "1.1", Less),
+("1-abc", "1-1", Less),
+("1.abc", "1.1", Less),
+("1-xyz", "1-1", Less),
+("1.xyz", "1.1", Less),
+
+// versionEvolution
+("0.9.9-SNAPSHOT", "0.9.9", Less),
+("0.9.9", "0.9.10-SNAPSHOT", Less),
+("0.9.10-SNAPSHOT", "0.9.10", Less),
+("0.9.10", "1.0-alpha-2-SNAPSHOT", Less),
+("1.0-alpha-2-SNAPSHOT", "1.0-alpha-2", Less),
+("1.0-alpha-2", "1.0-alpha-10-SNAPSHOT", Less),
+("1.0-alpha-10-SNAPSHOT", "1.0-alpha-10", Less),
+("1.0-alpha-10", "1.0-beta-1-SNAPSHOT", Less),
+("1.0-beta-1-SNAPSHOT", "1.0-beta-1", Less),
+("1.0-beta-1", "1.0-rc-1-SNAPSHOT", Less),
+("1.0-rc-1-SNAPSHOT", "1.0-rc-1", Less),
+("1.0-rc-1", "1.0-SNAPSHOT", Less),
+("1.0-SNAPSHOT", "1.0", Less),
+("1.0", "1.0-sp-1-SNAPSHOT", Less),
+("1.0-sp-1-SNAPSHOT", "1.0-sp-1", Less),
+("1.0-sp-1", "1.0.1-alpha-1-SNAPSHOT", Less),
+("1.0.1-alpha-1-SNAPSHOT", "1.0.1-alpha-1", Less),
+("1.0.1-alpha-1", "1.0.1-beta-1-SNAPSHOT", Less),
+("1.0.1-beta-1-SNAPSHOT", "1.0.1-beta-1", Less),
+("1.0.1-beta-1", "1.0.1-rc-1-SNAPSHOT", Less),
+("1.0.1-rc-1-SNAPSHOT", "1.0.1-rc-1", Less),
+("1.0.1-rc-1", "1.0.1-SNAPSHOT", Less),
+("1.0.1-SNAPSHOT", "1.0.1", Less),
+("1.0.1", "1.1-SNAPSHOT", Less),
+("1.1-SNAPSHOT", "1.1", Less),
+("1.0-alpha", "1.0", Less),
+("1.0", "1.0-1", Less),
+("1.0.alpha", "1.0", Less),
+("1.0", "1.0.1", Less),
+("1.0-alpha1", "1.0-M1", Less),
+("1.0-M1", "1.0-RC1", Less),
+("1.0-RC1", "1.0", Less),
+("1.0", "1.0-MF", Less),
+("1.0-MF", "1.0-X1", Less),
+("1.0-X1", "2.0", Less),
+("2.0", "2.0.2", Less),
+("1.0.0-alpha3", "1.0.0-beta3", Less),
+("1.0.0-beta3", "1.0.0-pre3", Less),
+("1.0.0-pre3", "1.0.0-M3", Less),
+("1.0.0-M3", "1.0.0-RC3", Less),
+("1.0.0-RC3", "1.0.0", Less),
+("1.0.0-pre1", "1.0.0-pre2", Less),
+("1.0.0-pre2", "1.0.0-PRE10", Less),
+("1.0.0-PRE10", "1.0.0", Less),
+("1.0.0.pre3", "1.0.0", Less),
+("1.0-RC1", "1.0", Less),
+("1.0", "1.0a", Less),
+("1.0a", "1.0-MF", Less),
+("1.0-MF", "1.0-X1", Less),
+("1.0-X1", "2.0", Less),
+("2.0", "2.0.2", Less),
+
+// totalOrder
+("1", "1-", Less), // compareSemantic: Equal
+("1-", "1.0", Less), // compareSemantic: Equal
+("1.0", "1.0.0", Less), // compareSemantic: Equal
+("1.0.0", "1.0.0.0", Less), // compareSemantic: Equal
+("1.0.0.0", "1.0000000000000", Less), // compareSemantic: Equal
+("01", "1", Less), // compareSemantic: Equal
+("1.02", "1.2", Less), // compareSemantic: Equal
+("1.2", "1.2+bar", Less), // compareSemantic: Equal
+("1.2+bar", "1.2+foo", Less), // compareSemantic: Equal
+("1.0.0", "1.0.0.0", Less), // compareSemantic: Equal
+("1", "1.0", Less), // compareSemantic: Equal
+("2.0.1", "1.3.2", Greater),
+("1.1.0", "1.1.0.Final", Less), // compareSemantic: Equal
+("1.1.0", "1.1.0.GA", Less), // compareSemantic: Equal
+("1.1.0.GA", "1.1.0.Final", Less), // compareSemantic: Equal
+("4.1.100.Final", "4.1.100", Greater), // compareSemantic: Equal
+("1.1.0.Final", "1.1.0.sp", Less),
+("1.1.0", "1.1.0.sp", Less),
+("1.1.0-SNAPSHOT", "1.1.0.Final", Less),
+("1.1", "1.1.0.Final", Less), // compareSemantic: Equal
+("1.1.0-final", "1.1.0.Final", Less), // compareSemantic: Equal
+("1.1.0-ga", "1.1.0.GA", Less), // compareSemantic: Equal
+("1.0-rc", "1.0-cr", Greater), // compareSemantic: Equal
+("1.0-m1", "1.0-milestone-1", Less), // compareSemantic: Equal
+("1.0-alpha", "1.0.ALPHA", Less), // compareSemantic: Equal
+("1.0-alpha", "1.0_alpha", Less), // compareSemantic: Equal
+("1.9", "1.10", Less),
+("1.0-SNAPSHOT", "1.0", Less),
+("1.0.0.0.0.1", "1.0.1", Less),
+
+// orderingDocExamples
+("1.0.1", "1.0-1", Greater), // compareSemantic: Equal
+("1.0.1", "1.0.1e", Less),
+("1.0.1.0", "1.0.1e", Less),
+("1.0.1e", "1.0.1.2", Less),
+("1.1.0", "1.1", Greater), // compareSemantic: Equal
+("1.1-alpha", "1.1-rc", Less),
+("1.1-rc", "1.1-final", Less),
+("1.1", "1.1-final", Less), // compareSemantic: Equal
+("1.1", "1.1a", Less),
+("1.1a", "1.1-foo", Less),
+("1.0-alpha-1", "1-beta", Less),
+("1.0-alpha-1", "1.0-beta", Less),
+("1.0-alpha-1", "1.0.0-beta", Less),
+("1.0.0-alpha-1", "1-beta", Less),
+("1.0.0-alpha-1", "1.0-beta", Less),
+("1.0.0-alpha-1", "1.0.0-beta", Less),
+("1-alpha", "1-beta", Less),
+("1-beta", "1-milestone", Less),
+("1-milestone", "1-rc", Less),
+("1-rc", "1-snapshot", Less),
+("1-snapshot", "1", Less),
+("1", "1-ga", Less), // compareSemantic: Equal
+("1-ga", "1-final", Less), // compareSemantic: Equal
+("1-final", "1-sp", Less),
+("1-sp", "1-zzz", Less),
+("1-zzz", "1-1", Less),
+("1-cr", "1-rc", Less), // compareSemantic: Equal
+("1-m1", "1-milestone1", Less), // compareSemantic: Equal
+("1-dev", "1-alpha", Less),
+
+// Min / Max items
+("1.min", "1.0-alpha-1", Less),
+("1.min", "1.0-SNAPSHOT", Less),
+("1.min", "1.0", Less),
+("1.min", "1.9999999999", Less),
+("1.min", "1.MIN", Greater), // compareSemantic: Equal
+("1.min", "0.99999", Greater),
+("1.min", "0.max", Greater),
+("1.min", "1-dev", Less),
+("1.max", "1.0-alpha-1", Greater),
+("1.max", "1.0-SNAPSHOT", Greater),
+("1.max", "1.0", Greater),
+("1.max", "1.9999999999", Greater),
+("1.x", "1.9999999999", Greater),
+("1.max", "1.MAX", Greater), // compareSemantic: Equal
+("1.max", "2.0-alpha-1", Less),
+("1.max", "2.min", Less),
+("1.x", "1.max", Greater), // compareSemantic: Equal
+("1-x", "1.9", Less),
+("1x", "1.9", Less),
+("x", "1", Less),
+("1.x.0-alpha", "1.x.0.0-alpha", Less), // compareSemantic: Equal
+("A.rc.x", "A.ga.x", Less),
+("A.sp.x", "A.ga.x", Greater),
+("1.+foo", "1.999", Greater),
+("1.+foo", "1.x", Less), // compareSemantic: Equal
+("1.2.x86", "1.2.99", Greater),
+("1.0-max", "1.0-999", Greater),
+("1.0-maxi", "1.0-1", Less),
+("1.0-max1", "1.0-999", Greater),
+("1.0-min", "1.0-dev", Less),
+
+// real-world
+("3.3.5+0.5.9", "3.3.5", Greater), // compareSemantic: Equal
+("3.3.5+0.5.9", "3.3.6+0.5.8", Less),
+("3.3.5+0.5.9", "3.3.5+0.5.10", Greater), // compareSemantic: Equal
+("3.3.5+0.5.9", "3.3.5.0", Less), // compareSemantic: Equal
+("3.3.5+0.5.9", "3.3.5-RC1", Greater),
+("1.0-M8", "1.0-RC1", Less),
+("1.0-RC1", "1.0", Less),
+("0.11.9-M8", "0.11.4", Greater),
+("0.11.9-M8", "0.11.9", Less),
+("1.1.0.Final", "1.1.0", Greater), // compareSemantic: Equal
+("4.1.100.Final", "4.1.101.Final", Less),
+("4.1.100.Final", "4.1.100.1", Less),
+("2.13.9", "2.13.16", Less),
+("2.13.16", "3.3.5", Less),
+("3.3.5", "3.9.0-RC1", Less),
+("3.9.0-RC1", "3.9.0-RC2", Less),
+("3.9.0-RC2", "3.9.0", Less),
+("3.9.0", "3.10.0", Less),
+("3.9.0-RC1-bin-20260101-abcdef0-NIGHTLY", "3.9.0-RC1", Greater),
+("3.9.0-RC1-bin-20260101-abcdef0-NIGHTLY", "3.9.0-RC2", Less),
+("3.9.0-RC1-bin-20260101-abcdef0-NIGHTLY", "3.9.0-RC1-bin-20260102-0123456-NIGHTLY", Less),
+("1.0.0-SNAPSHOT", "1.0.0", Less),
+("0.4.0-SNAPSHOT", "0.4.0-RC1", Greater),
+("1.0.0-RC10", "1.0.0-RC9", Greater),
+("1.0.0-M10", "1.0.0-M2", Greater),
+("1.0.0-rc.1", "1.0.0-rc1", Less), // compareSemantic: Equal
+("1.0.0-RC1", "1.0.0-rc1", Less), // compareSemantic: Equal
+("0.5.9", "0.5.10", Less),
+("0.23.30", "1.0.0-M44", Less),
+("2.1.26", "2.1.25-M23", Greater),
+("32.1.3-jre", "32.1.3-android", Greater),
+("33.0.0-jre", "32.1.3-android", Greater),
+("32.1.3-jre", "32.1.3", Greater),
+("1.7.36", "2.0.0-alpha1", Less),
+("2.0.0-alpha1", "2.0.0-beta1", Less),
+("2.0.0-beta1", "2.0.0", Less),
+("1.3.2.RELEASE", "1.3.2", Greater),
+("1.3.2.RELEASE", "1.3.3", Less),
+("2.5.0.RELEASE", "2.5.0-RC1", Greater),
+("1.5.6-3", "1.5.6", Greater),
+("1.5.6-3", "1.5.6-10", Less),
+("1.5.6-3", "1.5.7", Less),
+("20231013", "20090211", Greater),
+("1.0.0-20240101123456", "1.0.0-999999999", Greater),
+("9.4.53.v20231009", "9.4.54.v20240208", Less),
+("9.4.53.v20231009", "9.4.53", Greater),
+("v1.0", "1.0", Less),
+("v1.0", "0.1", Less),
+("1.0.0+build", "1.0.0-RC1", Greater),
+("1.0-b2", "1.0-beta3", Less),
+("2.0.0-M1", "2.0.0-RC1", Less),
+("1.0.0-alpha.1", "1.0.0-alpha.2", Less),
+("1.0.0-alpha", "1.0.0-alpha.1", Less),
+("1.0_2.13", "1.0", Greater),
+("1.0.0-1-gabcdef", "1.0.0", Greater),
+("1.0.0-1-gabcdef", "1.0.1", Less),
+("2.0", "2.0.0", Less), // compareSemantic: Equal
+("2.0.0", "2.0.0-0", Less), // compareSemantic: Equal
+("1.0.0-RC1", "1.0.0.RC1", Less), // compareSemantic: Equal
+]

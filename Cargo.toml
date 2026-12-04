@@ -14,11 +14,13 @@ clap = { version = "4.6", features = ["derive"] }
 hashbrown = { version = "0.17", default-features = false }
 md-5 = "0.11"
 sha1 = "0.11"
+roxmltree = "0.21"
 rustc-hash = "2"
 rustyline = { version = "19", default-features = false, features = ["with-file-history"] }
 zip = { version = "9", default-features = false, features = ["deflate"] }
 classfile = { package = "scivolo-classfile", path = "crates/classfile" }
 dist = { package = "scivolo-dist", path = "crates/dist" }
+fetch = { package = "scivolo-fetch", path = "crates/fetch" }
 jvmgen = { package = "scivolo-jvm", path = "crates/jvm" }
 libimage = { package = "scivolo-libimage", path = "crates/libimage" }
 libs = { package = "scivolo-libs", path = "crates/libs" }

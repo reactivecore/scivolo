@@ -1,0 +1,11 @@
+[package]
+name = "fetch-ureq"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+ureq = { version = "3.5", default-features = false, features = ["rustls"] }
+
+[profile.release]
+strip = true
