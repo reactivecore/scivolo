@@ -27,6 +27,11 @@ impl Refusal {
     pub fn new(what: String) -> Self {
         Refusal { what, diags: Diagnostics::default(), warnings: Diagnostics::default() }
     }
+
+    /// Determines the message of this refusal on one line, as the drivers print it.
+    pub fn one_line(&self) -> String {
+        self.what.replace("\n  ", " ")
+    }
 }
 
 impl std::fmt::Display for Refusal {

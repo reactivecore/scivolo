@@ -6,6 +6,7 @@ mod codegen;
 mod compile;
 mod definitions;
 pub mod directives;
+pub mod driver;
 mod from_tasty;
 mod isolated;
 mod options;
