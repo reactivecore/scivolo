@@ -82,24 +82,24 @@ impl Typer<'_> {
         }
     }
 
-    /// Gives the message prefix `text` of the error of enum lookup method `ctx.owner`
-    /// (`valueOf`, `fromOrdinal`) with the enum class's full name, if the desugaring wrote another
-    /// one: a local class's has a `_$` for each term owner, also for a closure, as
-    /// `Outer$._$_$_$E` in a lambda in `val r` in a method (dotty's `enumClass.fullName`).
-    pub fn enum_lookup_message(&mut self, text: &[u16], ctx: Ctx) -> Option<Constant> {
+    /// Builds the message prefix of the error of enum lookup method `ctx.owner` (`valueOf`,
+    /// `fromOrdinal`) with the enum class's full name if the desugaring wrote another one: a local
+    /// class's has a `_$` for each term owner, also for a closure, as `Outer$._$_$_$E` in a lambda
+    /// in `val r` in a method (dotty's `enumClass.fullName` in `enumLookupMethods`).
+    pub fn enum_lookup_message(&mut self, ctx: Ctx) -> Option<Constant> {
         let method = self.u.symbol(ctx.owner);
-        if !matches!(method.name.as_str(), nme::VALUE_OF | nme::FROM_ORDINAL) {
-            return None;
-        }
+        let what = match method.name.as_str() {
+            nme::VALUE_OF => "name",
+            nme::FROM_ORDINAL => "ordinal",
+            _ => return None,
+        };
         let module_class = method.owner.filter(|&o| self.u.is_module_class(o))?;
         let class = self.linked_class(module_class).filter(|&c| self.u.symbol(c).flags.has(ENUM))?;
-        let (written, full) = (self.desugared_name(class), self.filled_full_name(class));
-        if written == full {
+        let full = self.filled_full_name(class);
+        if self.desugared_name(class) == full {
             return None;
         }
-        let text = String::from_utf16(text).ok()?;
-        let rest = text.strip_prefix(&format!("enum {written} has no case with "))?;
-        let message = format!("enum {full} has no case with {rest}");
+        let message = format!("enum {full} has no case with {what}: ");
         Some(Constant::String(syntax::names::to_utf16(&message).into()))
     }
 

@@ -162,6 +162,7 @@ impl Desugar<'_> {
         let full = self.enum_class().map_or(String::new(), |c| self.classes[c].full_name.clone());
         let text = format!("enum {full} has no case with {what}: ");
         let lit = self.literal(Constant::String(to_utf16(&text).into()));
+        self.ast.add_attrs(lit, Attrs::ENUM_LOOKUP_MESSAGE);
         let plus = self.term(nme::ADD);
         let plus = self.select(lit, plus);
         let arg = arg(self);

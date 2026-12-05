@@ -36,6 +36,12 @@ object ClosureEnums:
       enum M { case X }
       lookup(M.valueOf(_).toString)
     println(m())
+    println(plain { i =>
+      enum P { case Q(x: Int) }
+      object P:
+        def valueOf(s: String): String = "enum ClosureEnums$._$P has no case with name: " + s
+      P.valueOf("Z") + "; " + ordinal(P.fromOrdinal(_).toString)
+    })
     val c = poly {
       class C
       new C().getClass.getName

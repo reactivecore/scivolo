@@ -10,7 +10,7 @@ use names::nme;
 use syntax::ast::constant::Constant;
 use syntax::ast::from_digits;
 use syntax::ast::tree::NumberKind;
-use syntax::ast::{NodeId, TName, Tree};
+use syntax::ast::{Attrs, NodeId, TName, Tree};
 use syntax::config::Features;
 use tasty::{Type, TypeId};
 
@@ -145,14 +145,12 @@ impl Typer<'_> {
         Ok(Some(self.build().block(stats, typed, span)))
     }
 
-    /// Types literal `id` of `value`; the message of an enum lookup method's error with the enum
-    /// class's full name (`enum_lookup_message`).
+    /// Types literal `id` of `value`; the desugared message of an enum lookup method's error with
+    /// the enum class's full name (`enum_lookup_message`).
     pub fn typed_literal(&mut self, id: NodeId, value: Constant, ctx: Ctx) -> TNodeId {
         let span = self.ast.span(id);
-        let value = match &value {
-            Constant::String(text) => self.enum_lookup_message(text, ctx).unwrap_or(value),
-            _ => value,
-        };
+        let message = self.ast.attrs(id).contains(Attrs::ENUM_LOOKUP_MESSAGE);
+        let value = if message { self.enum_lookup_message(ctx).unwrap_or(value) } else { value };
         self.build().literal(value, span)
     }
 }
