@@ -26,6 +26,28 @@ impl Typer<'_> {
         root: TNodeId,
     ) -> Result<FxHashMap<SymbolId, Vec<TNodeId>>, &'static str> {
         let mut out = self.syms.annotations.clone();
+        self.add_child_annotations(root, &mut out)?;
+        Ok(out)
+    }
+
+    /// Records the annotation trees of the sealed classes defined in quotes, as
+    /// `with_child_annotations` gives them, for the quotes' TASTy.
+    pub fn record_quote_child_annotations(&mut self) -> Result<(), &'static str> {
+        let mut out = FxHashMap::default();
+        for body in std::mem::take(&mut self.quote_bodies) {
+            self.add_child_annotations(body, &mut out)?;
+        }
+        out.into_iter().for_each(|(s, annots)| self.tpd.set_quote_annotations(s, annots));
+        Ok(())
+    }
+
+    /// Gives each sealed class under `root` its annotation trees in `out`, else its own, with
+    /// `@Child` annotations as `with_child_annotations` describes.
+    fn add_child_annotations(
+        &mut self,
+        root: TNodeId,
+        out: &mut FxHashMap<SymbolId, Vec<TNodeId>>,
+    ) -> Result<(), &'static str> {
         let mut todo = vec![root];
         while let Some(t) = todo.pop() {
             todo.extend(self.tpd.children(t).iter().rev());
@@ -62,7 +84,7 @@ impl Typer<'_> {
                 children.into_iter().map(|(_, c)| child_annotation(self, c, at)).collect::<Result<_, _>>()?;
             out.get_mut(&s).expect("the entry made above").splice(added_later..added_later, trees);
         }
-        Ok(out)
+        Ok(())
     }
 
     /// Lists the direct subclasses of sealed class or trait `s` in the order of their

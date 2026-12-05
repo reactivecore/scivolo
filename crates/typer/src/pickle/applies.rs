@@ -12,7 +12,8 @@ use tasty::tags::{APPLY, APPLYsigpoly, TYPEAPPLY};
 use tasty::{Kind, Type, TypeId};
 
 impl TreePickler<'_> {
-    /// Application `fun(args)`, in a file in dotty's shape.
+    /// Application `fun(args)`, a parameterless method without its empty application, in a file
+    /// in dotty's shape.
     pub fn apply_(&mut self, fun: TNodeId, args: List) -> Result<(), Refusal> {
         let ctor = self.tpd.sym(fun).filter(|&c| self.u.is_constructor(c));
         if ctor.and_then(|c| self.u.symbol(c).owner).is_some_and(|o| self.u.classfile_retention(o).is_some())
@@ -36,9 +37,6 @@ impl TreePickler<'_> {
                 args.iter().try_for_each(|&a| p.tree(a))
             });
         }
-        if self.file.is_none() {
-            return self.node(APPLY, &[fun], &[args]);
-        }
         let parameterless = self.tpd.sym(fun).is_some_and(|s| {
             let info = self.u.info(s);
             self.u.symbol(s).kind == Kind::Def
@@ -46,6 +44,9 @@ impl TreePickler<'_> {
         });
         if parameterless && self.tpd.items(args).is_empty() {
             return self.tree(fun);
+        }
+        if self.file.is_none() {
+            return self.node(APPLY, &[fun], &[args]);
         }
         let Some(targs) = self.constructor_type_args(fun) else { return self.node(APPLY, &[fun], &[args]) };
         let args = self.tpd.items(args).to_vec();

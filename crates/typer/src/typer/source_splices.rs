@@ -78,6 +78,7 @@ impl Typer<'_> {
             && let Some(body) = self.quote_body(applied)
         {
             self.record_quote_tags(applied, body, ctx);
+            self.quote_bodies.push(body);
             if self.features.capture_checking() {
                 if self.refers_to_capturing(body) {
                     return self.unsupported(id, "quote referring to capturing types under capture checking");
