@@ -9,6 +9,7 @@ pub mod directives;
 mod from_tasty;
 mod isolated;
 mod options;
+mod panics;
 mod wconf;
 pub use wconf::with_wconf_warning;
 pub mod output;
@@ -17,6 +18,7 @@ mod quirk_switches;
 pub mod script;
 mod symbols;
 mod tasty_nir;
+mod tree_check;
 mod unit_files;
 mod units;
 
@@ -29,6 +31,7 @@ pub use from_tasty::{Compiled, FromTasty, MacroCalls, SourcedMacros};
 pub use isolated::{FileRefusal, Isolated, compile_isolated, compile_sources_isolated, copied};
 pub use options::{Options, UNSUPPORTED_FATAL_WARNINGS, UNSUPPORTED_JAVA_OUTPUT_VERSION, with_deprecations};
 pub use output::NirFile;
+pub use panics::refusing_panics;
 pub use phases::adapt::erased_type;
 pub use phases::eval_once::is_idempotent;
 pub use phases::java_enums::derives_from_java_enum;
@@ -296,6 +299,8 @@ pub struct Lower<'a> {
     explicit_nulls: bool,
     /// Not `-Xmixin-force-forwarders:false`.
     force_forwarders: bool,
+    /// `Config::check_trees`: the lowered trees are checked (`tree_check`).
+    check_trees: bool,
     /// Whether each file of the unit keeps capture-set annotations as types in TASTy, by index.
     compact_annotations: Vec<bool>,
     /// Whether each file of the unit is capture-checked, by index.
@@ -402,6 +407,7 @@ fn lower_with_rules<R>(
     let cfg = cfgs.first().copied().unwrap_or_default();
     l.explicit_nulls = cfg.explicit_nulls;
     l.force_forwarders = cfg.force_forwarders;
+    l.check_trees = cfgs.iter().any(|c| c.check_trees);
     l.compact_annotations = cfgs.iter().map(|c| c.source_version.enables_compact_annotation()).collect();
     l.capture_checked = cfgs.iter().map(|c| c.features.capture_checking()).collect();
     l.backend = backend.phases();
@@ -566,6 +572,7 @@ impl<'a> Lower<'a> {
             package_layouts: Vec::new(),
             explicit_nulls: false,
             force_forwarders: true,
+            check_trees: false,
             compact_annotations: Vec::new(),
             capture_checked: Vec::new(),
             backend: Backend::Native,

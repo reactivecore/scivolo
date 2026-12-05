@@ -11,6 +11,7 @@ use jvmgen::{javac, report};
 use lower::{FileRefusal, Isolated, Options, Refusal};
 use macros::Macros;
 use std::path::{Path, PathBuf};
+use syntax::ast::Span;
 use syntax::diag::{Diagnostics, Level};
 use syntax::source::{SourceFile, Sources};
 use tasty::Universe;
@@ -85,7 +86,7 @@ fn main() {
     let mut dependencies = Dependencies::default();
     let generate = |l: &mut lower::Lower, root, mut pickles: lower::output::Pickles| {
         dependencies = std::mem::take(&mut pickles.dependencies);
-        jsgen::unit(l, root, pickles, zinc_api, &js)
+        lower::refusing_panics(Span::NONE, "this unit", || jsgen::unit(l, root, pickles, zinc_api, &js))
     };
     let message = |e: &lower::Refusal| e.what.replace("\n  ", " ");
     let macros = Some(&mut runner as &mut dyn Macros);

@@ -263,6 +263,35 @@ nir-stale:
       fi
     - just overlay-stale
 
+# The files recorded from dotty against a new recording (`just golden-check`): in scheduled
+# pipelines, on demand in a merge request that touches their recorders and in pipelines run by hand.
+golden:
+  stage: test
+  interruptible: true
+  timeout: 1h
+  image: ${SUITE_IMAGE}
+  needs:
+    - job: build-image
+      artifacts: true
+  variables:
+    XDG_CACHE_HOME: ${CI_PROJECT_DIR}/.cache
+  cache:
+    - key: *suite_key_linux
+      paths: [.cache/coursier, ref/libs]
+      policy: pull
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: [scripts/*-oracle/**/*, scripts/zinc-deps/**/*, scripts/syntax-tests.py, scripts/typer-tests.py, scripts/typer_corpus.py, scripts/typer_oracle.py, scripts/programs_jvm.py, scripts/dotty_jvm.py, ci/Dockerfile, Justfile]
+      when: manual
+      allow_failure: true
+    - if: $CI_PIPELINE_SOURCE =~ /^(web|api)$/
+      when: manual
+      allow_failure: true
+  script:
+    - scala-cli version --cli-version
+    - just golden-check
+
 # The library compiled by the own frontend against Scala Native's build with Scala 3.9.0, the
 # unit tests on its jars and the test programs linked against them (`just ci-lib`; in a merge
 # request against the published jars only the programs it changes): on every push to main
