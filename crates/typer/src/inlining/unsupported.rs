@@ -14,7 +14,7 @@ impl From<(Span, Refusal)> for Unsupported {
     }
 }
 
-/// Gives the text of a function that returns no `Refusal` yet its kind (`Refusal::from`).
+/// Wraps the text of a function that returns no `Refusal` yet, with the kind `Refusal::from` gives it.
 impl From<(Span, &'static str)> for Unsupported {
     fn from((at, text): (Span, &'static str)) -> Self {
         Unsupported { at, refusal: text.into() }

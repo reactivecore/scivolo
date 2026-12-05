@@ -29,7 +29,7 @@ impl Inlining<'_> {
         Ok(self.tpd.node(T::Block { stats, expr: expanded }, span, tpe, None))
     }
 
-    /// Refusal `(at, what)` of a call at `span`: at the call if `at` is in another source, the
+    /// Refusal at `at` of a call at `span`: at the call if `at` is in another source, the
     /// reason of a macro expansion refused at `at` moved along.
     fn at_call(&mut self, Unsupported { at, refusal }: Unsupported, span: Span) -> Unsupported {
         if !at.is_in_other_source() {
