@@ -50,11 +50,7 @@ impl Sig<'_> {
         let Some(lambda) = self.u.lambda(hi) else { return Some(Applied::Param(name)) };
         let (binder, names, result) = (lambda.binder, lambda.names(), lambda.result);
         let t = self.u.subst(result, binder, &names, args);
-        let mut recursive = false;
-        self.u.map_type(t, &mut |_, x| {
-            recursive |= x == tycon;
-            None
-        });
+        let recursive = self.u.any_part(t, &mut |_, x| x == tycon);
         Some(if recursive { Applied::Erased } else { Applied::Resolved(t) })
     }
 
