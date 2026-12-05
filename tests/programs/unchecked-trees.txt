@@ -77,6 +77,7 @@ matches #670 #673
 methodvalues #670
 mixinlazyfence #669
 namedpatterns #680
+namedtupleops #673
 namedtuples #673
 narrowedthis #670
 nestedobjects #669
@@ -84,6 +85,7 @@ nestedobjlambda #669 #670
 notgiveninner #669
 nullcasts #669
 opaqueinlines #669
+opaqueprefix #669
 outerclasses #669 #670 #671 #673
 outerlambdas #670
 outerparams #671

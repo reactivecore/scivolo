@@ -25,7 +25,7 @@ impl Expansion<'_, '_> {
     ) -> Result<Option<(SymbolId, SymbolId)>, Unsupported> {
         let mut owner = self.i.u.symbol(meth).owner;
         let module = loop {
-            let Some(o) = owner else { return Ok(None) };
+            let Some(o) = owner else { return self.open_prefix_opaques(this).map(|()| None) };
             if self.i.u.has_opaques(o) {
                 break o;
             }
@@ -41,7 +41,7 @@ impl Expansion<'_, '_> {
             return Err(refused);
         }
         if let Some(&(_, proxy)) = this.iter().find(|&&(c, _)| c == module) {
-            return self.open_class_this(meth, proxy).map(|()| None);
+            return self.open_class_this(Some(meth), proxy).map(|()| None);
         }
         if let Some(outer) = self.enclosing_this_proxy(fun) {
             return self.bind_nested_opaque_this(module, meth, outer).map(Some);
@@ -117,21 +117,37 @@ impl Expansion<'_, '_> {
         Ok((module, proxy))
     }
 
+    /// Rebinds each proxy of `this` bound to a path to an object with opaque types to the
+    /// `$proxyN` of that path, and binds a `$proxyN` of each prefix of the path to an object with
+    /// opaque types (dotty's `accountForOpaques` of a `this` proxy).
+    fn open_prefix_opaques(&mut self, this: &[(SymbolId, SymbolId)]) -> Result<(), Unsupported> {
+        for &(_, proxy) in this {
+            let path = self.i.u.info(proxy);
+            let Some(s) = self.i.u.sym_of(path) else { continue };
+            let opened = self.opaque_refs.iter().any(|&(_, p)| p == s);
+            if self.i.u.symbol(s).kind.is_term() && !opened && self.opaque_base(path, None).is_some() {
+                self.open_class_this(None, proxy)?;
+            }
+            self.open_path_prefixes(path);
+        }
+        Ok(())
+    }
+
     /// Rebinds `proxy`, the proxy of the `this` of a class with opaque types bound to a path, to
-    /// the `$proxyN` of that path (dotty's `accountForOpaques`).
-    fn open_class_this(&mut self, meth: SymbolId, proxy: SymbolId) -> Result<(), Unsupported> {
+    /// the `$proxyN` of that path, one enclosing `meth` if given (dotty's `accountForOpaques`).
+    fn open_class_this(&mut self, meth: Option<SymbolId>, proxy: SymbolId) -> Result<(), Unsupported> {
         let refused = self.err("inline method of a class with opaque types through a prefix that is no path");
         let path = self.i.u.info(proxy);
         if !self.i.u.sym_of(path).is_some_and(|s| self.i.u.symbol(s).kind.is_term()) {
             return Err(refused);
         }
-        let call_span = self.i.tpd.span(self.call);
-        let opaque = self.opaque_proxy(path, Some(meth), call_span).ok_or(refused)?;
+        let point = Span::at(self.i.tpd.span(self.call).point());
+        let opaque = self.opaque_proxy(path, meth, point).ok_or(refused)?;
         let at = self.bindings.iter().position(|&b| self.i.tpd.sym(b) == Some(proxy)).ok_or(refused)?;
         let T::ValDef { tpt, rhs: Some(rhs), .. } = *self.i.tpd.tree(self.bindings[at]) else {
             return Err(refused);
         };
-        let T::Ident { name } = *self.i.tpd.tree(rhs) else { return Err(refused) };
+        let (T::Ident { name } | T::Select { name, .. }) = *self.i.tpd.tree(rhs) else { return Err(refused) };
         let opaque_ref = self.i.u.intern_type(Type::Sym(None, opaque));
         self.i.u.set_info(proxy, opaque_ref);
         let (rhs_span, tpt_span) = (self.i.tpd.span(rhs), self.i.tpd.span(tpt));

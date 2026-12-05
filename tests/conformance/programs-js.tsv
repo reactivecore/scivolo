@@ -242,6 +242,7 @@ ofdims	passed
 opaquealiases	passed		
 opaqueinlines	passed		
 opaquematch	passed		
+opaqueprefix	passed		
 opaques	wrong output as dotty		
 outerclasses	passed		
 outerlambdas	passed		
