@@ -11,10 +11,12 @@ import subprocess
 import sys
 from pathlib import Path
 
+from versions import SCALA
+
 ROOT = Path(__file__).resolve().parent.parent
 TESTS = ROOT / "ref/dotty/tests"
 CORPORA = ("pos", "neg")
-WORK = ROOT / "tmp/syntax/3.9.0"
+WORK = ROOT / f"tmp/syntax/{SCALA}"
 MODE = "tokens"
 DUMP = ROOT / "target/release/scivolo-syntax-dump"
 OUTCOMES = ["passed", "differ", "errors differ", "messages differ", "warnings differ", "crashed", "skipped"]

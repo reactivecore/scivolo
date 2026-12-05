@@ -18,6 +18,7 @@ import sys
 
 import jvm_check
 from dotty_jvm import JOBS, ROOT, TIMEOUT, run, scivolo
+from versions import SCALA
 
 SUITES = ["programs", "jvm"]
 WORK = ROOT / "tmp/jvm-check"
@@ -41,7 +42,7 @@ def oracle(key, files):
     if stamp.exists() and stamp.read_text() == digest:
         return out, ""
     shutil.rmtree(out, ignore_errors=True)
-    cmd = ["scala-cli", "--power", "compile", "-S", "3.9.0", "--server=false", "--quiet", "--workspace",
+    cmd = ["scala-cli", "--power", "compile", "-S", SCALA, "--server=false", "--quiet", "--workspace",
            str(WORK / key / "ws"), *options, "-d", str(out), *map(str, files)]
     code, stdout, stderr = run(cmd, TIMEOUT * 5)
     if code != 0:

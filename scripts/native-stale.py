@@ -12,6 +12,8 @@ import sys
 import zipfile
 from pathlib import Path
 
+from versions import NATIVE
+
 ROOT = Path(__file__).resolve().parent.parent
 NATIVE = ROOT / "native"
 LIBS = Path(os.environ.get("SCIVOLO_LIBS", ROOT / "ref/libs"))
@@ -20,7 +22,7 @@ LIBS = Path(os.environ.get("SCIVOLO_LIBS", ROOT / "ref/libs"))
 def stale():
     found, checked = [], 0
     for module in sorted(d for d in NATIVE.iterdir() if (d / "scala-native").is_dir()):
-        with zipfile.ZipFile(LIBS / f"{module.name}_native0.5_3-0.5.13.jar") as jar:
+        with zipfile.ZipFile(LIBS / f"{module.name}_native0.5_3-{NATIVE}.jar") as jar:
             entries = set(jar.namelist())
             for f in sorted(p for p in (module / "scala-native").rglob("*") if p.is_file()):
                 rel = str(f.relative_to(NATIVE))

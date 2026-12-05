@@ -89,7 +89,7 @@ def lower(module, stage, pickle):
 def entries(module, stage, published):
     """The jar's entries in order, (name, bytes), and the names of the NIR files not lowered here:
     scalalib's taken from the published jar."""
-    version = f"3.9.0+{lib.VERSION}" if module == "scalalib" else lib.VERSION
+    version = f"{lib.SCALA}+{lib.VERSION}" if module == "scalalib" else lib.VERSION
     main = f"Main-Class: {MAIN_CLASSES[module]}\n" if module in MAIN_CLASSES else ""
     manifest = MANIFEST.format(m=module, v=version, main=main).replace("\n", "\r\n").encode()
     found = {"META-INF/MANIFEST.MF": manifest}

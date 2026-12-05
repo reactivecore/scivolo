@@ -13,6 +13,8 @@ import sys
 import zipfile
 from pathlib import Path
 
+from versions import SCALA
+
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = ROOT / "crates/tasty/tests/fixtures"
 PRELUDE = FIXTURES / "subtype/Prelude.scala"
@@ -31,7 +33,7 @@ def prelude_jar():
     """Compiles the prelude and packs its TASTy, entries sorted and dated alike."""
     out = WORK / "prelude"
     shutil.rmtree(out, ignore_errors=True)
-    run(["scala-cli", "compile", "--server=false", "--quiet", "--scala", "3.9.0", "-d", str(out), str(PRELUDE)])
+    run(["scala-cli", "compile", "--server=false", "--quiet", "--scala", SCALA, "-d", str(out), str(PRELUDE)])
     with zipfile.ZipFile(FIXTURES / "subtype-prelude.jar", "w", zipfile.ZIP_DEFLATED) as jar:
         for path in sorted(out.rglob("*.tasty")):
             info = zipfile.ZipInfo(str(path.relative_to(out)), date_time=(2010, 1, 1, 0, 0, 0))
@@ -52,7 +54,7 @@ def main():
             lines.append(f'  println(typeChecks("{code}"))')
     lines += ["", "@main def decide(): Unit ="] + [f"  chunk{n}()" for n in range(len(chunks))]
     (WORK / "Oracle.scala").write_text("\n".join(lines) + "\n")
-    out = run(["scala-cli", "run", "--server=false", "--quiet", "--scala", "3.9.0", str(WORK / "Oracle.scala"), str(PRELUDE)])
+    out = run(["scala-cli", "run", "--server=false", "--quiet", "--scala", SCALA, str(WORK / "Oracle.scala"), str(PRELUDE)])
     results = out.split()
     if len(results) != len(pairs):
         sys.exit(f"{len(results)} of {len(pairs)} results\n{out[-2000:]}")

@@ -27,12 +27,12 @@ from pathlib import Path
 
 import maven
 from bench_compile import COMPILER, COMPILER_DEPS, COMPILER_OPTIONS, refused_files
-from dotty_sources import ROOT, shared
+from dotty_sources import ROOT, SCALA, shared
 
 WORK = ROOT / "tmp/compiler-jar"
 SRC = shared("ref/scala3/compiler/src")
 JVM = ROOT / "target/release/scivolo-jvm"
-JAR = WORK / "scala3-compiler_3-3.9.0.jar"
+JAR = WORK / f"scala3-compiler_3-{SCALA}.jar"
 CLASSES, JAVAC, SJS_SRC = WORK / "classes", WORK / "javac", WORK / "scalajs-ir-src"
 SJS_IR = "org.scala-js:scalajs-ir_3:1.22.0"
 ORIGINS = ["ours", "javac", "resource"]
