@@ -4,7 +4,6 @@ Lw24lazybyname #669
 Lw26statics #669
 Nb24statics #669
 Nj26members #671
-Nj26wildcards #672
 R34libinner #671
 R34nestedinline #669 #670
 R34valwild #670
@@ -13,21 +12,19 @@ TDanonnested #670
 TDsupercapture #671
 Tc26matches #669 #671
 Ti26implicits #669 #671
-argclauses #670 #671 #672
+argclauses #670 #671
 bareuniversals #670
-boxeq #672
 bridges #670
-calleeclosures #670 #672 #673
+calleeclosures #670 #673
 classtags #669
-closuretypes #670 #672
-closureviews #669 #670 #672
+closuretypes #670
+closureviews #669 #670
 companionprivates #669 #671
 compilerconstructs #670 #671
-contextfunctions #670 #672
-ctorlambdas #672
+contextfunctions #670
 ctornames #670 #671
 defshapes #671
-deriving #669 #670 #672
+deriving #669 #670
 dispatch #671
 emptycases #669
 emptyliterals #670
@@ -37,57 +34,49 @@ erasedjoins #669 #671
 evidence #670
 exports #669
 exprforms #669
-exprforms2 #672 #673
+exprforms2 #673
 extensionviews #669
 extlambda #670
 fieldlambdas #673
 formats #670
-forwardaliases #672 #673
-gcstress #672
+forwardaliases #673
 givenaliases #669 #671 #674
-handlerexprs #671 #672
+handlerexprs #671
 hkoverrides #671
 implicitchoice #669 #673
-implicitthis #671 #672
+implicitthis #671
 implicitviews #671
 inheritedresult #670
-inlinebynames #672
 inlineimports #669
-inlineproxies #672
-inlining #669 #670 #672
+inlining #669 #670
 innerclasses2 #669
 innertraits #669 #674
 javafields #671
 jdkapi #671
 lambdas #670
-lastrefusals #670 #672
-lazyouternames #669 #672
+lastrefusals #670
+lazyouternames #669
 lazyvals #669
 librarytraits #669 #670 #671
-liftadapted #670 #672
+liftadapted #670
 liftedanonouter #671
-liftorder #670 #672
+liftorder #670
 liftouterthis #669
 localcaptures #669
-localclasses2 #671 #672
-localclassnames #672 #673
+localclasses2 #671
+localclassnames #673
 localcompanionlazy #669
-localdefaults #672
-localdefs #672
-locallazy #669 #672
+locallazy #669
 locallazyobjects #669
 locallifts #671
 localobjectlazy #669
-localobjects #672 #673
+localobjects #673
 lowerfixes #673
 lowergaps #669
-loweringshapes #672
-matches #670 #672 #673
+matches #670 #673
 methodvalues #670
 mixinlazyfence #669
-moderate #672
-modulewait #672
-namedpatterns #672
+namedpatterns #680
 namedtuples #673
 narrowedthis #670
 nestedobjects #669
@@ -109,42 +98,35 @@ positionsscopes #671
 privatemembers #669
 protectedpackages #669 #671
 protectedpaths #671
-quotecaptures #670 #672
-quotecaptures2 #670 #672
-quotecc #670 #672
-quoteholes #670 #672
-quotelambdas #670 #672
-quotemembers #670 #672
-quoteshapes #670 #672
-reflectiveinstantiation #669 #672
+quotecaptures #670
+quotecaptures2 #670
+quotecc #670
+quoteholes #670
+quotelambdas #670
+quotemembers #670
+quoteshapes #670
+reflectiveinstantiation #669
 sambridges #670
-samclasses #669 #672
+samclasses #669
 samforwarders #670
 sealedsums #669
 selfbuffers #671
-selfnames #669 #671 #672 #674
+selfnames #669 #671 #674
 selfoverrides #671
 shapelessgeneric #669 #671 #673
-sharedlifts #670 #672 #675
-staleslots #672
-staticlocal #672
+sharedlifts #670 #675
 superargs #671
-superargs2 #671 #672
+superargs2 #671
 supercalls #671
-tailcaptures #672
-tailrec #672
-threads #670 #672
+threads #670
 topexports #669
-traces #672
 traitparams #671
 traitpatterns #669
 tuplespec #669 #671
-twoouters #672
 ty24dependent #669
-typershapes #670 #672
+typershapes #670
 typetests3 #673
 uninitfields #671
-uniquenames #672
 unsafelazy #669
 valuelambdas #670
 varargsforwarders #671
