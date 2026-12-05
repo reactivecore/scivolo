@@ -1,10 +1,9 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/transform/HoistSuperArgs.scala
 //! dotty's `HoistSuperArgs`: a superclass constructor argument defining methods or classes or
-//! creating instances of classes that are not static becomes a private method `C$superArg$N`
-//! taking the constructor's parameters and the values the call defines before it, called in its
-//! place: a static method of a top-level class, else a method after the class, local or of the
-//! enclosing class.
+//! creating instances of classes that are not static becomes a private method `C$superArg$N`, of
+//! the constructor's parameters and the values the call defines before it, called in its place:
+//! static in a top-level class, else after the class, local or of the enclosing class.
 
 use super::lift_names::fresh;
 use super::local_free::is_term;
@@ -136,10 +135,15 @@ fn from_call(l: &mut Lower, h: &mut Hoister, call: TNodeId, lifted: &mut Vec<Sym
         Tree::Apply { fun, args } => {
             from_call(l, h, fun, lifted);
             let mut items = l.tpd.items(args).to_vec();
-            let mut end = l.tpd.span(fun).end();
-            let mut changed = false;
+            let (mut end, mut changed) = (l.tpd.span(fun).end(), false);
             for arg in &mut items {
-                if needs_hoist(l, *arg) {
+                if let Tree::Typed { expr, tpt } = *l.tpd.tree(*arg)
+                    && l.u.is_class_named(l.tpd.tpe(tpt), tasty::defn::REPEATED)
+                    && needs_hoist(l, expr)
+                {
+                    let call = hoist(l, h, expr, lifted, Span::at(end));
+                    l.tpd.get_mut(*arg).tree = Tree::Typed { expr: call, tpt };
+                } else if needs_hoist(l, *arg) {
                     *arg = hoist(l, h, *arg, lifted, Span::at(end));
                     changed = true;
                 } else if l.tpd.span(*arg).exists() {
