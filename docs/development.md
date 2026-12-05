@@ -5,11 +5,8 @@ The layout of the repository and the upstream artifacts it checks in. Commands a
 
 ## First hour
 
-1. `just refs`, then `just release`.
-2. `just script FILE.scala` runs a script; `just run hello` runs `tests/programs/hello` from its NIR.
-3. `just check hello` compares a test program with its `.check`; `just gates` runs what CI requires
-   before a commit.
-4. Read [CLAUDE.md](../CLAUDE.md), the [ADR index](adr/README.md) and [conformance](conformance.md).
+1. The [README's commands](../README.md#development), top to bottom.
+2. Read [CLAUDE.md](../CLAUDE.md), the [ADR index](adr/README.md) and [conformance](conformance.md).
 
 ## Crates
 
