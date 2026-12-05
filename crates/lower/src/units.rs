@@ -1,6 +1,6 @@
 //! Several source files through the whole frontend as one unit, each referring to the others.
 
-use crate::attributed::{Attributed, at_point, file_at, refusal, type_errors, warnings_of};
+use crate::attributed::{Attributed, at_point, file_at, java_files, refusal, type_errors, warnings_of};
 use crate::output::Pickles;
 use crate::{NirFile, Refusal};
 use std::time::Duration;
@@ -68,6 +68,9 @@ pub fn compile_attributed<R>(
     }
     let whole = |refusal| vec![Attributed { refusal, files: Vec::new() }];
     let sources = Sources::new(files).map_err(|e| whole(refused(e)))?;
+    let java = java_files(u);
+    let with_java = Sources::new(files.iter().chain(&java)).map_err(|e| whole(refused(e)))?;
+    let errors_in = (&with_java, files.len());
     let (mut names, mut ast) = (Names::default(), Ast::default());
     let mut fresh = FreshNames::default();
     let (mut units, mut syntax_errors) = (Vec::new(), Vec::new());
@@ -124,12 +127,12 @@ pub fn compile_attributed<R>(
             });
             let mut attributed: Vec<Attributed> = attributed.collect();
             typer.errors.preceded_by(&parsed);
-            attributed.extend(type_errors(&typer.errors, &sources));
+            attributed.extend(type_errors(&typer.errors, errors_in));
             return Err(attributed);
         }
         Err(Fallback::Errors(mut diags)) => {
             diags.preceded_by(&parsed);
-            return Err(type_errors(&diags, &sources));
+            return Err(type_errors(&diags, errors_in));
         }
     };
     typed.diags.preceded_by(&parsed);
@@ -162,7 +165,7 @@ pub fn compile_attributed<R>(
     timings.add_duration(Stage::Codegen, codegen);
     timings.add_duration(Stage::Lowering, start.elapsed().saturating_sub(codegen));
     if typed.diags.has_errors() {
-        return Err(type_errors(&typed.diags, &located));
+        return Err(type_errors(&typed.diags, errors_in));
     }
     let out = lowered.map_err(|e| {
         let typer_refusal = late.as_ref().is_some_and(|(at, what)| e.at == *at && e.what == *what);

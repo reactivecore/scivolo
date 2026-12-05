@@ -2,7 +2,7 @@
 
 use crate::Refusal;
 use syntax::diag::{Diagnostic, Diagnostics, Level};
-use syntax::source::{Offset, Sources};
+use syntax::source::{Offset, SourceFile, Sources};
 
 /// A refusal of a unit and the indices of the files it lies in, none if it lies in no file.
 pub struct Attributed {
@@ -11,17 +11,23 @@ pub struct Attributed {
 }
 
 /// The refusal for the errors among `diags`, if any, in the files they are in, none if one of them
-/// has no position.
-pub fn type_errors(diags: &Diagnostics, sources: &Sources) -> Vec<Attributed> {
+/// has no position or lies in a Java source, which follows the `scala` Scala files of `sources`.
+pub fn type_errors(diags: &Diagnostics, (sources, scala): (&Sources, usize)) -> Vec<Attributed> {
     if !diags.has_errors() {
         return Vec::new();
     }
     let errors = diags.items.iter().filter(|d| d.level == Level::Error);
-    let mut files: Vec<usize> =
-        errors.map(|d| d.offset.map(|o| sources.index(o))).collect::<Option<_>>().unwrap_or_default();
+    let file = |d: &Diagnostic| d.offset.map(|o| sources.index(o)).filter(|&i| i < scala);
+    let mut files: Vec<usize> = errors.map(file).collect::<Option<_>>().unwrap_or_default();
     files.sort_unstable();
     files.dedup();
     vec![Attributed { refusal: refusal("type errors", diags, sources), files }]
+}
+
+/// Copies the Java sources of `u`, which follow a run's Scala files in its offsets.
+pub fn java_files(u: &tasty::Universe) -> Vec<SourceFile> {
+    let sources = u.java_sources().unwrap_or_default();
+    sources.files().iter().map(|(name, text)| SourceFile::new(name.clone(), text.clone())).collect()
 }
 
 /// The index of the file the point of `at` is in, if it has one in `sources`.
