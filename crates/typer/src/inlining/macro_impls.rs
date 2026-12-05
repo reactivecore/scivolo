@@ -20,7 +20,7 @@ impl Inlining<'_> {
         owner: SymbolId,
         span: Span,
     ) -> Result<MacroCall, Unsupported> {
-        let refused = (span, "a splice other than a call of a macro implementation");
+        let refused: Unsupported = (span, "a splice other than a call of a macro implementation").into();
         let T::Block { stats, .. } = *self.tpd.tree(closure) else { return Err(refused) };
         let [def] = self.tpd.items(stats)[..] else { return Err(refused) };
         let T::DefDef { paramss, rhs: Some(body), .. } = *self.tpd.tree(def) else { return Err(refused) };

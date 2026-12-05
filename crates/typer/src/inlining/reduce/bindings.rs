@@ -44,7 +44,9 @@ impl Reducer<'_, '_> {
             .collect();
         for &t in kept.iter().chain([&rhs]) {
             if let Some(r) = self.unusable_ref_in(t) {
-                return Err((self.i.tpd.span(r), "reference to an erased scrutinee of an inline match"));
+                return Err(
+                    (self.i.tpd.span(r), "reference to an erased scrutinee of an inline match").into()
+                );
             }
         }
         Ok((kept, rhs))

@@ -39,7 +39,7 @@ pub use clauses::{SelectionProto, summoned_not_found_text};
 pub use false_deps::method_without_false_deps;
 pub use fit_memos::FitMemos;
 pub use history::{History, Snapshot};
-pub use misfits::{MISFITS, OUTSIDE_BOUNDS};
+pub use misfits::{MISFITS, NOT_FOUND, OUTSIDE_BOUNDS};
 pub use not_given::not_given_arg;
 pub use search::AMBIGUOUS;
 pub use synthesis::{SYNTHESIZED, class_through_opaque};

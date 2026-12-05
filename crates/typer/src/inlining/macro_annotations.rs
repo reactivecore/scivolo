@@ -99,12 +99,12 @@ impl Inlining<'_> {
                 match found.len() {
                     0 => {}
                     1 => companion = found.pop(),
-                    _ => return Err((span, "a macro annotation returning its companion twice")),
+                    _ => return Err((span, "a macro annotation returning its companion twice").into()),
                 }
                 made = rest;
             }
             if !made.iter().any(|&d| self.tpd.sym(d) == Some(sym)) {
-                return Err((span, "a macro annotation that drops the definition it is on"));
+                return Err((span, "a macro annotation that drops the definition it is on").into());
             }
             defs.splice(at..=at, made);
         }
@@ -123,7 +123,7 @@ impl Inlining<'_> {
                 return Ok(Some(expanded));
             }
             Err(MacroError::Unsupported(_) | MacroError::Search(..)) => {
-                return Err((span, "a macro annotation the frontend refuses"));
+                return Err((span, "a macro annotation the frontend refuses").into());
             }
             Err(MacroError::Failed(warnings, msg)) => {
                 self.report(warnings);

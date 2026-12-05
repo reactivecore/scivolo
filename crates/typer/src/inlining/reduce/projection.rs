@@ -95,7 +95,7 @@ impl Reducer<'_, '_> {
                     args.into_iter().filter(|&a| !r.i.is_elideable(a)).collect::<Vec<_>>()
                 };
                 if !impure(self, k + 1..n.args.len()).is_empty() {
-                    return Err((self.i.tpd.span(t), "projection with impure arguments after it"));
+                    return Err((self.i.tpd.span(t), "projection with impure arguments after it").into());
                 }
                 let stats = [n.prefix, impure(self, 0..k)].concat();
                 let span = stats.iter().fold(self.i.tpd.span(arg), |s, &x| s.union(self.i.tpd.span(x)));

@@ -146,7 +146,7 @@ impl Reflect<'_> {
         let mut m = TreeTypeMap { syms, ..TreeTypeMap::default() };
         let mut failed = None;
         let copy = i.copy(&mut m, t, &mut |i, m, t| hole_copy(fills, &mut failed, i, m, t));
-        let copy = copy.map_err(|(_, what)| what)?;
+        let copy = copy.map_err(|e| e.refusal.text)?;
         failed.map_or(Ok(copy), Err)
     }
 }
@@ -166,8 +166,8 @@ fn hole_copy(
     let copy = i.copy(&mut m, fill, &mut |i, m, t| hole_copy(fills, failed, i, m, t));
     match copy {
         Ok(copy) => Some(copy),
-        Err((_, what)) => {
-            *failed = failed.or(Some(what));
+        Err(e) => {
+            *failed = failed.or(Some(e.refusal.text));
             Some(t)
         }
     }

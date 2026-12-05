@@ -106,7 +106,7 @@ impl Inlining<'_> {
         depth: usize,
     ) -> Result<TNodeId, Unsupported> {
         let (expanded, args, _, _, all_spliced) = cx;
-        let unknown = (self.call_span, "a macro expression the frontend did not give it");
+        let unknown: Unsupported = (self.call_span, "a macro expression the frontend did not give it").into();
         match expanded.exprs.get(id as usize).ok_or(unknown)? {
             _ if depth > expanded.exprs.len() => Err(unknown),
             &Quoted::Tree(t) => Ok(t),

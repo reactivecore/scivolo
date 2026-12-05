@@ -23,7 +23,7 @@ impl Reducer<'_, '_> {
         binds: &[SymbolId],
         at: Span,
     ) -> Result<Option<TNodeId>, Unsupported> {
-        let refused = (at, "type binding in a summonFrom pattern");
+        let refused: Unsupported = (at, "type binding in a summonFrom pattern").into();
         let mut occurrences = vec![0usize; binds.len()];
         self.i.u.map_type(tpe, &mut |u, part| {
             if let Some((None, s)) = u.sym_ref(part)

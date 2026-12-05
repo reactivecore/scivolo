@@ -5,12 +5,13 @@
 
 use super::{Inlining, Unsupported};
 use crate::tpd::{TNodeId, Tree as T, map_children};
+use crate::typer::Refusal;
 use syntax::ast::Span;
 use tasty::tags::{INLINE, TRANSPARENT};
 use tasty::{Kind, SymbolId, Type};
 
 /// The refusal of a macro expansion, which `run_all` replaces by its reason.
-const REFUSED_EXPANSION: &str = "a macro expansion the frontend refuses";
+const REFUSED_EXPANSION: Refusal = Refusal::gap("a macro expansion the frontend refuses");
 
 impl Inlining<'_> {
     /// Expands the inline calls of unit `root` in place.
@@ -31,9 +32,9 @@ impl Inlining<'_> {
         if let Some(e) = first.filter(|e| !all.contains(e)) {
             all.insert(0, e);
         }
-        let reason = |(at, what): Unsupported| {
-            let refused = self.macro_refusals.iter().rfind(|r| what == REFUSED_EXPANSION && r.0 == at);
-            (at, refused.map_or_else(|| what.to_owned(), |r| r.1.clone()))
+        let reason = |Unsupported { at, refusal }: Unsupported| {
+            let refused = self.macro_refusals.iter().rfind(|r| refusal == REFUSED_EXPANSION && r.0 == at);
+            (at, refused.map_or_else(|| refusal.text.to_owned(), |r| r.1.clone()))
         };
         all.into_iter().map(reason).collect()
     }
@@ -41,7 +42,7 @@ impl Inlining<'_> {
     /// The refusal of the expansion of the splice at `span`, recording its reason `why`.
     pub fn refused_expansion(&mut self, span: Span, why: String) -> Unsupported {
         self.macro_refusals.push((span, why));
-        (span, REFUSED_EXPANSION)
+        Unsupported { at: span, refusal: REFUSED_EXPANSION }
     }
 
     /// `t`, owned by `owner`, with the inline calls in it expanded; inline definitions stay.
@@ -140,13 +141,13 @@ impl Inlining<'_> {
             return Ok(Some(def));
         }
         if self.u.is_deferred(meth) {
-            return Err((self.tpd.span(t), "call of a deferred inline method"));
+            return Err((self.tpd.span(t), "call of a deferred inline method").into());
         }
         let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
         let def = match self.host.inline_def(lent, meth).map_err(|what| (self.tpd.span(t), what))? {
             Some(def) => def,
             None if self.u.symbol(meth).tree.is_none() => {
-                return Err((self.tpd.span(t), "call of an inline method defined elsewhere"));
+                return Err((self.tpd.span(t), "call of an inline method defined elsewhere").into());
             }
             None => crate::unpickle::inline_def(self.u, self.tpd, self.names, meth)
                 .map_err(|what| (self.tpd.span(t), what))?,
