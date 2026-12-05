@@ -12,7 +12,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-SCALA, NATIVE, SCALA2 = "3.9.0", "0.5.13", "2.13.18"
+from versions import NATIVE, SCALA
+
+SCALA2 = "2.13.18"
 ROOT = Path(__file__).resolve().parent.parent
 JUNIT = ROOT / "ref/scala2/test/junit"
 DENYLIST = ROOT / f"ref/scala-native/scala-partest-junit-tests/src/test/resources/{SCALA2}/DenylistedTests.txt"

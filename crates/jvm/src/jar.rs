@@ -24,7 +24,7 @@ pub fn write(path: &Path, files: &[(String, &[u8])], main_class: Option<&str>) -
 /// The manifest in `java.util.jar.Manifest`'s format: lines of at most 72 bytes, each longer
 /// one continued on lines that start with a space.
 fn manifest(main_class: Option<&str>) -> String {
-    let mut attributes = vec![("Manifest-Version", "1.0"), ("Scala-Compiler-Version", "3.9.0")];
+    let mut attributes = vec![("Manifest-Version", "1.0"), ("Scala-Compiler-Version", libs::SCALA)];
     attributes.extend(main_class.map(|c| ("Main-Class", c)));
     let mut out = String::new();
     for (key, value) in attributes {

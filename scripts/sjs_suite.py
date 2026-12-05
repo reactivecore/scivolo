@@ -22,7 +22,7 @@ from sjs_suite_run import DETAIL_LENGTH, Tools, first_line, link_and_run
 
 WORK = ROOT / "tmp/js/sjs-suite"
 SCIVOLO_JS = ROOT / "target/release/scivolo-js"
-SCALAJS = "1.23.0"
+from versions import SCALAJS
 # The scala-js-cli scala-cli 1.14.0 loads for `--js`: it finds none of 1.23.0.
 SCALAJS_CLI = "1.22.0"
 JUNIT = f"org.scala-js:scalajs-junit-test-runtime_2.13:{SCALAJS}"

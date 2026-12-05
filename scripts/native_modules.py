@@ -5,6 +5,8 @@ import zipfile
 from pathlib import Path
 
 import scalalib_sources
+from versions import NATIVE as VERSION
+from versions import SCALA
 
 ROOT = Path(__file__).resolve().parent.parent
 SN = ROOT / "ref/scala-native"
@@ -20,7 +22,6 @@ MODULES = ["nativelib", "clib", "posixlib", "windowslib", "javalib", "auxlib", "
 PART_OF = {"test-interface-common": ("test-interface", "scala/scalanative/testinterface/common/")}
 # The source directories Scala Native's build compiles for Scala 3.9+ (MultiScalaProject).
 SOURCE_DIRS = ["scala", "scala-3", "scala-2.13+", "scala-3.9+"]
-VERSION = "0.5.13"
 # The errors of Scala Native's linker whose jar file systems were closed while in use, which a
 # retry links past.
 SPURIOUS = ["ClosedFileSystemException", '"this.inodes" is null']
@@ -31,7 +32,7 @@ JDK_STUBS = ROOT / "libs/jdk-stubs.jar"
 
 
 def jar_name(module):
-    return f"{module}_native0.5_3-{'3.9.0%2B' if module == 'scalalib' else ''}{VERSION}.jar"
+    return f"{module}_native0.5_3-{SCALA + '%2B' if module == 'scalalib' else ''}{VERSION}.jar"
 
 
 def tasty_of(*modules):
@@ -74,11 +75,11 @@ TIMEOUT = 60
 
 
 SCALALIB_SOURCEROOT = WORK / "scalalib/sourceroot"
-SCALALIB_LINK = SCALALIB_SOURCEROOT / "scalalib/target/scalaSources/3.9.0"
+SCALALIB_LINK = SCALALIB_SOURCEROOT / f"scalalib/target/scalaSources/{SCALA}"
 
 
 def link_scalalib_root(root):
-    """Makes SCALALIB_LINK, Scala Native's `scalalib/target/scalaSources/3.9.0` under
+    """Makes SCALALIB_LINK, Scala Native's `scalalib/target/scalaSources/<Scala version>` under
     SCALALIB_SOURCEROOT, a link to `root`."""
     SCALALIB_LINK.parent.mkdir(parents=True, exist_ok=True)
     if SCALALIB_LINK.is_symlink() and SCALALIB_LINK.resolve() == root.resolve():
