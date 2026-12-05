@@ -343,6 +343,10 @@ dotty-sources: dotty-fetch
 dotty-macros: dotty-fetch
     git -C ref/scala3 sparse-checkout add tests/run-macros
 
+# Fetch the reference checkouts into ref/: dotty 3.9.0's sources and tests (ref/scala3, ref/dotty),
+# Scala Native 0.5.13 (ref/scala-native) and the library jars (ref/libs).
+refs: dotty-sources dotty-macros syntax-fetch fetch-scala-native fetch-libs
+
 # Compile dotty's tests/run (those whose names contain `filter`) to NIR under tmp/dotty.
 dotty-build filter="": dotty-fetch
     python3 scripts/dotty-tests.py build {{ filter }}

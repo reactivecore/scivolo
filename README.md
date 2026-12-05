@@ -217,7 +217,7 @@ flowchart LR
 ## Development
 
 ```sh
-just fetch-libs                 # once: the library jars into ref/libs
+just refs                       # once: dotty's and Scala Native's sources, the library jars into ref/
 just dist                       # build the distribution into tmp/dist
 just gates                      # fmt, clippy, tests: must pass before every commit
 just --list                     # all recipes

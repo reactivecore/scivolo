@@ -3,6 +3,14 @@
 The layout of the repository and the upstream artifacts it checks in. Commands are in the
 [README](../README.md#development) and `just --list`, rules in [CLAUDE.md](../CLAUDE.md).
 
+## First hour
+
+1. `just refs`, then `just release`.
+2. `just script FILE.scala` runs a script; `just run hello` runs `tests/programs/hello` from its NIR.
+3. `just check hello` compares a test program with its `.check`; `just gates` runs what CI requires
+   before a commit.
+4. Read [CLAUDE.md](../CLAUDE.md), the [ADR index](adr/README.md) and [conformance](conformance.md).
+
 ## Crates
 
 The package in `crates/<dir>` is `scivolo-<dir>` (`crates/scivolo` is `scivolo`).
