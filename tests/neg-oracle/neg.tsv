@@ -1323,7 +1323,7 @@ i8861.scala	refused	the typer does not support adaptation
 i8894.scala	refused	the typer does not support inline definition nested in an inline method
 i8896-a.scala	refused	the typer does not support adaptation
 i8896-b.scala	missing errors	i8896-b.scala:15
-i8900-promote.scala	missing errors	i8900-promote.scala:18
+i8900-promote.scala	passed	
 i8900.scala	refused	the typer does not support intersection member of an intersected type
 i8925.scala	refused	the typer does not support method value
 i8976.scala	refused	the typer does not support type variable instantiated to a type containing it

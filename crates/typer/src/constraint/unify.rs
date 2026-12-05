@@ -8,8 +8,9 @@ use tasty::{ANY, NOTHING, Type, TypeId, TypeVars, Universe, VarId};
 impl Constraint {
     /// For `v <: w` where `w <: v` holds already: one of the two instantiated to the other, which
     /// takes the bounds of both; `w` is kept unless `v` is nested less deeply. False and unchanged
-    /// if `w <: v` does not hold, the joined bounds are unsatisfiable or the removed one's bounds
-    /// cannot do without the local symbols defined after the kept one.
+    /// if `w <: v` does not hold, the joined bounds are unsatisfiable and narrower than each one's
+    /// own (not so `A >: Int <: Singleton`, a block's local `x.type` avoided, with `B <: Singleton`),
+    /// or the removed one's bounds cannot do without the local symbols defined after the kept one.
     pub fn unify(&mut self, u: &mut Universe, v: VarId, w: VarId) -> bool {
         let (ev, ew) = (self.vars[v.0 as usize], self.vars[w.0 as usize]);
         if v == w || ew.instance.is_some() {
@@ -25,13 +26,14 @@ impl Constraint {
         let Some(lo_r) = self.avoided(u, er.lo, ek.at, 1) else { return false };
         let Some(hr) = self.avoided(u, hr, ek.at, -1) else { return false };
         let (lo, hi) = both_bounds(u, (ek.lo, hk), (lo_r, hr));
+        let held = [(ek.lo, hk), (lo_r, hr)].contains(&(lo, hi));
         let mark = self.mark();
         let kept_ref = u.intern_type(Type::Var(kept));
         self.instantiate(removed, kept_ref);
         let (lo, hi) = (self.without_self(u, lo, kept, true), self.without_self(u, hi, kept, false));
         self.set(kept, lo, hi);
         self.vars[kept.0 as usize].hard |= er.hard;
-        let ok = hi == ANY || self.satisfiable(u, lo, hi);
+        let ok = hi == ANY || held || self.satisfiable(u, lo, hi);
         if !ok {
             self.rollback(mark);
         }

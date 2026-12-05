@@ -3650,10 +3650,14 @@ object Test {{
 }}\n"
         )
     };
-    check(
-        &[(&program("Inv"), "Type argument Int does not conform to upper bound Singleton")],
-        &[&program("Inv2")],
-    );
+    let message = "Type argument Int does not conform to upper bound Singleton";
+    check(&[(&program("Inv"), message)], &[&program("Inv2")]);
+    let rejected = program("Inv");
+    let Some(Err(Fallback::Errors(d))) = typed(&rejected) else { return };
+    let line = |o: u32| rejected[..o as usize].matches('\n').count() + 1;
+    let got: Vec<(usize, &str)> =
+        d.unique().into_iter().map(|d| (line(d.offset.unwrap_or(0)), d.message.as_str())).collect();
+    assert_eq!(got, [(9, message), (11, message)], "the local's case and `Inv.empty` unified with it");
 }
 
 /// The lines, codes and messages of the warnings of typing `text` alone; none without the library.
