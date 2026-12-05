@@ -155,7 +155,7 @@ impl Gen<'_, '_> {
         b.uncast_array = None;
         let null_dropped = matches!(tested, Class(_))
             && !self.l.u.is_module_erasure(self.l.tpd.tpe(targ))
-            && (super::equality::is_null(self, qualifier) || self.is_null_value(qualifier, span))
+            && (lower::backend::equality::is_null(self.l, qualifier) || self.is_null_value(qualifier, span))
             && self.is_written(qualifier, span);
         let nothing_dropped = from == NOTHING && !b.code.live();
         match self.l.u.symbol(m).name.as_str() {

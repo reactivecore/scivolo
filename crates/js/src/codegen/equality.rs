@@ -5,29 +5,19 @@
 use super::encode::{ir_type, type_ref};
 use super::{Gen, ir};
 use lower::Result;
+use lower::backend::equality::{Comparator, EqEq, eq_eq, erased_class};
 use names::nme;
 use sjsir::{
     ApplyFlags, BinaryOp, ClassName, LocalIdent, LocalName, MethodIdent, MethodName, Position,
     SimpleMethodName, Tree, TreeKind, Type, UnaryOp,
 };
-use tasty::tags::FINAL;
-use tasty::{Erased, SymbolId};
+use tasty::Erased;
 use typer::tpd::TNodeId;
 
 /// The class of the static equality methods of boxed values.
 const BOXES_RUN_TIME: &str = "scala.runtime.BoxesRunTime";
-/// The boxed classes whose `equals` differ from `==` for `NaN` and `-0.0`.
-const BOXED_FLOATS: [&str; 2] = ["java.lang.Float", "java.lang.Double"];
 /// The class of `Number`, the parameter type of the `equalsNum…` methods.
 const NUMBER: &str = "java.lang.Number";
-
-/// The `BoxesRunTime` method comparing two values, by the classes they may be.
-enum Comparator {
-    NumNum,
-    NumChar,
-    NumObject,
-    Objects,
-}
 
 impl Gen<'_, '_> {
     /// Generates `lhs == rhs`, `!(lhs == rhs)` if `negated`, of references `left` and `right`
@@ -64,23 +54,15 @@ impl Gen<'_, '_> {
         pos: &Position,
     ) -> Result<Tree> {
         let eq = self.l.equality()?;
-        let (lc, rc) = (self.erased_class(left), self.erased_class(right));
-        if self.must_use_any_comparator(left, right, lc, rc) {
-            let derives =
-                |g: &mut Self, c: Option<SymbolId>, base| c.is_some_and(|c| g.l.u.derives_from(c, base));
-            let comparator = match derives(self, lc, eq.number) {
-                false => Comparator::Objects,
-                true if derives(self, rc, eq.number) => Comparator::NumNum,
-                true if derives(self, rc, eq.character) => Comparator::NumChar,
-                true => Comparator::NumObject,
-            };
-            return boxes_run_time_equals(comparator, lhs, rhs, pos);
-        }
-        if lc.is_some_and(|c| c == self.l.u.defn().string) {
-            return Ok(Tree::new(
-                TreeKind::BinaryOp { op: BinaryOp::RefEq, lhs: Box::new(lhs), rhs: Box::new(rhs) },
-                pos.clone(),
-            ));
+        let classes = [erased_class(self.l, left), erased_class(self.l, right)];
+        let js_operand = classes.into_iter().flatten().any(|c| self.is_js_type(c));
+        match eq_eq(self.l, left, right, js_operand)? {
+            EqEq::Boxes(comparator) => return boxes_run_time_equals(comparator, lhs, rhs, pos),
+            EqEq::SameString => {
+                let (lhs, rhs) = (Box::new(lhs), Box::new(rhs));
+                return Ok(Tree::new(TreeKind::BinaryOp { op: BinaryOp::RefEq, lhs, rhs }, pos.clone()));
+            }
+            _ => {}
         }
 
         let (ltemp, lref) = self.temp(lhs, pos)?;
@@ -110,59 +92,6 @@ impl Gen<'_, '_> {
         let name = LocalIdent { name, pos: pos.clone() };
         let def = TreeKind::VarDef { name, original_name: None, vtpe, mutable: false, rhs: Box::new(value) };
         Ok((Tree::new(def, pos.clone()), var))
-    }
-
-    /// Whether either side is of a JS type or may be a boxed number, character or boolean at run
-    /// time, unless both are of the same final class other than `Float` and `Double`.
-    fn must_use_any_comparator(
-        &mut self,
-        left: TNodeId,
-        right: TNodeId,
-        lc: Option<SymbolId>,
-        rc: Option<SymbolId>,
-    ) -> bool {
-        let js = [lc, rc].into_iter().flatten().any(|c| self.is_js_type(c));
-        if js || !(self.is_maybe_boxed(lc) && self.is_maybe_boxed(rc)) {
-            return js;
-        }
-        let same_type = self.singleton(left) == self.singleton(right) && lc == rc;
-        let final_class = |g: &Self, c: Option<SymbolId>| c.is_some_and(|c| g.l.u.symbol(c).flags.has(FINAL));
-        let same_finals = same_type && final_class(self, lc) && final_class(self, rc);
-        !same_finals || lc.is_some_and(|c| BOXED_FLOATS.contains(&self.l.u.binary_name(c).as_str()))
-    }
-
-    /// Whether class `c` is `Object`, `Serializable` or `Comparable`, or a subclass of `Number`,
-    /// `Character` or `Boolean` (dotty's `isMaybeBoxed`).
-    fn is_maybe_boxed(&mut self, c: Option<SymbolId>) -> bool {
-        let (Ok(eq), Some(c)) = (self.l.equality(), c) else { return false };
-        let bases = [eq.number, eq.character, eq.boolean];
-        c == self.l.u.defn().object
-            || [eq.serializable, eq.comparable].contains(&c)
-            || bases.into_iter().any(|base| self.l.u.derives_from(c, base))
-    }
-
-    /// Determines the class `t` erases to.
-    fn erased_class(&mut self, t: TNodeId) -> Option<SymbolId> {
-        let Erased::Class(name) = lower::erased_type(self.l, t) else { return None };
-        if let Some(c) = self.l.u.class_of_binary_name(&name) {
-            return Some(c);
-        }
-        let tpe = self.l.u.class_ref(&name);
-        self.l.u.class_symbol(tpe)
-    }
-
-    /// Determines `t`'s singleton type if it refers to `this`, a local value, an object or a field.
-    fn singleton(&mut self, t: TNodeId) -> Option<tasty::TypeId> {
-        let tpe = self.l.tpd.tpe(t);
-        let singleton = match *self.l.u.ty(tpe) {
-            tasty::Type::This(_) => true,
-            tasty::Type::Sym(_, s) if !self.l.u.is_type_symbol(s) => {
-                let in_class = self.l.u.symbol(s).owner.is_some_and(|o| self.l.u.is_class(o));
-                !in_class || self.l.u.symbol(s).kind == tasty::Kind::Val || self.l.u.is_module(s)
-            }
-            _ => false,
-        };
-        singleton.then_some(tpe)
     }
 }
 
