@@ -73,6 +73,35 @@ fn parts_are_searched_at_any_depth() {
 }
 
 #[test]
+fn a_lambda_parameter_in_bounds_of_one_type_is_invariant() {
+    let Some(mut u) = stdlib() else { return };
+    let list = named_type(&mut u, "scala.collection.immutable.List");
+    let (x, t) = (u.intern_name("X"), u.intern_name("T"));
+    let binder = u.fresh_binder();
+    let param = u.intern_type(Type::Param(binder, 0));
+    let any_bounds = u.intern_type(Type::Bounds(NOTHING, ANY));
+    let params = u.intern_params(&[(x, any_bounds)]);
+    let list_x = u.intern_applied(list, &[param]);
+    let member = u.intern_type(Type::TypeRef(param, t));
+    let bounds = [
+        (Type::Bounds(param, param), 0),
+        (Type::Bounds(list_x, list_x), 0),
+        (Type::Bounds(member, member), 0),
+        (Type::Bounds(NOTHING, list_x), 1),
+        (Type::Bounds(list_x, ANY), 2),
+        (Type::Bounds(NOTHING, member), 1),
+        (Type::Bounds(member, ANY), 0),
+        (Type::Bounds(NOTHING, ANY), 3),
+    ];
+    for (b, expected) in bounds {
+        let info = u.intern_type(b);
+        let result = u.intern_type(Type::Refined(ANY, t, info));
+        let lambda = u.intern_type(Type::Lambda { binder, params, result });
+        assert_eq!(u.lambda_variance_flags(lambda, &[]), Some(vec![expected]), "{}", u.show(lambda));
+    }
+}
+
+#[test]
 fn parts_are_folded_at_their_variances() {
     let Some(mut u) = stdlib() else { return };
     let function = named_type(&mut u, "scala.Function1");
