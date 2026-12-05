@@ -141,8 +141,8 @@ impl Units {
                 }
             }
         }
-        if let Err(what) = typer.record_quote_child_annotations() {
-            typer.unsupported_at(typer.tpd.span(typed), what);
+        if let Err((at, what)) = typer.record_quote_child_annotations() {
+            typer.unsupported_at(at, what);
             self.note(typer);
         }
         let mut apis = Vec::new();
