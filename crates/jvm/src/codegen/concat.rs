@@ -10,7 +10,7 @@ use super::closures::BOOTSTRAP;
 use super::descriptors::{descriptor, method_type};
 use classfile::{Constant, Handle, Invoke};
 use lower::Result;
-use lower::backend::primitives::{Prim, scala_primitive};
+use lower::backend::concat::{Concat, is_string_concat, string_concat};
 use names::nme;
 use syntax::ast::constant::Constant as Literal;
 use typer::tpd::{TNodeId, Tree};
@@ -25,45 +25,20 @@ impl Gen<'_, '_> {
     /// Whether `t` calls `String.+` or a number's `+` of a `String` (dotty's `CONCAT`).
     pub fn is_concat(&mut self, t: TNodeId) -> bool {
         let Tree::Apply { fun, .. } = *self.l.tpd.tree(t) else { return false };
-        let Some(m) = self.l.tpd.sym(fun) else { return false };
-        self.l.u.symbol(m).name == nme::ADD && scala_primitive(self.l, m) == Some(Prim::Concat)
-    }
-
-    /// The operands of the chain of `String.+` calls `t`, from left to right.
-    fn concat_operands(&mut self, t: TNodeId) -> Vec<TNodeId> {
-        if self.is_concat(t)
-            && let Tree::Apply { fun, args } = *self.l.tpd.tree(t)
-            && let Tree::Select { qualifier, .. } = *self.l.tpd.tree(fun)
-        {
-            let mut operands = self.concat_operands(qualifier);
-            operands.extend(self.l.tpd.items(args));
-            return operands;
-        }
-        vec![t]
+        self.l.tpd.sym(fun).is_some_and(|m| is_string_concat(self.l, m))
     }
 
     /// String concatenation `t`.
     pub fn concat(&mut self, b: &mut Body, t: TNodeId) -> Result<i32> {
-        let operands = self.concat_operands(t);
-        let empty = |g: &Self, t| matches!(g.l.tpd.tree(t), Tree::Literal { value: Literal::String(s) } if s.is_empty());
-        if let [first, arg] = operands[..]
-            && empty(self, first)
-        {
-            self.expr(b, arg)?;
-            let d = "(Ljava/lang/Object;)Ljava/lang/String;";
-            b.code.invoke(Invoke::Static, b.pool, "java/lang/String", nme::VALUE_OF, d);
-            return Ok(1);
-        }
-        let mut operands: Vec<TNodeId> = operands.into_iter().filter(|&o| !empty(self, o)).collect();
-        for o in &mut operands {
-            if let Tree::Apply { fun, args } = *self.l.tpd.tree(*o)
-                && let (Some(m), &[value]) = (self.l.tpd.sym(fun), self.l.tpd.items(args))
-                && self.l.is_box(m)
-                && lower::erased_type(self.l, value) != tasty::Erased::Unit
-            {
-                *o = value;
+        let operands = match string_concat(self.l, t) {
+            Concat::ValueOf(arg) => {
+                self.expr(b, arg)?;
+                let d = "(Ljava/lang/Object;)Ljava/lang/String;";
+                b.code.invoke(Invoke::Static, b.pool, "java/lang/String", nme::VALUE_OF, d);
+                return Ok(1);
             }
-        }
+            Concat::Operands(operands) => operands,
+        };
         let (mut recipe, mut types, mut constants) = (Vec::new(), String::new(), Vec::new());
         let (mut slots, mut concats) = (0, 1);
         for o in operands {

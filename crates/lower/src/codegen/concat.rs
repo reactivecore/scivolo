@@ -4,7 +4,7 @@
 //! `genStringConcat`, `genStringBuilderAppend`).
 
 use super::Gen;
-use crate::backend::concat::{is_empty_string, lift_string_concat, unboxed};
+use crate::backend::concat::{Concat, string_concat};
 use crate::phases::adapt::erased_type;
 use crate::{Result, unsupported};
 use nir::{Op, Type, Val, ValId};
@@ -15,15 +15,13 @@ use typer::tpd::{TNodeId, Tree};
 
 impl Gen<'_, '_> {
     pub fn gen_string_concat(&mut self, app: TNodeId, span: Span) -> Result<ValId> {
-        let parts = lift_string_concat(self.l, app);
         let strings = self.l.strings()?;
-        if let [first, arg] = parts[..]
-            && is_empty_string(self.l, first)
-        {
-            return self.gen_apply_static(strings.value_of, Some(self.l.u.defn().string), &[arg], span);
-        }
-        let parts: Vec<TNodeId> = parts.into_iter().filter(|&p| !is_empty_string(self.l, p)).collect();
-        let parts: Vec<TNodeId> = parts.into_iter().map(|p| unboxed(self.l, p)).collect();
+        let parts = match string_concat(self.l, app) {
+            Concat::ValueOf(arg) => {
+                return self.gen_apply_static(strings.value_of, Some(self.l.u.defn().string), &[arg], span);
+            }
+            Concat::Operands(parts) => parts,
+        };
         let size = parts.iter().map(|&p| self.literal_length(p)).sum::<usize>();
         let name = self.type_name(strings.builder);
         let sb = self.emit(Op::Classalloc { name, zone: None });
