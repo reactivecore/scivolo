@@ -122,13 +122,10 @@ fn main() {
     });
     let mut options: Vec<&str> = scalac_options.iter().map(String::as_str).collect();
     for s in &sources {
-        let directives = lower::directives::directives(&s.text, "3.9.0");
-        options
-            .extend(directives.unwrap_or_else(|d| fail(&format!("the typer does not support {d}"))).options);
+        options.extend(lower::driver::directives(&s.text).unwrap_or_else(|e| fail(&e)).options);
     }
     let Options { config: cfg, fatal, macros: settings, java_output_version, .. } =
-        Options::checked(&options)
-            .unwrap_or_else(|o| fail(&format!("the typer does not support option `{o}`")));
+        lower::driver::checked_options(&options).unwrap_or_else(|e| fail(&e));
     if java_output_version.is_some() {
         fail(lower::UNSUPPORTED_JAVA_OUTPUT_VERSION);
     }
@@ -154,7 +151,7 @@ fn main() {
     };
     let _ = std::fs::remove_dir_all(&out);
     for r in &refused {
-        eprintln!("{}: {}", r.file, r.refusal.what.replace("\n  ", " "));
+        eprintln!("{}: {}", r.file, r.refusal.one_line());
     }
     if !refused.is_empty() && !leave_out_refused {
         std::process::exit(1);
@@ -174,7 +171,7 @@ fn main() {
             let error = e.diags.items.iter().find(|d| d.level == syntax::diag::Level::Error && !listed);
             fail(&match error {
                 Some(d) => format!("{}: {}", e.what, d.message.replace('\n', " ")),
-                None => e.what.replace("\n  ", " "),
+                None => e.one_line(),
             })
         }
     }

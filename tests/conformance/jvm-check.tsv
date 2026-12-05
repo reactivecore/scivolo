@@ -109,7 +109,7 @@ jvm/jdkpackages	scalac failed		compiles against its lib
 jvm/jdkproxies	same		
 jvm/jdkroots	same		
 jvm/jdkstatics	same		
-jvm/keptliteralviews	same
+jvm/keptliteralviews	same		
 jvm/lambdaargviews	same		
 jvm/lambdaresultoverrides	same		
 jvm/latecompanionimplicits	same		
