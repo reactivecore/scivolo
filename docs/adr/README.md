@@ -73,6 +73,7 @@ One decision per file. A missing number is a deleted ADR; a new one takes the ne
 | [0125](0125-phases-keep-their-walks.md) | Phases keep their walks | No two phases share a tree walk | |
 | [0145](0145-library-well-known-symbols-from-its-sources.md) | Well-known symbols of the library | They come from its sources when it is compiled alone | |
 | [0147](0147-parallel-compilation-on-universe-forks.md) | Parallel compilation | Stages run on forks of the universe | |
+| [0155](0155-lambda-lifting-moves-in-steps.md) | Lambda lifting moves in steps | Towards `Constructors` one phase group per MR, behind the oracle | |
 
 ## Macros
 

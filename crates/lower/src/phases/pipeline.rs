@@ -91,10 +91,7 @@ pub fn run(l: &mut Lower, root: TNodeId) -> Result<()> {
     let mut nullables = nullable_fields::collect(l, root, unit_owner);
     tailrec::name_vars(l, root, unit_owner);
     eval_once::renumber(l, root);
-    let pending = local_classes::transform(l, root, &classes)?;
-    lambda_lift::transform(l, &classes, pending)?;
     for &td in &classes {
-        local_ctors::own_params(l, td)?;
         value_classes::transform(l, td)?;
         specialize::transform(l, td)?;
         specialize_applies::transform(l, td)?;
@@ -105,6 +102,11 @@ pub fn run(l: &mut Lower, root: TNodeId) -> Result<()> {
         function_xxl_forwarders::transform(l, td)?;
         tuple_optimizations::transform(l, td);
         let_over_apply::transform(l, td);
+    }
+    let pending = local_classes::transform(l, root, &classes)?;
+    lambda_lift::transform(l, &classes, pending)?;
+    for &td in &classes {
+        local_ctors::own_params(l, td)?;
         erasure::transform(l, td)?;
         pure_stats::unit_blocks(l, td);
         bridges::transform(l, td, &deferred)?;

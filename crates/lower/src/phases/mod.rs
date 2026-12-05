@@ -119,6 +119,7 @@ mod outer_selects;
 mod outer_tests;
 mod outer_traits;
 mod overriding_pairs;
+mod owners;
 mod package_objects;
 pub(crate) mod package_order;
 mod param_forwarding;
