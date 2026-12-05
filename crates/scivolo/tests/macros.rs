@@ -1,6 +1,9 @@
 //! Macro calls of the library `tests/macros/lib` expanded in the REPL and in a script, their
 //! implementations run in the VM.
 
+mod run_limit;
+
+use run_limit::RUN_TIMEOUT_SECS;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
@@ -113,7 +116,7 @@ fn root() -> PathBuf {
 fn scivolo(args: &[&str], input: &str, env: &[(&str, &str)]) -> Output {
     let jar = root().join("tests/macros/lib/macros.jar");
     let mut child = Command::new(env!("CARGO_BIN_EXE_scivolo"))
-        .env("SCIVOLO_TIMEOUT", "300")
+        .env("SCIVOLO_TIMEOUT", RUN_TIMEOUT_SECS)
         .envs(env.iter().copied())
         .arg("--cp")
         .arg(jar)

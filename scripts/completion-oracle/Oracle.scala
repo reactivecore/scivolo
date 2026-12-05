@@ -34,10 +34,12 @@ val Cursor = "@@"
 val Width = 100
 val Thrown = """^[\w.$]+(Exception|Error|Throwable)(: .*)?$""".r
 val Elided = """^\s*\.\.\. \d+ elided$""".r
+// Top-level packages of one platform's JDK only (macOS), left out of every answer.
+val PlatformPackages = Set("apple")
 
 class Probe(settings: Array[String], out: PrintStream) extends ReplDriver(settings, out):
   def labels(cursor: Int, expr: String, state: State): List[String] =
-    completions(cursor, expr, state).map(_.label).distinct
+    completions(cursor, expr, state).map(_.label).distinct.filterNot(PlatformPackages.contains)
 
 enum Entry:
   case Kept(line: String)
