@@ -162,18 +162,6 @@ impl Tpd {
             (c, owner)
         })
     }
-
-    /// `f` folded over `t` and the trees under it, outer trees first (dotty's `DeepFolder`).
-    pub fn fold<X>(&self, x: X, t: TNodeId, f: &mut dyn FnMut(X, TNodeId) -> X) -> X {
-        let (mut x, mut todo) = (x, vec![t]);
-        while let Some(t) = todo.pop() {
-            x = f(x, t);
-            let start = todo.len();
-            self.extend_children(t, &mut todo);
-            todo[start..].reverse();
-        }
-        x
-    }
 }
 
 #[cfg(test)]
@@ -359,15 +347,5 @@ mod tests {
         });
         let at = seen.iter().position(|&t| t == a).expect("a entered");
         assert_eq!(seen[at + 1..at + 3], made[..]);
-    }
-
-    #[test]
-    fn folds_in_pre_order() {
-        let (tpd, order) = unit();
-        let all = tpd.fold(Vec::new(), order[0], &mut |mut out, t| {
-            out.push(t);
-            out
-        });
-        assert_eq!(all, order);
     }
 }

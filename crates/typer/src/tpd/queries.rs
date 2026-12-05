@@ -1,11 +1,23 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/ast/tpd.scala
-//! Searches of a typed tree and the trees under it, outer trees first and children in the order
-//! of `Tpd::children`, the call of an `Inlined` tree included.
+//! Folds and searches of a typed tree and the trees under it, outer trees first and children in
+//! the order of `Tpd::children`, the call of an `Inlined` tree included.
 
 use super::{TNodeId, Tpd};
 
 impl Tpd {
+    /// `f` folded over `t` and the trees under it (dotty's `DeepFolder`).
+    pub fn fold<X>(&self, x: X, t: TNodeId, f: &mut dyn FnMut(X, TNodeId) -> X) -> X {
+        let (mut x, mut todo) = (x, vec![t]);
+        while let Some(t) = todo.pop() {
+            x = f(x, t);
+            let start = todo.len();
+            self.extend_children(t, &mut todo);
+            todo[start..].reverse();
+        }
+        x
+    }
+
     /// Determines whether `t` or a tree under it satisfies `p` (dotty's `existsSubTree`).
     pub fn exists(&self, t: TNodeId, p: impl FnMut(TNodeId) -> bool) -> bool {
         self.find(t, p).is_some()
@@ -45,7 +57,7 @@ mod tests {
     fn unit() -> (Tpd, Vec<TNodeId>) {
         let name = TName { name: Names::default().intern("x"), is_type: false };
         let mut tpd = Tpd::default();
-        let ident =|tpd: &mut Tpd| tpd.node(Tree::Ident { name }, Span::NONE, None, None);
+        let ident = |tpd: &mut Tpd| tpd.node(Tree::Ident { name }, Span::NONE, None, None);
         let (c, e) = (ident(&mut tpd), ident(&mut tpd));
         let bindings = tpd.list(&[]);
         let a = tpd.node(Tree::Inlined { call: Some(c), bindings, expansion: e }, Span::NONE, None, None);
