@@ -129,7 +129,8 @@ pub struct Config {
     pub max_inlines: u32,
     /// `-Xcheck-macros`: the trees macros build are checked as dotty's `QuotesImpl` checks them.
     pub check_macros: bool,
-    /// `-Ycheck` with any phases: the lowered trees are checked once, after the last phase.
+    /// The lowered trees are checked once, after the last phase, and a finding refuses the unit;
+    /// no option sets it (`-Ycheck` is ignored).
     pub check_trees: bool,
 }
 

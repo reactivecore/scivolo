@@ -1,7 +1,7 @@
 use super::check;
 use syntax::ast::{Span, TName};
 use syntax::names::Names;
-use tasty::tags::LAZY;
+use tasty::tags::{LAZY, OBJECT};
 use tasty::{Flags, Kind, Symbol, SymbolId, Universe};
 use typer::tpd::{TNodeId, Tpd, Tree};
 
@@ -127,6 +127,24 @@ fn lets_a_value_pass_its_definitions_to_its_owner_but_a_lazy_one() {
     assert_eq!(unit.findings(&[def]), Vec::<String>::new());
     unit.u.set_flags(v, Flags::default().with(LAZY));
     assert_eq!(unit.findings(&[def]), ["DefDef p.m.f is owned by p.m, expected p.m.v"]);
+    unit.u.set_flags(v, Flags::default().with(OBJECT));
+    assert_eq!(unit.findings(&[def]), ["DefDef p.m.f is owned by p.m, expected p.m.v"]);
+}
+
+#[test]
+fn lets_the_primary_constructor_own_the_definitions_in_parents() {
+    let mut unit = Unit::new();
+    let c = unit.sym("C", Kind::Class, unit.package);
+    let (init, dummy) = (unit.sym("<init>", Kind::Def, c), unit.sym("<local C>", Kind::Val, c));
+    let k = unit.sym("k", Kind::Val, init);
+    let constr = unit.def_def(init, None);
+    let local = unit.val_def(k, None);
+    let arg = unit.block(&[local]);
+    let (parents, body) = (unit.tpd.list(&[arg]), unit.tpd.list(&[]));
+    let template = unit.node(Tree::Template { constr, parents, self_: None, body }, Some(dummy));
+    let name = TName { name: unit.names.intern("C"), is_type: true };
+    let class = unit.node(Tree::TypeDef { name, rhs: template }, Some(c));
+    assert_eq!(unit.findings(&[class]), Vec::<String>::new());
 }
 
 #[test]

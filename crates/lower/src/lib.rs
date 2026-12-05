@@ -297,7 +297,7 @@ pub struct Lower<'a> {
     explicit_nulls: bool,
     /// Not `-Xmixin-force-forwarders:false`.
     force_forwarders: bool,
-    /// `-Ycheck`: the lowered trees are checked (`tree_check`).
+    /// `Config::check_trees`: the lowered trees are checked (`tree_check`).
     check_trees: bool,
     /// Whether each file of the unit keeps capture-set annotations as types in TASTy, by index.
     compact_annotations: Vec<bool>,

@@ -9,6 +9,7 @@ use nir_text::difference;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use syntax::config::Config;
 use syntax::source::SourceFile;
 use tasty::Universe;
 
@@ -50,7 +51,7 @@ fn programs_lower_as_scala_native_compiles_them() {
             _ => {}
         }
         if !checked && !left_out && passes_tree_check(&jars, &dir.join(program), program) {
-            let passes = format!("{program}: passes -Ycheck, but unchecked-trees.txt leaves it out");
+            let passes = format!("{program}: passes the tree checker, but unchecked-trees.txt leaves it out");
             failures.lock().unwrap().push(passes);
         }
     });
@@ -89,18 +90,19 @@ fn programs_against_a_library_jar_lower_as_scala_native_compiles_them() {
         if let Err(e) = lowers_as_scala_native(&jars, &dir, program, checked) {
             failures.push(format!("{program}: {e}"));
         }
+        if !checked && passes_tree_check(&jars, &dir, program) {
+            failures
+                .push(format!("{program}: passes the tree checker, but is in UNCHECKED_LIBRARY_PROGRAMS"));
+        }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-/// The programs against a library jar lowered without `CHECK_TREES`: `traitlib` (#669, #671).
+/// The programs against a library jar lowered without the tree checker: `traitlib` (#669, #671).
 const UNCHECKED_LIBRARY_PROGRAMS: [&str; 1] = ["traitlib"];
 
-/// The option that checks the lowered trees.
-const CHECK_TREES: &str = "-Ycheck:all";
-
 /// Lowers `program`.scala in `dir`, seeing the TASTy of `jars`, with the options of its directives
-/// and, if `checked`, `CHECK_TREES`.
+/// and, if `checked`, the tree checker (`Config::check_trees`).
 fn lowered(
     jars: &[PathBuf],
     dir: &Path,
@@ -110,12 +112,13 @@ fn lowered(
     let mut u = Universe::open(jars).unwrap();
     let file = format!("{program}.scala");
     let text = std::fs::read_to_string(dir.join(&file)).unwrap();
-    let mut options = lower::directives::directives(&text, "3.9.0").unwrap().options;
-    options.extend(checked.then_some(CHECK_TREES));
-    lower::compile(&mut u, &SourceFile::new(file, text.clone()), &options).map_err(|e| format!("{e:?}"))
+    let options = lower::directives::directives(&text, "3.9.0").unwrap().options;
+    let cfg = Config { check_trees: checked, ..Config::from_options(&options) };
+    let compiled = lower::compile_with(&mut u, &SourceFile::new(file, text.clone()), cfg, None);
+    compiled.map(|(files, _)| files).map_err(|e| format!("{e:?}"))
 }
 
-/// Whether `program`.scala in `dir` lowers under `CHECK_TREES` without a finding of the checker.
+/// Whether `program`.scala in `dir` lowers under the tree checker without a finding of the checker.
 fn passes_tree_check(jars: &[PathBuf], dir: &Path, program: &str) -> bool {
     lowered(jars, dir, program, true).is_ok()
 }

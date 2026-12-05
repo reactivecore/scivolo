@@ -1,4 +1,4 @@
-# The programs crates/lower/tests/oracle.rs lowers without -Ycheck:all, each line a program and the
+# The programs crates/lower/tests/oracle.rs lowers without the tree checker, each line a program and the
 # issues of the tree checker's findings in it. The checker must find a tree there.
 Lw24lazybyname #669
 Lw26statics #669

@@ -2,7 +2,7 @@
 //   compiler/src/dotty/tools/dotc/transform/TreeChecker.scala
 use super::TreeChecker;
 use names::nme;
-use tasty::tags::LAZY;
+use tasty::tags::{LAZY, OBJECT};
 use tasty::{Kind, SymbolId};
 use typer::tpd::{TNodeId, Tree};
 
@@ -40,14 +40,19 @@ fn defined(c: &TreeChecker, t: TNodeId) -> Option<SymbolId> {
     }
 }
 
-/// The owner of the trees in `child` of tree `t`, whose own trees `inner` owns: the template's
-/// symbol for the parents and expression statements of a template, else `inner`.
+/// The owner of the trees in `child` of tree `t`, whose own trees `inner` owns: the primary
+/// constructor for the parents of a template (dotty's `superCallContext`), the template's symbol
+/// for its expression statements, else `inner`.
 fn child_owner(c: &TreeChecker, t: TNodeId, child: TNodeId, inner: SymbolId) -> SymbolId {
-    let Tree::Template { constr, .. } = *c.tpd.tree(t) else { return inner };
-    match child == constr || defined(c, child).is_some() {
-        true => inner,
-        false => c.tpd.sym(t).unwrap_or(inner),
+    let Tree::Template { constr, parents, .. } = *c.tpd.tree(t) else { return inner };
+    if child == constr || defined(c, child).is_some() {
+        return inner;
     }
+    let owner = match c.tpd.items(parents).contains(&child) {
+        true => c.tpd.sym(constr),
+        false => c.tpd.sym(t),
+    };
+    owner.unwrap_or(inner)
 }
 
 /// Reports the template `template` and constructor of class definition `td` unless class
@@ -87,10 +92,10 @@ fn check_owner(c: &mut TreeChecker, t: TNodeId, expected: SymbolId) {
 }
 
 /// Whether the definitions in `s` may be owned by its owner instead (dotty's `isWeakOwner`): a
-/// package object, or a value but a lazy one or a local dummy.
+/// package object, or a value but a lazy one, an object or a local dummy.
 fn is_weak_owner(c: &TreeChecker, s: SymbolId) -> bool {
     let sym = c.u.symbol(s);
-    let value = matches!(sym.kind, Kind::Val | Kind::Param) && !sym.flags.has(LAZY);
+    let value = matches!(sym.kind, Kind::Val | Kind::Param) && !sym.flags.has(LAZY) && !sym.flags.has(OBJECT);
     c.u.is_package_object(s) || value && !sym.name.starts_with(nme::LOCAL_DUMMY_PREFIX)
 }
 

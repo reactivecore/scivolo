@@ -1,6 +1,6 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/transform/TreeChecker.scala
-//! A check of the lowered trees of a unit under `-Ycheck` (dotty's `TreeChecker`).
+//! A check of the lowered trees of a unit in tests (dotty's `TreeChecker`).
 
 mod owners;
 mod parents;
@@ -33,7 +33,7 @@ pub fn check(tpd: &Tpd, u: &Universe, root: TNodeId, unit_owner: tasty::SymbolId
     checker.findings
 }
 
-/// Refuses unit `root` of `l` under `-Ycheck` if `check` finds a tree, at the first one, naming
+/// Refuses unit `root` of `l` under `Config::check_trees` if `check` finds a tree, at the first one, naming
 /// the first `SHOWN_FINDINGS` different findings.
 pub fn refuse(l: &crate::Lower, root: TNodeId, unit_owner: tasty::SymbolId) -> crate::Result<()> {
     if !l.check_trees {
@@ -55,7 +55,7 @@ const SHOWN_FINDINGS: usize = 8;
 
 /// The start of the refusal of a unit whose lowered trees break a rule of the checker, after
 /// "the lowering does not support".
-const MALFORMED: &str = "-Ycheck on its trees: ";
+const MALFORMED: &str = "trees the tree checker finds: ";
 
 impl TreeChecker<'_> {
     /// Names the kind of tree `t`, as `ValDef`.
