@@ -3,6 +3,9 @@ class Point(val x: Int, val y: Int) {
 }
 
 object Concat {
+  def unit(): Unit = ()
+  def boxed[T](t: T): String = "<" + t + "" + t + ">"
+
   def describe(name: String, n: Int, d: Double, c: Char, z: Boolean, l: Long): String =
     s"$name has $n items at $d, flag $c/$z, total $l"
 
@@ -22,6 +25,10 @@ object Concat {
     val i: Any = 3
     println(i == 3)
     println(i.##)
+    val u: Unit = unit()
+    val bu: Any = ()
+    println("u=" + u + "," + unit() + "|" + bu + ("" + u) + ("" + unit()))
+    println(boxed(()) + boxed(1.toByte) + boxed('c'))
     if (args.length > 5) throw new IllegalStateException("many")
     println("done")
   }
