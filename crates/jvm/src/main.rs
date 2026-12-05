@@ -1,21 +1,20 @@
 mod cli;
 mod inputs;
 mod output;
-mod problems;
 mod suspended;
 
 use clap::Parser;
 use cli::Cli;
-use inputs::{library_jars, relative_path};
+use inputs::library_jars;
 use jvmgen::macro_vm::LazyVm;
 use jvmgen::{ClassBytes, javac, report};
-use lower::{FileRefusal, Isolated, Options, Refusal};
-use problems::fail;
+use lower::Isolated;
+use lower::driver::{self, Refused};
 use std::path::PathBuf;
-use syntax::diag::Diagnostics;
+use syntax::ast::Span;
 use syntax::source::SourceFile;
 use tasty::Universe;
-use typer::timings::{Stage, Started, Timings};
+use typer::timings::{Stage, Started};
 
 /// The JVM backend's generation of a lowered unit's class files.
 type Generate =
@@ -47,28 +46,11 @@ fn main() {
     let scala_library = usize::from(!scalalib);
     let (java, files): (Vec<&String>, Vec<&String>) = files.iter().partition(|f| javac::is_java(f));
     let java_sources = javac::parse(&java).unwrap_or_else(|e| fail(&e));
-    let sources: Vec<SourceFile> = files
-        .iter()
-        .map(|f| {
-            let text = std::fs::read_to_string(f).unwrap_or_else(|e| fail(&format!("reading {f}: {e}")));
-            let directives = lower::directives::directives(&text, "3.9.0");
-            let directives = directives.unwrap_or_else(|d| fail(&format!("the typer does not support {d}")));
-            options.extend(directives.options.into_iter().map(str::to_owned));
-            SourceFile::new(relative_path(f), text)
-        })
-        .collect();
+    let sources = driver::read_sources(&files, &mut options).unwrap_or_else(|e| fail(&e));
     let options: Vec<&str> = options.iter().map(String::as_str).collect();
-    let Options {
-        mut config,
-        macros: mut settings,
-        fatal,
-        wconf_warning,
-        backend_parallelism,
-        java_output_version,
-        deprecations,
-        ..
-    } = Options::checked(&options)
-        .unwrap_or_else(|o| fail(&format!("the typer does not support option `{o}`")));
+    let mut checked = driver::checked_options(&options).unwrap_or_else(|e| fail(&e));
+    let (mut config, java_output_version) = (checked.config, checked.java_output_version);
+    let mut settings = std::mem::take(&mut checked.macros);
     settings.quirks = quirks;
     let jdk = || match java_output_version {
         Some(release) => classfile::Jdk::of_release(release)
@@ -102,14 +84,18 @@ fn main() {
         open(&[]).scala2_report().iter().for_each(|line| println!("{line}"));
         return;
     }
-    let threads = threads.map(usize::from).or(backend_parallelism).unwrap_or(typer::workers::DEFAULT_THREADS);
+    let threads =
+        threads.map(usize::from).or(checked.backend_parallelism).unwrap_or(typer::workers::DEFAULT_THREADS);
     let nowarn = config.warnings.nowarn;
     let copies = sources.iter().map(|s| SourceFile::new(s.name.clone(), s.text.clone())).collect();
     let mut runner = LazyVm::new((macro_cp, library.clone(), cp.clone()), copies, settings);
-    let mut generate: Generate = match (tasty_only, zinc_api) {
+    let generate: Generate = match (tasty_only, zinc_api) {
         (true, _) => jvmgen::tasty_only,
         (false, true) => jvmgen::unit_for_zinc,
         (false, false) => jvmgen::unit,
+    };
+    let mut generate = |l: &mut lower::Lower, root, pickles| {
+        lower::refusing_panics(Span::NONE, "this unit", || generate(l, root, pickles))
     };
     config.zinc = zinc_api;
     let earlier = out.with_extension(suspended::EARLIER_DIR);
@@ -119,18 +105,15 @@ fn main() {
     let jars = [&library[..], &cp].concat();
     let whole = compiled.is_err();
     let (Isolated { out: mut classes, refused, typings, diags, mut timings }, dependencies) =
-        compiled.unwrap_or_else(|r| (refused_whole(r), Default::default()));
+        compiled.unwrap_or_else(|r| (driver::refused_whole(r), Default::default()));
     if let Some(release) = java_output_version {
         classes.iter_mut().for_each(|c| classfile::set_release(&mut c.bytes, release));
     }
-    let mut warnings = match nowarn {
-        true => Diagnostics::default(),
-        false => lower::with_deprecations(lower::with_wconf_warning(diags, wconf_warning), deprecations),
-    };
+    let mut warnings = checked.shown_warnings(diags);
     if !nowarn && !tasty_only {
         output::warn_case_collisions(&classes, &sources, &mut warnings);
     }
-    let fatal = (fatal && !warnings.items.is_empty()).then_some(lower::UNSUPPORTED_FATAL_WARNINGS);
+    let fatal = (checked.fatal && !warnings.items.is_empty()).then_some(lower::UNSUPPORTED_FATAL_WARNINGS);
     let accepted = refused.is_empty() && fatal.is_none();
     let written = if accepted || leave_out_refused { &classes[..] } else { &[] };
     if let Some(path) = &report {
@@ -141,7 +124,7 @@ fn main() {
         report::write(path, &run, fatal).unwrap_or_else(|e| fail(&e));
     }
     if whole {
-        fail(&problems::message(&refused[0].refusal));
+        fail(&refused[0].refusal.one_line());
     }
     javac::check_clashes(&java_sources, classes.iter().map(|c| c.name.as_str())).unwrap_or_else(|e| fail(&e));
     let mut entries = output::entries(written);
@@ -166,14 +149,14 @@ fn main() {
     if print_timings {
         timings.lines(begun.elapsed()).iter().for_each(|line| eprintln!("{line}"));
     }
-    let run = problems::Refused { refused: &refused, typings, leave_out_refused };
-    problems::report(&run, fatal, (&warnings, &sources));
+    let run = Refused { refused: &refused, typings, leave_out_refused };
+    if driver::report(&run, fatal, (&warnings, &sources)).unwrap_or_else(|e| fail(&e)) {
+        std::process::exit(1);
+    }
 }
 
-/// The outcome of a unit refused as a whole for `refusal`, with its warnings.
-fn refused_whole(mut refusal: Refusal) -> Isolated<Vec<ClassBytes>> {
-    let diags = std::mem::take(&mut refusal.warnings);
-    let refused = vec![FileRefusal { file: String::new(), refusal, typing: 1 }];
-    let timings = Timings::default();
-    Isolated { out: Vec::new(), diags, refused, typings: 1, timings }
+/// Prints `message` and ends the process with status 1.
+fn fail(message: &str) -> ! {
+    eprintln!("{message}");
+    std::process::exit(1)
 }

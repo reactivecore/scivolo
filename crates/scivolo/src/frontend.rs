@@ -1,9 +1,8 @@
 //! The frontend for scripts: parser, typer and lowering into NIR files.
 
 use libimage::Image;
-use libs::SCALA;
-use lower::Options;
-use lower::directives::{directives, without_header};
+use lower::directives::without_header;
+use lower::driver;
 use lower::script::{Script, is_script};
 use macros::{Macros, Settings, VmMacros};
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -38,9 +37,8 @@ pub fn compile(
 ) -> Result<Vec<String>, Refused> {
     let text = std::str::from_utf8(text).map_err(|_| "a file not in UTF-8")?;
     let mut options: Vec<&str> = given.iter().map(String::as_str).collect();
-    options.extend(directives(text, SCALA).map_err(|d| format!("{d} is not supported"))?.options);
-    let checked =
-        Options::checked_to_run(&options).map_err(|o| format!("the typer does not support option `{o}`"))?;
+    options.extend(driver::directives(text)?.options);
+    let checked = driver::checked_options_to_run(&options)?;
     let image = image.ok_or("no library image")?;
 
     let path = Path::new(file);
