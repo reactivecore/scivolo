@@ -75,6 +75,13 @@ fn cases() -> Vec<Case> {
             expansions: 2,
             parks: 1,
         },
+        Case {
+            name: "a search the typer refuses",
+            source: "import macrolib.*\nobject Test:\n  val s = Parking.shows[Refusing *: EmptyTuple]\n".into(),
+            holds: "unsupported implicit candidate outside the subset",
+            expansions: 2,
+            parks: 1,
+        },
     ]
 }
 

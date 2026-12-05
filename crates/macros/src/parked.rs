@@ -6,21 +6,19 @@ use crate::host::Host;
 use typer::inlining::{Expanded, Lent, MacroCall, MacroError, ParkedRun};
 use vm::QuoteHost;
 
-/// The refusal of an expansion whose parked run is given up.
-const GIVEN_UP: &str = "a macro expansion given up in an implicit search";
-
 impl VmMacros<'_> {
     /// Resumes run `run` of `call`, parked in the search `call.searched` answers last, with the
     /// tables of `lent`, and answers as `expand` does; with `call.abandon` gives it up, and the
-    /// runs parked inside it, and refuses the expansion. `None` where `run` is not parked or the
-    /// answer is not new: the call then runs from its start.
+    /// runs parked inside it, and answers `Aborted` without reports, so that the refusal of the
+    /// search is the one reported. `None` where `run` is not parked or the answer is not new: the
+    /// call then runs from its start.
     pub fn resume(
         &mut self,
         lent: &mut Lent<'_>,
         call: &MacroCall,
         run: ParkedRun,
     ) -> Option<Result<Expanded, MacroError>> {
-        let given_up = || call.abandon.then(|| Err(MacroError::Unsupported(GIVEN_UP.into())));
+        let given_up = || call.abandon.then(|| Err(MacroError::Aborted(Vec::new())));
         if !self.vm.is_parked(run.0) {
             return given_up();
         }

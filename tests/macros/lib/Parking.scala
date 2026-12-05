@@ -90,6 +90,15 @@ object Peeked:
     val seen = Expr(s"peeked ${Initializing.seen}")
     '{ Showing.of[Peeked]($seen) }
 
+class Refusing
+
+object Refusing:
+  transparent inline given Showing[Refusing] = ${ refusingImpl }
+
+  def refusingImpl(using Quotes): Expr[Showing[Refusing]] =
+    val doc = Expr(quotes.reflect.Symbol.spliceOwner.docstring.getOrElse("no docstring"))
+    '{ Showing.of[Refusing]($doc) }
+
 /** A module whose construction searches a `Showing[Peeked]`, whose macro reads the module. */
 object Initializing:
   val seen: String =
