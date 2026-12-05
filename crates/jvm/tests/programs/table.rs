@@ -639,6 +639,11 @@ pub const PROGRAMS: &[Program] = &[
         "anonymous classes whose lifted calls need an enclosing instance get its accessor late",
     ),
     program(
+        "lambdaenclosingmethods",
+        "lambdaenclosingmethods",
+        "anonymous classes in lifted lambdas name the method the lambda is in as enclosing method",
+    ),
+    program(
         "anykindclassargs",
         "anykindclassargs",
         "class type constructors as arguments of AnyKind-bounded type parameters",

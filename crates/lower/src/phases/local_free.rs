@@ -47,9 +47,9 @@ pub fn top_level(l: &Lower, s: SymbolId) -> SymbolId {
     c
 }
 
-/// The owner of `s`, of a lifted local class the one before lifting.
+/// `Lower::original_owner` of `s`.
 pub fn original_owner(l: &Lower, s: SymbolId) -> Option<SymbolId> {
-    l.local_classes.get(&s).copied().or(l.u.symbol(s).owner)
+    l.original_owner(s)
 }
 
 /// Finds the outermost class among the definitions `classes` whose constructor holds class
