@@ -3689,6 +3689,30 @@ fn cases_of_other_objects_and_enum_cases_are_unreachable() {
     }
 }
 
+/// A repeated stable identifier pattern and alternatives of enum cases the selector is not are
+/// E030 warnings, the alternatives as a case before a reachable one; alternatives covering the
+/// selector are not.
+#[test]
+fn repeated_stable_identifiers_and_disjoint_alternatives_are_unreachable() {
+    let unreachable = |l: usize| vec![(l, 30, "Unreachable case".to_owned())];
+    let repeated = "object K:\n  val x = \"a\"\ndef c2(s: String) = s match\n  case K.x => 1\n  case K.x => 2\n  \
+                    case _ => 3\n";
+    let alternatives = "enum E { case A, B, C }\ndef r = E.A match\n  case E.B | E.C => 0\n  case E.A => 1\n";
+    let covering = "enum E { case A, B, C }\ndef q = E.A match\n  case E.B | E.A => 0\n  case E.C => 1\n";
+    let distinct = "object K:\n  val x = \"a\"\n  val y = \"b\"\ndef d(s: String) = s match\n  case K.x => 1\n  \
+                    case K.y => 2\n  case _ => 3\n";
+    let cases = [
+        (repeated, unreachable(5)),
+        (alternatives, unreachable(3)),
+        (covering, unreachable(4)),
+        (distinct, vec![]),
+    ];
+    for (text, expected) in cases {
+        let Some(got) = warnings(text) else { return };
+        assert_eq!(got, expected, "{text}");
+    }
+}
+
 /// Overriding a `val` parameter of a library class is a warning, an error under `-source future`;
 /// a parameter forwarded to it is neither, one without `override` is not supported.
 #[test]

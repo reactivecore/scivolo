@@ -49,9 +49,10 @@ struct Prev {
 
 impl Typer<'_> {
     /// Warns that a case of a match on `sel` of type `sel_tpe` is unreachable if its typed pattern
-    /// `case x: T` or its pattern naming an object or enum case matches no value of the selector's
-    /// type or only values that earlier cases without guards match (dotty's `checkReachability`),
-    /// as `case c: Cell[Int]` after `case c: Cell[Any]` or `case E.B` on `E.A`, and drops the
+    /// `case x: T`, its stable identifier pattern or its alternatives of those match no value of
+    /// the selector's type or only values that earlier cases without guards match (dotty's
+    /// `checkReachability`), as `case c: Cell[Int]` after `case c: Cell[Any]`, `case E.B` or
+    /// `case E.B | E.C` on `E.A`, or a second `case K.x`, and drops the
     /// unchecked warnings at its pattern. A selector naming an object or enum case keeps its
     /// singleton type, nullable as its class is. A case matching no
     /// value is reported once a later case is reachable. Other patterns are not checked and
@@ -121,10 +122,15 @@ impl Typer<'_> {
     }
 
     /// The values of type `curr` that the selector's type `target` has (dotty's `intersect` of two
-    /// types), a union `target` by each operand; none if the two are disjoint.
+    /// types), a union `curr` or `target` by each operand; none if the two are disjoint.
     fn covered(&mut self, curr: TypeId, target: TypeId) -> Option<TypeId> {
-        if let Type::Or(a, b, soft) = *self.u.ty(target) {
-            return match (self.covered(curr, a), self.covered(curr, b)) {
+        let parts = match (*self.u.ty(curr), *self.u.ty(target)) {
+            (Type::Or(a, b, soft), _) => Some(((a, target), (b, target), soft)),
+            (_, Type::Or(a, b, soft)) => Some(((curr, a), (curr, b), soft)),
+            _ => None,
+        };
+        if let Some(((a, ta), (b, tb), soft)) = parts {
+            return match (self.covered(a, ta), self.covered(b, tb)) {
                 (Some(a), Some(b)) => Some(self.u.intern_type(Type::Or(a, b, soft))),
                 (a, b) => a.or(b),
             };
