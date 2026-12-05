@@ -707,4 +707,9 @@ pub const PROGRAMS: &[Program] = &[
         "Andqualaccessors",
         "inline accessors selected from a qualifier of an intersection type",
     ),
+    program(
+        "matchresultclass",
+        "matchresultclass",
+        "getClass of a call whose method result is a match type reduced only at the call",
+    ),
 ];

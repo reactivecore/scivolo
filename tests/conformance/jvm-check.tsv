@@ -131,7 +131,8 @@ jvm/localobjectmethods	same
 jvm/longforcomprehensions	same		
 jvm/loops	same		
 jvm/manylambdas	same		
-jvm/matches	same		
+jvm/matches	same
+jvm/matchresultclass	same
 jvm/matchresults	same		
 jvm/maxinlines	same		
 jvm/memberarrays	same		

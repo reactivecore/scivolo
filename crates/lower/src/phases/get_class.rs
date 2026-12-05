@@ -41,19 +41,50 @@ pub fn fold(l: &mut Lower, t: TNodeId, inits: &FxHashSet<SymbolId>) -> bool {
 /// widened type if a primitive value class, as `x.getClass` on `x: T` typed before `T := Int`
 /// (dotty's `ConstFold.Apply` when a later phase assigns the call its type again).
 fn class_constant(l: &mut Lower, t: TNodeId, pre: TNodeId) -> Option<TypeId> {
+    if let Some(result) = call_result(l, pre)
+        && !is_primitive_value(l, result)
+    {
+        unfolded(l, t);
+        return None;
+    }
     let tpe = l.tpd.tpe(t);
     if matches!(l.u.ty(tpe), Type::Constant(CLASSconst, _)) {
         return Some(tpe);
     }
     let widened = l.tpd.tpe(pre);
     let widened = l.u.widen(widened);
+    is_primitive_value(l, widened).then(|| l.u.intern_type(Type::Constant(CLASSconst, i64::from(widened.0))))
+}
+
+/// Whether `t` widens to a reference to a primitive value class, a match type not reduced.
+fn is_primitive_value(l: &mut Lower, t: TypeId) -> bool {
+    let widened = l.u.widen(t);
     if !matches!(l.u.ty(widened), Type::Sym(..) | Type::TypeRef(..)) {
-        return None;
+        return false;
     }
-    let class = l.u.class_symbol(widened)?;
-    PRIMITIVE_VALUE_CLASSES
-        .contains(&l.u.full_name(class).as_str())
-        .then(|| l.u.intern_type(Type::Constant(CLASSconst, i64::from(widened.0))))
+    let Some(class) = l.u.class_symbol(widened) else { return false };
+    PRIMITIVE_VALUE_CLASSES.contains(&l.u.full_name(class).as_str())
+}
+
+/// The result type of the method that call `pre` applies, before the call's type was simplified,
+/// as dotty's `PostTyper` assigns it again; none if `pre` is not a full call.
+fn call_result(l: &mut Lower, pre: TNodeId) -> Option<TypeId> {
+    let Tree::Apply { fun, .. } = *l.tpd.tree(pre) else { return None };
+    let fun_type = l.tpd.tpe(fun);
+    let fun_type = l.u.widen(fun_type);
+    let result = l.u.method(fun_type)?.result;
+    l.u.method(result).is_none().then_some(result)
+}
+
+/// Gives `pre.getClass()` call `t` the type its method gives, not a class constant.
+fn unfolded(l: &mut Lower, t: TNodeId) {
+    let Tree::Apply { fun, .. } = *l.tpd.tree(t) else { return };
+    let fun_type = l.tpd.tpe(fun);
+    let fun_type = l.u.widen(fun_type);
+    if let Some(m) = l.u.method(fun_type) {
+        let result = m.result;
+        l.tpd.get_mut(t).tpe = Some(result);
+    }
 }
 
 /// `pre` if `t` is `pre.getClass()` of `Any`.
