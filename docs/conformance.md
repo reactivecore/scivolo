@@ -54,7 +54,8 @@ an offset where dotty has none, *errors differ* another message.
 `// error` markers by line and count. Rows: [neg.tsv](../tests/neg-oracle/neg.tsv). *accepted* are
 programs dotty rejects; each has its issue in
 [accepted.tsv](../tests/neg-oracle/accepted.tsv), and another one fails the recipe; so does an
-outcome other than in neg.tsv, a timeout aside. The `conformance:linux` job runs it.
+outcome, missing errors or first error elsewhere other than in neg.tsv. A new timeout runs once
+more. The `conformance:linux` job runs it.
 
 | Outcome | tests/neg |
 |---|---:|

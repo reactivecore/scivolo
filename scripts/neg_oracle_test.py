@@ -1,7 +1,8 @@
 import unittest
 
-from neg_oracle import (ACCEPTED, FATAL, NOPOS, Compiled, accepted_reasons, changed, classify, markers,
-                        problems, without_message_options)
+from neg_oracle import ACCEPTED, accepted_reasons, without_message_options
+from neg_outcomes import (FATAL, NOPOS, Compiled, baseline_rows, changed, classify, markers, problems,
+                          timed_out)
 
 TEXT = "val a: Int = b // error // error\nval c = d // error: not found\n//error\n// nopos-error\n"
 MARKERS = markers(TEXT, "a.scala")
@@ -65,11 +66,21 @@ class BaselineTest(unittest.TestCase):
         rows = [l.split("\t") for l in (ACCEPTED.parent / "neg.tsv").read_text().splitlines()]
         self.assertEqual({name for name, outcome, _ in rows if outcome == "accepted"}, set(accepted_reasons()))
 
-    def test_changed_outcomes_but_not_details_or_timeouts(self):
-        baseline = "a\tpassed\t\nb\trefused\tx\nc\tmissing errors\ta:1\nd\ttimeout\t\ne\tpassed\t\n"
+    def test_changed_outcomes_missing_errors_and_errors_elsewhere(self):
+        before = baseline_rows("a\tpassed\t\nb\trefused\tx\nc\tmissing errors\ta:1\nd\ttimeout\t\ne\tpassed\t\n"
+                               "g\tmissing errors\ta:1\nh\terrors elsewhere\ta:2 m\ni\tcrashed\tp\nj\tpassed\t\n")
         rows = {"a": ("passed", ""), "b": ("refused", "y"), "c": ("passed", ""), "d": ("accepted", ""),
-                "e": ("timeout", ""), "f": ("accepted", "")}
-        self.assertEqual(changed(rows, baseline), ["c: missing errors -> passed", "f: new -> accepted"])
+                "e": ("timeout", ""), "f": ("accepted", ""), "g": ("missing errors", "a:1 a:5"),
+                "h": ("errors elsewhere", "a:3 m"), "i": ("crashed", "q")}
+        self.assertEqual(changed(rows, before), [
+            "c: missing errors a:1 -> passed", "d: timeout -> accepted", "e: passed -> timeout",
+            "f: none -> accepted", "g: missing errors a:1 -> missing errors a:1 a:5",
+            "h: errors elsewhere a:2 m -> errors elsewhere a:3 m", "j: passed -> none"])
+
+    def test_new_timeouts_run_again(self):
+        before = baseline_rows("a\ttimeout\t\nb\tpassed\t\n")
+        rows = {"a": ("timeout", ""), "b": ("timeout", ""), "c": ("timeout", ""), "d": ("passed", "")}
+        self.assertEqual(timed_out(rows, before), {"b", "c"})
 
 
 if __name__ == "__main__":

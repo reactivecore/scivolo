@@ -393,8 +393,6 @@ conformance:linux:
       paths: [tmp/cache/maven]
     - key: scivolo-conformance-js
       paths: [tmp/js/programs/*/ref, tmp/js/programs/*/ref.sha256, tmp/tools]
-    - key: scivolo-dotty-3.9.0
-      paths: [ref/dotty]
   script:
     - java -version && node --version && scala-cli version --cli-version && nproc
     - just conformance programs-jvm programs-js aot-src-all
