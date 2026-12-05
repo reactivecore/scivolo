@@ -27,12 +27,17 @@ def oracle(filter_):
 
 def checks(directory):
     """Write dotty's typed trees for each DIR/*.scala to DIR/*.check (golden tests); for a DIR named
-    `inlined`, its `Inlined` trees after the `inlining` phase."""
+    `inlined`, its `Inlined` trees after the `inlining` phase. A file the shared compiler crashed on
+    is typed again with a compiler of its own."""
     files = sorted(Path(directory).resolve().glob("*.scala"))
     rows = [(str(f.relative_to(ROOT)), " ".join(o for u in USING.findall(f.read_text()) for o in u.split()))
             for f in files]
     mode = ["--inlined"] if Path(directory).name == "inlined" else []
-    for rel, body in split(run_oracle(write_list("checks.tsv", rows), mode)).items():
+    records = split(run_oracle(write_list("checks.tsv", rows), mode))
+    crashed = [(rel, f"{opts} --fresh") for rel, opts in rows if records.get(rel, "").startswith("== crash")]
+    if crashed:
+        records |= split(run_oracle(write_list("checks-fresh.tsv", crashed), mode))
+    for rel, body in records.items():
         body = "".join(l + "\n" for l in body.splitlines() if not l.startswith("== stats"))
         (ROOT / rel).with_suffix(".check").write_text(body, encoding="utf-8")
     print(f"{len(files)} checks")

@@ -39,8 +39,7 @@ tab> scala.collection.mutable.ArrayB@@
 tab> scala.sc@@
   <none>
 tab> _root_.@@
-  `<empty>` `<special-ops>` apple com images java javax jdk netscape org scala sun
-  toolbarButtonGraphics
+  `<empty>` `<special-ops>` com images java javax jdk netscape org scala sun toolbarButtonGraphics
 scala> val x = List(1, 2)
 tab> x.@@
   != ## ++ ++: +: -> /: :+ :++ :: ::: :\ == CombinationsItr Maximized PermutationsItr addString
