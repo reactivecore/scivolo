@@ -140,7 +140,9 @@ pub fn lift(
         substitute(l, rhs, &map);
         retarget_returns(l, rhs, f.sym, methods[i].sym);
         let proxy_spans: Vec<Option<Span>> = f.captured.iter().map(|v| defined.get(v).copied()).collect();
-        out.push(def(l, f.def, (&methods[i], proxy_spans.clone()), tpt, rhs)?);
+        let lifted = def(l, f.def, (&methods[i], proxy_spans.clone()), tpt, rhs)?;
+        super::owners::reown(l, lifted, f.sym, methods[i].sym);
+        out.push(lifted);
         if let Some(adapted) = plans[i].as_ref().and_then(|p| p.adapted.as_ref()) {
             deferred.push((f.sym, f.captured.iter().copied().zip(adapted.proxies.iter().copied()).collect()));
             let closure = f.closure.unwrap_or(f.def);

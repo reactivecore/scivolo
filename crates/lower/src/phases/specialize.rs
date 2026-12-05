@@ -179,6 +179,7 @@ fn specialize_def(l: &mut Lower, class: SymbolId, dd: TNodeId) -> Result<Option<
         args.push(l.ident(fresh, Span::NONE));
         l.tpd.get_mut(p).span = Span::NONE;
     }
+    super::owners::reown(l, rhs, sym, spec);
     l.specialized.insert(spec);
     l.moved_to_specialized.insert(sym);
     let rhs_span = l.tpd.span(rhs).to_synthetic();

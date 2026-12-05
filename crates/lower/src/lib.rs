@@ -159,9 +159,6 @@ pub struct Lower<'a> {
     /// The methods of local traits taking the local values they use first: each one's type
     /// before, and the values with the parameters standing for them.
     trait_methods: FxHashMap<SymbolId, (tasty::TypeId, Vec<(SymbolId, SymbolId)>)>,
-    /// The calls `LambdaLift` made of references to methods without parameter lists, which
-    /// dotty's `LetOverApply` sees as references.
-    applied_references: FxHashSet<TNodeId>,
     /// The methods of local traits each class gets forwarders to, decided before `LambdaLift`.
     trait_forwards: FxHashMap<SymbolId, Vec<SymbolId>>,
     /// The casts phases make that codegen keeps even to a supertype (dotty's `cast`).
@@ -177,6 +174,9 @@ pub struct Lower<'a> {
     static_qualifiers: FxHashSet<TNodeId>,
     /// The local classes lifted out of blocks, each with its owner before.
     local_classes: FxHashMap<SymbolId, SymbolId>,
+    /// The definitions in moved method bodies given the new method as owner, each with its
+    /// owner before (`phases::owners::reown`).
+    reowned: FxHashMap<SymbolId, SymbolId>,
     /// The local classes renamed when lifted, each with its name before.
     local_names: FxHashMap<SymbolId, String>,
     /// The local classes renamed when lifted, each with the class it was lifted into.
@@ -515,8 +515,8 @@ impl<'a> Lower<'a> {
             context_results: FxHashMap::default(),
             trait_methods: FxHashMap::default(),
             trait_forwards: FxHashMap::default(),
-            applied_references: FxHashSet::default(),
             local_classes: FxHashMap::default(),
+            reowned: FxHashMap::default(),
             local_names: FxHashMap::default(),
             lifted_owners: FxHashMap::default(),
             lifted_objects: FxHashSet::default(),
@@ -701,9 +701,11 @@ impl<'a> Lower<'a> {
         self.foreign_spans.get(&t).copied()
     }
 
-    /// The owner of `s`, of a lifted local class the one before lifting.
+    /// The owner of `s`, of a lifted local class or a definition in a moved method body the one
+    /// before (dotty's `originalOwner`).
     pub fn original_owner(&self, s: SymbolId) -> Option<SymbolId> {
-        self.local_classes.get(&s).copied().or(self.u.symbol(s).owner)
+        let before = self.local_classes.get(&s).or_else(|| self.reowned.get(&s));
+        before.copied().or(self.u.symbol(s).owner)
     }
 
     /// Gives the class `LambdaLift` lifted local class `c` into (dotty's owner after
