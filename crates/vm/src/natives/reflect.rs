@@ -2,7 +2,7 @@
 //! by the frontend, their answers read back by number.
 
 use super::NativeFn;
-use super::quotes::{HOST, QuoteHost, ints, with_host};
+use super::quotes::{HOST, QuoteHost, ask_host, host_answer, ints, with_host};
 use crate::Vm;
 use crate::interp::Flow;
 use crate::object::Space;
@@ -39,7 +39,8 @@ pub fn method(owner: &str, sig: &str) -> Option<NativeFn> {
 }
 
 /// `reflect(op, args, text)`: runs a `quotes.reflect` operation, keeps its answer for `result`
-/// and `resultText`, and returns how many numbers it answered.
+/// and `resultText`, and returns how many numbers it answered. An implicit search the typer
+/// answers parks the expansion and runs again once it is resumed (ADR 0156).
 fn reflect(vm: &mut Vm, args: &[u64]) -> Flow {
     if args[1] == 0 || args[2] == 0 {
         return vm.null_pointer();
@@ -47,13 +48,21 @@ fn reflect(vm: &mut Vm, args: &[u64]) -> Flow {
     let op = vm.read_string(args[1] as usize)?;
     let numbers = ints(args[2] as usize);
     let text = if args[3] == 0 { Vec::new() } else { vm.read_utf16(args[3] as usize)? };
-    let mut answer = None;
-    let count = with_host(vm, |h| {
-        let reflected = h.reflect(&op, &numbers, &text)?;
-        let count = reflected.0.len() as u32;
-        answer = Some(reflected);
-        Ok(count)
-    })?;
-    vm.quotes.reflected = answer.unwrap_or_default();
-    Ok(count)
+    loop {
+        let (mut answer, mut wanted) = (None, false);
+        let asked = ask_host(vm, |h| {
+            let reflected = h.reflect(&op, &numbers, &text);
+            wanted = reflected.is_err() && h.wants_answer();
+            let reflected = reflected?;
+            let count = reflected.0.len() as u32;
+            answer = Some(reflected);
+            Ok(count)
+        });
+        if wanted && vm.park_macro()? {
+            continue;
+        }
+        let count = host_answer(vm, asked)?;
+        vm.quotes.reflected = answer.unwrap_or_default();
+        return Ok(count);
+    }
 }

@@ -4,6 +4,7 @@
 mod annotations;
 mod args;
 mod host;
+mod parked;
 mod reflect;
 mod show_code;
 mod tasty_string;
@@ -17,7 +18,9 @@ use syntax::diag::Level;
 use syntax::source::SourceFile;
 use tasty::defn::CONTEXT_RESULT_COUNT;
 use tasty::{Erased, SymbolId};
-use typer::inlining::{AnnotationCall, Annotations, Answer, Expanded, Lent, MacroCall, MacroError, Reports};
+use typer::inlining::{
+    AnnotationCall, Annotations, Answer, Expanded, Lent, MacroCall, MacroError, ParkedRun, Reports,
+};
 use vm::{Thrown, Vm, VmError};
 
 /// The universe, trees and names the typer lends the expansion.
@@ -38,6 +41,11 @@ impl Macros for VmMacros<'_> {
         annotations: &Annotations,
     ) -> Result<Expanded, MacroError> {
         let refused = |what: &str| MacroError::Unsupported(what.to_owned());
+        if let Some(run) = call.parked
+            && let Some(resumed) = self.resume(&mut lent, call, run)
+        {
+            return resumed;
+        }
         let u = &mut *lent.0;
         let count = u.annotation_int(call.method, CONTEXT_RESULT_COUNT);
         if call.context > 0 && count != i32::try_from(call.context).ok() {
@@ -112,16 +120,20 @@ impl VmMacros<'_> {
         result: Result<Vec<u32>, VmError>,
     ) -> Result<Expanded, MacroError> {
         let refused = |what: &str| MacroError::Unsupported(what.to_owned());
-        let mut host: Box<Host> = (host as Box<dyn std::any::Any>).downcast().expect("the macro's host");
-        host.restore((lent.0, lent.1, lent.2));
-        *lent.3 = std::mem::take(&mut host.fresh);
-        self.sources = std::mem::take(&mut host.sources);
+        let mut host = self.hand_back(lent, host);
+        if let Some(parked) = self.vm.take_parked() {
+            let wanted = host.typer.wanted.take().expect("the search the expansion parked in");
+            let run = ParkedRun(parked.number());
+            self.vm.push_parked(host, parked);
+            return Err(MacroError::Search(wanted, Some(run)));
+        }
         let from_tasty = self.tasty_refusal(&result);
         let unsupported = self.vm.take_unsupported();
         match (result, host.refusal.take()) {
-            (_, Some(why)) if why == reflect::SEARCH => {
-                Err(host.typer.wanted.map_or(MacroError::Unsupported(why), MacroError::Search))
-            }
+            (_, Some(why)) if why == reflect::SEARCH => match host.typer.wanted {
+                Some(wanted) => Err(MacroError::Search(wanted, None)),
+                None => Err(MacroError::Unsupported(why)),
+            },
             (_, Some(why)) => Err(MacroError::Unsupported(why)),
             _ if let Some(why) = from_tasty => {
                 Err(refused(&format!("a macro implementation read from TASTy: {why}")))

@@ -11,6 +11,9 @@ pub enum VmError {
     Initializer(usize),
     /// Every thread waits without a deadline: the run ends without `catch` or `finally`.
     Deadlock,
+    /// A macro expansion parked in an implicit search is given up: its run ends without `catch`
+    /// or `finally`.
+    Cancelled,
     Exit(i32),
 }
 
@@ -28,6 +31,7 @@ impl fmt::Display for VmError {
             VmError::Uncaught(exc) => write!(f, "uncaught exception: {exc}"),
             VmError::Initializer(_) => write!(f, "exception in a static initializer"),
             VmError::Deadlock => write!(f, "deadlock: every thread waits forever"),
+            VmError::Cancelled => write!(f, "a macro expansion given up in an implicit search"),
             VmError::Exit(code) => write!(f, "exit({code})"),
         }
     }

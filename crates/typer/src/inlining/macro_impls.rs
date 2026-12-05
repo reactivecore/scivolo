@@ -95,6 +95,8 @@ impl Inlining<'_> {
             expansion,
             searched: Vec::new(),
             while_typing,
+            parked: None,
+            abandon: false,
         })
     }
 

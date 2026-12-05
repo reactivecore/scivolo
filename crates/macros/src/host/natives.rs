@@ -72,6 +72,10 @@ impl vm::QuoteHost for Host {
         self.run_reflect(op, args, text)
     }
 
+    fn wants_answer(&self) -> bool {
+        self.typer.wanted.is_some()
+    }
+
     fn refuse(&mut self, what: &str) {
         self.refusal.get_or_insert_with(|| what.to_owned());
     }
