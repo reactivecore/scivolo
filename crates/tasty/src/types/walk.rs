@@ -119,8 +119,8 @@ impl Universe {
     /// Calls `f` with each part of `t` and its variance, `t` being at variance `v` (dotty's
     /// `foldOver` of a `TypeAccumulator`): of a type argument `v` times that of its parameter,
     /// of a wildcard argument and a type's result `v`, of a lower bound and a parameter the
-    /// opposite, of an alias, a match type's scrutinee and a case's pattern 0, of a prefix never
-    /// negative. The class of a `this` is left out. `f` walks on into the part by calling
+    /// opposite, of an alias, both ends of bounds `>: T <: T` (dotty: `T` once), a match type's
+    /// scrutinee and a case's pattern 0, of a prefix never negative. The class of a `this` is left out. `f` walks on into the part by calling
     /// `fold_over`, and handles the kinds of types it has its own rules for before.
     pub fn fold_over(&mut self, t: TypeId, v: i8, f: &mut dyn FnMut(&mut Self, TypeId, i8)) {
         let signs = match *self.ty(t) {

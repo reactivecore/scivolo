@@ -87,6 +87,7 @@ impl Cmp<'_> {
                     self.capture_variances(a, variance * v, out);
                 }
             }
+            Type::Bounds(lo, hi) if lo == hi => self.capture_variances(lo, 0, out),
             Type::Lambda { params, result, .. } => {
                 for (_, b) in self.u.params_of(params).to_vec() {
                     self.capture_variances(b, -variance, out);
