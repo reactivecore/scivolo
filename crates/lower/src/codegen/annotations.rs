@@ -69,15 +69,11 @@ fn gives(l: &Lower, class: SymbolId) -> Option<Gives> {
 /// Fails for a definition of unit `root` annotated with an annotation the code generator does
 /// not implement, or with `link` or `define` of no string literal.
 pub fn check_annotations(l: &mut Lower, root: TNodeId) -> Result<()> {
-    let defs = l.tpd.fold(Vec::new(), root, &mut |mut out, t| {
-        if let Tree::ValDef { .. } | Tree::DefDef { .. } | Tree::TypeDef { .. } = l.tpd.tree(t)
-            && let Some(sym) = l.tpd.sym(t)
-        {
-            out.push((t, sym));
-        }
-        out
-    });
-    for (t, sym) in defs {
+    for t in l.tpd.subtrees(root) {
+        let (Tree::ValDef { .. } | Tree::DefDef { .. } | Tree::TypeDef { .. }) = l.tpd.tree(t) else {
+            continue;
+        };
+        let Some(sym) = l.tpd.sym(t) else { continue };
         let is_extern = crate::symbols::is_extern(l.u, sym);
         for &class in l.u.annotations(sym) {
             let what = || format!("annotation @{}", l.u.full_name(class));

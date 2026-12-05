@@ -148,7 +148,8 @@ impl Gen<'_, '_> {
     /// The local variables assigned in `rhs`, in the order of their first assignment (nscplugin's
     /// `CollectMethodInfo`).
     fn mutable_vars(&self, rhs: TNodeId) -> Vec<SymbolId> {
-        self.l.tpd.fold(Vec::new(), rhs, &mut |mut out, t| {
+        let mut out = Vec::new();
+        for t in self.l.tpd.subtrees(rhs) {
             if let Tree::Assign { lhs, .. } = *self.l.tpd.tree(t)
                 && let (Tree::Ident { .. }, Some(var)) = (self.l.tpd.tree(lhs), self.l.tpd.sym(lhs))
                 && !self.is_field(var)
@@ -156,8 +157,8 @@ impl Gen<'_, '_> {
             {
                 out.push(var);
             }
-            out
-        })
+        }
+        out
     }
 
     /// `ret value`, `ret unit` for a `Unit` value.

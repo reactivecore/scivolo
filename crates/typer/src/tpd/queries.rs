@@ -1,7 +1,7 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/ast/tpd.scala
-//! Folds and searches of a typed tree and the trees under it, outer trees first and children in
-//! the order of `Tpd::children`, the call of an `Inlined` tree included.
+//! Folds and searches of a typed tree and the trees under it, outer trees first: depth first over
+//! `Tpd::children`, the call of an `Inlined` tree included, or breadth first over `Tpd::traversed`.
 
 use super::{TNodeId, Tpd};
 
@@ -44,6 +44,17 @@ impl Tpd {
             out
         })
     }
+
+    /// Lists `t` and the trees under it breadth first, over the children `traversed` gives.
+    pub fn traversed_subtrees(&self, t: TNodeId) -> Vec<TNodeId> {
+        let mut out = vec![t];
+        let mut i = 0;
+        while i < out.len() {
+            self.extend_traversed(out[i], &mut out);
+            i += 1;
+        }
+        out
+    }
 }
 
 #[cfg(test)]
@@ -71,6 +82,13 @@ mod tests {
     fn collects_all_trees_outer_first_with_the_inlined_call() {
         let (tpd, order) = unit();
         assert_eq!(tpd.subtrees(order[0]), order);
+    }
+
+    #[test]
+    fn traversed_subtrees_go_breadth_first_without_the_inlined_call() {
+        let (tpd, order) = unit();
+        let [block, a, _, e, b] = order[..] else { unreachable!() };
+        assert_eq!(tpd.traversed_subtrees(block), [block, a, b, e]);
     }
 
     #[test]
