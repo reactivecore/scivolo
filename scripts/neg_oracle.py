@@ -13,7 +13,8 @@ as errors or another compiler's source; `crashed`; `timeout` (over TIMEOUT s, or
 
 Writes the rows (test, outcome, detail) to tmp/neg-oracle/results.tsv, with FILTER those of the
 tests whose names contain it. Fails on an accepted test without a row (test, reason) in
-tests/neg-oracle/accepted.tsv.
+tests/neg-oracle/accepted.tsv and, without FILTER, on an outcome other than in tests/neg-oracle/neg.tsv
+unless one of the two is `timeout`.
 """
 import collections
 import concurrent.futures
@@ -32,6 +33,7 @@ TESTS = shared("ref/dotty") / "tests/neg"
 SCIVOLO_JVM = ROOT / "target/release/scivolo-jvm"
 WORK = ROOT / "tmp/neg-oracle"
 ACCEPTED = ROOT / "tests/neg-oracle/accepted.tsv"
+BASELINE = ROOT / "tests/neg-oracle/neg.tsv"
 JOBS = max(2, (os.cpu_count() or 4) // 2)
 TIMEOUT = 29
 DETAIL = 160
@@ -177,6 +179,14 @@ def accepted_reasons():
     return dict(l.split("\t") for l in ACCEPTED.read_text().splitlines() if l)
 
 
+def changed(rows, baseline):
+    """The tests of `rows` whose outcome differs from the rows `baseline`, as `test: before -> after`;
+    a timeout on either side does not count."""
+    before = {name: outcome for name, outcome, _ in (l.split("\t") for l in baseline.splitlines() if l)}
+    return [f"{n}: {before.get(n, 'new')} -> {o}" for n, (o, _) in sorted(rows.items())
+            if before.get(n) != o and "timeout" not in (before.get(n), o)]
+
+
 def main(filter_):
     if not TESTS.is_dir():
         sys.exit(f"{TESTS} missing: run `just syntax-fetch`")
@@ -195,6 +205,9 @@ def main(filter_):
     unlisted = sorted(n for n, (o, _) in rows.items() if o == "accepted" and n not in reasons)
     if unlisted:
         sys.exit(f"accepted without a row in {ACCEPTED.relative_to(ROOT)}: " + " ".join(unlisted))
+    if not filter_ and (diffs := changed(rows, BASELINE.read_text())):
+        sys.exit(f"outcomes other than in {BASELINE.relative_to(ROOT)} (re-record it from "
+                 f"{(WORK / 'results.tsv').relative_to(ROOT)}):\n" + "\n".join(diffs))
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 import unittest
 
-from neg_oracle import (ACCEPTED, FATAL, NOPOS, Compiled, accepted_reasons, classify, markers, problems,
-                        without_message_options)
+from neg_oracle import (ACCEPTED, FATAL, NOPOS, Compiled, accepted_reasons, changed, classify, markers,
+                        problems, without_message_options)
 
 TEXT = "val a: Int = b // error // error\nval c = d // error: not found\n//error\n// nopos-error\n"
 MARKERS = markers(TEXT, "a.scala")
@@ -64,6 +64,12 @@ class BaselineTest(unittest.TestCase):
     def test_accepted_rows_have_a_reason(self):
         rows = [l.split("\t") for l in (ACCEPTED.parent / "neg.tsv").read_text().splitlines()]
         self.assertEqual({name for name, outcome, _ in rows if outcome == "accepted"}, set(accepted_reasons()))
+
+    def test_changed_outcomes_but_not_details_or_timeouts(self):
+        baseline = "a\tpassed\t\nb\trefused\tx\nc\tmissing errors\ta:1\nd\ttimeout\t\ne\tpassed\t\n"
+        rows = {"a": ("passed", ""), "b": ("refused", "y"), "c": ("passed", ""), "d": ("accepted", ""),
+                "e": ("timeout", ""), "f": ("accepted", "")}
+        self.assertEqual(changed(rows, baseline), ["c: missing errors -> passed", "f: new -> accepted"])
 
 
 if __name__ == "__main__":
