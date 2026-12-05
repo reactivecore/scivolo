@@ -117,15 +117,9 @@ pub fn children(tpd: &Tpd, t: TNodeId) -> tpd::Children {
     tpd.traversed(t)
 }
 
-/// `t` and the trees in it, outer trees first.
+/// `t` and the trees in it, outer trees first (`Tpd::traversed_subtrees`).
 pub fn subtrees(tpd: &Tpd, t: TNodeId) -> Vec<TNodeId> {
-    let mut out = vec![t];
-    let mut i = 0;
-    while i < out.len() {
-        tpd.extend_traversed(out[i], &mut out);
-        i += 1;
-    }
-    out
+    tpd.traversed_subtrees(t)
 }
 
 /// The class definitions of unit `root`, local ones too, each before the classes it contains.
