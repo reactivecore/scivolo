@@ -13,14 +13,14 @@ from pathlib import Path
 from versions import VERSIONS
 
 ROOT = Path(__file__).resolve().parent.parent
-NOTICE = re.compile(r"^// Derived from (?P<project>.+?) (?P<version>\d[^ ]*) \(")
+NOTICE = re.compile(r"^// Derived from (?P<project>.+?)(?: (?P<version>\d[^ ]*))? \(")
 # A line of upstream files and members; the members of a file may continue on the next lines.
 LISTED = "//   "
 # The projects of versions.env: the name of their checkout under ref/ and their version's key.
 PROJECTS = {
     "Scala": ("scala3", "UPSTREAM_SCALA"),
     "Scala Native": ("scala-native", "UPSTREAM_SCALA_NATIVE"),
-    "Scala.js": ("scalajs", "UPSTREAM_SCALAJS"),
+    "Scala.js": ("scalajs", "UPSTREAM_SCALAJS_IR"),
 }
 
 
@@ -47,23 +47,31 @@ def upstream_files(lines):
     return files
 
 
-def notice(path):
-    """Reads the notice at the top of `path` (its first two lines may hold it), or None."""
+def file_notices(path):
+    """Reads the notices at the top of `path`."""
     with open(ROOT / path, encoding="utf-8", errors="replace") as f:
-        head = [l.rstrip("\n") for _, l in zip(range(64), f)]
-    for i, line in enumerate(head[:2]):
+        return head_notices(path, [l.rstrip("\n") for _, l in zip(range(64), f)])
+
+
+def head_notices(path, head):
+    """Reads the notices in the comment lines `head` at the top of `path`; a file may port several
+    projects (Scala and Scala Native), one notice each."""
+    found = []
+    for i, line in enumerate(head):
+        if not line.startswith("//"):
+            break
         m = NOTICE.match(line)
         if m:
-            return Notice(path, m["project"], m["version"], upstream_files(head[i + 1:]))
-    return None
+            version = m["version"] or ""
+            found.append(Notice(path, m["project"], version, upstream_files(head[i + 1:])))
+    return found
 
 
 def notices():
     """Reads the notices of all tracked files that carry one."""
     args = ["git", "grep", "-l", "^// Derived from "]
     listed = subprocess.run(args, cwd=ROOT, check=True, stdout=subprocess.PIPE, text=True).stdout
-    found = (notice(p) for p in listed.split())
-    return [n for n in found if n]
+    return [n for p in listed.split() for n in file_notices(p)]
 
 
 def by_upstream(found):
@@ -103,7 +111,7 @@ def main(args):
     for (project, version, upstream), ours in by_upstream(found).items():
         if pattern and not any(pattern.search(p) for p in [upstream, *ours]):
             continue
-        print(f"{project} {version}\t{upstream}\t{' '.join(ours)}")
+        print(f"{f'{project} {version}'.strip()}\t{upstream}\t{' '.join(ours)}")
     for line in problems(found):
         print(line, file=sys.stderr)
 
