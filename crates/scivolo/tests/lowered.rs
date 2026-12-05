@@ -1,6 +1,9 @@
 //! The programs of `tests/programs` (but those `not-lowered.txt` leaves out), some of `tests/jvm` and
 //! those of `tests/vm`, run as `scivolo FILE.scala`; the output must equal `<name>.check`.
 
+mod run_limit;
+
+use run_limit::RUN_TIMEOUT_SECS;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Mutex;
@@ -24,9 +27,6 @@ const JVM_PROGRAMS: [(&str, &str); 14] = [
     ("sambridgesgeneric", "sambridgesgeneric"),
     ("andqualaccessors", "Andqualaccessors"),
 ];
-
-/// The wall-clock seconds after which a program, compiling included, is stopped.
-const PROGRAM_TIMEOUT_SECS: &str = "300";
 
 #[test]
 fn lowered_programs_print_what_scala_native_prints() {
@@ -123,7 +123,7 @@ fn failures(dir: &Path, cache: &str, programs: &[(&str, &str)]) -> Option<Vec<St
         let run = Command::new(env!("CARGO_BIN_EXE_scivolo"))
             .env("SCIVOLO_LIBS", &libs)
             .env("SCIVOLO_CACHE", &cache)
-            .env("SCIVOLO_TIMEOUT", PROGRAM_TIMEOUT_SECS)
+            .env("SCIVOLO_TIMEOUT", RUN_TIMEOUT_SECS)
             .args(["--main", main])
             .arg(dir.join(format!("{program}.scala")))
             .output()

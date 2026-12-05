@@ -2,6 +2,9 @@
 //! their `//> using dep` dependencies from scivolo-fetch; skipped outside CI when it cannot
 //! provide them.
 
+mod run_limit;
+
+use run_limit::RUN_TIMEOUT_SECS;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -44,7 +47,7 @@ fn run_script(name: &str, as_flags: bool, options: &[&str]) -> Option<std::proce
     libimage::cache::share_images(&images, &cache);
     let flags = deps.iter().filter(|_| as_flags).flat_map(|d| ["--dep", d]);
     let out = Command::new(env!("CARGO_BIN_EXE_scivolo"))
-        .env("SCIVOLO_TIMEOUT", "300")
+        .env("SCIVOLO_TIMEOUT", RUN_TIMEOUT_SECS)
         .env("SCIVOLO_CACHE", &cache)
         .args(flags)
         .args(options)
