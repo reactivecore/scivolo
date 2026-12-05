@@ -32,7 +32,7 @@ fn refused_option(o: &str) -> String {
 
 /// Determines path `f` from the working directory, the source root (dotty's
 /// `SourceFile.relativePath`).
-fn relative_path(f: &str) -> String {
+pub fn relative_path(f: &str) -> String {
     let cwd = std::env::current_dir().ok();
     let under = cwd.as_deref().and_then(|cwd| Path::new(f).strip_prefix(cwd).ok());
     under.map_or_else(|| f.to_owned(), |p| p.to_string_lossy().into_owned())
