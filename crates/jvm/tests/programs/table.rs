@@ -707,4 +707,9 @@ pub const PROGRAMS: &[Program] = &[
         "Andqualaccessors",
         "inline accessors selected from a qualifier of an intersection type",
     ),
+    program(
+        "lambdaclassnames",
+        "lambdaclassnames",
+        "the full names of enums local to closures in their lookup methods' messages",
+    ),
 ];

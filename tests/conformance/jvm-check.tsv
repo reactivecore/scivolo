@@ -110,7 +110,8 @@ jvm/jdkproxies	same
 jvm/jdkroots	same		
 jvm/jdkstatics	same		
 jvm/keptliteralviews	same
-jvm/lambdaargviews	same		
+jvm/lambdaargviews	same
+jvm/lambdaclassnames	same
 jvm/lambdaresultoverrides	same		
 jvm/latecompanionimplicits	same		
 jvm/latequalifierviews	same		

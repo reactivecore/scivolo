@@ -80,7 +80,7 @@ impl Typer<'_> {
             Ok(v) => v,
             Err(msg) => return self.error(id, msg),
         };
-        self.typed_literal(id, value)
+        self.typed_literal(id, value, ctx)
     }
 
     /// Number literal `id` as `fromDigits` of the given `FromDigits` instance for `pt`, in a
@@ -145,8 +145,14 @@ impl Typer<'_> {
         Ok(Some(self.build().block(stats, typed, span)))
     }
 
-    pub fn typed_literal(&mut self, id: NodeId, value: Constant) -> TNodeId {
+    /// Types literal `id` of `value`; the message of an enum lookup method's error with the enum
+    /// class's full name (`enum_lookup_message`).
+    pub fn typed_literal(&mut self, id: NodeId, value: Constant, ctx: Ctx) -> TNodeId {
         let span = self.ast.span(id);
+        let value = match &value {
+            Constant::String(text) => self.enum_lookup_message(text, ctx).unwrap_or(value),
+            _ => value,
+        };
         self.build().literal(value, span)
     }
 }
