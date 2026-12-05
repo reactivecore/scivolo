@@ -33,17 +33,25 @@ fn programs_lower_as_scala_native_compiles_them() {
         .filter(|e| e.file_type().unwrap().is_dir())
         .map(|e| e.file_name().into_string().unwrap())
         .collect();
+    let unchecked = std::fs::read_to_string(dir.join("unchecked-trees.txt")).unwrap();
+    let unchecked: Vec<&str> =
+        unchecked.lines().filter(|l| !l.starts_with('#')).filter_map(|l| l.split(' ').next()).collect();
     let failures = Mutex::new(Vec::new());
 
     in_parallel(&programs, |program| {
         let left_out = denied.contains(&program.as_str());
-        match lowers_as_scala_native(&jars, &dir.join(program), program) {
+        let checked = !unchecked.contains(&program.as_str());
+        match lowers_as_scala_native(&jars, &dir.join(program), program, checked) {
             Err(e) if !left_out => failures.lock().unwrap().push(format!("{program}: {e}")),
             Ok(()) if left_out => {
                 let passes = format!("{program}: passes, but not-lowered.txt leaves it out of `nir`");
                 failures.lock().unwrap().push(passes);
             }
             _ => {}
+        }
+        if !checked && !left_out && passes_tree_check(&jars, &dir.join(program), program) {
+            let passes = format!("{program}: passes -Ycheck, but unchecked-trees.txt leaves it out");
+            failures.lock().unwrap().push(passes);
         }
     });
 
@@ -73,22 +81,49 @@ fn programs_against_a_library_jar_lower_as_scala_native_compiles_them() {
         eprintln!("skipped: the library jars are not in ref/libs");
         return;
     }
+    let mut failures = Vec::new();
     for program in ["superlib", "bridgelib", "traitlib", "exportlib", "mixinannotlib"] {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join(program);
         let jars = [&jars[..], &[dir.join("lib/lib.jar")]].concat();
-        lowers_as_scala_native(&jars, &dir, program).unwrap_or_else(|e| panic!("{program}: {e}"));
+        let checked = !UNCHECKED_LIBRARY_PROGRAMS.contains(&program);
+        if let Err(e) = lowers_as_scala_native(&jars, &dir, program, checked) {
+            failures.push(format!("{program}: {e}"));
+        }
     }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-/// Checks that `program`.scala in `dir`, seeing the TASTy of `jars`, lowers into the NIR files
-/// beside it; returns what differs otherwise.
-fn lowers_as_scala_native(jars: &[PathBuf], dir: &Path, program: &str) -> Result<(), String> {
+/// The programs against a library jar lowered without `CHECK_TREES`: `traitlib` (#669, #671).
+const UNCHECKED_LIBRARY_PROGRAMS: [&str; 1] = ["traitlib"];
+
+/// The option that checks the lowered trees.
+const CHECK_TREES: &str = "-Ycheck:all";
+
+/// Lowers `program`.scala in `dir`, seeing the TASTy of `jars`, with the options of its directives
+/// and, if `checked`, `CHECK_TREES`.
+fn lowered(
+    jars: &[PathBuf],
+    dir: &Path,
+    program: &str,
+    checked: bool,
+) -> Result<Vec<lower::NirFile>, String> {
     let mut u = Universe::open(jars).unwrap();
     let file = format!("{program}.scala");
     let text = std::fs::read_to_string(dir.join(&file)).unwrap();
-    let options = lower::directives::directives(&text, "3.9.0").unwrap().options;
-    let files = lower::compile(&mut u, &SourceFile::new(file, text.clone()), &options)
-        .map_err(|e| format!("{e:?}"))?;
+    let mut options = lower::directives::directives(&text, "3.9.0").unwrap().options;
+    options.extend(checked.then_some(CHECK_TREES));
+    lower::compile(&mut u, &SourceFile::new(file, text.clone()), &options).map_err(|e| format!("{e:?}"))
+}
+
+/// Whether `program`.scala in `dir` lowers under `CHECK_TREES` without a finding of the checker.
+fn passes_tree_check(jars: &[PathBuf], dir: &Path, program: &str) -> bool {
+    lowered(jars, dir, program, true).is_ok()
+}
+
+/// Checks that `program`.scala in `dir`, seeing the TASTy of `jars`, lowers into the NIR files
+/// beside it, its trees checked if `checked`; returns what differs otherwise.
+fn lowers_as_scala_native(jars: &[PathBuf], dir: &Path, program: &str, checked: bool) -> Result<(), String> {
+    let files = lowered(jars, dir, program, checked)?;
     let mut ours: Vec<&str> = files.iter().map(|f| f.name.as_str()).collect();
     ours.sort_unstable();
     let mut theirs = nir_names(dir, "");

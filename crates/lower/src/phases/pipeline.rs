@@ -141,5 +141,5 @@ pub fn run(l: &mut Lower, root: TNodeId) -> Result<()> {
     if l.backend == crate::Backend::Js {
         junit_bootstrappers::transform(l, root)?;
     }
-    Ok(())
+    crate::tree_check::refuse(l, root, unit_owner)
 }

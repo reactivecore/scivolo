@@ -99,6 +99,7 @@ impl Config {
                     _ => unknown(arg),
                 },
                 "-Xcheck-macros" => cfg.check_macros = true,
+                "-Ycheck" if colon_value.is_some() => cfg.check_trees = true,
                 "-Xmax-inlines" => match value().parse() {
                     Ok(n) => cfg.max_inlines = n,
                     Err(_) => unknown(arg),
