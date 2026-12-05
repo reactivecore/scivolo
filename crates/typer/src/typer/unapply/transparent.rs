@@ -29,6 +29,6 @@ impl UnapplyPattern {
         let with_inits = t.classes_with_inits();
         let ctx = ctx.with_mode(ctx.mode.without(Mode::PATTERN));
         let wrapped = t.with_inlining(true, |i| i.transparent_unapply_fun((bodies, with_inits), fun, ctx));
-        wrapped.map_err(|(_, what)| what)
+        wrapped.map_err(|e| e.refusal.text)
     }
 }

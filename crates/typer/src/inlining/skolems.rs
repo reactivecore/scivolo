@@ -64,7 +64,7 @@ impl Inlining<'_> {
         } else if rebuilt && !retyped {
             Ok(None)
         } else if other {
-            Err((self.tpd.span(arg), "skolemized inline argument with an inferred type"))
+            Err((self.tpd.span(arg), "skolemized inline argument with an inferred type").into())
         } else {
             Ok(Some(skolem))
         }

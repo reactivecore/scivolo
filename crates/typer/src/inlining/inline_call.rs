@@ -31,12 +31,12 @@ impl Inlining<'_> {
 
     /// Refusal `(at, what)` of a call at `span`: at the call if `at` is in another source, the
     /// reason of a macro expansion refused at `at` moved along.
-    fn at_call(&mut self, (at, what): Unsupported, span: Span) -> Unsupported {
+    fn at_call(&mut self, Unsupported { at, refusal }: Unsupported, span: Span) -> Unsupported {
         if !at.is_in_other_source() {
-            return (at, what);
+            return Unsupported { at, refusal };
         }
         self.macro_refusals.iter_mut().filter(|r| r.0 == at).for_each(|r| r.0 = span);
-        (span, what)
+        Unsupported { at: span, refusal }
     }
 
     /// Moves the statements of the blocks and the bindings of the inlined trees in the function
@@ -95,7 +95,7 @@ impl Inlining<'_> {
     fn expand_call(&mut self, call: TNodeId, def: TNodeId, owner: SymbolId) -> Result<TNodeId, Unsupported> {
         let span = self.tpd.span(call);
         if self.depth >= self.host.max_inlines() {
-            return Err((span, "maximal number of successive inlines exceeded"));
+            return Err((span, "maximal number of successive inlines exceeded").into());
         }
         if self.depth == 0 {
             self.outermost_span = self.typer_inlined.unwrap_or(span);
@@ -128,7 +128,7 @@ impl Inlining<'_> {
             self.issue_error(call)?;
         }
         if let Some(inner) = self.inline_ref_in(expansion, 0) {
-            return Err((self.tpd.span(inner), "inline call in an inline expansion"));
+            return Err((self.tpd.span(inner), "inline call in an inline expansion").into());
         }
         let locals: Vec<SymbolId> = bindings.iter().filter_map(|&b| self.tpd.sym(b)).collect();
         let tpe = self.tpd.tpe(expansion);

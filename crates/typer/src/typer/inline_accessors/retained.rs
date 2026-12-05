@@ -117,7 +117,7 @@ fn body_retainer(t: &mut Typer<'_>, def: TNodeId, f: SymbolId, ctx: Ctx) -> Opti
                 let T::DefDef { name, paramss, tpt, .. } = *t.tpd.tree(typed) else { unreachable!() };
                 t.tpd.get_mut(typed).tree = T::DefDef { name, paramss, tpt, rhs: Some(inlined) };
             }
-            Err((at, what)) => t.unsupported_at(at, what),
+            Err(e) => t.unsupported_at(e.at, e.refusal.text),
         }
     }
     Some(typed)

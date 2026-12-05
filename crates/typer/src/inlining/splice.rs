@@ -25,10 +25,10 @@ impl Inlining<'_> {
                 expanded
             }
             Err(MacroError::Search(..)) => {
-                return Err((span, "a macro searching implicit arguments repeatedly"));
+                return Err((span, "a macro searching implicit arguments repeatedly").into());
             }
             Err(MacroError::Unsupported(what)) if what == super::SUSPENDED => {
-                return Err((self.outermost_span, super::SUSPENDED));
+                return Err((self.outermost_span, super::SUSPENDED).into());
             }
             Err(MacroError::Unsupported(why)) => return Err(self.refused_expansion(span, why)),
             Err(MacroError::Failed(warnings, msg)) => {
@@ -46,7 +46,7 @@ impl Inlining<'_> {
             }
         };
         let [tree] = self.quoted_trees(&expanded, &MacroArg::exprs(&call.args))?[..] else {
-            return Err((span, "a splice returning other than one expression"));
+            return Err((span, "a splice returning other than one expression").into());
         };
         self.check_macro_tree(tree, owner, None)?;
         if self.reports_named_closure(tree) {

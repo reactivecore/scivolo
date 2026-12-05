@@ -6,6 +6,7 @@
 
 use super::{Inlining, Unsupported};
 use crate::tpd::{TNodeId, Tree as T};
+use crate::typer::NOT_FOUND;
 use names::nme;
 use syntax::ast::Span;
 use tasty::defn::MAX_TUPLE_ARITY;
@@ -31,7 +32,7 @@ impl Inlining<'_> {
             elems.push(match summon {
                 true => {
                     let at = self.tpd.span(targ).start_pos();
-                    self.summon(t, at)?.ok_or((span, "no implicit argument"))?
+                    self.summon(t, at)?.ok_or((span, NOT_FOUND))?
                 }
                 false => {
                     let value =
@@ -79,7 +80,7 @@ impl Inlining<'_> {
     /// `EmptyTuple`, `TupleN.apply[T1, …, Tn](elems)` with the types of `elems` for 1 to 22
     /// elements, else `TupleXXL.apply(elems*)` cast to their `*:` chain (dotty's `tupleTree`).
     fn tuple_tree(&mut self, elems: &[TNodeId], span: Span) -> Result<TNodeId, Unsupported> {
-        let missing = (span, "TupleN");
+        let missing: Unsupported = (span, "TupleN").into();
         if elems.is_empty() {
             let empty = self.scala_member("EmptyTuple", Kind::Val).ok_or(missing)?;
             let empty = crate::defn::type_ref(self.u, empty);
@@ -120,7 +121,7 @@ impl Inlining<'_> {
     /// `TupleXXL.apply(elems.map(_.asInstanceOf[Object])*)`, cast to the `*:` chain of the
     /// types of `elems`.
     fn tuple_xxl(&mut self, elems: &[TNodeId], span: Span) -> Result<TNodeId, Unsupported> {
-        let missing = (span, "TupleXXL");
+        let missing: Unsupported = (span, "TupleXXL").into();
         let runtime = self.u.package("scala.runtime").ok_or(missing)?;
         let decls = self.u.decl(runtime, "TupleXXL").map_err(|_| missing)?;
         let module = decls.into_iter().find(|&s| self.u.symbol(s).kind == Kind::Val).ok_or(missing)?;

@@ -27,7 +27,7 @@ impl Reducer<'_, '_> {
                 let extractor = self.extractor_binds(expr);
                 let unapply = matches!(self.i.tpd.tree(expr), T::UnApply { .. });
                 if extractor.is_none() && !unapply && self.binds_type(expr) {
-                    return Err((span, "type binding in an inline match pattern"));
+                    return Err((span, "type binding in an inline match pattern").into());
                 }
                 let tpe = self.i.tpd.tpe(tpt);
                 let mut binds = self.type_binds(tpt);
@@ -55,15 +55,15 @@ impl Reducer<'_, '_> {
                 conforms && self.reduce_pattern(map, scrut, expr)?
             }
             T::Bind { name, .. } if name.is_type => {
-                return Err((span, "type binding in an inline match pattern"));
+                return Err((span, "type binding in an inline match pattern").into());
             }
             T::Bind { body, .. } if self.implicit => {
                 let (&T::Typed { tpt, .. }, Some(s)) = (self.i.tpd.tree(body), self.i.tpd.sym(pat)) else {
-                    return Err((span, "summonFrom pattern"));
+                    return Err((span, "summonFrom pattern").into());
                 };
                 let binds = self.type_binds(tpt);
                 if binds.is_empty() && self.binds_type(body) {
-                    return Err((span, "type binding in a summonFrom pattern"));
+                    return Err((span, "type binding in a summonFrom pattern").into());
                 }
                 let (tpe, at) = (self.i.tpd.tpe(tpt), self.i.tpd.span(tpt).start_pos());
                 let evidence = match binds.is_empty() {
@@ -198,7 +198,7 @@ impl Reducer<'_, '_> {
 
     /// A reference to the term `t` refers to, at `at` (dotty's `ref`).
     fn reference(&mut self, t: TypeId, at: Span) -> Result<TNodeId, Unsupported> {
-        self.i.singleton(t, at).ok_or((at, "inline match on a scrutinee without a path"))
+        self.i.singleton(t, at).ok_or((at, "inline match on a scrutinee without a path").into())
     }
 
     /// `t` widened through references to terms, not to modules and enum cases (dotty's

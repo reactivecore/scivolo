@@ -60,7 +60,7 @@ impl<'i, 'a> Expansion<'i, 'a> {
     }
 
     pub fn err(&self, what: &'static str) -> Unsupported {
-        (self.i.tpd.span(self.call), what)
+        (self.i.tpd.span(self.call), what).into()
     }
 
     /// The bindings and the expansion of the call of the inline method defined by `def`.

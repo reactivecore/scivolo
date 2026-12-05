@@ -26,10 +26,10 @@ impl Inlining<'_> {
         let span = self.tpd.span(fun);
         let info = self.u.widen(self.tpd.tpe(fun));
         let Some((params, result)) = self.u.method(info).map(|m| (m.params.to_vec(), m.result)) else {
-            return Err((span, "inline extractor that is not a method"));
+            return Err((span, "inline extractor that is not a method").into());
         };
         let [(param_name, param_type)] = params[..] else {
-            return Err((span, "inline extractor of several parameters"));
+            return Err((span, "inline extractor of several parameters").into());
         };
         let object = self.u.defn().object;
         let cls =
@@ -53,7 +53,7 @@ impl Inlining<'_> {
             result = m.result;
         }
         if matches!(self.u.ty(result), Type::Method { .. } | Type::Poly { .. }) {
-            return Err((span, "inline extractor with more parameters"));
+            return Err((span, "inline extractor with more parameters").into());
         }
         let (mut call, mut call_type, mut params) = (fun, info, Vec::new());
         let at = Span::at(span.end());

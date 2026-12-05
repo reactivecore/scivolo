@@ -343,7 +343,7 @@ use tasty::{Kind, SymbolId, Universe};
 
 pub use const_ops::{fold_binop, fold_unop};
 pub use features::source_versions;
-pub use implicits::AMBIGUOUS;
+pub use implicits::{AMBIGUOUS, NOT_FOUND};
 pub use inline_accessors::RETAINED_BODY;
 pub use protos::Pt;
 pub use refusal::Refusal;

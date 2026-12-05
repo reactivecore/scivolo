@@ -37,7 +37,7 @@ impl Inlining<'_> {
         let expr = self.retype(expr, args, owner)?;
         let stable = self.tpd.get(expr).tpe.is_some_and(|t| is_stable_path(self.u, t));
         if !stable {
-            return Err((self.tpd.span(imp), "inline import of a path that is not stable"));
+            return Err((self.tpd.span(imp), "inline import of a path that is not stable").into());
         }
         self.tpd.get_mut(imp).tree = T::Import { expr, selectors, export };
         self.scopes.push(Scope::Import(imp));

@@ -73,6 +73,7 @@ mod type_checks;
 mod type_eval;
 mod typed_copier;
 mod unapply_fun;
+mod unsupported;
 mod unused;
 
 pub use erased::is_erased_value;
@@ -88,6 +89,7 @@ pub use quote_match::bound_types;
 pub use quote_matcher::quote_match;
 pub use reflect::Reflect;
 pub use type_checks::{CodeError, ErrorKind, code_errors};
+pub use unsupported::Unsupported;
 
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tpd};
@@ -95,9 +97,6 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use syntax::ast::Span;
 use syntax::names::{FreshNames, Names};
 use tasty::{SymbolId, Universe};
-
-/// Where and why a unit's inlining is outside the subset.
-pub type Unsupported = (Span, &'static str);
 
 pub struct Inlining<'a> {
     pub u: &'a mut Universe,

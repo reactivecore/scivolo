@@ -99,7 +99,7 @@ impl Inlining<'_> {
                     return self.block(&[cond], selected, span);
                 }
                 if inline {
-                    return Err((span, "inline if whose condition is not a constant value"));
+                    return Err((span, "inline if whose condition is not a constant value").into());
                 }
                 let (thenp, elsep) = (self.retype(thenp, args, owner)?, self.retype(elsep, args, owner)?);
                 let tpe = self.u.lub(self.tpd.tpe(thenp), self.tpd.tpe(elsep));
@@ -180,7 +180,7 @@ impl Inlining<'_> {
                 self.tpd.get_mut(t).tree = T::Return { expr, from };
                 Ok(t)
             }
-            _ => Err((span, "inline body with a label")),
+            _ => Err((span, "inline body with a label").into()),
         }
     }
 

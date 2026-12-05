@@ -60,7 +60,7 @@ impl Inlining<'_> {
                 let constant = matches!(self.u.ty(info), Type::Constant(..) | Type::Str(_));
                 if !constant || rhs.is_some_and(|r| !self.pure().is_pure_expr(r)) {
                     let span = self.tpd.span(t);
-                    return Err((span, "inline value of a type that is not constant or impure"));
+                    return Err((span, "inline value of a type that is not constant or impure").into());
                 }
                 Ok(t)
             }

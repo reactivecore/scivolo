@@ -61,8 +61,8 @@ impl Typer<'_> {
                 }
                 Some(inlined)
             }
-            Err((span, what)) => {
-                self.unsupported_at(span, what);
+            Err(e) => {
+                self.unsupported_at(e.at, e.refusal.text);
                 None
             }
         }
@@ -77,12 +77,12 @@ impl Typer<'_> {
     ) -> Result<TNodeId, Unsupported> {
         let span = self.tpd.span(call);
         if matches!(self.u.symbol(meth).name.as_str(), nme::UNAPPLY | nme::UNAPPLY_SEQ) {
-            return Err((span, "transparent inline extractor"));
+            return Err((span, "transparent inline extractor").into());
         }
         if let Pt::Type(p) = pt {
             let (tpe, approx) = (self.tpd.tpe(call), self.types().wild_approx(p));
             if !self.is_fully_defined(approx) && self.has_compiletime_op(tpe) {
-                return Err((span, "compile-time operation type"));
+                return Err((span, "compile-time operation type").into());
             }
             let mark = self.constraint.mark();
             if !self.conforms(tpe, approx) {

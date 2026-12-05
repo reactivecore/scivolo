@@ -6,6 +6,7 @@
 
 use super::{Inlining, Unsupported};
 use crate::tpd::{TNodeId, Tree as T};
+use crate::typer::NOT_FOUND;
 use tasty::{Binder, Type, TypeId};
 
 impl Inlining<'_> {
@@ -26,12 +27,14 @@ impl Inlining<'_> {
             if (0..n).any(|i| self.refers_to(self.u.params_of(params)[i].1, binder))
                 || self.refers_to(result, binder)
             {
-                return Err((span, "implicit arguments of a dependent method type in a macro expansion"));
+                return Err(
+                    (span, "implicit arguments of a dependent method type in a macro expansion").into()
+                );
             }
             let mut args = Vec::new();
             for i in 0..n {
                 let p = self.u.params_of(params)[i].1;
-                args.push(self.summon(p, span)?.ok_or((span, "no implicit argument"))?);
+                args.push(self.summon(p, span)?.ok_or((span, NOT_FOUND))?);
             }
             let args = self.tpd.list(&args);
             t = self.tpd.node(T::Apply { fun: t, args }, span, Some(result), None);
