@@ -1,5 +1,8 @@
 //! `scivolo FILE` with scripts that run and scripts that are refused.
 
+mod run_limit;
+
+use run_limit::RUN_TIMEOUT_SECS;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -62,7 +65,7 @@ fn scivolo_with(dir: &Path, options: &[&str], file: &str, args: &[&str]) -> Run 
         .args(options.iter().flat_map(|&o| ["-O", o]))
         .env("SCIVOLO_LIBS", root.join("ref/libs"))
         .env("SCIVOLO_CACHE", &cache)
-        .env("SCIVOLO_TIMEOUT", "60")
+        .env("SCIVOLO_TIMEOUT", RUN_TIMEOUT_SECS)
         .arg(dir.join(file))
         .args(args)
         .output()
