@@ -5,6 +5,9 @@ import scala.quoted.*
 trait Showing[T]:
   def show: String
 
+object Showing:
+  def of[T](text: String): Showing[T] = new Showing[T] { def show = text }
+
 trait Label[T]:
   def label: String
 
@@ -40,7 +43,8 @@ object Parking:
     System.gc()
     val garbage = List.fill(20000)(Array.fill(4)(-1))
     val l = Expr.summon[Label[T]].getOrElse(quotes.reflect.report.errorAndAbort("no Label"))
-    '{ new Showing[T] { def show = $l.label + ${ Expr(garbage.size.toString) } } }
+    val size = Expr(garbage.size.toString)
+    '{ Showing.of[T]($l.label + $size) }
 
   inline def diverges: Boolean = ${ divergesImpl }
 
