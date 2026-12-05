@@ -43,7 +43,8 @@ def transcript(file: String): String =
 
 @main def oracle(args: String*): Unit =
   val write = args.contains("--write")
+  val stdout = PrintStream(java.io.FileOutputStream(java.io.FileDescriptor.out), true, UTF_8)
   for file <- args.filter(_ != "--write") do
     val answered = transcript(file)
     if write then Files.writeString(Path.of(file), answered.stripSuffix("\n"), UTF_8)
-    else print(s"== $file\n$answered")
+    else stdout.print(s"== $file\n$answered")
