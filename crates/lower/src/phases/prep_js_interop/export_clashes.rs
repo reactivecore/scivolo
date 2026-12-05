@@ -6,11 +6,8 @@
 
 use crate::Lower;
 use syntax::ast::Span;
-use syntax::diag::{Message, MessageId};
+use syntax::diag::{ErrorMessageId, Message, MessageId};
 use tasty::{Erased, SymbolId, Type};
-
-/// dotty's code of `DoubleDefinition`.
-const DOUBLE_DEFINITION: u16 = 120;
 
 /// An exporter of a class and where its export is written.
 pub struct Exporter {
@@ -37,7 +34,7 @@ pub fn report_clash(l: &mut Lower, earlier: &Exporter, later: &Exporter) {
         line(l, earlier.span),
         erased_info(l, earlier.sym),
     );
-    let id = MessageId { code: DOUBLE_DEFINITION, kind: "Naming", explained: true };
+    let id = MessageId { code: ErrorMessageId::DoubleDefinition, kind: "Naming", explained: true };
     l.report_error(earlier.span, Message { text, id: Some(id) });
 }
 

@@ -9,7 +9,7 @@ use crate::typer::Typer;
 use names::nme;
 use syntax::ast::flags::{self as f, FlagSet};
 use syntax::ast::{Attrs, NodeId};
-use syntax::diag::Message;
+use syntax::diag::{ErrorMessageId, Message};
 use tasty::{Kind, SymbolId};
 
 impl Typer<'_> {
@@ -37,7 +37,7 @@ impl Typer<'_> {
         let shown = name.strip_suffix('$').unwrap_or(name);
         let start = span.point();
         let msg = Message::syntax(
-            230,
+            ErrorMessageId::IllegalIdentifier,
             format!(
                 "The identifier `{shown}` should not contain `$`, which is reserved for internal compiler use."
             ),
@@ -69,7 +69,10 @@ impl Typer<'_> {
             return;
         }
         let kind = if kind == Kind::Class && !module_class { "class" } else { "object" };
-        let msg = Message::syntax(149, format!("illegal redefinition of standard {kind} {name}"));
+        let msg = Message::syntax(
+            ErrorMessageId::IllegalRedefinitionOfStandardKind,
+            format!("illegal redefinition of standard {kind} {name}"),
+        );
         let start = span.point();
         self.diags.error_at(start, start + name.len() as u32, start, msg);
     }

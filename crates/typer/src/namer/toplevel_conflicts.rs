@@ -8,18 +8,12 @@ use crate::typer::Typer;
 use names::nme;
 use syntax::ast::flags as f;
 use syntax::ast::{NodeId, Span, Tree};
-use syntax::diag::{Message, MessageId};
+use syntax::diag::{ErrorMessageId, Message, MessageId};
 use tasty::{Kind, SymbolId};
 
 /// dotty's `NoConstructorProxyNeededFlags`.
 const NO_CONSTRUCTOR_PROXY: f::FlagSet =
     f::ABSTRACT.or(f::TRAIT).or(f::CASE).or(f::SYNTHETIC).or(f::INVISIBLE);
-
-/// dotty's `AlreadyDefinedID`.
-const ALREADY_DEFINED: u16 = 161;
-
-/// dotty's `PkgDuplicateSymbolID`.
-const PKG_DUPLICATE_SYMBOL: u16 = 33;
 
 impl Typer<'_> {
     /// Determines the name a definition or export forwarder at `span` of `name` and `kind` in
@@ -98,7 +92,8 @@ impl Typer<'_> {
             if let Some(existing) = decls.into_iter().find(|&d| self.u.is_type_symbol(d)) {
                 let shown = self.syms.described(self.u, existing);
                 let text = format!("Trying to define package with same name as {shown}");
-                let id = MessageId { code: PKG_DUPLICATE_SYMBOL, kind: "Naming", explained: false };
+                let id =
+                    MessageId { code: ErrorMessageId::PkgDuplicateSymbol, kind: "Naming", explained: false };
                 self.error_at(self.ast.span(part), Message { text, id: Some(id) });
             }
             return;
@@ -180,7 +175,10 @@ impl Typer<'_> {
 
 /// Dotty's `AlreadyDefined` with its text, `text`.
 pub fn already_defined_message(text: String) -> Message {
-    Message { text, id: Some(MessageId { code: ALREADY_DEFINED, kind: "Naming", explained: false }) }
+    Message {
+        text,
+        id: Some(MessageId { code: ErrorMessageId::AlreadyDefined, kind: "Naming", explained: false }),
+    }
 }
 
 /// dotty's note on a conflict with a method.

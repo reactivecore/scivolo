@@ -35,7 +35,7 @@ pub fn lines(source: &SourceFile, d: &Diagnostic, width: usize) -> Vec<String> {
 fn title(d: &Diagnostic, width: usize) -> String {
     let level = if d.level == Level::Error { "Error" } else { "Warning" };
     let title = match d.id {
-        Some(id) => format!("[E{:03}] {} {level}:", id.code, id.kind),
+        Some(id) => format!("[{}] {} {level}:", id.code, id.kind),
         None => format!("{level}:"),
     };
     format!("-- {title} {}", "-".repeat(width.saturating_sub(title.chars().count() + 4)))

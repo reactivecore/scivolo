@@ -6,7 +6,7 @@ use crate::ast::constant::Constant;
 use crate::ast::from_digits;
 use crate::ast::tree::NumberKind;
 use crate::ast::{NodeId, Tree};
-use crate::diag::Message;
+use crate::diag::{ErrorMessageId, Message};
 use crate::source::Offset;
 use crate::token::Token;
 use crate::token::sets::NUMERIC_LIT_TOKENS;
@@ -57,7 +57,7 @@ impl Parser<'_> {
         let negated = start < self.offset();
         if !in_type_or_singleton {
             if negated && start < self.offset() - 1 {
-                self.warning(Message::syntax(28, "Illegal literal"), start);
+                self.warning(Message::syntax(ErrorMessageId::IllegalLiteral, "Illegal literal"), start);
             }
             let kind = match token {
                 Token::IntLit => Some(NumberKind::Whole(self.s.cur.base)),
@@ -84,7 +84,10 @@ impl Parser<'_> {
             Token::False => Ok(Constant::Boolean(false)),
             Token::Null => Ok(Constant::Null),
             _ => {
-                self.syntax_error_or_incomplete(Message::syntax(28, "Illegal literal"), self.offset());
+                self.syntax_error_or_incomplete(
+                    Message::syntax(ErrorMessageId::IllegalLiteral, "Illegal literal"),
+                    self.offset(),
+                );
                 Ok(Constant::Null)
             }
         };

@@ -9,11 +9,8 @@
 use super::Typer;
 use names::nme;
 use syntax::ast::Span;
-use syntax::diag::{Message, MessageId};
+use syntax::diag::{ErrorMessageId, Message, MessageId};
 use tasty::SymbolId;
-
-/// dotty's `ClassAndCompanionNameClashID`.
-const CLASS_AND_COMPANION_NAME_CLASH: u16 = 96;
 
 impl Typer<'_> {
     /// Reports dotty's `ClassAndCompanionNameClash` at `span` for member class or object `cls` of
@@ -35,7 +32,11 @@ impl Typer<'_> {
                 "Name clash: both {} and its companion object defines {name}",
                 self.syms.described(self.u, owner)
             );
-            let id = MessageId { code: CLASS_AND_COMPANION_NAME_CLASH, kind: "Naming", explained: true };
+            let id = MessageId {
+                code: ErrorMessageId::ClassAndCompanionNameClash,
+                kind: "Naming",
+                explained: true,
+            };
             self.error_at(span, Message { text, id: Some(id) });
         }
     }

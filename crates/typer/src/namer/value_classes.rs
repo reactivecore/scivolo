@@ -10,6 +10,7 @@ use crate::typer::Typer;
 use names::nme;
 use syntax::ast::flags::{self as f, FlagSet};
 use syntax::ast::{NodeId, Span, Tree};
+use syntax::diag::ErrorMessageId::{self, *};
 use syntax::diag::{Message, MessageId};
 use tasty::{Kind, SymbolId};
 
@@ -25,7 +26,7 @@ const PRIMITIVES: [&str; 9] = [
     "scala.Unit",
 ];
 
-fn syntax_msg(code: u16, explained: bool, text: impl Into<String>) -> Message {
+fn syntax_msg(code: ErrorMessageId, explained: bool, text: impl Into<String>) -> Message {
     Message { text: text.into(), id: Some(MessageId { code, kind: "Syntax", explained }) }
 }
 
@@ -64,19 +65,35 @@ impl Typer<'_> {
         let flags = self.dotty_flags(cls);
         let shown = self.shown_class(cls);
         if flags.is(f::TRAIT) || flags.is(f::MODULE) {
-            self.error_at(span, syntax_msg(68, true, format!("{shown} cannot extend AnyVal")));
+            self.error_at(
+                span,
+                syntax_msg(CannotExtendAnyVal, true, format!("{shown} cannot extend AnyVal")),
+            );
         }
         if flags.is(f::ENUM) {
-            self.error_at(span, syntax_msg(206, false, format!("{shown} may not be a value class")));
+            self.error_at(
+                span,
+                syntax_msg(EnumMayNotBeValueClasses, false, format!("{shown} may not be a value class")),
+            );
         }
         if flags.is(f::ABSTRACT) {
-            self.error_at(span, syntax_msg(74, false, "Value classes may not be abstract"));
+            self.error_at(
+                span,
+                syntax_msg(ValueClassesMayNotBeAbstract, false, "Value classes may not be abstract"),
+            );
         }
         let owner = self.u.symbol(cls).owner;
         if !owner.is_some_and(|o| self.u.is_static_owner(o)) {
             let local = owner.is_some_and(|o| self.u.symbol(o).kind.is_term());
             let what = if local { "local class" } else { "member of another class" };
-            self.error_at(span, syntax_msg(75, false, format!("Value classes may not be a {what}")));
+            self.error_at(
+                span,
+                syntax_msg(
+                    ValueClassesMayNotBeContainted,
+                    false,
+                    format!("Value classes may not be a {what}"),
+                ),
+            );
         }
         self.check_parent_is_not_any_val_alias(span, parents);
         let params = self.value_class_params(cls);
@@ -87,14 +104,17 @@ impl Typer<'_> {
         });
         if wrapped.is_some_and(|c| self.is_derived_value_class(c)) {
             let msg = "A value class may not wrap another user-defined value class";
-            self.error_at(span, syntax_msg(76, false, msg));
+            self.error_at(span, syntax_msg(ValueClassesMayNotWrapAnotherValueClass, false, msg));
         } else if let Some((&param, rest)) = params.split_first() {
             self.check_value_class_param(param, rest, stats, span);
             if self.u.underlying(cls) != Some(param) {
                 self.unsupported_at(span, "value class the erasure does not unwrap");
             }
         } else {
-            self.error_at(span, syntax_msg(78, false, "Value class needs one val parameter"));
+            self.error_at(
+                span,
+                syntax_msg(ValueClassNeedsExactlyOneValParam, false, "Value class needs one val parameter"),
+            );
         }
         for &s in stats {
             self.check_value_class_member(s);
@@ -137,12 +157,15 @@ impl Typer<'_> {
             self.error_at(span, "value classes are not allowed for context function types");
         }
         if flags.is(f::MUTABLE) {
-            self.error_at(span, syntax_msg(77, true, "A value class parameter may not be a var"));
+            self.error_at(
+                span,
+                syntax_msg(ValueClassParameterMayNotBeAVar, true, "A value class parameter may not be a var"),
+            );
         }
         if self.u.by_name(info).is_some() {
             let name = self.u.symbol(param).name.clone();
             let msg = format!("Value class parameter `{name}` may not be call-by-name");
-            self.error_at(span, syntax_msg(126, false, msg));
+            self.error_at(span, syntax_msg(ValueClassParameterMayNotBeCallByName, false, msg));
         }
         if flags.is(f::ERASED) {
             self.error_at(span, "value class first parameter cannot be `erased`");
@@ -162,21 +185,26 @@ impl Typer<'_> {
         let flags = sym.map_or(f::EMPTY, |s| self.dotty_flags(s));
         let (code, text) = match *self.ast.tree(stat) {
             Tree::TypeDef { rhs, .. } if matches!(self.ast.tree(rhs), Tree::Template { .. }) => {
-                (70, "Value classes may not define an inner class")
+                (ValueClassesMayNotDefineInner, "Value classes may not define an inner class")
             }
-            Tree::ValDef { .. } if !flags.is(f::PARAM_ACCESSOR) => {
-                (71, "Value classes may not define non-parameter field")
-            }
-            Tree::DefDef { name, .. } if self.text(name.name) == nme::CONSTRUCTOR => {
-                (72, "Value classes may not define a secondary constructor")
-            }
+            Tree::ValDef { .. } if !flags.is(f::PARAM_ACCESSOR) => (
+                ValueClassesMayNotDefineNonParameterField,
+                "Value classes may not define non-parameter field",
+            ),
+            Tree::DefDef { name, .. } if self.text(name.name) == nme::CONSTRUCTOR => (
+                ValueClassesMayNotDefineASecondaryConstructor,
+                "Value classes may not define a secondary constructor",
+            ),
             Tree::ValDef { .. }
             | Tree::DefDef { .. }
             | Tree::TypeDef { .. }
             | Tree::Import { .. }
             | Tree::Export { .. }
             | Tree::Empty => return,
-            _ => (73, "Value classes may not contain initialization statements"),
+            _ => (
+                ValueClassesMayNotContainInitalization,
+                "Value classes may not contain initialization statements",
+            ),
         };
         let span = self.ast.span(stat);
         self.error_at(span, syntax_msg(code, false, text));
@@ -200,7 +228,7 @@ impl Typer<'_> {
         if any_val.is_some() && self.u.class_symbol(tpe) == any_val {
             let name = self.u.symbol(alias).name.clone();
             let msg = format!("A value class cannot extend a type alias (type {name}) of AnyVal");
-            self.error_at(span, syntax_msg(210, false, msg));
+            self.error_at(span, syntax_msg(ValueClassCannotExtendAliasOfAnyVal, false, msg));
         }
     }
 

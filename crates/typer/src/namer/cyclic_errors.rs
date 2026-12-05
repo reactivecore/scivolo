@@ -8,20 +8,11 @@
 use crate::tpd::{TNodeId, Tree as T};
 use crate::typer::{Typer, errors};
 use syntax::ast::{NodeId, Span, Tree};
-use syntax::diag::{Message, MessageId};
+use syntax::diag::{ErrorMessageId, Message, MessageId};
 use tasty::{Kind, SymbolId, Type, TypeId};
 
 /// How many aliases `complete_lower_bound` follows.
 const MAX_ALIASES: usize = 32;
-
-/// Dotty's `CyclicReferenceInvolvingID`.
-const CYCLIC_REFERENCE_INVOLVING: u16 = 46;
-
-/// Dotty's `TypeMismatchID`.
-const TYPE_MISMATCH: u16 = 7;
-
-/// Dotty's `IllegalCyclicTypeReferenceID`.
-const ILLEGAL_CYCLIC_TYPE_REFERENCE: u16 = 140;
 
 /// The end of a cyclic reference error without `-explain-cyclic` (dotty's `CyclicMsg.context`).
 const EXPLAIN_CYCLIC: &str = "\n\n Run with -explain-cyclic for more details.";
@@ -31,7 +22,8 @@ impl Typer<'_> {
     /// being computed (dotty's `CyclicReferenceInvolving`).
     pub fn report_cyclic_reference(&mut self, span: Span, denot: &str) {
         let text = format!("Cyclic reference involving {denot}{EXPLAIN_CYCLIC}");
-        let id = MessageId { code: CYCLIC_REFERENCE_INVOLVING, kind: "Cyclic", explained: true };
+        let id =
+            MessageId { code: ErrorMessageId::CyclicReferenceInvolving, kind: "Cyclic", explained: true };
         self.error_at(span, Message { text, id: Some(id) });
     }
 
@@ -43,7 +35,8 @@ impl Typer<'_> {
             "illegal cyclic type reference: {place} {part} of type {name} refers back to the type itself\
              {EXPLAIN_CYCLIC}"
         );
-        let id = MessageId { code: ILLEGAL_CYCLIC_TYPE_REFERENCE, kind: "Cyclic", explained: false };
+        let id =
+            MessageId { code: ErrorMessageId::IllegalCyclicTypeReference, kind: "Cyclic", explained: false };
         self.error_at(self.ast.span(tree).focus(), Message { text, id: Some(id) });
     }
 
@@ -140,7 +133,7 @@ impl Typer<'_> {
     /// of tree `id`.
     fn reported_cycle_at(&self, id: NodeId) -> bool {
         let start = self.ast.span(id).start();
-        let codes = [TYPE_MISMATCH, CYCLIC_REFERENCE_INVOLVING];
+        let codes = [ErrorMessageId::TypeMismatch, ErrorMessageId::CyclicReferenceInvolving];
         self.diags.items.iter().any(|d| d.start == start && d.id.is_some_and(|i| codes.contains(&i.code)))
     }
 

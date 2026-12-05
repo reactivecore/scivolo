@@ -7,7 +7,7 @@
 use crate::Lower;
 use crate::phases::walk::children;
 use syntax::ast::Span;
-use syntax::diag::{Message, MessageId};
+use syntax::diag::{ErrorMessageId, Message, MessageId};
 use tasty::{SymbolId, Type};
 use typer::tpd::{TNodeId, Tree};
 
@@ -21,8 +21,6 @@ const CONSTRUCTOR_OF: &str = "constructorOf";
 const MATERIALIZE: &str = "materialize";
 /// The runtime method wrapping a JS constructor in a `js.ConstructorTag`.
 const NEW_CONSTRUCTOR_TAG: &str = "newConstructorTag";
-/// dotty's error id `NotClassTypeID`.
-const NOT_CLASS_TYPE: u16 = 170;
 /// The message kind of `NotClassType`, a `TypeMsg`.
 const TYPE_KIND: &str = "Type";
 
@@ -93,7 +91,7 @@ fn check_class(l: &mut Lower, targ: TNodeId) {
     let shown = l.u.show_user(tpe);
     let message = match class {
         None => {
-            let id = MessageId { code: NOT_CLASS_TYPE, kind: TYPE_KIND, explained: true };
+            let id = MessageId { code: ErrorMessageId::NotClassType, kind: TYPE_KIND, explained: true };
             Message { text: format!("{shown} is not a class type"), id: Some(id) }
         }
         Some(c) if l.u.is_trait(c) => format!("non-trait class type required but {shown} found").into(),

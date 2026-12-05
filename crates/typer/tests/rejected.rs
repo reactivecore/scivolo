@@ -1201,7 +1201,7 @@ fn cyclic_errors_are_at_a_point() {
         };
         let first = d.unique()[0];
         let point = text.find(at).expect("the point") as u32;
-        assert_eq!(first.id.map(|id| id.code), Some(code), "{text}");
+        assert_eq!(first.id.map(|id| id.code.number()), Some(code), "{text}");
         assert_eq!((first.start, first.end, first.offset), (point, point, Some(point)), "{text}");
     }
 }
@@ -1835,7 +1835,7 @@ fn overrides_of_final_members_are_e164_errors_at_the_member() {
         return;
     };
     let first = d.unique()[0];
-    assert_eq!(first.id.map(|id| id.code), Some(164));
+    assert_eq!(first.id.map(|id| id.code.number()), Some(164));
     assert_eq!(first.offset, Some(wait.find("wait").expect("the name") as u32));
     let base = "class B:\n  final def f: Int = 1\n  def g: Int = 2\n";
     check(
@@ -1860,7 +1860,7 @@ fn inherited_pairs_a_parent_does_not_check_are_e164_errors() {
         assert!(universe().is_none(), "no errors for {conflicting}");
         return;
     };
-    assert_eq!(d.unique()[0].id.map(|id| id.code), Some(164));
+    assert_eq!(d.unique()[0].id.map(|id| id.code.number()), Some(164));
     let incompatible = "import java.util.Comparator\ntrait T1[T] { def foo(arg: Comparator[T]): String }\n\
         trait T2[T] extends T1[T] { def foo(arg: Comparator[String]): Int = 0 }\nclass C extends T2[String]\n";
     let accidental = "trait T[X]:\n  def foo(x: X): X\nabstract class A[X] extends T[X]:\n  def foo(x: X): X = x\n  \
@@ -1982,7 +1982,7 @@ fn classes_extending_java_enum_by_hand_are_e157_errors_at_the_name() {
         return;
     };
     let first = d.unique()[0];
-    assert_eq!(first.id.map(|id| id.code), Some(157));
+    assert_eq!(first.id.map(|id| id.code.number()), Some(157));
     assert_eq!(first.offset, Some(class.find('E').expect("the name") as u32));
     check(
         &[
@@ -2283,7 +2283,7 @@ fn bounds_and_wildcard_errors_are_at_dottys_positions() {
         };
         let first = d.unique()[0];
         let point = text.find(at).expect("the point") as u32;
-        assert_eq!(first.id.map(|id| id.code), Some(code), "{text}");
+        assert_eq!(first.id.map(|id| id.code.number()), Some(code), "{text}");
         assert_eq!((first.start, first.end, first.offset), (point, point, Some(point)), "{text}");
     }
     let spans = [
@@ -2297,7 +2297,7 @@ fn bounds_and_wildcard_errors_are_at_dottys_positions() {
         };
         let first = d.unique()[0];
         let start = text.rfind(at).expect("the tree") as u32;
-        assert_eq!(first.id.map(|id| id.code), Some(code), "{text}");
+        assert_eq!(first.id.map(|id| id.code.number()), Some(code), "{text}");
         assert_eq!((first.start, first.end), (start, start + at.len() as u32), "{text}");
     }
 }
@@ -2310,7 +2310,7 @@ fn classes_not_conforming_to_a_parent_self_type_are_e058_errors_at_the_name() {
         return;
     };
     let first = d.unique()[0];
-    assert_eq!(first.id.map(|id| id.code), Some(58));
+    assert_eq!(first.id.map(|id| id.code.number()), Some(58));
     assert_eq!(first.offset, Some(text.find("COv").expect("the name") as u32));
     let error = "illegal inheritance: self type COv of class COv does not conform to self type Ov{type T = Seq[Int]}\nof parent trait UOv";
     check(&[(text, error)], &[&text.replace("Seq[Int] }", "Lst }")]);
@@ -2328,7 +2328,7 @@ fn forward_references_over_a_value_are_e039_errors_naming_the_lines() {
         return;
     };
     let first = d.unique()[0];
-    assert_eq!(first.id.map(|id| id.code), Some(39));
+    assert_eq!(first.id.map(|id| id.code.number()), Some(39));
     assert_eq!(first.offset, Some(text.find("x\n").expect("the reference") as u32));
     let error = "forward reference to x (defined on line 4) extends over the definition of y (on line 3)";
     assert_eq!(outcome(text), Err(error.to_owned()));
@@ -2395,7 +2395,7 @@ fn givens_of_the_block_of_an_import_are_not_searched_for_its_path() {
         return;
     };
     let first = d.unique()[0];
-    assert_eq!(first.id.map(|id| id.code), Some(172));
+    assert_eq!(first.id.map(|id| id.code.number()), Some(172));
     assert_eq!(first.offset, Some(text.find(".*").expect("the path's end") as u32));
     check(
         &[],
@@ -2416,7 +2416,7 @@ fn aliases_cyclic_through_objects_are_e140_errors_at_the_name() {
         return;
     };
     let first = d.unique()[0];
-    assert_eq!(first.id.map(|id| id.code), Some(140));
+    assert_eq!(first.id.map(|id| id.code.number()), Some(140));
     assert_eq!(first.offset, Some(text.find("T =").expect("the name") as u32));
 }
 
@@ -2617,7 +2617,7 @@ fn closures_against_a_function_type_refined_by_another_member_are_e007_errors_on
         return;
     };
     let [first] = d.unique()[..] else { panic!("one error for {text}") };
-    assert_eq!(first.id.map(|id| id.code), Some(7));
+    assert_eq!(first.id.map(|id| id.code.number()), Some(7));
     assert_eq!(first.offset, Some(text.find("42").expect("the body") as u32));
     assert_eq!(outcome(text), Err("Found:    (42 : Int)\nRequired: R".to_owned()));
     let nothing = text.replace("42", "???");
@@ -3339,7 +3339,7 @@ fn error_lines(text: &str) -> Option<Vec<(usize, u16)>> {
     };
     let errors = diags.items.iter().filter(|d| d.level == syntax::diag::Level::Error);
     let line = |d: &syntax::diag::Diagnostic| text[..d.start as usize].matches('\n').count() + 1;
-    Some(errors.map(|d| (line(d), d.id.map_or(0, |id| id.code))).collect())
+    Some(errors.map(|d| (line(d), d.id.map_or(0, |id| id.code.number()))).collect())
 }
 
 /// Cases whose type test no value of the selector's type can pass are E030 errors, at the line
@@ -3682,7 +3682,7 @@ fn warnings(text: &str) -> Option<Vec<(usize, u16, String)>> {
     let Ok(typed) = typed_unit(text, Units::errors_first())? else { panic!("{text} not typed") };
     let line = |d: &syntax::diag::Diagnostic| text[..d.start as usize].matches('\n').count() + 1;
     let warnings = typed.diags.items.iter().filter(|d| d.level == syntax::diag::Level::Warning);
-    Some(warnings.map(|d| (line(d), d.id.map_or(0, |id| id.code), d.message.clone())).collect())
+    Some(warnings.map(|d| (line(d), d.id.map_or(0, |id| id.code.number()), d.message.clone())).collect())
 }
 
 /// Cases naming another object or enum case than a selector of its singleton type are E030

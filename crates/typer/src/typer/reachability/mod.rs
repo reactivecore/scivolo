@@ -10,14 +10,8 @@ use crate::defn::BOXED;
 use crate::tpd::{TNodeId, Tree as T};
 use projection::Projected;
 use syntax::ast::tree::MatchKind;
-use syntax::diag::{Diagnostic, Diagnostics, Level, Message, MessageId};
+use syntax::diag::{Diagnostic, Diagnostics, ErrorMessageId, Level, Message, MessageId};
 use tasty::{Type, TypeId};
-
-/// dotty's `MatchCaseUnreachableID`.
-const MATCH_CASE_UNREACHABLE: u16 = 30;
-
-/// dotty's `MatchCaseOnlyNullWarningID`.
-const MATCH_CASE_ONLY_NULL: u16 = 121;
 
 /// The primitive value classes whose values may equal one of another such class.
 const NUMERIC: [&str; 7] =
@@ -25,13 +19,18 @@ const NUMERIC: [&str; 7] =
 
 /// Builds dotty's `MatchCaseUnreachable` message.
 pub fn unreachable_case() -> Message {
-    let id = MessageId { code: MATCH_CASE_UNREACHABLE, kind: "Match case Unreachable", explained: true };
+    let id = MessageId {
+        code: ErrorMessageId::MatchCaseUnreachable,
+        kind: "Match case Unreachable",
+        explained: true,
+    };
     Message { text: "Unreachable case".into(), id: Some(id) }
 }
 
 /// Builds dotty's `MatchCaseOnlyNullWarning` message.
 fn only_null_case() -> Message {
-    let id = MessageId { code: MATCH_CASE_ONLY_NULL, kind: "Pattern Match", explained: false };
+    let id =
+        MessageId { code: ErrorMessageId::MatchCaseOnlyNullWarning, kind: "Pattern Match", explained: false };
     let text =
         "Unreachable case except for null (if this is intentional, consider writing case null => instead).";
     Message { text: text.into(), id: Some(id) }
