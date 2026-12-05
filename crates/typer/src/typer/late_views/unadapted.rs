@@ -71,19 +71,18 @@ impl Unadapted {
 impl Typer<'_> {
     /// Types `a`, positional argument `i` of `proto`, against its parameter type `formal` as
     /// `arg_against` does with `pre`, `a` typed before if any, and records how `a` fared; if `a`
-    /// is not typed yet, is taken by value, and `start_keeping_unadapted` keeps the arguments of
-    /// `proto`, records `a` typed before its adaptation unless that has a method type other than
-    /// one of a single empty parameter list.
+    /// is not typed yet and `start_keeping_unadapted` keeps the arguments of `proto`, records `a`
+    /// typed before its adaptation, also for a by-name parameter, unless that has a method type
+    /// other than one of a single empty parameter list.
     pub fn trial_arg_against(
         &mut self,
         (proto, i): (usize, usize),
-        by_name: bool,
         (a, pre): (NodeId, Option<TNodeId>),
         formal: TypeId,
         ctx: Ctx,
     ) -> TNodeId {
         let before = self.arg_reports();
-        let arg = self.unadapted_arg_against((proto, i), by_name, (a, pre), formal, ctx);
+        let arg = self.unadapted_arg_against((proto, i), (a, pre), formal, ctx);
         self.note_typed_arg((proto, a), before);
         arg
     }
@@ -92,12 +91,11 @@ impl Typer<'_> {
     fn unadapted_arg_against(
         &mut self,
         (proto, i): (usize, usize),
-        by_name: bool,
         (a, pre): (NodeId, Option<TNodeId>),
         formal: TypeId,
         ctx: Ctx,
     ) -> TNodeId {
-        if by_name || pre.is_some() {
+        if pre.is_some() {
             return self.arg_against(a, pre, formal, ctx);
         }
         let before = TyperMark::take(self);

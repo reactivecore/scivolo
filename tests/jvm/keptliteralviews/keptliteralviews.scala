@@ -10,6 +10,8 @@ class KA:
   def g[T](x: Long, t: T, y: Int): T = t
   def w(x: KW[Long], y: Int): Long = 0L
   def h(x: Long, y: Long, z: Long): Long = 0L
+  def b(x: => Long, y: Int): Long = 0L
+  def n(x: => Long, y: Int): Long = 0L
 
 class KB:
   def f(x: Any, y: String): Any = x
@@ -17,6 +19,8 @@ class KB:
   def g(x: Any, t: Any, y: String): String = x.getClass.getName
   def w(x: Any, y: String): String = x.asInstanceOf[KW[?]].x.getClass.getName
   def h(x: Any, y: Any, z: Any): String = s"${kshow(x)} ${kshow(y)} ${kshow(z)}"
+  def b(x: => Any, y: String): Any = x
+  def n(x: Any, y: String): String = kshow(x)
 
 object KA:
   implicit def toKB(a: KA): KB = KB()
@@ -47,3 +51,5 @@ def kside(i: Int): Unit = println(s"side $i")
   println(KA().f(KA().f(5, "s").getClass.getName, "t"))
   println(KA().h(KA().f(5, "s"), 7, 8))
   println(KA().h(1, KA().f(5, "s"), 8))
+  println(kshow(KA().b(5, "t")))
+  println(KA().n({ kside(8); 5 }, "u"))
