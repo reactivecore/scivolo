@@ -12,6 +12,7 @@ use jvmgen::{ClassBytes, javac, report};
 use lower::{FileRefusal, Isolated, Options, Refusal};
 use problems::fail;
 use std::path::PathBuf;
+use syntax::ast::Span;
 use syntax::diag::Diagnostics;
 use syntax::source::SourceFile;
 use tasty::Universe;
@@ -106,10 +107,13 @@ fn main() {
     let nowarn = config.warnings.nowarn;
     let copies = sources.iter().map(|s| SourceFile::new(s.name.clone(), s.text.clone())).collect();
     let mut runner = LazyVm::new((macro_cp, library.clone(), cp.clone()), copies, settings);
-    let mut generate: Generate = match (tasty_only, zinc_api) {
+    let generate: Generate = match (tasty_only, zinc_api) {
         (true, _) => jvmgen::tasty_only,
         (false, true) => jvmgen::unit_for_zinc,
         (false, false) => jvmgen::unit,
+    };
+    let mut generate = |l: &mut lower::Lower, root, pickles| {
+        lower::refusing_panics(Span::NONE, "this unit", || generate(l, root, pickles))
     };
     config.zinc = zinc_api;
     let earlier = out.with_extension(suspended::EARLIER_DIR);
