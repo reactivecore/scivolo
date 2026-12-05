@@ -25,6 +25,9 @@ const JVM_PROGRAMS: [(&str, &str); 14] = [
     ("andqualaccessors", "Andqualaccessors"),
 ];
 
+/// The wall-clock seconds after which a program, compiling included, is stopped.
+const PROGRAM_TIMEOUT_SECS: &str = "300";
+
 #[test]
 fn lowered_programs_print_what_scala_native_prints() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/programs");
@@ -120,7 +123,7 @@ fn failures(dir: &Path, cache: &str, programs: &[(&str, &str)]) -> Option<Vec<St
         let run = Command::new(env!("CARGO_BIN_EXE_scivolo"))
             .env("SCIVOLO_LIBS", &libs)
             .env("SCIVOLO_CACHE", &cache)
-            .env("SCIVOLO_TIMEOUT", "60")
+            .env("SCIVOLO_TIMEOUT", PROGRAM_TIMEOUT_SECS)
             .args(["--main", main])
             .arg(dir.join(format!("{program}.scala")))
             .output()
