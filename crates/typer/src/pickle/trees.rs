@@ -221,8 +221,7 @@ impl TreePickler<'_> {
     }
 
     fn has_type_tree(&self, t: TNodeId) -> bool {
-        matches!(self.tpd.tree(t), T::TypeTree { .. })
-            || self.tpd.children(t).into_iter().any(|c| self.has_type_tree(c))
+        self.tpd.exists(t, |t| matches!(self.tpd.tree(t), T::TypeTree { .. }))
     }
 
     /// A term hole: its index, type and arguments.

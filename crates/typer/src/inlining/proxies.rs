@@ -148,17 +148,18 @@ pub fn replace_param(
 impl Inlining<'_> {
     /// Whether `t` defines symbols.
     pub fn has_definitions(&self, t: TNodeId) -> bool {
-        matches!(
-            self.tpd.tree(t),
-            T::ValDef { .. } | T::DefDef { .. } | T::TypeDef { .. } | T::Bind { .. } | T::Closure { .. }
-        ) || self.tpd.children(t).into_iter().any(|c| self.has_definitions(c))
+        self.tpd.exists(t, |t| {
+            matches!(
+                self.tpd.tree(t),
+                T::ValDef { .. } | T::DefDef { .. } | T::TypeDef { .. } | T::Bind { .. } | T::Closure { .. }
+            )
+        })
     }
 
     /// Whether `t` defines a class (a synthesized anonymous mirror).
     pub fn defines_class(&self, t: TNodeId) -> bool {
-        let class = |i: &Self, s: Option<SymbolId>| s.is_some_and(|s| i.u.symbol(s).kind == Kind::Class);
-        matches!(self.tpd.tree(t), T::TypeDef { .. }) && class(self, self.tpd.sym(t))
-            || self.tpd.children(t).into_iter().any(|c| self.defines_class(c))
+        let class = |s: Option<SymbolId>| s.is_some_and(|s| self.u.symbol(s).kind == Kind::Class);
+        self.tpd.exists(t, |t| matches!(self.tpd.tree(t), T::TypeDef { .. }) && class(self.tpd.sym(t)))
     }
 
     /// `t` itself with the definitions owned by `old` given to `new` (dotty's `changeOwner`); the

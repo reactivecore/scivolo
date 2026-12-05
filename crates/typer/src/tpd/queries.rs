@@ -45,7 +45,7 @@ mod tests {
     fn unit() -> (Tpd, Vec<TNodeId>) {
         let name = TName { name: Names::default().intern("x"), is_type: false };
         let mut tpd = Tpd::default();
-        let mut ident = |tpd: &mut Tpd| tpd.node(Tree::Ident { name }, Span::NONE, None, None);
+        let ident =|tpd: &mut Tpd| tpd.node(Tree::Ident { name }, Span::NONE, None, None);
         let (c, e) = (ident(&mut tpd), ident(&mut tpd));
         let bindings = tpd.list(&[]);
         let a = tpd.node(Tree::Inlined { call: Some(c), bindings, expansion: e }, Span::NONE, None, None);

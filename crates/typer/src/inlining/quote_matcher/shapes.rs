@@ -19,7 +19,7 @@ impl Matcher<'_> {
     }
 
     pub fn has_hole(&self, t: TNodeId) -> bool {
-        self.tpd.fold(false, t, &mut |found, t| found || self.hole(t).is_some())
+        self.tpd.exists(t, |t| self.hole(t).is_some())
     }
 
     /// Whether `t` refers to member `name` of `scala.quoted.runtime.Patterns`.
