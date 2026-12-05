@@ -625,6 +625,16 @@ fn an_aborted_transparent_given_fails_its_candidate() {
     assert!(out.as_deref().is_none_or(|o| o == "fallback union\n"), "{out:?}");
 }
 
+/// Macros in the code of `typeChecks` whose type arguments are inferred, `describe(1)` and
+/// `elemOf(List(1))`, expand with those instantiated: `true`, as dotty's.
+#[test]
+fn a_macro_in_type_checked_code_sees_its_inferred_type_arguments() {
+    let code = "macrolib.Macros.describe(1).length + macrolib.Macros.elemOf(List(1)).length";
+    let expr = format!("scala.compiletime.testing.typeChecks(\"{code}\")");
+    let out = run_inlined("macros-jvm.jar", "checked-macro-targs", &expr);
+    assert!(out.as_deref().is_none_or(|o| o == "true\n"), "{out:?}");
+}
+
 /// `macrolib.Overridden.owners[RunC]` lists the owners of the members `RunC.run` overrides by
 /// `Symbol.allOverriddenSymbols`: `RunB,RunA`, as dotty's.
 #[test]

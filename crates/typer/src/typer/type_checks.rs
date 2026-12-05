@@ -87,10 +87,15 @@ impl Typer<'_> {
         }
         self.retract_checked_code_diags(mark);
         self.erasure_diags.items.truncate(erasure_mark);
-        match errors {
-            0 => Ok(typed),
-            _ => Err(listed),
+        if errors > 0 {
+            return Err(listed);
         }
+
+        if let Err(what) = self.zonk_subtree(typed) {
+            let span = self.ast.span(block);
+            self.unsupported_at(span, what);
+        }
+        Ok(typed)
     }
 
     /// The root of the code of `typeChecks` or of the unit with a tree from the start to the end of
