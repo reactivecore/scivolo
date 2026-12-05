@@ -1,0 +1,53 @@
+package macrolib
+
+import scala.quoted.*
+
+trait Showing[T]:
+  def show: String
+
+trait Label[T]:
+  def label: String
+
+trait Loop[T]
+
+object Loop:
+  given grow[T](using Loop[List[T]]): Loop[T] = new Loop[T] {}
+
+/** Macros that make implicit searches: many, nested, diverging, and failing after one. */
+object Parking:
+  inline def shows[T <: Tuple]: List[String] = ${ showsImpl[T] }
+
+  def showsImpl[T <: Tuple: Type](using Quotes): Expr[List[String]] =
+    def elems[X: Type]: List[Expr[String]] = Type.of[X] match
+      case '[h *: t] =>
+        val s = Expr.summon[Showing[h]].getOrElse(quotes.reflect.report.errorAndAbort("no Showing"))
+        '{ $s.show } :: elems[t]
+      case _ => Nil
+    Expr.ofList(elems[T])
+
+  /** The sum of 5000 arrays made before the searches of `shows[T]` and read after them. */
+  inline def keptSum[T <: Tuple]: Int = ${ keptSumImpl[T] }
+
+  def keptSumImpl[T <: Tuple: Type](using Quotes): Expr[Int] =
+    val kept = List.tabulate(5000)(i => Array(i))
+    showsImpl[T]
+    Expr(kept.map(_(0)).sum)
+
+  /** A `Showing[T]` of the `Label[T]` it searches, after a collection and new garbage. */
+  transparent inline given labelled[T]: Showing[T] = ${ labelledImpl[T] }
+
+  def labelledImpl[T: Type](using Quotes): Expr[Showing[T]] =
+    System.gc()
+    val garbage = List.fill(20000)(Array.fill(4)(-1))
+    val l = Expr.summon[Label[T]].getOrElse(quotes.reflect.report.errorAndAbort("no Label"))
+    '{ new Showing[T] { def show = $l.label + ${ Expr(garbage.size.toString) } } }
+
+  inline def diverges: Boolean = ${ divergesImpl }
+
+  def divergesImpl(using Quotes): Expr[Boolean] = Expr(Expr.summon[Loop[Int]].isDefined)
+
+  inline def failsAfter[T]: Int = ${ failsAfterImpl[T] }
+
+  def failsAfterImpl[T: Type](using Quotes): Expr[Int] =
+    Expr.summon[T]
+    throw IllegalStateException("after the search")

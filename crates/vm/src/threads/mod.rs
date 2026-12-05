@@ -47,6 +47,8 @@ pub struct Threads {
     /// Modules under construction: the constructing thread and the threads waiting for it.
     pub initializing: FxHashMap<nir::GlobalId, (ThreadId, Vec<ThreadId>)>,
     interrupts: Interrupts,
+    /// The main thread that parked itself, which ends its run for the caller.
+    parked: Option<ThreadId>,
 }
 
 struct GreenThread {
@@ -93,7 +95,29 @@ impl Vm {
         self.schedule(main)
     }
 
-    /// Runs threads until thread `main` ends, and returns its result.
+    /// Parks the running thread until `resume_threads`, its run returning to the caller; `false`
+    /// if it is not the main thread of a run of green threads.
+    pub fn park_main_thread(&mut self) -> bool {
+        if self.threads.yielder == 0 || self.threads.sched.current != self.threads.interrupts.main {
+            return false;
+        }
+        self.threads.sched.block_current(Wait::Macro, None);
+        self.threads.parked = Some(self.threads.sched.current);
+        self.suspend_thread()
+    }
+
+    /// Wakes main thread `main`, parked by `park_main_thread`, and runs threads until it ends or
+    /// parks again.
+    pub fn resume_threads(&mut self, main: ThreadId) -> Flow<()> {
+        let native = self.threads.sched.info[main].native;
+        if native != 0 {
+            self.threads.by_native.insert(native, main);
+        }
+        self.threads.sched.wake_if(main, Wait::Macro);
+        self.schedule(main)
+    }
+
+    /// Runs threads until thread `main` ends, and returns its result; also when it parks itself.
     fn schedule(&mut self, main: ThreadId) -> Flow<()> {
         self.threads.interrupts.main = main;
         loop {
@@ -106,7 +130,13 @@ impl Vm {
                 }
             };
             self.threads.sched.current = id;
-            let Some(result) = self.resume_thread(id) else { continue };
+            let Some(result) = self.resume_thread(id) else {
+                if self.threads.parked == Some(id) {
+                    self.threads.parked = None;
+                    return Ok(());
+                }
+                continue;
+            };
             self.thread_ended(id);
             if id == main {
                 return result;

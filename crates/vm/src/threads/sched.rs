@@ -30,6 +30,8 @@ pub enum Wait {
     Notify,
     /// A blocking C call on a helper thread.
     Io,
+    /// A macro's main thread parked in an implicit search; only its resume wakes it.
+    Macro,
 }
 
 #[derive(Default)]
@@ -88,9 +90,7 @@ impl Sched {
     /// Makes `id` runnable if it is blocked, and `true` if it was.
     pub fn wake(&mut self, id: ThreadId) -> bool {
         let info = &mut self.info[id];
-        if info.blocked.take().is_none() {
-            return false;
-        }
+        let Some(_) = info.blocked.take() else { return false };
         info.woken = true;
         self.queue.push_back(id);
         true

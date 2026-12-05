@@ -50,6 +50,10 @@ pub struct MacroCall {
     pub searched: Vec<(Search, Answer)>,
     /// Whether it expands while the typer runs (dotty's `CompilationInfo.isWhileTyping`).
     pub while_typing: bool,
+    /// The run parked in the last search, which `searched` answers.
+    pub parked: Option<ParkedRun>,
+    /// Whether the parked run is given up rather than resumed.
+    pub abandon: bool,
 }
 
 /// An implicit search of a macro: of an argument of type `pt`, the candidates `ignored` left out
@@ -115,10 +119,14 @@ pub enum MacroError {
     Reported(Reports),
     /// The macro threw `StopMacroExpansion` without reporting an error, with its warnings.
     Aborted(Reports),
-    /// The macro made a search `searched` lacks; the expansion runs again once the typer has
-    /// made it.
-    Search(Search),
+    /// The macro made a search `searched` lacks: its run parked in it, resumed with the answer,
+    /// or, if none parked, run again once the typer has made it (ADR 0156).
+    Search(Search, Option<ParkedRun>),
 }
+
+/// A run of a macro parked in an implicit search, by the number of its expansion.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct ParkedRun(pub u32);
 
 /// The typed annotations of the unit's definitions, by symbol.
 pub type Annotations = rustc_hash::FxHashMap<SymbolId, Vec<TNodeId>>;

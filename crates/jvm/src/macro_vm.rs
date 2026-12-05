@@ -42,7 +42,8 @@ impl LazyVm {
     /// Runs `expand` with the macro runner, starting the VM first if needed; runs it again after
     /// each round of lowering the TASTy files the run before deferred (ADR 0149), the modules
     /// whose construction failed in that run constructed again. A supplied file is not deferred
-    /// again, so it runs at most once more per deferred file.
+    /// again, so it runs at most once more per deferred file. A run parked in an implicit search
+    /// returns first: the round follows once it ends (ADR 0156).
     fn with<T>(
         &mut self,
         mut expand: impl FnMut(&mut VmMacros<'_>) -> Result<T, MacroError>,
@@ -57,6 +58,9 @@ impl LazyVm {
             let mut runner = VmMacros { vm, sources, settings: self.settings.clone() };
             let out = expand(&mut runner);
             self.sources = runner.sources;
+            if let Err(MacroError::Search(_, Some(_))) = out {
+                return out;
+            }
             let failed = self.vm.as_mut().expect("the macro VM").take_failed_modules();
             if !self.lower_deferred() {
                 return out;

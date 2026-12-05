@@ -9,6 +9,7 @@ mod java_thread;
 mod junit;
 mod llvm;
 mod output;
+mod parking;
 mod quotes;
 mod reflect;
 mod repl;
@@ -26,6 +27,7 @@ pub use ffi::{
     take_sigint, watch_faults, watch_sigint,
 };
 pub use output::Written;
+pub use parking::ParkedMacro;
 pub use quotes::{Expansions, Hole, MacroArg, QuoteHost, Reflected};
 pub use resources::{Resources, embedded_content, embedded_resources};
 pub use runtime::{THREAD_INFO_INITIALIZED, thread_info};
