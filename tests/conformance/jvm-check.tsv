@@ -167,6 +167,8 @@ jvm/privateobjects	same
 jvm/privateopaques	same		
 jvm/privatestatics	same		
 jvm/quotepathtags	same		
+jvm/recompiledprefix	scalac failed		compiles against its lib
+jvm/recompiledselfprefix	scalac failed		compiles against its lib
 jvm/refinedargs	same		
 jvm/refinedimplicitimports	same		
 jvm/refused	ours failed		a refusal test
