@@ -126,9 +126,9 @@ impl<'a> Parser<'a> {
         TName { name: self.intern(text), is_type: true }
     }
 
-    /// A fresh name `prefix` + counter, unique in this compilation unit.
-    fn fresh_name(&mut self, prefix: &'static str) -> Name {
-        self.fresh.next(self.s.names, prefix)
+    /// A fresh name `sep` + counter, unique in this compilation unit, of the kind of `sep`.
+    fn fresh_name(&mut self, sep: &'static str) -> Name {
+        self.fresh.next_unique(0, self.s.names, "", sep)
     }
 
     // Positions ------------------------------------------------------------------------

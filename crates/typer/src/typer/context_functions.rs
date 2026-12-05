@@ -60,7 +60,7 @@ impl Typer<'_> {
                     let n = self.u.name(n).to_owned();
                     self.name(&n)
                 }
-                None => self.fresh_name(span, "contextual$"),
+                None => self.fresh_name(span, "", names::name_kinds::CONTEXT_FUNCTION_PARAM),
             };
             let name = TName { name, is_type: false };
             let flags = if erased.get(i) == Some(&true) { f::GIVEN.or(f::ERASED) } else { f::GIVEN };

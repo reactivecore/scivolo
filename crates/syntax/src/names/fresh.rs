@@ -11,6 +11,24 @@ pub struct FreshNames {
     pub uniques: crate::desugar::uniques::Uniques,
 }
 
+/// How `FreshNames::next_unique` made a name: the name it is made of, the separator of its kind
+/// and its number (dotty's `UniqueNameKind` and `NumberedInfo`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct UniqueName {
+    pub under: Name,
+    pub sep: &'static str,
+    pub num: u32,
+}
+
+impl Names {
+    /// Determines how the name spelled `text` was made, if `FreshNames::next_unique` made it.
+    pub fn made_unique(&self, text: &str) -> Option<UniqueName> {
+        let id =
+            self.ids.find(super::hash(text), |&id| super::text_of(&self.buf, &self.bounds, id) == text)?;
+        self.made.get(&Name(*id)).copied()
+    }
+}
+
 /// The counters of the prefixed fresh names of a unit at one point.
 #[derive(Clone)]
 pub struct FreshCounters(Counters);
@@ -38,9 +56,27 @@ impl FreshNames {
     /// unit's `file`th file (dotty's `UniqueNameKind.mkString` with `str.sanitize`).
     pub fn next_in(&mut self, file: usize, names: &mut Names, prefix: &str) -> Name {
         let prefix = prefix.replace(['<', '>'], "$");
-        let n = Arc::make_mut(self.file_mut(file)).entry(prefix.clone()).or_insert(0);
-        *n += 1;
+        let n = self.count(file, &prefix);
         names.intern(&format!("{prefix}{n}"))
+    }
+
+    /// Makes `under`, each `<` and `>` replaced by `$`, then separator `sep` and the next number for
+    /// both in the unit's `file`th file, and records in `names` that it was made so (dotty's
+    /// `UniqueNameKind.fresh`): `fileIndex$1` as `fileIndex`, `$` and 1.
+    pub fn next_unique(&mut self, file: usize, names: &mut Names, under: &str, sep: &'static str) -> Name {
+        let under = under.replace(['<', '>'], "$");
+        let num = self.count(file, &format!("{under}{sep}"));
+        let name = names.intern(&format!("{under}{sep}{num}"));
+        let under = names.intern(&under);
+        names.made.entry(name).or_insert(UniqueName { under, sep, num });
+        name
+    }
+
+    /// Counts one more name made of `prefix` in the unit's `file`th file, giving the count.
+    fn count(&mut self, file: usize, prefix: &str) -> u32 {
+        let n = Arc::make_mut(self.file_mut(file)).entry(prefix.to_owned()).or_insert(0);
+        *n += 1;
+        *n
     }
 
     /// Copies the counters of the prefixed fresh names.

@@ -3,9 +3,9 @@
 mod fresh;
 
 use crate::token::{Token, keyword_at, keyword_spellings};
-pub use fresh::{FreshCounters, FreshNames};
+pub use fresh::{FreshCounters, FreshNames, UniqueName};
 use hashbrown::HashTable;
-use rustc_hash::FxBuildHasher;
+use rustc_hash::{FxBuildHasher, FxHashMap};
 use std::hash::BuildHasher;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -56,14 +56,17 @@ pub struct Names {
     /// Where each name's text starts in `buf`, then where the last one ends.
     bounds: Vec<u32>,
     ids: HashTable<u32>,
+    /// How each name `FreshNames::next_unique` made was made.
+    made: FxHashMap<Name, UniqueName>,
 }
 
 impl Default for Names {
     fn default() -> Self {
         let mut bounds = Vec::with_capacity(512);
         bounds.push(0);
-        let mut names =
-            Names { buf: String::with_capacity(4096), bounds, ids: HashTable::with_capacity(512) };
+        let (buf, ids, made) =
+            (String::with_capacity(4096), HashTable::with_capacity(512), FxHashMap::default());
+        let mut names = Names { buf, bounds, ids, made };
         for text in keyword_spellings() {
             names.intern(text);
         }
@@ -100,7 +103,7 @@ impl Names {
     pub fn intern_utf16(&mut self, units: &[u16]) -> Name {
         let start = self.buf.len();
         push_utf16(&mut self.buf, units);
-        let Names { buf, bounds, ids } = self;
+        let Names { buf, bounds, ids, .. } = self;
         let text = &buf[start..];
         let h = hash(text);
         if let Some(&id) = ids.find(h, |&id| text_of(buf, bounds, id) == text) {
@@ -112,7 +115,7 @@ impl Names {
 
     /// Add the text after the last name in `buf`, with hash `h`, as a new name.
     fn add_tail(&mut self, h: u64) -> Name {
-        let Names { buf, bounds, ids } = self;
+        let Names { buf, bounds, ids, .. } = self;
         let id = u32::try_from(bounds.len() - 1).expect("fewer than 2^32 names");
         bounds.push(u32::try_from(buf.len()).expect("names of fewer than 4 GiB"));
         ids.insert_unique(h, id, |&id| hash(text_of(buf, bounds, id)));
