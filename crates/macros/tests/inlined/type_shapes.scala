@@ -7,6 +7,7 @@ class Dog extends Pet
 case class Box[T](v: T)
 object Single
 type Alias = Box[Int]
+type SingleAlias = Single.type
 
 object TypeShapes:
   val a = describe[Dog]
@@ -15,3 +16,4 @@ object TypeShapes:
   val d = describe[Single.type]
   val e = describe[Int]
   val f = facts
+  val g = describe[SingleAlias]

@@ -90,11 +90,12 @@ impl Host {
     }
 
     pub fn is_singleton(&mut self, t: TypeId) -> bool {
-        self.u.is_singleton(t)
+        self.u.is_dealiased_singleton(t)
     }
 
     pub fn base_classes(&mut self, t: TypeId) -> Fallible<Vec<SymbolId>> {
-        let w = self.u.widen(t);
+        let d = self.u.dealias(t);
+        let w = self.u.widen(d);
         let c = self.u.class_symbol(w).ok_or("baseClasses of a type without a class")?;
         Ok(self.u.linearization(c))
     }
