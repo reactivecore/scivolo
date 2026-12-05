@@ -2,6 +2,7 @@
 //! generation (ADRs 0010 and 0011).
 
 mod attributed;
+pub mod backend;
 mod codegen;
 mod compile;
 mod definitions;

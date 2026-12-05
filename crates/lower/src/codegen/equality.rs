@@ -8,16 +8,13 @@
 use super::Gen;
 use super::branch::Part;
 use crate::Result;
-use crate::definitions::Equality;
-use crate::symbols::has;
+use crate::backend::equality::{EqEq, boxed_hashed, eq_eq};
 use names::nme;
 use nir::{Bin, Comp, Op, Type, Val, ValId};
 use std::cell::Cell;
 use syntax::ast::Span;
-use syntax::ast::constant::Constant;
-use tasty::tags::FINAL;
 use tasty::{Erased, SymbolId};
-use typer::tpd::{TNodeId, Tree};
+use typer::tpd::TNodeId;
 
 impl<'l, 'a> Gen<'l, 'a> {
     /// `left op right` on references for `op` one of `eq`, `ne`, `==` and `!=`, the last as
@@ -37,22 +34,31 @@ impl<'l, 'a> Gen<'l, 'a> {
             self.m.pos = saved;
             return Ok(self.negate(v));
         }
-        if op != nme::EQ || self.is_null(left) || self.is_null(right) {
-            let comp = if op == nme::REF_NE { Comp::Ine } else { Comp::Ieq };
-            let object = self.class_ref(self.l.u.defn().object);
-            let (l, r) = (self.gen_expr(left)?, self.gen_expr(right)?);
-            return Ok(self.emit(Op::Comp { comp, ty: object, l, r }));
+        let comp = if op == nme::REF_NE { Comp::Ine } else { Comp::Ieq };
+        if op != nme::EQ {
+            return self.gen_reference_comparison(left, right, comp);
         }
+
         let eq = self.l.equality()?;
-        Ok(if self.must_use_any_comparator(left, right, eq) {
-            self.gen_apply_static(eq.equals, Some(eq.boxes_runtime), &[left, right], span)?
-        } else if self.is_non_null(left) {
-            let l = self.gen_expr(left)?;
-            let args = self.gen_args(eq.any_equals, &[right], span)?;
-            self.call_method(eq.any_equals, false, l, args)
-        } else {
-            self.gen_null_checked_equals(left, right, eq.any_equals, span)?
+        Ok(match eq_eq(self.l, left, right, false)? {
+            EqEq::Boxes(_) => {
+                self.gen_apply_static(eq.equals, Some(eq.boxes_runtime), &[left, right], span)?
+            }
+            EqEq::IsNull(_) | EqEq::SameString => self.gen_reference_comparison(left, right, comp)?,
+            EqEq::Equals => {
+                let l = self.gen_expr(left)?;
+                let args = self.gen_args(eq.any_equals, &[right], span)?;
+                self.call_method(eq.any_equals, false, l, args)
+            }
+            EqEq::NullSafeEquals => self.gen_null_checked_equals(left, right, eq.any_equals, span)?,
         })
+    }
+
+    /// `left eq right` or `left ne right` by `comp`.
+    fn gen_reference_comparison(&mut self, left: TNodeId, right: TNodeId, comp: Comp) -> Result<ValId> {
+        let object = self.class_ref(self.l.u.defn().object);
+        let (l, r) = (self.gen_expr(left)?, self.gen_expr(right)?);
+        Ok(self.emit(Op::Comp { comp, ty: object, l, r }))
     }
 
     /// `if (left eq null) right eq null else left.equals(right)`, calling `Any.equals` as
@@ -105,7 +111,7 @@ impl<'l, 'a> Gen<'l, 'a> {
             return Ok(self.val(Val::Int(0)));
         }
         let eq = self.l.equality()?;
-        if let Some((letter, unboxed)) = self.boxed_primitive(arg) {
+        if let Some((letter, unboxed)) = boxed_hashed(self.l, arg) {
             let cc = self.l.case_classes()?;
             let hash = match letter {
                 'j' => cc.long_hash,
@@ -117,83 +123,8 @@ impl<'l, 'a> Gen<'l, 'a> {
         self.gen_apply_static(eq.any_hash, Some(eq.statics), &[arg], span)
     }
 
-    /// The letter of `Long`, `Double` or `Float` and the argument of `t` if `t` boxes a value
-    /// whose type is that class, not an alias of it (dotty's `typeSymbol`).
-    fn boxed_primitive(&mut self, t: TNodeId) -> Option<(char, TNodeId)> {
-        let Tree::Apply { fun, args } = *self.l.tpd.tree(t) else { return None };
-        let &[arg] = self.l.tpd.items(args) else { return None };
-        let fun = self.l.tpd.sym(fun)?;
-        let primitive = "jdf".chars().find_map(|c| self.l.primitive(c).filter(|p| p.box_method == fun))?;
-        let mut tpe = self.l.tpd.tpe(arg);
-        while let Some(next) = self.l.u.widen_once(tpe) {
-            tpe = next;
-        }
-        let class = self.l.u.class_symbol(tpe).filter(|_| self.l.u.dealias(tpe) == tpe)?;
-        (class == primitive.class).then_some((primitive.letter, arg))
-    }
-
     fn negate(&mut self, v: ValId) -> ValId {
         let (bool, tru) = (self.ty(Type::Bool), self.val(Val::True));
         self.emit(Op::Bin { bin: Bin::Xor, ty: bool, l: tru, r: v })
-    }
-
-    fn is_null(&self, t: TNodeId) -> bool {
-        matches!(self.l.tpd.tree(t), Tree::Literal { value: Constant::Null })
-    }
-
-    fn is_non_null(&self, t: TNodeId) -> bool {
-        matches!(self.l.tpd.tree(t), Tree::Literal { .. } | Tree::ClassLiteral { .. })
-            || self.l.tpd.sym(self.l.tpd.meth_part(t)).is_some_and(|s| self.l.u.is_module(s))
-    }
-
-    /// Whether either side may be a boxed number, character or boolean at run time, unless both
-    /// are of the same final class.
-    fn must_use_any_comparator(&mut self, left: TNodeId, right: TNodeId, eq: Equality) -> bool {
-        let tpe = self.tree_type(left);
-        let same_type = tpe == self.tree_type(right);
-        let final_class = self.type_class(left).filter(|&c| has(self.l.u, c, FINAL));
-        let same_finals =
-            same_type && final_class.is_some_and(|c| tpe.1 == Erased::Class(self.l.u.binary_name(c)));
-        !same_finals && self.is_maybe_boxed(left, eq) && self.is_maybe_boxed(right, eq)
-    }
-
-    /// Whether `t` erases to `Object`, `Serializable` or `Comparable`, or to a subclass of
-    /// `Number`, `Character` or `Boolean`.
-    fn is_maybe_boxed(&mut self, t: TNodeId, eq: Equality) -> bool {
-        let Erased::Class(name) = crate::phases::adapt::erased_type(self.l, t) else { return false };
-        if name == "java.lang.Object" {
-            return true;
-        }
-        let c = match self.type_class(t) {
-            Some(c) if self.l.u.binary_name(c) == name => c,
-            _ => {
-                let erased = self.l.u.class_ref(&name);
-                let Some(c) = self.l.u.class_symbol(erased) else { return false };
-                c
-            }
-        };
-        let bases = [eq.number, eq.character, eq.boolean];
-        [eq.serializable, eq.comparable].contains(&c)
-            || bases.into_iter().any(|b| self.l.u.derives_from(c, b))
-    }
-
-    /// `t`'s type after dotty's erasure: its singleton type if it refers to `this`, a local value,
-    /// an object or a field, else its erased type.
-    fn tree_type(&mut self, t: TNodeId) -> (Option<tasty::TypeId>, Erased) {
-        let tpe = self.l.tpd.tpe(t);
-        let singleton = match *self.l.u.ty(tpe) {
-            tasty::Type::This(_) => true,
-            tasty::Type::Sym(_, s) if !self.l.u.is_type_symbol(s) => {
-                let in_class = self.l.u.symbol(s).owner.is_some_and(|o| self.l.u.is_class(o));
-                !in_class || self.is_field(s) || self.l.u.is_module(s)
-            }
-            _ => false,
-        };
-        (singleton.then_some(tpe), crate::phases::adapt::erased_type(self.l, t))
-    }
-
-    fn type_class(&mut self, t: TNodeId) -> Option<SymbolId> {
-        let tpe = self.l.u.widen(self.l.tpd.tpe(t));
-        self.l.u.class_symbol(tpe)
     }
 }
