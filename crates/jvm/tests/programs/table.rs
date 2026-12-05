@@ -19,6 +19,7 @@ pub const ALONE: &[&str] = &[
     "erasedcontexts",
     "javaannotations",
     "javafieldforwarders",
+    "lambdaclassnames",
     "matchresults",
     "objects",
     "privateobjects",
