@@ -2,7 +2,7 @@
 
 use super::class_info::{OBJECT, Signatures};
 use super::resolve::{Resolved, resolve};
-use super::syntax::{Arg, Type, TypeParam};
+use super::syntax::{Arg, ArgKind, Type, TypeParam};
 use crate::symbols::Universe;
 use classfile::ACC_STATIC;
 
@@ -70,7 +70,8 @@ impl Signatures<'_> {
             };
             let params = &at.class().type_params;
             if enclosing.contains(&outer) && params.iter().all(|p| self.scope.vars.contains(&p.name)) {
-                let var = |p: &TypeParam| Arg::Type(Type::Named(vec![(p.name.clone(), Vec::new())]));
+                let named = |p: &TypeParam| Type::Named(vec![(p.name.clone(), Vec::new())]);
+                let var = |p: &TypeParam| Arg { kind: ArgKind::Type(named(p)), at: None };
                 args[i] = params.iter().map(var).collect();
             }
         }
@@ -78,11 +79,11 @@ impl Signatures<'_> {
     }
 
     fn arg(&mut self, u: &mut Universe, a: &Arg) -> Result<String, String> {
-        Ok(match a {
-            Arg::Wildcard => "*".to_owned(),
-            Arg::Type(t) => self.ty(u, t)?.0,
-            Arg::Extends(t) => format!("+{}", self.ty(u, t)?.0),
-            Arg::Super(t) => format!("-{}", self.ty(u, t)?.0),
+        Ok(match &a.kind {
+            ArgKind::Wildcard => "*".to_owned(),
+            ArgKind::Type(t) => self.ty(u, t)?.0,
+            ArgKind::Extends(t) => format!("+{}", self.ty(u, t)?.0),
+            ArgKind::Super(t) => format!("-{}", self.ty(u, t)?.0),
         })
     }
 }

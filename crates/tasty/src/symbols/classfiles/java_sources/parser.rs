@@ -16,8 +16,8 @@ pub const SEALED: u16 = classfile::ACC_SYNTHETIC;
 /// Parses Java source `text` into its declarations (dotty's `compilationUnit`); the refusal of a
 /// construct the parser does not read, by name.
 pub fn parse(text: &str) -> Result<Unit, String> {
-    let tokens = super::scanner::tokens(text)?;
-    let mut p = Parser { tokens, at: 0 };
+    let super::scanner::Scanned { tokens, offsets } = super::scanner::tokens(text)?;
+    let mut p = Parser { tokens, offsets, at: 0 };
     p.annotations()?;
     let mut package = String::new();
     if p.eat_ident("package") {
@@ -52,13 +52,19 @@ pub fn parse(text: &str) -> Result<Unit, String> {
     Ok(Unit { package, imports, classes })
 }
 
-/// The tokens of a source and the index of the next one.
+/// The tokens of a source, the byte offset each starts at, and the index of the next one.
 pub struct Parser {
     pub tokens: Vec<Token>,
+    pub offsets: Vec<u32>,
     pub at: usize,
 }
 
 impl Parser {
+    /// The byte offset the next token starts at.
+    pub fn offset(&self) -> u32 {
+        self.offsets[self.at.min(self.offsets.len() - 1)]
+    }
+
     pub fn peek(&self) -> &Token {
         &self.tokens[self.at.min(self.tokens.len() - 1)]
     }

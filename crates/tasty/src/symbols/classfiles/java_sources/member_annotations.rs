@@ -48,7 +48,7 @@ impl Universe {
                 c.fields.iter().map(|f| &f.annotations).chain(c.methods.iter().map(|m| &m.annotations));
             for (annots, m) in written.zip(info.fields.iter().chain(&info.methods)) {
                 let owner = if m.access & ACC_STATIC != 0 { statics } else { Some(class) };
-                let (Some(annots), Some(sym)) = (annots, owner.and_then(|o| self.member_of(o, m))) else {
+                let (Some(annots), Some(sym)) = (annots, owner.and_then(|o| member_of(self, o, m))) else {
                     continue;
                 };
                 let scope = Scope { at: &at, vars: Vec::new(), in_header: false };
@@ -59,31 +59,18 @@ impl Universe {
         }
         out
     }
-
-    /// Enters the classes of the Java sources and gives each with the module class of its static
-    /// members.
-    pub fn java_source_classes(&mut self) -> Vec<SymbolId> {
-        let Some(sources) = self.java_sources() else { return Vec::new() };
-        let mut out = Vec::new();
-        for at in sources.classes() {
-            let Some(class) = class_symbol(self, &at.internal) else { continue };
-            out.push(class);
-            out.extend(self.companion_module(class).and_then(|m| self.module_class(m)));
-        }
-        out
-    }
-
-    /// The member of `owner` entered from member `m` of a class file.
-    fn member_of(&self, owner: SymbolId, m: &MemberInfo) -> Option<SymbolId> {
-        let decls = self.symbol(owner).decls.iter().copied();
-        decls.into_iter().find(|&d| {
-            self.symbol(d).name == m.name && self.classfile_descriptors.get(&d) == Some(&m.descriptor)
-        })
-    }
 }
 
-/// The class of internal name `internal`, entered.
-fn class_symbol(u: &mut Universe, internal: &str) -> Option<SymbolId> {
+/// Finds the member of `owner` entered from member `m` of a class file.
+pub fn member_of(u: &Universe, owner: SymbolId, m: &MemberInfo) -> Option<SymbolId> {
+    let decls = u.symbol(owner).decls.iter().copied();
+    decls
+        .into_iter()
+        .find(|&d| u.symbol(d).name == m.name && u.classfile_descriptors.get(&d) == Some(&m.descriptor))
+}
+
+/// Enters the class of internal name `internal`.
+pub fn class_symbol(u: &mut Universe, internal: &str) -> Option<SymbolId> {
     let t = cooked(u, internal);
     u.class_symbol(t)
 }

@@ -6,7 +6,7 @@
 use super::parser::Parser;
 use super::records::Header;
 use super::scanner::Token;
-use super::syntax::{Arg, Type, TypeParam};
+use super::syntax::{Arg, ArgKind, Type, TypeParam};
 
 /// The primitive types and `void` by their descriptor letters.
 const PRIMITIVES: [(&str, char); 9] = [
@@ -108,19 +108,20 @@ impl Parser {
             return Ok(args);
         }
         loop {
+            let at = Some(self.offset());
             self.annotations()?;
-            let arg = if self.eat("?") {
+            let kind = if self.eat("?") {
                 if self.eat_ident("extends") {
-                    Arg::Extends(self.ty()?)
+                    ArgKind::Extends(self.ty()?)
                 } else if self.eat_ident("super") {
-                    Arg::Super(self.ty()?)
+                    ArgKind::Super(self.ty()?)
                 } else {
-                    Arg::Wildcard
+                    ArgKind::Wildcard
                 }
             } else {
-                Arg::Type(self.ty()?)
+                ArgKind::Type(self.ty()?)
             };
-            args.push(arg);
+            args.push(Arg { kind, at });
             if !self.eat(",") {
                 break;
             }

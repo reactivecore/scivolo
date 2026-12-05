@@ -54,8 +54,9 @@ const NAMES: &str = "\n";
 /// The severity of an error.
 const ERROR: &str = "error";
 
-/// The outcome of a run: the files as given and as read, the classes written, the files refused,
-/// the warnings, and the dependencies with the class path entries they index.
+/// The outcome of a run: the files as given and as read, the Scala files and then the Java ones
+/// in the order of the run's offsets, the classes written, the files refused, the warnings, and
+/// the dependencies with the class path entries they index.
 pub struct Run<'a> {
     pub given: &'a [&'a String],
     pub sources: &'a [SourceFile],

@@ -1,6 +1,6 @@
-//! What a run reads besides the sources' text: the library's jars and the sources' paths.
+//! The library's jars a run reads.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 /// Determines the jars the sources are typed against (`typer::dump::jvm_library_jars`), found as
 /// the VM finds its libraries: Scala's standard library unless the sources are it, then the JDK's
@@ -9,12 +9,4 @@ use std::path::{Path, PathBuf};
 pub fn library_jars(scalalib: bool) -> Result<Vec<PathBuf>, String> {
     let scala_library = if scalalib { None } else { Some(libs::scala_library()?) };
     Ok(typer::dump::jvm_library_jars(scala_library, libs::checked_in))
-}
-
-/// Determines path `f` from the working directory, the source root (dotty's
-/// `SourceFile.relativePath`).
-pub fn relative_path(f: &str) -> String {
-    let cwd = std::env::current_dir().ok();
-    let under = cwd.as_deref().and_then(|cwd| Path::new(f).strip_prefix(cwd).ok());
-    under.map_or_else(|| f.to_owned(), |p| p.to_string_lossy().into_owned())
 }

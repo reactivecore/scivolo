@@ -4,7 +4,7 @@
 
 use super::permitted::permitted;
 use super::resolve::Scope;
-use super::syntax::{Arg, Class, ClassKind, Type, TypeParam};
+use super::syntax::{Arg, ArgKind, Class, ClassKind, Type, TypeParam};
 use super::{JavaSources, Located};
 use crate::symbols::Universe;
 use classfile::{ACC_STATIC, ClassInfo, InnerClass};
@@ -44,7 +44,7 @@ pub fn class_info(u: &mut Universe, sources: &JavaSources, at: &Located) -> Resu
     let superclass = match (class.kind, &class.extends) {
         (ClassKind::Enum, _) => {
             let this = Type::Named(vec![(class.name.clone(), Vec::new())]);
-            qualified(ENUM, vec![Arg::Type(this)])
+            qualified(ENUM, vec![Arg { kind: ArgKind::Type(this), at: None }])
         }
         (ClassKind::Record, _) => qualified(RECORD, Vec::new()),
         (ClassKind::Class, Some(t)) => t.clone(),

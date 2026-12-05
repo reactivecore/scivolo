@@ -115,7 +115,7 @@ fn unit_with(l: &mut Lower, root: TNodeId, pickles: Pickles, zinc: bool) -> Resu
         match *g.l.tpd.tree(t) {
             Tree::PackageDef { stats, .. } => todo.extend(g.l.tpd.items(stats).iter().rev()),
             Tree::TypeDef { rhs, .. } if matches!(g.l.tpd.tree(rhs), Tree::Template { .. }) => {
-                g.gen_class(t)?
+                lower::refusing_panics(g.l.tpd.span(t), "this class", || g.gen_class(t))?
             }
             _ => {}
         }

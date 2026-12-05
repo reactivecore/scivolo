@@ -51,6 +51,8 @@ class ClassifyTest(unittest.TestCase):
                          ("refused", "the typer does not support x"))
         self.assertEqual(outcome(MARKERS, refusals=["the typer does not support option `-Yx`"]),
                          ("skipped", "option `-Yx`"))
+        self.assertEqual(outcome(MARKERS, refusals=["the typer does not support `//> using resourceDir`"]),
+                         ("skipped", "`//> using resourceDir`"))
         self.assertEqual(outcome(MARKERS, refusals=[FATAL]), ("skipped", "warnings as errors"))
         self.assertEqual(outcome(MARKERS, code=None)[0], "timeout")
         self.assertEqual(outcome(MARKERS, code=-6)[0], "crashed")
