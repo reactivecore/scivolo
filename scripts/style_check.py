@@ -17,7 +17,9 @@ BASELINE = ROOT / "tests/style-baseline.tsv"
 MAX_FN_LINES = 60
 MAX_TUPLE = 2
 FN = re.compile(r"^\s*(?P<pub>pub(?:\([^)]*\))?\s+)?(?:const\s+)?(?:async\s+)?(?:unsafe\s+)?"
-                r"(?:extern\s+\"C\"\s+)?fn\s+(?P<name>\w+)")
+                r"(?:extern\s+(?:\"C\"\s+)?)?fn\s+(?P<name>\w+)")
+# An attribute that compiles the next item only in tests (`code_only` has blanked its strings).
+CFG_TEST = re.compile(r"^\s*#\[cfg\((?!not\().*\btest\b.*\)\]\s*$")
 # The words before a parenthesised list that is not a tuple: closure traits and function pointers.
 NOT_TUPLE = {"Fn", "FnMut", "FnOnce", "fn"}
 
@@ -54,7 +56,7 @@ def widest_tuple(sig, name):
     """Determines the most values of a tuple in the signature of fn `name`, its parameter list
     not counting as a tuple."""
     sig = sig.replace("->", "  ")
-    params = sig.index("(", sig.index(name))
+    params = parameter_list(sig, name)
     sig = sig[:params] + " " + sig[params + 1:]
     depth = 0
     for i, c in enumerate(sig[params:], params):
@@ -67,20 +69,43 @@ def widest_tuple(sig, name):
     return max((values(g) for w, g in groups(sig) if w not in NOT_TUPLE), default=0)
 
 
+def parameter_list(sig, name):
+    """Determines where the parameter list of fn `name` opens: the first `(` after its name
+    outside its generics (`<F: Fn(u8)>`)."""
+    angles = 0
+    for i in range(re.search(rf"\bfn\s+{name}\b", sig).end(), len(sig)):
+        if sig[i] == "<":
+            angles += 1
+        elif sig[i] == ">":
+            angles -= 1
+        elif sig[i] == "(" and angles == 0:
+            return i
+    raise ValueError(f"no parameter list in {sig}")
+
+
 def signature(code, start):
-    """Joins the lines of the signature from line `start` up to its body or `;`."""
+    """Joins the lines of the signature from line `start` up to its body or `;`, a `;` in
+    brackets (`[u8; 4]`) not ending it."""
     text = " ".join(code[start:start + 64])
-    return re.split(r"[{;]", text, maxsplit=1)[0]
+    brackets = 0
+    for i, c in enumerate(text):
+        if c in "([":
+            brackets += 1
+        elif c in ")]":
+            brackets -= 1
+        elif c == "{" or (c == ";" and brackets == 0):
+            return text[:i]
+    return text
 
 
-def violations(path):
-    """Yields `(rule, function)` for each violation in `path`."""
-    code = code_only(path.read_text())
+def violations(text):
+    """Yields `(rule, function)` for each violation in the Rust source `text`."""
+    code = code_only(text)
     skip_to = -1
     for k, line in enumerate(code):
         if k <= skip_to:
             continue
-        if line.strip() == "#[cfg(test)]":
+        if CFG_TEST.match(line):
             skip_to = k + body_lines(code, k + 1)
             continue
         m = FN.match(line)
@@ -95,11 +120,14 @@ def violations(path):
 def current():
     """Counts the violations by `path<TAB>rule<TAB>function` over all crates."""
     found = Counter()
-    for f in sorted(ROOT.glob("crates/*/src/**/*.rs")):
+    sources = sorted(ROOT.glob("crates/*/src/**/*.rs"))
+    if not sources:
+        sys.exit("no Rust sources under crates/*/src")
+    for f in sources:
         rel = f.relative_to(ROOT)
         if "tests" in rel.parts[3:] or f.name == "tests.rs":
             continue
-        for rule, name in violations(f):
+        for rule, name in violations(f.read_text()):
             found[f"{rel}\t{rule}\t{name}"] += 1
     return found
 
