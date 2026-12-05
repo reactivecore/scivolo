@@ -85,12 +85,7 @@ impl Host {
 
     /// Whether `t` refers to a parameter of method type binder `binder`.
     fn refers_to(&mut self, t: TypeId, binder: Binder) -> bool {
-        let mut refers = false;
-        self.u.map_type(t, &mut |u, part| {
-            refers |= u.param_ref(part).is_some_and(|(b, _)| b == binder);
-            None
-        });
-        refers
+        self.u.any_part(t, &mut |u, part| u.param_ref(part).is_some_and(|(b, _)| b == binder))
     }
 
     /// Repeated parameter type `p` as a `Seq` (dotty's `translateFromRepeated`), else `p`.

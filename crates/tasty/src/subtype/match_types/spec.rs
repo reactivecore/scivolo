@@ -110,14 +110,13 @@ impl Cmp<'_> {
     /// Whether pattern `pat` misses one of the `n` captures of `binder`.
     fn missing_captures(&mut self, pat: TypeId, binder: Binder, n: usize) -> bool {
         let mut present = vec![false; n];
-        self.u.map_type(pat, &mut |u, x| {
+        self.u.for_each_part(pat, &mut |u, x| {
             if let Type::Param(b, i) = *u.ty(x)
                 && b == binder
                 && let Some(p) = present.get_mut(i as usize)
             {
                 *p = true;
             }
-            None
         });
         present.contains(&false)
     }
