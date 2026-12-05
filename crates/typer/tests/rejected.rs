@@ -136,6 +136,23 @@ def g(): Boolean =
     );
 }
 
+/// `il(1)` of an inline method without parameters fails with E050; `ti(3)` of a transparent one,
+/// whose expansion dotty applies, does not.
+#[test]
+fn applied_parameterless_inline_methods() {
+    if universe().is_none() {
+        return;
+    }
+    let defs = "class Box(val n: Int)
+object D:
+  inline def il: Box = new Box(1)
+  transparent inline def ti: Any = (x: Int) => x * 2\n";
+    let il = outcome(&format!("{defs}def f = D.il(1)\n"));
+    assert_eq!(il, Err("method il in object D does not take parameters".into()));
+    let ti = outcome(&format!("{defs}def f = D.ti(3)\n"));
+    assert!(ti.as_ref().is_ok() || ti.as_ref().is_err_and(|e| e.starts_with("unsupported ")), "{ti:?}");
+}
+
 #[test]
 fn require_const_of_one_inlined_argument_reports_once() {
     if universe().is_none() {
