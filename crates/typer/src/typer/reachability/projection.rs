@@ -37,9 +37,30 @@ impl Typer<'_> {
             }
             T::Ident { .. } | T::Select { .. } => {
                 let tpe = self.tpd.tpe(pat);
-                if self.is_unique_value_ref(tpe) { Projected::Typed(tpe) } else { Projected::Other }
+                if self.is_term_ref(tpe) { Projected::Typed(tpe) } else { Projected::Other }
             }
+            T::Alternative { trees } => self.alternatives_projection(trees),
             _ => Projected::Other,
+        }
+    }
+
+    /// Projects alternatives `trees` to the union of their types if each is a typed pattern or
+    /// names a stable value (dotty's `Or` of their projections), else to `Other`.
+    fn alternatives_projection(&mut self, trees: crate::tpd::List) -> Projected {
+        let mut union = None;
+        for alt in self.tpd.items(trees).to_vec() {
+            let Projected::Typed(t) = self.case_projection(alt) else { return Projected::Other };
+            union = Some(union.map_or(t, |u| self.u.intern_type(Type::Or(u, t, false))));
+        }
+        union.map_or(Projected::Other, Projected::Typed)
+    }
+
+    /// Whether `t` is the singleton type of a stable identifier pattern, as `K.x` or `E.A`.
+    fn is_term_ref(&mut self, t: TypeId) -> bool {
+        match *self.u.ty(t) {
+            Type::TermRef(..) => true,
+            Type::Sym(_, s) => self.u.symbol(s).kind.is_term(),
+            _ => false,
         }
     }
 
