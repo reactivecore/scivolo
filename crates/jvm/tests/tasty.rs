@@ -447,22 +447,94 @@ fn library_annotations_pickle_as_dotty_s() {
 /// pathquotes.quotes, from the class file of `just jvm-fixture tests/jvm/tastylib/pathquotes.scala`.
 #[test]
 fn path_typed_splices_pickle_as_dotty_s() {
-    let out = root().join("tmp/jvm-test/pathquotes");
+    assert_quotes_as_dotty_s("pathquotes", "pathquotes$package$");
+}
+
+/// The quote of tests/jvm/tastylib/enumquotes.scala, which defines an enum, gives it the `@Child`
+/// annotations of its cases and selects the parameterless `ordinal` without an application, as
+/// dotty's quote in enumquotes.quotes, from the class file of
+/// `just jvm-fixture tests/jvm/tastylib/enumquotes.scala` (#676).
+#[test]
+fn quoted_enums_pickle_as_dotty_s() {
+    assert_quotes_as_dotty_s("enumquotes", "EnumQuotes$");
+}
+
+/// The quotes of tests/jvm/tastylib/nestedquotes.scala, a sealed trait in a quote within a
+/// quote's splice, hold as many annotations as dotty's in nestedquotes.quotes, from the class
+/// file of `just jvm-fixture tests/jvm/tastylib/nestedquotes.scala`: its `@Child`s once (#676).
+#[test]
+fn sealed_classes_in_nested_quotes_have_their_children_once() {
+    let ours = compiled_class("nestedquotes", "NestedQuotes$");
+    let theirs = std::fs::read_to_string(root().join("tests/jvm/tastylib/nestedquotes.quotes"))
+        .expect("dotty's quotes");
+    let mut ours: Vec<usize> = quotes_in(&ours).iter().map(|q| annotations_in(q)).collect();
+    let mut theirs: Vec<usize> = theirs.lines().map(|q| annotations_in(q.as_bytes())).collect();
+    ours.sort();
+    theirs.sort();
+    assert_eq!(ours, theirs);
+}
+
+/// The Base64 quotes in class file `class`.
+fn quotes_in(class: &[u8]) -> Vec<&[u8]> {
+    let is_base64 = |b: &u8| b.is_ascii_alphanumeric() || b"+/=".contains(b);
+    let mut out = Vec::new();
+    let mut at = 0;
+    while let Some(i) = class[at..].windows(6).position(|w| w == b"XKGrH5") {
+        let start = at + i;
+        let len = class[start..].iter().take_while(|b| is_base64(b)).count();
+        out.push(&class[start..start + len]);
+        at = start + len;
+    }
+    out
+}
+
+/// The number of `ANNOTATION` nodes in Base64 quote `quote`.
+fn annotations_in(quote: &[u8]) -> usize {
+    let value = |c: u8| match c {
+        b'A'..=b'Z' => c - b'A',
+        b'a'..=b'z' => c - b'a' + 26,
+        b'0'..=b'9' => c - b'0' + 52,
+        b'+' => 62,
+        _ => 63,
+    };
+    let (mut bytes, mut acc, mut bits) = (Vec::new(), 0u32, 0);
+    for &c in quote.iter().filter(|&&c| c != b'=') {
+        acc = (acc << 6 | value(c) as u32) & 0xFFFF;
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            bytes.push((acc >> bits) as u8);
+        }
+    }
+    let file = tasty::Tasty::parse(&bytes).expect("a quote's TASTy");
+    let ast = tasty::Ast::parse(file.section("ASTs").expect("trees").bytes).expect("its trees");
+    ast.nodes().filter(|(_, n)| n.tag == tasty::tags::ANNOTATION).count()
+}
+
+/// Compiles tests/jvm/tastylib/`name`.scala and asserts that class file `class` holds each quote
+/// of `name`.quotes, dotty's.
+fn assert_quotes_as_dotty_s(name: &str, class: &str) {
+    let ours = compiled_class(name, class);
+    let theirs = std::fs::read_to_string(root().join(format!("tests/jvm/tastylib/{name}.quotes")))
+        .expect("dotty's quotes");
+    for quote in theirs.lines().map(str::as_bytes) {
+        assert!(ours.windows(quote.len()).any(|w| w == quote), "a quote differs from dotty's");
+    }
+}
+
+/// Compiles tests/jvm/tastylib/`name`.scala into tmp/jvm-test/`name` and reads class file `class`.
+fn compiled_class(name: &str, class: &str) -> Vec<u8> {
+    let out = root().join("tmp/jvm-test").join(name);
     let _ = std::fs::remove_dir_all(&out);
     let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
         .current_dir(root())
         .arg("-d")
         .arg(&out)
-        .arg("tests/jvm/tastylib/pathquotes.scala")
+        .arg(format!("tests/jvm/tastylib/{name}.scala"))
         .output()
         .expect("running scivolo-jvm");
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
-    let ours = std::fs::read(out.join("pathquotes$package$.class")).expect("our class");
-    let theirs =
-        std::fs::read_to_string(root().join("tests/jvm/tastylib/pathquotes.quotes")).expect("dotty's quotes");
-    for quote in theirs.lines().map(str::as_bytes) {
-        assert!(ours.windows(quote.len()).any(|w| w == quote), "a quote differs from dotty's");
-    }
+    std::fs::read(out.join(format!("{class}.class"))).expect("our class")
 }
 
 /// Compiles tests/jvm/tastylib/`dir`/lib.scala, then use.scala against its TASTy, into
