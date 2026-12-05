@@ -47,10 +47,10 @@ ORACLES = {
 
 
 def read(text):
-    """The rows of a baseline, {name: (outcome, detail)}, and their notes."""
+    """The rows of a baseline, {name: (outcome, detail)}, and their notes; missing trailing columns are empty."""
     rows, notes = {}, {}
     for line in text.splitlines():
-        name, outcome, detail, note = line.split("\t")
+        name, outcome, detail, note = (line.split("\t") + ["", ""])[:4]
         rows[name], notes[name] = (outcome, detail), note
     return rows, notes
 
