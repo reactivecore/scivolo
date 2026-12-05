@@ -62,7 +62,7 @@ impl Gen<'_, '_> {
                 let (lhs, rhs) = (Box::new(lhs), Box::new(rhs));
                 return Ok(Tree::new(TreeKind::BinaryOp { op: BinaryOp::RefEq, lhs, rhs }, pos.clone()));
             }
-            _ => {}
+            EqEq::IsNull(_) | EqEq::Equals | EqEq::NullSafeEquals => {}
         }
 
         let (ltemp, lref) = self.temp(lhs, pos)?;
