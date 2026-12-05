@@ -7,7 +7,8 @@ A test is a file, or a directory compiled group by group, each group seeing the 
 before it. Its outcome: `passed` with as many errors on each line as `// error` markers
 (`// nopos-error`: without a position; `// anypos-error`: anywhere), as dotty's test runner requires;
 `missing errors` with errors only at markers, but fewer; `errors elsewhere`; `refused` for a construct
-scivolo-jvm does not support; `accepted`; `skipped` for an option scivolo-jvm does not take, warnings
+scivolo-jvm does not support; `accepted`; `skipped` for an option or a `//> using` directive
+scivolo-jvm does not take, warnings
 as errors or another compiler's source; `crashed`; `timeout` (over TIMEOUT s, or out of memory).
 
 Writes the rows (test, outcome, detail) to tmp/neg-oracle/results.tsv, with FILTER those of the
@@ -39,7 +40,7 @@ NOPOS, ANYPOS = "no position", "any position"
 FATAL = "the typer does not support warnings under -Werror or -Wconf"
 OUT_OF_MEMORY = "Out of heap space"
 MESSAGE_OPTIONS = re.compile(rb" --?(explain(-cyclic)?|Xprint-types|Vprint:\S+)(?=\s|$)")
-NO_OPTION = re.compile(r"the typer does not support (option `.*`|directive .*)")
+NO_OPTION = re.compile(r"the typer does not support (option `.*`|`//> using .*`)")
 
 
 class Compiled(NamedTuple):
