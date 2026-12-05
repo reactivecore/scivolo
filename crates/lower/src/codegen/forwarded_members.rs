@@ -5,10 +5,11 @@
 //! as dotty's `membersBasedOnFlags` finds them after erasure.
 
 use crate::Lower;
+use crate::backend::forwarders::is_deferred;
 use crate::symbols::has;
 use rustc_hash::{FxHashMap, FxHashSet};
 use tasty::tags::PRIVATE;
-use tasty::{Erased, Kind, SymbolId};
+use tasty::{Erased, SymbolId};
 
 type Signature = (String, (Vec<Erased>, Erased));
 
@@ -73,12 +74,4 @@ fn rank(l: &mut Lower, order: &[SymbolId], m: SymbolId) -> (bool, bool, usize) {
     let owner = l.u.symbol(m).owner;
     let at = order.iter().position(|&b| Some(b) == owner).unwrap_or(order.len());
     (l.bridges.contains(&m), is_deferred(l, m), at)
-}
-
-/// Whether member `m` has no body; a parameter of a library class has one.
-pub fn is_deferred(l: &mut Lower, m: SymbolId) -> bool {
-    match l.u.symbol(m).tree.is_some() {
-        true => l.u.symbol(m).kind != Kind::Param && l.u.body(m).is_none(),
-        false => l.u.is_deferred(m),
-    }
 }

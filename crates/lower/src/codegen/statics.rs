@@ -107,7 +107,7 @@ impl Gen<'_, '_> {
         }
         let mut out = Vec::new();
         for m in forwarded_members::members(self.l, module_class, &|m| allowed.contains(&m)) {
-            if forwarded_members::is_deferred(self.l, m) {
+            if crate::backend::forwarders::is_deferred(self.l, m) {
                 continue;
             }
             let name = self.static_member_name(m, Some(module_class));
