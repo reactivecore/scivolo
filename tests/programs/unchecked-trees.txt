@@ -24,6 +24,7 @@ closureviews #669 #670 #672
 companionprivates #669 #671
 compilerconstructs #670 #671
 contextfunctions #670 #672
+continuations #672
 ctorlambdas #672
 ctornames #670 #671
 defshapes #671
@@ -72,6 +73,7 @@ localcaptures #669
 localclasses2 #671 #672
 localclassnames #672 #673
 localcompanionlazy #669
+localctors #672
 localdefaults #672
 localdefs #672
 locallazy #669 #672
@@ -88,6 +90,7 @@ mixinlazyfence #669
 moderate #672
 modulewait #672
 namedpatterns #672
+namedtupleops #673
 namedtuples #673
 narrowedthis #670
 nestedobjects #669
@@ -95,6 +98,7 @@ nestedobjlambda #669 #670
 notgiveninner #669
 nullcasts #669
 opaqueinlines #669
+opaqueprefix #669
 outerclasses #669 #670 #671 #673
 outerlambdas #670
 outerparams #671

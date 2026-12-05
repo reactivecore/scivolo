@@ -481,7 +481,8 @@ programs/objectvarlambda	same
 programs/ofdims	same		
 programs/opaquealiases	same		
 programs/opaqueinlines	same		
-programs/opaquematch	same		
+programs/opaquematch	same
+programs/opaqueprefix	same
 programs/opaques	same		
 programs/outerclasses	same		
 programs/outerlambdas	same		
