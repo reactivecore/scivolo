@@ -149,10 +149,8 @@ impl Typer<'_> {
     /// Tells whether the type of `tree` or of a tree under it mentions, also through instances, a
     /// variable made since `a` and not instantiated, or one of `changed`.
     pub fn mentions_vars_since(&mut self, (a, changed): (Attempt, &[VarId]), tree: TNodeId) -> bool {
-        let mut types = self.tpd.fold(Vec::new(), tree, &mut |mut v, n| {
-            v.extend(self.tpd.get(n).tpe);
-            v
-        });
+        let mut types: Vec<_> =
+            self.tpd.subtrees(tree).into_iter().filter_map(|n| self.tpd.get(n).tpe).collect();
         let (mut seen, mut found) = (Vec::new(), false);
         while let Some(tpe) = types.pop() {
             self.u.map_type(tpe, &mut |u, part| {

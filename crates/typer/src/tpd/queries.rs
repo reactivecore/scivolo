@@ -86,6 +86,13 @@ mod tests {
     }
 
     #[test]
+    fn traversed_subtrees_go_breadth_first_without_the_inlined_call() {
+        let (tpd, order) = unit();
+        let [block, a, _, e, b] = order[..] else { unreachable!() };
+        assert_eq!(tpd.traversed_subtrees(block), [block, a, b, e]);
+    }
+
+    #[test]
     fn finds_the_first_match_and_stops() {
         let (tpd, order) = unit();
         let mut seen = Vec::new();

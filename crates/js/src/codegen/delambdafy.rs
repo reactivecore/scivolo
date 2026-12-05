@@ -10,21 +10,10 @@ use sjsir::{LocalIdent, LocalName, MethodDef, ParamDef, Position, Tree, TreeKind
 use std::collections::HashSet;
 use tasty::SymbolId;
 use tasty::tags::STATIC;
-use typer::tpd::{TNodeId, Tpd, Tree as T};
+use typer::tpd::{TNodeId, Tree as T};
 
 /// The source name of `this`, which the receiver of an inlined body takes.
 pub const THIS: &str = "this";
-
-/// Lists `t` and the trees under it.
-fn subtrees(tpd: &Tpd, t: TNodeId) -> Vec<TNodeId> {
-    let mut out = vec![t];
-    let mut i = 0;
-    while i < out.len() {
-        tpd.extend_traversed(out[i], &mut out);
-        i += 1;
-    }
-    out
-}
 
 /// Collects the lambda bodies the anonymous classes of `classes` call, which stay methods: the
 /// bodies of the SAM classes `ExpandSAMs` made (dotty's `anonFunctionsAccessedFromAnonFunClasses`).
@@ -33,7 +22,7 @@ pub fn called_from_anonymous_classes(g: &Gen, classes: &[TNodeId]) -> HashSet<Sy
     for &td in classes {
         let anonymous = |c: &SymbolId| g.l.u.symbol(*c).name.contains(names::nme::ANON_CLASS);
         let Some(c) = g.l.tpd.sym(td).filter(anonymous) else { continue };
-        for t in subtrees(g.l.tpd, td) {
+        for t in g.l.tpd.traversed_subtrees(td) {
             let T::Apply { fun, .. } = *g.l.tpd.tree(t) else { continue };
             let Some(m) = g.l.tpd.sym(fun) else { continue };
             if g.is_anonymous_function(m) && g.l.u.symbol(m).owner != Some(c) {
