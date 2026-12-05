@@ -234,7 +234,7 @@ mod tests {
             "-J-Xss8m",
             "-explain",
         ];
-        assert!(Options::checked(&options).is_ok());
+        assert!(!Options::checked(&options).unwrap().config.check_trees);
         let lints = Options::checked(&["-Wunused:all", "-Wnonunit-statement"]).unwrap().config.warnings.lints;
         assert!(lints.contains(syntax::config::Lints::NONUNIT_STATEMENT));
     }
