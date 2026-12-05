@@ -5,6 +5,7 @@
 //! `type Block = Trees.Block[Int]` (dotty's `followTypeAlias` in `typedUnApply`).
 
 use super::super::Typer;
+use super::super::refusal::Refusal;
 use super::UnapplyPattern;
 use super::fun::has_errors_since;
 use crate::ctx::Mode;
@@ -16,11 +17,7 @@ impl UnapplyPattern {
     /// with a companion object, returns a reference to that companion at `qual`'s span; `None`
     /// for other extractors and when `C` as a type does not type without errors. Refuses a `C`
     /// whose type is outside the subset.
-    pub fn followed_type_alias(
-        &self,
-        t: &mut Typer<'_>,
-        qual: NodeId,
-    ) -> Result<Option<NodeId>, &'static str> {
+    pub fn followed_type_alias(&self, t: &mut Typer<'_>, qual: NodeId) -> Result<Option<NodeId>, Refusal> {
         let as_type = |name: TName| TName { is_type: true, ..name };
         let renamed = match *t.ast.tree(qual) {
             Tree::Ident { name } => Tree::Ident { name: as_type(name) },
@@ -40,7 +37,7 @@ impl UnapplyPattern {
         let errors = has_errors_since(t, reported);
         t.retract_diags(reported);
         if !clean {
-            return Err("extractor type alias outside the subset");
+            return Err(Refusal::gap("extractor type alias outside the subset"));
         }
         if errors || t.u.referenced_alias(tpe).is_none() {
             return Ok(None);
