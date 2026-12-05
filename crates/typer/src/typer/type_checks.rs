@@ -4,7 +4,7 @@
 //! call (dotty's `Inlines.Intrinsics.compileForErrors`).
 
 use super::did_you_mean::close;
-use super::{Pt, Typer};
+use super::{Pt, Recorded, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::inlining::{CheckedErrors, ErrorKind, code_errors};
 use crate::tpd::TNodeId;
@@ -80,7 +80,8 @@ impl Typer<'_> {
         let undone = refused.is_none() && self.diags.items[end..].iter().any(|d| d.level == Level::Error);
         if errors == 0 && self.unsupported.is_none() {
             let span = self.ast.span(block);
-            self.unsupported = refused.or_else(|| undone.then(|| (span, UNDONE_REFUSAL.to_owned())));
+            self.unsupported =
+                refused.or_else(|| undone.then(|| Recorded::new(span, UNDONE_REFUSAL.to_owned())));
         }
         if let (Some((_, first)), Some(f)) = (&mut self.checked_code, first_refusal) {
             *first = Some(first.unwrap_or(mark).min(f).min(mark));

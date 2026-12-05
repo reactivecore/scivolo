@@ -256,10 +256,10 @@ impl Host for Typer<'_> {
         let outer = self.enter_file(self.file_of(at));
         let typed = catch_unwind(AssertUnwindSafe(|| self.typed_code_in(code, ctx)));
         self.enter_file(outer);
-        if let Some((span, _)) = self.unsupported.as_mut().filter(|_| !refused_before)
-            && span.is_in_other_source()
+        if let Some(r) = self.unsupported.as_mut().filter(|_| !refused_before)
+            && r.at.is_in_other_source()
         {
-            *span = at;
+            r.at = at;
         }
         self.swap_lent((u, tpd, names, fresh));
         typed.unwrap_or_else(|panic| resume_unwind(panic))

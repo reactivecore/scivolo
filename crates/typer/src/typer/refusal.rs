@@ -2,6 +2,7 @@
 //! the bare text.
 
 use super::implicits::{AMBIGUOUS, MISFITS};
+use syntax::ast::Span;
 
 /// What a refusal says about the program.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -61,6 +62,23 @@ impl From<&'static str> for Refusal {
 impl From<Refusal> for &'static str {
     fn from(refusal: Refusal) -> Self {
         refusal.text
+    }
+}
+
+/// A refusal recorded for the user (`Typer::unsupported`): where, its text, and its kind.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Recorded {
+    pub at: Span,
+    pub text: String,
+    pub kind: RefusalKind,
+}
+
+impl Recorded {
+    /// Creates the record of text `text` at `at`, with the kind of a known refusal of that text,
+    /// else `Gap`.
+    pub fn new(at: Span, text: String) -> Self {
+        let kind = Refusal::known(&text).map_or(RefusalKind::Gap, |r| r.kind);
+        Recorded { at, text, kind }
     }
 }
 

@@ -4,15 +4,14 @@
 //! whether a view on the qualifier of the call may type them again (dotty's cache of typed
 //! arguments in `FunProto`).
 
-use super::super::Typer;
 use super::super::implicits::is_plain_arg;
-use syntax::ast::Span;
+use super::super::{Recorded, Typer};
 use syntax::diag::Level;
 
 /// The reports before an argument is typed: the number of diagnostics and the refusal.
 pub struct ArgReports {
     diags: usize,
-    unsupported: Option<(Span, String)>,
+    unsupported: Option<Recorded>,
 }
 
 /// How an argument fared when typed against its parameter type.

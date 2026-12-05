@@ -1,8 +1,8 @@
 //! Constructs outside the subset and type errors, each with an error tree in its place.
 
-use super::Typer;
 use super::implicits::{CANDIDATE_OUTSIDE, NESTED_OUTSIDE};
 use super::overloads::{NO_APPLICABLE, NO_SIZE};
+use super::{Recorded, Typer};
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::{NodeId, Span, TName};
 use syntax::config::{Migration, Severity};
@@ -27,14 +27,14 @@ pub const TRIAL_FAILURES: [&str; 6] =
 /// The refusal recorded at a point and the first refusal of the code of `typeChecks` then.
 #[derive(Clone, PartialEq)]
 pub struct RefusalMark {
-    pub recorded: Option<(Span, String)>,
+    pub recorded: Option<Recorded>,
     checked_first: Option<usize>,
 }
 
 impl RefusalMark {
     /// Tells whether `self` is `earlier` or differs only by a refusal of `TRIAL_FAILURES`.
     pub fn fails_only_since(&self, earlier: &RefusalMark) -> bool {
-        let failure = self.recorded.as_ref().is_some_and(|(_, what)| TRIAL_FAILURES.contains(&what.as_str()));
+        let failure = self.recorded.as_ref().is_some_and(|r| TRIAL_FAILURES.contains(&r.text.as_str()));
         self == earlier || failure && self.checked_first == earlier.checked_first
     }
 }
@@ -61,7 +61,7 @@ impl Typer<'_> {
     /// call tried and refused so is refused, not failed, as dotty's trial of it may succeed.
     pub fn refused_since(&self, mark: &RefusalMark) -> bool {
         self.unsupported != mark.recorded
-            && self.unsupported.as_ref().is_some_and(|(_, what)| !TRIAL_FAILURES.contains(&what.as_str()))
+            && self.unsupported.as_ref().is_some_and(|r| !TRIAL_FAILURES.contains(&r.text.as_str()))
     }
 
     /// Records that `id` is outside the subset; an error tree in its place.
@@ -114,7 +114,7 @@ impl Typer<'_> {
                 }
                 _ => what.to_owned(),
             };
-            self.unsupported = Some((span, what));
+            self.unsupported = Some(Recorded::new(span, what));
         }
     }
 

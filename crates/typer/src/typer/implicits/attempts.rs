@@ -78,9 +78,9 @@ impl Typer<'_> {
     /// Restores the recorded fallback to `before`, keeping one recorded since as the undone one.
     pub fn restore_unsupported(&mut self, before: RefusalMark) {
         if self.unsupported != before.recorded
-            && let Some((_, what)) = self.unsupported.take()
+            && let Some(r) = self.unsupported.take()
         {
-            self.undone_unsupported = Some(what);
+            self.undone_unsupported = Some(r.text);
         }
         self.restore_refusals(before);
     }

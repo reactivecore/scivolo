@@ -36,7 +36,7 @@ impl UnapplyPattern {
         let first = self.select_unapply(t, qual, true);
         let first_refusal = t.refusal_mark();
         let missing = unsupported.recorded.is_none()
-            && first_refusal.recorded.as_ref().is_some_and(|(_, w)| w == MEMBER_NOT_FOUND);
+            && first_refusal.recorded.as_ref().is_some_and(|r| r.text == MEMBER_NOT_FOUND);
         let failed = missing
             || match first {
                 Ok(_) => has_errors_since(t, reported),
