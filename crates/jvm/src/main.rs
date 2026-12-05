@@ -119,8 +119,11 @@ fn main() {
     if let Some(path) = &report {
         let warnings = &warnings.items;
         let deps = (&dependencies, &jars[..]);
+        let java_files = java_sources.files().iter().map(|(n, t)| SourceFile::new(n.clone(), t.clone()));
+        let located: Vec<SourceFile> = sources.iter().cloned().chain(java_files).collect();
+        let given: Vec<&String> = files.iter().chain(&java).copied().collect();
         let run =
-            report::Run { given: &files, sources: &sources, written, refused: &refused, warnings, deps };
+            report::Run { given: &given, sources: &located, written, refused: &refused, warnings, deps };
         report::write(path, &run, fatal).unwrap_or_else(|e| fail(&e));
     }
     if whole {

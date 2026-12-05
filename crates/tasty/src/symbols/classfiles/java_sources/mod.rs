@@ -19,9 +19,11 @@ mod scanner;
 mod syntax;
 mod text_blocks;
 mod type_signatures;
+mod written_positions;
 mod written_types;
 
 pub use member_annotations::{SourceAnnotation, SourceArg};
+pub use written_positions::{WrittenSignatures, WrittenType};
 
 use super::super::Universe;
 use classfile::ClassInfo;
@@ -29,18 +31,21 @@ use rustc_hash::FxHashMap;
 use std::sync::Arc;
 use syntax::{Class, Unit};
 
-/// The Java sources of a run: their units, and where each class is by internal name.
+/// The Java sources of a run: their files (name and text), their units, and where each class is
+/// by internal name.
 #[derive(Clone, Default)]
 pub struct JavaSources {
+    files: Arc<Vec<(String, String)>>,
     units: Vec<Arc<Unit>>,
     classes: Arc<FxHashMap<String, (usize, Vec<usize>)>>,
 }
 
-/// A class of a Java source: its unit, the indices of it and its outer classes from the top
-/// level, its internal name.
+/// A class of a Java source: its unit, the index of its file, the indices of it and its outer
+/// classes from the top level, its internal name.
 #[derive(Clone)]
 pub struct Located {
     pub unit: Arc<Unit>,
+    pub file: usize,
     path: Vec<usize>,
     pub internal: String,
 }
@@ -59,7 +64,8 @@ impl Located {
             return None;
         }
         let (internal, _) = self.internal.rsplit_once('$')?;
-        Some(Located { unit: self.unit.clone(), path: outer.to_vec(), internal: internal.to_owned() })
+        let (unit, path, internal) = (self.unit.clone(), outer.to_vec(), internal.to_owned());
+        Some(Located { unit, file: self.file, path, internal })
     }
 
     /// The internal names of this class and the classes it is nested in, innermost first.
@@ -88,7 +94,12 @@ impl JavaSources {
             }
             units.push(Arc::new(unit));
         }
-        Ok(JavaSources { units, classes: Arc::new(classes) })
+        Ok(JavaSources { files: Arc::new(files.to_vec()), units, classes: Arc::new(classes) })
+    }
+
+    /// The files of the sources, name and text, in the order given.
+    pub fn files(&self) -> &[(String, String)] {
+        &self.files
     }
 
     /// The dotted names of the sources' packages.
@@ -119,8 +130,8 @@ impl JavaSources {
     /// Where class `internal` is, if the sources declare it.
     pub fn located(&self, internal: &str) -> Option<Located> {
         let (unit, path) = self.classes.get(internal)?;
-        let (unit, path, internal) = (self.units[*unit].clone(), path.clone(), internal.to_owned());
-        Some(Located { unit, path, internal })
+        let (file, path, internal) = (*unit, path.clone(), internal.to_owned());
+        Some(Located { unit: self.units[file].clone(), file, path, internal })
     }
 
     /// The classes of the sources, nested ones included, by internal name.

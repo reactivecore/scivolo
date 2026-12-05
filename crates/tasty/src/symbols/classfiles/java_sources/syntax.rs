@@ -60,9 +60,16 @@ pub enum Type {
     Array(Box<Type>),
 }
 
-/// A type argument.
+/// A type argument and the byte offset it is written at, none for one the reader adds.
 #[derive(Clone)]
-pub enum Arg {
+pub struct Arg {
+    pub kind: ArgKind,
+    pub at: Option<u32>,
+}
+
+/// What a type argument is.
+#[derive(Clone)]
+pub enum ArgKind {
     Type(Type),
     Wildcard,
     Extends(Type),

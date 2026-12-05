@@ -291,7 +291,8 @@ fn a_receiver_parameter_is_refused_by_name() {
 /// Type arguments of a Scala class in Java signatures are checked against its bounds (dotty's
 /// `tests/neg/java-wrong-bounds`): `D<String>` for `class D[T >: A]` is an E057 error, `D<A>`,
 /// `D<B>`, `D<Object>` and `D<?>` are not, nor are applications nested in a method's signature,
-/// as `List<D<String>>` and `D<String>[]`.
+/// as `List<D<String>>` and `D<String>[]`. Each error is at its argument in the Java file, as
+/// dotty's.
 #[test]
 fn java_signatures_with_type_arguments_outside_scala_bounds_are_e057_errors() {
     let Some((mut wrong, _)) = scivolo("wrongbounds") else { return };
@@ -300,6 +301,10 @@ fn java_signatures_with_type_arguments_outside_scala_bounds_are_e057_errors() {
     let error = "Type argument String does not conform to lower bound A";
     let object = "Type argument Object does not conform to upper bound Comparable[Object]";
     assert!(!rejected.status.success() && stderr.contains(error) && stderr.contains(object), "{stderr}");
+    for at in ["1:27", "7:18", "11:24", "13:29", "15:29"] {
+        assert!(stderr.contains(&format!("J_2.java:{at}: {error}")), "{at}: {stderr}");
+    }
+    assert!(stderr.contains(&format!("J_2.java:17:29: {object}")), "{stderr}");
     let Some((mut right, _)) = scivolo("rightbounds") else { return };
     run(&mut right);
 }

@@ -158,8 +158,7 @@ def one(path):
     files = sorted(f for f in path.rglob("*") if f.suffix in (".scala", ".java")) if path.is_dir() else [path]
     if any(OTHER_COMPILER.search(f.name) for f in files):
         return "skipped", "other compiler"
-    scala = (f for f in files if f.suffix == ".scala")
-    expected = sum((markers(f.read_text(errors="replace"), f.name) for f in scala), collections.Counter())
+    expected = sum((markers(f.read_text(errors="replace"), f.name) for f in files), collections.Counter())
     ordinals = sorted({group(f) for f in files}) if path.is_dir() else [None]
 
     work, runs, outs, deadline = Path(tempfile.mkdtemp(dir=WORK)), [], [], time.monotonic() + TIMEOUT
