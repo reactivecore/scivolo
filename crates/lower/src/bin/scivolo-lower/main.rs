@@ -122,9 +122,7 @@ fn main() {
     });
     let mut options: Vec<&str> = scalac_options.iter().map(String::as_str).collect();
     for s in &sources {
-        let directives = lower::directives::directives(&s.text, "3.9.0");
-        options
-            .extend(directives.unwrap_or_else(|d| fail(&format!("the typer does not support {d}"))).options);
+        options.extend(lower::driver::directives(&s.text).unwrap_or_else(|e| fail(&e)).options);
     }
     let Options { config: cfg, fatal, macros: settings, java_output_version, .. } =
         lower::driver::checked_options(&options).unwrap_or_else(|e| fail(&e));

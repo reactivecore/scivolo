@@ -1,12 +1,10 @@
 //! What the compile drivers share: reading sources and options, and printing a run's outcome.
 
+use crate::directives::Directives;
 use crate::{FileRefusal, Isolated, Options, Refusal};
 use std::path::Path;
 use syntax::diag::{Diagnostics, Level};
 use syntax::source::{SourceFile, Sources};
-
-/// The Scala version whose `//> using scala` directives the frontend honours.
-const SCALA: &str = "3.9.0";
 
 /// Reads the source files `files`, each named by its path from the working directory, and adds
 /// the options of their `//> using options` directives to `options`. Refuses a file it cannot
@@ -14,12 +12,22 @@ const SCALA: &str = "3.9.0";
 pub fn read_sources(files: &[&String], options: &mut Vec<String>) -> Result<Vec<SourceFile>, String> {
     let read = |f: &&String| {
         let text = std::fs::read_to_string(f).map_err(|e| format!("reading {f}: {e}"))?;
-        let directives = crate::directives::directives(&text, SCALA)
-            .map_err(|d| format!("the typer does not support {d}"))?;
-        options.extend(directives.options.into_iter().map(str::to_owned));
+        options.extend(directives(&text)?.options.into_iter().map(str::to_owned));
         Ok(SourceFile::new(relative_path(f), text))
     };
     files.iter().map(read).collect()
+}
+
+/// Reads the `//> using` directives of source `text`; refuses the first one the frontend does
+/// not honour, naming it.
+pub fn directives(text: &str) -> Result<Directives<'_>, String> {
+    crate::directives::directives(text, libimage::SCALA)
+        .map_err(|d| format!("the typer does not support {d}"))
+}
+
+/// Determines the refusal of option `o`, which the frontend does not implement.
+fn refused_option(o: &str) -> String {
+    format!("the typer does not support option `{o}`")
 }
 
 /// Determines path `f` from the working directory, the source root (dotty's
@@ -33,7 +41,13 @@ pub fn relative_path(f: &str) -> String {
 /// Reads compiler options `options` as `Options::checked` does; refuses the first option the
 /// frontend does not implement, naming it.
 pub fn checked_options(options: &[&str]) -> Result<Options, String> {
-    Options::checked(options).map_err(|o| format!("the typer does not support option `{o}`"))
+    Options::checked(options).map_err(|o| refused_option(&o))
+}
+
+/// Reads compiler options `options` as `Options::checked_to_run` does, for a driver that runs
+/// what it compiles; refuses as `checked_options`.
+pub fn checked_options_to_run(options: &[&str]) -> Result<Options, String> {
+    Options::checked_to_run(options).map_err(|o| refused_option(&o))
 }
 
 /// Determines the outcome of a run whose sources were refused as a whole for `refusal`: one
@@ -90,4 +104,18 @@ pub fn print_warnings(sources: &[SourceFile], diags: &Diagnostics) -> Result<boo
         eprintln!("warning: {at}{}", w.message);
     }
     Ok(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{checked_options, checked_options_to_run, directives};
+
+    #[test]
+    fn every_driver_refuses_a_directive_and_an_option_with_one_message() {
+        let directive = directives("//> using resourceDir res\n").err();
+        assert_eq!(directive.as_deref(), Some("the typer does not support `//> using resourceDir`"));
+        let option = "the typer does not support option `-Xprint:typer`";
+        assert_eq!(checked_options(&["-Xprint:typer"]).err().as_deref(), Some(option));
+        assert_eq!(checked_options_to_run(&["-Xprint:typer"]).err().as_deref(), Some(option));
+    }
 }

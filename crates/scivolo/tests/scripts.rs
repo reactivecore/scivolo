@@ -141,8 +141,8 @@ fn scripts_run_or_fail_with_their_errors() {
     }
     fails(&[], "refused.scala", "refused.scala: the typer does not support ");
     fails(&[], "refused.scala", " at 1:");
-    fails(&[], "directive.scala", "directive.scala: `//> using resourceDir` is not supported\n");
-    fails(&[], "old.scala", "old.scala: `//> using scala 3.3` is not supported\n");
+    fails(&[], "directive.scala", "directive.scala: the typer does not support `//> using resourceDir`\n");
+    fails(&[], "old.scala", "old.scala: the typer does not support `//> using scala 3.3`\n");
 
     let r = scivolo(&dir, "warn.scala");
     assert!(r.out.status.success(), "{}", r.stderr);
