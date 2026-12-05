@@ -117,9 +117,9 @@ fn is_class_type(u: &mut tasty::Universe, t: TypeId) -> bool {
     }
 }
 
-/// `t` with match types reduced and compile-time operations folded, everywhere (dotty's
-/// `simplified` of an inferred type); a type reached again inside its own reduction is left as
-/// it is.
+/// `t` with match types reduced and compile-time operations folded, everywhere but in the bodies
+/// of match type cases (dotty's `simplified` of an inferred type); a type reached again inside its
+/// own reduction is left as it is.
 pub fn normalize_all(u: &mut tasty::Universe, t: TypeId) -> TypeId {
     normalize_outside(u, t, &mut Vec::new(), &mut false)
 }
@@ -135,6 +135,10 @@ fn normalize_outside(
             _ if reducing.contains(&part) => {
                 *cyclic = true;
                 return Some(part);
+            }
+            Type::MatchCase(pat, body) => {
+                let pat = normalize_outside(u, pat, reducing, cyclic);
+                return Some(u.intern_type(Type::MatchCase(pat, body)));
             }
             Type::Applied(tycon, _) if u.lambda(tycon).is_some() => u.beta_reduced(part),
             Type::Applied(..) | Type::Match { .. } => u.try_normalize(part)?,

@@ -27,6 +27,8 @@ fn constant_indices_out_of_bounds_are_errors() {
   def elem(xs: (Int, String)) = xs(2)
   def unknown(xs: NonEmptyTuple) = xs(-2)
   def ok(xs: (Int, String)) = xs(1)
+  def neg(xs: (Int, String)) = xs(-1)
+  def declared(xs: (Int, String)): Tuple.Elem[(Int, String), -1] = xs(-1)
 }";
     let Some(errors) = errors(text) else { return };
     let line = |n: usize| text.lines().take(n - 1).map(|l| l.len() + 1).sum::<usize>();
@@ -35,6 +37,8 @@ fn constant_indices_out_of_bounds_are_errors() {
         [
             (line(2) + 35, "index out of bounds: 2".to_string()),
             (line(3) + 35, "index out of bounds: -2".to_string()),
+            (line(5) + 34, "index out of bounds: -1".to_string()),
+            (line(6) + 70, "index out of bounds: -1".to_string()),
         ]
     );
 }
