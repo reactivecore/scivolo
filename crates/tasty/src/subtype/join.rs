@@ -25,7 +25,7 @@ impl Universe {
         let (a, b) = (not_match(self, a, da), not_match(self, b, db));
         let (aw, bw) = (self.super_type(a), self.super_type(b));
         if aw != a || bw != b {
-            let (sa, sb) = (self.is_singleton_type(a), self.is_singleton_type(b));
+            let (sa, sb) = (self.is_singleton(a), self.is_singleton(b));
             let or = |u: &mut Self, x, y| u.lub(x, y);
             let next = if bw == b {
                 or(self, aw, b)
@@ -79,14 +79,6 @@ impl Universe {
         }
     }
 
-    fn is_singleton_type(&self, t: TypeId) -> bool {
-        match *self.ty(t) {
-            Type::Sym(_, s) => self.symbol(s).kind.is_term(),
-            Type::TermRef(..) | Type::This(_) | Type::Constant(..) | Type::Str(_) => true,
-            _ => false,
-        }
-    }
-
     /// `t` widened once unless it is a class type (dotty's `superType`): a singleton to its
     /// type, an abstract type to its upper bound, an alias or an application of one to its
     /// target, a match type to its bound.
@@ -94,7 +86,7 @@ impl Universe {
         if self.is_class_ref(t) {
             return t;
         }
-        if self.is_singleton_type(t) {
+        if self.is_singleton(t) {
             return self.widen(t);
         }
         if let Some(hi) = self.opaque_upper(t) {

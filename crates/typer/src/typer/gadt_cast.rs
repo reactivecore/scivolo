@@ -75,7 +75,7 @@ impl Typer<'_> {
     fn is_singleton_tree(&mut self, tree: TNodeId) -> bool {
         let tpe = self.tpd.tpe(tree);
         let underlying = unannotated(self.u, tpe);
-        self.is_singleton(underlying)
+        self.u.is_singleton(underlying)
     }
 
     /// Tells whether `a` conforms to `b` without the GADT bounds, constraining type variables.

@@ -85,7 +85,7 @@ impl Typer<'_> {
         if self.u.lambda(tpe).is_some() {
             return Some(self.new_of_type_lambda(id, tpt, tpe));
         }
-        if !self.is_singleton(tpe) {
+        if !self.u.is_singleton(tpe) {
             return None;
         }
         let shown = self.u.show_user(tpe);

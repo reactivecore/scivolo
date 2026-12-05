@@ -8,7 +8,7 @@
 use super::explicit_outer::{enclosing_instance, terms};
 use super::local_free::{enclosing_class, is_local};
 use super::outer_traits::outer_class;
-use super::type_tests::singletons::{is_instance, is_singleton, singleton, singleton_in};
+use super::type_tests::singletons::{is_instance, singleton, singleton_in};
 use crate::Lower;
 use tasty::{SymbolId, TypeId};
 use typer::tpd::{TNodeId, Tree};
@@ -92,7 +92,7 @@ pub fn outer_test(l: &mut Lower, target: TypeId) -> Option<OuterTest> {
         return None;
     }
     let has_field = l.u.is_trait(c) || enclosing_instance(l, c).is_some();
-    if is_singleton(l, pre) {
+    if l.u.is_singleton(pre) {
         return has_field.then_some(OuterTest::Is(pre));
     }
     let base = l.u.class_symbol(pre)?;

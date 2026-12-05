@@ -53,7 +53,7 @@ fn super_type_upcast(t: &mut Typer, pat: TypeId, scrut: TypeId) -> bool {
         | Type::Constant(..)
         | Type::Str(_)
         | Type::Skolem(..)
-            if t.is_singleton(scrut) =>
+            if t.u.is_singleton(scrut) =>
         {
             Some(t.u.widen(scrut))
         }

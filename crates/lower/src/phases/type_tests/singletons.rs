@@ -27,15 +27,6 @@ pub fn is_instance(l: &mut Lower, expr: TNodeId, tp: TypeId, value: Option<TNode
     Some(l.call(expr, l.defs.eq, &[value]))
 }
 
-/// Whether `tp` is the type of one value: a path or a constant.
-pub fn is_singleton(l: &Lower, tp: TypeId) -> bool {
-    match *l.u.ty(tp) {
-        Type::TermRef(..) | Type::This(_) | Type::Constant(..) | Type::Str(_) => true,
-        Type::Sym(_, s) => l.u.symbol(s).kind.is_term(),
-        _ => false,
-    }
-}
-
 /// Whether dealiased type `tp` is or has as a part of its union or intersection `this.type` of a
 /// value class, whose value its extension methods take as a parameter.
 pub fn has_value_class_this(l: &mut Lower, tp: TypeId) -> bool {
@@ -57,9 +48,6 @@ pub fn singleton(l: &mut Lower, tp: TypeId) -> Option<TNodeId> {
 
 /// The value of singleton type `tp` without a span in `owner`, if known (dotty's `singleton`).
 pub fn singleton_in(l: &mut Lower, tp: TypeId, owner: Option<SymbolId>) -> Option<TNodeId> {
-    if !is_singleton(l, tp) {
-        return None;
-    }
     match *l.u.ty(tp) {
         Type::This(c) => {
             let c = l.u.class_symbol(c)?;
@@ -69,7 +57,7 @@ pub fn singleton_in(l: &mut Lower, tp: TypeId, owner: Option<SymbolId>) -> Optio
             let lit = literal(l.u, tp)?;
             Some(l.tpd.node(lit, Span::NONE, Some(tp), None))
         }
-        Type::Sym(prefix, s) => Some(reference(l, prefix, s, owner)),
+        Type::Sym(prefix, s) if l.u.symbol(s).kind.is_term() => Some(reference(l, prefix, s, owner)),
         Type::TermRef(prefix, name) => {
             let s = l.u.resolve(prefix, name, false)?;
             Some(reference(l, Some(prefix), s, owner))

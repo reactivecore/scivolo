@@ -69,13 +69,13 @@ impl Typer<'_> {
             let (flags, kind) = (self.u.symbol(s).flags, self.u.symbol(s).kind);
             if flags.has(LAZY) && !flags.has(OBJECT) {
                 let info = self.u.info(s);
-                if self.is_singleton(info) && self.path_problem(info).is_none() {
+                if self.u.is_singleton(info) && self.path_problem(info).is_none() {
                     return None;
                 }
                 if !self.is_effectively_final(s) {
                     return Some(format!(" refers to nonfinal lazy value {}", self.u.symbol(s).name));
                 }
-                if !self.is_singleton(info) && !self.is_concrete_type(info) {
+                if !self.u.is_singleton(info) && !self.is_concrete_type(info) {
                     let shown = self.u.show_user(t);
                     return Some(format!("s underlying type {shown} is not a concrete type"));
                 }

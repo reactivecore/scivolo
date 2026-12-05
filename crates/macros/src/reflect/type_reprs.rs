@@ -90,12 +90,7 @@ impl Host {
     }
 
     pub fn is_singleton(&mut self, t: TypeId) -> bool {
-        match *self.u.ty(t) {
-            Type::Sym(_, s) => self.u.symbol(s).kind.is_term(),
-            Type::TermRef(..) | Type::This(_) | Type::Super(..) | Type::Skolem(..) => true,
-            Type::Constant(..) | Type::Str(_) => true,
-            _ => false,
-        }
+        self.u.is_singleton(t)
     }
 
     pub fn base_classes(&mut self, t: TypeId) -> Fallible<Vec<SymbolId>> {

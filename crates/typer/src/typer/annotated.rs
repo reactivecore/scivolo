@@ -82,7 +82,7 @@ impl Typer<'_> {
         if let (true, &Type::This(c)) = (self.u.keeps_captures, self.u.ty(stripped)) {
             return self.widened_this(stripped, c);
         }
-        if self.is_singleton(stripped) { self.u.widen(stripped) } else { t }
+        if self.u.is_singleton(stripped) { self.u.widen(stripped) } else { t }
     }
 
     /// `t` without its `@unchecked` annotation (dotty's `dropAnnot(defn.UncheckedAnnot)`).

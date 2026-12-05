@@ -164,7 +164,7 @@ impl Cmp<'_> {
                 _ => Atoms::Unmodelled,
             },
             Type::Method { .. } | Type::Poly { .. } | Type::Bounds(..) | Type::Wildcard(_) => Atoms::Unknown,
-            _ if self.is_singleton(t) => {
+            _ if self.u.is_singleton(t) => {
                 self.provisional = true;
                 self.singleton_atoms(t, depth)
             }

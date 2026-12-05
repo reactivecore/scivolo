@@ -28,7 +28,7 @@ impl Typer<'_> {
         if let Some(c) = self.types().direct_class(t) {
             return Some(vec![c]);
         }
-        let singleton = self.types().is_singleton(t);
+        let singleton = self.u.is_singleton(t);
         match *self.u.ty(t) {
             Type::And(a, b) | Type::Or(a, b, _) => {
                 let mut classes = self.found_classes(a)?;
