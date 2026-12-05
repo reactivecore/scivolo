@@ -10,9 +10,9 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use tasty::Universe;
 
-/// Why fresh-name numbers differ: dotty numbers fresh names per compilation unit, and all files
-/// of macros.jar come from one source, `Macros.scala`; a TASTy file lowered alone numbers its own
-/// from 1, as dotty's `-from-tasty` does (case 1).
+/// Why fresh-name numbers differ: dotty numbers fresh names per compilation unit, and each source
+/// of macros.jar (`Macros.scala`, `Parking.scala`, ...) holds several TASTy files; a TASTy file
+/// lowered alone numbers its own from 1, as dotty's `-from-tasty` does (case 1).
 const FRESH: &str = "fresh names numbered per source, not per TASTy file";
 /// Why columns differ, and lines where the tree spans several: dotty does not pickle a span whose
 /// start and end are those of its children's, so a point after the start is lost

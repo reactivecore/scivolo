@@ -89,13 +89,16 @@ impl Vm {
         let me = self.threads.sched.current;
         let mut before = None;
         loop {
+            let owner = self.threads.initializing.get(&name).map(|&(owner, _)| owner);
+            if owner.is_none_or(|o| o == me || self.acts_as(o)) {
+                break;
+            }
             match self.threads.initializing.get_mut(&name) {
-                Some((owner, waiters)) if *owner != me && before.is_some() => waiters.push(me),
-                Some((owner, _)) if *owner != me => {
+                Some((_, waiters)) if before.is_some() => waiters.push(me),
+                _ => {
                     before = Some(self.set_thread_state("Waiting")?);
                     continue;
                 }
-                _ => break,
             }
             if !self.block(crate::threads::Wait::Monitor, None) {
                 break;

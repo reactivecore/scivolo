@@ -9,8 +9,8 @@ const MAX_SEARCHES: usize = 64;
 
 impl Inlining<'_> {
     /// Runs the expansion of `call` until it returns, answering the implicit searches it makes;
-    /// `MacroError::Search` once a macro whose run cannot park (in the browser build, a macro
-    /// annotation, a search off the macro's main thread) made `MAX_SEARCHES` of them. A search
+    /// `MacroError::Search` once a macro whose run cannot park (in the browser build, a search
+    /// off the macro's main thread) made `MAX_SEARCHES` of them. A search
     /// the typer refuses refuses the expansion, its parked run given up.
     pub fn run_macro(&mut self, call: &mut MacroCall) -> Result<Result<Expanded, MacroError>, Unsupported> {
         loop {

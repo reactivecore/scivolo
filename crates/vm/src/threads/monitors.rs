@@ -47,8 +47,19 @@ impl Vm {
         Ok(())
     }
 
-    /// Takes or re-enters `obj`'s monitor for thread `me` unless another thread owns it.
+    /// Whether the running thread acts as thread `owner` in the monitors and modules `owner`
+    /// holds: `owner` is a macro's main thread parked in an implicit search and the running thread
+    /// the main thread of a macro expanded in that search, as dotty runs both on one thread.
+    pub fn acts_as(&self, owner: ThreadId) -> bool {
+        let sched = &self.threads.sched;
+        sched.current == self.threads.interrupts.main && sched.info[owner].blocked == Some(Wait::Macro)
+    }
+
+    /// Takes or re-enters `obj`'s monitor for thread `me` unless another thread owns it, one `me`
+    /// does not act as (`acts_as`).
     fn try_enter(&mut self, obj: usize, me: ThreadId) -> bool {
+        let owner = self.threads.monitors.0.get(&obj).and_then(|m| m.owner);
+        let reenters = owner.is_some_and(|o| o == me || self.acts_as(o));
         let m = self.threads.monitors.0.entry(obj).or_default();
         match m.owner {
             None => {
@@ -56,7 +67,7 @@ impl Vm {
                 m.count = 1;
                 true
             }
-            Some(owner) if owner == me => {
+            Some(_) if reenters => {
                 m.count += 1;
                 true
             }
@@ -120,7 +131,7 @@ impl Vm {
 
     pub fn holds_monitor(&self, obj: usize) -> bool {
         let owner = self.threads.monitors.0.get(&obj).and_then(|m| m.owner);
-        owner == Some(self.threads.sched.current)
+        owner.is_some_and(|o| o == self.threads.sched.current || self.acts_as(o))
     }
 
     /// Throws `IllegalMonitorStateException` unless the running thread owns `obj`'s monitor.

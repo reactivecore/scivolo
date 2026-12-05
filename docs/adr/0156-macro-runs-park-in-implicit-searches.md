@@ -23,10 +23,10 @@ of the searches. dotty runs the macro once and has no limit.
 - **Give up**: when the typer refuses an answer, it calls the expansion with `abandon`; the run,
   and runs still parked inside it, resume with `VmError::Cancelled`, which unwinds without
   `catch` or `finally`, and the expansion is refused.
-- **Reruns stay** where a thread cannot park: the browser build (no coroutines), macro
-  annotations, searches off the macro's main thread. There a search refuses the run, the
-  expansion runs again with the answers, at most 64 times (`MAX_SEARCHES`), as dotty's
-  deterministic macro asks the same searches in the same order.
+- **Reruns stay** where a thread cannot park: the browser build (no coroutines) and searches off
+  the macro's main thread. There a search refuses the run, the expansion runs again with the
+  answers, at most 64 times (`MAX_SEARCHES`), as dotty's deterministic macro asks the same
+  searches in the same order. A macro annotation that searches stays refused.
 - **ADR 0149**: a run that parked returns from the driver before its round of deferred files;
   the round follows when the run ends, and the expansion then runs again from its start.
 
@@ -41,4 +41,4 @@ of the searches. dotty runs the macro once and has no limit.
 - The collector scans a parked thread's frames as any suspended thread's.
 - Each parked run keeps its main stack's address space reserved until it ends.
 - Threads a parked macro started keep running in the scheduler of a nested expansion.
-- Two paths: the browser build, macro annotations and searches off the main thread rerun.
+- Two paths: the browser build and searches off the main thread rerun.

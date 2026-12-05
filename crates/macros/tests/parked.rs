@@ -61,6 +61,20 @@ fn cases() -> Vec<Case> {
             expansions: 1,
             parks: 1,
         },
+        Case {
+            name: "a monitor the parked run holds",
+            source: "import macrolib.*\nobject Test:\n  val s = Parking.locked\n".into(),
+            holds: "held",
+            expansions: 2,
+            parks: 1,
+        },
+        Case {
+            name: "a module the parked run constructs",
+            source: "import macrolib.*\nobject Test:\n  val s = Parking.initializing\n".into(),
+            holds: "peeked null",
+            expansions: 2,
+            parks: 1,
+        },
     ]
 }
 
