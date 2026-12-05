@@ -3,8 +3,8 @@
 //! Whether trying a candidate would make the implicit search diverge (dotty's
 //! `checkDivergence`).
 
-use super::super::Typer;
 use super::super::type_ops::TypeOps;
+use super::super::{Refusal, Typer};
 use super::candidates::Candidate;
 use super::measures::Measure;
 use super::search::ImplicitSearch;
@@ -12,12 +12,12 @@ use super::views::ViewProto;
 use tasty::{Binder, Type, TypeId};
 
 /// The refusal of a divergence check that a conversion's prototype leaves open.
-pub const THROUGH_CONVERSION: &str = "divergence check through a conversion";
+pub const THROUGH_CONVERSION: Refusal = Refusal::gap("divergence check through a conversion");
 
 impl ImplicitSearch {
     /// Whether candidate `c` diverges: an equivalent candidate is open on a type no smaller built
     /// from the same symbols, and no by-name argument lies between to tie a knot.
-    pub fn diverges(&self, t: &mut Typer<'_>, c: Candidate) -> Result<bool, &'static str> {
+    pub fn diverges(&self, t: &mut Typer<'_>, c: Candidate) -> Result<bool, Refusal> {
         let pt = self.pt;
         let mut below = self.by_name;
         let mut current: Option<Measure> = None;
@@ -75,7 +75,7 @@ impl ImplicitSearch {
 /// member with prototype `proto`: that is smaller and built from the same symbols. Refused if
 /// `proto` is not fully known, or is as large as `cur`, where dotty compares it with the type
 /// searched for.
-fn proto_diverges(t: &mut Typer<'_>, proto: &ViewProto, cur: &Measure) -> Result<bool, &'static str> {
+fn proto_diverges(t: &mut Typer<'_>, proto: &ViewProto, cur: &Measure) -> Result<bool, Refusal> {
     if !proto.complete {
         return Err(THROUGH_CONVERSION);
     }

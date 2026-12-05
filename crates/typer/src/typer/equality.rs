@@ -5,7 +5,6 @@
 //! conforms to the other, else a `CanEqual` instance found or synthesized.
 
 use super::Typer;
-use super::implicits::is_misfit;
 use crate::ctx::{Ctx, Mode};
 use crate::defn::CAN_EQUAL;
 use crate::tpd::{TNodeId, Tree as T};
@@ -89,7 +88,7 @@ impl Typer<'_> {
         let pt = self.can_equal_type(a, b).ok_or("CanEqual")?;
         match self.implicit_arg(pt, at, ctx, 0) {
             Ok(_) => Ok(()),
-            Err(what) if !is_misfit(what) => Err(what),
+            Err(r) if !r.is_misfit() => Err(r.text),
             Err(_) => match (self.class_or_plain_text(a), self.class_or_plain_text(b)) {
                 (Some(l), Some(r)) if report && self.certainly_incomparable(a, b, at, ctx) => {
                     self.diags.error_at(

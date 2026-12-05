@@ -15,8 +15,9 @@ mod unsynthesized;
 pub use deepen::SelectionProto;
 pub use not_found::summoned_not_found_text;
 
-use super::super::Typer;
 use super::super::dependent_params::{applied_result, mentions_clause_params};
+use super::super::{Refusal, Typer};
+use super::misfits::NOT_FOUND;
 use super::search::AMBIGUOUS;
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
@@ -91,7 +92,7 @@ impl Typer<'_> {
         let args_ctx = self.implicit_args_ctx(tree, ctx);
         let span = self.tpd.span(tree);
         match ImplicitClause::of(self, tree, (span.end_pos(), span.to_synthetic()), args_ctx, 0) {
-            Some(clause) => clause.applied(self),
+            Some(clause) => Ok(clause.applied(self)?),
             None => Ok(tree),
         }
     }
@@ -113,7 +114,7 @@ impl ImplicitClause {
     /// Applies the tree to an argument per parameter: the one found, else its default, else an
     /// error tree for a `given` no definition of the program can supply; fails when an argument
     /// is missing or ambiguous in a way dotty would report otherwise.
-    fn applied(self, t: &mut Typer<'_>) -> Result<TNodeId, &'static str> {
+    fn applied(self, t: &mut Typer<'_>) -> Result<TNodeId, Refusal> {
         let mut found: Vec<Option<TNodeId>> = Vec::new();
         let mut ambiguous = false;
         for (i, &(name, p)) in self.params.iter().enumerate() {
@@ -121,7 +122,7 @@ impl ImplicitClause {
                 break;
             }
             if found.contains(&None) && self.mentions_params(t, p) {
-                return Err("implicit parameter depending on a defaulted one");
+                return Err(Refusal::gap("implicit parameter depending on a defaulted one"));
             }
             let before: Vec<TypeId> = found.iter().flatten().map(|&a| t.tpd.tpe(a)).collect();
             let formal = self.substituted(t, p, &before);
@@ -132,13 +133,13 @@ impl ImplicitClause {
                 arg = t.implicit_arg(formal, self.at, self.ctx, self.depth);
             }
             match arg {
-                Err("no implicit argument") if self.defaultable(t, i, formal) => found.push(None),
-                Err("no implicit argument")
+                Err(NOT_FOUND) if self.defaultable(t, i, formal) => found.push(None),
+                Err(NOT_FOUND)
                     if self.depth > 0 && self.meth.is_some_and(|m| t.may_default(self.tree, m, i)) =>
                 {
-                    return Err("nested implicit argument left to its default");
+                    return Err(Refusal::gap("nested implicit argument left to its default"));
                 }
-                Err(what @ "no implicit argument") if self.depth == 0 => {
+                Err(what @ NOT_FOUND) if self.depth == 0 => {
                     let name = t.u.name(name).to_owned();
                     return self.unsupplied(t, &name, formal).ok_or(what);
                 }
@@ -169,14 +170,14 @@ impl ImplicitClause {
     fn may_profit_from_constraints(
         &self,
         t: &mut Typer<'_>,
-        arg: &Result<TNodeId, &'static str>,
+        arg: &Result<TNodeId, Refusal>,
         i: usize,
         formal: TypeId,
     ) -> bool {
         self.depth == 0
             && match *arg {
                 Err(AMBIGUOUS) => true,
-                Err("no implicit argument") => !t.is_fully_defined(formal) && !self.defaultable(t, i, formal),
+                Err(NOT_FOUND) => !t.is_fully_defined(formal) && !self.defaultable(t, i, formal),
                 _ => false,
             }
     }

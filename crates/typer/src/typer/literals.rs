@@ -2,7 +2,6 @@
 //   compiler/src/dotty/tools/dotc/typer/Typer.scala
 //! Literals and their types (dotty's `typedLiteral`).
 
-use super::implicits::is_misfit;
 use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::tpd::TNodeId;
@@ -111,8 +110,8 @@ impl Typer<'_> {
         let span = self.ast.span(id);
         let arg = match self.implicit_arg(wanted, span.start_pos(), ctx, 0) {
             Ok(arg) => arg,
-            Err(what) if is_misfit(what) => return Ok(None),
-            Err(what) => return Err(what),
+            Err(r) if r.is_misfit() => return Ok(None),
+            Err(r) => return Err(r.text),
         };
         let pattern = ctx.mode.is(Mode::PATTERN);
         let ctx = ctx.with_mode(ctx.mode.without(Mode::PATTERN));

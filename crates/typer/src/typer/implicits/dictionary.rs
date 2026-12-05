@@ -42,7 +42,7 @@ impl Dictionary {
             return Ok(tree);
         }
         let rhss: Option<Vec<TNodeId>> = pruned.iter().map(|&i| self.lazies[i].rhs).collect();
-        let rhss = rhss.ok_or("no implicit argument")?;
+        let rhss = rhss.ok_or(super::misfits::NOT_FOUND.text)?;
         let (cls, ctor) = self.class(t)?;
         let mut members = FxHashMap::default();
         let mut vals = Vec::new();
