@@ -61,6 +61,14 @@ impl Lower<'_> {
         Some(p)
     }
 
+    /// Tells whether `c` is one of the eight primitive value classes of package `scala`, without
+    /// resolving their objects.
+    pub fn is_primitive_class(&mut self, c: SymbolId) -> bool {
+        let class = self.u.symbol(c);
+        let named = class.kind == Kind::Class && PRIMITIVES.iter().any(|(n, _)| *n == class.name);
+        named && class.owner == self.u.package("scala")
+    }
+
     /// The primitive whose object's class declares method `m`.
     fn declaring_primitive(&mut self, m: SymbolId) -> Option<Primitive> {
         let class = self.u.symbol(self.u.symbol(m).owner?);

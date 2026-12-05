@@ -47,7 +47,7 @@ pub fn scala_primitive(l: &mut Lower, m: SymbolId) -> Option<Prim> {
     let owner = l.u.symbol(m).owner?;
     let name = l.u.symbol(m).name.clone();
     let defn = l.u.defn();
-    let value_class = l.primitive_of_class(owner).is_some();
+    let value_class = l.is_primitive_class(owner);
     if name == nme::ADD && (owner == defn.string || value_class && takes_string(l, m)) {
         return Some(Prim::Concat);
     }
