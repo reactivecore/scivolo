@@ -75,7 +75,7 @@ use crate::types::{Binder, TypeId, Types};
 use crate::{Ast, NodeId};
 use names::nme;
 use std::io;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 pub use bodies::BodyInfo;
 pub use builtin::{ANY, NOTHING};
@@ -165,42 +165,7 @@ pub struct Universe {
     lifted: SharedSet<SymbolId>,
     /// The bridges to methods of Scala 2 classes, erased as those.
     scala2_bridges: SharedSet<SymbolId>,
-    /// The Java classes of the Scala library entered without TASTy, their objects and objects'
-    /// classes.
-    java_stubs: SharedSet<SymbolId>,
-    /// The JDK whose class files give the JDK classes the library lacks, if one is used.
-    jdk: Option<Arc<Mutex<classfile::Jdk>>>,
-    /// The JDK class file of each library class `jdk_class_of` was asked for, if it has one.
-    jdk_classes: SharedMap<SymbolId, Option<Arc<classfile::ClassInfo>>>,
-    /// The packages and names no class file of the JDK or the jars gives a declaration for.
-    class_file_misses: SharedSet<(SymbolId, crate::NameId)>,
-    /// The Java classes of the jars' class files, by internal name, if they are used.
-    java_classes: Option<classfiles::JavaClasses>,
-    /// The classes, objects and objects' classes entered from class files.
-    classfile_classes: SharedSet<SymbolId>,
-    /// The descriptor of each member entered from them.
-    classfile_descriptors: SharedMap<SymbolId, String>,
-    /// The fields entered from them that are enum constants (`ACC_ENUM`).
-    classfile_enum_fields: SharedSet<SymbolId>,
-    /// The nullness that annotations give the members entered from them.
-    classfile_nullness: SharedMap<SymbolId, classfiles::Nullness>,
-    /// The retention of each annotation class entered from them.
-    classfile_annotations: SharedMap<SymbolId, classfiles::Retention>,
-    /// The internal name of the container class of each `@Repeatable` annotation class of them.
-    repeatable_containers: SharedMap<SymbolId, String>,
-    /// The signature polymorphic methods entered from them, and each instance at a call of one
-    /// with the method it instantiates.
-    signature_polymorphic: classfiles::SignaturePolymorphic,
-    /// Their elements that have a default value.
-    annotation_defaults: SharedSet<SymbolId>,
-    /// The library's classes the JDK's class files were asked for the members they lack.
-    jdk_member_classes: SharedSet<SymbolId>,
-    /// The library's classes that take the parents of their JDK class files (`adjust_for_jdk`).
-    jdk_parented: SharedSet<SymbolId>,
-    /// The library's classes without an object that the JDK's class files were asked for one.
-    jdk_companion_classes: SharedSet<SymbolId>,
-    /// The library's members of JDK classes checked against the JDK's class files.
-    jdk_checked: SharedSet<SymbolId>,
+    loaders: classfiles::Loaders,
     /// The given self type of each class whose self type was asked for or set.
     self_types: SharedMap<SymbolId, Option<TypeId>>,
     /// The annotation classes of the symbols defined outside TASTy.

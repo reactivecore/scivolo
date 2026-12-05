@@ -41,8 +41,11 @@ impl Universe {
     /// their name that none of them declares are entered beside them (`JarFile`'s constructor
     /// taking a `Runtime.Version`).
     pub fn jdk_lacking(&mut self, owner: SymbolId, found: &[SymbolId]) -> Vec<SymbolId> {
-        let fresh: Vec<SymbolId> =
-            found.iter().copied().filter(|&m| self.jdk_checked.insert(m) && self.is_api_term(m)).collect();
+        let fresh: Vec<SymbolId> = found
+            .iter()
+            .copied()
+            .filter(|&m| self.loaders.jdk_checked.insert(m) && self.is_api_term(m))
+            .collect();
         if fresh.is_empty() {
             return fresh;
         }
@@ -94,7 +97,7 @@ impl Universe {
         let term = s.kind == Kind::Def || matches!(s.kind, Kind::Val | Kind::Param) && !s.flags.has(OBJECT);
         let trait_init = s.name == nme::CONSTRUCTOR && s.owner.is_some_and(|o| self.is_trait(o));
         let string_add = s.name == nme::ADD && s.owner == Some(self.defn().string);
-        term && !trait_init && !string_add && !self.classfile_descriptors.contains_key(&m)
+        term && !trait_init && !string_add && !self.loaders.classfile_descriptors.contains_key(&m)
     }
 
     /// Determines the declarations of class `c` as looking each up by name gives them: those of
