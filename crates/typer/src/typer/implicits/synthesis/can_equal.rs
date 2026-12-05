@@ -41,7 +41,7 @@ impl Synthesizer {
     fn has_eq(self, t: &mut Typer<'_>, tpe: TypeId) -> Result<bool, &'static str> {
         let pt = t.can_equal_type(tpe, tpe).ok_or("CanEqual")?;
         let ctx = self.ctx.with_mode(Mode::STRICT_EQUALITY.with(Mode::EXISTENCE));
-        t.implicit_exists(pt, self.at, ctx, self.depth + 1)
+        Ok(t.implicit_exists(pt, self.at, ctx, self.depth + 1)?)
     }
 }
 

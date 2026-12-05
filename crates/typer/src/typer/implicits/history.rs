@@ -4,10 +4,12 @@
 //! `SearchHistory`, `OpenSearch`, `SearchRoot`, `recursiveRef`).
 
 use super::super::Typer;
+use super::super::refusal::Refusal;
 use super::candidates::Candidate;
 use super::dictionary::Dictionary;
 use super::fit_memos::cannot_fit_memoized;
 use super::measures::Measure;
+use super::misfits::{DIVERGING, NOT_IMPLICIT, OTHER_TYPE};
 use super::search::ImplicitSearch;
 use super::search_limit::Tries;
 use super::views::ViewProto;
@@ -53,7 +55,7 @@ pub struct History {
 pub type Snapshot = (Vec<Lazy>, u32);
 
 /// The refusal of a search whose dictionary depends on attempts dotty may not make.
-pub const STALE: &str = "by-name implicit of a discarded candidate";
+pub const STALE: Refusal = Refusal::gap("by-name implicit of a discarded candidate");
 
 impl History {
     /// Counts a candidate about to be tried (dotty's `searchTooLarge`).
@@ -81,12 +83,12 @@ impl History {
 /// implicits (dotty's `emitDictionary`).
 pub fn emitted(
     t: &mut Typer<'_>,
-    found: Result<TNodeId, &'static str>,
+    found: Result<TNodeId, Refusal>,
     at: Span,
     ctx: Ctx,
-) -> Result<TNodeId, &'static str> {
+) -> Result<TNodeId, Refusal> {
     match found {
-        Ok(tree) => Dictionary::take(t, at, ctx.owner).around(t, tree),
+        Ok(tree) => Ok(Dictionary::take(t, at, ctx.owner).around(t, tree)?),
         Err(what) if t.history.lazies.is_empty() => Err(what),
         Err(_) => {
             t.history.lazies.clear();
@@ -99,11 +101,11 @@ impl ImplicitSearch {
     /// Candidate `c` tried within the history, unless it diverges; a successful result defines
     /// the by-name implicit of `pt` if there is one (dotty's `tryImplicit`). If `shallow`, only
     /// whether its type fits, without its implicit arguments.
-    pub fn tried(&self, t: &mut Typer<'_>, c: Candidate, shallow: bool) -> Result<TNodeId, &'static str> {
+    pub fn tried(&self, t: &mut Typer<'_>, c: Candidate, shallow: bool) -> Result<TNodeId, Refusal> {
         let (pt, by_name) = (self.pt, self.by_name);
         t.complete(c.sym);
         if !t.u.symbol(c.sym).is_implicit() {
-            return Err("not an implicit value");
+            return Err(NOT_IMPLICIT);
         }
         let info = t.u.info(c.sym);
         let result = t.types().final_result(info);
@@ -112,10 +114,10 @@ impl ImplicitSearch {
         }
         t.complete_refined_members(result, pt);
         if cannot_fit_memoized(t, c.sym, pt) || t.types().is_function_type(pt) && !self.is_eligible(t, c) {
-            return Err("implicit of another type");
+            return Err(OTHER_TYPE);
         }
         if self.diverges(t, c)? {
-            return Err("diverging implicit");
+            return Err(DIVERGING);
         }
         if !shallow {
             t.history.count_try()?;

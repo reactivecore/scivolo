@@ -1,0 +1,36 @@
+//! The failures that only mean an implicit candidate does not fit; the search goes on with the
+//! next candidate.
+
+use super::super::refusal::Refusal;
+
+/// The failure of a candidate whose type does not fit.
+pub const OTHER_TYPE: Refusal = Refusal::misfit("implicit of another type");
+/// The failure of a candidate the search may not refer to.
+pub const INACCESSIBLE: Refusal = Refusal::misfit("inaccessible implicit");
+/// The failure of a candidate that would make the search diverge.
+pub const DIVERGING: Refusal = Refusal::misfit("diverging implicit");
+/// The failure of a candidate that is no implicit value of the searched type.
+pub const NOT_IMPLICIT: Refusal = Refusal::misfit("not an implicit value");
+/// The failure of a search that finds no candidate.
+pub const NOT_FOUND: Refusal = Refusal::misfit("no implicit argument");
+/// The failure of a view candidate that is no conversion.
+pub const NOT_CONVERSION: Refusal = Refusal::misfit("not a conversion");
+/// The failure of a conversion that does not take the tree.
+pub const CONVERSION_OF_OTHER_TYPE: Refusal = Refusal::misfit("conversion of another type");
+/// The failure of a conversion whose result does not fit the goal.
+pub const CONVERSION_TO_OTHER_TYPE: Refusal = Refusal::misfit("conversion to another type");
+/// The failure of a candidate applied to a type argument outside its bounds.
+pub const OUTSIDE_BOUNDS: Refusal = Refusal::misfit("type argument outside its bounds");
+
+/// The misfits, each the failure of one candidate.
+pub const MISFITS: [Refusal; 9] = [
+    OTHER_TYPE,
+    INACCESSIBLE,
+    DIVERGING,
+    NOT_IMPLICIT,
+    NOT_FOUND,
+    NOT_CONVERSION,
+    CONVERSION_OF_OTHER_TYPE,
+    CONVERSION_TO_OTHER_TYPE,
+    OUTSIDE_BOUNDS,
+];

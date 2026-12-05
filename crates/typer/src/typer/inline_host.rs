@@ -1,7 +1,7 @@
 //! The typer as the host of inline expansions: it lends them its trees and tables, records the
 //! context of each inline call and searches implicit arguments for them.
 
-use super::implicits::{is_misfit, summoned_not_found_text};
+use super::implicits::summoned_not_found_text;
 use super::{Typer, errors};
 use crate::ctx::{Ctx, Level, Mode};
 use crate::inlining::{
@@ -116,8 +116,8 @@ impl Host for Typer<'_> {
         let found =
             catch_unwind(AssertUnwindSafe(|| match self.implicit_arg_ignoring((pt, ignored), at, ctx) {
                 Ok(t) => self.define_tree(t, true).map(|()| Some(t)),
-                Err(what) if is_misfit(what) => Ok(None),
-                Err(what) => Err(what),
+                Err(r) if r.is_misfit() => Ok(None),
+                Err(r) => Err(r.text),
             }));
         self.swap_lent((u, tpd, names, fresh));
         found.unwrap_or_else(|panic| resume_unwind(panic))

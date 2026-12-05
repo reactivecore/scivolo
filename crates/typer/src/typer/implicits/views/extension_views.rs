@@ -3,8 +3,9 @@
 //! Implicit values, and the objects and values of an implicit scope, as containers of extension
 //! methods (dotty's `Candidate.Extension`): `qual.name` typed as `c.name(qual)`.
 
-use super::super::super::{Pt, Typer};
+use super::super::super::{Pt, Refusal, Typer};
 use super::super::candidates::{Candidate, candidate_ref};
+use super::super::misfits::{NOT_FOUND, NOT_IMPLICIT, OTHER_TYPE};
 use super::fallback::receiver_type;
 use super::view_kinds::{extension_members, offers_extension};
 use super::{Goal, ViewSearch};
@@ -32,7 +33,7 @@ impl Typer<'_> {
         let text = self.text(name.name).to_owned();
         let container = match ViewSearch::new(qual, Goal::Member(&text), ctx).container(self, c, &text) {
             Ok(t) => t,
-            Err(what) => return self.unsupported(id, what),
+            Err(r) => return self.unsupported(id, r.text),
         };
         let methods = extension_members(self, self.tpd.tpe(container), &text).unwrap_or_default();
         let qual = self.captured_receiver(qual, &methods);
@@ -51,27 +52,22 @@ impl Typer<'_> {
 impl ViewSearch<'_> {
     /// Gives the container of the extension method `name` of implicit value `c` for the tree as
     /// receiver: a reference to `c`, an implicit method applied as for `try_extension`.
-    fn container(&self, t: &mut Typer<'_>, c: Candidate, name: &str) -> Result<TNodeId, &'static str> {
+    fn container(&self, t: &mut Typer<'_>, c: Candidate, name: &str) -> Result<TNodeId, Refusal> {
         let at = t.tpd.span(self.tree).start_pos();
         let tpe = t.ref_type(c.prefix, c.sym);
         let info = t.method_info(tpe).unwrap_or(tpe);
         match *t.u.ty(info) {
             Type::Method { .. } | Type::Poly { .. } => self.conditional_container(t, c, name),
-            _ => candidate_ref(t, c, at, self.ctx),
+            _ => Ok(candidate_ref(t, c, at, self.ctx)?),
         }
     }
 
     /// Gives the reference to candidate `c` if it is a value with one extension method `name`
     /// that takes the tree as its receiver, or with several of which one does; an implicit
     /// method applied to type variables and implicit arguments first (dotty's `hasExtMethod`).
-    pub fn try_extension(
-        &self,
-        t: &mut Typer<'_>,
-        c: Candidate,
-        name: &str,
-    ) -> Result<TNodeId, &'static str> {
+    pub fn try_extension(&self, t: &mut Typer<'_>, c: Candidate, name: &str) -> Result<TNodeId, Refusal> {
         if !offers_extension(t, c, name)? {
-            return Err("not an implicit value");
+            return Err(NOT_IMPLICIT);
         }
         let tpe = t.ref_type(c.prefix, c.sym);
         let info = t.method_info(tpe).unwrap_or(tpe);
@@ -89,9 +85,9 @@ impl ViewSearch<'_> {
                     return Ok(container);
                 }
             }
-            return Err("implicit of another type");
+            return Err(OTHER_TYPE);
         }
-        let [method] = methods[..] else { return Err("implicit of another type") };
+        let [method] = methods[..] else { return Err(OTHER_TYPE) };
         self.receiver_fits(t, container, method).map(|()| container)
     }
 
@@ -99,12 +95,7 @@ impl ViewSearch<'_> {
     /// has one extension method `name` whose receiver the tree fits, the receiver constraining the
     /// variables before the arguments are searched (dotty's `typedImplicit` of an extension
     /// candidate).
-    fn conditional_container(
-        &self,
-        t: &mut Typer<'_>,
-        c: Candidate,
-        name: &str,
-    ) -> Result<TNodeId, &'static str> {
+    fn conditional_container(&self, t: &mut Typer<'_>, c: Candidate, name: &str) -> Result<TNodeId, Refusal> {
         let at = t.tpd.span(self.tree).start_pos();
         let container = candidate_ref(t, c, at, self.ctx)?;
         let container = t.with_type_vars(container)?;
@@ -112,12 +103,12 @@ impl ViewSearch<'_> {
         let info = t.method_info(tpe).unwrap_or(tpe);
         let value = t.strip_implicit(info);
         if matches!(t.u.ty(value), Type::Method { .. } | Type::Poly { .. }) {
-            return Err("extension method of an implicit method");
+            return Err(Refusal::gap("extension method of an implicit method"));
         }
         let by_name =
             t.u.param_clauses(info).iter().flat_map(|(_, ps)| ps.clone()).any(|p| t.u.by_name(p).is_some());
         if by_name {
-            return Err("extension method of an implicit method with by-name parameters");
+            return Err(Refusal::gap("extension method of an implicit method with by-name parameters"));
         }
         let from = t.tpd.tpe(self.tree);
         let fits = |t: &mut Typer<'_>, method| {
@@ -130,20 +121,15 @@ impl ViewSearch<'_> {
         for method in extension_members(t, value, name)? {
             let (fit, clean, _) = t.speculatively(|t| fits(t, method));
             if clean && fit? && fits(t, method)? {
-                return t.with_implicit_args(container, (at, at), self.ctx, 1);
+                return Ok(t.with_implicit_args(container, (at, at), self.ctx, 1)?);
             }
         }
-        Err("implicit of another type")
+        Err(OTHER_TYPE)
     }
 
     /// Checks that extension method `method` of implicit value `container` takes the tree as its
     /// receiver; `Err` says why not.
-    fn receiver_fits(
-        &self,
-        t: &mut Typer<'_>,
-        container: TNodeId,
-        method: SymbolId,
-    ) -> Result<(), &'static str> {
+    fn receiver_fits(&self, t: &mut Typer<'_>, container: TNodeId, method: SymbolId) -> Result<(), Refusal> {
         let at = t.tpd.span(self.tree).start_pos();
         let select = t.build().select(container, method, at);
         let mut select = t.with_type_vars(select)?;
@@ -153,9 +139,11 @@ impl ViewSearch<'_> {
             info = t.method_info(t.tpd.tpe(select)).unwrap_or(t.tpd.tpe(select));
         }
         let Some(Binding { params, implicit: false, binder, result, .. }) = t.u.method(info) else {
-            return Err("extension method with a using clause before its receiver");
+            return Err(Refusal::gap("extension method with a using clause before its receiver"));
         };
-        let [(_, mut receiver)] = params[..] else { return Err("extension method of an implicit value") };
+        let [(_, mut receiver)] = params[..] else {
+            return Err(Refusal::gap("extension method of an implicit value"));
+        };
         if let Some(r) = t.u.by_name(receiver) {
             receiver = r;
         }
@@ -166,9 +154,9 @@ impl ViewSearch<'_> {
             return self.using_args_exist(t, (binder, result), method);
         }
         if t.constant_of(self.tree).is_some() && t.types().widens_to(from, receiver) {
-            return Err("extension method of an implicit value on a widened constant");
+            return Err(Refusal::gap("extension method of an implicit value on a widened constant"));
         }
-        Err("implicit of another type")
+        Err(OTHER_TYPE)
     }
 
     /// Checks that implicit arguments exist for the using clause `result` after the receiver
@@ -180,7 +168,7 @@ impl ViewSearch<'_> {
         t: &mut Typer<'_>,
         (binder, result): (Binder, TypeId),
         method: SymbolId,
-    ) -> Result<(), &'static str> {
+    ) -> Result<(), Refusal> {
         let Some(clause) = t.u.method(result).filter(|m| m.implicit) else { return Ok(()) };
         let (inner, formals) = (clause.binder, clause.param_types());
         let at = t.tpd.span(self.tree).start_pos();
@@ -189,7 +177,7 @@ impl ViewSearch<'_> {
                 [binder, inner].into_iter().any(|b| mentions_params(t.u, formal, b, Some(method)));
             let checked = !dependent && t.types().is_fully_defined(formal);
             if checked && !t.implicit_exists(formal, at, self.ctx, 1)? {
-                return Err("no implicit argument");
+                return Err(NOT_FOUND);
             }
         }
         Ok(())

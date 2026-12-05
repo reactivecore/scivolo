@@ -168,11 +168,8 @@ fn refined_class(t: &mut Typer<'_>, mut tpe: TypeId) -> Option<SymbolId> {
 pub fn candidate_ref(t: &mut Typer<'_>, c: Candidate, span: Span, ctx: Ctx) -> Result<TNodeId, &'static str> {
     let javalib = !t.syms.is_script(c.sym) && in_jdk(t.u, c.sym);
     let accessible = t.is_accessible_from(c.sym, c.prefix, ctx);
-    if !javalib && !accessible {
-        return Err("inaccessible implicit");
-    }
-    if !accessible && t.needs_inline_accessor(c.sym, ctx) {
-        return Err("inaccessible implicit");
+    if !accessible && (!javalib || t.needs_inline_accessor(c.sym, ctx)) {
+        return Err(super::misfits::INACCESSIBLE.text);
     }
     let owner = t.u.symbol(c.sym).owner.filter(|&o| t.u.is_class(o));
     let owner_object = owner.filter(|&o| crate::defn::is_named_package_object(t.u, o));

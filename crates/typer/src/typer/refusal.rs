@@ -1,0 +1,85 @@
+//! Refusals of the typer with their kind: implicit search returns them, the other typer functions
+//! the bare text.
+
+use super::implicits::{AMBIGUOUS, MISFITS};
+
+/// What a refusal says about the program.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RefusalKind {
+    /// The program uses a construct outside the supported subset.
+    Gap,
+    /// Dotty rejects the program too, with an error the typer does not report.
+    DottyError,
+    /// An implicit candidate does not fit; the search goes on with the next one.
+    Misfit,
+    /// The typer reached a state it does not expect.
+    Internal,
+}
+
+/// A refusal: its text, as the user sees it after `unsupported`, and its kind.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Refusal {
+    pub text: &'static str,
+    pub kind: RefusalKind,
+}
+
+impl Refusal {
+    /// Creates a refusal of a construct outside the subset.
+    pub const fn gap(text: &'static str) -> Self {
+        Refusal { text, kind: RefusalKind::Gap }
+    }
+
+    /// Creates a refusal of a program dotty rejects too.
+    pub const fn dotty_error(text: &'static str) -> Self {
+        Refusal { text, kind: RefusalKind::DottyError }
+    }
+
+    /// Creates the failure of an implicit candidate that does not fit.
+    pub const fn misfit(text: &'static str) -> Self {
+        Refusal { text, kind: RefusalKind::Misfit }
+    }
+
+    /// Tells whether the refusal only means that an implicit candidate does not fit.
+    pub fn is_misfit(self) -> bool {
+        self.kind == RefusalKind::Misfit
+    }
+
+    /// Finds the refusal of implicit search with text `text` and a kind other than `Gap`.
+    pub fn known(text: &str) -> Option<Refusal> {
+        MISFITS.iter().chain([&AMBIGUOUS]).find(|r| r.text == text).copied()
+    }
+}
+
+/// Determines the kind of a text from a typer function that returns no `Refusal` yet: a known
+/// refusal of implicit search keeps its kind, any other text is a gap.
+impl From<&'static str> for Refusal {
+    fn from(text: &'static str) -> Self {
+        Refusal::known(text).unwrap_or(Refusal::gap(text))
+    }
+}
+
+impl From<Refusal> for &'static str {
+    fn from(refusal: Refusal) -> Self {
+        refusal.text
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Lists the refusals with a kind other than `Gap` by kind; each keeps its kind through its text.
+    #[test]
+    fn refusal_kinds() {
+        let known: Vec<Refusal> = MISFITS.iter().chain([&AMBIGUOUS]).copied().collect();
+        assert!(known.iter().all(|r| Refusal::known(r.text) == Some(*r)));
+        for kind in [RefusalKind::DottyError, RefusalKind::Misfit, RefusalKind::Internal] {
+            let texts: Vec<&str> = known.iter().filter(|r| r.kind == kind).map(|r| r.text).collect();
+            println!("{kind:?} ({}): {}", texts.len(), texts.join("; "));
+        }
+        for r in known {
+            assert_eq!(Refusal::from(r.text), r);
+        }
+        assert_eq!(Refusal::from("a construct").kind, RefusalKind::Gap);
+    }
+}

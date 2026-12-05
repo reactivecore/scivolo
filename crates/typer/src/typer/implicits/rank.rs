@@ -3,19 +3,19 @@
 //! Trying the candidates of a group one by one, in dotty's order, keeping the best success
 //! (dotty's `rank`, `healAmbiguous`, `compareEligibles`).
 
-use super::super::Typer;
+use super::super::{Typer, refusal::Refusal};
 use super::attempts::complete_candidate;
 use super::candidates::Candidate;
 use super::history::STALE;
 use super::ranking::compare;
 use super::scope_paths::same_static_member;
-use super::search::{AMBIGUOUS, ImplicitSearch, is_misfit};
+use super::search::{AMBIGUOUS, ImplicitSearch};
 use crate::tpd::TNodeId;
 use std::cmp::Reverse;
 use tasty::SymbolId;
 
 /// The refusal of a ranking that depends on a comparison of candidates the typer cannot decide.
-const UNDECIDED: &str = "implicit candidates whose ranking is undecided";
+const UNDECIDED: Refusal = Refusal::gap("implicit candidates whose ranking is undecided");
 
 /// What `attempt` on one candidate gave.
 pub enum Trial {
@@ -34,8 +34,8 @@ pub enum Trial {
 pub fn fitting<'a>(
     t: &mut Typer<'a>,
     group: &[Candidate],
-    mut attempt: impl FnMut(&mut Typer<'a>, Candidate) -> Result<TNodeId, &'static str>,
-) -> Result<Vec<Candidate>, &'static str> {
+    mut attempt: impl FnMut(&mut Typer<'a>, Candidate) -> Result<TNodeId, Refusal>,
+) -> Result<Vec<Candidate>, Refusal> {
     let mut found = Vec::new();
     let mut linked_any = false;
     for &c in group {
@@ -60,17 +60,17 @@ pub fn fitting<'a>(
 fn trial<'a>(
     t: &mut Typer<'a>,
     c: Candidate,
-    attempt: &mut impl FnMut(&mut Typer<'a>, Candidate) -> Result<TNodeId, &'static str>,
-) -> Result<Trial, &'static str> {
+    attempt: &mut impl FnMut(&mut Typer<'a>, Candidate) -> Result<TNodeId, Refusal>,
+) -> Result<Trial, Refusal> {
     complete_candidate(t, c)?;
     let (result, clean, linked) = t.speculatively(|t| attempt(t, c));
     match result {
-        _ if !clean => Err(super::attempts::CANDIDATE_OUTSIDE),
+        _ if !clean => Err(Refusal::gap(super::attempts::CANDIDATE_OUTSIDE)),
         Ok(_) => Ok(Trial::Fits { linked }),
-        Err(what) if (is_misfit(what) || what == AMBIGUOUS) && linked => Err(STALE),
-        Err(what) if is_misfit(what) => Ok(Trial::Misfit),
+        Err(r) if (r.is_misfit() || r == AMBIGUOUS) && linked => Err(STALE),
+        Err(r) if r.is_misfit() => Ok(Trial::Misfit),
         Err(AMBIGUOUS) => Ok(Trial::Ambiguous),
-        Err(what) => Err(what),
+        Err(r) => Err(r),
     }
 }
 
@@ -86,7 +86,7 @@ impl ImplicitSearch {
     /// search of one, only those ranking above the ambiguous ones. `Err(AMBIGUOUS)` if an
     /// ambiguity remains, its two successes recorded if the search is outermost (dotty's `rank`);
     /// `Err(UNDECIDED)` if the outcome depends on a comparison the typer cannot decide.
-    pub fn ranked(&self, t: &mut Typer<'_>, group: &[Candidate]) -> Result<Ranked, &'static str> {
+    pub fn ranked(&self, t: &mut Typer<'_>, group: &[Candidate]) -> Result<Ranked, Refusal> {
         let mut pending = in_eligible_order(t, group);
         let (mut winner, mut successes, mut linked_any) = (None, 0, false);
         let mut first_ambiguity: Option<Option<(Candidate, Candidate)>> = None;

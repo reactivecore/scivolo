@@ -103,7 +103,7 @@ impl ViewSearch<'_> {
             let fits = match fits {
                 Ok(fits) => fits,
                 Err(what) => {
-                    t.unsupported_at(t.tpd.span(self.tree), what);
+                    t.unsupported_at(t.tpd.span(self.tree), what.text);
                     return None;
                 }
             };

@@ -4,9 +4,10 @@
 //! Typing a candidate as an implicit argument (dotty's `typedImplicit`), and implicit methods as
 //! values of a function type (dotty's `candidateKind` for a `FunctionN` goal).
 
-use super::super::{Pt, Typer};
+use super::super::{Pt, Refusal, Typer};
 use super::candidates::{Candidate, candidate_ref};
-use super::search::{ImplicitSearch, MISFITS};
+use super::misfits::{NOT_IMPLICIT, OTHER_TYPE};
+use super::search::ImplicitSearch;
 use crate::tpd::TNodeId;
 use syntax::diag::Level;
 use tasty::{SymbolId, Type, TypeId};
@@ -49,12 +50,7 @@ impl ImplicitSearch {
     /// Candidate `c`, an implicit that may fit, as an argument: referenced, applied to type
     /// variables and to its own implicit arguments, eta-expanded if it is a method and `pt` a
     /// function type. If `shallow`, the reference once its type fits.
-    pub fn try_implicit(
-        &self,
-        t: &mut Typer<'_>,
-        c: Candidate,
-        shallow: bool,
-    ) -> Result<TNodeId, &'static str> {
+    pub fn try_implicit(&self, t: &mut Typer<'_>, c: Candidate, shallow: bool) -> Result<TNodeId, Refusal> {
         let (pt, at, ctx) = (self.pt, self.at, self.ctx);
         let from = t.constraint.count();
         let tree = candidate_ref(t, c, at, ctx)?;
@@ -69,7 +65,7 @@ impl ImplicitSearch {
         let contextual = t.context_function_parts(pt).is_some();
         let direct = match implicit_fit(t, info, c.sym, pt) {
             None if info != tpe && t.types().conforms(tpe, pt) => true,
-            fit => fit.ok_or("implicit of another type")?,
+            fit => fit.ok_or(OTHER_TYPE)?,
         };
         if shallow {
             return Ok(tree);
@@ -93,30 +89,26 @@ impl ImplicitSearch {
         let tpe = t.tpd.tpe(tree);
         let info = t.method_info(tpe).unwrap_or(tpe);
         if matches!(t.u.ty(info), Type::Method { .. } | Type::Poly { .. }) {
-            return Err("not an implicit value");
+            return Err(NOT_IMPLICIT);
         }
         let lifts = t.u.opaque_lifts();
         if !t.types().conforms(tpe, pt) {
-            return Err("implicit of another type");
+            return Err(OTHER_TYPE);
         }
         Ok(t.opaque_ascribed(tree, pt, lifts).unwrap_or_else(|| t.gadt_adapted(tree, pt)))
     }
 
     /// Method reference `tree` eta-expanded to function type `pt`; a misfit if it refers to an
     /// inline implicit method, typing the function reports an error, or fails by a misfit.
-    pub fn eta_expanded_implicit(&self, t: &mut Typer<'_>, tree: TNodeId) -> Result<TNodeId, &'static str> {
+    pub fn eta_expanded_implicit(&self, t: &mut Typer<'_>, tree: TNodeId) -> Result<TNodeId, Refusal> {
         if t.is_inline_implicit_ref(tree) {
-            return Err("implicit of another type");
+            return Err(OTHER_TYPE);
         }
         typed_as_implicit(t, |t| t.adapt(tree, Pt::Type(self.pt), self.ctx))
     }
 
     /// `tree`, a value of a context function type, applied to its implicit arguments for `pt`.
-    pub fn context_applied_implicit(
-        &self,
-        t: &mut Typer<'_>,
-        tree: TNodeId,
-    ) -> Result<TNodeId, &'static str> {
+    pub fn context_applied_implicit(&self, t: &mut Typer<'_>, tree: TNodeId) -> Result<TNodeId, Refusal> {
         typed_as_implicit(t, |t| match t.context_function_applied(tree, Pt::Type(self.pt), self.ctx) {
             Some(Ok(applied)) => applied,
             Some(Err(what)) => t.unsupported_tree(t.tpd.span(tree), what),
@@ -127,13 +119,13 @@ impl ImplicitSearch {
     /// Candidate reference `tree` as an argument of context function type `pt`: a context
     /// closure around it typed with its parameters in scope (dotty's `typedImplicit` of a context
     /// function goal).
-    pub fn contextual_implicit(&self, t: &mut Typer<'_>, tree: TNodeId) -> Result<TNodeId, &'static str> {
+    pub fn contextual_implicit(&self, t: &mut Typer<'_>, tree: TNodeId) -> Result<TNodeId, Refusal> {
         let splice = t.ast.node(syntax::ast::Tree::TypeTree);
         t.ast.with_span(splice, t.tpd.span(tree));
         t.splices.insert(splice, tree);
         let closure = typed_as_implicit(t, |t| t.typed(splice, Pt::Type(self.pt), self.ctx))?;
         let tpe = t.tpd.tpe(closure);
-        if t.types().conforms(tpe, self.pt) { Ok(closure) } else { Err("implicit of another type") }
+        if t.types().conforms(tpe, self.pt) { Ok(closure) } else { Err(OTHER_TYPE) }
     }
 }
 
@@ -141,20 +133,20 @@ impl ImplicitSearch {
 fn typed_as_implicit<'a>(
     t: &mut Typer<'a>,
     typing: impl FnOnce(&mut Typer<'a>) -> TNodeId,
-) -> Result<TNodeId, &'static str> {
+) -> Result<TNodeId, Refusal> {
     let (outer, diags) = (t.unsupported.take(), t.diags.items.len());
     let adapted = typing(t);
     let inner = std::mem::replace(&mut t.unsupported, outer);
     if t.diags.items[diags..].iter().any(|d| d.level == Level::Error) {
         t.diags.items.truncate(diags);
-        return Err("implicit of another type");
+        return Err(OTHER_TYPE);
     }
     let Some((span, what)) = inner else { return Ok(adapted) };
-    if let Some(misfit) = MISFITS.iter().find(|&&m| m == what) {
+    if let Some(misfit) = Refusal::known(&what).filter(|r| r.is_misfit()) {
         return Err(misfit);
     }
     t.unsupported.get_or_insert((span, what));
-    Err("implicit method as a function value")
+    Err(Refusal::gap("implicit method as a function value"))
 }
 
 /// The tree `expanding` gives, a transparent inline candidate's expansion; a misfit if it
@@ -162,13 +154,13 @@ fn typed_as_implicit<'a>(
 fn expanded_as_implicit<'a>(
     t: &mut Typer<'a>,
     expanding: impl FnOnce(&mut Typer<'a>) -> TNodeId,
-) -> Result<TNodeId, &'static str> {
+) -> Result<TNodeId, Refusal> {
     let (diags, expansions) = (t.diags.items.len(), t.expansion_errors.len());
     let expanded = expanding(t);
     if t.diags.items[diags..].iter().any(|d| d.level == Level::Error) {
         t.diags.items.truncate(diags);
         t.expansion_errors.truncate(expansions);
-        return Err("implicit of another type");
+        return Err(OTHER_TYPE);
     }
     Ok(expanded)
 }
