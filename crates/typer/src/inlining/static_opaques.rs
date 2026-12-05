@@ -111,14 +111,24 @@ impl Expansion<'_, '_> {
         Some(proxy)
     }
 
+    /// Binds a `$proxyN` of each prefix of path `path` that refers to an object with opaque types,
+    /// innermost first (dotty's `addOpaqueProxies` of the parts of a `this` proxy's type).
+    pub fn open_path_prefixes(&mut self, path: TypeId) {
+        let point = Span::at(self.i.tpd.span(self.call).point());
+        let mut prefix = self.i.u.sym_ref(path).and_then(|(p, _)| p);
+        while let Some(p) = prefix {
+            let term = self.i.u.sym_of(p).is_some_and(|s| self.i.u.symbol(s).kind.is_term());
+            if term && self.opaque_base(p, None).is_some() {
+                self.opaque_proxy(p, None, point);
+            }
+            prefix = self.i.u.sym_ref(p).and_then(|(q, _)| q);
+        }
+    }
+
     /// Finds the first base class of the class of path `r` that declares opaque types and encloses
     /// `within` if given.
     pub fn opaque_base(&mut self, r: TypeId, within: Option<SymbolId>) -> Option<SymbolId> {
-        let mut widened = self.i.u.widen(r);
-        while let Type::Refined(parent, ..) = *self.i.u.ty(widened) {
-            widened = self.i.u.widen(parent);
-        }
-        let class = self.i.u.class_symbol(widened)?;
+        let class = self.i.path_class(r)?;
         let bases = self.i.u.linearization(class);
         bases.into_iter().find(|&c| {
             let opaques = self.contains_tasty_opaques(c) || self.i.u.has_opaques(c);

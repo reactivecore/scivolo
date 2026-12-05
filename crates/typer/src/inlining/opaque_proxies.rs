@@ -118,7 +118,8 @@ impl Expansion<'_, '_> {
     }
 
     /// Rebinds each proxy of `this` bound to a path to an object with opaque types to the
-    /// `$proxyN` of that path (dotty's `accountForOpaques` of a `this` proxy).
+    /// `$proxyN` of that path, and binds a `$proxyN` of each prefix of the path to an object with
+    /// opaque types (dotty's `accountForOpaques` of a `this` proxy).
     fn open_prefix_opaques(&mut self, this: &[(SymbolId, SymbolId)]) -> Result<(), Unsupported> {
         for &(_, proxy) in this {
             let path = self.i.u.info(proxy);
@@ -127,6 +128,7 @@ impl Expansion<'_, '_> {
             if self.i.u.symbol(s).kind.is_term() && !opened && self.opaque_base(path, None).is_some() {
                 self.open_class_this(None, proxy)?;
             }
+            self.open_path_prefixes(path);
         }
         Ok(())
     }
