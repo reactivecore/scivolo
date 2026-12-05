@@ -5,8 +5,8 @@ use crate::R;
 use libimage::{Image, cache};
 use libs::deps::Libraries;
 use libs::{BUILD, NATIVE, SCALA, cache_dir};
-use lower::Options;
-use lower::directives::{directives, without_header};
+use lower::directives::without_header;
+use lower::driver;
 use macros::{Settings, VmMacros};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -42,7 +42,7 @@ pub fn read(paths: &[PathBuf], root: Option<&Path>) -> R<Unit> {
         let name = named.to_string_lossy().into_owned();
         let text = std::fs::read_to_string(path).map_err(|e| format!("{name}: {e}"))?;
         let lower::directives::Directives { options, deps, repositories } =
-            directives(&text, SCALA).map_err(|d| format!("{name}: {d} is not supported"))?;
+            driver::directives(&text).map_err(|e| format!("{name}: {e}"))?;
         unit.options.extend(options.into_iter().map(str::to_owned));
         let deps: Vec<String> = deps.into_iter().map(|(_, d)| d.to_owned()).collect();
         let repositories: Vec<String> = repositories.into_iter().map(str::to_owned).collect();
@@ -111,8 +111,7 @@ fn cached(dir: &Path) -> Option<(PathBuf, Vec<String>)> {
 /// macro calls run in a VM over `image`.
 fn build(unit: &Unit, image: &'static Image, classes: &Path) -> R<Vec<String>> {
     let options: Vec<&str> = unit.options.iter().map(String::as_str).collect();
-    let checked =
-        Options::checked_to_run(&options).map_err(|o| format!("the typer does not support option `{o}`"))?;
+    let checked = driver::checked_options_to_run(&options)?;
     let (cfg, settings) = (checked.config, Settings { quirks: unit.quirks, ..checked.macros.clone() });
     let classpath = vm::Classpath::with_image(&[], image).map_err(|e| e.to_string())?;
     let mut vm = vm::Vm::new(classpath).map_err(|e| format!("the macro VM: {e}"))?;
