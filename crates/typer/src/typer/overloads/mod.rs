@@ -33,7 +33,7 @@ pub use shapes::{formal_at, unblocked_all, unknown_param_function};
 
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
-use crate::typer::{Pt, Typer};
+use crate::typer::{Pt, Refusal, Typer};
 use syntax::ast::{NodeId, Tree};
 use syntax::names::Name;
 use tasty::{SymbolId, Type, TypeId};
@@ -48,13 +48,13 @@ const VALUE_APPLY: &str = "overloaded value with an apply method";
 const MODIFIED_FUNCTION: &str = "function argument with modifiers of an overload";
 /// The error of arguments no alternative applies to, as `f(true)` among `def f(x: Int)` and
 /// `def f(x: String)`.
-pub const NO_APPLICABLE: &str = "no applicable alternative";
+pub const NO_APPLICABLE: Refusal = Refusal::failed_trial("no applicable alternative");
 /// The error of arguments no alternative may take as many of.
-pub const NO_SIZE: &str = "no alternative with that many arguments";
+pub const NO_SIZE: Refusal = Refusal::failed_trial("no alternative with that many arguments");
 /// The error of arguments several alternatives apply to equally well.
-pub const AMBIGUOUS: &str = "ambiguous overload";
+pub const AMBIGUOUS: Refusal = Refusal::dotty_error("ambiguous overload");
 /// Why no alternative or several are chosen for a reference that is not applied.
-pub const OVERLOADED_REFERENCE: &str = "overloaded reference";
+pub const OVERLOADED_REFERENCE: Refusal = Refusal::gap("overloaded reference");
 /// Chooses the alternative an overloaded name denotes by what the context expects of it (dotty's
 /// `resolveOverloaded`). Applied to arguments, as `f(1)` with `def f(x: Int)` and
 /// `def f(x: Any)`, it takes the most specific alternative they apply to, by implicit conversions
@@ -83,14 +83,20 @@ pub struct Resolution {
 /// dotty reports.
 pub struct Unchosen {
     /// The construct outside the subset, or `NO_APPLICABLE`, `NO_SIZE` or `AMBIGUOUS`.
-    pub what: &'static str,
+    pub what: Refusal,
     /// The alternatives that apply equally well, if the application is ambiguous.
     pub ambiguous: Option<Vec<SymbolId>>,
 }
 
+impl From<Refusal> for Unchosen {
+    fn from(what: Refusal) -> Self {
+        Unchosen { what, ambiguous: None }
+    }
+}
+
 impl From<&'static str> for Unchosen {
     fn from(what: &'static str) -> Self {
-        Unchosen { what, ambiguous: None }
+        Refusal::from(what).into()
     }
 }
 
@@ -245,11 +251,11 @@ impl Typer<'_> {
 
     /// Gives the tree for reference `id` when no alternative is chosen for `what`: an error tree
     /// when an argument of `pt` has a reported error, else `what` unsupported.
-    pub fn unchosen(&mut self, id: NodeId, what: &str, pt: Pt) -> TNodeId {
+    pub fn unchosen(&mut self, id: NodeId, what: Refusal, pt: Pt) -> TNodeId {
         if self.unusable_for_inference(pt) {
             return self.error_tree(self.ast.span(id));
         }
-        self.unsupported(id, what)
+        self.unsupported(id, what.text)
     }
 
     /// Checks whether a typed argument of `pt` has the error type in it and that error is

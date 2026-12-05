@@ -4,7 +4,7 @@
 //! `adaptOverloaded` falling back to `tryInsertImplicitOnQualifier`).
 
 use super::super::refusal::RefusalKind;
-use super::super::{Pt, Refusal, Typer, overloads::Unchosen};
+use super::super::{Pt, Typer, overloads::Unchosen};
 use super::trial::CallTrial;
 use crate::ctx::Ctx;
 use syntax::ast::NodeId;
@@ -41,8 +41,7 @@ impl Typer<'_> {
         if !self.late_views.failed.contains(&id) {
             let trial = CallTrial::start_keeping_args(self, proto);
             let chosen = self.choose_reference(id, (syms, Some(prefix)), pt, ctx);
-            let failed =
-                chosen.as_ref().is_err_and(|e| Refusal::from(e.what).kind == RefusalKind::FailedTrial);
+            let failed = chosen.as_ref().is_err_and(|e| e.what.kind == RefusalKind::FailedTrial);
             if !failed || trial.refused(self) {
                 trial.succeed(self, proto);
                 self.late_views.deferred.extend(chosen.is_ok().then_some((id, d)));

@@ -110,7 +110,7 @@ impl Typer<'_> {
             {
                 return match self.overload_error(id, (&found.syms, found.prefix), (pt, ctx), ambiguous) {
                     Some(error) => error,
-                    None => self.unsupported(id, what),
+                    None => self.unsupported(id, what.text),
                 };
             }
             Err(Unchosen { what: what @ OVERLOADED_REFERENCE, .. }) => {
