@@ -43,7 +43,7 @@ impl Code<'_> {
                     _ => {}
                 }
                 self.ty(tpe)?;
-                if self.is_singleton(tpe) {
+                if self.prints_as_singleton(tpe) {
                     self.push(".type");
                 }
             }
@@ -96,7 +96,7 @@ impl Code<'_> {
 
     /// Whether an inferred type tree of `t` prints with `.type`: a term reference or a module
     /// class.
-    pub fn is_singleton(&mut self, t: TypeId) -> bool {
+    pub fn prints_as_singleton(&mut self, t: TypeId) -> bool {
         match *self.h.u.ty(t) {
             Type::Sym(_, s) => self.h.u.symbol(s).kind.is_term() || self.h.u.is_module_class(s),
             Type::TermRef(..) => true,

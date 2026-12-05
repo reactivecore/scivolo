@@ -86,7 +86,7 @@ fn compare_with_types(
         a.sym == b.sym && ty.u.is_subtype(ra, rb) && ty.u.is_subtype(rb, ra)
     };
     let stable = ty.u.symbol(a.sym).is_stable_val();
-    if wins_a && wins_b && stable && (ty.is_singleton(ta) || ty.is_singleton(tb) || same(&mut ty)) {
+    if wins_a && wins_b && stable && (ty.u.is_singleton(ta) || ty.u.is_singleton(tb) || same(&mut ty)) {
         return None;
     }
     let implicit = |c: Candidate| ty.u.symbol(c.sym).is_old_implicit();

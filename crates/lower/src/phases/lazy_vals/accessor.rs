@@ -7,7 +7,7 @@ use crate::Lower;
 use crate::definitions::LazyVals;
 use crate::phases::adapt::adapt;
 use crate::phases::lazy_trees::{block, call, eq, field_read, if_, local, object, val_def};
-use crate::symbols::is_singleton;
+use crate::symbols::excludes_null;
 use syntax::ast::Span;
 use tasty::{Erased, SymbolId, TypeId};
 use typer::tpd::{TNodeId, Tree};
@@ -42,12 +42,12 @@ pub fn accessor_body(l: &mut Lower, lazy: &Lazy, info: TypeId, defs: LazyVals) -
     let null_value = l.ident(defs.null_value, Span::NONE);
     let is_null = eq(l, read, null_value);
     let null = l.null_literal(Span::NONE);
-    let reference = matches!(erased, Erased::Class(_) | Erased::Array(_)) && !is_singleton(l.u, info);
+    let reference = matches!(erased, Erased::Class(_) | Erased::Array(_)) && !excludes_null(l.u, info);
     if erased != Erased::Null && (l.backend == crate::Backend::Native || !reference) {
         l.tpd.get_mut(null).tpe = Some(object);
     }
     let null = conform(l, null, &erased, info);
-    if is_singleton(l.u, info) {
+    if excludes_null(l.u, info) {
         l.tpd.get_mut(null).tpe = Some(info);
     }
     let this = l.this(lazy.class, Span::NONE);

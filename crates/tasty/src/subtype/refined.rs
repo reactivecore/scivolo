@@ -83,7 +83,7 @@ impl Cmp<'_> {
     /// `info_conforms` for a member of `a` as one comparison, the GADT constraint frozen if `a`
     /// is a singleton (dotty's `isSubInfo` in `hasMatchingMember`).
     fn sub_info(&mut self, a: TypeId, have: TypeId, want: TypeId) -> bool {
-        match self.is_singleton(a) {
+        match self.u.is_singleton(a) {
             true => self.in_frozen_gadt(|c| c.restored_unless(|c| c.info_conforms(have, want))),
             false => self.restored_unless(|c| c.info_conforms(have, want)),
         }

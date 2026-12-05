@@ -5,7 +5,33 @@ use super::refs::Meaning;
 use super::{Cmp, MAX_DEPTH};
 use crate::tags::PRIVATE;
 use crate::types::{Type, TypeId};
-use crate::{Kind, SymbolId};
+use crate::{Kind, SymbolId, Universe};
+
+impl Universe {
+    /// Tells whether `t` is the type of one value, stable or not: a reference to a term or
+    /// package, a `this`, `super`, constant or skolem (dotty's `SingletonType`).
+    pub fn is_singleton(&self, t: TypeId) -> bool {
+        match *self.ty(t) {
+            Type::TermRef(..)
+            | Type::This(_)
+            | Type::Super(..)
+            | Type::RecThis(_)
+            | Type::Constant(..)
+            | Type::Str(_)
+            | Type::Skolem(..)
+            | Type::Package(_)
+            | Type::PackageName(_) => true,
+            Type::Sym(_, s) => !self.symbol(s).kind.is_type(),
+            _ => false,
+        }
+    }
+
+    /// Tells whether `t`, dealiased, is a singleton (dotty's `isSingleton`).
+    pub fn is_dealiased_singleton(&mut self, t: TypeId) -> bool {
+        let dealiased = self.dealias(t);
+        self.is_singleton(dealiased)
+    }
+}
 
 impl Cmp<'_> {
     /// The atoms of singleton `t`: those of its underlying type if it has just one, else `t`
@@ -104,30 +130,16 @@ impl Cmp<'_> {
         }
     }
 
-    /// Whether `t` is a path, a `this` or a constant.
-    pub fn is_singleton(&mut self, t: TypeId) -> bool {
-        match *self.u.ty(t) {
-            Type::TermRef(..)
-            | Type::This(_)
-            | Type::RecThis(_)
-            | Type::Constant(..)
-            | Type::Str(_)
-            | Type::Skolem(..) => true,
-            Type::Sym(_, s) => self.u.symbol(s).kind.is_term(),
-            _ => false,
-        }
-    }
-
     /// Singleton `t` as the singleton its underlying type is, if it is one, else in one form per
     /// value: a static term or object without prefix, another term with its prefix normalized or
     /// `this` of its owner, `this` of a class by its symbol.
     pub fn normalized(&mut self, t: TypeId, depth: u32) -> TypeId {
-        if depth >= MAX_DEPTH || !self.is_singleton(t) {
+        if depth >= MAX_DEPTH || !self.u.is_singleton(t) {
             return t;
         }
         if let Some(w) = self.u.widen_once(t) {
             let w = self.u.dealias(w);
-            if self.is_singleton(w) {
+            if self.u.is_singleton(w) {
                 return self.normalized(w, depth + 1);
             }
         }

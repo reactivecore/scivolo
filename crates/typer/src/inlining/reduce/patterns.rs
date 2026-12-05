@@ -97,7 +97,7 @@ impl Reducer<'_, '_> {
                 let tpe = self.i.tpd.tpe(pat);
                 let module = self.i.u.class_symbol(scrut).is_some_and(|c| self.i.u.is_module_class(c));
                 let prefix = self.i.u.sym_ref(scrut).and_then(|(p, _)| p);
-                let singleton_prefix = prefix.is_none_or(|p| self.is_singleton(p));
+                let singleton_prefix = prefix.is_none_or(|p| self.i.u.is_singleton(p));
                 self.same_type(scrut, tpe)
                     || module && singleton_prefix && {
                         let (a, b) = (self.i.u.widen(scrut), self.i.u.widen(tpe));
@@ -226,15 +226,6 @@ impl Reducer<'_, '_> {
             t = self.i.u.by_name(next).unwrap_or(next);
         }
         t
-    }
-
-    /// Whether `t` is a singleton type: a reference to a term, `this`, a constant or a package.
-    fn is_singleton(&mut self, t: TypeId) -> bool {
-        match *self.i.u.ty(t) {
-            Type::Sym(_, s) => self.i.u.symbol(s).kind.is_term(),
-            Type::This(_) | Type::Constant(..) | Type::Str(_) | Type::Package(_) | Type::Skolem(..) => true,
-            _ => self.i.u.package_of(t).is_some(),
-        }
     }
 
     fn same_type(&mut self, a: TypeId, b: TypeId) -> bool {
