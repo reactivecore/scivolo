@@ -141,11 +141,11 @@ fn typed_as_implicit<'a>(
         t.diags.items.truncate(diags);
         return Err(OTHER_TYPE);
     }
-    let Some((span, what)) = inner else { return Ok(adapted) };
-    if let Some(misfit) = Refusal::known(&what).filter(|r| r.is_misfit()) {
+    let Some(inner) = inner else { return Ok(adapted) };
+    if let Some(misfit) = Refusal::known(&inner.text).filter(|r| r.is_misfit()) {
         return Err(misfit);
     }
-    t.unsupported.get_or_insert((span, what));
+    t.unsupported.get_or_insert(inner);
     Err(Refusal::gap("implicit method as a function value"))
 }
 

@@ -2,6 +2,8 @@
 //! the bare text.
 
 use super::implicits::{AMBIGUOUS, MISFITS};
+use super::report::TRIAL_FAILURES;
+use syntax::ast::Span;
 
 /// What a refusal says about the program.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -12,6 +14,8 @@ pub enum RefusalKind {
     DottyError,
     /// An implicit candidate does not fit; the search goes on with the next one.
     Misfit,
+    /// Dotty reports an error too, which fails a call it tries (`TRIAL_FAILURES`).
+    FailedTrial,
     /// The typer reached a state it does not expect.
     Internal,
 }
@@ -39,19 +43,29 @@ impl Refusal {
         Refusal { text, kind: RefusalKind::Misfit }
     }
 
+    /// Creates the refusal of an error dotty reports too, failing a call it tries.
+    pub const fn failed_trial(text: &'static str) -> Self {
+        Refusal { text, kind: RefusalKind::FailedTrial }
+    }
+
     /// Tells whether the refusal only means that an implicit candidate does not fit.
     pub fn is_misfit(self) -> bool {
         self.kind == RefusalKind::Misfit
     }
 
-    /// Finds the refusal of implicit search with text `text` and a kind other than `Gap`.
+    /// Finds the refusal with text `text` and a kind other than `Gap`.
     pub fn known(text: &str) -> Option<Refusal> {
-        MISFITS.iter().chain([&AMBIGUOUS]).find(|r| r.text == text).copied()
+        known_refusals().find(|r| r.text == text)
     }
 }
 
+/// Lists the refusals with a kind other than `Gap`.
+fn known_refusals() -> impl Iterator<Item = Refusal> {
+    MISFITS.into_iter().chain([AMBIGUOUS]).chain(TRIAL_FAILURES)
+}
+
 /// Determines the kind of a text from a typer function that returns no `Refusal` yet: a known
-/// refusal of implicit search keeps its kind, any other text is a gap.
+/// refusal (of implicit search or a failed trial) keeps its kind, any other text is a gap.
 impl From<&'static str> for Refusal {
     fn from(text: &'static str) -> Self {
         Refusal::known(text).unwrap_or(Refusal::gap(text))
@@ -64,6 +78,33 @@ impl From<Refusal> for &'static str {
     }
 }
 
+/// A refusal recorded for the user (`Typer::unsupported`): where, its text, and its kind.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Recorded {
+    pub at: Span,
+    pub text: String,
+    pub kind: RefusalKind,
+}
+
+impl Recorded {
+    /// Creates the record of text `text` at `at`, with the kind of a known refusal of that text,
+    /// else `Gap`.
+    pub fn new(at: Span, text: String) -> Self {
+        let kind = Refusal::known(&text).map_or(RefusalKind::Gap, |r| r.kind);
+        Recorded { at, text, kind }
+    }
+
+    /// Tells whether the refusal stands for an error that fails a call dotty tries.
+    pub fn is_failed_trial(&self) -> bool {
+        self.kind == RefusalKind::FailedTrial
+    }
+
+    /// Tells whether this is a record of `refusal`.
+    pub fn is(&self, refusal: Refusal) -> bool {
+        self.kind == refusal.kind && self.text == refusal.text
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -71,9 +112,11 @@ mod tests {
     /// Lists the refusals with a kind other than `Gap` by kind; each keeps its kind through its text.
     #[test]
     fn refusal_kinds() {
-        let known: Vec<Refusal> = MISFITS.iter().chain([&AMBIGUOUS]).copied().collect();
+        let known: Vec<Refusal> = known_refusals().collect();
         assert!(known.iter().all(|r| Refusal::known(r.text) == Some(*r)));
-        for kind in [RefusalKind::DottyError, RefusalKind::Misfit, RefusalKind::Internal] {
+        let kinds =
+            [RefusalKind::DottyError, RefusalKind::Misfit, RefusalKind::FailedTrial, RefusalKind::Internal];
+        for kind in kinds {
             let texts: Vec<&str> = known.iter().filter(|r| r.kind == kind).map(|r| r.text).collect();
             println!("{kind:?} ({}): {}", texts.len(), texts.join("; "));
         }

@@ -346,7 +346,7 @@ pub use features::source_versions;
 pub use implicits::{AMBIGUOUS, NOT_FOUND};
 pub use inline_accessors::RETAINED_BODY;
 pub use protos::Pt;
-pub use refusal::Refusal;
+pub use refusal::{Recorded, Refusal};
 pub use simplify::fully_simplified;
 pub use transparent::InlineDef;
 pub use widen_inferred::Widen;
@@ -469,7 +469,7 @@ pub struct Typer<'a> {
     /// the copy skips.
     pub mapped_alts: FxHashMap<SymbolId, (SymbolId, usize)>,
     /// The first construct outside the subset, and where.
-    pub unsupported: Option<(Span, String)>,
+    pub unsupported: Option<Recorded>,
     /// The first construct outside the subset of the latest implicit attempt undone for it.
     pub undone_unsupported: Option<String>,
     /// The code of `typeChecks` being typed, and the number of diagnostics at its first construct
