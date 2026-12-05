@@ -308,3 +308,17 @@ fn java_signatures_with_type_arguments_outside_scala_bounds_are_e057_errors() {
     let Some((mut right, _)) = scivolo("rightbounds") else { return };
     run(&mut right);
 }
+
+/// The E057 errors of type arguments in Java sources are at dotty 3.9.0's positions behind
+/// Unicode escapes and non-ASCII comments, in each of several Java files.
+#[test]
+fn java_bound_errors_are_placed_behind_escapes_in_each_java_file() {
+    let Some((mut wrong, _)) = scivolo("wrongboundsescaped") else { return };
+    let rejected = output(&mut wrong);
+    let stderr = String::from_utf8_lossy(&rejected.stderr);
+    assert!(!rejected.status.success(), "{stderr}");
+    for at in ["J_2.java:2:37", "J_2.java:3:29", "J_2.java:4:42"] {
+        assert!(stderr.contains(&format!("{at}: Type argument String does not conform")), "{at}: {stderr}");
+    }
+    assert!(stderr.contains("K_2.java:1:27: Type argument Integer does not conform"), "{stderr}");
+}
