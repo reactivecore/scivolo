@@ -30,8 +30,7 @@ pub use error::VmError;
 pub use gcinfo::FIRST_ARRAY;
 pub use interp::{Fit, box_method, bridge, fits, lookup_order};
 pub use layout::{ARRAY_HEADER, ARRAY_LENGTH, ARRAY_STRIDE, OBJECT_HEADER, align_of, size_of, struct_layout};
-pub use linktime::RUNTIME_VERSION;
-pub use linktime::{Prop, accessor_property, method_name, parse_member, property};
+pub use linktime::{Prop, RUNTIME_VERSION, accessor_property, method_name, parse_member, property};
 pub use member_table::nir_table;
 pub use natives::{
     FailedModules, Hole, MacroArg, ParkedMacro, QuoteHost, Reflected, Written, constructible,
