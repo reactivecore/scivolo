@@ -2,6 +2,7 @@
 //! the bare text.
 
 use super::implicits::{AMBIGUOUS, MISFITS};
+use super::overloads;
 use super::report::TRIAL_FAILURES;
 use syntax::ast::Span;
 
@@ -61,7 +62,7 @@ impl Refusal {
 
 /// Lists the refusals with a kind other than `Gap`.
 fn known_refusals() -> impl Iterator<Item = Refusal> {
-    MISFITS.into_iter().chain([AMBIGUOUS]).chain(TRIAL_FAILURES)
+    MISFITS.into_iter().chain([AMBIGUOUS, overloads::AMBIGUOUS]).chain(TRIAL_FAILURES)
 }
 
 /// Determines the kind of a text from a typer function that returns no `Refusal` yet: a known

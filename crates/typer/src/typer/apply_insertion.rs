@@ -4,7 +4,7 @@
 //! method `apply` if the member does not apply (`tryWithImplicitOnQualifier`).
 
 use super::implicits::{Goal, QualifierView, Viewed};
-use super::{Pt, Typer};
+use super::{Pt, Refusal, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
@@ -69,7 +69,7 @@ impl Typer<'_> {
         let syms = self.accessible_alternatives(found.syms.clone(), tpe, ctx);
         let sym = match self.choose(&syms, Some(tpe), pt, ctx) {
             Err(_) if self.unusable_for_inference(pt) => return Ok(self.error_tree(self.tpd.span(f))),
-            chosen => chosen.map_err(|e| e.what)?,
+            chosen => chosen.map_err(|e| e.what.text)?,
         };
         self.check_reference(sym, Some(tpe), ctx)?;
         let name = syntax::ast::TName { name: self.name(nme::APPLY), is_type: false };
@@ -86,7 +86,7 @@ impl Typer<'_> {
         &mut self,
         (id, fun): (NodeId, NodeId),
         f: TNodeId,
-        what: &str,
+        what: Refusal,
         pt: Pt,
         ctx: Ctx,
     ) -> TNodeId {
@@ -94,7 +94,7 @@ impl Typer<'_> {
             super::overloads::NO_APPLICABLE => self.unmatched_apply(fun, f, pt, ctx),
             _ => None,
         };
-        reported.unwrap_or_else(|| self.unsupported(id, what))
+        reported.unwrap_or_else(|| self.unsupported(id, what.text))
     }
 
     /// Reports `NoMatchingOverload` for identifier `id`, typed as `f`, a value whose `apply`

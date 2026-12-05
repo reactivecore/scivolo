@@ -105,7 +105,7 @@ impl Resolution {
             [alt] => alt,
             _ => match self.resolve_overloaded(t, &conforming, proto) {
                 Ok(alt) => alt,
-                Err(e) if [NO_APPLICABLE, AMBIGUOUS].contains(&e.what) => chosen,
+                Err(Unchosen { what: NO_APPLICABLE | AMBIGUOUS, .. }) => chosen,
                 Err(e) => return Err(e),
             },
         })

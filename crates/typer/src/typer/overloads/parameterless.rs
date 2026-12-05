@@ -147,5 +147,5 @@ fn try_parameterless(t: &mut Typer, alts: &[SymbolId]) -> Result<SymbolId, &'sta
         let m = t.u.method(t.u.strip_poly(i));
         m.is_some_and(|m| m.params.is_empty() && t.u.method(t.u.strip_poly(m.result)).is_none())
     };
-    infos.iter().find(empty_list).map(|&(s, _)| s).ok_or(OVERLOADED_REFERENCE)
+    infos.iter().find(empty_list).map(|&(s, _)| s).ok_or(OVERLOADED_REFERENCE.text)
 }

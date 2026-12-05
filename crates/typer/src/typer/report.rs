@@ -20,12 +20,10 @@ pub const MISSING_ARGUMENT: &str = "missing argument";
 pub const WRONG_ARITY: &str = "wrong arity";
 /// The refusal of arguments applied to a value that neither is a method nor has an `apply`.
 pub const NON_METHOD: &str = "application of a non-method";
-/// The refusal of arguments no alternative of an overload applies to.
-pub const NO_APPLICABLE_FAILURE: Refusal = Refusal::failed_trial(NO_APPLICABLE);
 /// The refusals that stand for an error dotty reports too, failing a call it tries.
 pub const TRIAL_FAILURES: [Refusal; 6] = [
-    NO_APPLICABLE_FAILURE,
-    Refusal::failed_trial(NO_SIZE),
+    NO_APPLICABLE,
+    NO_SIZE,
     Refusal::failed_trial(MISMATCH),
     Refusal::failed_trial(MISSING_ARGUMENT),
     Refusal::failed_trial(WRONG_ARITY),
