@@ -3,6 +3,8 @@ def mrNext[T <: Tuple](t: Int *: T): Tuple.Elem[T, 0] = t(1)
 def mrPair[T](t: (Int, T)) = t(1)
 def mrId[T](t: T): T = t
 
+def mrByName(x: => Tuple.Elem[(Double, Int), 0]) = x.getClass.getName
+
 class MrBox[T](x: T):
   def get(): T = x
 
@@ -19,3 +21,6 @@ class MrBox[T](x: T):
   println(mrId(3.0).getClass.getName)
   println(MrBox(3.0).get().getClass.getName)
   println(Seq(1L).apply(0).getClass.getName)
+  println({ val z = 1; mrElem((z, "a", 3.0)) }.getClass.getName)
+  println({ mrId(3.0) }.getClass.getName)
+  println(mrByName({ println("by-name"); 4.0 }))

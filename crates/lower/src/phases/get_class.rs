@@ -4,7 +4,7 @@
 //! `pre.getClass()`).
 #![allow(non_upper_case_globals)]
 
-use super::first_transform::{is_literal, is_pure, literal, through};
+use super::first_transform::{is_literal, is_pure_with_by_name, literal, through};
 use crate::Lower;
 use names::nme;
 use rustc_hash::FxHashSet;
@@ -13,7 +13,8 @@ use tasty::{PRIMITIVE_VALUE_CLASSES, SymbolId, Type, TypeId};
 use typer::tpd::{TNodeId, Tree};
 
 /// Makes `pre.getClass()` of a class constant type, or on a `pre` of a primitive value type, the
-/// constant, after `pre` unless `pre` is a literal or a pure path not through objects `inits`;
+/// constant, after `pre` unless `pre` is a literal or a pure path not through objects `inits` nor
+/// by-name parameters;
 /// whether `t` is such a call.
 pub fn fold(l: &mut Lower, t: TNodeId, inits: &FxHashSet<SymbolId>) -> bool {
     let Some(pre) = receiver(l, t) else { return false };
@@ -24,7 +25,7 @@ pub fn fold(l: &mut Lower, t: TNodeId, inits: &FxHashSet<SymbolId>) -> bool {
     while let Tree::Typed { expr, .. } = *l.tpd.tree(inner) {
         inner = expr;
     }
-    let pure = is_literal(l, inner) || is_pure(l, inner) && !through(l, inner, inits);
+    let pure = is_literal(l, inner) || is_pure_with_by_name(l, inner) && !through(l, inner, inits);
     let tree = if pure {
         lit
     } else {
@@ -67,8 +68,13 @@ fn is_primitive_value(l: &mut Lower, t: TypeId) -> bool {
 }
 
 /// The result type of the method that call `pre` applies, before the call's type was simplified,
-/// as dotty's `PostTyper` assigns it again; none if `pre` is not a full call.
+/// as dotty's `PostTyper` assigns it again, also as the result of blocks `{ stats; f(x) }`; none if
+/// `pre` is not a full call.
 fn call_result(l: &mut Lower, pre: TNodeId) -> Option<TypeId> {
+    let mut pre = pre;
+    while let Tree::Block { expr, .. } = *l.tpd.tree(pre) {
+        pre = expr;
+    }
     let Tree::Apply { fun, .. } = *l.tpd.tree(pre) else { return None };
     let fun_type = l.tpd.tpe(fun);
     let fun_type = l.u.widen(fun_type);
