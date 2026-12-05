@@ -374,7 +374,7 @@ lib:linux:
     - export PATH="$JAVA_HOME/bin:$PATH"
   artifacts:
     when: on_failure
-    paths: [tmp/jvm/*.tsv, tmp/js/*.tsv, tmp/aot/src/results.tsv, tmp/jvm-check/*.tsv]
+    paths: [tmp/jvm/*.tsv, tmp/js/*.tsv, tmp/aot/src/results.tsv, tmp/jvm-check/*.tsv, tmp/neg-oracle/results.tsv]
     expire_in: 1 week
 
 conformance:linux:
@@ -397,6 +397,7 @@ conformance:linux:
     - java -version && node --version && scala-cli version --cli-version && nproc
     - just conformance programs-jvm programs-js aot-src-all
     - just par-check
+    - just neg-oracle
 
 # The class files: on main, and on demand. JDK 25's javap exits 1 on some of dotty's class files.
 conformance-classes:linux:

@@ -519,7 +519,8 @@ typer-stress filter="":
 
 # Compile dotty's tests/neg (names containing `filter`) with scivolo-jvm and compare the errors with
 # their `// error` markers; rows in tmp/neg-oracle/results.tsv (baseline: tests/neg-oracle/neg.tsv).
-# Fails on an accepted test that tests/neg-oracle/accepted.tsv does not list.
+# Fails on an accepted test that tests/neg-oracle/accepted.tsv does not list and, without `filter`,
+# on a row other than in neg.tsv (outcome, and the detail of missing errors and errors elsewhere).
 neg-oracle filter="": fetch-libs syntax-fetch
     cargo build -q --release -p scivolo-jvm
     python3 scripts/neg_oracle.py '{{ filter }}'
