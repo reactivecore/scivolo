@@ -3,8 +3,11 @@
 //! Applying one conversion candidate to the tree of a view search (dotty's `typedImplicit` of a
 //! view).
 
-use super::super::super::{Pt, Typer};
+use super::super::super::{Pt, Refusal, Typer};
 use super::super::candidates::{Candidate, candidate_ref};
+use super::super::misfits::{
+    CONVERSION_OF_OTHER_TYPE as OF_OTHER, CONVERSION_TO_OTHER_TYPE as TO_OTHER, NOT_CONVERSION,
+};
 use super::member_fits::lacks_member;
 use super::param_classes::takes_other_class;
 use super::view_kinds::{ViewKind, view_kind};
@@ -26,12 +29,7 @@ impl ViewSearch<'_> {
     /// search in `adapt`, which a by-name parameter fails by `checkNoWildcardCaptureForCBN`); the result
     /// constrained by the goal first (dotty's `constrainResult`). A rejected candidate leaves no
     /// diagnostics, as a lossy widening of the constant.
-    pub fn try_conversion(
-        &self,
-        t: &mut Typer<'_>,
-        c: Candidate,
-        widen: bool,
-    ) -> Result<TNodeId, &'static str> {
+    pub fn try_conversion(&self, t: &mut Typer<'_>, c: Candidate, widen: bool) -> Result<TNodeId, Refusal> {
         let reported = t.diags.items.len();
         let tried = self.applied_conversion(t, c, widen);
         if tried.is_err() {
@@ -40,19 +38,14 @@ impl ViewSearch<'_> {
         tried
     }
 
-    fn applied_conversion(
-        &self,
-        t: &mut Typer<'_>,
-        c: Candidate,
-        widen: bool,
-    ) -> Result<TNodeId, &'static str> {
+    fn applied_conversion(&self, t: &mut Typer<'_>, c: Candidate, widen: bool) -> Result<TNodeId, Refusal> {
         let (tree, goal, ctx) = (self.tree, self.goal, self.ctx);
         if takes_other_class(t, c, t.tpd.tpe(tree)) {
-            return Err("conversion of another type");
+            return Err(OF_OTHER);
         }
         let kind = view_kind(t, c);
         if kind == ViewKind::None {
-            return Err("not a conversion");
+            return Err(NOT_CONVERSION);
         }
         t.history.count_try()?;
         let span = t.tpd.span(tree);
@@ -65,9 +58,9 @@ impl ViewSearch<'_> {
         let fun_tpe = t.tpd.tpe(fun);
         let info = t.method_info(fun_tpe).unwrap_or(fun_tpe);
         let Some(Binding { binder, params, result, implicit: false, .. }) = t.u.method(info) else {
-            return Err("not a conversion");
+            return Err(NOT_CONVERSION);
         };
-        let [(name, param)] = params[..] else { return Err("not a conversion") };
+        let [(name, param)] = params[..] else { return Err(NOT_CONVERSION) };
         let (param, by_name) = t.u.by_name(param).map_or((param, false), |p| (p, true));
         if let Goal::Conform(pt) = goal
             && t.u.method(result).is_none()
@@ -84,24 +77,24 @@ impl ViewSearch<'_> {
         } else if widen && let Some(widened) = t.converted_constant(tree, param) {
             let tpe = t.tpd.tpe(widened);
             if !t.types().widens_to(arg_tpe, tpe) || !t.conforms(tpe, param) {
-                return Err("conversion of another type");
+                return Err(OF_OTHER);
             }
             widened
         } else {
-            return Err("conversion of another type");
+            return Err(OF_OTHER);
         };
         let method = t.tpd.sym(t.tpd.meth_part(fun));
         let result = t.applied_result(result, (binder, &[name]), method, &[t.tpd.tpe(arg)]);
         let converted = t.build().apply(fun, &[arg], result, span.to_synthetic());
         if lacks_member(t, result, goal) {
-            return Err("conversion to another type");
+            return Err(TO_OTHER);
         }
         if let Some(params) = t.u.method(result).filter(|m| m.implicit).map(|m| m.params.to_vec()) {
             if let Goal::Conform(pt) = goal {
                 let value = t.wildcard_result(result, Some(c.sym));
                 let (fits, _, _) = t.speculatively(|t| t.conforms(value, pt));
                 if !fits {
-                    return Err("conversion to another type");
+                    return Err(TO_OTHER);
                 }
                 t.u.is_necessary_subtype_in(value, pt, &mut t.constraint);
             }
@@ -116,7 +109,7 @@ impl ViewSearch<'_> {
         let result = t.tpd.tpe(converted);
         let pt = match goal {
             Goal::Conform(pt) if t.conforms(result, pt) => Pt::Type(pt),
-            Goal::Conform(_) => return Err("conversion to another type"),
+            Goal::Conform(_) => return Err(TO_OTHER),
             _ => Pt::Any,
         };
         t.interpolate(converted, pt, from)?;
@@ -126,7 +119,7 @@ impl ViewSearch<'_> {
             && !t.u.is_nothing_ref(result)
             && !t.type_members(result, name).into_iter().any(|m| selectable_after_view(t, m, result, ctx))
         {
-            return Err("conversion to another type");
+            return Err(TO_OTHER);
         }
         Ok(converted)
     }
@@ -135,12 +128,7 @@ impl ViewSearch<'_> {
     /// first constrained to take the tree to the goal and the type variables of id `from` or later
     /// interpolated against `Conversion[A, pt]`, `A` the tree's type (dotty's `typedImplicit`
     /// adapting it to that type).
-    fn conversion_apply(
-        &self,
-        t: &mut Typer<'_>,
-        fun: TNodeId,
-        from: usize,
-    ) -> Result<TNodeId, &'static str> {
+    fn conversion_apply(&self, t: &mut Typer<'_>, fun: TNodeId, from: usize) -> Result<TNodeId, Refusal> {
         let tpe = t.tpd.tpe(fun);
         let info = t.method_info(tpe).unwrap_or(tpe);
         let mut value = t.strip_implicit(info);
@@ -154,7 +142,7 @@ impl ViewSearch<'_> {
         let function = t.function_class(1).ok_or("Function1")?;
         let expected = t.u.intern_applied(function, &[t.tpd.tpe(self.tree), to]);
         if !t.conforms(value, expected) && !t.defined_further(value, expected) {
-            return Err("conversion of another type");
+            return Err(OF_OTHER);
         }
         let at = t.tpd.span(self.tree).start_pos();
         let fun = t.with_implicit_args(fun, (at, at), self.ctx, 1)?;
@@ -167,7 +155,7 @@ impl ViewSearch<'_> {
             Goal::Conform(pt) => self.gadt_cast_conversion(t, fun, value, pt),
             _ => fun,
         };
-        t.with_apply(fun, Pt::Any, self.ctx)
+        Ok(t.with_apply(fun, Pt::Any, self.ctx)?)
     }
 
     /// Conversion value `fun` of type `value` cast to `Conversion[from, pt]` if it is one only by

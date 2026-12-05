@@ -117,7 +117,7 @@ impl Cmp<'_> {
             return Some(x);
         }
         let x_below = self.recur_frozen(x, y);
-        let y_singleton = self.is_singleton_ref(y);
+        let y_singleton = self.u.is_dealiased_singleton(y);
         let y_below = (x_below || variance != 0 || y_singleton) && self.recur_frozen(y, x);
         if x_below && y_below || x_below && self.is_singleton_below(x, y) {
             return Some(x);
@@ -149,12 +149,7 @@ impl Cmp<'_> {
 
     /// Whether `lo`, known to be below `hi`, is a singleton and `hi` derives from `Singleton`.
     fn is_singleton_below(&mut self, lo: TypeId, hi: TypeId) -> bool {
-        self.is_singleton_ref(lo) && self.derives_from_singleton(hi)
-    }
-
-    fn is_singleton_ref(&mut self, t: TypeId) -> bool {
-        let dealiased = self.u.dealias(t);
-        self.is_singleton(dealiased)
+        self.u.is_dealiased_singleton(lo) && self.derives_from_singleton(hi)
     }
 
     fn derives_from_singleton(&mut self, t: TypeId) -> bool {

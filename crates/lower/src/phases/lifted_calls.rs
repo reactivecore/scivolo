@@ -110,7 +110,6 @@ pub fn make_call(
         let result = l.u.by_name(info).unwrap_or(info);
         (l.tpd.get_mut(t).sym, l.tpd.get_mut(t).tpe) = (None, Some(result));
         l.tpd.get_mut(t).span = from_start(span);
-        l.applied_references.insert(t);
     }
     l.tpd.get_mut(t).tree = Tree::Apply { fun, args };
 }

@@ -64,14 +64,6 @@ impl TypeOps<'_> {
         t == ANY || self.u.class_symbol(t) == Some(self.u.defn().any)
     }
 
-    pub fn is_singleton(&mut self, t: TypeId) -> bool {
-        match *self.u.ty(t) {
-            Type::Constant(..) | Type::Str(_) | Type::This(_) | Type::TermRef(..) | Type::Skolem(..) => true,
-            Type::Sym(_, s) => !self.u.is_type_symbol(s),
-            _ => false,
-        }
-    }
-
     pub fn ref_type(&mut self, prefix: Option<TypeId>, sym: SymbolId) -> TypeId {
         crate::defn::ref_type(self.u, prefix, sym)
     }
@@ -185,10 +177,6 @@ impl Typer<'_> {
 
     pub fn is_exactly_any(&mut self, t: TypeId) -> bool {
         self.types().is_exactly_any(t)
-    }
-
-    pub fn is_singleton(&mut self, t: TypeId) -> bool {
-        self.types().is_singleton(t)
     }
 
     /// Builds the reference to `sym` through `prefix` (`defn::ref_type`), completing the package

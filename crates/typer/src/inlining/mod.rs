@@ -33,6 +33,7 @@ mod macro_annotations;
 mod macro_args;
 mod macro_definitions;
 mod macro_impls;
+mod macro_runs;
 mod macro_trees;
 mod macros;
 mod no_inits;
@@ -79,8 +80,8 @@ pub use host::{CheckedErrors, Host, ImportSelector, Lent};
 pub use implicit_scopes::implicit_scopes_at;
 pub use local_implicits::{import_selectors, is_implicit_def};
 pub use macros::{
-    AnnotationCall, Annotations, Answer, Expanded, MacroArg, MacroCall, MacroError, Macros, Quoted, Reports,
-    SUSPENDED, Search,
+    AnnotationCall, Annotations, Answer, Expanded, MacroArg, MacroCall, MacroError, Macros, ParkedRun,
+    Quoted, Reports, SUSPENDED, Search,
 };
 pub use purity::Purity;
 pub use quote_match::bound_types;

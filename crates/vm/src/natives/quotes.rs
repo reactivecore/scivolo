@@ -31,6 +31,8 @@ pub trait QuoteHost: std::any::Any {
     fn reflect(&mut self, op: &str, args: &[i32], text: &[u16]) -> Result<Reflected, &'static str>;
     /// Refuses the expansion for `what`, whatever the macro returns.
     fn refuse(&mut self, what: &str);
+    /// Whether the last `reflect` failed for an implicit search the typer answers.
+    fn wants_answer(&self) -> bool;
 }
 
 /// A term hole of a quote: the index its pickle gives it and its arguments, an expression
@@ -64,23 +66,23 @@ pub fn after(args: &[MacroArg], i: usize) -> usize {
     }
 }
 
-/// The macro expansions of a VM: the one running, if one is, with its host and arguments, and
-/// how many there were.
+/// The macro expansions of a VM: the one running, if one is, with its host, the ones parked in
+/// an implicit search, and how many there were.
 #[derive(Default)]
 pub struct Expansions {
-    pub running: Option<(Box<dyn QuoteHost>, Vec<MacroArg>)>,
+    /// The host of the expansion running.
+    pub host: Option<Box<dyn QuoteHost>>,
+    /// The expansion running, or the last one once it returned.
+    pub current: super::parking::Expansion,
     pub count: u32,
     /// What the last `quotes.reflect` operation answered.
     pub reflected: Reflected,
-    /// The first unsupported feature the running expansion met, caught or not.
-    pub unsupported: Option<String>,
-    /// The modules whose construction failed in the last expansion.
-    pub failed_modules: Vec<nir::GlobalId>,
     /// The modules whose construction failed in a macro expansion, as a JVM's classes whose
     /// static initializer threw: accessing one throws `NoClassDefFoundError`.
     pub uninitialized: std::collections::HashSet<nir::GlobalId>,
     /// The quirks switched on (ADR 0152).
     pub quirks: crate::Quirks,
+    pub parking: super::parking::Parking,
 }
 
 pub fn method(owner: &str, sig: &str) -> Option<NativeFn> {
@@ -100,8 +102,8 @@ pub fn method(owner: &str, sig: &str) -> Option<NativeFn> {
         (HOST, "D8fillHoleiiiuEO") => |vm, args| {
             with_host(vm, |h| h.fill_hole(args[1] as u32, args[2] as u32, args[3] as u32).map(|()| 0))
         },
-        (HOST, "D9expansioniEO") => |vm, _| Ok(vm.quotes.count as u64),
-        (HOST, "D8argCountiEO") => |vm, _| Ok(vm.quotes.running.as_ref().map_or(0, |(_, a)| a.len() as u64)),
+        (HOST, "D9expansioniEO") => |vm, _| Ok(vm.quotes.current.number as u64),
+        (HOST, "D8argCountiEO") => |vm, _| Ok(vm.quotes.current.args.len() as u64),
         (HOST, "D3argiiEO") => |vm, args| {
             Ok(match macro_arg(vm, args[1]) {
                 Some(&MacroArg::Expr(n)) => n as u64,
@@ -130,7 +132,7 @@ pub fn method(owner: &str, sig: &str) -> Option<NativeFn> {
         },
         (HOST, "D6refuseL16java.lang.StringuEO") => |vm, args| {
             let what = if args[1] == 0 { String::new() } else { vm.read_string(args[1] as usize)? };
-            if let Some((host, _)) = vm.quotes.running.as_mut() {
+            if let Some(host) = vm.quotes.host.as_mut() {
                 host.refuse(&what);
             }
             Ok(0)
@@ -142,16 +144,29 @@ pub fn method(owner: &str, sig: &str) -> Option<NativeFn> {
 
 /// Argument `i` of the macro expansion running.
 pub fn macro_arg(vm: &Vm, i: u64) -> Option<&MacroArg> {
-    vm.quotes.running.as_ref().and_then(|(_, a)| a.get(i as usize))
+    vm.quotes.host.as_ref().and_then(|_| vm.quotes.current.args.get(i as usize))
 }
 
 /// What `f` answers of the quote host; `Unsupported` thrown for a refusal, panic or no expansion.
 pub fn with_host(vm: &mut Vm, f: impl FnOnce(&mut dyn QuoteHost) -> Result<u32, &'static str>) -> Flow {
-    let answer = match vm.quotes.running.as_mut() {
-        Some((host, _)) => catch_unwind(AssertUnwindSafe(|| f(host.as_mut())))
+    let answer = ask_host(vm, f);
+    host_answer(vm, answer)
+}
+
+/// What `f` answers of the quote host; a refusal for a panic or no expansion.
+pub fn ask_host(
+    vm: &mut Vm,
+    f: impl FnOnce(&mut dyn QuoteHost) -> Result<u32, &'static str>,
+) -> Result<u32, &'static str> {
+    match vm.quotes.host.as_mut() {
+        Some(host) => catch_unwind(AssertUnwindSafe(|| f(host.as_mut())))
             .unwrap_or(Err("a quote the frontend fails on")),
         None => Err("QuoteHost outside a macro expansion"),
-    };
+    }
+}
+
+/// `answer` as a native's result; `Unsupported` thrown for a refusal.
+pub fn host_answer(vm: &mut Vm, answer: Result<u32, &'static str>) -> Flow {
     match answer {
         Ok(n) => Ok(n as u64),
         Err(why) => vm.throw_new_with(UNSUPPORTED, why),

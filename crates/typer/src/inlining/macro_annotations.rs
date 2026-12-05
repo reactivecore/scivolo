@@ -122,7 +122,7 @@ impl Inlining<'_> {
                 self.report(std::mem::take(&mut expanded.warnings));
                 return Ok(Some(expanded));
             }
-            Err(MacroError::Unsupported(_) | MacroError::Search(_)) => {
+            Err(MacroError::Unsupported(_) | MacroError::Search(..)) => {
                 return Err((span, "a macro annotation the frontend refuses"));
             }
             Err(MacroError::Failed(warnings, msg)) => {

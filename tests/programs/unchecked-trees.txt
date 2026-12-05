@@ -1,0 +1,135 @@
+# The programs crates/lower/tests/oracle.rs lowers without the tree checker, each line a program and the
+# issues of the tree checker's findings in it. The checker must find a tree there.
+Lw24lazybyname #669
+Lw26statics #669
+Nb24statics #669
+Nj26members #671
+R34libinner #671
+R34nestedinline #669 #670
+R34valwild #670
+TBouterthis #669 #671
+TDanonnested #670
+TDsupercapture #671
+Tc26matches #669 #671
+Ti26implicits #669 #671
+argclauses #670 #671
+bareuniversals #670
+bridges #670
+calleeclosures #670 #673
+classtags #669
+closuretypes #670
+closureviews #669 #670
+companionprivates #669 #671
+compilerconstructs #670 #671
+contextfunctions #670
+ctornames #670 #671
+defshapes #671
+deriving #669 #670
+dispatch #671
+emptycases #669
+emptyliterals #670
+enumcases #671
+enumerations #671
+erasedjoins #669 #671
+evidence #670
+exports #669
+exprforms #669
+exprforms2 #673
+extensionviews #669
+extlambda #670
+fieldlambdas #673
+formats #670
+forwardaliases #673
+givenaliases #669 #671 #674
+handlerexprs #671
+hkoverrides #671
+implicitchoice #669 #673
+implicitthis #671
+implicitviews #671
+inheritedresult #670
+inlineimports #669
+inlining #669 #670
+innerclasses2 #669
+innertraits #669 #674
+javafields #671
+jdkapi #671
+lambdas #670
+lastrefusals #670
+lazyouternames #669
+lazyvals #669
+librarytraits #669 #670 #671
+liftadapted #670
+liftedanonouter #671
+liftorder #670
+liftouterthis #669
+localcaptures #669
+localclasses2 #671
+localclassnames #673
+localcompanionlazy #669
+locallazy #669
+locallazyobjects #669
+locallifts #671
+localobjectlazy #669
+localobjects #673
+lowerfixes #673
+lowergaps #669
+matches #670 #673
+methodvalues #670
+mixinlazyfence #669
+namedpatterns #680
+namedtupleops #673
+namedtuples #673
+narrowedthis #670
+nestedobjects #669
+nestedobjlambda #669 #670
+notgiveninner #669
+nullcasts #669
+opaqueinlines #669
+opaqueprefix #669
+outerclasses #669 #670 #671 #673
+outerlambdas #670
+outerparams #671
+outerpatterns #669 #671
+outertypetests #669
+overloadrefs #670
+paramforwarding #670 #671
+parentargscope #669 #671
+pkglazyval #669
+positionsnames #669
+positionsscopes #671
+privatemembers #669
+protectedpackages #669 #671
+protectedpaths #671
+quotecaptures #670
+quotecaptures2 #670
+quotecc #670
+quoteholes #670
+quotelambdas #670
+quotemembers #670
+quoteshapes #670
+reflectiveinstantiation #669
+sambridges #670
+samclasses #669
+samforwarders #670
+sealedsums #669
+selfbuffers #671
+selfnames #669 #671 #674
+selfoverrides #671
+shapelessgeneric #669 #671 #673
+sharedlifts #670 #675
+superargs #671
+superargs2 #671
+supercalls #671
+threads #670
+topexports #669
+traitparams #671
+traitpatterns #669
+tuplespec #669 #671
+ty24dependent #669
+typershapes #670
+typetests3 #673
+uninitfields #671
+unsafelazy #669
+valuelambdas #670
+varargsforwarders #671
+wildprefix #670

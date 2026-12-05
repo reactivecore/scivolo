@@ -38,8 +38,7 @@ impl Inlining<'_> {
         let owner = self.u.symbol(sym).owner;
         let concrete = !self.is_abstract(sym);
         let through_this = matches!(*self.u.ty(q), Type::This(_));
-        let widened = self.u.widen(q);
-        let Some(c) = self.u.class_symbol(widened) else { return Ok(None) };
+        let Some(c) = self.path_class(q) else { return Ok(None) };
         for base in self.u.linearization(c) {
             if Some(base) == owner {
                 return Ok(None);
@@ -103,6 +102,15 @@ impl Inlining<'_> {
             let prefix = self.u.revealed_opaque(prefix).unwrap_or(prefix);
             self.tpd.get_mut(t).tpe = Some(self.u.intern_type(Type::Sym(Some(prefix), s)));
         }
+    }
+
+    /// Finds the class of the widened type `t`, also through the refinements of an opaque proxy.
+    pub fn path_class(&mut self, t: TypeId) -> Option<SymbolId> {
+        let mut widened = self.u.widen(t);
+        while let Type::Refined(parent, ..) = *self.u.ty(widened) {
+            widened = self.u.widen(parent);
+        }
+        self.u.class_symbol(widened)
     }
 
     /// Whether `t` is a reference to a term or a `this`.

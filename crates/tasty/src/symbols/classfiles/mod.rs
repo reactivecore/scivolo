@@ -22,7 +22,7 @@ mod visibility;
 
 pub use annotation::Retention;
 pub use classpath::JavaClasses;
-pub use java_sources::{JavaSources, SourceAnnotation, SourceArg};
+pub use java_sources::{JavaSources, SourceAnnotation, SourceArg, WrittenSignatures, WrittenType};
 pub use nullness::Nullness;
 pub use signature_polymorphic::SignaturePolymorphic;
 

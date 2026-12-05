@@ -17,6 +17,11 @@ class ConformanceTest(unittest.TestCase):
         rows, notes = {"b": ("crashed", ""), "a": ("typer refused", "x")}, {"a": "#1", "b": ""}
         self.assertEqual(c.read(c.written(rows, notes)), (rows, notes))
 
+    def test_a_baseline_row_without_its_trailing_empty_columns_reads_as_empty(self):
+        text = "a\tsame\nb\ttyper refused\tx\nc\tdiffer\tC.class\t#1\n"
+        self.assertEqual(c.read(text), ({"a": ("same", ""), "b": ("typer refused", "x"), "c": ("differ", "C.class")},
+                                        {"a": "", "b": "", "c": "#1"}))
+
     def test_a_note_is_kept_with_its_outcome_and_detail_only(self):
         before = {"a": ("typer refused", "x"), "b": ("typer refused", "x"), "c": ("crashed", "")}
         after = {"a": ("typer refused", "x"), "b": ("typer refused", "y"), "d": ("crashed", "")}

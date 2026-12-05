@@ -1,6 +1,9 @@
 //! The programs of `tests/programs` (but those `not-lowered.txt` leaves out), some of `tests/jvm` and
 //! those of `tests/vm`, run as `scivolo FILE.scala`; the output must equal `<name>.check`.
 
+mod run_limit;
+
+use run_limit::RUN_TIMEOUT_SECS;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Mutex;
@@ -8,7 +11,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// The programs of `tests/jvm` that also run through the VM, those Scala Native fails to compile,
 /// link or run as we do among them, each its name and main class.
-const JVM_PROGRAMS: [(&str, &str); 14] = [
+const JVM_PROGRAMS: [(&str, &str); 16] = [
     ("staticassign", "Staticassign"),
     ("staticforwarders", "Staticforwarders"),
     ("inlinemirrors", "Inlinemirrors"),
@@ -23,6 +26,8 @@ const JVM_PROGRAMS: [(&str, &str); 14] = [
     ("viewargretyped", "viewargretyped"),
     ("sambridgesgeneric", "sambridgesgeneric"),
     ("andqualaccessors", "Andqualaccessors"),
+    ("matchresultclass", "matchresultclass"),
+    ("lambdaclassnames", "lambdaclassnames"),
 ];
 
 #[test]
@@ -120,7 +125,7 @@ fn failures(dir: &Path, cache: &str, programs: &[(&str, &str)]) -> Option<Vec<St
         let run = Command::new(env!("CARGO_BIN_EXE_scivolo"))
             .env("SCIVOLO_LIBS", &libs)
             .env("SCIVOLO_CACHE", &cache)
-            .env("SCIVOLO_TIMEOUT", "60")
+            .env("SCIVOLO_TIMEOUT", RUN_TIMEOUT_SECS)
             .args(["--main", main])
             .arg(dir.join(format!("{program}.scala")))
             .output()

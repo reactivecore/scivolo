@@ -2,11 +2,13 @@
 //! and the dictionary of by-name implicits restored afterwards.
 
 use super::super::Typer;
+use super::super::refusal::Refusal;
 use super::super::report::RefusalMark;
 use super::candidates::Candidate;
 use super::history::STALE;
+use super::misfits::OTHER_TYPE;
 use super::ranking::most_specific;
-use super::search::{ImplicitSearch, is_misfit};
+use super::search::ImplicitSearch;
 use crate::ctx::Ctx;
 use crate::symbols::Completion;
 use crate::tpd::TNodeId;
@@ -17,8 +19,6 @@ use tasty::TypeId;
 pub const CANDIDATE_OUTSIDE: &str = "implicit candidate outside the subset";
 /// The refusal of a nested search that met a construct outside the subset.
 pub const NESTED_OUTSIDE: &str = "nested implicit search outside the subset";
-/// The failure of a candidate whose type does not fit.
-const SHALLOW_MISFIT: &str = "implicit of another type";
 
 /// What trying the best candidate of a group first gave.
 pub enum BestFirst {
@@ -31,20 +31,14 @@ pub enum BestFirst {
 
 impl Typer<'_> {
     /// Whether an implicit argument of type `pt` exists at `at` in `ctx`, the constraint unchanged.
-    pub fn implicit_exists(
-        &mut self,
-        pt: TypeId,
-        at: Span,
-        ctx: Ctx,
-        depth: u32,
-    ) -> Result<bool, &'static str> {
+    pub fn implicit_exists(&mut self, pt: TypeId, at: Span, ctx: Ctx, depth: u32) -> Result<bool, Refusal> {
         let (result, clean, linked) = self.speculatively(|t| t.implicit_arg(pt, at, ctx, depth));
         match result {
-            _ if !clean => Err(NESTED_OUTSIDE),
+            _ if !clean => Err(Refusal::gap(NESTED_OUTSIDE)),
             _ if linked => Err(STALE),
             Ok(_) => Ok(true),
-            Err(what) if is_misfit(what) => Ok(false),
-            Err(what) => Err(what),
+            Err(r) if r.is_misfit() => Ok(false),
+            Err(r) => Err(r),
         }
     }
 
@@ -62,7 +56,7 @@ impl Typer<'_> {
         match result {
             _ if !clean || linked => None,
             Ok(_) => Some(true),
-            Err(what) if what == SHALLOW_MISFIT || !shallow && is_misfit(what) => Some(false),
+            Err(r) if r == OTHER_TYPE || !shallow && r.is_misfit() => Some(false),
             Err(_) => None,
         }
     }
@@ -94,9 +88,9 @@ impl Typer<'_> {
 
 /// Completes the definition of candidate `c` outside any attempt on it (dotty's
 /// `completeInCreationContext`); `Err` if it is being completed.
-pub fn complete_candidate(t: &mut Typer<'_>, c: Candidate) -> Result<(), &'static str> {
+pub fn complete_candidate(t: &mut Typer<'_>, c: Candidate) -> Result<(), Refusal> {
     if matches!(t.syms.completions.get(&c.sym), Some(Completion::Completing(_))) {
-        return Err("implicit candidate whose definition is being completed");
+        return Err(Refusal::gap("implicit candidate whose definition is being completed"));
     }
     t.complete(c.sym);
     Ok(())
@@ -105,7 +99,7 @@ pub fn complete_candidate(t: &mut Typer<'_>, c: Candidate) -> Result<(), &'stati
 impl ImplicitSearch {
     /// The candidate of `group`, those whose types fit, that ranks above all others, tried and
     /// kept if it succeeds, the others skipped (dotty's `rank`).
-    pub fn best_first(&self, t: &mut Typer<'_>, group: &[Candidate]) -> Result<BestFirst, &'static str> {
+    pub fn best_first(&self, t: &mut Typer<'_>, group: &[Candidate]) -> Result<BestFirst, Refusal> {
         let Some(best) = most_specific(t, group, self.ctx) else { return Ok(BestFirst::Skipped) };
         complete_candidate(t, best)?;
         let (before, unsupported) = (t.constraint.attempt(), t.refusal_mark());
@@ -114,12 +108,12 @@ impl ImplicitSearch {
         let clean = t.unsupported == unsupported.recorded;
         let linked = t.history.changed(&dictionary);
         let outcome = match result {
-            _ if !clean => Err(CANDIDATE_OUTSIDE),
+            _ if !clean => Err(Refusal::gap(CANDIDATE_OUTSIDE)),
             Ok(tree) if !linked || group.len() == 1 => return Ok(BestFirst::Found(tree)),
             Ok(_) => Ok(BestFirst::Skipped),
-            Err(what) if is_misfit(what) && linked => Err(STALE),
-            Err(what) if is_misfit(what) => Ok(BestFirst::Failed),
-            Err(what) => Err(what),
+            Err(r) if r.is_misfit() && linked => Err(STALE),
+            Err(r) if r.is_misfit() => Ok(BestFirst::Failed),
+            Err(r) => Err(r),
         };
         t.constraint.abandon(before);
         t.restore_unsupported(unsupported);
@@ -129,11 +123,7 @@ impl ImplicitSearch {
 
     /// The first candidate of `group` that succeeds, its changes to the constraint kept, the
     /// others before it skipped (dotty's `rank` of a coherent search); `None` if none fits.
-    pub fn first_fitting(
-        &self,
-        t: &mut Typer<'_>,
-        group: &[Candidate],
-    ) -> Result<Option<TNodeId>, &'static str> {
+    pub fn first_fitting(&self, t: &mut Typer<'_>, group: &[Candidate]) -> Result<Option<TNodeId>, Refusal> {
         for &c in group {
             complete_candidate(t, c)?;
             let (before, unsupported) = (t.constraint.attempt(), t.refusal_mark());
@@ -142,11 +132,11 @@ impl ImplicitSearch {
             let clean = t.unsupported == unsupported.recorded;
             let linked = t.history.changed(&dictionary);
             let outcome = match result {
-                _ if !clean => Err(CANDIDATE_OUTSIDE),
+                _ if !clean => Err(Refusal::gap(CANDIDATE_OUTSIDE)),
                 Ok(tree) => return Ok(Some(tree)),
-                Err(what) if is_misfit(what) && linked => Err(STALE),
-                Err(what) if is_misfit(what) => Ok(()),
-                Err(what) => Err(what),
+                Err(r) if r.is_misfit() && linked => Err(STALE),
+                Err(r) if r.is_misfit() => Ok(()),
+                Err(r) => Err(r),
             };
             t.constraint.abandon(before);
             t.restore_unsupported(unsupported);

@@ -21,7 +21,7 @@ pub fn is_java(f: &str) -> bool {
 pub fn parse(files: &[&String]) -> Result<JavaSources, String> {
     let texts = files.iter().map(|f| {
         let text = std::fs::read_to_string(f).map_err(|e| format!("reading {f}: {e}"))?;
-        Ok(((*f).clone(), text))
+        Ok((lower::driver::relative_path(f), text))
     });
     JavaSources::parse(&texts.collect::<Result<Vec<_>, String>>()?)
 }

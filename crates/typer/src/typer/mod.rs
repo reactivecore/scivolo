@@ -230,6 +230,7 @@ mod refined_vars;
 mod refinement_members;
 mod refinement_scope;
 mod refl_supplier;
+mod refusal;
 mod reordered_args;
 mod repeated;
 mod report;
@@ -345,6 +346,7 @@ pub use features::source_versions;
 pub use implicits::AMBIGUOUS;
 pub use inline_accessors::RETAINED_BODY;
 pub use protos::Pt;
+pub use refusal::Refusal;
 pub use simplify::fully_simplified;
 pub use transparent::InlineDef;
 pub use widen_inferred::Widen;
@@ -407,6 +409,8 @@ pub struct Typer<'a> {
     pub val_rhss: FxHashMap<(u32, u32), TNodeId>,
     /// The first typed tree of each untyped tree marked `TYPED_IN_PLACE`.
     pub typed_in_place: FxHashMap<NodeId, TNodeId>,
+    /// The bodies of the quotes typed outside quotes since the last unit's were taken.
+    pub quote_bodies: Vec<TNodeId>,
     /// Untyped trees that stand for typed ones (dotty's `TypedSplice`).
     pub splices: FxHashMap<NodeId, TNodeId>,
     /// The owners of spliced trees, which their definitions leave when spliced (`TypedSplice.owner`).
@@ -643,6 +647,7 @@ impl<'a> Typer<'a> {
             val_tpts: FxHashMap::default(),
             val_rhss: FxHashMap::default(),
             typed_in_place: FxHashMap::default(),
+            quote_bodies: Vec::new(),
             splices: FxHashMap::default(),
             splice_owners: FxHashMap::default(),
             extension_receivers: Default::default(),

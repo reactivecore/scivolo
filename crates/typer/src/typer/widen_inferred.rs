@@ -83,7 +83,7 @@ impl Typer<'_> {
                 if (wa, wb) == (a, b) { t } else { self.u.glb(wa, wb) }
             }
             Type::This(c) if self.u.keeps_captures => self.widened_this(d, c),
-            _ if self.is_singleton(d) => {
+            _ if self.u.is_singleton(d) => {
                 let widened = self.types().widened(d);
                 if self.is_singleton_bounded(widened) { t } else { widened }
             }
@@ -100,7 +100,7 @@ impl Typer<'_> {
         self.complete(s);
         let info = self.u.info(s);
         match self.u.bounds(info) {
-            Some((_, hi)) => self.is_singleton(hi),
+            Some((_, hi)) => self.u.is_singleton(hi),
             None => false,
         }
     }
@@ -108,7 +108,7 @@ impl Typer<'_> {
     /// Whether `t` is a singleton, `Singleton`, or an abstract type or intersection below one
     /// (dotty's `isSingletonBounded`), looking `depth` bounds deep at most 16.
     pub fn is_below_singleton(&mut self, t: TypeId, depth: u32) -> bool {
-        if self.is_singleton(t) {
+        if self.u.is_singleton(t) {
             return true;
         }
         if depth > 16 {

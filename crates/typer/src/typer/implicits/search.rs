@@ -6,9 +6,11 @@
 //! candidate that does not fit is skipped; any other failure of a candidate fails the search.
 
 use super::super::Typer;
+use super::super::refusal::Refusal;
 use super::attempts::BestFirst;
 use super::candidates::Candidate;
 use super::history::emitted;
+use super::misfits::{NOT_FOUND, OTHER_TYPE};
 use super::not_given::not_given_arg;
 use super::rank::{fitting, in_eligible_order};
 use super::unsettled::{
@@ -24,26 +26,9 @@ use tasty::{SymbolId, TypeId};
 /// limit; it stands in for the divergence cases the check misses until #147 ports them.
 const MAX_DEPTH: u32 = 64;
 /// The failure of a search that finds several candidates, none ranking above the others.
-pub const AMBIGUOUS: &str = "ambiguous implicit arguments";
+pub const AMBIGUOUS: Refusal = Refusal::dotty_error("ambiguous implicit arguments");
 /// The refusal of a nested search for an underspecified type (dotty's `TooUnspecific`).
-const NESTED_UNDERSPECIFIED: &str = "nested implicit search of an underspecified type";
-
-/// The failures that only mean a candidate does not fit.
-pub const MISFITS: [&str; 9] = [
-    "implicit of another type",
-    "inaccessible implicit",
-    "diverging implicit",
-    "not an implicit value",
-    "no implicit argument",
-    "not a conversion",
-    "conversion of another type",
-    "conversion to another type",
-    "type argument outside its bounds",
-];
-
-pub fn is_misfit(what: &str) -> bool {
-    MISFITS.contains(&what)
-}
+const NESTED_UNDERSPECIFIED: Refusal = Refusal::gap("nested implicit search of an underspecified type");
 
 /// One search of an implicit argument (dotty's `ImplicitSearch`); the searches in progress and
 /// the by-name dictionary stay in `Typer::history`, which nested searches share.
@@ -64,13 +49,7 @@ pub struct ImplicitSearch {
 impl Typer<'_> {
     /// An implicit argument of type `pt` at `at` in `ctx`, with the dictionary of its by-name
     /// implicits if the search is outermost; the constraint knows the search is in progress.
-    pub fn implicit_arg(
-        &mut self,
-        pt: TypeId,
-        at: Span,
-        ctx: Ctx,
-        depth: u32,
-    ) -> Result<TNodeId, &'static str> {
+    pub fn implicit_arg(&mut self, pt: TypeId, at: Span, ctx: Ctx, depth: u32) -> Result<TNodeId, Refusal> {
         ImplicitSearch::new(pt, at, ctx, depth, Vec::new()).run(self)
     }
 
@@ -80,7 +59,7 @@ impl Typer<'_> {
         (pt, ignored): (TypeId, &[SymbolId]),
         at: Span,
         ctx: Ctx,
-    ) -> Result<TNodeId, &'static str> {
+    ) -> Result<TNodeId, Refusal> {
         ImplicitSearch::new(pt, at, ctx, 0, ignored.to_vec()).run(self)
     }
 }
@@ -91,7 +70,7 @@ impl ImplicitSearch {
         ImplicitSearch { pt, by_name: false, at, ctx, depth, ignored, coherent: false }
     }
 
-    fn run(mut self, t: &mut Typer<'_>) -> Result<TNodeId, &'static str> {
+    fn run(mut self, t: &mut Typer<'_>) -> Result<TNodeId, Refusal> {
         let (formal, at, ctx) = (self.pt, self.at, self.ctx);
         let outermost = t.history.open.is_empty();
         if outermost {
@@ -104,27 +83,29 @@ impl ImplicitSearch {
                 self.pt = hi;
                 self.search(t).and_then(|tree| {
                     let tpe = t.tpd.tpe(tree);
-                    if t.types().conforms(tpe, formal) { Ok(tree) } else { Err("implicit of another type") }
+                    if t.types().conforms(tpe, formal) { Ok(tree) } else { Err(OTHER_TYPE) }
                 })
             }
             None => self.search(t),
         };
         t.constraint.leave_search();
         if found.is_ok() && any_open_constructor(&t.constraint, &constructors) {
-            return Err("higher-kinded type variable left without lower bound by an implicit search");
+            return Err(Refusal::gap(
+                "higher-kinded type variable left without lower bound by an implicit search",
+            ));
         }
         if outermost { emitted(t, found, at, ctx) } else { found }
     }
 
     /// The argument of the first group of candidates that gives one, else a synthesized one.
-    fn search(&mut self, t: &mut Typer<'_>) -> Result<TNodeId, &'static str> {
+    fn search(&mut self, t: &mut Typer<'_>) -> Result<TNodeId, Refusal> {
         if let Some(r) = t.u.by_name(self.pt) {
             (self.pt, self.by_name) = (r, true);
         }
         self.pt = determined(&mut t.types(), self.pt);
         let (pt, ctx) = (self.pt, self.ctx);
         if self.depth > MAX_DEPTH {
-            return Err("implicit search too deep");
+            return Err(Refusal::gap("implicit search too deep"));
         }
         if let Some(found) = self.recursive_ref(t)? {
             return Ok(found);
@@ -133,7 +114,7 @@ impl ImplicitSearch {
             return self.not_given(t, negated);
         }
         if is_underspecified(&mut t.types(), pt) {
-            return Err(if self.depth == 0 { "no implicit argument" } else { NESTED_UNDERSPECIFIED });
+            return Err(if self.depth == 0 { NOT_FOUND } else { NESTED_UNDERSPECIFIED });
         }
         self.coherent = t.types().class_args(pt, CAN_EQUAL).is_some();
         let contextual = t.contextual_implicits(ctx, &mut |t, c| self.is_eligible(t, c))?;
@@ -151,13 +132,13 @@ impl ImplicitSearch {
         }
         match t.synthesized(pt, self.at, ctx, self.depth)? {
             Some(tree) => Ok(tree),
-            None => Err("no implicit argument"),
+            None => Err(NOT_FOUND),
         }
     }
 
     /// The argument the candidates of one group give, `None` to go on with the next group: for a
     /// `CanEqual` the first that succeeds, else the best.
-    fn in_group(&self, t: &mut Typer<'_>, group: Vec<Candidate>) -> Result<Option<TNodeId>, &'static str> {
+    fn in_group(&self, t: &mut Typer<'_>, group: Vec<Candidate>) -> Result<Option<TNodeId>, Refusal> {
         if self.coherent {
             let ordered = in_eligible_order(t, &group);
             return self.first_fitting(t, &ordered);

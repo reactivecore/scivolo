@@ -38,6 +38,17 @@ impl Typer<'_> {
         if refused.is_empty() { Ok(()) } else { Err(refused) }
     }
 
+    /// Makes the types of tree `root` and the trees under it fully defined, as `zonk_trees` does
+    /// for all trees.
+    pub fn zonk_subtree(&mut self, root: TNodeId) -> Result<(), &'static str> {
+        let mut todo = vec![root];
+        while let Some(id) = todo.pop() {
+            self.zonk_tree(id)?;
+            todo.extend(self.tpd.children(id));
+        }
+        Ok(())
+    }
+
     /// Makes the type of tree `id` fully defined, and the info of the symbol it defines if it is a
     /// bind or a signature polymorphic instance.
     fn zonk_tree(&mut self, id: TNodeId) -> Result<(), &'static str> {

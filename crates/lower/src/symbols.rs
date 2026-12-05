@@ -36,8 +36,8 @@ pub fn same_erasure(u: &mut Universe, a: SymbolId, b: SymbolId) -> bool {
 }
 
 /// Whether `tpe` is the type of a single value or an object's class, which `null` does not
-/// conform to (dotty's `isNullableClass`).
-pub fn is_singleton(u: &mut Universe, tpe: tasty::TypeId) -> bool {
+/// conform to (dotty's `isNullableClass` negated).
+pub fn excludes_null(u: &mut Universe, tpe: tasty::TypeId) -> bool {
     match *u.ty(tpe) {
         tasty::Type::Sym(_, s) if u.symbol(s).kind.is_term() => true,
         tasty::Type::TermRef(..) => true,

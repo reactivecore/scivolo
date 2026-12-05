@@ -49,7 +49,7 @@ impl TypeOps<'_> {
     /// such an operand; a union of such types; a refinement of such a type.
     pub fn admits_no_class(&mut self, t: TypeId) -> bool {
         let t = self.u.dealias(t);
-        if self.is_singleton(t) {
+        if self.u.is_singleton(t) {
             return true;
         }
         match *self.u.ty(t) {

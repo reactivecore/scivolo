@@ -109,14 +109,7 @@ impl Universe {
             path.pop();
             cyclic
         } else {
-            let (mut parts, mut root) = (Vec::new(), true);
-            self.map_type(t, &mut |_, part| {
-                if std::mem::take(&mut root) {
-                    return None;
-                }
-                parts.push(part);
-                Some(part)
-            });
+            let parts: Vec<TypeId> = self.parts(t).collect();
             parts.into_iter().any(|p| self.cyclic_from(p, path, acyclic))
         };
 

@@ -62,7 +62,7 @@ fn dealias_drop_non_module_refs(t: &mut Typer, scrut: TypeId) -> TypeId {
     let d = t.u.dealias(scrut);
     let ty = *t.u.ty(d);
     match ty {
-        Type::TermRef(..) | Type::Sym(..) if t.is_singleton(d) => {
+        Type::TermRef(..) | Type::Sym(..) if t.u.is_singleton(d) => {
             let widened = t.u.widen(d);
             if class_of(t, widened).is_some() { d } else { widened }
         }
@@ -73,7 +73,7 @@ fn dealias_drop_non_module_refs(t: &mut Typer, scrut: TypeId) -> TypeId {
 
 /// The class of `t`, completed (dotty's `classSymbol`).
 pub fn class_of(t: &mut Typer, tpe: TypeId) -> Option<SymbolId> {
-    let tpe = if t.is_singleton(tpe) { t.u.widen(tpe) } else { tpe };
+    let tpe = if t.u.is_singleton(tpe) { t.u.widen(tpe) } else { tpe };
     let c = t.u.class_symbol(tpe).filter(|&c| t.u.is_class(c))?;
     t.complete(c);
     Some(c)
@@ -137,7 +137,7 @@ fn arg_bounds(t: &mut Typer, a: TypeId) -> (TypeId, TypeId) {
 /// Whether a value of `pat`'s type that has a base type has it with the arguments `pat` gives:
 /// a singleton, or a final or case class (dotty's `refinementIsInvariant`).
 fn refinement_is_invariant(t: &mut Typer, pat: TypeId) -> bool {
-    if t.is_singleton(pat) {
+    if t.u.is_singleton(pat) {
         return true;
     }
     if matches!(t.u.ty(pat), Type::And(..) | Type::Or(..)) {

@@ -23,29 +23,40 @@ const LONG_OPS: [&str; 3] = ["...", "::", "->"];
 /// The operators of one character.
 const OPS: &str = "{}()[];,.@<>?=&*+-!~:|^%/";
 
+/// The tokens of a source and the byte offset in it each starts at.
+pub struct Scanned {
+    pub tokens: Vec<Token>,
+    pub offsets: Vec<u32>,
+}
+
 /// Scans `text` into tokens, Unicode escapes translated first; the refusal of a construct this
 /// scanner does not read.
-pub fn tokens(text: &str) -> Result<Vec<Token>, String> {
-    let chars = unescaped(text)?;
+pub fn tokens(text: &str) -> Result<Scanned, String> {
+    let (chars, starts) = unescaped(text)?;
     let mut s = Scanner { chars, at: 0 };
-    let mut out = Vec::new();
+    let mut out = Scanned { tokens: Vec::new(), offsets: Vec::new() };
     loop {
+        s.skip_space()?;
+        out.offsets.push(starts.get(s.at).copied().unwrap_or(text.len() as u32));
         let t = s.next()?;
         let end = t == Token::Eof;
-        out.push(t);
+        out.tokens.push(t);
         if end {
             return Ok(out);
         }
     }
 }
 
-/// `text` with its Unicode escapes (`\uXXXX` after an even number of backslashes) translated.
-fn unescaped(text: &str) -> Result<Vec<char>, String> {
-    let chars: Vec<char> = text.chars().collect();
+/// `text` with its Unicode escapes (`\uXXXX` after an even number of backslashes) translated,
+/// and the byte offset in `text` of each of its characters.
+fn unescaped(text: &str) -> Result<(Vec<char>, Vec<u32>), String> {
+    let (offsets, chars): (Vec<u32>, Vec<char>) = text.char_indices().map(|(o, c)| (o as u32, c)).unzip();
     let mut out = Vec::with_capacity(chars.len());
+    let mut starts = Vec::with_capacity(chars.len());
     let (mut i, mut backslashes) = (0, 0);
     while i < chars.len() {
         let c = chars[i];
+        starts.push(offsets[i]);
         if c == '\\' && backslashes % 2 == 0 && chars.get(i + 1) == Some(&'u') {
             let mut j = i + 1;
             while chars.get(j) == Some(&'u') {
@@ -62,7 +73,7 @@ fn unescaped(text: &str) -> Result<Vec<char>, String> {
         out.push(c);
         i += 1;
     }
-    Ok(out)
+    Ok((out, starts))
 }
 
 struct Scanner {

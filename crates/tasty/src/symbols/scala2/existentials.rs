@@ -83,10 +83,7 @@ impl Unpickler {
                 continue;
             }
             let mut count = 0;
-            u.map_type(dealiased, &mut |_, t| {
-                count += usize::from(t == markers[k]);
-                None
-            });
+            u.for_each_part(dealiased, &mut |_, t| count += usize::from(t == markers[k]));
             if count != 1 || !top.contains(&markers[k]) {
                 return Err("an existential type that is no wildcard".into());
             }

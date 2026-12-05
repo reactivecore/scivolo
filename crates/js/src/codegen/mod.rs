@@ -169,7 +169,7 @@ pub fn unit(l: &mut Lower, root: TNodeId, settings: &Settings) -> Result<Vec<Out
         if g.is_nested_js_class(c) && g.l.is_anonymous_class(c) {
             continue;
         }
-        let (class, forwarders) = g.gen_class(td)?;
+        let (class, forwarders) = lower::refusing_panics(g.l.tpd.span(td), "this class", || g.gen_class(td))?;
         classes.extend(class);
         forwarder_classes.extend(forwarders);
     }

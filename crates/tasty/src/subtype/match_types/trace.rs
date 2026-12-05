@@ -35,13 +35,9 @@ impl Universe {
 
     /// Whether a part of `t` is a match type or an application of a match alias.
     pub fn involves_match(&mut self, t: TypeId) -> bool {
-        let mut found = false;
-        self.map_type(t, &mut |u, part| {
-            found |= u.is_match(part)
-                || matches!(u.ty(part), Type::Applied(..)) && u.underlying_match(part).is_some();
-            None
-        });
-        found
+        self.any_part_mut(t, &mut |u, x| {
+            u.is_match(x) || matches!(u.ty(x), Type::Applied(..)) && u.underlying_match(x).is_some()
+        })
     }
 }
 

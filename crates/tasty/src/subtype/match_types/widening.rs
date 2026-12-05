@@ -10,8 +10,6 @@ use crate::types::{Type, TypeId};
 
 /// How many aliases and bounds `has_class_ref` follows at most.
 const MAX_CLASS_REF_STEPS: u32 = 64;
-/// The variances of a match case's pattern and body.
-const MATCH_CASE_VARIANCES: [i8; 2] = [0, 1];
 
 impl Cmp<'_> {
     /// Whether an abstract type may widen to its bound to be compared with `pat` (dotty's
@@ -74,7 +72,9 @@ impl Cmp<'_> {
     }
 
     /// Adds to `out` each occurrence in `t`, at `variance`, of a capture of the legacy case
-    /// being matched, with its variance (dotty's `TypeAccumulator` variances).
+    /// being matched, with its variance (dotty's `TypeAccumulator` variances, but for a wildcard
+    /// argument at that of its parameter, a lambda's bounds always contravariant, and references,
+    /// `this`, skolems, wildcard types and methods invariant).
     pub fn capture_variances(&mut self, t: TypeId, variance: i8, out: &mut Vec<(usize, i8)>) {
         let Some(l) = &self.legacy else { return };
         match *self.u.ty(t) {
@@ -88,51 +88,36 @@ impl Cmp<'_> {
                 }
             }
             Type::Bounds(lo, hi) if lo == hi => self.capture_variances(lo, 0, out),
-            Type::Bounds(lo, hi) => {
-                self.capture_variances(lo, -variance, out);
-                self.capture_variances(hi, variance, out);
-            }
-            Type::Alias(a) => self.capture_variances(a, 0, out),
-            Type::And(a, b) | Type::Or(a, b, _) => {
-                self.capture_variances(a, variance, out);
-                self.capture_variances(b, variance, out);
-            }
-            Type::Refined(p, _, info) => {
-                self.capture_variances(p, variance, out);
-                self.capture_variances(info, variance, out);
-            }
-            Type::MatchCase(pat, body) => {
-                self.capture_variances(pat, variance * MATCH_CASE_VARIANCES[0], out);
-                self.capture_variances(body, variance * MATCH_CASE_VARIANCES[1], out);
-            }
-            Type::Annotated(p, _) | Type::Flexible(p) | Type::ByName(p) | Type::Rec(_, p) => {
-                self.capture_variances(p, variance, out)
-            }
             Type::Lambda { params, result, .. } => {
                 for (_, b) in self.u.params_of(params).to_vec() {
                     self.capture_variances(b, -variance, out);
                 }
                 self.capture_variances(result, variance, out);
             }
-            Type::Match { bound, scrutinee, cases } => {
-                self.capture_variances(bound, variance, out);
-                self.capture_variances(scrutinee, 0, out);
-                for case in self.u.types_of(cases).to_vec() {
-                    self.capture_variances(case, variance, out);
+            Type::Sym(..)
+            | Type::TypeRef(..)
+            | Type::TermRef(..)
+            | Type::This(_)
+            | Type::Super(..)
+            | Type::Skolem(..)
+            | Type::Wildcard(_)
+            | Type::Method { .. }
+            | Type::Poly { .. } => self.invariant_captures(t, out),
+            _ => {
+                let mut parts = Vec::new();
+                self.u.fold_over(t, variance, &mut |_, x, v| parts.push((x, v)));
+                for (x, v) in parts {
+                    self.capture_variances(x, v, out);
                 }
             }
-            _ => self.invariant_captures(t, out),
         }
     }
 
     /// Adds to `out` each capture `t` mentions, as invariant.
     fn invariant_captures(&mut self, t: TypeId, out: &mut Vec<(usize, i8)>) {
         let Some(l) = &self.legacy else { return };
-        let mut found = Vec::new();
-        self.u.map_type(t, &mut |u, x| {
-            found.extend(u.var(x).and_then(|v| l.index(v)).map(|i| (i, 0)));
-            None
+        self.u.for_each_part(t, &mut |u, x| {
+            out.extend(u.var(x).and_then(|v| l.index(v)).map(|i| (i, 0)));
         });
-        out.extend(found);
     }
 }

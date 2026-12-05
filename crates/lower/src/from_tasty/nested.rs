@@ -67,7 +67,7 @@ impl Macros for Nested<'_> {
             MacroCalls::Run(macros) => {
                 let lent = (&mut *u, &mut *tpd, &mut *names, &mut *fresh);
                 match Nested::in_source(&mut **macros, &self.source, |m| m.expand(lent, call, annotations)) {
-                    Err(MacroError::Search(search)) => return Err(MacroError::Search(search)),
+                    Err(MacroError::Search(search, run)) => return Err(MacroError::Search(search, run)),
                     Err(e) => format!("{NESTED_MACRO}: {}", failure(e)),
                     expanded => return expanded,
                 }
@@ -100,7 +100,7 @@ impl Macros for Nested<'_> {
             MacroCalls::Run(macros) => {
                 let expand = |m: &mut dyn SourcedMacros| m.expand_annotation(lent, call, annotations);
                 match Nested::in_source(&mut **macros, &self.source, expand) {
-                    Err(MacroError::Search(search)) => Err(MacroError::Search(search)),
+                    Err(MacroError::Search(search, run)) => Err(MacroError::Search(search, run)),
                     Err(e) => Err(MacroError::Unsupported(format!("{NESTED_MACRO}: {}", failure(e)))),
                     expanded => expanded,
                 }
@@ -119,6 +119,6 @@ fn failure(e: MacroError) -> String {
             first.map_or_else(|| "an error reported".to_owned(), |r| r.2)
         }
         MacroError::Aborted(_) => "an expansion stopped".to_owned(),
-        MacroError::Search(_) => "a search".to_owned(),
+        MacroError::Search(..) => "a search".to_owned(),
     }
 }

@@ -376,8 +376,9 @@ programs-jvm filter="": fetch-libs
     cargo build -q --release -p scivolo-jvm
     python3 scripts/programs_jvm.py '{{ filter }}'
 
-# Record dotty's JVM output of tests/programs NAMES in their `.jvm.check` (scala-cli 3.9.0).
-programs-jvm-record +names:
+# Record dotty's JVM output of tests/programs NAMES (default: those with a `.jvm.check`) in their
+# `.jvm.check` (scala-cli 3.9.0).
+programs-jvm-record *names: fetch-libs
     python3 scripts/programs_jvm.py --record {{ names }}
 
 # Link the dotty tests failing in the VM as Scala Native binaries and run them, for dotty-report.
@@ -612,9 +613,10 @@ new-release version:
     git tag -a "v$v" -m "scivolo $v"
     echo "created commit \"Release $v\" and tag v$v"
 
-# Print REPL transcripts (default: tests/repl) as Scala 3.9's REPL answers their inputs (JVM).
+# Print REPL transcripts (default: tests/repl) as Scala 3.9's REPL answers their inputs (JVM);
+# with `--write` first, rewrite each file instead.
 repl-oracle *files:
-    f="{{ files }}"; [ -z "$f" ] && f=$(ls tests/repl/*.check); \
+    f="{{ files }}"; [ -z "$f" -o "$f" = "--write" ] && f="$f $(ls tests/repl/*.check)"; \
     scala-cli --power run --server=false --quiet --workspace tmp/repl-oracle-ws scripts/repl-oracle -- $f
 
 # Rewrite completion corpora (default: tests/repl-completion) with the labels Scala 3.9's REPL
@@ -637,6 +639,37 @@ typer-checks:
     python3 scripts/typer-tests.py checks crates/typer/tests/typed/jvm
     python3 scripts/typer-tests.py checks crates/typer/tests/inlined
     python3 scripts/typer-tests.py checks crates/macros/tests/inlined
+
+# The directories whose files `golden-check` records from dotty.
+golden_dirs := "crates/syntax/tests/desugar crates/typer/tests/typed crates/typer/tests/inlined crates/macros/tests/inlined tests/highlight tests/repl-completion tests/repl tests/zinc tests/programs"
+
+# REPL transcripts that hold our refusals and commands, or stack traces deeper under the oracle.
+repl_curated := "commands exceptions import-history robustness shadowing unit-results unsupported warning-order"
+
+# Re-record on JDK 21 the files recorded from dotty (desugared, typed and inlined trees,
+# highlighting, completion, REPL transcripts but `repl_curated`, Zinc's dependencies, the programs'
+# `.jvm.check`) and fail on a difference from the committed ones.
+golden-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    mkdir -p tmp/golden
+    export JAVA_HOME=$(scala-cli run --server=false --quiet --jvm 21 --workspace tmp/golden/ws \
+        -e 'println(System.getProperty("java.home"))')
+    export PATH="$JAVA_HOME/bin:$PATH"
+    java -version
+    just desugar-checks
+    just typer-checks
+    just highlight-oracle
+    just completion-oracle
+    just zinc-deps-record
+    just programs-jvm-record
+    repl=""
+    for f in tests/repl/*.check; do
+        [[ " {{ repl_curated }} " == *" $(basename "$f" .check) "* ]] || repl="$repl $f"
+    done
+    just repl-oracle --write $repl
+    changed=$(git status --porcelain -- {{ golden_dirs }})
+    [ -z "$changed" ] || { echo "$changed"; git diff -- {{ golden_dirs }}; exit 1; }
 
 # The difference between dotty's and the Rust typed trees of one file.
 typer-diff path:
@@ -1025,7 +1058,7 @@ macro-fixture: && legacy-fixture legacy331-fixture
         tests/macros/lib/EmptyPackage.scala tests/macros/lib/Retained.scala \
         tests/macros/lib/Annotated.scala tests/macros/lib/Extending.scala tests/macros/lib/Inlined.scala \
         tests/macros/lib/Unions.scala tests/macros/lib/Overridden.scala tests/macros/lib/Universal.scala \
-        tests/macros/lib/PackageObjects.scala tests/macros/lib/*.java
+        tests/macros/lib/PackageObjects.scala tests/macros/lib/Parking.scala tests/macros/lib/*.java
     javac --release 17 -d tmp/macro-fixture/out tests/macros/lib/*.java
     rm -f tests/macros/lib/macros.jar tests/macros/lib/macros-jvm.jar
     (cd tmp/macro-fixture/out && zip -q -X -r {{ justfile_directory() }}/tests/macros/lib/macros.jar . -i '*/' '*.nir' '*.tasty' '*.class')

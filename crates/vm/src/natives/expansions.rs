@@ -1,5 +1,6 @@
 //! Runs of macro implementations and macro annotations, `host` serving their quotes.
 
+use super::parking::Expansion;
 use super::quotes::{HOST, MacroArg, QuoteHost, after};
 use crate::interp::{Flow, Unwind};
 use crate::layout::{ARRAY_HEADER, ARRAY_LENGTH};
@@ -22,7 +23,8 @@ pub const UNSUPPORTED: &str = "scivolo: unsupported: ";
 
 impl Vm {
     /// Calls method `sig` of module `module` with `args`, `host` serving its quotes; the number
-    /// of the expression it returns. `host` is handed back whatever the outcome.
+    /// of the expression it returns. `host` is handed back whatever the outcome, also when the
+    /// run parks in an implicit search (`take_parked`).
     pub fn expand_macro(
         &mut self,
         host: Box<dyn QuoteHost>,
@@ -33,7 +35,7 @@ impl Vm {
         let sig = StrId(self.world.pool.strings.intern(sig.into()));
         let quote_host = self.world.top(HOST);
         let id = self.world.member(quote_host, "D6exprIdL17scala.quoted.ExpriEO");
-        self.expansion(host, args, move |vm, quote_host, values| {
+        self.expansion((host, true), args, move |vm, quote_host, values| {
             let target = vm.module(module)?;
             let f = vm.virtual_method(target, sig)?;
             let returned = vm.call(f, &[&[target as u64], values].concat())?;
@@ -55,7 +57,7 @@ impl Vm {
         let ctor = self.world.member(class, ctor);
         let quote_host = self.world.top(HOST);
         let annotate = self.world.member(quote_host, ANNOTATE);
-        self.expansion(host, args, move |vm, quote_host, values| {
+        self.expansion((host, false), args, move |vm, quote_host, values| {
             let cls = vm.link(class)?;
             let annotation = vm.alloc_object(cls) as u64;
             vm.call_global(ctor, &[&[annotation], values].concat())?;
@@ -67,10 +69,10 @@ impl Vm {
     }
 
     /// What `call` answers on the `QuoteHost` module and the values of `args` in a run of the main
-    /// thread, `host` serving its quotes.
+    /// thread, `host` serving its quotes; with `can_park` the run may park in an implicit search.
     fn expansion(
         &mut self,
-        host: Box<dyn QuoteHost>,
+        (host, can_park): (Box<dyn QuoteHost>, bool),
         args: &[MacroArg],
         call: impl FnOnce(&mut Vm, u64, &[u64]) -> Flow<u32> + 'static,
     ) -> (Box<dyn QuoteHost>, Result<u32, VmError>) {
@@ -81,14 +83,14 @@ impl Vm {
                 _ => None,
             })
             .collect();
-        self.quotes.running = Some((host, args.to_vec()));
         self.quotes.count += 1;
-        self.quotes.unsupported = None;
-        self.quotes.failed_modules.clear();
-        let quote_host = self.world.top(HOST);
-        let made_args = self.world.member(quote_host, "D4argsLAL16java.lang.Object_EO");
         let out = Rc::new(Cell::new(0));
         let result = out.clone();
+        let (number, args) = (self.quotes.count, args.to_vec());
+        self.quotes.current = Expansion { args, number, result: out.clone(), can_park, ..Default::default() };
+        self.quotes.host = Some(host);
+        let quote_host = self.world.top(HOST);
+        let made_args = self.world.member(quote_host, "D4argsLAL16java.lang.Object_EO");
         let run = self.run_main_thread(move |vm| {
             let host = vm.module(quote_host)? as u64;
             let arr = vm.call_global(made_args, &[host])? as usize;
@@ -102,7 +104,7 @@ impl Vm {
             std::hint::black_box(arr);
             Ok(())
         });
-        let (host, _) = self.quotes.running.take().expect("the quote host of the macro expansion");
+        let host = self.quotes.host.take().expect("the quote host of the macro expansion");
         (host, run.map(|()| out.get()))
     }
 
@@ -120,7 +122,7 @@ impl Vm {
     /// an `InternalError` whose message starts with `UNSUPPORTED`, as the VM and the stub of a
     /// member not read from TASTy throw; a handler catching it then does not hide it.
     pub fn note_thrown(&mut self, exc: usize) {
-        if self.quotes.running.is_none() || self.class_name(self.class_of(exc)) != INTERNAL_ERROR {
+        if self.quotes.host.is_none() || self.class_name(self.class_of(exc)) != INTERNAL_ERROR {
             return;
         }
         let message = self.string_getter(exc, "getMessage");
@@ -132,19 +134,19 @@ impl Vm {
 
     /// Records, while a macro expansion runs, unsupported feature `what`; the first one counts.
     pub fn note_unsupported(&mut self, what: &str) {
-        if self.quotes.running.is_some() {
-            self.quotes.unsupported.get_or_insert_with(|| what.to_owned());
+        if self.quotes.host.is_some() {
+            self.quotes.current.unsupported.get_or_insert_with(|| what.to_owned());
         }
     }
 
     /// Takes the first unsupported feature the last macro expansion met, caught or not.
     pub fn take_unsupported(&mut self) -> Option<String> {
-        self.quotes.unsupported.take()
+        self.quotes.current.unsupported.take()
     }
 
     /// Takes the modules whose construction failed in the last macro expansion.
     pub fn take_failed_modules(&mut self) -> FailedModules {
-        FailedModules(std::mem::take(&mut self.quotes.failed_modules))
+        FailedModules(std::mem::take(&mut self.quotes.current.failed_modules))
     }
 
     /// Forgets the instances of modules `failed`: each is constructed again on its next access,
@@ -163,11 +165,11 @@ impl Vm {
     /// met in the construction (none `noted` before it), unwinds unchanged and the module is
     /// constructed again on its next access.
     pub fn module_failed(&mut self, name: GlobalId, u: Unwind, noted: bool) -> Unwind {
-        let Some(exc) = u.thrown().filter(|_| noted || self.quotes.unsupported.is_none()) else {
+        let Some(exc) = u.thrown().filter(|_| noted || self.quotes.current.unsupported.is_none()) else {
             self.modules.remove(&name);
             return u;
         };
-        self.quotes.failed_modules.push(name);
+        self.quotes.current.failed_modules.push(name);
         self.quotes.uninitialized.insert(name);
         let error = match self.link_top(ERROR) {
             Ok(error) => error,

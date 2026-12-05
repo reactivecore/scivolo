@@ -5,7 +5,6 @@
 use super::Translator;
 use super::plan::{Plan, PlanId, Test, set_on_success};
 use crate::phases::outer_tests::{OuterTest, outer_test};
-use crate::phases::type_tests::singletons::is_singleton;
 use crate::phases::walk::{same, same_type, subtrees};
 use tasty::{SymbolId, Type, TypeId};
 use typer::tpd::{TNodeId, Tree};
@@ -101,7 +100,7 @@ impl Translator<'_, '_> {
             let t = self.l.u.dealias(t);
             let untested = !matches!(outer_test(self.l, t), Some(OuterTest::Is(_) | OuterTest::Has(_)));
             let plain = matches!(self.l.u.ty(t), Type::Sym(..) | Type::TypeRef(..))
-                && !is_singleton(self.l, t)
+                && !self.l.u.is_singleton(t)
                 && untested;
             plain.then(|| self.l.u.class_symbol(t)).flatten()
         };

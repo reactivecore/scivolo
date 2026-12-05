@@ -53,6 +53,8 @@ pub struct Tpd {
     format_views: FxHashMap<TNodeId, Vec<(Target, FormatView)>>,
     pattern_givens: FxHashMap<SymbolId, SymbolId>,
     annotations: FxHashMap<SymbolId, Vec<TNodeId>>,
+    /// The annotation trees of the sealed classes defined in quotes, with their `@Child`s.
+    quote_annotations: FxHashMap<SymbolId, Vec<TNodeId>>,
     /// The annotation trees the compiler adds, which no source writes.
     internal_annotations: FxHashSet<TNodeId>,
     copies: FxHashMap<TNodeId, TNodeId>,
@@ -273,6 +275,16 @@ impl Tpd {
     /// The annotation trees phases recorded for definition `sym`.
     pub fn annotations(&self, sym: SymbolId) -> &[TNodeId] {
         self.annotations.get(&sym).map_or(&[], Vec::as_slice)
+    }
+
+    /// Records `annots` as the annotation trees quotes pickle for sealed class `sym`.
+    pub fn set_quote_annotations(&mut self, sym: SymbolId, annots: Vec<TNodeId>) {
+        self.quote_annotations.insert(sym, annots);
+    }
+
+    /// The annotation trees quotes pickle for sealed class `sym`, if recorded.
+    pub fn quote_annotations(&self, sym: SymbolId) -> Option<&[TNodeId]> {
+        self.quote_annotations.get(&sym).map(Vec::as_slice)
     }
 
     /// Records `annot` as the annotation tree of annotated type `annotated` and of its type tree

@@ -3,7 +3,6 @@
 //   compiler/src/dotty/tools/dotc/core/Types.scala
 
 use crate::Lower;
-use crate::phases::type_tests::singletons::is_singleton;
 use tasty::{Type, TypeId};
 
 pub use tasty::defn::MAX_TUPLE_ARITY;
@@ -44,7 +43,7 @@ pub fn tuple_element_types_up_to(l: &mut Lower, mut t: TypeId, bound: usize) -> 
                 }
             }
             Type::Skolem(_, underlying) => t = underlying,
-            _ if is_singleton(l, tp) => {
+            _ if l.u.is_singleton(tp) => {
                 if is_empty_tuple_ref(l, tp) {
                     return Some(out);
                 }

@@ -130,7 +130,7 @@ pub fn of_type(tag: u8, bits: i64) -> Option<C> {
 impl Typer<'_> {
     /// `c` converted to conform to `pt` (dotty's `Constant.convertTo`).
     pub fn convert_constant(&mut self, c: &C, pt: TypeId) -> Option<C> {
-        if self.is_singleton(pt) {
+        if self.u.is_singleton(pt) {
             return None;
         }
         let target = self.class_bound(pt)?;

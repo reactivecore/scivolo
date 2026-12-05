@@ -163,7 +163,7 @@ impl Typer<'_> {
             let below = (upper || outside.is_some()) && lo.is_some_and(|lo| !lower(self, lo));
             if !upper || below {
                 let Some(outside) = outside.as_deref_mut() else {
-                    return Err("type argument outside its bounds");
+                    return Err(super::implicits::OUTSIDE_BOUNDS.text);
                 };
                 outside.push(Violation {
                     index: i,

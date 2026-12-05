@@ -1,5 +1,8 @@
 //! `scivolo FILE` with scripts that run and scripts that are refused.
 
+mod run_limit;
+
+use run_limit::RUN_TIMEOUT_SECS;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -62,7 +65,7 @@ fn scivolo_with(dir: &Path, options: &[&str], file: &str, args: &[&str]) -> Run 
         .args(options.iter().flat_map(|&o| ["-O", o]))
         .env("SCIVOLO_LIBS", root.join("ref/libs"))
         .env("SCIVOLO_CACHE", &cache)
-        .env("SCIVOLO_TIMEOUT", "60")
+        .env("SCIVOLO_TIMEOUT", RUN_TIMEOUT_SECS)
         .arg(dir.join(file))
         .args(args)
         .output()
@@ -138,8 +141,8 @@ fn scripts_run_or_fail_with_their_errors() {
     }
     fails(&[], "refused.scala", "refused.scala: the typer does not support ");
     fails(&[], "refused.scala", " at 1:");
-    fails(&[], "directive.scala", "directive.scala: `//> using resourceDir` is not supported\n");
-    fails(&[], "old.scala", "old.scala: `//> using scala 3.3` is not supported\n");
+    fails(&[], "directive.scala", "directive.scala: the typer does not support `//> using resourceDir`\n");
+    fails(&[], "old.scala", "old.scala: the typer does not support `//> using scala 3.3`\n");
 
     let r = scivolo(&dir, "warn.scala");
     assert!(r.out.status.success(), "{}", r.stderr);
@@ -163,7 +166,7 @@ fn scripts_run_or_fail_with_their_errors() {
     assert!(r.stderr.contains(deprecated), "{}", r.stderr);
     assert_eq!(r.stdout, "hi\n");
 
-    let werror = "warnings can be incurred under -Werror (or -Xfatal-warnings)\n";
+    let werror = "warnings can be incurred under -Werror\n";
     fails(&["-Werror"], "warn.scala", "1 warning found\nscivolo: ");
     fails(&["-Werror"], "warn.scala", werror);
     fails(&[], "fatal.scala", werror);

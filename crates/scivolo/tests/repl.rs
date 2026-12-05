@@ -1,5 +1,8 @@
 //! `scivolo` without a target: the REPL reading inputs from piped stdin.
 
+mod run_limit;
+
+use run_limit::RUN_TIMEOUT_SECS;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -25,7 +28,7 @@ val s: String = \"a1\"
 fn repl_with(input: &[u8], env: &[(&str, &str)]) -> (Option<i32>, String, String, f64) {
     let start = Instant::now();
     let mut child = Command::new(env!("CARGO_BIN_EXE_scivolo"))
-        .env("SCIVOLO_TIMEOUT", "300")
+        .env("SCIVOLO_TIMEOUT", RUN_TIMEOUT_SECS)
         .envs(env.iter().copied())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -148,7 +151,7 @@ const SPIN: &str = "def spin(): Unit = while true do ()
 /// 300 s, and a line other than a definition before `looping` fails at once.
 fn interrupted(input: &str, signals: usize, rest: &str) -> (Option<i32>, String) {
     let mut child = Command::new(env!("CARGO_BIN_EXE_scivolo"))
-        .env("SCIVOLO_TIMEOUT", "300")
+        .env("SCIVOLO_TIMEOUT", RUN_TIMEOUT_SECS)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())

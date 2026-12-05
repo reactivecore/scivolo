@@ -10,14 +10,10 @@ use super::casts::conversion;
 use super::{Gen, unsupported};
 use lower::Known;
 use lower::Result;
+use lower::backend::primitives::{Prim, scala_primitive};
 use names::nme;
 use sjsir::{BinaryOp, Position, Tree, TreeKind, Type, UnaryOp};
-use tasty::Erased;
 use typer::tpd::{TNodeId, Tree as T};
-
-/// The conversion methods of the primitive classes.
-const COERCIONS: [&str; 7] =
-    [nme::TO_BYTE, nme::TO_SHORT, nme::TO_CHAR, nme::TO_INT, nme::TO_LONG, nme::TO_FLOAT, nme::TO_DOUBLE];
 
 /// What a primitive call does.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -109,36 +105,22 @@ impl Gen<'_, '_> {
 
     /// Classifies method `m` if its calls are primitive.
     fn primitive_kind(&mut self, m: tasty::SymbolId) -> Option<Primitive> {
-        let owner = self.l.u.symbol(m).owner?;
-        let name = self.l.u.symbol(m).name.clone();
-        if self.l.is_box(m) {
-            return Some(Primitive::Box);
-        }
-        if self.l.unboxed_by(m).is_some() {
-            return Some(Primitive::Unbox);
-        }
-        let defn = self.l.u.defn();
-        let primitive_class = owner == defn.unit || self.l.primitive_of_class(owner).is_some();
-        let mut string_param = || {
-            let string = Erased::Class(tasty::defn::STRING.into());
-            name == nme::ADD && self.l.u.erased_method(m).0.first() == Some(&string)
-        };
-        if primitive_class {
-            return Some(match name.as_str() {
-                _ if string_param() => Primitive::Concat,
-                n if COERCIONS.contains(&n) => Primitive::Coercion,
-                _ => Primitive::Simple,
+        if let Some(prim) = scala_primitive(self.l, m) {
+            return Some(match prim {
+                Prim::Operation | Prim::Equality => Primitive::Simple,
+                Prim::Coercion => Primitive::Coercion,
+                Prim::Concat => Primitive::Concat,
+                Prim::Hash => Primitive::Hash,
+                Prim::Synchronized => Primitive::Synchronized,
+                Prim::Box => Primitive::Box,
+                Prim::Unbox => Primitive::Unbox,
             });
         }
-        let any = [defn.any, defn.any_ref, defn.object].contains(&owner);
-        let any_op = [nme::EQ, nme::NE, nme::REF_EQ, nme::REF_NE].contains(&name.as_str());
+        let owner = self.l.u.symbol(m).owner?;
+        let name = self.l.u.symbol(m).name.clone();
         let array_op = [nme::APPLY, nme::UPDATE, nme::LENGTH].contains(&name.as_str());
         match name.as_str() {
-            _ if any && any_op => Some(Primitive::Simple),
-            nme::SYNCHRONIZED if any => Some(Primitive::Synchronized),
-            nme::HASHHASH if any => Some(Primitive::Hash),
             nme::NEW_ARRAY if self.l.u.full_name(owner) == ARRAYS_MODULE => Some(Primitive::NewArray),
-            nme::ADD if owner == defn.string => Some(Primitive::Concat),
             _ if array_op && self.l.is_known(owner, Known::Array) => Some(Primitive::Array),
             nme::THROW if self.l.u.symbol(owner).name == nme::OPS_PACKAGE => Some(Primitive::Throw),
             nme::SELECT_DYNAMIC | nme::APPLY_DYNAMIC

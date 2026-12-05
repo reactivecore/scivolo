@@ -136,6 +136,23 @@ def g(): Boolean =
     );
 }
 
+/// `il(1)` of an inline method without parameters fails with E050; `ti(3)` of a transparent one,
+/// whose expansion dotty applies, does not.
+#[test]
+fn applied_parameterless_inline_methods() {
+    if universe().is_none() {
+        return;
+    }
+    let defs = "class Box(val n: Int)
+object D:
+  inline def il: Box = new Box(1)
+  transparent inline def ti: Any = (x: Int) => x * 2\n";
+    let il = outcome(&format!("{defs}def f = D.il(1)\n"));
+    assert_eq!(il, Err("method il in object D does not take parameters".into()));
+    let ti = outcome(&format!("{defs}def f = D.ti(3)\n"));
+    assert!(ti.as_ref().is_ok() || ti.as_ref().is_err_and(|e| e.starts_with("unsupported ")), "{ti:?}");
+}
+
 #[test]
 fn require_const_of_one_inlined_argument_reports_once() {
     if universe().is_none() {
@@ -3650,10 +3667,14 @@ object Test {{
 }}\n"
         )
     };
-    check(
-        &[(&program("Inv"), "Type argument Int does not conform to upper bound Singleton")],
-        &[&program("Inv2")],
-    );
+    let message = "Type argument Int does not conform to upper bound Singleton";
+    check(&[(&program("Inv"), message)], &[&program("Inv2")]);
+    let rejected = program("Inv");
+    let Some(Err(Fallback::Errors(d))) = typed(&rejected) else { return };
+    let line = |o: u32| rejected[..o as usize].matches('\n').count() + 1;
+    let got: Vec<(usize, &str)> =
+        d.unique().into_iter().map(|d| (line(d.offset.unwrap_or(0)), d.message.as_str())).collect();
+    assert_eq!(got, [(9, message), (11, message)], "the local's case and `Inv.empty` unified with it");
 }
 
 /// The lines, codes and messages of the warnings of typing `text` alone; none without the library.
@@ -3682,6 +3703,30 @@ fn cases_of_other_objects_and_enum_cases_are_unreachable() {
             "enum E { case A, B }\ndef n = E.A match\n  case E.A => 1\n  case _ => 2\n",
             vec![(4, 121, only_null.to_owned())],
         ),
+    ];
+    for (text, expected) in cases {
+        let Some(got) = warnings(text) else { return };
+        assert_eq!(got, expected, "{text}");
+    }
+}
+
+/// A repeated stable identifier pattern and alternatives of enum cases the selector is not are
+/// E030 warnings, the alternatives as a case before a reachable one; alternatives covering the
+/// selector are not.
+#[test]
+fn repeated_stable_identifiers_and_disjoint_alternatives_are_unreachable() {
+    let unreachable = |l: usize| vec![(l, 30, "Unreachable case".to_owned())];
+    let repeated = "object K:\n  val x = \"a\"\ndef c2(s: String) = s match\n  case K.x => 1\n  case K.x => 2\n  \
+                    case _ => 3\n";
+    let alternatives = "enum E { case A, B, C }\ndef r = E.A match\n  case E.B | E.C => 0\n  case E.A => 1\n";
+    let covering = "enum E { case A, B, C }\ndef q = E.A match\n  case E.B | E.A => 0\n  case E.C => 1\n";
+    let distinct = "object K:\n  val x = \"a\"\n  val y = \"b\"\ndef d(s: String) = s match\n  case K.x => 1\n  \
+                    case K.y => 2\n  case _ => 3\n";
+    let cases = [
+        (repeated, unreachable(5)),
+        (alternatives, unreachable(3)),
+        (covering, unreachable(4)),
+        (distinct, vec![]),
     ];
     for (text, expected) in cases {
         let Some(got) = warnings(text) else { return };

@@ -175,8 +175,8 @@ impl TreePickler<'_> {
         }
         let trees = self.annotation_trees(sym);
         let classes: Vec<SymbolId> = match self.file {
-            Some(_) => trees.iter().filter_map(|&t| self.u.class_symbol(self.tpd.tpe(t))).collect(),
-            None => self.u.annotations(sym).to_vec(),
+            None if self.tpd.quote_annotations(sym).is_none() => self.u.annotations(sym).to_vec(),
+            _ => trees.iter().filter_map(|&t| self.u.class_symbol(self.tpd.tpe(t))).collect(),
         };
         if classes.len() != trees.len() {
             return Err("an annotated definition");

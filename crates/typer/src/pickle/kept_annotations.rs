@@ -32,15 +32,18 @@ fn is_setter(s: &Symbol) -> bool {
 }
 
 impl TreePickler<'_> {
-    /// The annotation trees of `s`, in order; in a file, the ones of its definition last first
+    /// The annotation trees of `s`, in order; in a quote, with the `@Child`s of a sealed class;
+    /// in a file, the ones of its definition last first
     /// (dotty's `addAnnotation` prepends), and on a value parameter its `@unused` first
     /// (`PostTyper`'s `transform` of a parameter), and of a parameter, setter or non-synthetic
     /// `val` only those meant for it (`keepAnnotationsCarrying`): of a `val` or `var` those for
     /// getters or fields, of a class parameter's `val` also `@publicInBinary`, `@use` and
     /// `@consume`, else also those without a target; and those the compiler added after.
     pub fn annotation_trees(&mut self, s: SymbolId) -> Vec<TNodeId> {
+        let Some(file) = self.file else {
+            return self.tpd.quote_annotations(s).unwrap_or(self.tpd.annotations(s)).to_vec();
+        };
         let own = self.tpd.annotations(s).to_vec();
-        let Some(file) = self.file else { return own };
         let mut trees = file.facts.annotations.get(&s).cloned().unwrap_or_else(|| own.clone());
         let at: Vec<usize> = (0..trees.len()).filter(|&i| own.contains(&trees[i])).collect();
         for (&i, &a) in at.iter().zip(own.iter().rev()) {

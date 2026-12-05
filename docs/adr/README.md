@@ -73,6 +73,7 @@ One decision per file. A missing number is a deleted ADR; a new one takes the ne
 | [0125](0125-phases-keep-their-walks.md) | Phases keep their walks | No two phases share a tree walk | |
 | [0145](0145-library-well-known-symbols-from-its-sources.md) | Well-known symbols of the library | They come from its sources when it is compiled alone | |
 | [0147](0147-parallel-compilation-on-universe-forks.md) | Parallel compilation | Stages run on forks of the universe | |
+| [0155](0155-lambda-lifting-moves-in-steps.md) | Lambda lifting moves in steps | Towards `Constructors` one phase group per MR, behind the oracle | |
 
 ## Macros
 
@@ -80,11 +81,11 @@ One decision per file. A missing number is a deleted ADR; a new one takes the ne
 |---|---|---|---|
 | [0023](0023-intrinsic-macro-expansions.md) | Intrinsic expansions | Only what dotc expands as an intrinsic (`s`, `raw`, `f`) | 0029 |
 | [0029](0029-macros-run-in-the-vm.md) | Macros run in the VM | Quotes are handles to the typer's trees | 0130 |
-| [0037](0037-macro-implicit-searches-rerun.md) | Implicit searches of macros | Answered between runs of the expansion | |
 | [0112](0112-jvm-macros-from-a-scala-native-build.md) | JVM macros from a Scala Native build | Macro groups are built for Scala Native | 0130 |
 | [0130](0130-macro-implementations-lowered-from-tasty.md) | Macros lowered from TASTy | Implementations without NIR are lowered from TASTy | 0149 |
 | [0149](0149-nested-macro-runs-while-the-vm-is-idle.md) | Nested macro runs | Macro calls in such an implementation run while the VM is idle | |
 | [0152](0152-quirks-for-libraries-relying-on-compiler-internals.md) | Quirks | Switchable compatibility for libraries using compiler internals | |
+| [0156](0156-macro-runs-park-in-implicit-searches.md) | Implicit searches of macros | The run parks in a search; reruns where it cannot park | |
 
 ## JVM
 

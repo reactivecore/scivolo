@@ -19,6 +19,7 @@ pub const ALONE: &[&str] = &[
     "erasedcontexts",
     "javaannotations",
     "javafieldforwarders",
+    "lambdaclassnames",
     "matchresults",
     "objects",
     "privateobjects",
@@ -639,6 +640,11 @@ pub const PROGRAMS: &[Program] = &[
         "anonymous classes whose lifted calls need an enclosing instance get its accessor late",
     ),
     program(
+        "lambdaenclosingmethods",
+        "lambdaenclosingmethods",
+        "anonymous classes in lifted lambdas name the method the lambda is in as enclosing method",
+    ),
+    program(
         "anykindclassargs",
         "anykindclassargs",
         "class type constructors as arguments of AnyKind-bounded type parameters",
@@ -648,6 +654,7 @@ pub const PROGRAMS: &[Program] = &[
         "selftypemembers",
         "type members declared both by a trait and by its self type",
     ),
+    program("typeboundstrees", "typeboundstrees", "TypeBoundsTree(lo, hi) built by a macro"),
     program(
         "latecompanionimplicits",
         "latecompanionimplicits",
@@ -706,5 +713,15 @@ pub const PROGRAMS: &[Program] = &[
         "andqualaccessors",
         "Andqualaccessors",
         "inline accessors selected from a qualifier of an intersection type",
+    ),
+    program(
+        "matchresultclass",
+        "matchresultclass",
+        "getClass of a call whose method result is a match type reduced only at the call",
+    ),
+    program(
+        "lambdaclassnames",
+        "lambdaclassnames",
+        "the full names of enums local to closures in their lookup methods' messages",
     ),
 ];

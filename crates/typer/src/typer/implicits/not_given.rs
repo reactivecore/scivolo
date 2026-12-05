@@ -3,8 +3,9 @@
 //! `NotGiven[T]` (dotty's `isNotGiven` with `negateIfNot`): `NotGiven.value` where the search for
 //! `T` finds nothing.
 
-use super::super::Typer;
 use super::super::type_ops::TypeOps;
+use super::super::{Refusal, Typer};
+use super::misfits::NOT_FOUND;
 use super::search::ImplicitSearch;
 use crate::defn::{MANIFEST, MIRROR, OPT_MANIFEST, TUPLED_FUNCTION, TYPE_TEST, VALUE_OF};
 use crate::tpd::TNodeId;
@@ -35,22 +36,22 @@ pub fn not_given_arg(ty: &mut TypeOps<'_>, pt: TypeId) -> Option<TypeId> {
 impl ImplicitSearch {
     /// `NotGiven.value` if no implicit argument of type `negated` exists; for `negated` with type
     /// variables, no `NotGiven` if one is found under the constraint, else refused.
-    pub fn not_given(&self, t: &mut Typer<'_>, negated: TypeId) -> Result<TNodeId, &'static str> {
+    pub fn not_given(&self, t: &mut Typer<'_>, negated: TypeId) -> Result<TNodeId, Refusal> {
         if !t.types().is_fully_defined(negated) {
             return match t.implicit_exists(negated, self.at, self.ctx, self.depth + 1)? {
-                true => Err("no implicit argument"),
-                false => Err("NotGiven of a type with type variables"),
+                true => Err(NOT_FOUND),
+                false => Err(Refusal::gap("NotGiven of a type with type variables")),
             };
         }
         for part in t.types().type_parts(negated) {
             let Some(class) = t.u.class_symbol(part) else { continue };
             let name = t.u.full_name(class);
             if UNSEARCHED.iter().any(|u| name.starts_with(u)) {
-                return Err("NotGiven of a type whose instances the search may miss");
+                return Err(Refusal::gap("NotGiven of a type whose instances the search may miss"));
             }
         }
         if t.implicit_exists(negated, self.at, self.ctx, self.depth + 1)? {
-            return Err("no implicit argument");
+            return Err(NOT_FOUND);
         }
         let module = t.resolve_full_name("scala.util.NotGiven", false).ok_or("NotGiven")?;
         let module_class = t.u.module_class(module).ok_or("NotGiven")?;

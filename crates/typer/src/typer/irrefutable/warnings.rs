@@ -34,7 +34,7 @@ pub fn warn_refutable(
             let p_tpe = t.tpd.tpe(p);
             let pt = t.without_annotation(pt, UNCHECKED);
             let pt = t.without_annotation(pt, RUNTIME_CHECKED);
-            let pt = if t.is_singleton(p_tpe) { pt } else { t.u.widen(pt) };
+            let pt = if t.u.is_singleton(p_tpe) { pt } else { t.u.widen(pt) };
             let problem =
                 if t.u.is_subtype(p_tpe, pt) { "is more specialized than" } else { "does not match" };
             let (p_text, pt_text) = (shown(t, p_tpe)?, shown(t, pt)?);
@@ -77,7 +77,7 @@ fn message_type(t: &mut Typer<'_>, tpe: TypeId) -> Option<String> {
     if let Some(elem) = t.repeated_elem(tpe) {
         return Some(format!("{}*", message_type(t, elem)?));
     }
-    if !t.is_singleton(tpe) {
+    if !t.u.is_singleton(tpe) {
         return plain_text_with_wildcards(t, tpe);
     }
     let widened = t.u.widen(tpe);
@@ -97,7 +97,7 @@ fn message_type(t: &mut Typer<'_>, tpe: TypeId) -> Option<String> {
 
 /// `tpe` as `plain_text` shows it, also with unbounded wildcards `?`, as `Option[?]`.
 fn plain_text_with_wildcards(t: &mut Typer<'_>, tpe: TypeId) -> Option<String> {
-    if t.is_singleton(tpe) || !t.singletons_shown_as_dotty(&[tpe]) {
+    if t.u.is_singleton(tpe) || !t.singletons_shown_as_dotty(&[tpe]) {
         return None;
     }
     let parts = t.type_parts(tpe);

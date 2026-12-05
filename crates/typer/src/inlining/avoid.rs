@@ -107,7 +107,7 @@ impl Inlining<'_> {
                 }
                 let Some(p) = p.filter(|&p| mentions_any(self.u, p, locals)) else { return false };
                 match widened_value(self.u, t) {
-                    Some(w) if variance > 0 || is_singleton(self.u, w) => {
+                    Some(w) if variance > 0 || self.u.is_singleton(w) => {
                         self.misplaced_local(w, locals, variance, depth - 1)
                     }
                     Some(_) => true,
@@ -171,16 +171,7 @@ fn singleton_local(u: &mut tasty::Universe, t: TypeId, locals: &[SymbolId]) -> O
     let info = u.info(x);
     let info = u.by_name(info).unwrap_or(info);
     let info = u.dealias(info);
-    is_singleton(u, info).then_some(info)
-}
-
-/// Whether `t` is a path, a `this` or a constant.
-fn is_singleton(u: &mut tasty::Universe, t: TypeId) -> bool {
-    match *u.ty(t) {
-        Type::Constant(..) | Type::Str(_) | Type::This(_) | Type::TermRef(..) | Type::Skolem(..) => true,
-        Type::Sym(_, s) => !u.is_type_symbol(s),
-        _ => false,
-    }
+    u.is_singleton(info).then_some(info)
 }
 
 /// Whether type `t` refers to one of `syms`.

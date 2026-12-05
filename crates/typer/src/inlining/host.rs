@@ -7,7 +7,7 @@ use super::{
 };
 use crate::ctx::{self, Ctx};
 use crate::tpd::{TNodeId, Tpd, Tree as T};
-use crate::typer::AMBIGUOUS;
+use crate::typer::{AMBIGUOUS, Refusal};
 use names::nme;
 use syntax::ast::{Span, TName};
 use syntax::diag::Level;
@@ -166,7 +166,7 @@ impl Inlining<'_> {
                 Ok(Answer::Found(f))
             }
             Ok(None) => Ok(Answer::Missing),
-            Err((_, AMBIGUOUS)) => Ok(Answer::Ambiguous),
+            Err((_, what)) if Refusal::from(what) == AMBIGUOUS => Ok(Answer::Ambiguous),
             Err(refused) => Err(refused),
         }
     }

@@ -141,6 +141,10 @@ impl Units {
                 }
             }
         }
+        if let Err((at, what)) = typer.record_quote_child_annotations() {
+            typer.unsupported_at(at, what);
+            self.note(typer);
+        }
         let mut apis = Vec::new();
         if let Some(kept) = self.kept_files(typer, files) {
             let start = crate::timings::Started::now();

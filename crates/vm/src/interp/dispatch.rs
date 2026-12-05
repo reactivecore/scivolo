@@ -50,7 +50,7 @@ impl Vm {
         self.modules.insert(name, obj);
         let me = self.threads.sched.current;
         self.threads.initializing.insert(name, (me, Vec::new()));
-        let noted = self.quotes.unsupported.is_some();
+        let noted = self.quotes.current.unsupported.is_some();
         let result = self.construct_module(name, obj);
         if let Some((_, waiters)) = self.threads.initializing.remove(&name) {
             for id in waiters {
@@ -58,7 +58,7 @@ impl Vm {
             }
         }
         match result {
-            Err(u) if self.quotes.running.is_some() => Err(self.module_failed(name, u, noted)),
+            Err(u) if self.quotes.host.is_some() => Err(self.module_failed(name, u, noted)),
             result => result.map(|()| obj),
         }
     }
@@ -89,13 +89,16 @@ impl Vm {
         let me = self.threads.sched.current;
         let mut before = None;
         loop {
+            let owner = self.threads.initializing.get(&name).map(|&(owner, _)| owner);
+            if owner.is_none_or(|o| o == me || self.acts_as(o)) {
+                break;
+            }
             match self.threads.initializing.get_mut(&name) {
-                Some((owner, waiters)) if *owner != me && before.is_some() => waiters.push(me),
-                Some((owner, _)) if *owner != me => {
+                Some((_, waiters)) if before.is_some() => waiters.push(me),
+                _ => {
                     before = Some(self.set_thread_state("Waiting")?);
                     continue;
                 }
-                _ => break,
             }
             if !self.block(crate::threads::Wait::Monitor, None) {
                 break;

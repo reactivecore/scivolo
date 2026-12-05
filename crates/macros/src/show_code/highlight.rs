@@ -61,7 +61,7 @@ impl Code<'_> {
     pub fn annotated_type(&mut self, tpe: TypeId) -> Shown {
         let Some((inner, annot)) = self.h.u.annotated(tpe) else {
             self.ty(tpe)?;
-            if self.is_singleton(tpe) {
+            if self.prints_as_singleton(tpe) {
                 self.push(".type");
             }
             return Ok(());

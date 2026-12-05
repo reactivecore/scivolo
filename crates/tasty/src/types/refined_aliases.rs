@@ -21,11 +21,7 @@ impl Universe {
             Type::Annotated(p, _) | Type::Skolem(_, p) => self.lookup_refined(p, name),
             Type::Rec(binder, p) => {
                 let candidate = self.lookup_refined(p, name)?;
-                let mut refers = false;
-                self.map_type(candidate, &mut |u, x| {
-                    refers |= *u.ty(x) == Type::RecThis(binder);
-                    None
-                });
+                let refers = self.any_part(candidate, &mut |u, x| *u.ty(x) == Type::RecThis(binder));
                 (!refers).then_some(candidate)
             }
             Type::TypeRef(..) | Type::Sym(..) if self.dealias(t) != t => {

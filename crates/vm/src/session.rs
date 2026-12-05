@@ -152,22 +152,31 @@ impl Vm {
         ran
     }
 
+    /// Resumes main thread `main`, parked by `park_main_thread`, until it ends or parks again, as
+    /// `run_main_thread` runs a new one.
+    pub fn resume_main_thread(&mut self, main: crate::threads::ThreadId) -> Result<(), VmError> {
+        self.entered(|vm| vm.resume_threads(main))
+    }
+
     fn run_pinned(&mut self, body: impl FnOnce(&mut Vm) -> Flow<()> + 'static) -> Result<(), VmError> {
-        let vm: *mut Vm = self;
-        let _running = self.callbacks.enter(vm);
         let main = move |vm: &mut Vm| {
             body(vm).map_err(|u| match u.thrown() {
                 Some(exc) => VmError::Uncaught(Box::new(vm.thrown(exc))).into(),
                 None => u,
             })
         };
-        match self.run_threads(main) {
-            Ok(()) => Ok(()),
-            Err(u) => match u.into_inner() {
-                interp::Unwound::Throw(exc) => Err(VmError::Uncaught(Box::new(self.thrown(exc)))),
-                interp::Unwound::Fatal(e) => Err(e),
-            },
-        }
+        self.entered(|vm| vm.run_threads(main))
+    }
+
+    /// Runs `run` of the main thread with the VM open to callbacks; an exception it throws is
+    /// `VmError::Uncaught`.
+    fn entered(&mut self, run: impl FnOnce(&mut Vm) -> Flow<()>) -> Result<(), VmError> {
+        let vm: *mut Vm = self;
+        let _running = self.callbacks.enter(vm);
+        run(self).map_err(|u| match u.into_inner() {
+            interp::Unwound::Throw(exc) => VmError::Uncaught(Box::new(self.thrown(exc))),
+            interp::Unwound::Fatal(e) => e,
+        })
     }
 
     /// The program's arguments array after initializing the runtime with C `argc` and `argv`.

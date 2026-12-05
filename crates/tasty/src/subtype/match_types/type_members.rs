@@ -55,7 +55,7 @@ impl Cmp<'_> {
         let members = self.u.member_of_type(scrut, name).into_iter().filter(|&m| self.u.is_type_symbol(m));
         let members: Vec<SymbolId> = members.collect();
         let &first = members.first()?;
-        if self.is_singleton(scrut) {
+        if self.u.is_singleton(scrut) {
             return Some(self.u.intern_type(Type::Sym(Some(scrut), first)));
         }
         let skolem = self.u.fresh_skolem(scrut);

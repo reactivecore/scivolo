@@ -11,4 +11,9 @@ object NonMethodApply {
     val loc = 2.0
     loc(1, 2)
   }
+  def make[T]: Box = new Box(0)
+  def box: Box = new Box(0)
+  val e = make[Int](1)
+  val h = box(2)
+  val i = NonMethodApply.make[String]("a")
 }

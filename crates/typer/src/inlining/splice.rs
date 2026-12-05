@@ -12,9 +12,6 @@ use tasty::defn::{RUNTIME_EXPR, TYPE_OF};
 use tasty::tags::INLINEPROXY;
 use tasty::{Kind, SymbolId};
 
-/// The implicit searches of one expansion, each a run of the macro.
-const MAX_SEARCHES: usize = 64;
-
 impl Inlining<'_> {
     /// The expansion of `t`, owned by `owner`, if it is a splice: the macro's result, retyped
     /// with its inline calls expanded.
@@ -22,22 +19,12 @@ impl Inlining<'_> {
         let Some(closure) = self.runtime_call(t, "splice") else { return Ok(None) };
         let span = self.tpd.span(t);
         let mut call = self.macro_call(closure, owner, span)?;
-        let expanded = loop {
-            let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
-            match self.host.expand_macro(lent, &call) {
-                Err(MacroError::Search(search)) if call.searched.len() < MAX_SEARCHES => {
-                    let answer = self.answer(&search)?;
-                    call.searched.push((search, answer));
-                }
-                expanded => break expanded,
-            }
-        };
-        let expanded = match expanded {
+        let expanded = match self.run_macro(&mut call)? {
             Ok(mut expanded) => {
                 self.report(std::mem::take(&mut expanded.warnings));
                 expanded
             }
-            Err(MacroError::Search(_)) => {
+            Err(MacroError::Search(..)) => {
                 return Err((span, "a macro searching implicit arguments repeatedly"));
             }
             Err(MacroError::Unsupported(what)) if what == super::SUSPENDED => {

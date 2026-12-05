@@ -127,10 +127,5 @@ impl Cmp<'_> {
 
 /// Whether `t` refers to a sealed class, directly or through an alias.
 fn refers_to_sealed(u: &mut Universe, t: TypeId) -> bool {
-    let mut sealed = false;
-    u.map_type(t, &mut |u, part| {
-        sealed |= u.class_symbol(part).is_some_and(|c| u.symbol(c).flags.has(SEALED));
-        None
-    });
-    sealed
+    u.any_part_mut(t, &mut |u, x| u.class_symbol(x).is_some_and(|c| u.symbol(c).flags.has(SEALED)))
 }

@@ -4,7 +4,7 @@
 //! `genStringConcat`, `genStringBuilderAppend`).
 
 use super::Gen;
-use super::callee::is_primitive;
+use crate::backend::primitives::{Prim, scala_primitive};
 use crate::phases::adapt::erased_type;
 use crate::{Result, unsupported};
 use names::nme;
@@ -17,21 +17,7 @@ use typer::tpd::{TNodeId, Tree};
 impl Gen<'_, '_> {
     /// Whether `sym` is `String`'s `+`, or a primitive's `+` taking a `String`.
     pub fn is_string_concat(&mut self, sym: SymbolId) -> bool {
-        let s = self.l.u.symbol(sym);
-        if s.name != nme::ADD {
-            return false;
-        }
-        let Some(owner) = s.owner else { return false };
-        if owner == self.l.u.defn().string {
-            return true;
-        }
-        if !is_primitive(&self.l.u.binary_name(owner)) {
-            return false;
-        }
-        let info = self.l.u.info(sym);
-        let Some(params) = self.l.u.method(info).map(|m| m.param_types()) else { return false };
-        let string = self.l.u.defn().string;
-        matches!(params[..], [p] if self.l.u.class_symbol(p) == Some(string))
+        self.l.u.symbol(sym).name == nme::ADD && scala_primitive(self.l, sym) == Some(Prim::Concat)
     }
 
     pub fn gen_string_concat(&mut self, app: TNodeId, span: Span) -> Result<ValId> {

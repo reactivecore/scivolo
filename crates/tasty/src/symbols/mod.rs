@@ -79,7 +79,7 @@ use std::sync::{Arc, Mutex};
 
 pub use bodies::BodyInfo;
 pub use builtin::{ANY, NOTHING};
-pub use classfiles::{JavaSources, Retention, SourceAnnotation, SourceArg};
+pub use classfiles::{JavaSources, Retention, SourceAnnotation, SourceArg, WrittenSignatures, WrittenType};
 pub use companions::{module_class_name, module_name};
 pub use define::SymbolView;
 pub use defn::Defn;

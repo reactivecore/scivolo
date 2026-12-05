@@ -61,7 +61,8 @@ trait ReflectTypeBounds extends reflectModule { self: reflect.type =>
   }
 
   object TypeBoundsTree extends TypeBoundsTreeModule {
-    def apply(low: TypeTree, hi: TypeTree): TypeBoundsTree = refused("TypeBoundsTree.apply")
+    def apply(low: TypeTree, hi: TypeTree): TypeBoundsTree =
+      ReflectOps.term(ReflectOps.one("typeBoundsTree", ReflectOps.id(low), ReflectOps.id(hi))).asInstanceOf[TypeBoundsTree]
     def copy(original: Tree)(low: TypeTree, hi: TypeTree): TypeBoundsTree = copied(original, null, low, hi)
     def unapply(x: TypeBoundsTree): (TypeTree, TypeTree) = (x.low, x.hi)
   }
