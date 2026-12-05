@@ -166,7 +166,7 @@ fn scripts_run_or_fail_with_their_errors() {
     assert!(r.stderr.contains(deprecated), "{}", r.stderr);
     assert_eq!(r.stdout, "hi\n");
 
-    let werror = "warnings can be incurred under -Werror (or -Xfatal-warnings)\n";
+    let werror = "warnings can be incurred under -Werror\n";
     fails(&["-Werror"], "warn.scala", "1 warning found\nscivolo: ");
     fails(&["-Werror"], "warn.scala", werror);
     fails(&[], "fatal.scala", werror);

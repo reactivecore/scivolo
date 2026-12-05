@@ -5,8 +5,8 @@ use syntax::diag::Diagnostics;
 /// The refusal of a program with warnings where `Options::fatal` holds.
 pub const UNSUPPORTED_FATAL_WARNINGS: &str = "the typer does not support warnings under -Werror or -Wconf";
 
-/// Dotty's error for a program with warnings under `-Werror`.
-const WERROR: &str = "No warnings can be incurred under -Werror (or -Xfatal-warnings)";
+/// Dotty's error for a program with warnings under `-Werror` (`Reporter.printSummary`).
+const WERROR: &str = "No warnings can be incurred under -Werror";
 
 /// The refusal of `-java-output-version` by a backend other than the JVM's.
 pub const UNSUPPORTED_JAVA_OUTPUT_VERSION: &str =
