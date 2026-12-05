@@ -124,13 +124,12 @@ impl TreePickler<'_> {
 
     /// The type trees of the typed patterns in pattern `t`, and the annotated type trees in them.
     pub fn annotated_tpts(&self, t: TNodeId) -> Vec<TNodeId> {
-        let mut tpts = match *self.tpd.tree(t) {
-            Tree::Typed { tpt, .. } => vec![tpt],
-            Tree::Annotated { .. } => vec![t],
-            _ => Vec::new(),
+        let tpt = |t| match *self.tpd.tree(t) {
+            Tree::Typed { tpt, .. } => Some(tpt),
+            Tree::Annotated { .. } => Some(t),
+            _ => None,
         };
-        tpts.extend(self.tpd.children(t).into_iter().flat_map(|c| self.annotated_tpts(c)));
-        tpts
+        self.tpd.subtrees(t).into_iter().filter_map(tpt).collect()
     }
 
     /// Of the different annotation trees `last_first` of a pattern's type trees, last first, the

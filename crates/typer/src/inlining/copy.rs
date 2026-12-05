@@ -142,12 +142,9 @@ impl<'a> Inlining<'a> {
 
     /// The symbols the binds of pattern `pat` define, outermost first (dotty's `patVars`).
     fn pattern_vars(&self, pat: TNodeId) -> Vec<SymbolId> {
-        let own = match self.tpd.tree(pat) {
-            T::Bind { .. } => self.tpd.sym(pat),
-            _ => None,
-        };
-        let inner = self.tpd.children(pat).into_iter().flat_map(|c| self.pattern_vars(c));
-        own.into_iter().chain(inner).collect()
+        let binds =
+            self.tpd.subtrees(pat).into_iter().filter(|&t| matches!(self.tpd.tree(t), T::Bind { .. }));
+        binds.filter_map(|t| self.tpd.sym(t)).collect()
     }
 
     /// Fresh symbols of local definitions `syms` not yet in `m`, owned by what replaces their

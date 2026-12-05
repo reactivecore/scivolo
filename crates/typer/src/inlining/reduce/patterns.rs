@@ -251,17 +251,13 @@ impl Reducer<'_, '_> {
 
     /// Whether pattern `t` binds a type variable.
     fn binds_type(&self, t: TNodeId) -> bool {
-        matches!(*self.i.tpd.tree(t), T::Bind { name, .. } if name.is_type)
-            || self.i.tpd.children(t).into_iter().any(|c| self.binds_type(c))
+        self.i.tpd.exists(t, |t| matches!(*self.i.tpd.tree(t), T::Bind { name, .. } if name.is_type))
     }
 
     /// The type variables type tree `t` binds.
     fn type_binds(&self, t: TNodeId) -> Vec<SymbolId> {
-        let own = match *self.i.tpd.tree(t) {
-            T::Bind { name, .. } if name.is_type => self.i.tpd.sym(t),
-            _ => None,
-        };
-        let inner = self.i.tpd.children(t).into_iter().flat_map(|c| self.type_binds(c));
-        own.into_iter().chain(inner).collect()
+        let tpd = &*self.i.tpd;
+        let bound = |t| matches!(*tpd.tree(t), T::Bind { name, .. } if name.is_type);
+        tpd.subtrees(t).into_iter().filter(|&t| bound(t)).filter_map(|t| tpd.sym(t)).collect()
     }
 }
