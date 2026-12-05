@@ -38,7 +38,8 @@ impl Typer<'_> {
     }
 
     /// `MethodDoesNotTakeParameters` for the application of reference `fun`, typed as `f`, to
-    /// `n` arguments; `None` where dotty may still apply it or word it otherwise.
+    /// `n` arguments: a value, a parameter or a method, as `box(1)` and `make[Int](1)` for
+    /// `def make[T]: Box`; `None` where dotty may still apply it or word it otherwise.
     pub fn does_not_take_parameters(
         &mut self,
         fun: NodeId,
@@ -46,23 +47,30 @@ impl Typer<'_> {
         n: usize,
         ctx: Ctx,
     ) -> Option<TNodeId> {
-        if n == 0 || !matches!(self.ast.tree(fun), Tree::Ident { .. } | Tree::Select { .. }) {
+        let site = self.member_site(self.tpd.tpe(f))?;
+        let (reference, typed) = match (self.ast.tree(fun), self.tpd.tree(f)) {
+            (Tree::TypeApply { fun: inner, .. }, T::TypeApply { fun: typed, .. }) => (*inner, *typed),
+            _ => (fun, f),
+        };
+        if n == 0 || !matches!(self.ast.tree(reference), Tree::Ident { .. } | Tree::Select { .. }) {
             return None;
         }
-        let s = self.tpd.sym(f)?;
+        let s = self.tpd.sym(typed)?;
         let source = self.syms.flags.get(&s).copied().unwrap_or_default();
         let sym = self.u.symbol(s);
         let plain = !sym.flags.has(OBJECT) && !sym.flags.has(LAZY) && !sym.flags.has(MUTABLE);
         let kind = match sym.kind {
-            Kind::Val if plain && !source.is(f::LAZY) && !source.is(f::MUTABLE) => "value",
-            Kind::Param => "parameter",
+            Kind::Val if plain && !source.is(f::LAZY) && !source.is(f::MUTABLE) && reference == fun => {
+                "value"
+            }
+            Kind::Param if reference == fun => "parameter",
+            Kind::Def if !self.u.is_constructor(s) => "method",
             _ => return None,
         };
         let (name, owner) = (sym.name.clone(), sym.owner?);
-        let site = self.member_site(self.tpd.tpe(f))?;
-        let qualifier = match *self.tpd.tree(f) {
+        let qualifier = match *self.tpd.tree(typed) {
             T::Select { qualifier, .. } => Some(self.member_site(self.tpd.tpe(qualifier))?),
-            _ if matches!(self.ast.tree(fun), Tree::Select { .. }) => return None,
+            _ if matches!(self.ast.tree(reference), Tree::Select { .. }) => return None,
             _ => None,
         };
         if self.script_may_supply(Some(nme::APPLY))
