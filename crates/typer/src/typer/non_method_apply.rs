@@ -11,7 +11,7 @@ use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::flags as f;
 use syntax::ast::{NodeId, Tree};
-use tasty::tags::{EXTENSION, LAZY, MUTABLE, OBJECT};
+use tasty::tags::{EXTENSION, LAZY, MUTABLE, OBJECT, TRANSPARENT};
 use tasty::{Kind, SymbolId, TypeId};
 
 impl Typer<'_> {
@@ -38,8 +38,9 @@ impl Typer<'_> {
     }
 
     /// `MethodDoesNotTakeParameters` for the application of reference `fun`, typed as `f`, to
-    /// `n` arguments: a value, a parameter or a method, as `box(1)` and `make[Int](1)` for
-    /// `def make[T]: Box`; `None` where dotty may still apply it or word it otherwise.
+    /// `n` arguments: a value, a parameter or a method other than a transparent inline one, as
+    /// `box(1)` and `make[Int](1)` for `def make[T]: Box`; `None` where dotty may still apply it
+    /// or word it otherwise.
     pub fn does_not_take_parameters(
         &mut self,
         fun: NodeId,
@@ -59,12 +60,13 @@ impl Typer<'_> {
         let source = self.syms.flags.get(&s).copied().unwrap_or_default();
         let sym = self.u.symbol(s);
         let plain = !sym.flags.has(OBJECT) && !sym.flags.has(LAZY) && !sym.flags.has(MUTABLE);
+        let transparent = sym.flags.has(TRANSPARENT) || source.is(f::TRANSPARENT);
         let kind = match sym.kind {
             Kind::Val if plain && !source.is(f::LAZY) && !source.is(f::MUTABLE) && reference == fun => {
                 "value"
             }
             Kind::Param if reference == fun => "parameter",
-            Kind::Def if !self.u.is_constructor(s) => "method",
+            Kind::Def if !self.u.is_constructor(s) && !transparent => "method",
             _ => return None,
         };
         let (name, owner) = (sym.name.clone(), sym.owner?);
