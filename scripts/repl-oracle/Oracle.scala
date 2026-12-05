@@ -34,7 +34,7 @@ def transcript(file: String): String =
   var state: State = driver.initialState
   for input <- inputs(scala.io.Source.fromFile(file, "UTF-8").getLines().toList) do
     input.foreach(l => answered ++= l += '\n')
-    state = driver.run(input.map(text).mkString("\n"))(using state)
+    state = Console.withOut(out)(driver.run(input.map(text).mkString("\n"))(using state))
     bytes.toString(UTF_8).linesIterator.map(_.replaceAll(Colour, "").replaceAll("\\s+$", "")).filter(_.nonEmpty)
       .foreach(l => answered ++= l += '\n')
     bytes.reset()

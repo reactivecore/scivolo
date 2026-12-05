@@ -282,7 +282,7 @@ golden:
   rules:
     - if: $CI_PIPELINE_SOURCE == "schedule"
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      changes: [scripts/*-oracle/**/*, scripts/zinc-deps/**/*, scripts/syntax-tests.py, scripts/typer_oracle.py, scripts/programs_jvm.py, ci/Dockerfile, Justfile]
+      changes: [scripts/*-oracle/**/*, scripts/zinc-deps/**/*, scripts/syntax-tests.py, scripts/typer-tests.py, scripts/typer_corpus.py, scripts/typer_oracle.py, scripts/programs_jvm.py, scripts/dotty_jvm.py, ci/Dockerfile, Justfile]
       when: manual
       allow_failure: true
     - if: $CI_PIPELINE_SOURCE =~ /^(web|api)$/

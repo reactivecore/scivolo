@@ -644,7 +644,7 @@ typer-checks:
 golden_dirs := "crates/syntax/tests/desugar crates/typer/tests/typed crates/typer/tests/inlined crates/macros/tests/inlined tests/highlight tests/repl-completion tests/repl tests/zinc tests/programs"
 
 # REPL transcripts that hold our refusals and commands, or stack traces deeper under the oracle.
-repl_curated := "commands exceptions import-history load robustness shadowing unit-results unsupported warning-order"
+repl_curated := "commands exceptions import-history robustness shadowing unit-results unsupported warning-order"
 
 # Re-record on JDK 21 the files recorded from dotty (desugared, typed and inlined trees,
 # highlighting, completion, REPL transcripts but `repl_curated`, Zinc's dependencies, the programs'
