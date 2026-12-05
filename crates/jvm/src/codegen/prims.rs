@@ -11,35 +11,23 @@ use classfile::{
     IXOR, Kind,
 };
 use lower::Result;
+use lower::backend::primitives::{Prim, scala_primitive};
 use names::nme;
 use syntax::ast::constant::Constant;
 use typer::tpd::{TNodeId, Tree};
 
-const PRIMITIVES: [&str; 8] = [
-    "scala.Boolean",
-    "scala.Char",
-    "scala.Byte",
-    "scala.Short",
-    "scala.Int",
-    "scala.Long",
-    "scala.Float",
-    "scala.Double",
-];
-
 impl Gen<'_, '_> {
-    /// The name, receiver and arguments of `t` if it calls an operation of a primitive class, or
-    /// `eq`, `ne`, `==` or `!=` of `Any`.
+    /// The name, receiver and arguments of `t` if it calls an operation or conversion of a
+    /// primitive class, or `eq`, `ne`, `==` or `!=` of `Any`; not string concatenation.
     pub fn primitive_call(&mut self, t: TNodeId) -> Option<(String, TNodeId, Vec<TNodeId>)> {
         let Tree::Apply { fun, args } = *self.l.tpd.tree(t) else { return None };
         let Tree::Select { qualifier, .. } = *self.l.tpd.tree(fun) else { return None };
         let m = self.l.tpd.sym(fun)?;
-        let owner = self.l.u.binary_name(self.l.u.symbol(m).owner?);
-        let name = self.l.u.symbol(m).name.clone();
-        let reference = matches!(owner.as_str(), "scala.Any" | "scala.AnyRef" | "java.lang.Object")
-            && matches!(name.as_str(), nme::REF_EQ | nme::REF_NE | nme::EQ | nme::NE);
-        if !PRIMITIVES.contains(&owner.as_str()) && !reference {
+        let primitive = scala_primitive(self.l, m)?;
+        if !matches!(primitive, Prim::Operation | Prim::Coercion | Prim::Equality) {
             return None;
         }
+        let name = self.l.u.symbol(m).name.clone();
         Some((name, qualifier, self.l.tpd.items(args).to_vec()))
     }
 
@@ -77,9 +65,6 @@ impl Gen<'_, '_> {
     /// Call `t` of a primitive operation; `None` for another call.
     pub fn primitive(&mut self, b: &mut Body, t: TNodeId) -> Result<Option<i32>> {
         let Some((name, receiver, args)) = self.primitive_call(t) else { return Ok(None) };
-        if self.is_concat(t) {
-            return Ok(None);
-        }
         let result = self.desc_of(t);
         let to = Kind::of(&result);
         if name.starts_with("to") {
