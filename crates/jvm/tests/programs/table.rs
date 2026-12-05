@@ -19,6 +19,7 @@ pub const ALONE: &[&str] = &[
     "erasedcontexts",
     "javaannotations",
     "javafieldforwarders",
+    "lambdaclassnames",
     "matchresults",
     "objects",
     "privateobjects",
@@ -717,5 +718,10 @@ pub const PROGRAMS: &[Program] = &[
         "matchresultclass",
         "matchresultclass",
         "getClass of a call whose method result is a match type reduced only at the call",
+    ),
+    program(
+        "lambdaclassnames",
+        "lambdaclassnames",
+        "the full names of enums local to closures in their lookup methods' messages",
     ),
 ];

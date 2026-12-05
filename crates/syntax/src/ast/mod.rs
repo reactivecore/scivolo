@@ -81,6 +81,9 @@ impl Attrs {
     /// `this.e` of an enum's `$values` and `valueOf`, the enum class reference of `rawRef`, the
     /// `ordinal` of `fromOrdinal`, the type of an extension's parameter and its parts).
     pub const TYPED_IN_PLACE: Attrs = Attrs(1 << 25);
+    /// The message prefix of the error of an enum's `valueOf` or `fromOrdinal`, which the typer
+    /// writes with the enum class's full name.
+    pub const ENUM_LOOKUP_MESSAGE: Attrs = Attrs(1 << 26);
 
     pub fn contains(self, a: Attrs) -> bool {
         self.0 & a.0 == a.0
