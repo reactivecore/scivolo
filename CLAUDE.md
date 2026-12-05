@@ -7,7 +7,7 @@ conflict: robustness > extensibility (the code can be extended easily) >
 conciseness > performance. All four matter; performance comes last in a
 conflict but is still a main goal.
 
-Rust style follows `/Users/nos/working/rc/rcui` (its `CLAUDE.md` is the
+Rust style follows rcui (`gitlab.rcxt.de/nos/rcui`, its `CLAUDE.md` is the
 reference); the rules below are the ones that carry over.
 
 ## Differences from dotty
@@ -134,7 +134,10 @@ its upstream files:
   is a named constant.
 - A function that becomes complicated (several cases with logic of their own,
   deep nesting) is split into documented helpers; the steps of a function are
-  separated by blank lines.
+  separated by blank lines. No function over 60 lines (from `fn` to its closing brace).
+- `just style` checks the function length and the tuples in `pub fn` signatures (also a
+  destructured parameter); a violation not in `tests/style-baseline.tsv` fails `just ci`.
+  Fixing one removes its row (`just style --update` re-records).
 - Documentation is short: one home per fact.
 - Translated code gets the license notice in its file; a new upstream project
   also goes into `NOTICE` and `acknowledges.md`. Designs and ideas taken from

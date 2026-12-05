@@ -332,6 +332,11 @@ native-stale:
 doc-gaps *args:
     python3 scripts/doc_gaps.py {{ args }}
 
+# Check function lengths and tuples in `pub fn` signatures against tests/style-baseline.tsv;
+# `--update` re-records it.
+style *args:
+    python3 scripts/style_check.py {{ args }}
+
 # Run a `.scala` or `.sc` file with call and instruction counts on stderr.
 [no-cd]
 script-profile file *args: release
@@ -1216,7 +1221,7 @@ release_check := env_var_or_default("SCIVOLO_RELEASE_CHECK", "true")
 
 # Everything a pipeline job runs; the cache it leaves holds only the entries it used. The
 # browser's module is linted, built and tested on Linux only, `check` only when `release_check`.
-ci: target-trim cache-mark fetch-libs fetch-scala-js-ld native-stale gates test-portable script-test licences-check
+ci: target-trim cache-mark fetch-libs fetch-scala-js-ld native-stale gates test-portable script-test licences-check style
     if [ "{{ os() }}" = linux ]; then "{{ just_executable() }}" web-lint web-test; fi
     if [ "{{ release_check }}" = true ]; then "{{ just_executable() }}" check; fi
     "{{ just_executable() }}" cache-prune
