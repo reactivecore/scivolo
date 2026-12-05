@@ -8,6 +8,7 @@ mod for_maps;
 mod format_views;
 mod info;
 pub mod print;
+mod queries;
 mod slots;
 mod tagged;
 mod tree;
