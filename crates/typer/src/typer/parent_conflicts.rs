@@ -9,12 +9,9 @@
 use super::Typer;
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::Span;
-use syntax::diag::{Message, MessageId};
+use syntax::diag::{ErrorMessageId, Message, MessageId};
 use tasty::tags::{ABSTRACT, CASE, CONTRAVARIANT, COVARIANT, PARAMsetter, PRIVATE};
 use tasty::{Kind, SymbolId, Type};
-
-/// dotty's `IllegalParameterInitID`.
-const ILLEGAL_PARAMETER_INIT: u16 = 146;
 
 impl Typer<'_> {
     /// Reports each trait among parent trees `parents` of class `cls` whose superclass the
@@ -125,7 +122,11 @@ impl Typer<'_> {
                 let text = format!(
                     "illegal parameter initialization of value {name}.\n\n  The argument passed for value {name} has type: {found}\n  but {c} expects value {name} to have type: {expected}"
                 );
-                let id = MessageId { code: ILLEGAL_PARAMETER_INIT, kind: "Type Mismatch", explained: true };
+                let id = MessageId {
+                    code: ErrorMessageId::IllegalParameterInit,
+                    kind: "Type Mismatch",
+                    explained: true,
+                };
                 self.error_at(self.tpd.span(arg), Message { text, id: Some(id) });
             }
         }

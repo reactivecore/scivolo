@@ -11,7 +11,7 @@ use crate::tpd::{self, TNodeId, Tpd, Tree as T, Walk};
 use names::nme;
 use rustc_hash::FxHashSet;
 use syntax::ast::Span;
-use syntax::diag::{Message, MessageId};
+use syntax::diag::{ErrorMessageId, Message, MessageId};
 use tasty::{SymbolId, Type, TypeId};
 
 /// The error of a class with a parent deriving from `PolyFunction`.
@@ -47,7 +47,8 @@ impl Typer<'_> {
         if classes.iter().any(|&(_, c)| self.is_context_function_class(c)) {
             let class = self.syms.described(self.u, cls);
             let text = format!("{class} cannot extend a context function class");
-            let id = MessageId { code: 166, kind: "Syntax", explained: false };
+            let id =
+                MessageId { code: ErrorMessageId::CannotExtendFunction, kind: "Syntax", explained: false };
             self.refchecks_errors.push((span, Message { text, id: Some(id) }));
         }
     }

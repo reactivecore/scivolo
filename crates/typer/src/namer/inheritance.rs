@@ -38,7 +38,13 @@ impl Typer<'_> {
                 let kind = if flags.has(TRAIT) { "trait" } else { "class" };
                 let name = &self.u.symbol(c).name;
                 let msg = format!("Cannot extend sealed {kind} {name} in a different source file");
-                self.diags.error(at.point(), syntax::diag::Message::syntax(112, msg));
+                self.diags.error(
+                    at.point(),
+                    syntax::diag::Message::syntax(
+                        syntax::diag::ErrorMessageId::UnableToExtendSealedClass,
+                        msg,
+                    ),
+                );
                 continue;
             }
             let what = if c == cls || self.u.derives_from(c, cls) {

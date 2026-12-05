@@ -9,7 +9,7 @@ use lower::{NirFile, Options};
 use macros::{Macros, VmMacros};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use syntax::config::Config;
-use syntax::diag::{Diagnostics, Level};
+use syntax::diag::{Diagnostics, ErrorMessageId, Level};
 use syntax::source::SourceFile;
 use tasty::Universe;
 use vm::{Vm, VmError};
@@ -107,13 +107,12 @@ pub fn compile_program(
 /// compiler's panic.
 type Lowered = std::thread::Result<Result<(Vec<NirFile>, Diagnostics), lower::Refusal>>;
 
-/// The message number of dotty's `IllegalStartOfStatement`, a statement where only
-/// definitions may stand.
-const ILLEGAL_START: u16 = 103;
-
 /// Whether `diags`, of a file compiled as definitions, show that it has top-level statements.
 fn has_statements(diags: &Diagnostics) -> bool {
-    diags.items.iter().any(|d| d.id.as_ref().is_some_and(|id| id.code == ILLEGAL_START))
+    diags
+        .items
+        .iter()
+        .any(|d| d.id.as_ref().is_some_and(|id| id.code == ErrorMessageId::IllegalStartOfStatement))
 }
 
 /// Compiles `source` against the library TASTy of `image`, its macros run in `runner`.

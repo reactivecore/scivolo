@@ -5,13 +5,16 @@ use super::super::{Location, Parser};
 use crate::ast::flags;
 use crate::ast::modifiers::Modifiers;
 use crate::ast::{Attrs, NodeId, Span, TName, Tree};
-use crate::diag::Message;
+use crate::diag::{ErrorMessageId, Message};
 use crate::token::Token;
 
 impl Parser<'_> {
     /// dotty's `IllegalStartSimpleExpr` message.
     fn illegal_start_simple_expr(tok: Token) -> Message {
-        Message::syntax(18, format!("expression expected but {} found", tok.show()))
+        Message::syntax(
+            ErrorMessageId::IllegalStartSimpleExpr,
+            format!("expression expected but {} found", tok.show()),
+        )
     }
 
     pub fn simple_expr(&mut self, location: Location) -> NodeId {
@@ -84,7 +87,10 @@ impl Parser<'_> {
                         && digits.starts_with('-')
                     {
                         let start = self.ast.span(t).start();
-                        self.warning(Message::syntax(28, "Illegal literal"), start);
+                        self.warning(
+                            Message::syntax(ErrorMessageId::IllegalLiteral, "Illegal literal"),
+                            start,
+                        );
                     }
                     self.next();
                     t = self.selector_or_match(t);
