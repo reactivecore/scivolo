@@ -3,6 +3,11 @@
 The layout of the repository and the upstream artifacts it checks in. Commands are in the
 [README](../README.md#development) and `just --list`, rules in [CLAUDE.md](../CLAUDE.md).
 
+## First hour
+
+1. The [README's commands](../README.md#development), top to bottom.
+2. Read [CLAUDE.md](../CLAUDE.md), the [ADR index](adr/README.md) and [conformance](conformance.md).
+
 ## Crates
 
 The package in `crates/<dir>` is `scivolo-<dir>` (`crates/scivolo` is `scivolo`).
