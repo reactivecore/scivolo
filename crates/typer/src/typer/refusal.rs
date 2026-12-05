@@ -66,7 +66,7 @@ fn known_refusals() -> impl Iterator<Item = Refusal> {
 }
 
 /// Determines the kind of a text from a typer function that returns no `Refusal` yet: a known
-/// refusal of implicit search keeps its kind, any other text is a gap.
+/// refusal (of implicit search or a failed trial) keeps its kind, any other text is a gap.
 impl From<&'static str> for Refusal {
     fn from(text: &'static str) -> Self {
         Refusal::known(text).unwrap_or(Refusal::gap(text))
