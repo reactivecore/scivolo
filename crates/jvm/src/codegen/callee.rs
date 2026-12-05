@@ -7,6 +7,7 @@ use super::descriptors::{NOTHING, NULL, class_descriptor};
 use super::{Gen, unsupported};
 use classfile::{ATHROW, FieldOp};
 use lower::Result;
+use lower::backend::primitives::{Prim, scala_primitive};
 use names::nme;
 use syntax::ast::Span;
 use tasty::tags::{INLINE, MACRO};
@@ -37,12 +38,6 @@ pub fn adapt_value(b: &mut Body, key: TNodeId, result: &str) {
     if !(result == NULL && b.null_values.remove(&key)) {
         adapt_phantom(b, result);
     }
-}
-
-/// Whether binary class name `name` is a primitive value class.
-fn is_primitive(name: &str) -> bool {
-    let prims = ["Boolean", "Char", "Byte", "Short", "Int", "Long", "Float", "Double", "Unit"];
-    name.strip_prefix("scala.").is_some_and(|n| prims.contains(&n))
 }
 
 impl Gen<'_, '_> {
@@ -84,12 +79,10 @@ impl Gen<'_, '_> {
     pub fn check_call(&mut self, m: SymbolId, owner: SymbolId, span: Span) -> Result<()> {
         let name = self.l.u.symbol(m).name.clone();
         let owner_name = self.l.u.binary_name(owner);
-        let object_ops = [nme::REF_EQ, nme::REF_NE, nme::SYNCHRONIZED, nme::EQ, nme::NE, nme::HASHHASH];
-        let any_ops = [nme::EQ, nme::NE, nme::HASHHASH, nme::IS_INSTANCE_OF, nme::AS_INSTANCE_OF];
-        let primitive = (owner_name == "scala.Any" && any_ops.contains(&name.as_str()))
-            || (owner_name == "java.lang.Object" && object_ops.contains(&name.as_str()))
-            || (owner_name == "java.lang.String" && name == nme::ADD)
-            || is_primitive(&owner_name)
+        let type_test =
+            owner_name == "scala.Any" && [nme::IS_INSTANCE_OF, nme::AS_INSTANCE_OF].contains(&name.as_str());
+        let primitive = type_test
+            || !matches!(scala_primitive(self.l, m), None | Some(Prim::Box | Prim::Unbox))
             || owner_name == "scala.Array"
             || self.l.u.symbol(owner).name == nme::OPS_PACKAGE;
         if primitive {

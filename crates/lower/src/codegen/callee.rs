@@ -1,6 +1,7 @@
 //! What the lowering can call: the methods it refuses to call yet.
 
 use super::Gen;
+use crate::backend::primitives::{Prim, scala_primitive};
 use crate::definitions::Known;
 use crate::symbols::{has, is_extern};
 use crate::{Result, unsupported};
@@ -90,13 +91,8 @@ impl Gen<'_, '_> {
     fn is_primitive_op(&mut self, sym: SymbolId) -> bool {
         let Some(owner) = self.l.u.symbol(sym).owner else { return false };
         let name = self.l.u.symbol(sym).name.as_str();
-        let owner_name = self.l.u.binary_name(owner);
-        let object_ops = [nme::REF_EQ, nme::REF_NE, nme::SYNCHRONIZED, nme::EQ, nme::NE, nme::HASHHASH];
-        let any_ops = [nme::EQ, nme::NE, nme::HASHHASH, nme::IS_INSTANCE_OF, nme::AS_INSTANCE_OF];
-        let defn = self.l.u.defn();
-        (owner == defn.any && any_ops.contains(&name))
-            || is_primitive(&owner_name)
-            || (owner == defn.object && object_ops.contains(&name))
-            || (owner_name == "java.lang.String" && name == nme::ADD)
+        let type_test =
+            owner == self.l.u.defn().any && [nme::IS_INSTANCE_OF, nme::AS_INSTANCE_OF].contains(&name);
+        type_test || !matches!(scala_primitive(self.l, sym), None | Some(Prim::Box | Prim::Unbox))
     }
 }

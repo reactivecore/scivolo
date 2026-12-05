@@ -10,6 +10,7 @@ use super::closures::BOOTSTRAP;
 use super::descriptors::{descriptor, method_type};
 use classfile::{Constant, Handle, Invoke};
 use lower::Result;
+use lower::backend::primitives::{Prim, scala_primitive};
 use names::nme;
 use syntax::ast::constant::Constant as Literal;
 use typer::tpd::{TNodeId, Tree};
@@ -25,14 +26,7 @@ impl Gen<'_, '_> {
     pub fn is_concat(&mut self, t: TNodeId) -> bool {
         let Tree::Apply { fun, .. } = *self.l.tpd.tree(t) else { return false };
         let Some(m) = self.l.tpd.sym(fun) else { return false };
-        let Some(owner) = self.l.u.symbol(m).owner.map(|o| self.l.u.binary_name(o)) else { return false };
-        if self.l.u.symbol(m).name != nme::ADD {
-            return false;
-        }
-        let numbers = ["Byte", "Short", "Char", "Int", "Long", "Float", "Double"];
-        let number = owner.strip_prefix("scala.").is_some_and(|n| numbers.contains(&n));
-        let string = tasty::Erased::Class("java.lang.String".into());
-        owner == "java.lang.String" || number && self.l.u.erased_method(m).0.first() == Some(&string)
+        self.l.u.symbol(m).name == nme::ADD && scala_primitive(self.l, m) == Some(Prim::Concat)
     }
 
     /// The operands of the chain of `String.+` calls `t`, from left to right.

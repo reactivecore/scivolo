@@ -5,8 +5,8 @@
 
 use super::Gen;
 use super::binary_ops::is_binary_op;
-use super::callee::is_primitive;
 use super::numeric::{float, int};
+use crate::backend::primitives::{COERCIONS, Prim, scala_primitive};
 use crate::{Result, unsupported};
 use names::nme;
 use nir::{Bin, Op, Type, TypeId, Val, ValId};
@@ -30,18 +30,13 @@ impl Gen<'_, '_> {
         if let Some(v) = self.gen_intrinsic(app, sym, fun, args)? {
             return Ok(Some(v));
         }
-        let Some(owner) = self.l.u.symbol(sym).owner else { return Ok(None) };
         let name = self.l.u.symbol(sym).name.clone();
-        let defn = self.l.u.defn();
-        let (any, object) = (defn.any, defn.object);
-        if sym == self.l.defs.synchronized {
-            return self.gen_synchronized(fun, args).map(Some);
-        }
-        let object_op = [any, object].contains(&owner)
-            && matches!(name.as_str(), nme::REF_EQ | nme::REF_NE | nme::EQ | nme::NE | nme::HASHHASH);
-        if !object_op && !is_primitive(&self.l.u.binary_name(owner)) {
-            return Ok(None);
-        }
+        let object_op = match scala_primitive(self.l, sym) {
+            Some(Prim::Synchronized) => return self.gen_synchronized(fun, args).map(Some),
+            Some(Prim::Equality | Prim::Hash) => true,
+            Some(Prim::Operation | Prim::Coercion | Prim::Concat) => false,
+            Some(Prim::Box | Prim::Unbox) | None => return Ok(None),
+        };
         let Tree::Select { qualifier, .. } = *self.l.tpd.tree(fun) else { return Ok(None) };
         let span = self.l.tpd.span(app);
         if object_op {
@@ -89,16 +84,7 @@ impl Gen<'_, '_> {
                 self.gen_if(retty, qualifier, thenp, elsep)?
             }
             (_, [right]) if is_binary_op(&name) => self.gen_binary(&name, qualifier, *right, retty)?,
-            (
-                nme::TO_BYTE
-                | nme::TO_SHORT
-                | nme::TO_CHAR
-                | nme::TO_INT
-                | nme::TO_LONG
-                | nme::TO_FLOAT
-                | nme::TO_DOUBLE,
-                [],
-            ) => {
+            (n, []) if COERCIONS.contains(&n) => {
                 let value = self.gen_expr(qualifier)?;
                 let from = self.gen_type(self.l.tpd.tpe(qualifier));
                 self.coerce(value, from, retty)
