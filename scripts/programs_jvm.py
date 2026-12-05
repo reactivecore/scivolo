@@ -5,11 +5,12 @@ the JVM, where it differs from Scala Native's, without stack trace frames) or el
 (Scala Native's output), stdout and stderr in one stream.
 
 Usage: scripts/programs_jvm.py [FILTER]
-       scripts/programs_jvm.py --record NAME...
+       scripts/programs_jvm.py --record [NAME...]
 
 Writes programs-results.tsv and programs-report.md under tmp/jvm; FILTER is a substring of the
 program names to run, whose rows replace those of the last run. `--record` compiles each program
-with scala-cli 3.9.0, runs it as above and writes its output to `NAME.jvm.check`.
+(default: those with a `.jvm.check`) with scala-cli 3.9.0, runs it as above and writes its output
+to `NAME.jvm.check`.
 """
 import concurrent.futures
 import re
@@ -66,7 +67,8 @@ def record(name):
 
 def main(args):
     if args[:1] == ["--record"]:
-        for name in args[1:]:
+        recorded = sorted(p.parent.name for p in PROGRAMS.glob("*/*.jvm.check"))
+        for name in args[1:] or recorded:
             record(name)
         return
     filter_ = args[0] if args else ""
