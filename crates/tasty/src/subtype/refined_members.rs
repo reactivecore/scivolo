@@ -62,7 +62,7 @@ impl Cmp<'_> {
         }
         let scala2 = m.is_some_and(|m| self.u.erased_as_scala2(m));
         match (self.u.info_signature(declared, scala2), self.u.info_signature(want, false)) {
-            (Some((p1, _)), Some((p2, _))) => p1 == p2 || self.has_type_var(want),
+            (Some((p1, _)), Some((p2, _))) => p1 == p2 || self.u.has_var(want),
             _ => false,
         }
     }
@@ -73,15 +73,5 @@ impl Cmp<'_> {
             t = inner;
         }
         self.u.class_symbol(t)
-    }
-
-    /// Whether `t` mentions a type still to be inferred, whose erasure is not known.
-    fn has_type_var(&mut self, t: TypeId) -> bool {
-        let mut found = false;
-        self.u.map_type(t, &mut |u, x| {
-            found |= u.var(x).is_some();
-            None
-        });
-        found
     }
 }

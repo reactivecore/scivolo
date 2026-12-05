@@ -142,13 +142,4 @@ impl Universe {
         };
         self.intern_type(Type::Bounds(lo, hi))
     }
-
-    fn has_var(&mut self, t: TypeId) -> bool {
-        let mut found = false;
-        self.map_type(t, &mut |u, part| {
-            found |= u.var(part).is_some();
-            None
-        });
-        found
-    }
 }

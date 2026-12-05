@@ -1,0 +1,38 @@
+// Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
+//   compiler/src/dotty/tools/dotc/core/Types.scala
+
+use super::{Approx, PartMap};
+use crate::types::TypeList;
+use crate::{TypeId, Universe};
+
+/// A match type mapped (dotty's `derivedMatchType`): the range over its bound's range, the
+/// bounds of its bound for a scrutinee that stays open, else the range over its cases.
+pub fn map(
+    u: &mut Universe,
+    bound: TypeId,
+    scrutinee: TypeId,
+    cases: TypeList,
+    v: i8,
+    m: &mut PartMap<'_>,
+) -> Approx {
+    let mapped_bound = m(u, bound, v);
+    let scrutinee = m(u, scrutinee, 0);
+    let cases = u.types_of(cases).to_vec();
+    let cases: Vec<_> = cases.iter().map(|&c| m(u, c, v)).collect();
+    let lows: Vec<_> = cases.iter().map(|c| c.lo()).collect();
+    let highs: Vec<_> = cases.iter().map(|c| c.hi()).collect();
+
+    let Approx::Exact(b) = mapped_bound else {
+        let lo = u.intern_match(mapped_bound.lo(), scrutinee.hi(), &highs);
+        let hi = u.intern_match(mapped_bound.hi(), scrutinee.hi(), &highs);
+        return super::range(u, Approx::Exact(lo), Approx::Exact(hi), v);
+    };
+    if scrutinee.is_range() {
+        let (lo, hi) = u.bounds(b).unwrap_or((b, b));
+        return super::range(u, Approx::Exact(lo), Approx::Exact(hi), v);
+    }
+
+    let lo = u.intern_match(b, scrutinee.hi(), &lows);
+    let hi = u.intern_match(b, scrutinee.hi(), &highs);
+    super::range(u, Approx::Exact(lo), Approx::Exact(hi), v)
+}

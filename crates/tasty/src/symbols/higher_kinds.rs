@@ -98,56 +98,12 @@ impl Narrowing {
             }
             return;
         }
-        match *u.ty(t) {
-            Type::Sym(Some(prefix), _) | Type::TypeRef(prefix, _) | Type::TermRef(prefix, _) => {
-                self.go(u, prefix, v.max(0))
-            }
-            Type::Applied(tycon, args) => {
-                self.go(u, tycon, v);
-                let n = u.types_of(args).len();
-                let signs = self.tycon_variances(u, tycon, n);
-                for (i, s) in signs.into_iter().enumerate() {
-                    let arg = u.types_of(args)[i];
-                    let bounds = matches!(u.ty(arg), Type::Bounds(..) | Type::Wildcard(_));
-                    self.go(u, arg, if bounds { v } else { v * s });
-                }
-            }
-            Type::Bounds(lo, hi) => {
-                self.go(u, lo, -v);
-                self.go(u, hi, v);
-            }
-            Type::Alias(a) => self.go(u, a, 0),
-            Type::Wildcard(Some(b)) | Type::ByName(b) | Type::Annotated(b, _) | Type::Rec(_, b) => {
-                self.go(u, b, v)
-            }
-            Type::And(a, b) | Type::Or(a, b, _) | Type::Refined(a, _, b) => {
-                self.go(u, a, v);
-                self.go(u, b, v);
-            }
-            Type::Method { params, result, .. }
-            | Type::Poly { params, result, .. }
-            | Type::Lambda { params, result, .. } => {
-                let case = matches!(u.ty(result), Type::MatchCase(..));
-                for i in 0..u.params_of(params).len() {
-                    let p = u.params_of(params)[i].1;
-                    self.go(u, p, if case { 0 } else { -v });
-                }
-                self.go(u, result, v);
-            }
-            Type::Match { bound, scrutinee, cases } => {
-                self.go(u, bound, v);
-                self.go(u, scrutinee, 0);
-                for i in 0..u.types_of(cases).len() {
-                    let c = u.types_of(cases)[i];
-                    self.go(u, c, v);
-                }
-            }
-            Type::MatchCase(pattern, body) => {
-                self.go(u, pattern, 0);
-                self.go(u, body, v);
-            }
-            _ => {}
-        }
+        let signs = match *u.ty(t) {
+            Type::Applied(tycon, args) => self.tycon_variances(u, tycon, u.types_of(args).len()),
+            Type::Flexible(_) | Type::Skolem(..) | Type::Super(..) => return,
+            _ => Vec::new(),
+        };
+        u.fold_over_args(t, v, &signs, &mut |u, x, v| self.go(u, x, v));
     }
 
     /// The index of the parameter `t` refers to, if it refers to one; a lambda read from TASTy

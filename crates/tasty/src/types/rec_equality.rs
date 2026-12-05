@@ -19,13 +19,12 @@ impl Universe {
     }
 
     /// The binders of the recursive types in `t`, outermost first, in the order of their parts.
-    fn rec_binders(&mut self, t: TypeId) -> Vec<Binder> {
+    fn rec_binders(&self, t: TypeId) -> Vec<Binder> {
         let mut out = Vec::new();
-        self.map_type(t, &mut |u, x| {
+        self.for_each_part(t, &mut |u, x| {
             if let Type::Rec(b, _) = *u.ty(x) {
                 out.push(b);
             }
-            None
         });
         out
     }

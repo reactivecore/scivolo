@@ -25,12 +25,8 @@ impl Universe {
         }
         let (ta, tb) = (self.type_params(sa), self.type_params(sb));
         if ta.len() == tb.len() && ta != tb {
-            let mut by_sym = false;
-            self.map_type(ra, &mut |u, t| {
-                by_sym |= matches!(*u.ty(t), Type::Sym(None, s) if ta.contains(&s));
-                None
-            });
-            let own = own.filter(|_| by_sym);
+            let by_sym = |u: &Self, t| matches!(*u.ty(t), Type::Sym(None, s) if ta.contains(&s));
+            let own = own.filter(|_| self.any_part(ra, &mut |u, t| by_sym(u, t)));
             rb = self.map_type(rb, &mut |u, t| {
                 let i = match *u.ty(t) {
                     Type::Sym(None, s) => tb.iter().position(|&p| p == s)?,

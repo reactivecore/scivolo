@@ -54,21 +54,11 @@ impl Universe {
                     self.erase(reduced)
                 }
                 None => match self.expand_upper(tycon, args) {
-                    Some(t) if !self.mentions(t, tycon) => self.erase(t),
+                    Some(t) if !self.any_part(t, &mut |_, x| x == tycon) => self.erase(t),
                     _ => self.erase(tycon),
                 },
             },
         }
-    }
-
-    /// Whether `t` contains type `part`.
-    fn mentions(&mut self, t: TypeId, part: TypeId) -> bool {
-        let mut found = false;
-        self.map_type(t, &mut |_, x| {
-            found |= x == part;
-            None
-        });
-        found
     }
 
     /// `Array[Unit]` for `t = Array[? <: Unit]`, else `t`: the right-hand side of an opaque type

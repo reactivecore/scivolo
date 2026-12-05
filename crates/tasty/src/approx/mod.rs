@@ -2,7 +2,13 @@
 //   compiler/src/dotty/tools/dotc/core/Types.scala
 //! Approximations of mapped types by ranges (dotty's `ApproximatingTypeMap`).
 
+mod map;
+mod match_types;
+mod select;
+
 use crate::{ANY, NOTHING, NameId, Type, TypeId, Universe};
+pub use map::{PartMap, map_over};
+pub use select::{arg, derived_select};
 
 /// A mapped type, or the range of types between a lower and an upper bound.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

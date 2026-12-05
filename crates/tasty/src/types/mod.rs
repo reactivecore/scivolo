@@ -18,6 +18,7 @@ mod show_source;
 mod show_user;
 mod type_arena;
 mod type_lists;
+mod walk;
 mod widen;
 
 use crate::shared::Shared;

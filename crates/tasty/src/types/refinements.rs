@@ -151,12 +151,8 @@ impl Universe {
         let apply = self.intern_name(nme::APPLY);
         let info = self.term_refinement_named(prefix, apply)?;
         let Type::Method { binder, result, .. } = *self.ty(info) else { return None };
-        let mut dependent = false;
-        self.map_type(result, &mut |u, part| {
-            dependent |= matches!(*u.ty(part), Type::Param(b, _) if b == binder);
-            None
-        });
-        dependent.then_some(info)
+        let own = |u: &Self, x| matches!(*u.ty(x), Type::Param(b, _) if b == binder);
+        self.any_part(result, &mut |u, x| own(u, x)).then_some(info)
     }
 
     /// The info a refinement of `prefix`'s widened type gives term member `name`.
