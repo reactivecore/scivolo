@@ -4,10 +4,9 @@
 //! `genStringConcat`, `genStringBuilderAppend`).
 
 use super::Gen;
-use crate::backend::primitives::{Prim, scala_primitive};
+use crate::backend::concat::{is_empty_string, lift_string_concat, unboxed};
 use crate::phases::adapt::erased_type;
 use crate::{Result, unsupported};
-use names::nme;
 use nir::{Op, Type, Val, ValId};
 use syntax::ast::Span;
 use syntax::ast::constant::Constant;
@@ -15,21 +14,16 @@ use tasty::{Erased, SymbolId};
 use typer::tpd::{TNodeId, Tree};
 
 impl Gen<'_, '_> {
-    /// Whether `sym` is `String`'s `+`, or a primitive's `+` taking a `String`.
-    pub fn is_string_concat(&mut self, sym: SymbolId) -> bool {
-        self.l.u.symbol(sym).name == nme::ADD && scala_primitive(self.l, sym) == Some(Prim::Concat)
-    }
-
     pub fn gen_string_concat(&mut self, app: TNodeId, span: Span) -> Result<ValId> {
-        let parts = self.lift_string_concat(app);
+        let parts = lift_string_concat(self.l, app);
         let strings = self.l.strings()?;
         if let [first, arg] = parts[..]
-            && self.is_empty_string(first)
+            && is_empty_string(self.l, first)
         {
             return self.gen_apply_static(strings.value_of, Some(self.l.u.defn().string), &[arg], span);
         }
-        let parts: Vec<TNodeId> = parts.into_iter().filter(|&p| !self.is_empty_string(p)).collect();
-        let parts: Vec<TNodeId> = parts.into_iter().map(|p| self.unboxed(p)).collect();
+        let parts: Vec<TNodeId> = parts.into_iter().filter(|&p| !is_empty_string(self.l, p)).collect();
+        let parts: Vec<TNodeId> = parts.into_iter().map(|p| unboxed(self.l, p)).collect();
         let size = parts.iter().map(|&p| self.literal_length(p)).sum::<usize>();
         let name = self.type_name(strings.builder);
         let sb = self.emit(Op::Classalloc { name, zone: None });
@@ -86,35 +80,6 @@ impl Gen<'_, '_> {
         }
         let named = self.l.u.class_ref(name);
         self.l.u.class_symbol(named)
-    }
-
-    /// The operands of the concatenations `t` is a chain of, from left to right.
-    fn lift_string_concat(&mut self, t: TNodeId) -> Vec<TNodeId> {
-        if let Tree::Apply { fun, args } = *self.l.tpd.tree(t)
-            && let Tree::Select { qualifier, .. } = *self.l.tpd.tree(fun)
-            && let Some(s) = self.l.tpd.sym(fun)
-            && self.is_string_concat(s)
-        {
-            let mut parts = self.lift_string_concat(qualifier);
-            parts.extend(self.l.tpd.items(args));
-            return parts;
-        }
-        vec![t]
-    }
-
-    /// The value `t` boxes if it is a call of a primitive's `box`, else `t`.
-    fn unboxed(&mut self, t: TNodeId) -> TNodeId {
-        if let Tree::Apply { fun, args } = *self.l.tpd.tree(t)
-            && self.l.tpd.sym(fun).is_some_and(|s| self.l.is_box(s))
-            && let [value] = self.l.tpd.items(args)
-        {
-            return *value;
-        }
-        t
-    }
-
-    fn is_empty_string(&self, t: TNodeId) -> bool {
-        matches!(self.l.tpd.tree(t), Tree::Literal { value: Constant::String(s) } if s.is_empty())
     }
 
     /// The length of literal `t` as a string; 0 for another tree or `null`.
