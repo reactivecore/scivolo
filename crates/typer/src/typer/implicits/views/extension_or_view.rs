@@ -3,7 +3,7 @@
 //! A selection that calls the extension methods in scope, else a given extension method or a
 //! conversion of its qualifier (dotty's `tryExtensionOrConversion`).
 
-use super::super::super::overloads::NO_APPLICABLE;
+use super::super::super::report::NO_APPLICABLE_FAILURE;
 use super::super::super::{Pt, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
@@ -29,7 +29,7 @@ impl Typer<'_> {
         let (attempt, dictionary, diags) =
             (self.constraint.attempt(), self.history.snapshot(), self.diags.items.len());
         let call = self.extension_select(id, qual, name, pt, ctx);
-        let unapplicable = self.unsupported.as_ref().is_some_and(|r| r.text == NO_APPLICABLE);
+        let unapplicable = self.unsupported.as_ref().is_some_and(|r| r.is(NO_APPLICABLE_FAILURE));
         if self.unsupported == before.recorded || !unapplicable || !matches!(pt, Pt::Fun(_)) {
             return call;
         }
