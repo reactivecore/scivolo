@@ -100,13 +100,20 @@ impl Host {
             Type::Alias(t) => (t, t),
             _ => (info, info),
         };
-        let bounds = self.u.intern_type(Type::Bounds(lo, hi));
         let (lo, hi) = (self.reflect().type_tree(lo), self.reflect().type_tree(hi));
-        let span = self.expansion;
-        let rhs = self.tpd.node(T::TypeBoundsTree { lo, hi, alias: None }, span, Some(bounds), None);
+        let rhs = self.type_bounds_tree(lo, hi);
         let name = TName { name: self.names.intern(&self.u.symbol(s).name), is_type: true };
         let tpe = self.reflect().symbol_ref(s);
-        self.tpd.node(T::TypeDef { name, rhs }, span, Some(tpe), Some(s))
+        self.tpd.node(T::TypeDef { name, rhs }, self.expansion, Some(tpe), Some(s))
+    }
+
+    /// Builds `TypeBoundsTree(lo, hi)`: of type `= lo` if both are the same tree, else
+    /// `>: lo <: hi` (dotty's `tpd.TypeBoundsTree`).
+    pub fn type_bounds_tree(&mut self, lo: TNodeId, hi: TNodeId) -> TNodeId {
+        let (lo_tpe, hi_tpe) = (self.tpd.tpe(lo), self.tpd.tpe(hi));
+        let bounds = if lo == hi { Type::Alias(lo_tpe) } else { Type::Bounds(lo_tpe, hi_tpe) };
+        let bounds = self.u.intern_type(bounds);
+        self.tpd.node(T::TypeBoundsTree { lo, hi, alias: None }, self.expansion, Some(bounds), None)
     }
 
     /// The definition of class `cls` from its symbol: its constructor, parents and the trees

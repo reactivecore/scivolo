@@ -98,6 +98,7 @@ ops! {
     "classDef" => class_def(cls: Sym, n: Num, trees: Rest<Tree>) -> Fallible<TNodeId>;
     "typeIdent" => type_ident(s: Sym) -> Fallible<TNodeId>;
     "applied" => applied(tpt: Tree, args: Rest<Tree>) -> TNodeId;
+    "typeBoundsTree" => type_bounds_tree(lo: Tree, hi: Tree) -> TNodeId;
     "this" => this(cls: Sym) -> Fallible<TNodeId>;
     "fieldMember" => field_member(cls: Sym, name: Name) -> Option<SymbolId>;
     "overridingSymbol" => overriding_symbol(m: Sym, cls: Sym) -> Option<SymbolId>;
