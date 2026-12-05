@@ -82,13 +82,15 @@ impl Universe {
         (0..).map_while(move |i| self.part(t, i).map(|(x, _)| x))
     }
 
-    /// Determines whether `p` holds for `t` or a part of it, at any depth and outermost first
-    /// (dotty's `existsPart`, which leaves out the class of a `this`).
+    /// Determines whether `p` holds for `t` or a part of it, at any depth and outermost first,
+    /// stopping at the first hit (dotty's `existsPart`, which leaves out the class of a `this`;
+    /// here it is a part, as for `map_type`).
     pub fn any_part(&self, t: TypeId, p: &mut dyn FnMut(&Self, TypeId) -> bool) -> bool {
         p(self, t) || self.parts(t).any(|x| self.any_part(x, p))
     }
 
-    /// Determines what `any_part` does for a `p` that resolves symbols.
+    /// Determines what `any_part` does for a `p` that resolves symbols; the parts after the
+    /// first hit are not resolved.
     pub fn any_part_mut(&mut self, t: TypeId, p: &mut dyn FnMut(&mut Self, TypeId) -> bool) -> bool {
         if p(self, t) {
             return true;
@@ -120,8 +122,9 @@ impl Universe {
     /// `foldOver` of a `TypeAccumulator`): of a type argument `v` times that of its parameter,
     /// of a wildcard argument and a type's result `v`, of a lower bound and a parameter the
     /// opposite, of an alias, both ends of bounds `>: T <: T` (dotty: `T` once), a match type's
-    /// scrutinee and a case's pattern 0, of a prefix never negative. The class of a `this` is left out. `f` walks on into the part by calling
-    /// `fold_over`, and handles the kinds of types it has its own rules for before.
+    /// scrutinee and a case's pattern 0, of a prefix never negative. The class of a `this` is left
+    /// out. `f` walks on into the part by calling `fold_over`, and handles the kinds of types it
+    /// has its own rules for before.
     pub fn fold_over(&mut self, t: TypeId, v: i8, f: &mut dyn FnMut(&mut Self, TypeId, i8)) {
         let signs = match *self.ty(t) {
             Type::Applied(tycon, args) => self.tycon_variances(tycon, self.types_of(args).len()),
