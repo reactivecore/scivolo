@@ -648,6 +648,7 @@ pub const PROGRAMS: &[Program] = &[
         "selftypemembers",
         "type members declared both by a trait and by its self type",
     ),
+    program("typeboundstrees", "typeboundstrees", "TypeBoundsTree(lo, hi) built by a macro"),
     program(
         "latecompanionimplicits",
         "latecompanionimplicits",
