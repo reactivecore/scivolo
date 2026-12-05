@@ -102,18 +102,14 @@ impl Host {
     /// may not decide: a type variable, a wildcard, an unresolved reference, a match type, a
     /// lambda's type parameter or a type not represented.
     pub fn decided(&mut self, holds: bool, types: [TypeId; 2]) -> Fallible<bool> {
-        let mut undecided = false;
-        for t in types {
-            self.u.map_type(t, &mut |u, part| {
-                undecided |= match *u.ty(part) {
-                    Type::Var(_) | Type::Wildcard(_) | Type::Match { .. } | Type::Local(..) => true,
-                    Type::Other(_) | Type::PackageName(_) => true,
-                    Type::TypeRef(..) | Type::TermRef(..) => u.resolve_ref(part).is_none(),
-                    _ => false,
-                };
-                None
-            });
-        }
+        let undecided = types.into_iter().any(|t| {
+            self.u.any_part_mut(t, &mut |u, part| match *u.ty(part) {
+                Type::Var(_) | Type::Wildcard(_) | Type::Match { .. } | Type::Local(..) => true,
+                Type::Other(_) | Type::PackageName(_) => true,
+                Type::TypeRef(..) | Type::TermRef(..) => u.resolve_ref(part).is_none(),
+                _ => false,
+            })
+        });
         match !holds && undecided {
             true => Err("a type check the frontend cannot decide"),
             false => Ok(holds),
@@ -151,12 +147,8 @@ impl Host {
                 }
                 _ => false,
             };
-            let mut this = false;
-            self.u.map_type(info, &mut |u, part| {
-                if let Some(c) = u.this_of(part) {
-                    this |= u.class_symbol(c) == Some(cls);
-                }
-                None
+            let this = self.u.any_part_mut(info, &mut |u, part| {
+                u.this_of(part).is_some_and(|c| u.class_symbol(c) == Some(cls))
             });
             if !narrows || this {
                 return Err(refused);

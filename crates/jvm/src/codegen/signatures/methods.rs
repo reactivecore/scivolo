@@ -114,7 +114,7 @@ impl Sig<'_> {
         let (top, extended) = (self.tops[0], self.extended);
         let (mut out, mut todo, mut seen) = (Vec::new(), vec![t], HashSet::from([t]));
         while let Some(t) = todo.pop() {
-            self.u.map_type(t, &mut |u, part| {
+            self.u.any_part_mut(t, &mut |u, part| {
                 let dealiased = u.dealias_opaque(part);
                 if dealiased != part && seen.insert(dealiased) {
                     todo.push(dealiased);
@@ -139,7 +139,7 @@ impl Sig<'_> {
                         out.push(tasty::encode(&u.symbol(s).name));
                     }
                 }
-                None
+                false
             });
         }
         out
