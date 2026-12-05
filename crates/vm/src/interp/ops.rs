@@ -2,7 +2,7 @@
 
 use super::Flow;
 use crate::layout;
-use crate::{Vm, VmError};
+use crate::{Gap, Vm};
 use nir::{Op, Type, TypeId, Val};
 
 pub mod arith;
@@ -112,7 +112,7 @@ impl Vm {
                 let obj = self.val(*obj, slots)? as usize;
                 self.dyn_method(obj, *sig)
             }
-            _ => Err(VmError::Unsupported("op the lowering handles".into()).into()),
+            _ => Err(self.gap(Gap::LoweredOp).into()),
         }
     }
 
@@ -132,7 +132,7 @@ impl Vm {
                     offset += i as usize * layout::size_of(&self.world.pool, elem) as usize;
                     ty = elem;
                 }
-                other => return Err(VmError::Unsupported(format!("extract from {other:?}")).into()),
+                other => return Err(self.gap(Gap::Extract(format!("{other:?}"))).into()),
             }
         }
         Ok((offset, ty))

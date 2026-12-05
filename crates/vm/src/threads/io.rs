@@ -2,21 +2,22 @@
 //! runs the C function; it never touches the VM.
 
 use super::{ThreadId, Wait};
-use crate::interp::{Flow, Unwound};
+use crate::error::Gap;
+use crate::interp::Flow;
 use crate::natives::{self, Foreign};
 use crate::{Vm, VmError};
 use rustc_hash::FxHashMap;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::time::Duration;
 
-/// The outcome of one blocking call: its result or error, and the helper's `errno` after it.
-type Done = (ThreadId, Result<u64, String>, i32);
+/// The outcome of one blocking call: its result or gap, and the helper's `errno` after it.
+type Done = (ThreadId, Result<u64, Gap>, i32);
 
 pub struct Io {
     tx: Sender<Done>,
     rx: Receiver<Done>,
     pending: usize,
-    done: FxHashMap<ThreadId, (Result<u64, String>, i32)>,
+    done: FxHashMap<ThreadId, (Result<u64, Gap>, i32)>,
 }
 
 impl Default for Io {
@@ -61,25 +62,22 @@ impl Vm {
     /// Calls the `blocking` C function `f`; on a helper OS thread while other threads may run.
     pub fn call_blocking(&mut self, f: &Foreign, args: &[u64]) -> Flow {
         if !self.threads.sched.others_alive() {
-            return natives::call_c_function(f, args);
+            return natives::call_c_function(f, args).map_err(|g| self.gap(g).into());
         }
         let id = self.threads.sched.current;
         let (f, args, tx) = (f.clone(), args.to_vec(), self.threads.sched.io.tx.clone());
         std::thread::Builder::new()
             .spawn(move || {
-                let result = natives::call_c_function(&f, &args).map_err(|u| match u.into_inner() {
-                    Unwound::Fatal(e) => e.to_string(),
-                    Unwound::Throw(_) => "a C function threw".into(),
-                });
+                let result = natives::call_c_function(&f, &args);
                 let _ = tx.send((id, result, natives::errno()));
             })
-            .map_err(|e| VmError::Unsupported(format!("cannot start a helper thread: {e}")))?;
+            .map_err(|e| VmError::Host(format!("cannot start a helper thread: {e}")))?;
         self.threads.sched.io.pending += 1;
         loop {
             self.block(Wait::Io, None);
             if let Some((result, errno)) = self.threads.sched.io.done.remove(&id) {
                 natives::set_errno(errno);
-                return result.map_err(|e| VmError::Unsupported(format!("blocking C call: {e}")).into());
+                return result.map_err(|g| self.gap(Gap::BlockingCall(Box::new(g))).into());
             }
         }
     }

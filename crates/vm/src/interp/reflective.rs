@@ -3,7 +3,7 @@
 
 use super::{Flow, Func, FuncId, func_ref};
 use crate::class::ClassId;
-use crate::{Vm, VmError};
+use crate::{Gap, Vm};
 use nir::{DefnKind, GlobalId, StrId, Type, TypeId, demangle};
 use std::rc::Rc;
 
@@ -48,7 +48,7 @@ impl Vm {
         let defn = self.world.defn(target)?;
         let DefnKind::Define { ty, .. } = defn.kind else { unreachable!("found among defines") };
         let Type::Function(params, ret) = self.world.pool.ty(ty).clone() else {
-            return Err(VmError::Unsupported("method without a function type".into()).into());
+            return Err(self.gap(Gap::MethodWithoutFunctionType).into());
         };
         let proxy_fn = Proxy { target: self.func(target)?, params: params.into(), ret };
         let id = self.funcs.all.len() as FuncId;
