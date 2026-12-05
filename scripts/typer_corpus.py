@@ -3,9 +3,11 @@ import re
 import sys
 from pathlib import Path
 
+from versions import SCALA
+
 ROOT = Path(__file__).resolve().parent.parent
 TESTS = ROOT / "ref/dotty/tests"
-WORK = ROOT / "tmp/typer/3.9.0"
+WORK = ROOT / f"tmp/typer/{SCALA}"
 DUMP = ROOT / "target/release/scivolo-typer-dump"
 # The dump typing against the JDK, as the oracle and the JVM backend do.
 DUMP_JVM = [str(DUMP), "--jvm"]

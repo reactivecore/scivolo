@@ -23,6 +23,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from versions import SCALA
+
 ROOT = Path(__file__).resolve().parent.parent
 PROGRAMS = ROOT / "tests/programs"
 WORK = ROOT / "tmp/js"
@@ -126,7 +128,7 @@ def dotty_ir(name, jars):
     """The directory of dotty's Scala.js IR of program `name`, else why dotty did not compile it."""
     files = sorted(str(f.relative_to(ROOT)) for f in (PROGRAMS / name).glob("*.scala"))
     version = next(m[1] for j in jars if (m := re.search(r"javalib-([\d.]+)\.jar$", j)))
-    options = ["-S", "3.9.0", "--js", "--js-version", version, "--js-cli-version", SCALAJS_CLI, "-O", f"-scalajs-mapSourceURI:file://{ROOT}/"]
+    options = ["-S", SCALA, "--js", "--js-version", version, "--js-cli-version", SCALAJS_CLI, "-O", f"-scalajs-mapSourceURI:file://{ROOT}/"]
     digest = hashlib.sha256("\0".join(options + files).encode()
                             + b"".join((ROOT / f).read_bytes() for f in files)).hexdigest()
     base = WORK / "programs" / name

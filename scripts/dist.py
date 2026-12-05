@@ -21,23 +21,24 @@ import tarfile
 from pathlib import Path
 
 import crate_licences
+from versions import NATIVE, SCALA, SCALAJS
 
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "tmp/dist"
 CHECK = ROOT / "tmp/dist-check"
 PROGRAMS = ["scivolo", "scivolo-aot", "scivolo-jvm", "scivolo-js", "scivolo-fetch"]
-CHECKED_IN = ["javalib-tasty-0.5.13.jar", "jdk-declarations.jar"]
+CHECKED_IN = [f"javalib-tasty-{NATIVE}.jar", "jdk-declarations.jar"]
 DOCS = ["LICENSE", "NOTICE", "README.md"]
-SCALA_LIBRARY = "scala-library-3.9.0.jar"
+SCALA_LIBRARY = f"scala-library-{SCALA}.jar"
 # The jars crates/libs loads (its LIBS, the standard library and the Scala.js libraries), as
 # fetch-libs.sh names them.
 LIBRARY = [
-    *(f"{lib}_native0.5_3-0.5.13.jar" for lib in ["auxlib", "javalib", "nativelib", "clib", "posixlib"]),
-    "scalalib_native0.5_3-3.9.0%2B0.5.13.jar",
+    *(f"{lib}_native0.5_3-{NATIVE}.jar" for lib in ["auxlib", "javalib", "nativelib", "clib", "posixlib"]),
+    f"scalalib_native0.5_3-{SCALA}%2B{NATIVE}.jar",
     SCALA_LIBRARY,
-    "scalajs-javalib-1.23.0.jar",
-    "scalajs-library_2.13-1.23.0.jar",
-    "scalajs-scalalib_2.13-3.9.0.jar",
+    f"scalajs-javalib-{SCALAJS}.jar",
+    f"scalajs-library_2.13-{SCALAJS}.jar",
+    f"scalajs-scalalib_2.13-{SCALA}.jar",
 ]
 LINKER = "scala-js-ld"
 # The targets fetch-scala-js-ld.sh has a linker for.

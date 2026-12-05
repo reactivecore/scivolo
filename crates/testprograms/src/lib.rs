@@ -9,7 +9,9 @@ mod units;
 mod wrap;
 
 pub use ended::{Ended, compare, read_ended, run_all};
-pub use libs::{JAVALIB_TASTY, NATIVE_LIBRARY, SCALA_LIBRARY, library, libs_dir, present, repository};
+pub use libs::{
+    JAVALIB_TASTY, NATIVE_LIBRARY, SCALA_LIBRARY, library, libs_dir, present, repository, upstream,
+};
 pub use runner::{RUNNER_MAIN, program_run, program_run_main, runner_main, runner_source};
 pub use units::{Compile, compile_units};
 pub use wrap::{PACKAGE_PREFIX, Source, Wrapped, package, scala_files, wrap};

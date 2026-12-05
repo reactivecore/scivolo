@@ -15,5 +15,8 @@ libimage.workspace = true
 tasty.workspace = true
 vm.workspace = true
 
+[dev-dependencies]
+testprograms.workspace = true
+
 [lints]
 workspace = true

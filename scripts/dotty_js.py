@@ -22,7 +22,7 @@ from dotty_sources import OTHER_COMPILER, ROOT, SCALA, lines, run, shared, tests
 
 WORK = ROOT / "tmp/js/dotty"
 SCIVOLO_JS = ROOT / "target/release/scivolo-js"
-SCALAJS = "1.23.0"
+from versions import SCALAJS
 # The scala-js-cli scala-cli 1.14.0 loads for `--js`: it finds none of 1.23.0.
 SCALAJS_CLI = "1.22.0"
 JOBS = max(2, (os.cpu_count() or 4) // 2)

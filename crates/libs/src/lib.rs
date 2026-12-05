@@ -10,7 +10,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 pub use libimage::SCALA;
-pub const NATIVE: &str = "0.5.13";
+pub use vm::RUNTIME_VERSION as NATIVE;
 
 /// The Scala.js version whose libraries and linker scivolo-js uses; it writes the IR dotty 3.9.0
 /// writes with them, `sjsir::IR_VERSION`.
@@ -129,3 +129,18 @@ pub fn jar(lib: &str) -> Result<PathBuf, String> {
 }
 
 pub use dist::cache_dir;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use testprograms::upstream;
+
+    #[test]
+    fn versions_are_those_of_versions_env() {
+        assert_eq!(SCALA, upstream("UPSTREAM_SCALA"));
+        assert_eq!(NATIVE, upstream("UPSTREAM_SCALA_NATIVE"));
+        assert_eq!(SCALA_JS, upstream("UPSTREAM_SCALAJS"));
+        assert_eq!(JAVALIB_TASTY_JAR, format!("javalib-tasty-{NATIVE}.jar"));
+        assert_eq!(tasty::write::TOOLING, format!("Scala {SCALA}"));
+    }
+}

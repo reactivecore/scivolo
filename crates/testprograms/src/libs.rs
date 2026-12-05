@@ -43,3 +43,25 @@ pub fn present(jars: Vec<PathBuf>) -> Option<Vec<PathBuf>> {
 pub fn repository() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
+
+/// Reads the upstream version `key` (e.g. `UPSTREAM_SCALA`) from the repository's versions.env.
+pub fn upstream(key: &str) -> String {
+    let text = std::fs::read_to_string(repository().join("versions.env")).expect("versions.env");
+    let value = text.lines().find_map(|l| l.strip_prefix(key)?.strip_prefix('='));
+    value.unwrap_or_else(|| panic!("{key} is not in versions.env")).to_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn jar_names_carry_the_upstream_versions() {
+        let (scala, native) = (upstream("UPSTREAM_SCALA"), upstream("UPSTREAM_SCALA_NATIVE"));
+        assert_eq!(SCALA_LIBRARY, format!("scala-library-{scala}.jar"));
+        assert_eq!(JAVALIB_TASTY, format!("javalib-tasty-{native}.jar"));
+        for jar in &NATIVE_LIBRARY[1..4] {
+            assert!(jar.ends_with(&format!("_native0.5_3-{native}.jar")), "{jar}");
+        }
+    }
+}

@@ -1,5 +1,11 @@
 # Build, lint and test commands. `just --list` shows everything.
 
+set dotenv-load
+set dotenv-filename := "versions.env"
+
+# The Scala version of dotty, the libraries and the oracles (versions.env).
+SCALA := env("UPSTREAM_SCALA")
+
 # CI must not update the lockfile; a developer shell may.
 locked := if env_var_or_default("CI", "") == "" { "" } else { "--locked" }
 
@@ -15,8 +21,8 @@ NATIVE_JARS := "nativelib clib posixlib javalib auxlib scalalib test-interface-s
 # The modules of `lib-compile all`.
 LIB_MODULES := "nativelib clib posixlib windowslib javalib auxlib scalalib test-interface-sbt-defs test-interface-common test-interface junit-runtime"
 
-# The Scala Native version whose library, plugin and toolchain the recipes use.
-NATIVE := "0.5.13"
+# The Scala Native version whose library, plugin and toolchain the recipes use (versions.env).
+NATIVE := env("UPSTREAM_SCALA_NATIVE")
 
 default: gates
 
@@ -148,10 +154,10 @@ nir-cmp file class:
     base=$(basename '{{ file }}' .scala)
     sn="tests/programs/$base"
     if [ ! -d "$sn" ]; then
-        sn="tmp/sn/3.9.0/$base"
+        sn="tmp/sn/{{ SCALA }}/$base"
         if [ ! -d "$sn" ] || [ '{{ file }}' -nt "$sn" ]; then
             rm -rf "$sn"
-            scala-cli --power compile --native --native-version {{ NATIVE }} -S 3.9.0 --server=false -d "$sn" '{{ file }}' > /dev/null
+            scala-cli --power compile --native --native-version {{ NATIVE }} -S {{ SCALA }} --server=false -d "$sn" '{{ file }}' > /dev/null
         fi
     fi
     target/release/scivolo-lower '{{ file }}' "tmp/lowered/$base" > /dev/null
@@ -333,7 +339,7 @@ script-profile file *args: release
 
 # Check out dotty's tests/run at the Scala version the VM runs into ref/scala3 (M4).
 dotty-fetch:
-    test -d ref/scala3 || (git clone -q --depth 1 --branch 3.9.0 --filter=blob:none --sparse https://github.com/scala/scala3 ref/scala3 && git -C ref/scala3 sparse-checkout set tests/run)
+    test -d ref/scala3 || (git clone -q --depth 1 --branch {{ SCALA }} --filter=blob:none --sparse https://github.com/scala/scala3 ref/scala3 && git -C ref/scala3 sparse-checkout set tests/run)
 
 # Add dotty's compiler sources (typer, transforms) and TASTy format sources to ref/scala3.
 dotty-sources: dotty-fetch
@@ -410,7 +416,7 @@ m5-report filter="": release
 
 # Check out dotty 3.9.0's parser sources, tests/pos, tests/neg and the spec into ref/dotty (#15).
 syntax-fetch:
-    test -d ref/dotty || (git clone -q --depth 1 --branch 3.9.0 --filter=blob:none --sparse https://github.com/scala/scala3 ref/dotty && git -C ref/dotty sparse-checkout set compiler/src/dotty/tools/dotc/parsing compiler/src/dotty/tools/dotc/ast compiler/src/dotty/tools/dotc/util compiler/src/dotty/tools/dotc/config tests/pos tests/neg docs/_spec docs/_docs/reference)
+    test -d ref/dotty || (git clone -q --depth 1 --branch {{ SCALA }} --filter=blob:none --sparse https://github.com/scala/scala3 ref/dotty && git -C ref/dotty sparse-checkout set compiler/src/dotty/tools/dotc/parsing compiler/src/dotty/tools/dotc/ast compiler/src/dotty/tools/dotc/util compiler/src/dotty/tools/dotc/config tests/pos tests/neg docs/_spec docs/_docs/reference)
 
 # Record dotty's tokens, trees or desugared trees (`mode`) for tests/pos and tests/neg under
 # tmp/syntax (JVM).
@@ -530,7 +536,7 @@ neg-oracle filter="": fetch-libs syntax-fetch
     python3 scripts/neg_oracle.py '{{ filter }}'
 
 # Save the typer report's results (default: the latest) as the baseline of typer-progress.
-typer-baseline from="tmp/typer/3.9.0/results.tsv":
+typer-baseline from=("tmp/typer/" + SCALA + "/results.tsv"):
     cp {{ from }} tmp/typer/baseline.tsv
 
 # Run the typer report and list the files that changed outcome against the baseline.
@@ -578,7 +584,7 @@ worktree-setup:
     main=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
     if [ "$main" = "$PWD" ]; then echo "the main checkout needs no setup"; exit 0; fi
     [ -e ref ] || ln -s "$main/ref" ref
-    for f in tmp/typer/3.9.0/expected.txt tmp/dotty/3.9.0-{{ NATIVE }}/results.tsv; do
+    for f in tmp/typer/{{ SCALA }}/expected.txt tmp/dotty/{{ SCALA }}-{{ NATIVE }}/results.tsv; do
         if [ -f "$main/$f" ]; then mkdir -p "$(dirname "$f")"; cp "$main/$f" "$f"
         else echo "not in the main checkout: $f"; fi
     done
@@ -712,7 +718,7 @@ lower-run file main="": release (lower file)
 # paths relative to the repository, as scivolo-jvm writes them.
 jvm-fixture file:
     n=$(basename {{ file }} .scala); rm -rf tmp/jvm/$n/ref; \
-    scala-cli --power compile -S 3.9.0 --server=false --quiet --workspace tmp/jvm/$n/ws \
+    scala-cli --power compile -S {{ SCALA }} --server=false --quiet --workspace tmp/jvm/$n/ws \
         -O -sourceroot -O {{ justfile_directory() }} -d tmp/jvm/$n/ref {{ file }}
 
 # Record the dependencies and used names dotty 3.9.0 reports to sbt's Zinc for the sources of
@@ -726,7 +732,7 @@ zinc-deps-record *cases:
         files=$(find tests/zinc/$c -maxdepth 1 \( -name '*.scala' -o -name '*.java' \) | sort)
         rm -rf tmp/zinc-deps/$c; mkdir -p tmp/zinc-deps/$c/out tmp/zinc-deps/$c/lib
         if [ -d tests/zinc/$c/lib ]; then
-            scala-cli --power compile -S 3.9.0 --server=false --quiet --workspace tmp/zinc-deps/ws \
+            scala-cli --power compile -S {{ SCALA }} --server=false --quiet --workspace tmp/zinc-deps/ws \
                 -d tmp/zinc-deps/$c/lib tests/zinc/$c/lib
         fi
         scala-cli --power run --server=false --quiet --workspace tmp/zinc-deps/ws scripts/zinc-deps/Record.scala \
@@ -748,8 +754,8 @@ jvm-check-report filter="": fetch-libs
     cargo build -q --release -p scivolo-jvm
     python3 scripts/jvm_check_report.py '{{ filter }}'
 
-# The Scala.js version of the libraries scivolo-js compiles against and of the linker.
-scalajs_version := "1.23.0"
+# The Scala.js version of the libraries scivolo-js compiles against and of the linker (versions.env).
+scalajs_version := env("UPSTREAM_SCALAJS")
 
 # The scala-js-cli scala-cli 1.14.0 loads for `--js`: it finds none of 1.23.0.
 scalajs_cli_version := "1.22.0"
@@ -759,7 +765,7 @@ scalajs_cli_version := "1.22.0"
 # given, its source URIs relative to the repository, as scivolo-js writes them.
 js-fixture file cp="" out="":
     n={{ if out == "" { file_stem(file) } else { out } }}; rm -rf tmp/js/$n/ref; \
-    scala-cli --power compile -S 3.9.0 --js --js-version {{ scalajs_version }} \
+    scala-cli --power compile -S {{ SCALA }} --js --js-version {{ scalajs_version }} \
         --js-cli-version {{ scalajs_cli_version }} --server=false --quiet \
         --workspace tmp/js/$n/ws -O -scalajs-mapSourceURI:file://{{ justfile_directory() }}/ \
         {{ if cp == "" { "" } else { "--jar " + cp } }} -d tmp/js/$n/ref {{ file }}
@@ -823,7 +829,7 @@ js-link file main mode="fast": fetch-libs (js-build file)
     n=$(basename {{ file }} .scala); rm -rf tmp/js/$n/js; mkdir -p tmp/js/$n/js; \
     $(scripts/fetch-scala-js-ld.sh) -q -c --noStdlib {{ if mode == "full" { "-u" } else { "-f" } }} \
         -z tmp/js/$n/js -mm {{ main }}.main tmp/js/$n/out ref/libs/scalajs-javalib-{{ scalajs_version }}.jar \
-        ref/libs/scalajs-library_2.13-{{ scalajs_version }}.jar ref/libs/scalajs-scalalib_2.13-3.9.0.jar
+        ref/libs/scalajs-library_2.13-{{ scalajs_version }}.jar ref/libs/scalajs-scalalib_2.13-{{ SCALA }}.jar
 
 # Run js-link's program under node and compare its output with tests/js/<name>/<name>.check if
 # there is one (where Scala.js prints otherwise, e.g. `6.0` as `6`), else with the file's `.check`.
@@ -852,7 +858,7 @@ dotty-js-report filter="" mode="fast": fetch-libs
     cargo build -q --release -p scivolo-js
     python3 scripts/dotty_js.py '{{ filter }}' {{ mode }} $(scripts/fetch-scala-js-ld.sh) \
         ref/libs/scalajs-javalib-{{ scalajs_version }}.jar ref/libs/scalajs-library_2.13-{{ scalajs_version }}.jar \
-        ref/libs/scalajs-scalalib_2.13-3.9.0.jar
+        ref/libs/scalajs-scalalib_2.13-{{ SCALA }}.jar
 
 # Compile the Scala.js 1.23.0 test suite (fetched into tmp/scala-js-1.23.0) with scivolo-js and
 # with dotty 3.9.0 (`dotty=cached`: dotty's rows of the last run), link each with a JUnit runner,
@@ -861,7 +867,7 @@ sjs-suite-report dotty="fresh": fetch-libs
     cargo build -q --release -p scivolo-js
     nice python3 scripts/sjs_suite.py $(scripts/fetch-scala-js-suite.sh) $(scripts/fetch-scala-js-ld.sh) \
         ref/libs/scalajs-javalib-{{ scalajs_version }}.jar ref/libs/scalajs-library_2.13-{{ scalajs_version }}.jar \
-        ref/libs/scalajs-scalalib_2.13-3.9.0.jar ref/libs/scalajs-junit-test-runtime_2.13-{{ scalajs_version }}.jar \
+        ref/libs/scalajs-scalalib_2.13-{{ SCALA }}.jar ref/libs/scalajs-junit-test-runtime_2.13-{{ scalajs_version }}.jar \
         ref/libs/scalajs-test-interface_2.13-{{ scalajs_version }}.jar {{ if dotty == "cached" { "--dotty-cached" } else { "" } }}
 
 # Compile tests/programs (names containing `filter`) with scivolo-js, link them in `mode` (fast or
@@ -871,7 +877,7 @@ programs-js filter="" mode="fast": fetch-libs
     cargo build -q --release -p scivolo-js
     python3 scripts/programs_js.py '{{ filter }}' {{ mode }} $(scripts/fetch-scala-js-ld.sh) \
         ref/libs/scalajs-javalib-{{ scalajs_version }}.jar ref/libs/scalajs-library_2.13-{{ scalajs_version }}.jar \
-        ref/libs/scalajs-scalalib_2.13-3.9.0.jar
+        ref/libs/scalajs-scalalib_2.13-{{ SCALA }}.jar
 
 # Record what the program tests/js/`name` (its Scala files), else tests/jvm/`name`, prints when
 # dotty compiles it for Scala.js (js-fixture), linked by scala-js-ld and run under node, as
@@ -885,7 +891,7 @@ js-dotty-check name main: fetch-libs
     rm -rf tmp/js/{{ name }}/refjs; mkdir -p tmp/js/{{ name }}/refjs tests/js/{{ name }}
     $(scripts/fetch-scala-js-ld.sh) -q -c --noStdlib -f -z tmp/js/{{ name }}/refjs -mm {{ main }}.main \
         tmp/js/{{ name }}/ref ref/libs/scalajs-javalib-{{ scalajs_version }}.jar \
-        ref/libs/scalajs-library_2.13-{{ scalajs_version }}.jar ref/libs/scalajs-scalalib_2.13-3.9.0.jar
+        ref/libs/scalajs-library_2.13-{{ scalajs_version }}.jar ref/libs/scalajs-scalalib_2.13-{{ SCALA }}.jar
     node tmp/js/{{ name }}/refjs/main.js > tmp/js/{{ name }}/refjs/{{ name }}.check
     mv tmp/js/{{ name }}/refjs/{{ name }}.check tests/js/{{ name }}/{{ name }}.check
 
@@ -943,7 +949,7 @@ dotty-compiler-report filter="":
 # the JVM and compare; dotty-run.md under tmp/bootstrap/report/DIR-STAGE (#368).
 bootstrap-report filter="" dir="run" stage="1": fetch-libs dotty-macros
     python3 scripts/dotty_compiler.py --jars tmp/bootstrap/jars --dir {{ dir }} --work tmp/bootstrap/report/{{ dir }}-{{ stage }} \
-        {{ if stage == "2" { "--library tmp/bootstrap/jars/scala-library-stage2-3.9.0.jar" } else { "" } }} '{{ filter }}'
+        {{ if stage == "2" { "--library tmp/bootstrap/jars/scala-library-stage2-" + SCALA + ".jar" } else { "" } }} '{{ filter }}'
 
 # Compile dotty's tests/run and tests/programs with scala-cli 3.9.0 against jvm-lib-jar's jar as
 # their Scala library, and tests/jvm/tastylib's users against scivolo-jvm's output, and run them
@@ -969,7 +975,7 @@ jvm-run file main="": (jvm-build file)
     set -euo pipefail
     n=$(basename {{ file }} .scala); m="{{ main }}"
     [ -z "$m" ] && m=$(echo "$n" | awk '{ print toupper(substr($0, 1, 1)) substr($0, 2) }')
-    out=$(java -Xverify:all -Duser.language=en -Duser.country=US -cp tmp/jvm/$n/out:ref/libs/scala-library-3.9.0.jar "$m")
+    out=$(java -Xverify:all -Duser.language=en -Duser.country=US -cp tmp/jvm/$n/out:ref/libs/scala-library-{{ SCALA }}.jar "$m")
     echo "$out"
     check={{ without_extension(file) }}.check
     if [ -f "$check" ]; then diff <(echo "$out") "$check"; fi
@@ -991,7 +997,7 @@ libs:
     mkdir -p ref/libs
     for j in $(find ~/Library/Caches/Coursier/v1 ~/.cache/coursier/v1 \
         \( -path '*org/scala-native/*' \( -name '*_native0.5_3-{{ NATIVE }}.jar' \
-        -o -name 'scalalib_native0.5_3-3.9.0%2B{{ NATIVE }}.jar' \) -o -name 'scala-library-3.9.0.jar' \) \
+        -o -name 'scalalib_native0.5_3-{{ SCALA }}%2B{{ NATIVE }}.jar' \) -o -name 'scala-library-{{ SCALA }}.jar' \) \
         ! -name '*-sources.jar' 2>/dev/null); do cp "$j" ref/libs/; done
 
 # Download the library jars (Scala Native's, the Scala standard library) from Maven Central
@@ -1005,7 +1011,7 @@ subtype-oracle:
 
 # Compile the library of inline methods that crates/typer/tests/inlined/libbodies.scala calls.
 inline-fixture:
-    scala-cli --power package --library --server=false -S 3.9.0 crates/typer/tests/inlined/lib/Lib.scala -o crates/typer/tests/inlined/lib/lib.jar -f
+    scala-cli --power package --library --server=false -S {{ SCALA }} crates/typer/tests/inlined/lib/Lib.scala -o crates/typer/tests/inlined/lib/lib.jar -f
 
 # Compile tests/jvm/javajar/legacy and each directory of tests/jvm/scala2 with Scala 2.13 into the
 # jar of Scala 2 class files beside its sources; guard.jar gets the object classes of
@@ -1042,7 +1048,7 @@ split-fixture name:
     dir={{ justfile_directory() }}/crates/lower/tests/{{ name }}
     tmp=tmp/split-fixture/{{ name }}
     rm -rf "$tmp" "$dir"/*.nir "$dir/lib/lib.jar"
-    sn() { scala-cli --power compile --quiet --native --native-version {{ NATIVE }} --scala 3.9.0 --server=false "$@"; }
+    sn() { scala-cli --power compile --quiet --native --native-version {{ NATIVE }} --scala {{ SCALA }} --server=false "$@"; }
     sn --workspace "$tmp/ws-lib" -d "$tmp/lib" "$dir"/lib/*.scala
     sn --scalac-option -sourceroot --scalac-option "$dir" --extra-jars "$tmp/lib" \
         --workspace "$tmp/ws" -d "$tmp/out" "$dir/{{ name }}.scala"
@@ -1057,7 +1063,7 @@ macro-fixture: && legacy-fixture legacy331-fixture
     #!/usr/bin/env bash
     set -euo pipefail
     rm -rf tmp/macro-fixture
-    scala-cli --power compile --quiet --native --native-version {{ NATIVE }} --scala 3.9.0 --server=false \
+    scala-cli --power compile --quiet --native --native-version {{ NATIVE }} --scala {{ SCALA }} --server=false \
         --scalac-option -sourceroot --scalac-option {{ justfile_directory() }} \
         --workspace tmp/macro-fixture/ws -d tmp/macro-fixture/out tests/macros/lib/Macros.scala \
         tests/macros/lib/EmptyPackage.scala tests/macros/lib/Retained.scala \
@@ -1117,7 +1123,7 @@ pickle-fixture:
     javac --release 17 -d tmp/pickle-fixture/java tests/jvm/javajar/shapes/Box.java
     rm -f tests/pickle/shapes.jar
     (cd tmp/pickle-fixture/java && zip -q -X -r {{ justfile_directory() }}/tests/pickle/shapes.jar .)
-    scala-cli --power compile --quiet --native --native-version {{ NATIVE }} --scala 3.9.0 --server=false \
+    scala-cli --power compile --quiet --native --native-version {{ NATIVE }} --scala {{ SCALA }} --server=false \
         --scalac-option -sourceroot --scalac-option {{ justfile_directory() }} --jar tests/pickle/shapes.jar \
         --workspace tmp/pickle-fixture/ws -d tmp/pickle-fixture/out tests/pickle/Probe.scala
     rm -f tests/pickle/probe.jar tests/pickle/probe-*.tasty
@@ -1160,7 +1166,7 @@ jdk-stubs:
 jdk-stubs-check: jdk-stubs
     rm -rf tmp/jdk-stubs/ref
     mkdir -p tmp/jdk-stubs/ref
-    scala-cli --power compile --quiet --scala 3.9.0 --server=false --workspace tmp/jdk-stubs/ws \
+    scala-cli --power compile --quiet --scala {{ SCALA }} --server=false --workspace tmp/jdk-stubs/ws \
         -d tmp/jdk-stubs/classes libs/jdk-stubs \
         -O -Yearly-tasty-output -O {{ justfile_directory() }}/tmp/jdk-stubs/ref -O -Ystop-before:erasure \
         -O -sourceroot -O {{ justfile_directory() }}

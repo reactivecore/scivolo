@@ -76,7 +76,8 @@ fi
 cp "$root"/tests/junit/*.scala "$work/src/"
 
 cd "$work"
-sn=0.5.13
+source "$root/versions.env"
+sn=$UPSTREAM_SCALA_NATIVE
 opts=(--power --native --native-version "$sn" -S "3.$scala_minor.0" --jvm "$jdk"
   --dep "org.scala-native::junit-runtime::$sn"
   --compiler-plugin "org.scala-native:::junit-plugin:$sn")

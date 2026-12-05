@@ -8,8 +8,9 @@ import zipfile
 import jvm_check
 import maven
 import scalalib_sources
+from versions import SCALA
 
-DOTC = "org.scala-lang:scala3-compiler_3:3.9.0"
+DOTC = f"org.scala-lang:scala3-compiler_3:{SCALA}"
 # The options of scala3 3.9.0's `scala-library-bootstrapped` (project/Build.scala) without
 # `-opt -opt-inline:**,!java.**` and `-sourcepath`.
 LIBRARY_OPTIONS = [

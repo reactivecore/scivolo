@@ -10,9 +10,10 @@
 # 2.13 variant compiled, impossible with it) and without -Werror. Writes tmp/lib/sn/.complete
 # last.
 set -euo pipefail
-scala=3.9.0
-sn=0.5.13
 root=$(cd "$(dirname "$0")/.." && pwd)
+source "$root/versions.env"
+scala=$UPSTREAM_SCALA
+sn=$UPSTREAM_SCALA_NATIVE
 native="$root/ref/scala-native"
 build="$root/tmp/lib/build/scala-native"
 [ -d "$native" ] || { echo "ref/scala-native missing: run \`just fetch-scala-native\`" >&2; exit 1; }

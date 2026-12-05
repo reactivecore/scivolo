@@ -29,19 +29,20 @@ import jvm_lib_compile
 import jvm_lib_oracle
 import maven
 import native_modules as lib
+from versions import SCALA
 
 ROOT = Path(__file__).resolve().parent.parent
 WORK = ROOT / "tmp/bench-compile"
 RELEASE = ROOT / "target/release"
-LIBRARY = ROOT / "ref/libs/scala-library-3.9.0.jar"
+LIBRARY = ROOT / f"ref/libs/scala-library-{SCALA}.jar"
 WARM_RUNS, WARMUP = 8, 3
 # The classes of Scala Native's modules from `just lib-oracle`'s sbt build, which scalac's macro
 # calls (`stackalloc`) load.
-SN_CLASSES = ROOT / "tmp/lib/build/scala-native/{}/.3/target/scala-3.9.0/classes"
+SN_CLASSES = ROOT / ("tmp/lib/build/scala-native/{}/.3/target/scala-" + SCALA + "/classes")
 UPICKLE = "com.lihaoyi:upickle-core_{}:4.4.3"
 GENY = "com.lihaoyi:geny_{}:1.1.1"
-COMPILER = "org.scala-lang:scala3-compiler_3:3.9.0"
-COMPILER_DEPS = ["org.scala-lang:tasty-core_3:3.9.0", "org.scala-lang:scala3-interfaces:3.9.0",
+COMPILER = f"org.scala-lang:scala3-compiler_3:{SCALA}"
+COMPILER_DEPS = [f"org.scala-lang:tasty-core_3:{SCALA}", f"org.scala-lang:scala3-interfaces:{SCALA}",
                  "org.scala-lang.modules:scala-asm:9.9.0-scala-1", "org.scala-sbt:compiler-interface:1.12.0",
                  "org.scala-sbt:util-interface:1.11.5"]
 SJS_IR = "dotty/tools/sjs/"
@@ -82,7 +83,7 @@ def upickle_core():
 
 
 def scalalib():
-    root = jvm_lib_oracle.sources(LIBRARY.parent / "scala-library-3.9.0-sources.jar", ROOT / "tmp/lib-jvm/scalalib/sources")
+    root = jvm_lib_oracle.sources(LIBRARY.parent / f"scala-library-{SCALA}-sources.jar", ROOT / "tmp/lib-jvm/scalalib/sources")
     java = sorted(str(f.relative_to(root)) for f in root.rglob("*.java"))
     scalac = ["-classpath", "", "-sourcepath", ".", *jvm_lib_oracle.LIBRARY_OPTIONS, *java]
     return Codebase(root, scala_files(root), jvm_lib_compile.OPTIONS, scalac=scalac)

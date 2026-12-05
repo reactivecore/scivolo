@@ -46,7 +46,7 @@ LIBRARIES = {
     "fastparse": (["com.lihaoyi:fastparse_native0.5_3:3.1.1"], ["fastparse", "fastparsews"]),
     "os-lib": (["com.lihaoyi:os-lib_native0.5_3:0.11.9-M8"], ["oslib", "Lh24oslib"]),
 }
-SCALA, NATIVE = "3.9.0", "0.5.13"
+from versions import NATIVE, SCALA
 TIMEOUT = 120
 
 

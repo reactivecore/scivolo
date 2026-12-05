@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The typer report's outcome counts and the files that changed outcome against the baseline.
 set -euo pipefail
-results=tmp/typer/3.9.0/results.tsv
+source "$(dirname "$0")/../versions.env"
+results=tmp/typer/$UPSTREAM_SCALA/results.tsv
 baseline=tmp/typer/baseline.tsv
 [ -f "$baseline" ] || { echo "no baseline: run just typer-baseline" >&2; exit 1; }
 of() { awk -F'\t' -v o="$2" '$2==o{print $1}' "$1" | sort; }
