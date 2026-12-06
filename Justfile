@@ -1009,9 +1009,10 @@ fetch-libs:
 subtype-oracle:
     scripts/subtype-oracle.py
 
-# Let dotc compute lub, its join and glb of the type pairs of crates/tasty's fixture (scala-cli).
-lub-oracle:
-    scripts/lub-oracle.py
+# Let dotc compute lub, join and glb, base types and member types of crates/tasty's fixture
+# types (scala-cli).
+type-oracle:
+    scripts/type-oracle.py
 
 # Compile the library of inline methods that crates/typer/tests/inlined/libbodies.scala calls.
 inline-fixture:
