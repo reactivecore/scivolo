@@ -75,13 +75,14 @@ impl Universe {
     }
 
     /// Erases the underlying `value` of a value class referred to without type arguments
-    /// (dotty's `eraseDerivedValueClass`): boxed if a primitive of a type parameter's bound.
+    /// (dotty's `eraseDerivedValueClass`): boxed if a primitive of a type parameter's bound,
+    /// `Unit` as `BoxedUnit`.
     fn erase_bare_underlying(&mut self, value: SymbolId) -> Erased {
         let info = self.info(value);
         let generic = self.referenced(info).is_some_and(|p| self.symbol(p).kind == Kind::TypeParam);
         match self.erase(info) {
             Erased::Prim(p) if generic => super::special::boxed(p),
-            e => e,
+            e => e.boxing_unit(),
         }
     }
 

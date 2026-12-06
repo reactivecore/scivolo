@@ -2980,6 +2980,13 @@ fn double_definitions_are_e120_and_e161_errors() {
                 ),
             ),
             (
+                "class U(val u: Unit) extends AnyVal\nobject L:\n  def f(a: Array[Unit]): Int = 1\n  def f(a: Array[U]): Int = 0\n",
+                &format!(
+                    "Conflicting definitions:\ndef f(a: Array[Unit]): Int in object L at line 3 and\n\
+                     def f(a: Array[U]): Int in object L at line 4\nhave the same type (a: U[]): Int after erasure.{hint}"
+                ),
+            ),
+            (
                 "object O:\n  def f(x: Array[List[Int]]): Int = 1\n  def f(x: Array[List[String]]): Int = 2\n",
                 &format!(
                     "Conflicting definitions:\ndef f(x: Array[List[Int]]): Int in object O at line 2 and\n\
