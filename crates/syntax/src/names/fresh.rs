@@ -21,11 +21,27 @@ pub struct UniqueName {
 }
 
 impl Names {
-    /// Determines how the name spelled `text` was made, if `FreshNames::next_unique` made it.
+    /// Determines how the name spelled `text` was made, if `FreshNames::next_unique` made it, only
+    /// so and never spelled so in the source.
     pub fn made_unique(&self, text: &str) -> Option<UniqueName> {
         let id =
             self.ids.find(super::hash(text), |&id| super::text_of(&self.buf, &self.bounds, id) == text)?;
-        self.made.get(&Name(*id)).copied()
+        self.made.get(&Name(*id)).copied().flatten()
+    }
+
+    /// Notes that `name` is spelled so in the source: `made_unique` tells nothing of it.
+    pub fn written(&mut self, name: Name) {
+        if self.text(name).contains('$') {
+            self.made.insert(name, None);
+        }
+    }
+
+    /// Records that `name` was made as `made`, unless it was made otherwise or written.
+    fn record_made(&mut self, name: Name, made: UniqueName) {
+        let same = *self.made.entry(name).or_insert(Some(made)) == Some(made);
+        if !same {
+            self.made.insert(name, None);
+        }
     }
 }
 
@@ -68,7 +84,7 @@ impl FreshNames {
         let num = self.count(file, &format!("{under}{sep}"));
         let name = names.intern(&format!("{under}{sep}{num}"));
         let under = names.intern(&under);
-        names.made.entry(name).or_insert(UniqueName { under, sep, num });
+        names.record_made(name, UniqueName { under, sep, num });
         name
     }
 
@@ -159,5 +175,24 @@ mod tests {
         assert_eq!(next(&mut fresh, 0, "y$"), "y$2");
         fresh.reset_counters(before);
         assert_eq!(next(&mut fresh, 1, "x$"), "x$2");
+    }
+
+    #[test]
+    fn names_written_or_made_in_two_ways_are_not_recorded() {
+        use crate::{config::Config, parse::Parser, source::SourceFile};
+        use names::name_kinds::{CAN_THROW_EVIDENCE, INLINE_SCRUTINEE, UNIQUE};
+        let source = SourceFile::new("t", "object A { val `$scrutinee1` = 1 }");
+        let mut names = Names::default();
+        let mut p = Parser::new(&source, &mut names, Config::default());
+        p.parse();
+        let mut fresh = FreshNames::default();
+        let scrutinee = fresh.next_unique(0, &mut names, "", INLINE_SCRUTINEE);
+        let made = fresh.next_unique(0, &mut names, "", CAN_THROW_EVIDENCE);
+        let again = fresh.next_unique(1, &mut names, "canThrow", UNIQUE);
+
+        assert_eq!(names.text(scrutinee), "$scrutinee1");
+        assert_eq!(names.made_unique("$scrutinee1"), None);
+        assert_eq!((made, names.text(again)), (again, "canThrow$1"));
+        assert_eq!(names.made_unique("canThrow$1"), None);
     }
 }
