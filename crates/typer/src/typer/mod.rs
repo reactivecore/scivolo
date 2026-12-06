@@ -412,7 +412,7 @@ pub struct Typer<'a> {
     pub late_views: late_views::LateViews,
     /// The qualifiers being typed for a call of their member, innermost last.
     pub selection_protos: Vec<implicits::SelectionProto>,
-    /// The `new`s checked otherwise than as instantiations.
+    /// The `new`s of parents, applied constructor types and annotations.
     pub news: new_abstract_type::News,
     /// The traits whose class parent was taken as `Object` while their parents were completed.
     pub object_parents_assumed: Vec<SymbolId>,

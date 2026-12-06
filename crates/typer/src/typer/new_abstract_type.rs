@@ -1,7 +1,8 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/typer/TypeAssigner.scala
 //   compiler/src/dotty/tools/dotc/transform/PostTyper.scala
-//! `new T` of a type parameter, an abstract type member or a type lambda `T`.
+//! `new T` of a type parameter, an abstract type member or a type lambda `T`, and the `new`s
+//! `typed_new` checks otherwise than as instantiations.
 
 use super::Typer;
 use super::not_found::path_to;
@@ -12,7 +13,8 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use syntax::ast::{NodeId, Tree};
 use tasty::{Kind, Type, TypeId};
 
-/// The `new`s checked otherwise than as instantiations.
+/// The `new`s of parents, applied constructor types and annotations, which `typed_new` checks
+/// otherwise than as instantiations.
 #[derive(Default)]
 pub struct News {
     /// The `new`s not checked as instantiations: those of parent calls and of applied constructor
