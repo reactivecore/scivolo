@@ -62,8 +62,8 @@ pub struct Host {
     pub matched: Vec<Result<u32, u32>>,
     /// Why the expansion is refused, if it is.
     pub refusal: Option<MacroRefusal>,
-    /// The refusal the last native of `QuoteHost` answered, which its `Unsupported` exception
-    /// hands to `refuse`.
+    /// The refusal the last native of `QuoteHost` answered, whose kind `refuse` takes when its
+    /// `Unsupported` exception has the same text.
     failed: Option<Refusal>,
     pub made: crate::reflect::Made,
     /// The errors and warnings the macro reported, with their spans.

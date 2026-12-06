@@ -71,9 +71,33 @@ impl vm::QuoteHost for Host {
     }
 
     fn refuse(&mut self, what: &str) {
-        let failed = self.failed.take();
-        debug_assert!(failed.is_none_or(|r| r.text == what), "the refusal a native answered");
-        self.refusal.get_or_insert_with(|| failed.map_or_else(|| MacroRefusal::gap(what), Into::into));
+        let refusal = refusal_of(self.failed.take(), what);
+        self.refusal.get_or_insert(refusal);
+    }
+}
+
+/// The refusal of an `Unsupported` exception with text `what`: `failed`, the refusal a native
+/// answered last, if it has that text, else the known refusal of that text or a gap.
+fn refusal_of(failed: Option<Refusal>, what: &str) -> MacroRefusal {
+    match failed.filter(|r| r.text == what).or_else(|| Refusal::known(what)) {
+        Some(r) => r.into(),
+        None => MacroRefusal::gap(what),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use typer::RefusalKind;
+
+    /// Keeps the kind of the refusal a native answered only for an exception with its text.
+    #[test]
+    fn refusal_of_an_exception() {
+        let search = Refusal::search("a search");
+        assert_eq!(refusal_of(Some(search), "a search"), search.into());
+        assert_eq!(refusal_of(None, "a search").kind, RefusalKind::Gap);
+        let other = refusal_of(Some(search), "a construct");
+        assert_eq!(other, MacroRefusal::gap("a construct"));
     }
 }
 

@@ -106,8 +106,8 @@ impl Typer<'_> {
     /// Records that the construct at `span` is outside the subset, an implicit attempt's refusal
     /// with the construct that attempt met.
     pub fn unsupported_at(&mut self, span: Span, what: &str) {
-        self.record_refusal(span, |t| {
-            let what = match t.undone_unsupported.take() {
+        self.record_refusal(span, |undone| {
+            let what = match undone {
                 Some(inner) if what == CANDIDATE_OUTSIDE || what == NESTED_OUTSIDE => {
                     format!("{what}: {inner}")
                 }

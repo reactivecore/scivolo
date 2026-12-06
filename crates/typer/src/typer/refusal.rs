@@ -121,8 +121,9 @@ impl Recorded {
 
 impl Typer<'_> {
     /// Records that the construct at `span` is outside the subset, as `unsupported_at` does: the
-    /// refusal `made` makes, unless one is recorded already.
-    pub fn record_refusal(&mut self, span: Span, made: impl FnOnce(&mut Self) -> Recorded) {
+    /// refusal `made` makes of the one an undone implicit attempt recorded, unless one is recorded
+    /// already.
+    pub fn record_refusal(&mut self, span: Span, made: impl FnOnce(Option<String>) -> Recorded) {
         self.probe_unsupported();
         self.reports += 1;
         if let Some((_, first)) = &mut self.checked_code {
@@ -130,7 +131,7 @@ impl Typer<'_> {
             *first = Some(first.map_or(at, |f| f.min(at)));
         }
         if self.unsupported.is_none() {
-            self.unsupported = Some(made(self));
+            self.unsupported = Some(made(self.undone_unsupported.take()));
         }
     }
 }
