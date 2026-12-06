@@ -668,7 +668,7 @@ pub const PROGRAMS: &[Program] = &[
     program(
         "paramforwarders",
         "paramforwarders",
-        "static forwarders to the parameter accessors of a library class an object extends",
+        "static forwarders to library parameter accessors, and not hidden by a trait's private method",
     ),
     program(
         "catchbinds",
