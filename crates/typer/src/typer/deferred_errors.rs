@@ -27,8 +27,6 @@ pub struct LateReports {
     pub completion_refusals: Vec<NotedText>,
     /// If set, the refusals of checks dotty makes in `RefChecks`, which wait for `PrepJSInterop`.
     pub refusals: Option<Vec<NotedText>>,
-    /// The first construct outside the subset of the latest implicit attempt undone for it.
-    pub undone_unsupported: Option<String>,
 }
 
 /// An error with dotty's message, noted at `at`.
