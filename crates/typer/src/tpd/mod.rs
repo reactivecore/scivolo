@@ -12,6 +12,7 @@ mod queries;
 mod slots;
 mod tagged;
 mod tree;
+mod tree_type_map;
 mod type_trees;
 mod walk;
 
@@ -22,6 +23,7 @@ pub use info::{Template, context_result_count, lub_of};
 pub use slots::Slot;
 pub use tagged::{TaggedType, tagged_type};
 pub use tree::{Clauses, Field, List, MatchKind, TNodeId, Tree};
+pub use tree_type_map::TreeTypeMap;
 pub use walk::{Leave, Visit, Walk, traverse, traverse_up};
 
 use rustc_hash::{FxHashMap, FxHashSet};
