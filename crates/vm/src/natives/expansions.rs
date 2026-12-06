@@ -4,7 +4,7 @@ use super::parking::Expansion;
 use super::quotes::{HOST, MacroArg, QuoteHost, after};
 use crate::interp::{Flow, Unwind};
 use crate::layout::{ARRAY_HEADER, ARRAY_LENGTH};
-use crate::{Vm, VmError, heap};
+use crate::{Internal, Vm, VmError, heap};
 use nir::{GlobalId, StrId};
 use std::cell::Cell;
 use std::rc::Rc;
@@ -186,7 +186,7 @@ impl Vm {
     pub fn uninitialized_module(&mut self, name: GlobalId) -> Flow<usize> {
         let message = format!("Could not initialize class {}", self.world.pool.top_name(name));
         self.throw_new_with(NO_CLASS_DEF, &message)?;
-        Err(VmError::Unsupported("throwing NoClassDefFoundError returned".into()).into())
+        Err(VmError::Internal(Internal::Returned("throwing NoClassDefFoundError".into())).into())
     }
 }
 

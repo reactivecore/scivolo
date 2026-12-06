@@ -2,7 +2,7 @@
 //   compiler/src/scala/quoted/runtime/impl/QuotesImpl.scala
 //! The constants of `quotes.reflect`: a kind, the two words of the value and a text.
 
-use super::Fallible;
+use super::{Fallible, unsupported};
 use crate::host::Host;
 use syntax::ast::constant::Constant;
 use tasty::tags::CLASSconst;
@@ -29,7 +29,7 @@ impl Host {
             return Ok(self.tpd.node(T::ClassLiteral { tpe }, self.expansion, Some(class), None));
         }
         let c = decoded(kind, bits, &text)?;
-        self.reflect().literal(c)
+        Ok(self.reflect().literal(c)?)
     }
 
     /// The constant type of the constant of kind `kind`, value words `bits` and text `text`.
@@ -81,6 +81,6 @@ fn decoded(kind: i32, bits: u64, text: &[u16]) -> Fallible<Constant> {
         9 => Constant::Unit,
         10 => Constant::Byte(bits as i8),
         11 => Constant::Short(bits as i16),
-        _ => return Err("a constant of an unknown kind"),
+        _ => return unsupported("a constant of an unknown kind"),
     })
 }

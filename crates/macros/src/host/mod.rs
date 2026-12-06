@@ -7,11 +7,13 @@ mod settings;
 mod type_numbers;
 
 use crate::Tables;
+use crate::reflect::Fallible;
 pub use settings::Settings;
 use syntax::ast::Span;
 use syntax::names::{FreshNames, Names};
 use syntax::source::SourceFile;
 use tasty::{SymbolId, TypeId, Universe};
+use typer::Refusal;
 use typer::inlining::{Quoted, Reports};
 use typer::tpd::{TNodeId, Tpd};
 use typer::unpickle::QuotePattern;
@@ -134,8 +136,8 @@ impl Host {
     }
 
     /// The tree of expression `expr`, a quote's with its holes open.
-    pub fn tree(&self, expr: u32) -> Result<TNodeId, &'static str> {
-        match self.exprs.get(expr as usize).ok_or("an Expr the frontend did not make")? {
+    pub fn tree(&self, expr: u32) -> Fallible<TNodeId> {
+        match self.exprs.get(expr as usize).ok_or(Refusal::internal("an Expr the frontend did not make"))? {
             Expr::Tree(t) | Expr::Quote(Unpickled { root: t, .. }) => Ok(*t),
         }
     }
@@ -170,13 +172,13 @@ impl Host {
 
     /// The expressions the macro made or was given, each quote's holes filled; a refusal if
     /// one is open.
-    pub fn quoted(&self) -> Result<Vec<Quoted>, &'static str> {
+    pub fn quoted(&self) -> Fallible<Vec<Quoted>> {
         let quoted = |e: &Expr| match e {
             Expr::Tree(t) => Ok(Quoted::Tree(*t)),
             Expr::Quote(q) => {
                 let holes: Option<Vec<_>> =
                     q.holes.iter().map(|h| Some((h.placeholder, h.filled?))).collect();
-                let holes = holes.ok_or("a quote whose hole the macro left open")?;
+                let holes = holes.ok_or(Refusal::gap("a quote whose hole the macro left open"))?;
                 Ok(Quoted::Quote { root: q.root, spliced: q.spliced.clone(), holes })
             }
         };

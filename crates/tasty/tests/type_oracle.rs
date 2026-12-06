@@ -97,6 +97,7 @@ fn member_types_match_dotc_but_for_the_listed_differences() {
                 ("<none>", ours) => ours.is_none(),
                 ("<overloaded>", _) => members.len() > 1,
                 (_, None) => false,
+                _ if members.len() > 1 => false,
                 (dotc, Some((ours, kind))) => match same_info(&mut u, ours, kind, dotc) {
                     Some(same) => same,
                     None => {
@@ -272,7 +273,8 @@ fn equivalent(u: &mut Universe, a: TypeId, b: TypeId) -> bool {
 /// Compares the info `ours` of a member of kind `kind` with `dotc`, as
 /// `fixtures/decide/Decide.scala` shows it: `= T` an alias, `>: L <: H` bounds, `=> T` a by-name
 /// result, `(P1, P2)R` a method, else a value type; None if `dotc` cannot be read. The universe
-/// gives an alias member's right-hand side and a parameterless method's result type bare.
+/// gives an alias member's right-hand side and a parameterless method's result type bare, so a
+/// bare type of a `def` matches only dotc's `=> T`, and a value type only a `val`.
 fn same_info(u: &mut Universe, ours: TypeId, kind: Kind, dotc: &str) -> Option<bool> {
     let ty = *u.ty(ours);
     if let Some(alias) = dotc.strip_prefix("= ") {
@@ -307,10 +309,10 @@ fn same_info(u: &mut Universe, ours: TypeId, kind: Kind, dotc: &str) -> Option<b
                 return Some(false);
             }
         }
-        return same_info(u, ours_result, kind, result);
+        return same_info(u, ours_result, Kind::Val, result);
     }
     let theirs = parse_result(u, dotc)?;
-    Some(equivalent(u, ours, theirs))
+    Some(kind != Kind::Def && equivalent(u, ours, theirs))
 }
 
 /// Splits `(P1, P2)R` into its parameter types and result; None for another type.

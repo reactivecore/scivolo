@@ -163,10 +163,11 @@ impl AsMut<Tpd> for Inlining<'_> {
 }
 
 impl<'a> Inlining<'a> {
-    /// Makes `prefix` followed by the next number for it in the file of the outermost call.
-    pub fn fresh_name(&mut self, prefix: &str) -> syntax::names::Name {
+    /// Makes `under`, separator `sep` and the next number for both in the file of the outermost
+    /// call.
+    pub fn fresh_name(&mut self, under: &str, sep: &'static str) -> syntax::names::Name {
         let file = self.host.file_of(self.outermost_span);
-        self.fresh.next_in(file, self.names, prefix)
+        self.fresh.next_unique(file, self.names, under, sep)
     }
 
     pub fn new(

@@ -1,7 +1,7 @@
 //! Abrupt completion: thrown exceptions and fatal VM errors, and the helpers that throw.
 
 use crate::world::LoadError;
-use crate::{Vm, VmError};
+use crate::{Internal, Link, Vm, VmError};
 
 /// Why a call did not return normally; boxed so `Flow` stays two words.
 pub struct Unwind(Box<Unwound>);
@@ -52,7 +52,7 @@ impl Vm {
         let mut all = vec![module as u64];
         all.extend_from_slice(args);
         self.call_global(g, &all)?;
-        Err(VmError::Unsupported(format!("{sig} returned")).into())
+        Err(VmError::Internal(Internal::Returned(sig.to_owned())).into())
     }
 
     /// Throws a new instance of `class`, built by its no-argument constructor.
@@ -94,10 +94,10 @@ impl Vm {
             Unwound::Fatal(VmError::Load(LoadError::Missing(name))) => {
                 ("java.lang.NoClassDefFoundError", name.clone())
             }
-            Unwound::Fatal(VmError::Unsupported(what)) if what.starts_with("native ") => {
-                ("java.lang.UnsatisfiedLinkError", what.clone())
+            Unwound::Fatal(VmError::Link(native @ Link::Native(_))) => {
+                ("java.lang.UnsatisfiedLinkError", native.to_string())
             }
-            Unwound::Fatal(VmError::Unsupported(what)) => {
+            Unwound::Fatal(e) if let Some(what) = e.unsupported() => {
                 ("java.lang.InternalError", format!("{}{what}", crate::natives::UNSUPPORTED))
             }
             _ => return u,
@@ -139,9 +139,7 @@ impl Vm {
 
     pub fn stack_overflow(&mut self) -> Flow {
         if self.funcs.guard.overflowing {
-            return Err(
-                VmError::Unsupported("stack overflow while throwing StackOverflowError".into()).into()
-            );
+            return Err(VmError::Internal(Internal::OverflowWhileThrowing).into());
         }
         self.funcs.guard.overflowing = true;
         self.frames.open_reserve(true);

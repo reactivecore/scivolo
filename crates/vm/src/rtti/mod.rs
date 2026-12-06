@@ -8,7 +8,7 @@ mod tables;
 
 use crate::class::{ClassId, Kind};
 use crate::heap;
-use crate::{Vm, VmError};
+use crate::{Internal, Vm, VmError};
 
 pub use itable::{Placement, placement, trait_key};
 pub use tables::{class_flags, component_class, java_name, trait_flags};
@@ -62,13 +62,11 @@ impl Vm {
         self.rtti.meta_size = self.class(meta).size as usize;
         for (sig, offset) in GC_RTTI_FIELDS {
             if self.meta_field(sig)? != offset {
-                return Err(VmError::Unsupported(format!(
-                    "java.lang.Class::{sig} is not where Immix reads it"
-                )));
+                return Err(VmError::Internal(Internal::ClassField(sig.to_string())));
             }
         }
         if self.meta_field("F7lineageO")? + 8 != self.rtti.meta_size {
-            return Err(VmError::Unsupported("java.lang.Class::lineage is not its last field".into()));
+            return Err(VmError::Internal(Internal::LineageNotLast));
         }
         self.rtti.empty_itable = self.heap.permanent(16, heap::Blob::Words);
         for id in std::mem::take(&mut self.rtti.pending) {
