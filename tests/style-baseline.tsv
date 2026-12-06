@@ -276,7 +276,6 @@ crates/typer/src/typer/refinement_members.rs	fn-lines	term_refinement
 crates/typer/src/typer/seen_from.rs	fn-lines	normalized_as
 crates/typer/src/typer/select.rs	fn-lines	typed_select
 crates/typer/src/typer/spreads.rs	fn-lines	spreads_flattened
-crates/typer/src/typer/structural.rs	fn-lines	structural_select
 crates/typer/src/typer/structural_calls.rs	fn-lines	structural_call
 crates/typer/src/typer/testable_types.rs	pub-tuple	report_untestable
 crates/typer/src/typer/type_apply.rs	fn-lines	instantiation
