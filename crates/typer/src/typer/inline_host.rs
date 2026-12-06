@@ -297,6 +297,7 @@ impl Host for Typer<'_> {
     }
 
     fn copied_symbol(&mut self, s: SymbolId, copy: SymbolId) {
+        self.syms.copy_origins.insert(copy, s);
         if let Some(annots) = self.syms.annotations.get(&s).cloned() {
             self.syms.annotations.insert(copy, annots);
         }

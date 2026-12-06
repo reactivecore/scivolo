@@ -85,6 +85,10 @@ pub struct Syms {
     pub param_trees: FxHashMap<SymbolId, NodeId>,
     /// The definition tree of each member and local of the unit.
     pub def_trees: FxHashMap<SymbolId, NodeId>,
+    /// The original of each symbol an inlined call copied.
+    pub copy_origins: FxHashMap<SymbolId, SymbolId>,
+    /// The copied sealed classes of sum mirrors, each with the span of its mirror.
+    pub copied_sums: Vec<(SymbolId, Span)>,
     /// The witness names of each script type with a context bound companion (dotty's
     /// `WitnessNames` annotation).
     pub witnessed: FxHashMap<SymbolId, Vec<String>>,

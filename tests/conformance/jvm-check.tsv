@@ -543,6 +543,7 @@ programs/samclasses	same
 programs/samforwarders	same		
 programs/scala2macros	same		
 programs/scala2mirrors	same		
+programs/sealedinline	same		
 programs/sealedsums	same		
 programs/selfbuffers	same		
 programs/selfnames	same		

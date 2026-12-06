@@ -146,6 +146,12 @@ impl Units {
         if let Some(root) = self.kept_root(typer, typed, files) {
             typer.select_package_objects(root);
             let refusals = typer.with_inlining(false, |i| i.run_all(root));
+            if let Err(at) = typer.check_copied_sums(root) {
+                typer.unsupported_at(
+                    at,
+                    "sum Mirror of an inlined sealed class whose children inlining dropped or reordered",
+                );
+            }
             self.note(typer);
             self.refused.extend(refusals);
         }

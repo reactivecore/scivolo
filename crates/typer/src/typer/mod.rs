@@ -61,6 +61,7 @@ mod context_applications;
 mod context_bounds;
 mod context_functions;
 mod control;
+mod copied_sums;
 mod default_args;
 mod default_getter_companions;
 mod default_params;

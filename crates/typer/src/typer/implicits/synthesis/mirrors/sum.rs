@@ -29,6 +29,9 @@ impl MirrorSynthesis {
         let owner = t.u.symbol(cls).owner;
         let path = pre.filter(|&p| !is_plain_prefix(t.u, p) || is_inheriting_module(t.u, p, owner));
         let children = t.sealed_children(cls)?;
+        if t.syms.copy_origins.contains_key(&cls) {
+            t.syms.copied_sums.push((cls, self.at));
+        }
         let types = self.child_types(t, (path, cls), &children)?;
         let labels: Vec<String> = children.iter().map(|&c| t.u.symbol(c).name.clone()).collect();
         let nested = t.nested_pairs(&types)?;
