@@ -6,10 +6,10 @@
 
 use super::call_skolems::call_skolems;
 use super::class_tparams::replace_class_tparam;
-use super::copy::TreeTypeMap;
 use super::proxies::replace_param;
 use super::this_proxy::replace_this;
 use super::{Inlining, Unsupported};
+use crate::tpd::TreeTypeMap;
 use crate::tpd::{TNodeId, Tree as T};
 use crate::typer::deskolemize::has_skolem;
 use rustc_hash::FxHashMap;

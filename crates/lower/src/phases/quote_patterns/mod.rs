@@ -9,7 +9,7 @@ mod shape;
 mod tuples;
 
 use crate::definitions::type_ref;
-use crate::phases::tree_copy::{Copier, copy};
+use crate::phases::tree_copy::copy;
 use crate::phases::walk::subtrees;
 use crate::symbols::has;
 use crate::{Lower, Result, unsupported};
@@ -18,7 +18,7 @@ use syntax::ast::{Span, TName};
 use tasty::tags::INLINE;
 use tasty::{SymbolId, Type, TypeId};
 use tuples::{tuple_pattern, tuple_type};
-use typer::tpd::{TNodeId, Tree, Walk, traverse};
+use typer::tpd::{TNodeId, Tree, TreeTypeMap, Walk, traverse};
 
 /// Encodes the quote patterns of unit `root`, owned by `owner`, outside its inline methods.
 pub fn transform(l: &mut Lower, root: TNodeId, owner: SymbolId) -> Result<()> {
@@ -181,6 +181,6 @@ fn poly_call(l: &mut Lower, fun: TNodeId, targs: &[TypeId], span: Span) -> TNode
 
 /// A copy of tree `t` in `owner`.
 fn copied(l: &mut Lower, t: TNodeId, owner: SymbolId) -> Result<TNodeId> {
-    let mut m = Copier { syms: Default::default(), from: owner, to: owner };
+    let mut m = TreeTypeMap::changing_owner(owner, owner);
     copy(l, &mut m, t)
 }

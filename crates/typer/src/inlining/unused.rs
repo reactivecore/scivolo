@@ -4,9 +4,9 @@
 //! methods used once (dotty's `Inliner.dropUnusedDefs`, without type bindings, and
 //! `isElideableExpr`).
 
-use super::copy::TreeTypeMap;
 use super::purity::PURE_PATH;
 use super::{Inlining, Unsupported};
+use crate::tpd::TreeTypeMap;
 use crate::tpd::{TNodeId, Tree as T, try_map_children};
 use names::nme;
 use rustc_hash::FxHashMap;

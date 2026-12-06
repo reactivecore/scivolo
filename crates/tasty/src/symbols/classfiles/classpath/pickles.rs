@@ -35,12 +35,12 @@ impl Universe {
 
     /// Whether class `c` was entered from a Scala 2 pickle of a jar.
     pub fn is_pickled(&self, c: SymbolId) -> bool {
-        self.java_classes.as_ref().is_some_and(|classes| classes.pickled.contains(&c))
+        self.loaders.java_classes.as_ref().is_some_and(|classes| classes.pickled.contains(&c))
     }
 
     /// Records that a lookup of `name` in class `owner` of a Scala 2 pickle is refused for `why`.
     pub fn refuse_member(&mut self, owner: SymbolId, name: NameId, why: String) {
-        if let Some(classes) = self.java_classes.as_mut() {
+        if let Some(classes) = self.loaders.java_classes.as_mut() {
             classes.refused_members.get_or_insert_with((owner, name), || why);
         }
     }
@@ -48,7 +48,7 @@ impl Universe {
     /// Determines a member of class `owner` of a Scala 2 pickle that was refused: its name and
     /// the refusal, the first by name.
     pub fn refused_member_of(&self, owner: SymbolId) -> Option<(String, String)> {
-        let refused = &self.java_classes.as_ref()?.refused_members;
+        let refused = &self.loaders.java_classes.as_ref()?.refused_members;
         let mut of_owner: Vec<_> = refused.iter().filter(|((o, _), _)| *o == owner).collect();
         of_owner.sort_by_key(|((_, n), _)| self.name(*n));
         of_owner.first().map(|((_, n), why)| (self.name(*n).to_owned(), (*why).clone()))
@@ -57,12 +57,14 @@ impl Universe {
     /// Counts a lookup of `name` in class `owner` if its Scala 2 pickle's member of that name is
     /// refused.
     pub fn look_up_refused_member(&mut self, owner: SymbolId, name: NameId) {
-        let Some(why) = self.java_classes.as_ref().and_then(|c| c.refused_members.get(&(owner, name))) else {
+        let Some(why) =
+            self.loaders.java_classes.as_ref().and_then(|c| c.refused_members.get(&(owner, name)))
+        else {
             return;
         };
         let refusal =
             format!("Scala 2 member `{}.{}` of a jar: {why}", self.full_name(owner), self.name(name));
-        let classes = self.java_classes.as_mut().expect("a refused member has its classes");
+        let classes = self.loaders.java_classes.as_mut().expect("a refused member has its classes");
         classes.refused_lookups.count += 1;
         classes.refused_lookups.last = refusal;
     }
@@ -71,13 +73,13 @@ impl Universe {
     /// class (`class: why`) and per member (`member: why`) refused, and the counts of pickles
     /// (`pickles: N`) and classes read (`read: N`); for measurements only.
     pub fn scala2_report(&mut self) -> Vec<String> {
-        let Some(classes) = self.java_classes.as_ref() else { return Vec::new() };
+        let Some(classes) = self.loaders.java_classes.as_ref() else { return Vec::new() };
         let mut names: Vec<String> = classes.jars.keys().cloned().collect();
         names.sort();
         for internal in &names {
             java_class(self, internal);
         }
-        let Some(classes) = self.java_classes.as_ref() else { return Vec::new() };
+        let Some(classes) = self.loaders.java_classes.as_ref() else { return Vec::new() };
         let mut pickles: Vec<String> = classes.pickles.keys().cloned().collect();
         pickles.sort();
         for internal in &pickles {
@@ -85,7 +87,7 @@ impl Universe {
             let pkg = self.package(&pkg.replace('/', ".")).unwrap_or(self.root());
             scala2_class(self, pkg, simple, internal);
         }
-        let Some(classes) = self.java_classes.as_ref() else { return Vec::new() };
+        let Some(classes) = self.loaders.java_classes.as_ref() else { return Vec::new() };
         let mut lines =
             vec![format!("pickles: {}", pickles.len()), format!("read: {}", classes.pickled.len())];
         let refused = pickles.iter().filter_map(|p| classes.refused.get(p));
@@ -101,7 +103,7 @@ impl Universe {
 /// The pickles entered while this one was and that refer to it are refused if it is, those
 /// that refer to a member it refuses are refused too.
 pub fn scala2_class(u: &mut Universe, pkg: SymbolId, class: &str, internal: &str) -> Option<Vec<SymbolId>> {
-    let classes = u.java_classes.as_mut()?;
+    let classes = u.loaders.java_classes.as_mut()?;
     if classes.refused.contains_key(internal) {
         return Some(Vec::new());
     }
@@ -111,7 +113,7 @@ pub fn scala2_class(u: &mut Universe, pkg: SymbolId, class: &str, internal: &str
     classes.depth += 1;
     let mut footprint = Footprint::default();
     let entered = scala2::enter(u, pkg, class, &pickle, &mut footprint);
-    let classes = u.java_classes.as_mut()?;
+    let classes = u.loaders.java_classes.as_mut()?;
     classes.refused_lookups = before;
     classes.depth -= 1;
     let nested = classes.completed.split_off(mark);
@@ -120,7 +122,7 @@ pub fn scala2_class(u: &mut Universe, pkg: SymbolId, class: &str, internal: &str
         Err(_) => (&footprint.own, format!("refers to the refused `{}`", dotted(internal))),
     };
     let kept = refuse_dependents(u, nested, poisoned.iter().copied().collect(), &why);
-    let classes = u.java_classes.as_mut()?;
+    let classes = u.loaders.java_classes.as_mut()?;
     if classes.depth > 0 {
         classes.completed.extend(kept);
     }
@@ -128,7 +130,7 @@ pub fn scala2_class(u: &mut Universe, pkg: SymbolId, class: &str, internal: &str
         Ok(entered) => {
             let pickled: Vec<SymbolId> =
                 footprint.own.iter().copied().filter(|&s| u.symbol(s).kind == Kind::Class).collect();
-            let classes = u.java_classes.as_mut()?;
+            let classes = u.loaders.java_classes.as_mut()?;
             classes.pickled.extend(pickled);
             let roots = entered.clone();
             match classes.depth {
@@ -165,7 +167,7 @@ fn refuse_dependents(
             for &s in c.roots.iter().rev() {
                 u.unenter(s);
             }
-            let Some(classes) = u.java_classes.as_mut() else { return kept };
+            let Some(classes) = u.loaders.java_classes.as_mut() else { return kept };
             c.footprint.own.iter().for_each(|s| _ = classes.pickled.remove(s));
             let refusal = format!("Scala 2 class file `{}` of a jar: {why}", dotted(&c.internal));
             classes.refused.insert(c.internal, refusal);
@@ -175,7 +177,7 @@ fn refuse_dependents(
 
 /// Records that class `internal` is refused for `refusal` and counts a refused lookup.
 fn refuse(u: &mut Universe, internal: &str, refusal: String) {
-    let Some(classes) = u.java_classes.as_mut() else { return };
+    let Some(classes) = u.loaders.java_classes.as_mut() else { return };
     classes.refused_lookups.count += 1;
     classes.refused_lookups.last.clone_from(&refusal);
     classes.refused.insert(internal.to_owned(), refusal);

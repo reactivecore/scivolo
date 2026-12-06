@@ -66,6 +66,7 @@ impl Gen<'_, '_> {
                 match (self.l.tpd.tree(alt), string) {
                     (Tree::Literal { value: Constant::String(s) }, true) => {
                         let s = s.to_vec();
+                        let s = self.string_constant(&s, self.l.tpd.span(alt));
                         let target = if alts.len() > 1 { Target::Shared(label) } else { Target::Body(body) };
                         by_hash.entry(hash(&s)).or_default().insert(0, (s, target));
                     }
