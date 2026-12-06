@@ -49,12 +49,7 @@ impl Typer<'_> {
     pub fn is_open(&mut self, t: TypeId) -> bool {
         let t = self.zonk(t);
         let mut vars = Vec::new();
-        self.u.map_type(t, &mut |u, part| {
-            if let Some(v) = u.var(part) {
-                vars.push(v);
-            }
-            None
-        });
+        self.u.for_each_part(t, &mut |u, part| vars.extend(u.var(part)));
         vars.into_iter().any(|v| {
             let (lo, hi) = self.constraint.bounds(v);
             self.zonk(lo) != self.zonk(hi)

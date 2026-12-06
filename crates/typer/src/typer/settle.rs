@@ -80,7 +80,7 @@ impl Typer<'_> {
     /// `t` zonked after instantiating the type variables of each applied match alias in it
     /// (dotty's `isFullyDefined` with `ForceDegree.all` in `TypeOps.simplify`).
     pub fn with_match_alias_vars_defined(&mut self, t: TypeId) -> TypeId {
-        if !self.types().has_type_var(t) {
+        if !self.u.has_var(t) {
             return t;
         }
         let mut aliases = Vec::new();
@@ -91,7 +91,7 @@ impl Typer<'_> {
             false
         });
         for part in aliases {
-            if self.types().has_type_var(part) {
+            if self.u.has_var(part) {
                 let _ = self.fully_defined_as(part, true);
             }
         }

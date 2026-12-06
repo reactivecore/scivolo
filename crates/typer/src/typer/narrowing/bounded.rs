@@ -82,7 +82,7 @@ impl Narrowing {
             }
             return tpe;
         }
-        if bounds.iter().any(|&(lo, hi)| t.types().has_type_var(lo) || t.types().has_type_var(hi)) {
+        if bounds.iter().any(|&(lo, hi)| t.u.has_var(lo) || t.u.has_var(hi)) {
             return tpe;
         }
         for (&s, (lo, hi)) in syms.iter().zip(bounds) {
@@ -157,7 +157,7 @@ impl TypeOps<'_> {
         };
         let (lo, hi) = (self.zonk(lo), self.zonk(hi));
         let (lo_d, hi_d) = (self.zonk(declared.0), self.zonk(declared.1));
-        let mut kept = |sub, sup, d| sub != sup && !self.has_type_var(d) && self.u.is_subtype(sub, sup);
+        let mut kept = |sub, sup, d| sub != sup && !self.u.has_var(d) && self.u.is_subtype(sub, sup);
         let lo = if kept(lo, lo_d, lo_d) { lo_d } else { lo };
         let hi = if kept(hi_d, hi, hi_d) { hi_d } else { hi };
         (lo, hi)

@@ -51,10 +51,7 @@ impl Typer<'_> {
     fn refinements(&mut self, types: &[TypeId]) -> Vec<(TypeId, NameId)> {
         let mut parts = Vec::new();
         for &t in types {
-            self.u.map_type(t, &mut |_, p| {
-                parts.push(p);
-                None
-            });
+            self.u.for_each_part(t, &mut |_, p| parts.push(p));
         }
 
         let mut found = Vec::new();

@@ -47,12 +47,7 @@ impl Typer<'_> {
         let mut vars = Vec::new();
         if let Some(tpe) = self.tpd.get(t).tpe {
             let tpe = self.zonk(tpe);
-            self.u.map_type(tpe, &mut |u, part| {
-                if let Some(v) = u.var(part) {
-                    vars.push(v);
-                }
-                None
-            });
+            self.u.for_each_part(tpe, &mut |u, part| vars.extend(u.var(part)));
         }
         for v in vars {
             let (lo, hi) = self.constraint.bounds(v);

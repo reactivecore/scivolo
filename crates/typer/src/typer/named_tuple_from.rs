@@ -10,11 +10,10 @@ impl Typer<'_> {
     pub fn with_case_fields(&mut self, mut t: TypeId) -> TypeId {
         let Some(from) = self.resolve_full_name("scala.NamedTuple$.From", true) else { return t };
         let mut applied = Vec::new();
-        self.u.map_type(t, &mut |u, part| {
+        self.u.for_each_part(t, &mut |u, part| {
             if let Some((tycon, &[_])) = u.applied(part) {
                 applied.push((part, tycon));
             }
-            None
         });
         for (part, tycon) in applied {
             if self.referenced(tycon) != Some(from) {

@@ -35,11 +35,7 @@ impl Typer<'_> {
         if self.is_named_package_object(class) {
             return None;
         }
-        let mut parts = Vec::new();
-        self.u.map_type(site, &mut |_, part| {
-            parts.push(part);
-            None
-        });
+        let parts = self.type_parts(site);
         let shown = |t: &mut Self, part| is_concrete_part(t.u, part) && t.shown_as_dotty(part);
         parts.into_iter().all(|part| shown(self, part)).then_some((class, site))
     }

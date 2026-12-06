@@ -140,7 +140,7 @@ impl Typer<'_> {
             }
         };
         let mut captures: Vec<SymbolId> = Vec::new();
-        self.u.map_type(pat, &mut |u, part| {
+        self.u.for_each_part(pat, &mut |u, part| {
             if let Some(s) = u.sym_of(part)
                 && s.0 >= first.0
                 && u.symbol(s).kind == Kind::Type
@@ -149,7 +149,6 @@ impl Typer<'_> {
             {
                 captures.push(s);
             }
-            None
         });
         self.bound_captures(pat, &captures);
         if let Some(tree) = pat_tree {
