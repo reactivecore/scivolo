@@ -1,0 +1,77 @@
+oracle.Coll[scala.Int]	head	=> scala.Int	=> scala.Int
+oracle.Coll[scala.Int]	get	(scala.Int)scala.Int	(scala.Int)scala.Int
+oracle.Coll[scala.Int]	size	scala.Int	scala.Int
+oracle.Coll[scala.Int]	type Elem	>: scala.Nothing <: scala.Int	>: scala.Nothing <: scala.Int
+oracle.Coll[scala.Int]	type Repr	>: scala.Nothing <: oracle.Coll[scala.Int]	>: scala.Nothing <: oracle.Coll[scala.Int]
+oracle.Coll[scala.Int]	missing	<none>	<none>
+oracle.Coll[? <: oracle.Animal]	head	=> <unsupported oracle.Coll[? <: oracle.Animal]>.A	=> <unsupported oracle.Coll[? <: oracle.Animal]>.A
+oracle.Coll[? <: oracle.Animal]	type Elem	>: scala.Nothing <: <unsupported oracle.Coll[? <: oracle.Animal]>.A	>: scala.Nothing <: <unsupported oracle.Coll[? <: oracle.Animal]>.A
+oracle.Sink[? >: oracle.Dog]	put	(<unsupported oracle.Sink[? >: oracle.Dog]>.A)scala.Unit	(<unsupported oracle.Sink[? >: oracle.Dog]>.A)scala.Unit
+oracle.Mapped[java.lang.String, scala.Int]	head	=> scala.Tuple2[java.lang.String, scala.Int]	=> scala.Tuple2[java.lang.String, scala.Int]
+oracle.Mapped[java.lang.String, scala.Int]	key	(java.lang.String)scala.Option[scala.Int]	(java.lang.String)scala.Option[scala.Int]
+oracle.Mapped[java.lang.String, scala.Int]	type Elem	>: scala.Nothing <: scala.Tuple2[java.lang.String, scala.Int]	>: scala.Nothing <: scala.Tuple2[java.lang.String, scala.Int]
+oracle.Sorted[scala.Int]	type Repr	>: scala.Nothing <: oracle.Sorted[scala.Int]	>: scala.Nothing <: oracle.Sorted[scala.Int]
+oracle.Table[java.lang.String, scala.Int]	type Repr	>: scala.Nothing <: oracle.Sorted[scala.Tuple2[java.lang.String, scala.Int]]	>: scala.Nothing <: oracle.Sorted[scala.Tuple2[java.lang.String, scala.Int]]
+oracle.Table[java.lang.String, scala.Int]	get	(scala.Int)scala.Tuple2[java.lang.String, scala.Int]	(scala.Int)scala.Tuple2[java.lang.String, scala.Int]
+oracle.Table[java.lang.String, scala.Int]	type Key	= scala.Tuple2[java.lang.String, scala.Int]	= scala.Tuple2[java.lang.String, scala.Int]
+oracle.Sorted[? <: oracle.Animal]	type Key	= <unsupported oracle.Sorted[? <: oracle.Animal]>.A	= <unsupported oracle.Sorted[? <: oracle.Animal]>.A
+oracle.Names	type Key	= scala.Tuple2[scala.Predef.String, scala.Int]	= scala.Tuple2[scala.Predef.String, scala.Int]
+oracle.Pipe[scala.Int, java.lang.String]	put	(scala.Int)scala.Unit	(scala.Int)scala.Unit
+oracle.Pipe[scala.Int, java.lang.String]	head	=> java.lang.String	=> java.lang.String
+oracle.IntPipe	put	(scala.Any)scala.Unit	(scala.Any)scala.Unit
+oracle.IntPipe	type Elem	>: scala.Nothing <: scala.Int	>: scala.Nothing <: scala.Int
+oracle.Names	put	(java.lang.CharSequence)scala.Unit	(java.lang.CharSequence)scala.Unit
+oracle.Names	key	(scala.Predef.String)scala.Option[scala.Int]	(scala.Predef.String)scala.Option[scala.Int]
+oracle.Names	type Repr	>: scala.Nothing <: oracle.Sorted[scala.Tuple2[scala.Predef.String, scala.Int]]	>: scala.Nothing <: oracle.Sorted[scala.Tuple2[scala.Predef.String, scala.Int]]
+oracle.StrColl	head	=> scala.Predef.String	=> scala.Predef.String
+oracle.Swap[scala.Int, java.lang.String]	key	(java.lang.String)scala.Option[scala.Int]	(java.lang.String)scala.Option[scala.Int]
+oracle.CollR	type Repr	>: scala.Nothing <: oracle.Coll[scala.Int]	>: scala.Nothing <: oracle.Sorted[scala.Int]
+oracle.CollR	head	=> scala.Int	=> scala.Int
+oracle.CollHead	head	=> scala.Any	=> scala.Predef.String
+oracle.Ver	cmp	(oracle.Ver)scala.Int	(oracle.Ver)scala.Int
+oracle.g1.Edge	head	=> oracle.g1.Node	=> oracle.g1.Node
+oracle.g1.Edge	type Elem	>: scala.Nothing <: oracle.g1.Node	>: scala.Nothing <: oracle.g1.Node
+oracle.g1.type	type N	= oracle.g1.Node	= oracle.g1.Node
+oracle.g1.type	first	oracle.g1.Node	oracle.g1.Node
+oracle.h.In	get	(scala.Int)scala.Int	(scala.Int)scala.Int
+oracle.h.type	type Out	= oracle.Inv[scala.Int]	= oracle.Inv[scala.Int]
+oracle.h.type	make	(scala.Int)oracle.h.In	(scala.Int)oracle.h.In
+oracle.HS.type	make	(scala.Predef.String)oracle.HS.In	(scala.Predef.String)oracle.HS.In
+oracle.HS.In	head	=> scala.Predef.String	=> scala.Predef.String
+oracle.Coll[scala.Int] & oracle.Sink[java.lang.String]	put	(java.lang.String)scala.Unit	(java.lang.String)scala.Unit
+oracle.Coll[scala.Int] & oracle.Sink[java.lang.String]	head	=> scala.Int	=> scala.Int
+oracle.Sorted[scala.Int] | oracle.Mapped[scala.Int, scala.Int]	head	=> scala.Int | scala.Tuple2[scala.Int, scala.Int]	=> scala.Int | scala.Tuple2[scala.Int, scala.Int]
+oracle.Sorted[scala.Int] | oracle.Mapped[scala.Int, scala.Int]	type Repr	>: scala.Nothing <: oracle.Coll[scala.Int | scala.Tuple2[scala.Int, scala.Int]]	>: scala.Nothing <: oracle.Coll[scala.Int | scala.Tuple2[scala.Int, scala.Int]]
+oracle.BoxInt	type T	>: scala.Nothing <: scala.Any	= scala.Int
+oracle.BoxInt	type U	= scala.Int	= scala.Int
+oracle.BoxInt	v	scala.AnyRef	scala.AnyRef
+oracle.a.type	type T	>: scala.Nothing <: scala.Any	>: scala.Nothing <: scala.Any
+oracle.O.type	v	scala.AnyRef	scala.AnyRef
+oracle.Impl	f	(scala.Int)scala.Int	(scala.Int)scala.Int
+oracle.Impl	x	scala.Int	scala.Int
+oracle.HasX	x	<unsupported no symbol>	scala.Int
+oracle.HK	type F	>: scala.Nothing <: <unsupported Seq>	>: scala.Nothing <: <unsupported Seq>
+oracle.Pos	toLong	=> scala.Long	=> scala.Long
+oracle.bd.type	type E	>: scala.Nothing <: oracle.Coll[scala.Predef.String]	>: scala.Nothing <: oracle.Coll[scala.Predef.String]
+oracle.bd.type	first	=> oracle.bd.E	=> oracle.bd.E
+oracle.bd.E	head	=> scala.Predef.String	=> scala.Predef.String
+oracle.Deep	head	=> scala.Int	=> scala.Int
+oracle.Deep	put	(scala.Any)scala.Unit	(scala.Any)scala.Unit
+oracle.Deep	type Repr	>: scala.Nothing <: oracle.Sorted[scala.Int]	>: scala.Nothing <: oracle.Sorted[scala.Int]
+oracle.Deep	type Key	= scala.Int	= scala.Int
+oracle.M[scala.Int]	head	=> scala.Int	=> scala.Int
+oracle.M[java.lang.String]	put	(scala.Predef.String)scala.Unit	(scala.Predef.String)scala.Unit
+oracle.O.type	type T	>: scala.Nothing <: scala.Any	>: scala.Nothing <: scala.Any
+oracle.SelfColl[scala.Int]	head	<none>	<none>
+java.util.ArrayList[java.lang.String]	size	()scala.Int	()scala.Int
+java.util.ArrayList[java.lang.String]	isEmpty	()scala.Boolean	()scala.Boolean
+oracle.Pair[scala.Int]	_1	scala.Int	scala.Int
+1	toLong	=> scala.Long	=> scala.Long
+scala.Some[scala.Int]	get	=> scala.Int	=> scala.Int
+scala.Option[java.lang.String]	isEmpty	=> scala.Boolean	=> scala.Boolean
+scala.collection.immutable.::[scala.Int]	head	scala.Int	scala.Int
+scala.collection.immutable.List[scala.Int]	head	=> scala.Int	=> scala.Int
+scala.Tuple2[scala.Int, java.lang.String]	_2	java.lang.String	java.lang.String
+scala.Function1[scala.Any, scala.Int]	apply	(scala.Any)scala.Int	(scala.Any)scala.Int
+scala.collection.immutable.Map[java.lang.String, scala.Int]	get	(java.lang.String)scala.Option[scala.Int]	(java.lang.String)scala.Option[scala.Int]
+scala.util.Either[java.lang.String, scala.Int]	isLeft	=> scala.Boolean	=> scala.Boolean
